@@ -327,8 +327,9 @@ function pg_submitted_form_set_upload($form_id, $field, $file_id)
 
 /**
  * Deletes a submitted form with everything that names it: its uploaded
- * files, the forms and form_data rows, its signatures, its view rows and its
- * comment thread (data/submitted-form-delete-thread.md), then announces
+ * files, the forms and form_data rows, its signatures, its view rows, its
+ * comment thread (data/submitted-form-delete-thread.md) and its SEO audit
+ * rows (pg_seo_record_delete()), then announces
  * form.submission.deleted. The rows its Record rows fields list go with it,
  * each deleted the same way once the record is gone
  * (pg_coll_rows_delete_rows()).
@@ -408,6 +409,10 @@ function pg_submitted_form_delete($form_id)
 
     // The record's comments, their attachments, watchers and counters.
     pg_comment_delete_record_thread($form_id);
+
+    // Its SEO scores, findings and links (includes/fn/seo_record.php).
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/seo_record.php');
+    pg_seo_record_delete(array($form_id));
 
     // Identifiers only, as form.submitted: the answers are gone, and they
     // were never posted to a receiver.

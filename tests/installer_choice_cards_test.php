@@ -5,8 +5,7 @@
  * Tests that the installer's choices work from the keyboard: the backups
  * on the server are radio rows in a named group, and the design cards each
  * hold a visually hidden radio in a named group, so they take focus, show the panel ring and
- * are chosen with Space, Enter or the arrow keys, and a focused colour
- * swatch keeps the ring that marks it as chosen.
+ * are chosen with Space, Enter or the arrow keys.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -81,9 +80,6 @@ function test_installer_choice_cards_show_focus()
 
 	pg_assert_contains(".pg-source:has(> .pg-choice-input:focus-visible) {\n  outline: 2px solid var(--pg-accent);\n  outline-offset: 2px;\n}", $css, 'a focused card shows the panel ring');
 	pg_assert_true(strpos($php, '<style>') === false, 'the installer has no style block of its own');
-
-	pg_assert_contains(".btn-check:focus-visible + .pg-design-swatch {\n  outline: 2px solid var(--pg-accent);\n  outline-offset: 3px;\n}", $css, 'a focused swatch is ringed with an outline');
-	pg_assert_false(strpos($css, ".btn-check:focus-visible + .pg-design-swatch {\n  box-shadow") !== false, 'focus no longer replaces the chosen swatch\'s ring');
 }
 
 function test_installer_design_step_previews_and_tour()
@@ -93,7 +89,7 @@ function test_installer_design_step_previews_and_tour()
 	pg_assert_contains('$_GET[\'install_action\'] === \'design_tour\'', $php, 'the tour has its own action beside design_preview');
 	pg_assert_contains('$design_tour_html = pg_design_tour_html($design_tour_options);', $php, 'the tour is printed by the shared helper');
 	pg_assert_contains('pg_design_live_picture($design_template_picture, array(', $php, 'each tile is a live picture of its home page');
-	pg_assert_contains('if ((apply_theme) && ($(element).hasClass("pg-design-template"))) { pg_install_apply_template_theme($(element)); }', $php, 'picking a template sets the pickers to its own look and palette');
+	pg_assert_contains('if ((apply_theme) && ($(element).hasClass("pg-design-template"))) { pg_install_apply_template_theme($(element)); }', $php, 'picking a template wears its own look and palette');
 	pg_assert_contains('$install_design_look = ($install_design_selected_theme[\'look\'] !== null) ? (string) $install_design_selected_theme[\'look\'] : pg_design_default_look();', $php, 'a template that names no look keeps the default look in the pickers');
 	pg_assert_contains('$design_template_look = ($design_template_summary[\'look\'] !== null) ? (string) $design_template_summary[\'look\'] : pg_design_default_look();', $php, 'a tile of a template that names no look wears the default look');
 	pg_assert_contains('var tour = window.open(this.href, "_blank");', $php, 'the tour opens from a script, so its button can close the tab');

@@ -6,6 +6,7 @@ description: A control's data-confirm-content question asked in the panel's dial
 ## Which controls ask in the panel's dialog?
 - Every control with `data-confirm-content` that one of three handlers of `assets/js/backend.src.js` serves: the click handler shared by links and buttons (after its bulk-action branch; "Delete" on Edit User, `submit_delete`), `.pg-list-table button.no-submit[data-confirm-content]` (a list row's button), and `.pg-job-btn` / `[data-pg-tool]` (the dashboard's jobs). All three call `window.pgConfirmClick(el, event)` (FU3, plan `first-use-dead-ends`).
 - A list's bulk action ("Delete Selected" and its kin) keeps its own branch, which posts `document.form`. Scripts that call `confirm()` themselves are not served: a later sweep, screen by screen.
+- A control whose own script asks its question and reads `data-confirm-content` for it is marked `no-submit`, or the shared handler asks first and the script asks again: the designer's design menu › Delete (`#sd-delete-style`, `edit_system_style.php`) asked twice, the first time with Delete focused, until #13119.
 
 ## What does the dialog show?
 - A short first sentence ending in "?" (under 90 characters) is the title and the rest the line under it; otherwise the control's label is the title and the question the line (`pgConfirmQuestionParts()`).

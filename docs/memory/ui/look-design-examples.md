@@ -24,7 +24,7 @@ module: look_examples
 - A new recipe adds its section here in the same PR; a part that is done leaves the list.
 
 ## How are phone widths shown?
-- Phone (DX4 #11205): under the two panes a 390 × 844 px `iframe.pg-look-phone-frame` of `design_examples.php?phone=1`, the same screen behind the same gate drawing only `pg_look_examples_phone_pane()` with `hide_menu`. A frame, not a narrow box: the panel's phone rules are `@media` queries on the window.
+- Phone (DX4 #11205): under the two panes a 390 × 844 px `iframe.pg-look-phone-frame` of `design_examples.php?phone=1`, the same screen behind the same gate drawing only `pg_look_examples_phone_pane()` with `hide_menu`. It draws the parts and patterns marked `'phone' => true`, parts first ("Rounder parts (Workspace)", `look-rounder-tokens.md`). A frame, not a narrow box: the panel's phone rules are `@media` queries on the window.
 
 ## What keeps it honest?
 - `tests/look_examples_test.php`: every class a section names is a rule of `backend.src.css` and is drawn in that section's markup; no id twice on the page; the gate and the System tools link.

@@ -6,6 +6,7 @@ description: Return in a drawer form or a Site Settings category saves through a
 ## Which button does Return press in a form with action buttons?
 - The browser presses the form's first submit button, shown or not: a `d-none` button still counts as the default one.
 - A form whose action buttons must stay inside it (a drawer with Rotate, Delete and Save) starts with `<button type="submit" class="visually-hidden" tabindex="-1" aria-hidden="true"></button>`, nameless, so Return posts only the hidden action field (`update`) and saves. Same pattern: `includes/settings/modal.php`, `includes/settings/screen.php`.
+- A button outside the form joined by `form="..."` counts too, in tree order. `screen.php` prints the drawers (`$pg_settings_modals`) before its form, so a second nameless submit with `form="pg_settings_page_form"` stands before them. Before #13655 Return in any field of `settings_mailboxes.php` pressed the first box's Remove mailbox (its confirm the only guard); a box's drawer now presses its own Save on Return (`ws_mail_settings_script()`). The dialog prints its drawers after its form.
 - Moving only the dangerous button down is not enough: the next action button (Yes, delete) becomes the default.
 - A button that does its own job can also go on a form of its own (`panel-save-shortcut.md`, "And Return in a text field?").
 

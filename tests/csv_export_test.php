@@ -161,7 +161,10 @@ function test_csv_export_submitted_forms_import_unguards_its_cells()
 {
 	$source = file_get_contents(dirname(__DIR__) . '/pinegrap/import_submitted_forms.php');
 
-	pg_assert_true(strpos($source, "\$data = isset(\$row[\$key]) ? pg_csv_formula_unguard(\$row[\$key]) : '';") !== false, 'a non-file cell loses the export guard');
+	$module = file_get_contents(dirname(__DIR__) . '/pinegrap/includes/fn/submitted_form_import.php');
+
+	pg_assert_true(strpos($source, 'pg_submitted_form_import_values(') !== false, 'a non-file cell is read through pg_submitted_form_import_values()');
+	pg_assert_true(strpos($module, '$data = pg_csv_formula_unguard((string) $cell);') !== false, 'which takes the export guard off');
 }
 
 function test_csv_export_orders_guard_shopper_typed_text()

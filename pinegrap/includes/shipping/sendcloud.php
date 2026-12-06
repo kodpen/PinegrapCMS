@@ -534,6 +534,41 @@ function pg_label_sendcloud_parcel($parcel)
 }
 
 /**
+ * The ISO 3166-2 code (US-CA, IT-RM) Sendcloud takes for a state or
+ * province: the shipment's state code, else its state, as a full code of
+ * the address's country or, in a country whose carriers ask for the state,
+ * as the country's own short code (CA, RM), which the country's code is put
+ * before. A name or a code of another country is '' and left out. Pure.
+ *
+ * @param string $country    the address's country code
+ * @param string $state_code the shipment's state code (a plate number for TR)
+ * @param string $state      the state as kept with the address
+ * @return string
+ */
+function pg_label_sendcloud_state_code($country, $state_code, $state)
+{
+    $country = strtoupper(trim((string) $country));
+
+    if (preg_match('/^[A-Z]{2}$/', $country) !== 1) {
+        return '';
+    }
+
+    foreach (array($state_code, $state) as $code) {
+        $code = strtoupper(trim((string) $code));
+
+        if (preg_match('/^[A-Z]{2}-[A-Z0-9]{1,3}$/', $code) === 1) {
+            if (strncmp($code, $country . '-', 3) === 0) {
+                return $code;
+            }
+        } elseif (in_array($country, array('AU', 'BR', 'CA', 'IT', 'MX', 'US'), true) && (preg_match('/^[A-Z0-9]{1,3}$/', $code) === 1)) {
+            return $country . '-' . $code;
+        }
+    }
+
+    return '';
+}
+
+/**
  * The shipment's recipient as a Sendcloud address. Pure.
  *
  * @param mixed $recipient see the header of this file
@@ -542,7 +577,7 @@ function pg_label_sendcloud_parcel($parcel)
 function pg_label_sendcloud_recipient_address($recipient)
 {
     $text = 'pg_label_sendcloud_text';
-    $state = strtoupper($text($recipient, 'state_code'));
+    $country = strtoupper($text($recipient, 'country'));
 
     return array_filter(array(
         'name'                => mb_substr($text($recipient, 'name'), 0, 75, 'UTF-8'),
@@ -550,10 +585,8 @@ function pg_label_sendcloud_recipient_address($recipient)
         'address_line_2'      => $text($recipient, 'address_2'),
         'postal_code'         => $text($recipient, 'zip'),
         'city'                => $text($recipient, 'city'),
-        'country_code'        => strtoupper($text($recipient, 'country')),
-        // An ISO 3166-2 code (IT-RM) only: a plate number or a name is
-        // refused by the countries that need one.
-        'state_province_code' => (preg_match('/^[A-Z]{2}-[A-Z0-9]{1,3}$/', $state) === 1) ? $state : '',
+        'country_code'        => $country,
+        'state_province_code' => pg_label_sendcloud_state_code($country, $text($recipient, 'state_code'), $text($recipient, 'state')),
         'phone_number'        => $text($recipient, 'phone'),
         'email'               => $text($recipient, 'email'),
     ), 'strlen');
@@ -770,6 +803,44 @@ function pg_label_sendcloud_not_scanned($event)
 }
 
 /**
+ * The latest tracking event that says something: the one with the latest
+ * time, since the answer's order is not promised, among the events with a
+ * phase or exception of their own. An informative event (a note, a
+ * calculated estimate, no phase) never hides the carrier's last scan.
+ * With no such event, the first one listed. Pure.
+ *
+ * @param mixed $events the events of GET /parcels/tracking/{number}
+ * @return array array() for none
+ */
+function pg_label_sendcloud_latest_event($events)
+{
+    $events = is_array($events) ? array_values(array_filter($events, 'is_array')) : array();
+    $latest = null;
+    $latest_time = 0;
+
+    foreach ($events as $event) {
+        if (pg_label_sendcloud_not_scanned($event)) {
+            continue;
+        }
+
+        $time = strtotime(pg_label_sendcloud_text($event, 'event_at'));
+        $time = ($time === false) ? 0 : $time;
+
+        // An equal or missing time keeps the event listed first.
+        if (($latest === null) || ($time > $latest_time)) {
+            $latest = $event;
+            $latest_time = $time;
+        }
+    }
+
+    if ($latest !== null) {
+        return $latest;
+    }
+
+    return $events ? $events[0] : array();
+}
+
+/**
  * The shipment status of the latest tracking event: its phase, else its
  * exception. Pure.
  *
@@ -863,7 +934,8 @@ function pg_label_sendcloud_shipment($id, $account)
 function pg_label_sendcloud_download($parcel, $format, $account)
 {
     $mime = ($format === 'zpl') ? 'application/zpl' : 'application/pdf';
-    $query = ($format === 'zpl') ? '' : '?paper_size=a6';
+    // The paper size is one of Sendcloud's upper-case values (A4, A5, A6).
+    $query = ($format === 'zpl') ? '' : '?paper_size=A6';
     $read = pg_label_sendcloud_api('GET', '/parcels/' . rawurlencode($parcel) . '/documents/label' . $query, $account, null, $mime);
 
     if (!$read['ok'] || !pg_label_document_valid($read['body'], $format)) {
@@ -1434,7 +1506,7 @@ function pg_label_sendcloud_track($reference, $account)
 
     $data = isset($read['data']['data']) && is_array($read['data']['data']) ? $read['data']['data'] : $read['data'];
     $events = (isset($data['events']) && is_array($data['events'])) ? $data['events'] : array();
-    $event = $events ? reset($events) : array();
+    $event = pg_label_sendcloud_latest_event($events);
     $status = pg_label_sendcloud_status($event);
 
     if (($status === '') && pg_label_sendcloud_not_scanned($event)) {

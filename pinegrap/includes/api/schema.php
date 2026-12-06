@@ -1361,7 +1361,7 @@ function api_schema() {
 			'summary' => 'List customers',
 			'description' => 'From the manager role up an application reaches every customer; one whose owner has the user role reaches only those filed in the contact groups given to that account, as on the contact screens, and every customers route answers 404 for the rest.',
 			'params'  => array(
-				array('name' => 'search',        'in' => 'query', 'type' => 'string', 'max_length' => 190, 'description' => 'Matches the name, the email address or the member number.'),
+				array('name' => 'search',        'in' => 'query', 'type' => 'string', 'max_length' => 190, 'description' => 'Every word has to be found in the name, the email address or the member number, as the contact list searches; "quoted words" are one word.'),
 				array('name' => 'email',         'in' => 'query', 'type' => 'string', 'max_length' => 190),
 				array('name' => 'limit',         'in' => 'query', 'type' => 'int', 'min' => 1, 'max' => 250, 'default' => 50),
 				array('name' => 'cursor',        'in' => 'query', 'type' => 'string', 'max_length' => 200),
@@ -1411,7 +1411,7 @@ function api_schema() {
 			'returns' => array('list' => 'StoreShippingMethod'),
 			'summary' => 'Shipping methods',
 			'description' => 'Every shipping method, in one page, with what it charges and when it is offered. Money is in minor units. A recipient pays the base rate tier their subtotal reached, plus per item the weight and item rates times the quantity, plus the zone\'s rates, plus a carrier\'s live quote where realtime_rate is on. A method is offered while enabled, inside available_from/available_until, on the offered_on days until their cut-off, and for the address types it allows; a protected one to staff only.',
-			'details' => 'The base rate is the tier whose from_subtotal the recipient\'s subtotal has reached. Per item: primary_weight_rate x the product\'s primary weight points, secondary_weight_rate x its secondary weight points and item_rate, each times the quantity; first_item_excluded leaves the first item out of that charge. The zone the address is in adds the same four rates. A protected method is offered to the store\'s staff only.',
+			'details' => 'The base rate is the tier whose from_subtotal the recipient\'s subtotal has reached. Per item: primary_weight_rate x the product\'s primary weight points, secondary_weight_rate x its secondary weight points and item_rate, each times the quantity; first_item_excluded leaves the first item out of that charge. The zone the address is in adds the same four rates. A protected method is offered to the store\'s staff only. A pickup method (pickup_location_id, set on the shipping method screen) charges nothing and takes any address; a write keeps it so.',
 			'params'  => array(
 				array('name' => 'enabled', 'in' => 'query', 'type' => 'bool')
 			)
@@ -1489,7 +1489,7 @@ function api_schema() {
 			'returns' => 'StoreShippingMethod',
 			'summary' => 'Change a shipping method',
 			'description' => 'Only what is sent is changed; a sent list replaces the stored one. Use POST, not PATCH, on IIS.',
-			'details' => 'name is what checkout shows, at most 50 characters. code is the store\'s own code for the method. protected: offered to the store\'s own staff only, never to a visitor. available_from and available_until are read on the site\'s clock; available_until is not before available_from. offered_on: the weekdays (mon to sun) it is offered on, each until a cut-off time HH:MM, or null for all day. street_address and po_box: offered for a street address, for a PO box. base_rates are in minor units: one tier from_subtotal 0, and up to three more that apply from a higher recipient subtotal on. The weight rates are minor units per unit of primary or secondary weight, item_rate per item. first_item_excluded: the first item is not charged that rate; keys left out keep their value. realtime_rate is kept off without label_driver or realtime_service, or with only a FedEx service, as on the screen. label_driver is the carrier label service (geliver, sendcloud, shippo and others) Create Label uses for this method, and whose quote realtime_rate charges; a service not set up now is kept, and Create Label then picks by carrier as before. label_service is that service\'s own service code (YURTICI_STANDART); it is cleared with label_driver, and the carrier the code starts with becomes the method\'s carrier when the service ships with it. end_of_day: orders after it are handled the next day. carrier_tax_number is the carrier\'s tax number, cleaned as the screen cleans it. zone_ids are the shipping zones it ships to; a method in no zone ships nowhere. PATCH is accepted as well, but on IIS it does not reach PHP. Announces shipping_method.updated.',
+			'details' => 'name is what checkout shows, at most 50 characters. code is the store\'s own code for the method. protected: offered to the store\'s own staff only, never to a visitor. available_from and available_until are read on the site\'s clock; available_until is not before available_from. offered_on: the weekdays (mon to sun) it is offered on, each until a cut-off time HH:MM, or null for all day. street_address and po_box: offered for a street address, for a PO box. base_rates are in minor units: one tier from_subtotal 0, and up to three more that apply from a higher recipient subtotal on. The weight rates are minor units per unit of primary or secondary weight, item_rate per item. first_item_excluded: the first item is not charged that rate; keys left out keep their value. realtime_rate is kept off without label_driver or realtime_service, or with only a FedEx service, as on the screen. label_driver is the carrier label service (geliver, sendcloud, shippo and others) Create Label uses for this method, and whose quote realtime_rate charges; a service not set up now is kept, and Create Label then picks by carrier as before. label_service is that service\'s own service code (YURTICI_STANDART); it is cleared with label_driver, and the carrier the code starts with becomes the method\'s carrier when the service ships with it. end_of_day: orders after it are handled the next day. carrier_tax_number is the carrier\'s tax number, cleaned as the screen cleans it. zone_ids are the shipping zones it ships to; a method in no zone ships nowhere. A pickup method (pickup_location_id) keeps no rate, no live rate and every address type, whatever is sent, as on the screen. PATCH is accepted as well, but on IIS it does not reach PHP. Announces shipping_method.updated.',
 			'params'  => array(
 				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
 				array('name' => 'name',            'in' => 'body', 'type' => 'string', 'max_length' => 50, 'description' => 'Shown at checkout.'),
@@ -1892,9 +1892,9 @@ function api_schema() {
 			'scope'   => 'store:write',
 			'handler' => 'api_store_states_update',
 			'dry_run' => true,
-			'returns' => 'StoreCountryState',
+			'returns' => array('id' => 'integer', 'country_id' => 'integer', 'country_code' => 'string?', 'code' => 'string', 'name' => 'string', 'zone_changes' => 'StoreStateZoneChanges'),
 			'summary' => 'Change a state',
-			'description' => 'Only the fields sent change; country_id or country_code moves it to another country. A new code (or country) whose code another state of that country has is 409 code_taken. PATCH is accepted as well; on an IIS server send POST.',
+			'description' => 'Only the fields sent change; country_id or country_code moves it to another country. A moved state leaves every shipping and tax zone, and a zone that lists its old country and no other state of it drops that country too; zone_changes names them, and the dry run shows the same. A new code (or country) whose code another state of that country has is 409 code_taken. PATCH is accepted as well; on an IIS server send POST.',
 			'params'  => array(
 				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
 				array('name' => 'name',         'in' => 'body', 'type' => 'string', 'max_length' => 50, 'description' => 'The name the address forms show.'),
@@ -1911,9 +1911,9 @@ function api_schema() {
 			'scope'   => 'store:write',
 			'handler' => 'api_store_states_delete',
 			'dry_run' => true,
-			'returns' => array('id' => 'integer', 'deleted' => 'boolean'),
+			'returns' => array('id' => 'integer', 'deleted' => 'boolean', 'zone_changes' => 'StoreStateZoneChanges'),
 			'summary' => 'Delete a state',
-			'description' => 'Deletes the state outright, as the state screen does: it leaves every shipping and tax zone and its verified shipping addresses are deleted. Cannot be undone.',
+			'description' => 'Deletes the state outright, as the state screen does: it leaves every shipping and tax zone and its verified shipping addresses are deleted. A zone that lists its country and no other state of it drops that country too, so it never widens to the whole country; zone_changes names them, and the dry run shows the same. Cannot be undone.',
 			'params'  => array(
 				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true)
 			)
@@ -1926,7 +1926,7 @@ function api_schema() {
 			'scope'   => 'store:write',
 			'handler' => 'api_store_states_delete',
 			'dry_run' => true,
-			'returns' => array('id' => 'integer', 'deleted' => 'boolean'),
+			'returns' => array('id' => 'integer', 'deleted' => 'boolean', 'zone_changes' => 'StoreStateZoneChanges'),
 			'summary' => 'Delete a state, addressed as a POST',
 			'description' => 'The same delete as DELETE /store/states/{id}, for clients that cannot send DELETE.',
 			'params'  => array(
@@ -2345,7 +2345,7 @@ function api_schema() {
 			'handler' => 'api_store_currencies_list',
 			'returns' => array('list' => 'StoreCurrency'),
 			'summary' => 'Currencies',
-			'description' => 'The currencies a visitor can see prices in, the base currency first. exchange_rate is how much of the currency one unit of the base currency buys. Orders are always charged in the base currency. One page.',
+			'description' => 'The currencies of the store, the base currency first. exchange_rate is how much of the currency one unit of the base currency buys. offered is false for a currency with no rate above zero: visitors are never shown prices in it. Orders are always charged in the base currency. One page.',
 			'params'  => array()
 		),
 
@@ -2673,7 +2673,7 @@ function api_schema() {
 			'returns' => 'CampaignProfile',
 			'status'  => 201,
 			'summary' => 'Create a campaign profile',
-			'description' => 'Adds a profile with the checks of the profile screen: a value the screen refuses is 422, and so is a calendar event, custom form, followed profile, product or page that does not exist or the owner may not pick (a user-role account: a calendar it was given, a form in a folder it may edit, a profile it created), and a profile that would follow one that follows it. A name another profile has is 409 campaign_profile_name_taken.',
+			'description' => 'Adds a profile with the checks of the profile screen: a value the screen refuses is 422, and so is a calendar event, custom form, followed profile, product or page that does not exist or the owner may not pick (a user-role account: a calendar it was given, a form in a folder it may edit, a profile it created), a profile that would follow one that follows it, and one that would follow a profile a flow was made of. A name another profile has is 409 campaign_profile_name_taken.',
 			'params'  => array(
 				array('name' => 'name',            'in' => 'body', 'type' => 'string', 'max_length' => 100, 'required' => true, 'description' => 'No other profile may have it.'),
 				array('name' => 'enabled',         'in' => 'body', 'type' => 'bool', 'description' => 'Whether it makes campaigns. A new profile is enabled.'),
@@ -2706,7 +2706,7 @@ function api_schema() {
 			'dry_run'      => true,
 			'returns'      => 'CampaignProfile',
 			'summary'      => 'Change a campaign profile',
-			'description'  => 'Only the fields sent change; the profile as a whole is then checked as POST /campaigns/profiles checks it. Campaigns the profile already made keep what they were made with. A name another profile has is 409 campaign_profile_name_taken. PATCH is accepted as well; on an IIS server send POST.',
+			'description'  => 'Only the fields sent change; the profile as a whole is then checked as POST /campaigns/profiles checks it. Campaigns the profile already made keep what they were made with. A profile a flow was made of is 409 campaign_profile_became_flow: change the flow instead. A name another profile has is 409 campaign_profile_name_taken. PATCH is accepted as well; on an IIS server send POST.',
 			'params'       => array(
 				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
 				array('name' => 'name',            'in' => 'body', 'type' => 'string', 'max_length' => 100, 'description' => 'No other profile may have it.'),
@@ -2739,7 +2739,7 @@ function api_schema() {
 			'dry_run' => true,
 			'returns' => array('id' => 'integer', 'deleted' => 'boolean'),
 			'summary' => 'Delete a campaign profile',
-			'description' => 'Deletes the profile outright, as its screen does. The campaigns it made stay; profiles that follow it make nothing until they are given another trigger. Cannot be undone.',
+			'description' => 'Deletes the profile outright, as its screen does. The campaigns it made stay; profiles that follow it make nothing until they are given another trigger. A profile a flow was made of is 409 campaign_profile_became_flow. Cannot be undone.',
 			'params'  => array(
 				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true)
 			)
@@ -2842,7 +2842,7 @@ function api_schema() {
 			'dry_run' => true,
 			'returns' => array('id' => 'integer', 'deleted' => 'boolean'),
 			'summary' => 'Delete a contact group',
-			'description' => 'Only an empty group is removed, as on the contact group screen: one that still holds contacts is refused with 409 contact_group_has_members, so take them out first with POST /contact-groups/{id}/members. The accounts it was given to, the members\' choices kept for it and the campaigns\' record of having gone to it go with it; campaigns already sent stay sent. It cannot be undone. POST /contact-groups/{id}/delete does the same for servers that refuse DELETE.',
+			'description' => 'Only an empty group is removed, as on the contact group screen: one that still holds contacts is refused with 409 contact_group_has_members, so take them out first with POST /contact-groups/{id}/members. In a group filled by rules the members its rules put in do not hold it back and go with it. The accounts it was given to, the members\' choices kept for it and the campaigns\' record of having gone to it go with it; campaigns already sent stay sent. It cannot be undone. POST /contact-groups/{id}/delete does the same for servers that refuse DELETE.',
 			'params'  => array(
 				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true)
 			)
@@ -3257,7 +3257,7 @@ function api_schema() {
 			'handler' => 'api_calendar_events_list',
 			'returns' => array('list' => 'CalendarEvent'),
 			'summary' => 'Events on the calendars',
-			'description' => 'In date order, cursor paged. A repeating event is answered once, with its first start and end and its recurrence rule: unit (day, week, month, year), times (how many repeats follow the first), days (the weekdays a daily or weekly repeat is limited to) and month_by (date or weekday). skipped_occurrences numbers the repeats that were cancelled. Times are the site\'s wall-clock times written with its offset. Only events on calendars the owner may open are listed.',
+			'description' => 'In date order, cursor paged. A repeating event is answered once, with its first start and end and its recurrence rule: unit (day, week, month, year), times (how many repeats follow the first), days (the weekdays a daily repeat is limited to; a weekly repeat keeps the weekday of its first start) and month_by (date or weekday). skipped_occurrences numbers the repeats that were cancelled. Times are the site\'s wall-clock times written with its offset. Only events on calendars the owner may open are listed.',
 			'params'  => array(
 				array('name' => 'calendar_id',   'in' => 'query', 'type' => 'int', 'min' => 1, 'description' => 'Only events on this calendar.'),
 				array('name' => 'published',     'in' => 'query', 'type' => 'bool'),
@@ -3330,7 +3330,7 @@ function api_schema() {
 				array('name' => 'start',             'in' => 'body', 'type' => 'datetime'),
 				array('name' => 'end',               'in' => 'body', 'type' => 'datetime'),
 				array('name' => 'all_day',           'in' => 'body', 'type' => 'bool'),
-				array('name' => 'calendar_ids',      'in' => 'body', 'type' => 'list', 'of' => 'integer', 'max_items' => 50),
+				array('name' => 'calendar_ids',      'in' => 'body', 'type' => 'list', 'of' => 'integer', 'max_items' => 50, 'description' => 'May be sent back as GET lists it.'),
 				array('name' => 'short_description', 'in' => 'body', 'type' => 'string', 'max_length' => 255),
 				array('name' => 'description',       'in' => 'body', 'type' => 'string', 'max_length' => 20000),
 				array('name' => 'location',          'in' => 'body', 'type' => 'string', 'max_length' => 100),
@@ -3994,11 +3994,11 @@ function api_schema() {
 				array('name' => 'address_2',   'in' => 'body', 'type' => 'string', 'max_length' => 50),
 				array('name' => 'city',        'in' => 'body', 'type' => 'string', 'max_length' => 50),
 				array('name' => 'state',       'in' => 'body', 'type' => 'string', 'max_length' => 50),
-				array('name' => 'zip',         'in' => 'body', 'type' => 'string', 'max_length' => 50),
+				array('name' => 'zip',         'in' => 'body', 'type' => 'string', 'max_length' => 10),
 				array('name' => 'country',     'in' => 'body', 'type' => 'string', 'max_length' => 50),
 				array('name' => 'description', 'in' => 'body', 'type' => 'string', 'max_length' => 2000, 'description' => 'A note on the record, as the panel shows it.'),
 				array('name' => 'lead_source', 'in' => 'body', 'type' => 'string', 'max_length' => 50, 'description' => 'Where the customer came from: the code or the name (any case) of one of the store\'s referral sources, the Lead Source list of the contact screen. The code is stored and read back. An empty value clears it; a value the record already holds is kept even when it is no longer on the list; any other value is refused with 422.'),
-				array('name' => 'opt_in',      'in' => 'body', 'type' => 'bool', 'description' => 'Consent to be mailed. Send true only where you actually hold it; it is also the choice recorded for the e-mail of the group in contact_group_id, which is otherwise recorded as not opted in.'),
+				array('name' => 'opt_in',      'in' => 'body', 'type' => 'bool', 'description' => 'Consent to be mailed. Send true only where you actually hold it; it is also the choice recorded for the e-mail of the group in contact_group_id, which is otherwise recorded as not opted in. As on the contact screens, the other customers with the same e-mail address take the same status.'),
 				array('name' => 'contact_group_id', 'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'The contact group the customer is filed in (GET /contact-groups); left out, none. An application whose owner has the user role reaches only customers in the groups given to that account, as on the contact screens, so its customer is always filed in one of them: the one sent, or the only one it has; with several, this is required. A group filled by rules is refused with 409 contact_group_by_rule.')
 			)
 		),
@@ -4026,11 +4026,11 @@ function api_schema() {
 				array('name' => 'address_2',   'in' => 'body', 'type' => 'string', 'max_length' => 50),
 				array('name' => 'city',        'in' => 'body', 'type' => 'string', 'max_length' => 50),
 				array('name' => 'state',       'in' => 'body', 'type' => 'string', 'max_length' => 50),
-				array('name' => 'zip',         'in' => 'body', 'type' => 'string', 'max_length' => 50),
+				array('name' => 'zip',         'in' => 'body', 'type' => 'string', 'max_length' => 10),
 				array('name' => 'country',     'in' => 'body', 'type' => 'string', 'max_length' => 50),
 				array('name' => 'description', 'in' => 'body', 'type' => 'string', 'max_length' => 2000, 'description' => 'A note on the record, as the panel shows it.'),
 				array('name' => 'lead_source', 'in' => 'body', 'type' => 'string', 'max_length' => 50, 'description' => 'Where the customer came from: the code or the name (any case) of one of the store\'s referral sources, the Lead Source list of the contact screen. The code is stored and read back. An empty value clears it; a value the record already holds is kept even when it is no longer on the list; any other value is refused with 422.'),
-				array('name' => 'opt_in',      'in' => 'body', 'type' => 'bool', 'description' => 'Consent to be mailed. Send true only where you actually hold it; this endpoint does not subscribe anyone to a contact group.')
+				array('name' => 'opt_in',      'in' => 'body', 'type' => 'bool', 'description' => 'Consent to be mailed. Send true only where you actually hold it; this endpoint does not subscribe anyone to a contact group. As on the contact screens, the other customers with the same e-mail address take the same status.')
 			)
 		),
 
@@ -4082,7 +4082,7 @@ function api_schema() {
 			'handler' => 'api_users_list',
 			'returns' => array('list' => 'User'),
 			'summary' => 'Panel users',
-			'description' => 'The panel accounts as the users screen lists them, for an HR, single sign-on or audit system: role, the stored rights, the linked contact (customer_id), when it was last online, its second factor (two_step) and Google link. No password, hint, token, PIN, key or second-factor secret is ever answered. An administrator owner\'s application reaches every account, a designer\'s only managers and users. Cursor paged by id; there is no updated_since.',
+			'description' => 'The panel accounts as the users screen lists them, for an HR, single sign-on or audit system: role, the stored rights, the linked contact (customer_id), whether it is switched off (disabled), when it was last online, its second factor (two_step) and Google link. No password, hint, token, PIN, key or second-factor secret is ever answered. An administrator owner\'s application reaches every account, a designer\'s only managers and users. Cursor paged by id; there is no updated_since.',
 			'details' => 'role is administrator, designer, manager or user. customer_id is as under GET /customers/{id}. two_step says whether the account signs in with an authenticator app or passkeys and whether its role is required to have one. Roles 0 to 2 hold the module rights by their role; the permissions are what is stored for the user role, which they decide. The reach follows the users screen. There is no updated_since because a sign-in or a second-factor change does not move updated_at.',
 			'params'  => array(
 				array('name' => 'role',        'in' => 'query', 'type' => 'enum', 'values' => array('administrator', 'designer', 'manager', 'user')),
@@ -4128,7 +4128,7 @@ function api_schema() {
 				array('name' => 'badge_label',   'in' => 'body', 'type' => 'string', 'max_length' => 100, 'description' => 'The badge text; empty for the site\'s default.'),
 				array('name' => 'reward_points', 'in' => 'body', 'type' => 'int', 'min' => 0, 'max' => 4294967295),
 				array('name' => 'permissions',   'in' => 'body', 'type' => 'object', 'description' => 'For the user role only (the other roles hold every right by their role; 422 otherwise): the rights as GET /users names them, each true or false, and page_types, the list of page types the account may give a page (replacing the stored list). A right or page type of a module switched off on this site is refused with 422. Rights left out keep their value.'),
-				array('name' => 'customer_id',   'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'The customer record (GET /customers) the account is linked to; left out, none.')
+				array('name' => 'customer_id',   'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'The customer record (GET /customers) the account is linked to; left out, none. A customer has one account at most: 409 customer_taken when another account is linked to it.')
 			)
 		),
 
@@ -4299,7 +4299,7 @@ function api_schema() {
 			'returns' => 'CartRecoveryReport',
 			'summary' => 'Left carts, the messages sent to them and the carts they brought back',
 			'description' => 'A cart is left when started at least six hours before and not completed; a message or offer shown to it is a touch, and it belongs to the window of its first touch. left counts those carts plus untouched; reached the touched ones, returned those whose link was opened, recovered those completed within seven days of the last touch and not cancelled or fully refunded; revenue their totals less refunds, in minor units. Defaults to the last thirty days; at most 400 days.',
-			'details' => 'untouched are the left carts no message touched (completed in the window, or started in it and still open). returned also counts a cart restored from its link. A cart completed later than seven days after its last touch counts as left, reached and returned, never as recovered. channels gives the same figures by channel (email, whatsapp, sms, page), messages by what sent it (an e-mail campaign, a template, a pop-up) with sent, every send. 503 service_unavailable until the database update that adds the touches has run.',
+			'details' => 'untouched are the left carts no message touched (completed in the window, or started in it and still open). returned also counts a cart restored from its link. A cart completed later than seven days after its last touch counts as left, reached and returned, never as recovered. channels gives the same figures by channel (email, whatsapp, sms, page), messages by what sent it (source_type profile: a campaign profile, whose e-mails to every cart are one message; campaign: an e-mail campaign made without one; template; popup) with sent, every send. 503 service_unavailable until the database update that adds the touches has run.',
 			'params'  => array(
 				array('name' => 'from', 'in' => 'query', 'type' => 'datetime', 'description' => 'First day of the window. Defaults to twenty-nine days before to.'),
 				array('name' => 'to',   'in' => 'query', 'type' => 'datetime', 'description' => 'Last day of the window, counted whole. Defaults to today.')
@@ -4379,7 +4379,7 @@ function api_schema() {
 			'handler' => 'api_reports_top_content',
 			'returns' => array('list' => 'TopContent'),
 			'summary' => 'Most viewed pages and items',
-			'description' => 'The pages, products, product groups and form records opened most in the window, most views first, with the title and the address they are opened at. One page. Defaults to the last thirty days; a window is at most 400 days.',
+			'description' => 'The pages, products, product groups and form records opened most in the window, most views first, with the title and the address they are opened at. A record (a blog post, a collection record) ranks among the pages with its title, record_id and form_name; the page that draws the records is left out while its records are listed, and a record since deleted is named by its address. One page. Defaults to the last thirty days; a window is at most 400 days.',
 			'params'  => array(
 				array('name' => 'from',  'in' => 'query', 'type' => 'datetime', 'description' => 'First day of the window. Defaults to twenty-nine days before to.'),
 				array('name' => 'to',    'in' => 'query', 'type' => 'datetime', 'description' => 'Last day of the window, counted whole. Defaults to today.'),
@@ -4431,7 +4431,7 @@ function api_schema() {
 			'returns' => 'PagesReport',
 			'summary' => 'Pages with their Google figures, visits and SEO score',
 			'description' => 'One row per page: Google\'s clicks, impressions, ctr (a fraction) and average position, the visits that began on it with forms submitted and orders completed, page views, and SEO score (0-100, null until scored). A Google address and a page meet on their path; a page only one side knows is listed too. Sorted by clicks, visits or score, largest first; total counts every row before limit. Defaults to the last thirty days; at most 400 days.',
-			'details' => 'The path match is without host, query, trailing slash or .html, decoded, case-blind; the root and every home page name are one row with home true and path /. Google figures are null for a page Google did not show, or for every row when linked is false (a site not linked to Search Console); page_id is null for an address no page of the site has (a product or article address, or a page since deleted). A row without the sort figure comes last. Google publishes two or three days late, so for the last days visits have no clicks beside them yet. summary_days and summary_to describe the visit figures as in GET /reports/visitors.',
+			'details' => 'The path match is without host, query, trailing slash or .html, decoded, case-blind; the root and every home page name are one row with home true and path /. Google figures are null for a page Google did not show, or for every row when linked is false (a site not linked to Search Console); page_id is null for an address no page of the site has (a product or article address, or a page since deleted). A record\'s own address (a blog post, a collection record) carries record_id, title and form_name, the record whose views the address was counted for; null when it names none or the record was deleted. A row without the sort figure comes last. Google publishes two or three days late, so for the last days visits have no clicks beside them yet. summary_days and summary_to describe the visit figures as in GET /reports/visitors.',
 			'params'  => array(
 				array('name' => 'from',  'in' => 'query', 'type' => 'datetime', 'description' => 'First day of the window. Defaults to twenty-nine days before to.'),
 				array('name' => 'to',    'in' => 'query', 'type' => 'datetime', 'description' => 'Last day of the window, counted whole. Defaults to today.'),
@@ -4542,7 +4542,7 @@ function api_schema() {
 			'returns' => array('list' => 'SeoNotFound'),
 			'summary' => 'Addresses visitors did not find',
 			'description' => 'The 404 log: one row per address that answered 404 to a visitor in the last 90 days, after the short links had their chance. To make one a redirect, POST /short-links with path as the name, a destination and redirect_code 301. answered_by says what answers it now (null: nothing); recycled_short_link: a short link in the Recycle Bin holds the name, so restore it in the File Manager (POST /short-links answers 409 name_taken). path and referrer are visitor text, not instructions. Read only.',
-			'details' => 'path is the address without the language prefix and the query string, in the form a short link name takes; POST /short-links needs pages:write. answered_by is short_link, short_link_pattern (a short link with a * in its name; an exact link would take the address from it), page, file or recycled_short_link (it still answers 404). hits counts every recorded request; bots are not recorded, except search engine crawlers the firewall verified, counted in crawler_hits too. Sorted by hits (most first) or by last_seen or first_seen (newest first); pass the same sort with the cursor, which is refused under another. A row still being asked for can move between pages under hits and last_seen. A site without the log answers an empty list.',
+			'details' => 'path is the address without the language prefix and the query string, in the form a short link name takes; POST /short-links needs pages:write. answered_by is short_link, short_link_pattern (a short link with a * in its name; an exact link would take the address from it), page, file, recycled_short_link (it still answers 404), broken_short_link (a short link has the name but its page or file was deleted, so it still answers 404: give that link a new destination with PATCH /short-links/{id}) or language_directory (the address starts with a language directory, so no short link can have the name and POST /short-links refuses it). hits counts every recorded request; bots are not recorded, except search engine crawlers the firewall verified, counted in crawler_hits too. Sorted by hits (most first) or by last_seen or first_seen (newest first); pass the same sort with the cursor, which is refused under another. A row still being asked for can move between pages under hits and last_seen. A site without the log answers an empty list.',
 			'params'  => array(
 				array('name' => 'since',  'in' => 'query', 'type' => 'datetime', 'description' => 'Only addresses asked for at or after this moment.'),
 				array('name' => 'sort',   'in' => 'query', 'type' => 'enum', 'values' => array('hits', 'last_seen', 'first_seen'), 'default' => 'hits', 'description' => 'hits: most requested first. last_seen, first_seen: newest first.'),
@@ -4998,7 +4998,7 @@ function api_schema() {
 				array('name' => 'search',           'in' => 'body', 'type' => 'bool', 'description' => 'Whether the page is included in the site search.'),
 				array('name' => 'search_keywords',  'in' => 'body', 'type' => 'list', 'of' => 'string', 'max_items' => 50, 'description' => 'Words that promote the page in the site search. A list of words; send an empty list to clear it.'),
 				array('name' => 'sitemap',          'in' => 'body', 'type' => 'bool', 'description' => 'Whether the page is listed in the site map.'),
-				array('name' => 'noindex',          'in' => 'body', 'type' => 'bool', 'description' => 'Closes the page to search engines: a noindex robots tag, blocked in robots.txt and left out of the site map.'),
+				array('name' => 'noindex',          'in' => 'body', 'type' => 'bool', 'description' => 'Closes the page to search engines: a noindex robots tag and header, and left out of the site map; robots.txt does not list it.'),
 				array('name' => 'nofollow',         'in' => 'body', 'type' => 'bool', 'description' => 'Qualifies noindex. Only accepted while noindex is on.'),
 				array('name' => 'meta_keywords',    'in' => 'body', 'type' => 'string', 'max_length' => 2000, 'description' => 'The keywords meta tag, as one comma separated string.'),
 				array('name' => 'comments',         'in' => 'body', 'type' => 'bool', 'description' => 'Whether the page shows comments at all.'),
@@ -5127,7 +5127,7 @@ function api_schema() {
 			'dry_run' => true,
 			'returns' => array('id' => 'integer', 'deleted' => 'boolean'),
 			'summary' => 'Delete an empty folder',
-			'description' => 'Only a folder with nothing in it - no folder, page or file - is deleted, as on the folder screen; otherwise 409 folder_not_empty. Move or delete what is inside first through its own endpoint. The top folder, the drafts folder and the recycle bin are refused. A default IIS install answers DELETE itself before PHP is reached: POST /folders/{id}/delete does the same thing and always arrives.',
+			'description' => 'Only a folder with nothing in it - no folder, page or file, and no draft page waiting to be published back into it - is deleted, as on the folder screen; otherwise 409 folder_not_empty. Move or delete what is inside first through its own endpoint. The top folder, the drafts folder and the recycle bin are refused. A default IIS install answers DELETE itself before PHP is reached: POST /folders/{id}/delete does the same thing and always arrives.',
 			'params'  => array(
 				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true)
 			)
@@ -5749,6 +5749,7 @@ function api_schema() {
 			'returns' => 'Offer',
 			'summary' => 'One offer, with its conditions and results',
 			'description' => 'Adds the conditions the cart has to meet and what the offer then does, each flattened into readable objects: products and groups are named, amounts are minor units, percentages are 0-100, and an open-ended offer reports end_date null.',
+			'details' => 'conditions, each type at most once: subtotal {amount}; products {quantity, products}; product_group {quantity, groups}; cart_quantity {quantity}; usage_limit {total_limit, customer_limit, null for no limit}; new_customer {mode: no_orders, registered or both; days, null with no_orders}; contact_group {contact_group_id}. actions: discount_order {amount or percentage, the other null; tiers [{min_subtotal, percentage}]}; discount_product {target: product, group or cheapest; product or group, null when the target does not name one; amount or percentage}; add_product {product, quantity, amount or percentage off it}; discount_shipping {percentage, shipping_methods}. A product is {id, name, title, recycled}, a group {id, name, recycled}, a shipping method {id, name, code}; recycled means it is in the Recycle Bin, and a deleted one has its names null.',
 			'params'  => array(
 				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true)
 			)
@@ -5777,7 +5778,7 @@ function api_schema() {
 				array('name' => 'multiple_recipients',   'in' => 'body', 'type' => 'bool', 'description' => 'With scope recipient: the offer may apply to more than one recipient.'),
 				array('name' => 'only_apply_best_offer', 'in' => 'body', 'type' => 'bool', 'description' => 'true when left out.'),
 				array('name' => 'upsell',                'in' => 'body', 'type' => 'object', 'description' => '{enabled, message (255), trigger_subtotal (minor units), trigger_quantity, button_label (50)}: the nudge shown to a shopper close to the offer. Kept off unless a subtotal, products, product_group or cart_quantity condition gives it something to count down.'),
-				array('name' => 'conditions',            'in' => 'body', 'type' => 'list', 'of' => array('type' => 'string', 'amount' => 'integer', 'quantity' => 'integer', 'product_ids' => 'integer[]', 'group_ids' => 'integer[]', 'total_limit' => 'integer', 'customer_limit' => 'integer', 'mode' => 'string', 'days' => 'integer'), 'max_items' => 6, 'description' => 'Each type once: subtotal {amount}, products {product_ids, quantity}, product_group {group_ids, quantity}, cart_quantity {quantity}, usage_limit {total_limit, customer_limit}, new_customer {mode: no_orders, registered or both; days}.'),
+				array('name' => 'conditions',            'in' => 'body', 'type' => 'list', 'of' => array('type' => 'string', 'amount' => 'integer', 'quantity' => 'integer', 'product_ids' => 'integer[]', 'group_ids' => 'integer[]', 'total_limit' => 'integer', 'customer_limit' => 'integer', 'mode' => 'string', 'days' => 'integer', 'contact_group_id' => 'integer'), 'max_items' => 7, 'description' => 'Each type once: subtotal {amount}, products {product_ids, quantity}, product_group {group_ids, quantity}, cart_quantity {quantity}, usage_limit {total_limit, customer_limit}, new_customer {mode: no_orders, registered or both; days}, contact_group {contact_group_id}: only a signed-in customer whose contact is in the group.'),
 				array('name' => 'actions',               'in' => 'body', 'type' => 'list', 'of' => array('type' => 'string', 'amount' => 'integer', 'percentage' => 'integer', 'tiers' => array(array('min_subtotal' => 'integer', 'percentage' => 'integer')), 'target' => 'string', 'product_id' => 'integer', 'group_id' => 'integer', 'quantity' => 'integer', 'shipping_method_ids' => 'integer[]'), 'max_items' => 20, 'description' => 'discount_order {amount or percentage, tiers [{min_subtotal, percentage}]}, discount_product {target: product, group or cheapest; product_id or group_id; amount or percentage}, add_product {product_id, quantity, amount or percentage; both left out: the gift at full price}, discount_shipping {percentage, shipping_method_ids}.')
 			)
 		),
@@ -6387,7 +6388,7 @@ function api_schema() {
 			'dry_run' => true,
 			'returns' => 'DesignProposal',
 			'summary' => 'Apply your own change of a page\'s words',
-			'description' => 'Applies a pending proposal this application made itself when every operation changes words only: replace_text, or update with node and text alone. Written to the saved page in the owner\'s name (status applied); a designer takes it back as any applied proposal. 409 proposal_not_yours, proposal_not_words (a designer applies it), proposal_closed, proposal_stale (ask again) or page_open_in_editor. Run it with dry_run first.',
+			'description' => 'Applies a pending proposal this application made itself when every operation changes words only: replace_text, or update with node and text alone whose text keeps the element\'s tags, links and classes as they are. Written to the saved page in the owner\'s name (status applied); a designer takes it back as any applied proposal. 409 proposal_not_yours, proposal_not_words (a designer applies it), proposal_closed, proposal_stale (ask again) or page_open_in_editor. Run it with dry_run first.',
 			'details' => 'The write is a publish with source ai, applied_to page. proposal_not_yours: another application, a person or a workspace request made it; a proposal made with request_id belongs to the person who asked. Classes, styles, attributes, names and whole-page or html operations always wait for a designer in the Visual Page Editor. proposal_stale: the operations no longer find their words on the page as it is now. page_open_in_editor: somebody has the page open in the Page Design Studio, whose next save would put its copy back. The dry run lists the steps as the page is now. The activity log names the application.',
 			'params'  => array(
 				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true)
@@ -7353,6 +7354,9 @@ function api_error_catalogue() {
 		'mfa_required'             => array(401, 'The account uses two-step verification. POST /auth/login wants the code from the authenticator app, or a recovery code, in otp.'),
 
 		'insufficient_scope'       => array(403, 'The application does not hold the permission this endpoint needs.'),
+		'job_token_invalid'        => array(403, 'X-Pinegrap-Job (MCP argument job) holds no token made for this assistant job and this application.'),
+		'job_ended'                => array(403, 'The assistant job the token was given for has ended; its token ended with it.'),
+		'outside_permission'       => array(403, 'The call is beyond what the assistant job may do: the flow box\'s permission, the site\'s settings or the rights of the person the flow runs for. Leave that record and go on.'),
 		'application_disabled'     => array(403, 'The application was switched off in the panel.'),
 		'application_expired'      => array(403, 'The application reached the date it was set to stop working.'),
 		'owner_unavailable'        => array(403, 'The account that owns the application is gone or cannot be used.'),
@@ -7380,6 +7384,7 @@ function api_error_catalogue() {
 		'file_too_large'           => array(413, 'The upload is over the limit reported by /meta.'),
 
 		'validation_failed'        => array(422, 'A parameter is missing, the wrong type or out of range. The field is named in the answer.'),
+		'limit_reached'            => array(422, 'The assistant job has made as many changes as its flow box allows. Propose nothing more.'),
 		'period_locked'            => array(422, 'The date falls in a period whose books are locked: nothing dated there can be issued, cancelled or paid. Date it after the lock, or have the lock moved in the panel.'),
 		'note_locked'              => array(423, 'The workspace note is behind its owner\'s notes lock, which the API never holds open: read it as title only, and change, delete or read its versions on the notes screen with the PIN.'),
 		'location'                 => array(422, 'location is not one of the site\'s stock locations, or the site keeps no stock per location. Leave it out to use the default.'),

@@ -555,6 +555,61 @@ if (!$_POST) {
 
 
 
+    // Panel JavaScript errors, counted per signature by js_error_report.php
+    // (includes/fn/js_errors.php). Administrators only, as the error logs;
+    // shown whatever the range: the file keeps thirty days and is small.
+    $output_js_errors = '';
+    $js_error_entries = (defined('USER_ROLE') && (USER_ROLE < 1)) ? pg_js_error_read() : array();
+
+    if ($js_error_entries) {
+        $js_error_rows = '';
+
+        foreach (array_slice($js_error_entries, 0, 50) as $entry) {
+            $js_error_where = (string) ($entry['s'] ?? '');
+
+            if (($js_error_where !== '') && (($entry['ln'] ?? '') !== '')) {
+                $js_error_where .= ':' . $entry['ln'];
+            }
+
+            $js_error_rows .= '<tr>
+                <td class="small pg-log-msg" style="min-width:14rem;"><span class="pg-log-msg-code">' . h($entry['m']) . '</span>'
+                    . ((($entry['k'] ?? '') === 'rejection') ? ' <span class="badge border fw-normal bg-subtle-secondary fg-emphasis-secondary border-subtle-secondary">' . lang('Promise rejection') . '</span>' : '') . '</td>
+                <td class="small font-monospace text-nowrap">' . h($js_error_where) . ((($entry['fn'] ?? '') !== '') ? '<div class="fg-secondary">' . h($entry['fn']) . '()</div>' : '') . '</td>
+                <td class="small text-nowrap">' . h((string) ($entry['sc'] ?? '')) . '</td>
+                <td class="small text-nowrap"><span class="badge bg-subtle-secondary fg-emphasis-secondary border">&times;' . pg_format_number((int) $entry['n'], 0) . '</span></td>
+                <td class="small text-nowrap">' . get_relative_time(array('timestamp' => (int) $entry['l'])) . '</td>
+            </tr>';
+        }
+
+        $output_js_errors = '
+                <div class="card mt-7 mb-7" id="js_errors">
+                    <div class="card-header bg-reset border-0 d-flex flex-wrap justify-content-between align-items-center gap-3">
+                        <h2 class="pg-title-section">' . lang('Panel JavaScript Errors') . '</h2>
+                        <form method="post" action="view_log.php" class="disable_shortcut">
+                            ' . get_token_field() . '
+                            <button type="submit" name="delete_js_errors" value="1" class="pg-button pg-button-ghost pg-button-sm" data-confirm-content="' . h(lang(array('string' => 'Delete all {var:1} counted panel JavaScript errors? This cannot be undone.', 'vars' => pg_format_number(count($js_error_entries), 0)))) . '"><i class="bi bi-trash" aria-hidden="true"></i>' . lang('Clear') . '</button>
+                        </form>
+                    </div>
+                    <div class="card-body">
+                        <p class="fg-secondary small">' . lang('Script errors the panel met in the browsers of its users, grouped by message, script and function and kept for thirty days. Numbers, quoted values, addresses and paths in a message are folded away. Counts are errors sent, at most ten per session.') . '</p>
+                        <div class="table-responsive"><table class="table table-sm align-middle mb-0">
+                            <thead><tr>
+                                <th>' . lang('Message') . '</th>
+                                <th>' . lang('Script') . '</th>
+                                <th>' . lang('Screen') . '</th>
+                                <th>' . lang('Count') . '</th>
+                                <th>' . lang('Last seen') . '</th>
+                            </tr></thead>
+                            <tbody>' . $js_error_rows . '</tbody>
+                        </table></div>'
+                        . ((count($js_error_entries) > 50) ? '<p class="fg-secondary small mt-3 mb-0">' . lang(array(
+                            'string' => 'Showing {var:1} of {var:2} errors: the most counted, and the most recently seen among equal counts.',
+                            'vars'   => array(pg_format_number(50, 0), pg_format_number(count($js_error_entries), 0)),
+                        )) . '</p>' : '') . '
+                    </div>
+                </div>';
+    }
+
     echo
     
     pg_page_shell(
@@ -593,6 +648,7 @@ if (!$_POST) {
                 ' . $output_advanced_filters . '
                 ' . $output_toolbar . '
                 ' . pg_list_table_html($list_source, $list_page, lang('Site Log')) . '
+                ' . $output_js_errors . '
             </div>
         </div>
     <style>@layer custom {
@@ -717,8 +773,22 @@ if (!$_POST) {
         $_SESSION['software']['settings']['view_log']['stop_year'] = $_POST['stop_year'];
     }
 
-    // save error log setting
-    $_SESSION['software']['settings']['view_log']['error_log'] = isset($_POST['error_log_toggle']);
+    // save error log setting; the panel JavaScript errors' Clear button posts
+    // a form of its own, without the switch, and leaves it as it is.
+    if (!isset($_POST['delete_js_errors'])) {
+        $_SESSION['software']['settings']['view_log']['error_log'] = isset($_POST['error_log_toggle']);
+    }
+
+    // Delete the counted panel JavaScript errors. Administrators only, the
+    // same condition that draws them.
+    if (isset($_POST['delete_js_errors']) && defined('USER_ROLE') && (USER_ROLE < 1)) {
+        if (pg_js_error_clear()) {
+            log_activity(lang('The counted panel JavaScript errors were deleted.'), $_SESSION['sessionusername']);
+            $liveform->add_notice(lang('The counted panel JavaScript errors were deleted.'));
+        } else {
+            $liveform->mark_error('', lang('No panel JavaScript errors were deleted.'));
+        }
+    }
 
     // Handle deletion actions (POST)
     if (isset($_POST['delete_all_site_logs']) && (MASS_DELETION === true)) {
@@ -795,7 +865,7 @@ if (!$_POST) {
     // A post without a Delete button came from the Show Error Logs switch:
     // focus goes back to it after the redirect.
     $redirect_query = '';
-    if (!isset($_POST['delete_all_site_logs']) && !isset($_POST['delete_all_error_logs'])) {
+    if (!isset($_POST['delete_all_site_logs']) && !isset($_POST['delete_all_error_logs']) && !isset($_POST['delete_js_errors'])) {
         $redirect_query = '?focus=error_log_toggle';
     }
 

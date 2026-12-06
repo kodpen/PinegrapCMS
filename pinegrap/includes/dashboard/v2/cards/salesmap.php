@@ -4,7 +4,8 @@
  *
  * The Sales map card: the last 30 days' revenue, the store's home country
  * shaded by region in four steps (when a map of it ships), and its best
- * regions as bars; on a store without a home map, its countries. Every region
+ * regions as bars; on a store without a home map, the world map with its
+ * countries shaded the same way and as bars. Every region
  * of the map names itself under the pointer, and one that sold opens its
  * orders, as on dashboard widget 1. Everything comes from
  * pg_sales_map_collect(), the one query that widget draws from, with its
@@ -20,6 +21,9 @@
 if (!defined('PG_DASHBOARD_V2')) {
     exit;
 }
+
+// The world map the card draws when the home country has no map of its own.
+define('PG_DASHBOARD_V2_SALESMAP_WORLD', 'world-countries.svg');
 
 /**
  * The card's data from the collected sales.
@@ -58,7 +62,17 @@ function pg_dashboard_v2_salesmap_data($collect, $maps_url, $limit = 6, $can_ope
         $entries = $period['countries'];
     }
 
-    $steps = pg_sales_map_steps($entries);
+    // Only a place with a code can be shaded (a country on the world map, a
+    // province on the home map), so sales without one do not move the steps.
+    // On the world map the code must be a country's: a two-letter value no
+    // country has ("EU", a typo) keeps its row only.
+    $countries = $on_map ? array() : pg_sales_map_iso_countries();
+    $drawn = function ($entry) use ($on_map, $countries) {
+        $code = (string) $entry['code'];
+
+        return $on_map ? ($code !== '') : isset($countries[$code]);
+    };
+    $steps = pg_sales_map_steps(array_filter($entries, $drawn));
     $shades = array();
     $rows = array();
     $places = array();
@@ -68,25 +82,42 @@ function pg_dashboard_v2_salesmap_data($collect, $maps_url, $limit = 6, $can_ope
         $url = '';
 
         // A region by its country and the spelling that sold most, a
-        // country by its name: the orders screen filters on the text.
-        if ($can_open && ($on_map || ($code !== ''))) {
+        // country by its name: the orders screen filters on the text. A
+        // region with no state (the "Unknown" one) has no text to filter on,
+        // and a link by its country alone would list all of that country.
+        if ($can_open && ($on_map ? ((string) ($entry['state'] ?? '') !== '') : ($code !== ''))) {
             $url = pg_sales_map_orders_url(
                 $on_map ? (string) ($entry['country_name'] ?? '') : (string) $entry['name'],
                 $on_map ? (string) ($entry['state'] ?? '') : '',
                 (int) ($period['from'] ?? 0),
-                (int) ($collect['first'] ?? 0));
+                (int) ($collect['first'] ?? 0),
+                $on_map ? (string) ($entry['country'] ?? '') : $code);
         }
 
-        if ($on_map && ($code !== '') && isset($steps[$key])) {
-            $shades[$code] = (int) $steps[$key];
-            $places[$code] = array('id' => $code, 'text' => pg_dashboard_v2_salesmap_tip($entry), 'url' => $url);
+        // A country the store's table does not list was collected under its
+        // code alone; it is named from the code, never shown as "DE".
+        $label = $on_map ? (string) $entry['name'] : pg_geo_country_label(((string) $entry['name'] === $code) ? '' : (string) $entry['name'], $code);
+
+        // A region by its tip with cities, a country by its name in the
+        // panel language. A country the world file has no outline for keeps
+        // its row; the renderer skips an id it cannot find.
+        // A place whose orders came to nothing takes no step but still sold.
+        if ($drawn($entry)) {
+            if (isset($steps[$key])) {
+                $shades[$code] = (int) $steps[$key];
+            }
+
+            $places[$code] = array(
+                'id'   => $code,
+                'text' => pg_dashboard_v2_salesmap_tip($on_map ? $entry : array('name' => $label) + $entry),
+                'url'  => $url);
         }
 
         if (count($rows) < $limit) {
             // A country row in the panel language unless the store renamed
             // it (pg_geo_country_label()); the link keeps the stored name.
             $row = array(
-                'text'  => $on_map ? (string) $entry['name'] : pg_geo_country_label((string) $entry['name'], $code),
+                'text'  => $label,
                 'value' => (float) $entry['total'],
                 'note'  => pg_dashboard_v2_money($entry['total']),
             );
@@ -113,11 +144,23 @@ function pg_dashboard_v2_salesmap_data($collect, $maps_url, $limit = 6, $can_ope
 
     $count = (int) $period['count'];
 
+    if ($on_map) {
+        $map_url = $maps_url . (string) $collect['home_map'];
+        $map_label = lang(array('string' => 'Sales by region in {var:1}, last 30 days', 'vars' => pg_geo_country_name($home)));
+    } elseif ($shades) {
+        $map_url = $maps_url . PG_DASHBOARD_V2_SALESMAP_WORLD;
+        $map_label = lang('Sales by country, last 30 days');
+    } else {
+        $map_url = '';
+        $map_label = '';
+    }
+
     return array(
         'figure'     => pg_dashboard_v2_money($period['total']),
         'sub'        => lang('Last 30 days') . ' · ' . lang(array('string' => '{var:1} order{suffix:1}', 'vars' => pg_format_number($count, 0), 'suffix' => ($count == 1) ? '' : 's')),
-        'map_url'    => $on_map ? $maps_url . (string) $collect['home_map'] : '',
-        'map_label'  => $on_map ? lang(array('string' => 'Sales by region in {var:1}, last 30 days', 'vars' => pg_geo_country_name($home))) : '',
+        'map'        => $on_map ? 'region' : ($shades ? 'world' : ''),
+        'map_url'    => $map_url,
+        'map_label'  => $map_label,
         'shades'     => (object) $shades,
         'places'     => array_values($places),
         'legend'     => array(lang('Few'), lang('Many')),

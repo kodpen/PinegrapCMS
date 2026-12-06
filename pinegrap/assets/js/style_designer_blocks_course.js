@@ -48,12 +48,16 @@ StyleDesigner.registerBlockFamily(function (kit) {
     };
 
     // A list whose first item is the row the script copies: the name as a
-    // link and a badge.
+    // link and a badge. The script hides that first item, so the item itself
+    // carries no display utility (a d-* class is !important and would beat
+    // [hidden]); its inner line lays the name and the badge out.
     var list = function (tag, rowName) {
         return kit.tag(tag, 'list-group mb-3', _sdT('List'), [
-            kit.tag('li', 'list-group-item d-flex justify-content-between align-items-center gap-3', _sdT('Row'), [
-                marked(kit.link(rowName, '#', 'link-body-emphasis', _sdT('Name')), [mark('link')]),
-                kit.createNode('semantic', { tag: 'span', cssClass: 'badge text-bg-primary', text: _sdT('Open'), customName: _sdT('State'), _attrs: [mark('state')] })
+            kit.tag('li', 'list-group-item', _sdT('Row'), [
+                kit.div('d-flex flex-wrap justify-content-between align-items-center column-gap-3 row-gap-1', _sdT('Line'), [
+                    marked(kit.link(rowName, '#', 'link-body-emphasis', _sdT('Name')), [mark('link')]),
+                    kit.createNode('semantic', { tag: 'span', cssClass: 'badge text-bg-primary', text: _sdT('Open'), customName: _sdT('State'), _attrs: [mark('state')] })
+                ])
             ], [mark('item')])
         ], [mark('list')]);
     };

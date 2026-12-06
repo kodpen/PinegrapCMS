@@ -39,6 +39,13 @@
  * shop ('requires' on each page); the course and pricing pages always
  * stand.
  *
+ * The classrooms, lessons and My Courses carry the palette's course blocks
+ * (learn.php): the member's progress, each lesson's state with Continue,
+ * "Mark as done" and the member's courses. They show once Site Settings ›
+ * Features › Courses is on (Publish switches it on, 'features') and the
+ * course is set up on the Courses screen with its folder and lessons;
+ * until then they stay hidden and the pages read as before.
+ *
  * Placeholders, filled when the template is opened (pg_design_template_prepare()):
  *   {{page:<key>}}                  address of the template page with that key
  *   {{tab:<key>}}                   that page in a widget setting; its id once published
@@ -191,11 +198,15 @@ $courses_folders['members'] = array('name' => 'members', 'parent' => 'root', 'ac
 
 return array(
     'name'        => lang('Online Courses'),
-    'version'     => '1.1.4',
+    'version'     => '1.3.0',
+    // Switched on at the first Publish where they are off: the forms the
+    // enrolment and assignments are, the shop the courses are sold in, and
+    // the courses whose blocks the classrooms, lessons and My Courses show.
+    'features'    => array('forms', 'commerce', 'courses'),
     'framework'   => 'bootstrap5',
     'order'       => 67,
     'icon'        => 'bi-mortarboard',
-    'description' => lang('An online school: courses with a syllabus, an instructor and a free first lesson, each course\'s classroom opened by buying it or by an enrolment request, an all-access membership with a members\' library, assignments with the instructor\'s feedback, a blog, an inbox, a staff area and a help center that searches the whole site.'),
+    'description' => lang('An online school: courses with a syllabus, an instructor and a free first lesson, each course\'s classroom opened by buying it or by an enrolment request, the student\'s progress with lessons marked done, an all-access membership with a members\' library, assignments with the instructor\'s feedback, a blog, an inbox, a staff area and a help center that searches the whole site.'),
 
     // The theme the template is made for; the operator can pick another
     // before opening it, and change it later in the editor. The e-mails'
@@ -204,12 +215,15 @@ return array(
     // palette.
     'look'        => 'modern-soft',
     'palette'     => 'ocean',
+    'palettes'    => array('royal', 'deep-teal', 'ocean'),
+    'looks'       => array('modern-soft', 'pill'),
 
     // What the installer lists on the template's card, after the points
     // every template shares.
     'highlights'  => array(
         lang('Courses with a syllabus by module, an instructor, a price and a free first lesson; each course\'s classroom and lessons in its own private folder.'),
         lang('With the shop on, a paid course opens its classroom by itself, and an all-access membership opens the members\' library; without it, an enrolment request the staff answer.'),
+        lang('The student\'s progress in each course: a bar and every lesson\'s state in the classroom, "Mark as done" under each lesson and their courses on My Courses, once the course is set up on the Courses screen.'),
         lang('Assignments students send from a lesson and follow from their account, with the instructor\'s feedback and a status; questions under every lesson.'),
         lang('A staff area with the enrolment requests and the assignments, a blog, an inbox and a help center that searches the whole site.'),
     ),
@@ -244,7 +258,7 @@ return array(
     // The template's own look: its pco- rules in one User Styles entry, and
     // its two fonts.
     'assets'      => array(
-        'css'   => pg_design_template_user_styles(array(), $courses_css),
+        'css'   => pg_design_template_user_styles(array('courses-hero', 'courses-syllabus'), $courses_css),
         'fonts' => json_encode($courses_fonts),
     ),
 );

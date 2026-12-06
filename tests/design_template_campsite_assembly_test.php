@@ -10,7 +10,8 @@
  * defined and every placeholder names a page or folder; the contact page's
  * search sections; the pcp- rules match the classes in use; the comment
  * threads keep their settings and draw; the sample pitches and cabins
- * travel with the template; the Google reviews sit on the home page.
+ * travel with the template; the Google reviews sit on the home page; the
+ * Getting Here page's map reads the Places on the Map collection.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -23,6 +24,7 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(__DIR__ . '/helpers/template_threads.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/place_list.php');
 
 function _test_cp_asm_tpl()
 {
@@ -53,7 +55,9 @@ function test_campsite_assembly_template_offered()
 	pg_assert_same(99, $tpl['order']);
 	pg_assert_true(!isset($tpl['requires']), 'the template opens without the shop');
 	pg_assert_true(!isset($tpl['catalog']), 'no catalog: the park takes no payment online');
-	pg_assert_same(4, count($tpl['highlights']));
+	pg_assert_same(5, count($tpl['highlights']));
+	pg_assert_same(array('forms', 'maps'), $tpl['features'], 'Publish switches on the forms and the map');
+	pg_assert_same(array(), pg_design_template_features_unknown($tpl), 'every feature name is known');
 	pg_assert_same(array('root', 'public', 'registration', 'private'), array_keys($tpl['folders']));
 	pg_assert_same('elegant', $tpl['look']);
 	pg_assert_same('forest', $tpl['palette'], 'the palette the e-mails\' green is made for');
@@ -285,4 +289,47 @@ function test_campsite_assembly_pages_on_campsite_blocks()
 	$tent = json_encode($trees['stay_tent'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 	pg_assert_same(8, substr_count($tent, 'pg-campsite-marker'), 'four points on the pitch, four in its legend');
 	pg_assert_contains('"aria-hidden"', $tent, 'the drawing is hidden from screen readers');
+}
+
+// The Getting Here page's Map of places block over the Places on the Map
+// list, the form that fills it with number coordinates, the links to the
+// form, and the block's rules in the look.
+function test_campsite_assembly_places_map()
+{
+	$tpl = _test_cp_asm_tpl();
+	$pages = array();
+	foreach ($tpl['pages'] as $p) $pages[$p['key']] = $p;
+	$json = json_encode($pages['location']['tree']);
+	foreach (array('data-pg-map', 'data-pg-map-search', 'data-pg-map-picture', 'data-pg-map-status', 'data-pg-map-list', 'data-pg-map-sample') as $a) {
+		pg_assert_true(strpos($json, '"' . $a . '"') !== false, "the block carries $a");
+	}
+	pg_assert_true(pg_place_list_tree_holds_block($json, function () { return ''; }), 'places.php finds the block on the page');
+	pg_assert_true(strpos($json, '"templateWidget":"park_places"') !== false, 'the page places the places list');
+	pg_assert_true(strpos($json, '"id":"cp-park-map"') !== false, 'the map section is a search section');
+	pg_assert_true(strpos($json, '"_fx":{"effect":"fade","trigger":"view"}') !== false, 'the block fades in on view');
+
+	$w = $tpl['widgets']['park_places'];
+	pg_assert_same('form_list_view', $w['config']['regionType']);
+	pg_assert_same('location', $w['page']);
+	pg_assert_same('{{tab:place_entry}}', $w['config']['custom_form_page_id']);
+	pg_assert_true(pg_sw_form_widget_public($w['config']), 'the list is public');
+
+	$entry = $pages['place_entry'];
+	pg_assert_same('private', $entry['folder'], 'the form is the staff\'s');
+	pg_assert_same(1, $entry['form']['collection']);
+	$form = json_encode($tpl['widgets']['place_form']['tree']);
+	foreach (array('name', 'address', 'hours', 'phone', 'latitude', 'longitude', 'getting_here') as $name) {
+		pg_assert_true(strpos($form, '{"name":"name","value":"' . $name . '"}') !== false, "the form has $name");
+	}
+	pg_assert_same(2, substr_count($form, '"kind":"number"'), 'the coordinates are number fields');
+	$sample = $entry['form']['sample_records'][0];
+	pg_assert_true(is_numeric($sample['latitude']) && is_numeric($sample['longitude']), 'the reception has coordinates');
+
+	pg_assert_contains('{{page:place_entry}}', json_encode($tpl['shared']['staff_bar']['tree']), 'the staff bar links the form');
+	pg_assert_contains('{{page:place_entry}}', json_encode($pages['staff']['tree']), 'the staff area links the form');
+	pg_assert_contains('{{page:location}}', json_encode($tpl['shared']['footer']['tree']), 'the footer links the Getting Here page');
+
+	$styles = json_decode($tpl['assets']['css'], true);
+	pg_assert_contains('.pg-map-list', $styles[0]['content'], 'the cards\' grid rule');
+	pg_assert_contains('.pg-map-picture', $styles[0]['content'], 'the picture rule');
 }

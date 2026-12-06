@@ -255,3 +255,22 @@ function test_ws_wtable_grid_back_qs()
 		ws_wtable_grid_back_qs(http_build_query(array('q' => array(array('c' => '2', 'o' => 'eq', 'v' => 'Open')), 'totals' => 'all', 'id' => '9'))));
 	pg_assert_same('&sort=3', ws_wtable_grid_back_qs('sort=3&from=-4'));
 }
+
+// The totals lines: the word at the left edge in a cell of its own, the
+// figures under their columns, a line with no figure anywhere left out, and
+// no foot at all when no line has a figure.
+function test_ws_wtable_grid_totals_foot()
+{
+	$names = array('sum' => 'Sum', 'avg' => 'Average', 'min' => 'Smallest', 'max' => 'Largest');
+	$texts = array('7' => array('sum' => '9.700,00', 'avg' => '4.850,00', 'min' => '', 'max' => '8.200,00'));
+	$foot = ws_wtable_grid_totals_foot(array(5, 7), $texts, $names, 2);
+
+	pg_assert_true(strpos($foot, '<tfoot class="ws-wt-totals">') === 0);
+	pg_assert_contains('<tr><th scope="row" class="ws-wt-total-name"><span>Sum</span></th><td></td><td class="text-end text-nowrap">9.700,00</td><td></td><td></td></tr>', $foot);
+	pg_assert_contains('<span>Largest</span>', $foot);
+	pg_assert_false(strpos($foot, 'Smallest') !== false, 'a line with no figure is not drawn');
+	pg_assert_same(3, substr_count($foot, '<tr>'));
+
+	pg_assert_same('', ws_wtable_grid_totals_foot(array(5), array('5' => array('sum' => '', 'avg' => '')), $names));
+	pg_assert_contains('<span>A &amp; B</span>', ws_wtable_grid_totals_foot(array(5), array('5' => array('sum' => '1')), array('sum' => 'A & B')));
+}

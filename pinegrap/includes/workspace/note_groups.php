@@ -401,6 +401,16 @@ function ws_note_place($viewer, $note, $group_id, $position = -1)
     $behind = $lock && ws_note_behind_lock($me, $note);
 
     if (!$check['group']) {
+        // A member's note in the person's own shared group: the person keeps
+        // no place of it, so out of the group it goes (note_group_shares.php).
+        $kept = (($from <= 0) && function_exists('ws_note_group_kept_by_member')) ? ws_note_group_kept_by_member($me, $note_id) : 0;
+
+        if ($kept > 0) {
+            $taken = ws_note_group_take_out($viewer, ws_note_group_reached($viewer, $kept), $note);
+
+            return array('ok' => $taken['ok'], 'error' => $taken['error'], 'field' => $taken['ok'] ? '' : 'group_id', 'group_id' => 0);
+        }
+
         db("DELETE FROM ws_note_places WHERE user_id = '" . $me . "' AND note_id = '" . $note_id . "'");
 
         if (function_exists('ws_note_group_shares_after_place')) {

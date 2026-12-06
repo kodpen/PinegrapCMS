@@ -45,6 +45,12 @@
  * field the staff change in the control panel; the messages under it are
  * the page's comments, mailed to the user and to the developer.
  *
+ * Publish switches on what the template needs ('features'): the forms and
+ * the Workspace. A mail to a support box of Workspace › Mail becomes a
+ * request with a number and a signed page of its own; the Support by
+ * E-mail page explains it and My Account lists the member's e-mail
+ * requests. The template makes no support box: the developer adds one.
+ *
  * Placeholders, filled when the template is opened (pg_design_template_prepare()):
  *   {{page:<key>}}                  address of the template page with that key
  *   {{tab:<key>}}                   that page in a widget setting; its id once published
@@ -194,11 +200,12 @@ $appstudio_css = implode("\n", array(
 
 return array(
     'name'        => lang('Mobile App Developer'),
-    'version'     => '1.1.4',
+    'version'     => '1.2.0',
     'framework'   => 'bootstrap5',
     'order'       => 73,
     'icon'        => 'bi-phone',
-    'description' => lang('An independent mobile app developer: their own apps with a page each and filters by category and platform, release notes, a beta sign-up, support requests and client projects the user follows from their account, services with three packages, a press kit, a newsletter, Dev Notes, an inbox, a staff area and a help center that searches the whole site.'),
+    'features'    => array('forms', 'workspace'),
+    'description' => lang('An independent mobile app developer: their own apps with a page each and filters by category and platform, release notes, a beta sign-up, support requests by form or e-mail and client projects the user follows from their account, services with three packages, a press kit, a newsletter, Dev Notes, an inbox, a staff area and a help center that searches the whole site.'),
 
     // The theme the template is made for; the operator can pick another
     // before opening it, and change it later in the editor. The e-mails'
@@ -207,12 +214,14 @@ return array(
     // palette.
     'look'        => 'glass',
     'palette'     => 'lavender',
+    'palettes'    => array('royal', 'plum', 'lavender'),
+    'looks'       => array('glass', 'layered'),
 
     // What the installer lists on the template's card, after the points
     // every template shares.
     'highlights'  => array(
         lang('The developer\'s apps with a page each, filters by category and platform, store buttons, and five sample apps the staff replace from a form.'),
-        lang('Release notes per app, a beta sign-up, and support requests with their own page, status and the developer\'s answers.'),
+        lang('Release notes per app, a beta sign-up, and support requests by form or e-mail with their own page, status and the developer\'s answers.'),
         lang('Services with three packages, the way of working and project requests the client follows from their account.'),
         lang('A press kit, a newsletter, Dev Notes, an inbox, a staff area with the requests and a help center.'),
     ),

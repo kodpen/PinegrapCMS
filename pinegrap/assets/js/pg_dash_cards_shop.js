@@ -188,11 +188,13 @@
                     svg.appendChild(path);
                 });
 
-                // Every region names itself in the figure box under the
-                // pointer and the keyboard (the map is one tab stop, the
-                // arrows step through the places, Enter opens one); a region
-                // that sold is a link to its orders, out of the tab order,
-                // since its row below is the same link.
+                // Every region (on the world map, every country that sold)
+                // names itself in the figure box under the pointer and the
+                // keyboard (the map is one tab stop, the arrows step through
+                // the places, Enter opens one); a place that sold is a link
+                // to its orders, out of the tab order, since its row below
+                // is the same link. A country the world file has no outline
+                // for keeps its row only.
                 var places = (data.places || []).filter(function (place) {
                     return paths[place.id];
                 });

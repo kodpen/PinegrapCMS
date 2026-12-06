@@ -14,4 +14,8 @@ description: Create Labels on the orders list: which addresses a run takes, the 
 
 ## What does the operator see?
 - Back on the orders list: "N shipping label(s) were created.", "N address(es) are left…" when the cap stopped the run, and each distinct failure once.
-- Tests: `tests/shipment_labels_test.php` (`test_shipment_label_bulk_run_cap`).
+
+## Which addresses does it pass over?
+- Since #13601 an address with any `shipping_tracking_numbers` row (number by hand, CSV, import) is refused after the check with `pg_shipment_label_bulk_numbered_refusal()`: "An address that has a tracking number already gets no label from Create Labels…". It had been shipped, and the run bought a second shipment.
+- The automatic label and the Pack screen pass over the same addresses; Create Label on the order still offers it. A marketplace's own label (offer create, asked by its cargo number) is not held back.
+- Tests: `tests/shipment_labels_test.php` (`test_shipment_label_bulk_run_cap`, `test_shipment_label_bulk_skips_numbered_addresses`).

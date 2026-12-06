@@ -402,7 +402,7 @@ function ws_ai_http($method, $path, $payload = null, $timeout = 15)
         // An answer, or the day's limit reached: the licence's count of the
         // day has moved, so the figure under the licence card follows it.
         if (in_array((int) $out['http'], array(200, 429), true)) {
-            ws_ai_quota_refresh();
+            ws_ai_quota_refresh(false, (int) $out['http'] === 429);
         }
     }
 
@@ -628,17 +628,19 @@ function ws_ai_quota_keep($response, $now)
 /**
  * Asks the gateway for the licence's count of the day when the kept figure
  * is older than PG_AI_QUOTA_TTL or from a day that has ended, at most once a
- * PG_AI_QUOTA_TTL in one request (a long run reads config_text once).
+ * PG_AI_QUOTA_TTL in one request; after a refusal for the day's limit,
+ * whenever the kept figure is not at the limit yet (pg_ai_quota_ask()).
  *
- * @param bool $force ask now
+ * @param bool $force   ask now
+ * @param bool $refused the call before was answered 429
  */
-function ws_ai_quota_refresh($force = false)
+function ws_ai_quota_refresh($force = false, $refused = false)
 {
     static $asked = 0;
 
     $now = time();
 
-    if (!$force && ((($now - $asked) < PG_AI_QUOTA_TTL) || !pg_ai_quota_due(pg_ai_quota(), $now))) {
+    if (!$force && !pg_ai_quota_ask(pg_ai_quota(), $now, $now - $asked, $refused)) {
         return;
     }
 
@@ -1274,6 +1276,17 @@ function ws_ai_kick($budget = WS_AI_BUDGET)
     // AI's licence or hold (model_agents.php).
     $models = function_exists('ws_model_kick') ? ws_model_kick($budget) : 'idle';
 
+    // A flow job handed to Claude starts its routine (assist_claude.php).
+    if (function_exists('ws_assist_claude_kick')) {
+        ws_assist_claude_kick();
+    }
+
+    // A flow job handed to an app agent knocks its door; one handed to an
+    // MCP agent is sent (assist_agents.php).
+    if (function_exists('ws_assist_agents_kick')) {
+        ws_assist_agents_kick();
+    }
+
     // Push doors that failed are knocked again once their wait is over.
     if (function_exists('ws_agent_knocks_retry')) {
         ws_agent_knocks_retry();
@@ -1516,6 +1529,10 @@ function ws_ai_step($row)
 {
     $steps = (int) $row['ai_steps'];
 
+    // An assistant's job has its own number of turns, a list's for each
+    // record (assist_jobs.php).
+    $most = ((int) ($row['assist_job_id'] ?? 0) > 0) ? ws_assist_turns($row) : WS_AI_MAX_STEPS;
+
     if ((int) $row['ai_attempts'] >= WS_AI_MAX_ATTEMPTS) {
         ws_ai_finish_fail($row, ws_ai_loop_sentence('unreachable'));
         return 'done';
@@ -1551,7 +1568,7 @@ function ws_ai_step($row)
     // drafted in a call of its own (scheduled_draft.php) before the
     // conversation goes on; with no turn left for it, it is left out.
     if (!empty($state['scheduled_todo'])) {
-        if (($steps < WS_AI_MAX_STEPS - 1) && function_exists('ws_scheduled_draft_ai_step')) {
+        if (($steps < $most - 1) && function_exists('ws_scheduled_draft_ai_step')) {
             return ws_scheduled_draft_ai_step($row, $state, $steps);
         }
 
@@ -1559,7 +1576,7 @@ function ws_ai_step($row)
     }
 
     // The last turn is an answer in words, with no tool to call.
-    if ($steps >= WS_AI_MAX_STEPS - 1) {
+    if ($steps >= $most - 1) {
         return ws_ai_final($row, $state, $model);
     }
 
@@ -1731,7 +1748,7 @@ function ws_ai_step($row)
                 return !in_array($written['name'], array('answer', 'fail'), true);
             }));
 
-            if (!empty($inside) && ($steps < WS_AI_MAX_STEPS - 2)) {
+            if (!empty($inside) && ($steps < $most - 2)) {
                 $ran = array();
 
                 foreach ($inside as $written) {
@@ -1742,14 +1759,14 @@ function ws_ai_step($row)
                 continue;
             }
 
-            if ($held && ($steps < WS_AI_MAX_STEPS - 2)) {
+            if ($held && ($steps < $most - 2)) {
                 $state['messages'][] = ws_ai_tool_message($call['id'], null, 'A tool above answered with an error or a warning, so what it was to make or change is not there. Fix that first, then call answer again.');
                 continue;
             }
 
             // A scheduled action asked for in the same turn is drafted
             // first: the answer would come before its draft.
-            if (!empty($state['scheduled_todo']) && ($steps < WS_AI_MAX_STEPS - 2)) {
+            if (!empty($state['scheduled_todo']) && ($steps < $most - 2)) {
                 $state['messages'][] = ws_ai_tool_message($call['id'], null, 'The scheduled action is drafted first. Call answer again once you are told how it came out.');
                 continue;
             }
@@ -1782,7 +1799,7 @@ function ws_ai_step($row)
                 return 'done';
             }
 
-            if ($steps >= WS_AI_MAX_STEPS - 2) {
+            if ($steps >= $most - 2) {
                 ws_ai_finish_fail($row, $refused);
                 return 'done';
             }
@@ -2032,7 +2049,7 @@ function ws_ai_finish_answer($row, $state, $text, $steps, $content = '', $call_i
         // utility class outweighs: the page would not look as proposed.
         $result = array('ok' => false, 'error' => 'The page would not look as you mean yet. ' . implode(' ', $looks) . ' Fix it with the page tools, then call answer again with new words on what the proposal now does.');
         $state['css_nudged'] = 1;
-    } elseif (empty($state['proposals']['tasks']) && empty($state['proposals']['scheduled']) && empty($state['proposals']['flows']) && empty($state['task_nudged']) && ((int) ($row['note_id'] ?? 0) === 0) && ((int) ($row['task_id'] ?? 0) === 0) && empty($state['design'])
+    } elseif (empty($state['proposals']['tasks']) && empty($state['proposals']['scheduled']) && empty($state['proposals']['flows']) && empty($state['task_nudged']) && ((int) ($row['note_id'] ?? 0) === 0) && ((int) ($row['task_id'] ?? 0) === 0) && ((int) ($row['assist_job_id'] ?? 0) === 0) && empty($state['design'])
         && ws_ai_asks_for_task($state) && ($steps < WS_AI_MAX_STEPS - 2)) {
         $result = array('ok' => false, 'error' => 'The request asks for a task: call propose_task for it first, then call answer again.');
         $state['task_nudged'] = 1;
@@ -2549,8 +2566,11 @@ function ws_ai_finish_fail($row, $reason)
     // or the chosen one deleted) nothing is written in the channel: the
     // message would be the asker's own, and the reason stays on the request
     // only.
+    // An assistant's job shows its failure on its work card instead
+    // (assist_card.php).
     $app = ws_ai_app();
-    $writer = ($channel && $app && ws_ai_loop_channel_allowed($channel))
+    $job = ((int) ($row['assist_job_id'] ?? 0) > 0);
+    $writer = (!$job && ($channel && $app && ws_ai_loop_channel_allowed($channel)))
         ? ws_assistant_writer(ws_ai_owner(), ws_ai_viewer((int) $row['requested_by']), $channel)
         : null;
 
@@ -2567,9 +2587,16 @@ function ws_ai_finish_fail($row, $reason)
             answered_at = '" . time() . "', ai_state = NULL
         WHERE id = '" . (int) $row['id'] . "' AND status IN ('queued', 'sent', 'running')");
 
+    $closed = (mysqli_affected_rows(db::$con) > 0);
+
     // A run on a task: the person who asked is told it ended undone.
-    if (((int) ($row['task_id'] ?? 0) > 0) && (mysqli_affected_rows(db::$con) > 0) && function_exists('ws_task_delegation_told')) {
+    if (((int) ($row['task_id'] ?? 0) > 0) && $closed && function_exists('ws_task_delegation_told')) {
         ws_task_delegation_told($row, 'failed');
+    }
+
+    // An assistant's job ends with the reason (assist_jobs.php).
+    if (((int) ($row['assist_job_id'] ?? 0) > 0) && $closed && function_exists('ws_assist_request_failed')) {
+        ws_assist_request_failed($row, $reason);
     }
 
     // Calls of an MCP server's tools that waited for this answer wait no more.
@@ -2771,11 +2798,20 @@ function ws_ai_deliver($row, $text, $proposals)
     }
 
     // Checked again as a whole before anything is written: a record may have
-    // changed since the change was proposed.
-    $checked = ws_changes_input($changes, (int) $row['requested_by'], (int) $row['channel_id']);
+    // changed since the change was proposed. An assistant's job keeps its
+    // own limit on changes (assist_jobs.php).
+    $checked = ((int) ($row['assist_job_id'] ?? 0) > 0)
+        ? ws_assist_changes_input($changes, $row)
+        : ws_changes_input($changes, (int) $row['requested_by'], (int) $row['channel_id']);
 
     if (!$checked['ok']) {
         return array('ok' => false, 'error' => 'changes: ' . $checked['error']);
+    }
+
+    // An assistant's job posts no answer: its proposals wait on its work
+    // card, under the card's message (assist_card.php).
+    if (((int) ($row['assist_job_id'] ?? 0) > 0) && function_exists('ws_assist_deliver')) {
+        return ws_assist_deliver($row, $text, $checked['rows'], $channel);
     }
 
     // Page changes are checked the same way, before anything is written.
@@ -2974,8 +3010,11 @@ function ws_ai_propose_change($row, &$state, $args)
         'type' => $type, 'action' => $action, 'id' => $id, 'fields' => array(), 'product_ids' => array(), 'reason' => '',
     );
 
-    if (!isset($state['proposals']['changes'][$key]) && (count((array) ($state['proposals']['changes'] ?? array())) >= 10)) {
-        return array('error' => 'An answer takes at most 10 changes.');
+    // An assistant's job sets its own limit (assist_jobs.php).
+    $most = (int) ($state['changes_max'] ?? 10);
+
+    if (!isset($state['proposals']['changes'][$key]) && (count((array) ($state['proposals']['changes'] ?? array())) >= $most)) {
+        return array('error' => 'An answer takes at most ' . $most . ' changes.');
     }
 
     if (($action === 'add') || ($action === 'remove')) {
@@ -3025,7 +3064,7 @@ function ws_ai_propose_change($row, &$state, $args)
     return array(
         'ok'   => true,
         'note' => 'Proposed, not done: it is shown under your answer and the person who asked applies it. '
-            . (((int) ($row['task_id'] ?? 0) > 0) ? '' : 'Before you answer: if the request also asks for a task, call propose_task for it now - a task only written in the answer cannot be opened. ')
+            . ((((int) ($row['task_id'] ?? 0) > 0) || ((int) ($row['assist_job_id'] ?? 0) > 0)) ? '' : 'Before you answer: if the request also asks for a task, call propose_task for it now - a task only written in the answer cannot be opened. ')
             . 'Then call answer, saying that you propose it.'
             . ((!$checked['ok'] && ($action === 'create')) ? ' Still missing for the new record: ' . preg_replace('/^changes\[0\]: /', '', $checked['error']) : ''),
     );
@@ -4188,6 +4227,14 @@ function ws_ai_start($row)
         return pg_design_ai_start($row, $asker);
     }
 
+    // A flow's assistant job: its brief and nothing of a channel
+    // (assist_jobs.php).
+    if ((int) ($row['assist_job_id'] ?? 0) > 0) {
+        return function_exists('ws_assist_start')
+            ? ws_assist_start($row, $asker)
+            : array('ok' => false, 'error' => lang('The job is no longer open.'), 'state' => null);
+    }
+
     // Written to an MCP server's alias: the request and what it answers,
     // with that server's tools (mcp_ask.php).
     if ((int) ($row['mcp_server_id'] ?? 0) > 0) {
@@ -4279,6 +4326,12 @@ function ws_ai_tools($row)
             'parameters'  => array('type' => 'object', 'properties' => (object) $properties, 'required' => $required),
         ));
     };
+
+    // A flow's assistant job: its own tools, each behind its gate
+    // (assist_jobs.php).
+    if (((int) ($row['assist_job_id'] ?? 0) > 0) && function_exists('ws_assist_tools')) {
+        return ws_assist_job_tools($row, $types);
+    }
 
     $tools = array(
         $tool('answer', $task
@@ -4467,6 +4520,16 @@ function ws_ai_tool_run($row, &$state, $name, $args)
         return function_exists('ws_mcp_ask_tool_run') ? ws_mcp_ask_tool_run($row, $state, $name, $args) : array('error' => 'The service cannot be reached.');
     }
 
+    // A flow's assistant job: its tools pass its gate first; only a search
+    // comes back here (assist_jobs.php).
+    if ((int) ($row['assist_job_id'] ?? 0) > 0) {
+        $done = function_exists('ws_assist_tool_run') ? ws_assist_tool_run($row, $state, $name, $args) : array('error' => 'The job is no longer open.');
+
+        if ($done !== null) {
+            return $done;
+        }
+    }
+
     if (in_array($name, ws_page_ai_tool_names(), true)) {
         return ws_page_ai_tool_run($row, $state, $name, $args, $asker);
     }
@@ -4482,6 +4545,11 @@ function ws_ai_tool_run($row, &$state, $name, $args)
     $readable = ws_ai_readable_types($asker);
     $note = ((int) ($row['note_id'] ?? 0) > 0);
     $task = ((int) ($row['task_id'] ?? 0) > 0);
+
+    // A job's search leaves out the kinds of an area its box turns off.
+    if (((int) ($row['assist_job_id'] ?? 0) > 0) && function_exists('ws_assist_job_readable')) {
+        $readable = ws_assist_job_readable($row, $readable);
+    }
 
     switch ($name) {
         case 'read_channel':

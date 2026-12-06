@@ -191,6 +191,9 @@ function pg_office_format_view_strings()
         'border_outline'      => lang('Outside borders'),
         'border_bottom'       => lang('Bottom border'),
         'format_wrap'         => lang('Wrap text'),
+        // A change refused because the list waiting would pass what one
+        // save takes, which would refuse every change of it.
+        'list_full'           => lang('Not changed: too many changes are waiting for one save. Save them first, then go on.'),
         // A number format chosen over text it does not show, {1} the count.
         'format_text_number'  => lang('{1} of the selected cells hold text that is not a number: this format shows on numbers.'),
         'format_text_date'    => lang('{1} of the selected cells hold text that is not a date: this format shows on dates.'),

@@ -150,6 +150,23 @@ function test_mail_accounts_disconnect_names_both_uses()
 	pg_assert_same(2, substr_count($screen, 'pg_mail_account_disconnect_confirm($account[\'label\'], pg_mail_account_uses($account[\'id\']))'), 'the drawer and the service page');
 }
 
+// Campaigns set to leave the same way as system e-mail go through system
+// e-mail's account (pg_mail_kind_route()), so that account sends them too,
+// and a campaign account left from before is not theirs.
+function test_mail_accounts_campaigns_the_same_way_as_system_use_its_account()
+{
+	pg_assert_same(array('system', 'campaign'), pg_mail_account_kinds_of(7, 7, 0, 'system'), 'campaigns follow system e-mail');
+	pg_assert_same(array(), pg_mail_account_kinds_of(9, 7, 9, 'system'), 'a stale campaign account sends nothing');
+	pg_assert_same(array('system'), pg_mail_account_kinds_of(7, 7, 9, ''), 'campaigns with an account of their own');
+	pg_assert_same(array('campaign'), pg_mail_account_kinds_of(9, 7, 9, ''));
+	pg_assert_same(array('campaign'), pg_mail_account_kinds_of(9, 7, 9, 'google'));
+	pg_assert_same(array('system', 'campaign'), pg_mail_account_kinds_of(7, 7, 7, 'microsoft'));
+	pg_assert_same(array(), pg_mail_account_kinds_of(0, 0, 0, 'system'), 'no account');
+
+	pg_assert_contains('system e-mail and campaigns stop leaving through it',
+		pg_mail_account_disconnect_confirm('a@example.com', array('sending' => pg_mail_account_kinds_of(7, 7, 0, 'system'), 'boxes' => array())), 'Disconnect names campaigns');
+}
+
 // The Connect buttons of both tabs: one helper draws the button and one
 // its form outside the settings form.
 function test_mail_accounts_connect_buttons_share_one_helper()

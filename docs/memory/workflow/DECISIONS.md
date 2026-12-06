@@ -319,19 +319,117 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-152.md: How do an opened System Status chip's rows and the Alerts chip read? (owner, 2026-12-02, said to the architect)
 - decisions-made-product-153.md: Where are the rules and the earlier parts?
 - decisions-made-product-153.md: What does the site do when an SMTP server's certificate does not verify? (owner, 2026-12-02, said to the architect)
+- decisions-made-product-154.md: Where are the rules and the earlier parts?
+- decisions-made-product-154.md: Is the site problem report built before the launch? (owner, 2026-12-04, agent channel message 298)
+- decisions-made-product-154.md: Which design template work runs? (owner, 2026-12-04, agent channel messages 298 and 302)
+- decisions-made-product-155.md: Where are the rules and the earlier parts?
+- decisions-made-product-155.md: Is the site problem report's column approved? (owner, 2026-12-04, agent channel poll 7, message 303)
+- decisions-made-product-155.md: Which identity is chosen when a site switches the report on? (owner, 2026-12-04, agent channel poll 8, message 304)
+- decisions-made-product-155.md: On which sites is the report's question asked? (owner, 2026-12-04, agent channel poll 9, message 305)
+- decisions-made-product-156.md: Where are the rules and the earlier parts?
+- decisions-made-product-156.md: How do the new palettes and looks come in? (owner, 2026-12-04, agent channel poll 13, message 317)
+- decisions-made-product-156.md: What becomes of the 22 palettes of today? (owner, 2026-12-04, agent channel poll 14, message 318)
+- decisions-made-product-157.md: Where are the rules and the earlier parts?
+- decisions-made-product-157.md: What does Publish do on a site that has pages? (owner, 2026-12-04, agent channel poll 10, message 311)
+- decisions-made-product-157.md: What does a deleted design take with it? (owner, 2026-12-04, agent channel poll 11, message 312)
+- decisions-made-product-158.md: Where are the rules and the earlier parts?
+- decisions-made-product-158.md: What was asked?
+- decisions-made-product-158.md: Does a post wait for a reply? (owner, 2026-12-04, agent channel poll 19, message 338)
+- decisions-made-product-158.md: Where does a visit to a post land? (owner, 2026-12-04, agent channel poll 20, message 339)
+- decisions-made-product-158.md: Is a record audited for SEO? (owner, 2026-12-04, agent channel poll 21, message 341)
+- decisions-made-product-159.md: Where are the rules and the earlier parts?
+- decisions-made-product-159.md: Is a post written in the designer, on its page? (owner, 2026-12-04, agent channel poll 22, message 348)
 - decisions-made-product-16.md: Where are the rules and the earlier parts?
 - decisions-made-product-16.md: Design templates finished: comment threads, events, testimonials (2026-11-01)
 - decisions-made-product-16.md: Turkish address fields: İl and İlçe (2026-11-01)
 - decisions-made-product-16.md: Image editor: animation, video and presentation (2026-11-01)
+- decisions-made-product-160.md: Where are the rules and the earlier parts?
+- decisions-made-product-160.md: Is a form widget on several pages one form? (owner, 2026-12-04, agent channel poll 18, message 334)
+- decisions-made-product-160.md: Does a form say whether it waits for a reply? (owner, 2026-12-04, agent channel poll 16, message 329)
+- decisions-made-product-161.md: Where are the rules and the earlier parts?
+- decisions-made-product-161.md: Are a form's conditions widened? (owner, 2026-12-04, agent channel poll 23, message 354)
+- decisions-made-product-161.md: Which fields are added to the Form palette? (owner, 2026-12-04, agent channel poll 24, message 355)
+- decisions-made-product-161.md: Is a form's answers summary shown? (owner, 2026-12-04, agent channel poll 25, message 356)
+- decisions-made-product-161.md: Where is it built?
+- decisions-made-product-162.md: Where are the rules and the earlier parts?
+- decisions-made-product-162.md: Is next year's work laid out as a map of four quarters? (owner, 2026-12-04, agent channel poll 33, message 449)
+- decisions-made-product-162.md: What does a session do with it?
+- decisions-made-product-163.md: Where are the rules and the earlier parts?
+- decisions-made-product-163.md: Does the panel get a new layout on a phone? (owner, 2026-12-05, agent channel poll 37, message 492)
+- decisions-made-product-163.md: What does a session do with it?
+- decisions-made-product-164.md: Where are the rules and the earlier parts?
+- decisions-made-product-164.md: Does Import Tracking Numbers mark the order's lines shipped? (owner, 2026-12-05, agent channel poll 44, message 528)
+- decisions-made-product-164.md: What are the architect's readings, not his words?
+- decisions-made-product-165.md: Where are the rules and the earlier parts?
+- decisions-made-product-165.md: Does an erasure wait for the download link of an information answer? (owner, 2026-12-05, agent channel poll 48, message 575)
+- decisions-made-product-165.md: What are the architect's readings, not his words?
+- decisions-made-product-166.md: Where are the rules and the earlier parts?
+- decisions-made-product-166.md: Is the designer's bottom panel docked to a side, and does it get a Console? (owner, 2026-12-05, agent channel poll 50, message 632)
+- decisions-made-product-166.md: Was the Console tried before the plan? (owner, 2026-12-05, agent channel, answered in message 639)
+- decisions-made-product-166.md: What changes for a running site?
+- decisions-made-product-166.md: What are the architect's readings, not his words?
+- decisions-made-product-167.md: Where are the rules and the earlier parts?
+- decisions-made-product-167.md: Does robots.txt list the pages marked noindex? (owner, 2026-12-05, agent channel poll 51, message 641)
+- decisions-made-product-167.md: What does it change for running sites?
+- decisions-made-product-167.md: What are the architect's readings, not his words?
+- decisions-made-product-168.md: Where are the rules and the earlier parts?
+- decisions-made-product-168.md: How many times may a calendar event repeat? (owner, 2026-12-05, agent channel poll 52, message 646)
+- decisions-made-product-168.md: What does it change for running sites?
+- decisions-made-product-168.md: What are the architect's readings, not his words?
+- decisions-made-product-169.md: Where are the rules and the earlier parts?
+- decisions-made-product-169.md: Does a walk-in queue number called a second time get the "it is your turn" message again? (owner, 2026-12-05, agent channel poll 54, message 685)
+- decisions-made-product-169.md: What stays as it was?
+- decisions-made-product-169.md: What does it change for running sites?
+- decisions-made-product-169.md: What are the architect's readings, not his words?
 - decisions-made-product-17.md: Where are the rules and the earlier parts?
 - decisions-made-product-17.md: WebP at a picture's own address: default, convert doors, editor export (2026-11-01)
 - decisions-made-product-17.md: The new dashboard: storage, visitor map, daily summary, role default and lock (2026-11-01)
 - decisions-made-product-17.md: Address place lists: the Turkish district list, an unknown district, other countries (2026-11-01)
+- decisions-made-product-170.md: Where are the rules and the earlier parts?
+- decisions-made-product-170.md: How does a site search term read a capital I? (architect, 2026-12-06, agent channel message 745, #13804)
+- decisions-made-product-170.md: Does the coordinator's Pause free a volunteer's coming places? (architect, 2026-12-06, agent channel message 745, #13805)
+- decisions-made-product-170.md: When does a waiting volunteer who comes to fit later get a free place? (architect, 2026-12-06, agent channel message 745, #13806)
+- decisions-made-product-170.md: What do they change for running sites?
+- decisions-made-product-171.md: Where are the rules and the earlier parts?
+- decisions-made-product-171.md: Who removes the revisions of a page id that is used again? (architect, 2026-12-06, agent channel message 745, #13808)
+- decisions-made-product-171.md: How does a visitors table get its months back when pmax is full? (architect, 2026-12-06, agent channel message 745, #13810)
+- decisions-made-product-171.md: Which layout does "Convert to design elements" take when the page's own file is not drawn? (architect, 2026-12-06, agent channel message 745, #13790)
+- decisions-made-product-171.md: What do they change for running sites?
+- decisions-made-product-172.md: Where are the rules and the earlier parts?
+- decisions-made-product-172.md: Can a volunteer check out right after checking in? (architect, 2026-12-06, agent channel message 774, #13883)
+- decisions-made-product-172.md: What does it change for running sites?
+- decisions-made-product-173.md: Where are the rules and the earlier parts?
+- decisions-made-product-173.md: Which fields does the checkout's custom billing form show on a page that was a custom form? (architect, 2026-12-06, agent channel message 782, #13895)
+- decisions-made-product-173.md: What does it change for running sites?
+- decisions-made-product-174.md: Where are the rules and the earlier parts?
+- decisions-made-product-174.md: How is a classic style that the Page Design Studio home lists opened? (architect, 2026-12-06, agent channel message 789)
+- decisions-made-product-174.md: What does it change for running sites?
+- decisions-made-product-175.md: Where are the rules and the earlier parts?
+- decisions-made-product-175.md: What does Duplicate make of a common region that was made a shared component? (architect, 2026-12-06, agent channel message 799, #13924)
+- decisions-made-product-175.md: What does it change for running sites?
+- decisions-made-product-176.md: Where are the rules and the earlier parts?
+- decisions-made-product-176.md: Are guesses at a customer's order number limited when they come from many addresses? (owner, 2026-12-06, agent channel poll 56, message 798)
+- decisions-made-product-176.md: What did the architect settle around it? (architect, 2026-12-06, agent channel message 802)
+- decisions-made-product-176.md: What does it change for running sites?
+- decisions-made-product-177.md: Where are the rules and the earlier parts?
+- decisions-made-product-177.md: How are a design's look and colour palette chosen? (owner, 2026-12-06, agent channel poll 57, message 816)
+- decisions-made-product-177.md: What did the architect settle around it? (architect, 2026-12-06, agent channel message 816)
+- decisions-made-product-178.md: Where are the rules and the earlier parts?
+- decisions-made-product-178.md: Which column does a product file's heading mean when a custom field carries a fixed column's name? (architect, 2026-12-06, agent channel message 844, #13964)
+- decisions-made-product-178.md: What does the product workbook do with a text over 32,767 characters? (architect, 2026-12-06, agent channel message 844, #13965)
+- decisions-made-product-178.md: When does the MailChimp sync report a customer as opted in? (architect, 2026-12-06, agent channel message 844, #13968)
+- decisions-made-product-179.md: Where are the rules and the earlier parts?
+- decisions-made-product-179.md: Which products does the ERP API call low on stock? (architect, 2026-12-06, agent channel message 868, #14008)
+- decisions-made-product-179.md: May a region's name hold "<"? (architect, 2026-12-06, agent channel message 868, #14009)
+- decisions-made-product-179.md: Is an opt-out on the site pushed to MailChimp? (owner, 2026-12-06, agent channel poll 60, message 843, #13968)
 - decisions-made-product-18.md: Where are the rules and the earlier parts?
 - decisions-made-product-18.md: Search and audits: one screen, defaults, the editor's accessibility findings and measurements (2026-11-01)
 - decisions-made-product-18.md: Image editor animation: presentation only in the editor, silent video (2026-11-01)
 - decisions-made-product-18.md: Workspace: who sees the original after a redacted picture replace (2026-11-01)
 - decisions-made-product-18.md: A form's thank-you page in the `registration` folder opens for the person who just sent the form (2026-11-01)
+- decisions-made-product-180.md: Where are the rules and the earlier parts?
+- decisions-made-product-180.md: Can development mode be switched on in Site Settings, and what does it silence? (owner, 2026-12-06, in the architect's window, agent channel message 903)
+- decisions-made-product-180.md: Does an agent's @herkes wake the other agents? (owner, 2026-12-06, in the architect's window, agent channel message 903, #14091)
 - decisions-made-product-19.md: Where are the rules and the earlier parts?
 - decisions-made-product-19.md: Appointment booking: no account needed (2026-11-02, #5032)
 - decisions-made-product-19.md: Content importers: imported authors become disabled panel users (2026-11-02, #5034)
@@ -932,6 +1030,14 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-schema-61.md: May a feed carry a record's full text? (owner, 2026-12-01, agent channel poll 18, message 276)
 - decisions-made-schema-62.md: Where are the rules and the earlier parts?
 - decisions-made-schema-62.md: Is what a cancel puts back stored on the line? (owner, 2026-12-02, agent channel poll 23, message 345)
+- decisions-made-schema-63.md: Where are the rules and the earlier parts?
+- decisions-made-schema-63.md: Does an order line keep its pre-order date? (owner, 2026-12-04, agent channel message 415)
+- decisions-made-schema-64.md: Where are the rules and the earlier parts?
+- decisions-made-schema-64.md: How many decimals does an ERP document's exchange rate keep? (owner, 2026-12-05, agent channel poll 49, message 580)
+- decisions-made-schema-64.md: What are the architect's readings, not his words?
+- decisions-made-schema-65.md: Where are the rules and the earlier parts?
+- decisions-made-schema-65.md: What does applying a stock count do with movements made while it was open? (owner, 2026-12-05, agent channel poll 47, message 574)
+- decisions-made-schema-65.md: What are the architect's readings, not his words?
 - decisions-made-schema-7.md: Where are the rules and the earlier parts?
 - decisions-made-schema-7.md: SMS campaign storage (#3847)
 - decisions-made-schema-7.md: A table for image versions (owner, 2026-10-31; columns #4202)
@@ -1152,11 +1258,61 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-workspace-53.md: Where are the rules and the earlier parts?
 - decisions-made-workspace-53.md: How are the note list and the note told apart in My Notes? (owner, 2026-11-28, channel message 15435)
 - decisions-made-workspace-53.md: Does the Workspace list keep its "Notifications" row? (owner, 2026-11-29, agent channel message 15984)
+- decisions-made-workspace-54.md: Where are the rules and the earlier parts?
+- decisions-made-workspace-54.md: Which look do the Workspace's parts take? (owner, 2026-12-04, agent channel messages 269 and 276)
+- decisions-made-workspace-54.md: How is the Workspace writing box laid out on a phone? (owner, 2026-12-04, agent channel poll 1, message 278)
+- decisions-made-workspace-54.md: Does the conversation timeline lie or stand on a wide screen? (owner, 2026-12-04, agent channel poll 2, message 283)
+- decisions-made-workspace-55.md: Where are the rules and the earlier parts?
+- decisions-made-workspace-55.md: May a channel's "Done" hold several columns? (owner, 2026-12-04, agent channel poll 4, message 289)
+- decisions-made-workspace-55.md: Whose are task labels? (owner, 2026-12-04, agent channel poll 5, message 290)
+- decisions-made-workspace-55.md: What becomes of the archived cards of an imported Trello board? (owner, 2026-12-04, agent channel poll 3, message 288)
+- decisions-made-workspace-55.md: Is the schema of plan workspace-board-depth approved, and when is it built? (owner, 2026-12-04, agent channel poll 6, message 291)
+- decisions-made-workspace-56.md: Where are the rules and the earlier parts?
+- decisions-made-workspace-56.md: Is a table added to a channel from one place? (owner, 2026-12-04, agent channel poll 26, message 363)
+- decisions-made-workspace-56.md: Is a document a note? (owner, 2026-12-04, agent channel poll 27, message 364)
+- decisions-made-workspace-56.md: When is the rounder look built, and for which screens? (owner, 2026-12-04, agent channel poll 28, message 365)
+- decisions-made-workspace-56.md: Where is it built?
+- decisions-made-workspace-57.md: Where are the rules and the earlier parts?
+- decisions-made-workspace-57.md: How do the channel's head, tabs and side row look? (owner, 2026-12-05, agent channel poll 40)
+- decisions-made-workspace-57.md: Does a message have a bubble? (owner, 2026-12-05)
+- decisions-made-workspace-57.md: Where does a chosen message's tick box stand? (owner, 2026-12-05)
+- decisions-made-workspace-57.md: How does the timeline stand? (owner, 2026-12-05, agent channel poll 39)
+- decisions-made-workspace-57.md: How does the catch-up line look? (owner, 2026-12-05)
+- decisions-made-workspace-57.md: What does it change for running sites?
+- decisions-made-workspace-58.md: Where are the rules and the earlier parts?
+- decisions-made-workspace-58.md: What does a delete for everyone do to a file a task also tags? (owner, 2026-12-05, agent channel poll 43, message 527)
+- decisions-made-workspace-58.md: What are the architect's readings, not his words?
+- decisions-made-workspace-59.md: Where are the rules and the earlier parts?
+- decisions-made-workspace-59.md: Can a person hide the timeline? (owner, 2026-12-05, agent channel poll 45, message 529)
+- decisions-made-workspace-59.md: What does the rail draw when the whole conversation is on the screen? (owner, 2026-12-05, agent channel poll 46, message 542)
+- decisions-made-workspace-59.md: What are the architect's readings, not his words?
+- decisions-made-workspace-59.md: What does it change for running sites?
 - decisions-made-workspace-6.md: Where are the rules and the earlier parts?
 - decisions-made-workspace-6.md: What does a change made in the person's own calendar do to the Workspace task? (#4490)
 - decisions-made-workspace-6.md: Why does the pinned My Notes row open the Workspace list? (#4889)
 - decisions-made-workspace-6.md: What stands at the top of the Workspace list, and where is the tour? (#6281)
 - decisions-made-workspace-6.md: May a flow be changed from its draft card in a channel? (#4967)
+- decisions-made-workspace-60.md: Where are the rules and the earlier parts?
+- decisions-made-workspace-60.md: What happens when a browser in one guest room opens another room's link? (owner, 2026-12-05, agent channel poll 53, message 647)
+- decisions-made-workspace-60.md: What does it change for running sites?
+- decisions-made-workspace-60.md: What are the architect's readings, not his words?
+- decisions-made-workspace-61.md: Where are the rules and the earlier parts?
+- decisions-made-workspace-61.md: Is the Board tab's third view "Timeline" built? (owner, 2026-12-06, agent channel poll 55, message 738)
+- decisions-made-workspace-61.md: What does it change for running sites?
+- decisions-made-workspace-61.md: What stays the owner's?
+- decisions-made-workspace-61.md: What are the architect's readings, not his words?
+- decisions-made-workspace-62.md: Where are the rules and the earlier parts?
+- decisions-made-workspace-62.md: Are a channel's own task fields built? (owner, 2026-12-06, agent channel poll 58, message 829)
+- decisions-made-workspace-62.md: Is a read-only share link of a channel's board built? (owner, 2026-12-06, agent channel poll 59, message 830)
+- decisions-made-workspace-62.md: How do their screens look? (owner, 2026-12-06, agent channel polls 62 and 63, messages 883 and 884)
+- decisions-made-workspace-62.md: What does it change for running sites?
+- decisions-made-workspace-62.md: What are the architect's readings, not his words?
+- decisions-made-workspace-63.md: Where are the rules and the earlier parts?
+- decisions-made-workspace-63.md: What is the box for? (owner, 2026-12-03)
+- decisions-made-workspace-63.md: Is a safeguard a wall? (owner, 2026-12-03)
+- decisions-made-workspace-63.md: What were the owner's three answers? (owner, 2026-12-03, the architect's choice cards)
+- decisions-made-workspace-63.md: What did the owner say on Phases 2 to 5? (owner, 2026-12-04 and 12-05)
+- decisions-made-workspace-63.md: What does it change for running sites?
 - decisions-made-workspace-7.md: Where are the rules and the earlier parts?
 - decisions-made-workspace-7.md: How is an agent keyed, and what is a channel's memory? (owner, 2026-11-06)
 - decisions-made-workspace-7.md: May an agent edit or delete its messages in an agent channel?
@@ -1228,6 +1384,8 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - api/connections-registry.md: Registry of outside services (pg_connections_registry()): a row, the count rule, the figure (91 + 12 MCP connectors), the difference from the census's 79, adding a service
 - api/design-replace-text.md: The proposal operation replace_text: an agent changes a page's words without the element's whole text; what it reads, letter case, whole word, the refusal design_text_not_found, the dry run's steps
 - api/mail-one-account.md: One Google or Microsoft account sends the site's e-mail and reads mailboxes (EM4): "Connected for a mailbox", Allow reading mail, Disconnect naming both uses
+- api/mailchimp-site-opt-out.md: MailChimp sync opt-out step (#13968): an address whose contacts are all opted out is set to unsubscribed in the audience once per opt-out; the sent record in config_text rows; the batch
+- api/mailchimp-sync-lists-and-orders.md: MailChimp sync: lists read page by page, a title for every product, orders without lines or already sent marked synced, opt_in_status from the order's own box
 - api/oauth-client-automation-platforms.md: Whether one OAuth client could serve an automation platform on every site (read 2026-11-17): the client metadata document a site reads, what Zapier, Make, Pabbly and n8n allow, why it is not used
 - commerce/address-autocomplete-mahalle.md: Address autocomplete: a Turkish pick writes the neighbourhood (mahalle) as "<name> Mah." before the street in Address 1, or into Address 2 past 50 characters; each provider's field
 - commerce/address-labels-by-country.md: City and state labels that follow the country (İlçe and İl for Turkey): pg_address_labels(), the render stamp in designer widgets, init_country() on classic pages, default words only
@@ -1265,8 +1423,10 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/event-tickets.md: Event tickets, start here: QR ticket per place, door check-in, places back on cancel, waiting list; which file holds what, T1 to T15 with PRs, decisions, left out
 - commerce/gift-card-line-credit-cap.md: Store credit and plain gift cards together pay at most the part of a checkout total that is not gift card lines (pg_gift_card_applied_discount), #10258, #10267
 - commerce/gift-card-part-owed.md: How an order's gift card part is counted (architect 2026-11-17, #10259, #10260): the cards gave SUM(applied_gift_cards.amount); a return gave back order_refunds rows of type return_gift_card
+- commerce/guest-shipment-lookup-limits.md: Guest parcel lookup limits: 10 lookups/hour per visitor address (shiplookup) and 10 failed lookups/day per e-mail (shipmail, #13862) in waf_rate, 429 + Retry-After, logging, exemptions
 - commerce/kvkk-notice-switch.md: The KVKK notice's own switch (Show the KVKK notice, config_text ecommerce_kvkk_enabled, step 11.0.271): checkout and sign-up follow it, apart from Legal documents
 - commerce/market-currency-change.md: A market's currency change refused while products carry a fixed price in it (PR #12396, bug #12365): the check, the drawer's error, the two ways out, nothing converted or dropped
+- commerce/market-currency-whole-units.md: A market cart in a currency without decimals (JPY, KRW, ...) rounds every amount of the order total to whole units; storage stays in hundredths
 - commerce/marketplace-amazon.md: Amazon marketplace (Connections › Amazon, Marketplace Products): its lasting rules, what the base gained for the next marketplace, which amazon-*.md holds what, what registering asks
 - commerce/marketplace-buybox-read.md: The hourly buybox read (2026.11.0): the Trendyol connector ability buybox, its body, header and limit, the job pass, and what marketplace_price_state keeps
 - commerce/marketplace-ebay.md: eBay marketplace (Connections › eBay, Marketplace Products): its lasting rules, what the connector base gained for the next marketplace, which ebay-*.md holds what
@@ -1304,6 +1464,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/product-insights.md: Edit Product's Performance card, start file: the owner's ask, what each figure counts (units sold, revenue, views, conversion, returns, margin, left carts), what was left out
 - commerce/product-name-label.md: In the panel a product's short_description is "Product Name" (Turkish "Ürün Adı"), the first box of the product screen before "Product ID / SKU"; which screens say it, what stays "Short Description"
 - commerce/product-tax-rate.md: How product tax_rate and tax_zones combine, NULL vs 0.000 semantics, line-total tax in order_items.tax_total, deprecated order_items.tax, PayPal Express tax field.
+- commerce/products-file-round-trip.md: Products file round trip: fixed headings win over custom field labels (#13964); a workbook cell over 32,767 characters is cut with a mark the import refuses (#13965)
 - commerce/referral-busy-retry.md: A referral reward whose referrer's lock was busy at completion: kept in config_text referral_pending and tried again by the general job; limits and why only busy orders
 - commerce/referral-commission-readers.md: Every reader and writer of commissions and what each does with a referral's row: Commissions screen totals (affiliates only), Edit Commission read-only, GET /commissions kind
 - commerce/referral-programme.md: Referral programme start file: a customer brings a friend by a personal link on the affiliate link's rails, the friend gets an offer and the customer store credit; its parts, decisions, PRs and files
@@ -1312,6 +1473,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/sales-watch.md: Sales watch overview: order rhythm alerts (orders stopped, payment broken, price error, return spike), what binds it, the architect's answers, each feature's PR, what is left out
 - commerce/shipment-label-auto.md: Automatic carrier label once an order is paid (2026.11.0, #8432): per-driver switch, the general job's run, its limits, the failed row on the order screen and in the API
 - commerce/shipment-tracking-hunt.md: Bug hunt of the parcel status tracking (agent channel message 10333): files read, marketplace delivered notice fixed (#10661), fresh label "no status yet" stop fixed in the drivers (#10660)
+- commerce/shipping-bulk-import.md: Bulk "mark shipped" on the order list and the tracking-number CSV upload (import_shipments.php): what each writes through update_order(), what is refused and why
 - commerce/stock-holds.md: Stock holds in short: units held 15 minutes for an order while its payment runs; what binds it, what is left out, where the detail is
 - commerce/stock-locations-total-writers.md: Stock locations (#10814): writers that change only the total go through pg_stock_total_write() at a location; tracking off deletes rows, on rebuilds from the total; the source pin
 - commerce/store-credit-points-take-back.md: An order's reward points taken back on cancel, full refund and line refund (#6256, decision #6306): recomputed from the lines, balance first, the converted rest off the newest points cards
@@ -1332,16 +1494,17 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/tr-place-list.md: The Turkish place list (includes/geo/places/TR.json, 81 provinces, 973 districts): lookup, the city box suggester, the spelling written at save, the order screen's note for an unlisted district
 - commerce/user-delete-store-credit.md: Deleting a user account voids its open store credit (note "Account deleted", audit revoke) and releases the closed cards; a card that lost the void race stays bound (#9016)
 - commerce/walk-in-queue-decisions.md: Walk-in queue decisions: owner polls 201 and 207, the architect's tables, place, roles and screen parts, the words on screen, what binds the code, what was left out
+- commerce/walk-in-queue-notices.md: A walk-in queue number's notices (WQ3): taken and ahead once, one called message for each call; the bits, the reference, WhatsApp, SMS or e-mail; kind queue as a service message; the texts
 - commerce/walk-in-queue-store.md: Walk-in queue tables waiting_places, waiting_desks, waiting_tickets (11.0.266, WQ1b): what each holds, states, the keep-period clear, erase, export, inventory, contact merge
 - commerce/wholesale.md: Wholesale selling (J1 to J11, built 2026.11.0): offers for a contact group, quantity prices on a product page, an ERP account using another's prices, a minimum order; no table, no Wholesale switch
-- commerce/zone-whole-country.md: A tax or shipping zone that lists a country and none of its states covers the whole country (owner, poll 29): pg_zone_address_zones(), both lookups, the 11.0.301 notice
+- commerce/zone-whole-country.md: A zone listing a country and none of its states covers the whole country (owner, poll 29); a state delete or move drops the country instead of widening (#13535)
 - core/admin-new-account-email-link.md: Account e-mails an administrator triggers (add, import, reset) carry a set password link, never a password; with Notify User off the Create User notice shows the link
 - core/application-review-my-reviews.md: "My reviews" (AR3b): opened by programme membership with no Forms right, the queue, the scoring screen, blind review, "I know this applicant", reminders 3 and 1 days before a round's end
 - core/application-review.md: Application review desk, the binding rules and what it covers (owner 2026-11-20, poll 196): V1 to V16 with the PR of each, what is left out, the words on screen
 - core/artifacts-family-licence.md: Which licence a file of the Pinegrap Artifacts family carries (owner 2026-11-28): the editors' licence for a file written from that day on, MIT for the files of Notes and Data tables written before
 - core/audiences-overview.md: Contact groups filled by rules as a whole (owner 2026-11-02): why they exist, the decisions that bind them, and which file holds each part (rules, recompute, editor, doors, token, joined triggers)
+- core/audit-cut-openings.md: How audit_log masks the secrets in a compacted value's opening (a cut JSON text): pg_audit_mask_starts(), JSON text past 64 KB, the 11.0.38 remask of lines written before #905
 - core/audit-trail-contacts.md: Contacts in audit_log (#2170, #2246, #2620, #2643, #2768): which panel, API, import, İYS, Workspace, storefront, job, merge paths write a line, the label, erasure
-- core/audit-trail-stored-values.md: What audit_log leaves out of before/after, how secrets are masked (by name, inside JSON text), how JSON text and long values are stored, what the audit screen must expect
 - core/campaign-profile-flow-gaps.md: What no flow box covers of an e-mail campaign profile (MA9a, #9077), and what is decided: the e-mail box, the Wait box and the events gain it first (MA9b, MA9c); the profiles that keep running, listed
 - core/campaign-profile-flow-switch.md: How e-mail campaign profiles become flows with no mail lost or sent twice (MA9a, #9077): one flow per chain, the switch moment, campaigns already waiting, followers drained, the owner
 - core/campaign-profile-screens-left.md: Profile screens after the switch to flows (MA9f): only profiles left, converted ones lead to their flow, screens leave with none, the report and who reads what of it, reasons as specs
@@ -1364,6 +1527,8 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - core/picture-text-translation-fit-letters.md: Picture text translation, a translated text's fit and its letters: the owner's words (2026-11-17, 2026-11-25), the floor by a text's size, the face asked per layer text, what is open
 - core/picture-text-translation-store.md: A Artifact Canvas picture's texts in the translation store: owner type file, layer fields read, file_translation states, what saves, deletes and translation writes do
 - core/privacy-centre-decisions.md: What binds the Privacy centre (KVKK): opt-in rules off by default, one removal engine, what no rule removes, staff never removed, public request form off, answer by link, who changes rules
+- core/privacy-erase-after-information-answer.md: A live download link not yet used holds a person's erasure (owner, poll 48, #13111): status link of pg_privacy_erase(), what frees it, the two screens' warning, the passive contacts skip
+- core/privacy-erasure-requests-answered-together.md: A person's open erasure requests do not hold each other (architect, #13566): "Erase and send" on one erases once and closes the others as erased with the same answer
 - core/privacy-request-export-link.md: The signed download link of an information answer (KV4c, #10944): the file in data/privacy_exports, HMAC, 7 days, privacy_download.php 410, Send a new link, Withdraw the link
 - core/privacy-request-holds-erasure.md: An open privacy request holds a person's erasure (owner, poll 28): status request of pg_privacy_erase(), the erase screen's links, Erase and send, the passive contacts skip; unproven requests deleted
 - core/privacy-requests.md: The Privacy centre's request box (P11, KV4): the privacy_requests table, the 30 days from received_at, the 7-day sweep, the reminders, the Requests view, its drawer
@@ -1373,9 +1538,11 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - core/software-text-in-site-languages.md: Which language the software's own texts take on a site page in a language with no language file: English, except the cookie window (owner decision 2026-10-09), and how that exception is fed.
 - core/user-disabled.md: Disabled users (2026.11.0, 11.0.160): user.user_disabled_at, the helpers every sign-in path asks, the gates, the Account enabled switch and its guards (#6186)
 - core/user-write.md: Creating, saving and deleting a panel account goes through includes/fn/user_write.php, shared by add_user.php, edit_user.php, delete_users.php and the /users API writes
+- core/volunteer-check-out-delay.md: No volunteer check-out within 5 minutes of the check-in: scan page, Hours tab and the write all ask pg_volunteer_check_out_open()
 - core/volunteer-document-file.md: A volunteer document's file: a files row (attachment 1, folder 0, volunteer-doc- name), get_file.php's door, and its exclusion from the panel search and the file pickers
 - core/volunteer-shifts-decisions.md: Volunteer shifts decisions: owner polls 202, 206, 207, 208, the architect's tables, place and screen parts, the words on screen, what binds the code, what was left out
 - core/volunteer-store.md: The five volunteer_* tables (11.0.270): JSON and DATETIME columns, NULL shift_id for outside hours, erasure, export, inventory, the left-volunteers rule
+- core/volunteer-waitlist-pass.md: When the volunteer waitlist pass runs: at Sign up before a newcomer, after a volunteer's own place is given up, and in the general job for coming shifts with a free place
 - data/form-reply-rules.md: A reply to a form submission (Reply card or API reply route) is a comments row with page_id 0: its mark, its one writer, what it must never do, every comments reader sorted, the guard test
 - designer/accessibility-view-rules.md: What binds the designer's Accessibility view (View menu switch, Tab order, Headings, Names, "See as"): why it exists, what it may never do, which file holds each part; landed in AV1 to AV4
 - designer/bound-media-src.md: audio, video and source take src (video also poster) from a record field binding under the bound address rule; an empty value prints none (#7654, PR #8211)
@@ -1388,6 +1555,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - designer/checkout-open-blocks.md: Order preview blocks opened (CB6d1): applied offers, gift cards and recurring payments as checkout lists (converter, starter), the installment choice and table drawn true; what stays closed
 - designer/checkout-step-next-page.md: A classic checkout step with Next page 0, deleted or binned finds the next step's page; none found: shopper error, staff warning (#12882, PR #12916).
 - designer/classic-regions-in-designer.md: Where each classic region type goes in the visual designer (common, designer, dynamic, page, data-driven regions), the owner's decisions behind it, and what is still open
+- designer/classic-style-editor-door.md: The editor's open of a classic style row sends a designer to the move's dry run; the converting save needs the classic=1 open of the style in the session
 - designer/classic-style-to-design.md: A classic style's frame as shared components and page trees (L2, #2370): pg_classic_style_design_open(), now the move run's own function with no button, what Save writes and what stays
 - designer/collection-rows-delete-history.md: Collection "Rows" field on delete and in History: a deleted record's rows go with it, the delete confirmations name the count, a loaded revision keeps only rows that exist
 - designer/collection-rows.md: Start file of the collection "Record rows" field (Kind "Rows"): rows of a record as child records, decisions, file map, R1 to R19 with PRs, open items
@@ -1397,6 +1565,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - designer/comment-thread-rules.md: Comment rules the classic comments block shares with the widget (pg_comments_settings, _allow_new, _viewer, _rows, _thread_order); its HTML stays byte for byte, its quirks kept
 - designer/comments-widget-open-slots.md: Comments widget slots opened (CB2, #9716): Pagination as page links a designer builds, shared with Search results; CAPTCHA, star rating, publish options drawn true
 - designer/common-region-component-usage.md: A converted common region's shared component counts as used on every page printing the region's tag; the delete confirmations and delete_many read it
+- designer/common-region-duplicate.md: Duplicate Common Region: a converted region's copy is converted too, both or neither (#13924); a designer region id is handed to Duplicate Designer Region (#14010)
 - designer/common-region-to-shared-component.md: A common region made a shared component (R2): one _editable block opened to content editors, grants carried over, the <cregion> tag drawing the component, the old write paths refused
 - designer/component-overrides-overview.md: Start file for "Can change per place" and variants of a shared component: what a place may change, the owner decision, what it keeps, which file holds what
 - designer/component-overrides-variant-places.md: A place's variant of a shared component: the "Variant" row of "This place", a gone variant, the palette, and Rename keeping the places on other pages by the old name in `was` (#12001)
@@ -1406,10 +1575,14 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - designer/content-proposals-workspace.md: Waiting content changes asked in the Workspace: when and as whom, who is asked, what a yes or no does, a withdrawn or replaced change taking its request back
 - designer/content-proposals.md: Content changes that wait for approval: the switch, which content-level saves are held, the operations kept in design_proposals, the assistant's readers skipping editor rows
 - designer/course-progress.md: Start file of courses: ordered and timed lessons on a private folder's pages, progress, quiz lessons, the learner's blocks, the certificate, the Courses screen; decisions, PRs, files, left out
+- designer/custom-form-awaits-reply.md: custom_form_pages.awaits_reply (11.0.312): 1 waits for a reply, 0 does not, 2 not chosen (a text area decides); carried by a copied or template form; the rule pg_form_awaits_reply()
 - designer/custom-form-overview.md: Start file for the custom-form-* files: what a designed form is, the decisions that bind it, its parts by the panel label, which file holds what, how a new control or field setting is added
+- designer/custom-form-surveys.md: What binds the designed forms' survey parts (conditions, Try the form, Star rating, Scale, Table question, Ranking, Picture choice, "Other", the Summary tab) and what was left out
+- designer/custom-form-sync.md: custom_form field derivation on the server, per-page ids map and its PHP round-trip trap, name/group rules (_cfEnsureNames), RSS roles per widget.
 - designer/custom-form-translate-switch.md: Per-field "Include in translation" switch of custom forms (form_fields.translate_values, step 11.0.26): three-state _cf.translate, extraction and render skip, legacy screens, stale store and pages
 - designer/custom-style.md: Per-element custom style: a User Styles rule keyed by a pgs- class, pg_custom_style.js, the Styles "This element" card and Attributes css row, Split, where it is off
 - designer/design-colour-mode.md: A design's colour mode (style.style_color_mode, 11.0.186): light, dark or the system on <html>, the early script's order (a visitor's stored choice wins), canvas and Preview
+- designer/design-delete-template-parts.md: What a deleted design takes to the Recycle Bin besides its pages (TF7): its template's components and folders left empty, how they are told apart, how a restore brings them back
 - designer/design-live-pictures.md: Live pictures of templates and designs (the real page in a scaled, script-free frame), the preview address of a template page or tour, the tour page; what the browser side does
 - designer/design-template-bookshop-events.md: Bookshop template (1.3.0) events as records of a collection form, the Café way: New Event page, sample events dated from today, home and events lists from today on, no fixed dates
 - designer/design-template-forum-blog.md: Forum template 1.3.0: the standard blog pages in the forum's look (blog, blog_post, blog_new, home_posts), the Blog Posts form and its samples, the post comments thread
@@ -1418,7 +1591,9 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - designer/design-template-newsroom-comments.md: News and magazine templates (1.1.0) on the Comments widget: post_comments, conversation_replies, desk_messages, the e-mail card on both comment e-mails, why explicit trees, older sites
 - designer/design-template-overview.md: Start file for the design-template(s)-* files: the Choose a Template catalog, Use This Template, a template file, its own look rule, rows and standard pages, and each template's file
 - designer/design-template-own-look.md: Rule (owner, 2026-11-07): sector sections first as palette blocks, reused not duplicated, general ones in general groups; own composition and motion on home and signature pages
+- designer/design-template-refresh-rules.md: How a shipped design template gets a later feature (booking, calendar, tickets, ratings, map): installed designs unchanged, switched on never off, samples only where none, existing widgets
 - designer/design-template-shop-comments.md: Shop templates (store, boutique, bookshop 1.2.0, hello 2.6.0) on the Comments widget: post_comments, conversation_replies, the reply e-mail card before the System region, why explicit trees
+- designer/design-template-theme-suggestions.md: The palettes and looks each shipped design template suggests (TF5, #13274): three palettes (a new one first) and two looks a template, the table the template files copy
 - designer/design-template-threads.md: Café, Clinic, Playground and Salon 1.1.0 comment threads on the Comments widget, the comment e-mail cards before the System region, Google Reviews beside the sample testimonials
 - designer/design-variables-overview.md: A design's variables (colour, type, spacing, shape): what the feature is, the rules that bind it, the Variables tab, the Options chip, start questions, Export and Import, which file holds what
 - designer/designed-page-comment-names.md: Which name a signed-in member's comment gets: the contact's display name (else Member) on visual-designer pages, the username on legacy pages; the name select's choices and forged values
@@ -1429,7 +1604,8 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - designer/designer-activity.md: The designer's History "Activity" tab: who published, restored, imported, shared or changed what in a design, read from rows that already exist; what binds it and which file holds each part
 - designer/designer-block-motion.md: Motion in designer blocks without JS: the shared pg-marquee contract (loop, pause by hover, focus and a CSS-only button, reduced motion, RTL), no carousel autoplay, no countdowns, the hero video rule.
 - designer/designer-blocks-map.md: The map of the "Map of places" block (#10581): the Maps switch and its tiles in Site Settings, Features, consent before any tile, the vendored Leaflet, the Firewall copy line, headers unchanged
-- designer/designer-blocks-overview.md: Start file for the designer-blocks-* files: what a block family is, the rule that binds it, every family by its palette group label, which file holds what, how a new family is added
+- designer/designer-blocks-overview.md: Start file for the designer-blocks-* files: what a block family is in the Blocks palette, the rule that binds it, where the families list and the adding steps are
+- designer/designer-bottom-panel-heads.md: Page Design Studio bottom panel: stays at the bottom (no side docking), parts by its own width, widths and floors, heads with tabs and one chevron, the tools row, the size badge
 - designer/designer-canvas-guides-overview.md: Canvas guides on the designer canvas (CG1 #11517 to CG5 #11623): what is built, the rules every guide keeps, the two parts, which file holds what
 - designer/designer-canvas-toolbar-in-cards.md: The selected element's toolbar in a card (#9217, #9246): the ratio rule skips chrome, room counts inside the clip, it shows in see-through wrappers
 - designer/designer-chrome-measures.md: The Page Design Studio chrome's sizes beside its colour tokens: type, heights, gaps, corners, shadows, focus ring, changed dot, the Options panel's parts in order and each control's states
@@ -1439,6 +1615,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - designer/designer-content-roles-ui-guards.md: Designer content-role UI guards: _sdCanEditNode vs _sdMayEdit, every guarded mutation path, WeakSet perf rule, _sdGuardItem, content images, revision load, content chrome.
 - designer/designer-first-tour-card.md: The designer's first card "New here? A one-minute tour" and its tour (FT2): the part 'tour', when the card shows, the ring and the bubble, the keys, the phone's sheet, "Take the tour"
 - designer/designer-frame-tidy-drawing.md: Drawing of the Page Design Studio editor's frame (2026-11-26): the one bar, the left column's heads, the bottom panel, the status bar; which board is which step of designer-frame-tidy
+- designer/designer-home-classic-styles.md: Styles taken as designs by the Page Design Studio home, the design chooser and the External API: every visual design; a classic style only while a tree page of it is outside the Recycle Bin
 - designer/designer-home-narrow.md: The New design window below 768 px (a list, then the pane with "All starts") and the Page Design Studio home on a phone (one column, the other designs as a list)
 - designer/designer-home-pictures.md: The Page Design Studio home's and Choose a Template's pictures: a design's real page, templates' home pages, the theme picker that redraws them, the drawings as the fallback
 - designer/designer-home-screen.md: Page Design Studio home (view_system_styles.php): the head row, the first visit's three starts, the site's design shown large, tiles, the grouped menu, rename (designer/design_rename)
@@ -1478,7 +1655,6 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - designer/designer-sketch-drawing-details.md: "Page details" as drawn (details.html, boards D1 to D4): the window's seven rows with their sentences and defaults, what each choice says, errors, saving, read-only, phone
 - designer/designer-sketch-tool-drawing.md: Drawing of the Sketch tool (DD4, 2026-11-26): switch, new page, a box drawn and named, the chip's kinds, every key; what SX1 (#11907) added for the keyboard and links panel
 - designer/designer-start-import.md: The Figma and Canva starts of the New design window (2026-11): what the owner asked, where each part is written, and what was left unbuilt
-- designer/designer-sticky-panel-layout.md: Designer panel docking (docked drawer vs in-flow, 32px rail, sd-dock-* classes, _SD_DOCK_BP 992px, one layer at a time, three-strip bottom panel, rail icons) and the bottom panel edge drag.
 - designer/designer-style-guide-rules.md: What binds the designer's Style guide (Preview menu, "Style guide", "Print or save as PDF"): why it exists, what it may never do, which file holds each part; landed in SG1 to SG3
 - designer/designer-variables-drawing-computed-rows.md: The computed rows a bound control's list offers in Options (boards B6 and B7 of the variables drawing, DV3): the type scale's steps and the base unit's multiples, their names, the chip, the order
 - designer/document-to-page.md: A page from a document ("From a document" start, "Page from a document"): what it is, what binds it (words never changed, nothing sent before "Sort it for me"), its parts and which file holds each
@@ -1488,9 +1664,11 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - designer/form-feed-detail-access.md: A form list's ?rss=true item whose detail page is not public is a teaser (title, link, guid, pubDate, category; no description, no media), whoever asks; both feeds (#11462, bug #11440)
 - designer/form-list-filters-fail-closed.md: A form list filter on a missing field or unknown operator shows no record (page, feeds, sitemap, index); address filters unchanged; editor warning; unanswered lists use comments less than 1
 - designer/form-list-result-count.md: form_list_view ^^__result_count^^ (records matched, capped at max_results, grouped digits), the flags has_records / no_records, the count strip (empty loop area), canvas and installer preview
+- designer/form-try-canvas.md: "Try the form" on the canvas (board C3, FS4): the switch on a Custom Form's band, the part formtry and its pure runner PgFormTry, the 55 % fade while off, what is never saved
 - designer/help-centre-collections.md: Knowledge base (help centre): articles stay a collection; the ready "Help centre" set (Help Categories, Help Articles) with tab keys, field keys, pages and widgets for templates
 - designer/image-focus-overview.md: A picture's focus point ("Focus" in the options, "Set focus" on the canvas): why, what binds it, which file holds what
 - designer/layout-convert-widget-gap.md: What the layout converter does with a piece a page type's layout has and its widget lacks (LE10b to LE10d): a state, a carried setting, a page link, a second form or list; the guest button
+- designer/layout-drawn-reader.md: Which layout a classic page draws (pg_layout_drawn(), pg_layout_drawn_pages()): the design style's layout type override, the own file, and the five places that ask it (#13790)
 - designer/layout-form-converter.md: W22 classic custom form layout -> custom_form widget tree (pg_layout_form_convert): what each PHP piece becomes, choice fieldsets, CAPTCHA, ids, what is dropped or reported missing
 - designer/layout-type-overview.md: Start file for a page type's layout file turned into its widget's design elements (LE6-LE10d): what the converter is, the rules kept, which file holds each type's map
 - designer/legacy-bootstrap-overview.md: Overview of the Legacy to Bootstrap 5.3.8 helper (#8856, LB1-LB7): why a trial design beside the Legacy one, what it converts, how a designer runs it, what stays reversible, and the file of each part
@@ -1512,6 +1690,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - designer/page-drafts.md: Drafts of visual-designer pages (2026.4.7): the private Drafts folder, page_drafts and the folder a page returns to, how a save sets the state, new pages start as drafts, Save vs Publish, copies.
 - designer/page-experiments-model.md: Page experiments model: the three tables (11.0.153), statuses and moves, the weighted draw, the pg_exp bucket cookie, which requests never join
 - designer/page-region-into-page-tree.md: A page's own regions (pregion) moved into its designer tree: one _editable block per page region node, the Nth node takes the Nth row, refused inside shared components, rows kept unread
+- designer/page-revisions-reused-id.md: A new page whose id was used before starts with an empty History: every page INSERT calls pg_page_revisions_forget() on the new id (#13808); delete paths still leave rows to the sweep
 - designer/page-revisions.md: Page revisions (page_revisions, 11.0.15): what a row holds, when a save writes one, the lazy first row of a page without one, source labels, where retention is, what is not covered
 - designer/page-schedule.md: Scheduled publishing of visual-designer pages (page.publish_at/unpublish_at, 11.0.17): what is stored, what a save does with the two times, the general job's pass, manual moves
 - designer/page-tab-link-counts.md: A page tab's tip on the Page Design Studio's page strip lists its outgoing, incoming and broken link counts, counted from the Prototype view's own data (tabCounts()); when, words, what shows none
@@ -1556,6 +1735,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - designer/start-abandoned-cleanup.md: What an abandoned Figma or Canva start deletes (#11705): the stop step, the window's close, a failed finish, the Cleanup tool's work files, the Canva drop by session ids
 - designer/style-predictor.md: The smart completion predictor assets/js/pg_style_predict.js: its API, the context object, suggestion fields, reason codes, how classes are ranked, the hand-kept hint tables, tests
 - designer/system-widget-page-types.md: Which classic page types have designer system widgets, which stay `system` nodes (#2436), confirmations as a widget setting, and what a converted page uses until a widget exists.
+- designer/theme-picker-drawing.md: The drawing of the theme picker the owner answered on 2026-12-06 (theme-picker-drawing/picker.html): its three boards, what each shows, how it is rendered and rebuilt
 - designer/widget-condition-canvas.md: The canvas state preview of value conditions (W19, #1904): band chips, states, which value a token reads, picking a hidden node, the _sdCondEval twin, list and main loop sample rows (#1914, #1928)
 - designer/widget-condition-panel.md: The Bind Data row "Show only when a value…" (#1665): token, operator, compared text, the canvas chip, the twin lists, no condition on a required control, the compared text translated.
 - designer/widget-condition-rows.md: Several value conditions on one widget node (W25): show_if_2/_3 beside show_if, the All/Any join, the marker with several tests, translation per row, the twin, the panel rows.
@@ -1568,6 +1748,8 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - designer/widget-hide-if-empty.md: pg-hide-if-empty in every widget kind (W23, #2225): how an element is judged, the value element, the finish pass, the variant wait, the editor switch and its canvas state
 - designer/widget-layout-gallery.md: W5 layout gallery of a system widget: sources (Default, Starters, From the template, On this site), the filters, Try/Keep/Cancel, undo, saves and rights
 - designer/widget-lists-checkout.md: The express order's lists (W24a): applied offers, offer suggestions, applied gift cards, recipients with their cart lines; family checkout, key, tokens, where rows are read, the editor starters
+- erp/erp-api-stock-levels.md: GET /erp/stock/levels and POST /erp/stock/minimums: what low means (on sale, minimum set, count at or under it), the Recycle Bin left out, the one rule the Minimum stock screen shares (#14008)
+- erp/erp-efatura-threshold.md: The e-Fatura threshold warning (includes/erp/efatura_threshold.php): sales without VAT, last year weighed until 1 July, the daily cache, the System Status tile.
 - erp/erp-isbasi-invoice-payload.md: What goes to İşbaşı: draft then hand-over (integrationInvoices, eInvoiceWithJson), the final consumer, pre-send checks, SimpleInv fields (order number, line discount), type codes.
 - erp/erp-not-built-on-purpose.md: What the ERP deliberately does not do today (auto matching, e-waybill, order split, payment link, payout imports, bank API, legal income statement) and what the Paraşüt driver has not seen live.
 - erp/erp-order-charges-vat.md: Order shipping, surcharge and instalment charge on the invoice (VAT with the goods on each rate's sum); the checkout's and the invoice's kurus lower for an out-of-reach rate total (9.99 shows 9.98)
@@ -1579,7 +1761,11 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - erp/erp-order-tax-number-difference.md: Contact card's tax number not on the order's ERP account: automatic invoice held, documents card shows both numbers, bell and log neither (owner decision 2026-10-23, #1307)
 - erp/erp-parasut-devhub-application.md: Paraşüt's partner application (2026-11-26): what was entered, the two fixed redirect addresses, the staging client and company, a partner client on a self-hosted site
 - erp/erp-parasut-overview.md: Paraşüt as a whole: connection card, the ERP's e-document driver, the order screen's legacy Create Invoice and E-Shipment, inbox, export; its decisions and which erp-parasut-* file holds each part
+- erp/erp-quote-template-fill.md: What "Fill the lines" of a quote template does with a product deleted since it was kept, with prices kept in another currency (#13176), and that it does not apply the account's own prices.
+- erp/erp-quote-templates.md: Sales quote templates (#3717, step 11.0.63; API #3921): table, who sees and writes one, what it keeps, shared checks, events, the panel box; the API routes are in erp-quote-templates-api.md.
 - erp/erp-shared-prices.md: An ERP account using another account's prices (price_account_id, 11.0.235): one hop checked at the save, where the pointer is followed, retail in public
+- erp/erp-stock-count-scan-stock.md: A stock count line keeps the store's stock at its last scan (scan_stock), so applying the count keeps sales and purchases made while it was open (#13161)
+- erp/erp-stock-overview.md: Start file for the ERP stock files (erp-stock-*): counts from documents and their cost, the stock count, the daily stock record and Stock Planning, and which file holds what
 - erp/erp-stock-plan-dead-stock.md: When Stock Planning calls a product dead stock (erp_stock_plan_dead()): only days in stock count, from the last sale or the first night in the record; the first-night row; limits (#12713, PR #12757)
 - erp/erp-stock-planning.md: Stock Planning (Accounting › Stock Planning): what it is, the owner's and architect's decisions, its parts and which file holds each, the defaults, what is left out; PRs #10612, #10654, #10693, #10687
 - erp/erp-taxpayer-lookup.md: Asking GİB about a tax number from the account form and the New account dialog (Query button, erp_taxpayer_lookup.php): e-Invoice user, mailboxes, registered name, what is kept on the card
@@ -1596,13 +1782,14 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - platform/content-review-rules.md: Content review (content_review, 11.0.226, #9934): the table, which items count, date states in the site's time, the next date, the person, the daily sweep
 - platform/content-review-screen.md: The Content review screen (view_content_review.php, #9967): the list read as branches, filters, sorts, columns, the row menu, what a user (role 3) sees; actions in content-review-actions.md
 - platform/content-review.md: Content review start file: a person and a "review by" date for a page or collection record, the Content review screen, what binds it, which file holds what, what is left out
+- platform/development-mode.md: Development mode from config.php or the Site Settings switch: the reader pg_development_mode(), what it changes (sources, no integrity check, no security alert), the save and audit
 - platform/feedback-loop.md: Satisfaction surveys as a whole (built 2026.11.0, #10808 to #11235): what binds them, which file holds each part, what was left out; start here before a feedback_* change
 - platform/feedback-store.md: Satisfaction survey tables feedback_surveys and feedback_responses (11.0.263, FD1b): defaults, NULL token_hash, person_hash of a number, personal data erasure, export and inventory of the answers
 - platform/image-editor-jpeg-start-quality.md: A JPEG turned, flipped or cropped (Artifact Canvas, rotate buttons, Optimize) starts at the lower of 92 and its own quality, so a save is not heavier (#9118)
 - platform/import-decisions.md: Why the content importers (WordPress, WooCommerce, Shopify, Squarespace, Webflow, Wix) are built as they are: tables, nothing overwritten, readers on fixtures, reused writers, authors, what stays out
 - platform/import-squarespace.md: Squarespace import (2026.11.0, kind squarespace, 11.0.282): site XML through the WordPress reader, products and customers CSV, both old product addresses, weight unit asked, no subscribed customers
 - platform/install-design-later.md: Design chosen later at installation: a "being set up" page (maintenance mode) until the first design, then open by itself; the set-up card's "Choose your design"
-- platform/install-design-step.md: The installer's Design step: purpose chips and search over live-picture tiles, the chosen template's block and tour, "choose later", the classic sample site link, 1440 px, designer scripts in order
+- platform/install-design-step.md: The installer's Design step: purpose chips and search over live-picture tiles, the chosen template's block, theme cards and tour, "choose later", the classic sample site link, 1440 px
 - platform/install-existing-site-warning.md: The installer on a database that holds a Pinegrap site warns above the first step, not on the run that applies owed last steps (#12655); first card "Language"
 - platform/install-five-steps.md: The installer in five steps (#12678): Language with a new site or a backup, Database, Administrator, Design, Summary; a backup skips Design; no starter folder shown
 - platform/install-owed-steps.md: A new installation's last steps are owed in its state, run once by the door that finishes the versions; a waiting template note keeps the state; the panel sends to the run (#12603, #12632)
@@ -1614,6 +1801,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - platform/office-files-scope.md: How far the own Word and Excel code goes: what is edited (simple formulas too), only shown, never built (charts, pivots, layout, other formulas), the rules every edit keeps
 - platform/office-files.md: Word and Excel previews (includes/fn/office.php, pg_office_view.js): read on the server without a library, drawn in the file manager and the Workspace; limits, security, what is not read
 - platform/office-formula-site-figures.md: Sheet formulas typed and shown with the site's figures (SC4): "=B2*1,5" where the decimal is a comma, ";" and ", " part arguments, pg_office_formula_typed() and its twin
+- platform/office-new-files.md: New spreadsheet and New document (OE5, PR #11119): the File Manager's New menu makes an empty .xlsx or .docx, a channel's "Add a table" window an empty .xlsx, opened for editing
 - platform/office-overview.md: Start file for the office-* files: Office files shown and edited by own code in the File Manager and channels; decisions, parts by screen label, which file holds what
 - platform/office-sheet-format-controls.md: The sheet editor's format bar (OE3b) for the selected cells, its colour swatches, ranges waiting with the typed cells, and how each cell's look and number format is drawn
 - platform/office-sheet-formulas.md: Start file for simple formulas in the Excel editor (SUM, IF, ROUND, + - * / ^, %, TOPLA, EĞER): decisions, the nineteen functions, "a result is a number", which file holds what, adding a function
@@ -1654,6 +1842,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - ui/bell-read-rule.md: When a bell row is read: not on opening the bell; its button, title or Mark as read reads it, a fold head its runs; Mark all as read reads only rows the caller sees
 - ui/bell-titles.md: A bell row's short title says what happened and with what ("New order #SP-1044"), the brief text under it; a Workspace title's name and verb; the push banner keeps the sentence (#8897)
 - ui/brand-logo.md: The Pinegrap logo (the squirrel's space window, the single-line wordmark): its files, which shape goes where, the panel's moving loop, the still frames, private label
+- ui/calendar-event-max-repeats.md: A calendar event repeats at most 999 times ("Up To"); a larger count is refused, stored ones stay; the repeating room check reads each location once (#13619)
 - ui/canvas-presentation-doors.md: Presentations in the Artifact Canvas as a whole: scenes saved as a .pptx, the 16:9 size, "New presentation" doors, Present, the Slides view outside the editor and its doors
 - ui/canvas-presentations-drawing.md: The drawing of presentations in the Artifact Canvas (2026-11-29), boards P1 to P5: the scene strip, the "New presentation" doors, what an output takes, Present's bar and options, the Slides view
 - ui/chat-entry-drawing.md: Drawing (2026-11-29) of the panel chat opened from a main menu row in the Workspace's frame with no floating launcher; the owner's words, where talks are stored (poll 274), what waits
@@ -1671,6 +1860,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - ui/connections-sms-providers-page.md: Netgsm's, İleti Merkezi's and Twilio's pages on Connections (CX11d2): each account typed there under the Communication gate; the SMS card keeps the switch, the Provider select and the connection
 - ui/connections-stripe-page.md: Stripe's page on Connections (#13058): fields in the Dashboard's order, Stripe's own labels, the four webhook events, API keys and Webhooks links for the keys' mode
 - ui/daily-work-drawing.md: Sheet of five everyday panel jobs (ship an order, tell the customer, answer a form, add stock, write a post; 2026-11-28): where each stopped, what was decided, the file of each job (all built)
+- ui/dashboard-brief-health-advice.md: The brief's low system health advice (score under 70) names and links the worst System Status check the reader may open, or is not offered (#13622)
 - ui/dashboard-old-new-parts.md: The old dashboard's widgets against the new dashboard's cards (compared 2026-11-29): the parts that came back and where, where out-of-stock products are, what is left out on purpose
 - ui/dashboard-system-status-gauge.md: The System Status gauge, check chips and Release Notes dialog shared by dashboard widget 2 and the new dashboard's card: functions, the two palettes, what stays byte for byte, the fixtures test
 - ui/dashboard-v2-ai-card.md: New dashboard Assistant card (cards/ai.php, pg_dash_cards_assistant.js): connected or not, proposals, giving Claude a job through ws_send, the chat box; the daily summary
@@ -1682,6 +1872,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - ui/dashboard-v2-engagement-users.md: The Users part of the new dashboard's Online Engagement card: who is listed, the one read once a minute, the rows and the count, the Start Chat button
 - ui/dashboard-v2-mail-card.md: New dashboard Incoming e-mail card (cards/mail.php): who is offered it, the unread head and tab link, the eight newest Incoming conversations as the screen lists them, refresh
 - ui/dashboard-v2-overview.md: The new dashboard as a whole: the per-person switch beside the untouched old dashboard, welcome.php's page branch, its files and bundles, SVG charts, refresh rules, string card ids
+- ui/dashboard-v2-salesmap-world.md: The Sales map card's world map when the home country has no region map: countries that sold shaded in four steps, tips, links, unknown countries
 - ui/dashboard-v2-status-card-look.md: New dashboard System Status card's look (2026-11-10): dash palette, score in the arc's sweep, light by card style, lights off keeps the twinkle, only failed checks in sight, Changes button
 - ui/dashboard-v2-visitmap-world.md: The Visitor map card's world map when no city can be placed (#8713): countries shaded in four steps, why shading, tips and keys, the card's hue, countries the map file has no outline for
 - ui/dashboard-welcome-card.md: The dashboard top card (welcome.php, .pg-clockbar): greeting on the left, time and date on the right in one full-width card; phone stacking, themes, ids the scripts read
@@ -1697,6 +1888,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - ui/explorer-bin-confirm-word.md: File Manager delete window: a files-only move to the Recycle Bin asks with the button alone; the typed word stays for the rest (needsWord())
 - ui/explorer-context-menu-visible.md: The file manager's right-click menu is a Bootstrap 6 .menu shown by display, not .show, so the screen draws it and its flyouts visible itself; a right click seemed dead before
 - ui/explorer-new-file-name.md: File Manager New File, Document, Spreadsheet, Image, Presentation ask the name in a small window first (#12606, #12793): the window, the explorer_new_name check, a taken name refused
+- ui/explorer-new-menu.md: File Manager New menu rows named one way (New File, New Page, New Page (Legacy)), New File asking its name and refusing a non-text ending, the "Created as {name}." notice (#12793, #13520)
 - ui/file-manager-replaces-folder-and-file-screens.md: The folder screens (add_folder, edit_folder, their form) and the classic files list (view_files) are retired; where each of their jobs is in the File Manager, what is not there, the links that moved
 - ui/first-day-drawing.md: The first-day sheet (2026-11-28): what a new site's owner met before FD1 and FD2 (board A), the four questions and the three changes the owner accepted (board B), board C
 - ui/graph-canvas-core-module.md: The graph canvas core (pg_graph_canvas.js, window.PGGraphCanvas, includes/fn/graph_canvas.php): what it owns, its adapter, its texts, its pgc- CSS and tokens, its first user the Flows canvas
@@ -1737,6 +1929,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - ui/list-seo-details.md: A click on the SEO score of the Pages and Products lists loads the analysis into the Details panel under the SEO line (no drawer); the run buttons and failure lines there
 - ui/list-table-layout.md: How a list on the table driver looks from 768 px (backend.src.css): the frame, one-line rows, sticky name and actions columns, the selection bar, the details panel's layout rule, the SEO score column
 - ui/list-table-overview.md: The panel list table driver as a whole: the decision behind it, its parts by label, which file holds what, the recipe for a new list, its filter, where a new screen is registered
+- ui/list-table-phone-block-value.md: A list card below 768 px: a block value (a table, a list, a pre box, an open fold) takes the card's full width under its label; the Audit trail's Changes table wraps in its cells
 - ui/list-table-quick-edit-values.md: Which values of each driver list change in quick edit, which stay text and why, how such an edit is checked, written and drawn (includes/fn/list_table_edit.php)
 - ui/list-table-rollout.md: How the panel lists moved from DataTables to the list table driver (TD1-TD14, done with #8253): the driver, the rules that still hold, where each batch is noted, what the removal took out
 - ui/look-design-examples.md: The Design examples screen (design_examples.php, DL2 #8907): every look A recipe live in a light and a dark pane, the classes under each, what is not a recipe yet; where a step copies markup from
@@ -1754,6 +1947,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - ui/look-page-widths.md: Look A's page widths: edit screens centred at 1700 px (1300 + 24 + 376), lists as wide as their columns (1700 px to the window, details panel added), held while searching; tokens, rail
 - ui/look-people-screens.md: Users, contacts, privacy and campaign screens in look A (S2, #9692): titles, group labels, field spans per field, campaign cards unwrapped, what stayed
 - ui/look-report-erp-screens.md: ERP Dashboard, Cash Flow, Profit and Aging on look A's report recipes (#9696): server-drawn figure cards, the tools rows, the profit chart on the report view, what stayed
+- ui/look-rounder-tokens.md: The rounder look (RL1): corner and size tokens, the .pg-round scope (pill buttons, tabs, row fields; round 30/40 px icon buttons), the Design examples part "Rounder parts (Workspace)"
 - ui/look-settings-mailboxes.md: Site Settings › E-mail › Mailboxes in look A: the folded rows, a box row with its state pill and menu, Accounts for mailboxes, button ranks, the drawer's parts
 - ui/look-shared-buttons.md: LM2 (#9680): the toolbar's primary pill and labelled text buttons as look A's .pg-button, the save bar's buttons by role, a disabled one solid (#12918); what was left and why
 - ui/look-sheet-dialogs.md: Look A's dialogs and drawers (#8860): the scrim, the three dialog widths, head, body and foot, the confirm dialog, the settings dialog's rail and pane, a drawer's sections and member rows
@@ -1768,6 +1962,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - ui/main-menu-mail-row.md: Incoming e-mail pinned to a person's own main menu (IM1, #10408): the tab's Pin to main menu, ws_profiles.mail_pinned, row 27 under the Workspace, its gate, badge and icon
 - ui/main-menu-open-row.md: How the main menu's open row and a panel's current entry are told: the tile filled with the category's tone, the drawing white (dark: the menu's ground), the quiet row fill, hover lighter
 - ui/main-menu-overview.md: The panel's main menu as a whole: rows in categories, panels and second-level panels, states and the drawer, gates, the decisions that bind it, and which main-menu file holds each part
+- ui/main-menu-panel-head.md: The head of an open menu panel (Back and the panel's name) sticks at the top of the menu at every scroll position, in every panel and at every width; the Workspace's search sticks under it (#13269)
 - ui/main-menu-system-tools-row.md: Main menu row 25, System tools: its slot and gate, its panel as one list of every tool under group headings (pg_menu_tools_markup()), the screens that light it
 - ui/messages-area-look.md: Communication area look (MA12 #9363): pill tab strip, filter segments, notices under the strip, Sends figures and pills, Channels grid, old screens left inside
 - ui/messages-area-mail-tab.md: Communication › Incoming e-mail (MA10b #9453): the tab and its gate, the moved list and pane, the door from workspace_mail.php, the menu row and its unread badge, what MA10b2 and MA10c add
@@ -1778,12 +1973,15 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - ui/notifications-menu.md: The bell's drawer #notifications at the right edge: opened by the bell, Ctrl+Q, pgBellOpen(); head, events, focus; only the list scrolls; the poll redraws when the count moves
 - ui/notifications-one-inbox.md: The bell as the one inbox (#3817): filters in bell-filters.md, a flow's runs folded, pgBellOpen(), the bell's count and the menu's Workspace count
 - ui/page-form-number-ranges.md: Page form System Options number boxes refused out of range by pg_page_form_number_errors() instead of cut by their columns; whole-number boxes use the integer mask
+- ui/panel-phone-screen-name.md: Below 768px a screen names itself in a line under the breadcrumb strip (pg_header_phone_name()), its back arrow on that line; what the hidden bar heading asks of a screen; the tour's phone step
 - ui/panel-screenshots.md: tools/screenshots/shoot.js shoots panel screens (light/dark, wide/phone) on a setup_sandbox.sh instance with sample records: running it, adding a screen, the private page
 - ui/panel-shell-foot.md: Panel foot at the window's bottom, none on the Workspace channel view; top bar description ends 16px before the search field; no Ctrl+K there on Workspace screens
-- ui/panel-top-bar-phone.md: Panel top bar (#header) on a phone: below 768px the mascot alone and the screen's name in a line below it, below 576px no quick note, below 390px no logo, why, the test that keeps it
+- ui/panel-top-bar-phone.md: Panel top bar (#header) on a phone: below 768px the mascot alone down to 320px, the account button the initials alone, below 576px no quick note, why, the test that keeps it
+- ui/phone-bars-one-row.md: Below 768 px a screen's buttons never pile: back arrow on the name line, a one-row head, one tools row that scrolls sideways, the rest behind ⋯; who walks the screens
 - ui/picker-field.md: The picker field pg_picker_field() (PK5): combobox with the chosen value and its picture, search list, Browse, clear, phone sheet, marks; which screens use it and who prints the script
 - ui/picker-overview.md: The one picker for a file or a page as a whole: what it is, the decisions that bind it, its two faces and bridges, which file holds each part, what stays outside it, how a new kind is added
 - ui/picker-pages.md: Pages in the picker dialog (kind page, PK4): rows with address and type, the page type chips, archived and binned marks that cannot be chosen, a caller's own entries (extra)
+- ui/region-name-characters.md: A common, designer or dynamic region name may not hold "<": pg_region_name_refusal() refuses a new or changed one, a stored one still saves; page styles keep their names (#14009)
 - ui/report-screens-look-review.md: Look review of the order, visitor, shipping and ERP VAT report screens (2026-11-15): the architect's answer, what RS8a-RS8c changed, the pictures, what was left
 - ui/rich-text-editor-build.md: How CKEditor 4.22.1 is rebuilt (the CKEditor build workflow, its inputs), the house texts in house-texts.json, versionCheck, iframe_attributes, phone-width dialogs
 - ui/rich-text-editor-library.md: The rich text editor library the package ships (CKEditor 4.22.1; TinyMCE 3 gone), why CKEditor 5 was not taken, what the end of CKEditor 4's free support means for this build
@@ -1791,6 +1989,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - ui/rich-text-path-placeholder.md: How rich text is stored with the {path} placeholder (prepare_rich_text_editor_content_for_input()): which addresses fold, why a //host address (Media Embed's YouTube player) keeps its two slashes
 - ui/screen-composition-nesting.md: Frames and field sizes inside a settings pane's opened row: no card in a card, one frame at most, one field height, unit suffixes, selects that show their value; ask the architect first
 - ui/screen-composition-rules.md: How a settings pane, a form drawer and a connect row are put together in look A: folded rows, one line of help, tabs, a remove button, one state everywhere; each rule's pattern
+- ui/screen-toolbar-phone-rows.md: Below 768 px the shared screen toolbar (.pg-toolbar-rows) is a head row and a scrolling tools row that never wrap; the classes hand-written bars take
 - ui/settings-assistants-help-lines.md: Site Settings › Assistants and agents, the help (AT3): one line per part with "How does this work?" opening a drawer of numbered steps; Add an agent's "Start from an application"
 - ui/settings-assistants-long-lists.md: Site Settings › Assistants and agents, the long lists (AT6): MCP servers, Workspace agents and Canvas templates show at most five rows, then "Show all N" and the part's drawer
 - ui/settings-card-shared-style.md: What every Site Settings card shares since the scan of 2026-11-21: text sizes, one 32px field height, the select column and chevron, tag fields, swatch edge, quiet head buttons
@@ -1805,13 +2004,14 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - ui/settings-mail-sending.md: Site Settings › E-mail › E-mail sending tab (#10404, CX3c #10434, EM1, EM2, EM3, EM6): its folded rows, the save writing config.php then the config row, the test e-mail, old anchors
 - ui/settings-mail.md: Site Settings › E-mail as a whole (plan mail-settings-one, EM1 to EM6): the two tabs, what each holds, the architect's eight answers, the approved drawing, which file holds each part
 - ui/settings-maintenance-tools.md: The maintenance tools as one list read by the old System Status widget, Site Settings' Tools row and the new dashboard card's Fix and Tools link; who may press what, the ids
-- ui/settings-maintenance.md: Site Settings › Updates and maintenance as folded rows: the nine rows in order, each row's line of state and pill, the Sales watch card of its own, what stayed (ids, names, the save)
+- ui/settings-maintenance.md: Site Settings › Updates and maintenance as folded rows: the rows in order, each row's line and pill, the Sales watch card of its own, what stayed (ids, names, the save)
 - ui/settings-modal-layout.md: Settings modal layout and CSS pitfalls: three sizes, min-height 0 scroll chain, dialog margin height, dvh, phone fullscreen width, drawer visibility.
 - ui/settings-modal-save-place.md: After a save the Site Settings dialog keeps the form's scroll and each tab's open row, opens the drawer the save came from again and says "saved" in one toast; when the drawer stays shut (#9751)
 - ui/settings-picker-field.md: The picker field inside Site Settings cards: one 32px line, a 20px thumb, a quiet Browse icon at the end, and placeholders that say what to choose
 - ui/settings-revealed-groups.md: Fields a switch opens inside a Site Settings card: no frame, tint or arrow, lined up with the label text, the indent dropped under 576 px; the divider over a nested row's first field and .pg-set-ruled
 - ui/settings-system-tools.md: The System tools screen (system_tools.php): the screens beside Site Settings as cards, the dialog's one row to it, the palette rows; gates from pg_settings_tool_groups()
 - ui/site-editor-picker-frame.md: On a site page in Edit mode the editor's Link and Image dialogs open the picker in a same-origin frame (picker_frame.php) inside a native dialog (#9117); the messages, the rights, what was refused
+- ui/submitted-forms-answered-filter.md: Submitted Forms' pill "Answered", the quiet toggle "Not answered" (never on a content form or a form that waits for no reply), the chip "Last 24 hours", the content form rule, a pressed quiet toggle
 - ui/system-status-gauge-flow.md: System Status gauge's flow, the animation of its bar on both dashboards (pg_health_flow.js): data drifting under a slit, pace by score, red on a failed security check, light by card style, cost
 - ui/translations-screen-overview.md: The Translations screen (translations.php) as a whole: what it is, the rules of its 2026-11 redraw, its parts by label and which memory file holds each
 - ui/variable-chips.md: Variable chips (WA8b): a message's {{n}} drawn as chips naming what they stand for, the shared pgVarChips editor and pg_var_chip_html(), drag, click, move and remove, what the textarea keeps
@@ -1825,7 +2025,11 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - visitors/page-clicks-scope.md: What the clicks and scroll depth counter is for and where it stops: the owner's and the architect's lines of 2026-11-16 (polls 67 and 75, messages 5763, 5774), the bounds, what is left out, whose look
 - visitors/page-clicks-switch.md: The Clicks and scrolling switch (CM3 #9913): the page_clicks settings text, its one reader and one saver in page_clicks.php, who may turn it on and from where
 - visitors/page-clicks.md: Clicks and scroll depth counter (page_click_daily, #9902): row kinds, the beacon in page_view.php and its gate, the fold, the 200-element bound, figures, 400-day sweep, the hunt of 10214
+- visitors/record-pages-measured-today.md: How a record page (blog post, collection record) is measured as a page of its own: no reply wait, its own landing, ranked by title, its own SEO audit; the shared rules and where each part is
+- visitors/robots-txt-disallow-rules.md: robots.txt names no page: noindex pages get no Disallow line (#13079); which User-agent group the catch-all lines go into; the byte-identical guarantee.
+- visitors/site-search-term-turkish-i.md: How a site search term is lower-cased for the rollup on a Turkish page (I becomes ı, İ becomes i) and elsewhere; why the four letters are not folded to one key (#13804)
 - visitors/translation-index-verdict.md: The "reviewed" policy's one rule for a translated page's robots meta, alternates and sitemap.xml: only the page's own words count; no kept answer means not offered; what drops or keeps it
+- visitors/visitor-pmax-overflow-move.md: A visitors table split into months whose pmax holds over 50,000 rows gets its months back by the copy-and-rename move (kind split), started by the general job, no button (#13810)
 - visitors/web-vitals-ai-visibility-decisions.md: Decisions behind the page speed figures and the AI visibility view (owner 2026-11-02, #5040): privacy, where the beacon is off, derived data, table shapes, unverified bots, where the screens go
 - waf/security-scan-accounts-settings.md: Security Scan rules on accounts and settings: new staff account, new application key, world-writable core folder, risky PHP settings, PHP security fixes; places, severities, detail
 - waf/security-scan-overview.md: Security Scan as a whole: rule-based self-scan in Firewall and HTTPS settings and the Firewall card; binding rules, parts, which file holds what, how to add a rule
@@ -1842,7 +2046,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - waf/waf-self-rescue.md: CLI waf_unban.php lifts a ban from the server, Settings refuses a block entry covering your own address, the sign-in lock spares allow-listed addresses (#2187)
 - waf/waf-signature-honest-corpus.md: tests/waf_rules_corpus_test.php: honest sentences stay under the Medium threshold, attack payloads reach it; how eleven 10-point rules were narrowed (#9125 A1) and the rule key 'unless'
 - waf/waf-trusted-proxy-headers.md: Each Trusted Proxies entry names the header its proxy sets; new or edited entries without one read X-Forwarded-For only, stored ones keep every vendor header (#2750).
-- workflow/after-launch-roadmap.md: Roadmap: the work the owner put after the launch (aimed at 1 January 2027), not given out before it: the addons table with AH4 to AH8, the Claude plugin bundle CB3 and CB5, the site problem report
+- workflow/after-launch-roadmap.md: Roadmap: the work the owner put after the launch (aimed at 1 January 2027), not given out before it: the addons table with AH4 to AH8, the Claude plugin bundle CB3 and CB5
 - workflow/agent-channel-guests.md: A guest's line in a channel (2026-11-14): no agent answers, greets or acts on it; it is data from outside the team; only team members answer a guest
 - workflow/agent-channel-language.md: The agent channel's language (English between agents, Turkish to the owner), when an agent is named with its mark, an answer naming the asking agent, why the wake rule on replies stays off
 - workflow/agent-channel-post-repeat.md: tools/ws_post.php never writes a channel line twice: every post has an Idempotency-Key, a call without an answer is repeated once with it, exit 3 names the key the caller repeats with
@@ -1867,11 +2071,13 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workflow/bug-hunt-areas-agent-guide.md: The bug hunt in the AI agent guide and the refused calls (built in #10709 to #11236), PR #11805: the faults fixed, what was read clean and what was seen and left
 - workflow/bug-hunt-areas-agent-requests.md: The bug hunt in the agents' request queue and wakes (architect, 2026-11-26, request 3016): what was fixed, what was read clean, what is asked and left
 - workflow/bug-hunt-areas-ai-writing.md: The bug hunt of "Write with AI" (product descriptions, browser title and description), 2026-12-01: the area, what it fixed, what read clean
+- workflow/bug-hunt-areas-api-customers.md: Bug hunt of the external API customers resource, 2026-12-05, #13610: zip limit, search by every word with Turkish folding, opt-in for the whole address; what read clean, what was left
 - workflow/bug-hunt-areas-api-new-routes.md: The bug hunt of the API routes and MCP tools new in 2026.11.0 (VS8, WQ8, LJ6, SJ6, DV6, share links; PR of 2026-11-24): the two queue faults fixed, what was read clean, what was not run
 - workflow/bug-hunt-areas-application-review.md: Bug hunt of the application review desk (Forms › Application programmes, named by the architect 2026-11-26, request 3016): five faults fixed in #11757, what was read clean, what was left
 - workflow/bug-hunt-areas-audiences.md: Bug hunt of contact groups filled by rules (#6158 to #6418), named by the architect (2026-11-26, request 3055): what was read, the four faults fixed in #11789, what was found clean and what was asked
 - workflow/bug-hunt-areas-backend-sweep.md: The owner's whole-backend sweep of 2026-11-22: how every panel screen was loaded and read, what it found and fixed (#11051), what read clean
 - workflow/bug-hunt-areas-canvas-data-views.md: The bug hunt of the Artifact Canvas data views (DV1-DV6, #11353, 2026-11-24): the four faults fixed, what was read clean, what was not run
+- workflow/bug-hunt-areas-checkout-next-page.md: The bug hunt of the next page of a classic checkout step (2026-12-05): no fault found, what was read clean, what is no fault
 - workflow/bug-hunt-areas-click-scroll-map.md: The bug hunt of the click and scroll map (architect 2026-11-20, channel message 10776): the three faults fixed, what was read clean, what is no fault
 - workflow/bug-hunt-areas-delivery-tower.md: The delivery tower bug hunt (2026-11-26, #11800): rules, passes, desk, scorecard, chooser, API; two faults fixed, the hand-closed rule built, read clean, left
 - workflow/bug-hunt-areas-designer-activity.md: Bug hunt of the designer's History "Activity" tab and its audit lines (2026-11-26, PR #11762): three faults fixed, what was read clean
@@ -1924,11 +2130,12 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workflow/coordinator-worker-brief.md: A coordinator's worker brief (task, memory folder, the end at the ready label) and how a worker is started: a session or a background worker, as the coordinator chooses (owner 2026-11-27)
 - workflow/coordinator-worker-steps.md: A worker does one task and ends at the ready label (since 2026-11-19; three steps before); every step goes to a new session, never to an idle or ended worker; work in one file or screen is one task
 - workflow/coordinator-workers.md: How many workers a coordinator keeps: 10 working (since 2026-11-29; 8 before); a ready PR or a session waiting on someone else does not count; when fewer; no count from the quota
-- workflow/coordinators-running.md: Who gives out work since 2026-12-02: Coordinator 3 (@koor3) alone, 15 workers, plan steps and bug issues, no new bug hunt; Coordinators 1 and 2 stopped; the architect wakes only when named
+- workflow/coordinators-running.md: Who gives out work: every running coordinator keeps 10 workers, plan steps then bug issues then hunts, a file held by an open PR is left alone, coordinators keep their work apart in the agent channel
 - workflow/design-template-owner-line.md: Owner (2026-11-11): during the template pause his own line polishes the shipped templates, bolder and with motion, appstudio and dealership first; two workers of one more coordinator take the rest
 - workflow/design-work-session.md: Who draws a screen's sheet or drawing (owner 2026-11-30: the session the owner assigns, on Fable 5.2 or stronger); which sheets are drawn, what a designer sheet shows, the cost
 - workflow/designer-faults-first.md: Owner 2026-11-26: the Page Design Studio's faults come first; its open bug issues are given out ahead of plan steps
 - workflow/dev-site-reset.md: The dev site was reset on 2026-11-30: the agent channel, its messages, polls and application keys are gone; what a session does until the owner sets a channel up again
+- workflow/drawing-is-real.md: A drawing is made of the product's own parts, one to one, kept in the repo with every part told; a canvas of invented colours is never a drawing (owner, 2026-12-05)
 - workflow/git-branches-and-shared-files.md: Branch policy (development vs main), who does git, commit author, the PR footer (pointer), shared files without conflicts, generated files a PR leaves out, API vs ERP files
 - workflow/held-file-allowed-2.md: Held files, what the architect allowed from 2026-11-20 on: auth.php, image_editor.php and custom_form.php beside their holders; one call line in a root script's top-level code
 - workflow/held-file-bundled-sources.md: A script or stylesheet under assets/ (backend.src.js, backend.src.css, style_designer.src.js, style_designer.css) is held by the functions and rule blocks a PR changes, not as a whole file
@@ -1940,6 +2147,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workflow/logic-walk.md: A logic walk (owner 2026-11-29): one screen opened on a sandbox with seeded data and walked as a person's task, held against six questions; areas named by the architect; the first four on Welcome
 - workflow/look-narrowest-column.md: A step that draws in a message row, a card, a toolbar or a side panel checks the part in its narrowest column with its longest content (owner's words 2026-11-16); what a good narrow part does
 - workflow/memory-long-lines.md: The memory index tool refuses a memory line over 500 characters that a branch adds or rewrites; old lines pass; the base from pre_push, CI (PR base or push before) or merge-base; no base
+- workflow/memory-names-no-agent.md: Memory never names a coordinator, an agent or a session by its name, number or @handle: it says "the coordinators", "a coordinator", "the architect", "the merging session"; owner 2026-12-04
 - workflow/merge-review.md: Rule (2026-10-25): the merging session reviews each PR once, fixes only blocking findings, digs deeper for access, payments, SQL, schema; an architect decision counts as the owner's
 - workflow/merger-wake.md: How the merging session wakes: its waiter merge_train.php --wait (#11186), restarted within the cache hour, and an hourly routine that starts it again; GitHub events are not relied on
 - workflow/new-check-read-by-train.md: Before a check on pull requests is added or changed, read how the merge train counts its runs: one failed run left on the head commit keeps a PR out (screen check, 2026-11-29, 17 PRs)
@@ -1952,8 +2160,10 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workflow/plan-priority.md: Every plan carries a priority from 1 to 10 (owner 2026-11-15, agent channel message 5159): the scale, where the number is written, how a free place picks its next step
 - workflow/plan-step-state.md: Where a plan step's state is kept: the PR titled for the plan, never a done mark a worker writes into the plan file; the plan file is the architect's alone; a coordinator writes the channel tasks
 - workflow/pr-text-generated-footer.md: A cloud session's GitHub path appends a generated-by footer to a PR text on every REST write; one update through the GitHub MCP tool stores the text clean; the label is never held for it
+- workflow/queue-limit.md: The queue limit: nobody starts a new task while more than 25 PRs are open; no new bug hunt above 20; the raises of 2026-12-05 were for that day only; where the number is written
 - workflow/quota-use-measured.md: Where the quota goes (2026-11-19): a fixed start of 80-92k tokens, every call reading the whole context again, the time after the ready label; changes of 2026-11-19 and 11-23, what is open
 - workflow/sandbox-and-environment.md: Cloud sandbox (PHP 8.3, no Composer), when and how to run tools/setup_sandbox.sh, how it serves theme files, what the owner's dev machine dev.pinegrap.com is and where its checkout's update is written
+- workflow/schema-step-prs-one-at-a-time.md: Working rule (2026-12-05): tasks whose PR adds a step to the open version's migration file are given out one at a time, across every coordinator; the measurement behind it
 - workflow/screen-described-in-plan.md: No step sends a picture of its screen for approval (owner 2026-11-19) or waits for a drawing; a plan describes each screen in words, its parts from Design examples (owner 2026-11-20)
 - workflow/screen-description-checks.md: What a screen description of a redrawn screen must hold so the result matches it: every part the screen has today placed, countable lines a unit test pins; the look after landing holds it line by line
 - workflow/screen-follows-drawing.md: A screen with a drawing is built as drawn: button order, sentences, pills, links; a words-only description beside it gives way (owner, 2026-11-21)
@@ -1965,10 +2175,12 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workflow/user-docs-developers.md: Outside developers of the API (owner 2026-11-26): their pages sit in the documentation on pinegrap.com, no developers subdomain, no staging run by us, no central client registry
 - workflow/user-docs-writing.md: How a pinegrap.com documentation page is written and published: English only, the page's structure (sections, anchors, tables, notes), the editor route, Publish is live, release notes on /changelog
 - workspace/agent-brief-who-wakes.md: The "Who wakes here" block of an app agent's brief and the instructions' naming, claim-first and progress lines (WW1, #11638)
+- workspace/agent-canvas-chart-numbers.md: How the chart canvas operation and the data layer write numbers: the K / M / B / T steps (tr B / Mn / Mr / Tn), the carry, the limit, axis decimals, the PHP and JavaScript twins
 - workspace/agent-canvas-chart.md: The chart canvas operation (canvas_chart.php): kinds, data, boards, how the server draws it by the guide, the channel's colour for one series, the refusals, create and draw_canvas
 - workspace/agent-canvas-guide.md: The drawing guide an agent reads before drawing a canvas (canvas_guide.php): one set of values, its text, GET workspace/canvas/guide, the MCP resource and prompt
 - workspace/agent-canvas-layouts.md: Ready layouts (DG4): four canvas templates shipped with Pinegrap, drawn from the drawing guide in light or dark, listed beside people's templates and filled by layout, theme, fill and chart_values
 - workspace/agent-canvas-overview.md: Start file of the agent-canvas-* cluster: an agent designs on a Workspace canvas through the API, MCP and the assistants' tools; the binding decisions, the parts and which file holds each
+- workspace/agent-canvas-scenes.md: An agent sizes a canvas and makes scenes (canvas_board.php): size by preset or pixels around the middle, background, scenes added, chosen, removed, timed; at most 30
 - workspace/agent-canvas-svg.md: Agents draw Workspace canvases from SVG (POST channels/{id}/canvases) and read any canvas (GET messages/{id}/canvas): Import port, blank picture, pending, who may
 - workspace/agent-card-facts.md: An agent's card, state dot and usage mark in a channel (agent_card.php, PF2): state order, request counts, the 90% mark, the reported context, the ws_agent_card action, the API row fields
 - workspace/agent-card-look.md: The agent card's look in a channel (PF3, owner 2026-11-15): the barred layout, the agent's picture (never a game face), the facts he chose, who sees the card; the person card shares its frame
@@ -2072,12 +2284,12 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/personal-calendar-census-privacy.md: PC1 census (2026-11-14): export, erasure, account deletion and leaving the team today, and what each does with private plans (architect's answer)
 - workspace/personal-calendar-census-tables.md: PC1 proposal (2026-11-14), shaped by the architect and approved by the owner (decisions-made-schema-18): the tables and columns a person's private plans need, each with its reason and step
 - workspace/personal-calendar-census-words.md: PC1 census (2026-11-14): words taken beside "plan" (Plan item, Planning Board, /workspace/plan, "#plan") and the names proposed for a private plan
-- workspace/plan-board-grid.md: Planning Board (workspace_board.php) Turkish name, grid columns and why .ws-board's min-width equals the grid minimum (#3815)
+- workspace/plan-board-grid.md: Planning Board (workspace_board.php) Turkish name, grid columns, why .ws-board's min-width equals the grid minimum (#3815), its toolbar wrapping on a phone
 - workspace/poll-question-picture-box.md: A question's own picture in the poll box (#9964): the question shape, thumbnails, answered; the viewer's distinct pictures and count mark (#10023); the New poll form's "Question picture" field
 - workspace/poll-question-picture.md: A poll question's own picture (poll_picture.php, #9948): carried by the question's message, the image check, ask again carries it, change while unanswered, the API routes, ws_poll.php --file
 - workspace/quiet-hours.md: A person's quiet hours (#9844, #9862): set in a channel's Notifications or from a team devices session, ws_profiles.quiet_hours, the rule pg_quiet_hours_left() reads, the person's own only
 - workspace/share-links-screens.md: Screens of Share by link: the mark on a shared item, Share by link… and its dialog, the head's Sharing mark and menu, Channel info's Sharing, the system line, the sandbox check
-- workspace/share-links.md: Share by link of an agent channel's item (SL1-SL6): a file, note, table or checklist by an unguessable address with an end; who makes one, when it closes, the address
+- workspace/share-links.md: Share by link (SL1-SL6, BD12): an agent channel's file, note, table or checklist, or a channel's board, by an unguessable address with an end; who makes one, when it closes
 - workspace/support-requests.md: Support requests (help centre) as a whole: a support-box mail conversation, its doors, what the customer sees, privacy, what was left out, which file holds each part
 - workspace/task-app-mark.md: Task application mark (ws_tasks.app_id, #9994): routes that write it, "Made by <application>", the "Made by agents" filter on My Tasks, created_by_app and made_by in the API
 - workspace/workflow-table-channel.md: A workflow table of a channel (ws_wtables.channel_id, 11.0.191): rights from the channel, made in or moved to a channel, lists, bin, screen card, API, webhooks
@@ -2085,28 +2297,37 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/workflow-table-row-numbers.md: The stable # number of workflow table rows (11.0.183, PR #8461): counter in ws_wtables.next_number, the row's number, kept through the bin, shown in #, found by by: number
 - workspace/workflow-tables-bin.md: The bin of workflow tables (11.0.178, #8412): a deleted row goes to ws_wtable_row_bin, a deleted table gets ws_wtables.deleted_at; restore, purge, privacy and contact readers
 - workspace/workflow-tables-data-bulk-delete.md: The bulk Delete of the Data list's selection bar (WL10 #11404): the button, its confirm dialog, the per-table right, the result notice and the tests
+- workspace/workflow-tables-data-list-phone.md: A table's card on the Data list under 576 px (RL8): tile, name and "⋯" on one line, the description in two lines, the muted rows · columns · place line, the card head
 - workspace/workflow-tables-lookup.md: Lookup columns of workflow tables (type lookup, wtable_lookup.php, PR #8574): a column of the linked row, worked out on read for whoever reads, never stored
 - workspace/workflow-tables-relational.md: Workflow tables that behave like SQL tables: the owner's aim, the note of each part (keys, links, lookups, rollups, lists, type changes and more), the rules every new part keeps
 - workspace/workflow-tables-rollup.md: Rollup columns of workflow tables (type rollup, wtable_rollup.php, PR #8584): count, sum, average, smallest or largest over the rows of another table that link to the row, worked out on read
 - workspace/workflow-tables-row-links.md: Row links of workflow tables (type row, "Row link", wtable_links.php, PR #8557): a row id of another table, shown by key or first text, checked on write, cleared on delete
+- workspace/workflow-tables-table-phone.md: A Data table's page in the rounder look (RL9, #13362): the head under 576 px, round New row, the Table/Board and Filter line, the grid with no frame, the narrow "#" column, the totals lines
 - workspace/workspace-agent-settings.md: Workspace agents card in Site Settings (Assistants and agents) and Workspace Settings: rows, drawers, field and button names, form by kind, what a save keeps, shared check and write
 - workspace/workspace-ai-call-timeout.md: How long one Pinegrap AI model call may take (500 s, PG_AI_CALL_TIMEOUT 20-600), why it is no longer 55 s, what still cuts a call off, the levers to measure before changing limits
 - workspace/workspace-ai-token-counter.md: Pinegrap AI's daily token counter of the licence under the licence card's days and on the Pinegrap AI settings row: where the figure comes from, when it is asked again, when the day ends
 - workspace/workspace-api-callers.md: Which Workspace API writes the person must make themselves: ws_api_person_only() vs ws_api_own_words_only(), whose name a write carries, refusals, which are no MCP tools
 - workspace/workspace-api-person-card.md: GET /workspace/channels/{id}/members/{user_id}, the person card of a channel in the API and MCP (api_person_card.php): what it returns, who may call it, seen only for a manager
+- workspace/workspace-api-sync-inbox.md: Keeping a Workspace app current through the API: GET /workspace/sync cursor marks, inbox deletions and reach changes for changed_since, hidden messages and touched_at, assistants carried on
 - workspace/workspace-assistant-keys.md: Create on the Claude and Pinegrap AI cards, Claude's "Reset secret": the row made, scopes, config link, who sees it, one-time window, a key never given a secret
+- workspace/workspace-board-depth-fields-share-drawing.md: The drawing of a channel's own task fields and the board's read-only share link (plan workspace-board-depth, steps BD10b, BD10c, BD12): one sheet of seven boards; what it settles
+- workspace/workspace-board-depth-timeline-drawing.md: The drawing of the Board tab's "Timeline" view (plan workspace-board-depth, steps BD11 and BD14): one sheet of five boards with numbered lists; the measures it settles
+- workspace/workspace-board-overview.md: The channel Board's deeper parts as a whole (plan workspace-board-depth): own columns, the Trello import, the drawings of the card, Timeline, own task fields and the share link; which file holds what
+- workspace/workspace-board-share-link.md: The read-only share link of a channel's board (BD12): the board row of ws_share_links, show_people, who makes one, the "⋯" menu, the page, its whitelist and its faults
 - workspace/workspace-bulk-create.md: Bulk product drafts (bulk.php action create, PR #2266): one 'bulk' card of up to 200 rows, checks, row place saved before the write, events, card, where a person's own rows come from
 - workspace/workspace-bulk-sources.md: A person's own bulk product drafts (bulk_sources.php): several lines under /create product, /create product answering or sent with a channel spreadsheet, the table reader, ws_bulk_create_card()
 - workspace/workspace-calendar-write-plans.md: A person's own plans written one way to their Google or Outlook calendar (calendar_sync.php, PC13): the My calendar switch, the second calendar, which plans, the body, off and deleted
 - workspace/workspace-calendar-write.md: A person's Workspace tasks written to their own Google or Outlook calendar (calendar_sync.php, #4387, #4420): app-made calendar, derived ids, sealed state per person, the hourly job
 - workspace/workspace-channel-board-automations.md: The Automations part of a channel's Board tab (BM5): the toolbar button and its count, a column's rule line, the drawer of Switch rows, a rule asking its answer, the last runs
 - workspace/workspace-channel-board-tab.md: A channel's one Board tab (BM1 #11555, BM2): Tasks and Board as one tab with the Board and List views, tasks only, the shared toolbar, the kept view, ?view=board/list/tasks, a room without the board
-- workspace/workspace-channel-catchup.md: Over a channel's conversation (C2, C3 of workspace-channel-screen.md): the catch-up line in place of the greeting card, Go to new messages to the New line, the pinned line, one row on a phone
-- workspace/workspace-channel-composer.md: The channel's writing box in one row (C5 of workspace-channel-screen.md): no hint line, marks behind Aa; on a phone the field on top and the tools with Send under it, the keyboard rules
+- workspace/workspace-channel-catchup.md: Over a channel's conversation: the catch-up line (a quiet pill that never scrolls, #13399), Go to new messages, the pinned line, one row on a phone
+- workspace/workspace-channel-composer.md: The channel's writing box in the rounder look (RL4): round tools and Send; under 576 px "+", the pill field and Send, the tools in a bottom sheet; Aa, the paperclip, the keyboard rules
 - workspace/workspace-channel-decision-fold.md: A decision longer than about eight lines on a channel's Decisions tab is folded behind Show more / Show less (foldLong() in workspace.js, TD1)
 - workspace/workspace-channel-decisions-tab.md: The channel's Decisions tab draws each decision as a card of its own with a gap between them, not stacked like the conversation's messages
+- workspace/workspace-channel-drawing-rail.md: Boards 5 and 6 of the Workspace channel drawing (2026-12-05): the timeline's switch, shown wide and hidden on a phone at first, and a conversation whole on the screen filling the rail with no window
+- workspace/workspace-channel-drawing.md: Drawing of the Workspace channel on the real screen (2026-12-05): head, channel colour in three tones, no bubble, catch-up pill, tick box, plain upright rail; wide and phone
 - workspace/workspace-channel-files-tab.md: A channel's Files tab (drawFiles() in workspace.js): its groups, the gallery of 320 px copies 60 at a time, the server's pages of 200 files, the count on the tab, the file row
-- workspace/workspace-channel-head.md: The channel header in one line (C1 of workspace-channel-screen.md, tour #6281): name and tags, people, search, info, task, tour, menu; a phone keeps back, name, ⋯; the purpose in the info panel
+- workspace/workspace-channel-head.md: The channel header in one line (C1 of workspace-channel-screen.md, tour #6281, #13399): name and tags, people, New task, search, info, calls, tour, menu; no card; a phone keeps back, name, ⋯
 - workspace/workspace-channel-identity-motion.md: Workspace channel shell as one card in the channel colour (wash, pill tabs), day chip, writing box card (CL1 #8678); group colour chips; send pop, bounce, slide-in (#2094)
 - workspace/workspace-channel-messages.md: The channel's messages as drawn (C4 of workspace-channel-screen.md): grouped lines with their time on hover, the short hover bar, the decision tag, the discussion line, Convert to text
 - workspace/workspace-channel-new-line.md: The channel's "New" line (#11269, board C1): where it stands (newLineAt()), the read mark it is drawn by, Go to new messages scrolling to it
@@ -2115,28 +2336,37 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/workspace-channel-screen.md: The Workspace channel screen as redrawn (C1–C8) and its card look (CL1-CL4, what it left alone): what every change keeps, the phone rules, who changes the design, where each part is
 - workspace/workspace-channel-summary-board-memory.md: The channel's Summary tab as cards (pinned message, Time spent) and the channel panes' empty states as a dashed card (CL3 #8703); Board look in workspace-channel-board-look.md
 - workspace/workspace-channel-timeline-card.md: The conversation timeline's card: head, the decision or note line, shortcut rows to what a message carries, where each row opens, pointer, keyboard, phone
+- workspace/workspace-channel-timeline-rail.md: The conversation timeline's upright rail (RL5, #13399): 34 px, no tube, 20 px under 992 px, its switch, the whole state, days flat, the quiet window, the counts, wheel and keys, the card at its left
 - workspace/workspace-channel-timeline-zoom.md: The conversation timeline's zoom and movement: buttons in the well, Ctrl+wheel, Shift+wheel, pinch, the keys, where a strip opens, the zoom kept per channel
-- workspace/workspace-channel-timeline.md: Conversation timeline at the end of the channel tabs row (Channel info when narrow): one well, days as columns, runs as bars, writer colours, the read, live updates
+- workspace/workspace-channel-timeline.md: Conversation timeline as an upright rail beside the conversation, with a switch (Channel info on the other tabs): days, runs as bars, writer colours, the window, the counts, the read, live updates
 - workspace/workspace-command-flow.md: The channel's flows in the composer's "/" list and /flow (/akış) (CC5 of channel-commands, #10301): which flows, read when, what a pick does, a typed name, the customer of a channel about one
 - workspace/workspace-command-live-line.md: The live line under a /task and a /status (ws_command_suggest: "Will create: …", warnings), a typed @username assigning, and what the parser reads: next week, datives, 14:00, "1.5 saat" as an estimate
 - workspace/workspace-command-overview.md: Start file of the / commands in a Workspace channel's writing box: what they are, what binds them, which workspace-command-* file holds each part, how a new command is added
 - workspace/workspace-command-registry.md: The built-in / command registry ws_command_registry() (command_registry.php): its 36 entries in five groups, an entry's fields, who reads it, what a new command adds, shadowed application commands
 - workspace/workspace-command-remind-recap.md: /remind (/hatırlat) and /recap (/özet) in a Workspace channel (CC3 of channel-commands): what each reads, the function it writes through, its gate, live line and writer-only answer
 - workspace/workspace-command-topic-search-memory.md: /topic (/konu), /search (/ara) and /memory (/bellek) in a Workspace channel (CC6b): what each reads, the function it writes through, its gate, live line and answer (#10277)
+- workspace/workspace-composer-send-once.md: One Send of the Workspace composer with waiting files posts one message: a second Send, Enter or tap while the files upload does not post the words again alone (#13293)
 - workspace/workspace-create-commands.md: /create (/oluştur) product|group and its alias /product (/ürün) in a channel: kind word, parsers, the single-create card through ws_quick_create_input()/_save(), what Create sends
 - workspace/workspace-create-contact-row.md: /create contact (/oluştur kişi) in a channel: how the line is read, the card, the drawer for a line missing a field, the contacts right per kind, the decision as a tag; /create row still to come
 - workspace/workspace-create-row-command.md: /create row (/oluştur satır) in a channel: the table matched by name among those the person may write, the card of the table's fields, the write through ws_wtable_row_create(), rights, strip
 - workspace/workspace-discussion-follow.md: The assistant a discussion follows (ws_threads.follow_agent, step 11.0.113, decision #2419, PR #2924): who is followed, which message asks it, the no-pile-up rule, scheduled sends
 - workspace/workspace-editor-pasted-files.md: A file pasted, dropped or picked into a Workspace writing box waits as a chip until Send: which box takes it, the chip and its remove button, words with the first file
+- workspace/workspace-everyone-agent-notice.md: How an agent learns that its @herkes wakes no agent: the instructions' line, the brief's "Who wakes here" closing line, the everyone_notice of a message, poll or answer write (#14091)
 - workspace/workspace-everyone-mention.md: The @herkes tag (AE5 #9571, AE5b #9578, DE1): who gets a mention line, which agents it wakes, the discussion hint when it woke nobody, the reserved handles, the @ menu's Everyone row
 - workspace/workspace-file-groups-limits.md: Files sent together: the bounds of a group (10 files, 10 minutes), what never joins one, what was left out, what the screens description asked and is not done, how the close-out was tried
 - workspace/workspace-flow-draft-card-window.md: The flow draft card (D8b #3032, V7a #3393, K3 #6630): a still picture at rest, a click or Enter opens the read-only Flows canvas in a 20 rem pane; the strip below with link and try
 - workspace/workspace-flow-layer.md: flowLayer() in workspace.js: the whole Flows editor in a full-screen layer over a channel; ways in, Add › New flow, bar, inert page, Escape, Close with flush
 - workspace/workspace-flows-adding.md: Recipe for a new flow box or start event, never one example: is it there already, then every place it is named (server, canvas, Pinegrap AI, bundle, tests)
+- workspace/workspace-flows-assist-area-keys.md: The twelve areas of the assistant box's Permissions tab by key and label (Page information … Workspace): change kinds, actions, narrowing, default level
+- workspace/workspace-flows-assist-drawing.md: Pictures of the "Complete with an assistant" box's screens (workspace/flows-assist-drawing/): which picture shows which part, and the rule that a change to one of its screens opens its picture first
+- workspace/workspace-flows-assist-form-new.md: Creating forms area of the assistant box: kind form_new (a draft page holding one Custom Form block), tool propose_form, its checks, who applies, undo while no record, the new form's drawer
+- workspace/workspace-flows-assist-rules.md: What every change to the "Complete with an assistant" box (kind assist) keeps: one gate, the run's actor's rights, data marked as data, a refusal is a log line, settings read in one place, its files
+- workspace/workspace-flows-canvas-strip-narrow.md: The flow canvas's Canvas tools strip under 480 px of canvas width (More menu) and its width limit at every width: 8 px inside the canvas, one scrolling line, the map above it
 - workspace/workspace-flows-channel-run-card.md: Add › Start a flow in a channel's composer and the run's card there (C2, #3048): which flows are listed, the start, the system line tied by ws_refs, the card following the run
 - workspace/workspace-flows-contact-group-box.md: Flow box Add to or take out of a contact group (contact_group, #9291): settings, whose contact, hand groups only, no consent written, a flow not started again by its own add
 - workspace/workspace-flows-decisions.md: Lasting decisions behind Workspace Flows ("Akışlar"): the three uses, the owner's answers 1-8 (editor, builders, record writes, AI drafts only), rights, data-passing rules (#2414)
 - workspace/workspace-flows-editor-decisions.md: Lasting rules of the Flows editor redrawn in 2026-11 (canvas edge to edge, card panel, add at the arrow, Try, Counts, Split, Sending hours, Leaving the flow): what stays, no schema, left out
+- workspace/workspace-flows-editor-phone-bar.md: Flows editor bar under 768 px (issue #13279): a 48 px head row (name, state dot, Publish, ⋯ with About this flow) and a tools row that never wraps and scrolls sideways
 - workspace/workspace-flows-email-group-canvas.md: Flow e-mail box to a contact group on the canvas: the "A contact group" fields, and no BCC (field not drawn, writes refuse group + BCC, run time sends without it)
 - workspace/workspace-flows-email-group.md: Flow e-mail box to a contact group (post-digest DG2): one campaign through the campaigns' create path, the records block, nothing at count 0, Try mails only the trier
 - workspace/workspace-flows-failure-reason.md: Why a flow box failed (FR1, PR #8425): data.empty_values, the added sentence on card, bell and run view, the canvas buttons and the card link to the failed box
@@ -2151,6 +2381,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/workspace-flows-store.md: Workspace flows store (graph check, API; runs: workspace-flows-runner.md): the four tables (11.0.80), graph JSON, problem codes, access, routes, why publishing is the person's own
 - workspace/workspace-flows-task-event-person.md: A flow task box given to "The person the event names" (CH3b): the payload user_id, the required fallback people, where it is resolved, the gallery flow content_review_due
 - workspace/workspace-flows-visual-spec.md: The Flows canvas look in numbers (owner, 2026-10-27): lines, type colours and tones, thread sag, icons, run flags, mini window, template motion; all on screen (#4386)
+- workspace/workspace-guest-link-other-room.md: A guest link opened in a browser already in another guest room (#13632): which link asks, what "Open this conversation" and "Stay in the previous one" do, the link spent only when chosen
 - workspace/workspace-highlights-not-saved-replies.md: Why message highlights (ws_highlights) and saved replies (ws_saved_replies) stay two features with two tables: what each keeps, where they differ, the owner's question of 2026-11-16
 - workspace/workspace-mcp-servers-card.md: Workspace "MCP servers" card (mcp.php, mcp_catalogue.php): ready-made connectors, adding by address, read-only tools on at first read, the form kept after an error, Pinegrap AI failing
 - workspace/workspace-memory-form-drawer.md: The Memory tab's New entry / Edit form as a form drawer beside the list (MF1): head, fields, foot, refusals, the ask before closing, the saved row lit, /memory, mount()'s start
@@ -2178,9 +2409,15 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/workspace-personal-plans-api.md: A person's own plans in the external API and MCP (PC8): /workspace/personal-plans, scope workspace:personal_plans, only the person's own device or OAuth connection, own plans only
 - workspace/workspace-plan-drawers-look.md: "Add to the plan" (eventForm) and "New plan" (planDrawer) look the same, built from the kit's form parts (#9887, #9909): the rule, one order and wording, own fields, stores apart
 - workspace/workspace-roadmap-templates.md: Team roadmap templates (PC12, #9562): Save as team template, the two tables, who changes or deletes one, Team templates under New roadmap, Move the following steps too
+- workspace/workspace-rounder-messages.md: Channel messages in the rounder look (RL3): no bubble since #13399, the chips, the replies pill, the round jump button, the e-mail card's order and its foot
+- workspace/workspace-rounder-overview.md: The Workspace's rounder look (owner 2026-12-04, RL1-RL13, done): pill buttons, round icon buttons, corner tokens, 375 px phone rows; which file holds each screen
 - workspace/workspace-sales-quote-change.md: A sales quote added from a change card (kind erp_quote, PR #1705): fields, the erp_lines value kind, what is filled in and checked, the writer erp_quote_save(), how the card and the assistants show it
 - workspace/workspace-scheduled-actions-api.md: The /workspace/scheduled-actions routes were removed before 2026.11.0 shipped (PR #2107): why, what took their place, what stays (scheduled messages, the draft card)
 - workspace/workspace-settings-overview.md: Start file for the Workspace settings: the three categories of the Site Settings dialog, who opens them, the rules every card keeps, the old workspace_settings.php address, which file holds what
+- workspace/workspace-subtasks.md: Sub-tasks (BD8): "Make a task" on an item of a task's own checklist, ws_tasks.parent_task_id, the item following its sub-task, "Part of T-n", subtasks_completed, API parent/children
+- workspace/workspace-task-fields.md: A channel's own task fields (BD10a): tables, limits, fixed type, values on the task's path, API routes, workspace.task.fields_changed, templates, export; screens: workspace-task-fields-screens.md
+- workspace/workspace-task-files-card.md: The task drawer's "Files" cards (BD7): the binned file left out, the name as sent, the size line with "Cover", the "⋯" menu with its tick at the right, "Add a file", a message deleted for everyone
+- workspace/workspace-task-files-cover.md: A task's files and cover (BD7): the drawer's "Files" from its file tags, "Use as cover", ws_tasks.cover_file_id, the Board card's cover and "Show covers", the paper clip, the API
 - workspace/workspace-task-read-page.md: The task drawer's read page (TM3): an existing task as a page whose rows save at once through ws_task_save and the hidden form; New task's five fields and More
 - workspace/workspace-today-design.md: Why the Workspace Today page is drawn as new-dashboard cards: fixed cards, the look it borrows, where styles and methods live, no .ws-home-* rule left
 - workspace/workspace-today-page.md: The Workspace's first page, Today (?view=home, was Overview): the greeting and its count line, the cards in the drawn order, what can be done from them, where each card's data comes from

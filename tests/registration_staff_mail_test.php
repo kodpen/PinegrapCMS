@@ -38,13 +38,16 @@ function registration_staff_mail_part($file, $from, $to)
 // Both notices: built under the staff-language hold, on the site's host.
 function test_registration_staff_mail_notices_use_setting_and_staff_language()
 {
+	// The sign-up notice is shared with signin.php, so it has a function of
+	// its own; the membership one stays inside pg_member_activate().
 	$notices = array(
-		'REGISTRATION_EMAIL_ADDRESS' => 'get_registration_confirmation_screen(HOSTNAME_SETTING)',
-		'MEMBERSHIP_EMAIL_ADDRESS' => 'get_membership_confirmation_screen(HOSTNAME_SETTING)',
+		'REGISTRATION_EMAIL_ADDRESS' => array('get_registration_confirmation_screen(HOSTNAME_SETTING)', 'function pg_member_registration_notice(', "\n}\n"),
+		'MEMBERSHIP_EMAIL_ADDRESS' => array('get_membership_confirmation_screen(HOSTNAME_SETTING)', 'if (MEMBERSHIP_EMAIL_ADDRESS) {', '$form->remove();'),
 	);
 
-	foreach ($notices as $constant => $body) {
-		$part = registration_staff_mail_part('includes/fn/auth.php', 'if (' . $constant . ') {', '$form->remove();');
+	foreach ($notices as $constant => $notice) {
+		list($body, $from, $to) = $notice;
+		$part = registration_staff_mail_part('includes/fn/auth.php', $from, $to);
 
 		pg_assert_contains('pg_staff_lang(function ()', $part, $constant . ' built in the software language');
 		pg_assert_contains($body, $part, $constant . ' body on the site host');

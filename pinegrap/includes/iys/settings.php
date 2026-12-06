@@ -472,7 +472,25 @@ function pg_iys_settings_check($post, $liveform)
  */
 function pg_iys_settings_options($stored, $decision)
 {
-    $options = array_merge(is_array($stored) ? $stored : array(), array(
+    $stored = is_array($stored) ? $stored : array();
+    $was = function ($key) use ($stored) {
+        return (isset($stored[$key]) && is_scalar($stored[$key])) ? trim((string) $stored[$key]) : '';
+    };
+
+    // The cursors count what was sent to and read from one İYS account and
+    // brand: pointed at another environment, İYS code or brand, the sync
+    // starts as a new account does, or the answers already sent to the
+    // sandbox would never reach the live İYS and the changes would be read
+    // from a cursor the other list never gave.
+    $stored_env = ($was('env') === 'test') ? 'test' : 'live';
+
+    if (($was('iys_code') !== '') && (($stored_env !== $decision['env']) || ($was('iys_code') !== $decision['iys_code'])
+        || (($was('brand_code') !== '') && ($was('brand_code') !== $decision['brand_code'])))) {
+        $stored['push_id'] = 0;
+        $stored['pull_after'] = '';
+    }
+
+    $options = array_merge($stored, array(
         'iys_code'   => $decision['iys_code'],
         'brand_code' => $decision['brand_code'],
         'env'        => $decision['env'],

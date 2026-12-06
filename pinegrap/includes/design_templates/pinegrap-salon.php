@@ -19,14 +19,20 @@
  * The pages are built in includes/design_templates/pinegrap-salon/ (not
  * read as templates of their own): parts.php holds the node builders, the
  * salon's data and the parts every page repeats; mail.php the e-mail
- * builders; pages_public.php, booking.php, standard.php and account.php
- * the pages and widgets. Each is included here in this one scope, in that
- * order, and uses the variables the files before it set.
+ * builders; pages_public.php, booking.php, standard.php, account.php and
+ * shop.php the pages and widgets. Each is included here in this one scope,
+ * in that order, and uses the variables the files before it set.
  *
  * Opening the template gives the site the newsletter's contact group
  * ('contact_groups'), made once and found again by its name the next time
- * (_pg_tpl_contact_groups()). There is no catalog: the salon sells nothing
- * online.
+ * (_pg_tpl_contact_groups()). With the shop it also gets the Gift Cards
+ * group ('catalog'): the services page sells gift cards, the only thing the
+ * salon sells online.
+ *
+ * The contact page shows the salon's places (the Salon Places collection)
+ * as cards with a search box, on a map once the Maps feature is on.
+ * Publish switches on what the template needs ('features'): the forms, the
+ * shop and the map.
  *
  * A booking is a record of the Appointments form. A visitor without an
  * account gets one (auto-registration), so the booking's page and My
@@ -64,12 +70,13 @@ $public   = include $salon_dir . '/pages_public.php';
 $booking  = include $salon_dir . '/booking.php';
 $standard = include $salon_dir . '/standard.php';
 $account  = include $salon_dir . '/account.php';
+$shop     = include $salon_dir . '/shop.php';
 
 // The pages in the order the editor lists them: the visitor's pages, the
-// booking, the standard pages, the account and staff pages, the e-mails
-// last of each part.
-$pages   = array_merge($public, $booking['pages'], $standard['pages'], $account['pages']);
-$widgets = array_merge($booking['widgets'], $standard['widgets'], $account['widgets']);
+// booking, the standard pages, the account and staff pages, the shop's
+// pages, the e-mails last of each part.
+$pages   = array_merge($public, $booking['pages'], $standard['pages'], $account['pages'], $shop['pages']);
+$widgets = array_merge($booking['widgets'], $standard['widgets'], $account['widgets'], $shop['widgets']);
 
 // ── Search sections ─────────────────────────────────────────────────────
 // The parts of the pages the site search points a result at (Search and
@@ -175,11 +182,32 @@ $salon_css = implode("\n", array(
 
 return array(
     'name'        => lang('Beauty Salon'),
-    'version'     => '1.2.2',
+    'version'     => '1.3.1',
+    // Switched on at the first Publish where they are off: the forms the
+    // booking and contact pages are, the shop the gift cards are sold in,
+    // and the map of the contact page.
+    'features'    => array('forms', 'commerce', 'maps'),
+    // Sample bookings Publish makes while Settings › Bookings has no
+    // service (includes/fn/design_template_booking.php): prices in
+    // minor units, the weekly hours of the staff member.
+    'booking'     => array(
+        'services' => array(
+            array('name' => lang('Haircut'), 'minutes' => 45, 'price' => 3500),
+            array('name' => lang('Hair colour'), 'minutes' => 120, 'price' => 9000),
+            array('name' => lang('Manicure'), 'minutes' => 45, 'price' => 2500),
+        ),
+        'staff'    => array('hours' => array(
+            2 => array(array('09:00', '19:00')),
+            3 => array(array('09:00', '19:00')),
+            4 => array(array('09:00', '19:00')),
+            5 => array(array('09:00', '19:00')),
+            6 => array(array('09:00', '19:00')),
+        )),
+    ),
     'framework'   => 'bootstrap5',
     'order'       => 55,
     'icon'        => 'bi-flower2',
-    'description' => lang('A hair, nails, skin and make-up studio: services with prices and durations, the team with their days, a lookbook, packages, online booking the client follows from their account, a blog, an inbox, a staff area with the coming bookings and a help center that searches the whole site.'),
+    'description' => lang('A hair, nails, skin and make-up studio: services with prices and durations, the team with their days, a lookbook, packages, online booking the client follows from their account, gift cards with the shop on, the salon on a map, a blog, an inbox, a staff area with the coming bookings and a help center that searches the whole site.'),
 
     // The theme the template is made for; the operator can pick another
     // before opening it, and change it later in the editor. The template's
@@ -187,12 +215,15 @@ return array(
     // look and palette.
     'look'        => 'elegant',
     'palette'     => 'burgundy',
+    'palettes'    => array('plum', 'rosewood', 'burgundy'),
+    'looks'       => array('elegant', 'pill'),
 
     // What the installer lists on the template's card, after the points
     // every template shares.
     'highlights'  => array(
         lang('Online booking: the client picks the service, the stylist and a time of day, and follows the booking with its status and messages from their account.'),
         lang('Services with prices and durations, the team with their days, three packages and a lookbook.'),
+        lang('Gift cards sold online with the shop on, their code sent by e-mail; the salon\'s places on a map on the contact page.'),
         lang('A staff area with the coming bookings, the conversations with clients and the blog\'s form.'),
         lang('A help center that searches the whole site, and a beauty letter for e-mail campaigns.'),
     ),
@@ -213,6 +244,9 @@ return array(
         ),
     ),
 
+    // With the shop: the Gift Cards group and its cards (shop.php).
+    'catalog'     => $shop['catalog'],
+
     'pages'       => $pages,
 
     'widgets'     => $widgets,
@@ -231,7 +265,9 @@ return array(
     // The template's own look: its psl- rules in one User Styles entry, and
     // its two fonts.
     'assets'      => array(
-        'css'   => pg_design_template_user_styles(array(), $salon_css),
+        // The Map of places block's rules (the cards' grid, the picture)
+        // come from the block's own family.
+        'css'   => pg_design_template_user_styles(array('locations-map'), $salon_css),
         'fonts' => json_encode($salon_fonts),
     ),
 );

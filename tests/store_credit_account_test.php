@@ -72,3 +72,19 @@ function test_store_credit_account_section_shown_with_cards_or_points()
 	pg_assert_same(true, pg_credit_account_shown(array(array('id' => 1)), array('shown' => false)), 'a card');
 	pg_assert_same(true, pg_credit_account_shown(array(), array('shown' => true)), 'points to convert');
 }
+
+// pg_credit_staff_cards() reads a voided card's reason from its notes, and
+// pg_credit_staff_card_state() then answers 'voided'. My Account labels only
+// open, used and expired, and the API's status lists those three ("used
+// means spent or voided"), so a voided card reads as used here.
+function test_store_credit_account_voided_card_reads_used()
+{
+	$now = mktime(12, 0, 0, 11, 4, 2026);
+
+	$cards = pg_credit_account_cards(array(
+		array('id' => '4', 'kind' => 'manual', 'amount' => '500', 'balance' => '0', 'expires_at' => '0', 'expiration_date' => '0000-00-00', 'void_reason' => 'Issued twice'),
+		array('id' => '2', 'kind' => 'manual', 'amount' => '500', 'balance' => '0', 'expires_at' => (string) mktime(0, 0, 0, 11, 1, 2026), 'expiration_date' => '0000-00-00', 'void_reason' => 'Wrong account'),
+	), array(), $now);
+
+	pg_assert_same(array('used', 'used'), array_column($cards, 'state'), 'voided, before or after its end, reads used');
+}

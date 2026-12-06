@@ -265,7 +265,11 @@ function pg_booking_link_meeting_ready()
 
 /**
  * A meeting address as it is kept: '' for none, false when it is not a
- * web address. Pure.
+ * public web address. The address is sent to customers (confirmation,
+ * reminders, .ics), so a host inside a network (localhost, a private or
+ * reserved IP, a name without a public top-level domain) and a user part
+ * that hides the real host (https://meet.google.com@other.example/) are
+ * refused, on save and again when shown. Pure.
  *
  * @param mixed $value
  * @return string|false
@@ -277,7 +281,36 @@ function pg_booking_link_meeting_url_clean($value)
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/meetings.php');
     }
 
-    return ws_meeting_url_clean($value);
+    $url = ws_meeting_url_clean($value);
+
+    if (($url === false) || ($url === '')) {
+        return $url;
+    }
+
+    $parts = parse_url($url);
+
+    if (!is_array($parts) || isset($parts['user']) || isset($parts['pass']) || !isset($parts['host'])) {
+        return false;
+    }
+
+    $host = strtolower(rtrim((string) $parts['host'], '.'));
+    $ip = trim($host, '[]');
+
+    if (filter_var($ip, FILTER_VALIDATE_IP) !== false) {
+        return (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) !== false) ? $url : false;
+    }
+
+    // A public name ends in a top-level domain of letters (or its xn--
+    // form): this also refuses 127.1, 0x7f.1 and a single-label name.
+    $labels = explode('.', $host);
+    $top = (string) end($labels);
+
+    if ((count($labels) < 2) || !preg_match('/^(?:[a-z]{2,63}|xn--[a-z0-9-]{1,59})$/', $top)
+        || in_array($top, array('localhost', 'local', 'internal', 'intranet', 'lan', 'home', 'corp', 'localdomain', 'test', 'invalid'), true)) {
+        return false;
+    }
+
+    return $url;
 }
 
 /**

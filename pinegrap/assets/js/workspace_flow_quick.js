@@ -346,6 +346,23 @@
         })[0] || null;
     }
 
+    // The Summary's marks for a loop with no step inside, in marks()'s
+    // shape with held true; null when every loop holds a step. The save and
+    // the dry check refuse such a loop, so the dialog marks it itself.
+    // text(step) is what its line says.
+    function heldMarks(steps, text) {
+        var loop = emptyLoop(steps);
+        var out = { steps: {}, start: [], draft: false, held: true };
+
+        if (!loop) {
+            return null;
+        }
+
+        out.steps[loop.id] = [text(loop)];
+
+        return out;
+    }
+
     // What the dialog sends to ws_flow_quick_setup.
     function sent(quick, chosen, options) {
         var picked = choices(quick, chosen);
@@ -505,6 +522,7 @@
         remove: remove,
         rows: rows,
         emptyLoop: emptyLoop,
+        heldMarks: heldMarks,
         sent: sent,
         checkKey: checkKey,
         marks: marks,
@@ -1305,7 +1323,13 @@
 
         ui.body.appendChild(pane);
 
-        if (state.check.key === checkKey(state.quick, state.chosen)) {
+        var held = heldMarks(state.chosen.steps, function (loop) {
+            return t('fl_quick_loop_empty', loop.label || kindOf(loop.kind).name);
+        });
+
+        if (held) {
+            markSummary(held);
+        } else if (state.check.key === checkKey(state.quick, state.chosen)) {
             markSummary(state.check.marks);
         } else {
             askCheck(state);
@@ -1352,19 +1376,20 @@
     // problems in the warning tone; with any, the lead says the flow is
     // saved as a draft until the marked steps are filled.
     function markSummary(found) {
-        if (!found || !found.draft) {
+        if (!found || (!found.draft && !found.held)) {
             return;
         }
 
         var lead = ui.body.querySelector('.wsf-quick-lead');
         var sub = ui.body.querySelector('.wsf-quick-lead-sub');
 
+        // A held flow (a loop with no step inside) cannot be saved at all.
         if (lead) {
-            lead.textContent = t('fl_quick_draft');
+            lead.textContent = t(found.held ? 'fl_quick_held' : 'fl_quick_draft');
         }
 
         if (sub) {
-            sub.textContent = t('fl_quick_draft_help');
+            sub.textContent = t(found.held ? 'fl_quick_held_help' : 'fl_quick_draft_help');
         }
 
         Array.prototype.forEach.call(ui.body.querySelectorAll('.wsf-quick-event[data-step]'), function (item) {

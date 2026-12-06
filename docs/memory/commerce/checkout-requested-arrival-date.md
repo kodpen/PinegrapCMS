@@ -5,8 +5,8 @@ module: widgets_express_order, shipping
 ---
 
 ## Which arrival date may a visitor post?
-- Only one the list offers: enabled, `start_date` today or earlier, `end_date` + `ECOMMERCE_END_OF_DAY_TIME` still ahead. `pg_arrival_dates_offered_sql($end_of_day_time)` (`includes/fn/shipping.php`) builds that condition; a setting that is not `H:i` / `H:i:s` reads as `23:59:59`.
-- `shipping_address_and_arrival.php` (classic page and Shipping Address widget) reads the posted id through it; one outside the window (disabled, not started, ended, deleted) is refused with "The selected arrival date is not available. Please select another one." and the recipient keeps no arrival date id. Before, any posted id was saved with its code and date. Express order checks the id against its own active list.
+- Only one the checkout offers (`checkout-arrival-date-offered.md`, `pg_arrival_dates_offered_sql()`).
+- `shipping_address_and_arrival.php` (classic page and Shipping Address widget) reads the posted id through it; one outside the window (disabled, not started, ended, deleted) is refused with "The selected arrival date is not available. Please select another one." and the recipient keeps no arrival date id. Before, any posted id was saved with its code and date.
 - The same handler refuses a custom day before today with "Sorry, the requested arrival date has already passed. Please choose a later date." (`pg_arrival_date_passed()`); it fell through to "We could not find a shipping method …" before.
 
 ## Where does the date box get its value when the checkout reopens?

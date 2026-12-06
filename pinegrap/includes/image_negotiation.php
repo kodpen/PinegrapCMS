@@ -245,6 +245,8 @@ function pg_image_vary_check_private($query)
  * nobody a wrong copy. In the original mode (the self-test found the edge
  * keeps private answers too) such a request gets the original, public, as a
  * single copy for everyone.
+ * The self-test's addresses (pg_image_vary_check_asked()) are negotiated in
+ * every mode, public or private as the address asks, bit 8 set or not.
  *
  * @param array|null $row       the config row
  * @param string     $extension the file's, lower case
@@ -274,15 +276,19 @@ function pg_image_negotiated_format($row, $extension, $query, $server, $mode = '
 
     $private = false;
 
-    if (pg_image_behind_proxy($server) && !$settings['cdn']) {
+    if (pg_image_vary_check_asked($query)) {
+        // The self-test's own address is answered as it asks, confirmed or
+        // not: a confirmed site is tested too, and its private address
+        // answered public would be kept by an edge that honours private,
+        // which the test would then read as one that keeps private answers.
+        $private = pg_image_vary_check_private($query);
+    } elseif (pg_image_behind_proxy($server) && !$settings['cdn']) {
 
-        if (pg_image_vary_check_asked($query)) {
-            $private = pg_image_vary_check_private($query);
-        } elseif ($mode === 'original') {
+        if ($mode === 'original') {
             return array('format' => '', 'vary' => true, 'private' => false);
-        } else {
-            $private = true;
         }
+
+        $private = true;
     }
 
     $accept = (is_array($server) && isset($server['HTTP_ACCEPT'])) ? $server['HTTP_ACCEPT'] : '';

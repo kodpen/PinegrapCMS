@@ -301,11 +301,10 @@ function get_billing_information($properties) {
             $form->assign_field_value('update_contact', '1');
         }
 
-        if ($order['tax_exempt'] == 1) {
-            $form->assign_field_value('tax_exempt', '1');
-        } else {
-            $form->assign_field_value('tax_exempt', '');
-        }
+        // Ticked only by the customer's own choice, never by a reverse charge
+        // VIES confirmed (pg_tax_exempt_box_start()).
+        $order['vat_id'] = pg_vat_order_id($order_id);
+        $form->assign_field_value('tax_exempt', pg_tax_exempt_box_start($order));
 
         // If a custom billing form is enabled and this visitor has an order,
         // then prefill those fields.
@@ -836,6 +835,10 @@ function get_billing_information($properties) {
             $custom_billing_form = true;
             $custom_billing_form_title = $form_name;
 
+            // Only the rows of this form's own form type: a page type change keeps
+            // the rows of the page's earlier form (pg_field_form_page_type_filter()).
+            require_once(PG_FUNCTIONS_DIR . '/includes/forms/field_form.php');
+
             $fields = db_items(
                 "SELECT
                     id,
@@ -853,7 +856,7 @@ function get_billing_information($properties) {
                     cols,
                     information
                 FROM form_fields
-                WHERE page_id = '" . e($page_id) . "'
+                WHERE (form_fields.page_id = '" . e($page_id) . "')" . pg_field_form_page_type_filter('billing information') . "
                 ORDER BY sort_order",
                 'id');
 

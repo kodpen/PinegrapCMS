@@ -1,11 +1,11 @@
 ---
 name: bug-hunt-areas-address-autocomplete
-description: Bug hunt of address autocomplete (coordinator 3, 2026-12-02): what was read, the four faults fixed (state match, stale state, İl in the İlçe box, stale list), what read clean, issue #12866
+description: Bug hunt of address autocomplete (2026-12-02): what was read, the four faults fixed (state match, stale state, İl in the İlçe box, stale list), what read clean, issue #12866
 module: address_autocomplete
 ---
 
 ## What was the area, and what was read?
-- Coordinator 3 (2026-12-02): `includes/fn/address_autocomplete.php`, the drivers `includes/geo/autocomplete/` (google_places, mapbox, photon), `address_suggest.php`, the card's save in `includes/settings/commerce.save.php` and the provider pages in `connections.php`.
+- Read (2026-12-02): `includes/fn/address_autocomplete.php`, the drivers `includes/geo/autocomplete/` (google_places, mapbox, photon), `address_suggest.php`, the card's save in `includes/settings/commerce.save.php` and the provider pages in `connections.php`.
 - Also: `pg_ship_to_district_script()`, `pg_sa_state_script()`, the classic pages' `init_country()`, the place suggester's script and the verified address form, which the fill writes into.
 
 ## What was fixed?

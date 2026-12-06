@@ -309,6 +309,37 @@ function pg_label_geliver_number($value, $places = 2)
 }
 
 /**
+ * A phone number as Geliver takes it: a Turkish one as +90 and its ten
+ * digits, without spaces (+905051234567), from however it was typed
+ * (0532 123 45 67, 90 532..., 0090 532...); a number of another country
+ * as + and its digits when typed with its code; anything else as its
+ * digits. Pure.
+ *
+ * @param string $phone
+ * @param string $country the recipient's ISO 3166-1 alpha-2 code
+ * @return string
+ */
+function pg_label_geliver_phone($phone, $country)
+{
+    $phone = trim((string) $phone);
+    $digits = preg_replace('/\D+/', '', $phone);
+
+    if ((strtoupper((string) $country) === 'TR') && (preg_match('/^(?:0090|90|0)?([1-9]\d{9})$/', $digits, $match) === 1)) {
+        return '+90' . $match[1];
+    }
+
+    if ((strncmp($phone, '+', 1) === 0) && ($digits !== '')) {
+        return '+' . $digits;
+    }
+
+    if ((strncmp($digits, '00', 2) === 0) && (strlen($digits) > 4)) {
+        return '+' . substr($digits, 2);
+    }
+
+    return $digits;
+}
+
+/**
  * The POST /shipments body of a shipment.
  *
  * @param array $shipment see the header of this file
@@ -329,7 +360,7 @@ function pg_label_geliver_shipment_body($shipment, $account)
     $address = array(
         'name'         => $text($recipient, 'name'),
         'email'        => $text($recipient, 'email'),
-        'phone'        => $text($recipient, 'phone'),
+        'phone'        => pg_label_geliver_phone($text($recipient, 'phone'), ($country !== '') ? $country : 'TR'),
         'address1'     => $text($recipient, 'address_1'),
         'address2'     => $text($recipient, 'address_2'),
         'countryCode'  => ($country !== '') ? $country : 'TR',
@@ -386,10 +417,13 @@ function pg_label_geliver_shipment_body($shipment, $account)
 }
 
 /**
- * The offer to accept: the service's own when one is asked for, else the
- * cheapest: Geliver's "cheapest", else the lowest priced offer of the list
- * (Geliver leaves "cheapest" empty on some answers, a test shipment's only
- * offer among them). An offer of the list without a price is never taken.
+ * The offer to accept: the service's own when one is asked for, the lower
+ * priced when Geliver offers it twice (the account's own carrier contract
+ * and Geliver's, as the price list quotes the lower), else the cheapest:
+ * Geliver's "cheapest", else the lowest priced offer of the list (Geliver
+ * leaves "cheapest" empty on some answers, a test shipment's only offer
+ * among them). An offer of the list without a price is never taken as the
+ * cheapest.
  *
  * @param array  $offers  the shipment's offers
  * @param string $service a service code, '' for the cheapest
@@ -399,14 +433,31 @@ function pg_label_geliver_offer($offers, $service)
 {
     $list = (isset($offers['list']) && is_array($offers['list'])) ? $offers['list'] : array();
 
-    if ($service !== '') {
-        foreach ($list as $offer) {
-            if (is_array($offer) && isset($offer['providerServiceCode'], $offer['id']) && (strcasecmp((string) $offer['providerServiceCode'], $service) === 0)) {
-                return $offer;
+    // totalAmount is the price with VAT; amount the one without.
+    $price = function ($offer) {
+        foreach (array('totalAmount', 'amount') as $name) {
+            if (isset($offer[$name]) && is_numeric($offer[$name])) {
+                return (float) $offer[$name];
             }
         }
 
         return null;
+    };
+
+    if ($service !== '') {
+        $chosen = null;
+
+        foreach ($list as $offer) {
+            if (!is_array($offer) || !isset($offer['providerServiceCode'], $offer['id']) || (strcasecmp((string) $offer['providerServiceCode'], $service) !== 0)) {
+                continue;
+            }
+
+            if (($chosen === null) || (($price($offer) !== null) && (($price($chosen) === null) || ($price($offer) < $price($chosen))))) {
+                $chosen = $offer;
+            }
+        }
+
+        return $chosen;
     }
 
     if (isset($offers['cheapest']['id']) && is_string($offers['cheapest']['id']) && ($offers['cheapest']['id'] !== '')) {
@@ -414,25 +465,14 @@ function pg_label_geliver_offer($offers, $service)
     }
 
     $cheapest = null;
-    $lowest = 0.0;
 
     foreach ($list as $offer) {
-        if (!is_array($offer) || !isset($offer['id']) || !is_string($offer['id']) || ($offer['id'] === '')) {
+        if (!is_array($offer) || !isset($offer['id']) || !is_string($offer['id']) || ($offer['id'] === '') || ($price($offer) === null)) {
             continue;
         }
 
-        // totalAmount is the price with VAT; amount the one without.
-        $price = null;
-
-        foreach (array('totalAmount', 'amount') as $name) {
-            if (($price === null) && isset($offer[$name]) && is_numeric($offer[$name])) {
-                $price = (float) $offer[$name];
-            }
-        }
-
-        if (($price !== null) && (($cheapest === null) || ($price < $lowest))) {
+        if (($cheapest === null) || ($price($offer) < $price($cheapest))) {
             $cheapest = $offer;
-            $lowest = $price;
         }
     }
 
@@ -466,7 +506,7 @@ function pg_label_geliver_offers_complete($offers)
  * The quotes of a GET /priceList answer: one per service code, the lower
  * when a service is listed twice, cheapest first. totalAmount is the price
  * with VAT and other taxes; Geliver writes Turkish lira as TL. An offer
- * without a service code or a total of 0 or more is left out.
+ * without a service code or a total below 0 is left out.
  *
  * @param array $answer the decoded answer (priceList is beside data, not in it)
  * @return array list of service, carrier, amount (minor units), currency
@@ -683,12 +723,14 @@ function pg_label_geliver_create($shipment, $account)
     }
 
     $log = array('Geliver shipment ' . $id . ' opened.');
+    $latest = $read['data'];
     $offers = isset($read['data']['offers']) ? $read['data']['offers'] : array();
     $offer = pg_label_geliver_offer($offers, $service);
 
     // Offers arrive one by one; the shipment is read again while some are
-    // still being collected.
-    for ($round = 0; ($round < PG_LABEL_GELIVER_OFFER_READS) && !pg_label_geliver_offers_complete($offers) && (($offer === null) || ($service === '')); $round++) {
+    // still being collected, also once the chosen service has one: Geliver
+    // can offer it a second time at a lower price.
+    for ($round = 0; ($round < PG_LABEL_GELIVER_OFFER_READS) && !pg_label_geliver_offers_complete($offers); $round++) {
         if (pg_label_geliver_transport() === null) {
             // The wait is counted against the time limit on Windows; each
             // read gets its own share of it, so a bulk run of several
@@ -702,6 +744,10 @@ function pg_label_geliver_create($shipment, $account)
 
         $again = pg_label_geliver_api('GET', '/shipments/' . $id, $account);
 
+        if ($again['ok']) {
+            $latest = $again['data'];
+        }
+
         if ($again['ok'] && isset($again['data']['offers'])) {
             $offers = $again['data']['offers'];
             $offer = pg_label_geliver_offer($offers, $service);
@@ -709,10 +755,24 @@ function pg_label_geliver_create($shipment, $account)
     }
 
     if ($offer === null) {
+        // Geliver keeps the reason it could make no offer (an address it
+        // cannot place, a parcel no carrier takes) on the shipment.
+        $reason = array();
+
+        if (!empty($latest['hasError'])) {
+            foreach (array('lastErrorCode', 'lastErrorMessage') as $name) {
+                if (isset($latest[$name]) && is_scalar($latest[$name]) && (trim((string) $latest[$name]) !== '')) {
+                    $reason[] = trim((string) $latest[$name]);
+                }
+            }
+        }
+
+        $reason = $reason ? ' (' . implode(' ', $reason) . ')' : '';
+
         return array(
             'success' => false,
-            'error'   => ($service !== '') ? lang('Geliver made no offer of the chosen service for this shipment.') : lang('Geliver made no offer for this shipment.'),
-            'log'     => array_merge($log, array('No offer was accepted; the shipment stays unpaid at Geliver.')),
+            'error'   => (($service !== '') ? lang('Geliver made no offer of the chosen service for this shipment.') : lang('Geliver made no offer for this shipment.')) . $reason,
+            'log'     => array_merge($log, array('No offer was accepted; the shipment stays unpaid at Geliver.' . $reason)),
             'raw'     => $read['raw'],
         );
     }
@@ -727,6 +787,22 @@ function pg_label_geliver_create($shipment, $account)
     }
 
     $data = (isset($accept['data']['shipment']) && is_array($accept['data']['shipment'])) ? $accept['data']['shipment'] : array();
+
+    // The reference's own example of this answer carries no shipment: the
+    // label is bought, so the shipment is read once more for its barcode
+    // and label address.
+    $has = function ($shipment, $name) {
+        return isset($shipment[$name]) && is_scalar($shipment[$name]) && (trim((string) $shipment[$name]) !== '');
+    };
+
+    if (!$has($data, 'trackingNumber') && !$has($data, 'barcode')) {
+        $again = pg_label_geliver_api('GET', '/shipments/' . $id, $account);
+
+        if ($again['ok'] && ($has($again['data'], 'trackingNumber') || $has($again['data'], 'barcode'))) {
+            $data = $again['data'];
+        }
+    }
+
     $text = function ($name) use ($data) {
         return (isset($data[$name]) && is_scalar($data[$name])) ? trim((string) $data[$name]) : '';
     };

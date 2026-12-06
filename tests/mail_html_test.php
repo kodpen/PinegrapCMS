@@ -118,6 +118,18 @@ function test_mail_html_pictures_from_outside_are_set_aside()
 	mail_html_test_absent('svg', $clean, 'no SVG picture');
 }
 
+function test_mail_html_embedded_picture_with_wrapped_base64_stays()
+{
+	// Mail programs wrap a long base64 picture at 76 columns; the line breaks
+	// are no part of the picture and a browser skips them.
+	$clean = pg_mail_html_clean("<p>x</p><img src=\"data:image/png;base64,iVBORw0K\r\nGgoAAAAN\n\tSUhEUg==\" alt=\"dot\">");
+
+	pg_assert_contains('<img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUg==" alt="dot">', $clean, 'the picture stays, its line breaks taken out');
+	pg_assert_same(array(), pg_mail_html_picture('src', "data:image/svg+xml;base64,PHN2\nZz4="), 'a wrapped SVG is still refused');
+	pg_assert_same(array(), pg_mail_html_picture('src', "https://example.com/a\npng"), 'a web address with a line break is still refused');
+	pg_assert_same(array(), pg_mail_html_picture('src', "data:image/png;base64,iVBO\x00Rw=="), 'any other control character still refuses it');
+}
+
 function test_mail_html_css_can_fetch_nothing()
 {
 	pg_assert_same('color: red; margin: 0 auto', pg_mail_html_style('color:red; background:url(https://t.example/x.gif); margin : 0  auto'), 'url() dropped, the rest kept');
@@ -161,6 +173,38 @@ function test_mail_html_keeps_the_mails_own_style_sheet_cleaned()
 
 	pg_assert_same(1, substr_count($clean, '</style>'), 'one style element, closed once');
 	pg_assert_contains('</style><p class="btn">Go</p>', $clean, 'the content after the sheet');
+}
+
+function test_mail_html_at_rule_written_without_a_space_stays()
+{
+	// Minified newsletter sheets write @media(...) with no space; browsers
+	// read it as @media (...).
+	pg_assert_same('@media (max-width:600px) {.col {width: 100%!important}}', pg_mail_html_sheet('@media(max-width:600px){.col{width:100%!important}}'), '@media(');
+	pg_assert_same('@supports (display:grid) {p {color: red}}', pg_mail_html_sheet('@supports(display:grid){p{color:red}}'), '@supports(');
+	pg_assert_same('', pg_mail_html_sheet('@media-foo (x){p{color:red}} @mediascreen{p{color:red}}'), 'another at-rule whose name only starts with media is still left out');
+}
+
+function test_mail_html_style_element_keeps_its_media()
+{
+	$clean = pg_mail_html_clean('<style media="print">.screen-only{display:none}</style><style media="ALL">.a{color:red}</style>'
+		. '<style media="">.b{color:blue}</style><style media="x{">.c{color:green}</style><p class="screen-only">Read me</p>');
+
+	pg_assert_contains('@media print {.screen-only {display: none}}', $clean, 'a print sheet stays a print sheet: its rules never hide the mail on screen');
+	pg_assert_contains('.a {color: red}', $clean, 'media all: a plain sheet');
+	pg_assert_contains('.b {color: blue}', $clean, 'an empty media: a plain sheet');
+	mail_html_test_absent('green', $clean, 'a media list that does not pass the CSS check leaves its sheet out');
+	mail_html_test_absent('}.screen-only', $clean, 'no print rule outside its @media');
+}
+
+function test_mail_html_style_sheet_cannot_write_the_cleaners_markers()
+{
+	$clean = pg_mail_html_clean('<style>p data-pg-src="http://x.example/a.png" {color:red} p data-pg-cid="logo" {color:red}'
+		. ' p {content: \' data-pg-background="http://x.example/b.png"\'} .ok {color:blue}</style><p class="ok">Hi</p>');
+
+	mail_html_test_absent('data-pg-', $clean, 'the markers live in attributes the cleaner writes, never in the sheet');
+	pg_assert_contains('.ok {color: blue}', $clean, 'the other rules stay');
+	pg_assert_same(array(), pg_mail_html_cids($clean), 'no Content-ID taken from the sheet');
+	pg_assert_same($clean, pg_mail_html_link_files($clean, array('logo' => 7)), 'no file id written into the sheet');
 }
 
 function test_mail_html_nested_at_rules_stop_at_three()

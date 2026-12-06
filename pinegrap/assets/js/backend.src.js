@@ -7,6 +7,93 @@ window.pgLang = function (key) {
     return (v !== undefined && v !== null) ? String(v) : key;
 };
 
+// Panel script errors and unhandled promise rejections go to
+// js_error_report.php, which counts them per signature for Site Log
+// (includes/fn/js_errors.php). At most ten a browser session (the server
+// holds the same cap) and the same fault once a page. "Script error." with
+// no file is a script of another origin the browser tells nothing about, and
+// a browser extension's error is not the panel's: neither is sent.
+(function () {
+    var limit = 10, storageKey = 'pg_js_error_sends', memoryCount = 0, seen = {};
+
+    function sentCount() {
+        try {
+            return parseInt(window.sessionStorage.getItem(storageKey), 10) || 0;
+        } catch (e) {
+            return memoryCount;
+        }
+    }
+
+    function countSend(n) {
+        memoryCount = n;
+
+        try {
+            window.sessionStorage.setItem(storageKey, String(n));
+        } catch (e) {}
+    }
+
+    function send(kind, message, file, line, column, stack) {
+        if (typeof software_backend_user === 'undefined' || !software_backend_user
+            || typeof software_token === 'undefined' || !software_token || !window.fetch
+            || typeof path === 'undefined' || typeof software_directory === 'undefined') {
+            return;
+        }
+
+        message = String(message || '').slice(0, 500);
+        file = String(file || '').slice(0, 300);
+
+        if (!message || (/^(Uncaught )?Script error\.?$/i.test(message) && !file)
+            || /^(chrome|moz|safari|safari-web)-extension:/i.test(file)) {
+            return;
+        }
+
+        var signature = kind + '|' + message + '|' + file + '|' + line;
+        var count = sentCount();
+
+        if (seen[signature] || count >= limit) {
+            return;
+        }
+
+        seen[signature] = true;
+        countSend(count + 1);
+
+        try {
+            window.fetch(path + software_directory + '/js_error_report.php', {
+                method: 'POST',
+                credentials: 'same-origin',
+                keepalive: true,
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    token: software_token,
+                    kind: kind,
+                    message: message,
+                    file: file,
+                    line: parseInt(line, 10) || 0,
+                    column: parseInt(column, 10) || 0,
+                    stack: String(stack || '').slice(0, 800),
+                    screen: String(window.location.pathname || '').slice(0, 200)
+                })
+            }).catch(function () {});
+        } catch (e) {}
+    }
+
+    window.addEventListener('error', function (event) {
+        send('error', event.message, event.filename, event.lineno, event.colno, event.error && event.error.stack);
+    });
+
+    window.addEventListener('unhandledrejection', function (event) {
+        var reason = event.reason, message;
+
+        try {
+            message = (reason && reason.message) ? ((reason.name ? reason.name + ': ' : '') + reason.message) : String(reason);
+        } catch (e) {
+            message = 'Unhandled rejection';
+        }
+
+        send('rejection', message, '', 0, 0, reason && reason.stack);
+    });
+})();
+
 // The licence key field: four groups of four of 0-9 and A-Z without I, L, O
 // and U, typed in any case and shown in upper case; the dashes are added by
 // the mask and dropped again when Site Settings saves the key.
@@ -287,6 +374,131 @@ window.pgSettingsFoldOpenKeys = function (scope) {
         choose(next);
         next.focus();
     });
+})();
+
+// The shared screen toolbar (.pg-toolbar-rows) is written in a phone's row
+// order; from 768 px up its rows are display: contents and each part takes
+// its slot's place with `order`. Where reading-flow is unknown (Firefox,
+// Safari) Tab and a screen reader would follow the markup across the wide
+// bar, so there the parts are moved into the drawn order from 768 px up and
+// back into the rows below it. pgToolbarFlow(bar) arranges a bar drawn later.
+(function () {
+    // pg-toolbar-flow:start
+    function isRow(el) {
+        return el.classList.contains('pg-toolbar-head') || el.classList.contains('pg-toolbar-tools');
+    }
+
+    // The bar's markup as written: each box (the bar, its rows) with its
+    // children, kept on the bar the first time it is seen.
+    function written(bar) {
+
+        if (!bar.pgToolbarWritten) {
+            var boxes = [];
+            var walk = function (box) {
+                var kids = Array.prototype.slice.call(box.children);
+                boxes.push({ box: box, kids: kids });
+                kids.forEach(function (kid) {
+                    if (isRow(kid)) {
+                        walk(kid);
+                    }
+                });
+            };
+            walk(bar);
+            bar.pgToolbarWritten = boxes;
+        }
+
+        return bar.pgToolbarWritten;
+    }
+
+    // The parts and loose controls of the rows, in markup order.
+    function units(boxes) {
+        var list = [];
+        var walk = function (box) {
+            boxes.some(function (entry) {
+                if (entry.box !== box) {
+                    return false;
+                }
+                entry.kids.forEach(function (kid) {
+                    if (isRow(kid)) {
+                        walk(kid);
+                    } else {
+                        list.push(kid);
+                    }
+                });
+                return true;
+            });
+        };
+        walk(boxes[0].box);
+        return list;
+    }
+
+    // The `order` a unit is drawn at: a part is display: contents, so its
+    // controls carry the slot's order.
+    function keyOf(unit, orderOf) {
+        var item = unit.classList.contains('pg-toolbar-part') ? unit.firstElementChild : unit;
+        return item ? orderOf(item) : 0;
+    }
+
+    function arrange(bar, wide, orderOf) {
+        var boxes = written(bar);
+
+        if (wide) {
+            // A stable sort, as a flex container breaks ties by markup order.
+            units(boxes).map(function (unit, i) {
+                return { unit: unit, key: keyOf(unit, orderOf), i: i };
+            }).sort(function (a, b) {
+                return (a.key - b.key) || (a.i - b.i);
+            }).forEach(function (entry) {
+                bar.appendChild(entry.unit);
+            });
+        } else {
+            boxes.forEach(function (entry) {
+                entry.kids.forEach(function (kid) {
+                    entry.box.appendChild(kid);
+                });
+            });
+        }
+    }
+    // pg-toolbar-flow:end
+
+    if (!window.matchMedia || (window.CSS && CSS.supports && CSS.supports('reading-flow', 'flex-visual'))) {
+        return;
+    }
+
+    var wide = window.matchMedia('(min-width: 768px)');
+
+    var computedOrder = function (el) {
+        return parseInt(window.getComputedStyle(el).order, 10) || 0;
+    };
+
+    var flow = function (bar) {
+        var focused = document.activeElement;
+
+        arrange(bar, wide.matches, computedOrder);
+
+        // A moved control loses the focus in some browsers.
+        if (focused && focused !== document.activeElement && bar.contains(focused)) {
+            focused.focus({ preventScroll: true });
+        }
+    };
+
+    var flowAll = function () {
+        document.querySelectorAll('.pg-toolbar-rows').forEach(flow);
+    };
+
+    window.pgToolbarFlow = flow;
+
+    if (wide.addEventListener) {
+        wide.addEventListener('change', flowAll);
+    } else if (wide.addListener) {
+        wide.addListener(flowAll);
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', flowAll);
+    } else {
+        flowAll();
+    }
 })();
 
 // The folded rows of a settings pane: a click on a row's head opens it and
@@ -6719,7 +6931,8 @@ function show_or_hide_ecommerce_payment_gateway() {
     document.getElementById('ecommerce_iyzipay_threeds_row').style.display = 'none';
     document.getElementById('ecommerce_iyzipay_protected_currency_row').style.display = 'none';
 
-
+    // Surcharge follows the Cards switch, as prep.php draws it.
+    document.getElementById('ecommerce_surcharge_percentage_row').style.display = (document.getElementById('ecommerce_credit_debit_card').checked == true) ? '' : 'none';
 
     // if credit/debit card is checked, the prepare to show fields
     if (document.getElementById('ecommerce_credit_debit_card').checked == true) {
@@ -13296,6 +13509,14 @@ var pgSettingsModal = (function () {
             gestureControl = controlOf(event.target);
             gestureKey = true;
             gestureWriter = pgSettingsFill.writes(gestureControl);
+
+            // Enter, Tab and the editor's own keys change a code field with
+            // no beforeinput: the key itself marks the pane (review() still
+            // asks whether anything changed).
+            if (event.isTrusted && inCodeField(event.target)) {
+                touched = true;
+            }
+
             review();
         }, true);
 
@@ -13308,6 +13529,12 @@ var pgSettingsModal = (function () {
 
             if (control) {
                 typed.add(control);
+            }
+
+            // A code field's editor is no control: its edit is the pane's.
+            if (event.isTrusted && inCodeField(event.target)) {
+                touched = true;
+                review();
             }
         }, true);
 
@@ -13868,8 +14095,30 @@ var pgSettingsModal = (function () {
                     touched = true;
                 }
             }
+
+            // A control of the pane nothing holds -- the textarea under a
+            // code field's editor, which SEO's "Block All Search Engines"
+            // writes -- is a change of the pane all the same.
+            if (control && (control.form === form)) {
+                touched = true;
+            }
         });
+
+        review();
     };
+
+
+    /**
+     * Whether an event landed in the editor a code field puts over its
+     * hidden textarea (pg_code_editor_attach(), class pg-code-field) inside
+     * the pane. The textarea is no control on screen, so the guard holds it
+     * not, and a person's edit there must mark the pane touched itself, or
+     * Save stays disabled when a code field is the only change.
+     */
+    function inCodeField(target) {
+
+        return !!(form && target && target.closest && target.closest('.pg-code-field') && form.contains(target));
+    }
 
 
     /**

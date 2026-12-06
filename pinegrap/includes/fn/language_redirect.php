@@ -457,6 +457,37 @@ function pg_lang_redirect_decide($mode = null, $fallback = null)
 }
 
 /**
+ * Whether the page a WHERE clause on page names is drawn from a design.
+ *
+ * @param string $where an SQL condition on page, its values escaped
+ * @return bool
+ */
+function pg_lang_redirect_page_designed($where)
+{
+    // Only a page drawn from a layout tree exists in the other languages: the
+    // same test the translated body is drawn by (includes/translate/render.php).
+    // Not layout_type: the legacy system layouts carry 'system' too, and a
+    // classic page converted to a design keeps 'custom'.
+    $tree_expression = pg_page_tree_sql_expr();
+
+    return (bool) db_value("SELECT ($tree_expression IS NOT NULL AND $tree_expression <> '')
+                            FROM page
+                            INNER JOIN style ON page.page_style = style.style_id
+                            WHERE $where LIMIT 1");
+}
+
+/**
+ * Whether the home page is drawn from a design, so that "The home page only"
+ * redirects anybody (Site Settings › Languages and Translation).
+ *
+ * @return bool
+ */
+function pg_lang_redirect_home_designed()
+{
+    return pg_lang_redirect_page_designed("page.page_home = 'yes'");
+}
+
+/**
  * The page hook (get_page.php), called once the page is known and before
  * anything is printed. Remembers a change of language and redirects the
  * first page of a visit; returns when the page is to be drawn as asked.
@@ -525,17 +556,7 @@ function pg_lang_redirect_page($page_id, $is_home)
         return;
     }
 
-    // Only a page drawn from a layout tree exists in the other languages: the
-    // same test the translated body is drawn by (includes/translate/render.php).
-    // Not layout_type: the legacy system layouts carry 'system' too, and a
-    // classic page converted to a design keeps 'custom'.
-    $tree_expression = pg_page_tree_sql_expr();
-    $has_tree = db_value("SELECT ($tree_expression IS NOT NULL AND $tree_expression <> '')
-                          FROM page
-                          INNER JOIN style ON page.page_style = style.style_id
-                          WHERE page.page_id = '" . (int) $page_id . "' LIMIT 1");
-
-    if (!$has_tree) {
+    if (!pg_lang_redirect_page_designed("page.page_id = '" . (int) $page_id . "'")) {
         return;
     }
 

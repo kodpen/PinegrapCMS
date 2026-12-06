@@ -586,7 +586,7 @@ function pg_volunteer_call_people(array $programme, array $shift)
 /**
  * Whom "Call volunteers" asks for a shift: for each short role the
  * programme still has, the volunteers pg_volunteer_call_pick() gives, each
- * once.
+ * once; nobody while the programme is paused.
  *
  * @param array  $programme
  * @param array  $shift pg_volunteer_shift_get()
@@ -596,6 +596,12 @@ function pg_volunteer_call_people(array $programme, array $shift)
  */
 function pg_volunteer_shift_call_ids(array $programme, array $shift, array $people, $now)
 {
+    // A paused programme takes no sign-ups: nobody is asked for a place
+    // their page does not offer.
+    if (($programme['state'] ?? 'open') !== 'open') {
+        return array();
+    }
+
     $taken = array_column($shift['signups'], 'volunteer_id');
     $ids = array();
 

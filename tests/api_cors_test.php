@@ -156,3 +156,22 @@ function test_api_cors_refused_list_stays_in_the_box()
 	pg_assert_contains("unset(\$_SESSION['software']['api_cors_typed'])", $screen, 'read once');
 	pg_assert_contains('h($cors_box_text)', $screen, 'the box shows it');
 }
+
+// A file answer to a listed origin lets the page read its name, its tag and
+// the part of a Range answer: api_send_file() exposes them as api_send() does.
+function test_api_cors_file_answer_headers_readable()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/api/manners.php');
+
+	$open = api_with_exposed_headers(array('Access-Control-Allow-Origin' => 'https://app.example.com'));
+
+	foreach (array('ETag', 'Content-Disposition', 'Content-Range', 'Accept-Ranges') as $name) {
+		pg_assert_true(strpos($open['Access-Control-Expose-Headers'], $name) !== false, $name);
+	}
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/response.php');
+	$file = substr($source, strpos($source, 'function api_send_file('));
+	$file = substr($file, 0, strpos($file, "\nfunction ", 10));
+
+	pg_assert_contains('api_with_exposed_headers(api_extra_headers())', $file, 'api_send_file() exposes');
+}

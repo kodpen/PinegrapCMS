@@ -20,6 +20,7 @@ module: mail_accounts
 
 ## What do Disconnect and Remove mailbox say?
 - Disconnect of an account (provider drawer and service page of Connections): `pg_mail_account_disconnect_confirm()` with `pg_mail_account_uses()` (system e-mail, campaigns, the boxes read with it): "The site will no longer use …: system e-mail stops leaving through it; the mailbox Support stops being read until …". No mail use: the sentence it had.
+- Campaigns set to "The same way as system e-mail" leave through system e-mail's account, so that account names campaigns too and a campaign account left from before names nothing (`pg_mail_account_kinds_of()`, #13435). Before, Disconnect said only "system e-mail stops leaving through it".
 - Remove mailbox deletes no account (`workspace/mail-box-remove.md`); when the box's account sends the site's e-mail its confirm adds "… stays connected: the site's e-mail is still sent through it." (`pg_mail_box_remove_kept()`).
 
 ## Which helper draws the Connect buttons?

@@ -354,8 +354,15 @@ function pg_tree_search_save_component($component_id, $tree)
         return false;
     }
 
+    // Traced in the audit trail as the designer's own saves of a component are.
+    $before = function_exists('pg_audit_fetch') ? pg_audit_fetch('shared_components', $component_id) : array();
+
     db_q("UPDATE shared_components SET tree_json = ?, updated_at = ? WHERE id = ? LIMIT 1",
         array($tree_json, time(), $component_id));
+
+    if (function_exists('pg_audit_record')) {
+        pg_audit_record('update', 'shared_components', $component_id, $before);
+    }
 
     if (function_exists('pg_tr_owner_saved')) {
         pg_tr_owner_saved('shared', $component_id);

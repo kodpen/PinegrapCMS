@@ -120,9 +120,11 @@ function test_site_push_secret_reads_only_its_own_message()
 	pg_assert_same('7', $params[0], 'the subscription the secret named');
 	pg_assert_same((string) PG_SITE_PUSH_PUSHED, $params[1], 'a pushed row');
 	pg_assert_same((string) (1794868200 - PG_SITE_PUSH_MESSAGE_TTL), $params[2], 'within a day');
-	pg_assert_same((string) PG_SITE_PUSH_READ, $params[3], 'or a row already read');
-	pg_assert_same((string) (1794868200 - PG_SITE_PUSH_REREAD), $params[4], 'within the last few minutes');
-	pg_assert_same(6, substr_count($sql, '?'), 'every value is bound');
+	pg_assert_same((string) PG_SITE_PUSH_WAITING, $params[3], 'or a row on its way');
+	pg_assert_same((string) (1794868200 - PG_SITE_PUSH_FLIGHT), $params[4], 'pushed a moment ago');
+	pg_assert_same((string) PG_SITE_PUSH_READ, $params[5], 'or a row already read');
+	pg_assert_same((string) (1794868200 - PG_SITE_PUSH_REREAD), $params[6], 'within the last few minutes');
+	pg_assert_same(8, substr_count($sql, '?'), 'every value is bound');
 
 	pg_assert_true(pg_site_push_secret_valid(pg_site_push_secret_new()), 'a new secret has the shape');
 	pg_assert_false(pg_site_push_secret_new() === pg_site_push_secret_new(), 'secrets differ');
@@ -132,7 +134,7 @@ function test_site_push_secret_reads_only_its_own_message()
 
 	$body = pg_test_function_source('pg_site_push_waiting_message');
 	pg_assert_contains('pg_site_push_subscription_by_secret($secret)', $body, 'the subscription comes from the secret');
-	pg_assert_contains('AND subscription_id = ? AND status = ?', $body, 'it marks only its own pushed row read, so a second read keeps the first time');
+	pg_assert_contains('AND subscription_id = ? AND status IN (?, ?)', pg_site_push_read_claim_query(7, 1, 1794868200)[0], 'it marks only its own pushed row read, so a second read keeps the first time');
 }
 
 /**
@@ -181,9 +183,9 @@ function test_site_push_unread_before_a_reread()
 {
 	list($sql, $params) = pg_site_push_waiting_query(7, 1794868200);
 
-	pg_assert_contains('ORDER BY (q.status = ?) DESC, q.sent_at DESC, q.message_id DESC', $sql, 'an unread row before a re-read one, then the newest');
-	pg_assert_same((string) PG_SITE_PUSH_PUSHED, $params[5], 'the unread status is bound for the order');
-	pg_assert_same(6, substr_count($sql, '?'), 'every value is bound');
+	pg_assert_contains('ORDER BY (q.status <> ?) DESC, q.sent_at DESC, q.message_id DESC', $sql, 'an unread row before a re-read one, then the newest');
+	pg_assert_same((string) PG_SITE_PUSH_READ, $params[7], 'the read status is bound for the order');
+	pg_assert_same(8, substr_count($sql, '?'), 'every value is bound');
 
 	$now = 1794868200;
 	$pushed = PG_SITE_PUSH_PUSHED;

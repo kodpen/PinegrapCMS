@@ -45,6 +45,28 @@ function test_merchant_push_item()
 	pg_assert_same('out_of_stock', pg_merchant_push_item($product, null, 'TRY')['availability'], 'switched off in the shop');
 }
 
+// A feed priced in a market (Product Feeds "Market") is pushed with the
+// feed's market price and currency, not the base price in the base currency:
+// Google refuses a price whose currency is not the feed's, and a pushed base
+// figure would stand for the market price until the next push.
+function test_merchant_push_item_in_feed_market()
+{
+	$product = array('id' => '7', 'price' => '10000', 'enabled' => '1', 'out_of_stock' => '0',
+		'inventory' => '0', 'inventory_quantity' => '0', 'backorder' => '0');
+	$market = array('id' => 2, 'currency' => 'EUR', 'rate' => '0.5', 'rounding' => 'none');
+
+	$item = pg_merchant_push_item($product, 8000, 'TRY', null, $market);
+	pg_assert_same('EUR', $item['currency']);
+	pg_assert_same(5000, $item['price']);
+	pg_assert_same(4000, $item['sale_price'], 'the offer keeps its discount in the market');
+
+	$fixed = pg_merchant_push_item($product, null, 'TRY', 5500, $market);
+	pg_assert_same(5500, $fixed['price'], 'the product\'s fixed price in the market wins');
+	pg_assert_same(null, $fixed['sale_price']);
+
+	pg_assert_same(pg_product_feed_market_prices(10000, 8000, null, $market)['price'], $item['price'], 'the same figure the feed writes');
+}
+
 function test_merchant_push_input_switches()
 {
 	$item = array('id' => '7', 'price' => 12990, 'sale_price' => 9990, 'currency' => 'TRY', 'availability' => 'in_stock');

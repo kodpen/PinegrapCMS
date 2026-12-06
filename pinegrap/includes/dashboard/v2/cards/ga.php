@@ -23,14 +23,17 @@ if (!defined('PG_DASHBOARD_V2')) {
  * Traffic sources as shares of one bar: the first $keep sources by
  * sessions and the rest folded into one "other" part. Shares are whole
  * percentages that add up to 100 (the largest remainder takes the
- * rounding).
+ * rounding). The kept report lists only the first sources, so the
+ * period's sessions they leave out go into "other" too: a share is of every
+ * session, not of the listed ones.
  *
  * @param array  $sources rows of name and value
  * @param int    $keep
  * @param string $other   the folded part's name
+ * @param int    $all     every session of the period, or 0 when unknown
  * @return array rows of name, value, share
  */
-function pg_dashboard_v2_source_shares($sources, $keep, $other)
+function pg_dashboard_v2_source_shares($sources, $keep, $other, $all = 0)
 {
     $rows = array();
     $rest = 0;
@@ -45,6 +48,11 @@ function pg_dashboard_v2_source_shares($sources, $keep, $other)
         } else {
             $rest += $value;
         }
+    }
+
+    if ((int) $all > $total) {
+        $rest += (int) $all - $total;
+        $total = (int) $all;
     }
 
     if ($rest > 0) {
@@ -145,8 +153,8 @@ function pg_dashboard_v2_card_ga($user, $period, $compare, $parts = array())
 
     if (!$report) {
         return array('status' => 'success', 'data' => array(
-            'empty' => ($state['fetch_error'] !== '')
-                ? lang(array('string' => 'The Google Analytics figures could not be read: {var:1}', 'vars' => $state['fetch_error']))
+            'empty' => (pg_ga_failure_text($state) !== '')
+                ? pg_ga_failure_text($state)
                 : lang('No figures yet. They are read from Google Analytics within the hour.'),
         ));
     }
@@ -196,7 +204,7 @@ function pg_dashboard_v2_card_ga($user, $period, $compare, $parts = array())
 
     $shares = array();
 
-    foreach (pg_dashboard_v2_source_shares($report['sources'], 3, lang('Other')) as $row) {
+    foreach (pg_dashboard_v2_source_shares($report['sources'], 3, lang('Other'), (int) ($report['now']['sessions'] ?? 0)) as $row) {
         $shares[] = array(
             'text'  => $row['name'],
             'share' => $row['share'],
@@ -211,6 +219,8 @@ function pg_dashboard_v2_card_ga($user, $period, $compare, $parts = array())
         'sources'       => $shares,
         'url'           => ((int) $user['role'] < 3) ? 'connections.php?service=google_analytics' : '',
         'link'          => (string) $state['property_name'],
+        // The last reading failed: the figures above are from the one before.
+        'failed'        => pg_ga_failure_text($state),
     );
 
     // The Top pages part reads the same kept report: no request to Google.

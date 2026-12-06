@@ -6,7 +6,7 @@ module: submitted_form_writes
 
 ## Which write path do the routes use?
 - `includes/fn/submitted_form_writes.php`, shared with the screens. `pg_submitted_form_create_check()` and `pg_submitted_form_create()` are the Add Submitted Form screen's checks and insert (`add_submitted_form.php` calls them too).
-- `pg_submitted_form_delete()` is the one delete of the screens and the API. It removes files, rows, signatures, views, the comment thread (`data/submitted-form-delete-thread.md`); announces `form.submission.deleted` {id, form_id, reference_code}. The import undo (`pg_import_unwrite_record()`) keeps its own delete and stays quiet.
+- `pg_submitted_form_delete()` is the one delete of the screens and the API: files, rows, signatures, views, the comment thread (`data/submitted-form-delete-thread.md`); announces `form.submission.deleted`. The import undo keeps its own quiet delete.
 
 ## Why the staff screen and not custom_form.php?
 - An API caller is staff (forms scope: role < 3 or the forms right). The visitor path's CAPTCHA, spam limits, contacts, memberships and confirmation page are not staff's. The route records what Add Submitted Form records: the owner is the submitter, office-use fields can be answered, and no visitor columns are written.
@@ -19,6 +19,7 @@ module: submitted_form_writes
 - Every field the create writes, through the same `api_form_submission_answers()` on `pg_submitted_form_fields()`: there is no list of the update's own (#12583).
 - A field sent has its form_data rows written again, as Edit Submitted Form's save: `api_form_answer_rows()` (pure) gives a row per choice, one empty row for a cleared field, dates and times through `prepare_form_data_for_input()` with their own type, rich text as `html`. A multi-choice field keeps only the choices sent; an empty value clears it. The revision is taken around the write as the screen's.
 - The answers are put into a live form (`liveform('api_form_submission', $page_id)`, removed afterwards). The screen's checks read it: required fields only when `complete` (default true), dates, times, e-mail, a Title whose address name is taken, and collection fields. The first refusal is a 422 on `values`.
+- The update refuses a taken Title too, when it sends the Title or a slug (`api_form_update_address_refusal()`, #13102); before, a numbered address.
 - `api_dry_run_stop()` comes after these checks. A complete record announces `form.submitted` (the payload of `custom_form.php`, `contact_id` null). `send_notifications` sends the visitor e-mails, as the screen's switch. Answers 201.
 
 ## What does a write answer?

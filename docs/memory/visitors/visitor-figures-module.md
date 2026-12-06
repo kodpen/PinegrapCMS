@@ -15,6 +15,7 @@ module: visitor_figures
 - `pg_visitor_summary_range()`: the contiguous run of days with a totals row (`dimension = ''`) ending at the most recent one (pure `pg_visitor_summary_run()`); an island behind a gap is not used.
 - `pg_visitor_day_split()` (pure, through `pg_visitor_day_sources()`): a day is summary when it is whole in the window, inside the run and before today; everything else, and the cut part of a day, is raw. Neighbouring days of one source are one part, so a window needs at most one query per source.
 - A day is read from one source only: a summarized day whose rows the cleanup has not removed yet is not counted twice.
+- A day runs from its midnight to one second before the next calendar day's midnight (`pg_visitor_day_bounds()`), never `+1 day` from its start: where the clock springs forward at midnight a day starts at 01:00, and the old end took in the next day's first hour twice (fixed in the visitor figures bug hunt, #13633).
 - `pg_visitor_breakdown()` reads a summarized day that has visits but no row of the asked dimension from the raw rows (`pg_visitor_parts_move_days()`); the totals still come from the summary.
 
 ## How are the two lists added up?

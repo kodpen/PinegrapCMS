@@ -1,10 +1,13 @@
 ---
 name: designer-page-names
-description: Which names a visual-editor page may take: other pages, files, short links, site root entries, sitemap.xml/robots.txt, site language codes; why check_name_availability() is not used on the save path.
+description: Names a visual-editor page may not take: other pages, files, short links, site root entries, router addresses, language codes; why check_name_availability() is not used.
 ---
 
 ## Which names are taken for a designer page?
-- `pg_designer_save_page()` refuses a name another page has, and a name that something else is served at in place of the page: `pg_designer_page_name_taken_elsewhere()` (`includes/fn/designer.php`) checks files (`files.name`), short links, a file or folder in the site root (compared without case: Windows serves a folder whatever the case) and the addresses the site answers itself (`sitemap.xml`, `robots.txt`).
+- `pg_designer_save_page()` refuses a name another page has, and a name that something else is served at in place of the page: `pg_designer_page_name_taken_elsewhere()` (`includes/fn/designer.php`) checks files (`files.name`), short links, a file or folder in the site root (compared without case: Windows serves a folder whatever the case).
+- It also refuses the addresses `router.php` answers before the page lookup, through `pg_page_name_router_reserved()` (`includes/fn/core.php`), the same list Create Page and Edit Page refuse (`workflow/bug-hunt-areas-add-page.md`).
+- Those addresses: `sitemap.xml`, `robots.txt`, `mcp.php`, `mcp_compact.php`, `pages/…`, `files/…`, the `.well-known/` OAuth and `pinegrap.json` documents.
+- Until #14090 only the first two were checked, so a studio, API or MCP page named `mcp.php` or `pages/offer` saved and never opened.
 - A file, short link or root folder only blocks a name being given now (new page or rename); a page that already has the name keeps saving.
 - A short link that redirects to the page itself (its old address) does not block: the save deletes it and the page takes the name back (`platform/page-rename-redirect.md`).
 - A site language code is refused too (`pg_tr_is_reserved_name()`): a language directory (`/en/...`) would shadow the page.

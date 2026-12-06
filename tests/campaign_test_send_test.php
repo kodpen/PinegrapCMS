@@ -68,3 +68,65 @@ function test_campaign_test_panel_on_the_card()
 	pg_assert_false(strpos(pg_campaign_content_card(array('mode' => 'add')), 'send_test') !== false, 'nothing stored yet on create: no test');
 	pg_assert_false(strpos(pg_campaign_content_card(array('mode' => 'read', 'test' => array('own' => 'a@b.co', 'samples' => 0))), 'send_test') !== false, 'a sent campaign: no test');
 }
+
+function test_campaign_test_plain_text_footer()
+{
+	$campaign = array('subject' => 'Hi', 'body' => 'Hello ^^first_name^^', 'format' => 'plain_text', 'purpose' => 'commercial');
+	$fields = pg_mail_merge_contact_fields(array('first_name' => 'Ann'));
+	$body = pg_campaign_test_body($campaign, $fields, 'me@example.com', 'https://site.example');
+	pg_assert_contains('Hello Ann', $body, 'merge fields filled');
+	pg_assert_contains(lang('Update email preferences or unsubscribe') . ':', $body, 'a commercial plain text test ends as the campaign does');
+	pg_assert_contains('https://site.example/email_preferences.php?' . pg_email_preferences_query('me@example.com'), $body, 'the preferences link of the address it goes to');
+
+	$campaign['purpose'] = 'transactional';
+	pg_assert_false(strpos(pg_campaign_test_body($campaign, $fields, 'me@example.com', 'https://site.example'), 'email_preferences.php') !== false, 'no footer on a transactional one');
+
+	$html = array('subject' => 'Hi', 'body' => '<p>^^first_name^^</p><a href="x?r=<reference_code></reference_code>&id=<email_address_id></email_address_id>">v</a>', 'format' => 'html', 'purpose' => 'commercial');
+	$out = pg_campaign_test_body($html, pg_mail_merge_contact_fields(array('first_name' => '<b>')), 'me@example.com');
+	pg_assert_contains('&lt;b&gt;', $out, 'a name escaped in HTML');
+	pg_assert_false(strpos($out, '<reference_code>') !== false || strpos($out, '<email_address_id>') !== false, 'no reference code, no address id');
+}
+
+function test_campaign_test_merge_fields_as_sent()
+{
+	$contact = array('first_name' => 'Ann', 'last_name' => 'Lee', 'nickname' => '', 'salutation' => 'Dr.', 'suffix' => 'PhD');
+	$merge = pg_campaign_test_merge($contact);
+	pg_assert_same(pg_mail_merge_contact_fields($contact), $merge['fields'], 'the fields the campaign send fills');
+	pg_assert_same('Dr. Ann Lee, PhD', $merge['name'], 'the name with salutation and suffix');
+
+	$nick = pg_campaign_test_merge(array('first_name' => '', 'last_name' => '', 'nickname' => 'Annie', 'salutation' => '', 'suffix' => ''));
+	pg_assert_same('Annie', $nick['name'], 'the nickname');
+	pg_assert_same(pg_mail_merge_contact_fields(array('nickname' => 'Annie')), $nick['fields'], 'no sample names beside one\'s own nickname');
+
+	$none = pg_campaign_test_merge(null);
+	pg_assert_same(lang('Jane') . ' ' . lang('Doe'), $none['name'], 'no contact: the sample name');
+	pg_assert_same(lang('Jane'), $none['fields'][1]['data'], 'the sample first name');
+}
+
+function test_campaign_test_subject_marked_once()
+{
+	$marked = pg_campaign_test_subject('Spring sale');
+	pg_assert_same($marked, pg_campaign_test_subject($marked), 'a subject already marked is not marked again');
+	pg_assert_same($marked, pg_campaign_test_subject('  ' . $marked), 'nor with a space before it');
+}
+
+// Return in a text field presses the form's first submit button, and the
+// content card ("Take the design again", "Send a test") comes before Save:
+// the edit form starts with a hidden, nameless submit button that only
+// saves, and Return in "Test e-mail" presses "Send a test".
+function test_campaign_test_return_key_buttons()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_email_campaign.php');
+	$from = strpos($source, '<form name="form" action="edit_email_campaign.php"');
+	pg_assert_true($from !== false, 'the edit form found');
+	$card = strpos($source, 'pg_campaign_content_card($content)', $from);
+	pg_assert_true(preg_match('/<button\b[^>]*type="submit"[^>]*>/', $source, $match, PREG_OFFSET_CAPTURE, $from) === 1, 'the edit form has a submit button');
+	pg_assert_true($match[0][1] < $card, 'the first submit button stands before the content card');
+	pg_assert_false(strpos($match[0][0], 'name=') !== false, 'the first submit button has no name, so Return neither sends a test nor takes the design again');
+	pg_assert_contains('visually-hidden', $match[0][0], 'the first submit button is hidden');
+
+	$test = pg_campaign_content_card(array('mode' => 'edit', 'kind' => 'design', 'test' => array('own' => 'me@example.com', 'samples' => 0)));
+	pg_assert_contains('<script>', $test, 'the test part brings its Return script');
+	pg_assert_contains('test_addresses', substr($test, strpos($test, '<script>')), 'Return in Test e-mail is read');
+	pg_assert_contains('button[name=\\"send_test\\"]', $test, 'and presses Send a test');
+}

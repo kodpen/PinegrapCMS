@@ -93,9 +93,9 @@ $standard_pages[] = array(
                             $el('ul', 'list-unstyled small mb-4', lang('Opening Hours'), $contact_hours),
                             $heading('h3', lang('Appointments and plans'), 'h6 fw-bold mb-2'),
                             $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
-                                $link(lang('Request an Appointment'), '{{page:appointment}}', 'btn btn-sm btn-outline-primary rounded-pill'),
-                                $link(lang('Join a Health Plan'), '{{page:plan_join}}', 'btn btn-sm btn-outline-primary rounded-pill'),
-                                $link(lang('Getting Here'), '{{page:location}}', 'btn btn-sm btn-outline-primary rounded-pill'),
+                                $link(lang('Request an Appointment'), '{{page:appointment}}', 'btn btn-sm btn-outline-primary'),
+                                $link(lang('Join a Health Plan'), '{{page:plan_join}}', 'btn btn-sm btn-outline-primary'),
+                                $link(lang('Getting Here'), '{{page:location}}', 'btn btn-sm btn-outline-primary'),
                             )),
                         )),
                         $el('div', 'p-4 rounded-4 border mt-4', lang('Inbox Note'), array(
@@ -160,9 +160,9 @@ $standard_pages[] = array(
 // (?species=, the words of the pick list).
 $blog_filter_bar = function () use ($el, $link, $span, $query, $species_titles) {
     $children = array($span(lang('Pets'), 'small fw-semibold text-body-secondary me-1', lang('Label')));
-    $children[] = $link(lang('All'), '{{page:blog}}', 'btn btn-sm btn-outline-secondary rounded-pill');
+    $children[] = $link(lang('All'), '{{page:blog}}', 'btn btn-sm btn-outline-secondary');
     foreach ($species_titles as $v) {
-        $children[] = $link($v, '{{page:blog}}?' . $query(array('species' => $v)), 'btn btn-sm btn-outline-secondary rounded-pill');
+        $children[] = $link($v, '{{page:blog}}?' . $query(array('species' => $v)), 'btn btn-sm btn-outline-secondary');
     }
     return $el('nav', 'd-flex flex-wrap align-items-center gap-2 mb-4', lang('Filters'), $children);
 };
@@ -224,8 +224,8 @@ $standard_pages[] = array(
                         $el('div', 'p-4 rounded-4 border', lang('Requests Note'), array(
                             $para(lang('Appointment requests are followed on their own pages, from your account.'), 'small text-body-secondary mb-3'),
                             $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
-                                $link(lang('My Appointments'), '{{page:my_appointments}}', 'btn btn-sm btn-outline-primary rounded-pill'),
-                                $link(lang('Request an Appointment'), '{{page:appointment}}', 'btn btn-sm btn-outline-primary rounded-pill'),
+                                $link(lang('My Appointments'), '{{page:my_appointments}}', 'btn btn-sm btn-outline-primary'),
+                                $link(lang('Request an Appointment'), '{{page:appointment}}', 'btn btn-sm btn-outline-primary'),
                             )),
                         )),
                     ), '', '4'),
@@ -289,8 +289,8 @@ $standard_pages[] = array(
                             $heading('h2', lang('Still need help?'), 'pvt-display h5 mb-2'),
                             $para(lang('Want your pet seen? Ask for an appointment; for anything else, write to us from the contact page.'), 'small text-body-secondary mb-3'),
                             $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
-                                $link(lang('Request an Appointment'), '{{page:appointment}}', 'btn btn-sm btn-primary rounded-pill'),
-                                $link(lang('Write to Us'), '{{page:contact}}', 'btn btn-sm btn-outline-primary rounded-pill'),
+                                $link(lang('Request an Appointment'), '{{page:appointment}}', 'btn btn-sm btn-primary'),
+                                $link(lang('Write to Us'), '{{page:contact}}', 'btn btn-sm btn-outline-primary'),
                             )),
                         )),
                     ), '', '4'),

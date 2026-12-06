@@ -190,7 +190,7 @@ function test_office_csv_doors_offer_the_preview()
 	pg_assert_contains('pg_office_csv_choice($request)', $office, 'and reads it again the chosen way');
 
 	$actions = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
-	$door = substr($actions, strpos($actions, "case 'ws_file_office':"), 2000);
+	$door = substr($actions, strpos($actions, "case 'ws_file_office':"), 3000);
 	pg_assert_contains('pg_office_preview_kind($message[\'file_name\'])', $door, 'a channel previews a .csv');
 	pg_assert_contains('pg_office_csv_choice($request)', $door, 'and reads it again the chosen way');
 

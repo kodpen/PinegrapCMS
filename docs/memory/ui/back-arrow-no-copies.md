@@ -20,4 +20,4 @@ description: The way back to a parent or list screen is only the back arrow and 
 - An arrow that replaced a named button names where it goes: `'cancel' => array('enable' => 'true', 'url' => …, 'title' => lang('All Orders'))`. Without `title` the shell labels it "Cancel" (tooltip and `aria-label`), which stays right only on edit screens that drop changes (#4071, PR #4307). Pinned by `test_back_arrow_names_its_destination`.
 
 ## What about the views Workspace scripts draw in the page?
-- Their in-view back buttons became the page's arrow too (#3971): `back-arrow-targets.md`, "inside a Workspace view".
+- Their in-view back buttons became the page's arrow too (#3971): `workspace-view-back-arrow.md`.

@@ -117,10 +117,14 @@ if (!$_POST) {
     
     // if login region was selected for deletion
     if (($_POST['submit_delete'] ?? '') == 'Delete') {
+        // The log names the region removed, read before it goes: the name
+        // box may hold an edit that was never saved.
+        $deleted_name = (string) db_value("SELECT name FROM login_regions WHERE id = '" . $id . "'");
+
         // delete login region
         $query = "DELETE FROM login_regions WHERE id = ?";
-        $result = db_q($query, array((string) ($_POST['id'] ?? ''))) or output_error('Query failed.');
-        log_activity(lang(array('string'=>'{var:1} ({var:2}) was deleted','vars'=>array(lang('login region'), $_POST['name']) )), $_SESSION['sessionusername']);
+        $result = db_q($query, array((string) $id)) or output_error('Query failed.');
+        log_activity(lang(array('string'=>'{var:1} ({var:2}) was deleted','vars'=>array(lang('login region'), $deleted_name) )), $_SESSION['sessionusername']);
         
         $liveform->remove_form();
         $liveform_view_regions = new liveform('view_regions');

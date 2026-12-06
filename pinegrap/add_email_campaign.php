@@ -36,6 +36,7 @@ $errors = array();
 $groups = array();
 $entered_email_address = '';
 $body_kind = null;
+$start_time = array('value' => '', 'error' => '');
 
 if ($_POST) {
     validate_token_field();
@@ -74,6 +75,14 @@ if ($_POST) {
     $_POST['from_email_address'] = trim(pg_email_campaign_posted_text($_POST, 'from_email_address'));
     $_POST['reply_email_address'] = trim(pg_email_campaign_posted_text($_POST, 'reply_email_address'));
 
+    // A send time that is not one was stored as the zero date, which the
+    // campaign job reads as due at once: the schedule was lost unseen.
+    $start_time = pg_email_campaign_start_time($_POST['start_time'] ?? '');
+
+    if ($start_time['error'] !== '') {
+        $errors['start_time'] = $start_time['error'];
+    }
+
     // Pasted HTML: cleaned by the outgoing mode before anything else, so an
     // empty or refused paste stops here.
     $pasted_html = '';
@@ -84,6 +93,12 @@ if ($_POST) {
         if ($pasted_html === '') {
             $errors['html_body'] = lang('Paste the HTML of the e-mail: nothing that can be sent was left of it.');
         }
+    }
+
+    // A plain text body with nothing written mailed every recipient an empty
+    // message once the campaign was ready.
+    if (($body_kind === 'text') && (trim($_POST['body']) === '')) {
+        $errors['body'] = lang('Type the e-mail body.');
     }
 
     // A design needs a page the user may view.
@@ -168,7 +183,7 @@ if ($_POST) {
             'format'              => $_POST['format'],
             'body'                => $body,
             'page_id'             => $_POST['page_id'],
-            'start_time'          => prepare_form_data_for_input((string) ($_POST['start_time'] ?? ''), 'date and time'),
+            'start_time'          => $start_time['value'],
             'purpose'             => $_POST['purpose'],
             // Stored paused: it is looked at, tested and given its send time on
             // Edit Campaign, and goes out once its status is Ready to Send.
@@ -393,7 +408,13 @@ pg_page_shell(
                         'from_email_address' => $user['email_address'],
                         'reply_email_address' => $user['email_address'],
                     )),
-                    pg_email_campaign_schedule_card($posted ? prepare_form_data_for_input(pg_email_campaign_posted_text($_POST, 'start_time'), 'date and time') : '')
+                    // A refused send time is drawn back as it was typed.
+                    pg_email_campaign_schedule_card(
+                        $posted ? $start_time['value'] : '',
+                        false,
+                        null,
+                        ($posted && ($start_time['error'] !== '')) ? pg_email_campaign_posted_text($_POST, 'start_time') : null
+                    )
                         . pg_email_campaign_purpose_card(($posted && ($_POST['purpose'] !== null)) ? $_POST['purpose'] : 'commercial'),
                     '<button type="submit" id="create_button" name="submit_create" value="Create" class="btn my-1  btn-solid theme-success "><span class="bi bi-plus-circle me-3"></span><span class="pg-btn-label">' . lang(array('string'=>'Create') ) . '</span></button>'
                 ) . '

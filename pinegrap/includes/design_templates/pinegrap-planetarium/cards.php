@@ -154,6 +154,7 @@ $footer = function () use ($el, $para, $link, $icon, $span, $heading, $planetari
                     $list(array(
                         $link(lang('Tonight\'s Sky'), '{{page:tonight}}', $plain),
                         $link(lang('Telescope Nights'), '{{page:nights}}', $plain),
+                        $link(lang('Sky Calendar'), '{{page:calendar}}', $plain),
                         $link(lang('The Observatory'), '{{page:observatory}}', $plain),
                         $link(lang('News'), '{{page:blog}}', $plain),
                     )),

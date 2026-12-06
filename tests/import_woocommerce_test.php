@@ -190,3 +190,46 @@ function test_import_weight_pounds()
 	pg_assert_same('', pg_import_weight_pounds(0, 'kg'), 'zero');
 	pg_assert_same('', pg_import_weight_pounds(-2, 'kg'), 'negative');
 }
+
+// WooCommerce writes a virtual or downloadable variation's type as
+// "variation, virtual" (and a parent's as "variable, downloadable"): its
+// rows still come with their parent, which keeps them as variants.
+function test_import_woocommerce_virtual_variations()
+{
+	$file = PG_FUNCTIONS_DIR . '/data/temp/import_test_woo_virtual.csv';
+	file_put_contents($file, "ID,Type,SKU,Name,Published,Stock,\"Regular price\",Parent,\"Attribute 1 name\",\"Attribute 1 value(s)\"\n"
+		. "31,\"variation, downloadable, virtual\",EB-PDF,\"E-book - PDF\",1,,9.00,id:30,Format,PDF\n"
+		. "30,\"variable, downloadable\",EB,E-book,1,,,,Format,\"PDF, EPUB\"\n"
+		. "32,\"variation, virtual\",EB-EPUB,\"E-book - EPUB\",1,,8.00,EB,Format,EPUB\n");
+
+	$cursor = pg_import_woocommerce_open($file);
+	$items = array();
+
+	while (($item = pg_import_woocommerce_next($cursor)) !== null) {
+		$items[$item['source_key']] = $item;
+	}
+
+	@unlink($file);
+
+	pg_assert_same(array('woo:product:30'), array_keys($items), 'variations come inside their parent only');
+	pg_assert_same('variable', $items['woo:product:30']['data']['type'], 'parent type');
+	pg_assert_same('', $items['woo:product:30']['data']['error'], 'no error');
+	pg_assert_same(array('EB-PDF', 'EB-EPUB'), array_column($items['woo:product:30']['data']['variants'], 'sku'), 'both variants');
+	pg_assert_same('variation', pg_import_woocommerce_type('Variation, Virtual'), 'type helper');
+	pg_assert_same('simple', pg_import_woocommerce_type('simple, downloadable, virtual'), 'simple');
+	pg_assert_same('grouped', pg_import_woocommerce_type('grouped'), 'other kinds as written');
+}
+
+// A sale price counts only inside its "Date sale price starts/ends" window:
+// a sale scheduled for later is not the price yet.
+function test_import_woocommerce_sale_window()
+{
+	$row = array('regular price' => '20.00', 'sale price' => '15.00', 'date sale price starts' => '2026-12-20', 'date sale price ends' => '2026-12-31');
+
+	pg_assert_same(array('price' => 2000, 'compare_at' => null, 'refused' => ''), pg_import_woocommerce_money($row, '2026-12-04'), 'before the sale');
+	pg_assert_same(array('price' => 1500, 'compare_at' => 2000, 'refused' => ''), pg_import_woocommerce_money($row, '2026-12-20'), 'first day');
+	pg_assert_same(1500, pg_import_woocommerce_money($row, '2026-12-31')['price'], 'last day');
+	pg_assert_same(2000, pg_import_woocommerce_money($row, '2027-01-01')['price'], 'after the sale');
+	pg_assert_same(1500, pg_import_woocommerce_money(array('regular price' => '20.00', 'sale price' => '15.00'), '2026-12-04')['price'], 'no dates');
+	pg_assert_same(1500, pg_import_woocommerce_money(array('regular price' => '20', 'sale price' => '15', 'date sale price starts' => '2026-12-01 00:00:00'), '2026-12-04')['price'], 'with a time');
+}

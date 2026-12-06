@@ -28,9 +28,9 @@ module: content_review
 
 ## What does the daily sweep do?
 - `job.php` once a day (`data/temp/content_review_sweep.json`), 5 s: bounded single-table statements with NOT EXISTS (`pg_content_review_sweep_sql()`, a multi-table DELETE takes no LIMIT) delete the rows of pages and records that are gone; a `reviewed_by` whose account is gone becomes 0 (`reviewed_at` stays).
-- Then a person who is removed, disabled or may no longer edit the item: `user_id` 0 only, `reviewed_by` stays. This walk keeps its place on the primary key in the state file across runs and reaches the end of a large table.
+- Then a person who is removed, disabled or may no longer edit the item: `user_id` 0 only, `reviewed_by` stays. Only an item that counts (`pg_content_review_sweep_releases()`): a binned page keeps a role-3 person. This walk keeps its place on the primary key in the state file across runs and reaches the end of a large table.
 - Accepted edge (architect, 6410): a deleted item's row waits for the sweep (a day at most). Where the server does not keep its counter, a reused id after the highest item is deleted and the server restarts shows the old person and date; "Clear" fixes it. No delete path changes (V6), so no code for it.
 
 ## Tested?
-- `tests/content_review_test.php`: states at the day's edges and in two zones, next dates, intervals, items, persons, write checks, the sweep's statements, the hooks.
-- Run twice on MariaDB 10.11; save, refusals, Mark reviewed and the sweep run against it.
+- `tests/content_review_test.php`: states at the day's edges in two zones, next dates, items, persons, write checks, the sweep, the hooks.
+- Run twice on MariaDB 10.11; save, refusals, Mark reviewed and the sweep tried on it.

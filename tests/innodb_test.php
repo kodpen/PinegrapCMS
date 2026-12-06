@@ -635,3 +635,58 @@ function test_innodb_marker_keeps_an_earlier_aborted_table()
 	pg_assert_same(100, pg_innodb_marker_started($left, 'a'));
 	pg_assert_same(200, pg_innodb_marker_started($left, 'b'));
 }
+
+// Two conversions at once (the upgrade and the screen, or two tabs): each one
+// ends against the marker as the file holds it then, not as it was when that
+// conversion started, or the first to end wipes out the other's record and a
+// death of the other goes unnoticed (and the upgrade starts it again).
+function test_innodb_marker_finish_keeps_another_conversion()
+{
+	$file = pg_innodb_temp_marker();
+	$saved = file_exists($file) ? file_get_contents($file) : null;
+
+	try {
+		@unlink($file);
+
+		pg_innodb_marker_write(pg_innodb_marker_begin(pg_innodb_marker_read(), 'orders', 100, 1));
+		pg_innodb_marker_write(pg_innodb_marker_begin(pg_innodb_marker_read(), 'products', 110, 2));
+
+		// orders ends first; products is still copying.
+		pg_innodb_marker_finish('orders');
+
+		$left = pg_innodb_marker_read();
+		pg_assert_same(110, pg_innodb_marker_started($left, 'products'), 'the other conversion is still recorded');
+		pg_assert_same(null, pg_innodb_marker_started($left, 'orders'), 'the ended one is gone');
+
+		pg_innodb_marker_finish('products');
+		pg_assert_false(file_exists($file), 'nothing left, no file');
+
+		// A finish with no marker at all leaves none.
+		pg_innodb_marker_finish('orders');
+		pg_assert_false(file_exists($file), 'still no file');
+	} finally {
+		if ($saved !== null) {
+			file_put_contents($file, $saved);
+		} else {
+			@unlink($file);
+		}
+	}
+}
+
+// A table whose engine the server could not read (information_schema answers
+// NULL) is the "unreadable" finding of the Database Engine screen, not a
+// MyISAM table to convert: an ALTER cannot open it either. The others come
+// smallest first.
+function test_innodb_pending_leaves_an_unreadable_table_out()
+{
+	$status = array(
+		'orders' => array('engine' => 'myisam', 'rows' => 10, 'bytes' => 3000.0),
+		'page' => array('engine' => 'innodb', 'rows' => 5, 'bytes' => 100.0),
+		'broken' => array('engine' => '', 'rows' => 0, 'bytes' => 0.0),
+		'config' => array('engine' => 'myisam', 'rows' => 1, 'bytes' => 2000.0),
+		'log' => array('engine' => 'aria', 'rows' => 1, 'bytes' => 1000.0),
+	);
+
+	pg_assert_same(array('log', 'config', 'orders'), array_keys(pg_innodb_pending_from_status($status)), 'pending, smallest first');
+	pg_assert_same(array(), pg_innodb_pending_from_status(array()), 'nothing read');
+}

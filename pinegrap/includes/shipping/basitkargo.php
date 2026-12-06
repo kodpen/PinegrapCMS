@@ -288,17 +288,19 @@ function pg_label_basitkargo_http($method, $path, $token, $payload = null, $key 
 /**
  * A request to the API read into one shape. A 429 with a Retry-After of at
  * most 10 seconds is waited for and asked once more; a request with an
- * Idempotency-Key that went out without an answer is asked once more with
- * the same key.
+ * Idempotency-Key that went out without an answer, or was answered 409
+ * (still being made), is asked once more with the same key.
  *
  * @return array ok (a 2xx answer), reached, sent, status, data (the JSON
  *               answer, array), body, message (Basit Kargo's words or the
- *               transport's), retry_after, raw
+ *               transport's), retry_after, unanswered (an earlier ask went
+ *               out without an answer), raw
  */
 function pg_label_basitkargo_api($method, $path, $account, $payload = null, $key = '')
 {
     $token = (string) $account['api_token'];
     $call = pg_label_basitkargo_http($method, $path, $token, $payload, $key);
+    $unanswered = false;
     $retry_after = ($call['status'] === 429) ? pg_label_basitkargo_retry_after($call['headers'], time()) : 0;
 
     if (($call['status'] === 429) && ($retry_after <= 10)) {
@@ -306,6 +308,15 @@ function pg_label_basitkargo_api($method, $path, $account, $payload = null, $key
         $call = pg_label_basitkargo_http($method, $path, $token, $payload, $key);
         $retry_after = ($call['status'] === 429) ? pg_label_basitkargo_retry_after($call['headers'], time()) : 0;
     } elseif (($call['status'] === 0) && $call['sent'] && ($key !== '')) {
+        $unanswered = true;
+        $call = pg_label_basitkargo_http($method, $path, $token, $payload, $key);
+    }
+
+    // A 409 to a keyed request means the first one is still being made
+    // (often after a timeout): the reference asks for the same key again a
+    // few seconds later. A second 409 stays unclear.
+    if (($call['status'] === 409) && ($key !== '')) {
+        pg_label_basitkargo_sleep(5);
         $call = pg_label_basitkargo_http($method, $path, $token, $payload, $key);
     }
 
@@ -321,6 +332,7 @@ function pg_label_basitkargo_api($method, $path, $account, $payload = null, $key
         'body'        => $call['body'],
         'message'     => '',
         'retry_after' => $retry_after,
+        'unanswered'  => $unanswered,
         'raw'         => array('request' => $method . ' ' . $path, 'status' => $call['status'], 'answer' => $decoded ? $decoded : substr($call['body'], 0, 500)),
     );
 
@@ -349,7 +361,8 @@ function pg_label_basitkargo_api($method, $path, $account, $payload = null, $key
 /**
  * The failure of a request that did not succeed. A request that changes
  * something and went out without a readable answer, a server error, or an
- * order still being made (409) is unclear; a 429 is a plain refusal.
+ * order still being made (409) is unclear; a 429 is a plain refusal unless
+ * it answered the second ask after a lost answer.
  *
  * @param array $read     pg_label_basitkargo_api()
  * @param bool  $changing whether the request opens or cancels
@@ -367,9 +380,12 @@ function pg_label_basitkargo_failure($read, $changing)
         );
     }
 
+    // A 429 opened nothing, unless an earlier ask with the same key went out
+    // without an answer: that one may have opened the order.
     if ($read['status'] === 429) {
         return array(
             'success' => false,
+            'unclear' => $changing && !empty($read['unanswered']),
             'error'   => lang(array('string' => 'Basit Kargo is taking no more requests for now. Try again in {var:1} seconds.', 'vars' => array(max(1, $read['retry_after'])))),
             'log'     => array('Basit Kargo rate limit on ' . $read['raw']['request'] . '.'),
             'raw'     => $read['raw'],
@@ -395,6 +411,23 @@ function pg_label_basitkargo_number($value, $places = 2)
     $value = round(is_numeric($value) ? max(0, (float) $value) : 0, $places);
 
     return (floor($value) == $value) ? (int) $value : $value;
+}
+
+/**
+ * A phone number as Basit Kargo takes it: its order rule asks for ten
+ * digits once all but digits are taken out, so a Turkish number loses the
+ * country code or the leading zero it is often written with. A number of
+ * another shape is sent as typed, so the refusal names it. Pure.
+ *
+ * @param string $phone
+ * @return string
+ */
+function pg_label_basitkargo_phone($phone)
+{
+    $phone = trim((string) $phone);
+    $digits = preg_replace('/\D+/', '', $phone);
+
+    return (preg_match('/^(?:0090|90|0)?([2-58]\d{9})$/', $digits, $match) === 1) ? $match[1] : $phone;
 }
 
 /**
@@ -441,7 +474,7 @@ function pg_label_basitkargo_order_body($shipment, $account, $handler)
         ),
         'client'             => array_filter(array(
             'name'    => $text($recipient, 'name'),
-            'phone'   => $text($recipient, 'phone'),
+            'phone'   => pg_label_basitkargo_phone($text($recipient, 'phone')),
             'email'   => $text($recipient, 'email'),
             'city'    => $text($recipient, 'state'),
             'town'    => pg_label_recipient_district($recipient),
@@ -451,6 +484,12 @@ function pg_label_basitkargo_order_body($shipment, $account, $handler)
         'orderPaymentType'   => 'OTHER',
         'orderPaymentStatus' => 'PAID',
     );
+
+    // orderTotal is in lira: an order in another currency sends none, since
+    // its amount read as lira would mislead Basit Kargo's order-total rules.
+    if (!in_array(strtoupper($text($shipment, 'currency')), array('', 'TRY'), true)) {
+        unset($body['orderTotal']);
+    }
 
     foreach (array('address_id' => 'addressId', 'brand_id' => 'brandId') as $field => $name) {
         if ($text($account, $field) !== '') {
@@ -724,6 +763,41 @@ function pg_label_basitkargo_track($reference, $account)
 }
 
 /**
+ * A time Basit Kargo writes as unix time, 0 when none. Its answers give
+ * ISO date-times without a zone (2026-10-31T08:40:10, a fraction at
+ * times), which are Turkish time: read in the site's own zone they would
+ * be hours off. A zone the value names is kept. Pure.
+ *
+ * @param mixed $value
+ * @return int
+ */
+function pg_label_basitkargo_time($value)
+{
+    $value = is_scalar($value) ? trim((string) $value) : '';
+
+    if (preg_match('/^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2}))?(?:\.\d+)?)?\s*(Z|[+-]\d{2}:?\d{2})?$/i', $value, $match) !== 1) {
+        return 0;
+    }
+
+    $match = array_pad($match, 8, '');
+    list(, $year, $month, $day, $hour, $minute, $second, $zone) = $match;
+
+    if (!checkdate((int) $month, (int) $day, (int) $year) || ((int) $hour > 23) || ((int) $minute > 59) || ((int) $second > 59)) {
+        return 0;
+    }
+
+    $zone = ($zone === '') ? 'Europe/Istanbul' : ((strtoupper($zone) === 'Z') ? 'UTC' : $zone);
+
+    try {
+        $moment = new DateTime(sprintf('%04d-%02d-%02d %02d:%02d:%02d', $year, $month, $day, $hour, $minute, $second), new DateTimeZone($zone));
+    } catch (\Exception $exception) {
+        return 0;
+    }
+
+    return max(0, $moment->getTimestamp());
+}
+
+/**
  * An order's latest trace by its time: the reference lists them newest
  * first, but its answers are not promised in any order. A trace without a
  * readable time never wins over one with a time; of equal times the one
@@ -744,8 +818,7 @@ function pg_label_basitkargo_latest_trace($data)
             continue;
         }
 
-        $time = strtotime(pg_label_basitkargo_text($trace, 'time'));
-        $at = ($time === false) ? 0 : max(0, $time);
+        $at = pg_label_basitkargo_time(pg_label_basitkargo_text($trace, 'time'));
 
         if (!$latest || ($at > $latest_at)) {
             $latest = $trace;
@@ -775,14 +848,13 @@ function pg_label_basitkargo_track_answer($data, $id, $raw = '')
     }
 
     $latest = pg_label_basitkargo_latest_trace($data);
-    $time = strtotime(pg_label_basitkargo_text($latest, 'time'));
     $location = pg_label_basitkargo_text($latest, 'location');
 
     return array(
         'success'         => true,
         'reference'       => $id,
         'status'          => $status,
-        'status_at'       => ($time === false) ? 0 : max(0, $time),
+        'status_at'       => pg_label_basitkargo_time(pg_label_basitkargo_text($latest, 'time')),
         'tracking_number' => pg_label_basitkargo_number_of($data),
         'carrier'         => pg_label_basitkargo_carrier($data),
         'log'             => ($location !== '') ? array('Basit Kargo: ' . $location . '.') : array(),

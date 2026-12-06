@@ -222,7 +222,7 @@ function test_parasut_inbox_screen_prints_totals_and_refusal()
 	pg_assert_false(strpos($source, "['gross_total']"), 'gross_total read directly');
 	pg_assert_same(3, substr_count($source, "lang('Total before VAT')"), 'two headers and the detail');
 	pg_assert_same(3, substr_count($source, "lang('Grand total (incl. VAT)')"), 'two headers and the detail');
-	pg_assert_same(2, substr_count($source, '$total . _parasut_total_notes($totals)'), 'both lists note what was withheld');
+	pg_assert_same(2, substr_count($source, 'h($total) . _parasut_total_notes($totals, $currency)'), 'both lists note what was withheld');
 	pg_assert_same(2, substr_count($source, "lang('Withholding tax')"), 'the note and the detail');
 	pg_assert_same(2, substr_count($source, 'data-withholding-tax="'), 'both detail buttons');
 	pg_assert_true(strpos($source, "\$vkn_result['refused']") !== false, 'a refused number');
@@ -315,4 +315,108 @@ function test_parasut_inbox_description_is_escaped_once()
 	pg_assert_same(2, substr_count($source, "\$description = (string) (\$attr['description'] ?? '');"), 'both lists read it raw');
 	pg_assert_same(2, substr_count($source, 'data-desc="\' . h($description) . \'"'), 'both detail buttons escape it');
 	pg_assert_true(strpos($source, 'getElementById("modal-desc").textContent') !== false, 'shown as text');
+}
+
+/**
+ * Loads a helper function of view_parasut_inbox.php under another name and
+ * returns that name: the screen cannot be loaded, so the function is read
+ * out of its source.
+ *
+ * @param string $function
+ * @return string
+ */
+function parasut_inbox_test_screen_function($function)
+{
+	$name = 'parasut_inbox_test_fn' . $function;
+
+	if (!function_exists($name)) {
+		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_parasut_inbox.php');
+		pg_assert_same(1, preg_match('/^function ' . $function . '\(.*?^\}/ms', $source, $match), $function . ' in the screen');
+		eval(str_replace('function ' . $function . '(', 'function ' . $name . '(', $match[0]));
+	}
+
+	return $name;
+}
+
+// An invoice or bill in US dollars, euros or pounds shows its currency after
+// each amount; the lira (Paraşüt's TRL), the currency of every other amount
+// on the panel, shows none. A USD bill of 1,000 read as 1,000 lira.
+function test_parasut_inbox_amount_names_a_foreign_currency()
+{
+	$amount = parasut_inbox_test_screen_function('_parasut_amount');
+	$plain = pg_format_number(1000, 2);
+
+	pg_assert_same($plain . ' USD', $amount(1000, 'USD'));
+	pg_assert_same($plain . ' EUR', $amount(1000, 'eur'));
+	pg_assert_same($plain, $amount(1000, 'TRL'));
+	pg_assert_same($plain, $amount(1000, ''));
+	pg_assert_same($plain, $amount(1000, null));
+	pg_assert_same($plain, $amount(1000, '<b>'), 'not a currency code');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_parasut_inbox.php');
+	pg_assert_same(2, substr_count($source, "(string) (\$attr['currency'] ?? '');"), 'both lists read the currency');
+	pg_assert_same(0, substr_count($source, "pg_format_number(\$totals["), 'no amount printed without it');
+}
+
+// With Paraşüt off the screen sends the user to Settings with its sentence
+// left on the form of the page they land on (welcome.php prints the
+// "welcome" form). Left on the inbox's own form it was never shown there and
+// came back on the inbox's next visit, after Paraşüt was turned on.
+function test_parasut_inbox_off_leaves_its_message_on_the_landing_page()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_parasut_inbox.php');
+	pg_assert_same(1, preg_match('/if \(!defined\(\'ENABLE_PARASUT\'\).*?\n\}/s', $source, $match), 'the off branch');
+
+	pg_assert_true(strpos($match[0], "new liveform('welcome')") !== false, 'the landing page form');
+	pg_assert_false(strpos($match[0], '$liveform->mark_error('), 'not the inbox form');
+	pg_assert_true(strpos($match[0], "pg_settings_return_url('accounting', 'pgset-invoice')") !== false, 'still sent to Settings');
+}
+
+// Refresh reads the list the user is on again: the tab, the date filter and
+// the page stay in its address (it dropped all but the tab). The pages of
+// the list keep the filter through the same helper; an empty value is left
+// out.
+function test_parasut_inbox_refresh_keeps_the_filter_and_page()
+{
+	$url = parasut_inbox_test_screen_function('_parasut_inbox_url');
+
+	pg_assert_same('view_parasut_inbox.php?tab=incoming', $url('incoming'));
+	pg_assert_same('view_parasut_inbox.php?tab=outgoing&start_date=2026-01-01&end_date=2026-01-31&pg=3',
+		$url('outgoing', array('start_date' => '2026-01-01', 'end_date' => '2026-01-31', 'pg' => 3)));
+	pg_assert_same('view_parasut_inbox.php?tab=incoming&end_date=a%26b', $url('incoming', array('start_date' => '', 'end_date' => 'a&b')));
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_parasut_inbox.php');
+	pg_assert_same(1, preg_match("/'secondary' => array\\('label' => lang\\('Refresh'\\), 'url' => (.*)\\n/", $source, $match), 'the Refresh button');
+	pg_assert_true(strpos($match[1], '_parasut_inbox_url($tab, $list_params)') !== false, 'Refresh keeps the filter and page: ' . $match[1]);
+}
+
+// liveform::output_field() escapes the value it prints, so the number typed
+// in the VKN/TCKN box goes to it as typed: escaped first as well, a number
+// pasted with an apostrophe (asked, as its digits pass) came back in the box
+// as "1234567890&#039;".
+function test_parasut_inbox_vkn_box_value_is_escaped_once()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_parasut_inbox.php');
+
+	pg_assert_same(0, substr_count($source, "\$vkn_input_val = h("), 'escaped before output_field()');
+	pg_assert_same(1, substr_count($source, "\$vkn_input_val = (string) (\$_POST['vkn'] ?? '');"), 'the value as typed');
+	pg_assert_true(strpos($source, "'value' => \$vkn_input_val") !== false, 'given to output_field()');
+}
+
+// The Invoice No column shows the number as GİB and the ERP's driver read
+// it, the series followed by the number (erp_edoc_parasut reading of
+// invoice_series + invoice_id): "PGF2026000000001", not "PGF/2026000000001",
+// and "12" for an invoice without a series, not "/12". A record without the
+// keys shows nothing and raises no warning.
+function test_parasut_inbox_invoice_number_is_series_and_number()
+{
+	$number = parasut_inbox_test_screen_function('_parasut_invoice_no');
+
+	pg_assert_same('PGF2026000000001', $number(array('invoice_series' => 'PGF', 'invoice_id' => 2026000000001)));
+	pg_assert_same('12', $number(array('invoice_series' => null, 'invoice_id' => 12)));
+	pg_assert_same('A', $number(array('invoice_series' => 'A ', 'invoice_id' => null)));
+	pg_assert_same('', $number(array()));
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_parasut_inbox.php');
+	pg_assert_true(strpos($source, '$invoice_no  = _parasut_invoice_no($attr);') !== false, 'the outgoing list uses it');
 }

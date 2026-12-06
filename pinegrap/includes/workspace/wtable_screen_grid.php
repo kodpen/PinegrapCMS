@@ -470,6 +470,44 @@ function ws_wtable_grid_row_drawer($drawer)
 }
 
 /**
+ * The totals lines under the grid ("Sum", "Average", "Smallest",
+ * "Largest"): each line's word at the grid's left edge in the meta text
+ * style, held in view with the "#" column but not widening it, and a
+ * column's figure under it. A line with no figure in any column is not
+ * drawn. Pure.
+ *
+ * @param array $column_ids the grid's columns in order
+ * @param array $texts      column id => array(line key => the figure as
+ *                          text, '' for none); a column without totals is
+ *                          left out
+ * @param array $names      line key => its word, in the lines' order
+ * @param int   $tail       empty cells after the columns (a writer's "+"
+ *                          head and row menu)
+ * @return string HTML, '' when no line has a figure
+ */
+function ws_wtable_grid_totals_foot($column_ids, $texts, $names, $tail = 0)
+{
+    $lines = '';
+
+    foreach ($names as $key => $label) {
+        $cells = '';
+        $any = false;
+
+        foreach ($column_ids as $column_id) {
+            $text = (string) ($texts[(string) $column_id][$key] ?? '');
+            $any = $any || ($text !== '');
+            $cells .= ($text !== '') ? '<td class="text-end text-nowrap">' . h($text) . '</td>' : '<td></td>';
+        }
+
+        if ($any) {
+            $lines .= '<tr><th scope="row" class="ws-wt-total-name"><span>' . h((string) $label) . '</span></th>' . $cells . str_repeat('<td></td>', max(0, (int) $tail)) . '</tr>';
+        }
+    }
+
+    return ($lines !== '') ? '<tfoot class="ws-wt-totals">' . $lines . '</tfoot>' : '';
+}
+
+/**
  * The grid's own rules, printed on the table's screen only: the box that
  * scrolls both ways, the head row and the totals rows held at its edges,
  * the "#" column held at its start, one-line cells in their widths,
@@ -485,9 +523,33 @@ function ws_wtable_grid_style()
     .ws-wt-grid {
         overflow: auto;
         max-height: max(20rem, calc(100dvh - 16rem));
-        border: var(--pg-border-width) var(--pg-border-style) var(--pg-border-color);
-        border-radius: var(--pg-radius);
         overscroll-behavior-x: contain;
+    }
+    .ws-wt-grid:last-child {
+        border-radius: 0 0 var(--pg-radius-card) var(--pg-radius-card);
+    }
+    .ws-wt-grid tr > .ws-wt-num {
+        width: 1%;
+        padding-inline-start: 1.25rem;
+        text-align: start;
+    }
+    .ws-wt-grid tr > :last-child {
+        padding-inline-end: 1.25rem;
+    }
+    .ws-wt-totals > tr > * {
+        font-size: var(--pg-text-meta);
+        font-weight: var(--pg-weight-regular);
+        color: var(--pg-fg-3);
+    }
+    .ws-wt-total-name > span {
+        position: absolute;
+        inset-block: 0;
+        inset-inline-start: 0;
+        display: flex;
+        align-items: center;
+        padding-inline: 1.25rem .5rem;
+        white-space: nowrap;
+        background-color: inherit;
     }
     .ws-wt-grid > .table {
         margin: 0;

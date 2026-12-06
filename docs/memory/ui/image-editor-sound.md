@@ -21,7 +21,7 @@ module: image_editor
 
 ## What do the rows and the panel do?
 - A `.pgie-tracks` of its own under the tracks (`Editor.motionDocks`, bundled after the tracks); on a phone only with a video, folded into one line in the sheet (`image-editor-phone-rows.md`). Its own ruler when the tracks count one scene or there are none. A bar holds the cut part's waveform (`M.soundPeaks()` of channel 0), the volume's line with the fades, the name. Drag the middle: start; the ends: trim (`M.soundEdit()`, 0.1 s steps, Shift 0.01 s, 0.1 s stays); one change on release.
-- A picked sound (`soundSel`) gives the Animate panel the title Sound and: start, from and to in the file, volume and mute, fade in and fade out, Split at the playhead (`M.soundSplit()`), Duplicate (after it), Delete; Remove in the header and Delete or Backspace delete it; picking a layer, a press on the stage or Escape leave it. Sliders instead of the time fields of screen 37.
+- A picked sound (`soundSel`) gives the Animate panel the title Sound and: start, from and to in the file, volume and mute, fade in and fade out, Split at the playhead (`M.soundSplit()`), Duplicate (after it), both off at 20 sounds (#13341), Delete; Remove in the header and Delete or Backspace delete it; picking a layer, a press on the stage or Escape leave it. Sliders instead of the time fields of screen 37.
 
 ## Where is it tested?
 - `tests/image_editor_sound_test.php`: the clean list and addresses, a new sound, the gain and the plan, a drag, a split, the peaks and types, the files listing.

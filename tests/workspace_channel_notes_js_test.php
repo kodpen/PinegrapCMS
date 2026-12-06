@@ -283,8 +283,7 @@ function test_workspace_channel_notes_js_hooks()
 	pg_assert_true(in_array('assets/js/workspace_channel_notes.js', $output, true), 'the script is in the workspace bundle (pg_js_bundles())');
 	pg_assert_true(array_search('assets/js/workspace_channel_notes.js', $output, true) < array_search('assets/js/workspace.js', $output, true), 'and printed before workspace.js');
 	pg_assert_contains('window.PGWsChannelNotes.card(window.PGWsKit, card, Object.assign(self.noteHooks(), {', $workspace, 'noteCardNode() draws the card through the script');
-	pg_assert_contains("label: t('cn_write')", $workspace, 'the attach menu offers Write a note');
-	pg_assert_contains('!self.isThread && !self.era && !!self.channel && !!self.channel.can_post', $workspace, 'only to who may post in the channel, not in a thread');
+	pg_assert_contains('!self.isThread && !self.era && !!self.channel && !!self.channel.can_post', $workspace, 'the note window only to who may post in the channel, not in a thread');
 	pg_assert_contains("versions: 1 }", $script, 'the Versions drawer reads the list the notes screen reads');
 	pg_assert_contains("'ws_note_channel_write'", $script, 'Send writes the note and its card in one move');
 	pg_assert_contains("'drawer drawer-end ws-cn-versions'", $script, 'Versions is a drawer from the end');
@@ -415,4 +414,83 @@ console.log(JSON.stringify({ touch: titleTouchClass(true), mouse: titleTouchClas
 	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
 
 	pg_assert_true(preg_match('/@media \(pointer: coarse\) \{[^}]*\.pg-input\.ws-tip-touch[^{]*\{\s*font-size: var\(--pg-text-field-touch\);/s', $css) === 1, 'the touch class is 16px on a touch screen');
+}
+
+// The note window's foot: the empty field refused first, the arrow's two
+// lines with the tick on the choice, Insert's Document opening the window.
+function test_workspace_channel_notes_js_send_as_word()
+{
+	$empty = workspace_channel_notes_js_test_function('emptyField');
+	$choices = workspace_channel_notes_js_test_function('sendChoices');
+	$script = workspace_channel_notes_js_test_source();
+	$workspace = workspace_channel_notes_js_test_source('assets/js/workspace.js');
+	$notes = workspace_channel_notes_js_test_source('includes/workspace/notes.php');
+
+	pg_assert_true($empty !== '' && $choices !== '', 'emptyField() and sendChoices() are in the card\'s script');
+	pg_assert_contains("'ws_note_channel_word' : 'ws_note_channel_write'", $script, 'the main part sends the chosen action');
+	pg_assert_contains("var choice = 'note';", $script, 'the window opens on Save as a note every time');
+	pg_assert_contains("kit.el('span', 'pg-button-split')", $script, 'the foot\'s main button is the look\'s split button');
+	pg_assert_contains("label: t('cn_document'), action: function () {\n                        window.PGWsChannelNotes.write(", $workspace, 'Insert\'s Document opens the note window');
+	pg_assert_true(strpos($workspace, "label: t('cn_document')") > strpos($workspace, "label: t('insert_table')"), 'right after Table');
+	pg_assert_contains('noteHere ? { icon: \'bi-journal-plus\', label: t(\'cn_document\')', $workspace, 'where Write a note is offered');
+	pg_assert_true(strpos($workspace, "label: t('cn_write')") === false, 'the paperclip no longer offers Write a note: Insert\'s Document does');
+
+	foreach (array('cn_document', 'cn_save_note', 'cn_send_word', 'cn_send_choices', 'cn_title_needed', 'cn_text_needed') as $key) {
+		pg_assert_contains("'" . $key . "'", $notes, 'the string ' . $key . ' is sent to the screen');
+	}
+
+	$result = workspace_channel_notes_js_test_node($empty . $choices . '
+console.log(JSON.stringify({
+	noTitle: emptyField("  ", "text"),
+	noText: emptyField("Plan", " \n "),
+	both: emptyField("", ""),
+	fine: emptyField("Plan", "text"),
+	note: sendChoices("note"),
+	word: sendChoices("word")
+}));');
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_same('title', $result['noTitle'], 'an empty title is refused under the title');
+	pg_assert_same('body', $result['noText'], 'an empty text under the text');
+	pg_assert_same('title', $result['both'], 'the title first when both are empty');
+	pg_assert_same('', $result['fine'], 'a title and a text go');
+	pg_assert_same(array('note', 'word'), array_column($result['note'], 'key'), 'the arrow\'s lines: Save as a note, then Send as Word');
+	pg_assert_same(array(true, false), array_column($result['note'], 'checked'), 'Save as a note ticked when chosen');
+	pg_assert_same(array(false, true), array_column($result['word'], 'checked'), 'Send as Word ticked once picked');
+}
+
+// The card's menu: Send as Word for who may post, Download as Word for any
+// reader, both after Edit; each line busy while its file is made.
+function test_workspace_channel_notes_js_card_word_lines()
+{
+	$may = workspace_channel_notes_js_test_function('mayEdit');
+	$items = workspace_channel_notes_js_test_function('menuItems');
+	$script = workspace_channel_notes_js_test_source();
+	$workspace = workspace_channel_notes_js_test_source('assets/js/workspace.js');
+
+	$result = workspace_channel_notes_js_test_node($may . $items . '
+console.log(JSON.stringify({
+	poster: menuItems({ access: "edit", channel_id: 3 }, { send: true, download: true }),
+	reader: menuItems({ access: "view", channel_id: 3 }, { send: false, download: true }),
+	none: menuItems({ access: "view", channel_id: 3 })
+}));');
+
+	pg_assert_contains("send_word: { icon: 'bi-file-earmark-word', label: kit.t('cn_send_word'), wait: true", $script, 'Send as Word is busy while the file is made');
+	pg_assert_contains("download_word: { icon: 'bi-download', label: kit.t('notes_export_docx'), wait: true", $script, 'so is Download as Word');
+	pg_assert_contains("kit.api('ws_note_card_word', { channel_id: hooks.channelId, note_id: card.id })", $script, 'Send as Word posts through its action');
+	pg_assert_contains("canPost: !!self.channel && !!self.channel.can_post && !self.era", $workspace, 'who may post here, not in an earlier era');
+	pg_assert_contains('window.PGWsChannelNotes.downloadWord(window.PGWsKit, CFG.urls.notes_export, note.id, done)', $workspace, 'My notes downloads through the same function');
+	pg_assert_true(substr_count($workspace . $script, "'&docx=1'") === 1, 'one fetch of the Word file');
+	pg_assert_true(strpos($script, "var more = kit.el('div'") === false, 'the fold row does not take the menu button\'s name, so the menu opens under its button');
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_same(array('read', 'edit', 'send_word', 'download_word', 'versions', 'open'), $result['poster'], 'Send as Word after Edit, then Download as Word');
+	pg_assert_same(array('read', 'download_word', 'versions', 'open'), $result['reader'], 'a reader who may not post downloads it');
+	pg_assert_same(array('read', 'versions', 'open'), $result['none'], 'without the Word lines the menu is as before');
 }

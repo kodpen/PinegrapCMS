@@ -68,6 +68,34 @@ function test_cloudflare_image_vary_plan()
 	pg_assert_same('failed', pg_cloudflare_image_vary_plan($bad)['do'], 'an id that is not hex');
 }
 
+function test_cloudflare_image_vary_plan_bypass_is_not_in_place()
+{
+	// A rule switched to "Bypass cache" on Cloudflare keeps no copy at all:
+	// it is not in place and the card offers to write it again.
+	$ours = pg_cloudflare_image_vary_rule();
+	$ours['id'] = str_repeat('c', 32);
+	$ours['action_parameters']['cache'] = false;
+	pg_assert_false(pg_cloudflare_image_vary_rule_current($ours), 'bypass is not current');
+	pg_assert_same('update', pg_cloudflare_image_vary_plan(cloudflare_image_vary_ruleset(array($ours)))['do'], 'bypass gets written again');
+}
+
+function test_cloudflare_image_vary_plan_finds_a_hand_written_rule()
+{
+	// The card's "Add the rule by hand" steps make a rule the dashboard
+	// gives its own ref: it is in place, and writing ours beside it would
+	// put the same rule in the zone twice.
+	$hand = pg_cloudflare_image_vary_rule();
+	$hand['id'] = str_repeat('d', 32);
+	$hand['ref'] = str_repeat('d', 32);
+	$hand['description'] = 'WebP';
+	pg_assert_same('none', pg_cloudflare_image_vary_plan(cloudflare_image_vary_ruleset(array($hand)))['do'], 'hand-written rule');
+
+	// A hand rule that does something else is not ours to count.
+	$other = $hand;
+	$other['action_parameters']['vary']['headers']['accept']['action'] = 'passthrough';
+	pg_assert_same('add', pg_cloudflare_image_vary_plan(cloudflare_image_vary_ruleset(array($other)))['do'], 'a different rule');
+}
+
 function test_cloudflare_header_value()
 {
 	$block = "HTTP/1.1 100 Continue\r\n\r\nHTTP/2 200\r\ncontent-type: image/webp\r\nCF-Ray: 8c1f-IST\r\nVary: Accept\r\n";
@@ -120,6 +148,9 @@ function test_image_vary_answer_hit()
 	pg_assert_false(pg_image_vary_answer_hit("HTTP/1.1 200 OK\r\nAge: soon\r\n"), 'an Age that is no number');
 	pg_assert_false(pg_image_vary_answer_hit("HTTP/1.1 200 OK\r\nAge: 3\r\n\r\nHTTP/1.1 200 OK\r\ncf-cache-status: MISS\r\n"), 'only the last answer counts');
 	pg_assert_false(pg_image_vary_answer_hit(''), 'nothing');
+	// Varnish adds Age: 0 to every miss and pass: no proof of a kept copy.
+	pg_assert_false(pg_image_vary_answer_hit("HTTP/1.1 200 OK\r\nVia: 1.1 varnish (Varnish/7.4)\r\nX-Varnish: 32770\r\nAge: 0\r\n"), 'Varnish miss or pass');
+	pg_assert_true(pg_image_vary_answer_hit("HTTP/1.1 200 OK\r\nVia: 1.1 varnish (Varnish/7.4)\r\nX-Varnish: 32773 32771\r\nAge: 0\r\n"), 'Varnish hit in the same second');
 }
 
 // The private address asked with WebP, then without: a second WebP means the

@@ -170,16 +170,16 @@ function test_sms_codes_signin_sent()
 	$saved = isset($_SESSION) ? $_SESSION : null;
 	$_SESSION = array('software' => array());
 
-	pg_assert_false(pg_sms_signin_sent(5), 'none');
+	pg_assert_false(pg_sms_signin_sent(5, '905321234567'), 'none');
 	pg_sms_code_keep($_SESSION['software']['sms_code']['signin'], 'signin', 'user:5', '905321234567', '123456', time());
-	pg_assert_true(pg_sms_signin_sent(5));
-	pg_assert_false(pg_sms_signin_sent(6), 'another account');
+	pg_assert_true(pg_sms_signin_sent(5, '905321234567'));
+	pg_assert_false(pg_sms_signin_sent(6, '905321234567'), 'another account');
 	pg_assert_same('code_expired', pg_sms_code_verify('cod', 'user:5', '0532 123 45 67', '123456'), 'another purpose');
 	pg_assert_same('', pg_sms_code_verify('signin', 'user:5', '0532 123 45 67', '123456'));
-	pg_assert_false(pg_sms_signin_sent(5), 'used');
+	pg_assert_false(pg_sms_signin_sent(5, '905321234567'), 'used');
 
 	pg_sms_code_keep($_SESSION['software']['sms_code']['signin'], 'signin', 'user:5', '905321234567', '123456', time() - pg_sms_code_lifetime() - 1);
-	pg_assert_false(pg_sms_signin_sent(5), 'too old');
+	pg_assert_false(pg_sms_signin_sent(5, '905321234567'), 'too old');
 
 	$_SESSION = $saved;
 }
@@ -195,4 +195,35 @@ function test_sms_codes_queued_with_plus()
 
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/sms_codes.php');
 	pg_assert_contains('pg_sms_enqueue(pg_sms_dial($number), ', $source);
+}
+
+// A right cash-on-delivery code is not used up by a submit that the offer
+// check or the stock hold sends back: the code is checked after the offers
+// are asked again, and given back when the units cannot be held.
+function test_sms_codes_cod_checked_after_the_order_checks()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/submit_order.php');
+	$verify = strpos($source, "pg_sms_code_verify('cod'");
+	$offers = strpos($source, 'pg_order_offer_use_check(');
+	$hold = strpos($source, 'pg_stock_hold_place(');
+	pg_assert_true(($verify !== false) && ($offers !== false) && ($hold !== false), 'the three checks are there');
+	pg_assert_true($verify > $offers, 'the code is checked after the offers');
+
+	$hold_failed = substr($source, $hold, (int) strpos($source, 'exit();', $hold) - $hold);
+	pg_assert_contains("\$_SESSION['software']['sms_code']['cod'] = \$sms_code_kept;", $hold_failed, 'a units refusal gives the code back');
+}
+
+// A code sent to the account's earlier mobile number is no longer shown as
+// sent once the contact's number changed: it can only read as expired.
+function test_sms_codes_signin_sent_to_the_number()
+{
+	$saved = isset($_SESSION) ? $_SESSION : null;
+	$_SESSION = array('software' => array());
+
+	pg_sms_code_keep($_SESSION['software']['sms_code']['signin'], 'signin', 'user:5', '905321234567', '123456', time());
+	pg_assert_true(pg_sms_signin_sent(5, '905321234567'));
+	pg_assert_false(pg_sms_signin_sent(5, '905339999999'), 'the number changed since');
+	pg_assert_same('code_expired', pg_sms_code_verify('signin', 'user:5', '0533 999 99 99', '123456'), 'and the code reads as expired');
+
+	$_SESSION = $saved;
 }

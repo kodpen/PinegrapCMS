@@ -103,6 +103,9 @@ if (($form->get('password_hint') != '') && ($form->get('new_password') != '')) {
 
 // if an error exists, then send user back to previous screen
 if ($form->check_form_errors()) {
+    // The classic screen would print the password back into the page.
+    pg_password_fields_clear($form, array('new_password'));
+
     // The legacy page reads the token from its own address, so it goes back
     // with it; without it the visitor met "the token is missing" instead of
     // the reason the password was refused.
@@ -122,7 +125,17 @@ db(
         token = NULL,
         token_timestamp = '0'
         " . pg_password_changed_sql() . "
-    WHERE user_id = '" . e($user['id']) . "'");
+    WHERE user_id = '" . e($user['id']) . "' AND token = '" . e($token_hash) . "'");
+
+// The write names the token it spends: of two posts of one link sent
+// together, both pass the read above, and only the first one changes the
+// row. The other answers as the used link it is.
+if (mysqli_affected_rows(db::$con) < 1) {
+
+    log_activity(pg_log_lang(array('string' => 'Set Password: invalid token')));
+
+    output_error(lang(array('string' => 'Sorry, the token is not valid, so we can\'t allow you to set a password. The token might be old, so please <a href="{var:1}">request a new email</a>.', 'vars' => array(h(pg_sign_in_screen_url('forgot password', 'forgot_password.php'))))));
+}
 
 // Setting a password (via the reset link) invalidates every remembered session
 // for this account; a fresh token is minted below for the browser doing it.

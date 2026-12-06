@@ -61,6 +61,26 @@ function pg_grev_static_tokens($place)
     );
 }
 
+/**
+ * Escape a token map once (pg_sw_escape_token_values()), then every caret
+ * as &#94;: Google's text often holds "^^", and two such pairs would let the
+ * sweep of unanswered ^^tokens^^ remove the words between them, or spell a
+ * token a later fill answers.
+ *
+ * @param array $values token => raw value
+ * @return array
+ */
+function pg_grev_escape_tokens($values)
+{
+    $out = array();
+
+    foreach (pg_sw_escape_token_values($values) as $key => $value) {
+        $out[$key] = str_replace('^', '&#94;', (string) $value);
+    }
+
+    return $out;
+}
+
 // Render a 'google_reviews' system widget.
 //
 // loop_area: one row per review (pg_grev_rows()). Row tokens:
@@ -110,13 +130,13 @@ function _render_system_widget_google_reviews($tree_json, $widget_id, $cfg = arr
             ));
             $html = '';
             foreach ($t['children'] as $child) $html .= _render_tree_node($child, 0, 0);
-            $html = pg_sw_sweep_tokens(_pg_sw_fill_tokens(trim($html), pg_sw_escape_token_values($row)));
+            $html = pg_sw_sweep_tokens(_pg_sw_fill_tokens(trim($html), pg_grev_escape_tokens($row)));
             $loop_rendered .= pg_sw_uniquify_loop_row_ids($html, $widget_id, $i + 1, $again);
         }
     }
 
     $static = trim(_render_tree_node($split['static_tree'], 0, 0));
-    $tokens = pg_sw_escape_token_values(pg_grev_static_tokens($place) + array(
+    $tokens = pg_grev_escape_tokens(pg_grev_static_tokens($place) + array(
         '__review_total'       => (string)count($rows),
     ));
     $static = pg_sw_uniquify_row_ids(pg_sw_sweep_tokens(_pg_sw_fill_tokens($static, $tokens)), $widget_id, 1000 + $placed);

@@ -9,7 +9,7 @@ module: mail_sending_rows
 - Built from `pg_settings_fold()` (`settings-fold-rows.md`); the lines are `includes/fn/mail_sending_rows.php`. Order `pg_mail_sending_fold_order()`: leaves, domain, campaign, test (row ids `pg-fold-mail-<key>`); the MailChimp row went to Connections in EM6.
 
 ## What does How e-mail leaves say?
-- A value row a kind of mail (Design examples' Value rows): "System e-mail" and "Campaigns", each one sentence of what happens today (`pg_mail_way_read()` → `pg_mail_way_now()`), in `email()`'s order: the account chosen for the kind, the sending service switched on, the kind's own server, PHP mail(), else "Cannot leave". Campaigns may follow system e-mail (`core/mail-campaign-way.md`).
+- A value row a kind of mail: "System e-mail" and "Campaigns", each one sentence of what happens today (`pg_mail_way_read()` → `pg_mail_way_now()`), in `email()`'s order: the account chosen for the kind, the sending service switched on, the kind's own server, PHP mail(), else "Cannot leave". Campaigns may follow system e-mail (`core/mail-campaign-way.md`).
 - The head: "System e-mail through X · campaigns the same way" (or "· campaigns through Y"); pill Ready, Not set up (no `pg_mail_settings_ready()`, as the tab's pill), Password missing, Sign-in needed (an account to connect again).
 - System e-mail's Change opens the drawer `pgset-mail-way`; Campaigns' Change opens `pgset-mail-campaign-way` (EM3).
 
@@ -22,7 +22,7 @@ module: mail_sending_rows
 - It starts on the account's provider, else the service switched on (even incomplete, with its warning), else the server (`pg_mail_way_chosen()`).
 
 ## What does a choice save?
-- `pg_mail_way_post()` before anything else: an account way keeps the service as it is (campaigns without an account may use it) and needs an account of its provider; a sending service clears the account; the mail server clears the account and switches the service off, as a service would take system e-mail before the server. So choosing the server can change how campaigns leave; the Campaigns sentence says so after the save.
+- `pg_mail_way_post()` first: an account way needs an account of its provider and keeps only a service that sends (`pg_mail_way_kept_service()`, PR #13888), for campaigns without an account; a sending service clears the account; the mail server clears the account and switches the service off, as a service would take system e-mail before the server. So choosing the server can change how campaigns leave; the Campaigns sentence says so after the save.
 
 ## What do the other rows say?
 - Sending domain: "domain · DMARC to check" with "n to check" amber, Good, or Could not check. Campaign mail: "Scheduled sending on · at most n a run" / off. None asks for attention, so How e-mail leaves opens first.

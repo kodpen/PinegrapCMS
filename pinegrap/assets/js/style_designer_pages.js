@@ -11,6 +11,11 @@
  * designer/tab_layout). The list's last row, "New collection with pages",
  * turns the window to the part 'collection'. On a phone the window is a
  * sheet from the bottom.
+ * Its second tab, "Content", lists the records of each collection whose
+ * record page is a page of the design (designer/content_records, read
+ * through the host); a row opens that page in the Preview with the record
+ * chosen and "Edit content here" on. A group's "New post" turns the window
+ * to the part 'newrecord'. The tab is remembered per browser.
  * Not needed to open a page: the core runs this file the first time the
  * window is asked for (_sdPartLoad(), pg_designer_parts()) and hands it the
  * pages through a host (_pgPagesHost()).
@@ -33,7 +38,13 @@ StyleDesigner.definePart('pages', function (K) {
     // win: the window element; rows: the rows drawn, in order; active: the
     // index of the row the keys act on; more: groups listed whole; folded:
     // groups closed with their head.
-    var state = { host: null, win: null, filter: 'all', q: '', rows: [], active: 0, more: {}, folded: {}, renaming: '', dragKey: '' };
+    var state = { host: null, win: null, filter: 'all', q: '', rows: [], active: 0, more: {}, folded: {}, renaming: '', dragKey: '', tab: 'pages' };
+    // The "Content" tab: data, the read's answer ({groups, without, q});
+    // busy, a read on its way; failed, the last read failed; ask, the
+    // number of the latest read, so an older answer is dropped; timer, the
+    // search's pause.
+    var content = { data: null, busy: false, failed: false, ask: 0, timer: 0 };
+    var TAB_KEY = 'pg_sd_pw_tab';
 
     // Folds a text for matching, one letter for one: lower case, the
     // Turkish dotted and dotless i alike, the letters with a mark as the
@@ -130,6 +141,32 @@ StyleDesigner.definePart('pages', function (K) {
         return (row.group || '') === sectionId ? null : sectionId;
     }
 
+    // The tab kept for this browser: 'pages' or 'content'.
+    function _pwTabRead() {
+        try { return localStorage.getItem(TAB_KEY) === 'content' ? 'content' : 'pages'; } catch (e) { return 'pages'; }
+    }
+    function _pwTabKeep(tab) {
+        try { if (tab === 'content') localStorage.setItem(TAB_KEY, tab); else localStorage.removeItem(TAB_KEY); } catch (e) { /* storage off */ }
+    }
+
+    // A group's head line: the form's name, " · " and its count, "posts"
+    // for the blog and "records" for the others.
+    function _pwGroupLine(g) {
+        var n = parseInt(g.count, 10) || 0;
+        var count = g.blog ? (n === 1 ? _sdT('1 post') : _sdT('{n} posts').replace('{n}', n))
+                           : (n === 1 ? _sdT('1 record') : _sdT('{n} records').replace('{n}', n));
+        return String(g.name || '') + ' · ' + count;
+    }
+
+    // Rows of a group read again from an offset ("N more"), put after the
+    // ones it has: a row it already lists is not listed twice.
+    function _pwMergeRows(group, add) {
+        var seen = {}, rows = (group.rows || []).slice();
+        rows.forEach(function (r) { seen[r.id] = true; });
+        (add.rows || []).forEach(function (r) { if (!seen[r.id]) { seen[r.id] = true; rows.push(r); } });
+        return { rows: rows, more: Math.max(0, (parseInt(add.count, 10) || 0) - rows.length) };
+    }
+
     // ── Drawing ──
     function _pwFilterLabel(f) {
         return f === 'changed' ? _sdT('Changed') : f === 'draft' ? _sdT('Draft') : f === 'recent' ? _sdT('Recently opened') : _sdT('All');
@@ -160,6 +197,18 @@ StyleDesigner.definePart('pages', function (K) {
     function _pwDraw() {
         var h = state.host, win = state.win;
         if (!h || !win) return;
+        win.classList.toggle('sd-pw-content', state.tab === 'content');
+        [].forEach.call(win.querySelectorAll('.sd-pw-tab'), function (b) {
+            var on = b.getAttribute('data-tab') === state.tab;
+            b.classList.toggle('active', on);
+            b.setAttribute('aria-selected', on ? 'true' : 'false');
+            b.tabIndex = on ? 0 : -1;
+        });
+        var input = win.querySelector('.sd-pw-search');
+        var ph = state.tab === 'content' ? _sdT('Search titles and addresses…') : _sdT('Type a name or an address…');
+        input.placeholder = ph;
+        input.setAttribute('aria-label', ph);
+        if (state.tab === 'content') { _pwContentDraw(); return; }
         var rows = h.pages();
         var res = _pwList(rows, h.groups(), h.recent(), { filter: state.filter, q: state.q });
         var narrow = !!(state.q.trim() || state.filter !== 'all');
@@ -212,6 +261,105 @@ StyleDesigner.definePart('pages', function (K) {
         _pwActive(state.active, false);
     }
 
+    // The "Content" tab: a group per collection, its head with the count
+    // and "New post" (the part 'newrecord', _pwNewOpen()), its
+    // rows, "N more"; the collections without a record page named under
+    // the groups.
+    function _pwContentDraw() {
+        var h = state.host, win = state.win, d = content.data;
+        var html = '', drawn = [];
+        if (!d) {
+            html = '<div class="sd-pw-empty">' + esc(content.failed ? _sdT('The records could not be loaded.') : _sdT('Loading…')) + '</div>';
+        } else {
+            var shown = {};
+            d.groups.forEach(function (g, gi) {
+                if (shown[g.page_id + ':' + g.sid] === undefined) shown[g.page_id + ':' + g.sid] = h.shownRecord(g.page_id, g.sid);
+                var open = shown[g.page_id + ':' + g.sid];
+                html += '<div class="sd-pw-group sd-pw-cgroup" data-form="' + g.form_page_id + '">' +
+                        '<div class="sd-pw-chead"><span class="sd-pw-chead-name">' + esc(_pwGroupLine(g)) + '</span>' +
+                        '<button type="button" class="sd-pw-cnew' + (gi === 0 ? ' sd-pw-cnew-primary' : '') + '" data-new="' + g.form_page_id + '">' +
+                        '<span class="bi bi-plus-lg" aria-hidden="true"></span>' + esc(g.blog ? _sdT('New post') : _sdT('New record')) + '</button></div>';
+                g.rows.forEach(function (r) {
+                    var i = drawn.length;
+                    drawn.push({ key: '', crow: true, group: g, row: r });
+                    html += '<div class="sd-pw-row sd-pw-crow' + (r.id === open ? ' sd-pw-current' : '') + '" role="option" id="sd-pw-row-' + i + '" data-i="' + i + '">' +
+                            '<span class="sd-pw-ctext"><span class="sd-pw-name">' + esc(r.title) + '</span>' +
+                            (r.address || r.id === open ? '<span class="sd-pw-addr">' + (r.address ? '/' + esc(r.address) : '') + (r.id === open ? (r.address ? ' · ' : '') + esc(_sdT('open')) : '') + '</span>' : '') + '</span>' +
+                            '<span class="sd-pw-state">' + (r.live ? '' : '<span class="sd-tab-draft-badge">' + esc(_sdT('Draft')) + '</span>') +
+                            '<kbd class="sd-pw-enter" aria-hidden="true">Enter</kbd></span></div>';
+                });
+                if (g.more > 0) {
+                    html += '<button type="button" class="sd-pw-rest" data-cmore="' + g.form_page_id + '"><span class="bi bi-three-dots" aria-hidden="true"></span>' +
+                            esc(_sdT('{n} more').replace('{n}', g.more)) + '</button>';
+                }
+                html += '</div>';
+            });
+            if (!d.groups.length) {
+                html += '<div class="sd-pw-empty">' + esc(d.q ? _sdT('No record matches.') : (d.without ? _sdT('No collection you may edit has a record page in this design.') : _sdT('There is no collection with a record page in this design.'))) + '</div>';
+            }
+            if (d.without) {
+                html += '<div class="sd-pw-cwithout">' + esc(d.without === 1 ? _sdT('1 collection has no record page in this design and is not listed.')
+                                                                             : _sdT('{n} collections have no record page in this design and are not listed.').replace('{n}', d.without)) + '</div>';
+            }
+        }
+        if (h.canAdd()) {
+            html += '<div class="sd-pw-row sd-pw-newcoll" role="option" id="sd-pw-row-' + drawn.length + '" data-i="' + drawn.length + '">' +
+                    '<span class="bi bi-collection sd-pw-icon" aria-hidden="true"></span><span class="sd-pw-name">' + esc(_sdT('New collection with pages')) + '</span></div>';
+            drawn.push({ key: '', newColl: true });
+        }
+        win.querySelector('.sd-pw-list').innerHTML = html;
+        state.rows = drawn;
+        if (state.active >= drawn.length) state.active = Math.max(0, drawn.length - 1);
+        _pwActive(state.active, false);
+    }
+
+    // The tab's read: every group, or with `form` the rows after those a
+    // group lists. An answer that a later read overtook is dropped.
+    function _pwContentLoad(form) {
+        var h = state.host, ask = ++content.ask;
+        var body = { q: state.q.trim() };
+        var g = null;
+        if (form) {
+            g = (content.data ? content.data.groups : []).filter(function (x) { return x.form_page_id === form; })[0];
+            if (!g) return;
+            body.form = form;
+            body.offset = g.rows.length;
+        }
+        content.busy = true;
+        h.content(body).then(function (res) {
+            if (ask !== content.ask) return;
+            content.busy = false;
+            var c = (res && res.status === 'success') ? res.content : null;
+            if (!c || c.status !== 'ok') { content.failed = true; if (!form) content.data = null; _pwDraw(); return; }
+            content.failed = false;
+            if (form) {
+                var add = c.groups[0];
+                if (add) { var m = _pwMergeRows(g, add); g.rows = m.rows; g.more = m.more; g.count = add.count; }
+            } else {
+                content.data = c;
+            }
+            if (state.win && state.tab === 'content') _pwDraw();
+        }, function () {
+            if (ask !== content.ask) return;
+            content.busy = false;
+            content.failed = true;
+            if (!form) content.data = null;
+            if (state.win && state.tab === 'content') _pwDraw();
+        });
+    }
+
+    // Turns the window to a tab; the tab is kept for this browser.
+    function _pwTab(tab) {
+        if (tab !== 'content') tab = 'pages';
+        if (state.tab === tab) return;
+        state.tab = tab;
+        state.active = 0;
+        _pwTabKeep(tab);
+        _pwMenuClose();
+        if (tab === 'content' && (!content.data || content.data.q !== state.q.trim())) _pwContentLoad(0);
+        _pwDraw();
+    }
+
     // Marks the active row for the keys and the screen reader, and scrolls
     // it into view.
     function _pwActive(i, scroll) {
@@ -233,6 +381,10 @@ StyleDesigner.definePart('pages', function (K) {
         if (r && r.newColl) { _pwCollOpen(); return; }
         if (!r || r.locked) return;
         var h = state.host;
+        if (r.crow) {
+            if (h.openRecord(r.group.page_id, r.group.sid, r.row.id, r.row.title) !== false) close();
+            return;
+        }
         close();
         h.open(r.key);
     }
@@ -241,7 +393,7 @@ StyleDesigner.definePart('pages', function (K) {
     // Escape keeps the name.
     function _pwRename(i) {
         var r = state.rows[i], h = state.host;
-        if (!r || r.locked || r.newColl || !h.canRename()) return;
+        if (!r || r.locked || r.newColl || r.crow || !h.canRename()) return;
         var el = state.win.querySelector('#sd-pw-row-' + i + ' .sd-pw-name');
         if (!el || el.querySelector('input')) return;
         var inp = document.createElement('input');
@@ -364,6 +516,10 @@ StyleDesigner.definePart('pages', function (K) {
                 (h.canAdd() ? '<button type="button" class="sd-pw-add"><span class="bi bi-plus-lg" aria-hidden="true"></span>' + esc(_sdT('Add Page')) + '</button>' : '') +
                 '<button type="button" class="sd-pw-close" title="' + esc(_sdT('Close')) + '" aria-label="' + esc(_sdT('Close')) + '"><span class="bi bi-x-lg" aria-hidden="true"></span></button>' +
             '</div>' +
+            '<div class="sd-pw-tabs" role="tablist" aria-label="' + esc(_sdT('Pages')) + '">' +
+                '<button type="button" class="sd-pw-tab" role="tab" data-tab="pages">' + esc(_sdT('Pages')) + '</button>' +
+                '<button type="button" class="sd-pw-tab" role="tab" data-tab="content">' + esc(_sdT('Content')) + '</button>' +
+            '</div>' +
             '<div class="sd-pw-find"><span class="bi bi-search" aria-hidden="true"></span>' +
                 '<input type="search" class="sd-pw-search" role="combobox" aria-expanded="true" aria-controls="sd-pw-list" aria-autocomplete="list" autocomplete="off" spellcheck="false"' +
                 ' placeholder="' + esc(_sdT('Type a name or an address…')) + '" aria-label="' + esc(_sdT('Type a name or an address…')) + '">' +
@@ -376,12 +532,19 @@ StyleDesigner.definePart('pages', function (K) {
         document.body.appendChild(win);
         state.win = win;
         var input = win.querySelector('.sd-pw-search');
-        input.addEventListener('input', function () { state.q = input.value; state.active = 0; _pwDraw(); });
+        input.addEventListener('input', function () {
+            state.q = input.value;
+            state.active = 0;
+            if (state.tab !== 'content') { _pwDraw(); return; }
+            // The records are searched on the server, after a pause.
+            clearTimeout(content.timer);
+            content.timer = setTimeout(function () { if (state.win) _pwContentLoad(0); }, 250);
+        });
         input.addEventListener('keydown', function (e) {
             if (e.key === 'Escape') {
                 e.preventDefault();
                 e.stopPropagation();
-                if (input.value) { input.value = ''; state.q = ''; _pwDraw(); }
+                if (input.value) { input.value = ''; state.q = ''; if (state.tab === 'content') _pwContentLoad(0); _pwDraw(); }
                 else close();
                 return;
             }
@@ -391,7 +554,7 @@ StyleDesigner.definePart('pages', function (K) {
                 var cur = state.rows[state.active];
                 e.preventDefault();
                 e.stopPropagation();
-                if (cur && !cur.locked && !cur.newColl) { close(); h.pageMenu(cur.key, null); }
+                if (cur && !cur.locked && !cur.newColl && !cur.crow) { close(); h.pageMenu(cur.key, null); }
                 return;
             }
             var a = _pwKeyAction(e.key, state.active, state.rows.length, h.canRename());
@@ -401,6 +564,13 @@ StyleDesigner.definePart('pages', function (K) {
             if (a.act === 'go') _pwActive(a.to);
             else if (a.act === 'open') _pwOpenRow(state.active);
             else if (a.act === 'rename') _pwRename(state.active);
+        });
+        win.querySelector('.sd-pw-tabs').addEventListener('keydown', function (e) {
+            if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+            e.preventDefault();
+            _pwTab(state.tab === 'pages' ? 'content' : 'pages');
+            var on = win.querySelector('.sd-pw-tab.active');
+            if (on) on.focus();
         });
         win.addEventListener('keydown', function (e) {
             // Editor shortcuts never see a key typed in the window.
@@ -412,7 +582,13 @@ StyleDesigner.definePart('pages', function (K) {
             if (!t.closest('.sd-pw-menu')) _pwMenuClose();
             if (t.closest('.sd-pw-close')) { close(); return; }
             if (t.closest('.sd-pw-add')) { close(); h.add(); return; }
-            var b = t.closest('[data-filter]');
+            var b = t.closest('[data-tab]');
+            if (b) { _pwTab(b.getAttribute('data-tab')); input.focus(); return; }
+            b = t.closest('[data-new]');
+            if (b) { _pwNewOpen(parseInt(b.getAttribute('data-new'), 10)); return; }
+            b = t.closest('[data-cmore]');
+            if (b) { _pwContentLoad(parseInt(b.getAttribute('data-cmore'), 10)); input.focus(); return; }
+            b = t.closest('[data-filter]');
             if (b) { state.filter = b.getAttribute('data-filter'); state.active = 0; _pwDraw(); input.focus(); return; }
             b = t.closest('[data-fold]');
             if (b) { var g = b.getAttribute('data-fold'); state.folded[g] = !state.folded[g]; _pwDraw(); input.focus(); return; }
@@ -426,7 +602,7 @@ StyleDesigner.definePart('pages', function (K) {
         // Right-click on a row: the strip's page menu, as the list before it.
         win.addEventListener('contextmenu', function (e) {
             var row = e.target.closest('.sd-pw-row');
-            if (!row || row.classList.contains('sd-pw-locked') || row.classList.contains('sd-pw-newcoll')) return;
+            if (!row || row.classList.contains('sd-pw-locked') || row.classList.contains('sd-pw-newcoll') || row.classList.contains('sd-pw-crow')) return;
             e.preventDefault();
             var key = row.getAttribute('data-key');
             close();
@@ -497,6 +673,26 @@ StyleDesigner.definePart('pages', function (K) {
         });
     }
 
+    // "New post" / "New record" of a group of the "Content" tab: the view
+    // drawn by the part 'newrecord' in the window. Its way back shows the
+    // tab again; a record made opens on its page and the window closes.
+    function _pwNewOpen(form) {
+        var win = state.win, h = state.host;
+        var g = (content.data ? content.data.groups : []).filter(function (x) { return x.form_page_id === form; })[0];
+        if (!win || !g) return;
+        win.classList.add('sd-pw-second');
+        h.newRecord(win, { form_page_id: g.form_page_id, name: g.name, blog: !!g.blog, page_id: g.page_id, sid: g.sid }, function () {
+            if (state.win !== win) return;
+            win.classList.remove('sd-pw-second');
+            _pwDraw();
+            var btn = win.querySelector('[data-new="' + form + '"]');
+            (btn || win.querySelector('.sd-pw-search')).focus({ preventScroll: true });
+        }, function (record) {
+            if (state.win === win) close();
+            h.openRecord(g.page_id, g.sid, record.id, record.title);
+        });
+    }
+
     function _pwOutside(e) {
         if (state.win && !state.win.contains(e.target) && !(state.host.anchor() && state.host.anchor().contains(e.target))) close();
     }
@@ -507,7 +703,11 @@ StyleDesigner.definePart('pages', function (K) {
         if (state.win) { close(); return; }
         state.q = '';
         state.more = {};
+        state.tab = view === 'collection' ? 'pages' : _pwTabRead();
+        content.data = null;
+        content.failed = false;
         _pwBuild();
+        if (state.tab === 'content') _pwContentLoad(0);
         _pwDraw();
         // The open page's row is the active one.
         for (var i = 0; i < state.rows.length; i++) if (state.rows[i].active) { state.active = i; break; }
@@ -523,6 +723,8 @@ StyleDesigner.definePart('pages', function (K) {
 
     function close() {
         if (!state.win) return;
+        clearTimeout(content.timer);
+        content.ask++;
         document.removeEventListener('mousedown', _pwOutside, true);
         window.removeEventListener('resize', _pwResize);
         state.win.remove();

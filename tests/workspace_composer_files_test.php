@@ -95,8 +95,15 @@ function sizeLabel(bytes) { return bytes + ' B'; }
 var cards = 0;
 var messageIds = 100;
 function uploadCard() { cards++; return { remove: function () {}, progress: function () {}, step: function () {}, note: function (text) { toasts.push('card:' + text); } }; }
+var slow = {};
 function apiUpload(action, fields, file, name) {
   posted.push({ action: action, name: name, body: fields.body, parent: fields.parent_id, group: fields.group });
+  // A slow upload ends when the scenario calls slow[name]() (or slow[name](true) to fail it).
+  if (slow[name] === true) {
+    return { xhr: { abort: function () {} }, done: new Promise(function (resolve, reject) {
+      slow[name] = function (fails) { return fails ? reject(new Error('down')) : resolve({ message_id: ++messageIds, file_group: fields.group }); };
+    }) };
+  }
   return { xhr: { abort: function () {} }, done: failing[name] ? Promise.reject(new Error('down')) : Promise.resolve({ message_id: ++messageIds, file_group: fields.group }) };
 }
 function api(action, data) {
@@ -299,6 +306,65 @@ JS
 	pg_assert_same(0, $got['otherFiles'], 'and lets them go');
 }
 
+// A second Send while the picture still uploads (a double tap, a touch and
+// its click, Enter) posts nothing: the words went with the file. Other words
+// are sent; after a failed upload the words and the file wait for Send again.
+function test_workspace_composer_files_second_send_while_uploading()
+{
+	$got = workspace_composer_files_test_run(<<<'JS'
+globalThis.commandsOff = function () { return true; };
+var view = screen('Look at this');
+view.sendFailed = function () {};
+view.pending = null;
+view.isThread = true;
+slow['shot.jpg'] = true;
+view.waitFiles([file('shot.jpg', 460, 'image/jpeg')]);
+view.send();
+view.send();
+view.send();
+await settle();
+var during = posted.slice();
+slow['shot.jpg']();
+await settle(); await settle();
+var once = { posted: posted.slice(), words: view.words, going: !!view.filesGoing };
+posted.length = 0;
+var other = screen('First words');
+other.sendFailed = function () {};
+other.pending = null;
+other.isThread = true;
+slow['big.png'] = true;
+other.waitFiles([file('big.png', 500, 'image/png')]);
+other.send();
+other.words = 'Something else';
+other.send();
+await settle();
+var typed = posted.slice();
+posted.length = 0;
+other.words = 'First words';
+slow['big.png'](true);
+await settle(); await settle();
+other.send();
+await settle(); await settle();
+console.log(JSON.stringify({ during: during, once: once, typed: typed, again: posted, chips: chips(other).length }));
+JS
+	);
+
+	if ($got === null) {
+		return;
+	}
+
+	$shot = array('action' => 'ws_attach', 'name' => 'shot.jpg', 'body' => 'Look at this', 'parent' => 0, 'group' => 0);
+
+	pg_assert_same(array($shot), $got['during'], 'Send twice more while the picture uploads posts nothing more');
+	pg_assert_same(array($shot), $got['once']['posted'], 'one message, the words with the picture');
+	pg_assert_same('', $got['once']['words'], 'the box is emptied once the picture is posted');
+	pg_assert_false($got['once']['going'], 'the send is over');
+	pg_assert_same('ws_send', $got['typed'][1]['action'] ?? '', 'other words typed meanwhile are sent');
+	pg_assert_same('Something else', $got['typed'][1]['body'] ?? '', 'with their own text');
+	pg_assert_same(array(array('action' => 'ws_attach', 'name' => 'big.png', 'body' => 'First words', 'parent' => 0, 'group' => 0)), $got['again'], 'a failed picture is sent again with its words');
+	pg_assert_same(0, $got['chips'], 'and no longer waits');
+}
+
 // The name rules in the browser give what the server's ws_upload_refused()
 // gives for the same name.
 function test_workspace_composer_files_refusal_matches_the_server()
@@ -356,7 +422,7 @@ function test_workspace_composer_files_wiring()
 
 	pg_assert_contains('pasteFiles: function (files) { self.waitFiles(files); }', $composer, 'a paste waits');
 	pg_assert_contains("event.preventDefault();\n                        self.waitFiles(files);", $composer, 'the plain box\'s paste waits too');
-	pg_assert_contains("box.appendChild(self.waitBox);\n            box.appendChild(input);", $composer, 'the chips stand over the field');
+	pg_assert_true(strpos($composer, 'box.appendChild(self.waitBox);') < strpos($composer, 'box.appendChild(input);'), 'the chips stand over the field');
 	pg_assert_false(strpos($composer, 'uploadFiles(') !== false, 'the box posts no file itself');
 	pg_assert_contains('self.waitFiles(files);', $drop, 'a drop waits');
 	pg_assert_false(strpos($drop, 'uploadFiles(') !== false, 'a drop posts nothing');

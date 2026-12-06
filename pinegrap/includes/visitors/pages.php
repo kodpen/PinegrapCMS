@@ -23,6 +23,7 @@ if (!defined('PG_VISITORS_SCREEN')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/visitor_pages.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/visitor_records.php');
 
 /**
  * How many pages the table holds.
@@ -53,7 +54,8 @@ function pg_visitors_pages_sort_key($asked, $linked)
 
 /**
  * The SEO score cell: the number in its band's colour, linked to the page's
- * edit screen where its SEO panel is; a dash when there is no score.
+ * edit screen (a record's: Edit Submitted Form) where its SEO panel is; a
+ * dash when there is no score.
  *
  * @param array $row pg_visitor_pages_join() row
  * @return array pg_visitors_table() cell
@@ -69,7 +71,10 @@ function pg_visitors_pages_score_cell(array $row)
         $text = '<span class="fw-semibold' . $class . '"' . $style . '>' . (int) $row['score'] . '</span>';
     }
 
-    if ($row['page_id'] > 0) {
+    // A record's row opens the record's own screen, where its SEO panel is.
+    if (!empty($row['record_id'])) {
+        $text = '<a href="edit_submitted_form.php?id=' . (int) $row['record_id'] . '" class="text-decoration-none" title="' . h(lang('SEO Detail')) . '">' . $text . '</a>';
+    } elseif ($row['page_id'] > 0) {
         $text = '<a href="edit_page.php?id=' . (int) $row['page_id'] . '" class="text-decoration-none" title="' . h(lang('SEO Detail')) . '">' . $text . '</a>';
     }
 
@@ -127,11 +132,19 @@ function pg_visitors_pages_table(array $rows, $linked, $ecommerce, $base)
     foreach ($rows as $row) {
         $key = (string) $row['key'];
         $label = ($key === '') ? lang('Homepage') : '/' . $key;
-        $url = $base . (($key === '') ? '' : encode_url_path($key));
+        $title = isset($row['title']) ? (string) $row['title'] : '';
+        $form_name = isset($row['form_name']) ? (string) $row['form_name'] : '';
+
+        // A record's address keeps its code as the query; a record is
+        // named by its title, its form on a quieter line.
+        $url = pg_visitor_record_is_address($key)
+            ? pg_visitor_record_address_url($base, $key, isset($row['reference_code']) ? (string) $row['reference_code'] : '')
+            : $base . (($key === '') ? '' : encode_url_path($key));
 
         $cells = array(array(
-            'html' => '<a href="' . h($url) . '" target="_blank" rel="noopener" class="text-break">' . h($label) . '</a>',
-            'sort' => $key,
+            'html' => '<a href="' . h($url) . '" target="_blank" rel="noopener" class="text-break">' . h(($title !== '') ? $title : $label) . '</a>'
+                . (($form_name !== '') ? '<span class="pg-visitors-cell-note text-break">' . h($form_name) . '</span>' : ''),
+            'sort' => ($title !== '') ? $title : $key,
         ));
 
         if ($linked) {

@@ -130,12 +130,18 @@ function pg_quiet_hours_left($setting, $zone, $workdays, $now)
     }
 
     // The moments quiet can end at: each day's midnight (a day off ends
-    // there) and each day's range end, in the person's zone.
+    // there), each day's range end, in the person's zone, and each moment
+    // the clock changes: an end in the hour the clock skips never comes,
+    // and setTime() moves it an hour past the jump that already ended it.
     $end = pg_quiet_hours_minutes($setting['end']);
     $day = new DateTime('@' . $now);
     $day->setTimezone($zone);
     $day->setTime(0, 0);
     $candidates = array();
+
+    foreach ((array) $zone->getTransitions($day->getTimestamp(), $day->getTimestamp() + (PG_QUIET_HOURS_LOOKAHEAD_DAYS + 2) * 86400) as $transition) {
+        $candidates[] = (int) $transition['ts'];
+    }
 
     for ($i = 0; $i <= PG_QUIET_HOURS_LOOKAHEAD_DAYS; $i++) {
         $date = clone $day;
@@ -156,6 +162,31 @@ function pg_quiet_hours_left($setting, $zone, $workdays, $now)
 
     // Never quiet for longer than the look ahead: the push goes then.
     return 0;
+}
+
+/**
+ * When a push waiting in the queue goes once the person has saved their quiet
+ * hours: at the end of the range now in force, else within the chat delay
+ * (a push held for a range cleared or shortened is not kept to the old end,
+ * and one read on the screen meanwhile is still dropped by the queue). A push
+ * already due is left as it is. Pure.
+ *
+ * @param int $send_after the queued row's time
+ * @param int $now
+ * @param int $left       pg_quiet_hours_left() under the saved setting
+ * @param int $chat_delay pg_push_chat_delay()
+ * @return int
+ */
+function pg_quiet_hours_send_after($send_after, $now, $left, $chat_delay)
+{
+    $send_after = (int) $send_after;
+    $now = (int) $now;
+
+    if ($send_after <= $now) {
+        return $send_after;
+    }
+
+    return max($now + max(0, (int) $left), min($send_after, $now + max(0, (int) $chat_delay)));
 }
 
 /**

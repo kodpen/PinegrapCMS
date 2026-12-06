@@ -327,7 +327,8 @@ function erp_invoice_form_keep_account($account_options, $account)
  *                           column), save_bar (the save bar's nav, drawn in
  *                           the row's last column, which is the sticky one),
  *                           lead (HTML at the top of the form column, above
- *                           the document card)
+ *                           the document card), stored (the stored draft,
+ *                           quote or purchase order an edit screen shows)
  * @return string  HTML
  */
 function erp_invoice_form_cards($liveform, $options = array())
@@ -377,6 +378,17 @@ function erp_invoice_form_cards($liveform, $options = array())
                 : lang('no rate recorded'));
         }
 
+        $rate_field = array(
+            'type' => 'text', 'id' => 'exchange_rate', 'name' => 'exchange_rate',
+            'class' => 'form-control text-end', 'maxlength' => '20', 'inputmode' => 'decimal',
+            'autocomplete' => 'off', 'placeholder' => lang('rate of the issue date'));
+        // A stored draft shows the rate it took from the history: the editor
+        // (erp_invoice_editor.js) marks that box as filled by itself, so it
+        // follows a changed issue date. A rate entered by hand is left
+        // unmarked and stays. liveform prints only data-pg-* attributes on a
+        // field, so the mark is an empty span beside it.
+        $rate_auto = erp_invoice_form_rate_auto((string) $liveform->get_field_value('exchange_rate'), $options['stored'] ?? null, (string) $liveform->get_field_value('currency'));
+
         $output_fx = '
                 <div class="col-12 md:col-6 my-3">
                     <label for="currency" class="form-label">' . lang('Currency') . '</label>
@@ -386,10 +398,7 @@ function erp_invoice_form_cards($liveform, $options = array())
                 </div>
                 <div class="col-12 md:col-3 my-3">
                     <label for="exchange_rate" class="form-label">' . lang('Exchange Rate') . '</label>
-                    ' . $liveform->output_field(array(
-                        'type' => 'text', 'id' => 'exchange_rate', 'name' => 'exchange_rate',
-                        'class' => 'form-control text-end', 'maxlength' => '20', 'inputmode' => 'decimal',
-                        'autocomplete' => 'off', 'placeholder' => lang('rate of the issue date'))) . '
+                    ' . $liveform->output_field($rate_field) . ($rate_auto ? '<span class="d-none" data-erp-rate-stored="1"></span>' : '') . '
                     <div class="form-text">' . h(lang(array('string' => '{var:1} per unit of the document currency. Leave empty to use the recorded rate of the issue date.', 'vars' => $base))) . (!empty($rate_hints) ? (' ' . h(implode(', ', $rate_hints))) : '') . '</div>
                 </div>';
     }
@@ -436,6 +445,8 @@ function erp_invoice_form_cards($liveform, $options = array())
          data-text-avg-cost="' . h(lang('Average cost: {var:1}')) . '"
          data-text-account-price="' . h(lang('The account\'s own price (list price {var:1})')) . '"
          data-text-account-discount="' . h(lang('The account\'s discount: {var:1}')) . '"
+         data-text-account-price-base="' . h(lang('The account\'s own price is {var:1}; type it in the document\'s currency')) . '"
+         data-text-list-price-base="' . h(lang('List price {var:1}; type it in the document\'s currency')) . '"
          data-text-percent="' . h(lang('{var:1}%')) . '"
          data-decimal-mark="' . h(erp_number_separators()['decimal']) . '"
          data-text-max-lines="' . lang(array('string' => 'An invoice can carry at most {var:1} lines.', 'vars' => ERP_MANUAL_MAX_LINES)) . '">' . ($columns
@@ -658,6 +669,60 @@ function erp_invoice_form_prefill($liveform, $invoice = null, $direction = 'sale
 }
 
 /**
+ * The stored rate an edited document keeps for erp_fx_rate_pick(): its rate
+ * and source while the form still names its currency, nothing otherwise.
+ *
+ * @param array|null $stored    The stored document (currency, exchange_rate, exchange_rate_source)
+ * @param string     $currency  The currency the form names
+ * @return array  'rate' and 'source', or empty
+ */
+function erp_invoice_form_rate_kept($stored, $currency)
+{
+    if (!is_array($stored) || (strtoupper(trim((string) ($stored['currency'] ?? ''))) !== strtoupper(trim((string) $currency)))) {
+        return array();
+    }
+
+    return array('rate' => (float) ($stored['exchange_rate'] ?? 0), 'source' => (string) ($stored['exchange_rate_source'] ?? ''));
+}
+
+/**
+ * The rate a saved invoice, quote or purchase order form takes.
+ *
+ * The box of a stored draft shows the rate it took; when that is a recorded
+ * rate, the figure follows the issue date instead of being read as typed by
+ * hand. A rate entered by hand stays.
+ *
+ * @param float       $typed     The box, read with erp_fx_rate_in(); 0 when empty
+ * @param array|false $recorded  erp_fx_rate_for() of the currency and issue date
+ * @param string      $issue_date
+ * @param array|null  $stored    The stored document; null for a new one
+ * @param string      $currency  The currency the form names
+ * @return array  erp_fx_rate_pick()
+ */
+function erp_invoice_form_rate($typed, $recorded, $issue_date, $stored, $currency)
+{
+    return erp_fx_rate_pick($typed, $recorded, $issue_date, erp_invoice_form_rate_kept($stored, $currency));
+}
+
+/**
+ * Whether the rate box shows the recorded rate the stored document took, so
+ * the editor marks it data-erp-rate-auto and refreshes it on a date change.
+ *
+ * @param string     $box       The rate box as shown
+ * @param array|null $stored    The stored document; null for a new one
+ * @param string     $currency  The currency the form names
+ * @return bool
+ */
+function erp_invoice_form_rate_auto($box, $stored, $currency)
+{
+    $kept = erp_invoice_form_rate_kept($stored, $currency);
+    $typed = erp_fx_rate_in($box);
+
+    return !empty($kept) && ($typed > 0) && erp_fx_rate_source_recorded($kept['source'])
+        && erp_rate_same($kept['rate'], $typed);
+}
+
+/**
  * The fields of the form that hold one value each: all of them but the lines.
  *
  * A screen hands them to pg_request_single_values() before it reads the post,
@@ -680,11 +745,16 @@ function erp_invoice_form_single_fields()
  * rate_missing, and the caller decides: a draft may be saved without one,
  * an issue may not.
  *
- * @param liveform $liveform
- * @param array    $user
+ * On a stored draft opened again ($stored), a rate box that still shows the
+ * rate the draft took from the history follows the issue date
+ * (erp_invoice_form_rate()).
+ *
+ * @param liveform   $liveform
+ * @param array      $user
+ * @param array|null $stored  The stored draft, quote or purchase order; null for a new one
  * @return array ['success' => bool, 'data' => array, 'field' => string, 'error' => string, 'rate_missing' => bool]
  */
-function erp_invoice_form_read($liveform, $user)
+function erp_invoice_form_read($liveform, $user, $stored = null)
 {
     $fail = function ($field, $message) {
         return array('success' => false, 'data' => array(), 'field' => $field, 'error' => $message, 'rate_missing' => false);
@@ -740,22 +810,13 @@ function erp_invoice_form_read($liveform, $user)
             return $fail('currency', lang('That currency is not enabled for the ERP.'));
         }
 
-        $recorded = erp_fx_rate_for($currency, $issue_date);
         $typed = erp_fx_rate_in($liveform->get_field_value('exchange_rate'));
+        $pick = erp_invoice_form_rate($typed, erp_fx_rate_for($currency, $issue_date), $issue_date, $stored, $currency);
 
-        if ($typed > 0) {
-            $exchange_rate = $typed;
-            $rate_source = (is_array($recorded) && (abs($recorded['rate'] - $typed) < 0.0000005)) ? $recorded['source'] : 'manual';
-            $rate_date = ($rate_source === 'manual') ? $issue_date : $recorded['rate_date'];
-        } elseif (is_array($recorded)) {
-            $exchange_rate = $recorded['rate'];
-            $rate_date = $recorded['rate_date'];
-            $rate_source = $recorded['source'];
-        } else {
-            $exchange_rate = 0.0;
-            $rate_source = '';
-            $rate_missing = true;
-        }
+        $exchange_rate = $pick['rate'];
+        $rate_date = $pick['rate_date'];
+        $rate_source = $pick['source'];
+        $rate_missing = $pick['missing'];
     }
 
     $posted_lines = $liveform->get_field_value('lines');

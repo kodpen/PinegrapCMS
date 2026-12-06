@@ -290,7 +290,7 @@ $moon_block = function ($id) use ($el, $heading, $para, $icon, $link, $container
 // ── Home ────────────────────────────────────────────────────────────────
 // Tonight's sky opens the page (whether the telescopes open comes first,
 // no slogan), then today's dome shows, the next telescope nights, the moon
-// strip, and the news last.
+// strip, the visitors' reviews on Google, and the news last.
 
 $public_pages[] = array(
     'key'              => 'home',
@@ -308,6 +308,7 @@ $public_pages[] = array(
             )),
         ), $searchable('plm-home-nights', lang('telescope night, stargazing, eyepiece, observing'))),
         $moon_block('plm-home-moon'),
+        $el('div', '', lang('Google Reviews'), array($widget('google_reviews'))),
         $el('section', 'py-5', lang('News'), array(
             $container(array(
                 $section_header(lang('From the observatory'), lang('Astronomy news and what to look for this month'), lang('All News'), '{{page:blog}}'),
@@ -592,7 +593,72 @@ $public_pages[] = array(
 
 // The home's lists: its shows (home_shows) come with the shows, its
 // nights (home_nights) with the nights and its articles (home_posts) with
-// the standard pages; this part places no widget of its own.
-$public_widgets = array();
+// the standard pages. This part places the home's Google reviews.
+$public_widgets = array(
+
+    // The planetarium's reviews on Google: the whole section is the
+    // widget's own tree, drawn only while Google returns reviews (the
+    // Places key and Place ID saved under the widget's settings), so a site
+    // without them shows nothing. The cards rise one after another as they
+    // come into view.
+    'google_reviews' => array(
+        'page'   => 'home',
+        'slug'   => lang('google-reviews'),
+        'config' => array('regionType' => 'google_reviews'),
+        'tree'   => $widget_root(array(
+            $el('section', 'py-5 border-bottom', lang('Google Reviews'), array(
+                $container(array(
+                    $el('div', 'd-flex flex-wrap align-items-end justify-content-between gap-3 mb-4', lang('Section Header'), array(
+                        $el('div', 'ppm-rule border-start border-2 border-primary ps-3', lang('Section Title'), array(
+                            $heading('h2', lang('Visitors under our dome'), 'ppm-display h2 fw-semibold mb-1'),
+                            $para(lang('Reviews on Google'), 'text-body-secondary mb-0'),
+                        )),
+                        $el('p', 'd-flex align-items-center gap-2 mb-0', lang('Rating'), array(
+                            $icon('bi-star-fill', 'text-primary'),
+                            $span('4.9', 'ppm-time fs-5 fw-bold', lang('Average Rating'), $bind('__place_rating')),
+                            $el('span', 'small text-body-secondary', lang('Number of ratings'), array(
+                                $span('120', '', lang('Number'), $bind('__place_review_count')),
+                                $span(' ' . lang('ratings'), '', lang('Label')),
+                            )),
+                        )),
+                    )),
+                    $rise($row(array($loop(array($col(array(
+                        $el('article', 'ppm-card card h-100 border-0 bg-body-tertiary rounded-4', lang('Review'), array(
+                            $el('div', 'card-body d-flex flex-column p-4', lang('Card Body'), array(
+                                $el('p', 'small mb-2', lang('Review rating'), array(
+                                    $icon('bi-star-fill', 'text-primary'),
+                                    $span('5', 'ms-1 fw-semibold', lang('Rating'), $bind('__review_rating')),
+                                    $span('/5', 'text-body-secondary', lang('Out of')),
+                                )),
+                                $el('p', 'mb-4', lang('Review text'), array(), array('text' => lang('Review text'),
+                                    '_bindings' => array('text' => '__review_text', 'eo_visible_if' => 'review_has_text'))),
+                                $el('div', 'd-flex align-items-center gap-2 mt-auto', lang('Author'), array(
+                                    $image('', '', 'rounded-circle flex-shrink-0 object-fit-cover', array('width' => '40', 'height' => '40',
+                                        '_attrs' => array($attr('referrerpolicy', 'no-referrer')),
+                                        '_bindings' => array('src' => '__review_author_photo', 'eo_visible_if' => 'review_has_photo'))),
+                                    $el('div', 'small', lang('Name and time'), array(
+                                        $link(lang('Author name'), '#', 'd-block fw-semibold link-body-emphasis text-decoration-none', array(),
+                                            array('target' => '_blank', 'rel' => 'noopener', '_bindings' => array('href' => '__review_author_url', 'text' => '__review_author_name'))),
+                                        $span(lang('2 weeks ago'), 'text-body-secondary', lang('When'), $bind('__review_relative_time')),
+                                    )),
+                                )),
+                                $el('p', 'small mt-3 mb-0', lang('More Link'), array(
+                                    $link(lang('Read on Google Maps'), '#', 'link-primary link-offset-2', array(),
+                                        array('target' => '_blank', 'rel' => 'noopener', '_bindings' => array('href' => '__review_url'))),
+                                )),
+                            )),
+                        )),
+                    ), '6', '4')))), '4')),
+                    $el('div', 'd-flex flex-wrap justify-content-between align-items-center gap-2 mt-4 small', lang('Attribution'), array(
+                        $link(lang('See all reviews on Google Maps'), '#', 'fw-semibold link-primary text-decoration-none', array(),
+                            array('target' => '_blank', 'rel' => 'noopener', '_bindings' => array('href' => '__place_maps_url'))),
+                        $span('Google Maps', 'text-body-secondary notranslate', lang('Google attribution'),
+                            array('_attrs' => array($attr('translate', 'no')), '_bindings' => array('text' => '__google_attribution'))),
+                    )),
+                )),
+            ), $show_when('has_reviews')),
+        )),
+    ),
+);
 
 return array('pages' => $public_pages, 'widgets' => $public_widgets);

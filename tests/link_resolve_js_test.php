@@ -33,7 +33,7 @@ function link_resolve_js_test_maps()
 			'2024' => array('id' => 11, 'type' => 'standard', 'layout_type' => 'custom', 'folder' => 1),
 		),
 		'files' => array('logo.png' => 10, 'Brochure.PDF' => 12),
-		'short_links' => array('promo' => true),
+		'short_links' => array('promo' => true, 'blog/old_post' => true, 'Old_Page' => true),
 		'products' => array('red-shirt' => 20),
 		'product_groups' => array('shirts' => 30),
 		'home_page_id' => 1,
@@ -53,7 +53,7 @@ function link_resolve_js_test_hrefs()
 		'/shop/red-shirt', '/shop/shirts', '/shop/nothing', '/shop/', '/shop//', '/Shop/Red-Shirt',
 		'/blog/hello-world', '/blog/Hello-World', '/blog/nothing', '/old-blog/anything', '/old-blog/red-shirt',
 		'/events/2026-11-02', '/home/x/y/', '/2024', '/2024/x', '/robots.txt', '/Sitemap.xml',
-		'/pinegrap/', '/pinegrap/edit.php', '/pinegrapx/a', '/about?x=1#y', '/about#team', 'about/', '///about',
+		'/pinegrap/', '/pinegrap/edit.php', '/pinegrapx/a', '/pinegrap', '/pinegrap?x=1', '/pinegrapx', '/blog/old_post/', '/blog//old_post/', '/Old%20Page', '/old page', '/pages/about', '/PAGES/shop/red-shirt', '/files/logo.png', '/pages/', '/files/pages/missing', 'whatsapp:+905551112233', 'skype:someone?call', 'geo:41.0,29.0', 'viber://chat?number=1', 'https:/about', '/about?x=1#y', '/about#team', 'about/', '///about',
 	);
 }
 
@@ -150,7 +150,7 @@ function test_link_resolve_js_answers_as_the_php_resolver()
 // the same as pg_link_lookup_names() and pg_link_maps_fold() give.
 function test_link_resolve_js_lookup_names_and_fold()
 {
-	$items = array('about', 'shop/red-shirt', 'shop/shirts/', 'blog/hello-world', 'about', '', 'ürünler/x', 'a//b');
+	$items = array('about', 'shop/red-shirt', 'shop/shirts/', 'blog/hello-world', 'about', '', 'ürünler/x', 'a//b', 'Old Page', '/x/', 'pages/shop/red-shirt', 'Files/x');
 	$extra = 'out = { names: R.lookupNames(' . json_encode($items, JSON_UNESCAPED_UNICODE) . '), folded: R.fold(' . json_encode(link_resolve_js_test_maps(), JSON_UNESCAPED_UNICODE) . ').folded };';
 	$result = link_resolve_js_test_node(array(), $extra);
 

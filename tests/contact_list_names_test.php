@@ -76,7 +76,8 @@ function test_contact_list_names_silent_icon_words()
 	pg_assert_true(strpos($source, 'aria-label="Button Bar"') === false);
 	pg_assert_true(strpos($source, 'aria-label="data edit buttons ') === false);
 	pg_assert_contains('pg_list_table_html($list_source, $list_page, lang($heading), $output_bulk_buttons)', $source, 'the selected-row buttons sit in the selection bar');
-	pg_assert_contains('aria-label="\' . h(lang(\'Button Bar\')) . \'"', $source);
+	// pg_screen_toolbar() names the bar with lang('Button Bar').
+	pg_assert_contains('pg_screen_toolbar(array(', $source, 'the bar is the shared toolbar, named by it');
 }
 
 function test_contact_list_names_row_edit_link()

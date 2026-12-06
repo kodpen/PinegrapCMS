@@ -143,12 +143,31 @@ if ($booking_add > 0) {
 }
 
 // ── Booking rules and the widget's texts ──
+// An emptied number box keeps its stored value; one that is not a whole
+// number inside its bounds is refused rather than saved as its lowest value.
+$booking_numbers = pg_booking_settings_policy_numbers(array(
+    'lead_minutes' => post_value('booking_lead_minutes'),
+    'horizon_days' => post_value('booking_horizon_days'),
+    'hold_minutes' => post_value('booking_hold_minutes'),
+    'cancel_hours' => post_value('booking_cancel_hours'),
+), pg_booking_policy());
+
+foreach ($booking_numbers['bad'] as $key => $range) {
+    $liveform->mark_error('booking_' . $key, lang(array('string' => 'Type a whole number from {var:1} to {var:2}.', 'vars' => $range)));
+}
+
+// A Reminders figure the reader would drop is refused, not saved as fewer
+// reminders.
+if (pg_booking_settings_reminders_bad((string) post_value('booking_reminder_hours'))) {
+    $liveform->mark_error('booking_reminder_hours', lang('Type up to three whole numbers from 1 to 168, separated by commas.'));
+}
+
 $booking_policy = pg_booking_settings_policy_clean(array(
-    'lead_minutes'   => post_value('booking_lead_minutes'),
-    'horizon_days'   => post_value('booking_horizon_days'),
-    'cancel_hours'   => post_value('booking_cancel_hours'),
+    'lead_minutes'   => $booking_numbers['values']['lead_minutes'],
+    'horizon_days'   => $booking_numbers['values']['horizon_days'],
+    'cancel_hours'   => $booking_numbers['values']['cancel_hours'],
     'reschedule'     => post_value('booking_reschedule') ? 1 : 0,
-    'hold_minutes'   => post_value('booking_hold_minutes'),
+    'hold_minutes'   => $booking_numbers['values']['hold_minutes'],
     'reminder_hours' => (string) post_value('booking_reminder_hours'),
     'auto_confirm'   => post_value('booking_auto_confirm') ? 1 : 0,
     'step_minutes'   => post_value('booking_step_minutes'),

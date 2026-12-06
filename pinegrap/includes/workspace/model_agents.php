@@ -155,7 +155,19 @@ function ws_model_endpoint($provider, $base, $path = '/chat/completions')
 {
     $providers = ws_model_providers();
     $fixed = isset($providers[$provider]) ? $providers[$provider]['base'] : '';
-    $base = rtrim(trim(($fixed !== '') ? $fixed : (string) $base), '/');
+    $base = trim(($fixed !== '') ? $fixed : (string) $base);
+
+    // A query given with the address (Azure's ?api-version=) goes after the
+    // path, never before it.
+    $query = '';
+    $mark = strpos($base, '?');
+
+    if ($mark !== false) {
+        $query = substr($base, $mark);
+        $base = substr($base, 0, $mark);
+    }
+
+    $base = rtrim($base, '/');
 
     if (substr($base, -17) === '/chat/completions') {
         $base = substr($base, 0, -17);
@@ -167,7 +179,7 @@ function ws_model_endpoint($provider, $base, $path = '/chat/completions')
         $path = '/messages';
     }
 
-    return $base . $path;
+    return $base . $path . $query;
 }
 
 /**
@@ -730,6 +742,54 @@ function ws_model_http($agent, $method, $path, $payload = null, $timeout = 60)
         'allow_http'       => ($provider === 'custom'),
     );
 
+    $out = ws_model_http_once($agent, $method, $path, $payload, $options);
+
+    // A reasoning model (OpenAI's o-series and gpt-5) refuses the loop's
+    // temperature with HTTP 400: asked once more without it.
+    if (($method === 'POST') && (isset($payload['temperature']) || isset($payload['top_p'])) && ws_model_sampling_refused($out)) {
+        $payload = (array) $payload;
+        unset($payload['temperature'], $payload['top_p']);
+        $out = ws_model_http_once($agent, $method, $path, $payload, $options);
+    }
+
+    return $out;
+}
+
+/**
+ * Did a model's API refuse the call for its temperature or top_p (HTTP 400
+ * naming the setting)? Pure.
+ *
+ * @param array $response ws_model_http()
+ * @return bool
+ */
+function ws_model_sampling_refused($response)
+{
+    if ((int) ($response['http'] ?? 0) !== 400) {
+        return false;
+    }
+
+    $json = is_array($response['json'] ?? null) ? $response['json'] : array();
+    $error = (isset($json['error']) && is_array($json['error'])) ? $json['error'] : array();
+    $said = strtolower((string) ($error['param'] ?? '') . ' ' . (is_string($error['message'] ?? null) ? $error['message'] : (string) ($response['body'] ?? '')));
+
+    return (strpos($said, 'temperature') !== false) || (strpos($said, 'top_p') !== false);
+}
+
+/**
+ * One call of ws_model_http(), the body made fit for the assistant's API.
+ *
+ * @param array      $agent   the raw row
+ * @param string     $method  GET | POST
+ * @param string     $path    /chat/completions or /models
+ * @param array|null $payload
+ * @param array      $options pg_curl_run() options, the body left out
+ * @return array http, json, body, headers, errno, error
+ */
+function ws_model_http_once($agent, $method, $path, $payload, $options)
+{
+    $out = array('http' => 0, 'json' => null, 'body' => '', 'headers' => '', 'errno' => 0, 'error' => '');
+    $provider = (string) $agent['provider'];
+
     if ($method === 'POST') {
         $flags = JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | (defined('JSON_INVALID_UTF8_SUBSTITUTE') ? JSON_INVALID_UTF8_SUBSTITUTE : 0); // phpcs:ignore PHPCompatibility.Constants.NewConstants.json_invalid_utf8_substituteFound -- guarded by defined()
         $json = json_encode(ws_model_payload($provider, (string) $agent['model'], (array) $payload), $flags);
@@ -776,6 +836,12 @@ function ws_model_http_error($agent, $response)
 
     if ($http > 0) {
         $json = is_array($response['json']) ? $response['json'] : array();
+
+        // Gemini's OpenAI-compatible API lists its error: [{"error": {...}}].
+        if (!isset($json['error']) && isset($json[0]['error']) && is_array($json[0])) {
+            $json = $json[0];
+        }
+
         $said = $json['error']['message'] ?? ($json['error'] ?? '');
         $said = is_string($said) ? mb_substr(trim($said), 0, 160) : '';
 
@@ -1156,8 +1222,17 @@ function ws_model_agent_run($agent, $budget)
             break;
         }
 
-        // The row is read again: a failure or a success above changed it.
-        $agent = ws_model_agent_row((int) $agent['id']) ?: $agent;
+        // The row is read again: a failure or a success above changed it,
+        // and an assistant paused, deleted or left without its key meanwhile
+        // takes no next request (ws_model_kick() leaves them alone too).
+        $agent = ws_model_agent_row((int) $agent['id']);
+        $blocked = $agent ? ws_model_agent_blocked($agent) : 'missing';
+
+        if ($blocked !== '') {
+            $status = ($blocked === 'held') ? 'held' : 'idle';
+            break;
+        }
+
         ws_model_running($agent);
     } while (((time() - $started) < $budget) && (++$guard < 20));
 

@@ -1,13 +1,13 @@
 ---
 name: workspace-board-depth-stages
-description: Plan workspace-board-depth: a channel's own board columns (code name stage) over the five task statuses: proposed table and column, the rules of column and status, what BD1, BD2, BD3 change
+description: Plan workspace-board-depth: a channel's own board columns (code name stage) over the five task statuses: table and column, the rules of column and status, what BD1, BD2, BD3 change
 ---
 
 ## What is a column?
-- On screen "column" ("sütun"), in code `stage`: a named place of one channel's board, tied to one of the five statuses. Several columns may share "To do", "In progress" or "Waiting"; "Done" and "Cancelled" have one each, renamed at most.
+- On screen "column" ("sütun"), in code `stage`: a named place of one channel's board, tied to one of the five statuses. Several columns may share "To do", "In progress", "Waiting" or "Done"; "Cancelled" has one, renamed and recoloured at most (owner, 2026-12-04, `workflow/decisions-made-workspace-55.md`).
 - A channel that made none has no rows: the board draws the five statuses as today (`ws_channel_board_groupings()`, "By status"). The first change writes the channel's five rows, then the change.
 
-## Which schema is proposed?
+## Which schema is it? (approved by the owner, 2026-12-04)
 - Table `ws_channel_stages`: `id`, `channel_id`, `name` (60), `status` VARCHAR(12), `position`, `tone` VARCHAR(12), `work_limit` SMALLINT (0 none), `created_by`, `created_at`, `updated_at`; `KEY idx_channel (channel_id, position)`. No ENUM, no foreign key, as the workflow tables.
 - Column `ws_tasks.stage_id` INT UNSIGNED DEFAULT 0. 0 reads as the first column of the task's status in its channel.
 - At most 12 columns a channel (a constant; the board's width on a laptop).
@@ -17,6 +17,7 @@ description: Plan workspace-board-depth: a channel's own board columns (code nam
 - A status set anywhere else (My Tasks, a flow, the API, the calendar) puts the task in the first column of that status. A move inside one status changes no status and sends no status event.
 - A new event `workspace.task.column_changed` with `channel_id`, the old and the new column; `ws_task_event_payload()` carries `stage_id` and `stage_name` on every task event.
 - A deleted column hands its tasks to the first column left of its status; the last column of a status cannot be deleted.
+- Every "Done" column is done: a drop in one sets the status `done`. Each keeps its own "n finished earlier" line and takes no work limit; the four figures count by status.
 - A task whose channel has no board (a discussion, a guest room) keeps `stage_id` 0.
 
 ## What does BD1 change?

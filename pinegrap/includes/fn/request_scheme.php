@@ -50,7 +50,10 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  *   X-Forwarded-Proto  "https" as the FIRST value; a chain lists one value
  *                      per hop ("https, http") and the left-most is the
  *                      visitor's. Also sent by Cloudflare.
- *   Forwarded          RFC 7239, proto=https (quoted or not).
+ *   Forwarded          RFC 7239, proto=https (quoted or not) in the FIRST
+ *                      element; like X-Forwarded-Proto it lists one element
+ *                      per hop, and an https leg between two proxies is not
+ *                      the visitor's connection.
  *   X-Forwarded-Ssl    "on" (older nginx, AWS ELB).
  *   Front-End-Https    "on" (Microsoft ISA/TMG, IIS ARR).
  *   X-ARR-SSL          any value: IIS ARR sets it only on an HTTPS front
@@ -79,7 +82,7 @@ function pg_forwarded_https($server)
         return true;
     }
 
-    if (preg_match('/proto\s*=\s*"?https"?/', $header('HTTP_FORWARDED'))) {
+    if (pg_forwarded_first_hop_https($header('HTTP_FORWARDED'))) {
         return true;
     }
 
@@ -100,6 +103,25 @@ function pg_forwarded_https($server)
     }
 
     return ($header('HTTP_X_FORWARDED_PORT') === '443');
+}
+
+/**
+ * Whether the first element of a Forwarded header (RFC 7239), the visitor's
+ * hop, carries proto=https. Elements are comma-separated; a quoted value
+ * (an IPv6 address with its port) may hold any character but a quote.
+ *
+ * Pure.
+ *
+ * @param string $value the header's value, lower-cased
+ * @return bool
+ */
+function pg_forwarded_first_hop_https($value)
+{
+    if (!preg_match('/^(?:[^,"]|"[^"]*")*/', (string) $value, $hop)) {
+        return false;
+    }
+
+    return (bool) preg_match('/(?:^|;)\s*proto\s*=\s*(?:https|"https")\s*(?:;|$)/', $hop[0]);
 }
 
 /**
@@ -162,7 +184,8 @@ function pg_https_peer_trusted($remote, $trusted_raw, $override = null)
  * be turned on in one step. The peer's own address, never its network:
  *
  *   loopback  both 127.0.0.1 and ::1, since a local tunnel or TLS proxy on
- *             this host may connect over either family;
+ *             this host may connect over either family, and the peer's own
+ *             address when it is another loopback one (127.0.0.53);
  *   private   that one address (10/8, 172.16/12, 192.168/16, a ULA); a proxy
  *             that moves within its network is listed by hand;
  *   public    nothing: a CDN or load balancer is listed with all of its
@@ -195,7 +218,15 @@ function pg_https_peer_offer($remote)
         : ($packed === str_repeat("\0", 15) . "\x01");
 
     if ($loopback) {
-        return array('kind' => 'loopback', 'entries' => array('127.0.0.1', '::1'));
+        $entries = array('127.0.0.1', '::1');
+
+        // Another loopback address (127.0.0.53, 127.0.1.1) is covered by
+        // neither, and the save checks the peer against the list it offers.
+        if (!in_array(@inet_ntop($packed), $entries, true)) {
+            $entries[] = $remote;
+        }
+
+        return array('kind' => 'loopback', 'entries' => $entries);
     }
 
     if (filter_var($remote, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE) === false) {

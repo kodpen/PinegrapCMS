@@ -121,7 +121,8 @@ function api_answer_language($body, $language) {
 }
 
 // The headers a cross-origin script may read beside the ones every browser
-// shows: the request id, the manners above, the cache tag and the rate limit.
+// shows: the request id, the manners above, the cache tag, the rate limit,
+// and a file's name and the part a Range answer holds (api_send_file()).
 function api_exposed_headers() {
 
 	return array(
@@ -129,6 +130,9 @@ function api_exposed_headers() {
 		'Content-Language',
 		'Location',
 		'ETag',
+		'Content-Disposition',
+		'Content-Range',
+		'Accept-Ranges',
 		'Retry-After',
 		'Idempotent-Replay',
 		'X-RateLimit-Limit',

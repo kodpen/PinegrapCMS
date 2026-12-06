@@ -7,6 +7,7 @@ module: page_vitals
 ## How is the p75 worked out without raw values?
 - `pg_vitals_p75($metric, $good, $needs, $poor, $sum)` (pure): rank = 0.75 × samples, placed in its bucket. Good is taken as uniform from 0 to the good threshold, needs work as uniform between the thresholds. The poor bucket is open, so it gets the mean the sum leaves after the other buckets are counted at their middles, as an exponential tail above the poor threshold.
 - A bucket that holds every sample reads its mean straight from the sum (all-good INP spread over 20-100 ms gives about 80, not the 150 of a blind 0-200 spread).
+- With good and needs-work samples and no poor one, the good bucket spreads over 0 to twice the mean the sum leaves it (needs work taken at its middle), capped at the threshold: a site whose views mostly have no layout shift reads CLS near 0, not the 0.08 a spread over 0-0.1 gave (bug hunt 2026-12-05).
 - Accuracy (`tests/vitals_figures_test.php`): within 10 % and the same rating on a flat 0.5-6.5 s spread and on a long-tailed one; within 800 ms on a narrow 8-12 s poor band. It is an estimate, and the API says so.
 - Why no stored percentile: `visitors/high-volume-counter-rules.md` (no percentile over raw rows; WV1 keeps no raw rows).
 

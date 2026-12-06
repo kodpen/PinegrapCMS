@@ -18,6 +18,11 @@
  * more, and nothing changes without them:
  *   --pg-primary-line / --pg-secondary-line  the colour as a line (+ -rgb)
  *   --pg-check-mark, -radio-, -dash-, -switch-   the marks of a checked control
+ * A palette of four colours sets two more groups:
+ *   --pg-paper                                the page; Bootstrap's body colour
+ *                                             stays white for cards and fields
+ *   --pg-accent (+ -rgb), --pg-on-accent      small parts: .text-bg-accent,
+ *                                             .bg-accent, <mark>
  */
 
 /* ── Buttons ─────────────────────────────────────────────────────────────── */
@@ -302,4 +307,25 @@
     --bs-btn-border-color: rgb(var(--pg-danger-fg-rgb, var(--bs-danger-rgb)));
     --bs-btn-disabled-color: rgb(var(--pg-danger-fg-rgb, var(--bs-danger-rgb)));
     --bs-btn-disabled-border-color: rgb(var(--pg-danger-fg-rgb, var(--bs-danger-rgb)));
+}
+
+/* ── Paper and accent ────────────────────────────────────────────────────── */
+
+/* The page wears the palette's paper; cards, fields and menus keep the body
+   colour (white in light mode). Without a paper this is Bootstrap's own rule,
+   and a dark page sets --pg-paper back to its body colour. */
+body {
+    background-color: var(--pg-paper, var(--bs-body-bg));
+}
+
+/* Small parts in the accent, with the text that reads on it. Without an
+   accent they fall back to Bootstrap's warning yellow and dark text. */
+.text-bg-accent {
+    color: var(--pg-on-accent, #000) !important;
+    background-color: RGBA(var(--pg-accent-rgb, 255, 193, 7), var(--bs-bg-opacity, 1)) !important;
+}
+
+.bg-accent {
+    --bs-bg-opacity: 1;
+    background-color: rgba(var(--pg-accent-rgb, 255, 193, 7), var(--bs-bg-opacity)) !important;
 }

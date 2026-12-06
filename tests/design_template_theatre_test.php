@@ -31,12 +31,14 @@ function _test_th_load()
 	static $out = null;
 	if ($out !== null) return $out;
 	include PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-theatre/parts.php';
+	// The season's playbill line is built with the productions' list.
+	include PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-theatre/productions.php';
 	$cards = array('production' => array(), 'production_facts' => array(), 'performance' => array(), 'performance_facts' => array(),
 		'genre' => array(), 'access' => array(), 'ticket' => array(), 'tier' => array(), 'group' => array(), 'workshop' => array(),
-		'space' => array(), 'person' => array(), 'testimonial' => array());
+		'person' => array(), 'testimonial' => array());
 	$words = array('production' => array(), 'genre' => array(), 'performance' => array(), 'access' => array(), 'state' => array());
 	foreach (array_keys($productions) as $key) {
-		$cards['production'][$key] = $production_card($key);
+		$cards['production'][$key] = $th_play($key);
 		$cards['production_facts'][$key] = $production_facts($key);
 		$words['production'][$key] = $production_status($key);
 		$words['genre'][$key] = $production_genre($key);
@@ -56,7 +58,6 @@ function _test_th_load()
 	foreach (array_keys($tiers) as $key) $cards['tier'][$key] = $tier_card($key);
 	foreach (array_keys($youth_groups) as $key) $cards['group'][$key] = $group_card($key);
 	foreach (array_keys($workshops) as $key) $cards['workshop'][$key] = $workshop_card($key);
-	foreach (array_keys($spaces) as $key) $cards['space'][$key] = $space_card($key);
 	foreach (array_keys($people) as $n) $cards['person'][] = $person_card($n);
 	foreach (array_keys($testimonials) as $n) $cards['testimonial'][] = $testimonial_card($n);
 	$out = array(
@@ -139,7 +140,7 @@ function _test_th_page_keys()
 	return array(
 		'home', 'visit', 'support', 'about', 'faq',
 		'season', 'production', 'production_new',
-		'whats_on', 'past_performances', 'performance', 'performance_new',
+		'whats_on', 'past_performances', 'performance', 'performance_new', 'calendar', 'calendar_event',
 		'hire', 'hire_view', 'my_hire', 'staff_hire', 'privacy', 'email_hire_new', 'email_hire_received', 'email_reply',
 		'learning', 'school_group', 'school_group_view', 'my_school_groups', 'staff_school_groups',
 		'email_school_group_new', 'email_school_group_received',
@@ -274,15 +275,24 @@ function test_theatre_page_links_name_template_pages()
 }
 
 // Tickets and friends are the shop's: no shared part or card links a shop
-// page, so every part stands on a site without the shop (the account bar's
-// cart leaves by itself). The menu marks the current page itself.
+// page, but the footer's tickets, gift cards and gifts while the shop is on
+// when the template opens, so every part stands on a site without the shop
+// (the account bar's cart leaves by itself). The menu marks the current
+// page itself. The footer links the calendar on every site.
 function test_theatre_shared_parts_never_link_the_shop()
 {
+	$shop_on = defined('ECOMMERCE') && ECOMMERCE;
+	$d = _test_th_load();
+	$footer = json_encode($d['footer']);
 	$json = json_encode(_test_th_trees());
 	foreach (array('tickets', 'friends', 'product', 'cart', 'checkout', 'order', 'email_order') as $key) {
-		pg_assert_false(strpos($json, '{{page:' . $key . '}}') !== false, "shared parts do not link to $key");
+		$in_footer = in_array($key, array('tickets', 'friends'), true) && $shop_on;
+		pg_assert_same($in_footer, strpos($json, '{{page:' . $key . '}}') !== false, "shared parts link to $key only from the footer while the shop is on");
+		if ($in_footer) pg_assert_contains('{{page:' . $key . '}}', $footer, "the footer links $key");
 	}
-	$d = _test_th_load();
+	pg_assert_contains('{{page:calendar}}', $footer, 'the footer links the calendar');
+	pg_assert_same($shop_on, strpos($footer, '{{page:tickets}}#th-gift-cards') !== false, 'the footer links the gift cards while the shop is on');
+	pg_assert_same($shop_on, strpos($footer, '{{page:friends}}#th-gifts') !== false, 'the footer links the gifts while the shop is on');
 	pg_assert_contains('"cart_link"', json_encode($d['shared'][0]), 'the account bar carries the cart');
 	pg_assert_contains('{{page:whats_on}}', json_encode($d['header']), 'the header finds a performance');
 	pg_assert_contains('{{page:visit}}', json_encode($d['shared'][2]), 'the band plans a visit');
@@ -314,8 +324,9 @@ function _test_th_query_links($tree, $page)
 }
 
 // The footer opens the season on each state and each genre, in the words
-// the lists use; a genre card, an access card, a group card, a workshop
-// card and a space card open theirs the same way.
+// the lists use; a genre card, an access card, a group card and a workshop
+// card open theirs the same way (the hire page's space cards: the hire
+// test).
 function test_theatre_links_filter_in_the_lists_words()
 {
 	$d = _test_th_load();
@@ -327,7 +338,6 @@ function test_theatre_links_filter_in_the_lists_words()
 		'access'   => array('whats_on', 'access', 'access_titles'),
 		'group'    => array('youth_place', 'group', 'group_titles'),
 		'workshop' => array('school_group', 'workshop', 'school_workshop_choices'),
-		'space'    => array('hire', 'space', 'space_choices'),
 	);
 	foreach ($cases as $kind => $c) {
 		foreach ($d['cards'][$kind] as $key => $card) {
@@ -365,7 +375,7 @@ function test_theatre_cards_read_their_records()
 	$d = _test_th_load();
 	foreach ($d['cards']['production'] as $key => $card) {
 		list($tokens, $texts) = _test_th_card_reads($card);
-		foreach (array('photo_1', 'title', 'form_item_view', 'genre', 'status', 'run', 'stage', 'summary') as $t) pg_assert_true(isset($tokens[$t]), "production $key: card reads $t");
+		foreach (array('photo_1', 'title', 'form_item_view', 'genre', 'status', 'run', 'stage', 'credits', '__loop_index') as $t) pg_assert_true(isset($tokens[$t]), "production $key: playbill line reads $t");
 		pg_assert_true(in_array($d['productions'][$key]['title'], $texts, true), "production $key: sample title on the canvas");
 		pg_assert_true(in_array($d['words']['production'][$key], $texts, true), "production $key: sample state on the canvas");
 		pg_assert_true(in_array($d['words']['genre'][$key], $texts, true), "production $key: sample genre on the canvas");

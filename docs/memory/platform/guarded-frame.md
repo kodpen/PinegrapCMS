@@ -9,12 +9,12 @@ module: guarded_frame
 
 ## How is it built?
 - The panel frames one answer, the shell (`pg_guarded_frame_shell()`), with the sandbox `pg_guarded_frame_panel_sandbox($mode)` names. The shell holds the document in `<iframe id="pg-frame" srcdoc>` (escaped), sandboxed by `pg_guarded_frame_inner_sandbox($mode)`.
-- Why srcdoc: a request from an opaque-origin frame is cross-site, so the Lax session cookie would not ride on it; srcdoc needs no request, and the document inherits the shell's policy.
+- Why srcdoc: a request from an opaque-origin frame is cross-site, so the Lax session cookie would not ride on it; srcdoc needs no request and inherits the shell's policy.
 
 ## What are the modes?
 - `script` (a live page): shell policy `sandbox allow-scripts`, inline script and style only, pictures, fonts and media only as `data:`/`blob:`, every other source `'none'`, `form-action 'none'`, `frame-src 'none'`. Both frames lack `allow-same-origin`: two opaque origins. The site appends `pg_guarded_frame_reporter()` to the page: it posts the page's height.
 - `static` (no script at all): the document's frame has no `allow-scripts` and the policy allows only the shell's script by nonce, so nothing of the document runs. The shell keeps the site's origin (`sandbox allow-scripts allow-same-origin`) to measure the inert document beside it (ResizeObserver).
-- `mail` (#8861, `workspace/mail-html-preview.md`): `static` with links in a new tab and pictures; only the site's code asks for it (`pg_guarded_frame_kind()`).
+- `mail` (#8861, `workspace/mail-html-preview.md`): `static` with links in a new tab and pictures; only the site's code asks for it (`pg_guarded_frame_kind()`). More: `guarded-frame-anchors-store.md`.
 - No mode allows top navigation, forms, downloads or modals, and only `mail` popups; `Permissions-Policy` shuts camera, microphone, geolocation, payment and the like.
 
 ## What are the frame's messages?
@@ -31,8 +31,8 @@ module: guarded_frame
 - Unit tests: `tests/guarded_frame_test.php` (headers of each mode, shell markup, id and name refusal).
 - Browser: `node tests/js/guarded_frame_proofs.js` (Playwright, by hand, not in CI). `guarded_frame_server.php` serves the real shell, a stand-in panel and a logging outside origin.
 - Pages in `guarded_frame_pages/` try cookie, storage, parent, top, a panel action, outside loads of every kind, form, window, download, moving top or itself, a forged height; the mail tries script, event attributes, `javascript:` links, a nested srcdoc and a refresh.
-- A blocked self-navigation shows Chrome's error page in the frame; nothing left it.
+- A blocked self-navigation shows Chrome's error page; nothing left it.
 
 ## What does it not cover?
 - WebRTC: no CSP directive stops a peer connection, so a page could learn the reader's IP through STUN. It holds no secret of the reader's.
-- The proofs do not cover the `mail` mode yet.
+- The browser proofs skip the `mail` mode.

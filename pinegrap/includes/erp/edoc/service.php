@@ -1046,6 +1046,14 @@ function erp_edoc_invoice_cancellable($invoice)
     $external_id = trim((string) ($invoice['edoc_external_id'] ?? ''));
     $status = (string) ($invoice['edoc_status'] ?? 'none');
 
+    // A send in flight has no provider id yet, so the driver would find
+    // nothing to take back, and the draft it writes a moment later would
+    // land on a cancelled invoice.
+    if (($status === 'sending') && ($external_id === '') && !erp_edoc_invoice_send_stalled($invoice)) {
+        return array('ok' => false, 'manual' => false, 'url' => '', 'provider' => $provider,
+            'reason' => lang('The document is being sent right now; open the invoice again in a minute and cancel it then.'));
+    }
+
     // Nothing was ever created there.
     if (($external_id === '') && in_array($status, array('none', 'error', 'rejected'), true)) {
         return array('ok' => true, 'manual' => false, 'reason' => '', 'url' => '', 'provider' => $provider);
@@ -1377,6 +1385,35 @@ function erp_edoc_autosend()
 }
 
 /**
+ * Why a draft at the provider may not be handed to GİB, from the row alone,
+ * or ''. The screen, the bulk action and the order card ask the same gate
+ * the hand-over does. Pure.
+ *
+ * An invoice cancelled or still a draft here is never made a legal
+ * document there: a send that answered after the invoice was cancelled
+ * leaves its draft on the cancelled row.
+ *
+ * @param array $invoice  An erp_invoices row
+ * @return string
+ */
+function erp_edoc_invoice_submit_refusal($invoice)
+{
+    if ((trim((string) ($invoice['edoc_provider'] ?? '')) === '') || (trim((string) ($invoice['edoc_external_id'] ?? '')) === '')) {
+        return lang('The document has not been sent to a provider.');
+    }
+
+    if (in_array((string) ($invoice['status'] ?? ''), array('draft', 'cancelled'), true)) {
+        return lang('The invoice is not issued or has been cancelled here, so its draft at the provider is not handed to GİB; delete that draft on the provider\'s screen.');
+    }
+
+    if (in_array((string) ($invoice['edoc_status'] ?? 'none'), array('sent', 'accepted'), true)) {
+        return lang('The document has already gone; ask after its status instead of handing it over twice.');
+    }
+
+    return '';
+}
+
+/**
  * Hands a document the provider is holding as a draft to the tax authority.
  * This is the step that makes it a legal document; until it runs, the
  * record exists at the provider and nowhere else.
@@ -1398,17 +1435,14 @@ function erp_edoc_invoice_submit($invoice_id, $user_id = 0)
     }
 
     $provider = (string) $invoice['edoc_provider'];
+    $refusal = erp_edoc_invoice_submit_refusal($invoice);
 
-    if (($provider === '') || ((string) $invoice['edoc_external_id'] === '')) {
-        return array('success' => false, 'message' => '', 'error' => lang('The document has not been sent to a provider.'));
+    if ($refusal !== '') {
+        return array('success' => false, 'message' => '', 'error' => $refusal);
     }
 
     if (!erp_edoc_supports('submit_invoice', $provider)) {
         return array('success' => false, 'message' => '', 'error' => lang(array('string' => 'The {var:1} driver cannot hand a document to GİB yet.', 'vars' => erp_edoc_info($provider)['label'])));
-    }
-
-    if (in_array((string) $invoice['edoc_status'], array('sent', 'accepted'), true)) {
-        return array('success' => false, 'message' => '', 'error' => lang('The document has already gone; ask after its status instead of handing it over twice.'));
     }
 
     $result = erp_edoc_call('submit_invoice', array($invoice, (string) $invoice['edoc_external_id']), $provider);

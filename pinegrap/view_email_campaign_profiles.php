@@ -188,34 +188,40 @@ if (isset($_GET['export'])) {
             $schedule_time = prepare_form_data_for_output($email_campaign_profile['schedule_time'], 'time');
         }
 
-        // Text cells take the formula guard (csv_cell()): a product or form
-        // name in action_item comes from outside the panel too. The import
-        // takes it off again.
-        echo
-            '"' . csv_cell($email_campaign_profile['name']) . '",' .
-            '"' . $email_campaign_profile['enabled'] . '",' .
-            '"' . $email_campaign_profile['action'] . '",' .
-            '"' . csv_cell($action_item) . '",' .
-            '"' . $email_campaign_profile['action_item_id'] . '",' .
-            '"' . csv_cell($email_campaign_profile['subject']) . '",' .
-            '"' . $email_campaign_profile['format'] . '",' .
-            '"' . csv_cell($email_campaign_profile['body']) . '",' .
-            '"' . csv_cell($page_name) . '",' .
-            '"' . $email_campaign_profile['page_id'] . '",' .
-            '"' . csv_cell($email_campaign_profile['from_name']) . '",' .
-            '"' . csv_cell($email_campaign_profile['from_email_address']) . '",' .
-            '"' . csv_cell($email_campaign_profile['reply_email_address']) . '",' .
-            '"' . csv_cell($email_campaign_profile['bcc_email_address']) . '",' .
-            '"' . $email_campaign_profile['schedule_length'] . '",' .
-            '"' . $email_campaign_profile['schedule_unit'] . '",' .
-            '"' . $email_campaign_profile['schedule_period'] . '",' .
-            '"' . $email_campaign_profile['schedule_base'] . '",' .
-            '"' . $schedule_time . '",' .
-            '"' . $email_campaign_profile['purpose'] . '",' .
-            '"' . pg_csv_export_time($email_campaign_profile['created_timestamp']) . '",' .
-            '"' . csv_cell($email_campaign_profile['created_username']) . '",' .
-            '"' . pg_csv_export_time($email_campaign_profile['last_modified_timestamp']) . '",' .
-            '"' . csv_cell($email_campaign_profile['last_modified_username']) . '"' . "\n";
+        // Text cells (their indexes below) take the formula guard: a product
+        // or form name in action_item comes from outside the panel too. The
+        // import takes it off again. pg_csv_export_line() writes a cell
+        // ending in a backslash so the import's backslash escape keeps it
+        // inside the cell instead of running into the next profile.
+        echo pg_csv_export_line(
+            array(
+                $email_campaign_profile['name'],
+                $email_campaign_profile['enabled'],
+                $email_campaign_profile['action'],
+                $action_item,
+                $email_campaign_profile['action_item_id'],
+                $email_campaign_profile['subject'],
+                $email_campaign_profile['format'],
+                $email_campaign_profile['body'],
+                $page_name,
+                $email_campaign_profile['page_id'],
+                $email_campaign_profile['from_name'],
+                $email_campaign_profile['from_email_address'],
+                $email_campaign_profile['reply_email_address'],
+                $email_campaign_profile['bcc_email_address'],
+                $email_campaign_profile['schedule_length'],
+                $email_campaign_profile['schedule_unit'],
+                $email_campaign_profile['schedule_period'],
+                $email_campaign_profile['schedule_base'],
+                $schedule_time,
+                $email_campaign_profile['purpose'],
+                pg_csv_export_time($email_campaign_profile['created_timestamp']),
+                $email_campaign_profile['created_username'],
+                pg_csv_export_time($email_campaign_profile['last_modified_timestamp']),
+                $email_campaign_profile['last_modified_username'],
+            ),
+            array(0, 3, 5, 7, 8, 10, 11, 12, 13, 21, 23)
+        );
     }
 
     exit;

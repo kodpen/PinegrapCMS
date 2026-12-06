@@ -42,7 +42,9 @@ function pg_page_bulk_sitemap_types()
  * @param array $page  The page as stored: page_type, page_folder,
  *                     page_search, sitemap, noindex, nofollow (0 while the
  *                     columns are missing), is_visual (1 when the visual
- *                     editor opens the page)
+ *                     editor opens the page), is_draft (1 for a page in the
+ *                     Drafts folder), stored_styles ('desktop'/'mobile' =>
+ *                     style id where the styles are written, when read)
  * @param array $set   The values asked for; a missing key or null leaves
  *                     the field alone: folder, search, sitemap, comments,
  *                     noindex, nofollow ('0'/'1', the last two only where
@@ -51,7 +53,8 @@ function pg_page_bulk_sitemap_types()
  * @param int   $role  The operator's role
  * @return array  'columns' (column => value to write), 'styles'
  *                ('desktop'/'mobile' => style id), 'style_skipped' (a
- *                style was asked for a visual-editor page), 'stale'
+ *                style was asked for a visual-editor page),
+ *                'folder_skipped' (a draft was asked to move), 'stale'
  *                (a column the SEO score reads changes; a style written
  *                to the page marks it too), 'tag_cloud'
  *                ('add', 'remove' or '')
@@ -61,6 +64,7 @@ function pg_page_bulk_decide($page, $set, $role)
     $columns = array();
     $styles = array();
     $style_skipped = false;
+    $folder_skipped = false;
 
     $flag = function ($key) use ($set) {
         if (!isset($set[$key])) {
@@ -72,7 +76,14 @@ function pg_page_bulk_decide($page, $set, $role)
 
     $folder = (isset($set['folder']) && ((int) $set['folder'] > 0)) ? (int) $set['folder'] : null;
     if (($folder !== null) && ($folder != (int) $page['page_folder'])) {
-        $columns['page_folder'] = $folder;
+        // A draft leaves the Drafts folder only through Publish in the Page
+        // Design Studio, which applies its approval, experiment and bundle
+        // holds; a move is not a publish.
+        if (!empty($page['is_draft'])) {
+            $folder_skipped = true;
+        } else {
+            $columns['page_folder'] = $folder;
+        }
     }
 
     $search = $flag('search');
@@ -128,7 +139,14 @@ function pg_page_bulk_decide($page, $set, $role)
             $style_skipped = true;
             continue;
         }
-        $styles[$device] = max(0, (int) $set[$key]);
+        $style_id = max(0, (int) $set[$key]);
+
+        // The style the page already has is no change.
+        if (isset($page['stored_styles'][$device]) && ((int) $page['stored_styles'][$device] === $style_id)) {
+            continue;
+        }
+
+        $styles[$device] = $style_id;
     }
 
     $tag_cloud = '';
@@ -142,6 +160,7 @@ function pg_page_bulk_decide($page, $set, $role)
         'columns' => $columns,
         'styles' => $styles,
         'style_skipped' => $style_skipped,
+        'folder_skipped' => $folder_skipped,
         'stale' => (count($stale_columns) > 0),
         'tag_cloud' => $tag_cloud,
     );
@@ -157,6 +176,7 @@ function pg_page_bulk_tally_start()
     return array_fill_keys(array(
         'pages', 'folder', 'search_on', 'search_off', 'sitemap_on', 'sitemap_off',
         'style_desktop', 'style_mobile', 'style_skipped', 'sitemap_noindex', 'sitemap_type',
+        'folder_draft',
     ), 0);
 }
 
@@ -173,7 +193,7 @@ function pg_page_bulk_tally_start()
  * @param array $decision  pg_page_bulk_decide()
  * @return array  pages, folder, search_on, search_off, sitemap_on,
  *                sitemap_off, style_desktop, style_mobile, style_skipped,
- *                sitemap_noindex, sitemap_type
+ *                sitemap_noindex, sitemap_type, folder_draft
  */
 function pg_page_bulk_tally($tally, $page, $set, $decision)
 {
@@ -207,6 +227,10 @@ function pg_page_bulk_tally($tally, $page, $set, $decision)
         $tally['style_skipped']++;
     }
 
+    if (!empty($decision['folder_skipped'])) {
+        $tally['folder_draft']++;
+    }
+
     // Asked on, not on before and not written: say why.
     if (isset($set['sitemap']) && ((string) $set['sitemap'] === '1')
         && ((int) $page['sitemap'] !== 1) && empty($columns['sitemap'])) {
@@ -222,19 +246,22 @@ function pg_page_bulk_tally($tally, $page, $set, $decision)
  * Whether pages may be moved into a folder: it exists, and it is neither in
  * the Recycle Bin (a page moved there would have no restore record) nor the
  * Workspace's folder or below it, which the page folder picker leaves out
- * (pg_page_folder_left_out()). Pure over the rows.
+ * (pg_page_folder_left_out()), nor the Drafts folder, which a page enters
+ * only from the Page Design Studio. Pure over the rows.
  *
  * @param int   $folder_id
  * @param array $rows      folder_id => array('folder_parent' => …)
  * @param int   $workspace the Workspace's folder, 0 when there is none
  * @param int   $bin       the Recycle Bin folder, 0 when there is none
+ * @param int   $drafts    the Drafts folder, 0 when there is none
  * @return bool
  */
-function pg_page_bulk_folder_ok($folder_id, $rows, $workspace, $bin)
+function pg_page_bulk_folder_ok($folder_id, $rows, $workspace, $bin, $drafts = 0)
 {
     $folder_id = (int) $folder_id;
 
     return ($folder_id > 0)
+        && ($folder_id !== (int) $drafts)
         && isset($rows[$folder_id])
         && !pg_folder_in_bin_chain($rows, $folder_id, (int) $bin)
         && !pg_page_folder_left_out($folder_id, $rows, (int) $workspace);
@@ -334,10 +361,14 @@ function pg_page_bulk_edit_dialog($user, $form_id)
  * The page row pg_page_bulk_decide() reads, with the search keywords the
  * tag cloud update needs. False when there is no such page.
  *
- * @param int $page_id
+ * @param int      $page_id
+ * @param int|null $style_target where the styles are written, so the page's
+ *                               stored ones are read for the comparison: the
+ *                               preview theme's id, 0 for the page itself,
+ *                               null to read none
  * @return array|false
  */
-function pg_page_bulk_fetch($page_id)
+function pg_page_bulk_fetch($page_id, $style_target = null)
 {
     $noindex = pg_page_noindex_ready() ? 'noindex, nofollow' : "'0' AS noindex, '0' AS nofollow";
 
@@ -349,6 +380,8 @@ function pg_page_bulk_fetch($page_id)
             page_type,
             page_search,
             page_search_keywords,
+            page_style,
+            mobile_style_id,
             sitemap,
             " . $noindex . ",
             (" . pg_page_visual_design_sql('page.') . ") AS is_visual
@@ -356,7 +389,52 @@ function pg_page_bulk_fetch($page_id)
         WHERE page_id = ?", array((int) $page_id));
     $row = $result ? mysqli_fetch_assoc($result) : null;
 
-    return $row ? $row : false;
+    if (!$row) {
+        return false;
+    }
+
+    $row['is_draft'] = pg_page_is_draft($row['page_folder']) ? 1 : 0;
+
+    if ((int) $style_target > 0) {
+        $row['stored_styles'] = pg_page_bulk_preview_styles((int) $row['page_id'], (int) $style_target);
+
+        if ($row['stored_styles'] === false) {
+            return false;
+        }
+    } elseif ($style_target !== null) {
+        $row['stored_styles'] = array('desktop' => (int) $row['page_style'], 'mobile' => (int) $row['mobile_style_id']);
+    }
+
+    return $row;
+}
+
+/**
+ * A page's styles for a previewed theme, from its preview_styles rows; no
+ * row is the activated style, 0.
+ *
+ * @param int $page_id
+ * @param int $preview_theme_id
+ * @return array|false 'desktop'/'mobile' => style id; false when the read failed
+ */
+function pg_page_bulk_preview_styles($page_id, $preview_theme_id)
+{
+    $styles = array('desktop' => 0, 'mobile' => 0);
+    $result = db_q(
+        "SELECT device_type, style_id FROM preview_styles
+        WHERE (page_id = ?) AND (theme_id = ?)",
+        array((int) $page_id, (int) $preview_theme_id));
+
+    if ($result === false) {
+        return false;
+    }
+
+    while ($row = mysqli_fetch_assoc($result)) {
+        if (isset($styles[$row['device_type']])) {
+            $styles[$row['device_type']] = (int) $row['style_id'];
+        }
+    }
+
+    return $styles;
 }
 
 /**

@@ -92,14 +92,14 @@ $private_pages[] = array(
             )))),
         $el('section', 'py-5', lang('Private Rooms'), array(
             $container(array(
-                $section_header(lang('The rooms'), lang('Three rooms for your evening')),
-                $row($room_cards, '4'),
+                $fx($section_header(lang('The rooms'), lang('Three rooms for your evening')), $fade_in),
+                $rise($row($room_cards, '4'), 120),
             )),
         ), $searchable('rt-private-rooms', lang('private room, wine cellar, garden room, group, capacity, seats'))),
         $el('section', 'py-5 bg-body-tertiary', lang('Occasions'), array(
             $container(array(
-                $section_header(lang('What we host'), lang('One party at a time, cooked for you')),
-                $row($occasion_cards, '4'),
+                $fx($section_header(lang('What we host'), lang('One party at a time, cooked for you')), $fade_in),
+                $rise($row($occasion_cards, '4')),
             )),
         ), $searchable('rt-private-occasions', lang('birthday, wedding dinner, company dinner, reception, party, celebration'))),
         $el('section', 'py-5', lang('How It Works'), array(
@@ -107,11 +107,11 @@ $private_pages[] = array(
                 $row(array(
                     $col(array(
                         $section_header(lang('How it works'), lang('From the first question to the evening')),
-                        $el('ol', 'list-unstyled mb-0', lang('Steps'), array(
+                        $rise($el('ol', 'list-unstyled mb-0', lang('Steps'), array(
                             $step(1, lang('Tell us about it'), lang('The occasion, the date, how many guests and the room you like, in a short enquiry.')),
                             $step(2, lang('Get a proposal'), lang('Within two working days: the room, a menu written for you, the wines and the price, on your enquiry\'s page.')),
                             $step(3, lang('Taste and confirm'), lang('We hold the date while you decide; the menu and the wines are settled with you under your enquiry.')),
-                        )),
+                        )), 150),
                     ), '', '6'),
                     $col(array(
                         $section_header(lang('Good to know'), lang('Before you ask')),

@@ -340,7 +340,7 @@ function test_settings_accounting_save_refuses_bad_series_and_recipients()
 		pg_assert_true((strpos($save, $mark) !== false) && (strpos($save, $mark) < $stop), $mark . ' before the write');
 	}
 
-	pg_assert_contains("preg_match('/^[A-Z0-9]{0,10}\$/', \$erp_default_series_value)", $save);
+	pg_assert_contains('erp_series_input_valid($erp_default_series_value)', $save, 'the series is checked by the shared rule');
 	pg_assert_contains("erp_default_series = '\" . escape(\$erp_default_series_value) . \"'", $save, 'stored as checked');
 	pg_assert_same(false, strpos($save, "(int) post_value('erp_auto_invoice_min_total')"), 'no truncated amount');
 	pg_assert_same(false, strpos($save, "(int) post_value('erp_notify_collection_min')"), 'no truncated amount');

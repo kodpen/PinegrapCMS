@@ -30,6 +30,12 @@ function test_settings_maintenance_cron_command()
 	pg_assert_same('/usr/local/bin/php -q /srv/pg/job.php >/dev/null 2>&1', pg_maintenance_cron_command('Linux', '/srv/pg', 'job.php'), 'a unix-like server');
 	pg_assert_same('/usr/local/bin/php -q /srv/pg/auto_backup.php >/dev/null 2>&1', pg_maintenance_cron_command('BSD', '/srv/pg', 'auto_backup.php'), 'every family but Windows takes the same form');
 	pg_assert_same('C:\PHP\php.exe -q D:\pg\job.php', pg_maintenance_cron_command('Windows', 'D:\pg', 'job.php'), 'Windows');
+
+	// A folder with a space split the path in two: the task ran PHP on a
+	// file that does not exist and nothing was scheduled.
+	pg_assert_same('/usr/local/bin/php -q \'/home/a b/pg/job.php\' >/dev/null 2>&1', pg_maintenance_cron_command('Linux', '/home/a b/pg', 'job.php'), 'a unix path with a space is quoted');
+	pg_assert_same('/usr/local/bin/php -q \'/srv/it\'\\\'\'s/job.php\' >/dev/null 2>&1', pg_maintenance_cron_command('Linux', "/srv/it's", 'job.php'), 'a quote inside it is kept');
+	pg_assert_same('C:\PHP\php.exe -q "C:\inetpub\my site\job.php"', pg_maintenance_cron_command('Windows', 'C:\inetpub\my site', 'job.php'), 'a Windows path with a space is quoted');
 }
 
 function test_settings_maintenance_cron_every_job_has_a_line()
@@ -95,6 +101,39 @@ function test_settings_maintenance_cron_steps()
 	pg_assert_same('Usually not needed', $inline[0]['title'], 'an inline job first says it rarely needs a task');
 }
 
+function test_settings_maintenance_cron_search_index_task_once_a_day()
+{
+	// The general job runs the search index every hour, and between full
+	// passes such a run only adds what changed. A task of its own always does
+	// the full pass, so its drawer said "Run it every 1 hour" above a note
+	// that a full read of the site is better once a day.
+	$job = array('label' => 'Search index', 'interval' => 3600, 'dispatch' => true);
+	$steps = pg_maintenance_cron_steps('update_search_index', $job, 'Linux', 'x');
+	$schedule = '';
+
+	foreach ($steps as $step) {
+		if ($step['title'] === 'Set its schedule') {
+			$schedule = $step['text'];
+		}
+	}
+
+	pg_assert_same('Run it once a day.', $schedule, 'a task of its own runs the full pass once a day');
+	pg_assert_same(false, strpos(implode(' ', array_column($steps, 'title')), 'once an hour'), 'no note that allows an hourly full pass');
+	pg_assert_same('Recommended: once a day', pg_maintenance_cron_task_schedule('update_search_index', $job), 'the drawer\'s line says the same');
+	pg_assert_same('Recommended: once a week', pg_maintenance_cron_task_schedule('auto_backup', array('interval' => 604800)), 'another job keeps its interval');
+	pg_assert_same('With every run of the general job', pg_maintenance_cron_task_schedule('push_job', array('interval' => 60, 'inline' => true)), 'an inline job');
+}
+
+function test_settings_maintenance_cron_recurring_payment_note_names_the_gateway()
+{
+	// The job only works with the gateway Site Settings lists as PayPal
+	// Payments Pro; the note named a product the payment gateway list has not.
+	$text = implode(' ', array_column(pg_maintenance_cron_notes('recurring_payment_job'), 'text'));
+
+	pg_assert_contains('PayPal Payments Pro', $text, 'the gateway as Site Settings names it');
+	pg_assert_same(false, strpos($text, 'Website Payments Pro'), 'not a name the list lacks');
+}
+
 function test_settings_maintenance_cron_list_markup()
 {
 	$rows = array(
@@ -136,13 +175,29 @@ function test_settings_maintenance_cron_job_names_are_searched()
 	$labels = pg_settings_card_labels($html, array('pgset-cron'));
 
 	pg_assert_same(array('SEO scores', 'Email campaigns'), $labels['pgset-cron'], 'every job\'s name, without the config.php note');
-	pg_assert_contains('<label class="pg-field-label mb-0" for="job_dispatch_job_seo_score_job" id="job_dispatch_job_seo_score_job_name">SEO scores</label>', $html, 'the name labels its switch');
+	pg_assert_contains('<label class="pg-field-label mb-0" id="job_dispatch_job_seo_score_job_name">SEO scores</label>', $html, 'the name is a label');
+	pg_assert_contains('aria-labelledby="job_dispatch_job_seo_score_job_name"', $html, 'and names its switch');
+}
+
+function test_settings_maintenance_cron_name_does_not_toggle_hidden_switch()
+{
+	// While Run the jobs with the general job is off a job's switch is
+	// hidden; a label tied to it by for= still toggled it on a click on the
+	// job's name, and Save stored a selection nobody saw change.
+	$rows = array(
+		'seo_score_job' => array('name' => 'SEO scores', 'line' => 'Line.', 'schedule' => 'Recommended: once a day', 'on' => true, 'active' => true),
+	);
+
+	pg_assert_same(false, strpos(pg_maintenance_cron_list_html($rows, false), ' for="job_dispatch_job_'), 'the name is not tied to the hidden switch');
 }
 
 function test_settings_maintenance_cron_drawer()
 {
 	$job = array('label' => 'Auto backup', 'interval' => 604800, 'dispatch' => true);
 	$html = pg_maintenance_cron_guide_drawer('auto_backup', $job, 'Linux', '/usr/local/bin/php -q /x/auto_backup.php', true, 'Enable it.');
+	$search = pg_maintenance_cron_guide_drawer('update_search_index', array('label' => 'Search index', 'interval' => 3600, 'dispatch' => true), 'Linux', 'x', true);
+
+	pg_assert_contains('Recommended: once a day', $search, 'the search index drawer\'s line names the task\'s schedule');
 
 	pg_assert_contains('id="pgset-cron-auto-backup-guide"', $html, 'its id');
 	pg_assert_contains('stepper pg-stepper-cards', $html, 'the numbered steps');

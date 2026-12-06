@@ -108,6 +108,11 @@ function pg_encryption_key_reset_labels()
         'translation'   => lang('Machine translation key'),
         'activitypub'   => lang('ActivityPub signing key'),
         'workspace'     => lang('Workspace connections'),
+        'supplier_feeds' => lang('Supplier feed credentials'),
+        'map_tiles'     => lang('Map tiles key'),
+        'prototype_links' => lang('Prototype link addresses'),
+        'event_tickets' => lang('Event tickets key'),
+        'ad_conversions' => lang('Ad conversion access tokens'),
     );
 }
 
@@ -190,6 +195,48 @@ function pg_encryption_key_reset_summary(array $areas, array $labels)
     }
 
     return $summary;
+}
+
+/**
+ * The text of data/config.php with $new_key in place of the ENCRYPTION_KEY
+ * define.
+ *
+ * Pure. Only the define itself changes: a replace of the old key's text over
+ * the whole file also changed another define holding the same text (a
+ * database name), and missed a key written escaped or one that is empty, so
+ * the values were sealed with a key the file did not hold. A define in
+ * another shape is changed only where the old key's text occurs once in the
+ * file. '' when the define cannot be found for sure: nothing may be written
+ * then.
+ *
+ * @param string $content the file as read
+ * @param string $old_key the key the request runs with
+ * @param string $new_key
+ * @param bool   $defined whether ENCRYPTION_KEY is defined now
+ * @return string
+ */
+function pg_encryption_key_config_content($content, $old_key, $new_key, $defined)
+{
+    $content = (string) $content;
+    $old_key = (string) $old_key;
+
+    if (!$defined) {
+        $written = pg_config_insert_line($content, pg_config_define_line('ENCRYPTION_KEY', $new_key) . ' // DO NOT MODIFY OR SHARE');
+
+        return ($written === $content) ? '' : $written;
+    }
+
+    $pattern = "/define\\s*\\(\\s*'ENCRYPTION_KEY'\\s*,\\s*" . pg_config_define_value_pattern() . "\\s*\\);/i";
+
+    if (preg_match_all($pattern, $content) === 1) {
+        return (string) preg_replace($pattern, addcslashes(pg_config_define_line('ENCRYPTION_KEY', $new_key), '\\$'), $content);
+    }
+
+    if (($old_key !== '') && (substr_count($content, $old_key) === 1) && (stripos($content, 'ENCRYPTION_KEY') !== false)) {
+        return str_replace($old_key, (string) $new_key, $content);
+    }
+
+    return '';
 }
 
 /**

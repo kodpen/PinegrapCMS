@@ -368,6 +368,7 @@ $footer = function () use ($el, $para, $link, $icon, $span, $heading, $attr, $ca
                 $column(lang('Get Involved'), array(
                     $link(lang('Donate'), '{{page:donate}}', $plain),
                     $link(lang('Volunteer'), '{{page:volunteer}}', $plain),
+                    $link(lang('Volunteer Shifts'), '{{page:volunteer_shifts}}', $plain),
                     $link(lang('Events'), '{{page:events}}', $plain),
                     $link(lang('My Account'), '{{page:my_account}}', $plain),
                 )),

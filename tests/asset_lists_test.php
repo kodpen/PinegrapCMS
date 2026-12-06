@@ -120,6 +120,21 @@ function test_control_panel_stylesheet_urls_keep_a_private_label_sheet()
 	pg_assert_same(array('/x.css'), pg_control_panel_stylesheet_urls('/x.css', array()), 'no default list');
 }
 
+// config.php naming the panel's own first source (the example its template
+// gives, or a src-mode default saved with an older ?v=) gets the sources
+// after it too: the first alone would drop every rule LF4 moved out of it.
+function test_control_panel_stylesheet_urls_follow_a_configured_first_source()
+{
+	$minified = array('/pinegrap/assets/css/backend.min.css?v=3');
+	$sources = array('/pinegrap/assets/css/backend.src.css?v=1', '/pinegrap/assets/css/backend_more.src.css?v=2');
+
+	pg_assert_same(array('/pinegrap/assets/css/backend.src.css', '/pinegrap/assets/css/backend_more.src.css?v=2'), pg_control_panel_stylesheet_urls('/pinegrap/assets/css/backend.src.css', $minified, $sources), 'the template\'s example: its address, then the other sources');
+	pg_assert_same(array('/pinegrap/assets/css/backend.src.css?v=0', '/pinegrap/assets/css/backend_more.src.css?v=2'), pg_control_panel_stylesheet_urls('/pinegrap/assets/css/backend.src.css?v=0', $sources, $sources), 'an older stamp in src mode');
+	pg_assert_same(array('https://example.test/pinegrap/assets/css/backend.src.css', '/pinegrap/assets/css/backend_more.src.css?v=2'), pg_control_panel_stylesheet_urls('https://example.test/pinegrap/assets/css/backend.src.css', $minified, $sources), 'with the host');
+	pg_assert_same(array('https://cdn.example.com/backend.src.css'), pg_control_panel_stylesheet_urls('https://cdn.example.com/backend.src.css', $minified, $sources), 'a private-label sheet of the same name elsewhere stays alone');
+	pg_assert_same(array('/pinegrap/assets/css/backend.min.css?v=1'), pg_control_panel_stylesheet_urls('/pinegrap/assets/css/backend.min.css?v=1', $minified, $sources), 'the built copy holds every source');
+}
+
 // The visual designer's stylesheet is built from its list, style_designer.css
 // first; a source added beside it is named style_designer_<topic>.css, so the
 // Bootstrap 6 checks read it as the editor's. The screen prints one <link> a

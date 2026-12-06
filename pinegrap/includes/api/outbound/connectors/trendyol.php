@@ -88,6 +88,7 @@ function mp_trendyol_connector() {
 		'label_carrier'       => 'mp_trendyol_common_label_carrier',
 		'send_invoice_link'   => 'mp_trendyol_send_invoice_link',
 		'mark_invoiced'       => 'mp_trendyol_mark_invoiced',
+		'invoice_number_problem' => 'mp_trendyol_invoice_number_problem',
 		'claims'              => 'mp_trendyol_claims',
 		'approve_claim'       => 'mp_trendyol_approve_claim',
 		'claim_issue_reasons' => 'mp_trendyol_claim_issue_reasons',
@@ -2356,6 +2357,8 @@ function mp_trendyol_package($entry) {
 		// the package's timestamp, and "Try again" moves the pull cursor back to
 		// it, so it has to be on the scale the feed is asked on.
 		'placed_at'         => isset($entry['lastModifiedDate']) ? mp_trendyol_seconds($entry['lastModifiedDate']) : 0,
+		// When the buyer placed it: the order is dated by this.
+		'ordered_at'        => isset($entry['orderDate']) ? mp_trendyol_seconds($entry['orderDate']) : 0,
 		'currency'          => ($currency !== '') ? $currency : 'TRY',
 		'customer' => array(
 			'first_name' => $first,

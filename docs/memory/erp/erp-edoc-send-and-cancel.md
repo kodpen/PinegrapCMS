@@ -8,15 +8,15 @@ description: How an ERP invoice goes through the e-document provider: the send g
 - `edoc_status` `created` is refused (hand that draft over); `queued`, `sending`, `sent`, `accepted` too (poll instead), except a stalled send (below).
 
 ## What if a send stops before the provider answers?
-- A request that ends inside the driver call (Windows counts the provider wait in `max_execution_time`, a killed process, a fatal error) leaves `sending` with no `edoc_external_id`. `erp_edoc_invoice_send_stalled()`: such a row last written over 15 minutes ago. The gate lets it go again like `error` without an id, and the driver's own check runs (Paraşüt's unsure mark); a fresh one is refused.
-- The order card offers the send instead of a status question; it and the invoice screen say a draft may already be at the provider. Repair and Move to today stay closed; a later write to the row restarts the 15 minutes.
+- A request that ends inside the driver call (a time limit, a killed process, a fatal error) leaves `sending` with no `edoc_external_id`. `erp_edoc_invoice_send_stalled()`: such a row last written over 15 minutes ago. The gate lets it go again like `error` without an id, and the driver's own check runs (Paraşüt's unsure mark); a fresh one is refused.
+- The order card offers the send instead of a status question; it and the invoice screen say a draft may already be at the provider. Repair and Move to today stay closed; a later write restarts the 15 minutes.
 
 ## How does a send run? (`erp_edoc_invoice_send()`)
 - A 0% VAT line with no exemption code stops it before any request (#11983, erp-vat-exemption-send-check.md).
 - `sending` is set before the call only where status, id and `updated_at` are as the gate read them (`erp_edoc_invoice_send_claim_where()`); else it stops, so two sends at once make one (#7045). The account's linked provider card code goes along (`erp_edoc_account_link_code()`).
 - Failure: `error` + `edoc_error` (provider's words). Success: `edoc_provider`, `edoc_external_id`, the driver's status, `edoc_sent_at`, and `gib_uuid` / `gib_number` when the answer has them; event `erp.invoice.edoc_changed`.
 - Both drivers answer `created`: a draft at the provider, not a document yet. With "Hand the document to GİB in the same step" on (`config.erp_edoc_autosend`, 4.63, default 1, `erp_edoc_autosend()`) the same click runs `erp_edoc_invoice_submit()`; off, the operator presses Hand to GİB. A failed hand-over leaves `created` with the provider's words; no second draft is made.
-- `erp_edoc_invoice_submit()` never creates: refuses `sent` / `accepted`, writes `sent` on success.
+- `erp_edoc_invoice_submit()` never creates; writes `sent` on success. Its gate: erp-e-document-guards.md.
 
 ## How is the status read?
 - `erp_edoc_invoice_poll()` asks the provider that carries the document: the invoice, the order card or the list's bulk action. Nothing polls on its own or processes `erp_edoc_queue`; neither provider has a webhook.
@@ -24,6 +24,6 @@ description: How an ERP invoice goes through the e-document provider: the send g
 - A poll may name the provider card the invoice landed on (`party`); an account without a card is then linked to it (`erp_edoc_account_link_from_invoice()`).
 
 ## How is a sent document taken back?
-- Screens never decide per provider: `erp_edoc_invoice_cancellable($invoice)` answers `ok, manual, reason, url` from the row alone (the driver's `cancellable()`, else a general answer); `erp_edoc_invoice_provider_cancel()` runs the driver's `cancel_invoice()`: delete a draft, cancel through the API, or check the operator did it on the provider's screen (`url`).
+- Screens never decide per provider: `erp_edoc_invoice_cancellable($invoice)` answers `ok, manual, reason, url` from the row alone (the driver's `cancellable()`, else a general answer; a send in flight: erp-e-document-guards.md); `erp_edoc_invoice_provider_cancel()` runs the driver's `cancel_invoice()`: delete a draft, cancel through the API, or check the operator did it on the provider's screen (`url`).
 - The local cancel (`erp_invoice_cancel()`) runs only after the provider agrees; a refusal leaves both sides as they were. A deleted draft clears `edoc_external_id` (`none`); a cancelled document keeps its numbers (`cancelled`).
 - A sent e-Fatura is never cancelled: the buyer answers with a return invoice. Per case: erp-edoc-cancel-paths.md; per order: erp-order-cancel-and-refund.md; per provider: erp-parasut-driver.md, erp-isbasi-poll-documents-screens.md.

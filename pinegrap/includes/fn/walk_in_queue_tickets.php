@@ -5,10 +5,11 @@
  * Taking a walk-in queue number and following it: the public page
  * (queue.php) and staff on a place's screen add a number; the person's page
  * opens by the number's signed link and reads where it stands; "Leave the
- * queue" ends it. A number gets at most three notices, each once: when it
- * is taken, when few are ahead and when it is called, by WhatsApp or SMS
- * to the phone given for the number, or by e-mail when only an e-mail is
- * given. They are service messages (kind queue): no marketing consent is
+ * queue" ends it. A number gets a notice when it is taken and when few are
+ * ahead, each once, and one called notice for each call: a number put back
+ * to waiting (moved back by Not here, sent to another service) is told
+ * again when a desk calls it anew. They go by WhatsApp or SMS to the phone
+ * given for the number, or by e-mail when only an e-mail is given. They are service messages (kind queue): no marketing consent is
  * asked and they carry no promotion. The reading and the texts are pure;
  * the rest needs pg_waiting_ready().
  *
@@ -27,6 +28,12 @@ const PG_WAITING_PARTY_MAX = 50;
 
 /** Days of handled numbers the estimate reads. */
 const PG_WAITING_HANDLED_DAYS = 14;
+
+/**
+ * The notice bits a number keeps when it waits again: all but the called
+ * bit (4), so its next call is told and "N are ahead" is not sent twice.
+ */
+const PG_WAITING_NOTICE_KEEP_ON_WAIT_AGAIN = 251;
 
 /** Seconds a notice may wait in its queue before it is no longer worth sending. */
 const PG_WAITING_NOTICE_EXPIRES = 7200;
@@ -150,8 +157,9 @@ function pg_waiting_notice_text($kind, $custom, $values)
 }
 
 /**
- * The bit a notice sets on its number, so each goes once and a number gets
- * three at most. Pure.
+ * The bit a notice sets on its number, so each goes once: taken and ahead
+ * once per number, called once per call (the bit is cleared when the
+ * number waits again). Pure.
  *
  * @param string $kind
  * @return int 0 for an unknown kind
@@ -161,6 +169,62 @@ function pg_waiting_notice_bit($kind)
     $bits = array('taken' => 1, 'ahead' => 2, 'called' => 4);
 
     return $bits[$kind] ?? 0;
+}
+
+/**
+ * Whether a notice of this kind may still be claimed on a number with
+ * these bits: what the conditional UPDATE of pg_waiting_notify() checks.
+ * Pure.
+ *
+ * @param string $kind
+ * @param int    $bits the number's notices
+ * @return bool
+ */
+function pg_waiting_notice_due($kind, $bits)
+{
+    $bit = pg_waiting_notice_bit($kind);
+
+    return ($bit !== 0) && (((int) $bits & $bit) === 0);
+}
+
+/**
+ * A number's notice bits once it waits again: the called bit is cleared so
+ * the next call is told; taken and ahead stay. Pure.
+ *
+ * @param int $bits
+ * @return int
+ */
+function pg_waiting_notices_waiting_again($bits)
+{
+    return (int) $bits & PG_WAITING_NOTICE_KEEP_ON_WAIT_AGAIN;
+}
+
+/**
+ * The SET item that clears the called bit, written in the same UPDATE that
+ * puts a number back to waiting.
+ *
+ * @return string
+ */
+function pg_waiting_notices_wait_again_sql()
+{
+    return 'notices = notices & ' . PG_WAITING_NOTICE_KEEP_ON_WAIT_AGAIN;
+}
+
+/**
+ * The SMS and WhatsApp reference of a notice. The outbox drops a message
+ * whose reference it has seen, so a called notice carries its call time:
+ * a number called anew after waiting again gets a reference of its own,
+ * while one call keeps one. Pure.
+ *
+ * @param array  $ticket id, called_at
+ * @param string $kind
+ * @return string at most 64 characters
+ */
+function pg_waiting_notice_reference($ticket, $kind)
+{
+    $reference = 'queue:' . (int) $ticket['id'] . ':' . $kind;
+
+    return ($kind === 'called') ? $reference . ':' . (int) ($ticket['called_at'] ?? 0) : $reference;
 }
 
 /**
@@ -398,6 +462,29 @@ function pg_waiting_take_check($place, $values, $way, $now)
 }
 
 /**
+ * The notice bits a new number is written with: the "ahead" bit when few
+ * stand ahead already, so the "taken" notice is the only one. Not for a
+ * booking taken before its time: it stands at the booked time and the
+ * walk-ins taken until then stand before it, so it is told when the line
+ * comes close. Pure.
+ *
+ * @param int $ahead         people ahead at the take
+ * @param int $setting       tell when this many are ahead
+ * @param int $booking_at    the booked time, 0 for a walk-in
+ * @param int $now
+ * @param int $grace_seconds
+ * @return int
+ */
+function pg_waiting_take_notices($ahead, $setting, $booking_at, $now, $grace_seconds)
+{
+    if (pg_waiting_order_time(array('joined_at' => (int) $now, 'booking_at' => (int) $booking_at), (int) $grace_seconds) > (int) $now) {
+        return 0;
+    }
+
+    return pg_waiting_ahead_due((int) $ahead, $setting, 0) ? pg_waiting_notice_bit('ahead') : 0;
+}
+
+/**
  * A new number at a place, when the way is open and the hours, the daily
  * cap and the closing time allow it. The day's count is the service's last
  * plus one; two numbers taken at once meet on the unique key and the later
@@ -429,8 +516,7 @@ function pg_waiting_take($place, $values, $way, $now = null)
     $booking = $check['booking'];
     $ahead = $check['ahead'];
 
-    // Few ahead already: the "taken" notice says so, no second one.
-    $notices = pg_waiting_ahead_due($ahead, $place['settings']['notices']['ahead'], 0) ? pg_waiting_notice_bit('ahead') : 0;
+    $notices = pg_waiting_take_notices($ahead, $place['settings']['notices']['ahead'], $booking ? (int) $booking['start_at'] : 0, $now, (int) $place['settings']['grace_minutes'] * 60);
 
     $written = false;
 
@@ -517,9 +603,27 @@ function pg_waiting_ticket_status($ticket, $place, $now = null)
     return array(
         'number' => pg_waiting_number($ticket['letter'], $ticket['number']),
         'place'  => (string) $place['name'],
-        'note'   => (($state === 'waiting') && !empty($ticket['moved_back'])) ? lang('You were not here when called, so you wait again, once.') : '',
+        'note'   => pg_waiting_ticket_note($state, $ticket),
         'on_way' => pg_waiting_on_way_offered(array('state' => $state) + $ticket),
     ) + pg_waiting_status_view($state, $ahead, $minutes, $desk);
+}
+
+/**
+ * The note under a waiting number moved back by Not here. Not here keeps
+ * the moment of the move as its call time; Send to another service clears
+ * it, and the number then waits in the other service as any other. Pure.
+ *
+ * @param string $state  the state as the page shows it
+ * @param array  $ticket moved_back, called_at
+ * @return string
+ */
+function pg_waiting_ticket_note($state, $ticket)
+{
+    if (($state !== 'waiting') || empty($ticket['moved_back']) || ((int) ($ticket['called_at'] ?? 0) <= 0)) {
+        return '';
+    }
+
+    return lang('You were not here when called, so you wait again, once.');
 }
 
 /**
@@ -601,6 +705,7 @@ function pg_waiting_notify($ticket, $place, $kind, $extra = array())
         return false;
     }
 
+    // Mirrors pg_waiting_notice_due() in SQL, so two requests claim it once.
     if ((db_q("UPDATE waiting_tickets SET notices = notices | ? WHERE id = ? AND (notices & ?) = 0", array($bit, (int) $ticket['id'], $bit)) === false)
         || (mysqli_affected_rows(db::$con) < 1)) {
         return false;
@@ -614,7 +719,7 @@ function pg_waiting_notify($ticket, $place, $kind, $extra = array())
         'link'   => pg_waiting_ticket_link(pg_waiting_page_url(), $ticket['id'], pg_waiting_ticket_token($ticket['id'], $ticket['joined_at'], pg_booking_key())),
     );
     $text = pg_waiting_notice_text($kind, $notices['texts'][$kind] ?? '', $values);
-    $reference = 'queue:' . (int) $ticket['id'] . ':' . $kind;
+    $reference = pg_waiting_notice_reference($ticket, $kind);
 
     if ($channel === 'email') {
         return (bool) email(array(

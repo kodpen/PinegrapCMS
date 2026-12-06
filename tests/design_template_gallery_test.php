@@ -91,7 +91,7 @@ function _test_gl_page_keys()
 	return array_merge(array(
 		'home', 'about', 'visit', 'advisory', 'faq',
 		'artists', 'artist', 'artist_new', 'works', 'work', 'work_new',
-		'exhibitions', 'exhibition', 'exhibition_new',
+		'exhibitions', 'exhibition', 'calendar', 'event', 'exhibition_new',
 		'enquire', 'enquiry_view', 'my_enquiries', 'staff_enquiries', 'privacy', 'email_reply',
 		'email_enquiry_new', 'email_enquiry_received',
 		'viewing', 'viewing_view', 'my_viewings', 'staff_viewings', 'email_viewing_new', 'email_viewing_received',
@@ -106,7 +106,7 @@ function _test_gl_page_keys()
 // The pages that exist only with the shop.
 function _test_gl_shop_keys()
 {
-	return array('shop', 'product', 'cart', 'checkout', 'order', 'email_order');
+	return array('shop', 'product', 'cart', 'checkout', 'order', 'favourites', 'email_order');
 }
 
 function test_gallery_data_hangs_together()

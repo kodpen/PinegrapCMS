@@ -737,6 +737,23 @@ function pg_sms_number_sql($column)
 }
 
 /**
+ * The SQL condition that keeps, of a contact's orders, the latest placed one:
+ * the order whose billing phone a checkout SMS answer was about. An open
+ * basket (status 'incomplete') carries the contact of a logged-in visitor
+ * from its creation, mostly with no billing phone, so it is passed over.
+ * pg_sms_marketing_permission(), pg_iys_push_rows() and
+ * pg_iys_apply_sms_changes() read the same order through it.
+ *
+ * @param string $alias the alias of the orders table in the outer query
+ * @return string
+ */
+function pg_sms_checkout_order_sql($alias)
+{
+    return "(" . $alias . ".status <> 'incomplete')
+            AND (" . $alias . ".id = (SELECT MAX(latest.id) FROM orders AS latest WHERE (latest.contact_id = " . $alias . ".contact_id) AND (latest.status <> 'incomplete')))";
+}
+
+/**
  * The text of the SMS marketing consent box a visitor ticks. Consent given
  * there covers WhatsApp's marketing templates too, so while WhatsApp is set
  * up the box names both.
@@ -786,7 +803,7 @@ function pg_sms_marketing_permission($number)
         WHERE
             (orders.contact_id > 0)
             AND (" . pg_sms_number_sql('orders.billing_phone_number') . " IN " . $in . ")
-            AND (orders.id = (SELECT MAX(latest.id) FROM orders AS latest WHERE latest.contact_id = orders.contact_id))
+            AND " . pg_sms_checkout_order_sql('orders') . "
             AND EXISTS (
                 SELECT 1 FROM consent_log
                 WHERE

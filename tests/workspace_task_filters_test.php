@@ -120,10 +120,33 @@ function test_workspace_task_filters_bar_parts()
 	pg_assert_contains("tags.hidden = hidden || !set.length || inline();", $filter);
 	pg_assert_contains("return !!options.inline && (fields.length <= 3) && !barMatches(BAR_NARROW);", $filter);
 
-	$search = workspace_task_filters_body('barSearch', 'placeholder, onSearch');
+	$search = workspace_task_filters_body('barSearch', 'placeholder, onSearch, name');
 
-	pg_assert_contains("input.setAttribute('aria-label', placeholder);", $search);
+	pg_assert_contains("input.setAttribute('aria-label', name || placeholder);", $search);
 	pg_assert_contains("icon('bi-search', '')", $search);
+}
+
+// My Notes on a phone (#13225): the search shows the short "Search" and
+// keeps "Search the notes" as its name; a bar action that keeps only its
+// icon there (My highlights, Lock) carries its word as title and
+// aria-label.
+function test_workspace_notes_bar_phone_names()
+{
+	$body = workspace_task_filters_body('startNotes');
+
+	pg_assert_contains("barSearch(t('notes_search_hint'), function (value) {", $body);
+	pg_assert_contains("}, t('notes_search'));", $body);
+
+	$label = workspace_task_filters_body('barLabel', 'node');
+
+	pg_assert_contains("node.title = word;", $label);
+	pg_assert_contains("node.setAttribute('aria-label', word);", $label);
+	pg_assert_contains("el('span', 'ws-bar-label', child.textContent)", $label);
+
+	$notes = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/includes/workspace/notes.php');
+
+	pg_assert_contains("'notes_search_hint'     => lang('Search'),", $notes);
+	pg_assert_contains("'notes_search'          => lang('Search the notes'),", $notes);
 }
 
 // An empty list: New task, or Clear when filters or the search narrowed it.
@@ -157,7 +180,7 @@ function test_workspace_task_filters_calendar_board_timeline_bars()
 	foreach (array('startCalendar', 'startBoard', 'startTimeline') as $name) {
 		$body = workspace_task_filters_body($name);
 
-		pg_assert_contains("var bar = el('nav', 'pg-toolbar ws-bar');", $body, $name);
+		pg_assert_contains(array('startBoard' => "var bar = el('nav', 'pg-toolbar ws-bar ws-bar-board');", 'startCalendar' => "var bar = el('nav', 'pg-toolbar ws-bar ws-bar-cal');", 'startTimeline' => "var bar = el('nav', 'pg-toolbar ws-bar');")[$name], $body, $name);
 		pg_assert_contains('frame.appendChild(bar);', $body, $name);
 		pg_assert_contains('barFilter({', $body, $name);
 		pg_assert_true(substr_count($body, 'pg-button-fill') <= 1, $name . ': at most one filled button');
@@ -173,7 +196,7 @@ function test_workspace_task_filters_calendar_board_timeline_bars()
 
 	$board = workspace_task_filters_body('startBoard');
 
-	pg_assert_contains("lookButton('pg-button pg-button-fill', t('add_plan_item'), 'bi-calendar-plus')", $board);
+	pg_assert_contains("lookButton('pg-button pg-button-fill d-none sm:d-inline-flex', t('add_plan_item'), 'bi-calendar-plus')", $board);
 	pg_assert_contains("api('ws_conflicts', conflictRange())", $board);
 	pg_assert_contains("conflictCount.hidden = !number;", $board);
 	pg_assert_contains("emptyScreen({ tone: 'violet', icon: 'bi-people', title: t('board_none_title'), text: t('board_empty') })", $board);

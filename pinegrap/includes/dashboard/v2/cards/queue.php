@@ -226,7 +226,9 @@ function pg_dashboard_v2_queue_counts($user)
     $counts = array_fill_keys(array('forms', 'comments', 'seo', 'a11y', 'overdue', 'approvals',
         'refunds', 'unshipped', 'stock', 'invoices', 'drafts'), null);
 
-    if (pg_dashboard_v2_figure_allowed('forms', $user)) {
+    // Submitted Forms' gate (role < 3 or the forms right), as the Form
+    // submissions card: the count keeps to the folders a user may edit.
+    if (pg_dashboard_v2_gate('submitted_forms', $user)) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_list.php');
         $waiting = pg_submitted_form_list_waiting($user, $now);
         $counts['forms'] = array(

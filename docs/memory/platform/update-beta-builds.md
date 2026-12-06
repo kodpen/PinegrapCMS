@@ -15,6 +15,9 @@ description: Beta builds of one version over the Kodpen API (PR #3755): data/upd
 - The replace step reads the installed build before extraction, then `pg_vendor_update_record_build()`: for another build of the running version, or a Repair at it (`pg_vendor_update_rerun()`), `config.version` goes back to the previous `versions.php` entry (`pg_upgrade_previous_version()`), read back to check; a failure is an error naming Repair Software.
 - Then the file is written for a beta pin with a build (`pg_update_build_for_pin()`), deleted otherwise. The upgrade screen then reruns the version's (idempotent) steps.
 
+## How do the screens name a build?
+- `pg_update_version_label($version, $build)`: `2026.11.0 (<build>)`, the bare version for a stable release. The Software Updater names both sides with it, the installed side from the build file, so the stable release over a beta build reads `2026.11.0 (<build>) -> 2026.11.0`; before, it showed `2026.11.0 -> 2026.11.0`.
+
 ## Backup, rollback, integrity?
 - Backup `manifest.json` carries `build` and `git_ref`; rollback restores the file or deletes it (`update-backup-rollback.md`).
 - The integrity check tries the file's `git_ref` first on either channel, then `v<version>`; without the file the files on disk choose among `v<version>` and its betas; cache keyed by ref (`core/file-integrity-github-reference.md`).

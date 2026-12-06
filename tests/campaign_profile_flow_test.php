@@ -108,6 +108,14 @@ function test_campaign_profile_flow_waits()
 	pg_assert_false($wait($calendar + array('schedule_length' => 2, 'schedule_time' => '09:00:00'))['ok'], 'a time of day before the start moves later');
 	pg_assert_false($wait(array('schedule_base' => 'calendar_event_start_time', 'schedule_length' => 1))['ok'], 'after the start');
 	pg_assert_true($wait(array('schedule_base' => 'calendar_event_start_time', 'schedule_time' => '18:00:00'))['ok'], 'at the start, then a time of day');
+	// Before the start with no length: the profile sends at that time on
+	// the day of the start or the day before, never after the start.
+	pg_assert_false($wait($calendar + array('schedule_time' => '09:00:00'))['ok'], 'a time of day before the start, length 0, moves later');
+	pg_assert_true($wait($calendar)['ok'], 'at the start itself');
+	// A Wait box refuses to wait more than 90 days before its date too.
+	$far = $wait($calendar + array('schedule_length' => 91));
+	pg_assert_false($far['ok'], 'longer before the start than the Wait box may');
+	pg_assert_same('It waits longer than a flow\'s Wait box may.', $far['reason']['string'] ?? '');
 }
 
 function test_campaign_profile_flow_email()
@@ -127,6 +135,9 @@ function test_campaign_profile_flow_fields()
 {
 	pg_assert_same(array('name', 'order_number', 'x'), pg_profile_flow_fields_used(array('Hi [[^^name^^, ||]]', '^^order_number^^ ^^name^^', '<p>^^x^^%%d%%</p>')));
 	pg_assert_same(array('order_reference_code'), pg_profile_flow_fields_missing(array('name', 'order_number', 'order_reference_code'), array('order_number')), 'name comes from the contact');
+	// A form field may be named with a hyphen, a space or a letter outside
+	// a-z; the campaign fills it, the flow's e-mail box never does.
+	pg_assert_same(array('e-mail', 'ad soyad', 'şehir'), pg_profile_flow_fields_used(array('^^e-mail^^ ^^ad soyad^^', '<p>^^şehir^^%%d%%</p>')));
 }
 
 function test_campaign_profile_flow_chains()
@@ -275,4 +286,85 @@ function test_campaign_profile_flow_starting_sites()
 
 	pg_assert_same(array('email', 11, 'info', 'info@example.com'), array($mail['kind'], $mail['config']['page_id'], $mail['config']['purpose'], $mail['config']['bcc']));
 	pg_assert_same(array(1), array_keys($plan['left']));
+}
+
+// A follower that is off while its chain is on keeps the chain as profiles: a
+// flow would send its mail. A chain all off becomes a paused flow (#13360).
+function test_campaign_profile_flow_off_follower()
+{
+	$profiles = array(
+		1 => campaign_profile_flow_test_row(1, array('name' => 'Shipped')),
+		2 => campaign_profile_flow_test_row(2, array('name' => 'How was it', 'enabled' => 0, 'action' => 'email_campaign_sent', 'action_item_id' => 1)),
+		3 => campaign_profile_flow_test_row(3, array('name' => 'Again', 'action' => 'email_campaign_sent', 'action_item_id' => 2)),
+	);
+	$plan = pg_profile_flow_convert($profiles, campaign_profile_flow_test_facts($profiles));
+
+	pg_assert_same(array(), $plan['flows'], 'no flow sends the follow-up that was off');
+	pg_assert_contains('is off', pg_profile_flow_reason_text($plan['left'][2]));
+	pg_assert_contains('How was it', pg_profile_flow_reason_text($plan['left'][1]));
+	pg_assert_contains('How was it', pg_profile_flow_reason_text($plan['left'][3]));
+
+	$profiles[1]['enabled'] = 0;
+	$profiles[3]['enabled'] = 0;
+	$plan = pg_profile_flow_convert($profiles, campaign_profile_flow_test_facts($profiles));
+
+	pg_assert_same(array(1), array_keys($plan['flows']), 'a chain all off becomes a paused flow');
+	pg_assert_true($plan['flows'][1]['paused']);
+
+	$profiles[1]['enabled'] = 1;
+	$profiles[2]['enabled'] = 1;
+	$plan = pg_profile_flow_convert($profiles, campaign_profile_flow_test_facts($profiles));
+
+	pg_assert_same(array(), $plan['flows'], 'an off follower further down keeps the chain too');
+	pg_assert_contains('is off', pg_profile_flow_reason_text($plan['left'][3]));
+}
+
+// A calendar "before the start" profile is judged by how far ahead its last
+// 30 days' reservations were: one over the Wait box's limit keeps it, and
+// its runs held open until the start count against the open runs (#13361).
+function test_campaign_profile_flow_calendar_ahead()
+{
+	$profiles = array(1 => campaign_profile_flow_test_row(1, array('name' => 'Booked', 'action' => 'calendar_event_reserved', 'action_item_id' => 5,
+		'schedule_base' => 'calendar_event_start_time', 'schedule_period' => 'before', 'schedule_length' => 1)));
+	$convert = function ($stats) use ($profiles) {
+		return pg_profile_flow_convert($profiles, campaign_profile_flow_test_facts($profiles, array(1 => $stats)));
+	};
+
+	pg_assert_same(array(1), array_keys($convert(array('made' => 30, 'busiest' => 1, 'ahead' => 30 * 1440, 'farthest' => 60 * 1440))['flows']), 'all within 90 days');
+
+	$far = $convert(array('made' => 30, 'busiest' => 1, 'ahead' => 30 * 1440, 'farthest' => 100 * 1440));
+
+	pg_assert_same(array(), $far['flows'], 'a reservation over 90 days ahead');
+	pg_assert_contains('90 days', pg_profile_flow_reason_text($far['left'][1]));
+
+	$busy = $convert(array('made' => 1000, 'busiest' => 10, 'ahead' => 30 * 1440, 'farthest' => 60 * 1440));
+
+	pg_assert_same(array(), $busy['flows'], 'runs open until the start count');
+	pg_assert_contains('runs open', pg_profile_flow_reason_text($busy['left'][1]));
+
+	pg_assert_same(array(1), array_keys($convert(array())['flows']), 'no reservation in 30 days: nothing to judge by');
+}
+
+// A profile whose action never fires for the item it names sends nothing
+// today: an order, subscription, booking or credit action is asked for item
+// 0 alone, a form, contact group or calendar event action for its item. Its
+// flow would have mailed every order, or every form sent, so it stays.
+function test_campaign_profile_flow_item_never_fired()
+{
+	$profiles = array(
+		1 => campaign_profile_flow_test_row(1, array('name' => 'Old shipped', 'action' => 'order_shipped', 'action_item_id' => 7)),
+		2 => campaign_profile_flow_test_row(2, array('name' => 'No form', 'action' => 'custom_form_submitted', 'action_item_id' => 0)),
+		3 => campaign_profile_flow_test_row(3, array('name' => 'Shipped', 'action' => 'order_shipped', 'action_item_id' => 0)),
+		4 => campaign_profile_flow_test_row(4, array('name' => 'Form', 'action' => 'custom_form_submitted', 'action_item_id' => 9)),
+		5 => campaign_profile_flow_test_row(5, array('name' => 'After old', 'action' => 'email_campaign_sent', 'action_item_id' => 1)),
+	);
+	$plan = pg_profile_flow_convert($profiles, campaign_profile_flow_test_facts($profiles));
+
+	pg_assert_same(array(3, 4), array_keys($plan['flows']), 'only the profiles that fire become flows');
+	pg_assert_contains('never fires', pg_profile_flow_reason_text($plan['left'][1]));
+	pg_assert_contains('never fires', pg_profile_flow_reason_text($plan['left'][2]));
+	pg_assert_contains('Old shipped', pg_profile_flow_reason_text($plan['left'][5]), 'its follower stays with it');
+	pg_assert_true(pg_profile_flow_item_fires(array('action' => 'order_shipped', 'action_item_id' => '')), 'an empty item is item 0');
+	pg_assert_true(!pg_profile_flow_item_fires(array('action' => 'contact_group_joined', 'action_item_id' => 0)));
+	pg_assert_true(pg_profile_flow_item_fires(array('action' => 'calendar_event_reserved', 'action_item_id' => 5)));
 }

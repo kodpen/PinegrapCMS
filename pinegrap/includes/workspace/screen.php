@@ -66,6 +66,10 @@ function ws_js_strings()
         'archived_channels'      => lang('Archived channels'),
         'archived_readonly'      => lang('This channel is archived. It can be read but not written in.'),
         'attach'                 => lang('Attach a file'),
+        // The writing box's "+" on a phone and the lines of its sheet.
+        'box_tools'              => lang('Tools'),
+        'box_insert'             => lang('Insert'),
+        'box_format'             => lang('Format'),
         'audit_bar'              => lang('You are reading this private channel for inspection. The members were told; you cannot write in it.'),
         'audit_confirm'          => ws_js_template('Open #{var:1} for inspection? A line saying you opened it is written into the channel and the log.', 1),
         'audit_help'             => lang('Private channels you are not a member of. Opening one leaves a line in the channel and in the log, so the members know.'),
@@ -293,8 +297,16 @@ function ws_js_strings()
         'tr_no_date'             => lang('No date'),
         'tr_no_repeat'           => lang('Does not repeat'),
         'tr_none'                => lang('None'),
+        'tr_files'               => lang('Files'),
+        'tr_cover'               => lang('Cover'),
+        'tr_use_cover'           => lang('Use as cover'),
+        'tr_add_file'            => lang('Add a file'),
+        // The menu's verb; the shared lang('Open') is the state word.
+        'tr_file_open'           => lang('Open it'),
+        'tr_file_menu'           => ws_js_template('What to do with {var:1}', 1),
         'tr_no_assistant'        => lang('Not handed to an assistant'),
         'tr_no_description'      => lang('No description'),
+        'tr_part_of'             => ws_js_template('Part of {var:1}', 1),
         'tr_prev_month'          => lang('Previous month'),
         'tr_remind'              => lang('Remind'),
         'tr_repeat'              => lang('Repeat'),
@@ -346,6 +358,7 @@ function ws_js_strings()
         'note_placeholder'       => lang('Write a note… @ mentions someone, # tags a record'),
         'notes'                  => lang('Notes'),
         'notes_count'            => ws_js_template('{var:1} notes', 1),
+        'files_count'            => ws_js_template('{var:1} files', 1),
         'nothing_found'          => lang('Nothing found.'),
         'notify_all'             => lang('Tell me about every message'),
         'notify_mentions'        => lang('Only when I am mentioned'),
@@ -439,6 +452,8 @@ function ws_js_strings()
         'presence_away'          => lang('Away'),
         'presence_offline'       => lang('Offline'),
         'presence_online'        => lang('Online'),
+        'head_members'           => ws_js_template('{var:1} members', 1),
+        'head_online'            => ws_js_template('{var:1} online', 1),
         'preview_keys'           => lang('Enter: create · Esc: cancel'),
         'previous'               => lang('Earlier days'),
         'priority'               => lang('Task priority'),
@@ -542,6 +557,8 @@ function ws_js_strings()
         'copied'                 => lang('Copied.'),
         'copy_link'              => lang('Copy the link'),
         'copy_number'            => lang('Copy the task number'),
+        'duplicate_task'         => lang('Duplicate'),
+        'task_copy_note'         => ws_js_template('A copy of {var:1}. Its dates, notes and time spent are not copied.', 1),
         'copy_text'              => lang('Copy the text'),
         // A reader's highlights (assets/js/workspace_highlights.js).
         'hl_toolbar'             => lang('Highlight'),
@@ -1002,6 +1019,11 @@ function ws_screen_config($viewer, $mode, $extra = array())
         $strings = array_merge($strings, ws_notes_js_strings());
     }
 
+    // A channel's Data table card in the conversation (wtable_card.php).
+    if (function_exists('ws_wtable_card_js_strings')) {
+        $strings = array_merge($strings, ws_wtable_card_js_strings(), ws_wtable_window_js_strings());
+    }
+
     // The notes lock on the My Notes screen (note_lock_screen.php).
     if (function_exists('ws_note_lock_js_strings')) {
         $strings = array_merge($strings, ws_note_lock_js_strings());
@@ -1041,14 +1063,14 @@ function ws_screen_config($viewer, $mode, $extra = array())
     $strings = array_merge($strings, ws_threads_js_strings(), ws_bulk_js_strings());
 
     // Channel templates (includes/workspace/templates.php).
-    $strings = array_merge($strings, ws_templates_js_strings());
+    $strings = array_merge($strings, ws_templates_js_strings(), ws_board_import_js_strings());
 
     // Colours and groups of channels, versions of a conversation.
     $strings = array_merge($strings, ws_groups_js_strings(), ws_channel_icon_js_strings(),ws_eras_js_strings(), ws_pins_js_strings(), ws_forward_js_strings(), ws_blocks_js_strings(), ws_customer_js_strings(), ws_quick_edit_js_strings());
 
     // The search box of every screen (palette.php) and a channel's board
     // (channel_board.php).
-    $strings = array_merge($strings, ws_palette_js_strings(), ws_channel_board_js_strings(), ws_memory_js_strings(), ws_channel_agents_js_strings(), ws_channel_activity_js_strings(), ws_conversation_timeline_js_strings(), ws_agent_card_js_strings(), ws_agent_feedback_js_strings(), ws_person_card_js_strings(), ws_person_status_js_strings(), ws_message_ref_js_strings());
+    $strings = array_merge($strings, ws_palette_js_strings(), ws_channel_board_js_strings(), ws_memory_js_strings(), ws_channel_agents_js_strings(), ws_channel_activity_js_strings(), ws_conversation_timeline_js_strings(), ws_agent_card_js_strings(), ws_agent_feedback_js_strings(), ws_person_card_js_strings(), ws_person_status_js_strings(), ws_message_ref_js_strings(), ws_labels_js_strings());
     // The time spent on tasks and the tasks they wait for
     // (assets/js/workspace_task_time.js, workspace_task_links.js).
     $strings = array_merge($strings, ws_task_time_js_strings(), ws_task_links_js_strings());
@@ -1062,6 +1084,9 @@ function ws_screen_config($viewer, $mode, $extra = array())
     $strings = array_merge($strings, ws_link_preview_js_strings());
     // Share by link on an item of an agent channel (share_links.php).
     $strings = array_merge($strings, ws_share_link_js_strings());
+    // A channel's own task fields: the drawer's rows, the window "Task
+    // fields", the Board card's line (task_fields.php).
+    $strings = array_merge($strings, ws_task_field_js_strings());
     // Remind me later's words (mail_remind.php).
     $strings = array_merge($strings, ws_mail_remind_js_strings());
     // Add to my calendar on a mail (personal_plan_mail.php).
@@ -1084,6 +1109,9 @@ function ws_screen_config($viewer, $mode, $extra = array())
     $strings = array_merge($strings, ws_meetings_js_strings());
     // Flows and their canvas (flows.php, assets/js/workspace_flow.js).
     $strings = array_merge($strings, ws_flow_js_strings());
+    // The work card of an assistant's job (assist_card.php,
+    // assets/js/workspace_assist.js).
+    $strings = array_merge($strings, ws_assist_card_js_strings());
     // The canvas core under the flow canvas (includes/fn/graph_canvas.php,
     // assets/js/pg_graph_canvas.js).
     $strings = array_merge($strings, pg_graph_canvas_js_strings());
@@ -1140,6 +1168,7 @@ function ws_screen_config($viewer, $mode, $extra = array())
             'notes_export' => $base . 'workspace_notes_export.php',
             'channel_export' => $base . 'workspace_channel_export.php',
             'notes_import' => $base . 'workspace_notes_import.php',
+            'board_import' => $base . 'workspace_board_import.php',
             'file_save' => $base . 'workspace_file_save.php',
             // Where the site serves its files: a note line linking only to
             // one is drawn as the file (note_media.php, workspace_editor.js).
@@ -1173,6 +1202,13 @@ function ws_screen_config($viewer, $mode, $extra = array())
             'types' => ws_note_import_extensions(),
             'limit' => WS_NOTE_LIMIT,
         ) : null,
+        // "From a Trello board" in the New channel window
+        // (workspace_board_import.php): a member's, once columns and labels
+        // are installed; the largest file it takes.
+        'board_import' => array(
+            'ready' => !empty($viewer['member']) && ws_channel_stages_ready() && ws_labels_ready(),
+            'max'   => ws_board_import_bytes_max(),
+        ),
         // A From Notion part in the import window: the site has a Notion
         // MCP server (notes_notion.php).
         'notes_notion' => function_exists('ws_note_notion_server') && (ws_note_notion_server() !== null),
@@ -1188,6 +1224,8 @@ function ws_screen_config($viewer, $mode, $extra = array())
             'script'  => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/js/pg_office_view.js?v=' . (int) @filemtime(PG_FUNCTIONS_DIR . '/assets/js/pg_office_view.js'),
             'strings' => pg_office_view_strings() + pg_office_format_view_strings(),
         ) : null,
+        // Insert's "Add a table" window (wtable_card.php).
+        'table_window' => function_exists('ws_wtable_window_js_config') ? ws_wtable_window_js_config($viewer) : null,
         'strings'      => $strings,
         'recurrence'   => function_exists('ws_recurrence_js_config') ? ws_recurrence_js_config() : array('ready' => false),
         'reminders'    => function_exists('ws_task_reminders_js_config') ? ws_task_reminders_js_config() : array('ready' => false),
@@ -1682,7 +1720,9 @@ function ws_screen_message_toasts($liveform)
  * @param string $title  the title, plain text
  * @param string $text   the sentence, plain text; '' for none
  * @param string $action the action's markup (a button or link of class
- *                       "pg-button pg-button-quiet pg-button-sm"); '' for none
+ *                       "pg-button pg-button-quiet pg-button-sm", or
+ *                       pg-button-fill where the bar has no main action
+ *                       then, as a list screen's empty list); '' for none
  * @return string
  */
 function ws_empty_screen_html($tone, $icon, $title, $text = '', $action = '')
@@ -1693,4 +1733,74 @@ function ws_empty_screen_html($tone, $icon, $title, $text = '', $action = '')
         . (((string) $text !== '') ? '<p class="pg-text-2 ws-empty-screen-text">' . h((string) $text) . '</p>' : '')
         . (string) $action
         . '</div></div>';
+}
+
+/**
+ * The "new" action of a Workspace list screen's bar under 576 px (board L1
+ * of the rounder look): a round filled icon button with the plus sign, its
+ * name as title and aria-label. From 576 px the bar's worded button stands
+ * in its place (sm:d-none here, d-none sm:d-inline-flex there). Inside
+ * .pg-round it is a 40 px circle on a phone.
+ *
+ * @param string $name  the action's name ("New table", "New note"), plain text
+ * @param string $attrs further attributes, already escaped (' data-bs-toggle=…')
+ * @return string
+ */
+function ws_bar_new_html($name, $attrs = '')
+{
+    return '<button type="button" class="pg-icon-button pg-icon-button-fill ws-bar-new sm:d-none"' . (string) $attrs
+        . ' title="' . h((string) $name) . '" aria-label="' . h((string) $name) . '"><i class="bi bi-plus-lg" aria-hidden="true"></i></button>';
+}
+
+/**
+ * A "⋯" icon button and its menu (look A's menu): each item with its icon
+ * and its word; a danger item comes last, under a divider. A list bar puts
+ * here, under 576 px, every action but "new", the search and the views
+ * (board L1 line 6); a list row puts its actions here on a phone card.
+ *
+ * @param array  $items list of array('label', 'icon' (a Bootstrap icon
+ *                      name), 'url' (a link) or 'attrs' (a button's
+ *                      further attributes, already escaped), 'class' (more
+ *                      classes on the item), 'current' (bool, the page
+ *                      shown), 'danger' (bool))
+ * @param string $class classes on the wrap (sm:d-none for a bar's)
+ * @param string $name  the button's name; '' for "More actions"
+ * @param bool   $later the menu waits in a <template> until its button is
+ *                      first pressed (the screen's script puts it in): a
+ *                      list row's words then stay out of its search text
+ * @return string '' without items
+ */
+function ws_more_menu_html(array $items, $class = '', $name = '', $later = false)
+{
+    $list = '';
+    $divided = false;
+
+    foreach ($items as $item) {
+        $danger = !empty($item['danger']);
+        $current = !empty($item['current']);
+        $classes = 'menu-item' . ($danger ? ' fg-emphasis-danger' : '') . ($current ? ' active' : '')
+            . (((string) ($item['class'] ?? '') !== '') ? ' ' . (string) $item['class'] : '');
+        $inner = '<i class="bi ' . h((string) ($item['icon'] ?? '')) . ' me-3" aria-hidden="true"></i>' . h((string) ($item['label'] ?? ''));
+
+        if ($danger && !$divided && ($list !== '')) {
+            $list .= '<li><hr class="menu-divider"></li>';
+            $divided = true;
+        }
+
+        $list .= '<li>' . (isset($item['url'])
+            ? '<a class="' . h($classes) . '" href="' . h((string) $item['url']) . '"' . ($current ? ' aria-current="page"' : '') . (string) ($item['attrs'] ?? '') . '>' . $inner . '</a>'
+            : '<button type="button" class="' . h($classes) . '"' . (string) ($item['attrs'] ?? '') . '>' . $inner . '</button>') . '</li>';
+    }
+
+    if ($list === '') {
+        return '';
+    }
+
+    $name = ((string) $name !== '') ? (string) $name : lang('More actions');
+
+    // Fixed: a list card's overflow would cut the menu under a short list.
+    return '<span class="pg-menu-wrap ws-more' . (((string) $class !== '') ? ' ' . h((string) $class) : '') . '">'
+        . '<button type="button" class="pg-icon-button" data-bs-toggle="menu" data-bs-strategy="fixed" aria-haspopup="menu" aria-expanded="false" title="' . h($name) . '" aria-label="' . h($name) . '">'
+        . '<i class="bi bi-three-dots" aria-hidden="true"></i></button>'
+        . ($later ? '<template>' : '') . '<ul class="menu pg-menu-end">' . $list . '</ul>' . ($later ? '</template>' : '') . '</span>';
 }

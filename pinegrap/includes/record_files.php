@@ -140,10 +140,11 @@ function pg_record_file_field_identifiers($name, $label = '')
 }
 
 /**
- * Whether a widget's tree prints the field: a text, html, src, alt, href or
- * value binding naming it (_apply_bindings() turns each into its token), or
- * its ^^token^^ written anywhere in the tree, with or without a %%format%%
- * suffix. The classic rule is the same: the field's variable in the layout.
+ * Whether a widget's tree prints the field: a text, html, src, alt, href,
+ * value or poster (a video's picture) binding naming it (_apply_bindings()
+ * turns each into its token), or its ^^token^^ written anywhere in the
+ * tree, with or without a %%format%% suffix. The classic rule is the same:
+ * the field's variable in the layout.
  * An attachments list (a loop_area with props.source 'form_record.files',
  * includes/fn/widgets_lists.php) prints the field its sourceArg names, and,
  * naming none, every upload field not kept for office use: $listed says
@@ -159,7 +160,7 @@ function pg_record_file_tree_binds($tree, $identifiers, $listed = false)
     if (is_string($tree)) $tree = json_decode($tree, true);
     if (!is_array($tree) || !is_array($identifiers) || !$identifiers) return false;
 
-    $renderable = array('text' => true, 'html' => true, 'src' => true, 'alt' => true, 'href' => true, 'value' => true);
+    $renderable = array('text' => true, 'html' => true, 'src' => true, 'alt' => true, 'href' => true, 'value' => true, 'poster' => true);
     $stack = array($tree);
     while ($stack) {
         $node = array_pop($stack);
@@ -346,13 +347,17 @@ function pg_record_file_sql_operation($operator, $operand_1, $operand_2)
  * fiftieth, or names a field the form does not have; with $strict (a record
  * view) also for a filter valued from the address, which a list leaves out.
  * It is also true for a filter this file does not build: one on a standard
- * field, one compared with the viewer or the viewer's e-mail address, and a
- * date typed in the site's own format. Those keep the file closed, never open.
+ * field, one compared with the viewer or the viewer's e-mail address, a
+ * date typed in the site's own format, and a collection's reference field
+ * compared with "is (not) equal to" a value. Those keep the file closed,
+ * never open.
  *
  * @param mixed $filters the widget's `filters`
  * @param array $fields  the form's fields keyed by lower-case name (id, name,
- *                       type, multiple), information blocks and nameless
- *                       fields left out (pg_sw_filter_form_fields())
+ *                       type, multiple, and collection_kind with
+ *                       reference_page_id where the columns exist),
+ *                       information blocks and nameless fields left out
+ *                       (pg_sw_filter_form_fields())
  * @param bool  $strict
  * @return array where (string), closed (bool)
  */
@@ -387,6 +392,13 @@ function pg_record_file_filter_sql($filters, $fields, $strict = false)
         $dynamic = (isset($filter['dynamic_value']) && is_scalar($filter['dynamic_value'])) ? (string)$filter['dynamic_value'] : '';
         if (!in_array($dynamic, $dynamic_values, true)) $dynamic = '';
 
+        // The shown record's rows take only reference_code compared with
+        // "is equal to"; any other such filter closes the list.
+        if ($dynamic === 'shown record rows' && $value === ''
+            && (mb_strtolower($field, 'UTF-8') !== 'reference_code' || $operator !== 'is equal to')) {
+            return $closed;
+        }
+
         // A value from the address (a parameter, the shown record or its
         // rows): a fixed value wins over it; without one a list leaves the
         // filter out and a record view shows nothing.
@@ -404,6 +416,15 @@ function pg_record_file_filter_sql($filters, $fields, $strict = false)
         $field_id = (int)$fields[$key]['id'];
         $type     = isset($fields[$key]['type']) ? (string)$fields[$key]['type'] : '';
         $multiple = isset($fields[$key]['multiple']) ? (int)$fields[$key]['multiple'] : 0;
+
+        // A collection's reference field compared with a value: the forms
+        // module looks the value up among the target form's records and
+        // asks whether a text box's list of codes holds it. Neither is
+        // here, and the raw text would pass records the page keeps out.
+        if (($operator === 'is equal to' || $operator === 'is not equal to') && $value !== ''
+            && pg_record_file_reference_field($fields[$key])) {
+            return $closed;
+        }
 
         if (($type === 'pick list' && $multiple === 1) || $type === 'check box') {
             if ($operator === 'is equal to' || $operator === 'is not equal to') {
@@ -459,6 +480,32 @@ function pg_record_file_filter_sql($filters, $fields, $strict = false)
     }
 
     return $out;
+}
+
+/**
+ * The field types a collection's reference kind takes (pg_coll_kinds()).
+ *
+ * @return string[]
+ */
+function pg_record_file_reference_types()
+{
+    return array('text box', 'pick list', 'radio button', 'check box');
+}
+
+/**
+ * Whether a form field is a collection's reference to another form, read
+ * as pg_sw_form_list_filter_sql() reads it (pg_coll_field_kind()): kind
+ * 'reference' on a type that kind takes, naming a target form.
+ *
+ * @param mixed $field a row of pg_record_file_filter_sql()'s $fields
+ * @return bool
+ */
+function pg_record_file_reference_field($field)
+{
+    if (!is_array($field) || empty($field['reference_page_id'])) return false;
+    $kind = (isset($field['collection_kind']) && is_string($field['collection_kind'])) ? strtolower(trim($field['collection_kind'])) : '';
+    $type = isset($field['type']) ? (string)$field['type'] : '';
+    return $kind === 'reference' && in_array($type, pg_record_file_reference_types(), true);
 }
 
 /**
@@ -946,8 +993,10 @@ function pg_record_file_designed_access($custom_form_page_id, $form_id, $field_n
     }
 
     $fields = array();
+    $kinds  = (pg_auth_column_exists('form_fields', 'collection_kind') && pg_auth_column_exists('form_fields', 'reference_page_id'))
+        ? ', collection_kind, reference_page_id' : '';
     foreach (pg_record_file_rows(
-        "SELECT id, name, type, multiple FROM form_fields
+        "SELECT id, name, type, multiple" . $kinds . " FROM form_fields
          WHERE page_id = '" . $custom_form_page_id . "'
            AND type != 'information'
            AND name != ''") as $row) {
@@ -1060,6 +1109,26 @@ function pg_record_file_folder_public($folder_id)
 }
 
 /**
+ * The facts of the item view a classic list view names, from its row
+ * (layout, submitter_security, folder_id), or null when its page is gone:
+ * the list keeps naming a deleted item view and its form_item_view_pages
+ * row stays, but a missing page has no folder, and a missing folder reads
+ * as public. get_file.php skips such a row in the same way.
+ *
+ * @param mixed $row
+ * @return array|null layout, folder_public, submitter_security
+ */
+function pg_record_file_classic_item($row)
+{
+    if (!is_array($row) || !isset($row['folder_id'])) return null;
+    return array(
+        'layout'             => isset($row['layout']) ? (string)$row['layout'] : '',
+        'folder_public'      => pg_record_file_folder_public($row['folder_id']),
+        'submitter_security' => isset($row['submitter_security']) ? (int)$row['submitter_security'] : 0,
+    );
+}
+
+/**
  * Whether a classic 'form list view' page of the form, or the form item
  * view one of them names, shows the field's file to a visitor who is not
  * signed in: the rows get_file.php reads, each judged by
@@ -1095,13 +1164,7 @@ function pg_record_file_classic_anonymous_access($custom_form_page_id, $field_na
                  LEFT JOIN page ON form_item_view_pages.page_id = page.page_id
                  WHERE (form_item_view_pages.page_id = '" . (int)$row['form_item_view_page_id'] . "')
                    AND (form_item_view_pages.collection = 'a')");
-            if ($item) {
-                $view['item'] = array(
-                    'layout'             => (string)$item[0]['layout'],
-                    'folder_public'      => pg_record_file_folder_public($item[0]['folder_id']),
-                    'submitter_security' => (int)$item[0]['submitter_security'],
-                );
-            }
+            $view['item'] = $item ? pg_record_file_classic_item($item[0]) : null;
         }
         if (pg_record_file_classic_view_shows($view, $field_name, $media)) return true;
     }

@@ -362,8 +362,30 @@ function pg_course_member_view(array $course, $page_id)
         $can_edit = (bool) check_edit_access($course['folder_id']);
     }
 
-    return pg_course_blocks_view($course, $lessons, $member, $done_ids, $enrolment_day, date('Y-m-d'), $can_edit, $page_id)
-        + array('certificate' => $certificate);
+    $view = pg_course_blocks_view($course, $lessons, $member, $done_ids, $enrolment_day, date('Y-m-d'), $can_edit, $page_id);
+
+    // Every lesson that counts is done but the completion row is missing:
+    // the last lesson left was removed or its page left the folder, and a
+    // done lesson has no press to write it.
+    if ($member && pg_course_view_owes_completion($view, $progress['completed_at'])
+        && pg_course_complete((int) USER_ID, $course, $progress, time()) && !empty($course['certificate'])) {
+        $certificate = PATH . SOFTWARE_DIRECTORY . '/certificate.php?course=' . (int) $course['id'];
+    }
+
+    return $view + array('certificate' => $certificate);
+}
+
+/**
+ * Whether a member's view shows the course complete while its completion
+ * row is missing. Pure.
+ *
+ * @param array $view         pg_course_blocks_view()
+ * @param int   $completed_at the member's completion row, 0 for none
+ * @return bool
+ */
+function pg_course_view_owes_completion(array $view, $completed_at)
+{
+    return !empty($view['member']) && !empty($view['complete']) && ((int) $completed_at <= 0);
 }
 
 /**

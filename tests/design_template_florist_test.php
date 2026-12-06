@@ -139,7 +139,7 @@ function _test_fl_page_keys()
 // The pages that exist only with the shop.
 function _test_fl_shop_keys()
 {
-	return array('shop', 'product', 'cart', 'checkout', 'order', 'email_order');
+	return array('shop', 'product', 'cart', 'checkout', 'order', 'favourites', 'email_order');
 }
 
 function test_florist_data_hangs_together()
@@ -258,14 +258,21 @@ function test_florist_page_links_name_template_pages()
 }
 
 // The shared parts stand on a site without the shop: none links a page
-// that only the shop makes, and the menu marks the current page itself.
+// that only the shop makes but the footer's Favourites, written only while
+// the shop is on, and the menu marks the current page itself.
 function test_florist_shared_parts_stand_without_the_shop()
 {
 	$json = json_encode(_test_fl_trees());
 	foreach (_test_fl_shop_keys() as $key) {
+		if ($key === 'favourites') continue;
 		pg_assert_false(strpos($json, '{{page:' . $key . '}}') !== false, "shared parts do not link to $key");
 	}
 	$d = _test_fl_load();
+	// Favourites: in the footer only while the shop is on (a guest's way to
+	// the saved flowers), never in another shared part.
+	$footer = json_encode($d['footer']);
+	pg_assert_same(defined('ECOMMERCE') && ECOMMERCE, strpos($footer, '{{page:favourites}}') !== false, 'the footer links Favourites with the shop on');
+	pg_assert_same(substr_count($footer, '{{page:favourites}}'), substr_count($json, '{{page:favourites}}'), 'and no other shared part does');
 	pg_assert_contains('{{page:order_request}}', json_encode($d['header']), 'the header opens the order request');
 	pg_assert_contains('{{page:delivery}}', json_encode($d['band']), 'the band links the delivery page');
 	pg_assert_contains($d['florist']['cutoff'], json_encode($d['shared'][1]), 'the notice names the cut-off');

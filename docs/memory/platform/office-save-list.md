@@ -16,6 +16,7 @@ module: office_edit
 
 ## What limits are there?
 - At most 5000 entries (`many`), 5000 cells a format range (`many`), 100 steps (`PG_OFFICE_EDIT_MAX_STEPS`, `steps`): each step rebuilds the package once.
+- The grid keeps its list inside them (PR #13338): a change that would take it past 5000 entries or 100 steps (`listOver()`, counted as `pg_office_xlsx_save_steps()` counts) is not made, and the status line says "Not changed: too many changes are waiting for one save. Save them first, then go on." Before, the change was kept and the save refused every change until enough was undone.
 
 ## What does a refusal give?
 - Nothing is written: the file stays byte for byte. The result carries `at`, the place of the change refused (for a cell step the last entry naming the refused cell), and with more than one entry the message is "Change {n} of {count} was not saved. …".

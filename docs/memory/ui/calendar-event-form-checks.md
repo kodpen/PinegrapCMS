@@ -4,7 +4,7 @@ description: Calendar event form checks: whole numbers, repeat types, text lengt
 ---
 
 ## Which number fields are checked, and how?
-- Repeat count (`total_recurrence_number`, 1 to 999999999), Unpublish days (`unpublish_days`, 0 to 65535, only when Publish is on), Number Of Initial Spots and Remaining Spots (0 to 999999999, only with Limit Reservations): `pg_calendar_event_whole_number_ok()` in `includes/forms/calendar_event_form.php`, digits only. An empty Unpublish or spots field is allowed (never unpublish / no spots).
+- Repeat count (`total_recurrence_number`, 1 to 999, `calendar-event-max-repeats.md`), Unpublish days (`unpublish_days`, 0 to 65535, only when Publish is on), Number Of Initial Spots and Remaining Spots (0 to 999999999, only with Limit Reservations): `pg_calendar_event_whole_number_ok()` in `includes/forms/calendar_event_form.php`, digits only. An empty Unpublish or spots field is allowed (never unpublish / no spots).
 - The masks are `integer` with `data-inputmask-allowminus` false. Before (#5575) the repeat count and Unpublish had a decimal mask and nothing but the repeat count was checked: the session's non-strict SQL mode stored `2.5` repeats as 3, 99999 days as 65535, `-12` spots as 0.
 - Start and End carry the `pg-required-marker` asterisk only; no `required` attribute, because the date-time wrapper hides the posted field and a browser blocks a hidden required field without a visible message.
 

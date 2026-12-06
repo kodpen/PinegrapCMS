@@ -402,3 +402,99 @@ function test_page_revisions_sweep_pages_sql()
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/page_revisions.php');
 	pg_assert_true(strpos($source, 'db_items(pg_page_revisions_sweep_pages_sql(') !== false, 'the sweep uses it');
 }
+
+// The History panel's revisions section, as the editor's source has it.
+function page_revisions_test_history_source()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$from = strpos($source, 'var revState = {');
+	$end = ($from === false) ? false : strpos($source, 'function _sdRevisionFetch(', $from);
+
+	return ($from === false || $end === false) ? '' : substr($source, $from, $end - $from);
+}
+
+// The panel says "No revision has been recorded yet" only once the server
+// answered with none: the list is asked for before the panel is first
+// drawn, so it opens on "Loading…", and a read that failed says so instead
+// of telling the page has no history.
+function test_page_revisions_history_empty_only_after_the_answer()
+{
+	$section = page_revisions_test_history_source();
+	pg_assert_true($section !== '', 'the History section is found');
+
+	$load = strpos($section, "\n        loadRevisions(0);");
+	$draw = strpos($section, "\n        renderList();");
+	pg_assert_true($load !== false && $draw !== false && $load < $draw, 'the list is asked for before the first drawing');
+
+	pg_assert_contains("_sdT('The revisions could not be read.')", $section, 'a failed read has its own line');
+	$fn = substr($section, strpos($section, 'function loadRevisions('), 1200);
+	pg_assert_same(2, substr_count(substr($fn, 0, strpos($fn, 'function renderList(')), 'revState.failed = true;'), 'both failures are kept');
+	pg_assert_true(strpos($fn, "if (res && res.message) sdToast(esc(res.message), 'error');\n                    renderList();") !== false,
+		'an error answer draws the list again');
+}
+
+// "Show older revisions" clicked again before the answer came asks for the
+// same page once: a second request appended the same rows twice.
+function test_page_revisions_history_more_asks_once()
+{
+	$section = page_revisions_test_history_source();
+	$fn = substr($section, strpos($section, 'function loadRevisions('), 200);
+
+	pg_assert_contains('if (!revState.pageId || revState.loading) return;', $fn, 'a list already asked for is not asked again');
+}
+
+// Every source a revision can carry has its name in History: a revision a
+// release bundle wrote showed the bare word "bundle", untranslated.
+function test_page_revisions_history_names_every_source()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$from = strpos($source, '_sdRevisionSourceLabels = {');
+	$map = ($from === false) ? '' : substr($source, $from, strpos($source, '};', $from) - $from);
+
+	foreach (pg_page_revision_sources() as $label) {
+		pg_assert_true(preg_match("/[{,]\\s*'?" . preg_quote($label, '/') . "'?:\\s*_sdT\\(/", $map) === 1, $label . ' has a name');
+	}
+}
+
+// A page id handed out again (MySQL 5.7 resets AUTO_INCREMENT to MAX+1 at
+// server start) must not inherit the revisions of the page deleted under it:
+// every path that inserts a page row drops that id's revisions right after
+// reading the new id, before anything records a revision for it.
+function test_page_revisions_new_page_forgets_reused_id()
+{
+	$paths = array(
+		'add_page.php'               => '$page_id = mysqli_insert_id(db::$con);',
+		'migration.php'              => '$new_page_id = mysqli_insert_id(db::$con);',
+		'duplicate_style.php'        => '$new_page_id = (int)mysqli_insert_id(db::$con);',
+		'import_zip.php'             => '$page_id = mysqli_insert_id(db::$con);',
+		'import_design.php'          => '$page_id = mysqli_insert_id(db::$con);',
+		'duplicate_page_f.php'       => '$new_page[\'id\'] = mysqli_insert_id(db::$con);',
+		'includes/fn/designer.php'   => '$page_id = (int)mysqli_insert_id(db::$con);',
+	);
+
+	foreach ($paths as $file => $insert_id) {
+		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		$inserts = preg_match_all('/INSERT\s+INTO\s+page\s*\(/', $source);
+		$at = strpos($source, $insert_id);
+		pg_assert_true($at !== false, $file . ' reads the new page id');
+		pg_assert_same(1, $inserts, $file . ' has one page INSERT');
+		$next = substr($source, $at + strlen($insert_id), 400);
+		pg_assert_true(strpos($next, 'pg_page_revisions_forget(') !== false, $file . ' drops the reused id\'s revisions');
+	}
+
+	// No other file inserts a page row without being listed above.
+	$found = array();
+	$it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator(PG_FUNCTIONS_DIR, FilesystemIterator::SKIP_DOTS));
+	foreach ($it as $f) {
+		if (substr($f->getFilename(), -4) !== '.php') {
+			continue;
+		}
+		if (preg_match('/INSERT\s+INTO\s+`?page`?\s*\(/', (string) file_get_contents($f->getPathname()))) {
+			$found[] = str_replace('\\', '/', substr($f->getPathname(), strlen(PG_FUNCTIONS_DIR) + 1));
+		}
+	}
+	sort($found);
+	$listed = array_keys($paths);
+	sort($listed);
+	pg_assert_same($listed, $found, 'every page INSERT is covered');
+}

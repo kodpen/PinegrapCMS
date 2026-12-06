@@ -192,11 +192,13 @@ function test_workspace_canvas_split_measures()
 	$near(array(0, -10, 20, 0), ws_canvas_split_path_box('M0 0a10 10 0 0120 0'), 'flags written together');
 	$near(array(0, 0, 20, 10), ws_canvas_split_path_box('M0 0 A1 1 0 0 0 20 0'), 'radii too small grow');
 	pg_assert_same(null, ws_canvas_split_path_box('10 10'), 'no command, no drawing');
+	$near(array(0, 0, 10, 10), ws_canvas_split_path_box('M0 0 L10 10 Z 20 20'), 'numbers after a close are an error: drawn up to it');
 
 	$doc = new DOMDocument();
 	$doc->loadXML('<svg xmlns="http://www.w3.org/2000/svg" font-size="20"><text x="100" y="50" text-anchor="middle">abcd</text>'
 		. '<text x="0" y="10" font-size="10">ab<tspan x="50" y="30">cd</tspan></text><g style="display:none"><rect width="5" height="5"/></g>'
-		. '<g><rect x="1" y="1" width="2" height="2" transform="scale(2)"/><circle cx="20" cy="20" r="5"/></g></svg>');
+		. '<g><rect x="1" y="1" width="2" height="2" transform="scale(2)"/><circle cx="20" cy="20" r="5"/></g>'
+		. '<text x="0" y="10" font-size="10"><tspan>ab</tspan><tspan x="0" dy="2em">cd</tspan><tspan dx="5">ef</tspan></text></svg>');
 	$nodes = array();
 
 	foreach ($doc->documentElement->childNodes as $n) {
@@ -207,6 +209,26 @@ function test_workspace_canvas_split_measures()
 	$near(array(0, 10 - 9.05, 60, 30 + 2.12), ws_canvas_split_bbox($nodes[1], array()), 'a tspan placed on its own');
 	pg_assert_same(null, ws_canvas_split_bbox($nodes[2], array()), 'a hidden group draws nothing');
 	$near(array(2, 2, 25, 25), ws_canvas_split_bbox($nodes[3], array()), 'a group joins its children through their transforms');
+	$near(array(0, 10 - 9.05, 25, 30 + 2.12), ws_canvas_split_bbox($nodes[4], array()), 'tspans moved by dy and dx');
+
+	$icons = new DOMDocument();
+	$icons->loadXML('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100"><symbol id="sq" viewBox="0 0 24 24"><rect width="24" height="24"/></symbol>'
+		. '<symbol id="wide" viewBox="0 0 24 12"><rect width="24" height="12"/></symbol><symbol id="plain"><rect width="5" height="5"/></symbol>'
+		. '<symbol id="stretch" viewBox="0 0 24 12" preserveAspectRatio="none"><rect width="24" height="12"/></symbol>'
+		. '<use href="#sq" x="10" y="10" width="48" height="48"/><use href="#wide" x="10" y="10" width="48" height="48"/>'
+		. '<use href="#stretch" width="48" height="48"/><use href="#sq"/><use href="#plain" x="1" y="1"/></svg>');
+	$by_id = array();
+
+	foreach ($icons->getElementsByTagName('symbol') as $n) {
+		$by_id[$n->getAttribute('id')] = $n;
+	}
+
+	$uses = $icons->getElementsByTagName('use');
+	$near(array(10, 10, 58, 58), ws_canvas_split_bbox($uses->item(0), $by_id), 'a symbol drawn to the size of its use');
+	$near(array(10, 22, 58, 46), ws_canvas_split_bbox($uses->item(1), $by_id), 'kept in proportion, centred');
+	$near(array(0, 0, 48, 48), ws_canvas_split_bbox($uses->item(2), $by_id), 'or stretched');
+	$near(array(50, 0, 150, 100), ws_canvas_split_bbox($uses->item(3), $by_id), 'without a size, the whole viewport');
+	$near(array(1, 1, 6, 6), ws_canvas_split_bbox($uses->item(4), $by_id), 'a symbol without a viewBox as drawn');
 }
 
 // One SVG as a layer per element on a new canvas.
@@ -243,6 +265,10 @@ function test_workspace_canvas_split_create()
 	pg_assert_same('empty', ws_canvas_from_svg('<svg xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="a"/></defs></svg>', '', true)['error'], 'definitions alone draw nothing');
 
 	$motion = ws_canvas_split_layers(pg_svg_sanitize('<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><g class="pgm-1" transform="translate(10 0)"><text id="t" x="0" y="20">Hi</text></g></svg>'));
+	$em = ws_canvas_split_layers(pg_svg_sanitize('<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100"><text x="10" y="20" font-size="20"><tspan x="10">Alpha</tspan><tspan x="10" dy="1.2em">Beta</tspan></text>'
+		. '<text x="10%" y="20"><tspan x="10%">Alpha</tspan><tspan x="10%" dy="1.2em">Beta</tspan></text></svg>'));
+	pg_assert_same(array('text', 1.2, 48), array($em['layers'][0]['type'], $em['layers'][0]['lineHeight'], $em['layers'][0]['h']), 'a line moved down by ems is that many sizes below');
+	pg_assert_same('svg', $em['layers'][1]['type'], 'a text placed by percent stays an svg layer');
 	pg_assert_same(array('text', 't', 'Hi'), array($motion['layers'][0]['type'], $motion['layers'][0]['name'], $motion['layers'][0]['text']), 'a saved motion group opens as its element, a text layer');
 }
 
@@ -273,6 +299,10 @@ function test_workspace_canvas_split_edit()
 	$anew = ws_canvas_edit_apply($base, array(array('op' => 'svg', 'svg' => $small, 'layers' => 'split')))['doc'];
 	pg_assert_same(array(2, 40, 20), array(count($anew['layers']), $anew['artboard']['width'], $anew['artboard']['height']), 'the whole canvas anew, split');
 	pg_assert_true(strpos($anew['svgDefs'], 'red') === false, 'the old definitions gone');
+
+	$priced = '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20"><defs><symbol id="s"><text>$5 off \\1</text></symbol></defs><use href="#s"/></svg>';
+	$kept = ws_canvas_edit_apply($base, array(array('op' => 'add', 'svg' => $priced, 'layers' => 'split')))['doc'];
+	pg_assert_true(strpos($kept['svgDefs'], '<text>$5 off \\1</text>') !== false, 'definitions joined as written, no $ or \\ taken as a reference: ' . $kept['svgDefs']);
 
 	$refused = ws_canvas_edit_apply($base, array(array('op' => 'add', 'svg' => $small, 'layers' => 'pieces')));
 	pg_assert_same(array('layers', 0), array($refused['error'], $refused['index']), 'an unknown word is refused');

@@ -155,7 +155,9 @@ function pg_mail_html_href($value, $outgoing = false)
  * picture or an attribute, no escapes, no comments, no at-rules, no "<",
  * no expression() or bindings. Any url is refused, a data: one too: a
  * declaration split at the ";" of a data: address must not leave an
- * unclosed url( behind.
+ * unclosed url( behind. No data-pg- either: those markers are the
+ * cleaner's own attributes (a picture set aside, a Content-ID, a file), read
+ * from the cleaned HTML as text, so a sheet must not write them.
  *
  * In the outgoing mode an https url() (quoted or not, with no character
  * that could close it early) is set aside before the check, so it passes
@@ -171,7 +173,7 @@ function pg_mail_html_css_ok($value, $outgoing = false)
         $value = preg_replace('#url\(\s*([\'"]?)https://[^\s\'"()\\\\<>{};]+\1\s*\)#i', 'u0', (string) $value);
     }
 
-    return !preg_match('#[\\\\<@{}]|/\*|url|image-set|cross-fade|\b(element|image|src|attr)\s*\(|expression|javascript|vbscript|behavior|binding#i', (string) $value);
+    return !preg_match('#[\\\\<@{}]|/\*|url|image-set|cross-fade|\b(element|image|src|attr)\s*\(|expression|javascript|vbscript|behavior|binding|data-pg-#i', (string) $value);
 }
 
 /**
@@ -276,7 +278,9 @@ function pg_mail_html_sheet($text, $depth = 0, $outgoing = false)
         $body = (string) substr($text, $open + 1, $close - $open - 1);
         $i = $close + 1;
 
-        if (preg_match('/^@(media|supports)\s+(.+)$/i', $prelude, $at)) {
+        // "@media(max-width: 600px)" with no space is read as a browser
+        // reads it; "@media-x" or "@mediax" is another at-rule.
+        if (preg_match('/^@(media|supports)(?![\w-])\s*(.+)$/i', $prelude, $at)) {
             $inner = ($depth < 3) ? pg_mail_html_sheet($body, $depth + 1, $outgoing) : '';
 
             if (($inner !== '') && pg_mail_html_css_ok($at[2])) {
@@ -336,6 +340,12 @@ function pg_mail_html_cid($value)
 function pg_mail_html_picture($name, $value, $outgoing = false)
 {
     $value = trim((string) $value);
+
+    // A base64 picture is wrapped at 76 columns by most mail programs; its
+    // line breaks are no part of the data and a browser skips them.
+    if (stripos($value, 'data:') === 0) {
+        $value = (string) preg_replace('/[\t\n\f\r ]+/', '', $value);
+    }
 
     if (preg_match('/[\x00-\x1F\x7F]/', $value)) {
         return array();
@@ -455,7 +465,15 @@ function pg_mail_html_walk($node, $depth, &$state)
         $name = strtolower($child->nodeName);
 
         if ($name === 'style') {
-            $state['sheets'][] = $child->textContent;
+            // A sheet for other media (print) keeps its media list as an
+            // @media block, or its rules would apply on screen too.
+            $media = trim(preg_replace('/\s+/', ' ', (string) $child->getAttribute('media')));
+
+            if (($media === '') || (strtolower($media) === 'all')) {
+                $state['sheets'][] = $child->textContent;
+            } elseif (pg_mail_html_css_ok($media) && (strpos($media, ';') === false)) {
+                $state['sheets'][] = '@media ' . $media . ' {' . $child->textContent . '}';
+            }
 
             continue;
         }

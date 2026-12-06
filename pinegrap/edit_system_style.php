@@ -51,6 +51,20 @@ if (($id < 1) || ((int) db_value("SELECT COUNT(*) FROM style WHERE style_id = '"
     output_error(lang('Record not found.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.', 404);
 }
 
+// One door for a classic style: a designer opening a row that is not a
+// visual design (the designer home's card, the design chooser, an old link)
+// goes to the move screen's dry run, never to an editor whose Save would
+// convert the style alone (includes/fn/classic_style_door.php).
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/classic_style_door.php');
+if (!$_POST) {
+    $door = pg_classic_style_door($id,
+        db_value("SELECT style_layout FROM style WHERE style_id = '" . $id . "' LIMIT 1"),
+        $user['role'], !empty($_GET['classic']), (bool)$component);
+    if ($door !== '') {
+        go(PATH . SOFTWARE_DIRECTORY . '/' . $door);
+    }
+}
+
 include_once('liveform.class.php');
 include_once('includes/designer_screen.php');
 
@@ -81,7 +95,11 @@ $style = array(
     'collection'                        => $row['collection'],
     'social_networking_position'        => $row['social_networking_position'],
     'additional_body_classes'           => $row['additional_body_classes'],
-    'style_head'                        => isset($row['style_head']) ? $row['style_head'] : '',
+    // get_page_content.php prints style_head only for a 'system' style: a
+    // classic style (opened with ?classic=1) never
+    // printed it, and Save makes it a design that prints the field. It
+    // starts empty (pg_classic_style_design_columns()).
+    'style_head'                        => (isset($row['style_head']) && (string)$row['style_type'] !== 'custom') ? $row['style_head'] : '',
     'style_empty_cell_width_percentage' => $row['style_empty_cell_width_percentage'],
     'style_custom_css'                  => _filter_orphan_designer_files(isset($row['style_custom_css'])   ? (string)$row['style_custom_css']   : ''),
     'style_custom_js'                   => _filter_orphan_designer_files(isset($row['style_custom_js'])    ? (string)$row['style_custom_js']    : ''),
@@ -116,6 +134,8 @@ if (!$_POST && !$component && !empty($_GET['classic'])) {
     if ($classic['error'] !== '') {
         output_error(h($classic['error']) . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.', 403);
     }
+    // The converting save is this open's alone (pg_classic_style_convert_refusal()).
+    pg_classic_style_opened_mark($style_id);
     // The theme is not written for the designer's Bootstrap 5, and the
     // style's head files are the design's files now. The legacy key loads
     // no framework files, like a custom design, and marks the design as a
@@ -189,9 +209,22 @@ if (!$_POST) {
         if ($del_folders > 0) {
             $del_message .= ' ' . lang(array('string' => '{var:1} folder(s) use it as their default design; that setting will be cleared.', 'vars' => $del_folders));
         }
+        // What its template made goes with it (pg_design_leftovers_plan()).
+        if (pg_recycle_style_ready()) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/design_leftovers.php');
+            $del_parts = pg_design_leftovers_plan(array($style_id));
+            $del_parts = $del_parts[$style_id];
+            if ($del_parts['folder_count'] > 0) {
+                $del_message .= ' ' . lang(array('string' => 'The {var:1} component(s) and {var:2} folder(s) its template made will go with it; whatever another design or page uses stays.',
+                                                 'vars'   => array(count($del_parts['components']), (int)$del_parts['folder_count'])));
+            } elseif ($del_parts['components']) {
+                $del_message .= ' ' . lang(array('string' => 'The {var:1} component(s) its template made will go with it; whatever another design or page uses stays.',
+                                                 'vars'   => count($del_parts['components'])));
+            }
+        }
         // An item of the design's menu: the divider shares its <li>, so
         // whatever hides the item hides the divider with it.
-        $delete_button = '<li class="sd-design-menu-del"><hr class="menu-divider"><button type="button" id="sd-delete-style" class="menu-item sd-menu-item-danger" data-confirm-content="' . h($del_message) . '"><span class="bi bi-trash me-3" aria-hidden="true"></span>' . lang('Delete') . '</button></li>';
+        $delete_button = '<li class="sd-design-menu-del"><hr class="menu-divider"><button type="button" id="sd-delete-style" class="menu-item sd-menu-item-danger no-submit" data-confirm-content="' . h($del_message) . '"><span class="bi bi-trash me-3" aria-hidden="true"></span>' . lang('Delete') . '</button></li>';
     }
 
     $active = isset($_GET['page']) ? (int)$_GET['page'] : 0;

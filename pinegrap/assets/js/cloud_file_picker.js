@@ -113,9 +113,8 @@
             button.disabled = false;
 
             if ((answer.status === 'success') && answer.files && answer.files.length) {
-                var sendTo = document.getElementById('send_to');
-
-                window.location = (sendTo && sendTo.value) ? sendTo.value : 'view_folders.php?view=files';
+                // Checked on the server (pg_send_to_url()): only a path on this site.
+                window.location = config.done;
 
                 return;
             }
@@ -341,7 +340,13 @@
             var form;
             var input;
 
-            if ((typeof answer.picker_url !== 'string') || (answer.picker_url.indexOf('https://') !== 0) || win.closed) {
+            // Closed before the token came back: a cancel, and the window
+            // watch has already given the button back.
+            if (win.closed) {
+                return;
+            }
+
+            if ((typeof answer.picker_url !== 'string') || (answer.picker_url.indexOf('https://') !== 0)) {
                 throw new Error(config.texts.failed);
             }
 

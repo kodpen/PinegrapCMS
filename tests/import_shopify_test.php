@@ -139,3 +139,12 @@ function test_import_shopify_contact_values()
 	pg_assert_same('12345', $values['business_zip_code'], 'cut to the column');
 	pg_assert_false(isset($values['user']), 'unknown column left out');
 }
+
+// A shop with more than one location exports no Variant Inventory Qty
+// column: the count is unknown, never read as 0 (sold out).
+function test_import_shopify_stock_without_quantity_column()
+{
+	pg_assert_same(null, pg_import_shopify_stock(array('variant inventory tracker' => 'shopify')), 'no quantity column');
+	pg_assert_same(0, pg_import_shopify_stock(array('variant inventory tracker' => 'shopify', 'variant inventory qty' => '')), 'empty cell is 0');
+	pg_assert_same(7, pg_import_shopify_stock(array('variant inventory tracker' => 'shopify', 'variant inventory qty' => '7')), 'count');
+}

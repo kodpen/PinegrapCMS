@@ -121,7 +121,7 @@ function _test_rx_page_keys()
 		'ask', 'ask_view', 'my_questions', 'staff_questions', 'email_question_new', 'email_question_received',
 		'contact', 'inbox', 'conversation', 'newsletter', 'blog', 'blog_post', 'search', 'error',
 		'my_account', 'staff', 'blog_new', 'login', 'register', 'set_password', 'logout', 'profile',
-		'change_password', 'email_preferences', 'address_book', 'staff_directory', 'staff_entry', 'forgot_password',
+		'change_password', 'email_preferences', 'address_book', 'staff_directory', 'staff_entry', 'place_entry', 'forgot_password',
 	), $services, _test_rx_shop_keys());
 }
 

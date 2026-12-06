@@ -47,25 +47,24 @@ function ws_home($viewer)
     $written = (int) db_value("SELECT id FROM ws_messages WHERE sender_kind = 'user' AND sender_id = '" . $me . "' LIMIT 1");
 
     // Coming up, the pressing first: urgent and high tasks due within a week
-    // (or overdue) lead, the rest follow by their due date.
-    $hot = ws_tasks_list($viewer, array('scope' => 'mine', 'status' => 'open', 'priority' => 'hot', 'soon' => 7, 'limit' => 5));
-    $tasks = $hot;
+    // (or overdue) lead, the rest follow by their due date, the undated last.
+    $coming = ws_home_coming_filters();
+    $hot = ws_tasks_list($viewer, $coming[0]);
+    $tasks = array();
     $shown = array();
 
-    foreach ($hot as $task) {
-        $shown[(int) $task['id']] = true;
-    }
-
-    foreach (ws_tasks_list($viewer, array('scope' => 'mine', 'status' => 'open', 'limit' => 10)) as $task) {
+    foreach (array_merge($hot, ws_tasks_list($viewer, $coming[1]), ws_tasks_list($viewer, $coming[2])) as $task) {
         if ((count($tasks) < 5) && !isset($shown[(int) $task['id']])) {
             $tasks[] = $task;
+            $shown[(int) $task['id']] = true;
         }
     }
 
     // Due today or before, as the my-day route reads them (api_day.php):
     // the ones due today always among the six shown, the card tells how
     // many more there are.
-    $due = ws_home_due_pick(ws_tasks_list($viewer, array('scope' => 'mine', 'status' => 'open', 'to' => $today, 'limit' => 200)), $today, 6);
+    $due_filters = ws_home_due_filters($today, 6);
+    $due = ws_home_due_pick(array_merge(ws_tasks_list($viewer, $due_filters['today']), ws_tasks_list($viewer, $due_filters['overdue'])), $today, 6);
 
     // The pressing ones as the urgent list of My Tasks counts them (urgent
     // and high, due within a week or overdue), not only the five shown.
@@ -119,11 +118,57 @@ function ws_home($viewer)
         'approvals'     => array_slice($approvals, 0, 5),
         'acks'          => array_slice($acks, 0, 5),
         'questions'     => array_slice($questions, 0, 5),
+        // Waiting for you's badge counts every one asked, as the lead does,
+        // not the five of each the card lists.
+        'waiting_asked' => count($approvals) + count($acks) + count($questions),
         'decisions'     => ws_timeline_items($viewer, $timeline['rows'], $timeline['channels']),
         'join'          => ws_home_joinable($viewer, 5),
         'newcomer'      => ($written === 0),
         'claude'        => function_exists('ws_claude_ready') && ws_claude_ready(),
         'ai'            => function_exists('ws_ai_ready') && ws_ai_ready(),
+    );
+}
+
+/**
+ * What Coming up (the Today card with nothing due) asks ws_tasks_list()
+ * for, in order: the pressing ones, the dated ones by their day, then any.
+ * An undated task stored as 0000-00-00 sorts before every date, so the
+ * dated read starts at the first day, or such tasks took the five places.
+ *
+ * @return array[] ws_tasks_list() filters
+ */
+function ws_home_coming_filters()
+{
+    $base = array('scope' => 'mine', 'status' => 'open');
+
+    return array(
+        $base + array('priority' => 'hot', 'soon' => 7, 'limit' => 5),
+        $base + array('from' => '0001-01-01', 'limit' => 10),
+        $base + array('limit' => 10),
+    );
+}
+
+/**
+ * What the Today card asks ws_tasks_list() for: the ones due today and the
+ * overdue ones in two reads, each as many as the card shows. One read up to
+ * today is ordered by the due date, so a long overdue list (or undated tasks
+ * stored as 0000-00-00, which sort before every date) filled its places and
+ * left the ones due today out; the first day keeps those undated ones out.
+ *
+ * @param string $today Y-m-d
+ * @param int    $max   how many the card shows
+ * @return array today, overdue: ws_tasks_list() filters
+ */
+function ws_home_due_filters($today, $max)
+{
+    $base = array('scope' => 'mine', 'status' => 'open');
+    $limit = max(1, (int) $max);
+    // Noon UTC keeps the day arithmetic off any daylight saving change.
+    $yesterday = gmdate('Y-m-d', strtotime($today . ' 12:00:00 UTC') - 86400);
+
+    return array(
+        'today'   => $base + array('from' => $today, 'to' => $today, 'limit' => $limit),
+        'overdue' => $base + array('from' => '0001-01-01', 'to' => $yesterday, 'limit' => $limit),
     );
 }
 
@@ -376,6 +421,15 @@ function ws_home_calendar_rows($items, $start, $end, $now)
     $rows = array();
 
     foreach ($items as $event) {
+        $starts = (int) $event['starts_at'];
+        $ends = (int) $event['ends_at'];
+
+        // The plan's own read takes what ends at today's first second (an
+        // item over at midnight); it is yesterday's, not one at 00:00 today.
+        if (($starts > (int) $end) || (($starts < (int) $start) && ($ends <= (int) $start))) {
+            continue;
+        }
+
         $all_day = !empty($event['all_day']);
         $from = max((int) $start, (int) $event['starts_at']);
         $to = min((int) $end, (int) $event['ends_at']);
@@ -574,6 +628,7 @@ function ws_home_talk($viewer, $limit = 5)
     }
 
     $channels = array();
+    $places = array();
     $tokens = array();
     $kept = array();
 
@@ -585,6 +640,10 @@ function ws_home_talk($viewer, $limit = 5)
             // A direct message's lines are told as mentions but stay out of
             // Today: they are read in the talk itself.
             $channels[$channel_id] = ($channel && !ws_channel_is_direct($channel) && ws_can_read_channel($viewer, $channel)) ? $channel : null;
+
+            if ($channels[$channel_id] !== null) {
+                $places[$channel_id] = ws_home_talk_channel($channel, function_exists('ws_thread_parent_channel') ? ws_thread_parent_channel($channel) : null);
+            }
         }
 
         if ($channels[$channel_id] === null) {
@@ -630,16 +689,33 @@ function ws_home_talk($viewer, $limit = 5)
             'sender'  => $sender,
             'text'    => $text,
             'time'    => ws_time_label($row['created_at']),
-            'channel' => array(
-                'id'      => (int) $channel['id'],
-                'name'    => (string) $channel['name'],
-                'private' => ($channel['kind'] === 'private'),
-            ),
+            'channel' => $places[(int) $channel['id']],
             'url'     => $base . '?channel=' . (int) $channel['id'] . '&message=' . $id,
         );
     }
 
     return $out;
+}
+
+/**
+ * The place a waiting row names: its channel, or for a discussion the
+ * channel the discussion is in (its own title is no channel name), with the
+ * lock unless that channel is open to all. The id stays the row's own: the
+ * channel screen opens a discussion beside its channel.
+ *
+ * @param array      $channel the message's channel
+ * @param array|null $parent  ws_thread_parent_channel() of a discussion
+ * @return array id, name, private
+ */
+function ws_home_talk_channel($channel, $parent)
+{
+    $place = ((string) ($channel['kind'] ?? '') === 'thread' && is_array($parent)) ? $parent : $channel;
+
+    return array(
+        'id'      => (int) $channel['id'],
+        'name'    => (string) ($place['name'] ?? ''),
+        'private' => ((string) ($place['kind'] ?? '') !== 'public'),
+    );
 }
 
 /**

@@ -9,7 +9,8 @@
  * and a page per campaign with its progress and updates; the donate page
  * (gift amounts, a bank transfer box and a pledge form, followed on its own
  * page), and with the shop on, gifts as donation products in the cart and
- * the checkout; volunteering, each offer followed from the account; the
+ * the checkout; volunteering, each offer followed from the account, and a
+ * page on the volunteer shifts an approved volunteer signs up for there; the
  * events with a short sign-up form; a contact page whose messages become
  * conversations, the News (the blog) and its post page, a newsletter, the
  * sign-in and account pages, a staff area (the volunteers, the pledges, the
@@ -41,6 +42,12 @@
  * the Status is an office-use-only field the staff change, and the
  * messages under it are the record page's comments. The reports are a
  * collection whose files go to the public reports folder.
+ *
+ * Publish switches on what the template needs ('features'): the forms and
+ * the shop. The volunteer shifts have no switch: a volunteer programme of
+ * Contacts › Volunteers whose application form is the volunteer page, with
+ * the offer's free-days field named in its Set-up, takes the offers in, and
+ * My Account draws the member's shifts.
  *
  * Placeholders, filled when the template is opened (pg_design_template_prepare()):
  *   {{page:<key>}}                  address of the template page with that key
@@ -155,11 +162,12 @@ $charity_css = implode("\n", array(
 
 return array(
     'name'        => lang('Charity'),
-    'version'     => '1.0.3',
+    'version'     => '1.1.0',
     'framework'   => 'bootstrap5',
     'order'       => 81,
     'icon'        => 'bi-heart',
-    'description' => lang('A nonprofit\'s site: causes and campaigns with their progress, a donate page with gift amounts, bank transfer and pledges, gifts in the cart with the shop on, volunteering and pledges followed from the account, events, reports on spending, the News, a newsletter, an inbox, a staff area and a search over the whole site.'),
+    'features'    => array('forms', 'commerce'),
+    'description' => lang('A nonprofit\'s site: causes and campaigns with their progress, a donate page with gift amounts, bank transfer and pledges, gifts in the cart with the shop on, volunteering and pledges followed from the account, volunteer shifts signed up for there, events, reports on spending, the News, a newsletter, an inbox, a staff area and a search over the whole site.'),
 
     // The theme the template is made for; the operator can pick another
     // before opening it, and change it later in the editor. The e-mails'
@@ -168,13 +176,15 @@ return array(
     // palette.
     'look'        => 'modern-soft',
     'palette'     => 'emerald',
+    'palettes'    => array('rosewood', 'deep-teal', 'emerald'),
+    'looks'       => array('modern-soft', 'pill'),
 
     // What the installer lists on the template's card, after the points
     // every template shares.
     'highlights'  => array(
         lang('Causes and campaigns as a collection: a goal, what is raised and a progress bar the staff keep up to date, a cause filter and updates under each campaign.'),
         lang('A donate page that stands without the shop: gift amounts, a bank transfer box and a pledge followed from the account; with the shop on, gifts of any amount in the cart.'),
-        lang('Volunteering with its own page, status and messages, events with a sign-up form, and a transparency page with the spending split and the reports.'),
+        lang('Volunteering with its own page, status and messages, volunteer shifts signed up for from the account, events with a sign-up form, and a transparency page with the spending split and the reports.'),
         lang('The News, a newsletter, an inbox, a staff area and a search over the whole site.'),
     ),
 

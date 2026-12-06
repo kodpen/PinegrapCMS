@@ -207,7 +207,12 @@ function pg_github_label_prefix($label)
 
 /**
  * One line of free text from a payload: no line breaks or control
- * characters, runs of white space folded, at most $limit characters.
+ * characters, runs of white space folded, at most $limit characters. The
+ * text is typed by whoever opens a pull request or pushes a commit, and the
+ * line goes through ws_message_send(), where a people tag (<@user:N>) or a
+ * typed @name mentions somebody and @everyone rings the whole channel: the
+ * tags go, and the @ of a typed mention becomes the full-width ＠ (the
+ * boundary of ws_mentions_typed(), so an e-mail address stays as it is).
  *
  * @param mixed $text
  * @param int   $limit
@@ -220,6 +225,9 @@ function pg_github_line_text($text, $limit = 200)
     }
 
     $text = preg_replace('~[\x00-\x1F\x7F\s]+~u', ' ', (string) $text);
+    $text = preg_replace('~<@[a-z_]+:\d*>~i', '', (string) $text);
+    $text = preg_replace('~(?<![\p{L}\p{N}@.<-])@(?=[\p{L}\p{N}_])~u', '＠', (string) $text);
+    $text = preg_replace('~ {2,}~', ' ', (string) $text);
 
     return trim(mb_substr(trim((string) $text), 0, $limit));
 }
@@ -558,6 +566,18 @@ function pg_github_labels_clean($labels)
 function pg_github_hook_url($base, $link_id)
 {
     return rtrim((string) $base, '/') . '/github_webhook.php?link=' . (int) $link_id;
+}
+
+/**
+ * Whether DELETE /repos/{owner}/{repo}/hooks/{id} left the repository
+ * without the hook: deleted (204), or already gone (404).
+ *
+ * @param int $status the HTTP status, 0 when GitHub was not reached
+ * @return bool
+ */
+function pg_github_hook_gone($status)
+{
+    return in_array((int) $status, array(204, 404), true);
 }
 
 /**

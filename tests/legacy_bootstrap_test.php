@@ -220,3 +220,50 @@ function test_lbs_starting_site_frames()
 	pg_assert_true($styles > 80, 'both sites read');
 	pg_assert_true($converted > 0, 'the frames have Bootstrap 3 classes');
 }
+
+// An element hidden at one width is shown again at the next as its tag's
+// own display: a table cell made a block left its row, a span a block broke
+// its line, as in a page type's markup (pg_lbs_layout_display()).
+function test_lbs_visibility_keeps_the_tag_s_display_in_trees_and_html()
+{
+	$cell = array('type' => 'semantic', 'props' => array('tag' => 'td', 'cssClass' => 'hidden-xs'), 'children' => array());
+	pg_assert_same('d-none d-sm-table-cell', pg_lbs_tree($cell)['tree']['props']['cssClass'], 'a cell in a tree');
+	$span = array('type' => 'semantic', 'props' => array('tag' => 'SPAN', 'cssClass' => 'hidden-sm'), 'children' => array());
+	pg_assert_same('d-sm-none d-md-inline', pg_lbs_tree($span)['tree']['props']['cssClass'], 'a span in a tree');
+	$div = array('type' => 'semantic', 'props' => array('tag' => 'div', 'cssClass' => 'hidden-xs'), 'children' => array());
+	pg_assert_same('d-none d-sm-block', pg_lbs_tree($div)['tree']['props']['cssClass'], 'a block in a tree');
+	// A node with no tag is drawn as a block.
+	$box = array('type' => 'container', 'props' => array('cssClass' => 'hidden-xs'), 'children' => array());
+	pg_assert_same('d-none d-sm-block', pg_lbs_tree($box)['tree']['props']['cssClass'], 'a node without a tag');
+
+	pg_assert_same('<tr><td class="d-none d-sm-table-cell">a</td></tr><a class="x d-none d-md-inline">b</a><Th class="d-none d-sm-table-cell">',
+		pg_lbs_html('<tr><td class="hidden-xs">a</td></tr><a class="x hidden-xs hidden-sm">b</a><Th class="hidden-xs">')['html'], 'HTML text');
+}
+
+// HTML text whose own script shows or hides an element by a Bootstrap 3
+// name: a state name stays alone, any other is written beside its 5.3.8
+// names, as in a page type's markup. Renamed, removeClass('hidden') left
+// d-none behind and the block never showed.
+function test_lbs_html_keeps_the_names_its_script_uses()
+{
+	$html = '<div id="more" class="hidden well">x</div><span class="pull-right label label-info">y</span>'
+		. '<script>$("#open").click(function () { $("#more").removeClass("hidden"); $(".pull-right").hide(); });</script>';
+	$r = pg_lbs_html($html);
+	pg_assert_same('<div id="more" class="hidden card card-body">x</div><span class="float-end pull-right badge text-bg-info">y</span>'
+		. '<script>$("#open").click(function () { $("#more").removeClass("hidden"); $(".pull-right").hide(); });</script>', $r['html']);
+	pg_assert_same(array('hidden' => 1), $r['kept']);
+	pg_assert_same($r['html'], pg_lbs_html($r['html'])['html'], 'a second pass');
+	// Without a script the names convert as before.
+	pg_assert_same('<div class="d-none card card-body">x</div>', pg_lbs_html('<div class="hidden well">x</div>')['html']);
+}
+
+// A tag with ">" inside a quoted value (a title, an alt) is still one tag:
+// its class and data attributes were left Bootstrap 3.
+function test_lbs_html_reads_a_quoted_greater_than_sign()
+{
+	$r = pg_lbs_html('<a title="Next >" class="pull-right" data-toggle="tooltip">n</a><img alt=\'a > b\' class="img-responsive">');
+	pg_assert_same('<a title="Next >" class="float-end" data-bs-toggle="tooltip">n</a><img alt=\'a > b\' class="img-fluid">', $r['html']);
+	// A quote that never closes leaves its tag as written.
+	pg_assert_same('<a title="x class="pull-left">', pg_lbs_html('<a title="x class="pull-left">')['html']);
+	pg_assert_same('a < b and <b>c</b> > d', pg_lbs_html('a < b and <b>c</b> > d')['html']);
+}

@@ -402,6 +402,8 @@ function main() {
     out.init_calls = a.calls.map(function (c) { return c[0] + ':' + c[1]; });
     var dayOpts = a.calls.filter(function (c) { return c[0] === 'calendar'; })[0][2];
     out.date_options = [dayOpts.locale, dayOpts.firstWeekday, dayOpts.inputMode, dayOpts.selectedDates, dayOpts.enableDateToggle, dayOpts.selectedMonth, dayOpts.selectedYear, dayOpts.selectedTheme];
+    var startOpts = a.calls.filter(function (c) { return c[0] === 'calendar'; })[1][2];
+    out.date_first_day = [dayOpts.dateMin, startOpts.dateMin];
     out.chips_options = a.calls.filter(function (c) { return c[0] === 'chips'; }).map(function (c) { return c[2]; });
 
     var get = function (id) { return a.doc.querySelector('#' + id); };
@@ -811,6 +813,18 @@ function main() {
         store: [nv.win.pgDatePicker.get('#n1'), nv.win.pgDateTimeField.get('#n2'), nv.win.pgDateTimeField.get('#n3')],
         panel: ['n1', 'n5'].map(function (id) { return hooksOf(np.doc, id); })
     };
+    // On a site page a field in a Bootstrap 5 modal or offcanvas: the
+    // popup goes into it, where the panel's focus trap lets it be used.
+    out.dp_trap = ['modal', 'offcanvas'].map(function (kind) {
+        var tp = load({ noBootstrap: true, calendar: { site: true }, format: 'd/m/yy', formAttrs: { 'class': kind + ' show' }, fields: [['input', { id: 'tp', type: 'date', value: '2026-10-26' }]] });
+        tp.win.pgFields.init();
+        var trap = tp.doc.querySelector('#tp').parentNode, tbox = tp.doc.querySelector('#tp').nextSibling;
+        trap.getBoundingClientRect = function () { return { top: 0, left: 0 }; };
+        trap.clientTop = 0; trap.clientLeft = 0; trap.scrollTop = 0; trap.scrollLeft = 0; trap.clientWidth = 400;
+        tbox.getBoundingClientRect = function () { return { left: 10, top: 100, bottom: 140 }; };
+        var shown = tbox.instance.open();
+        return [shown.parentNode === trap, shown.style.top];
+    });
     out.dp_site = {
         site: [st.win.pgDateTime.site(), dp.win.pgDateTime.site()],
         before: siteBefore,
@@ -992,6 +1006,18 @@ function main() {
     rf.win.pgDatePicker.refresh(fd);
     out.refresh.named = [fd.nextSibling.value, fd.nextSibling.getAttribute('placeholder'), ft.nextSibling.getAttribute('aria-label'), ft.nextSibling.getAttribute('aria-describedby')];
 
+    // A date a person typed into the box is written into the hidden field
+    // by this script: the Site Settings guard against password managers
+    // (pgSettingsAdopt()) is told the field is the operator's, or it puts
+    // the old value back before the save. A change no person made is not.
+    var adopted = [];
+    rf.win.pgSettingsAdopt = function (list) { adopted.push(list[0].id + '=' + list[0].value); };
+    fd.nextSibling.value = '4/5/2026';
+    fd.nextSibling.dispatchEvent({ type: 'change', isTrusted: true });
+    fd.nextSibling.value = '6/7/2026';
+    fd.nextSibling.dispatchEvent({ type: 'change' });
+    out.adopt = adopted;
+
 
     return out;
 }
@@ -1140,6 +1166,30 @@ function test_pg_fields_time_parse_and_format()
 	pg_assert_same(array('5:00 PM', '12:00 AM', '12:30 PM', '9:05 AM', '', ''), $r['format_time'], 'the picker\'s h:mm TT');
 	pg_assert_same(array('2026-10-26 17:00', '2026-10-26 00:00', '', ''), $r['parse_datetime'], 'a date alone is midnight');
 	pg_assert_same(array('26/10/2026 5:00 PM', '26/10/2026 12:05 AM', ''), $r['format_datetime']);
+}
+
+// Bootstrap 5's modal and offcanvas take focus back from anything outside
+// them: a popup hanging off <body> lost its day click and its hour box.
+function test_pg_fields_site_popup_inside_a_focus_trap()
+{
+	$r = pg_fields_test_result();
+	if (!$r) {
+		return;
+	}
+
+	pg_assert_same(array(array(true, '140px'), array(true, '140px')), $r['dp_trap'], 'the popup of a field in a modal or an offcanvas goes into it, under the field');
+}
+
+// The library's own first day is 1970-01-01: without one of ours every
+// earlier day was drawn disabled, so a birth date could not be picked.
+function test_pg_fields_calendar_reaches_days_before_1970()
+{
+	$r = pg_fields_test_result();
+	if (!$r) {
+		return;
+	}
+
+	pg_assert_same(array('1000-01-01', '1000-01-01'), $r['date_first_day'], 'a date and a date-and-time field without a min open on days before 1970');
 }
 
 function test_pg_fields_hooks_drawn_by_their_engine()
@@ -1625,6 +1675,16 @@ function test_pg_fields_focus_goes_to_the_box_people_type_in()
 	}
 
 	pg_assert_same(array(true, true), $r['focus'], 'pgFields.focus() focuses the box after a hidden store (the calendar opens on focus) and a site-text date field itself');
+}
+
+function test_pg_fields_typed_date_is_the_operators()
+{
+	$r = pg_fields_test_result();
+	if (!$r) {
+		return;
+	}
+
+	pg_assert_same(array('fd=2026-05-04'), $r['adopt'] ?? null, 'a date typed into the box is adopted by the Site Settings guard; a change no person made is not');
 }
 
 function test_pg_fields_refresh_shows_a_store_a_script_wrote()

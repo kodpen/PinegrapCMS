@@ -51,7 +51,8 @@ function pg_aw_pick($ads, $display, $shuffle = null)
 /**
  * The carousel settings of a region's slideshow, as attribute values:
  * ride, interval in milliseconds and wrap. Without a slideshow the
- * carousel waits for the visitor.
+ * carousel waits for the visitor. A blank Interval (stored as 0) turns at
+ * Bootstrap's own five seconds.
  *
  * @param array $region ad_regions row (slideshow, slideshow_interval, slideshow_continuous)
  * @return array
@@ -59,7 +60,7 @@ function pg_aw_pick($ads, $display, $shuffle = null)
 function pg_aw_rotation($region)
 {
     $on = is_array($region) && !empty($region['slideshow']);
-    $seconds = $on ? max(1, (int)$region['slideshow_interval']) : 0;
+    $seconds = $on ? pg_ad_region_interval_seconds($region['slideshow_interval']) : 0;
     return array(
         '__ad_ride'     => $on ? 'carousel' : 'false',
         '__ad_interval' => $on ? (string)($seconds * 1000) : 'false',

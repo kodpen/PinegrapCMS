@@ -219,13 +219,15 @@ function test_record_edit_spots_page_record_of_another_form()
 	pg_assert_same(array(), $out);
 }
 
-// The controls each bound property takes: text the four text controls,
-// html formatted text only, src a picture only; alt plain text only.
+// The controls each bound property takes: text the four text controls and
+// an address; html formatted text only, src a picture only; alt plain text
+// only. A choice, a check box list or a reference is edited in the side
+// panel, never in place.
 function test_record_edit_spots_control_per_property()
 {
 	$out = record_edit_spots_node(
 		'out = ["text","html","src","alt","href","value"].map(function (p) {'
-		. ' return ["text","rich","number","date","picture"].filter(function (c) { return R.accepts(p, c); }); });'
+		. ' return ["text","rich","number","date","address","picture","choice","check","reference"].filter(function (c) { return R.accepts(p, c); }); });'
 	);
 
 	if ($out === null) {
@@ -233,7 +235,7 @@ function test_record_edit_spots_control_per_property()
 	}
 
 	pg_assert_same(array(
-		array('text', 'rich', 'number', 'date'),
+		array('text', 'rich', 'number', 'date', 'address'),
 		array('rich'),
 		array('picture'),
 		array('text'),

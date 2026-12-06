@@ -11,7 +11,7 @@ description: Escaping output: h() for every value in HTML, liveform values raw, 
 - Panel JS row from JSON: stored text via `.text()`, server markup via `.html()` (`ui/barcode-scanner-detection.md`).
 
 ## Does liveform escape what it prints?
-- A field's value: yes. `output_field()` prints `value="' . h($value) . '"`, so pass the raw value; a pre-escaped one shows as entities and a save posts them back. Fixed in the ERP invoice/quote/order and waybill line editors (`lines[n][...]`): `Ali'nin &` showed as `Ali&#039;nin &amp;` and gained an `&amp;` layer per save (`tests/erp_names_escaping_test.php`).
+- A field's value: yes, select option values too (#13721). `output_field()` prints `value="' . h($value) . '"`, so pass the raw value; a pre-escaped one shows as entities and a save posts them back. Fixed in the ERP and waybill line editors: `Ali'nin &` showed as `Ali&#039;nin &amp;` and gained an `&amp;` layer per save (`tests/erp_names_escaping_test.php`).
 - Select option labels: no, printed as they are; key a stored name with `h()` (Transfer's tills, ERP account countries).
 
 ## Does lang() escape its {var:N} values?

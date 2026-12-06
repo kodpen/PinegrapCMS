@@ -888,6 +888,14 @@ function ws_mcp_agent_neutral($answer, $room)
 {
     $answer = trim(preg_replace('/<(?=[@#])/', '‹', (string) $answer));
 
+    // Sending turns a typed @name into a person's or an agent's tag
+    // (ws_mentions_typed_channel()) and @everyone rings the room
+    // (ws_message_everyone()); a word joiner after the @ keeps it as text.
+    // The boundary is wider than theirs, so whatever they match is caught;
+    // an e-mail address is left as it is. Done before the cut, so the
+    // joiners are counted in the room.
+    $answer = (string) preg_replace('/(?<![\w.-])@(?=[\p{L}\p{N}_])/u', "@\u{2060}", $answer);
+
     if (mb_strlen($answer) > $room) {
         $answer = rtrim(mb_substr($answer, 0, max(0, $room - 1))) . '…';
     }

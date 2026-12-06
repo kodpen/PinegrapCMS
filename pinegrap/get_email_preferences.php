@@ -37,8 +37,8 @@ function get_email_preferences($properties = array()) {
                 user_email,
                 user_contact
             FROM user
-            WHERE user_username = ?";
-        $result = db_q($query, array((string) $_SESSION['sessionusername'])) or output_error('Query failed.');
+            WHERE user_id = ?";
+        $result = db_q($query, array((string) pg_session_user_id($_SESSION))) or output_error('Query failed.');
         $row = mysqli_fetch_assoc($result);
         $email_address = $row['user_email'];
         $contact_id = $row['user_contact'];

@@ -101,8 +101,8 @@ function test_svg_sanitize_style_sheets()
 	$ok = pg_svg_sanitize(svg_sanitize_doc('<style>/* note */ .a { fill: #f00; } g > .b, #c rect { fill: url(#g1); stroke-width: 2 }</style><rect class="a" width="1" height="1"/>', ' id="art"'));
 	pg_assert_true((bool) preg_match('#class="(pgsvg-[0-9a-f]{10}-)a"#', $ok, $p), 'classes stay, with the file\'s prefix');
 	$p = isset($p[1]) ? $p[1] : '?';
-	pg_assert_contains('<style>.' . $p . 'a{fill: #f00}' . "\n" . '#art g &gt; .' . $p . 'b, #art #' . $p . 'c rect{fill: url(#' . $p . 'g1); stroke-width: 2}</style>', $ok, 'a plain sheet stays, a selector with a bare name under the root');
-	pg_assert_true((bool) preg_match('#<svg [^>]*id="art"#', $ok), 'the root keeps its id');
+	pg_assert_contains('<style>.' . $p . 'a{fill: #f00}' . "\n" . '#' . $p . 'art g &gt; .' . $p . 'b, #' . $p . 'art #' . $p . 'c rect{fill: url(#' . $p . 'g1); stroke-width: 2}</style>', $ok, 'a plain sheet stays, a selector with a bare name under the root');
+	pg_assert_true((bool) preg_match('#<svg [^>]*id="' . $p . 'art"#', $ok), 'the root\'s id gets the prefix');
 
 	foreach (array(
 		'@import url(https://evil.example/x.css);',
@@ -134,7 +134,7 @@ function test_svg_sanitize_sheet_scoped()
 
 	$out = pg_svg_sanitize(svg_sanitize_doc('<style>input[value^="a"]{fill:red} rect:hover{fill:red} rect::before{fill:red} * {fill:red} a ~ b {fill:red} a + b {fill:red}'
 		. ' @media print { rect { fill: red } } @keyframes k { from { opacity: 0 } } @font-face { font-family: x; src: local(x) } rect, circle:hover {stroke: blue}</style><rect width="1" height="1"/>', ' id="r"'));
-	pg_assert_contains('<style>#r rect{stroke: blue}</style>', $out, 'only plain selectors and no at-rule stay');
+	pg_assert_true((bool) preg_match('#<style>\#pgsvg-[0-9a-f]{10}-r rect\{stroke: blue\}</style>#', $out), 'only plain selectors and no at-rule stay');
 
 	$once = pg_svg_sanitize(svg_sanitize_doc('<style>rect.box{fill:#2563eb} g > .t{fill:red}</style><rect class="box" width="1" height="1"/>'));
 	pg_assert_same($once, pg_svg_sanitize($once), 'a sanitized file comes through unchanged: rules are scoped once');
@@ -234,17 +234,105 @@ function test_svg_sanitize_sheet_reaches_use_copies()
 	$p = isset($m[1]) ? $m[1] : '?';
 
 	pg_assert_contains('<style>.' . $p . 'cls-1{fill: #e30613}' . "\n" . '.' . $p . 'cls-2{fill: url(#' . $p . 'g)}' . "\n" . '#' . $p . 'star{stroke: #000; stroke-width: 2}' . "\n"
-		. '#art g .' . $p . 'cls-1{opacity: .5}' . "\n" . '#art rect{stroke: blue}' . "\n" . '.' . $p . 'cls-2{opacity: 1}' . "\n" . '#art #art{fill: red}</style>', $out, 'id and class rules unscoped, the rest under the root');
+		. '#' . $p . 'art g .' . $p . 'cls-1{opacity: .5}' . "\n" . '#' . $p . 'art rect{stroke: blue}' . "\n" . '.' . $p . 'cls-2{opacity: 1}' . "\n" . '#' . $p . 'art{fill: red}</style>', $out, 'id and class rules unscoped, the rest under the root');
 	pg_assert_contains('<linearGradient id="' . $p . 'g">', $out, 'ids renamed');
 	pg_assert_contains('<symbol id="' . $p . 's" viewBox="0 0 10 10">', $out, 'a symbol renamed');
 	pg_assert_contains('<rect id="' . $p . 'star" class="' . $p . 'cls-2" width="5" height="5"/>', $out, 'id and class renamed');
 	pg_assert_contains('<use href="#' . $p . 's" width="10" height="10"/>', $out, 'href renamed');
 	pg_assert_contains('xlink:href="#' . $p . 'star"', $out, 'xlink:href renamed');
 	pg_assert_contains('<g class="pgm-0"><rect width="1" height="1" fill="url(#' . $p . 'g)" style="stroke: url(#' . $p . 'g)"/></g>', $out, 'url(#…) renamed, a class no rule names kept');
-	pg_assert_true((bool) preg_match('#<svg [^>]*id="art"#', $out), 'the root keeps its id');
+	pg_assert_true((bool) preg_match('#<svg [^>]*id="' . $p . 'art"#', $out), 'the root\'s id gets the prefix');
 	pg_assert_same($out, pg_svg_sanitize($out), 'a sanitized file comes through unchanged');
 
 	$plain = pg_svg_sanitize(svg_sanitize_doc('<defs><linearGradient id="g"/></defs><rect class="a" fill="url(#g)" width="1" height="1"/>'));
 	pg_assert_contains('<linearGradient id="g"/>', $plain, 'no sheet, no renaming');
 	pg_assert_contains('class="a" fill="url(#g)"', $plain, 'no sheet, references kept');
+}
+
+// A url( left open still reaches outside: CSS closes it at the end of the
+// value, so an unclosed outside address must go like a closed one.
+function test_svg_sanitize_unclosed_url_goes()
+{
+	$out = pg_svg_sanitize(svg_sanitize_doc('<rect width="1" height="1" fill="url(https://evil.example/p.svg#g" style="mask: url(&quot;https://evil.example/m.svg#m; stroke: red"/>'));
+
+	svg_sanitize_assert_clean($out, 'unclosed url');
+	pg_assert_contains('<rect width="1" height="1" style="stroke: red"/>', $out, 'the open outside paint goes, the rect stays');
+}
+
+// "url" inside an id is part of the name, not a stray url: the gradient and
+// the fill that names it both stay.
+function test_svg_sanitize_url_inside_id()
+{
+	$out = pg_svg_sanitize(svg_sanitize_doc('<linearGradient id="my-url"/><rect width="1" height="1" fill="url(#my-url)" style="stroke: url(#url_2)"/><rect width="2" height="2" fill="url (https://evil.example/p.svg)"/>'));
+
+	pg_assert_contains('<linearGradient id="my-url"/>', $out, 'an id with url in its name stays');
+	pg_assert_contains('fill="url(#my-url)" style="stroke: url(#url_2)"', $out, 'a fill naming it stays');
+	pg_assert_contains('<rect width="2" height="2"/>', $out, 'an outside url still goes');
+}
+
+// A <use> carrying both href and xlink:href (as editors write for old
+// viewers) stays.
+function test_svg_sanitize_use_with_both_hrefs()
+{
+	$out = pg_svg_sanitize(svg_sanitize_doc('<rect id="r" width="1" height="1"/><use href="#r" xlink:href="#r" x="5"/><use href="https://evil.example/s.svg#a" xlink:href="#r" x="6"/>'));
+
+	pg_assert_contains('href="#r" xlink:href="#r" x="5"/>', $out, 'both references stay');
+	pg_assert_contains('"http://www.w3.org/1999/xlink" xlink:href="#r" x="6"/>', $out, 'the outside href goes, the use stays');
+	svg_sanitize_assert_clean($out, 'use with both');
+}
+
+// A rule on the root's own id starts at the root: it is not put under the
+// root a second time (#logo #logo matches nothing).
+function test_svg_sanitize_rule_on_root_id()
+{
+	$out = pg_svg_sanitize(svg_sanitize_doc('<style>#logo{fill:red} #logo.dark{fill:#000}</style><rect width="1" height="1"/>', ' id="logo"'));
+
+	pg_assert_true((bool) preg_match('#<style>\#(pgsvg-[0-9a-f]{10}-)logo\{fill: red\}\n\#\1logo\.\1dark\{fill: \#000\}</style>#', $out), 'the root rule stays on the root');
+	pg_assert_same($out, pg_svg_sanitize($out), 'a sanitized file comes through unchanged');
+
+	$old = pg_svg_sanitize(svg_sanitize_doc('<style>#logo #logo{fill:red}</style><rect width="1" height="1"/>', ' id="logo"'));
+	pg_assert_true((bool) preg_match('#<style>\#pgsvg-[0-9a-f]{10}-logo\{fill: red\}</style>#', $old), 'a rule saved doubled is mended');
+}
+
+// CSS function names ignore case: URL(#g) follows its renamed gradient.
+function test_svg_sanitize_upper_case_url_renamed()
+{
+	$out = pg_svg_sanitize(svg_sanitize_doc('<style>.a{stroke:blue}</style><linearGradient id="g"/><rect class="a" width="1" height="1" fill="URL(#g)" style="stroke: Url(#g)"/>'));
+
+	pg_assert_true((bool) preg_match('#<linearGradient id="(pgsvg-[0-9a-f]{10}-)g"/>#', $out, $m), 'the gradient is renamed');
+	$p = isset($m[1]) ? $m[1] : '?';
+	pg_assert_contains('fill="url(#' . $p . 'g)" style="stroke: url(#' . $p . 'g)"', $out, 'the references follow it');
+}
+
+// The root's id is the file's to choose: with a sheet left it gets the
+// file's prefix like every other id, so a rule naming it (#content div)
+// cannot reach a page element of the same id (the panel's, the site's).
+function test_svg_sanitize_root_id_cannot_reach_page()
+{
+	$out = pg_svg_sanitize(svg_sanitize_doc('<style>#content div{display:none} #content{visibility:hidden} rect{fill:red}</style><rect width="1" height="1"/><use href="#content"/>', ' id="content"'));
+
+	pg_assert_true((bool) preg_match('#<svg [^>]*id="(pgsvg-[0-9a-f]{10}-content)"#', $out, $m), 'the root id gets the file\'s prefix');
+	$id = isset($m[1]) ? $m[1] : '?';
+	pg_assert_contains('<style>#' . $id . ' div{display: none}' . "\n" . '#' . $id . '{visibility: hidden}' . "\n" . '#' . $id . ' rect{fill: red}</style>', $out, 'every rule starts at the renamed root');
+	pg_assert_false((bool) preg_match('/(^|[\s,>}])#content(?![A-Za-z0-9_-])/', $out), 'no rule names the page\'s #content');
+	pg_assert_contains('href="#' . $id . '"', $out, 'a reference to the root follows it');
+	pg_assert_same($out, pg_svg_sanitize($out), 'a sanitized file comes through unchanged');
+
+	$plain = pg_svg_sanitize(svg_sanitize_doc('<rect width="1" height="1"/>', ' id="content"'));
+	pg_assert_true((bool) preg_match('#<svg [^>]*id="content"#', $plain), 'with no sheet the root keeps its id');
+}
+
+// A long root id renamed still fits the 64 characters an id is read back
+// with, so a second save keeps the root and its rules.
+function test_svg_sanitize_long_root_id_fits()
+{
+	$long = 'a' . str_repeat('b', 62) . 'c';
+	$out = pg_svg_sanitize(svg_sanitize_doc('<style>#' . $long . ' rect{fill:red}</style><rect width="1" height="1"/><use href="#' . $long . '"/>', ' id="' . $long . '"'));
+
+	pg_assert_true((bool) preg_match('#<svg [^>]*id="(pgsvg-[0-9a-f]{10}-ab+)"#', $out, $m), 'the root id is renamed');
+	$id = isset($m[1]) ? $m[1] : '?';
+	pg_assert_same(64, strlen($id), 'cut to 64 characters');
+	pg_assert_contains('<style>#' . $id . ' rect{fill: red}</style>', $out, 'the rule follows it');
+	pg_assert_contains('href="#' . $id . '"', $out, 'a reference follows it');
+	pg_assert_same($out, pg_svg_sanitize($out), 'a sanitized file comes through unchanged');
 }

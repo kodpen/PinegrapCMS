@@ -84,8 +84,8 @@ $output_sections = '
         </div>
     </section>';
 
-// The top referrers: names only for a reader who may read contacts, a link
-// to the contact for one who may also open it.
+// The top referrers: names only for a reader who may read contacts, and of
+// those only the contacts the reader may open, each linked.
 $names = $may_see_names ? pg_referral_report_names(array_column($top, 'contact_id')) : array();
 $output_rows = '';
 
@@ -93,8 +93,7 @@ foreach ($top as $row) {
     $name = '';
 
     if ($may_see_names) {
-        $name = (($names[$row['contact_id']] ?? '') !== '') ? h($names[$row['contact_id']]) : '<span class="fg-secondary">' . h(lang('Name not shown')) . '</span>';
-        $name = '<th scope="row" class="fw-normal"><a href="' . h('edit_contact.php?id=' . $row['contact_id']) . '">' . $name . '</a></th>';
+        $name = pg_referral_report_name_cell($row['contact_id'], $names, pg_can_open_contact($user, $row['contact_id'], $may_see_names));
     }
 
     $output_rows .= '<tr>

@@ -31,6 +31,10 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
         ? pg_sw_render_context(array('email' => (bool)$email))
         : null;
 
+    // The menu addresses noted so far belong to the caller's page; what this
+    // render's menus note is dropped again when it gets no prefetch block.
+    $pg_speculation_mark = pg_speculation_mark();
+
     // get data for the page
     $query = "SELECT * " .
              "FROM page " .
@@ -566,7 +570,8 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
     // (widgets_comments.php); the classic comments block below leaves them
     // alone.
     $pg_cw_pages = array();
-    // The record the page opens, published by its widget (page_facts.php).
+    // The record the page opens, published by its widget (page_facts.php),
+    // kept until the pass ends.
     $pg_pr_prev = pg_page_record_begin();
     if (strpos($content, '<!--pg-system-widget:') !== false) {
         // The drawn page's id wins over a dynamic property of that name: a
@@ -639,7 +644,6 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
     if (!pg_page_fact_background($email)) {
         pg_audience_returning_touch();
     }
-    pg_page_record_end($pg_pr_prev);
 
     // ── Custom PHP marker expansion ─────────────────────────────────────────────
     // Visual-designer `custom_php` content nodes are emitted as `<!--pg-custom-php:BASE64-->`
@@ -1193,7 +1197,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
 
         $software_environment = '';
 
-        if (defined('ENVIRONMENT') and ENVIRONMENT == 'development') {
+        if (pg_development_mode()) {
             $software_environment = 'var software_environment = "development";';
         }
 
@@ -1272,12 +1276,15 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
             $output_lightbox_includes = '<script type="text/javascript" src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/lib/lightbox/jquery.lightbox-0.5.js"></script><link rel="stylesheet" type="text/css" href="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/lib/lightbox/jquery.lightbox-0.5.css" />';
         }
 
-        // if CDN is enabled, then use Google CDN for jQuery for performance reasons
+        // With the CDN on, jQuery and jQuery UI come from code.jquery.com,
+        // pinned by Subresource Integrity; the local copy under
+        // assets/lib/Jquery/ui is the same jQuery UI release (1.13.3, the
+        // fix for CVE-2022-31160 in 1.13.2 included).
         if ((defined('CDN') == false) || (CDN == true)) {
             $output_jquery = '
-            <link rel="stylesheet" type="text/css" href="https://code.jquery.com/ui/1.13.0/themes/base/jquery-ui.min.css"/>
-            <script type="text/javascript" src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
-            <script type="text/javascript" src="https://code.jquery.com/ui/1.13.0/jquery-ui.min.js"></script>';
+            <link rel="stylesheet" type="text/css" href="https://code.jquery.com/ui/1.13.3/themes/base/jquery-ui.min.css" integrity="sha384-/sabCyiqgk1iEAFRWfrrAxK3GOpHCGe5cImfsl4N9OuY5ye83XpTAmFnMA27d7xw" crossorigin="anonymous"/>
+            <script type="text/javascript" src="https://code.jquery.com/jquery-3.7.1.min.js" integrity="sha384-1H217gwSVyLSIfaLxHbE7dRb3v4mYCKbpQvzx0cegeju1MVsGrX5xXxAvs/HgeFs" crossorigin="anonymous"></script>
+            <script type="text/javascript" src="https://code.jquery.com/ui/1.13.3/jquery-ui.min.js" integrity="sha384-oVpH0DXO9nadZxTmPSQo3YwWqfN/Up9aRDHCxLrw8A2LjkFNcM/XILw4KGMaL95z" crossorigin="anonymous"></script>';
             // else CDN is disabled, so use local jQuery and MDI
         } else {
             $output_jquery = '
@@ -1652,7 +1659,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                 $ad_region_transition_type = $row['transition_type'];
                 $ad_region_transition_duration = $row['transition_duration'];
                 $ad_region_slideshow = $row['slideshow'];
-                $ad_region_slideshow_interval = $row['slideshow_interval'];
+                $ad_region_slideshow_interval = pg_ad_region_interval_seconds($row['slideshow_interval']);
                 $ad_region_slideshow_continuous = $row['slideshow_continuous'];
                 
                 // if this is a static ad region, then prepare content for static ad region
@@ -2362,6 +2369,9 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                     ? pg_sw_form_feed_list_channel($page_id) : null;
                 $_pg_sw_feed_page_name = $_pg_sw_feed_list ? $_pg_sw_feed_list['page_name'] : $page_name;
                 if ($_pg_sw_feed_list) {
+                    // That page's feed of these records: ?rss=true, or
+                    // ?list=<widget id>&rss=true for a further list.
+                    $_pg_sw_feed_query = $_pg_sw_feed_list['query'];
                     $_pg_sw_title = h(HOSTNAME) . ' - ' . h(trim($_pg_sw_feed_list['page_title']) !== '' ? trim($_pg_sw_feed_list['page_title']) : $_pg_sw_feed_page_name);
                 }
                 $rss_feeds[] = array(
@@ -6694,8 +6704,8 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                         });';
                 }
 
-            } else {
-                // Get enabled auto dialogs.
+            } elseif (pg_auto_dialogs_open_in_mode($mode)) {
+                // Get enabled auto dialogs; none over the page editor.
                 // Every column, as above: a site not yet upgraded has no
                 // open settings, and its rows read as the defaults.
                 $auto_dialogs = db_items(
@@ -6864,6 +6874,8 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
     // (includes/fn/speculation.php). Never in edit mode or an e-mail.
     if (($mode != 'edit') && ($email == FALSE)) {
         $content = pg_speculation_rules_inject($content, $page_name, ($page_home == 'yes'));
+    } else {
+        pg_speculation_forget_since($pg_speculation_mark);
     }
 
     // ── Live chat site bubble ────────────────────────────────────────────
@@ -6889,6 +6901,11 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
             }
         }
     }
+
+    // The page's record slot comes back too (opened before the widgets): the
+    // converted common regions and the designed pop-ups, drawn after the
+    // page conditions, read the record through pg_page_facts_apply().
+    pg_page_record_end($pg_pr_prev);
 
     // The page is drawn: the caller's render context comes back (set at the
     // top of this function).

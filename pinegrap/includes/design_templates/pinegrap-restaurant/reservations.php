@@ -134,6 +134,22 @@ $staff_list_page = function ($key, $name, $title, $lead, $widget_key) use ($staf
 
 // ── Pages ───────────────────────────────────────────────────────────────
 
+// A line of the sittings slip: the sitting, the first and last table as
+// <time>s and when the kitchen closes.
+$sitting_lines = array();
+foreach (array_values($sittings) as $si_n => $si) {
+    $sitting_lines[] = $el('li', 'py-3' . ($si_n < count($sittings) - 1 ? ' border-bottom' : ''), $si['title'], array(
+        $el('p', 'd-flex justify-content-between gap-3 fw-semibold text-body-emphasis mb-0', lang('Hours'), array(
+            $span($si['title'], '', lang('Text')),
+            $el('span', 'text-nowrap', lang('Time'), array($rt_time($si['first']), $span('–', 'mx-1', lang('Text')), $rt_time($si['last']))),
+        )),
+        $el('p', 'small text-body-secondary mb-0', lang('Note'), array(
+            $span(lang('Kitchen closes'), 'me-1', lang('Text')),
+            $rt_time($si['close']),
+        )),
+    ));
+}
+
 // The reservation request. What is sent opens the request's own page.
 $reservation_pages[] = array(
     'key'              => 'reserve',
@@ -162,13 +178,20 @@ $reservation_pages[] = array(
             lang('Tell us about allergies and the occasion; the kitchen and the floor prepare for you.'),
             lang('Plans change? Write to us on the request\'s page so the table goes to someone else.'),
         ), lang('How to find us'), '{{page:location}}'), array(
-            // One table in the kitchen with a sitting each evening: booked at
-            // a free time on the booking page.
-            $el('div', 'p-4 rounded-3 border mt-4', lang('The Chef\'s Table'), array(
-                $heading('h2', lang('Dinner at the chef\'s table?'), 'prt-display h4 mb-2'),
-                $para(lang('One table in the kitchen, one sitting an evening: pick a free evening and it is yours at once.'), 'small text-body-secondary mb-3'),
-                $link(lang('Book the chef\'s table'), '{{page:book_online}}', 'btn btn-sm btn-outline-primary px-3'),
-            )),
+            // The two sittings on the evening hero's slip: the first and the
+            // last table a request may ask for and the kitchen's close, then
+            // the chef's table, booked at a free time on its own page.
+            $fx($el('div', 'pg-restaurant-slip rounded-4 border mt-4', lang('Sittings'), array(
+                $el('div', 'pg-restaurant-tear d-flex align-items-center gap-2 px-4 py-3', lang('Title'), array(
+                    $icon('bi-clock', 'text-primary-emphasis'),
+                    $heading('h2', lang('The sittings'), 'h6 text-uppercase fw-bold mb-0'),
+                )),
+                $el('ul', 'list-unstyled px-4 mb-0', lang('Details'), $sitting_lines),
+                $el('div', 'px-4 py-3 border-top', lang('The Chef\'s Table'), array(
+                    $para(lang('One table in the kitchen, one sitting an evening: pick a free evening and it is yours at once.'), 'small text-body-secondary mb-2'),
+                    $link(lang('Book the chef\'s table'), '{{page:book_online}}', 'btn btn-sm border px-3 link-body-emphasis pg-restaurant-second'),
+                )),
+            )), $fade_in),
         ))),
 );
 
@@ -221,16 +244,19 @@ $reservation_pages[] = array(
     'meta_description' => lang('Book the chef\'s table online: one table in the kitchen, one sitting an evening, the Seasons Menu cooked in front of you.'),
     'tree'             => $page(array(
         $page_header(lang('The Chef\'s Table'), lang('One table in the kitchen, one sitting an evening: the Seasons Menu cooked in front of you. Pick a free evening and it is yours as soon as you confirm.')),
-        $el('section', 'py-5', lang('Content'), array(
+        // The counter drawn in front of the kitchen and the evening there,
+        // its button going down to the booking below.
+        $rt_counter('rt-chefs-evening', lang('evening, seats, counter, kitchen, menu, price'), '#rt-chefs-table'),
+        $el('section', 'py-5 bg-body-tertiary', lang('Content'), array(
             $container(array(
                 $row(array(
                     $col(array(
-                        $el('div', 'card border-0 shadow-sm', lang('Booking Card'), array(
+                        $fx($el('div', 'card border-0 shadow-sm', lang('Booking Card'), array(
                             $el('div', 'card-body p-4 p-lg-5', lang('Card Body'), array($widget('booking_slots'))),
-                        )),
+                        )), $fade_in),
                     ), '', '8'),
                     $col(array(
-                        $el('div', 'p-4 rounded-3 bg-body-tertiary mb-4', lang('Dining Room'), array(
+                        $el('div', 'p-4 rounded-3 bg-body mb-4', lang('Dining Room'), array(
                             $heading('h2', lang('Rather a table in the dining room?'), 'prt-display h4 mb-2'),
                             $para(lang('Ask for a table at lunch or dinner; we confirm it by e-mail the same day.'), 'small text-body-secondary mb-3'),
                             $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(

@@ -89,7 +89,7 @@
         'order', 'variant', 'size', 'outline', 'rounded', 'width', 'aspectRatio', 'textPosition', 'placement'];
     // Read by the editor only: never drawn on the site.
     var EDITOR = ['_label', '_labelDetail', '_labelExpand', 'customName', '_notes', '_notes_at', '_notes_by',
-        '_locked', '_expanded', '_editable', 'starterKeep', 'partOf'];
+        '_locked', '_expanded', '_editable', 'starterKeep', 'partOf', '_stylesInit', '_libraryUnbound', '_sketch'];
 
     var CONTENT_KIND = {
         heading: 'heading', paragraph: 'text', text: 'text', string: 'text', link: 'link', button: 'button',
@@ -135,11 +135,33 @@
         return JSON.stringify(v);
     }
 
-    // Words without markup, entities and runs of spaces.
+    // Named entities an imported page's text keeps; the editor writes the
+    // characters themselves.
+    var ENTITIES = {
+        nbsp: ' ', lt: '<', gt: '>', quot: '"', apos: "'", lsquo: '\u2018', rsquo: '\u2019', ldquo: '\u201C',
+        rdquo: '\u201D', ndash: '\u2013', mdash: '\u2014', hellip: '\u2026', copy: '\u00A9', reg: '\u00AE',
+        trade: '\u2122', euro: '\u20AC', laquo: '\u00AB', raquo: '\u00BB', middot: '\u00B7', bull: '\u2022',
+        ccedil: '\u00E7', Ccedil: '\u00C7', ouml: '\u00F6', Ouml: '\u00D6', uuml: '\u00FC', Uuml: '\u00DC',
+        auml: '\u00E4', Auml: '\u00C4', eacute: '\u00E9', Eacute: '\u00C9', egrave: '\u00E8', aacute: '\u00E1',
+        iacute: '\u00ED', oacute: '\u00F3', uacute: '\u00FA', ntilde: '\u00F1', szlig: '\u00DF'
+    };
+
+    function entity(m, name) {
+        if (name.charAt(0) === '#') {
+            var code = (name.charAt(1) === 'x' || name.charAt(1) === 'X') ? parseInt(name.slice(2), 16) : parseInt(name.slice(1), 10);
+            return (code > 0 && code <= 0x10FFFF && !(code >= 0xD800 && code <= 0xDFFF)) ? String.fromCodePoint(code) : m;
+        }
+        return Object.prototype.hasOwnProperty.call(ENTITIES, name) ? ENTITIES[name] : m;
+    }
+
+    // Words without markup, entities and runs of spaces. `&amp;` goes last,
+    // so "&amp;lt;" reads "&lt;", as a browser shows it.
     function plain(v) {
         return str(v).replace(/<[^>]*>/g, ' ')
-            .replace(/&nbsp;/gi, ' ').replace(/&lt;/gi, '<').replace(/&gt;/gi, '>')
-            .replace(/&quot;/gi, '"').replace(/&#0?39;/gi, "'").replace(/&amp;/gi, '&')
+            .replace(/&(#\d{1,7}|#[xX][0-9a-fA-F]{1,6}|[a-zA-Z]{2,8});/g, function (m, name) {
+                return name === 'amp' ? m : entity(m, name);
+            })
+            .replace(/&amp;/gi, '&')
             .replace(/\s+/g, ' ').trim();
     }
 

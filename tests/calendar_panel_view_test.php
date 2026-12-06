@@ -49,8 +49,28 @@ function test_calendar_panel_view_markup()
 	pg_assert_contains('<fieldset style="margin-bottom: 15px"', $source);
 
 	// The calendar select had a quarter of half the row and cut every name.
-	pg_assert_contains('<div class="col-12 md:col-6 lg:col-5 align-self-center">', $source);
+	pg_assert_contains('<div class="col-auto md:col-6 lg:col-5 align-self-center">', $source);
 	pg_assert_contains('<span class="bi bi-chevron-left" aria-hidden="true"></span>', $source);
+}
+
+// Below 768 px the card head took four rows (233 px at 360 px): the stepper
+// with the month, then each select on a full row. It is the shared toolbar's
+// two rows now: the stepper and the period in .pg-toolbar-head, the selects
+// in .pg-toolbar-tools, as wide as their values on one scrolling line. The
+// md: classes keep the wide layout as it was.
+function test_calendar_panel_head_is_two_phone_rows()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/calendar.php');
+
+	pg_assert_same(2, substr_count($source, '<div class="pg-toolbar-head">'));
+	pg_assert_contains('<form id="form" method="get" class="row gx-0 md:gx-7 md:justify-content-end pg-toolbar-tools">', $source);
+	pg_assert_contains('<div class="col-auto md:col-2 lg:col-3 align-self-center">', $source);
+	pg_assert_contains('<div class="col-auto md:col-4 lg:col-4 align-self-center">', $source);
+	pg_assert_false(strpos($source, 'sm:col-5') !== false);
+	// The week beside the stepper is its short range; the long dates stay
+	// above the stepper from 768 px up.
+	pg_assert_contains("pg_list_period_heading(\$week, null, true)", $source);
+	pg_assert_contains('<span class="d-none md:d-block fw-bold mb-2">', $source);
 }
 
 function test_calendar_panel_has_no_upcoming_view()

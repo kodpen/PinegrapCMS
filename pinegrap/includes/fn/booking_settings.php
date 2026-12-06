@@ -51,6 +51,38 @@ function pg_booking_settings_int($value, $min, $max)
 }
 
 /**
+ * A typed text as plain text on one line, at most $length characters. Tags
+ * are taken out, but a "<" that opens no tag (followed by no letter, "/",
+ * "!" or "?") is text: strip_tags() alone took "<3 you" or "<12" and
+ * everything after it. Such a "<" opens no tag in HTML either. Pure.
+ *
+ * @param mixed $value
+ * @param int   $length
+ * @return string
+ */
+function pg_booking_settings_plain($value, $length)
+{
+    $value = str_replace("\x01", '', is_scalar($value) ? (string) $value : '');
+
+    // Again until nothing changes: taking "<b>" out of "<<b>i>" leaves "<i>".
+    for ($pass = 0; $pass < 10; $pass++) {
+        $kept = str_replace("\x01", '<', strip_tags((string) preg_replace('/<(?![a-zA-Z\/!?])/', "\x01", $value)));
+
+        if ($kept === $value) {
+            break;
+        }
+
+        $value = $kept;
+    }
+
+    if ($pass === 10) {
+        $value = strip_tags($value);
+    }
+
+    return mb_substr(trim((string) preg_replace('/\s+/u', ' ', $value)), 0, (int) $length, 'UTF-8');
+}
+
+/**
  * The policies cleaned, every missing key at its default.
  *
  *   lead_minutes    how soon a slot may start, from now (0-43200)
@@ -113,6 +145,77 @@ function pg_booking_settings_policy_clean($input)
 }
 
 /**
+ * The four number boxes of Booking rules as posted. An empty box keeps the
+ * stored value; a minus sign, a decimal, text or a value out of the box's
+ * bounds is refused (the reader would turn it into the lowest value, so a
+ * cleared Booking horizon offered one day only). Pure.
+ *
+ * @param array $posted lead_minutes, horizon_days, hold_minutes, cancel_hours
+ * @param array $stored as pg_booking_policy()
+ * @return array values => key => int, bad => key => array(min, max)
+ */
+function pg_booking_settings_policy_numbers($posted, $stored)
+{
+    $bounds = array(
+        'lead_minutes' => array(0, 43200),
+        'horizon_days' => array(1, 730),
+        'hold_minutes' => array(2, 60),
+        'cancel_hours' => array(0, 720),
+    );
+
+    $posted = is_array($posted) ? $posted : array();
+    $stored = pg_booking_settings_policy_clean($stored);
+    $values = array();
+    $bad = array();
+
+    foreach ($bounds as $key => $range) {
+
+        $value = (isset($posted[$key]) && is_scalar($posted[$key])) ? trim((string) $posted[$key]) : '';
+
+        if ($value === '') {
+            $values[$key] = $stored[$key];
+        } elseif ((preg_match('/^\d+$/', $value) !== 1) || ((int) $value < $range[0]) || ((int) $value > $range[1])) {
+            $values[$key] = $stored[$key];
+            $bad[$key] = $range;
+        } else {
+            $values[$key] = (int) $value;
+        }
+    }
+
+    return array('values' => $values, 'bad' => $bad);
+}
+
+/**
+ * Whether the Reminders box as posted is refused: a figure that is no whole
+ * number from 1 to 168, or more than three different ones. The reader drops
+ * such a figure (pg_booking_settings_policy_clean()), so a typo saved fewer
+ * reminders, or none, without a word. Empty sends none and is no mistake.
+ * Pure.
+ *
+ * @param mixed $text
+ * @return bool
+ */
+function pg_booking_settings_reminders_bad($text)
+{
+    if (!is_scalar($text)) {
+        return true;
+    }
+
+    $hours = array();
+
+    foreach (preg_split('/[\s,;]+/', (string) $text, -1, PREG_SPLIT_NO_EMPTY) as $figure) {
+
+        if ((preg_match('/^\d{1,3}$/', $figure) !== 1) || ((int) $figure < 1) || ((int) $figure > 168)) {
+            return true;
+        }
+
+        $hours[(int) $figure] = true;
+    }
+
+    return count($hours) > 3;
+}
+
+/**
  * The policies from their stored JSON text.
  *
  * @param string $json
@@ -169,8 +272,7 @@ function pg_booking_settings_texts_clean($input)
             continue;
         }
 
-        $text = trim((string) preg_replace('/\s+/u', ' ', strip_tags((string) $input[$key])));
-        $text = mb_substr($text, 0, $field[1], 'UTF-8');
+        $text = pg_booking_settings_plain($input[$key], $field[1]);
 
         if ($text !== '') {
             $clean[$key] = $text;
@@ -241,19 +343,54 @@ function pg_booking_settings_price_text($cents, $separators)
 /**
  * The products a service's deposit may name, as the deposit picker lists
  * them: id => name, the first 2000 by name (the designed form's fee product
- * list, list_fee_products).
+ * list, list_fee_products), and every product a service's deposit already
+ * names, so a picker never loses its stored product.
  *
  * @return array
  */
 function pg_booking_settings_deposit_products()
 {
-    $products = array();
+    $read = function ($sql) {
+        $products = array();
 
-    foreach ((array) db_items("SELECT id, name FROM products ORDER BY name ASC, id ASC LIMIT 2000") as $row) {
-        $products[(int) $row['id']] = (string) $row['name'];
+        foreach ((array) db_items($sql) as $row) {
+            $products[(int) $row['id']] = (string) $row['name'];
+        }
+
+        return $products;
+    };
+
+    return pg_booking_settings_deposit_merge(
+        $read("SELECT id, name FROM products ORDER BY name ASC, id ASC LIMIT 2000"),
+        $read("SELECT products.id, products.name FROM products
+            INNER JOIN booking_services ON booking_services.deposit_product_id = products.id
+            GROUP BY products.id, products.name"));
+}
+
+/**
+ * The deposit picker's products: the listed ones and the ones a deposit
+ * names, once each, by name (any case), then by id. Pure.
+ *
+ * @param array $listed id => name
+ * @param array $named  id => name
+ * @return array id => name
+ */
+function pg_booking_settings_deposit_merge($listed, $named)
+{
+    $products = (array) $listed + (array) $named;
+    $ids = array_keys($products);
+
+    usort($ids, function ($a, $b) use ($products) {
+        return strcasecmp($products[$a], $products[$b]) ?: ($a - $b);
+    });
+
+    $sorted = array();
+
+    foreach ($ids as $id) {
+        $sorted[$id] = $products[$id];
     }
 
-    return $products;
+    return $sorted;
 }
 
 /**
@@ -284,8 +421,7 @@ function pg_booking_settings_service_clean($row)
     $row = is_array($row) ? $row : array();
 
     $text = function ($key, $length) use ($row) {
-        $value = (isset($row[$key]) && is_scalar($row[$key])) ? (string) $row[$key] : '';
-        return mb_substr(trim((string) preg_replace('/\s+/u', ' ', strip_tags($value))), 0, $length, 'UTF-8');
+        return pg_booking_settings_plain(isset($row[$key]) ? $row[$key] : '', $length);
     };
 
     $length = isset($row['length']) ? $row['length'] : '';
@@ -420,28 +556,38 @@ function pg_booking_settings_new_member_hours($own, $workweek)
 
 /**
  * A staff member's line in their row: whether they take bookings, how many
- * of the known services they take, and the days of their weekly hours, a run
- * of three days or more as "Mon–Fri". Pure.
+ * of the known services they take, and the days of their weekly hours in
+ * the order the week starts on, a run of three days or more as "Mon–Fri" (in
+ * a week starting on Sunday, "Sun–Thu"). Pure.
  *
- * @param array $member a booking_staff row
- * @param int[] $known  the ids of the services
+ * @param array $member    a booking_staff row
+ * @param int[] $known     the ids of the services
+ * @param int   $first_day 0 (Sunday) or 1 (Monday), as the hours grid
  * @return string
  */
-function pg_booking_settings_staff_line($member, $known)
+function pg_booking_settings_staff_line($member, $known, $first_day = 1)
 {
     $short = array(1 => lang('Mon'), 2 => lang('Tue'), 3 => lang('Wed'), 4 => lang('Thu'), 5 => lang('Fri'), 6 => lang('Sat'), 7 => lang('Sun'));
     $count = count(pg_booking_settings_service_ids(pg_booking_json($member['service_ids'] ?? array()), array_map('intval', (array) $known)));
-    $days = array_keys(pg_booking_hours_clean($member['hours'] ?? array()));
+    $hours = pg_booking_hours_clean($member['hours'] ?? array());
     $runs = array();
+    $previous = null;
 
-    foreach ($days as $day) {
-        $last = count($runs) - 1;
+    // Runs follow the week's positions, so Sunday joins Monday in a week
+    // that starts on Sunday.
+    foreach (pg_booking_settings_week_days($first_day) as $position => $day) {
 
-        if (($last >= 0) && (end($runs[$last]) === $day - 1)) {
-            $runs[$last][] = $day;
+        if (!isset($hours[$day])) {
+            continue;
+        }
+
+        if (($previous !== null) && ($previous === $position - 1)) {
+            $runs[count($runs) - 1][] = $day;
         } else {
             $runs[] = array($day);
         }
+
+        $previous = $position;
     }
 
     $parts = array();
@@ -979,7 +1125,14 @@ function pg_booking_settings_messages($mail_actions, $sms_events, $reminder_hour
         'booking_cancelled'   => lang('when cancelled'),
     );
 
-    $sentence = function ($on) use ($phrases) {
+    // With Reminders left empty no reminder goes, whatever is switched on.
+    $reminding = count((array) $reminder_hours) > 0;
+
+    $sentence = function ($on) use ($phrases, $reminding) {
+        if (!$reminding) {
+            $on = array_values(array_diff($on, array('booking_reminder')));
+        }
+
         $parts = array_values(array_intersect_key($phrases, array_flip($on)));
 
         if (!$parts) {

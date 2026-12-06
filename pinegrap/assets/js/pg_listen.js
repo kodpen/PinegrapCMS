@@ -61,6 +61,9 @@
     };
     // Marks that end a sentence when a space or the end follows them.
     var ENDS = '.!?…。！？';
+    // Full-width marks end one with nothing after them: Chinese and Japanese
+    // write no space between sentences.
+    var WIDE = '。！？';
 
     // A language tag without its private-use tail: "en-x-mtfrom-tr" is
     // "en"; "" for none or a tag that is only private use.
@@ -85,7 +88,7 @@
         for (var i = 0; i < t.length; i++) {
             if (ENDS.indexOf(t.charAt(i)) === -1) continue;
             while (i + 1 < t.length && ENDS.indexOf(t.charAt(i + 1)) !== -1) i++;
-            if (i + 1 === t.length || t.charAt(i + 1) === ' ') {
+            if (i + 1 === t.length || t.charAt(i + 1) === ' ' || WIDE.indexOf(t.charAt(i)) !== -1) {
                 sentences.push(t.slice(from, i + 1));
                 from = i + 1;
             }
@@ -199,7 +202,9 @@
         var queue = [];
         var index = 0;
         var token = 0;
-        var player = {};
+        // The utterance being spoken: Chrome drops one nothing holds, and
+        // its end event with it, so the reading would stop mid-article.
+        var player = { utterance: null };
 
         // The label goes into the button's text element; a button with no
         // text element is named by aria-label.
@@ -235,6 +240,7 @@
         var finish = function () {
             token++;
             queue = [];
+            player.utterance = null;
             if (active === player) active = null;
             setState('idle');
         };
@@ -246,6 +252,7 @@
             u.lang = p.lang;
             var v = voiceFor(env.voices(), p.lang);
             if (v) u.voice = v;
+            player.utterance = u;
             u.onend = function () { next(t); };
             u.onerror = function (e) {
                 if (t !== token) return;
@@ -255,13 +262,20 @@
             env.synth.speak(u);
         };
 
+        // cancel() leaves a paused synthesis paused (Web Speech API), so a
+        // piece queued after a Stop pressed while paused would wait silent.
+        var clear = function () {
+            env.synth.cancel();
+            env.synth.resume();
+        };
+
         player.start = function () {
             if (active && active !== player) active.stop();
             queue = env.read();
             index = 0;
             if (!queue.length) return;
             token++;
-            env.synth.cancel();
+            clear();
             active = player;
             setState('speaking');
             next(token);
@@ -278,13 +292,17 @@
         player.stop = function () {
             if (state === 'idle') return;
             token++;
-            env.synth.cancel();
+            clear();
             finish();
         };
         player.show = function () {
             if (!root.hidden) return;
             name(play, label('Listen'));
             name(stop, label('Stop'));
+            // The group's name was saved in the editor's language; the page's
+            // own one replaces it when the page gives it.
+            var group = labels['Read this article aloud'];
+            if (typeof group === 'string' && group !== '') root.setAttribute('aria-label', group);
             setState('idle');
             root.hidden = false;
         };
@@ -320,25 +338,34 @@
         var main = doc.querySelector('main');
 
         var players = [];
+        var blocks = [];
         Array.prototype.forEach.call(roots, function (root) {
             var scope = scopeFor(root, main);
             if (!scope) return;
             var host = scope.closest ? scope.closest('[lang]') : null;
             var lang = host ? (langOf(host.getAttribute('lang')) || pageLang) : pageLang;
-            players.push(createPlayer(root, {
+            var read = function () { return pieces(scope, lang, styleHidden); };
+            var player = createPlayer(root, {
                 synth: synth,
                 Utterance: Utterance,
                 voices: voices,
                 doc: doc,
                 labels: win.pgListenLabels,
-                read: function () { return pieces(scope, lang, styleHidden); }
-            }));
+                read: read
+            });
+            players.push(player);
+            blocks.push({ root: root, player: player, lang: lang, read: read });
         });
         if (!players.length) return;
 
+        // Each block by the language its article is read in (an article
+        // may have its own), and only with something to read in it.
         var reveal = function () {
-            if (!hasVoice(voices(), pageLang)) return;
-            players.forEach(function (p) { p.show(); });
+            var list = voices();
+            blocks.forEach(function (b) {
+                if (!b.root.hidden || !hasVoice(list, b.lang)) return;
+                if (b.read().length) b.player.show();
+            });
         };
         reveal();
         if (typeof synth.addEventListener === 'function') synth.addEventListener('voiceschanged', reveal);

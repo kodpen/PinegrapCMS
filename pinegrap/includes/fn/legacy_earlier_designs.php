@@ -205,7 +205,7 @@ function pg_lte_plan($design)
     $types = array();
     if ($own_system) {
         $hosted = pg_hosted();
-        foreach (pg_classic_type_facts(array_keys($own_system)) as $page_id => $facts) {
+        foreach (pg_classic_type_facts(array_keys($own_system), pg_layout_style_override((int)$design['id'])) as $page_id => $facts) {
             $types[] = pg_ltd_type_target($own_system[$page_id], $facts, $hosted);
         }
     }

@@ -70,11 +70,11 @@
         });
     }
 
-    // The parts of parse_url() the resolver reads: host and path; null where
-    // parse_url() answers false (an authority with no host).
+    // The parts of parse_url() the resolver reads: scheme, host and path;
+    // null where parse_url() answers false (an authority with no host).
     function parseUrl(href) {
         var match = /^(?:([a-z][a-z0-9+.\-]*):)?(\/\/([^\/?#]*))?([^?#]*)/i.exec(href);
-        var out = { host: '', path: '' };
+        var out = { scheme: '', host: '', path: '' };
 
         if (!match) {
             return out;
@@ -92,6 +92,7 @@
             out.host = host;
         }
 
+        out.scheme = match[1] || '';
         out.path = match[4] || '';
 
         return out;
@@ -127,6 +128,10 @@
             }
         }
 
+        if ((parts.scheme !== '') && (lower(parts.scheme) !== 'http') && (lower(parts.scheme) !== 'https')) {
+            return { result: answer('external', 'scheme'), item: '' };
+        }
+
         var path = parts.path;
 
         if (path === '') {
@@ -150,11 +155,28 @@
             return { result: answer('external', 'robots'), item: '' };
         }
 
-        if ((env.software_directory !== null) && (env.software_directory !== undefined) && (item.indexOf(env.software_directory + '/') === 0)) {
+        if ((env.software_directory !== null) && (env.software_directory !== undefined)
+            && ((item === String(env.software_directory)) || (item.indexOf(env.software_directory + '/') === 0))) {
             return { result: answer('external', 'backend'), item: '' };
         }
 
         return { result: null, item: item };
+    }
+
+    // pg_link_old_address_name()
+    function oldAddressName(name) {
+        name = String(name);
+
+        while (['pages/', 'files/'].indexOf(lower(name.substr(0, 6))) >= 0) {
+            name = name.substr(6);
+        }
+
+        return name;
+    }
+
+    // pg_link_short_link_stored_name()
+    function shortLinkStoredName(name) {
+        return trimSlashes(String(name).replace(/ /g, '_').replace(/\/{2,}/g, '/'), true, true);
     }
 
     // pg_link_map_key()
@@ -214,7 +236,7 @@
     // pg_link_resolve_item(); formNames is an object (name => true) or a
     // function returning one, called only for a form list address.
     function resolveItem(item, maps, formNames) {
-        item = String(item);
+        item = oldAddressName(item);
         maps = maps || {};
 
         var pages = maps.pages || {};
@@ -231,6 +253,12 @@
         }
 
         if (mapKey(maps, 'short_links', item) !== null) {
+            return answer('short_link', 'short_link');
+        }
+
+        var stored = shortLinkStoredName(item);
+
+        if ((stored !== '') && (stored !== item) && (mapKey(maps, 'short_links', stored) !== null)) {
             return answer('short_link', 'short_link');
         }
 
@@ -253,6 +281,12 @@
 
         var page = pages[prefix];
         var reachesPage = { type: 'page', id: parseInt(page.id, 10) || 0, 'class': 'page' };
+
+        // get_page.php reads what follows the slash only for these; any other
+        // page is looked up by the whole name and answers 404.
+        if ((page.type !== 'catalog') && (page.type !== 'catalog detail') && (page.type !== 'form list view') && (page.layout_type !== 'system')) {
+            return unknown;
+        }
 
         if (slug === '') {
             return reachesPage;
@@ -280,7 +314,7 @@
             return (mapKey({ form_names: names || {} }, 'form_names', slug) !== null) ? reachesPage : unknown;
         }
 
-        return reachesPage;
+        return unknown;
     }
 
     // pg_link_resolve()
@@ -302,13 +336,19 @@
         }
 
         (items || []).forEach(function (item) {
-            item = String(item);
+            item = oldAddressName(item);
 
             if (item === '') {
                 return;
             }
 
             add(names, item);
+
+            var stored = shortLinkStoredName(item);
+
+            if (stored !== '') {
+                add(names, stored);
+            }
 
             if (item.indexOf('/') >= 0) {
                 add(names, item.substr(0, item.indexOf('/')));

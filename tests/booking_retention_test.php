@@ -39,12 +39,14 @@ function test_booking_retention_where()
 	}
 }
 
-// An erasure cancels what may still be cancelled and has not begun.
+// An erasure cancels what may still be cancelled, has not begun and holds
+// its slot; a request without a slot (a late deposit awaiting its refund)
+// keeps its status, so the refund stays shown.
 function test_booking_erase_cancel_where()
 {
 	pg_assert_same(array('held', 'requested', 'confirmed'), pg_booking_erase_live_statuses(), 'live statuses');
 	pg_assert_same(
-		"(status IN ('held', 'requested', 'confirmed')) AND (start_at > '1800000000')",
+		"(status IN ('held', 'requested', 'confirmed')) AND (start_at > '1800000000') AND (slot_at IS NOT NULL)",
 		pg_booking_erase_cancel_where(1800000000),
 		'condition'
 	);

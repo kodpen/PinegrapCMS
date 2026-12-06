@@ -132,7 +132,7 @@ function test_volunteer_check_in_page_is_sensitive()
 	pg_assert_contains("header('Cache-Control: no-store, private');", $page);
 	pg_assert_true(strpos($page, 'validate_token_field();') < strpos($page, 'pg_volunteer_check_write('), 'every write checks the form token first');
 	pg_assert_true(strpos($page, 'pg_volunteer_poster_code_valid(') < strpos($page, 'pg_volunteer_scan_rows('), 'the poster is checked before any shift is read');
-	pg_assert_contains("\$_SESSION['volunteer']['ids']", $page, 'only the volunteers this browser holds');
+	pg_assert_contains('pg_volunteer_session_ids()', $page, 'only the volunteers this browser holds');
 }
 
 function test_volunteer_hours_answers_reach_the_page()
@@ -144,4 +144,67 @@ function test_volunteer_hours_answers_reach_the_page()
 	pg_assert_false(pg_volunteer_hours_answer_text('day')[1]);
 	pg_assert_same(null, pg_volunteer_hours_answer_text('signed'), 'a shift action keeps its own text');
 	pg_assert_contains("if (\$action === 'hours')", pg_test_function_source('pg_volunteer_self_act'), 'the page\'s posted hours reach the store');
+}
+
+function test_volunteer_outside_repeat_of_a_double_press()
+{
+	$row = array('worked_on' => '2026-12-06', 'minutes' => 150, 'note' => 'Sorted donations');
+	$waiting = array('worked_on' => '2026-12-06', 'minutes' => 150, 'note' => 'Sorted donations', 'approved_at' => 0);
+
+	pg_assert_true(pg_volunteer_outside_repeat($row, array($waiting)), 'a second press sends the same hours again');
+	pg_assert_false(pg_volunteer_outside_repeat($row, array()), 'the first press');
+	pg_assert_false(pg_volunteer_outside_repeat($row, array(array('minutes' => 120) + $waiting)), 'other hours on the day');
+	pg_assert_false(pg_volunteer_outside_repeat($row, array(array('worked_on' => '2026-12-05') + $waiting)), 'another day');
+	pg_assert_false(pg_volunteer_outside_repeat($row, array(array('note' => 'Drove the van') + $waiting)), 'another note');
+	pg_assert_false(pg_volunteer_outside_repeat($row, array(array('approved_at' => 1765000000) + $waiting)), 'hours approved already are no repeat');
+
+	$add = pg_test_function_source('pg_volunteer_outside_add');
+	pg_assert_contains('GET_LOCK', $add, 'two presses at once read and write one after the other');
+	pg_assert_true(strpos($add, 'pg_volunteer_outside_repeat(') < strpos($add, 'INSERT INTO volunteer_signups'), 'a repeat is caught before the row is written');
+}
+
+function test_volunteer_scan_step_after_approval()
+{
+	$shift = _volunteer_hours_test_shift();
+	$approved = array('state' => 'signed', 'check_in' => '2026-12-07 09:01:00', 'check_out' => null, 'approved_at' => 1765098000);
+
+	pg_assert_same('done', pg_volunteer_scan_step($approved, $shift, '2026-12-07 13:30:00'), 'approved hours offer no check-out that can never be written');
+	pg_assert_same('check_out', pg_volunteer_scan_step(array('approved_at' => 0) + $approved, $shift, '2026-12-07 13:30:00'));
+	pg_assert_contains('volunteer_signups.approved_at', pg_test_function_source('pg_volunteer_scan_rows'), 'the scan reads whether the hours are approved');
+}
+
+function test_volunteer_check_out_open_after_five_minutes()
+{
+	pg_assert_false(pg_volunteer_check_out_open('2026-12-07 09:00:40', '2026-12-07 09:00:41'), 'a double tap right after the check-in');
+	pg_assert_false(pg_volunteer_check_out_open('2026-12-07 09:00:40', '2026-12-07 09:05:39'), '4:59 after the check-in');
+	pg_assert_true(pg_volunteer_check_out_open('2026-12-07 09:00:40', '2026-12-07 09:05:40'), '5:00 after the check-in');
+	pg_assert_false(pg_volunteer_check_out_open(null, '2026-12-07 12:00:00'), 'no check-in');
+	pg_assert_false(pg_volunteer_check_out_open('', '2026-12-07 12:00:00'), 'no check-in');
+}
+
+function test_volunteer_scan_waits_five_minutes_before_the_check_out()
+{
+	$signed = array('state' => 'signed', 'check_in' => '2026-12-07 09:00:40', 'check_out' => null, 'approved_at' => 0);
+	$shift = _volunteer_hours_test_shift();
+
+	pg_assert_same('checked_in', pg_volunteer_scan_step($signed, $shift, '2026-12-07 09:00:41'), 'a second tap right after "Check in" shows no button');
+	pg_assert_same('checked_in', pg_volunteer_scan_step($signed, $shift, '2026-12-07 09:05:39'), '4:59 after the check-in');
+	pg_assert_same('check_out', pg_volunteer_scan_step($signed, $shift, '2026-12-07 09:05:40'), '5:00 after the check-in');
+
+	$afternoon = array('id' => 2, 'state' => 'signed', 'check_in' => null, 'check_out' => null, 'shift' => array('start' => '2026-12-07 09:30:00', 'end' => '2026-12-07 12:00:00'));
+	$pick = pg_volunteer_scan_pick(array($afternoon, array('id' => 1, 'shift' => $shift) + $signed), '2026-12-07 09:01:00');
+	pg_assert_same(1, $pick['id'], 'the fresh check-in stays the pick');
+	pg_assert_same('checked_in', $pick['step']);
+}
+
+function test_volunteer_day_html_hides_check_out_right_after_check_in()
+{
+	$programme = array('id' => 1, 'roles' => '[]');
+	$row = array('id' => 7, 'name' => 'Ada', 'role' => '', 'outcome' => 'came', 'check_in' => '2026-12-07 09:02:00', 'check_out' => '', 'approved_at' => 0,
+		'shift' => array('id' => 3, 'place' => 'Hall') + _volunteer_hours_test_shift());
+
+	$html = pg_volunteer_day_html($programme, array($row), '2026-12-07 09:06:59');
+	pg_assert_false(strpos($html, 'submit_check_out') !== false, 'no Check out within five minutes');
+	pg_assert_true(strpos($html, '09:02') !== false, 'the pill keeps the check-in time');
+	pg_assert_true(strpos(pg_volunteer_day_html($programme, array($row), '2026-12-07 09:07:00'), 'submit_check_out') !== false, 'Check out after five minutes');
 }

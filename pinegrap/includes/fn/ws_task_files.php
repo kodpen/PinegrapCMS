@@ -1,0 +1,564 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * A task's files and its cover. A task keeps no file list of its own: its
+ * files are the <#file:ID> tags of its description and notes, which
+ * ws_refs already holds under source_type 'task' (description first, then
+ * the notes, in the order they were tagged). ws_tasks.cover_file_id names
+ * the picture the Board shows on top of the card: a tagged file's id when
+ * one was chosen in the task drawer's "Files", 0 for the first tagged
+ * picture (else the picture of a tagged product), -1 for no cover at all.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_FUNCTIONS_DIR')) {
+    exit;
+}
+
+/**
+ * Whether the database keeps a task's chosen cover yet (2026.11.0,
+ * 11.0.309). Without it every task shows its first picture.
+ *
+ * @return bool
+ */
+function ws_task_cover_ready()
+{
+    static $ready = null;
+
+    if ($ready === null) {
+        $ready = pg_schema_has('ws_tasks', 'cover_file_id');
+    }
+
+    return $ready;
+}
+
+/**
+ * Whether a file is a picture a card can show, by its name. A vector (SVG)
+ * is left out: get_file.php hands it out as bytes to be saved. Pure.
+ *
+ * @param string $name
+ * @return bool
+ */
+function ws_task_file_is_picture($name)
+{
+    $extension = strtolower((string) pathinfo((string) $name, PATHINFO_EXTENSION));
+
+    return in_array($extension, array('jpg', 'jpeg', 'jpe', 'png', 'gif', 'webp', 'avif'), true);
+}
+
+/**
+ * The value a "Use as cover" press stores: the pressed file, or -1 (no
+ * cover) when the pressed file is the cover shown already. Pure.
+ *
+ * @param int $pressed the file id pressed
+ * @param int $shown   the file id the card shows now, 0 for none
+ * @return int
+ */
+function ws_task_cover_pressed($pressed, $shown)
+{
+    $pressed = (int) $pressed;
+
+    return (($pressed > 0) && ($pressed === (int) $shown)) ? -1 : $pressed;
+}
+
+/**
+ * The cover a card shows: the chosen picture when it is still tagged and
+ * may be opened, else the first such picture, else a tagged product's
+ * picture; none at all when -1 was stored. Pure.
+ *
+ * @param int     $cover_file_id ws_tasks.cover_file_id
+ * @param array[] $files         the task's files in tag order: id, url,
+ *                               picture (bool), known (bool)
+ * @param string  $product_url   the first tagged product's picture, '' for none
+ * @return array|null file_id (0 for a product's picture), url, chosen (bool)
+ */
+function ws_task_cover_choice($cover_file_id, $files, $product_url = '')
+{
+    $cover_file_id = (int) $cover_file_id;
+
+    if ($cover_file_id < 0) {
+        return null;
+    }
+
+    $first = null;
+
+    foreach ((array) $files as $file) {
+        if (empty($file['picture']) || empty($file['known']) || ((string) ($file['url'] ?? '') === '')) {
+            continue;
+        }
+
+        if (((int) $file['id'] === $cover_file_id) && ($cover_file_id > 0)) {
+            return array('file_id' => (int) $file['id'], 'url' => (string) $file['url'], 'chosen' => true);
+        }
+
+        if ($first === null) {
+            $first = array('file_id' => (int) $file['id'], 'url' => (string) $file['url'], 'chosen' => false);
+        }
+    }
+
+    if ($first !== null) {
+        return $first;
+    }
+
+    return ((string) $product_url !== '') ? array('file_id' => 0, 'url' => (string) $product_url, 'chosen' => false) : null;
+}
+
+/**
+ * The files and products the tasks tag, each list in tag order and each id
+ * once.
+ *
+ * @param int[] $task_ids
+ * @return array task id => array(file => int[], product => int[])
+ */
+function ws_task_file_refs_map($task_ids)
+{
+    $ids = array_values(array_unique(array_filter(array_map('intval', (array) $task_ids))));
+    $out = array();
+
+    if (empty($ids)) {
+        return $out;
+    }
+
+    $rows = (array) db_items("SELECT source_id, ref_type, ref_id FROM ws_refs
+        WHERE source_type = 'task' AND ref_type IN ('file', 'product') AND source_id IN (" . implode(',', $ids) . ")
+        ORDER BY id");
+
+    foreach ($rows as $row) {
+        $task_id = (int) $row['source_id'];
+        $ref_id = (int) $row['ref_id'];
+
+        if (!isset($out[$task_id])) {
+            $out[$task_id] = array('file' => array(), 'product' => array());
+        }
+
+        if (!in_array($ref_id, $out[$task_id][$row['ref_type']], true)) {
+            $out[$task_id][$row['ref_type']][] = $ref_id;
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * How many files each task tags, for the paper clip of a card and a row: a
+ * file deleted or put in the Recycle Bin since it was tagged is left out, as
+ * ws_task_files_read() leaves it out of the drawer's list.
+ *
+ * @param int[] $task_ids
+ * @return array task id => count
+ */
+function ws_task_files_count_map($task_ids)
+{
+    $refs = ws_task_file_refs_map($task_ids);
+    $file_ids = array();
+
+    foreach ($refs as $task_refs) {
+        foreach ($task_refs['file'] as $file_id) {
+            $file_ids[$file_id] = $file_id;
+        }
+    }
+
+    $existing = array_keys(ws_task_files_alive(ws_task_files_rows($file_ids), ws_task_files_bin_folders()));
+
+    return ws_task_files_count_existing($refs, $existing);
+}
+
+/**
+ * The clip's count of each task from its file refs and the file ids that
+ * still have a row in files; a task left with none is left out.
+ *
+ * @param array $refs     ws_task_file_refs_map()
+ * @param int[] $existing
+ * @return array task id => count
+ */
+function ws_task_files_count_existing($refs, $existing)
+{
+    $alive = array_flip(array_map('intval', (array) $existing));
+    $out = array();
+
+    foreach ((array) $refs as $task_id => $task_refs) {
+        $count = 0;
+
+        foreach ((array) ($task_refs['file'] ?? array()) as $file_id) {
+            if (isset($alive[(int) $file_id])) {
+                $count++;
+            }
+        }
+
+        if ($count > 0) {
+            $out[$task_id] = $count;
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * The files rows of these ids: id, size, folder.
+ *
+ * @param int[] $file_ids
+ * @return array[]
+ */
+function ws_task_files_rows($file_ids)
+{
+    $file_ids = array_values(array_unique(array_filter(array_map('intval', (array) $file_ids))));
+
+    if (empty($file_ids)) {
+        return array();
+    }
+
+    return (array) db_items("SELECT id, size, folder FROM files WHERE id IN (" . implode(',', $file_ids) . ")");
+}
+
+/**
+ * The Recycle Bin's folder and every folder inside it; none before the bin
+ * exists.
+ *
+ * @return int[]
+ */
+function ws_task_files_bin_folders()
+{
+    return function_exists('pg_recycle_bin_folder_ids') ? array_map('intval', (array) pg_recycle_bin_folder_ids()) : array();
+}
+
+/**
+ * The files still the task's: a row that exists and does not sit in the
+ * Recycle Bin. A binned file keeps its row under a parked "pgbin_" name, so
+ * without this it stayed listed and stayed the cover; restored, it is back.
+ * Pure.
+ *
+ * @param array[] $rows        ws_task_files_rows()
+ * @param int[]   $bin_folders ws_task_files_bin_folders()
+ * @return array file id => size
+ */
+function ws_task_files_alive($rows, $bin_folders)
+{
+    $bin = array_flip(array_map('intval', (array) $bin_folders));
+    $out = array();
+
+    foreach ((array) $rows as $row) {
+        if (!isset($bin[(int) ($row['folder'] ?? 0)])) {
+            $out[(int) $row['id']] = (int) $row['size'];
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * The name each file was sent with into a channel, the first message's,
+ * from rows in message order: the channel's message and its Files tab show
+ * that name, while the stored one may carry a "[1]" suffix. Pure.
+ *
+ * @param array[] $rows file_id, file_name
+ * @return array file id => name
+ */
+function ws_task_file_sent_names($rows)
+{
+    $out = array();
+
+    foreach ((array) $rows as $row) {
+        $file_id = (int) ($row['file_id'] ?? 0);
+        $name = trim((string) ($row['file_name'] ?? ''));
+
+        if (($file_id > 0) && ($name !== '') && !isset($out[$file_id])) {
+            $out[$file_id] = $name;
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * One task's files as the drawer lists them, in tag order. A file gone or
+ * binned is left out; a file the reader may open is named as it was sent,
+ * one the reader may not open keeps its plain label. Pure.
+ *
+ * @param int[] $file_ids   the task's file tags in order
+ * @param array $resolved   ws_refs_resolve() of the file tags
+ * @param array $alive      ws_task_files_alive()
+ * @param array $sent_names ws_task_file_sent_names()
+ * @return array[] id, name, url, thumb, picture, known, size
+ */
+function ws_task_files_list($file_ids, $resolved, $alive, $sent_names)
+{
+    $files = array();
+
+    foreach ((array) $file_ids as $file_id) {
+        $file_id = (int) $file_id;
+        $ref = $resolved['file:' . $file_id] ?? null;
+
+        if (!$ref || !empty($ref['gone']) || !isset($alive[$file_id])) {
+            continue;
+        }
+
+        $known = !empty($ref['known']) && ((string) $ref['url'] !== '');
+        $picture = $known && ws_task_file_is_picture($ref['label']);
+        $name = ($known && isset($sent_names[$file_id])) ? (string) $sent_names[$file_id] : (string) $ref['label'];
+
+        $files[] = array(
+            'id'      => $file_id,
+            'name'    => $name,
+            'url'     => $known ? (string) $ref['url'] : '',
+            'thumb'   => $picture ? ws_file_thumb_url($ref['url']) : '',
+            'picture' => $picture,
+            'known'   => $known,
+            'size'    => (int) $alive[$file_id],
+        );
+    }
+
+    return $files;
+}
+
+/**
+ * The tasks' files as this reader sees them, and the first tagged product's
+ * picture of each: one query per kind however many tasks.
+ *
+ * @param array $viewer
+ * @param array $refs   ws_task_file_refs_map()
+ * @return array task id => array(files => array[] (id, name, url, thumb,
+ *               picture, known, size), product_url => string)
+ */
+function ws_task_files_read($viewer, $refs)
+{
+    $tokens = array();
+    $product_ids = array();
+    $file_ids = array();
+
+    foreach ((array) $refs as $task_refs) {
+        foreach ($task_refs['file'] as $file_id) {
+            $tokens[] = array('sigil' => '#', 'type' => 'file', 'id' => $file_id);
+            $file_ids[$file_id] = $file_id;
+        }
+
+        if (!empty($task_refs['product'])) {
+            $product_ids[$task_refs['product'][0]] = $task_refs['product'][0];
+        }
+    }
+
+    $resolved = empty($tokens) ? array() : ws_refs_resolve($viewer, $tokens);
+    $alive = ws_task_files_alive(ws_task_files_rows($file_ids), ws_task_files_bin_folders());
+    $sent_names = array();
+    $pictures = array();
+
+    if (!empty($alive)) {
+        $sent_names = ws_task_file_sent_names(db_items("SELECT file_id, file_name FROM ws_messages
+            WHERE file_id IN (" . implode(',', array_keys($alive)) . ") AND deleted_at = 0 ORDER BY id"));
+    }
+
+    // A product's main picture, as its own screen shows it.
+    if (!empty($product_ids) && defined('ECOMMERCE') && (ECOMMERCE === true)) {
+        foreach ((array) db_items("SELECT id, image_name FROM products WHERE id IN (" . implode(',', $product_ids) . ") AND image_name <> ''") as $row) {
+            if (ws_task_file_is_picture($row['image_name'])) {
+                $pictures[(int) $row['id']] = ws_file_thumb_url(PATH . encode_url_path($row['image_name']));
+            }
+        }
+    }
+
+    $out = array();
+
+    foreach ((array) $refs as $task_id => $task_refs) {
+        $files = ws_task_files_list($task_refs['file'], $resolved, $alive, $sent_names);
+        $product = $task_refs['product'][0] ?? 0;
+
+        $out[$task_id] = array('files' => $files, 'product_url' => (string) ($pictures[$product] ?? ''));
+    }
+
+    return $out;
+}
+
+/**
+ * The cover of each task card on a board, from the cards themselves.
+ *
+ * @param array   $viewer
+ * @param array[] $tasks  id, cover_file_id
+ * @return array task id => ws_task_cover_choice() with url the picture's
+ *               card-sized copy
+ */
+function ws_task_covers_map($viewer, $tasks)
+{
+    $chosen = array();
+
+    foreach ((array) $tasks as $task) {
+        $chosen[(int) $task['id']] = (int) ($task['cover_file_id'] ?? 0);
+    }
+
+    $chosen = array_filter($chosen, function ($value) { return $value >= 0; });
+    $out = array();
+
+    foreach (ws_task_files_read($viewer, ws_task_file_refs_map(array_keys($chosen))) as $task_id => $read) {
+        $cover = ws_task_cover_choice($chosen[$task_id] ?? 0, ws_task_files_thumbs($read['files']), $read['product_url']);
+
+        if ($cover) {
+            $out[$task_id] = $cover;
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * Files as ws_task_cover_choice() reads them, each with its card-sized copy
+ * for the url. Pure.
+ *
+ * @param array[] $files ws_task_files_read() files
+ * @return array[]
+ */
+function ws_task_files_thumbs($files)
+{
+    return array_map(function ($file) {
+        $file['url'] = ($file['thumb'] !== '') ? $file['thumb'] : $file['url'];
+
+        return $file;
+    }, (array) $files);
+}
+
+/**
+ * The task drawer's "Files": the tagged files as this reader sees them, the
+ * cover shown, and the value stored.
+ *
+ * @param array $viewer
+ * @param array $task
+ * @return array files (id, name, url, thumb, picture, known, size, cover),
+ *               cover (ws_task_cover_choice()), cover_file_id
+ */
+function ws_task_files_detail($viewer, $task)
+{
+    $task_id = (int) $task['id'];
+    $read = ws_task_files_read($viewer, ws_task_file_refs_map(array($task_id)));
+    $read = $read[$task_id] ?? array('files' => array(), 'product_url' => '');
+    $stored = (int) ($task['cover_file_id'] ?? 0);
+    $cover = ws_task_cover_choice($stored, ws_task_files_thumbs($read['files']), $read['product_url']);
+    $shown = $cover ? (int) $cover['file_id'] : 0;
+
+    $files = array_map(function ($file) use ($shown) {
+        $file['cover'] = ($shown > 0) && ((int) $file['id'] === $shown);
+
+        return $file;
+    }, $read['files']);
+
+    return array('files' => $files, 'cover' => $cover, 'cover_file_id' => $stored);
+}
+
+/**
+ * Sets the cover of a task from the drawer's "Use as cover": the pressed
+ * file, or none when it was the cover shown. Only a picture the task tags
+ * may be chosen.
+ *
+ * @param array $viewer
+ * @param array $task
+ * @param int   $file_id the file pressed
+ * @return array ok, error, cover_file_id
+ */
+function ws_task_cover_set($viewer, $task, $file_id)
+{
+    $file_id = (int) $file_id;
+
+    if (!ws_task_cover_ready()) {
+        return array('ok' => false, 'error' => lang('This site cannot keep a cover yet: its database has to be upgraded.'), 'cover_file_id' => 0);
+    }
+
+    if (!ws_can_edit_task($viewer, $task)) {
+        return array('ok' => false, 'error' => lang('You may not change this task.'), 'cover_file_id' => 0);
+    }
+
+    $detail = ws_task_files_detail($viewer, $task);
+    $picture = false;
+
+    foreach ($detail['files'] as $file) {
+        if (((int) $file['id'] === $file_id) && $file['picture']) {
+            $picture = true;
+        }
+    }
+
+    if (!$picture) {
+        return array('ok' => false, 'error' => lang('Only a picture of this task can be its cover.'), 'cover_file_id' => 0);
+    }
+
+    $value = ws_task_cover_pressed($file_id, $detail['cover'] ? $detail['cover']['file_id'] : 0);
+
+    db("UPDATE ws_tasks SET cover_file_id = '" . $value . "', updated_at = '" . time() . "' WHERE id = '" . (int) $task['id'] . "'");
+
+    return array('ok' => true, 'error' => '', 'cover_file_id' => $value);
+}
+
+/**
+ * The line a delete confirmation adds when tasks tag the message's file: a
+ * delete for everyone takes only the message, the tasks keep the file, its
+ * tag and their cover. Pure.
+ *
+ * @param string[] $numbers the numbers of the tasks the deleter may see ("T-12")
+ * @param int      $hidden  how many other tasks tag the file
+ * @return string '' when no task tags it
+ */
+function ws_task_files_kept_line($numbers, $hidden)
+{
+    $numbers = array_values(array_unique(array_filter(array_map('strval', (array) $numbers), 'strlen')));
+
+    if (count($numbers) === 1) {
+        return lang(array('string' => 'The task {var:1} keeps this file.', 'vars' => $numbers[0]));
+    }
+
+    if ($numbers) {
+        return lang(array('string' => 'The tasks {var:1} keep this file.', 'vars' => implode(', ', $numbers)));
+    }
+
+    return ((int) $hidden > 0) ? lang('A task keeps this file.') : '';
+}
+
+/**
+ * The tasks that tag the file of a message, or of a group's files when the
+ * message heads one, as the delete confirmation names them
+ * (ws_task_files_kept_line()): a task the person may not see is counted,
+ * not named.
+ *
+ * @param array $viewer
+ * @param array $message the ws_messages row
+ * @return string
+ */
+function ws_task_files_kept_by($viewer, $message)
+{
+    $file_ids = array((int) ($message['file_id'] ?? 0));
+
+    if (((int) ($message['file_group'] ?? 0) === (int) ($message['id'] ?? 0)) && function_exists('ws_file_group_ids')) {
+        $members = ws_file_group_ids((int) $message['id']);
+
+        if ($members) {
+            $file_ids = array_merge($file_ids, array_map('intval', (array) db_values("SELECT file_id FROM ws_messages
+                WHERE id IN (" . implode(',', array_map('intval', $members)) . ")")));
+        }
+    }
+
+    $file_ids = array_values(array_unique(array_filter($file_ids)));
+
+    if (!$file_ids) {
+        return '';
+    }
+
+    $task_ids = array_map('intval', (array) db_values("SELECT DISTINCT source_id FROM ws_refs
+        WHERE source_type = 'task' AND ref_type = 'file' AND ref_id IN (" . implode(',', $file_ids) . ")
+        ORDER BY source_id"));
+    $numbers = array();
+    $hidden = 0;
+
+    foreach ($task_ids as $task_id) {
+        $task = ws_task($task_id);
+
+        if (!$task) {
+            continue;
+        }
+
+        if (ws_can_see_task($viewer, $task)) {
+            $numbers[] = ws_task_number($task_id);
+        } else {
+            $hidden++;
+        }
+    }
+
+    return ws_task_files_kept_line($numbers, $hidden);
+}

@@ -58,6 +58,32 @@ if (($ws_department_id !== null) && is_scalar($ws_department_id)) {
     }
 }
 
+// A team label's drawer asked for this save: its own fields, by its id
+// (labels.php).
+$ws_label_id = post_value('ws_label_save');
+$ws_label = null;
+$ws_label_input = array();
+
+if (($ws_label_id !== null) && is_scalar($ws_label_id) && ws_labels_ready()) {
+    $ws_label_id = (int) $ws_label_id;
+    $ws_label_input = $_POST['ws_label'][$ws_label_id] ?? array();
+    $ws_label_input = is_array($ws_label_input) ? array_intersect_key($ws_label_input, array('name' => 1, 'tone' => 1)) : array();
+    $ws_label = ($ws_label_id > 0) ? ws_label($ws_label_id) : null;
+
+    // Only the team's labels are made and changed here.
+    if (($ws_label_id > 0) && (($ws_label === null) || ((int) $ws_label['channel_id'] !== 0))) {
+        $ws_label = false;
+        $liveform->add_warning(ws_label_error_text(''));
+    } else {
+        $ws_label_check = ws_label_check($ws_viewer, $ws_label_input, $ws_label, 0);
+
+        if (!$ws_label_check['ok']) {
+            $liveform->mark_error('ws_label[' . $ws_label_id . '][' . (($ws_label_check['field'] === 'tone') ? 'tone' : 'name') . ']', ws_label_error_text($ws_label_check['error']));
+            pg_settings_drawer_refused('pgset-ws-label-' . $ws_label_id);
+        }
+    }
+}
+
 // The Working calendar's button that asked for this save, if any. A holiday
 // or a calendar address to add is checked with the rest, before anything is
 // written, and refused on its drawer's field.
@@ -100,6 +126,38 @@ if ($ws_department !== null) {
     }
 
     $liveform->add_notice(lang(array('string' => 'The department was saved: {var:1}.', 'vars' => h($ws_department['name']))));
+}
+
+if (($ws_label_id !== null) && is_array($ws_label_input) && ($ws_label !== false) && ws_labels_ready()) {
+    $ws_label_saved = ws_label_save($ws_viewer, $ws_label_input, $ws_label, 0);
+
+    if ($ws_label_saved['ok']) {
+        $liveform->add_notice(lang(array('string' => 'The label was saved: {var:1}.', 'vars' => h(ws_label($ws_label_saved['id'])['name'] ?? ''))));
+    } else {
+        $liveform->add_warning(ws_label_error_text($ws_label_saved['error']));
+    }
+}
+
+// A team label's archive button: moves it to the archive or brings it back.
+$ws_label_archive_id = post_value('ws_label_archive');
+
+if (($ws_label_archive_id !== null) && is_scalar($ws_label_archive_id) && ws_labels_ready()) {
+    $ws_archive_label = ws_label((int) $ws_label_archive_id);
+
+    if (($ws_archive_label === null) || ((int) $ws_archive_label['channel_id'] !== 0)) {
+        $liveform->add_warning(ws_label_error_text(''));
+    } else {
+        $ws_back = ((int) $ws_archive_label['archived_at'] > 0);
+        $ws_label_archived = ws_label_archive($ws_viewer, $ws_archive_label, !$ws_back);
+
+        if (!$ws_label_archived['ok']) {
+            $liveform->add_warning(ws_label_error_text($ws_label_archived['error']));
+        } else {
+            $liveform->add_notice($ws_back
+                ? lang(array('string' => 'The label is offered again: {var:1}.', 'vars' => h($ws_archive_label['name'])))
+                : lang(array('string' => 'The label was moved to the archive: {var:1}. The tasks that carry it keep it.', 'vars' => h($ws_archive_label['name']))));
+        }
+    }
 }
 
 // A department's archive button: the rest of the pane is saved by now, so a

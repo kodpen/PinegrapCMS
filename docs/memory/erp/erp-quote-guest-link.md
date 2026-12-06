@@ -14,8 +14,9 @@ description: Sales quote guest link (#3761, 2026.11.0 step 11.0.64): erp_quote_l
 ## Which rules hold?
 - One live link: `erp_quote_link_issue()` calls `erp_quote_link_revoke()` (sets `revoked_at` on live rows) before the new row. Only an open quote without a signature gets a link (a quote signed and opened again takes no second signature; #5462). It answers the new row's `id` with the token.
 - `erp_quote_link_issue(…, false)` leaves earlier links live; the caller keeps one (`erp_quote_link_revoke($quote_id, $keep_id)`) or drops the new one (`erp_quote_link_drop()`).
-- `expires_at` = end of the quote's `valid_until` day at issue (`erp_quote_link_expires_at()`).
-- `erp_quote_link_state()` (pure but for today): revoked, used (only while `erp_quote_state()` is accepted or invoiced, else closed; #11860), expired, accepted (quote accepted another way), closed (`erp_quote_state()` not open, `signed` set by `erp_quote_link_quote()`, or `erp_quote_status_refusal($quote, 'accepted')` refuses: expired, invoiced, cancelled, rejected), open. Asked on every open of the page.
+- A link runs to the end of the quote's `valid_until` day as it stands (`erp_quote_link_runs_until()`), so a date moved on moves it; `expires_at` only records the date at issue.
+- The card says "works until" only while `erp_quote_link_state()` is open.
+- `erp_quote_link_state()` (pure but for today): revoked, used (only while `erp_quote_state()` is accepted or invoiced, else closed; #11860), expired (past the quote's date), accepted (quote accepted another way), closed (`erp_quote_state()` not open, `signed` set by `erp_quote_link_quote()`, or `erp_quote_status_refusal($quote, 'accepted')` refuses: expired, invoiced, cancelled, rejected), open. Asked on every open of the page.
 - Lookup `erp_quote_link_for_token()`: shape check, then by hash with `hash_equals`. Unknown and revoked tokens get one neutral 404.
 
 ## How is a quote accepted?
@@ -23,7 +24,7 @@ description: Sales quote guest link (#3761, 2026.11.0 step 11.0.64): erp_quote_l
 - The panel's signature card says "through the guest link" for `user_id` 0.
 
 ## What does the page show on each line?
-- Description, quantity, unit price, discount, VAT % and line total (after discount, with VAT) from `erp_quote_line_amounts()`, as the panel's read-only quote; they add up to subtotal − discount + VAT below.
+- Description, quantity, unit price, discount, VAT % and line total (after discount, with VAT) from `erp_quote_line_amounts()`, as the panel's read-only quote.
 - The signing note reads "adi elektronik imza" (as the panel's signature card).
 
 ## What protects the page?
@@ -35,4 +36,4 @@ description: Sales quote guest link (#3761, 2026.11.0 step 11.0.64): erp_quote_l
 - The new link replaces the old one only after a successful send (then the Site Log line); a failed send drops the new link and the earlier one still works (#3939, PR #4068).
 
 ## Not built
-- No API route for links; no list of past links on the screen (the rows are there).
+- No API route for links; no list of past links.

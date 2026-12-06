@@ -818,7 +818,7 @@ function pg_clean_up_place_listed($place, $list = null)
  * the directory guard and the records nothing writes again as the same file.
  * hash_reference.json is this installation's own integrity baseline;
  * erp_packages holds the ZIPs the accountant's link reads; csp_reports.json,
- * php_errors.log, shield_pending.log, waf_ban_notice.log and
+ * js_errors.json, php_errors.log, shield_pending.log, waf_ban_notice.log and
  * ai_write_usage.json are logs, queues and today's AI counter; server_config
  * holds the copies of web.config / .htaccess the server rules repair keeps
  * before it rewrites them (pg_server_config_backup()).
@@ -829,7 +829,7 @@ function pg_clean_up_temp_keep()
 {
     return array(
         '.', '..', '.htaccess', 'hash_reference.json',
-        'erp_packages', 'csp_reports.json', 'php_errors.log',
+        'erp_packages', 'csp_reports.json', 'js_errors.json', 'php_errors.log',
         'shield_pending.log', 'waf_ban_notice.log', 'ai_write_usage.json',
         'server_config',
     );
@@ -928,6 +928,24 @@ function pg_file_name_add_suffix($name, $suffix, $at_first_dot = false, $limit =
     }
 
     return mb_substr($stem, 0, $room) . $suffix . $tail;
+}
+
+/**
+ * The name a save of a file's record stores. A name posted unchanged
+ * (trimmed) is kept as stored: a file named before today's rules (a space,
+ * a plus sign, a comma) would otherwise be renamed on disk by a save of its
+ * description alone, and every link to it would break. A changed name is
+ * prepared as every other way of naming a file prepares it.
+ */
+function pg_file_save_name($posted, $stored)
+{
+    $stored = (string) $stored;
+
+    if (trim((string) $posted) === $stored) {
+        return $stored;
+    }
+
+    return prepare_file_name((string) $posted);
 }
 
 function prepare_file_name($file_name)
@@ -1089,6 +1107,36 @@ function pg_file_name_saved_as_notice($typed, $stored)
     }
 
     return lang(array('string' => 'Saved as {var:1}: a file name is its address, so letters an address cannot carry are replaced.', 'vars' => h((string) $stored)));
+}
+
+// The digest an editor form carries of the file it opened: the sha1 of its
+// content, or 'none' when the file is not on the disk or cannot be read.
+function pg_file_opened_digest($path)
+{
+    $path = (string) $path;
+
+    if (($path === '') || !is_file($path) || !is_readable($path)) {
+        return 'none';
+    }
+
+    $sha1 = @sha1_file($path);
+
+    return is_string($sha1) ? $sha1 : 'none';
+}
+
+// Whether the file on the disk changed after the form that posted
+// $opened_digest was opened (another tab, another designer, the theme
+// designer), so a save would write an older copy over a newer one. A value
+// that is no digest (a form opened before the field existed) is no check.
+function pg_file_changed_since_opened($path, $opened_digest)
+{
+    if (!is_string($opened_digest) || !preg_match('/^(?:[0-9a-f]{40}|none)$/', $opened_digest)) {
+        return false;
+    }
+
+    clearstatcache(true, (string) $path);
+
+    return pg_file_opened_digest($path) !== $opened_digest;
 }
 
 // Writes $content to $path as a whole and returns true, or returns false

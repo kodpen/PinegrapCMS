@@ -6,8 +6,15 @@
  * Events form, a collection, with the sample events written in when it is
  * made), the events from today on with the kinds that narrow the list
  * (?kind=), the event's page, and the featured events the home page
- * places. Included after parts.php and cards.php in the same scope;
- * returns array('pages' => ..., 'widgets' => ...).
+ * places; the zoo's calendar by the month and its event page. Included
+ * after parts.php and cards.php in the same scope; returns
+ * array('pages' => ..., 'widgets' => ...).
+ *
+ * The calendar shows the events of the site's calendars (Calendars in the
+ * control panel; Publish switches Calendars and Tickets on): keeper
+ * experiences, behind-the-scenes tours and workshops the staff add there.
+ * An event that takes reservations is booked from its page, and while
+ * Tickets is on each place booked comes as a ticket with its code.
  *
  * An event's date is a date field, so the lists show those from today on,
  * nearest first; the sample dates are counted from the day the template
@@ -85,8 +92,48 @@ $event_pages[] = array(
             $container(array(
                 $el('nav', 'mb-4', lang('Event Kinds'), array($zev_kind_pills()), array('_attrs' => array($attr('aria-label', lang('Event kind'))))),
                 $widget('events_list'),
+                $el('p', 'mt-4 mb-0', lang('Text'), array(
+                    $link(lang('Keeper experiences and tours to book in the calendar'), '{{page:calendar}}', 'fw-semibold link-success'),
+                )),
             )),
         ), $searchable('zoo-event-list', lang('night tour, family day, talk, workshop, what is on, calendar'))),
+    )),
+);
+
+// The zoo's calendar: the month of the site's calendars, with the way to
+// the events list beside it. Its section fades in as it comes into view.
+$zev_fade = array('_fx' => array('effect' => 'fade', 'trigger' => 'view'));
+$event_pages[] = array(
+    'key'              => 'calendar',
+    'name'             => lang('zoo-calendar'),
+    'folder'           => 'public',
+    'title'            => lang('Zoo Calendar'),
+    'meta_description' => lang('Keeper experiences, behind-the-scenes tours and workshops at the zoo by the month, with places to book.'),
+    'tree'             => $page(array(
+        $page_header(lang('Zoo Calendar'), lang('Keeper experiences, behind-the-scenes tours and workshops by the month. Open one to book a place; each place comes as a ticket with its code.')),
+        $el('section', 'py-5', lang('Zoo Calendar'), array(
+            $container(array(
+                $widget('calendar'),
+                $el('p', 'mt-4 mb-0', lang('Text'), array(
+                    $link(lang('See every event to come'), '{{page:events}}', 'fw-semibold link-success'),
+                )),
+            )),
+        ), array_merge($searchable('zoo-calendar', lang('calendar, keeper experience, behind the scenes, workshop, book a place, ticket')), $zev_fade)),
+    )),
+);
+
+// One event of the calendar, with its reservation.
+$event_pages[] = array(
+    'key'              => 'calendar_event',
+    'name'             => lang('calendar-event'),
+    'folder'           => 'public',
+    'title'            => lang('Event Details'),
+    'meta_description' => lang('An event at the zoo: the date, the time, the place and the way to book a place.'),
+    'sitemap'          => false,
+    'tree'             => $page(array(
+        $el('section', 'py-5', lang('Event'), array(
+            $container(array($widget('calendar_event'))),
+        ), $zev_fade),
     )),
 );
 
@@ -284,6 +331,32 @@ $event_widgets['event_detail'] = array(
             ), $show_when('record_found')),
         ), 'py-5'),
     )),
+);
+
+// The calendar by the month, every calendar of the site; its events open
+// on the event page. The editor's own layouts for both kinds.
+$event_widgets['calendar'] = array(
+    'page'   => 'calendar',
+    'slug'   => lang('zoo-calendar'),
+    'config' => array(
+        'regionType'    => 'calendar_view',
+        'calendar_ids'  => array(),
+        'default_view'  => 'monthly',
+        'week_start'    => 'monday',
+        'event_page_id' => '{{tab:calendar_event}}',
+        'empty_message' => lang('No events this month. See every event to come on the Events page.'),
+    ),
+    'tree'   => 'starter',
+);
+$event_widgets['calendar_event'] = array(
+    'page'   => 'calendar_event',
+    'slug'   => lang('calendar-event'),
+    'config' => array(
+        'regionType'        => 'calendar_event_view',
+        'calendar_ids'      => array(),
+        'not_found_message' => lang('This event is not in the calendar.'),
+    ),
+    'tree'   => 'starter',
 );
 
 return array('pages' => $event_pages, 'widgets' => $event_widgets);

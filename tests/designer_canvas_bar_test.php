@@ -433,10 +433,10 @@ function test_designer_canvas_bar_prototype_menus()
 	$start = designer_canvas_bar_fn($js, '_sdProtoShareStart');
 	pg_assert_contains('return (page && page.page_id > 0 && page.page_draft && !page.pickedPending) ? page.page_id : 0;', $start, 'at the selected saved draft, else the first');
 	pg_assert_contains('_sdProto.ui.share.hidden = !_pgPrototypeShareReady();', designer_canvas_bar_fn($js, '_sdProtoPlayState'), 'shown as the Preview menu\'s row is');
-	$bar = designer_canvas_bar_fn($js, '_sdProtoPlayState');
+	$bar = designer_canvas_bar_fn($js, '_sdProtoViewOnlyMark');
 	pg_assert_contains("var viewOnly = _collab.mayEdit === false || !!(active && active.access === 'locked');", $bar, 'view mode or a locked tab');
-	pg_assert_contains('_sdProto.ui.sketchBtn.disabled = viewOnly;', $bar, 'Sketch disabled in view mode');
-	pg_assert_contains('_sdProto.ui.sketchNew.disabled = viewOnly;', $bar, 'New page disabled in view mode');
+	pg_assert_contains('ui.sketchBtn.disabled = viewOnly;', $bar, 'Sketch disabled in view mode');
+	pg_assert_contains('ui.sketchNew.disabled = viewOnly;', $bar, 'New page disabled in view mode');
 	pg_assert_contains('_sdProtoTidyMark();', $bar, 'Tidy up disabled in view mode (and in the site map)');
 	pg_assert_contains('ui.tidy.disabled = viewOnly || tree;', designer_canvas_bar_fn($js, '_sdProtoTidyMark'), 'Tidy up off while viewing only');
 
@@ -444,7 +444,7 @@ function test_designer_canvas_bar_prototype_menus()
 	pg_assert_contains("el.className = 'dialog dialog-lg pg-dialog-centered sd-chrome-dialog';", $share, 'the dialog wears the chrome');
 	pg_assert_contains("el.setAttribute('data-bs-theme', 'dark');", $share, 'dark, as the studio is');
 	$css = pg_css_bundle_text('assets/css/style_designer.min.css');
-	foreach (array('.dialog.sd-chrome-dialog {', '--bs-bg-body: var(--sd-panel-bg);', '--bs-fg-body: var(--sd-text);', '--bs-btn-input-bg: var(--sd-input-bg);', '--bs-border-color-translucent: var(--sd-panel-border);') as $rule) {
+	foreach (array(':is(.dialog, .sd-theme-drawer).sd-chrome-dialog {', '--bs-bg-body: var(--sd-panel-bg);', '--bs-fg-body: var(--sd-text);', '--bs-btn-input-bg: var(--sd-input-bg);', '--bs-border-color-translucent: var(--sd-panel-border);') as $rule) {
 		pg_assert_contains($rule, $css, 'styled: ' . $rule);
 	}
 }
@@ -461,4 +461,60 @@ function test_designer_canvas_bar_zoom_shown()
 	}
 
 	pg_assert_same(array(100, 110, 70, 42, 78, 100), $res, 'the zoom times the fit scale, rounded; no scale reads as none');
+}
+
+// View mode hides the canvas bar in Design mode only: in the Prototype view
+// it holds the way back to Design, Problems, the zoom, Play and Share.
+function test_designer_canvas_bar_prototype_view_mode_keeps_bar()
+{
+	$css = pg_css_bundle_text('assets/css/style_designer.min.css');
+	pg_assert_contains('body:not(.sd-proto-on) .sd-readonly .sd-bp-bar,', $css, 'the bar hides in view mode outside the Prototype view');
+	pg_assert_true(strpos($css, "\n.sd-readonly .sd-bp-bar,") === false, 'no rule hides the bar in the Prototype view');
+}
+
+// While the links are read, or when they could not be read, the bar's
+// Problems button says nothing: no "No problems" tick, no old list.
+function test_designer_canvas_bar_prototype_problems_while_reading()
+{
+	$state = designer_canvas_bar_fn(str_replace("\r\n", "\n", designer_canvas_bar_source()), '_sdProtoState');
+	pg_assert_contains('_sdProtoProblemsClose(false);', $state, 'an open list closes');
+	pg_assert_contains('ui.problemsBtn.disabled = true;', $state, 'the button waits');
+	pg_assert_contains("ui.problemsTxt.textContent = _sdT('Problems');", $state, 'its word is plain Problems');
+	pg_assert_contains("ui.problemsBtn.classList.remove('sd-proto-problems-broken', 'sd-proto-problems-warn');", $state, 'without a colour');
+}
+
+// Viewing only follows view mode while the Prototype view is open: the
+// strip, Sketch, New page, Tidy up and the one-page card change with it,
+// and the card is not offered for a locked tab either.
+function test_designer_canvas_bar_prototype_view_only_follows_lock()
+{
+	$js = str_replace("\r\n", "\n", designer_canvas_bar_source());
+	pg_assert_contains('if (_sdProto.open) _sdProtoViewOnlyMark();', designer_canvas_bar_fn($js, '_collabSetMode'), 'a change of view mode marks the open view');
+	$mark = designer_canvas_bar_fn($js, '_sdProtoViewOnlyMark');
+	pg_assert_contains("var viewOnly = _collab.mayEdit === false || !!(active && active.access === 'locked');", $mark, 'view mode or a locked tab');
+	pg_assert_contains('ui.oneCard.hidden = !(_sdProto.onePage && !viewOnly && !_sdIsContentLevel() && ui.state.hidden);', $mark, 'the one-page card follows it');
+	pg_assert_contains('_sdProtoTidyMark();', $mark, 'and Tidy up');
+	pg_assert_contains('_sdProtoViewOnlyMark();', designer_canvas_bar_fn($js, '_sdProtoPlayState'), 'Play and Share mark it too');
+	pg_assert_contains('_sdProto.onePage = pages === 1;', designer_canvas_bar_fn($js, '_sdProtoDraw'), 'the drawing keeps whether it holds one page');
+}
+
+// The view-mode strip stands on the studio's own dark ground: on a light
+// panel theme its see-through tint left the light Note and Check again
+// buttons white on pale orange.
+function test_designer_canvas_bar_view_mode_strip_ground()
+{
+	$css = pg_css_bundle_text('assets/css/style_designer.min.css');
+	pg_assert_contains('background: color-mix(in srgb, #f0883e 14%, var(--sd-panel-bg));', $css, 'an opaque ground under the tint');
+}
+
+// On a phone the strip's words take their own line and the buttons wrap
+// under them: in one row the words stood in a column a few letters wide,
+// a quarter of the screen high, and Check again was cut off.
+function test_designer_canvas_bar_view_mode_strip_phone()
+{
+	$js = str_replace("\r\n", "\n", designer_canvas_bar_source());
+	pg_assert_contains("'<span class=\"sd-vm-text\">' +", designer_canvas_bar_fn($js, '_collabSetMode'), 'the words have their own class');
+	$css = pg_css_bundle_text('assets/css/style_designer.min.css');
+	pg_assert_contains('.sd-viewmode-bar .sd-vm-text { flex: 1 1 16rem; min-width: 0; }', $css, 'the words take a line of their own when narrow');
+	pg_assert_contains('.sd-viewmode-bar .sd-vm-actions { margin-left: auto; display: flex; flex-wrap: wrap; gap: .35rem; }', $css, 'the buttons wrap');
 }

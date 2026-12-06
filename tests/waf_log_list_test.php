@@ -35,8 +35,42 @@ function test_waf_log_list_filters()
 	pg_assert_same(200, strlen(pg_waf_log_list_filters(array('search' => str_repeat('a', 300)))['search']), 'the search is cut to 200 characters');
 }
 
+// The search is cut on a character, never inside one, and a byte that is no
+// UTF-8 character is replaced: such a search printed an empty field, broke the
+// list's JSON parameters and was dropped from the condition, which then
+// listed every event of the period.
+function test_waf_log_list_filters_keep_utf8()
+{
+	$search = pg_waf_log_list_filters(array('search' => 'a' . str_repeat('ş', 250)))['search'];
+
+	pg_assert_true(mb_check_encoding($search, 'UTF-8'), 'a cut search stays UTF-8');
+	pg_assert_same(200, mb_strlen($search, 'UTF-8'), '200 characters, not bytes');
+	pg_assert_same('a' . str_repeat('ş', 199), $search);
+
+	$search = pg_waf_log_list_filters(array('search' => "ab\xff\xc5"))['search'];
+	pg_assert_true(mb_check_encoding($search, 'UTF-8'), 'a broken byte is replaced');
+	pg_assert_same(0, strpos($search, 'ab'), 'the valid text stays');
+
+	$condition = pg_waf_log_list_condition(pg_waf_log_list_filters(array('search' => str_repeat('ş', 150))), 1000000);
+	pg_assert_contains('LIKE ?', $condition['sql'], 'a long search still filters the events');
+	pg_assert_true(h(pg_waf_log_list_filters(array('search' => "x\xff"))['search']) !== '', 'the field shows the search');
+}
+
 // The screen's own address with the filters that differ from the defaults, so
 // a Release, Allow or Clear post lands back on the view it was sent from.
+// Every category the firewall writes can be chosen: the ActivityPub inbox's
+// refusals (includes/fn/activitypub_inbox.php) and the database outage line
+// (includes/db_guard.php) were listed only under All categories.
+function test_waf_log_list_categories_cover_written()
+{
+	$categories = pg_waf_log_list_categories();
+
+	foreach (array('sqli', 'xss', 'lfi', 'rce', 'protocol', 'bot', 'tool', 'rate', 'login', 'iplist', 'country', 'ban', 'activitypub', 'system') as $category) {
+		pg_assert_true(isset($categories[$category]), 'the category ' . $category . ' can be chosen');
+		pg_assert_same($category, pg_waf_log_list_filters(array('category' => $category))['category']);
+	}
+}
+
 function test_waf_log_list_url()
 {
 	pg_assert_same('view_waf_log.php', pg_waf_log_list_url(pg_waf_log_list_filters(array())), 'the default view has no query');

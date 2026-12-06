@@ -14,7 +14,8 @@ description: Decisions list, product part 80 (2026-11-20 on): Artifact Canvas gr
 
 ## How is the Workspace writing box laid out on a phone? (owner, 2026-11-20, in the architect's window, channel message 9832)
 - With a picture of the narrow field: "workspace yazma alanı mobilde daralıyor ve gerçekten zorlayıcı oluyor. bunun yerine yazı alanı üstte alt taraf kanal araçları olabilir. (masaüstünde zaten o şekilde.)"
-- It replaces the phone's one row with the tools switch (`workspace/workspace-channel-composer.md`): the field takes the full width, the tools row with Send sits under it. His words of 2026-10-31 stay: the box rides on the keyboard and the messages keep the screen.
+- It replaced the phone's one row with the tools switch (`workspace/workspace-channel-composer.md`): the field takes the full width, the tools row with Send sits under it. His words of 2026-10-31 stay: the box rides on the keyboard and the messages keep the screen.
+- Replaced on 2026-12-04: the phone's tools go under "+" (`decisions-made-workspace-54.md`). This layout is drawn until that is built.
 
 ## Does a product form take a shopper's file? (owner, 2026-11-20, agent channel poll 160, channel message 9994)
 - Asked of a personalised product (photo mug, printed shirt, invitation, logo print), where the file is asked for by e-mail after the order today.

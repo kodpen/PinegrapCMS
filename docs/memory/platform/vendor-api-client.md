@@ -30,7 +30,7 @@ module: vendor_api
 - `pg_vendor_api_problem($answer)`: status 400-599, media type `application/problem+json` (`pg_vendor_api_media_type()`), a JSON object whose `code` is a lower-case name: `array(status, code)`; else null (HTML page, empty body). `title`, `detail`, `Retry-After` are never read.
 
 ## What is the canonical site name?
-- `pg_vendor_api_canonical_site()` runs `site_host.json`'s six steps, `\z` anchored (a final line break is refused): the name, null when refused, false for a non-ASCII name without intl (`idn_to_ascii()` UTS46). `pg_vendor_api_site_local()`: localhost, `.test`, `.local`, 10/8, 172.16/12, 192.168/16, 127/8, for the key field's warning.
+- `pg_vendor_api_canonical_site()` runs `site_host.json`'s six steps, `\z` anchored (a final line break is refused): the name, null when refused, false for a non-ASCII name without intl (`idn_to_ascii()` UTS46). `pg_vendor_api_site_local()`: localhost, `.localhost`, `.test`, `.local`, 0/8, 10/8, 172.16/12, 192.168/16, 127/8, for the key field's warning.
 
 ## Which vectors and tests?
 - sha256 of `tests/fixtures/vendor_api/`: `licence_mapping.json` 82bf0e49…, `site_host.json` c6f8e9ca…, `update_steps.json` 4116b706…; `vendor_api_test.php` pins them in full.

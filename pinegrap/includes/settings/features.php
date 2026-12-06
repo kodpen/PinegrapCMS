@@ -183,7 +183,9 @@ $features_parts['badge'] = array('html' => '
     if ($image_settings_ready) {
 
         $image_product_optimize_checked = ($image_settings['product_optimize'] == 1) ? ' checked="checked"' : '';
-        $image_formats_offered = array();
+        // Read whether or not the delivery columns exist: before them the
+        // defaults offer both formats, and the row's line says so.
+        $image_formats_offered = pg_features_fold_images_offered($image_settings['derivative_formats'], $image_formats_written);
 
         // Which library will actually do the work. Worth printing: the two
         // produce different file sizes from the same settings, and on a host
@@ -228,10 +230,6 @@ $features_parts['badge'] = array('html' => '
             foreach ($image_format_rows as $image_format => $image_format_row) {
 
                 $image_format_checked = (($image_settings['derivative_formats'] & $image_format_row['bit']) === $image_format_row['bit']) ? ' checked="checked"' : '';
-
-                if (($image_format_checked !== '') && !empty($image_formats_written[$image_format])) {
-                    $image_formats_offered[] = $image_format_row['name'];
-                }
 
                 $image_format_note = empty($image_formats_written[$image_format])
                     ? '<div class="form-text fg-emphasis-warning">' . lang(array('string' => 'This server cannot write {var:1}, so it is not offered while that stays so.', 'vars' => array($image_format_row['name']))) . '</div>'
@@ -575,11 +573,18 @@ if (function_exists('pg_site_push_ready') && pg_site_push_ready()) {
 // the change is also asked in is offered while the Workspace is on.
 if ($features_content_approval_shown) {
     $content_approval_channel = '';
+    // Whether the stored channel is one the list offers: one archived or
+    // deleted since is drawn as None and never asked in.
+    $content_approval_channel_listed = false;
 
     if (defined('WORKSPACE_ENABLED') && WORKSPACE_ENABLED && pg_schema_has('ws_channels')) {
         $content_approval_options = '<option value="0">' . h(lang('None')) . '</option>';
 
         foreach ((array) db_items("SELECT id, name FROM ws_channels WHERE kind IN ('public', 'private') AND archived_at = 0 ORDER BY name") as $content_approval_row) {
+            if ((int) $content_approval_row['id'] === $content_approval['channel_id']) {
+                $content_approval_channel_listed = true;
+            }
+
             $content_approval_options .= '<option value="' . (int) $content_approval_row['id'] . '"'
                 . (((int) $content_approval_row['id'] === $content_approval['channel_id']) ? ' selected="selected"' : '') . '>'
                 . h($content_approval_row['name']) . '</option>';
@@ -608,7 +613,7 @@ if ($features_content_approval_shown) {
                                     </div>
                                 </div>
                             </div>
-                        </div>') + pg_features_fold_content_approval($content_approval['on'], ($content_approval_channel !== '') && ($content_approval['channel_id'] > 0));
+                        </div>') + pg_features_fold_content_approval($content_approval['on'], $content_approval_channel_listed);
 }
 
 // How long the published revisions of visual-designer pages and the

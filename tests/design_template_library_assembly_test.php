@@ -4,9 +4,10 @@
  *
  * Tests for the assembled Public Library design template
  * (includes/design_templates/pinegrap-library.php): it is offered as a
- * template that opens without the shop and has no catalog, carries every
- * part's pages in order and each widget once, only the address book needs
- * the shop, every placed widget, shared part and page placeholder names
+ * template that opens without the shop and whose catalog holds only the
+ * Friends of the Library, carries every part's pages in order and each
+ * widget once, only the address book and the Friends' shop pages need the
+ * shop, every placed widget, shared part and page placeholder names
  * something the template defines, the contact page's parts are search
  * sections, the plb- classes equal their rules, the comment threads run on
  * the Comments widget with the reply e-mail's card, the sample titles,
@@ -55,8 +56,9 @@ function test_library_assembly_template_offered()
 	pg_assert_same('bi-book', $tpl['icon']);
 	pg_assert_same(103, $tpl['order']);
 	pg_assert_true(!isset($tpl['requires']), 'the template opens without the shop');
-	pg_assert_true(!isset($tpl['catalog']), 'no catalog: the library takes no payment online');
-	pg_assert_same(4, count($tpl['highlights']));
+	pg_assert_same(array('friends'), array_keys($tpl['catalog']['groups']), 'the catalog holds only the Friends of the Library');
+	pg_assert_same(array('forms', 'calendars', 'maps', 'commerce'), $tpl['features']);
+	pg_assert_same(5, count($tpl['highlights']));
 	pg_assert_same(array('root', 'public', 'registration', 'private'), array_keys($tpl['folders']));
 	pg_assert_same('elegant', $tpl['look']);
 	pg_assert_same('forest', $tpl['palette'], 'the palette the e-mails\' green is made for');
@@ -91,9 +93,10 @@ function test_library_assembly_template_pages_and_widgets()
 	pg_assert_same(count($keys), count(array_unique($keys)), 'page keys are unique');
 	pg_assert_same($widget_count, count($tpl['widgets']), 'every widget once');
 	pg_assert_same(array('account_bar', 'notice', 'header', 'footer', 'staff_bar', 'join_band', 'email_header', 'email_footer'), array_keys($tpl['shared']));
-	// Only the address book needs the shop.
+	// Only the address book and the Friends' shop pages need the shop.
+	$shop = array('address_book', 'friends', 'product', 'cart', 'checkout', 'order', 'email_order');
 	foreach ($tpl['pages'] as $p) {
-		pg_assert_same($p['key'] === 'address_book', isset($p['requires']), $p['key'] . ': needs the shop only if it is the address book');
+		pg_assert_same(in_array($p['key'], $shop, true), isset($p['requires']), $p['key'] . ': needs the shop only if it is a shop page');
 	}
 
 	// Every placed widget and shared part is defined, every page and tab

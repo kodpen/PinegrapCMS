@@ -104,6 +104,21 @@ function erp_export_profile($id)
 }
 
 /**
+ * Whether a user may run a profile: a receipts file lists every collection
+ * and payment with its till, which is the cash right's (manage_erp_cash), as
+ * on the till and receipt screens. Without it the ERP right alone wrote the
+ * whole cash book into a file.
+ *
+ * @param array $profile
+ * @param bool  $can_cash  the cash right (erp_can_open_receipt())
+ * @return bool
+ */
+function erp_export_profile_allowed($profile, $can_cash)
+{
+    return ((string) ($profile['entity'] ?? '') !== 'receipts') || (bool) $can_cash;
+}
+
+/**
  * The column headings a profile writes.
  *
  * For a Paraşüt profile these are the headings of its sheet, written in the
@@ -536,7 +551,7 @@ function erp_export_rows_csv_invoices($invoices, $profile)
                 pg_csv_formula_guard($header['tax_office']),
                 pg_csv_formula_guard($header['country']),
                 erp_export_currency($i['currency'], $profile),
-                erp_export_rate($i['exchange_rate'], $profile, 6),
+                erp_export_rate($i['exchange_rate'], $profile, ERP_RATE_DECIMALS),
                 (string) (int) $line['line_no'],
                 pg_csv_formula_guard($line['description']),
                 erp_export_rate($line['quantity'], $profile, 4),
@@ -620,7 +635,7 @@ function erp_export_rows_csv_receipts($receipts, $profile)
             erp_export_payment_method_label($r['payment_method']),
             erp_export_amount($sign * (int) $r['amount'], $profile),
             erp_export_currency($r['currency'], $profile),
-            erp_export_rate($r['exchange_rate'], $profile, 6),
+            erp_export_rate($r['exchange_rate'], $profile, ERP_RATE_DECIMALS),
             erp_export_amount($sign * (int) $r['amount_base'], $profile),
             pg_csv_formula_guard($r['description']),
             (string) (int) $r['id'],
@@ -738,7 +753,7 @@ function erp_export_rows_parasut_invoices($invoices, $profile)
             $name,
             erp_export_date($i['issue_date'], $profile),
             erp_export_currency($currency, $profile),
-            $foreign ? erp_export_rate($i['exchange_rate'], $profile, 6) : '',
+            $foreign ? erp_export_rate($i['exchange_rate'], $profile, ERP_RATE_DECIMALS) : '',
             erp_export_date($i['due_date'], $profile),
             ($foreign && ((int) $i['settled_base'] > 0)) ? erp_export_amount($i['settled_base'], $profile) : '',
             $kind,
@@ -775,6 +790,27 @@ function erp_export_rows_parasut_invoices($invoices, $profile)
     }
 
     return $rows;
+}
+
+/**
+ * What the screen says when a run reached ERP_EXPORT_MAX_ROWS: the records
+ * past the limit are not in the file. Without it a large book came out cut
+ * at 20,000 records with nothing said, and a run without "only records not
+ * yet exported" never reached the rest.
+ *
+ * @param int $count  records the run fetched
+ * @return string  the warning, or '' below the limit
+ */
+function erp_export_limit_warning($count)
+{
+    if ((int) $count < (int) ERP_EXPORT_MAX_ROWS) {
+        return '';
+    }
+
+    return lang(array(
+        'string' => 'The file holds the first {var:1} records only. Record this run and export again with "Only records not yet exported in this format", or choose a shorter date range, to get the rest.',
+        'vars' => pg_format_number((int) ERP_EXPORT_MAX_ROWS, 0),
+    ));
 }
 
 /**
@@ -822,6 +858,10 @@ function erp_export_build($profile, $filters)
     // is told the codes may need a hand on the other side.
     if (($profile['group'] === 'parasut') && !isset($profile['currency_map'][erp_base_currency()])) {
         $warnings[] = lang(array('string' => 'The base currency {var:1} is not one this template lists; check the currency column after uploading.', 'vars' => erp_base_currency()));
+    }
+
+    if (($limit_warning = erp_export_limit_warning(count($records))) !== '') {
+        $warnings[] = $limit_warning;
     }
 
     if ($returns_skipped > 0) {

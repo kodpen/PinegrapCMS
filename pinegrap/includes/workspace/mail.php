@@ -1433,9 +1433,17 @@ function ws_mail_card_html($row, $item)
         ? '<span class="badge theme-info"><i class="bi bi-envelope me-1" aria-hidden="true"></i>' . h(lang('E-mail')) . '</span>'
         : '<span class="badge theme-warning"><i class="bi bi-envelope-exclamation me-1" aria-hidden="true"></i>' . h(lang('Sender not verified')) . '</span>')));
 
-    // An answer names whom it went to; a mail, who sent it.
-    $html = '<div class="ws-mail-card">'
-        . '<div class="ws-mail-card-head small fg-secondary mb-1">' . $badge . ' <span class="ms-1">'
+    // The conversation's card: the subject in bold first, then the head
+    // (the kind chip, which the channel's script moves after the message's
+    // time, the address muted, the status), then the text. An answer names
+    // whom it went to; a mail, who sent it.
+    $html = '<div class="ws-mail-card' . ($card ? ' ws-mail-card-conversation' : '') . '">';
+
+    if ($card && ((string) $item['subject'] !== '')) {
+        $html .= '<div class="ws-mail-card-subject fw-semibold mb-1">' . h((string) $item['subject']) . '</div>';
+    }
+
+    $html .= '<div class="ws-mail-card-head small fg-secondary mb-1"><span class="ws-mail-card-kind">' . $badge . '</span> <span class="ws-mail-card-from">'
         . h($out ? lang(array('string' => 'To {var:1}', 'vars' => (string) $item['to_list'])) : (string) $item['from_email']) . '</span>'
         . (($card && ($item['support'] ?? true) && function_exists('ws_mail_status_html'))
             ? ws_mail_status_html($conversation, ((int) ($conversation['assignee_id'] ?? 0) > 0) ? ws_person_name((int) $conversation['assignee_id']) : '',
@@ -1443,12 +1451,11 @@ function ws_mail_card_html($row, $item)
             : '')
         . '</div>';
 
-    if ($card && ((string) $item['subject'] !== '')) {
-        $html .= '<div class="fw-semibold mb-1">' . h((string) $item['subject']) . '</div>';
-    }
-
-    // A customer's mail shows its first lines; the team's own answer stays whole.
-    $html .= '<div>' . nl2br(h($out ? (string) $row['body'] : ws_mail_card_excerpt((string) $row['body'])), false) . '</div>';
+    // A customer's mail shows its first lines, on the conversation's card
+    // two of them (the whole mail is read behind Open e-mail); the team's
+    // own answer stays whole.
+    $html .= '<div class="ws-mail-card-text' . (($card && !$out) ? ' ws-mail-card-clamp' : '') . '">'
+        . nl2br(h($out ? (string) $row['body'] : ws_mail_card_excerpt((string) $row['body'])), false) . '</div>';
 
     // An invitation's card; the script puts each reader's buttons in it
     // (message field mail_invite_tools, personal_plan_mail.php).

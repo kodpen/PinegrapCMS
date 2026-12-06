@@ -7,6 +7,15 @@ description: What a delivery note's save checks and fills (named invoice, empty 
 - `erp_waybill_create()` asks `erp_waybill_invoice_refusal($invoice, $account_id, erp_waybills_for_invoice())` for a named `invoice_id` before a number is taken: a sales invoice (`doc_type` invoice, `direction` sales), of the note's account (an invoice with account 0 is not judged), with no uncancelled note yet. A cancelled or missing invoice is still left unlinked without a refusal.
 - Before PR #5708 (#5688) only the form's GET checked this: a changed account tied A's note to B's invoice and wrote B's shipment date; two tabs wrote two notes for one invoice.
 
+## Which orders get a note?
+- Only a finished sale: `erp_waybill_order_refusal($status)` passes `erp_order_billable_statuses()` (complete, exported) and refuses a cancelled order or a cart, asked by `erp_waybill_data_from_order()` and again by `erp_waybill_create()` before a number is taken. Before, only the order screen's documents card refused; the form's `?order_id=`, the API and a stale form numbered a note that could never be invoiced.
+
+## How are Turkish carrier and driver numbers checked?
+- `erp_waybill_id_digits($raw, $lengths)` drops every non-digit and counts what is left: carrier 10 or 11 digits, driver 11. Before, the digits were cut to eleven first, so twelve passed.
+
+## When is a note refused a cancel?
+- `erp_waybill_cancel_refusal()`, on the screen and in the API: an issued invoice is reversed instead; a draft invoice is deleted first, which unlinks the note. Before, a drafted note was told to cancel an invoice never issued.
+
 ## What fills an empty recipient?
 - `erp_waybill_ship_to_default()` → pure `erp_waybill_ship_to_fill($data, $account, $default_country)`: an empty title becomes the account's. Street, district, city and state come from the account only when none of the four was typed; the country only when the box is empty or still the form's default (`erp_default_country_code()`, the select is prefilled with it).
 - Before (#5689) a typed city/state/country under an empty street was replaced silently.

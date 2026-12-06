@@ -597,11 +597,7 @@ function api_device_authenticate($token) {
 	// device ceiling.
 	if ($oauth) {
 
-		$narrowed = pg_oauth_stored_access_scopes(isset($row['access_scopes']) ? $row['access_scopes'] : null);
-
-		$scopes = pg_oauth_access_scopes(
-			pg_oauth_effective_scopes($app, $owner, json_decode((string)$row['scopes'], true)),
-			is_array($narrowed) ? api_scopes_expand($narrowed) : null);
+		$scopes = pg_oauth_connection_scopes($app, $owner, $row);
 
 	} else {
 

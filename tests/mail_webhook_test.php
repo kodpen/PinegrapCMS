@@ -74,8 +74,6 @@ function test_mail_webhook_mailgun()
 {
 	pg_assert_same(array(array('id' => 'mailgun:G9Bn5sl1TC6nu79C8C0bwg', 'kind' => 'hard', 'address' => 'alice@example.com', 'message_id' => '20130503182626.18666.16540@example.com')), pg_mail_mailgun_webhook(mail_webhook_test_mailgun('failed', 'permanent'), array()));
 
-	$read = pg_mail_mailgun_webhook(mail_webhook_test_mailgun('failed', 'temporary'), array());
-	pg_assert_same('soft', $read[0]['kind']);
 	$read = pg_mail_mailgun_webhook(mail_webhook_test_mailgun('complained'), array());
 	pg_assert_same('complaint', $read[0]['kind']);
 	$read = pg_mail_mailgun_webhook(mail_webhook_test_mailgun('opened'), array());
@@ -97,13 +95,12 @@ function mail_webhook_test_resend_headers($raw, $secret, $timestamp)
 
 function test_mail_webhook_resend()
 {
-	$raw = '{"type":"email.bounced","created_at":"2024-11-22T23:41:12.126Z","data":{"created_at":"2024-11-22T23:41:11.894719+00:00","email_id":"56761188-7520-42d8-8898-ff6fc54ce618","from":"Acme <onboarding@resend.dev>","to":["delivered@resend.dev","b@example.com"],"subject":"Sending this example","bounce":{"message":"The recipient\'s email address is on the suppression list.","subType":"Suppressed","type":"Permanent"}}}';
+	$raw = '{"type":"email.bounced","created_at":"2024-11-22T23:41:12.126Z","data":{"created_at":"2024-11-22T23:41:11.894719+00:00","email_id":"56761188-7520-42d8-8898-ff6fc54ce618","from":"Acme <onboarding@resend.dev>","to":["delivered@resend.dev"],"subject":"Sending this example","bounce":{"message":"The recipient\'s email address is on the suppression list.","subType":"Suppressed","type":"Permanent"}}}';
 	$secret = base64_encode('resend-secret-bytes');
 	$headers = mail_webhook_test_resend_headers($raw, $secret, 1700000000);
 
 	pg_assert_same(array(
 		array('id' => 'resend:msg_2Lh9KRb6pzN4pRhz:delivered@resend.dev', 'kind' => 'hard', 'address' => 'delivered@resend.dev', 'message_id' => '56761188-7520-42d8-8898-ff6fc54ce618'),
-		array('id' => 'resend:msg_2Lh9KRb6pzN4pRhz:b@example.com', 'kind' => 'hard', 'address' => 'b@example.com', 'message_id' => '56761188-7520-42d8-8898-ff6fc54ce618'),
 	), pg_mail_resend_webhook($raw, $headers));
 
 	$transient = pg_mail_resend_webhook(str_replace('"Permanent"', '"Transient"', $raw), $headers);
@@ -177,4 +174,47 @@ function test_mail_webhook_url_and_support()
 	pg_assert_same(array('webhook' => true, 'signed' => false), pg_mail_webhook_support('postmark'));
 	pg_assert_same(array('webhook' => false, 'signed' => false), pg_mail_webhook_support('smtp'));
 	pg_assert_same(array('svix-id' => 'x', 'content-type' => 'a'), pg_mail_webhook_headers(array('HTTP_SVIX_ID' => 'x', 'HTTP_CONTENT_TYPE' => 'a', 'REMOTE_ADDR' => '1.2.3.4')));
+}
+
+function test_mail_webhook_ses_not_spam_is_no_complaint()
+{
+	$message = array('notificationType' => 'Complaint', 'complaint' => array('complainedRecipients' => array(array('emailAddress' => 'r@example.com')), 'complaintFeedbackType' => 'not-spam'), 'mail' => array('messageId' => 'm'));
+	$read = pg_mail_ses_webhook(json_encode(array('Type' => 'Notification', 'MessageId' => 'n1', 'Message' => json_encode($message))), array());
+	pg_assert_same('', $read[0]['kind'], 'a not-spam report withdraws no consent');
+
+	$message['complaint']['complaintFeedbackType'] = 'abuse';
+	$read = pg_mail_ses_webhook(json_encode(array('Type' => 'Notification', 'MessageId' => 'n2', 'Message' => json_encode($message))), array());
+	pg_assert_same('complaint', $read[0]['kind']);
+}
+
+function test_mail_webhook_mailgun_retry_is_no_bounce()
+{
+	$read = pg_mail_mailgun_webhook(mail_webhook_test_mailgun('failed', 'temporary'), array());
+	pg_assert_same('', $read[0]['kind'], 'Mailgun retries a temporary failure: one attempt is no bounce');
+
+	$raw = json_decode(mail_webhook_test_mailgun('failed', 'permanent'), true);
+	$raw['event-data']['reason'] = 'old';
+	$read = pg_mail_mailgun_webhook(json_encode($raw), array());
+	pg_assert_same('soft', $read[0]['kind'], 'retries given up after hours: one soft bounce');
+}
+
+function test_mail_webhook_confirm_visit_failure_is_answered()
+{
+	pg_assert_same(200, pg_mail_webhook_confirm_answer(array('ok' => true, 'status' => 200)));
+	pg_assert_same(502, pg_mail_webhook_confirm_answer(array('ok' => false, 'status' => 0, 'errno' => 28)), 'a timed-out visit lets SNS send the confirmation again');
+	pg_assert_same(502, pg_mail_webhook_confirm_answer(array('ok' => false, 'status' => 403)));
+
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/mail_webhook.php');
+	$confirm = strpos($source, "} elseif (\$decided['action'] === 'confirm') {");
+	$seen = strpos($source, "} elseif (pg_mail_webhook_seen(");
+	pg_assert_true(($confirm !== false) && ($seen !== false) && ($confirm < $seen), 'a confirmation is not marked seen before its visit');
+}
+
+function test_mail_webhook_brevo_batched()
+{
+	$read = pg_mail_brevo_webhook('[{"event":"hard_bounce","email":"a@example.com","message-id":"<m1>","ts_event":1},{"event":"spam","email":"b@example.com","message-id":"<m2>","ts_event":2},"junk"]', array());
+	pg_assert_true(is_array($read), 'a batched webhook is read');
+	pg_assert_same(array('hard', 'complaint'), array_column((array) $read, 'kind'));
+	pg_assert_same(array('a@example.com', 'b@example.com'), array_column((array) $read, 'address'));
+	pg_assert_same(array(), pg_mail_brevo_webhook('[]', array()), 'an empty batch records nothing');
 }

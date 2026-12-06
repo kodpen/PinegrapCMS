@@ -178,7 +178,7 @@ function test_look_examples_phone_pane()
 	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/design_examples.php');
 
 	preg_match_all('/<h3 class="pg-title-status" id="pg_look_phone_([^"]+)"/', $pane, $drawn);
-	pg_assert_same(array('pattern-settings', 'pattern-form', 'pattern-doc-head', 'pattern-choice', 'pattern-stepline'), $drawn[1], 'the phone pane draws the marked patterns, in their order');
+	pg_assert_same(array('round', 'pattern-settings', 'pattern-form', 'pattern-doc-head', 'pattern-choice', 'pattern-stepline'), $drawn[1], 'the phone pane draws the marked parts and patterns, in their order');
 	preg_match_all('/\sid="([^"]+)"/', $pane, $ids);
 	pg_assert_same(count($ids[1]), count(array_unique($ids[1])), 'no id twice in the phone pane');
 	pg_assert_contains('<iframe class="pg-look-phone-frame" src="design_examples.php?phone=1" width="390"', pg_look_examples_phone_frame(), 'the frame is a phone\'s width');
@@ -359,6 +359,24 @@ function test_look_examples_flow_box()
 	pg_assert_contains('id="dark-flow-arrow"', $html, 'the arrowhead is the pane\'s own');
 }
 
+// The assistant's work card: drawn by the channel's own function, three
+// states, the decisions only on the waiting one.
+function test_look_examples_assist_card()
+{
+	$html = array_column(pg_look_examples_patterns('light'), 'html', 'id')['pattern-assist-card'];
+
+	pg_assert_same(3, substr_count($html, 'class="pg-card-inner ws-assist-card ws-assist-'), 'three cards');
+	pg_assert_contains('ws-assist-working', $html);
+	pg_assert_contains('ws-assist-waiting', $html);
+	pg_assert_contains('ws-assist-done', $html);
+	pg_assert_same(1, substr_count($html, 'class="progress ws-assist-progress"'), 'the bar while it works');
+	pg_assert_same(2, substr_count($html, 'data-ws-assist="apply"'), 'a yes for each waiting proposal');
+	pg_assert_same(1, substr_count($html, 'data-ws-assist="apply-all"'), 'Approve all once');
+	pg_assert_same(1, substr_count($html, 'class="ws-assist-question"'), 'the question');
+	pg_assert_same(1, substr_count($html, 'data-ws-assist="stop"'), 'Stop while it works');
+	pg_assert_same(0, substr_count($html, ' id="'), 'no ids, so both panes draw it');
+}
+
 // The confirm History takes back: blue tile, filled button, the History
 // note, no danger button.
 function test_look_examples_confirm_undone_by_history()
@@ -369,4 +387,82 @@ function test_look_examples_confirm_undone_by_history()
 	pg_assert_contains('pg-button pg-button-fill', $html, 'a filled button');
 	pg_assert_contains(h(lang('History keeps the page as it is now.')), $html, 'the History note');
 	pg_assert_false(strpos($html, 'pg-button-danger') !== false, 'no danger button');
+}
+
+// The assistant's job record: drawn as the run view draws it, a finished
+// job with its figures and a line of each tone, and a job that never
+// started with its reason in place of the log.
+function test_look_examples_assist_record()
+{
+	$html = array_column(pg_look_examples_patterns('light'), 'html', 'id')['pattern-assist-record'];
+
+	pg_assert_same(2, substr_count($html, '<section class="pg-card-inner wsf-assist-record"'), 'two records');
+	pg_assert_same(12, substr_count($html, 'class="pg-figure-grid-cell"'), 'six figures each');
+	pg_assert_same(1, substr_count($html, 'class="wsf-assist-log"'), 'one log');
+	pg_assert_contains('wsf-assist-line pg-tone-rose wsf-assist-refused', $html);
+	pg_assert_contains('wsf-assist-line pg-tone-violet wsf-assist-question', $html);
+	pg_assert_contains('wsf-assist-line pg-tone-amber wsf-assist-proposed', $html);
+	pg_assert_contains('wsf-assist-line pg-tone-teal wsf-assist-decided', $html);
+	pg_assert_same(1, substr_count($html, 'class="pg-text-2 wsf-assist-record-empty"'), 'the job that never started');
+	pg_assert_same(1, substr_count($html, h(lang('Open the work card'))), 'the card\'s link on the first');
+	pg_assert_same(0, substr_count($html, ' id="'), 'no ids, so both panes draw it');
+
+	// The same parts as the canvas draws, in the same order.
+	$script = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
+
+	foreach (array('wsf-assist-record-head', 'wsf-assist-record-kicker', 'wsf-assist-figures', 'wsf-assist-log', 'wsf-assist-line-time', 'wsf-assist-line-tile', 'wsf-assist-line-tokens', 'wsf-assist-record-empty', 'wsf-assist-record-foot') as $class) {
+		pg_assert_contains($class, $script, $class);
+	}
+}
+
+function test_look_examples_rounder_parts()
+{
+	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
+	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+	$section = pg_look_examples_round_section('light');
+
+	pg_assert_same('round', $section['id'], 'the rounder parts are a part of the screen');
+	pg_assert_true(!empty($section['phone']), 'drawn in the phone pane too');
+	pg_assert_contains('<div class="pg-round ', $section['html'], 'inside the scope that rounds them');
+
+	// The measures of board R0, each a token on :root.
+	$measures = array(
+		'--pg-radius-round' => '999px', '--pg-radius-bubble' => '16px', '--pg-radius-chip' => '14px',
+		'--pg-radius-task-card' => '16px', '--pg-radius-column' => '20px', '--pg-radius-menu' => '16px',
+		'--pg-radius-dialog' => '20px', '--pg-radius-bottom-sheet' => '26px',
+		'--pg-icon-button-round' => '30px', '--pg-icon-button-touch' => '40px',
+	);
+
+	foreach ($measures as $token => $value) {
+		pg_assert_contains($token . ': ' . $value . ';', $src, $token . ' is ' . $value);
+	}
+
+	// The scope turns the control corners into pills and the icon button
+	// into a 30 px circle, 40 px under 576 px; the recipes read the tokens.
+	preg_match('/\n\.pg-round \{([^}]*)\}/', $src, $scope);
+	pg_assert_true(!empty($scope), 'the .pg-round scope');
+
+	foreach (array('button', 'button-sm', 'icon-button', 'icon-button-sm', 'seg', 'seg-item', 'field-sm') as $name) {
+		pg_assert_contains('--pg-radius-' . $name . ': var(--pg-radius-round);', $scope[1], $name . ' is a pill in the scope');
+	}
+
+	pg_assert_contains('--pg-icon-button-size: var(--pg-icon-button-round);', $scope[1], '30 px icon buttons');
+	pg_assert_true(preg_match('/@media \(max-width: 575\.98px\) \{\s*\.pg-round \{\s*--pg-icon-button-size: var\(--pg-icon-button-touch\);/', $src) === 1, '40 px on a phone');
+
+	foreach (array('.pg-button {' => 'button', '.pg-button-sm {' => 'button-sm', '.pg-icon-button {' => 'icon-button', '.pg-icon-button-sm {' => 'icon-button-sm', '.pg-seg {' => 'seg', '.pg-seg-item {' => 'seg-item', '.pg-input-sm {' => 'field-sm', '.pg-input {' => 'field') as $rule => $token) {
+		$at = strpos($src, "\n" . $rule . "\n");
+		pg_assert_true($at !== false, $rule . ' is a recipe');
+		$body = substr($src, $at, strpos($src, '}', $at) - $at);
+		pg_assert_contains('border-radius: var(--pg-radius-' . $token . ');', $body, $rule . ' reads its corner token');
+	}
+
+	pg_assert_contains('.pg-round', $css, 'the scope is in the built stylesheet');
+	pg_assert_contains('class="pg-seg-badge"', $section['html'], 'a tab\'s count as a round badge');
+	pg_assert_contains('aria-pressed="true" title="', $section['html'], 'a pressed icon button with its name as title');
+
+	// The filled icon button (a list bar's "new" under 576 px) keeps the
+	// fill on hover; a menu in the scope takes the menu corner.
+	pg_assert_contains('class="pg-icon-button pg-icon-button-fill" title="New table"', $section['html'], 'the round filled "new" is shown');
+	pg_assert_true(preg_match('/\n\.pg-icon-button\.pg-icon-button-fill,\n\.pg-icon-button\.pg-icon-button-fill:hover \{\n  color: var\(--pg-on-accent-fill\);/', $src) === 1, 'the fill recipe, hover included');
+	pg_assert_contains(".pg-round .menu {\n  --bs-menu-border-radius: var(--pg-radius-menu);", $src, 'a menu in the scope has the menu corner');
 }

@@ -196,7 +196,7 @@ $productions = array(
         'credits' => lang('Written by Elif Tan, directed by Kerem Aksoy'),
         'summary' => lang('On a storm-bound island a keeper and his daughter wait for a ship that never comes. A new play about the people we keep the light on for.'),
         'cast' => array(lang('Can Yıldız as the Keeper'), lang('Ada Kaya as his daughter'), lang('Mert Uçar as the Stranger'), lang('Live music by the Harbour Trio')),
-        'featured' => true),
+        'minutes' => 140, 'interval' => 70, 'featured' => true),
     'honey' => array('title' => lang('Salt and Honey'), 'genre' => 'musical', 'status' => 'now', 'stage' => 'main',
         'run' => lang('All summer long'), 'length' => lang('2 hours 40 minutes, with one interval'), 'age' => lang('Ages 8 and over'),
         'credits' => lang('Music and words by Defne Ay, directed by Laura Grant'),
@@ -227,6 +227,29 @@ $productions = array(
         'summary' => lang('A gardener grows trees of glass for a king who cannot bear anything that breaks. Sung in Italian with surtitles.'),
         'cast' => array(lang('A cast of nine singers'), lang('An orchestra of forty'), lang('Surtitles in two languages'), lang('Seen by over 12,000 people')),
         'featured' => false),
+);
+
+// The company of the production on stage now (the home page's cast and
+// creatives): who plays whom, who made it, and the director's note. The
+// Productions form keeps its cast as lines of words; this programme page
+// is page content the theatre edits by hand.
+$company = array(
+    'production' => 'lighthouse',
+    'cast'       => array(
+        array(lang('The Keeper'), lang('Can Yıldız')),
+        array(lang('His Daughter'), lang('Ada Kaya')),
+        array(lang('The Stranger'), lang('Mert Uçar')),
+        array(lang('Live Music'), lang('The Harbour Trio')),
+    ),
+    'creatives'  => array(
+        array(lang('Writer'), lang('Elif Tan')),
+        array(lang('Directed by'), lang('Kerem Aksoy')),
+        array(lang('Designer'), lang('Nehir Su')),
+        array(lang('Lighting'), lang('Ozan Kılıç')),
+        array(lang('Sound'), lang('Arda Bulut')),
+    ),
+    'note'       => lang('We made this play for everyone who has waited up for someone. Keep a light on for them tonight.'),
+    'note_by'    => 0,
 );
 
 // The access performances: the Access field's answers and the list's
@@ -364,15 +387,25 @@ $workshops = array(
         'summary' => lang('Stage managers, designers and technicians show what they do and how they got there.')),
 );
 
-// The spaces for hire (the hire page and the hire enquiry's Space list).
+// The spaces for hire (the hire page and the hire enquiry's Space list):
+// how many it holds, its floor area, how it is set out and what comes in
+// it, as the Spaces to Hire block shows a room.
 $spaces = array(
     'main'     => array('icon' => 'bi-easel2', 'title' => lang('The Main House'), 'capacity' => lang('Up to 650 seated'),
+        'area' => sprintf(lang('%s m²'), '900'), 'layout' => lang('Raked seating on three levels'),
+        'amenities' => array(lang('Full stage lighting'), lang('Sound and projection'), lang('Dressing rooms')),
         'summary' => lang('A full stage with lighting, sound and crew, for conferences, concerts and award evenings.')),
     'studio'   => array('icon' => 'bi-bounding-box', 'title' => lang('The Studio'), 'capacity' => lang('Up to 120 seated'),
+        'area' => sprintf(lang('%s m²'), '220'), 'layout' => lang('Seats that move'),
+        'amenities' => array(lang('Black box'), lang('Lighting rig'), lang('Step-free access')),
         'summary' => lang('A black box with seats that move, for launches, talks and smaller shows.')),
     'rehearsal' => array('icon' => 'bi-person-workspace', 'title' => lang('The Rehearsal Room'), 'capacity' => lang('Up to 40 people'),
+        'area' => sprintf(lang('%s m²'), '140'), 'layout' => lang('Open floor'),
+        'amenities' => array(lang('Sprung floor'), lang('Daylight'), lang('Piano')),
         'summary' => lang('A bright, sprung-floor room for workshops, meetings, auditions and classes.')),
     'foyer'    => array('icon' => 'bi-cup-straw', 'title' => lang('The Foyer Bar'), 'capacity' => lang('Up to 200 standing'),
+        'area' => sprintf(lang('%s m²'), '300'), 'layout' => lang('Standing reception'),
+        'amenities' => array(lang('Bar counter'), lang('Sound system'), lang('Cloakroom')),
         'summary' => lang('A drinks reception, a party or a networking evening, with the bar team on hand.')),
 );
 
@@ -708,8 +741,11 @@ $header = function () use ($el, $link, $icon, $span, $attr) {
 // The footer, on a dark band: the theatre in a sentence, how to reach it
 // and its profiles, the season by state, the productions by genre, the
 // audience's pages and the theatre's pages; at the bottom the year, the
-// site's name and the theatre's standing.
+// site's name and the theatre's standing. The shop's tickets, gift cards
+// and gifts are linked only while the shop is on when the template opens,
+// so a site without the shop has no dead link.
 $footer = function () use ($el, $para, $link, $icon, $span, $heading, $theatre, $production_statuses, $genre_titles, $query, $attr) {
+    $shop_on = defined('ECOMMERCE') && ECOMMERCE;
     $plain = 'link-body-emphasis text-decoration-none';
     $list = function ($links) use ($el) {
         $items = array();
@@ -758,27 +794,35 @@ $footer = function () use ($el, $para, $link, $icon, $span, $heading, $theatre, 
                 )),
                 $el('div', 'col-6 col-md-3 col-lg-2', lang('Audience Links'), array(
                     $heading('h2', lang('Your Visit'), 'h6 text-uppercase small fw-bold mb-3'),
-                    $list(array(
+                    $list(array_merge(array(
                         $link(lang('What\'s On'), '{{page:whats_on}}', $plain),
+                        $link(lang('Theatre Calendar'), '{{page:calendar}}', $plain),
+                    ), $shop_on ? array(
+                        $link(lang('Tickets'), '{{page:tickets}}', $plain),
+                        $link(lang('Gift Cards'), '{{page:tickets}}#th-gift-cards', $plain),
+                    ) : array(), array(
                         $link(lang('Plan Your Visit'), '{{page:visit}}', $plain),
                         $link(lang('Access Performances'), '{{page:visit}}#th-access', $plain),
                         $link(lang('Learning'), '{{page:learning}}', $plain),
                         $link(lang('Book a School Workshop'), '{{page:school_group}}', $plain),
                         $link(lang('FAQ'), '{{page:faq}}', $plain),
-                    )),
+                    ))),
                 )),
                 $el('div', 'col-6 col-md-3 col-lg-2', lang('Footer Links'), array(
                     $heading('h2', lang('The Theatre'), 'h6 text-uppercase small fw-bold mb-3'),
-                    $list(array(
+                    $list(array_merge(array(
                         $link(lang('About Us'), '{{page:about}}', $plain),
                         $link(lang('Support Us'), '{{page:support}}', $plain),
+                    ), $shop_on ? array(
+                        $link(lang('Make a Gift'), '{{page:friends}}#th-gifts', $plain),
+                    ) : array(), array(
                         $link(lang('Hire a Space'), '{{page:hire}}', $plain),
                         $link(lang('News'), '{{page:blog}}', $plain),
                         $link(lang('Newsletter'), '{{page:newsletter}}', $plain),
                         $link(lang('Contact Us'), '{{page:contact}}', $plain),
                         $link(lang('My Account'), '{{page:my_account}}', $plain),
                         $link(lang('Privacy Policy'), '{{page:privacy}}', $plain),
-                    )),
+                    ))),
                 )),
             )),
             $el('div', 'd-flex flex-column flex-md-row justify-content-between align-items-center gap-3 border-top mt-4 pt-4', lang('Footer Bottom'), array(
@@ -849,41 +893,6 @@ $production_facts = function ($sample_key = 'lighthouse', $class = 'list-unstyle
         $fact('bi-hourglass-split', $p['length'], 'running_time', lang('Running Time')),
         $fact('bi-people', $p['age'], 'age_guidance', lang('Age Guidance')),
     ));
-};
-
-// A production's card of the lists (the home and the season): the photo,
-// the genre and state, the title linking the production's page, the run,
-// the stage and the summary. Every value is bound to the Productions form's
-// field of the same name; the sample fills the canvas.
-$production_card = function ($sample_key = 'lighthouse') use ($el, $para, $span, $link, $image, $col, $bind, $icon, $productions, $production_status, $production_genre, $production_stage, $status_badge, $photo, $attr) {
-    $p = $productions[$sample_key];
-    return $col(array(
-        $el('article', 'card h-100 border-0 shadow-sm overflow-hidden pth-lift', lang('Production Card'), array(
-            $el('span', 'pg-field-value d-block ratio ratio-4x3 bg-body-tertiary', lang('Picture Frame'), array(
-                $image($photo('production-' . $sample_key, 800, 600), $p['title'], 'w-100 h-100 object-fit-cover',
-                    array('_bindings' => array('src' => 'photo_1', 'alt' => 'title'), '_attrs' => array($attr('loading', 'lazy')))),
-            )),
-            $el('div', 'card-body d-flex flex-column p-4', lang('Card Body'), array(
-                $el('div', 'd-flex flex-wrap align-items-center gap-2 mb-2', lang('Genre and Status'), array(
-                    $span($production_genre($sample_key), 'pth-eyebrow small text-uppercase fw-semibold text-primary', lang('Genre'), $bind('genre')),
-                    $status_badge($production_status($sample_key)),
-                )),
-                $el('h3', 'pth-display h4 position-static mb-2', lang('Production Title'), array(
-                    $link($p['title'], '#', 'stretched-link link-body-emphasis text-decoration-none', array(),
-                        array('_bindings' => array('text' => 'title', 'href' => 'form_item_view'))),
-                )),
-                $el('p', 'd-flex align-items-start gap-1 small fw-semibold mb-1', lang('Run Dates'), array(
-                    $icon('bi-calendar-range', 'text-primary'),
-                    $span($p['run'], '', lang('Run Dates'), $bind('run')),
-                )),
-                $el('p', 'd-flex align-items-start gap-1 small mb-2', lang('Theatre Stage'), array(
-                    $icon('bi-geo-alt', 'text-primary'),
-                    $span($production_stage($sample_key), '', lang('Theatre Stage'), $bind('stage')),
-                )),
-                $para($p['summary'], 'small text-body-secondary mb-0', $bind('summary')),
-            )),
-        )),
-    ), '6', '4');
 };
 
 // A genre's card (the home and the season page): the icon, the title and a
@@ -1026,21 +1035,6 @@ $workshop_card = function ($key) use ($el, $heading, $para, $span, $link, $col, 
             $para($w['length'], 'small fw-semibold mb-2'),
             $para($w['summary'], 'small text-body-secondary mb-3'),
             $link(lang('Request this workshop'), '{{page:school_group}}?' . $query(array('workshop' => $w['title'])), 'btn btn-sm btn-outline-primary mt-auto align-self-start'),
-        )),
-    ), '6', '3');
-};
-
-// A space for hire (the hire page): the icon, the title, how many it holds
-// and a sentence, with the way to enquire about it (?space=).
-$space_card = function ($key) use ($el, $heading, $para, $span, $link, $col, $icon, $spaces, $query) {
-    $s = $spaces[$key];
-    return $col(array(
-        $el('article', 'card h-100 border-0 shadow-sm p-4', lang('Space Card'), array(
-            $icon($s['icon'], 'fs-3 text-primary mb-2'),
-            $heading('h3', $s['title'], 'pth-display h5 mb-1'),
-            $span($s['capacity'], 'd-block small fw-semibold mb-2', lang('Capacity')),
-            $para($s['summary'], 'small text-body-secondary mb-3'),
-            $link(lang('Enquire about this space'), '{{page:hire}}?' . $query(array('space' => $s['title'])) . '#th-hire-form', 'btn btn-sm btn-outline-primary mt-auto align-self-start'),
         )),
     ), '6', '3');
 };
@@ -1454,3 +1448,243 @@ $ai_summary = function () use ($el, $link, $icon, $span, $attr, $bind, $show_whe
     ), $show_when('has_ai_links'));
 };
 
+
+// ── Motion ──────────────────────────────────────────────────────────────
+// An interaction on a node (props._fx), played by the platform script,
+// which keeps the node still under reduced motion; the operator changes or
+// removes it in the Interactions section. $rise brings a row's children in
+// one after another as the page scrolls; $fade_in is the way a section's
+// heading comes in.
+$fx = function ($node, $effect) {
+    $node['props']['_fx'] = $effect;
+    return $node;
+};
+$rise = function ($node, $stagger = 90) use ($fx) {
+    return $fx($node, array('effect' => 'slide-up', 'trigger' => 'view', 'stagger' => $stagger));
+};
+$fade_in = array('effect' => 'fade', 'trigger' => 'view', 'duration' => 700);
+
+// ── The Theatre blocks ──────────────────────────────────────────────────
+// The palette's Theatre family (assets/js/style_designer_blocks_theatre.js)
+// drawn with its own structure and classes, filled with the theatre's
+// data; the block rules ship in the template's User Styles
+// (pg_design_template_user_styles() in pinegrap-theatre.php). Each
+// section carries the block's label, so the operator finds it as the
+// palette names it. The season playbill's row is built with the season's
+// list (productions.php).
+
+// The small spaced line above a block's title, in the body's second colour
+// (small text in the theme's colour is under 4.5:1 on a dark band or a
+// tinted surface with several of the theatre's palettes).
+$th_eyebrow = function ($text, $class = 'mb-2') use ($para) {
+    return $para($text, 'small text-uppercase fw-semibold text-body-secondary ' . $class);
+};
+// A block's second button: the body's text colour and a border, readable in
+// both modes, with its own focus ring (pg-theatre-second).
+$th_second = function ($text, $href, $size = '', $extra = array()) use ($link) {
+    return $link($text, $href, 'btn ' . ($size !== '' ? $size . ' ' : '') . 'border px-4 link-body-emphasis pg-theatre-second', array(), $extra);
+};
+// A <time> with its machine-readable value.
+$th_time = function ($hhmm) use ($el, $attr) {
+    return $el('time', '', lang('Time'), array(), array('text' => $hhmm, '_attrs' => array($attr('datetime', $hhmm))));
+};
+// A clock time $minutes after (or before) $hhmm, on the same day's clock.
+$th_clock = function ($hhmm, $minutes) {
+    $parts = explode(':', $hhmm);
+    $t = (((int)$parts[0] * 60 + (int)$parts[1] + (int)$minutes) % 1440 + 1440) % 1440;
+    return sprintf('%02d:%02d', (int)floor($t / 60), $t % 60);
+};
+// A fact of a block: an icon and its words ($extra binds them to a field).
+$th_fact = function ($icon_name, $text, $name, $extra = array()) use ($el, $icon, $span) {
+    return $el('li', 'd-flex align-items-center gap-2', $name, array(
+        $icon($icon_name, 'text-primary-emphasis flex-shrink-0'),
+        $span($text, '', $name, $extra),
+    ));
+};
+
+// The stage in its frame: $picture under a pelmet, a drape each side that
+// draws back as the page opens while the scene is revealed, and the
+// footlights along the front. The drawing is hidden from screen readers;
+// the picture keeps its words.
+$th_stage = function ($picture) use ($el, $attr, $fx) {
+    $hidden = array('_attrs' => array($attr('aria-hidden', 'true')));
+    $lamps = array();
+    for ($n = 0; $n < 9; $n++) $lamps[] = $el('span', 'pg-theatre-lamp', lang('Lamp'));
+    $drape = function ($side, $name, $effect) use ($el, $fx, $hidden) {
+        return $fx($el('div', 'pg-theatre-drape pg-theatre-drape-' . $side, $name, array(), $hidden),
+            array('effect' => $effect, 'trigger' => 'load', 'duration' => 1400, 'delay' => 300, 'distance' => 160, 'easing' => 'ease-in-out'));
+    };
+    return $fx($el('figure', 'm-0', lang('Theatre Stage'), array(
+        $el('div', 'pg-theatre-stage', lang('Stage Frame'), array(
+            $fx($picture, array('effect' => 'reveal', 'trigger' => 'load', 'duration' => 1200, 'delay' => 300, 'easing' => 'ease-in-out')),
+            $el('div', 'pg-theatre-pelmet', lang('Pelmet'), array(), $hidden),
+            $drape('start', lang('Left Drape'), 'slide-left'),
+            $drape('end', lang('Right Drape'), 'slide-right'),
+        )),
+        $el('div', 'pg-theatre-lights', lang('Footlights'), $lamps, $hidden),
+    )), array('effect' => 'fade', 'trigger' => 'load', 'duration' => 600));
+};
+
+// Theatre (Curtain Up): the home page's way in on a dark band. The
+// production on stage now ($company's) with its credits, length, age and
+// stage, the way to its performances and to the season, beside its stage
+// and an evening's running order: the doors 45 minutes before the curtain
+// ($theatre['doors']), the curtain of its first performance, the interval
+// and the curtain down from the production's minutes.
+$th_curtain = function () use ($el, $heading, $para, $link, $image, $container, $row, $col, $attr, $fx, $photo,
+    $th_eyebrow, $th_second, $th_time, $th_clock, $th_fact, $th_stage, $company, $productions, $performances, $stages, $production_status_titles) {
+    $key = $company['production'];
+    $p = $productions[$key];
+    $up = '19:30';
+    foreach ($performances as $perf) {
+        if ($perf['production'] === $key) { $up = $perf['time']; break; }
+    }
+    $moment = function ($time, $text) use ($el, $para, $th_time) {
+        return $el('li', '', $text, array($th_time($time), $para($text, 'mb-0')));
+    };
+    $words = $fx($el('div', '', lang('Hero Text'), array(
+        $th_eyebrow($production_status_titles['now'], 'mb-3'),
+        $heading('h1', $p['title'], 'pg-display-xl mb-3'),
+        $para($p['credits'], 'fs-5 text-body-emphasis mb-3'),
+        $para($p['summary'], 'lead text-body-secondary mb-4'),
+        $el('ul', 'list-unstyled d-flex flex-wrap gap-3 gap-lg-4 small mb-4', lang('Details'), array(
+            $th_fact('bi-clock', $p['length'], lang('Running Time')),
+            $th_fact('bi-person-check', $p['age'], lang('Age Guidance')),
+            $th_fact('bi-geo-alt', $stages[$p['stage']]['title'], lang('Theatre Stage')),
+        )),
+        $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
+            $link(lang('Find a Performance'), '{{page:whats_on}}', 'btn btn-primary btn-lg px-4'),
+            $th_second(lang('See the Season'), '{{page:season}}', 'btn-lg'),
+        )),
+    )), array('effect' => 'slide-up', 'trigger' => 'load', 'duration' => 800));
+    $stage = $th_stage($image($photo('hero', 1200, 900), lang('A stage lit in warm light seen from the stalls, with red seats in the foreground'), '',
+        array('width' => '1200', 'height' => '900')));
+    $tonight = $fx($el('div', 'mt-4', lang('Tonight'), array(
+        $heading('h2', lang('Tonight'), 'h6 text-uppercase fw-bold mb-2'),
+        $el('ol', 'pg-theatre-running', lang('Running Order'), array(
+            $moment($th_clock($up, -45), lang('Doors open and the bars serve')),
+            $moment($up, lang('Curtain up')),
+            $moment($th_clock($up, $p['interval']), lang('A twenty-minute interval')),
+            $moment($th_clock($up, $p['minutes']), lang('Curtain down')),
+        )),
+    )), array('effect' => 'fade', 'trigger' => 'load', 'duration' => 800, 'delay' => 900));
+    return $el('section', 'py-5 bg-body text-body overflow-hidden', lang('Theatre (Curtain Up)'), array(
+        $container(array(
+            $row(array(
+                $col(array($words), '', '6'),
+                $col(array($stage, $tonight), '', '6'),
+            ), '4', '', 'g-lg-5 align-items-center'),
+        ), 'py-lg-5'),
+    ), array('_attrs' => array($attr('data-bs-theme', 'dark'))));
+};
+
+// Theatre (Seat Plan): the three levels' ticket bands with their view and
+// price a seat (from $tickets and $ticket_prices, so the figure is the
+// shop's), the access note and the ways on, beside the house drawn from
+// the stage back in the bands' tints of the theme's colour. The
+// concessions follow on the visit page (#th-concessions).
+$th_seats = function ($id = '', $topics = '', $class = 'py-5') use ($el, $heading, $para, $link, $container, $row, $col, $icon, $attr, $fx, $searchable,
+    $th_eyebrow, $th_second, $tickets, $ticket_prices, $money, $facilities) {
+    $hidden = array('_attrs' => array($attr('aria-hidden', 'true')));
+    $band_classes = array(1 => 'pg-theatre-band pg-theatre-band-1', 2 => 'pg-theatre-band pg-theatre-band-2', 3 => 'pg-theatre-band pg-theatre-band-3');
+    $widths = array(1 => 'pg-theatre-seats-w1', 2 => 'pg-theatre-seats-w2', 3 => 'pg-theatre-seats-w3', 4 => 'pg-theatre-seats-w4', 5 => 'pg-theatre-seats-w5', 6 => 'pg-theatre-seats-w6');
+    $levels = array(1 => array('stalls', array(1, 2, 3, 4, 5)), 2 => array('circle', array(5, 6, 6)), 3 => array('balcony', array(6, 6)));
+    $legend = array();
+    $tiers = array();
+    foreach ($levels as $n => $level) {
+        $t = $tickets[$level[0]];
+        $legend[] = $el('li', 'd-flex gap-3 py-3 border-bottom', $t['title'], array(
+            $el('span', 'pg-theatre-swatch ' . $band_classes[$n] . ' mt-1', lang('Colour'), array(), $hidden),
+            $el('div', 'flex-grow-1', lang('Text'), array(
+                $heading('h3', $t['title'], 'h5 mb-1'),
+                $para($t['view'], 'small text-body-secondary mb-0'),
+            )),
+            $el('p', 'text-nowrap mb-0', lang('Price'), array(
+                $el('span', 'pth-price fs-4 fw-semibold text-body-emphasis', lang('Amount'), array(), array('text' => $money($ticket_prices[$level[0]]))),
+                $el('span', 'small text-body-secondary ms-1', lang('Text'), array(), array('text' => lang('a seat'))),
+            )),
+        ));
+        $rows = array();
+        foreach ($level[1] as $w) $rows[] = $el('div', 'pg-theatre-seats ' . $band_classes[$n] . ' ' . $widths[$w], lang('Seat Row'));
+        $tiers[] = $el('div', 'pg-theatre-tier', $t['title'], $rows);
+    }
+    $words = $fx($el('div', '', lang('Text'), array(
+        $th_eyebrow(lang('Tickets')),
+        $heading('h2', lang('Choose where you sit'), 'display-6 mb-3'),
+        $para(lang('Three levels, one stage in full view. Every price is for one seat.'), 'lead text-body-secondary mb-3'),
+        $el('ul', 'list-unstyled mb-4', lang('Price Bands'), $legend),
+        $el('div', 'd-flex align-items-start gap-2 small text-body-secondary mb-4', lang('Access'), array(
+            $icon('bi-universal-access', 'text-primary-emphasis fs-5 flex-shrink-0'),
+            $para($facilities[3]['text'], 'mb-0'),
+        )),
+        $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
+            $link(lang('Find a Performance'), '{{page:whats_on}}', 'btn btn-primary px-4'),
+            $th_second(lang('Concessions and Under 26'), '{{page:visit}}#th-concessions'),
+        )),
+    )), array('effect' => 'slide-up', 'trigger' => 'view', 'duration' => 700));
+    $plan = $fx($el('div', 'pg-theatre-plan p-3 p-md-4 rounded-4 border bg-body', lang('Seat Plan'), array_merge(array(
+        $el('div', 'pg-theatre-edge', lang('Theatre Stage'), array(
+            $para(lang('The stage'), 'small text-uppercase fw-semibold text-body-emphasis mb-0'),
+        )),
+    ), $tiers), $hidden), array('effect' => 'fade', 'trigger' => 'view', 'duration' => 600, 'delay' => 150, 'stagger' => 150));
+    return $el('section', $class, lang('Theatre (Seat Plan)'), array(
+        $container(array(
+            $row(array(
+                $col(array($words), '', '5'),
+                $col(array($plan), '', '7'),
+            ), '4', '', 'g-lg-5 align-items-center'),
+        )),
+    ), $id !== '' ? $searchable($id, $topics) : array());
+};
+
+// Theatre (Cast and Creatives): the programme page of the production on
+// stage now ($company): who plays whom and who made it, each name after a
+// dotted leader, and the director's note.
+$th_cast = function () use ($el, $heading, $para, $link, $container, $row, $col, $span, $fx, $searchable,
+    $th_eyebrow, $th_second, $company, $productions, $people) {
+    $credits = function ($list) use ($el, $span) {
+        $items = array();
+        foreach ($list as $c) {
+            $items[] = $el('div', 'pg-theatre-credit', $c[0], array(
+                $el('dt', '', lang('Role'), array($span($c[0], '', lang('Text')))),
+                $el('dd', '', lang('Name'), array($span($c[1], '', lang('Text')))),
+            ));
+        }
+        return $el('dl', 'pg-theatre-credits', lang('Credits'), $items);
+    };
+    $by = $people[$company['note_by']];
+    $note = $fx($el('figure', 'border-start border-3 border-primary ps-4 mb-0', lang('Note'), array(
+        $el('blockquote', 'blockquote mb-3', lang('Quote'), array(
+            $para($company['note'], 'fs-4 fst-italic text-body-emphasis mb-0'),
+        )),
+        $el('figcaption', 'small text-body-secondary', lang('Caption'), array(
+            $span($by['name'], 'fw-semibold text-body-emphasis', lang('Name')),
+            $span($by['role'], 'd-block', lang('Role')),
+        )),
+    )), array('effect' => 'fade', 'trigger' => 'view', 'duration' => 800));
+    return $el('section', 'py-5', lang('Theatre (Cast and Creatives)'), array(
+        $container(array(
+            $el('div', 'mb-5', lang('Section Header'), array(
+                $th_eyebrow($productions[$company['production']]['title']),
+                $heading('h2', lang('Cast and Creatives'), 'display-5 mb-0'),
+            )),
+            $row(array(
+                $col(array($fx($el('div', '', lang('Cast'), array(
+                    $heading('h3', lang('Cast'), 'h6 text-uppercase fw-bold mb-3'),
+                    $credits($company['cast']),
+                )), array('effect' => 'slide-up', 'trigger' => 'view', 'duration' => 700))), '6', '4'),
+                $col(array($fx($el('div', '', lang('Creative Team'), array(
+                    $heading('h3', lang('Creative Team'), 'h6 text-uppercase fw-bold mb-3'),
+                    $credits($company['creatives']),
+                )), array('effect' => 'slide-up', 'trigger' => 'view', 'duration' => 700, 'delay' => 150))), '6', '4'),
+                $col(array(
+                    $note,
+                    $el('div', 'd-flex flex-wrap gap-2 mt-4', lang('Buttons'), array(
+                        $link(lang('Find a Performance'), '{{page:whats_on}}', 'btn btn-primary px-4'),
+                        $th_second(lang('Plan Your Visit'), '{{page:visit}}'),
+                    )),
+                ), '', '4'),
+            ), '4', '', 'g-lg-5'),
+        )),
+    ), $searchable('th-home-cast', lang('cast, actors, director, writer, designer, programme')));
+};

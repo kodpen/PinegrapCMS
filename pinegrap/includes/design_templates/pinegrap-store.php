@@ -115,6 +115,16 @@ $bind = function ($token) {
 $show_when = function ($flag) {
     return array('_bindings' => array('eo_visible_if' => $flag));
 };
+// Motion: a node's interaction (props._fx, played by pg_fx.src.js, which
+// honours reduced motion). $rise lets the items of a row slide up one after
+// another as they scroll in.
+$fx = function ($node, $effect) {
+    $node['props']['_fx'] = $effect;
+    return $node;
+};
+$rise = function ($node, $stagger = 90) use ($fx) {
+    return $fx($node, array('effect' => 'slide-up', 'trigger' => 'view', 'stagger' => $stagger));
+};
 // A part of a page the site search can point a result at (Search and SERP in
 // the editor's options): its anchor, the switch, and the topics a visitor
 // may search for that the part does not say itself.
@@ -338,6 +348,7 @@ $footer = function () use ($el, $para, $link, $icon, $heading, $categories, $cat
                     $link(lang('Sign Up'), '{{page:register}}', $plain),
                     $link(lang('Shopping Cart'), '{{page:cart}}', $plain),
                     $link(lang('Favourites'), '{{page:favourites}}', $plain),
+                    $link(lang('Affiliate Program'), '{{page:affiliate}}', $plain),
                 )),
                 $el('div', 'col-6 col-lg-3', lang('Contact Details'), array(
                     $heading('h2', lang('Get in Touch'), 'h6 text-uppercase small fw-bold mb-3'),
@@ -1005,6 +1016,11 @@ $pages[] = array(
             )),
         )),
 
+        // The store's rating and newest reviews on Google: a whole section
+        // inside the widget, so nothing shows until Google Reviews is set up
+        // and Google returns reviews.
+        $widget('google_reviews'),
+
         $benefits(),
     )),
 );
@@ -1350,6 +1366,7 @@ $account_cards = array(
     $link_card('bi-shield-lock', lang('Change Password'), lang('A new password for your account.'), '#', '__change_password_url'),
     $link_card('bi-envelope-paper', lang('Email Preferences'), lang('The mailing lists you receive.'), '#', '__email_preferences_url'),
     $link_card('bi-people', lang('Staff Directory'), lang('The people you can reach, and how.'), '{{page:staff_directory}}'),
+    $link_card('bi-megaphone', lang('Affiliate Program'), lang('Share your link and earn a commission on the orders it brings.'), '{{page:affiliate}}'),
     $link_card('bi-bag', lang('Continue Shopping'), lang('Back to the products.'), '{{page:shop}}'),
     // The staff area: drawn only for the members its private folder lets in.
     $link_card('bi-person-badge', lang('Staff Area'), lang('Blog posts, the staff directory and every conversation, in one place.'), '#', '__staff_url', 'is_staff'),
@@ -1370,6 +1387,49 @@ $pages[] = array_merge($sign_page('address_book', lang('address-book'), lang('Ad
 // Favourites: open to every visitor, signed in or not. noindex like the
 // cart: each visitor sees only their own list, a crawler the empty state.
 $pages[] = array_merge($sign_page('favourites', lang('favourites'), lang('Favourites'), 'wishlist'), array('requires' => 'ecommerce', 'noindex' => true));
+
+// The affiliate programme: a member applies with the business address and
+// the code they want; the staff approve the application. In the
+// registration folder, as the form's handler sends a visitor who is not
+// signed in to sign in first and would lose what was typed.
+$affiliate_step = function ($n, $title, $text) use ($el, $heading, $para, $span) {
+    return $el('li', 'col-12 col-md-4', $title, array(
+        $el('div', 'd-flex gap-3 h-100 p-4 rounded-4 bg-body-tertiary', lang('Step'), array(
+            $span((string)$n, 'flex-shrink-0 d-inline-flex align-items-center justify-content-center rounded-circle text-bg-primary fw-bold ps-step-number', lang('Number')),
+            $el('div', '', lang('Text'), array(
+                $heading('h3', $title, 'h6 fw-bold mb-1'),
+                $para($text, 'small text-body-secondary mb-0'),
+            )),
+        )),
+    ));
+};
+// The three steps in a row, then the form: the editor's layout of the form
+// brings its own centred card.
+$pages[] = array(
+    'key'      => 'affiliate',
+    'name'     => lang('affiliate-program'),
+    'folder'   => 'registration',
+    'requires' => 'ecommerce',
+    'title'    => lang('Affiliate Program'),
+    'search'   => false,
+    'sitemap'  => false,
+    'tree'     => $page(array(
+        $page_header(lang('Affiliate Program'), lang('Recommend the store and earn a commission on every order your link brings.')),
+        $el('section', 'py-5', lang('Content'), array(
+            $container(array(
+                $el('div', 'mb-5', lang('How it works'), array(
+                    $heading('h2', lang('How it works'), 'h4 fw-bold mb-4'),
+                    $rise($el('ol', 'row g-3 g-lg-4 list-unstyled mb-0', lang('Steps'), array(
+                        $affiliate_step(1, lang('Send the form'), lang('Your address, your website if you have one and the code you would like.')),
+                        $affiliate_step(2, lang('We approve your account'), lang('We write to you as soon as your application is approved.')),
+                        $affiliate_step(3, lang('Share your link'), lang('A visitor who comes through your link and orders earns you a commission.')),
+                    ))),
+                )),
+                $widget('affiliate_sign_up'),
+            )),
+        )),
+    ), false),
+);
 
 // The inbox: the member's conversations (for the staff, everybody's), and
 // the conversation page, where both sides answer as comments.
@@ -2451,6 +2511,80 @@ $widgets = array(
         )),
     ),
 
+    // The affiliate application: the editor's layout of the form. Sent, it
+    // stays on its page with the confirmation below instead of the form.
+    'affiliate_sign_up' => array(
+        'page'     => 'affiliate',
+        'requires' => 'ecommerce',
+        'slug'     => lang('affiliate-sign-up'),
+        'config'   => array(
+            'regionType'           => 'affiliate_sign_up_form',
+            'submit_button_label'  => lang('Send Application'),
+            'confirmation_message' => lang('Thank you. Your application has been sent; we will write to you once it is approved.'),
+        ),
+        'tree'     => 'starter',
+    ),
+
+    // The store's rating and newest reviews on Google, as a section of the
+    // home page. The widget draws nothing until a Places key and the
+    // store's Place ID are saved, and the section shows only while Google
+    // returns reviews. Google asks for each review's author and its link,
+    // and for "Google Maps" beside what is shown without a map.
+    'google_reviews' => array(
+        'page'   => 'home',
+        'slug'   => lang('google-reviews'),
+        'config' => array('regionType' => 'google_reviews'),
+        'tree'   => $widget_root(array(
+            $el('section', 'py-5', lang('Google Reviews'), array(
+                $container(array(
+                    $el('div', 'd-flex flex-wrap align-items-end justify-content-between gap-2 mb-4', lang('Section Header'), array(
+                        $el('div', '', lang('Text'), array(
+                            $para(lang('Reviews on Google'), 'text-primary fw-semibold text-uppercase small mb-1'),
+                            $heading('h2', lang('What customers say'), 'h3 fw-bold mb-0'),
+                        )),
+                        $el('p', 'd-flex flex-wrap align-items-center gap-2 mb-0', lang('Rating'), array(
+                            $icon('bi-star-fill', 'text-warning'),
+                            $span(lang('4.9'), 'fw-bold fs-5', lang('Average Rating'), $bind('__place_rating')),
+                            $el('span', 'small text-body-secondary', lang('Number of ratings'), array(
+                                $span('120', '', lang('Number'), $bind('__place_review_count')),
+                                $span(' ' . lang('ratings'), '', lang('Label')),
+                            )),
+                        )),
+                    )),
+                    $rise($row(array($loop(array($col(array(
+                        $el('article', 'd-flex flex-column h-100 p-4 rounded-4 bg-body-tertiary', lang('Review'), array(
+                            $el('div', 'd-flex align-items-center gap-2 mb-3', lang('Author'), array(
+                                $image('', '', 'rounded-circle flex-shrink-0 object-fit-cover', array('width' => '40', 'height' => '40',
+                                    '_attrs' => array($attr('referrerpolicy', 'no-referrer')),
+                                    '_bindings' => array('src' => '__review_author_photo', 'eo_visible_if' => 'review_has_photo'))),
+                                $el('div', 'small', lang('Name and time'), array(
+                                    $link(lang('Author name'), '#', 'd-block fw-semibold link-body-emphasis text-decoration-none', array(),
+                                        array('target' => '_blank', 'rel' => 'noopener', '_bindings' => array('href' => '__review_author_url', 'text' => '__review_author_name'))),
+                                    $span(lang('2 weeks ago'), 'text-body-secondary', lang('When'), $bind('__review_relative_time')),
+                                )),
+                            )),
+                            $el('p', 'small mb-2', lang('Review rating'), array(
+                                $icon('bi-star-fill', 'text-warning'),
+                                $span('5', 'ms-1', lang('Rating'), $bind('__review_rating')),
+                                $span('/5', '', lang('Out of')),
+                            )),
+                            $el('p', 'mb-3', lang('Review text'), array(), array('text' => lang('Review text'),
+                                '_bindings' => array('text' => '__review_text', 'eo_visible_if' => 'review_has_text'))),
+                            $link(lang('Read on Google Maps'), '#', 'small link-primary mt-auto', array(),
+                                array('target' => '_blank', 'rel' => 'noopener', '_bindings' => array('href' => '__review_url'))),
+                        )),
+                    ), '6', '4')))), '4')),
+                    $el('div', 'd-flex flex-wrap justify-content-between align-items-center gap-2 mt-4 small', lang('Attribution'), array(
+                        $link(lang('See all reviews on Google Maps'), '#', 'link-primary fw-semibold text-decoration-none', array(),
+                            array('target' => '_blank', 'rel' => 'noopener', '_bindings' => array('href' => '__place_maps_url'))),
+                        $span('Google Maps', 'text-body-secondary notranslate', lang('Google attribution'),
+                            array('_attrs' => array($attr('translate', 'no')), '_bindings' => array('text' => '__google_attribution'))),
+                    )),
+                )),
+            ), $show_when('has_reviews')),
+        )),
+    ),
+
     // The member's account.
     'my_account' => array(
         'page'   => 'my_account',
@@ -2952,6 +3086,8 @@ foreach ($pages as $i => $p) {
 // draw everything else. They keep a palette's primary and second coloured
 // text readable where the page's own colours do not reach it.
 $store_css = implode("\n", array(
+    // The numbered steps of the affiliate page: a round badge of one size.
+    '.ps-step-number{width:2rem;height:2rem}',
     // Dark theme, grey sections (the account bar, the category bands, page
     // headers): the palette's primary and second colours are made readable
     // on the page background and fall to about 4:1 on this lighter grey
@@ -2983,7 +3119,11 @@ $store_css = implode("\n", array(
 
 return array(
     'name'        => lang('Online Store'),
-    'version'     => '1.2.6',
+    'version'     => '1.3.0',
+    // Switched on at the first Publish where they are off: the shop, and
+    // the forms the newsletter, the contact page and the blog's staff form
+    // are.
+    'features'    => array('commerce', 'forms'),
     'framework'   => 'bootstrap5',
     'order'       => 20,
     'icon'        => 'bi-bag-heart',
@@ -2991,12 +3131,14 @@ return array(
     // it: a shop front (pg_design_thumb_svg()).
     'thumb'       => 'store',
     'requires'    => 'ecommerce',
-    'description' => lang('A shop front: a home page that shows four categories in four layouts, a menu that opens the categories, the shop with filters, one product page, cart, checkout and account pages, a blog, an inbox, a staff area, a help page, a support center that searches the whole store and a newsletter.'),
+    'description' => lang('A shop front: a home page that shows four categories in four layouts and the store\'s Google reviews, a menu that opens the categories, the shop with filters, one product page, cart, checkout and account pages, an affiliate sign-up page, a blog, an inbox, a staff area, a help page, a support center that searches the whole store and a newsletter.'),
 
     // The theme the template is made for; the operator can pick another
     // before opening it, and change it later in the editor.
     'look'        => 'modern-sharp',
     'palette'     => 'coral',
+    'palettes'    => array('berry', 'deep-teal', 'coral'),
+    'looks'       => array('modern-sharp', 'pill'),
 
     // What the installer lists on the template's card, after the points
     // every template shares.
@@ -3004,6 +3146,7 @@ return array(
         lang('A catalog to start from: four categories and their products, with pictures.'),
         lang('A newsletter form on the pages: every address joins one contact group, ready for e-mail campaigns.'),
         lang('A blog with sample posts, an inbox for the conversations with customers and a staff area come ready.'),
+        lang('The store\'s Google reviews on the home page, and an affiliate sign-up page for the customers who recommend it.'),
     ),
 
     // Made (or found again) when the template is opened; see _pg_tpl_folders().

@@ -45,6 +45,18 @@ $folder = db_item(
 if (!$folder) {
     output_error(lang('Sorry, the folder could not be found.'));
 }
+
+require_once(dirname(__FILE__) . '/duplicate_folder_f.php');
+
+// The Recycle Bin and the folders inside it are not offered for a copy, the
+// same as the File Manager's Duplicate; the root folder neither.
+$refusal = pg_duplicate_folder_refusal($folder, pg_recycle_bin_folder_ids());
+if ($refusal === 'bin') {
+    output_error(lang('Sorry, the folder could not be found.'), 404);
+}
+if ($refusal === 'root') {
+    output_error(lang('Sorry, you may not duplicate the root folder.'));
+}
 // If the user does not have edit access to the parent folder or does not have access to
 // create/duplicate pages, then log and show error.
 if (!check_edit_access($folder['parent']) or (USER_ROLE == 3 and !$user['create_pages'])) {
@@ -114,8 +126,6 @@ if (!$_POST) {
     validate_token_field();
     
     $form->add_fields_to_session();
-
-    require_once(dirname(__FILE__) . '/duplicate_folder_f.php');
 
     // The switch posts find_and_replace_check; its rows count only while it is on.
     $find_replace_on = ((string) $form->get('find_and_replace_check') === '1');

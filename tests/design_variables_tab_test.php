@@ -119,6 +119,41 @@ function test_design_variables_tab_remove_used()
 	pg_assert_same(array(3, 1, 0, 0, 0), $out);
 }
 
+// "Back to the look and palette" sets the values back to the defaults: the
+// designer's own variables and the page transition (Settings, Theme, "Page
+// transition", kept in the same model) stay.
+function test_design_variables_tab_reset_keeps_own_and_page()
+{
+	$out = design_variables_tab_test_run(
+		"var m = { name: 'Shop', values: { brand: { light: '#ff0000', dark: '#ff0000' } }, custom: [{ key: 'sand', kind: 'color' }], page: { kind: 'fade' } };"
+		. " var d = { name: '', values: { brand: { light: '#0d6efd', dark: '#0d6efd' } }, custom: [] };"
+		. " var r = _sdVarsResetModel(m, d); r.values.brand.light = '#000000';"
+		. " var n = _sdVarsResetModel({ values: {}, custom: [] }, d);"
+		. " out = [ r.custom, r.page, d.values.brand.light, 'page' in n ];"
+	);
+	if ($out === null) {
+		return;
+	}
+	pg_assert_same(array(array(array('key' => 'sand', 'kind' => 'color')), array('kind' => 'fade'), '#0d6efd', false), $out);
+}
+
+// A new own variable never takes the key of one removed while elements
+// still read it: they would show the new value without a word.
+function test_design_variables_tab_new_key_skips_read_tokens()
+{
+	$out = design_variables_tab_test_run(
+		"out = [ _sdVarsNewKey('colour-', [], {}), _sdVarsNewKey('colour-', [], { 'c-colour-1': 2 }),"
+		. " _sdVarsNewKey('size-', [{ key: 'size-1' }], { 'c-size-2': 1 }), _sdVarsNewKey('colour-', [{ key: 'colour-1' }], null) ];"
+	);
+	if ($out === null) {
+		return;
+	}
+	pg_assert_same(array(
+		array('key' => 'colour-1', 'n' => 1), array('key' => 'colour-2', 'n' => 2),
+		array('key' => 'size-3', 'n' => 3), array('key' => 'colour-2', 'n' => 2),
+	), $out);
+}
+
 // The answer to an older change arrives after a newer change was made: the
 // hidden input the save posts keeps the newer model.
 function test_design_variables_tab_late_answer()

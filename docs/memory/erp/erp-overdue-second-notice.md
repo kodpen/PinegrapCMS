@@ -22,6 +22,8 @@ description: ERP overdue round 2 (migration 4.56): candidate states, second noti
 - Store switch `erp_overdue_notify_customer` ships OFF; account switch `erp_accounts.overdue_notify_customer` ships ON.
 - Sender/reply `ECOMMERCE_EMAIL_ADDRESS → EMAIL_ADDRESS`.
 - A sent mail stamps `customer_notified_at`; a failed mail does not stamp and is never retried.
+- A run stopped after the mails but before the announcement stamps does not mail again: `erp_overdue_customer_mail_owed()` skips a document never announced that has the mail stamp, or one mailed after its announcement (the first notice writes both stamps with one time). Before PR #13182 the dashboard re-mailed hourly (tests/erp_overdue_customer_mail_test.php). The text message keeps only its per-day reference.
+- The invoice screen's card is off for an invoice returned in full: it stays issued but owes nothing (`erp_invoice_open_amount()` in `erp_overdue_invoice_state()`); before, it said "announced in the next digest".
 - The same run can also text each account (SMS event `erp_overdue`, its own switch): `platform/sms-erp-overdue.md`.
 
 Related: docs/memory/erp/erp-overdue-reminders.md

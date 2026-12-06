@@ -44,11 +44,13 @@ function test_courses_template_offered()
 	pg_assert_true(isset($all['pinegrap-courses']), 'the template is offered');
 	pg_assert_true(!isset($all['parts']) && !isset($all['learn']), 'the parts folder is not read as a template');
 	$tpl = _test_courses_tpl();
-	pg_assert_true(version_compare($tpl['version'], '1.0.0', '>='), 'the version moved');
+	pg_assert_true(version_compare($tpl['version'], '1.3.0', '>='), 'the version moved (1.3.0: home and course pages on the Online Courses blocks)');
 	pg_assert_same('bootstrap5', $tpl['framework']);
 	pg_assert_same('bi-mortarboard', $tpl['icon']);
 	pg_assert_true(!isset($tpl['requires']), 'the template opens without the shop');
-	pg_assert_same(4, count($tpl['highlights']));
+	pg_assert_same(5, count($tpl['highlights']));
+	pg_assert_same(array('forms', 'commerce', 'courses'), $tpl['features'], 'Publish switches on the forms, the shop and Courses');
+	pg_assert_same(array(), pg_design_template_features_unknown($tpl), 'every feature name is known');
 	pg_assert_same(array('root', 'public', 'registration', 'private', 'course_web', 'course_data', 'course_ux', 'members'), array_keys($tpl['folders']));
 	foreach (array('course_web', 'course_data', 'course_ux') as $key) pg_assert_same('private', $tpl['folders'][$key]['access'], "$key is private");
 	pg_assert_same('membership', $tpl['folders']['members']['access'], 'the library\'s folder is for members');
@@ -154,5 +156,11 @@ function test_courses_template_search_and_look()
 	sort($ruled);
 	sort($used);
 	pg_assert_same($ruled, $used, 'pco- classes and rules match');
+	// Every Online Courses block class the pages use has its rule in the
+	// same User Styles entry.
+	preg_match_all('/\bpg-courses-[a-z0-9-]+/', $classes, $m);
+	$block_classes = array_values(array_unique($m[0]));
+	pg_assert_true(count($block_classes) >= 4, 'the pages use the Online Courses block classes');
+	foreach ($block_classes as $cls) pg_assert_true(strpos($css, '.' . $cls) !== false, "the rule of $cls ships");
 	pg_assert_same(2, count(json_decode($tpl['assets']['fonts'], true)), 'two fonts');
 }

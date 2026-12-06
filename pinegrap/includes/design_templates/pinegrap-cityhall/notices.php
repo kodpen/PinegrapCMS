@@ -7,7 +7,9 @@
  * the Events. For each: the staff page that adds a record (the form, a
  * collection, with the samples written in when it is made), the list of
  * every record with its filter, the record's own page and the list the
- * home page places. Included after parts.php in the same scope; returns
+ * home page places; the city's calendar (the calendars of Site Settings,
+ * month by month: council sessions, public days, office closures) and the
+ * page of one of its events. Included after parts.php in the same scope; returns
  * array('pages' => ..., 'widgets' => ...).
  *
  * A notice's type and an event's category are pick lists whose answers are
@@ -203,7 +205,9 @@ $notice_pages[] = array(
     'title'            => lang('City Events'),
     'meta_description' => lang('Festivals, concerts, sport, markets, children\'s events and ceremonies in the city, free and open to everyone.'),
     'tree'             => $page(array(
-        $page_header(lang('City Events'), lang('Festivals, concerts, markets and ceremonies across the city. Choose a category to narrow the list.')),
+        $page_header(lang('City Events'), lang('Festivals, concerts, markets and ceremonies across the city. Choose a category to narrow the list.'), array(
+            $link(lang('See the city calendar'), '{{page:calendar}}', 'btn btn-sm btn-outline-primary mt-3'),
+        )),
         $el('section', 'py-5', lang('Events'), array(
             $container(array(
                 $cy_filter_bar('events', lang('Category'), 'category', $event_category_titles),
@@ -223,6 +227,47 @@ $notice_pages[] = array(
     'sitemap'          => false,
     'tree'             => $page(array(
         $widget('event_detail'),
+    )),
+);
+
+// The city's calendar: the events of the site's calendars month by month
+// (the calendar widget's own starter: the month, the way to the month
+// before and after, a row per event); its events open calendar_event. The
+// staff add council sessions, public days and office closures under
+// Calendars in the control panel.
+$notice_pages[] = array(
+    'key'              => 'calendar',
+    'name'             => lang('city-calendar'),
+    'folder'           => 'public',
+    'title'            => lang('City Calendar'),
+    'meta_description' => lang('The city\'s month at a glance: council sessions, public days, office closures and the dates residents need.'),
+    'tree'             => $page(array(
+        $page_header(lang('City Calendar'), lang('Council sessions, public days, office closures and the dates residents need, month by month.'), array(
+            $link(lang('All Events'), '{{page:events}}', 'btn btn-sm btn-outline-primary mt-3'),
+        )),
+        $el('section', 'py-5', lang('Calendar'), array(
+            $container(array(
+                $fx($el('div', 'card border-0 shadow-sm rounded-3', lang('Calendar Card'), array(
+                    $el('div', 'card-body p-3 p-lg-4', lang('Card Body'), array($widget('city_calendar'))),
+                )), array('effect' => 'fade', 'trigger' => 'view')),
+            )),
+        ), $searchable('cy-calendar', lang('calendar, dates, council session, holiday, closed, this month, agenda'))),
+    )),
+);
+
+// One date of the calendar: the calendar event widget's own starter (the
+// title, when and where, the details, the way back to the calendar).
+$notice_pages[] = array(
+    'key'              => 'calendar_event',
+    'name'             => lang('calendar-event'),
+    'folder'           => 'public',
+    'title'            => lang('Calendar Event'),
+    'meta_description' => lang('A date in the city\'s calendar: when and where it is and what it is about.'),
+    'sitemap'          => false,
+    'tree'             => $page(array(
+        $el('section', 'py-5', lang('Content'), array(
+            $container(array($widget('city_calendar_event'))),
+        )),
     )),
 );
 
@@ -494,6 +539,26 @@ $notice_widgets['event_detail'] = array(
             ), $show_when('record_found')),
         ), 'py-5'),
     )),
+);
+
+// The city's calendar: every calendar of the site, a month at a time, its
+// events opening the calendar event page.
+$notice_widgets['city_calendar'] = array(
+    'page'   => 'calendar',
+    'slug'   => lang('calendar'),
+    'config' => array(
+        'regionType'    => 'calendar_view',
+        'default_view'  => 'monthly',
+        'week_start'    => 'monday',
+        'event_page_id' => '{{tab:calendar_event}}',
+    ),
+    'tree'   => 'starter',
+);
+$notice_widgets['city_calendar_event'] = array(
+    'page'   => 'calendar_event',
+    'slug'   => lang('calendar-event'),
+    'config' => array('regionType' => 'calendar_event_view'),
+    'tree'   => 'starter',
 );
 
 return array('pages' => $notice_pages, 'widgets' => $notice_widgets);

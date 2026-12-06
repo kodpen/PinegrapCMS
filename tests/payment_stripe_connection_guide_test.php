@@ -172,3 +172,41 @@ function test_payment_stripe_connection_guide_normalize()
 	pg_assert_same('', $no_links['note'], 'a note goes only with its links');
 	pg_assert_same(array(), pg_payment_driver_guide_normalize('x')['portals']);
 }
+
+// A key typed into the wrong box is refused before it is kept: a secret key
+// in Publishable Key would be printed on every checkout page.
+function test_payment_stripe_connection_keys_refused_by_prefix()
+{
+	$definition = pg_payment_driver('stripe');
+	$fields = pg_payment_fields_part(pg_payment_fields('stripe'), 'keys');
+	$stored = payment_stripe_connection_guide_test_settings('', '');
+	$post = function ($typed) {
+		$post = array('payment_stripe__present' => '1');
+
+		foreach ($typed as $name => $value) {
+			$post['payment_stripe__' . $name] = $value;
+		}
+
+		return $post;
+	};
+
+	$wrong = pg_payment_settings_decide($definition, $fields, $post(array(
+		'publishable_key' => 'sk_live_51AbC',
+		'secret_key'      => 'pk_live_51AbC',
+		'webhook_secret'  => 'sk_live_51AbC',
+	)), $stored, true);
+	pg_assert_true(isset($wrong['marks']['payment_stripe__publishable_key']), 'a secret key in Publishable Key is refused');
+	pg_assert_true(isset($wrong['marks']['payment_stripe__secret_key']), 'a publishable key in Secret Key is refused');
+	pg_assert_true(isset($wrong['marks']['payment_stripe__webhook_secret']), 'a key in Webhook Signing Secret is refused');
+
+	$right = pg_payment_settings_decide($definition, $fields, $post(array(
+		'publishable_key' => ' pk_test_51AbC ',
+		'secret_key'      => 'rk_test_51AbC',
+		'webhook_secret'  => 'whsec_AbC',
+	)), $stored, true);
+	pg_assert_same(array(), $right['marks'], 'keys of their own kind save');
+
+	$kept = pg_payment_settings_decide($definition, $fields, $post(array('publishable_key' => 'old_key', 'secret_key' => '')),
+		payment_stripe_connection_guide_test_settings('old_key', 'sk_live_1'), true);
+	pg_assert_same(array(), $kept['marks'], 'a key saved before is not refused while it is left as it was');
+}

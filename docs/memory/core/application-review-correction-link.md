@@ -15,6 +15,7 @@ module: application_jurors
 
 ## What does saving do?
 - `pg_application_fix_save()`: a choice outside the field's options is dropped (`pg_application_fix_input()`); the field's `form_data` rows are replaced; a file is placed as `custom_form.php` does (`pg_cf_place_upload()`, a `files` row in the field's upload folder). `forms.last_modified_timestamp` is touched.
-- The entry is checked again (`pg_application_eligibility()`): eligible 1, or 2 with the new reasons; `audit_log` line `fix`. The link is not spent: a still failing entry is corrected again until the close.
+- Every upload is checked before anything is written, as the site form does (`pg_application_fix_upload_refusal()`: a blocked name, a file PHP refused); a refusal saves nothing (#13880).
+- The entry is checked again (`pg_application_eligibility()`): eligible 1, or 2 with the new reasons; `audit_log` line `fix`. Its category is read again from the answers (`pg_application_fix_category()`), so a corrected category answer moves it to that pool (#13880). The link is not spent: a still failing entry is corrected again until the close.
 
 Related: docs/memory/core/application-review-programme.md, docs/memory/core/application-review-jurors.md

@@ -3,7 +3,9 @@
  *
  * Workspace - the Board tab of a channel: the channel's tasks as cards in
  * columns (ws_channel_board, includes/workspace/channel_board.php), grouped
- * by status, by the people on them or by when they are due.
+ * by status, by the people on them, by when they are due or by their labels
+ * (a drop on "By label" puts the column's label on and takes the one the
+ * card came from off, ws_task_labels).
  *
  * A task card is moved to another column by dragging it, or from the
  * keyboard: Space picks it up, the left and right arrows choose the column,
@@ -24,12 +26,17 @@
  * tasks, due this week, overdue, done in the last seven days); a figure is
  * a button that narrows both views to its tasks, a second press clears it.
  *
- * The tab has two views under one toolbar: Board, the columns, and List,
+ * The tab has three views under one toolbar: Board, the columns; List,
  * the channel's task cards the Tasks tab showed, drawn by workspace.js
- * (hooks.listInto()). The toolbar holds the Segmented control of the two,
- * the grouping (Board) or the open, closed or all tasks (List), the search,
+ * (hooks.listInto()); and Timeline, the tasks with a date as bars in rows
+ * by column (assets/js/workspace_board_timeline.js, window.PGWsTimeline).
+ * The toolbar holds the Segmented control of the three, the grouping
+ * (Board), the open, closed or all tasks (List) or the scale "Week",
+ * "Month", "Quarter" (Timeline), the search,
  * "Only mine", "Filter" (urgency, person, the cancelled ones) and the one
- * filled "New task". The view chosen is kept in the browser.
+ * filled "New task", then the board's menu "⋯" ("Share the board…", or
+ * the open link with "Stop sharing": boardMenuRows()). The view chosen is
+ * kept in the browser.
  *
  * Where the person may set the board's rules (the board's answer says so:
  * ws_board_rules_gate(), includes/workspace/channel_board_rules.php), the
@@ -38,6 +45,13 @@
  * a task event, each a Switch row (on makes and publishes the rule's flow,
  * off pauses it), and the last runs. A status column a rule is tied to shows
  * one quiet line under its head.
+ *
+ * "By status" draws the channel's own columns when it made some
+ * (includes/workspace/channel_stages.php), each tied to a status; a drop
+ * writes the column (ws_task_stage). Who may change the channel's settings
+ * gets a column menu ("⋯": rename in place, colour, work limit, move,
+ * delete) and "Add a column" after the last column of "Waiting"; the first
+ * change writes the channel's five columns on the server.
  *
  * The workflow tables screen (workspace_wtables.php) mounts the same board
  * over a table's rows by a status column (window.PGWsChannelBoard.mountSource()):
@@ -57,7 +71,7 @@
 (function () {
     'use strict';
 
-    var GROUPS = ['status', 'person', 'date'];
+    var GROUPS = ['status', 'person', 'date', 'label'];
 
     // A grouping the board no longer offers (the former "By kind") is read
     // as the first one.
@@ -65,14 +79,41 @@
         return (GROUPS.indexOf(group) === -1) ? GROUPS[0] : group;
     }
 
-    // The view chosen last, Board or List, kept per browser.
+    // The view chosen last, Board, List or Timeline, kept per browser.
     var VIEW_KEY = 'ws-board-view';
+    var VIEWS = ['board', 'list', 'timeline'];
+
+    function knownView(view) {
+        return (VIEWS.indexOf(view) === -1) ? 'board' : view;
+    }
 
     function storedView() {
         try {
-            return (window.localStorage.getItem(VIEW_KEY) === 'list') ? 'list' : 'board';
+            return knownView(window.localStorage.getItem(VIEW_KEY));
         } catch (error) {
             return 'board';
+        }
+    }
+
+    // The Timeline view's scale, "Month" at first, kept per browser.
+    var SCALE_KEY = 'ws-board-scale';
+    var SCALES = ['week', 'month', 'quarter'];
+
+    function storedScale() {
+        try {
+            var scale = window.localStorage.getItem(SCALE_KEY);
+
+            return (SCALES.indexOf(scale) === -1) ? 'month' : scale;
+        } catch (error) {
+            return 'month';
+        }
+    }
+
+    function storeScale(scale) {
+        try {
+            window.localStorage.setItem(SCALE_KEY, scale);
+        } catch (error) {
+            // Private mode or a full store: the scale holds for this page.
         }
     }
 
@@ -84,9 +125,37 @@
         }
     }
 
+    // "Show covers", on at first, kept per browser like the view.
+    var COVERS_KEY = 'ws-board-covers';
+
+    function storedCovers() {
+        try {
+            return window.localStorage.getItem(COVERS_KEY) !== 'off';
+        } catch (error) {
+            return true;
+        }
+    }
+
+    function storeCovers(on) {
+        try {
+            window.localStorage.setItem(COVERS_KEY, on ? 'on' : 'off');
+        } catch (error) {
+            // Private mode or a full store: the choice holds for this page.
+        }
+
+        showCovers(on);
+    }
+
+    // A task's card message in a conversation follows the same switch.
+    function showCovers(on) {
+        document.documentElement.classList.toggle('ws-covers-off', !on);
+    }
+
     // How the reader last grouped and filtered, for the next channel opened
     // on this page.
-    var prefs = { view: storedView(), group: 'status', status: 'open', priority: '', mine: false, cancelled: false };
+    var prefs = { covers: storedCovers(), view: storedView(), scale: storedScale(), group: 'status', status: 'open', priority: '', mine: false, cancelled: false };
+
+    showCovers(prefs.covers);
 
     // The board on the screen; one at a time.
     var board = null;
@@ -216,6 +285,7 @@
                 person: self.person,
                 mine: prefs.mine,
                 figure: self.figure,
+                label: self.label || 0,
                 onChange: function () {
                     if (self === board) {
                         reload();
@@ -227,6 +297,8 @@
                     self.stamp = data.stamp;
                     drawFigures(self, data.figures);
                     automations(self, data.automations);
+                    boardShare(self, data.share);
+                    boardTaskFields(self, data.task_fields);
                 }
             }).catch(function (error) {
                 if (self === board) {
@@ -238,7 +310,8 @@
 
         prefs.group = knownGroup(prefs.group);
 
-        var reading = self.source ? self.source.load({ all: self.doneAll }) : k.api('ws_channel_board', boardQuery(self, {}));
+        // The Timeline view's rows are the columns "By status" draws.
+        var reading = self.source ? self.source.load({ all: self.doneAll }) : k.api('ws_channel_board', boardQuery(self, timelineOn(self) ? { group_by: 'status' } : {}));
 
         reading.then(function (data) {
             if ((mine !== self.serial) || (self !== board)) {
@@ -252,12 +325,18 @@
 
             if (!self.source) {
                 automations(self, data.automations);
+                boardShare(self, data.share);
+                boardTaskFields(self, data.task_fields);
             }
         }).catch(function (error) {
             if (self === board) {
                 k.fail(error);
             }
         });
+    }
+
+    function timelineOn(self) {
+        return !self.source && (prefs.view === 'timeline') && !!window.PGWsTimeline;
     }
 
     // What the board is asked for: the toolbar's choices and the figure.
@@ -271,7 +350,8 @@
             q: self.q,
             cancelled: prefs.cancelled ? 1 : 0,
             done_all: self.doneAll ? 1 : 0,
-            figure: self.figure
+            figure: self.figure,
+            label: self.label || 0
         };
 
         Object.keys(extra).forEach(function (key) {
@@ -368,12 +448,20 @@
         var k = kit();
         var bar = k.el('nav', 'pg-toolbar ws-bar ws-cb-bar');
 
-        var views = k.form.seg(t('cb_view'), [['board', t('cb_view_board')], ['list', t('cb_view_list')]], function (view) {
+        var views = k.form.seg(t('cb_view'), [['board', t('cb_view_board')], ['list', t('cb_view_list')], ['timeline', t('cb_view_timeline')]], function (view) {
             setView(self, view);
         }, 'ws-cb-views');
+        var viewIcons = { board: 'bi-kanban', list: 'bi-list-ul', timeline: 'bi-bar-chart-steps' };
 
+        // Each word in its own span: under 768 px the views not chosen show
+        // their icon alone, the word kept for screen readers.
         Object.keys(views.items).forEach(function (view) {
-            views.items[view].insertBefore(k.icon((view === 'list') ? 'bi-list-ul' : 'bi-kanban', ''), views.items[view].firstChild);
+            var item = views.items[view];
+            var word = k.el('span', 'ws-cb-view-word', item.textContent);
+
+            item.textContent = '';
+            item.appendChild(k.icon(viewIcons[view], ''));
+            item.appendChild(word);
         });
         self.views = views;
         bar.appendChild(views.node);
@@ -403,6 +491,19 @@
         self.groups = groups;
         bar.appendChild(groups);
 
+        // The Timeline view's scale, in the place of the grouping.
+        var scale = k.form.seg(t('cb_tl_scale'), SCALES.map(function (key) { return [key, t('cb_tl_scale_' + key)]; }), function (key) {
+            if (prefs.scale !== key) {
+                prefs.scale = key;
+                storeScale(key);
+                showView(self);
+                draw(self);
+            }
+        }, 'ws-cb-scale');
+
+        self.scale = scale;
+        bar.appendChild(scale.node);
+
         // Open, closed or all tasks, in the List view, as the Tasks tab had.
         var status = k.form.select([['open', t('open_tasks')], ['closed', t('closed_tasks')], ['all', t('all_tasks')]], prefs.status, true);
 
@@ -415,7 +516,9 @@
         self.status = status;
         bar.appendChild(status);
 
-        bar.appendChild(k.el('div', 'pg-toolbar-grow'));
+        var grow = k.el('div', 'pg-toolbar-grow');
+
+        bar.appendChild(grow);
 
         var search = k.bar.search(t('cb_search'), function (value) {
             self.q = String(value).trim();
@@ -424,7 +527,10 @@
 
         search.input.value = self.q;
         bar.appendChild(search);
-        bar.appendChild(toggle(self, 'ws-cb-mine', t('cb_mine'), function () { return prefs.mine; }, function (on) { prefs.mine = on; }));
+
+        var mine = toggle(self, 'ws-cb-mine', t('cb_mine'), function () { return prefs.mine; }, function (on) { prefs.mine = on; });
+
+        bar.appendChild(mine);
 
         // The same urgency choice as the planning board and the task lists.
         var urgency = k.priorityFilter(prefs.priority, function (value) {
@@ -460,16 +566,37 @@
             tag: function () { return prefs.cancelled ? t('cb_cancelled') : ''; },
             clear: function () { prefs.cancelled = false; cancelled.input.checked = false; }
         };
+        // "Show covers" at the foot of "Filter": a way of drawing the cards,
+        // not a filter, so it puts no tag under the bar and is not cleared.
+        var covers = k.form.switchRow(t('cb_covers'), prefs.covers);
+
+        covers.input.addEventListener('change', function () {
+            prefs.covers = covers.input.checked;
+            storeCovers(prefs.covers);
+            draw(self);
+        });
+
+        self.coversField = {
+            label: t('cb_covers'),
+            row: covers.row,
+            tag: function () { return ''; },
+            clear: function () {}
+        };
         self.filter = k.bar.filter({
             fields: [
                 { label: t('priority'), control: urgency, tag: function () { return prefs.priority ? t('priority') + ': ' + k.bar.selectedText(urgency) : ''; }, clear: function () { prefs.priority = ''; urgency.value = ''; } },
                 { label: t('who'), control: who, tag: function () { return self.person ? t('who') + ': ' + k.bar.selectedText(who) : ''; }, clear: function () { self.person = 0; who.value = '0'; } },
-                self.cancelledField
-            ],
+                labelField(self),
+                self.cancelledField,
+                self.coversField
+            ].filter(Boolean),
             onChange: function () { load(self); }
         });
         bar.appendChild(self.filter.slot);
-        bar.appendChild(autoButton(self));
+
+        var auto = autoButton(self);
+
+        bar.appendChild(auto);
 
         var add = k.button('pg-button pg-button-fill pg-button-sm ws-cb-new', t('new_task'), 'bi-plus-lg');
 
@@ -478,7 +605,73 @@
         });
         bar.appendChild(add);
 
+        // The board's menu "⋯" after "New task" (boardMenuRows()).
+        var more = boardMenuButton(self);
+
+        bar.appendChild(more);
+
+        barRows(bar, [views.node, groups, scale.node, status, grow, search, mine, self.filter.slot, auto, add, more], [search, add, more], [views.node, groups, scale.node, status, mine, self.filter.slot, auto]);
+
         return bar;
+    }
+
+    // Under 768 px the bar is two rows (ui/phone-bars-one-row.md): the
+    // search with "New task", then the tools on one line that scrolls
+    // sideways. The parts are moved, not reordered with CSS, so Tab follows
+    // what is drawn; from 768 px up they are one wrapping bar again.
+    function barRows(bar, wide, headParts, toolParts) {
+        var k = kit();
+        var head = k.el('div', 'ws-cb-bar-head');
+        var tools = k.el('div', 'ws-cb-bar-tools');
+        var query = window.matchMedia ? window.matchMedia('(max-width: 767.98px)') : null;
+
+        function arrange() {
+            if (!bar.isConnected && bar.parentNode) {
+                stop();
+                return;
+            }
+
+            var focused = document.activeElement;
+            var narrow = !!(query && query.matches);
+
+            if (narrow) {
+                headParts.forEach(function (part) { head.appendChild(part); });
+                toolParts.forEach(function (part) { tools.appendChild(part); });
+                wide.forEach(function (part) {
+                    if ((headParts.indexOf(part) < 0) && (toolParts.indexOf(part) < 0)) {
+                        part.remove();
+                    }
+                });
+                bar.appendChild(head);
+                bar.appendChild(tools);
+            } else {
+                wide.forEach(function (part) { bar.appendChild(part); });
+                head.remove();
+                tools.remove();
+            }
+
+            if (focused && (focused !== document.activeElement) && bar.contains(focused)) {
+                focused.focus();
+            }
+        }
+
+        function stop() {
+            if (query.removeEventListener) {
+                query.removeEventListener('change', arrange);
+            } else {
+                query.removeListener(arrange);
+            }
+        }
+
+        if (query) {
+            if (query.addEventListener) {
+                query.addEventListener('change', arrange);
+            } else {
+                query.addListener(arrange);
+            }
+        }
+
+        arrange();
     }
 
     // The toolbar's parts for the view and grouping chosen: the pressed
@@ -486,9 +679,13 @@
     // cancelled ones" only while the board is by status.
     function showView(self) {
         var list = prefs.view === 'list';
+        var timeline = prefs.view === 'timeline';
 
         Object.keys(self.views.items).forEach(function (view) {
             self.views.items[view].setAttribute('aria-pressed', (view === prefs.view) ? 'true' : 'false');
+        });
+        Object.keys(self.scale.items).forEach(function (key) {
+            self.scale.items[key].setAttribute('aria-pressed', (key === prefs.scale) ? 'true' : 'false');
         });
         Array.prototype.forEach.call(self.groups.children, function (item) {
             var on = item.getAttribute('data-ws-cb-group') === prefs.group;
@@ -496,9 +693,11 @@
             item.classList.toggle('active', on);
             item.setAttribute('aria-pressed', on ? 'true' : 'false');
         });
-        self.groups.hidden = list;
+        self.groups.hidden = list || timeline;
+        self.scale.node.hidden = !timeline;
         self.status.hidden = !list;
-        self.cancelledField.off = list || (prefs.group !== 'status');
+        self.cancelledField.off = list || (!timeline && (prefs.group !== 'status'));
+        self.coversField.off = list || timeline;
         self.filter.refresh();
     }
 
@@ -546,6 +745,14 @@
         var pane = self.body;
         var hadFocus = self.focusKey;
 
+        // A column menu open on the old columns goes with them.
+        if (self.stageMenu) {
+            self.stageMenu.changed = false;
+            stageMenuClose(self, false);
+        }
+
+        self.renaming = false;
+        self.adding = false;
         clear(pane);
 
         // The List view draws itself once its tasks are read (load()).
@@ -555,6 +762,50 @@
 
         if (!self.data) {
             pane.appendChild(k.el('div', 'small fg-secondary', t('loading')));
+            return;
+        }
+
+        if (timelineOn(self)) {
+            // A board read for another grouping waits for its own read.
+            if (self.data.group_by !== 'status') {
+                pane.appendChild(k.el('div', 'small fg-secondary', t('loading')));
+                return;
+            }
+
+            self.timeline = self.timeline || window.PGWsTimeline.freshState();
+            window.PGWsTimeline.draw(pane, {
+                k: k,
+                t: t,
+                data: self.data,
+                scale: prefs.scale,
+                state: self.timeline,
+                open: function (item) { openCard(self, item); },
+                // A bar moved: saved as the board's date column saves, the
+                // newest copy of a repeating task asking about the copies
+                // after it; putBack when nothing was saved.
+                move: function (request, putBack) {
+                    function go(series) {
+                        if (series) {
+                            request.data.series = series;
+                        }
+
+                        k.moveTask(request.data, false, reload, request.action, null, putBack);
+                    }
+
+                    if (!request.series) {
+                        go('');
+                        return;
+                    }
+
+                    k.askSeries().then(function (series) {
+                        if (series) {
+                            go(series);
+                        } else {
+                            putBack();
+                        }
+                    });
+                }
+            });
             return;
         }
 
@@ -587,6 +838,10 @@
 
         columns.forEach(function (column, index) {
             cols.appendChild(columnNode(self, column, index));
+
+            if (stageAddsAfter(self, column)) {
+                cols.appendChild(stageAddNode(self));
+            }
         });
 
         pane.appendChild(cols);
@@ -616,9 +871,15 @@
             var face = k.avatar(column.person, '1.4rem');
             face.classList.add('ws-cb-face');
             head.appendChild(face);
+        } else if (column.stage && !self.source) {
+            // A column of the channel's board: the dot in the column's tone.
+            head.appendChild(k.el('span', 'ws-cb-dot ws-cb-tone-' + column.stage.tone));
         } else if ((!self.source && (self.data.group_by === 'status')) || column.dot) {
             // A status column: the status's dot.
             head.appendChild(k.el('span', 'ws-cb-dot ws-cb-dot-' + column.key));
+        } else if (column.label && window.PGWsTaskLabels) {
+            // "By label": the dot in the label's tone, gray for "No label".
+            head.appendChild(k.el('span', 'ws-cb-dot ws-lb-dot ' + window.PGWsTaskLabels.toneClass(column.label.tone)));
         } else {
             var mark = k.icon(column.icon || 'bi-columns', 'ws-cb-col-icon');
 
@@ -631,13 +892,17 @@
         }
 
         head.appendChild(k.el('span', 'ws-cb-col-title', column.title));
-        head.appendChild(k.el('span', 'ws-cb-col-count', column.items.length));
+        head.appendChild(stageCount(self, column));
 
         // A new task with the column's value: its status, its person, its day.
         if (column.add && self.data.can_post) {
             var add = k.button('pg-icon-button pg-icon-button-sm ws-cb-add', '', 'bi-plus-lg', t('cb_add'));
             add.addEventListener('click', function () { newTask(self, column); });
             head.appendChild(add);
+        }
+
+        if (stageManaged(self, column)) {
+            head.appendChild(stageMenuButton(self, column, node));
         }
 
         node.appendChild(head);
@@ -675,7 +940,7 @@
         node.appendChild(list);
 
         if (column.add && self.data.can_post && !self.source) {
-            var addFoot = k.button('pg-button pg-button-ghost pg-button-sm ws-cb-add-foot', t('cb_add'), 'bi-plus-lg');
+            var addFoot = k.button('pg-button pg-button-quiet pg-button-sm ws-cb-add-foot', t('cb_add'), 'bi-plus-lg');
             addFoot.addEventListener('click', function () { newTask(self, column); });
             node.appendChild(addFoot);
         }
@@ -727,6 +992,14 @@
 
             case 'date':
                 return (column.drop === '') ? t('cb_drop_no_date') : t('cb_drop_date', column.title);
+
+            case 'label':
+                return column.drop ? t('lb_drop', column.title) : t('lb_drop_none');
+        }
+
+        // A column the channel made itself: the column, not only a status.
+        if (column.stage && (column.stage.id > 0)) {
+            return t('cb_drop_stage', column.title);
         }
 
         return t('cb_drop_status', column.title);
@@ -779,7 +1052,7 @@
             });
         } else if (item.kind === 'task') {
             k.onContext(card, function () {
-                return k.taskMenu({ id: item.id, number: item.number, title: item.title, status: item.status, open: item.open, due_date: item.due_date || '' }, reload);
+                return k.taskMenu({ id: item.id, number: item.number, title: item.title, status: item.status, open: item.open, due_date: item.due_date || '' }, reload, stageMoveItems(self, item, columnIndex));
             });
         }
 
@@ -790,6 +1063,20 @@
         var k = kit();
         var top = k.el('div', 'ws-cb-card-top');
         var end = k.el('span', 'ws-cb-card-end');
+
+        // The cover: the picture chosen in the task's "Files", else its first
+        // one, across the card's top; the channel's Board alone sends it.
+        if (item.cover && prefs.covers) {
+            var cover = k.el('img', 'ws-cb-cover');
+
+            cover.src = item.cover;
+            cover.alt = '';
+            cover.loading = 'lazy';
+            cover.decoding = 'async';
+            cover.draggable = false;
+            card.appendChild(cover);
+            card.classList.add('ws-cb-has-cover');
+        }
 
         top.appendChild(k.el('span', 'ws-cb-number', item.number));
 
@@ -846,6 +1133,39 @@
             card.appendChild(k.el('div', 'ws-cb-title', item.title));
         }
 
+        // The labels as tone chips, three and "+n" (workspace_task_labels.js).
+        var labels = window.PGWsTaskLabels ? window.PGWsTaskLabels.chips(item.labels, 3, t('lb_labels')) : null;
+
+        // Outside its own column (My Tasks' Board, a source whose columns
+        // are the five statuses; "By person", "By date") the card names the
+        // channel's column it stands in, before the labels; never inside it
+        // (channel_stages.php).
+        if (item.stage_chip && (!board || board.source || (board.data.group_by !== 'status'))) {
+            var stage = k.el('span', 'ws-stage-chip');
+
+            stage.appendChild(k.el('span', 'ws-cb-dot ws-cb-tone-' + (item.stage_tone || 'gray')));
+            stage.appendChild(k.el('span', 'ws-stage-chip-name', item.stage_chip));
+            stage.title = item.stage_chip;
+
+
+            if (!labels) {
+                labels = k.el('span', 'ws-lb-chips');
+            }
+
+            labels.insertBefore(stage, labels.firstChild);
+        }
+
+        if (labels) {
+            labels.classList.add('ws-cb-labels');
+            card.appendChild(labels);
+        }
+
+        // The fields marked "On the card", one quiet line under the labels
+        // (workspace_task_fields.js); the channel's Board alone sends it.
+        if (window.PGWsTaskFields && item.field_line && item.field_line.length) {
+            card.appendChild(window.PGWsTaskFields.cardLine(item.field_line));
+        }
+
         var meta = k.el('div', 'ws-cb-meta');
 
         // The due date as a chip: amber for today and tomorrow, rose with
@@ -856,7 +1176,7 @@
             var late = (tone === 'late') ? ((item.due_late === 1) ? t('cb_late_one') : t('cb_late', item.due_late)) : '';
 
             due.appendChild(k.icon((tone === 'done') ? 'bi-check2' : 'bi-calendar3', ''));
-            due.appendChild(document.createTextNode(late || item.due_label));
+            due.appendChild(k.el('span', 'ws-cb-due-text', late || item.due_label));
             meta.appendChild(due);
         }
 
@@ -886,6 +1206,14 @@
             notes.appendChild(document.createTextNode(String(item.notes_count)));
             notes.title = t('cb_notes', item.notes_count);
             meta.appendChild(notes);
+        }
+
+        if (item.files_count) {
+            var clip = k.el('span', 'ws-cb-notes ws-cb-files');
+            clip.appendChild(k.icon('bi-paperclip', 'me-1'));
+            clip.appendChild(document.createTextNode(String(item.files_count)));
+            clip.title = t('files_count', item.files_count);
+            meta.appendChild(clip);
         }
 
         // The assistant or agent holding the task, as a task row shows it
@@ -941,6 +1269,11 @@
     }
 
     function newTask(self, column) {
+        if (column.label) {
+            labelNewTask(self, column);
+            return;
+        }
+
         var k = kit();
         var defaults = self.hooks.taskDefaults();
         var add = column.add || {};
@@ -954,6 +1287,12 @@
         // A new task starts as "to do"; one made in another status column
         // goes there once it is saved.
         k.openTask(0, defaults, function (taskId) {
+            // A column of the channel's own: the task goes to that column.
+            if (add.stage && taskId && ((add.status !== 'todo') || !column.stage.first)) {
+                k.api('ws_task_stage', { task_id: taskId, stage: add.stage }).then(reload).catch(k.fail);
+                return;
+            }
+
             if (add.status && (add.status !== 'todo') && taskId) {
                 k.api('ws_task_status', { task_id: taskId, status: add.status }).then(reload).catch(k.fail);
                 return;
@@ -1010,7 +1349,7 @@
 
         switch (self.data.group_by) {
             case 'status':
-                k.api('ws_task_status', { task_id: item.id, status: to.drop }).then(function () {
+                k.api((to.stage && (to.stage.id > 0)) ? 'ws_task_stage' : 'ws_task_status', (to.stage && (to.stage.id > 0)) ? { task_id: item.id, stage: to.drop } : { task_id: item.id, status: to.drop }).then(function () {
                     k.toast(t('task_saved'), 'success');
                     reload();
                 }).catch(k.fail);
@@ -1057,6 +1396,18 @@
                         day.series = series;
                         k.moveTask(day, false, reload);
                     }
+                });
+                break;
+
+            case 'label':
+                // The column's label put on, the one it came from taken off;
+                // the eleventh label is refused in the store's words.
+                k.api('ws_task_labels', { task_id: item.id, add: to.drop, remove: from.drop }).then(function () {
+                    k.toast(t('task_saved'), 'success');
+                    reload();
+                }).catch(function (error) {
+                    k.fail(error);
+                    reload();
                 });
                 break;
         }
@@ -1162,6 +1513,790 @@
         }
     }
 
+    // ── A channel's own columns (includes/workspace/channel_stages.php) ──
+
+    var PHONE = '(max-width: 767.98px)';
+
+    // Whether the person may manage this column ("By status" of a channel).
+    function stageManaged(self, column) {
+        return !self.source && !!column.stage && !!(self.data.stages && self.data.stages.can_manage);
+    }
+
+    // The count in its pill; with a work limit "7/5", amber when over it.
+    // Nothing is refused over the limit.
+    function stageCount(self, column) {
+        var k = kit();
+        var count = column.items.length;
+        var limit = (column.stage && column.stage.takes_limit) ? (column.stage.work_limit || 0) : 0;
+        var pill = k.el('span', 'ws-cb-col-count' + ((limit && (count > limit)) ? ' ws-cb-over' : ''), limit ? (count + '/' + limit) : String(count));
+
+        if (limit) {
+            pill.title = t('cb_limit_count', count, limit);
+        }
+
+        return pill;
+    }
+
+    // "Add a column" stands after the last column of "Waiting".
+    function stageAddsAfter(self, column) {
+        return stageManaged(self, column) && self.data.stages.can_add && (column.stage.status === 'waiting') && column.stage.last;
+    }
+
+    // The column's write, then the board read again. The column's facts
+    // are kept in data while a menu stays open, so the menu reads them.
+    function stageWrite(self, action, data) {
+        var k = kit();
+
+        data.channel_id = self.channel.id;
+
+        return k.api(action, data).catch(function (error) {
+            k.fail(error);
+            load(self);
+            throw error;
+        });
+    }
+
+    // ── The board's menu "⋯" ──
+
+    // The board's share facts from its read: the open link or null, and
+    // whether this reader may make one; the "⋯" shows while a row is there.
+    function boardShare(self, share) {
+        self.share = share || null;
+
+        if (self.moreNode) {
+            self.moreNode.hidden = !boardMenuRows(self).length;
+        }
+    }
+
+    // "Task fields" in the board's menu, for who may define the channel's
+    // fields (workspace_task_fields.js); the cards are read again after a
+    // change, for their line.
+    function boardTaskFields(self, on) {
+        self.taskFields = !!on && !!window.PGWsTaskFields;
+
+        if (self.moreNode) {
+            self.moreNode.hidden = !boardMenuRows(self).length;
+        }
+    }
+
+    function boardTaskFieldsRows(self) {
+        if (!self.taskFields) {
+            return [];
+        }
+
+        return [{ icon: 'bi-sliders2', label: t('tf_title'), press: function () {
+            window.PGWsTaskFields.open(self.channel.id, function () { load(self); });
+        } }];
+    }
+
+    // The rows of the board's menu, each { icon, label, press, tone } or a
+    // { info, line } entry that takes no press. A step that adds a row to
+    // the menu adds it here: "Share the board…" while no link is open, or
+    // the open link's two lines and "Stop sharing" under a hairline.
+    function boardMenuRows(self) {
+        var rows = boardTaskFieldsRows(self);
+        var share = self.share;
+
+        if (share && share.open) {
+            rows.push({ rule: true });
+            rows.push({ info: t('sl_until', share.open.until), line: share.open.opened, icon: 'bi-link-45deg' });
+
+            if (share.open.can_revoke) {
+                rows.push({ icon: 'bi-x-circle', label: t('sl_stop'), tone: 'bad', press: function () { boardShareStop(self); } });
+            }
+        } else if (share && share.can_make) {
+            rows.push({ icon: 'bi-link-45deg', label: t('cb_share_board'), press: function () { boardShareDialog(self); } });
+        }
+
+        // No hairline above the first row.
+        while (rows.length && rows[0].rule) {
+            rows.shift();
+        }
+
+        return rows;
+    }
+
+    function boardMenuButton(self) {
+        var k = kit();
+        var button = k.button('pg-icon-button pg-icon-button-sm ws-cb-more', '', 'bi-three-dots', t('cb_board_menu'));
+
+        button.setAttribute('aria-haspopup', 'menu');
+        button.setAttribute('aria-expanded', 'false');
+        button.hidden = !boardMenuRows(self).length;
+        button.addEventListener('click', function (event) {
+            event.stopPropagation();
+
+            if (self.stageMenu && (self.stageMenu.button === button)) {
+                stageMenuClose(self, true);
+                return;
+            }
+
+            boardMenuOpen(self, button);
+        });
+        self.moreNode = button;
+
+        return button;
+    }
+
+    // The menu hangs under "⋯", its right edge on the button's; a bottom
+    // sheet at phone width. It shares the column menu's layer and closing.
+    function boardMenuOpen(self, button) {
+        var k = kit();
+        var phone = window.matchMedia && window.matchMedia(PHONE).matches;
+        var layer = k.el('div', phone ? 'ws-cb-sheet-layer' : 'ws-cb-menu-layer');
+        var menu = k.el('div', 'ws-cb-menu ws-cb-board-menu' + (phone ? ' ws-cb-sheet' : ''));
+        var open = { button: button, layer: layer, changed: false };
+
+        stageMenuClose(self, false);
+        menu.setAttribute('role', 'menu');
+        menu.setAttribute('aria-label', t('cb_board_menu'));
+
+        if (phone) {
+            menu.appendChild(k.el('div', 'ws-cb-sheet-grab'));
+        }
+
+        boardMenuRows(self).forEach(function (entry) {
+            if (entry.rule) {
+                menu.appendChild(k.el('div', 'ws-cb-mi-rule'));
+                return;
+            }
+
+            if (entry.info) {
+                var info = k.el('div', 'ws-cb-mi ws-cb-mi-info');
+                var words = k.el('div', 'ws-cb-mi-words');
+
+                info.setAttribute('role', 'none');
+                info.appendChild(k.icon(entry.icon, ''));
+                words.appendChild(k.el('span', '', entry.info));
+                words.appendChild(k.el('small', '', entry.line));
+                info.appendChild(words);
+                menu.appendChild(info);
+                return;
+            }
+
+            var item = k.el('button', 'ws-cb-mi' + (entry.tone ? ' ws-cb-mi-' + entry.tone : ''));
+
+            item.type = 'button';
+            item.setAttribute('role', 'menuitem');
+            item.appendChild(k.icon(entry.icon, ''));
+            item.appendChild(k.el('span', '', entry.label));
+            item.addEventListener('click', function () {
+                stageMenuClose(self, false);
+                entry.press();
+            });
+            menu.appendChild(item);
+        });
+
+        layer.appendChild(menu);
+        document.body.appendChild(layer);
+
+        if (!phone) {
+            var box = button.getBoundingClientRect();
+
+            menu.style.top = Math.min(box.bottom + 4, window.innerHeight - menu.offsetHeight - 8) + 'px';
+            menu.style.left = Math.max(8, box.right - menu.offsetWidth) + 'px';
+        }
+
+        open.outside = function (event) {
+            if (!menu.contains(event.target) && (event.target !== button) && !button.contains(event.target)) {
+                stageMenuClose(self, false);
+            }
+        };
+        open.keys = function (event) {
+            if (event.key === 'Escape') {
+                event.preventDefault();
+                event.stopPropagation();
+                stageMenuClose(self, true);
+            }
+        };
+        document.addEventListener('mousedown', open.outside, true);
+        document.addEventListener('keydown', open.keys, true);
+
+        self.stageMenu = open;
+        button.setAttribute('aria-expanded', 'true');
+
+        var first = menu.querySelector('button');
+
+        if (first) {
+            first.focus({ preventScroll: true });
+        }
+    }
+
+    // "Share the board…": the share links' dialog (the end as three
+    // choices) with the switch "Show people's names", off; Create makes the
+    // link, then the same dialog shows its address once.
+    function boardShareDialog(self) {
+        var k = kit();
+        var choices = String(t('sl_day_choices')).split(',');
+        var days = String(t('sl_day_default'));
+        var seg = k.form.seg(t('sl_ends'), choices.map(function (day) {
+            return [day, (day === '1') ? t('sl_day') : t('sl_days', day)];
+        }), function (value) {
+            days = value;
+            press();
+        }, 'ws-cb-share-days');
+
+        function press() {
+            Object.keys(seg.items).forEach(function (key) {
+                seg.items[key].setAttribute('aria-pressed', (key === days) ? 'true' : 'false');
+            });
+        }
+
+        press();
+
+        var details = k.el('div', 'ws-cb-share');
+        var people = k.form.switchRow(t('cb_share_people'), false);
+        var help = k.el('small', 'ws-cb-share-help', t('cb_share_people_help'));
+
+        details.appendChild(k.el('p', 'ws-cb-share-text', t('cb_share_text')));
+        details.appendChild(k.form.group(t('sl_ends'), seg.node));
+        people.row.classList.add('ws-cb-share-switch');
+        people.row.appendChild(help);
+        details.appendChild(people.row);
+
+        k.ask(t('cb_share_title'), t('sl_create'), false, details).then(function (yes) {
+            if (!yes) {
+                return;
+            }
+
+            k.api('ws_share_link_board_make', { channel_id: self.channel.id, days: days, show_people: people.input.checked ? 1 : 0 }).then(function (data) {
+                boardShare(self, data.share);
+                k.askClosed().then(function () { boardShareShow(data.url, data.until); });
+            }).catch(k.fail);
+        });
+    }
+
+    // The address of the new link, this once, with Copy; Done closes it.
+    function boardShareShow(url, until) {
+        var k = kit();
+        var row = k.el('div', 'ws-share-address');
+        var field = k.form.input('text', url);
+        var copy = k.lookButton('pg-button pg-button-quiet pg-button-sm', t('sl_copy'), 'bi-clipboard');
+
+        field.readOnly = true;
+        field.setAttribute('aria-label', t('sl_address'));
+        field.addEventListener('focus', function () { field.select(); });
+        copy.addEventListener('click', function () { k.copyText(url); });
+        row.appendChild(field);
+        row.appendChild(copy);
+
+        k.ask(t('cb_share_shown_once', until), t('sl_done'), false, row, { info: true });
+    }
+
+    // "Stop sharing", asked once as the other share links ask; the address
+    // stops working at once.
+    function boardShareStop(self) {
+        var k = kit();
+        var open = self.share && self.share.open;
+
+        if (!open) {
+            return;
+        }
+
+        k.ask(t('sl_stop_ask'), t('sl_stop'), true).then(function (yes) {
+            if (!yes) {
+                return;
+            }
+
+            k.api('ws_share_link_revoke', { link_id: open.id }).then(function () {
+                boardShare(self, { open: null, can_make: true });
+                load(self);
+            }).catch(k.fail);
+        });
+    }
+
+    // The ghost "⋯" at the head's end: shown on hover and focus, always on
+    // touch (the stylesheet).
+    function stageMenuButton(self, column, node) {
+        var k = kit();
+        var button = k.button('pg-icon-button pg-icon-button-sm ws-cb-stage-more', '', 'bi-three-dots', t('cb_stage_menu', column.title));
+
+        button.setAttribute('aria-haspopup', 'menu');
+        button.setAttribute('aria-expanded', 'false');
+        button.addEventListener('click', function (event) {
+            event.stopPropagation();
+
+            if (self.stageMenu && (self.stageMenu.button === button)) {
+                stageMenuClose(self, true);
+                return;
+            }
+
+            stageMenuOpen(self, column, node, button);
+        });
+
+        return button;
+    }
+
+    function stageMenuClose(self, focus) {
+        var open = self.stageMenu;
+
+        if (!open) {
+            return;
+        }
+
+        self.stageMenu = null;
+        document.removeEventListener('mousedown', open.outside, true);
+        document.removeEventListener('keydown', open.keys, true);
+        open.layer.remove();
+        open.button.setAttribute('aria-expanded', 'false');
+
+        if (focus && document.body.contains(open.button)) {
+            open.button.focus();
+        }
+
+        // A colour or a limit written while it was open: the board is read
+        // again now that no menu stands on it.
+        if (open.changed) {
+            load(self);
+        }
+    }
+
+    // The menu under "⋯", its right edge on the button's; a bottom sheet
+    // at phone width. "Done" offers every row but "Work limit"; "Cancelled"
+    // only "Rename" and "Colour".
+    function stageMenuOpen(self, column, node, button) {
+        var k = kit();
+        var stage = column.stage;
+        var phone = window.matchMedia && window.matchMedia(PHONE).matches;
+        var layer = k.el('div', phone ? 'ws-cb-sheet-layer' : 'ws-cb-menu-layer');
+        var menu = k.el('div', 'ws-cb-menu' + (phone ? ' ws-cb-sheet' : ''));
+        var open = { button: button, layer: layer, changed: false };
+
+        stageMenuClose(self, false);
+        menu.setAttribute('role', 'menu');
+        menu.setAttribute('aria-label', column.title);
+
+        if (phone) {
+            var title = k.el('div', 'ws-cb-sheet-title');
+
+            menu.appendChild(k.el('div', 'ws-cb-sheet-grab'));
+            title.appendChild(k.el('span', 'ws-cb-dot ws-cb-tone-' + stage.tone));
+            title.appendChild(k.el('span', '', column.title));
+            menu.appendChild(title);
+        }
+
+        var row = function (iconName, label, onPress, extra) {
+            var item = k.el('button', 'ws-cb-mi' + (extra || ''));
+
+            item.type = 'button';
+            item.setAttribute('role', 'menuitem');
+            item.appendChild(k.icon(iconName, ''));
+            item.appendChild(k.el('span', '', label));
+
+            if (onPress) {
+                item.addEventListener('click', onPress);
+            } else {
+                item.disabled = true;
+                item.setAttribute('aria-disabled', 'true');
+            }
+
+            menu.appendChild(item);
+
+            return item;
+        };
+
+        row('bi-pencil', t('cb_stage_rename'), function () {
+            stageMenuClose(self, false);
+            stageRename(self, column, node);
+        });
+
+        // The eight tones on a second line; a press saves at once and the
+        // menu stays open.
+        var colour = k.el('div', 'ws-cb-mi ws-cb-mi-wrap');
+        var tones = k.el('div', 'ws-cb-tones');
+
+        colour.appendChild(k.icon('bi-palette', ''));
+        colour.appendChild(k.el('span', '', t('cb_stage_colour')));
+        tones.setAttribute('role', 'radiogroup');
+        tones.setAttribute('aria-label', t('cb_stage_colour'));
+        (self.data.stages.tones || []).forEach(function (tone) {
+            var dot = k.el('button', 'ws-cb-tone ws-cb-tone-' + tone + ((tone === stage.tone) ? ' ws-cb-tone-on' : ''));
+
+            dot.type = 'button';
+            dot.setAttribute('role', 'radio');
+            dot.setAttribute('aria-checked', (tone === stage.tone) ? 'true' : 'false');
+            dot.setAttribute('aria-label', t('cb_tone_' + tone));
+            dot.title = t('cb_tone_' + tone);
+            dot.addEventListener('click', function () {
+                if (tone === stage.tone) {
+                    return;
+                }
+
+                Array.prototype.forEach.call(tones.children, function (other) {
+                    other.classList.toggle('ws-cb-tone-on', other === dot);
+                    other.setAttribute('aria-checked', (other === dot) ? 'true' : 'false');
+                });
+
+                var headDot = node.querySelector('.ws-cb-col-head .ws-cb-dot');
+
+                if (headDot) {
+                    headDot.className = 'ws-cb-dot ws-cb-tone-' + tone;
+                }
+
+                stage.tone = tone;
+                open.changed = true;
+                stageWrite(self, 'ws_channel_stage_change', { stage: stage.ref, tone: tone });
+            });
+            tones.appendChild(dot);
+        });
+        colour.appendChild(tones);
+        menu.appendChild(colour);
+
+        // A number field in the row: empty or 0 for none, 1 to 999; saved
+        // on Enter and on leaving the field, the head's pill following.
+        if (stage.takes_limit) {
+            var limitRow = k.el('label', 'ws-cb-mi');
+            var limit = k.el('input', 'pg-input pg-input-sm ws-cb-limit');
+
+            limit.type = 'number';
+            limit.min = '0';
+            limit.max = '999';
+            limit.inputMode = 'numeric';
+            limit.value = stage.work_limit ? String(stage.work_limit) : '';
+            limitRow.appendChild(k.icon('bi-speedometer2', ''));
+            limitRow.appendChild(k.el('span', '', t('cb_stage_limit')));
+            limitRow.appendChild(limit);
+
+            var saveLimit = function () {
+                var value = parseInt(limit.value, 10);
+
+                value = (isNaN(value) || (value < 0)) ? 0 : Math.min(value, 999);
+                limit.value = value ? String(value) : '';
+
+                if (value === (stage.work_limit || 0)) {
+                    return;
+                }
+
+                stage.work_limit = value;
+                open.changed = true;
+
+                var pill = node.querySelector('.ws-cb-col-count');
+
+                if (pill) {
+                    pill.replaceWith(stageCount(self, column));
+                }
+
+                stageWrite(self, 'ws_channel_stage_change', { stage: stage.ref, work_limit: value });
+            };
+
+            limit.addEventListener('keydown', function (event) {
+                if (event.key === 'Enter') {
+                    event.preventDefault();
+                    saveLimit();
+                }
+            });
+            limit.addEventListener('blur', saveLimit);
+            menu.appendChild(limitRow);
+        }
+
+        if (!stage.single) {
+            var moveTo = function (direction) {
+                return function () {
+                    stageMenuClose(self, false);
+                    stageWrite(self, 'ws_channel_stage_move', { stage: stage.ref, direction: direction }).then(function () {
+                        load(self);
+                    }).catch(function () {});
+                };
+            };
+
+            row('bi-arrow-left', t('cb_stage_left'), stage.first ? null : moveTo(-1), stage.first ? ' ws-cb-mi-off' : '');
+            row('bi-arrow-right', t('cb_stage_right'), stage.last ? null : moveTo(1), stage.last ? ' ws-cb-mi-off' : '');
+
+            menu.appendChild(k.el('div', 'ws-cb-mi-rule'));
+
+            var alone = stage.first && stage.last;
+            var remove = row('bi-trash3', t('cb_stage_delete'), alone ? null : function () {
+                stageMenuClose(self, false);
+                stageDelete(self, column, button);
+            }, ' ws-cb-mi-bad' + (alone ? ' ws-cb-mi-off' : ''));
+
+            if (alone) {
+                remove.title = t('cb_stage_last');
+            }
+        }
+
+        layer.appendChild(menu);
+        document.body.appendChild(layer);
+
+        if (!phone) {
+            var box = button.getBoundingClientRect();
+            var width = menu.offsetWidth;
+
+            menu.style.top = Math.min(box.bottom + 4, window.innerHeight - menu.offsetHeight - 8) + 'px';
+            menu.style.left = Math.max(8, box.right - width) + 'px';
+        }
+
+        open.outside = function (event) {
+            if (!menu.contains(event.target) && (event.target !== button) && !button.contains(event.target)) {
+                stageMenuClose(self, false);
+            }
+        };
+        open.keys = function (event) {
+            if (event.key === 'Escape') {
+                event.preventDefault();
+                event.stopPropagation();
+                stageMenuClose(self, true);
+            }
+        };
+        document.addEventListener('mousedown', open.outside, true);
+        document.addEventListener('keydown', open.keys, true);
+
+        self.stageMenu = open;
+        button.setAttribute('aria-expanded', 'true');
+
+        var first = menu.querySelector('button:not([disabled])');
+
+        if (first) {
+            first.focus({ preventScroll: true });
+        }
+    }
+
+    // "Rename": the name becomes a field in place. Enter and leaving the
+    // field save, Esc gives up; an empty name puts the old one back.
+    function stageRename(self, column, node) {
+        var k = kit();
+        var title = node.querySelector('.ws-cb-col-title');
+        var head = node.querySelector('.ws-cb-col-head');
+
+        if (!title || !head) {
+            return;
+        }
+
+        var field = k.el('input', 'pg-input pg-input-sm ws-cb-rename');
+        var hint = k.el('div', 'ws-cb-rename-hint', t('cb_stage_rename_hint'));
+        var done = false;
+
+        field.type = 'text';
+        field.maxLength = 60;
+        field.value = column.title;
+        field.setAttribute('aria-label', t('cb_stage_name'));
+        title.replaceWith(field);
+        head.after(hint);
+        self.renaming = true;
+
+        var finish = function (save) {
+            if (done) {
+                return;
+            }
+
+            done = true;
+            self.renaming = false;
+
+            var name = field.value.replace(/\s+/g, ' ').trim();
+
+            hint.remove();
+            field.replaceWith(title);
+
+            if (!save || !name || (name === column.title)) {
+                return;
+            }
+
+            title.textContent = name;
+            stageWrite(self, 'ws_channel_stage_change', { stage: column.stage.ref, name: name }).then(function () {
+                load(self);
+            }).catch(function () {});
+        };
+
+        field.addEventListener('keydown', function (event) {
+            if (event.key === 'Enter') {
+                event.preventDefault();
+                finish(true);
+            } else if (event.key === 'Escape') {
+                event.preventDefault();
+                event.stopPropagation();
+                finish(false);
+            }
+        });
+        field.addEventListener('blur', function () { finish(true); });
+        field.focus();
+        field.select();
+    }
+
+    // "Delete the column" asks, naming the column its tasks go to.
+    function stageDelete(self, column, button) {
+        var k = kit();
+        var stage = column.stage;
+        var line = k.el('p', 'mb-0 fg-secondary', t('cb_stage_delete_line', stage.tasks || 0, stage.heir));
+
+        k.ask(t('cb_stage_delete_ask', column.title), t('cb_stage_delete_ok'), true, line).then(function (yes) {
+            if (!yes) {
+                if (document.body.contains(button)) {
+                    button.focus();
+                }
+
+                return;
+            }
+
+            stageWrite(self, 'ws_channel_stage_delete', { stage: stage.ref }).then(function () {
+                k.toast(t('cb_stage_deleted'), 'success');
+                load(self);
+            }).catch(function () {});
+        });
+    }
+
+    // "Add a column": a dashed button that becomes a small form in its
+    // place: the name, the status (not "Cancelled"), Cancel and Add.
+    function stageAddNode(self) {
+        var k = kit();
+        var wrap = k.el('div', 'ws-cb-add-col');
+        var button = k.el('button', 'ws-cb-add-col-button');
+
+        button.type = 'button';
+        button.appendChild(k.icon('bi-plus-lg', ''));
+        button.appendChild(k.el('span', '', t('cb_stage_add')));
+        button.addEventListener('click', function () {
+            self.adding = true;
+            wrap.replaceChildren(stageAddForm(self, wrap, button));
+        });
+        wrap.appendChild(button);
+
+        return wrap;
+    }
+
+    function stageAddForm(self, wrap, button) {
+        var k = kit();
+        var options = self.data.stages;
+        var form = k.el('form', 'ws-cb-add-form');
+        var name = k.el('input', 'pg-input pg-input-sm');
+        var picked = k.el('div', 'ws-cb-add-status');
+        var dot = k.el('span', 'ws-cb-dot');
+        var status = k.el('select', 'pg-input pg-input-sm');
+        var foot = k.el('div', 'ws-cb-add-foot-row');
+        var cancel = k.button('pg-button pg-button-ghost pg-button-sm', t('cancel'));
+        var add = k.button('pg-button pg-button-fill pg-button-sm', t('cb_stage_add_ok'));
+        var nameId = 'ws-cb-add-name';
+        var statusId = 'ws-cb-add-status';
+        var nameLabel = k.el('label', 'pg-field-label', t('cb_stage_name'));
+        var statusLabel = k.el('label', 'pg-field-label', t('cb_stage_status'));
+
+        name.type = 'text';
+        name.maxLength = 60;
+        name.id = nameId;
+        nameLabel.htmlFor = nameId;
+        status.id = statusId;
+        statusLabel.htmlFor = statusId;
+
+        (options.statuses || []).forEach(function (entry) {
+            var option = k.el('option', '', entry.label);
+
+            option.value = entry.key;
+            status.appendChild(option);
+        });
+        status.value = 'doing';
+
+        var tint = function () {
+            var entry = (options.statuses || []).filter(function (one) { return one.key === status.value; })[0];
+
+            dot.className = 'ws-cb-dot ws-cb-tone-' + (entry ? entry.tone : 'gray');
+        };
+
+        tint();
+        status.addEventListener('change', tint);
+        picked.appendChild(dot);
+        picked.appendChild(status);
+
+        cancel.type = 'button';
+        add.type = 'submit';
+        foot.appendChild(cancel);
+        foot.appendChild(add);
+
+        form.appendChild(nameLabel);
+        form.appendChild(name);
+        form.appendChild(statusLabel);
+        form.appendChild(picked);
+        form.appendChild(foot);
+
+        var giveUp = function () {
+            self.adding = false;
+            wrap.replaceChildren(button);
+            button.focus();
+        };
+
+        cancel.addEventListener('click', giveUp);
+        form.addEventListener('keydown', function (event) {
+            if (event.key === 'Escape') {
+                event.preventDefault();
+                event.stopPropagation();
+                giveUp();
+            }
+        });
+        form.addEventListener('submit', function (event) {
+            event.preventDefault();
+
+            var value = name.value.replace(/\s+/g, ' ').trim();
+
+            if (!value) {
+                name.focus();
+                return;
+            }
+
+            add.disabled = true;
+            stageWrite(self, 'ws_channel_stage_add', { name: value, status: status.value, tone: stageNextTone(self) }).then(function () {
+                load(self);
+            }).catch(function () {
+                add.disabled = false;
+            });
+        });
+
+        setTimeout(function () { name.focus(); }, 0);
+
+        return form;
+    }
+
+    // The new column takes the first tone no column wears yet.
+    function stageNextTone(self) {
+        var used = {};
+
+        (self.data.columns || []).forEach(function (column) {
+            if (column.stage) {
+                used[column.stage.tone] = true;
+            }
+        });
+
+        var free = (self.data.stages.tones || []).filter(function (tone) { return !used[tone]; });
+
+        return free.length ? free[0] : '';
+    }
+
+    // "Move to" in a card's menu (and its bottom sheet on a phone): the
+    // columns of a board that made its own, a tick on the card's column; a
+    // status with several columns names its status before each.
+    function stageMoveItems(self, item, columnIndex) {
+        var columns = (self.data && self.data.columns) || [];
+
+        if (self.source || !item.can_edit || (self.data.group_by !== 'status') || !columns.some(function (column) { return column.stage && (column.stage.id > 0); })) {
+            return [];
+        }
+
+        var shared = {};
+
+        columns.forEach(function (column) {
+            if (column.stage) {
+                shared[column.stage.status] = (shared[column.stage.status] || 0) + 1;
+            }
+        });
+
+        var items = ['-'];
+
+        columns.forEach(function (column, index) {
+            if (!column.stage || (column.drop === null)) {
+                return;
+            }
+
+            items.push({
+                label: (shared[column.stage.status] > 1) ? (column.stage.status_label + ' · ' + column.title) : column.title,
+                checked: index === columnIndex,
+                action: function () {
+                    if (index !== columnIndex) {
+                        move(self, item, columnIndex, index);
+                    }
+                }
+            });
+        });
+
+        return items;
+    }
+
     // ── Automations (includes/workspace/channel_board_rules.php) ──
 
     // "Automations" on the toolbar, with the count of the rules that are
@@ -1242,20 +2377,29 @@
     // The columns drawn again for their rule lines, unless a card is in
     // the reader's hand.
     function redrawBoard(self) {
-        if ((prefs.view === 'board') && self.data && !self.drag && !self.lifted) {
+        if ((prefs.view === 'board') && self.data && !self.drag && !self.lifted && !self.stageMenu && !self.renaming && !self.adding) {
             draw(self);
         }
     }
 
-    // The lines of the rules that are on and tied to a status column.
+    // The lines of the rules that are on and tied to a column: a status's
+    // rules under its first column, then the flows that wait for a task to
+    // come to this own column ('stage:<id>', its key).
     function ruleLines(self, column) {
         if (self.source || !self.rules || !self.data || (self.data.group_by !== 'status')) {
             return [];
         }
 
         var lines = self.rules.lines || {};
+        var keys = [(column.rule_key !== undefined) ? column.rule_key : column.key];
 
-        return Object.prototype.hasOwnProperty.call(lines, column.key) ? lines[column.key] : [];
+        if (column.stage && column.stage.id && (keys[0] !== column.key)) {
+            keys.push(column.key);
+        }
+
+        return keys.reduce(function (all, key) {
+            return (key && Object.prototype.hasOwnProperty.call(lines, key)) ? all.concat(lines[key]) : all;
+        }, []);
     }
 
     // The drawer from the right: the automations' tile, its title and one
@@ -1609,6 +2753,45 @@
 
     // ── What the channel screen calls ──
 
+    // ── Labels (includes/workspace/labels.php) ──
+
+    // The "Label" of Filter: every label, none, or one of the channel's.
+    function labelField(self) {
+        var k = kit();
+
+        if (!window.PGWsTaskLabels) {
+            return null;
+        }
+
+        var select = window.PGWsTaskLabels.filter(k, self.channel.id, self.label || 0, function (value) {
+            self.label = value;
+            load(self);
+        });
+
+        return {
+            label: t('lb_label'),
+            control: select,
+            tag: function () { return self.label ? t('lb_label') + ': ' + k.bar.selectedText(select) : ''; },
+            clear: function () { self.label = 0; select.value = '0'; }
+        };
+    }
+
+    // "New task in this column" of a label's column: New task, then the
+    // label put on the task saved.
+    function labelNewTask(self, column) {
+        var k = kit();
+        var add = (column.add && column.add.labels) || [];
+
+        k.openTask(0, self.hooks.taskDefaults(), function (taskId) {
+            if (taskId && add.length) {
+                k.api('ws_task_labels', { task_id: taskId, labels: add }).then(reload).catch(k.fail);
+                return;
+            }
+
+            reload();
+        });
+    }
+
     function state(pane, channel, hooks) {
         return {
             pane: pane,
@@ -1630,6 +2813,9 @@
             columnNodes: [],
             rules: null,
             rulesAsked: false,
+            stageMenu: null,
+            renaming: false,
+            adding: false,
             autoNode: null,
             drawer: null
         };
@@ -1637,12 +2823,16 @@
 
     // hooks: openMessage(id), openSummary(), taskDefaults(), refresh(),
     // listInto(body, filters) draws the List view, viewChanged(), view
-    // ('board', 'list' or '' for the one kept) the view to open on.
+    // ('board', 'list', 'timeline' or '' for the one kept) the view to
+    // open on.
     function mount(pane, channel, hooks) {
         board = state(pane, channel, hooks);
+        // The Board tab takes the rounder look's pills and round icon
+        // buttons (ui/look-rounder-tokens.md).
+        pane.classList.add('pg-round');
 
         if (board.hooks.view) {
-            prefs.view = (board.hooks.view === 'list') ? 'list' : 'board';
+            prefs.view = knownView(board.hooks.view);
         }
 
         var frame = kit().el('div', 'ws-bar-frame');
@@ -1656,6 +2846,38 @@
         showView(board);
         draw(board);
         load(board);
+        timelineWidth(board);
+    }
+
+    // The Timeline view draws bars from 768 px and the list by week under
+    // it: crossing the width draws it again.
+    function timelineWidth(self) {
+        var query = window.matchMedia ? window.matchMedia('(max-width: 767.98px)') : null;
+
+        if (!query) {
+            return;
+        }
+
+        function changed() {
+            if (!document.body.contains(self.pane)) {
+                if (query.removeEventListener) {
+                    query.removeEventListener('change', changed);
+                } else {
+                    query.removeListener(changed);
+                }
+                return;
+            }
+
+            if ((self === board) && timelineOn(self) && self.data) {
+                draw(self);
+            }
+        }
+
+        if (query.addEventListener) {
+            query.addEventListener('change', changed);
+        } else {
+            query.addListener(changed);
+        }
     }
 
     // A board over another source of cards (a workflow table's rows, My
@@ -1678,7 +2900,7 @@
     // read again when something on it changed, unless a card is in the
     // reader's hand.
     function stamp(value) {
-        if (!board || !value || (value === board.stamp) || board.drag || board.lifted || !document.body.contains(board.pane)) {
+        if (!board || !value || (value === board.stamp) || board.drag || board.lifted || board.stageMenu || board.renaming || board.adding || !document.body.contains(board.pane)) {
             return;
         }
 

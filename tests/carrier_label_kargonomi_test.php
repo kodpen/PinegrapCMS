@@ -588,3 +588,77 @@ function test_carrier_label_kargonomi_district_lookup_reads_the_district_first()
 
 	pg_assert_true(pg_label_kargonomi_needs_district());
 }
+
+// The store's states table ships "Afyon" and older addresses say "İçel":
+// the province is found by its code when Kargonomi's list writes the
+// official name.
+function test_carrier_label_kargonomi_province_found_by_its_code()
+{
+	$states = json_decode(carrier_label_kargonomi_test_fixture('states.json'), true);
+
+	pg_assert_same('3', pg_label_kargonomi_state_id($states, 'Afyon', 'TR-03'));
+	pg_assert_same('3', pg_label_kargonomi_state_id($states, 'AFY', '03'), 'a bare plate number for a name no list knows');
+	pg_assert_same('33', pg_label_kargonomi_state_id($states, 'İçel', ''), 'the code read from the name');
+	pg_assert_same('6', pg_label_kargonomi_state_id($states, 'Ankara', 'TR-06'));
+	pg_assert_same('', pg_label_kargonomi_state_id($states, 'Hakkari', 'TR-30'), 'a province not in the list');
+	pg_assert_same('', pg_label_kargonomi_state_id($states, 'Atlantis', ''));
+
+	$shipment = carrier_label_kargonomi_test_shipment();
+	$shipment['recipient']['state'] = 'Afyon';
+	$shipment['recipient']['state_code'] = 'TR-03';
+	$shipment['recipient']['city'] = 'Sandıklı';
+
+	carrier_label_kargonomi_test_stub(array('GET /states' => array('states.json')));
+	pg_label_call('kargonomi', 'create', array($shipment, carrier_label_kargonomi_test_account()));
+	$sent = carrier_label_kargonomi_test_sent();
+	carrier_label_kargonomi_test_done();
+
+	pg_assert_same(array('GET /states', 'GET /cities/3'), $sent, 'the districts of Afyonkarahisar are read');
+}
+
+// The label answer may be the base64 text as a JSON string.
+function test_carrier_label_kargonomi_label_as_a_json_string()
+{
+	$pdf = "%PDF-1.4\n" . str_repeat('label ', 20) . "\n%%EOF";
+
+	pg_assert_same($pdf, pg_label_kargonomi_document(json_encode(base64_encode($pdf)), array()));
+	pg_assert_same($pdf, pg_label_kargonomi_document(base64_encode($pdf), array()), 'a bare base64 body as before');
+	pg_assert_same('', pg_label_kargonomi_document(json_encode('not a label'), array()));
+}
+
+// A place typed with a space, a circumflex or a dot in it is the same place.
+function test_carrier_label_kargonomi_place_spelled_otherwise()
+{
+	$cities = array('data' => array(
+		array('id' => 1, 'name' => 'EYÜPSULTAN'),
+		array('id' => 2, 'name' => 'KAHTA'),
+		array('id' => 3, 'name' => 'SULTANBEYLİ'),
+	));
+
+	pg_assert_same('1', pg_label_kargonomi_place_id($cities, 'Eyüp Sultan'));
+	pg_assert_same('2', pg_label_kargonomi_place_id($cities, 'Kâhta'));
+	pg_assert_same('3', pg_label_kargonomi_place_id($cities, 'Sultan-beyli.'));
+	pg_assert_same('', pg_label_kargonomi_place_id($cities, 'Eyüp'), 'a part of a name is no match');
+	pg_assert_same('', pg_label_kargonomi_place_id($cities, '...'));
+}
+
+// The status is read in any case, as track() reads it: a failed carrier
+// order written in capitals is a plain failure after one read.
+function test_carrier_label_kargonomi_order_failed_in_capitals()
+{
+	$failed = json_decode(carrier_label_kargonomi_test_fixture('shipment_failed.json'), true);
+	$failed['status'] = 'WEBSERVICE_ORDER_FAILED';
+
+	carrier_label_kargonomi_test_stub(carrier_label_kargonomi_test_places_and_draft() + array(
+		'POST /confirm-shipping-price' => array('confirm.json'),
+		'GET /shipments/8'             => array(array(200, json_encode($failed))),
+	));
+	$answer = pg_label_call('kargonomi', 'create', array(carrier_label_kargonomi_test_shipment(), carrier_label_kargonomi_test_account()));
+	$reads = count(array_keys(carrier_label_kargonomi_test_sent(), 'GET /shipments/8'));
+	carrier_label_kargonomi_test_done();
+
+	pg_assert_false($answer['success']);
+	pg_assert_false($answer['unclear']);
+	pg_assert_contains('could not make the carrier\'s order', $answer['error']);
+	pg_assert_same(1, $reads);
+}

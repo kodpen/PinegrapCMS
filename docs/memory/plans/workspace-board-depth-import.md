@@ -15,7 +15,7 @@ description: Plan workspace-board-depth: BD6, a Trello board's JSON export broug
 - The board: the channel's name and topic.
 - A list: a column, in its order. The preview offers a status for each (first lists "To do", a list named like done "Done", the rest "In progress") and the person corrects it. Archived lists are left out.
 - A label with a name: a channel label, its colour to the nearest of the eight tones. A label without a name gets its colour's name.
-- A card: a task. Title, description (Markdown through `ws_note_import_convert()`'s rules), due date, start date, its list's column, its labels. An archived card: left out, or made "Cancelled" by a switch of the preview.
+- A card: a task. Title, description (Markdown through `ws_note_import_convert()`'s rules), due date, start date, its list's column, its labels. An archived card: left out, or made "Cancelled" by a switch of the preview that starts off (owner, 2026-12-04).
 - A checklist: the description's checklist, one after another under its name, ticks kept.
 - A comment: a task note, starting with its writer's name and date, in the importer's name.
 - A member: the preview lists the board's members and offers a team member for each by name; unmatched ones give the task to nobody. Assignments keep `ws_can_assign_to()`.

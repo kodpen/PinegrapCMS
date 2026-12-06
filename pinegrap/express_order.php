@@ -1590,9 +1590,7 @@ if (ECOMMERCE_SHIPPING) {
             "SELECT id, name, arrival_date, code, custom, custom_maximum_arrival_date
             FROM arrival_dates
             WHERE
-                (status = 'enabled')
-                AND (start_date <= CURRENT_DATE())
-                AND (concat(end_date, ' " . ECOMMERCE_END_OF_DAY_TIME . "') > NOW())",
+                " . pg_arrival_dates_offered_sql(ECOMMERCE_END_OF_DAY_TIME),
             'id');
 
         $number_of_recipients = count($recipients);

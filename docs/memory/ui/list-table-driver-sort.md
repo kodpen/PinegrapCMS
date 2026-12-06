@@ -13,7 +13,7 @@ description: List table driver sorting and filters in the browser: heading click
 - Why: the server drew that menu once, so after a heading click it showed and sent the old levels, and adding a level dropped the heading's sort; Shift was the only other way and no heading showed a second level. The owner's "birden fazla sıralama seçeneği çalışmıyor" (2026-11-04, #6466).
 
 ## How does a list printed whole sort?
-- Browser mode (`data-pg-list-mode="browser"`) sorts on load by the kept levels; `sortRows()`/`compareSortValues()` (Node test): numbers as numbers, the rest by the page language's collator (`Intl.Collator`), empty first, ties kept, a cell's `data-pg-sort-value` before its text.
+- Browser mode (`data-pg-list-mode="browser"`) sorts on load by the kept levels; `sortRows()`/`compareSortValues()` (Node test): numbers as numbers, the rest by the page language's collator (`Intl.Collator`), empty first, ties kept, a cell's `data-pg-sort-value` before its text, read as the search reads it (`sortCellValue()`: an open quick edit field as its value, a select as its choice).
 - A printed list (`data-pg-list-printed`) posts its sort to `list_table_sort` (`pg_list_table_printed_sort()`), so the screen comes back sorted the same way.
 
 ## How does a filter button narrow the list?

@@ -1,0 +1,125 @@
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * A channel Data table's card in the conversation
+ * (assets/js/workspace_table_card.js): look A's plain card holding a head
+ * (the Data tile, the name, Open and the ⋯ menu), the first rows as a small
+ * table that scrolls sideways inside the card, and a muted foot. These
+ * rules only place the parts. Also the "Add a table" window of Insert's
+ * Table (assets/js/workspace_table_window.js). A source of backend.min.css
+ * (includes/asset_lists/css/backend.txt).
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+@layer custom {
+
+  .ws-tc-card {
+    min-width: 0;
+    padding: 12px 14px;
+  }
+  .ws-tc-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+  .ws-tc-head .pg-icon-tile,
+  .ws-tc-head .pg-button,
+  .ws-tc-head .pg-icon-button {
+    flex: none;
+  }
+  .ws-tc-name {
+    min-width: 0;
+    font-weight: var(--pg-weight-strong);
+    color: var(--pg-fg-body);
+    text-decoration: none;
+  }
+  a.ws-tc-name:hover,
+  a.ws-tc-name:focus-visible {
+    text-decoration: underline;
+  }
+
+  /* The rows: one line a cell, the head line under a thin rule; wider
+     than the card, they scroll sideways inside it, never the page. */
+  .ws-tc-scroll {
+    max-width: 100%;
+    margin-top: 10px;
+    overflow-x: auto;
+  }
+  .ws-tc-table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+  .ws-tc-table th,
+  .ws-tc-table td {
+    max-width: 14rem;
+    padding: 6px 12px 6px 0;
+    text-align: start;
+    white-space: nowrap;
+    vertical-align: middle;
+  }
+  .ws-tc-table th {
+    font-weight: var(--pg-weight-strong);
+    border-bottom: 1px solid var(--pg-border-color-translucent);
+  }
+  .ws-tc-table td.text-end {
+    text-align: end;
+  }
+  .ws-tc-table tbody tr + tr td {
+    border-top: 1px solid var(--pg-border-color-translucent);
+  }
+  .ws-tc-table .ws-tc-more {
+    font-weight: var(--pg-weight-regular);
+  }
+
+  /* An empty or binned table: the words, then one quiet button. */
+  .ws-tc-state {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-top: 10px;
+  }
+  .ws-tc-foot {
+    margin-top: 8px;
+  }
+
+  /* On a phone Open is its icon, so the name keeps the line. */
+  @media (max-width: 575.98px) {
+    .ws-tc-open .pg-btn-label {
+      display: none;
+    }
+  }
+
+  /* "Add a table": the choice cards one under the other on every width,
+     the chosen card's fields under the group. */
+  .ws-tw-choices.pg-start-choice {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ws-tw-under {
+    margin-top: 16px;
+  }
+  .ws-tw-under:empty {
+    display: none;
+  }
+  .ws-tw-pick {
+    padding: 0;
+  }
+
+  /* Under 576 px a sheet from the bottom, as tall as it needs. */
+  .ws-tw-sheet {
+    --pg-drawer-height: auto;
+    max-height: 90vh;
+  }
+  .ws-tw-sheet.drawer-bottom {
+    border-start-start-radius: var(--pg-radius-sheet);
+    border-start-end-radius: var(--pg-radius-sheet);
+  }
+  .ws-tw-sheet .drawer-body {
+    overflow-y: auto;
+  }
+}

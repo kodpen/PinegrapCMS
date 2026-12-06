@@ -668,7 +668,7 @@ function test_workspace_mcp_agent_reads_a_workspace_task()
 
 function test_workspace_mcp_agent_answer_on_a_task_mentions_nobody()
 {
-	pg_assert_same('Ask ‹@user:12> about ‹#order:3>.', ws_mcp_agent_neutral(" Ask <@user:12> about <#order:3>. ", 100));
+	pg_assert_same("Ask ‹@\u{2060}user:12> about ‹#order:3>.", ws_mcp_agent_neutral(" Ask <@user:12> about <#order:3>. ", 100));
 	pg_assert_same('a < b', ws_mcp_agent_neutral('a < b', 100), 'only a tag\'s bracket changes');
 	pg_assert_same('abcd…', ws_mcp_agent_neutral('abcdefghij', 5), 'cut with a mark');
 	pg_assert_same("> Ayşe: one\n> two", ws_mcp_agent_quote("one\ntwo", 'Ayşe'));
@@ -680,7 +680,7 @@ function test_workspace_mcp_agent_answer_mentions_nobody()
 
 	pg_assert_contains('@helpdesk', $body);
 	pg_assert_contains('`ask`', $body, 'a backtick in the name does not break the code');
-	pg_assert_contains("Ask ‹@user:12> in ‹#channel:3>.\n**Done.**", $body, 'the answer stays Markdown, its tags mention nobody');
+	pg_assert_contains("Ask ‹@\u{2060}user:12> in ‹#channel:3>.\n**Done.**", $body, 'the answer stays Markdown, its tags mention nobody');
 
 	$long = ws_mcp_agent_answer_body('helpdesk', 'ask', str_repeat('x', 10000));
 

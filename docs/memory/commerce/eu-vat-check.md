@@ -5,7 +5,7 @@ module: vat_check
 ---
 
 ## What does includes/fn/vat_check.php hold?
-- `pg_vat_id_clean($id, $country)` (pure): drops spaces, dots, dashes, slashes, underscores, upper-cases, reads the prefix from the id or takes the billing country's, checks the number against `pg_vat_id_patterns()`. Errors: `empty`, `characters`, `country`, `format`.
+- `pg_vat_id_clean($id, $country)` (pure): drops spaces, dots, dashes, slashes, underscores, upper-cases, reads the prefix from the id or takes the billing country's, checks the number against `pg_vat_id_patterns()`. A French id typed without FR whose key looks like another prefix (AT123456789) takes the billing country when the read prefix's pattern does not fit and the country's fits the whole id. Errors: `empty`, `characters`, `country`, `format`.
 - Prefixes are VIES's, not ISO: Greece is `EL` (a typed `GR…` id and the ISO country `GR` both become `EL`); `XI` (Northern Ireland) is checkable by a typed prefix only, since a billing country `GB` cannot tell it. `pg_vat_vies_prefix($iso)` and `pg_vat_eu_member($iso)` take ISO codes and refuse `EL`, `XI`, `GB`.
 - `pg_vat_check($id, $options)`: malformed ids answer `status = 'malformed'` with no call; otherwise one POST through `pg_curl_run()` (10 s, connect 5 s, 64 KB cap) to `PG_VAT_VIES_URL` (`…/vies/rest-api/check-vat-number`, JSON `countryCode`, `vatNumber`). No key: VIES is free and open. Option `requester` (the site's own VAT id) adds `requesterMemberStateCode`/`requesterNumber`, and VIES answers a consultation number (`request_id`), the auditor's proof. Option `http` replaces the transport in tests.
 

@@ -216,6 +216,37 @@ function test_api_contact_groups_refresh_answer_follows_the_pass()
 	), api_contact_group_refresh_answer(4, array('done' => true, 'added' => 0, 'removed' => 0, 'cursor' => 0), null), 'done, empty');
 }
 
+// The members that hold a delete back are counted as on the group's screen:
+// a link left by a deleted contact never holds it, and in a group filled by
+// rules neither does a member its rules put in, which no hand can take out.
+function test_api_contact_groups_delete_is_held_back_only_by_members_put_in_by_hand()
+{
+	pg_assert_same(
+		"SELECT COUNT(DISTINCT contacts.id) FROM contacts_contact_groups_xref INNER JOIN contacts ON contacts.id = contacts_contact_groups_xref.contact_id WHERE contacts_contact_groups_xref.contact_group_id = '7'",
+		api_contact_group_holding_members_sql('7', false),
+		'a hand group: every member'
+	);
+
+	pg_assert_same(
+		"SELECT COUNT(DISTINCT contacts.id) FROM contacts_contact_groups_xref INNER JOIN contacts ON contacts.id = contacts_contact_groups_xref.contact_id WHERE contacts_contact_groups_xref.contact_group_id = '7' AND contacts_contact_groups_xref.source <> 'rule'",
+		api_contact_group_holding_members_sql(7, true),
+		'a group filled by rules: the members its rules did not put in'
+	);
+}
+
+// A recompute left half way keeps its state in a file, which the group's
+// screen removes with the group; the API's delete does too.
+function test_api_contact_groups_delete_removes_a_half_done_pass()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/resources/contact_groups.php');
+	$start = strpos($source, 'function api_contact_groups_delete(');
+	$end = strpos($source, "\nfunction ", $start + 10);
+	$body = substr($source, $start, $end - $start);
+
+	pg_assert_true(strpos($body, 'api_contact_group_holding_members_sql(') !== false, 'counts the members that hold it back');
+	pg_assert_true(strpos($body, 'pg_audience_state_write($id, null)') !== false, 'removes the state file of a pass under way');
+}
+
 function test_api_contact_groups_refresh_route_is_a_rehearsable_write()
 {
 	$route = null;

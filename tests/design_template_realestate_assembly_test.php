@@ -10,7 +10,10 @@
  * sections, the pre- classes equal their rules, the comment threads run on
  * the Comments widget with the reply e-mail's card, the sample listings
  * survive the assembly, and the home page's Google Reviews come after the
- * sample words.
+ * sample words. Since 1.1.0 a viewing is booked at a free time on its own
+ * page beside the request, the contact page carries the Map of places block
+ * over the Office Places list, and Publish switches on the forms and the
+ * map.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -23,6 +26,7 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(__DIR__ . '/helpers/template_threads.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/place_list.php');
 
 function _test_re_asm_tpl()
 {
@@ -53,7 +57,7 @@ function test_realestate_assembly_template_offered()
 	pg_assert_same(69, $tpl['order']);
 	pg_assert_true(!isset($tpl['requires']), 'the template opens without the shop');
 	pg_assert_true(!isset($tpl['catalog']), 'no catalog: a home is not bought through a cart');
-	pg_assert_same(4, count($tpl['highlights']));
+	pg_assert_same(5, count($tpl['highlights']));
 	pg_assert_same(array('root', 'public', 'registration', 'private'), array_keys($tpl['folders']));
 	pg_assert_same('ocean', $tpl['palette'], 'the palette the e-mails\' teal is made for');
 	pg_assert_same(array('listing_alerts'), array_keys($tpl['contact_groups']), 'the listing alerts are the only contact group');
@@ -125,6 +129,10 @@ function test_realestate_assembly_template_search_and_look()
 		pg_assert_same(count($ids), count(array_unique($ids)), $p['key'] . ': unique search anchors');
 		if ($p['key'] === 'contact') {
 			pg_assert_true(in_array('contact-details', $ids, true) && in_array('inbox-note', $ids, true), 'contact search sections');
+			pg_assert_true(in_array('getting-here', $ids, true), 'the map\'s section is a search section');
+		}
+		if ($p['key'] === 'book_online') {
+			pg_assert_same(array('book-online'), $ids, 'the booking page is a search section');
 		}
 	}
 
@@ -210,4 +218,110 @@ function test_realestate_assembly_google_reviews()
 	$sample = strpos($home, lang('“Deniz priced our flat right the first time; it sold in three weeks to a buyer who had already seen the paperwork.”'));
 	$widget = strpos($home, '"templateWidget":"google_reviews"');
 	pg_assert_true($sample !== false && $widget !== false && $sample < $widget, 'the sample words stay, the widget after them');
+}
+
+function _test_re_asm_page($key)
+{
+	foreach (_test_re_asm_tpl()['pages'] as $p) {
+		if ($p['key'] === $key) return $p;
+	}
+	return null;
+}
+
+// The booking page (1.1.0): public, the booking widget's starter on its
+// own page, the viewing request and the booking page linking each other,
+// the sample viewings within the office hours, and the footer's link.
+function test_realestate_assembly_booking()
+{
+	$tpl = _test_re_asm_tpl();
+	$page = _test_re_asm_page('book_online');
+	pg_assert_same('public', $page['folder'], 'anyone may book');
+	pg_assert_same(array('regionType' => 'booking'), $tpl['widgets']['booking_slots']['config']);
+	pg_assert_same('book_online', $tpl['widgets']['booking_slots']['page']);
+	pg_assert_same('starter', $tpl['widgets']['booking_slots']['tree']);
+	pg_assert_contains('{{page:viewing}}', json_encode($page['tree']), 'the booking page offers the request');
+	pg_assert_contains('{{page:book_online}}', json_encode(_test_re_asm_page('viewing')['tree']), 'the request offers the booking page');
+	pg_assert_contains('{{page:book_online}}', json_encode($tpl['shared']['footer']['tree']), 'the footer links the booking page');
+
+	$booking = pg_design_template_booking($tpl);
+	pg_assert_same(3, count($booking['services']), 'three kinds of viewing');
+	foreach ($booking['services'] as $s) pg_assert_same(0, $s['price'], $s['name'] . ': a viewing is free');
+	pg_assert_same(array(1, 2, 3, 4, 5, 6), array_keys($booking['hours']), 'Monday to Saturday, as the office');
+	pg_assert_same(array(array('10:00', '16:00')), $booking['hours'][6], 'Saturday as the office hours');
+	pg_assert_same(array('forms', 'maps'), pg_design_template_features($tpl), 'Publish switches on the forms and the map');
+	pg_assert_true(version_compare($tpl['version'], '1.1.0', '>='), 'the version moved');
+}
+
+// The map (1.1.0): the contact page carries the Map of places block with
+// the data attributes pg_map.js reads, its first form list is the public
+// Office Places list, whose form has the two number fields and the
+// agency's office; the block's rules are in User Styles.
+function test_realestate_assembly_offices_map()
+{
+	$tpl = _test_re_asm_tpl();
+	$json = json_encode(_test_re_asm_page('contact')['tree']);
+	foreach (array('data-pg-map', 'data-pg-map-search', 'data-pg-map-picture', 'data-pg-map-status', 'data-pg-map-list', 'data-pg-map-sample') as $a) {
+		pg_assert_true(strpos($json, '"' . $a . '"') !== false, "the block carries $a");
+	}
+	pg_assert_true(pg_place_list_tree_holds_block($json, function () { return ''; }), 'places.php finds the block on the page');
+	pg_assert_true(strpos($json, '"templateWidget":"office_places"') !== false, 'the page places the offices list');
+	pg_assert_true(strpos($json, '"templateWidget":"contact_form"') < strpos($json, '"templateWidget":"office_places"'), 'the form comes first, the map after it');
+
+	$w = $tpl['widgets']['office_places'];
+	pg_assert_same('form_list_view', $w['config']['regionType']);
+	pg_assert_same('contact', $w['page']);
+	pg_assert_same('{{tab:place_entry}}', $w['config']['custom_form_page_id']);
+	pg_assert_true(pg_sw_form_widget_public($w['config']), 'the list is public');
+
+	$entry = _test_re_asm_page('place_entry');
+	pg_assert_same('private', $entry['folder']);
+	pg_assert_same(1, $entry['form']['collection']);
+	$form = json_encode($tpl['widgets']['place_form']['tree']);
+	foreach (array('name', 'address', 'hours', 'phone', 'latitude', 'longitude') as $name) {
+		pg_assert_true(strpos($form, '{"name":"name","value":"' . $name . '"}') !== false, "the form has $name");
+	}
+	pg_assert_same(2, substr_count($form, '"kind":"number"'), 'the coordinates are number fields');
+	$sample = $entry['form']['sample_records'][0];
+	pg_assert_true(is_numeric($sample['latitude']) && is_numeric($sample['longitude']), 'the office has coordinates');
+	pg_assert_contains('{{page:place_entry}}', json_encode($tpl['shared']['staff_bar']['tree']), 'the staff bar links the form');
+
+	$styles = json_decode($tpl['assets']['css'], true);
+	pg_assert_contains('.pg-map-list', $styles[0]['content'], 'the cards\' grid rule');
+	pg_assert_contains('.pg-map-picture', $styles[0]['content'], 'the picture rule');
+}
+
+// The template follows the palette and the look (1.1.1): no button keeps a
+// pill of its own (the look gives the corner; badges keep theirs), the
+// sample portraits are a neutral grey, never the Ocean palette's teal, a
+// note is the palette's second-colour alert, not Bootstrap's fixed light
+// one, and the page header's breadcrumb is the body's emphasis colour on
+// the grey header in every palette. The e-mails keep their inline colours.
+function test_realestate_assembly_follows_the_theme()
+{
+	$tpl = _test_re_asm_tpl();
+	pg_assert_true(version_compare($tpl['version'], '1.1.1', '>='), 'the version moved');
+	$nodes = array();
+	foreach (array($tpl['pages'], $tpl['widgets'], $tpl['shared']) as $list) {
+		foreach ($list as $item) {
+			if (isset($item['tree'])) _test_re_asm_tpl_nodes($item['tree'], $nodes);
+		}
+	}
+	$pill_buttons = array();
+	$fixed = array();
+	foreach ($nodes as $n) {
+		$cls = ' ' . (isset($n['props']['cssClass']) ? $n['props']['cssClass'] : '') . ' ';
+		if (strpos($cls, ' btn ') !== false && strpos($cls, ' rounded-pill ') !== false) $pill_buttons[] = trim($cls);
+		if (preg_match('/ (text-bg-warning|border-warning|bg-warning-subtle|alert-light) /', $cls)) $fixed[] = trim($cls);
+	}
+	pg_assert_same(array(), $pill_buttons, 'no button with rounded-pill: the look gives the corner');
+	pg_assert_same(array(), $fixed, 'no status yellow or light alert in place of the palette');
+	pg_assert_true(count($nodes) > 1000, 'the trees were walked');
+
+	$json = json_encode(array($tpl['pages'], $tpl['widgets'], $tpl['shared']));
+	pg_assert_same(0, preg_match('/ccfbf1\\\\\/115e59/', $json), 'no teal sample portrait');
+	pg_assert_true(strpos($json, 'f1f5f9\/334155') !== false, 'neutral sample portraits');
+
+	$about = json_encode(_test_re_asm_page('about')['tree']);
+	pg_assert_true(strpos($about, 'link-body-emphasis text-decoration-none') !== false, 'the breadcrumb\'s link is the body\'s emphasis colour');
+	pg_assert_same(0, strpos($about, 'link-secondary text-decoration-none') !== false ? 1 : 0, 'no second-colour breadcrumb link');
 }

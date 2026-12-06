@@ -160,7 +160,14 @@ if ($selection_type == 'donation') {
         $actual_quantity = pg_product_default_quantity($default_quantity);
     }
 
-    $donation_amount = $price * $actual_quantity;
+    // A fixed-price donation is the product's price in the cart's market
+    // (its fixed market price, else converted by the market's rule):
+    // add_order_item() keeps a donation's amount as it is and the price
+    // refresh skips donation lines. The cart follows the visitor's market
+    // first, so the first line of a new cart is priced in it too.
+    pg_market_cart_sync();
+    $product_id = (int) $liveform->get_field_value('product_id');
+    $donation_amount = pg_market_cart_price($price, $product_id) * $actual_quantity;
     
 // else product is not a donation, so just prepare quantity
 } else {

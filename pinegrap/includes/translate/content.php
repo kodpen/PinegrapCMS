@@ -1184,7 +1184,7 @@ function pg_tr_extract_catalog()
 
         foreach ((array) db_items("SELECT id, name, $label_column AS label FROM product_attributes ORDER BY id") as $row) {
             $position = 0;
-            $label = ((string) $row['label'] !== '') ? (string) $row['label'] : (string) $row['name'];
+            $label = pg_product_attribute_title($row['label'], $row['name']);
             $by_owner[(int) $row['id']] = pg_tr_field_segments('label', $label, $position);
         }
 

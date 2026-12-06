@@ -7,6 +7,7 @@ module: course_blocks
 ## How does a page get the script?
 - `get_page_content.php`: a page whose HTML holds `data-pg-course` (`pg_course_blocks_pattern()`) loads `includes/fn/course_blocks.php` and `pg_course_blocks_inject()` adds `window.pgCourseConfig = {door, page, labels}` and `assets/js/pg_course.js` before the last `</body>`, once. Nothing while the "Courses" switch is off or the tables are missing. Not in an e-mail.
 - The stored page is the same for everyone: the script fills the blocks from `course_action.php`, so the page stays in the anonymous cache.
+- A list's first item is the row the script copies: the first fill takes it out of the list and keeps it on the list element (`pgCourseItem`) for the next fill, so the copies are the only children and the first and last rows keep Bootstrap's borders and corners (#13402).
 
 ## What does course_action.php answer?
 - GET `page=<id>`: the page's course (the one it is a lesson of, else the one whose classroom page it is, `pg_course_for_page()`) as `pg_course_member_view()`; for a signed-in member also `mine` (`pg_course_member_courses()`) and the form `token` the press sends back.

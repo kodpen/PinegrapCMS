@@ -325,7 +325,37 @@ function pg_feedback_followup_owner(array $row, array $survey)
         $facts['assignee_user_id'] = (int) db_value("SELECT assignee_id FROM ws_mail_conversations WHERE id = '" . (int) $row['record_id'] . "'");
     }
 
-    return pg_feedback_owner($row['record_type'], $facts, (int) $survey['fallback_user_id']);
+    $fallback = (int) $survey['fallback_user_id'];
+    $ids = array_filter(array_map('intval', array_merge(array_values($facts), array($fallback))));
+    $usable = $ids ? array_map('intval', array_column((array) db_items(
+        "SELECT user_id FROM user WHERE (user_id IN (" . implode(',', array_unique($ids)) . "))" . pg_user_enabled_sql()), 'user_id')) : array();
+
+    return pg_feedback_followup_owner_pick($row['record_type'], $facts, $fallback, $usable);
+}
+
+/**
+ * The owner of a low score's follow-up among the users who can still hold
+ * it: a record's user or a fallback user that was deleted or disabled
+ * counts as none, so the follow-up goes to the fallback user, or to
+ * nobody, instead of an account no one signs in to. Pure.
+ *
+ * @param string $record_type
+ * @param array  $facts            staff_user_id, form_editor_user_id, assignee_user_id
+ * @param int    $fallback_user_id
+ * @param int[]  $usable           the ids among these that exist and are enabled
+ * @return int
+ */
+function pg_feedback_followup_owner_pick($record_type, array $facts, $fallback_user_id, array $usable)
+{
+    $usable = array_map('intval', $usable);
+
+    foreach ($facts as $key => $user_id) {
+        if (!in_array((int) $user_id, $usable, true)) {
+            $facts[$key] = 0;
+        }
+    }
+
+    return pg_feedback_owner($record_type, $facts, in_array((int) $fallback_user_id, $usable, true) ? (int) $fallback_user_id : 0);
 }
 
 /**
@@ -393,16 +423,7 @@ function pg_feedback_escalation_run($now)
         return;
     }
 
-    $rows = (array) db_items(
-        "SELECT r.id, r.task_id, r.escalated_at, s.escalation_user_id, t.status AS task_status, t.created_at AS task_created_at, t.creator_id
-        FROM feedback_responses r
-        JOIN feedback_surveys s ON s.id = r.survey_id
-        JOIN ws_tasks t ON t.id = r.task_id
-        WHERE (s.escalation_user_id > 0) AND (r.answered_at > '" . ((int) $now - PG_FEEDBACK_ESCALATE_WINDOW_DAYS * 86400) . "')
-            AND (r.answered_at <= '" . ((int) $now - PG_FEEDBACK_ESCALATE_HOURS * 3600) . "') AND (r.task_id > 0) AND (r.escalated_at = 0)
-            AND (t.status IN ('todo', 'doing', 'waiting')) AND (t.created_at <= '" . ((int) $now - PG_FEEDBACK_ESCALATE_HOURS * 3600) . "')
-        ORDER BY r.id
-        LIMIT " . PG_FEEDBACK_ESCALATE_ROWS);
+    $rows = (array) db_items(pg_feedback_escalation_query($now, pg_user_enabled_sql('u')));
 
     foreach ($rows as $row) {
         if (!pg_feedback_escalation_due($row, $row['task_status'], $row['task_created_at'], $row['escalation_user_id'], $now)) {
@@ -419,6 +440,33 @@ function pg_feedback_escalation_run($now)
         $people[] = (int) $row['escalation_user_id'];
         ws_task_set_assignees(array('id' => (int) $row['creator_id']), (int) $row['task_id'], $people);
     }
+}
+
+/**
+ * The escalation pass's query: follow-ups still open 48 hours after their
+ * task was opened, of the last 90 days' answers, whose survey names an
+ * escalation user that still exists and, with $enabled_sql, is enabled. A
+ * follow-up of a deleted or disabled escalation user is left unclaimed, so
+ * it is escalated once the survey names an enabled one. Pure.
+ *
+ * @param int    $now
+ * @param string $enabled_sql pg_user_enabled_sql('u')
+ * @return string
+ */
+function pg_feedback_escalation_query($now, $enabled_sql)
+{
+    $opened = (int) $now - PG_FEEDBACK_ESCALATE_HOURS * 3600;
+
+    return "SELECT r.id, r.task_id, r.escalated_at, s.escalation_user_id, t.status AS task_status, t.created_at AS task_created_at, t.creator_id
+        FROM feedback_responses r
+        JOIN feedback_surveys s ON s.id = r.survey_id
+        JOIN user u ON u.user_id = s.escalation_user_id
+        JOIN ws_tasks t ON t.id = r.task_id
+        WHERE (s.escalation_user_id > 0)" . $enabled_sql . " AND (r.answered_at > '" . ((int) $now - PG_FEEDBACK_ESCALATE_WINDOW_DAYS * 86400) . "')
+            AND (r.answered_at <= '" . $opened . "') AND (r.task_id > 0) AND (r.escalated_at = 0)
+            AND (t.status IN ('todo', 'doing', 'waiting')) AND (t.created_at <= '" . $opened . "')
+        ORDER BY r.id
+        LIMIT " . PG_FEEDBACK_ESCALATE_ROWS;
 }
 
 /**

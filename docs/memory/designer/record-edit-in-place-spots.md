@@ -17,8 +17,8 @@ description: Which bound elements of a page the Preview lets a person correct in
 - A shared component is walked in the scope it stands in. A list, a form, another form's detail widget or a product view is not walked.
 
 ## Which property takes which control?
-- `text`: text, rich, number, date. `html`: rich. `src`: picture. `alt`: text (`accepts(prop, control)`).
-- Not in place: an address (`href`), a summary (`__post_summary`, cut from the description), a field whose control does not fit the property, a binding of another record.
+- `text`: text, rich, number, date, address (a slug). `html`: rich. `src`: picture. `alt`: text (`accepts(prop, control)`).
+- Not in place: a link (`href`), a summary (`__post_summary`, cut from the description), a choice, check box or reference field, a field whose control does not fit the property, a binding of another record. A field with no spot is in the panel "Fields not on this page" (`record-write-fields-panel.md`).
 
 ## Which test guards it?
 - `tests/record_edit_spots_test.php` runs it in Node; `test_record_edit_fields_out` in `tests/record_edit_test.php` keeps `rss` in the read.

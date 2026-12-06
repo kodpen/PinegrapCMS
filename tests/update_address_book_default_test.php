@@ -43,6 +43,7 @@ function test_update_address_book_missing_address_fills_nothing()
 
 	// Another member's address, or a removed one, gives no row: each column read was a warning.
 	pg_assert_contains('if ($row) {', $source, 'fields are filled only from a found row');
-	pg_assert_contains("\$user_id = (int) (\$row['user_id'] ?? 0);", $source, 'no offset of a missing user row');
-	pg_assert_contains("(string) (\$_SESSION['sessionusername'] ?? '')", $source, 'no missing session key');
+	// The account comes from the session's id (pg_session_user_id() is 0
+	// without one), so there is no user row to miss and no session key to read raw.
+	pg_assert_contains('$user_id = pg_session_user_id($_SESSION);', $source, 'account read by the session id');
 }

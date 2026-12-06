@@ -591,28 +591,49 @@ function pg_course_mark_done($user_id, $course_id, $lesson_id)
 {
     $now = time();
     $out = array('done' => pg_course_write_row(pg_course_done_row($user_id, $course_id, $lesson_id, $now)), 'completed' => false);
-
     $course = pg_course_get($course_id);
-    $progress = pg_course_member_progress($user_id, $course_id);
-    $lesson_ids = ($course !== null) ? array_map('intval', array_column(pg_course_member_lessons($course), 'id')) : array();
 
-    $out['completed'] = pg_course_write_row(pg_course_completion_row($user_id, $course_id, $lesson_ids, $progress['done_ids'], $progress['completed_at'] > 0, $now));
+    if ($course !== null) {
+        $out['completed'] = pg_course_complete($user_id, $course, pg_course_member_progress($user_id, $course_id), $now);
+    }
 
-    // Announced only by the press that wrote the completion row, so a
+    return $out;
+}
+
+/**
+ * Writes a member's completion row once every lesson that counts
+ * (pg_course_member_lessons()) is done, and announces it as
+ * course.completed. Called after a press, and by the member's view for a
+ * member whose last lesson left was removed or left the folder, which no
+ * press can complete any more.
+ *
+ * @param int   $user_id
+ * @param array $course   a course row
+ * @param array $progress pg_course_member_progress() read after the last write
+ * @param int   $now
+ * @return bool whether the completion row was written now
+ */
+function pg_course_complete($user_id, array $course, array $progress, $now)
+{
+    $course_id = (int) $course['id'];
+    $lesson_ids = array_map('intval', array_column(pg_course_member_lessons($course), 'id'));
+    $completed = pg_course_write_row(pg_course_completion_row($user_id, $course_id, $lesson_ids, $progress['done_ids'], $progress['completed_at'] > 0, $now));
+
+    // Announced only by the write that made the completion row, so a
     // second press or a race announces nothing.
-    if ($out['completed'] && function_exists('pg_announce')) {
+    if ($completed && function_exists('pg_announce')) {
         $contact_id = (int) db_value("SELECT user_contact FROM user WHERE user_id = '" . (int) $user_id . "'");
 
         pg_announce('course.completed', array(
-            'id'           => (int) $course_id,
-            'name'         => ($course !== null) ? (string) $course['name'] : '',
+            'id'           => $course_id,
+            'name'         => (string) $course['name'],
             'user_id'      => (int) $user_id,
             'contact_id'   => ($contact_id > 0) ? $contact_id : null,
             'completed_at' => gmdate('Y-m-d\TH:i:s\Z', $now),
         ));
     }
 
-    return $out;
+    return $completed;
 }
 
 /**

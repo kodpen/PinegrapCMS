@@ -27,7 +27,10 @@ $liveform = new liveform('view_parasut_inbox');
 pg_request_single_values(array('tab', 'pg', 'vkn', 'start_date', 'end_date'));
 
 if (!defined('ENABLE_PARASUT') || !ENABLE_PARASUT || !defined('PARASUT_COMPANY_ID') || PARASUT_COMPANY_ID === '') {
-    $liveform->mark_error('_error', lang('Parasut integration is not enabled. Please configure it in Settings.'));
+    // The sentence goes on the form of the page the user lands on: left on
+    // this screen's form it is not shown there and comes back here later.
+    $liveform_welcome = new liveform('welcome');
+    $liveform_welcome->mark_error('_error', lang('Parasut integration is not enabled. Please configure it in Settings.'));
     go(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/' . pg_settings_return_url('accounting', 'pgset-invoice'));
 }
 
@@ -62,6 +65,12 @@ if ($tab === 'vkn' && isset($_POST['vkn_query'])) {
 // ------------------------------------------------------------------
 $per_page = 25;
 $page     = max(1, (int)($_GET['pg'] ?? 1));
+
+// The date filter and page of a list, which Refresh keeps.
+$list_params = [];
+if ($tab !== 'vkn') {
+    $list_params = ['start_date' => $_GET['start_date'] ?? '', 'end_date' => $_GET['end_date'] ?? '', 'pg' => ($page > 1) ? $page : ''];
+}
 
 // ------------------------------------------------------------------
 // Tab: Incoming purchase bills
@@ -163,12 +172,19 @@ if (in_array($tab, ['incoming', 'outgoing'])) {
 // ------------------------------------------------------------------
 // Build pagination links
 // ------------------------------------------------------------------
+// The address of the inbox on a tab, relative to the panel's directory,
+// with the given query values; an empty value is left out.
+function _parasut_inbox_url($tab, $params = []) {
+    $url = 'view_parasut_inbox.php?tab=' . urlencode((string) $tab);
+    foreach ($params as $k => $v) {
+        if ((string) $v !== '') $url .= '&' . urlencode($k) . '=' . urlencode((string) $v);
+    }
+    return $url;
+}
+
 function _parasut_pagination($current, $total, $tab, $extra_params = []) {
     if ($total <= 1) return '';
-    $base = OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_parasut_inbox.php?tab=' . h($tab);
-    foreach ($extra_params as $k => $v) {
-        if ($v !== '') $base .= '&' . urlencode($k) . '=' . urlencode($v);
-    }
+    $base = h(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/' . _parasut_inbox_url($tab, $extra_params));
     // A disabled arrow and the current page are no links, so Tab skips them;
     // a span carries no aria-label, so the disabled arrow says its name in
     // visually-hidden text.
@@ -177,7 +193,7 @@ function _parasut_pagination($current, $total, $tab, $extra_params = []) {
         if (!$enabled) {
             return '<li class="page-item disabled"><span class="page-link">' . $inner . '<span class="visually-hidden">' . h($label) . '</span></span></li>';
         }
-        return '<li class="page-item"><a class="page-link" href="' . $base . '&pg=' . $page . '" aria-label="' . h($label) . '">' . $inner . '</a></li>';
+        return '<li class="page-item"><a class="page-link" href="' . $base . '&amp;pg=' . $page . '" aria-label="' . h($label) . '">' . $inner . '</a></li>';
     };
     $out = '<nav aria-label="' . h(lang('Pagination')) . '"><ul class="pagination pagination-sm justify-content-center mt-5">';
     $out .= $arrow($current - 1, $current > 1, lang('Previous page'), '&laquo;');
@@ -188,7 +204,7 @@ function _parasut_pagination($current, $total, $tab, $extra_params = []) {
         if ($i === $current) {
             $out .= '<li class="page-item active" aria-current="page"><span class="page-link">' . $i . '</span></li>';
         } else {
-            $out .= '<li class="page-item"><a class="page-link" href="' . $base . '&pg=' . $i . '">' . $i . '</a></li>';
+            $out .= '<li class="page-item"><a class="page-link" href="' . $base . '&amp;pg=' . $i . '">' . $i . '</a></li>';
         }
     }
     if ($end < $total) $out .= '<li class="page-item disabled"><span class="page-link">…</span></li>';
@@ -261,7 +277,7 @@ function _parasut_type_badge($type) {
 // What Paraşüt took off the grand total (net_total): the VAT withheld and
 // the income tax withheld (stopaj), one muted line each under the figure,
 // so a total below the amount before VAT plus the VAT reads right.
-function _parasut_total_notes($totals) {
+function _parasut_total_notes($totals, $currency) {
     $notes = [
         'withheld'        => lang('VAT withholding'),
         'withholding_tax' => lang('Withholding tax'),
@@ -269,10 +285,36 @@ function _parasut_total_notes($totals) {
     $out = '';
     foreach ($notes as $key => $label) {
         if ($totals[$key] > 0) {
-            $out .= '<div class="small fg-secondary">' . h($label) . ' ' . pg_format_number($totals[$key], 2) . '</div>';
+            $out .= '<div class="small fg-secondary">' . h($label) . ' ' . h(_parasut_amount($totals[$key], $currency)) . '</div>';
         }
     }
     return $out;
+}
+
+// ------------------------------------------------------------------
+// Invoice number helper
+// ------------------------------------------------------------------
+// A sales invoice's number as GİB and the ERP's Paraşüt driver read it: the
+// series followed by the number Paraşüt gave it, either of them possibly
+// missing.
+function _parasut_invoice_no($attr) {
+    return trim((string) ($attr['invoice_series'] ?? '')) . trim((string) ($attr['invoice_id'] ?? ''));
+}
+
+// ------------------------------------------------------------------
+// Amount helper
+// ------------------------------------------------------------------
+// An amount of a Paraşüt record in the site's number format, plain text.
+// A record in US dollars, euros or pounds names its currency code after the
+// figure; the lira (Paraşüt's TRL), what the panel's other amounts are in,
+// names none. A value that is not a three-letter code is not printed.
+function _parasut_amount($amount, $currency) {
+    $code = strtoupper(trim((string) $currency));
+    $text = pg_format_number($amount, 2);
+    if (!preg_match('/^[A-Z]{3}$/', $code) || in_array($code, ['TRL', 'TRY'], true)) {
+        return $text;
+    }
+    return $text . ' ' . $code;
 }
 
 // ------------------------------------------------------------------
@@ -294,11 +336,12 @@ if ($tab === 'incoming') {
             $issue_date = prepare_form_data_for_output((string) ($attr['issue_date'] ?? ''), 'date', false);
             $due_date   = prepare_form_data_for_output((string) ($attr['due_date'] ?? ''), 'date', false);
             $totals     = parasut_inbox_totals($attr);
-            $before_vat = pg_format_number($totals['before_vat'], 2);
-            $vat        = pg_format_number($totals['vat'], 2);
-            $withheld   = ($totals['withheld'] > 0) ? pg_format_number($totals['withheld'], 2) : '';
-            $withholding_tax = ($totals['withholding_tax'] > 0) ? pg_format_number($totals['withholding_tax'], 2) : '';
-            $total      = pg_format_number($totals['total'], 2);
+            $currency   = (string) ($attr['currency'] ?? '');
+            $before_vat = _parasut_amount($totals['before_vat'], $currency);
+            $vat        = _parasut_amount($totals['vat'], $currency);
+            $withheld   = ($totals['withheld'] > 0) ? _parasut_amount($totals['withheld'], $currency) : '';
+            $withholding_tax = ($totals['withholding_tax'] > 0) ? _parasut_amount($totals['withholding_tax'], $currency) : '';
+            $total      = _parasut_amount($totals['total'], $currency);
             $item_type  = $attr['item_type']  ?? '';
             $status     = $attr['payment_status'] ?? ($attr['status'] ?? '');
             $description = (string) ($attr['description'] ?? '');
@@ -310,8 +353,8 @@ if ($tab === 'incoming') {
                 <td class="align-middle">' . h($issue_date) . '</td>
                 <td class="align-middle">' . h($contact_name) . '</td>
                 <td class="align-middle">' . _parasut_type_badge($item_type) . '</td>
-                <td class="align-middle text-end">' . $before_vat . '</td>
-                <td class="align-middle text-end">' . $total . _parasut_total_notes($totals) . '</td>
+                <td class="align-middle text-end">' . h($before_vat) . '</td>
+                <td class="align-middle text-end">' . h($total) . _parasut_total_notes($totals, $currency) . '</td>
                 <td class="align-middle">' . _parasut_status_badge($status) . '</td>
                 <td class="align-middle text-end">
                     <button type="button" class="btn btn-sm btn-outline theme-secondary"
@@ -325,11 +368,11 @@ if ($tab === 'incoming') {
                         data-type-label="' . h(_parasut_type_info($item_type)[1]) . '"
                         data-status="' . h($status) . '"
                         data-status-label="' . h(_parasut_status_info($status)[1]) . '"
-                        data-before-vat="' . $before_vat . '"
-                        data-vat="' . $vat . '"
-                        data-withheld="' . $withheld . '"
-                        data-withholding-tax="' . $withholding_tax . '"
-                        data-total="' . $total . '"
+                        data-before-vat="' . h($before_vat) . '"
+                        data-vat="' . h($vat) . '"
+                        data-withheld="' . h($withheld) . '"
+                        data-withholding-tax="' . h($withholding_tax) . '"
+                        data-total="' . h($total) . '"
                         data-desc="' . h($description) . '">
                         <i class="bi bi-eye"></i>
                     </button>
@@ -380,13 +423,14 @@ if ($tab === 'outgoing') {
 
             $issue_date  = prepare_form_data_for_output((string) ($attr['issue_date'] ?? ''), 'date', false);
             $due_date    = prepare_form_data_for_output((string) ($attr['due_date'] ?? ''), 'date', false);
-            $invoice_no  = ($attr['invoice_series'] ?? '') . ($attr['invoice_id'] ? '/' . $attr['invoice_id'] : '');
+            $invoice_no  = _parasut_invoice_no($attr);
             $totals      = parasut_inbox_totals($attr);
-            $before_vat  = pg_format_number($totals['before_vat'], 2);
-            $vat         = pg_format_number($totals['vat'], 2);
-            $withheld    = ($totals['withheld'] > 0) ? pg_format_number($totals['withheld'], 2) : '';
-            $withholding_tax = ($totals['withholding_tax'] > 0) ? pg_format_number($totals['withholding_tax'], 2) : '';
-            $total       = pg_format_number($totals['total'], 2);
+            $currency   = (string) ($attr['currency'] ?? '');
+            $before_vat  = _parasut_amount($totals['before_vat'], $currency);
+            $vat         = _parasut_amount($totals['vat'], $currency);
+            $withheld    = ($totals['withheld'] > 0) ? _parasut_amount($totals['withheld'], $currency) : '';
+            $withholding_tax = ($totals['withholding_tax'] > 0) ? _parasut_amount($totals['withholding_tax'], $currency) : '';
+            $total       = _parasut_amount($totals['total'], $currency);
             $item_type   = $attr['item_type']   ?? '';
             $status      = $attr['payment_status'] ?? ($attr['status'] ?? '');
             $description = (string) ($attr['description'] ?? '');
@@ -397,8 +441,8 @@ if ($tab === 'outgoing') {
                 <td class="align-middle">' . h($invoice_no) . '</td>
                 <td class="align-middle">' . h($contact_name) . '</td>
                 <td class="align-middle">' . _parasut_type_badge($item_type) . '</td>
-                <td class="align-middle text-end">' . $before_vat . '</td>
-                <td class="align-middle text-end">' . $total . _parasut_total_notes($totals) . '</td>
+                <td class="align-middle text-end">' . h($before_vat) . '</td>
+                <td class="align-middle text-end">' . h($total) . _parasut_total_notes($totals, $currency) . '</td>
                 <td class="align-middle">' . _parasut_status_badge($status) . '</td>
                 <td class="align-middle text-end">
                     <button type="button" class="btn btn-sm btn-outline theme-secondary"
@@ -412,11 +456,11 @@ if ($tab === 'outgoing') {
                         data-type-label="' . h(_parasut_type_info($item_type)[1]) . '"
                         data-status="' . h($status) . '"
                         data-status-label="' . h(_parasut_status_info($status)[1]) . '"
-                        data-before-vat="' . $before_vat . '"
-                        data-vat="' . $vat . '"
-                        data-withheld="' . $withheld . '"
-                        data-withholding-tax="' . $withholding_tax . '"
-                        data-total="' . $total . '"
+                        data-before-vat="' . h($before_vat) . '"
+                        data-vat="' . h($vat) . '"
+                        data-withheld="' . h($withheld) . '"
+                        data-withholding-tax="' . h($withholding_tax) . '"
+                        data-total="' . h($total) . '"
                         data-desc="' . h($description) . '">
                         <i class="bi bi-eye"></i>
                     </button>
@@ -488,7 +532,8 @@ if ($tab === 'vkn') {
         }
     }
 
-    $vkn_input_val = h($_POST['vkn'] ?? '');
+    // output_field() escapes the value itself.
+    $vkn_input_val = (string) ($_POST['vkn'] ?? '');
     $output_tab_content = '
     <div class="card">
         <div class="card-header">
@@ -594,7 +639,7 @@ echo pg_page_shell([
             ' . $liveform->output_notices() . '
 
             ' . pg_screen_toolbar(array(
-                'secondary' => array('label' => lang('Refresh'), 'url' => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_parasut_inbox.php?tab=' . $tab, 'icon' => 'bi-arrow-clockwise'),
+                'secondary' => array('label' => lang('Refresh'), 'url' => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/' . _parasut_inbox_url($tab, $list_params), 'icon' => 'bi-arrow-clockwise'),
             )) . '
 
             ' . $output_tab_nav . '

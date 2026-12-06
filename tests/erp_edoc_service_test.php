@@ -218,3 +218,52 @@ function test_erp_edoc_invoice_send_refuses_a_zero_rated_line_without_a_code_fir
 	pg_assert_true(($resolve !== false) && ($refusal !== false) && ($resolve < $refusal), 'resolved as the issue resolves it, then checked');
 	pg_assert_true(($write !== false) && ($refusal < $write), 'nothing is written when a line is refused');
 }
+
+// A draft the provider holds is handed to GİB only for an invoice that still
+// stands here. An invoice cancelled while its draft was at the provider (a
+// send that answered after the cancel) kept the Hand to GİB button and the
+// bulk action, and the hand-over made a legal document of a cancelled one.
+function test_erp_edoc_invoice_submit_refusal()
+{
+	$row = array('status' => 'issued', 'edoc_provider' => 'isbasi', 'edoc_external_id' => '1966', 'edoc_status' => 'created');
+
+	pg_assert_same('', erp_edoc_invoice_submit_refusal($row), 'a draft at the provider');
+	pg_assert_same('', erp_edoc_invoice_submit_refusal(array('status' => 'paid') + $row), 'a paid invoice');
+	pg_assert_contains('cancelled here', erp_edoc_invoice_submit_refusal(array('status' => 'cancelled') + $row), 'a cancelled invoice');
+	pg_assert_true(erp_edoc_invoice_submit_refusal(array('status' => 'draft') + $row) !== '', 'a draft invoice');
+	pg_assert_contains('has not been sent', erp_edoc_invoice_submit_refusal(array('edoc_external_id' => '') + $row));
+	pg_assert_contains('has not been sent', erp_edoc_invoice_submit_refusal(array('edoc_provider' => '') + $row));
+	pg_assert_contains('already gone', erp_edoc_invoice_submit_refusal(array('edoc_status' => 'sent') + $row));
+	pg_assert_contains('already gone', erp_edoc_invoice_submit_refusal(array('edoc_status' => 'accepted') + $row));
+
+	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_erp_invoice.php');
+	pg_assert_true(strpos($screen, "(\$edoc_status === 'created') && (erp_edoc_invoice_submit_refusal(\$invoice) === '')") !== false, 'the screen offers the hand-over by the same gate');
+	$list = (string) file_get_contents(PG_FUNCTIONS_DIR . '/erp_invoices.php');
+	pg_assert_true(strpos($list, "=== 'created') && (erp_edoc_invoice_submit_refusal(\$bulk_invoice) === '')") !== false, 'so does the bulk action');
+}
+
+// A send still in flight (marked 'sending' a moment ago, no provider id yet)
+// is not cancelled under it: the drivers saw no id and said "nothing there",
+// the invoice was cancelled here, and the send then wrote its draft onto the
+// cancelled row. A send that stopped long ago is the driver's to look for.
+function test_erp_edoc_invoice_cancellable_waits_for_a_send_in_flight()
+{
+	$row = array('edoc_provider' => 'isbasi', 'edoc_external_id' => '', 'edoc_status' => 'sending', 'updated_at' => (string) (time() - 5));
+
+	$check = erp_edoc_invoice_cancellable($row);
+	pg_assert_false($check['ok'], 'a send in flight');
+	pg_assert_contains('being sent', $check['reason']);
+	pg_assert_same('isbasi', $check['provider']);
+}
+
+// When the provider will not take the document back (an e-Invoice that has
+// gone to GİB, a send in flight), the invoice screen used to drop the
+// Cancel button without a word. Its reason is printed under a disabled one.
+function test_erp_edoc_invoice_screen_says_why_it_is_not_cancelled()
+{
+	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_erp_invoice.php');
+
+	pg_assert_true(strpos($screen, "\$cancel_note = (\$cancel_locked !== '') ? \$cancel_locked : (string) \$provider_cancellable['reason'];") !== false, 'the provider\'s reason is the note');
+	pg_assert_true(strpos($screen, "((!\$can_cancel && (\$cancel_note !== ''))\n                            ? '<button type=\"button\" class=\"btn my-1 btn-outline theme-danger\" disabled aria-describedby=\"erp_cancel_note\">") !== false, 'a disabled button beside it');
+	pg_assert_true(strpos($screen, "((\$can_return || \$can_cancel || (\$cancel_note !== ''))") !== false, 'the button row is drawn for it');
+}

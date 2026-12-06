@@ -6,7 +6,8 @@ module: image_draw_data
 
 ## What does the server draw of a data layer?
 - `includes/fn/image_draw_data.php` ports the model's DATA section (`ui/image-editor-data-layer.md`): `pg_image_draw_data_check()` (the same codes and defaults as `M.dataCheck()`), `_series()`, `_format()`, `_step()`, `_marks()`. Same marks to the hundredth: `tests/image_draw_data_test.php` holds every case of `tests/fixtures/canvas_data/layers.json` alike with the model's.
-- JavaScript's habits are ported with it: `Math.round()` halves up (`pg_image_draw_data_js_round()`), `String()` of a number, `!!` truth, `Array.isArray()` of decoded JSON. A change of the model's drawing changes the fixture, the PHP port and both tests in one PR.
+- JavaScript's habits are ported with it: `Math.round()` halves up, exactly (`pg_image_draw_data_js_round()`, not `floor(n + 0.5)`), `String()` of a number with its exponent forms (`pg_image_draw_data_js_number()`), `.length` in UTF-16 units (`_js_length()`, a title's 120), `\s` and `trim()` with JavaScript's spaces (`_js_space()`, `_js_trim()`), `!!` truth, `Array.isArray()` of decoded JSON. A change of the model's drawing changes the fixture, the PHP port and both tests in one PR.
+- Two regex habits too: `\d` as ASCII `[0-9]` (PCRE's `\d` under `/u` takes every script's digits), `$` as the string's end (the `D` modifier, else a final `\n` passes).
 - `image_draw.php` requires it. `pg_image_draw_plan()` and `pg_image_draw_document()` take a fifth/third argument `$data`: a table id => `{columns, rows}`, `{state: 'refused'}` or null (not read). Each table is asked once a drawing.
 
 ## When does a data layer wait for a browser?

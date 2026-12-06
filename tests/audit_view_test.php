@@ -299,3 +299,31 @@ function test_audit_view_filter_options_by_name()
 	pg_assert_true(isset($options['gone_word']), 'the chosen word is kept');
 	pg_assert_same('gone_word', $options['gone_word']);
 }
+
+// Two record types or actions under one name cannot be told apart in the
+// Type and Action filters.
+function test_audit_view_labels_are_distinct()
+{
+	foreach (array('type', 'action', 'source') as $kind) {
+		$labels = pg_audit_view_labels($kind);
+		pg_assert_same(array_values(array_unique($labels)), array_values($labels), $kind . ' names are distinct');
+	}
+
+	pg_assert_true(pg_audit_view_label('type', 'api_app') !== pg_audit_view_label('type', 'application_entry'), 'an API application is not an application entry');
+}
+
+// Every action and record type a writer stores is shown under a translated
+// name, never as the stored word ("waitlist_call", "order_pack").
+function test_audit_view_labels_cover_the_stored_words()
+{
+	$actions = array('assign', 'conflict', 'consensus', 'decision', 'fix', 'fix_link', 'juror_link', 'mail', 'next_round', 'pack', 'reviewer_add', 'reviewer_remove', 'score', 'shortlist', 'waitlist_call');
+	$types = array('order_pack', 'ws_channel');
+
+	foreach ($actions as $word) {
+		pg_assert_true(isset(pg_audit_view_labels('action')[$word]), 'action ' . $word);
+	}
+
+	foreach ($types as $word) {
+		pg_assert_true(isset(pg_audit_view_labels('type')[$word]), 'type ' . $word);
+	}
+}

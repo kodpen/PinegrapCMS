@@ -74,9 +74,19 @@ function mp_remote_products_read($account, $page, $run, $seconds = 12) {
 
 	$total = 0;
 
-	// A ceiling well past any real store, so a marketplace that never says
-	// "last" cannot keep the screen asking for ever.
-	while ($page < 2000) {
+	while (true) {
+
+		// A marketplace that never says "last" stops here with an error. An
+		// answer of "not done" from the ceiling would have the screen ask for
+		// the same page again at once, for ever.
+		if (!mp_remote_products_page_allowed($page)) {
+
+			return mp_error(lang(array(
+				'string' => 'The read stopped after {var:1} pages: {var:2} did not say the list had ended.',
+				'vars'   => array(pg_format_number($page, 0), mp_provider_name($account['provider']))
+			)), false, array('next' => $page));
+
+		}
 
 		$result = mp_call($account['provider'], 'remote_products', array($account, $page));
 
@@ -118,6 +128,35 @@ function mp_remote_products_read($account, $page, $run, $seconds = 12) {
 	}
 
 	return mp_ok(array('done' => false, 'next' => $page, 'pages' => $pages, 'total' => $total, 'read' => $read));
+
+}
+
+// Where a stretch of a read starts, as array(page, run). $run is the read's
+// start, the same for every stretch of one read; page 0 starts a new one. A
+// run from the future or more than a day old is not one: the read starts
+// again from the first page under a new run, since going on from the page
+// asked for would leave the earlier pages' rows under the old run, and the
+// end of the read deletes those as gone from the marketplace.
+function mp_remote_products_read_start($page, $run, $now) {
+
+	$page = max(0, (int) $page);
+
+	$run = (int) $run;
+
+	if (($page === 0) || ($run > $now) || ($run < $now - 86400) || ($run <= 0)) {
+
+		return array(0, (int) $now);
+
+	}
+
+	return array($page, $run);
+
+}
+
+// Whether a read may ask for this page: a ceiling well past any real store.
+function mp_remote_products_page_allowed($page) {
+
+	return (int) $page < 2000;
 
 }
 
@@ -386,10 +425,22 @@ function mp_remote_products_matched_sql() {
 
 }
 
+// The SQL that says a remote row's suggestion is a product the shop still
+// lists: one deleted or put in the Recycle Bin since the read is offered no
+// more.
+function mp_remote_products_suggestion_live_sql() {
+
+	return "EXISTS (SELECT 1 FROM products WHERE (products.id = marketplace_remote_products.suggested_product_id)"
+		. pg_catalog_bin_live_sql('products') . ")";
+
+}
+
 // The WHERE fragment of one of the screen's filters.
 function mp_remote_products_filter_sql($filter) {
 
 	$matched = mp_remote_products_matched_sql();
+
+	$live = mp_remote_products_suggestion_live_sql();
 
 	switch ($filter) {
 
@@ -397,7 +448,7 @@ function mp_remote_products_filter_sql($filter) {
 			return " AND " . $matched;
 
 		case 'unmatched':
-			return " AND NOT " . $matched . " AND (dismissed = '0') AND (suggested_product_id = '0')";
+			return " AND NOT " . $matched . " AND (dismissed = '0') AND NOT " . $live;
 
 		case 'dismissed':
 			return " AND NOT " . $matched . " AND (dismissed = '1')";
@@ -406,7 +457,7 @@ function mp_remote_products_filter_sql($filter) {
 			return '';
 
 		default:
-			return " AND NOT " . $matched . " AND (dismissed = '0') AND (suggested_product_id != '0')";
+			return " AND NOT " . $matched . " AND (dismissed = '0') AND (suggested_product_id != '0') AND " . $live;
 
 	}
 
@@ -433,21 +484,32 @@ function mp_remote_products_counts($account_id) {
 
 }
 
+// The search box: title, code or barcode. The code column compares byte for
+// byte (utf8mb4_bin); the search names the panel's collation for it so that
+// it ignores case as the other columns do.
+function mp_remote_products_search_sql($search) {
+
+	$search = trim((string) $search);
+
+	if ($search === '') {
+
+		return '';
+
+	}
+
+	$like = "'%" . e(escape_like($search)) . "%'";
+
+	return " AND ((title LIKE " . $like . ") OR (remote_code COLLATE utf8mb4_unicode_ci LIKE " . $like . ") OR (barcode LIKE " . $like . "))";
+
+}
+
 // One page of a filter's rows, with the shop product each one is matched or
 // suggested to (matched_product_id, the product row under 'product').
 function mp_remote_products_page($account_id, $filter, $search, $page, $per_page) {
 
 	$where = "WHERE (account_id = '" . e((int) $account_id) . "')" . mp_remote_products_filter_sql($filter);
 
-	$search = trim((string) $search);
-
-	if ($search !== '') {
-
-		$like = "'%" . e(escape_like($search)) . "%'";
-
-		$where .= " AND ((title LIKE " . $like . ") OR (remote_code LIKE " . $like . ") OR (barcode LIKE " . $like . "))";
-
-	}
+	$where .= mp_remote_products_search_sql($search);
 
 	$order = ($filter === 'suggested' || $filter === '')
 		? 'suggestion_sure DESC, suggestion_score DESC, title ASC, id ASC'
@@ -462,29 +524,39 @@ function mp_remote_products_page($account_id, $filter, $search, $page, $per_page
 		ORDER BY " . $order . "
 		LIMIT " . (max(0, (int) $page - 1) * (int) $per_page) . ", " . (int) $per_page);
 
-	$ids = array();
+	// A matched product is drawn wherever it is; a suggestion only while the
+	// shop still lists the product.
+	$matched_ids = array();
+
+	$suggested_ids = array();
 
 	foreach ($rows as $row) {
 
-		foreach (array('matched_product_id', 'suggested_product_id') as $column) {
+		if ((int) $row['matched_product_id'] > 0) {
 
-			if ((int) $row[$column] > 0) {
+			$matched_ids[] = (int) $row['matched_product_id'];
 
-				$ids[] = (int) $row[$column];
+		} elseif ((int) $row['suggested_product_id'] > 0) {
 
-			}
+			$suggested_ids[] = (int) $row['suggested_product_id'];
 
 		}
 
 	}
 
-	$products = mp_remote_products_shop_rows($ids);
+	$matched_products = mp_remote_products_shop_rows($matched_ids);
+
+	$suggested_products = mp_remote_products_shop_rows($suggested_ids, true);
 
 	foreach ($rows as $i => $row) {
 
-		$product_id = (int) $row['matched_product_id'] ?: (int) $row['suggested_product_id'];
+		$matched_id = (int) $row['matched_product_id'];
 
-		$rows[$i]['product'] = isset($products[$product_id]) ? $products[$product_id] : null;
+		$suggested_id = (int) $row['suggested_product_id'];
+
+		$rows[$i]['product'] = ($matched_id > 0)
+			? (isset($matched_products[$matched_id]) ? $matched_products[$matched_id] : null)
+			: (isset($suggested_products[$suggested_id]) ? $suggested_products[$suggested_id] : null);
 
 	}
 
@@ -513,8 +585,9 @@ function mp_remote_products_shop_name($product, $code_last = true) {
 
 }
 
-// Shop products by id, with what the screen shows of each.
-function mp_remote_products_shop_rows($ids) {
+// Shop products by id, with what the screen shows of each; with $live, only
+// those outside the Recycle Bin.
+function mp_remote_products_shop_rows($ids, $live = false) {
 
 	$ids = array_values(array_unique(array_filter(array_map('intval', (array) $ids))));
 
@@ -528,7 +601,7 @@ function mp_remote_products_shop_rows($ids) {
 
 	foreach (db_items("SELECT id, name, short_description, title, image_name, price, taxable, tax_rate, inventory,
 			inventory_quantity, out_of_stock, enabled
-		FROM products WHERE id IN (" . implode(',', $ids) . ")") as $row) {
+		FROM products WHERE id IN (" . implode(',', $ids) . ")" . ($live ? pg_catalog_bin_live_sql('products') : '')) as $row) {
 
 		$products[(int) $row['id']] = $row;
 
@@ -716,6 +789,12 @@ function mp_remote_products_unmatch($account, $id) {
 
 	db("DELETE FROM marketplace_product_map
 		WHERE (account_id = '" . e((int) $account['id']) . "') AND " . mp_remote_products_map_code_sql($row['remote_code']));
+
+	// The row keeps its suggestion for a single Accept, but a pair the
+	// operator just took apart is not sure any more: "Accept all sure" would
+	// match it again.
+	db("UPDATE marketplace_remote_products SET suggestion_sure = '0'
+		WHERE (id = '" . e((int) $row['id']) . "')");
 
 	return mp_ok();
 

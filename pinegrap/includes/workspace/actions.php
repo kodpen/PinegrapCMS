@@ -369,8 +369,8 @@ function ws_action_flow_shares_answer($viewer, $flow)
 }
 
 /**
- * The run as it stands now, read again, with its boxes; null when the person
- * no longer reaches it.
+ * The run as it stands now, read again, with its boxes and the job records
+ * of its assistant boxes; null when the person no longer reaches it.
  *
  * @param array $viewer
  * @param int   $run_id
@@ -385,15 +385,21 @@ function ws_action_flow_run_answer($viewer, $run_id)
     }
 
     $version = ws_flow_version($run['version_id']);
+    $answer = ws_action_flow_run_present($viewer, $run, is_array($version) ? (int) $version['n'] : 0, true);
 
-    return ws_action_flow_run_present($viewer, $run, is_array($version) ? (int) $version['n'] : 0, true);
+    // The job records of its assistant boxes, for the reader who may see
+    // the run (assist_record.php).
+    $answer['assist'] = function_exists('ws_assist_records_of_run') ? ws_assist_records_of_run($viewer, $run, ws_flow_run_graph($run)) : array();
+
+    return $answer;
 }
 
 /**
  * The panel actions the Flows screen (workspace_flows.php) sends, which
  * answer on a site whose Workspace is off while flows run there
  * (pg_flows_enabled()): the list, the canvas, publishing, templates, runs,
- * shares and the web address, the team the screen picks people from
+ * shares and the web address, Undo this run on an assistant's job record
+ * (refused while the Workspace is off), the team the screen picks people from
  * (ws_bootstrap), the screen's run of what is due (ws_tick) and the
  * customer search of Run (ws_ref_search). The flow views that live in a
  * channel stay the Workspace's: a draft's card, the editor over a channel
@@ -410,8 +416,9 @@ function ws_flow_actions_without_workspace()
         'ws_flow_template_setup', 'ws_flow_quick_setup', 'ws_flow_quick_check', 'ws_flow_ai_sketch',
         'ws_flow_template_save', 'ws_flow_template_update', 'ws_flow_template_bin',
         'ws_flow_run_start', 'ws_flow_run_now', 'ws_flow_runs_list', 'ws_flow_run_get',
-        'ws_flow_run_cancel', 'ws_flow_step_mend', 'ws_flow_box_try', 'ws_flow_trial', 'ws_flow_counts', 'ws_flow_tidy', 'ws_flow_web_address',
-        'ws_flow_shares', 'ws_flow_share_set', 'ws_flow_share_remove',
+        'ws_flow_run_cancel', 'ws_flow_step_mend', 'ws_flow_box_try', 'ws_flow_trial', 'ws_flow_assist_preview', 'ws_flow_counts', 'ws_flow_tidy', 'ws_flow_web_address',
+        'ws_flow_shares', 'ws_flow_share_set', 'ws_flow_share_remove', 'ws_assist_undo_run',
+        'ws_flow_assist_trial',
     );
 }
 
@@ -1021,6 +1028,68 @@ function ws_handle_action($action, $request)
 
             return ws_action_ok(($action === 'ws_flow_bin') ? array() : array('flow' => ws_flow_detail($viewer, ws_flow_for($viewer, $flow['id'], 'edit'))));
 
+        // A channel's own board columns, managed from the Board tab's column
+        // menu and "Add a column" (channel_stages.php). stage is a column's
+        // id, or a status key on a board that made no column yet.
+        case 'ws_channel_stage_add':
+        case 'ws_channel_stage_change':
+        case 'ws_channel_stage_move':
+        case 'ws_channel_stage_delete':
+            $channel = ws_action_channel($viewer, $request);
+
+            if (!is_array($channel)) {
+                return ws_action_error($channel);
+            }
+
+            $ref = (string) ($request['stage'] ?? '');
+
+            if ($action === 'ws_channel_stage_add') {
+                $result = ws_channel_stage_add($viewer, $channel, array(
+                    'name'   => (string) ($request['name'] ?? ''),
+                    'status' => (string) ($request['status'] ?? ''),
+                    'tone'   => (string) ($request['tone'] ?? ''),
+                ));
+            } elseif ($action === 'ws_channel_stage_change') {
+                // Only the parts sent change.
+                $data = array();
+
+                foreach (array('name', 'tone', 'work_limit') as $field) {
+                    if (array_key_exists($field, $request)) {
+                        $data[$field] = (string) $request[$field];
+                    }
+                }
+
+                $result = ws_channel_stage_change($viewer, $channel, $ref, $data);
+            } elseif ($action === 'ws_channel_stage_move') {
+                $result = ws_channel_stage_move($viewer, $channel, $ref, ((int) ($request['direction'] ?? 1) < 0) ? -1 : 1);
+            } else {
+                $result = ws_channel_stage_delete($viewer, $channel, $ref);
+            }
+
+            if (!$result['ok']) {
+                return ws_action_error($result['error']);
+            }
+
+            return ws_action_ok(array('stages' => ws_channel_stages($channel['id'])));
+
+        // A card put in another column of its channel's board: a column of
+        // another status changes the status through the one door
+        // (ws_task_set_status()), one of the same status only the column.
+        case 'ws_task_stage':
+            $task = ws_task((int) ($request['task_id'] ?? 0));
+
+            if (!$task || !ws_can_see_task($viewer, $task)) {
+                return ws_action_error(lang('That task could not be found.'));
+            }
+
+            $result = ws_task_set_stage($viewer, $task, (string) ($request['stage'] ?? ''));
+
+            if (!$result['ok']) {
+                return ws_action_error($result['error']);
+            }
+
+            return ws_action_ok(array('task' => ws_task_brief(ws_task($task['id']), ws_task_assignee_ids($task['id']))));
+
         // The rules of a channel's board: its flows that start on a task
         // event and the ready rules, turned on and off (channel_board_rules.php).
         case 'ws_channel_board_rules':
@@ -1322,6 +1391,32 @@ function ws_handle_action($action, $request)
             unset($result['ok'], $result['error'], $result['status'], $result['field']);
 
             return ws_action_ok(array('try' => $result));
+
+        // The records the list of an assistant's job box would go through
+        // (assist_list.php), with the settings the editor holds: how many and
+        // the first titles; no assistant is asked.
+        case 'ws_flow_assist_preview':
+            $flow = ws_flow_for($viewer, (int) ($request['flow_id'] ?? 0), 'edit');
+
+            if (!$flow) {
+                return ws_action_error(lang('Only the owner of a flow can change it.'));
+            }
+
+            $preview = ws_assist_list_preview($viewer, (int) $flow['id'], ws_flow_line($request['node_id'] ?? '', 32), is_array($request['config'] ?? null) ? $request['config'] : array());
+
+            if (!$preview['ok']) {
+                return ws_action_error($preview['error']);
+            }
+
+            return ws_action_ok(array('count' => $preview['count'], 'titles' => $preview['titles']));
+
+        // The trial of an assistant's job box (assist_trial.php): its cost
+        // before the start, a job on the first three records with nothing
+        // written or sent, and its result.
+        case 'ws_flow_assist_trial':
+            $result = ws_assist_trial_action($viewer, $request);
+
+            return $result['ok'] ? ws_action_ok(array('trial' => $result['trial'])) : ws_action_error($result['error']);
 
         // The whole draft tried from its start (flow_trial.php): the record
         // and the outcomes chosen so far in, every step out; nothing sent or
@@ -1879,6 +1974,74 @@ function ws_handle_action($action, $request)
 
             return ws_action_ok(array('note_id' => $result['note_id'], 'message_id' => $result['message_id'], 'revision' => $result['revision']));
 
+        // A Data table made in a channel from the composer's "Table" window:
+        // the table and its card in one move (wtable_card.php).
+        case 'ws_wtable_channel_new':
+            $channel = ws_action_channel($viewer, $request, 'post');
+
+            if (!is_array($channel)) {
+                return ws_action_error($channel);
+            }
+
+            $result = ws_wtable_channel_new($viewer, $channel, array(
+                'name'    => is_string($request['name'] ?? null) ? $request['name'] : '',
+                'starter' => is_string($request['starter'] ?? null) ? $request['starter'] : '',
+                'samples' => !empty($request['samples']),
+            ));
+
+            if (!$result['ok']) {
+                return ws_action_error(ws_wtable_card_refusal_text($result), (string) $result['field']);
+            }
+
+            return ws_action_ok(array('table_id' => $result['table_id'], 'message_id' => $result['message_id']));
+
+        // A channel's table that has no card: its "Show in the channel".
+        case 'ws_wtable_card_post':
+            $result = ws_wtable_card_post($viewer, ws_wtable((int) ($request['table_id'] ?? 0)));
+
+            if (!$result['ok']) {
+                return ws_action_error(ws_wtable_card_refusal_text($result), (string) $result['field']);
+            }
+
+            return ws_action_ok(array('message_id' => $result['message_id']));
+
+        // "Send as Word" of a note's card: the note's newest text posted as
+        // a .docx file message; the note stays.
+        case 'ws_note_card_word':
+            $channel = ws_action_channel($viewer, $request, 'post');
+
+            if (!is_array($channel)) {
+                return ws_action_error($channel);
+            }
+
+            $result = ws_note_card_word($viewer, $channel, (int) ($request['note_id'] ?? 0));
+
+            if (!$result['ok']) {
+                return ws_action_error($result['error']);
+            }
+
+            return ws_action_ok(array('message_id' => $result['message_id']));
+
+        // "Send as Word" of the same window: the text posted as a .docx file
+        // message, no note kept.
+        case 'ws_note_channel_word':
+            $channel = ws_action_channel($viewer, $request, 'post');
+
+            if (!is_array($channel)) {
+                return ws_action_error($channel);
+            }
+
+            $result = ws_note_channel_word($viewer, $channel, array(
+                'title' => (string) ($request['title'] ?? ''),
+                'body'  => (string) ($request['body'] ?? ''),
+            ));
+
+            if (!$result['ok']) {
+                return ws_action_error($result['error'], $result['field']);
+            }
+
+            return ws_action_ok(array('message_id' => $result['message_id']));
+
         // The owner's switch on a channel card: may the channel's posters edit?
         case 'ws_note_channel_edit':
             $note = ws_note_for($viewer, (int) ($request['note_id'] ?? 0), 'owner');
@@ -2020,16 +2183,17 @@ function ws_handle_action($action, $request)
 
             // A presentation's Slides tab asks for one slide's pictures at a
             // time (slide), read with the channel reader's rights and never
-            // kept as files.
+            // kept as files; with the stamp of the read that drew it, a file
+            // changed since says so.
             if (isset($request['slide']) && (pg_office_preview_kind($message['file_name']) === 'pptx')) {
                 require_once(PG_FUNCTIONS_DIR . '/includes/fn/office_pptx_slides.php');
-                $pictures = pg_office_pptx_slide_pictures(pg_file_reader_path($stored), $request['slide']);
+                $pictures = pg_office_pptx_slide_pictures(pg_file_reader_path($stored), $request['slide'], $request['stamp'] ?? null);
 
                 if (!$pictures['ok']) {
                     return ws_action_error($pictures['error']);
                 }
 
-                return ws_action_ok(array('pictures' => (object) $pictures['pictures'], 'lost' => $pictures['lost']));
+                return ws_action_ok(array('pictures' => (object) $pictures['pictures'], 'lost' => $pictures['lost'], 'changed' => $pictures['changed']));
             }
 
             // A macro file posted before channels refused them opens read only: its edit would be refused.
@@ -3002,6 +3166,45 @@ function ws_handle_action($action, $request)
             $payload = $message ? ws_message_payloads($viewer, array($message)) : array();
 
             return ws_action_ok(array('message' => $payload ? $payload[0] : null));
+
+        // Share the board: a read-only link of the channel's board
+        // (share_links_board.php). The address is answered this once; the
+        // board's menu comes back with the open link.
+        case 'ws_share_link_board_make':
+            $channel = ws_action_channel($viewer, $request);
+
+            if (!is_array($channel)) {
+                return ws_action_error($channel);
+            }
+
+            $maker = ws_share_link_maker((int) $viewer['id']);
+            $checked = ws_share_link_board_make_check($viewer, $channel, (string) ($request['days'] ?? ''), $maker);
+
+            if (!$checked['ok']) {
+                return ws_action_error($checked['error']);
+            }
+
+            $made = ws_share_link_board_make($checked, ws_share_link_board_flag($request['show_people'] ?? 0), $maker);
+
+            if (!$made['ok']) {
+                return ws_action_error($made['error']);
+            }
+
+            return ws_action_ok(array('url' => $made['url'], 'until' => date('d.m.Y H:i', (int) $checked['expires_at']),
+                'share' => ws_share_link_board_menu($viewer, $channel)));
+
+        // What a delete for everyone would say before it is asked: the
+        // tasks that keep the message's file (ws_message_delete_check()).
+        case 'ws_delete_check':
+            $message = ws_message((int) ($request['message_id'] ?? 0));
+
+            if (!$message) {
+                return ws_action_error(lang('That message could not be found.'));
+            }
+
+            $checked = ws_message_delete_check($viewer, $message);
+
+            return $checked['ok'] ? ws_action_ok(array('kept' => $checked['kept'])) : ws_action_error($checked['error']);
 
         case 'ws_delete':
             $message = ws_message((int) ($request['message_id'] ?? 0));
@@ -4008,7 +4211,7 @@ function ws_handle_action($action, $request)
                 ws_claude_dispatch();
             }
 
-            return ws_action_ok(array('message_id' => $result['message_id'], 'file_group' => (int) ($result['file_group'] ?? 0), 'ai' => !empty($asked['ai']) || !empty($asked['models']), 'agent' => !empty($asked['agent'])));
+            return ws_action_ok(array('message_id' => $result['message_id'], 'file_id' => (int) ($result['file_id'] ?? 0), 'file_group' => (int) ($result['file_group'] ?? 0), 'ai' => !empty($asked['ai']) || !empty($asked['models']), 'agent' => !empty($asked['agent'])));
 
         // A file of the file manager in a conversation (library.php): the
         // channels the file manager's "Send to a channel" offers, and the
@@ -4827,8 +5030,56 @@ function ws_handle_action($action, $request)
 
             return $result['ok'] ? ws_action_ok() : ws_action_error($result['error']);
 
-        // A change an agent applied at once within its tier, put back by a
-        // member (agent_tiers.php).
+        // The work card of an assistant's job (assist_card.php): Approve all
+        // and Dismiss all decide each pending change the person may decide,
+        // through the routes above; Stop leaves the records not reached for
+        // the next run.
+        case 'ws_assist_decide_all':
+            $result = ws_assist_decide_all($viewer, (int) ($request['job_id'] ?? 0), ((string) ($request['decision'] ?? '') === 'apply') ? 'apply' : 'dismiss');
+
+            return $result['ok'] ? ws_action_ok(array('done' => $result['done'], 'left' => $result['left'], 'failed' => $result['failed'], 'text' => $result['text'])) : ws_action_error($result['error']);
+
+        case 'ws_assist_stop':
+            $result = ws_assist_card_stop($viewer, (int) ($request['job_id'] ?? 0));
+
+            return $result['ok'] ? ws_action_ok() : ws_action_error($result['error']);
+
+        // A question of an assistant's job answered on its card by a choice,
+        // a typed answer or "Leave it" (assist_answers.php).
+        case 'ws_assist_answer':
+            $result = ws_assist_answer($viewer, (int) ($request['job_id'] ?? 0), (int) ($request['item_id'] ?? 0), (string) ($request['answer'] ?? ''), !empty($request['leave']));
+
+            return $result['ok'] ? ws_action_ok() : ws_action_error($result['error']);
+
+        // The difference drawer of one proposal of an assistant's job, and
+        // Edit in it: a person who may approve it types a value again
+        // (assist_diff.php).
+        case 'ws_assist_diff':
+            $result = ws_assist_diff($viewer, (int) ($request['change_id'] ?? 0));
+
+            return $result['ok'] ? ws_action_ok(array('job_id' => $result['job_id'], 'head' => $result['head'], 'body' => $result['body'], 'foot' => $result['foot'])) : ws_action_error($result['error']);
+
+        case 'ws_assist_change_edit':
+            $result = ws_assist_change_edit($viewer, (int) ($request['change_id'] ?? 0), (string) ($request['field'] ?? ''), (string) ($request['value'] ?? ''));
+
+            return $result['ok'] ? ws_action_ok() : ws_action_error($result['error']);
+
+        // Undo this run: every change an assistant's job applied that is
+        // still open, undone newest first (assist_card.php).
+        case 'ws_assist_undo_run':
+            $result = ws_assist_undo_run($viewer, (int) ($request['job_id'] ?? 0));
+
+            return $result['ok'] ? ws_action_ok(array('done' => $result['done'], 'failed' => $result['failed'], 'text' => $result['text'])) : ws_action_error($result['error']);
+
+        // "Add to memory" on a done card: the rule offered goes into the
+        // box's working notes (assist_notes.php).
+        case 'ws_assist_rule_add':
+            $result = ws_assist_notes_rule_add($viewer, (int) ($request['job_id'] ?? 0));
+
+            return $result['ok'] ? ws_action_ok() : ws_action_error($result['error']);
+
+        // A change an agent or an assistant's job applied at once, put back
+        // by a member (agent_tiers.php).
         case 'ws_agent_change_undo':
             $result = ws_agent_change_undo($viewer, (int) ($request['change_id'] ?? 0));
 
@@ -5156,6 +5407,7 @@ function ws_handle_action($action, $request)
                 'priority'   => (string) ($request['priority'] ?? ''),
             ));
             $tasks = ws_tasks_for_person(ws_tasks_for_person($tasks, (int) ($request['person'] ?? 0)), !empty($request['mine']) ? (int) $viewer['id'] : 0);
+            $tasks = ws_tasks_for_label($tasks, (int) ($request['label'] ?? 0));
 
             return ws_action_ok(array('tasks' => ws_channel_board_list_figure($tasks, $figure)));
 
@@ -5185,13 +5437,15 @@ function ws_handle_action($action, $request)
                 return ws_action_error(lang('This channel has no board.'));
             }
 
-            // Whether the toolbar offers "Automations" (channel_board_rules.php).
-            return ws_action_ok(array('automations' => ws_board_rules_gate($viewer, $channel)) + ws_channel_board($viewer, $channel, array(
+            // Whether the toolbar offers "Automations" (channel_board_rules.php)
+            // and the board's share link in its "⋯" menu (share_links_board.php).
+            return ws_action_ok(array('automations' => ws_board_rules_gate($viewer, $channel), 'share' => ws_share_link_board_menu($viewer, $channel)) + ws_channel_board($viewer, $channel, array(
                 'group_by'  => (string) ($request['group_by'] ?? 'status'),
                 'priority'  => (string) ($request['priority'] ?? ''),
                 'person'    => (int) ($request['person'] ?? 0),
                 'mine'      => !empty($request['mine']),
                 'q'         => (string) ($request['q'] ?? ''),
+                'label'     => (int) ($request['label'] ?? 0),
                 'cancelled' => !empty($request['cancelled']),
                 'done_all'  => !empty($request['done_all']),
                 'figure'    => (string) ($request['figure'] ?? ''),
@@ -5293,6 +5547,34 @@ function ws_handle_action($action, $request)
                 'decision_id' => $created['decision_id'],
             ));
 
+        case 'ws_task_duplicate':
+            // "Duplicate" in a task's menu: the values "New task" opens with.
+            // Nothing is written here; ws_task_save makes the copy.
+            $task = ws_task((int) ($request['task_id'] ?? 0));
+
+            if (!$task || !ws_can_see_task($viewer, $task)) {
+                return ws_action_error(lang('That task could not be found.'));
+            }
+
+            $labels = array();
+
+            if (function_exists('ws_task_labels_map')) {
+                foreach ((array) (ws_task_labels_map(array((int) $task['id']))[(int) $task['id']] ?? array()) as $label) {
+                    $labels[] = is_array($label) ? (int) ($label['id'] ?? 0) : (int) $label;
+                }
+            }
+
+            $description = ws_recurrence_description($task);
+
+            return ws_action_ok(array('defaults' => ws_task_duplicate_defaults(
+                $task,
+                $description,
+                ws_task_assignees_map(array((int) $task['id']))[(int) $task['id']] ?? array(),
+                $labels,
+                ws_refs_resolve($viewer, ws_tokens($description)),
+                ws_task_field_values($task)
+            )));
+
         case 'ws_task_get':
             $task = ws_task((int) ($request['task_id'] ?? 0));
 
@@ -5308,6 +5590,89 @@ function ws_handle_action($action, $request)
             $cell = ws_notice_cell_count($viewer, 'tasks');
 
             return ws_action_ok(array('task' => ws_task_detail($viewer, $task), 'cell_notices' => $cell, 'menu_notices' => ws_notice_menu_count($viewer, $cell)));
+
+        // "Use as cover" in the task drawer's "Files" (ws_task_files.php):
+        // the pressed picture, or none when it was the cover shown.
+        case 'ws_task_cover':
+            $task = ws_task((int) ($request['task_id'] ?? 0));
+
+            if (!$task || !ws_can_see_task($viewer, $task)) {
+                return ws_action_error(lang('That task could not be found.'));
+            }
+
+            $result = ws_task_cover_set($viewer, $task, (int) ($request['file_id'] ?? 0));
+
+            if (!$result['ok']) {
+                return ws_action_error($result['error']);
+            }
+
+            return ws_action_ok(array('task' => ws_task_detail($viewer, ws_task($task['id']))));
+
+        // Task labels (labels.php): the labels offered on a channel's tasks
+        // with what the person may make, a label made, changed or moved to
+        // the archive from the drawer's "Labels" picker, and a task's labels
+        // set as a whole (labels) or moved by the Board's "By label" (add,
+        // remove).
+        case 'ws_labels':
+            return ws_action_ok(ws_labels_panel_list($viewer, (int) ($request['channel_id'] ?? 0)));
+
+        case 'ws_label_save':
+        case 'ws_label_archive':
+            $label = null;
+
+            if ((int) ($request['label_id'] ?? 0) > 0) {
+                $label = ws_label((int) $request['label_id']);
+
+                if (!$label || !ws_label_can_read($viewer, (int) $label['channel_id'])) {
+                    return ws_action_error(lang('That label could not be found.'));
+                }
+            }
+
+            if ($action === 'ws_label_archive') {
+                if (!$label) {
+                    return ws_action_error(lang('That label could not be found.'));
+                }
+
+                $result = ws_label_archive($viewer, $label, empty($request['restore']));
+            } else {
+                $data = array();
+
+                foreach (array('name', 'tone') as $field) {
+                    if (array_key_exists($field, $request)) {
+                        $data[$field] = (string) $request[$field];
+                    }
+                }
+
+                $result = ws_label_save($viewer, $data, $label, (($request['scope'] ?? '') === 'team') ? 0 : (int) ($request['channel_id'] ?? 0));
+            }
+
+            if (!$result['ok']) {
+                return ws_action_error(ws_label_error_text($result['error'], $result['channel_id']), $result['field']);
+            }
+
+            $saved = ws_label((int) ($result['id'] ?? $label['id']));
+
+            return ws_action_ok(array('label' => $saved ? ws_label_present($saved, $viewer) : null));
+
+        case 'ws_task_labels':
+            $task = ws_task((int) ($request['task_id'] ?? 0));
+
+            if (!$task || !ws_can_see_task($viewer, $task)) {
+                return ws_action_error(lang('That task could not be found.'));
+            }
+
+            $ids = array_key_exists('labels', $request)
+                ? (is_array($request['labels']) ? $request['labels'] : array())
+                : ws_task_labels_moved(ws_task_label_ids($task['id']), (int) ($request['add'] ?? 0), (int) ($request['remove'] ?? 0));
+            $result = ws_task_update($viewer, $task, array('labels' => $ids));
+
+            if (!$result['ok']) {
+                return ws_action_error($result['error']);
+            }
+
+            $task = ws_task($task['id']);
+
+            return ws_action_ok(array('task' => ws_task_brief($task, ws_task_assignee_ids($task['id']))));
 
         case 'ws_task_check':
             $fields = ws_action_task_fields($request);
@@ -5402,6 +5767,16 @@ function ws_handle_action($action, $request)
                 return ws_action_error($result['error'], $result['field']);
             }
 
+            // A duplicate wears its source's chosen cover, or none, while
+            // its description still tags that picture (ws_task_duplicate_cover()).
+            if (array_key_exists('cover_file_id', $request) && ws_task_cover_ready()) {
+                $cover = ws_task_duplicate_cover($request['cover_file_id'], (string) ($fields['description'] ?? ''));
+
+                if ($cover !== 0) {
+                    db("UPDATE ws_tasks SET cover_file_id = '" . (int) $cover . "' WHERE id = '" . (int) $result['task_id'] . "'");
+                }
+            }
+
             if ($recurrence !== null) {
                 $repeat = ws_recurrence_save($viewer, ws_task($result['task_id']), $recurrence);
 
@@ -5474,6 +5849,18 @@ function ws_handle_action($action, $request)
             $result = ws_task_item_add($viewer, $task, (string) ($request['text'] ?? ''));
 
             return $result['ok'] ? ws_action_ok(array('task' => ws_task_detail($viewer, ws_task($task['id'])))) : ws_action_error($result['error'], 'text');
+
+        // One item of the task's own checklist made a sub-task (subtasks.php).
+        case 'ws_task_item_task':
+            $task = ws_task((int) ($request['task_id'] ?? 0));
+
+            if (!$task || !ws_can_see_task($viewer, $task)) {
+                return ws_action_error(lang('That task could not be found.'));
+            }
+
+            $result = ws_subtask_create($viewer, $task, (int) ($request['item'] ?? -1));
+
+            return $result['ok'] ? ws_action_ok(array('task' => ws_task_detail($viewer, ws_task($task['id'])), 'task_id' => $result['task_id'])) : ws_action_error($result['error']);
 
         case 'ws_task_note_add':
             $task = ws_task((int) ($request['task_id'] ?? 0));
@@ -5698,7 +6085,13 @@ function ws_handle_action($action, $request)
                 return ws_action_error(lang('That task could not be found.'));
             }
 
-            $result = ws_task_set_status($viewer, $task, (string) ($request['status'] ?? ''));
+            // The task drawer's status menu names a column of the channel's
+            // own board (channel_stages.php): the column's status through the
+            // same door, the task in that column.
+            $stage_ref = (string) ($request['stage'] ?? '');
+            $result = (ctype_digit($stage_ref) && ((int) $stage_ref > 0))
+                ? ws_task_set_stage($viewer, $task, $stage_ref)
+                : ws_task_set_status($viewer, $task, (string) ($request['status'] ?? ''));
 
             if (!$result['ok']) {
                 return ws_action_error($result['error']);
@@ -5801,6 +6194,9 @@ function ws_handle_action($action, $request)
             $filters['today'] = ws_task_reader_today();
             $first_day = pg_list_period_week_first_day();
             $tasks = ws_tasks_list($viewer, $filters);
+
+            // The "Label" of Filter: one of the team's labels, or none.
+            $tasks = ws_tasks_for_label($tasks, (int) ($request['label'] ?? 0));
 
             foreach ($tasks as $index => $task) {
                 $tasks[$index]['due_group'] = ws_task_due_group($task['due_date'], $filters['today'], $first_day);

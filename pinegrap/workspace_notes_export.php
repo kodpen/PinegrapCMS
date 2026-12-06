@@ -5,6 +5,7 @@
  * Workspace - a note, or all of a person's notes, leaving as files:
  *
  *   GET workspace_notes_export.php?note=12          one note as Markdown
+ *   GET workspace_notes_export.php?note=12&docx=1   the note as a Word file
  *   GET workspace_notes_export.php?note=12&print=1  the note as a page to print
  *   GET workspace_notes_export.php?all=1            every note as a zip (a vault)
  *
@@ -108,6 +109,30 @@ if (function_exists('ws_note_lock_closed') && ws_note_lock_closed($viewer, $note
 
 $refs = ws_refs_resolve($viewer, ws_tokens((string) $note['body']));
 $title = ws_note_title($viewer, $note);
+
+// The note as a Word file (includes/fn/note_docx.php), read as the Markdown
+// file is: for this reader, with the tags written out. Written to the disk
+// and streamed from there, so a note's large pictures are never held in
+// memory.
+if (!empty($_GET['docx'])) {
+    $taken = array();
+    $reserved = tempnam(sys_get_temp_dir(), 'pg_note_docx_');
+    // Beside the reserved name, which goes once the file is there: on
+    // Windows tempnam() can hand out a name just deleted (office_new.php).
+    $docx_path = ($reserved !== false) ? $reserved . '.docx' : '';
+    $written = ($docx_path !== '') && pg_note_docx_file($viewer, $note, $refs, $docx_path);
+
+    if ($reserved !== false) {
+        @unlink($reserved);
+    }
+
+    if (!$written) {
+        @unlink($docx_path);
+        output_error(lang('The Word file could not be made.'), 500);
+    }
+
+    ws_notes_export_send(pg_note_docx_name($title, (int) $note['id'], $taken), 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', '', $docx_path);
+}
 
 if (empty($_GET['print'])) {
     $extra = ws_note_export_extra((int) $viewer['id'], $note, ws_note_export_source($viewer, $note), ws_person_name((int) $note['user_id']));

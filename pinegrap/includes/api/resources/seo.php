@@ -120,6 +120,30 @@ function api_seo_issue_names($rows) {
 
 }
 
+// The condition that keeps accessibility findings to the pages the
+// accessibility report covers now, as the report screen, its PDF and the
+// statement read them: a page moved to the Recycle Bin, made private or
+// archived keeps its a11y_ rows until the next full pass ends. Empty when the
+// listing is not of accessibility findings or is of another record type
+// (the report writes page rows only). Pure.
+function api_seo_issues_a11y_scope_sql($params, $covered_page_ids) {
+
+	if (!isset($params['category']) || ($params['category'] !== 'a11y')) {
+
+		return '';
+
+	}
+
+	if (isset($params['entity_type']) && ($params['entity_type'] !== '') && ($params['entity_type'] !== 'page')) {
+
+		return '';
+
+	}
+
+	return pg_a11y_page_scope_sql('entity_id', $covered_page_ids);
+
+}
+
 function api_seo_issues_list($params) {
 
 	// The analyser's own library, loaded the same way the page and product
@@ -136,6 +160,20 @@ function api_seo_issues_list($params) {
 
 	// The accessibility report shares the table; its codes start with a11y_.
 	$where = array("LEFT(code, 5) " . ((isset($params['category']) && ($params['category'] === 'a11y')) ? "=" : "<>") . " 'a11y_'");
+
+	if (isset($params['category']) && ($params['category'] === 'a11y')) {
+
+		require_once(PG_FUNCTIONS_DIR . '/includes/fn/a11y.php');
+
+		$a11y_scope = api_seo_issues_a11y_scope_sql($params, pg_a11y_covered_page_ids());
+
+		if ($a11y_scope !== '') {
+
+			$where[] = $a11y_scope;
+
+		}
+
+	}
 
 	if (isset($params['entity_type']) && $params['entity_type'] !== '') {
 
@@ -239,10 +277,14 @@ function api_seo_not_found_present($row, $base, $answers) {
 }
 
 // What answers a logged address now, as the API names it, from
-// pg_not_found_log_answers(): null while nothing does.
+// pg_not_found_log_answers(): null while nothing does. language_directory:
+// the first part is a language directory, so no short link can take the name
+// (POST /short-links refuses it); the row is not one to make a redirect of.
+// broken_short_link: a live short link has the name, but its page or file
+// was deleted, so the router drops it and the address still answers 404.
 function api_seo_not_found_answered_by($answer) {
 
-	$names = array('redirect' => 'short_link', 'pattern' => 'short_link_pattern', 'binned' => 'recycled_short_link', 'page' => 'page', 'file' => 'file');
+	$names = array('redirect' => 'short_link', 'pattern' => 'short_link_pattern', 'binned' => 'recycled_short_link', 'gone' => 'broken_short_link', 'page' => 'page', 'file' => 'file', 'reserved' => 'language_directory');
 
 	return (is_array($answer) && isset($names[$answer['state']])) ? $names[$answer['state']] : null;
 

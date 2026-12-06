@@ -128,13 +128,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $ap_changes[$ap_code][] = $ap_eid;
             }
         } else {
-            foreach (is_array($_POST['decision'] ?? null) ? $_POST['decision'] : array() as $ap_eid => $ap_word) {
-                $ap_code = ($ap_word === 'none') ? 0 : pg_application_decision_code($ap_word);
-
-                if (isset($ap_listed[(int) $ap_eid]) && (($ap_code > 0) || ($ap_word === 'none')) && ($ap_code !== $ap_listed[(int) $ap_eid]['decision'])) {
-                    $ap_changes[$ap_code][] = (int) $ap_eid;
-                }
-            }
+            $ap_changes = pg_application_decision_changes($_POST['decision'] ?? null, $_POST['shown'] ?? null, $ap_listed);
         }
 
         $ap_changed = 0;
@@ -890,7 +884,8 @@ if ($ap_view === 'decisions') {
             . '<td>' . h(($ap_category_name !== '') ? $ap_category_name : '—') . '</td>'
             . '<td class="pg-tabular text-end">' . (($ap_drow['score'] > 0) ? h(number_format($ap_drow['score'] / 100, 2)) : '<span class="pg-text-meta">—</span>')
             . (($ap_filter === 'all') ? ' <span class="pg-text-meta">' . h(lang(array('string' => 'Round {var:1}', 'vars' => array($ap_drow['round'])))) . '</span>' : '') . '</td>'
-            . '<td><select class="pg-input w-auto" form="aprog_decisions_form" name="decision[' . $ap_eid . ']" aria-label="' . h(lang('Decision')) . ' ' . h($ap_ref) . '"' . (($ap_drow['decision'] === 4) ? ' disabled' : '') . '>' . $ap_options . '</select></td>'
+            . '<td><select class="pg-input w-auto" form="aprog_decisions_form" name="decision[' . $ap_eid . ']" aria-label="' . h(lang('Decision')) . ' ' . h($ap_ref) . '"' . (($ap_drow['decision'] === 4) ? ' disabled' : '') . '>' . $ap_options . '</select>'
+                . '<input type="hidden" form="aprog_decisions_form" name="shown[' . $ap_eid . ']" value="' . $ap_drow['decision'] . '"></td>'
             . '<td>' . $ap_state . '</td>'
             . '<td class="text-end text-nowrap">' . $ap_call . '</td></tr>';
     }

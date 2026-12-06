@@ -1198,7 +1198,7 @@ function pg_ops_alerts_check_cron($now)
 function pg_ops_alerts_check_integrity($now)
 {
     // The working tree of a development copy differs from every release.
-    if ((defined('ENVIRONMENT') && (ENVIRONMENT === 'development')) || !function_exists('check_directory_file_integrity')) {
+    if (pg_ops_alert_silenced('integrity', pg_development_mode()) || !function_exists('check_directory_file_integrity')) {
         return '';
     }
 
@@ -1551,6 +1551,12 @@ function pg_ops_alerts_check_webhooks($now)
  */
 function pg_ops_alerts_check_security($now)
 {
+    // A development copy differs from the release, so the scan's file rules
+    // find it every day; the findings stay on the scan's own screen.
+    if (pg_ops_alert_silenced('security_finding', pg_development_mode())) {
+        return '';
+    }
+
     if (!function_exists('pg_security_open_counts') || !pg_security_finding_ready()) {
         return '';
     }
@@ -1564,6 +1570,20 @@ function pg_ops_alerts_check_security($now)
     pg_ops_alert('security_finding', $text);
 
     return 'security_finding';
+}
+
+/**
+ * Whether an alert is kept quiet: in development mode the file integrity
+ * check and the Security Scan raise none, as a checkout under development
+ * differs from the release every day. Every other alert stays. Pure.
+ *
+ * @param string $code        an alert code
+ * @param bool   $development pg_development_mode()
+ * @return bool
+ */
+function pg_ops_alert_silenced($code, $development)
+{
+    return $development && in_array($code, array('integrity', 'security_finding'), true);
 }
 
 /**

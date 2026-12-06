@@ -720,8 +720,9 @@ $header = function () use ($el, $link, $icon, $span, $attr, $crest) {
 };
 
 // The footer, on a dark band: the club in a sentence and its profiles, the
-// teams (each opening its own page), the fans' pages, the club's pages and
-// how to reach the ground; at the bottom the year and the site's name.
+// teams (each opening its own page), the fans' pages with the club
+// calendar, the club's pages with the trial booking, and how to reach the
+// ground; at the bottom the year and the site's name.
 $footer = function () use ($el, $para, $link, $icon, $span, $heading, $teams, $club, $ground, $attr, $crest) {
     $plain = 'link-body-emphasis text-decoration-none';
     $list = function ($links) use ($el) {
@@ -766,6 +767,7 @@ $footer = function () use ($el, $para, $link, $icon, $span, $heading, $teams, $c
                         $link(lang('Squads'), '{{page:squad}}', $plain),
                         $link(lang('Club News'), '{{page:blog}}', $plain),
                         $link(lang('Club Events'), '{{page:events}}', $plain),
+                        $link(lang('Club Calendar'), '{{page:calendar}}', $plain),
                         $link(lang('Newsletter'), '{{page:newsletter}}', $plain),
                     )),
                 )),
@@ -775,6 +777,7 @@ $footer = function () use ($el, $para, $link, $icon, $span, $heading, $teams, $c
                         $link(lang('About the Club'), '{{page:club}}', $plain),
                         $link(lang('Youth Academy'), '{{page:academy}}', $plain),
                         $link(lang('Ask for a Trial'), '{{page:trial}}', $plain),
+                        $link(lang('Book a Trial Session'), '{{page:book_online}}', $plain),
                         $link(lang('Sponsors'), '{{page:sponsors}}', $plain),
                         $link(lang('FAQ'), '{{page:faq}}', $plain),
                         $link(lang('Privacy Policy'), '{{page:privacy}}', $plain),

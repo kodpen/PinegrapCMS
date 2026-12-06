@@ -10,6 +10,8 @@
  * line under the message says why and what to do. The people panel's
  * "Agents in this discussion" offers the channel's agents as a ticked list
  * and adds the picked ones with one request, each checked as a single add.
+ * An application's @herkes wakes no agent: its write's answer carries a
+ * notice saying so, with the agents that wake when named.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -126,6 +128,90 @@ function ws_everyone_hint_after($channel, $by_person, $body, $woken)
     }
 
     return ws_message_system((int) $channel['id'], ws_everyone_hint_line($by_name));
+}
+
+/**
+ * The notice an application's write carries when its text holds @herkes or
+ * @everyone: the tag rang the room's people and woke no agent
+ * (ws_agent_wake_matches()), and the agents that wake when named. It goes
+ * into the write's answer only; nothing is written into the conversation.
+ * A person's tag wakes agents, so it gets none. Pure.
+ *
+ * @param bool     $by_app  an application wrote it
+ * @param string   $text    the message, the poll's question or the answer
+ * @param int      $rung    the people the tag gave a mention line
+ * @param string[] $handles ws_everyone_app_notice_handles()
+ * @return string '' when no notice is due
+ */
+function ws_everyone_app_notice($by_app, $text, $rung, $handles)
+{
+    if (!$by_app || !ws_message_everyone((string) $text)) {
+        return '';
+    }
+
+    $rung = max(0, (int) $rung);
+    $rang = ($rung === 1)
+        ? lang('@herkes woke no agent: an application\'s @herkes or @everyone rings the people of the room only, and it rang 1 person.')
+        : lang(array('string' => '@herkes woke no agent: an application\'s @herkes or @everyone rings the people of the room only, and it rang {var:1} people.', 'vars' => (string) $rung));
+    $handles = array_values(array_filter(array_map('strval', (array) $handles)));
+
+    if (!$handles) {
+        return $rang . ' ' . lang('No agent here wakes by name.');
+    }
+
+    return $rang . ' ' . lang(array('string' => 'To reach agents, name each one: {var:1}.', 'vars' => implode(', ', array_map(function ($handle) {
+        return '@' . $handle;
+    }, $handles))));
+}
+
+/**
+ * The handles of the room's agents an application's words wake by name:
+ * active, allowed in the room, with a handle, never the writer itself; the
+ * same test as the brief's "Who wakes here" block. Pure.
+ *
+ * @param array[] $rows          ws_agent_reach_rows()
+ * @param int     $writer_app_id the writing application
+ * @return string[]
+ */
+function ws_everyone_app_notice_handles($rows, $writer_app_id)
+{
+    $handles = array();
+
+    foreach ((array) $rows as $row) {
+        $handle = (string) ($row['handle'] ?? '');
+
+        if (($handle === '') || ((int) ($row['app_id'] ?? 0) === (int) $writer_app_id) || ((string) ($row['status'] ?? 'active') !== 'active')
+            || (isset($row['allowed']) && ((int) $row['allowed'] !== 1)) || in_array($handle, $handles, true)) {
+            continue;
+        }
+
+        if (ws_agent_wake_matches($row, '@' . $handle, false, true)) {
+            $handles[] = $handle;
+        }
+    }
+
+    return $handles;
+}
+
+/**
+ * The notice of an application's write, read from its room: '' for a
+ * person's write or a text without the tag (ws_everyone_app_notice()).
+ *
+ * @param array  $channel
+ * @param int    $app_id the writing application, 0 for a person
+ * @param string $text
+ * @param int    $rung   ws_message_send()'s everyone_rung
+ * @return string
+ */
+function ws_everyone_app_notice_for($channel, $app_id, $text, $rung)
+{
+    if (((int) $app_id <= 0) || !ws_message_everyone((string) $text)) {
+        return '';
+    }
+
+    $rows = function_exists('ws_agent_reach_rows') ? ws_agent_reach_rows($channel) : array();
+
+    return ws_everyone_app_notice(true, $text, $rung, ws_everyone_app_notice_handles($rows, (int) $app_id));
 }
 
 /**

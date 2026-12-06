@@ -363,7 +363,7 @@ function kinds(items) { return items.map(function (item) { return item[0]; }).jo
 var starts = PALETTE.filter(function (item) { return paletteGroupOf(item[0]) === 'start'; });
 var out = {};
 out.records = shape(paletteGroups(PALETTE, '')).filter(function (line) { return /^(records|system):/.test(line); });
-out.open = ['start', 'message', 'people', 'logic', 'records', 'system', 'end', 'values'].map(function (group) { return paletteGroupOpen(group, ''); });
+out.open = ['start', 'message', 'people', 'assist', 'logic', 'records', 'system', 'end', 'values'].map(function (group) { return paletteGroupOpen(group, ''); });
 out.openSearched = paletteGroupOpen('system', 'web');
 state.paletteFolded = { message: true, logic: false, records: true, system: true, values: true };
 out.openChosen = [paletteGroupOpen('message', ''), paletteGroupOpen('logic', ''), paletteGroupOpen('records', '')];
@@ -417,9 +417,9 @@ JS
 		return;
 	}
 
-	pg_assert_same(array('start', 'message', 'people', 'logic', 'records', 'system', 'end', 'values'), $result['order'], 'groups in the order a flow is built');
+	pg_assert_same(array('start', 'message', 'people', 'assist', 'logic', 'records', 'system', 'end', 'values'), $result['order'], 'groups in the order a flow is built');
 	pg_assert_same(array('records:change,row_add,row_set,row_get,rows_get,record_get,list_records,contact_group', 'system:webhook,web_check,start_flow,mcp,ai,agent'), $result['records'], 'the boxes on records and table rows have a group of their own, out of System');
-	pg_assert_same(array(true, true, true, false, false, false, true, false), $result['open'], 'at first Message and People are open, Logic, Records and tables, System and Values folded');
+	pg_assert_same(array(true, true, true, false, false, false, false, true, false), $result['open'], 'at first Message and People are open, Assistant, Logic, Records and tables, System and Values folded');
 	pg_assert_same(true, $result['openSearched'], 'a search unfolds the groups');
 	pg_assert_same(array(false, true, false), $result['openChosen'], 'a group stays as the person folded it');
 	pg_assert_same(true, $result['rowsNoStart'], 'no start box yet: every start kind is a row');
@@ -433,7 +433,7 @@ JS
 	pg_assert_same(array('start:manual'), $result['words'], 'every word searched for');
 	pg_assert_same(0, $result['none'], 'nothing found: no group');
 	pg_assert_same(array(array('end:end'), array('end:end'), array('people:task'), array('people:task')), $result['turkish'], 'Turkish I, İ, ı and i fold alike in the box search');
-	pg_assert_same(array('first:start', 'steps:message,people,logic,records,system', 'last:end', 'aside:values'), $result['stages'], 'first, steps, last, then the boxes outside the order');
+	pg_assert_same(array('first:start', 'steps:message,people,assist,logic,records,system', 'last:end', 'aside:values'), $result['stages'], 'first, steps, last, then the boxes outside the order');
 	pg_assert_same(array('first:start'), $result['stagesFound'], 'a section with nothing found is left out');
 	pg_assert_same('fl_stage_first_hint', $result['hint'], 'no start box yet: which boxes start a flow');
 	pg_assert_same('', $result['noStart'], 'and no line naming a start');
@@ -461,7 +461,7 @@ function test_workspace_flows_canvas_add_rail_and_strip()
 	pg_assert_false(strpos($source, 'pg_wsf_palette') !== false, 'the palette\'s fold is no longer kept in the browser');
 	pg_assert_false(strpos($source, 'ui.bar.appendChild(threadsButton())') !== false, 'the data threads leave the bar');
 	pg_assert_false(strpos($source, 'ui.bar.appendChild(ui.undo)') !== false, 'Undo leaves the bar');
-	pg_assert_true(strpos($source, 'ui.strip.appendChild(ui.undo)') !== false, 'Undo is on the strip');
+	pg_assert_true(strpos(ws_flows_canvas_test_function('drawStrip'), 'row.appendChild(ui.undo)') !== false, 'Undo is on the strip');
 	pg_assert_true(strpos($source, 'ui.main.appendChild(ui.palette)') !== false, 'the rail floats over the canvas, not in a column');
 
 	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
@@ -491,12 +491,130 @@ JS
 		return;
 	}
 
-	pg_assert_same(array('message', 'people', 'logic', 'records', 'system', 'values'), $result['all'], 'six groups on the rail, in the palette\'s order, no start and no end');
-	pg_assert_same(array(true, true, true, true, true, true), $result['icons'], 'each group\'s icon is a box of that group');
+	pg_assert_same(array('message', 'people', 'assist', 'logic', 'records', 'system', 'values'), $result['all'], 'seven groups on the rail, in the palette\'s order, no start and no end');
+	pg_assert_same(array(true, true, true, true, true, true, true), $result['icons'], 'each group\'s icon is a box of that group');
 	pg_assert_same(array('message', 'people', 'values'), $result['member'], 'a group with no box offered has no button');
 	pg_assert_same(array(true, false, false, true, false), $result['unfolded'], 'the group opened from the rail unfolds, the others as at first');
 	pg_assert_same(array(false, true, true), $result['kept'], 'a group the person folded stays folded');
 	pg_assert_same(true, $result['same'], 'the first folds are not changed');
+}
+
+// The strip by the canvas's own width (#13685): under 480 px the tools used
+// less go under More, so the strip fits a 320 px phone; on a wide canvas it
+// is drawn whole as before. A reader has no edit tools in either shape; an
+// embedded drawing keeps the zoom and Fit alone.
+function test_workspace_flows_canvas_strip_narrow_shape()
+{
+	$result = ws_flows_canvas_test_node(
+		array('drawStrip', 'stripNarrow', 'stripLift', 'stripMore', 'stripPressed', 'stripButton', 'stripDivider', 'threadsButton', 'threadsToggle'),
+		"var STRIP_NARROW = 480;\n" . <<<'JS'
+K.button = function (className, label, icon, title) {
+    var node = new FakeNode('button', className, label);
+    if (icon) { node.appendChild(new FakeNode('i', 'bi ' + icon)); }
+    if (title) { node.title = title; node.setAttribute('aria-label', title); }
+    return node;
+};
+var edit = true, mapOn = false;
+function addable() { return edit; }
+function mapShown() { return mapOn; }
+function drawMap() { if (ui.mapButton) { stripPressed(ui.mapButton, mapShown()); } }
+function drawData() {}
+function undo() {} function zoomBy() {} function fit() {} function tidy() {} function addNote() {} function mapToggle() {}
+ui.zoomLabel = el('span', 'wsf-zoom-label', '100%');
+// A tool of the strip by its name: an icon button by its label, the
+// percent, a divider, Tidy with its word, More.
+function shape(node) {
+    if (node.className.indexOf('wsf-strip-divider') !== -1) { return '|'; }
+    if (node.className.indexOf('wsf-zoom-label') !== -1) { return '%'; }
+    if (node.className.indexOf('wsf-strip-more') !== -1) { return 'more:' + node.children[0].getAttribute('aria-label'); }
+    if (node.className.indexOf('pg-button-ghost') !== -1) { return 'word:' + node.textContent; }
+    return node.getAttribute('aria-label');
+}
+function draw(width, flags) {
+    ui.stage = { clientWidth: width };
+    ui.strip = el('div', 'wsf-strip');
+    state = { edit: flags.edit, embed: !!flags.embed, flow: flags.embed ? null : { id: 1 }, threads: !!flags.threads };
+    edit = flags.edit;
+    mapOn = !!flags.map;
+    drawStrip();
+    var row = ui.strip.children[0];
+    var out = { cls: ui.strip.className, row: row.className, tools: row.children.map(shape).concat(ui.strip.children.slice(1).map(shape)), menu: [], checked: [] };
+    var more = ui.strip.children[1];
+    if (more) {
+        var menu = more.children[1];
+        out.toggle = [more.children[0].getAttribute('data-bs-toggle'), more.children[0].getAttribute('data-bs-placement'), more.children[0].getAttribute('aria-expanded')];
+        out.menuRole = menu.getAttribute('role');
+        menu.children.forEach(function (line) {
+            var item = line.children[0];
+            out.menu.push(item.textContent);
+            out.checked.push(item.getAttribute('role') === 'menuitemcheckbox' ? item.getAttribute('aria-checked') : null);
+        });
+    }
+    return out;
+}
+var out = {
+    wideEditor: draw(900, { edit: true }),
+    narrowEditor: draw(336, { edit: true, threads: true }),
+    narrowReader: draw(336, { edit: false, map: true }),
+    wideReader: draw(900, { edit: false }),
+    notLaidOut: draw(0, { edit: true }),
+    edge: [draw(479, { edit: true }).cls, draw(480, { edit: true }).cls],
+    embed: draw(336, { edit: false, embed: true })
+};
+// The checked rows follow a press from the menu.
+draw(336, { edit: true });
+ui.threadsButton.click();
+out.threadsPressed = [state.threads, ui.threadsButton.getAttribute('aria-checked'), ui.threadsButton.className];
+mapOn = true;
+drawMap();
+out.mapPressed = ui.mapButton.getAttribute('aria-checked');
+console.log(JSON.stringify(out));
+JS
+	);
+
+	if (!is_array($result)) {
+		return;
+	}
+
+	pg_assert_same(array('fl_undo', 'fl_redo', '|', 'fl_zoom_out', '%', 'fl_zoom_in', 'fl_fit', '|', 'word:fl_tidy', 'fl_threads', 'fl_note_add', 'fl_map'), $result['wideEditor']['tools'], 'a wide canvas: the strip as before');
+	pg_assert_same('wsf-strip', $result['wideEditor']['cls'], 'the wide shape is not marked narrow');
+	pg_assert_same('wsf-strip-row', $result['wideEditor']['row'], 'the tools sit in the scrolling row');
+	pg_assert_same(array(), $result['wideEditor']['menu'], 'no More on a wide canvas');
+
+	pg_assert_same(array('fl_undo', 'fl_redo', '|', '%', 'fl_fit', '|', 'fl_tidy', 'more:fl_strip_more'), $result['narrowEditor']['tools'], 'a narrow canvas: Undo, Redo, the percent, Fit, Tidy as an icon, More');
+	pg_assert_same('wsf-strip wsf-strip-narrow', $result['narrowEditor']['cls'], 'the narrow shape is marked');
+	pg_assert_same(array('fl_zoom_in', 'fl_zoom_out', 'fl_threads', 'fl_note_add_row', 'fl_map'), $result['narrowEditor']['menu'], 'More: Zoom in, Zoom out, Data threads, Add a note, Map');
+	pg_assert_same(array(null, null, 'true', null, 'false'), $result['narrowEditor']['checked'], 'the data threads and the map are checked rows');
+	pg_assert_same(array('menu', 'top-end', 'false'), $result['narrowEditor']['toggle'], 'More opens the look\'s menu upwards');
+	pg_assert_same('menu', $result['narrowEditor']['menuRole']);
+
+	pg_assert_same(array('%', 'fl_fit', 'more:fl_strip_more'), $result['narrowReader']['tools'], 'a reader on a narrow canvas: the percent, Fit, More');
+	pg_assert_same(array('fl_zoom_in', 'fl_zoom_out', 'fl_threads', 'fl_map'), $result['narrowReader']['menu'], 'a reader\'s More: no note');
+	pg_assert_same(array(null, null, 'false', 'true'), $result['narrowReader']['checked'], 'the map shown is a checked row');
+	pg_assert_same(array('fl_zoom_out', '%', 'fl_zoom_in', 'fl_fit', '|', 'fl_threads', 'fl_map'), $result['wideReader']['tools'], 'a reader on a wide canvas: as before');
+
+	pg_assert_same('wsf-strip', $result['notLaidOut']['cls'], 'a stage not laid out yet is counted wide');
+	pg_assert_same(array('wsf-strip wsf-strip-narrow', 'wsf-strip'), $result['edge'], 'narrow under 480 px');
+	pg_assert_same(array('fl_zoom_out', '%', 'fl_zoom_in', 'fl_fit'), $result['embed']['tools'], 'an embedded drawing keeps the zoom and Fit alone at any width');
+
+	pg_assert_same(array(true, 'true', 'menu-item pg-link-body-emphasis selected'), $result['threadsPressed'], 'Data threads from More: shown, the row checked');
+	pg_assert_same('true', $result['mapPressed'], 'the map shown checks its row');
+}
+
+// The strip is never wider than the canvas less 8 px a side; what still does
+// not fit scrolls sideways on one line with no scrollbar; on the narrow shape
+// the map stands above the strip (#13685).
+function test_workspace_flows_canvas_strip_width_limit_css()
+{
+	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
+
+	pg_assert_true((bool) preg_match('/\n\.wsf-strip \{[^}]*\n  right: 8px;[^}]*\n  left: 8px;[^}]*\n  width: fit-content;\n  max-width: calc\(100% - 16px\);[^}]*\n  margin-inline: auto;/', $css), 'the strip is centred and 8 px inside the canvas');
+	pg_assert_false((bool) preg_match('/\n\.wsf-strip \{[^}]*transform:/', $css), 'no translate: a strip too wide can no longer hang out on both sides');
+	pg_assert_true((bool) preg_match('/\n\.wsf-strip-row \{[^}]*\n  min-width: 0;\n  overflow-x: auto;\n  overflow-y: hidden;\n  scrollbar-width: none;\n  white-space: nowrap;\n\}/', $css), 'the tools scroll sideways on one line, no scrollbar');
+	pg_assert_true((bool) preg_match('/\n\.wsf-strip-row::-webkit-scrollbar \{\n  display: none;\n\}/', $css), 'no scrollbar in WebKit either');
+	pg_assert_true((bool) preg_match('/\n\.wsf-strip-narrow ~ \.wsf-map,\n\.wsf-strip-lift ~ \.wsf-map \{\n  bottom: 68px;\n\}/', $css), 'the map above the narrow strip: 16 + 44 + 8 px');
+	pg_assert_true((bool) preg_match('/\n\.wsf-strip:has\(> \.wsf-strip-more\.show\) \{\n  z-index: 6;\n\}/', $css), 'More open lies over the map');
+	pg_assert_true((bool) preg_match('/\n\.wsf-empty \{[^}]*\n  width: max-content;\n  max-width: min\(26rem, calc\(100% - 32px\)\);/', $css), 'the empty canvas\'s hint takes the canvas\'s width, not half of it');
 }
 
 // The chosen box's panel is a card over the canvas, open only while
@@ -952,6 +1070,14 @@ function test_workspace_flows_canvas_every_text_is_read()
 	$channels .= (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow_flag.js');
 	// The quick setup's dialog.
 	$channels .= (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow_quick.js');
+	// The assistant box's Permissions tab.
+	$channels .= (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow_assist_perm.js');
+	// Its Limits and approval tab.
+	$channels .= (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow_assist_limits.js');
+	// Its Job tab's outside sources.
+	$channels .= (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow_assist_outside.js');
+	$channels .= (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow_assist_second.js');
+	$channels .= (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow_assist_ready.js');
 
 	preg_match_all("/'(fl_[a-z_]+)'\\s*=>/", ws_flows_canvas_test_strings_source(), $handed);
 
@@ -1467,7 +1593,7 @@ JS
 function test_workspace_flows_canvas_value_picker_offers_the_boxes_before()
 {
 	$result = ws_flows_canvas_test_node(
-		array('nodeById', 'kindOf', 'rawTitle', 'titleOf', 'namedTitle', 'nameOf', 'orderedNodes', 'stepLists', 'arrowMaps', 'boxesBefore', 'sureBefore', 'boxValues', 'flowLoops', 'loopOf', 'valueGroups'),
+		array('nodeById', 'kindOf', 'rawTitle', 'titleOf', 'namedTitle', 'nameOf', 'orderedNodes', 'stepLists', 'arrowMaps', 'boxesBefore', 'sureBefore', 'boxValues', 'taskFieldValues', 'flowLoops', 'loopOf', 'valueGroups'),
 		<<<'JS'
 var KINDS = {
     event: { into: false, out: ['next'] },
@@ -1534,8 +1660,8 @@ JS
 function test_workspace_flows_canvas_condition_value_rule()
 {
 	$result = ws_flows_canvas_test_node(
-		array('nodeById', 'kindOf', 'rawTitle', 'titleOf', 'namedTitle', 'nameOf', 'orderedNodes', 'stepLists', 'arrowMaps', 'boxesBefore', 'sureBefore', 'boxValues', 'flowLoops', 'loopOf', 'valueGroups', 'valueSources', 'valueNames',
-			'field', 'textInput', 'changeInput', 'siteDecimal', 'siteNumber', 'siteShown', 'conditionValue', 'conditionCompare', 'conditionValueRule', 'conditionMeta'),
+		array('nodeById', 'kindOf', 'rawTitle', 'titleOf', 'namedTitle', 'nameOf', 'orderedNodes', 'stepLists', 'arrowMaps', 'boxesBefore', 'sureBefore', 'boxValues', 'taskFieldValues', 'flowLoops', 'loopOf', 'valueGroups', 'valueSources', 'valueNames',
+			'field', 'textInput', 'changeInput', 'siteDecimal', 'siteNumber', 'siteShown', 'conditionValue', 'conditionCompare', 'conditionValueRule', 'valueOps', 'startsOnTask', 'conditionFieldValue', 'conditionMeta'),
 		<<<'JS'
 var uid = 0;
 var DAYS = {};
@@ -1623,6 +1749,84 @@ JS
 	pg_assert_same(1, $result['alone'], 'a box with nothing before offers no value');
 }
 
+// A condition on a task field: a start that waits for a task's event in one
+// channel lists that channel's fields under "Task fields", each compared as
+// a workflow table column of its type: a status chosen from its choices,
+// money typed the site's way kept in minor units.
+function test_workspace_flows_canvas_condition_task_field()
+{
+	$result = ws_flows_canvas_test_node(
+		array('nodeById', 'kindOf', 'rawTitle', 'titleOf', 'namedTitle', 'nameOf', 'orderedNodes', 'stepLists', 'arrowMaps', 'boxesBefore', 'sureBefore', 'boxValues', 'taskFieldValues', 'flowLoops', 'loopOf', 'valueGroups',
+			'field', 'textInput', 'changeInput', 'siteDecimal', 'siteNumber', 'siteShown', 'conditionValue', 'conditionCompare', 'conditionValueRule', 'valueOps', 'startsOnTask', 'conditionFieldValue',
+			'whereValueField', 'whereShown', 'whereKept', 'cellPlaces', 'cellShown', 'oneValue'),
+		<<<'JS'
+var uid = 0;
+var VALUE_OPS = { number: ['eq', 'neq', 'gt', 'gte', 'lt', 'lte', 'empty', 'not_empty'], text: ['eq', 'neq', 'contains', 'empty', 'not_empty'] };
+var KINDS = { event: { into: false, out: ['next'] }, condition: { name: 'Condition', into: true, out: ['yes', 'no'] } };
+var FL = {
+    decimal: ',',
+    outputs: { condition: [] },
+    trigger_outputs: { kinds: { event: [{ key: 'event', label: 'What happened' }] }, events: { 'workspace.task.status_changed': [{ key: 'title', label: 'Title' }] } },
+    steps: {
+        operators: { eq: 'is', neq: 'is not', gt: 'is more than', contains: 'contains', empty: 'is empty', not_empty: 'is not empty' },
+        where: { operators: { starts: 'starts with' }, types: { money: ['eq', 'neq', 'lt', 'gt', 'lte', 'gte', 'empty', 'not_empty'], status: ['eq', 'neq', 'empty', 'not_empty'] } },
+        task_fields: { 5: [{ id: 12, name: 'Budget', type: 'money', options: { decimals: 2 } }, { id: 16, name: 'Stage', type: 'status', options: { choices: [{ key: 'review', label: 'Review' }, { key: 'approved', label: 'Approved' }] } }] }
+    }
+};
+K.select = function (options, value) {
+    var node = new FakeNode('select');
+    options.forEach(function (option) {
+        var item = new FakeNode('option', '', option[1]);
+        item.value = String(option[0]);
+        node.appendChild(item);
+    });
+    node.value = String(value);
+    return node;
+};
+function refreshNode() {}
+function drawSettings() {}
+state = { edit: true, graph: { nodes: [
+    { id: 'event_1', kind: 'event', label: 'Start', config: { event: 'workspace.task.status_changed', channel_id: 5 }, x: 0, y: 0 },
+    { id: 'condition_1', kind: 'condition', label: '', config: {}, x: 0, y: 1 }
+], edges: [{ from: 'event_1', to: 'condition_1', on: 'next' }] } };
+function controls(box) { return box.children.map(function (wrap) { return wrap.children[1]; }); }
+var node = nodeById('condition_1');
+var out = {};
+var rule = { type: 'value', ref: '{{trigger.task_field_16}}', op: 'contains', value: '' };
+node.config.rule = rule;
+var form = new FakeNode('div');
+conditionValueRule(form, node, rule);
+var group = controls(form)[0].children.filter(function (item) { return item.tag === 'optgroup'; })[0];
+out.group = group ? [group.label].concat(group.children.map(function (item) { return item.value + '=' + item.textContent + (item.selected ? '*' : ''); })) : [];
+out.flat = controls(form)[0].children.filter(function (item) { return item.tag === 'option'; }).map(function (item) { return item.value; });
+out.statusOps = controls(form)[1].children.map(function (item) { return item.value; });
+out.statusValues = controls(form)[2].children.map(function (item) { return item.value; });
+rule = { type: 'value', ref: '{{trigger.task_field_12}}', op: 'gt', value: '' };
+node.config.rule = rule;
+form = new FakeNode('div');
+conditionValueRule(form, node, rule);
+var typed = controls(form)[2];
+typed.value = '10.000';
+typed.listeners.input.forEach(function (fn) { fn(); });
+out.money = rule.value;
+state.graph.nodes[0].config.channel_id = 0;
+out.anyChannel = boxValues(state.graph.nodes[0]).map(function (item) { return item.key; });
+console.log(JSON.stringify(out));
+JS
+	);
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_same(array('fl_cond_task_fields', '{{trigger.task_field_12}}=Budget', '{{trigger.task_field_16}}=Stage*'), $result['group'], 'the channel\'s fields under "Task fields", in order');
+	pg_assert_same(array('', '{{trigger.event}}', '{{trigger.title}}'), $result['flat'], 'the start\'s own values above them');
+	pg_assert_same(array('eq', 'neq', 'empty', 'not_empty'), $result['statusOps'], 'a status\'s comparisons as a table column\'s');
+	pg_assert_same(array('', 'review', 'approved'), $result['statusValues'], 'a status chosen from its choices');
+	pg_assert_same('1000000', $result['money'], 'money typed the site\'s way kept in minor units');
+	pg_assert_same(array('event', 'title'), $result['anyChannel'], 'a start on any channel gives no task fields');
+}
+
 // The data threads drawn on the canvas are read from the references the
 // fields hold (Flows T1): one per value and field, from the box that gives
 // it (a start box for what started the run), typed and toned by type in
@@ -1640,7 +1844,7 @@ function test_workspace_flows_canvas_data_threads_come_from_the_fields()
 	}
 
 	$result = ws_flows_canvas_test_node(
-		array('nodeById', 'kindOf', 'rawTitle', 'titleOf', 'namedTitle', 'nameOf', 'orderedNodes', 'stepLists', 'arrowMaps', 'boxesBefore', 'sureBefore', 'boxValues', 'flowLoops', 'loopOf', 'valueGroups', 'valueSources',
+		array('nodeById', 'kindOf', 'rawTitle', 'titleOf', 'namedTitle', 'nameOf', 'orderedNodes', 'stepLists', 'arrowMaps', 'boxesBefore', 'sureBefore', 'boxValues', 'taskFieldValues', 'flowLoops', 'loopOf', 'valueGroups', 'valueSources',
 			'fieldTexts', 'dataThreads'),
 		$constants . <<<'JS'
 var KINDS = {
@@ -1716,8 +1920,8 @@ function test_workspace_flows_canvas_thread_binds_into_the_fields_after()
 	}
 
 	$result = ws_flows_canvas_test_node(
-		array('nodeById', 'kindOf', 'rawTitle', 'titleOf', 'namedTitle', 'nameOf', 'orderedNodes', 'stepLists', 'arrowMaps', 'boxesBefore', 'sureBefore', 'boxValues', 'flowLoops', 'loopOf', 'valueGroups', 'valueSources',
-			'openFields', 'listValue', 'fieldTakes', 'bindTargets', 'bindValue'),
+		array('nodeById', 'kindOf', 'rawTitle', 'titleOf', 'namedTitle', 'nameOf', 'orderedNodes', 'stepLists', 'arrowMaps', 'boxesBefore', 'sureBefore', 'boxValues', 'taskFieldValues', 'flowLoops', 'loopOf', 'valueGroups', 'valueSources',
+			'openFields', 'listValue', 'fieldTakes', 'bindTargets', 'valueOps', 'bindValue'),
 		$constants . <<<'JS'
 var KINDS = {
     event: { name: 'Event', into: false, out: ['next'] },
@@ -1792,7 +1996,7 @@ JS
 function test_workspace_flows_canvas_constants_are_offered_to_every_box()
 {
 	$result = ws_flows_canvas_test_node(
-		array('nodeById', 'kindOf', 'rawTitle', 'titleOf', 'namedTitle', 'nameOf', 'orderedNodes', 'stepLists', 'arrowMaps', 'boxesBefore', 'sureBefore', 'boxValues', 'flowLoops', 'loopOf', 'valueGroups'),
+		array('nodeById', 'kindOf', 'rawTitle', 'titleOf', 'namedTitle', 'nameOf', 'orderedNodes', 'stepLists', 'arrowMaps', 'boxesBefore', 'sureBefore', 'boxValues', 'taskFieldValues', 'flowLoops', 'loopOf', 'valueGroups'),
 		<<<'JS'
 var KINDS = {
     manual: { name: 'Manual', into: false, out: ['next'] },
@@ -1834,7 +2038,7 @@ JS
 function test_workspace_flows_canvas_derived_box_reads_any_box()
 {
 	$result = ws_flows_canvas_test_node(
-		array('nodeById', 'kindOf', 'rawTitle', 'titleOf', 'namedTitle', 'nameOf', 'orderedNodes', 'stepLists', 'arrowMaps', 'boxesBefore', 'sureBefore', 'boxValues', 'flowLoops', 'loopOf', 'valueGroups', 'derivedRule', 'openFields'),
+		array('nodeById', 'kindOf', 'rawTitle', 'titleOf', 'namedTitle', 'nameOf', 'orderedNodes', 'stepLists', 'arrowMaps', 'boxesBefore', 'sureBefore', 'boxValues', 'taskFieldValues', 'flowLoops', 'loopOf', 'valueGroups', 'derivedRule', 'openFields'),
 		"var VALUE_FIELDS = { post: [['body', 'fl_post_body', 4000]], value: [['a', 'fl_derived_a', 500], ['b', 'fl_derived_b', 500]] };\n" . <<<'JS'
 var KINDS = {
     manual: { name: 'Manual', into: false, out: ['next'] },
@@ -1899,7 +2103,7 @@ function test_workspace_flows_canvas_run_lists_the_values_received()
 	}
 
 	$result = ws_flows_canvas_test_node(
-		array('nodeById', 'kindOf', 'rawTitle', 'titleOf', 'namedTitle', 'nameOf', 'orderedNodes', 'stepLists', 'arrowMaps', 'boxesBefore', 'sureBefore', 'boxValues', 'flowLoops', 'loopOf', 'valueGroups', 'valueSources',
+		array('nodeById', 'kindOf', 'rawTitle', 'titleOf', 'namedTitle', 'nameOf', 'orderedNodes', 'stepLists', 'arrowMaps', 'boxesBefore', 'sureBefore', 'boxValues', 'taskFieldValues', 'flowLoops', 'loopOf', 'valueGroups', 'valueSources',
 			'fieldTexts', 'dataThreads', 'toneClass', 'stepOf', 'runValue', 'runFilled', 'runReads'),
 		$constants . <<<'JS'
 var KINDS = {
@@ -2233,7 +2437,7 @@ JS
 function test_workspace_flows_canvas_row_get_box()
 {
 	$result = ws_flows_canvas_test_node(
-		array('kindOf', 'stepLists', 'rowWriteTables', 'memberKind', 'paletteItems', 'rowTable', 'rowWay', 'rowCellValues', 'rowWriteMeta', 'boxValues', 'fieldTexts'),
+		array('kindOf', 'stepLists', 'rowWriteTables', 'memberKind', 'paletteItems', 'rowTable', 'rowWay', 'rowCellValues', 'rowWriteMeta', 'boxValues', 'taskFieldValues', 'fieldTexts'),
 		<<<'JS'
 var KINDS = { row: { into: false, out: ['next'] }, row_add: { into: true, out: ['done', 'failed'] }, row_get: { into: true, out: ['done', 'failed'] } };
 var PALETTE = [['row', 'fl_kind_row'], ['row_add', 'fl_kind_row_add'], ['row_get', 'fl_kind_row_get']];
@@ -2341,7 +2545,7 @@ function test_workspace_flows_canvas_rows_get_box()
 {
 	$result = ws_flows_canvas_test_node(
 		array('nodeById', 'kindOf', 'stepLists', 'rowWriteTables', 'memberKind', 'paletteItems', 'rowTable', 'rowWay', 'rowByOptions', 'rowCellValues', 'rowsTotalValues', 'rowsItemLabels',
-			'rowWriteMeta', 'whereList', 'oneValue', 'whereShown', 'whereKept', 'cellPlaces', 'siteDecimal', 'siteNumber', 'siteShown', 'cellShown', 'boxValues', 'fieldTexts', 'listValue', 'fieldTakes'),
+			'rowWriteMeta', 'whereList', 'oneValue', 'whereShown', 'whereKept', 'cellPlaces', 'siteDecimal', 'siteNumber', 'siteShown', 'cellShown', 'boxValues', 'taskFieldValues', 'fieldTexts', 'listValue', 'fieldTakes'),
 		<<<'JS'
 var KINDS = { rows_get: { into: true, out: ['done', 'failed'] }, row_get: { into: true, out: ['done', 'failed'] }, for_each: { into: true, out: ['each', 'failed'] } };
 var PALETTE = [['row_get', 'fl_kind_row_get'], ['rows_get', 'fl_kind_rows_get']];
@@ -2452,6 +2656,7 @@ function ws_flows_canvas_test_groups()
 		'values' => array('#e58fd0', array('constants', 'value')),
 		'logic' => array('#e9b44c', array('condition', 'split', 'delay', 'end', 'for_each', 'for_each_end')),
 		'people' => array('#b49cff', array('task', 'task_open', 'checkin', 'approval', 'task_digest', 'lead')),
+		'assist' => array('#d29cff', array('assist')),
 		'message' => array('#6ea8ff', array('post', 'email', 'sms', 'whatsapp', 'notify', 'report')),
 		'system' => array('#45c4d6', array('web_check', 'webhook', 'change', 'start_flow', 'start_action', 'mcp', 'row_add', 'row_set', 'row_get', 'rows_get', 'record_get', 'list_records', 'contact_group', 'ai', 'agent'))
 	);
@@ -2697,7 +2902,8 @@ console.log(JSON.stringify({
     open: dataRowSlots(1, 4, 4),
     some: dataRowSlots(1, 4, 2),
     fits: dataRowSlots(0, 2, 2),
-    many: dataRowSlots(2, 6, 1)
+    many: dataRowSlots(2, 6, 1),
+    sixteen: dataRowSlots(0, 16, 16)
 }));
 JS
 	);
@@ -2715,7 +2921,9 @@ JS
 	pg_assert_true(($some[0] >= 44) && ($some[1] >= 44), 'values in use keep room for their label: ' . implode(', ', $some));
 	pg_assert_same(array($result['out'], $result['out']), array_column($result['fits']['out'], 'width'), 'a row that fits keeps every label');
 
-	foreach (array('open', 'some', 'many') as $name) {
+	pg_assert_same(16, count($result['sixteen']['out']), 'sixteen open values, a slot each');
+
+	foreach (array('open', 'some', 'many', 'sixteen') as $name) {
 		$all = array_merge($result[$name]['field'], $result[$name]['out']);
 
 		foreach ($all as $index => $slot) {
@@ -3153,7 +3361,7 @@ function test_workspace_flows_canvas_for_each_loop()
 	}
 
 	$result = ws_flows_canvas_test_node(
-		array('nodeById', 'kindOf', 'rawTitle', 'titleOf', 'namedTitle', 'nameOf', 'orderedNodes', 'stepLists', 'arrowMaps', 'boxesBefore', 'sureBefore', 'boxValues', 'flowLoops', 'loopOf',
+		array('nodeById', 'kindOf', 'rawTitle', 'titleOf', 'namedTitle', 'nameOf', 'orderedNodes', 'stepLists', 'arrowMaps', 'boxesBefore', 'sureBefore', 'boxValues', 'taskFieldValues', 'flowLoops', 'loopOf',
 			'valueGroups', 'valueSources', 'openFields', 'listValue', 'fieldTakes', 'bindTargets', 'arrowOutcomes', 'loopFrame'),
 		$kinds[0] . $fields[0] . 'var BOX_W = 208; var BOX_H = 80; var LOOP_PAD = { side: 16, top: 28, bottom: 32 };' . "\n"
 		. 'var FL = { outputs: ' . json_encode(array_map(function ($kind) { return $kind['outputs']; }, ws_flow_kinds())) . ', trigger_outputs: { kinds: {} }, steps: {} };' . "\n"
@@ -3282,6 +3490,19 @@ function test_workspace_flows_canvas_outline_draws_the_open_form_only()
 	pg_assert_contains('drawOutline();', $select, 'selecting another box opens its form');
 }
 
+// A List view entry of a box with a problem is outlined red as its canvas
+// card is: the entries are drawn after drawCanvas() marked the problems, so
+// the outline marks its own once its list is in place.
+function test_workspace_flows_canvas_outline_marks_problem_boxes()
+{
+	$outline = ws_flows_canvas_test_function('drawOutline');
+	$appended = strpos($outline, 'ui.outlineBox.appendChild(list);');
+	$marked = strrpos($outline, 'markProblems();');
+
+	pg_assert_true($appended !== false, 'the outline appends its list');
+	pg_assert_true(($marked !== false) && ($marked > $appended), 'the outline marks the problem boxes after its list is in place');
+}
+
 // The run notice's address (workspace_flows.php?flow=…&run=…) opens the
 // flow with that run shown.
 function test_workspace_flows_canvas_address_opens_a_run()
@@ -3355,6 +3576,30 @@ function test_workspace_flows_canvas_typed_numbers_read_the_site_way()
 	foreach (array('conditionValue', 'cellKept') as $name) {
 		pg_assert_true(strpos(ws_flows_canvas_test_script_function($source, $name), 'siteNumber(') !== false, $name . '() reads by siteNumber()');
 	}
+}
+
+// A lone mark groups thousands only after a first group of one to three
+// digits without a leading nought, as ws_calc_number() and
+// ws_flow_typed_number() read it: 0.125 on a Turkish site was read as 125
+// while the server ran the flow with 0.125.
+function test_workspace_flows_canvas_site_number_leading_nought()
+{
+	$result = ws_flows_canvas_test_node(array('siteDecimal', 'siteNumber'), <<<'JS'
+var FL = { decimal: ',' };
+var out = {};
+out.turkish = ['0.125', '1234.567', '012.345', '1.234', '1.234.567', '-0.125', '0,125', '1,500'].map(siteNumber);
+FL.decimal = '.';
+out.english = ['0,125', '1234,567', '1,234', '1,234,567', '0.125', '0,125,000'].map(siteNumber);
+console.log(JSON.stringify(out));
+JS
+	);
+
+	if (!is_array($result)) {
+		return;
+	}
+
+	pg_assert_same(array('0.125', '1234.567', '012.345', '1234', '1234567', '-0.125', '0.125', '1.5'), $result['turkish'], 'Turkish: no thousands grouped after a leading nought or four digits');
+	pg_assert_same(array('0.125', '1234.567', '1234', '1234567', '0.125', null), $result['english'], 'English: the same first-group test');
 }
 
 // Every start box shows the tell choice; every run is kept as no key, as
@@ -3437,7 +3682,7 @@ function test_workspace_flows_canvas_value_token_fallback()
 	}
 
 	$result = ws_flows_canvas_test_node(
-		array('nodeById', 'kindOf', 'rawTitle', 'titleOf', 'namedTitle', 'nameOf', 'orderedNodes', 'stepLists', 'arrowMaps', 'boxesBefore', 'sureBefore', 'boxValues', 'flowLoops', 'loopOf', 'valueGroups', 'valueSources',
+		array('nodeById', 'kindOf', 'rawTitle', 'titleOf', 'namedTitle', 'nameOf', 'orderedNodes', 'stepLists', 'arrowMaps', 'boxesBefore', 'sureBefore', 'boxValues', 'taskFieldValues', 'flowLoops', 'loopOf', 'valueGroups', 'valueSources',
 			'fieldTexts', 'dataThreads'),
 		$constants . <<<'JS'
 var KINDS = {
@@ -4569,4 +4814,101 @@ JS
 
 	pg_assert_true(isset($strings['fl_run_ask_plain'], $strings['fl_run_customer_help_plain']), 'the plain texts are handed over');
 	pg_assert_false(strpos($strings['fl_run_ask_plain'], 'task') !== false, 'the plain question names no task');
+}
+
+// A box's settings drawn outside the canvas (Quick setup's step, through
+// boxForm()) read the editor's lists: the task boxes' Priority list had no
+// choice there, the priorities being left out of formBoot().
+function test_workspace_flows_canvas_form_outside_keeps_the_priorities()
+{
+	$result = ws_flows_canvas_test_node(array('formBoot'), <<<'JS'
+window.PGWsKit = { cfg: {}, t: function (key) { return key; }, el: function () {} };
+var BOOT = { people: [{ id: 1, name: 'Ada' }], channels: [], departments: [], priorities: { low: 'Low', normal: 'Normal' }, me: { id: 1, name: 'Ada' } };
+var mounted = formBoot();
+var given = formBoot({ priorities: { high: 'High' } });
+console.log(JSON.stringify({ mounted: mounted.BOOT.priorities, me: mounted.BOOT.me, given: given.BOOT.priorities, people: mounted.BOOT.people.length }));
+JS
+	);
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_same(array('low' => 'Low', 'normal' => 'Normal'), $result['mounted'] ?? null, 'the editor\'s priorities reach a form outside the canvas');
+	pg_assert_same(array('id' => 1, 'name' => 'Ada'), $result['me'] ?? null, 'and the person using it');
+	pg_assert_same(array('high' => 'High'), $result['given'] ?? null, 'priorities given win');
+	pg_assert_same(1, $result['people'], 'the people still reach it');
+}
+
+// The job record of an assistant box in the run shown, drawn from the run's
+// assist list for the box's pass: the head with the run's time and version,
+// the six figures, a row a line with its time, tile, sentence, details and
+// tokens, the work card's link; a job that never started says why in place
+// of the log; another kind, or another pass, draws nothing. A run read
+// again whose records moved on counts as changed, so it is drawn again.
+function test_workspace_flows_canvas_run_draws_the_job_record()
+{
+	$result = ws_flows_canvas_test_node(
+		array('nodeById', 'stepOf', 'assistRecord', 'applyRun', 'runOpen', 'stopPoll'),
+		<<<'JS'
+function rememberRun() {}
+var CFG = {};
+var FL = {};
+var drawn = 0;
+function drawRunViews() { drawn++; }
+function nameOf(node) { return node.id; }
+function stepWord(status) { return status; }
+function runWord(status) { return status; }
+var figures = ['looked', 'skipped', 'applied', 'rejected', 'tokens', 'duration'].map(function (key) { return { key: key, label: key, value: '1' }; });
+var record = { job_id: 9, state: 'done', pill: { label: '5 changes applied', tone: 'teal' }, title: 'Pinegrap AI', figures: figures, empty: '', card_url: 'workspace.php?channel=2&message=70', lines: [
+    { time: '09:00:02', kind: 'started', icon: 'bi-stars', tone: 'violet', text: 'Job started', detail: 'Pinegrap AI · One job', tokens: 0, tokens_text: '0' },
+    { time: '09:01:44', kind: 'refused', icon: 'bi-shield-x', tone: 'rose', text: 'Outside its permission', detail: 'not done', tokens: 0, tokens_text: '0' },
+    { time: '09:02:30', kind: 'folded', icon: 'bi-arrows-collapse', tone: '', text: '21 records read or skipped, folded', detail: '', tokens: 1240, tokens_text: '1,240' }
+] };
+state = { graph: { nodes: [{ id: 'assist_1', kind: 'assist' }, { id: 'post_1', kind: 'post' }], edges: [] }, poll: {}, run: { id: 4, status: 'running', started_at: 'Dec 3, 09:00', version: 4, steps: [
+    { node_id: 'assist_1', pass: 0, status: 'done' }, { node_id: 'post_1', pass: 0, status: 'done' }
+], assist: [{ node_id: 'assist_1', pass: 0, record: record }] } };
+var card = assistRecord(nodeById('assist_1'), stepOf('assist_1'));
+var lines = card.children.filter(function (child) { return child.className === 'wsf-assist-log'; })[0];
+var never = JSON.parse(JSON.stringify(record));
+never.figures = []; never.lines = []; never.empty = 'This run started no job.'; never.pill = null; never.card_url = '';
+state.run.assist = [{ node_id: 'assist_1', pass: 0, record: never }];
+var empty = assistRecord(nodeById('assist_1'), stepOf('assist_1'));
+var otherPass = assistRecord(nodeById('assist_1'), { node_id: 'assist_1', pass: 2 });
+var before = state.run;
+var moved = JSON.parse(JSON.stringify(before));
+moved.assist[0].record.empty = 'The job has not started yet.';
+var changed = applyRun(moved);
+console.log(JSON.stringify({
+    text: textOf(card),
+    classes: card.children.map(function (child) { return child.className; }),
+    rows: lines.children.map(function (row) { return [row.className, row.children[0].tag, row.children[1].className, row.children.length]; }),
+    role: [lines.attrs.role, lines.tabIndex],
+    tokens: lines.children[2].children[3].attrs['aria-label'],
+    link: card.children[3].children[0].href,
+    empty: [textOf(empty), empty.children.map(function (child) { return child.className; })],
+    none: [assistRecord(nodeById('post_1'), stepOf('post_1')), otherPass],
+    changed: [changed, drawn]
+}));
+JS
+	);
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_same('fl_assist_record_head Dec 3, 09:00 4 Pinegrap AI 5 changes applied 1 looked 1 skipped 1 applied 1 rejected 1 tokens 1 duration '
+		. '09:00:02 Job started · Pinegrap AI · One job 09:01:44 Outside its permission · not done 09:02:30 21 records read or skipped, folded 1,240 fl_assist_record_card', $result['text']);
+	pg_assert_same(array('wsf-assist-record-head', 'pg-figure-grid wsf-assist-figures', 'wsf-assist-log', 'wsf-assist-record-foot'), array_slice($result['classes'], 0, 4));
+	pg_assert_same(array(
+		array('wsf-assist-line pg-tone-violet wsf-assist-started', 'time', 'pg-icon-tile wsf-assist-line-tile pg-tone-violet', 3),
+		array('wsf-assist-line pg-tone-rose wsf-assist-refused', 'time', 'pg-icon-tile wsf-assist-line-tile pg-tone-rose', 3),
+		array('wsf-assist-line wsf-assist-folded', 'time', 'pg-icon-tile wsf-assist-line-tile', 4),
+	), $result['rows'], 'a row a line, its tone on the row and the tile; tokens only where it cost some');
+	pg_assert_same(array('list', 0), $result['role'], 'the log scrolls in its own area, reachable by Tab');
+	pg_assert_same('fl_assist_record_tokens 1,240', $result['tokens']);
+	pg_assert_same('workspace.php?channel=2&message=70', $result['link']);
+	pg_assert_same(array('fl_assist_record_head Dec 3, 09:00 4 Pinegrap AI This run started no job.', array('wsf-assist-record-head', 'pg-text-2 wsf-assist-record-empty')), $result['empty']);
+	pg_assert_same(array(null, null), $result['none'], 'another kind or another pass draws nothing');
+	pg_assert_same(array(true, 1), $result['changed'], 'a record that moved on is drawn again');
 }

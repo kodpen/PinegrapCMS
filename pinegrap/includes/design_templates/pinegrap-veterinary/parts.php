@@ -125,7 +125,7 @@ $portrait = function ($name, $size = 480) {
     $initials = '';
     $words = array_values(array_filter(preg_split('/\s+/u', trim($name)), function ($w) { return substr($w, -1) !== '.'; }));
     foreach (array_slice($words, 0, 2) as $w) $initials .= mb_strtoupper(mb_substr($w, 0, 1, 'UTF-8'), 'UTF-8');
-    return 'https://placehold.co/' . (int)$size . 'x' . (int)$size . '/d1fae5/065f46?text=' . rawurlencode($initials !== '' ? $initials : 'V');
+    return 'https://placehold.co/' . (int)$size . 'x' . (int)$size . '/f1f5f9/334155?text=' . rawurlencode($initials !== '' ? $initials : 'V');
 };
 
 
@@ -164,15 +164,16 @@ $opening_hours = array(
 
 // The pets the practice treats: the pets page, the vet list's filter
 // (?species=) and the articles' filter. Each answer's value is its own
-// words, so a filter link reads as it shows.
+// words, so a filter link reads as it shows. 'line' is the home hero's
+// line under the pet's tile.
 $species = array(
-    'dog'    => array('icon' => 'bi-house-heart', 'title' => lang('Dogs'),
+    'dog'    => array('icon' => 'bi-house-heart', 'title' => lang('Dogs'), 'line' => lang('Puppies to old friends'),
         'text' => lang('From the first puppy visit to the gentle care of an old friend: vaccinations, check-ups, dental care and surgery.')),
-    'cat'    => array('icon' => 'bi-moon-stars', 'title' => lang('Cats'),
+    'cat'    => array('icon' => 'bi-moon-stars', 'title' => lang('Cats'), 'line' => lang('A quiet waiting area'),
         'text' => lang('A cat-friendly practice with a quiet waiting area, calm handling and appointments that keep the stress low.')),
-    'small'  => array('icon' => 'bi-flower2', 'title' => lang('Rabbits and Small Pets'),
+    'small'  => array('icon' => 'bi-flower2', 'title' => lang('Rabbits and Small Pets'), 'line' => lang('Teeth and diet checks'),
         'text' => lang('Rabbits, guinea pigs, hamsters and ferrets, with teeth checks, diet advice and vets who treat them every week.')),
-    'bird'   => array('icon' => 'bi-feather', 'title' => lang('Birds'),
+    'bird'   => array('icon' => 'bi-feather', 'title' => lang('Birds'), 'line' => lang('Beak and claw care'),
         'text' => lang('Budgies, canaries and parrots: health checks, beak and claw care and advice on cages, diet and company.')),
 );
 
@@ -295,12 +296,12 @@ $emergency_signs = array(
     lang('Straining to pass urine, above all in male cats'),
 );
 
-// A first visit in four steps (the new clients' page and the home).
+// A first visit in four steps (the new clients' page), each with its icon.
 $first_visit = array(
-    array('title' => lang('Register your pet'), 'text' => lang('Send an appointment request or pick a free time online; we register your pet with the first visit.')),
-    array('title' => lang('Bring what you have'), 'text' => lang('The pet passport or vaccination card, any medicines and the name of your previous vet, if there was one.')),
-    array('title' => lang('Meet the vet'), 'text' => lang('A full examination and time for your questions. Cats wait in their own quiet area.')),
-    array('title' => lang('Leave with a plan'), 'text' => lang('A written summary, the next vaccination date and, if you like, a health plan that spreads the cost.')),
+    array('icon' => 'bi-calendar2-check', 'title' => lang('Register your pet'), 'text' => lang('Send an appointment request or pick a free time online; we register your pet with the first visit.')),
+    array('icon' => 'bi-folder2-open', 'title' => lang('Bring what you have'), 'text' => lang('The pet passport or vaccination card, any medicines and the name of your previous vet, if there was one.')),
+    array('icon' => 'bi-heart-pulse', 'title' => lang('Meet the vet'), 'text' => lang('A full examination and time for your questions. Cats wait in their own quiet area.')),
+    array('icon' => 'bi-clipboard2-check', 'title' => lang('Leave with a plan'), 'text' => lang('A written summary, the next vaccination date and, if you like, a health plan that spreads the cost.')),
 );
 
 // The practice in four figures (the home and about pages).
@@ -535,7 +536,7 @@ $header = function () use ($el, $link, $icon, $span, $attr) {
                 $el('div', 'collapse navbar-collapse', lang('Nav Links'), array(
                     $el('ul', 'navbar-nav pvt-nav ms-xl-auto me-xl-2 me-xxl-3 column-gap-xxl-2 py-3 py-xl-0', lang('Nav Menu'), $items, array('smartActive' => true)),
                     $el('div', 'd-flex flex-column flex-xl-row align-items-xl-center gap-2 pb-2 pb-xl-0', lang('Header Actions'), array(
-                        $el('a', 'btn btn-primary rounded-pill d-inline-flex align-items-center justify-content-center gap-2 px-4 px-xl-3 px-xxl-4 text-nowrap', lang('Call to Action'), array(
+                        $el('a', 'btn btn-primary d-inline-flex align-items-center justify-content-center gap-2 px-4 px-xl-3 px-xxl-4 text-nowrap', lang('Call to Action'), array(
                             $icon('bi-calendar-plus'),
                             $span(lang('Book an Appointment'), '', lang('Link Text')),
                         ), array('href' => '{{page:appointment}}')),
@@ -655,7 +656,7 @@ $booking_band = function () use ($el, $heading, $para, $link, $container, $row, 
                 ), '', '8'),
                 $col(array(
                     $el('div', 'd-flex flex-wrap gap-2 justify-content-lg-end', lang('Buttons'), array(
-                        $link(lang('Book an Appointment'), '{{page:appointment}}', 'btn btn-secondary btn-lg rounded-pill px-4'),
+                        $link(lang('Book an Appointment'), '{{page:appointment}}', 'btn btn-secondary btn-lg px-4'),
                         $link(lang('Pick a Free Time'), '{{page:book_online}}', 'btn btn-link btn-lg text-reset'),
                     )),
                 ), '', '4'),
@@ -685,7 +686,7 @@ $service_card = function ($key) use ($el, $heading, $para, $link, $col, $icon_ti
                 $species_badges($s['species']),
                 $para($service_price($key), 'pvt-price fw-bold mb-4'),
                 $el('div', 'd-flex flex-wrap gap-2 mt-auto', lang('Buttons'), array(
-                    $link(lang('Read More'), '{{page:service_' . $key . '}}', 'btn btn-outline-primary rounded-pill'),
+                    $link(lang('Read More'), '{{page:service_' . $key . '}}', 'btn btn-outline-primary'),
                     $link(lang('Ask for this service'), '{{page:appointment}}?' . $query(array('service' => $s['title'])), 'btn btn-link'),
                 )),
             )),
@@ -705,7 +706,7 @@ $species_card = function ($key) use ($el, $heading, $para, $link, $col, $icon_ti
                 $heading('h3', $s['title'], 'pvt-display h4 mb-2'),
                 $para($s['text'], 'small mb-4'),
                 $el('div', 'd-flex flex-wrap gap-2 mt-auto', lang('Buttons'), array(
-                    $link(lang('Find a vet'), '{{page:vets}}?' . $query(array('species' => $s['title'])), 'btn btn-primary rounded-pill'),
+                    $link(lang('Find a vet'), '{{page:vets}}?' . $query(array('species' => $s['title'])), 'btn btn-primary'),
                     $link(lang('Ask for an appointment'), '{{page:appointment}}?' . $query(array('species' => $s['title'])), 'btn btn-link'),
                 )),
             )),
@@ -761,7 +762,7 @@ $plan_card = function ($key) use ($el, $heading, $para, $link, $span, $col, $che
                 $para($p['text'], 'small text-body-secondary mb-3'),
                 $check_list($p['points'], 'list-unstyled small mb-4'),
                 $link(lang('Join this plan'), '{{page:plan_join}}?' . $query(array('plan' => $p['title'])),
-                    ($p['featured'] ? 'btn btn-primary' : 'btn btn-outline-primary') . ' rounded-pill mt-auto'),
+                    ($p['featured'] ? 'btn btn-primary' : 'btn btn-outline-primary') . ' mt-auto'),
             )),
         )),
     ), '6', '3');
@@ -794,6 +795,291 @@ $vet_days = function ($key) use ($el, $span, $days, $vets) {
         $badges[] = $span($title, 'badge rounded-pill ' . ($on ? 'text-bg-primary' : 'bg-body-tertiary text-body-secondary text-decoration-line-through'), lang('Day'));
     }
     return $el('p', 'd-flex flex-wrap gap-1 mb-0', lang('Consulting Days'), $badges);
+};
+
+// ── Motion ──────────────────────────────────────────────────────────────
+// An interaction on a node (props._fx), played by the platform script,
+// which keeps the node still under reduced motion; the operator changes or
+// removes it in the Interactions section. $rise brings a row's children in
+// one after another as the page scrolls; $fade_in is the way a section's
+// heading comes in.
+$fx = function ($node, $effect) {
+    $node['props']['_fx'] = $effect;
+    return $node;
+};
+$rise = function ($node, $stagger = 100) use ($fx) {
+    return $fx($node, array('effect' => 'slide-up', 'trigger' => 'view', 'stagger' => $stagger));
+};
+$fade_in = array('effect' => 'fade', 'trigger' => 'view', 'duration' => 700);
+
+// ── The Veterinary blocks ───────────────────────────────────────────────
+// The palette's Veterinary family (assets/js/style_designer_blocks_veterinary.js)
+// drawn with its own structure and classes, filled with the practice's
+// data; the block rules ship in the template's User Styles
+// (pg_design_template_user_styles() in pinegrap-veterinary.php). Each
+// section carries the block's label, so the operator finds it as the
+// palette names it. No status colour: states are an icon and a word, and
+// small primary text sits on the page background only.
+
+// An icon in its round on the primary's soft tint.
+$vt_round = function ($icon_name, $class = '') use ($el, $icon) {
+    return $el('div', trim('pg-veterinary-round rounded-circle bg-primary-subtle text-primary-emphasis ' . $class), lang('Icon Round'), array(
+        $icon($icon_name, 'fs-4'),
+    ));
+};
+// A table cell; a head cell names its scope.
+$vt_cell = function ($tag, $text, $class = '', $scope = '') use ($el, $attr) {
+    $extra = array('text' => $text);
+    if ($scope !== '') $extra['_attrs'] = array($attr('scope', $scope));
+    return $el($tag, $class, $tag === 'th' ? lang('Header Cell') : lang('Cell'), array(), $extra);
+};
+
+// Veterinary: Pet Picker Hero — the home's way in. The words rise on load;
+// under them a tile per kind of pet, each opening the appointment request
+// with its pet chosen, rising one after another, then the emergency line
+// as a phone link. Beside them the practice's picture, with the way to
+// the booking calendar fading in over its corner.
+$vt_hero = function () use ($el, $heading, $para, $link, $span, $image, $container, $row, $col, $icon, $attr, $fx, $photo, $query,
+    $searchable, $vt_round, $practice, $species) {
+    $tiles = array();
+    foreach ($species as $s) {
+        $tiles[] = $el('li', 'col', $s['title'], array(
+            $el('div', 'pg-veterinary-pet h-100 d-flex flex-column align-items-center text-center gap-2 p-3 rounded-4 bg-body', lang('Pet'), array(
+                $vt_round($s['icon']),
+                $el('h3', 'h6 fw-bold mb-0', lang('Pet Name'), array(
+                    $link($s['title'], '{{page:appointment}}?' . $query(array('species' => $s['title'])),
+                        'stretched-link link-body-emphasis text-decoration-none', array(), array('_label' => lang('Pet Link'))),
+                )),
+                $para($s['line'], 'small text-body-secondary mb-0'),
+            )),
+        ));
+    }
+    $words = $fx($el('div', '', lang('Body'), array(
+        $para($practice['region'], 'pvt-eyebrow text-uppercase fw-semibold text-primary mb-3'),
+        $heading('h1', lang('Healthy pets, happy homes'), 'pvt-display display-4 mb-3'),
+        $para($practice['tagline'] . '.', 'lead text-body-secondary mb-4'),
+    )), array('effect' => 'slide-up', 'trigger' => 'load', 'duration' => 800));
+    $line = $el('div', 'd-flex flex-wrap align-items-center gap-2 small', lang('Emergency Line'), array(
+        $icon('bi-telephone-plus', 'text-primary'),
+        $span(lang('An emergency, day or night?'), 'text-body-secondary', lang('Text')),
+        $link($practice['emergency'], 'tel:' . preg_replace('/[^0-9+]/', '', $practice['emergency']), 'link-primary fw-semibold text-nowrap',
+            array(), array('_label' => lang('Emergency Link'))),
+    ));
+    $free = $fx($el('div', 'pg-veterinary-float d-flex align-items-center gap-3 p-3 rounded-4 bg-body shadow', lang('Next Free Time'), array(
+        $vt_round('bi-calendar2-check'),
+        $el('div', '', lang('Text'), array(
+            $para(lang('Next free time'), 'small text-body-secondary mb-0'),
+            $link(lang('See the booking calendar'), '{{page:book_online}}', 'fw-bold link-body-emphasis', array(), array('_label' => lang('Booking Link'))),
+        )),
+    )), array('effect' => 'fade', 'trigger' => 'load', 'duration' => 700, 'delay' => 700));
+    return $el('section', 'py-5 overflow-hidden', lang('Veterinary Hero'), array(
+        $container(array(
+            $row(array(
+                $col(array(
+                    $words,
+                    $heading('h2', lang('Who is coming in?'), 'h6 fw-bold text-uppercase mb-3'),
+                    $fx($el('ul', 'list-unstyled row row-cols-2 row-cols-md-4 g-2 mb-4', lang('Pets'), $tiles),
+                        array('effect' => 'slide-up', 'trigger' => 'load', 'duration' => 600, 'delay' => 300, 'stagger' => 100, 'distance' => 20)),
+                    $line,
+                ), '', '7', '', '12', ''),
+                $col(array(
+                    $el('div', 'position-relative', lang('Picture Stack'), array(
+                        $el('div', 'ratio ratio-4x3 rounded-4 overflow-hidden bg-body-tertiary shadow-sm', lang('Picture Frame'), array(
+                            $image($photo('hero', 1200, 900), lang('A vet listening to a calm dog\'s heart on the consulting table'), 'object-fit-cover',
+                                array('width' => '1200', 'height' => '900')),
+                        )),
+                        $free,
+                    )),
+                ), '', '5'),
+            ), '4', '', 'g-lg-5 align-items-center'),
+        ), 'py-lg-4'),
+    ), $searchable('vt-home-pets', lang('dog, cat, rabbit, bird, appointment, emergency')));
+};
+
+// Veterinary: Pet Health Passport — the record an owner takes home, for
+// a sample pet: the words fade in on view, the card grows into place and
+// its vaccinations appear row by row. Given and next due are relative
+// ("8 months ago"), so the sample never dates. Its button asks for a
+// first visit as a wellness exam.
+$vt_passport = function ($id, $topics, $class = 'py-5') use ($el, $heading, $para, $link, $span, $image, $container, $row, $col, $icon, $attr,
+    $fx, $photo, $query, $searchable, $vt_cell, $vets, $services) {
+    $fact = function ($term, $value, $note = '') use ($el, $span) {
+        $kids = array(
+            $el('dt', 'small fw-normal text-body-secondary', lang('Term'), array(), array('text' => $term)),
+            $el('dd', 'pg-veterinary-figure fw-semibold text-body-emphasis', lang('Value'), array(), array('text' => $value)),
+        );
+        if ($note !== '') $kids[] = $el('dd', 'small text-body-secondary', lang('Note'), array(), array('text' => $note));
+        return $el('div', '', $term, $kids);
+    };
+    $vaccine = function ($name, $given, $due) use ($el, $vt_cell) {
+        return $el('tr', '', $name, array(
+            $vt_cell('th', $name, 'fw-semibold', 'row'),
+            $vt_cell('td', $given, 'small text-body-secondary'),
+            $vt_cell('td', $due, 'small fw-semibold text-body-emphasis text-nowrap'),
+        ));
+    };
+    $card = $el('div', 'card h-100 border-0 shadow rounded-4 overflow-hidden', lang('Passport Card'), array(
+        $el('div', 'card-header text-bg-primary d-flex align-items-center justify-content-between gap-2 py-3 border-0', lang('Passport Head'), array(
+            $el('div', 'd-flex align-items-center gap-2 fw-semibold', lang('Passport Title'), array(
+                $icon('bi-postcard-heart', 'fs-5'),
+                $span(lang('Pet Health Passport'), '', lang('Text')),
+            )),
+            $span(lang('No. 0427'), 'pg-veterinary-figure small font-monospace', lang('Text')),
+        )),
+        $el('div', 'card-body p-4', lang('Passport Body'), array(
+            $el('div', 'd-flex flex-wrap align-items-center gap-3 mb-4', lang('Pet'), array(
+                $image($photo('passport-pet', 160, 160), lang('Biscuit, a golden retriever'), 'pg-veterinary-avatar rounded-circle',
+                    array('width' => '72', 'height' => '72', '_attrs' => array($attr('loading', 'lazy')))),
+                $el('div', 'flex-grow-1', lang('Pet Text'), array(
+                    $heading('h3', lang('Biscuit'), 'pvt-display h4 mb-1'),
+                    $para(lang('Golden retriever, female, neutered'), 'small text-body-secondary mb-0'),
+                )),
+                $el('span', 'badge rounded-pill bg-primary-subtle text-primary-emphasis d-inline-flex align-items-center gap-1', lang('State Badge'), array(
+                    $icon('bi-check-circle-fill'),
+                    $span(lang('Up to date'), '', lang('Text')),
+                )),
+            )),
+            $el('dl', 'pg-veterinary-facts mb-4 pb-4 border-bottom', lang('Pet Facts'), array(
+                $fact(lang('Age'), lang('4 years')),
+                $fact(lang('Weight'), lang('28.5 kg'), lang('Ideal: 27–31 kg')),
+                $fact(lang('Microchip'), '985 1120 0042 7310'),
+                $fact(lang('Vet'), $vets['elif']['name']),
+            )),
+            $heading('h4', lang('Vaccinations'), 'h6 fw-bold mb-2'),
+            $el('div', 'table-responsive position-relative', lang('Table Wrap'), array(
+                $el('table', 'table table-sm align-middle mb-0', lang('Vaccination Table'), array(
+                    $el('caption', 'visually-hidden', lang('Table Caption'), array(), array('text' => lang('Biscuit\'s vaccinations'))),
+                    $el('thead', '', lang('Table Head'), array(
+                        $el('tr', '', lang('Head Row'), array(
+                            $vt_cell('th', lang('Vaccine'), 'small', 'col'),
+                            $vt_cell('th', lang('Given'), 'small', 'col'),
+                            $vt_cell('th', lang('Next due'), 'small', 'col'),
+                        )),
+                    )),
+                    $fx($el('tbody', '', lang('Table Body'), array(
+                        $vaccine(lang('Core booster'), lang('8 months ago'), lang('In 4 months')),
+                        $vaccine(lang('Rabies'), lang('8 months ago'), lang('In 4 months')),
+                        $vaccine(lang('Kennel cough'), lang('2 months ago'), lang('In 10 months')),
+                    )), array('effect' => 'fade', 'trigger' => 'view', 'duration' => 500, 'delay' => 300, 'stagger' => 120)),
+                )),
+            )),
+        )),
+    ));
+    $ticks = array();
+    foreach (array(
+        array('bi-clipboard2-pulse', lang('Weight and body condition at every visit')),
+        array('bi-shield-check', lang('Vaccinations recorded, with the next date')),
+        array('bi-cpu', lang('Microchip checked and its number kept')),
+    ) as $t) {
+        $ticks[] = $el('li', 'd-flex align-items-start gap-2', lang('Item'), array(
+            $icon($t[0], 'text-primary'),
+            $span($t[1], '', lang('Text')),
+        ));
+    }
+    return $el('section', $class, lang('Veterinary Pet Passport'), array(
+        $container(array(
+            $row(array(
+                $col(array(
+                    $fx($el('div', '', lang('Body'), array(
+                        $para(lang('After every visit'), 'pvt-eyebrow text-uppercase fw-semibold text-primary mb-3'),
+                        $heading('h2', lang('Your pet\'s health, written down'), 'pvt-display h2 mb-3'),
+                        $para(lang('Every visit ends with a written summary in your pet\'s passport, so you always know what was done and what comes next.'), 'lead text-body-secondary mb-4'),
+                    )), array('effect' => 'fade', 'trigger' => 'view', 'duration' => 700)),
+                    $el('ul', 'list-unstyled d-grid gap-2 mb-4', lang('What You Get'), $ticks),
+                    $link(lang('Book a First Visit'), '{{page:appointment}}?' . $query(array('service' => $services['wellness']['title'])), 'btn btn-primary btn-lg px-4'),
+                ), '', '5'),
+                $col(array(
+                    $fx($card, array('effect' => 'scale', 'trigger' => 'view', 'duration' => 700)),
+                ), '', '7'),
+            ), '4', '', 'g-lg-5 align-items-center'),
+        )),
+    ), $searchable($id, $topics));
+};
+
+// Veterinary: Pet Age Chart — a pet's age in human years for a cat, a
+// small dog and a large dog, each age with its life stage as an icon and
+// a word; beside it the care each stage needs, the same three stages the
+// health plans follow, and the way to them. The header fades in, the rows
+// appear one after another.
+$vt_ages = function ($id, $topics, $class = 'py-5') use ($el, $heading, $para, $link, $span, $container, $row, $col, $icon, $attr,
+    $fx, $searchable, $vt_round, $vt_cell) {
+    $stages = array(
+        'young'  => array('bi-balloon-heart', lang('Young')),
+        'adult'  => array('bi-heart', lang('Adult')),
+        'senior' => array('bi-sunset', lang('Senior')),
+    );
+    $stage = function ($key) use ($el, $icon, $span, $stages) {
+        return $el('span', 'badge rounded-pill bg-body text-body-emphasis border d-inline-flex align-items-center gap-1', lang('Life Stage'), array(
+            $icon($stages[$key][0], 'text-primary'),
+            $span($stages[$key][1], '', lang('Text')),
+        ));
+    };
+    $age_row = function ($age, $cat, $small, $large, $key) use ($el, $vt_cell, $stage) {
+        return $el('tr', '', $age, array(
+            $vt_cell('th', $age, 'pg-veterinary-figure fw-semibold', 'row'),
+            $vt_cell('td', $cat, 'pg-veterinary-figure'),
+            $vt_cell('td', $small, 'pg-veterinary-figure'),
+            $vt_cell('td', $large, 'pg-veterinary-figure'),
+            $el('td', '', lang('Cell'), array($stage($key))),
+        ));
+    };
+    $care = function ($key, $years, $text) use ($el, $heading, $para, $span, $vt_round, $stages) {
+        return $el('li', 'd-flex gap-3', $stages[$key][1], array(
+            $vt_round($stages[$key][0]),
+            $el('div', '', lang('Text'), array(
+                $el('h3', 'h6 fw-bold mb-1', lang('Stage Name'), array(
+                    $span($stages[$key][1], '', lang('Text')),
+                    $span(' · ', 'text-body-secondary fw-normal', lang('Text')),
+                    $span($years, 'text-body-secondary fw-normal', lang('Text')),
+                )),
+                $para($text, 'small text-body-secondary mb-0'),
+            )),
+        ));
+    };
+    $region = lang('A pet\'s age in human years');
+    $table = $el('table', 'table align-middle mb-0', lang('Age Table'), array(
+        $el('caption', 'visually-hidden', lang('Table Caption'), array(), array('text' => $region)),
+        $el('thead', '', lang('Table Head'), array(
+            $el('tr', '', lang('Head Row'), array(
+                $vt_cell('th', lang('Pet\'s age'), 'text-nowrap', 'col'),
+                $vt_cell('th', lang('Cat'), '', 'col'),
+                $vt_cell('th', lang('Small dog'), 'text-nowrap', 'col'),
+                $vt_cell('th', lang('Large dog'), 'text-nowrap', 'col'),
+                $vt_cell('th', lang('Life stage'), 'text-nowrap', 'col'),
+            )),
+        )),
+        $fx($el('tbody', '', lang('Table Body'), array(
+            $age_row(lang('1 year'), '15', '15', '14', 'young'),
+            $age_row(lang('2 years'), '24', '24', '22', 'adult'),
+            $age_row(lang('4 years'), '32', '32', '34', 'adult'),
+            $age_row(lang('7 years'), '44', '44', '50', 'senior'),
+            $age_row(lang('10 years'), '56', '56', '66', 'senior'),
+            $age_row(lang('14 years'), '72', '72', '88', 'senior'),
+        )), array('effect' => 'fade', 'trigger' => 'view', 'duration' => 500, 'stagger' => 90)),
+    ));
+    return $el('section', $class, lang('Veterinary Pet Age Chart'), array(
+        $container(array(
+            $fx($el('div', 'mb-4', lang('Section Header'), array(
+                $para(lang('Pet age chart'), 'pvt-eyebrow text-uppercase fw-semibold text-primary mb-2'),
+                $heading('h2', lang('How old is your pet in human years?'), 'pvt-display h2 mb-2'),
+                $para(lang('A rough guide: big dogs age faster than small ones, and every stage needs its own care.'), 'lead text-body-secondary mb-0'),
+            )), array('effect' => 'fade', 'trigger' => 'view', 'duration' => 700)),
+            $row(array(
+                $col(array(
+                    $el('div', 'table-responsive position-relative rounded-4 border bg-body p-2 p-md-3', lang('Table Wrap'), array($table),
+                        array('_attrs' => array($attr('role', 'region'), $attr('aria-label', $region), $attr('tabindex', '0')))),
+                ), '', '8'),
+                $col(array(
+                    $el('ul', 'list-unstyled d-grid gap-4 mb-4', lang('Stages'), array(
+                        $care('young', lang('first year'), lang('The first vaccinations, a microchip and a talk about neutering.')),
+                        $care('adult', lang('to seven years'), lang('A yearly check-up and booster, and the teeth and weight looked at.')),
+                        $care('senior', lang('from seven years'), lang('Two check-ups a year and a blood test, for joints, kidneys and heart.')),
+                    )),
+                    $link(lang('See the Health Plans'), '{{page:health_plans}}', 'btn btn-outline-primary px-4'),
+                ), '', '4'),
+            ), '4', '', 'g-lg-5'),
+        )),
+    ), $searchable($id, $topics));
 };
 
 // ── Form fields ─────────────────────────────────────────────────────────
@@ -838,7 +1124,7 @@ $select = function ($id, $name, $prompt, $options, $required = true, $selected =
     if ($cf) $props['_cf'] = $cf;
     return $el('select', 'form-select', lang('Field'), $children, $props);
 };
-$submit = function ($text, $class = 'btn btn-primary rounded-pill px-4') use ($el, $attr) {
+$submit = function ($text, $class = 'btn btn-primary px-4') use ($el, $attr) {
     return $el('button', $class, lang('Send Button'), array(), array('text' => $text, '_attrs' => array($attr('type', 'submit'))));
 };
 $captcha = function () use ($el) {
@@ -882,7 +1168,7 @@ $form_step = function ($n, $title) use ($el, $span, $heading) {
 // The record's Edit button, shown to whoever may edit the submissions of
 // its form; it opens the record in the control panel and comes back.
 $edit_button = function ($text = '') use ($link) {
-    return $link($text !== '' ? $text : lang('Edit'), '#', 'btn btn-sm btn-outline-secondary rounded-pill', array(),
+    return $link($text !== '' ? $text : lang('Edit'), '#', 'btn btn-sm btn-outline-secondary', array(),
         array('_bindings' => array('href' => '__edit_url', 'eo_visible_if' => 'can_edit')));
 };
 
@@ -1005,11 +1291,11 @@ $comment_thread = function ($w) use ($el, $heading, $para, $link, $span, $attr, 
     }
     $fields[] = $el('div', 'mb-3', lang('CAPTCHA'), array(), array('_bindings' => array('section' => 'comment_captcha')));
     $fields[] = $el('div', '', lang('Send Button'), array(
-        $el('button', 'btn btn-primary rounded-pill px-4', lang('Send Button'), array(), array('text' => $w['submit'], '_attrs' => array($attr('type', 'submit')), '_bindings' => array('action' => 'comment_submit'))),
+        $el('button', 'btn btn-primary px-4', lang('Send Button'), array(), array('text' => $w['submit'], '_attrs' => array($attr('type', 'submit')), '_bindings' => array('action' => 'comment_submit'))),
     ));
 
     $small_button = function ($text, $action) use ($el, $attr) {
-        return $el('button', 'btn btn-sm btn-outline-secondary rounded-pill', lang('Send Button'), array(), array('text' => $text, '_attrs' => array($attr('type', 'submit')), '_bindings' => array('action' => $action)));
+        return $el('button', 'btn btn-sm btn-outline-secondary', lang('Send Button'), array(), array('text' => $text, '_attrs' => array($attr('type', 'submit')), '_bindings' => array('action' => $action)));
     };
 
     $children = array(
@@ -1152,7 +1438,7 @@ $post_card = function () use ($el, $para, $span, $link, $col, $optional_image, $
 // anybody may open.
 $ai_summary = function () use ($el, $link, $icon, $span, $attr, $bind, $show_when) {
     $assistant = function ($text, $token) use ($link, $attr) {
-        return $link($text, '#', 'btn btn-sm btn-outline-primary rounded-pill', array($attr('rel', 'noopener nofollow')),
+        return $link($text, '#', 'btn btn-sm btn-outline-primary', array($attr('rel', 'noopener nofollow')),
             array('target' => '_blank', '_bindings' => array('href' => $token)));
     };
     return $el('aside', 'p-3 rounded-4 bg-body-tertiary mb-4', lang('AI Summary'), array(
@@ -1163,7 +1449,7 @@ $ai_summary = function () use ($el, $link, $icon, $span, $attr, $bind, $show_whe
             $assistant('Claude', '__ai_claude_url'),
             $assistant('Perplexity', '__ai_perplexity_url'),
             $assistant('Google AI', '__ai_google_url'),
-            $el('button', 'btn btn-sm btn-primary rounded-pill', lang('Summarize Here Button'), array(), array(
+            $el('button', 'btn btn-sm btn-primary', lang('Summarize Here Button'), array(), array(
                 'text' => lang('Summarize here'), '_bindings' => array('action' => 'ai_summarize'))),
         )),
         $el('div', 'small mt-3', lang('Summary Box'), array(), array_merge(

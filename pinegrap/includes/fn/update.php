@@ -317,7 +317,8 @@ function pg_curl_run_take(&$taken, $chunk)
  * 'sink' the body is read through a write callback (pg_curl_run_take()) and
  * the answer also has 'received' (body bytes taken), 'capped' (the cap ended
  * the transfer) and 'write_failed' (the sink took less than it was given);
- * either stop is cURL error 23.
+ * either stop is cURL error 23. A transfer the cap ended also has
+ * 'capped_status', the HTTP status of the answer that was cut off.
  */
 function pg_curl_run($method, $url, $options = array())
 {
@@ -424,6 +425,10 @@ function pg_curl_run($method, $url, $options = array())
     if ($body === false) {
         $result['errno'] = (int) curl_errno($ch);
         $result['error'] = (string) curl_error($ch);
+
+        if ($take && $taken['capped']) {
+            $result['capped_status'] = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        }
     } else {
         $result['status'] = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
         $result['body'] = (string) $body;
@@ -1806,6 +1811,8 @@ function pg_extract_archive_clear($destination, array $entries)
  * 'error' is '' on success, or:
  *   curl_missing      cURL is not installed
  *   curl_error        no answer came ('curl_errno', 'curl_error')
+ *   http_error        an error page ('http_status'): another status than
+ *                     200 the decision does not read as an answer
  *   invalid_response  the answer could not be used
  *
  * @param string $mode 'update', or 'repair' for Repair Software
@@ -1836,7 +1843,8 @@ function pg_update_server_version($mode = 'update')
     $result['curl_error'] = $check['error'];
 
     if ($check['decision']['outcome'] === 'unusable') {
-        $result['error'] = ($check['errno'] !== 0) ? 'curl_error' : 'invalid_response';
+        $result['error'] = pg_update_server_error($check['status'], $check['errno']);
+        $result['http_status'] = $check['status'];
         return $result;
     }
 
@@ -1844,6 +1852,24 @@ function pg_update_server_version($mode = 'update')
     $result['version'] = is_array($check['decision']['release']) ? $check['decision']['release']['version'] : '';
 
     return $result;
+}
+
+/**
+ * Why a release check has no usable answer: no answer at all (cURL), an
+ * error page (its HTTP status, a server down or failing), or an answer that
+ * holds no release. No database or network access.
+ *
+ * @param int $status the HTTP status, 0 when no answer came
+ * @param int $errno  cURL's error number, 0 when none
+ * @return string 'curl_error', 'http_error' or 'invalid_response'
+ */
+function pg_update_server_error($status, $errno)
+{
+    if ((int) $errno !== 0) {
+        return 'curl_error';
+    }
+
+    return (((int) $status !== 0) && ((int) $status !== 200)) ? 'http_error' : 'invalid_response';
 }
 
 // How long an "up to date" answer of the update server is worth on the
@@ -2296,7 +2322,7 @@ function pg_vendor_release_message($decision, $installed)
     $release = is_array($decision['release']) ? $decision['release'] : array('version' => '', 'build' => '');
 
     // A beta build is named with its version.
-    $label = $release['version'] . (($release['build'] !== '') ? ' (' . $release['build'] . ')' : '');
+    $label = pg_update_version_label($release['version'], $release['build']);
 
     switch ($decision['outcome']) {
         case 'update':
@@ -2397,7 +2423,8 @@ function pg_vendor_release_pick($decisions)
  * channels after it are not asked, since that answer is kept anyway.
  *
  * @param string $mode 'update' or 'repair'
- * @return array decision, and errno and error: cURL's for the kept answer,
+ * @return array decision, status (the kept answer's HTTP status, 0 when
+ *               none came), and errno and error: cURL's for the kept answer,
  *               when no answer came
  */
 function pg_vendor_release_check($mode)
@@ -2412,6 +2439,7 @@ function pg_vendor_release_check($mode)
 
         $checks[] = array(
             'decision' => pg_vendor_release_offer(pg_vendor_release_read($answer), $installed, $build, $channel, $mode),
+            'status'   => (int) $answer['status'],
             'errno'    => (int) $answer['errno'],
             'error'    => (string) $answer['error'],
         );
@@ -2818,7 +2846,8 @@ function pg_vendor_update_security_event($reason)
  *
  * @param string   $reason
  * @param int|null $http_status what the update server answered, for
- *                              manifest_unavailable and signature_unavailable
+ *                              manifest_unavailable, signature_unavailable
+ *                              and package_unavailable
  * @return string
  */
 function pg_vendor_update_refusal_message($reason, $http_status = null)
@@ -2826,6 +2855,7 @@ function pg_vendor_update_refusal_message($reason, $http_status = null)
     switch ($reason) {
         case 'manifest_unavailable':
         case 'signature_unavailable':
+        case 'package_unavailable':
             return (($http_status !== null) && ((int) $http_status !== 200))
                 ? lang(array('string' => 'The update files could not be downloaded from the update server (HTTP {var:1}). Nothing was installed.', 'vars' => array((int) $http_status)))
                 : lang('The update server sent empty update files, so they could not be downloaded. Nothing was installed.');
@@ -2850,6 +2880,53 @@ function pg_vendor_update_refusal_message($reason, $http_status = null)
     }
 
     return lang('An error occurred.');
+}
+
+/**
+ * Whether a refusal at the download check is a package the update server did
+ * not give: its own host answered another status than 200 without a
+ * redirect. The steps keep it download_refused (update_steps.json); the
+ * download step tells it as a file not downloaded (package_unavailable),
+ * not as a package served from elsewhere, and logs no security event.
+ *
+ * @param array $result   pg_vendor_update_steps()
+ * @param mixed $download the download observation
+ * @param string|null $base pg_vendor_api_base() when null
+ * @return bool
+ */
+function pg_vendor_update_package_not_given($result, $download, $base = null)
+{
+    if (!is_array($result) || ($result['stopped_at'] !== 'download') || ($result['reason'] !== 'download_refused') || !is_array($download)) {
+        return false;
+    }
+
+    $home = @parse_url(($base === null) ? pg_vendor_api_base() : (string) $base);
+    $host = (is_array($home) && isset($home['host'])) ? strtolower($home['host']) : '';
+
+    return ($host !== '') && (strtolower((string) $download['url_host']) === $host)
+        && ($download['redirected'] === false) && ((int) $download['http_status'] !== 200);
+}
+
+/**
+ * A manifest or signature answer as the signature check reads it. An error
+ * page larger than the file's cap (a whole HTML page against the signature's
+ * 4 KB) ends the transfer at the cap; under another status than 200 it is
+ * that status with no body, a file the server did not give, rather than a
+ * transfer that failed. A 200 past the cap stays a failed transfer.
+ *
+ * @param array $answer pg_vendor_api_request()
+ * @return array
+ */
+function pg_vendor_update_file_answer($answer)
+{
+    $code = isset($answer['capped_status']) ? (int) $answer['capped_status'] : 0;
+
+    if (((int) $answer['status'] === 0) && !empty($answer['capped']) && ($code > 0) && ($code !== 200)) {
+        $answer['status'] = $code;
+        $answer['body'] = '';
+    }
+
+    return $answer;
 }
 
 /**
@@ -2920,13 +2997,13 @@ function pg_vendor_update_download($pin)
         return $refused($result);
     }
 
-    $manifest = pg_vendor_api_request('GET', $pin['manifest_url'], array('cap' => 65536));
+    $manifest = pg_vendor_update_file_answer(pg_vendor_api_request('GET', $pin['manifest_url'], array('cap' => 65536)));
 
     if ($manifest['status'] === 0) {
         return $fetch_failed($manifest);
     }
 
-    $signature = pg_vendor_api_request('GET', $pin['signature_url'], array('json' => false, 'cap' => 4096));
+    $signature = pg_vendor_update_file_answer(pg_vendor_api_request('GET', $pin['signature_url'], array('json' => false, 'cap' => 4096)));
 
     if ($signature['status'] === 0) {
         return $fetch_failed($signature);
@@ -2985,6 +3062,10 @@ function pg_vendor_update_download($pin)
     $result = pg_vendor_update_steps($pin, $site, $keys, $observed);
 
     if ($result['outcome'] === 'refuse') {
+        if (pg_vendor_update_package_not_given($result, $observed['download'], $site['api_base'])) {
+            return $refused(array('stopped_at' => 'download', 'reason' => 'package_unavailable'), $observed['download']['http_status']);
+        }
+
         return $refused($result);
     }
 
@@ -3167,6 +3248,20 @@ function pg_update_build_write($version, $build, $git_ref, $path = null)
     }
 
     return true;
+}
+
+/**
+ * A version as the update screens name it: with its beta build in brackets,
+ * so another build of the same version, or its stable release over a beta
+ * build, does not read as the same number twice.
+ *
+ * @param string $version
+ * @param string $build '' for a stable release
+ * @return string
+ */
+function pg_update_version_label($version, $build)
+{
+    return (string) $version . (((string) $build !== '') ? ' (' . $build . ')' : '');
 }
 
 /**

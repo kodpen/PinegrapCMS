@@ -55,6 +55,15 @@ function test_chat_requests_subject()
 	pg_assert_false(strpos($long, ' …') !== false, 'no space before the ellipsis');
 }
 
+function test_chat_requests_subject_drops_tags()
+{
+	// A typed tag would thread the request into another customer's one.
+	pg_assert_same('Help please', pg_chat_request_subject('[#T42] Help please', 9, 'Live chat #9'));
+	pg_assert_same('Live chat #9', pg_chat_request_subject(' [#T42] ', 9, 'Live chat #9'), 'a tag alone');
+	pg_assert_same(0, preg_match('/\[#T[0-9]+\]/', pg_chat_request_subject('Hi [#T[#T1]2] there', 9, 'Live chat #9')), 'no nested tag left');
+	pg_assert_same('[#Tabc] stays', pg_chat_request_subject('[#Tabc] stays', 9, 'Live chat #9'), 'not a tag');
+}
+
 function test_chat_requests_body()
 {
 	$body = pg_chat_request_body('Live chat #9, started 2026-11-27 10:00.', array(

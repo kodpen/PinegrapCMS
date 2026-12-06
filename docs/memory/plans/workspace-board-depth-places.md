@@ -28,6 +28,11 @@ description: Plan workspace-board-depth: every place a task shows (board, drawer
 - Task drawer: the tag on the item, "Part of T-128" on the sub-task. Board and List: the "3/5" bar as today.
 - My Tasks: the parent's number on the second line. Flows: `workspace.task.subtasks_completed`. API: `parent` and `children`. Channel templates: a task's checklist as today; sub-tasks are not carried.
 
+## What does each place get from a channel's own fields? (BD10a to BD10c)
+- Board tab, "Board": the line of the fields marked "On the card". Task drawer: a value row a field, the "Task fields" window. "Duplicate": the values.
+- Flows: a condition. API, MCP, webhooks: `fields`, the field routes, `workspace.task.fields_changed`. Channel templates: the definitions. Channel export: "name: value" on a task's line.
+- List, Timeline, the task card message, My Tasks, Planning Board, calendar, `/task`: nothing; they mix channels or have no room.
+
 ## What is not touched?
 - A workflow table's board (`workspace/workflow-table-board.md`): it shares the component, so the column menu may come to it later as a plan of its own.
 - The team-device app lives outside this repository (`mobile-api-shelved.md`): old clients keep working because the status values stay; its use of the new fields arrives as its own issue.

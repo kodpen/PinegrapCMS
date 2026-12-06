@@ -106,7 +106,7 @@ function test_folder_and_file_screens_retired_ways_in_open_the_file_manager()
 
 	pg_assert_contains("go(PATH . SOFTWARE_DIRECTORY . '/view_folders.php?view=files');", folder_and_file_screens_retired_source('optimize.php'), 'optimize goes back to the Files view');
 	pg_assert_contains("header('Location: view_folders.php?view=files');", folder_and_file_screens_retired_source('create_file.php'), 'a created file lands in the Files view');
-	pg_assert_contains("'view_folders.php?view=files'", folder_and_file_screens_retired_source('assets/js/cloud_file_picker.js'), 'the cloud picker lands in the Files view');
+	pg_assert_contains("'done'  => pg_send_to_url('view_folders.php?view=files')", folder_and_file_screens_retired_source('add_file.php'), 'the cloud picker lands in the Files view');
 
 	foreach (array('add_file.php', 'create_file.php', 'optimize.php') as $path) {
 		pg_assert_contains("new liveform('view_folders');", folder_and_file_screens_retired_source($path), $path . ' leaves its notice for the File Manager');

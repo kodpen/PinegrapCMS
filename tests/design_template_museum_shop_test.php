@@ -49,7 +49,7 @@ function test_museum_shop_catalog_follows_the_data()
 	$catalog = $d['shop']['catalog'];
 	pg_assert_same('pinegrap_museum_catalog', $catalog['folder']);
 	pg_assert_same(3, count($catalog['details']), 'the Details tab');
-	pg_assert_same(array('admission', 'membership'), array_keys($catalog['groups']), 'two groups');
+	pg_assert_same(array('admission', 'membership', 'gifts'), array_keys($catalog['groups']), 'three groups');
 	$want = array(
 		'admission'  => array('MUSEUM-TICKET-', $d['admission'], $d['admission_prices']),
 		'membership' => array('MUSEUM-MEMBER-', $d['tiers'], $d['tier_prices']),
@@ -79,7 +79,7 @@ function test_museum_shop_catalog_follows_the_data()
 function test_museum_shop_parts_need_the_shop()
 {
 	$d = _test_mzs_load();
-	pg_assert_same(array('tickets', 'membership', 'product', 'cart', 'checkout', 'order', 'email_order'), array_keys($d['pages']), 'the shop\'s pages');
+	pg_assert_same(array('tickets', 'membership', 'donate', 'product', 'cart', 'checkout', 'order', 'email_order'), array_keys($d['pages']), 'the shop\'s pages');
 	$all = _test_mz_page_keys();
 	foreach (array_keys($d['pages']) as $key) {
 		pg_assert_true(in_array($key, $all, true), "$key is a page of the template");
@@ -99,7 +99,7 @@ function test_museum_shop_widgets_point_at_each_other()
 {
 	$d = _test_mzs_load();
 	$w = $d['shop']['widgets'];
-	pg_assert_same(array('ticket_catalog', 'membership_catalog', 'cart_link', 'product_detail', 'cart', 'checkout', 'order_view', 'email_order'), array_keys($w));
+	pg_assert_same(array('ticket_catalog', 'membership_catalog', 'gift_catalog', 'cart_link', 'product_detail', 'cart', 'checkout', 'order_view', 'email_order'), array_keys($w));
 	$placed = array();
 	foreach ($d['pages'] as $p) {
 		preg_match_all('/"templateWidget":"([a-z_]+)"/', json_encode($p['tree']), $m);

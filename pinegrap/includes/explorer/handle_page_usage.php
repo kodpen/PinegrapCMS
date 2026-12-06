@@ -5,7 +5,8 @@
  * The file manager's "Where used" sub-action for a page: the menu items and
  * short links that lead to it, the content that links to its address, the
  * pages whose settings send visitors or e-mails to it, the products, offers
- * and calendar events that name it and the site settings that choose it.
+ * and calendar events that name it, the ads that link to it and the site
+ * settings that choose it.
  * The handler answers through respond(), which ends the request.
  * Called by pg_explorer_handle() and loaded by view_folder_and_files_f.php.
  *
@@ -311,6 +312,24 @@ function pg_explorer_handle_page_usage($type, $request, $user, $folders_that_use
         function ($row) {
             return array('name' => (string) $row['name'], 'note' => '', 'url' => '');
         });
+
+    // Ads link to pages in their content and caption. A role-3 user opens an
+    // ad only in a region they edit (edit_ad.php).
+    if (defined('ADS') && ADS === true) {
+        $usage_ad_regions = ($usage_role == 3) ? array_map('intval', (array) get_items_user_can_edit('ad_regions', $user['id'])) : array();
+
+        $usage_scan(
+            'ads',
+            $usage_columns('ads', array('content', 'caption')),
+            'id, name, ad_region_id',
+            lang('Ads'),
+            function ($row) use ($usage_role, $usage_ad_regions) {
+                return array(
+                    'name' => (string) $row['name'],
+                    'note' => '',
+                    'url' => (($usage_role < 3) || in_array((int) $row['ad_region_id'], $usage_ad_regions, true)) ? ('edit_ad.php?id=' . (int) $row['id']) : '');
+            });
+    }
 
     // Pages whose settings send visitors or e-mails to this page: a form's
     // next or confirmation page, a cart's next page, a catalog's detail page.

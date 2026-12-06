@@ -84,7 +84,8 @@ function pg_accounting_fold_switch_pill($on)
  * Documents' line: the invoice series, how numbers run and the default
  * payment term.
  *
- * @param string $series       the invoice series ('' reads as PGF, as the save does)
+ * @param string $series       the invoice series; '' is stored while the module
+ *                             is off, and issuing refuses it
  * @param string $number_style gib, year or continuous
  * @param int    $due_days     the default payment term in days
  * @return array line, pill, attention
@@ -92,7 +93,6 @@ function pg_accounting_fold_switch_pill($on)
 function pg_accounting_fold_documents($series, $number_style, $due_days)
 {
     $series = trim((string) $series);
-    $series = ($series !== '') ? $series : 'PGF';
     $due_days = (int) $due_days;
 
     switch ((string) $number_style) {
@@ -111,7 +111,7 @@ function pg_accounting_fold_documents($series, $number_style, $due_days)
         : lang('due on the invoice date');
 
     return array(
-        'line'      => lang(array('string' => 'Series {var:1}', 'vars' => array($series))) . ' · ' . $numbers . ' · ' . $due,
+        'line'      => (($series !== '') ? lang(array('string' => 'Series {var:1}', 'vars' => array($series))) : lang('No invoice series')) . ' · ' . $numbers . ' · ' . $due,
         'pill'      => null,
         'attention' => false,
     );
@@ -137,6 +137,34 @@ function pg_accounting_fold_sales($till_prices, $stock_documents, $walkin)
         'pill'      => null,
         'attention' => false,
     );
+}
+
+/**
+ * The walk-in sales account kept as the select's picked option when it is
+ * no longer in the list (made inactive, or no longer a customer): without it
+ * the select falls back to None and a save of any other field wipes the
+ * account. Pure.
+ *
+ * @param array       $accounts the listed accounts, each id and title
+ * @param int         $id       the stored walk-in account's id
+ * @param string|null $title    its title, null when the account is gone
+ * @return string HTML, '' when nothing is to be added
+ */
+function pg_accounting_walkin_option($accounts, $id, $title)
+{
+    $id = (int) $id;
+
+    if (($id <= 0) || ($title === null)) {
+        return '';
+    }
+
+    foreach ((array) $accounts as $account) {
+        if ((int) $account['id'] === $id) {
+            return '';
+        }
+    }
+
+    return '<option value="' . $id . '" selected>' . h((string) $title) . '</option>';
 }
 
 /**
@@ -221,20 +249,33 @@ function pg_accounting_fold_accounts($limit_mode, $store_prices, $on_account)
  * Foreign currency's line: Off with the base currency, or the currencies
  * allowed on documents.
  *
- * @param bool     $on    the foreign-currency switch
- * @param string   $base  the base currency's code
- * @param string[] $codes the currencies ticked, the base left out
+ * @param bool          $on     the foreign-currency switch
+ * @param string        $base   the base currency's code
+ * @param string[]      $codes  the currencies stored, the base left out
+ * @param string[]|null $listed the currencies the row offers as ticks; a
+ *                              stored one not among them is not ticked and
+ *                              the next save drops it. Null: not checked.
  * @return array line, pill, attention
  */
-function pg_accounting_fold_currency($on, $base, $codes)
+function pg_accounting_fold_currency($on, $base, $codes, $listed = null)
 {
     $base = strtoupper(trim((string) $base));
     $allowed = array();
+    $offered = null;
+
+    if ($listed !== null) {
+        $offered = array();
+
+        foreach ((array) $listed as $code) {
+            $offered[] = strtoupper(trim((string) $code));
+        }
+    }
 
     foreach ((array) $codes as $code) {
         $code = strtoupper(trim((string) $code));
 
-        if (($code !== '') && ($code !== $base) && !in_array($code, $allowed, true)) {
+        if (($code !== '') && ($code !== $base) && !in_array($code, $allowed, true)
+            && (($offered === null) || in_array($code, $offered, true))) {
             $allowed[] = $code;
         }
     }
@@ -280,7 +321,8 @@ function pg_accounting_fold_notices($days, $frequency, $hour, $notices)
             : lang('no notice on'));
     }
 
-    return array('line' => $line, 'pill' => pg_accounting_fold_switch_pill($days > 0), 'attention' => false);
+    // The pill is On while anything in the row sends: the reminder or a notice.
+    return array('line' => $line, 'pill' => pg_accounting_fold_switch_pill(($days > 0) || ((int) $notices > 0)), 'attention' => false);
 }
 
 /**

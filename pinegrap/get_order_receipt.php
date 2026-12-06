@@ -1430,11 +1430,18 @@ function get_order_receipt_content($properties) {
             $output_billing_information .= h(lang('PO Number')) . ': ' . h($po_number) . '<br />';
         }
         
-        if (ECOMMERCE_TAX_EXEMPT == true) {
-            // if tax-exempt was checked
-            if ($tax_exempt) {
-                $output_billing_information .= h(lang('Tax-Exempt')) . '<br />';
-            }
+        // The tax-exempt line, and the reverse charge of a VAT id VIES
+        // confirmed, which exempts the order whatever the box setting is.
+        $vat_billing = pg_vat_customer_billing(
+            array('tax_exempt' => $tax_exempt) + pg_vat_order_columns($order_id),
+            (ECOMMERCE_TAX_EXEMPT == true));
+
+        if ($vat_billing['tax_exempt']) {
+            $output_billing_information .= h(lang('Tax-Exempt')) . '<br />';
+        }
+
+        if ($vat_billing['note'] !== '') {
+            $output_billing_information .= h($vat_billing['note']) . '<br />';
         }
 
         $output_unconverted_total = '';
@@ -1457,7 +1464,7 @@ function get_order_receipt_content($properties) {
         if (($gift_card_discount > 0)  && (count($applied_gift_cards) > 0)) {
             $output_applied_gift_cards =
                 '<div class="applied_gift_cards" style="margin-bottom: 1em">
-                    <div class="heading">' . h(lang('Applied Gift Cards')) . '</div>
+                    <div class="heading">' . h((count($applied_gift_cards) > 1) ? lang('Applied Gift Cards') : lang('Applied Gift Card')) . '</div>
                     <div class="data">
                     <ul style="margin-top: 0em">';
             
@@ -1468,7 +1475,7 @@ function get_order_receipt_content($properties) {
             foreach ($applied_gift_cards as $applied_gift_card) {
                 $protected_gift_card_code = pg_credit_applied_name($applied_gift_card, $store_credit_ids);
                 
-                $output_applied_gift_cards .= '<li>' . h($protected_gift_card_code) . ' (Remaining Balance: ' . prepare_price_for_output($applied_gift_card['new_balance'], FALSE, $discounted_price = '', 'html') . ')</li>';
+                $output_applied_gift_cards .= '<li>' . h($protected_gift_card_code) . ' (' . h(lang('Remaining Balance')) . ': ' . prepare_price_for_output($applied_gift_card['new_balance'], FALSE, $discounted_price = '', 'html') . ')</li>';
             }
             
             $output_applied_gift_cards .=
@@ -1492,8 +1499,11 @@ function get_order_receipt_content($properties) {
             
             $output_credit_debit_card_information = '';
             
-            // if Credit/Debit Card payment method was selected, then prepare to output value for that
-            if ($payment_method == 'Credit/Debit Card') {
+            // A Stripe method that is not a card (iDEAL, Klarna) is kept in
+            // card_type and has no card number: it is named as what paid.
+            if (pg_order_paid_with_method($payment_method, $card_type)) {
+                $output_credit_debit_card_information = h(lang('Paid with')) . ': ' . h($card_type) . '<br />';
+            } elseif ($payment_method == 'Credit/Debit Card') {
                 $output_credit_debit_card_information =
                     h(lang('Card Type')) . ': ' . h($card_type) . '<br />
                     ' . h(lang('Card Number')) . ': ' . $card_number . '<br />';
@@ -2309,15 +2319,13 @@ function get_order_receipt_content($properties) {
             }
         }
 
-        // If tax is enabled and tax-exempt is allowed, then prepare tax-exempt
-        // value from the customer.
-        if (ECOMMERCE_TAX and ECOMMERCE_TAX_EXEMPT) {
-            settype($tax_exempt, 'bool');
-
-        // Otherwise force tax-exempt to be false.
-        } else {
-            $tax_exempt = false;
-        }
+        // Tax-exempt when the customer ticked the box the store offers, or by
+        // the reverse charge of a VAT id VIES confirmed.
+        $vat_billing = pg_vat_customer_billing(
+            array('tax_exempt' => $tax_exempt) + pg_vat_order_columns($order_id),
+            (ECOMMERCE_TAX and ECOMMERCE_TAX_EXEMPT));
+        $tax_exempt = $vat_billing['tax_exempt'];
+        $vat_note = $vat_billing['note'];
 
         // get custom field information
         $query =
@@ -2348,6 +2356,10 @@ function get_order_receipt_content($properties) {
         }
 
         $payment_method_label = '';
+
+        // The Stripe method that paid when it is not a card (iDEAL, Klarna),
+        // which card_type keeps; '' for a card or another payment method.
+        $paid_with = pg_order_paid_with_method($payment_method, $card_type) ? (string) $card_type : '';
 
         if ($payment_method) {
 
@@ -2525,12 +2537,14 @@ function get_order_receipt_content($properties) {
             'billing_email_address' => $billing_email_address,
             'po_number' => $po_number,
             'tax_exempt' => $tax_exempt,
+            'vat_note' => $vat_note,
             'discount_offer_id' => $discount_offer_id,
             'billing_form' => $billing_form,
             'billing_form_title' => $billing_form_title,
             'fields' => $fields,
             'payment_method' => $payment_method,
             'payment_method_label' => $payment_method_label,
+            'paid_with' => $paid_with,
             'payment_confirming_note' => $payment_confirming_note,
             'card_type' => $card_type,
             'card_number' => $card_number,

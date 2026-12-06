@@ -25,6 +25,11 @@
  * start with what a link sends, the coach writes the training night under
  * the request, and the player finds it under My Registrations.
  *
+ * Beside the trial request, a trial session can be booked at once at a
+ * free time: the booking page places the booking widget (Bookings in the
+ * control panel; the template's 'booking' key gives the sample sessions
+ * and the coaches' hours). The two pages link each other.
+ *
  * The helpers of this file are named rg_…, so they never take the place
  * of a helper another page file of the folder defines in the same scope.
  *
@@ -240,7 +245,13 @@ $registration_pages[] = array(
     ),
     'tree'             => $rg_form_page(lang('Ask for a Trial'),
         lang('New players are welcome all season, whatever your level. Tell us about yourself and the coach invites you to a training night.'),
-        'trial_form', $rg_aside(array(
+        'trial_form', array_merge(array(
+            $el('div', 'p-4 rounded-3 bg-primary-subtle mb-4', lang('Book Online'), array(
+                $heading('h2', lang('Pick a free session now'), 'psp-display h5 mb-2'),
+                $para(lang('Rather choose the day yourself? Book a trial session at one of the free times; it is yours as soon as you confirm.'), 'small mb-3'),
+                $link(lang('Book a Trial Session'), '{{page:book_online}}', 'btn btn-sm btn-primary px-3'),
+            )),
+        ), $rg_aside(array(
             lang('Your request opens its own page, and an account for you if you have none.'),
             lang('The coach of the team writes to you within a week with a training night.'),
             lang('Train with the squad once or twice; then the coach tells you how it went.'),
@@ -248,7 +259,48 @@ $registration_pages[] = array(
             lang('Boots for grass and for the all-weather pitch'),
             lang('Shin pads and a water bottle'),
             lang('A clear idea of when you can train'),
-        ))),
+        )))),
+);
+
+// A trial session at a free time: the booking widget in the editor's
+// starter layout, beside the trial request and the training nights. The
+// section fades in as it comes into view.
+$registration_pages[] = array(
+    'key'              => 'book_online',
+    'name'             => lang('book-online'),
+    'folder'           => 'public',
+    'title'            => lang('Book a Trial Session'),
+    'meta_description' => lang('Book a free trial session with the club online: choose the session and one of the free times.'),
+    'tree'             => $page(array(
+        $page_header(lang('Book a Trial Session'), lang('Choose the session and one of the free times. The session is yours as soon as you confirm; the coach meets you at the clubhouse.')),
+        $el('section', 'py-5', lang('Content'), array(
+            $container(array(
+                $row(array(
+                    $col(array(
+                        $el('div', 'card border-0 shadow-sm', lang('Booking Card'), array(
+                            $el('div', 'card-body p-4 p-lg-5', lang('Card Body'), array($widget('booking_slots'))),
+                        )),
+                    ), '', '8'),
+                    $col(array(
+                        $el('div', 'p-4 rounded-3 bg-body-tertiary mb-4', lang('Trial Request'), array(
+                            $heading('h2', lang('Rather ask first?'), 'psp-display h5 mb-2'),
+                            $para(lang('Tell us your team and position, and the coach invites you to a training night with the squad.'), 'small text-body-secondary mb-3'),
+                            $link(lang('Ask for a Trial'), '{{page:trial}}', 'btn btn-sm btn-outline-primary px-3'),
+                        )),
+                        $el('div', 'p-4 rounded-3 border', lang('Good to bring'), array(
+                            $heading('h2', lang('Good to bring'), 'psp-display h5 mb-3'),
+                            $check_list(array(
+                                lang('Boots for grass and for the all-weather pitch'),
+                                lang('Shin pads and a water bottle'),
+                                lang('Ten minutes early, to meet the coach'),
+                            ), 'list-unstyled small mb-0'),
+                        )),
+                    ), '', '4'),
+                ), '4', '', 'g-lg-5'),
+            )),
+        ), array_merge($searchable('sp-book-trial', lang('book, trial session, free time, try out, taster, join a team')),
+            array('_fx' => array('effect' => 'fade', 'trigger' => 'view')))),
+    ), false),
 );
 
 // One trial request: the team, the position, its status and the messages
@@ -785,6 +837,15 @@ $registration_widgets = array(
 
     // The comment of the reply e-mail, drawn for the comment the e-mail is
     // about, flat and alone.
+    // The trial session's booking: the sessions, the coach and the free
+    // times of Bookings, in the editor's starter layout.
+    'booking_slots' => array(
+        'page'   => 'book_online',
+        'slug'   => lang('booking'),
+        'config' => array('regionType' => 'booking'),
+        'tree'   => 'starter',
+    ),
+
     'email_comment' => array(
         'page'   => 'email_reply',
         'slug'   => lang('comments'),

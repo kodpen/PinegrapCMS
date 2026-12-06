@@ -1493,45 +1493,55 @@ button.sdh-page:hover {
   min-width: 0;
 }
 
-.sd-tpl-look .btn,
-.sd-tpl-pal-own {
-  --bs-btn-padding-y: .25rem;
-  --bs-btn-padding-x: .6rem;
-  --bs-btn-font-size: .8125rem;
+/* The theme the templates open in: one row above the cards, the theme
+   picker under it once "Change" is pressed. */
+.sd-tpl-theme {
+  margin-bottom: 1.25rem;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--pg-border-color-translucent);
 }
 
-/* A look's drawing before its name, in the button's text colour. */
-.sd-tpl-look .pg-look-drawing {
-  width: 36px;
-  height: 24px;
-  margin: -.125rem .375rem -.125rem -.25rem;
-  vertical-align: middle;
+.sd-tpl-theme-row {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  min-width: 0;
 }
 
-.sd-tpl-pal {
+.sd-tpl-theme-text {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: .5rem;
+  min-width: 0;
+}
+
+/* Three overlapping dots of the worn palette. */
+.sd-tpl-theme-dots {
   display: inline-flex;
-  width: 28px;
-  height: 28px;
-  padding: 0;
-  overflow: hidden;
-  cursor: pointer;
-  border: 2px solid transparent;
+  flex: none;
+}
+
+.sd-tpl-theme-dots i {
+  width: 1.25rem;
+  height: 1.25rem;
   border-radius: 50%;
-  box-shadow: 0 0 0 1px var(--pg-border-color);
-  transform: rotate(-45deg);
+  box-shadow: 0 0 0 2px var(--pg-bg-body), 0 0 0 3px var(--pg-border-color-translucent);
 }
 
-.sd-tpl-pal i {
-  flex: 1;
+.sd-tpl-theme-dots i + i {
+  margin-left: -.4rem;
 }
 
-.btn-check:checked + .sd-tpl-pal {
-  border-color: var(--pg-bg-body);
-  box-shadow: 0 0 0 2px var(--pg-fg-emphasis);
+.sd-tpl-theme-picker {
+  display: flex;
+  flex-direction: column;
+  gap: .75rem;
+  margin-top: 1rem;
 }
 
-.btn-check:focus-visible + .sd-tpl-pal {
-  box-shadow: 0 0 0 var(--pg-focus-ring-width) var(--pg-focus-ring-color), 0 0 0 1px var(--pg-border-color);
+.sd-tpl-theme-picker[hidden] {
+  display: none;
 }
 
 /* A template's details card: the name, then a few short lines. */

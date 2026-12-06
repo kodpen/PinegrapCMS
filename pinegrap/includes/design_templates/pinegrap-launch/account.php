@@ -387,7 +387,9 @@ $account_widgets = array(
     ),
 
     // My Account: the member's card and menu beside the trade-ins and
-    // support cards and the orders (drawn only for a member who has any).
+    // support cards, the requests written by e-mail to a support box (the
+    // platform's "requests" section) and the orders, each drawn only for a
+    // member who has any.
     'my_account' => array(
         'page'   => 'my_account',
         'slug'   => lang('my-account'),
@@ -420,6 +422,11 @@ $account_widgets = array(
                                 $link(lang('My Support Requests'), '{{page:my_support}}', 'btn btn-primary rounded-pill px-4'),
                                 $link(lang('Ask for help'), '{{page:support}}', 'btn btn-outline-primary rounded-pill px-4'),
                             ), 'p-4 rounded-4 border mb-4'),
+                        $el('div', 'mb-4', lang('My E-mail Requests'), array(
+                            $heading('h2', lang('My e-mail requests'), 'h5 fw-semibold mb-3'),
+                            $el('div', '', lang('Requests'), array(), array('_bindings' => array('section' => 'requests'))),
+                            $link(lang('Support by E-mail'), '{{page:support_email}}', 'small link-primary'),
+                        ), $show_when('has_requests')),
                         $heading('h2', lang('My Orders'), 'h5 fw-semibold mb-3', $show_when('has_orders')),
                         $el('div', '', lang('Order History'), array(), array('_bindings' => array('section' => 'order_history'))),
                     ), '', '8'),

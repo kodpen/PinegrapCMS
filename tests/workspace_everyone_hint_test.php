@@ -120,3 +120,34 @@ function test_workspace_everyone_hint_wired()
 	pg_assert_true(in_array('ws_channel_agents_add_many', ws_channel_agents_actions(), true), 'the panel answers the add of several');
 	pg_assert_true(function_exists('ws_agent_wake_matches'), 'the wake rule stays');
 }
+
+// The notice an application's write carries when its text holds the tag:
+// it woke no agent, rang N people, and names the agents that wake by name.
+function test_workspace_everyone_app_notice()
+{
+	$notice = ws_everyone_app_notice(true, 'Train landed @herkes', 3, array('coord', 'mimar'));
+
+	pg_assert_contains('woke no agent', $notice, 'an application\'s tag woke no agent');
+	pg_assert_contains('3 people', $notice, 'it says how many people it rang');
+	pg_assert_contains('@coord, @mimar', $notice, 'it names the agents that wake when named');
+	pg_assert_contains('1 person', ws_everyone_app_notice(true, '@everyone done', 1, array('coord')), 'one person');
+	pg_assert_contains('No agent here wakes by name', ws_everyone_app_notice(true, '@HERKES done', 0, array()), 'no agent to name');
+	pg_assert_same('', ws_everyone_app_notice(true, 'Train landed @coord', 0, array('coord')), 'no tag, no notice');
+	pg_assert_same('', ws_everyone_app_notice(true, 'konuştum @herkesle', 2, array('coord')), '@herkesle is no tag');
+	pg_assert_same('', ws_everyone_app_notice(false, '@herkes look', 4, array('coord')), 'a person\'s tag wakes agents: no notice');
+}
+
+// The handles named in the notice: the room's active, allowed application
+// agents an application's name wakes, never the writer itself.
+function test_workspace_everyone_app_notice_handles()
+{
+	$rows = array(
+		array('id' => 1, 'kind' => 'app', 'status' => 'active', 'handle' => 'coord', 'app_id' => 11, 'wake_rule' => 'mention'),
+		array('id' => 2, 'kind' => 'app', 'status' => 'active', 'handle' => 'merger', 'app_id' => 12, 'wake_rule' => 'mention'),
+		array('id' => 3, 'kind' => 'app', 'status' => 'paused', 'handle' => 'sleepy', 'app_id' => 13, 'wake_rule' => 'mention'),
+		array('id' => 4, 'kind' => 'app', 'status' => 'active', 'handle' => 'barred', 'app_id' => 14, 'wake_rule' => 'mention', 'allowed' => 0),
+		array('id' => 5, 'kind' => 'app', 'status' => 'active', 'handle' => '', 'app_id' => 15, 'wake_rule' => 'mention'),
+	);
+
+	pg_assert_same(array('coord'), ws_everyone_app_notice_handles($rows, 12), 'the writer, a paused, a barred and a handle-less agent are left out');
+}

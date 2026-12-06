@@ -65,7 +65,7 @@ if (isset($_GET['export']) && ($_GET['export'] === 'csv')) {
 
     // Byte order mark, so Excel opens the file as UTF-8.
     fwrite($audit_view_out, "\xEF\xBB\xBF");
-    fputcsv($audit_view_out, array_values(pg_audit_view_csv_columns()), ',', '"', '\\');
+    fputcsv($audit_view_out, array_values(pg_audit_view_csv_columns()), ',', '"', pg_csv_escape_char());
 
     $audit_view_left = $audit_view_limits['export'];
     $audit_view_last = 0;
@@ -89,7 +89,7 @@ if (isset($_GET['export']) && ($_GET['export'] === 'csv')) {
         }
 
         foreach ($audit_view_rows as $audit_view_row) {
-            fputcsv($audit_view_out, pg_audit_view_csv_line($audit_view_row), ',', '"', '\\');
+            fputcsv($audit_view_out, pg_audit_view_csv_line($audit_view_row), ',', '"', pg_csv_escape_char());
             $audit_view_last = (int) $audit_view_row['id'];
         }
 

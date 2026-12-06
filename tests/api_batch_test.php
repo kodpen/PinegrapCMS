@@ -263,3 +263,16 @@ function test_api_batch_page_cache()
 	pg_assert_true(pg_page_cache_request_dirties('POST', 'integration.php', false, true, '/products'), 'an API write');
 	pg_assert_true(pg_page_cache_request_dirties('POST', 'integration.php', false, true), 'no path given');
 }
+
+// IIS without PATH_INFO puts the bare script into ORIG_PATH_INFO and the route
+// travels in ?path=, which the router then reads (api_request_path()): the page
+// cache reads the same path, so a batch sent that way leaves the cache alone.
+function test_api_batch_page_cache_path_fallback()
+{
+	pg_assert_same('/batch', pg_page_cache_request_api_path(array('ORIG_PATH_INFO' => '/pinegrap/integration.php'), array('path' => '/batch')), 'bare script, ?path=');
+	pg_assert_same('/batch', pg_page_cache_request_api_path(array('ORIG_PATH_INFO' => '/integration.php/'), array('path' => '/batch')), 'bare script with a slash');
+	pg_assert_same('/pinegrap/integration.php/batch', pg_page_cache_request_api_path(array('ORIG_PATH_INFO' => '/pinegrap/integration.php/batch'), array('path' => '/products')), 'the path after the script wins');
+	pg_assert_same('/batch', pg_page_cache_request_api_path(array('PATH_INFO' => '/batch'), array()), 'PATH_INFO');
+	pg_assert_same('/batch', pg_page_cache_request_api_path(array(), array('path' => '/batch')), 'only ?path=');
+	pg_assert_same('', pg_page_cache_request_api_path(array(), array()), 'nothing');
+}

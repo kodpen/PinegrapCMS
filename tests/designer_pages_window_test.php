@@ -231,3 +231,42 @@ function test_designer_pages_window_is_a_part_opened_by_ctrl_p()
 	pg_assert_true(strpos($core, "if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'p') { e.preventDefault(); e.stopPropagation(); openCommandPalette(); return; }") !== false, 'Ctrl+Shift+P stays the command palette');
 	pg_assert_true(strpos($core, "if ((e.ctrlKey || e.metaKey) && e.altKey && !e.shiftKey && e.key.toLowerCase() === 'p') { e.preventDefault(); openPreview(); }") !== false, 'Ctrl+Alt+P stays the preview');
 }
+
+// The "Content" tab: a group's head names posts for the blog and records for the others; "N more" adds rows once.
+function test_designer_pages_window_content_tab_heads_and_more()
+{
+	$res = designer_pages_window_run('style_designer_pages.js', array('_pwGroupLine', '_pwMergeRows'),
+		'var _sdT = function (s) { return s; };' . "\n"
+		. 'var g = { rows: [{ id: 9 }, { id: 8 }], more: 3 };' . "\n"
+		. 'console.log(JSON.stringify({ blog: _pwGroupLine({ name: "Blog", blog: true, count: 12 }), one: _pwGroupLine({ name: "Blog", blog: true, count: 1 }),'
+		. ' other: _pwGroupLine({ name: "Etkinlikler", blog: false, count: 3 }), single: _pwGroupLine({ name: "Etkinlikler", count: "1" }),'
+		. ' more: _pwMergeRows(g, { count: 5, rows: [{ id: 8 }, { id: 7 }, { id: 6 }, { id: 5 }] }) }));');
+
+	if ($res === null) {
+		return;
+	}
+
+	pg_assert_same('Blog · 12 posts', $res['blog']);
+	pg_assert_same('Blog · 1 post', $res['one']);
+	pg_assert_same('Etkinlikler · 3 records', $res['other']);
+	pg_assert_same('Etkinlikler · 1 record', $res['single']);
+	pg_assert_same(array(9, 8, 7, 6, 5), array_column($res['more']['rows'], 'id'), 'a row listed already is not listed twice');
+	pg_assert_same(0, $res['more']['more']);
+}
+
+// The tab is kept per browser; the host reads through designer/content_records and opens a row's record in the Preview with "Edit content here".
+function test_designer_pages_window_content_tab_wiring()
+{
+	$part = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer_pages.js');
+	pg_assert_true(strpos($part, "var TAB_KEY = 'pg_sd_pw_tab';") !== false, 'the tab is kept in the browser');
+	pg_assert_true(strpos($part, 'data-tab="content"') !== false && strpos($part, 'role="tablist"') !== false, 'two tabs under the head');
+	pg_assert_true(strpos($part, 'h.openRecord(r.group.page_id, r.group.sid, r.row.id, r.row.title)') !== false, 'a row opens its record');
+	pg_assert_true(strpos($part, "_sdT('New post')") !== false && strpos($part, "_sdT('New record')") !== false);
+
+	$core = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js'));
+	$host = designer_pages_window_fn($core, '_pgPagesHost');
+	pg_assert_true(strpos($host, "_pgApiPost('content_records', b)") !== false, 'the read');
+	pg_assert_true(strpos($host, '_sdPvAsChoose(c, true);') !== false, 'the record kept as the widget\'s choice');
+	pg_assert_true(strpos($host, "openPreview();\n") !== false && strpos($host, "_sdRecEdit.want = { node: '', record: parseInt(id, 10) || 0 };") > strpos($host, 'openPreview();'), 'the Preview opens and the switch turns on for that record');
+	pg_assert_true(strpos($host, '.holds(_sdPvAsChoice())') !== false, 'unsaved record changes are asked about first');
+}

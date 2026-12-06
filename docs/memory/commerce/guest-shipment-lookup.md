@@ -1,6 +1,6 @@
 ---
 name: guest-shipment-lookup
-description: Guest parcel lookup (track_shipment.php, PR #2116): order number + billing e-mail, neutral not-found answer, shipping fields only, 10 lookups/hour per address in waf_rate, how operators place it
+description: Guest parcel lookup (track_shipment.php, PR #2116): order number + billing e-mail, neutral not-found answer, shipping fields only, how operators place it; limits in guest-shipment-lookup-limits
 module: shipment_lookup
 ---
 
@@ -9,7 +9,7 @@ module: shipment_lookup
 - Pure parts in `includes/fn/shipment_lookup.php`, tested in `tests/shipment_lookup_test.php`.
 
 ## How is the order matched?
-- `pg_shipment_lookup_order_number()`: spaces and a leading `#` dropped, digits only, at most 20 (BIGINT), leading zeros dropped; anything else is ''. `pg_shipment_lookup_email()`: trimmed, lower-cased, needs a name and a domain, at most 100 characters.
+- `pg_shipment_lookup_order_number()`: spaces, invisible format marks (`\p{Cf}`: zero-width space, direction and byte-order marks, since #13861) and a leading `#` dropped, digits only, at most 20 (BIGINT), leading zeros dropped; anything else is ''. `pg_shipment_lookup_email()`: trimmed, lower-cased, needs a name and a domain, at most 100 characters.
 - `pg_shipment_lookup()` reads up to 20 placed orders (`status != 'incomplete'`) with that number and takes the one whose `billing_email_address` matches (`pg_shipment_lookup_matches()`, `hash_equals` on both normalised). A marketplace import may repeat a number, hence several rows.
 - A wrong number and a wrong address give the same sentence ("No order was found with this order number and e-mail address."), so the page says nothing about which orders exist. A matched order without parcels says so ("No parcel has been shipped…"): both fields were right then.
 
@@ -18,8 +18,7 @@ module: shipment_lookup
 - Status text: `pg_shipment_status_label()`; dates in the site's date order (`DATE_FORMAT`).
 
 ## How is it limited?
-- Every POST that passed the token check is counted with `waf_rate_record()` under scope `shiplookup` per `waf_ip_subject()`, one-hour fixed window, `PG_SHIPMENT_LOOKUP_LIMIT` 10: the 11th is refused with 429 + `Retry-After`, `waf_log_event('rate', 'rate-shipment-lookup', …)` and a `DENY rule=rate-shipment-lookup` line. No offence registered.
-- As with the form limits (`waf/form-submission-limits.md`), private/reserved addresses and Trusted Proxies are not counted (`pg_shipment_lookup_address_counted()`): behind an unlisted proxy every visitor would share one bucket. Fails open; works with the firewall off; `waf.php` unchanged.
+- Per visitor address (10 an hour) and per e-mail address (10 failed lookups a day): `guest-shipment-lookup-limits.md`.
 - The page answers `Cache-Control: private, no-store`; its POST does not mark the page cache dirty (`pg_page_cache_request_dirties()` list).
 
 ## How do operators place it?

@@ -211,7 +211,7 @@ function test_api_design_dialogs_regions_check_before_dry_run_before_write()
 	$body = api_design_dialogs_regions_test_body($file, 'api_design_common_region_prepare');
 
 	pg_assert_contains("api_fail(409, 'name_taken'", $body, 'a region name in use is 409');
-	pg_assert_contains('pg_region_form_name_refusal(', $body, 'a region name follows the screen rule');
+	pg_assert_contains('pg_region_name_refusal(', $body, 'a region name follows the screen rule');
 	pg_assert_contains('pg_cregion_name_taken(', $body, 'the name is checked against common and designer regions');
 	pg_assert_contains("api_fail(409, 'region_is_shared_component'", $body, 'no content for a region drawn by its component');
 

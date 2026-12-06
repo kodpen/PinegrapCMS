@@ -4091,6 +4091,37 @@ function _civ_image_alt($short_description, $name)
 }
 
 /**
+ * The picker's "No Thanks" options. A product of the set without an option
+ * of an attribute stands for that attribute's no-value option, and the
+ * option is offered only where such a product exists, as the classic
+ * product page does. Without it the product matched no selection and could
+ * not be picked.
+ *
+ * @param array $vproducts [pid => ['attrs' => [attr_id => option_id], …]]
+ * @param array $vattrs    [attr_id => ['label' => …, 'options' => [oid => label]]]
+ * @param array $no_value  [attr_id => ['id' => option id, 'label' => …]]
+ * @return array array($vproducts, $vattrs)
+ */
+function _civ_variant_no_value_fill($vproducts, $vattrs, $no_value)
+{
+    foreach ($vattrs as $aid => $adef) {
+        if (!isset($no_value[$aid])) continue;
+        $nv_id = (int)$no_value[$aid]['id'];
+        $lacking = false;
+        foreach ($vproducts as $pid => $vp) {
+            if (!isset($vp['attrs'][$aid])) {
+                $vproducts[$pid]['attrs'][$aid] = $nv_id;
+                $lacking = true;
+            }
+        }
+        if ($lacking && !isset($vattrs[$aid]['options'][$nv_id])) {
+            $vattrs[$aid]['options'][$nv_id] = (string)$no_value[$aid]['label'];
+        }
+    }
+    return array($vproducts, $vattrs);
+}
+
+/**
  * Expand `<!--pg-variant-attr:base64(cfg)-->` markers in $html by cloning
  * the configured template once per shared attribute in $vattrs.
  *
@@ -4280,11 +4311,14 @@ function _civ_get_cross_sell_items($product_id, $catalog_detail_pid, $count = 4)
         ? get_discounted_product_prices() : array();
     if (!is_array($disc_prices)) $disc_prices = array();
 
+    // The products already in the visitor's cart are not offered again.
+    $in_cart = _civ_xsell_cart_products();
+
     // ── Tier 1: order-history-based ─────────────────────────────────────
     if (function_exists('get_cross_sell_items')) {
         $request = array(
             'products'        => array(array('id' => $product_id)),
-            'number_of_items' => $count,
+            'number_of_items' => $count + count($in_cart),
             'days'            => 365,
             'discounted'      => true,
         );
@@ -4293,7 +4327,7 @@ function _civ_get_cross_sell_items($product_id, $catalog_detail_pid, $count = 4)
         }
         $resp = @get_cross_sell_items($request);
         if (is_array($resp) && !empty($resp['items']) && $resp['status'] === 'success') {
-            foreach ($resp['items'] as $it) {
+            foreach (_civ_xsell_drop_in_cart($resp['items'], $in_cart, $count) as $it) {
                 $items[] = _civ_normalize_xsell_item($it, $url_prefix, $disc_prices);
             }
         }
@@ -4301,21 +4335,7 @@ function _civ_get_cross_sell_items($product_id, $catalog_detail_pid, $count = 4)
 
     // ── Tier 2: same-group siblings ─────────────────────────────────────
     if (empty($items)) {
-        $rows = db_items(
-            "SELECT DISTINCT
-                 p.id, p.name, p.short_description, p.address_name,
-                 p.image_name, p.price
-             FROM products p
-             INNER JOIN products_groups_xref pgx1 ON pgx1.product = p.id
-             WHERE p.enabled = 1
-               AND p.id != '" . (int)$product_id . "'
-               AND pgx1.product_group IN (
-                   SELECT product_group FROM products_groups_xref
-                   WHERE product = '" . (int)$product_id . "'
-               )
-             ORDER BY p.id DESC
-             LIMIT " . (int)$count
-        );
+        $rows = db_items(_civ_xsell_sibling_sql($product_id, $count, $in_cart));
         if (is_array($rows)) {
             foreach ($rows as $row) {
                 $items[] = _civ_normalize_xsell_item(array(
@@ -4330,6 +4350,68 @@ function _civ_get_cross_sell_items($product_id, $catalog_detail_pid, $count = 4)
         }
     }
     return $items;
+}
+
+// The query of the cross-sell fallback: up to $count enabled products
+// sharing a group with product $product_id, newest first. Only groups
+// that are switched on (a binned group is switched off) and not select
+// groups count: a select group's products are the product's own variants,
+// which the ordered-together tier leaves out too.
+// $exclude (product id => true) is left out too: the products already in
+// the visitor's cart.
+function _civ_xsell_sibling_sql($product_id, $count, $exclude = array())
+{
+    $ids = array();
+    foreach (array_keys(is_array($exclude) ? $exclude : array()) as $id) {
+        if ((int)$id > 0) $ids[] = (int)$id;
+    }
+    $not_in = $ids ? "\n               AND p.id NOT IN (" . implode(',', $ids) . ")" : '';
+    return "SELECT DISTINCT
+                 p.id, p.name, p.short_description, p.address_name,
+                 p.image_name, p.price
+             FROM products p
+             INNER JOIN products_groups_xref pgx1 ON pgx1.product = p.id
+             WHERE p.enabled = 1
+               AND p.id != '" . (int)$product_id . "'" . $not_in . "
+               AND pgx1.product_group IN (
+                   SELECT x.product_group FROM products_groups_xref x
+                   INNER JOIN product_groups g ON g.id = x.product_group
+                   WHERE x.product = '" . (int)$product_id . "'
+                     AND g.enabled = '1'
+                     AND g.display_type != 'select'
+               )
+             ORDER BY p.id DESC
+             LIMIT " . (int)$count;
+}
+
+// The products on the visitor's cart lines (product id => true), a line
+// saved for later left out; none without a cart.
+function _civ_xsell_cart_products()
+{
+    $order_id = isset($_SESSION['ecommerce']['order_id']) && is_scalar($_SESSION['ecommerce']['order_id'])
+        ? (int)$_SESSION['ecommerce']['order_id'] : 0;
+    if ($order_id <= 0) return array();
+    $out = array();
+    $rows = db_items("SELECT DISTINCT product_id FROM order_items WHERE order_id = '" . $order_id . "'" . pg_order_item_active_sql());
+    foreach (is_array($rows) ? $rows : array() as $row) {
+        if ((int)$row['product_id'] > 0) $out[(int)$row['product_id']] = true;
+    }
+    return $out;
+}
+
+// The cross-sell items $items without the products in $in_cart (product
+// id => true), at most $count. A variant group's item stays: its id is a
+// group's.
+function _civ_xsell_drop_in_cart($items, $in_cart, $count)
+{
+    $out = array();
+    foreach (is_array($items) ? $items : array() as $it) {
+        $is_product = !isset($it['type']) || $it['type'] !== 'product group';
+        if ($is_product && isset($it['id']) && isset($in_cart[(int)$it['id']])) continue;
+        $out[] = $it;
+        if (count($out) >= (int)$count) break;
+    }
+    return $out;
 }
 
 // The cross-sell part of a catalog detail view's tree (the first node
@@ -4496,22 +4578,39 @@ function _civ_normalize_xsell_item($it, $url_prefix, $disc_prices)
     // Tier 1 (get_cross_sell_items -> get_catalog_item) always returns 'price'
     // as a decimal currency amount; Tier 2 passes 'price_cents' (raw cents).
     // The unit follows the source, never the magnitude of the value.
-    if (isset($it['price_cents'])) {
+    // A select (variant) group comes with its price_range in major units
+    // and no price: the lowest price, with the sticker only for a single
+    // discounted product, as get_price_info() shows it. Its id is a group's,
+    // so no product's offer is looked up by it.
+    $is_group = isset($it['type']) && $it['type'] === 'product group';
+    if ($is_group) {
+        $range      = isset($it['price_range']) && is_array($it['price_range']) ? $it['price_range'] : array();
+        $eff_cents  = (int)round((float)(isset($range['smallest_price']) ? $range['smallest_price'] : 0) * 100);
+        $orig_cents = $eff_cents;
+        if (!empty($range['discounted_products_exist']) && isset($range['number_of_products']) && (int)$range['number_of_products'] === 1) {
+            $orig_cents = max($eff_cents, (int)round((float)(isset($range['original_price']) ? $range['original_price'] : 0) * 100));
+        }
+    } elseif (isset($it['price_cents'])) {
         $orig_cents = (int)$it['price_cents'];
     } elseif (isset($it['price']) && is_numeric($it['price'])) {
         $orig_cents = (int)round((float)$it['price'] * 100);
     } else {
         $orig_cents = 0;
     }
-    $eff_cents = isset($disc_prices[$pid]) ? (int)$disc_prices[$pid] : $orig_cents;
+    // round(), not (int): a percentage offer leaves half a minor unit, and
+    // the product page and the listing round it.
+    if (!$is_group) {
+        $eff_cents = isset($disc_prices[$pid]) ? (int)round($disc_prices[$pid]) : $orig_cents;
+    }
     $has_d     = ($eff_cents < $orig_cents) ? 1 : 0;
 
     $image_name = isset($it['image_name']) ? (string)$it['image_name'] : '';
     $image_url  = $image_name !== '' ? $base_path . encode_url_path($image_name) : '';
     $address    = isset($it['address_name']) ? (string)$it['address_name'] : '';
-    $url        = isset($it['url']) && $it['url'] !== '' && $it['url'] !== '#'
-                    ? (string)$it['url']
-                    : (($url_prefix !== '' && $address !== '') ? $url_prefix . encode_url_path($address) : '#');
+    // Built from the detail page the widget names, whichever tier gave the
+    // item: get_cross_sell_items() writes '//address' without a page, a
+    // link a browser opens as another host.
+    $url        = ($url_prefix !== '' && $address !== '') ? $url_prefix . encode_url_path($address) : '#';
 
     return array(
         'id'                       => $pid,
@@ -5907,6 +6006,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
         // attribute → option assignments. One JOIN-rich query keeps it to
         // a single round-trip.
         $_civ_var_rating_cols = _pg_catalog_rating_columns(pg_reviews_ready(), 'product_');
+        $_civ_preorder_today = pg_preorder_today();
         $_civ_var_rows = db_items(
             "SELECT
                  products.id            AS product_id,
@@ -5930,7 +6030,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
                  products.custom_field_2 AS product_cf2,
                  products.custom_field_3 AS product_cf3,
                  products.custom_field_4 AS product_cf4,
-                 $_civ_var_rating_cols,
+                 $_civ_var_rating_cols$_civ_preorder_cols,
                  pa.id          AS attr_id,
                  pa.name        AS attr_name,
                  pa.label       AS attr_label,
@@ -6040,7 +6140,15 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
                         'rating_avg'      => $_p_rating['__rating_avg'],
                         'rating_count'    => $_p_rating['__rating_count'],
                         'attrs'           => array(),
-                    );
+                    // This variant's pre-order note (preorder,
+                    // preorder_date, preorder_label); empty while it ships
+                    // now, so the note drawn for another variant clears.
+                    ) + pg_preorder_variant_fields(array(
+                        'preorder'           => $_vr['preorder'],
+                        'preorder_date'      => $_vr['preorder_date'],
+                        'inventory'          => $_p_inv,
+                        'inventory_quantity' => $_p_inv_qty,
+                    ), $_civ_preorder_today);
                 }
                 $_aid = isset($_vr['attr_id']) ? (int)$_vr['attr_id'] : 0;
                 $_oid = isset($_vr['option_id']) ? (int)$_vr['option_id'] : 0;
@@ -6055,6 +6163,25 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
                     }
                 }
             }
+        }
+
+        // "No Thanks" options for the attributes some product of the set has
+        // no option of.
+        if ($vattrs && $vproducts) {
+            $_civ_no_value = array();
+            $_civ_nv_rows = db_items(
+                "SELECT id, product_attribute_id, label FROM product_attribute_options
+                 WHERE no_value = 1
+                   AND product_attribute_id IN (" . implode(',', array_map('intval', array_keys($vattrs))) . ")
+                 ORDER BY sort_order ASC, id ASC"
+            );
+            foreach (is_array($_civ_nv_rows) ? $_civ_nv_rows : array() as $_nv) {
+                $_nv_aid = (int)$_nv['product_attribute_id'];
+                if (!isset($_civ_no_value[$_nv_aid])) {
+                    $_civ_no_value[$_nv_aid] = array('id' => (int)$_nv['id'], 'label' => (string)$_nv['label']);
+                }
+            }
+            list($vproducts, $vattrs) = _civ_variant_no_value_fill($vproducts, $vattrs, $_civ_no_value);
         }
 
         // Gallery URLs per product — one batched lookup so we don't issue

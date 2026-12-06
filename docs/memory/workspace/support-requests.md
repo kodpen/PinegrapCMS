@@ -14,7 +14,7 @@ description: Support requests (help centre) as a whole: a support-box mail conve
 - The chat's talk, "Make a support request": `support-chat-request.md`.
 - My Account "My requests" and the signed page's Reply box: `support-request-page.md`.
 - Every door ends in `ws_mail_ingest()` with a Message-ID of its own, so a repeat is a duplicate, and the automatic answer carries the number and the signed link.
-- Not moved: the App Studio template's Support Requests stay form records worked on the panel's forms screen (`designer/design-template-appstudio.md`); a site built from it keeps them.
+- Not moved: the App Studio template's Support Requests stay form records worked on the panel's forms screen; since its 1.2.0 it also has a Support by E-mail page and My Account's `requests` section for mails to a support box (`designer/design-template-appstudio.md`). The Phone Launch Site template does the same since 2.1.0 (`designer/design-template-launch-support-email.md`).
 
 ## Which states, priority and times?
 - Architect (2026-11-27): states stay Open, Waiting for the customer, Closed (`mail-status.md`): no "Solved", no change of the `status` ENUM.

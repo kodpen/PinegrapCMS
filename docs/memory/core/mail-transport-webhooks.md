@@ -12,20 +12,16 @@ module: mail_webhook
 ## What is the credential?
 - The secret key in the address for every transport, made on the first save of the transport on E-mail sending and kept in its sealed secrets (`connect_apps` `mail_<key>`, `webhook_key`). It stays when another transport is chosen: a message sent earlier may still bounce. The card shows the address in the transport's pane.
 - Mailgun and Resend (`webhook_signed` capability) also check the provider's signature when a "Webhook signing key" is stored (`webhook_signing`, same sealed array): Mailgun HMAC of timestamp+token, Resend Svix `v1` HMAC of `id.timestamp.body`. Without a stored signing key the URL key alone admits.
-- SES via SNS: the SNS signature is not verified (it would need a certificate fetch); the URL key is the credential. A SubscriptionConfirmation is confirmed by a GET of `SubscribeURL` only when it is https on an `sns.<region>.amazonaws.com` host.
+- SES via SNS: the SNS signature is not verified (it would need a certificate fetch); the URL key is the credential. A SubscriptionConfirmation is confirmed by a GET of `SubscribeURL` only when it is https on an `sns.<region>.amazonaws.com` host. A failed visit answers 502 so SNS sends the confirmation again; a confirmation is never put on the replay list (before, a first visit that timed out answered 200 and left the subscription Pending; #13332).
 
 ## What does a report change?
 - hard, soft, complaint with a keyable address → `pg_mail_bounce_record($address, $kind, <transport key>, message_id)` (so `mail.bounced` / `mail.complained` are announced there). delivered is counted and records nothing; other kinds (open, auto-responder, Brevo `blocked`) are ignored.
 - Replay: the event id among the last 500 (`data/temp/mail_webhook.json`, locked) or a signed report older than `PG_MAIL_WEBHOOK_MAX_AGE` (300 s) answers 200 and records nothing. The provider's message id is not stored by the queue (would need a schema change), so a report is placed by its address, not by the message.
 
 ## Mapping per provider?
-- Postmark: Bounce `HardBounce`/`BadEmailAddress`/`ManuallyDeactivated` hard, `SoftBounce`/`Transient`/`DnsError`/`InboxFull` soft; SpamComplaint; Delivery.
-- Mailgun: `failed` permanent hard, temporary soft; `complained`; `delivered`.
-- Brevo: `hard_bounce`/`invalid_email` hard, `soft_bounce` soft, `spam` complaint, `delivered`.
-- Resend: `email.bounced` Permanent hard, else soft; `email.complained`; `email.delivered`; one event per `to`.
-- SES: Bounce Permanent hard, Transient/Undetermined soft; Complaint; Delivery (`notificationType` or `eventType`).
+- Which provider event is hard, soft, complaint or delivered: `mail-transport-webhook-mapping.md`.
 
 ## How was it verified?
 - `tests/mail_webhook_test.php`: each provider's documented payload, both signatures (good, wrong, stale), the decisions, the replay list, the card's save decision. No provider posted to a running site; the card was not opened in a browser.
 
-Related: mail-bounces.md, mail-transports.md
+Related: mail-bounces.md, mail-transports.md, mail-transport-webhook-mapping.md

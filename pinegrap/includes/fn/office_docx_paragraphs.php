@@ -244,9 +244,10 @@ function pg_office_docx_paragraph_fill($paragraph, $item, &$kinds, &$links)
  * @param array        $kinds      list of [paragraph, kind] the added ones' kinds are put on
  * @param array|null   $links      pg_office_docx_link_context(), for links in their formats and pictures' relationships
  * @param array|null   $pictures   pg_office_docx_picture_context(), when a picture is asked
+ * @param int[]        $deletes    positions of the paragraphs the save deletes after these are added
  * @return array ok, code, paragraph (counted from 1), added (the new paragraphs and tables)
  */
-function pg_office_docx_paragraphs_add($paragraphs, $added, &$kinds, &$links = null, &$pictures = null)
+function pg_office_docx_paragraphs_add($paragraphs, $added, &$kinds, &$links = null, &$pictures = null, $deletes = array())
 {
     $tails = array();
     $made = array();
@@ -302,9 +303,18 @@ function pg_office_docx_paragraphs_add($paragraphs, $added, &$kinds, &$links = n
         }
     }
 
-    // Once everything is in place, a paragraph follows each new table.
+    // Once everything is in place, a paragraph follows each new table: one
+    // the save deletes does not count.
+    $gone = new SplObjectStorage();
+
+    foreach ($deletes as $position) {
+        if (isset($paragraphs[$position])) {
+            $gone[$paragraphs[$position]] = true;
+        }
+    }
+
     foreach ($tables as $table) {
-        pg_office_docx_table_close($table);
+        pg_office_docx_table_close($table, $gone);
     }
 
     return array('ok' => true, 'code' => '', 'paragraph' => '', 'added' => $made);

@@ -10,7 +10,7 @@ description: The E-mail group's parts in the palette (MA5c, MA5c2 #9520): what e
 - Product Card (`product`, `price`): picture, name, price and a button, all written by hand. A card bound to a product (its name, picture, price and address read at send) needs a server draw and a canvas sample: not built.
 
 ## How is the Footer filled?
-- The block carries `data-pg-mail-footer`, so the mail pass reports it and the fixed campaign footer is left out (`campaign-email-body-mail-pass.md`).
+- The block carries `data-pg-mail-footer`, so the mail pass reports it and the fixed campaign footer is left out (`campaign-email-body-mail-pass.md`), unless no link to `#pgmail-preferences` or `#pgmail-unsubscribe` is left in the body (`pg_mail_footer_has_unsubscribe()`): then the fixed footer is added under the design's own, so no campaign goes out without an unsubscribe link (bug hunt 2026-12-06; before, deleting the links sent mail with no way out).
 - Its links point at `#pgmail-web`, `#pgmail-preferences` and `#pgmail-unsubscribe`; its address line carries `data-pg-mail-address`.
 - After the body is prepared, `pg_mail_footer_fill()` (`includes/fn/email_designs.php`, pure) writes the web version (`view_email_campaign.php?r=<reference_code></reference_code>`) and the preferences page (`email_preferences.php?id=<email_address_id></email_address_id>`, also for unsubscribe) in place of any href ending in those anchors (a tracking code the preparation added goes with it).
 - The address line gets the organization's address, escaped, from `pg_mail_footer_address()` (empty parts left out).

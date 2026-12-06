@@ -127,7 +127,14 @@ function api_form_present($row, $fields = null, $facts = null) {
 		'submission_count' => isset($row['submission_count']) ? (int)$row['submission_count'] : 0,
 		'last_submission_at' => (isset($row['last_submission']) && (int)$row['last_submission'] > 0)
 			? api_time($row['last_submission'])
-			: null
+			: null,
+		// The form name and the page forms that share it (a form widget
+		// standing on several pages), with their submissions together.
+		'form_name'             => isset($row['form_name']) ? (string)$row['form_name'] : '',
+		'form_page_ids'         => isset($row['form_page_ids']) ? array_map('intval', $row['form_page_ids']) : array((int)$row['page_id']),
+		'form_submission_count' => isset($row['form_submission_count'])
+			? (int)$row['form_submission_count']
+			: (isset($row['submission_count']) ? (int)$row['submission_count'] : 0)
 	);
 
 	if ($fields !== null) {
@@ -733,6 +740,9 @@ function api_form_submission_present($row, $values) {
 		// the panel or the API, or a comment in its conversation on the site
 		// (pg_form_answered_sql(), the Submitted Forms screen's "Answered").
 		'answered'          => !empty($row['answered']),
+		// A public record's own SEO score (includes/fn/seo_record.php), set
+		// by the handler beside the row; null when it has none.
+		'seo_score'         => isset($row['seo_score']) ? (int)$row['seo_score'] : null,
 		'values'            => $values
 	);
 
@@ -841,18 +851,22 @@ function api_forms_list($params) {
 
 	}
 
-	$out = array();
-
-	foreach ($rows as $row) {
+	foreach ($rows as $index => $row) {
 
 		$key = (int)$row['page_id'];
 
 		if (isset($counts[$key])) {
 
-			$row['submission_count'] = $counts[$key]['submission_count'];
-			$row['last_submission']  = $counts[$key]['last_submission'];
+			$rows[$index]['submission_count'] = $counts[$key]['submission_count'];
+			$rows[$index]['last_submission']  = $counts[$key]['last_submission'];
 
 		}
+
+	}
+
+	$out = array();
+
+	foreach (api_form_rows_with_names($rows, $app['owner']) as $row) {
 
 		$out[] = api_form_present($row);
 
@@ -869,6 +883,125 @@ function api_forms_list($params) {
 	}
 
 	api_ok_list($out, $limit, $next_cursor);
+
+}
+
+// The page forms of one form name, keyed by the name as the form widget
+// matches it (trimmed, without case). A page without a form name is left out:
+// it is a form of its own. Pure.
+//
+// $rows: page_id, form_name, submission_count
+// Returns key => array('page_ids' => sorted ids, 'submission_count' => total)
+function api_form_name_groups($rows) {
+
+	$groups = array();
+
+	foreach ((array)$rows as $row) {
+
+		$name = trim((string)$row['form_name']);
+
+		if ($name === '') {
+
+			continue;
+
+		}
+
+		$key = mb_strtolower($name, 'UTF-8');
+
+		if (!isset($groups[$key])) {
+
+			$groups[$key] = array('page_ids' => array(), 'submission_count' => 0);
+
+		}
+
+		$groups[$key]['page_ids'][] = (int)$row['page_id'];
+		$groups[$key]['submission_count'] += isset($row['submission_count']) ? (int)$row['submission_count'] : 0;
+
+	}
+
+	foreach ($groups as $key => $group) {
+
+		sort($groups[$key]['page_ids']);
+
+	}
+
+	return $groups;
+
+}
+
+// Gives each form row its form name, the page forms within the caller's reach
+// that share it, and their submissions together (api_form_name_groups()).
+function api_form_rows_with_names($rows, $owner) {
+
+	if (empty($rows)) {
+
+		return $rows;
+
+	}
+
+	$ids = array();
+
+	foreach ($rows as $row) {
+
+		$ids[] = (int)$row['page_id'];
+
+	}
+
+	$names = array();
+
+	foreach (api_rows("SELECT page_id, form_name FROM custom_form_pages
+		WHERE page_id IN (" . implode(',', $ids) . ")") as $name_row) {
+
+		$names[(int)$name_row['page_id']] = trim((string)$name_row['form_name']);
+
+	}
+
+	$wanted = array();
+
+	foreach ($names as $name) {
+
+		if ($name !== '') {
+
+			$wanted[mb_strtolower($name, 'UTF-8')] = "'" . e($name) . "'";
+
+		}
+
+	}
+
+	$groups = array();
+
+	if (!empty($wanted)) {
+
+		$reach = api_form_owner_filter($owner, 'custom_form_pages.page_id');
+
+		$members = api_rows("SELECT custom_form_pages.page_id, custom_form_pages.form_name,
+				(SELECT COUNT(*) FROM forms WHERE forms.page_id = custom_form_pages.page_id) AS submission_count
+			FROM custom_form_pages
+			WHERE custom_form_pages.form_name IN (" . implode(',', $wanted) . ")
+				AND EXISTS (SELECT 1 FROM form_fields WHERE form_fields.page_id = custom_form_pages.page_id)"
+				. (($reach !== '') ? " AND " . $reach : ''));
+
+		$groups = api_form_name_groups($members);
+
+	}
+
+	foreach ($rows as $index => $row) {
+
+		$name = $names[(int)$row['page_id']] ?? '';
+		$key = mb_strtolower($name, 'UTF-8');
+
+		$rows[$index]['form_name'] = $name;
+
+		if (($name !== '') && isset($groups[$key]) && in_array((int)$row['page_id'], $groups[$key]['page_ids'], true)) {
+
+			$rows[$index]['form_page_ids'] = $groups[$key]['page_ids'];
+			$rows[$index]['form_submission_count'] = $groups[$key]['submission_count'];
+
+		}
+
+	}
+
+	return $rows;
 
 }
 
@@ -903,6 +1036,8 @@ function api_forms_get($params) {
 		$row['last_submission']  = $counts['last_submission'];
 
 	}
+
+	$row = api_form_rows_with_names(array($row), $app['owner'])[0];
 
 	$fields = api_form_fields_present($id);
 
@@ -1366,6 +1501,10 @@ function api_form_submissions($params) {
 
 	$visible = api_form_visible_ids($id, $ids);
 
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/seo_record.php');
+
+	$seo_scores = pg_seo_record_scores($ids);
+
 	foreach ($rows as $row) {
 
 		$key = (int)$row['id'];
@@ -1373,6 +1512,8 @@ function api_form_submissions($params) {
 		$row['record_url'] = api_form_submission_url($row);
 
 		$row['record_visible'] = isset($visible[$key]);
+
+		$row['seo_score'] = isset($seo_scores[$key]) ? $seo_scores[$key] : null;
 
 		$out[] = api_form_submission_present($row, api_form_submission_values_out($row, isset($values[$key]) ? $values[$key] : array(), false, $app['owner']));
 
@@ -1454,6 +1595,12 @@ function api_form_submission_owned($form_id, $submission_id) {
 	$visible = api_form_visible_ids($row['page_id'], array($row['id']));
 
 	$row['record_visible'] = isset($visible[(int)$row['id']]);
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/seo_record.php');
+
+	$seo_scores = pg_seo_record_scores(array((int)$row['id']));
+
+	$row['seo_score'] = isset($seo_scores[(int)$row['id']]) ? $seo_scores[(int)$row['id']] : null;
 
 	return $row;
 
@@ -1584,6 +1731,19 @@ function api_form_submission_update($params) {
 
 	}
 
+	// A retyped Title whose address another record of the form uses.
+	if ($answers) {
+
+		$refusal = api_form_update_address_refusal($row, $fields, $answers);
+
+		if ($refusal !== '') {
+
+			api_fail_validation($refusal, 'values');
+
+		}
+
+	}
+
 	// A rows field takes only codes of its child collection's records that
 	// stand in no other record's list (its own list may stay).
 	$field_names = array();
@@ -1602,7 +1762,7 @@ function api_form_submission_update($params) {
 
 	}
 
-	$given = api_form_upload_files_check($uploads, $fields, $app['owner'], $id);
+	$given = api_form_upload_files_check($uploads, $fields, $app['owner'], $id, function_exists('pg_coll_field_kinds') ? pg_coll_field_kinds((int)$row['page_id']) : array());
 
 	api_dry_run_stop('updated', 'form_submission', array('id' => $id, 'values' => count($answers) + count($uploads), 'removed' => $removed));
 
@@ -2289,6 +2449,118 @@ function api_form_update_required_refusal($fields, $answers, $uploads, $complete
 
 }
 
+// The values the address name of a record comes from after an update, field
+// id => text: each Title field (rss_field title) and slug field (kind slug)
+// as sent in $answers, else as $stored keeps it ('' for none); null when the
+// update sends none of them, so its address does not change. Pure.
+//
+// $kinds   pg_coll_field_kinds() of the form
+// $stored  field id => the record's stored value of that field
+function api_form_update_address_values($fields, $kinds, $answers, $stored) {
+
+	$values = array();
+
+	$sent = false;
+
+	foreach ($fields as $field) {
+
+		$key = (int)$field['id'];
+
+		$is_slug = isset($kinds[$key]['kind']) && ($kinds[$key]['kind'] === 'slug');
+
+		if (((string)$field['rss_field'] !== 'title') && !$is_slug) {
+
+			continue;
+
+		}
+
+		if (array_key_exists($key, $answers)) {
+
+			$sent = true;
+
+			$values[$key] = is_array($answers[$key]) ? '' : (string)$answers[$key];
+
+		} else {
+
+			$values[$key] = isset($stored[$key]) ? (string)$stored[$key] : '';
+
+		}
+
+	}
+
+	return $sent ? $values : null;
+
+}
+
+// Why an update cannot rename the record as its answers ask, '' when it can:
+// on a form with pretty URLs, a Title whose address name another record of
+// the form uses is refused, with the check the Edit Submitted Form screen
+// and the create make (pg_submitted_form_check_field()); without it the
+// record took a numbered address in silence.
+//
+// $row      the record (id, page_id)
+// $fields   pg_submitted_form_fields() of its form
+// $answers  the update's typed answers, field id => value
+function api_form_update_address_refusal($row, $fields, $answers) {
+
+	$page_id = (int)$row['page_id'];
+
+	$kinds = function_exists('pg_coll_field_kinds') ? pg_coll_field_kinds($page_id) : array();
+
+	$stored = array();
+
+	foreach ($fields as $field) {
+
+		$key = (int)$field['id'];
+
+		if (((string)$field['rss_field'] === 'title') || (isset($kinds[$key]['kind']) && ($kinds[$key]['kind'] === 'slug'))) {
+
+			$values = pg_submitted_form_stored_values((int)$row['id'], $key);
+
+			$stored[$key] = $values ? $values[0] : '';
+
+		}
+
+	}
+
+	$values = api_form_update_address_values($fields, $kinds, $answers, $stored);
+
+	if (($values === null) || !check_if_pretty_urls_are_enabled($page_id)) {
+
+		return '';
+
+	}
+
+	include_once(PG_FUNCTIONS_DIR . '/liveform.class.php');
+
+	$liveform = new liveform('api_form_submission_update', $page_id);
+
+	$liveform->remove_form();
+
+	foreach ($values as $field_id => $value) {
+
+		$liveform->assign_field_value($field_id, $value);
+
+	}
+
+	foreach ($fields as $field) {
+
+		if ((string)$field['rss_field'] === 'title') {
+
+			pg_submitted_form_check_field($liveform, $field, $page_id, true, (int)$row['id']);
+
+		}
+
+	}
+
+	$errors = $liveform->field_error_texts();
+
+	$liveform->remove_form();
+
+	return $errors ? (string)current($errors) : '';
+
+}
+
 // Whether a field takes several answers: a check box group, or a pick list
 // that lets more than one choice be picked.
 function api_form_field_takes_many($field) {
@@ -2730,7 +3002,8 @@ function api_form_upload_file($file_id) {
 // record or field, and below the manager role the owner's own upload.
 //
 // $file     api_form_upload_file(), null when there is none
-// $field    the upload field: id, name, upload_folder_id
+// $field    the upload field: id, name, upload_folder_id, kind (its
+//           collection kind, 'image' for a picture field)
 // $owner    the key's owner (id, role)
 // $form_id  the record written, 0 for a new one
 function api_form_upload_file_refusal($file, $field, $owner, $form_id) {
@@ -2740,6 +3013,26 @@ function api_form_upload_file_refusal($file, $field, $owner, $form_id) {
 	if (!is_array($file) || ((int)$file['folder'] !== (int)$field['upload_folder_id']) || ((int)$file['attachment'] !== 1)) {
 
 		return lang(array('string' => 'The file sent for {var:1} is not one uploaded for that field: upload it with POST /files with form_id and field first.', 'vars' => $name));
+
+	}
+
+	// Two upload fields may share a folder, so a file filed for one could
+	// answer the other: a picture field still takes only a picture, as
+	// POST /files holds a file filed for it.
+	$is_image = (isset($field['kind']) ? (string)$field['kind'] : '') === 'image';
+
+	if ($is_image && function_exists('api_files_form_field_types')) {
+
+		$types = api_files_form_field_types(true);
+
+		if (!in_array(strtolower((string)pathinfo((string)$file['name'], PATHINFO_EXTENSION)), $types, true)) {
+
+			return lang(array(
+				'string' => 'The field {var:1} takes only these file types: {var:2}',
+				'vars'   => array($name, implode(', ', $types))
+			));
+
+		}
 
 	}
 
@@ -2768,7 +3061,8 @@ function api_form_upload_file_refusal($file, $field, $owner, $form_id) {
 // array(name, file_id). The first refusal is a 422 on values.
 //
 // $fields   the form's field rows (id, name, type, upload_folder_id)
-function api_form_upload_files_check($uploads, $fields, $owner, $form_id) {
+// $kinds    pg_coll_field_kinds() of the form
+function api_form_upload_files_check($uploads, $fields, $owner, $form_id, $kinds) {
 
 	$given = array();
 
@@ -2781,6 +3075,9 @@ function api_form_upload_files_check($uploads, $fields, $owner, $form_id) {
 			continue;
 
 		}
+
+		// A picture field takes only a picture (api_form_upload_file_refusal()).
+		$field['kind'] = isset($kinds[$key]['kind']) ? (string)$kinds[$key]['kind'] : '';
 
 		$file = api_form_upload_file($uploads[$key]);
 
@@ -2892,7 +3189,7 @@ function api_form_submission_create($params) {
 	// the screen's write where the screen hands over $_FILES, by its id.
 	$uploads = array_filter($uploads);
 
-	$given = api_form_upload_files_check($uploads, $fields, $app['owner'], 0);
+	$given = api_form_upload_files_check($uploads, $fields, $app['owner'], 0, function_exists('pg_coll_field_kinds') ? pg_coll_field_kinds($id) : array());
 
 	// A rows field takes only codes of its child collection's records that
 	// stand in no record's list: a new record takes over no record's rows.
@@ -3078,6 +3375,9 @@ function api_form_schema() {
 		'field_count'        => 'integer',
 		'submission_count'   => 'integer',
 		'last_submission_at' => 'datetime?',
+		'form_name'          => 'string',
+		'form_page_ids'      => 'integer[]',
+		'form_submission_count' => 'integer',
 		'fields'             => 'FormField[]',
 		'framework'          => 'string',
 		'is_collection'      => 'boolean',
@@ -3185,6 +3485,7 @@ function api_form_submission_schema() {
 		'preview_url'       => 'string',
 		'preview_kind'      => 'string',
 		'answered'          => 'boolean',
+		'seo_score'         => 'integer?',
 		'values'            => array(array(
 			'field_id' => 'integer',
 			'name'     => 'string',

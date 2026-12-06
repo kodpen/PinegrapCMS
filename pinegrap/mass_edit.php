@@ -297,6 +297,8 @@ if (!$_POST) {
     // Title and Description are ticked on a first draw; after a refused
     // apply the boxes show what was ticked.
     $fr_defaults = $liveform->prefill() ? array('checked' => 'checked') : array();
+    // The apply comes back to the screen of the grid it was made beside.
+    $fr_screen = isset($screen) ? (int) $screen : 1;
     $output_find_replace = '
                     <div class="card mb-7">
                         <h2 class="card-header bg-reset border-0 pg-title-section">' . lang('Find & Replace') . '</h2>
@@ -304,6 +306,7 @@ if (!$_POST) {
                             <form method="post" action="' . h($_SERVER['PHP_SELF']) . '" class="disable_shortcut">
                                 ' . get_token_field() . '
                                 <input type="hidden" name="action" value="find_replace">
+                                <input type="hidden" name="screen" value="' . $fr_screen . '">
                                 <fieldset class="mb-5">
                                     <legend class="form-label pg-field-label mb-3">' . lang('Apply to Fields') . '</legend>
                                     <div class="form-field">
@@ -479,7 +482,10 @@ if (!$_POST) {
                     // Page does: the scheduled SEO job scores only stale rows.
                     $audit_before = null;
                     foreach ($fr_fields as $field) {
-                        $current = $row[$field];
+                        // A title or description never set is NULL; the
+                        // replace functions answer '' for it, which would
+                        // count as a change where nothing matched.
+                        $current = (string) $row[$field];
                         $new_val = $use_regex
                             ? @preg_replace($find, $replace, $current)
                             : str_replace($find, $replace, $current);
@@ -559,12 +565,13 @@ if (!$_POST) {
                 }
             }
         }
+        $screen = pg_list_page_number($_POST['screen'] ?? 1);
         if ($liveform->check_form_errors() == true) {
             // A refused apply comes back with what was typed and ticked, kept
             // untrimmed because spaces count in a pattern.
             $liveform->add_fields_to_session(array('trim' => false));
         }
-        header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/mass_edit.php');
+        header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/mass_edit.php' . (($screen > 1) ? '?screen=' . $screen : ''));
         exit();
     }
 
@@ -614,6 +621,14 @@ if (!$_POST) {
 
         // A posted title or description over its 255 characters is not
         // saved; the page is named once in the notice.
+        // A posted value is text: an array (a request made by hand) would
+        // end the request in escape() halfway through the pages.
+        $posted_text = function ($prefix) use ($page_id) {
+            $value = $_POST[$prefix . $page_id] ?? null;
+
+            return is_string($value) ? $value : null;
+        };
+
         $too_long_for_column = function ($prefix) use ($row, &$page_too_long) {
             $value = $_POST[$prefix . $row['page_id']] ?? '';
 
@@ -662,9 +677,10 @@ if (!$_POST) {
         }
 
         //if page_title posted and posted page_title not equal to current one, update it.
+        $new_page_title = $posted_text('page_title_');
         if(
-            isset($_POST['page_title_' . $row['page_id']])
-            && $_POST['page_title_' . $row['page_id']] !== (string) $current_page_title
+            ($new_page_title !== null)
+            && $new_page_title !== (string) $current_page_title
             && !$too_long_for_column('page_title_'))
         {
             //count how many updated.
@@ -674,13 +690,14 @@ if (!$_POST) {
             if ($audit_before === null) {
                 $audit_before = pg_audit_fetch('page', $page_id);
             }
-            db("UPDATE page SET page_title = '" . escape($_POST['page_title_' . $row['page_id']]) . "', seo_analysis_current = '0' WHERE page_id = '" . e($page_id) . "'");
+            db("UPDATE page SET page_title = '" . escape($new_page_title) . "', seo_analysis_current = '0' WHERE page_id = '" . e($page_id) . "'");
         }
 
         //if page_meta_description posted and posted page_meta_description not equal to current one, update it.
-        if( 
-            isset($_POST['meta_description_' . $row['page_id']])
-            && $_POST['meta_description_' . $row['page_id']] !== (string) $current_page_meta_description
+        $new_page_meta_description = $posted_text('meta_description_');
+        if(
+            ($new_page_meta_description !== null)
+            && $new_page_meta_description !== (string) $current_page_meta_description
             && !$too_long_for_column('meta_description_'))
         {
             //count how many updated.
@@ -690,15 +707,17 @@ if (!$_POST) {
             if ($audit_before === null) {
                 $audit_before = pg_audit_fetch('page', $page_id);
             }
-            db("UPDATE page SET page_meta_description = '" . escape($_POST['meta_description_' . $row['page_id']]) . "', seo_analysis_current = '0' WHERE page_id = '" . e($page_id) . "'");
+            db("UPDATE page SET page_meta_description = '" . escape($new_page_meta_description) . "', seo_analysis_current = '0' WHERE page_id = '" . e($page_id) . "'");
         }
        
-        //if page_search posted and posted page_search not equal to current one, update it.
+        // if page_search posted and not equal to the current one, update it.
+        // The switch posts 0 or 1 (its hidden 0 first); a page whose column
+        // was never set (NULL) is off, so an unchanged 0 is no change.
+        $posted_page_search = $posted_text('page_search_');
         if(
-            isset($_POST['page_search_' . $row['page_id']])
-            && $_POST['page_search_' . $row['page_id']] != NULL
-            && $_POST['page_search_' . $row['page_id']] != ''
-            && $_POST['page_search_' . $row['page_id']] != $current_page_search){
+            in_array($posted_page_search, array('0', '1'), true)
+            && ((int) $posted_page_search !== (int) $current_page_search)){
+            $new_page_search = (int) $posted_page_search;
             //count how many updated.
             $count_change++;
             $count_page_search_changes++;
@@ -706,15 +725,14 @@ if (!$_POST) {
             if ($audit_before === null) {
                 $audit_before = pg_audit_fetch('page', $page_id);
             }
-            db("UPDATE page SET page_search = '" . escape($_POST['page_search_' . $row['page_id']]) . "', seo_analysis_current = '0' WHERE page_id = '" . e($page_id) . "'");
-
-            $new_page_search = $_POST['page_search_' . $row['page_id']];
+            db("UPDATE page SET page_search = '" . $new_page_search . "', seo_analysis_current = '0' WHERE page_id = '" . e($page_id) . "'");
         }
 
         //if page_search_keywords posted and posted page_search_keywords not equal to current one, update it.
+        $posted_page_search_keywords = $posted_text('page_search_keywords_');
         if(
-            isset($_POST['page_search_keywords_' . $row['page_id']])
-            && $_POST['page_search_keywords_' . $row['page_id']] !== (string) $current_page_search_keywords)
+            ($posted_page_search_keywords !== null)
+            && $posted_page_search_keywords !== (string) $current_page_search_keywords)
         {
 
             //count how many updated.
@@ -724,9 +742,9 @@ if (!$_POST) {
             if ($audit_before === null) {
                 $audit_before = pg_audit_fetch('page', $page_id);
             }
-            db("UPDATE page SET page_search_keywords = '" . escape($_POST['page_search_keywords_' . $row['page_id']]) . "', seo_analysis_current = '0' WHERE page_id = '" . e($page_id) . "'");
+            db("UPDATE page SET page_search_keywords = '" . escape($posted_page_search_keywords) . "', seo_analysis_current = '0' WHERE page_id = '" . e($page_id) . "'");
 
-            $new_page_search_keywords = $_POST['page_search_keywords_' . $row['page_id']];
+            $new_page_search_keywords = $posted_page_search_keywords;
         }
 
         if ($audit_before !== null) {
@@ -791,9 +809,14 @@ if (!$_POST) {
         log_activity(lang('Mass Edit') . ': ' . implode(' ', $changed), $_SESSION['sessionusername']);
     }
 
-    //if there is no change, output notice for it.
-    if($count_change == 0){
-        $liveform->add_notice( lang('No change detected.') );
+    // A change that was typed but refused is not "no change": the notices
+    // above say why it was not saved.
+    $refused_count = count($page_name_refused) + count($page_name_conflicts) + count($page_too_long);
+
+    if (($count_change == 0) && ($refused_count > 0)) {
+        $liveform->add_notice(lang('No change was applied.'));
+    } elseif ($count_change == 0) {
+        $liveform->add_notice(lang('No change detected.'));
     }
 
     // Back to the screen of the grid that was saved.

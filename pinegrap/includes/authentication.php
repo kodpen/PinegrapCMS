@@ -592,6 +592,12 @@ function pg_session_sign_in($user_id, $username)
     $_SESSION['sessionuserid']  = $user_id;
     $_SESSION['sessionusername'] = $username;
 
+    // A sign-in is the account's own until login_as_user.php marks it after
+    // this call. A mark left from an earlier "log in as" would make logout()
+    // keep this account's remember-me token and cookie, and the browser would
+    // stay signed in after the sign-out.
+    unset($_SESSION['software']['logged_in_as_different_user']);
+
     pg_session_sign_in_stamp($user_id);
 
     // The form token is renewed with the identity: a token that was handed

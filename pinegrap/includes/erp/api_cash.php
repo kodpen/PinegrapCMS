@@ -204,6 +204,12 @@ function erp_api_cash_transfers_create($params)
         }
     }
 
+    // The bound erp_post_transfer() keeps, asked here so a dry run answers
+    // what the real call does and the refusal names the rate.
+    if (($refusal = erp_receipt_rate_refusal($amount, $rate)) !== '') {
+        api_fail_validation($refusal, (erp_receipt_rate_refusal_field($amount, $rate) === 'amount') ? 'amount' : 'exchange_rate');
+    }
+
     // A cash till pays only what it holds; erp_post_transfer() asks again
     // under the till's row lock.
     if (($refusal = erp_till_outflow_row_refusal($from, $amount)) !== '') {

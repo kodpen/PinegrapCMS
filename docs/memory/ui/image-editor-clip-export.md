@@ -9,6 +9,7 @@ module: image_editor
 
 ## Which frame does an export frame take?
 - `M.clipFramesAt(doc, t)`: by layer id, each visible video layer's source time at document time t (`M.clipAt()`: the trim and the speed), rounded to whole ms; `null` while t is off the clip's span (before its start, from its end on), so the layer paints nothing there. Hidden clips and other layers are left out.
+- The document's very end (t at its duration: a scene transition draws the scene leaving there) is asked as the ms before it, so a clip running to the end holds its last frame through the transition (`clipFramesAt()` of the clip part, #13341).
 - A still (t `null`: a still save, the scene thumbnails of Present) asks for no frame: each clip paints its source in, as `clipReady()` decoded it.
 - In a scene, `renderFrame()` gets the scene's document (`M.sceneView()`) and its local time, so a clip's time is the scene's.
 

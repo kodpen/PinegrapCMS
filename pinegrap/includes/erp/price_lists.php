@@ -115,9 +115,13 @@ function erp_account_price_source($account_id)
 function erp_account_price_terms_pick(array $known, $product_id)
 {
     $entries = $known['entries'] ?? array();
+    $entry = $entries[(int) $product_id] ?? null;
 
-    if (isset($entries[(int) $product_id])) {
-        return $entries[(int) $product_id] + array('source' => 'product');
+    // A row with neither a price nor a discount (a product just added, its
+    // terms not typed yet) sets nothing: the discount on everything else
+    // still reaches the product.
+    if (is_array($entry) && (((int) ($entry['price'] ?? 0) > 0) || ((float) ($entry['discount_rate'] ?? 0) > 0))) {
+        return $entry + array('source' => 'product');
     }
 
     $rate = (float) ($known['discount_rate'] ?? 0);
@@ -468,7 +472,10 @@ function erp_account_prices_save($account_id, $values, $user_id)
 }
 
 /**
- * Put a product on an account's list, at its list price for now.
+ * Put a product on an account's list with no terms yet: the price or the
+ * discount is typed on the list next. Its list price is not copied in, since
+ * a price wins over a discount on the same row and the discount typed next
+ * would never apply.
  *
  * @param int $account_id
  * @param int $product_id
@@ -477,14 +484,14 @@ function erp_account_prices_save($account_id, $values, $user_id)
  */
 function erp_account_prices_add($account_id, $product_id, $user_id)
 {
-    $price = db_value("SELECT price FROM products WHERE id = '" . (int) $product_id . "' LIMIT 1");
+    $found = db_value("SELECT id FROM products WHERE id = '" . (int) $product_id . "' LIMIT 1");
 
-    if (!erp_price_lists_ready() || ($price === null) || ($price === false)) {
+    if (!erp_price_lists_ready() || ($found === null) || ($found === false)) {
         return false;
     }
 
     db("INSERT IGNORE INTO erp_account_prices (account_id, product_id, price, discount_rate, updated_by, updated_at)
-        VALUES ('" . (int) $account_id . "', '" . (int) $product_id . "', '" . max(0, (int) $price) . "', 0, '" . (int) $user_id . "', UNIX_TIMESTAMP())");
+        VALUES ('" . (int) $account_id . "', '" . (int) $product_id . "', 0, 0, '" . (int) $user_id . "', UNIX_TIMESTAMP())");
 
     return true;
 }
@@ -543,7 +550,11 @@ function erp_account_discount_save($account_id, $text)
  */
 function erp_account_price_count($account_id)
 {
-    return erp_price_lists_ready() ? (int) db_value("SELECT COUNT(*) FROM erp_account_prices WHERE account_id = '" . (int) $account_id . "'") : 0;
+    // Counted as the list shows them: rows of a product deleted since are
+    // left out (erp_account_price_rows()).
+    return erp_price_lists_ready() ? (int) db_value("SELECT COUNT(*) FROM erp_account_prices e
+        INNER JOIN products p ON p.id = e.product_id
+        WHERE e.account_id = '" . (int) $account_id . "'") : 0;
 }
 
 /**

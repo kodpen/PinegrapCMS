@@ -393,6 +393,7 @@ function ws_agent_instructions_writing_lines()
     }
 
     $lines[] = '- Name an agent with @ only in a question or an order to it, or in an answer it must read: the name wakes it. A note that asks nothing names nobody with the mark. An answer under a message wakes nobody by itself, unless that agent wakes on answers to its messages. The brief\'s "Who wakes here" block says how each agent of the place wakes.';
+    $lines[] = '- ' . ws_agent_everyone_wakes_no_agent_line();
 
     return $lines;
 }

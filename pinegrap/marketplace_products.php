@@ -115,17 +115,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 		}
 
-		$page = (isset($_POST['page']) && is_scalar($_POST['page'])) ? max(0, (int) $_POST['page']) : 0;
-
-		// The read's start, the same for every stretch of one read; a page 0
-		// starts a new one. A run from the future or a day ago is not one.
-		$run = (isset($_POST['run']) && is_scalar($_POST['run'])) ? (int) $_POST['run'] : 0;
-
-		if (($page === 0) || ($run > time()) || ($run < time() - 86400)) {
-
-			$run = time();
-
-		}
+		list($page, $run) = mp_remote_products_read_start(
+			(isset($_POST['page']) && is_scalar($_POST['page'])) ? (int) $_POST['page'] : 0,
+			(isset($_POST['run']) && is_scalar($_POST['run'])) ? (int) $_POST['run'] : 0,
+			time());
 
 		$result = mp_remote_products_read($account, $page, $run);
 
@@ -273,9 +266,12 @@ function mp_products_row($account_id, $id) {
 
 	}
 
+	// A suggestion is drawn only while the shop still lists its product.
 	$product_id = (int) $row['matched_product_id'] ?: (int) $row['suggested_product_id'];
 
-	$products = mp_remote_products_shop_rows(array($product_id));
+	$products = ((int) $row['matched_product_id'] > 0)
+		? mp_remote_products_shop_rows(array($product_id))
+		: mp_remote_products_shop_rows(array((int) $row['suggested_product_id']), true);
 
 	$row['product'] = isset($products[$product_id]) ? $products[$product_id] : null;
 
@@ -1492,7 +1488,7 @@ function mp_products_listings_view($account, $counts, $category_count, $view, $s
 						<div class="mpp-stat"><b class="pg-figure-value" data-mp-count="none">' . pg_format_number($counts['none'], 0) . '</b><span class="pg-figure-label">' . h(lang('without a category')) . '</span></div>
 						<div class="mpp-stat"><b class="pg-figure-value' . ($counts['errors'] ? ' is-bad' : '') . '" data-mp-count="errors">' . pg_format_number($counts['errors'], 0) . '</b><span class="pg-figure-label">' . h(lang('refused')) . '</span></div>
 					</div>
-					<div class="mpp-meter" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' . $ready_share . '"'
+					<div class="mpp-meter" id="mpp-meter" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' . $ready_share . '"'
 						. ' aria-label="' . h(lang('Ready to list')) . '"><i style="width:' . $ready_share . '%"></i></div>
 					<div class="pg-text-2 mt-3">' . h(lang('An article is listed once, with its products as options. Pick its category and answer what the category asks.')) . '</div>
 				</div>
@@ -2264,6 +2260,7 @@ if ($account) {
 			'read_progress' => lang('{var:1} of {var:2} products read'),
 			'reading_meter' => lang('Reading products'),
 			'matched'      => lang('Matched'),
+			'ready'          => lang('Ready to list'),
 			'read_done'    => lang('{var:1} products read, {var:2} suggestions ({var:3} sure).'),
 			'read_failed'  => lang('Reading stopped: {var:1}'),
 			'continue'     => lang('Continue reading'),

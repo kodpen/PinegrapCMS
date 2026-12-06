@@ -451,3 +451,148 @@ $faq = function ($n, $question, $answer, $topics = '', $parent = 'gl-faq') use (
     ), $searchable($id . '-item', $topics));
 };
 
+
+// ── The Art Gallery blocks ──────────────────────────────────────────────
+// The structure of the Art Gallery blocks
+// (assets/js/style_designer_blocks_artgallery.js) with the gallery's own
+// data: the same nodes and classes, so the palette's rules (shipped in the
+// User Styles) draw them and the operator edits them as the blocks they
+// are.
+
+// A node with an interaction (props._fx, played by pg_fx; reduced motion
+// keeps it still).
+$fx = function ($node, $effect) {
+    $node['props']['_fx'] = $effect;
+    return $node;
+};
+
+// Hang: works of the gallery side by side at their own sizes ($hang:
+// work key => size '' / 'large' / 'small', with the picture's width and
+// height), each framed with its wall label and its state as a dot and a
+// word; a work not sold has an enquiry link with the work chosen. The
+// header fades and the works rise one after another on view.
+$hang = function ($id, $eyebrow, $title, $lead, $hang, $more_text, $more_href, $topics = '')
+    use ($el, $heading, $para, $link, $span, $image, $container, $attr, $fx, $searchable, $query, $photo, $works, $artists, $availability) {
+    $dots = array('available' => 'text-success', 'reserved' => 'text-warning', 'sold' => 'text-danger');
+    $items = array();
+    foreach ($hang as $key => $h) {
+        $w = $works[$key];
+        $status = array(
+            $el('span', 'pg-ag-dot ' . $dots[$w['state']], lang('Dot'), array(), array('_attrs' => array($attr('aria-hidden', 'true')))),
+            $span($availability[$w['state']], '', lang('Availability')),
+        );
+        if ($w['state'] !== 'sold') {
+            $status[] = $link(lang('Enquire'), '{{page:enquire}}?' . $query(array('artwork' => $w['title'])), 'link-body-emphasis ms-auto',
+                array($attr('aria-label', sprintf(lang('Enquire about %s'), $w['title']))));
+        }
+        $items[] = $el('li', 'pg-ag-work' . ($h[0] !== '' ? ' pg-ag-' . $h[0] : ''), $w['title'], array(
+            $el('figure', 'm-0', lang('Work'), array(
+                $el('div', 'pg-ag-canvas', lang('Frame'), array(
+                    // Its size keeps the frame's height while the picture loads.
+                    $image($photo('hang-' . $key, $h[1], $h[2]), $h[3], 'w-100', array(
+                        'width' => (string)$h[1], 'height' => (string)$h[2], '_attrs' => array($attr('loading', 'lazy')),
+                    )),
+                )),
+                $el('figcaption', 'pg-ag-label', lang('Wall Label'), array(
+                    $span($artists[$w['artist']]['name'], 'd-block fw-semibold', lang('Artist')),
+                    $span($w['title'], 'd-block fst-italic', lang('Title')),
+                    $span($w['technique'] . ', ' . $w['size'], 'd-block text-body-secondary', lang('Technique')),
+                    $el('div', 'd-flex align-items-center gap-2 mt-2', lang('Availability'), $status),
+                )),
+            )),
+        ));
+    }
+    return $el('section', 'py-5 overflow-hidden border-top', $title, array(
+        $container(array(
+            $fx($el('div', 'd-md-flex align-items-end justify-content-between gap-4 mb-4', lang('Section Header'), array(
+                $el('div', '', lang('Text'), array(
+                    $span($eyebrow, 'd-block small fw-semibold text-uppercase text-body-secondary mb-2', lang('Eyebrow')),
+                    $heading('h2', $title, 'pgl-display display-6 mb-2'),
+                    $para($lead, 'text-body-secondary mb-3 mb-md-0'),
+                )),
+                $link($more_text, $more_href, 'btn btn-outline-primary rounded-0 px-4 flex-shrink-0'),
+            )), array('effect' => 'fade', 'trigger' => 'view', 'duration' => 700)),
+            $fx($el('ul', 'pg-ag-wall', lang('Works'), $items, array('_attrs' => array(
+                $attr('role', 'region'), $attr('aria-label', lang('Works on the walls')), $attr('tabindex', '0'),
+            ))), array('effect' => 'slide-up', 'trigger' => 'view', 'stagger' => 120)),
+        )),
+    ), $searchable($id, $topics));
+};
+
+// Artist Roster: the artists the gallery represents as a typographic
+// index beside a header column, each name a link over its whole line to
+// the works in the artist's medium, with the medium, where the studio is
+// and a work's picture shown beside the name under the pointer (from lg
+// up). The header fades and the names rise one after another on view.
+$roster = function ($id, $eyebrow, $title, $lead, $more_text, $more_href, $topics = '')
+    use ($el, $heading, $para, $link, $span, $image, $container, $row, $col, $attr, $fx, $searchable, $query, $photo, $artists, $mediums) {
+    $items = array();
+    foreach ($artists as $key => $a) {
+        $items[] = $el('li', 'pg-ag-artist position-relative', $a['name'], array(
+            $el('h3', 'display-6 mb-1 mb-lg-0', $a['name'], array(
+                $link($a['name'], '{{page:works}}?' . $query(array('medium' => $mediums[$a['medium']])), 'link-body-emphasis text-decoration-none stretched-link',
+                    array($attr('aria-label', sprintf(lang('Works by %s'), $a['name'])))),
+            )),
+            $el('div', 'small', lang('Details'), array(
+                $span($mediums[$a['medium']], 'd-block fw-semibold', lang('Medium')),
+                $span($a['based'], 'd-block text-body-secondary', lang('Studio')),
+            )),
+            // A decoration: the name says where the link goes. No width or
+            // height: the rule sizes it, and a height would win over its
+            // aspect-ratio and stretch the line.
+            $image($photo('roster-' . $key, 240, 240), '', 'pg-ag-peek', array('_attrs' => array($attr('loading', 'lazy')))),
+        ));
+    }
+    return $el('section', 'py-5', $title, array(
+        $container(array(
+            $row(array(
+                $col(array($fx($el('div', '', lang('Section Header'), array(
+                    $span($eyebrow, 'd-block small fw-semibold text-uppercase text-body-secondary mb-2', lang('Eyebrow')),
+                    $heading('h2', $title, 'pgl-display display-6 mb-3'),
+                    $para($lead, 'text-body-secondary mb-4'),
+                    $link($more_text, $more_href, 'btn btn-outline-primary rounded-0 px-4'),
+                )), array('effect' => 'fade', 'trigger' => 'view', 'duration' => 700))), '4'),
+                $col(array($fx($el('ol', 'pg-ag-roster', lang('Artists'), $items),
+                    array('effect' => 'slide-up', 'trigger' => 'view', 'stagger' => 80))), '8'),
+            ), '4', '', 'g-lg-5'),
+        )),
+    ), $searchable($id, $topics));
+};
+
+// Private View Invitation: the printed card of an exhibition's opening
+// night on a tinted band: the exhibition, its artists, the evening, how
+// long it runs and where, a viewing request with the exhibition chosen and
+// the way to the exhibitions. The card grows into place on view.
+$private_view = function ($id, $key, $evening, $topics = '')
+    use ($el, $heading, $para, $link, $span, $container, $attr, $fx, $searchable, $query, $exhibitions, $artists, $exhibition_statuses, $gallery) {
+    $x = $exhibitions[$key];
+    $names = array();
+    foreach ($x['artists'] as $a) $names[] = $artists[$a]['name'];
+    $fact = function ($label, $text) use ($el, $heading, $span) {
+        return $el('div', 'col', $label, array(
+            $heading('dt', $label, 'small fw-semibold text-uppercase text-body-secondary mb-1'),
+            $el('dd', 'mb-0', lang('Value'), array($span($text, 'fw-semibold', lang('Text')))),
+        ));
+    };
+    return $el('section', 'py-5 bg-body-tertiary', lang('Private View'), array(
+        $container(array(
+            $fx($el('div', 'pg-ag-card', lang('Invitation'), array(
+                $span(lang('Private View'), 'd-block small fw-semibold text-uppercase text-body-secondary pg-ag-spaced mb-4', lang('Eyebrow')),
+                $para(lang('You are invited to the opening of'), 'mb-2'),
+                $heading('h2', $x['title'], 'pgl-display display-4 mb-2'),
+                $para(implode(' · ', $names), 'lead mb-0'),
+                $el('div', 'border-top w-25 mx-auto my-4', lang('Rule'), array(), array('_attrs' => array($attr('aria-hidden', 'true')))),
+                $el('dl', 'row row-cols-1 row-cols-md-3 g-3 mb-4', lang('The Evening'), array(
+                    $fact(lang('Opening night'), $evening),
+                    $fact(lang('On view'), $x['dates']),
+                    $fact(lang('Where'), $gallery['address']),
+                )),
+                $el('div', 'd-flex flex-wrap justify-content-center gap-2 mb-4', lang('Buttons'), array(
+                    $link(lang('Request a Private Viewing'), '{{page:viewing}}?' . $query(array('exhibition' => $x['title'])), 'btn btn-primary rounded-0 px-4'),
+                    $link(lang('See the Exhibitions'), '{{page:exhibitions}}?' . $query(array('status' => $exhibition_statuses[$x['status']])), 'btn btn-outline-primary rounded-0 px-4'),
+                )),
+                $para(lang('Entry is free and everyone is welcome; no need to book for the opening night.'), 'small text-body-secondary mb-0'),
+            )), array('effect' => 'scale', 'trigger' => 'view', 'duration' => 900)),
+        ), 'py-lg-4'),
+    ), $searchable($id, $topics));
+};

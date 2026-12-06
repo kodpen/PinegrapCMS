@@ -473,7 +473,18 @@
         });
     };
 
+    // Whether the canvas holds the most sounds (M.SOUND_MAX): Split and
+    // Duplicate add one, which the list would not keep (M.soundList() reads
+    // the first SOUND_MAX), so the last sound would drop out.
+    Editor.prototype.soundsFull = function () {
+        return this.sounds().length >= M.SOUND_MAX;
+    };
+
     Editor.prototype.soundDuplicate = function (snd) {
+        if (this.soundsFull()) {
+            return;
+        }
+
         var copy = Object.assign({}, snd, { id: M.soundId(this.doc), start: M.soundSpan(snd).to });
 
         this.soundSel = copy.id;
@@ -483,7 +494,7 @@
     Editor.prototype.soundSplit = function (snd) {
         var parts = M.soundSplit(snd, (this.time === null) ? -1 : this.time, M.soundId(this.doc));
 
-        if (!parts) {
+        if (!parts || this.soundsFull()) {
             return;
         }
 
@@ -669,11 +680,14 @@
         var split = tile('scissors', t('soundSplit'), function () { self.soundSplit(snd); });
         var sp = M.soundSpan(snd), at = this.time;
 
-        split.disabled = (at === null) || (at < sp.from + M.SOUND_MIN) || (at > sp.to - M.SOUND_MIN);
+        var copy = tile('duplicate', t('duplicate'), function () { self.soundDuplicate(snd); });
+
+        split.disabled = (at === null) || (at < sp.from + M.SOUND_MIN) || (at > sp.to - M.SOUND_MIN) || this.soundsFull();
         split.title = t('soundSplitNote');
+        copy.disabled = this.soundsFull();
         body.appendChild(el('div', { class: 'pgie-tiles pgie-sndtiles' }, [
             split,
-            tile('duplicate', t('duplicate'), function () { self.soundDuplicate(snd); }),
+            copy,
             tile('trash', t('delete'), function () { self.soundDelete(snd.id); })
         ]));
         body.appendChild(el('p', { class: 'pgie-note', text: t('soundNote') }));

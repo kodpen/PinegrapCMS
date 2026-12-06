@@ -385,8 +385,10 @@ $header = function () use ($el, $link, $icon, $span, $attr, $search_box) {
 
 // The footer, on a dark band: the market in a sentence, the categories,
 // help, makers and the company. Every link names a page that stands
-// without the shop.
+// without the shop, but Favourites, written only while the shop is on: a
+// visitor who is not signed in has no other way to their saved pieces.
 $footer = function () use ($el, $para, $link, $icon, $span, $heading, $attr, $categories) {
+    $shop_on = defined('ECOMMERCE') && ECOMMERCE;
     $plain = 'link-body-emphasis text-decoration-none';
     $list = function ($links) use ($el) {
         $items = array();
@@ -424,12 +426,12 @@ $footer = function () use ($el, $para, $link, $icon, $span, $heading, $attr, $ca
                     )),
                 )),
                 $column(lang('Categories'), $category_links),
-                $column(lang('Help'), array(
+                $column(lang('Help'), array_merge(array(
                     $link(lang('How it works'), '{{page:how_it_works}}', $plain),
                     $link(lang('FAQ'), '{{page:faq}}', $plain),
                     $link(lang('Help with an Order'), '{{page:help}}', $plain),
                     $link(lang('My Account'), '{{page:my_account}}', $plain),
-                )),
+                ), $shop_on ? array($link(lang('Favourites'), '{{page:favourites}}', $plain)) : array())),
                 $column(lang('Makers'), array(
                     $link(lang('All Makers'), '{{page:sellers}}', $plain),
                     $link(lang('Sell with us'), '{{page:sell}}', $plain),

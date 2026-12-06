@@ -135,7 +135,9 @@ function pg_content_review_next_date($today, $months)
     $month = (int) $day->format('n') + $months;
     $year += intdiv($month - 1, 12);
     $month = (($month - 1) % 12) + 1;
-    $last = (int) date('t', gmmktime(0, 0, 0, $month, 1, $year));
+    // gmdate(), as the time is midnight UTC: date() reads it in the site's zone,
+    // which west of UTC is still the month before.
+    $last = (int) gmdate('t', gmmktime(0, 0, 0, $month, 1, $year));
 
     return sprintf('%04d-%02d-%02d', $year, $month, min((int) $day->format('j'), $last));
 }
@@ -542,6 +544,22 @@ function pg_content_review_sweep_save(array $state)
 }
 
 /**
+ * Whether the sweep makes an item nobody's, pure: only an item that counts
+ * and whose person may no longer edit it. A page in the Recycle Bin and a
+ * record of a form no longer a collection keep their person: both can come
+ * back, and a binned page sits in a folder its person has no rights to.
+ *
+ * @param string $kind
+ * @param array  $facts    pg_content_review_item_facts()
+ * @param bool   $may_edit whether the person may edit the item
+ * @return bool
+ */
+function pg_content_review_sweep_releases($kind, array $facts, $may_edit)
+{
+    return pg_content_review_item_counts($kind, $facts) && !$may_edit;
+}
+
+/**
  * The daily pass (job.php): the rows of items that are gone go, a reviewer
  * whose account is gone is cleared, and an item whose person was removed,
  * disabled or may no longer edit it becomes nobody's (user_id 0; who
@@ -601,7 +619,9 @@ function pg_content_review_sweep($seconds = 5)
             $after_id = (int) $row['item_id'];
             $facts = pg_content_review_item_facts($row['item_kind'], $row['item_id']);
 
-            if ($facts['exists'] && !pg_content_review_user_may_edit($row['user_id'], $row['item_kind'], $facts, $folders)) {
+            // The rights are read only for an item that counts.
+            if (pg_content_review_item_counts($row['item_kind'], $facts)
+                && pg_content_review_sweep_releases($row['item_kind'], $facts, pg_content_review_user_may_edit($row['user_id'], $row['item_kind'], $facts, $folders))) {
                 if (db_q("UPDATE content_review SET user_id = 0 WHERE item_kind = ? AND item_id = ? AND user_id = ?",
                     array($row['item_kind'], (string) $after_id, (string) (int) $row['user_id']))) {
                     $out['released'] += max(0, (int) mysqli_affected_rows(db::$con));

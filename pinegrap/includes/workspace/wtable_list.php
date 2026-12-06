@@ -163,7 +163,9 @@ function ws_wtable_list_column_counts(array $table_ids)
  */
 function ws_wtable_list_count_text($count)
 {
-    return lang(array('string' => '{var:1} tables', 'vars' => (int) $count));
+    $count = (int) $count;
+
+    return ($count === 1) ? lang('1 table') : lang(array('string' => '{var:1} tables', 'vars' => $count));
 }
 
 /**
@@ -204,19 +206,25 @@ function ws_wtable_list_segments($label, array $items, $class = '')
 }
 
 /**
- * The Data list's bar, one line: New table, Import from file, the scopes
- * with their counts (a segmented control, and one select the stylesheet
- * shows when the bar is narrow); the grow slot; the list's search and
- * Deleted tables as an icon button at the end. The scopes stay addresses,
- * so a choice is a page as before.
+ * The Data list's bar, one line in the rounder look (.pg-round): New table,
+ * Import from file, the scopes with their counts (a segmented control, and
+ * one select the stylesheet shows when the bar is narrow); the grow slot;
+ * the list's search and Deleted tables as an icon button at the end. The
+ * scopes stay addresses, so a choice is a page as before.
+ *
+ * Under 576 px (board L1): the round filled "new", the search taking the
+ * free width, the select, and "⋯" holding Import from file and Deleted
+ * tables. An empty list's bar has no New table: the empty screen's own
+ * button is the one "new" on the screen.
  *
  * @param string     $list    the printed list's name, which its search names
  * @param array      $scopes  the scopes as ws_wtable_list_segments() takes them
  * @param array|null $deleted null while the bin is not installed, else
  *                            array('url', 'current' (bool), 'count' (int))
+ * @param bool       $empty   whether the list shows the empty screen
  * @return string
  */
-function ws_wtable_list_bar($list, array $scopes, $deleted)
+function ws_wtable_list_bar($list, array $scopes, $deleted, $empty = false)
 {
     $options = '';
     $chosen = false;
@@ -239,24 +247,29 @@ function ws_wtable_list_bar($list, array $scopes, $deleted)
     $search = '<label class="pg-input pg-input-sm ws-bar-search"><i class="bi bi-search" aria-hidden="true"></i>'
         . '<input type="search" data-pg-list-search="' . h((string) $list) . '" placeholder="' . h(lang('Search')) . '" aria-label="' . h(lang('Search')) . '"></label>';
 
+    $import = ' data-bs-toggle="dialog" data-bs-target="#ws_wt_import_new"';
+    $more = array(array('label' => lang('Import from file'), 'icon' => 'bi-upload', 'attrs' => $import));
     $bin = '';
 
     if ($deleted !== null) {
         $count = (int) ($deleted['count'] ?? 0);
         $name = $count ? lang(array('string' => 'Deleted tables ({var:1})', 'vars' => $count)) : lang('Deleted tables');
         $current = !empty($deleted['current']);
-        $bin = '<a class="pg-icon-button ws-bar-icon' . ($current ? ' is-active' : '') . '" href="' . h((string) $deleted['url']) . '" title="' . h($name) . '" aria-label="' . h($name) . '"'
+        $bin = '<a class="pg-icon-button ws-bar-icon d-none sm:d-inline-grid' . ($current ? ' is-active' : '') . '" href="' . h((string) $deleted['url']) . '" title="' . h($name) . '" aria-label="' . h($name) . '"'
             . ($current ? ' aria-current="page"' : '') . '><i class="bi bi-trash3" aria-hidden="true"></i></a>';
+        $more[] = array('label' => $name, 'icon' => 'bi-trash3', 'url' => (string) $deleted['url'], 'current' => $current);
     }
 
-    // On a phone New table floats at the bottom right (.ws-wt-fab), and
-    // Import from file keeps its icon, the word for screen readers.
-    return '<div class="ws-bar-frame"><nav class="pg-toolbar ws-bar" aria-label="' . h(lang('Button Bar')) . '">'
-        . '<button type="button" class="pg-button pg-button-fill d-none sm:d-inline-flex" data-bs-toggle="dialog" data-bs-target="#ws_wt_new"><i class="bi bi-plus-lg" aria-hidden="true"></i>' . h(lang('New table')) . '</button>'
-        . '<button type="button" class="pg-button pg-button-quiet" data-bs-toggle="dialog" data-bs-target="#ws_wt_import_new"><i class="bi bi-upload" aria-hidden="true"></i><span class="ws-bar-label">' . h(lang('Import from file')) . '</span></button>'
+    $new = $empty ? '' : '<button type="button" class="pg-button pg-button-fill d-none sm:d-inline-flex" data-bs-toggle="dialog" data-bs-target="#ws_wt_new"><i class="bi bi-plus-lg" aria-hidden="true"></i>' . h(lang('New table')) . '</button>'
+        . ws_bar_new_html(lang('New table'), ' data-bs-toggle="dialog" data-bs-target="#ws_wt_new"');
+
+    return '<div class="ws-bar-frame pg-round"><nav class="pg-toolbar ws-bar ws-bar-list" aria-label="' . h(lang('Button Bar')) . '">'
+        . $new
+        . '<button type="button" class="pg-button pg-button-quiet d-none sm:d-inline-flex"' . $import . '><i class="bi bi-upload" aria-hidden="true"></i>' . h(lang('Import from file')) . '</button>'
         . $views
         . '<div class="pg-toolbar-grow"></div>'
         . $search . $bin
+        . ws_more_menu_html($more, 'sm:d-none')
         . '</nav></div>';
 }
 
@@ -288,19 +301,70 @@ function ws_wtable_list_columns()
  *                      opens nothing (a deleted table)
  * @return string
  */
-function ws_wtable_list_name_html($table, $url)
+function ws_wtable_list_name_html($table, $url, $meta = '')
 {
     $name = h((string) ($table['name'] ?? ''));
     $description = trim((string) ($table['description'] ?? ''));
 
     // Inline parts, so a long description ends in the cell's ellipsis; one
     // wrapper, so a phone's card (a flex cell under its label) keeps them
-    // together as one value that wraps.
-    return '<span>'
+    // together as one value that wraps. Under 576 px the Data list's card
+    // puts the description under the name (two lines at most) and shows
+    // the muted meta line the wide list leaves to its columns.
+    return '<span class="ws-wt-name">'
         . '<span class="pg-icon-tile d-inline-grid align-middle me-3 ' . (($url !== '') ? 'pg-tone-teal' : 'pg-tone-gray') . '" aria-hidden="true"><span class="bi bi-table"></span></span>'
         . (($url !== '') ? '<a href="' . h($url) . '" data-pg-open>' . $name . '</a>' : '<span>' . $name . '</span>')
-        . (($description !== '') ? ' <span class="pg-text-2 fg-secondary">· ' . h($description) . '</span>' : '')
+        . (($description !== '') ? ' <span class="pg-text-2 fg-secondary ws-wt-description"><span class="ws-wt-dot">· </span>' . h($description) . '</span>' : '')
+        . (((string) $meta !== '') ? '<span class="pg-text-meta ws-wt-card-meta">' . h((string) $meta) . '</span>' : '')
         . '</span>';
+}
+
+/**
+ * The muted line of a table's card on a phone: its rows, its columns and
+ * where it belongs ("2 rows · 8 columns · Mine").
+ *
+ * @param int    $rows    the table's row count
+ * @param int    $columns its column count
+ * @param string $where   where it belongs, plain text: "Mine", its channel's
+ *                        name or its owner's
+ * @return string plain text
+ */
+function ws_wtable_list_card_meta($rows, $columns, $where)
+{
+    $rows = (int) $rows;
+    $columns = (int) $columns;
+    $parts = array(
+        ($rows === 1) ? lang('1 row') : lang(array('string' => '{var:1} rows', 'vars' => $rows)),
+        ($columns === 1) ? lang('1 column') : lang(array('string' => '{var:1} columns', 'vars' => $columns)),
+    );
+
+    if ((string) $where !== '') {
+        $parts[] = (string) $where;
+    }
+
+    return implode(' · ', $parts);
+}
+
+/**
+ * Where a table belongs, as the phone card's meta line names it: its
+ * channel, "Mine", or its owner.
+ *
+ * @param array      $table   access (owner | edit | view)
+ * @param array|null $owner   the owner's brief (ws_people()) or null
+ * @param array|null $channel the channel it belongs to (name) or null
+ * @return string plain text
+ */
+function ws_wtable_list_where_text($table, $owner, $channel = null)
+{
+    if (is_array($channel)) {
+        return '#' . (string) ($channel['name'] ?? '');
+    }
+
+    if ((string) ($table['access'] ?? '') === 'owner') {
+        return lang('Mine');
+    }
+
+    return is_array($owner) ? (string) $owner['name'] : lang('Former member');
 }
 
 /**
@@ -353,18 +417,29 @@ function ws_wtable_list_cells(array $table, array $facts)
     $rows = (int) $table['row_count'];
     $columns = (int) ($facts['columns'] ?? 0);
 
-    $actions = '<a class="pg-icon-button pg-icon-button-sm" href="' . h($url . '&download=xlsx') . '" download'
+    $download = $url . '&download=xlsx';
+    $actions = '<a class="pg-icon-button pg-icon-button-sm" href="' . h($download) . '" download'
         . ' title="' . h(lang('Download as Excel')) . '" aria-label="' . h(lang('Download as Excel')) . '"><i class="bi bi-file-earmark-spreadsheet" aria-hidden="true"></i></a>';
+    // The phone card's "⋯" (board L2 line 2) holds the same actions and the
+    // driver's Details, which the card no longer draws as a line.
+    $menu = array(
+        array('label' => lang('Download as Excel'), 'icon' => 'bi-file-earmark-spreadsheet', 'url' => $download, 'attrs' => ' download'),
+        array('label' => lang('Details'), 'icon' => 'bi-layout-sidebar-reverse', 'attrs' => ' data-ws-wt-details'),
+    );
 
     // Only the owner deletes a table; the store checks it again.
     if (ws_wtable_may((string) $table['access'], 'manage')) {
-        $actions .= '<button type="button" class="pg-icon-button pg-icon-button-sm ws-wt-action" data-action="table_delete" data-table="' . $id . '"'
-            . ' data-confirm="' . h((string) ($facts['confirm'] ?? '')) . '"'
+        $delete = ' data-action="table_delete" data-table="' . $id . '" data-confirm="' . h((string) ($facts['confirm'] ?? '')) . '"';
+        $actions .= '<button type="button" class="pg-icon-button pg-icon-button-sm ws-wt-action"' . $delete
             . ' title="' . h(lang('Delete table')) . '" aria-label="' . h(lang('Delete table')) . '"><i class="bi bi-trash" aria-hidden="true"></i></button>';
+        $menu[] = array('label' => lang('Delete table'), 'icon' => 'bi-trash', 'class' => 'ws-wt-action', 'attrs' => $delete, 'danger' => true);
     }
 
+    $actions = '<span class="ws-wt-row-tools">' . $actions . '</span>' . ws_more_menu_html($menu, 'ws-wt-card-menu', '', true);
+    $meta = ws_wtable_list_card_meta($rows, $columns, ws_wtable_list_where_text($table, $facts['owner'] ?? null, $facts['channel'] ?? null));
+
     return array(
-        'name'    => pg_list_cell(ws_wtable_list_name_html($table, $url), 'align-middle', array('data-pg-sort-value' => (string) $table['name'])),
+        'name'    => pg_list_cell(ws_wtable_list_name_html($table, $url, $meta), 'align-middle', array('data-pg-sort-value' => (string) $table['name'])),
         'rows'    => pg_list_cell((string) $rows, 'align-middle pg-tabular', array('data-pg-sort-value' => $rows)),
         'columns' => pg_list_cell((string) $columns, 'align-middle pg-tabular', array('data-pg-sort-value' => $columns)),
         // The canvases whose live page uses the table (canvas_tables.php),

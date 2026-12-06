@@ -104,6 +104,8 @@ function ws_wtable_screen_error_text($code)
             return lang('That person is not in the team.');
         case 'channel_unreadable':
             return lang('You do not read that channel.');
+        case 'channel_is_home':
+            return lang('The table belongs to that channel: its readers read it already.');
         // Cell codes (ws_wtable_cell_check()).
         case 'not_text':
         case 'too_long':

@@ -64,3 +64,15 @@ function test_erp_invoice_recurring_first_in_past()
 	pg_assert_same(false, erp_invoice_recurring_first_in_past('2026-11-03', '2026-11-03'), 'today');
 	pg_assert_same(false, erp_invoice_recurring_first_in_past('2026-11-04', '2026-11-03'), 'tomorrow');
 }
+
+// A cancelled invoice stops its repeat: it can no longer be started from one,
+// and a running one went on copying it after it was cancelled.
+function test_erp_invoice_recurring_source_cancelled_stops()
+{
+	pg_assert_true(erp_invoice_recurring_source_stops('cancelled'), 'cancelled');
+	pg_assert_false(erp_invoice_recurring_source_stops('issued'), 'issued');
+	pg_assert_false(erp_invoice_recurring_source_stops('paid'), 'paid');
+	pg_assert_false(erp_invoice_recurring_source_stops('partially_paid'), 'part paid');
+	// A source no longer there keeps its copy of the lines and goes on.
+	pg_assert_false(erp_invoice_recurring_source_stops(null), 'gone');
+}

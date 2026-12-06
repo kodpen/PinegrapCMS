@@ -28,6 +28,10 @@
  * (_pg_tpl_contact_groups()). There is no catalog: the firm sells nothing
  * online.
  *
+ * The contact page shows the firm's offices (the Offices collection) as
+ * cards with a search box, on a map once the Maps feature is on. Publish
+ * switches on what the template needs ('features'): the forms and the map.
+ *
  * A consultation is a record of the Consultations form. A visitor without
  * an account gets one (auto-registration), so the consultation's page and
  * My Consultations show it at once. Its Status is an office-use-only field
@@ -87,6 +91,7 @@ $search_sections = array(
     'contact' => array(
         lang('Contact Details') => array('contact-details', lang('address, phone, e-mail, office hours, location')),
         lang('Inbox Note')      => array('inbox-note', lang('answer, reply, conversation, inbox')),
+        lang('Getting Here')    => array('getting-here', lang('map, directions, offices, parking, how to find us')),
     ),
 );
 $searchable_tree = function ($node, $marks, &$used) use (&$searchable_tree) {
@@ -180,11 +185,31 @@ $law_css = implode("\n", array(
 
 return array(
     'name'        => lang('Law Firm'),
-    'version'     => '1.1.3',
+    'version'     => '1.3.0',
+    // Switched on at the first Publish where they are off: the forms the
+    // consultation, careers and contact pages are, and the map of the
+    // contact page.
+    'features'    => array('forms', 'maps'),
+    // Sample bookings Publish makes while Settings › Bookings has no
+    // service (includes/fn/design_template_booking.php): prices in
+    // minor units, the weekly hours of the staff member.
+    'booking'     => array(
+        'services' => array(
+            array('name' => lang('Initial consultation'), 'minutes' => 60, 'price' => 15000),
+            array('name' => lang('Document review'), 'minutes' => 30, 'price' => 8000),
+        ),
+        'staff'    => array('hours' => array(
+            1 => array(array('09:00', '12:00'), array('13:00', '17:00')),
+            2 => array(array('09:00', '12:00'), array('13:00', '17:00')),
+            3 => array(array('09:00', '12:00'), array('13:00', '17:00')),
+            4 => array(array('09:00', '12:00'), array('13:00', '17:00')),
+            5 => array(array('09:00', '12:00'), array('13:00', '17:00')),
+        )),
+    ),
     'framework'   => 'bootstrap5',
     'order'       => 68,
     'icon'        => 'bi-bank',
-    'description' => lang('A law firm: practice areas with a page each, the lawyers, case results and fees, a consultation request with a conflict check that the client follows from their account, careers with an application form, Insights, an inbox, a staff area and a help center that searches the whole site.'),
+    'description' => lang('A law firm: practice areas with a page each, the lawyers, case results and fees, a consultation request with a conflict check that the client follows from their account, careers with an application form, the offices on a map, Insights, an inbox, a staff area and a help center that searches the whole site.'),
 
     // The theme the template is made for; the operator can pick another
     // before opening it, and change it later in the editor. The e-mails'
@@ -193,6 +218,8 @@ return array(
     // palette.
     'look'        => 'corporate',
     'palette'     => 'midnight',
+    'palettes'    => array('ink-sand', 'nordic', 'midnight'),
+    'looks'       => array('corporate', 'paper'),
 
     // What the installer lists on the template's card, after the points
     // every template shares.
@@ -201,6 +228,7 @@ return array(
         lang('A consultation request that asks for the other party, so the firm can check for a conflict before it hears the matter.'),
         lang('Each request has its own page with its status and the lawyer\'s messages; the client follows it from their account and sends documents there.'),
         lang('Careers with an application form, Insights, an inbox, a staff area with the requests and applications, and a help center.'),
+        lang('The firm\'s offices on a map on the contact page, each with its hours and the way there.'),
     ),
 
     'folders'     => array(
@@ -234,9 +262,10 @@ return array(
     ),
 
     // The template's own look: its plw- rules in one User Styles entry, and
-    // its two fonts.
+    // its two fonts. The Map of places block's rules (the cards' grid, the
+    // picture) come from the block's own family.
     'assets'      => array(
-        'css'   => pg_design_template_user_styles(array(), $law_css),
+        'css'   => pg_design_template_user_styles(array('locations-map', 'law-counsel', 'law-results', 'law-conflict'), $law_css),
         'fonts' => json_encode($law_fonts),
     ),
 );

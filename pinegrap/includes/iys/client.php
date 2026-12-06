@@ -689,7 +689,7 @@ function pg_iys_push_rows($after_id, $limit, $sms = false)
             COALESCE(contacts.mobile_phone, '') AS phone,
             IF(
                 (consent_log.channel = 'sms') AND (consent_log.source = 'checkout') AND (consent_log.contact_id > 0),
-                (SELECT orders.billing_phone_number FROM orders WHERE orders.contact_id = consent_log.contact_id ORDER BY orders.id DESC LIMIT 1),
+                (SELECT orders.billing_phone_number FROM orders WHERE (orders.contact_id = consent_log.contact_id) AND " . pg_sms_checkout_order_sql('orders') . "),
                 NULL) AS order_phone
         FROM consent_log
         LEFT JOIN contacts ON (consent_log.contact_id > 0) AND (contacts.id = consent_log.contact_id)
@@ -931,7 +931,7 @@ function pg_iys_apply_sms_changes($changes)
             AND (" . pg_sms_number_sql('mobile_phone') . " IN " . $in . ")");
 
     // The contacts whose checkout answer was about the number: the billing
-    // phone of their latest order, as pg_iys_push_number() pushes it and
+    // phone of their latest placed order, as pg_iys_push_number() pushes it and
     // pg_sms_marketing_permission() reads it before sending to the number.
     $found = array_merge($found, (array) db_items(
         "SELECT contacts.id, contacts.email_address, orders.billing_phone_number AS phone
@@ -940,7 +940,7 @@ function pg_iys_apply_sms_changes($changes)
         WHERE
             (orders.contact_id > 0)
             AND (" . pg_sms_number_sql('orders.billing_phone_number') . " IN " . $in . ")
-            AND (orders.id = (SELECT MAX(latest.id) FROM orders AS latest WHERE latest.contact_id = orders.contact_id))
+            AND " . pg_sms_checkout_order_sql('orders') . "
             AND EXISTS (
                 SELECT 1 FROM consent_log
                 WHERE

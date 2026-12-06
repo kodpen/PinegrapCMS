@@ -1041,6 +1041,9 @@
     <?php if ($tax_exempt): ?>
         Vergiden Muaf<br>
     <?php endif ?>
+    <?php if (!empty($vat_note)): ?>
+        <?=h($vat_note)?><br>
+    <?php endif ?>
 
     <?php
         // If there is a custom billing form,

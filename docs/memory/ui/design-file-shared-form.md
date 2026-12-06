@@ -13,7 +13,7 @@ description: add_design_file.php and edit_design_file.php draw the File Access C
 - `add_theme_file.php` and `edit_theme_file.php` use the access card with no options, the layout, and (edit) the Summary card; their Name, Description and switches stay liveform fields in the screens (`theme-screens.md`).
 
 ## What stays in the screens?
-- Upload: the dropzone script and form, the Files To Upload card, the blocked-name check, the INSERT loop, the notice.
+- Upload: the dropzone script and form, the Files To Upload card, the folder check (a folder deleted or in the Recycle Bin is refused before any write, #14070), the blocked-name check, the INSERT loop, the notice.
 - Edit: the `$stored_name` not-found gate, the blank-name refusal (`file-screen-destinations.md`), the row load, image and editor buttons, the system theme check, rename (only when the name changed and the file is on the disk, `design-file-missing-on-disk.md`), delete, the UPDATE.
 - Every query stays in the screens (`db_q_regions_styles_menus_test.php` counts 5 `db_q` in the edit screen); `panel_id_gate_test.php` reads the edit screen's gate strings.
 

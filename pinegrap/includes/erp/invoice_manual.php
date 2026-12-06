@@ -469,6 +469,32 @@ function erp_invoice_due_date_redated($issue_date, $due_date, $stored_issue_date
 }
 
 /**
+ * Why a draft opened from a delivery note cannot be a purchase, or ''.
+ *
+ * A delivery note is written only for a sale (erp_waybill_invoice_refusal()):
+ * its goods went out to the account, which owes for them. Turned into a
+ * purchase bill, the draft would credit the account instead and move the
+ * goods into stock. Pure.
+ *
+ * @param array  $waybills   erp_waybills_for_invoice() rows
+ * @param string $direction  sales | purchase
+ * @return string
+ */
+function erp_invoice_waybill_direction_refusal($waybills, $direction)
+{
+    if (((string) $direction !== 'purchase') || empty($waybills)) {
+        return '';
+    }
+
+    $first = reset($waybills);
+
+    return lang(array(
+        'string' => 'This draft invoices delivery note {var:1}, which is written for a sale. Keep it a sales invoice, or delete the draft.',
+        'vars' => (string) ($first['full_number'] ?? ''),
+    ));
+}
+
+/**
  * Save a typed invoice as a draft, or rewrite an existing draft.
  *
  * A draft takes no number and posts nothing: it is the header and the lines,
@@ -509,10 +535,15 @@ function erp_invoice_draft_save($data, $invoice_id = 0)
         return $fail(lang('The invoice cannot fall due before its date.'), 'due_date');
     }
 
-    // A draft opened from a delivery note stays with the note's account.
-    if (($invoice_id > 0) && function_exists('erp_waybills_for_invoice')
-        && (($refusal = erp_waybill_account_refusal(erp_waybills_for_invoice($invoice_id), (int) $header['account_id'])) !== '')) {
-        return $fail($refusal, 'account_id');
+    // A draft opened from a delivery note stays with the note's account,
+    // and stays a sale.
+    if (($invoice_id > 0) && function_exists('erp_waybills_for_invoice')) {
+        if (($refusal = erp_waybill_account_refusal(erp_waybills_for_invoice($invoice_id), (int) $header['account_id'])) !== '') {
+            return $fail($refusal, 'account_id');
+        }
+        if (($refusal = erp_invoice_waybill_direction_refusal(erp_waybills_for_invoice($invoice_id), $header['direction'])) !== '') {
+            return $fail($refusal, 'direction');
+        }
     }
 
     $built = erp_manual_lines_build($data['lines'] ?? array());
@@ -546,7 +577,7 @@ function erp_invoice_draft_save($data, $invoice_id = 0)
             supplier_invoice_no = '" . escape($header['supplier_invoice_no']) . "',
             supplier_invoice_date = '" . escape($header['supplier_invoice_date']) . "',
             currency = '" . escape($header['currency']) . "',
-            exchange_rate = '" . escape(number_format($header['exchange_rate'], 6, '.', '')) . "',
+            exchange_rate = '" . escape(erp_rate_text($header['exchange_rate'])) . "',
             exchange_rate_date = '" . escape($header['exchange_rate_date']) . "',
             exchange_rate_source = '" . escape($header['exchange_rate_source']) . "',
             subtotal = '" . (int) $totals['subtotal'] . "',
@@ -699,6 +730,32 @@ function erp_invoice_draft_save($data, $invoice_id = 0)
 }
 
 /**
+ * A draft as the e-document buyer check at issue reads it.
+ *
+ * A draft carries the copy of its account taken when it was last saved,
+ * and erp_edoc_invoice_party() reads that copy when it has a title. The
+ * issue copies the card as it is now, so the check drops the saved copy and
+ * the card is judged: a card completed after the draft was saved is issued,
+ * and a card emptied since is refused before a number is spent. Pure.
+ *
+ * @param array $invoice  The erp_invoices row
+ * @return array
+ */
+function erp_invoice_issue_party_row($invoice)
+{
+    $invoice = (array) $invoice;
+
+    foreach (array('account_title', 'account_tax_number', 'account_tax_office', 'account_address', 'account_district',
+        'account_city', 'account_state', 'account_postcode', 'account_country_code', 'account_email') as $column) {
+        $invoice[$column] = '';
+    }
+
+    $invoice['account_id'] = (int) ($invoice['account_id'] ?? 0);
+
+    return $invoice;
+}
+
+/**
  * Turn a draft into an issued invoice.
  *
  * Takes the next number of the series, rewrites the header with totals
@@ -753,11 +810,18 @@ function erp_invoice_issue($invoice_id, $created_by = 0)
         return $fail(lang('That account is passive. Make it active before invoicing it.'));
     }
 
-    // A draft opened from a delivery note goes to the note's account only.
-    if (function_exists('erp_waybills_for_invoice')
-        && (($refusal = erp_waybill_account_refusal(erp_waybills_for_invoice($invoice_id), (int) $invoice['account_id'])) !== '')) {
-        erp_tx_rollback();
-        return $fail($refusal);
+    // A draft opened from a delivery note goes to the note's account only,
+    // as a sale.
+    if (function_exists('erp_waybills_for_invoice')) {
+        $refusal = erp_waybill_account_refusal(erp_waybills_for_invoice($invoice_id), (int) $invoice['account_id']);
+
+        if ($refusal === '') {
+            $refusal = erp_invoice_waybill_direction_refusal(erp_waybills_for_invoice($invoice_id), (string) $invoice['direction']);
+        }
+        if ($refusal !== '') {
+            erp_tx_rollback();
+            return $fail($refusal);
+        }
     }
 
     // A draft saved before the due date was checked against the date.
@@ -768,10 +832,12 @@ function erp_invoice_issue($invoice_id, $created_by = 0)
 
     // A buyer the e-document provider will refuse is caught here, where
     // nothing has happened yet, rather than at the moment of sending. The
-    // copy an invoice carries is taken a few lines below and never changes
-    // afterwards, so a card completed later would not reach a document that
-    // already exists - and the number would already be gone from the series.
-    $edoc_missing = erp_edoc_invoice_party_missing(array_merge($invoice, array('account_id' => (int) $invoice['account_id'])));
+    // copy an invoice carries is taken from the card a few lines below and
+    // never changes afterwards, so a card completed later would not reach a
+    // document that already exists - and the number would already be gone
+    // from the series. The card is what is judged, not the copy the draft
+    // was saved with: that one is replaced by the card at issue.
+    $edoc_missing = erp_edoc_invoice_party_missing(erp_invoice_issue_party_row($invoice));
 
     if (!empty($edoc_missing['fields'])) {
         erp_tx_rollback();
@@ -795,14 +861,16 @@ function erp_invoice_issue($invoice_id, $created_by = 0)
 
     $totals = $built['totals'];
 
+    $direction = ((string) $invoice['direction'] === 'purchase') ? 'purchase' : 'sales';
+
     // A Turkish e-document knows VAT and the taxes GİB lists, not a second
-    // tax of the store's naming; a sale that carries one stays on paper.
-    if (((int) ($totals['tax2_total'] ?? 0) > 0) && (erp_edoc_active() !== '')) {
+    // tax of the store's naming; a sale that carries one stays on paper. A
+    // supplier's bill never goes to the provider, so it is recorded as it is.
+    if (($direction === 'sales') && ((int) ($totals['tax2_total'] ?? 0) > 0) && (erp_edoc_active() !== '')) {
         erp_tx_rollback();
         return $fail(lang(array('string' => 'The {var:1} on the lines cannot go on an e-document. Take it off, or switch the e-document provider off first.', 'vars' => erp_tax2_name())));
     }
 
-    $direction = ((string) $invoice['direction'] === 'purchase') ? 'purchase' : 'sales';
     $issue_date = (string) $invoice['issue_date'];
     $issue_year = (int) substr($issue_date, 0, 4);
     $series = erp_invoice_series($direction);
@@ -824,6 +892,13 @@ function erp_invoice_issue($invoice_id, $created_by = 0)
     $exchange_rate = ($currency === $base) ? 1.0 : (float) $invoice['exchange_rate'];
     $rate_date = ($currency === $base) ? $issue_date : (string) $invoice['exchange_rate_date'];
     $rate_source = ($currency === $base) ? 'base' : (string) $invoice['exchange_rate_source'];
+
+    // A currency taken off the ERP's list after the draft was saved is
+    // refused as the save would refuse it.
+    if (!erp_fx_currency_allowed($currency)) {
+        erp_tx_rollback();
+        return $fail(lang('That currency is not enabled for the ERP.'));
+    }
 
     if (($currency !== $base) && ($exchange_rate <= 0)) {
         $recorded = erp_fx_rate_for($currency, $issue_date);
@@ -874,7 +949,7 @@ function erp_invoice_issue($invoice_id, $created_by = 0)
             number = '" . (int) $numbered['number'] . "',
             issue_year = '" . (int) $numbered['year'] . "',
             full_number = '" . escape($numbered['full']) . "',
-            exchange_rate = '" . escape(number_format($exchange_rate, 6, '.', '')) . "',
+            exchange_rate = '" . escape(erp_rate_text($exchange_rate)) . "',
             exchange_rate_date = '" . escape($rate_date) . "',
             exchange_rate_source = '" . escape($rate_source) . "',
             subtotal = '" . (int) $totals['subtotal'] . "',

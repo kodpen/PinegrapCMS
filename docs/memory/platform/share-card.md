@@ -11,7 +11,7 @@ module: share_card
 
 ## Which PR built each feature?
 - S1 the switch, off everywhere, two colours as settings texts: #9929.
-- S2 a card only where the default would stand; an item's own picture and a custom `og:image` meta tag win: #9929.
+- S2 a card only where the default would stand; an item's own picture and a custom `og:image` meta tag win: #9929; a custom `og:image:url` tag (the same property) wins too since #13554.
 - S3 nothing taken from the item's content (#2891 stays): #9916, #9929.
 - S4 the 1200 x 630 PNG and what it shows; S5 the measured three-line wrap with an ellipsis: #9916.
 - S6 the title in the served language (one order entry per `FRONTEND_LANGUAGE`): #9929.

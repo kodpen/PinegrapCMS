@@ -1,0 +1,26 @@
+---
+name: bug-hunt-areas-ads-ad-regions
+description: The bug hunt in Ads and ad regions (2026-12-04): what was fixed, what was read clean, the issue it opened, what is left
+---
+
+## Which area was it?
+- The Ads screens (`view_ads.php`, `add_ad.php`, `edit_ad.php`, `includes/forms/ad_form.php`), the ad region screens and the list's quick edit (`add_ad_region.php`, `edit_ad_region.php`, `includes/forms/ad_region_form.php`, `includes/fn/region_list.php`), `includes/fn/ads.php`, the Ad Region widget (`includes/fn/widgets_ad_region.php`), the classic `<ad>` tag (`get_page_content.php`), the API (`includes/api/resources/design_ads.php`), rights and the picture's file usage.
+
+## What was fixed?
+- An ad's caption is rich text with pictures and links, but only its content was read: a picture only in the caption answered "not used" in the file's Where used, was listed by the designer's Clean up (whose Remove would delete it), and Find and Replace never searched the caption. All three read content and caption now (`file-manager-where-used.md`, Clean up's `pg_cleanup_text_sources()`, `find-and-replace-architecture.md`).
+- A page's Where used read no ad, so renaming a page broke an ad's link silently. It lists the ads whose content or caption links to the page (`file-manager-page-where-used.md`).
+- The Ad Region widget turned every second when autoplay was on and Interval blank (stored 0): `pg_aw_rotation()` gives five seconds then (`designer/ad-region-widget.md`).
+
+## Which issue was opened?
+- #13199: the classic dynamic `<ad>` region with a blank Interval started a 0 ms timer and flickered; fixed after the hunt (`designer/ad-region-interval-default.md`).
+
+## What was read and found clean?
+- Rights: a user role (3) reaches the list, create and edit only with a granted region; picks, quick edits and moves stay inside its regions; edit and delete check the ad's current region. Ad regions: designers create, rename and delete; managers and granted users change behaviour only.
+- Forms: name length and uniqueness, a deleted region, sort order and the behaviour numbers are checked on the screens, the list's quick edit and the API alike; a refused save keeps the typed values; edit saves the checked `$id`.
+- Site: no region, no ads, one ad, many ads (sort order, shuffled when none has one) and a region placed twice; the ad's markup is raw by design, its name and label escaped; the edit chip only for those who may edit.
+- API: `sort_order` 0–9999, `label` 255, names 100, behaviour through the screen's checks; answers only stored columns.
+
+## What is left?
+- The widget's carousel keeps autoplaying under reduced motion and has no pause button (Bootstrap pauses on hover only); a fix needs a site script, not decided.
+- Renaming or deleting an ad region leaves widgets and `<ad>` tags that name it showing nothing; no region kind warns about placements, so this is a product question.
+- A renamed file is not rewritten in any content (ads included), as `file-manager-where-used.md` says.

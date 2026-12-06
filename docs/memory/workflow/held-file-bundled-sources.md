@@ -5,7 +5,7 @@ description: A script or stylesheet under assets/ (backend.src.js, backend.src.c
 
 ## Does a PR on a script or stylesheet hold the whole file?
 - No. In a script or stylesheet under `assets/` an open PR, draft or not, holds the functions and rule blocks its hunks change, not the file.
-- That covers the sources the landing builds (`pg_js_bundles()`, `pg_css_bundles()`: `backend.src.js`, `backend.src.css`, `style_designer.src.js`, the Workspace scripts) and the files served as written (`style_designer.css`, `offer_editor.js`).
+- That covers the sources the landing builds (`pg_js_bundles()`, `pg_css_bundles()`: `backend.src.js`, `backend.src.css`, `style_designer.src.js`, `style_designer.css` since LF5, the Workspace scripts) and the files served as written (`offer_editor.js`).
 - The exception, held whole: a source whose `.min` twin a PR edits by hand (the `ENVIRONMENT_SUFFIX` twins of `core/important-files-and-js-twins.md`, such as `frontend.src.js` / `frontend.min.js`). Two PRs would both rewrite the twin.
 - Another PR may change other parts of the file when none of its hunks is in the same function or rule block as an open PR's hunk, or on the lines next to one, and `git merge-tree --write-tree <its branch> <the other PR's head>` merges the file without a conflict.
 - The session checks that itself against every open PR that changes the file (`…/pulls/<n>/files`) and asks nobody; its PR's body names the PRs it stands beside in that file.

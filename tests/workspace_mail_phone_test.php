@@ -195,6 +195,35 @@ function test_workspace_mail_phone_channel_decide()
 	pg_assert_contains('<option value="5" selected># &lt;b&gt;x&lt;/b&gt;</option>', $html, 'the name escaped, the kept one chosen');
 }
 
+function test_workspace_mail_phone_channel_archived()
+{
+	$channels = array(9 => array('id' => 9, 'name' => 'sales'));
+	$archived = array('id' => 12, 'name' => '<i>old</i>', 'kind' => 'public', 'archived_at' => 1700000000);
+
+	$html = ws_mail_phone_channel_html($channels, 12, 'whatsapp', $archived);
+	pg_assert_contains('<option value="12" selected># &lt;i&gt;old&lt;/i&gt; (' . h(lang('archived')) . ')</option>', $html, 'the kept archived channel by its name');
+	pg_assert_false(strpos($html, h(lang('A channel you do not see'))) !== false, 'not drawn as hidden');
+	pg_assert_contains('is-invalid', $html, 'the field marked');
+	pg_assert_contains(h(lang('This channel is archived: messages are not brought into the Workspace until another channel is chosen.')), $html, 'the note');
+	pg_assert_contains('aria-describedby="whatsapp_channel-error', $html, 'the note tied to the field');
+
+	$html = ws_mail_phone_channel_html($channels, 12, 'sms', $archived);
+	pg_assert_contains('sms_channel-error', $html, 'the SMS card names its own field');
+
+	$html = ws_mail_phone_channel_html($channels, 12, 'whatsapp', null);
+	pg_assert_contains('<option value="12" selected>' . h(lang('A channel you do not see')) . '</option>', $html, 'a hidden channel keeps the old text');
+	pg_assert_false(strpos($html, 'is-invalid') !== false, 'a hidden channel is not marked');
+
+	$html = ws_mail_phone_channel_html($channels, 9, 'whatsapp', $archived);
+	pg_assert_false(strpos($html, 'is-invalid') !== false, 'an archived row that is not the kept one is ignored');
+
+	pg_assert_same(true, ws_mail_phone_archived_shown($archived, true), 'archived and read');
+	pg_assert_same(false, ws_mail_phone_archived_shown($archived, false), 'archived, not read');
+	pg_assert_same(false, ws_mail_phone_archived_shown(array('archived_at' => 0, 'kind' => 'public'), true), 'not archived');
+	pg_assert_same(false, ws_mail_phone_archived_shown(array('archived_at' => 5, 'kind' => 'mailbox'), true), 'not a channel the field offers');
+	pg_assert_same(false, ws_mail_phone_archived_shown(null, true), 'gone');
+}
+
 function test_workspace_mail_phone_items()
 {
 	pg_assert_true(ws_mail_item_is_phone(array('transport' => 'whatsapp')), 'whatsapp');
@@ -213,7 +242,7 @@ function test_workspace_mail_phone_items()
 
 	$html = ws_mail_card_html($row, $item);
 	pg_assert_contains('bi-whatsapp', $html, 'the WhatsApp badge');
-	pg_assert_contains('<span class="ms-1">+905321234567</span>', $html, 'the number in place of the address');
+	pg_assert_contains('<span class="ws-mail-card-from">+905321234567</span>', $html, 'the number in place of the address');
 	pg_assert_false(strpos($html, lang('Sender not verified')) !== false, 'Meta vouches for the number');
 
 	pg_assert_same(0, ws_mail_forward_offer($row, $item, array('member' => true)), 'no Forward as e-mail');

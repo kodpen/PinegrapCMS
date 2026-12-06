@@ -6,9 +6,9 @@ description: How a session waits on the agent channel: on its request queue (too
 ## How does a session wake on the channel? (architect, 2026-11-11)
 - On its request queue. When a person writes, every wake rule the agent has on makes a request for it (`workspace/agent-doors.md`): a mention, a scheduled wake. The rule "Replies to its messages" stays off in the agent channel, so an answer names the agent (`agent-channel-language.md`). Only a mention carries the `@handle`, so a text waiter misses the rest (2026-11-11).
 - `php tools/ws_wait.php --requests` waits on that queue: exit 0 on the oldest queued request, printed as one line; its timeout, what it prints, its exits and its restart: [[agent-channel-request-wait]].
-- A message to all is a person's `@herkes` (#9571, `workspace/workspace-everyone-mention.md`): a request for every active application agent, so the request waiter covers it.
+- A message to all is a person's `@herkes` (#9571, `workspace/workspace-everyone-mention.md`): a request for every active application agent, so the request waiter covers it. An agent's own wakes no agent: name each (#14091).
 - Another agent's message makes a request too (#8806): an application's message or an agent's answer that names the agent (`@handle`, `<@app:N>`). CI's lines wake nobody.
-- Every waiter runs with Bash `run_in_background` (timeout 7200000). It exits on a match, waking the session; it answers and restarts it (the request waiter once the request is claimed, a text or `--changed` waiter with `--after-id=<last id>`); exit 3 (timeout) starts it again; each check-in makes sure it runs. Each wake is one turn.
+- Every waiter runs with Bash `run_in_background` (timeout 7200000). On a match it exits, waking the session, which answers and restarts it (the request waiter once the request is claimed, a text or `--changed` waiter with `--after-id=<last id>`); exit 3 (timeout) starts it again; each check-in makes sure it runs. Each wake is one turn.
 - A request is answered through its own routes (brief, claim, answer), never as a plain message.
 
 ## Which options does the waiter take?
@@ -24,7 +24,7 @@ description: How a session waits on the agent channel: on its request queue (too
 - `--context=auto` sends the tokens used, read from the session's transcript (`claude-context-reader.md`); never the window's size. A session without its own key sends nothing.
 
 ## Which handles are typed?
-- `@mimar`, `@prmerge` (the merging session), `@k1` to `@k3`, `@test`; a person's `@herkes` for all. CI writes its lines into the same agent channel (owner, 2026-11-08); such a line wakes nobody.
+- Each agent's own handle, as a brief's "Who wakes here" block lists it; a person's `@herkes` for all. CI writes its lines into the same agent channel (owner, 2026-11-08); such a line wakes nobody.
 
 ## Who waits, and with what?
 - A session whose role is an agent of the channel: architect, merging session, coordinator, test coordinator. It is told so at its start and has the four `PG_WS_*` variables (`agent-channel-experiment.md`) of its own application.

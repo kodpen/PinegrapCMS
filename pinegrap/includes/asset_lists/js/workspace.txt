@@ -6,12 +6,15 @@ assets/js/workspace_editor.js
 assets/js/workspace_recurrence.js
 assets/js/workspace_events.js
 assets/js/workspace_templates.js
+assets/js/workspace_board_import.js
 assets/js/workspace_task_time.js
 assets/js/workspace_task_links.js
 assets/js/workspace_task_delegate.js
 assets/js/workspace_my_tasks.js
 assets/js/workspace_my_tasks_board.js
 assets/js/workspace_task_approval.js
+assets/js/workspace_task_labels.js
+assets/js/workspace_task_fields.js
 assets/js/workspace_task_read.js
 assets/js/workspace_approvals.js
 assets/js/workspace_acks.js
@@ -24,6 +27,7 @@ assets/js/workspace_call_background.js
 assets/js/workspace_calls.js
 assets/js/workspace_customer.js
 assets/js/workspace_flow_flag.js
+assets/js/workspace_assist.js
 assets/js/workspace_note_list.js
 assets/js/workspace_note_groups.js
 assets/js/workspace_note_tabs.js
@@ -31,6 +35,8 @@ assets/js/workspace_note_group_shares.js
 assets/js/workspace_note_lock.js
 assets/js/workspace_note_page.js
 assets/js/workspace_channel_notes.js
+assets/js/workspace_table_card.js
+assets/js/workspace_table_window.js
 assets/js/workspace_memory.js
 assets/js/workspace_channel_agents.js
 assets/js/workspace_channel_activity.js

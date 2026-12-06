@@ -28,7 +28,7 @@ description: form_list_view filters valued from the page address (author, tag ar
 - Robots: `noindex, follow` when nothing matched or inexact (`pg_sw_url_filter_noindex()`); status 200.
 - Autodiscovery, feed (`/tag?tag=x&rss=true`) and channel link keep the params; channel title as page title.
 - Search-sections JSON-LD title: `pg_search_sections_jsonld_json()` hex-escapes `< > &`.
-- robots.txt: the page's noindex switch writes `Disallow: /<page>?` (every archive address).
+- robots.txt names no page (#13079); archives stay out by their robots tag.
 
 ## Token and flags?
 - `^^__filter_value^^` (Bind Data "Value from the page address"): the values joined by ", " under the title rule, escaped once, `^` as `&#94;` (`pg_sw_filter_value_html()`).

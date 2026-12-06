@@ -93,6 +93,30 @@ function test_merchant_push_supplement()
 	pg_assert_same(null, pg_merchant_rule_with_supplement($primary, $supplement), 'already linked');
 }
 
+// "Stop using this account" takes the update source out of the feed's rule,
+// or its last pushed price and stock keep winning over every fetch.
+function test_merchant_rule_without_supplement()
+{
+	$supplement = 'accounts/1/dataSources/9';
+	$primary = array('primaryProductDataSource' => array('defaultRule' => array('takeFromDataSources' => array(
+		array('self' => true),
+		array('supplementalDataSourceName' => 'accounts/1/dataSources/5'),
+		array('supplementalDataSourceName' => $supplement),
+	))));
+
+	pg_assert_same(array(
+		array('self' => true),
+		array('supplementalDataSourceName' => 'accounts/1/dataSources/5'),
+	), pg_merchant_rule_without_supplement($primary, $supplement), 'the shop\'s own links are kept');
+
+	pg_assert_same(null, pg_merchant_rule_without_supplement(array('name' => 'accounts/1/dataSources/2'), $supplement), 'not linked: nothing to change');
+
+	$alone = array('primaryProductDataSource' => array('defaultRule' => array('takeFromDataSources' => array(
+		array('supplementalDataSourceName' => $supplement),
+	))));
+	pg_assert_same(array(array('self' => true)), pg_merchant_rule_without_supplement($alone, $supplement), 'the source itself stays');
+}
+
 function test_merchant_push_product_issues()
 {
 	pg_assert_same(array('found' => false, 'issues' => array()), pg_merchant_product_issues(null));

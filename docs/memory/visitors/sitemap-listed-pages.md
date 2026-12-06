@@ -17,8 +17,13 @@ module: seo
 - Yes, under their own addresses: designed lists list their records when the detail page is public and not noindex (its site map switch is not read); the legacy form list view lists them when the form item view page has the switch on (`page-noindex-switch.md`). So one switch no longer governs both the bare page and its records on designed pages.
 - Not a list whose filters compare a field with the viewer (no fixed value, dynamic value `viewer` / `viewers email address`): designed lists by `pg_sw_filters_compare_viewer()` over the list's and its record view's filters, legacy ones by `pg_sitemap_legacy_filters_compare_viewer()` (`includes/fn/seo.php`). The kept sitemap is drawn by whoever asks first and served to everyone: a crawler's draw listed every record sent while signed out, a panel save's (`update_sitemap_and_ping()`) the saving person's own records. Same rule as the search index (`pg_sw_search_index_eligible()`).
 
+## Which addresses does the sitemap leave out or cap?
+- A page whose own canonical address (`page.canonical_url`) names another address is not listed at its own address (`pg_sitemap_canonical_elsewhere()`, #13907); its items keep theirs.
+- A Catalog widget on the home page lists no browse group (the home page shows one only through `?cat=`) but lists its products and select groups under its detail page (`pg_sitemap_widget_catalog_item_target()`, #13907). Before, a shop whose catalog sat only there listed no product.
+- One file holds at most `PG_SITEMAP_URL_LIMIT` (50,000) addresses, pages first, room kept for the additional content (`pg_sitemap_cap_urls()`, #13907): a larger file is refused whole.
+
 ## Does the Pages screen count the same pages?
-- Its SEO summary (`view_pages.php`, `pg_seo_pages_summary()`, #2042) counts each number under its list's condition: archived pages out everywhere, the site map counts public pages only. Before, it summed the whole page table (private, archived and binned-folder pages too), so "N in the site map" and "N missing a title" disagreed with the lists they open.
+- Its SEO summary (`view_pages.php`, `pg_seo_pages_summary()`, #2042) counts each number under its list's condition: archived pages out everywhere, the site map counts public pages only (it once summed the whole page table).
 - The rows are one read, `pg_seo_pages_summary_rows()` (`includes/fn/seo.php`), which the dashboard's SEO health card reads too (`ui/dashboard-v2-seo-card.md`).
 - It still counts pages with the switch on, not sitemap.xml's `<loc>` lines (records, products, unlisted types are not page rows).
 

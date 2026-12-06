@@ -239,6 +239,15 @@ function pg_panel_designer($request, $action)
         // A bound element's row "Edit this record's content" / "Open the
         // record": the answer checks the record's own rights.
         $content_ok[] = 'preview_record_open';
+        // The Pages window's "Content" tab: the read lists only the
+        // collections whose records the person may edit on their own screen.
+        $content_ok[] = 'content_records';
+        // The "New post" window of that tab: its read and the address
+        // asked as the Title is typed, and "Create and write"; each checks
+        // the record's own rights (includes/fn/record_new.php).
+        $content_ok[] = 'record_new_read';
+        $content_ok[] = 'record_new_address';
+        $content_ok[] = 'record_new_create';
         if (pg_designer_access($user) === PG_DESIGNER_ACCESS_NONE
             || !in_array($sub, $content_ok, true)) {
             respond(array('status' => 'error', 'message' => lang('Permission denied.')));
@@ -1086,6 +1095,45 @@ function pg_panel_designer($request, $action)
             respond(array('status' => 'success', 'open' => pg_rec_edit_open($user, $po_cfg, $po_page, $po_record)));
             break;
 
+        // The Pages window's "Content" tab: each collection with a record
+        // page in this design, its count and latest records; with `form`,
+        // more of one group; with `q`, the records whose title or address
+        // holds the text (includes/fn/record_content.php).
+        case 'content_records':
+            respond(array('status' => 'success', 'content' => pg_rec_content_read($user, array(
+                'form'   => isset($request['form']) && is_scalar($request['form']) ? (int)$request['form'] : 0,
+                'q'      => isset($request['q']) ? $request['q'] : '',
+                'offset' => isset($request['offset']) && is_scalar($request['offset']) ? (int)$request['offset'] : 0,
+            ), pg_rec_content_io($user, isset($request['style_id']) && is_scalar($request['style_id']) ? (int)$request['style_id'] : 0))));
+            break;
+
+        // The "New post" window: the collection's fields with their
+        // controls; the address a Title or a typed address gives; the
+        // record made not complete (includes/fn/record_new.php).
+        case 'record_new_read':
+            respond(array('status' => 'success', 'record_new' => pg_rec_new_read($user, array(
+                'form' => isset($request['form']) && is_scalar($request['form']) ? (int)$request['form'] : 0,
+                'page' => isset($request['page']) && is_scalar($request['page']) ? (int)$request['page'] : 0,
+            ), pg_rec_new_io($user))));
+            break;
+
+        case 'record_new_address':
+            respond(array('status' => 'success', 'record_new' => pg_rec_new_address($user, array(
+                'form'    => isset($request['form']) && is_scalar($request['form']) ? (int)$request['form'] : 0,
+                'title'   => isset($request['title']) ? $request['title'] : '',
+                'address' => isset($request['address']) ? $request['address'] : '',
+            ), pg_rec_new_io($user))));
+            break;
+
+        case 'record_new_create':
+            respond(array('status' => 'success', 'record_new' => pg_rec_new_create($user, array(
+                'form'    => isset($request['form']) && is_scalar($request['form']) ? (int)$request['form'] : 0,
+                'values'  => isset($request['values']) && is_array($request['values']) ? $request['values'] : array(),
+                'address' => isset($request['address']) ? $request['address'] : '',
+                'spots'   => isset($request['spots']) && is_array($request['spots']) ? $request['spots'] : array(),
+            ), pg_rec_new_io($user))));
+            break;
+
         case 'template_prepare':
             $tp = pg_design_template_prepare(isset($request['template']) ? (string)$request['template'] : '', $user);
             if (empty($tp['ok'])) {
@@ -1094,6 +1142,54 @@ function pg_panel_designer($request, $action)
             unset($tp['ok']);
             $tp['status'] = 'success';
             respond($tp);
+            break;
+
+        // The palettes and looks the design's template suggests, which the
+        // Theme pane lists first (pg_design_template_suggestions()), and its
+        // ready themes in order (pg_design_template_pairs()). An id no
+        // template has answers three empty lists.
+        case 'template_theme':
+            $tt_tpl = (isset($request['template']) && is_scalar($request['template']) && (string)$request['template'] !== '')
+                ? pg_design_template((string)$request['template']) : null;
+            respond(array('status' => 'success') + pg_design_template_suggestions($tt_tpl) + array('pairs' => pg_design_template_pairs($tt_tpl)));
+            break;
+
+        // The Publish sheet of a design opened from a template and never
+        // saved: what Publish sets up on the site (the features the
+        // template needs that are off, its sample bookings), listed
+        // first; with `run`, done just before the save. Each set-up does only what is still
+        // missing, so a second run does nothing.
+        case 'template_setup':
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/design_template_publish.php');
+            $ts_tpl = (isset($request['template']) && is_scalar($request['template'])) ? pg_design_template((string)$request['template']) : null;
+            if (!$ts_tpl) {
+                respond(array('status' => 'error', 'message' => lang('The template could not be found.')));
+            }
+            $ts_run = !empty($request['run']);
+            // A site with a home page or a page of a name the template
+            // brings: the sheet asks first, and "Make this the site's
+            // design" (`replace`) moves those pages to the Recycle Bin
+            // before the save and answers the tabs' names.
+            $ts_replace = $ts_run
+                ? (!empty($request['replace'])
+                    ? pg_design_template_replace_run($ts_tpl, $user,
+                        pg_design_template_replace_tabs(isset($request['tabs']) ? $request['tabs'] : array()),
+                        (isset($request['rows']) && is_array($request['rows'])) ? $request['rows'] : array())
+                    : null)
+                : pg_design_template_replace_preview($ts_tpl, $user,
+                    (isset($request['tabs']) && is_array($request['tabs'])) ? pg_design_template_replace_tabs($request['tabs']) : null);
+            $ts_items = $ts_run ? pg_design_template_publish_run($ts_tpl, $user) : pg_design_template_publish_preview($ts_tpl, $user);
+            if ($ts_run && $ts_replace) {
+                $ts_items = array_merge($ts_replace['items'], $ts_items);
+                unset($ts_replace['items']);
+            }
+            respond(array(
+                'status'  => 'success',
+                'items'   => $ts_items,
+                'heading' => $ts_run ? lang('Set up on the site') : lang('Publish also sets up the site'),
+                'note'    => $ts_run ? '' : pg_design_template_publish_note($ts_items),
+                'replace' => $ts_replace,
+            ));
             break;
 
         // Design settings › "Turn this design into a template": the
@@ -2062,16 +2158,16 @@ function pg_panel_layout_code($request, $action)
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/layouts.php');
 
     $page_id = isset($request['page_id']) ? $request['page_id'] : '';
-    $page = (pg_layout_file_name($page_id) !== '')
-        ? db_item("SELECT page_type AS type, layout_type FROM page WHERE page_id = '" . (int) $page_id . "'")
-        : false;
+    $drawn = (pg_layout_file_name($page_id) !== '') ? pg_layout_drawn_pages(array((int) $page_id)) : array();
+    $page = isset($drawn[(int) $page_id]) ? $drawn[(int) $page_id] : false;
 
     if (!$page) {
         respond(array('status' => 'error', 'message' => lang('Record not found.')));
     }
 
-    // Only a page that draws a custom layout has one to edit.
-    if (($page['layout_type'] !== 'custom') || !check_if_page_type_supports_layout($page['type'])) {
+    // Only a page that draws a custom layout has one to edit: its layout
+    // type custom, or its style's override, as render_layout() reads it.
+    if (!pg_layout_drawn_custom($page['drawn'])) {
         respond(array('status' => 'error', 'message' => lang('This page does not use a custom layout.')));
     }
 

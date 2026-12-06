@@ -244,7 +244,11 @@ if (!$_POST) {
 
     $liveform->add_fields_to_session();
 
-    $back = PATH . SOFTWARE_DIRECTORY . '/add_erp_return.php?invoice_id=' . $invoice_id;
+    // Back to the form with the order it was opened from, so a refused date
+    // or quantity still ends on the order's documents card once saved.
+    $back_order_id = is_scalar($_POST['back_order'] ?? null) ? (int) $_POST['back_order'] : 0;
+    $back = PATH . SOFTWARE_DIRECTORY . '/add_erp_return.php?invoice_id=' . $invoice_id
+        . (($back_order_id > 0) ? '&back_order=' . $back_order_id : '');
 
     $issue_date = trim((string) $liveform->get_field_value('issue_date'));
 
@@ -281,10 +285,10 @@ if (!$_POST) {
 
     // Asked from an order's documents card: back to the order, where the next
     // step (the money) is waiting.
-    if ((int) ($_POST['back_order'] ?? 0) > 0) {
+    if ($back_order_id > 0) {
         $liveform_order = new liveform('view_order');
         $liveform_order->add_notice(lang(array('string' => 'Return {var:1} created.', 'vars' => h($result['full_number']))));
-        go(PATH . SOFTWARE_DIRECTORY . '/view_order.php?id=' . (int) $_POST['back_order'] . '#erp_order_documents');
+        go(PATH . SOFTWARE_DIRECTORY . '/view_order.php?id=' . $back_order_id . '#erp_order_documents');
     }
 
     $liveform_document = new liveform('edit_erp_invoice');

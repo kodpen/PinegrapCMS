@@ -247,6 +247,12 @@
         var task = ctx.task;
         var data = ctx.drawer.values();
 
+        // A value the page sets itself (a file added under "Files" joins the
+        // description) rides along with the form's.
+        Object.keys(ctx.patch || {}).forEach(function (name) {
+            data[name] = ctx.patch[name];
+        });
+
         if (data.title === '') {
             redraw(ctx, task, { why: { key: key, text: h.t('title_required') }, focus: key });
             return;
@@ -324,8 +330,12 @@
         control.setAttribute('aria-expanded', 'false');
         control.setAttribute('data-ws-tr-key', 'status');
         control.setAttribute('data-ws-tr-name', h.t('tr_status'));
-        control.appendChild(h.el('span', 'ws-tr-status-dot'));
-        control.appendChild(document.createTextNode(task.status_label));
+        // On a channel with its own columns the pill reads the column's
+        // name, its dot in the column's tone (channel_stages.php).
+        var staged = !!(task.stage_menu && task.stage_menu.length && task.stage_name);
+
+        control.appendChild(h.el('span', 'ws-tr-status-dot' + (staged && task.stage_tone ? ' ws-cb-tone-' + task.stage_tone : '')));
+        control.appendChild(h.el('span', 'ws-tr-status-name', staged ? task.stage_name : task.status_label));
         control.appendChild(h.icon('bi-chevron-down', 'ws-tr-caret'));
         control.disabled = !ctx.editable;
         control.addEventListener('click', function () {
@@ -368,6 +378,8 @@
 
     // The five statuses with their dots; a finished task offers "Open it
     // again" first. The drawer's own setStatus() asks what it asked before.
+    // A channel with its own columns lists them under their statuses
+    // (stageMenu()).
     function statusMenu(ctx, box) {
         var h = ctx.h;
         var task = ctx.task;
@@ -384,6 +396,11 @@
             }));
         }
 
+        if (task.stage_menu && task.stage_menu.length) {
+            stageMenu(ctx, box);
+            return;
+        }
+
         Object.keys(statuses).forEach(function (key) {
             box.appendChild(option(ctx, dotText(ctx, STATUS_TONES[key] || 'gray', statuses[key]), key === task.status, function () {
                 closePicker();
@@ -392,6 +409,33 @@
                     ctx.drawer.setStatus(key);
                 }
             }));
+        });
+    }
+
+    // The channel's columns as rows with their dots, a status holding two
+    // or more of them named above its rows; a status with one column shows
+    // that row alone. A row of another status goes through setStatus() with
+    // the column, so the asks before a status change stay.
+    function stageMenu(ctx, box) {
+        var task = ctx.task;
+
+        task.stage_menu.forEach(function (group) {
+            if (group.stages.length > 1) {
+                box.appendChild(ctx.h.el('div', 'ws-tr-group', group.label));
+            }
+
+            group.stages.forEach(function (stage) {
+                var span = ctx.h.el('span', 'ws-tr-dot ws-cb-tone-' + (stage.tone || 'gray'));
+
+                span.appendChild(document.createTextNode(stage.name));
+                box.appendChild(option(ctx, span, stage.id === task.stage_id, function () {
+                    closePicker();
+
+                    if (stage.id !== task.stage_id) {
+                        ctx.drawer.setStatus(group.status, 0, stage.id);
+                    }
+                }));
+            });
         });
     }
 
@@ -831,6 +875,18 @@
             }
         }));
 
+        // "Labels" after "Task priority" (workspace_task_labels.js): its
+        // picker saves the labels on their own, not through the form.
+        if (window.PGWsTaskLabels && task.labels) {
+            list.appendChild(window.PGWsTaskLabels.row(ctx, { valueRow: valueRow, redraw: redraw, stillShown: stillShown }));
+        }
+
+        // The channel's own task fields after "Labels", then the quiet
+        // "Fields" (workspace_task_fields.js); each value saves on its own.
+        if (window.PGWsTaskFields && task.field_drawer) {
+            list.appendChild(window.PGWsTaskFields.rows(ctx, { valueRow: valueRow, redraw: redraw, stillShown: stillShown, option: option, closePicker: closePicker }));
+        }
+
         var departments = [{ key: 0, node: ctx.h.el('span', '', t('no_department')), save: 'department', text: t('no_department') }];
 
         (boot.departments || []).forEach(function (item) {
@@ -951,6 +1007,7 @@
                 }
             });
             ticks(ctx, text);
+            subTasks(ctx, text);
 
             if (task.can_edit) {
                 part.appendChild(itemAdder(ctx));
@@ -997,6 +1054,76 @@
                 });
             });
         });
+    }
+
+    // "Make a task" on an item makes it a sub-task (ws_task_item_task); the
+    // item then shows the sub-task's tag, which opens that task.
+    function subTasks(ctx, container) {
+        Array.prototype.forEach.call(container.querySelectorAll('[data-ws-item-task]'), function (button) {
+            var item = parseInt(button.getAttribute('data-ws-item-task'), 10);
+
+            button.setAttribute('data-ws-tr-key', 'item-task-' + item);
+            button.addEventListener('click', function (event) {
+                event.preventDefault();
+                event.stopPropagation();
+
+                if (button.disabled) {
+                    return;
+                }
+
+                button.disabled = true;
+                button.closest('li').classList.add('is-busy');
+
+                ctx.h.api('ws_task_item_task', { task_id: ctx.task.id, item: item }).then(function (data) {
+                    if (stillShown(ctx.drawer, ctx.task.id)) {
+                        redraw(ctx, data.task, { focus: 'tick-' + item });
+                    }
+
+                    ctx.drawer.changed();
+                }).catch(function (error) {
+                    button.disabled = false;
+                    button.closest('li').classList.remove('is-busy');
+                    ctx.h.fail(error);
+                });
+            });
+        });
+
+        Array.prototype.forEach.call(container.querySelectorAll('[data-ws-subtask]'), function (tag) {
+            tag.addEventListener('click', function (event) {
+                event.preventDefault();
+                event.stopPropagation();
+                ctx.drawer.open(parseInt(tag.getAttribute('data-ws-subtask'), 10), null, ctx.drawer.onSaved);
+            });
+        });
+    }
+
+    // On a sub-task, under the title: "Part of T-128", the number opening
+    // the parent's drawer when the reader may see it.
+    function partOf(ctx) {
+        var h = ctx.h;
+        var parent = ctx.task.parent;
+        var line = h.el('div', 'ws-tr-part-of');
+        var words = h.t('tr_part_of', '\u0001').split('\u0001');
+
+        line.appendChild(document.createTextNode(words[0] || ''));
+
+        if (parent.can_open) {
+            var link = h.el('a', 'ws-tr-part-of-link', parent.number);
+
+            link.href = '#';
+            link.title = parent.title;
+            link.addEventListener('click', function (event) {
+                event.preventDefault();
+                ctx.drawer.open(parent.id, null, ctx.drawer.onSaved);
+            });
+            line.appendChild(link);
+        } else {
+            line.appendChild(h.el('span', '', parent.number));
+        }
+
+        line.appendChild(document.createTextNode(words[1] || ''));
+
+        return line;
     }
 
     function itemAdder(ctx) {
@@ -1121,6 +1248,195 @@
         return wrap;
     }
 
+    // ── Files ────────────────────────────────────────────────────────────
+
+    // The files the description and the notes tag, as cards two a row (one
+    // on a phone); a card's "⋯" holds "Use as cover", "Open", "Download".
+    // Last, for who may change the task, "Add a file": the channel's upload,
+    // the file then tagged in the description.
+    function filesPart(ctx) {
+        var h = ctx.h;
+        var part = h.el('div', 'ws-tr-files-part');
+        var box = part.appendChild(h.el('div', 'ws-tr-files'));
+
+        (ctx.task.files || []).forEach(function (file) {
+            box.appendChild(fileCard(ctx, file));
+        });
+
+        if (ctx.editable && ctx.task.channel) {
+            box.appendChild(fileAdder(ctx));
+        } else if (!(ctx.task.files || []).length) {
+            box.appendChild(h.el('div', 'ws-tr-quiet', h.t('tr_none')));
+        }
+
+        return part;
+    }
+
+    function fileCard(ctx, file) {
+        var h = ctx.h;
+        var card = h.el('div', 'ws-tr-file');
+        var tile = h.el(file.thumb ? 'img' : 'span', 'ws-tr-file-tile');
+        var text = h.el('div', 'ws-tr-file-text');
+        var name = h.el(file.url ? 'a' : 'span', 'ws-tr-file-name', file.name);
+        var meta = h.el('div', 'ws-tr-file-meta');
+
+        if (file.thumb) {
+            tile.src = file.thumb;
+            tile.alt = '';
+            tile.loading = 'lazy';
+        } else {
+            var extension = String(file.name).split('.').length > 1 ? String(file.name).split('.').pop().slice(0, 4) : '';
+
+            tile.appendChild(extension ? document.createTextNode(extension.toUpperCase()) : h.icon('bi-file-earmark', ''));
+        }
+
+        if (file.url) {
+            name.href = file.url;
+            name.target = '_blank';
+            name.rel = 'noopener';
+        }
+
+        name.title = file.name;
+
+        // The cover is named quietly in the size line: "Cover · 1.2 MB".
+        if (file.cover) {
+            meta.appendChild(h.icon('bi-image', 'ws-tr-file-cover'));
+            meta.appendChild(document.createTextNode(h.t('tr_cover') + ' · '));
+        }
+
+        meta.appendChild(document.createTextNode(h.sizeLabel(file.size || 0)));
+
+        text.appendChild(name);
+        text.appendChild(meta);
+        card.appendChild(tile);
+        card.appendChild(text);
+
+        if (file.url) {
+            var more = h.button('pg-icon-button pg-icon-button-sm ws-tr-file-more', '', 'bi-three-dots', h.t('tr_file_menu', file.name));
+
+            more.addEventListener('click', function (event) {
+                var rect = more.getBoundingClientRect();
+
+                event.stopPropagation();
+                h.ctxMenu(Math.max(8, rect.right - 220), rect.bottom + 4, fileMenu(ctx, file));
+            });
+            card.appendChild(more);
+        }
+
+        return card;
+    }
+
+    function fileMenu(ctx, file) {
+        var h = ctx.h;
+        var items = [];
+
+        if (ctx.editable && file.picture) {
+            items.push({ icon: 'bi-image', label: h.t('tr_use_cover'), checked: !!file.cover, tickEnd: true, action: function () { setCover(ctx, file); } });
+        }
+
+        items.push({ icon: 'bi-box-arrow-up-right', label: h.t('tr_file_open'), action: function () {
+            window.open(file.url, '_blank', 'noopener');
+        } });
+        items.push({ icon: 'bi-download', label: h.t('download'), action: function () {
+            var link = h.el('a');
+
+            link.href = file.url;
+            link.setAttribute('download', file.name);
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+        } });
+
+        return items;
+    }
+
+    // "Use as cover": the picture becomes the card's cover; pressed on the
+    // cover shown, the card shows none.
+    function setCover(ctx, file) {
+        var h = ctx.h;
+        var task = ctx.task;
+
+        h.api('ws_task_cover', { task_id: task.id, file_id: file.id }).then(function (data) {
+            if (stillShown(ctx.drawer, task.id)) {
+                redraw(ctx, data.task, { saved: true, focus: 'fold-files' });
+            }
+
+            ctx.drawer.changed();
+        }).catch(function (error) {
+            redraw(ctx, task, { why: { key: 'files', text: (error && error.message) ? error.message : h.t('error_generic') }, focus: 'fold-files' });
+        });
+    }
+
+    function fileAdder(ctx) {
+        var h = ctx.h;
+        var add = h.button('ws-tr-file-add', h.t('tr_add_file'), 'bi-plus-lg');
+        var input = h.el('input');
+
+        input.type = 'file';
+        input.hidden = true;
+        add.setAttribute('data-ws-tr-key', 'files');
+        add.addEventListener('click', function () { input.click(); });
+        input.addEventListener('change', function () {
+            var file = input.files && input.files[0];
+
+            input.value = '';
+
+            if (file) {
+                uploadFile(ctx, file);
+            }
+        });
+
+        var wrap = h.el('div', 'ws-tr-file-add-wrap');
+
+        wrap.appendChild(add);
+        wrap.appendChild(input);
+
+        return wrap;
+    }
+
+    // Sent as the channel's writing box sends a file, with the task's tag for
+    // words; then tagged at the end of the description and the task saved.
+    function uploadFile(ctx, file) {
+        var h = ctx.h;
+        var task = ctx.task;
+        var max = (h.boot().upload || {}).max || 0;
+
+        if (max && (file.size > max)) {
+            h.toast(file.name + ': ' + h.t('file_too_large', Math.floor(max / 1048576)), 'danger');
+            return;
+        }
+
+        var request = null;
+        var card = h.uploadCard(h.t('uploading'), file.name, function () {
+            if (request) {
+                request.xhr.abort();
+            }
+        });
+
+        request = h.apiUpload('ws_attach', { channel_id: task.channel.id, name: file.name, body: '<#task:' + task.id + '>' }, file, file.name, function (loaded, total) {
+            card.progress(loaded, total);
+        });
+        request.done.then(function (data) {
+            card.remove();
+
+            if (!data.file_id || !stillShown(ctx.drawer, task.id)) {
+                return;
+            }
+
+            opened.keys.files = true;
+            ctx.patch = { description: String(task.description || '').replace(/\s+$/, '') + (task.description ? '\n' : '') + '<#file:' + data.file_id + '>' };
+            saveValue(ctx, 'files');
+        }).catch(function (error) {
+            card.remove();
+
+            if (error && error.aborted) {
+                h.toast(h.t('upload_cancelled'), 'secondary');
+            } else {
+                h.fail(error);
+            }
+        });
+    }
+
     function folds(ctx, form) {
         var h = ctx.h;
         var t = h.t;
@@ -1132,6 +1448,19 @@
         var links = form.querySelector('.ws-task-links:not(.ws-task-feedback):not(.ws-task-approvals)');
         var approvals = form.querySelector('.ws-task-approvals');
         var feedback = form.querySelector('.ws-task-feedback');
+
+        // "Files" stands before "Tagged records"; a refused cover or file
+        // says why with the part open.
+        if (task.files) {
+            var files = filesPart(ctx);
+
+            if (ctx.state.why && (ctx.state.why.key === 'files')) {
+                opened.keys.files = true;
+            }
+
+            why(ctx, files, 'files', null);
+            box.appendChild(fold(ctx, 'files', 'bi-paperclip', t('tr_files'), String(task.files.length), files));
+        }
 
         if (refs) {
             // A record refused says why under the search it was added from,
@@ -1211,6 +1540,11 @@
         node.querySelector('.drawer-footer').classList.add('d-none');
         head(ctx);
         body.appendChild(titlePart(ctx));
+
+        if (task.parent) {
+            body.appendChild(partOf(ctx));
+        }
+
         body.appendChild(rows(ctx));
         body.appendChild(description(ctx));
         body.appendChild(folds(ctx, form));

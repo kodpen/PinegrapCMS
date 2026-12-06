@@ -26,17 +26,22 @@ function test_record_edit_control()
 	pg_assert_same('text', pg_rec_edit_control(array('type' => 'text area', 'wysiwyg' => '0')));
 	pg_assert_same('rich', pg_rec_edit_control(array('type' => 'text area', 'wysiwyg' => '1')));
 	pg_assert_same('number', pg_rec_edit_control(array('type' => 'text box'), 'number'));
-	pg_assert_same('text', pg_rec_edit_control(array('type' => 'text box'), 'slug'), 'a slug is a line of text');
+	pg_assert_same('address', pg_rec_edit_control(array('type' => 'text box'), 'slug'), 'a slug makes the address');
 	pg_assert_same('date', pg_rec_edit_control(array('type' => 'date')));
 	pg_assert_same('picture', pg_rec_edit_control(array('type' => 'file upload'), 'image'));
 
 	pg_assert_same('', pg_rec_edit_control(array('type' => 'file upload')), 'a file that is not a picture');
-	pg_assert_same('', pg_rec_edit_control(array('type' => 'text box'), 'reference'));
+	pg_assert_same('choice', pg_rec_edit_control(array('type' => 'pick list')));
+	pg_assert_same('choice', pg_rec_edit_control(array('type' => 'radio button')));
+	pg_assert_same('check', pg_rec_edit_control(array('type' => 'pick list', 'multiple' => '1')), 'a pick list of several values');
+	pg_assert_same('check', pg_rec_edit_control(array('type' => 'check box')));
+	foreach (array('text box', 'pick list', 'radio button', 'check box') as $type) {
+		pg_assert_same('reference', pg_rec_edit_control(array('type' => $type), 'reference'), 'a reference ' . $type);
+	}
+
 	pg_assert_same('', pg_rec_edit_control(array('type' => 'text box'), 'rows'));
 	pg_assert_same('', pg_rec_edit_control(array('type' => 'pick list'), 'product'));
-	pg_assert_same('', pg_rec_edit_control(array('type' => 'pick list')));
-	pg_assert_same('', pg_rec_edit_control(array('type' => 'check box')));
-	pg_assert_same('', pg_rec_edit_control(array('type' => 'radio button')));
+	pg_assert_same('', pg_rec_edit_control(array('type' => 'pick list'), 'page'));
 	pg_assert_same('', pg_rec_edit_control(array('type' => 'date and time')));
 	pg_assert_same('', pg_rec_edit_control(array('type' => 'time')));
 	pg_assert_same('', pg_rec_edit_control(array('type' => 'signature')));
@@ -121,6 +126,61 @@ function test_record_edit_stored()
 	pg_assert_same('42', pg_rec_edit_stored('picture', array(array('data' => '', 'file_id' => '42'))));
 	pg_assert_same('', pg_rec_edit_stored('picture', array(array('data' => '', 'file_id' => '0'))), 'a blank picture row');
 	pg_assert_same('', pg_rec_edit_stored('picture', array(array('data' => '', 'file_id' => null))));
+	pg_assert_same("red\nblue", pg_rec_edit_stored('check', array(array('data' => 'red'), array('data' => ''), array('data' => 'blue')), "\n"), 'check boxes: one row per ticked box, in order');
+	pg_assert_same('news, sport', pg_rec_edit_stored('reference', array(array('data' => 'news, sport')), ','), 'a reference text box holds its codes in one row');
+}
+
+// A field of several values is one string for the Preview, its rows apart for the writer.
+function test_record_edit_separator()
+{
+	pg_assert_same("\n", pg_rec_edit_separator(array('type' => 'check box'), 'check'));
+	pg_assert_same("\n", pg_rec_edit_separator(array('type' => 'pick list', 'multiple' => '1'), 'check'));
+	pg_assert_same("\n", pg_rec_edit_separator(array('type' => 'check box'), 'reference'));
+	pg_assert_same(',', pg_rec_edit_separator(array('type' => 'text box'), 'reference'));
+	pg_assert_same('', pg_rec_edit_separator(array('type' => 'pick list'), 'reference'));
+	pg_assert_same('', pg_rec_edit_separator(array('type' => 'radio button'), 'choice'));
+	pg_assert_same('', pg_rec_edit_separator(array('type' => 'text box'), 'text'));
+
+	pg_assert_same(array('red', 'blue'), pg_rec_edit_value_rows("red\n\n blue ", "\n"), 'rows: one per value, blanks dropped');
+	pg_assert_same(array(), pg_rec_edit_value_rows('', "\n"), 'no box ticked writes no row');
+	pg_assert_same('news,sport', pg_rec_edit_value_rows('news,sport', ','), 'a reference text box stays one string');
+	pg_assert_same('red', pg_rec_edit_value_rows('red', ''));
+}
+
+// A choice keeps to its options, or to a value the record already holds.
+function test_record_edit_option_refusal()
+{
+	$one = array('label' => 'Colour', 'type' => 'pick list', 'separator' => '', 'options' => array('red' => 'Red', 'blue' => 'Blue'), 'value' => 'old');
+	$many = array('label' => 'Tags', 'type' => 'check box', 'separator' => "\n", 'options' => array('a' => 'A', '7' => 'Seven'), 'value' => "a\ngone");
+
+	pg_assert_same('', pg_rec_edit_option_refusal($one, 'blue'));
+	pg_assert_same('', pg_rec_edit_option_refusal($one, ''), 'none chosen is the required rule\'s');
+	pg_assert_same('', pg_rec_edit_option_refusal($one, 'old'), 'a value the list has since lost may stay');
+	pg_assert_true(pg_rec_edit_option_refusal($one, 'green') !== '', 'a value outside the options');
+	pg_assert_true(pg_rec_edit_option_refusal($one, "red\nblue") !== '', 'one value only');
+	pg_assert_same('', pg_rec_edit_option_refusal($many, "a\n7"), 'a numeric option value');
+	pg_assert_same('', pg_rec_edit_option_refusal($many, "gone"), 'a stored box the list has lost');
+	pg_assert_true(pg_rec_edit_option_refusal($many, "a\nb") !== '', 'a box the field does not have');
+}
+
+// The options go out as a list, so codes of digits keep the form's order.
+function test_record_edit_options_out()
+{
+	pg_assert_same(array(array('value' => '20', 'label' => 'B'), array('value' => '10', 'label' => 'A')), pg_rec_edit_options_out(array('20' => 'B', '10' => 'A')));
+	pg_assert_same(array(), pg_rec_edit_options_out(null));
+}
+
+// The writer takes a field of rows as a list, and a choice's values are checked against its options before it writes.
+function test_record_edit_save_writes_rows()
+{
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/record_edit.php');
+	$liveform = substr($source, strpos($source, 'function pg_rec_edit_liveform('));
+	$liveform = substr($liveform, 0, strpos($liveform, "\n}\n"));
+	pg_assert_true(strpos($liveform, 'pg_rec_edit_value_rows(') !== false, 'the liveform holds a field of rows as a list');
+
+	$check = substr($source, strpos($source, 'function pg_rec_edit_check('));
+	$check = substr($check, 0, strpos($check, "\n}\n"));
+	pg_assert_true(strpos($check, 'pg_rec_edit_option_refusal(') > strpos($check, 'pg_submitted_form_check_field('), 'options checked after the edit screen\'s checks');
 }
 
 // The foot bar names the item by its Title, else by its code.
@@ -190,7 +250,7 @@ function test_record_edit_panel_actions()
 {
 	$actions = pg_panel_actions();
 
-	foreach (array('record_edit_read' => false, 'record_edit_save' => true) as $name => $write) {
+	foreach (array('record_edit_read' => false, 'record_edit_save' => true, 'record_edit_warnings' => false) as $name => $write) {
 		pg_assert_true(isset($actions[$name]), $name . ' is listed');
 		pg_assert_same('record_edit.php', $actions[$name]['file']);
 		pg_assert_true(!empty($actions[$name]['any_role']) && empty($actions[$name]['exempt']), $name . ' asks for the session only');
@@ -208,9 +268,15 @@ function test_record_edit_fields_out()
 	));
 
 	pg_assert_same(array(
-		array('id' => 5, 'name' => 'cover', 'label' => 'Cover', 'control' => 'picture', 'required' => true, 'rss' => 'media', 'value' => '12', 'file_name' => 'a.jpg', 'multiline' => false),
-		array('id' => 6, 'name' => 'note', 'label' => 'Note', 'control' => 'text', 'required' => false, 'rss' => '', 'value' => 'x', 'file_name' => '', 'multiline' => false),
+		array('id' => 5, 'name' => 'cover', 'label' => 'Cover', 'control' => 'picture', 'required' => true, 'rss' => 'media', 'value' => '12', 'file_name' => 'a.jpg', 'multiline' => false, 'separator' => '', 'options' => array()),
+		array('id' => 6, 'name' => 'note', 'label' => 'Note', 'control' => 'text', 'required' => false, 'rss' => '', 'value' => 'x', 'file_name' => '', 'multiline' => false, 'separator' => '', 'options' => array()),
 	), $out);
+
+	$out = pg_rec_edit_fields_out(array(
+		7 => array('id' => '7', 'name' => 'tags', 'label' => 'Tags', 'type' => 'check box', 'control' => 'check', 'required' => '0', 'rss_field' => '', 'value' => "a\nb", 'file_name' => '', 'separator' => "\n", 'options' => array('a' => 'A', 'b' => 'B')),
+	));
+	pg_assert_same("\n", $out[0]['separator']);
+	pg_assert_same(array(array('value' => 'a', 'label' => 'A'), array('value' => 'b', 'label' => 'B')), $out[0]['options']);
 }
 
 // A plain text area is named as more than one line, so the Preview keeps its line breaks when it is typed in.
@@ -258,6 +324,8 @@ function test_record_edit_value_refusal()
 	pg_assert_same('', pg_rec_edit_value_refusal($free, ''), 'not required, no length');
 	pg_assert_true(pg_rec_edit_value_refusal($free, str_repeat('a', PG_REC_EDIT_MAX_LENGTH + 1)) !== '', 'over the ceiling');
 	pg_assert_true(pg_rec_edit_value_refusal($rich, str_repeat('a', PG_REC_EDIT_MAX_LENGTH + 1)) !== '', 'formatted text over the ceiling');
+	pg_assert_true(pg_rec_edit_value_refusal(array('label' => 'Slug', 'control' => 'address', 'required' => '0', 'maxlength' => '3'), 'abcd') !== '', 'an address keeps its field\'s length');
+	pg_assert_true(pg_rec_edit_value_refusal(array('label' => 'Tags', 'control' => 'check', 'required' => '1'), "\n") !== '', 'a required box list with none ticked');
 }
 
 // Two saves of one item run one after the other, so a field checked against its base is not written over meanwhile.
@@ -358,4 +426,102 @@ function test_record_edit_picture_file_ok()
 	pg_assert_contains('SELECT name, folder, attachment, design FROM files', $body);
 	pg_assert_contains('pg_file_chat_conversations(', $body);
 	pg_assert_contains('pg_rec_edit_picture_file_ok(', $body);
+}
+
+// The read says whether the record is complete, so the foot bar shows the "Draft" pill and "Publish" only for one that is not.
+function test_record_edit_record_out_says_complete()
+{
+	$base = array('id' => '7', 'page_id' => '31', 'reference_code' => 'ABC', 'address_name' => 'blue', 'form_name' => 'Coffees');
+
+	pg_assert_same(false, pg_rec_edit_record_out($base + array('complete' => '0'), array())['complete']);
+	pg_assert_same(true, pg_rec_edit_record_out($base + array('complete' => '1'), array())['complete']);
+	pg_assert_same(false, pg_rec_edit_record_out($base, array())['complete'], 'no column read as not complete');
+}
+
+// Publish is a write of every role past the session check; the handler admits by the record's rule and answers 200 once published.
+function test_record_edit_publish_action()
+{
+	$actions = pg_panel_actions();
+
+	pg_assert_true(isset($actions['record_edit_publish']), 'record_edit_publish is listed');
+	pg_assert_same('record_edit.php', $actions['record_edit_publish']['file']);
+	pg_assert_true(!empty($actions['record_edit_publish']['any_role']) && empty($actions['record_edit_publish']['exempt']), 'it asks for the session only');
+	pg_assert_true($actions['record_edit_publish']['token'], 'it checks the token');
+	pg_assert_true($actions['record_edit_publish']['write'], 'it is a write');
+
+	if (!defined('PG_PANEL_ACTIONS')) {
+		define('PG_PANEL_ACTIONS', true);
+	}
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/panel/record_edit.php');
+	pg_assert_same(200, pg_panel_record_edit_http('published'));
+
+	// A record written or published in place changes what a visitor sees: the page cache is dirtied.
+	foreach (array('record_edit_save', 'record_edit_publish') as $name) {
+		pg_assert_true(pg_page_cache_panel_dirties($name, $actions[$name]), $name . ' dirties the page cache');
+	}
+
+	pg_assert_false(pg_page_cache_panel_dirties('record_edit_read', $actions['record_edit_read']), 'the read does not');
+}
+
+// Publish runs under the item's lock, checks rights and approval first, then completes the record by the list's own rule with the designer as the source.
+function test_record_edit_publish_order()
+{
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/record_edit.php');
+	$publish = substr($source, strpos($source, 'function pg_rec_edit_publish('));
+	$publish = substr($publish, 0, strpos($publish, "\n}\n"));
+
+	pg_assert_true(strpos($publish, 'GET_LOCK') < strpos($publish, 'pg_rec_edit_publish_locked(') && strpos($publish, 'pg_rec_edit_publish_locked(') < strpos($publish, 'RELEASE_LOCK'), 'publish runs under the item lock');
+
+	$locked = substr($source, strpos($source, 'function pg_rec_edit_publish_locked('));
+	$locked = substr($locked, 0, strpos($locked, "\n}\n"));
+	$order = array('pg_rec_edit_rights(', "['may']", "['waits']", "['complete']", "pg_submitted_form_complete(\$record, (int) \$user['id'], 'designer')", 'log_activity(', 'pg_tr_records_saved(');
+	$last = -1;
+
+	foreach ($order as $call) {
+		$at = strpos($locked, $call);
+		pg_assert_true(($at !== false) && ($at > $last), 'publish calls ' . $call . ' in its place');
+		$last = (int) $at;
+	}
+
+	pg_assert_false(strpos($locked, 'UPDATE forms') !== false, 'publish writes the status only through pg_submitted_form_complete()');
+}
+
+// The warnings check reads the record with its unsaved values: a sent value
+// replaces a field's stored one, a field the record does not edit in place
+// is not taken.
+function test_record_edit_draft_fields()
+{
+	$fields = array(
+		3 => array('id' => 3, 'rss_field' => 'title', 'control' => 'text', 'value' => 'Old'),
+		4 => array('id' => 4, 'rss_field' => 'description', 'control' => 'rich', 'value' => '<p>Old &amp; gone</p>'),
+	);
+
+	$draft = pg_rec_edit_draft_fields($fields, array(3 => array('value' => 'New', 'base' => 'Old'), 9 => array('value' => 'x', 'base' => '')));
+
+	pg_assert_same('New', $draft[3]['value']);
+	pg_assert_same('<p>Old &amp; gone</p>', $draft[4]['value']);
+	pg_assert_same(array(3, 4), array_keys($draft), 'an unknown field is not added');
+	pg_assert_same('Old', $fields[3]['value'], 'the stored fields stay');
+}
+
+// The text a record gives its head for an RSS role: the first such field, as plain text; null when the form has none.
+function test_record_edit_rss_text()
+{
+	$fields = array(
+		array('rss_field' => '', 'control' => 'text', 'value' => 'Body'),
+		array('rss_field' => 'description', 'control' => 'rich', 'value' => '<p>Fresh &amp; <b>roasted</b></p> '),
+	);
+
+	pg_assert_same('Fresh & roasted', pg_rec_edit_rss_text($fields, 'description'));
+	pg_assert_same(null, pg_rec_edit_rss_text($fields, 'title'));
+	pg_assert_same('', pg_rec_edit_rss_text(array(array('rss_field' => 'description', 'control' => 'text', 'value' => ' ')), 'description'));
+}
+
+// The warnings check writes nothing, so it leaves the page cache alone.
+function test_record_edit_warnings_action()
+{
+	$actions = pg_panel_actions();
+
+	pg_assert_false(pg_page_cache_panel_dirties('record_edit_warnings', $actions['record_edit_warnings']), 'the check does not dirty the cache');
 }

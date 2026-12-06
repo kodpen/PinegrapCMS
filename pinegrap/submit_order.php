@@ -834,6 +834,11 @@ function submit_order($type) {
     // after an order discount (pg_order_charged_tax()).
     $charged_lines = array();
 
+    // The smallest unit of the order's currency: whole units of a market's
+    // currency without decimals, so every amount of the total is one the
+    // payment services charge as it is (pg_order_money_step()).
+    $money_step = pg_order_money_step((int) ($_SESSION['ecommerce']['order_id'] ?? 0));
+
     // loop through all nonrecurring products in order to get totals for order
     foreach ($nonrecurring_products as $product) {
 
@@ -877,7 +882,7 @@ function submit_order($type) {
     // (pg_order_charged_tax(); never below zero). A discount is only above
     // zero when the subtotal is.
     if ($discount && ($subtotal > 0)) {
-        $tax = pg_order_charged_tax($charged_lines, $discount);
+        $tax = pg_order_charged_tax($charged_lines, $discount, $money_step);
     }
     
     // get shipping total for all ship tos
@@ -898,7 +903,7 @@ function submit_order($type) {
     $shipping_less_from = 0;
 
     if (($shipping > 0) && pg_order_charges_settle_rates()) {
-        $settled = pg_order_charges_reachable($charged_lines, $discount, array('shipping' => $shipping));
+        $settled = pg_order_charges_reachable($charged_lines, $discount, array('shipping' => $shipping), $money_step);
 
         if ($settled['shipping'] < $shipping) {
             $shipping_less_row = db_item(
@@ -925,7 +930,7 @@ function submit_order($type) {
     // (pg_gift_card_applied_discount()).
     if ($total > 0) {
         $gift_card_discount = pg_gift_card_applied_discount($total, pg_gift_card_lines_part($charged_lines, $discount),
-            $credit_balance, $gift_card_balance - $credit_balance)['discount'];
+            $credit_balance, $gift_card_balance - $credit_balance, $money_step)['discount'];
     }
     
     // update the total to include the gift card discount
@@ -950,12 +955,12 @@ function submit_order($type) {
             (ECOMMERCE_SURCHARGE_PERCENTAGE > 0)
             && ($liveform->get_field_value('payment_method') == 'Credit/Debit Card')
         ) {
-            $surcharge = pg_percent_of($total, ECOMMERCE_SURCHARGE_PERCENTAGE);
+            $surcharge = pg_round_to_step(pg_percent_of($total, ECOMMERCE_SURCHARGE_PERCENTAGE), $money_step);
 
             // Like the shipping, a minor unit lower where it would leave a
             // rate's total no amount reaches (pg_order_charges_reachable()).
             if (pg_order_charges_settle_rates()) {
-                $surcharge = pg_order_charges_reachable($charged_lines, $discount, array('shipping' => $shipping, 'surcharge' => (int) $surcharge))['surcharge'];
+                $surcharge = pg_order_charges_reachable($charged_lines, $discount, array('shipping' => $shipping, 'surcharge' => (int) $surcharge), $money_step)['surcharge'];
             }
 
             $total = $total + $surcharge;
@@ -1395,8 +1400,11 @@ function submit_order($type) {
         $liveform->mark_error('', pg_gift_card_line_quantity_error());
     }
     
-    // check inventory for order items in order to make sure they are still all in stock
-    check_inventory($liveform);
+    // check inventory for order items in order to make sure they are still all in stock;
+    // a payment's return leaves other checkouts' stock holds out: the payment
+    // may already be taken, and a return that outlived its own hold completes
+    // as before (includes/fn/stock_holds.php)
+    check_inventory($liveform, !pg_payment_is_return_mode($_GET['mode'] ?? ''));
     
     // check reservations for calendar events in order to make sure they are still valid and available
     check_reservations($liveform);
@@ -1538,7 +1546,7 @@ function submit_order($type) {
     }
 
     // A signed-in customer's contact groups may set a minimum order value
-    // (includes/fn/minimum_order.php): the goods in base-currency minor units.
+    // (includes/fn/minimum_order.php): the goods in the cart's minor units.
     // A payment's return is not refused here: the cart was checked when it
     // was sent to the payment and the payment may already be taken.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/minimum_order.php');
@@ -1557,28 +1565,6 @@ function submit_order($type) {
         eval(prepare_for_eval($pre_save_hook_code));
     }
 
-    // A cash-on-delivery order is placed only with the code texted to its
-    // billing phone number (the SMS Messages card's cod_code event). Checked
-    // last, once nothing else stops the order, so a right code is not used
-    // up by a submit that comes back for another reason; a code sent to
-    // another number than the order's reads as expired.
-    $sms_code_posted = (isset($_POST['sms_code']) && is_string($_POST['sms_code'])) ? $_POST['sms_code'] : '';
-    $liveform->assign_field_value('sms_code', '');
-
-    if (
-        !pg_payment_is_return_mode($_GET['mode'] ?? '')
-        && (($nonrecurring_transaction == TRUE) || ($recurring_transaction == TRUE))
-        && ($liveform->check_form_errors() == FALSE)
-        && ($liveform->check_form_notices() == FALSE)
-        && pg_sms_cod_applies($liveform->get_field_value('payment_method'), $erp_on_account_requested, pg_sms_code_on('cod'))
-    ) {
-        $sms_code_refusal = pg_sms_code_verify('cod', 'order:' . (int) ($_SESSION['ecommerce']['order_id'] ?? 0), (string) $billing_phone_number, $sms_code_posted);
-
-        if ($sms_code_refusal !== '') {
-            $liveform->mark_error(($sms_code_refusal === 'number') ? 'billing_phone_number' : 'sms_code', pg_sms_code_sentence($sms_code_refusal));
-        }
-    }
-    
     // The offers the order uses are asked again before the payment: the cart
     // worked their discount out earlier, and an offer may have ended or
     // reached its usage limit since. The limited ones stay locked until the
@@ -1595,6 +1581,31 @@ function submit_order($type) {
         }
     }
 
+    // A cash-on-delivery order is placed only with the code texted to its
+    // billing phone number (the SMS Messages card's cod_code event). Checked
+    // last, once nothing else stops the order, so a right code is not used
+    // up by a submit that comes back for another reason (the stock hold
+    // below gives it back); a code sent to another number than the order's
+    // reads as expired.
+    $sms_code_posted = (isset($_POST['sms_code']) && is_string($_POST['sms_code'])) ? $_POST['sms_code'] : '';
+    $liveform->assign_field_value('sms_code', '');
+    $sms_code_kept = $_SESSION['software']['sms_code']['cod'] ?? null;
+    $sms_code_refusal = null;
+
+    if (
+        !pg_payment_is_return_mode($_GET['mode'] ?? '')
+        && (($nonrecurring_transaction == TRUE) || ($recurring_transaction == TRUE))
+        && ($liveform->check_form_errors() == FALSE)
+        && ($liveform->check_form_notices() == FALSE)
+        && pg_sms_cod_applies($liveform->get_field_value('payment_method'), $erp_on_account_requested, pg_sms_code_on('cod'))
+    ) {
+        $sms_code_refusal = pg_sms_code_verify('cod', 'order:' . (int) ($_SESSION['ecommerce']['order_id'] ?? 0), (string) $billing_phone_number, $sms_code_posted);
+
+        if ($sms_code_refusal !== '') {
+            $liveform->mark_error(($sms_code_refusal === 'number') ? 'billing_phone_number' : 'sms_code', pg_sms_code_sentence($sms_code_refusal));
+        }
+    }
+    
     // if an error or notice exists, then send user back to previous screen
     if (($liveform->check_form_errors() == TRUE) || ($liveform->check_form_notices() == TRUE)) {
         // A hold left by an earlier submit (the visitor came back from the
@@ -1626,6 +1637,12 @@ function submit_order($type) {
 
         if (!$stock_hold['placed']) {
             check_inventory($liveform);
+
+            // The order was not placed: a right code it used stays good for
+            // the submit after this one.
+            if ($sms_code_refusal === '') {
+                $_SESSION['software']['sms_code']['cod'] = $sms_code_kept;
+            }
 
             if ($liveform->check_form_notices() == FALSE) {
                 $liveform->add_notice(lang('We\'re sorry, the availability of an item in your order could not be confirmed. Please review your order and submit it again.'));
@@ -1930,7 +1947,7 @@ function submit_order($type) {
             // completing the order without a charge. A redirect driver's method is paid by its
             // driver below.
             default:
-                if (isset(pg_payment_driver_methods(true)[$liveform->get_field_value('payment_method')])) {
+                if (isset(pg_payment_checkout_driver_keys()[$liveform->get_field_value('payment_method')])) {
                     break;
                 }
 

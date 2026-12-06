@@ -97,7 +97,7 @@ foreach ($page['entries'] as $entry) {
         if (($type === 'receipt') && ((int) $row['object_id'] > 0)) {
             $link = erp_receipt_link_html((int) $row['object_id'], $label, 'pg-link-body-emphasis');
         } else {
-            $link = (isset($types[$type]) && ((int) $row['object_id'] > 0))
+            $link = (isset($types[$type]) && ($types[$type][1] !== '') && ((int) $row['object_id'] > 0))
                 ? '<a class="pg-link-body-emphasis" href="' . h($types[$type][1] . (int) $row['object_id']) . '">' . h($label) . '</a>'
                 : h($label);
         }

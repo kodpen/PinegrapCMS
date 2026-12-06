@@ -396,8 +396,6 @@ $engine_buttons = ($engine_capability['ok'] && ($engine_running === null));
 
 $engine_tools = ($engine_running === null);
 
-$engine_repairable = array('myisam', 'aria', 'mrg_myisam', 'isam');
-
 // The catalog keeps engine names in lower case; printed the way the server
 // itself writes them.
 $engine_name = function ($engine) {
@@ -411,7 +409,10 @@ $engine_name = function ($engine) {
 $engine_button = function ($action, $table, $label, $icon, $class, $confirm, $enabled, $title = '') {
     // A row button is one of many with the same label: the table name,
     // hidden from view, tells a screen reader which table it acts on.
-    return '<button type="button" class="btn btn-sm ' . $class . ' pg-engine-action text-nowrap" data-action="' . h($action) . '" data-table="' . h($table) . '" data-confirm="' . h($confirm) . '"'
+    // A toolbar button passes look A's pg-button recipe; a row button the
+    // small Bootstrap one.
+    $class = (strpos($class, 'pg-button') === 0) ? $class : ('btn btn-sm ' . $class);
+    return '<button type="button" class="' . $class . ' pg-engine-action text-nowrap" data-action="' . h($action) . '" data-table="' . h($table) . '" data-confirm="' . h($confirm) . '"'
         . (($title !== '') ? ' title="' . h($title) . '"' : '')
         . ($enabled ? '' : ' disabled') . '><i class="bi ' . $icon . ' me-1" aria-hidden="true"></i>' . h($label)
         . (($table !== '') ? '<span class="visually-hidden"> ' . h($table) . '</span>' : '') . '</button>';
@@ -500,11 +501,13 @@ if (count($engine_findings) == 0) {
 
             $finding_actions = $engine_optimize_button($finding['table'], $engine_tools);
 
-        } elseif (($finding['kind'] === 'health') && isset($engine_catalog[$finding['table']])) {
+        } elseif (in_array($finding['kind'], array('health', 'unreadable'), true) && isset($engine_catalog[$finding['table']])) {
 
+            // An unreadable table is checked too: CHECK TABLE says why the
+            // server cannot open it. One marked as crashed is repaired.
             $finding_actions = $engine_button('check', $finding['table'], lang('Check'), 'bi-clipboard-check', 'btn-outline theme-secondary', $engine_confirm_check, $engine_tools);
 
-            if (in_array($engine_catalog[$finding['table']]['engine'], $engine_repairable, true)) {
+            if (pg_db_table_repairable($engine_catalog[$finding['table']])) {
                 $finding_actions .= ' ' . $engine_button('repair', $finding['table'], lang('Repair'), 'bi-wrench-adjustable', 'btn-outline theme-warning', $engine_confirm_repair, $engine_tools);
             }
         }
@@ -513,7 +516,7 @@ if (count($engine_findings) == 0) {
                         <li class="list-group-item d-flex gap-3 align-items-start">
                             <i class="bi ' . $findings_icons[$finding['level']] . ' mt-1" aria-hidden="true"></i>
                             <div class="flex-grow-1">' . h($finding['text']) . '</div>' . (($finding_actions !== '') ? '
-                            <div class="d-flex gap-1 flex-shrink-0">' . $finding_actions . '</div>' : '') . '
+                            <div class="d-flex flex-wrap justify-content-end gap-1">' . $finding_actions . '</div>' : '') . '
                         </li>';
     }
 
@@ -602,7 +605,15 @@ if (($visitor_settings === false) || ($visitor_catalog === null)) {
     // table that is not split yet is split by the same copy as the move.
     $visitor_layout = pg_visitor_partition_read('visitors');
     $visitor_split_support = pg_visitor_partition_support();
-    $visitor_move_kind = pg_visitor_move_kind($visitor_catalog['engine'], $visitor_layout['state'], $visitor_split_support['ok']);
+    // A table split into months whose pmax is too full to open the coming
+    // months in place gets them back by the same copy, started by the
+    // general job only. Read from the last look at the months, so the page
+    // counts nothing; a copy under way for it counts as well.
+    $visitor_partition_last = pg_visitor_partition_last();
+    $visitor_overflow = ($visitor_layout['state'] === 'monthly')
+        && ((($visitor_partition_last['state'] === 'waiting') && ($visitor_partition_last['reason'] === 'overflow'))
+            || ($visitor_moving && ($visitor_move['kind'] === 'split')));
+    $visitor_move_kind = pg_visitor_move_kind($visitor_catalog['engine'], $visitor_layout['state'], $visitor_split_support['ok'], $visitor_overflow);
 
     if ($visitor_catalog['engine'] === 'myisam') {
 
@@ -629,6 +640,24 @@ if (($visitor_settings === false) || ($visitor_catalog === null)) {
             'string' => 'The old table is kept as {var:1}; once you have looked at it, it can be dropped.',
             'vars' => array(PG_VISITOR_MOVE_OLD),
         ));
+
+    } elseif (($visitor_move_kind === 'split') && $visitor_overflow) {
+
+        // The Monthly partitions line says why; this says where the copy
+        // stands. No button: the general job starts and carries it.
+        if ($visitor_moving) {
+            $visitor_move_text = lang(array(
+                'string' => 'The general job is copying this table into one with all its months, a few thousand records at a time while the site keeps running: {var:1} of about {var:2} records copied so far. At the end the copy takes the place of the old table in a moment, and the old table is removed.',
+                'vars' => array(pg_format_number($visitor_move['copied'], 0), pg_format_number($visitor_catalog['rows'], 0)),
+            ));
+        } elseif (($visitor_move['state'] === 'failed') && ($visitor_move['kind'] === 'split')) {
+            $visitor_move_level = 'warning';
+            $visitor_move_text = pg_visitor_move_result_text($visitor_move) . ' ' . ($visitor_move['blind_failed']
+                ? lang('The free disk space of the database server cannot be read from here, so the general job does not start it on its own again.')
+                : lang('The general job tries again in a week.'));
+        } elseif (($visitor_move['kind'] === 'split') && !in_array($visitor_move['reason'], array('', 'backlog', 'blind_failed'), true)) {
+            $visitor_move_text = pg_visitor_move_reason_text($visitor_move);
+        }
 
     } elseif ($visitor_move_kind === 'split') {
 
@@ -877,7 +906,7 @@ if (($visitor_settings === false) || ($visitor_catalog === null)) {
                         ' . $engine_button('visitor_move', 'visitors', lang('Move to InnoDB now'), 'bi-database-gear', 'btn-outline theme-warning', lang(array(
                             'string' => 'Move the visitors table to InnoDB now? A copy is built next to it a few thousand records at a time while the site keeps running, so the database server needs about {var:1} of free disk until the old table is removed. The general job carries the move on.',
                             'vars' => array(pg_innodb_size_label(pg_visitor_move_disk_needed($visitor_catalog))),
-                        )), ($engine_tools && $engine_capability['ok'])) : '') . ((($visitor_move_kind === 'split') && !$visitor_moving) ? '
+                        )), ($engine_tools && $engine_capability['ok'])) : '') . ((($visitor_move_kind === 'split') && !$visitor_overflow && !$visitor_moving) ? '
                         ' . $engine_button('visitor_move', 'visitors', lang('Split into months now'), 'bi-calendar3', 'btn-outline theme-secondary', lang(array(
                             'string' => 'Split the visitors table into one partition per month now? A copy is built next to it a few thousand records at a time while the site keeps running, so the database server needs about {var:1} of free disk until the old table is removed. The general job carries the split on.',
                             'vars' => array(pg_innodb_size_label(pg_visitor_move_disk_needed($visitor_catalog))),
@@ -1053,7 +1082,7 @@ if (count($engine_health['issues']) == 0) {
 
             $health_actions = $engine_button('check', $health_table, lang('Check'), 'bi-clipboard-check', 'btn-outline theme-secondary', $engine_confirm_check, $engine_tools);
 
-            if (in_array($health_engine, $engine_repairable, true)) {
+            if (pg_db_table_repairable($engine_catalog[$health_table])) {
                 $health_actions .= ' ' . $engine_button('repair', $health_table, lang('Repair'), 'bi-wrench-adjustable', 'btn-outline theme-warning', $engine_confirm_repair, $engine_tools);
             }
         }
@@ -1223,12 +1252,14 @@ echo '
             ' . $liveform->output_errors() . '
             ' . $liveform->output_notices() . '
 
-            <nav id="button_bar" class="pg-toolbar navigation" aria-label="' . h(lang('Button Bar')) . '">
-                ' . $engine_button('check_all', '', lang('Check all tables'), 'bi-clipboard-check', 'btn-text theme-secondary', lang('Check all tables now? Every table is read in full and a broken MyISAM table is repaired; on a large database that takes minutes. Take a backup first.'), $engine_tools) . '
-                <a class="btn btn-sm btn-text theme-secondary" href="backups.php"><i class="bi bi-archive me-1" aria-hidden="true"></i>' . h(lang('Backup Manager')) . '</a>
-                <a class="btn btn-sm btn-text theme-secondary" href="welcome.php"><i class="bi bi-heart-pulse me-1" aria-hidden="true"></i>' . h(lang('System Status')) . '</a>' . ((((int) $user['role'] === 0) && !pg_hosted()) ? '
-                <a class="btn btn-sm btn-text theme-secondary" href="software_repair.php#rerun"><i class="bi bi-arrow-counterclockwise me-1" aria-hidden="true"></i>' . h(lang('Run upgrade steps again')) . '</a>' : '') . '
-            </nav>
+            ' . pg_screen_toolbar(array(
+                'secondary' => array(
+                    $engine_button('check_all', '', lang('Check all tables'), 'bi-clipboard-check', 'pg-button pg-button-ghost', lang('Check all tables now? Every table is read in full and a broken MyISAM table is repaired; on a large database that takes minutes. Take a backup first.'), $engine_tools),
+                    '<a class="pg-button pg-button-ghost" href="backups.php"><i class="bi bi-archive" aria-hidden="true"></i>' . h(lang('Backup Manager')) . '</a>',
+                    '<a class="pg-button pg-button-ghost" href="welcome.php"><i class="bi bi-heart-pulse" aria-hidden="true"></i>' . h(lang('System Status')) . '</a>',
+                    ((((int) $user['role'] === 0) && !pg_hosted()) ? '<a class="pg-button pg-button-ghost" href="software_repair.php#rerun"><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>' . h(lang('Run upgrade steps again')) . '</a>' : ''),
+                ),
+            ), array('class' => 'navigation')) . '
 
             ' . $engine_alerts . '
 

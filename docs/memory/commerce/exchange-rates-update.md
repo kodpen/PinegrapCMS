@@ -6,7 +6,8 @@ module: currency_rates
 
 ## What does a run write?
 
-- `update_exchange_rates.php` fetches every store currency plus `ERP_FX_CURRENCIES` (`pg_currency_rates_fetch()`), overwrites `currencies.exchange_rate` and stores today's `currency_rates` row per fetched code (`erp/erp-money-and-currency.md`).
+- `update_exchange_rates.php` fetches every store currency plus `ERP_FX_CURRENCIES` (`pg_currency_rates_fetch()`), overwrites `currencies.exchange_rate` and stores one `currency_rates` row per fetched code (`erp/erp-money-and-currency.md`).
+- The row's day is the day the feed published the rate: Frankfurter's `date` (the ECB reference day), through `pg_currency_rate_feed_day()`, never after today; HexaRate gives no day, so today. Until #13185 every row was dated the day of the run, so a morning or weekend run wrote the day before's rate as today's and each document took the previous business day's rate (`tests/currency_rates_feed_day_test.php`).
 - A changed store rate notes the supplier feeds priced in that currency for a reprice by the job (`pg_supplier_feed_rates_note()`, `supplier-feed-several.md`).
 - Callers: the Update Exchange Rates button on the Currencies screen (signed-in, token-checked) and the `update_exchange_rates` scheduled job (`pg_cron_is_background_run()`, user id 0).
 

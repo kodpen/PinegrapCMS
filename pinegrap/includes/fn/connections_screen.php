@@ -129,8 +129,13 @@ function pg_connections_screen_state($row, $facts)
             break;
 
         case 'marketplace':
-            $list = 'marketplaces';
-            break;
+            $active = $fact('marketplaces', $state['key']);
+
+            if ($active === null) {
+                return 'not_connected';
+            }
+
+            return $active ? 'connected' : 'off';
 
         case 'model':
             $list = 'models';
@@ -149,6 +154,26 @@ function pg_connections_screen_state($row, $facts)
     }
 
     return $fact($list, $state['key']) ? 'connected' : 'not_connected';
+}
+
+/**
+ * The marketplaces the site holds an account of: provider => true while
+ * one of its accounts is active, false while every one is paused or
+ * stopped on an error (the sync reads only active accounts). Pure.
+ *
+ * @param array $accounts mp_accounts() rows (provider, status)
+ * @return array provider => bool
+ */
+function pg_connections_screen_marketplace_facts($accounts)
+{
+    $found = array();
+
+    foreach ((array) $accounts as $account) {
+        $provider = (string) $account['provider'];
+        $found[$provider] = !empty($found[$provider]) || ((string) $account['status'] === 'active');
+    }
+
+    return $found;
 }
 
 /**
@@ -384,9 +409,10 @@ function pg_connections_screen_order($rows, $groups)
 }
 
 /**
- * A text as the search compares it: lower case, Turkish letters folded to
- * their plain Latin ones, so "parasut" finds Paraşüt and "iys" finds İYS.
- * Pure.
+ * A text as the search compares it: lower case, letters with an accent
+ * folded to their plain Latin ones, so "parasut" finds Paraşüt, "iys"
+ * finds İYS and "marktplatze" finds Marktplätze. A combining mark typed
+ * after its base letter is dropped as well. Pure.
  *
  * @param string $text
  * @return string
@@ -395,11 +421,22 @@ function pg_connections_screen_fold($text)
 {
     $text = str_replace(array('İ', 'I'), 'i', (string) $text);
     $text = mb_strtolower($text, 'UTF-8');
-
-    return strtr($text, array(
-        'ç' => 'c', 'ğ' => 'g', 'ı' => 'i', 'ö' => 'o', 'ş' => 's', 'ü' => 'u',
-        'â' => 'a', 'î' => 'i', 'û' => 'u', 'é' => 'e',
+    $text = strtr($text, array(
+        'à' => 'a', 'á' => 'a', 'â' => 'a', 'ã' => 'a', 'ä' => 'a', 'å' => 'a', 'ā' => 'a', 'ă' => 'a', 'ą' => 'a',
+        'æ' => 'ae', 'ç' => 'c', 'ć' => 'c', 'č' => 'c', 'ď' => 'd', 'đ' => 'd',
+        'è' => 'e', 'é' => 'e', 'ê' => 'e', 'ë' => 'e', 'ē' => 'e', 'ė' => 'e', 'ę' => 'e', 'ě' => 'e',
+        'ğ' => 'g', 'ì' => 'i', 'í' => 'i', 'î' => 'i', 'ï' => 'i', 'ī' => 'i', 'į' => 'i', 'ı' => 'i',
+        'ł' => 'l', 'ñ' => 'n', 'ń' => 'n', 'ň' => 'n',
+        'ò' => 'o', 'ó' => 'o', 'ô' => 'o', 'õ' => 'o', 'ö' => 'o', 'ø' => 'o', 'ō' => 'o', 'ő' => 'o', 'œ' => 'oe',
+        'ř' => 'r', 'ś' => 's', 'š' => 's', 'ş' => 's', 'ș' => 's', 'ß' => 'ss', 'ť' => 't', 'ț' => 't',
+        'ù' => 'u', 'ú' => 'u', 'û' => 'u', 'ü' => 'u', 'ū' => 'u', 'ů' => 'u', 'ű' => 'u', 'ų' => 'u',
+        'ý' => 'y', 'ÿ' => 'y', 'ź' => 'z', 'ż' => 'z', 'ž' => 'z',
     ));
+
+    // A combining mark (U+0300 to U+036F) left by a decomposed letter.
+    $stripped = preg_replace('/[\x{0300}-\x{036F}]+/u', '', $text);
+
+    return is_string($stripped) ? $stripped : $text;
 }
 
 /**
@@ -455,6 +492,20 @@ function pg_connections_screen_filter($rows, $filter)
     return array_filter($rows, function ($row) use ($filter) {
         return pg_connections_screen_filter_of($row['state']) === $filter;
     });
+}
+
+/**
+ * Why the list shows no row: no_match while the search finds no service
+ * at all, no_state while it finds some (or nothing is searched) and the
+ * state filter leaves none of them. Pure.
+ *
+ * @param string $query  the search as typed
+ * @param array  $counts pg_connections_screen_counts() of the search's rows
+ * @return string no_match or no_state
+ */
+function pg_connections_screen_empty_cause($query, $counts)
+{
+    return ((trim((string) $query) !== '') && empty($counts['all'])) ? 'no_match' : 'no_state';
 }
 
 /**
@@ -1259,9 +1310,7 @@ function pg_connections_screen_facts()
     if (function_exists('waf_table_has_column') && waf_table_has_column('marketplace_accounts', 'provider')) {
         require_once(PG_FUNCTIONS_DIR . '/includes/api/outbound/connectors/base.php');
 
-        foreach (mp_accounts() as $account) {
-            $facts['marketplaces'][(string) $account['provider']] = true;
-        }
+        $facts['marketplaces'] = pg_connections_screen_marketplace_facts(mp_accounts());
     }
 
     // The e-document drivers live in the ERP module; the gate its files

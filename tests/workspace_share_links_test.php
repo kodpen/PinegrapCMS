@@ -211,7 +211,7 @@ function test_share_link_routes_redact_the_address_and_dry_run_their_writes()
 		$routes[$route['id']] = $route;
 	}
 
-	pg_assert_same(array('workspace.share_links.create', 'workspace.share_links.list', 'workspace.share_links.revoke'), array_keys($routes));
+	pg_assert_same(array('workspace.share_links.create', 'workspace.share_links.board', 'workspace.share_links.list', 'workspace.share_links.revoke'), array_keys($routes));
 	pg_assert_same(array('url'), $routes['workspace.share_links.create']['idempotency_redact']);
 	pg_assert_true(!empty($routes['workspace.share_links.create']['dry_run']));
 	pg_assert_true(!empty($routes['workspace.share_links.revoke']['dry_run']));

@@ -999,6 +999,10 @@ function test_ws_flow_kinds_not_offered()
 	preg_match('/^    var PALETTE = \[.*?\];$/ms', $source, $palette);
 	pg_assert_true(!empty($palette), 'the palette is declared');
 
+	// An assistant's job box is listed behind the server's offer, false
+	// only before the database holds its tables.
+	pg_assert_contains("((item[0] !== 'assist') || !!stepLists().assist)", $source, 'the palette honours the offer');
+
 	foreach (ws_flow_kinds_not_offered() as $kind) {
 		pg_assert_false(strpos($palette[0] ?? '', "['" . $kind . "'") !== false, $kind . ' is not in the palette');
 		pg_assert_true(isset(ws_flow_kinds()[$kind]), $kind . ' is still a kind of box');

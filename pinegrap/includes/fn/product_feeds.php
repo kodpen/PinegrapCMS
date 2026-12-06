@@ -585,6 +585,9 @@ function pg_product_feed_market_for($market_id, $markets, $rates, $base)
         'currency' => $code,
         'rate'     => $rate,
         'rounding' => function_exists('pg_market_rounding_code') ? pg_market_rounding_code($markets[$market_id]['rounding']) : 'none',
+        // The currency's smallest unit in hundredths; a market in the base
+        // currency keeps its prices as typed, as the cart does.
+        'step'     => ($code === $base) ? 1 : pg_currency_minor_step($code),
     );
 }
 
@@ -603,11 +606,12 @@ function pg_product_feed_market_prices($price, $sale_price, $fixed, $market)
         return array('price' => $price, 'sale_price' => ($sale_price === null) ? null : (int) $sale_price);
     }
 
-    $market_price = ($fixed !== null) ? (int) $fixed : pg_market_price_minor($price, $market['rate'], $market['rounding']);
+    $step = (int) ($market['step'] ?? 1);
+    $market_price = ($fixed !== null) ? pg_round_to_step((int) $fixed, $step) : pg_market_price_minor($price, $market['rate'], $market['rounding'], $step);
     $market_sale = null;
 
     if ($sale_price !== null) {
-        $offer = $market_price - (int) round(($price - (int) $sale_price) * (float) $market['rate']);
+        $offer = $market_price - pg_round_to_step((int) round(($price - (int) $sale_price) * (float) $market['rate']), $step);
 
         if (($offer > 0) && ($offer < $market_price)) {
             $market_sale = $offer;

@@ -87,8 +87,8 @@ function test_construction_quotes_pages_and_widgets()
 {
 	$d = _test_cnq_load();
 	pg_assert_same(array('pages', 'widgets'), array_keys($d['part']), 'the part returns pages and widgets');
-	pg_assert_same(array('quote', 'quote_view', 'my_quotes', 'staff_quotes', 'privacy', 'email_quote_new', 'email_quote_received', 'email_reply'), array_keys($d['pages']));
-	pg_assert_same(array('quote_form', 'quote_detail', 'quote_messages', 'my_quotes_list', 'staff_quotes_list', 'email_quote_admin', 'email_quote_client', 'email_comment'), array_keys($d['widgets']));
+	pg_assert_same(array('quote', 'book_online', 'quote_view', 'my_quotes', 'staff_quotes', 'privacy', 'email_quote_new', 'email_quote_received', 'email_reply'), array_keys($d['pages']));
+	pg_assert_same(array('booking_slots', 'quote_form', 'quote_detail', 'quote_messages', 'my_quotes_list', 'staff_quotes_list', 'email_quote_admin', 'email_quote_client', 'email_comment'), array_keys($d['widgets']));
 	pg_assert_same('public', $d['pages']['quote']['folder']);
 	pg_assert_same('public', $d['pages']['privacy']['folder']);
 	pg_assert_same('registration', $d['pages']['quote_view']['folder'], 'a request is read signed in');

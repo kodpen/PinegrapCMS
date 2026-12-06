@@ -29,3 +29,6 @@ module: content_review, content_review_list
 
 ## What is left out?
 - Scores for records; a "not edited for a year" filter (`page.page_timestamp` moves on bulk edits, a style preview and the Recycle Bin, so classic pages have no reliable edit time); the person shown on the page's own screens; a dashboard card; speed as a column (its p75 is worked out outside SQL). Each is a later yes from the owner.
+
+## Which fixes changed the rules?
+- #13562: the next date after Mark reviewed reads the target month's length in UTC; `date()` gave sites west of UTC the month before's (31 January + 3 months was 31 April).

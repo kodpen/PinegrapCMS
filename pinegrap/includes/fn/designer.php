@@ -1416,6 +1416,47 @@ function _sc_unique_name($desired)
 }
 
 /**
+ * Inserts a shared component row, its name made free first
+ * (_sc_unique_name()): the panel's create, which the Page Design Studio's
+ * new widgets and component copies post to, and the component copy a
+ * duplicated converted common region gets
+ * (pg_common_region_duplicate_component()).
+ *
+ * @param array $row      name, tree_json; optional description,
+ *                        system_region_config (null for none), category,
+ *                        content_editable (written only when given: the
+ *                        column needs pg_shared_component_content_ready())
+ * @param int   $user_id  created_by
+ * @return array|null  array('id' => int, 'name' => string), null when the insert failed
+ */
+function pg_shared_component_insert(array $row, $user_id)
+{
+    $name = _sc_unique_name((string) $row['name']);
+    $now = time();
+    $cols = array(
+        'name' => $name,
+        'description' => isset($row['description']) ? (string) $row['description'] : '',
+        'tree_json' => (string) $row['tree_json'],
+        'system_region_config' => isset($row['system_region_config']) ? (string) $row['system_region_config'] : null,
+        'category' => isset($row['category']) ? (string) $row['category'] : '',
+        'created_by' => (int) $user_id,
+        'created_at' => $now,
+        'updated_at' => $now,
+    );
+    if (array_key_exists('content_editable', $row)) {
+        $cols['content_editable'] = $row['content_editable'] ? 1 : 0;
+    }
+    // db_q(): a failed insert answers false instead of ending the request,
+    // so a caller can undo what it wrote before.
+    if (!db_q("INSERT INTO shared_components (" . implode(', ', array_keys($cols)) . ")
+            VALUES (" . implode(', ', array_fill(0, count($cols), '?')) . ")", array_values($cols))) {
+        return null;
+    }
+    $sid = (int) mysqli_insert_id(db::$con);
+    return ($sid > 0) ? array('id' => $sid, 'name' => $name) : null;
+}
+
+/**
  * The HTML of a shared component drawn where a classic <cregion> tag of a
  * converted common region stands. The page's own passes for components,
  * widgets and custom PHP have run by the time the common regions are
@@ -2945,14 +2986,20 @@ function pg_page_edit_url_by_id($page_id)
  * other open tab refuses the delete: its next save would write pages of a
  * design that no longer exists.
  *
+ * A design made from a template also takes the template's components and
+ * system widgets and its folders the delete leaves empty
+ * (includes/fn/design_leftovers.php); a part something else uses stays.
+ *
  * @return array ok, error, binned (pages sent to the bin), home (how many of
  *               them were the home page), folders (folders cleared), name,
- *               recycled (the design itself is in the bin)
+ *               recycled (the design itself is in the bin), components and
+ *               tpl_folders (the template's parts that went with it)
  */
 function pg_designer_delete_design($style_id, $user, $collab_key = '')
 {
     $style_id = (int)$style_id;
-    $out = array('ok' => false, 'error' => '', 'binned' => 0, 'home' => 0, 'folders' => 0, 'name' => '', 'recycled' => false);
+    $out = array('ok' => false, 'error' => '', 'binned' => 0, 'home' => 0, 'folders' => 0, 'name' => '', 'recycled' => false,
+                 'components' => 0, 'tpl_folders' => 0);
 
     $style = $style_id > 0 ? db_item("SELECT style_id, style_name FROM style WHERE style_id = '$style_id' LIMIT 1") : null;
     if (!$style) {
@@ -3000,18 +3047,26 @@ function pg_designer_delete_design($style_id, $user, $collab_key = '')
         // The design goes to the bin with its pages (pg_recycle_style()), so
         // it can come back with them. Its record is written first, naming the
         // pages about to follow it: if it cannot be written, nothing has moved.
+        // A design made from a template takes the template's components and
+        // the folders it leaves empty too (pg_design_leftovers_plan()), read
+        // before anything moves.
+        $parts = array('components' => array(), 'folders' => array());
         if (pg_recycle_style_ready()) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/design_leftovers.php');
+            $plan = pg_design_leftovers_plan(array($style_id));
+            $parts = $plan[$style_id];
             $live_ids = array();
             foreach ($live as $lp) $live_ids[] = (int)$lp['page_id'];
             $audit_before = pg_audit_fetch('style', $style_id);
-            $rs = pg_recycle_style($style_id, $user, $live_ids);
+            $rs = pg_recycle_style($style_id, $user, $live_ids, $parts);
             if ($rs['status'] !== 'binned') {
                 $out['error'] = $rs['message'];
                 return $out;
             }
             pg_audit_record('recycle', 'style', $style_id, $audit_before);
-            $out['recycled'] = true;
-            $out['folders']  = (int)$rs['folders'];
+            $out['recycled']   = true;
+            $out['folders']    = (int)$rs['folders'];
+            $out['components'] = (int)$rs['components'];
         }
 
         foreach ($live as $lp) {
@@ -3023,6 +3078,12 @@ function pg_designer_delete_design($style_id, $user, $collab_key = '')
                 VALUES ('page', '$pid', '" . (int)$lp['page_folder'] . "', UNIX_TIMESTAMP(), '$uid')");
             $out['binned']++;
             if ((string)$lp['page_home'] === 'yes') $out['home']++;
+        }
+
+        // The template's folders, once the pages have left them.
+        if ($out['recycled'] && $parts['folders']) {
+            $tops = pg_design_leftovers_bin_folders($parts['folders'], $user);
+            $out['tpl_folders'] = (count($tops) === count($parts['folders'])) ? (int)$parts['folder_count'] : count($tops);
         }
     }
 
@@ -3070,6 +3131,12 @@ function pg_designer_delete_design_message($dd)
         $message = $dd['binned'] > 0
             ? lang(array('string' => 'The design was deleted; {var:1} page(s) were moved to the Recycle Bin.', 'vars' => $dd['binned']))
             : lang('The style has been deleted.');
+    }
+    if (!empty($dd['tpl_folders'])) {
+        $message .= ' ' . lang(array('string' => 'The {var:1} component(s) and {var:2} folder(s) its template made went with it.',
+                                     'vars'   => array((int)$dd['components'], (int)$dd['tpl_folders'])));
+    } elseif (!empty($dd['components'])) {
+        $message .= ' ' . lang(array('string' => 'The {var:1} component(s) its template made went with it.', 'vars' => (int)$dd['components']));
     }
     if ($dd['home'] > 0) {
         $message .= ' ' . lang('The home page was among them: the site has no home page until another page is marked as home.');
@@ -3562,9 +3629,10 @@ function pg_designer_page_name_error($name, $renamed)
 
 /**
  * Is a page name taken by something other than a page: a file, a short
- * link, a file or folder in the site root, or an address the site answers
- * itself (sitemap.xml, robots.txt)? Each of them is served at that address
- * in place of the page.
+ * link, a file or folder in the site root, or an address router.php answers
+ * itself before the page lookup (pg_page_name_router_reserved(): sitemap.xml,
+ * robots.txt, mcp.php, pages/..., .well-known/...)? Each of them is served at
+ * that address in place of the page.
  *
  * check_name_availability() asks the same for the classic screens, but it
  * reads the site root as '../' from the working directory, which is the
@@ -3587,7 +3655,7 @@ function pg_designer_page_name_taken_elsewhere($name, $page_id = 0)
     if ($lower === '') {
         return false;
     }
-    if ($lower === 'sitemap.xml' || $lower === 'robots.txt') {
+    if (pg_page_name_router_reserved($lower)) {
         return true;
     }
     if ((int)db_value("SELECT COUNT(*) FROM files WHERE name = '" . e($name) . "'") > 0) {
@@ -4242,6 +4310,8 @@ function pg_designer_save_page($style_id, $page, $user, $dry_run = false)
                 $sql_c_extra_vals
                 '$c_on', '" . e($c_label) . "', '$c_allow', '$c_rating')");
         $page_id = (int)mysqli_insert_id(db::$con);
+        // A reused id (MySQL 5.7) starts with no revisions of the page deleted under it.
+        pg_page_revisions_forget($page_id);
         $page_created = true;
         update_tag_cloud_keywords_for_page($page_id, $search, $keywords, 0, '');
         log_activity(lang(array('string' => 'page ({var:1}) was created', 'vars' => array($name))), $_SESSION['sessionusername']);
@@ -8480,10 +8550,11 @@ function pg_design_template_summary($tpl)
     );
 }
 
-// The look and the colour palette a template is made for ('look' and
-// 'palette' in the template file), each checked against the built-in ones.
-// null where the template names none, or one this installation does not
-// have: the pickers then keep their own default.
+// The look and the colour palette a template is made for, each checked
+// against the built-in ones: the first of its 'looks' and 'palettes' lists
+// (pg_design_template_suggestions()), else its single 'look' and
+// 'palette'. null where the template names none, or one this installation
+// does not have: the pickers then keep their own default.
 function pg_design_template_theme($tpl)
 {
     $out = array('look' => null, 'palette' => null);
@@ -8496,7 +8567,119 @@ function pg_design_template_theme($tpl)
         $palettes = pg_design_palettes();
         if ($tpl['palette'] === '' || isset($palettes[$tpl['palette']])) $out['palette'] = $tpl['palette'];
     }
+    $sug = pg_design_template_suggestions($tpl);
+    if (isset($tpl['looks']) && $sug['looks']) $out['look'] = $sug['looks'][0];
+    if (isset($tpl['palettes']) && $sug['palettes']) $out['palette'] = $sug['palettes'][0];
     return $out;
+}
+
+// How many palettes and looks a template may suggest.
+function pg_design_template_suggestion_limits()
+{
+    return array('palettes' => 3, 'looks' => 2);
+}
+
+/**
+ * The palettes and looks a template suggests, in its order: its top-level
+ * 'palettes' (up to three) and 'looks' (up to two), else its single
+ * 'palette' and 'look'. The first of each is worn at Publish; the Theme
+ * pane lists them all first, under "Suggested for this template". A key
+ * this installation does not have, a repeat or a non-string is dropped.
+ *
+ * @param array|null $tpl a template (shipped or made from a design)
+ * @return array array('palettes' => string[], 'looks' => string[])
+ */
+function pg_design_template_suggestions($tpl)
+{
+    $out = array('palettes' => array(), 'looks' => array());
+    if (!is_array($tpl) || !function_exists('pg_design_looks')) return $out;
+    $have   = array('palettes' => pg_design_palettes(), 'looks' => pg_design_looks());
+    $single = array('palettes' => 'palette', 'looks' => 'look');
+    $limits = pg_design_template_suggestion_limits();
+    foreach ($have as $list => $known) {
+        if (isset($tpl[$list]) && is_array($tpl[$list])) {
+            $keys = $tpl[$list];
+        } else {
+            $keys = isset($tpl[$single[$list]]) ? array($tpl[$single[$list]]) : array();
+        }
+        foreach ($keys as $k) {
+            if (count($out[$list]) >= $limits[$list]) break;
+            if (!is_string($k) || $k === '' || !isset($known[$k]) || in_array($k, $out[$list], true)) continue;
+            $out[$list][] = $k;
+        }
+    }
+    return $out;
+}
+
+/**
+ * A template's ready themes for the theme picker, in order: its first
+ * suggested look with each suggested palette, then its second look with
+ * each (pg_design_template_suggestions()). The first pair is the one the
+ * template wears (pg_design_template_theme()), so where the template names
+ * a single look or palette that has no suggestion (the empty key), that
+ * worn value stands in. A template that leaves its look or its palette to
+ * the picker's default, or no template, has none.
+ *
+ * @param array|null $tpl a template (shipped or made from a design)
+ * @return array[] each array('look' => string, 'palette' => string)
+ */
+function pg_design_template_pairs($tpl)
+{
+    $sug   = pg_design_template_suggestions($tpl);
+    $theme = pg_design_template_theme($tpl);
+    $looks    = $sug['looks'];
+    $palettes = $sug['palettes'];
+    if ($theme['look'] !== null && (!$looks || $looks[0] !== $theme['look'])) {
+        $looks = array_values(array_unique(array_merge(array($theme['look']), $looks)));
+    }
+    if ($theme['palette'] !== null && (!$palettes || $palettes[0] !== $theme['palette'])) {
+        $palettes = array_values(array_unique(array_merge(array($theme['palette']), $palettes)));
+    }
+    $pairs = array();
+    if (!$looks || !$palettes) return $pairs;
+    foreach ($looks as $look) {
+        foreach ($palettes as $palette) {
+            $pairs[] = array('look' => (string)$look, 'palette' => (string)$palette);
+        }
+    }
+    return $pairs;
+}
+
+/**
+ * What is wrong with a template's 'palettes' and 'looks' lists, one line
+ * each (the test over the shipped templates expects none): a list that is
+ * not a list, too long, a key that is not a built-in palette or look, or a
+ * key named twice. A template without the lists has nothing wrong.
+ *
+ * @param array $tpl
+ * @return string[]
+ */
+function pg_design_template_suggestions_unknown($tpl)
+{
+    $bad = array();
+    if (!is_array($tpl)) return $bad;
+    $have   = array('palettes' => pg_design_palettes(), 'looks' => pg_design_looks());
+    $limits = pg_design_template_suggestion_limits();
+    foreach ($have as $list => $known) {
+        if (!array_key_exists($list, $tpl)) continue;
+        $keys = $tpl[$list];
+        if (!is_array($keys) || array_values($keys) !== $keys || !$keys) {
+            $bad[] = $list . ': not a list';
+            continue;
+        }
+        if (count($keys) > $limits[$list]) $bad[] = $list . ': more than ' . $limits[$list];
+        $seen = array();
+        foreach ($keys as $k) {
+            $name = is_scalar($k) ? (string)$k : gettype($k);
+            if (!is_string($k) || !isset($known[$k])) {
+                $bad[] = $list . ': ' . $name;
+            } elseif (isset($seen[$k])) {
+                $bad[] = $list . ': ' . $name . ' twice';
+            }
+            if (is_string($k)) $seen[$k] = true;
+        }
+    }
+    return $bad;
 }
 
 // A page name nobody uses yet: the template's own, else with -2, -3 … A
@@ -8859,7 +9042,9 @@ function _pg_tpl_catalog($tpl, $user_id, $root_group_id, $folders = array())
                     'google_product_category' => '', 'tax_rate' => null, 'default_quantity' => 1,
                 );
                 if ($kind['selection_type'] !== '') $product['selection_type'] = $kind['selection_type'];
-                $product = array_merge($product, _pg_tpl_product_access($p, $folders));
+                $product = array_merge($product, _pg_tpl_product_access($p, $folders), _pg_tpl_gift_card_columns($p), _pg_tpl_recurring_columns($p),
+                    _pg_tpl_ticket_columns($p, function_exists('pg_event_tickets_product_mark_ready') && pg_event_tickets_product_mark_ready()));
+                $ships = $product['shippable'] === '1';
                 $img = isset($p['image']) ? _pg_tpl_catalog_file($tpl['id'], $p['image'], $folder_id, $user_id) : '';
                 $pid = (int)pg_pb_create_product($product, array('images' => ($img !== '') ? array($img) : array(), 'group_ids' => array(), 'zone_ids' => $ships ? $zone_ids : array(), 'attributes' => array(), 'submit_form' => array()));
                 if ($pid <= 0) continue;
@@ -8923,6 +9108,59 @@ function _pg_tpl_product_kind($p)
     }
     $ships = !(is_array($p) && array_key_exists('shippable', $p) && !$p['shippable']);
     return array('selection_type' => '', 'taxable' => '1', 'shippable' => $ships ? '1' : '0');
+}
+
+// A gift card product's columns: 'gift_card' => array('subject' => …,
+// 'body' => …) sells a card whose code the buyer's recipient gets by e-mail
+// (the plain-text e-mail of the product screen's Gift Card tab; ^^code^^,
+// ^^amount^^ and the others are filled when the order completes). A card is
+// neither shipped nor taxed: the tax is paid when it is spent. Empty for any
+// other product. Pure.
+function _pg_tpl_gift_card_columns($p)
+{
+    if (!is_array($p) || !isset($p['gift_card']) || !is_array($p['gift_card'])) return array();
+    $card = $p['gift_card'];
+    return array(
+        'gift_card'               => '1',
+        'shippable'               => '0',
+        'taxable'                 => '0',
+        'gift_card_email_subject' => isset($card['subject']) ? mb_substr((string)$card['subject'], 0, 255) : '',
+        'gift_card_email_format'  => 'plain_text',
+        'gift_card_email_body'    => isset($card['body']) ? (string)$card['body'] : '',
+    );
+}
+
+// A subscription product's columns: 'recurring' => array('period' =>
+// 'Monthly') charges the buyer again every period until they cancel it
+// (the product screen's Recurring fields; store-run renewals charge the
+// card the order stored). 'payments' is the number of charges in all, the
+// order's own included; 0 or none runs until cancelled. A period the
+// products column does not know makes no subscription. Not shipped. Empty
+// for any other product. Pure.
+function _pg_tpl_recurring_columns($p)
+{
+    if (!is_array($p) || !isset($p['recurring']) || !is_array($p['recurring'])) return array();
+    $periods = array('Monthly', 'Weekly', 'Every Two Weeks', 'Twice every Month', 'Every Four Weeks', 'Quarterly', 'Twice every Year', 'Yearly');
+    $period  = isset($p['recurring']['period']) ? (string)$p['recurring']['period'] : '';
+    if (!in_array($period, $periods, true)) return array();
+    return array(
+        'recurring'          => '1',
+        'payment_period'     => $period,
+        'number_of_payments' => max(0, (int)(isset($p['recurring']['payments']) ? $p['recurring']['payments'] : 0)),
+        'start'              => 0,
+        'shippable'          => '0',
+    );
+}
+
+// A ticket product's column: 'gives_tickets' => true marks the product
+// "Gives tickets" (the product screen's Event Tickets switch), so each unit
+// sold gives a ticket with its code while Tickets is on under Site
+// Settings, Features. $ready: products.gives_tickets exists; without it the
+// product is made without the mark. Empty for any other product. Pure.
+function _pg_tpl_ticket_columns($p, $ready)
+{
+    if (!$ready || !is_array($p) || empty($p['gives_tickets'])) return array();
+    return array('gives_tickets' => '1');
 }
 
 // The access a template product gives once its order is paid, as products
@@ -9021,7 +9259,7 @@ function _pg_tpl_folders($tpl, $user_id)
     foreach ($defs as $key => $d) {
         $key    = (string)$key;
         $name   = trim((string)(isset($d['name']) ? $d['name'] : $key));
-        $access = (isset($d['access']) && in_array($d['access'], array('public', 'private', 'registration', 'membership'), true)) ? $d['access'] : 'public';
+        $access = pg_dtc_folder_access(isset($d['access']) ? $d['access'] : '');
         $parent_key = isset($d['parent']) ? (string)$d['parent'] : '';
         if ($name === '') continue;
         $id = 0;
@@ -9083,7 +9321,10 @@ function _pg_tpl_link_widgets($node, $widgets, $shared = array(), $depth = 0)
             if (isset($shared[$key])) $row = $shared[$key];
         }
         if ($row) {
-            $node['props'] = array('sharedId' => (int)$row['id'], 'sharedName' => (string)$row['name']);
+            // What the place sets (a widget's narrowed content, a
+            // component's per-place values and variant) stays on it.
+            $keep = array_intersect_key($node['props'], array_flip(pg_dtc_place_prop_keys()));
+            $node['props'] = array('sharedId' => (int)$row['id'], 'sharedName' => (string)$row['name']) + $keep;
             $node['children'] = array();
         }
         return $node;

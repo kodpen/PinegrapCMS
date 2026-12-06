@@ -35,3 +35,27 @@ function test_product_attribute_choice_text()
 	pg_assert_same('Color: Green', pg_product_attribute_choice_text('Color : ', 'color', 'Green'), 'spaces around the colon go too');
 	pg_assert_same('S', pg_product_attribute_choice_text('', '', 'S'), 'no title prints the option alone');
 }
+
+// The readers that cannot run without a database take the title from the
+// helper too: a label of spaces only shows the name there as everywhere.
+function test_product_attribute_title_readers()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/changes.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/translate/store.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/translate/extract.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/translate/content.php');
+	require_once(__DIR__ . '/helpers/source_reader.php');
+
+	pg_assert_contains('pg_product_attribute_title(', pg_test_function_source('ws_change_variant_set_labels'), 'the Workspace variant set card names an attribute by its title');
+	pg_assert_contains('pg_product_attribute_title(', pg_test_function_source('pg_tr_extract_catalog'), 'translation offers the title the product page shows');
+}
+
+// The attributes list says a label of spaces only is none: the shop shows
+// the name.
+function test_product_attribute_list_blank_label()
+{
+	$row = array('id' => 4, 'name' => 'Size', 'label' => '   ', 'options' => array('S'), 'created_timestamp' => 1700000000, 'last_modified_timestamp' => 1700000000, 'created_username' => '', 'last_modified_username' => '');
+	$cells = pg_product_attribute_list_cells($row, pg_product_attribute_edit_columns());
+
+	pg_assert_contains('No Label', $cells['label']['html'], 'a label of spaces only is said to be missing');
+}

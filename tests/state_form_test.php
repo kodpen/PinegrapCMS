@@ -56,6 +56,16 @@ function test_state_form_required_errors()
 	pg_assert_same(array('name', 'code'), array_keys($errors), 'a blank name and code are both refused');
 }
 
+function test_state_form_required_errors_refuse_a_value_over_the_column()
+{
+	$fifty = str_repeat('İ', 50);
+	pg_assert_same(array(), pg_state_form_required_errors(array('name' => $fifty, 'code' => $fifty, 'country_id' => '5')), '50 characters (multibyte) fit varchar(50)');
+
+	$errors = pg_state_form_required_errors(array('name' => $fifty . 'x', 'code' => str_repeat('A', 51), 'country_id' => '5'));
+	pg_assert_same(array('name', 'code'), array_keys($errors), 'a name or code over 50 characters is refused, not cut by MySQL');
+	pg_assert_same(lang(array('string' => '{var:1} can be at most {var:2} characters long.', 'vars' => array(lang('Name'), 50))), $errors['name'], 'the length message names the field');
+}
+
 function test_state_form_screens_refuse_a_blank_name_and_code()
 {
 	foreach (array('add_state.php', 'edit_state.php') as $file) {

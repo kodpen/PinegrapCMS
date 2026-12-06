@@ -2742,20 +2742,106 @@
     }
 
     // A line of more words than this is not broken (the balanced break
-    // measures every run of its words).
+    // measures every run of its pieces), nor one of more pieces than
+    // LANGUAGE_WRAP_PIECES (a CJK or Thai line has a piece a character).
     var LANGUAGE_WRAP_WORDS = 40;
+    var LANGUAGE_WRAP_PIECES = 80;
 
-    // The balanced breaks of a line's words (measure: a string's width):
-    // best[k][j] the narrowest widest line of the first j words in k lines,
-    // from[k][j] where its last line starts. Of two breaks as narrow the
-    // later is kept, so the last line is the shorter.
-    function wrapTable(words, measure) {
-        var n = words.length, seen = {}, best = [null, []], from = [null, []];
+    // A code point written without spaces and broken between any two
+    // characters: CJK ideographs, kana, Bopomofo, CJK symbols and
+    // punctuation, fullwidth forms. Hangul is written with spaces.
+    function wrapCjk(c) {
+        return ((c >= 0x2E80) && (c <= 0x2FDF)) || ((c >= 0x3000) && (c <= 0x312F))
+            || ((c >= 0x31F0) && (c <= 0x9FFF)) || ((c >= 0xF900) && (c <= 0xFAFF))
+            || ((c >= 0xFE30) && (c <= 0xFE4F)) || ((c >= 0xFF00) && (c <= 0xFFEF))
+            || ((c >= 0x20000) && (c <= 0x3FFFF));
+    }
+
+    // Characters a line never starts with (closing marks, small kana,
+    // the prolonged sound mark) and never ends with (opening marks).
+    var WRAP_NO_START = ')]},.:;!?%\u2019\u201D\u2010\u2013\u2014\u2026\u3001\u3002\u3005\u3009\u300B\u300D\u300F\u3011\u3015\u3017\u3019\u301C\u301F\u303B'
+        + '\u3041\u3043\u3045\u3047\u3049\u3063\u3083\u3085\u3087\u308E\u3095\u3096\u309B\u309C\u309D\u309E'
+        + '\u30A1\u30A3\u30A5\u30A7\u30A9\u30C3\u30E3\u30E5\u30E7\u30EE\u30F5\u30F6\u30FB\u30FC\u30FD\u30FE'
+        + '\uFF01\uFF05\uFF09\uFF0C\uFF0E\uFF1A\uFF1B\uFF1F\uFF3D\uFF5D\uFF5E\uFF60\uFF61\uFF63\uFF64\uFF65';
+    var WRAP_NO_END = '([{\u2018\u201C\u3008\u300A\u300C\u300E\u3010\u3014\u3016\u3018\u301D\uFF08\uFF3B\uFF5B\uFF5F\uFF62';
+
+    // Whether a line without spaces may break between the characters a
+    // and b: next to a CJK character, or where a Thai word ends (thai: a
+    // word boundary of wrapThai() lies between them), and never before a
+    // closing mark or after an opening one. Twin of
+    // pg_picture_tr_wrap_break().
+    function wrapBreak(a, b, thai) {
+        if ((WRAP_NO_START.indexOf(b) >= 0) || (WRAP_NO_END.indexOf(a) >= 0)) {
+            return false;
+        }
+
+        return wrapCjk(a.codePointAt(0)) || wrapCjk(b.codePointAt(0)) || !!thai;
+    }
+
+    // Thai is written without spaces between words and broken only where
+    // a word ends, which takes a dictionary: the ICU word boundaries
+    // (Intl.Segmenter here, IntlBreakIterator on the server). Without one
+    // a Thai word is not broken.
+    var wrapThaiSegmenter;
+
+    // The character indexes of a word at which a Thai word ends inside it
+    // (a set), null for a word without Thai or with no segmenter. Twin of
+    // pg_picture_tr_wrap_thai().
+    function wrapThai(word, chars) {
+        if (!/[\u0E01-\u0E5B]/.test(word)) {
+            return null;
+        }
+
+        if (wrapThaiSegmenter === undefined) {
+            try {
+                wrapThaiSegmenter = ((typeof Intl === 'object') && Intl.Segmenter) ? new Intl.Segmenter('th', { granularity: 'word' }) : null;
+            } catch (e) {
+                wrapThaiSegmenter = null;
+            }
+        }
+
+        if (!wrapThaiSegmenter) {
+            return null;
+        }
+
+        var units = {}, at = 0, out = {};
+
+        chars.forEach(function (c, i) {
+            units[at] = i;
+            at += c.length;
+        });
+
+        for (var it = wrapThaiSegmenter.segment(word)[Symbol.iterator](), r = it.next(); !r.done; r = it.next()) {
+            if (units.hasOwnProperty(r.value.index)) {
+                out[units[r.value.index]] = true;
+            }
+        }
+
+        return out;
+    }
+
+    // The pieces i to j of a line, each after its glue (' ' or '').
+    function wrapJoin(w, i, j) {
+        var out = w.pieces[i];
+
+        for (var k = i + 1; k < j; k++) {
+            out += w.glue[k] + w.pieces[k];
+        }
+
+        return out;
+    }
+
+    // The balanced breaks of a line's pieces (measure: a string's width):
+    // best[k][j] the narrowest widest line of the first j pieces in k
+    // lines, from[k][j] where its last line starts. Of two breaks as
+    // narrow the later is kept, so the last line is the shorter.
+    function wrapTable(w, measure) {
+        var n = w.pieces.length, seen = {}, best = [null, []], from = [null, []];
         var seg = function (i, j) {
             var key = i + ':' + j;
 
             if (!seen.hasOwnProperty(key)) {
-                seen[key] = Number(measure(words.slice(i, j).join(' '))) || 0;
+                seen[key] = Number(measure(wrapJoin(w, i, j))) || 0;
             }
 
             return seen[key];
@@ -2782,32 +2868,59 @@
             }
         }
 
-        return { n: n, best: best, from: from, words: words };
+        return { n: n, best: best, from: from, w: w };
     }
 
-    // The words of a line in k lines, as the table broke them.
+    // The pieces of a line in k lines, as the table broke them.
     function wrapLines(t, k) {
         var out = [], j = t.n;
 
         for (; k >= 1; k--) {
-            out.unshift(t.words.slice(t.from[k][j], j).join(' '));
+            out.unshift(wrapJoin(t.w, t.from[k][j], j));
             j = t.from[k][j];
         }
 
         return out.join('\n');
     }
 
-    // A line's words, null when it is not broken (one word, or too many).
+    // A line's pieces and the glue before each: its words (at spaces),
+    // each cut where wrapBreak() allows (CJK, Thai words); null when it is not
+    // broken (one piece, more than LANGUAGE_WRAP_WORDS words or
+    // LANGUAGE_WRAP_PIECES pieces). Twin of pg_picture_tr_wrap_words().
     function wrapWords(line) {
         var words = line.split(' ').filter(function (w) { return w !== ''; });
+        var out = { pieces: [], glue: [] };
 
-        return ((words.length < 2) || (words.length > LANGUAGE_WRAP_WORDS)) ? null : words;
+        if (words.length > LANGUAGE_WRAP_WORDS) {
+            return null;
+        }
+
+        words.forEach(function (word) {
+            var chars = Array.from(word), thai = wrapThai(word, chars);
+
+            out.pieces.push(chars[0]);
+            out.glue.push(' ');
+
+            for (var i = 1; i < chars.length; i++) {
+                if (wrapBreak(chars[i - 1], chars[i], thai && thai[i])) {
+                    out.pieces.push(chars[i]);
+                    out.glue.push('');
+                } else {
+                    out.pieces[out.pieces.length - 1] += chars[i];
+                }
+            }
+        });
+
+        out.glue[0] = '';
+
+        return ((out.pieces.length < 2) || (out.pieces.length > LANGUAGE_WRAP_PIECES)) ? null : out;
     }
 
     // A translated text wrapped to max (measure: a string's width): each
-    // of its own lines wider than max is broken between words into the
-    // fewest lines that fit, balanced (the narrowest widest line); a word
-    // is never broken, so a word wider than max sets the width instead.
+    // of its own lines wider than max is broken between words, and in CJK
+    // and Thai between characters (wrapWords()), into the fewest lines
+    // that fit, balanced (the narrowest widest line); a piece is never
+    // broken, so a piece wider than max sets the width instead.
     // tables: a cache of wrapTable() by line. Twin of
     // pg_picture_tr_language_wrap().
     function languageWrap(text, max, measure, tables) {
@@ -2821,7 +2934,7 @@
             }
 
             var t = tables.hasOwnProperty('=' + line) ? tables['=' + line] : (tables['=' + line] = wrapTable(words, measure));
-            // Every word on a line of its own: the widest word.
+            // Every piece on a line of its own: the widest piece.
             var limit = Math.max(max, t.best[t.n][t.n]);
 
             for (var k = 1; k < t.n; k++) {
@@ -2965,23 +3078,57 @@
     // text's distance to it and half its size; toward another text the
     // middle between the two, less half that gap.
     function roomBlocks(blocks, axis, lo, hi, from, to, gap, room) {
-        var a0 = axis ? 'y0' : 'x0', a1 = axis ? 'y1' : 'x1', o0 = axis ? 'x0' : 'y0', o1 = axis ? 'x1' : 'y1';
-
         blocks.forEach(function (b) {
-            if ((b[o0] >= hi - 1e-6) || (b[o1] <= lo + 1e-6)) {
+            var s = roomSpan(b.q, axis, lo, hi);
+
+            if (!s || (s.o0 >= hi - 1e-6) || (s.o1 <= lo + 1e-6)) {
                 return;
             }
 
             var g;
 
-            if (b[a0] >= to - 1e-6) {
-                g = Math.max(0, Math.min(b[a0] - to, gap));
-                room[1] = Math.min(room[1], b.text ? (to + b[a0]) / 2 - g / 2 : b[a0] - g);
-            } else if (b[a1] <= from + 1e-6) {
-                g = Math.max(0, Math.min(from - b[a1], gap));
-                room[0] = Math.max(room[0], b.text ? (from + b[a1]) / 2 + g / 2 : b[a1] + g);
+            if (s.a0 >= to - 1e-6) {
+                g = Math.max(0, Math.min(s.a0 - to, gap));
+                room[1] = Math.min(room[1], b.text ? (to + s.a0) / 2 - g / 2 : s.a0 - g);
+            } else if (s.a1 <= from + 1e-6) {
+                g = Math.max(0, Math.min(from - s.a1, gap));
+                room[0] = Math.max(room[0], b.text ? (from + s.a1) / 2 + g / 2 : s.a1 + g);
             }
         });
+    }
+
+    // The part of a layer's corners q (in the text's frame) between lo and
+    // hi on the other axis: its start and end on this axis (a0, a1) and on
+    // the other (o0, o1); null when none of it is there. A turned layer is
+    // read by its own edges, not its upright box, so one whose corner box
+    // only overlaps the text's box still stops the room.
+    function roomSpan(q, axis, lo, hi) {
+        var a = axis ? 1 : 0, o = axis ? 0 : 1, pts = q;
+
+        [[lo, 1], [hi, -1]].forEach(function (cut) {
+            var out = [];
+
+            pts.forEach(function (p, i) {
+                var n = pts[(i + 1) % pts.length], dp = (p[o] - cut[0]) * cut[1], dn = (n[o] - cut[0]) * cut[1];
+
+                if (dp >= 0) {
+                    out.push(p);
+                }
+
+                if ((dp >= 0) !== (dn >= 0)) {
+                    out.push([p[0] + (n[0] - p[0]) * dp / (dp - dn), p[1] + (n[1] - p[1]) * dp / (dp - dn)]);
+                }
+            });
+            pts = out;
+        });
+
+        if (!pts.length) {
+            return null;
+        }
+
+        var as = pts.map(function (p) { return p[a]; }), os = pts.map(function (p) { return p[o]; });
+
+        return { a0: Math.min.apply(null, as), a1: Math.max.apply(null, as), o0: Math.min.apply(null, os), o1: Math.max.apply(null, os) };
     }
 
     // A translated text's room: the rectangle it may use, in its own frame
@@ -3027,7 +3174,7 @@
                 return;
             }
 
-            var q = roomCorners(b), xs = [], ys = [];
+            var q = roomCorners(b);
 
             if (mine.every(function (p) { return roomInside(q, p); })) {
                 if ((i < at) && !picture.every(function (p) { return roomInside(q, p); })) {
@@ -3037,16 +3184,7 @@
                 return;
             }
 
-            q.forEach(function (p) {
-                p = turn(p);
-                xs.push(p[0]);
-                ys.push(p[1]);
-            });
-
-            blocks.push({
-                x0: Math.min.apply(null, xs), x1: Math.max.apply(null, xs), y0: Math.min.apply(null, ys), y1: Math.max.apply(null, ys),
-                text: l.type === 'text'
-            });
+            blocks.push({ q: q.map(turn), text: l.type === 'text' });
         });
 
         var x0 = s.x, x1 = s.x + s.w, y0 = s.y, y1 = s.y + s.h;
@@ -3075,7 +3213,20 @@
         var w0 = Number(src.w) || 0, h0 = Number(src.h) || 0, w = after.w, h = after.h;
 
         if (!room || ((w <= w0 + 1e-9) && (h <= before.h + 1e-9))) {
-            return { x: textFit(src, after).x, y: Math.round(((Number(src.y) || 0) + (before.h - h) / 2) * 100) / 100 };
+            var ix = textFit(src, after).x, iy = (Number(src.y) || 0) + (before.h - h) / 2, ia = (Number(src.rot) || 0) * Math.PI / 180;
+
+            if (!ia) {
+                return { x: ix, y: Math.round(iy * 100) / 100 };
+            }
+
+            // A turned text: the aligned end moves along its own turned
+            // line, around the source's middle, not along the picture's axes.
+            var ipx = ix + w / 2 - ((Number(src.x) || 0) + w0 / 2), ipy = iy + h / 2 - ((Number(src.y) || 0) + h0 / 2);
+
+            return {
+                x: Math.round(((Number(src.x) || 0) + w0 / 2 + ipx * Math.cos(ia) - ipy * Math.sin(ia) - w / 2) * 100) / 100,
+                y: Math.round(((Number(src.y) || 0) + h0 / 2 + ipx * Math.sin(ia) + ipy * Math.cos(ia) - h / 2) * 100) / 100
+            };
         }
 
         var x = Number(src.x) || 0, y = (Number(src.y) || 0) + (h0 - h) / 2, cx = (Number(src.x) || 0) + w0 / 2, cy = (Number(src.y) || 0) + h0 / 2;
@@ -3165,7 +3316,8 @@
                 var off = languageCorrectedPut(l, corrected[l.id], layout, board);
 
                 failed = (off === null);
-                mark = mark || !!off;
+                // A hidden text is not drawn: its place marks nothing.
+                mark = mark || (!!off && !l.hidden);
 
                 return;
             }
@@ -8192,6 +8344,22 @@
         return (typeof kept === 'boolean') ? kept : (count < 2);
     }
 
+    // Where the scene strip, drawn again, is scrolled: where it was (kept)
+    // unless the open card, from left to right in the strip's content, is
+    // outside the view's width; then just far enough to show it with a
+    // margin, its start first when it is wider than the view.
+    function sceneStripScroll(kept, view, left, right) {
+        var pad = 14, at = Math.max(0, Number(kept) || 0);
+
+        if (left - pad < at) {
+            at = left - pad;
+        } else if (right + pad > at + view) {
+            at = Math.min(right + pad - view, left - pad);
+        }
+
+        return Math.max(0, Math.round(at));
+    }
+
     // "All scenes as a PDF…" in the save menu: a canvas of two scenes or
     // more whose editor offers Save animation (offered), where the PDF is.
     function scenesPdfOffered(doc, offered) {
@@ -8367,7 +8535,7 @@
     }
 
     var SCENES = {
-        sceneStripPlace: sceneStripPlace, sceneStripFolded: sceneStripFolded, scenesPdfOffered: scenesPdfOffered, sceneStillNote: sceneStillNote,
+        sceneStripPlace: sceneStripPlace, sceneStripFolded: sceneStripFolded, sceneStripScroll: sceneStripScroll, scenesPdfOffered: scenesPdfOffered, sceneStillNote: sceneStillNote,
         canvasSaveKind: canvasSaveKind, pptxNoticeDue: pptxNoticeDue, saveArrowRows: saveArrowRows, slideBoxes: slideBoxes,
         SCENE_MAX: SCENE_MAX, SCENE_LAYERS_MAX: SCENE_LAYERS_MAX, SCENE_TRANSITIONS: SCENE_TRANSITIONS, SCENE_TRANSITION_MIN: SCENE_TRANSITION_MIN,
         SCENE_TRANSITION_MAX: SCENE_TRANSITION_MAX, sceneCount: sceneCount, sceneIndex: sceneIndex, sceneTransition: sceneTransition, sceneList: sceneList,
@@ -11323,11 +11491,23 @@
         return s;
     }
 
+    // Whether clip l's sound is already one of sounds: the same file, cut
+    // and place on the timeline from offset (the open scene's start), as
+    // Detach sound leaves it. A copy moved or cut since does not count.
+    function clipDetached(l, sounds, offset) {
+        var s = clipSound(l, offset);
+
+        return (sounds || []).some(function (o) {
+            return !!o && (String(o.src || '') === s.src) && (Number(o.from) === s.from) && (Number(o.to) === s.to) && (Number(o.start) === s.start);
+        });
+    }
+
     // Why Detach sound is refused for clip l in a document holding count
-    // sounds: 'locked', 'sound' (no sound track), 'speed' (off 1×, its
-    // sound would not match the pictures), 'full' (SOUND_MAX sounds); ''
-    // when it may be detached.
-    function clipDetachWhy(l, count) {
+    // sounds (the list sounds when given, from offset): 'locked', 'sound'
+    // (no sound track), 'speed' (off 1×, its sound would not match the
+    // pictures), 'detached' (its sound is already a row, clipDetached()),
+    // 'full' (SOUND_MAX sounds); '' when it may be detached.
+    function clipDetachWhy(l, count, sounds, offset) {
         var c = clipLayer(l);
 
         if (l.locked) {
@@ -11342,13 +11522,18 @@
             return 'speed';
         }
 
+        if (clipDetached(l, sounds, offset)) {
+            return 'detached';
+        }
+
         return ((Number(count) || 0) >= SOUND_MAX) ? 'full' : '';
     }
 
     // The clips whose sound Detach from a video offers: unlocked ones with
-    // a sound track, in the stack's order from the top.
-    function clipDetachList(layers) {
-        return (layers || []).filter(function (l) { return (l.type === 'video') && !l.locked && clipLayer(l).sound; }).reverse();
+    // a sound track not yet among sounds (clipDetached()), in the stack's
+    // order from the top.
+    function clipDetachList(layers, sounds, offset) {
+        return (layers || []).filter(function (l) { return (l.type === 'video') && !l.locked && clipLayer(l).sound && !clipDetached(l, sounds, offset); }).reverse();
     }
 
     // A file name's video type, lower case, or '' for another type.
@@ -11932,7 +12117,7 @@
 
     var CLIP = {
         CLIP_SPEEDS: CLIP_SPEEDS, CLIP_TYPES: CLIP_TYPES, CLIP_MIN: CLIP_MIN, clipLayer: clipLayer, clipSpan: clipSpan, clipAt: clipAt,
-        clipFit: clipFit, clipCanvas: clipCanvas, clipNew: clipNew, clipReplace: clipReplace, clipEnd: clipEnd, clipSound: clipSound, clipDetach: clipDetach, clipDetachWhy: clipDetachWhy, clipDetachList: clipDetachList, clipType: clipType, importKind: importKind, pasteChoice: pasteChoice,
+        clipFit: clipFit, clipCanvas: clipCanvas, clipNew: clipNew, clipReplace: clipReplace, clipEnd: clipEnd, clipSound: clipSound, clipDetach: clipDetach, clipDetached: clipDetached, clipDetachWhy: clipDetachWhy, clipDetachList: clipDetachList, clipType: clipType, importKind: importKind, pasteChoice: pasteChoice,
         clipRowKey: clipRowKey, clipRow: clipRow, clipRipple: clipRipple, clipTrim: clipTrim, clipMove: clipMove, clipSplit: clipSplit, clipSplitPick: clipSplitPick, clipLength: clipLength,
         clipApply: clipApply, clipPart: clipPart, clipJoins: clipJoins, clipMotionNeed: clipMotionNeed, CLIP_STRIP_MAX: CLIP_STRIP_MAX, clipStripTimes: clipStripTimes,
         clipFramesAt: clipFramesAt, CLIP_FX: CLIP_FX, clipFx: clipFx, clipFxOn: clipFxOn, clipFxColor: clipFxColor, clipFxBlur: clipFxBlur,
@@ -13283,23 +13468,35 @@
     }
 
     // A number as the chart writes it (ws_canvas_chart_number()): whole
-    // below 10,000 with a decimal when it has one, else in thousands with
-    // one decimal and K (en) or B (tr); a minus kept. Full: a plain
-    // table's cell, every digit with up to two decimals.
-    function dataFormat(n, format, full) {
-        var tr = (format === 'tr'), minus = (n < 0) ? '-' : '', a = Math.abs(n), short = !full && (a >= 10000), places, parts;
+    // below 10,000 with a decimal when it has one, else with one suffix
+    // per step of a thousand (en K, M, B, T; tr B, Mn, Mr, Tn) and one
+    // decimal; a minus kept. Full: a plain table's cell, every digit with
+    // up to two decimals. Axis: up to two decimals, so a label stays on
+    // its gridline.
+    function dataFormat(n, format, full, axis) {
+        var tr = (format === 'tr'), minus = (n < 0) ? '-' : '', a = Math.abs(n), short = !full && (a >= 10000), step = 0, most, v, places, parts;
 
-        if (full) {
+        if (short) {
+            // A value that rounds to 1,000 of a step is written in the next; the divisors stay whole numbers.
+            most = axis ? 100 : 10;
+            v = Math.round(a / (1000 / most)) / most;
+
+            while ((v >= 1000) && (step < 3)) {
+                step++;
+                v = Math.round(a / (Math.pow(1000, step + 1) / most)) / most;
+            }
+
+            a = v;
+        } else if (full || axis) {
             a = Math.round(a * 100) / 100;
-            places = (Math.floor(a) === a) ? 0 : ((Math.round(a * 10) / 10 === a) ? 1 : 2);
         } else {
-            a = short ? Math.round(a / 100) / 10 : Math.round(a * 10) / 10;
-            places = (Math.floor(a) === a) ? 0 : 1;
+            a = Math.round(a * 10) / 10;
         }
 
+        places = (Math.floor(a) === a) ? 0 : ((Math.round(a * 10) / 10 === a) ? 1 : 2);
         parts = a.toFixed(places).split('.');
 
-        return minus + parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, tr ? '.' : ',') + (parts[1] ? (tr ? ',' : '.') + parts[1] : '') + (short ? (tr ? ' B' : 'K') : '');
+        return minus + parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, tr ? '.' : ',') + (parts[1] ? (tr ? ',' : '.') + parts[1] : '') + (short ? (tr ? [' B', ' Mn', ' Mr', ' Tn'] : ['K', 'M', 'B', 'T'])[step] : '');
     }
 
     // The step of a value axis (ws_canvas_chart_step()).
@@ -13321,11 +13518,18 @@
         return unit * 10;
     }
 
+    // Two labels as a sort orders them: numbers first in numeric order, then
+    // the rest as words without case. A number never meets a word as words,
+    // so the order is transitive and one whatever the rows' order.
     function dataCompare(a, b) {
         var x = dataNumber(a), y = dataNumber(b);
 
         if ((x !== null) && (y !== null)) {
             return x - y;
+        }
+
+        if ((x !== null) || (y !== null)) {
+            return (x !== null) ? -1 : 1;
         }
 
         x = String(a).toLowerCase();
@@ -13542,7 +13746,7 @@
                     rect(x0, y - mk.baseline / 2, x1 - x0, mk.baseline, p.baseline);
                 }
 
-                text(x0 - 14, y + 6, dataFormat(step * i, d.format), 'axis', null, 'end');
+                text(x0 - 14, y + 6, dataFormat(step * i, d.format, false, true), 'axis', null, 'end');
             }
 
             return step * k;

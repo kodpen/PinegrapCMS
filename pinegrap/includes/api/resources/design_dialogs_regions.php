@@ -512,8 +512,8 @@ function api_design_common_region_lookup($sql, $values) {
 
 }
 
-// The screen's checks: a name (pg_region_form_name_refusal(): required, at
-// most 100 characters, 422) that no other common or designer region has
+// The screen's checks: a name (pg_region_name_refusal(): required, at most
+// 100 characters, no "<" in a new or changed name, 422) that no other common or designer region has
 // (pg_cregion_name_taken(), 409 name_taken). A region drawn by its shared
 // component takes a rename but no content (409 region_is_shared_component):
 // its content is edited in the designer.
@@ -523,7 +523,7 @@ function api_design_common_region_prepare($params, $row) {
 
 	$name = array_key_exists('name', $params) ? trim((string)$params['name']) : (($row === null) ? '' : (string)$row['name']);
 
-	$error = pg_region_form_name_refusal($name, false);
+	$error = pg_region_name_refusal($name, false, ($row === null) ? null : (string)$row['name']);
 
 	if ($error !== '') {
 

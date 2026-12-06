@@ -1,0 +1,107 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Pure helpers of the MailChimp sync that the general job runs (mailchimp.php).
+ * MailChimp answers a list (store products, merge fields) one page at a time
+ * and never more than 1,000 rows a page, so a list is read with an offset
+ * until its total_items is reached.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_FUNCTIONS_DIR')) {
+    exit;
+}
+
+/** The most rows MailChimp gives in one page of a list. */
+const PG_MAILCHIMP_PAGE_SIZE = 1000;
+
+/**
+ * The path of one page of a MailChimp list.
+ *
+ * @param string $path the list's path, with or without a query string
+ * @param int $offset rows to skip
+ * @return string
+ */
+function pg_mailchimp_page_path($path, $offset)
+{
+    $path = (string) $path;
+
+    return $path . ((strpos($path, '?') === false) ? '?' : '&')
+        . 'count=' . PG_MAILCHIMP_PAGE_SIZE . '&offset=' . max(0, (int) $offset);
+}
+
+/**
+ * The offset of the next page of a MailChimp list, or null when the page just
+ * read was the last one.
+ *
+ * @param mixed $answer the decoded answer of the page
+ * @param string $list_key the answer's key that holds the rows ("products")
+ * @param int $offset the offset the page was read at
+ * @return int|null
+ */
+function pg_mailchimp_next_offset($answer, $list_key, $offset)
+{
+    if (!is_array($answer) || !isset($answer[$list_key]) || !is_array($answer[$list_key])) {
+        return null;
+    }
+
+    $rows = count($answer[$list_key]);
+
+    if ($rows === 0) {
+        return null;
+    }
+
+    $next = (int) $offset + $rows;
+
+    if (isset($answer['total_items'])) {
+        return ($next < (int) $answer['total_items']) ? $next : null;
+    }
+
+    // Without a total, only a full page can have one after it.
+    return ($rows >= PG_MAILCHIMP_PAGE_SIZE) ? $next : null;
+}
+
+/**
+ * The title of a MailChimp product or variant: the short description, or the
+ * product name when that is empty. MailChimp refuses a product or variant
+ * without a title.
+ *
+ * @param mixed $short_description
+ * @param mixed $name
+ * @return string
+ */
+function pg_mailchimp_title($short_description, $name)
+{
+    $short_description = trim((string) $short_description);
+
+    return ($short_description !== '') ? $short_description : (string) $name;
+}
+
+/**
+ * The opt_in_status an order reports to MailChimp: true only when the order's
+ * own opt-in box was ticked and the address's newest contact is not opted
+ * out. A contact made without the opt-in question starts opted in, so it
+ * never makes an unticked order subscribed; a later opt-out on the site still
+ * wins over a ticked box.
+ *
+ * @param mixed $order_opt_in orders.opt_in
+ * @param mixed $contact the address's newest contacts row (with opt_in), or null when there is none
+ * @return bool
+ */
+function pg_mailchimp_opt_in_status($order_opt_in, $contact)
+{
+    if (!$order_opt_in) {
+        return false;
+    }
+
+    if (is_array($contact) && array_key_exists('opt_in', $contact) && !$contact['opt_in']) {
+        return false;
+    }
+
+    return true;
+}

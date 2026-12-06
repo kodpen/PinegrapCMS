@@ -670,6 +670,14 @@ function erp_overdue_notify_customers($rows, $now)
     }
 
     foreach ($by_account as $account_id => $documents) {
+        $documents = array_values(array_filter($documents, 'erp_overdue_customer_mail_owed'));
+
+        // Every document already mailed at this notice by a run that stopped
+        // before its stamps: nothing left to write about.
+        if (!$documents) {
+            continue;
+        }
+
         $first = $documents[0];
         $address = (string) $first['account_email'];
 
@@ -705,6 +713,33 @@ function erp_overdue_notify_customers($rows, $now)
     }
 
     return $result;
+}
+
+/**
+ * Whether a document of this run still owes its customer the mail of its
+ * notice (pure).
+ *
+ * A run mails the customers before it stamps the documents announced, so a
+ * run stopped in between (a slow mail server past the request's time limit)
+ * left them unstamped and the next run mailed the same customers again,
+ * every hour from the dashboard. The mail's own stamp tells: a document
+ * never announced that already carries one, or an announced one stamped
+ * after its announcement (the first notice writes both stamps with the same
+ * time), was mailed at this notice already.
+ *
+ * @param array $row  notified_at, customer_notified_at
+ * @return bool
+ */
+function erp_overdue_customer_mail_owed($row)
+{
+    $notified_at = (int) (isset($row['notified_at']) ? $row['notified_at'] : 0);
+    $mailed_at = (int) (isset($row['customer_notified_at']) ? $row['customer_notified_at'] : 0);
+
+    if ($mailed_at <= 0) {
+        return true;
+    }
+
+    return ($notified_at > 0) && ($mailed_at <= $notified_at);
 }
 
 /**
@@ -921,6 +956,13 @@ function erp_overdue_invoice_state($invoice, $now = 0)
         return $state;
     }
 
+    // An invoice returned in full stays issued (erp_invoice_refresh_paid())
+    // yet owes nothing, and the digest leaves it out: the card said it would
+    // be announced in the next digest, which never came.
+    if (function_exists('erp_invoice_open_amount') && (erp_invoice_open_amount($invoice) <= 0)) {
+        return $state;
+    }
+
     $account = ((int) $invoice['account_id'] > 0)
         ? db_item("SELECT email" . (erp_overdue_column_exists('erp_accounts', 'overdue_notify_days') ? ", overdue_notify_days" : "")
             . (erp_overdue_notify_followups_ready() ? ", overdue_notify_customer" : "")
@@ -1091,6 +1133,42 @@ function erp_overdue_check($force = false, $from_job = false)
         }
     }
 
+    // One run at a time. The scheduled job holds the job's lock already (its
+    // script or the dispatcher took it); the dashboard's attempt takes the
+    // same lock, or two runs side by side (two staff on the dashboard, or one
+    // beside the job) both found the same documents unannounced, because
+    // they are stamped only at the end, and every customer was mailed and
+    // texted twice.
+    $claimed = false;
+
+    if (!$from_job) {
+        if (!pg_cron_claim('erp_overdue_job')) {
+            $result['reason'] = 'busy';
+            return $result;
+        }
+
+        $claimed = true;
+    }
+
+    try {
+        return erp_overdue_send($result, $now);
+    } finally {
+        if ($claimed) {
+            pg_cron_release('erp_overdue_job');
+        }
+    }
+}
+
+/**
+ * The reminder's run itself, once erp_overdue_check() has found this
+ * period's digest owed and holds the job's lock.
+ *
+ * @param array $result  erp_overdue_check()'s empty result
+ * @param int   $now
+ * @return array  The same keys, filled in
+ */
+function erp_overdue_send($result, $now)
+{
     db("UPDATE config SET erp_overdue_notify_checked = '" . $now . "'");
 
     $candidates = erp_overdue_notify_candidates($now);

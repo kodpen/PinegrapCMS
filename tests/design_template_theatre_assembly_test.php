@@ -5,7 +5,7 @@
  * Tests for the assembled Theatre design template
  * (includes/design_templates/pinegrap-theatre.php): it is offered as a
  * template that opens without the shop and carries the tickets', the
- * friends' and the gift vouchers' catalog, every part's pages in order and
+ * friends', the gift cards' and the gifts' catalog, every part's pages in order and
  * each widget once, only the shop pages and the address book need the
  * shop, every placed widget, shared part and page placeholder names
  * something the template defines, the contact page's parts are search
@@ -51,13 +51,15 @@ function test_theatre_assembly_template_offered()
 	pg_assert_true(isset($all['pinegrap-theatre']), 'the template is offered');
 	pg_assert_true(!isset($all['parts']) && !isset($all['productions']) && !isset($all['hire']), 'the parts folder is not read as a template');
 	$tpl = _test_th_asm_tpl();
-	pg_assert_true(version_compare($tpl['version'], '1.0.0', '>='), 'a version');
+	pg_assert_true(version_compare($tpl['version'], '1.1.0', '>='), 'the version is raised for the calendar, tickets, gift cards, gifts and reviews');
+	pg_assert_same(array('forms', 'commerce', 'calendars', 'tickets'), pg_design_template_features($tpl), 'Publish switches on the forms, the shop, Calendars and Tickets');
+	pg_assert_same(array(), pg_design_template_features_unknown($tpl), 'every name known');
 	pg_assert_same('bootstrap5', $tpl['framework']);
 	pg_assert_same('bi-ticket-perforated', $tpl['icon']);
 	pg_assert_same(107, $tpl['order']);
 	pg_assert_true(!isset($tpl['requires']), 'the template opens without the shop');
-	pg_assert_same(array('tickets', 'friends', 'vouchers'), array_keys($tpl['catalog']['groups']), 'the tickets\', the friends\' and the vouchers\' catalog');
-	pg_assert_same(4, count($tpl['highlights']));
+	pg_assert_same(array('tickets', 'friends', 'gift_cards', 'gifts'), array_keys($tpl['catalog']['groups']), 'the tickets\', the friends\', the gift cards\' and the gifts\' catalog');
+	pg_assert_same(5, count($tpl['highlights']));
 	pg_assert_same(array('root', 'public', 'registration', 'private'), array_keys($tpl['folders']));
 	pg_assert_same('luxe', $tpl['look']);
 	pg_assert_same('crimson', $tpl['palette'], 'the palette the e-mails\' crimson is made for');
@@ -188,9 +190,11 @@ function test_theatre_assembly_comment_threads()
 	$tpl = _tpl_threads_tpl('pinegrap-theatre');
 	_tpl_threads_check_no_fixed_block('pinegrap-theatre', array(
 		'conversation_replies' => 'comments', 'email_comment' => 'comments', 'hire_messages' => 'comments',
-		'post_comments' => 'comments', 'production_comments' => 'comments', 'school_group_messages' => 'comments',
+		'post_comments' => 'comments', 'product_reviews' => 'comments', 'production_comments' => 'comments', 'school_group_messages' => 'comments',
 		'youth_place_messages' => 'comments',
 	));
+	pg_assert_same(lang('Review'), _tpl_threads_page($tpl, 'product')['comments']['label'], 'product: its label');
+	pg_assert_true(!empty(_tpl_threads_page($tpl, 'product')['comments']['rating']), 'a product\'s reviews carry stars');
 	$labels = array('blog_post' => lang('Comment'), 'production' => lang('Comment'), 'hire_view' => lang('Message'),
 		'school_group_view' => lang('Message'), 'youth_place_view' => lang('Message'), 'conversation' => lang('reply'));
 	foreach ($labels as $key => $label) {
@@ -250,4 +254,114 @@ function test_theatre_assembly_google_reviews()
 	foreach (array('google_reviews', 'home_productions', 'home_performances', 'home_posts') as $w) {
 		pg_assert_true(strpos($home, '"templateWidget":"' . $w . '"') !== false, 'the home places ' . $w);
 	}
+}
+
+// Version 2.0.0: the home, the season, a production's page, the visit and
+// the hire pages place the Theatre blocks (and Spaces to Hire); every
+// pg-theatre- class a page or its widgets name has its rule in the User
+// Styles; the interactions are kept as written; each page has one h1 and
+// moves; the stage's drapes and the seat plan are hidden from screen
+// readers; the running order follows the first performance's curtain; the
+// playbill numbers its lines by their place in the list.
+function test_theatre_assembly_pages_on_theatre_blocks()
+{
+	$tpl = _test_th_asm_tpl();
+	pg_assert_true(version_compare($tpl['version'], '2.0.0', '>='), 'version 2.0.0');
+	$styles = json_decode($tpl['assets']['css'], true);
+	$css = $styles[0]['content'];
+	include PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-theatre/parts.php';
+	$trees = array();
+	foreach ($tpl['pages'] as $p) $trees[$p['key']] = array($p['tree']);
+	foreach ($tpl['widgets'] as $w) $trees[$w['page']][] = $w['tree'];
+	$blocks = array(
+		'home'       => array(lang('Theatre (Curtain Up)'), lang('Theatre (Season Playbill)'), lang('Theatre (Cast and Creatives)'), lang('Theatre (Seat Plan)')),
+		'season'     => array(lang('Theatre (Season Playbill)')),
+		'production' => array(lang('Theatre (Curtain Up)'), lang('Theatre (Seat Plan)')),
+		'visit'      => array(lang('Theatre (Seat Plan)')),
+		'hire'       => array(lang('Locations (Spaces to Hire)')),
+	);
+	foreach ($blocks as $key => $want) {
+		$nodes = array();
+		foreach ($trees[$key] as $t) _test_th_asm_nodes($t, $nodes);
+		$classes = '';
+		$labels = array();
+		$effects = 0;
+		$h1 = 0;
+		foreach ($nodes as $n) {
+			$classes .= ' ' . (isset($n['props']['cssClass']) ? $n['props']['cssClass'] : '');
+			if (isset($n['props']['_label'])) $labels[] = $n['props']['_label'];
+			if ((isset($n['props']['tag']) ? $n['props']['tag'] : '') === 'h1' || (isset($n['props']['contentType']) && $n['props']['contentType'] === 'heading' && $n['props']['tag'] === 'h1')) $h1++;
+			if (!isset($n['props']['_fx'])) continue;
+			$effects++;
+			$kept = pg_fx_normalize($n['props']['_fx']);
+			foreach ($n['props']['_fx'] as $field => $value) {
+				pg_assert_true(is_array($kept) && isset($kept[$field]) && $kept[$field] === $value, $key . ': ' . $field . ' is kept as written');
+			}
+		}
+		preg_match_all('/(?<![\w-])pg-[a-z0-9-]+(?![\w-])/', $classes, $m);
+		foreach (array_unique($m[0]) as $class) {
+			if (strpos($class, 'pg-theatre-') === 0 || in_array($class, array('pg-display-xl', 'pg-space-facts', 'pg-ratio-16x9'), true)) {
+				pg_assert_contains('.' . $class, $css, $key . ': the rule of ' . $class . ' ships');
+			}
+		}
+		foreach ($want as $label) pg_assert_true(in_array($label, $labels, true), $key . ': the ' . $label . ' block');
+		pg_assert_same(1, $h1, $key . ': one h1');
+		pg_assert_true($effects >= 2, $key . ': something moves');
+		if ($key === 'home') pg_assert_true($effects >= 10, 'home: opens and scrolls in motion');
+	}
+
+	// The home opens on the dark curtain band, on load; the figures row,
+	// the story bands and the genre cards left it.
+	$home = json_encode($trees['home'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+	pg_assert_contains('"trigger":"load"', $home, 'the curtain comes up on load');
+	pg_assert_contains('{"name":"data-bs-theme","value":"dark"}', $home, 'the curtain band is dark');
+	pg_assert_false(strpos($home, '"_label":"' . lang('Figures') . '"') !== false, 'no figures row on the home');
+	pg_assert_false(strpos($home, '"_label":"' . lang('Genre Card') . '"') !== false, 'no genre cards on the home');
+	foreach (array('th-home-season', 'th-home-cast', 'th-home-seats', 'th-home-learning', 'th-home-hire') as $id) {
+		pg_assert_contains('"id":"' . $id . '"', $home, 'the home\'s search section ' . $id);
+	}
+	$p = $productions[$company['production']];
+	$up = null;
+	foreach ($performances as $perf) if ($up === null && $perf['production'] === $company['production']) $up = $perf['time'];
+	foreach (array($th_clock($up, -45), $up, $th_clock($up, $p['interval']), $th_clock($up, $p['minutes'])) as $t) {
+		pg_assert_contains('{"name":"datetime","value":"' . $t . '"}', $home, 'the running order gives ' . $t . ' as a time');
+	}
+	pg_assert_same('18:45', $th_clock('19:30', -45), 'the doors 45 minutes before');
+	pg_assert_same('00:10', $th_clock('23:30', 40), 'a clock past midnight');
+	foreach (array_merge($company['cast'], $company['creatives']) as $c) {
+		pg_assert_contains(json_encode($c[1], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), $home, 'the cast and creatives name ' . $c[1]);
+	}
+
+	// Drawings: the drapes, pelmet and footlights, and the seat plan, are
+	// hidden; nine lamps; three levels, ten rows of seats.
+	foreach (array('home', 'production', 'visit') as $key) {
+		$nodes = array();
+		foreach ($trees[$key] as $t) _test_th_asm_nodes($t, $nodes);
+		$lamps = 0;
+		$rows = 0;
+		$tiers = 0;
+		foreach ($nodes as $n) {
+			$c = isset($n['props']['cssClass']) ? (string)$n['props']['cssClass'] : '';
+			if ($c === 'pg-theatre-lamp') $lamps++;
+			if (strpos($c, 'pg-theatre-seats ') === 0) $rows++;
+			if ($c === 'pg-theatre-tier') $tiers++;
+			if (preg_match('/^(pg-theatre-drape|pg-theatre-pelmet|pg-theatre-lights|pg-theatre-plan)\b/', $c)) {
+				pg_assert_contains('{"name":"aria-hidden","value":"true"}', json_encode(isset($n['props']['_attrs']) ? $n['props']['_attrs'] : array()), $key . ': ' . $c . ' is hidden');
+			}
+		}
+		if ($key !== 'visit') pg_assert_same(9, $lamps, $key . ': nine footlights');
+		pg_assert_same(3, $tiers, $key . ': three levels');
+		pg_assert_same(10, $rows, $key . ': ten rows of seats');
+	}
+
+	// The season's and the home's lists are a playbill: one line a record,
+	// numbered by its place, its stage photo bound on a production's page.
+	foreach (array('season_list', 'home_productions') as $w) {
+		$json = json_encode($tpl['widgets'][$w]['tree'], JSON_UNESCAPED_SLASHES);
+		pg_assert_contains('"cssClass":"pg-theatre-bill"', $json, $w . ': the bill');
+		pg_assert_contains('"text":"__loop_index"', $json, $w . ': each line numbered by its place');
+	}
+	$detail = json_encode($tpl['widgets']['production_detail']['tree'], JSON_UNESCAPED_SLASHES);
+	pg_assert_contains('"src":"photo_1"', $detail, 'the production\'s photo is on the stage');
+	pg_assert_contains('"effect":"slide-left"', $detail, 'the drapes draw back on the production\'s page');
 }

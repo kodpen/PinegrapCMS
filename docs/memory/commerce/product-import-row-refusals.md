@@ -12,6 +12,7 @@ description: Product import rows left out and why each list says so (too large, 
   - a tax rate cell that is no number or outside 0..100 (`rows_tax_rate_not_valid`, `pg_tax_rate_problem()`): `parse_tax_rate()` stored 100 for 150 (#5309);
   - an HS code or country of origin that cannot be stored (`rows_not_customs`);
   - a product in the Recycle Bin (`rows_binned`).
+  - a contact group a User-role user cannot reach (`rows_contact_group_denied`); a row without a code (`rows_no_name`): `workflow/bug-hunt-areas-import-products.md`.
 - The readers are pure, in `includes/fn/ecommerce.php`: `pg_products_import_price_read()` (`cents`, `too_large`), `pg_products_import_row_prices()` (adds `too_large`), `pg_products_import_row_decimals_problem()` (`''`, `not_number`, `too_large`), `pg_products_import_quantity_refusal()` (`not_whole`, `not_number`, called once `pg_products_mass_quantity_value()` gave null).
 - Before (#4719, PR #4917) a too-large price was reported as "not an amount" and a fractional, negative or too-large stock, weight or size as "not a number": the operator looked for a typo that was not there.
 

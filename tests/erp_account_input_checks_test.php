@@ -96,8 +96,7 @@ function test_erp_import_file_key_ignores_separators()
 {
 	require_once(PG_FUNCTIONS_DIR . '/includes/erp/import.php');
 
-	$a = erp_import_file_key(array('tax_number' => '734.512.8915', 'email' => '', 'title' => 'A'));
-	$b = erp_import_file_key(array('tax_number' => '7345128915', 'email' => '', 'title' => 'B'));
-
-	pg_assert_same($b, $a);
+	$seen = array();
+	pg_assert_same(0, erp_import_file_duplicate(array('tax_number' => '7345128915', 'email' => '', 'title' => 'B'), 2, $seen));
+	pg_assert_same(2, erp_import_file_duplicate(array('tax_number' => '734.512.8915', 'email' => '', 'title' => 'A'), 3, $seen));
 }

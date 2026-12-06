@@ -53,11 +53,11 @@ function _test_spe_load()
 function test_sportsclub_events_pages_and_widgets()
 {
 	$d = _test_spe_load();
-	pg_assert_same(array('events', 'event', 'event_new', 'sponsor_enquiry', 'staff_sponsors', 'email_sponsor_new', 'email_sponsor_received'),
-		array_keys($d['pages']));
+	pg_assert_same(array('events', 'event', 'calendar', 'calendar_event', 'event_new', 'sponsor_enquiry', 'staff_sponsors',
+		'email_sponsor_new', 'email_sponsor_received'), array_keys($d['pages']));
 	pg_assert_same(array('event_form', 'events_list', 'home_events', 'sponsor_form', 'staff_sponsors_list', 'email_sponsor_admin',
-		'email_sponsor_sender', 'event_detail'), array_keys($d['widgets']));
-	foreach (array('events', 'event', 'sponsor_enquiry') as $key) pg_assert_same('public', $d['pages'][$key]['folder'], "$key is public");
+		'email_sponsor_sender', 'event_detail', 'calendar', 'calendar_event'), array_keys($d['widgets']));
+	foreach (array('events', 'event', 'calendar', 'calendar_event', 'sponsor_enquiry') as $key) pg_assert_same('public', $d['pages'][$key]['folder'], "$key is public");
 	foreach (array('event_new', 'staff_sponsors', 'email_sponsor_new', 'email_sponsor_received') as $key) {
 		pg_assert_same('private', $d['pages'][$key]['folder'], "only the staff open $key");
 		pg_assert_true(!empty($d['pages'][$key]['noindex']) && $d['pages'][$key]['search'] === false, "$key is out of the search");
@@ -215,4 +215,29 @@ function test_sportsclub_events_links_ids_and_words()
 		pg_assert_true(isset($map[$key]) && $map[$key] !== '', "Turkish for '$key'");
 		if (isset($map[$key]) && preg_match('/\bsponsor/i', $key)) pg_assert_true(mb_stripos($map[$key], 'sponsor', 0, 'UTF-8') !== false, "'$key' says sponsor");
 	}
+}
+
+// The club calendar: every calendar of the site by the month, its events
+// opening on the event page, both in the editor's starter layouts; the two
+// sections fade in, and Club Events and the calendar link each other.
+function test_sportsclub_events_calendar()
+{
+	$d = _test_spe_load();
+	$cal = $d['widgets']['calendar'];
+	pg_assert_same('calendar', $cal['page']);
+	pg_assert_same('calendar_view', $cal['config']['regionType']);
+	pg_assert_same(array(), $cal['config']['calendar_ids'], 'every calendar of the site');
+	pg_assert_same('{{tab:calendar_event}}', $cal['config']['event_page_id'], 'events open on the event page');
+	pg_assert_same('starter', $cal['tree']);
+	$ev = $d['widgets']['calendar_event'];
+	pg_assert_same('calendar_event', $ev['page']);
+	pg_assert_same('calendar_event_view', $ev['config']['regionType']);
+	pg_assert_same('starter', $ev['tree']);
+	foreach (array('calendar', 'calendar_event') as $key) {
+		pg_assert_contains('"_fx":{"effect":"fade","trigger":"view"}', json_encode($d['pages'][$key]['tree']), "$key fades in");
+		pg_assert_false(isset($d['pages'][$key]['requires']), "$key stands without the shop");
+	}
+	pg_assert_false($d['pages']['calendar_event']['sitemap'], 'the event page is reached from the calendar');
+	pg_assert_contains('{{page:events}}', json_encode($d['pages']['calendar']['tree']), 'the calendar links the events');
+	pg_assert_contains('{{page:calendar}}', json_encode($d['pages']['events']['tree']), 'the events link the calendar');
 }

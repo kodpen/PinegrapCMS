@@ -157,3 +157,43 @@ function test_erp_late_fee_default_from()
 	pg_assert_same('2026-01-01', erp_late_fee_default_from('2026-10-13'));
 	pg_assert_same('2025-01-01', erp_late_fee_default_from('2025-12-31'));
 }
+
+// A foreign-currency invoice is measured in its own currency, then the fee is
+// turned into the base currency at the invoice's booked rate. Paid in full at
+// a lower rate, its base figures left 2,000.00 "owed" for good, and the fee
+// ran on that every day after it was paid.
+function test_erp_late_fee_foreign_invoice_paid_at_a_lower_rate()
+{
+	// 1,000.00 USD booked at 30 (30,000.00 base), due 1 January, paid in
+	// full on 16 January; 2% a month.
+	$fee = erp_late_fee_for_document(100000, 3000000, '2026-01-01', array(
+		array('date' => '2026-01-16', 'amount' => 100000),
+	), '', '2026-03-01', 2);
+
+	pg_assert_same(array('fee' => 30000, 'days' => 15, 'average' => 3000000), $fee);
+}
+
+// Part paid at a higher rate: the base figures read it as settled while half
+// the dollars were still owed, and the fee stopped on the payment day.
+function test_erp_late_fee_foreign_invoice_part_paid_at_a_higher_rate()
+{
+	// 10 days on 1,000.00 USD, then 20 days on 500.00 USD, 3% a month:
+	// 20.00 USD, 600.00 base at 30.
+	$fee = erp_late_fee_for_document(100000, 3000000, '2026-01-01', array(
+		array('date' => '2026-01-11', 'amount' => 50000),
+	), '', '2026-01-31', 3);
+
+	pg_assert_same(60000, $fee['fee'], 'fee');
+	pg_assert_same(30, $fee['days'], 'days');
+}
+
+// A base-currency invoice gives the same figures as the plain sum.
+function test_erp_late_fee_document_in_base_currency()
+{
+	$reductions = array(array('date' => '2026-01-11', 'amount' => 40000));
+
+	pg_assert_same(
+		erp_late_fee_for_invoice(100000, '2026-01-01', $reductions, '', '2026-01-31', 3),
+		erp_late_fee_for_document(100000, 100000, '2026-01-01', $reductions, '', '2026-01-31', 3)
+	);
+}

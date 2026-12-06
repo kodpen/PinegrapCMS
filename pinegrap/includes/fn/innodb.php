@@ -278,6 +278,30 @@ function pg_innodb_marker_write($marker)
 }
 
 /**
+ * The marker as the file holds it now, decoded; null when there is none.
+ *
+ * @return mixed
+ */
+function pg_innodb_marker_read()
+{
+    return @json_decode((string) @file_get_contents(pg_innodb_temp_marker()), true);
+}
+
+/**
+ * Takes $table out of the marker once its attempt has ended. The file is
+ * read again here rather than taken from the start of the attempt: another
+ * conversion (the upgrade, another tab) may have begun meanwhile, and
+ * writing back the older copy would remove its record.
+ *
+ * @param string $table
+ * @return void
+ */
+function pg_innodb_marker_finish($table)
+{
+    pg_innodb_marker_write(pg_innodb_marker_end(pg_innodb_marker_read(), $table));
+}
+
+/**
  * Whether this database server can hold the software's tables on InnoDB.
  *
  * Two questions, both asked with the plain mysqli call: a failing query here
@@ -411,10 +435,28 @@ function pg_innodb_table_status($tables)
  */
 function pg_innodb_pending_tables()
 {
+    return pg_innodb_pending_from_status(pg_innodb_table_status(pg_innodb_core_tables()));
+}
+
+/**
+ * The tables of a pg_innodb_table_status() answer that are not on InnoDB
+ * yet, smallest first.
+ *
+ * A table whose engine came back empty is one the server cannot read the
+ * definition of (the Database Engine screen's "unreadable" finding): it is
+ * no MyISAM table, and an ALTER cannot open it either, so it is left out.
+ *
+ * No database access.
+ *
+ * @param array $statuses table => array('engine', 'rows', 'bytes')
+ * @return array table => array('engine', 'rows', 'bytes')
+ */
+function pg_innodb_pending_from_status($statuses)
+{
     $pending = array();
 
-    foreach (pg_innodb_table_status(pg_innodb_core_tables()) as $table => $status) {
-        if ($status['engine'] !== 'innodb') {
+    foreach ((array) $statuses as $table => $status) {
+        if (($status['engine'] !== 'innodb') && ($status['engine'] !== '')) {
             $pending[$table] = $status;
         }
     }
@@ -1027,14 +1069,14 @@ function pg_innodb_convert_table($table, $options = array())
     $result['rows'] = $status[$table]['rows'];
     $result['bytes'] = $status[$table]['bytes'];
 
-    $marker = @json_decode((string) @file_get_contents(pg_innodb_temp_marker()), true);
+    $marker = pg_innodb_marker_read();
     $marker_started = pg_innodb_marker_started($marker, $table);
 
     if ($status[$table]['engine'] === 'innodb') {
         // A marker left by an attempt that the server finished after the
         // request had gone.
         if ($marker_started !== null) {
-            pg_innodb_marker_write(pg_innodb_marker_end($marker, $table));
+            pg_innodb_marker_finish($table);
         }
         $result['state'] = 'already';
         return $result;
@@ -1077,8 +1119,7 @@ function pg_innodb_convert_table($table, $options = array())
         return $result;
     }
 
-    $marker = pg_innodb_marker_begin($marker, $table, time(), (function_exists('getmypid') ? (int) getmypid() : 0));
-    pg_innodb_marker_write($marker);
+    pg_innodb_marker_write(pg_innodb_marker_begin(pg_innodb_marker_read(), $table, time(), (function_exists('getmypid') ? (int) getmypid() : 0)));
 
     // The session settings are put back afterwards; the same connection
     // carries on with the rest of the request.
@@ -1117,7 +1158,7 @@ function pg_innodb_convert_table($table, $options = array())
         db_q("SET SESSION sql_mode = ?", array((string) $previous['sql_mode']));
     }
 
-    pg_innodb_marker_write(pg_innodb_marker_end($marker, $table));
+    pg_innodb_marker_finish($table);
 
     if ($done) {
         $result['state'] = 'converted';

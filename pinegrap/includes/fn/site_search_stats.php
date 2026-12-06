@@ -63,21 +63,30 @@ function pg_site_search_stats_ready()
 }
 
 /**
- * A search text in the form the rollup keeps it: lower case (a dotted
- * capital İ becomes i, not i with a combining dot), one space between words,
- * no space at either end, at most PG_SITE_SEARCH_TERM_MAX characters. '' for
- * a text without a letter or a digit. Pure.
+ * A search text in the form the rollup keeps it: lower case, one space
+ * between words, no space at either end, at most PG_SITE_SEARCH_TERM_MAX
+ * characters. '' for a text without a letter or a digit. A dotted capital İ
+ * becomes i (not i with a combining dot); a capital I becomes a dotless ı on
+ * a page in Turkish ($language 'tr', 'tr-TR'), else i. The term stays a
+ * spelling a visitor typed: i, ı, I and İ are not folded to one letter,
+ * since a promote line is made from it. Pure.
  *
- * @param mixed $query
+ * @param mixed  $query
+ * @param string $language the language of the page searched on
  * @return string
  */
-function pg_site_search_term($query)
+function pg_site_search_term($query, $language = '')
 {
     if (!is_scalar($query)) {
         return '';
     }
 
     $term = str_replace("\u{0130}", 'i', (string) $query);
+
+    if (pg_site_search_language_is_turkish($language)) {
+        $term = str_replace('I', "\u{0131}", $term);
+    }
+
     $term = (string) preg_replace('/[\s\x{00a0}]+/u', ' ', $term);
     $term = trim(mb_strtolower($term, 'UTF-8'));
 
@@ -90,6 +99,30 @@ function pg_site_search_term($query)
     }
 
     return $term;
+}
+
+/**
+ * True for a Turkish language code: 'tr', or 'tr' with a region ('tr-TR',
+ * 'tr_TR'), in any case. Pure.
+ *
+ * @param mixed $language
+ * @return bool
+ */
+function pg_site_search_language_is_turkish($language)
+{
+    return is_string($language) && (bool) preg_match('/^tr(?:[-_][a-z0-9]+)?$/i', trim($language));
+}
+
+/**
+ * The language of the page being drawn: the visitor's language on a page
+ * served in another language, else the site's source language; '' where the
+ * translation module is not loaded.
+ *
+ * @return string
+ */
+function pg_site_search_language()
+{
+    return function_exists('pg_tr_mail_language') ? (string) pg_tr_mail_language() : '';
 }
 
 /**
@@ -231,7 +264,7 @@ function pg_site_search_upsert_sql($searches, $zero, $clicks)
  */
 function pg_site_search_count($query, $results)
 {
-    $term = pg_site_search_term($query);
+    $term = pg_site_search_term($query, pg_site_search_language());
 
     if (($term === '') || !pg_site_search_countable()) {
         return false;
@@ -370,7 +403,7 @@ function pg_site_search_click_script($term, $signature, array $urls, $endpoint)
  */
 function pg_site_search_click_script_for($query, array $urls)
 {
-    $term = pg_site_search_term($query);
+    $term = pg_site_search_term($query, pg_site_search_language());
 
     if (($term === '') || !pg_site_search_stats_ready()) {
         return '';
@@ -532,22 +565,26 @@ function pg_site_search_overview_query($raw, $now = 0)
 
 /**
  * The totals of a period: searches, zero_results, clicks and the number of
- * terms. Rows are summed, never counted as searches. Pure; the first and the
- * last day (Y-m-d, both included) are bound.
+ * terms searched for. Rows are summed, never counted as searches. A row a
+ * result click added on a day without a counted search of its term (the
+ * search before midnight, the click after it) holds no search, so its term
+ * is not counted. Pure; the first and the last day (Y-m-d, both included)
+ * are bound.
  *
  * @return string
  */
 function pg_site_search_summary_sql()
 {
     return "SELECT COALESCE(SUM(searches), 0) AS searches, COALESCE(SUM(zero_results), 0) AS zero_results,"
-        . " COALESCE(SUM(clicks), 0) AS clicks, COUNT(DISTINCT term) AS terms"
+        . " COALESCE(SUM(clicks), 0) AS clicks, COUNT(DISTINCT CASE WHEN searches > 0 THEN term END) AS terms"
         . " FROM site_search_daily WHERE day >= ? AND day <= ?";
 }
 
 /**
- * The terms of a period, summed: 'top' by searches, 'zero' only those that
- * found nothing at least once, by those searches. Pure; the first and the
- * last day are bound.
+ * The terms of a period, summed: 'top' by searches, only terms searched for
+ * in the period (a term with clicks alone is left out), 'zero' only those
+ * that found nothing at least once, by those searches. Pure; the first and
+ * the last day are bound.
  *
  * @param string $kind 'top' or 'zero'
  * @param int    $limit
@@ -560,7 +597,7 @@ function pg_site_search_terms_sql($kind, $limit = 100)
     return "SELECT term, SUM(searches) AS searches, SUM(zero_results) AS zero_results, SUM(clicks) AS clicks"
         . " FROM site_search_daily WHERE day >= ? AND day <= ?"
         . " GROUP BY term"
-        . (($kind === 'zero') ? " HAVING SUM(zero_results) > 0" : "")
+        . (($kind === 'zero') ? " HAVING SUM(zero_results) > 0" : " HAVING SUM(searches) > 0")
         . " ORDER BY " . $order . " DESC, term ASC"
         . " LIMIT " . max(1, min(1000, (int) $limit));
 }

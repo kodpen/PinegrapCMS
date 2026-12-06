@@ -41,23 +41,13 @@
 - design-template-own-looks-order.md: Order of the polishing round after Launch: every shipped template's family and pages steps, in which order, and where each template stands
 - design-template-own-looks.md: Plan (owner 2026-11-07): block families in their own source files (B0), Launch as an Apple-like product page (L1-L3), then a polishing round for every template
 - designer-use-round.md: Plan (owner 2026-11-26): the Page Design Studio's features of 2026-11 used in a browser as a first-time person, their faults fixed, their look brought to the chrome's rules; steps UR1 to UR8
+- development-mode-setting.md: Plan (owner 2026-12-06): development mode switched on from Site Settings › Updates and maintenance as well as from config.php, and no security alert sent while it is on; one step, DM1
 - erp-edocument-leftovers.md: Open ERP work (e-document phase 3): Paraşüt send path, queue worker, İşbaşı live key, code lists, e-waybill, accountant sign-off; owner works on it locally
 - erp-parasut-open-work.md: Paraşüt work left after the staging round of 2026-11-27 and its six fixes: what staging could not try, the decisions #2440-#2442, the queue worker, incoming e-invoices; where to start
 - file-bin-confirm-word.md: Plan (owner 2026-12-01): moving plain files to the File Manager's Recycle Bin asks with a button only; the typed word stays for folders, pages and the rest; one step, BW1
 - first-use-dead-ends-steps-2.md: Plan first-use-dead-ends, step FU3: a button's data-confirm-content question is asked in the panel's own confirm dialog, not the browser's; which handlers, the delete's look, what stays for later
 - first-use-dead-ends-steps.md: Plan first-use-dead-ends, steps FU1 (the Workspace's direct messages) and FU2 (the File Manager's New menu and the editor's close question): what each draws, the texts, tests, screen check
 - first-use-dead-ends.md: Plan (owner 2026-12-01): dead ends met on first use: direct messages' door, the File Manager's New menu, an editor closed unsaved, Delete asked in the browser's box; steps FU1 to FU3
-- flows-assist-box-card.md: Plan flows-assist-box: the work card of the "Complete with an assistant" box in its four states (board C) and the job record in the run view (board D), in words
-- flows-assist-box-engine.md: Plan flows-assist-box: the box's schema (tables ws_assist_jobs and ws_assist_items, column assist_job_id on ws_ai_requests and ws_ai_changes), its log lines and its modules
-- flows-assist-box-later.md: Plan flows-assist-box, Phases 2 to 5 of the "Complete with an assistant" box, not to be started: permissions and apply, more areas and the trial, Claude and agents, making forms and pages
-- flows-assist-box-limits.md: Plan flows-assist-box: the limits the "Complete with an assistant" box owns (instruction, memory texts, records and changes a run, turns, time, decision closing, tokens)
-- flows-assist-box-list.md: Plan flows-assist-box: how the "Complete with an assistant" box walks a list (AB4): record sources, filters, the cursor, skipping a record that has not changed
-- flows-assist-box-rules.md: Plan flows-assist-box: the owner's three answers of 2026-12-03 and the rules every step of the "Complete with an assistant" box keeps: the gate, the actor's rights, proposals
-- flows-assist-box-run.md: Plan flows-assist-box: how a job of the "Complete with an assistant" box runs: start, the brief, the assistant's tools, waiting for decisions, the six outcomes, the outputs
-- flows-assist-box-screens.md: Plan flows-assist-box: Phase 1's screens in words with their English labels: the box on the canvas, its Job and Outputs tabs (boards A and B of the drawing)
-- flows-assist-box-steps-2.md: Plan flows-assist-box: what the steps AB4-AB6 of the "Complete with an assistant" box change (over a list, the work card, the run record)
-- flows-assist-box-steps.md: Plan flows-assist-box: what the steps AB1-AB3 of the "Complete with an assistant" box change (schema, the box, the job engine) and what every step's PR says
-- flows-assist-box.md: Plan (owner 2026-12-03): the flow box "Complete with an assistant" (kind `assist`): an assistant checks and changes site records and reports on a work card; Phase 1 steps AB1-AB6
 - flows-first-use-steps.md: Steps FF1 to FF4 of flows-first-use: box names by kind in the trial, notices, card and log; the editor's List view, run card, badge and bar; Quick setup's dry check; words
 - flows-first-use.md: Plan (owner 2026-12-02): what a first flow meets on the Flows screens; four steps FF1-FF4: box names, the editor's List and run views, Quick setup's Summary, words
 - github-channel-connection.md: Plan (owner 2026-11-08): connect GitHub with OAuth from Settings › Connections, the site sets its own webhook on chosen repositories and writes CI, pull request and label lines into a channel
@@ -88,6 +78,9 @@
 - product-picture-tiles-steps.md: Plan product-picture-tiles: what each step PT1-PT7 changes, where, and what it leaves to the next
 - product-picture-tiles.md: Plan (owner 2026-12-01): the Pictures card of the product and product group screens and the variant strip on one part, picture tiles, with a picture's menu and upload options; steps PT1-PT7
 - record-page-staff-preview.md: Plan (owner 2026-12-01): signed-in staff who may edit a form's records see a record that is not live on its designed page, marked "not live"; one step, RP1
+- record-pages-measured-steps-2.md: Steps RP4 to RP6 of plan record-pages-measured: the SEO tables take records, the pass audits each public record, the SEO panel and score column on the record screens
+- record-pages-measured-steps.md: Steps RP1 to RP3 of plan record-pages-measured: content forms out of the reply counts, a visit landing on its record, records ranked among the pages by title
+- record-pages-measured.md: Plan (owner 2026-12-04): a record page (blog post, collection record) is measured as a page of its own: no reply count, its own visits in the page lists, its own SEO audit
 - reverse-oauth-leftovers.md: Remaining outside-account connections (Meta, Business Profile, social posting, AI accounts), the connect.pinegrap.com broker and open decisions
 - sales-map-world.md: Plan (owner 2026-12-03): the Sales map card draws the world map when the home country has no region map; one step, SW1, from a tested branch
 - settings-scan-findings.md: Faults the 2026-11-21 scan of the Site Settings panes left on Maintenance; a step deletes its lines, the last one the file
@@ -97,7 +90,7 @@
 - shop-desk-first-use-steps.md: Steps OL1 and OS1 of shop-desk-first-use: the Orders list's empty state, the order screen of a counter sale, what the cancel box says and the cancelled order's rows
 - shop-desk-first-use.md: Plan (owner 2026-12-02): what a first counter sale, its cancel and a first shipping method meet in the panel; five steps that share no file, OL1, OS1, SM1, SZ1, CS1
 - site-problem-report-steps.md: Steps SR1 to SR6 of the site problem report plan: the summary and its preview, the Kodpen API's intake, consent and the daily send, panel JavaScript errors, the reader's rule
-- site-problem-report.md: Plan (owner 2026-12-02, after the launch): an opt-in problem report a site sends to the Kodpen API, a counted summary of its own error records with no personal data
+- site-problem-report.md: Plan (owner 2026-12-02, opened 2026-12-04): an opt-in problem report a site sends to the Kodpen API, a counted summary of its own error records with no personal data
 - site-units-setting.md: Plan (owner 2026-12-01): a site-wide choice of units, kilograms and centimetres or pounds and inches, for the boxes that take a weight or a size; one config column; steps UN1, UN2
 - storefront-api-acp-ucp.md: Storefront API design note: OpenAI ACP checkout_sessions mapped onto the storefront routes, the UCP manifest after checkout exists, MCP tools under the customer's consent, WAF agent verification
 - storefront-api-agentic-commerce.md: Plan (approved 2026-10-19; design note first, code after 2026.11.0 ships, #3798): public storefront API (cart, checkout, customer auth), base for OpenAI ACP and Google UCP bindings
@@ -108,6 +101,11 @@
 - storefront-api-routes-cart.md: Storefront API design note: the cart routes (create, read, add/update/remove line, coupon, shipping choice), their scopes and the cart code each one calls instead of copying it
 - storefront-api-routes-checkout.md: Storefront API design note: checkout routes (create from cart, totals, payment intent through the payment driver layer, confirm), the totals functions they call, guest checkout
 - storefront-api-routes-customer.md: Storefront API design note: customer routes (sign-in, sign-up, refresh, sign-out, password reset, profile, orders, addresses, returns) with scopes, limits and the website code each one calls
+- theme-picker-data.md: Plan theme-picker's lists: which look is in which of the four families, which palette in which of the five tones, the twelve ready pairs, a template's pairs in order
+- theme-picker-parts.md: Plan theme-picker's build: one script and one stylesheet drawing the picker from one catalogue in the installer, the New design window and the designer; what each host hands and gets
+- theme-picker-places.md: Plan theme-picker's three places in words, with the English labels: the installer's Design step, the New design window's Template tab, the designer's drawer and Settings › Theme
+- theme-picker-screens.md: Plan theme-picker's picker in words, with the English labels: its head, the ready themes, the fold with the looks and the palettes, a card, its states
+- theme-picker.md: Plan (owner 2026-12-06): one theme picker with ready themes for the installer's Design step, the New design window and the designer, as drawn; steps TP1-TP7
 - user-docs-2026-11-modules.md: Plan user-docs-2026-11: which 2026.11.0 feature goes on which module page of pinegrap.com (designer, SEO, commerce, ERP, Workspace, API, security), with the memory to write it from
 - user-docs-2026-11-new-pages.md: Plan user-docs-2026-11: the new pinegrap.com documentation pages (/templates, /visual-page-editor-cont, /artifact-canvas), what each holds, and where the other planned pages went instead
 - user-docs-2026-11-pages.md: Plan user-docs-2026-11: which 2026.11.0 feature goes on which existing pinegrap.com page, with the memory to write it from
@@ -118,13 +116,15 @@
 - website-features.md: Start file of the nine website-side plans (owner 2026-11-16, agent channel messages 5651 and 5667): his words, how each plan is laid out, the plans and the order their steps are given in
 - website-second-set-conditions-per-plan.md: What the architect asked of each of the eight website plans of poll 82 before they were written: newsletter, appointment link, map, customer value, referral, wholesale, event tickets, courses
 - website-second-set-conditions.md: The architect's conditions for the eight website plans of poll 82, set before they were written: tables, no second engine, scheduled work, mail, money, personal data, cache, first steps
-- workspace-board-depth-card.md: Plan workspace-board-depth: the richer task card (BD7 files and cover, BD8 sub-tasks from the task's own checklist, BD9 Duplicate, BD10 a channel's own task fields): what each adds and what it reuses
+- workspace-board-depth-card.md: Plan workspace-board-depth: the richer task card (BD7 files and cover, BD8 sub-tasks from the task's own checklist, BD9 Duplicate, BD10 own fields): what each adds and what it reuses
+- workspace-board-depth-fields.md: Plan workspace-board-depth, a channel's own task fields: BD10a (schema, model, API), BD10b (drawer rows, the "Task fields" window, the card's line), BD10c (a Flows condition)
 - workspace-board-depth-import.md: Plan workspace-board-depth: BD6, a Trello board's JSON export brought in when a channel is made: upload, preview, what maps to what, people matched by hand, batches, limits
-- workspace-board-depth-labels.md: Plan workspace-board-depth: task labels (BD4, BD5): proposed tables, team-wide and channel labels, the eight tones, where a label is made, read, filtered and grouped
+- workspace-board-depth-labels.md: Plan workspace-board-depth: task labels (BD4, BD5): tables, team-wide and channel labels, the eight tones, where a label is made, read, filtered and grouped
 - workspace-board-depth-places.md: Plan workspace-board-depth: every place a task shows (board, drawer, My Tasks, calendar, /task, Flows, API, templates) and what columns, labels, files and sub-tasks put there
-- workspace-board-depth-rules.md: Plan workspace-board-depth: the rules every step keeps (one card, status fixed and column free, every place, Flows, API), the decisions that bind it, the owner's open questions, what is never built
+- workspace-board-depth-rules.md: Plan workspace-board-depth: the rules every step keeps (one card, status fixed and column free, every place, Flows, API), the decisions that bind it, the owner's answers, what is never built
 - workspace-board-depth-screens.md: Plan workspace-board-depth: the screens in words (column head and menu, card with labels and cover, the drawer's Labels and Files, the import window) and the boards to draw
-- workspace-board-depth-stages.md: Plan workspace-board-depth: a channel's own board columns (code name stage) over the five task statuses: proposed table and column, the rules of column and status, what BD1, BD2, BD3 change
+- workspace-board-depth-stages.md: Plan workspace-board-depth: a channel's own board columns (code name stage) over the five task statuses: table and column, the rules of column and status, what BD1, BD2, BD3 change
 - workspace-board-depth-trello.md: Plan workspace-board-depth: the study of 2026-12-03, what Trello offers against the Workspace, each feature's verdict (take, extend what exists, leave) and the limits of its sources
-- workspace-board-depth-views.md: Plan workspace-board-depth: BD11 the Board tab's "Timeline" view, BD12 a read-only share link of a channel's board, BD13 the close-out
-- workspace-board-depth.md: Plan (owner 2026-12-03): the channel Board against Trello: a channel's own columns over the five task statuses, labels, a Trello import, files, cover, sub-tasks, Timeline; steps BD1-BD13
+- workspace-board-depth-views.md: Plan workspace-board-depth: BD11 and BD14 the Board tab's "Timeline" view, BD12 a read-only share link of a channel's board, BD13 the close-out
+- workspace-board-depth.md: Plan (owner 2026-12-03): the channel Board against Trello: own columns over the five task statuses, labels, a Trello import, files, cover, sub-tasks, Timeline, own fields, a share link; steps BD1-BD14
+- workspace-document-note.md: Plan (owner 2026-12-04): a document written in a channel is a note; Insert's "Document" opens the note window with "Save as a note" or "Send as Word"; a note downloads as a Word file; steps DN1-DN3

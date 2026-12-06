@@ -13,6 +13,7 @@ module: feedback_sends
 - `pg_feedback_queue_row()` (pure): the recipient by the survey's channel (address; number in `pg_sms_number()` form), `person_hash`, `subject_id` (service, calendar event, course, form page, mail box), `staff_user_id` (`booking_staff.user_id`), `due_at` = now + delay moved into the sending hours.
 - `pg_feedback_queue()` inserts, then in the same call `pg_feedback_set_due()` writes `token_hash` of the `answer` token issued at `due_at`: the sender rebuilds the link from id and `due_at`. The send signs it again at the send time (`pg_feedback_send_due()` sets `due_at` to now once claimed), so the link holds 30 days from the send, as the reminder and the no-answer rule count. No key (`ENCRYPTION_KEY`), no row.
 - A person with a row of the same survey still queued gets no second one (two tickets, two addresses of one order).
+- At the send `pg_feedback_record_facts()` gets the row's `contact_id` and its recipient as `email`: a course row keeps no member id, so the member is found by that address (before #13692 every course survey was cancelled at the send as a record gone).
 
 ## What cancels a waiting survey at once?
 - `booking.cancelled` (in `pg_feedback_heard()`), an order cancelled (`process_order_cancellation()`) or fully refunded (`pg_return_refund()`), beside `pg_review_request_cancel()`; a conversation opened again by hand (`ws_mail_conversation_set()`): `pg_feedback_cancel_record()` sets queued rows to 3. The send looks again too: [[feedback-send-pass]].

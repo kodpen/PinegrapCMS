@@ -22,7 +22,9 @@
  *
  * A consultation request is the smaller form: the service, where to meet
  * (the studio, a video call or the site) and the preferred days in words.
- * There is no calendar: the studio answers under the request with a time.
+ * The studio answers under the request with a time. A free first meeting
+ * can also be taken at once on the booking page (the booking widget),
+ * beside the request.
  *
  * Both forms start their service with what a link sends (?service=: the
  * service's title, as parts.php writes it on the service pages and the
@@ -241,7 +243,17 @@ $enquiry_pages[] = array(
     'tree'             => $form_page(lang('Book a Consultation'),
         lang('The first consultation is free: an hour at the studio, on a video call or on your site to talk about what you need.'),
         'consultation_form',
-        $form_aside(array(
+        array_merge(array(
+            // The way to take a free time at once (book_online).
+            $el('div', 'p-4 border mb-4', lang('Book a First Meeting Online'), array(
+                $el('p', 'd-flex align-items-center gap-2 fw-semibold mb-2', lang('Title'), array(
+                    $icon('bi-lightning-charge', 'text-primary'),
+                    $span(lang('Pick a free time now'), '', lang('Text')),
+                )),
+                $para(lang('At the studio, on a video call or on your site: choose a free time with an architect and the first meeting is yours as soon as you confirm.'), 'small text-body-secondary mb-3'),
+                $link(lang('Book a First Meeting Online'), '{{page:book_online}}', 'btn btn-sm btn-outline-primary rounded-0 px-3'),
+            )),
+        ), $form_aside(array(
             lang('Your consultation request opens its own page, and an account for you if you have none.'),
             lang('Within two working days we write a time under it that suits the days you gave.'),
             lang('You confirm the time, or ask for another, on the same page.'),
@@ -249,7 +261,49 @@ $enquiry_pages[] = array(
             lang('About an hour with an architect or an interior designer.'),
             lang('Bring photos, a plan or just an idea.'),
             lang('No obligation: you decide afterwards.'),
-        ))),
+        )))),
+);
+
+// Book online: the booking widget's starter (the kind of first meeting,
+// the architect, the day and the free time, the client's details) beside
+// the consultation request, for a meeting the widget does not offer or a
+// project that needs a word first.
+$enquiry_pages[] = array(
+    'key'              => 'book_online',
+    'name'             => lang('book-a-first-meeting'),
+    'folder'           => 'public',
+    'title'            => lang('Book a First Meeting Online'),
+    'meta_description' => lang('Book a free first meeting with the studio online: pick a free time with an architect, and it is yours as soon as you confirm.'),
+    'tree'             => $page(array(
+        $page_header(lang('Book a First Meeting Online'), lang('Pick where to meet and a free time; it is yours as soon as you confirm, and the confirmation comes by e-mail.')),
+        $el('section', 'py-5', lang('Content'), array(
+            $container(array(
+                $row(array(
+                    $col(array(
+                        $el('div', 'p-4 p-lg-5 border', lang('Booking Card'), array($widget('booking_slots'))),
+                    ), '', '8'),
+                    $col(array(
+                        $el('div', 'p-4 bg-body-tertiary mb-4', lang('Request'), array(
+                            $el('p', 'd-flex align-items-center gap-2 fw-semibold mb-2', lang('Title'), array(
+                                $icon('bi-chat-square-text', 'text-primary'),
+                                $span(lang('Rather ask first?'), '', lang('Text')),
+                            )),
+                            $para(lang('A larger project, several people at the table or days that are not offered: send a consultation request and we answer with a time.'), 'small text-body-secondary mb-3'),
+                            $link(lang('Book a Consultation'), '{{page:consultation}}', 'btn btn-sm btn-outline-primary rounded-0 px-3'),
+                        )),
+                        $el('div', 'p-4 border', lang('Studio Hours'), array(
+                            $el('p', 'd-flex align-items-center gap-2 fw-semibold mb-2', lang('Title'), array(
+                                $icon('bi-clock'),
+                                $span(lang('Studio Hours'), '', lang('Text')),
+                            )),
+                            $para($studio['hours'], 'small text-body-secondary mb-1'),
+                            $para($studio['phone'], 'small fw-semibold mb-0'),
+                        )),
+                    ), '', '4'),
+                ), '4', '', 'g-lg-5'),
+            )),
+        ), array('id' => 'ai-book-online', '_fx' => array('effect' => 'fade', 'trigger' => 'view'))),
+    ), false),
 );
 
 $enquiry_pages[] = array(
@@ -649,6 +703,15 @@ $consultation_row = function ($staff) use ($request_row, $row_item, $sample_cons
 };
 
 $enquiry_widgets = array(
+
+    // A first meeting at a free time: the booking widget's own starter
+    // layout.
+    'booking_slots' => array(
+        'page'   => 'book_online',
+        'slug'   => lang('booking'),
+        'config' => array('regionType' => 'booking'),
+        'tree'   => 'starter',
+    ),
 
     // The project enquiry: the fields are the page's form. The service
     // starts with what a link sends (?service=). The Status is the

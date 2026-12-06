@@ -174,7 +174,7 @@ function test_carrier_label_basitkargo_create_opens_the_order_and_reads_the_svg(
 	pg_assert_same('10042', $body['content']['code']);
 	pg_assert_same(array(array('name' => 'Mug', 'quantity' => 2)), $body['content']['items']);
 	pg_assert_same(array(array('height' => 10.5, 'width' => 20, 'depth' => 30, 'weight' => 1.25)), $body['content']['packages']);
-	pg_assert_same(array('name' => 'Ayşe Yılmaz', 'phone' => '+905051234567', 'email' => 'ayse@example.com', 'city' => 'İzmir', 'town' => 'Konak', 'address' => 'Kıbrıs Şehitleri Cad. No: 12 Daire 4'), $body['client']);
+	pg_assert_same(array('name' => 'Ayşe Yılmaz', 'phone' => '5051234567', 'email' => 'ayse@example.com', 'city' => 'İzmir', 'town' => 'Konak', 'address' => 'Kıbrıs Şehitleri Cad. No: 12 Daire 4'), $body['client']);
 	pg_assert_same(349.9, $body['orderTotal']);
 	pg_assert_same('abc-123', $body['addressId']);
 	pg_assert_false(isset($body['brandId']));
@@ -244,10 +244,12 @@ function test_carrier_label_basitkargo_unclear_answers()
 	pg_assert_same(2, count($sent));
 	pg_assert_same(array_values(preg_grep('/^Idempotency-Key/', $sent[0]['headers'])), array_values(preg_grep('/^Idempotency-Key/', $sent[1]['headers'])), 'the same key');
 
-	carrier_label_basitkargo_test_stub(array('POST /v2/order/barcode' => array(array(409, ''))));
+	carrier_label_basitkargo_test_stub(array('POST /v2/order/barcode' => array(array(409, ''), array(409, ''))));
 	$answer = pg_label_call('basitkargo', 'create', array(carrier_label_basitkargo_test_shipment(), carrier_label_basitkargo_test_account()));
+	$sent = carrier_label_basitkargo_test_sent();
 	carrier_label_basitkargo_test_done();
 	pg_assert_true($answer['unclear'], '409');
+	pg_assert_same(2, count($sent), 'a 409 is asked once more, not again and again');
 
 	carrier_label_basitkargo_test_stub(array('POST /v2/order/barcode' => array(array(502, '<html>Bad gateway</html>'))));
 	$answer = pg_label_call('basitkargo', 'create', array(carrier_label_basitkargo_test_shipment(), carrier_label_basitkargo_test_account()));
@@ -323,7 +325,7 @@ function test_carrier_label_basitkargo_label_and_track()
 
 	pg_assert_true($track['success'], $track['error']);
 	pg_assert_same('out_for_delivery', $track['status']);
-	pg_assert_same(strtotime('2026-10-31T08:40:10'), $track['status_at']);
+	pg_assert_same(pg_label_basitkargo_time('2026-10-31T08:40:10'), $track['status_at']);
 	pg_assert_same('SRT7700112233', $track['tracking_number']);
 	pg_assert_same('surat', $track['carrier'], 'an own-contract code names the carrier too');
 
@@ -362,7 +364,7 @@ function test_carrier_label_basitkargo_track_takes_the_latest_trace()
 	carrier_label_basitkargo_test_done();
 
 	pg_assert_true($track['success'], $track['error']);
-	pg_assert_same(strtotime('2026-10-31T08:40:10'), $track['status_at'], 'newest first, as the reference lists them');
+	pg_assert_same(pg_label_basitkargo_time('2026-10-31T08:40:10'), $track['status_at'], 'newest first, as the reference lists them');
 	pg_assert_same(array('Basit Kargo: Konak Şube.'), $track['log']);
 
 	$trace = pg_label_basitkargo_latest_trace(array('traces' => array(
@@ -443,4 +445,134 @@ function test_carrier_label_basitkargo_town_is_the_district_else_the_city()
 	$body = pg_label_basitkargo_order_body($shipment, carrier_label_basitkargo_test_account(), 'ECONOMIC');
 	pg_assert_same('Karşıyaka', $body['client']['town']);
 	pg_assert_same('İzmir', $body['client']['city']);
+}
+
+// Basit Kargo writes its times without a zone, in Turkish time: a trace read
+// on a site set to another zone is at the same moment, not hours off.
+function test_carrier_label_basitkargo_times_are_turkish_time()
+{
+	$zone = date_default_timezone_get();
+	$expected = gmmktime(5, 40, 10, 10, 31, 2026);
+
+	foreach (array('UTC', 'America/New_York', 'Asia/Tokyo') as $site_zone) {
+		date_default_timezone_set($site_zone);
+		pg_assert_same($expected, pg_label_basitkargo_time('2026-10-31T08:40:10'), $site_zone);
+		pg_assert_same($expected, pg_label_basitkargo_time('2026-10-31T08:40:10.755'), 'fraction, ' . $site_zone);
+	}
+
+	date_default_timezone_set($zone);
+
+	pg_assert_same(gmmktime(8, 40, 10, 10, 31, 2026), pg_label_basitkargo_time('2026-10-31T08:40:10Z'), 'a named zone is kept');
+	pg_assert_same(gmmktime(6, 40, 10, 10, 31, 2026), pg_label_basitkargo_time('2026-10-31T08:40:10+02:00'));
+	pg_assert_same(0, pg_label_basitkargo_time('not a time'));
+	pg_assert_same(0, pg_label_basitkargo_time('2026-02-30T08:40:10'));
+	pg_assert_same(0, pg_label_basitkargo_time(null));
+
+	$order = json_decode(carrier_label_basitkargo_test_fixture('order_shipped.json'), true);
+	date_default_timezone_set('UTC');
+	$answer = pg_label_basitkargo_track_answer($order, '888-6AR-OUP');
+	date_default_timezone_set($zone);
+	pg_assert_same($expected, $answer['status_at'], 'track() and the webhook read the trace in Turkish time');
+}
+
+// Basit Kargo counts ten digits once all but digits are taken out: the
+// country code or the leading zero a Turkish number is written with is
+// dropped; a number of another shape goes as typed, so its refusal names it.
+function test_carrier_label_basitkargo_phone_is_ten_digits()
+{
+	foreach (array(
+		'+90 505 123 45 67'  => '5051234567',
+		'+905051234567'      => '5051234567',
+		'0090 505 1234567'   => '5051234567',
+		'0 (505) 123-45-67'  => '5051234567',
+		'05051234567'        => '5051234567',
+		'5051234567'         => '5051234567',
+		'0232 444 55 66'     => '2324445566',
+		'+49 30 1234567'     => '+49 30 1234567',
+		''                   => '',
+	) as $typed => $sent) {
+		pg_assert_same($sent, pg_label_basitkargo_phone($typed), $typed);
+	}
+}
+
+// The reference: while the first request with a key is still being made the
+// service answers 409; the same key is asked again a few seconds later. A
+// timeout followed by a 409 then gets the order, not an unclear failure.
+function test_carrier_label_basitkargo_in_progress_is_asked_again()
+{
+	carrier_label_basitkargo_test_stub(array(
+		'POST /v2/order/barcode'     => array(array(0, ''), array(409, '{"message":"İstek işleniyor."}'), 'order_barcode.json'),
+		'GET /label/svg/888-6AR-OUP' => array('label.svg'),
+	));
+
+	$answer = pg_label_call('basitkargo', 'create', array(carrier_label_basitkargo_test_shipment(), carrier_label_basitkargo_test_account()));
+	$sent = $GLOBALS['carrier_label_basitkargo_test_sent'];
+	$waits = pg_label_basitkargo_waits();
+	carrier_label_basitkargo_test_done();
+
+	pg_assert_true($answer['success'], isset($answer['error']) ? $answer['error'] : '');
+	pg_assert_same('888-6AR-OUP', $answer['reference']);
+	pg_assert_same(4, count($sent));
+	pg_assert_same(1, count(array_unique(array_map(function ($request) {
+		return implode('', preg_grep('/^Idempotency-Key/', $request['headers']));
+	}, array_slice($sent, 0, 3)))), 'the same key each time');
+	pg_assert_same(array(5), $waits, 'a wait of a few seconds before the 409 is asked again');
+
+	// A request without a key (a cancel) is not asked again on a 409.
+	carrier_label_basitkargo_test_stub(array(
+		'GET /v2/order/888-6AR-OUP'          => array('order_shipped.json'),
+		'DELETE /order/barcode/BK4815162342' => array(array(409, '')),
+	));
+	$answer = pg_label_call('basitkargo', 'cancel', array('888-6AR-OUP', carrier_label_basitkargo_test_account()));
+	$sent = carrier_label_basitkargo_test_sent();
+	carrier_label_basitkargo_test_done();
+	pg_assert_false($answer['success']);
+	pg_assert_same(2, count($sent));
+}
+
+// A create that went out without an answer may have opened the order: when
+// the second ask meets the rate limit, the failure is unclear, not a plain
+// refusal a merchant would answer by buying the label again.
+function test_carrier_label_basitkargo_rate_limit_after_a_lost_answer_is_unclear()
+{
+	carrier_label_basitkargo_test_stub(array(
+		'POST /v2/order/barcode' => array(array(0, ''), array(429, '', "HTTP/1.1 429 Too Many Requests\r\nRetry-After: 34\r\n")),
+	));
+
+	$answer = pg_label_call('basitkargo', 'create', array(carrier_label_basitkargo_test_shipment(), carrier_label_basitkargo_test_account()));
+	carrier_label_basitkargo_test_done();
+
+	pg_assert_false($answer['success']);
+	pg_assert_true($answer['unclear'], 'the first request may have opened the order');
+
+	// A 429 to the first request opened nothing: still a plain refusal.
+	carrier_label_basitkargo_test_stub(array(
+		'POST /v2/order/barcode' => array(array(429, '', "HTTP/1.1 429 Too Many Requests\r\nRetry-After: 34\r\n")),
+	));
+
+	$answer = pg_label_call('basitkargo', 'create', array(carrier_label_basitkargo_test_shipment(), carrier_label_basitkargo_test_account()));
+	carrier_label_basitkargo_test_done();
+
+	pg_assert_false($answer['success']);
+	pg_assert_false($answer['unclear']);
+	pg_assert_contains('34', $answer['error']);
+}
+
+// orderTotal is in lira (the reference): an order in another currency sends
+// none rather than its amount read as lira.
+function test_carrier_label_basitkargo_order_total_is_lira_only()
+{
+	$shipment = carrier_label_basitkargo_test_shipment();
+	$account = carrier_label_basitkargo_test_account();
+
+	pg_assert_same(349.9, pg_label_basitkargo_order_body($shipment, $account, 'ECONOMIC')['orderTotal']);
+
+	$shipment['currency'] = '';
+	pg_assert_same(349.9, pg_label_basitkargo_order_body($shipment, $account, 'ECONOMIC')['orderTotal'], 'TRY when empty');
+
+	$shipment['currency'] = 'try';
+	pg_assert_same(349.9, pg_label_basitkargo_order_body($shipment, $account, 'ECONOMIC')['orderTotal']);
+
+	$shipment['currency'] = 'EUR';
+	pg_assert_false(array_key_exists('orderTotal', pg_label_basitkargo_order_body($shipment, $account, 'ECONOMIC')), 'EUR');
 }

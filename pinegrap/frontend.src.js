@@ -587,6 +587,13 @@ function change_quick_add_product_id(product_id)
 // this function initializes a dynamic ad region and starts the animation
 function software_initialize_dynamic_ad_region(ad_region_name, transition_type, transition_duration, slideshow, slideshow_interval, slideshow_continuous)
 {
+    // A blank Interval is stored as 0; turn every five seconds instead of
+    // starting a 0 ms timer (the slide and fade timers both read this).
+    slideshow_interval = parseInt(slideshow_interval, 10);
+    if (!(slideshow_interval >= 1)) {
+        slideshow_interval = 5;
+    }
+
     // when the document is ready, then continue
     software_$(document).ready(function () {
         var ad_elements = software_$('#software_ad_region_' + ad_region_name + ' .items > div');
@@ -2086,11 +2093,33 @@ var software = {
         });
     },
 
+    // The address an auto dialog frames: a page of this site gets pg_popup=1,
+    // so get_page.php counts no visit or page view for the framed draw
+    // (pg_request_is_popup_frame()); the pop-up's own counts say it was seen.
+    // Another site's address, or one the browser cannot read, is unchanged.
+    popup_frame_url: function(address) {
+        var url;
+
+        try {
+            url = new URL(address, window.location.href);
+        } catch (e) {
+            return address;
+        }
+
+        if (url.origin !== window.location.origin) {
+            return address;
+        }
+
+        url.searchParams.set('pg_popup', '1');
+
+        return url.href;
+    },
+
     // Opens one auto dialog: centred over the page, which waits, or as a
     // bar at the top or bottom or a card in the corner beside a page that
     // stays usable; then remembers that this visitor saw it.
     show_auto_dialog: function(auto_dialog, preview, memory) {
-        var dialog = {url: auto_dialog.url};
+        var dialog = {url: software.popup_frame_url(auto_dialog.url)};
 
         // A designed pop-up: its shared component was drawn once into a
         // <template> at the body's end (pg_auto_dialog_templates()); a copy
@@ -5995,6 +6024,17 @@ var software = {
                 var box = dialog.getBoundingClientRect();
 
                 if ((event.clientX < box.left) || (event.clientX > box.right) || (event.clientY < box.top) || (event.clientY > box.bottom)) {
+                    shut();
+                }
+            });
+        }
+
+        // A dialog opened with show() (a bar or a corner card) is not closed
+        // by the browser on Escape, as a modal one is: the key closes it here.
+        if (!modal) {
+            dialog.addEventListener('keydown', function(event) {
+                if (event.key === 'Escape') {
+                    event.preventDefault();
                     shut();
                 }
             });

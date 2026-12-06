@@ -1300,12 +1300,39 @@ function pg_csv_formula_unguard($value)
     return $value;
 }
 
+// The escape character of fputcsv() and fgetcsv() for a panel export and its
+// read back by Export to Excel: none from PHP 7.4 (exact RFC 4180, a quote
+// is always doubled), a backslash before, where none is not taken. With a
+// backslash, a quote right after one (JSON's \") was left undoubled and the
+// cell broke in a spreadsheet.
+function pg_csv_escape_char()
+{
+    return (PHP_VERSION_ID >= 70400) ? '' : '\\';
+}
+
 // Prepares an untrusted value for a double-quoted CSV cell: the formula guard
 // plus doubled embedded quotes. Returns the cell body only; the caller adds
 // the surrounding quotes.
 function csv_cell($value)
 {
     return str_replace('"', '""', pg_csv_formula_guard($value));
+}
+
+// One comma-separated export line for an importer that reads it back with
+// fgetcsv() and its backslash escape: the cells at $text_indexes take the
+// formula guard, then pg_sheet_import_csv_line() quotes every cell so that a
+// cell ending in a backslash keeps it without running into the next row.
+function pg_csv_export_line($cells, $text_indexes)
+{
+    $cells = array_values($cells);
+
+    foreach ($text_indexes as $index) {
+        if (array_key_exists($index, $cells)) {
+            $cells[$index] = pg_csv_formula_guard($cells[$index]);
+        }
+    }
+
+    return pg_sheet_import_csv_line($cells, ',');
 }
 
 // The headers of a panel CSV download: UTF-8 named in the content type and
@@ -4023,6 +4050,32 @@ function check_if_pretty_urls_are_enabled($custom_form_page_id)
         return false;
     }
 }
+/**
+ * Whether router.php answers an address itself before it looks for a file,
+ * short link or page of that name: sitemap.xml, robots.txt, the MCP server
+ * (mcp.php, mcp_compact.php), the old address forms under pages/ and files/
+ * (sent on to the name after them) and the OAuth and device discovery
+ * documents under .well-known/. A page or file given such a name saves and
+ * never opens. Compared without case, as the router does. Pure.
+ *
+ * @param string $name
+ * @return bool
+ */
+function pg_page_name_router_reserved($name)
+{
+    $name = mb_strtolower((string) $name, 'UTF-8');
+
+    if (in_array($name, array('sitemap.xml', 'robots.txt', 'mcp.php', 'mcp_compact.php', '.well-known/pinegrap.json'), true)) {
+        return true;
+    }
+
+    if ((substr($name, 0, 6) === 'pages/') || (substr($name, 0, 6) === 'files/')) {
+        return true;
+    }
+
+    return preg_match('#^\.well-known/(oauth-authorization-server|openid-configuration|oauth-protected-resource(?:/.*)?)$#', $name) === 1;
+}
+
 // Create a function that is used in order to check if a page, file, short link,
 // or physical file or directory is already using a name, so that multiple items
 // won't have the same name and conflict with each other.  This function returns true
@@ -4056,9 +4109,10 @@ function check_name_availability($properties)
 
     $name = mb_strtolower($name);
 
-    // Don't allow sitemap.xml or robots.txt for name,
-    // because we generate our own dynamic content for those names.
-    if (($name == 'sitemap.xml') || ($name == 'robots.txt')) {
+    // An address the router answers itself (sitemap.xml, robots.txt, the
+    // MCP server, the old /pages/ and /files/ addresses, OAuth discovery)
+    // would never reach the item.
+    if (pg_page_name_router_reserved($name)) {
         return false;
     }
     // A language directory (/en/...) would shadow an item of the same name.

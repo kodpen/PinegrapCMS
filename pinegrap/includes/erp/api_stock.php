@@ -390,8 +390,10 @@ function erp_api_waybills_cancel($params)
         api_fail(409, 'waybill_cancelled', lang('This delivery note is already cancelled.'));
     }
 
+    // A drafted note is told to delete the draft, an invoiced one to reverse
+    // the invoice, in the screen's words.
     if (erp_waybill_invoice_state($waybill) !== 'none') {
-        api_fail(409, 'waybill_invoiced', lang('This delivery note has been invoiced. Cancel or return the invoice instead.'));
+        api_fail(409, 'waybill_invoiced', erp_waybill_cancel_refusal($waybill));
     }
 
     api_dry_run_stop('cancelled', 'erp_waybill', array('id' => (int) $waybill['id'], 'number' => (string) $waybill['full_number']));
@@ -571,10 +573,15 @@ function erp_api_stock_counts_items($params)
         $quantity = 0;
 
         if ($mode !== 'remove') {
-            if ((int) $product['inventory'] !== 1) {
-                $name = (trim((string) ($product['short_description'] ?? '')) !== '') ? (string) $product['short_description'] : (string) $product['name'];
+            $name = (trim((string) ($product['short_description'] ?? '')) !== '') ? (string) $product['short_description'] : (string) $product['name'];
 
+            if ((int) $product['inventory'] !== 1) {
                 api_fail_validation(lang(array('string' => '{var:1} does not track stock, so it is not counted.', 'vars' => $name)), $field . ($has_id ? 'product_id' : 'code'));
+            }
+
+            // The screen's refusal, asked before anything is written.
+            if (pg_bundle_ids_among(array($product['id']))) {
+                api_fail_validation(lang(array('string' => '{var:1} is a bundle: count the products in it instead.', 'vars' => $name)), $field . ($has_id ? 'product_id' : 'code'));
             }
 
             // One piece for a scan; a count that is set has to say what to.
@@ -588,7 +595,7 @@ function erp_api_stock_counts_items($params)
             $quantity = (int) $raw;
         }
 
-        $steps[] = array('mode' => $mode, 'product' => $product, 'quantity' => $quantity);
+        $steps[] = array('mode' => $mode, 'product' => $product, 'quantity' => $quantity, 'field' => $field . 'quantity');
     }
 
     if (empty($steps)) {
@@ -612,7 +619,16 @@ function erp_api_stock_counts_items($params)
 
         if (!$done['success']) {
             erp_tx_rollback();
-            api_fail(409, 'stock_count_not_open', (string) $done['error']);
+
+            // A count closed meanwhile is a conflict; anything else the add
+            // refuses (the sum of the reads past the limit) is this item's.
+            $now = erp_stock_count((int) $count['id']);
+
+            if (($now === null) || ((string) $now['status'] !== 'open')) {
+                api_fail(409, 'stock_count_not_open', (string) $done['error']);
+            }
+
+            api_fail_validation((string) $done['error'], $step['field']);
         }
     }
 
@@ -633,7 +649,12 @@ function erp_api_stock_counts_apply($params)
 {
     $count = erp_api_stock_count_for_write((int) $params['id']);
 
-    $lines = db_item("SELECT COUNT(*) AS line_count, SUM(i.counted <> p.inventory_quantity) AS changes
+    // A line whose product stopped tracking stock is not applied, so it is
+    // no change (erp_stock_count_line_skip()); the others change by
+    // erp_stock_count_target().
+    $lines = db_item("SELECT COUNT(*) AS line_count, SUM(p.inventory = '1' AND " . (erp_stock_count_scan_stock_ready()
+            ? "GREATEST(0, IF(i.scan_stock IS NULL, i.counted, CAST(i.counted AS SIGNED) + CAST(p.inventory_quantity AS SIGNED) - i.scan_stock)) <> p.inventory_quantity"
+            : "i.counted <> p.inventory_quantity") . ") AS changes
         FROM erp_stock_count_items i
         INNER JOIN products p ON p.id = i.product_id
         WHERE i.count_id = '" . (int) $count['id'] . "'");
@@ -731,7 +752,9 @@ function erp_api_stock_minimums_save($params)
     // stock without a word; the caller is told instead.
     $products = array();
 
-    foreach ((array) db_items("SELECT id, name, short_description, inventory FROM products WHERE id IN (" . implode(',', array_keys($values)) . ")") as $row) {
+    // A product in the catalogue's Recycle Bin is answered as a missing one,
+    // as the Minimum stock screen's quick edit does.
+    foreach ((array) db_items("SELECT id, name, short_description, inventory FROM products WHERE id IN (" . implode(',', array_keys($values)) . ")" . pg_catalog_bin_live_sql('products')) as $row) {
         $products[(int) $row['id']] = $row;
     }
 
@@ -767,7 +790,7 @@ function erp_api_stock_minimums_save($params)
             p.inventory_quantity, p.enabled, COALESCE(m.min_quantity, 0) AS min_quantity
         FROM products p
         LEFT JOIN erp_stock_minimums m ON m.product_id = p.id
-        WHERE p.id IN (" . implode(',', array_keys($values)) . ")
+        WHERE p.id IN (" . implode(',', array_keys($values)) . ")" . pg_catalog_bin_live_sql('p') . "
         ORDER BY p.id ASC") as $row) {
         $levels[] = erp_api_stock_level_present($row);
     }

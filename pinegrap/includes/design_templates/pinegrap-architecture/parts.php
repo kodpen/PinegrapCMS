@@ -769,6 +769,7 @@ $footer = function () use ($el, $para, $link, $icon, $span, $heading, $services,
                 $column(lang('Clients'), lang('For Clients'), array(
                     $link(lang('Start a Project'), '{{page:enquiry}}', $plain),
                     $link(lang('Book a Consultation'), '{{page:consultation}}', $plain),
+                    $link(lang('Book a First Meeting Online'), '{{page:book_online}}', $plain),
                     $link(lang('My Enquiries'), '{{page:my_enquiries}}', $plain),
                     $link(lang('How We Work'), '{{page:process}}', $plain),
                     $link(lang('FAQ'), '{{page:faq}}', $plain),

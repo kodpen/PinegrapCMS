@@ -11,10 +11,10 @@
  * and online booking of a free time; an appointment request and a health
  * plan sign-up request the owner follows from their account, with the
  * status and the reception's answers; the health plans and a few pet care
- * products in the shop when the shop is on; a contact page whose messages
- * become conversations, Pet Care Articles (the blog, filtered by the pet)
- * with its post page, a newsletter, the sign-in and account pages, a staff
- * area (the new vet form, the appointment and health plan requests, the
+ * products in the shop when the shop is on, each product with its
+ * reviews and stars; a contact page whose messages become conversations,
+ * Pet Care Articles (the blog, filtered by the pet) with its post page, a
+ * newsletter, the sign-in and account pages, a staff area (the new vet form, the appointment and health plan requests, the
  * blog and staff directory forms), a help centre that searches the whole
  * site and the e-mails. Built on Bootstrap 5. Read by pg_design_templates()
  * (includes/fn/designer.php).
@@ -160,8 +160,6 @@ $veterinary_css = implode("\n", array(
     '.pvt-eyebrow{letter-spacing:.12em;font-size:.75rem}',
     // The practice's name in the header and the footer.
     '.pvt-brand{font-family:var(--pg-font-heading);font-weight:800;letter-spacing:-.01em}',
-    // The home page's opening band: a soft wash of the primary colour.
-    '.pvt-hero{background:linear-gradient(180deg,var(--bs-primary-bg-subtle),var(--bs-body-bg))}',
     // A price on a card, a plan or in the shop: figures of one width, so
     // the prices of a column line up.
     '.pvt-price{font-family:var(--pg-font-heading);font-variant-numeric:tabular-nums;white-space:nowrap}',
@@ -200,24 +198,42 @@ $veterinary_css = implode("\n", array(
     '.bg-primary-subtle :is(.btn-outline-primary,.btn-link){--bs-btn-color:var(--bs-primary-text-emphasis)}',
     '.bg-primary-subtle .link-secondary{color:var(--bs-secondary-text-emphasis)!important}',
     '.bg-primary-subtle .btn-outline-secondary{--bs-btn-color:var(--bs-secondary-text-emphasis)}',
-    // The emergency line (account bar) and the emergency band use
-    // Bootstrap's fixed red, which no palette changes: 4.3:1 on the light
-    // grey and 3.39:1 on its soft tint, 2.94:1 on the dark grey. In light it
-    // is taken a fifth towards black where the browser mixes colours (its
-    // emphasis tint, a dark red, where it does not); in dark it takes its
-    // emphasis tint.
+    // The emergency line in the account bar uses Bootstrap's fixed red,
+    // which no palette changes: 4.3:1 on the light grey, 2.94:1 on the dark
+    // grey. In light it is taken a fifth towards black where the browser
+    // mixes colours (its emphasis tint, a dark red, where it does not); in
+    // dark it takes its emphasis tint.
     '.bg-body-tertiary .link-danger{color:var(--bs-danger-text-emphasis)!important}',
-    '.bg-danger-subtle .btn-outline-danger{--bs-btn-color:var(--bs-danger-text-emphasis)}',
     '@supports (color:color-mix(in srgb,red 50%,blue)){'
-        . '.bg-body-tertiary .link-danger{color:color-mix(in srgb,var(--bs-danger) 80%,black)!important}'
-        . '.bg-danger-subtle .btn-outline-danger{--bs-btn-color:color-mix(in srgb,var(--bs-danger) 80%,black)}}',
+        . '.bg-body-tertiary .link-danger{color:color-mix(in srgb,var(--bs-danger) 80%,black)!important}}',
     '[data-bs-theme=dark] .bg-body-tertiary .link-danger{color:var(--bs-danger-text-emphasis)!important}',
-    '[data-bs-theme=dark] .bg-danger-subtle .btn-outline-danger{--bs-btn-color:var(--bs-danger-text-emphasis)}',
 ));
 
 return array(
     'name'        => lang('Veterinary'),
-    'version'     => '1.0.3',
+    'version'     => '1.3.0',
+    // Switched on at the first Publish where they are off: the forms the
+    // requests, the vets and the contact page are, and the shop the plans,
+    // the pet care products and their reviews are sold in.
+    'features'    => array('forms', 'commerce'),
+    // Sample bookings Publish makes while Settings › Bookings has no
+    // service (includes/fn/design_template_booking.php): prices in
+    // minor units, the weekly hours of the staff member.
+    'booking'     => array(
+        'services' => array(
+            array('name' => lang('Check-up'), 'minutes' => 20, 'price' => 3500),
+            array('name' => lang('Vaccination'), 'minutes' => 15, 'price' => 2500),
+            array('name' => lang('Dental check'), 'minutes' => 30, 'price' => 4500),
+        ),
+        'staff'    => array('hours' => array(
+            1 => array(array('08:00', '19:00')),
+            2 => array(array('08:00', '19:00')),
+            3 => array(array('08:00', '19:00')),
+            4 => array(array('08:00', '19:00')),
+            5 => array(array('08:00', '19:00')),
+            6 => array(array('09:00', '13:00')),
+        )),
+    ),
     'framework'   => 'bootstrap5',
     'order'       => 125,
     'icon'        => 'bi-heart-pulse',
@@ -229,6 +245,8 @@ return array(
     // look and palette.
     'look'        => 'playful',
     'palette'     => 'emerald',
+    'palettes'    => array('deep-teal', 'pine', 'emerald'),
+    'looks'       => array('playful', 'pill'),
 
     // What the installer lists on the template's card, after the points
     // every template shares.
@@ -236,7 +254,7 @@ return array(
         lang('The services with a page each and their prices, the pets the practice treats, and the vets with a page each the staff add from a form.'),
         lang('Appointment requests and health plan sign-ups with their own page, status and the reception\'s answers, and online booking of a free time.'),
         lang('An emergency page with the out-of-hours line on every page, a first visit guide for new clients and the pet health plans.'),
-        lang('Health plans and pet care products with the shop on, Pet Care Articles by pet, a newsletter, an inbox, a staff area and a help centre.'),
+        lang('Health plans and pet care products with the shop on, each product with its owners\' reviews and stars, Pet Care Articles by pet, a newsletter, an inbox, a staff area and a help centre.'),
     ),
 
     // Made (or found again) when the template is opened; see _pg_tpl_folders().
@@ -272,10 +290,13 @@ return array(
         'email_footer' => array('name' => lang('Veterinary E-mail Footer'), 'tree' => $email_footer_tree()),
     ),
 
-    // The template's own look: its pvt- rules in one User Styles entry, and
-    // its two fonts.
+    // The template's own look: the rules of the Veterinary blocks its home,
+    // pets and new clients pages place (the pet picker hero, the age chart,
+    // the health passport) and of the Clinic: Care Guide block on the
+    // emergency page, each from its block family, then its pvt- rules in
+    // the same User Styles entry, and its two fonts.
     'assets'      => array(
-        'css'   => pg_design_template_user_styles(array(), $veterinary_css),
+        'css'   => pg_design_template_user_styles(array('veterinary-hero', 'veterinary-passport', 'veterinary-ages', 'clinic-care'), $veterinary_css),
         'fonts' => json_encode($veterinary_fonts),
     ),
 );

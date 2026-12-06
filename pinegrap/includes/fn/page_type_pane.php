@@ -147,6 +147,21 @@ function pg_page_type_user_may_set($user, $page_type)
 }
 
 /**
+ * Whether a pane save names another type than the page has now: the fields
+ * were drawn for the type the pane loaded, and saved as the stored type they
+ * would set that type's settings to its empty defaults. A post that names no
+ * type is refused as well.
+ *
+ * @param mixed  $posted  The posted page_type (the type the pane loaded)
+ * @param string $stored  The page's type now
+ * @return bool
+ */
+function pg_page_type_pane_type_changed($posted, $stored)
+{
+    return !is_string($posted) || ($posted === '') || ($posted !== (string) $stored);
+}
+
+/**
  * The page type a form post names, or $fallback when it names none: a
  * string that is one of the page types (get_page_type_names()). The column
  * is an enum, so any other value would fail the write or store an empty
@@ -163,6 +178,81 @@ function pg_page_type_posted($posted, $fallback)
     }
 
     return (string) $fallback;
+}
+
+/**
+ * The rows a page keeps for its type, which go when the type changes: the
+ * type's own options row and the records it keeps beside it (the calendars
+ * a calendar page shows, a form list view's filters, browse fields and
+ * directory links, a directory's form list views). Left behind, they came
+ * back when the page took the type again: a calendar page showed calendars
+ * nobody ticked, and a form list view filtered the new form's records by
+ * the old form's fields, which its editor no longer lists. The page's
+ * custom form fields stay: a custom form with submitted forms keeps its
+ * type, and the fields are what a page set back to its form finds. Pure.
+ *
+ * @param string $current_type The type the page has
+ * @param string $new_type     The type it is saved as
+ * @return array  Each array(table, page id column), none for the same type
+ */
+function pg_page_type_change_leftovers($current_type, $new_type)
+{
+    $current_type = (string) $current_type;
+
+    if ($current_type === (string) $new_type) {
+        return array();
+    }
+
+    $rows = array();
+
+    // The table name comes from the page type list, never from the request.
+    if (check_for_page_type_properties($current_type)) {
+        $rows[] = array(str_replace(' ', '_', $current_type) . '_pages', 'page_id');
+    }
+
+    switch ($current_type) {
+        case 'form list view':
+            $rows[] = array('form_view_directories_form_list_views_xref', 'form_list_view_page_id');
+            $rows[] = array('form_list_view_filters', 'page_id');
+            $rows[] = array('form_list_view_browse_fields', 'page_id');
+            break;
+
+        case 'form view directory':
+            $rows[] = array('form_view_directories_form_list_views_xref', 'form_view_directory_page_id');
+            break;
+
+        case 'calendar view':
+            $rows[] = array('calendar_views_calendars_xref', 'page_id');
+            break;
+
+        case 'calendar event view':
+            $rows[] = array('calendar_event_views_calendars_xref', 'page_id');
+            break;
+    }
+
+    return $rows;
+}
+
+/**
+ * Deletes what a page kept for its old type when its type changes
+ * (pg_page_type_change_leftovers()). edit_page.php and the Pages list's
+ * quick edit change a page's type through it.
+ *
+ * @param string $current_type
+ * @param string $new_type
+ * @param int    $page_id
+ * @return bool  false when a delete failed; the caller answers it in its
+ *               own way (an error page, or JSON)
+ */
+function pg_page_type_change_drop($current_type, $new_type, $page_id)
+{
+    foreach (pg_page_type_change_leftovers($current_type, $new_type) as $row) {
+        if (db_q("DELETE FROM " . $row[0] . " WHERE " . $row[1] . " = ?", array((string) (int) $page_id)) === false) {
+            return false;
+        }
+    }
+
+    return true;
 }
 
 /**
@@ -521,6 +611,12 @@ function pg_page_type_pane_request($user, $page_id)
 
     if (!pg_collab_may_edit_page((string) ($_POST['collab_key'] ?? ''), $page_id)) {
         $reply(409, array('ok' => false, 'message' => lang('These settings belong to the page somebody else is editing right now, so they are locked until they move on.')));
+    }
+
+    // The type changed elsewhere (Edit Page, the Pages list) since the pane
+    // was drawn: its fields belong to the old type and are not saved.
+    if (pg_page_type_pane_type_changed($_POST['page_type'] ?? null, $page_type)) {
+        $reply(409, array('ok' => false, 'type_changed' => true, 'message' => lang('This page\'s type was changed elsewhere, so nothing was saved. The pane now shows the settings of its new type.')));
     }
 
     // A custom form's name is its address among the forms, and a switched on

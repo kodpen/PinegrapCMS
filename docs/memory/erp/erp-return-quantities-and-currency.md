@@ -4,8 +4,8 @@ description: An ERP return's currency, rate and date, and how returned quantitie
 ---
 
 ## In which currency and on which date is a return written?
-- In the parent's currency at the parent's rate; a full return also copies `grand_total_base`, so it cancels the invoice's base value to the kuruş.
-- Dated the day it is written (or the date given); the period lock judges that date (erp-period-lock).
+- In the parent's currency at the parent's rate. The return that gives back what was left of the invoice (a full return included) takes the rest of its `grand_total_base` (`erp_return_grand_total_base()`), so the returns cancel the invoice's base value to the kuruş; each part converted alone drifted a kuruş (3 x 1.01 at 30.5: 92.43 back for 92.42), left on the account's home-currency balance (bug hunt, 2026-12-04).
+- Dated the day it is written (or the date given); the period lock judges that date (erp-period-lock). Never before the invoice it gives back: `erp_return_date_refusal()` in `erp_invoice_return()` and `POST /erp/invoices/{id}/return` (422 on `issue_date`); before, a return dated before the sale took its VAT back in an earlier period.
 
 ## How are returned quantities tracked?
 - `erp_invoice_items.returned_qty` accumulates on the parent invoice and is decremented when a return is cancelled; this stops the same goods being returned twice by two documents.

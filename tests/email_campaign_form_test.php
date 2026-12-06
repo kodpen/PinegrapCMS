@@ -180,3 +180,38 @@ function test_email_campaign_create_stores_it_paused()
 	pg_assert_contains("'/edit_email_campaign.php?id=' . (int) \$email_campaign_id", $add, 'Create opens Edit Campaign for it');
 	pg_assert_contains("lang('The campaign was created and nothing has been sent yet. It goes out once Status is set to Ready to Send and saved.')", $add, 'the notice says how it goes out');
 }
+
+// A send time typed on New campaign that is not a date and time was stored
+// as the zero date, which the campaign job reads as "as soon as possible":
+// the schedule was lost without a word. It is refused on the form now, and
+// the typed text is drawn back as it was.
+function test_email_campaign_start_time_is_checked()
+{
+	pg_assert_same(array('value' => '', 'error' => ''), pg_email_campaign_start_time(''), 'blank is as soon as possible');
+	pg_assert_same(array('value' => '', 'error' => ''), pg_email_campaign_start_time('   '), 'spaces are blank');
+	pg_assert_same(array('value' => '2026-11-13 10:00', 'error' => ''), pg_email_campaign_start_time(' 2026-11-13 10:00 '), 'a date and time is taken, spaces trimmed');
+
+	foreach (array('next friday', '2026-02-31 10:00', '2026-11-13 25:00', '2026-11-13') as $typed) {
+		$checked = pg_email_campaign_start_time($typed);
+		pg_assert_same('', $checked['value'], 'nothing stored for ' . $typed);
+		pg_assert_same(lang('The send time is not a date and time. Pick it with the calendar or leave it blank.'), $checked['error'], 'refused: ' . $typed);
+	}
+
+	$html = pg_email_campaign_schedule_card('', false, true, 'next <friday>');
+	pg_assert_contains('<input value="next &lt;friday&gt;" type="text"', $html, 'the refused text is drawn back as typed');
+
+	$add = (string) file_get_contents(PG_FUNCTIONS_DIR . '/add_email_campaign.php');
+	pg_assert_contains("\$errors['start_time'] = \$start_time['error'];", $add, 'New campaign refuses a send time that is not one');
+	pg_assert_contains("'start_time'          => \$start_time['value'],", $add, 'only a checked send time is stored');
+}
+
+// A plain text campaign whose body was blank was stored and, once ready,
+// mailed every recipient an empty message; an empty paste is refused, so is
+// an empty plain text body now.
+function test_email_campaign_create_refuses_an_empty_plain_text_body()
+{
+	$add = (string) file_get_contents(PG_FUNCTIONS_DIR . '/add_email_campaign.php');
+
+	pg_assert_contains("if ((\$body_kind === 'text') && (trim(\$_POST['body']) === '')) {", $add, 'a blank plain text body is checked');
+	pg_assert_contains("\$errors['body'] = lang('Type the e-mail body.');", $add, 'and refused on the form');
+}

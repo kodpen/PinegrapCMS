@@ -30,11 +30,13 @@ function ws_webhook_event_payloads()
 		'department_id' => array('integer', 'Its department, 0 for none.'),
 		'channel_id'    => array('integer', 'The channel it is in, 0 for none.'),
 		'assignees'     => array('integer[]', 'The people on it.'),
-		'creator_id'    => array('integer', 'Who made it.')
+		'creator_id'    => array('integer', 'Who made it.'),
+		'stage_id'      => array('integer', 'The column of the channel\'s board it stands in, 0 when the channel made no columns of its own.'),
+		'stage_name'    => array('string?', 'That column\'s name, null when the channel made no columns of its own.')
 	);
 
 	$task_sample = function ($status) {
-		return array('id' => 731, 'title' => 'Call the supplier about the late parcel', 'status' => $status, 'priority' => 'high', 'due_date' => '2026-11-19', 'department_id' => 2, 'channel_id' => 14, 'assignees' => array(12, 15), 'creator_id' => 12);
+		return array('id' => 731, 'title' => 'Call the supplier about the late parcel', 'status' => $status, 'priority' => 'high', 'due_date' => '2026-11-19', 'department_id' => 2, 'channel_id' => 14, 'assignees' => array(12, 15), 'creator_id' => 12, 'stage_id' => 0, 'stage_name' => null);
 	};
 
 	$assistant = array(
@@ -95,6 +97,31 @@ function ws_webhook_event_payloads()
 		'workspace.task.status_changed' => array(
 			'fields' => $task + array('previous_status' => array('string', 'The status before.')),
 			'sample' => $task_sample('doing') + array('previous_status' => 'todo')
+		),
+
+		'workspace.task.column_changed' => array(
+			'fields' => $task + array(
+				'previous_stage_id'   => array('integer', 'The column it stood in before, 0 for none.'),
+				'previous_stage_name' => array('string?', 'That column\'s name, null for none.')
+			),
+			'sample' => array_merge($task_sample('doing'), array('stage_id' => 52, 'stage_name' => 'Review', 'previous_stage_id' => 51, 'previous_stage_name' => 'Building'))
+		),
+
+		'workspace.task.labels_changed' => array(
+			'fields' => $task + array(
+				'labels'  => array('integer[]', 'The label ids the task carries now.'),
+				'added'   => array('integer[]', 'The labels put on.'),
+				'removed' => array('integer[]', 'The labels taken off.')
+			),
+			'sample' => $task_sample('doing') + array('labels' => array(3, 9), 'added' => array(9), 'removed' => array(4))
+		),
+
+		'workspace.task.fields_changed' => array(
+			'fields' => $task + array(
+				'fields'  => array('object', 'The task\'s values of its channel\'s own fields now, by field id.'),
+				'changed' => array('integer[]', 'The field ids whose value changed.')
+			),
+			'sample' => $task_sample('doing') + array('fields' => array('4' => 1250000, '7' => 'review'), 'changed' => array(7))
 		),
 
 		'workspace.task.delegated' => array(

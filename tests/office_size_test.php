@@ -276,6 +276,35 @@ function test_office_size_save_and_read_back()
 	@array_map('unlink', (array) glob(sys_get_temp_dir() . '/office_edit_*.part'));
 }
 
+// A workbook whose windows are locked marks each sheet's sizes, so the grid
+// leaves Freeze top row out instead of offering what the save refuses.
+function test_office_size_reader_windows_locked()
+{
+	if (!pg_office_ready()) {
+		pg_assert_true(true, 'no zip extension here: the reader is not run');
+		return;
+	}
+
+	foreach (array('<workbookProtection lockWindows="1"/>' => true, '<workbookProtection lockStructure="1"/>' => false, '' => false) as $extra => $locked) {
+		$path = tempnam(sys_get_temp_dir(), 'pg_office_size_test_');
+		$zip = new ZipArchive();
+		$zip->open($path, ZipArchive::OVERWRITE);
+
+		foreach (office_size_test_parts(null, $extra) as $name => $xml) {
+			$zip->addFromString($name, $xml);
+		}
+
+		$zip->close();
+		$book = pg_office_read($path, 'liste.xlsx', true);
+		unlink($path);
+		pg_assert_true($book['ok'], 'read: ' . $book['error']);
+
+		foreach ($book['sheets'] as $sheet) {
+			pg_assert_same($locked, !empty($sheet['sizes']['locked']), ($extra === '' ? 'no protection' : $extra) . ': ' . $sheet['name'] . ($locked ? ' marked locked' : ' not marked'));
+		}
+	}
+}
+
 function test_office_size_save_refusals()
 {
 	if (!pg_office_ready()) {

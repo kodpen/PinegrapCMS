@@ -15,7 +15,7 @@ description: Workspace messages take focus (one roving Tab stop); the own contex
 - Before, removing the focused menu dropped focus to `<body>` on every close and every pick.
 
 ## Which keys does the menu take?
-- Up/Down (wrapping), Home/End, Escape (capture phase, kept from the dialog it sits in, pinned by `tests/bs6_workspace_overlays_test.php`), Tab closes. A floating box (emoji picker, table picker) keeps Tab, Home and End for its own fields.
+- Up/Down (wrapping), Home/End, Escape (capture phase, kept from the dialog it sits in, pinned by `tests/bs6_workspace_overlays_test.php`), Tab closes. A floating box (emoji picker) keeps Tab, Home and End for its own fields.
 - The menu is `.ws-ctx.contextmenu.popover`, not `.menu`, so Bootstrap's menu keydown handler (`ui/own-menu-dropdown-keydown.md`) does not act on it.
 
 ## What do screen readers hear?
@@ -24,5 +24,5 @@ description: Workspace messages take focus (one roving Tab stop); the own contex
 - Button openers go through `menuButton()` (`aria-haspopup="menu"`, `aria-expanded`): group more, message more, file versions, attach (only with the library), Insert, Send later, discussion more, note item more, note Share, note more. The channel menu is a Bootstrap menu and has its own.
 
 ## What else?
-- Insert table: `tablePicker()` focuses its 1×1 cell; the emoji picker already focuses its search box (not on a coarse pointer).
+- Insert table opens the "Add a table" window (`channel-table-window.md`), whose name or chosen card takes the focus once shown; the emoji picker already focuses its search box (not on a coarse pointer).
 - Pins: `tests/workspace_context_menu_test.php` (source). Not checked in a browser.

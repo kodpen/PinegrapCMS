@@ -118,9 +118,16 @@ function test_gallery_cards_stand_without_the_shop()
 {
 	$json = json_encode(_test_glc_trees());
 	foreach (_test_gl_shop_keys() as $key) {
+		if ($key === 'favourites') continue;
 		pg_assert_false(strpos($json, '{{page:' . $key . '}}') !== false, "shared parts do not link to $key");
 	}
 	$d = _test_glc_load();
+	// Favourites: in the footer only while the shop is on (a guest's way to
+	// the saved pieces), never in another shared part.
+	$footer = json_encode($d['footer']);
+	pg_assert_same(defined('ECOMMERCE') && ECOMMERCE, strpos($footer, '{{page:favourites}}') !== false, 'the footer links Favourites with the shop on');
+	pg_assert_same(substr_count($footer, '{{page:favourites}}'), substr_count($json, '{{page:favourites}}'), 'and no other shared part does');
+	pg_assert_contains('{{page:calendar}}', $footer, 'the footer links the exhibitions calendar');
 	pg_assert_contains('{{page:viewing}}', json_encode($d['header']), 'the header asks for a private viewing');
 	pg_assert_contains('{{page:enquire}}', json_encode($d['viewing_band']), 'the band asks about a work');
 	$nodes = array();

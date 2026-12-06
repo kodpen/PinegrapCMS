@@ -1853,6 +1853,14 @@
     font-variant-numeric: tabular-nums;
   }
 
+  /* A quiet tag before a row's figure: muted text in a hairline box. */
+  .pg-dash-row-tag {
+    margin-inline-end: .375rem;
+    padding: 0 .3125rem;
+    border: 1px solid var(--pgd-line-2);
+    border-radius: .375rem;
+  }
+
   .pg-dash-row-bar {
     grid-column: 2;
     grid-row: 1;
@@ -3281,6 +3289,12 @@
     margin: 0;
     font-size: .75rem;
     color: var(--pgd-muted);
+  }
+
+  /* Google Analytics: the last reading failed, the figures are older. */
+  .pg-dash-card-note.pg-dash-ga-failed {
+    margin-top: .25rem;
+    color: var(--pgd-warn);
   }
 
   /* Content and design: four page sketches, each with its own hero

@@ -17,7 +17,7 @@ module: booking_settings
 ## Where are the rules and texts stored?
 - Not in `config` (full, `data/config-table-no-varchar.md`): two `config_text` rows, `booking_policy` and `booking_texts`, JSON. Read them only through `pg_booking_policy()` / `pg_booking_texts()`, which clean what is stored.
 - Policy keys: `lead_minutes` (120), `horizon_days` (60), `cancel_hours` (24, 0 = until the start), `reschedule` (true), `hold_minutes` (10, 2-60), `reminder_hours` ([24, 2], latest first, three at most, 1-168), `auto_confirm` (true; off, a site booking stays `requested`), `step_minutes` (0 = the service's length, else 5-240 on fives); the first three feed `pg_booking_slots()`'s `$policy` as they are.
-- Texts: `title`, `intro`, `done`, `taken`; plain text, an empty one is left out and the widget uses its own wording.
+- Texts: `title`, `intro`, `done`, `taken`; plain text (`pg_booking_settings_plain()`, a "<" opening no tag kept), an empty one left out for the widget's own wording.
 
 ## What do services and staff post?
 - No delete of a service: bookings point at it, so it is switched off. Price reads `12,50` and `12.50` alike (`pg_booking_settings_price_cents()`, minor units, `round()`).
@@ -25,6 +25,6 @@ module: booking_settings
 - How hours and exceptions are typed and stored (until midnight, day ranges): `ui/booking-settings-staff-rows.md`.
 
 ## What does the save refuse?
-- Every box is checked before any write; a refused save writes nothing: a service without a name, a length outside 5-1440, a price above the column, a time range with one box or an end not after its start, a bad exception row, a user to add who is not a panel user or already staff. Lists are declared in the registry (`booking_service` 2 levels, `booking_staff` 3).
+- Every box is checked before any write; a refused save writes nothing: a service without a name, a length outside 5-1440, a price above the column, a time range with one box or an end not after its start, a bad exception row, a user to add who is not a panel user or already staff, a bad rule number (`ui/booking-settings-rule-boxes.md`), a bad Reminders figure (`workflow/bug-hunt-areas-booking-settings.md`). Lists are declared in the registry (`booking_service` 2 levels, `booking_staff` 3).
 
 Related: docs/memory/ui/booking-settings-rows.md, docs/memory/ui/booking-settings-staff-rows.md, docs/memory/ui/booking-settings-messages.md

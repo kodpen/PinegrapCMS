@@ -192,3 +192,14 @@ function test_import_wp_embed_only_web_addresses()
 {
 	pg_assert_same('', pg_import_wp_shortcodes('[embed]javascript:alert(1)[/embed]'));
 }
+
+// Block editor content is never given paragraphs, also when it holds no
+// paragraph block (a post of pictures and a list), as WordPress shows it.
+function test_import_wp_autop_blocks_without_paragraph()
+{
+	$html = "<!-- wp:image -->\n<figure class=\"wp-block-image\"><img src=\"https://example.com/a.jpg\" alt=\"\"/></figure>\n<!-- /wp:image -->\n\n"
+		. "<!-- wp:list -->\n<ul><li>One</li>\n<li>Two</li></ul>\n<!-- /wp:list -->";
+
+	pg_assert_same($html, pg_import_wp_autop($html), 'blocks as written');
+	pg_assert_same("<p>One<br>\ntwo</p>\n<p>Three</p>", pg_import_wp_autop("One\ntwo\n\nThree"), 'classic text still gets paragraphs');
+}

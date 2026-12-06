@@ -49,10 +49,23 @@ function erp_vat_bucket()
 function erp_vat_add_document(&$bucket, $key, $document, $lines)
 {
     $id = (int) $document['id'];
+    $lines = array_values($lines);
+    $nets = erp_vat_line_bases($document, $lines, function ($line) {
+        return (int) $line['line_total'] - (int) $line['discount_amount'];
+    });
+    $taxes = erp_vat_line_bases($document, $lines, function ($line) {
+        return (int) $line['tax_total'] - (int) $line['tax2_amount'];
+    });
+    $taxes2 = erp_vat_line_bases($document, $lines, function ($line) {
+        return (int) $line['tax2_amount'];
+    });
+    $withheld = erp_vat_line_bases($document, $lines, function ($line) {
+        return (int) $line['withholding_amount'];
+    });
 
-    foreach ($lines as $line) {
-        $net = erp_accountant_base((int) $line['line_total'] - (int) $line['discount_amount'], $document);
-        $tax = erp_accountant_base((int) $line['tax_total'] - (int) $line['tax2_amount'], $document);
+    foreach ($lines as $index => $line) {
+        $net = $nets[$index];
+        $tax = $taxes[$index];
         $rate = number_format((float) $line['tax_rate'], 3, '.', '');
         $vat_key = $key . '|vat|' . $rate;
 
@@ -73,7 +86,7 @@ function erp_vat_add_document(&$bucket, $key, $document, $lines)
             }
 
             $bucket['vat'][$tax2_key]['net'] += $net;
-            $bucket['vat'][$tax2_key]['tax_amount'] += erp_accountant_base((int) $line['tax2_amount'], $document);
+            $bucket['vat'][$tax2_key]['tax_amount'] += $taxes2[$index];
             $bucket['vat'][$tax2_key]['documents'][$id] = true;
         }
 
@@ -84,12 +97,48 @@ function erp_vat_add_document(&$bucket, $key, $document, $lines)
                 $bucket['withholding'][$w_key] = array('key' => $key, 'code' => (string) $line['withholding_code'], 'rate' => (float) $line['withholding_rate'], 'amount' => 0, 'net' => 0, 'tax_amount' => 0, 'documents' => array());
             }
 
-            $bucket['withholding'][$w_key]['amount'] += erp_accountant_base((int) $line['withholding_amount'], $document);
+            $bucket['withholding'][$w_key]['amount'] += $withheld[$index];
             $bucket['withholding'][$w_key]['net'] += $net;
             $bucket['withholding'][$w_key]['tax_amount'] += $tax;
             $bucket['withholding'][$w_key]['documents'][$id] = true;
         }
     }
+}
+
+/**
+ * One figure of each line of a document in the base currency, rounded so
+ * that together they make the document's own figure (the one the summary
+ * and the documents table print): each line rounded on its own drifted from
+ * it by up to half a kurus a line, and the By rate table no longer added up
+ * to the summary. The difference goes to the last line that carries the
+ * figure.
+ *
+ * @param array    $document  erp_invoices row (currency, exchange_rate)
+ * @param array    $lines     Lines, keyed 0..n-1
+ * @param callable $figure    line => kurus in the document's currency
+ * @return array  index => base kurus
+ */
+function erp_vat_line_bases($document, $lines, $figure)
+{
+    $bases = array();
+    $sum = 0;
+    $last = null;
+
+    foreach ($lines as $index => $line) {
+        $amount = (int) $figure($line);
+        $sum += $amount;
+        $bases[$index] = erp_accountant_base($amount, $document);
+
+        if ($amount !== 0) {
+            $last = $index;
+        }
+    }
+
+    if ($last !== null) {
+        $bases[$last] += erp_accountant_base($sum, $document) - array_sum($bases);
+    }
+
+    return $bases;
 }
 
 /**

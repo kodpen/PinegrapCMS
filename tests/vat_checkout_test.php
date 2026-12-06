@@ -193,3 +193,43 @@ function test_tax_exempt_box_counts_only_where_the_store_offers_it()
 	pg_assert_same(0, pg_tax_exempt_box('1', false, true));
 	pg_assert_same(0, pg_tax_exempt_box('1', false, false));
 }
+
+function test_vat_tax_exempt_box_start_leaves_a_vies_reverse_charge_unticked()
+{
+	pg_assert_same('1', pg_tax_exempt_box_start(array('tax_exempt' => '1', 'vat_id' => '')), 'the customer ticked the box');
+	pg_assert_same('1', pg_tax_exempt_box_start(array('tax_exempt' => 1)), 'a site without the VAT columns');
+	pg_assert_same('', pg_tax_exempt_box_start(array('tax_exempt' => '0', 'vat_id' => '')), 'not exempt');
+	pg_assert_same('', pg_tax_exempt_box_start(array()), 'no order');
+	pg_assert_same('', pg_tax_exempt_box_start(null), 'no row');
+	// The flag came from a VAT id VIES confirmed: a box drawn ticked from it
+	// would keep the order untaxed after the country or the id changes.
+	pg_assert_same('', pg_tax_exempt_box_start(array('tax_exempt' => '1', 'vat_id' => 'DE123456789')), 'the reverse charge is not the box');
+}
+
+function test_vat_order_note_only_on_an_order_without_vat()
+{
+	$order = array('vat_id' => 'DE123456789', 'vat_checked_at' => 1762200000, 'vat_request_id' => '');
+
+	pg_assert_true(pg_vat_order_note($order + array('tax_exempt' => '1')) !== '', 'a reverse-charge order');
+	pg_assert_same('', pg_vat_order_note($order + array('tax_exempt' => '0')), 'an order charged VAT is no reverse charge');
+}
+
+function test_vat_customer_billing_shows_the_reverse_charge_whatever_the_exempt_setting()
+{
+	$vies = array('tax_exempt' => '1', 'vat_id' => 'DE123456789', 'vat_checked_at' => 1762200000, 'vat_request_id' => '');
+
+	foreach (array(true, false) as $offered) {
+		$billing = pg_vat_customer_billing($vies, $offered);
+		pg_assert_true($billing['tax_exempt'], 'a VIES reverse charge is tax-exempt, box offered: ' . var_export($offered, true));
+		pg_assert_same(pg_vat_order_note($vies), $billing['note'], 'the order note is shown, box offered: ' . var_export($offered, true));
+		pg_assert_true($billing['note'] !== '', 'the note is not empty');
+	}
+
+	$ticked = array('tax_exempt' => '1');
+	pg_assert_same(array('tax_exempt' => true, 'note' => ''), pg_vat_customer_billing($ticked, true), 'a ticked box the store offers');
+	pg_assert_same(array('tax_exempt' => false, 'note' => ''), pg_vat_customer_billing($ticked, false), 'a box the store does not offer shows no line');
+
+	$charged = array('tax_exempt' => '0', 'vat_id' => 'DE123456789', 'vat_checked_at' => 1762200000, 'vat_request_id' => '');
+	pg_assert_same(array('tax_exempt' => false, 'note' => ''), pg_vat_customer_billing($charged, false), 'an id kept on an order charged VAT is no reverse charge');
+	pg_assert_same(array('tax_exempt' => false, 'note' => ''), pg_vat_customer_billing(array('tax_exempt' => '0'), true), 'an ordinary order');
+}

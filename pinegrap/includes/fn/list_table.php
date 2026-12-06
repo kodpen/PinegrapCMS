@@ -609,7 +609,10 @@ function pg_list_table_cursor_decode(array $source, $cursor)
 }
 
 /**
- * The search condition of a source for the words of a search box.
+ * The search condition of a source for the words of a search box. A word
+ * starting with ! must be missing from the row, as in the browser search
+ * (pgListTurkishMatch()): a lone ! or a one-letter !word is skipped and
+ * quotes in it are dropped.
  *
  * @param array $source pg_list_table_source()
  * @param array $terms  pg_list_search_terms()
@@ -617,11 +620,44 @@ function pg_list_table_cursor_decode(array $source, $cursor)
  */
 function pg_list_table_search_where(array $source, array $terms)
 {
-    if (!$terms) {
-        return array('sql' => '', 'params' => array());
+    $found = array();
+    $missing = array();
+
+    foreach ($terms as $term) {
+        $term = (string) $term;
+
+        if (substr($term, 0, 1) !== '!') {
+            $found[] = $term;
+            continue;
+        }
+
+        $term = str_replace('"', '', substr($term, 1));
+
+        if (mb_strlen($term, 'UTF-8') >= 2) {
+            $missing[] = $term;
+        }
     }
 
-    return pg_list_search_where($terms, $source['search']['columns'], $source['search']['labels']);
+    $parts = array();
+    $params = array();
+
+    if ($found) {
+        $where = pg_list_search_where($found, $source['search']['columns'], $source['search']['labels']);
+        $parts[] = $where['sql'];
+        $params = $where['params'];
+    }
+
+    // pg_list_search_where() stays word-for-word, as the site search and
+    // the catalog hand it whole strings. A NULL column makes the LIKE NULL,
+    // and NOT NULL would drop the row; COALESCE keeps it, as the browser
+    // keeps a row whose cell is empty.
+    foreach ($missing as $term) {
+        $where = pg_list_search_where(array($term), $source['search']['columns'], $source['search']['labels']);
+        $parts[] = 'NOT COALESCE(' . $where['sql'] . ', 0)';
+        $params = array_merge($params, $where['params']);
+    }
+
+    return array('sql' => implode(' AND ', $parts), 'params' => $params);
 }
 
 /**
@@ -1013,6 +1049,8 @@ function pg_list_table_html(array $source, array $page, $label, $actions = '')
         . ' data-pg-list-sort="' . h(pg_list_sort_value($source['levels'])) . '"'
         . ' data-pg-list-next="' . h((string) $page['next']) . '"'
         . ' data-pg-list-total="' . (int) $page['total'] . '"'
+        // The server's clock, so a whole-list selection's moment is read on it.
+        . ' data-pg-list-now="' . time() . '"'
         . (in_array((string) $source['list'], pg_list_table_no_head_count(), true) ? ' data-pg-list-head-count="0"' : '')
         . ' data-pg-list-user="' . (defined('USER_ID') ? (int) USER_ID : 0) . '"'
         . ' data-pg-list-texts="' . h((string) json_encode(pg_list_table_texts(), $json)) . '"'
@@ -1035,7 +1073,7 @@ function pg_list_table_html(array $source, array $page, $label, $actions = '')
         . '<i class="bi bi-layout-three-columns" aria-hidden="true"></i></button>'
         . '<div class="menu pg-menu-end pg-list-table-columns-menu"></div></span>'
         . '<button type="button" class="pg-button pg-button-ghost pg-button-sm pg-list-table-details-switch" aria-pressed="false">'
-        . '<i class="bi bi-layout-sidebar-reverse" aria-hidden="true"></i>' . h(lang('Details')) . '</button>'
+        . '<i class="bi bi-layout-sidebar-reverse" aria-hidden="true"></i><span class="pg-btn-label">' . h(lang('Details')) . '</span></button>'
         . '</span></div>';
     $output .= '<div class="pg-list-table-body">';
     $output .= '<div class="pg-list-table-scroll" tabindex="-1">';

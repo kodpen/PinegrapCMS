@@ -5,8 +5,10 @@
  * Design template "Private School", its events: the staff page that adds
  * an event (the Events form, a collection, with the sample events written
  * in when it is made), the list of every event with its programme filter,
- * the event's own page and the list the home page places. Included after
- * parts.php in the same scope; returns array('pages' => ..., 'widgets' => ...).
+ * the event's own page and the list the home page places; the school
+ * calendar (term dates, holidays and the days the school is closed, events
+ * of the site's calendars) with a page per date. Included after parts.php
+ * in the same scope; returns array('pages' => ..., 'widgets' => ...).
  *
  * An event is a record of the Events form. Its programme is a pick list
  * whose answers are the words parts.php gives (the whole school first), so
@@ -82,6 +84,11 @@ $sh_filter_bar = function ($label, $param, $values) use ($el, $link, $span, $que
     return $el('nav', 'd-flex flex-wrap align-items-center gap-2 mb-4', lang('Filters'), $children);
 };
 
+// The motion of the calendar pages, node interactions played by pg_fx (the
+// template carries no script; nothing moves under reduced motion): a part
+// fading in as it scrolls into view.
+$sh_fade = array('effect' => 'fade', 'trigger' => 'view', 'duration' => 800);
+
 // ── Pages ───────────────────────────────────────────────────────────────
 
 // Every event, narrowed by programme from the address.
@@ -97,6 +104,11 @@ $event_pages[] = array(
             $container(array(
                 $sh_filter_bar(lang('Programme'), 'programme', $event_programme_titles),
                 $widget('events_list'),
+                $el('p', 'd-flex flex-wrap align-items-center gap-2 small text-body-secondary mt-4 mb-0', lang('Calendar Note'), array(
+                    $icon('bi-calendar3', 'text-primary'),
+                    $span(lang('Term dates, holidays and the days the school is closed are in the school calendar.'), '', lang('Text')),
+                    $link(lang('School Calendar'), '{{page:calendar}}', 'link-primary fw-semibold'),
+                )),
             )),
         ), $searchable('sh-events', lang('open day, fair, concert, parents evening, calendar'))),
     )),
@@ -112,6 +124,70 @@ $event_pages[] = array(
     'sitemap'          => false,
     'tree'             => $page(array(
         $widget('event_detail'),
+    )),
+);
+
+// The school calendar: the term dates, the holidays, the days the school is
+// closed and the parents' evenings, kept as events of the site's calendars
+// (Calendars in the control panel), each opening its own page. Beside it
+// what the calendar holds and the way to the events. The calendar comes in
+// as it scrolls into view and the points rise one after another.
+$event_pages[] = array(
+    'key'              => 'calendar',
+    'name'             => lang('school-calendar'),
+    'folder'           => 'public',
+    'title'            => lang('School Calendar'),
+    'meta_description' => lang('The school calendar: the first and last day of each term, the holidays, the days the school is closed and the parents\' evenings.'),
+    'tree'             => $page(array(
+        $page_header(lang('School Calendar'), lang('The first and last day of each term, the holidays, the days the school is closed and the parents\' evenings. Open a date for the details.')),
+        $el('section', 'py-5', lang('Calendar Dates'), array(
+            $container(array(
+                $row(array(
+                    $col(array(
+                        $el('div', '', lang('Calendar'), array($widget('school_calendar')), array('_fx' => $sh_fade)),
+                    ), '', '8'),
+                    $col(array(
+                        $el('aside', 'p-4 rounded-4 bg-primary-subtle', lang('What the Calendar Holds'), array(
+                            $heading('h2', lang('In the calendar'), 'psh-display h4 mb-3'),
+                            $el('div', 'mb-4', lang('Points'), array($check_list(array(
+                                lang('The first and last day of every term'),
+                                lang('The holidays and the days the school is closed'),
+                                lang('Parents\' evenings and the days reports come home'),
+                            ))), array('_fx' => array('effect' => 'slide-up', 'trigger' => 'view', 'stagger' => 100))),
+                            $link(lang('See the school events'), '{{page:events}}', 'btn btn-primary rounded-pill w-100 mb-2'),
+                            $link(lang('Book a School Visit'), '{{page:visit}}', 'btn btn-outline-primary rounded-pill w-100'),
+                        )),
+                    ), '', '4'),
+                ), '4', '', 'g-lg-5'),
+            )),
+        ), $searchable('sh-calendar', lang('term dates, holidays, half term, closed, inset day, school year, calendar'))),
+    )),
+);
+
+// One date of the calendar: the calendar's event page, then the way back.
+$event_pages[] = array(
+    'key'              => 'calendar_date',
+    'name'             => lang('calendar-date'),
+    'folder'           => 'public',
+    'title'            => lang('Calendar Date'),
+    'meta_description' => lang('A date of the school calendar: the day, the time and what it means for families.'),
+    'sitemap'          => false,
+    'tree'             => $page(array(
+        $widget('calendar_event'),
+        $el('section', 'py-5 border-top bg-body-tertiary', lang('More Dates'), array(
+            $container(array(
+                $el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-3', lang('Text'), array(
+                    $el('div', '', lang('Title'), array(
+                        $heading('h2', lang('Planning the year?'), 'psh-display h4 mb-1'),
+                        $para(lang('Every term date, holiday and closed day is in the school calendar.'), 'text-body-secondary mb-0'),
+                    )),
+                    $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
+                        $link(lang('School Calendar'), '{{page:calendar}}', 'btn btn-primary rounded-pill px-4'),
+                        $link(lang('School Events'), '{{page:events}}', 'btn btn-outline-secondary rounded-pill px-4'),
+                    )),
+                )),
+            )),
+        ), array('_fx' => $sh_fade)),
     )),
 );
 
@@ -223,6 +299,33 @@ $event_widgets = array(
         )),
         'tree'   => $event_grid(),
     ),
+);
+
+// The school calendar: every calendar of the site, a month at a time; each
+// date opens the calendar date page.
+$event_widgets['school_calendar'] = array(
+    'page'   => 'calendar',
+    'slug'   => lang('calendar'),
+    'config' => array(
+        'regionType'    => 'calendar_view',
+        'calendar_ids'  => array(),
+        'default_view'  => 'monthly',
+        'week_start'    => 'monday',
+        'event_page_id' => '{{tab:calendar_date}}',
+        'empty_message' => lang('Nothing is in the calendar for this period. Try the next month, or ask the school office for the term dates.'),
+    ),
+    'tree'   => 'starter',
+);
+// One date of the calendar, in the editor's layout for an event.
+$event_widgets['calendar_event'] = array(
+    'page'   => 'calendar_date',
+    'slug'   => lang('calendar-event'),
+    'config' => array(
+        'regionType'        => 'calendar_event_view',
+        'calendar_ids'      => array(),
+        'not_found_message' => lang('This date could not be found. It may have passed; see the school calendar for the coming ones.'),
+    ),
+    'tree'   => 'starter',
 );
 
 // One event: the programme, the title, the summary, when and where, the

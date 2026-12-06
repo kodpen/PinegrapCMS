@@ -13,6 +13,7 @@ module: quiet_hours
 
 ## Who sets it?
 - The person, for themselves: from the panel, action `ws_quiet_hours_save` (a `pg_panel_actions()` row), and from their team devices session, `POST /workspace/quiet-hours` (`api-workspace-quiet-hours.md` in `api/`); both reach `ws_quiet_hours_save()` (`includes/workspace/notify.php`). No manager, no MCP tool, no site-wide default.
+- Saving times the person's waiting Workspace pushes again (`ws_quiet_hours_requeue()`, `pg_quiet_hours_send_after()`): to the end of the range in force, else within the chat delay, so clearing it at night does not hold them to the old end.
 - `pg_quiet_hours_save_check($viewer, $request)` (pure) refuses a viewer who is not a team member, a request naming another `user_id`, and a bad time (`pg_quiet_hours_input()`: HH:MM, 24-hour, error field `start` or `end`).
 
 ## What is kept?
@@ -20,7 +21,7 @@ module: quiet_hours
 
 ## What is the rule?
 - `pg_quiet_hours_left($setting, $zone, $workdays, $now)` (`includes/fn/quiet_hours.php`, pure): 0 outside the range, else seconds to the first moment no longer quiet. The range runs over midnight when its end comes first; with `off_days` a day that is not a working day (`ws_capacity()['workdays']`, bit 0 Monday) is quiet all day; with no working day known none is off.
-- Counted in the person's zone (`user.timezone` through `pg_timezone_canonical()`, else the site's, as the person card's local time), so it keeps its clock times on the days the clock changes. Looks 8 days ahead at most.
+- Counted in the person's zone (`user.timezone` through `pg_timezone_canonical()`, else the site's, as the person card's local time), so it keeps its clock times on the days the clock changes; an end in the hour the clock skips ends at the jump. Looks 8 days ahead at most.
 
 ## Tests?
 - `tests/quiet_hours_test.php`: the rule, the input, the writer's refusals, the panel action and the device route being the only writers. The save against a database was tried on a sandbox only.

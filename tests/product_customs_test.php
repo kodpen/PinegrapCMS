@@ -203,9 +203,10 @@ function test_product_customs_import_row()
 	pg_assert_same(array('SKU', 'x'), pg_product_customs_import_row(array('SKU', 'x'), array()), 'no customs columns');
 
 	$import = product_customs_test_source('import_products.php');
-	pg_assert_contains("case 'hs_code':", $import);
-	pg_assert_contains("case 'origin_country':", $import);
-	pg_assert_contains('return pg_product_customs_ready() ? $column_name : false;', $import);
+	pg_assert_contains("if ((\$column === 'hs_code') || (\$column === 'origin_country')) {", $import);
+	pg_assert_contains('return pg_product_customs_ready() ? $column : false;', $import);
+	pg_assert_same('hs_code', pg_products_import_fixed_column('HS Code'));
+	pg_assert_same('origin_country', pg_products_import_fixed_column('origin_country'));
 	pg_assert_contains('pg_product_customs_import_row($row, $customs_positions)', $import);
 
 	$export = product_customs_test_source('export_products_f.php');

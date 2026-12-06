@@ -5,7 +5,9 @@
  * Design template "Real Estate Agency", its requests: the viewing request,
  * the viewing's own page with its messages, My Viewings and the staff's
  * list; the valuation request of an owner who sells or lets, its page, My
- * Valuations and the staff's list; the privacy page the consent boxes link,
+ * Valuations and the staff's list; the booking page that takes a free time
+ * for a viewing at once (the booking widget, beside the request); the
+ * privacy page the consent boxes and the booking widget link,
  * the e-mails of both forms and the new message e-mail, and the widgets
  * that draw them. Included after parts.php, mail.php and listings.php in
  * the same scope; returns array('pages' => ..., 'widgets' => ...).
@@ -65,7 +67,8 @@ $request_aside = function ($steps) use ($el, $heading, $hours) {
 };
 
 // A request form's page: the header, the form in a card, the side column.
-$request_page = function ($title, $lead, $form_widget, $steps) use ($page, $page_header, $el, $container, $row, $col, $widget, $request_aside) {
+// $before: boxes the side column shows above what happens next.
+$request_page = function ($title, $lead, $form_widget, $steps, $before = array()) use ($page, $page_header, $el, $container, $row, $col, $widget, $request_aside) {
     return $page(array(
         $page_header($title, $lead),
         $el('section', 'py-5', lang('Content'), array(
@@ -76,7 +79,7 @@ $request_page = function ($title, $lead, $form_widget, $steps) use ($page, $page
                             $el('div', 'card-body p-4 p-lg-5', lang('Card Body'), array($widget($form_widget))),
                         )),
                     ), '', '8'),
-                    $col($request_aside($steps), '', '4'),
+                    $col(array_merge($before, $request_aside($steps)), '', '4'),
                 ), '4', '', 'g-lg-5'),
             )),
         )),
@@ -98,7 +101,7 @@ $my_page = function ($title, $lead, $list_widget, $new_title, $new_text, $new_li
                                 $span($new_title, '', lang('Text')),
                             )),
                             $para($new_text, 'small text-body-secondary mb-3'),
-                            $link($new_link_text, '{{page:' . $new_key . '}}', 'btn btn-sm btn-primary rounded-pill px-3'),
+                            $link($new_link_text, '{{page:' . $new_key . '}}', 'btn btn-sm btn-primary px-3'),
                         )),
                     ), '', '4'),
                 ), '4', '', 'g-lg-5'),
@@ -144,7 +147,57 @@ $request_pages[] = array(
             lang('Your request opens its own page, and an account for you if you have none.'),
             lang('An agent confirms the day and time, or proposes another.'),
             lang('Questions before the viewing? Write under your request.'),
+        ), array(
+            // The way to take a free time at once (book_online).
+            $el('div', 'p-4 rounded-3 border mb-4', lang('Book a Viewing Online'), array(
+                $el('p', 'd-flex align-items-center gap-2 fw-semibold mb-2', lang('Title'), array(
+                    $icon('bi-lightning-charge', 'text-primary'),
+                    $span(lang('Pick a free time now'), '', lang('Text')),
+                )),
+                $para(lang('A flat, a house or an office: choose a free time with an agent and the viewing is yours as soon as you confirm.'), 'small text-body-secondary mb-3'),
+                $link(lang('Book a Viewing Online'), '{{page:book_online}}', 'btn btn-sm btn-outline-primary px-3'),
+            )),
         )),
+);
+
+// Book online: the booking widget's starter (the kind of viewing, the
+// agent, the day and the free time, the client's details) beside the way
+// to ask for a viewing instead, for a particular home or a time the widget
+// does not offer.
+$request_pages[] = array(
+    'key'              => 'book_online',
+    'name'             => lang('book-a-viewing-online'),
+    'folder'           => 'public',
+    'title'            => lang('Book a Viewing Online'),
+    'meta_description' => lang('Book a viewing online: pick a free time with an agent, and it is yours as soon as you confirm.'),
+    'tree'             => $page(array(
+        $page_header(lang('Book a Viewing Online'), lang('Pick the kind of viewing and a free time; it is yours as soon as you confirm, and the confirmation comes by e-mail.')),
+        $el('section', 'py-5', lang('Content'), array(
+            $container(array(
+                $row(array(
+                    $col(array(
+                        $el('div', 'card border-0 shadow-sm rounded-3', lang('Booking Card'), array(
+                            $el('div', 'card-body p-4 p-lg-5', lang('Card Body'), array($widget('booking_slots'))),
+                        )),
+                    ), '', '8'),
+                    $col(array(
+                        $el('div', 'p-4 rounded-3 bg-body-tertiary mb-4', lang('Request'), array(
+                            $el('p', 'd-flex align-items-center gap-2 fw-semibold mb-2', lang('Title'), array(
+                                $icon('bi-chat-square-text', 'text-primary'),
+                                $span(lang('Rather ask first?'), '', lang('Text')),
+                            )),
+                            $para(lang('A particular home, several homes in one day or a time that is not offered: send a viewing request and an agent arranges it.'), 'small text-body-secondary mb-3'),
+                            $link(lang('Book a Viewing'), '{{page:viewing}}', 'btn btn-sm btn-outline-primary px-3'),
+                        )),
+                        $el('div', 'p-4 rounded-3 border', lang('Office hours'), array(
+                            $heading('h2', lang('Office hours'), 'h5 fw-semibold mb-3'),
+                            $hours(),
+                        )),
+                    ), '', '4'),
+                ), '4', '', 'g-lg-5'),
+            )),
+        ), array('id' => 'book-online', '_fx' => array('effect' => 'fade', 'trigger' => 'view'))),
+    ), false),
 );
 
 // One viewing: the request, its status and the messages under it.
@@ -408,7 +461,7 @@ $record_view = function ($icon_name, $missing_title, $missing_text, $back_key, $
                         $icon($icon_name, 'display-5 text-body-tertiary'),
                         $heading('h2', $missing_title, 'h3 fw-semibold mt-3'),
                         $para($missing_text, 'text-body-secondary mb-4', $bind('not_found')),
-                        $link($back_text, '{{page:' . $back_key . '}}', 'btn btn-primary rounded-pill px-4'),
+                        $link($back_text, '{{page:' . $back_key . '}}', 'btn btn-primary px-4'),
                     ), $show_when('record_not_found')),
                     $el('div', '', lang('Record'), array_merge(array(
                         $el('div', 'alert alert-success d-flex gap-2', lang('Sent Notice'), array(
@@ -553,7 +606,7 @@ $contact_part = function ($prefix, $statuses, $consent, $send, $promise) use ($e
         $agree($prefix . '-consent', 'consent', $consent, true),
         $captcha(),
         $el('div', 'd-flex flex-wrap align-items-center gap-3', lang('Send Area'), array(
-            $submit($send, 'btn btn-primary btn-lg rounded-pill px-4'),
+            $submit($send, 'btn btn-primary btn-lg px-4'),
             $para($promise, 'small text-body-secondary mb-0'),
         )),
     );
@@ -700,6 +753,14 @@ $request_widgets = array(
         lang('No viewing requests yet.'),
         array('first_name', 'last_name', 'listing', 'viewing_date', 'status'),
         lang('Search by client, listing, day or status...')),
+
+    // A viewing at a free time: the booking widget's own starter layout.
+    'booking_slots' => array(
+        'page'   => 'book_online',
+        'slug'   => lang('booking'),
+        'config' => array('regionType' => 'booking'),
+        'tree'   => 'starter',
+    ),
 
     // The valuation request: the fields are the page's form. The
     // Neighbourhood and the Agent start with the choice of the page that

@@ -203,7 +203,7 @@ foreach ($translation_languages as $translation_code => $translation_row) {
                                         <input type="text" class="form-control font-monospace" id="tr_og_' . h($translation_code) . '" name="' . $translation_name . '[og_locale]"' . $translation_joins . ' pattern="[a-z]{2,3}_[A-Z]{2,4}" value="' . h($translation_row['og_locale']) . '" maxlength="16" placeholder="' . h($translation_og_example) . '" aria-describedby="tr_formats_hint_' . h($translation_code) . '"/>
                                     </div>
                                     <div class="col-12">
-                                        <div class="form-text" id="tr_formats_hint_' . h($translation_code) . '">' . lang('Number: how 1234.56 is written in this language, for example 1.234,56. Date: PHP date letters (j day, n month, Y year; d and m with a leading zero). og:locale: language_COUNTRY, for example tr_TR; any other shape is cleared on save. An empty number or date box uses the language\'s own format.') . '</div>
+                                        <div class="form-text" id="tr_formats_hint_' . h($translation_code) . '">' . lang('Number: how 1234.56 is written in this language, for example 1.234,56. Date: PHP date letters (j day, n month, Y year; d and m with a leading zero). og:locale: language_COUNTRY, for example tr_TR; the save refuses any other shape. An empty number or date box uses the language\'s own format.') . '</div>
                                     </div>
                                 </div>
                                     ') . '
@@ -434,7 +434,14 @@ if (!empty($language_redirect_ready)) {
     // quickest way to see that the redirect reads a visitor right.
     $output_language_redirect_check = '';
 
-    if ($translation_settings_ready && ($language_redirect_targets > 0)) {
+    // Only a page drawn from a design exists in the other languages: with
+    // "The home page only" and a home page that is not one, nobody is
+    // redirected (pg_lang_redirect_page()), so the pane says so instead of
+    // where the operator would be sent.
+    $language_redirect_home_designed = ($language_redirect_targets > 0) ? pg_lang_redirect_home_designed() : true;
+    $language_redirect_home_idle = ($language_redirect_scope !== 'all') && !$language_redirect_home_designed;
+
+    if ($translation_settings_ready && ($language_redirect_targets > 0) && !$language_redirect_home_idle) {
         $language_redirect_decision = pg_lang_redirect_decide($language_redirect_mode, $language_redirect_fallback);
         $language_redirect_tags = $language_redirect_decision['tags'] ? implode(', ', $language_redirect_decision['tags']) : lang('none');
         $language_redirect_label = ($language_redirect_decision['code'] !== '') ? pg_tr_language_label($language_redirect_decision['code']) : '';
@@ -487,7 +494,8 @@ if (!empty($language_redirect_ready)) {
                             </div>
                             <div class="col-12">
                                 <fieldset aria-describedby="language_redirect_scope_help"><legend class="form-label pg-field-label">' . lang('Pages that are redirected') . '</legend>' . $output_language_redirect_scopes . '
-                                    <div class="form-text" id="language_redirect_scope_help">' . lang('The home page only is recommended: a link to any other page opens that page as it was shared.') . '</div>
+                                    <div class="form-text" id="language_redirect_scope_help">' . lang('The home page only is recommended: a link to any other page opens that page as it was shared.') . '</div>' . ($language_redirect_home_idle ? '
+                                    <div class="form-text fg-emphasis-warning"><i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>' . lang('The home page is not drawn from a design, so it has no other language and nobody is redirected from it. Choose Every page of a design, or draw the home page in the Page Design Studio.') . '</div>' : '') . '
                                 </fieldset>
                             </div>
                             <div class="col-12">
@@ -518,7 +526,7 @@ $languages_parts['language-redirect'] = array('html' => '
             </div>
         </div>
     </div>') + (!empty($language_redirect_ready)
-    ? pg_languages_fold_redirect(!empty($language_redirect), $language_redirect_mode, $language_redirect_scope, $language_redirect_targets)
+    ? pg_languages_fold_redirect(!empty($language_redirect), $language_redirect_mode, $language_redirect_scope, $language_redirect_targets, $language_redirect_home_designed)
     : pg_languages_fold_not_ready());
 
 // ── Translation Engines ──

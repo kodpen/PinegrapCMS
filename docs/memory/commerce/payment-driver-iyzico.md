@@ -8,6 +8,9 @@ description: iyzico drivers (Iyzipay card, Pay With Iyzico redirect), their subm
 - Card: `authorize` (direct payment or 3-D Secure start), `complete` (the 3-D Secure return), `refund`, `cancel`, and the store-run subscription operations (`subscriptions-iyzico.md`); capabilities installments, partial_refund, threeds, and `recurring` store while its one field (stored-card renewals) is on. PWI: `authorize`, `complete`, `refund`, `cancel`; installments, partial_refund.
 - Requests carry the gateway code's values: CreatePaymentRequest (instalment price from RetrieveInstallmentInfo at the BIN; protected currency converts every amount at today's rate), CreateThreedsPaymentRequest, PWI initialize (base currency), AmountBaseRefund (view_order.php, fn/returns.php), Cancel (process_order_cancellation(), the amount check's void). Same visitor sentences and log lines, except a refused card payment (`payment-iyzico-refusals.md`).
 
+## What if the protected currency has no rate?
+- The card's `authorize` stops before any request ("Payment could not be initiated. Please try again."), and the Site Log says the currency has no exchange rate, check it under Currencies. Before (iyzico bug hunt) every amount converted to 0.00 and iyzico refused in words that named no cause. The renewals refuse it too (`subscriptions-iyzico.md`).
+
 ## How is the basket built?
 - `pg_payment_iyzico_basket()`: the items always add up to `price` (`payment-iyzico-basket.md`).
 
