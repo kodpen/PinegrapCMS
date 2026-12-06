@@ -479,7 +479,10 @@ if (!$_POST) {
                     // Page does: the scheduled SEO job scores only stale rows.
                     $audit_before = null;
                     foreach ($fr_fields as $field) {
-                        $current = $row[$field];
+                        // A title or description never set is NULL; the
+                        // replace functions answer '' for it, which would
+                        // count as a change where nothing matched.
+                        $current = (string) $row[$field];
                         $new_val = $use_regex
                             ? @preg_replace($find, $replace, $current)
                             : str_replace($find, $replace, $current);
