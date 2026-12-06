@@ -230,6 +230,7 @@
 - bug-hunt-areas-github-links.md: Bug hunt of 2026-12-05 in the Workspace's GitHub repository links (#13814): three faults fixed, one bug issue (#13820), what read clean
 - bug-hunt-areas-google-analytics-card.md: The bug hunt in the Google Analytics card (2026-12-05, #13785): a failed reading now shown beside the kept figures, source shares of every session, a reading kept off a property chosen meanwhile
 - bug-hunt-areas-grid-move-mirror.md: The bug hunt of the designer's grid, move and mirror parts (#12021): the seven faults it fixed, the one it opened as an issue, what it read clean
+- bug-hunt-areas-guest-shipment-lookup.md: Bug hunt of the guest parcel lookup (track_shipment.php, 2026-12-06, PR #13861): what was read, the invisible-mark fix, what read clean, issue #13862 (limit per address only)
 - bug-hunt-areas-health-gauge.md: Bug hunt of the dashboard's System Status gauge and check chips (2026-12-05): score band, readout, one chip per check and where it links; what was fixed and what read clean
 - bug-hunt-areas-help-centre.md: Bug hunt of the help centre (HC1–HC9, architect 2026-11-28): faults fixed, what was read clean, what was left [decision: here]
 - bug-hunt-areas-image-pipeline.md: The bug hunt of the image pipeline (2026-11-24, #11449): the two faults fixed, the finding left for a decision, what was read clean
