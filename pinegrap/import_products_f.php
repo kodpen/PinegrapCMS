@@ -93,6 +93,19 @@ function pg_products_import_row_name($row, $name_key)
     return isset($row[$name_key]) ? trim((string) $row[$name_key]) : '';
 }
 
+// Whether a row holds any text: a row without a product code but with cells
+// is named in the result, a row of empty cells is passed over.
+function pg_products_import_row_has_text($row)
+{
+    foreach ((array) $row as $cell) {
+        if (trim((string) $cell) !== '') {
+            return true;
+        }
+    }
+
+    return false;
+}
+
 // Turn an uploaded spreadsheet into a CSV file and return its path.
 //
 // $sheet is the worksheet to read, 0 for the first: a workbook with more

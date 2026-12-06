@@ -118,3 +118,17 @@ function test_products_import_trims_the_product_code()
 	pg_assert_contains('$row[$name_key] = pg_products_import_row_name($row, $name_key);', $source, 'the loop reads the code trimmed');
 	pg_assert_contains("if (\$row[\$name_key] !== '') {", $source, 'and keeps a row of code 0');
 }
+
+// A row with cells but no product code is named in the result: it was
+// skipped without a word, so the result read as if the whole file was in.
+// A row of empty cells (what a spreadsheet leaves) is no row.
+function test_products_import_names_a_row_without_a_code()
+{
+	pg_assert_same(true, pg_products_import_row_has_text(array('', '12,50', '')), 'a price alone');
+	pg_assert_same(false, pg_products_import_row_has_text(array('', ' ', "\t")), 'blank cells');
+	pg_assert_same(false, pg_products_import_row_has_text(array(null)), 'an empty line');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/import_products.php');
+	pg_assert_contains('} elseif (pg_products_import_row_has_text($row)) {', $source, 'the loop asks');
+	pg_assert_contains('because their name (the product ID / SKU) is empty: {var:1}.', $source, 'the rows are named');
+}

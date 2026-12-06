@@ -427,6 +427,7 @@ if (!$_POST) {
     $rows_quantity_too_large = array();
     $rows_text_too_long = array();
     $rows_tax_rate_not_valid = array();
+    $rows_no_name = array();
     // Rows of products in the Recycle Bin, never written: Edit Product,
     // Modify Selected and the Catalog Manager leave a binned product alone
     // too. Before the bin's upgrade step there is no recycled column.
@@ -1242,6 +1243,11 @@ if (!$_POST) {
                 $product_imported_count ++;
                 $rows_cut = array_merge($rows_cut, $row_cut_labels);
             }
+
+        // A row with cells but no product code matches nothing and creates
+        // nothing; it is named by its number, as the rows above.
+        } elseif (pg_products_import_row_has_text($row)) {
+            $rows_no_name[] = $row_number;
         }
     }
     
@@ -1341,6 +1347,12 @@ if (!$_POST) {
     if ($rows_binned) {
         $rows_listed = implode(', ', array_slice($rows_binned, 0, 50)) . ((count($rows_binned) > 50) ? ', ...' : '');
         $liveform_view_products->add_error(lang(array('string' => 'These rows were not imported because their product is in the Recycle Bin: {var:1}.', 'vars' => array($rows_listed))));
+    }
+
+    // Rows left out because their product code is empty.
+    if ($rows_no_name) {
+        $rows_listed = implode(', ', array_slice($rows_no_name, 0, 50)) . ((count($rows_no_name) > 50) ? ', ...' : '');
+        $liveform_view_products->add_error(lang(array('string' => 'These rows were not imported because their name (the product ID / SKU) is empty: {var:1}.', 'vars' => array($rows_listed))));
     }
 
     // Rows left out because they name a contact group the user cannot reach.
