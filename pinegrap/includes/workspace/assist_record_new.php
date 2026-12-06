@@ -1,0 +1,982 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Workspace - new records and products of an assistant's job (the
+ * "Complete with an assistant" flow box): the change kinds record_new (a
+ * new record of a collection, saved for later as Add Submitted Form's "Save
+ * for Later" makes it) and product_new (a new product, never on sale), the
+ * tool propose_record, their difference drawer, and the checklist of the
+ * box's instruction: its "[ ]" lines, marked for each record with the tool
+ * mark_checks, counted on the work card's row ("3 / 3"), given to the boxes
+ * after as the value checks, and lowering "Applies" to "Proposes" for a
+ * record with a check not met.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_FUNCTIONS_DIR')) {
+    exit;
+}
+
+/** Checks one instruction holds at most. */
+define('WS_ASSIST_CHECKS_MAX', 20);
+
+/** A reason given for a check not met, at most, in characters. */
+define('WS_ASSIST_CHECKS_WHY_MAX', 200);
+
+/** Answers one new record is given at most. */
+define('WS_ASSIST_RN_ANSWERS_MAX', 50);
+
+/**
+ * The checklist of an instruction: every line starting with "[ ]" (spaces
+ * before it allowed) is a check, its text the rest of the line. A line
+ * with no text after the mark is not a check. Pure.
+ *
+ * @param mixed $instruction
+ * @return string[]
+ */
+function ws_assist_checklist($instruction)
+{
+    $out = array();
+
+    foreach (preg_split('/\R/u', is_scalar($instruction) ? (string) $instruction : '') as $line) {
+        if (!preg_match('/^\s*\[ \]\s*(.*)$/u', $line, $m)) {
+            continue;
+        }
+
+        $text = trim(preg_replace('/\s+/u', ' ', $m[1]));
+
+        if (($text !== '') && (count($out) < WS_ASSIST_CHECKS_MAX)) {
+            $out[] = mb_substr($text, 0, 255);
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * The marks the assistant gives a record's checks, one for each check in
+ * the checklist's order: met, or not met with why it could not be. The
+ * sentence for the assistant when they do not fit the checklist. Pure.
+ *
+ * @param string[] $checks ws_assist_checklist()
+ * @param mixed    $marks  [{met, why}]
+ * @return array|string met (count), of, missed (the first reason, '' for none)
+ */
+function ws_assist_checks_marks($checks, $marks)
+{
+    $checks = array_values((array) $checks);
+
+    if (empty($checks)) {
+        return 'The instruction has no checklist: no line starts with "[ ]". Leave this tool.';
+    }
+
+    if (!is_array($marks) || (count($marks) !== count($checks))) {
+        return 'checks: give one mark for each of the ' . count($checks) . ' checks, in their order: ' . implode(' | ', $checks) . '.';
+    }
+
+    $met = 0;
+    $missed = '';
+
+    foreach (array_values($marks) as $n => $mark) {
+        $mark = is_array($mark) ? $mark : array();
+        $ok = in_array($mark['met'] ?? null, array(true, 1, '1', 'true', 'yes'), true);
+        $why = is_scalar($mark['why'] ?? null) ? trim(preg_replace('/\s+/u', ' ', (string) $mark['why'])) : '';
+
+        if ($ok) {
+            $met++;
+            continue;
+        }
+
+        if ($why === '') {
+            return 'checks[' . $n . ']: say why "' . $checks[$n] . '" could not be met.';
+        }
+
+        $missed = ($missed === '') ? mb_substr($why, 0, WS_ASSIST_CHECKS_WHY_MAX) : $missed;
+    }
+
+    return array('met' => $met, 'of' => count($checks), 'missed' => $missed);
+}
+
+/**
+ * The marks of a job by record, from its log's "checks" lines: the last
+ * marks of each record (its item's kind and id), with the request they
+ * were given in. Pure.
+ *
+ * @param array $lines ws_assist_log_lines()
+ * @return array "type:id" => met, of, missed, request
+ */
+function ws_assist_checks_of($lines)
+{
+    $out = array();
+
+    foreach ((array) $lines as $line) {
+        if ((string) ($line['kind'] ?? '') !== 'checks') {
+            continue;
+        }
+
+        $values = (array) ($line['values'] ?? array());
+        $out[(string) ($values['record_type'] ?? '') . ':' . (int) ($values['record_id'] ?? 0)] = array(
+            'met'     => (int) ($values['met'] ?? 0),
+            'of'      => (int) ($values['of'] ?? 0),
+            'missed'  => (string) ($values['missed'] ?? ''),
+            'request' => (int) ($values['request'] ?? 0),
+        );
+    }
+
+    return $out;
+}
+
+/**
+ * Whether a change of a job stays proposed for its checks: the job's
+ * instruction has a checklist and the change's record was not marked in
+ * the change's request with every check met. A new record (id 0) counts
+ * the marks of any record given in its request. Pure.
+ *
+ * @param string[] $checks ws_assist_checklist()
+ * @param array    $marks  ws_assist_checks_of()
+ * @param string   $key    the change's item kind and id, "type:id"
+ * @param int      $request the change's request
+ * @return bool
+ */
+function ws_assist_checks_held($checks, $marks, $key, $request)
+{
+    if (empty($checks)) {
+        return false;
+    }
+
+    $new = (substr((string) $key, -2) === ':0');
+    $found = false;
+
+    foreach ((array) $marks as $at => $mark) {
+        if (((string) $at !== (string) $key) && !($new && ((int) $mark['request'] === (int) $request))) {
+            continue;
+        }
+
+        if ((int) $mark['met'] < (int) $mark['of']) {
+            return true;
+        }
+
+        $found = true;
+    }
+
+    return !$found;
+}
+
+/**
+ * A record's marks on the work card's row: the pill "3 / 3" (teal with
+ * every check met, amber with one not) and the line's part, "3 / 3 checks"
+ * or the reason of the first check not met. Pure but for the words.
+ *
+ * @param array $mark met, of, missed
+ * @return array pill (label, tone), line
+ */
+function ws_assist_checks_row($mark)
+{
+    $met = (int) ($mark['met'] ?? 0);
+    $of = (int) ($mark['of'] ?? 0);
+    $count = $met . ' / ' . $of;
+
+    return array(
+        'pill' => array('label' => $count, 'tone' => ($met >= $of) ? 'teal' : 'amber'),
+        'line' => ($met >= $of) ? lang(array('string' => '{var:1} checks met', 'vars' => $count)) : (string) ($mark['missed'] ?? ''),
+    );
+}
+
+/**
+ * The work card with its records' marks: each row of a record the job
+ * marked shows its count as the pill (beside its buttons; a state pill
+ * stays but for "Applied") and the count or the reason of a check not met
+ * at the end of its line. A row is found by its change, or by its title
+ * among the job's items.
+ *
+ * @param array $card    ws_assist_card_data()
+ * @param array $job     ws_assist_jobs
+ * @param array $items   ws_assist_items of the job
+ * @param array $changes ws_ai_changes of the job (id, record_type, record_id)
+ * @return array
+ */
+function ws_assist_checks_card($card, $job, $items, $changes)
+{
+    $marks = ws_assist_checks_of(ws_assist_log_lines((string) ($job['log'] ?? '')));
+
+    if (empty($marks) || empty($card['rows'])) {
+        return $card;
+    }
+
+    $by_change = array();
+    $by_title = array();
+
+    foreach ((array) $changes as $change) {
+        $by_change[(int) $change['id']] = ws_assist_item_type((string) $change['record_type']) . ':' . (int) $change['record_id'];
+    }
+
+    foreach ((array) $items as $item) {
+        $by_title[(string) $item['title']] = $by_title[(string) $item['title']] ?? ((string) $item['record_type'] . ':' . (int) $item['record_id']);
+    }
+
+    foreach ($card['rows'] as $n => $row) {
+        $key = ((int) ($row['change'] ?? 0) > 0) ? ($by_change[(int) $row['change']] ?? '') : ($by_title[(string) $row['title']] ?? '');
+
+        if (($key === '') || !isset($marks[$key]) || ((string) ($row['kind'] ?? '') === 'fold')) {
+            continue;
+        }
+
+        $shown = ws_assist_checks_row($marks[$key]);
+
+        if (($row['pill'] === null) || ((string) ($row['pill']['tone'] ?? '') === 'teal')) {
+            $card['rows'][$n]['pill'] = $shown['pill'];
+        }
+
+        if ($shown['line'] !== '') {
+            $card['rows'][$n]['line'] = (((string) $row['line'] !== '') ? $row['line'] . ' · ' : '') . $shown['line'];
+        }
+    }
+
+    return $card;
+}
+
+/**
+ * The value checks for the boxes after: a line for each record marked,
+ * "<title>: 3 / 3" or "<title>: 2 / 3 · <reason>". Pure.
+ *
+ * @param array $job   ws_assist_jobs (log)
+ * @param array $items ws_assist_items (record_type, record_id, title)
+ * @return string
+ */
+function ws_assist_checks_text($job, $items)
+{
+    $marks = ws_assist_checks_of(ws_assist_log_lines((string) ($job['log'] ?? '')));
+    $lines = array();
+
+    foreach ((array) $items as $item) {
+        $mark = $marks[(string) $item['record_type'] . ':' . (int) $item['record_id']] ?? null;
+
+        if ($mark !== null) {
+            $lines[] = (string) $item['title'] . ': ' . $mark['met'] . ' / ' . $mark['of'] . (($mark['missed'] !== '') ? ' · ' . $mark['missed'] : '');
+        }
+    }
+
+    return implode("\n", $lines);
+}
+
+/**
+ * The job record's line of a record's marks: "Checks marked", the count
+ * and the reason of a check not met. Pure but for the words.
+ *
+ * @param array $values met, of, missed
+ * @return array text, detail
+ */
+function ws_assist_checks_record_sentence($values)
+{
+    $detail = array(((int) ($values['met'] ?? 0)) . ' / ' . ((int) ($values['of'] ?? 0)));
+
+    if ((string) ($values['missed'] ?? '') !== '') {
+        $detail[] = (string) $values['missed'];
+    }
+
+    return array('text' => lang('Checks marked'), 'detail' => $detail);
+}
+
+/**
+ * Why a job may not apply one of its changes at once now, '' when it may:
+ * asked by ws_change_apply_check() while the job applies its own changes
+ * (ws_assist_applying()), never for a person's approval. A record with a
+ * check not met stays proposed; a new record outside the forms its area
+ * is narrowed to too.
+ *
+ * @param array $change ws_ai_changes
+ * @return string
+ */
+function ws_assist_rn_apply_refusal($change)
+{
+    if (!function_exists('ws_assist_applying') || !ws_assist_applying() || ((int) ($change['assist_job_id'] ?? 0) <= 0)) {
+        return '';
+    }
+
+    $job = ws_assist_job((int) $change['assist_job_id']);
+
+    if (!$job) {
+        return '';
+    }
+
+    $config = ws_assist_job_settings($job);
+    $key = ws_assist_item_type((string) $change['record_type']) . ':' . (int) $change['record_id'];
+
+    if (ws_assist_checks_held($config['checks'], ws_assist_checks_of(ws_assist_log_lines((string) $job['log'])), $key, (int) $change['request_id'])) {
+        return lang('A check of the instruction is not met, so the change waits for a person.');
+    }
+
+    if ((string) $change['record_type'] === 'record_new') {
+        $values = ws_assist_rn_change_values($change);
+
+        if (!ws_assist_rn_inside($config, (int) ($values['form'] ?? 0))) {
+            return lang('This form is outside the forms the job may change.');
+        }
+    }
+
+    return '';
+}
+
+/**
+ * A change's values by field name, as proposed. Pure.
+ *
+ * @param array $change ws_ai_changes (fields as JSON)
+ * @return array
+ */
+function ws_assist_rn_change_values($change)
+{
+    $values = array();
+
+    foreach ((array) json_decode((string) ($change['fields'] ?? ''), true) as $item) {
+        $values[(string) ($item['name'] ?? '')] = $item['to'] ?? '';
+    }
+
+    return $values;
+}
+
+/**
+ * Whether a form is inside the forms the box's "Blog and collection
+ * records" area is narrowed to (every form when it is not). Pure but for
+ * the area's registry.
+ *
+ * @param array $config ws_step_assist_normalize()
+ * @param int   $form   the form's page id
+ * @return bool
+ */
+function ws_assist_rn_inside($config, $form)
+{
+    $narrowed = $config['scope']['records'] ?? null;
+
+    return !is_array($narrowed) || ws_assist_scope_inside($narrowed, array('form' => (int) $form));
+}
+
+/**
+ * The kinds of a new record and a new product. A new record is one of a
+ * collection, written through Add Submitted Form's writer and saved for
+ * later, so it is live only once a person publishes it; its answers are
+ * every field the window of "New post" can fill, by name. A new product is
+ * written as the product kind writes one (ws_change_write_product()) and
+ * has no "On sale" field: a job never puts it on sale, and its price is a
+ * money field, so tier 3. Pure but for the words.
+ *
+ * @param array $types the catalogue so far
+ * @return array type => kind
+ */
+function ws_assist_rn_kinds($types)
+{
+    $product = array();
+
+    foreach ((array) ($types['product']['fields'] ?? array()) as $name => $field) {
+        if (!in_array($name, array('enabled', 'track_stock', 'backorder', 'notes'), true)) {
+            $product[$name] = $field;
+        }
+    }
+
+    return array(
+        'record_new' => array(
+            'label'    => lang('New record'),
+            'right'    => 'forms',
+            'tag'      => 'form',
+            'table'    => 'forms',
+            'actions'  => array('create', 'delete'),
+            'required' => array('form'),
+            'names'    => array('reference_code'),
+            'fields'   => array(
+                'form'    => array('int', array(1, 2147483647), lang('Collection'), 'page_id'),
+                'answers' => array('answers', array(WS_ASSIST_RN_ANSWERS_MAX, 60000), lang('Answers'), '__rn_answers'),
+            ),
+        ),
+        'product_new' => array(
+            'label'    => lang('New product'),
+            'right'    => 'ecommerce',
+            'tag'      => 'product',
+            'table'    => 'products',
+            'actions'  => array('create', 'delete'),
+            'required' => array('name'),
+            'names'    => array('short_description', 'name'),
+            'fields'   => $product,
+        ),
+    );
+}
+
+/**
+ * The fields of a collection a new record's answers may fill, in the
+ * form's order: those "New post" asks with a control (text, formatted
+ * text, number, date, a choice of one answer).
+ *
+ * @param int $form the form's page id
+ * @return array name => field (pg_rec_new_fields())
+ */
+function ws_assist_rn_fields($form)
+{
+    $out = array();
+
+    foreach ((array) pg_rec_new_fields((int) $form) as $field) {
+        if (((string) $field['control'] !== '') && ((string) $field['name'] !== '')) {
+            $out[(string) $field['name']] = $field;
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * A new record's answers as it will hold them: each fillable field in the
+ * form's order, the answer given (a number as the item screen stores it)
+ * or the field's starting value; an unknown name is refused. Pure over the
+ * fields.
+ *
+ * @param array $fields  ws_assist_rn_fields()
+ * @param mixed $answers name => answer
+ * @return array|string name => answer, or the sentence for the assistant
+ */
+function ws_assist_rn_answers($fields, $answers)
+{
+    $answers = is_array($answers) ? $answers : array();
+
+    foreach (array_keys($answers) as $name) {
+        if (!isset($fields[(string) $name])) {
+            return 'answers: "' . $name . '" is not a field that can be filled. Use: ' . implode(', ', array_keys($fields)) . '.';
+        }
+    }
+
+    $out = array();
+
+    foreach ($fields as $name => $field) {
+        $given = array_key_exists($name, $answers);
+        $value = $given ? $answers[$name] : (string) ($field['start'] ?? '');
+        $value = is_scalar($value) ? trim(str_replace("\r\n", "\n", (string) $value)) : '';
+
+        if ($given && ((string) $field['control'] === 'number') && function_exists('pg_coll_number_value') && (pg_coll_number_value($value) !== null)) {
+            $value = (string) pg_coll_number_value($value);
+        }
+
+        $out[$name] = $value;
+    }
+
+    return $out;
+}
+
+/**
+ * A record read as a new record's: its collection and its answers by
+ * name, as ws_assist_rn_answers() gives them, so undo finds it as made.
+ *
+ * @param string $type
+ * @param array  $row  the forms row
+ * @return array
+ */
+function ws_assist_rn_record_of($type, $row)
+{
+    if ($type !== 'record_new') {
+        return $row;
+    }
+
+    $data = array();
+
+    foreach ((array) db_items("SELECT form_field_id, data FROM form_data WHERE form_id = '" . (int) $row['id'] . "' ORDER BY id") as $answer) {
+        $data[(int) $answer['form_field_id']] = $data[(int) $answer['form_field_id']] ?? trim(str_replace("\r\n", "\n", (string) $answer['data']));
+    }
+
+    $row['__rn_answers'] = array();
+
+    foreach (ws_assist_rn_fields((int) $row['page_id']) as $name => $field) {
+        $row['__rn_answers'][$name] = $data[(int) $field['id']] ?? '';
+    }
+
+    return $row;
+}
+
+/**
+ * Who may take back a new record: whoever may edit the folder of its
+ * collection's page. Making one is asked of the collection itself when it
+ * is written (pg_rec_new_form()). Null for another kind.
+ *
+ * @param array  $viewer
+ * @param string $type
+ * @param int    $record_id
+ * @return bool|null
+ */
+function ws_assist_rn_allowed($viewer, $type, $record_id)
+{
+    if (($type !== 'record_new') || ((int) $record_id <= 0)) {
+        return null;
+    }
+
+    $folder = db_value("SELECT p.page_folder FROM forms f JOIN page p ON p.page_id = f.page_id WHERE f.id = '" . (int) $record_id . "'");
+
+    return ($folder !== null) && ($folder !== false) && pg_folder_edit_access($folder, $viewer['id'], $viewer['role']);
+}
+
+/**
+ * The person a new record is made in the name of, as "New post" takes it.
+ *
+ * @param array $viewer
+ * @return array
+ */
+function ws_assist_rn_user($viewer)
+{
+    return array('username' => (string) db_value("SELECT user_username FROM user WHERE user_id = '" . (int) $viewer['id'] . "'")) + (array) $viewer;
+}
+
+/**
+ * Why a new record or product cannot be made or taken back, '' when it
+ * can. A record: a collection the person may add to, answers of its
+ * fields that "New post" and Add Submitted Form take; taken back only
+ * while nobody has published it. A product: a name no product holds.
+ *
+ * @param array      $viewer
+ * @param string     $type   record_new or product_new
+ * @param string     $action create or delete
+ * @param array|null $record
+ * @param array      $values
+ * @return string
+ */
+function ws_assist_rn_check($viewer, $type, $action, $record, $values)
+{
+    if ($type === 'product_new') {
+        $name = trim((string) ($values['name'] ?? ''));
+        $taken = (($action === 'create') && ($name !== '')) ? (int) db_value("SELECT id FROM products WHERE name = '" . e($name) . "' LIMIT 1") : 0;
+
+        return ($taken > 0) ? lang(array('string' => 'A product with the name {var:1} already exists (id {var:2}).', 'vars' => array($name, $taken))) : '';
+    }
+
+    if ($action === 'delete') {
+        return empty($record['complete']) ? '' : lang('This record is published, so it is not deleted from here.');
+    }
+
+    $form = (int) ($values['form'] ?? 0);
+    $got = pg_rec_new_form(ws_assist_rn_user($viewer), $form, pg_rec_new_io(ws_assist_rn_user($viewer)));
+
+    if ($got['status'] !== 'ok') {
+        return (string) $got['message'];
+    }
+
+    $prepared = ws_assist_rn_prepare($got, (array) ($values['answers'] ?? array()));
+
+    return is_string($prepared) ? $prepared : '';
+}
+
+/**
+ * The values a new record is written with, by field id, checked as "New
+ * post" checks them (its refusals, then the writer's own checks); the
+ * first refusal as a sentence.
+ *
+ * @param array $got     pg_rec_new_form() (form, fields)
+ * @param array $answers name => answer
+ * @return array|string field id => value
+ */
+function ws_assist_rn_prepare($got, $answers)
+{
+    $fields = array();
+    $values = array();
+
+    foreach ((array) $got['fields'] as $field) {
+        $fields[(string) $field['name']] = $field;
+    }
+
+    $set = pg_rec_new_asked($got['fields'], array());
+    $asked = $set['asked'];
+
+    foreach ($answers as $name => $answer) {
+        if (!isset($fields[(string) $name]) || ((string) $fields[(string) $name]['control'] === '')) {
+            return lang(array('string' => '{var:1} cannot be filled here.', 'vars' => (string) $name));
+        }
+
+        $values[(int) $fields[(string) $name]['id']] = (string) $answer;
+
+        if (!in_array($fields[(string) $name], $asked, true)) {
+            $asked[] = $fields[(string) $name];
+        }
+    }
+
+    $errors = pg_rec_new_refusals($asked, $values, (int) $set['title'], '');
+    $errors = $errors ? $errors : pg_rec_new_check((int) $got['form']['page_id'], $got['fields'], $values);
+
+    return $errors ? (string) reset($errors) : $values;
+}
+
+/**
+ * Makes a new record, or takes one back. Made: through "New post"'s writer
+ * (pg_rec_new_write(), Add Submitted Form's own), saved for later with the
+ * workspace as its revision's source. Taken back: deleted as the panel
+ * deletes a record (pg_submitted_form_delete()) while it is not published.
+ *
+ * @param array      $viewer
+ * @param string     $action create or delete
+ * @param array|null $record
+ * @param array      $values
+ * @return array ok, error, id
+ */
+function ws_change_write_record_new($viewer, $action, $record, $values)
+{
+    $fail = function ($error) use ($record) {
+        return array('ok' => false, 'error' => $error, 'id' => is_array($record) ? (int) $record['id'] : 0);
+    };
+
+    if ($action === 'delete') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_writes.php');
+
+        if (!empty($record['complete'])) {
+            return $fail(lang('This record is published, so it is not deleted from here.'));
+        }
+
+        return pg_submitted_form_delete((int) $record['id']) ? array('ok' => true, 'error' => '', 'id' => (int) $record['id']) : $fail(lang('The operation failed.'));
+    }
+
+    $user = ws_assist_rn_user($viewer);
+    $got = pg_rec_new_form($user, (int) ($values['form'] ?? 0), pg_rec_new_io($user));
+
+    if ($got['status'] !== 'ok') {
+        return $fail((string) $got['message']);
+    }
+
+    $prepared = ws_assist_rn_prepare($got, (array) ($values['answers'] ?? array()));
+
+    if (is_string($prepared)) {
+        return $fail($prepared);
+    }
+
+    $made = pg_rec_new_write($user, $got['form'], $got['fields'], $prepared, false, 'workspace');
+
+    return is_array($made) ? array('ok' => true, 'error' => '', 'id' => (int) $made['id']) : $fail(lang('The record could not be made. Please try again.'));
+}
+
+/**
+ * Makes a new product as the product kind does, never on sale; takes one
+ * back to the Recycle Bin as a deleted product goes.
+ *
+ * @param array      $viewer
+ * @param string     $action create or delete
+ * @param array|null $record
+ * @param array      $values
+ * @return array ok, error, id
+ */
+function ws_change_write_product_new($viewer, $action, $record, $values)
+{
+    unset($values['enabled']);
+
+    return ws_change_write_product($viewer, $action, $record, $values);
+}
+
+/**
+ * The tools of new records: propose_record while the job may propose a
+ * new record or a new product, mark_checks while it may propose anything
+ * (it answers that there is no checklist when the instruction has none).
+ *
+ * @param array  $changes type => actions the job may propose
+ * @param string $which   record or checks
+ * @return array|null the tool, in the chat API's function format
+ */
+function ws_assist_rn_tool($changes, $which = 'record')
+{
+    // A job that only reads changes nothing a check could hold back.
+    if (($which === 'checks') && empty($changes)) {
+        return null;
+    }
+
+    if ($which === 'checks') {
+        return array('type' => 'function', 'function' => array(
+            'name'        => 'mark_checks',
+            'description' => 'Only when the instruction has lines starting with "[ ]": those lines are its checks. For each record you change or make, mark every check, in order, as met or not; for one not met, say why. A record with a check not met is never changed at once: it waits for a person. Use id 0 for the new record you propose in this turn.',
+            'parameters'  => array('type' => 'object', 'properties' => (object) array(
+                'type'   => array('type' => 'string', 'description' => 'The record\'s type, as read; record_new or product_new for a new one.'),
+                'id'     => array('type' => 'integer'),
+                'checks' => array('type' => 'array', 'items' => array('type' => 'object', 'properties' => (object) array(
+                    'met' => array('type' => 'boolean'),
+                    'why' => array('type' => 'string', 'description' => 'Why it could not be met.'),
+                ), 'required' => array('met'))),
+            ), 'required' => array('type', 'id', 'checks')),
+        ));
+    }
+
+    $kinds = array();
+
+    foreach (array('record_new' => 'a record of a collection (a blog post, an event...)', 'product_new' => 'a product') as $type => $words) {
+        if (in_array('create', (array) ($changes[$type] ?? array()), true)) {
+            $kinds[$type] = $words;
+        }
+    }
+
+    if (empty($kinds)) {
+        return null;
+    }
+
+    return array('type' => 'function', 'function' => array(
+        'name'        => 'propose_record',
+        'description' => 'Propose one new ' . implode(' or ', $kinds) . '. A new record is saved for later and a new product is not on sale: a person publishes them. A product\'s price needs the box\'s "Changes that cannot be undone". read_record of a collection gives its field names. One new record of each kind in a turn.',
+        'parameters'  => array('type' => 'object', 'properties' => (object) array(
+            'type'    => array('type' => 'string', 'enum' => array_keys($kinds)),
+            'form'    => array('type' => 'integer', 'description' => 'For record_new: the collection\'s form page id.'),
+            'answers' => array('type' => 'object', 'additionalProperties' => array('type' => 'string'), 'description' => 'For record_new: field name => answer.'),
+            'fields'  => array('type' => 'object', 'additionalProperties' => array('type' => 'string'), 'description' => 'For product_new: field => value; name (its code) is required.'),
+            'reason'  => array('type' => 'string', 'description' => 'One line on why.'),
+            'rule'    => array('type' => 'string', 'description' => 'The title of the memory entry whose rule this follows, when one does.'),
+        ), 'required' => array('type')),
+    ));
+}
+
+/**
+ * The arguments of propose_record as propose_change calls of the kind, a
+ * field each, in order; an error for the assistant when one is wrong.
+ * Pure.
+ *
+ * @param array $args type, form, answers, fields, reason, rule
+ * @return array list of propose_change arguments, or error
+ */
+function ws_assist_rn_tool_args($args)
+{
+    $type = (string) ($args['type'] ?? '');
+    $values = array();
+
+    if ($type === 'record_new') {
+        if ((int) ($args['form'] ?? 0) <= 0) {
+            return array('error' => 'form: give the collection\'s form page id.');
+        }
+
+        if (!is_array($args['answers'] ?? null) || empty($args['answers'])) {
+            return array('error' => 'answers: give the new record\'s answers, field name => answer.');
+        }
+
+        $values = array('form' => (int) $args['form'], 'answers' => $args['answers']);
+    } elseif ($type === 'product_new') {
+        $values = is_array($args['fields'] ?? null) ? $args['fields'] : array();
+
+        if (trim((string) ($values['name'] ?? '')) === '') {
+            return array('error' => 'fields: give the product its name (its code).');
+        }
+
+        if (array_key_exists('enabled', $values)) {
+            return array('error' => 'fields: a new product is never put on sale by a job; leave enabled out.');
+        }
+
+        // The name first, as the record is known by it.
+        $values = array('name' => $values['name']) + $values;
+    } else {
+        return array('error' => 'type: record_new or product_new.');
+    }
+
+    $out = array();
+
+    foreach ($values as $field => $value) {
+        $out[] = array('type' => $type, 'action' => 'create', 'id' => 0, 'field' => (string) $field, 'value' => $value,
+            'reason' => (string) ($args['reason'] ?? ''), 'rule' => empty($out) ? (string) ($args['rule'] ?? '') : '');
+    }
+
+    return $out;
+}
+
+/**
+ * Runs propose_record and mark_checks for a job (assist_jobs.php).
+ * propose_record: a record's collection and answers checked against the
+ * area's forms and the collection's fields, then each field proposed as
+ * propose_change of the kind through the job's own runner, so the gate,
+ * the limit and the log are the job's. mark_checks: the marks checked
+ * against the instruction's checklist and logged for the record.
+ *
+ * @param array  $row   the request
+ * @param array  $state the conversation, by reference
+ * @param string $name  propose_record or mark_checks
+ * @param array  $args
+ * @return array what the assistant is told
+ */
+function ws_assist_rn_tool_run($row, &$state, $name, $args)
+{
+    $job = ws_assist_job((int) $row['assist_job_id']);
+
+    if (!$job) {
+        return array('error' => 'The job is no longer open.');
+    }
+
+    $config = ws_assist_job_settings($job);
+
+    if ($name === 'mark_checks') {
+        $marks = ws_assist_checks_marks($config['checks'], $args['checks'] ?? null);
+
+        if (is_string($marks)) {
+            return array('error' => $marks);
+        }
+
+        $type = ws_assist_item_type(strtolower(trim((string) ($args['type'] ?? ''))));
+        $id = (int) ($args['id'] ?? 0);
+        ws_assist_log((int) $job['id'], 'checks', array('record_type' => $type, 'record_id' => $id, 'request' => (int) $row['id']) + $marks, isset($state['item']) ? (int) $state['item'] : 0);
+
+        return array('ok' => true, 'note' => ($marks['met'] < $marks['of']) ? 'Marked; a change to this record waits for a person.' : 'Marked.');
+    }
+
+    $calls = ws_assist_rn_tool_args((array) $args);
+
+    if (isset($calls['error'])) {
+        return array('error' => $calls['error']);
+    }
+
+    if ($calls[0]['type'] === 'record_new') {
+        $form = (int) $calls[0]['value'];
+
+        if (!ws_assist_rn_inside($config, $form)) {
+            return array('error' => 'Outside the job\'s permission: this collection is not one the job may change. Leave it and go on.');
+        }
+
+        $answers = function_exists('pg_rec_new_form_row') && pg_rec_new_form_row($form) ? ws_assist_rn_answers(ws_assist_rn_fields($form), $calls[1]['value']) : 'form: there is no collection with this id.';
+
+        if (is_string($answers)) {
+            return array('error' => $answers);
+        }
+
+        $calls[1]['value'] = $answers;
+    }
+
+    // A turn of a list works on its record in hand; the new record is the
+    // turn's own while it is proposed.
+    $record = $state['record'] ?? null;
+    $out = null;
+
+    foreach ($calls as $call) {
+        if ($record !== null) {
+            $state['record'] = $call['type'] . ':0';
+        }
+
+        $out = ws_assist_tool_run($row, $state, 'propose_change', $call);
+
+        if ($record !== null) {
+            $state['record'] = $record;
+        }
+
+        if (!empty($out['error'])) {
+            return $out;
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * The drawer of a new record or product, as a new form's is drawn
+ * (assist_form_new.php): the title, "New record · <collection> · not made
+ * yet" (a product: "New product · not on sale · ..."), the pill "New"; the
+ * values to make, a row each; "Why:", the notes, where it looked and the
+ * rule; the foot "Approve and make", "Dismiss" and, once made, its "Open"
+ * link. Pure but for the words.
+ *
+ * @param array  $data   ws_assist_diff_data()
+ * @param array  $change ws_ai_changes (record_type, record_id, status, fields)
+ * @param array  $labels field name => label
+ * @param string $where  the collection's name, '' for a product
+ * @return array head, body, foot (markup)
+ */
+function ws_assist_rn_diff_html($data, $change, $labels, $where)
+{
+    $values = ws_assist_rn_change_values($change);
+    $product = ((string) $change['record_type'] === 'product_new');
+    $rows = $product ? $values : (array) ($values['answers'] ?? array());
+    $title = '';
+
+    foreach ($rows as $value) {
+        $title = ($title === '') ? trim(strip_tags((string) $value)) : $title;
+    }
+
+    $made = ((int) $change['record_id'] > 0) && in_array((string) $change['status'], array('applied', 'undone'), true);
+    $state = $made ? lang('made, not published') : (((string) $change['status'] === 'pending') ? lang('not made yet') : ws_assist_diff_status_text((string) $change['status']));
+    $kind = $product ? lang('New product') : lang('New record');
+    $meta = array($kind, $product ? lang('not on sale') : $where, $state);
+
+    $head = '<div class="ws-diff-head">'
+        . '<span class="pg-icon-tile pg-tone-violet" aria-hidden="true"><i class="bi ' . ($product ? 'bi-box-seam' : 'bi-journal-plus') . '"></i></span>'
+        . '<div class="ws-diff-head-text"><h5 class="drawer-title ws-diff-title" title="' . h($title) . '">' . h(($title !== '') ? mb_substr($title, 0, 120) : $kind) . '</h5>'
+        . '<p class="pg-text-meta ws-diff-meta">' . h(implode(' · ', array_filter($meta, 'strlen'))) . '</p></div>'
+        . '<div class="ws-diff-head-side"><span class="pg-pill pg-tone-violet">' . h(lang('New')) . '</span></div></div>';
+
+    if (!empty($data['hidden'])) {
+        $body = '<p class="pg-text-2 ws-diff-empty">' . h(lang('You may not read records of this kind, so the values are not shown.')) . '</p>';
+    } else {
+        $list = '';
+
+        foreach ($rows as $name => $value) {
+            $text = trim(preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags((string) $value), ENT_QUOTES, 'UTF-8')));
+
+            if ($text !== '') {
+                $list .= '<tr class="ws-fn-row"><td>' . h((string) ($labels[$name] ?? $name)) . '</td><td>' . h((mb_strlen($text) > 300) ? rtrim(mb_substr($text, 0, 299)) . '…' : $text) . '</td></tr>';
+            }
+        }
+
+        $body = '<div class="ws-fn-fields"><h6 class="pg-field-label">' . h($product ? lang('The product to make') : lang('The record to make')) . '</h6>'
+            . '<table class="ws-fn-table"><thead><tr><th scope="col">' . h(lang('Field')) . '</th><th scope="col">' . h(lang('Value')) . '</th></tr></thead>'
+            . '<tbody>' . $list . '</tbody></table></div>';
+
+        $notes = '';
+        $lines = array_merge(array(array(lang('Why:'), (string) $data['reason'])), (array) ($data['notes'] ?? array()), array(
+            array(lang('Publishing:'), $product ? lang('made not on sale; a person puts it on sale.') : lang('saved for later; a person publishes it.')),
+            array(lang('Where it looked:'), implode(' · ', (array) $data['looked'])),
+            array(lang('Rule followed:'), ((string) $data['rule'] !== '') ? '"' . $data['rule'] . '"' : ''),
+        ));
+
+        foreach ($lines as $line) {
+            if (trim((string) ($line[1] ?? '')) !== '') {
+                $notes .= '<p class="ws-diff-note"><strong>' . h((string) $line[0]) . '</strong> ' . h((string) $line[1]) . '</p>';
+            }
+        }
+
+        foreach (array('warning', 'approvals') as $key) {
+            $notes .= ((string) $data[$key] !== '') ? '<p class="pg-text-meta ws-diff-note">' . h($data[$key]) . '</p>' : '';
+        }
+
+        $body .= '<div class="ws-diff-notes">' . $notes . '</div>';
+    }
+
+    $foot = !empty($data['may_apply']) ? '<button type="button" class="pg-button pg-button-fill" data-ws-diff="apply"><i class="bi bi-check2" aria-hidden="true"></i>' . h(lang('Approve and make')) . '</button>' : '';
+    $foot .= ws_assist_diff_correct_html($data);
+
+    if (empty($data['may_apply']) && ((string) $change['status'] !== 'pending') && !$made) {
+        $foot .= '<span class="pg-text-meta">' . h(ws_assist_diff_status_text((string) $change['status'])) . '</span>';
+    }
+
+    $foot .= '<span class="flex-grow-1"></span>';
+
+    if (!empty($data['may_dismiss'])) {
+        $foot .= '<button type="button" class="pg-button pg-button-ghost" data-ws-diff="dismiss">' . h(lang('Dismiss')) . '</button>';
+    }
+
+    if ($made && ((string) $data['url'] !== '')) {
+        $foot .= '<a class="pg-button pg-button-ghost" href="' . h((string) $data['url']) . '" target="_blank" rel="noopener" data-ws-diff="open">' . h((string) $data['open']) . '</a>';
+    }
+
+    return array('head' => $head, 'body' => $body, 'foot' => $foot);
+}
+
+/**
+ * The drawer of a proposal when it is a new record or product
+ * (ws_assist_diff()), null for any other.
+ *
+ * @param array $data ws_assist_diff_data()
+ * @return array|null head, body, foot
+ */
+function ws_assist_rn_diff($data)
+{
+    $change = db_item("SELECT record_type, record_id, status, fields FROM ws_ai_changes WHERE id = '" . (int) $data['change_id'] . "' LIMIT 1");
+
+    if (!is_array($change) || !in_array((string) $change['record_type'], array('record_new', 'product_new'), true)) {
+        return null;
+    }
+
+    $labels = array();
+    $where = '';
+
+    if ((string) $change['record_type'] === 'record_new') {
+        $form = (int) (ws_assist_rn_change_values($change)['form'] ?? 0);
+        $where = (string) db_value("SELECT form_name FROM custom_form_pages WHERE page_id = '" . $form . "' LIMIT 1");
+
+        foreach ((array) db_items("SELECT name, label FROM form_fields WHERE page_id = '" . $form . "'") as $field) {
+            $labels[(string) $field['name']] = ((string) $field['label'] !== '') ? (string) $field['label'] : (string) $field['name'];
+        }
+    } else {
+        foreach ((array) (ws_change_types()['product_new']['fields'] ?? array()) as $name => $field) {
+            $labels[$name] = (string) $field[2];
+        }
+    }
+
+    return ws_assist_rn_diff_html($data, $change, $labels, $where);
+}

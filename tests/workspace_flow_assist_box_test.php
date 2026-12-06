@@ -92,7 +92,7 @@ function test_workspace_flow_assist_box_outputs()
 {
 	$outputs = ws_step_assist_outputs();
 
-	pg_assert_same(array('summary', 'report', 'items', 'titles', 'count', 'proposed', 'rejected', 'looked', 'skipped', 'left', 'tokens', 'duration', 'questions', 'answer', 'error', 'card'), array_column($outputs, 'key'));
+	pg_assert_same(array('summary', 'report', 'items', 'titles', 'count', 'proposed', 'rejected', 'looked', 'skipped', 'left', 'tokens', 'duration', 'questions', 'answer', 'error', 'card', 'checks'), array_column($outputs, 'key'));
 	pg_assert_same($outputs, ws_flow_kinds()['assist']['outputs']);
 
 	foreach ($outputs as $output) {
@@ -143,6 +143,7 @@ function test_workspace_flow_assist_box_settings()
 		'mcp'           => array(),
 		'web_search'    => false,
 		'notes'         => true,
+		'checks'        => array(),
 	), ws_step_assist_normalize(array()), 'an empty box');
 	pg_assert_true(ws_step_assist_normalize(array('tier3' => true))['tier3'], '"Changes that cannot be undone" kept');
 	pg_assert_false(ws_step_assist_normalize(array('tier3' => 'yes'))['tier3'], 'only a true value turns it on');

@@ -316,6 +316,9 @@ function ws_assist_record_sentence($line, $context)
         case 'passed':
         case 'second_asked':
         case 'second': return ws_assist_second_record_sentence((string) $line['kind'], $line);
+
+        // A record's checks of the instruction (assist_record_new.php).
+        case 'checks': return ws_assist_checks_record_sentence($values);
     }
 
     return array('text' => (string) ($line['kind'] ?? ''), 'detail' => array());

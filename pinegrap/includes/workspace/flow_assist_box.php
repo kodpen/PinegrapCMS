@@ -122,6 +122,7 @@ function ws_step_assist_outputs()
         $value('answer', 'text', lang('The assistant\'s last answer')),
         $value('error', 'text', lang('Why it failed')),
         $value('card', 'number', lang('Work card message')),
+        $value('checks', 'text', lang('Checks of each record, a line each')),
     );
 }
 
@@ -231,6 +232,9 @@ function ws_step_assist_normalize($config)
         'web_search'  => $flag($config['web_search'] ?? null, false),
         // "Keep working notes" (assist_notes.php).
         'notes'       => $flag($config['notes'] ?? null, true),
+        // The instruction's checklist, its lines starting with "[ ]"
+        // (assist_record_new.php).
+        'checks'      => function_exists('ws_assist_checklist') ? ws_assist_checklist($config['instruction'] ?? '') : array(),
     );
 }
 
