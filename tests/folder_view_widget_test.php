@@ -145,3 +145,11 @@ function test_folder_view_widget_leaves_out_offline_folders()
 	pg_assert_same(array(7, 8, 9), pg_fv_offline_folder_ids(array(7, 9), 8), 'the bin\'s folders and the drafts folder');
 	pg_assert_same(array(7), pg_fv_offline_folder_ids(array(7), 0), 'no drafts folder');
 }
+
+// The DKIM signing key, registered in a public folder by older
+// installations, is never served (get_file.php answers 404), so its name is
+// not listed either.
+function test_folder_view_widget_files_sql_leaves_out_dkim_key()
+{
+	pg_assert_true(strpos(pg_fv_files_sql(7), "(LOWER(name) <> 'dkim.key')") !== false, 'no signing key');
+}

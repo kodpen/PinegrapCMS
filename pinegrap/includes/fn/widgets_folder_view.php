@@ -214,11 +214,13 @@ function pg_fv_offline_folder_ids($bin_ids, $draft_id)
 // the widget). A submitted form's upload (attachment) is left out: it may be
 // a CV or an identity scan in the public upload folder, get_file.php refuses
 // it to other visitors, and the list named it with a link that did not open.
+// The DKIM signing key, which older installations registered in a public
+// folder, is never served (get_file.php) and is left out the same way.
 function pg_fv_files_sql($folder_id)
 {
     return "SELECT name, description, design
         FROM files
-        WHERE (folder = '" . (int)$folder_id . "') AND (attachment = 0)
+        WHERE (folder = '" . (int)$folder_id . "') AND (attachment = 0) AND (LOWER(name) <> 'dkim.key')
         ORDER BY name ASC";
 }
 
