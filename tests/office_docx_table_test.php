@@ -516,3 +516,40 @@ function test_office_docx_table_width_after_section_break()
 	pg_assert_same(9026, pg_office_docx_table_text_width($paragraphs[1]), 'after the landscape section\'s last paragraph: the portrait section\'s width');
 	pg_assert_same(9026, pg_office_docx_table_text_width($paragraphs[2]), 'a paragraph of the portrait section');
 }
+
+// The paragraphs of table cells count against the save's limit of
+// paragraphs, shared by every entry: each entry used to start its own
+// count, so many tables full of paragraphs passed it many times over.
+function test_office_docx_table_paragraph_limit()
+{
+	$cells = array_fill(0, 10, array_fill(0, 100, array('text' => 'x')));
+	$total = 0;
+	pg_assert_true(is_array(pg_office_docx_table_request(array('rows' => 2, 'columns' => 10, 'cells' => array($cells)), $total)), 'a table of 1,000 paragraphs and 10 empty cells');
+	pg_assert_same(1010, $total, 'each paragraph counted, an empty cell as its one paragraph');
+	pg_assert_same('many', pg_office_docx_table_request(array('rows' => 1, 'columns' => 10, 'cells' => array($cells)), $total), 'a second such table passes the save\'s limit');
+
+	$total = PG_OFFICE_EDIT_MAX_PARAGRAPHS - 1;
+	pg_assert_same('many', pg_office_docx_table_change_request(array('cell' => 1, 'table' => 'row_after', 'cells' => array('a', 'b')), $total), 'a new row\'s paragraphs count with the rest');
+
+	$total = 0;
+	pg_assert_true(is_array(pg_office_docx_table_request(array('rows' => 1, 'columns' => 1))), 'the count may be left out');
+
+	if (!pg_office_ready()) {
+		return;
+	}
+
+	list($path) = office_docx_table_test_file(office_docx_table_test_body());
+	$read = pg_office_read($path, 'tablo.docx', true);
+	$before = sha1_file($path);
+	$changes = array();
+
+	for ($index = 0; $index < 3; $index++) {
+		$changes[] = array('after' => 0, 'table' => array('rows' => 1, 'columns' => 10, 'cells' => array($cells)));
+	}
+
+	$saved = pg_office_docx_save($path, $changes, $read['version'], sys_get_temp_dir());
+	pg_assert_same('many', $saved['code'], 'three tables of 1,000 paragraphs each are refused as too many');
+	pg_assert_same($before, sha1_file($path), 'the file as it was');
+
+	office_docx_table_test_done($path);
+}

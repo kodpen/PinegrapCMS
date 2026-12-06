@@ -49,9 +49,10 @@ function pg_office_docx_table_actions()
  * @param mixed $cells list of cells
  * @param int   $count how many cells there are
  * @param int   $total paragraphs counted so far, against the save's limit
+ * @param bool  $empty whether a cell left empty counts as its one paragraph
  * @return array|string list of $count cells, each a list of paragraph items (empty: the cell left empty); or the refusal's code
  */
-function pg_office_docx_table_cells_request($cells, $count, &$total)
+function pg_office_docx_table_cells_request($cells, $count, &$total, $empty = false)
 {
     if ($cells === null) {
         $cells = array();
@@ -72,6 +73,10 @@ function pg_office_docx_table_cells_request($cells, $count, &$total)
 
         if (!is_array($cell) || (array_values($cell) !== $cell)) {
             return 'none';
+        }
+
+        if ($empty && empty($cell) && (++$total > PG_OFFICE_EDIT_MAX_PARAGRAPHS)) {
+            return 'many';
         }
 
         $items = array();
@@ -105,9 +110,11 @@ function pg_office_docx_table_cells_request($cells, $count, &$total)
  * being rows of cells (pg_office_docx_table_cells_request()).
  *
  * @param mixed $table
+ * @param int   $total paragraphs the save counts so far, against its limit:
+ *                     each cell's paragraphs are added, an empty cell as one
  * @return array|string rows, columns, cells ([row][column] => items); or the refusal's code
  */
-function pg_office_docx_table_request($table)
+function pg_office_docx_table_request($table, &$total = 0)
 {
     if (!is_array($table) || !isset($table['rows'], $table['columns']) || !is_scalar($table['rows']) || !is_scalar($table['columns'])
         || !ctype_digit((string) $table['rows']) || !ctype_digit((string) $table['columns'])) {
@@ -128,10 +135,9 @@ function pg_office_docx_table_request($table)
     }
 
     $cells = array();
-    $total = 0;
 
     for ($row = 0; $row < $rows; $row++) {
-        $line = pg_office_docx_table_cells_request(isset($given[$row]) ? $given[$row] : array(), $columns, $total);
+        $line = pg_office_docx_table_cells_request(isset($given[$row]) ? $given[$row] : array(), $columns, $total, true);
 
         if (is_string($line)) {
             return $line;
@@ -149,9 +155,11 @@ function pg_office_docx_table_request($table)
  * new column's by row}.
  *
  * @param array $change
+ * @param int   $total  paragraphs the save counts so far, against its limit:
+ *                      the new cells' paragraphs are added
  * @return array|string cell, action, cells (null when the action puts nothing in); or the refusal's code
  */
-function pg_office_docx_table_change_request($change)
+function pg_office_docx_table_change_request($change, &$total = 0)
 {
     if (!is_scalar($change['cell']) || !ctype_digit((string) $change['cell']) || !is_string($change['table'])
         || !in_array($change['table'], pg_office_docx_table_actions(), true)) {
@@ -162,7 +170,6 @@ function pg_office_docx_table_change_request($change)
 
     if (in_array($change['table'], array('row_before', 'row_after', 'column_before', 'column_after'), true)) {
         $given = isset($change['cells']) ? $change['cells'] : array();
-        $total = 0;
         $cells = pg_office_docx_table_cells_request($given, is_array($given) ? count($given) : 0, $total);
 
         if (is_string($cells)) {
