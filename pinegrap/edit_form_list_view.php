@@ -982,6 +982,33 @@ if (!$_POST) {
             </div>
         </div>
     ' . pg_form_item_view_form_insert_script('pg_fiv_variables', array('layout', 'header_content', 'footer_content')) . '
+    <script>
+        // The list expands only a browse field: picking a field to expand by
+        // default ticks its browse box, unticking that box clears the pick.
+        (function () {
+            var pick = document.getElementById(\'browse_show_by_default_form_field_id\');
+
+            if (!pick) {
+                return;
+            }
+
+            pick.addEventListener(\'change\', function () {
+                var box = pick.value ? document.getElementById(\'browse_field_\' + pick.value) : null;
+
+                if (box && !box.checked) {
+                    box.click();
+                }
+            });
+
+            document.addEventListener(\'change\', function (event) {
+                var box = event.target;
+
+                if (box && (box.id === \'browse_field_\' + pick.value) && !box.checked) {
+                    pick.selectedIndex = 0;
+                }
+            });
+        })();
+    </script>
 </main>' .
     output_footer();
 
@@ -1050,6 +1077,18 @@ if (!$_POST) {
         $order_by_3_form_field_id = '';
     }
 
+    // The browse fields ticked on the screen: the field expanded by default
+    // is kept only when it is one of them.
+    $browse_field_ids = array();
+
+    foreach ($form_field_ids as $form_field_id) {
+        if (($_POST['browse_field_' . $form_field_id] ?? '') == 1) {
+            $browse_field_ids[] = $form_field_id;
+        }
+    }
+
+    $browse_show_by_default_form_field_id = pg_form_list_view_browse_default($_POST['browse_show_by_default_form_field_id'] ?? '', $browse_field_ids);
+
     // Update non-collection fields.  We stick them in collection A.
     db(
         "UPDATE form_list_view_pages
@@ -1070,7 +1109,7 @@ if (!$_POST) {
             search_advanced = '" . e($_POST['search_advanced'] ?? '') . "',
             search_advanced_show_by_default = '" . e($_POST['search_advanced_show_by_default'] ?? '') . "',
             browse = '" . e($_POST['browse'] ?? '') . "',
-            browse_show_by_default_form_field_id = '" . e($_POST['browse_show_by_default_form_field_id'] ?? '') . "',
+            browse_show_by_default_form_field_id = '" . e($browse_show_by_default_form_field_id) . "',
             show_results_by_default = '" . e($_POST['show_results_by_default'] ?? '') . "'
         WHERE
             (page_id = '" . e($page['id']) . "')

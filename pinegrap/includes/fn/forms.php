@@ -4196,6 +4196,25 @@ function pg_form_list_view_field_allowed($value, array $standard_fields, array $
     return false;
 }
 
+// The browse field a form list view expands by default: the posted field id
+// when it is one of the view's ticked browse fields, else 0 (none). The list
+// expands only a browse field, so an unticked one showed the browse pick
+// list with nothing chosen while the screen still named it. Pure.
+function pg_form_list_view_browse_default($field_id, array $browse_field_ids)
+{
+    if ((!is_string($field_id) && !is_int($field_id)) || !ctype_digit((string) $field_id) || ((int) $field_id === 0)) {
+        return 0;
+    }
+
+    foreach ($browse_field_ids as $browse_field_id) {
+        if ((string) $browse_field_id === (string) $field_id) {
+            return (int) $field_id;
+        }
+    }
+
+    return 0;
+}
+
 // The text a form list view filter stores for the value typed on its edit
 // screen. A whole date, date and time or time is stored the way form data
 // is (a date alone on a date and time field as that day); any other text,
