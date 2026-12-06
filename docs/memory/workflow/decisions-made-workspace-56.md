@@ -26,6 +26,6 @@ description: Decisions made, workspace part 56 (2026-12-04): a table is added to
 - Decided: plan `workspace-rounder-look` takes the Data list, a Data table, My notes and the other Workspace screens, and its steps are given out in the open version. Faults seen on the way are `bug` issues of their own, fixed at once (the first: #13222, #13224, #13225).
 
 ## Where is it built?
-- `workspace/channel-table-card.md` (plan workspace-one-table, done), `plans/workspace-document-note.md`, `plans/workspace-rounder-look.md`; the drawings in words: `workspace/channel-table-card-drawing.md`, `workspace/channel-document-drawing.md`, `workspace/workspace-rounder-look-lists-drawing.md`.
+- `workspace/channel-table-card.md` (plan workspace-one-table, done), `plans/workspace-document-note.md`, `workspace/workspace-rounder-overview.md` (plan workspace-rounder-look, done); the drawings in words: `workspace/channel-table-card-drawing.md`, `workspace/channel-document-drawing.md`, `workspace/workspace-rounder-look-lists-drawing.md`.
 
 Related: docs/memory/workspace/channel-table-card.md, docs/memory/plans/workspace-document-note.md, docs/memory/platform/office-direction.md

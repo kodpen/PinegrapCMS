@@ -4,7 +4,7 @@ description: Drawing in words of the rounder look on a channel's Files, Summary 
 ---
 
 ## What is it?
-- The boards of step RL11 of plan `plans/workspace-rounder-look.md`, line by line; the tool screens are in `workspace-rounder-look-rest-drawing-2.md`. Only corners, sizes and the order of controls in a row change (`workspace-rounder-look-drawing.md`).
+- The boards of step RL11 of the rounder look (`workspace-rounder-overview.md`), line by line; the tool screens are in `workspace-rounder-look-rest-drawing-2.md`. Only corners, sizes and the order of controls in a row change (`workspace-rounder-look-drawing.md`).
 - Seen on a sandbox at 390 and 1440 px (2026-12-06), today and with `.pg-round` put on the pane: a document's row at 390 px cut its name and its line to "admin · 03…" beside three buttons; with the scope the three became 40 px circles and left the name less room still. "Preview" and "Download" had 8 px corners, a picture tile 10.4 px, Today's buttons 11 px.
 
 ## Board T1: the channel's Files tab
@@ -30,4 +30,4 @@ description: Drawing in words of the rounder look on a channel's Files, Summary 
 - The channel's Messages and Board tabs (R1 to R4) and the channel's own notes tab, which follows My notes (L4).
 - The Messages area's mail screen and the Workspace's settings screens: they are not Workspace views and follow the panel's look.
 
-Related: docs/memory/plans/workspace-rounder-look.md, docs/memory/workspace/workspace-rounder-look-lists-drawing.md, docs/memory/ui/look-rounder-tokens.md
+Related: docs/memory/workspace/workspace-rounder-overview.md, docs/memory/workspace/workspace-rounder-look-lists-drawing.md, docs/memory/ui/look-rounder-tokens.md

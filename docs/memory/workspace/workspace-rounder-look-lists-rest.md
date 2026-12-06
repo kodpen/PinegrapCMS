@@ -4,7 +4,7 @@ description: The rounder look on My tasks, the flows list and the Decision Timel
 ---
 
 ## What does RL12 change?
-- Boards T4 and T5 of `workspace-rounder-look-rest-drawing-2.md` (plan `plans/workspace-rounder-look.md`): only the look and the layout of the three screens; every filter, view and button does what it did.
+- Boards T4 and T5 of `workspace-rounder-look-rest-drawing-2.md` (`workspace-rounder-overview.md`): only the look and the layout of the three screens; every filter, view and button does what it did.
 - It reuses RL8's parts unchanged (`ui/look-rounder-tokens.md`): `.ws-bar-list`, `.pg-icon-button-fill`, the "⋯" wrap `.ws-more`.
 
 ## How does My tasks' bar look?
