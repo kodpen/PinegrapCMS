@@ -27,7 +27,7 @@ module: market_cart
 - `submit_order.php` calls `pg_market_cart_seal()` before the payment (not on a payment's return): `charged_rate` from the rate the lines were priced at in that request.
 
 ## What is left after this PR (#12208)?
-- Gift cards and store credit spent at the order's rate and a contact group's minimum order converted. Until then a gift card's base balance is taken as units of the cart's currency.
+- Gift cards and store credit spent at the order's rate (a contact group's minimum order is converted since #13836: `minimum-order.md`). Until then a gift card's base balance is taken as units of the cart's currency.
 - Stripe (MK7), PayPal Checkout, PayTR and iyzico (MK8) charge the order's currency, each only in the currencies it takes (`market-payment-methods.md`).
 - Product prices shown inside a cart page outside its lines (an upsell's product, a quick-add list) are base figures printed in the cart's currency.
 
