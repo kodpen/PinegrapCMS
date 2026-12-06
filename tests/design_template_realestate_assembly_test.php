@@ -289,3 +289,39 @@ function test_realestate_assembly_offices_map()
 	pg_assert_contains('.pg-map-list', $styles[0]['content'], 'the cards\' grid rule');
 	pg_assert_contains('.pg-map-picture', $styles[0]['content'], 'the picture rule');
 }
+
+// The template follows the palette and the look (1.1.1): no button keeps a
+// pill of its own (the look gives the corner; badges keep theirs), the
+// sample portraits are a neutral grey, never the Ocean palette's teal, a
+// note is the palette's second-colour alert, not Bootstrap's fixed light
+// one, and the page header's breadcrumb is the body's emphasis colour on
+// the grey header in every palette. The e-mails keep their inline colours.
+function test_realestate_assembly_follows_the_theme()
+{
+	$tpl = _test_re_asm_tpl();
+	pg_assert_true(version_compare($tpl['version'], '1.1.1', '>='), 'the version moved');
+	$nodes = array();
+	foreach (array($tpl['pages'], $tpl['widgets'], $tpl['shared']) as $list) {
+		foreach ($list as $item) {
+			if (isset($item['tree'])) _test_re_asm_tpl_nodes($item['tree'], $nodes);
+		}
+	}
+	$pill_buttons = array();
+	$fixed = array();
+	foreach ($nodes as $n) {
+		$cls = ' ' . (isset($n['props']['cssClass']) ? $n['props']['cssClass'] : '') . ' ';
+		if (strpos($cls, ' btn ') !== false && strpos($cls, ' rounded-pill ') !== false) $pill_buttons[] = trim($cls);
+		if (preg_match('/ (text-bg-warning|border-warning|bg-warning-subtle|alert-light) /', $cls)) $fixed[] = trim($cls);
+	}
+	pg_assert_same(array(), $pill_buttons, 'no button with rounded-pill: the look gives the corner');
+	pg_assert_same(array(), $fixed, 'no status yellow or light alert in place of the palette');
+	pg_assert_true(count($nodes) > 1000, 'the trees were walked');
+
+	$json = json_encode(array($tpl['pages'], $tpl['widgets'], $tpl['shared']));
+	pg_assert_same(0, preg_match('/ccfbf1\\\\\/115e59/', $json), 'no teal sample portrait');
+	pg_assert_true(strpos($json, 'f1f5f9\/334155') !== false, 'neutral sample portraits');
+
+	$about = json_encode(_test_re_asm_page('about')['tree']);
+	pg_assert_true(strpos($about, 'link-body-emphasis text-decoration-none') !== false, 'the breadcrumb\'s link is the body\'s emphasis colour');
+	pg_assert_same(0, strpos($about, 'link-secondary text-decoration-none') !== false ? 1 : 0, 'no second-colour breadcrumb link');
+}

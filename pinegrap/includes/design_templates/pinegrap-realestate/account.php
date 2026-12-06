@@ -120,8 +120,8 @@ $account_pages[] = array(
                         $heading('h1', lang('Welcome to the staff area'), 'display-6 fw-semibold mb-3'),
                         $para(lang('The viewing and valuation requests, the listings and the conversations are kept here. Open a request and press Change Status once the time is agreed; what you write under it reaches the client by e-mail.'), 'lead text-body-secondary mb-4'),
                         $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
-                            $link(lang('Open the control panel'), $panel_url, 'btn btn-primary rounded-pill px-4'),
-                            $link(lang('New Listing'), '{{page:listing_new}}', 'btn btn-outline-primary rounded-pill px-4'),
+                            $link(lang('Open the control panel'), $panel_url, 'btn btn-primary px-4'),
+                            $link(lang('New Listing'), '{{page:listing_new}}', 'btn btn-outline-primary px-4'),
                         )),
                     ), '', '8'),
                 )),
@@ -455,8 +455,8 @@ $account_widgets = array(
                                     )),
                                 )),
                                 $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
-                                    $link(lang('My Viewings'), '{{page:my_viewings}}', 'btn btn-primary rounded-pill px-4'),
-                                    $link(lang('My Valuations'), '{{page:my_valuations}}', 'btn btn-outline-primary rounded-pill px-4'),
+                                    $link(lang('My Viewings'), '{{page:my_viewings}}', 'btn btn-primary px-4'),
+                                    $link(lang('My Valuations'), '{{page:my_valuations}}', 'btn btn-outline-primary px-4'),
                                 )),
                             )),
                         )),
