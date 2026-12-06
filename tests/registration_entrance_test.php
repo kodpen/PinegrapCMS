@@ -1,0 +1,95 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for the Registration Entrance's default screen
+ * (get_registration_entrance(), system layout): what a query string or a
+ * refused submit puts back on it, and the login form's account field.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+// Draws the default screen in a PHP process of its own and returns its
+// markup, or the error that stopped it. Its own process, because the screen
+// reads REMEMBER_ME, CAPTCHA, HOSTNAME and other constants only a site's
+// configuration defines, which the tests after this one must not find
+// defined. $session is the liveform state a refused submit leaves
+// ($_SESSION['software']['liveforms']). Null when PHP cannot be started again.
+function registration_entrance_test_draw($get, $session = array())
+{
+	if (!function_exists('exec') || !defined('PHP_BINARY') || (PHP_BINARY === '')) {
+		return null;
+	}
+
+	$file = @tempnam(sys_get_temp_dir(), 'pgregent');
+
+	if ($file === false) {
+		return null;
+	}
+
+	file_put_contents($file, '<?php' . "\n"
+		. "define('PG_TEST_RUNNER', true);\n"
+		. 'require ' . var_export(PG_FUNCTIONS_DIR . '/functions.php', true) . ";\n"
+		. 'require_once ' . var_export(PG_FUNCTIONS_DIR . '/liveform.class.php', true) . ";\n"
+		. 'require_once ' . var_export(PG_FUNCTIONS_DIR . '/get_registration_entrance.php', true) . ";\n"
+		. "foreach (array('REMEMBER_ME' => true, 'FORGOT_PASSWORD_LINK' => true, 'STRONG_PASSWORD' => false,\n"
+		. "\t'PASSWORD_HINT' => false, 'CAPTCHA' => false, 'OPT_IN_LABEL' => 'News', 'URL_SCHEME' => 'https://',\n"
+		. "\t'HOSTNAME' => 'example.org', 'PATH' => '/', 'OUTPUT_PATH' => '/', 'SOFTWARE_DIRECTORY' => 'pinegrap',\n"
+		. "\t'OUTPUT_SOFTWARE_DIRECTORY' => 'pinegrap') as \$name => \$value) {\n"
+		. "\tif (!defined(\$name)) define(\$name, \$value);\n"
+		. "}\n"
+		. "\$_SESSION = array('software' => array('token' => 't', 'liveforms' => " . var_export($session, true) . "));\n"
+		. '$_GET = ' . var_export($get, true) . ";\n"
+		. "pg_render_layout_type('system');\n"
+		. "try {\n"
+		. "\techo get_registration_entrance();\n"
+		. "} catch (Throwable \$e) {\n"
+		. "\techo 'STOPPED: ' . get_class(\$e) . ' ' . \$e->getMessage();\n"
+		. "}\n");
+
+	$output = array();
+	exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($file) . ' 2>&1', $output);
+	@unlink($file);
+
+	return implode("\n", $output);
+}
+
+// The liveform state of a refused submit: every posted field as a value,
+// the token among them.
+function registration_entrance_test_refused($fields)
+{
+	$form = array('token' => array('value' => 't'), '__prefill' => false);
+
+	foreach ($fields as $name => $value) {
+		$form[$name] = array('value' => $value);
+	}
+
+	return array(0 => $form);
+}
+
+// The page itself (get_page.php draws it, with no clean-up of the query
+// string) opened with ?send_to[]=x: the screen stopped on urlencode() and
+// h() with a TypeError instead of drawing the forms.
+function test_registration_entrance_send_to_list_counts_as_none()
+{
+	$html = registration_entrance_test_draw(array('send_to' => array('/shop'), 'allow_guest' => 'true'));
+
+	if ($html === null) {
+		return;
+	}
+
+	pg_assert_false(strpos($html, 'STOPPED') !== false, 'the screen is drawn');
+	pg_assert_contains('id="register-form"', $html, 'the register form is drawn');
+	pg_assert_contains('<input type="hidden" name="send_to" value="" />', $html, 'a list is no address to go on to');
+
+	$html = registration_entrance_test_draw(array('send_to' => '/shop?a=1&b=2'));
+	pg_assert_contains('name="send_to" value="/shop?a=1&amp;b=2"', $html, 'a single address is kept, escaped');
+	pg_assert_contains('forgot_password.php?send_to=%2Fshop%3Fa%3D1%26b%3D2"', $html, 'and carried to Forgot password');
+}

@@ -23,6 +23,12 @@ function get_registration_entrance($properties = array()) {
     $page_id = $properties['page_id'] ?? '';
     $device_type = $properties['device_type'] ?? '';
 
+    // Where a sign-in or sign-up goes on to. One value: one sent as a list
+    // (?send_to[]=x) counts as none. The page's own address (get_page.php)
+    // reaches this screen without registration_entrance.php's clean-up, and
+    // urlencode() and h() stopped on the list with a TypeError.
+    $send_to = (isset($_GET['send_to']) && is_string($_GET['send_to'])) ? $_GET['send_to'] : '';
+
     $layout_type = get_layout_type($page_id);
     
     $login_form = new liveform('login');
@@ -116,8 +122,8 @@ function get_registration_entrance($properties = array()) {
             $output_send_to_query_string = '';
             
             // if there is a send to, then add send to to query string
-            if ((isset($_GET['send_to']) == true) && (($_GET['send_to'] ?? '') != '')) {
-                $output_send_to_query_string = h('?send_to=' . urlencode(($_GET['send_to'] ?? '')));
+            if ($send_to !== '') {
+                $output_send_to_query_string = h('?send_to=' . urlencode($send_to));
             }
             
             $output_forgot_password_link = '<a class="forgot_button" href="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/forgot_password.php' . $output_send_to_query_string . '">' . lang('Forgot password?') . '</a><br />' . "\n";
@@ -131,7 +137,7 @@ function get_registration_entrance($properties = array()) {
                     <form class="data" action="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/registration_entrance.php" method="post" class="software" style="margin: 0; margin-top: 10px" id="guest-form">
                         ' . get_token_field() . '
                         <input type="hidden" name="continue" value="true">
-                        <input type="hidden" name="send_to" value="' . h(($_GET['send_to'] ?? '')) . '" />
+                        <input type="hidden" name="send_to" value="' . h($send_to) . '" />
                         ' . $allow_guest_hidden_field . '
                         <input type="submit" name="submit_continue" value="' . h(lang('Continue')) . '" class="software_input_submit_primary guest_button" /><br />
                     </form>
@@ -191,7 +197,7 @@ function get_registration_entrance($properties = array()) {
                     <form class="data" action="' . $action_url . '" method="post" class="software" style="margin: 0em" id="login-form">
                         ' . get_token_field() . '
                         <input type="hidden" name="login" value="true">
-                        <input type="hidden" name="send_to" value="' . h(($_GET['send_to'] ?? '')) . '" />
+                        <input type="hidden" name="send_to" value="' . h($send_to) . '" />
                         <input type="hidden" name="require_cookies" value="true" />
                         <table style="margin-bottom: 1em">
                             <tr>
@@ -235,7 +241,7 @@ function get_registration_entrance($properties = array()) {
                     <form class="data" action="' . $action_url . '" method="post" class="software" style="margin: 0em" id="register-form">
                         ' . get_token_field() . '
                         <input type="hidden" name="register" value="true">
-                        <input type="hidden" name="send_to" value="' . (isset($_GET['send_to']) ? h(($_GET['send_to'] ?? '')) : '') . '">
+                        <input type="hidden" name="send_to" value="' . h($send_to) . '">
                         <input type="hidden" name="require_cookies" value="true">
                         <table style="margin-bottom: 1em">
                             <tr>
@@ -340,7 +346,7 @@ function get_registration_entrance($properties = array()) {
                                 </td>
                             </tr>
                         </table>
-                        ' . pg_signin_buttons(($_GET['send_to'] ?? '')) . '
+                        ' . pg_signin_buttons($send_to) . '
                     </form>
                 </div>
                 <div style="clear: both"></div>';
@@ -356,7 +362,7 @@ function get_registration_entrance($properties = array()) {
                             <form class="data" action="' . $action_url . '" method="post" class="software" style="margin: 0em" id="login-form">
                                 ' . get_token_field() . '
                                 <input type="hidden" name="login" value="true">
-                                <input type="hidden" name="send_to" value="' . (isset($_GET['send_to']) ? h(($_GET['send_to'] ?? '')) : '') . '" />
+                                <input type="hidden" name="send_to" value="' . h($send_to) . '" />
                                 <input type="hidden" name="require_cookies" value="true" />
                                 <table style="margin-bottom: 1em">
                                     <tr>
@@ -400,7 +406,7 @@ function get_registration_entrance($properties = array()) {
                                 <form class="data" action="' . $action_url . '" method="post" class="software" style="margin: 0em" id="register-form">
                                     ' . get_token_field() . '
                                     <input type="hidden" name="register" value="true">
-                                    <input type="hidden" name="send_to" value="' . (isset($_GET['send_to']) ? h(($_GET['send_to'] ?? '')) : '') . '" />
+                                    <input type="hidden" name="send_to" value="' . h($send_to) . '" />
                                     <input type="hidden" name="require_cookies" value="true" />
                                     <table style="margin-bottom: 1em">
                                         <tr>
@@ -500,7 +506,7 @@ function get_registration_entrance($properties = array()) {
                                     ' . $output_captcha_fields . '
                                     ' . $allow_guest_hidden_field . '
                                     <input type="submit" name="submit_register" value="' . h(lang('Register')) . '" class="software_input_submit_primary register_button"><br>
-                                    ' . pg_signin_buttons(($_GET['send_to'] ?? '')) . '
+                                    ' . pg_signin_buttons($send_to) . '
                                 </form>
                             </div>
                         </td>
@@ -519,14 +525,14 @@ function get_registration_entrance($properties = array()) {
         $login_system =
             get_token_field() . '
             <input type="hidden" name="login" value="true">
-            <input type="hidden" name="send_to" value="' . (isset($_GET['send_to']) ? h(($_GET['send_to'] ?? '')) : '') . '">
+            <input type="hidden" name="send_to" value="' . h($send_to) . '">
             <input type="hidden" name="require_cookies" value="true">
             ' . $allow_guest_hidden_field;
 
         if (FORGOT_PASSWORD_LINK) {
             $forgot_password_url = PATH . SOFTWARE_DIRECTORY . '/forgot_password.php';
-            if ((isset($_GET['send_to']) == true) && (($_GET['send_to'] ?? '') != '')) {
-                $forgot_password_url .= '?send_to=' . urlencode(($_GET['send_to'] ?? ''));
+            if ($send_to !== '') {
+                $forgot_password_url .= '?send_to=' . urlencode($send_to);
             }
 
         } else {
@@ -542,7 +548,7 @@ function get_registration_entrance($properties = array()) {
             $guest_system =
                 get_token_field() . '
                 <input type="hidden" name="continue" value="true">
-                <input type="hidden" name="send_to" value="' . (isset($_GET['send_to']) ? h(($_GET['send_to'] ?? '')) : '') . '">
+                <input type="hidden" name="send_to" value="' . h($send_to) . '">
                 ' . $allow_guest_hidden_field;
 
         } else {
@@ -576,7 +582,7 @@ function get_registration_entrance($properties = array()) {
         $register_system =
             get_token_field() . '
             <input type="hidden" name="register" value="true">
-            <input type="hidden" name="send_to" value="' . (isset($_GET['send_to']) ? h(($_GET['send_to'] ?? '')) : '') . '">
+            <input type="hidden" name="send_to" value="' . h($send_to) . '">
             <input type="hidden" name="require_cookies" value="true">
             ' . $allow_guest_hidden_field .
             ($captcha_info['system'] ?? '');
@@ -599,7 +605,7 @@ function get_registration_entrance($properties = array()) {
             'opt_in_label' => OPT_IN_LABEL,
             'captcha_question' => ($captcha_info['question'] ?? ''),
             'register_system' => $register_system,
-            'google_signin' => pg_signin_buttons(($_GET['send_to'] ?? ''))));
+            'google_signin' => pg_signin_buttons($send_to)));
 
         $output = $login_form->prepare($output, 'login-form');
         $output = $register_form->prepare($output, 'register-form');
