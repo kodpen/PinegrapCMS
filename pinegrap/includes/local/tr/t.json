@@ -7979,6 +7979,7 @@
     "The seller title, address, logo, tax number and tax office printed on the invoice are on the Organization card.": "Faturaya basılan satıcı unvanı, adresi, logosu, vergi numarası ve vergi dairesi Kuruluş kartındadır.",
     "The seller, the accounting rules, the late payment fee and the e-Fatura threshold are in the accounting settings.": "Satıcı bilgileri, muhasebe kuralları, gecikme bedeli ve e-Fatura eşiği muhasebe ayarlarındadır.",
     "The send of this order's ERP invoice {var:1} to Paraşüt got no answer, so it is not known whether a sales invoice carrying the shipment is there. No shipment document was created.": "Bu siparişin {var:1} numaralı ERP faturasının Paraşüt'e gönderimine yanıt gelmedi; Paraşüt'te irsaliyeli bir satış faturası olup olmadığı bilinmiyor. İrsaliye oluşturulmadı.",
+    "The send time is not a date and time. Pick it with the calendar or leave it blank.": "Gönderim zamanı bir tarih ve saat değil. Takvimden seçin ya da boş bırakın.",
     "The send waits for the next run of the scheduled job.": "Gönderim, zamanlanmış görevin bir sonraki çalışmasını bekliyor.",
     "The sender e-mail address is not valid.": "Gönderen e-posta adresi geçersiz.",
     "The sender gets a link at the address of their contact record and joins the group only after pressing the button behind it.": "Gönderen, kişi kaydındaki adrese bir bağlantı alır ve gruba ancak bu bağlantının açtığı sayfadaki düğmeye bastıktan sonra katılır.",

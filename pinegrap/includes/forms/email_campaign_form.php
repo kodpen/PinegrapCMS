@@ -215,9 +215,11 @@ function pg_email_campaign_from_card($values, $readonly = false)
  * @param string    $start_time  Stored 'Y-m-d H:i:s' value, '' for none
  * @param bool      $readonly
  * @param bool|null $enabled     null asks email_campaign_job_enabled()
+ * @param string|null $typed     text the field shows as it was typed (a
+ *                               refused send time), instead of $start_time
  * @return string
  */
-function pg_email_campaign_schedule_card($start_time, $readonly = false, $enabled = null)
+function pg_email_campaign_schedule_card($start_time, $readonly = false, $enabled = null, $typed = null)
 {
     if ($enabled === null) {
         $enabled = email_campaign_job_enabled();
@@ -238,8 +240,9 @@ function pg_email_campaign_schedule_card($start_time, $readonly = false, $enable
             $field = '<p>' . prepare_form_data_for_output($start_time, 'date and time') . '</p>';
         }
     } else {
+        $value = is_string($typed) ? h($typed) : prepare_form_data_for_output($start_time, 'date and time');
         $field =
-            '<input value="' . prepare_form_data_for_output($start_time, 'date and time') . '" type="text" maxlength="19" class="form-control" id="start_time" name="start_time" data-pg-datetime />
+            '<input value="' . $value . '" type="text" maxlength="19" class="form-control" id="start_time" name="start_time" data-pg-datetime />
             <div class="form-text">' . lang('Leave blank to send as soon as possible.') . '</div>
             ' . get_date_time_picker_format() . pg_fields_script();
     }
@@ -250,6 +253,29 @@ function pg_email_campaign_schedule_card($start_time, $readonly = false, $enable
             ' . ($readonly ? '<div class="form-label">' . lang('Send at this Date & Time') . '</div>' : '<label class="form-label" for="start_time">' . lang('Send at this Date & Time') . '</label>') . '
             ' . $field . '
         </div>');
+}
+
+/**
+ * A posted send time checked: '' (blank) is as soon as possible, a date and
+ * time is the column value; anything else is an error, as storing it put the
+ * zero date in the column, which the campaign job reads as due at once.
+ *
+ * @param mixed $text  the posted start_time
+ * @return array  value (column value, '' for none), error ('' when right)
+ */
+function pg_email_campaign_start_time($text)
+{
+    $text = is_string($text) ? trim($text) : '';
+
+    if ($text === '') {
+        return array('value' => '', 'error' => '');
+    }
+
+    if (!validate_date_and_time($text)) {
+        return array('value' => '', 'error' => lang('The send time is not a date and time. Pick it with the calendar or leave it blank.'));
+    }
+
+    return array('value' => (string) prepare_form_data_for_input($text, 'date and time'), 'error' => '');
 }
 
 /**
