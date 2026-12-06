@@ -300,7 +300,15 @@ function pg_pdf_page_numbers($document, &$inherited = array())
             }
         }
 
-        if (preg_match('#/Type\s*/Pages\b#', $dictionary)) {
+        // A node without /Type is a tree node when it has /Kids, else a
+        // page, as readers take it.
+        $type = pg_pdf_value($dictionary, 'Type');
+
+        if ($type === '') {
+            $type = (pg_pdf_value($dictionary, 'Kids') !== '') ? '/Pages' : '/Page';
+        }
+
+        if ($type === '/Pages') {
             $list = pg_pdf_value($dictionary, 'Kids');
 
             // The array may stand in an object of its own.
@@ -316,7 +324,7 @@ function pg_pdf_page_numbers($document, &$inherited = array())
             }
 
             $stack = array_merge($children, $stack);
-        } elseif (preg_match('#/Type\s*/Page\b#', $dictionary)) {
+        } elseif ($type === '/Page') {
             $pages[] = $number;
             $inherited[$number] = $from_parent;
         }
