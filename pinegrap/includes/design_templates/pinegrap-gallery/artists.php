@@ -124,7 +124,7 @@ $artist_pages[] = array(
 
         // The roster as an index of names, each opening the works in the
         // artist's medium (the Art Gallery: Artist Roster block).
-        $roster('gl-artists-roster', lang('Represented artists'), lang('The artists'),
+        $roster('gl-artists-roster', lang('The artists'), lang('The artists we represent'),
             lang('The artists we work with for years, not for one season: each with a page of their own and their works.'),
             lang('Browse the Works'), '{{page:works}}', lang('represented, roster, studio, based, lives and works')),
 

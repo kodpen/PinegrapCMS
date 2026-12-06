@@ -279,6 +279,9 @@ function test_gallery_artists_page_roster()
 		if (($n['props']['tag'] ?? '') === 'h3') $h3++;
 		if (in_array('pg-ag-peek', preg_split('/\s+/', (string)($n['props']['cssClass'] ?? '')), true)) {
 			pg_assert_same('', $n['props']['alt'], 'the picture is a decoration');
+			// A height attribute would win over the rule's aspect-ratio and
+			// stretch every line of the roster.
+			pg_assert_false(isset($n['props']['height']) || isset($n['props']['width']), 'the rule sizes the picture');
 		}
 	}
 	pg_assert_same(count($d['artist_map']), $h3, 'a name is an h3');

@@ -537,10 +537,10 @@ $roster = function ($id, $eyebrow, $title, $lead, $more_text, $more_href, $topic
                 $span($mediums[$a['medium']], 'd-block fw-semibold', lang('Medium')),
                 $span($a['based'], 'd-block text-body-secondary', lang('Studio')),
             )),
-            // A decoration: the name says where the link goes.
-            $image($photo('roster-' . $key, 240, 240), '', 'pg-ag-peek', array(
-                'width' => '240', 'height' => '240', '_attrs' => array($attr('loading', 'lazy')),
-            )),
+            // A decoration: the name says where the link goes. No width or
+            // height: the rule sizes it, and a height would win over its
+            // aspect-ratio and stretch the line.
+            $image($photo('roster-' . $key, 240, 240), '', 'pg-ag-peek', array('_attrs' => array($attr('loading', 'lazy')))),
         ));
     }
     return $el('section', 'py-5', $title, array(
