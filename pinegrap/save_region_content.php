@@ -84,7 +84,7 @@ switch ($liveform->get_field_value('region_type')) {
             // validate user's access to page region
             if (check_edit_access($folder_id) == false) {
                 log_activity(lang('access denied to edit region because user does not have access to modify folder that page is in'), $_SESSION['sessionusername']);
-                output_error('Access denied.');
+                output_error(lang('Access denied.'));
             }
 
             // update region content
@@ -111,7 +111,7 @@ switch ($liveform->get_field_value('region_type')) {
             // validate that user has access to create page region for the page
             if (check_edit_access($folder_id) == false) {
                 log_activity(lang('access denied to edit region because user does not have access to modify folder that page is in'), $_SESSION['sessionusername']);
-                output_error('Access denied.');
+                output_error(lang('Access denied.'));
             }
 
             $order = $liveform->get_field_value('region_order');
@@ -207,7 +207,7 @@ switch ($liveform->get_field_value('region_type')) {
         // if user has a user role and if they do not have access to this common region, then user does not have access to edit region, so output error
         if (($user['role'] == 3) && (in_array($cregion_id, get_items_user_can_edit('common_regions', $user['id'])) == FALSE)) {
             log_activity(lang(array('string' => 'access denied because user does not have access to edit common region ({var:1})', 'vars' => array($cregion_row['cregion_name']))), $_SESSION['sessionusername']);
-            output_error('Access denied.');
+            output_error(lang('Access denied.'));
         }
         
         // A common region made a shared component is drawn by the component;
@@ -264,7 +264,7 @@ switch ($liveform->get_field_value('region_type')) {
         // validate user's access to system region header
         if (check_edit_access($folder_id) == false) {
             log_activity(lang(array('string' => 'access denied to edit system region header ({var:1}) because user does not have access to modify folder that page is in', 'vars' => array($page_name))), $_SESSION['sessionusername']);
-            output_error('Access denied.');
+            output_error(lang('Access denied.'));
         }
 
         // update the info for the system region header and its page
@@ -306,7 +306,7 @@ switch ($liveform->get_field_value('region_type')) {
         // validate user's access to system region footer
         if (check_edit_access($folder_id) == false) {
             log_activity(lang(array('string' => 'access denied to edit system region footer ({var:1}) because user does not have access to modify folder that page is in', 'vars' => array($page_name))), $_SESSION['sessionusername']);
-            output_error('Access denied.');
+            output_error(lang('Access denied.'));
         }
 
         // update the info for the system region footer and its page
