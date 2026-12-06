@@ -1175,7 +1175,7 @@ function pg_short_link_redirect_links()
 {
     $live = pg_schema_has('short_links', 'recycled') ? " AND recycled = '0'" : '';
 
-    return db_items("SELECT id, name, destination_type, url FROM short_links
+    return db_items("SELECT id, name, destination_type, url" . (pg_short_link_redirects_ready() ? ", redirect_code" : "") . " FROM short_links
         WHERE name <> '' AND destination_type <> 'workspace_guest'" . $live);
 }
 
@@ -1815,6 +1815,11 @@ function pg_short_link_page_renamed_messages($result, $base = '/')
  * and is skipped, as are empty lines. The apostrophe pg_short_link_csv() puts
  * before a formula character is taken off again.
  *
+ * Each line of the file is read on its own: no name or address may hold a
+ * line break, so a quote left open (or closed after a backslash) spoils only
+ * its own line instead of taking the lines after it into its cell, and a
+ * line's number is its line in the file.
+ *
  * @param string $bytes
  * @return array[] array('line' => int, 'from' => string, 'to' => string, 'code' => string)
  */
@@ -1822,10 +1827,6 @@ function pg_short_link_csv_rows($bytes)
 {
     $bytes = str_replace(array("\r\n", "\r"), "\n", pg_short_link_csv_text($bytes));
     $delimiter = pg_short_link_csv_separator($bytes);
-
-    $handle = fopen('php://temp', 'r+');
-    fwrite($handle, $bytes);
-    rewind($handle);
 
     $cell = function ($cells, $index) {
         $text = isset($cells[$index]) ? trim((string) $cells[$index]) : '';
@@ -1837,10 +1838,18 @@ function pg_short_link_csv_rows($bytes)
     $line = 0;
     $first = true;
 
-    while (($cells = fgetcsv($handle, 0, $delimiter, '"', '\\')) !== false) {
+    foreach (explode("\n", $bytes) as $text) {
         $line++;
 
-        if (!is_array($cells) || ((count($cells) === 1) && (trim((string) $cells[0]) === ''))) {
+        if (trim($text) === '') {
+            continue;
+        }
+
+        // The backslash escape is the one pg_sheet_import_csv_line() writes a
+        // workbook's sheet with.
+        $cells = str_getcsv($text, $delimiter, '"', '\\');
+
+        if ((count($cells) === 1) && (trim((string) $cells[0]) === '')) {
             continue;
         }
 
@@ -1856,8 +1865,6 @@ function pg_short_link_csv_rows($bytes)
 
         $rows[] = $row;
     }
-
-    fclose($handle);
 
     return $rows;
 }
@@ -2039,6 +2046,80 @@ function pg_short_link_csv($links, $base = '/')
 }
 
 /**
+ * What one line of an import does, by the checks that need no database: the
+ * name rule, the address a link can send visitors to, the code, a name an
+ * earlier line of the file used, and the stored link that has the name.
+ * 'add' still has the name availability and the loop checks before it is
+ * saved, 'update' the loop checks.
+ *
+ * @param array      $row          pg_short_link_csv_rows()
+ * @param array|null $existing     The live link with the line's name (pg_short_link_key()), with url and redirect_code
+ * @param int        $earlier_line The line of the file that already used the name, 0 when none did
+ * @param bool       $replace
+ * @return array array('action' => 'add'|'update'|'skip'|'error', 'name' => string, 'url' => string, 'code' => int, 'message' => string)
+ */
+function pg_short_link_import_line($row, $existing, $earlier_line, $replace)
+{
+    $name = pg_short_link_name_from_address($row['from']);
+    $url = trim((string) $row['to']);
+    $code = ((string) $row['code'] === '') ? '301' : (string) $row['code'];
+    $plan = array('action' => 'error', 'name' => $name, 'url' => $url, 'code' => (int) $code, 'message' => '');
+
+    $problem = pg_short_link_name_problem($name);
+
+    if ($problem === '') {
+        $problem = pg_short_link_url_problem($url);
+    }
+
+    if (($problem === '') && ((preg_match('/^\d+$/', $code) !== 1) || !in_array((int) $code, pg_short_link_answer_codes(), true))) {
+        $problem = lang('The code must be 301, 302 or 0; an empty code is 301.');
+    }
+
+    // Two lines with one name (an old address with two query strings is
+    // one name) would save the second over the first.
+    if (($problem === '') && ((int) $earlier_line > 0)) {
+        $problem = lang(array('string' => 'Line {var:1} of the file has the same name; a name can be used once in a file.', 'vars' => array((int) $earlier_line)));
+    }
+
+    if ($problem !== '') {
+        $plan['message'] = $problem;
+
+        return $plan;
+    }
+
+    if ($existing === null) {
+        $plan['action'] = 'add';
+
+        return $plan;
+    }
+
+    if (!$replace) {
+        $plan['action'] = 'skip';
+
+        return $plan;
+    }
+
+    if ((string) $existing['destination_type'] !== 'url') {
+        $plan['message'] = lang('A short link to a page, product or file has this name; it is changed on its own screen.');
+
+        return $plan;
+    }
+
+    // The address and answer the link has: nothing to write, and no "changed"
+    // for a file imported again.
+    if (($url === (string) $existing['url'])
+        && (pg_short_link_answer_for((int) $code, $name) === (int) ($existing['redirect_code'] ?? -1))) {
+        $plan['action'] = 'skip';
+
+        return $plan;
+    }
+
+    $plan['action'] = 'update';
+
+    return $plan;
+}
+
+/**
  * Adds the lines of a CSV file as short links to addresses.
  *
  * Each line is checked the way a link saved on its own screen is: the name
@@ -2047,8 +2128,10 @@ function pg_short_link_csv($links, $base = '/')
  * and the ones added by the lines before it, so a file may chain its own
  * addresses but cannot close a loop. A line whose name a short link already
  * has is skipped, or, with $replace, gives that link its new address and code
- * when it is a link to an address; a link that shows a page, product or file
- * is never turned into one.
+ * when it is a link to an address (one that has them already is skipped); a
+ * link that shows a page, product or file is never turned into one. A name
+ * an earlier line of the file used is a line error, so no line is saved over
+ * another (pg_short_link_import_line()).
  *
  * @param array[] $rows    pg_short_link_csv_rows()
  * @param bool    $replace
@@ -2081,42 +2164,31 @@ function pg_short_link_import($rows, $replace, $user_id = 0)
 
     $modes = pg_short_link_modes_ready();
 
+    // The line that saved or kept each name, by its key.
+    $used_by = array();
+
     foreach ((array) $rows as $row) {
         $line = (int) $row['line'];
-        $name = pg_short_link_name_from_address($row['from']);
-        $url = trim((string) $row['to']);
-        $code = ((string) $row['code'] === '') ? '301' : (string) $row['code'];
+        $key = pg_short_link_key(pg_short_link_name_from_address($row['from']));
+        $plan = pg_short_link_import_line($row, isset($by_key[$key]) ? $by_key[$key] : null, isset($used_by[$key]) ? $used_by[$key] : 0, $replace);
+        $name = $plan['name'];
+        $url = $plan['url'];
+        $existing = ($plan['action'] === 'update') ? $by_key[$key] : null;
+        $problem = $plan['message'];
 
-        $problem = pg_short_link_name_problem($name);
-
-        if ($problem === '') {
-            $problem = pg_short_link_url_problem($url);
+        if ($plan['action'] === 'skip') {
+            $summary['skipped']++;
+            continue;
         }
 
-        if (($problem === '') && ((preg_match('/^\d+$/', $code) !== 1) || !in_array((int) $code, pg_short_link_answer_codes(), true))) {
-            $problem = lang('The code must be 301, 302 or 0; an empty code is 301.');
-        }
-
-        $key = pg_short_link_key($name);
-        $existing = ($problem === '') && isset($by_key[$key]) ? $by_key[$key] : null;
-
-        if ($existing !== null) {
-            if (!$replace) {
-                $summary['skipped']++;
-                continue;
-            }
-
-            if ((string) $existing['destination_type'] !== 'url') {
-                $problem = lang('A short link to a page, product or file has this name; it is changed on its own screen.');
-            }
-        } elseif (($problem === '') && (check_name_availability(array('name' => $name)) == false)) {
+        if (($plan['action'] === 'add') && (check_name_availability(array('name' => $name)) == false)) {
             $problem = lang('The name that you entered is already in use, so please enter a different name.');
         }
 
         $link = array('id' => ($existing !== null) ? (int) $existing['id'] : 0, 'name' => $name, 'destination_type' => 'url', 'url' => $url);
 
         if ($problem === '') {
-            $answer = pg_short_link_redirect_columns($link, (int) $code, 0, $prepared);
+            $answer = pg_short_link_redirect_columns($link, $plan['code'], 0, $prepared);
 
             if ($answer['problem'] !== null) {
                 $problem = $answer['problem']['message'];
@@ -2150,8 +2222,10 @@ function pg_short_link_import($rows, $replace, $user_id = 0)
             $summary['added']++;
         }
 
+        $link['redirect_code'] = (int) $answer['columns']['redirect_code'];
         pg_short_link_prepared_put($prepared, $link);
         $by_key[$key] = $link;
+        $used_by[$key] = $line;
     }
 
     return $summary;
