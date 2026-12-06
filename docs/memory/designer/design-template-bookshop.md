@@ -1,6 +1,6 @@
 ---
 name: design-template-bookshop
-description: Bookshop template 1.4.1 (1.4.0, TR10: gift card products in a Gift Cards group linked from the band, shop and footer; the home page's Google reviews; its features); 1.4.1 theme pass
+description: Bookshop template 1.5.0: gift card products (1.4.0, TR10), the home page's Google reviews, its features; 1.4.1 theme pass; 1.5.0 pages on its block family
 ---
 
 ## What did 1.4.0 add?
@@ -10,6 +10,9 @@ description: Bookshop template 1.4.1 (1.4.0, TR10: gift card products in a Gift 
 
 ## What did 1.4.1 change?
 - The theme pass of the polishing round (`bookshop-1`): [[design-template-bookshop-theme]]. Its sector blocks are the Bookshop palette family ([[designer-blocks-bookshop]]); the pages place them in `bookshop-2`.
+
+## What did 1.5.0 change?
+- `bookshop-2`: the home, the Book Club page and motion on shop, product and events, on the Bookshop family: [[design-template-bookshop-pages]].
 
 ## Why is the old "Gift Card" product gone?
 - `PGK-4003` in Cards & Gifts was a plain product called Gift Card, with no code and nothing sent: a buyer paid for a card the shop could not redeem. 1.4.0 drops it from the catalog; Cards & Gifts now says "Greeting cards, wrapping and small things for the desk."

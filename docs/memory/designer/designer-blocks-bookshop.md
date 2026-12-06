@@ -4,7 +4,8 @@ description: Bookshop block family (bookshop-, own group): staff picks with shel
 ---
 
 ## Where does it live?
-- `assets/js/style_designer_blocks_bookshop.js`, one `StyleDesigner.registerBlockFamily()` call ([[designer-block-family-files]]); prefix `bookshop-`, rule classes `pg-bookshop-`, palette group "Bookshop" (`bi-book-half`). Built in the Bookshop template's polishing round (`plans/design-template-own-looks-order.md`, `bookshop-1`, PR #14190); the template's pages place the blocks in `bookshop-2`.
+- `assets/js/style_designer_blocks_bookshop.js`, one `StyleDesigner.registerBlockFamily()` call ([[designer-block-family-files]]); prefix `bookshop-`, rule classes `pg-bookshop-`, palette group "Bookshop" (`bi-book-half`). Built in `bookshop-1` (PR #14190).
+- Placed since `bookshop-2` (1.5.0): picks and first page on the home, read along on the Book Club page ([[design-template-bookshop-pages]]).
 - The template's own `bk-` pictures and User Styles stay in `includes/design_templates/pinegrap-bookshop.php`.
 
 ## Which blocks does it hold?
@@ -24,6 +25,6 @@ description: Bookshop block family (bookshop-, own group): staff picks with shel
 ## How is it tested?
 - `tests/designer_blocks_bookshop_test.php` through `tests/helpers/designer_family_run.php`: own group, one `h2` a block, no fixed or status colour, `opacity-*`, `rounded-pill`, `ps-` or `bk-` class, `{var}` filled, no year or month, entrances kept.
 - Then four covers and three talkers, the dropped letter and the facts, no outline button or small primary text on the grey band, four weeks and one "This week"; the hidden numbers read from the file; the rules through `_pg_designer_block_css_parse()` with theme variables and no hex or rgb.
-- Sandbox (bookshop-1): the three blocks drawn into the home preview in pine, ink-sand, forest × corporate, paper × light, dark at 1440 and 390 px; `pg_contrast.js` found no text under its minimum and no sideways scroll.
+- Sandbox: [[design-template-bookshop-theme]], [[design-template-bookshop-pages]].
 
 Related: docs/memory/designer/design-template-bookshop-theme.md, docs/memory/designer/designer-blocks-store.md
