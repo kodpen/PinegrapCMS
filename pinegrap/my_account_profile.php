@@ -88,12 +88,17 @@ if (!$_POST) {
     
     // if an error does not exist
     if ($liveform->check_form_errors() == false) {
-        // get user information
-        $query = "SELECT user_id, user_contact FROM user WHERE user_username = ?";
-        $result = db_q($query, array((string) $_SESSION['sessionusername'])) or output_error('Query failed');
+        // The account is the session's user id, the one pg_session_signed_in()
+        // checked above. The username in the session is the one of the sign-in
+        // and goes stale when the address (and with it the username) changes on
+        // another device; it may then name no account, or the one that took
+        // the old username since.
+        $query = "SELECT user_id, user_contact, user_email FROM user WHERE user_id = ?";
+        $result = db_q($query, array((string) (int) $_SESSION['sessionuserid'])) or output_error('Query failed');
         $row = mysqli_fetch_assoc($result);
         $user_id = $row['user_id'];
         $contact_id = $row['user_contact'];
+        $user_email = (string) $row['user_email'];
 
         // look for contact
         $query = "SELECT id FROM contacts WHERE id = ?";
@@ -112,14 +117,12 @@ if (!$_POST) {
             $sql_profile_tax_insert .= ', ' . $pg_column . ' = ?';
         }
 
-        // The columns this post writes: every one for the legacy screen, and
-        // for a widget only the controls it drew.
+        // The columns this post writes: the fields the default screen or a
+        // custom layout sent, and for a widget only the controls it drew.
+        $pg_columns = pg_my_account_profile_columns($pg_controls, array_keys($_POST));
         $sql_profile_set = '';
-        foreach (array('salutation', 'first_name', 'last_name', 'suffix', 'company', 'title',
-            'business_address_1', 'business_address_2', 'business_city', 'business_state',
-            'business_zip_code', 'business_phone', 'business_fax', 'business_country',
-            'home_phone', 'mobile_phone') as $pg_column) {
-            if (pg_sw_posted_control($pg_controls, $pg_column)) {
+        foreach ($pg_columns as $pg_column) {
+            if ($pg_column !== 'timezone') {
                 $sql_profile_set .= $pg_column . " = '" . escape($liveform->get_field_value($pg_column)) . "',\n";
             }
         }
@@ -140,8 +143,18 @@ if (!$_POST) {
         // else a contact was not found, so create contact
         } else {
             // The tax columns go in too: a member without a contact (one an
-            // administrator created) typed them on this first save.
+            // administrator created) typed them on this first save. The
+            // contact carries the account's address, so the contact list and
+            // the campaigns know it, with the opt-in the address already has
+            // (an opt-out on any of them wins; the column's default would opt
+            // it in unasked).
+            $pg_opt_in = pg_my_account_profile_new_contact_opt_in(($user_email !== '')
+                ? db_value("SELECT opt_in FROM contacts WHERE email_address = '" . e($user_email) . "' ORDER BY opt_in ASC LIMIT 1")
+                : null);
+
             $query = "INSERT INTO contacts SET
+                        email_address = ?,
+                        opt_in = ?,
                         salutation = ?,
                         first_name = ?,
                         last_name = ?,
@@ -161,12 +174,13 @@ if (!$_POST) {
                         user = ?,
                         timestamp = UNIX_TIMESTAMP()
                         $sql_profile_tax_insert";
-            $result = db_q($query, array_merge(array((string) ($liveform->get_field_value('salutation')), (string) ($liveform->get_field_value('first_name')), (string) ($liveform->get_field_value('last_name')), (string) ($liveform->get_field_value('suffix')), (string) ($liveform->get_field_value('company')), (string) ($liveform->get_field_value('title')), (string) ($liveform->get_field_value('business_address_1')), (string) ($liveform->get_field_value('business_address_2')), (string) ($liveform->get_field_value('business_city')), (string) ($liveform->get_field_value('business_state')), (string) ($liveform->get_field_value('business_zip_code')), (string) ($liveform->get_field_value('business_phone')), (string) ($liveform->get_field_value('business_fax')), (string) ($liveform->get_field_value('business_country')), (string) ($liveform->get_field_value('home_phone')), (string) ($liveform->get_field_value('mobile_phone')), (string) $user_id), array_values($pg_tax_columns))) or output_error('Query failed');
+            $result = db_q($query, array_merge(array($user_email, $pg_opt_in, (string) ($liveform->get_field_value('salutation')), (string) ($liveform->get_field_value('first_name')), (string) ($liveform->get_field_value('last_name')), (string) ($liveform->get_field_value('suffix')), (string) ($liveform->get_field_value('company')), (string) ($liveform->get_field_value('title')), (string) ($liveform->get_field_value('business_address_1')), (string) ($liveform->get_field_value('business_address_2')), (string) ($liveform->get_field_value('business_city')), (string) ($liveform->get_field_value('business_state')), (string) ($liveform->get_field_value('business_zip_code')), (string) ($liveform->get_field_value('business_phone')), (string) ($liveform->get_field_value('business_fax')), (string) ($liveform->get_field_value('business_country')), (string) ($liveform->get_field_value('home_phone')), (string) ($liveform->get_field_value('mobile_phone')), (string) $user_id), array_values($pg_tax_columns))) or output_error('Query failed');
 
             // get contact id so we can connect user to contact
             $contact_id = mysqli_insert_id(db::$con);
             pg_audit_site_record('create', 'contacts', (int) $contact_id);
-            
+            pg_announce_contact_created($contact_id, $user_email);
+
             // assign contact to the registration contact group when it exists
             // and is not filled by rules (pg_audience_hand_sql()), announcing the join
             pg_audience_door_join($contact_id, (int) REGISTRATION_CONTACT_GROUP_ID);
@@ -175,7 +189,7 @@ if (!$_POST) {
         $sql_timezone = "";
 
         // If this PHP version supports user timezones, then save timezone in database.
-        if ((version_compare(PHP_VERSION, '5.2.0', '>=') == true) && pg_sw_posted_control($pg_controls, 'timezone')) {
+        if ((version_compare(PHP_VERSION, '5.2.0', '>=') == true) && in_array('timezone', $pg_columns, true)) {
             $sql_timezone = ", timezone = '" . escape($liveform->get_field_value('timezone')) . "'";
         }
 
