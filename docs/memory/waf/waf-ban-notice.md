@@ -16,12 +16,13 @@ module: waf_notice
 
 ## When is it one notice instead of many?
 - `pg_waf_ban_notice_plan()`: the first ban of a rule within an hour is mailed alone; a second address banned by the same rule within the hour sends one notice naming every address the rule banned that hour (log link searched by the rule, `range=1`), then nothing more for that rule until an hour after the notice. Bans drained together join the run's burst notice.
-- State per rule (ban times and subjects of the last hour, at most 100, and the burst time) in `data/temp/waf_ban_notice_state.json`, read and written under one `flock()`. A cache: losing it costs at most one more e-mail.
+- A line for an address whose ban is still running is the same ban queued again (requests already in flight when it was written each cross the threshold): not mailed and no second address. Before, it raised a burst notice naming one address and silenced the rule for an hour. The same address banned again after its ban ran out is mailed alone. Only another address makes a burst.
+- State per rule (ban time, subject and end time of the last hour's bans, at most 100, and the burst time) in `data/temp/waf_ban_notice_state.json`, read and written under one `flock()`. A cache: losing it costs at most one more e-mail.
 
 ## Where is a ban linked to its log?
 - `pg_waf_ban_log_url()`: `view_waf_log.php?range=7&search=…`; an address is searched as is, a range by the part its prefix keeps (`pg_waf_ban_log_search()`: `2001:db8:1:2::/64` → `2001:db8:1:2:`, `/24` → three octets and a dot). Used by the bans drawer's addresses in Firewall and HTTPS › Addresses (`includes/settings/prep.php`) and the Active Automatic Bans table of `view_waf_log.php`.
 
 ## How is it tested?
-- `tests/waf_ban_notice_test.php`: line round trip and rejects, the plan (alone, burst across runs and in one run, pruning, caps), the log search and both mail bodies' escaping.
+- `tests/waf_ban_notice_test.php`: line round trip and rejects, the plan (alone, burst across runs and in one run, a ban queued again, a new ban of the same address, pruning, caps), the log search and both mail bodies' escaping.
 
 Related: docs/memory/waf/waf-fail2ban-log.md, docs/memory/platform/ops-alerts.md
