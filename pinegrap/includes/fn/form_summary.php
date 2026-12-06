@@ -508,8 +508,9 @@ function pg_form_summary_ranking($options, $rows)
 
 /**
  * A table question's title from a row's label ("Table · Row",
- * pg_cf_table_row_label()): the part before the row's statement; '' when
- * the label holds no title. Pure.
+ * pg_cf_table_row_label()): the part before the row's statement, or before
+ * its start when the stored label was cut; '' when the label holds no
+ * title. Pure.
  *
  * @param string $label the row field's label
  * @param string $row   the row's statement
@@ -518,13 +519,36 @@ function pg_form_summary_ranking($options, $rows)
 function pg_form_summary_table_title($label, $row)
 {
     $label = trim((string) $label);
-    $tail = ' · ' . trim((string) $row);
+    $row = trim((string) $row);
+    $mark = ' · ';
 
-    if (($row !== '') && (strlen($label) > strlen($tail)) && (substr($label, -strlen($tail)) === $tail)) {
-        return trim(substr($label, 0, -strlen($tail)));
+    if ($row === '') {
+        return '';
+    }
+
+    // The label is cut at form_fields.label's 255 characters, so the part
+    // after the last mark is the row's statement or the start of it.
+    $at = strrpos($label, $mark);
+
+    while ($at !== false) {
+        $tail = rtrim(substr($label, $at + strlen($mark)));
+
+        if (($tail !== '') && ($at > 0) && (strpos($row, $tail) === 0)) {
+            return trim(substr($label, 0, $at));
+        }
+
+        $at = ($at > 0) ? strrpos(substr($label, 0, $at), $mark) : false;
     }
 
     return '';
+}
+
+// A text cut at $limit characters with "…", as the cards cut a label.
+function pg_form_summary_cut($text, $limit)
+{
+    $text = (string) $text;
+
+    return (mb_strlen($text, 'UTF-8') > $limit) ? rtrim(mb_substr($text, 0, $limit - 1, 'UTF-8')) . '…' : $text;
 }
 
 /**
@@ -556,7 +580,7 @@ function pg_form_summary_tables($entries)
             $out[] = array(
                 'id' => $entry['id'],
                 'name' => $entry['name'],
-                'label' => ($entry['table_title'] !== '') ? $entry['table_title'] : $entry['label'],
+                'label' => ($entry['table_title'] !== '') ? pg_form_summary_cut($entry['table_title'], 120) : $entry['label'],
                 'title' => ($entry['table_title'] !== '') ? $entry['table_title'] : $entry['title'],
                 'kind' => 'table',
                 'shape' => 'table',

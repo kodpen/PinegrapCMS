@@ -561,3 +561,29 @@ function test_form_summary_values_grouped_by_exact_text()
 	pg_assert_contains('SELECT CAST(form_data.data AS BINARY) AS answer', $queries['ranks']['sql']);
 	pg_assert_contains('GROUP BY answer', $queries['ranks']['sql']);
 }
+
+function test_form_summary_table_title_of_a_cut_label()
+{
+	// form_fields.label holds 255 characters: "Legend · Row" with a long row
+	// statement is stored cut, and its title is still the legend.
+	$row = str_repeat('The delivery was quick and the parcel arrived whole ', 4);
+	$row = trim(mb_substr($row, 0, 200, 'UTF-8'));
+	$label = mb_substr('How did we do with your last order? · ' . $row, 0, 255, 'UTF-8');
+
+	pg_assert_same('How did we do with your last order?', pg_form_summary_table_title($label, $row));
+	pg_assert_same('', pg_form_summary_table_title('Service · Other', 'Speed'), 'a tail that is not the row');
+	pg_assert_same('', pg_form_summary_table_title('Service · ', 'Speed'), 'an empty tail');
+
+	// A long legend is cut on the card as any label, the whole in its title.
+	$legend = str_repeat('Tell us about our service ', 8);
+	$legend = trim($legend);
+	$entries = pg_form_summary_tables(array(array(
+		'id' => 11, 'ids' => array(11), 'name' => 'speed', 'label' => 'x', 'title' => 'x', 'shape' => 'table',
+		'answers' => 1, 'table' => 't', 'row' => 'Speed', 'table_title' => $legend, 'order' => array('a' => 'A'),
+		'options' => array(array('value' => 'a', 'label' => 'A', 'count' => 1, 'option' => true)),
+	)));
+
+	pg_assert_same(120, mb_strlen($entries[0]['label'], 'UTF-8'));
+	pg_assert_same('…', mb_substr($entries[0]['label'], -1, 1, 'UTF-8'));
+	pg_assert_same($legend, $entries[0]['title']);
+}
