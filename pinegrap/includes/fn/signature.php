@@ -610,6 +610,77 @@ function pg_signature_office_field_ids($fields)
     return $ids;
 }
 
+// How many signed submissions keep a custom form field from being deleted;
+// 0 lets it go. A Signature field is held by the submissions signed with it:
+// its form_data row and drawing are what its form_signatures records point
+// at. An Information field of the signed document (pg_signature_signed_fields())
+// is held by every signed submission of its page: its text is inside their
+// document hash. $field carries type and office_use_only. Pure.
+function pg_signature_field_delete_lock($field, $field_signed, $page_signed)
+{
+    if (!is_array($field) || !isset($field['type'])) {
+        return 0;
+    }
+
+    if ($field['type'] === 'signature') {
+        return max(0, (int) $field_signed);
+    }
+
+    if (($field['type'] === 'information') && empty($field['office_use_only'])) {
+        return max(0, (int) $page_signed);
+    }
+
+    return 0;
+}
+
+// The signed submissions that keep form field $field_id from being deleted
+// (pg_signature_field_delete_lock()): array with count, name and type; count
+// 0 when the field may be deleted.
+function pg_signature_field_signed_count($field_id)
+{
+    $field_id = (int) $field_id;
+
+    $field = db_item("SELECT name, type, office_use_only, page_id
+        FROM form_fields
+        WHERE id = '" . e($field_id) . "'");
+
+    if (!is_array($field) || !pg_schema_has('form_signatures')
+        || !in_array($field['type'], array('signature', 'information'), true)) {
+        return array('count' => 0, 'name' => '', 'type' => '');
+    }
+
+    $field_signed = 0;
+    $page_signed = 0;
+
+    if ($field['type'] === 'signature') {
+        $field_signed = (int) db_value("SELECT COUNT(DISTINCT form_id) FROM form_signatures
+            WHERE form_field_id = '" . e($field_id) . "'");
+    } elseif ((int) $field['page_id'] > 0) {
+        $page_signed = (int) db_value("SELECT COUNT(DISTINCT form_id) FROM form_signatures
+            WHERE page_id = '" . e((int) $field['page_id']) . "'");
+    }
+
+    return array(
+        'count' => pg_signature_field_delete_lock($field, $field_signed, $page_signed),
+        'name'  => (string) $field['name'],
+        'type'  => (string) $field['type'],
+    );
+}
+
+// The message of a field refused by pg_signature_field_delete_lock(), as HTML
+// for a liveform error. $type is the field's type. A field name is one word
+// of up to 100 characters, so it may break anywhere on a phone.
+function pg_signature_field_delete_refusal($type, $name, $count)
+{
+    $name = '<span class="text-break">' . h($name) . '</span>';
+
+    if ($type === 'signature') {
+        return lang(array('string' => 'The field {var:1} was not deleted, because {var:2} submitted form(s) are signed with it.', 'vars' => array($name, (int) $count)));
+    }
+
+    return lang(array('string' => 'The field {var:1} was not deleted, because its text is part of the document signed in {var:2} submitted form(s).', 'vars' => array($name, (int) $count)));
+}
+
 // The document hash a signature is taken with: the signed fields and only
 // their answers (pg_signature_signed_fields()). Pure.
 function pg_signature_signed_document_hash($page_id, $fields, $values, $consent_text)
