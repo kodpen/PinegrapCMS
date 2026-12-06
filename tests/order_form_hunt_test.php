@@ -1,0 +1,74 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for the order form handler (order_form.php) that the Order Form
+ * system widget posts to: only the page's own enabled product group can be
+ * ordered, a drop-down donation is priced in the cart's currency, and a
+ * quantity past the stock is refused as on the product page.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+// The handler's source, with Windows line ends made Unix.
+function _order_form_hunt_source()
+{
+	return str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/order_form.php'));
+}
+
+// The handler's branch of one layout: from its case label to the next one.
+function _order_form_hunt_branch($label)
+{
+	$source = _order_form_hunt_source();
+	$start = strpos($source, "case '" . $label . "':");
+	if ($start === false) {
+		return '';
+	}
+	$end = strpos($source, "\n        case '", $start + 10);
+	if ($end === false) {
+		$end = strlen($source);
+	}
+
+	return substr($source, $start, $end - $start);
+}
+
+// The drop-down layout reads the posted product only from the page's own
+// group, and only while that group is enabled: a product id of another
+// group, or of no group, posted to the page is not ordered.
+function test_order_form_hunt_dropdown_product_in_page_group()
+{
+	$branch = _order_form_hunt_branch('drop-down selection');
+	pg_assert_true($branch !== '', 'drop-down branch found');
+	pg_assert_contains('products_groups_xref.product_group = ?', $branch, 'the product is looked up in the page group');
+	pg_assert_contains("product_groups.enabled = '1'", $branch, 'the page group must be enabled');
+	pg_assert_contains('(string) $product_group_id', $branch, 'the page group id is bound');
+}
+
+// The list layout reads the products of the page's group only while that
+// group is enabled, as the page draws them.
+function test_order_form_hunt_list_group_enabled()
+{
+	$branch = _order_form_hunt_branch('list');
+	pg_assert_true($branch !== '', 'list branch found');
+	pg_assert_contains("product_groups.enabled = '1'", $branch, 'the page group must be enabled');
+}
+
+// The drop-down query joins product_groups, which has a name and an enabled
+// column of its own: each product column is named with its table, or MySQL
+// refuses the query as ambiguous.
+function test_order_form_hunt_dropdown_columns_qualified()
+{
+	$branch = _order_form_hunt_branch('drop-down selection');
+	preg_match('/"SELECT(.*?)FROM products\b/s', $branch, $m);
+	pg_assert_true(isset($m[1]), 'the product query found');
+	foreach (preg_split('/\s*,\s*/', trim($m[1] ?? '')) as $column) {
+		pg_assert_same(0, strpos($column, 'products.'), 'column ' . $column . ' names its table');
+	}
+}

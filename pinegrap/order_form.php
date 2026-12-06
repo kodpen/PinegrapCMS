@@ -90,7 +90,10 @@ if (($liveform->field_in_session('submit_add') == true) || ($liveform->field_in_
                     products.backorder
                 FROM products_groups_xref
                 LEFT JOIN products ON products.id = products_groups_xref.product
-                WHERE products_groups_xref.product_group = ?
+                INNER JOIN product_groups ON product_groups.id = products_groups_xref.product_group
+                WHERE
+                    (products_groups_xref.product_group = ?)
+                    AND (product_groups.enabled = '1')
                 ORDER BY products_groups_xref.sort_order, products.name";
             $result = db_q($query, array((string) $product_group_id)) or output_error('Query failed.');
             
@@ -500,20 +503,27 @@ if (($liveform->field_in_session('submit_add') == true) || ($liveform->field_in_
             // get information about product
             $query =
                 "SELECT
-                    name,
-                    enabled,
-                    short_description,
-                    selection_type,
-                    price,
-                    default_quantity,
-                    inventory,
-                    inventory_quantity,
-                    backorder
+                    products.name,
+                    products.enabled,
+                    products.short_description,
+                    products.selection_type,
+                    products.price,
+                    products.default_quantity,
+                    products.inventory,
+                    products.inventory_quantity,
+                    products.backorder
                 FROM products
-                WHERE id = ?";
-            $result = db_q($query, array((string) $liveform->get_field_value('product_id'))) or output_error('Query failed');
-            // No row when the id names no product (unknown, empty or posted as an array): the
-            // product then counts as not available, without reading a row that is not there.
+                INNER JOIN products_groups_xref ON products_groups_xref.product = products.id
+                INNER JOIN product_groups ON product_groups.id = products_groups_xref.product_group
+                WHERE
+                    (products.id = ?)
+                    AND (products_groups_xref.product_group = ?)
+                    AND (product_groups.enabled = '1')
+                LIMIT 1";
+            $result = db_q($query, array((string) $liveform->get_field_value('product_id'), (string) $product_group_id)) or output_error('Query failed');
+            // No row when the id names no product of the page's enabled group (unknown, empty,
+            // posted as an array, or a product the page does not offer): the product then counts
+            // as not available, without reading a row that is not there.
             $product = mysqli_fetch_assoc($result) ?: array('name' => '', 'enabled' => 0, 'short_description' => '', 'selection_type' => '', 'price' => 0, 'default_quantity' => 0, 'inventory' => 0, 'inventory_quantity' => 0, 'backorder' => 0);
             
             // If product is enabled and there are not any inventory issues,
