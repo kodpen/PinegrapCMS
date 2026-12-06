@@ -845,6 +845,10 @@ function get_shipping_address_and_arrival($properties) {
             $custom_shipping_form = true;
             $custom_shipping_form_title = $form_name;
 
+            // Only the rows of this form's own form type: a page type change keeps
+            // the rows of the page's earlier form (pg_field_form_page_type_filter()).
+            require_once(PG_FUNCTIONS_DIR . '/includes/forms/field_form.php');
+
             $fields = db_items(
                 "SELECT
                     id,
@@ -862,7 +866,7 @@ function get_shipping_address_and_arrival($properties) {
                     cols,
                     information
                 FROM form_fields
-                WHERE page_id = '" . e($page_id) . "'
+                WHERE (form_fields.page_id = '" . e($page_id) . "')" . pg_field_form_page_type_filter('shipping address and arrival') . "
                 ORDER BY sort_order",
                 'id');
 

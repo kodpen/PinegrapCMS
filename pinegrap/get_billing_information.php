@@ -835,6 +835,10 @@ function get_billing_information($properties) {
             $custom_billing_form = true;
             $custom_billing_form_title = $form_name;
 
+            // Only the rows of this form's own form type: a page type change keeps
+            // the rows of the page's earlier form (pg_field_form_page_type_filter()).
+            require_once(PG_FUNCTIONS_DIR . '/includes/forms/field_form.php');
+
             $fields = db_items(
                 "SELECT
                     id,
@@ -852,7 +856,7 @@ function get_billing_information($properties) {
                     cols,
                     information
                 FROM form_fields
-                WHERE page_id = '" . e($page_id) . "'
+                WHERE (form_fields.page_id = '" . e($page_id) . "')" . pg_field_form_page_type_filter('billing information') . "
                 ORDER BY sort_order",
                 'id');
 

@@ -91,11 +91,34 @@ function pg_field_form_filter($column, $id, $page_type, $form_type)
 
     if ($form_type == 'product_group') {
         $filter .= " AND form_fields.form_type = 'product_group'";
-    } elseif ($page_type == 'express order') {
-        $filter .= " AND form_fields.form_type = '" . e($form_type) . "'";
+    } elseif ($column == 'page_id') {
+        $filter .= pg_field_form_page_type_filter($page_type, $form_type);
     }
 
     return $filter;
+}
+
+/**
+ * The form_type condition of a page's billing or shipping form fields.
+ *
+ * A page type change keeps the page's form_fields rows, so a page that was a
+ * custom form still holds rows with form_type 'custom'. A billing or shipping
+ * form reads only the rows of its own form_type; a custom form reads every row
+ * of its page (empty condition).
+ *
+ * @param string $page_type
+ * @param string $express_form_type  express order only: 'shipping' or the billing form
+ * @return string  " AND (form_fields.form_type = '...')" or ''
+ */
+function pg_field_form_page_type_filter($page_type, $express_form_type = '')
+{
+    $form_type = pg_field_form_page_form_type($page_type, $express_form_type);
+
+    if (($form_type !== 'billing') && ($form_type !== 'shipping')) {
+        return '';
+    }
+
+    return " AND (form_fields.form_type = '" . $form_type . "')";
 }
 
 /**
