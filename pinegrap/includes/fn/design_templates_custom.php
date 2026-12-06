@@ -536,6 +536,22 @@ function pg_dtc_page_comments($page, $ctx)
 }
 
 /**
+ * A template folder's access as a folder stores it
+ * (folder_access_control_type): public, guest, registration, membership or
+ * private; anything else reads public. The export and the install
+ * (_pg_tpl_folders()) read it the same way, so a guest or members-only
+ * folder is not opened to every visitor on the way.
+ *
+ * @param mixed $access
+ * @return string
+ */
+function pg_dtc_folder_access($access)
+{
+    $access = is_string($access) ? $access : '';
+    return in_array($access, array('public', 'guest', 'registration', 'membership', 'private'), true) ? $access : 'public';
+}
+
+/**
  * The template's folders: every folder a page of the design is in, and the
  * folders above it up to the site's root folder (the root itself is not
  * one). $rows: folder id => array(folder_name, folder_parent,
@@ -563,10 +579,9 @@ function pg_dtc_folders($page_folder_ids, $rows, $root_id)
             $name = trim((string)$row['folder_name']);
             $key = pg_dtc_page_key($name, $taken);
             $taken[$key] = true;
-            $access = isset($row['folder_access_control_type']) ? (string)$row['folder_access_control_type'] : '';
             $def = array(
                 'name'   => $name !== '' ? $name : $key,
-                'access' => in_array($access, array('public', 'private', 'registration'), true) ? $access : 'public',
+                'access' => pg_dtc_folder_access(isset($row['folder_access_control_type']) ? (string)$row['folder_access_control_type'] : ''),
             );
             $parent = (int)$row['folder_parent'];
             if ($parent !== $root_id && isset($out['by_id'][$parent])) $def['parent'] = $out['by_id'][$parent];

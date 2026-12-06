@@ -290,9 +290,26 @@ function test_design_templates_folders()
 	pg_assert_same(array('site', 'members', 'site-2'), array_keys($f['folders']), 'parents first');
 	pg_assert_same(array('name' => 'Site', 'access' => 'public'), $f['folders']['site'], 'under the root: no parent');
 	pg_assert_same(array('name' => 'Members', 'access' => 'registration', 'parent' => 'site'), $f['folders']['members']);
-	pg_assert_same(array('name' => 'site', 'access' => 'public', 'parent' => 'members'), $f['folders']['site-2'], 'unknown access reads public');
+	pg_assert_same(array('name' => 'site', 'access' => 'membership', 'parent' => 'members'), $f['folders']['site-2'], 'a members-only folder stays members-only');
 	pg_assert_same(array(30 => 'site', 31 => 'members', 32 => 'site-2'), $f['by_id']);
 	pg_assert_false(isset($f['by_id'][1]), 'root is no template folder');
+}
+
+// Every access a folder can have travels: a guest or members-only folder
+// read as public would open its pages to every visitor of a design made
+// from the template. Only a value no folder can have reads public.
+function test_design_templates_folders_access()
+{
+	$rows = array(
+		1  => array('folder_name' => 'root', 'folder_parent' => 0, 'folder_access_control_type' => 'public'),
+		40 => array('folder_name' => 'Guests', 'folder_parent' => 1, 'folder_access_control_type' => 'guest'),
+		41 => array('folder_name' => 'Staff', 'folder_parent' => 1, 'folder_access_control_type' => 'private'),
+		42 => array('folder_name' => 'Odd', 'folder_parent' => 1, 'folder_access_control_type' => 'nobody'),
+	);
+	$f = pg_dtc_folders(array(40, 41, 42), $rows, 1);
+	pg_assert_same('guest', $f['folders']['guests']['access']);
+	pg_assert_same('private', $f['folders']['staff']['access']);
+	pg_assert_same('public', $f['folders']['odd']['access'], 'unknown access reads public');
 }
 
 // The shared components a tree places, without following them.

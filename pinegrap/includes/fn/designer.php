@@ -9258,7 +9258,7 @@ function _pg_tpl_folders($tpl, $user_id)
     foreach ($defs as $key => $d) {
         $key    = (string)$key;
         $name   = trim((string)(isset($d['name']) ? $d['name'] : $key));
-        $access = (isset($d['access']) && in_array($d['access'], array('public', 'private', 'registration', 'membership'), true)) ? $d['access'] : 'public';
+        $access = pg_dtc_folder_access(isset($d['access']) ? $d['access'] : '');
         $parent_key = isset($d['parent']) ? (string)$d['parent'] : '';
         if ($name === '') continue;
         $id = 0;
