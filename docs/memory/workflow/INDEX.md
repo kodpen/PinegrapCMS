@@ -178,7 +178,7 @@
 - bug-hunt-areas-designer-compare-live.md: Bug hunt of Compare with the live page in the visual designer (2026-12-04, #13148): the change reader, the Look tab's rules and the window; five faults fixed, what read clean, what is left
 - bug-hunt-areas-designer-home.md: Bug hunt of the Page Design Studio home and the New design window (2026-11-27): the four faults fixed, the one written as an issue, what was read clean
 - bug-hunt-areas-designer-import.md: The bug hunt of the designer's HTML, ZIP and paste importers on the server (hunt 55, 2026-11-24, #11501): the seven faults fixed, what was read clean, what was not run
-- bug-hunt-areas-designer-regions.md: Bug hunt of the designer region screens (2026-12-06, PR #14006): Create, Edit and Duplicate Designer Region; two faults fixed, two issues opened, what read clean
+- bug-hunt-areas-designer-regions.md: Bug hunt of the designer region screens (2026-12-06, PR #14006): Create, Edit and Duplicate Designer Region; two faults fixed, two issues opened, what read clean [decision: decisions-made-product-179.md]
 - bug-hunt-areas-designer-search.md: Bug hunt of the designer's Select similar, Find and Replace, Options search and tree search (2026-11-28, PR #12242): six faults fixed, what was read clean, one small fault left
 - bug-hunt-areas-designer-shapes-backgrounds.md: Bug hunt of Clip shape, Mask, the easing curve and background layers (2026-11-29, #12494): the five faults fixed, what read clean, what was not tried
 - bug-hunt-areas-designer-shared-components.md: Bug hunt of the designer's shared components, server side (area 54, 2026-11-24): four faults fixed in the hunt's PR #11498, two issues, what was read clean [decision: decisions-made-product-109.md]
@@ -216,7 +216,7 @@
 - bug-hunt-areas-erp-receipts-tills-transfers.md: The bug hunt of ERP receipts, payments, tills and transfers (2026-12-04): the four faults fixed, what was read clean and what was left
 - bug-hunt-areas-erp-share-links-signatures.md: The bug hunt in ERP links sent to counterparties and the signed quote (2026-12-04): invoice public link, quote guest link, quote signature; three faults fixed, what was read clean, what is left
 - bug-hunt-areas-erp-stock-counts.md: Bug hunt of ERP stock counts (2026-12-04): untracked and bundle lines on apply, products a location kept above the count, the API refusal codes; issue #13161
-- bug-hunt-areas-erp-stock-minimums.md: Bug hunt of ERP Minimum stock (erp_stock_minimums.php, 2026-12-06, PR #14000): the two faults fixed (Recycle Bin, Low badge off sale), the API issue opened, what read clean
+- bug-hunt-areas-erp-stock-minimums.md: Bug hunt of ERP Minimum stock (erp_stock_minimums.php, 2026-12-06, PR #14000): the two faults fixed (Recycle Bin, Low badge off sale), the API issue opened, what read clean [decision: decisions-made-product-179.md]
 - bug-hunt-areas-erp-waybills.md: The bug hunt of the ERP delivery notes (waybills.php, waybill_form.php, the four screens, the drawer, the API): the four faults fixed, what was read clean, what was left
 - bug-hunt-areas-event-tickets.md: Second bug hunt of event tickets (2026-12-02, #12927): the switch, tickets on payment, mail, key, the door, an event's tickets, the API; five faults fixed, what read clean
 - bug-hunt-areas-excel-export.md: Bug hunt of the Excel export (2026-12-04, PR #13277): xlsx writer, lists' Export to Excel, Paraşüt sheets, ERP export, report workbooks; three faults fixed, what read clean
@@ -705,6 +705,7 @@
 - decisions-made-product-176.md: Decisions made, product part 176 (2026-12-06): the guest parcel lookup also limits failed lookups per e-mail address, 10 in 24 hours; what the architect settled around it
 - decisions-made-product-177.md: Decisions made, product part 177 (2026-12-06): one theme picker with ready themes for the installer, the New design window and the designer, as drawn; what the architect settled around it
 - decisions-made-product-178.md: Decisions made, product part 178 (2026-12-06): product import and export with a custom field labelled like a fixed column, a cell too long for Excel, MailChimp's opt_in_status from the order's box
+- decisions-made-product-179.md: Decisions made, product part 179 (2026-12-06): the ERP API's low flag on stock levels follows the Minimum stock screen, a region's name may not hold "<"
 - decisions-made-product-18.md: Decisions list, product part 18 (2026-11-01 afternoon on): search and audits; editor presentation and silent video; redacted Workspace replace; a thank-you page behind the registration gate
 - decisions-made-product-19.md: Decisions list, product part 19 (2026-11-02 on): the owner answers of the 2026-11 feature plans (booking, importers, forms, mail complaints, Fediverse, stock, EU VAT, TLS settings)
 - decisions-made-product-2.md: Decisions list, product part 2 (2026-10-29 on): guest account and receipt of a webhook-completed order; PayTR instalments; layout editor of a page not on a visual design; carrier drivers

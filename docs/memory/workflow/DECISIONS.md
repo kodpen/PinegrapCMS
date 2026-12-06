@@ -418,6 +418,9 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-178.md: Which column does a product file's heading mean when a custom field carries a fixed column's name? (architect, 2026-12-06, agent channel message 844, #13964)
 - decisions-made-product-178.md: What does the product workbook do with a text over 32,767 characters? (architect, 2026-12-06, agent channel message 844, #13965)
 - decisions-made-product-178.md: When does the MailChimp sync report a customer as opted in? (architect, 2026-12-06, agent channel message 844, #13968)
+- decisions-made-product-179.md: Where are the rules and the earlier parts?
+- decisions-made-product-179.md: Which products does the ERP API call low on stock? (architect, 2026-12-06, agent channel message 868, #14008)
+- decisions-made-product-179.md: May a region's name hold "<"? (architect, 2026-12-06, agent channel message 868, #14009)
 - decisions-made-product-18.md: Where are the rules and the earlier parts?
 - decisions-made-product-18.md: Search and audits: one screen, defaults, the editor's accessibility findings and measurements (2026-11-01)
 - decisions-made-product-18.md: Image editor animation: presentation only in the editor, silent video (2026-11-01)
