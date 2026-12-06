@@ -69,9 +69,8 @@ function erp_stock_minimum_rows($filters = array())
     if ($show === 'set') {
         $where[] = "m.min_quantity > 0";
     } elseif ($show === 'low') {
-        // The same products erp_stock_low_count() counts: one off sale is not
-        // bought again, so it is not low.
-        $where[] = "m.min_quantity > 0 AND p.enabled = '1' AND p.inventory_quantity <= m.min_quantity";
+        // The same products erp_stock_low_count() counts.
+        $where[] = erp_stock_low_sql();
     }
 
     $limit = max(1, min(2000, (int) ($filters['limit'] ?? 500)));
@@ -166,6 +165,36 @@ function erp_stock_minimum_edit_columns()
 }
 
 /**
+ * Whether a product is low: on sale, with a minimum set and its count at or
+ * under it. A product off sale is not bought again, so it is never low. The
+ * one rule of the Minimum stock screen and the ERP API; erp_stock_low_sql()
+ * is its SQL twin and changes with it.
+ *
+ * @param array $row inventory_quantity, min_quantity and enabled of a product
+ *                   (a row without enabled counts as on sale)
+ * @return bool
+ */
+function erp_stock_level_low($row)
+{
+    $quantity = (int) $row['inventory_quantity'];
+    $minimum = (int) $row['min_quantity'];
+    $on_sale = !isset($row['enabled']) || ((string) $row['enabled'] === '1');
+
+    return $on_sale && ($minimum > 0) && ($quantity <= $minimum);
+}
+
+/**
+ * erp_stock_level_low() as a WHERE condition, for a query that reads products
+ * as p and LEFT JOINs erp_stock_minimums as m.
+ *
+ * @return string
+ */
+function erp_stock_low_sql()
+{
+    return "m.min_quantity > 0 AND p.enabled = '1' AND p.inventory_quantity <= m.min_quantity";
+}
+
+/**
  * The minimum stock list's stock and minimum cells, drawn the one way the
  * list and the answer to a quick edit both use: the stock in red with a Low
  * badge at or below a minimum, the minimum or a dash for none. 'sort' is
@@ -178,10 +207,7 @@ function erp_stock_minimum_cells($row)
 {
     $quantity = (int) $row['inventory_quantity'];
     $minimum = (int) $row['min_quantity'];
-    // A product off sale is not bought again, so it is not low: the Low
-    // filter and erp_stock_low_count() leave it out, and the badge follows.
-    $on_sale = !isset($row['enabled']) || ((string) $row['enabled'] === '1');
-    $low = $on_sale && ($minimum > 0) && ($quantity <= $minimum);
+    $low = erp_stock_level_low($row);
 
     return array(
         'stock' => array(
@@ -271,7 +297,7 @@ function erp_stock_low_products($limit = 50)
             p.inventory_quantity, m.min_quantity, (m.min_quantity - p.inventory_quantity) AS short_by
         FROM erp_stock_minimums m
         INNER JOIN products p ON p.id = m.product_id
-        WHERE m.min_quantity > 0 AND p.inventory = '1' AND p.enabled = '1' AND p.inventory_quantity <= m.min_quantity
+        WHERE p.inventory = '1' AND " . erp_stock_low_sql() . "
         ORDER BY (m.min_quantity - p.inventory_quantity) DESC, p.id ASC
         LIMIT " . max(1, (int) $limit));
 }
@@ -290,7 +316,7 @@ function erp_stock_low_count()
     return (int) db_value("SELECT COUNT(*)
         FROM erp_stock_minimums m
         INNER JOIN products p ON p.id = m.product_id
-        WHERE m.min_quantity > 0 AND p.inventory = '1' AND p.enabled = '1' AND p.inventory_quantity <= m.min_quantity");
+        WHERE p.inventory = '1' AND " . erp_stock_low_sql() . "");
 }
 
 /**
