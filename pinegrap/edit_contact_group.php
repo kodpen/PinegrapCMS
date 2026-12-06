@@ -213,6 +213,10 @@ if (!$_POST) {
                 pg_audience_state_write($id, null);
             }
 
+            // Its minimum order value goes with it: a group that is later
+            // given the same id must not inherit it.
+            pg_minimum_order_save($id, 0) or output_error('Query failed.');
+
             log_activity(lang(array('string'=>'contact group ({var:1}) was deleted','vars'=>$contact_group_name)), $_SESSION['sessionusername']);
             $liveform->remove_form();
             $liveform_view_contact_groups = new liveform('view_contact_groups');

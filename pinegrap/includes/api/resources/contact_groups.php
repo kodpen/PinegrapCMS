@@ -590,6 +590,11 @@ function api_contact_groups_delete($params) {
 
 	}
 
+	// Its minimum order value goes with it: a group that is later given the
+	// same id must not inherit it.
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/minimum_order.php');
+	pg_minimum_order_save($id, 0);
+
 	log_activity(lang(array(
 		'string' => 'Contact group ({var:1}) was deleted through the API by the application {var:2} (key {var:3}).',
 		'vars'   => array($row['name'], $app['name'], $app['api_key'])
