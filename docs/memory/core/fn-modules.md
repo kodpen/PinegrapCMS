@@ -662,7 +662,7 @@ description: Generated from the module field of the memory files: each includes/
 - `widgets_region_starters`: [[legacy-to-designer-bulk-run]]
 - `widgets_shipping_address`: [[bug-hunt-areas-checkout-shipping-address]], [[checkout-state-list]], [[shipping-address-verified-box]], [[shipping-address-widget]]
 - `widgets_shipping_method`: [[shipping-method-widget]]
-- `widgets_starters`: [[bug-hunt-areas-widgets-starters]], [[widget-starters]], [[widget-starters-detail]]
+- `widgets_starters`: [[bug-hunt-areas-widgets-starters]], [[catalog-starter-stretched-link]], [[widget-starters]], [[widget-starters-detail]]
 - `widgets_support_requests`: [[support-request-page]]
 - `widgets_volunteer_hours`: [[volunteer-hours]]
 - `widgets_volunteering`: [[volunteer-account-list]], [[volunteer-signup]]
