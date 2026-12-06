@@ -36,3 +36,19 @@ function test_password_reset_link_carries_send_to()
 	$code = (string) file_get_contents(PG_FUNCTIONS_DIR . '/forgot_password.php');
 	pg_assert_contains("\$reset_link = pg_password_reset_link(URL_SCHEME . HOSTNAME_SETTING . \$set_password_url, \$token['token'], \$send_to);", $code, 'forgot_password.php builds its link with send_to');
 }
+
+// The token is read, then cleared by the password write. Two posts of one
+// link sent together both passed the read; the write now names the token
+// too, and the post whose write changed no row answers as an invalid token.
+function test_set_password_spends_the_token_once()
+{
+	$code = (string) file_get_contents(PG_FUNCTIONS_DIR . '/set_password.php');
+
+	pg_assert_contains("WHERE user_id = '\" . e(\$user['id']) . \"' AND token = '\" . e(\$token_hash) . \"'\");", $code, 'the write names the token it spends');
+
+	$write = strpos($code, "AND token = '\" . e(\$token_hash) . \"'\");");
+	$check = strpos($code, 'if (mysqli_affected_rows(db::$con) < 1) {');
+	$revoke = strpos($code, 'pg_auth_token_revoke_user($user[\'id\']);');
+	pg_assert_true($write !== false && $check !== false && $check > $write, 'the write is checked');
+	pg_assert_true($revoke !== false && $check < $revoke, 'before anything else runs');
+}
