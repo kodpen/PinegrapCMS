@@ -473,7 +473,7 @@ if ($management == TRUE) {
                                 WHERE
                                     (
                                         (user_id = '" . USER_ID . "')
-                                        OR (email_address = '" . escape(USER_EMAIL_ADDRESS) . "')
+                                        OR ((email_address = '" . escape(USER_EMAIL_ADDRESS) . "') AND (email_address != ''))
                                     )
                                     AND (page_id = '" . escape($page_id) . "')
                                     AND (item_id = '" . $submitted_form['id'] . "')
@@ -501,7 +501,7 @@ if ($management == TRUE) {
             WHERE
                 (
                     (user_id = ?)
-                    || (email_address = ?)
+                    || ((email_address = ?) && (email_address != ''))
                 )
                 AND (page_id = ?)
                 AND (item_id = ?)
@@ -554,7 +554,7 @@ if ($management == TRUE) {
             WHERE
                 (
                     (user_id = ?)
-                    || (email_address = ?)
+                    || ((email_address = ?) && (email_address != ''))
                 )
                 AND (page_id = ?)
                 AND (item_id = ?)

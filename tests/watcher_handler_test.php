@@ -44,3 +44,17 @@ function test_watcher_add_asks_the_comment_thread()
 	pg_assert_true($verify > strpos($source, 'check_view_access($folder_id) == false'), 'after the page gates');
 	pg_assert_true($verify < strpos($source, 'if ($management == TRUE)'), 'before the manager and self branches');
 }
+
+// A watcher added by user id has email_address = ''. A lookup by the member's
+// address without "email_address != ''" let a member with no stored address
+// pass a record's submitter security on any record somebody follows by user
+// id, and told them they were already watching (or that they stopped) a
+// thread they never watched.
+function test_watcher_lookups_by_address_skip_blank_addresses()
+{
+	$source = pg_test_watcher_handler_source();
+
+	pg_assert_same(0, preg_match('/OR \(email_address = \'" \. escape\(USER_EMAIL_ADDRESS\)/', $source), 'the view access lookup no longer matches a blank address');
+	pg_assert_contains("OR ((email_address = '\" . escape(USER_EMAIL_ADDRESS) . \"') AND (email_address != ''))", $source, 'the view access lookup skips blank addresses');
+	pg_assert_same(3, substr_count($source, "|| ((email_address = ?) && (email_address != ''))\n                )\n                AND (page_id = ?)"), 'both self lookups and the self delete skip blank addresses');
+}
