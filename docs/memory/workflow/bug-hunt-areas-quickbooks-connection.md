@@ -1,6 +1,6 @@
 ---
 name: bug-hunt-areas-quickbooks-connection
-description: Bug hunt of the QuickBooks connection and its Connections page (2026-12-06, PR #13892): the two faults fixed, what read clean
+description: Bug hunt of the QuickBooks connection and its Connections page (2026-12-06, PR #13892): the three faults fixed, what read clean
 module: quickbooks, quickbooks_page
 ---
 
