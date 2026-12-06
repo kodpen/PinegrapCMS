@@ -738,17 +738,24 @@ function pg_legal_kvkk_html(array $checked, $notice_url, $consent)
 
 /**
  * Put a block in front of the tag that carries $needle (an attribute such as
- * name="submit_register"). A page without it is returned as it is.
+ * name="submit_register"), the first one from byte $from on (else the first
+ * on the page). A page without it is returned as it is.
  *
  * @param string $html
  * @param string $block
  * @param string $needle
+ * @param int    $from
  * @return string
  */
-function pg_legal_insert_before_tag($html, $block, $needle)
+function pg_legal_insert_before_tag($html, $block, $needle, $from = 0)
 {
     $html = (string) $html;
-    $at = strpos($html, (string) $needle);
+    $at = strpos($html, (string) $needle, min((int) $from, strlen($html)));
+
+    // Nothing after $from: the first one on the page.
+    if (($at === false) && ($from > 0)) {
+        $at = strpos($html, (string) $needle);
+    }
 
     if ($at === false) {
         return $html;
@@ -767,7 +774,8 @@ function pg_legal_insert_before_tag($html, $block, $needle)
  * Give a sign-up form (the registration and membership entrance screens and
  * their designer widgets) the KVKK lines of pg_legal_kvkk_html(), in front of
  * its register button: the legacy screens' submit_register (their page also
- * holds a login form), else a widget's first submit control. A page that
+ * holds a login form), else the first submit control after the password copy
+ * (a custom layout, whose login form comes first), else a widget's first. A page that
  * already has the lines, or no such button, is returned as it is.
  *
  * @param string $html
@@ -790,9 +798,16 @@ function pg_legal_kvkk_signup_html($html, array $values, $notice_url, $consent)
         return $html;
     }
 
-    $needle = (strpos($html, 'name="submit_register"') !== false) ? 'name="submit_register"' : 'type="submit"';
+    if (strpos($html, 'name="submit_register"') !== false) {
+        return pg_legal_insert_before_tag($html, $block, 'name="submit_register"');
+    }
 
-    return pg_legal_insert_before_tag($html, $block, $needle);
+    // A custom layout's buttons carry no name, and its login form comes
+    // first: the first button after the sign-up's password copy, which a
+    // login form never has, is the register button.
+    $copy = strpos($html, 'name="password_verify"');
+
+    return pg_legal_insert_before_tag($html, $block, 'type="submit"', ($copy === false) ? 0 : $copy);
 }
 
 /**

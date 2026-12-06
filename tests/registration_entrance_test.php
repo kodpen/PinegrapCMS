@@ -140,3 +140,25 @@ function test_registration_entrance_login_field_takes_a_username()
 	pg_assert_contains("h(lang('Email or username'))", $login, 'the generated layout: the label names both');
 	pg_assert_contains('autocomplete="username"', $login, 'the generated layout: filled with the account name');
 }
+
+// A custom layout's buttons carry no name, so the KVKK lines went in front
+// of the page's first submit button: the login form's. The consent box was
+// drawn under Login and never posted with a sign-up. They go in front of the
+// first button after the sign-up's password copy (password_verify), which a
+// login form never has.
+function test_registration_entrance_kvkk_on_the_register_form_of_a_custom_layout()
+{
+	$layout = '<form id="login-form"><input type="password" name="password"><button type="submit" class="btn">Login</button></form>'
+		. '<form id="guest-form"><button type="submit" class="btn">Continue</button></form>'
+		. '<form id="register-form"><input type="password" name="password"><input type="password" name="password_verify">'
+		. '<button type="submit" class="btn">Register</button></form>';
+	$out = pg_legal_kvkk_signup_html($layout, array(), '/kvkk', 'I consent');
+	$at = strpos($out, 'pg-legal-kvkk');
+
+	pg_assert_true($at !== false, 'the lines are drawn');
+	pg_assert_true($at > strpos($out, 'id="register-form"'), 'not on the login or the guest form');
+	pg_assert_true($at < strpos($out, '>Register</button>'), 'in front of the register button');
+
+	$widget = '<form><input name="email"><input type="password" name="password"><button class="btn" type="submit">Sign up</button></form>';
+	pg_assert_contains('</div><button class="btn" type="submit">', pg_legal_kvkk_signup_html($widget, array(), '', 'I consent'), 'a form without the copy: its first submit control');
+}
