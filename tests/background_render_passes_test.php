@@ -33,3 +33,14 @@ function test_structure_forget_keeps_the_accessibility_rows()
 	pg_assert_contains("DELETE FROM seo_link WHERE (from_type = 'page') AND (from_id = '12')", $statements[1]);
 	pg_assert_same(1, count(pg_seo_forget_findings_sql('record', 5, false)), 'no seo_link table, no link statement');
 }
+
+// A record whose render now fails must not keep the score of an earlier
+// render: the audit's opening statement clears the score's time.
+function test_record_audit_start_clears_the_old_score()
+{
+	$sql = pg_seo_record_audit_start_sql(41, 7);
+
+	pg_assert_contains("VALUES ('41', '7', NULL, 1, UNIX_TIMESTAMP(), 0)", $sql);
+	pg_assert_contains('seo_checked_at = 0', $sql, 'an existing row loses its old score');
+	pg_assert_contains('seo_struct_score = NULL', $sql);
+}
