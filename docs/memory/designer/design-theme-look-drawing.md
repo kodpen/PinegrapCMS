@@ -12,7 +12,7 @@ module: design_themes
 
 ## Where is it shown?
 - The Themes tab's head row in the Page Design Studio (`_renderThemeHead()` in `style_designer_theme.js`): the design's look in place of the old brush icon, through `_sdLookDrawingOf(key)` from the kit. A custom look draws the look it is based on; no look or an unknown one draws Plain Bootstrap.
-- Settings > Theme cards keep their own HTML sample (`_sdThemeLookDemo()`), drawn in the palette of the moment.
+- The theme picker's cards draw their own HTML small page (`PGThemePicker.page()`, `theme-picker-script.md`).
 
 ## Why two twins?
 - The pills are printed by PHP, the head row by the editor: `pg_design_look_drawing()` (`includes/fn/design_themes.php`) and `_sdLookDrawing()` (`style_designer.src.js`) must give the same SVG. Numbers have at most two decimals and no trailing zero; a pill button has no zero-length side.

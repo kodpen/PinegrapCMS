@@ -4279,7 +4279,10 @@ function pg_designer_theme_drawer()
         . '<button type="button" class="pg-seg-item" aria-pressed="true" data-sd-theme-mode="light"><span class="bi bi-sun" aria-hidden="true"></span>' . h(lang('Light')) . '</button>'
         . '<button type="button" class="pg-seg-item" aria-pressed="false" data-sd-theme-mode="dark"><span class="bi bi-moon" aria-hidden="true"></span>' . h(lang('Dark')) . '</button></span>'
         . '<button type="button" class="btn-close" id="sd-theme-drawer-close" aria-label="' . h(lang('Close')) . '"></button></div>'
-        . '<div class="drawer-body p-5 flex-grow-1 overflow-auto border-top" id="sd-theme-drawer-body"></div>'
+        // The picker's lists, or in their place the builder of a dashed
+        // tile ("Make your own look", "Your own colours").
+        . '<div class="drawer-body p-5 flex-grow-1 overflow-auto border-top" id="sd-theme-drawer-body">'
+        . '<div id="sd-theme-drawer-lists"></div><div class="sd-theme-drawer-builder" id="sd-theme-drawer-builder" hidden></div></div>'
         . '<div class="drawer-footer border-top p-5 d-flex align-items-center gap-3">'
         . '<button type="button" class="pg-button pg-button-ghost" id="sd-theme-drawer-undo" disabled>' . h(lang('Undo')) . '</button><span class="flex-grow-1"></span>'
         . '<button type="button" class="pg-button pg-button-fill" id="sd-theme-drawer-done">' . h(lang('Done')) . '</button></div>'
