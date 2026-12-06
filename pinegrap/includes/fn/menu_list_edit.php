@@ -162,6 +162,47 @@ function pg_menu_quick_form_values(array $menu, $field, $value)
 }
 
 /**
+ * Whether a value changed on the list is what the menu already holds: the
+ * form value it would be saved as (pg_menu_quick_form_values()) against the
+ * stored one, so the same value again writes nothing. A field the list does
+ * not edit is never the same. Pure.
+ *
+ * @param array  $menu  menus row
+ * @param string $field
+ * @param mixed  $value pg_list_edit_request()'s value
+ * @return bool
+ */
+function pg_menu_quick_same(array $menu, $field, $value)
+{
+    if (!isset(pg_menu_quick_edit_columns()[$field])) {
+        return false;
+    }
+
+    $values = pg_menu_quick_form_values($menu, $field, $value);
+
+    return $values[$field] === pg_menu_quick_value($field, $menu);
+}
+
+/**
+ * Which of the menu screen's checks a change made on the list runs: the
+ * name's (pg_menu_form_validate_name()) for the name, the classes' length
+ * (pg_menu_form_validate_classes()) for a classes list. The other values
+ * are saved with the stored name as it is, so a name kept from before the
+ * rule (one with brackets, such as "main[1]") never refuses a new effect. Pure.
+ *
+ * @param string $field
+ * @return array 'name', 'classes'
+ */
+function pg_menu_quick_checks($field)
+{
+    if ($field === 'name') {
+        return array('name');
+    }
+
+    return in_array($field, array('class', 'active_item_class'), true) ? array('classes') : array();
+}
+
+/**
  * A menu's cells on the list, with their quick edit attributes.
  *
  * @param array $menu pg_menu_list_sql() row
@@ -205,7 +246,8 @@ function pg_menu_list_cells(array $menu, array $quick_edit, $send_to = '')
 /**
  * The quick edit answer from a menu read again: the edited cell and every
  * other cell of the row (the positions follow the effect, Last Modified
- * follows every change), each with the value its field opens with.
+ * follows every change), each with the value its field opens with and
+ * the value it sorts by.
  *
  * @param array  $cells pg_menu_list_cells()
  * @param string $field the edited cell's column
@@ -218,6 +260,12 @@ function pg_menu_quick_saved(array $cells, $field)
 
         if (isset($cell['attributes']['data-pg-edit-value'])) {
             $out['value'] = (string) $cell['attributes']['data-pg-edit-value'];
+        }
+
+        // The list sorts in the browser: a time drawn as text sorts by the
+        // value it carries, so the answer gives the new one with it.
+        if (isset($cell['attributes']['data-pg-sort-value'])) {
+            $out['sort'] = (string) $cell['attributes']['data-pg-sort-value'];
         }
 
         return $out;
@@ -238,9 +286,10 @@ function pg_menu_quick_saved(array $cells, $field)
 
 /**
  * Writes one value changed on the list through the menu screen's own check
- * and save: the name required, at most 100 characters, the tag name rule
- * (underscores only for a name that already has one) and not used by
- * another menu; each classes list at most 255 characters.
+ * and save: a changed name required, at most 100 characters, the tag name
+ * rule (underscores only for a name that already has one) and not used by
+ * another menu; a changed classes list at most 255 characters. The same
+ * value again writes nothing.
  *
  * @param int    $id
  * @param string $field a pg_menu_quick_edit_columns() field
@@ -262,6 +311,12 @@ function pg_menu_quick_update($id, $field, $value, array $user, array $quick_edi
         return $refuse(lang('Record not found.'));
     }
 
+    // The same value again is no change: no new Last Modified, no Site Log
+    // line, and no refusal of a stored value a later rule would not take.
+    if (pg_menu_quick_same($menu, $field, $value)) {
+        return pg_menu_quick_saved(pg_menu_list_cells($menu, $quick_edit, $send_to), $field);
+    }
+
     $form = new liveform('menu_quick_edit');
     $form->remove_form();
 
@@ -269,8 +324,15 @@ function pg_menu_quick_update($id, $field, $value, array $user, array $quick_edi
         $form->assign_field_value($form_field, $form_value);
     }
 
-    pg_menu_form_validate_name($form, (string) (int) $id);
-    pg_menu_form_validate_classes($form);
+    $checks = pg_menu_quick_checks($field);
+
+    if (in_array('name', $checks, true)) {
+        pg_menu_form_validate_name($form, (string) (int) $id);
+    }
+
+    if (in_array('classes', $checks, true)) {
+        pg_menu_form_validate_classes($form);
+    }
 
     if ($form->check_form_errors()) {
         $messages = array_values(array_filter($form->field_error_texts(), 'strlen'));

@@ -148,3 +148,49 @@ function test_menu_quick_saved_draws_the_whole_row()
 	pg_assert_true(isset($answer['cells']['last_modified']));
 	pg_assert_false(isset($answer['cells']['effect']));
 }
+
+// The list is sorted in the browser, Last Modified first by default: the
+// answer carries the times' sort values, or an edited row keeps sorting by
+// the time it had before the change.
+function test_menu_quick_saved_carries_the_sort_values()
+{
+	$row = pg_test_menu_quick_row(array('last_modified_timestamp' => '1800000000'));
+	$answer = pg_menu_quick_saved(pg_menu_list_cells($row, pg_menu_quick_edit_columns()), 'name');
+
+	pg_assert_same('1800000000', $answer['cells']['last_modified']['sort'] ?? null);
+	pg_assert_same('1700000000', $answer['cells']['created']['sort'] ?? null);
+	pg_assert_false(isset($answer['sort']), 'the name sorts by what it shows');
+}
+
+// The same value again writes nothing: no new Last Modified, no Site Log
+// line. Classes are compared as the chips post them, a name as stored.
+function test_menu_quick_same_value_is_no_change()
+{
+	$row = pg_test_menu_quick_row();
+
+	pg_assert_true(pg_menu_quick_same($row, 'name', 'main-menu'));
+	pg_assert_false(pg_menu_quick_same($row, 'name', 'Main-menu'), 'a change of case is a change');
+	pg_assert_true(pg_menu_quick_same($row, 'effect', 'Pop-up'));
+	pg_assert_false(pg_menu_quick_same($row, 'effect', ''));
+	pg_assert_true(pg_menu_quick_same(pg_test_menu_quick_row(array('effect' => '')), 'effect', ''));
+	pg_assert_true(pg_menu_quick_same($row, 'first_level_popup_position', 'Bottom'));
+	pg_assert_true(pg_menu_quick_same($row, 'class', ' nav  big nav '));
+	pg_assert_false(pg_menu_quick_same($row, 'class', 'big nav'), 'the order is kept');
+	pg_assert_false(pg_menu_quick_same($row, 'active_item_class', ''));
+	pg_assert_false(pg_menu_quick_same($row, 'created', 'x'), 'not a field');
+}
+
+// The name's rule and uniqueness are checked when the name is changed, the
+// classes' length when a classes list is: a menu kept from before the rule
+// (a name with brackets, "main[1]") still takes a new effect, position or
+// classes instead of answering with a name error in that cell.
+function test_menu_quick_checks_only_the_edited_value()
+{
+	pg_assert_same(array('name'), pg_menu_quick_checks('name'));
+	pg_assert_same(array('classes'), pg_menu_quick_checks('class'));
+	pg_assert_same(array('classes'), pg_menu_quick_checks('active_item_class'));
+
+	foreach (array('effect', 'first_level_popup_position', 'second_level_popup_position') as $field) {
+		pg_assert_same(array(), pg_menu_quick_checks($field), $field . ' leaves the name alone');
+	}
+}
