@@ -224,6 +224,7 @@
 - bug-hunt-areas-geliver-driver.md: The Geliver label driver bug hunt (2026-12-05, #13699): four faults fixed, what was read clean against the public reference, what was left
 - bug-hunt-areas-german-panel.md: Bug hunt of the German panel (2026-12-01, PR #12766): what it fixed, issues #12772 (date pattern) and #12773 (sheet decimal comma), what read clean
 - bug-hunt-areas-gift-cards-store-credit.md: The bug hunt of gift cards and store credit (area 52, 2026-11-24): partial redemption, the cancelled credit refund's gift card part, the cancel refund line; what was read clean
+- bug-hunt-areas-github-links.md: Bug hunt of 2026-12-05 in the Workspace's GitHub repository links (#13814): three faults fixed, one bug issue (#13820), what read clean
 - bug-hunt-areas-google-analytics-card.md: The bug hunt in the Google Analytics card (2026-12-05, #13785): a failed reading now shown beside the kept figures, source shares of every session, a reading kept off a property chosen meanwhile
 - bug-hunt-areas-grid-move-mirror.md: The bug hunt of the designer's grid, move and mirror parts (#12021): the seven faults it fixed, the one it opened as an issue, what it read clean
 - bug-hunt-areas-health-gauge.md: Bug hunt of the dashboard's System Status gauge and check chips (2026-12-05): score band, readout, one chip per check and where it links; what was fixed and what read clean
@@ -242,7 +243,7 @@
 - bug-hunt-areas-lead-journey-store.md: Bug hunt of the visitor journey's store, ties and first touch (LJ1a, LJ1b, LJ5): what was read, the eight faults fixed (#11806), what was found clean, what was left for the owner [decision: here]
 - bug-hunt-areas-lead-scoring.md: Bug hunt of lead scoring (LJ1 to LJ4c), named by the architect in the agent channel: what was read, the three faults fixed, what was found clean
 - bug-hunt-areas-legacy-bootstrap.md: The bug hunt in the Bootstrap 3 to 5.3.8 converter of a Legacy design (2026-12-05): what was fixed, what was read clean, what is left
-- bug-hunt-areas-legacy-to-designer.md: The bug hunt in the move to the visual designer and Back to classic (2026-11-27): what was fixed, what was read clean, what is left
+- bug-hunt-areas-legacy-to-designer.md: The bug hunts in the move to the visual designer (2026-11-27, with Back to classic; 2026-12-05, #13817, planning and run): what was fixed, what was read clean, what is left [decision: decisions-made-product-171.md]
 - bug-hunt-areas-link-resolver.md: The bug hunt of the link resolver (2026-12-04, area 88): the four faults fixed in #13373, the two bug issues opened, what was read clean
 - bug-hunt-areas-list-table-quick-edit.md: Bug hunt of the list table driver and the Pages list quick edit (area 60, 2026-12-04, PR #13305): the three faults fixed and what was read clean
 - bug-hunt-areas-listen-block.md: The bug hunt of the Listen block (LS1-LS3: pg_listen.js, includes/fn/listen.php, the block family), 2026-12-04, #13144: six faults fixed; what read clean and what was left
@@ -459,6 +460,7 @@
 - bug-hunt-areas-whatsapp-designer.md: The bug hunt in the WhatsApp template designer (area 102, 2026-12-05): what was fixed, what was read clean, what is left
 - bug-hunt-areas-whatsapp.md: The bug hunt in WhatsApp messages (WA1–WA10, architect request 3055, 2026-11-26): what was fixed, what was read clean, what is left [decision: decisions-made-workspace-23.md]
 - bug-hunt-areas-widget-parts.md: Bug hunt of system widget default parts (includes/fn/widgets_parts.php), 2026-12-05, #13612: no fault found; what read clean and what was looked at and left
+- bug-hunt-areas-widgets-starters.md: Bug hunt of the designer widget starters (#13815): the layout gallery's Starters of seven widget kinds, four faults fixed, one bug issue, what read clean
 - bug-hunt-areas-wishlist-2.md: Second wishlist (Favourites) bug hunt, 2026-12-01 (PR #12762): the parts the first left and the Favourites page on a sandbox; what it fixed and read clean
 - bug-hunt-areas-workload-plan.md: Bug hunt of the Workspace workload plan (includes/workspace/schedule.php, 2026-12-05, #13637): four faults fixed, what read clean
 - bug-hunt-areas-workspace-briefing.md: The bug hunt of the Workspace channel greeting (includes/workspace/briefing.php, #13639): the four faults it fixed and what read clean
@@ -519,7 +521,7 @@
 - coordinator-worker-steps.md: A worker does one task and ends at the ready label (since 2026-11-19; three steps before); every step goes to a new session, never to an idle or ended worker; work in one file or screen is one task [decision: here]
 - coordinator-workers.md: How many workers a coordinator keeps: 10 working (since 2026-11-29; 8 before); a ready PR or a session waiting on someone else does not count; when fewer; no count from the quota [decision: here]
 - coordinator.md: Coordinator session: one per account, keeps its worker sessions on free plan steps, looks at them every 30 minutes, writes no code, merges nothing; questions go to the architect [decision: decisions-made-workspace-14.md]
-- coordinators-running.md: Who gives out work since 2026-12-05: two coordinators, 10 workers each (a third stopped by the owner), plan steps then bug issues then hunts, a file held by an open PR is left alone [decision: here]
+- coordinators-running.md: Who gives out work: every running coordinator keeps 10 workers, plan steps then bug issues then hunts, a file held by an open PR is left alone, coordinators keep their work apart in the agent channel [decision: here]
 - decisions-made-access.md: Decisions list, access part: public pi.php/si.php and test_secure_mode.php, guest order linking, backup, dashboard and role 3 gates, secrets shown on screen, the TLS escape flag, escape_url().
 - decisions-made-customers.md: Decisions list, customer data (owner, 2026-10-28): marketing boxes stay ticked, İYS never narrows sending, export unchanged, review order and photos, merge re-points all but consent_log
 - decisions-made-data.md: Decisions list, data part: starter dumps, orders.notes, tracking_company, secret_key*, order_items.tax, tracking_code, fixing a released migration, MySQL 5.7, ERP schema approval.
@@ -908,7 +910,7 @@
 - pr-text-generated-footer.md: A cloud session's GitHub path appends a generated-by footer to a PR text on every REST write; one update through the GitHub MCP tool stores the text clean; the label is never held for it [decision: here]
 - pre-push-checks.md: git push runs tools/pre_push.sh first (installed when a cloud session starts in the clone): which CI checks it runs on the pushed commit, why, installing it elsewhere, its blind spots, skipping
 - project-overview.md: What Pinegrap is, supported PHP range, stack, repo layout (pinegrap/ root), dev-only folders, files never in any branch
-- queue-limit.md: The queue limit: nobody starts a new task while more than 60 PRs are open (40 earlier on 2026-12-05, 25 before); raised by the owner as a trial, why, where the number is written [decision: here]
+- queue-limit.md: The queue limit: nobody starts a new task while more than 25 PRs are open; no new bug hunt above 20; the raises of 2026-12-05 were for that day only; where the number is written [decision: here]
 - quota-use-measured.md: Where the quota goes (2026-11-19): a fixed start of 80-92k tokens, every call reading the whole context again, the time after the ready label; changes of 2026-11-19 and 11-23, what is open [decision: here]
 - readme-screenshots.md: The README's screenshots in .github/readme/: which files, light and dark, why not docs/, how they are taken again before a release
 - sandbox-and-environment.md: Cloud sandbox (PHP 8.3, no Composer), when and how to run tools/setup_sandbox.sh, how it serves theme files, what the owner's dev machine dev.pinegrap.com is and where its checkout's update is written [decision: here]
