@@ -28,3 +28,25 @@ function test_add_theme_file_refused_upload_keeps_the_folder()
 	pg_assert_contains("\$liveform->get_field_value('folder')", $form, 'the folder chosen before the refusal is read back');
 	pg_assert_contains('pg_design_file_form_access_card(select_folder($folder_id, 0))', $source, 'and preselected in the folder card');
 }
+
+// A custom theme that cannot be copied to the disk is the file box's error,
+// as the system theme's write is: it was a bare "Copy did not work." page.
+// A copy cut short and a refused record take the file back out, so the name
+// is not held by a file with no record (the next upload would overwrite it).
+function test_add_theme_file_custom_copy_failure_answered_on_the_form()
+{
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/add_theme_file.php');
+	$custom = substr($source, strpos($source, '// else upload and create a custom theme file'));
+
+	pg_assert_false(strpos($source, 'Copy did not work') !== false, 'no bare copy error page');
+	pg_assert_contains("if (!@copy(\$file_temp_name, FILE_DIRECTORY_PATH . '/' . \$file_name)) {", $custom, 'the copy is checked');
+	pg_assert_contains("\$liveform->mark_error('custom_css_file', lang(array('string' => '{var:1} could not be written to disk.'", $custom, 'the file box says why');
+
+	$copy = strpos($custom, 'if (!@copy(');
+	$insert = strpos($custom, 'INSERT INTO files');
+	$unlink_copy = strpos($custom, "@unlink(FILE_DIRECTORY_PATH . '/' . \$file_name);", $copy);
+	$unlink_insert = strpos($custom, "@unlink(FILE_DIRECTORY_PATH . '/' . \$file_name);", $insert);
+
+	pg_assert_true(($unlink_copy !== false) && ($unlink_copy < $insert), 'a copy cut short is removed');
+	pg_assert_true($unlink_insert !== false, 'a refused record removes the copied file');
+}

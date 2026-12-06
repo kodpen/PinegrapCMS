@@ -610,8 +610,15 @@ article,aside,details,figcaption,figure,footer,header,hgroup,nav,section,summary
             exit();
         }
 
-        // create file
-        copy($file_temp_name, FILE_DIRECTORY_PATH . '/' . $file_name) or output_error(lang('Copy did not work.'));
+        // A file that cannot be written is the file box's error, as the
+        // system theme's write is; a copy cut short is taken back out, so
+        // no file without a record holds the name.
+        if (!@copy($file_temp_name, FILE_DIRECTORY_PATH . '/' . $file_name)) {
+            @unlink(FILE_DIRECTORY_PATH . '/' . $file_name);
+            $liveform->mark_error('custom_css_file', lang(array('string' => '{var:1} could not be written to disk.', 'vars' => h($file_name))));
+            header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/add_theme_file.php');
+            exit();
+        }
 
         // insert file data into file table
         $query =
@@ -635,7 +642,15 @@ article,aside,details,figcaption,figure,footer,header,hgroup,nav,section,summary
                 '1',
                 '1',
                 UNIX_TIMESTAMP())";
-        $result = db_q($query, array((string) $file_name, (string) $liveform->get_field_value('folder'), (string) $liveform->get_field_value('description'), (string) $file_extension, (string) $file_size, (string) $user['id'])) or output_error('Query failed.');
+        $result = db_q($query, array((string) $file_name, (string) $liveform->get_field_value('folder'), (string) $liveform->get_field_value('description'), (string) $file_extension, (string) $file_size, (string) $user['id']));
+
+        // Without its record the copied file would hold the name unseen, and
+        // the next upload under that name would be written over it.
+        if (!$result) {
+            @unlink(FILE_DIRECTORY_PATH . '/' . $file_name);
+            output_error(lang('Query failed.'));
+        }
+
         $theme_id = (int) mysqli_insert_id(db::$con);
         pg_audit_record('create', 'files', $theme_id);
         
