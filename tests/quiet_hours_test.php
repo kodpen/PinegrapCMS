@@ -224,3 +224,18 @@ function quiet_hours_test_load_api()
 	require_once(PG_FUNCTIONS_DIR . '/includes/api/scopes.php');
 	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api.php');
 }
+
+// A refused time puts the focus in the box drawn after the hidden time input
+// (pg_fields.js), where the person types: focus() on the hidden store does
+// nothing.
+function test_quiet_hours_part_focuses_the_drawn_box()
+{
+	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$start = strpos($js, 'function quietHoursPart()');
+
+	pg_assert_true($start !== false, 'quietHoursPart() is in workspace.js');
+
+	$part = substr($js, $start, strpos($js, "\n    }\n", $start) - $start);
+
+	pg_assert_contains('window.pgFields.focus(field);', $part, 'the drawn box of the refused time takes the focus');
+}
