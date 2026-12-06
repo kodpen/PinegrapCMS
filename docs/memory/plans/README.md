@@ -20,7 +20,7 @@ Unfinished and shelved plans: remaining work, decisions made, open questions, wh
 - `flows-assist-*`: 23 files.
 - `integrations-census-*`: 12 files; start at `integrations-census.md`.
 - `storefront-api-*`: 9 files.
-- `workspace-board-*`: 10 files.
+- `workspace-board-*`: 11 files.
 
 ## Files
 
