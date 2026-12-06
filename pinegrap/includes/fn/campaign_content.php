@@ -265,7 +265,18 @@ function pg_campaign_content_card($o)
                 ? lang(array('string' => 'Goes to you ({var:1}) and the addresses above; the campaign is saved first. A test is never counted in the campaign.', 'vars' => array($own)))
                 : lang('Goes to the addresses above; the campaign is saved first. A test is never counted in the campaign.')) . '</p>'
             . '<button type="submit" class="pg-button pg-button-quiet" name="send_test" value="1"><i class="bi bi-send" aria-hidden="true"></i>' . h(lang('Send a test')) . '</button>'
-            . '</div>';
+            . '</div>'
+            // Return in "Test e-mail" sends the test; elsewhere in the form it
+            // saves (the edit form's hidden first submit button).
+            . '<script>(function () {'
+            . 'var field = document.getElementById("test_addresses");'
+            . 'if (!field) { return; }'
+            . 'field.addEventListener("keydown", function (event) {'
+            . 'if ((event.key !== "Enter") || event.isComposing || !field.form) { return; }'
+            . 'var button = field.form.querySelector("button[name=\\"send_test\\"]");'
+            . 'if (button) { event.preventDefault(); button.click(); }'
+            . '});'
+            . '})();</script>';
     }
 
     return '<div class="col-12"><section class="pg-card pg-campaign-content mb-7" data-kind="' . h($kind) . '">'
