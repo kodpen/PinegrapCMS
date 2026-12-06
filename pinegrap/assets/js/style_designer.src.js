@@ -1778,7 +1778,15 @@ const StyleDesigner = (function () {
         var t = _cfTagOf(node);
         if (t !== 'input' && t !== 'select' && t !== 'textarea') return false;
         if (t === 'input' && CF_SKIP_INPUT_TYPES[_cfInputType(node)]) return false;
+        // The text box beside an "Other" option is part of its group
+        // (pg_cf_other_is_text()), never a field of its own.
+        if (t === 'input' && _cfHasAttr(node, 'data-pg-other-text')) return false;
         return true;
+    }
+
+    // The "Other" option's radio or check box (board N6).
+    function _cfIsOtherInput(node) {
+        return _cfTagOf(node) === 'input' && _cfHasAttr(node, 'data-pg-other');
     }
 
     // A table question (board N3): <table data-pg-table="id">.
@@ -2095,11 +2103,17 @@ const StyleDesigner = (function () {
                     office_use_only: !!rec.office_use_only,
                     rich: _cfRichOn(c.node) === true,
                     kind: fKind,
+                    other: null,
                     id: _cfRowId(c.node)
                 };
                 order.push(byKey[key]);
             }
             byKey[key].members.push(c.node);
+            // An "Other" option at the end of the group (pg_cf_other_clean()):
+            // its text, kept as `rules.other` by the save.
+            if (c.check && _cfIsOtherInput(c.node) && !byKey[key].other && _cfOtherTakes(byKey[key])) {
+                byKey[key].other = { label: _cfPictureTextClean(c.label ? c.label.text : '') || 'Other' };
+            }
         });
         return order;
     }
@@ -3069,6 +3083,61 @@ const StyleDesigner = (function () {
                 createNode('semantic', { tag: 'span', cssClass: 'pg-picture-text', text: text, customName: _sdT('Text') })
             ])
         ]);
+    }
+
+    // Whether a field takes an "Other" option: a plain radio group or check
+    // boxes, and a picture choice (pg_cf_kind_takes_other()).
+    function _cfOtherTakes(f) {
+        var k = (f && f.kind && f.kind.is) || '';
+        return !!f && (f.type === 'radio button' || f.type === 'check box')
+            && (k === '' || k === f.type || k === 'picture');
+    }
+
+    /**
+     * The "Other" option of a group (board N6), built from its first option
+     * so it looks like the others: a radio or check box with the mark
+     * `data-pg-other` sending pg_cf_other_value(), its label, and the text
+     * box beside it (`data-pg-other-text`), part of the group. In a picture
+     * choice it is a tile with its text and no picture.
+     */
+    /* @pg-site-output */
+    function _cfOtherBlock(first, label) {
+        var fInp = _sdBlockInput(first);
+        var type = _cfInputType(fInp) === 'checkbox' ? 'checkbox' : 'radio';
+        var oid = String((fInp.props && fInp.props.id) || ('ch_' + gid().replace(/[^A-Za-z0-9_]/g, ''))) + '_other';
+        var attrs = [{ name: 'type', value: type }, { name: 'name', value: _cfNodeAttr(fInp, 'name') || '' },
+                     { name: 'value', value: 'pg-other' }, { name: 'data-pg-other', value: '' }];
+        if (type === 'radio' && _cfHasAttr(fInp, 'required')) attrs.push({ name: 'required', value: '' });
+        var ask = _sdT('Please tell us');
+        var text = createNode('semantic', { tag: 'input', cssClass: 'form-control pg-other-text', customName: ask,
+            _attrs: [{ name: 'type', value: 'text' }, { name: 'maxlength', value: '200' }, { name: 'placeholder', value: ask },
+                     { name: 'aria-label', value: ask }, { name: 'data-pg-other-text', value: '' }] });
+        if (/(^|\s)pg-picture-opt(\s|$)/.test(String((first.props && first.props.cssClass) || ''))) {
+            attrs.push({ name: 'autocomplete', value: 'off' });
+            return createNode('semantic', { tag: 'div', cssClass: 'pg-picture-opt pg-other', customName: label }, [
+                createNode('semantic', { tag: 'input', cssClass: 'btn-check', id: oid, _attrs: attrs }),
+                createNode('semantic', { tag: 'label', cssClass: 'pg-picture-tile', customName: _sdT('Label'),
+                    _attrs: [{ name: 'for', value: oid }] }, [
+                    createNode('semantic', { tag: 'span', cssClass: 'pg-picture-text', text: label, customName: _sdT('Text') })
+                ]),
+                text
+            ]);
+        }
+        var fLbl = _sdBlockLabel(first, fInp);
+        return createNode('semantic', { tag: 'div', cssClass: (String((first.props && first.props.cssClass) || 'form-check') + ' pg-other').trim(), customName: label }, [
+            createNode('semantic', { tag: 'input', cssClass: String((fInp.props && fInp.props.cssClass) || 'form-check-input'), id: oid, _attrs: attrs }),
+            createNode('semantic', { tag: 'label', cssClass: String((fLbl && fLbl.props.cssClass) || 'form-check-label'), text: label,
+                customName: _sdT('Label'), _attrs: [{ name: 'for', value: oid }] }),
+            text
+        ]);
+    }
+
+    // The text an "Other" box shows: its tile's text in a picture choice,
+    // its label otherwise; and where that text is kept.
+    function _cfOtherTextNode(block) {
+        var inp = _sdBlockInput(block);
+        var lbl = inp ? _sdBlockLabel(block, inp) : null;
+        return lbl ? (_cfPictureTextNode(lbl) || lbl) : null;
     }
 
     // The row a scale's radios stand in (class `pg-scale`), or null.
@@ -8764,6 +8833,11 @@ const StyleDesigner = (function () {
         // On the canvas an option's radio and label stand in wrappers: the
         // radio's takes no room, and a default option shows its frame.
         '.pg-picture-opt > .sd-wrap:has(> .btn-check) { position:absolute; } .pg-picture-opt > .sd-wrap:has(> .pg-picture-tile) { height:100%; } .pg-picture-opt > .sd-wrap:has(> .btn-check:checked) + .sd-wrap > .pg-picture-tile { border-color:var(--bs-primary); box-shadow:0 0 0 1px var(--bs-primary); } .pg-picture-opt > .sd-wrap:has(> .btn-check:checked) + .sd-wrap > .pg-picture-tile::after { content:"\\2713"; position:absolute; top:.25rem; right:.25rem; width:1.5rem; height:1.5rem; border-radius:50%; background:var(--bs-primary); color:#fff; font-size:.875rem; line-height:1.5rem; text-align:center; }',
+        // The "Other" option (board N6): the same text as the site's
+        // pg_cf_other_css(). Its text box stands in a wrapper here, so it
+        // always shows; in a picture choice the "Other" tile spans the row.
+        '.pg-other .pg-other-text{display:block;width:100%;max-width:24rem;min-height:44px;margin-top:.375rem}.pg-other>.pg-other-text{display:none}.pg-other>.form-check-input:checked~.pg-other-text,.pg-other>.btn-check:checked~.pg-other-text{display:block}.pg-picture>.pg-other{grid-column:1/-1}.pg-picture .pg-other .pg-picture-tile{height:auto}',
+        '.pg-picture > .sd-wrap:has(> .pg-other) { grid-column:1/-1; }'
     ];
 
     // The canvas stylesheet for this design: everything for a Bootstrap design,
@@ -59167,13 +59241,15 @@ const StyleDesigner = (function () {
             var grandFound = _sdAnyParent(parent);
             if (!grandFound) return { owner: null, blocks: [], sid: found.sid };
             var gkids = grandFound.parent.children || [];
-            var blocks = gkids.filter(function (c) { return _sdBlockInput(c); });
-            return { owner: grandFound.parent, blocks: blocks, sid: grandFound.sid || found.sid, wrapped: true };
+            // The "Other" box is no option of the list (board N6).
+            var blocks = gkids.filter(function (c) { var bi = _sdBlockInput(c); return bi && !_cfIsOtherInput(bi); });
+            return { owner: grandFound.parent, blocks: blocks, sid: grandFound.sid || found.sid, wrapped: true,
+                     other: gkids.filter(function (c) { return _cfIsOtherInput(_sdBlockInput(c)); })[0] || null };
         }
 
         // Bare input + label, side by side in one parent.
-        return { owner: parent, blocks: kids.filter(function (c) { return _sdChoiceKind(c) === 'check'; }),
-                 sid: found.sid, wrapped: false };
+        return { owner: parent, blocks: kids.filter(function (c) { return _sdChoiceKind(c) === 'check' && !_cfIsOtherInput(c); }),
+                 sid: found.sid, wrapped: false, other: null };
     }
 
     // The checkbox/radio inside a .form-check block, if there is one.
@@ -59334,7 +59410,21 @@ const StyleDesigner = (function () {
             return c.value + (c.label && c.label !== c.value ? '|' + c.label : '') + (c.selected ? '|on' : '');
         }).join('\n');
 
-        return sect('bi-list-ul', _sdT('Options'),
+        // "Add “Other”" (board N6): a radio group, check boxes or a picture
+        // choice may end with an option whose text the visitor types.
+        var og = kind === 'check' ? _sdCheckBlocks(n) : null;
+        var otherOk = !!(og && og.wrapped && og.owner && og.blocks.length && (isPic || _cfTagOf(og.owner) === 'fieldset'));
+        var otherNode = otherOk && og.other ? _cfOtherTextNode(og.other) : null;
+        var otherHtml = !otherOk ? '' :
+            row(esc(_sdT('Add “Other”')), swAttr('id="sd-choice-other"', !!og.other)) +
+            (og.other
+                ? '<div class="sd-prop-row"><div class="sd-prop-control">' +
+                      '<input type="text" class="form-control form-control-sm" id="sd-choice-other-label" maxlength="200"' +
+                          ' aria-label="' + esc(_sdT('Text of the “Other” option')) + '" value="' + esc(otherNode ? _sdTextOf(otherNode) : '') + '">' +
+                  '</div></div>'
+                : '');
+
+        return sect('bi-list-ul', _sdT('Options'), otherHtml +
             '<div class="sd-prop-row"><div class="sd-prop-control">' +
                 '<div class="sd-choice-list">' + rows + '</div>' +
                 '<div class="d-flex gap-1 mt-1">' +
@@ -59554,6 +59644,44 @@ const StyleDesigner = (function () {
             l.push({ value: base, label: addLabel, selected: false, picture: isPic ? '' : null });
             _sdChoiceFocus = l.length - 1;
             commit(l);
+        });
+
+        // "Add “Other”": the "Other" box after the last option, or taken out.
+        var otherSw = document.getElementById('sd-choice-other');
+        if (otherSw) otherSw.addEventListener('change', function () {
+            var g = _sdCheckBlocks(n);
+            if (!g.owner || !g.blocks.length) return;
+            saveState();
+            var kids = g.owner.children || [];
+            if (otherSw.checked && !g.other) {
+                var at = kids.indexOf(g.blocks[g.blocks.length - 1]);
+                kids.splice(at >= 0 ? at + 1 : kids.length, 0, _cfOtherBlock(g.blocks[0], _sdT('Other')));
+            } else if (!otherSw.checked && g.other) {
+                if (_cfFindUnder(g.other, function (x) { return x === n; })) {
+                    selectedNode = _sdBlockInput(g.blocks[0]);
+                    selectedNodes = [];
+                }
+                kids.splice(kids.indexOf(g.other), 1);
+            }
+            g.owner.children = kids;
+            var owner = _sdAnyParent(n);
+            if (owner && owner.sid) _sharedDirty[owner.sid] = true;
+            render();
+            renderProperties();
+        });
+        var otherLbl = document.getElementById('sd-choice-other-label');
+        if (otherLbl) otherLbl.addEventListener('change', function () {
+            var g = _sdCheckBlocks(n);
+            var tn = g.other ? _cfOtherTextNode(g.other) : null;
+            if (!tn) return;
+            saveState();
+            var word = _cfPictureTextClean(otherLbl.value) || _sdT('Other');
+            tn.props.text = word;
+            g.other.props.customName = word;
+            var owner = _sdAnyParent(n);
+            if (owner && owner.sid) _sharedDirty[owner.sid] = true;
+            render();
+            renderProperties();
         });
 
         var prompt = document.getElementById('sd-choice-prompt');
