@@ -5,7 +5,7 @@ module: image_editor
 ---
 
 ## Where is it offered?
-- Import's menu (`image-editor-import.md`) gains From Unsplash when the site has its Unsplash key (`UNSPLASH_ACCESS_KEY`) and the panel's dialog layer (`pgUI`) is there: not on a site page in Edit mode, as the rich text editor's Unsplash… (`picker-editor-bridge.md`).
+- Import's menu (`image-editor-import.md`) gains From Unsplash when the site has its Unsplash key (`pg_unsplash_key()`, typed on Connections › Unsplash: `platform/unsplash-access-key.md`) and the panel's dialog layer (`pgUI`) is there: not on a site page in Edit mode, as the rich text editor's Unsplash… (`picker-editor-bridge.md`).
 - `pg_image_editor_unsplash_config()` puts `unsplash` {key, scripts, texts} in the canvas config, null without a key. The key is Unsplash's public client id, handed to the browser as the editor's bridge does; never kept in code or memory.
 - The dialog is `pgUnsplash.open()` of `pg_unsplash.js`, loaded from `pg_editor_bridge.min.js` the first time (`unsplashScript()`), unless the page has it already. With `photo: true` it answers `pgUnsplash.pure.photo()`: the returned address (`urls.regular`, only on `https://images.unsplash.com/`), size, alt text, name and both referral links.
 

@@ -750,6 +750,7 @@
     "Paste text instead": "Bunun yerine metin yapıştır",
     "Paste the API secret.": "API gizli anahtarını yapıştırın.",
     "Paste the HTML of the e-mail: nothing that can be sent was left of it.": "E-postanın HTML'ini yapıştırın: gönderilebilecek hiçbir şey kalmadı.",
+    "Paste the access key.": "Erişim anahtarını yapıştırın.",
     "Paste the access token.": "Erişim belirtecini yapıştırın.",
     "Paste the authorization code Paraşüt showed after the sign-in.": "Girişten sonra Paraşüt'ün gösterdiği yetki kodunu yapıştırın.",
     "Paste the e-mail's HTML here": "E-postanın HTML'ini buraya yapıştırın",

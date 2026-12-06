@@ -4668,6 +4668,7 @@
     "Access given on a group above this one reaches here too.": "Üst gruplarda verilen yetki buraya da ulaşır.",
     "Access given: {var:1} new memberships.": "Yetki verildi: {var:1} yeni üyelik.",
     "Access here reaches {var:1} groups inside it and {var:2} channels, {var:3} of them private.": "Buradaki yetki {var:1} alt gruba ve {var:2} kanala ulaşır; bunların {var:3} tanesi özel.",
+    "Access key": "Erişim anahtarı",
     "Access key ID": "Erişim anahtarı kimliği",
     "Access needs and notes": "Erişim ihtiyaçları ve notlar",
     "Access needs or notes": "Erişim ihtiyaçları ya da notlar",

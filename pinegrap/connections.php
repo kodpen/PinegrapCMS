@@ -275,6 +275,7 @@ function connections_page_can($page_id, $user, $is_manager, $app_provider, $ws_v
 		'claude'       => ($page_id === 'claude') && connections_claude_may_manage($user),
 		'mcp'          => (pg_connections_screen_mcp_connector($page_id) !== '') && connections_mcp_may_manage($user),
 		'figma'        => ($page_id === 'figma') && $is_manager,
+		'unsplash'     => ($page_id === 'unsplash') && $is_manager,
 		'app'          => ($app_provider !== ''),
 	);
 
@@ -707,6 +708,46 @@ if ($_POST) {
 				pg_figma_connection_store(array('token' => $figma_typed, 'name' => '', 'state' => 'untried', 'tried' => 0));
 				$liveform->add_notice(lang(array('string' => 'The {var:1} token was saved.', 'vars' => 'Figma')));
 				log_activity(lang(array('string' => 'changed the {var:1} connection', 'vars' => 'Figma')), $_SESSION['sessionusername']);
+			}
+
+		}
+
+	}
+
+	// Unsplash's access key, saved or removed on its page by a manager. The
+	// key is Unsplash's public client id, stored readable; it is in no
+	// message or log. A demonstration site takes none.
+	if (in_array($action, array('unsplash_save', 'unsplash_remove'), true) && ((int) $user['role'] <= 2)) {
+
+		$unsplash_refusal = pg_unsplash_settings_refusal();
+
+		if ($unsplash_refusal !== '') {
+
+			$liveform->add_error(h($unsplash_refusal));
+
+		} elseif ($action === 'unsplash_remove') {
+
+			pg_unsplash_key_remove();
+
+			$liveform->add_notice(lang(array('string' => '{var:1} was disconnected.', 'vars' => 'Unsplash')));
+			log_activity(lang(array('string' => 'removed the {var:1} connection', 'vars' => 'Unsplash')), $_SESSION['sessionusername']);
+
+		} else {
+
+			$unsplash_typed = isset($_POST['unsplash_key']) ? $_POST['unsplash_key'] : '';
+			$unsplash_key = pg_unsplash_key_clean($unsplash_typed);
+
+			if (!is_string($unsplash_typed) || (trim($unsplash_typed) === '')) {
+				$liveform->mark_error('unsplash_key', h(lang('Paste the access key.')));
+			} elseif ($unsplash_key === '') {
+				// The refused key stays in the box to be corrected.
+				$liveform->assign_field_value('unsplash_key', trim($unsplash_typed));
+				$liveform->mark_error('unsplash_key', h(lang('This is not an Unsplash access key: it is letters, digits, "-" and "_", with no spaces.')));
+			} elseif (!pg_unsplash_key_save($unsplash_key, (int) $user['id'])) {
+				$liveform->add_error(h(lang('The access key could not be saved.')));
+			} else {
+				$liveform->add_notice(lang(array('string' => 'The {var:1} key was saved.', 'vars' => 'Unsplash')));
+				log_activity(lang(array('string' => 'changed the {var:1} connection', 'vars' => 'Unsplash')), $_SESSION['sessionusername']);
 			}
 
 		}
@@ -2495,6 +2536,81 @@ function connections_figma_use_state($connection) {
 	}
 
 	return ($connection['state'] === 'refused') ? array('amber', lang('Paused')) : array('teal', lang('On'));
+
+}
+
+/* Unsplash's page: "Status" says whether an access key is stored, with
+   Disconnect; "Connection details" takes the key for a manager, shown back
+   as it is (it is Unsplash's public client id, sent to the browser of people
+   who edit images); "Where it is used" is the Artifact Canvas's Import ›
+   From Unsplash. A demonstration site takes no key and says why. */
+
+function connections_unsplash_page($page, $may_manage, $liveform) {
+
+	$key = pg_unsplash_key();
+	$refusal = pg_unsplash_settings_refusal();
+
+	$status = ($key === '') ? '<p class="pg-text-2 mt-4 mb-0">' . h(lang('No access key is stored.')) . '</p>' : '';
+
+	if (($key !== '') && $may_manage && ($refusal === '')) {
+		$status .= '
+			<div class="mt-4">
+				<button type="button" class="pg-button pg-button-sm pg-button-danger connections-action" data-action="unsplash_remove" data-id="0"
+					data-confirm="' . h(lang('The access key is removed from this site. Photos already placed from Unsplash stay. Unsplash leaves the image editor and the picker until a key is saved again.')) . '">
+					<i class="bi bi-x-circle me-1" aria-hidden="true"></i>' . h(lang('Disconnect')) . '</button>
+			</div>';
+	}
+
+	$page['status_extra'] = $status;
+
+	if ($may_manage && in_array('details', $page['cards'], true)) {
+
+		$invalid = $liveform->check_field_error('unsplash_key');
+		$typed = $invalid ? (string) $liveform->get_field_value('unsplash_key') : $key;
+
+		if ($refusal !== '') {
+			$form = '<div class="alert theme-warning small py-3 mb-0" role="note">' . h($refusal) . '</div>';
+		} else {
+			$form = '
+			<form method="post" action="connections.php" class="connections-app-form">
+				' . get_token_field() . '
+				<input type="hidden" name="connections_action" value="unsplash_save">
+				<input type="hidden" name="connections_return" value="unsplash">
+				<div>
+					<label class="pg-field-label" for="unsplash_key">' . h(lang('Access key')) . '</label>
+					<input type="text" class="pg-input font-monospace' . ($invalid ? ' is-invalid' : '') . '" id="unsplash_key" name="unsplash_key" value="' . h($typed) . '" maxlength="128" autocomplete="off" spellcheck="false"
+						aria-describedby="unsplash_key-help' . ($invalid ? ' unsplash_key-error' : '') . '">
+					' . $liveform->field_feedback('unsplash_key', 'unsplash_key-error') . '
+					<div class="pg-field-help" id="unsplash_key-help">' . h(lang('From your application\'s page at unsplash.com/developers. The key is sent to the browser of people who edit images, so it is not kept secret.')) . '
+						<a href="https://unsplash.com/developers" target="_blank" rel="noopener noreferrer">' . h(lang('Open Unsplash\'s developer page')) . ' <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></a></div>
+				</div>
+				<div class="d-flex flex-wrap align-items-center gap-3">
+					<button type="submit" name="submit_save" value="1" class="pg-button pg-button-sm pg-button-fill">' . h(lang('Save')) . '</button>
+				</div>
+			</form>';
+		}
+
+		$page['details'] = '
+		<section class="pg-card p-5 mb-6" id="connections-details" aria-labelledby="connections-page-details">
+			<h2 class="pg-title-section mb-1" id="connections-page-details">' . h(lang('Connection details')) . '</h2>
+			<p class="pg-card-sub mb-4">' . h(lang('The key the image editor and the picker search Unsplash with.')) . '</p>
+			' . $form . '
+		</section>';
+
+	}
+
+	$use = ($key !== '') ? array('teal', lang('On')) : array('gray', lang('Off'));
+
+	$page['uses'] = '
+				<div class="pg-card-inner-row connections-row">
+					<span class="connections-row-main">
+						<span class="connections-row-name">' . h(lang('Stock photos in the image editor and the picker')) . '</span>
+						<span class="pg-text-meta d-block">' . h(lang('Artifact Canvas')) . ' › ' . h(lang('Import')) . ' › ' . h(lang('From Unsplash')) . '</span>
+					</span>
+					<span class="connections-row-side"><span class="pg-pill pg-tone-' . $use[0] . '">' . h($use[1]) . '</span></span>
+				</div>';
+
+	return $page;
 
 }
 
@@ -5563,6 +5679,11 @@ if ($provider_page !== '') {
 	// Figma's page: the personal access token and the start that reads with it.
 	if ($page_id === 'figma') {
 		$page = connections_figma_page($page, $is_manager, $can_seal, $liveform);
+	}
+
+	// Unsplash's page: the access key and the image editor that searches with it.
+	if ($page_id === 'unsplash') {
+		$page = connections_unsplash_page($page, $is_manager, $liveform);
 	}
 
 	// Google Cloud Translation's page: its key and the languages that use it.

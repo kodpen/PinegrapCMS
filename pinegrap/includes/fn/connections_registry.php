@@ -509,6 +509,8 @@ function pg_connections_transfer_fields()
 
         'github' => array('US', $none),
         'figma' => array('US', $none),
+        // The editor's browser searches Unsplash with the site's key.
+        'unsplash' => array('US', array('ip_cookie')),
         'activitypub' => array('*', array('identity', 'messages')),
         'frankfurter' => array('*', $none),
         'hexarate' => array('*', $none),
@@ -829,6 +831,10 @@ function pg_connections_registry()
         // the New design window reads files with it.
         'figma' => array('name' => 'Figma', 'group' => 'other', 'place' => 'connections.php', 'uses' => 'Page designer: start from a Figma file',
             'state' => array('kind' => 'service', 'key' => 'figma')),
+        // The access key typed on its page (includes/fn/unsplash.php), kept
+        // as the client_id of the connect_apps row "unsplash".
+        'unsplash' => array('name' => 'Unsplash', 'group' => 'other', 'place' => 'connections.php', 'uses' => 'Stock photos in the image editor and the picker',
+            'state' => array('kind' => 'app', 'key' => 'unsplash')),
         'github' => array('name' => 'GitHub', 'group' => 'other', 'place' => 'connections.php', 'uses' => 'Repository events into a channel',
             'state' => array('kind' => 'account', 'provider' => 'github', 'purpose' => 'channel_links', 'attention' => true),
             'covers' => array('connect' => array('github'), 'purpose' => array('channel_links'))),
