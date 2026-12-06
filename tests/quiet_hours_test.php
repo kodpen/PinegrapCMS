@@ -239,3 +239,17 @@ function test_quiet_hours_part_focuses_the_drawn_box()
 
 	pg_assert_contains('window.pgFields.focus(field);', $part, 'the drawn box of the refused time takes the focus');
 }
+
+// When a person saves their quiet hours the pushes already waiting are timed
+// again: cleared or ended, a push held for the old range goes within the
+// chat delay; a range that is quiet now holds what was about to go.
+function test_quiet_hours_send_after_on_save()
+{
+	$now = 1000000;
+
+	pg_assert_same($now + 60, pg_quiet_hours_send_after($now + 30000, $now, 0, 60), 'cleared: a push held for the old end goes within the chat delay');
+	pg_assert_same($now + 20, pg_quiet_hours_send_after($now + 20, $now, 0, 60), 'cleared: a push waiting for the chat delay keeps its time');
+	pg_assert_same($now + 3600, pg_quiet_hours_send_after($now + 30000, $now, 3600, 60), 'a shorter range: the push goes at its end');
+	pg_assert_same($now + 3600, pg_quiet_hours_send_after($now + 20, $now, 3600, 60), 'quiet now: a push about to go waits for the end');
+	pg_assert_same($now - 5, pg_quiet_hours_send_after($now - 5, $now, 3600, 60), 'a push already due is left to the queue');
+}

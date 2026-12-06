@@ -165,6 +165,31 @@ function pg_quiet_hours_left($setting, $zone, $workdays, $now)
 }
 
 /**
+ * When a push waiting in the queue goes once the person has saved their quiet
+ * hours: at the end of the range now in force, else within the chat delay
+ * (a push held for a range cleared or shortened is not kept to the old end,
+ * and one read on the screen meanwhile is still dropped by the queue). A push
+ * already due is left as it is. Pure.
+ *
+ * @param int $send_after the queued row's time
+ * @param int $now
+ * @param int $left       pg_quiet_hours_left() under the saved setting
+ * @param int $chat_delay pg_push_chat_delay()
+ * @return int
+ */
+function pg_quiet_hours_send_after($send_after, $now, $left, $chat_delay)
+{
+    $send_after = (int) $send_after;
+    $now = (int) $now;
+
+    if ($send_after <= $now) {
+        return $send_after;
+    }
+
+    return max($now + max(0, (int) $left), min($send_after, $now + max(0, (int) $chat_delay)));
+}
+
+/**
  * Checks the setting a person sends from the "Quiet hours" part: From and To
  * as HH:MM and the "Also quiet on the days I do not work" switch. Both times
  * empty, or equal, is no quiet range (the value null clears it). Pure.
