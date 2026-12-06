@@ -31,13 +31,13 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 $panel_url = (defined('OUTPUT_PATH') ? OUTPUT_PATH : '/') . (defined('OUTPUT_SOFTWARE_DIRECTORY') ? OUTPUT_SOFTWARE_DIRECTORY : '') . '/welcome.php';
 $shop      = defined('ECOMMERCE') && ECOMMERCE;
 
-// A sample portrait: the person's initials on the palette's colour, until
+// A sample portrait: the person's initials in neutral greys, until
 // the member's own picture or the colleague's photo takes its place. The
 // initials follow the name in the site's language.
 $member_portrait = function ($name, $size = 128) {
     $initials = '';
     foreach (array_slice(preg_split('/\s+/u', trim($name)), 0, 2) as $w) $initials .= mb_strtoupper(mb_substr($w, 0, 1, 'UTF-8'), 'UTF-8');
-    return 'https://placehold.co/' . (int)$size . 'x' . (int)$size . '/d1fae5/047857?text=' . rawurlencode($initials !== '' ? $initials : 'M');
+    return 'https://placehold.co/' . (int)$size . 'x' . (int)$size . '/f1f5f9/334155?text=' . rawurlencode($initials !== '' ? $initials : 'M');
 };
 
 $account_pages = array();
@@ -145,9 +145,9 @@ $account_pages[] = array(
                         $heading('h1', lang('Welcome to the staff area'), 'display-6 fw-semibold mb-3'),
                         $para(lang('The volunteers\' offers, the pledges, the conversations and the News are kept here. Open an offer or a pledge and press Change Status when it moves on; what you write under it reaches the sender by e-mail.'), 'lead text-body-secondary mb-4'),
                         $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
-                            $link(lang('All Volunteers'), '{{page:staff_volunteers}}', 'btn btn-primary rounded-pill px-4'),
-                            $link(lang('All Pledges'), '{{page:staff_pledges}}', 'btn btn-outline-primary rounded-pill px-4'),
-                            $link(lang('Open the control panel'), $panel_url, 'btn btn-outline-secondary rounded-pill px-4'),
+                            $link(lang('All Volunteers'), '{{page:staff_volunteers}}', 'btn btn-primary px-4'),
+                            $link(lang('All Pledges'), '{{page:staff_pledges}}', 'btn btn-outline-primary px-4'),
+                            $link(lang('Open the control panel'), $panel_url, 'btn btn-outline-secondary px-4'),
                         )),
                     ), '', '8'),
                 )),
@@ -396,7 +396,7 @@ $account_widgets = array(
         'tree'   => $widget_root(array(
             $el('div', 'd-flex align-items-center gap-1 gap-sm-2', lang('Signed Out'), array(
                 $link(lang('Log In'), '#', 'btn btn-sm btn-link link-body-emphasis text-decoration-none text-nowrap', array(), array('_bindings' => array('href' => '__login_url'))),
-                $link(lang('Sign Up'), '#', 'btn btn-sm btn-outline-primary rounded-pill text-nowrap', array(), array('_bindings' => array('href' => '__register_url'))),
+                $link(lang('Sign Up'), '#', 'btn btn-sm btn-outline-primary text-nowrap', array(), array('_bindings' => array('href' => '__register_url'))),
             ), $show_when('is_signed_out')),
             $el('div', 'dropdown', lang('Signed In'), array(
                 $el('button', 'btn btn-link d-flex align-items-center gap-2 p-0 border-0 link-body-emphasis text-decoration-none text-nowrap dropdown-toggle', lang('Account Button'), array(
@@ -449,15 +449,15 @@ $account_widgets = array(
                             $para(lang('Welcome back'), 'small text-body-secondary mb-1'),
                             $heading('h1', lang('Jane Cooper'), 'h4 fw-semibold mb-1', $bind('__display_name')),
                             $para(lang('jane.cooper@example.com'), 'small text-body-secondary mb-3', $bind('email_address')),
-                            $link(lang('Log out'), '#', 'btn btn-sm btn-outline-secondary rounded-pill', array(), array('_bindings' => array('href' => '__logout_url'))),
+                            $link(lang('Log out'), '#', 'btn btn-sm btn-outline-secondary', array(), array('_bindings' => array('href' => '__logout_url'))),
                         )),
                         $el('nav', 'list-group', lang('Account Menu'), $account_links, array('_attrs' => array($attr('aria-label', lang('My Account'))))),
                     ), '', '4'),
                     $col(array(
                         $request_card(lang('Volunteering Card'), 'bi-people', lang('Giving your time'),
                             lang('Follow your offers to volunteer, read our messages and tell us when you are free.'), array(
-                                $link(lang('My Volunteering'), '{{page:my_volunteering}}', 'btn btn-primary rounded-pill px-4'),
-                                $link(lang('Volunteer'), '{{page:volunteer}}', 'btn btn-outline-primary rounded-pill px-4'),
+                                $link(lang('My Volunteering'), '{{page:my_volunteering}}', 'btn btn-primary px-4'),
+                                $link(lang('Volunteer'), '{{page:volunteer}}', 'btn btn-outline-primary px-4'),
                             ), 'p-4 rounded-4 border mb-4'),
                         $el('div', 'mb-4', lang('My Shifts'), array(
                             $heading('h2', lang('My Shifts'), 'h5 fw-semibold mb-3'),
@@ -465,8 +465,8 @@ $account_widgets = array(
                         ), $show_when('has_volunteering')),
                         $request_card(lang('Pledges Card'), 'bi-heart', lang('Your pledges'),
                             lang('A bank transfer, a company gift or a gift in your will: follow each pledge and write to us about it.'), array(
-                                $link(lang('My Pledges'), '{{page:my_pledges}}', 'btn btn-primary rounded-pill px-4'),
-                                $link(lang('Donate'), '{{page:donate}}', 'btn btn-outline-primary rounded-pill px-4'),
+                                $link(lang('My Pledges'), '{{page:my_pledges}}', 'btn btn-primary px-4'),
+                                $link(lang('Donate'), '{{page:donate}}', 'btn btn-outline-primary px-4'),
                             ), 'p-4 rounded-4 border mb-4'),
                         $heading('h2', lang('My Gifts'), 'h5 fw-semibold mb-3', $show_when('has_orders')),
                         $el('div', '', lang('Order History'), array(), array('_bindings' => array('section' => 'order_history'))),

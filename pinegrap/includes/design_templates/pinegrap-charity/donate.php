@@ -223,8 +223,8 @@ $donate_pages[] = array_merge($gift_page('product', lang('gift'), lang('Gift'), 
         $container(array(
             $promise_row(),
             $el('div', 'd-flex flex-wrap gap-2 mt-4', lang('Buttons'), array(
-                $link(lang('See our campaigns'), '{{page:campaigns}}', 'btn btn-outline-primary rounded-pill px-4'),
-                $link(lang('Where the money goes'), '{{page:transparency}}', 'btn btn-outline-secondary rounded-pill px-4'),
+                $link(lang('See our campaigns'), '{{page:campaigns}}', 'btn btn-outline-primary px-4'),
+                $link(lang('Where the money goes'), '{{page:transparency}}', 'btn btn-outline-secondary px-4'),
             )),
         )),
     )),

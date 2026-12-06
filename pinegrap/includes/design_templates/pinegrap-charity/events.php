@@ -99,7 +99,7 @@ $event_card = function () use ($el, $span, $para, $icon, $col, $image, $bind, $b
                 )),
                 $para($event_sample['summary'], 'small text-body-secondary mb-3', $bind('summary')),
                 $el('div', 'mt-auto', lang('Card Footer'), array(
-                    $link(lang('Sign up'), '{{page:events}}', 'btn btn-sm btn-outline-primary rounded-pill px-3', array(),
+                    $link(lang('Sign up'), '{{page:events}}', 'btn btn-sm btn-outline-primary px-3', array(),
                         $page_link('events', array('event' => 'title'))),
                 )),
             )),
@@ -158,7 +158,7 @@ $report_card = function () use ($el, $span, $para, $icon, $col, $link, $bind, $r
                 $para($report_samples[0]['summary'], 'small text-body-secondary mb-3', $bind('summary')),
                 $el('div', 'pg-hide-if-empty mt-auto', lang('Download'), array(
                     $el('span', 'pg-field-value', lang('Value'), array(
-                        $link(lang('Download'), '#', 'btn btn-sm btn-outline-primary rounded-pill px-3', array(),
+                        $link(lang('Download'), '#', 'btn btn-sm btn-outline-primary px-3', array(),
                             array('target' => '_blank', 'rel' => 'noopener', '_bindings' => array('href' => 'file'))),
                     )),
                 )),
@@ -315,7 +315,7 @@ $event_widgets = array(
                     $icon('bi-calendar-x', 'display-5 text-body-tertiary'),
                     $heading('h1', lang('Event not found'), 'h3 fw-semibold mt-3'),
                     $para($event_missing, 'text-body-secondary mb-4', $bind('not_found')),
-                    $link(lang('All events'), '{{page:events}}', 'btn btn-primary rounded-pill px-4'),
+                    $link(lang('All events'), '{{page:events}}', 'btn btn-primary px-4'),
                 ), $show_when('record_not_found')),
                 $el('article', '', lang('Event'), array(
                     $el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-2 mb-4', lang('Toolbar'), array(
@@ -347,7 +347,7 @@ $event_widgets = array(
                                     )),
                                     // The events page's sign-up form, with
                                     // this event filled in (?event=).
-                                    $link(lang('Sign up'), '{{page:events}}', 'btn btn-primary rounded-pill w-100 mb-2', array(),
+                                    $link(lang('Sign up'), '{{page:events}}', 'btn btn-primary w-100 mb-2', array(),
                                         $page_link('events', array('event' => 'title'))),
                                     $para(lang('Free to join. Signing up tells us how many to expect.'), 'small text-body-secondary text-center mb-0'),
                                 )),
@@ -398,7 +398,7 @@ $event_widgets = array(
             ), '3'),
             $agree('ch-su-consent', 'consent', lang('I agree that the charity keeps these details to plan the event and write to me about it, as its privacy notice explains.'), true),
             $captcha(),
-            $submit(lang('Sign Up'), 'btn btn-primary btn-lg rounded-pill px-4'),
+            $submit(lang('Sign Up'), 'btn btn-primary btn-lg px-4'),
             $loop(array()),
         )),
     ),

@@ -95,7 +95,7 @@ $charity_strip = function ($title, $text, $button, $href, $class = 'py-5') use (
                     $heading('h2', $title, 'h4 fw-semibold mb-1'),
                     $para($text, 'text-body-secondary mb-0'),
                 )),
-                $link($button, $href, 'btn btn-primary rounded-pill px-4 text-nowrap'),
+                $link($button, $href, 'btn btn-primary px-4 text-nowrap'),
             )),
         )),
     ));
@@ -133,8 +133,8 @@ $public_pages[] = array(
                         $heading('h1', lang('Water, school and a fair start for every family'), 'display-4 fw-semibold mb-3'),
                         $para(lang('We work with villages and towns on what they need most, and we show you what every gift built.'), 'lead text-body-secondary mb-4'),
                         $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
-                            $link(lang('Donate'), '{{page:donate}}', 'btn btn-primary btn-lg rounded-pill px-4'),
-                            $link(lang('See our campaigns'), '{{page:campaigns}}', 'btn btn-outline-primary btn-lg rounded-pill px-4'),
+                            $link(lang('Donate'), '{{page:donate}}', 'btn btn-primary btn-lg px-4'),
+                            $link(lang('See our campaigns'), '{{page:campaigns}}', 'btn btn-outline-primary btn-lg px-4'),
                         )),
                     ), '', '6'),
                     $col(array(
@@ -188,7 +188,7 @@ $public_pages[] = array(
                         $para(lang('How it works'), 'pch-eyebrow text-uppercase fw-semibold text-primary mb-2'),
                         $heading('h2', lang('From your gift to the field'), 'h2 fw-semibold mb-4'),
                         $charity_step_list($gift_steps),
-                        $link(lang('Where the money goes'), '{{page:transparency}}', 'btn btn-outline-primary rounded-pill px-4 mt-4'),
+                        $link(lang('Where the money goes'), '{{page:transparency}}', 'btn btn-outline-primary px-4 mt-4'),
                     ), '', '6'),
                 ), '4', '', 'g-lg-5 align-items-center'),
             )),
@@ -295,7 +295,7 @@ foreach ($causes as $key => $c) {
                         $span($c['title'], '', lang('Text')),
                     )),
                     $para($c['text'], 'lead text-body-secondary mb-3'),
-                    $link(lang('See the campaigns'), $campaigns_in($key), 'btn btn-outline-primary rounded-pill px-4'),
+                    $link(lang('See the campaigns'), $campaigns_in($key), 'btn btn-outline-primary px-4'),
                 ), '', '8'),
             ), '4', '', 'g-lg-5 align-items-center mb-4'),
             $row($cause_cards, '4'),

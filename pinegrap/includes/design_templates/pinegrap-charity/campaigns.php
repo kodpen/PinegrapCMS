@@ -117,10 +117,10 @@ $campaign_grid = function () use ($widget_root, $row, $loop, $campaign_record_ca
 $campaign_cause_bar = function () use ($el, $link, $span, $attr, $causes, $campaigns_in) {
     $children = array(
         $span(lang('Cause'), 'small fw-semibold text-body-secondary me-1', lang('Label')),
-        $link(lang('All'), '{{page:campaigns}}', 'btn btn-sm btn-outline-secondary rounded-pill'),
+        $link(lang('All'), '{{page:campaigns}}', 'btn btn-sm btn-outline-secondary'),
     );
     foreach (array_keys($causes) as $key) {
-        $children[] = $link($causes[$key]['title'], $campaigns_in($key), 'btn btn-sm btn-outline-secondary rounded-pill');
+        $children[] = $link($causes[$key]['title'], $campaigns_in($key), 'btn btn-sm btn-outline-secondary');
     }
     return $el('nav', 'd-flex flex-wrap align-items-center gap-2 mb-4', lang('Filters'), $children,
         array('_attrs' => array($attr('aria-label', lang('Campaigns by cause')))));
@@ -305,7 +305,7 @@ $campaign_widgets = array(
                     $icon('bi-heart', 'display-5 text-body-tertiary'),
                     $heading('h2', lang('Campaign not found'), 'h3 fw-semibold mt-3'),
                     $para($campaign_missing, 'text-body-secondary mb-4', $bind('not_found')),
-                    $link(lang('See our campaigns'), '{{page:campaigns}}', 'btn btn-primary rounded-pill px-4'),
+                    $link(lang('See our campaigns'), '{{page:campaigns}}', 'btn btn-primary px-4'),
                 ), $show_when('record_not_found')),
                 $el('article', '', lang('Campaign'), array(
                     $el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-2 mb-3', lang('Toolbar'), array(
@@ -351,7 +351,7 @@ $campaign_widgets = array(
                                     // Opens the donate page with this campaign
                                     // named (?campaign=): its gift and the
                                     // pledge form are there.
-                                    $link(lang('Donate to This Campaign'), '#', 'btn btn-primary rounded-pill w-100 mb-2', array(),
+                                    $link(lang('Donate to This Campaign'), '#', 'btn btn-primary w-100 mb-2', array(),
                                         $page_link('donate', array('campaign' => 'title'))),
                                     $link(lang('Where the money goes'), '{{page:transparency}}', 'btn btn-link link-secondary w-100 mb-3'),
                                     $el('p', 'd-flex gap-2 small text-body-secondary mb-0', lang('Note'), array(
