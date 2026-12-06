@@ -23,7 +23,7 @@ module: volunteer_programmes, volunteer_programme_setup
 - Approve refuses an applicant under the programme's minimum age when the birth-date field gives a readable `YYYY-MM-DD`; without a date it approves.
 
 ## How is Set-up stored?
-- Six folded rows: Application form (`page_id`, `form_fields` skills/birth_date/free_days by field name), Roles (`roles`: key `rN` => name, skills, trainings as course ids, documents as kinds; hint "Do not ask for a health report.").
+- Six folded rows: Application form (`page_id`, `form_fields` skills/birth_date/free_days by field name), Roles (`roles`: key `rN` => name, skills, trainings as course ids, documents as kinds; no removed key reused, #13795; hint "Do not ask for a health report.").
 - Then Sign-up rules (`cutoff_hours` 0-720, `min_age` 0-99, `swap_approval`), Calls and reminders (`call_days` 0-14, `call_channels` email/sms/whatsapp), Messages (`texts` welcome/call/reminder/thanks, empty for the standard text, `{name}` and `{programme}` filled), Coordinators (user ids).
 - "Not set" pill on Application form, Roles or Coordinators while empty (`pg_volunteer_programme_missing()`). No column was added (decision schema-47).
 
