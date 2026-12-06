@@ -103,8 +103,11 @@ function pg_supplier_feed_category_names($category)
     }
 
     $names = array($category);
-    $steps = preg_split('/\s*(?:>|»|\/|\\\\|\|)\s*/u', $category);
-    $last = trim((string) end($steps));
+
+    // A path written with a separator at its end ("Ev > Mutfak >") is
+    // looked up by its last step that has a name.
+    $steps = preg_split('/\s*(?:>|»|\/|\\\\|\|)\s*/u', $category, -1, PREG_SPLIT_NO_EMPTY);
+    $last = (is_array($steps) && ($steps !== array())) ? trim((string) end($steps)) : '';
 
     if (($last !== '') && ($last !== $category)) {
         $names[] = $last;

@@ -43,6 +43,8 @@ function test_supplier_feed_drafts_category_names()
 	pg_assert_same(array('Ev/Mutfak', 'Mutfak'), pg_supplier_feed_category_names('Ev/Mutfak'), 'a slash path');
 	pg_assert_same(array('Mutfak'), pg_supplier_feed_category_names('Mutfak'), 'one name');
 	pg_assert_same(array(), pg_supplier_feed_category_names('  '), 'none');
+	pg_assert_same(array('Ev > Mutfak >', 'Mutfak'), pg_supplier_feed_category_names('Ev > Mutfak >'), 'a trailing separator: the last step that has a name');
+	pg_assert_same(array('/Mutfak/', 'Mutfak'), pg_supplier_feed_category_names('/Mutfak/'), 'separators around one name');
 }
 
 function test_supplier_feed_drafts_set_name()
