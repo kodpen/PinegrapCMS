@@ -1250,3 +1250,30 @@ function pg_messages_sends_whatsapp_counts($now)
 
     return $counts;
 }
+
+/**
+ * The sent and not sent counts of Run now's queue runs together (e-mail,
+ * SMS and WhatsApp, each a pg_*_queue_run() result); a run that returned
+ * no array, or no number for a count, adds nothing.
+ *
+ * @param array $runs
+ * @return array sent, failed
+ */
+function pg_messages_sends_run_totals($runs)
+{
+    $totals = array('sent' => 0, 'failed' => 0);
+
+    foreach ((array) $runs as $run) {
+        if (!is_array($run)) {
+            continue;
+        }
+
+        foreach ($totals as $key => $count) {
+            if (isset($run[$key]) && is_numeric($run[$key])) {
+                $totals[$key] = $count + (int) $run[$key];
+            }
+        }
+    }
+
+    return $totals;
+}

@@ -286,3 +286,24 @@ function test_messages_sends_whatsapp_retry_keeps_a_switched_off_key_back()
 	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/messages_sends.php');
 	pg_assert_contains("\$sends_outcome === 'offer_key'", $screen, 'the screen says why nothing was queued');
 }
+
+function test_messages_sends_run_now_totals()
+{
+	pg_assert_same(
+		array('sent' => 6, 'failed' => 3),
+		pg_messages_sends_run_totals(array(
+			array('sent' => 2, 'failed' => 1),
+			array('sent' => 1, 'failed' => 0),
+			array('sent' => 3, 'failed' => 2),
+		)),
+		'the e-mail, SMS and WhatsApp runs are counted together'
+	);
+
+	pg_assert_same(
+		array('sent' => 1, 'failed' => 0),
+		pg_messages_sends_run_totals(array(array('sent' => 1), false, null, array('sent' => '0', 'failed' => 'x'))),
+		'a run that returned nothing or a part counts as nothing'
+	);
+
+	pg_assert_same(array('sent' => 0, 'failed' => 0), pg_messages_sends_run_totals(array()), 'no run');
+}
