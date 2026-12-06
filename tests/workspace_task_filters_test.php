@@ -66,7 +66,9 @@ function test_workspace_task_filters_scope_buttons_pressed_and_in_step()
 	$body = workspace_task_filters_body('startTasks');
 
 	pg_assert_contains('function setScope(name) {', $body);
-	pg_assert_contains("var views = barViews(t('tasks_views'), scopeList, state.scope, function (name) {", $body);
+	pg_assert_contains("var views = barViews(t('tasks_views'), scopeList, state.scope, pickScope);", $body);
+	// Under 576 px the views are chosen in the bar's "⋯".
+	pg_assert_contains("items.push({ label: scope[1], checked: state.scope === scope[0], action: function () {\n                        views.set(scope[0]);\n                        pickScope(scope[0]);", $body);
 	pg_assert_contains('views.set(name);', $body);
 	// A department pick shows My departments as the chosen scope.
 	pg_assert_contains("setScope('department');", $body);
@@ -105,7 +107,7 @@ function test_workspace_task_filters_bar_parts()
 {
 	$body = workspace_task_filters_body('startTasks');
 
-	pg_assert_contains("el('nav', 'pg-toolbar ws-bar')", $body);
+	pg_assert_contains("el('nav', 'pg-toolbar ws-bar ws-bar-list ws-bar-tasks')", $body);
 	pg_assert_contains("frame.appendChild(bar);", $body);
 	pg_assert_same(1, substr_count($body, 'pg-button-fill'), 'one filled button');
 	pg_assert_false(strpos($body, "'btn btn-") !== false, 'no old button class');
@@ -180,7 +182,7 @@ function test_workspace_task_filters_calendar_board_timeline_bars()
 	foreach (array('startCalendar', 'startBoard', 'startTimeline') as $name) {
 		$body = workspace_task_filters_body($name);
 
-		pg_assert_contains(($name === 'startBoard') ? "var bar = el('nav', 'pg-toolbar ws-bar ws-bar-wraps');" : "var bar = el('nav', 'pg-toolbar ws-bar');", $body, $name);
+		pg_assert_contains(array('startBoard' => "var bar = el('nav', 'pg-toolbar ws-bar ws-bar-wraps');", 'startTimeline' => "var bar = el('nav', 'pg-toolbar ws-bar ws-bar-list ws-bar-tl');")[$name] ?? "var bar = el('nav', 'pg-toolbar ws-bar');", $body, $name);
 		pg_assert_contains('frame.appendChild(bar);', $body, $name);
 		pg_assert_contains('barFilter({', $body, $name);
 		pg_assert_true(substr_count($body, 'pg-button-fill') <= 1, $name . ': at most one filled button');

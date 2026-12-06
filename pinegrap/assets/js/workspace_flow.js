@@ -1869,13 +1869,18 @@
     }
 
     // What stands in place of an empty table. No flow yet: no search, no
-    // chips, no head row, but one card with the empty screen; its button is
-    // New flow's (the bar keeps the filled one and Quick setup). A search or
-    // a chip that finds nothing: "Nothing found" with Clear.
+    // chips, no head row, but one card with the empty screen; its filled
+    // button is the screen's one New flow (the bar keeps Quick setup). A
+    // search or a chip that finds nothing: "Nothing found" with Clear.
     function drawFlowsNone(shown) {
         var none = !state.flows.length;
 
         K.clear(ui.flowsNone);
+        if (ui.bar) {
+            ui.bar.querySelectorAll('.wsf-bar-new').forEach(function (node) {
+                node.hidden = none;
+            });
+        }
 
         if (ui.flowsTools) {
             ui.flowsTools.classList.toggle('d-none', none);
@@ -1908,7 +1913,7 @@
             icon: 'bi-diagram-3',
             title: t('fl_none_title'),
             text: FL.build ? t('fl_none_build_text') : t('fl_none_run_text'),
-            action: (FL.build && !singleFlow()) ? { label: t('fl_new'), icon: 'bi-plus-lg', onClick: newFlow } : null
+            action: (FL.build && !singleFlow()) ? { label: t('fl_new'), icon: 'bi-plus-lg', fill: true, onClick: newFlow } : null
         }));
         ui.flowsNone.appendChild(card);
     }
@@ -2010,6 +2015,10 @@
     // The list shown full width, or the editor in its place.
     function listing(on) {
         state.listing = on;
+        // The list's bar and its search and chips take the rounder look;
+        // an open flow's bar keeps the editor's.
+        ui.bar.classList.toggle('pg-round', on);
+        ui.flows.classList.toggle('pg-round', on);
         ui.flows.classList.toggle('d-none', !on);
         ui.app.classList.toggle('d-none', on);
     }
@@ -3295,21 +3304,47 @@
     // ── The toolbar ────────────────────────────────────────────────────
 
     // "New flow", what the flow list is for, in its bar's first slot; an
-    // open flow's bar has none (drawBar()).
+    // open flow's bar has none (drawBar()). From 576 px the worded pill and
+    // "Quick setup"; under it the round filled icon button and "⋯" holding
+    // "Quick setup". An empty list hides both "New flow" (drawFlowsNone()):
+    // its card's button is the screen's one "new".
     function newFlowButton() {
         if (!FL.build || singleFlow()) {
             return;
         }
 
-        var create = K.lookButton(BAR_FILL, t('fl_new'), 'bi-plus-lg');
+        var create = K.lookButton(BAR_FILL + ' wsf-bar-new d-none sm:d-inline-flex', t('fl_new'), 'bi-plus-lg');
+        var round = K.button('pg-icon-button pg-icon-button-fill wsf-bar-new sm:d-none', '', 'bi-plus-lg', t('fl_new'));
 
         create.setAttribute('data-refocus', 'new');
-        create.addEventListener('click', newFlow);
-        ui.bar.appendChild(create);
+        [create, round].forEach(function (node) {
+            node.addEventListener('click', newFlow);
+            ui.bar.appendChild(node);
+        });
 
         if (quickOffered()) {
-            ui.bar.appendChild(quickButton(BAR_QUIET));
+            ui.bar.appendChild(quickButton(BAR_QUIET + ' d-none sm:d-inline-flex'));
+            ui.bar.appendChild(quickMenu());
         }
+    }
+
+    // "⋯" of the flow list's bar under 576 px, with "Quick setup".
+    function quickMenu() {
+        var wrap = el('span', 'pg-menu-wrap ws-more sm:d-none');
+        var opener = K.button(BAR_ICON, '', 'bi-three-dots', t('fl_more'));
+        var item = K.button('menu-item pg-link-body-emphasis', t('fl_quick_title'), 'bi-magic');
+        var menu = el('ul', 'menu pg-menu-end');
+
+        opener.setAttribute('data-bs-toggle', 'menu');
+        opener.setAttribute('data-bs-strategy', 'fixed');
+        opener.setAttribute('aria-haspopup', 'menu');
+        opener.setAttribute('aria-expanded', 'false');
+        item.addEventListener('click', function () { openQuick(opener); });
+        menu.appendChild(el('li')).appendChild(item);
+        wrap.appendChild(opener);
+        wrap.appendChild(menu);
+
+        return wrap;
     }
 
     // New flow: with templates or Pinegrap AI to offer, the ways to start

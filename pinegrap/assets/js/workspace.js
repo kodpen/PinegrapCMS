@@ -28621,10 +28621,13 @@
         var state = { scope: 'mine', status: (/^(closed|all)$/.test(params().status || '')) ? params().status : 'open', search: '', department_id: 0, priority: '', soon: 0, agent_channels: (params().agents === '1') ? 'only' : '', made_by: '' };
         // One line (board S1 of plans/workspace-interface): New task, the
         // views; then the agents toggle, "Filter" (status, department,
-        // priority, creator, "Pressing, coming up") and the search.
-        var bar = el('nav', 'pg-toolbar ws-bar');
-        var frame = el('div', 'ws-bar-frame');
-        var list = el('div', 'card');
+        // priority, creator, "Pressing, coming up") and the search. Under
+        // 576 px (the list bar of the rounder look, .ws-bar-list): the round
+        // filled New task, the search taking the free width, List or Board
+        // and "⋯", which holds "Filter" and the views.
+        var bar = el('nav', 'pg-toolbar ws-bar ws-bar-list ws-bar-tasks');
+        var frame = el('div', 'ws-bar-frame pg-round');
+        var list = el('div', 'card pg-round');
         var listBody = el('div', 'card-body p-0');
         // The Board layout's columns (workspace_my_tasks_board.js).
         var boardPane = el('div', 'ws-pane-board ws-mt-board');
@@ -28639,9 +28642,13 @@
         frame.appendChild(bar);
         root.appendChild(frame);
 
-        var add = lookButton('pg-button pg-button-fill', t('new_task'), 'bi-plus-lg');
-        add.addEventListener('click', function () { taskDrawer.open(0, {}, load); });
-        bar.appendChild(add);
+        // New task: the worded pill from 576 px, the round filled icon
+        // button under it.
+        [lookButton('pg-button pg-button-fill ws-bar-new-word d-none sm:d-inline-flex', t('new_task'), 'bi-plus-lg'),
+            button('pg-icon-button pg-icon-button-fill ws-bar-new sm:d-none', '', 'bi-plus-lg', t('new_task'))].forEach(function (add) {
+            add.addEventListener('click', function () { taskDrawer.open(0, {}, load); });
+            bar.appendChild(add);
+        });
 
         var scopeList = [['mine', t('scope_mine')], ['created', t('scope_created')], ['department', t('scope_department')]];
 
@@ -28654,7 +28661,10 @@
             scopeList.push(['time', t('tt_my_time')]);
         }
 
-        var views = barViews(t('tasks_views'), scopeList, state.scope, function (name) {
+        var views = barViews(t('tasks_views'), scopeList, state.scope, pickScope);
+
+        // A view chosen in the bar or in "⋯" on a phone.
+        function pickScope(name) {
             // ws_tasks reads department_id only in the department scope,
             // so the field must not keep showing one the list ignores.
             if (name !== 'department') {
@@ -28664,7 +28674,7 @@
 
             setScope(name);
             load();
-        });
+        }
 
         bar.appendChild(views.node);
 
@@ -28768,7 +28778,7 @@
                 labelField,
                 { label: t('urgent_soon'), row: soon.row, tag: function () { return state.soon ? t('urgent_soon') : ''; }, clear: function () { setSoon(false); } }
             ].filter(Boolean),
-            phone: [{ label: t('tasks_views'), node: views.node }, { node: agents }],
+            phone: [{ node: agents }],
             onChange: load
         });
         bar.appendChild(filter.slot);
@@ -28784,6 +28794,54 @@
 
         if (layout) {
             bar.appendChild(layout.node);
+        }
+
+        bar.appendChild(tasksBarMore());
+
+        // "⋯" of the bar under 576 px: "Filter" (its box opens under "⋯")
+        // while the view reads filters, then the views, the shown one
+        // ticked.
+        function tasksBarMore() {
+            var more = menuButton(button('pg-icon-button ws-more sm:d-none', '', 'bi-three-dots', t('more')));
+
+            more.addEventListener('click', function (event) {
+                var box = more.getBoundingClientRect();
+                var opener = filter.slot.querySelector('.ws-bar-filter-button');
+                var items = [];
+
+                event.stopPropagation();
+
+                if (!filter.slot.hidden && opener) {
+                    items.push({ icon: 'bi-funnel', label: opener.getAttribute('aria-label') || t('bar_filter'), action: function () { filterUnder(opener, more); } });
+                    items.push('-');
+                }
+
+                items.push({ header: t('tasks_views') });
+                scopeList.forEach(function (scope) {
+                    items.push({ label: scope[1], checked: state.scope === scope[0], action: function () {
+                        views.set(scope[0]);
+                        pickScope(scope[0]);
+                    } });
+                });
+
+                ctxMenu(Math.max(8, box.right - 240), box.bottom + 4, items);
+            });
+
+            return more;
+        }
+
+        // The filter's box, opened by its button hidden on a phone, stands
+        // under "⋯" instead of the window's corner.
+        function filterUnder(opener, more) {
+            opener.click();
+
+            var box = document.querySelector('.ws-float.ws-bar-box');
+            var rect = more.getBoundingClientRect();
+
+            if (box) {
+                box.style.left = Math.max(8, Math.min(rect.right - box.offsetWidth, window.innerWidth - box.offsetWidth - 8)) + 'px';
+                box.style.top = (rect.bottom + 6) + 'px';
+            }
         }
 
         // "Add a task…" above the groups (workspace_my_tasks.js). It sits
@@ -31323,10 +31381,12 @@
         // One line (board S2 of plans/workspace-interface): channel, person
         // and the date range in the bar (behind "Filter" with the department
         // when the team has departments, and below 1100 px); "Notes too",
-        // the agents toggle and the search.
-        var bar = el('nav', 'pg-toolbar ws-bar');
-        var frame = el('div', 'ws-bar-frame');
-        var layout = el('div', 'row g-7');
+        // the agents toggle and the search. Under 576 px (.ws-bar-list):
+        // the search taking the free width, then "Filter" as a round icon
+        // button.
+        var bar = el('nav', 'pg-toolbar ws-bar ws-bar-list ws-bar-tl');
+        var frame = el('div', 'ws-bar-frame pg-round');
+        var layout = el('div', 'row g-7 pg-round');
         var mainCol = el('div', 'xl:col-9');
         var sideCol = el('div', 'xl:col-3 d-none xl:d-block');
         var hiddenBox = el('div');

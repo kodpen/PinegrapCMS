@@ -1,0 +1,103 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Source pins for the rounder look on My Tasks, the flow list and the
+ * Decision Timeline: their bars take .pg-round and the list bar's phone row,
+ * My Tasks' "⋯" holds "Filter" and the views, the flow list keeps one "new"
+ * and puts Quick setup in "⋯" on a phone, the timeline's "Filter" follows
+ * its search; every corner reads a token.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+// The text of one function of a script, up to the next function at the
+// same indent.
+function workspace_rounder_lists_body($file, $head, $indent = '    ')
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/' . $file);
+	$start = strpos($source, $indent . $head);
+
+	pg_assert_true($start !== false, $head . ' found');
+
+	$end = strpos($source, "\n" . $indent . 'function ', $start + 10);
+
+	return substr($source, $start, ($end === false ? strlen($source) : $end) - $start);
+}
+
+function test_workspace_rounder_lists_my_tasks_bar()
+{
+	$body = workspace_rounder_lists_body('js/workspace.js', 'function startTasks(root) {');
+
+	pg_assert_contains("var frame = el('div', 'ws-bar-frame pg-round');", $body);
+	pg_assert_contains("var list = el('div', 'card pg-round');", $body);
+	// The worded pill from 576 px, the round filled icon button under it.
+	pg_assert_contains("lookButton('pg-button pg-button-fill ws-bar-new-word d-none sm:d-inline-flex', t('new_task'), 'bi-plus-lg')", $body);
+	pg_assert_contains("button('pg-icon-button pg-icon-button-fill ws-bar-new sm:d-none', '', 'bi-plus-lg', t('new_task'))", $body);
+	// The views leave the filter's box: they are in "⋯".
+	pg_assert_contains('phone: [{ node: agents }],', $body);
+	pg_assert_contains("menuButton(button('pg-icon-button ws-more sm:d-none', '', 'bi-three-dots', t('more')))", $body);
+	// "Filter" only while the view reads filters (not in My time).
+	pg_assert_contains('if (!filter.slot.hidden && opener) {', $body);
+	pg_assert_contains("action: function () { filterUnder(opener, more); }", $body);
+	pg_assert_contains("var box = document.querySelector('.ws-float.ws-bar-box');", $body);
+}
+
+function test_workspace_rounder_lists_flow_list_bar()
+{
+	$new = workspace_rounder_lists_body('js/workspace_flow.js', 'function newFlowButton() {');
+
+	pg_assert_contains("K.lookButton(BAR_FILL + ' wsf-bar-new d-none sm:d-inline-flex', t('fl_new'), 'bi-plus-lg')", $new);
+	pg_assert_contains("K.button('pg-icon-button pg-icon-button-fill wsf-bar-new sm:d-none', '', 'bi-plus-lg', t('fl_new'))", $new);
+	pg_assert_contains('ui.bar.appendChild(quickMenu());', $new);
+
+	// An empty list: the bar has no New flow, the card's filled one is the
+	// screen's only one.
+	$none = workspace_rounder_lists_body('js/workspace_flow.js', 'function drawFlowsNone(shown) {');
+
+	pg_assert_contains("ui.bar.querySelectorAll('.wsf-bar-new').forEach(function (node) {\n                node.hidden = none;", $none);
+	pg_assert_contains("{ label: t('fl_new'), icon: 'bi-plus-lg', fill: true, onClick: newFlow }", $none);
+
+	// The rounder look only while the list is shown, not on an open flow.
+	$listing = workspace_rounder_lists_body('js/workspace_flow.js', 'function listing(on) {');
+
+	pg_assert_contains("ui.bar.classList.toggle('pg-round', on);", $listing);
+	pg_assert_contains("ui.flows.classList.toggle('pg-round', on);", $listing);
+}
+
+function test_workspace_rounder_lists_timeline_bar()
+{
+	$body = workspace_rounder_lists_body('js/workspace.js', 'function startTimeline(root) {');
+
+	pg_assert_contains("var frame = el('div', 'ws-bar-frame pg-round');", $body);
+	pg_assert_contains("var layout = el('div', 'row g-7 pg-round');", $body);
+}
+
+// The stylesheet's rules of the three screens: the phone row's order, and
+// corners only from the look's tokens.
+function test_workspace_rounder_lists_styles()
+{
+	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+
+	pg_assert_contains(".pg-round .ws-mt-add-field {\n  border-radius: var(--pg-radius-round);", $css);
+	pg_assert_contains(".ws-bar-tasks > .ws-bar-views,\n  .ws-bar-tasks > .ws-bar-filter {\n    display: none;", $css);
+	pg_assert_contains(".ws-bar-tasks > .ws-mt-layout {\n    order: 2;", $css);
+	pg_assert_contains(".ws-bar-tl > .ws-bar-filter {\n    order: 2;", $css);
+	pg_assert_contains("min-width: var(--pg-icon-button-touch);\n    height: var(--pg-icon-button-touch);", $css);
+	pg_assert_contains(".ws-tl-card {\n  --bs-card-border-radius: var(--pg-radius-card);", $css);
+	pg_assert_contains(".pg-round .wsf-flows-tools > .pg-seg-wrap {\n  border-radius: var(--pg-radius-card);", $css);
+
+	foreach (array('.pg-round .ws-mt-add-field {', '.pg-round .ws-bar-tl .ws-bar-filter-button {', '.pg-round .wsf-flows-tools > .pg-seg-wrap {') as $selector) {
+		$start = strpos($css, $selector);
+		$rule = substr($css, $start, strpos($css, '}', $start) - $start);
+
+		pg_assert_false((bool) preg_match('~border-radius:\s*\d~', $rule), $selector . ' reads a token');
+	}
+}
