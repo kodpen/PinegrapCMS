@@ -1,6 +1,6 @@
 ---
 name: workspace-channel-board-timeline-moving
-description: Moving a task on the Board tab's "Timeline" (BD14): a bar, an end or a diamond by pointer and keys, who may, through ws_task_move and ws_task_save
+description: Moving a task on the Board tab's "Timeline" (BD14), #13884: a bar, an end or a diamond by pointer and keys, who may, through ws_task_move and ws_task_save
 ---
 
 ## How is a bar moved, and by whom?

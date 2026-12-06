@@ -20,7 +20,7 @@ description: The Board tab's "Timeline" view (BD11): rows by column, bars, diamo
 - The scale is kept per browser in `ws-board-scale` ("Month" at first), the view in `ws-board-view` (`board`, `list`, `timeline`). The address still writes `view=board` for it: `tabAddress()` in workspace.js was not changed.
 - "‹" and "›" scroll one unit (7, 30 or 91 days), "Today" puts today's line at the grid's first third; the month name at the left edge stays in sight (`pinMonth()`). The empty part of the grid is dragged with the mouse to scroll.
 - A bar pointed at lifts; after 400 ms a card under it (above it near the foot) shows title, days, column chip, faces and "Starts before T-n ends".
-- A row's face does not shrink (`flex-shrink: 0`): beside a long title it was squeezed to a 6 px sliver until BD14.
+- A row's face does not shrink (`flex-shrink: 0`): beside a long title it was squeezed to a 6 px sliver until BD14 (#13884).
 - "No date": a fold row, closed at first, open in the empty view; 50 rows, then "Show more".
 
 ## What happens at phone width?
