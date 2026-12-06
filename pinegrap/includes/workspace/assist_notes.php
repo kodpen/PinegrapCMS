@@ -539,10 +539,7 @@ function ws_assist_notes_ask($job_id)
         return;
     }
 
-    $messages = array(
-        array('role' => 'system', 'content' => 'A person dismissed these changes you proposed. Write the one rule in one sentence that would have kept you from proposing them, so the next jobs follow it. Write it in ' . ws_ai_language_name() . '. Answer with the sentence alone, or NONE when there is no rule to learn.'),
-        array('role' => 'user', 'content' => pg_ai_data_block('dismissed proposals', implode("\n", $rows))),
-    );
+    $messages = ws_assist_notes_rule_messages($rows, ws_ai_language_name());
 
     $model = (strpos((string) $job['assistant'], 'model:') === 0) ? ws_model_agent_row(ws_model_agent_id_of((string) $job['assistant'])) : null;
 
@@ -565,6 +562,27 @@ function ws_assist_notes_ask($job_id)
     if ($rule !== '') {
         ws_assist_log((int) $job['id'], 'rule_offered', array('rule' => $rule));
     }
+}
+
+/**
+ * The call that asks for a rule: what to write, the shared rules, and the
+ * dismissed proposals as data. Pure.
+ *
+ * @param string[] $rows     a line each dismissed proposal
+ * @param string   $language the site's language
+ * @return array[] chat messages
+ */
+function ws_assist_notes_rule_messages($rows, $language)
+{
+    $lines = array_merge(array(
+        'A person dismissed these changes you proposed. Write the one rule in one sentence that would have kept you from proposing them, so the next jobs follow it.',
+        'Write it in ' . $language . '. Answer with the sentence alone, or NONE when there is no rule to learn.',
+    ), pg_ai_prompt_rules('writer'));
+
+    return array(
+        array('role' => 'system', 'content' => implode("\n", $lines)),
+        array('role' => 'user', 'content' => pg_ai_data_block('dismissed proposals', implode("\n", (array) $rows))),
+    );
 }
 
 /**

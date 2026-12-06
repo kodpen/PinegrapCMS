@@ -156,3 +156,13 @@ function test_workspace_flow_assist_notes_record_lines()
 	pg_assert_same('Working notes (2)', ws_assist_notes_read_title(array('title' => 'Working notes · Blog', 'tags' => WS_ASSIST_NOTES_TAG, 'text' => "- a\n- b")));
 	pg_assert_same('Brand voice', ws_assist_notes_read_title(array('title' => 'Brand voice', 'tags' => 'brand', 'text' => 'x')));
 }
+
+function test_workspace_flow_assist_notes_rule_messages()
+{
+	$messages = ws_assist_notes_rule_messages(array('- About us (page #3): {"meta":"x"}'), 'Turkish');
+
+	pg_assert_same('system', $messages[0]['role']);
+	pg_assert_contains('Write it in Turkish.', $messages[0]['content']);
+	pg_assert_contains(pg_ai_prompt_rules('writer')[0], $messages[0]['content'], 'the shared rules');
+	pg_assert_contains('About us (page #3)', $messages[1]['content']);
+}
