@@ -1,0 +1,15 @@
+---
+name: design-template-feature-requirements
+description: A template part whose `requires` its own `features` switch on opens with the template for a role 0 to 2 user (shop pages on a shop-off site)
+module: design_template_publish
+---
+
+## Do a template's shop pages open on a site whose shop is off?
+- Yes, for a user who may run the set-up (role 0 to 2): a part's `requires` counts as met when the site meets it, or the template's own `features` switch it on at Publish on an install that has the feature (`pg_design_template_requirement_met()`). 'ecommerce' is met by 'commerce' (`pg_design_template_requirement_feature()`).
+- Publish then switches the shop on with the shop pages in the design. Fixed #13488 (PR #13527): Market, Courses, Charity and Salon had switched the shop on with none of their 11 to 14 shop pages.
+- It holds where the template is opened or installed: `pg_design_template_prepare_from()` (pages, widgets), `pg_design_template_starter_kinds()` with `$user`, `pg_design_template_install()` (so `install_design_template.php` too), and the pages Publish may replace (`pg_design_template_opened_met()` in `design_template_replace.php`).
+- A role 3 user, or a template without the feature in `features`, still gets the template without those parts and no set-up. Previews, the widget gallery and the Templates gallery still read the site as it is (Store, Boutique and Bookshop stay hidden while the shop is off).
+- Architect (2026-12-06): option A, from the owner's words of 2026-12-04 (`decisions-made-product-154.md`).
+- `tests/design_template_features_test.php` pins it, with the four shipped shop templates opening every page.
+
+Related: docs/memory/designer/design-template-features.md, docs/memory/designer/design-templates-file-format.md, docs/memory/workflow/decisions-made-product-154.md

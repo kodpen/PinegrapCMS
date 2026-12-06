@@ -267,6 +267,22 @@ function pg_design_template_site_clashes($names)
 }
 
 /**
+ * The requirement test of the template opened by $user, for
+ * pg_design_template_page_names(): the pages Publish replaces are the ones
+ * the template opened with (pg_design_template_requirement_met()).
+ *
+ * @param array $tpl
+ * @param array $user
+ * @return callable function (string $requirement): bool
+ */
+function pg_design_template_opened_met($tpl, $user)
+{
+    return function ($requirement) use ($tpl, $user) {
+        return pg_design_template_requirement_met($tpl, $requirement, $user);
+    };
+}
+
+/**
  * What the sheet asks before Publish, with its words: nothing for a site
  * with neither a home page nor a page of the same name, or for a user who
  * may not set the site up.
@@ -284,7 +300,7 @@ function pg_design_template_replace_preview($tpl, $user, $tabs = null)
         return array('ask' => false);
     }
 
-    $clashes = pg_design_template_clashes_for_tabs(pg_design_template_site_clashes(pg_design_template_page_names($tpl)), $tabs);
+    $clashes = pg_design_template_clashes_for_tabs(pg_design_template_site_clashes(pg_design_template_page_names($tpl, pg_design_template_opened_met($tpl, $user))), $tabs);
 
     if (!pg_design_template_clash_asks($clashes)) {
         return array('ask' => false);
@@ -415,7 +431,7 @@ function pg_design_template_replace_run($tpl, $user, $tabs, $row_ids)
 
     require_once(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php');
     $refused = array();
-    $names = pg_design_template_page_names($tpl);
+    $names = pg_design_template_page_names($tpl, pg_design_template_opened_met($tpl, $user));
     // A page whose template tab the operator closed is replaced by nothing:
     // it stays on the site.
     $clashes = pg_design_template_clashes_for_tabs(pg_design_template_site_clashes($names), $tabs);

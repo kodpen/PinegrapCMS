@@ -253,6 +253,50 @@ function pg_design_template_publish_may($user)
 }
 
 /**
+ * The feature whose switch meets a template part's `requires`: 'ecommerce'
+ * (the shop pages) is met by 'commerce'. '' for a requirement no feature of
+ * pg_design_template_feature_names() meets. Pure.
+ *
+ * @param string $requirement
+ * @return string
+ */
+function pg_design_template_requirement_feature($requirement)
+{
+    $features = array('ecommerce' => 'commerce');
+
+    return (is_string($requirement) && isset($features[$requirement])) ? $features[$requirement] : '';
+}
+
+/**
+ * Whether a template part's `requires` is met for the template opened by
+ * $user: met on the site now, or met once Publish runs the template's own
+ * set-up - the template's `features` switch it on, this install has the
+ * feature and the user may run the set-up (pg_design_template_publish_may()).
+ * Opening and installing a template use it, so the pages Publish switches a
+ * feature on for are in the design. Pure when $met and $available are.
+ *
+ * @param array    $tpl a template (pg_design_template())
+ * @param string   $requirement a part's `requires`
+ * @param array    $user the user opening the template
+ * @param callable $met function (string $requirement): bool, the site now
+ * @param callable $available function (string $feature): bool, the install has it
+ * @return bool
+ */
+function pg_design_template_requirement_met($tpl, $requirement, $user, $met = '_pg_tpl_requirement_met', $available = 'pg_design_template_feature_available')
+{
+    if (call_user_func($met, $requirement)) {
+        return true;
+    }
+
+    $feature = pg_design_template_requirement_feature($requirement);
+
+    return $feature !== ''
+        && pg_design_template_publish_may($user)
+        && in_array($feature, pg_design_template_features($tpl), true)
+        && call_user_func($available, $feature);
+}
+
+/**
  * The set-ups Publish runs for a design opened from a template, in the
  * order the sheet lists them. Each: preview($tpl) => items, run($tpl, $user)
  * => items done, note => the line under the preview when it has items. An

@@ -5,7 +5,8 @@
  * Tests for a design template's `features` list
  * (includes/fn/design_template_publish.php): every shipped template names
  * only switches Publish knows, each name is a row of the Modules board, and
- * the reader keeps the known names once each in the template's order.
+ * the reader keeps the known names once each in the template's order, and a
+ * part the template's own `features` will switch on opens with the template.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -19,6 +20,7 @@ if (!defined('PG_TEST_RUNNER')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/design_template_publish.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/features_modules.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/design_template_replace.php');
 
 function test_design_template_features_shipped_templates_name_known_switches()
 {
@@ -88,4 +90,38 @@ function test_design_template_features_items()
 	pg_assert_same('features', $items[0]['setup'], 'its set-up');
 	pg_assert_same('maps', $items[0]['key'], 'its name');
 	pg_assert_same(pg_features_module_face('tickets')['name'], $items[1]['label'], 'the board\'s name');
+}
+
+function test_design_template_features_meet_a_requirement_publish_switches_on()
+{
+	$shop_off = function ($r) { return $r === '' || $r === null; };
+	$has = function ($name) { return true; };
+	$lacks = function ($name) { return false; };
+	$market = array('features' => array('commerce', 'forms'));
+	$admin = array('role' => 0);
+	$manager = array('role' => 2);
+	$user = array('role' => 3);
+
+	pg_assert_true(pg_design_template_requirement_met($market, '', $user, $shop_off, $lacks), 'no requirement is always met');
+	pg_assert_true(pg_design_template_requirement_met($market, 'ecommerce', $admin, $shop_off, $has), 'the template switches the shop on: its shop pages open');
+	pg_assert_true(pg_design_template_requirement_met($market, 'ecommerce', $manager, $shop_off, $has), 'a manager may run the set-up');
+	pg_assert_false(pg_design_template_requirement_met($market, 'ecommerce', $user, $shop_off, $has), 'a user runs no set-up: the shop pages stay out');
+	pg_assert_false(pg_design_template_requirement_met(array('features' => array('forms')), 'ecommerce', $admin, $shop_off, $has), 'a template without commerce leaves its shop pages out');
+	pg_assert_false(pg_design_template_requirement_met($market, 'ecommerce', $admin, $shop_off, $lacks), 'an install without the shop leaves them out');
+	pg_assert_false(pg_design_template_requirement_met($market, 'members', $admin, $shop_off, $has), 'a requirement no feature switches on stays unmet');
+	pg_assert_true(pg_design_template_requirement_met(array(), 'ecommerce', $user, function ($r) { return true; }, $lacks), 'met on the site, met for anyone');
+}
+
+function test_design_template_features_shipped_shop_templates_open_their_shop_pages()
+{
+	$shop_off = function ($r) { return $r === '' || $r === null; };
+	$has = function ($name) { return true; };
+	foreach (array('market', 'courses', 'charity', 'salon') as $id) {
+		$tpl = _pg_tpl_include(PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-' . $id . '.php');
+		$met = function ($r) use ($tpl, $shop_off, $has) {
+			return pg_design_template_requirement_met($tpl, $r, array('role' => 1), $shop_off, $has);
+		};
+		$all = pg_design_template_page_names($tpl, function () { return true; });
+		pg_assert_same(array_keys($all), array_keys(pg_design_template_page_names($tpl, $met)), $id . ': every page opens on a shop-off site');
+	}
 }
