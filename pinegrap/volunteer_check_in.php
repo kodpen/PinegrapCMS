@@ -5,9 +5,9 @@
  * A volunteer's check-in on the spot, built for a phone. A place's QR
  * poster opens it (?pr=<programme>&pl=<place>&c=<signed code>): it shows the
  * volunteer's shift there and one large button, "Check in" or, after a
- * check-in, "Check out", then the time. Without a poster in the address it
- * shows the scan button and the camera box (assets/js/volunteer_check_in.js)
- * that read the poster. The volunteer is known by the signed link opened in
+ * check-in, "Check out" from five minutes after it, then the time. Without a
+ * poster in the address it shows the scan button and the camera box
+ * (assets/js/volunteer_check_in.js) that read the poster. The volunteer is known by the signed link opened in
  * this browser (volunteer.php) or by their signed-in account; nobody else's
  * shifts are ever shown (includes/fn/volunteer_hours.php).
  *
@@ -131,6 +131,9 @@ if ($vc_pick === null) {
     } elseif ($vc_pick['step'] === 'check_out') {
         $vc_body .= '<p class="mb-3">' . h(lang(array('string' => 'Checked in at {var:1}.', 'vars' => array($vc_time($vc_pick['check_in']))))) . '</p>'
             . $vc_button('check_out', lang('Check out'));
+    } elseif ($vc_pick['step'] === 'checked_in') {
+        // Just checked in: no button yet, so a second tap cannot check out.
+        $vc_body .= '<p class="mb-0">' . h(lang(array('string' => 'Checked in at {var:1}.', 'vars' => array($vc_time($vc_pick['check_in']))))) . '</p>';
     } elseif ($vc_pick['step'] === 'early') {
         $vc_body .= '<p class="mb-0">' . h(lang(array('string' => 'You can check in from {var:1}.', 'vars' => array($vc_time(pg_volunteer_time_add($vc_pick['shift']['start'], -PG_VOLUNTEER_CHECK_IN_EARLY)))))) . '</p>';
     } else {
