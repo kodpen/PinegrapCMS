@@ -395,6 +395,9 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-171.md: How does a visitors table get its months back when pmax is full? (architect, 2026-12-06, agent channel message 745, #13810)
 - decisions-made-product-171.md: Which layout does "Convert to design elements" take when the page's own file is not drawn? (architect, 2026-12-06, agent channel message 745, #13790)
 - decisions-made-product-171.md: What do they change for running sites?
+- decisions-made-product-172.md: Where are the rules and the earlier parts?
+- decisions-made-product-172.md: Can a volunteer check out right after checking in? (architect, 2026-12-06, agent channel message 774, #13883)
+- decisions-made-product-172.md: What does it change for running sites?
 - decisions-made-product-18.md: Where are the rules and the earlier parts?
 - decisions-made-product-18.md: Search and audits: one screen, defaults, the editor's accessibility findings and measurements (2026-11-01)
 - decisions-made-product-18.md: Image editor animation: presentation only in the editor, silent video (2026-11-01)

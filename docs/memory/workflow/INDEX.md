@@ -467,7 +467,7 @@
 - bug-hunt-areas-visitor-push.md: Bug hunt of visitor push notifications (2026-12-05, #13752): sign-up, renewal, the sender, read limits, the panel screen; four fixes, what read clean, what is left
 - bug-hunt-areas-visitor-retention.md: The bug hunt of visitor row retention (2026-12-05): the retention boundary, the daily summary's day, the pruning run and the rows it keeps; three faults fixed, one left for a bug issue
 - bug-hunt-areas-visitor-statistics.md: The bug hunt of visitor statistics (2026-12-01): recording a visit, sessions and sources, the Visitors screens, their date ranges, totals and charts; the three faults fixed and what was read clean
-- bug-hunt-areas-volunteer-hours.md: Bug hunt of volunteer check-in and hours (2026-12-06, PR #13879): what it fixed in volunteer_hours.php, the issues it opened, what read clean
+- bug-hunt-areas-volunteer-hours.md: Bug hunt of volunteer check-in and hours (2026-12-06, PR #13879): what it fixed in volunteer_hours.php, the issues it opened, what read clean [decision: decisions-made-product-172.md]
 - bug-hunt-areas-volunteer-shifts.md: The bug hunt of volunteer shifts (VS1 to VS8, 2026-11-24): sign-up, waitlist, swaps, calls and reminders, organiser screens, erasure and export, the signed page; what it fixed and what read clean
 - bug-hunt-areas-volunteers.md: The second bug hunt of volunteer programmes, sign-up and shifts (2026-12-05, PR #13795): three faults fixed, two issues, what read clean [decision: decisions-made-product-170.md]
 - bug-hunt-areas-waf-rate-limits.md: The bug hunt in the WAF and rate limits (2026-12-01, PR #12691): the two faults fixed, what was read clean and what was seen and left
@@ -646,6 +646,7 @@
 - decisions-made-product-17.md: Decisions list, product part 17 (2026-11-01 midday on): WebP at a picture's own address; the new dashboard's four questions and its gauge; the Turkish district list and country place packs
 - decisions-made-product-170.md: Decisions made, product part 170 (2026-12-06): the architect on three bug issues: a search term's capital I, the coordinator's Pause of a volunteer, a waiting volunteer who fits later
 - decisions-made-product-171.md: Decisions made, product part 171 (2026-12-06): the architect on three bug issues: revisions of a page id used again, a visitors table with a full pmax, Convert on a layout not drawn
+- decisions-made-product-172.md: Decisions made, product part 172 (2026-12-06): a volunteer's check-out is not taken in the first 5 minutes after the check-in, on the scan page, the Hours tab and in the write
 - decisions-made-product-18.md: Decisions list, product part 18 (2026-11-01 afternoon on): search and audits; editor presentation and silent video; redacted Workspace replace; a thank-you page behind the registration gate
 - decisions-made-product-19.md: Decisions list, product part 19 (2026-11-02 on): the owner answers of the 2026-11 feature plans (booking, importers, forms, mail complaints, Fediverse, stock, EU VAT, TLS settings)
 - decisions-made-product-2.md: Decisions list, product part 2 (2026-10-29 on): guest account and receipt of a webhook-completed order; PayTR instalments; layout editor of a page not on a visual design; carrier drivers
