@@ -400,6 +400,12 @@ if (!$_POST) {
 
         // If an existing campaign profile has this name, then update campaign profile.
         if ($existing_profile) {
+            // The cell the export blanks for the other format keeps what is
+            // stored: an HTML profile's body, a plain text profile's page.
+            foreach (pg_email_campaign_profile_import_blanked_cells((string) $values['format'], $write) as $column_name) {
+                unset($write[$column_name]);
+            }
+
             $id = $existing_profile['id'];
             $sql_columns = '';
 

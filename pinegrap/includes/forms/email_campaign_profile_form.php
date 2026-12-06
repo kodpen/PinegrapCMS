@@ -483,6 +483,28 @@ function pg_email_campaign_profile_text_problems($values)
 }
 
 /**
+ * The cells of an import row left out of the write because the profiles
+ * export blanks them for the other format: an HTML profile's body and a
+ * plain text profile's page. Written as they are, an unchanged export read
+ * back wiped the stored body, so a profile turned back to plain text had no
+ * text. A filled cell is written.
+ *
+ * @param string $format  The profile's format once the row is written
+ * @param array  $write   Column name => the row's cell
+ * @return array  The column names to leave out
+ */
+function pg_email_campaign_profile_import_blanked_cells($format, $write)
+{
+    $column = ($format === 'html') ? 'body' : (($format === 'plain_text') ? 'page_id' : '');
+
+    if (($column === '') || !isset($write[$column]) || (trim((string) $write[$column]) !== '')) {
+        return array();
+    }
+
+    return array($column);
+}
+
+/**
  * The access problem with a profile's trigger item and body page, checked
  * as the form checks them: the calendar event, the custom form (edit
  * access), the followed profile (a basic user's own only) and the HTML
