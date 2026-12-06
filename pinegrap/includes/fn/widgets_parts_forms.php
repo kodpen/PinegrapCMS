@@ -79,6 +79,14 @@ function pg_sw_form_post(&$node, $action, $hidden, $more = array())
         'props' => array('contentType' => 'custom_html', 'html' => $hidden), 'children' => array()));
 }
 
+// The hidden send_to field: the page to come back to after sending. It is
+// the visitor's address, so its carets are written as &#94; and it cannot
+// form a ^^token^^ that a row's fill or the sweep would replace or cut out.
+function pg_sw_form_send_to_field($send_to)
+{
+    return '<input type="hidden" name="send_to" value="' . str_replace('^', '&#94;', h((string)$send_to)) . '">';
+}
+
 // Gives each label among $node's children that names no control the id of
 // the control beside it bound to one of $values (_bindings.value), and a
 // help line (.form-text) beside it the id the control's aria-describedby
@@ -186,7 +194,7 @@ function pg_sw_order_cancel_wire(&$node, $ctx)
         }
         pg_sw_form_post($node, $ctx['action'],
             (string)$ctx['token'] . '<input type="hidden" name="order_id" value="' . $oid . '">'
-            . '<input type="hidden" name="send_to" value="' . h((string)$ctx['send_to']) . '">',
+            . pg_sw_form_send_to_field($ctx['send_to']),
             array('data-pg-confirm-msg' => (string)lang('Are you sure you want to cancel this order? This cannot be undone.'),
                   'onsubmit' => 'return window.confirm(this.dataset.pgConfirmMsg);'));
     } elseif ($sem && $tag === 'textarea' && isset($b['value']) && $b['value'] === 'cancel_reason') {
@@ -356,7 +364,7 @@ function pg_sw_order_return_form_wire(&$node, $ctx)
             (string)$ctx['token'] . '<input type="hidden" name="action" value="request">'
             . '<input type="hidden" name="order_id" value="' . (int)$ctx['order_id'] . '">'
             . '<input type="hidden" name="ship_to_id" value="^^__return_delivery_id^^">'
-            . '<input type="hidden" name="send_to" value="' . h((string)$ctx['send_to']) . '">');
+            . pg_sw_form_send_to_field($ctx['send_to']));
     } elseif ($sem && $tag === 'form' && isset($b['action']) && ($b['action'] === 'order_return_shipped_form' || $b['action'] === 'order_return_withdraw_form')) {
         // A return's move, in an order.returns row.
         $move = ($b['action'] === 'order_return_shipped_form') ? 'shipped' : 'withdraw';
@@ -366,7 +374,7 @@ function pg_sw_order_return_form_wire(&$node, $ctx)
             (string)$ctx['token'] . '<input type="hidden" name="action" value="' . $move . '">'
             . '<input type="hidden" name="order_id" value="' . (int)$ctx['order_id'] . '">'
             . '<input type="hidden" name="return_id" value="^^__return_id^^">'
-            . '<input type="hidden" name="send_to" value="' . h((string)$ctx['send_to']) . '">');
+            . pg_sw_form_send_to_field($ctx['send_to']));
     } elseif ($sem && $tag === 'input' && $value === 'return_tracking') {
         pg_sw_form_set_attrs($node, array_fill_keys(array('type', 'name', 'maxlength', 'autocomplete', 'id'), 1),
             array('type' => 'text', 'name' => 'tracking_number', 'maxlength' => '100', 'autocomplete' => 'off'));
