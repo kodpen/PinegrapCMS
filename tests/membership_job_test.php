@@ -1,0 +1,57 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for membership_job.php. A member is marked as warned
+ * (contacts.warning_expiration_date) so the expiration warning goes out once
+ * for each expiration date; the mark must follow a warning that left, or a
+ * mail server that was down for the night stops the warning for good. A mail
+ * that can never leave (a malformed address) is marked too, so it is not
+ * tried and logged again every day.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+function _membership_job_source()
+{
+	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/membership_job.php');
+}
+
+function test_membership_warning_marked_only_after_the_mail_left()
+{
+	$source = _membership_job_source();
+
+	$send = strpos($source, '$sent = email(array(');
+	$check = strpos($source, 'if (!$sent && !pg_mail_last_error_permanent()) {');
+	$mark = strpos($source, 'UPDATE contacts SET warning_expiration_date = ?');
+
+	pg_assert_true($send !== false, 'the result of email() is kept');
+	pg_assert_true(($check !== false) && ($send < $check), 'a failed mail is checked after the send');
+	pg_assert_true(($mark !== false) && ($check < $mark), 'the member is marked as warned after the check');
+
+	$skip = substr($source, $check, $mark - $check);
+	pg_assert_true(strpos($skip, 'continue;') !== false, 'a mail that may still leave is tried again on the next run');
+}
+
+function test_membership_warning_failure_notice_only_when_final()
+{
+	$source = _membership_job_source();
+
+	// A failure that the next run retries sends the site no notice each day.
+	pg_assert_true(strpos($source, "'notify_sender' => 'permanent'") !== false, 'the sender hears only of a mail that can never leave');
+}
+
+function test_membership_warning_log_counts_mails_sent()
+{
+	$source = _membership_job_source();
+
+	pg_assert_true(strpos($source, "'vars' => array(\$sent_count)") !== false, 'the activity log counts the warnings sent');
+	pg_assert_true(strpos($source, 'if ($sent_count > 0) {') !== false, 'nothing is logged when no warning left');
+}
