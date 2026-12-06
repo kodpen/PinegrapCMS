@@ -394,17 +394,6 @@ $stars = function () use ($el, $icon, $span) {
     ));
 };
 
-// A numbered step of a short how-to.
-$step = function ($n, $title, $text) use ($el, $heading, $para, $span) {
-    return $el('li', 'd-flex gap-3 mb-4', lang('Step'), array(
-        $span((string)$n, 'badge rounded-pill text-bg-primary fs-6 align-self-start', lang('Step Number')),
-        $el('div', '', lang('Text'), array(
-            $heading('h3', $title, 'h6 fw-bold mb-1'),
-            $para($text, 'text-body-secondary mb-0'),
-        )),
-    ));
-};
-
 // A check list: a tick and the words on each line.
 $check_list = function ($items, $class = 'list-unstyled mb-0') use ($el, $icon, $span) {
     $children = array();
@@ -1198,39 +1187,58 @@ $showroom_panel = function ($key, $tag = 'h2') use ($el, $heading, $para, $link,
 };
 
 // Stock Finder: the way into the stock by condition, by body style (a row
-// of large icons between two hairlines) and by make. The header fades and
-// the body styles rise on view.
-$stock_finder = function () use ($el, $heading, $para, $link, $icon, $container, $fx, $searchable, $query, $makes, $bodies) {
+// of large icons between two hairlines) and by make. The home places it
+// as it is; a stock list page ($opts['page'] = its key) places it as its
+// own head: the title is the page's h1, the body styles and makes filter
+// that page, its own condition button is the filled one and everything
+// comes in on load. The header fades and the body styles rise.
+$stock_finder = function ($opts = array()) use ($el, $heading, $para, $link, $icon, $container, $fx, $searchable, $query, $makes, $bodies) {
+    $opts = array_merge(array(
+        'page'    => '',
+        'kicker'  => lang('The stock'),
+        'title'   => lang('Find yours in the stock'),
+        'lead'    => lang('Every car we have, new and used, with its photos, its history and its price.'),
+        'search'  => array('stock', lang('new cars, used cars, body style, make, filter')),
+    ), $opts);
+    $list = $opts['page'] !== '' ? $opts['page'] : 'vehicles';
+    $own = $opts['page'] !== '';
+    $trigger = $own ? 'load' : 'view';
     $shapes = array();
     foreach ($bodies as $b) {
         $shapes[] = $el('li', '', $b['title'], array(
             $el('a', 'pg-dl-shape', $b['title'], array(
                 $icon($b['icon']),
                 $heading('span', $b['title'], 'fw-medium'),
-            ), array('href' => '{{page:vehicles}}?' . $query(array('body' => $b['title'])))),
+            ), array('href' => '{{page:' . $list . '}}?' . $query(array('body' => $b['title'])))),
         ));
     }
     $make_links = array($heading('span', lang('Makes'), 'small text-body-secondary'));
     foreach ($makes as $m) {
-        $make_links[] = $link($m['title'], '{{page:vehicles}}?' . $query(array('make' => $m['title'])), 'link-body-emphasis fw-medium');
+        $make_links[] = $link($m['title'], '{{page:' . $list . '}}?' . $query(array('make' => $m['title'])), 'link-body-emphasis fw-medium');
     }
-    return $el('section', 'py-5 my-lg-4', lang('Stock Finder'), array(
+    // New, used and all cars: the page the finder stands on is the filled
+    // button (on the home, New Cars).
+    $current = $own ? $opts['page'] : 'new_cars';
+    $buttons = array();
+    foreach (array('new_cars' => lang('New Cars'), 'used_cars' => lang('Used Cars'), 'vehicles' => lang('All Cars')) as $key => $text) {
+        if ($key === $current) $class = 'btn btn-primary rounded-pill px-4';
+        elseif ($key === 'vehicles' && !$own) $class = 'btn btn-link link-body-emphasis';
+        else $class = 'btn btn-outline-secondary rounded-pill px-4';
+        $buttons[] = $link($text, '{{page:' . $key . '}}', $class);
+    }
+    return $el('section', $own ? 'pt-5 pb-4' : 'py-5 my-lg-4', lang('Stock Finder'), array(
         $container(array(
             $fx($el('div', 'text-center col-lg-8 mx-auto mb-5', lang('Section Header'), array(
-                $para(lang('The stock'), 'pg-dl-kicker small text-uppercase fw-semibold text-primary mb-2'),
-                $heading('h2', lang('Find yours in the stock'), 'pg-dl-type display-5 mb-3'),
-                $para(lang('Every car we have, new and used, with its photos, its history and its price.'), 'lead text-body-secondary mb-4'),
-                $el('div', 'd-flex flex-wrap justify-content-center gap-2', lang('Condition'), array(
-                    $link(lang('New Cars'), '{{page:new_cars}}', 'btn btn-primary rounded-pill px-4'),
-                    $link(lang('Used Cars'), '{{page:used_cars}}', 'btn btn-outline-secondary rounded-pill px-4'),
-                    $link(lang('All Cars'), '{{page:vehicles}}', 'btn btn-link link-body-emphasis'),
-                )),
-            )), array('effect' => 'fade', 'trigger' => 'view', 'duration' => 700)),
+                $para($opts['kicker'], 'pg-dl-kicker small text-uppercase fw-semibold text-primary mb-2'),
+                $heading($own ? 'h1' : 'h2', $opts['title'], 'pg-dl-type display-5 mb-3'),
+                $para($opts['lead'], 'lead text-body-secondary mb-4'),
+                $el('div', 'd-flex flex-wrap justify-content-center gap-2', lang('Condition'), $buttons),
+            )), array('effect' => 'fade', 'trigger' => $trigger, 'duration' => 700)),
             $fx($el('ul', 'pg-dl-shapes', lang('Body Styles'), $shapes),
-                array('effect' => 'slide-up', 'trigger' => 'view', 'stagger' => 80)),
+                array('effect' => 'slide-up', 'trigger' => $trigger, 'stagger' => 80)),
             $el('div', 'd-flex flex-wrap justify-content-center align-items-center gap-3 gap-md-4 mt-4', lang('Makes'), $make_links),
         )),
-    ), $searchable('stock', lang('new cars, used cars, body style, make, filter')));
+    ), $searchable($opts['search'][0], $opts['search'][1]));
 };
 
 // Three Ways In: test drive, trade-in and finance as tall picture tiles
