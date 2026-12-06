@@ -112,7 +112,43 @@ $lang_switcher = function ($class = '', $variant = 'secondary') {
     ), 'children' => array());
 };
 
-// A sample photo with a fixed seed, so the same picture comes back on every
+// ── Motion ──────────────────────────────────────────────────────────────
+// An interaction on a node (props._fx), played by the platform script,
+// which keeps the node still under reduced motion; the operator changes or
+// removes it in the Interactions section. $rise brings a row's children in
+// one after another as the page scrolls; $fade_in is the way a section's
+// heading comes in; $count counts a figure up once it is seen.
+$fx = function ($node, $effect) {
+    $node['props']['_fx'] = $effect;
+    return $node;
+};
+$rise = function ($node, $stagger = 120) use ($fx) {
+    return $fx($node, array('effect' => 'slide-up', 'trigger' => 'view', 'stagger' => $stagger));
+};
+$fade_in = array('effect' => 'fade', 'trigger' => 'view', 'duration' => 700);
+$count = array('effect' => 'count', 'duration' => 1600);
+
+// Portfolio blocks (assets/js/style_designer_blocks_portfolio.js): a
+// screenshot in a browser window, the bar's three dots and the address as
+// decoration (aria-hidden), the picture at 16:9. On a record page
+// ($record) the picture and the address are bound to the record's fields
+// and the window leaves when the record has no picture (pg-hide-if-empty,
+// judged by the frame).
+$browser = function ($src, $address, $alt, $record = array()) use ($el, $span, $image, $attr) {
+    $img = array('width' => '1280', 'height' => '720');
+    if ($record) $img['_bindings'] = array('src' => $record['src'], 'alt' => $record['alt']);
+    return $el('div', 'pg-portfolio-browser' . ($record ? ' pg-hide-if-empty' : ''), lang('Browser Window'), array(
+        $el('div', 'pg-portfolio-bar', lang('Browser Bar'), array(
+            $el('span', 'pg-portfolio-dot', lang('Dot')),
+            $el('span', 'pg-portfolio-dot', lang('Dot')),
+            $el('span', 'pg-portfolio-dot', lang('Dot')),
+            $span($address, 'pg-portfolio-url', lang('Address'), $record ? array('_bindings' => array('text' => $record['address'])) : array()),
+        ), array('_attrs' => array($attr('aria-hidden', 'true')))),
+        $el($record ? 'span' : 'div', ($record ? 'pg-field-value d-block ' : '') . 'ratio ratio-16x9 bg-body-tertiary', lang('Picture Frame'), array(
+            $image($src, $alt, 'object-fit-cover', $img),
+        )),
+    ));
+};
 
 // A sample picture with a fixed seed, so the same picture comes back on
 // every opening until the designer puts their own work in its place.
