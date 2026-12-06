@@ -497,3 +497,68 @@ function test_reseal_long_old_key_does_not_stop_the_run()
 
 	pg_assert_same('token-1', decode_ssl_keys($parts[0], $parts[1], 'new-key'));
 }
+
+// A row changed between the run's read and its write: the UPDATE matches no
+// row. The value now in the column may have been sealed with the old key by
+// a request that started before the new key was written (a token refresh),
+// so it is read again and sealed again, never counted done unwritten.
+function test_reseal_row_changed_after_read_is_sealed_again()
+{
+	$entry = array('area' => 't', 'table' => 't', 'column' => 'secret', 'key' => 'id', 'kind' => 'iv', 'where' => "secret <> ''");
+	list($cipher, $iv) = encrypt_string_with_iv('token-1', 'old-key');
+	list($cipher2, $iv2) = encrypt_string_with_iv('token-2', 'old-key');
+	$writes = array();
+
+	$write = function ($entry, $row, $result) use (&$writes) {
+		$writes[] = array($row['reseal_value'], $result['value']);
+
+		return (count($writes) === 1) ? 0 : 1;
+	};
+	$reread = function ($entry, $row) use ($cipher2, $iv2) {
+		return array('reseal_key' => $row['reseal_key'], 'reseal_value' => $cipher2 . ':' . $iv2);
+	};
+
+	$counts = pg_reseal_row($entry, array('reseal_key' => '7', 'reseal_value' => $cipher . ':' . $iv), 'old-key', 'new-key', $write, $reread);
+
+	pg_assert_same(array('done' => 1), $counts);
+	pg_assert_same(2, count($writes));
+	pg_assert_same($cipher2 . ':' . $iv2, $writes[1][0], 'the second write is guarded by the value read again');
+	$parts = explode(':', $writes[1][1], 2);
+	pg_assert_same('token-2', decode_ssl_keys($parts[0], $parts[1], 'new-key'));
+}
+
+// A row the other request sealed with the new key already is left alone;
+// a row deleted meanwhile counts as nothing; a write that fails, or a row
+// that keeps changing, counts as failed.
+function test_reseal_row_write_outcomes()
+{
+	$entry = array('area' => 't', 'table' => 't', 'column' => 'secret', 'key' => 'id', 'kind' => 'iv', 'where' => "secret <> ''");
+	list($cipher, $iv) = encrypt_string_with_iv('token-1', 'old-key');
+	list($cipher_new, $iv_new) = encrypt_string_with_iv('token-3', 'new-key');
+	$row = array('reseal_key' => '7', 'reseal_value' => $cipher . ':' . $iv);
+
+	$zero = function () {
+		return 0;
+	};
+	$sealed_new = function ($entry, $row) use ($cipher_new, $iv_new) {
+		return array('reseal_key' => $row['reseal_key'], 'reseal_value' => $cipher_new . ':' . $iv_new);
+	};
+	$gone = function () {
+		return null;
+	};
+	$same = function ($entry, $row) {
+		return $row;
+	};
+	$failed = function () {
+		return false;
+	};
+	$unused = function () {
+		throw new Exception('not read again');
+	};
+
+	pg_assert_same(array('skipped' => 1), pg_reseal_row($entry, $row, 'old-key', 'new-key', $zero, $sealed_new));
+	pg_assert_same(array(), pg_reseal_row($entry, $row, 'old-key', 'new-key', $zero, $gone));
+	pg_assert_same(array('failed' => 1), pg_reseal_row($entry, $row, 'old-key', 'new-key', $zero, $same));
+	pg_assert_same(array('failed' => 1), pg_reseal_row($entry, $row, 'old-key', 'new-key', $failed, $unused));
+	pg_assert_same(array('skipped' => 1), pg_reseal_row($entry, array('reseal_key' => '7', 'reseal_value' => $cipher_new . ':' . $iv_new), 'old-key', 'new-key', $failed, $unused));
+}
