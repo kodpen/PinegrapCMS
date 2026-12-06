@@ -1,6 +1,6 @@
 ---
 name: workspace-api-catch-up-rest
-description: Plan workspace-api-catch-up, the chain GO1 to GO7: mail conversation fields and reminders, a channel table's card, office files as cells and paragraphs, canvas groups and .pptx, small reads
+description: Plan workspace-api-catch-up, the chain GO1 to GO11: mail fields and reminders, a table's card, office files as cells, canvas groups, .pptx and animation, small reads
 ---
 
 ## GO1: mail conversations (`api_mail.php`)
@@ -23,6 +23,15 @@ description: Plan workspace-api-catch-up, the chain GO1 to GO7: mail conversatio
 
 ## GO7: notes
 - "Copy to my notes"; a note sent or downloaded as Word; the "posters may edit" switch.
+
+## GO8: more of mail
+- A reply sent later with its time, read and cancelled; a sender blocked and the block list read; the person's own signature read and set (the person's own).
+
+## GO9: the canvas, files and ready content
+- A design file (`.pptx`) opened as a canvas; the icon op takes Tabler names beside Bootstrap Icons; the site's colours and text styles are read; a stock photo placed from Unsplash or Openverse where the site is connected, with its credit line.
+
+## GO10 and GO11: canvas animation
+- GO10: keys on a layer and a group's motion as ops, and in the read. GO11: "Follow", "Attach to" and "Detach sound". Each op in the route, `canvas_ai.php` and the read.
 
 ## What was found covered?
 - Channel notes, share links, general memory, person status, quiet hours, highlights on a message, link previews, file groups, polls, the Activity tab, canvas data layers, / commands, my calendar, data grid cells: routes exist, checked in the code.

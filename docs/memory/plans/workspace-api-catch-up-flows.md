@@ -1,6 +1,6 @@
 ---
 name: workspace-api-catch-up-flows
-description: Plan workspace-api-catch-up, the Flows chain GF1 to GF7: catalogue shapes, choice lists, an assistant job read, last and next run, events, draft layout and patch, saved templates
+description: Plan workspace-api-catch-up, the Flows chain GF1 to GF8: catalogue shapes, choice lists, an assistant job read, last and next run, events, draft patch, saved templates, the web address
 ---
 
 ## What is already there?
@@ -30,5 +30,7 @@ description: Plan workspace-api-catch-up, the Flows chain GF1 to GF7: catalogue 
 ## GF7: templates and the person's actions
 - A draft saved as a site template, renamed, binned.
 - `'mcp' => false`, the person's session only, as publish and start are: "Run now" of a timed flow; a job stopped, its question answered, an applied change undone.
+## GF8: the web start address
+- A `web` start's address is read and renewed (`flow_web_start.php`) by the flow's owner from the team devices session only, `'mcp' => false`: the address starts runs in the owner's name, so no key and no connection reads it.
 
 Related: docs/memory/plans/workspace-api-catch-up.md, docs/memory/api/api-mcp-no-tool-routes.md
