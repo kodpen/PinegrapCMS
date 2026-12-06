@@ -801,12 +801,12 @@ if (!$_POST) {
                                         </div>
                                         <div class="col-12 pg-field-span-3 my-3">
                                             <label for="maximum_number_of_results" class="form-label">' . lang('Maximum Number of Results') . '</label>
-                                            <input value="' . $maximum_number_of_results . '" type="text" name="maximum_number_of_results" id="maximum_number_of_results" class="form-control" size="7" maxlength="10" inputmode="numeric" data-inputmask-alias="integer"  style="text-align: right;" />
+                                            <input value="' . $maximum_number_of_results . '" type="text" name="maximum_number_of_results" id="maximum_number_of_results" class="form-control" size="7" maxlength="10" inputmode="numeric" data-inputmask-alias="integer" data-inputmask-allowminus="false" style="text-align: right;" />
                                             <div class="form-text">' . lang('leave blank for no limit') . '</div>
                                         </div>
                                         <div class="col-12 pg-field-span-3 my-3">
                                             <label for="maximum_number_of_results_per_page" class="form-label">' . lang('Maximum Number of Results Per Page') . '</label>
-                                            <input value="' . $maximum_number_of_results_per_page . '" type="text" name="maximum_number_of_results_per_page" id="maximum_number_of_results_per_page" class="form-control" size="7" maxlength="10" inputmode="numeric" data-inputmask-alias="integer"  style="text-align: right;" />
+                                            <input value="' . $maximum_number_of_results_per_page . '" type="text" name="maximum_number_of_results_per_page" id="maximum_number_of_results_per_page" class="form-control" size="7" maxlength="10" inputmode="numeric" data-inputmask-alias="integer" data-inputmask-allowminus="false" style="text-align: right;" />
                                             <div class="form-text">' . lang('leave blank for no limit') . '</div>
                                         </div>
                                         <div class="col-12 my-3">
@@ -1043,6 +1043,14 @@ if (!$_POST) {
         }
     }
 
+    // The two result limits are whole numbers from 0, empty for no limit.
+    $maximum_number_of_results = pg_form_list_view_result_limit($_POST['maximum_number_of_results'] ?? '');
+    $maximum_number_of_results_per_page = pg_form_list_view_result_limit($_POST['maximum_number_of_results_per_page'] ?? '');
+
+    if (($maximum_number_of_results === null) || ($maximum_number_of_results_per_page === null)) {
+        $field_error = lang('The maximum number of results must be a whole number of 0 or more.');
+    }
+
     if ($field_error != '') {
         $form = new liveform('edit_form_list_view');
         $form->mark_error('', $field_error);
@@ -1102,8 +1110,8 @@ if (!$_POST) {
             order_by_3_standard_field = '" . e($order_by_3_standard_field) . "',
             order_by_3_form_field_id = '" . e($order_by_3_form_field_id) . "',
             order_by_3_type = '" . e($_POST['order_by_3_type'] ?? '') . "',
-            maximum_number_of_results = '" . e($_POST['maximum_number_of_results'] ?? '') . "',
-            maximum_number_of_results_per_page = '" . e($_POST['maximum_number_of_results_per_page'] ?? '') . "',
+            maximum_number_of_results = '" . e($maximum_number_of_results) . "',
+            maximum_number_of_results_per_page = '" . e($maximum_number_of_results_per_page) . "',
             search = '" . e($_POST['search'] ?? '') . "',
             search_label = '" . e($_POST['search_label'] ?? '') . "',
             search_advanced = '" . e($_POST['search_advanced'] ?? '') . "',

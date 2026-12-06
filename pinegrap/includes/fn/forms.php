@@ -4196,6 +4196,29 @@ function pg_form_list_view_field_allowed($value, array $standard_fields, array $
     return false;
 }
 
+// A result limit of a form list view (Maximum Number of Results, Maximum
+// Number of Results Per Page): a whole number up to the unsigned INT column's
+// top, 0 for empty (no limit), null for any other text. The column clipped
+// "-5" to 0, no limit, and rounded "12.5" without a word. Pure.
+function pg_form_list_view_result_limit($value)
+{
+    if (!is_string($value) && !is_int($value)) {
+        return null;
+    }
+
+    $value = trim((string) $value);
+
+    if ($value === '') {
+        return 0;
+    }
+
+    if (!ctype_digit($value) || (strlen(ltrim($value, '0')) > 10) || ((float) $value > 4294967295)) {
+        return null;
+    }
+
+    return (int) $value;
+}
+
 // The browse field a form list view expands by default: the posted field id
 // when it is one of the view's ticked browse fields, else 0 (none). The list
 // expands only a browse field, so an unticked one showed the browse pick
