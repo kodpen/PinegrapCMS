@@ -19,7 +19,8 @@ module: list_table_edit
 - The name: `pg_page_form_clean_name()`, `check_name_availability()`, SEO stale, and for staff the old address redirects (`pg_short_link_page_renamed()`, the page screen's box on by default). What became of the old address comes back as `notice`, which `pg_list_table_edit.js` shows as a toast.
 - Form name is unique among `custom_form_pages`; both form fields stamp the page.
 - The edit URL carries the view (`view_pages.php?filter=…`) so the answer re-reads the row in the same view (`pg_list_table_record_row()`); a page that left the view gets its cell from the stored value.
-- Page type (`pg_page_quick_type_write()`): options are `select_page_type()`'s; the cell is a field only when the user may set the present type. A custom form with submissions keeps its type; the old type's row, form list links and search keywords go; the new type starts as a new page (`pg_page_quick_type_properties()`); site map off for a type it does not list. The notice sends a new form to the form designer.
+- Page type (`pg_page_quick_type_write()`): options are `select_page_type()`'s; the cell is a field only when the user may set the present type. A custom form with submissions keeps its type; the old type's search keywords go; the new type starts as a new page (`pg_page_quick_type_properties()`); site map off for a type it does not list. The notice sends a new form to the form designer.
+- The old type's rows go through `pg_page_type_change_drop()`, as on Edit Page: its options row, calendar links, form list view filters, browse fields and directory links (#13890).
 
 ## May the Folder cell move a draft?
 - No, a draft leaves the Drafts folder only by Publish (`designer/page-drafts.md`): `pg_page_quick_decide()` refuses `folder` when `$page['is_draft']` (set by `pg_page_quick_update()`), before any write, log or audit. Before #13411 the cell took the draft live past its holds.
