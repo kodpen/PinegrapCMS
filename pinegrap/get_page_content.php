@@ -1197,7 +1197,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
 
         $software_environment = '';
 
-        if (defined('ENVIRONMENT') and ENVIRONMENT == 'development') {
+        if (pg_development_mode()) {
             $software_environment = 'var software_environment = "development";';
         }
 

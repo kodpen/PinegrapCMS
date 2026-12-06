@@ -2260,7 +2260,7 @@ function get_system_status_checks()
     };
 
     // 🔍 File integrity check
-    if (defined('ENVIRONMENT') && ENVIRONMENT === 'development') {
+    if (pg_development_mode()) {
         $output .= $makeIcon(
             'bi-file-earmark-minus-fill',
             'fg-secondary',

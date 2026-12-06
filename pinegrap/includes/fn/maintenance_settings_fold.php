@@ -25,7 +25,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  */
 function pg_maintenance_fold_order()
 {
-    return array('channel', 'maintenance', 'cron', 'backup', 'storage', 'tools', 'problem-report', 'alerts', 'sales-watch', 'chat-notify');
+    return array('channel', 'maintenance', 'development', 'cron', 'backup', 'storage', 'tools', 'problem-report', 'alerts', 'sales-watch', 'chat-notify');
 }
 
 /**
@@ -41,6 +41,8 @@ function pg_maintenance_fold_face($key)
             return array('name' => lang('Update channel'), 'icon' => 'bi-arrow-repeat', 'tone' => 'pg-tone-blue');
         case 'maintenance':
             return array('name' => lang('Maintenance mode'), 'icon' => 'bi-cone-striped', 'tone' => 'pg-tone-amber');
+        case 'development':
+            return array('name' => lang('Development mode'), 'icon' => 'bi-code-slash', 'tone' => 'pg-tone-violet');
         case 'cron':
             return array('name' => lang('Scheduled jobs'), 'icon' => 'bi-clock-history', 'tone' => 'pg-tone-violet');
         case 'backup':
@@ -136,6 +138,27 @@ function pg_maintenance_fold_mode($ready, $on, $until, $now)
 
     return array(
         'line'      => ($until > 0) ? lang(array('string' => 'On until {var:1}', 'vars' => pg_maintenance_fold_time($until, $now))) : lang('On'),
+        'pill'      => array(lang('On'), 'pg-tone-amber'),
+        'attention' => false,
+    );
+}
+
+/**
+ * The Development mode row: Off, On with an amber pill, or "On, set in
+ * config.php" with the pill when config.php's ENVIRONMENT switches it on.
+ *
+ * @param bool $on     the switch
+ * @param bool $config config.php says development
+ * @return array line, pill, attention
+ */
+function pg_maintenance_fold_development($on, $config)
+{
+    if (!$on && !$config) {
+        return array('line' => lang('Off'), 'pill' => null, 'attention' => false);
+    }
+
+    return array(
+        'line'      => $config ? lang('On, set in config.php') : lang('On'),
         'pill'      => array(lang('On'), 'pg-tone-amber'),
         'attention' => false,
     );

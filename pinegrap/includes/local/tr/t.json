@@ -4597,6 +4597,7 @@
     "The file holds no text to make sections from.": "Dosyada bölüm oluşturulacak metin yok.",
     "The file holds the first {var:1} records only. Record this run and export again with \"Only records not yet exported in this format\", or choose a shorter date range, to get the rest.": "Dosyada yalnızca ilk {var:1} kayıt var. Kalanları almak için bu çalıştırmayı kaydedip \"Yalnız bu biçimde henüz dışa aktarılmamış kayıtlar\" ile yeniden dışa aktarın ya da daha kısa bir tarih aralığı seçin.",
     "The file holds {var} tokens.": "Dosyada {var} token var.",
+    "The file integrity check is off.": "Dosya bütünlüğü denetimi kapalı.",
     "The file is a design file (1 or empty)": "Dosya bir tasarım dosyası (1 veya boş)",
     "The file is a {var:1}, which this site cannot read yet.": "Dosya bir {var:1}; bu site bunu henüz okuyamıyor.",
     "The file is being saved by someone else. Try again in a moment.": "Dosya şu anda başka biri tarafından kaydediliyor. Birazdan yeniden deneyin.",

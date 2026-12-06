@@ -124,12 +124,12 @@ function pg_development_mode_save($on)
 
     if (function_exists('pg_audit')) {
         pg_audit(
-            'settings.development_mode',
-            'config',
+            'update',
+            'settings',
             0,
-            array('development_mode' => ($before === '1') ? 1 : 0),
-            array('development_mode' => $on ? 1 : 0),
-            $on ? 'Development mode switched on' : 'Development mode switched off');
+            array('on' => ($before === '1') ? 1 : 0),
+            array('on' => $on ? 1 : 0),
+            pg_development_mode_setting_name());
     }
 
     return true;
