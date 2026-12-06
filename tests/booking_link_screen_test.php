@@ -126,3 +126,30 @@ function test_booking_link_screen_bookable_needs_a_service_the_link_offers()
 	pg_assert_contains('pg_booking_link_screen_bookable($member, $all_services)', (string) file_get_contents(PG_FUNCTIONS_DIR . '/workspace_meeting_link.php'));
 	pg_assert_contains('pg_booking_link_screen_bookable($member, $all_services)', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/api_meeting_link.php'));
 }
+
+function test_booking_link_screen_short_link_query_finds_a_live_named_link_only()
+{
+	pg_assert_same(null, pg_booking_link_short_link_query(array('', ''), true, true, 1000), 'no target, no query');
+
+	$query = pg_booking_link_short_link_query(array('/a', '/b', '/a'), true, true, 1000);
+
+	pg_assert_same(array('/a', '/b', '1000'), $query[1], 'each target once, then the time');
+	pg_assert_contains("destination_type = 'url' AND url IN (?, ?)", $query[0]);
+	// A link moved to the Recycle Bin no longer works; the API route runs
+	// without the file manager's helpers, so the column is read directly.
+	pg_assert_contains("recycled = '0'", $query[0]);
+	// A one-time or expired link, or one opened by a token instead of a
+	// name, is not the member's short address.
+	pg_assert_contains("link_mode <> 'once'", $query[0]);
+	pg_assert_contains("(expires_at = '0' OR expires_at > ?)", $query[0]);
+	pg_assert_contains("token_hash = ''", $query[0]);
+
+	$old = pg_booking_link_short_link_query(array('/a'), false, false, 1000);
+
+	pg_assert_same(array('/a'), $old[1], 'before the columns exist');
+	pg_assert_same(false, strpos($old[0], 'recycled') !== false);
+	pg_assert_same(false, strpos($old[0], 'expires_at') !== false);
+
+	$fn = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/booking_link_screen.php');
+	pg_assert_same(false, strpos($fn, "function_exists('pg_short_link_recycle_ready')") !== false, 'the bin is not skipped when the helpers are not loaded');
+}
