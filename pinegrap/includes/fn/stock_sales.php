@@ -658,16 +658,18 @@ function pg_order_stock_take_again($order_id, $source)
 
 /**
  * Whether a line took fewer units than it asked: stock_taken recorded and
- * below the quantity. A line with nothing recorded (an untracked product, an
- * order from before the column) is never short. Pure.
+ * below the quantity, for a product that tracks stock. A line with nothing
+ * recorded (an order from before the column) is never short, nor is a line
+ * of an untracked product, which records 0 as it takes nothing. Pure.
  *
- * @param mixed $taken the row's stock_taken: null for not recorded
+ * @param mixed $taken   the row's stock_taken: null for not recorded
  * @param int   $asked
+ * @param mixed $tracked the product's inventory flag (1 tracks stock)
  * @return bool
  */
-function pg_stock_taken_short($taken, $asked)
+function pg_stock_taken_short($taken, $asked, $tracked = true)
 {
-    if (($taken === null) || ($taken === '')) {
+    if (($taken === null) || ($taken === '') || !$tracked || ((string) $tracked === '0')) {
         return false;
     }
 
@@ -682,7 +684,9 @@ function pg_stock_taken_short($taken, $asked)
  * the order of its first short line. Pure.
  *
  * @param array $rows product_id, asked (units the line asked for), taken
- *                    (stock_taken, null for not recorded), backorder
+ *                    (stock_taken, null for not recorded), backorder,
+ *                    inventory (the product tracks stock; tracked when
+ *                    missing)
  * @return int[]
  */
 function pg_stock_oversold_products(array $rows)
@@ -693,7 +697,7 @@ function pg_stock_oversold_products(array $rows)
         $product_id = (int) ($row['product_id'] ?? 0);
 
         if (($product_id <= 0) || ((int) ($row['backorder'] ?? 0) === 1)
-            || !pg_stock_taken_short($row['taken'] ?? null, $row['asked'] ?? 0)
+            || !pg_stock_taken_short($row['taken'] ?? null, $row['asked'] ?? 0, $row['inventory'] ?? true)
             || in_array($product_id, $products, true)) {
             continue;
         }
@@ -727,14 +731,14 @@ function pg_stock_oversold_warn($order_id, $actor = '', $order_number = '')
 
     // db_items(): db() answers with the row itself (or a list of rows), never
     // a result to walk.
-    $rows = (array) db_items("SELECT order_items.product_id, order_items.quantity AS asked, order_items.stock_taken AS taken, products.backorder
+    $rows = (array) db_items("SELECT order_items.product_id, order_items.quantity AS asked, order_items.stock_taken AS taken, products.backorder, products.inventory
         FROM order_items
         INNER JOIN products ON products.id = order_items.product_id
         WHERE order_items.order_id = '" . $order_id . "' AND order_items.stock_taken IS NOT NULL");
 
     // A bundle line asks its components for per-bundle x bundles sold.
     if (pg_stock_taken_ready('order_item_components')) {
-        $components = db_items("SELECT order_item_components.product_id, (order_item_components.quantity * order_items.quantity) AS asked, order_item_components.stock_taken AS taken, products.backorder
+        $components = db_items("SELECT order_item_components.product_id, (order_item_components.quantity * order_items.quantity) AS asked, order_item_components.stock_taken AS taken, products.backorder, products.inventory
             FROM order_item_components
             INNER JOIN order_items ON order_items.id = order_item_components.order_item_id
             INNER JOIN products ON products.id = order_item_components.product_id

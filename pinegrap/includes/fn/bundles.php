@@ -785,7 +785,8 @@ function pg_bundle_take_stock($order_item_id, $bundle_id, $quantity, $source, &$
             array($order_id, $order_item_id, $product_id, $per_bundle, $unit_cost));
 
         // The component row keeps what this sale took (stock_taken), so a
-        // cancel puts back only that; an untracked component keeps NULL.
+        // cancel puts back only that; an untracked component took nothing and
+        // records 0, so a cancel after tracking is switched on gives none.
         $component_row = (int) mysqli_insert_id(db::$con);
 
         if (isset($stock_left[$product_id])) {
@@ -794,6 +795,7 @@ function pg_bundle_take_stock($order_item_id, $bundle_id, $quantity, $source, &$
             $now = db_item("SELECT inventory, inventory_quantity FROM products WHERE id = '" . $product_id . "' LIMIT 1");
 
             if (!$now || ((string) $now['inventory'] !== '1')) {
+                pg_stock_taken_record('order_item_components', $component_row, 0);
                 continue;
             }
 
