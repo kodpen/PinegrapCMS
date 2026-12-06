@@ -238,11 +238,16 @@ function _pg_st_catalog_listing()
     $tile = _pg_st_col(array(
         _pg_st_el('div', 'position-relative rounded overflow-hidden h-100', lang('Product Card'), array(
             _pg_st_product_picture('ratio ratio-4x5 bg-body-tertiary'),
-            _pg_st_heart(),
-            _pg_st_el('div', 'position-absolute bottom-0 start-0 end-0 m-2 p-2 rounded bg-body bg-opacity-75', lang('Label'), array(
-                _pg_st_product_title('h3', 'h6 mb-1 text-truncate'),
-                _pg_st_price('small fw-semibold text-body-secondary'),
+            // The overlay fills the tile, so the name's stretched link (placed
+            // against the nearest positioned ancestor) covers the whole tile;
+            // the label inside it is not positioned.
+            _pg_st_el('div', 'position-absolute top-0 bottom-0 start-0 end-0 d-flex align-items-end p-2', lang('Overlay'), array(
+                _pg_st_el('div', 'w-100 p-2 rounded bg-body bg-opacity-75', lang('Label'), array(
+                    _pg_st_product_title('h3', 'h6 mb-1 text-truncate'),
+                    _pg_st_price('small fw-semibold text-body-secondary'),
+                )),
             )),
+            _pg_st_heart(),
         )),
     ), '6', '', '4', '3');
 
