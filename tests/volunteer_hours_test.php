@@ -181,3 +181,30 @@ function test_volunteer_check_out_open_after_five_minutes()
 	pg_assert_false(pg_volunteer_check_out_open(null, '2026-12-07 12:00:00'), 'no check-in');
 	pg_assert_false(pg_volunteer_check_out_open('', '2026-12-07 12:00:00'), 'no check-in');
 }
+
+function test_volunteer_scan_waits_five_minutes_before_the_check_out()
+{
+	$signed = array('state' => 'signed', 'check_in' => '2026-12-07 09:00:40', 'check_out' => null, 'approved_at' => 0);
+	$shift = _volunteer_hours_test_shift();
+
+	pg_assert_same('checked_in', pg_volunteer_scan_step($signed, $shift, '2026-12-07 09:00:41'), 'a second tap right after "Check in" shows no button');
+	pg_assert_same('checked_in', pg_volunteer_scan_step($signed, $shift, '2026-12-07 09:05:39'), '4:59 after the check-in');
+	pg_assert_same('check_out', pg_volunteer_scan_step($signed, $shift, '2026-12-07 09:05:40'), '5:00 after the check-in');
+
+	$afternoon = array('id' => 2, 'state' => 'signed', 'check_in' => null, 'check_out' => null, 'shift' => array('start' => '2026-12-07 09:30:00', 'end' => '2026-12-07 12:00:00'));
+	$pick = pg_volunteer_scan_pick(array($afternoon, array('id' => 1, 'shift' => $shift) + $signed), '2026-12-07 09:01:00');
+	pg_assert_same(1, $pick['id'], 'the fresh check-in stays the pick');
+	pg_assert_same('checked_in', $pick['step']);
+}
+
+function test_volunteer_day_html_hides_check_out_right_after_check_in()
+{
+	$programme = array('id' => 1, 'roles' => '[]');
+	$row = array('id' => 7, 'name' => 'Ada', 'role' => '', 'outcome' => 'came', 'check_in' => '2026-12-07 09:02:00', 'check_out' => '', 'approved_at' => 0,
+		'shift' => array('id' => 3, 'place' => 'Hall') + _volunteer_hours_test_shift());
+
+	$html = pg_volunteer_day_html($programme, array($row), '2026-12-07 09:06:59');
+	pg_assert_false(strpos($html, 'submit_check_out') !== false, 'no Check out within five minutes');
+	pg_assert_true(strpos($html, '09:02') !== false, 'the pill keeps the check-in time');
+	pg_assert_true(strpos(pg_volunteer_day_html($programme, array($row), '2026-12-07 09:07:00'), 'submit_check_out') !== false, 'Check out after five minutes');
+}
