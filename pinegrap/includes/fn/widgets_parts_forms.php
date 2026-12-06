@@ -88,42 +88,49 @@ function pg_sw_form_send_to_field($send_to)
 }
 
 // Gives each label among $node's children that names no control the id of
-// the control beside it bound to one of $values (_bindings.value), and a
-// help line (.form-text) beside it the id the control's aria-describedby
-// names, when the control names one.
+// a control beside it bound to one of $values (_bindings.value): the first
+// one after the label, else the last one before it; and a help line
+// (.form-text) beside it the id that the control before it names in its
+// aria-describedby. Two controls beside each other keep their own labels.
 function pg_sw_form_label_for(&$node, $values)
 {
     if (empty($node['children']) || !is_array($node['children'])) return;
-    $id = '';
-    $help = '';
-    // The control is a child, or a child's child (an input group).
-    $near = array();
-    foreach ($node['children'] as $c) {
+    // The bound controls by the child they sit in: the child, or a child's
+    // child (an input group).
+    $controls = array();
+    foreach ($node['children'] as $i => $c) {
         if (!is_array($c)) continue;
-        $near[] = $c;
+        $near = array($c);
         if (isset($c['props']['tag']) && strtolower((string)$c['props']['tag']) !== 'label' && !empty($c['children']) && is_array($c['children'])) {
             foreach ($c['children'] as $g) if (is_array($g)) $near[] = $g;
         }
-    }
-    foreach ($near as $c) {
-        $v = isset($c['props']['_bindings']['value']) ? $c['props']['_bindings']['value'] : '';
-        if ($v !== '' && in_array($v, $values, true) && !empty($c['props']['id'])) {
-            $id = (string)$c['props']['id'];
-            $help = (string)pg_sw_form_attr($c, 'aria-describedby');
-            break;
+        foreach ($near as $g) {
+            $v = isset($g['props']['_bindings']['value']) ? $g['props']['_bindings']['value'] : '';
+            if ($v !== '' && in_array($v, $values, true) && !empty($g['props']['id'])) {
+                $controls[] = array('at' => $i, 'id' => (string)$g['props']['id'], 'help' => (string)pg_sw_form_attr($g, 'aria-describedby'));
+            }
         }
     }
-    if ($id === '') return;
-    foreach ($node['children'] as &$c) {
+    if (!$controls) return;
+    $helped = array();
+    foreach ($node['children'] as $i => &$c) {
         if (!is_array($c) || !isset($c['props']['tag'])) continue;
+        $before = null;
+        $after = null;
+        foreach ($controls as $k => $ctl) {
+            if ($ctl['at'] < $i) $before = $k;
+            elseif ($ctl['at'] > $i && $after === null) $after = $k;
+        }
         $tag = strtolower((string)$c['props']['tag']);
         if ($tag === 'label' && pg_sw_form_attr($c, 'for') === null) {
+            $k = ($after !== null) ? $after : $before;
             $attrs = (isset($c['props']['_attrs']) && is_array($c['props']['_attrs'])) ? $c['props']['_attrs'] : array();
-            $attrs[] = array('name' => 'for', 'value' => $id);
+            $attrs[] = array('name' => 'for', 'value' => $controls[$k]['id']);
             $c['props']['_attrs'] = $attrs;
-        } elseif ($help !== '' && empty($c['props']['id']) && in_array('form-text', preg_split('/\s+/', isset($c['props']['cssClass']) ? (string)$c['props']['cssClass'] : ''), true)) {
-            $c['props']['id'] = $help;
-            $help = '';
+        } elseif ($before !== null && $controls[$before]['help'] !== '' && !isset($helped[$before]) && empty($c['props']['id'])
+            && in_array('form-text', preg_split('/\s+/', isset($c['props']['cssClass']) ? (string)$c['props']['cssClass'] : ''), true)) {
+            $c['props']['id'] = $controls[$before]['help'];
+            $helped[$before] = true;
         }
     }
     unset($c);

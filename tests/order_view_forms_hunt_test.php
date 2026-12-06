@@ -57,3 +57,40 @@ function test_order_view_forms_hunt_send_to_keeps_its_carets()
 	pg_assert_same(array_fill(0, 4, '/order?id=9&amp;x=&#94;&#94;__return_item_left&#94;&#94;'), $sent, 'cancel, request, sent, withdraw');
 }
 
+// A design that took the reason and the note out of their wrappers: each
+// label names the control after it, the help line takes the note's id.
+function test_order_view_forms_hunt_label_names_its_own_control()
+{
+	$parts = pg_sw_part_order_return_form();
+	$form = $parts[0]['children'][0];
+	$kids = array();
+	foreach ($form['children'] as $c) {
+		$n = isset($c['props']['customName']) ? $c['props']['customName'] : '';
+		if ($n === 'Reason' || $n === 'Note') {
+			foreach ($c['children'] as $g) $kids[] = $g;
+		} else {
+			$kids[] = $c;
+		}
+	}
+	$form['children'] = $kids;
+	$tree = array('type' => 'root', 'props' => array(), 'children' => array($form));
+	pg_sw_order_return_form_wire($tree, array('action' => '/x', 'token' => '', 'order_id' => 9, 'send_to' => '/'));
+	$got = array();
+	foreach ($tree['children'][0]['children'] as $c) {
+		$tag = isset($c['props']['tag']) ? $c['props']['tag'] : '';
+		if ($tag === 'label') $got[] = 'label for ' . pg_sw_form_attr($c, 'for');
+		if (isset($c['props']['cssClass']) && $c['props']['cssClass'] === 'form-text') $got[] = 'help ' . (isset($c['props']['id']) ? $c['props']['id'] : '');
+	}
+	pg_assert_same(array(
+		'label for pg-ov-return-reason-^^__return_delivery_id^^',
+		'label for pg-ov-return-note-^^__return_delivery_id^^',
+		'help pg-ov-return-note-help-^^__return_delivery_id^^',
+	), $got);
+	// A label after its control (a check box's way) still names it.
+	$node = array('type' => 'semantic', 'props' => array('tag' => 'div'), 'children' => array(
+		array('type' => 'semantic', 'props' => array('tag' => 'input', 'id' => 'box', '_bindings' => array('value' => 'return_tracking')), 'children' => array()),
+		array('type' => 'semantic', 'props' => array('tag' => 'label'), 'children' => array()),
+	));
+	pg_sw_form_label_for($node, array('return_tracking'));
+	pg_assert_same('box', pg_sw_form_attr($node['children'][1], 'for'));
+}
