@@ -168,6 +168,11 @@ function test_workspace_flow_assist_form_new_kind()
 	pg_assert_same('form_fields', $kind['fields']['fields'][0]);
 	pg_assert_true(!empty($kind['create_reversible']));
 
+	// Its area is ready, creating only.
+	$area = ws_assist_area_rows()['form_new'];
+	pg_assert_true($area['ready']);
+	pg_assert_same(array('form_new' => array('create')), $area['kinds']);
+
 	// Every field is kept on the record, so undo can lay it against the form.
 	foreach ($kind['fields'] as $field) {
 		pg_assert_true($field[3] !== '');
