@@ -509,6 +509,19 @@ function pg_volunteer_self_move_check($state, $action)
 }
 
 /**
+ * Whether a move to this state gives up the volunteer's coming places:
+ * Pause and Leave do, whoever presses them, as a paused or left volunteer
+ * cannot check in. Approve and Make active keep them. Pure.
+ *
+ * @param string $to the state moved to
+ * @return bool
+ */
+function pg_volunteer_move_gives_up($to)
+{
+    return in_array((string) $to, array('paused', 'left'), true);
+}
+
+/**
  * The sign-ups a volunteer who pauses or leaves gives up: signed or
  * waiting rows of shifts not started yet, whatever the cut-off. Pure.
  *

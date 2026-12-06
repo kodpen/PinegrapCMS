@@ -283,8 +283,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if (pg_volunteer_move($vp, $vp_person, $vp_to, (int) $user['id'])) {
                 $vp_done++;
 
-                // Mark as left gives up their coming places as their own Leave does.
-                if ($vp_to === 'left') {
+                // Pause and Mark as left give up their coming places as the
+                // volunteer's own Pause and Leave do.
+                if (pg_volunteer_move_gives_up($vp_to)) {
                     pg_volunteer_give_up_coming($vp, (int) $vp_person['id']);
                 }
             }
@@ -455,8 +456,8 @@ if ($vp_person !== null) {
         $buttons = '<button type="submit" form="vp_people_form" name="submit_send_link" value="' . (int) $vp_person['id'] . '" class="pg-button pg-button-quiet" data-confirm-content="' . h(lang('A link to their own shifts is e-mailed to the volunteer. A link sent before stops working.')) . '"><i class="bi bi-envelope" aria-hidden="true"></i>' . h(lang('Send sign-up link')) . '</button>'
             . (($vp_person['state'] === 'paused')
                 ? '<button type="submit" form="vp_people_form" name="submit_resume" value="' . (int) $vp_person['id'] . '" class="pg-button pg-button-quiet">' . h(lang('Make active')) . '</button>'
-                : '<button type="submit" form="vp_people_form" name="submit_pause_person" value="' . (int) $vp_person['id'] . '" class="pg-button pg-button-quiet">' . h(lang('Pause')) . '</button>')
-            . '<button type="submit" form="vp_people_form" name="submit_left" value="' . (int) $vp_person['id'] . '" class="pg-button pg-button-danger" data-confirm-content="' . h(lang('The volunteer is marked as left and takes no new shifts. Their hours stay.')) . '">' . h(lang('Mark as left')) . '</button>';
+                : '<button type="submit" form="vp_people_form" name="submit_pause_person" value="' . (int) $vp_person['id'] . '" class="pg-button pg-button-quiet" data-confirm-content="' . h(lang('The volunteer is paused and takes no new shifts. Their coming shifts are given up and go to the waitlist. Their hours stay.')) . '">' . h(lang('Pause')) . '</button>')
+            . '<button type="submit" form="vp_people_form" name="submit_left" value="' . (int) $vp_person['id'] . '" class="pg-button pg-button-danger" data-confirm-content="' . h(lang('The volunteer is marked as left and takes no new shifts. Their coming shifts are given up and go to the waitlist. Their hours stay.')) . '">' . h(lang('Mark as left')) . '</button>';
     }
 
     $vp_profile = '
