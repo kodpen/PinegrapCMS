@@ -335,7 +335,9 @@ function pg_ship_date_adjustment_form_type_valid($type)
 
 /**
  * Whether another adjustment has the zip code prefix and shipping method:
- * checkout applies one adjustment per pair.
+ * checkout applies one adjustment per pair. The method and the id are
+ * compared as the save writes them, whole numbers: a method posted as "4.9"
+ * matched no row of method 4 and was then saved as 4.
  *
  * @param mixed $zip_code_prefix
  * @param mixed $shipping_method_id
@@ -350,10 +352,10 @@ function pg_ship_date_adjustment_form_taken($zip_code_prefix, $shipping_method_i
         WHERE
             (zip_code_prefix = ?)
             AND (shipping_method_id = ?)";
-    $values = array((string) $zip_code_prefix, (string) $shipping_method_id);
+    $values = array((string) $zip_code_prefix, (int) $shipping_method_id);
     if ($id !== null) {
         $query .= " AND (id != ?)";
-        $values[] = (string) $id;
+        $values[] = (int) $id;
     }
     $result = db_q($query, $values) or output_error('Query failed.');
     $row = mysqli_fetch_assoc($result);

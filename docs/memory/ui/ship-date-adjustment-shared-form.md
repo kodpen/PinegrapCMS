@@ -14,6 +14,7 @@ description: The ship date adjustment create and edit screens share includes/for
 
 ## What does a save share?
 - `pg_ship_date_adjustment_form_check($liveform, $id)` (`null` on create, the posted id on edit): the four required fields, a three character prefix, a shipping method that exists in `shipping_methods`, a prefix + shipping method no other adjustment uses (through `db_q()`), a direction of exactly `earlier` or `later` (`…_type_valid()`; any other value was saved as later), a whole number of days from 1 to 999 (`…_days_valid()`, `ctype_digit`: `is_numeric()` let 1.5 become 2 days and 1e2 100 days; #5562).
+- The pair check binds the method and the id as whole numbers, as the save writes them: a method posted as "4.9" matched no row of method 4 and was saved as 4, two adjustments for one pair (#13953).
 - A field posted as a list counts as not given (`pg_liveform_single_values()` first), so it is refused as required. Before (PR #11065): `mb_strlen()` of a prefix posted as a list stopped both screens with a TypeError (500).
 - `…_adjustment($days, $type)` is the stored signed value (earlier is negative); `…_fields($adjustment)` turns a stored value back into `adjustment_days` / `adjustment_type` for the edit screen.
 
