@@ -9,7 +9,7 @@ description: Plan workspace-board-depth: the screens in words (column head and m
 
 ## Which boards does the drawing need?
 - A, the board today, for the difference. B, a board with its own columns: heads, one over its work limit, "Add a column". C, a column's menu open and its rename in place. D, the card: labels, cover, column name, sub-task progress, at rest and lifted. E, "By label". F, the task drawer: the status control with columns under statuses, "Labels" with its picker, "Files", a checklist item with a sub-task. G, the import window's three states. H, phone width (390 px) of B, D and F. Each dark and light.
-- "Timeline" is drawn apart, when BD11 is opened.
+- "Timeline" is drawn apart: `workspace/workspace-board-depth-timeline-drawing.md`.
 
 ## How does a column's head look? (BD2)
 - As today: the status's dot in the column's tone, the name, the count in a pill; with a work limit "7/5", amber when over. At the row's end a ghost "⋯" shown on hover and focus, always on touch, only for who may change the channel's settings.

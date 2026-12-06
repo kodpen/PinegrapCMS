@@ -259,7 +259,7 @@ body { font-family: "Inter", system-ui, sans-serif; font-size: 13.5px; line-heig
 </head>
 <body>
 <p class="sheet-title">The channel Board: the “Timeline” view</p>
-<p class="sheet-sub">The screen of plan <b>workspace-board-depth</b>, step BD11. Every board has a numbered list of its changes; a red pin on the board names the line. Sample tasks, names and dates are examples; today is Thursday 26 November.</p>
+<p class="sheet-sub">The screen of plan <b>workspace-board-depth</b>, steps BD11 (the view) and BD14 (moving a bar). Every board has a numbered list of its changes; a red pin on the board names the line. Sample tasks, names and dates are examples; today is Thursday 26 November.</p>
 <div id="root"></div>
 <script>
 var q = new URLSearchParams(location.search);
@@ -511,13 +511,13 @@ var frames = {
   ]),
   B: wrap('B', 'The states of a bar', 'Eight states of one bar, and the two states of the view without rows', B, [
     ['At rest', 'None.', 'As on board A: no grips, the default pointer.', 'BD11'],
-    ['Pointed at', 'None.', 'The bar lifts (the lift shadow, its line at 55%), a grip appears 5 px from each end and its row takes the gray fill in both panes. After 400 ms a card 250 px wide under the bar: the title, “25 Nov – 28 Nov · 4 days”, the column’s chip and the faces. The pointer is “grab” on the bar, “ew-resize” on a grip.', 'BD11, part 2'],
-    ['Moving the bar', 'None.', 'Dragging the bar moves both dates by whole days (<code>ws_task_move_dates()</code>); a dashed outline stays at the old place, a dark pill under the bar reads the new dates. Dropped: saved at once, the dependants’ arrows redrawn. Esc while dragging puts it back.', 'BD11, part 2'],
-    ['Moving one end', 'None.', 'Dragging a grip changes that date only; the grip grows to 5 × 16 px and the pill reads “Due 30 Nov” or “Start 24 Nov”. An end cannot pass the other: the bar stays one day long.', 'BD11, part 2'],
-    ['One date', 'None.', 'The diamond is dragged as a whole and moves its one date; it has no grips.', 'BD11, part 2'],
+    ['Pointed at', 'None.', 'The bar lifts (the lift shadow, its line at 55%), a grip appears 5 px from each end and its row takes the gray fill in both panes. After 400 ms a card 250 px wide under the bar: the title, “25 Nov – 28 Nov · 4 days”, the column’s chip and the faces. With BD14 the pointer is “grab” on the bar, “ew-resize” on a grip.', 'BD11; the grips and pointers BD14'],
+    ['Moving the bar', 'None.', 'Dragging the bar moves both dates by whole days (<code>ws_task_move_dates()</code>); a dashed outline stays at the old place, a dark pill under the bar reads the new dates. Dropped: saved at once, the dependants’ arrows redrawn. Esc while dragging puts it back.', 'BD14'],
+    ['Moving one end', 'None.', 'Dragging a grip changes that date only; the grip grows to 5 × 16 px and the pill reads “Due 30 Nov” or “Start 24 Nov”. An end cannot pass the other: the bar stays one day long.', 'BD14'],
+    ['One date', 'None.', 'The diamond is dragged as a whole and moves its one date; it has no grips.', 'BD14'],
     ['Starts too early', 'None.', 'The card adds a rose line with the triangle: “Starts before T-138 ends”. Nothing is refused: the bar may be dropped anywhere.', 'BD11'],
-    ['With the keyboard', 'None.', 'Tab reaches each bar in the rows’ order; the focus ring is a 1.5 px accent line with a 3 px subtle halo. Left and Right move the bar a day, Shift with Left or Right moves the due date, Alt the start date; Enter opens the drawer. Each move is said to a screen reader as the pill reads.', 'BD11, part 2'],
-    ['May not change', 'None.', 'Who may not change the task gets the lift and the card, but no grips, no drag and the default pointer; the keys move nothing.', 'BD11, part 2'],
+    ['With the keyboard', 'None.', 'Tab reaches each bar in the rows’ order; the focus ring is a 1.5 px accent line with a 3 px subtle halo. Left and Right move the bar a day, Shift with Left or Right moves the due date, Alt the start date; Enter opens the drawer. Each move is said to a screen reader as the pill reads.', 'BD14'],
+    ['May not change', 'None.', 'Who may not change the task gets the lift and the card, but no grips, no drag and the default pointer; the keys move nothing.', 'BD14'],
     ['“No date”, open', 'None.', 'Rows 40 px: number, title, the column’s chip, the face. A press opens the drawer. Up to 50 rows, then “Show more”.', 'BD11'],
     ['No task has a date', 'None.', 'In place of the grid: the view’s icon, “No task has a date yet”, “Give a task a start or a due date to see it here.” “No date” stands under it, open.', 'BD11']
   ]),
