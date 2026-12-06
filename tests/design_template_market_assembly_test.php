@@ -251,3 +251,42 @@ function test_market_assembly_samples_kept()
 		}
 	}
 }
+
+// The pages follow the design's look and palette: no button keeps the pill
+// corner the look decides, the breadcrumb's link is the body's emphasis
+// colour, the sample portraits are a neutral grey instead of the Sunset
+// palette's orange, and the page CSS gets the family's rules only through
+// the block stylesheet, never in the template's own pmk- rules.
+function test_market_assembly_follows_the_theme()
+{
+	$tpl = _test_mk_asm_tpl();
+	pg_assert_true(version_compare($tpl['version'], '1.1.1', '>='), 'the version moved for the theme pass');
+	$nodes = array();
+	foreach (array($tpl['pages'], $tpl['widgets'], $tpl['shared']) as $list) {
+		foreach ($list as $item) {
+			if (isset($item['tree'])) _test_mk_asm_tpl_nodes($item['tree'], $nodes);
+		}
+	}
+	$pill_buttons = array();
+	$fixed = array();
+	foreach ($nodes as $n) {
+		$cls = ' ' . (isset($n['props']['cssClass']) ? $n['props']['cssClass'] : '') . ' ';
+		if (strpos($cls, ' btn ') !== false && strpos($cls, ' rounded-pill ') !== false) $pill_buttons[] = trim($cls);
+		if (preg_match('/ (text-bg-warning|border-warning|bg-warning-subtle|alert-light) /', $cls)) $fixed[] = trim($cls);
+	}
+	pg_assert_same(array(), $pill_buttons, 'no button with rounded-pill: the look gives the corner');
+	pg_assert_same(array(), $fixed, 'no status yellow or light alert in place of the palette');
+	pg_assert_true(count($nodes) > 1000, 'the trees were walked');
+
+	$json = json_encode(array($tpl['pages'], $tpl['widgets'], $tpl['shared']));
+	pg_assert_same(0, preg_match('/ffedd5\\\\\/c2410c/', $json), 'no orange sample portrait');
+	pg_assert_true(strpos($json, 'f1f5f9\/334155') !== false, 'neutral sample portraits');
+
+	$about = '';
+	foreach ($tpl['pages'] as $p) {
+		if ($p['key'] === 'about') $about = json_encode($p['tree']);
+	}
+	pg_assert_true(strpos($about, 'link-body-emphasis text-decoration-none') !== false, 'the breadcrumb\'s link is the body\'s emphasis colour');
+	pg_assert_same(false, strpos($about, 'link-secondary text-decoration-none'), 'no second-colour breadcrumb link');
+	pg_assert_same(false, strpos($tpl['assets']['css'], 'pg-market-'), 'the family\'s rules are not copied into the template\'s own styles');
+}
