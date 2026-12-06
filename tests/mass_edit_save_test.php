@@ -43,3 +43,14 @@ function test_mass_edit_grid_save_with_only_refusals_says_nothing_applied()
 	pg_assert_contains("\$refused_count = count(\$page_name_refused) + count(\$page_name_conflicts) + count(\$page_too_long);", $source, 'the refusals are counted');
 	pg_assert_true((bool) preg_match("/if \\(\\(\\\$count_change == 0\\) && \\(\\\$refused_count > 0\\)\\) \\{\\s*\\\$liveform->add_notice\\(lang\\('No change was applied\\.'\\)\\);/", $source), 'nothing saved but something refused: no change was applied');
 }
+
+// Find & Replace is applied from the side of the grid: it came back to the
+// first screen, wherever the grid was.
+function test_mass_edit_find_replace_comes_back_to_the_grid_screen()
+{
+	$source = _test_mass_edit_save_source();
+
+	pg_assert_contains('<input type="hidden" name="screen" value="\' . $fr_screen . \'">', $source, 'the card posts the screen');
+	pg_assert_same(2, substr_count($source, "\$screen = pg_list_page_number(\$_POST['screen'] ?? 1);"), 'both saves read it');
+	pg_assert_same(2, substr_count($source, "'/mass_edit.php' . ((\$screen > 1) ? '?screen=' . \$screen : '')"), 'both saves go back to it');
+}

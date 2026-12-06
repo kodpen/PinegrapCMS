@@ -297,6 +297,8 @@ if (!$_POST) {
     // Title and Description are ticked on a first draw; after a refused
     // apply the boxes show what was ticked.
     $fr_defaults = $liveform->prefill() ? array('checked' => 'checked') : array();
+    // The apply comes back to the screen of the grid it was made beside.
+    $fr_screen = isset($screen) ? (int) $screen : 1;
     $output_find_replace = '
                     <div class="card mb-7">
                         <h2 class="card-header bg-reset border-0 pg-title-section">' . lang('Find & Replace') . '</h2>
@@ -304,6 +306,7 @@ if (!$_POST) {
                             <form method="post" action="' . h($_SERVER['PHP_SELF']) . '" class="disable_shortcut">
                                 ' . get_token_field() . '
                                 <input type="hidden" name="action" value="find_replace">
+                                <input type="hidden" name="screen" value="' . $fr_screen . '">
                                 <fieldset class="mb-5">
                                     <legend class="form-label pg-field-label mb-3">' . lang('Apply to Fields') . '</legend>
                                     <div class="form-field">
@@ -562,12 +565,13 @@ if (!$_POST) {
                 }
             }
         }
+        $screen = pg_list_page_number($_POST['screen'] ?? 1);
         if ($liveform->check_form_errors() == true) {
             // A refused apply comes back with what was typed and ticked, kept
             // untrimmed because spaces count in a pattern.
             $liveform->add_fields_to_session(array('trim' => false));
         }
-        header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/mass_edit.php');
+        header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/mass_edit.php' . (($screen > 1) ? '?screen=' . $screen : ''));
         exit();
     }
 
