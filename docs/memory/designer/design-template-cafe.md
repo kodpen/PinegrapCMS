@@ -23,7 +23,8 @@ description: Cafe and Clinic templates: event weekdays, price hint, rating numbe
 - Coffee Break price suffix, the book-club summary, the captcha question, and the "Please login or register to add your …" line, which uses its second variable once because `|c` cases every occurrence ([[lang-function-syntax]]).
 
 ## What did the polishing round change?
-- Cafe 1.3.1 (`cafe-1`, #14023): its block family `cafe-` ([[designer-blocks-cafe]]: counter hero, brew guide) and the theme fixes of [[design-template-cafe-theme]]. The pages place the family from `cafe-2`.
+- Cafe 1.3.1 (`cafe-1`, #14023): its block family `cafe-` ([[designer-blocks-cafe]]: counter hero, brew guide) and the theme fixes of [[design-template-cafe-theme]].
+- Cafe 1.4.0 (`cafe-2`, #14059): the home opens on the Counter Hero and places the Brew Guide; the signature pages move ([[design-template-cafe-pages]]).
 
 ## Where are its comment threads and reviews?
 - On the Comments widget since 1.1.0 (Café and Clinic), with Google Reviews beside the sample testimonials: [[design-template-threads]].
