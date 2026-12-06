@@ -957,6 +957,7 @@
     "One short link per line: the old address, where it sends visitors and, if you like, 301 (for good, the default), 302 (for now) or 0 (as a short link). A first line with column names is skipped.": "Her satıra bir kısa bağlantı: eski adres, ziyaretçinin gönderileceği adres ve isterseniz 301 (kalıcı, varsayılan), 302 (geçici) ya da 0 (kısa bağlantı olarak). Sütun adlarını taşıyan ilk satır atlanır.",
     "One sitting a night at the kitchen counter: the chef cooks in front of you, talks you through every plate and pours a glass to go with it. Pick a free evening online.": "Mutfak tezgâhında her akşam tek oturum: şef önünüzde pişirir, her tabağı anlatır ve yanına bir kadeh doldurur. Boş bir akşamı internetten seçin.",
     "One small thing to try on your own site": "Kendi sitenizde deneyebileceğiniz küçük bir şey",
+    "One space": "Bir araçlık",
     "One step jumps back on the page.": "Bir adım sayfada geri atlıyor.",
     "One stop.": "Bir durak.",
     "One stylesheet for the whole site, and the few rules that make text easy to read.": "Tüm site için tek bir stil dosyası ve metni kolay okunur kılan birkaç kural.",
