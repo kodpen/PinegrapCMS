@@ -94,12 +94,21 @@ function pg_office_docx_picture_request($picture)
         return 'none';
     }
 
-    // Base64 is a third larger than what it holds.
-    if (strlen($picture['data']) > (int) ceil(PG_OFFICE_MAX_IMAGE * 4 / 3) + 4) {
+    // Base64 is a third larger than what it holds; its white space (line
+    // breaks) is not counted, though a text far over the limit is not read.
+    $most = (int) ceil(PG_OFFICE_MAX_IMAGE * 4 / 3) + 4;
+
+    if (strlen($picture['data']) > 2 * $most) {
         return 'picture_large';
     }
 
-    $bytes = base64_decode(preg_replace('/\s+/', '', $picture['data']), true);
+    $data = preg_replace('/\s+/', '', $picture['data']);
+
+    if (strlen((string) $data) > $most) {
+        return 'picture_large';
+    }
+
+    $bytes = base64_decode((string) $data, true);
 
     if (($bytes === false) || ($bytes === '')) {
         return 'picture_type';

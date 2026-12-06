@@ -65,7 +65,8 @@ function office_docx_picture_test_file($body, $rels = '', $types = '', $extra = 
 		'word/styles.xml' => '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' . "\n" . '<w:styles xmlns:w="' . $w . '"/>',
 		'word/document.xml' => '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' . "\n" . '<w:document xmlns:w="' . $w . '"><w:body>'
 			. implode('', $body) . '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:gutter="0"/></w:sectPr></w:body></w:document>',
-	) + $extra;
+	);
+	$parts = array_replace($parts, $extra);
 
 	$path = tempnam(sys_get_temp_dir(), 'pg_office_docx_picture_test_');
 	$zip = new ZipArchive();
@@ -350,4 +351,16 @@ function test_office_docx_picture_id_past_headers()
 	pg_assert_contains('<wp:docPr id="8" name="Picture 8"/>', office_docx_picture_test_part($path, 'word/document.xml'), 'an id past the header\'s');
 
 	office_docx_picture_test_done($path);
+}
+
+function test_office_docx_picture_request_lines_not_counted()
+{
+	// A picture just under 2 MB, its base64 in MIME lines of 76: the line
+	// breaks are white space the entry allows, not part of the picture.
+	$png = office_docx_picture_test_png(2, 2);
+	$bytes = $png . str_repeat("\x00", PG_OFFICE_MAX_IMAGE - 1024 - strlen($png));
+	$lines = chunk_split(base64_encode($bytes), 76, "\r\n");
+
+	pg_assert_same('png', pg_office_docx_picture_request(array('data' => $lines))['kind'], 'taken: under 2 MB without its line breaks');
+	pg_assert_same('picture_large', pg_office_docx_picture_request(array('data' => chunk_split(base64_encode($bytes . str_repeat("\x00", 2048)), 76, "\r\n"))), 'over 2 MB still refused');
 }
