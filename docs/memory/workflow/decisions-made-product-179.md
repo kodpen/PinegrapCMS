@@ -1,6 +1,6 @@
 ---
 name: decisions-made-product-179
-description: Decisions made, product part 179 (2026-12-06): the ERP API's low flag on stock levels follows the Minimum stock screen, a region's name may not hold "<"
+description: Decisions made, product part 179 (2026-12-06): the ERP API's low flag follows the Minimum stock screen, a region's name may not hold "<", a site opt-out is pushed to MailChimp
 ---
 
 ## Where are the rules and the earlier parts?
@@ -22,3 +22,10 @@ description: Decisions made, product part 179 (2026-12-06): the ERP API's low fl
 - Page styles keep today's names: a style's name is never written inside a tag, so the check is the regions' own and not part of the refusal the two share.
 - Another character joins the refusal only when a test shows it does not come back whole from the tag through the page's parser.
 - Not chosen: reading the tag without `strip_tags()`. The tag is read in more places than the page (the layout marking, the designer, the shared component's conversion), a `<` inside it is not text in HTML, and a name holding `</cregion>` could never be written.
+
+## Is an opt-out on the site pushed to MailChimp? (owner, 2026-12-06, agent channel poll 60, message 843, #13968)
+- Found by a bug hunt: the site's opt-in reached MailChimp only with an order, and MailChimp applies it to a member it creates. A customer who turned e-mail off on the site later kept getting the store's MailChimp campaigns.
+- Asked with three ways. Owner: "Evet, kitledeki her üye için".
+- Not chosen: "Evet, yalnız sitenin eklediği üyeler için"; "Hayır, Mailchimp'e dokunulmasın".
+- Decided: the sync sets an address whose contacts are all opted out to `unsubscribed` in the MailChimp audience, whoever added the member. An address that is no member is not added. An opt-in given again on the site never sets a member back to subscribed.
+- Architect's reading: no schema step; how far the push has gone is kept in a `config_text` row; an opt-out made before the fix is pushed too, once.

@@ -24,4 +24,4 @@ description: Decisions made, product part 178 (2026-12-06): product import and e
 - Found by a bug hunt: `mailchimp_sync_orders()` read `opt_in_status` from the newest `contacts` row of the address and from the order only without one. A contact made without the question starts at `contacts.opt_in` 1, so an order whose box was unticked went out as subscribed.
 - Decided: `opt_in_status` is true only when the order's own box was ticked (`orders.opt_in`) and the address's newest contact is not opted out. A later opt-out on the site still wins.
 - Why: nobody is reported to a third party as subscribed without having said so.
-- Asked of the owner, not decided here: whether an opt-out on the site is pushed to MailChimp for a member already in the audience (agent channel poll 60, message 843).
+- Whether an opt-out on the site is pushed to MailChimp for a member already in the audience was asked of the owner and is answered in `decisions-made-product-179.md`.

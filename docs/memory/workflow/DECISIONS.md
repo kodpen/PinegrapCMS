@@ -421,6 +421,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-179.md: Where are the rules and the earlier parts?
 - decisions-made-product-179.md: Which products does the ERP API call low on stock? (architect, 2026-12-06, agent channel message 868, #14008)
 - decisions-made-product-179.md: May a region's name hold "<"? (architect, 2026-12-06, agent channel message 868, #14009)
+- decisions-made-product-179.md: Is an opt-out on the site pushed to MailChimp? (owner, 2026-12-06, agent channel poll 60, message 843, #13968)
 - decisions-made-product-18.md: Where are the rules and the earlier parts?
 - decisions-made-product-18.md: Search and audits: one screen, defaults, the editor's accessibility findings and measurements (2026-11-01)
 - decisions-made-product-18.md: Image editor animation: presentation only in the editor, silent video (2026-11-01)
@@ -1297,6 +1298,11 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-workspace-61.md: What does it change for running sites?
 - decisions-made-workspace-61.md: What stays the owner's?
 - decisions-made-workspace-61.md: What are the architect's readings, not his words?
+- decisions-made-workspace-62.md: Where are the rules and the earlier parts?
+- decisions-made-workspace-62.md: Are a channel's own task fields built? (owner, 2026-12-06, agent channel poll 58, message 829)
+- decisions-made-workspace-62.md: Is a read-only share link of a channel's board built? (owner, 2026-12-06, agent channel poll 59, message 830)
+- decisions-made-workspace-62.md: What does it change for running sites?
+- decisions-made-workspace-62.md: What are the architect's readings, not his words?
 - decisions-made-workspace-7.md: Where are the rules and the earlier parts?
 - decisions-made-workspace-7.md: How is an agent keyed, and what is a channel's memory? (owner, 2026-11-06)
 - decisions-made-workspace-7.md: May an agent edit or delete its messages in an agent channel?

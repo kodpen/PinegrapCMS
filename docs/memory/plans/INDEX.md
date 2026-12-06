@@ -138,7 +138,8 @@
 - website-features.md: Start file of the nine website-side plans (owner 2026-11-16, agent channel messages 5651 and 5667): his words, how each plan is laid out, the plans and the order their steps are given in
 - website-second-set-conditions-per-plan.md: What the architect asked of each of the eight website plans of poll 82 before they were written: newsletter, appointment link, map, customer value, referral, wholesale, event tickets, courses
 - website-second-set-conditions.md: The architect's conditions for the eight website plans of poll 82, set before they were written: tables, no second engine, scheduled work, mail, money, personal data, cache, first steps
-- workspace-board-depth-card.md: Plan workspace-board-depth: the richer task card (BD7 files and cover, BD8 sub-tasks from the task's own checklist, BD9 Duplicate, BD10 a channel's own task fields): what each adds and what it reuses
+- workspace-board-depth-card.md: Plan workspace-board-depth: the richer task card (BD7 files and cover, BD8 sub-tasks from the task's own checklist, BD9 Duplicate, BD10 own fields): what each adds and what it reuses
+- workspace-board-depth-fields.md: Plan workspace-board-depth, a channel's own task fields: BD10a (schema, model, API), BD10b (drawer rows, the "Task fields" window, the card's line), BD10c (a Flows condition)
 - workspace-board-depth-import.md: Plan workspace-board-depth: BD6, a Trello board's JSON export brought in when a channel is made: upload, preview, what maps to what, people matched by hand, batches, limits
 - workspace-board-depth-labels.md: Plan workspace-board-depth: task labels (BD4, BD5): tables, team-wide and channel labels, the eight tones, where a label is made, read, filtered and grouped
 - workspace-board-depth-places.md: Plan workspace-board-depth: every place a task shows (board, drawer, My Tasks, calendar, /task, Flows, API, templates) and what columns, labels, files and sub-tasks put there
@@ -147,5 +148,5 @@
 - workspace-board-depth-stages.md: Plan workspace-board-depth: a channel's own board columns (code name stage) over the five task statuses: table and column, the rules of column and status, what BD1, BD2, BD3 change
 - workspace-board-depth-trello.md: Plan workspace-board-depth: the study of 2026-12-03, what Trello offers against the Workspace, each feature's verdict (take, extend what exists, leave) and the limits of its sources
 - workspace-board-depth-views.md: Plan workspace-board-depth: BD11 and BD14 the Board tab's "Timeline" view, BD12 a read-only share link of a channel's board, BD13 the close-out
-- workspace-board-depth.md: Plan (owner 2026-12-03): the channel Board against Trello: a channel's own columns over the five task statuses, labels, a Trello import, files, cover, sub-tasks, Timeline; steps BD1-BD14
+- workspace-board-depth.md: Plan (owner 2026-12-03): the channel Board against Trello: own columns over the five task statuses, labels, a Trello import, files, cover, sub-tasks, Timeline, own fields, a share link; steps BD1-BD14
 - workspace-document-note.md: Plan (owner 2026-12-04): a document written in a channel is a note; Insert's "Document" opens the note window with "Save as a note" or "Send as Word"; a note downloads as a Word file; steps DN1-DN3
