@@ -202,6 +202,7 @@
 - bug-hunt-areas-excel-export.md: Bug hunt of the Excel export (2026-12-04, PR #13277): xlsx writer, lists' Export to Excel, Paraşüt sheets, ERP export, report workbooks; three faults fixed, what read clean
 - bug-hunt-areas-express-order-widget.md: Bug hunt of the express order widget (2026-12-02, #12844): quantities on Complete Order, surcharge by method, market cart's Amount charged row; what read clean
 - bug-hunt-areas-fediverse.md: Bug hunt of the Fediverse (ActivityPub) feature (2026-12-02): inbox, signatures, blocks, Undo, outbox, replies; what was fixed, what read clean, what was left
+- bug-hunt-areas-feedback-report.md: Bug hunt of the survey results report (includes/fn/feedback_report.php, 2026-12-05, #13816): the fault fixed, what was read clean, what was left
 - bug-hunt-areas-feedback-sends.md: Bug hunt of the satisfaction survey sends (includes/fn/feedback_sends.php, 2026-12-05, #13692): faults fixed, what was read clean
 - bug-hunt-areas-figma-canva-starts.md: The bug hunt of the Figma and Canva starts of the New design window (hunt 57, 2026-11-25): what was given, what was found and fixed, what read clean, issues opened
 - bug-hunt-areas-file-manager-permissions.md: Bug hunt 53, File Manager permissions (2026-11-24, PR #11492): who sees, moves, renames and deletes a file or folder, the Recycle Bin, design files, path checks; three faults fixed
