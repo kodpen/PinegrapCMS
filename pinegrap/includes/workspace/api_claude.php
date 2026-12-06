@@ -498,6 +498,8 @@ function ws_api_claude_request_present($viewer, $row)
         'design'           => $design,
         'task'             => $task,
         'summary'          => $summary,
+        // A flow job (assist_claude.php): its brief hands it over; 0 for none.
+        'job_id'           => (int) ($row['assist_job_id'] ?? 0),
         // An agent's scheduled wake (agent_wake.php): no message asked.
         'wake'             => array(
             'kind'   => $wake ? $wake['kind'] : '',
@@ -556,6 +558,7 @@ function ws_api_claude_request_schema()
         'design'           => array('page_id' => 'integer', 'page_name' => 'string', 'node_id' => 'string', 'scope' => 'string', 'from_editor' => 'boolean'),
         'task'             => ws_api_claude_task_schema(),
         'summary'          => 'boolean',
+        'job_id'           => 'integer',
         'wake'             => array('kind' => 'string', 'note' => 'string', 'due_at' => 'datetime?'),
         'requested_by'     => array('user_id' => 'integer', 'name' => 'string', 'app_id' => 'integer', 'app_handle' => 'string', 'app_name' => 'string'),
         'reply_message_id' => 'integer?',
@@ -906,6 +909,18 @@ function ws_api_claude_brief($params)
     $viewer = ws_api_claude_guard('workspace.claude.requests.brief');
 
     $row = ws_api_claude_request_for_caller($viewer, $params['id']);
+
+    // A flow job's hand-over (assist_claude.php).
+    if ((int) ($row['assist_job_id'] ?? 0) > 0) {
+        $briefing = ws_assist_claude_brief($row);
+
+        if (!$briefing['ok']) {
+            api_fail(409, 'closed', $briefing['error']);
+        }
+
+        api_ok(array('request_id' => (int) $row['id'], 'text' => $briefing['text']));
+    }
+
     $asker = ws_ai_viewer((int) $row['requested_by']);
 
     if (!$asker) {
@@ -1010,6 +1025,13 @@ function ws_api_claude_claim($params)
         ws_api_claude_instructions_check($row, $params['instructions'] ?? null);
     }
 
+    // A flow job that ended meanwhile is no work any more.
+    $job = ((int) ($row['assist_job_id'] ?? 0) > 0);
+
+    if ($job && !ws_assist_claude_job($row)) {
+        api_fail(409, 'closed', lang('The job is no longer open.'));
+    }
+
     api_dry_run_stop('claimed', 'workspace_claude_request', array('id' => (int) $row['id']));
 
     // One run wins when two reach for the same request; the asker's
@@ -1026,6 +1048,10 @@ function ws_api_claude_claim($params)
     }
 
     ws_claude_react((int) $row['message_id'], '👀', true);
+
+    if ($job) {
+        ws_assist_claude_claimed($row);
+    }
 
     api_ok(ws_api_claude_request_present($viewer, ws_api_claude_request_or_404($row['id'])));
 }
@@ -1238,6 +1264,26 @@ function ws_api_claude_answer($params)
         });
     }
 
+    // A flow job: words only, the job moves on (assist_claude.php).
+    if ((int) ($row['assist_job_id'] ?? 0) > 0) {
+        $refused = ws_assist_claude_answer_refusal($params);
+
+        if ($refused['field'] !== '') {
+            api_fail_validation($refused['error'], $refused['field']);
+        }
+
+        if (!ws_assist_claude_job($row)) {
+            api_fail(409, 'closed', lang('The job is no longer open.'));
+        }
+
+        api_dry_run_stop('answered', 'workspace_claude_request', array('id' => (int) $row['id'], 'origin' => 'job', 'job_id' => (int) $row['assist_job_id']));
+
+        ws_assist_claude_answer($row, ws_tokens_normalise(trim((string) $params['text'])));
+        ws_api_log(lang('Claude answered a flow job'));
+
+        api_ok(ws_api_claude_request_present($viewer, ws_api_claude_request_or_404($row['id'])));
+    }
+
     $origin = ws_api_claude_answer_origin($row);
     $refused = ws_api_claude_answer_input_refusal($origin, $params);
 
@@ -1433,6 +1479,16 @@ function ws_api_claude_fail($params)
 
     $row = ws_api_claude_request_for_caller($viewer, $row['id']);
     $reason = trim(mb_substr(preg_replace('/\s+/u', ' ', (string) $params['reason']), 0, 250));
+
+    // A flow job shows its failure on its work card, not in the channel.
+    if ((int) ($row['assist_job_id'] ?? 0) > 0) {
+        api_dry_run_stop('failed', 'workspace_claude_request', array('id' => (int) $row['id'], 'job_id' => (int) $row['assist_job_id']));
+
+        ws_assist_claude_fail($row, $reason);
+
+        api_ok(ws_api_claude_request_present($viewer, ws_api_claude_request_or_404($row['id'])));
+    }
+
     $reply_id = 0;
     $channel = ((int) ($row['note_id'] ?? 0) > 0) ? null : ws_channel($row['channel_id']);
 

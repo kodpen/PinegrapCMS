@@ -114,7 +114,11 @@ function ws_assist_gate($job, $record_type, $action, $record_id, $fields = array
     $types = ws_change_types();
     $tag = isset($types[$type]) ? (string) $types[$type]['tag'] : $type;
 
-    if (!$actor || (($tag !== '') && !isset(ws_ai_readable_types($actor)[$tag]))) {
+    // The kinds the assistant's application reads: Claude's own for its
+    // job (assist_claude.php).
+    $readable = $actor ? ((((string) ($job['assistant'] ?? '') === 'claude') && function_exists('ws_assist_claude_readable')) ? ws_assist_claude_readable($actor) : ws_ai_readable_types($actor)) : array();
+
+    if (!$actor || (($tag !== '') && !isset($readable[$tag]))) {
         return 'off';
     }
 
@@ -1088,7 +1092,7 @@ function ws_assist_job_start($run, $step, $node, $actor, $action, $routed)
 
     $channel = ws_channel((int) $action['channel_id']);
     $model = (strpos((string) $action['assistant'], 'model:') === 0) ? ws_model_agent_row(ws_model_agent_id_of($action['assistant'])) : null;
-    $allowed = $channel && ($model ? ws_model_channel_allowed($model, $channel) : ws_ai_channel_allowed($channel));
+    $allowed = $channel && ws_step_assist_channel_allowed((string) $action['assistant'], $model, $channel);
 
     if (!$allowed) {
         $fail(ws_step_assist_channel_refusal((string) $action['assistant_name'], $channel ? (string) $channel['name'] : '?', false));
@@ -1613,10 +1617,12 @@ function ws_assist_changes_input($changes, $row)
  * each proposal becomes its record's item, and the job waits for the
  * decisions or ends. Nothing is posted: the proposals wait on the card.
  *
- * @param array  $row  the request
+ * @param array  $row    the request
  * @param string $text
+ * @param bool   $logged its changes were logged as they were written (the
+ *                       job's route, api_assist_jobs.php)
  */
-function ws_assist_answered($row, $text)
+function ws_assist_answered($row, $text, $logged = false)
 {
     $job = ws_assist_job((int) $row['assist_job_id']);
 
@@ -1629,7 +1635,7 @@ function ws_assist_answered($row, $text)
 
     $actor = ws_ai_viewer((int) $job['actor_id']);
 
-    foreach ((array) db_items("SELECT * FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "' AND request_id = '" . (int) $row['id'] . "' ORDER BY id") as $change) {
+    foreach ($logged ? array() : (array) db_items("SELECT * FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "' AND request_id = '" . (int) $row['id'] . "' ORDER BY id") as $change) {
         $ref = $actor ? ws_assist_record_ref($actor, (string) $change['record_type'], (int) $change['record_id']) : null;
         $item = ws_assist_item($job, (string) $change['record_type'], (int) $change['record_id'], $ref ? (string) $ref['label'] : '', 'proposed');
         ws_assist_log((int) $job['id'], 'proposed', array('change' => (int) $change['id'], 'record_type' => (string) $change['record_type'], 'record_id' => (int) $change['record_id']), $item);
@@ -1796,10 +1802,12 @@ function ws_assist_request_failed($row, $reason)
     // Refused for its tokens (a model assistant's month, Pinegrap AI's day):
     // the job is left unfinished rather than failed, a list's records left
     // for the next run.
+    // Claude's tokens are its routine's, counted by no allowance of the site.
     $model = (strpos((string) $row['agent'], 'model:') === 0) ? ws_model_agent_row(ws_model_agent_id_of($row['agent'])) : null;
+    $ai = ((string) $row['agent'] === 'ai');
     $refusal = ($model && function_exists('ws_agent_token_refusal')) ? ws_agent_token_refusal($model) : '';
-    $spent = ws_assist_tokens_spent($refusal, $model ? null : (function_exists('pg_ai_quota') ? pg_ai_quota() : null))
-        || (!$model && ws_assist_site_ai_spent());
+    $spent = ws_assist_tokens_spent($refusal, $ai && function_exists('pg_ai_quota') ? pg_ai_quota() : null)
+        || ($ai && ws_assist_site_ai_spent());
 
     if (!$item) {
         if ($spent) {
@@ -2078,8 +2086,10 @@ function ws_assist_recheck($step)
     $verdict = in_array((string) $job['status'], array('done', 'failed', 'stopped'), true) ? 'settle' : ws_assist_recheck_verdict($job, is_array($request) ? $request : null, $now);
 
     // A list's request waits behind the ones before it: what its time ran
-    // out on is the job's time, not a request never taken up.
-    if (($verdict === 'stale') && ((string) $job['mode'] === 'list')) {
+    // out on is the job's time, not a request never taken up. Claude's
+    // routine takes requests up when it runs: one it did not answer in the
+    // job's time leaves the job unfinished.
+    if (($verdict === 'stale') && (((string) $job['mode'] === 'list') || ((string) $job['assistant'] === 'claude'))) {
         $verdict = 'time';
     }
 

@@ -5310,6 +5310,7 @@
     "The job": "İş",
     "The job and the bike": "İş ve bisiklet",
     "The job applications, the staff requests and the conversations are kept here. Open one, call the candidate or the employer and press Change Status; what you write under it reaches them by e-mail.": "İş başvuruları, personel talepleri ve yazışmalar burada tutulur. Birini açın, adayı ya da işvereni arayın ve Durumu Değiştir'e basın; altına yazdıklarınız onlara e-postayla ulaşır.",
+    "The job cannot be handed over: the site has no secret to sign its token with.": "İş devredilemiyor: sitenin, işin anahtarını imzalayacağı bir gizli anahtarı yok.",
     "The job could not be found.": "İş bulunamadı.",
     "The job could not be started.": "İş başlatılamadı.",
     "The job ended before its list did.": "İş, listesi bitmeden sona erdi.",

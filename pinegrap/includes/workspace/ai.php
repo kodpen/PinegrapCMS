@@ -1274,6 +1274,11 @@ function ws_ai_kick($budget = WS_AI_BUDGET)
     // AI's licence or hold (model_agents.php).
     $models = function_exists('ws_model_kick') ? ws_model_kick($budget) : 'idle';
 
+    // A flow job handed to Claude starts its routine (assist_claude.php).
+    if (function_exists('ws_assist_claude_kick')) {
+        ws_assist_claude_kick();
+    }
+
     // Push doors that failed are knocked again once their wait is over.
     if (function_exists('ws_agent_knocks_retry')) {
         ws_agent_knocks_retry();

@@ -23,8 +23,8 @@ description: A job of the "Complete with an assistant" box on the external API a
 ## What is the job's write route?
 - `workspace.assist_jobs.changes.propose`: POST /workspace/assist-jobs/{id}/changes, workspace:write, dry_run, 201 `WorkspaceAssistJobChanges` ({job_id, changes: [{id, type, action, record_id, status}]}). Body `changes` as the propose route takes them.
 - Order: the token's job is `{id}`; kinds' read scopes (`ws_api_proposal_scopes()`); `ws_changes_input()` for the run's actor (422).
-- Then the gate for every change (`ws_assist_api_write_answer()`: apply → applied, propose → proposed, else 403 and nothing kept); the job's change limit (`ws_assist_changes_cap()`, 422 `limit_reached`, logs `stopped`); `api_dry_run_stop()`; stored under the job's request and card (`ws_changes_store()`), each with its item, a `proposed` line and `ws_assist_apply_at_once()`.
-- It does not settle the job: the assistant's request ends it (`answer`/`fail`, AB22).
+- Then the gate for every change (`ws_assist_api_write_answer()`: apply → applied, propose → proposed, else 403 and nothing kept); the job's change limit (`ws_assist_changes_cap()`, 422 `limit_reached`, logs `stopped`); `api_dry_run_stop()`; stored under the job's open request (none: request 0) and card (`ws_changes_store()`), each with its item, a `proposed` line and `ws_assist_apply_at_once()`; the request's answer does not log them again (`ws_assist_answered(..., true)`).
+- It does not settle the job: the assistant's request ends it (Claude's `answer`/`fail`: `workspace-flows-assist-claude.md`).
 
 ## What does the gate act as?
 - The run's actor (`ws_assist_gate()` reads `actor_id`), whatever the key's owner. The handler of a read still runs with the key owner's rights, so a list read is narrowed by both the kind's gate and the owner.
