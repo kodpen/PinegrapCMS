@@ -5,7 +5,7 @@ module: custom_form_kind
 ---
 
 ## What does a "Scale question" store?
-- Kind `{"is": "scale", "from": 0|1 (default 0), "to": 5..10 (default 10), "left": text, "right": text}` in `form_fields.rules`, on a radio group only (type stays `radio button`). Drawing: board N2 of `form-new-fields-drawing.md`; plan step FF2 of `plans/forms-stronger.md`.
+- Kind `{"is": "scale", "from": 0|1 (default 0), "to": 5..10 (default 10), "left": text, "right": text}` in `form_fields.rules`, on a radio group only (type stays `radio button`). Drawing: board N2 of `form-new-fields-drawing.md`; built by FF2 (`custom-form-surveys.md`).
 - The end texts are plain, one line, at most 80 characters (`pg_cf_scale_end_clean()`, twin `_cfScaleEndClean()`).
 - Its options are the numbers From to To (`pg_cf_kind_numbers()`, which also gives a rating's 1 to N): `_pg_cf_controls()` replaces the drawn ones through `pg_cf_kind_options()`, so the site's option check refuses any other answer. Stored: the number.
 
@@ -25,4 +25,4 @@ module: custom_form_kind
 ## Why are the labels not the drawing's words?
 - The designer's words are global `_sdT()` keys with one Turkish each: "Scale" is the transform's "Büyüme", "From"/"To" the mail's "Kimden"/"Kime", "Not at all" the review's "Tekrarlanmaz". So the field is "Scale question" (as N3's "Table question"), the rows "Lowest number" / "Highest number", the default ends "Not at all likely" / "Extremely likely".
 
-Related: docs/memory/designer/custom-form-kind.md, docs/memory/designer/form-new-fields-drawing.md, docs/memory/plans/forms-stronger.md
+Related: docs/memory/designer/custom-form-kind.md, docs/memory/designer/form-new-fields-drawing.md, docs/memory/designer/custom-form-surveys.md

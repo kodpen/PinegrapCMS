@@ -5,7 +5,7 @@ module: custom_form_kind
 ---
 
 ## What does a "Table question" store?
-- Each body row is a radio group and a form field of its own, named after its statement; the columns are every row's options and the stored answer is the column's text. Drawing: board N3 of `form-new-fields-drawing.md`; plan step FF3 of `plans/forms-stronger.md`.
+- Each body row is a radio group and a form field of its own, named after its statement; the columns are every row's options and the stored answer is the column's text. Drawing: board N3 of `form-new-fields-drawing.md`; built by FF3 (`custom-form-surveys.md`).
 - The row's first radio carries the kind `{"is": "table", "table": <id>, "row": <statement>}` in `form_fields.rules`, on a radio group only (type stays `radio button`). The id is the table's `data-pg-table` (`pg_cf_table_id_clean()`: letters, digits, `_`, `-`, at most 40; without it there is no kind); the statement is plain, one line, at most 200 characters (`pg_cf_table_row_clean()`, twin `_cfTableRowClean()`).
 - A required table asks every row: the "Required field" switch of any row sets `required` on every radio of the table. The site's option check of `custom_form.php` refuses an answer that is not a column, as for any radio group.
 
@@ -23,4 +23,4 @@ module: custom_form_kind
 - The canvas has the same text in `IFRAME_CSS` (a test compares them), plus a rule that keeps a cell's label wrapper in the flow so the radio can be picked.
 - Site: the custom form widget adds `pg_cf_table_assets()` (the stylesheet only) once a page when the output has `data-pg-table`.
 
-Related: docs/memory/designer/custom-form-kind.md, docs/memory/designer/custom-form-scale.md, docs/memory/designer/form-new-fields-drawing.md, docs/memory/plans/forms-stronger.md
+Related: docs/memory/designer/custom-form-kind.md, docs/memory/designer/custom-form-scale.md, docs/memory/designer/form-new-fields-drawing.md, docs/memory/designer/custom-form-surveys.md

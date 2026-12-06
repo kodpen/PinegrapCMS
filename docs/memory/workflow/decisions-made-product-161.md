@@ -24,6 +24,6 @@ description: Decisions made, product part 161 (2026-12-04), designed forms: wide
 - Decided: Submitted Forms narrowed to a form gets a "Summary" tab: the average for a rating or a scale, the spread for a choice, the latest answers for a text. The list and the export stay. No schema.
 
 ## Where is it built?
-- Plan `plans/forms-stronger.md`; the drawings in words: `designer/form-conditions-drawing.md`, `designer/form-new-fields-drawing.md`, `ui/form-summary-drawing.md`.
+- Built in 2026.11 (`designer/custom-form-surveys.md`); the drawings in words: `designer/form-conditions-drawing.md`, `designer/form-new-fields-drawing.md`, `ui/form-summary-drawing.md`.
 
-Related: docs/memory/plans/forms-stronger.md, docs/memory/designer/custom-form-overview.md, docs/memory/workflow/decisions-made-product-160.md
+Related: docs/memory/designer/custom-form-surveys.md, docs/memory/designer/custom-form-overview.md, docs/memory/workflow/decisions-made-product-160.md

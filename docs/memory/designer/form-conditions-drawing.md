@@ -30,4 +30,4 @@ description: Drawing of a designed form's wider conditions in words, boards C1 t
 5. Turning it off drops the values typed and shows every field again as in line 2. Nothing typed is ever saved into the design.
 6. A phone: the switch stays in the bar with its label.
 
-Related: docs/memory/plans/forms-stronger.md, docs/memory/designer/custom-form-shown-when.md, docs/memory/designer/custom-form-field-rules.md
+Related: docs/memory/designer/custom-form-surveys.md, docs/memory/designer/custom-form-shown-when.md, docs/memory/designer/custom-form-field-rules.md

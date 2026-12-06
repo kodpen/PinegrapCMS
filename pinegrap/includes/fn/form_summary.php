@@ -529,7 +529,8 @@ function pg_form_summary_table_title($label, $row)
  * then any other row's new ones. Pure.
  *
  * @param array $entries the summary's entries, the rows shaped as choices
- *                       with `table` (the table id) and `row`
+ *                       with `table` (the table id), `row`, `table_title`
+ *                       and `order` (option value => label, the form's order)
  * @return array the entries with each table's rows folded into the first
  */
 function pg_form_summary_tables($entries)
@@ -565,6 +566,14 @@ function pg_form_summary_tables($entries)
         $card = &$out[$at[$table]];
         $card['ids'] = array_merge($card['ids'], $entry['ids'] ?? array($entry['id']));
         $counts = array();
+
+        // The row's columns in the form's order, then a stored value that
+        // is no column (the bars come most first).
+        foreach ($entry['order'] ?? array() as $value => $label) {
+            if (!isset($card['columns'][(string) $value])) {
+                $card['columns'][(string) $value] = array('value' => (string) $value, 'label' => $label, 'option' => true, 'place' => count($card['columns']));
+            }
+        }
 
         foreach ($entry['options'] as $bar) {
             if (!isset($card['columns'][$bar['value']])) {
@@ -627,7 +636,7 @@ function pg_form_summary_like_start($text)
  * @param array            $deps
  * @return array array('submissions' => int, 'fields' => list of entries:
  *               id, ids, name, label, title, kind, shape, answers, and by
- *               shape values + average + scale + from (number), options
+ *               shape values + average + scale + from + look (number), options
  *               (choice, with other_latest beside an "Other" bar), columns
  *               + rows (table), ranks (ranking), latest (text))
  */
@@ -741,6 +750,7 @@ function pg_form_summary($user, $page_ids, array $deps = array())
             $entry = array_merge($entry, pg_form_summary_number($kind, $values));
             $entry['scale'] = ($kind['is'] === 'scale') ? $kind['to'] : $kind['count'];
             $entry['from'] = ($kind['is'] === 'scale') ? $kind['from'] : 1;
+            $entry['look'] = ($kind['is'] === 'rating') ? $kind['shape'] : '';
 
             // A stored number outside the scale is no answer of it.
             if (!in_array($id, $counted, true)) {
@@ -768,6 +778,17 @@ function pg_form_summary($user, $page_ids, array $deps = array())
             }
 
             if ($shape === 'table') {
+                $entry['order'] = array();
+
+                foreach ($field_options as $option) {
+                    $value = (string) ($option['value'] ?? '');
+
+                    if (($value !== '') && !isset($entry['order'][$value])) {
+                        $label = trim((string) ($option['label'] ?? ''));
+                        $entry['order'][$value] = ($label !== '') ? $label : $value;
+                    }
+                }
+
                 $entry['table'] = $kind['table'];
                 $entry['row'] = $kind['row'];
                 $entry['table_title'] = pg_form_summary_table_title($field['label'] ?? '', $kind['row']);
@@ -835,4 +856,210 @@ function pg_form_summary_rows($sql, $params)
     }
 
     return $rows;
+}
+
+/**
+ * A count and a share as the bars show them: "3 · 60%". Pure but for the
+ * site's number separators.
+ *
+ * @param int   $count
+ * @param float $share 0..1
+ * @return string
+ */
+function pg_form_summary_count_text($count, $share)
+{
+    return (int) $count . ' · ' . pg_format_number($share * 100, 0) . '%';
+}
+
+/**
+ * One bar: its label and its figure on a line, the bar under them. Pure.
+ *
+ * @param string $label_html the label, escaped
+ * @param string $figure     the figure, plain
+ * @param float  $share      the bar's width, 0..1
+ * @return string
+ */
+function pg_form_summary_bar_html($label_html, $figure, $share)
+{
+    $width = max(0, min(100, round($share * 100, 1)));
+
+    return '<div class="pg-form-summary-bar-line"><span class="pg-text-2">' . $label_html . '</span>'
+        . '<span class="pg-text-meta pg-tabular">' . h($figure) . '</span></div>'
+        . '<div class="progress" role="presentation"><div class="progress-bar" style="width:' . $width . '%"></div></div>';
+}
+
+/**
+ * Texts cut at two lines (a text field's latest answers, an "Other"
+ * option's texts). Pure.
+ *
+ * @param array  $latest list of array('text')
+ * @param string $class  more classes
+ * @return string
+ */
+function pg_form_summary_texts_html($latest, $class = '')
+{
+    if (!$latest) {
+        return '';
+    }
+
+    $html = '<ul class="pg-form-summary-texts' . $class . '">';
+
+    foreach ($latest as $item) {
+        $html .= '<li class="pg-text-2">' . h(trim((string) $item['text'])) . '</li>';
+    }
+
+    return $html . '</ul>';
+}
+
+// The colours of a table question's columns, in turn.
+function pg_form_summary_tones()
+{
+    return array('blue', 'teal', 'amber', 'violet', 'rose', 'gray');
+}
+
+/**
+ * A card's body by its entry's shape (board S1, lines 4 to 9). Pure but
+ * for lang() and the number separators.
+ *
+ * @param array  $entry    an entry of pg_form_summary()
+ * @param string $list_url the list's address ("All answers")
+ * @return string
+ */
+function pg_form_summary_card_body($entry, $list_url)
+{
+    $answers = (int) $entry['answers'];
+
+    switch ($entry['shape']) {
+        case 'number':
+            $average = ($entry['average'] === null) ? '–' : pg_format_number($entry['average'], 1);
+            $beside = '';
+
+            // A star or heart rating shows its icons filled to the average,
+            // to the nearest half; a numbered rating and a scale "of N".
+            if (($entry['kind'] === 'rating') && (($entry['look'] ?? '') !== 'number') && ($entry['average'] !== null)) {
+                $icon = (($entry['look'] ?? '') === 'heart') ? 'heart' : 'star';
+                $filled = round($entry['average'] * 2) / 2;
+
+                for ($i = 1; $i <= (int) $entry['scale']; $i++) {
+                    $beside .= '<i class="bi bi-' . $icon . (($i <= $filled) ? '-fill' : ((($i - 0.5) == $filled) ? '-half' : '')) . '" aria-hidden="true"></i>';
+                }
+
+                $beside = '<span class="visually-hidden">' . h(lang(array('string' => 'of {var:1}', 'vars' => $entry['scale']))) . '</span>' . $beside;
+            } else {
+                $beside = h(lang(array('string' => 'of {var:1}', 'vars' => $entry['scale'])));
+            }
+
+            $html = '<p class="pg-figure-value">' . h($average) . ' <small class="fg-warning-emphasis">' . $beside . '</small></p>'
+                . '<ul class="list-unstyled mb-0 pg-form-summary-bars">';
+
+            foreach ($entry['values'] as $value) {
+                $html .= '<li>' . pg_form_summary_bar_html(h($value['value']), (string) $value['count'], $answers ? $value['count'] / $answers : 0) . '</li>';
+            }
+
+            return $html . '</ul>';
+
+        case 'choice':
+            $html = '<ul class="list-unstyled mb-0 pg-form-summary-bars">';
+
+            foreach ($entry['options'] as $bar) {
+                $html .= '<li>' . pg_form_summary_bar_html(h($bar['label']), pg_form_summary_count_text($bar['count'], $bar['share']), $bar['share']);
+
+                if (!empty($bar['other'])) {
+                    $html .= pg_form_summary_texts_html($entry['other_latest'] ?? array(), ' pg-form-summary-other');
+                }
+
+                $html .= '</li>';
+            }
+
+            return $html . '</ul>';
+
+        case 'table':
+            $tones = pg_form_summary_tones();
+            $html = '<ul class="pg-form-summary-legend pg-text-meta">';
+
+            foreach ($entry['columns'] as $i => $column) {
+                $html .= '<li><i class="pg-form-summary-dot pg-tone-' . $tones[$i % count($tones)] . '" aria-hidden="true"></i>' . h($column['label']) . '</li>';
+            }
+
+            $html .= '</ul><ul class="list-unstyled mb-0 pg-form-summary-bars">';
+
+            foreach ($entry['rows'] as $row) {
+                $total = array_sum($row['counts']);
+                $said = array();
+                $parts = '';
+
+                foreach ($entry['columns'] as $i => $column) {
+                    $count = $row['counts'][$i];
+                    $said[] = $column['label'] . ' ' . $count;
+
+                    if ($count > 0) {
+                        $parts .= '<div class="progress" style="width:' . round($count / $total * 100, 1) . '%"><div class="progress-bar pg-tone-' . $tones[$i % count($tones)] . '"></div></div>';
+                    }
+                }
+
+                $html .= '<li><div class="pg-form-summary-bar-line"><span class="pg-text-2">' . h($row['label']) . '</span>'
+                    . '<span class="pg-text-meta pg-tabular">' . h(lang(array('string' => '{var:1} answer{suffix:1}', 'vars' => (int) $row['answers'], 'suffix' => 's'))) . '</span></div>'
+                    . '<div class="progress-stacked" role="img" aria-label="' . h(implode(', ', $said)) . '">' . $parts . '</div></li>';
+            }
+
+            return $html . '</ul>';
+
+        case 'ranking':
+            $html = '<ol class="list-unstyled mb-0 pg-form-summary-bars">';
+
+            foreach ($entry['ranks'] as $place => $rank) {
+                $html .= '<li class="pg-form-summary-bar-line"><span class="pg-text-2"><b class="pg-tabular">' . ($place + 1) . '.</b> ' . h($rank['label']) . '</span>'
+                    . '<span class="pg-text-meta pg-tabular" title="' . h(lang('Average place')) . '">' . h(($rank['average'] === null) ? '–' : pg_format_number($rank['average'], 1)) . '</span></li>';
+            }
+
+            return $html . '</ol>';
+
+        case 'text':
+            if (!$entry['latest']) {
+                return '<p class="pg-text-meta mb-0">' . h(lang('No answer in this period.')) . '</p>';
+            }
+
+            return pg_form_summary_texts_html($entry['latest'])
+                . '<p class="mt-3 mb-0"><a class="pg-button pg-button-quiet pg-button-sm" href="' . h($list_url) . '"><i class="bi bi-list-ul" aria-hidden="true"></i>' . h(lang('All answers')) . '</a></p>';
+    }
+
+    return '';
+}
+
+/**
+ * The Summary tab's content (board S1): the head line "N submissions ·
+ * <period>", then one card per question, two columns from 992 px; the
+ * look's empty state when no submission is in the period. Pure but for
+ * lang() and the number separators.
+ *
+ * @param array  $summary  pg_form_summary()'s answer
+ * @param string $period   the list's period as text (pg_list_period_heading())
+ * @param string $list_url the list's address
+ * @return string markup
+ */
+function pg_form_summary_cards_html($summary, $period, $list_url = 'view_submitted_forms.php')
+{
+    $count = (int) $summary['submissions'];
+    $html = '<p class="pg-text-2 mb-5"><b class="pg-tabular">'
+        . h(lang(array('string' => '{var:1} submission{suffix:1}', 'vars' => $count, 'suffix' => 's'))) . '</b>'
+        . ((trim((string) $period) !== '') ? ' · ' . h($period) : '') . '</p>';
+
+    if (!$count || !$summary['fields']) {
+        return $html . '<div class="pg-card-inner"><div class="ws-empty py-5"><i class="bi bi-bar-chart" aria-hidden="true"></i>'
+            . h(!$count ? lang('No submissions in this period.') : lang('This form has no question to sum up.')) . '</div></div>';
+    }
+
+    $html .= '<div class="row row-cols-1 lg:row-cols-2 g-7">';
+
+    foreach ($summary['fields'] as $entry) {
+        $id = 'pg_form_summary_' . (int) $entry['id'];
+        $html .= '<div class="col"><section class="pg-card pg-look-pad h-100" aria-labelledby="' . $id . '">'
+            . '<div class="pg-form-summary-card-head"><h3 class="pg-title-status" id="' . $id . '"'
+            . (($entry['title'] ?? '') !== '' ? ' title="' . h($entry['title']) . '"' : '') . '>' . h($entry['label']) . '</h3>'
+            . '<span class="pg-text-meta pg-tabular">' . h(lang(array('string' => '{var:1} answer{suffix:1}', 'vars' => (int) $entry['answers'], 'suffix' => 's'))) . '</span></div>'
+            . pg_form_summary_card_body($entry, $list_url)
+            . '</section></div>';
+    }
+
+    return $html . '</div>';
 }

@@ -45449,3 +45449,88 @@ main#content.pg-install {
 }
 
 }
+
+/* Submitted Forms, the "Summary" tab (view_submitted_forms.php?view=summary,
+   pg_form_summary_cards_html()): a card's label and answer count on one
+   line, a bar's label and figure over Bootstrap's progress bar, a table
+   question's legend and stacked bars in the tone colours, the latest texts
+   cut at two lines. Places only; the parts are the look's (pg-card,
+   pg-figure-value, pg-text-*). Long labels wrap, so nothing scrolls
+   sideways on a phone. */
+@layer custom {
+
+.pg-form-summary-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+  margin-bottom: 12px;
+}
+.pg-form-summary-card-head > h3 {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.pg-form-summary-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.pg-form-summary-bar-line {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 4px;
+}
+.pg-form-summary-bar-line > :first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.pg-form-summary-bar-line > :last-child {
+  flex: none;
+}
+.pg-form-summary .progress,
+.pg-form-summary .progress-stacked {
+  --bs-progress-height: 0.5rem;
+}
+.pg-form-summary .progress-bar[class*="pg-tone-"],
+.pg-form-summary-dot {
+  background-color: var(--pg-tone);
+}
+.pg-form-summary-dot {
+  display: inline-block;
+  width: 0.625rem;
+  height: 0.625rem;
+  margin-right: 6px;
+  border-radius: 50%;
+}
+.pg-form-summary-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 0 0 10px;
+  padding: 0;
+  list-style: none;
+}
+.pg-form-summary-texts {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pg-form-summary-texts > li {
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+.pg-form-summary-other {
+  margin: 8px 0 0 12px;
+}
+
+}

@@ -5,7 +5,7 @@ module: custom_form_kind
 ---
 
 ## What is it?
-- A radio group, check boxes or a picture choice may end with an "Other" option whose text the visitor types. Drawing: board N6 of `form-new-fields-drawing.md`; plan step FF6 of `plans/forms-stronger.md`.
+- A radio group, check boxes or a picture choice may end with an "Other" option whose text the visitor types. Drawing: board N6 of `form-new-fields-drawing.md`; built by FF6 (`custom-form-surveys.md`).
 - Which kinds take it: `pg_cf_kind_takes_other()` (plain radio group, check boxes, `picture`); a rating, a scale, a table row and a ranking never do. Twin `_cfOtherTakes()`.
 - Stored: `form_fields.rules.other = {"label": <the option's text>}` (`pg_cf_other_clean()`: plain, one line, at most 200 characters, "Other" when empty), kept by `pg_cf_rules_clean()`. No column.
 
@@ -28,4 +28,4 @@ module: custom_form_kind
 - A condition on the field ("Show this field if …") sees the mark `pg-other` while the form is filled.
 - Not handled: a record saved for later and opened again, and Edit Submitted Form, show no radio chosen for an "Other" answer (the stored text is no option).
 
-Related: docs/memory/designer/custom-form-kind.md, docs/memory/designer/custom-form-picture.md, docs/memory/designer/form-new-fields-drawing.md, docs/memory/plans/forms-stronger.md
+Related: docs/memory/designer/custom-form-kind.md, docs/memory/designer/custom-form-picture.md, docs/memory/designer/form-new-fields-drawing.md, docs/memory/designer/custom-form-surveys.md

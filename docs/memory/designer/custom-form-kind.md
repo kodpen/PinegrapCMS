@@ -7,7 +7,7 @@ module: custom_form_kind
 ## What is a field's kind?
 - A key of `form_fields.rules`: `{"kind": {"is": "rating", …its settings}}`. No column and no new `form_fields.type` value. Not `_cf.kind`, which is a collection field's kind (`collection-fields.md`).
 - A field without a kind is what its control says: `pg_cf_field_kind($field)` returns `array('is' => <form_fields.type>)`. Its designer twin is `_cfKindOf(lead)`; `_cfFieldsOf()` gives every field a `kind`.
-- `pg_cf_kind_clean($kind, $type)` (`includes/fn/custom_form_kind.php`) gives the one shape, or null for an unknown kind or one that does not fit the type; `pg_cf_rules_clean()` keeps `kind` through it. Plan step FF1 of `plans/forms-stronger.md`.
+- `pg_cf_kind_clean($kind, $type)` (`includes/fn/custom_form_kind.php`) gives the one shape, or null for an unknown kind or one that does not fit the type; `pg_cf_rules_clean()` keeps `kind` through it. built by FF1 (`custom-form-surveys.md`).
 - Kinds so far: `rating` (below), `scale` (`custom-form-scale.md`), `table` (`custom-form-table.md`), `ranking` (`custom-form-ranking.md`, on a pick list or a text area) and `picture` (`custom-form-picture.md`, on a radio group or check boxes). The "Other" option is no kind but a rule of its own, `rules.other` (`custom-form-other.md`).
 
 ## What does a "Star rating" store?
@@ -28,4 +28,4 @@ module: custom_form_kind
 - Used in `get_variable_submitted_form_data_for_content()` (`includes/fn/content.php`): the `^^field^^` values of the form mails and of record pages on the site.
 - The CSV export and the API keep the stored number: the import reads the export back, and an integration reads a number. Edit Submitted Form shows the radios 1 to N.
 
-Related: docs/memory/designer/custom-form-overview.md, docs/memory/designer/custom-form-scale.md, docs/memory/plans/forms-stronger.md, docs/memory/designer/form-new-fields-drawing.md
+Related: docs/memory/designer/custom-form-overview.md, docs/memory/designer/custom-form-scale.md, docs/memory/designer/custom-form-surveys.md, docs/memory/designer/form-new-fields-drawing.md
