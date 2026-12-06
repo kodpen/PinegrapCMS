@@ -185,6 +185,40 @@ function test_workspace_task_fields_value_text()
 	pg_assert_same('✓', ws_task_field_value_text($fields[6], true), 'a ticked checkbox');
 }
 
+function test_workspace_task_fields_window_count()
+{
+	pg_assert_same('4 of 10', ws_task_fields_count_text(4), 'the window\'s head');
+	pg_assert_same('0 of 10', ws_task_fields_count_text(-2), 'never below none');
+}
+
+function test_workspace_task_fields_which_reach_the_card()
+{
+	$fields = ws_task_fields_test_fields();
+	$fields[5]['options']['card'] = true;
+	$fields[6]['options']['card'] = true;
+
+	pg_assert_same(array(3, 6), array_map(function ($f) { return (int) $f['id']; }, ws_task_fields_for_card(array_reverse($fields))), 'marked ones in the channel\'s order, two at most');
+	pg_assert_same(array(), ws_task_fields_for_card(array($fields[0], $fields[1])), 'none marked, no line');
+}
+
+function test_workspace_task_fields_card_line_parts()
+{
+	$fields = ws_task_fields_test_fields();
+	$fields[2]['options']['card'] = false;
+	$fields[5]['options']['card'] = true;
+	$fields[5]['options']['choices'][0]['color'] = 'amber';
+	$fields[6]['options']['card'] = true;
+
+	$parts = ws_task_field_card_parts($fields, array('6' => 'review', '7' => true));
+	pg_assert_same(array(
+		array('name' => 'Stage', 'text' => 'Review', 'tone' => 'amber', 'tick' => false),
+		array('name' => 'Signed', 'text' => '', 'tone' => '', 'tick' => true),
+	), $parts, 'a status with its tone, a ticked checkbox as its name');
+
+	pg_assert_same(array(), ws_task_field_card_parts($fields, array('6' => 'gone', '7' => false)), 'an empty value is not drawn');
+	pg_assert_same(array(), ws_task_field_card_parts($fields, array('1' => 'Not on the card')), 'a field not marked is not drawn');
+}
+
 function test_workspace_task_fields_export_line()
 {
 	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/channel_export.php');

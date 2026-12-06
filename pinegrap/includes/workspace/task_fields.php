@@ -363,6 +363,96 @@ function ws_task_field_value_text($field, $value, $people = array())
 }
 
 /**
+ * The count in the "Task fields" window's head, "4 of 10". Pure but for
+ * lang().
+ *
+ * @param int $count the channel's fields
+ * @return string
+ */
+function ws_task_fields_count_text($count)
+{
+    return sprintf(lang('%1$d of %2$d'), max(0, (int) $count), WS_TASK_FIELDS_MAX);
+}
+
+/**
+ * The fields a Board card shows, in the channel's order: those marked
+ * "On the card", never more than WS_TASK_FIELDS_ON_CARD_MAX. Pure.
+ *
+ * @param array[] $fields the channel's fields (options decoded)
+ * @return array[]
+ */
+function ws_task_fields_for_card($fields)
+{
+    $out = array();
+
+    foreach ((array) $fields as $field) {
+        if (is_array($field) && ws_task_field_on_card($field)) {
+            $out[] = $field;
+        }
+    }
+
+    usort($out, function ($a, $b) {
+        return array((int) ($a['position'] ?? 0), (int) ($a['id'] ?? 0)) <=> array((int) ($b['position'] ?? 0), (int) ($b['id'] ?? 0));
+    });
+
+    return array_slice($out, 0, WS_TASK_FIELDS_ON_CARD_MAX);
+}
+
+/**
+ * The parts of a card's quiet fields line, "Budget 12.000 TRY · Stage
+ * Review": the name in quiet text and the value in the card's ink, a
+ * status with its tone; an empty value is left out and a ticked checkbox is
+ * its name with a tick. Pure.
+ *
+ * @param array[] $fields the channel's fields
+ * @param array   $values field id => value (ws_task_field_values())
+ * @param array   $people user id => name
+ * @return array[] name, text, tone (a status choice's colour), tick
+ */
+function ws_task_field_card_parts($fields, $values, $people = array())
+{
+    $parts = array();
+
+    foreach (ws_task_fields_for_card($fields) as $field) {
+        $key = (string) (int) $field['id'];
+
+        if (!array_key_exists($key, (array) $values)) {
+            continue;
+        }
+
+        $value = $values[$key];
+
+        if ((string) $field['type'] === 'checkbox') {
+            if ($value === true) {
+                $parts[] = array('name' => (string) $field['name'], 'text' => '', 'tone' => '', 'tick' => true);
+            }
+
+            continue;
+        }
+
+        $text = ws_task_field_value_text($field, $value, $people);
+
+        if ($text === '') {
+            continue;
+        }
+
+        $tone = '';
+
+        if ((string) $field['type'] === 'status') {
+            foreach ((array) (ws_task_field_column($field)['options']['choices'] ?? array()) as $choice) {
+                if ((string) ($choice['key'] ?? '') === (string) $value) {
+                    $tone = (string) ($choice['color'] ?? '');
+                }
+            }
+        }
+
+        $parts[] = array('name' => (string) $field['name'], 'text' => $text, 'tone' => $tone, 'tick' => false);
+    }
+
+    return $parts;
+}
+
+/**
  * A refusal code as a sentence.
  *
  * @param string $error
