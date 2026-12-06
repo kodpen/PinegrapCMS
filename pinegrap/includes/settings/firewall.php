@@ -31,11 +31,13 @@ require_once(PG_FUNCTIONS_DIR . '/includes/settings/fold.php');
 // notice beside Trusted Proxies.
 $waf_own_address = function_exists('waf_client_ip') ? (string) waf_client_ip() : '';
 
-// That address is the server's or a proxy's own (loopback, a listed proxy
-// whose header was missing) or a private one: every visitor behind it reads
-// as the same address. The Firewall and Trusted Proxies cards warn of it;
-// the Trusted proxies row asks for attention.
+// That address is a private one or a listed proxy's own (its header was
+// missing): every visitor behind it reads as the same address. The cards
+// warn of it; the Trusted proxies row asks for attention. Loopback is left
+// out, as the Trusted Proxies card leaves it out: a site opened on the
+// machine it runs on is the usual case.
 $waf_own_shared = !empty($waf_schema_ready) && ($waf_own_address !== '') && function_exists('waf_ip_is_infrastructure')
+    && !waf_ip_in_any($waf_own_address, array('127.0.0.0/8', '::1/128'))
     && (waf_ip_is_infrastructure($waf_own_address) || waf_ip_is_private_or_reserved($waf_own_address));
 
 // A proxy on a public address that is not listed: this request's own peer

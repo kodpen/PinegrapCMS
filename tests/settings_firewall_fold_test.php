@@ -314,10 +314,10 @@ function test_settings_firewall_fold_parts_say_firewall_off()
 	pg_assert_same(lang('No address is banned by the firewall now'), pg_firewall_fold_addresses(0, 0, 0, false)['line'], 'no list, nothing to add');
 }
 
-// Behind a reverse proxy that is not listed (nginx on the same machine, a
-// container network, a tunnel), the operator's own request resolves to the
-// proxy's loopback or private address: every visitor shares it, and the
-// cards warn, so the row says so and opens.
+// Behind a reverse proxy that is not listed (a container network, a load
+// balancer on a private network), the operator's own request resolves to the
+// proxy's private address: every visitor shares it, and the cards warn, so
+// the row says so and opens.
 function test_settings_firewall_fold_proxies_shared_address()
 {
 	$shared = pg_firewall_fold_proxies(0, false, true);

@@ -15,7 +15,7 @@ module: firewall_settings_fold
 - Bots (`pgset-bots`): whether unknown bots are refused, and how many the operator allowed or blocked; holds Block unknown bots, Allowed bots, Blocked bots.
 - Addresses (`pgset-iplists`): the automatic bans sentence ("No address is banned by the firewall now", "2 addresses banned now"), then the hand-written counts. Holds the two IP lists and the same sentence with "See the bans", which opens the drawer `waf_bans_drawer` (`pg_settings_drawer()`) with the table of active automatic bans and their Release buttons.
 - Countries (`pgset-countries`): the restriction and the number of countries; attention only in Block mode when the operator's own request is refused (Monitor: "yours would be refused in Block mode").
-- Trusted proxies (`pgset-proxies`): how many are listed; attention when a proxy staff came through is not listed, or when the operator's own request resolves to a loopback, private or proxy address ("every visitor reads as one address", `$waf_own_shared`).
+- Trusted proxies (`pgset-proxies`): how many are listed; attention when a proxy staff came through is not listed, or when the operator's own request resolves to a private (not loopback) or listed proxy's address ("every visitor reads as one address", `$waf_own_shared`).
 - Firewall off (`$waf_fold_firewall`): Limits, Bots, Addresses and Countries end with "not applied while the firewall is off" when they hold something (`waf_run()` returns before them).
 
 ## What moved, and why?

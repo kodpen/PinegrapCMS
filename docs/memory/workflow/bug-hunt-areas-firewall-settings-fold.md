@@ -10,7 +10,7 @@ module: firewall_settings_fold
 ## What was fixed?
 - Countries: with the firewall off or in Monitor mode the row opened with "yours is refused" and the card said the site's pages do not open, though the restriction runs only while the firewall is on and refuses only in Block mode. Now attention only in Block mode; Monitor says "yours would be refused in Block mode".
 - Limits, Bots, Addresses, Countries: with the firewall off they still read "Unknown bots are refused" or "300 requests a minute from one address". Now they end with "not applied while the firewall is off" when they hold something it would apply.
-- Trusted proxies: behind an unlisted reverse proxy on the same machine (nginx, a tunnel) or a private network, the operator's address is loopback or private and every visitor shares it; the cards warned, the row said "None listed" and stayed closed. Now "every visitor reads as one address" and attention.
+- Trusted proxies: behind an unlisted reverse proxy on a private network (a container network, a load balancer), the operator's address is private and every visitor shares it; the cards warned, the row said "None listed" and stayed closed. Now "every visitor reads as one address" and attention. Loopback is left out, as the Trusted Proxies card leaves it out (a site opened on its own machine, the sandbox).
 - HTTPS: over plain HTTP through an untrusted proxy reporting HTTPS the card says Secure Mode cannot be turned on yet; the row now says "a proxy reports HTTPS but is not trusted" and asks for attention.
 
 ## What read clean?
