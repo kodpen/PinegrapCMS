@@ -314,3 +314,30 @@ function pg_referral_report_names(array $contact_ids)
 
     return $names;
 }
+
+/**
+ * A top referrer's name cell for a reader who may read contacts: the name
+ * linked to the contact only when the reader may open it
+ * (pg_can_open_contact()) and the contact is still there; otherwise "Name
+ * not shown" without a link, so a role-3 reader sees no name from outside
+ * their contact groups and no link ends on "Access denied" or "Record not
+ * found". Pure.
+ *
+ * @param int   $contact_id
+ * @param array $names    pg_referral_report_names()
+ * @param bool  $may_open pg_can_open_contact() for this contact
+ * @return string
+ */
+function pg_referral_report_name_cell($contact_id, array $names, $may_open)
+{
+    $contact_id = (int) $contact_id;
+    $hidden = '<span class="fg-secondary">' . h(lang('Name not shown')) . '</span>';
+
+    if (!$may_open || !isset($names[$contact_id])) {
+        return '<th scope="row" class="fw-normal">' . $hidden . '</th>';
+    }
+
+    $name = ((string) $names[$contact_id] !== '') ? h($names[$contact_id]) : $hidden;
+
+    return '<th scope="row" class="fw-normal"><a href="' . h('edit_contact.php?id=' . $contact_id) . '">' . $name . '</a></th>';
+}
