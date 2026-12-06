@@ -281,29 +281,8 @@ function pg_seo_build_link_graph()
     $processed = 0;
 
     foreach (array_keys($candidates) as $page_id) {
-        $findings = array();
-
-        if (empty($incoming[$page_id])) {
-            $findings['orphan_page'] = array(
-                'code' => 'orphan_page',
-                'severity' => $severities['orphan_page'],
-                'occurrences' => 1,
-                'source' => 'generated',
-                'detail' => '',
-            );
-        }
-
+        $findings = pg_seo_link_graph_findings($page_id, $incoming, $depth, $maps['home_page_id'], $severities);
         $page_depth = isset($depth[$page_id]) ? $depth[$page_id] : null;
-
-        if (($page_depth !== null) && ($page_depth > 3)) {
-            $findings['depth_too_deep'] = array(
-                'code' => 'depth_too_deep',
-                'severity' => $severities['depth_too_deep'],
-                'occurrences' => 1,
-                'source' => 'generated',
-                'detail' => (string) $page_depth,
-            );
-        }
 
         pg_seo_store_issues('page', $page_id, $findings, 'graph');
 

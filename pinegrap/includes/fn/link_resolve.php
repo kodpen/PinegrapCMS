@@ -783,3 +783,45 @@ function pg_seo_link_graph_edges($rows)
 
     return array('incoming' => $incoming, 'outgoing' => $outgoing);
 }
+
+/**
+ * The graph findings of one page: orphan_page when nothing links to it,
+ * depth_too_deep when the click path from the home page is longer than three.
+ * The home page is never an orphan: the site's own address reaches it, and a
+ * link to it written as the bare host or only from its own menu counts as no
+ * incoming link.
+ *
+ * @param int   $page_id
+ * @param array $incoming     page id => link count (pg_seo_link_graph_edges())
+ * @param array $depth        page id => clicks from the home page
+ * @param int   $home_page_id
+ * @param array $severities   code => severity (pg_seo_link_severities())
+ * @return array code => finding
+ */
+function pg_seo_link_graph_findings($page_id, $incoming, $depth, $home_page_id, $severities)
+{
+    $page_id = (int) $page_id;
+    $findings = array();
+
+    if (empty($incoming[$page_id]) && ($page_id !== (int) $home_page_id)) {
+        $findings['orphan_page'] = array(
+            'code' => 'orphan_page',
+            'severity' => $severities['orphan_page'],
+            'occurrences' => 1,
+            'source' => 'generated',
+            'detail' => '',
+        );
+    }
+
+    if (isset($depth[$page_id]) && ($depth[$page_id] > 3)) {
+        $findings['depth_too_deep'] = array(
+            'code' => 'depth_too_deep',
+            'severity' => $severities['depth_too_deep'],
+            'occurrences' => 1,
+            'source' => 'generated',
+            'detail' => (string) $depth[$page_id],
+        );
+    }
+
+    return $findings;
+}
