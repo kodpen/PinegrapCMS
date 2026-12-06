@@ -169,9 +169,11 @@ function pg_explorer_handle_file_save($type, $request, $user)
         respond(array('status' => 'error', 'message' => pg_upload_blocked_message($requested_name)));
     }
 
-    // The same preparation every other way of naming a file applies:
-    // ASCII conversion, reserved names, length and character rules.
-    $name = prepare_file_name($requested_name);
+    // A changed name gets the same preparation every other way of naming a
+    // file applies (ASCII conversion, reserved names, length and character
+    // rules); an unchanged one is kept as stored, so a legacy name is not
+    // renamed on disk by a save of the description alone.
+    $name = pg_file_save_name($requested_name, $file['name']);
 
     // Under another name the signing key would be served.
     if (($name != $file['name']) && pg_file_withheld($file['name'])) {

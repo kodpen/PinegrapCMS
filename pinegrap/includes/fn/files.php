@@ -930,6 +930,24 @@ function pg_file_name_add_suffix($name, $suffix, $at_first_dot = false, $limit =
     return mb_substr($stem, 0, $room) . $suffix . $tail;
 }
 
+/**
+ * The name a save of a file's record stores. A name posted unchanged
+ * (trimmed) is kept as stored: a file named before today's rules (a space,
+ * a plus sign, a comma) would otherwise be renamed on disk by a save of its
+ * description alone, and every link to it would break. A changed name is
+ * prepared as every other way of naming a file prepares it.
+ */
+function pg_file_save_name($posted, $stored)
+{
+    $stored = (string) $stored;
+
+    if (trim((string) $posted) === $stored) {
+        return $stored;
+    }
+
+    return prepare_file_name((string) $posted);
+}
+
 function prepare_file_name($file_name)
 {
     $file_name = trim($file_name);
