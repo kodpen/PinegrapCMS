@@ -244,10 +244,10 @@ function test_subscription_operator_where()
 	$from = mktime(0, 0, 0, 3, 1, 2027);
 	$to = mktime(0, 0, 0, 4, 1, 2027);
 	$where = pg_subscription_operator_where(pg_subscription_operator_filter(array('next_from' => '2027-03-01', 'next_to' => '2027-03-31')));
-	pg_assert_same("(s.status IN ('active', 'past_due', 'paused')) AND (s.next_charge_at >= '" . $from . "') AND (s.next_charge_at < '" . $to . "')", $where, 'the last day is whole; only running rows have a next charge');
+	pg_assert_same("(s.status IN ('active', 'past_due', 'paused')) AND (s.next_charge_at > 0) AND (s.next_charge_at >= '" . $from . "') AND (s.next_charge_at < '" . $to . "')", $where, 'the last day is whole; only running rows have a next charge');
 
 	$where = pg_subscription_operator_where(pg_subscription_operator_filter(array('next_to' => '2027-03-31')));
-	pg_assert_same("(s.status IN ('active', 'past_due', 'paused')) AND (s.next_charge_at < '" . $to . "')", $where, 'an open range is running rows only too');
+	pg_assert_same("(s.status IN ('active', 'past_due', 'paused')) AND (s.next_charge_at > 0) AND (s.next_charge_at < '" . $to . "')", $where, 'an open range is running rows only too; a row held for a renewal outcome (next_charge_at 0) has no next charge and is not in a range');
 
 	$where = pg_subscription_operator_where(pg_subscription_operator_filter(array('q' => "o'Neil_5%")));
 	pg_assert_true(strpos($where, "LIKE '%o\\'Neil\\\\_5\\\\%%'") !== false, 'quoted and LIKE-escaped: ' . $where);
@@ -304,6 +304,11 @@ function test_subscription_operator_order_cell_names_the_order_number()
 	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_subscriptions.php');
 	pg_assert_true(strpos($screen, "pg_subscription_operator_order_cell(\$event['order_id'], \$event['order_number'], (int) \$event['order_row'] > 0)") !== false, 'the history prints the helper');
 	pg_assert_same(false, strpos($screen, "'\">#' . (int) \$event['order_id']"), 'no internal id as the label');
+
+	// The first order fact: plain text once the order is gone, as in the
+	// history, never a link to a View Order page that answers not found.
+	pg_assert_true(strpos($source, "COALESCE(o.order_number, '') AS order_number,\n            COALESCE(o.id, 0) AS order_row,") !== false, 'the row reads whether its first order exists');
+	pg_assert_true(strpos($screen, "pg_subscription_operator_order_cell(\$row['order_id'], \$row['order_number'], (int) \$row['order_row'] > 0)") !== false, 'the first order prints the helper');
 }
 
 function test_subscription_operator_order_status_in_the_panel_language()
@@ -357,4 +362,16 @@ function test_subscription_operator_missing_row_answers_404_and_shows_its_error_
 	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_subscriptions.php');
 	pg_assert_true(strpos($screen, "lang('All subscriptions')) . '</a>', 404);") !== false, 'a missing row answers 404');
 	pg_assert_true((bool) preg_match("/if \\(\\\$result\\['result'\\] === 'not_found'\\) \\{\\s*\\\$subscription_id = 0;/", $screen), 'a move on a missing row goes back to the list, which shows and clears the error');
+}
+
+function test_subscription_operator_moves_fit_a_phone_toolbar()
+{
+	// On a phone the bar's head row never wraps and holds one action; two
+	// moves there pushed the second past the screen's edge over the first.
+	// The first move is the primary action, the others go to the tools row,
+	// which scrolls sideways, drawn with the look's buttons.
+	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_subscriptions.php');
+	pg_assert_true(strpos($screen, "pg_screen_toolbar(array('primary' => \$output_primary, 'secondary' => \$output_secondary))") !== false, 'the moves are split over the primary and secondary slots');
+	pg_assert_same(false, strpos($screen, 'btn btn-sm btn-outline'), 'no Bootstrap outline button for a move');
+	pg_assert_true(strpos($screen, "'class' => 'pg-button-danger'") !== false, 'cancel is the danger recipe');
 }

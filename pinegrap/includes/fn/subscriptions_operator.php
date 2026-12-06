@@ -155,9 +155,12 @@ function pg_subscription_operator_where($filter)
     }
 
     // Only a running row has a next charge: a cancelled or ended row keeps
-    // its stored date, but nothing is charged on it.
+    // its stored date, but nothing is charged on it. A running row held for
+    // a renewal's outcome (next_charge_at 0) has none either: the list shows
+    // a dash for it, so it is in no range.
     if (((string) ($filter['next_from'] ?? '') !== '') || ((string) ($filter['next_to'] ?? '') !== '')) {
         $where[] = "(s.status IN ('active', 'past_due', 'paused'))";
+        $where[] = '(s.next_charge_at > 0)';
     }
 
     if ((string) ($filter['next_from'] ?? '') !== '') {
@@ -272,6 +275,7 @@ function pg_subscription_operator_select_sql()
             s.next_charge_at, s.retry_count, s.card_last4, s.created_at, s.updated_at, s.cancelled_at, s.ended_at,
             COALESCE(oi.product_name, p.name, '') AS product_name,
             COALESCE(o.order_number, '') AS order_number,
+            COALESCE(o.id, 0) AS order_row,
             TRIM(CONCAT(COALESCE(o.billing_first_name, ''), ' ', COALESCE(o.billing_last_name, ''))) AS customer_name,
             COALESCE(o.billing_email_address, '') AS customer_email,
             COALESCE(u.user_username, '') AS customer_username
