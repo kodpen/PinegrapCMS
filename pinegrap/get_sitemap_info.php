@@ -899,6 +899,12 @@ function get_sitemap_info(&$records = null) {
     $row = mysqli_fetch_assoc($result);
     $additional_sitemap_content = $row['additional_sitemap_content'];
     
+    // One file holds at most PG_SITEMAP_URL_LIMIT addresses: past that a
+    // search engine refuses the whole file. The pages were written first, so
+    // the items behind them are what gives way, and the addresses the site
+    // owner added keep their room.
+    $output_sitemap_urls = pg_sitemap_cap_urls($output_sitemap_urls, PG_SITEMAP_URL_LIMIT - substr_count((string) $additional_sitemap_content, '<url>'));
+
     // if additional sitemap content exists, then add it to the sitemap URL's
     if ($additional_sitemap_content != '') {
         $output_sitemap_urls .= $additional_sitemap_content . "\n";

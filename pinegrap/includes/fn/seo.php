@@ -6912,6 +6912,43 @@ function pg_sitemap_catalog_item_path($item, $path, $catalog_page_name, $detail_
     return $path . encode_url_path((string) ($browse ? $catalog_page_name : $detail_page_name)) . '/' . encode_url_path($address_name);
 }
 
+// The most addresses one sitemap file may hold (sitemaps.org); a search
+// engine refuses a larger file as a whole.
+define('PG_SITEMAP_URL_LIMIT', 50000);
+
+/**
+ * The first $limit <url> entries of the sitemap's entries, as
+ * get_sitemap_info() writes them (each opens with "    <url>" on its own
+ * line). The pages come first there, then the items behind them, so a site
+ * with more addresses than one file holds keeps its pages. Pure.
+ *
+ * @param string $urls  the entries, without <urlset>
+ * @param int    $limit
+ * @return string
+ */
+function pg_sitemap_cap_urls($urls, $limit)
+{
+    $urls = (string) $urls;
+    $limit = max(0, (int) $limit);
+    $offset = 0;
+
+    for ($n = 0; $n <= $limit; $n++) {
+        $at = strpos($urls, '    <url>', $offset);
+
+        if ($at === false) {
+            return $urls;
+        }
+
+        if ($n === $limit) {
+            return (string) substr($urls, 0, $at);
+        }
+
+        $offset = $at + 9;
+    }
+
+    return $urls;
+}
+
 /**
  * Whether a page's own canonical address (page.canonical_url) names another
  * address than the one sitemap.xml would list for it. Such a page tells the
