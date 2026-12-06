@@ -1205,6 +1205,37 @@ function ws_step_trigger_values($context, $sees, $names = array())
         $out[$output['key']] = (is_scalar($value) && !is_bool($value)) ? (string) $value : '';
     }
 
+    // A task's own field values, read where the owner may see the task.
+    if (($kind === 'event') && $sees) {
+        $out += ws_step_task_field_values((array) ($names['task_fields'] ?? array()));
+    }
+
+    return $out;
+}
+
+/**
+ * A task's field values as values of the run ({{trigger.task_field_<id>}}),
+ * each as a workflow table condition reads a cell of its type: money in
+ * minor units, a number as a machine figure, a ticked checkbox 1, a status
+ * by its key, a person by their number. Pure.
+ *
+ * @param array $values ws_task_field_values(): field id => value
+ * @return array field => text
+ */
+function ws_step_task_field_values($values)
+{
+    $out = array();
+
+    foreach ($values as $id => $value) {
+        if (is_bool($value)) {
+            $value = $value ? '1' : '0';
+        }
+
+        if (((int) $id > 0) && is_scalar($value)) {
+            $out['task_field_' . (int) $id] = (string) $value;
+        }
+    }
+
     return $out;
 }
 
@@ -1252,6 +1283,15 @@ function ws_step_trigger_values_for($owner, $context)
     if (($kind === 'no_order') && function_exists('ws_flow_no_order_refusal')) {
         $contact_id = (int) ($context['customer']['contact_id'] ?? 0);
         $sees = ($contact_id > 0) && (ws_flow_no_order_refusal($owner) === '') && !empty(ws_viewer_contacts_open($owner, array($contact_id)));
+    }
+
+    // A task's event: the task's field values as they count now, those of
+    // the channel it stands in (a moved task's old values and a deleted
+    // field's read as empty).
+    if (($kind === 'event') && $sees && function_exists('ws_task_field_values')) {
+        $record = ws_events_record_of((string) ($context['event'] ?? ''), is_array($context['event_payload'] ?? null) ? $context['event_payload'] : array());
+        $task = (($record[0] === 'task') && ($record[1] > 0)) ? ws_task($record[1]) : null;
+        $names['task_fields'] = is_array($task) ? ws_task_field_values($task) : array();
     }
 
     if ($kind === 'join') {
