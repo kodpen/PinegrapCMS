@@ -31,7 +31,7 @@ if (($id < 1) || ((int) db_value("SELECT COUNT(*) FROM calendar_events WHERE id 
 }
 
 // if user does not have access to calendar event, then output error
-if (validate_calendar_event_access($_GET['id']) == false) {
+if (validate_calendar_event_access($id) == false) {
     log_activity(lang('access denied to edit calendar event because user does not have access to calendar that the calendar event is in'), $_SESSION['sessionusername']);
     output_error(lang('Access denied.'));
 }
@@ -71,8 +71,13 @@ $query =
         product_id,
         next_page_id
     FROM calendar_events WHERE id = ?";
-$result = db_q($query, array((string) $_GET['id'])) or output_error('Query failed.');
+$result = db_q($query, array((string) $id)) or output_error('Query failed.');
 $calendar_event = mysqli_fetch_assoc($result);
+
+// The row can be gone by now (deleted in another tab): no copy of nothing.
+if (!is_array($calendar_event)) {
+    output_error(lang('Record not found.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.', 404);
+}
 
 // The copy starts unpublished and named as a copy: published as it was, the
 // site showed the same event twice until the copy was edited.
@@ -159,7 +164,7 @@ $new_calendar_event_id = mysqli_insert_id(db::$con);
 
 // get all calendars that original event is in
 $query = "SELECT calendar_id as id FROM calendar_events_calendars_xref WHERE calendar_event_id = ?";
-$result = db_q($query, array((string) $_GET['id'])) or output_error('Query failed.');
+$result = db_q($query, array((string) $id)) or output_error('Query failed.');
 
 $calendars = array();
 
@@ -185,7 +190,7 @@ foreach ($calendars as $calendar) {
 
 // get all calendar event exceptions for the original event in order to assign them to the new event
 $query = "SELECT recurrence_number FROM calendar_event_exceptions WHERE calendar_event_id = ?";
-$result = db_q($query, array((string) $_GET['id'])) or output_error('Query failed.');
+$result = db_q($query, array((string) $id)) or output_error('Query failed.');
 
 $calendar_event_exceptions = array();
 
@@ -209,7 +214,7 @@ foreach ($calendar_event_exceptions as $calendar_event_exception) {
 // The copy holds the original's locations; at the same time it holds them
 // twice, which the location check asks about when the copy is saved.
 $query = "SELECT calendar_event_location_id FROM calendar_events_calendar_event_locations_xref WHERE calendar_event_id = ?";
-$result = db_q($query, array((string) $_GET['id'])) or output_error('Query failed.');
+$result = db_q($query, array((string) $id)) or output_error('Query failed.');
 
 $calendar_event_location_ids = array();
 
