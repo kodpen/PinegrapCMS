@@ -206,6 +206,9 @@ function pg_figma_node($n, $parent, $depth, $ctx)
             $own[] = 'object-fit:' . ((isset($fill['scaleMode']) && $fill['scaleMode'] === 'FIT') ? 'contain' : 'cover');
             $own = array_merge($own, pg_figma_radius_style($n));
             if ($type === 'ELLIPSE') $own[] = 'border-radius:50%';
+            // The image is fetched bare, so its layer's look goes on the tag.
+            $own = array_merge($own, pg_figma_edge_style($n, $ctx));
+            if (isset($n['opacity']) && (float)$n['opacity'] < 1) $own[] = 'opacity:' . pg_figma_num($n['opacity']);
         }
         $ctx->pictures[] = array('node' => $id, 'figma' => isset($n['id']) ? (string)$n['id'] : '',
             'kind' => $fill !== null ? 'image' : 'vector',
@@ -478,6 +481,13 @@ function pg_figma_paint_style($n, $id, $ctx)
         }
     }
 
+    return array_merge($style, pg_figma_edge_style($n, $ctx));
+}
+
+// The border and shadows of a box or of a picture filled from an image.
+function pg_figma_edge_style($n, $ctx)
+{
+    $style = array();
     $strokes = pg_figma_visible_paints(isset($n['strokes']) ? $n['strokes'] : array());
     $stroke = end($strokes);
     $weight = isset($n['strokeWeight']) ? (float)$n['strokeWeight'] : 0;

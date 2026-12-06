@@ -422,3 +422,19 @@ function test_figma_grid_child_keeps_its_cell()
 	pg_assert_contains('grid-column:3;grid-row:2', figma_test_style(figma_test_find($r['tree'], 'Late')));
 	pg_assert_contains('grid-column:1 / span 2;grid-row:1', figma_test_style(figma_test_find($r['tree'], 'First')));
 }
+
+function test_figma_image_shape_keeps_opacity_stroke_and_shadow()
+{
+	$r = figma_test_free_frame(array(
+		array('id' => '9:2', 'name' => 'Avatar', 'type' => 'ELLIPSE', 'opacity' => 0.5, 'strokeWeight' => 2,
+			'fills' => array(array('type' => 'IMAGE', 'scaleMode' => 'FILL', 'imageRef' => 'ab12')),
+			'strokes' => array(array('type' => 'SOLID', 'color' => array('r' => 1, 'g' => 1, 'b' => 1, 'a' => 1))),
+			'effects' => array(array('type' => 'DROP_SHADOW', 'color' => array('r' => 0, 'g' => 0, 'b' => 0, 'a' => 0.25),
+				'offset' => array('x' => 0, 'y' => 4), 'radius' => 8)),
+			'absoluteBoundingBox' => array('x' => 0, 'y' => 0, 'width' => 48, 'height' => 48)),
+	));
+	$style = figma_test_style(figma_test_find($r['tree'], 'Avatar'));
+	pg_assert_contains('border:2px solid #ffffff', $style);
+	pg_assert_contains('box-shadow:0 4px 8px 0 rgba(0,0,0,0.25)', $style);
+	pg_assert_contains('opacity:0.5', $style);
+}
