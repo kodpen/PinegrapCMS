@@ -267,12 +267,12 @@ $menu_pages[] = array(
         )),
         $el('section', 'py-5', lang('The Menu'), array(
             $container(array(
-                $diet_key(),
-                $el('ul', 'nav nav-pills gap-2 mt-4 mb-4', lang('Menu Tabs'), $menu_tabs, array('_attrs' => array(
+                $fx($diet_key(), $fade_in),
+                $fx($el('ul', 'nav nav-pills gap-2 mt-4 mb-4', lang('Menu Tabs'), $menu_tabs, array('_attrs' => array(
                     $attr('role', 'tablist'),
                     $attr('aria-label', lang('Courses of the menu')),
-                ))),
-                $el('div', 'tab-content', lang('Menu Courses'), $menu_panes),
+                ))), array('effect' => 'slide-up', 'trigger' => 'view', 'stagger' => 70)),
+                $fx($el('div', 'tab-content', lang('Menu Courses'), $menu_panes), array('effect' => 'fade', 'trigger' => 'view', 'duration' => 700, 'delay' => 200)),
                 $para(lang('Prices include VAT. The menu changes with the market; your waiter has tonight\'s.'), 'small text-body-secondary mt-4 mb-0'),
             )),
         ), $searchable('rt-menu', lang('menu, food, dishes, prices, vegetarian, vegan, gluten free'))),
@@ -289,11 +289,11 @@ $menu_pages[] = array(
                         )),
                     ), '', '7'),
                     $col(array(
-                        $el('div', 'p-4 p-lg-5 rounded-3 bg-primary-subtle', lang('Text'), array(
+                        $fx($el('div', 'p-4 p-lg-5 rounded-3 bg-primary-subtle', lang('Text'), array(
                             $heading('h2', lang('Can\'t choose?'), 'prt-display h4 mb-2'),
                             $para(lang('Let the kitchen cook for you: the tasting menus bring the best of the week to the whole table.'), 'mb-3'),
                             $link(lang('See the tasting menus'), '{{page:tasting}}', 'btn btn-primary px-4'),
-                        )),
+                        )), array('effect' => 'slide-up', 'trigger' => 'view', 'duration' => 700)),
                     ), '', '5'),
                 ), '4', '', 'g-lg-5 align-items-center'),
             )),
@@ -342,7 +342,7 @@ $menu_pages[] = array(
     'tree'             => $page(array(
         $page_header(lang('Events'), lang('Dinners with the growers, mornings in the kitchen with the chef and long lunches with music. Reserve a place to join.')),
         $el('section', 'py-5', lang('Coming Events'), array(
-            $container(array($widget('events_list'))),
+            $container(array($rise($el('div', '', lang('Events'), array($widget('events_list')))))),
         ), $searchable('rt-events', lang('events, wine dinner, cooking class, music, supper club'))),
         $el('section', 'py-5 bg-body-tertiary', lang('Private Dining'), array(
             $container(array(
