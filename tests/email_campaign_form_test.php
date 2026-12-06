@@ -204,3 +204,14 @@ function test_email_campaign_start_time_is_checked()
 	pg_assert_contains("\$errors['start_time'] = \$start_time['error'];", $add, 'New campaign refuses a send time that is not one');
 	pg_assert_contains("'start_time'          => \$start_time['value'],", $add, 'only a checked send time is stored');
 }
+
+// A plain text campaign whose body was blank was stored and, once ready,
+// mailed every recipient an empty message; an empty paste is refused, so is
+// an empty plain text body now.
+function test_email_campaign_create_refuses_an_empty_plain_text_body()
+{
+	$add = (string) file_get_contents(PG_FUNCTIONS_DIR . '/add_email_campaign.php');
+
+	pg_assert_contains("if ((\$body_kind === 'text') && (trim(\$_POST['body']) === '')) {", $add, 'a blank plain text body is checked');
+	pg_assert_contains("\$errors['body'] = lang('Type the e-mail body.');", $add, 'and refused on the form');
+}

@@ -95,6 +95,12 @@ if ($_POST) {
         }
     }
 
+    // A plain text body with nothing written mailed every recipient an empty
+    // message once the campaign was ready.
+    if (($body_kind === 'text') && (trim($_POST['body']) === '')) {
+        $errors['body'] = lang('Type the e-mail body.');
+    }
+
     // A design needs a page the user may view.
     if ($body_kind === 'design') {
         // if the user did not select a page, then refuse
