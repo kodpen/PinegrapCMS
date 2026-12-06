@@ -155,6 +155,17 @@ function test_style_quick_saved_answer()
 	pg_assert_same(array('name', 'layout_type', 'last_modified'), array_keys($answer['cells']), 'the cells a change redraws');
 }
 
+// The list sorts in the browser by data-pg-sort-value: a redrawn Last
+// Modified cell carries the new stamp, or a re-sort by Last Modified puts
+// the edited row where its old stamp was.
+function test_style_quick_saved_answer_sorts_by_the_new_stamp()
+{
+	$cells = pg_style_list_cells(pg_test_style_quick_row(array('last_modified_timestamp' => '1800000000')), pg_style_quick_edit_columns(), 0, 0, true);
+	$answer = pg_style_quick_saved($cells, 'name');
+
+	pg_assert_same('1800000000', $answer['cells']['last_modified']['sort'] ?? null, 'Last Modified sorts by the new stamp');
+}
+
 function test_style_list_screen_uses_the_shared_code()
 {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_styles.php');

@@ -200,7 +200,7 @@ function pg_style_list_cells(array $style, array $quick_edit, $folders, $pages, 
 /**
  * The quick edit answer from a style read again: the edited cell and the
  * cells a change redraws (the name, the pick lists, Last Modified), each
- * with the value its field opens with. The counts, the theme and the
+ * with the value its field opens with and its sort value. The counts, the theme and the
  * designer button do not change. Pure.
  *
  * @param array  $cells pg_style_list_cells()
@@ -214,6 +214,11 @@ function pg_style_quick_saved(array $cells, $field)
 
         if (isset($cell['attributes']['data-pg-edit-value'])) {
             $out['value'] = (string) $cell['attributes']['data-pg-edit-value'];
+        }
+
+        // The list sorts in the browser: Last Modified by its stamp.
+        if (isset($cell['attributes']['data-pg-sort-value'])) {
+            $out['sort'] = (string) $cell['attributes']['data-pg-sort-value'];
         }
 
         return $out;
