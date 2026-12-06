@@ -160,11 +160,15 @@ $query =
         UNIX_TIMESTAMP())";
 $result = db_q($query, array((string) $calendar_event['name'], (string) $calendar_event['published'], (string) $calendar_event['unpublish_days'], (string) $calendar_event['short_description'], (string) $calendar_event['full_description'], (string) $calendar_event['notes'], (string) $calendar_event['all_day'], (string) $calendar_event['start_time'], (string) $calendar_event['end_time'], (string) $calendar_event['show_start_time'], (string) $calendar_event['show_end_time'], (string) $calendar_event['recurrence'], (string) $calendar_event['recurrence_number'], (string) $calendar_event['recurrence_type'], (string) $calendar_event['recurrence_day_sun'], (string) $calendar_event['recurrence_day_mon'], (string) $calendar_event['recurrence_day_tue'], (string) $calendar_event['recurrence_day_wed'], (string) $calendar_event['recurrence_day_thu'], (string) $calendar_event['recurrence_day_fri'], (string) $calendar_event['recurrence_day_sat'], (string) $calendar_event['recurrence_month_type'], (string) $calendar_event['location'], (string) $calendar_event['reservations'], (string) $calendar_event['separate_reservations'], (string) $calendar_event['limit_reservations'], (string) $calendar_event['number_of_initial_spots'], (string) $calendar_event['no_remaining_spots_message'], (string) $calendar_event['reserve_button_label'], (string) $calendar_event['product_id'], (string) $calendar_event['next_page_id'], (string) $user['id'], (string) $user['id'])) or output_error('Query failed.');
 
-$new_calendar_event_id = mysqli_insert_id(db::$con);
+$new_calendar_event_id = (int) mysqli_insert_id(db::$con);
+
+if ($new_calendar_event_id < 1) {
+    output_error('Query failed.');
+}
 
 // get all calendars that original event is in
 $query = "SELECT calendar_id as id FROM calendar_events_calendars_xref WHERE calendar_event_id = ?";
-$result = db_q($query, array((string) $id)) or output_error('Query failed.');
+$result = db_q($query, array((string) $id)) or pg_calendar_event_copy_failed($new_calendar_event_id);
 
 $calendars = array();
 
@@ -184,13 +188,13 @@ foreach ($calendars as $calendar) {
             VALUES (
                 ?,
                 ?)";
-        $result = db_q($query, array((string) $new_calendar_event_id, (string) $calendar['id'])) or output_error('Query failed.');
+        $result = db_q($query, array((string) $new_calendar_event_id, (string) $calendar['id'])) or pg_calendar_event_copy_failed($new_calendar_event_id);
     }
 }
 
 // get all calendar event exceptions for the original event in order to assign them to the new event
 $query = "SELECT recurrence_number FROM calendar_event_exceptions WHERE calendar_event_id = ?";
-$result = db_q($query, array((string) $id)) or output_error('Query failed.');
+$result = db_q($query, array((string) $id)) or pg_calendar_event_copy_failed($new_calendar_event_id);
 
 $calendar_event_exceptions = array();
 
@@ -208,13 +212,13 @@ foreach ($calendar_event_exceptions as $calendar_event_exception) {
         VALUES (
             ?,
             ?)";
-    $result = db_q($query, array((string) $new_calendar_event_id, (string) $calendar_event_exception['recurrence_number'])) or output_error('Query failed.');
+    $result = db_q($query, array((string) $new_calendar_event_id, (string) $calendar_event_exception['recurrence_number'])) or pg_calendar_event_copy_failed($new_calendar_event_id);
 }
 
 // The copy holds the original's locations; at the same time it holds them
 // twice, which the location check asks about when the copy is saved.
 $query = "SELECT calendar_event_location_id FROM calendar_events_calendar_event_locations_xref WHERE calendar_event_id = ?";
-$result = db_q($query, array((string) $id)) or output_error('Query failed.');
+$result = db_q($query, array((string) $id)) or pg_calendar_event_copy_failed($new_calendar_event_id);
 
 $calendar_event_location_ids = array();
 
@@ -230,7 +234,7 @@ foreach ($calendar_event_location_ids as $calendar_event_location_id) {
         VALUES (
             ?,
             ?)";
-    $result = db_q($query, array((string) $new_calendar_event_id, (string) $calendar_event_location_id)) or output_error('Query failed.');
+    $result = db_q($query, array((string) $new_calendar_event_id, (string) $calendar_event_location_id)) or pg_calendar_event_copy_failed($new_calendar_event_id);
 }
 
 log_activity(lang(array('string'=>'{var:1} ({var:2}) was duplicated','vars'=>array(lang('event'), $calendar_event['name']) )), $_SESSION['sessionusername']);
