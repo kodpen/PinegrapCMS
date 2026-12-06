@@ -15,7 +15,7 @@ module: market_cart
 - Offers: `pg_market_cart_offer_row()` on every offer read of the cart; `product_price`, `add_product_price` as list prices, `discount_*_amount`, `required_subtotal`, `upsell_trigger_subtotal` at the rate.
 - A shipping band compares the recipient's subtotal back in base (`pg_market_cart_base()`).
 - In a currency without decimals (JPY) every amount of the total is rounded to whole units: `market-currency-whole-units.md`.
-- A donation typed in a market cart is kept as typed (`pg_market_cart_typed_minor()`); outside one it is divided back into base as before.
+- Donations, typed or at a product's price: `market-cart-donations.md`.
 
 ## How do the cart pages print?
 - The classic cart, express order, shipping method and order preview pages, the designer cart, express order and shipping method widgets (`pg_market_cart_drawn()` in `designer.php`) and the express order's method list (`pg_panel_get_shipping_methods()`) run inside `pg_market_cart_display_begin()`: amounts as they are, the currency's symbol and code (`order-currency-screens.md`).
