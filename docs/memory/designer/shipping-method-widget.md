@@ -19,6 +19,12 @@ module: widgets_shipping_method
 - An error answer: no methods, flag `no_shipping_methods`, `__no_shipping_methods_message` is the site's "no shipping methods" message when set, else the function's own words.
 - The chosen radio (`pg_sm_chosen_method()`): the posted method, else the stored one while offered, else the only one.
 
+## How is the recipient's address printed?
+- `pg_sm_address_lines()`: company, address lines, "zip district city state" (`_pg_sw_list_order_city_line()`, district and state dropped when they repeat the city), the country by `pg_geo_country_label_site()` ("Türkiye").
+
+## Which flags does a method row see?
+- `pg_sm_row_flags()`: every widget flag plus the row's own `shipping_method_discounted`, so a block bound to a widget flag can sit inside the row.
+
 ## What is a section, not designable?
 - The recipient's items (`recipient_items`): name, quantity, amount; a product that cannot go to the address carries the restriction message and its remove link. A designable list can follow with the product list engine (W9).
 
