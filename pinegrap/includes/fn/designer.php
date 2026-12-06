@@ -3629,9 +3629,10 @@ function pg_designer_page_name_error($name, $renamed)
 
 /**
  * Is a page name taken by something other than a page: a file, a short
- * link, a file or folder in the site root, or an address the site answers
- * itself (sitemap.xml, robots.txt)? Each of them is served at that address
- * in place of the page.
+ * link, a file or folder in the site root, or an address router.php answers
+ * itself before the page lookup (pg_page_name_router_reserved(): sitemap.xml,
+ * robots.txt, mcp.php, pages/..., .well-known/...)? Each of them is served at
+ * that address in place of the page.
  *
  * check_name_availability() asks the same for the classic screens, but it
  * reads the site root as '../' from the working directory, which is the
@@ -3654,7 +3655,7 @@ function pg_designer_page_name_taken_elsewhere($name, $page_id = 0)
     if ($lower === '') {
         return false;
     }
-    if ($lower === 'sitemap.xml' || $lower === 'robots.txt') {
+    if (pg_page_name_router_reserved($lower)) {
         return true;
     }
     if ((int)db_value("SELECT COUNT(*) FROM files WHERE name = '" . e($name) . "'") > 0) {
