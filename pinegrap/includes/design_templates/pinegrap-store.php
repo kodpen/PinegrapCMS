@@ -3129,7 +3129,7 @@ $store_css = implode("\n", array(
 
 return array(
     'name'        => lang('Online Store'),
-    'version'     => '1.3.1',
+    'version'     => '1.4.0',
     // Switched on at the first Publish where they are off: the shop, and
     // the forms the newsletter, the contact page and the blog's staff form
     // are.
