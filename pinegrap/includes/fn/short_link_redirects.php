@@ -1175,7 +1175,7 @@ function pg_short_link_redirect_links()
 {
     $live = pg_schema_has('short_links', 'recycled') ? " AND recycled = '0'" : '';
 
-    return db_items("SELECT id, name, destination_type, url FROM short_links
+    return db_items("SELECT id, name, destination_type, url" . (pg_short_link_redirects_ready() ? ", redirect_code" : "") . " FROM short_links
         WHERE name <> '' AND destination_type <> 'workspace_guest'" . $live);
 }
 
@@ -2105,6 +2105,15 @@ function pg_short_link_import_line($row, $existing, $earlier_line, $replace)
         return $plan;
     }
 
+    // The address and answer the link has: nothing to write, and no "changed"
+    // for a file imported again.
+    if (($url === (string) $existing['url'])
+        && (pg_short_link_answer_for((int) $code, $name) === (int) ($existing['redirect_code'] ?? -1))) {
+        $plan['action'] = 'skip';
+
+        return $plan;
+    }
+
     $plan['action'] = 'update';
 
     return $plan;
@@ -2119,9 +2128,10 @@ function pg_short_link_import_line($row, $existing, $earlier_line, $replace)
  * and the ones added by the lines before it, so a file may chain its own
  * addresses but cannot close a loop. A line whose name a short link already
  * has is skipped, or, with $replace, gives that link its new address and code
- * when it is a link to an address; a link that shows a page, product or file
- * is never turned into one. A name an earlier line of the file used is a
- * line error, so no line is saved over another (pg_short_link_import_line()).
+ * when it is a link to an address (one that has them already is skipped); a
+ * link that shows a page, product or file is never turned into one. A name
+ * an earlier line of the file used is a line error, so no line is saved over
+ * another (pg_short_link_import_line()).
  *
  * @param array[] $rows    pg_short_link_csv_rows()
  * @param bool    $replace

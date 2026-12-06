@@ -76,3 +76,16 @@ function test_short_link_import_line_refuses_a_name_an_earlier_line_used()
 	pg_assert_same('error', pg_short_link_import_line($row, short_link_import_test_stored('/kalem'), 3, false)['action'], 'not counted as skipped without Replace');
 	pg_assert_same('update', pg_short_link_import_line($row, short_link_import_test_stored('/kalem'), 0, true)['action'], 'no earlier line: the stored link changes');
 }
+
+// With Replace, a line that gives a link the address and code it has was
+// counted as changed and written again (a new Last Modified).
+function test_short_link_import_line_leaves_an_unchanged_link_alone()
+{
+	$row = array('line' => 2, 'from' => '/eski', 'to' => '/yeni', 'code' => '');
+
+	pg_assert_same('skip', pg_short_link_import_line($row, short_link_import_test_stored('/yeni', 301), 0, true)['action'], 'same address, empty code is 301');
+	pg_assert_same('update', pg_short_link_import_line(array('code' => '302') + $row, short_link_import_test_stored('/yeni', 301), 0, true)['action'], 'another code');
+	pg_assert_same('update', pg_short_link_import_line(array('to' => '/yeni2') + $row, short_link_import_test_stored('/yeni', 301), 0, true)['action'], 'another address');
+	pg_assert_same('skip', pg_short_link_import_line($row, short_link_import_test_stored('/kalem'), 0, false)['action'], 'without Replace: skipped');
+	pg_assert_same('error', pg_short_link_import_line($row, short_link_import_test_stored('', 0, 'page'), 0, true)['action'], 'a link to a page is never replaced');
+}
