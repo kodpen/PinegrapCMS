@@ -244,10 +244,10 @@ function test_subscription_operator_where()
 	$from = mktime(0, 0, 0, 3, 1, 2027);
 	$to = mktime(0, 0, 0, 4, 1, 2027);
 	$where = pg_subscription_operator_where(pg_subscription_operator_filter(array('next_from' => '2027-03-01', 'next_to' => '2027-03-31')));
-	pg_assert_same("(s.status IN ('active', 'past_due', 'paused')) AND (s.next_charge_at >= '" . $from . "') AND (s.next_charge_at < '" . $to . "')", $where, 'the last day is whole; only running rows have a next charge');
+	pg_assert_same("(s.status IN ('active', 'past_due', 'paused')) AND (s.next_charge_at > 0) AND (s.next_charge_at >= '" . $from . "') AND (s.next_charge_at < '" . $to . "')", $where, 'the last day is whole; only running rows have a next charge');
 
 	$where = pg_subscription_operator_where(pg_subscription_operator_filter(array('next_to' => '2027-03-31')));
-	pg_assert_same("(s.status IN ('active', 'past_due', 'paused')) AND (s.next_charge_at < '" . $to . "')", $where, 'an open range is running rows only too');
+	pg_assert_same("(s.status IN ('active', 'past_due', 'paused')) AND (s.next_charge_at > 0) AND (s.next_charge_at < '" . $to . "')", $where, 'an open range is running rows only too; a row held for a renewal outcome (next_charge_at 0) has no next charge and is not in a range');
 
 	$where = pg_subscription_operator_where(pg_subscription_operator_filter(array('q' => "o'Neil_5%")));
 	pg_assert_true(strpos($where, "LIKE '%o\\'Neil\\\\_5\\\\%%'") !== false, 'quoted and LIKE-escaped: ' . $where);
