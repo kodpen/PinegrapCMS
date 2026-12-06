@@ -655,3 +655,7 @@ echo '
         </div>
     </div>
 </main>' . output_footer();
+
+// The notices were printed above; without this the clear notice would come
+// back on every later visit.
+$liveform->remove_form();
