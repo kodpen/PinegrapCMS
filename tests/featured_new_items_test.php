@@ -132,3 +132,26 @@ function test_featured_new_walk_skips_disabled_groups()
 	pg_assert_same(array('product group:2', 'product:10'), $ids($walk['featured']), 'the disabled group and its product are not featured');
 	pg_assert_same(array('product:10'), $ids($walk['new']), 'new from today on; tomorrow and the disabled group are left out');
 }
+
+// A product featured in two groups is shown once, and the place it leaves
+// goes to the next item: the duplicate is dropped before the list is cut.
+function test_featured_new_pick_drops_duplicates_before_the_cut()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/ecommerce.php');
+
+	$items = array(
+		array('type' => 'product', 'id' => 10, 'name' => 'Lamp', 'featured_sort_order' => '1', 'new_date' => '2026-12-01'),
+		array('type' => 'product', 'id' => 10, 'name' => 'Lamp', 'featured_sort_order' => '2', 'new_date' => '2026-12-01'),
+		array('type' => 'product group', 'id' => 10, 'name' => 'Lights', 'featured_sort_order' => '10', 'new_date' => '2026-11-01'),
+		array('type' => 'product', 'id' => 11, 'name' => 'Chair', 'featured_sort_order' => '3', 'new_date' => '2026-12-03'),
+		array('type' => 'product', 'id' => 12, 'name' => 'apple', 'featured_sort_order' => '3', 'new_date' => '2026-11-01'),
+	);
+	$ids = function ($list) {
+		return array_map(function ($item) { return $item['type'] . ':' . $item['id']; }, $list);
+	};
+
+	pg_assert_same(array('product:10', 'product:12', 'product:11'), $ids(pg_catalog_featured_new_pick($items, 'featured', 3)), 'three featured items: the second Lamp gives its place, a tie goes by name');
+	pg_assert_same(array('product:11', 'product:10', 'product:12'), $ids(pg_catalog_featured_new_pick($items, 'new', 3)), 'newest first, the Lamp once, a tie by name');
+	pg_assert_same(array(0, 1), array_keys(pg_catalog_featured_new_pick($items, 'featured', 2)), 'the list is indexed from 0: the first is the top item');
+	pg_assert_same(array('product:10', 'product:12', 'product:11', 'product group:10'), $ids(pg_catalog_featured_new_pick($items, 'featured', 9)), 'a group and a product with the same id are two items');
+}

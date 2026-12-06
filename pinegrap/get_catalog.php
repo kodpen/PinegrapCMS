@@ -323,80 +323,16 @@ function get_catalog($properties) {
             
             // if there is at least one featured or new item, then continue
             if ((count($featured_items) > 0) || (count($new_items) > 0)) {
-                // if featured items is enabled, then sort the featured items and then remove extras
+                // Sort each list, keep a product in two groups once and cut
+                // the list to the number of items the page shows.
                 if ($number_of_featured_items > 0) {
-                    // initialize arrays that will be used for sorting featured items
-                    $item_featured_sort_orders = array();
-                    $item_names = array();
-                    
-                    // loop through the featured items in order to prepare arrays for sorting
-                    foreach ($featured_items as $featured_item) {
-                        $item_featured_sort_orders[] = $featured_item['featured_sort_order'];
-                        $item_names[] = mb_strtolower($featured_item['name']);
-                    }
-                    
-                    // sort the items by featured sort order and then by name
-                    array_multisort($item_featured_sort_orders, $item_names, $featured_items);
-                    
-                    // remove extra featured items that there is not room for
-                    $featured_items = array_slice($featured_items, 0, $number_of_featured_items);
-                    
-                    // initialize array in order to remove duplicate products
-                    $featured_product_ids = array();
-                    
-                    // loop through the featured items in order to remove duplicate products
-                    foreach ($featured_items as $key => $featured_item) {
-                        // if this item is a product, then continue
-                        if ($featured_item['type'] == 'product') {
-                            // if this product has not already been added to the featured product ids array, then add it
-                            if (in_array($featured_item['id'], $featured_product_ids) == FALSE) {
-                                $featured_product_ids[] = $featured_item['id'];
-                                
-                            // else this product has already been added to the featured product ids array, so it is a duplicate, so remove it
-                            } else {
-                                unset($featured_items[$key]);
-                            }
-                        }
-                    }
+                    $featured_items = pg_catalog_featured_new_pick($featured_items, 'featured', $number_of_featured_items);
                 }
-                
-                // if new items is enabled, then sort the new items and then remove extras
+
                 if ($number_of_new_items > 0) {
-                    // initialize arrays that will be used for sorting new items
-                    $item_new_dates = array();
-                    $item_names = array();
-                    
-                    // loop through the new items in order to prepare arrays for sorting
-                    foreach ($new_items as $new_item) {
-                        $item_new_dates[] = $new_item['new_date'];
-                        $item_names[] = mb_strtolower($new_item['name']);
-                    }
-                    
-                    // sort the items by new date, descending, and then by name
-                    array_multisort($item_new_dates, SORT_DESC, $item_names, $new_items);
-                    
-                    // remove extra new items that there is not room for
-                    $new_items = array_slice($new_items, 0, $number_of_new_items);
-                    
-                    // initialize array in order to remove duplicate products
-                    $new_product_ids = array();
-                    
-                    // loop through the new items in order to remove duplicate products
-                    foreach ($new_items as $key => $new_item) {
-                        // if this item is a product, then continue
-                        if ($new_item['type'] == 'product') {
-                            // if this product has not already been added to the new product ids array, then add it
-                            if (in_array($new_item['id'], $new_product_ids) == FALSE) {
-                                $new_product_ids[] = $new_item['id'];
-                                
-                            // else this product has already been added to the new product ids array, so it is a duplicate, so remove it
-                            } else {
-                                unset($new_items[$key]);
-                            }
-                        }
-                    }
+                    $new_items = pg_catalog_featured_new_pick($new_items, 'new', $number_of_new_items);
                 }
-                
+
                 // The price before the discount of every product the top,
                 // featured and new items show, read for them all at once.
                 $reference_prices = pg_price_reference_catalog_items(array_merge($featured_items, $new_items), $discounted_product_prices);

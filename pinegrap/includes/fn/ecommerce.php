@@ -117,6 +117,54 @@ function pg_catalog_featured_new_walk($items, $parent_product_group_id, $today)
     return $result;
 }
 
+// The featured ('featured') or new ('new') items a catalog page shows, from
+// pg_catalog_featured_new_walk(): featured by Featured Order, new by New on
+// Date newest first, a tie by name; a product in two groups is kept once
+// (its first place) before the list is cut to $limit, so the place of a
+// duplicate goes to the next item. Indexed from 0: the first is the top item.
+function pg_catalog_featured_new_pick($items, $kind, $limit)
+{
+    $rows = array();
+    foreach (array_values((array) $items) as $index => $item) {
+        $rows[] = array(
+            'order' => (int) ($item['featured_sort_order'] ?? 0),
+            'date' => (string) ($item['new_date'] ?? ''),
+            'name' => mb_strtolower((string) ($item['name'] ?? '')),
+            'index' => $index,
+            'item' => $item,
+        );
+    }
+
+    usort($rows, function ($a, $b) use ($kind) {
+        $by = ($kind === 'new') ? strcmp($b['date'], $a['date']) : ($a['order'] <=> $b['order']);
+        if ($by === 0) {
+            $by = strcmp($a['name'], $b['name']);
+        }
+
+        return ($by !== 0) ? $by : ($a['index'] <=> $b['index']);
+    });
+
+    $picked = array();
+    $product_ids = array();
+    foreach ($rows as $row) {
+        if (count($picked) >= (int) $limit) {
+            break;
+        }
+
+        if (($row['item']['type'] ?? '') === 'product') {
+            $id = (string) ($row['item']['id'] ?? '');
+            if (isset($product_ids[$id])) {
+                continue;
+            }
+            $product_ids[$id] = true;
+        }
+
+        $picked[] = $row['item'];
+    }
+
+    return $picked;
+}
+
 // The quantity a product enters the cart with when the visitor gives none
 // (a checked or auto-selected product, a quick add, a donation without a
 // quantity box): products.default_quantity, at least 1. The column is NULL on
