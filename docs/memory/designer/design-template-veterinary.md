@@ -20,9 +20,9 @@ description: Veterinary template (pinegrap-veterinary): services, pets, emergenc
 - Not built: a pet record per owner, medical history, vaccination reminders, repeat prescriptions, plan instalments.
 
 ## What is the pvt- look?
-- `pvt-brand`, `pvt-display`, `pvt-eyebrow`, `pvt-hero` (a soft primary wash), `pvt-lift`, `pvt-price` (tabular figures); Nunito headings, Nunito Sans body. Field and section ids `vt-`. No fixed date in the sample; no `opacity-*` on text.
+- `pvt-brand`, `pvt-display`, `pvt-eyebrow`, `pvt-lift`, `pvt-price` (tabular figures); Nunito headings, Nunito Sans body. Field and section ids `vt-`. No fixed date in the sample; no `opacity-*` on text.
 - Theme fixes of 1.2.0: [[design-template-veterinary-theme]].
-- Block family: [[designer-blocks-veterinary]] (`veterinary-1`); the home and signature pages are rebuilt on it in `veterinary-2`.
+- Block family: [[designer-blocks-veterinary]] (`veterinary-1`); the pages on it: [[design-template-veterinary-pages]] (1.3.0, `veterinary-2`).
 - Turkish: "veteriner hekim", "evcil hayvan", "randevu", "sağlık planı", "acil"; the template is "Veteriner Kliniği".
 
 ## Which tests cover it?

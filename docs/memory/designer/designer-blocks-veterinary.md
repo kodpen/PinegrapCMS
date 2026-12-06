@@ -4,7 +4,7 @@ description: The Veterinary block family (veterinary- prefix): pet picker hero, 
 ---
 
 ## Where does it live?
-- `assets/js/style_designer_blocks_veterinary.js`, one `StyleDesigner.registerBlockFamily()` call ([[designer-block-family-files]]); prefix `veterinary-`, palette group "Veterinary" (`bi-heart-pulse`). Built in step `veterinary-1` for the Veterinary template ([[design-template-veterinary]]); `veterinary-2` places it on the home and signature pages.
+- `assets/js/style_designer_blocks_veterinary.js`, one `StyleDesigner.registerBlockFamily()` call ([[designer-block-family-files]]); prefix `veterinary-`, palette group "Veterinary" (`bi-heart-pulse`). Built in `veterinary-1` for the Veterinary template ([[design-template-veterinary]]); Placed by `veterinary-2`: [[design-template-veterinary-pages]].
 
 ## Which blocks does it hold?
 - `veterinary-hero` (Veterinary: Pet Picker Hero): eyebrow, `h1`, lead; `h2` "Who is coming in?" over a `ul` of four pet tiles (`pg-veterinary-pet`: icon round, `h3` name as a `stretched-link`, one line). The emergency line follows as a `tel:` link (`link-primary`, icon). Beside it a 4:3 picture with "Next free time" (`pg-veterinary-float`: under the picture on a phone, over its lower corner from 992 px). Words rise, tiles rise (stagger 100), the free time fades in, on load.

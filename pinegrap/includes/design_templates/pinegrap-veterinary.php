@@ -160,8 +160,6 @@ $veterinary_css = implode("\n", array(
     '.pvt-eyebrow{letter-spacing:.12em;font-size:.75rem}',
     // The practice's name in the header and the footer.
     '.pvt-brand{font-family:var(--pg-font-heading);font-weight:800;letter-spacing:-.01em}',
-    // The home page's opening band: a soft wash of the primary colour.
-    '.pvt-hero{background:linear-gradient(180deg,var(--bs-primary-bg-subtle),var(--bs-body-bg))}',
     // A price on a card, a plan or in the shop: figures of one width, so
     // the prices of a column line up.
     '.pvt-price{font-family:var(--pg-font-heading);font-variant-numeric:tabular-nums;white-space:nowrap}',
@@ -213,7 +211,7 @@ $veterinary_css = implode("\n", array(
 
 return array(
     'name'        => lang('Veterinary'),
-    'version'     => '1.2.0',
+    'version'     => '1.3.0',
     // Switched on at the first Publish where they are off: the forms the
     // requests, the vets and the contact page are, and the shop the plans,
     // the pet care products and their reviews are sold in.
@@ -292,10 +290,13 @@ return array(
         'email_footer' => array('name' => lang('Veterinary E-mail Footer'), 'tree' => $email_footer_tree()),
     ),
 
-    // The template's own look: its pvt- rules in one User Styles entry, and
-    // its two fonts.
+    // The template's own look: the rules of the Veterinary blocks its home,
+    // pets and new clients pages place (the pet picker hero, the age chart,
+    // the health passport) and of the Clinic: Care Guide block on the
+    // emergency page, each from its block family, then its pvt- rules in
+    // the same User Styles entry, and its two fonts.
     'assets'      => array(
-        'css'   => pg_design_template_user_styles(array(), $veterinary_css),
+        'css'   => pg_design_template_user_styles(array('veterinary-hero', 'veterinary-passport', 'veterinary-ages', 'clinic-care'), $veterinary_css),
         'fonts' => json_encode($veterinary_fonts),
     ),
 );
