@@ -123,6 +123,19 @@ $photo = function ($seed, $width, $height) {
 };
 // A sample portrait: initials on the palette's colour. The initials follow
 // the name in the site's language.
+// The initials of a name, in the site's language.
+$initials_of = function ($name) {
+    $initials = '';
+    foreach (array_slice(preg_split('/\s+/u', trim($name)), 0, 2) as $w) $initials .= mb_strtoupper(mb_substr($w, 0, 1, 'UTF-8'), 'UTF-8');
+    return $initials !== '' ? $initials : 'R';
+};
+// A person's initials in a round badge of the palette's soft tint, which
+// follows every palette in both themes (a picture's colours would not). A
+// drawing: the name beside it says who it is.
+$initials_badge = function ($name, $size_class) use ($el, $attr, $initials_of) {
+    return $el('span', 'd-inline-flex align-items-center justify-content-center flex-shrink-0 rounded-circle bg-primary-subtle text-primary-emphasis fw-bold ' . $size_class,
+        lang('Initials'), array(), array('text' => $initials_of($name), '_attrs' => array($attr('aria-hidden', 'true'))));
+};
 $portrait = function ($name, $size = 480) {
     $initials = '';
     foreach (array_slice(preg_split('/\s+/u', trim($name)), 0, 2) as $w) $initials .= mb_strtoupper(mb_substr($w, 0, 1, 'UTF-8'), 'UTF-8');
@@ -957,11 +970,11 @@ $service_card = function ($key) use ($el, $heading, $para, $col, $icon_tile, $ch
 // A consultant (the team page, the about page and a sector's page): the
 // portrait, the name, the role, a sentence and the sector's open jobs.
 // $md and $lg size its column; a sector's page gives it the whole side.
-$consultant_card = function ($n, $md = '6', $lg = '4') use ($el, $heading, $para, $link, $image, $col, $attr, $portrait, $consultants, $sectors, $query) {
+$consultant_card = function ($n, $md = '6', $lg = '4') use ($el, $heading, $para, $link, $col, $initials_badge, $consultants, $sectors, $query) {
     $c = $consultants[$n];
     return $col(array(
         $el('article', 'card h-100 border-0 shadow-sm rounded-4 text-center p-4', lang('Consultant'), array(
-            $image($portrait($c['name'], 240), $c['name'], 'rounded-circle mx-auto mb-3', array('width' => '120', 'height' => '120', '_attrs' => array($attr('loading', 'lazy')))),
+            $initials_badge($c['name'], 'prc-initials-lg fs-2 mx-auto mb-3'),
             $heading('h3', $c['name'], 'prc-display h5 mb-1'),
             $para($c['role'], 'small fw-semibold text-primary mb-2'),
             $para($c['bio'], 'small text-body-secondary mb-3'),
@@ -973,7 +986,7 @@ $consultant_card = function ($n, $md = '6', $lg = '4') use ($el, $heading, $para
 
 // What a candidate or an employer says: the stars, the quote, the person
 // and which side they came from.
-$testimonial_card = function ($n) use ($el, $para, $span, $col, $image, $attr, $stars, $portrait, $testimonials, $testimonial_kinds) {
+$testimonial_card = function ($n) use ($el, $para, $span, $col, $initials_badge, $stars, $testimonials, $testimonial_kinds) {
     $t = $testimonials[$n];
     return $col(array(
         $el('figure', 'card h-100 border-0 shadow-sm rounded-4 p-4 mb-0', lang('Testimonial'), array(
@@ -983,7 +996,7 @@ $testimonial_card = function ($n) use ($el, $para, $span, $col, $image, $attr, $
             )),
             $el('blockquote', 'mb-4', lang('Quote'), array($para($t['quote'], 'prc-quote mb-0'))),
             $el('figcaption', 'd-flex align-items-center gap-3 mt-auto', lang('Person'), array(
-                $image($portrait($t['name'], 96), $t['name'], 'rounded-circle', array('width' => '48', 'height' => '48', '_attrs' => array($attr('loading', 'lazy')))),
+                $initials_badge($t['name'], 'prc-initials'),
                 $el('div', '', lang('Name and Role'), array(
                     $span($t['name'], 'd-block fw-semibold', lang('Name')),
                     $span($t['role'], 'd-block small text-body-secondary', lang('Role')),

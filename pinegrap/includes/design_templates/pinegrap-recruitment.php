@@ -123,6 +123,10 @@ $recruitment_css = implode("\n", array(
     // A figure of the agency and a salary band: figures of one width.
     '.prc-stat{font-family:var(--pg-font-heading);font-variant-numeric:tabular-nums;letter-spacing:-.02em}',
     '.prc-salary{font-variant-numeric:tabular-nums}',
+    // A consultant's and a quoted person's initials: a round badge of one
+    // size, whatever the letters.
+    '.prc-initials{width:3rem;height:3rem}',
+    '.prc-initials-lg{width:7.5rem;height:7.5rem}',
     // What a candidate or an employer says: a little larger, in the
     // heading face.
     '.prc-quote{font-family:var(--pg-font-heading);font-size:1.075rem;line-height:1.55}',
