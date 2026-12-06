@@ -57,3 +57,16 @@ function test_delete_fields_logs_a_variant_set_template_as_a_product_form()
 	pg_assert_contains("if ((\$form_type == 'product') || (\$form_type == 'product_group')) {", $source, 'a product form and a variant set template share the product log');
 	pg_assert_contains('pg_field_form_touch_owner($form_type, $user[\'id\'], $_POST[\'product_id\'] ?? \'\', $_POST[\'page_id\'] ?? \'\');', $source, 'the owner is touched by the shared helper, which leaves a variant set alone');
 }
+
+// The way back put the posted id into the address as it came and read
+// send_to without a default (a deprecation on PHP 8.1 when it was missing);
+// the Express Order form type was read from $_REQUEST.
+function test_delete_fields_way_back_reads_no_raw_value()
+{
+	$source = delete_fields_source();
+
+	pg_assert_false(strpos($source, '$_REQUEST') !== false, 'no value is read from $_REQUEST');
+	pg_assert_contains("'=' . urlencode((string) \$_POST[\$form_type_identifier_id])", $source, 'the id is encoded in the address');
+	pg_assert_contains("urlencode((string) (\$_POST['send_to'] ?? ''))", $source, 'a missing send_to is read as empty');
+	pg_assert_contains('pg_field_form_express_query($page_type, $form_type)', $source, 'the Express Order form type comes from the shared helper');
+}

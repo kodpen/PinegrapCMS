@@ -60,7 +60,7 @@ if ((isset($_POST['page_id'])) && ($_POST['page_id'] != '')) {
         // of form that we are dealing with
         case 'express order':
 
-            if ($_REQUEST['form_type'] == 'shipping') {
+            if ((isset($_POST['form_type']) ? $_POST['form_type'] : '') === 'shipping') {
                 $form_type = 'shipping';
             } else {
                 $form_type = 'billing';
@@ -360,21 +360,8 @@ if ($selected_fields) {
     $liveform->mark_error('no_fields_selected_error', lang('No fields were deleted because none were selected.'));
 }
 
-$url_form_type = '';
-
-// If this is an express order page, then determine if we should forward to shipping
-// or billing form.
-if ($page_type == 'express order') {
-
-    $url_form_type = '&form_type=';
-
-    if ($form_type == 'shipping') {
-        $url_form_type .= 'shipping';
-    } else {
-        $url_form_type .= 'billing';
-    }
-}
-
+// The Express Order page's shipping or billing form.
+$url_form_type = pg_field_form_express_query($page_type, $form_type);
 
 // The template is written to every product in the set on every change, rather
 // than behind an "apply" button. A template drawn but never applied leaves a
@@ -383,4 +370,4 @@ if (isset($form_type) && ($form_type == 'product_group')) {
     pg_pb_apply_form_template((int) $_POST['product_group_id']);
 }
 // forward user to view fields screen
-header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/view_fields.php?' . $form_type_identifier_id . '=' . $_POST[$form_type_identifier_id] . $url_form_type . '&send_to=' . urlencode($_POST['send_to']));
+header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/view_fields.php?' . $form_type_identifier_id . '=' . urlencode((string) $_POST[$form_type_identifier_id]) . $url_form_type . '&send_to=' . urlencode((string) ($_POST['send_to'] ?? '')));
