@@ -206,6 +206,28 @@ function pg_cloudflare_setting_value_label($value)
 }
 
 /**
+ * The page of the DNS record list to read after this answer, 0 when it was
+ * the last one, failed or carried no page count. Cloudflare sends at most
+ * per_page records a page; the read stops at 50 pages (5,000 records at 100
+ * a page) so one view sends a bounded number of calls. Pure.
+ *
+ * @param array $answer a cf_request() answer of zones/<id>/dns_records
+ * @return int
+ */
+function pg_cloudflare_dns_next_page($answer)
+{
+    if (pg_cloudflare_answer_failed($answer)) {
+        return 0;
+    }
+
+    $info = $answer['json']['result_info'] ?? null;
+    $page = is_array($info) ? (int) ($info['page'] ?? 0) : 0;
+    $total = is_array($info) ? (int) ($info['total_pages'] ?? 0) : 0;
+
+    return (($page >= 1) && ($page < $total) && ($page < 50)) ? $page + 1 : 0;
+}
+
+/**
  * The record payload of Edit Record with what the dialog does not show taken
  * from the record Cloudflare holds: its comment, its tags and, while the type
  * stays the same, its settings (flatten_cname, ipv4_only, ...). Cloudflare's

@@ -57,3 +57,20 @@ function test_cloudflare_record_edit_reads_the_record_first()
 	pg_assert_true(strpos($handler, "cf_request('GET', \"zones/{\$CF_ZONE_ID}/dns_records/\" . \$record_id") !== false, 'the record is read before it is overwritten');
 	pg_assert_true(strpos($handler, 'pg_cloudflare_record_kept_fields(') !== false, 'its comment, tags and settings go into the PUT');
 }
+
+function test_cloudflare_dns_reads_every_page()
+{
+	$page = function ($page, $total_pages) {
+		return array('status' => 200, 'json' => array('success' => true, 'result' => array(), 'result_info' => array('page' => $page, 'per_page' => 100, 'total_pages' => $total_pages)));
+	};
+
+	pg_assert_true(pg_cloudflare_dns_next_page($page(1, 3)) === 2, 'page 1 of 3 asks page 2');
+	pg_assert_true(pg_cloudflare_dns_next_page($page(3, 3)) === 0, 'the last page ends the read');
+	pg_assert_true(pg_cloudflare_dns_next_page($page(1, 1)) === 0, 'one page ends the read');
+	pg_assert_true(pg_cloudflare_dns_next_page(array('status' => 200, 'json' => array('success' => true, 'result' => array()))) === 0, 'no result_info ends the read');
+	pg_assert_true(pg_cloudflare_dns_next_page(array('status' => 403, 'json' => array('success' => false))) === 0, 'a failed page ends the read');
+	pg_assert_true(pg_cloudflare_dns_next_page($page(50, 400)) === 0, 'the read stops at 50 pages (5,000 records)');
+
+	$source = cloudflare_dns_records_source();
+	pg_assert_true(strpos($source, 'pg_cloudflare_dns_next_page($resp_dns_page)') !== false, 'the DNS read follows the pages');
+}

@@ -411,8 +411,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 // -------------------- FETCH DATA --------------------
 
-// DNS records (paginated, per_page=100)
+// DNS records, 100 a page: every page is read, so a zone with more records
+// lists (and can edit) them all, not only the first 100.
 $resp_dns = cf_request('GET', "zones/{$CF_ZONE_ID}/dns_records?per_page=100", null, $CF_API_BASE, $CF_API_TOKEN);
+$dns_more_records = array();
+$dns_page_error = '';
+$resp_dns_page = $resp_dns;
+while (($dns_next_page = pg_cloudflare_dns_next_page($resp_dns_page)) > 0) {
+    $resp_dns_page = cf_request('GET', "zones/{$CF_ZONE_ID}/dns_records?per_page=100&page=" . $dns_next_page, null, $CF_API_BASE, $CF_API_TOKEN);
+    if (pg_cloudflare_answer_failed($resp_dns_page)) {
+        $dns_page_error = pg_cloudflare_answer_reason($resp_dns_page);
+        break;
+    }
+    if (is_array($resp_dns_page['json']['result'] ?? null)) {
+        $dns_more_records = array_merge($dns_more_records, $resp_dns_page['json']['result']);
+    }
+}
 
 $permission_errors = array();
 
@@ -423,6 +437,10 @@ if (!($resp_dns['status'] === 200 && !empty($resp_dns['json']['success']))) {
     } else {
         $permission_errors[] = lang(array('string' => 'DNS records request failed: {var:1}', 'vars' => h(pg_cloudflare_answer_reason($resp_dns))));
     }
+} elseif ($dns_page_error !== '') {
+    // A later page failed: the records read so far are listed, and the
+    // reason says the list is not complete.
+    $permission_errors[] = lang(array('string' => 'DNS records request failed: {var:1}', 'vars' => h($dns_page_error)));
 }
 
 // Zone settings. A read that fails (a token without Zone Settings Read, a
@@ -469,7 +487,7 @@ foreach ($permission_errors as $index => $permission_error) {
 }
 
 $records = ($resp_dns['status'] === 200 && !empty($resp_dns['json']['success']))
-    ? (isset($resp_dns['json']['result']) ? $resp_dns['json']['result'] : array())
+    ? array_merge(is_array($resp_dns['json']['result'] ?? null) ? $resp_dns['json']['result'] : array(), $dns_more_records)
     : array();
 
 // -------------------- AUDIT LOGS FETCH --------------------
