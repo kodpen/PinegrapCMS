@@ -15,6 +15,7 @@ module: style_list_edit
 ## How is a change checked and written?
 - `includes/forms/custom_style_form.php`, shared with the edit screen: `pg_custom_style_form_values()` (trims the name, a pick list value outside its list falls back to its default), `pg_custom_style_form_name_refusal()` (required, at most 100 characters, held by no other style, the unchanged name not checked) and `pg_custom_style_form_update()` (UPDATE, stamp, log line).
 - The list builds what the screen would post from the stored style plus the one change (`pg_style_quick_post()`), so the code and the position are written back as stored.
-- The answer redraws the name, the pick lists and Last Modified (`pg_style_quick_saved()`); the counts do not change.
+- The answer redraws the name, the pick lists and Last Modified with its sort value, so a re-sort in the browser follows the new stamp (`pg_style_quick_saved()`, #14155); the counts do not change.
+- A collection stored empty is drawn and opened as A, as the site and the edit screen read it.
 
 Related: docs/memory/ui/list-table-quick-edit-values.md, docs/memory/ui/list-table-quick-edit.md
