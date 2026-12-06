@@ -10251,6 +10251,7 @@ function _render_system_widget_custom_form($tree_json, $widget_id, $cfg = array(
                   . (strpos($rendered, 'data-pg-rating=') !== false ? pg_cf_rating_assets() : '')
                   . (strpos($rendered, 'data-pg-scale') !== false ? pg_cf_scale_assets() : '')
                   . (strpos($rendered, 'data-pg-picture') !== false ? pg_cf_picture_assets() : '')
+                  . (strpos($rendered, 'data-pg-other') !== false ? pg_cf_other_assets() : '')
                   . (strpos($rendered, 'data-pg-table') !== false ? pg_cf_table_assets() : '')
                   . (strpos($rendered, 'data-pg-ranking') !== false ? pg_cf_ranking_assets() : '')
                   . ($cf_steps > 1 ? pg_cf_steps_script() : '')

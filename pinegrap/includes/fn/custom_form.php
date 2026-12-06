@@ -2748,6 +2748,7 @@ function pg_cf_apply_field_bindings(&$tree, $map, $lf = null, $cf_folder_id = 0,
         // while its radios still carry the names they were drawn with.
         pg_cf_rating_draw($tree, $map);
         pg_cf_ranking_mark($tree, $map);
+        pg_cf_other_draw($tree, $map, $lf);
         pg_cf_picture_draw($tree, $map);
 
         foreach ($tree['children'] as &$child) {
@@ -3205,6 +3206,11 @@ function pg_cf_rules_clean($rules, $type = '')
     if (isset($rules['kind'])) {
         $field_kind = pg_cf_kind_clean($rules['kind'], $type);
         if ($field_kind !== null) $out['kind'] = $field_kind;
+    }
+    // An "Other" option at the end of the group (pg_cf_other_clean()).
+    if (isset($rules['other'])) {
+        $other = pg_cf_other_clean($rules['other'], $type, isset($out['kind']['is']) ? $out['kind']['is'] : '');
+        if ($other !== null) $out['other'] = $other;
     }
     return $out;
 }
@@ -4243,11 +4249,13 @@ function _pg_cf_controls($widget_tree, $page_id = 0)
 
     $out = array();
     $roles_taken = array();
+    // The "Other" option a group ends with: field key => the option's text.
+    $others = array();
     // $with: the rules of the field groups and the step around the node,
     // outermost first. Only the first container holding step breaks is
     // stepped, as pg_cf_apply_steps() draws it.
     $stepped = false;
-    $walk = function ($n, $legend, $with) use (&$walk, &$out, &$roles_taken, &$stepped, $labels, $by_input, $skip, $tag_of, $page_id) {
+    $walk = function ($n, $legend, $with) use (&$walk, &$out, &$roles_taken, &$stepped, &$others, $labels, $by_input, $skip, $tag_of, $page_id) {
         if (!is_array($n)) return;
         $tag = $tag_of($n);
 
@@ -4261,7 +4269,9 @@ function _pg_cf_controls($widget_tree, $page_id = 0)
             }
         }
 
-        if (in_array($tag, array('input', 'select', 'textarea'), true)) {
+        // The text box beside an "Other" option is part of its group,
+        // never a field of its own.
+        if (in_array($tag, array('input', 'select', 'textarea'), true) && !pg_cf_other_is_text($n)) {
             $a    = _pg_cf_node_attrs($n);
             $it   = ($tag === 'input') ? strtolower((string)(isset($a['type']) ? $a['type'] : 'text')) : '';
             $name = pg_cf_clean_field_name(isset($a['name']) ? $a['name'] : '');
@@ -4374,7 +4384,11 @@ function _pg_cf_controls($widget_tree, $page_id = 0)
                 }
                 // Each radio / checkbox of the group is one answer of the field,
                 // labelled by its own <label for>.
-                if ($check) {
+                // The "Other" option is no answer of the list: the field
+                // keeps its text as `rules.other`.
+                if ($check && array_key_exists('data-pg-other', $a)) {
+                    if (!isset($others[$key])) $others[$key] = ($id !== '' && isset($labels[$id])) ? $labels[$id] : '';
+                } elseif ($check) {
                     $ov = isset($a['value']) ? (string)$a['value'] : '';
                     if ($ov !== '') {
                         $dup = false;
@@ -4410,6 +4424,9 @@ function _pg_cf_controls($widget_tree, $page_id = 0)
         }
     };
     $walk($widget_tree, '', array());
+    foreach ($others as $key => $other_label) {
+        $out[$key]['rules'] = pg_cf_rules_clean(array_merge($out[$key]['rules'], array('other' => array('label' => $other_label))), $out[$key]['type']);
+    }
     // A star rating's answers are its numbers, whatever the markup holds.
     foreach ($out as $key => $control) {
         $out[$key] = pg_cf_kind_options($control);

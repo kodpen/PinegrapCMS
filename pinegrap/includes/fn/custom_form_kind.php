@@ -18,9 +18,10 @@
 // "Table question" row one radio group of a table whose columns are its
 // options, a "Ranking" one field drawn as a pick list a place whose
 // answer is its options in order, a "Picture choice" a radio or check box
-// group whose options carry a picture. The kind is a key of
-// form_fields.rules, so no column or type value is added, and a field
-// without one is exactly what its control says.
+// group whose options carry a picture. A radio group, check boxes or a
+// picture choice may also end with an "Other" option (`rules.other`). The
+// kind is a key of form_fields.rules, so no column or type value is added,
+// and a field without one is exactly what its control says.
 if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
@@ -546,6 +547,8 @@ function pg_cf_picture_draw(&$tree, $map)
     $cls = (isset($tree['props']['cssClass']) && is_string($tree['props']['cssClass'])) ? $tree['props']['cssClass'] : '';
     if (!in_array('pg-picture', preg_split('/\s+/', trim($cls)), true)) return;
     foreach ($tree['children'] as &$block) {
+        // The "Other" tile sends its own mark (pg_cf_other_draw()).
+        if (pg_cf_other_block($block)) continue;
         $option = pg_cf_picture_option($block);
         if ($option === null || $option['text'] === '') continue;
         foreach ($block['children'] as &$child) {
@@ -796,4 +799,313 @@ function pg_cf_ranking_assets()
          . 'sync(l);}'
          . 'function all(){document.querySelectorAll("ol[data-pg-ranking]").forEach(init);}'
          . 'if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",all);else all();})();</script>';
+}
+
+// ── The "Other" option (board N6) ───────────────────────────────────────
+//
+// A radio group, check boxes or a picture choice may end with an "Other"
+// option: its radio or check box sends pg_cf_other_value() and a text box
+// beside it takes what the visitor means. The text box is part of the
+// group, never a field of its own. The field carries `rules.other` =
+// array('label' => the option's text), written by the design save from
+// the markup (_pg_cf_controls()); the answer is stored as "<label>: <text>"
+// (pg_cf_other_answer()), so the lists, the export, the mails and the API
+// show plain text and a summary counts it under "Other" (pg_cf_other_text()).
+
+// The value the "Other" option's radio or check box sends: a mark, never an
+// option's value; the server puts the typed text in its place.
+function pg_cf_other_value()
+{
+    return 'pg-other';
+}
+
+// The most characters an "Other" text holds.
+function pg_cf_other_max()
+{
+    return 200;
+}
+
+/**
+ * Whether a field of this kind takes an "Other" option: a plain radio group
+ * or check boxes, and a picture choice. A rating, a scale, a table row and
+ * a ranking never do: their options are fixed. Pure.
+ *
+ * @param string $kind_is the `is` of pg_cf_field_kind()
+ * @return bool
+ */
+function pg_cf_kind_takes_other($kind_is)
+{
+    return in_array((string)$kind_is, array('radio button', 'check box', 'picture'), true);
+}
+
+/**
+ * A field's `other` rule in its one shape: array('label' => the option's
+ * text, plain, one line, at most 200 characters, "Other" when empty); null
+ * when the type or the kind takes none. Pure.
+ *
+ * @param mixed  $other   the stored or derived `other` value
+ * @param string $type    form_fields.type; '' when not known
+ * @param string $kind_is the field's kind (`is` of its cleaned kind); '' for none
+ * @return array|null
+ */
+function pg_cf_other_clean($other, $type = '', $kind_is = '')
+{
+    if ($other === null || $other === false) return null;
+    if ($type !== '' && $type !== 'radio button' && $type !== 'check box') return null;
+    if ($kind_is !== '' && $kind_is !== 'picture') return null;
+    $label = (is_array($other) && isset($other['label'])) ? pg_cf_picture_text_clean($other['label']) : '';
+    return array('label' => ($label === '') ? 'Other' : $label);
+}
+
+/**
+ * A field's "Other" option (its cleaned `other` rule) or null when it has
+ * none. Pure.
+ *
+ * @param array $field a form_fields row with `type` and `rules` (JSON text or an array)
+ * @return array|null
+ */
+function pg_cf_field_other($field)
+{
+    $rules = (is_array($field) && isset($field['rules'])) ? $field['rules'] : array();
+    if (is_string($rules)) $rules = (trim($rules) === '') ? array() : json_decode($rules, true);
+    if (!is_array($rules) || !isset($rules['other'])) return null;
+    $kind = pg_cf_field_kind($field);
+    $type = (isset($field['type']) && is_scalar($field['type'])) ? (string)$field['type'] : '';
+    if (!pg_cf_kind_takes_other($kind['is'])) return null;
+    return pg_cf_other_clean($rules['other'], $type, ($kind['is'] === 'picture') ? 'picture' : '');
+}
+
+// Whether a posted answer (one value or a check box group's list) chose
+// "Other".
+function pg_cf_other_chosen($value)
+{
+    if (is_array($value)) return in_array(pg_cf_other_value(), $value, true);
+    return is_scalar($value) && (string)$value === pg_cf_other_value();
+}
+
+/**
+ * The values a field's answer is checked against: its options, and the
+ * "Other" mark when the field has the option. Pure.
+ *
+ * @param array    $field  a form_fields row
+ * @param string[] $values the option values
+ * @return string[]
+ */
+function pg_cf_other_option_values($field, $values)
+{
+    $values = array_values((array)$values);
+    if (pg_cf_field_other($field) !== null && !in_array(pg_cf_other_value(), $values, true)) {
+        $values[] = pg_cf_other_value();
+    }
+    return $values;
+}
+
+// The text typed beside "Other": one line, spaces folded; '' for anything
+// that is not text.
+function pg_cf_other_text_clean($text)
+{
+    if (!is_scalar($text)) return '';
+    return trim(preg_replace('/\s+/u', ' ', (string)$text));
+}
+
+/**
+ * The error the text beside a chosen "Other" gets, as HTML: none typed
+ * (when $submit), or over pg_cf_other_max() characters. null when it
+ * passes, when "Other" is not chosen, or the field has no "Other" option.
+ * Pure but for lang().
+ *
+ * @param array $field  a form_fields row with type, label and rules
+ * @param mixed $value  the posted answer
+ * @param mixed $text   the posted text (`<id>_other`)
+ * @param bool  $submit whether the form is sent (saving for later asks no text)
+ * @return string|null
+ */
+function pg_cf_other_error($field, $value, $text, $submit = true)
+{
+    if (pg_cf_field_other($field) === null || !pg_cf_other_chosen($value)) return null;
+    $text = pg_cf_other_text_clean($text);
+    $label = isset($field['label']) ? (string)$field['label'] : '';
+    if (function_exists('pg_tr_label')) $label = pg_tr_label($label);
+    if ($text === '') {
+        return $submit ? lang(array('string' => 'Please tell us your other answer for {var:1}.', 'vars' => h($label))) : null;
+    }
+    if (mb_strlen($text, 'UTF-8') > pg_cf_other_max()) {
+        return lang(array('string' => 'Your other answer for {var:1} can be at most 200 characters.', 'vars' => h($label)));
+    }
+    return null;
+}
+
+/**
+ * An answer as stored: the "Other" mark replaced by "<label>: <text>" (the
+ * label alone when no text was typed), in a check box group's list too.
+ * The text is ignored while "Other" is not chosen, and the answer of a
+ * field without the option is returned as it came. Pure.
+ *
+ * @param array $field a form_fields row
+ * @param mixed $value the posted answer
+ * @param mixed $text  the posted text
+ * @return mixed
+ */
+function pg_cf_other_answer($field, $value, $text)
+{
+    $other = pg_cf_field_other($field);
+    if ($other === null || !pg_cf_other_chosen($value)) return $value;
+    $text = pg_cf_other_text_clean($text);
+    $answer = ($text === '') ? $other['label'] : $other['label'] . ': ' . mb_substr($text, 0, pg_cf_other_max(), 'UTF-8');
+    if (!is_array($value)) return $answer;
+    foreach ($value as $i => $v) {
+        if (is_scalar($v) && (string)$v === pg_cf_other_value()) $value[$i] = $answer;
+    }
+    return $value;
+}
+
+/**
+ * The text typed beside "Other" in a stored answer, or null when the
+ * answer is not an "Other" answer of the field: what a summary counts
+ * under "Other" and lists under it. Pure.
+ *
+ * @param array  $field a form_fields row
+ * @param string $value one stored answer (one form_data row)
+ * @return string|null
+ */
+function pg_cf_other_text($field, $value)
+{
+    $other = pg_cf_field_other($field);
+    if ($other === null || !is_scalar($value)) return null;
+    $value = (string)$value;
+    if ($value === $other['label']) return '';
+    $head = $other['label'] . ': ';
+    return (strpos($value, $head) === 0) ? (string)substr($value, strlen($head)) : null;
+}
+
+// Whether a node is the "Other" option's radio or check box, or its text
+// box: the markup's own marks.
+function pg_cf_other_is_input($node)
+{
+    return is_array($node) && isset($node['props']['tag']) && strtolower((string)$node['props']['tag']) === 'input'
+        && array_key_exists('data-pg-other', _pg_cf_node_attrs($node));
+}
+function pg_cf_other_is_text($node)
+{
+    return is_array($node) && isset($node['props']['tag']) && strtolower((string)$node['props']['tag']) === 'input'
+        && array_key_exists('data-pg-other-text', _pg_cf_node_attrs($node));
+}
+
+// Whether an option box holds the "Other" option.
+function pg_cf_other_block($block)
+{
+    if (!is_array($block) || empty($block['children']) || !is_array($block['children'])) return false;
+    foreach ($block['children'] as $child) {
+        if (pg_cf_other_is_input($child)) return true;
+    }
+    return false;
+}
+
+/**
+ * Draw the "Other" option of a group on the site: its radio or check box
+ * sends pg_cf_other_value(), its text box is named `<field id>_other`, at
+ * most 200 characters, with the text sent back after a failed submission.
+ * A check box keeps no `required` (the server checks one is ticked). An
+ * "Other" box of a field that has no such option (markup not saved yet)
+ * is taken out, so nothing is sent the server would refuse. Called by
+ * pg_cf_apply_field_bindings() before the children are renamed.
+ *
+ * @param array       $tree a tree node, changed in place
+ * @param array       $map  pg_cf_field_map(): lower-cased name => form_fields row
+ * @param object|null $lf   the liveform of a failed submission
+ */
+function pg_cf_other_draw(&$tree, $map, $lf = null)
+{
+    if (!is_array($tree) || empty($tree['children']) || !is_array($tree['children'])) return;
+    $set = function (&$node, $attr, $value) {
+        $list = (isset($node['props']['_attrs']) && is_array($node['props']['_attrs'])) ? $node['props']['_attrs'] : array();
+        $list = array_values(array_filter($list, function ($x) use ($attr) {
+            return !(is_array($x) && isset($x['name']) && $x['name'] === $attr);
+        }));
+        if ($value !== null) $list[] = array('name' => $attr, 'value' => $value);
+        $node['props']['_attrs'] = $list;
+    };
+    $drop = false;
+    foreach ($tree['children'] as $bi => &$block) {
+        if (!pg_cf_other_block($block)) continue;
+        $row = null;
+        foreach ($block['children'] as $child) {
+            if (!pg_cf_other_is_input($child)) continue;
+            $a = _pg_cf_node_attrs($child);
+            $key = mb_strtolower(pg_cf_clean_field_name(isset($a['name']) ? $a['name'] : ''), 'UTF-8');
+            if ($key !== '' && isset($map[$key]) && pg_cf_field_other($map[$key]) !== null) $row = $map[$key];
+            break;
+        }
+        if ($row === null) {
+            $block['props']['_pg_cf_other_drop'] = true;
+            $drop = true;
+            continue;
+        }
+        $fid = (int)(isset($row['id']) ? $row['id'] : 0);
+        foreach ($block['children'] as &$child) {
+            if (pg_cf_other_is_input($child)) {
+                $set($child, 'value', pg_cf_other_value());
+                $ca = _pg_cf_node_attrs($child);
+                if (isset($ca['type']) && strtolower((string)$ca['type']) === 'checkbox') $set($child, 'required', null);
+            } elseif (pg_cf_other_is_text($child)) {
+                $set($child, 'name', $fid . '_other');
+                $set($child, 'maxlength', (string)pg_cf_other_max());
+                $set($child, 'required', null);
+                $ca = _pg_cf_node_attrs($child);
+                if ((!isset($child['props']['id']) || (string)$child['props']['id'] === '') && empty($ca['id'])) {
+                    $child['props']['id'] = 'cf_' . $fid . '_other';
+                }
+                $typed = ($lf && method_exists($lf, 'get_field_value')) ? $lf->get_field_value($fid . '_other') : '';
+                $typed = pg_cf_other_text_clean($typed);
+                $set($child, 'value', ($typed !== '') ? $typed : null);
+            }
+        }
+        unset($child);
+    }
+    unset($block);
+    if ($drop) {
+        $tree['children'] = array_values(array_filter($tree['children'], function ($c) {
+            return !(is_array($c) && !empty($c['props']['_pg_cf_other_drop']));
+        }));
+    }
+}
+
+/**
+ * The stylesheet of the "Other" option (`.pg-other`, board N6): the text
+ * box beside the option's text, shown only while the option is chosen;
+ * in a picture choice the "Other" tile spans the row. The rule that hides
+ * the box names the box as a child of the option, so the designer's canvas
+ * (which wraps every node) always shows it. The canvas carries the same
+ * text in IFRAME_CSS.
+ *
+ * @return string
+ */
+function pg_cf_other_css()
+{
+    return '.pg-other .pg-other-text{display:block;width:100%;max-width:24rem;min-height:44px;margin-top:.375rem}'
+         . '.pg-other>.pg-other-text{display:none}'
+         . '.pg-other>.form-check-input:checked~.pg-other-text,.pg-other>.btn-check:checked~.pg-other-text{display:block}' /* @pg-site-output */
+         . '.pg-picture>.pg-other{grid-column:1/-1}'
+         . '.pg-picture .pg-other .pg-picture-tile{height:auto}';
+}
+
+/**
+ * The "Other" option's stylesheet and its one script, once per page: the
+ * text box is required while its option is chosen and not disabled (a
+ * field hidden by a rule disables its controls). Without the script the
+ * box still shows and hides, and the server asks for the text.
+ *
+ * @return string
+ */
+function pg_cf_other_assets()
+{
+    static $emitted = false;
+    if ($emitted) return '';
+    $emitted = true;
+    return '<style>' . pg_cf_other_css() . '</style>'
+         . '<script>(function(){function s(){var b=document.querySelectorAll(".pg-other");for(var k=0;k<b.length;k++){'
+         . 'var i=b[k].querySelector("[data-pg-other]"),t=b[k].querySelector(".pg-other-text");if(!i||!t)continue;'
+         . 't.disabled=!!i.disabled;t.required=!!(i.checked&&!i.disabled);}}'
+         . 'document.addEventListener("change",function(){setTimeout(s,0);});'
+         . 'if(document.readyState!=="loading")s();else document.addEventListener("DOMContentLoaded",s);})();</script>';
 }
