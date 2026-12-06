@@ -480,6 +480,8 @@ function ws_channel_board_task_card($brief, $today, $priorities, $extra = array(
         // The channel's fields marked "On the card", the Board's alone
         // (ws_task_field_card_parts()).
         'field_line'      => array_values((array) ($extra['field_line'] ?? array())),
+        // The task whose checklist item it was made of (subtasks.php).
+        'parent'          => isset($brief['parent']['id']) ? $brief['parent'] : null,
     );
 }
 

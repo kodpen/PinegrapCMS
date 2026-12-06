@@ -121,6 +121,83 @@ function test_workspace_api_channel_reads_board()
 	pg_assert_same(array_keys(ws_api_channel_board_card_schema()), array_keys($card));
 }
 
+function test_workspace_api_channel_reads_board_today()
+{
+	$card = array('kind' => 'task', 'id' => 9, 'number' => 'T-9', 'title' => 'Print', 'status' => 'doing', 'priority' => 'normal',
+		'start_date' => '2026-11-18', 'due_date' => '2026-11-20', 'overdue' => false, 'assignees' => array(), 'stage_id' => 31,
+		'labels' => array(array('id' => 2, 'name' => 'Urgent', 'tone' => 'rose', 'scope' => 'team', 'channel_id' => null, 'archived' => false)),
+		'cover' => '/files/cover.jpg', 'files_count' => 3, 'notes_count' => 2, 'progress' => array('done' => 1, 'total' => 4, 'percent' => 25, 'complete' => false),
+		'field_line' => array(array('name' => 'Size', 'text' => 'L', 'tone' => '', 'status' => false, 'tick' => false)),
+		'blocked_by' => array(7), 'parent' => array('id' => 5, 'number' => 'T-5'));
+	$bare = array('kind' => 'task', 'id' => 10, 'number' => 'T-10', 'title' => 'Pack', 'status' => 'todo', 'priority' => 'low', 'assignees' => array());
+
+	$out = ws_api_channel_board_present(array(
+		'group_by' => 'status',
+		'figure'   => 'week',
+		'figures'  => array('open' => 2, 'week' => 1, 'overdue' => 0, 'done' => 4),
+		'columns'  => array(
+			array('key' => 'stage:31', 'title' => 'Printing', 'items' => array($card), 'stage' => array('id' => 31, 'ref' => 31, 'status' => 'doing', 'tone' => 'blue', 'work_limit' => 3, 'tasks' => 5)),
+			array('key' => 'todo', 'title' => 'To do', 'items' => array($bare), 'stage' => array('id' => 0, 'ref' => 'todo', 'status' => 'todo', 'tone' => 'gray', 'work_limit' => 0)),
+			array('key' => 'person:0', 'title' => 'Nobody yet', 'items' => array()),
+		),
+		'counts'   => array('tasks' => 2, 'stage:31' => 1, 'todo' => 1, 'person:0' => 0),
+	));
+
+	pg_assert_same('week', $out['figure']);
+	pg_assert_same(array('open' => 2, 'week' => 1, 'overdue' => 0, 'done' => 4), $out['figures']);
+	pg_assert_same(array('id' => 31, 'status' => 'doing', 'tone' => 'blue', 'work_limit' => 3), $out['columns'][0]['stage']);
+	pg_assert_same(1, $out['columns'][0]['count']);
+	pg_assert_same(null, $out['columns'][1]['stage']['id'], 'a board that made no column of its own');
+	pg_assert_same(null, $out['columns'][2]['stage'], 'not a status column');
+	pg_assert_same(0, $out['columns'][2]['count']);
+
+	$got = $out['columns'][0]['cards'][0];
+	pg_assert_same(31, $got['stage_id']);
+	pg_assert_same('2026-11-18', $got['start_date']);
+	pg_assert_same(array(array('id' => 2, 'name' => 'Urgent', 'tone' => 'rose', 'scope' => 'team', 'channel_id' => null, 'archived' => false)), $got['labels']);
+	pg_assert_same('/files/cover.jpg', $got['cover']);
+	pg_assert_same(3, $got['files_count']);
+	pg_assert_same(2, $got['notes_count']);
+	pg_assert_same(1, $got['checklist_done']);
+	pg_assert_same(4, $got['checklist_total']);
+	pg_assert_same(array(array('name' => 'Size', 'text' => 'L', 'tone' => '', 'status' => false, 'tick' => false)), $got['field_line']);
+	pg_assert_same(array(7), $got['blocked_by']);
+	pg_assert_same(5, $got['parent']);
+	pg_assert_same(array_keys(ws_api_channel_board_card_schema()), array_keys($got));
+
+	$got = $out['columns'][1]['cards'][0];
+	pg_assert_same(null, $got['stage_id']);
+	pg_assert_same(null, $got['start_date']);
+	pg_assert_same(array(), $got['labels']);
+	pg_assert_same(null, $got['cover']);
+	pg_assert_same(0, $got['checklist_total']);
+	pg_assert_same(array(), $got['field_line']);
+	pg_assert_same(array(), $got['blocked_by']);
+	pg_assert_same(null, $got['parent']);
+	pg_assert_same(array_keys(ws_api_channel_board_schema()), array_keys($out));
+}
+
+function test_workspace_api_channel_reads_board_card_keeps_parent()
+{
+	$card = ws_channel_board_task_card(array('id' => 6, 'number' => 'T-6', 'title' => 'Box', 'status' => 'todo', 'status_label' => 'To do', 'priority' => 'normal',
+		'open' => true, 'assignees' => array(), 'parent' => array('id' => 5, 'number' => 'T-5')), '2026-11-20', ws_task_priorities());
+
+	pg_assert_same(array('id' => 5, 'number' => 'T-5'), $card['parent'], 'the sub-task\'s parent reaches the card');
+}
+
+function test_workspace_api_channel_reads_board_route_as_panel()
+{
+	$route = ws_api_channel_reads_test_route('workspace.channels.board.get');
+	$names = array_column($route['params'], 'name');
+	$source = ws_api_channel_reads_test_source('ws_api_channel_board_get');
+
+	pg_assert_true(in_array('label', $names, true), 'the toolbar\'s Label');
+	pg_assert_true(in_array('figure', $names, true), 'a figure chosen as a filter');
+	pg_assert_contains("'label'", $source);
+	pg_assert_contains("'figure'", $source);
+	pg_assert_contains('label', $route['description'], 'the route names the fourth grouping');
+}
+
 function test_workspace_api_channel_reads_board_not_in_a_guest_room()
 {
 	pg_assert_false(ws_channel_board_available(array('kind' => 'guest')), 'a guest\'s room has no board');

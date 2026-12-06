@@ -71,8 +71,8 @@ function ws_channel_read_api_routes()
             'handler'     => 'ws_api_channel_board_get',
             'returns'     => 'WorkspaceChannelBoard',
             'summary'     => 'A channel\'s Board tab',
-            'description' => 'The channel\'s tasks as the Board tab groups them: group_by status (a column per task status; finished tasks of the last 14 days unless done_all, cancelled only with cancelled), person (a column per member and one for nobody; open tasks) or date (by due date; open tasks). Columns have key, title and cards; more counts finished tasks left out. A discussion and a guest\'s room have no board: 404.' . $unread,
-            'details'     => 'date columns: overdue, today, this week, later, no due date. A card is a task (task_id, number, status, priority, due_date, assignees).',
+            'description' => 'The channel\'s tasks as the Board tab groups them, in four groupings: group_by status (the channel\'s own columns, each tied to a task status, or a column per status where it made none; finished tasks of the last 14 days unless done_all, cancelled only with cancelled), person (a column per member and one for nobody; open tasks), date (by due date; open tasks) or label (a column per label offered on the channel\'s tasks, then one for no label; open tasks). Columns have key, title, count, stage and cards; more counts finished tasks left out. figures counts the four figures above the board. A discussion and a guest\'s room have no board: 404.' . $unread,
+            'details'     => 'date columns: overdue, today, this week, later, no due date. A status column\'s stage is its board column (id, status, tone, work_limit; id null on a board that made no column of its own); stage is null in the other groupings. A card is a task as the Board draws it: task_id, number, status, priority, start_date, due_date, assignees, stage_id (its own column, null where the channel made none), labels, cover (the address of its card-sized picture, null without one), files_count, notes_count, checklist_done and checklist_total (its steps, sub-tasks counted), field_line (the channel\'s fields marked "On the card", two at most), blocked_by (the tasks on this board it waits for; with group_by status only, else empty), parent (the task whose checklist item it was made of). figures: open, week (due today to Sunday), overdue, done (in the last 7 days); they count what the filters let through before figure narrows the cards.',
             'params'      => array(
                 $id,
                 array('name' => 'group_by', 'in' => 'query', 'type' => 'enum', 'values' => array_keys(ws_channel_board_groupings()), 'default' => 'status'),
@@ -80,6 +80,8 @@ function ws_channel_read_api_routes()
                 array('name' => 'person', 'in' => 'query', 'type' => 'int', 'min' => -1, 'description' => 'Only the tasks this user is on; -1 the tasks nobody is on.'),
                 array('name' => 'mine', 'in' => 'query', 'type' => 'bool', 'description' => 'Only the tasks the owner is on.'),
                 array('name' => 'q', 'in' => 'query', 'type' => 'string', 'max_length' => 100, 'description' => 'Words in a card\'s title.'),
+                array('name' => 'label', 'in' => 'query', 'type' => 'int', 'min' => -1, 'description' => 'Only the tasks carrying this label (GET /workspace/labels?channel_id=); -1 the tasks with no label.'),
+                array('name' => 'figure', 'in' => 'query', 'type' => 'enum', 'values' => ws_channel_board_figure_keys(), 'description' => 'Only the cards of one figure above the board, as clicking it does: open, week, overdue or done.'),
                 array('name' => 'cancelled', 'in' => 'query', 'type' => 'bool', 'description' => 'With group_by status, a column of the cancelled tasks too.'),
                 array('name' => 'done_all', 'in' => 'query', 'type' => 'bool', 'description' => 'With group_by status, every finished task, not only those of the last 14 days.'),
             ),
@@ -314,6 +316,7 @@ function ws_api_channel_files_list($params)
 function ws_api_channel_board_card($item)
 {
     $task = ((string) ($item['kind'] ?? '') === 'task');
+    $progress = $task ? ($item['progress'] ?? null) : null;
 
     return array(
         'kind'       => (string) ($item['kind'] ?? ''),
@@ -324,17 +327,78 @@ function ws_api_channel_board_card($item)
         'number'     => $task ? (string) $item['number'] : null,
         'status'     => $task ? (string) $item['status'] : null,
         'priority'   => $task ? (string) $item['priority'] : null,
+        'start_date' => ($task && ((string) ($item['start_date'] ?? '') !== '')) ? (string) $item['start_date'] : null,
         'due_date'   => ($task && ((string) ($item['due_date'] ?? '') !== '')) ? (string) $item['due_date'] : null,
         'overdue'    => $task && !empty($item['overdue']),
         'assignees'  => $task ? array_map(function ($face) {
             return array('user_id' => (int) $face['id'], 'name' => (string) $face['name']);
         }, (array) $item['assignees']) : array(),
+        // The channel's own column it stands in (channel_stages.php).
+        'stage_id'   => ($task && ((int) ($item['stage_id'] ?? 0) > 0)) ? (int) $item['stage_id'] : null,
+        // Its labels, the team's first (labels.php), as WorkspaceTask has them.
+        'labels'     => $task ? array_map('ws_api_channel_board_label', array_values((array) ($item['labels'] ?? array()))) : array(),
+        // The card-sized picture the Board shows (ws_task_files.php).
+        'cover'      => ($task && ((string) ($item['cover'] ?? '') !== '')) ? (string) $item['cover'] : null,
+        'files_count' => $task ? (int) ($item['files_count'] ?? 0) : 0,
+        'notes_count' => $task ? (int) ($item['notes_count'] ?? 0) : 0,
+        // Its steps: the checklist, an item made a sub-task done while that
+        // task is (ws_task_progress()).
+        'checklist_done'  => is_array($progress) ? (int) $progress['done'] : 0,
+        'checklist_total' => is_array($progress) ? (int) $progress['total'] : 0,
+        // The fields marked "On the card" (ws_task_field_card_parts()).
+        'field_line' => $task ? array_map(function ($part) {
+            return array('name' => (string) $part['name'], 'text' => (string) $part['text'], 'tone' => (string) $part['tone'],
+                'status' => !empty($part['status']), 'tick' => !empty($part['tick']));
+        }, array_values((array) ($item['field_line'] ?? array()))) : array(),
+        // The tasks on the board it waits for ("By status" alone).
+        'blocked_by' => $task ? array_values(array_map('intval', (array) ($item['blocked_by'] ?? array()))) : array(),
+        'parent'     => ($task && ((int) ($item['parent']['id'] ?? 0) > 0)) ? (int) $item['parent']['id'] : null,
         'url'        => ((string) ($item['url'] ?? '') !== '') ? (string) $item['url'] : null,
     );
 }
 
 /**
- * The board as the API shows it: its grouping and columns of cards. Pure.
+ * A card's label as WorkspaceTask carries it. Pure.
+ *
+ * @param array $label ws_label_present() without its position
+ * @return array id, name, tone, scope, channel_id, archived
+ */
+function ws_api_channel_board_label($label)
+{
+    return array(
+        'id'         => (int) $label['id'],
+        'name'       => (string) $label['name'],
+        'tone'       => (string) $label['tone'],
+        'scope'      => (string) $label['scope'],
+        'channel_id' => ((int) ($label['channel_id'] ?? 0) > 0) ? (int) $label['channel_id'] : null,
+        'archived'   => !empty($label['archived']),
+    );
+}
+
+/**
+ * A status column's board column: its own column, or the status's where
+ * the channel made none (id null); null for the other groupings. Pure.
+ *
+ * @param array|null $stage a ws_channel_board() column's stage
+ * @return array|null id, status, tone, work_limit
+ */
+function ws_api_channel_board_stage($stage)
+{
+    if (!is_array($stage)) {
+        return null;
+    }
+
+    return array(
+        'id'         => ((int) ($stage['id'] ?? 0) > 0) ? (int) $stage['id'] : null,
+        'status'     => (string) $stage['status'],
+        'tone'       => (string) $stage['tone'],
+        'work_limit' => (int) ($stage['work_limit'] ?? 0),
+    );
+}
+
+/**
+ * The board as the API shows it: its grouping, figures and columns of
+ * cards. Pure.
  *
  * @param array $board ws_channel_board()
  * @return array
@@ -347,13 +411,23 @@ function ws_api_channel_board_present($board)
         $columns[] = array(
             'key'   => (string) $column['key'],
             'title' => (string) $column['title'],
+            'count' => (int) ($board['counts'][$column['key']] ?? count((array) $column['items'])),
             'more'  => (int) ($column['more'] ?? 0),
+            'stage' => ws_api_channel_board_stage($column['stage'] ?? null),
             'cards' => array_map('ws_api_channel_board_card', (array) $column['items']),
         );
     }
 
+    $figures = array();
+
+    foreach (ws_channel_board_figure_keys() as $key) {
+        $figures[$key] = (int) ($board['figures'][$key] ?? 0);
+    }
+
     return array(
         'group_by'   => (string) $board['group_by'],
+        'figure'     => ((string) ($board['figure'] ?? '') !== '') ? (string) $board['figure'] : null,
+        'figures'    => $figures,
         'columns'    => $columns,
         'open_tasks' => (int) ($board['counts']['tasks'] ?? 0),
         'can_post'   => !empty($board['can_post']),
@@ -372,10 +446,32 @@ function ws_api_channel_board_card_schema()
         'number'     => 'string?',
         'status'     => 'string?',
         'priority'   => 'string?',
+        'start_date' => 'date?',
         'due_date'   => 'date?',
         'overdue'    => 'boolean',
         'assignees'  => 'WorkspacePerson[]',
+        'stage_id'   => 'integer?',
+        'labels'     => array(array('id' => 'integer', 'name' => 'string', 'tone' => 'string', 'scope' => 'string', 'channel_id' => 'integer?', 'archived' => 'boolean')),
+        'cover'      => 'string?',
+        'files_count' => 'integer',
+        'notes_count' => 'integer',
+        'checklist_done'  => 'integer',
+        'checklist_total' => 'integer',
+        'field_line' => array(array('name' => 'string', 'text' => 'string', 'tone' => 'string', 'status' => 'boolean', 'tick' => 'boolean')),
+        'blocked_by' => array('integer'),
+        'parent'     => 'integer?',
         'url'        => 'string?',
+    );
+}
+
+// What ws_api_channel_board_stage() returns.
+function ws_api_channel_board_stage_schema()
+{
+    return array(
+        'id'         => 'integer?',
+        'status'     => 'string',
+        'tone'       => 'string',
+        'work_limit' => 'integer',
     );
 }
 
@@ -384,7 +480,9 @@ function ws_api_channel_board_schema()
 {
     return array(
         'group_by'   => 'string',
-        'columns'    => array(array('key' => 'string', 'title' => 'string', 'more' => 'integer', 'cards' => 'WorkspaceChannelBoardCard[]')),
+        'figure'     => 'string?',
+        'figures'    => array('open' => 'integer', 'week' => 'integer', 'overdue' => 'integer', 'done' => 'integer'),
+        'columns'    => array(array('key' => 'string', 'title' => 'string', 'count' => 'integer', 'more' => 'integer', 'stage' => 'WorkspaceChannelBoardStage?', 'cards' => 'WorkspaceChannelBoardCard[]')),
         'open_tasks' => 'integer',
         'can_post'   => 'boolean',
     );
@@ -405,8 +503,10 @@ function ws_api_channel_board_get($params)
         'person'    => (int) ($params['person'] ?? 0),
         'mine'      => !empty($params['mine']),
         'q'         => (string) ($params['q'] ?? ''),
+        'label'     => (int) ($params['label'] ?? 0),
         'cancelled' => !empty($params['cancelled']),
         'done_all'  => !empty($params['done_all']),
+        'figure'    => (string) ($params['figure'] ?? ''),
     ))));
 }
 
