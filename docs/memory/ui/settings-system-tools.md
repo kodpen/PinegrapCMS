@@ -9,7 +9,7 @@ description: The System tools screen (system_tools.php): the screens beside Site
 
 ## Who may open it?
 - `validate_area_access($user, 'manager')`, the dialog's own gate (role <= 2). A user for whom `pg_settings_tool_count()` is 0 gets the usual "Access denied".
-- Each link keeps the gate it has in `pg_settings_tool_groups()` (Repair Software for role 0, Cloudflare when configured, Store Lists with `USER_MANAGE_ECOMMERCE` and ecommerce on, Performance Log while monitoring is on, Reinstall while `install/` exists, no update/repair on a hosted site). Add or gate a tool there and the screen, the dialog row and the palette follow.
+- Each link keeps the gate it has in `pg_settings_tool_groups()` (Repair Software for role 0, Cloudflare Tools for role 0 while `pg_cloudflare_connected()`, Store Lists with `USER_MANAGE_ECOMMERCE` and ecommerce on, Performance Log while monitoring is on, Reinstall while `install/` exists, no update/repair on a hosted site). Add or gate a tool there and the screen, the dialog row and the palette follow.
 
 ## What does a link keep?
 - Its `target` (System Informations opens in a new tab, `rel="noopener"`) and its `confirm` as `data-confirm-content`, asked by the panel's global link handler in `backend.src.js` (Purge Cache).
