@@ -93,3 +93,27 @@ function test_registration_entrance_send_to_list_counts_as_none()
 	pg_assert_contains('name="send_to" value="/shop?a=1&amp;b=2"', $html, 'a single address is kept, escaped');
 	pg_assert_contains('forgot_password.php?send_to=%2Fshop%3Fa%3D1%26b%3D2"', $html, 'and carried to Forgot password');
 }
+
+// A refused submit comes back with what was typed, never with a password:
+// the login form refused for an empty address and the register form refused
+// for a taken username printed the typed passwords into the page source as
+// value="…" (the registration widget leaves them out as well).
+function test_registration_entrance_refused_submit_keeps_no_password()
+{
+	$html = registration_entrance_test_draw(array(), array(
+		'login' => registration_entrance_test_refused(array('email' => '', 'password' => 'Login-Secret-1')),
+		'register' => registration_entrance_test_refused(array(
+			'first_name' => 'Ada', 'last_name' => 'Lovelace', 'username' => 'ada', 'email' => 'ada@example.org',
+			'password' => 'Register-Secret-2', 'password_verify' => 'Register-Secret-2', 'opt_in' => '1')),
+	));
+
+	if ($html === null) {
+		return;
+	}
+
+	pg_assert_false(strpos($html, 'STOPPED') !== false, 'the screen is drawn');
+	pg_assert_false(strpos($html, 'Login-Secret-1') !== false, 'the login password is not printed back');
+	pg_assert_false(strpos($html, 'Register-Secret-2') !== false, 'the new password and its copy are not printed back');
+	pg_assert_contains('name="first_name" id="first_name" value="Ada"', $html, 'the other fields are kept');
+	pg_assert_contains('value="ada@example.org"', $html, 'the address is kept');
+}

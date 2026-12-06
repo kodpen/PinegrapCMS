@@ -43,6 +43,18 @@ function get_registration_entrance($properties = array()) {
         $action_url = OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/registration_entrance.php';
     }
 
+    // A refused submit comes back with what was typed, but never with a
+    // password: it would be printed into the page source as the field's
+    // value (the registration widget leaves the passwords out as well).
+    if ($login_form->field_in_session('token')) {
+        $login_form->assign_field_value('password', '');
+    }
+
+    if ($register_form->field_in_session('token')) {
+        $register_form->assign_field_value('password', '');
+        $register_form->assign_field_value('password_verify', '');
+    }
+
     // If the form has not been submitted yet, then prefill values.
     if (!$login_form->field_in_session('token')) {
         // If the remember me feature is enabled, then deal with it.
