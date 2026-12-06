@@ -194,6 +194,7 @@
 - bug-hunt-areas-duplicate-folder.md: Bug hunt of the Duplicate Folder screen (duplicate_folder.php, duplicate_folder_f.php, 2026-12-06, PR #14002): the bin refused, folder and page names after Find & Replace fixed, what read clean
 - bug-hunt-areas-ebay-etsy.md: Bug hunt of the eBay and Etsy marketplace connectors (2026-12-01): what was read, the two faults fixed, issue #12742, the screens opened on a sandbox, what read clean and what was left open
 - bug-hunt-areas-ecommerce-settings-rows.md: Bug hunt of Site Settings › Ecommerce rows (2026-12-06, #13889): Payment methods line, Turkish group filter, gateway rows with the store off fixed; what read clean; #13893
+- bug-hunt-areas-email-a-friend.md: The bug hunt of Email a Friend (2026-12-06, PR #14015): five faults fixed in email_a_friend.php and its screen, what was read clean and what was left
 - bug-hunt-areas-email-designs.md: The bug hunt of e-mail designs (2026-12-06): includes/fn/email_designs.php read, two faults fixed (no unsubscribe link, a name the save refuses), what read clean
 - bug-hunt-areas-email-preferences-privacy-centre.md: Bug hunt of the e-mail preferences address proof (EP1) and the Privacy centre's first-use steps PC1-PC5 (2026-12-03): two faults fixed, one issue, what read clean
 - bug-hunt-areas-erp-account-prices-quote-templates.md: The bug hunt in an ERP account's own prices and the quote templates (2026-12-04): three faults fixed, one issue opened (#13176), what was read clean [decision: decisions-made-product-9.md]
@@ -240,6 +241,7 @@
 - bug-hunt-areas-flows-outside-doors.md: The bug hunt in Workspace flows reached from outside and by another hand (web address start, shares, a role-3 member's flows; architect 2026-11-26, request 3045): fixed, read clean, left [decision: here]
 - bug-hunt-areas-form-field-form.md: The bug hunt of the form field form shared by Create Field and Edit Field (2026-12-05): three faults fixed, what was read clean, what was left
 - bug-hunt-areas-form-item-view.md: Bug hunt of the classic form item view, its Edit Form Item View screen and the form view directory (2026-12-06): what was fixed, read clean and left
+- bug-hunt-areas-form-list-view-editor.md: Bug hunt of the Edit Form List View screen (2026-12-06): what was read, the three faults fixed (date filter values, Expand by Default, result limits) and what was left
 - bug-hunt-areas-form-payment-step.md: The bug hunt in a designed form's payment step (area 2 of bug-hunt-areas-15, 2026-11-29): the gateway's cross-site return, a form sent twice, what was read clean, what is left
 - bug-hunt-areas-form-payments.md: Bug hunt of a designed form's fee (includes/fn/form_payments.php, 2026-12-06): the over-large typed amount fixed, what was read clean, what was left
 - bug-hunt-areas-form-record-view.md: Bug hunt of GET /forms/{id}/record-view (2026-12-05): the frame's page, design, parts, live_when and lists; what was fixed and what read clean
@@ -288,7 +290,7 @@
 - bug-hunt-areas-mail-sending-rows.md: Bug hunt of Site Settings › E-mail sending's folded rows (PR #13888): the campaign job switch read as the job reads it, an account way beside a service that cannot send, what read clean
 - bug-hunt-areas-mail-transport-webhooks.md: Bug hunt of the mail transport webhooks (2026-12-06, #13910): mail_webhook.php, its key and signature checks, the five readers; four faults fixed, what read clean, what was left
 - bug-hunt-areas-mailbox-add.md: Bug hunt of Site Settings › E-mail › Mailboxes › Add a mailbox, the three-step sheet (2026-12-05, #13655): five faults fixed, what read clean
-- bug-hunt-areas-mailchimp.md: Bug hunt of the MailChimp sync (2026-12-06, PR #13963): four faults fixed (paging, empty titles, two stuck orders), what read clean, issue #13968 left for a decision [decision: decisions-made-product-178.md]
+- bug-hunt-areas-mailchimp.md: Bug hunt of the MailChimp sync (2026-12-06, PR #13963): four faults fixed (paging, empty titles, two stuck orders), what read clean, issue #13968 left for a decision [decision: decisions-made-product-178.md, decisions-made-product-179.md]
 - bug-hunt-areas-main-menu-counts.md: The bug hunt of the main menu's counts (MB1-MB4), night of 2026-11-29: the Forms count kept for one person, the Workspace row's hover after a repaint, what read clean
 - bug-hunt-areas-main-menu-redraw.md: The bug hunt of the main menu after its redraw (MI1-MI3, MZ1), 2026-11-24: the rail's row names for a screen reader, the phone drawer's focus, what read clean
 - bug-hunt-areas-maintenance-health.md: The bug hunt of maintenance mode and health.php (2026-12-01): who passes the gate, the visitor's page and status, the health answer; what was fixed and read clean
@@ -705,7 +707,7 @@
 - decisions-made-product-176.md: Decisions made, product part 176 (2026-12-06): the guest parcel lookup also limits failed lookups per e-mail address, 10 in 24 hours; what the architect settled around it
 - decisions-made-product-177.md: Decisions made, product part 177 (2026-12-06): one theme picker with ready themes for the installer, the New design window and the designer, as drawn; what the architect settled around it
 - decisions-made-product-178.md: Decisions made, product part 178 (2026-12-06): product import and export with a custom field labelled like a fixed column, a cell too long for Excel, MailChimp's opt_in_status from the order's box
-- decisions-made-product-179.md: Decisions made, product part 179 (2026-12-06): the ERP API's low flag on stock levels follows the Minimum stock screen, a region's name may not hold "<"
+- decisions-made-product-179.md: Decisions made, product part 179 (2026-12-06): the ERP API's low flag follows the Minimum stock screen, a region's name may not hold "<", a site opt-out is pushed to MailChimp
 - decisions-made-product-18.md: Decisions list, product part 18 (2026-11-01 afternoon on): search and audits; editor presentation and silent video; redacted Workspace replace; a thank-you page behind the registration gate
 - decisions-made-product-19.md: Decisions list, product part 19 (2026-11-02 on): the owner answers of the 2026-11 feature plans (booking, importers, forms, mail complaints, Fediverse, stock, EU VAT, TLS settings)
 - decisions-made-product-2.md: Decisions list, product part 2 (2026-10-29 on): guest account and receipt of a webhook-completed order; PayTR instalments; layout editor of a page not on a visual design; carrier drivers
@@ -923,6 +925,7 @@
 - decisions-made-workspace-6.md: Decisions list, workspace part 6 (2026-11-01 on): calendar move writes a due date back; the pinned My Notes row opens the Workspace list; the list's top and the tour's place; flow draft card read-only
 - decisions-made-workspace-60.md: Decisions made, workspace part 60 (2026-12-05): a browser in one guest room that opens another room's link is asked; the person opens the new one or stays, no link spent unasked
 - decisions-made-workspace-61.md: Decisions made, workspace part 61 (2026-12-06): the Board tab gets its third view "Timeline" as drawn, in two steps, the view first and moving a bar second; no schema change
+- decisions-made-workspace-62.md: Decisions made, workspace part 62 (2026-12-06): a channel's own task fields (BD10) and a read-only share link of a channel's board (BD12) are built in 2026.11.0, with their schema
 - decisions-made-workspace-7.md: Decisions list, workspace part 7 (2026-11-06 on): the agent channel: an agent's own messages, how far an unattended flow goes, decision marks, the loop-guard text, agents woken from the channel
 - decisions-made-workspace-8.md: Decisions list, workspace part 8 (2026-11-07 on): note groups and tabs, PIN locks, note media; agents as people in agent channels; the owner's own account answers an agent's question
 - decisions-made-workspace-9.md: Decisions list, workspace part 9 (2026-11-08 on): agent channels by slash command, decisions apart; markable agent messages; memory by title; GitHub OAuth; SVG canvases; model assistant vs ai_access

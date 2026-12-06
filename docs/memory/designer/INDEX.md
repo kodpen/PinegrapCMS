@@ -269,6 +269,7 @@
 - design-template-forum.md: Community Forum & Docs template (pinegrap-forum): what it ships, its three forms, the live rules, archives and feeds, replies on the Comments widget and their names, Turkish words.
 - design-template-gallery-calendar-reviews.md: Art Gallery template 1.1.0 (TR15): exhibitions calendar and event page, product reviews with stars, Favourites and its links, Google reviews on the home page, its features
 - design-template-gallery-home.md: Art Gallery template 1.2.0 (gallery-1): the home drawn on the Art Gallery blocks (private view invitation, hang), motion, what left the home, the theme check on a sandbox
+- design-template-gallery-signature.md: Art Gallery template 1.3.0 (gallery-2): the artists page with the Artist Roster, the exhibitions page with the Private View Invitation and the Hang, motion, the theme check on a sandbox
 - design-template-gallery.md: Art Gallery template (pinegrap-gallery): artists, exhibitions and works as collections, work enquiries and private viewing requests, editions in the shop, the Journal, pgl- look, tests.
 - design-template-gym-home.md: Gym template's home, classes and timetable pages on the Gym blocks (1.1.0, #8655): sections, motion, the parallax picture layer, pgy-anchor and pgy-depth, what the editor cannot do yet, tests
 - design-template-gym-renewal-reviews.md: Gym template 1.2.0 (TR19): Unlimited renewed monthly (a recurring catalog product), member reviews with stars, Buy a Membership in the footer, subscriptions, features

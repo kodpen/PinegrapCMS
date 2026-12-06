@@ -7,7 +7,7 @@ description: Art Gallery template 1.2.0 (gallery-1): the home drawn on the Art G
 - Hero (words rise on load, the picture fades in after them), the exhibitions widget, the next opening night as the Private View Invitation, the artists widget with the mediums, the works as the Hang, advisory, collectors with Google reviews, the Journal.
 - `$private_view('gl-home-opening', 'night_lines', …)`: Night Lines and its artist, the evening in words, its `dates`, the gallery's address; Request a Private Viewing opens `viewing?exhibition=`, See the Exhibitions `exhibitions?status=`.
 - `$hang('gl-home-hang', …)`: five works of `$works` (one large, one small) with technique and size, the state's word and dot; Enquire opens `enquire?artwork=` on each work not sold.
-- Both builders sit at the end of `parts.php` and draw the blocks' nodes and classes ([[designer-blocks-gallery]]); their rules ship with `pg_design_template_user_styles(array('artgallery-wall', 'artgallery-invitation'), …)`. The roster is not placed on the home: the artists widget reads the collection.
+- Both builders sit at the end of `parts.php` and draw the blocks' nodes and classes ([[designer-blocks-gallery]]); their rules ship with `pg_design_template_user_styles(array('artgallery-wall', 'artgallery-invitation'), …)`. The roster is not placed on the home (the artists widget reads the collection); it stands on the artists page ([[design-template-gallery-signature]]).
 
 ## What left the home?
 - The figures row and the "Collecting" story band (stock bands, [[design-template-own-look]]); both stay on About. The artists band lost its tint, so the invitation's tinted band does not touch another.

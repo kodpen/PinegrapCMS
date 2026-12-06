@@ -1,6 +1,6 @@
 ---
 name: workspace-board-depth-card
-description: Plan workspace-board-depth: the richer task card (BD7 files and cover, BD8 sub-tasks from the task's own checklist, BD9 Duplicate, BD10 a channel's own task fields): what each adds and what it reuses
+description: Plan workspace-board-depth: the richer task card (BD7 files and cover, BD8 sub-tasks from the task's own checklist, BD9 Duplicate, BD10 own fields): what each adds and what it reuses
 ---
 
 ## What does BD7 add (files and cover)?
@@ -22,8 +22,4 @@ description: Plan workspace-board-depth: the richer task card (BD7 files and cov
 - "Duplicate" in `taskMenu()`: opens "New task" filled with the title, description with its checklist unticked, people, priority, department, labels and column; no dates, notes, time or sub-tasks. Nothing is written until "Create the task".
 
 ## What does BD10 add (a channel's own fields)?
-- Only on the owner's word (`workspace-board-depth-rules.md`).
-- A channel defines up to 10 fields for its tasks from the simple column types of `ws_wtable_column_types()`: text, number, money, date, person, status, checkbox. Formula, lookup, rollup, list and links stay with workflow tables.
-- Proposed: table `ws_channel_task_fields` shaped as `ws_wtable_columns` (`channel_id` for `table_id`), and `ws_tasks.fields` MEDIUMTEXT, a JSON object by field id as a row's `cells`. The cell validators and editors of the workflow tables are called, not copied.
-- Shown as value rows after the drawer's own rows; two fields a channel may be marked "On the card"; a Flows condition on a field; `fields` in the API.
-- Cut: the model and API first, the drawer and card second.
+- Up to 10 fields a channel defines for its tasks, on the workflow tables' column engine. Three steps, BD10a to BD10c: `workspace-board-depth-fields.md`.

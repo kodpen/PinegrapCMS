@@ -45,7 +45,7 @@ function _test_gla_load()
 	}
 	$out = array('part' => $part, 'home' => $home, 'pages' => $pages, 'widgets' => $part['widgets'], 'artists' => $artists, 'works' => $works,
 		'exhibitions' => $exhibitions, 'mediums' => $medium_titles, 'availability' => $availability_titles,
-		'work_titles' => $work_titles, 'work_choices' => $work_choices, 'work_price' => $work_price);
+		'work_titles' => $work_titles, 'work_choices' => $work_choices, 'work_price' => $work_price, 'artist_map' => $artists, 'medium_map' => $mediums);
 	return $out;
 }
 
@@ -251,6 +251,48 @@ function test_gallery_artists_record_pages()
 	foreach (array('artists_list' => 'artist', 'home_artists' => 'artist', 'artist_works' => 'work', 'works_list' => 'work') as $key => $page) {
 		pg_assert_same('{{tab:' . $page . '}}', $d['widgets'][$key]['config']['detail_page_id'], "$key opens $page");
 	}
+}
+
+// The artists page places the Artist Roster block: every artist as a line
+// of the index whose name opens the works in the artist's medium, the
+// medium and studio beside it, a picture shown under the pointer; the
+// header fades and the names rise. The collection's list stays below it.
+function test_gallery_artists_page_roster()
+{
+	$d = _test_gla_load();
+	$tree = $d['pages']['artists']['tree'];
+	$nodes = array();
+	_test_gl_nodes($tree, $nodes);
+	$classes = array();
+	$fx = array();
+	foreach ($nodes as $n) {
+		foreach (preg_split('/\s+/', (string)($n['props']['cssClass'] ?? ''), -1, PREG_SPLIT_NO_EMPTY) as $c) $classes[] = $c;
+		if (!empty($n['props']['_fx'])) $fx[] = $n['props']['_fx']['effect'];
+	}
+	pg_assert_same(1, count(array_keys($classes, 'pg-ag-roster', true)), 'one roster');
+	pg_assert_same(count($d['artist_map']), count(array_keys($classes, 'pg-ag-artist', true)), 'every artist on the roster');
+	pg_assert_same(count($d['artist_map']), count(array_keys($classes, 'pg-ag-peek', true)), 'a picture beside each name');
+	pg_assert_same(count($d['artist_map']), count(array_keys($classes, 'stretched-link', true)), 'each name links its whole line');
+	pg_assert_same(array('fade', 'slide-up'), $fx, 'the header fades, the names rise');
+	$h3 = 0;
+	foreach ($nodes as $n) {
+		if (($n['props']['tag'] ?? '') === 'h3') $h3++;
+		if (in_array('pg-ag-peek', preg_split('/\s+/', (string)($n['props']['cssClass'] ?? '')), true)) {
+			pg_assert_same('', $n['props']['alt'], 'the picture is a decoration');
+			// A height attribute would win over the rule's aspect-ratio and
+			// stretch every line of the roster.
+			pg_assert_false(isset($n['props']['height']) || isset($n['props']['width']), 'the rule sizes the picture');
+		}
+	}
+	pg_assert_same(count($d['artist_map']), $h3, 'a name is an h3');
+	$mediums = array();
+	foreach (_test_gla_queries($tree, 'works') as $q) if (isset($q['medium'])) $mediums[] = $q['medium'];
+	$want = array();
+	foreach ($d['artist_map'] as $a) $want[] = $d['medium_map'][$a['medium']];
+	pg_assert_same($want, $mediums, 'each name opens the works in the artist\'s medium, in the Medium list\'s words');
+	$json = json_encode($tree, JSON_UNESCAPED_UNICODE);
+	pg_assert_true(strpos($json, '"gl-artists-roster"') !== false, 'a search section for the roster');
+	pg_assert_true(strpos($json, '"artists_list"') !== false, 'the collection\'s list stays');
 }
 
 function test_gallery_artists_links_classes_and_dates()

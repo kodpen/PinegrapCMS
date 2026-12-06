@@ -357,7 +357,7 @@ if (!$_POST) {
             'filters[' . $count . '] = new Array();
             filters[' . $count . ']["field"] = "' . $field . '";
             filters[' . $count . ']["operator"] = "' . $filter['operator'] . '";
-            filters[' . $count . ']["value"] = "' . escape_javascript(prepare_form_data_for_output($filter['value'], $field_type, $prepare_for_html = false)) . '";
+            filters[' . $count . ']["value"] = "' . escape_javascript(pg_form_list_view_filter_value_for_screen($filter['value'], $field_type)) . '";
             filters[' . $count . ']["dynamic_value"] = "' . $filter['dynamic_value'] . '";
             filters[' . $count . ']["dynamic_value_attribute"] = "' . $filter['dynamic_value_attribute'] . '";' . "\n";
 
@@ -801,12 +801,12 @@ if (!$_POST) {
                                         </div>
                                         <div class="col-12 pg-field-span-3 my-3">
                                             <label for="maximum_number_of_results" class="form-label">' . lang('Maximum Number of Results') . '</label>
-                                            <input value="' . $maximum_number_of_results . '" type="text" name="maximum_number_of_results" id="maximum_number_of_results" class="form-control" size="7" maxlength="10" inputmode="numeric" data-inputmask-alias="integer"  style="text-align: right;" />
+                                            <input value="' . $maximum_number_of_results . '" type="text" name="maximum_number_of_results" id="maximum_number_of_results" class="form-control" size="7" maxlength="10" inputmode="numeric" data-inputmask-alias="integer" data-inputmask-allowminus="false" style="text-align: right;" />
                                             <div class="form-text">' . lang('leave blank for no limit') . '</div>
                                         </div>
                                         <div class="col-12 pg-field-span-3 my-3">
                                             <label for="maximum_number_of_results_per_page" class="form-label">' . lang('Maximum Number of Results Per Page') . '</label>
-                                            <input value="' . $maximum_number_of_results_per_page . '" type="text" name="maximum_number_of_results_per_page" id="maximum_number_of_results_per_page" class="form-control" size="7" maxlength="10" inputmode="numeric" data-inputmask-alias="integer"  style="text-align: right;" />
+                                            <input value="' . $maximum_number_of_results_per_page . '" type="text" name="maximum_number_of_results_per_page" id="maximum_number_of_results_per_page" class="form-control" size="7" maxlength="10" inputmode="numeric" data-inputmask-alias="integer" data-inputmask-allowminus="false" style="text-align: right;" />
                                             <div class="form-text">' . lang('leave blank for no limit') . '</div>
                                         </div>
                                         <div class="col-12 my-3">
@@ -982,6 +982,33 @@ if (!$_POST) {
             </div>
         </div>
     ' . pg_form_item_view_form_insert_script('pg_fiv_variables', array('layout', 'header_content', 'footer_content')) . '
+    <script>
+        // The list expands only a browse field: picking a field to expand by
+        // default ticks its browse box, unticking that box clears the pick.
+        (function () {
+            var pick = document.getElementById(\'browse_show_by_default_form_field_id\');
+
+            if (!pick) {
+                return;
+            }
+
+            pick.addEventListener(\'change\', function () {
+                var box = pick.value ? document.getElementById(\'browse_field_\' + pick.value) : null;
+
+                if (box && !box.checked) {
+                    box.click();
+                }
+            });
+
+            document.addEventListener(\'change\', function (event) {
+                var box = event.target;
+
+                if (box && (box.id === \'browse_field_\' + pick.value) && !box.checked) {
+                    pick.selectedIndex = 0;
+                }
+            });
+        })();
+    </script>
 </main>' .
     output_footer();
 
@@ -1014,6 +1041,14 @@ if (!$_POST) {
             && !pg_form_list_view_field_allowed($_POST['filter_' . $i . '_field'] ?? '', $standard_fields, $form_field_ids)) {
             $field_error = lang('A filter field is not one this view can filter by. Please choose another field.');
         }
+    }
+
+    // The two result limits are whole numbers from 0, empty for no limit.
+    $maximum_number_of_results = pg_form_list_view_result_limit($_POST['maximum_number_of_results'] ?? '');
+    $maximum_number_of_results_per_page = pg_form_list_view_result_limit($_POST['maximum_number_of_results_per_page'] ?? '');
+
+    if (($maximum_number_of_results === null) || ($maximum_number_of_results_per_page === null)) {
+        $field_error = lang('The maximum number of results must be a whole number of 0 or more.');
     }
 
     if ($field_error != '') {
@@ -1050,6 +1085,18 @@ if (!$_POST) {
         $order_by_3_form_field_id = '';
     }
 
+    // The browse fields ticked on the screen: the field expanded by default
+    // is kept only when it is one of them.
+    $browse_field_ids = array();
+
+    foreach ($form_field_ids as $form_field_id) {
+        if (($_POST['browse_field_' . $form_field_id] ?? '') == 1) {
+            $browse_field_ids[] = $form_field_id;
+        }
+    }
+
+    $browse_show_by_default_form_field_id = pg_form_list_view_browse_default($_POST['browse_show_by_default_form_field_id'] ?? '', $browse_field_ids);
+
     // Update non-collection fields.  We stick them in collection A.
     db(
         "UPDATE form_list_view_pages
@@ -1063,14 +1110,14 @@ if (!$_POST) {
             order_by_3_standard_field = '" . e($order_by_3_standard_field) . "',
             order_by_3_form_field_id = '" . e($order_by_3_form_field_id) . "',
             order_by_3_type = '" . e($_POST['order_by_3_type'] ?? '') . "',
-            maximum_number_of_results = '" . e($_POST['maximum_number_of_results'] ?? '') . "',
-            maximum_number_of_results_per_page = '" . e($_POST['maximum_number_of_results_per_page'] ?? '') . "',
+            maximum_number_of_results = '" . e($maximum_number_of_results) . "',
+            maximum_number_of_results_per_page = '" . e($maximum_number_of_results_per_page) . "',
             search = '" . e($_POST['search'] ?? '') . "',
             search_label = '" . e($_POST['search_label'] ?? '') . "',
             search_advanced = '" . e($_POST['search_advanced'] ?? '') . "',
             search_advanced_show_by_default = '" . e($_POST['search_advanced_show_by_default'] ?? '') . "',
             browse = '" . e($_POST['browse'] ?? '') . "',
-            browse_show_by_default_form_field_id = '" . e($_POST['browse_show_by_default_form_field_id'] ?? '') . "',
+            browse_show_by_default_form_field_id = '" . e($browse_show_by_default_form_field_id) . "',
             show_results_by_default = '" . e($_POST['show_results_by_default'] ?? '') . "'
         WHERE
             (page_id = '" . e($page['id']) . "')
@@ -1178,7 +1225,7 @@ if (!$_POST) {
                     ?,
                     ?,
                     ?)";
-            $result = db_q($query, array((string) ($_POST['page_id'] ?? ''), (string) $standard_field_value, (string) $form_field_id, (string) $_POST['filter_' . $i . '_operator'], (string) prepare_form_data_for_input($_POST['filter_' . $i . '_value'], $field_type), (string) $dynamic_value, (string) $dynamic_value_attribute)) or output_error('Query failed.');
+            $result = db_q($query, array((string) ($_POST['page_id'] ?? ''), (string) $standard_field_value, (string) $form_field_id, (string) $_POST['filter_' . $i . '_operator'], (string) pg_form_list_view_filter_value_for_storage($_POST['filter_' . $i . '_value'] ?? '', $field_type), (string) $dynamic_value, (string) $dynamic_value_attribute)) or output_error('Query failed.');
         }
     }
 
