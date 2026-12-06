@@ -239,7 +239,7 @@ if (!$_POST) {
     // commas.
     $separator = ($import_temp_path != '') ? ',' : pg_csv_read_separator($handle);
     // get column names from first row of CSV file
-    $columns = fgetcsv($handle, 100000, $separator, '"', '\\');
+    $columns = pg_products_import_read_row($handle, $separator);
     
     // if file is empty
     if (!$columns) {
@@ -399,6 +399,15 @@ if (!$_POST) {
     // for a word, neither of which the file says.
     $tax_rate_position = array_search('tax_rate', $column_names, true);
 
+    // A user of the User role files a product only under a contact group
+    // they can reach, as on Edit Product; a row naming another one is left
+    // out and named in the result.
+    $contact_group_position = array_search('contact_group_id', $column_names, true);
+    $contact_group_may = function ($group_id) use ($user) {
+        return (bool) validate_contact_group_access($user, $group_id);
+    };
+    $rows_contact_group_denied = array();
+
     // A file with a tracking or a stock column sets the out-of-stock mark of
     // each product it writes, as the product screens do.
     $stock_columns_in_file = in_array('inventory', $column_names, true) || ($inventory_quantity_position !== false) || $stock_positions;
@@ -418,6 +427,7 @@ if (!$_POST) {
     $rows_quantity_too_large = array();
     $rows_text_too_long = array();
     $rows_tax_rate_not_valid = array();
+    $rows_no_name = array();
     // Rows of products in the Recycle Bin, never written: Edit Product,
     // Modify Selected and the Catalog Manager leave a binned product alone
     // too. Before the bin's upgrade step there is no recycled column.
@@ -440,12 +450,13 @@ if (!$_POST) {
     $row_number = 1;
 
     // loops through all rows of data in CSV file
-    while ($row = fgetcsv($handle, 100000, $separator, '"', '\\')) {
+    while ($row = pg_products_import_read_row($handle, $separator)) {
         $row_number++;
         $row = pg_products_import_unguard_row($row);
+        $row[$name_key] = pg_products_import_row_name($row, $name_key);
 
         // If product name is not blank, do something with the rows data.
-        if ($row[$name_key]) {
+        if ($row[$name_key] !== '') {
             // The row's amounts in minor units. A compare-at price that
             // starts with a minus sign stays out, which leaves the stored one
             // as it is (see below).
@@ -604,6 +615,7 @@ if (!$_POST) {
                     full_description,
                     details,
                     seo_analysis_current,
+                    contact_group_id,
                     address_name" . ($bin_ready ? ', recycled' : '') . "
                 FROM products
                 WHERE name = ?";
@@ -634,6 +646,11 @@ if (!$_POST) {
                 // field at all, and asking for the missing key here wrote a
                 // warning to the error log for every product in the file.
                 if ($update_existing_products == '1') {
+                    if (pg_products_import_contact_group_refused($user['role'], pg_products_import_row_value($row, $contact_group_position), $row_2['contact_group_id'], $contact_group_may)) {
+                        $rows_contact_group_denied[] = $row_label;
+                        continue;
+                    }
+
                     $enabled = '';
 
                     // if the seo analysis is current, then initialize variables for storing new values for seo fields, so we can determine if we need to clear the seo current status
@@ -967,6 +984,11 @@ if (!$_POST) {
 
             // Else, the product name was not already in use.
             } else {
+                if (pg_products_import_contact_group_refused($user['role'], pg_products_import_row_value($row, $contact_group_position), '', $contact_group_may)) {
+                    $rows_contact_group_denied[] = $row_label;
+                    continue;
+                }
+
                 // Create new product
                 $insert_columns = '';
                 $insert_values = '';
@@ -1221,6 +1243,11 @@ if (!$_POST) {
                 $product_imported_count ++;
                 $rows_cut = array_merge($rows_cut, $row_cut_labels);
             }
+
+        // A row with cells but no product code matches nothing and creates
+        // nothing; it is named by its number, as the rows above.
+        } elseif (pg_products_import_row_has_text($row)) {
+            $rows_no_name[] = $row_number;
         }
     }
     
@@ -1320,6 +1347,18 @@ if (!$_POST) {
     if ($rows_binned) {
         $rows_listed = implode(', ', array_slice($rows_binned, 0, 50)) . ((count($rows_binned) > 50) ? ', ...' : '');
         $liveform_view_products->add_error(lang(array('string' => 'These rows were not imported because their product is in the Recycle Bin: {var:1}.', 'vars' => array($rows_listed))));
+    }
+
+    // Rows left out because their product code is empty.
+    if ($rows_no_name) {
+        $rows_listed = implode(', ', array_slice($rows_no_name, 0, 50)) . ((count($rows_no_name) > 50) ? ', ...' : '');
+        $liveform_view_products->add_error(lang(array('string' => 'These rows were not imported because their name (the product ID / SKU) is empty: {var:1}.', 'vars' => array($rows_listed))));
+    }
+
+    // Rows left out because they name a contact group the user cannot reach.
+    if ($rows_contact_group_denied) {
+        $rows_listed = implode(', ', array_slice($rows_contact_group_denied, 0, 50)) . ((count($rows_contact_group_denied) > 50) ? ', ...' : '');
+        $liveform_view_products->add_error(lang(array('string' => 'These rows were not imported because they name a contact group you have no access to: {var:1}.', 'vars' => array($rows_listed))));
     }
 
     // Cells the workbook cut to the 32,767 characters an Excel cell holds,
