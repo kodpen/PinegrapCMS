@@ -3109,6 +3109,9 @@ function get_login_region_content($login_region_id)
                 // sending an email.
                 $output_forgot_password_link = '<div><a class="forgot_button" rel="nofollow" href="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/forgot_password.php?send_to=' . h(urlencode(get_request_uri())) . '">' . lang('Forgot password?') . '</a></div>' . "\n";
             }
+            // index.php takes an email address or a username in the "email"
+            // field, so the field is plain text: type="email" made the
+            // browser refuse a username before it was sent.
             $login_region_body = $liveform->output_errors() . '
 
                 <form name="login" action="' . $action_url . '" method="post" style="margin: 0px;">
@@ -3121,15 +3124,15 @@ function get_login_region_content($login_region_id)
 
                     <input type="hidden" name="require_cookies" value="true" />
 
-                    <div class="username_label"><label for="email">' . lang('Email') . ':</label></div>
+                    <div class="username_label"><label for="email">' . lang('Email or username') . ':</label></div>
 
                     <div>' . $liveform->field(array(
-                            'type' => 'email',
+                            'type' => 'text',
                             'id' => 'email',
                             'name' => 'email',
                             'class' => 'software_input_text',
                             'required' => 'true',
-                            'autocomplete' => 'email',
+                            'autocomplete' => 'username',
                             'spellcheck' => 'false'
                         )) . '
 
