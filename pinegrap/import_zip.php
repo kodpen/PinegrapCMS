@@ -247,16 +247,10 @@ if (!$_POST) {
 
             $folder_level = $import_zip_file_folder_level + 1;
 
-            // Set folder name to ZIP file name.
-            $folder_name = $zip_file_name;
-
-            // Add timestamp to folder name
-            $folder_name .= ' ' . get_absolute_time(array('timestamp' => time(), 'format' => 'plain_text', 'timezone_type' => 'site'));
-
-            // If the user supplied an import name, then add it to the folder name.
-            if ($import_name != '') {
-                $folder_name .= '-' . $import_name;
-            }
+            // The archive's name, the time and the tag, cut to the folder
+            // column before the uniqueness check with the time and the tag
+            // kept whole.
+            $folder_name = pg_site_import_folder_name($zip_file_name, get_absolute_time(array('timestamp' => time(), 'format' => 'plain_text', 'timezone_type' => 'site')), $import_name);
 
             $folder_name = get_unique_name(array(
                 'name' => $folder_name,
@@ -306,39 +300,20 @@ if (!$_POST) {
             $type = 'general';
         }
 
-        // If this is an HTML item then remove extension if one exists,
-        // because we don't want the page or style name to have an extension.
-        // We preserve all content before the first period, so this means
-        // that multiple extensions will be removed (e.g. example.min.html -> example)
+        // A page's name is the part before the first dot with the tag added,
+        // cut to its column before the uniqueness check. A file gets the
+        // tag once its name is prepared, below, so the 100-character limit
+        // shortens the name and never cuts the tag off.
         if ($type == 'html') {
-            $name = strtok($name, '.');
+            $name = pg_zip_import_page_name($name, $import_name);
             $extension = '';
-        }
-
-        if ($name == '') {
-            $name = 'home';
-        }
-
-        // If the user entered an import name, then add the import name to the
-        // page name. A file gets it once its name is prepared, below, so the
-        // 100-character limit shortens the name and never cuts the tag off.
-        if (($import_name != '') && ($type == 'html')) {
-            // If there is an extension in the name,
-            // then place the import name before the extension.
-            if ($extension != '') {
-                $extension_position = mb_strpos($name, '.');
-
-                $name = mb_substr($name, 0, $extension_position) . '-' . $import_name . mb_substr($name, $extension_position);
-
-            // Otherwise there is not an extension,
-            // so just place the import name after the name.
-            } else {
-                $name .= '-' . $import_name;
+        } else {
+            if ($name == '') {
+                $name = 'home';
             }
-        }
 
-        $name = str_replace(' ', '-', $name);
-        $name = str_replace('&', '-', $name);
+            $name = str_replace(array(' ', '&'), '-', $name);
+        }
 
         if ($type == 'html') {
 

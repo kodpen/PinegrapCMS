@@ -34,3 +34,30 @@ function test_import_zip_never_backs_up_a_file_of_the_same_import()
 	pg_assert_contains("isset(\$imported_file_ids[(int) \$old_file['id']])", $source, 'a file of this import is never backed up');
 	pg_assert_contains('$imported_file_ids[(int) $file_id] = true;', $source, 'each written file is remembered');
 }
+
+// A page name is the entry's name before its first dot with the tag added,
+// cut to the 100-character page column before the uniqueness check: a longer
+// one was cut by the column after it, the check never matched the stored
+// row, and two imports gave two pages the same name.
+function test_import_zip_page_name()
+{
+	pg_assert_same('about-site', pg_zip_import_page_name('about.min.html', 'site'), 'stem before the first dot, tag after');
+	pg_assert_same('about', pg_zip_import_page_name('.about.html', ''), 'leading dots skipped');
+	pg_assert_same('my-page-a-b', pg_zip_import_page_name('my page.html', 'a&b'), 'spaces and ampersands become hyphens');
+	$name = pg_zip_import_page_name(str_repeat('p', 120) . '.html', 'mytag');
+	pg_assert_same(100, mb_strlen($name, 'UTF-8'), 'cut to the page column');
+	$name = pg_zip_import_page_name(str_repeat('ğ', 98) . '.html', 'tag');
+	pg_assert_same(100, mb_strlen($name, 'UTF-8'), 'counted in characters');
+}
+
+// The folder name is the archive's name, the time and the tag, cut to the
+// folder column with the time and the tag kept whole.
+function test_import_zip_folder_name_fits()
+{
+	$source = import_zip_hunt_source();
+	pg_assert_contains('pg_site_import_folder_name($zip_file_name,', $source, 'folder name built to fit');
+	pg_assert_contains('pg_zip_import_page_name($name, $import_name)', $source, 'page name built to fit');
+	$name = pg_site_import_folder_name(str_repeat('z', 120) . '.zip', 'Tue 3 Nov 2026 03:05', 'mytag');
+	pg_assert_same(100, mb_strlen($name, 'UTF-8'), 'a long archive name is cut');
+	pg_assert_same('Tue 3 Nov 2026 03:05-mytag', substr($name, -26), 'time and tag stay');
+}

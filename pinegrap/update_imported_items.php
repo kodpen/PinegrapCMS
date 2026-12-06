@@ -42,6 +42,39 @@ function pg_imported_page_take_title($content)
 }
 
 /**
+ * The page name Import ZIP File gives an HTML entry: the name before its
+ * first dot after any leading dots (example.min.html -> example,
+ * .about.html -> about),
+ * the tag after a hyphen, spaces and ampersands as hyphens, cut to the
+ * 100-character page column. The cut comes before the uniqueness check: a
+ * longer name was cut by the column after it, the check never matched the
+ * stored row, and two pages got the same name. Pure.
+ *
+ * @param string $file_name  the entry's last segment
+ * @param string $tag
+ * @return string
+ */
+function pg_zip_import_page_name($file_name, $tag)
+{
+    $name = ltrim((string) $file_name, '.');
+    $dot = strpos($name, '.');
+
+    if ($dot !== false) {
+        $name = substr($name, 0, $dot);
+    }
+
+    if ($name === '') {
+        $name = 'home';
+    }
+
+    if ((string) $tag !== '') {
+        $name .= '-' . $tag;
+    }
+
+    return pg_import_name_fit(str_replace(array(' ', '&'), '-', $name));
+}
+
+/**
  * The pattern that finds a tag of an imported page and reads one of its
  * attributes: group 0 is the whole tag, group 1 the attribute's value. The
  * attribute must stand on its own (white space before its name), so
