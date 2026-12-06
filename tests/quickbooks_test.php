@@ -158,6 +158,45 @@ function test_quickbooks_state_parse()
 	pg_assert_same(0, $forgotten['connection_id'], 'the connection goes');
 }
 
+function test_quickbooks_state_connected()
+{
+	$kept = quickbooks_state_parse(array(
+		'environment' => 'sandbox', 'connection_id' => 4, 'realm_id' => '9130354875', 'company_name' => 'Craft Shop', 'country' => 'US', 'connected_at' => 60,
+		'accounts' => array('income' => array('id' => '79', 'number' => '4000', 'name' => 'Sales')),
+	));
+	$read = array('name' => 'Craft Shop Ltd', 'country' => 'GB');
+
+	$same = quickbooks_state_connected($kept, 5, '9130354875', $read, 100);
+	pg_assert_same('79', $same['accounts']['income']['id'], 'the same company keeps its accounts');
+	pg_assert_same(5, $same['connection_id']);
+	pg_assert_same(100, $same['connected_at']);
+	pg_assert_same('Craft Shop Ltd', $same['company_name']);
+	pg_assert_same('GB', $same['country']);
+
+	$other = quickbooks_state_connected($kept, 5, '4620816365', $read, 100);
+	pg_assert_same('4620816365', $other['realm_id']);
+	pg_assert_same('', $other['accounts']['income']['id'], 'another company leaves no account chosen');
+
+	// The return named no company: the token may reach another one, so the
+	// company kept before is not kept with it.
+	$none = quickbooks_state_connected($kept, 5, '', $read, 100);
+	pg_assert_same('', $none['realm_id'], 'no company named, none kept');
+	pg_assert_same('', $none['accounts']['income']['id']);
+	pg_assert_same('', $none['company_name']);
+	pg_assert_same(5, $none['connection_id'], 'the connection is still the one made');
+	pg_assert_same('sandbox', $none['environment'], 'the environment stays');
+
+	// The company could not be read: what was read of the same company
+	// before stays, so a US company stays one.
+	$unread = quickbooks_state_connected($kept, 5, '9130354875', null, 100);
+	pg_assert_same('Craft Shop', $unread['company_name'], 'the same company keeps its name');
+	pg_assert_same('US', $unread['country'], 'the same company keeps its country');
+
+	$unread_other = quickbooks_state_connected($kept, 5, '4620816365', null, 100);
+	pg_assert_same('4620816365', $unread_other['company_name'], 'another company unread is named by its id');
+	pg_assert_same('', $unread_other['country']);
+}
+
 function test_quickbooks_return_params_kept()
 {
 	$provider = include(PG_FUNCTIONS_DIR . '/includes/connect/providers/quickbooks.php');
