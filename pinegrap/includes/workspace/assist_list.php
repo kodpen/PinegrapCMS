@@ -117,7 +117,9 @@ function ws_assist_filters()
                 return ws_assist_tr_missing_sql($source, $codes);
             },
         ),
-    );
+        // "Unanswered", "Waiting for approval", "Asked for at least N
+        // times" of the site upkeep sources (assist_upkeep.php).
+    ) + ws_assist_up_filters();
 }
 
 /**
@@ -131,6 +133,10 @@ function ws_assist_filter_label($filter)
 {
     if ((string) $filter['kind'] === 'not_looked') {
         return lang(array('string' => 'Not looked at for {var:1} days', 'vars' => (int) $filter['days']));
+    }
+
+    if ((string) $filter['kind'] === 'asked') {
+        return lang(array('string' => 'Asked for at least {var:1} times', 'vars' => ws_assist_up_times($filter['times'] ?? null)));
     }
 
     if (((string) $filter['kind'] === 'translation_missing') && !empty($filter['languages'])) {
@@ -152,7 +158,7 @@ function ws_assist_filter_label($filter)
  */
 function ws_assist_filters_normalize($filters)
 {
-    $kinds = array('review_due', 'not_looked', 'changed', 'translation_missing');
+    $kinds = array('review_due', 'not_looked', 'changed', 'translation_missing', 'unanswered', 'awaiting', 'asked');
     $out = array();
 
     foreach ((is_array($filters) ? $filters : array()) as $filter) {
@@ -166,6 +172,11 @@ function ws_assist_filters_normalize($filters)
         $days = ($kind !== 'not_looked') ? 0
             : ((is_bool($days) || !is_numeric($days)) ? WS_ASSIST_LOOK_DAYS_DEFAULT : max(1, min(WS_ASSIST_LOOK_DAYS_MAX, (int) $days)));
         $item = array('kind' => $kind, 'days' => $days);
+
+        // "Asked for at least N times" keeps its N.
+        if ($kind === 'asked') {
+            $item['times'] = ws_assist_up_times($filter['times'] ?? null);
+        }
 
         // "Translation missing" keeps its languages, codes in lower case.
         if ($kind === 'translation_missing') {
@@ -286,9 +297,9 @@ function ws_assist_sources($actor)
         }
     }
 
-    if (isset($readable['page'])) {
-        $folders = array();
+    $folders = array();
 
+    if (isset($readable['page'])) {
         foreach ((array) db_values("SELECT DISTINCT page_folder FROM page") as $folder) {
             if (!in_array((int) $folder, $bin, true) && ws_viewer_folder_open($actor, $folder)) {
                 $folders[] = (int) $folder;
@@ -307,6 +318,10 @@ function ws_assist_sources($actor)
             'changed' => 'page.page_timestamp',
             'translation' => $translates ? 'page' : '',
         ));
+
+        // Comments, pages with SEO problems and addresses not found, under
+        // "Site upkeep" (assist_upkeep.php).
+        $out += ws_assist_up_sources($actor, $folders);
     }
 
     return $out;
@@ -314,11 +329,11 @@ function ws_assist_sources($actor)
 
 /**
  * What the canvas offers for the list of a box: the sources and the
- * filters, each source with the filters that fit it. Pure but for the
- * labels.
+ * filters, each source with the filters that fit it, a source of a group
+ * with its count. Pure but for the labels and the counts.
  *
  * @param array $sources ws_assist_sources()
- * @return array sources (key, label, kind, filters), filters (kind, label, days, languages)
+ * @return array sources (key, label, kind, filters, group, count, help), filters (kind, label, days, languages)
  */
 function ws_assist_list_offer($sources)
 {
@@ -334,7 +349,16 @@ function ws_assist_list_offer($sources)
             }
         }
 
-        $out['sources'][] = array('key' => (string) $source['key'], 'label' => (string) $source['label'], 'kind' => (string) $source['kind'], 'filters' => $fit);
+        $row = array('key' => (string) $source['key'], 'label' => (string) $source['label'], 'kind' => (string) $source['kind'], 'filters' => $fit);
+
+        // A source of a group ("Site upkeep") is drawn under it with its count.
+        if ((string) ($source['group'] ?? '') !== '') {
+            $row['group'] = (string) $source['group'];
+            $row['count'] = (int) $source['count'](array(), 0);
+            $row['help'] = (string) ($source['help'] ?? '');
+        }
+
+        $out['sources'][] = $row;
     }
 
     foreach ($filters as $kind => $filter) {

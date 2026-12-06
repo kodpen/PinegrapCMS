@@ -31,6 +31,9 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_translation.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_page_text.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_review.php');
 
+// The comments and redirects areas' kinds and the site upkeep sources.
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_upkeep.php');
+
 /** Forms one area may be narrowed to, languages too. */
 define('WS_ASSIST_SCOPE_FORMS_MAX', 50);
 define('WS_ASSIST_SCOPE_LANGUAGES_MAX', 20);
@@ -95,8 +98,8 @@ function ws_assist_area_rows()
         'records'      => $area(array('form' => array('update')), true, 'forms'),
         'form_new'     => $area(array(), false),
         'translations' => $area(array('translation' => array('update'), 'record_translation' => array('update')), true, 'languages'),
-        'comments'     => $area(array(), false),
-        'redirects'    => $area(array(), false),
+        'comments'     => $area(array('comment' => array('update')), true),
+        'redirects'    => $area(array('redirect' => array('update')), true),
         'files'        => $area(array('file' => array('update', 'create')), true),
         // A new product comes with the step that creates records.
         'products'     => $area(array(
@@ -176,8 +179,8 @@ function ws_assist_area_of($type, $action)
 /**
  * The level of each area in a box saved before the Permissions tab: page
  * information and records proposed, as the first gate did, and
- * translations and page text too, so such a box still reads as "Content
- * editor" now that they are ready; the rest read. Pure.
+ * translations, page text and comments too, so such a box still reads as
+ * "Content editor" now that they are ready; the rest read. Pure.
  *
  * @return array key => level
  */
@@ -186,7 +189,7 @@ function ws_assist_area_defaults()
     $out = array();
 
     foreach (array_keys(ws_assist_area_rows()) as $key) {
-        $out[$key] = in_array($key, array('page_info', 'page_text', 'records', 'translations'), true) ? 'propose' : 'read';
+        $out[$key] = in_array($key, array('page_info', 'page_text', 'records', 'translations', 'comments'), true) ? 'propose' : 'read';
     }
 
     return $out;

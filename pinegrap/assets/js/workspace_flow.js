@@ -12959,6 +12959,27 @@
         });
     }
 
+    // The sources of a group ("Site upkeep") under its heading, after the
+    // others.
+    function assistSourceGroups(pick, sources, value) {
+        var groups = {};
+
+        Array.prototype.slice.call(pick.options).forEach(function (option) {
+            var item = sources.filter(function (one) { return one.key === option.value; })[0];
+
+            if (item && item.group) {
+                if (!groups[item.group]) {
+                    groups[item.group] = el('optgroup', '');
+                    groups[item.group].label = item.group;
+                    pick.appendChild(groups[item.group]);
+                }
+
+                groups[item.group].appendChild(option);
+            }
+        });
+        pick.value = value;
+    }
+
     // "Which records": Preview at the right, the source, the filters as
     // removable chips with the add row of the memory entries, then the two
     // switches and the number a run.
@@ -12969,7 +12990,8 @@
         var head = el('div', 'wsf-field-head mb-1');
         var label = el('label', 'pg-field-label mb-0', t('fl_assist_records'));
         var source = lists.sources.filter(function (item) { return item.key === config.source; })[0] || null;
-        var options = [['', t('fl_assist_source_pick')]].concat(lists.sources.map(function (item) { return [item.key, item.label + ' · ' + item.kind]; }));
+        // A source of a group says its count instead of its kind.
+        var options = [['', t('fl_assist_source_pick')]].concat(lists.sources.map(function (item) { return [item.key, item.label + ' · ' + (item.group ? item.count : item.kind)]; }));
         var pick = K.select(options, config.source || '');
         var filterOf = function (kind) {
             return lists.filters.filter(function (item) { return item.kind === kind; })[0] || null;
@@ -13022,6 +13044,7 @@
             pick.value = config.source;
         }
 
+        assistSourceGroups(pick, lists.sources, config.source || '');
         pick.id = 'wsf-assist-source-' + node.id;
         label.htmlFor = pick.id;
         pick.setAttribute('data-refocus', 'assist-source-' + node.id);
@@ -13111,6 +13134,11 @@
                 part.appendChild(languageChips(filter));
             }
         });
+
+        // The filters a site upkeep source takes, in a line.
+        if (source && source.help) {
+            part.appendChild(el('div', 'pg-field-help mt-2', source.help));
+        }
 
         var free = lists.filters.filter(function (filter) {
             return (!source || (source.filters.indexOf(filter.kind) !== -1))
