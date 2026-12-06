@@ -276,6 +276,18 @@ if ($selected_fields) {
             $access_error_exists = true;
         }
         
+        // A Signature field, or an Information field of the signed document,
+        // stays while signed submissions exist: its values, drawings and text
+        // are what their form_signatures records are checked against.
+        if (($access_granted == true) && ($form_type == 'custom')) {
+            $signed = pg_signature_field_signed_count($field_id);
+
+            if ($signed['count'] > 0) {
+                $access_granted = false;
+                $liveform->mark_error('signed_field_' . (int) $field_id, h(pg_signature_field_delete_refusal($signed['type'], $signed['name'], $signed['count'])));
+            }
+        }
+
         // If the user has access to the field, the delete field.
         if ($access_granted == true) {
 

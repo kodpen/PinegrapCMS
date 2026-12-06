@@ -418,7 +418,20 @@ if (!$_POST) {
     
     // if field was selected for deletion
     if (($_POST['submit_delete'] ?? '') == 'Delete') {
-        
+
+        // A Signature field, or an Information field of the signed document,
+        // stays while signed submissions exist: its values, drawings and text
+        // are what their form_signatures records are checked against.
+        if ($form_type == 'custom') {
+            $signed = pg_signature_field_signed_count($id);
+
+            if ($signed['count'] > 0) {
+                $liveform->mark_error('signed_field', h(pg_signature_field_delete_refusal($signed['type'], $signed['name'], $signed['count'])));
+                header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_field.php?id=' . $id . '&send_to=' . urlencode((string) ($_POST['send_to'] ?? '')));
+                exit();
+            }
+        }
+
         // delete field
         $query = "DELETE FROM form_fields WHERE id = ?";
         $result = db_q($query, array((string) ($_POST['id'] ?? ''))) or output_error('Query failed.');
