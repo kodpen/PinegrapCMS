@@ -1694,6 +1694,7 @@
     "{var:1} locations, {var:2} off": "{var:1} konum, {var:2} kapalı",
     "{var:1} locked notes were left out of this export. Export a locked note on its own with the lock open.": "{var:1} kilitli not bu dışa aktarıma alınmadı. Kilitli bir notu, kilit açıkken tek başına dışa aktarın.",
     "{var:1} looked at": "{var:1} bakıldı",
+    "{var:1} looks, {var:2} palettes": "{var:1} görünüm, {var:2} palet",
     "{var:1} low scores": "{var:1} düşük puan",
     "{var:1} made this an agent channel: its decisions stay apart from the other channels' decisions.": "{var:1} bu kanalı ajan kanalı yaptı: kararları diğer kanalların kararlarından ayrı tutulur.",
     "{var:1} made this channel private. From now on only its {var:2} members read it; the rest of the team no longer sees it.": "{var:1} bu kanalı özel yaptı. Bundan sonra yalnız {var:2} üyesi okuyabilir; ekibin geri kalanı artık görmez.",

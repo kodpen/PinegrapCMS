@@ -81716,39 +81716,33 @@ const StyleDesigner = (function () {
         document.dispatchEvent(new CustomEvent('pg-design-theme-change'));
     }
 
-    // A small picture of a look on its card: the corner, the shadow, the
-    // outline, the heading and a button, in the palette of the moment.
+    // A small picture of a look on its card, in the palette of the moment:
+    // the theme picker's small page (PGThemePicker.page(), the shared
+    // bundle themes.picker), empty until that bundle has run.
     function _sdThemeLookDemo(pv, colors) {
-        pv = pv || {};
-        var shadows = {
-            none:  'none',
-            soft:  '0 4px 10px -3px rgba(16,24,40,.18)',
-            crisp: '0 1px 3px rgba(0,0,0,.18)',
-            glow:  '0 6px 14px -6px ' + colors.primary,
-            hard:  '3px 3px 0 0 #111',
-            deep:  '0 8px 16px -6px rgba(0,0,0,.35)'
-        };
-        var fonts = {
-            sans:    'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
-            serif:   '"Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif',
-            rounded: '"Nunito", ui-rounded, "SF Pro Rounded", system-ui, sans-serif',
-            mono:    'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
-            grotesk: '"Space Grotesk", "Archivo", "Helvetica Neue", Helvetica, Arial, sans-serif'
-        };
-        var r  = Math.min(pv.radius || 0, 14), br = Math.min(pv.btn_radius || 0, 99);
-        var bw = pv.border == null ? 1 : pv.border;
-        var style = '--th-r:' + r + 'px;--th-br:' + br + 'px;--th-sh:' + (shadows[pv.shadow] || 'none') + ';' +
-                    '--th-bw:' + bw + 'px;--th-bc:' + (pv.shadow === 'hard' ? '#111' : 'rgba(0,0,0,.14)') + ';' +
-                    '--th-hf:' + (fonts[pv.heading] || fonts.sans) + ';--th-hw:' + (pv.weight || 500) + ';' +
-                    '--th-tt:' + (pv.caps ? 'uppercase' : 'none') + ';--th-p:' + colors.primary + ';--th-s:' + colors.secondary + ';' +
-                    '--th-on:' + (colors.on || '#fff');
-        return '<span class="sd-th-demo" style="' + _thAttr(style) + '" aria-hidden="true">' +
-                   '<span class="sd-th-demo-h">Aa</span>' +
-                   '<span class="sd-th-demo-card">' +
-                       '<span class="sd-th-demo-line"></span><span class="sd-th-demo-line sd-th-demo-line-s"></span>' +
-                       '<span class="sd-th-demo-btns"><span class="sd-th-demo-btn">' + esc(_sdT('Button')) + '</span><span class="sd-th-demo-btn sd-th-demo-btn-o"></span></span>' +
-                   '</span>' +
-               '</span>';
+        if (!window.PGThemePicker) return '';
+        return window.PGThemePicker.page(pv, { primary: colors.primary, secondary: colors.secondary }, { button: _sdT('Button') });
+    }
+
+    // The theme picker's bundle and stylesheet, appended once; the Theme
+    // pane is drawn again when they have run. A failure leaves the cards
+    // without their pictures and the next drawing tries again.
+    var _sdThemePickerLoading = null;
+    function _sdThemePickerLoad() {
+        if (window.PGThemePicker) return Promise.resolve();
+        if (_sdThemePickerLoading) return _sdThemePickerLoading;
+        var th = _sdThemes();
+        var urls = (th && Array.isArray(th.picker)) ? th.picker : [];
+        if (!urls.length) return Promise.reject(new Error('no theme picker'));
+        _sdThemePickerLoading = urls.reduce(function (chain, url) {
+            return chain.then(function () { return _sdPartScript(url); });
+        }, Promise.resolve()).then(function () {
+            _sdThemePickerLoading = null;
+        }, function (err) {
+            _sdThemePickerLoading = null;
+            throw err;
+        });
+        return _sdThemePickerLoading;
     }
 
     // The `preview` row of "Plain Bootstrap" (twin of
@@ -81904,6 +81898,8 @@ const StyleDesigner = (function () {
         }
         var look = _sdThemeValue('look'), pal = _sdThemeValue('palette');
         var colors = _sdThemeColors();
+        // The look cards' pictures are drawn by the theme picker's script.
+        if (!window.PGThemePicker) _sdThemePickerLoad().then(_sdThemeRender, function () {});
         // The template's suggestions stand first in each section, under
         // their own heading, and are left out of the full list below.
         var sug = _sdThemeSuggestions();
@@ -82104,10 +82100,11 @@ const StyleDesigner = (function () {
     // (a redraw would take the focus out of the colour field).
     function _sdThemeRefreshDemos() {
         var c = _sdThemeColors();
-        document.querySelectorAll('#sd-theme-picker .sd-th-demo').forEach(function (d) {
-            d.style.setProperty('--th-p', c.primary);
-            d.style.setProperty('--th-s', c.secondary);
-            d.style.setProperty('--th-on', c.on || '#fff');
+        document.querySelectorAll('#sd-theme-picker .pgtp-page').forEach(function (d) {
+            d.style.setProperty('--pgtp-pg-p', c.primary);
+            d.style.setProperty('--pgtp-pg-s', c.secondary);
+            d.style.setProperty('--pgtp-pg-a', c.secondary);
+            d.style.setProperty('--pgtp-pg-on', c.on || '#fff');
         });
     }
 

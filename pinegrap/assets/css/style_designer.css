@@ -8598,15 +8598,9 @@ body.sd-view-mode .sd-pane-locked > *:not(.sd-page-locked-note) { pointer-events
 .sd-th-group .bi { color: #d2a8ff; }
 :is(.sd-th-looks, .sd-th-pals) + .sd-th-group { margin-top: 12px; }
 
-/* The little page each look card draws, in the palette of the moment. */
-.sd-th-demo { display: flex; flex-direction: column; gap: 6px; padding: 10px; margin-bottom: 4px; background: #fff; border-radius: 6px; color: #212529; min-height: 88px; }
-.sd-th-demo-h { font-family: var(--th-hf); font-weight: var(--th-hw); font-size: 18px; line-height: 1; letter-spacing: -.01em; }
-.sd-th-demo-card { display: flex; flex-direction: column; gap: 5px; padding: 8px; background: #fff; border: var(--th-bw) solid var(--th-bc); border-radius: var(--th-r); box-shadow: var(--th-sh); }
-.sd-th-demo-line { display: block; height: 5px; width: 90%; border-radius: 3px; background: #dee2e6; }
-.sd-th-demo-line-s { width: 60%; }
-.sd-th-demo-btns { display: flex; gap: 5px; margin-top: 2px; }
-.sd-th-demo-btn { display: inline-block; font-size: 8.5px; line-height: 1; font-weight: 700; padding: 5px 8px; color: var(--th-on); background: var(--th-p); border: var(--th-bw) solid var(--th-p); border-radius: var(--th-br); text-transform: var(--th-tt); letter-spacing: .03em; }
-.sd-th-demo-btn-o { width: 26px; background: transparent; border: max(1px, var(--th-bw)) solid var(--th-s); }
+/* The little page each look card draws, in the palette of the moment: the
+   theme picker's small page (assets/css/pg_theme_picker.src.css). */
+.sd-th-look .pgtp-page { margin-bottom: 4px; border-radius: 6px; }
 
 .sd-th-pals { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 8px; }
 .sd-th-pal { display: flex; align-items: center; gap: 8px; padding: 6px 8px; background: #161b22; border: 1px solid #30363d; border-radius: 8px; color: #c9d1d9; cursor: pointer; text-align: left; transition: border-color .15s; }

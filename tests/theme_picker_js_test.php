@@ -1,0 +1,215 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * The theme picker's list helpers (assets/js/pg_theme_picker.js,
+ * PGThemePicker.pure) over the real catalogue (pg_design_theme_catalog()):
+ * the order of a template's pairs and of the other ready themes, the family
+ * and tone chips with their counts, the search across every tone, a pair's
+ * name and a card's dark colours. Runs in Node; skipped where Node cannot
+ * run.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/design_themes.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer.php');
+
+// Runs $body (JavaScript with P = PGThemePicker.pure, C = the catalogue with
+// one custom look and palette added, R = the Restaurant template's pairs)
+// and returns what it answers as JSON; null when Node cannot run.
+function theme_picker_js_test_run($body)
+{
+	if (!function_exists('exec')) {
+		return null;
+	}
+
+	$out = array();
+	$code = 1;
+	@exec('node --version 2>&1', $out, $code);
+
+	if ($code !== 0) {
+		return null;
+	}
+
+	$catalog = pg_design_theme_builtin_catalog();
+	$catalog['customLooks'] = array(array('key' => 'file-7', 'name' => 'Our look', 'base' => 'elegant'));
+	$catalog['customPalettes'] = array(array('key' => 'file-8', 'name' => 'Our colours', 'primary' => '#123456', 'secondary' => '#654321',
+		'dark' => pg_design_palette_dark_colors('#123456', '#654321')));
+	$tpl = _pg_tpl_include(PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-restaurant.php');
+
+	$script = "var window = {};\n" . file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_theme_picker.js') . "\n"
+		. "var P = window.PGThemePicker.pure;\n"
+		. 'var C = ' . json_encode($catalog) . ";\n"
+		. 'var R = ' . json_encode(pg_design_template_pairs($tpl)) . ";\n"
+		. "var keys = function (a) { return a.map(function (i) { return i.key; }); };\n"
+		. "var pairs = function (a) { return a.map(function (p) { return p.look + '+' + p.palette; }); };\n"
+		. 'process.stdout.write(JSON.stringify((function () {' . $body . '})()));';
+
+	$file = tempnam(sys_get_temp_dir(), 'pgthemepicker') . '.js';
+	file_put_contents($file, $script);
+	$out = array();
+	@exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $code);
+	@unlink($file);
+
+	pg_assert_same(0, $code, 'node ran: ' . implode("\n", $out));
+
+	return json_decode(implode("\n", $out), true);
+}
+
+function test_theme_picker_js_pair_order()
+{
+	$out = theme_picker_js_test_run('var mine = P.templatePairs(C, R, 4);
+		return {
+			wide: pairs(P.templatePairs(C, R, 6)),
+			narrow: pairs(mine),
+			others: pairs(P.otherPairs(C, mine)),
+			none: pairs(P.otherPairs(C, P.templatePairs(C, [], 6))),
+			bad: pairs(P.templatePairs(C, [{look: "nope", palette: "olive"}, {look: "bold", palette: "amber"}, {look: "bold", palette: "amber"}, {look: "", palette: ""}], 6))
+		};');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array('elegant+terracotta', 'elegant+olive', 'elegant+burgundy', 'paper+terracotta', 'paper+olive', 'paper+burgundy'), $out['wide'], 'the template\'s pairs in its order');
+	pg_assert_same(array('elegant+terracotta', 'elegant+olive', 'elegant+burgundy', 'paper+terracotta'), $out['narrow'], 'a narrow place shows the first four');
+	pg_assert_same(array('modern-soft+classic', 'organic+pine', 'display+onyx', 'luxe+plum', 'bold+amber', 'minimal+nordic',
+		'editorial+ink-sand', 'technical+graphite', 'playful+coral', 'corporate+steel', 'glass+aurora'), $out['others'], 'the ready pairs in order, less the one the template shows');
+	pg_assert_same(12, count($out['none']), 'without a template all twelve');
+	pg_assert_same(array('bold+amber', '+'), $out['bad'], 'an unknown key and a pair named twice are left out; the empty keys are known');
+}
+
+function test_theme_picker_js_family_filter()
+{
+	$out = theme_picker_js_test_run('return {
+		all: keys(P.looksOf(C, "all", true)),
+		soft: keys(P.looksOf(C, "soft", true)),
+		plain: keys(P.looksOf(C, "plain", true)),
+		yours: keys(P.looksOf(C, "yours", true)),
+		hidden: keys(P.looksOf(C, "yours", false)),
+		chips: P.chips(C, "look", true).map(function (c) { return c.key + ":" + c.count; }),
+		chipsNoOwn: P.chips(C, "look", false).map(function (c) { return c.key; })
+	};');
+
+	if ($out === null) {
+		return;
+	}
+
+	$soft = array_keys(array_filter(pg_design_looks(), function ($l) {
+		return $l['family'] === 'soft';
+	}));
+	pg_assert_same(7, count($soft));
+	pg_assert_same($soft, $out['soft'], 'Soft in the catalogue\'s order');
+	pg_assert_same(array('minimal', 'corporate', ''), $out['plain'], 'No theme last under Plain');
+	pg_assert_same(18, count($out['all']), 'All: seventeen looks and No theme, not one\'s own');
+	pg_assert_same(array('file-7'), $out['yours'], 'one\'s own under Yours');
+	pg_assert_same(array(), $out['hidden'], 'one\'s own left out where the host shows none');
+	pg_assert_same(array('all:18', 'soft:7', 'sharp:4', 'serif:4', 'plain:3', 'yours:1'), $out['chips'], 'the chips in order with their counts');
+	pg_assert_same(array('all', 'soft', 'sharp', 'serif', 'plain'), $out['chipsNoOwn'], 'no Yours chip where the host shows none');
+}
+
+function test_theme_picker_js_tone_filter()
+{
+	$out = theme_picker_js_test_run('return {
+		nature: keys(P.palettesOf(C, "nature", true)),
+		cool: keys(P.palettesOf(C, "cool", true)),
+		purple: keys(P.palettesOf(C, "purple", false)),
+		chips: P.chips(C, "palette", true).map(function (c) { return c.key + ":" + c.count; })
+	};');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array_keys(array_filter(pg_design_palettes(), function ($p) {
+		return $p['tone'] === 'nature';
+	})), $out['nature'], 'Nature in the catalogue\'s order');
+	pg_assert_same('', end($out['cool']), 'Bootstrap last under Cool');
+	pg_assert_same(12, count($out['cool']), 'eleven cool palettes and Bootstrap');
+	pg_assert_same(array('plum', 'lavender', 'fuchsia'), $out['purple']);
+	pg_assert_same(array('all:35', 'warm:10', 'nature:5', 'cool:12', 'purple:3', 'neutral:5', 'yours:1'), $out['chips'], 'the tone chips with their counts');
+}
+
+function test_theme_picker_js_search()
+{
+	$out = theme_picker_js_test_run('var names = {noPalette: "Bootstrap"};
+		return {
+			empty: P.searchPalettes(C, "  ", names, true),
+			blue: keys(P.searchPalettes(C, "BLUE", names, true)),
+			every: keys(P.searchPalettes(C, "o", names, true)).length,
+			boot: keys(P.searchPalettes(C, "boot", names, true)),
+			own: keys(P.searchPalettes(C, "our", names, true)),
+			ownHidden: keys(P.searchPalettes(C, "our", names, false)),
+			none: keys(P.searchPalettes(C, "zzz", names, true)),
+			folded: [P.fold("  İnk  and SAND "), P.fold("Çağrı")]
+		};');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(null, $out['empty'], 'an empty search leaves the chip to decide');
+	pg_assert_same(array('classic', 'electric'), $out['blue'], 'by name, whatever the case, across tones');
+	pg_assert_true($out['every'] > 10, 'every tone is searched');
+	pg_assert_same(array(''), $out['boot'], 'Bootstrap is found by its name');
+	pg_assert_same(array('file-8'), $out['own'], 'one\'s own palettes are searched');
+	pg_assert_same(array(), $out['ownHidden'], 'not where the host shows none');
+	pg_assert_same(array(), $out['none'], 'no match');
+	pg_assert_same(array('ink and sand', 'cagri'), $out['folded'], 'case, accents and the Turkish i folded');
+}
+
+function test_theme_picker_js_names_and_colours()
+{
+	$out = theme_picker_js_test_run('var t = {noLook: "No theme", noPalette: "Bootstrap"};
+		var terra = P.findPalette(C, "terracotta");
+		return {
+			name: P.pairName(C, "elegant", "terracotta", t),
+			empty: P.pairName(C, "", "", t),
+			own: P.pairName(C, "file-7", "file-8", t),
+			light: P.paletteColors(terra, "light"),
+			dark: P.paletteColors(terra, "dark"),
+			on: [P.onColor("#d97706"), P.onColor("#1f2933"), P.onColor("x")],
+			ownBase: P.findLook(C, "file-7").preview
+		};');
+
+	if ($out === null) {
+		return;
+	}
+
+	$dark = pg_design_palette_dark_colors('#a8492a', '#2f3e46', '#fbf6f0', '#e9c46a');
+
+	pg_assert_same('Terracotta · Elegant', $out['name'], 'the palette\'s name, a middle dot, the look\'s');
+	pg_assert_same('Bootstrap · No theme', $out['empty']);
+	pg_assert_same('Our colours · Our look', $out['own']);
+	pg_assert_same(array('primary' => '#a8492a', 'secondary' => '#2f3e46', 'paper' => '#fbf6f0', 'accent' => '#e9c46a', 'dark' => false), $out['light']);
+	pg_assert_same(array('primary' => $dark['primary'], 'secondary' => $dark['secondary'], 'paper' => '#212529', 'accent' => '#e9c46a', 'dark' => true), $out['dark'], 'a card drawn dark wears the dark block\'s colours');
+	pg_assert_same(array('#111827', '#fff', '#fff'), $out['on'], 'dark text on amber');
+	$looks = pg_design_looks();
+	pg_assert_same($looks['elegant']['preview'], $out['ownBase'], 'one\'s own look is drawn as the look it is based on');
+}
+
+// The bundle is its own and the stylesheet sits beside it; neither uses
+// jQuery or the editor.
+function test_theme_picker_js_bundle_and_stylesheet()
+{
+	$bundles = pg_js_bundles();
+	pg_assert_same(array('assets/js/pg_theme_picker.js'), $bundles['assets/js/pg_theme_picker.min.js'], 'a bundle of its own');
+	$css = pg_css_bundles();
+	pg_assert_same(array('assets/css/pg_theme_picker.src.css'), $css['assets/css/pg_theme_picker.min.css'], 'one stylesheet');
+
+	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_theme_picker.js');
+	pg_assert_same(0, preg_match('/\$\(|jQuery[.(]|_sdT\(|StyleDesigner\.|pgUI\./', $js), 'no jQuery, panel or editor names');
+
+	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/pg_theme_picker.src.css');
+	foreach (array('--pgtp-surface', '--pgtp-line', '--pgtp-text', '--pgtp-accent') as $name) {
+		pg_assert_contains('var(' . $name . ',', $src, $name . ' is read with a fallback');
+	}
+}
