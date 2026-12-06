@@ -18,11 +18,11 @@ description: Plan workspace-board-depth, a channel's own task fields: BD10a (sch
 
 ## What does BD10b draw?
 - Task drawer: one value row a field after "Labels", the field's name as the row's label, the value drawn and edited in place as that type's workflow cell; "None" when empty. Under the last one a quiet link "Fields", only for who may change the channel's settings.
-- The window "Task fields", opened by that link and by a quiet "Fields" button of the Board tab's toolbar: a dialog, its head with "4 of 10". A row a field: name, the type's label in quiet text, the switch "On the card", a "⋯" menu with "Rename", "Choices" (status only), "Move up", "Move down", "Delete the field" (asks, naming how many tasks hold a value).
+- The window "Task fields", opened by that link and by "Task fields" in the board's "⋯" menu at the toolbar's end: a dialog, its head with "4 of 10". A row a field: name, the type's label in quiet text, the switch "On the card", a "⋯" menu with "Rename", "Choices" (status only), "Move up", "Move down", "Delete the field" (asks, naming how many tasks hold a value).
 - Its foot "Add a field": the name, the type select, then what the workflow tables' column form asks for that type (decimals, currency, date with time, choices one a line).
 - Board card: the fields marked "On the card" as one quiet line under the labels, "Budget 12.000 ₺ · Stage Review"; an empty value is not drawn, a ticked checkbox is its name with a tick. List, Timeline, My Tasks, Planning Board and calendar show nothing.
 - "Duplicate" carries the values. At phone width the window is a bottom sheet.
-- No new part: value rows, dialog, switch, menu and quiet text are the Design examples screen's. These words are what the drawing starts from; where they differ, the drawing wins.
+- No new part: value rows, dialog, switch, menu and quiet text are the Design examples screen's. The drawing: `workspace/workspace-board-depth-fields-share-drawing.md`; where it and these words differ, the drawing wins.
 
 ## What does BD10c build (Flows)?
 - A condition on a task field where a flow's start names a channel: the field picker lists that channel's fields under "Task fields", compared as a workflow table column of the type is.
