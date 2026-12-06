@@ -51,3 +51,22 @@ function test_mail_webhook_hunt_resend_named_recipient()
 	$read = pg_mail_resend_webhook('{"type":"email.bounced","data":{"email_id":"x","to":["plain@example.com"],"bounce":{"type":"Permanent"}}}', array('svix-id' => 'msg_2'));
 	pg_assert_same('plain@example.com', $read[0]['address']);
 }
+
+function test_mail_webhook_hunt_resend_bounce_of_many_recipients()
+{
+	// A Resend report names the message, not the recipient that bounced or
+	// complained: with two addresses in "to" neither may be suppressed.
+	$read = pg_mail_resend_webhook('{"type":"email.bounced","data":{"email_id":"x","to":["a@example.com","b@example.com"],"bounce":{"type":"Permanent"}}}', array('svix-id' => 'msg_3'));
+	pg_assert_same(2, count($read));
+	pg_assert_same('ignored', pg_mail_webhook_decide($read[0])['action'], 'the first address is not recorded');
+	pg_assert_same('ignored', pg_mail_webhook_decide($read[1])['action'], 'nor the second');
+
+	$read = pg_mail_resend_webhook('{"type":"email.complained","data":{"email_id":"x","to":["a@example.com","b@example.com"]}}', array('svix-id' => 'msg_4'));
+	pg_assert_same('', $read[0]['kind'], 'a complaint cannot be placed either');
+
+	$read = pg_mail_resend_webhook('{"type":"email.delivered","data":{"email_id":"x","to":["a@example.com","b@example.com"]}}', array('svix-id' => 'msg_5'));
+	pg_assert_same('delivered', $read[1]['kind'], 'a delivery still counts');
+
+	$read = pg_mail_resend_webhook('{"type":"email.bounced","data":{"email_id":"x","to":["a@example.com"],"bounce":{"type":"Permanent"}}}', array('svix-id' => 'msg_6'));
+	pg_assert_same('hard', $read[0]['kind'], 'one recipient is placed');
+}

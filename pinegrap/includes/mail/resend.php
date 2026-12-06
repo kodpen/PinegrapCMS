@@ -161,7 +161,8 @@ function pg_mail_resend_webhook_verify($raw, $headers, $signing, $now)
 /**
  * A Resend webhook message: email.bounced (Permanent is hard, the rest
  * soft), email.complained, email.delivered; one event for each address in
- * "to". The Svix message id names the event. Pure.
+ * "to", a bounce or complaint placed only when "to" holds one address.
+ * The Svix message id names the event. Pure.
  *
  * https://resend.com/docs/dashboard/webhooks/event-types
  *
@@ -187,17 +188,24 @@ function pg_mail_resend_webhook($raw, $headers)
         $kind = 'delivered';
     }
 
+    $to = isset($data['data']['to']) ? array_filter((array) $data['data']['to'], 'is_string') : array();
+
+    // The report names the message, not the recipient that bounced or
+    // complained: with more than one address in "to" it cannot be placed,
+    // and putting it on all of them would stop mail to working mailboxes.
+    if ((count($to) > 1) && ($kind !== 'delivered')) {
+        $kind = '';
+    }
+
     $message_id = isset($data['data']['email_id']) ? (string) $data['data']['email_id'] : '';
     $id = isset($headers['svix-id']) ? (string) $headers['svix-id'] : $data['type'] . ':' . $message_id;
     $events = array();
 
-    foreach ((isset($data['data']['to']) ? (array) $data['data']['to'] : array()) as $address) {
-        if (is_string($address)) {
-            // "to" comes back as it was sent, '"Name" <address>' for a
-            // recipient with a name (pg_mail_resend_list()).
-            $address = preg_match('/<([^<>]*)>\s*$/', $address, $match) ? trim($match[1]) : trim($address);
-            $events[] = array('id' => 'resend:' . $id . ':' . $address, 'kind' => $kind, 'address' => $address, 'message_id' => $message_id);
-        }
+    foreach ($to as $address) {
+        // "to" comes back as it was sent, '"Name" <address>' for a
+        // recipient with a name (pg_mail_resend_list()).
+        $address = preg_match('/<([^<>]*)>\s*$/', $address, $match) ? trim($match[1]) : trim($address);
+        $events[] = array('id' => 'resend:' . $id . ':' . $address, 'kind' => $kind, 'address' => $address, 'message_id' => $message_id);
     }
 
     return $events;

@@ -95,13 +95,12 @@ function mail_webhook_test_resend_headers($raw, $secret, $timestamp)
 
 function test_mail_webhook_resend()
 {
-	$raw = '{"type":"email.bounced","created_at":"2024-11-22T23:41:12.126Z","data":{"created_at":"2024-11-22T23:41:11.894719+00:00","email_id":"56761188-7520-42d8-8898-ff6fc54ce618","from":"Acme <onboarding@resend.dev>","to":["delivered@resend.dev","b@example.com"],"subject":"Sending this example","bounce":{"message":"The recipient\'s email address is on the suppression list.","subType":"Suppressed","type":"Permanent"}}}';
+	$raw = '{"type":"email.bounced","created_at":"2024-11-22T23:41:12.126Z","data":{"created_at":"2024-11-22T23:41:11.894719+00:00","email_id":"56761188-7520-42d8-8898-ff6fc54ce618","from":"Acme <onboarding@resend.dev>","to":["delivered@resend.dev"],"subject":"Sending this example","bounce":{"message":"The recipient\'s email address is on the suppression list.","subType":"Suppressed","type":"Permanent"}}}';
 	$secret = base64_encode('resend-secret-bytes');
 	$headers = mail_webhook_test_resend_headers($raw, $secret, 1700000000);
 
 	pg_assert_same(array(
 		array('id' => 'resend:msg_2Lh9KRb6pzN4pRhz:delivered@resend.dev', 'kind' => 'hard', 'address' => 'delivered@resend.dev', 'message_id' => '56761188-7520-42d8-8898-ff6fc54ce618'),
-		array('id' => 'resend:msg_2Lh9KRb6pzN4pRhz:b@example.com', 'kind' => 'hard', 'address' => 'b@example.com', 'message_id' => '56761188-7520-42d8-8898-ff6fc54ce618'),
 	), pg_mail_resend_webhook($raw, $headers));
 
 	$transient = pg_mail_resend_webhook(str_replace('"Permanent"', '"Transient"', $raw), $headers);
