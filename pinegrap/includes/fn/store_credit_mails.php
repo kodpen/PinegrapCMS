@@ -118,11 +118,12 @@ function pg_credit_expiring_moment($expires_at)
 
 /**
  * Whether a card's expiring notice is due in this pass (pure): its moment
- * fell in (last, now], the card has not ended, has something left and was
+ * fell in (last, now], the card can still pay (not ended, something left,
+ * no expiration_date staff set on the gift card screen gone by) and was
  * written before the moment (a card given with less than the notice period
  * left is told nothing more: the issued mail named its last day).
  *
- * @param array $card  balance, expires_at, created_timestamp
+ * @param array $card  balance, expires_at, expiration_date, created_timestamp
  * @param int   $last  the previous pass
  * @param int   $now
  * @return bool
@@ -135,8 +136,7 @@ function pg_credit_expiring_due(array $card, $last, $now)
     return ($moment > 0)
         && ($moment > (int) $last)
         && ($moment <= (int) $now)
-        && ($expires > (int) $now)
-        && ((int) ($card['balance'] ?? 0) > 0)
+        && pg_credit_card_open($card, (int) $now)
         && ((int) ($card['created_timestamp'] ?? 0) <= $moment);
 }
 
@@ -317,7 +317,7 @@ function pg_credit_mails_run($now)
     if (pg_config_text_claim('credit_mails_at', $stored, (string) $now)) {
         $days = PG_CREDIT_EXPIRING_DAYS * 86400;
         $rows = db_items(
-            "SELECT id, balance, expires_at, created_timestamp FROM gift_cards
+            "SELECT id, balance, expires_at, expiration_date, created_timestamp FROM gift_cards
             WHERE
                 user_id > 0
                 AND balance > 0

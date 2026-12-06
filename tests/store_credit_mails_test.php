@@ -213,3 +213,19 @@ function test_store_credit_mails_profile_actions()
 		pg_assert_contains("case '" . $action . "':", $mail, $action . ' named in the log');
 	}
 }
+
+function test_store_credit_mails_no_notice_for_a_card_its_expiration_date_stopped()
+{
+	$now = mktime(12, 0, 0, 11, 4, 2026);
+	$expires = $now + 14 * 86400 - 60;
+	$card = array('balance' => 500, 'expires_at' => $expires, 'created_timestamp' => $now - 30 * 86400);
+
+	// Staff moved the card's Expiration Date to yesterday on the gift card
+	// screen: the checkout refuses it, so the customer is told nothing.
+	pg_assert_false(pg_credit_expiring_due(array('expiration_date' => date('Y-m-d', $now - 86400)) + $card, $now - 900, $now), 'already stopped by its expiration date');
+	pg_assert_true(pg_credit_expiring_due(array('expiration_date' => date('Y-m-d', $now)) + $card, $now - 900, $now), 'its last day is today');
+	pg_assert_true(pg_credit_expiring_due(array('expiration_date' => '0000-00-00') + $card, $now - 900, $now), 'no expiration date');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/store_credit_mails.php');
+	pg_assert_contains('SELECT id, balance, expires_at, expiration_date, created_timestamp FROM gift_cards', $source, 'the notice pass reads the expiration date');
+}
