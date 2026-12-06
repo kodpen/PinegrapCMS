@@ -282,3 +282,70 @@ function test_pdf_merge_copies_inherited_values_literally()
 	pg_assert_same(1, substr_count($pages[0], '/Resources ' . $resources), 'the inherited resources unchanged');
 	pg_assert_same(0, strpos($pages[0], '<< /Parent '), 'the page starts with its parent');
 }
+
+// A key is read from the dictionary itself, never from a value nested in
+// it: the catalog's name tree "/Names << /Pages … >>" is not its page tree,
+// and a "/CropBox" inside a page's box colours is not the page's own.
+function test_pdf_merge_reads_only_a_dictionary_s_own_keys()
+{
+	pg_assert_same('2 0 R', pg_pdf_value('<< /Type /Catalog /Names << /Pages 7 0 R >> /Pages 2 0 R >>', 'Pages'), 'the catalog\'s own page tree');
+	pg_assert_same('', pg_pdf_value('<< /Type /Pages /Kids [3 0 R] >>', 'Pages'), 'a name value is no key');
+	pg_assert_same('', pg_pdf_value('<< /Title (/Rotate 90) /BoxColorInfo << /Rotate 90 >> >>', 'Rotate'), 'nor a string or a nested key');
+	pg_assert_same('[0 0 9 9]', pg_pdf_value('<< /Title (a) /ID <0a1b> /Info [(x) <ff>] /MediaBox [0 0 9 9] >>', 'MediaBox'), 'after string values');
+
+	$page = "BT /F1 12 Tf 10 10 Td (NAMED) Tj ET";
+	$pdf = pdf_merge_test_document(array(
+		1 => "<< /Type /Catalog /Names << /Pages 6 0 R >> /Pages 2 0 R >>",
+		2 => "<< /Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 9 9] /CropBox [1 1 8 8] >>",
+		3 => "<< /Type /Page /Parent 2 0 R /Contents 4 0 R /BoxColorInfo << /CropBox << /C [1 0 0] >> >> >>",
+		4 => "<< /Length " . strlen($page) . " >>\nstream\n" . $page . "\nendstream",
+		6 => "<< /Names [] >>",
+	), 1);
+	$skipped = array();
+	$merged = pg_pdf_merge(array($pdf), $skipped);
+
+	pg_assert_same(array(), $skipped, 'not left out');
+	$pages = pdf_merge_test_pages($merged);
+	pg_assert_same(1, count($pages), 'its page kept');
+	pg_assert_same(1, preg_match('#/CropBox \[1 1 8 8\]#', $pages[0]), 'the inherited crop box copied on');
+}
+
+// A page tree node's /Kids may be a reference to the array: such a label
+// is merged, not left out.
+function test_pdf_merge_follows_an_indirect_kids_array()
+{
+	$page = "BT /F1 12 Tf 10 10 Td (INDIRECT) Tj ET";
+	$pdf = pdf_merge_test_document(array(
+		1 => "<< /Type /Catalog /Pages 2 0 R >>",
+		2 => "<< /Type /Pages /Kids 6 0 R /Count 1 /MediaBox [0 0 9 9] >>",
+		3 => "<< /Type /Page /Parent 2 0 R /Contents 4 0 R >>",
+		4 => "<< /Length " . strlen($page) . " >>\nstream\n" . $page . "\nendstream",
+		6 => "[3 0 R]",
+	), 1);
+	$skipped = array();
+	$pages = pdf_merge_test_pages(pg_pdf_merge(array($pdf), $skipped));
+
+	pg_assert_same(array(), $skipped, 'not left out');
+	pg_assert_same(1, count($pages), 'its page kept');
+	pg_assert_same(1, preg_match('#/MediaBox \[0 0 9 9\]#', $pages[0]), 'with its inherited size');
+}
+
+// A page tree node's /Type may be left out: readers take a node with /Kids
+// as a tree node and one without as a page, and so does the merger.
+function test_pdf_merge_takes_tree_nodes_without_a_type()
+{
+	$page = "BT /F1 12 Tf 10 10 Td (UNTYPED) Tj ET";
+	$pdf = pdf_merge_test_document(array(
+		1 => "<< /Type /Catalog /Pages 2 0 R >>",
+		2 => "<< /Kids [3 0 R 5 0 R] /Count 2 /MediaBox [0 0 9 9] >>",
+		3 => "<< /Parent 2 0 R /Contents 4 0 R >>",
+		4 => "<< /Length " . strlen($page) . " >>\nstream\n" . $page . "\nendstream",
+		5 => "<< /Type /Page /Parent 2 0 R /Contents 4 0 R >>",
+	), 1);
+	$skipped = array();
+	$pages = pdf_merge_test_pages(pg_pdf_merge(array($pdf), $skipped));
+
+	pg_assert_same(array(), $skipped, 'not left out');
+	pg_assert_same(2, count($pages), 'both pages kept');
+	pg_assert_same(1, preg_match('#/MediaBox \[0 0 9 9\]#', $pages[0]), 'with its inherited size');
+}
