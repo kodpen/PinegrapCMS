@@ -197,6 +197,23 @@ function test_quickbooks_state_connected()
 	pg_assert_same('', $unread_other['country']);
 }
 
+function test_quickbooks_form_realm()
+{
+	$state = quickbooks_state_parse(array('realm_id' => '9130354875'));
+
+	pg_assert_true(quickbooks_form_realm_matches(array('quickbooks_realm' => '9130354875'), $state), 'drawn for the company kept');
+	pg_assert_false(quickbooks_form_realm_matches(array('quickbooks_realm' => '4620816365'), $state), 'drawn for another company');
+	pg_assert_false(quickbooks_form_realm_matches(array(), $state), 'a form that names no company');
+	pg_assert_false(quickbooks_form_realm_matches(array('quickbooks_realm' => array('9130354875')), $state), 'not a string');
+	pg_assert_false(quickbooks_form_realm_matches(array('quickbooks_realm' => ''), quickbooks_state_parse(null)), 'no company kept');
+
+	// Account and tax code ids are small numbers in every company, so the
+	// forms name the company they were drawn for and the save checks it.
+	$page = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/quickbooks_page.php');
+	pg_assert_same(2, substr_count($page, 'name="quickbooks_realm"'), 'both forms name their company');
+	pg_assert_same(2, substr_count($page, 'quickbooks_form_realm_matches($input, $state)'), 'both saves check it');
+}
+
 function test_quickbooks_return_params_kept()
 {
 	$provider = include(PG_FUNCTIONS_DIR . '/includes/connect/providers/quickbooks.php');
