@@ -206,6 +206,40 @@ function pg_cloudflare_setting_value_label($value)
 }
 
 /**
+ * The record payload of Edit Record with what the dialog does not show taken
+ * from the record Cloudflare holds: its comment, its tags and, while the type
+ * stays the same, its settings (flatten_cname, ipv4_only, ...). Cloudflare's
+ * PUT overwrites the whole record, so a field left out is cleared. Pure.
+ *
+ * @param array      $payload  the fields posted by the dialog
+ * @param array|null $existing the record as Cloudflare returned it, or null
+ * @return array
+ */
+function pg_cloudflare_record_kept_fields($payload, $existing)
+{
+    if (!is_array($existing)) {
+        return $payload;
+    }
+
+    if (is_string($existing['comment'] ?? null) && ($existing['comment'] !== '')) {
+        $payload['comment'] = $existing['comment'];
+    }
+
+    if (is_array($existing['tags'] ?? null) && ($existing['tags'] !== array())) {
+        $payload['tags'] = array_values($existing['tags']);
+    }
+
+    // A setting belongs to its type: a CNAME's flatten_cname is refused on an
+    // A record, so a changed type starts without settings.
+    if (is_array($existing['settings'] ?? null) && ($existing['settings'] !== array())
+        && (($existing['type'] ?? null) === ($payload['type'] ?? null))) {
+        $payload['settings'] = $existing['settings'];
+    }
+
+    return $payload;
+}
+
+/**
  * Totals of the three analytics reads: the daily request groups, the
  * adaptive visit groups and the daily uniques fallback (null when it was not
  * sent). 'error' is the reason the request totals could not be read,

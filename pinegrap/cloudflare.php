@@ -202,7 +202,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     if ($action === 'edit_record') {
-        $resp = cf_request('PUT', "zones/{$CF_ZONE_ID}/dns_records/" . $record_id, $payload, $CF_API_BASE, $CF_API_TOKEN);
+        // Cloudflare's PUT overwrites the whole record: the record is read
+        // first so its comment, tags and settings, which the dialog does not
+        // show, are sent back instead of cleared.
+        $existing = cf_request('GET', "zones/{$CF_ZONE_ID}/dns_records/" . $record_id, null, $CF_API_BASE, $CF_API_TOKEN);
+        if (pg_cloudflare_answer_failed($existing)) {
+            $resp = $existing;
+        } else {
+            $existing_record = is_array($existing['json']['result'] ?? null) ? $existing['json']['result'] : null;
+            $resp = cf_request('PUT', "zones/{$CF_ZONE_ID}/dns_records/" . $record_id, pg_cloudflare_record_kept_fields($payload, $existing_record), $CF_API_BASE, $CF_API_TOKEN);
+        }
         if ($resp['status'] !== 200 || empty($resp['json']['success'])) {
             $msg = lang('Edit record failed');
             $msg .= ': ' . h(pg_cloudflare_answer_reason($resp));
