@@ -281,3 +281,58 @@ function test_settings_firewall_fold_registry_and_anchors()
 	pg_assert_same(array('All Requests'), $labels['pgset-limits'], 'the Limits row\'s label');
 	pg_assert_contains('aria-expanded="true" aria-controls="pg-fold-limits-body"', $html, 'the row that asks for attention arrives open');
 }
+
+// The country restriction runs only while the firewall is on, and refuses
+// only in Block mode (waf-country-restriction.md): the operator's own country
+// opens the row only when it is really refused.
+function test_settings_firewall_fold_countries_follow_the_firewall()
+{
+	$off = pg_firewall_fold_countries(true, 'allow', 4, true, 'off');
+	pg_assert_same(lang(array('string' => 'Lets in only {var:1} countries', 'vars' => 4)) . ' · ' . lang('not applied while the firewall is off'), $off['line'], 'firewall off: nothing is refused');
+	pg_assert_true(!$off['attention'], 'firewall off: the operator is not refused');
+
+	$monitor = pg_firewall_fold_countries(true, 'allow', 4, true, 'monitor');
+	pg_assert_same(lang(array('string' => 'Lets in only {var:1} countries', 'vars' => 4)) . ' · ' . lang('yours would be refused in Block mode'), $monitor['line'], 'Monitor: only recorded');
+	pg_assert_true(!$monitor['attention'], 'Monitor: the operator is not refused');
+
+	pg_assert_true(pg_firewall_fold_countries(true, 'allow', 4, true, 'block')['attention'], 'Block: the operator is refused');
+	pg_assert_same(lang('Every country is let in'), pg_firewall_fold_countries(true, 'off', 0, false, 'off')['line'], 'no restriction, nothing to add');
+}
+
+// With the firewall off waf_run() returns before the limits, the bot policy
+// and the address lists: their rows say so instead of claiming them.
+function test_settings_firewall_fold_parts_say_firewall_off()
+{
+	$suffix = ' · ' . lang('not applied while the firewall is off');
+
+	pg_assert_same(lang(array('string' => '{var:1} requests a minute from one address', 'vars' => 300)) . ' · ' . lang(array('string' => 'banned after {var:1} events', 'vars' => 5)) . $suffix, pg_firewall_fold_limits(true, 300, true, 5, false)['line'], 'limits, firewall off');
+	pg_assert_same(lang('No rate limit') . ' · ' . lang('no automatic bans'), pg_firewall_fold_limits(false, 300, false, 5, false)['line'], 'no limit to suspend');
+	pg_assert_same(lang('Unknown bots are refused') . $suffix, pg_firewall_fold_bots(true, 0, 0, false, false)['line'], 'bots, firewall off');
+	pg_assert_same(lang('Unknown bots are let in') . ' · ' . lang(array('string' => '{var:1} blocked by you', 'vars' => 1)) . $suffix, pg_firewall_fold_bots(false, 0, 1, false, false)['line'], 'the operator\'s blocked bots, firewall off');
+	pg_assert_same(lang('Unknown bots are let in'), pg_firewall_fold_bots(false, 0, 0, false, false)['line'], 'nothing refused, nothing to add');
+	pg_assert_same(lang('No address is banned by the firewall now') . ' · ' . lang(array('string' => '{var:1} banned by hand', 'vars' => 3)) . $suffix, pg_firewall_fold_addresses(0, 3, 0, false)['line'], 'hand-written bans, firewall off');
+	pg_assert_same(lang('No address is banned by the firewall now'), pg_firewall_fold_addresses(0, 0, 0, false)['line'], 'no list, nothing to add');
+}
+
+// Behind a reverse proxy that is not listed (a container network, a load
+// balancer on a private network), the operator's own request resolves to the
+// proxy's private address: every visitor shares it, and the cards warn, so
+// the row says so and opens.
+function test_settings_firewall_fold_proxies_shared_address()
+{
+	$shared = pg_firewall_fold_proxies(0, false, true);
+	pg_assert_same(lang('None listed; Cloudflare is recognised on its own') . ' · ' . lang('every visitor reads as one address'), $shared['line'], 'none listed, behind a local proxy');
+	pg_assert_true($shared['attention'], 'a shared address opens the row');
+	pg_assert_true(!pg_firewall_fold_proxies(1, false, false)['attention'], 'resolved: nothing to ask');
+}
+
+// A request that came over plain HTTP through a proxy reporting HTTPS that is
+// not trusted yet: the card says Secure Mode cannot be turned on yet, so the
+// row says so and opens even when another row asks for attention too.
+function test_settings_firewall_fold_https_untrusted_proxy()
+{
+	$https = pg_firewall_fold_https(false, false, false, false, 'off', true);
+	pg_assert_same(lang('Secure Mode off') . ' · ' . lang('a proxy reports HTTPS but is not trusted'), $https['line'], 'behind an untrusted HTTPS proxy');
+	pg_assert_true($https['attention'], 'the row opens');
+	pg_assert_true(!pg_firewall_fold_https(false, false, false, false, 'off')['attention'], 'no proxy: nothing to ask');
+}

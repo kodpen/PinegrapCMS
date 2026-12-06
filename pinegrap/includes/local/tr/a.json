@@ -9282,6 +9282,7 @@
     "a picture carries no fonts": "resim yazı tipi taşımaz",
     "a private address": "bir özel ağ adresi",
     "a proxy is not listed": "bir vekil sunucu listede değil",
+    "a proxy reports HTTPS but is not trusted": "bir vekil sunucu HTTPS bildiriyor ama güvenilir değil",
     "a public address": "bir genel adres",
     "a public holiday calendar was added to the workspace": "çalışma alanına bir resmî tatil takvimi eklendi",
     "a public holiday calendar was removed from the workspace": "çalışma alanından bir resmî tatil takvimi kaldırıldı",
