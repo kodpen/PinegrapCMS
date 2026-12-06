@@ -2257,10 +2257,10 @@ function _render_system_widget_form_list($custom_form_page_id, $tree_json, $widg
                            AND contact_field = 'email_address'"
                     );
                     if ($submitter_field_id) {
-                        $clauses[] = "((SELECT form_data.data FROM form_data
+                        $clauses[] = pg_viewer_email_match_sql("(SELECT form_data.data FROM form_data
                                          WHERE form_data.form_id = forms.id
                                            AND form_data.form_field_id = '" . (int)$submitter_field_id . "'
-                                         LIMIT 1) = '" . e($umail) . "')";
+                                         LIMIT 1)", $umail);
                     }
                 }
                 if ($viewer_filter_watcher) {
@@ -2276,7 +2276,7 @@ function _render_system_widget_form_list($custom_form_page_id, $tree_json, $widg
                                                 AND watchers.item_id = forms.id
                                                 AND watchers.item_type = 'submitted_form'
                                                 AND ( watchers.user_id = '" . e($uid) . "'
-                                                   OR watchers.email_address = '" . e($umail) . "' )
+                                                   OR " . pg_viewer_email_match_sql('watchers.email_address', $umail) . " )
                                               LIMIT 1))";
                     } else {
                         $clauses[] = '(TRUE = FALSE)';

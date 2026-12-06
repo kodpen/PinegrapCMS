@@ -7,7 +7,7 @@ description: A form list's viewer filter (submitter, editor, watcher, ORed): who
 - `form_list_view` config `viewer_filter` on: only the signed-in viewer's records, by any of three audiences, ORed: `viewer_filter_submitter`, `viewer_filter_editor`, `viewer_filter_watcher` (each defaults on). Built in `_render_system_widget_form_list()`, ported from `get_form_list_view.php`.
 - Signed out, or all three off: no record (`TRUE = FALSE`).
 - Editor: a staff role (`USER_ROLE < 3`) or edit access to the custom form's folder sees every record; anyone else the records whose `form_editor_user_id` is theirs.
-- Submitter: `forms.user_id`, or the form's connect-to-contact e-mail field equal to the viewer's address.
+- Submitter: `forms.user_id`, or the form's connect-to-contact e-mail field equal to the viewer's address. A blank address never matches, on either side ([[submitter-email-access]], `pg_viewer_email_match_sql()`, #13977); the watcher match by address is the same.
 
 ## Which watchers count?
 - Watchers of the list's `detail_page_id` only, item type `submitted_form`, by the viewer's user id or e-mail address: one `EXISTS` per record with the page id as a constant (the indexed `page_id` and `item_id` columns; fine on MySQL 5.7 and MariaDB 10.2). The page comes from `pg_sw_list_watcher_page_id()` (one page query, the widget lookup kept per request); its pure part is `pg_sw_list_watcher_page_decision()`.
