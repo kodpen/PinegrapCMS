@@ -54,6 +54,7 @@ function test_ad_conversions_tiktok_phone_hash()
 	pg_assert_same(hash('sha256', '+12133734253'), pg_ad_conversion_tiktok_hash_phone('(+1)2133734253'), 'TikTok\'s own example');
 	pg_assert_same('', pg_ad_conversion_tiktok_hash_phone('12 34'), 'too short');
 	pg_assert_false(pg_ad_conversion_tiktok_hash_phone('+905321112233') === pg_ad_conversion_hash_phone('+905321112233'), 'not Meta\'s hash');
+	pg_assert_same(hash('sha256', '+905321234567'), pg_ad_conversion_tiktok_hash_phone('0532 123 45 67', 'TR'), 'a local number gets the billing country\'s code');
 }
 
 // The web event with the person: TikTok's names, hashed contact, plain ids.

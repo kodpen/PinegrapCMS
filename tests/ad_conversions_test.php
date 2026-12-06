@@ -221,6 +221,31 @@ function test_ad_conversions_purchase_event()
 	pg_assert_same(hash('sha256', '905321112233'), pg_ad_conversion_hash_phone('00905321112233'), 'leading 00 dropped');
 }
 
+// A phone typed the local way gets the billing country's calling code (#13809).
+function test_ad_conversions_phone_country()
+{
+	pg_assert_same('905321234567', pg_ad_conversion_phone_digits('0532 123 45 67', 'TR'), 'Turkish trunk 0 dropped, 90 added');
+	pg_assert_same('905321234567', pg_ad_conversion_phone_digits('532 123 45 67', 'tr'), 'no trunk: 90 added');
+	pg_assert_same('905321234567', pg_ad_conversion_phone_digits('90 532 123 45 67', 'TR'), 'already with 90: kept');
+	pg_assert_same('905321234567', pg_ad_conversion_phone_digits('+90 (0532) 123 45 67', 'TR'), 'a trunk 0 after the code dropped');
+	pg_assert_same('447911123456', pg_ad_conversion_phone_digits('+44 7911 123456', 'TR'), 'a + number keeps its own code');
+	pg_assert_same('447911123456', pg_ad_conversion_phone_digits('0044 7911 123456', 'TR'), 'a 00 number keeps its own code');
+	pg_assert_same('447911123456', pg_ad_conversion_phone_digits('07911 123456', 'GB'), 'British trunk 0');
+	pg_assert_same('16505551212', pg_ad_conversion_phone_digits('(650)555-1212', 'US'), 'Meta\'s own example');
+	pg_assert_same('16505551212', pg_ad_conversion_phone_digits('1 650 555 1212', 'US'), 'NANP trunk 1');
+	pg_assert_same('390612345678', pg_ad_conversion_phone_digits('06 1234 5678', 'IT'), 'Italy keeps its leading 0');
+	pg_assert_same('79161234567', pg_ad_conversion_phone_digits('8 916 123-45-67', 'RU'), 'Russian trunk 8');
+	pg_assert_same('36301234567', pg_ad_conversion_phone_digits('06 30 123 4567', 'HU'), 'Hungarian trunk 06');
+	pg_assert_same('05321234567', pg_ad_conversion_phone_digits('0532 123 45 67', ''), 'no country: as typed');
+	pg_assert_same('05321234567', pg_ad_conversion_phone_digits('0532 123 45 67', 'Turkey'), 'not a code: as typed');
+	pg_assert_same('', pg_ad_conversion_phone_digits('0 12', 'TR'), 'too short');
+	pg_assert_same(hash('sha256', '905321234567'), pg_ad_conversion_hash_phone('0532 123 45 67', 'TR'), 'Meta hash with the code');
+
+	$row = array('event' => 'purchase', 'event_id' => 'R-78', 'person' => '1', 'detail' => json_encode(array('value' => 100)));
+	$order = array('billing_email_address' => 'a@example.com', 'billing_phone_number' => '0532 123 45 67', 'billing_country' => 'TR');
+	pg_assert_same(hash('sha256', '905321234567'), pg_ad_conversion_event($row, $order)['user']['phone_sha256'], 'the event reads the billing country');
+}
+
 // What a send's outcome writes to the row.
 function test_ad_conversions_after_attempt()
 {

@@ -492,4 +492,19 @@
       border-left: 0;
     }
   }
+
+  /* "Sources it may look at" on the Job tab
+     (assets/js/workspace_flow_assist_outside.js): the switch rows' recipe
+     at the panel's width, a line between the rows, the web addresses'
+     chips under their heading. */
+  .wsf-assist-outside-rows > * {
+    padding: .75rem 0;
+  }
+  .wsf-assist-outside-rows > * + * {
+    border-top: 1px solid var(--pg-border-color-translucent);
+  }
+  .wsf-assist-outside-rows > .pg-set-switch-row > .bi {
+    flex: none;
+    color: var(--pg-fg-3);
+  }
 }

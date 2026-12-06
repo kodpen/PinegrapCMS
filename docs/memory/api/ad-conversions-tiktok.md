@@ -17,7 +17,8 @@ module: ad_conversions_tiktok
 
 ## How is a row sent?
 - `pg_ad_conversion_send_tiktok_events()`: one event per POST, the token in the `Access-Token` header. `page.url` the site's address, the event id the order reference.
-- An event without a currency (Lead, registration) has empty `properties`. A counter sale goes as a web event without the person. The person only when the row has it: `email` hashed; `phone` hashed by TikTok's rule (E.164 with +) from the order found by `reference_code` (the purchase's event id), because the shared event's hash has no +. `ttp`, `ttclid`, `ip`, `user_agent` plain from the row's `ids`; never from `ad_click_ids.php`. Without the person `user` is an empty object.
+- An event without a currency (Lead, registration) has empty `properties`. A counter sale goes as a web event without the person.
+- The person only when the row has it: `email` hashed; `phone` hashed by TikTok's rule (E.164 with +, the billing country's code for a local number: `ad-conversions-phone.md`) from the order found by `reference_code` (the purchase's event id), because the shared event's hash has no +. `ttp`, `ttclid`, `ip`, `user_agent` plain from the row's `ids`; never from `ad_click_ids.php`. Without the person `user` is an empty object.
 - Refused without a call (400, given up): no pixel code or token, an event TikTok has no name for (refund).
 
 ## How are TikTok's answers read?

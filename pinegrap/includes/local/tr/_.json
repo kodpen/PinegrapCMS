@@ -2500,6 +2500,8 @@
     "{var:1} took the pinned message off the top of the channel.": "{var:1} kanalın en üstündeki sabit mesajı kaldırdı.",
     "{var:1} tools here ask first: each call waits under the answer until you approve it, and runs with your own account only.": "Buradaki {var:1} araç önce sorar: her çağrı siz onaylayana kadar yanıtın altında bekler ve yalnız kendi hesabınızla çalışır.",
     "{var:1} tools of @{var:2} can be used.": "@{var:2} sunucusunun {var:1} aracı kullanılabilir.",
+    "{var:1} tools · reading ones only": "{var:1} araç · yalnız okuyanlar",
+    "{var:1} tools · writing tools stay off": "{var:1} araç · yazan araçlar kapalı kalır",
     "{var:1} top": "{var:1} üst",
     "{var:1} top {var:2}": "{var:1} üst {var:2}",
     "{var:1} tracking number(s) were imported from a CSV file": "CSV dosyasından {var:1} takip numarası içe aktarıldı",

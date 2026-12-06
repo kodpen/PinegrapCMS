@@ -12798,6 +12798,28 @@
             refreshNode(node);
         }, true, t('fl_assist_instruction_help')));
         assistMemoryField(box, node);
+        assistOutside(box, node);
+    }
+
+    // "Sources it may look at" (assets/js/workspace_flow_assist_outside.js)
+    // with the canvas's helpers.
+    function assistOutside(box, node) {
+        var assist = stepLists().assist || {};
+
+        if (!window.PGWsFlowAssistOutside || !assist.outside) {
+            return;
+        }
+
+        window.PGWsFlowAssistOutside.draw(box, node, {
+            K: K,
+            offer: assist.outside,
+            edit: state.edit,
+            changed: function () { refreshNode(node); },
+            redraw: function (focus) {
+                state.refocus = focus || '';
+                redrawFields();
+            }
+        });
     }
 
     // "Kind of job": one job, or over a list of records.

@@ -418,6 +418,7 @@ function ws_assist_tools($types, $changes = null)
             'question' => array('type' => 'string'),
             'choices'  => array('type' => 'array', 'items' => array('type' => 'string'), 'description' => 'Up to ' . WS_ASSIST_CHOICES_MAX . ' short answers to choose from.'),
         ), array('type', 'id', 'question')),
+        ws_assist_outside_tool(),
     );
 
     return array_values(array_filter($tools));
@@ -1584,6 +1585,8 @@ function ws_assist_tool_run($row, &$state, $name, $args)
             ws_assist_log((int) $job['id'], 'question', array('record_type' => $type, 'record_id' => $id), $item);
 
             return array('ok' => true, 'note' => 'Asked; a person answers it later. Propose nothing for this record; go on with the others, then call answer.');
+
+        case 'read_outside_source': return ws_assist_outside_run($job, $state, $args);
     }
 
     return array('error' => 'There is no tool named ' . $name . ' in this job.');
