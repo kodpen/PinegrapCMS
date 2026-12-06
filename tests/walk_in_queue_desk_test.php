@@ -136,9 +136,12 @@ function test_walk_in_queue_desk_call_lock_is_per_desk_and_database()
 	$module = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/walk_in_queue_desk.php');
 	$call = substr($module, strpos($module, 'function pg_waiting_call_next('));
 	$call = substr($call, 0, strpos($call, "\n}\n"));
-	pg_assert_contains('GET_LOCK', $call);
-	pg_assert_contains('RELEASE_LOCK', $call);
-	pg_assert_true(strpos($call, 'GET_LOCK') < strpos($call, 'pg_waiting_call_next_locked('), 'the call runs inside the lock');
+	pg_assert_contains('pg_waiting_desk_locked(', $call);
+	pg_assert_true(strpos($call, 'pg_waiting_desk_locked(') < strpos($call, 'pg_waiting_call_next_locked('), 'the call runs inside the lock');
+	$lock = substr($module, strpos($module, 'function pg_waiting_desk_locked('));
+	$lock = substr($lock, 0, strpos($lock, "\n}\n"));
+	pg_assert_contains('GET_LOCK', $lock);
+	pg_assert_contains('RELEASE_LOCK', $lock);
 	pg_assert_false(strpos($call, 'pg_waiting_desk_current(') !== false, 'the desk is not looked at before the lock');
 	$locked = substr($module, strpos($module, 'function pg_waiting_call_next_locked('));
 	pg_assert_contains('pg_waiting_desk_current(', substr($locked, 0, strpos($locked, "\n}\n")), 'the desk is looked at inside the lock');
@@ -235,4 +238,26 @@ function test_walk_in_queue_desk_two_call_next_clicks_on_one_call_send_one_messa
 
 	$notify = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/walk_in_queue_tickets.php');
 	pg_assert_contains('WHERE id = ? AND (notices & ?) = 0', $notify, 'the claim stays one conditional UPDATE');
+}
+
+// Close desk in one tab while Call next ran in another (or through the API)
+// called a person to the desk after it closed: the number stayed called at a
+// closed desk, which Remove then took. The call reads the desk again inside
+// its lock, and closing holds the same lock.
+function test_walk_in_queue_desk_call_needs_the_desk_still_open_and_closing_holds_the_lock()
+{
+	$desk = array('id' => 4, 'user_id' => 7, 'state' => 'open');
+
+	pg_assert_true(pg_waiting_desk_may_call(array('state' => 'open', 'user_id' => '7'), $desk));
+	pg_assert_false(pg_waiting_desk_may_call(array('state' => 'closed', 'user_id' => '0'), $desk), 'closed since');
+	pg_assert_false(pg_waiting_desk_may_call(array('state' => 'paused', 'user_id' => '7'), $desk), 'paused since');
+	pg_assert_false(pg_waiting_desk_may_call(array('state' => 'open', 'user_id' => '9'), $desk), 'closed and opened by someone else');
+	pg_assert_false(pg_waiting_desk_may_call(null, $desk), 'removed');
+
+	$call = walk_in_queue_desk_test_body('pg_waiting_call_next_locked');
+	pg_assert_true(strpos($call, 'pg_waiting_desk_may_call(') < strpos($call, "SET state = 'called'"), 'the desk is read again before the call');
+
+	$set = walk_in_queue_desk_test_body('pg_waiting_desk_set_state');
+	pg_assert_true(strpos($set, 'pg_waiting_desk_locked(') < strpos($set, 'pg_waiting_desk_current('), 'closing looks at the desk inside the lock');
+	pg_assert_true(strpos($set, 'pg_waiting_desk_locked(') < strpos($set, 'UPDATE waiting_desks'));
 }
