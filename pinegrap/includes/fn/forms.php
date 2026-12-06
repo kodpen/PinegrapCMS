@@ -5860,6 +5860,48 @@ function pg_eaf_limit_log($ip)
     }
 }
 
+/**
+ * The link an E-mail a Friend mail carries: a link on this site, moved onto
+ * the configured host, or '' when it is not one (the caller links the home
+ * page). A link on the host the visitor browses keeps its page, so an alias
+ * or a www. host does not turn it into the home page; the mail still never
+ * names a host the request chose (platform/hostname-in-mail-links.md). Only
+ * http and https are taken, and a link with white space or control
+ * characters is refused, so it cannot add lines of text to the mail.
+ *
+ * @param mixed  $url          The posted link (or the screen's referer)
+ * @param string $site_host    HOSTNAME_SETTING
+ * @param string $request_host HOSTNAME, the host the visitor browses
+ * @param string $scheme       URL_SCHEME
+ * @return string
+ */
+function pg_eaf_link_url($url, $site_host, $request_host, $scheme)
+{
+    if (!is_string($url) || ($url === '') || preg_match('/[\s\x00-\x1F\x7F]/', $url)) {
+        return '';
+    }
+
+    $parts = parse_url($url);
+
+    if (!is_array($parts) || !isset($parts['scheme'], $parts['host'])
+        || !in_array(strtolower($parts['scheme']), array('http', 'https'), true)) {
+        return '';
+    }
+
+    $host = strtolower($parts['host']);
+    $authority = $host . (isset($parts['port']) ? ':' . $parts['port'] : '');
+    $ours = array_filter(array(strtolower((string) $site_host), strtolower((string) $request_host)), 'strlen');
+
+    if (!in_array($authority, $ours, true) && !in_array($host, $ours, true)) {
+        return '';
+    }
+
+    return $scheme . $site_host
+        . ((isset($parts['path']) && ($parts['path'] !== '')) ? $parts['path'] : '/')
+        . (isset($parts['query']) ? '?' . $parts['query'] : '')
+        . (isset($parts['fragment']) ? '#' . $parts['fragment'] : '');
+}
+
 // Whether a form list view page lists its records now. A page with neither
 // search nor a usable browse (a browse field with at least one filter) has
 // nothing for the visitor to do first, so it always lists; otherwise it lists

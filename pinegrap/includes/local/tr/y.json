@@ -444,6 +444,7 @@
     "You do not have access to reserve this calendar event because the page is not a calendar event view.": "Sayfa bir takvim etkinliği görünümü olmadığı için bu takvim etkinliğine rezervasyon yapma erişiminiz yok.",
     "You do not have access to reserve this calendar event because the product for it no longer exists.": "Ürünü artık mevcut olmadığı için bu takvim etkinliğine rezervasyon yapma erişiminiz yok.",
     "You do not have access to reserve this calendar event.": "Bu takvim etkinliğine rezervasyon yapma erişiminiz yok.",
+    "You do not have access to send an e-mail from this page.": "Bu sayfadan e-posta gönderme yetkiniz yok.",
     "You do not have access to submit a comment to that page because comments are disabled.": "Yorumlar devre dışı bırakıldığından Bu sayfaya yorum gönderme erişiminiz yok.",
     "You do not have access to submit a {var:1} to that page.": "Bu sayfaya bir {var:1} gönderme erişiminiz yok.",
     "You do not have access to submit data to this form because you are not logged in.": "Giriş yapmadığınız için bu forma veri gönderme erişiminiz yok.",
