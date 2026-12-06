@@ -14,7 +14,7 @@ module: auth
 
 ## Where is it checked?
 - `validate_login()` (falls into the unknown-name branch, dummy verify), `validate_user()` (deleted-account branch: session cleared), `pg_session_signed_in()`, `initialize_user()` (remember-me token, API password, session row), `get_file.php`.
-- `forgot_password.php` (same neutral reply), the reset token in `set_password.php` and `get_set_password.php`, `shipworks.php`.
+- `forgot_password.php` (same neutral reply), the reset token in `set_password.php`, `get_set_password.php` and the set password widget (`_render_system_widget_set_password()`, which drew the form for such a link before), `shipworks.php`.
 - Provider sign-in: `pg_signin_match_user()` and `pg_signin_address_user()` skip it; `pg_signin_reaches_disabled()` makes `signin.php` refuse an identity or address of a disabled account (no link, no second user).
 - Passkey lookup (`includes/fn/passkeys.php`), `pg_mfa_screen_complete()` (`mfa.php`), `login_as_user.php`, `includes/api/auth.php` (key owner, `api_load_owner()`), `includes/api/devices.php` (bearer and OAuth tokens).
 - Manager tools that sign nobody in read the session's account again: `pg_user_row_runs_manager_tools($row)` (pure, `includes/fn/auth.php`) on `pg_session_manager_row($id)`. Asked by `audit_run.php` (the audit buttons), `update_search_index.php` and the Search and audits JSON gate (`pg_search_audits_gate_allows()`). Before #13429 the first two checked the role only, so a session open when its account was disabled still ran them. Tests: `tests/user_manager_tools_test.php`.
