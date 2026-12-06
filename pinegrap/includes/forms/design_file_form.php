@@ -296,12 +296,14 @@ function pg_design_file_form_save($id, $stored_name, $name, array $post, $user_i
         $values[] = $value('theme');
     }
 
-    if (
-        ($name !== $stored_name)
-        && is_file(FILE_DIRECTORY_PATH . '/' . $stored_name)
-        && !@rename(FILE_DIRECTORY_PATH . '/' . $stored_name, FILE_DIRECTORY_PATH . '/' . $name)
-    ) {
-        return lang('The file could not be renamed on the file system. Check write permission for the file directory.');
+    $renamed = false;
+
+    if (($name !== $stored_name) && is_file(FILE_DIRECTORY_PATH . '/' . $stored_name)) {
+        if (!@rename(FILE_DIRECTORY_PATH . '/' . $stored_name, FILE_DIRECTORY_PATH . '/' . $name)) {
+            return lang('The file could not be renamed on the file system. Check write permission for the file directory.');
+        }
+
+        $renamed = true;
     }
 
     $audit_before = pg_audit_fetch('files', $id);
@@ -324,6 +326,11 @@ function pg_design_file_form_save($id, $stored_name, $name, array $post, $user_i
     );
 
     if (!$result) {
+        // The record still holds the stored name: the file goes back to it.
+        if ($renamed) {
+            @rename(FILE_DIRECTORY_PATH . '/' . $name, FILE_DIRECTORY_PATH . '/' . $stored_name);
+        }
+
         return lang('The value could not be saved.');
     }
 
