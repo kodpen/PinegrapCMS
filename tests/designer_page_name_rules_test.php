@@ -62,3 +62,25 @@ function test_designer_save_page_asks_the_name_rules()
 	$body = substr($source, $from, $to - $from);
 	pg_assert_contains('pg_designer_page_name_error($name, $renamed)', $body, 'the save refuses a name the address cannot carry');
 }
+
+function test_designer_page_name_router_addresses_taken()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/designer.php');
+	$from = strpos($source, 'function pg_designer_page_name_taken_elsewhere(');
+	$to = ($from !== false) ? strpos($source, "\nfunction ", $from + 10) : false;
+	pg_assert_true(($from !== false) && ($to !== false), 'the name check is found');
+	if (($from === false) || ($to === false)) {
+		return;
+	}
+
+	$body = substr($source, $from, $to - $from);
+	pg_assert_contains('pg_page_name_router_reserved($lower)', $body, 'the studio refuses the names Create Page refuses as router addresses');
+	if (strpos($body, 'pg_page_name_router_reserved($lower)') === false) {
+		return;
+	}
+
+	// The router check runs before any query, so these answer without a database.
+	foreach (array('sitemap.xml', 'Robots.txt', 'mcp.php', 'mcp_compact.php', 'pages/offer', 'files/a.pdf', '.well-known/openid-configuration', '.well-known/oauth-protected-resource/x', '.well-known/pinegrap.json') as $name) {
+		pg_assert_true(pg_designer_page_name_taken_elsewhere($name), 'taken by the router: ' . $name);
+	}
+}
