@@ -1,0 +1,34 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * The View Fields screen (view_fields.php): the fields of a page form are
+ * read and changed in place for the page named in the address only, the
+ * page whose folder access was checked.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+function view_fields_screen_source()
+{
+	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_fields.php');
+}
+
+// A quick edit posts to the screen's address. $_REQUEST let a posted page_id
+// (or form_type) win over the address, so the field list and the change went
+// to another page than the one whose folder access was checked.
+function test_view_fields_reads_the_form_from_the_address_only()
+{
+	$source = view_fields_screen_source();
+
+	pg_assert_false(strpos($source, '$_REQUEST') !== false, 'no value of the form is read from $_REQUEST');
+	pg_assert_contains("\"form_fields.page_id = '\" . e(\$_GET['page_id']) . \"'\"", $source, 'the page form filter is built from the address');
+	pg_assert_contains("pg_field_form_page_form_type(\$page_type, (isset(\$_GET['form_type'])", $source, 'the Express Order form type comes from the address');
+}

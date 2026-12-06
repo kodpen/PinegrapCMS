@@ -59,34 +59,11 @@ if ((isset($_GET['page_id'])) && ($_GET['page_id'] != '')) {
     $folder_id = $row['page_folder'];
     $page_name = $row['page_name'];
     
-    $form_type = '';
-    
-    // get the form type by looking at the page type
-    switch ($page_type) {
-        case 'custom form':
-            $form_type = 'custom';
-            break;
-
-        // Express order can have a shipping and/or billing form, so check query string for the type
-        // of form that we are dealing with
-        case 'express order':
-
-            if (($_REQUEST['form_type'] ?? '') == 'shipping') {
-                $form_type = 'shipping';
-            } else {
-                $form_type = 'billing';
-            }
-
-            break;
-
-        case 'shipping address and arrival':
-            $form_type = 'shipping';
-            break;
-
-        case 'billing information':
-            $form_type = 'billing';
-            break;
-    }
+    // The form type of the page. An Express Order page holds a billing and a
+    // shipping form: the address says which one. Read from $_GET only, as
+    // every value of the form here: a quick edit posts to this address, and a
+    // posted value must not pick another form than the one checked below.
+    $form_type = pg_field_form_page_form_type($page_type, (isset($_GET['form_type']) && is_string($_GET['form_type'])) ? $_GET['form_type'] : '');
 
     // A form drawn in the visual designer keeps its page's type ('standard').
     // Its fields are custom form fields, derived from the canvas on every
@@ -122,14 +99,11 @@ if ((isset($_GET['page_id'])) && ($_GET['page_id'] != '')) {
     
     $form_type_identifier_id = 'page_id';
 
-    // Prepare sql filter in order to get correct fields
-
-    $form_type_filter =
-        "form_fields." . $form_type_identifier_id . " = '" . e($_REQUEST[$form_type_identifier_id]) . "'";
-
-    // A billing or shipping form lists only the rows of its own form type: a
-    // page type change keeps the rows of the page's earlier form.
-    $form_type_filter .= pg_field_form_page_type_filter($page_type, $form_type);
+    // The page's fields. A billing or shipping form lists only the rows of its
+    // own form type: a page type change keeps the rows of the page's earlier
+    // form.
+    $form_type_filter = "form_fields.page_id = '" . e($_GET['page_id']) . "'"
+        . pg_field_form_page_type_filter($page_type, $form_type);
     
     // validate user's access
     if (check_edit_access($folder_id) == false) {
