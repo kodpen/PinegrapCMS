@@ -11,6 +11,8 @@ description: The bug hunt of the operator Subscriptions screen (view_subscriptio
 - The next-charge range listed rows held for a renewal's outcome (`next_charge_at` 0, a dash in the column) under any "to" date: the range now needs a next charge (`pg_subscription_operator_where()`).
 - The First order fact linked a deleted order to a View Order page that answered not found: it is plain text once the order is gone, as in the history (`order_row` in the select, `pg_subscription_operator_order_cell()`).
 
+- On a phone (390 px) the row page's two moves overlapped and the second ran past the screen's edge: the toolbar's head row never wraps and holds one action. The first move is now the primary slot, the others the secondary slot (the tools row, which scrolls), drawn as `pg-button` (pause quiet, resume fill, cancel danger).
+
 ## What was read clean?
 - Gate: `validate_user()` + `validate_ecommerce_access()` before the POST and before `?id=`, as `view_orders.php`; card data is only `card_last4`.
 - Moves: `validate_token_field()` first; the row read again and checked by `pg_subscription_operator_refusal()` (held rows not paused), then the shared locked move; `not_found` back to the list.
