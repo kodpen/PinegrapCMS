@@ -10,6 +10,7 @@ module: calendar
 
 ## How long does one occurrence of a recurring event last?
 - As long as the event itself: `pg_calendar_occurrence_window($occurrence_date, $start, $end)` starts the occurrence on its own date at the event's start time and ends it at the event's end time, as many calendar days later as the event's own end is after its start. The event page (`get_calendar_event()`) takes an occurrence's end from it too.
+- The Unremove link checks the instance it brings back over the same window, `pg_calendar_event_exception_unremove_window()` (#13956; before, the end time on the start day, so an overnight instance never clashed). The event form's repeating check leaves out every removed instance of another repeating event, the first one included (`pg_calendar_event_form_booking_windows()`).
 - Counted in days and clock time, not seconds, since the calendar events hunt: across a clock change a two-day all-day weekly event ended at 00:59 on a third day (on its page and in the room check), and an overnight event stored on the night of a change ended an hour early every later week.
 - Before #4632 the end was the end time on the occurrence's start date, so a recurring overnight event (22:00 to 02:00) ended before it started and a multi-day one lasted only its first day: such events never blocked the room, and the location could be double-booked.
 - Tests: `tests/calendar_occurrence_window_test.php`.
