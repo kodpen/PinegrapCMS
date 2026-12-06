@@ -14,9 +14,13 @@ module: design_file_list_edit
 
 ## How is a change checked and written?
 - `includes/forms/design_file_form.php`, shared with the edit screen: `pg_design_file_form_refusal()` (required, a new name the server would run refused like an upload, not ".htaccess", free under `check_name_availability()`) and `pg_design_file_form_save()` (rename on the disk first, a failed rename writes nothing; name, type from the extension, folder, description, design, Theme for a CSS file that is not a system theme; audit and log lines). Plain-text refusals; the screen escapes them into `output_error()`.
+- The name saved is `pg_design_file_form_name()`: the stored name when it comes back unchanged, else `prepare_file_name()` of it. A name stored before today's rules (`theme__dark.css`, `_base.css`) was renamed on the disk by a Folder or Description change, or refused as taken (#14156).
+- The disk rename comes first; a failed record update renames the file back. A file left in the object store is fetched home after the update (`pg_file_storage_bring_home()`).
+- The value the cell opened with writes nothing (`pg_design_file_quick_same()`, line breaks compared as LF): no new Last Modified, Site Log line or audit row (#14156).
 - The list builds what the screen would post from the stored file plus the one change (`pg_design_file_quick_post()`). The record must be a design file outside the bin with a safe plain name (`pg_design_file_list_row()`), as the screen's gate asks.
 
 ## What does the answer redraw?
 - Every cell of the row (`pg_design_file_quick_saved()`): a rename changes the type, the thumbnail, the image buttons and the download link. The row's italics (archived folder) follow on the next load.
+- The image editor's configuration is printed whenever the list has a row, so the Edit in Artifact Canvas button of a file renamed to an image works on a list that had no image (#14156).
 
 Related: docs/memory/ui/list-table-quick-edit-values.md, docs/memory/ui/list-table-quick-edit.md

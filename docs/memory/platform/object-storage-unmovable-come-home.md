@@ -13,6 +13,6 @@ module: files
 ## What happens now?
 - `pg_file_storage_comes_home($row)` (pure, `includes/fn/files.php`): stored row (`pg_file_storage()` 's3') that is not movable.
 - `pg_file_storage_bring_home($ids)`: after the door's `UPDATE`, every such row gets its bytes copied into the file directory with `pg_file_make_local()`; the general job's reconcile pass then sets the row to local and the move job never takes it again. A fetch that fails leaves the row stored (still served by redirect) and writes a Site Log line.
-- Called by `handle_file_window.php` (save), `handle_items.php` (file rename), `handle_bulk_edit.php` and `handle_files.php` (File Manager "design on"; design flag set to 1), and the `edit_file.php` save.
+- Called by `handle_file_window.php` (save), `handle_items.php` (file rename), `handle_bulk_edit.php` and `handle_files.php` (File Manager "design on"; design flag set to 1), the `edit_file.php` save, and the design file save `pg_design_file_form_save()` (Edit Design File, All Design Files quick edit; for a design file an earlier fetch left stored, #14156).
 
 Tests: `tests/object_storage_unmovable_home_test.php`.
