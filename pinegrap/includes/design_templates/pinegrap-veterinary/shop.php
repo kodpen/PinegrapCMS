@@ -150,12 +150,12 @@ $shop_pages[] = array(
                         $el('div', 'p-4 rounded-4 bg-body border mb-4', lang('Box'), array(
                             $heading('h3', lang('Rather pay each month?'), 'pvt-display h5 mb-2'),
                             $para(lang('Send a sign-up request and the reception sets up the monthly payment with you at the first check.'), 'text-body-secondary mb-3'),
-                            $link(lang('Join a Health Plan'), '{{page:plan_join}}', 'btn btn-outline-primary rounded-pill px-4'),
+                            $link(lang('Join a Health Plan'), '{{page:plan_join}}', 'btn btn-outline-primary px-4'),
                         )),
                         $el('div', 'p-4 rounded-4 bg-body border', lang('Box'), array(
                             $heading('h3', lang('Not sure what your pet needs?'), 'pvt-display h5 mb-2'),
                             $para(lang('Ask at your next visit: the vet checks the plan and the products fit your pet.'), 'text-body-secondary mb-3'),
-                            $link(lang('Request an Appointment'), '{{page:appointment}}', 'btn btn-primary rounded-pill px-4'),
+                            $link(lang('Request an Appointment'), '{{page:appointment}}', 'btn btn-primary px-4'),
                         )),
                     ), '', '6'),
                 ), '4', '', 'g-lg-5'),

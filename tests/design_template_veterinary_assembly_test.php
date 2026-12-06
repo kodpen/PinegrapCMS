@@ -243,3 +243,34 @@ function test_veterinary_assembly_google_reviews()
 		pg_assert_true(strpos($home, '"templateWidget":"' . $key . '"') !== false, 'the home places ' . $key);
 	}
 }
+
+// 1.2.0 follows the theme: a button takes its corner from the look (no
+// rounded-pill of its own), the emergency boxes wear the palette's soft
+// tint (only the call button and the icon stay red, with the number in
+// words), and a vet's sample portrait is a neutral grey, not one palette's
+// green.
+function test_veterinary_assembly_follows_the_theme()
+{
+	$tpl = _test_vt_asm_tpl();
+	pg_assert_true(version_compare($tpl['version'], '1.2.0', '>='), 'raised for the theme fixes');
+	$trees = array();
+	foreach ($tpl['pages'] as $p) $trees[] = $p['tree'];
+	foreach ($tpl['shared'] as $s) $trees[] = $s['tree'];
+	foreach ($tpl['widgets'] as $w) if (isset($w['tree'])) $trees[] = $w['tree'];
+	$nodes = array();
+	foreach ($trees as $t) _test_vt_asm_tpl_nodes($t, $nodes);
+	$pill_buttons = $danger_boxes = $tinted_boxes = 0;
+	$portraits = array();
+	foreach ($nodes as $n) {
+		$cls = ' ' . (isset($n['props']['cssClass']) ? $n['props']['cssClass'] : '') . ' ';
+		if (strpos($cls, ' btn ') !== false && strpos($cls, ' rounded-pill ') !== false) $pill_buttons++;
+		if (strpos($cls, ' bg-danger-subtle ') !== false) $danger_boxes++;
+		if (strpos($cls, ' rounded-4 bg-primary-subtle text-primary-emphasis ') !== false) $tinted_boxes++;
+		if (!empty($n['props']['src']) && strpos($n['props']['src'], 'placehold.co/') !== false) $portraits[] = $n['props']['src'];
+	}
+	pg_assert_same(0, $pill_buttons, 'no button keeps a pill corner under another look');
+	pg_assert_same(0, $danger_boxes, 'no box keeps Bootstrap\'s fixed red under another palette');
+	pg_assert_true($tinted_boxes >= 3, 'the emergency boxes of the home, the appointment and the vet pages wear the soft tint');
+	pg_assert_true(count($portraits) > 0, 'the vets have sample portraits');
+	foreach ($portraits as $src) pg_assert_true(strpos($src, '/f1f5f9/334155') !== false, 'a neutral portrait: ' . $src);
+}

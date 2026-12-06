@@ -100,7 +100,7 @@ $hours_list = function ($class = 'list-unstyled mb-0') use ($el, $span, $opening
 $tel = function ($number) {
     return 'tel:' . preg_replace('/[^0-9+]/', '', $number);
 };
-$emergency_button = function ($class = 'btn btn-danger btn-lg rounded-pill px-4') use ($el, $icon, $span, $practice, $tel) {
+$emergency_button = function ($class = 'btn btn-danger btn-lg px-4') use ($el, $icon, $span, $practice, $tel) {
     return $el('a', $class . ' d-inline-flex align-items-center gap-2', lang('Emergency Line'), array(
         $icon('bi-telephone-plus'),
         $span($practice['emergency'], 'text-nowrap', lang('Link Text')),
@@ -143,8 +143,8 @@ $public_pages[] = array(
                         $heading('h1', lang('Healthy pets, happy homes'), 'pvt-display display-4 mb-3'),
                         $para($practice['tagline'] . '.', 'lead text-body-secondary mb-4'),
                         $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
-                            $link(lang('Book an Appointment'), '{{page:appointment}}', 'btn btn-primary btn-lg rounded-pill px-4'),
-                            $link(lang('Pick a Free Time'), '{{page:book_online}}', 'btn btn-outline-primary btn-lg rounded-pill px-4'),
+                            $link(lang('Book an Appointment'), '{{page:appointment}}', 'btn btn-primary btn-lg px-4'),
+                            $link(lang('Pick a Free Time'), '{{page:book_online}}', 'btn btn-outline-primary btn-lg px-4'),
                         )),
                     ), '', '5'),
                     $col(array(
@@ -190,14 +190,14 @@ $public_pages[] = array(
         // The emergency line in a band of its own.
         $el('section', 'py-5', lang('Emergencies'), array(
             $container(array(
-                $el('div', 'p-4 p-lg-5 rounded-4 bg-danger-subtle text-danger-emphasis d-flex flex-column flex-lg-row align-items-lg-center justify-content-between gap-3', lang('Emergency Box'), array(
+                $el('div', 'p-4 p-lg-5 rounded-4 bg-primary-subtle text-primary-emphasis d-flex flex-column flex-lg-row align-items-lg-center justify-content-between gap-3', lang('Emergency Box'), array(
                     $el('div', '', lang('Text'), array(
                         $heading('h2', lang('An emergency, day or night?'), 'pvt-display h3 mb-1'),
                         $para(lang('Call before you set off, so the vet on duty is ready when you arrive.'), 'mb-0'),
                     )),
                     $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
                         $emergency_button(),
-                        $link(lang('What to do'), '{{page:emergency}}', 'btn btn-outline-danger btn-lg rounded-pill px-4'),
+                        $link(lang('What to do'), '{{page:emergency}}', 'btn btn-outline-primary btn-lg px-4'),
                     )),
                 )),
             )),
@@ -254,7 +254,7 @@ $public_pages[] = array(
                         $el('div', 'p-4 p-lg-5 rounded-4 bg-primary-subtle', lang('Text'), array(
                             $heading('h2', lang('Not sure what your pet needs?'), 'pvt-display h4 mb-2'),
                             $para(lang('Ask for an appointment and tell us what you have noticed; the vet decides what the visit needs.'), 'mb-3'),
-                            $link(lang('Book an Appointment'), '{{page:appointment}}?' . $query(array('service' => lang('My pet is unwell'))), 'btn btn-primary rounded-pill px-4'),
+                            $link(lang('Book an Appointment'), '{{page:appointment}}?' . $query(array('service' => lang('My pet is unwell'))), 'btn btn-primary px-4'),
                         )),
                     ), '', '6'),
                 ), '4', '', 'g-lg-5 align-items-center'),
@@ -301,8 +301,8 @@ foreach ($services as $key => $s) {
                             $check_list($s['points'], 'list-unstyled mb-4'),
                             $para($service_price($key), 'pvt-price h5 fw-bold mb-4'),
                             $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
-                                $link(lang('Book an Appointment'), '{{page:appointment}}?' . $query(array('service' => $s['title'])), 'btn btn-primary rounded-pill px-4'),
-                                $link(lang('Pick a Free Time'), '{{page:book_online}}', 'btn btn-outline-primary rounded-pill px-4'),
+                                $link(lang('Book an Appointment'), '{{page:appointment}}?' . $query(array('service' => $s['title'])), 'btn btn-primary px-4'),
+                                $link(lang('Pick a Free Time'), '{{page:book_online}}', 'btn btn-outline-primary px-4'),
                             )),
                         ), '', '6'),
                         $col(array($framed($photo('service-' . $key, 1200, 900), $s['title'])), '', '6'),
@@ -341,7 +341,7 @@ $public_pages[] = array(
         $story_band('vt-small-pets', lang('Rabbits and Small Pets'), lang('Small patients, specialist care'),
             array(lang('Rabbits and small pets hide pain well, and their teeth and diet need a vet who knows them. Bring them in a carrier with some of their own hay or bedding.')),
             $photo('rabbit', 1200, 900), lang('A vet checking the teeth of a calm rabbit'), true,
-            array($link(lang('Find a vet'), '{{page:vets}}?' . $query(array('species' => $species['small']['title'])), 'btn btn-outline-primary rounded-pill px-4')),
+            array($link(lang('Find a vet'), '{{page:vets}}?' . $query(array('species' => $species['small']['title'])), 'btn btn-outline-primary px-4')),
             lang('rabbit teeth, guinea pig, hay, small animal')),
     )),
 );
@@ -436,8 +436,8 @@ $public_pages[] = array(
                         $para(lang('Ask for a first appointment, or pick a free time with a vet now.'), 'text-body-secondary mb-0'),
                     )),
                     $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
-                        $link(lang('Book an Appointment'), '{{page:appointment}}?' . $query(array('service' => $services['wellness']['title'])), 'btn btn-primary rounded-pill px-4 text-nowrap'),
-                        $link(lang('Health Plans'), '{{page:health_plans}}', 'btn btn-outline-primary rounded-pill px-4 text-nowrap'),
+                        $link(lang('Book an Appointment'), '{{page:appointment}}?' . $query(array('service' => $services['wellness']['title'])), 'btn btn-primary px-4 text-nowrap'),
+                        $link(lang('Health Plans'), '{{page:health_plans}}', 'btn btn-outline-primary px-4 text-nowrap'),
                     )),
                 )),
             )),
@@ -526,7 +526,7 @@ $public_pages[] = array(
                         $heading('h2', lang('Meet the team'), 'pvt-display h4 mb-1'),
                         $para(lang('Four vets, five nurses and a reception team who love animals as much as you do.'), 'text-body-secondary mb-0'),
                     )),
-                    $link(lang('Our Vets'), '{{page:vets}}', 'btn btn-primary rounded-pill px-4 text-nowrap'),
+                    $link(lang('Our Vets'), '{{page:vets}}', 'btn btn-primary px-4 text-nowrap'),
                 )),
             )),
         )),
@@ -618,7 +618,7 @@ $public_pages[] = array(
                         )),
                         $heading('h3', lang('Opening hours'), 'h6 fw-bold mb-2'),
                         $hours_list('list-unstyled mb-4'),
-                        $link(lang('Open in maps'), 'https://www.openstreetmap.org/search?query=' . rawurlencode($practice['address']), 'btn btn-outline-primary rounded-pill px-4', array($attr('rel', 'noopener')), array('target' => '_blank')),
+                        $link(lang('Open in maps'), 'https://www.openstreetmap.org/search?query=' . rawurlencode($practice['address']), 'btn btn-outline-primary px-4', array($attr('rel', 'noopener')), array('target' => '_blank')),
                     ), '', '5'),
                     $col(array($framed($photo('location', 1400, 1050), lang('The practice\'s green front door on Chestnut Lane'))), '', '7'),
                 ), '4', '', 'g-lg-5 align-items-center'),

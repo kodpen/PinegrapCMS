@@ -161,12 +161,12 @@ $appointment_pages[] = array(
             $el('div', 'p-4 rounded-4 bg-primary-subtle mb-4', lang('Book Online'), array(
                 $heading('h2', lang('Pick a free time now'), 'pvt-display h5 mb-2'),
                 $para(lang('Know the visit you need? Choose a vet and one of the free times, and the time is yours at once.'), 'small mb-3'),
-                $link(lang('Pick a Free Time'), '{{page:book_online}}', 'btn btn-sm btn-primary rounded-pill px-3'),
+                $link(lang('Pick a Free Time'), '{{page:book_online}}', 'btn btn-sm btn-primary px-3'),
             )),
-            $el('div', 'p-4 rounded-4 bg-danger-subtle text-danger-emphasis mb-4', lang('Emergencies'), array(
+            $el('div', 'p-4 rounded-4 bg-primary-subtle text-primary-emphasis mb-4', lang('Emergencies'), array(
                 $heading('h2', lang('An emergency?'), 'pvt-display h5 mb-2'),
                 $para(lang('Do not send a request: call the emergency line, day or night.'), 'small mb-3'),
-                $link($practice['emergency'], $emergency_tel, 'btn btn-sm btn-danger rounded-pill px-3'),
+                $link($practice['emergency'], $emergency_tel, 'btn btn-sm btn-danger px-3'),
             )),
         ), $request_aside(array(
             lang('Your request opens its own page, and an account for you if you have none.'),
@@ -202,8 +202,8 @@ $appointment_pages[] = array(
                             )),
                             $para(lang('Ask for an appointment or pick a free time; your details are filled in for you.'), 'small text-body-secondary mb-3'),
                             $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
-                                $link(lang('Book an Appointment'), '{{page:appointment}}', 'btn btn-sm btn-primary rounded-pill px-3'),
-                                $link(lang('Pick a Free Time'), '{{page:book_online}}', 'btn btn-sm btn-outline-primary rounded-pill px-3'),
+                                $link(lang('Book an Appointment'), '{{page:appointment}}', 'btn btn-sm btn-primary px-3'),
+                                $link(lang('Pick a Free Time'), '{{page:book_online}}', 'btn btn-sm btn-outline-primary px-3'),
                             )),
                         )),
                     ), '', '4'),
@@ -516,7 +516,7 @@ $request_detail = function ($back_text, $back_key, $missing, $not_found_title, $
                         $icon('bi-calendar-x', 'display-5 text-body-tertiary'),
                         $heading('h2', $not_found_title, 'h3 fw-semibold mt-3'),
                         $para($missing, 'text-body-secondary mb-4', $bind('not_found')),
-                        $link($back_text, '{{page:' . $back_key . '}}', 'btn btn-primary rounded-pill px-4'),
+                        $link($back_text, '{{page:' . $back_key . '}}', 'btn btn-primary px-4'),
                     ), $show_when('record_not_found')),
                     $el('div', '', lang('Record'), array(
                         $el('div', 'alert alert-success d-flex gap-2', lang('Sent Notice'), array(
@@ -658,7 +658,7 @@ $appointment_widgets = array(
             $agree('vt-ap-consent', 'consent', lang('I agree that the practice keeps these details, my pet\'s health among them, to answer my request and treat my pet, as its privacy notice explains.'), true),
             $captcha(),
             $el('div', 'd-flex flex-wrap align-items-center gap-3', lang('Send Area'), array(
-                $submit(lang('Send the Request'), 'btn btn-primary btn-lg rounded-pill px-4'),
+                $submit(lang('Send the Request'), 'btn btn-primary btn-lg px-4'),
                 $para(lang('The reception confirms the time, usually the same day.'), 'small text-body-secondary mb-0'),
             )),
             $loop(array()),
@@ -714,7 +714,7 @@ $appointment_widgets = array(
             $agree('vt-pj-consent', 'consent', lang('I agree that the practice keeps these details to answer my request and run my pet\'s plan, as its privacy notice explains.'), true),
             $captcha(),
             $el('div', 'd-flex flex-wrap align-items-center gap-3', lang('Send Area'), array(
-                $submit(lang('Send the Request'), 'btn btn-primary btn-lg rounded-pill px-4'),
+                $submit(lang('Send the Request'), 'btn btn-primary btn-lg px-4'),
                 $para(lang('The reception writes to you within a day. Nothing is paid now.'), 'small text-body-secondary mb-0'),
             )),
             $loop(array()),
