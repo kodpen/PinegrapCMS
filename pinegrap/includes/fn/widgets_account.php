@@ -484,6 +484,26 @@ function pg_my_account_profile_tax_columns($controls, $posted, $values)
     return $out;
 }
 
+// The contact columns (and timezone) a profile post writes, in the form's
+// order: for a widget post the controls it drew, for a post from the default
+// screen or a page's custom layout the fields it sent ($posted, the posted
+// names), so a layout that leaves a field out keeps the stored value. The tax
+// fields go through pg_my_account_profile_tax_columns().
+function pg_my_account_profile_columns($controls, $posted)
+{
+    $posted = array_map('strval', (array) $posted);
+    $out = array();
+    foreach (array('salutation', 'first_name', 'last_name', 'suffix', 'company', 'title',
+        'business_address_1', 'business_address_2', 'business_city', 'business_state',
+        'business_zip_code', 'business_phone', 'business_fax', 'business_country',
+        'home_phone', 'mobile_phone', 'timezone') as $column) {
+        if (in_array($column, ($controls !== null) ? $controls : $posted, true)) {
+            $out[] = $column;
+        }
+    }
+    return $out;
+}
+
 // The opt-in of the contact a profile save creates for a member without one.
 // The profile asks no consent, so the new contact takes the status the
 // address already has on its other contacts (every writer keeps one status

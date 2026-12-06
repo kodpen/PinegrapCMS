@@ -64,3 +64,35 @@ function test_my_account_profile_new_contact_opt_in()
 	pg_assert_same('1', pg_my_account_profile_new_contact_opt_in('1'), 'the address opted in');
 	pg_assert_same('1', pg_my_account_profile_new_contact_opt_in(1), 'an integer status');
 }
+
+// A post from the default screen or a page's custom layout (no pg_controls)
+// wrote every column, so a layout that leaves out a field (the fax, the time
+// zone) emptied the member's stored value on each save. It now writes the
+// fields the form sent, as it already did for the tax fields; a designed
+// page still writes the controls it drew.
+function test_my_account_profile_columns_legacy_post_writes_what_was_sent()
+{
+	pg_assert_same(
+		array('first_name', 'last_name', 'timezone'),
+		pg_my_account_profile_columns(null, array('token', 'first_name', 'last_name', 'timezone', 'submit')));
+	pg_assert_same(
+		array('salutation', 'first_name', 'last_name', 'business_state'),
+		pg_my_account_profile_columns(null, array('salutation', 'first_name', 'last_name', 'business_state')));
+}
+
+function test_my_account_profile_columns_widget_post_writes_its_controls()
+{
+	pg_assert_same(
+		array('first_name', 'business_phone', 'timezone'),
+		pg_my_account_profile_columns(array('first_name', 'business_phone', 'timezone', 'tax_number'), array('first_name', 'last_name')));
+	pg_assert_same(array(), pg_my_account_profile_columns(array(), array('first_name')));
+}
+
+// The processor writes the contact columns and the time zone from that list.
+function test_my_account_profile_writes_the_listed_columns()
+{
+	$source = my_account_profile_hunt_test_source('my_account_profile.php');
+
+	pg_assert_contains('pg_my_account_profile_columns($pg_controls, array_keys($_POST))', $source, 'the list is built from the post');
+	pg_assert_contains("in_array('timezone', \$pg_columns, true)", $source, 'the time zone only when listed');
+}

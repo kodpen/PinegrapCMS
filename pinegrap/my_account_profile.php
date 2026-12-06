@@ -117,14 +117,12 @@ if (!$_POST) {
             $sql_profile_tax_insert .= ', ' . $pg_column . ' = ?';
         }
 
-        // The columns this post writes: every one for the legacy screen, and
-        // for a widget only the controls it drew.
+        // The columns this post writes: the fields the default screen or a
+        // custom layout sent, and for a widget only the controls it drew.
+        $pg_columns = pg_my_account_profile_columns($pg_controls, array_keys($_POST));
         $sql_profile_set = '';
-        foreach (array('salutation', 'first_name', 'last_name', 'suffix', 'company', 'title',
-            'business_address_1', 'business_address_2', 'business_city', 'business_state',
-            'business_zip_code', 'business_phone', 'business_fax', 'business_country',
-            'home_phone', 'mobile_phone') as $pg_column) {
-            if (pg_sw_posted_control($pg_controls, $pg_column)) {
+        foreach ($pg_columns as $pg_column) {
+            if ($pg_column !== 'timezone') {
                 $sql_profile_set .= $pg_column . " = '" . escape($liveform->get_field_value($pg_column)) . "',\n";
             }
         }
@@ -191,7 +189,7 @@ if (!$_POST) {
         $sql_timezone = "";
 
         // If this PHP version supports user timezones, then save timezone in database.
-        if ((version_compare(PHP_VERSION, '5.2.0', '>=') == true) && pg_sw_posted_control($pg_controls, 'timezone')) {
+        if ((version_compare(PHP_VERSION, '5.2.0', '>=') == true) && in_array('timezone', $pg_columns, true)) {
             $sql_timezone = ", timezone = '" . escape($liveform->get_field_value('timezone')) . "'";
         }
 
