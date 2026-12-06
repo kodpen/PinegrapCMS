@@ -9,7 +9,7 @@ module: shipment_lookup
 - Pure parts in `includes/fn/shipment_lookup.php`, tested in `tests/shipment_lookup_test.php`.
 
 ## How is the order matched?
-- `pg_shipment_lookup_order_number()`: spaces and a leading `#` dropped, digits only, at most 20 (BIGINT), leading zeros dropped; anything else is ''. `pg_shipment_lookup_email()`: trimmed, lower-cased, needs a name and a domain, at most 100 characters.
+- `pg_shipment_lookup_order_number()`: spaces, invisible format marks (`\p{Cf}`: zero-width space, direction and byte-order marks, since #13861) and a leading `#` dropped, digits only, at most 20 (BIGINT), leading zeros dropped; anything else is ''. `pg_shipment_lookup_email()`: trimmed, lower-cased, needs a name and a domain, at most 100 characters.
 - `pg_shipment_lookup()` reads up to 20 placed orders (`status != 'incomplete'`) with that number and takes the one whose `billing_email_address` matches (`pg_shipment_lookup_matches()`, `hash_equals` on both normalised). A marketplace import may repeat a number, hence several rows.
 - A wrong number and a wrong address give the same sentence ("No order was found with this order number and e-mail address."), so the page says nothing about which orders exist. A matched order without parcels says so ("No parcel has been shipped…"): both fields were right then.
 
