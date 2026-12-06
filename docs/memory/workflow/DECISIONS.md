@@ -1395,6 +1395,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/event-tickets.md: Event tickets, start here: QR ticket per place, door check-in, places back on cancel, waiting list; which file holds what, T1 to T15 with PRs, decisions, left out
 - commerce/gift-card-line-credit-cap.md: Store credit and plain gift cards together pay at most the part of a checkout total that is not gift card lines (pg_gift_card_applied_discount), #10258, #10267
 - commerce/gift-card-part-owed.md: How an order's gift card part is counted (architect 2026-11-17, #10259, #10260): the cards gave SUM(applied_gift_cards.amount); a return gave back order_refunds rows of type return_gift_card
+- commerce/guest-shipment-lookup-limits.md: Guest parcel lookup limits: 10 lookups/hour per visitor address (shiplookup) and 10 failed lookups/day per e-mail (shipmail, #13862) in waf_rate, 429 + Retry-After, logging, exemptions
 - commerce/kvkk-notice-switch.md: The KVKK notice's own switch (Show the KVKK notice, config_text ecommerce_kvkk_enabled, step 11.0.271): checkout and sign-up follow it, apart from Legal documents
 - commerce/market-currency-change.md: A market's currency change refused while products carry a fixed price in it (PR #12396, bug #12365): the check, the drawer's error, the two ways out, nothing converted or dropped
 - commerce/market-currency-whole-units.md: A market cart in a currency without decimals (JPY, KRW, ...) rounds every amount of the order total to whole units; storage stays in hundredths
