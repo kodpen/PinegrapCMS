@@ -128,3 +128,19 @@ function test_seo_link_router_parity_archived_or_binned_page_is_broken()
 	unset($maps['gone_pages'], $maps['short_link_patterns']);
 	pg_assert_same(array('type' => 'page', 'id' => 5, 'class' => 'page'), pg_link_seo_verdict(pg_link_resolve_item('old', $maps), 'old', $maps), 'no gone pages known');
 }
+
+// A file in the Recycle Bin is served to nobody but a signed-in editor
+// (get_file.php reads the bin as a private folder): a link to it leads
+// nowhere for a visitor, as a link to a deleted file does.
+function test_seo_link_router_parity_binned_file_is_broken()
+{
+	$maps = seo_link_router_parity_maps();
+	$maps['files'] = array('logo.png' => 10, 'old.pdf' => 11);
+	$maps['gone_files'] = array(11 => true);
+
+	$binned = pg_link_seo_verdict(pg_link_resolve_item('OLD.pdf', $maps), 'OLD.pdf', $maps);
+	pg_assert_same(array('unknown', 0, 'gone'), array($binned['type'], $binned['id'], $binned['class']), 'a binned file');
+
+	$live = pg_link_seo_verdict(pg_link_resolve_item('logo.png', $maps), 'logo.png', $maps);
+	pg_assert_same(array('file', 10), array($live['type'], $live['id']), 'a file in a folder');
+}

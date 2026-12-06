@@ -398,7 +398,9 @@ function pg_link_resolve_item($item_name, $maps, $form_names = array())
 /**
  * What a visitor meets beyond the name lookup, for the SEO pass, from two
  * keys only pg_seo_link_maps() fills: a page in gone_pages (an archived
- * folder or the Recycle Bin, get_page.php answers 410) leads nowhere, and a
+ * folder or the Recycle Bin, get_page.php answers 410) or a file in
+ * gone_files (the Recycle Bin, get_file.php asks a visitor to sign in) leads
+ * nowhere, and a
  * name nothing answers is redirected when one of short_link_patterns matches
  * it, as pg_short_link_not_found() does at the 404: the name as it came and
  * in a short link's stored form, without letter case. The pattern rule of
@@ -408,12 +410,15 @@ function pg_link_resolve_item($item_name, $maps, $form_names = array())
  * @param array  $result pg_link_resolve_item() of the item
  * @param string $item   the item name without its language directory
  * @param array  $maps   see pg_link_resolve_item(), with gone_pages (page id
- *                       => true) and short_link_patterns (names)
+ *                       => true), gone_files (file id => true) and
+ *                       short_link_patterns (names)
  * @return array type, id, class
  */
 function pg_link_seo_verdict($result, $item, $maps)
 {
-    if (($result['type'] === 'page') && isset($maps['gone_pages'][(int) $result['id']])) {
+    if ((($result['type'] === 'page') && isset($maps['gone_pages'][(int) $result['id']]))
+        || (($result['type'] === 'file') && isset($maps['gone_files'][(int) $result['id']]))
+    ) {
         return array('type' => 'unknown', 'id' => 0, 'class' => 'gone');
     }
 
@@ -638,8 +643,19 @@ function pg_seo_link_maps()
         'product_groups' => array(),
         'home_page_id' => 0,
         'gone_pages' => array(),
+        'gone_files' => array(),
         'short_link_patterns' => array(),
     );
+
+    // Whether a folder is in the Recycle Bin, asked once per folder.
+    $binned_folders = array();
+    $binned = function ($folder_id) use (&$binned_folders) {
+        if (!isset($binned_folders[$folder_id])) {
+            $binned_folders[$folder_id] = function_exists('pg_folder_binned') && pg_folder_binned($folder_id);
+        }
+
+        return $binned_folders[$folder_id];
+    };
 
     foreach (db_items(
         "SELECT page.page_id, page.page_name, page.page_type, page.layout_type, page.page_home, page.page_folder, folder.folder_archived
@@ -660,14 +676,18 @@ function pg_seo_link_maps()
         // Archived or in the Recycle Bin: get_page.php answers 410 to a
         // visitor (pg_link_seo_verdict()).
         if ((((string) $row['folder_archived']) === '1')
-            || (function_exists('pg_folder_binned') && pg_folder_binned((int) $row['page_folder']))
+            || $binned((int) $row['page_folder'])
         ) {
             $maps['gone_pages'][(int) $row['page_id']] = true;
         }
     }
 
-    foreach (db_items("SELECT id, name FROM files") as $row) {
+    foreach (db_items("SELECT id, name, folder FROM files") as $row) {
         $maps['files'][(string) $row['name']] = (int) $row['id'];
+
+        if ($binned((int) $row['folder'])) {
+            $maps['gone_files'][(int) $row['id']] = true;
+        }
     }
 
     // Only the links the router answers by name (pg_link_short_link_answers()).
