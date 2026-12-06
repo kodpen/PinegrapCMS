@@ -875,6 +875,9 @@ if (!$_POST) {
             if (!empty($def['seo_stale_page'])) {
                 $sql_select .= ', ' . $def['seo_stale_page'];
             }
+            if (!empty($def['record_key'])) {
+                $sql_select .= ', ' . $def['record_key'];
+            }
 
             $items = find_replace_rows($def, $sql_select, $find, $case_sensitive, $use_regex);
             if ($items === false) {
@@ -939,6 +942,21 @@ if (!$_POST) {
             }
         }
 
+        // A changed submission is saved as its edit screen saves it: the
+        // state of a collection item is taken before the first write and
+        // recorded as a revision after the last, so its History can bring
+        // back what the replace changed.
+        $submission_rows = [];
+        foreach ($updates as $update) {
+            if ($update[0]['table'] === 'form_data') {
+                $submission_rows[] = $update[1];
+            }
+        }
+        $submission_before = [];
+        foreach (pg_find_replace_record_ids($submission_rows, 'form_id') as $submission_id) {
+            $submission_before[$submission_id] = pg_record_revision_before($submission_id);
+        }
+
         foreach ($updates as $update) {
             list($def, $item) = $update;
 
@@ -987,6 +1005,12 @@ if (!$_POST) {
                 db_q("UPDATE page SET seo_analysis_current = '0' WHERE page_id = ?", array((int) $item[$def['seo_stale_page']]));
             }
             $number_of_items++;
+        }
+
+        foreach ($submission_before as $submission_id => $before) {
+            db_q("UPDATE forms SET last_modified_user_id = ?, last_modified_timestamp = UNIX_TIMESTAMP() WHERE id = ?",
+                array((int) $user['id'], (int) $submission_id));
+            pg_record_revision_after($submission_id, $before, 'edit', (int) $user['id']);
         }
 
         if ($too_long) {

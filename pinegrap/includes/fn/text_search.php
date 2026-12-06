@@ -294,3 +294,26 @@ function pg_find_replace_merge_records(array $records)
 
     return $merged;
 }
+
+/**
+ * The record ids (a submitted form's forms.id) of the rows a replace
+ * changes, each once in first-seen order: a submission stores one row per
+ * field, and its revision and Last Modified are written once.
+ *
+ * @param array  $rows rows read by the replace
+ * @param string $key  the column naming the record (a definition's record_key)
+ * @return int[]
+ */
+function pg_find_replace_record_ids(array $rows, $key)
+{
+    $ids = array();
+
+    foreach ($rows as $row) {
+        $id = isset($row[$key]) ? (int) $row[$key] : 0;
+        if (($id > 0) && !in_array($id, $ids, true)) {
+            $ids[] = $id;
+        }
+    }
+
+    return $ids;
+}

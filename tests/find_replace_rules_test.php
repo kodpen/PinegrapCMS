@@ -143,3 +143,31 @@ function test_find_replace_rules_page_styles_leave_out_designs()
 	pg_assert_contains("'base_where'", $def, 'Page Styles has a fixed condition');
 	pg_assert_contains("<> 'visual_designer'", $def, 'a visual design is not searched or replaced');
 }
+
+function test_find_replace_rules_record_ids_once_each()
+{
+	$rows = array(
+		array('id' => 1, 'form_id' => '7'),
+		array('id' => 2, 'form_id' => 9),
+		array('id' => 3, 'form_id' => '7'),
+		array('id' => 4, 'form_id' => '0'),
+		array('id' => 5),
+	);
+
+	pg_assert_same(array(7, 9), pg_find_replace_record_ids($rows, 'form_id'), 'each submission once, in first-seen order; no id is none');
+	pg_assert_same(array(), pg_find_replace_record_ids(array(), 'form_id'), 'no rows');
+}
+
+// A changed submission is saved as an edit is: its Last Modified, and a
+// revision of a collection item taken before the first write.
+function test_find_replace_rules_submission_revision_and_last_modified()
+{
+	$source = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/find_and_replace.php');
+	$before = strpos($source, 'pg_record_revision_before(');
+	$write = strpos($source, 'list($def, $item) = $update;');
+	$after = strpos($source, "pg_record_revision_after(");
+
+	pg_assert_true(($before !== false) && ($write !== false) && ($after !== false), 'before, writes, after');
+	pg_assert_true(($before < $write) && ($write < $after), 'the state is taken before the first write and recorded after the last');
+	pg_assert_contains('last_modified_timestamp = UNIX_TIMESTAMP()', $source, 'the submission shows it was modified');
+}
