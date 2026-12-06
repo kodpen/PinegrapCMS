@@ -5,7 +5,7 @@ description: How a member gets a submitted form's rights by e-mail address (subm
 
 ## When does an e-mail address give a member a submission's rights?
 - When the member's stored address equals the submission's connect-to-contact e-mail field (`form_fields.contact_field = 'email_address'`), letter case aside, or a `watchers` row for that item carries the member's address.
-- Checked in `add_or_remove_watcher.php`, `get_form_item_view.php`, the three comment-attachment paths of `get_file.php`, and `add_comment.php` (posting a comment to a record whose page has submitter security).
+- Checked in `add_or_remove_watcher.php`, the form item view and its edit post (`pg_submitted_form_item_view_sees_record()`, `includes/forms/submitted_form_form.php`), the three comment-attachment paths of `get_file.php`, and `add_comment.php` (posting a comment to a record whose page has submitter security).
 
 ## Why must a blank address never match?
 - A submission without an e-mail field has no `form_data` row (null), and a watcher added by user id has `email_address = ''`. The old `mb_strtolower(USER_EMAIL_ADDRESS) == mb_strtolower($submitter)` turned null into '' and let a member with no stored address view any such submission and its attachments; `email_address = ''` matched every user-id watcher row likewise (and `mb_strtolower(null)` is deprecated on PHP 8.1).

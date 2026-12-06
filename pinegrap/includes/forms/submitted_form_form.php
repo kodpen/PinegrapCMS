@@ -874,7 +874,8 @@ function pg_submitted_form_item_view_sees_record($page_id, $submitter_security, 
                 AND (form_fields.contact_field = 'email_address')",
             array((string) ($record['id'] ?? '')));
         $row = $result ? mysqli_fetch_assoc($result) : null;
-        $facts['email_matches'] = pg_email_address_matches(USER_EMAIL_ADDRESS, is_array($row) ? $row['data'] : '');
+        $submitter_email_address = is_array($row) ? $row['data'] : '';
+        $facts['email_matches'] = pg_email_address_matches(USER_EMAIL_ADDRESS, $submitter_email_address);
     }
 
     if (!$facts['form_edit_access'] && !$facts['email_matches']) {
