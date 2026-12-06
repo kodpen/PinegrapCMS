@@ -3353,13 +3353,15 @@ function waf_rate_sweep()
  * limit (pg_cf_throttle_subjects()); 'eaf' is E-mail a Friend's daily limit
  * per visitor address (email_a_friend.php); 'epo' and 'epn' are the daily
  * limits of the e-mail preferences page's address confirmation mail, per old
- * and per new address (pg_eap_mail_allowed()).
+ * and per new address (pg_eap_mail_allowed()); 'shipmail' is the guest
+ * parcel lookup's daily failed-lookup count per e-mail address
+ * (pg_shipment_lookup_email_failed()).
  *
  * @return array scope => seconds
  */
 function waf_rate_long_scopes()
 {
-    return array('cfr' => 86400, 'eaf' => 86400, 'epo' => 86400, 'epn' => 86400);
+    return array('cfr' => 86400, 'eaf' => 86400, 'epo' => 86400, 'epn' => 86400, 'shipmail' => 86400);
 }
 
 /**

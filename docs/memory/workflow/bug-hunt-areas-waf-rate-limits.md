@@ -12,7 +12,7 @@ description: The bug hunt in the WAF and rate limits (2026-12-01, PR #12691): th
 - Opening a Workspace guest link was counted on the raw address: each IPv6 address of one sender had ten tries a minute, and a private address shared behind an unlisted proxy held every guest to one allowance. It now asks `waf_ip_is_counted()` and counts `waf_ip_subject()` (`waf/waf-counter-subjects-and-endpoints.md`). Test: `tests/rate_subject_call_sites_test.php`.
 
 ## What was read and found clean?
-- Every other `waf_rate_*` caller counts the subject; windows over an hour are only `cfr`, `eaf`, `epo` and `epn` (the e-mail preferences page's address confirmation mail), all in `waf_rate_long_scopes()`.
+- Every other `waf_rate_*` caller counts the subject; windows over an hour are only `cfr`, `eaf`, `epo`, `epn` (the e-mail preferences page's address confirmation mail) and `shipmail` (guest parcel lookup failures per e-mail, `commerce/guest-shipment-lookup-limits.md`), all in `waf_rate_long_scopes()`.
 - CIDR and wildcard matching, prefix validation, the X-Forwarded-For walk, the vendor header per proxy, the shield's copy of both, the own-address and country save guards, Release and Allow clearing offences, the atomic ban statement, the beacon and queue buckets, the API and device per-minute limits, the pairing failure count.
 
 ## What was seen and left?
