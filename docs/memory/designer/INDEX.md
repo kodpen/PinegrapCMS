@@ -335,8 +335,10 @@
 - design-template-podcast-pages.md: Podcast Network 2.0.0: home, sponsorship, listening and hosts pages on the Podcast blocks and Stats, Steps, Team blocks; builders, limits, phone and dark fixes, test
 - design-template-podcast-subscription-ratings.md: Podcast Network 2.1.0 (TR41): the Friend tier renewed monthly as a subscription on the support page, My Subscriptions in My Account, the footer link, star ratings on episode comments, its features
 - design-template-podcast.md: Podcast Network template (pinegrap-podcast): podcasts and episodes as collections, bound player, sponsorship and pitch requests, supporters' membership folder, ppd- look, tests.
+- design-template-portfolio-theme.md: Portfolio template 1.0.4 (portfolio-1): what was fixed so its pages follow the palette and the look, what keeps a fixed colour and why, what was opened on a sandbox, the test
 - design-template-portfolio.md: Web Designer Portfolio template (pinegrap-portfolio): case studies as a collection, services with three packages, a project brief followed from the account, pdp- look, tests.
 - design-template-realestate-booking-map.md: Real Estate template 1.1.0 (TR5, #13413): a viewing booked at a free time on book_online beside the request, the Map of places over the Office Places list, features, sample viewings
+- design-template-realestate-theme.md: Real Estate template 1.1.1 (realestate-1): what was fixed so its pages follow the palette and the look, what keeps a fixed colour and why, what was opened on a sandbox, the tests
 - design-template-realestate.md: Real Estate Agency template (pinegrap-realestate): listings as a collection, neighbourhoods, agents, viewing and valuation requests followed from the account, pre- look, tests.
 - design-template-record-schema.md: What the built-in design templates preset for record pages: Item page (ItemPage) on every non-article collection form, sample photos ending in .jpg so sample records carry a picture (TP1)
 - design-template-recruitment-pages.md: Recruitment Agency 2.0.0 (recruitment-2): home, jobs and employers drawn on the Recruitment blocks, the job lists' cards, the salary guide data, motion, initials badges, sandbox check
@@ -479,6 +481,8 @@
 - designer-blocks-planetarium.md: The Planetarium block family (planetarium- prefix, its own palette group): the four blocks, what each draws, the blocks reused instead, its pg-sky-* rules, motion and test
 - designer-blocks-podcast.md: The Podcast block family (podcast- prefix): episode hero with chapters, sponsor placements drawn on an episode and a season, transcript with timed turns; blocks placed instead; tests
 - designer-blocks-popup.md: The Pop-ups blocks (popup- prefix, group Pop-ups): offer code with Copy, newsletter, announcement bar, cart waiting; the data-pg-popup-* marks the site's dialog script reads; rules, tests
+- designer-blocks-portfolio.md: The Portfolio block family (portfolio- prefix, own palette group): studio hero with browser, phone and next-opening card, case study; general blocks placed instead; rules, test
+- designer-blocks-realestate.md: Real Estate block family (realestate-, own group): search hero with the newest listing, key facts with the energy scale, neighbourhood guide; blocks placed instead; test
 - designer-blocks-recruitment.md: The Recruitment block family (recruitment- prefix): job search hero, job board with contract filters, salary guide with ten-step bars; general blocks placed instead; rules, test
 - designer-blocks-restaurant.md: The Restaurant block family (restaurant- prefix): evening hero with a slip and a plate, tasting menu card with wines, chef's counter drawing; blocks placed instead; tests
 - designer-blocks-salon.md: The Salon block family (salon- prefix): in today hero, treatment timeline, aftercare and rebooking; general blocks placed instead; rules, test
@@ -1192,6 +1196,7 @@
 - widget-default-parts-comments.md: The comment stars default part (W16, #1908): what replaced __comment_stars_html, its conditions and tokens, the flex rule, the e-mail characters, starters, canvas
 - widget-default-parts-cross-sell.md: The catalog detail view's cross-sell default part (W16, #1973): the product.related cards that replaced __cross_sell_html, __has_related, where it is added, the variant script's server redraw
 - widget-default-parts-filter-chips.md: The catalog listing's filter chip parts (W16, #2218): the catalog.active_filters list, the six placements replaced, the clear button, the pushed chip row by pg_sw_placed()
+- widget-default-parts-order-forms-labels.md: The order view's form parts: which control a label and a help line name (pg_sw_form_label_for()), and the send_to field with its carets written as entities (#14094)
 - widget-default-parts-order-forms.md: The order view's cancel form, return request form and each return's moves as parts with controls (W16): bindings the system wires, lists, restored controls [decision: here]
 - widget-default-parts-order-items.md: The order view's item form and gift card parts (W16, #1863): the three item lists, their keys and tokens, the loop tail, the boxes' flags, raw tokens, what the cart keeps
 - widget-default-parts-order.md: The order view's default parts (W16): timeline, status badge, the returns and legal documents cards added after it, their flags and tokens, e-mail look

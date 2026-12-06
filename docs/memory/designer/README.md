@@ -38,11 +38,11 @@ Visual designer, system widgets, data binding, designer forms, member widgets, c
 - `component-overrides-*`: 7 files; start at `component-overrides-overview.md`.
 - `content-proposals-*`: 10 files; start at `content-proposals.md`.
 - `custom-form-*`: 35 files; start at `custom-form-overview.md`.
-- `design-template-*`: 188 files; start at `design-template-overview.md`.
+- `design-template-*`: 190 files; start at `design-template-overview.md`.
 - `design-theme-*`: 7 files.
 - `design-variables-*`: 9 files; start at `design-variables-overview.md`.
 - `designer-activity-*`: 8 files; start at `designer-activity.md`.
-- `designer-blocks-*`: 67 files; start at `designer-blocks-overview.md`.
+- `designer-blocks-*`: 69 files; start at `designer-blocks-overview.md`.
 - `designer-canvas-*`: 27 files; start at `designer-canvas-overview.md`.
 - `designer-cleanup-*`: 6 files; start at `designer-cleanup.md`.
 - `designer-code-*`: 6 files.
@@ -71,7 +71,7 @@ Visual designer, system widgets, data binding, designer forms, member widgets, c
 - `record-write-*`: 8 files.
 - `release-bundle-*`: 9 files; start at `release-bundle.md`.
 - `system-widget-*`: 9 files.
-- `widget-default-*`: 13 files; start at `widget-default-overview.md`.
+- `widget-default-*`: 14 files; start at `widget-default-overview.md`.
 - `widget-lists-*`: 11 files; start at `widget-lists.md`.
 
 ## Files
