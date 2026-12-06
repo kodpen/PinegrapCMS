@@ -10,7 +10,7 @@ module: form_reply
 
 ## What does it show?
 - On when the form waits (`pg_form_awaits_reply()`, `custom-form-awaits-reply.md`): before a choice, the rule's answer, on with a text area field.
-- Not drawn on a content form (the blog form, a collection) nor before the 11.0.312 column (`pg_cf_awaits_reply_ready()`). The designer draws it only while the page's form settings carry `awaits_reply`; a server whose `pg_cf_load_page_form_settings()` does not send it shows no switch.
+- Not drawn on a content form (the blog form, a collection) nor before the 11.0.312 column (`pg_cf_awaits_reply_ready()`). The designer draws it only while `pg_cf_load_page_form_settings()` sends `awaits_reply` not null (null before the column); it sends `content_form` 1 for the blog form and `collection` for a collection.
 
 ## What does a save store?
 - Panel: `pg_page_form_awaits_reply_value()` through the pure `pg_form_awaits_reply_choice($stored, $on, $has_text_area)`: a form not chosen (2) saved with the switch where its fields put it stays 2 and keeps following its fields; any other state is a choice, 1 or 0. Written only when the hidden `custom_form_awaits_reply_shown` came with the post, so a content form keeps what it holds.

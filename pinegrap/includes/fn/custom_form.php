@@ -898,6 +898,11 @@ function pg_cf_load_page_form_settings($page_id)
         'pretty_urls' => 0, 'double_opt_in' => 0, 'collection' => 0,
         'schema_type' => 'BlogPosting', 'schema_author' => 'contact', 'share_image_field' => '',
         'payment' => pg_form_fee_settings_decode(null),
+        // "Waits for a reply" (includes/fn/form_reply.php): the designer
+        // draws its switch only while this is not null, so before the
+        // 11.0.312 column it is null and nothing is written from there.
+        'awaits_reply' => pg_cf_awaits_reply_ready() ? 2 : null,
+        'content_form' => 0,
     );
     if ($page_id <= 0 || !pg_cf_page_form_ready()) return $defaults;
     // The 11.0.27 column is read once it is there.
@@ -914,9 +919,13 @@ function pg_cf_load_page_form_settings($page_id)
                 . (pg_record_schema_type_setting_ready() ? ', schema_type' : '')
                 . (pg_blogposting_author_setting_ready() ? ', schema_author' : '')
                 . (pg_record_share_image_setting_ready() ? ', share_image_field_id' : '')
-                . (pg_form_payment_ready() ? ', payment' : '') . "
+                . (pg_form_payment_ready() ? ', payment' : '')
+                . ($defaults['awaits_reply'] !== null ? ', awaits_reply' : '') . "
          FROM custom_form_pages WHERE page_id = '$page_id' LIMIT 1");
     if (!is_array($row)) return $defaults;
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_reply.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/blog_form.php');
 
     return array(
         'exists'               => true,
@@ -973,6 +982,12 @@ function pg_cf_load_page_form_settings($page_id)
                                       : '',
         // The fee (includes/fn/form_payments.php); product_id 0 is none.
         'payment'              => pg_form_fee_settings_decode($row['payment'] ?? null),
+        // 1 waits, 0 does not, 2 not chosen (its fields decide); null before
+        // the column, which hides the designer's switch.
+        'awaits_reply'         => ($defaults['awaits_reply'] !== null) ? pg_form_awaits_reply_stored($row['awaits_reply'] ?? null) : null,
+        // The blog form waits for no reply and is not offered the switch; a
+        // collection is told by 'collection' above.
+        'content_form'         => ($page_id === (int)pg_blog_form_page_id()) ? 1 : 0,
     );
 }
 
