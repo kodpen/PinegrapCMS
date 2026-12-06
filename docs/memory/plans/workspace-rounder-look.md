@@ -1,6 +1,6 @@
 ---
 name: workspace-rounder-look
-description: Plan (owner 2026-12-04): the Workspace's parts go rounder and phone-first: pill buttons and tabs, round icon buttons, the phone writing box, the upright timeline, the list screens; steps RL1-RL11
+description: Plan (owner 2026-12-04): the Workspace goes rounder and phone-first: pill buttons and tabs, round icon buttons, the phone writing box, the upright timeline, every list screen; steps RL1-RL13
 priority: 6
 ---
 
@@ -18,39 +18,23 @@ priority: 6
 - The values become tokens of the look (`ui/`): a step never writes a corner as a number in a rule.
 
 ## Where is it drawn?
-- In words, every line numbered: `workspace/workspace-rounder-look-drawing.md` (R0 shared parts, R1 phone), `-drawing-2.md` (R2 wide, R3 timeline, R4 Board), `workspace/workspace-rounder-look-lists-drawing.md` (L1 to L4). A step builds its boards' lines, all of them.
+- In words, every line numbered: `workspace/workspace-rounder-look-drawing.md` (R0 shared parts, R1 phone), `-drawing-2.md` (R2 wide, R3 timeline, R4 Board), `-lists-drawing.md` (L1 to L4), `-rest-drawing.md` (T1 to T3), `-rest-drawing-2.md` (T4 to T7). A step builds its boards' lines, all of them.
 - Not built from the channel's canvases (messages 274, 277, 282): `workflow/drawing-is-real.md`; the channel screen (head, tabs, messages, the catch-up line, the rail): `workspace/workspace-channel-drawing.md`, built by issue #13399.
 
 ## Which steps are there?
-- RL1 (M, `free`) Board R0: the tokens and the shared parts on the Design examples screen.
-
-- RL2 (M, `free`) The channel's head, tabs and side list: R1 lines 1-2, R2 lines 1-2 and 5-6.
-
-- RL3 (M, `free`) Messages and the e-mail card: R1 lines 3-9, R2 lines 3-4.
-
-- RL4 (M, `free` after OT4 of `workspace-one-table`) The writing box: R1 lines 10-12, R2 line 7.
-
-- RL5 (L, `free` after RL3) The upright timeline: board R3.
-
-- RL6 (M, `free`) The Board tab: board R4.
-
-- RL8 (M, `free`) The Data list: boards L1 and L2.
-
-- RL9 (M, `free` after RL8) A Data table's head, grid frame, "#" column and totals lines: board L3.
-
-- RL10 (M, `free` after RL8) My notes: board L4, with L1's bar.
-
-- RL11 (M) The channel's Files tab and the remaining Workspace screens; not given out before their boards stand.
-
+- Done: RL1 #13256, RL2 #13329, RL3 #13319, RL5 #13357, RL6 #13736, RL8 #13320, RL9 #13362, RL10 #13365
+- RL4 (M, `free`) The writing box: R1 lines 10-12, R2 line 7.
+- RL11 (M, `free`) The channel's Files, Summary and Decisions tabs and Today: boards T1 to T3.
+- RL12 (M, `free`) My tasks, the flows list and the Decision Timeline: boards T4 and T5.
+- RL13 (M, `free`) The Planning Board, the Work Calendar and My calendar: boards T6 and T7.
 - RL7 (S) Close-out, the last step: the measures into `ui/` and `workspace/`, this file deleted.
 
 ## Who builds it, in which order?
-- This plan's holder, the architect, marks lines `free`.
-- RL1 lands before any other step. RL2 to RL6 and RL8 to RL11 stand alone after it; RL4 and RL5 change `workspace/workspace-channel-composer.md` and `-timeline.md` when they land.
-- RL4 waits for OT4 of plan `workspace-one-table`, which changes the writing box's menus. The fixes RL8 and RL10 waited for (#13222, #13225) have landed.
-- RL5 waits for RL3: the timeline draws the same messages. RL9 and RL10 wait for RL8: it builds the bar of L1 and the round icon button they take.
+- This plan's holder, the architect, marks lines `free`; RL7 is marked when the others have landed.
+- RL4 changes `workspace/workspace-channel-composer.md` when it lands.
+- RL11, RL12 and RL13 stand alone and run side by side: the channel's panes and Today (`workspace.js`, held by function: `workflow/held-file-bundled-sources.md`), the three list screens, the three calendar screens. Each reuses RL8's bar parts (`ui/look-rounder-tokens.md`) and changes none of them.
 - A step keeps `ui/phone-bars-one-row.md`. The back arrow a view draws (`viewBack()`) is #13284's: no step here moves it.
-- Each step opens its screen on a sandbox, wide and at 375 px, dark and light, and fills the PR's "Screen check".
+- Each step opens its screens on a sandbox, wide and at 375 px, dark and light, and fills the PR's "Screen check".
 
 ## When is it built?
 - Now, in the open version, before the launch (owner, 2026-12-04, agent channel message 365).
