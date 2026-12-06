@@ -152,7 +152,7 @@ $result = db_q($query, array((string) MEMBERSHIP_CONTACT_GROUP_ID)) or exit(mysq
 if (mysqli_num_rows($result) > 0) {
     // get contacts in membership contact group who's membership is not valid (e.g. membership expired), so they can be removed from group
     $query =
-        "SELECT contacts.id
+        "SELECT contacts_contact_groups_xref.contact_id AS id
         FROM contacts_contact_groups_xref
         LEFT JOIN contacts ON contacts_contact_groups_xref.contact_id = contacts.id
         WHERE

@@ -70,3 +70,14 @@ function test_membership_warning_once_per_address_and_date()
 	pg_assert_true(($skip !== false) && ($key < $skip) && ($skip < $send), 'a key already mailed in this run is not mailed again');
 	pg_assert_true(strpos($source, '$warned[$warned_key] = true;') !== false, 'a mailed key is remembered');
 }
+
+function test_membership_group_removal_reads_the_link_row()
+{
+	$source = _membership_job_source();
+
+	// A link row whose contact is gone has no contacts.id: the row's own
+	// contact_id removes it, instead of an empty id that matched nothing
+	// and was logged as removed on every run.
+	pg_assert_true(strpos($source, 'SELECT contacts_contact_groups_xref.contact_id AS id') !== false, 'the removal reads the link row\'s contact id');
+	pg_assert_false(strpos($source, "\"SELECT contacts.id\n        FROM contacts_contact_groups_xref") !== false, 'not the joined contact\'s id');
+}
