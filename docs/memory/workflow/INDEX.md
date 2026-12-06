@@ -174,6 +174,7 @@
 - bug-hunt-areas-data-list.md: The bug hunt of the Workspace Data list (includes/workspace/wtable_list.php, 2026-12-05): the one fault it fixed and what read clean
 - bug-hunt-areas-database-engine.md: The bug hunt of the Database Engine screen's helpers (table catalog, server facts, OPTIMIZE / CHECK / REPAIR TABLE, findings, InnoDB conversion and marker): what it fixed, opened and read clean
 - bug-hunt-areas-delivery-tower.md: The delivery tower bug hunt (2026-11-26, #11800): rules, passes, desk, scorecard, chooser, API; two faults fixed, the hand-closed rule built, read clean, left [decision: here]
+- bug-hunt-areas-design-leftovers.md: Bug hunt of what a deleted design takes to the Recycle Bin besides its pages (2026-12-06): a pop-up's component, the designs home reading every tree per design; what read clean
 - bug-hunt-areas-design-variables.md: The bug hunt in a design's variables (2026-11-26, PR #11770): the Variables tab, the start questions, "Ask me again", Export and Import; what was read, fixed, seen and left
 - bug-hunt-areas-designer-activity.md: Bug hunt of the designer's History "Activity" tab and its audit lines (2026-11-26, PR #11762): three faults fixed, what was read clean [decision: here]
 - bug-hunt-areas-designer-compare-live.md: Bug hunt of Compare with the live page in the visual designer (2026-12-04, #13148): the change reader, the Look tab's rules and the window; five faults fixed, what read clean, what is left
@@ -343,6 +344,7 @@
 - bug-hunt-areas-oauth-connected-accounts.md: The bug hunt of OAuth and connected accounts (2026-11-24, area 42): the two faults fixed, what was read clean
 - bug-hunt-areas-offer-screens.md: Bug hunt of the offer screens (2026-12-06): All Offers, the offer editor, duplicate; days left across a clock change and the tier ladder on the wrong order discount fixed
 - bug-hunt-areas-office-docx-edit.md: Bug hunt of Word documents edited in place, server side (DA1-DA7, 2026-11-28): what was fixed, what read clean, what was left [decision: here]
+- bug-hunt-areas-office-docx-kind-link.md: Bug hunt of a Word paragraph's kind (heading, list) and links on its text (2026-12-06, PR #14061): what was fixed, what read clean, what was left
 - bug-hunt-areas-office-docx-picture.md: Bug hunt of a picture put into a Word document (2026-12-06): media part, relationship, content type, drawn size, ids (office_docx_picture.php); what was fixed, what read clean, what was left
 - bug-hunt-areas-office-docx-table.md: Bug hunt of Word tables put in, and rows and columns put in or deleted (2026-12-06, office_docx_table.php): what was fixed, what read clean, what was left
 - bug-hunt-areas-ops-alerts-once.md: The bug hunt of staff alerts told once (2026-11-24, #11358): pg_ops_alert() and the bell lines on it; the five faults fixed, what was read clean, what was not there yet [decision: here]
@@ -540,12 +542,14 @@
 - bug-hunt-areas-walk-in-desk-report.md: Bug hunt of the walk-in queue desk at work and the queue's report, 2026-12-06: one fault fixed (Call next at a desk closed meanwhile), what was left and why, what read clean
 - bug-hunt-areas-walk-in-queue.md: Bug hunt of the walk-in queue (WQ1-WQ9, area 6 named by the architect, 2026-11-24): six faults fixed in #11352, one decision question, what was read clean [decision: here]
 - bug-hunt-areas-walk-in-tickets.md: Bug hunt of walk-in queue tickets (taking a number, the notices, the number page), 2026-12-05: three faults fixed in #13705, issue #13709 for a decision, what read clean
+- bug-hunt-areas-watchers.md: Bug hunt of Watchers (add_or_remove_watcher.php, PR #14062): the four faults it fixed and what read clean
 - bug-hunt-areas-webhook-payloads.md: The bug hunt in outgoing webhook bodies (webhook_payloads.php and what announces each event): what was fixed, what was read clean, what is left
 - bug-hunt-areas-webhooks-out.md: The bug hunt in outgoing webhooks and announcements (area 41, PR #11441): what was fixed, what was read clean, what is left
 - bug-hunt-areas-whatsapp-designer.md: The bug hunt in the WhatsApp template designer (area 102, 2026-12-05): what was fixed, what was read clean, what is left
 - bug-hunt-areas-whatsapp.md: The bug hunt in WhatsApp messages (WA1–WA10, architect request 3055, 2026-11-26): what was fixed, what was read clean, what is left [decision: decisions-made-workspace-23.md]
 - bug-hunt-areas-widget-entity-fields.md: Bug hunt of the record values a system widget shows beyond its tokens (includes/fn/widgets_entity_fields.php), 2026-12-06, PR #13887: three faults fixed, what read clean, what was left
 - bug-hunt-areas-widget-finish-pass.md: Bug hunt of the system widget finish pass (includes/fn/widgets_finish.php), 2026-12-06, PR #14037: two edit pencil faults around pg-hide-if-empty fixed; what read clean and what was left
+- bug-hunt-areas-widget-lists-product.md: Bug hunt of the product sources of the lists inside a record (widgets_lists_product.php, 2026-12-06): the attributes order fault it fixed and what read clean
 - bug-hunt-areas-widget-parts.md: Bug hunt of system widget default parts (includes/fn/widgets_parts.php), 2026-12-05, #13612: no fault found; what read clean and what was looked at and left
 - bug-hunt-areas-widgets-starters.md: Bug hunt of the designer widget starters (#13815): the layout gallery's Starters of seven widget kinds, four faults fixed, one bug issue, what read clean
 - bug-hunt-areas-wishlist-2.md: Second wishlist (Favourites) bug hunt, 2026-12-01 (PR #12762): the parts the first left and the Favourites page on a sandbox; what it fixed and read clean
