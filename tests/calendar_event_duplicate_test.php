@@ -54,3 +54,25 @@ function test_calendar_event_duplicate_reads_the_checked_id_only()
 	// and the copy was made from an empty row.
 	pg_assert_true(strpos($after, "\$_GET['id']") === false, 'the raw id is not read again after the check');
 }
+
+function test_calendar_event_duplicate_removes_a_half_done_copy()
+{
+	pg_assert_true(function_exists('pg_calendar_event_copy_failed'), 'a failed copy has its own stop');
+
+	$function = new ReflectionFunction('pg_calendar_event_copy_failed');
+	$body = implode('', array_slice(file($function->getFileName()), $function->getStartLine() - 1, $function->getEndLine() - $function->getStartLine() + 1));
+
+	foreach (array('calendar_events WHERE id', 'calendar_events_calendars_xref', 'calendar_event_exceptions', 'calendar_events_calendar_event_locations_xref') as $table) {
+		pg_assert_contains('DELETE FROM ' . $table, $body, 'the stop removes the copy\'s rows: ' . $table);
+	}
+
+	// After the copy's row is written, every failed query removes what was
+	// written: an event left without its calendars was seen by no manager
+	// and stayed in the administrators' list as a stray copy.
+	$source = calendar_event_duplicate_test_source();
+	$after = substr($source, strpos($source, 'mysqli_insert_id(db::$con)'));
+
+	pg_assert_true(strpos($after, "or output_error('Query failed.')") === false, 'no query after the insert stops without removing the copy');
+	pg_assert_contains('pg_calendar_event_copy_failed($new_calendar_event_id)', $after, 'the copy is removed on a failure');
+	pg_assert_true(strpos($source, 'if ($new_calendar_event_id < 1)') !== false, 'an insert that gave no id stops before anything else is written');
+}
