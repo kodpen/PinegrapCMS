@@ -1,6 +1,6 @@
 ---
 name: bug-hunt-areas-folder-view-widget
-description: Bug hunt of the Folder View system widget (includes/fn/widgets_folder_view.php, PR #PR): what was read, the three faults fixed, what read clean
+description: Bug hunt of the Folder View system widget (includes/fn/widgets_folder_view.php, PR #14154): what was read, the three faults fixed, what read clean
 ---
 
 ## What was read?

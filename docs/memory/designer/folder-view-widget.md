@@ -14,7 +14,7 @@ module: widgets_folder_view
 ## How is the tree drawn?
 - Like the menu widget: the main loop repeats the entries of the page's folder; a list of source `folder_view.children` (key `__folder_item_key`) in a folder's row repeats that folder's entries. A folder row's key is its id, a page's or file's is empty, so a list in their row lists nothing. Outside the main loop the key is the page's folder.
 - `pg_sw_list_folder_view_rows()` builds every level at once (folder id => rows) from what `_pg_fv_read()` reads, with the classic rules: a folder shows only when it has something to show, even when the visitor may not view it (the levels stay); an archived folder shows nothing; pages and files only of a folder the visitor may view.
-- Left out like an archived folder, with everything below it (`pg_fv_offline_folder_ids()`, widget and classic page): the Recycle Bin and its folders (a binned page answers 410 to a non-editor), the Drafts folder (unpublished and scheduled pages) and the Workspace's folder (conversation and note files `get_file.php` refuses to staff). Before #PR staff saw all three in a folder view of the top folder.
+- Left out like an archived folder, with everything below it (`pg_fv_offline_folder_ids()`, widget and classic page): the Recycle Bin and its folders (a binned page answers 410 to a non-editor), the Drafts folder (unpublished and scheduled pages) and the Workspace's folder (conversation and note files `get_file.php` refuses to staff). Before #14154 staff saw all three in a folder view of the top folder.
 - The starter nests three lists under the main loop (four levels); a deeper folder needs another list in the deepest row.
 
 ## Which tokens and flags?
