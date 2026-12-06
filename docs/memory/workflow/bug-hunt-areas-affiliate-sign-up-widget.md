@@ -12,7 +12,7 @@ module: widgets_affiliate_sign_up
 - The prefill looked the contact up by `$_SESSION['sessionusername']` (stale after a rename) and showed the operator's own address in a Preview as a signed-out visitor or in an e-mail body. Now the account of `pg_session_user_id()`, only for a signed-in viewer, the sample account in a Preview (`core/member-account-by-session-id.md`).
 
 ## What became an issue?
-- #14132: a signed-out visitor on a designed page that is not of the classic type sees the whole form; Sign Up sends them to sign in and then to the classic screen, and what they typed is lost. The fix needs a signed-out block in the starter tree (`style_designer.src.js`), outside this file.
+- #14132: a signed-out visitor on a designed page that is not of the classic type saw the whole form and lost it at sign-in. Fixed in its own PR: `designer/affiliate-sign-up-widget.md` (signed-out visitor).
 
 ## What read clean?
 - The page row: written only for the keys the widget has, 0 as "the page's own", a gone page not stored, no write in a background render.

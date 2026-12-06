@@ -44417,6 +44417,14 @@ const StyleDesigner = (function () {
                     row(_sdT('Next page'), _afPage('next_page_id',
                         _sdT('Where the visitor goes once the application is sent; its content is also the e-mail they get.'))) +
                     _swConfirmRow(sid, _cfg, _sdT('Thank you. Your affiliate application has been sent.')) +
+                    row(_sdT('Sign-in page'),
+                        '<select class="form-control form-control-sm" data-sw-id="' + sid + '" data-sw-cfg="login_page_id" data-sw-cfg-kind="page">' +
+                            _swPageOptions(_cfg.login_page_id, _allPagesCache, { none: _sdT('— Automatic —'), types: ['login_form'] }) +
+                        '</select>' +
+                        _afHint(esc(_sdT('Linked for a visitor who is not signed in; after signing in they come back here.') + ' ' + _swLinkHint('affiliate_sign_up_form', '__login_url')))) +
+                    row(_sdT('Signed-out message'),
+                        '<input type="text" class="form-control form-control-sm" data-sw-id="' + sid + '" data-sw-cfg="not_logged_in_message" value="' + esc(_cfg.not_logged_in_message || '') + '" maxlength="255">' +
+                        _afHint(esc(_sdT('When nobody is signed in, elements bound to "{var}" show this message.', _swBindLabel('affiliate_sign_up_form', '__not_logged_in'))))) +
                     row(_sdT('Controls'),
                         _afHint(_sdT('The form reads its controls by name: {var}.', '<code>first_name, last_name, address_1, address_2, city, state, zip_code, country, phone_number, fax_number, email_address, affiliate_name, affiliate_website, affiliate_code, terms_and_conditions, submit</code>')))
                 );
@@ -50113,7 +50121,11 @@ const StyleDesigner = (function () {
             ['__submit_button_label', _sdT('Submit button label (the page\'s setting)')]
         ]},
         { label: _sdT('Links (href)'), tokens: [
-            ['__terms_url',           _sdT('Terms page address (the link drops when there is none)')]
+            ['__terms_url',           _sdT('Terms page address (the link drops when there is none)')],
+            ['__login_url',           _sdT('Sign-in page address (signed out; brings the visitor back to this page)')]
+        ]},
+        { label: _sdT('Signed Out'), tokens: [
+            ['__not_logged_in',       _sdT('Signed-out message')]
         ]}
     ];
 
@@ -54856,6 +54868,8 @@ const StyleDesigner = (function () {
             ['next_wraps',      _sdT('The page shown is the last; the next link goes to the first')]
         ],
         affiliate_sign_up_form: [
+            ['is_signed_in',               _sdT('The visitor is signed in')],
+            ['is_signed_out',              _sdT('The visitor is signed out')],
             ['has_terms',                  _sdT('The page names a terms page')],
             ['no_terms',                   _sdT('The page names no terms page')]
         ],
@@ -79091,7 +79105,9 @@ const StyleDesigner = (function () {
                 // affiliate_sign_up_form.php under the classic page's field
                 // names. The state is a text box and a pick list, both named
                 // state: the page's script shows the one the chosen country
-                // uses. Mirrors _render_system_widget_affiliate_sign_up_form().
+                // uses. A visitor who is not signed in gets the signed-out
+                // part instead of the form. Mirrors
+                // _render_system_widget_affiliate_sign_up_form().
                 var afId = 'f_' + Math.random().toString(36).slice(2, 7);
                 var afText = function (label, suffix, name, o) {
                     o = o || {};
@@ -79102,60 +79118,65 @@ const StyleDesigner = (function () {
                 afCountry.children[1].props._attrs.push({ name: 'required', value: '' });
                 return _swAcctPage(_sdT('Affiliate Sign Up Card'), '10', '8', [
                     createNode('content', { contentType: 'heading', tag: 'h4', text: _sdT('Become an Affiliate'), cssClass: 'card-title mb-3' }),
-                    createNode('semantic', { tag: 'div', cssClass: 'row', customName: _sdT('Name') }, [
-                        afText(_sdT('First Name'), '_first', 'first_name', { required: true, autocomplete: 'given-name', colCss: 'col-sm-6' }),
-                        afText(_sdT('Last Name'), '_last', 'last_name', { required: true, autocomplete: 'family-name', colCss: 'col-sm-6' })
-                    ]),
-                    afText(_sdT('Address 1'), '_addr1', 'address_1', { required: true, autocomplete: 'address-line1' }),
-                    afText(_sdT('Address 2'), '_addr2', 'address_2', { autocomplete: 'address-line2' }),
-                    createNode('semantic', { tag: 'div', cssClass: 'row', customName: _sdT('City') }, [
-                        afText(_sdAddrLabel('city'), '_city', 'city', { required: true, autocomplete: 'address-level2', colCss: 'col-sm-6' }),
-                        afCountry
-                    ]),
-                    createNode('semantic', { tag: 'div', cssClass: 'row', customName: _sdT('State') }, [
-                        createNode('semantic', { tag: 'div', cssClass: 'col-sm-6 mb-3', customName: _sdT('State / Province') }, [
-                            createNode('semantic', { tag: 'label', cssClass: 'form-label', text: _sdAddrLabel('state'), customName: _sdT('Label'),
-                                _attrs: [{ name: 'for', value: afId + '_state' }] }),
-                            createNode('semantic', { tag: 'input', cssClass: 'form-control', id: afId + '_state',
-                                _attrs: [{ name: 'type', value: 'text' }, { name: 'name', value: 'state' },
-                                         { name: 'autocomplete', value: 'address-level1' }, { name: 'maxlength', value: '50' }] }),
-                            createNode('semantic', { tag: 'select', cssClass: 'form-select', id: afId + '_state_list',
-                                _attrs: [{ name: 'name', value: 'state' }, { name: 'hidden', value: '' }] }, [
-                                createNode('semantic', { tag: 'option', text: _sdT('Filled by the server'), customName: _sdT('Option'),
-                                    _attrs: [{ name: 'value', value: '' }] })
+                    // A signed-out visitor signs in before the form is shown.
+                    createNode('semantic', { tag: 'div', cssClass: '', customName: _sdT('Affiliate Form'),
+                        _bindings: { eo_visible_if: 'is_signed_in' } }, [
+                        createNode('semantic', { tag: 'div', cssClass: 'row', customName: _sdT('Name') }, [
+                            afText(_sdT('First Name'), '_first', 'first_name', { required: true, autocomplete: 'given-name', colCss: 'col-sm-6' }),
+                            afText(_sdT('Last Name'), '_last', 'last_name', { required: true, autocomplete: 'family-name', colCss: 'col-sm-6' })
+                        ]),
+                        afText(_sdT('Address 1'), '_addr1', 'address_1', { required: true, autocomplete: 'address-line1' }),
+                        afText(_sdT('Address 2'), '_addr2', 'address_2', { autocomplete: 'address-line2' }),
+                        createNode('semantic', { tag: 'div', cssClass: 'row', customName: _sdT('City') }, [
+                            afText(_sdAddrLabel('city'), '_city', 'city', { required: true, autocomplete: 'address-level2', colCss: 'col-sm-6' }),
+                            afCountry
+                        ]),
+                        createNode('semantic', { tag: 'div', cssClass: 'row', customName: _sdT('State') }, [
+                            createNode('semantic', { tag: 'div', cssClass: 'col-sm-6 mb-3', customName: _sdT('State / Province') }, [
+                                createNode('semantic', { tag: 'label', cssClass: 'form-label', text: _sdAddrLabel('state'), customName: _sdT('Label'),
+                                    _attrs: [{ name: 'for', value: afId + '_state' }] }),
+                                createNode('semantic', { tag: 'input', cssClass: 'form-control', id: afId + '_state',
+                                    _attrs: [{ name: 'type', value: 'text' }, { name: 'name', value: 'state' },
+                                             { name: 'autocomplete', value: 'address-level1' }, { name: 'maxlength', value: '50' }] }),
+                                createNode('semantic', { tag: 'select', cssClass: 'form-select', id: afId + '_state_list',
+                                    _attrs: [{ name: 'name', value: 'state' }, { name: 'hidden', value: '' }] }, [
+                                    createNode('semantic', { tag: 'option', text: _sdT('Filled by the server'), customName: _sdT('Option'),
+                                        _attrs: [{ name: 'value', value: '' }] })
+                                ])
+                            ]),
+                            afText(_sdT('Zip / Postal Code'), '_zip', 'zip_code', { autocomplete: 'postal-code', colCss: 'col-sm-6' })
+                        ]),
+                        createNode('semantic', { tag: 'div', cssClass: 'row', customName: _sdT('Phone') }, [
+                            afText(_sdT('Phone'), '_phone', 'phone_number', { type: 'tel', required: true, autocomplete: 'tel', colCss: 'col-sm-6' }),
+                            afText(_sdT('Fax'), '_fax', 'fax_number', { type: 'tel', colCss: 'col-sm-6' })
+                        ]),
+                        afText(_sdT('Email'), '_email', 'email_address', { type: 'email', required: true, autocomplete: 'email', max: '100' }),
+                        afText(_sdT('Affiliate / Company Name'), '_name', 'affiliate_name', { required: true, autocomplete: 'organization', max: '100' }),
+                        afText(_sdT('Affiliate Website'), '_site', 'affiliate_website', { type: 'url', autocomplete: 'url', max: '255' }),
+                        createNode('semantic', { tag: 'div', cssClass: 'mb-3', customName: _sdT('Affiliate Code') }, [
+                            createNode('semantic', { tag: 'label', cssClass: 'form-label', text: _sdT('Affiliate Code'), customName: _sdT('Label'),
+                                _attrs: [{ name: 'for', value: afId + '_code' }] }),
+                            createNode('semantic', { tag: 'input', cssClass: 'form-control', id: afId + '_code',
+                                _attrs: [{ name: 'type', value: 'text' }, { name: 'name', value: 'affiliate_code' }, { name: 'required', value: '' },
+                                         { name: 'maxlength', value: '50' }, { name: 'aria-describedby', value: afId + '_code_help' }] }),
+                            createNode('semantic', { tag: 'div', cssClass: 'form-text', id: afId + '_code_help', text: _sdT('Create your own Affiliate Code to share with others.'), customName: _sdT('Help') })
+                        ]),
+                        createNode('semantic', { tag: 'div', cssClass: 'form-check mb-4', customName: _sdT('Terms'),
+                            _bindings: { eo_visible_if: 'has_terms' } }, [
+                            createNode('semantic', { tag: 'input', cssClass: 'form-check-input', id: afId + '_terms',
+                                _attrs: [{ name: 'type', value: 'checkbox' }, { name: 'name', value: 'terms_and_conditions' }, { name: 'value', value: '1' }] }),
+                            createNode('semantic', { tag: 'label', cssClass: 'form-check-label', customName: _sdT('Label'),
+                                _attrs: [{ name: 'for', value: afId + '_terms' }] }, [
+                                createNode('content', { contentType: 'span', text: _sdT('I agree to the'), cssClass: 'me-1' }),
+                                createNode('content', { contentType: 'link', text: _sdT('terms and conditions'), href: '#', target: '_blank',
+                                    _bindings: { href: '__terms_url' } })
                             ])
                         ]),
-                        afText(_sdT('Zip / Postal Code'), '_zip', 'zip_code', { autocomplete: 'postal-code', colCss: 'col-sm-6' })
+                        createNode('semantic', { tag: 'button', cssClass: 'btn btn-primary', text: _sdT('Sign Up'), customName: _sdT('Submit Button'),
+                            _bindings: { text: '__submit_button_label' },
+                            _attrs: [{ name: 'type', value: 'submit' }, { name: 'name', value: 'submit' }] })
                     ]),
-                    createNode('semantic', { tag: 'div', cssClass: 'row', customName: _sdT('Phone') }, [
-                        afText(_sdT('Phone'), '_phone', 'phone_number', { type: 'tel', required: true, autocomplete: 'tel', colCss: 'col-sm-6' }),
-                        afText(_sdT('Fax'), '_fax', 'fax_number', { type: 'tel', colCss: 'col-sm-6' })
-                    ]),
-                    afText(_sdT('Email'), '_email', 'email_address', { type: 'email', required: true, autocomplete: 'email', max: '100' }),
-                    afText(_sdT('Affiliate / Company Name'), '_name', 'affiliate_name', { required: true, autocomplete: 'organization', max: '100' }),
-                    afText(_sdT('Affiliate Website'), '_site', 'affiliate_website', { type: 'url', autocomplete: 'url', max: '255' }),
-                    createNode('semantic', { tag: 'div', cssClass: 'mb-3', customName: _sdT('Affiliate Code') }, [
-                        createNode('semantic', { tag: 'label', cssClass: 'form-label', text: _sdT('Affiliate Code'), customName: _sdT('Label'),
-                            _attrs: [{ name: 'for', value: afId + '_code' }] }),
-                        createNode('semantic', { tag: 'input', cssClass: 'form-control', id: afId + '_code',
-                            _attrs: [{ name: 'type', value: 'text' }, { name: 'name', value: 'affiliate_code' }, { name: 'required', value: '' },
-                                     { name: 'maxlength', value: '50' }, { name: 'aria-describedby', value: afId + '_code_help' }] }),
-                        createNode('semantic', { tag: 'div', cssClass: 'form-text', id: afId + '_code_help', text: _sdT('Create your own Affiliate Code to share with others.'), customName: _sdT('Help') })
-                    ]),
-                    createNode('semantic', { tag: 'div', cssClass: 'form-check mb-4', customName: _sdT('Terms'),
-                        _bindings: { eo_visible_if: 'has_terms' } }, [
-                        createNode('semantic', { tag: 'input', cssClass: 'form-check-input', id: afId + '_terms',
-                            _attrs: [{ name: 'type', value: 'checkbox' }, { name: 'name', value: 'terms_and_conditions' }, { name: 'value', value: '1' }] }),
-                        createNode('semantic', { tag: 'label', cssClass: 'form-check-label', customName: _sdT('Label'),
-                            _attrs: [{ name: 'for', value: afId + '_terms' }] }, [
-                            createNode('content', { contentType: 'span', text: _sdT('I agree to the'), cssClass: 'me-1' }),
-                            createNode('content', { contentType: 'link', text: _sdT('terms and conditions'), href: '#', target: '_blank',
-                                _bindings: { href: '__terms_url' } })
-                        ])
-                    ]),
-                    createNode('semantic', { tag: 'button', cssClass: 'btn btn-primary', text: _sdT('Sign Up'), customName: _sdT('Submit Button'),
-                        _bindings: { text: '__submit_button_label' },
-                        _attrs: [{ name: 'type', value: 'submit' }, { name: 'name', value: 'submit' }] })
+                    _swAcctSignedOut()
                 ]);
             }
 
