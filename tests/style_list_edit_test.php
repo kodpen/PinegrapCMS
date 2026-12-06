@@ -112,6 +112,19 @@ function test_style_quick_value_falls_back_like_the_screen()
 	pg_assert_same('x', pg_style_quick_value('name', array('name' => 'x')), 'the name as stored');
 }
 
+// A collection left empty by an old save is drawn as A, the value the
+// field opens with and the edit screen ticks, not as an empty cell.
+function test_style_quick_empty_collection_is_drawn_as_a()
+{
+	$cells = pg_style_list_cells(pg_test_style_quick_row(array('collection' => '')), pg_style_quick_edit_columns(), 0, 0, true);
+
+	pg_assert_same('A', $cells['collection']['html'], 'an empty collection is drawn as A');
+	pg_assert_same('a', $cells['collection']['attributes']['data-pg-edit-value'], 'and opens as A');
+
+	$text = pg_style_list_cells(pg_test_style_quick_row(array('collection' => '', 'type' => 'system')), array(), 0, 0, true);
+	pg_assert_same('A', $text['collection']['html'], 'a system style too');
+}
+
 function test_style_quick_post_changes_one_value()
 {
 	$stored = array('style_name' => 'Home', 'style_code' => '<system></system>', 'collection' => 'a', 'layout_type' => '', 'social_networking_position' => 'top_left');

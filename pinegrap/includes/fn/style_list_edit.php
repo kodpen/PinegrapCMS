@@ -190,7 +190,9 @@ function pg_style_list_cells(array $style, array $quick_edit, $folders, $pages, 
         'folders' => pg_list_cell(pg_format_number($folders, 0), 'align-middle', array('data-pg-sort-value' => (int) $folders)),
         'pages' => pg_list_cell(pg_format_number($pages, 0), 'align-middle', array('data-pg-sort-value' => (int) $pages)),
         'theme' => pg_list_cell(h((string) $style['theme_name'])),
-        'collection' => pg_list_cell(h(strtoupper((string) $style['collection'])), 'align-middle text-center', $attributes('collection')),
+        // A collection left empty by an old save is A, as the site and the
+        // edit screen read it.
+        'collection' => pg_list_cell(h(strtoupper(pg_style_quick_value('collection', $style))), 'align-middle text-center', $attributes('collection')),
         'layout_type' => pg_list_cell(h(pg_style_layout_type_label($style['layout_type'])), 'align-middle', $attributes('layout_type')),
         'last_modified' => pg_list_table_when_cell($style['last_modified_timestamp'], $style['last_modified_username'] ?? ''),
         'designer' => pg_list_cell($designer_button),
