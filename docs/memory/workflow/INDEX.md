@@ -187,6 +187,7 @@
 - bug-hunt-areas-designer-states.md: The bug hunt in the designer's states, interactions, collection window and Google Fonts browser (agent channel 15408, 2026-11-28): what was fixed, what was read clean, what is left
 - bug-hunt-areas-designer-tour.md: The bug hunt of the designer's first tour (2026-11-28, area of bug-hunt-areas-7.md): the four faults fixed in style_designer_tour.js, what was read clean
 - bug-hunt-areas-designer-variables.md: Second bug hunt in design variables (2026-12-04, PR #13126): five faults fixed in Clean up, reset, paste and new keys; what was read clean and left
+- bug-hunt-areas-designer-vocab.md: Bug hunt of the designer's Bootstrap vocabulary (2026-12-06): two faults in the JavaScript reader fixed (lost options behind comments, refused data attributes offered); what read clean
 - bug-hunt-areas-direct-messages.md: Bug hunt of Workspace direct messages (2026-12-02, plan chat-direct-messages CD1-CD6, FU1): five faults fixed, what was read clean, the screens opened on a sandbox with the Workspace on and off
 - bug-hunt-areas-document-family-slides.md: Bug hunt of a .pptx drawn as slides in the preview (DF1 measure, DF2 Slides tab) on 2026-12-04: what it fixed, what read clean, what was left
 - bug-hunt-areas-document-head.md: Hunt of document-head (bug-hunt-areas-10, 2026-11-29, #12485): pg_doc_head.js and what each window passes it; what it fixed, what read clean
@@ -255,6 +256,7 @@
 - bug-hunt-areas-form-reply.md: Bug hunt of replying to a submitted form (2026-12-04): the Reply card, the Answered pill and Not answered filter, the Next up card's Reply row; what was fixed, what read clean, what was left
 - bug-hunt-areas-form-submissions-2.md: The second bug hunt of forms and form submissions (2026-12-01): the form item view edit gate fixed, what was read clean, what was left [decision: here]
 - bug-hunt-areas-form-submissions.md: The bug hunt of site form submissions (area 18, 2026-11-24): the three faults fixed, what was read clean, what was not run
+- bug-hunt-areas-form-summary.md: Bug hunt of the Submitted Forms "Summary" tab (2026-12-06, #14056): rich-text answers, exact-text grouping, a cut table label; what read clean, what was left
 - bug-hunt-areas-forms-api-mcp.md: Bug hunt of the forms API and the MCP form tools (2026-12-02): five faults fixed (kind choices, update checks, removed, consent line), what read clean, the screens opened, what was left
 - bug-hunt-areas-geliver-driver.md: The Geliver label driver bug hunt (2026-12-05, #13699): four faults fixed, what was read clean against the public reference, what was left
 - bug-hunt-areas-german-panel.md: Bug hunt of the German panel (2026-12-01, PR #12766): what it fixed, issues #12772 (date pattern) and #12773 (sheet decimal comma), what read clean
@@ -304,6 +306,7 @@
 - bug-hunt-areas-maintenance-health.md: The bug hunt of maintenance mode and health.php (2026-12-01): who passes the gate, the visitor's page and status, the health answer; what was fixed and read clean
 - bug-hunt-areas-maintenance-tools.md: Bug hunt of the maintenance tools home (2026-12-01): Site Settings' Tools row, its jobs, confirmations and answers, on a sandbox at 1440 and 390 px; two faults fixed, a third in a PR of its own
 - bug-hunt-areas-marketplace-orders-in.md: Bug hunt of the marketplace order import (orders.php, the order part of sync.php, 2026-12-05): three faults fixed in #13587, the order date opened as #13586, what read clean
+- bug-hunt-areas-marketplace-products.md: Bug hunt of the Marketplace products screen (marketplace_products.php and its script, PR #14051): what was read, fixed and left
 - bug-hunt-areas-marketplace-repricer.md: The bug hunt in the marketplace repricer RP1 to RP5 (architect, 2026-11-26, request 3034): what was fixed, what was read clean, what is left [decision: here]
 - bug-hunt-areas-marketplace-webhook.md: Bug hunt of the marketplace webhook receiver (marketplace_webhook.php, includes/api/outbound/webhook_receiver.php), 2026-12-06, #14001: two faults fixed, one issue, what read clean
 - bug-hunt-areas-markets-price-lists.md: The bug hunt of markets and price lists (area 4 of 2026-11-29, MK1 to MK3): the express order's base note, the order preview's market, shipping costs converted twice; the issue opened; what read clean [decision: decisions-made-product-125.md]
@@ -341,6 +344,7 @@
 - bug-hunt-areas-offer-screens.md: Bug hunt of the offer screens (2026-12-06): All Offers, the offer editor, duplicate; days left across a clock change and the tier ladder on the wrong order discount fixed
 - bug-hunt-areas-office-docx-edit.md: Bug hunt of Word documents edited in place, server side (DA1-DA7, 2026-11-28): what was fixed, what read clean, what was left [decision: here]
 - bug-hunt-areas-office-docx-picture.md: Bug hunt of a picture put into a Word document (2026-12-06): media part, relationship, content type, drawn size, ids (office_docx_picture.php); what was fixed, what read clean, what was left
+- bug-hunt-areas-office-docx-table.md: Bug hunt of Word tables put in, and rows and columns put in or deleted (2026-12-06, office_docx_table.php): what was fixed, what read clean, what was left
 - bug-hunt-areas-ops-alerts-once.md: The bug hunt of staff alerts told once (2026-11-24, #11358): pg_ops_alert() and the bell lines on it; the five faults fixed, what was read clean, what was not there yet [decision: here]
 - bug-hunt-areas-order-account-lists.md: Bug hunt of the order view and My Account lists (widgets_lists_order.php and the rows they publish), 2026-12-02, #12872: three faults fixed, what read clean, what was left
 - bug-hunt-areas-order-emails.md: The bug hunt of the e-mails an order sends its customer (2026-12-02, PR #12964): eight faults fixed, the e-mails rendered on a sandbox at 600 and 390 px, what read clean, what was left
@@ -530,6 +534,7 @@
 - bug-hunt-areas-volunteer-hours.md: Bug hunt of volunteer check-in and hours (2026-12-06, PR #13879): what it fixed in volunteer_hours.php, the issues it opened, what read clean [decision: decisions-made-product-172.md]
 - bug-hunt-areas-volunteer-shifts.md: The bug hunt of volunteer shifts (VS1 to VS8, 2026-11-24): sign-up, waitlist, swaps, calls and reminders, organiser screens, erasure and export, the signed page; what it fixed and what read clean
 - bug-hunt-areas-volunteers.md: The second bug hunt of volunteer programmes, sign-up and shifts (2026-12-05, PR #13795): three faults fixed, two issues, what read clean [decision: decisions-made-product-170.md]
+- bug-hunt-areas-waf-ban-notice.md: Bug hunt of the firewall ban notice e-mail (waf_notice.php, 2026-12-06): a ban queued twice made a burst of one address; what read clean, what was left
 - bug-hunt-areas-waf-log-list.md: Bug hunt of the Firewall Log screen's events list (view_waf_log.php, waf_log_list.php, 2026-12-06): the three faults fixed, what was read clean and what was left
 - bug-hunt-areas-waf-rate-limits.md: The bug hunt in the WAF and rate limits (2026-12-01, PR #12691): the two faults fixed, what was read clean and what was seen and left
 - bug-hunt-areas-walk-in-desk-report.md: Bug hunt of the walk-in queue desk at work and the queue's report, 2026-12-06: one fault fixed (Call next at a desk closed meanwhile), what was left and why, what read clean

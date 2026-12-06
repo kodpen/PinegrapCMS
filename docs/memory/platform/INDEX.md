@@ -220,6 +220,7 @@
 - office-docx-picture-bar.md: The document bar's Picture button (pg_office_view.js, DA7): the file window's picker kind office_picture, a channel's picture window with Upload, the checks before drawing, Undo and the save entry
 - office-docx-pictures.md: A PNG, JPEG or GIF put into a .docx after a paragraph (office_docx_picture.php, DA6): save entry, parts written, size drawn, refusals, picture paragraphs deleted
 - office-docx-table-bar.md: The document bar's Table button and size grid, Tab between cells, Insert or Delete row, column and table with the caret in a table (pg_office_view.js, DA5); what a save sends
+- office-docx-table-refusals.md: What a Word table change is refused with (office_docx_table.php): table_merged, table_locked, table_delete, table_wide, add_locked, and why
 - office-docx-tables.md: Word tables put in after a paragraph, rows and columns put in or deleted, a table deleted (office_docx_table.php, DA4): the save entries, the new table's look and widths, the refusals
 - office-docx-text-width.md: How wide the text is where a new Word table or picture goes (pg_office_docx_table_text_width()): the section's page, a column of a section set in columns, a cell
 - office-docx-undo.md: Undo and Redo of a Word document typed on its sheet (OP3, PR #11963): the bar's pair, Ctrl+Z / Ctrl+Y / Ctrl+Shift+Z, what one change is, what a press puts back
