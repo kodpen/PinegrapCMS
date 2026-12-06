@@ -8791,6 +8791,7 @@
     "At least a minute, at most a week (10,080 minutes). A try may post or send again.": "En az bir dakika, en çok bir hafta (10.080 dakika). Yeni deneme yeniden gönderi yazabilir ya da gönderebilir.",
     "At least one change was applied.": "En az bir değişiklik uygulandı.",
     "At least one event is required.": "En az bir olay gereklidir.",
+    "At least one field could not be deleted, because it is not a field of this form.": "En az bir alan silinemedi, çünkü bu formun alanı değil.",
     "At least one field could not be deleted, because its form is edited in the Page Design Studio.": "En az bir alan silinemedi, çünkü formu Sayfa Tasarım Stüdyosu'nda düzenleniyor.",
     "At least one field could not be deleted, because you do not have access to the field(s).": "Alanlara erişiminiz olmadığı için en az bir alan silinemedi.",
     "At least one page could not be deleted, because there are submitted forms for the page(s).  All submitted forms for the page(s) must be deleted before the page(s) are allowed to be deleted.": "Sayfa(lar) için gönderilen formlar olduğundan en az bir sayfa silinemedi. Sayfa(lar) için gönderilen tüm formlar, silinmelidir.",
