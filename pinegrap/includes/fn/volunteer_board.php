@@ -470,6 +470,19 @@ function _pg_volunteer_mail($to, array $message)
 }
 
 /**
+ * A shift's start and end clock, "HH:MM–HH:MM", read from its stored
+ * wall-clock times: a round trip through a timestamp would move a time a
+ * clock change skips (01:30 on a spring-forward night read as 02:30). Pure.
+ *
+ * @param array $shift start, end 'YYYY-MM-DD HH:MM:SS'
+ * @return string
+ */
+function pg_volunteer_shift_clock(array $shift)
+{
+    return substr((string) $shift['start'], 11, 5) . '–' . substr((string) $shift['end'], 11, 5);
+}
+
+/**
  * A shift's day and times as words for a message or a confirm.
  *
  * @param array $shift
@@ -477,9 +490,7 @@ function _pg_volunteer_mail($to, array $message)
  */
 function pg_volunteer_shift_when(array $shift)
 {
-    $start = strtotime($shift['start']);
-
-    return get_absolute_time(array('timestamp' => $start, 'type' => 'date', 'format' => 'plain_text')) . ' ' . date('H:i', $start) . '–' . date('H:i', strtotime($shift['end'])) . ' · ' . $shift['place'];
+    return get_absolute_time(array('timestamp' => strtotime(substr((string) $shift['start'], 0, 10)), 'type' => 'date', 'format' => 'plain_text')) . ' ' . pg_volunteer_shift_clock($shift) . ' · ' . $shift['place'];
 }
 
 /**

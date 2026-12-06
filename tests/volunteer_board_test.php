@@ -174,3 +174,19 @@ function test_volunteer_board_place_filter_stays_while_chosen()
 	pg_assert_true(strpos($html, 'place=Kitchen') !== false, 'the chosen place stays in the control');
 	pg_assert_true(strpos($html, 'place=Depot') !== false, 'the week\'s own place is offered');
 }
+
+function test_volunteer_shift_times_keep_their_wall_clock()
+{
+	// 01:30 does not exist in London on 2026-03-29: a round trip through a
+	// timestamp read it as 02:30. The stored wall-clock time is shown as is.
+	$zone = date_default_timezone_get();
+	date_default_timezone_set('Europe/London');
+	$shift = array('start' => '2026-03-29 01:30:00', 'end' => '2026-03-29 05:00:00', 'place' => 'Depot');
+	$when = pg_volunteer_shift_when($shift);
+	$clock = pg_volunteer_shift_clock($shift);
+	date_default_timezone_set($zone);
+
+	pg_assert_same('01:30–05:00', $clock);
+	pg_assert_true(strpos($when, '01:30–05:00 · Depot') !== false, $when);
+	pg_assert_same('22:00–06:00', pg_volunteer_shift_clock(array('start' => '2026-12-07 22:00:00', 'end' => '2026-12-08 06:00:00')), 'a shift crossing midnight');
+}
