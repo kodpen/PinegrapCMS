@@ -490,28 +490,71 @@ function pg_place_list_reason_text($reason)
 }
 
 /**
- * The list's order as the list widget gives it: the record's id or date, or
- * a field of the form (pg_sw_form_list_field_order()), the record's id last.
- * A statistic order or an unknown field falls back to the date.
+ * The list's order as the list widget gives it: the record's id or date, a
+ * record statistic read for its detail page (pg_sw_counter_order_sql()) or a
+ * field of the form (pg_sw_form_list_field_order()), then its second order,
+ * the record's id last. An order that gives nothing (an unknown field, a
+ * statistic without a detail page) falls back to the date, as the list's.
  *
- * @param int   $form_page_id
- * @param array $cfg the list widget's settings
+ * @param int           $form_page_id
+ * @param array         $cfg         the list widget's settings
+ * @param callable|null $lookup      field name => form_fields row (id, type,
+ *                                   multiple, collection_kind) or null; null
+ *                                   reads the form
+ * @param bool|null     $stats_ready pg_sfv_stats_ready(); null asks it
  * @return array sql, join
  */
-function pg_place_list_order($form_page_id, $cfg)
+function pg_place_list_order($form_page_id, $cfg, $lookup = null, $stats_ready = null)
 {
-    $field = isset($cfg['order_by_field']) ? (string) $cfg['order_by_field'] : 'submitted_date_and_time';
-    $direction = (isset($cfg['order_by_direction']) && (strtoupper((string) $cfg['order_by_direction']) === 'ASC')) ? 'ASC' : 'DESC';
-    $order = array('sql' => 'forms.submitted_timestamp ' . $direction, 'join' => '');
+    $cfg = is_array($cfg) ? $cfg : array();
 
-    if ($field === 'submitted_form_id') {
-        $order['sql'] = 'forms.id ' . $direction;
-    } elseif (($field !== '') && ($field !== 'submitted_date_and_time')) {
-        $row = db_item("SELECT id, type, multiple, collection_kind FROM form_fields WHERE page_id = '" . (int) $form_page_id . "' AND name = '" . e($field) . "' LIMIT 1");
+    if (!is_callable($lookup)) {
+        $lookup = function ($name) use ($form_page_id) {
+            return db_item("SELECT id, type, multiple, collection_kind FROM form_fields WHERE page_id = '" . (int) $form_page_id . "' AND name = '" . e($name) . "' LIMIT 1");
+        };
+    }
 
-        if ($row) {
-            $order = pg_sw_form_list_field_order('sort_data', (int) $row['id'], (string) $row['type'], $row['multiple'], (string) $row['collection_kind'], $direction);
+    $resolve = function ($field, $direction, $alias) use ($cfg, $lookup, &$stats_ready) {
+        if ($field === '') {
+            return null;
         }
+
+        if ($field === 'submitted_form_id') {
+            return array('sql' => 'forms.id ' . $direction, 'join' => '');
+        }
+
+        if ($field === 'submitted_date_and_time') {
+            return array('sql' => 'forms.submitted_timestamp ' . $direction, 'join' => '');
+        }
+
+        if (in_array($field, pg_sw_form_order_counters(), true) && ($stats_ready === null)) {
+            $stats_ready = function_exists('pg_sfv_stats_ready') && pg_sfv_stats_ready();
+        }
+
+        $counter = pg_sw_counter_order_sql($field, $direction, isset($cfg['detail_page_id']) ? $cfg['detail_page_id'] : 0, isset($cfg['order_recent_days']) ? $cfg['order_recent_days'] : null, (bool) $stats_ready);
+
+        if ($counter !== null) {
+            return ($counter === '') ? null : array('sql' => $counter, 'join' => '');
+        }
+
+        $row = call_user_func($lookup, $field);
+
+        if (!is_array($row) || ((int) $row['id'] <= 0)) {
+            return null;
+        }
+
+        return pg_sw_form_list_field_order($alias, (int) $row['id'], (string) $row['type'], $row['multiple'], (string) $row['collection_kind'], $direction);
+    };
+
+    $direction = (isset($cfg['order_by_direction']) && (strtoupper((string) $cfg['order_by_direction']) === 'ASC')) ? 'ASC' : 'DESC';
+    $primary = $resolve(isset($cfg['order_by_field']) ? (string) $cfg['order_by_field'] : 'submitted_date_and_time', $direction, 'sort_data');
+    $order = $primary ? $primary : array('sql' => 'forms.submitted_timestamp ' . $direction, 'join' => '');
+    $second_direction = (isset($cfg['order_by_2_direction']) && (strtoupper((string) $cfg['order_by_2_direction']) === 'ASC')) ? 'ASC' : 'DESC';
+    $second = $resolve(isset($cfg['order_by_2_field']) ? (string) $cfg['order_by_2_field'] : '', $second_direction, 'sort_data2');
+
+    if ($second) {
+        $order['sql'] .= ', ' . $second['sql'];
+        $order['join'] = trim($order['join'] . ' ' . $second['join']);
     }
 
     $order['sql'] .= ', forms.id ' . $direction;
