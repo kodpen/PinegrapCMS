@@ -268,6 +268,32 @@ function test_geo_db_needed_by()
 	pg_assert_true(pg_geo_db_needed_by(false, 'both', 'off', 'off', true), 'an enabled market');
 }
 
+// A design that shows an element by the visitor's country asks for the
+// database too, but the page trees are read only once the settings ask for
+// nothing, the copy is not this month's and no fetch was tried in twelve
+// hours, so the general job does not scan pages on every tick.
+function test_geo_db_due_by()
+{
+	$asked = 0;
+	$uses = function () use (&$asked) { $asked++; return true; };
+	$unused = function () use (&$asked) { $asked++; return false; };
+
+	pg_assert_true(pg_geo_db_due_by(true, false, false, $unused), 'a setting reads it');
+	pg_assert_same(0, $asked, 'a setting decides alone');
+
+	pg_assert_true(pg_geo_db_due_by(false, false, false, $uses), 'a design reads the country');
+	pg_assert_same(1, $asked, 'the trees read once');
+	pg_assert_false(pg_geo_db_due_by(false, false, false, $unused), 'nothing reads it');
+	pg_assert_same(2, $asked, 'the trees read again');
+
+	$asked = 0;
+	pg_assert_false(pg_geo_db_due_by(true, true, false, $uses), "this month's copy");
+	pg_assert_false(pg_geo_db_due_by(false, true, false, $uses), "this month's copy, a design");
+	pg_assert_false(pg_geo_db_due_by(true, false, true, $uses), 'tried in twelve hours');
+	pg_assert_false(pg_geo_db_due_by(false, false, true, $uses), 'tried in twelve hours, a design');
+	pg_assert_same(0, $asked, 'no tree read while nothing would be fetched');
+}
+
 // A download that failed is a warning at the top of the pane, never the
 // green "saved" toast that carries the notices.
 function test_geo_db_refresh_message()

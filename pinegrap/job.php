@@ -1527,9 +1527,10 @@ if ((defined('WORKSPACE_ENABLED') && WORKSPACE_ENABLED && ws_mail_on()) || ws_ma
 }
 
 // The visitor location database (includes/fn/geo.php): this month's list,
-// fetched while a setting reads the visitor's location. The look is a file
-// read; the fetch happens about once a month, and a failed one is tried again
-// twelve hours later, not on every tick.
+// fetched while a setting or a page's audience condition reads the visitor's
+// location. The look is a file read (the page trees only once a fetch would
+// be due); the fetch happens about once a month, and a failed one is tried
+// again twelve hours later, not on every tick.
 // Google reviews (includes/fn/google_reviews.php): the kept answers past
 // their fresh hour are read again; nothing happens without a key and a
 // Place ID.
