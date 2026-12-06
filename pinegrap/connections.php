@@ -276,6 +276,7 @@ function connections_page_can($page_id, $user, $is_manager, $app_provider, $ws_v
 		'mcp'          => (pg_connections_screen_mcp_connector($page_id) !== '') && connections_mcp_may_manage($user),
 		'figma'        => ($page_id === 'figma') && $is_manager,
 		'unsplash'     => ($page_id === 'unsplash') && $is_manager,
+		'cloudflare'   => ($page_id === 'cloudflare') && ((int) $user['role'] === 0) && !pg_cloudflare_closed(),
 		'app'          => ($app_provider !== ''),
 	);
 
@@ -749,6 +750,78 @@ if ($_POST) {
 				$liveform->add_notice(lang(array('string' => 'The {var:1} key was saved.', 'vars' => 'Unsplash')));
 				log_activity(lang(array('string' => 'changed the {var:1} connection', 'vars' => 'Unsplash')), $_SESSION['sessionusername']);
 			}
+
+		}
+
+	}
+
+	// Cloudflare's token and zone, on its page, by an administrator. A typed
+	// token is asked about at Cloudflare first and goes on, sealed, to the
+	// form's second step, where its zone is chosen; only Save stores it. The
+	// token is in no message, log line or box drawn back.
+	if (in_array($action, array('cloudflare_check', 'cloudflare_save', 'cloudflare_remove'), true) && ((int) $user['role'] === 0)) {
+
+		$cloudflare_refusal = pg_cloudflare_settings_refusal();
+		$cloudflare_typed = (isset($_POST['cloudflare_token']) && is_string($_POST['cloudflare_token'])) ? trim($_POST['cloudflare_token']) : '';
+		$cloudflare_checked = pg_cloudflare_check_open(isset($_POST['cloudflare_checked']) ? $_POST['cloudflare_checked'] : '', time());
+
+		if ($cloudflare_refusal !== '') {
+
+			$liveform->add_error(h($cloudflare_refusal));
+
+		} elseif ($action === 'cloudflare_remove') {
+
+			pg_cloudflare_connection_remove();
+
+			$liveform->add_notice(lang(array('string' => '{var:1} was disconnected.', 'vars' => 'Cloudflare')));
+			log_activity(lang(array('string' => 'removed the {var:1} connection', 'vars' => 'Cloudflare')), $_SESSION['sessionusername']);
+
+		} elseif (($cloudflare_typed !== '') || (($action === 'cloudflare_check') && ($cloudflare_checked === ''))) {
+
+			// A token typed: checked, and its zones offered on the next step.
+			$cloudflare_token = pg_cloudflare_token_clean($cloudflare_typed);
+			$cloudflare_check = ($cloudflare_token !== '') ? pg_cloudflare_check_token($cloudflare_token) : null;
+
+			if ($cloudflare_typed === '') {
+				$liveform->mark_error('cloudflare_token', h(lang('Paste the API token.')));
+			} elseif ($cloudflare_token === '') {
+				$liveform->mark_error('cloudflare_token', h(lang('This is not a Cloudflare API token: it is letters, digits, "-" and "_", with no spaces.')));
+			} elseif (!$cloudflare_check['ok']) {
+				$liveform->mark_error('cloudflare_token', h($cloudflare_check['reason']));
+			} else {
+				$liveform->assign_field_value('cloudflare_checked', pg_cloudflare_check_seal($cloudflare_token, time()));
+				$liveform->assign_field_value('cloudflare_zones', json_encode($cloudflare_check['zones']));
+			}
+
+		} elseif ($cloudflare_checked !== '') {
+
+			// The second step: the checked token with the zone chosen, read
+			// again with it so only a zone the token reads is kept.
+			$cloudflare_zone_id = pg_cloudflare_id_clean(isset($_POST['cloudflare_zone']) ? $_POST['cloudflare_zone'] : '');
+			$cloudflare_zone = ($cloudflare_zone_id !== '') ? pg_cloudflare_zone_read($cloudflare_checked, $cloudflare_zone_id) : null;
+
+			if (!is_array($cloudflare_zone) || !$cloudflare_zone['ok']) {
+				$liveform->mark_error('cloudflare_token', h(is_array($cloudflare_zone) ? $cloudflare_zone['reason'] : lang('Choose the zone.')));
+			} elseif (!pg_cloudflare_connection_save($cloudflare_checked, $cloudflare_zone['zone'], (int) $user['id'])) {
+				$liveform->add_error(h(lang('The token could not be saved.')));
+			} else {
+				$liveform->add_notice(lang(array('string' => 'The {var:1} token was saved.', 'vars' => 'Cloudflare')));
+				log_activity(lang(array('string' => 'changed the {var:1} connection', 'vars' => 'Cloudflare')) . ' (' . $cloudflare_zone['zone']['name'] . ')', $_SESSION['sessionusername']);
+			}
+
+		} elseif (isset($_POST['cloudflare_checked']) && is_string($_POST['cloudflare_checked']) && ($_POST['cloudflare_checked'] !== '')) {
+
+			// The checked token waited too long, or cannot be opened.
+			$liveform->mark_error('cloudflare_token', h(lang('The check has expired. Paste the token and check it again.')));
+
+		} elseif (pg_cloudflare_connected()) {
+
+			// Save with the box left empty keeps the stored token and zone.
+			$liveform->add_notice(lang('The saved token was kept.'));
+
+		} else {
+
+			$liveform->mark_error('cloudflare_token', h(lang('Paste the API token.')));
 
 		}
 
@@ -2122,6 +2195,11 @@ foreach ($registry as $id => $service) {
 		continue;
 	}
 
+	// Cloudflare's token and zone are an administrator's, as Cloudflare Tools.
+	if (($id === 'cloudflare') && ((int) $user['role'] !== 0)) {
+		continue;
+	}
+
 	$place = connections_place($service['place'], $category_list, $tool_labels);
 	$uses = lang($service['uses']);
 
@@ -2142,6 +2220,13 @@ foreach ($registry as $id => $service) {
 
 	if (isset($service['state']['kind']) && ($service['state']['kind'] === 'account')) {
 		$provider_uses[$service['state']['provider']][] = $name;
+	}
+
+	// On a hosted or demonstration site the Cloudflare row stays, closed:
+	// one muted line, no state, no page.
+	if (($id === 'cloudflare') && (pg_cloudflare_row_state(pg_cloudflare_closed(), null) === 'closed')) {
+		$rows[$id]['state'] = 'none';
+		$rows[$id]['closed'] = lang('Not available on this site: the hosting platform runs its CDN.');
 	}
 
 }
@@ -2218,7 +2303,7 @@ foreach ($providers as $provider_key => $provider) {
 // not see, or an account provider's, leads back to the list.
 $page_id = pg_connections_screen_page_id(isset($_GET['service']) ? $_GET['service'] : null, $rows);
 
-if (isset($_GET['service']) && ($page_id === '')) {
+if (isset($_GET['service']) && (($page_id === '') || !empty($rows[$page_id]['closed']))) {
 	header('Location: ' . $screen_url);
 	exit();
 }
@@ -2608,6 +2693,130 @@ function connections_unsplash_page($page, $may_manage, $liveform) {
 						<span class="pg-text-meta d-block">' . h(lang('Artifact Canvas')) . ' › ' . h(lang('Import')) . ' › ' . h(lang('From Unsplash')) . '</span>
 					</span>
 					<span class="connections-row-side"><span class="pg-pill pg-tone-' . $use[0] . '">' . h($use[1]) . '</span></span>
+				</div>';
+
+	return $page;
+
+}
+
+/* Cloudflare's page: "Status" names the zone and the day the token was
+   saved, with Disconnect; "Connection details" takes the API token in two
+   steps for an administrator: the token is checked with Cloudflare, then the
+   zone is chosen from those it reads (the one matching the site's host
+   chosen already) and Save stores both. The token is sealed and never drawn
+   back; an empty box keeps it. "Where it is used" opens Cloudflare Tools. */
+
+function connections_cloudflare_page($page, $may_manage, $liveform) {
+
+	$connection = pg_cloudflare_connection();
+	$refusal = pg_cloudflare_settings_refusal();
+
+	if ($connection) {
+		$status = '
+			<p class="fw-semibold mt-4 mb-0">' . h(lang(array('string' => '{var:1} · token saved on {var:2}', 'vars' => array(
+				($connection['zone_name'] !== '') ? $connection['zone_name'] : $connection['zone_id'],
+				get_absolute_time(array('timestamp' => $connection['saved'], 'type' => 'date', 'size' => 'long', 'format' => 'plain_text')))))) . '</p>';
+	} else {
+		$status = '<p class="pg-text-2 mt-4 mb-0">' . h(lang('No API token is stored.')) . '</p>';
+	}
+
+	if ($connection && $may_manage && ($refusal === '')) {
+		$status .= '
+			<div class="mt-4">
+				<button type="button" class="pg-button pg-button-sm pg-button-danger connections-action" data-action="cloudflare_remove" data-id="0"
+					data-confirm="' . h(lang('The token and the zone are removed from this site. Cloudflare Tools closes and Cloudflare\'s cache is no longer cleared with Pinegrap\'s. The token stays valid at Cloudflare until it is deleted there.')) . '">
+					<i class="bi bi-x-circle me-1" aria-hidden="true"></i>' . h(lang('Disconnect')) . '</button>
+			</div>';
+	}
+
+	$page['status_extra'] = $status;
+
+	if ($may_manage && in_array('details', $page['cards'], true)) {
+
+		$invalid = $liveform->check_field_error('cloudflare_token');
+		$checked = (string) $liveform->get_field_value('cloudflare_checked');
+		$zones = json_decode((string) $liveform->get_field_value('cloudflare_zones'), true);
+		$zones = (($checked !== '') && is_array($zones)) ? $zones : array();
+
+		$help = '
+					<div class="pg-field-help" id="cloudflare_token-help">' . h(lang('Create it at Cloudflare › My Profile › API Tokens with: Zone › Zone › Read, Zone › Cache Purge › Purge, Zone › Zone Settings › Edit, Zone › Cache Rules › Edit, Zone › Analytics › Read, Zone › DNS › Edit.')) . '
+						<a href="https://dash.cloudflare.com/profile/api-tokens" target="_blank" rel="noopener noreferrer">' . h(lang('Open API Tokens on Cloudflare')) . ' <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></a></div>';
+
+		if ($refusal !== '') {
+
+			$form = '<div class="alert theme-warning small py-3 mb-0" role="note">' . h($refusal) . '</div>';
+
+		} elseif ($zones) {
+
+			// The second step: the token checked, its zone chosen.
+			$chosen = pg_cloudflare_zone_for_host($zones, HOSTNAME_SETTING);
+			$options = '';
+
+			foreach ($zones as $zone) {
+				$options .= '<option value="' . h($zone['id']) . '"' . (($zone['id'] === $chosen) ? ' selected' : '') . '>' . h($zone['name']) . '</option>';
+			}
+
+			$form = '
+			<form method="post" action="connections.php" class="connections-app-form">
+				' . get_token_field() . '
+				<input type="hidden" name="connections_action" value="cloudflare_save">
+				<input type="hidden" name="connections_return" value="cloudflare">
+				<input type="hidden" name="cloudflare_checked" value="' . h($checked) . '">
+				<div>
+					<span class="pg-field-label">' . h(lang('API token')) . '</span>
+					<input type="password" class="pg-input" value="••••••••••••••••••••••••••••••••" disabled aria-label="' . h(lang('API token')) . '">
+				</div>
+				<div class="pg-result" role="status"><span class="pg-icon-tile pg-tone-teal" aria-hidden="true"><i class="bi bi-check-lg"></i></span>
+					<div><span class="pg-result-title">' . h(lang('Cloudflare knows this token.')) . '</span></div></div>
+				<div>
+					<label class="pg-field-label" for="cloudflare_zone">' . h(lang('Zone')) . '</label>
+					<select class="pg-input" id="cloudflare_zone" name="cloudflare_zone">' . $options . '</select>
+				</div>
+				<div class="d-flex flex-wrap align-items-center gap-3">
+					<button type="submit" name="submit_save" value="1" class="pg-button pg-button-sm pg-button-fill">' . h(lang('Save')) . '</button>
+				</div>
+			</form>';
+
+		} else {
+
+			// The first step, or a connected site's box: a token typed there
+			// is checked and its zone chosen the same way.
+			$form = '
+			<form method="post" action="connections.php" class="connections-app-form">
+				' . get_token_field() . '
+				<input type="hidden" name="connections_action" value="' . ($connection ? 'cloudflare_save' : 'cloudflare_check') . '">
+				<input type="hidden" name="connections_return" value="cloudflare">
+				<div>
+					<label class="pg-field-label" for="cloudflare_token">' . h(lang('API token')) . '</label>
+					<input type="password" class="pg-input' . ($invalid ? ' is-invalid' : '') . '" id="cloudflare_token" name="cloudflare_token" value="" maxlength="200" autocomplete="new-password" spellcheck="false"
+						' . ($connection ? 'placeholder="' . h(lang('Leave empty to keep the saved token')) . '" ' : '') . 'aria-describedby="cloudflare_token-help' . ($invalid ? ' cloudflare_token-error' : '') . '">
+					' . $liveform->field_feedback('cloudflare_token', 'cloudflare_token-error') . $help . '
+				</div>
+				<div class="d-flex flex-wrap align-items-center gap-3">
+					<button type="submit" name="submit_save" value="1" class="pg-button pg-button-sm pg-button-fill">' . h($connection ? lang('Save') : lang('Check the token')) . '</button>
+				</div>
+			</form>';
+
+		}
+
+		$page['details'] = '
+		<section class="pg-card p-5 mb-6" id="connections-details" aria-labelledby="connections-page-details">
+			<h2 class="pg-title-section mb-1" id="connections-page-details">' . h(lang('Connection details')) . '</h2>
+			<p class="pg-card-sub mb-4">' . h(lang('The token Pinegrap calls Cloudflare with.')) . '</p>
+			' . $form . '
+		</section>';
+
+	}
+
+	$page['uses'] = '
+				<div class="pg-card-inner-row connections-row">
+					<span class="connections-row-main">
+						<span class="connections-row-name">' . h(lang('Clearing the CDN\'s cache, its cache rule for images and its switches')) . '</span>
+						<span class="pg-text-meta d-block">' . h(lang('System tools')) . ' › ' . h(lang('Cloudflare Tools')) . '</span>
+					</span>
+					<span class="connections-row-side">' . ($connection
+						? '<a class="pg-button pg-button-sm pg-button-quiet" href="cloudflare.php">' . h(lang('Open Cloudflare Tools')) . ' <i class="bi bi-arrow-right ms-1" aria-hidden="true"></i></a>'
+						: connections_state_pill('not_connected')) . '</span>
 				</div>';
 
 	return $page;
@@ -5239,7 +5448,20 @@ foreach ($order as $group_key => $ids) {
 
 		$page_service = ($row['kind'] === 'provider') ? array_search($row['provider'], pg_connections_screen_page_providers(), true) : false;
 
-		if (($page_service !== false) && (isset($rows[$page_service]) || (pg_connections_screen_provider_page($page_service, $rows) !== ''))) {
+		if (!empty($row['closed'])) {
+
+			// Nothing can be connected here: no pill, no button, no link.
+			$group_rows .= '
+			<div class="pg-card-inner-row connections-row"' . $hidden . '>' . $tile . '
+				<span class="connections-row-main">
+					<span class="connections-row-name">' . h($row['name']) . '</span>
+					<span class="pg-text-meta d-block">' . h($row['line']) . '</span>
+					<span class="pg-text-2 d-block">' . h($row['uses']) . '</span>
+					<span class="pg-text-meta d-block">' . h($row['closed']) . '</span>
+				</span>
+			</div>';
+
+		} elseif (($page_service !== false) && (isset($rows[$page_service]) || (pg_connections_screen_provider_page($page_service, $rows) !== ''))) {
 
 			// The provider's application is set up on its service's page.
 			$group_rows .= '
@@ -5684,6 +5906,11 @@ if ($provider_page !== '') {
 	// Unsplash's page: the access key and the image editor that searches with it.
 	if ($page_id === 'unsplash') {
 		$page = connections_unsplash_page($page, $is_manager, $liveform);
+	}
+
+	// Cloudflare's page: the token, its zone and Cloudflare Tools.
+	if ($page_id === 'cloudflare') {
+		$page = connections_cloudflare_page($page, connections_page_can($page_id, $user, $is_manager, '', null)['cloudflare'], $liveform);
 	}
 
 	// Google Cloud Translation's page: its key and the languages that use it.

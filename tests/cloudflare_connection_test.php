@@ -1,0 +1,107 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for the Cloudflare connection (includes/fn/cloudflare_connection.php):
+ * a typed token's form, the zones of an answer, the zone chosen for the
+ * site's host, the Connections row's state, its registry row and the cards
+ * of its page.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/cloudflare_connection.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/connections_screen.php');
+
+function test_cloudflare_token_clean()
+{
+	$token = 'Ab3dEf6hIj9kLm2nOp5qRs8tUv1wXy4z-_Ab3dEf';
+
+	pg_assert_same($token, pg_cloudflare_token_clean($token), 'a token');
+	pg_assert_same($token, pg_cloudflare_token_clean(" " . $token . "\n"), 'spaces around it are dropped');
+	pg_assert_same('', pg_cloudflare_token_clean(''), 'empty');
+	pg_assert_same('', pg_cloudflare_token_clean('short'), 'too short');
+	pg_assert_same('', pg_cloudflare_token_clean(str_repeat('a', 201)), 'too long');
+	pg_assert_same('', pg_cloudflare_token_clean('Ab3dEf6hIj9kLm2n Op5qRs8tUv1w'), 'no space inside');
+	pg_assert_same('', pg_cloudflare_token_clean('Bearer Ab3dEf6hIj9kLm2nOp5qRs8t'), 'not the header');
+	pg_assert_same('', pg_cloudflare_token_clean(array($token)), 'not a string');
+}
+
+function test_cloudflare_id_clean()
+{
+	pg_assert_same('023e105f4ecef8ad9ca31a8372d0c353', pg_cloudflare_id_clean(' 023E105F4ECEF8AD9CA31A8372D0C353 '), 'an id, lower case');
+	pg_assert_same('', pg_cloudflare_id_clean('023e105f4ecef8ad9ca31a8372d0c35'), 'one character short');
+	pg_assert_same('', pg_cloudflare_id_clean('../../accounts/x'), 'no path');
+	pg_assert_same('', pg_cloudflare_id_clean(null), 'nothing');
+}
+
+function test_cloudflare_zones_from_answer()
+{
+	$answer = array('success' => true, 'result' => array(
+		array('id' => '023e105f4ecef8ad9ca31a8372d0c353', 'name' => 'Example.com', 'account' => array('id' => '01a7362d577a6c3019a474fd6f485823')),
+		array('id' => 'not-an-id', 'name' => 'broken.com'),
+		array('id' => '353c0d2783a13ac9da8fece4f501e320', 'name' => 'example.net<script>'),
+		array('id' => '9a7806061c88ada191ed06f989cc3dac', 'name' => 'shop.example.com'),
+	));
+
+	pg_assert_same(array(
+		array('id' => '023e105f4ecef8ad9ca31a8372d0c353', 'name' => 'example.com', 'account_id' => '01a7362d577a6c3019a474fd6f485823'),
+		array('id' => '9a7806061c88ada191ed06f989cc3dac', 'name' => 'shop.example.com', 'account_id' => ''),
+	), pg_cloudflare_zones_from_answer($answer), 'readable zones only, names in lower case');
+
+	$one = array('success' => true, 'result' => array('id' => '023e105f4ecef8ad9ca31a8372d0c353', 'name' => 'example.com', 'account' => array('id' => '01a7362d577a6c3019a474fd6f485823')));
+
+	pg_assert_same('example.com', pg_cloudflare_zones_from_answer($one)[0]['name'], 'one zone\'s answer');
+	pg_assert_same(array(), pg_cloudflare_zones_from_answer(array('success' => false, 'result' => $answer['result'])), 'a failed answer');
+	pg_assert_same(array(), pg_cloudflare_zones_from_answer(null), 'no answer');
+}
+
+function test_cloudflare_zone_for_host()
+{
+	$zones = array(
+		array('id' => 'a', 'name' => 'example.net'),
+		array('id' => 'b', 'name' => 'example.com'),
+		array('id' => 'c', 'name' => 'shop.example.com'),
+	);
+
+	pg_assert_same('b', pg_cloudflare_zone_for_host($zones, 'www.example.com'), 'a host under the zone');
+	pg_assert_same('b', pg_cloudflare_zone_for_host($zones, 'Example.com:8080'), 'the zone itself, a port and case aside');
+	pg_assert_same('c', pg_cloudflare_zone_for_host($zones, 'www.shop.example.com'), 'the longest zone that matches');
+	pg_assert_same('', pg_cloudflare_zone_for_host($zones, 'notexample.com'), 'a name ending the same is no match');
+	pg_assert_same('', pg_cloudflare_zone_for_host($zones, 'example.org'), 'no zone matches');
+	pg_assert_same('', pg_cloudflare_zone_for_host($zones, ''), 'no host');
+	pg_assert_same('', pg_cloudflare_zone_for_host(array(), 'example.com'), 'no zones');
+}
+
+function test_cloudflare_row_state()
+{
+	$connection = array('token' => 'x', 'zone_id' => '023e105f4ecef8ad9ca31a8372d0c353');
+
+	pg_assert_same('closed', pg_cloudflare_row_state(true, $connection), 'a hosted site is closed whatever is stored');
+	pg_assert_same('connected', pg_cloudflare_row_state(false, $connection), 'a token and a zone');
+	pg_assert_same('not_connected', pg_cloudflare_row_state(false, null), 'nothing stored');
+	pg_assert_same('not_connected', pg_cloudflare_row_state(false, array('token' => 'x', 'zone_id' => '')), 'no zone');
+}
+
+function test_cloudflare_registry_row()
+{
+	$rows = pg_connections_registry();
+
+	pg_assert_same('connections.php', $rows['cloudflare']['place'], 'its own page on Connections');
+	pg_assert_same(array('kind' => 'reader', 'function' => 'pg_cloudflare_connected'), $rows['cloudflare']['state'], 'the reader answers its state');
+	pg_assert_true(function_exists('pg_cloudflare_connected'), 'the reader exists');
+}
+
+function test_cloudflare_page_cards()
+{
+	pg_assert_same(array('status', 'details', 'uses'), pg_connections_screen_page_cards('cloudflare', array('cloudflare' => true)), 'an administrator types the token');
+	pg_assert_same(array('status', 'uses'), pg_connections_screen_page_cards('cloudflare', array('manager' => true)), 'anyone else sees its state');
+	pg_assert_true(pg_connections_screen_page_here('cloudflare', array()), 'its settings are on its page');
+}

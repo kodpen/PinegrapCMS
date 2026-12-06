@@ -160,10 +160,6 @@ define('REQUIRE_SECURE_MODE', false);
 // (Cloudflare publishes theirs), or use Authenticated Origin Pulls.
 define('TRUST_PROXY_SSL_HEADERS', false);
 
-// cloudflare api entegration.
-define('CLOUDFLARE_API_TOKEN', '');
-define('CLOUDFLARE_ZONE_ID', '');
-
 // ── Page cache ──────────────────────────────────────────────────────────
 //
 // Site Settings, Features, Page Cache writes PAGE_CACHE_TTL: the lifetime, in

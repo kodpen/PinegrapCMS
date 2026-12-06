@@ -135,9 +135,9 @@ function test_cloudflare_answer_reason_known_errors()
 	$zone = pg_cloudflare_answer_reason($answer(400, 7003, 'Could not route to /zones/x/dns_records, perhaps your object identifier is invalid?'));
 
 	pg_assert_same('Cloudflare refused the API token: it has no permission for this, or it was revoked.', $refused);
-	pg_assert_same('Cloudflare does not know the API token. Check CLOUDFLARE_API_TOKEN in the site\'s config file (data/config.php).', $unknown);
+	pg_assert_same('Cloudflare does not know the API token. Save a new one on Connections › Cloudflare.', $unknown);
 	pg_assert_same('Cloudflare is limiting requests from this site for now. Wait a few minutes, then open the screen again.', $limited);
-	pg_assert_same('Cloudflare does not know this zone or account ID. Check CLOUDFLARE_ZONE_ID and CLOUDFLARE_ACCOUNT_ID in the site\'s config file (data/config.php).', $zone);
+	pg_assert_same('Cloudflare does not know this zone or account. Choose the zone again on Connections › Cloudflare.', $zone);
 
 	pg_assert_same($limited, pg_cloudflare_answer_reason(array('status' => 429, 'json' => null)), 'HTTP 429 without a body');
 	pg_assert_same($limited, pg_cloudflare_answer_reason(array('status' => 200, 'json' => array('errors' => array(array('message' => 'rate limiter budget exceeded'))))), 'a GraphQL error has no numeric code');

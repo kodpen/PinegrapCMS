@@ -102,7 +102,7 @@ function pg_cloudflare_known_reason($code, $message, $status)
     // 1000, 6003, 6111 and 9109: the token is not one Cloudflare knows. A
     // 401 says the same whatever its code: a made-up token gets 10000 there.
     if (pg_cloudflare_token_unknown($code, $message) || ((int) $status === 401)) {
-        return lang('Cloudflare does not know the API token. Check CLOUDFLARE_API_TOKEN in the site\'s config file (data/config.php).');
+        return lang('Cloudflare does not know the API token. Save a new one on Connections › Cloudflare.');
     }
 
     // 10000, and 9109 when it is not the token unknown: the token was read
@@ -113,7 +113,7 @@ function pg_cloudflare_known_reason($code, $message, $status)
 
     // 7003: the zone or account ID in the path is not one the token sees.
     if (($code === 7003) || (strpos($message, 'perhaps your object identifier is invalid') !== false)) {
-        return lang('Cloudflare does not know this zone or account ID. Check CLOUDFLARE_ZONE_ID and CLOUDFLARE_ACCOUNT_ID in the site\'s config file (data/config.php).');
+        return lang('Cloudflare does not know this zone or account. Choose the zone again on Connections › Cloudflare.');
     }
 
     return '';

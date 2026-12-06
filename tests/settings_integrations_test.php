@@ -146,7 +146,7 @@ function test_settings_integrations_links_follow_each_screen_gate()
 	pg_assert_same(array('api_settings.php', 'connections.php', 'settings_workspace_team.php'), $no_store, 'store off, workspace settings right');
 
 	$administrator = settings_integrations_test_urls(pg_settings_integration_links(array('id' => 1, 'role' => 0), array('tools' => settings_integrations_test_tools(true, true), 'workspace_settings' => false)));
-	pg_assert_same(array('api_settings.php', 'connections.php', 'marketplace_settings.php', 'cloudflare.php'), $administrator, 'Cloudflare Tools where System tools shows it');
+	pg_assert_same(array('api_settings.php', 'connections.php', 'marketplace_settings.php'), $administrator, 'Cloudflare is set up on Connections, so Cloudflare Tools is no place of the registry');
 
 	pg_assert_same(array(), pg_settings_integration_links(array('id' => 1, 'role' => 3), array('tools' => settings_integrations_test_tools(true, true), 'workspace_settings' => true)), 'nothing for a role the settings do not admit');
 }
