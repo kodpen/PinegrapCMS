@@ -1,0 +1,538 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Workspace: the channel Board's Timeline view</title>
+<link rel="stylesheet" href="../../../../pinegrap/assets/fonts/bootstrap-icons/bootstrap-icons.min.css">
+<style>
+@font-face { font-family: "Inter"; src: url("../../../../pinegrap/assets/fonts/inter/InterVariable.woff2") format("woff2"); font-weight: 100 900; }
+:root {
+  --bg: #ffffff; --surface: rgb(245,245,245); --card: #ffffff; --ink: #1a1c1e; --ink2: #5a656c; --ink3: #8a949a;
+  --rule: rgba(128,128,128,.18); --tint: rgba(128,128,128,.10); --tint2: rgba(128,128,128,.16);
+  --primary: #64b5f6; --primary-ink: #1565c0; --primary-subtle: #e3f2fd; --primary-line: #bbdefb; --on-accent: #1a1c1e;
+  --ok-ink: #2e7d32; --ok-subtle: #e8f5e9; --bad-ink: #c62828; --bad-subtle: #ffebee; --bad: #e57373;
+  --warn-ink: #8a6d00; --warn-subtle: #fff8e1; --info-ink: #006064; --info-subtle: #e0f7fa;
+  --violet-ink: #5e35b1; --violet-subtle: #ede7f6; --orange-ink: #b34a00; --orange-subtle: #fff1e2;
+  --shadow: 0 1px 2px rgba(0,0,0,.05), 0 1px 1px rgba(0,0,0,.03);
+  --lift: 0 14px 34px rgba(0,0,0,.18), 0 2px 6px rgba(0,0,0,.08);
+  --sheet: #eef0f2;
+  --r-btn: 999px; --r-col: 20px; --r-card: 16px; --r-field: 14px;
+}
+[data-theme="dark"] {
+  --bg: #16181b; --surface: #1e2125; --card: #272b30; --ink: #e8eaec; --ink2: #b3bcc2; --ink3: #808a91;
+  --rule: rgba(160,160,160,.20); --tint: rgba(160,160,160,.12); --tint2: rgba(160,160,160,.20);
+  --primary-ink: #90caf9; --primary-subtle: #10243a; --primary-line: #1e4976;
+  --ok-ink: #a5d6a7; --ok-subtle: #12261a; --bad-ink: #ef9a9a; --bad-subtle: #2e1719;
+  --warn-ink: #ffe082; --warn-subtle: #2c2511; --info-ink: #80deea; --info-subtle: #0d2a2e;
+  --violet-ink: #b39ddb; --violet-subtle: #211a35; --orange-ink: #ffb77d; --orange-subtle: #2d1c0e;
+  --shadow: 0 1px 2px rgba(0,0,0,.35);
+  --lift: 0 16px 38px rgba(0,0,0,.6);
+  --sheet: #0d0e10;
+}
+/* Board A keeps today's corners, for the difference. */
+.old { --r-btn: 11px; --r-col: 16px; --r-card: 13px; --r-field: 11px; }
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { font-family: "Inter", system-ui, sans-serif; font-size: 13.5px; line-height: 1.4; color: var(--ink); background: var(--sheet); padding: 28px; width: 1416px; -webkit-font-smoothing: antialiased; }
+.sheet-title { font-size: 24px; font-weight: 700; letter-spacing: -.02em; margin: 0 4px 6px; }
+.sheet-sub { color: var(--ink2); margin: 0 4px 28px; max-width: 1080px; }
+.frame-wrap { margin-bottom: 38px; }
+.frame-head { display: flex; align-items: baseline; gap: 12px; margin: 0 4px 12px; }
+.frame-letter { width: 30px; height: 30px; border-radius: 9px; background: var(--ink); color: var(--bg); font-weight: 700; display: inline-flex; align-items: center; justify-content: center; font-size: 15px; flex: none; align-self: center; }
+.frame-title { font-size: 19px; font-weight: 680; letter-spacing: -.01em; }
+.frame-sub { color: var(--ink2); font-size: 13.5px; }
+.frame { background: var(--bg); border: 1px solid var(--rule); border-radius: 22px; overflow: hidden; position: relative; }
+.pin { width: 18px; height: 18px; border-radius: 50%; background: #d81b60; color: #fff; font-size: 10.5px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; flex: none; font-style: normal; letter-spacing: 0; text-transform: none; }
+.grow { flex: 1; }
+
+/* the numbered list of changes under a board */
+.chg { margin: 14px 4px 0; border: 1px solid var(--rule); border-radius: 16px; overflow: hidden; background: var(--bg); font-size: 12.6px; }
+.chg-row { display: grid; grid-template-columns: 34px 170px 1fr 2.1fr 70px; gap: 12px; padding: 8px 12px; border-top: 1px solid var(--rule); align-items: start; }
+.chg-row:first-child { border-top: 0; font-weight: 680; color: var(--ink2); font-size: 11.5px; text-transform: uppercase; letter-spacing: .05em; background: var(--tint); }
+.chg-row b { font-weight: 640; }
+.chg-row .was { color: var(--ink2); }
+.chg-row .st { color: var(--violet-ink); font-weight: 640; }
+
+/* channel head, tabs, figures, toolbar */
+.ch-head { display: flex; align-items: center; gap: 12px; padding: 16px 22px 0; }
+.ch-name { font-size: 17px; font-weight: 680; letter-spacing: -.01em; }
+.ch-desc { color: var(--ink2); }
+.ch-faces { margin-left: auto; display: flex; align-items: center; gap: 10px; color: var(--ink2); font-size: 12.5px; }
+.tabs { display: inline-flex; gap: 2px; margin: 14px 22px 0; padding: 4px; background: var(--tint); border-radius: 999px; }
+.tab { padding: 7px 14px; border-radius: 999px; color: var(--ink2); font-weight: 540; display: flex; align-items: center; gap: 7px; position: relative; white-space: nowrap; }
+.tab.on { color: var(--ink); font-weight: 640; background: var(--bg); box-shadow: var(--shadow); }
+.tab .n { font-size: 11.5px; padding: 1px 7px; border-radius: 20px; background: var(--tint); color: var(--ink2); font-weight: 600; }
+.old .tabs { display: flex; gap: 4px; margin: 0; padding: 12px 16px 0; background: none; border-radius: 0; border-bottom: 1px solid var(--rule); }
+.old .tab { padding: 8px 12px 11px; border-radius: 0; background: none; box-shadow: none; }
+.old .tab.on::after { content: ""; position: absolute; left: 10px; right: 10px; bottom: -1px; height: 2.5px; border-radius: 2px; background: var(--primary); }
+.counts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; padding: 18px 22px 4px; }
+.count { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid var(--rule); border-radius: var(--r-card); background: var(--bg); }
+.tile { width: 36px; height: 36px; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center; font-size: 17px; flex: none; }
+.tile.sm { width: 28px; height: 28px; border-radius: 10px; font-size: 14px; }
+.t-blue { background: var(--primary-subtle); color: var(--primary-ink); }
+.t-amber { background: var(--warn-subtle); color: var(--warn-ink); }
+.t-rose { background: var(--bad-subtle); color: var(--bad-ink); }
+.t-green { background: var(--ok-subtle); color: var(--ok-ink); }
+.t-teal { background: var(--info-subtle); color: var(--info-ink); }
+.t-violet { background: var(--violet-subtle); color: var(--violet-ink); }
+.t-orange { background: var(--orange-subtle); color: var(--orange-ink); }
+.t-gray { background: var(--tint); color: var(--ink2); }
+.count .num { font-size: 21px; font-weight: 700; line-height: 1.05; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+.count .lbl { color: var(--ink2); font-size: 12.5px; }
+.bar { display: flex; align-items: center; gap: 8px; padding: 14px 22px; }
+.bar > .chip, .bar > .btn, .bar > .seg { flex: none; }
+.seg { display: inline-flex; background: var(--tint); border-radius: var(--r-btn); padding: 3px; }
+.seg span { padding: 6px 13px; border-radius: var(--r-btn); color: var(--ink2); font-weight: 560; display: inline-flex; gap: 7px; align-items: center; white-space: nowrap; }
+.seg span.on { background: var(--bg); color: var(--ink); box-shadow: var(--shadow); font-weight: 640; }
+.seg.full { display: flex; } .seg.full span { flex: 1; justify-content: center; padding: 6px 4px; }
+.chip { padding: 6px 12px; border-radius: 20px; border: 1px solid var(--rule); color: var(--ink2); font-weight: 540; white-space: nowrap; display: inline-flex; gap: 6px; align-items: center; background: var(--bg); }
+.chip.on { background: var(--primary-subtle); border-color: var(--primary-line); color: var(--primary-ink); font-weight: 640; }
+.sep { width: 1px; height: 22px; background: var(--rule); margin: 0 2px; }
+.search { display: inline-flex; align-items: center; gap: 8px; padding: 7px 13px; border-radius: var(--r-btn); background: var(--tint); color: var(--ink3); flex: 0 1 180px; min-width: 96px; white-space: nowrap; overflow: hidden; }
+.btn { padding: 7px 14px; border-radius: var(--r-btn); border: 1px solid var(--rule); font-weight: 600; display: inline-flex; gap: 7px; align-items: center; justify-content: center; white-space: nowrap; background: var(--bg); color: var(--ink); }
+.btn.primary { background: var(--primary); border-color: var(--primary); color: var(--on-accent); }
+.btn.danger { background: var(--bad); border-color: var(--bad); color: #1a1c1e; }
+.btn.quiet { border-color: transparent; color: var(--ink2); }
+.btn.sm { padding: 5px 12px; font-size: 12.5px; }
+.btn.flow i { color: var(--violet-ink); }
+.btn .n { font-size: 11.5px; padding: 0 7px; border-radius: 20px; background: var(--violet-subtle); color: var(--violet-ink); font-weight: 700; }
+.ib { width: 30px; height: 30px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; color: var(--ink2); flex: none; }
+.ib.on, .ib.fill { background: var(--tint2); color: var(--ink); }
+.ib.lg { width: 40px; height: 40px; font-size: 16px; }
+.inp { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 11px; border-radius: var(--r-field); border: 1px solid var(--rule); background: var(--bg); font-weight: 560; }
+.inp.focus { border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-subtle); }
+.inp.wide { display: flex; }
+.inp.num { width: 56px; height: 28px; justify-content: center; margin-left: auto; font-variant-numeric: tabular-nums; }
+.inp mark { background: var(--primary-subtle); color: var(--ink); border-radius: 3px; padding: 0 1px; }
+.sel-box { padding: 6px 12px; border-radius: var(--r-btn); border: 1px solid var(--rule); display: inline-flex; gap: 8px; align-items: center; font-weight: 560; white-space: nowrap; }
+.sel-box .bi-chevron-down { font-size: 11px; color: var(--ink3); }
+
+.dot { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+.d-gray, .d-todo { background: #90a4ae; } .d-blue, .d-doing { background: #64b5f6; } .d-amber, .d-waiting { background: #ffd54f; } .d-green, .d-done { background: #81c784; }
+.d-teal { background: #4dd0e1; } .d-orange { background: #ffb74d; } .d-rose, .d-cancelled { background: #e57373; } .d-violet { background: #9575cd; }
+.num-id { font-variant-numeric: tabular-nums; font-weight: 600; letter-spacing: .01em; }
+.lab { font-size: 11.2px; line-height: 17px; height: 20px; padding: 1.5px 9px; border-radius: 999px; font-weight: 580; white-space: nowrap; display: inline-flex; align-items: center; gap: 5px; }
+.lab.more { background: var(--tint); color: var(--ink2); }
+.colchip { font-size: 11.2px; height: 20px; padding: 1.5px 9px 1.5px 7px; border-radius: 999px; background: var(--tint); color: var(--ink2); font-weight: 580; display: inline-flex; align-items: center; gap: 6px; }
+.colchip .dot { width: 7px; height: 7px; }
+.due { display: inline-flex; gap: 5px; align-items: center; padding: 2px 8px; border-radius: 8px; background: var(--tint); font-weight: 580; white-space: nowrap; }
+.due.soon { background: var(--warn-subtle); color: var(--warn-ink); }
+.due.late { background: var(--bad-subtle); color: var(--bad-ink); }
+.due.fin { background: var(--ok-subtle); color: var(--ok-ink); }
+.faces { margin-left: auto; display: inline-flex; }
+.face { width: 22px; height: 22px; border-radius: 50%; font-size: 10.5px; font-weight: 700; color: #1a1c1e; display: inline-flex; align-items: center; justify-content: center; border: 2px solid var(--card); margin-left: -6px; flex: none; }
+.face:first-child { margin-left: 0; }
+.f-E { background: #90caf9; } .f-A { background: #f48fb1; } .f-M { background: #a5d6a7; } .f-S { background: #ffcc80; } .f-more { background: var(--tint2); color: var(--ink2); }
+.ch-faces .face { border-color: var(--bg); width: 24px; height: 24px; }
+.menu { background: var(--bg); border: 1px solid var(--rule); border-radius: 16px; box-shadow: var(--lift); padding: 6px; width: 248px; }
+.menu.float { position: absolute; top: 46px; right: 8px; z-index: 4; }
+.mi { display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 0 10px; border-radius: 10px; font-weight: 540; }
+.mi > i { width: 16px; text-align: center; color: var(--ink2); }
+.mi.hov { background: var(--tint); }
+.mi.bad, .mi.bad > i { color: var(--bad-ink); }
+.mi.off { opacity: .45; }
+.mi .tick { margin-left: auto; color: var(--primary-ink); }
+.mi.wrap { flex-wrap: wrap; padding-top: 8px; padding-bottom: 9px; }
+.mdiv { height: 1px; background: var(--rule); margin: 5px 4px; }
+.mg { font-size: 11.5px; font-weight: 680; color: var(--ink3); text-transform: uppercase; letter-spacing: .05em; padding: 9px 10px 4px; display: flex; gap: 6px; align-items: center; }
+.states { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; padding: 22px; align-items: start; }
+.cap { display: flex; gap: 8px; align-items: center; font-weight: 640; margin-bottom: 10px; }
+.cap small { font-weight: 480; color: var(--ink2); font-size: 12.5px; }
+.phones { display: flex; gap: 26px; padding: 4px 0 0; align-items: flex-start; }
+.phone { width: 390px; height: 800px; overflow: hidden; flex: none; border-radius: 34px; position: relative; }
+.phone .ch-head { padding: 14px 14px 0; gap: 10px; }
+.phone .tabs { margin: 12px 14px 0; display: flex; }
+.phone .tab { padding: 9px 11px; flex: 1; justify-content: center; }
+.phone .counts { display: flex; overflow: hidden; padding: 14px 14px 2px; gap: 10px; }
+.phone .count { flex: none; width: 168px; }
+.phone .bar { flex-wrap: wrap; padding: 12px 14px; gap: 8px; }
+.phone .bar .line { display: flex; gap: 8px; width: 100%; align-items: center; overflow: hidden; }
+.phone .search { flex: 1; width: auto; height: 40px; }
+.phone .btn { min-height: 40px; }
+.phone .seg span { padding: 9px 14px; }
+.phone .chip { padding: 9px 13px; }
+.dimmed { opacity: .38; filter: saturate(.7); }
+
+/* the Timeline view */
+.tl { margin: 0 22px 22px; border: 1px solid var(--rule); border-radius: 20px; overflow: hidden; background: var(--bg); position: relative; }
+.tl-grid { display: grid; grid-template-columns: 280px 1fr; }
+.tl-left { border-right: 1px solid var(--rule); min-width: 0; }
+.tl-right { position: relative; overflow: hidden; }
+.tl-lh { height: 56px; display: flex; align-items: center; gap: 8px; padding: 0 12px; border-bottom: 1px solid var(--rule); }
+.tl-h1, .tl-h2 { height: 28px; position: relative; }
+.tl-h2 { border-bottom: 1px solid var(--rule); }
+.tl-h1 span { position: absolute; top: 0; line-height: 28px; padding-left: 8px; font-weight: 660; font-size: 12.5px; white-space: nowrap; border-left: 1px solid var(--rule); height: 28px; }
+.tl-h1 span:first-child { border-left: 0; }
+.tl-h2 span { position: absolute; top: 0; height: 27px; display: inline-flex; align-items: center; justify-content: center; color: var(--ink2); font-size: 11.5px; font-variant-numeric: tabular-nums; font-weight: 540; white-space: nowrap; }
+.tl-h2 span.we { color: var(--ink3); }
+.tl-h2 span.now b { width: 22px; height: 22px; border-radius: 50%; background: var(--primary); color: var(--on-accent); display: inline-flex; align-items: center; justify-content: center; font-weight: 700; }
+.tl-h2 span.now.wide b { width: auto; padding: 0 9px; border-radius: 11px; }
+.tl-g { height: 36px; display: flex; align-items: center; gap: 8px; padding: 0 12px; background: var(--surface); border-top: 1px solid var(--rule); font-weight: 660; white-space: nowrap; }
+.tl-g:first-child { border-top: 0; }
+.tl-g .bi-chevron-down, .tl-g .bi-chevron-right { font-size: 11px; color: var(--ink3); width: 12px; }
+.tl-g .n { font-size: 12px; color: var(--ink2); background: var(--tint2); padding: 1px 8px; border-radius: 20px; font-weight: 640; font-variant-numeric: tabular-nums; }
+.tl-r { height: 40px; display: flex; align-items: center; gap: 8px; padding: 0 12px 0 32px; border-top: 1px solid var(--rule); position: relative; min-width: 0; }
+.tl-r.hov { background: var(--tint); }
+.tl-r .num-id { color: var(--ink3); font-size: 11.5px; flex: none; }
+.tl-r .tt { font-weight: 560; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1; min-width: 0; }
+.tl-r.fin .tt { color: var(--ink2); }
+.tl-r .face { border-color: var(--bg); margin-left: 0; }
+.tl-right .tl-g { padding: 0; }
+.tl-right .tl-r { padding: 0; }
+.tl-we { position: absolute; top: 56px; bottom: 0; background: var(--tint); opacity: .55; pointer-events: none; }
+.tl-wk { position: absolute; top: 28px; bottom: 0; width: 1px; background: var(--rule); }
+.tl-now { position: absolute; top: 52px; bottom: 0; width: 2px; background: var(--primary); border-radius: 1px; z-index: 0; }
+.tb { position: absolute; top: 8px; height: 24px; border-radius: 12px; padding: 0 10px; font-size: 12px; font-weight: 620; line-height: 24px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 30%, transparent); z-index: 1; }
+.tb i { margin-right: 5px; }
+.tb.t-gray { background: color-mix(in srgb, var(--ink3) 17%, var(--bg)); }
+.tb.bare { padding: 0; }
+.tb.hov { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, currentColor 55%, transparent), var(--lift); padding: 0 16px; z-index: 4; }
+.tb.focus { box-shadow: inset 0 0 0 1.5px var(--primary), 0 0 0 3px var(--primary-subtle); padding: 0 16px; z-index: 4; }
+.tb.drag { box-shadow: inset 0 0 0 1.5px var(--primary), var(--lift); z-index: 5; padding: 0 16px; }
+.tb .grip { position: absolute; top: 6px; width: 4px; height: 12px; border-radius: 2px; background: currentColor; opacity: .6; }
+.tb .grip.l { left: 5px; } .tb .grip.r { right: 5px; }
+.tb .grip.act { opacity: 1; top: 4px; height: 16px; width: 5px; }
+.tb-ghost { position: absolute; top: 8px; height: 24px; border-radius: 12px; border: 1.5px dashed var(--tint2); }
+.tb-out { position: absolute; top: 8px; line-height: 24px; font-size: 12px; color: var(--ink2); font-weight: 560; white-space: nowrap; z-index: 1; }
+.tb-out .late { color: var(--bad-ink); font-weight: 640; margin-left: 8px; }
+.tb-out .wait { color: var(--bad-ink); font-weight: 640; margin-left: 8px; }
+.tb-out .pin { margin-left: 8px; vertical-align: -3px; }
+.tb-out .pin:first-child { margin-left: 0; }
+.dia { position: absolute; top: 13px; width: 14px; height: 14px; border-radius: 3px; transform: rotate(45deg); z-index: 1; }
+.tl-arrows { position: absolute; left: 0; top: 56px; pointer-events: none; z-index: 1; overflow: visible; }
+.tl-arrows path { fill: none; stroke: var(--ink3); stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; }
+.tl-arrows path.clash { stroke: var(--bad-ink); }
+.tl-arrows polygon { fill: var(--ink3); }
+.tl-arrows polygon.clash { fill: var(--bad-ink); }
+.tl-nd { display: flex; align-items: center; gap: 9px; height: 44px; padding: 0 14px; border-top: 1px solid var(--rule); font-weight: 640; }
+.tl-nd .bi-chevron-right, .tl-nd .bi-chevron-down { font-size: 11px; color: var(--ink3); width: 12px; }
+.tl-nd .n { font-size: 12px; color: var(--ink2); background: var(--tint2); padding: 1px 8px; border-radius: 20px; font-weight: 640; }
+.tl-nd small { color: var(--ink3); font-weight: 480; font-size: 12.5px; }
+.tl-ndr { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 14px 0 35px; border-top: 1px solid var(--rule); }
+.tl-ndr .tt { font-weight: 560; flex: 1; }
+.tl-ndr .num-id { color: var(--ink3); font-size: 11.5px; }
+.tip { position: absolute; z-index: 6; background: var(--bg); border: 1px solid var(--rule); border-radius: 14px; box-shadow: var(--lift); padding: 10px 12px; width: 250px; font-size: 12.5px; }
+.tip b { display: block; font-weight: 650; font-size: 13px; margin-bottom: 3px; }
+.tip .ln { color: var(--ink2); display: flex; gap: 8px; align-items: center; margin-top: 6px; }
+.tip .ln.bad { color: var(--bad-ink); font-weight: 600; }
+.dpill { position: absolute; z-index: 7; background: var(--ink); color: var(--bg); border-radius: 999px; padding: 3px 10px; font-size: 11.5px; font-weight: 640; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.navs { display: inline-flex; align-items: center; gap: 4px; }
+.ib.line { border: 1px solid var(--rule); background: var(--bg); }
+
+/* board B: the states of a bar */
+.st-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 22px 18px; padding: 22px; align-items: start; }
+.strip { position: relative; height: 100px; border: 1px solid var(--rule); border-radius: 16px; overflow: hidden; background: var(--bg); }
+.strip.tall { height: 150px; }
+.strip .lane { position: absolute; left: 0; right: 0; height: 40px; border-top: 1px solid var(--rule); }
+.strip .tl-h2 { position: absolute; left: 0; right: 0; top: 0; }
+.strip .tl-we { top: 28px; }
+.strip .tl-now { top: 24px; }
+.strip .tl-arrows { top: 0; }
+.cur { position: absolute; z-index: 8; font-size: 15px; color: var(--ink); filter: drop-shadow(0 1px 1px rgba(0,0,0,.35)); }
+.empty { padding: 44px 20px 48px; text-align: center; color: var(--ink2); }
+.empty i { font-size: 30px; color: var(--ink3); display: block; margin-bottom: 10px; }
+.empty b { display: block; color: var(--ink); font-weight: 650; font-size: 14.5px; margin-bottom: 3px; }
+
+/* board D: sizes */
+.big-row { display: flex; gap: 34px; padding: 22px 22px 26px; align-items: flex-start; }
+.bigbox { width: 760px; height: 236px; flex: none; position: relative; overflow: hidden; border: 1px solid var(--rule); border-radius: 16px; }
+.bigbox .in { zoom: 3; width: 254px; position: relative; }
+.measures { display: grid; grid-template-columns: 1fr 1fr; gap: 9px 26px; font-size: 12.8px; color: var(--ink2); padding-top: 4px; }
+.measures b { color: var(--ink); font-weight: 620; }
+.measures div { padding-left: 12px; border-left: 2px solid var(--tint2); }
+
+/* board E: phone width */
+.wk-h { display: flex; align-items: center; gap: 8px; padding: 14px 16px 6px; font-weight: 680; font-size: 13px; }
+.wk-h small { color: var(--ink3); font-weight: 520; font-size: 12px; }
+.wk-h .n { margin-left: auto; font-size: 12px; color: var(--ink2); background: var(--tint2); padding: 1px 8px; border-radius: 20px; font-weight: 640; }
+.wk-r { display: flex; align-items: center; gap: 10px; min-height: 60px; padding: 8px 16px; border-top: 1px solid var(--rule); }
+.wk-r .dot { margin-top: 1px; }
+.wk-r .mid { flex: 1; min-width: 0; }
+.wk-r .tt { font-weight: 600; font-size: 14.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wk-r .sub { color: var(--ink2); font-size: 12.5px; display: flex; gap: 8px; align-items: center; margin-top: 2px; white-space: nowrap; }
+.wk-r .sub .late { color: var(--bad-ink); font-weight: 640; }
+.wk-r .face { width: 26px; height: 26px; border-color: var(--bg); }
+.phone .tl-nd { height: 52px; padding: 0 16px; }
+.side-notes { display: flex; flex-direction: column; gap: 12px; color: var(--ink2); font-size: 13px; padding-top: 6px; max-width: 520px; }
+.side-notes b { color: var(--ink); }
+</style>
+</head>
+<body>
+<p class="sheet-title">The channel Board: the “Timeline” view</p>
+<p class="sheet-sub">The screen of plan <b>workspace-board-depth</b>, step BD11. Every board has a numbered list of its changes; a red pin on the board names the line. Sample tasks, names and dates are examples; today is Thursday 26 November.</p>
+<div id="root"></div>
+<script>
+var q = new URLSearchParams(location.search);
+if (q.get('theme') === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
+var only = q.get('f'), TRL = q.get('lang') === 'tr', NONOTES = q.get('notes') === '0';
+var TR = {
+  'winter-campaign': 'kis-kampanyasi', 'Getting the winter campaign ready': 'Kış kampanyasını hazırlıyoruz', '8 people': '8 kişi',
+  'Messages': 'Mesajlar', 'Board': 'Pano', 'Decisions': 'Kararlar', 'Files': 'Dosyalar', 'Summary': 'Özet', 'Memory': 'Bellek',
+  'Open tasks': 'Açık görev', 'Due this week': 'Bu hafta bitecek', 'Overdue': 'Gecikmiş', 'Done in the last 7 days': 'Son 7 günde biten',
+  'List': 'Liste', 'Timeline': 'Zaman çizelgesi', 'Week': 'Hafta', 'Month': 'Ay', 'Quarter': 'Çeyrek', 'Today': 'Bugün',
+  'Search the cards': 'Kartlarda ara', 'Only mine': 'Yalnız benimkiler', 'Filter': 'Filtre', 'Automations': 'Otomasyonlar', 'New task': 'Yeni görev',
+  'To do': 'Yapılacak', 'In progress': 'Sürüyor', 'Waiting': 'Bekliyor', 'Done': 'Bitti',
+  'No date': 'Tarihsiz', 'Tasks with neither a start nor a due date': 'Başlangıcı da bitişi de olmayan görevler',
+  'November 2026': 'Kasım 2026', 'December 2026': 'Aralık 2026', 'October 2026': 'Ekim 2026',
+  'Winter campaign landing page copy': 'Kış kampanyası açılış sayfası metni', 'Reshoot the product photos': 'Ürün fotoğraflarını yeniden çek',
+  'Clean the newsletter list': 'Bülten listesini temizle', 'Set up the discount codes': 'İndirim kodlarını kur',
+  'Home page banner design': 'Ana sayfa afiş tasarımı', 'Ad pictures (3 sizes)': 'Reklam görselleri (3 boyut)',
+  'Update the shipping texts': 'Kargo metinlerini güncelle', 'Product page texts': 'Ürün sayfası metinleri',
+  'Campaign budget approval': 'Kampanya bütçe onayı', 'Price list from the supplier': 'Tedarikçiden fiyat listesi',
+  'Campaign calendar': 'Kampanya takvimi', 'Colour palette choice': 'Renk paleti seçimi',
+  '2 days late': '2 gün gecikti', '1 day late': '1 gün gecikti', 'Starts before T-138 ends': 'T-138 bitmeden başlıyor',
+  'Waits for': 'Beklediği', 'days': 'gün', 'day': 'gün', 'Nov': 'Kas', 'Dec': 'Ara', 'Oct': 'Eki',
+  'Mon': 'Pzt', 'Tue': 'Sal', 'Wed': 'Çar', 'Thu': 'Per', 'Fri': 'Cum', 'Sat': 'Cmt', 'Sun': 'Paz',
+  'At rest': 'Durduğu hâl', 'Pointed at': 'Üzerine gelince', 'Moving the bar': 'Çubuğu taşırken', 'Moving one end': 'Bir ucu çekerken',
+  'One date': 'Tek tarih', 'Starts too early': 'Erken başlıyor', 'With the keyboard': 'Klavyeyle', 'May not change': 'Değiştiremeyen',
+  '“No date”, open': '“Tarihsiz”, açık', 'No task has a date': 'Tarihli görev yok',
+  'No task has a date yet': 'Henüz tarihli görev yok', 'Give a task a start or a due date to see it here.': 'Bir göreve başlangıç ya da bitiş tarihi verin, burada görünsün.',
+  'This week': 'Bu hafta', 'Next week': 'Gelecek hafta', 'Last week': 'Geçen hafta', 'Due': 'Bitiş', 'Timeline at 390 px': '390 px’te Zaman çizelgesi',
+  'Timeline': 'Zaman çizelgesi', 'The view as it opens': 'Görünüm açıldığında', 'The states of a bar': 'Bir çubuğun hâlleri',
+  'The other two scales': 'Öteki iki ölçek', 'Sizes, three times enlarged': 'Ölçüler, üç kat büyütülmüş', 'Phone width': 'Telefon genişliği',
+  '“Month”: a day is 30 px; tasks in rows, grouped by column': '“Ay”: bir gün 30 px; görevler satırda, sütuna göre gruplu',
+  'Eight states of one bar, and the two states of the view without rows': 'Bir çubuğun sekiz hâli ve satırsız görünümün iki hâli',
+  '“Week”: a day is 75 px. “Quarter”: a week is 80 px': '“Hafta”: bir gün 75 px. “Çeyrek”: bir hafta 80 px',
+  'A row, a bar, a diamond and today’s line': 'Bir satır, bir çubuk, bir baklava ve bugünün çizgisi',
+  'No bars: the List view grouped by week': 'Çubuk yok: haftaya göre gruplu Liste görünümü'
+};
+function L(s) { return TRL && TR[s] ? TR[s] : s; }
+if (TRL) document.querySelectorAll('.sheet-title, .sheet-sub').forEach(function (e) { e.style.display = 'none'; });
+function I(n, c) { return '<i class="bi bi-' + n + (c ? ' ' + c : '') + '"></i>'; }
+function pin(n) { return '<span class="pin">' + n + '</span>'; }
+
+/* Sample tasks: s and d are days counted from Monday 16 November 2026; today is day 10. */
+var NOW = 10;
+var T = {
+  142: { t: 'Winter campaign landing page copy', s: 9, d: 12, who: 'E' },
+  145: { t: 'Reshoot the product photos', s: 14, d: 16, who: 'M' },
+  150: { t: 'Set up the discount codes', d: 14, who: 'S' },
+  147: { t: 'Clean the newsletter list', who: 'A' },
+  138: { t: 'Home page banner design', s: 4, d: 11, who: 'M' },
+  141: { t: 'Ad pictures (3 sizes)', s: 8, d: 15, who: 'M', after: 138 },
+  139: { t: 'Update the shipping texts', s: 3, d: 8, who: 'S', late: '2 days late' },
+  143: { t: 'Product page texts', s: 14, d: 18, who: 'A', after: 142 },
+  133: { t: 'Campaign budget approval', s: 7, d: 10, who: 'E' },
+  136: { t: 'Price list from the supplier', s: 2, d: 9, who: 'S', late: '1 day late' },
+  128: { t: 'Campaign calendar', s: 0, d: 9, who: 'E', fin: 1 },
+  130: { t: 'Colour palette choice', s: 1, d: 6, who: 'M', fin: 1 }
+};
+var GROUPS = [['To do', 'gray', 'todo', [142, 145, 150]], ['In progress', 'blue', 'doing', [138, 141, 139, 143]], ['Waiting', 'amber', 'waiting', [133, 136]], ['Done', 'green', 'done', [128, 130]]];
+var DOW = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+function dayNum(n) { return n < -15 ? 47 + n : (n < 15 ? 16 + n : n - 14); }
+function monthOf(n) { return n < -15 ? 'Oct' : (n < 15 ? 'Nov' : 'Dec'); }
+function dstr(n) { return dayNum(n) + ' ' + L(monthOf(n)); }
+function face(f) { return '<span class="face f-' + f + '">' + f + '</span>'; }
+function faces(list) { return '<span class="faces">' + list.map(face).join('') + '</span>'; }
+
+/* One bar, diamond or label of a task on a lane; x is the left edge of day 0 of the lane. */
+function mark(id, start, w, o) {
+  o = o || {};
+  var c = T[id], tone = o.tone || 'gray', h = '';
+  var s = (c.s === undefined ? c.d : c.s) + (o.shift || 0), d = c.d + (o.shift || 0) + (o.grow || 0);
+  var left = (s - start) * w + 2, width = (d - s + 1) * w - 4;
+  if (c.s === undefined) {
+    left = (c.d - start) * w + w / 2 - 7;
+    return '<span class="dia d-' + o.dot + '" style="left:' + left + 'px"></span><span class="tb-out" style="left:' + (left + 24) + 'px">' + L(c.t) + (o.pin ? pin(o.pin) : '') + '</span>';
+  }
+  var clash = c.after && T[c.after] && c.s <= T[c.after].d && !o.noclash;
+  var cls = 'tb t-' + (clash ? 'rose' : tone) + (o.cls ? ' ' + o.cls : '');
+  var inside = width >= 150 && !o.bare;
+  var grips = o.grips ? '<span class="grip l' + (o.grips === 'l' ? ' act' : '') + '"></span><span class="grip r' + (o.grips === 'r' ? ' act' : '') + '"></span>' : '';
+  h += '<span class="' + cls + (inside ? '' : ' bare') + '" style="left:' + left + 'px;width:' + width + 'px">' + grips + (inside ? (c.fin ? I('check2') : '') + (clash ? I('exclamation-triangle-fill') : '') + L(c.t) : '') + '</span>';
+  var out = (inside || o.nolabel ? '' : L(c.t)) + (c.late && !o.nolate ? '<span class="late">' + L(c.late) + '</span>' : '') + (clash && !inside ? '<span class="wait">' + I('exclamation-triangle-fill') + '</span>' : '') + (o.pin ? pin(o.pin) : '');
+  if (out) h += '<span class="tb-out" style="left:' + (left + width + 8) + 'px">' + out.replace(/^<span class="late"/, '<span class="late" style="margin-left:0"') + '</span>';
+  return h;
+}
+/* The head lines of a scale. kind: month (a number a day), week (weekday and number), quarter (a number a week). */
+function scaleHead(start, days, w, kind) {
+  var h1 = '', h2 = '', n, x, last = '';
+  for (n = start; n < start + days; n++) {
+    x = (n - start) * w;
+    var m = monthOf(n);
+    if (m !== last) { h1 += '<span style="left:' + x + 'px">' + L({ Oct: 'October 2026', Nov: 'November 2026', Dec: 'December 2026' }[m]) + '</span>'; last = m; }
+    var dow = ((n % 7) + 7) % 7, we = dow > 4, now = n === NOW;
+    if (kind === 'quarter') { if (dow === 0) h2 += '<span style="left:' + x + 'px;width:' + (w * 7) + 'px">' + dayNum(n) + '</span>'; continue; }
+    var txt = kind === 'week' ? L(DOW[dow]) + ' ' + dayNum(n) : dayNum(n);
+    h2 += '<span class="' + (we ? 'we' : '') + (now ? ' now' + (kind === 'week' ? ' wide' : '') : '') + '" style="left:' + x + 'px;width:' + w + 'px">' + (now ? '<b>' + txt + '</b>' : txt) + '</span>';
+  }
+  return '<div class="tl-h1">' + h1 + '</div><div class="tl-h2">' + h2 + '</div>';
+}
+function backdrop(start, days, w, kind) {
+  var h = '', n;
+  for (n = start; n < start + days; n++) {
+    var dow = ((n % 7) + 7) % 7, x = (n - start) * w;
+    if (dow === 5 && kind !== 'quarter') h += '<span class="tl-we" style="left:' + x + 'px;width:' + (2 * w) + 'px"></span>';
+    if (dow === 0 && n > start) h += '<span class="tl-wk" style="left:' + x + 'px"></span>';
+  }
+  if (NOW >= start && NOW < start + days) h += '<span class="tl-now" style="left:' + ((NOW - start) * w + w / 2 - 1) + 'px"></span>';
+  return h;
+}
+function arrow(x1, y1, x2, y2, clash) {
+  var down = y2 > y1, sx = x1 - 12, sy = y1 + (down ? 12 : -12), p;
+  if (x2 - 6 > sx + 6) p = 'M' + sx + ' ' + sy + ' V' + y2 + ' H' + (x2 - 6);
+  else p = 'M' + sx + ' ' + sy + ' V' + (y2 + (down ? -20 : 20)) + ' H' + (x2 - 14) + ' V' + y2 + ' H' + (x2 - 6);
+  return '<path d="' + p + '"' + (clash ? ' class="clash"' : '') + '/><polygon' + (clash ? ' class="clash"' : '') + ' points="' + (x2 - 7) + ',' + (y2 - 4) + ' ' + (x2 - 1) + ',' + y2 + ' ' + (x2 - 7) + ',' + (y2 + 4) + '"/>';
+}
+/* The whole view: the task pane and the grid. o: start, days, w, kind, groups, pins, hov, nodate. */
+function timeline(o) {
+  var left = '<div class="tl-lh">' + navs(o.pins ? pin(3) : '') + '</div>', right = scaleHead(o.start, o.days, o.w, o.kind);
+  var y = 0, pos = {}, body = '', arrows = '';
+  o.groups.forEach(function (g, gi) {
+    var ids = g[3].filter(function (id) { return !o.ids || o.ids.indexOf(id) > -1; });
+    left += '<div class="tl-g">' + I('chevron-down') + '<span class="dot d-' + g[2] + '"></span>' + L(g[0]) + '<span class="n">' + ids.length + '</span>' + (o.pins && gi === 0 ? pin(5) : '') + '</div>';
+    body += '<div class="tl-g"></div>';
+    y += 37;
+    ids.forEach(function (id) {
+      var c = T[id], hov = o.hov === id;
+      left += '<div class="tl-r' + (hov ? ' hov' : '') + (c.fin ? ' fin' : '') + '"><span class="num-id">T-' + id + '</span><span class="tt">' + L(c.t) + '</span>' + (o.pins && id === 142 ? pin(4) : '') + face(c.who) + '</div>';
+      body += '<div class="tl-r' + (hov ? ' hov' : '') + '">' + mark(id, o.start, o.w, { tone: g[1], dot: g[2], pin: o.pins && o.pins[id] }) + '</div>';
+      pos[id] = y + 21;
+      y += 41;
+    });
+  });
+  Object.keys(T).forEach(function (id) {
+    var c = T[id], a = c.after;
+    if (!a || pos[id] === undefined || pos[a] === undefined) return;
+    arrows += arrow((T[a].d - o.start + 1) * o.w - 2, pos[a], (c.s - o.start) * o.w + 2, pos[id], c.s <= T[a].d);
+  });
+  right += body + backdrop(o.start, o.days, o.w, o.kind) + '<svg class="tl-arrows" width="' + (o.days * o.w) + '" height="' + y + '">' + arrows + '</svg>';
+  var nd = o.nodate === undefined ? '' : '<div class="tl-nd">' + I('chevron-right') + L('No date') + '<span class="n">' + o.nodate + '</span><small>' + L('Tasks with neither a start nor a due date') + '</small>' + (o.pins ? pin(11) : '') + '</div>';
+  return '<div class="tl"><div class="tl-grid"><div class="tl-left">' + left + '</div><div class="tl-right">' + right + '</div></div>' + nd + '</div>';
+}
+
+var TABS = [['Messages', 0, 'chat-dots'], ['Board', 1, 'kanban', 9], ['Decisions', 0, 'patch-check', 6], ['Files', 0, 'folder2', 14], ['Summary', 0, 'card-text'], ['Memory', 0, 'lightbulb']];
+function head(phone) {
+  var h = '<div class="ch-head">' + (phone ? '<span class="ib lg fill">' + I('chevron-left') + '</span>' : '') + '<span class="tile t-blue">' + I('hash') + '</span><div><div class="ch-name">' + L('winter-campaign') + '</div><div class="ch-desc">' + L('Getting the winter campaign ready') + '</div></div>';
+  if (!phone) h += '<div class="ch-faces">' + faces(['E', 'A', 'M', 'S']).replace('</span></span>', '</span><span class="face f-more">+4</span></span>') + L('8 people') + '</div>';
+  h += '</div><div class="tabs">';
+  TABS.slice(0, phone ? 4 : 6).forEach(function (t) { h += '<span class="tab' + (t[1] ? ' on' : '') + '">' + (phone ? '' : I(t[2])) + L(t[0]) + (t[3] && !phone ? '<span class="n">' + t[3] + '</span>' : '') + '</span>'; });
+  return h + '</div>';
+}
+function counts() {
+  var c = [['t-blue', 'list-check', 9, 'Open tasks'], ['t-amber', 'calendar-week', 4, 'Due this week'], ['t-rose', 'exclamation-circle', 2, 'Overdue'], ['t-green', 'check2-circle', 3, 'Done in the last 7 days']];
+  return '<div class="counts">' + c.map(function (x) { return '<div class="count"><span class="tile ' + x[0] + '">' + I(x[1]) + '</span><div><div class="num">' + x[2] + '</div><div class="lbl">' + L(x[3]) + '</div></div></div>'; }).join('') + '</div>';
+}
+function seg(p, icons) {
+  return '<span class="seg"><span>' + I('kanban') + (icons ? '' : L('Board')) + '</span><span>' + I('list-ul') + (icons ? '' : L('List')) + '</span><span class="on">' + I('bar-chart-steps') + L('Timeline') + '</span></span>' + (p || '');
+}
+function scaleSeg(on, p) { return '<span class="seg">' + ['Week', 'Month', 'Quarter'].map(function (s) { return '<span class="' + (s === on ? 'on' : '') + '">' + L(s) + '</span>'; }).join('') + '</span>' + (p || ''); }
+function navs(p) { return '<span class="navs"><span class="ib line">' + I('chevron-left') + '</span><span class="btn sm">' + L('Today') + '</span><span class="ib line">' + I('chevron-right') + '</span></span>' + (p || ''); }
+function bar(scale, pins) {
+  return '<div class="bar">' + seg(pins ? pin(1) : '') + scaleSeg(scale, pins ? pin(2) : '') + '<span class="grow"></span><span class="search">' + I('search') + L('Search the cards') + '</span><span class="chip">' + I('person') + L('Only mine') + '</span><span class="btn">' + I('funnel') + L('Filter') + '</span><span class="btn flow">' + I('lightning-charge-fill') + L('Automations') + '<span class="n">2</span></span><span class="btn primary">' + I('plus-lg') + L('New task') + '</span></div>';
+}
+function frame(inner, cls) { return '<div class="frame' + (cls ? ' ' + cls : '') + '">' + inner + '</div>'; }
+function changes(rows) {
+  if (NONOTES) return '';
+  return '<div class="chg"><div class="chg-row"><span>#</span><span>Part</span><span>Today</span><span>New</span><span>Step</span></div>' + rows.map(function (r, i) {
+    return '<div class="chg-row">' + pin(i + 1) + '<b>' + r[0] + '</b><span class="was">' + r[1] + '</span><span>' + r[2] + '</span><span class="st">' + r[3] + '</span></div>';
+  }).join('') + '</div>';
+}
+function wrap(letter, title, sub, body, rows) {
+  return '<div class="frame-wrap" id="f' + letter + '"><div class="frame-head"><span class="frame-letter">' + letter + '</span><span class="frame-title">' + L(title) + '</span><span class="frame-sub">' + L(sub) + '</span></div>' + body + (rows ? changes(rows) : '') + '</div>';
+}
+
+/* A: the view as it opens, scale "Month": 35 days of 30 px from Monday 16 November. */
+var A = frame(head() + counts() + bar('Month', 1) + timeline({ start: 0, days: 36, w: 30, kind: 'month', groups: GROUPS, nodate: 1,
+  pins: { 142: 6, 150: 7, 143: 8, 141: 9, 139: 10 } }));
+
+/* B: the states of one bar on a strip of 12 days of 28 px (Monday 23 November first). */
+function strip(inner, o) {
+  o = o || {};
+  var w = 28, start = 7, days = 12, h2 = '', n;
+  for (n = start; n < start + days; n++) { var dow = n % 7; h2 += '<span class="' + (dow > 4 ? 'we' : '') + (n === NOW && !o.nonow ? ' now' : '') + '" style="left:' + ((n - start) * w) + 'px;width:' + w + 'px">' + (n === NOW && !o.nonow ? '<b>' + dayNum(n) + '</b>' : dayNum(n)) + '</span>'; }
+  var bd = '<span class="tl-we" style="left:' + (5 * w) + 'px;width:' + (2 * w) + 'px"></span>' + (o.nonow ? '' : '<span class="tl-now" style="left:' + ((NOW - start) * w + w / 2 - 1) + 'px"></span>');
+  return '<div class="strip' + (o.tall ? ' tall' : '') + '"><div class="tl-h2">' + h2 + '</div>' + bd + inner + '</div>';
+}
+function lane(top, inner) { return '<div class="lane" style="top:' + top + 'px">' + inner + '</div>'; }
+function cell(n, title, sub, body) { return '<div><div class="cap">' + pin(n) + L(title) + (sub ? ' <small>' + sub + '</small>' : '') + '</div>' + body + '</div>'; }
+var W = 28, S0 = 7;
+var tip = '<div class="tip" style="left:60px;top:50px"><b>' + L('Winter campaign landing page copy') + '</b>' + dstr(9) + ' – ' + dstr(12) + ' · 4 ' + L('days') + '<div class="ln"><span class="colchip"><span class="dot d-todo"></span>' + L('To do') + '</span>' + face('E') + '</div></div>';
+var tipClash = '<div class="tip" style="left:20px;top:92px;width:230px"><b>' + L('Ad pictures (3 sizes)') + '</b>' + dstr(8) + ' – ' + dstr(15) + ' · 8 ' + L('days') + '<div class="ln bad">' + I('exclamation-triangle-fill') + L('Starts before T-138 ends') + '</div></div>';
+var B = frame('<div class="st-grid">' +
+  cell(1, 'At rest', '', strip(lane(28, mark(142, S0, W, { tone: 'gray' })))) +
+  cell(2, 'Pointed at', '', '<div style="position:relative">' + strip(lane(28, mark(142, S0, W, { tone: 'gray', cls: 'hov', grips: 1, bare: 1 })), { tall: 1 }).replace('</div>$', '') + tip.replace('top:50px', 'top:66px') + '<span class="cur" style="left:112px;top:44px">' + I('cursor-fill') + '</span></div>') +
+  cell(3, 'Moving the bar', '', '<div style="position:relative">' + strip(lane(28, '<span class="tb-ghost" style="left:' + (2 * W + 2) + 'px;width:' + (4 * W - 4) + 'px"></span>' + mark(142, S0, W, { tone: 'gray', cls: 'drag', grips: 1, shift: 2, bare: 1 }))) + '<span class="dpill" style="left:' + (4 * W + 6) + 'px;top:70px">' + dstr(11) + ' – ' + dstr(14) + '</span><span class="cur" style="left:' + (6 * W) + 'px;top:44px">' + I('arrows-move') + '</span></div>') +
+  cell(4, 'Moving one end', '', '<div style="position:relative">' + strip(lane(28, mark(142, S0, W, { tone: 'gray', cls: 'drag', grips: 'r', grow: 2, bare: 1 }))) + '<span class="dpill" style="left:' + (6 * W + 10) + 'px;top:70px">' + L('Due') + ' ' + dstr(14) + '</span><span class="cur" style="left:' + (8 * W - 8) + 'px;top:42px">' + I('arrows') + '</span></div>') +
+  cell(5, 'One date', '', strip(lane(28, mark(150, S0, W, { dot: 'todo' })))) +
+  cell(6, 'Starts too early', '', '<div style="position:relative">' + strip(lane(28, mark(138, S0, W, { tone: 'blue', bare: 1 })) + lane(68, mark(141, S0, W, { tone: 'blue', bare: 1, cls: 'hov' })) + '<svg class="tl-arrows" width="336" height="156">' + arrow(5 * W - 2, 49, 1 * W + 2, 89, 1) + '</svg>', { tall: 1 }) + tipClash.replace('top:92px', 'top:106px') + '</div><div style="height:44px"></div>') +
+  cell(7, 'With the keyboard', '', strip(lane(28, mark(142, S0, W, { tone: 'gray', cls: 'focus', grips: 1, bare: 1 })))) +
+  cell(8, 'May not change', '', '<div style="position:relative">' + strip(lane(28, mark(142, S0, W, { tone: 'gray', bare: 1, cls: 'hov' }))) + '<span class="cur" style="left:112px;top:44px">' + I('cursor-fill') + '</span></div>') +
+  '</div><div class="st-grid" style="grid-template-columns:1fr 1fr;padding-top:0">' +
+  cell(9, '“No date”, open', '', '<div class="tl" style="margin:0"><div class="tl-nd" style="border-top:0">' + I('chevron-down') + L('No date') + '<span class="n">1</span></div><div class="tl-ndr"><span class="num-id">T-147</span><span class="tt">' + L('Clean the newsletter list') + '</span><span class="colchip"><span class="dot d-todo"></span>' + L('To do') + '</span>' + face('A') + '</div></div>') +
+  cell(10, 'No task has a date', '', '<div class="tl" style="margin:0"><div class="empty">' + I('bar-chart-steps') + '<b>' + L('No task has a date yet') + '</b>' + L('Give a task a start or a due date to see it here.') + '</div></div>') +
+  '</div>');
+
+/* C: the two other scales, three groups' rows each. */
+var CG = GROUPS.slice(0, 2);
+var C = frame('<div class="bar">' + scaleSeg('Week', pin(1)) + '</div>' + timeline({ start: 7, days: 14, w: 75, kind: 'week', groups: CG, ids: [142, 145, 150, 138, 141], count: '' }) +
+  '<div class="bar">' + scaleSeg('Quarter', pin(2)) + '</div>' + timeline({ start: -46, days: 92, w: 80 / 7, kind: 'quarter', groups: CG, ids: [142, 145, 150, 138, 141], count: '' }));
+
+/* D: the sizes. */
+var D = frame('<div class="big-row"><div class="bigbox"><div class="in"><div class="tl-h2" style="border-top:1px solid var(--rule)">' +
+  [9, 10, 11, 12, 13, 14, 15, 16, 17].map(function (n, i) { return '<span class="' + (n % 7 > 4 ? 'we' : '') + (n === NOW ? ' now' : '') + '" style="left:' + (i * 30) + 'px;width:30px">' + (n === NOW ? '<b>' + dayNum(n) + '</b>' : dayNum(n)) + '</span>'; }).join('') + '</div>' +
+  '<div class="tl-r" style="padding:0">' + mark(142, 9, 30, { tone: 'gray', grips: 1, cls: 'hov', bare: 1, nolabel: 1 }) + '<span class="dia d-todo" style="left:188px"></span></div>' +
+  '<span class="tl-we" style="left:90px;width:60px;top:28px;bottom:0"></span><span class="tl-now" style="left:44px;top:24px"></span></div></div>' +
+  '<div class="measures">' +
+  '<div><b>Task pane</b> 280 px wide; its head 56 px, the same as the two head lines, holds “‹”, “Today”, “›”.</div><div><b>Head lines</b> 28 px each: the months (12.5 px, weight 660), then the days (11.5 px, tabular numbers).</div>' +
+  '<div><b>A day</b> 30 px on “Month”, 75 px on “Week”; on “Quarter” a week is 80 px.</div><div><b>Today</b> its number in a filled 22 px circle of the accent; a line 2 px wide down the grid.</div>' +
+  '<div><b>Row</b> 40 px with a 1 px rule; on touch 48 px.</div><div><b>Group row</b> 36 px on the gray surface: chevron, 9 px dot, name (weight 660), count pill.</div>' +
+  '<div><b>Bar</b> 24 px high, 8 px from the row’s top, corner 12 px, 2 px free at both ends; the tone’s subtle fill, its ink, a 1 px line of the ink at 30%.</div><div><b>Title</b> 12 px weight 620 inside a bar of 150 px or wider, else after it, 8 px away, in the second ink.</div>' +
+  '<div><b>Grips</b> 4 × 12 px, corner 2 px, 5 px from each end; the one being pulled 5 × 16 px.</div><div><b>Diamond</b> 14 px square turned 45°, corner 3 px, in the column’s dot tone, centred on its day.</div>' +
+  '<div><b>Weekend</b> the gray tint at 55% over Saturday and Sunday; a 1 px rule before each Monday.</div><div><b>Arrow</b> 1.5 px in the third ink, a 6 px head, leaving 12 px before the bar’s end; rose when the bar starts too early.</div>' +
+  '</div></div>');
+
+/* E: phone width. */
+function wkRow(id, tone, range, late) { var c = T[id]; return '<div class="wk-r"><span class="dot d-' + tone + '"></span><div class="mid"><div class="tt">' + L(c.t) + '</div><div class="sub">' + range + (late ? '<span class="late">' + L(late) + '</span>' : '') + '</div></div>' + face(c.who) + '</div>'; }
+function wkHead(name, range, n, p) { return '<div class="wk-h">' + L(name) + '<small>' + range + '</small>' + (p || '') + '<span class="n">' + n + '</span></div>'; }
+var phoneBar = '<div class="bar"><div class="line">' + seg(pin(1), 1) + '<span class="grow"></span><span class="btn primary">' + I('plus-lg') + L('New task') + '</span></div><div class="line"><span class="search">' + I('search') + L('Search the cards') + '</span><span class="ib lg fill">' + I('person') + '</span><span class="ib lg fill">' + I('funnel') + '</span></div></div>';
+var E1 = frame(head(1) + phoneBar +
+  wkHead('This week', dstr(7) + ' – ' + dstr(13), 5, pin(2)) + wkRow(139, 'doing', dstr(3) + ' – ' + dstr(8), '2 days late') + wkRow(136, 'waiting', dstr(2) + ' – ' + dstr(9), '1 day late') + wkRow(133, 'waiting', dstr(7) + ' – ' + dstr(10)) + wkRow(138, 'doing', dstr(4) + ' – ' + dstr(11)) + wkRow(142, 'todo', dstr(9) + ' – ' + dstr(12) + pin(3)) +
+  wkHead('Next week', dstr(14) + ' – ' + dstr(20), 4) + wkRow(150, 'todo', L('Due') + ' ' + dstr(14)) + wkRow(141, 'doing', dstr(8) + ' – ' + dstr(15)) + wkRow(145, 'todo', dstr(14) + ' – ' + dstr(16)) + wkRow(143, 'doing', dstr(14) + ' – ' + dstr(18)), 'phone');
+var E = '<div class="phones"><div><div class="cap">' + L('Timeline at 390 px') + '</div>' + E1 + '</div><div class="side-notes"><div>' + [
+  '<b>No bars.</b> Under 768 px the view is the List view grouped by the week of the due date (the start when there is no due date), the current week open first.',
+  '<b>The scale control and the arrows are not drawn.</b> The three views stay in the segmented control; “Board” and “List” show their icons only.',
+  '<b>Nothing is dragged.</b> A press on a row opens the task drawer, where the dates are changed.'
+].join('</div><div>') + '</div></div></div>';
+
+var frames = {
+  A: wrap('A', 'The view as it opens', '“Month”: a day is 30 px; tasks in rows, grouped by column', A, [
+    ['Third view', 'The segmented control holds “Board” and “List”.', 'A third choice “Timeline” with the icon <code>bar-chart-steps</code>. The choice is kept per browser as today (<code>ws-board-view</code>). The figures row, the search, “Only mine”, “Filter”, “Automations” and “New task” are the same as on the two other views.', 'BD11'],
+    ['Scale', 'None; the group chips stand here on “Board”.', 'In place of the group chips (“By status”, …), which this view does not draw: a segmented control “Week”, “Month”, “Quarter”; “Month” as it opens, the choice kept per browser.', 'BD11'],
+    ['Moving in time', 'None.', 'In the task pane’s head, at the grid’s corner: a round 30 px button “‹” with a 1 px line, the pill button “Today”, a round “›”. One step is the scale’s unit (a week, a month, a quarter); “Today” brings today’s line to the grid’s first third. The grid also scrolls sideways with the wheel (Shift) and by dragging its empty part.', 'BD11'],
+    ['Task pane', 'None.', '280 px wide, fixed while the grid scrolls sideways. A row: the number in the third ink, the title cut with three dots, the first assignee’s face (22 px). A press on a row or a bar opens the task drawer.', 'BD11'],
+    ['Group row', 'None.', 'A row for each column of the channel in the board’s order (the five statuses when the channel made none), 36 px on the gray surface: chevron, the column’s dot, name, count of its tasks with a date. A press folds the group; a column with no dated task is not drawn.', 'BD11'],
+    ['A task with both dates', 'None.', 'A bar from its start day to its due day in the tone of its status (gray, blue, amber, green), the title inside when the bar is 150 px or wider, else after it. Inside a group the rows stand by start date, then due date.', 'BD11'],
+    ['A task with one date', 'None.', 'A diamond on that day in the column’s dot tone, the title after it.', 'BD11'],
+    ['A dependency', 'Shown only in the task drawer (“Waits for”).', 'A thin arrow (<code>ws_task_links</code>) that leaves the lower edge of the task waited for 12 px before its end, runs down (or up) and enters the waiting task’s start; drawn only when both rows are on the grid, under the bars’ lift.', 'BD11'],
+    ['A bar that starts too early', 'None.', 'A bar that starts on or before the due day of the task it waits for takes the rose tone and a warning triangle; its arrow is rose and turns back around the bar.', 'BD11'],
+    ['A late task', 'The card’s due chip is rose.', 'The bar keeps its tone; after it the words “2 days late” in rose, weight 640. A finished task shows a check before its title and no lateness.', 'BD11'],
+    ['“No date”', 'None.', 'A fold row 44 px under the grid with the count and the quiet line “Tasks with neither a start nor a due date”; closed as the view opens. Not drawn when every task has a date.', 'BD11']
+  ]),
+  B: wrap('B', 'The states of a bar', 'Eight states of one bar, and the two states of the view without rows', B, [
+    ['At rest', 'None.', 'As on board A: no grips, the default pointer.', 'BD11'],
+    ['Pointed at', 'None.', 'The bar lifts (the lift shadow, its line at 55%), a grip appears 5 px from each end and its row takes the gray fill in both panes. After 400 ms a card 250 px wide under the bar: the title, “25 Nov – 28 Nov · 4 days”, the column’s chip and the faces. The pointer is “grab” on the bar, “ew-resize” on a grip.', 'BD11, part 2'],
+    ['Moving the bar', 'None.', 'Dragging the bar moves both dates by whole days (<code>ws_task_move_dates()</code>); a dashed outline stays at the old place, a dark pill under the bar reads the new dates. Dropped: saved at once, the dependants’ arrows redrawn. Esc while dragging puts it back.', 'BD11, part 2'],
+    ['Moving one end', 'None.', 'Dragging a grip changes that date only; the grip grows to 5 × 16 px and the pill reads “Due 30 Nov” or “Start 24 Nov”. An end cannot pass the other: the bar stays one day long.', 'BD11, part 2'],
+    ['One date', 'None.', 'The diamond is dragged as a whole and moves its one date; it has no grips.', 'BD11, part 2'],
+    ['Starts too early', 'None.', 'The card adds a rose line with the triangle: “Starts before T-138 ends”. Nothing is refused: the bar may be dropped anywhere.', 'BD11'],
+    ['With the keyboard', 'None.', 'Tab reaches each bar in the rows’ order; the focus ring is a 1.5 px accent line with a 3 px subtle halo. Left and Right move the bar a day, Shift with Left or Right moves the due date, Alt the start date; Enter opens the drawer. Each move is said to a screen reader as the pill reads.', 'BD11, part 2'],
+    ['May not change', 'None.', 'Who may not change the task gets the lift and the card, but no grips, no drag and the default pointer; the keys move nothing.', 'BD11, part 2'],
+    ['“No date”, open', 'None.', 'Rows 40 px: number, title, the column’s chip, the face. A press opens the drawer. Up to 50 rows, then “Show more”.', 'BD11'],
+    ['No task has a date', 'None.', 'In place of the grid: the view’s icon, “No task has a date yet”, “Give a task a start or a due date to see it here.” “No date” stands under it, open.', 'BD11']
+  ]),
+  C: wrap('C', 'The other two scales', '“Week”: a day is 75 px. “Quarter”: a week is 80 px', C, [
+    ['“Week”', 'None.', 'Fourteen days fill the grid at 1360 px; the day line reads the weekday and the number (“Thu 26”), today in a filled pill. Bars as on “Month”.', 'BD11'],
+    ['“Quarter”', 'None.', 'The day line reads the number of each Monday, a rule before each; no weekend tint. Titles stand after the bars that are under 150 px. A bar shorter than 8 px is drawn 8 px wide.', 'BD11']
+  ]),
+  D: wrap('D', 'Sizes, three times enlarged', 'A row, a bar, a diamond and today’s line', D, null),
+  E: wrap('E', 'Phone width', 'No bars: the List view grouped by week', E, [
+    ['Views', 'Two choices with their words.', 'Three choices; “Board” and “List” as icons, the chosen “Timeline” with its word. Height 40 px as built.', 'BD11'],
+    ['Week head', 'None.', 'The week’s name (“Last week”, “This week”, “Next week”, then its dates alone), its dates in the third ink, the count. Weeks with no task are not drawn; a late unfinished task stands in the current week.', 'BD11'],
+    ['Row', 'The List view’s row.', '60 px: the column’s dot, the title (14.5 px, weight 600), under it the dates (“25 Nov – 28 Nov”, or “Due 30 Nov”) and the lateness in rose; the face 26 px at the end.', 'BD11']
+  ])
+};
+document.getElementById('root').innerHTML = Object.keys(frames).filter(function (k) { return !only || only.indexOf(k) > -1; }).map(function (k) { return frames[k]; }).join('');
+</script>
+</body>
+</html>
