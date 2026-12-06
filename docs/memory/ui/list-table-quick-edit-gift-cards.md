@@ -18,7 +18,7 @@ module: gift_card_list_edit
 
 ## How is a change checked and written?
 - `pg_gift_card_quick_update()` fills a throwaway liveform (`gift_card_quick_edit`) with the stored card as the screen opens it plus the one change (`pg_gift_card_quick_form_values()`) and runs the screen's `pg_gift_card_form_check($form, 'edit')`: a balance of 0 or above under the column's ceiling, a real date or blank. The first field error is the refusal's message.
-- The write is the screen's own `pg_gift_card_form_write()` (`includes/forms/gift_card_form.php`), the only UPDATE of these columns: the balance only over `balance_was`, the notes only over the ones read (`notes_was`). A guard that fails writes nothing. Unchanged values write nothing; a change logs "gift card (…) was changed on the gift card list".
+- The write is the screen's own `pg_gift_card_form_write()` (`includes/forms/gift_card_form.php`), the only UPDATE of these columns: the balance only over `balance_was`, the notes only over `notes_was`: for a notes edit the ones their cell opened with (`pg_gift_card_quick_notes_was()`, line ends compared as `\n`), else the ones read. A line a cancelled order added after the list was drawn answers `changed`; before (bug hunt 2026-12-06) the notes edit wrote over it. A guard that fails writes nothing. Unchanged values write nothing; a change logs "gift card (…) was changed on the gift card list".
 - The answer is the row read again (`pg_gift_card_list_sql($id)`, `pg_gift_card_list_row_cells()`), every cell with its field's value, so the code's colour, No balance and Expired follow the change.
 
 ## Who may change them?

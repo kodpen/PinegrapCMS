@@ -197,3 +197,12 @@ function test_gift_card_quick_log_line_masks_the_code()
 	pg_assert_false(strpos($line, '4059') !== false, 'never the spendable code');
 	pg_assert_contains('"old" to "new"', $line, 'what changed');
 }
+
+function test_gift_card_quick_notes_was_is_the_one_the_cell_opened_with()
+{
+	pg_assert_same("One\r\nTwo", pg_gift_card_quick_notes_was('notes', "One\nTwo", "One\r\nTwo"), 'the stored notes, whatever line ends the page carried');
+	pg_assert_same('Old', pg_gift_card_quick_notes_was('notes', 'Old', 'Old'), 'unchanged since the list was drawn');
+	pg_assert_same(null, pg_gift_card_quick_notes_was('notes', 'Old', "Old\nOrder 1001 was cancelled."), 'a line a cancelled order added since is not overwritten');
+	pg_assert_same('Old', pg_gift_card_quick_notes_was('notes', null, 'Old'), 'a page that did not send it compares with the ones read');
+	pg_assert_same("Old\nmore", pg_gift_card_quick_notes_was('balance', '12,50', "Old\nmore"), 'another field leaves the notes as read');
+}

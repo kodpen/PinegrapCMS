@@ -128,6 +128,34 @@ function pg_gift_card_quick_balance_was($field, $was, $stored)
 }
 
 /**
+ * The notes a quick edit may be written over (the screen's notes_was): for
+ * the notes, the stored ones only while they are the ones the cell opened
+ * with, so a line a cancelled order added since the list was drawn is not
+ * overwritten; for another field, or a page that did not send them, the
+ * stored ones. Line ends are compared as "\n": the page reads a stored
+ * "\r\n" as "\n". Null when the notes changed meanwhile. Pure.
+ *
+ * @param string      $field  the edited field
+ * @param string|null $was    the value the cell opened with (pg_list_edit_was())
+ * @param string      $stored the notes read now
+ * @return string|null
+ */
+function pg_gift_card_quick_notes_was($field, $was, $stored)
+{
+    $stored = (string) $stored;
+
+    if (($field !== 'notes') || ($was === null)) {
+        return $stored;
+    }
+
+    $lines = function ($text) {
+        return trim(preg_replace('/\r\n?/', "\n", (string) $text));
+    };
+
+    return ($lines($was) === $lines($stored)) ? $stored : null;
+}
+
+/**
  * The list's query, without its ORDER BY.
  *
  * @param int $id one gift card only, 0 for all
@@ -317,7 +345,8 @@ function pg_gift_card_quick_log_line($code, $label, $from, $to)
  * check (pg_gift_card_form_check(): a balance of 0 or above, a real
  * expiration date or blank) and save (pg_gift_card_form_write(): a typed
  * balance only over the one its cell opened with, else the balance is left
- * alone; the notes only over the ones read). The same values again write
+ * alone; the notes only over the ones their cell opened with,
+ * pg_gift_card_quick_notes_was()). The same values again write
  * nothing.
  *
  * @param int    $id
@@ -352,7 +381,9 @@ function pg_gift_card_quick_update($id, $field, $value, $user_id, array $quick_e
 
     $balance_was = pg_gift_card_quick_balance_was($field, $was, (int) $gift_card['balance']);
 
-    if ($balance_was === null) {
+    $notes_was = pg_gift_card_quick_notes_was($field, $was, (string) $gift_card['notes']);
+
+    if (($balance_was === null) || ($notes_was === null)) {
         return $refuse(lang('The gift card changed in the meantime. Reload the list and try again.'), 'changed');
     }
 
@@ -377,7 +408,7 @@ function pg_gift_card_quick_update($id, $field, $value, $user_id, array $quick_e
         'balance_was' => $balance_was,
         'expiration_date' => pg_gift_card_form_expiration($form->get_field_value('expiration_date')),
         'notes' => (string) $form->get_field_value('notes'),
-        'notes_was' => (string) $gift_card['notes'],
+        'notes_was' => $notes_was,
     );
     $form->remove_form();
 
