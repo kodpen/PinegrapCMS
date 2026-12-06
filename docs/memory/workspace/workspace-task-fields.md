@@ -24,11 +24,12 @@ description: A channel's own task fields (BD10a): tables, limits, fixed type, va
 ## Where do they show?
 - `fields` (object by field id) on `ws_task_brief()` and on the API's `WorkspaceTask` (`ws_api_task_present()`).
 - Routes (`api_task_fields.php`, all MCP tools, writes with `dry_run`): `GET|POST /workspace/channels/{id}/task-fields`, `POST|PATCH …/task-fields/{field_id}`, `POST …/{field_id}/move` (up, down), `POST …/{field_id}/delete` (dry run's detail `tasks`: how many hold a value). `fields` is a body object on `POST|PATCH /workspace/tasks/{id}` only, not on create.
-- Webhook `workspace.task.fields_changed` (`tasks:read`): the task payload with `fields` (values now) and `changed` (field ids). A `pg_announce()` only, no `ws_event()`: the Flows condition is BD10c.
+- Webhook `workspace.task.fields_changed` (`tasks:read`): the task payload with `fields` (values now) and `changed` (field ids). A `pg_announce()` only, no `ws_event()`.
+- A flow's condition compares a field where its start names the channel (`workspace-flows-condition-task-fields.md`).
 - Channel templates keep the definitions in `body.fields` (`ws_task_fields_template_clean()`, a field breaking a rule left out); applied only to a channel with no fields yet, on the terms of board columns. The template editor keeps them as they came.
 - Channel export: a task's line ends with "name: value" parts (`ws_channel_export_task_fields()`, `ws_task_field_value_text()`).
 
 ## What is left for later steps?
-- BD10b: drawer rows, the "Task fields" window, the card's line, "Duplicate" carrying values. BD10c: the Flows condition (`plans/workspace-board-depth-fields.md`).
+- BD10b: drawer rows, the "Task fields" window, the card's line, "Duplicate" carrying values (`plans/workspace-board-depth-fields.md`).
 
 Related: docs/memory/workspace/workspace-task-labels.md, docs/memory/workspace/workflow-tables.md, docs/memory/plans/workspace-board-depth-fields.md

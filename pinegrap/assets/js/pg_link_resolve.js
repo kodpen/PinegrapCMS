@@ -282,6 +282,12 @@
         var page = pages[prefix];
         var reachesPage = { type: 'page', id: parseInt(page.id, 10) || 0, 'class': 'page' };
 
+        // get_page.php reads what follows the slash only for these; any other
+        // page is looked up by the whole name and answers 404.
+        if ((page.type !== 'catalog') && (page.type !== 'catalog detail') && (page.type !== 'form list view') && (page.layout_type !== 'system')) {
+            return unknown;
+        }
+
         if (slug === '') {
             return reachesPage;
         }
@@ -308,7 +314,7 @@
             return (mapKey({ form_names: names || {} }, 'form_names', slug) !== null) ? reachesPage : unknown;
         }
 
-        return reachesPage;
+        return unknown;
     }
 
     // pg_link_resolve()

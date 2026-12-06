@@ -2802,9 +2802,11 @@ function ws_flow_publish_check($viewer, $flow, $data = array())
         // A condition: a count or a record the owner may read.
         if ($node['kind'] === 'condition') {
             $condition = ws_flow_condition_check($viewer, $node['config']);
+            // A task field's value is checked as its column's.
+            $error = $condition['ok'] ? ws_flow_condition_task_field_fault($node['config'], $graph) : (string) $condition['error'];
 
-            if (!$condition['ok']) {
-                return ws_flow_refusal(lang(array('string' => 'The box {var:1}: {var:2}', 'vars' => array(($names[(string) $node['id']] ?? ws_flow_box_name($node)), $condition['error']))));
+            if ($error !== '') {
+                return ws_flow_refusal(lang(array('string' => 'The box {var:1}: {var:2}', 'vars' => array(($names[(string) $node['id']] ?? ws_flow_box_name($node)), $error))));
             }
         }
 
@@ -3985,6 +3987,8 @@ function ws_flow_js_strings()
         'fl_cond_value_rule'  => lang('A value of an earlier box'),
         'fl_cond_value_ref'   => lang('Value'),
         'fl_cond_value_ref_pick' => lang('Choose a value'),
+        'fl_cond_task_fields' => lang('Task fields'),
+        'fl_cond_task_fields_note' => lang('Listed when the flow\'s start names a channel.'),
         'fl_cond_field'       => lang('Field'),
         'fl_cond_field_pick'  => lang('Choose a field'),
         'fl_cond_op'          => lang('Comparison'),
@@ -4802,6 +4806,8 @@ function ws_flow_js_config($viewer, $mode)
 
         // The workflow tables a row box may start on, with their columns.
         $steps['tables'] = function_exists('ws_flow_row_tables') ? ws_flow_row_tables($viewer) : array();
+        // A channel's own task fields, by channel, for a condition on a task's event.
+        $steps['task_fields'] = (object) (function_exists('ws_flow_task_field_lists') ? ws_flow_task_field_lists($viewer) : array());
 
         // How a box's conditions compare a column (wtable_where.php): each
         // comparison's words and the comparisons each column type takes.

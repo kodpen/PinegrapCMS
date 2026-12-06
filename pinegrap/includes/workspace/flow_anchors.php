@@ -251,6 +251,88 @@ function ws_flow_trigger_outputs($kind, $config = array())
         }
     }
 
+    // A task's event narrowed to one channel gives that channel's own task
+    // fields too.
+    $channel_id = (int) ($config['channel_id'] ?? 0);
+    $fields = (ws_flow_task_field_channel((string) ($config['event'] ?? ''), $channel_id) > 0) && function_exists('ws_task_fields') ? ws_task_fields($channel_id) : array();
+
+    return array_merge($out, ws_flow_task_field_outputs($fields));
+}
+
+/**
+ * The channel whose task fields an event start gives: the one it is
+ * narrowed to when it waits for a task's event; else 0. Pure.
+ *
+ * @param string $event
+ * @param int    $channel_id the start box's channel_id
+ * @return int
+ */
+function ws_flow_task_field_channel($event, $channel_id)
+{
+    return ((strpos((string) $event, 'workspace.task.') === 0) && ((int) $channel_id > 0)) ? (int) $channel_id : 0;
+}
+
+/**
+ * A channel's task fields as values of what started a run
+ * ({{trigger.task_field_<id>}}), in the order of the channel's "Task
+ * fields" window: a number and money as numbers, the rest as texts; group
+ * task_fields, so the value picker lists them under "Task fields". Pure.
+ *
+ * @param array[] $fields ws_task_fields()
+ * @return array[] key, type, label, group
+ */
+function ws_flow_task_field_outputs($fields)
+{
+    $out = array();
+
+    foreach ((array) $fields as $field) {
+        $out[] = array('key' => 'task_field_' . (int) $field['id'], 'type' => in_array((string) $field['type'], array('number', 'money'), true) ? 'number' : 'text',
+            'label' => (string) $field['name'], 'group' => 'task_fields');
+    }
+
+    return $out;
+}
+
+/**
+ * The field id a value of the run names when it is a task field, else 0.
+ * Pure.
+ *
+ * @param string $ref {{trigger.<field>}}
+ * @return int
+ */
+function ws_flow_task_field_ref($ref)
+{
+    return (preg_match('/^\{\{trigger\.task_field_([1-9][0-9]{0,17})\}\}$/', trim((string) $ref), $match) === 1) ? (int) $match[1] : 0;
+}
+
+/**
+ * The task fields the canvas offers for an event start narrowed to a
+ * channel: those of the channels the person reads, by channel id.
+ *
+ * @param array $viewer
+ * @return array channel id => list of id, name, type, options
+ */
+function ws_flow_task_field_lists($viewer)
+{
+    if (!function_exists('ws_task_fields_ready') || !ws_task_fields_ready()) {
+        return array();
+    }
+
+    $ids = array_map('intval', array_column(ws_channels_for($viewer), 'id'));
+    $out = array();
+
+    if (empty($ids)) {
+        return array();
+    }
+
+    foreach ((array) db_items("SELECT id, channel_id, name, type, options FROM ws_channel_task_fields
+        WHERE channel_id IN ('" . implode("','", $ids) . "') ORDER BY position, id") as $row) {
+        $options = json_decode((string) $row['options'], true);
+        $column = ws_task_field_column(array('type' => $row['type'], 'options' => is_array($options) ? $options : array()));
+
+        $out[(int) $row['channel_id']][] = array('id' => (int) $row['id'], 'name' => (string) $row['name'], 'type' => $column['type'], 'options' => (object) $column['options']);
+    }
+
     return $out;
 }
 

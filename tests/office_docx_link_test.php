@@ -348,3 +348,29 @@ function test_office_docx_link_editor_source()
 	pg_assert_true(strpos($source, 'window.open(link.href') === false, 'a click on a link never opens the address');
 	pg_assert_contains("closest('a[href], .office-link')", $source, 'a click on a link opens the window');
 }
+
+// Word writes a style id in the document's language (a Turkish Word writes
+// Kpr for Hyperlink); Remove link finds the link styles by their built-in
+// name in the styles part and keeps a character style of another name.
+function test_office_docx_link_remove_localized_style()
+{
+	$styles = new DOMDocument('1.0', 'UTF-8');
+	$styles->loadXML('<?xml version="1.0" encoding="UTF-8"?><w:styles xmlns:w="' . office_docx_link_test_w() . '">'
+		. '<w:style w:type="character" w:styleId="Kpr"><w:name w:val="Hyperlink"/></w:style>'
+		. '<w:style w:type="character" w:styleId="zlenenKpr"><w:name w:val="FollowedHyperlink"/></w:style>'
+		. '<w:style w:type="character" w:styleId="Vurgu"><w:name w:val="Emphasis"/></w:style>'
+		. '<w:style w:type="paragraph" w:styleId="Balk1"><w:name w:val="heading 1"/></w:style>'
+		. '</w:styles>', LIBXML_NONET);
+	$ids = pg_office_docx_link_style_ids($styles);
+	sort($ids);
+	pg_assert_same(array('followedhyperlink', 'hyperlink', 'kpr', 'zlenenkpr'), $ids, 'the link style ids by name, English ids kept');
+	pg_assert_same(array('hyperlink', 'followedhyperlink'), pg_office_docx_link_style_ids(null), 'no styles part: the English ids');
+
+	$paragraph = office_docx_link_test_paragraph('<w:hyperlink r:id="rId5" w:history="1"><w:r><w:rPr><w:rStyle w:val="Kpr"/></w:rPr><w:t xml:space="preserve">bir </w:t></w:r>'
+		. '<w:r><w:rPr><w:rStyle w:val="zlenenKpr"/><w:b/></w:rPr><w:t xml:space="preserve">iki </w:t></w:r><w:r><w:rPr><w:rStyle w:val="Vurgu"/></w:rPr><w:t>üç</w:t></w:r></w:hyperlink>');
+	$context = pg_office_docx_link_context(null);
+	$context['styles'] = $ids;
+	pg_office_docx_paragraph_link($paragraph, 0, 10, false, $context, new SplObjectStorage());
+	pg_assert_same('<w:p><w:r><w:t xml:space="preserve">bir </w:t></w:r><w:r><w:rPr><w:b/></w:rPr><w:t xml:space="preserve">iki </w:t></w:r>'
+		. '<w:r><w:rPr><w:rStyle w:val="Vurgu"/></w:rPr><w:t>üç</w:t></w:r></w:p>', office_docx_link_test_xml($paragraph), 'Kpr and zlenenKpr taken off, Vurgu kept');
+}
