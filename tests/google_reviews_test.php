@@ -185,3 +185,26 @@ function test_google_reviews_cache_prune()
 	$only = pg_grev_cache_prune(array('de' => $cache['de']), 'de', $now);
 	pg_assert_same(array('de'), array_keys($only), 'the language just read is always kept');
 }
+
+// A caret pair is common in reviews ("Lovely ^^"): the sweep of unanswered
+// ^^tokens^^ must not eat the text between two of them, nor may a review
+// spell another token that a later fill would answer.
+function test_google_reviews_carets_kept()
+{
+	$tree = json_encode(array('type' => 'root', 'props' => array(), 'children' => array(
+		array('type' => 'semantic', 'props' => array('tag' => 'h3', 'text' => 'x', '_bindings' => array('text' => '__place_name')), 'children' => array()),
+		array('type' => 'loop_area', 'props' => array(), 'children' => array(
+			array('type' => 'semantic', 'props' => array('tag' => 'p', 'text' => 'x', '_bindings' => array('text' => '__review_text')), 'children' => array()),
+		)),
+	)));
+	$place = array('name' => 'Cafe ^^ Bar ^^ Inn', 'rating' => 4.5, 'count' => 2, 'maps_url' => '', 'reviews' => array(
+		array('author' => 'A', 'author_url' => '', 'photo' => '', 'rating' => 5, 'text' => 'Lovely ^^ friendly staff ^^ will return', 'relative' => '', 'published' => '', 'url' => ''),
+		array('author' => 'B', 'author_url' => '', 'photo' => '', 'rating' => 4, 'text' => 'Spelled ^^__place_name^^ here', 'relative' => '', 'published' => '', 'url' => ''),
+	));
+
+	$html = _render_system_widget_google_reviews($tree, 8, array(), 'preview', $place);
+	$text = html_entity_decode($html, ENT_QUOTES, 'UTF-8');
+	pg_assert_contains('Lovely ^^ friendly staff ^^ will return', $text, 'the text between two caret pairs stays');
+	pg_assert_contains('Cafe ^^ Bar ^^ Inn', $text, 'the place name keeps its carets');
+	pg_assert_contains('Spelled ^^__place_name^^ here', $text, 'a review cannot spell a token that gets filled');
+}
