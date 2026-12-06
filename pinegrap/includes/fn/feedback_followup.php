@@ -325,7 +325,37 @@ function pg_feedback_followup_owner(array $row, array $survey)
         $facts['assignee_user_id'] = (int) db_value("SELECT assignee_id FROM ws_mail_conversations WHERE id = '" . (int) $row['record_id'] . "'");
     }
 
-    return pg_feedback_owner($row['record_type'], $facts, (int) $survey['fallback_user_id']);
+    $fallback = (int) $survey['fallback_user_id'];
+    $ids = array_filter(array_map('intval', array_merge(array_values($facts), array($fallback))));
+    $usable = $ids ? array_map('intval', array_column((array) db_items(
+        "SELECT user_id FROM user WHERE (user_id IN (" . implode(',', array_unique($ids)) . "))" . pg_user_enabled_sql()), 'user_id')) : array();
+
+    return pg_feedback_followup_owner_pick($row['record_type'], $facts, $fallback, $usable);
+}
+
+/**
+ * The owner of a low score's follow-up among the users who can still hold
+ * it: a record's user or a fallback user that was deleted or disabled
+ * counts as none, so the follow-up goes to the fallback user, or to
+ * nobody, instead of an account no one signs in to. Pure.
+ *
+ * @param string $record_type
+ * @param array  $facts            staff_user_id, form_editor_user_id, assignee_user_id
+ * @param int    $fallback_user_id
+ * @param int[]  $usable           the ids among these that exist and are enabled
+ * @return int
+ */
+function pg_feedback_followup_owner_pick($record_type, array $facts, $fallback_user_id, array $usable)
+{
+    $usable = array_map('intval', $usable);
+
+    foreach ($facts as $key => $user_id) {
+        if (!in_array((int) $user_id, $usable, true)) {
+            $facts[$key] = 0;
+        }
+    }
+
+    return pg_feedback_owner($record_type, $facts, in_array((int) $fallback_user_id, $usable, true) ? (int) $fallback_user_id : 0);
 }
 
 /**
