@@ -4,7 +4,7 @@ description: Drawing in words of the Workspace's rounder look, part 1: board R0 
 ---
 
 ## What is it?
-- The drawings the owner chose (2026-12-04: canvas in agent channel message 274 for the phone, poll answer in message 278 for the writing box; `workflow/decisions-made-workspace-54.md`), line by line. Built by plan `plans/workspace-rounder-look.md`. The wide screen and the timeline: `workspace-rounder-look-drawing-2.md`.
+- The drawings the owner chose (2026-12-04: canvas in agent channel message 274 for the phone, poll answer in message 278 for the writing box; `workflow/decisions-made-workspace-54.md`), line by line. Built by RL1 to RL4 (`workspace-rounder-overview.md`). The wide screen and the timeline: `workspace-rounder-look-drawing-2.md`.
 - Only corners, sizes and the order of controls in a row change. Every label, action and right stays.
 - No fill or colour is taken from the canvases: theirs are not the look's. The channel screen (head, tabs, messages with no bubble, the rail): `workspace-channel-drawing.md`.
 
@@ -24,7 +24,7 @@ Head and tabs (step RL2):
 
 Messages (step RL3):
 3. The day's name ("Today") is a small pill chip in the middle of the column.
-4. A message: the round avatar, the name and the time on one line, the text under them in a bubble with 16 px corners, as wide as its text up to the column.
+4. A message: the round avatar, the name and the time on one line, the text under them; no bubble since #13399 (`workspace-rounder-messages.md`).
 5. Reactions are pill chips under the bubble, each its sign and count.
 6. The replies row is one pill: the repliers' small avatars, "3 replies", then muted "· last 00:52".
 7. An e-mail message is one card with 16 px corners: after the time the chip "E-mail"; a warning chip ("Sender not verified") when it applies; the subject in bold; the sender's address muted; two lines of the text.
@@ -36,4 +36,4 @@ The writing box (step RL4):
 11. "+" opens a bottom sheet with the tools as worded lines: file, mention, channel, emoji, Insert, canvas, format.
 12. The row rides on the keyboard, as today. From 576 px the box keeps the field on top and the tools row under it, its tools as round icon buttons of 30 px.
 
-Related: docs/memory/plans/workspace-rounder-look.md, docs/memory/workspace/workspace-rounder-look-drawing-2.md, docs/memory/workspace/workspace-channel-composer.md
+Related: docs/memory/workspace/workspace-rounder-overview.md, docs/memory/workspace/workspace-rounder-look-drawing-2.md, docs/memory/workspace/workspace-channel-composer.md

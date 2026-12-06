@@ -24,7 +24,7 @@ description: The conversation timeline's upright rail (RL5, #13399): 34 px, no t
 - Nothing to scroll: `.is-whole`, laid out at `timelineFitScale()`, no window, zoom disabled, kept zoom untouched; `frame()` redraws when it changes.
 
 ## What is left of the tabs-row strip?
-- The rules on `.ws-channel-card > .ws-ctl` (the old holder, and the phone keyboard's) draw nothing now; RL7's close-out deletes them after RL2 (#13329), which edits the same lines.
+- The rules on `.ws-channel-card > .ws-ctl` (the old holder, and the phone keyboard's) draw nothing now and still stand in `backend.src.css` (seen 2026-12-06): deleting them is open work, left by the rounder look's memory-only close-out.
 
 ## How was it checked?
 - On a sandbox at 1440, 900 and 375 px, light and dark (screen check in the RL5 PR); again at 1920 and 390 px in #13399. `test_workspace_conversation_timeline_rail` in `tests/workspace_conversation_timeline_test.php` pins the rules.

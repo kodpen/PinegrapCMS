@@ -11,7 +11,7 @@ description: The drawing of the Board tab's "Timeline" view (plan workspace-boar
 ## How does a worker read it?
 - As the plan's first sheet (`workspace-board-depth-drawing.md`): under each board a list of number, part, today, new, step; a red pin names the line. A step builds every line that names it and ticks each number in its PR's "Screen check".
 - Where the sheet and `plans/workspace-board-depth-views.md` differ the sheet wins. Sample tasks, names, dates and counts are examples.
-- The sheet draws the rounder parts (`plans/workspace-rounder-look.md`): pills, round icon buttons, the tokens of `ui/look-rounder-tokens.md`. No corner is written as a number.
+- The sheet draws the rounder parts (`workspace-rounder-overview.md`): pills, round icon buttons, the tokens of `ui/look-rounder-tokens.md`. No corner is written as a number.
 
 ## Which board belongs to which step?
 - A, the view as it opens on "Month": BD11.

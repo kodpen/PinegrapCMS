@@ -4,7 +4,7 @@ description: The rounder look on the Planning Board, the Work Calendar and My ca
 ---
 
 ## What did RL13 change?
-- Boards T6 and T7 of `workspace-rounder-look-rest-drawing-2.md` (plan `plans/workspace-rounder-look.md`). Only the look and the layout: every button still does what it did.
+- Boards T6 and T7 of `workspace-rounder-look-rest-drawing-2.md` (`workspace-rounder-overview.md`). Only the look and the layout: every button still does what it did.
 - The three bars' frames carry `.pg-round` (`ui/look-rounder-tokens.md`): pill buttons and Segmented controls, round icon buttons. The grid cards, the legend and today's frame keep their corners.
 
 ## How does the Planning Board's bar stand on a phone?

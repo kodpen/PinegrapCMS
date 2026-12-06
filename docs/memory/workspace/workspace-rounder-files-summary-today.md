@@ -4,7 +4,7 @@ description: The channel's Files, Summary and Decisions tabs and Today in the ro
 ---
 
 ## What did RL11 change?
-- Boards T1 to T3 of `workspace-rounder-look-rest-drawing.md` (plan `plans/workspace-rounder-look.md`). Only corners, sizes and the order of controls in a row; every label, action and right stays.
+- Boards T1 to T3 of `workspace-rounder-look-rest-drawing.md` (`workspace-rounder-overview.md`). Only corners, sizes and the order of controls in a row; every label, action and right stays.
 - `drawCenter()` in `workspace.js` puts `.pg-round` on the pane of the tabs in `ROUND_PANES` (files, summary, decisions); the Board tab sets it in its own script (`workspace-board-rounder-look.md`). Messages, Tasks, Notes and Memory panes take none.
 - `showHome()` puts `.pg-round` on Today's head (`ws-head`, so "Density" is a round icon button; a rule after the Files block makes it 40 px under 576 px, past the head's own 30 px circle) and on the view (`ws-home`).
 
