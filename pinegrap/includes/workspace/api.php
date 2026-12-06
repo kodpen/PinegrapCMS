@@ -58,6 +58,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_mail.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_mail_drafts.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_saved_replies.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_labels.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_task_fields.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_stages.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_personal_plans.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_note_groups.php');
@@ -166,6 +167,7 @@ function ws_webhook_events()
         'workspace.task.completed'      => 'A workspace task was marked done',
         'workspace.task.column_changed' => 'A workspace task moved to another column of its channel\'s board (previous_stage_id says from where); a column of another status changes the status too',
         'workspace.task.labels_changed' => 'The labels of a workspace task changed: labels holds the label ids it carries now, added and removed the ids put on and taken off (read the labels with GET /workspace/labels?channel_id=)',
+        'workspace.task.fields_changed' => 'Values of a workspace task\'s channel fields changed: fields holds its values now by field id, changed the ids whose value changed (read the fields with GET /workspace/channels/{id}/task-fields)',
         'workspace.message.created'     => 'A message was written in a public workspace channel. Private channels are never announced',
         'workspace.message.transcribed' => 'A voice message in a public workspace channel was transcribed: the message (id, channel_id, sender_id or app_id), its file (file_id, file_name, duration_ms) and the machine text (transcript, language, provider, model). Private channels and discussions are never announced',
         'workspace.task.note_added'     => 'A note was added to a workspace task (text is null for a task of a private channel)',
@@ -213,6 +215,7 @@ function ws_webhook_event_scopes()
         'workspace.task.completed'               => 'tasks:read',
         'workspace.task.column_changed'          => 'tasks:read',
         'workspace.task.labels_changed'          => 'tasks:read',
+        'workspace.task.fields_changed'          => 'tasks:read',
         'workspace.message.created'              => 'workspace:read',
         'workspace.message.transcribed'          => 'workspace:read',
         'workspace.task.note_added'              => 'tasks:read',
@@ -264,6 +267,7 @@ function ws_openapi_objects()
         'WorkspaceTaskLinks'  => 'ws_api_task_links_schema',
         'WorkspaceTaskLink'   => 'ws_api_task_link_schema',
         'WorkspaceLabel'      => 'ws_api_label_schema',
+        'WorkspaceTaskField'  => 'ws_api_task_field_schema',
         'WorkspaceBoardColumn' => 'ws_api_stage_schema',
         'WorkspaceRecurrence' => 'ws_api_recurrence_schema',
         'WorkspaceDepartment' => 'ws_api_department_schema',
@@ -2219,7 +2223,9 @@ function ws_api_routes()
             'description'  => 'Changes only the fields sent. assignees replaces the list; the people added are told. PATCH is accepted beside POST.',
             'params'       => array_merge(array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
-            ), $task_fields),
+            ), $task_fields, array(
+                array('name' => 'fields', 'in' => 'body', 'type' => 'object', 'description' => 'Values of the channel\'s own task fields by field id (GET /workspace/channels/{id}/task-fields), laid over the task\'s: money in minor units, a date YYYY-MM-DD, a person a team member\'s user id, a status its key, a checkbox true or false; null or empty clears one. Checked against the channel the task stands in after the change; a refused value answers 422 on fields. A change is announced as workspace.task.fields_changed.'),
+            )),
         ),
 
         array(
@@ -3392,5 +3398,5 @@ function ws_api_routes()
     // live call, read only (api_calls.php), and a note written in a channel
     // (api_channel_notes.php), and an agent channel's share links
     // (api_share_links.php).
-    return array_merge($routes, ws_claude_api_routes(), ws_proposal_api_routes(), ws_assist_api_routes(), ws_wtable_api_routes(), ws_mail_api_routes(), ws_mail_draft_api_routes(), ws_saved_reply_api_routes(), ws_label_api_routes(), ws_stage_api_routes(), ws_personal_plan_api_routes(), ws_note_group_api_routes(), ws_agent_api_routes(), ws_memory_api_routes(), ws_agent_request_api_routes(), ws_agent_instructions_api_routes(), ws_canvas_api_routes(), ws_page_api_routes(), ws_canvases_api_routes(), ws_person_card_api_routes(), ws_message_file_api_routes(), ws_thread_close_api_routes(), ws_channel_access_api_routes(), ws_meeting_link_api_routes(), ws_call_api_routes(), ws_channel_note_api_routes(), ws_share_link_api_routes());
+    return array_merge($routes, ws_claude_api_routes(), ws_proposal_api_routes(), ws_assist_api_routes(), ws_wtable_api_routes(), ws_mail_api_routes(), ws_mail_draft_api_routes(), ws_saved_reply_api_routes(), ws_label_api_routes(), ws_task_field_api_routes(), ws_stage_api_routes(), ws_personal_plan_api_routes(), ws_note_group_api_routes(), ws_agent_api_routes(), ws_memory_api_routes(), ws_agent_request_api_routes(), ws_agent_instructions_api_routes(), ws_canvas_api_routes(), ws_page_api_routes(), ws_canvases_api_routes(), ws_person_card_api_routes(), ws_message_file_api_routes(), ws_thread_close_api_routes(), ws_channel_access_api_routes(), ws_meeting_link_api_routes(), ws_call_api_routes(), ws_channel_note_api_routes(), ws_share_link_api_routes());
 }

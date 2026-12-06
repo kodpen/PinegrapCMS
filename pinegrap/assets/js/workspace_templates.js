@@ -843,8 +843,10 @@
                 notes: notes.map(function (row) { return row.data; }).filter(function (note) {
                     return (note.title || '').trim() !== '' || (note.body || '').trim() !== '';
                 }),
-                // The board columns are not edited here: kept as they came.
-                columns: body.columns || []
+                // The board columns and the task fields are not edited
+                // here: kept as they came.
+                columns: body.columns || [],
+                fields: body.fields || []
             });
 
             rich.forEach(function (item) {

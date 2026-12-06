@@ -2305,6 +2305,7 @@
     "Send the selection": "Seçimi gönderin",
     "Send the short form; a coach writes back within a few days with a training night to try.": "Kısa formu gönderin; bir antrenör birkaç gün içinde deneyebileceğiniz bir antrenman akşamıyla dönüş yapar.",
     "Send the site's news to the browsers that asked for it.": "Sitenin haberlerini isteyen tarayıcılara gönderin.",
+    "Send the task fields as an object of values by field id.": "Görev alanlarını alan kimliğine göre değerlerden oluşan bir nesne olarak gönderin.",
     "Send the ticked invoices to the e-document provider? Invoices that were already sent are skipped.": "İşaretli faturalar e-Belge sağlayıcısına gönderilsin mi? Daha önce gönderilmiş olanlar atlanır.",
     "Send the tip": "İpucunu gönder",
     "Send the token in this header": "Belirteci bu başlıkla gönder",

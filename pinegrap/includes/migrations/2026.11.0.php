@@ -302,6 +302,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_ws_wtable_card();          // 11.0.314
 	upgrade_2026_11_0_ws_assist_applied_kind(); // 11.0.315
 	upgrade_2026_11_0_erp_rate_decimals();       // 11.0.316
+	upgrade_2026_11_0_ws_task_fields();          // 11.0.317
 	upgrade_2026_11_0_erp_stock_count_scan_stock(); // 11.0.66
 
 }
@@ -10683,5 +10684,41 @@ function upgrade_2026_11_0_erp_rate_decimals() {
 	}
 
 	install_note('ERP: exchange rates keep eight decimals. Rates saved before keep the six decimals they were saved with.');
+
+}
+
+// 11.0.317 - A channel's own task fields (includes/workspace/task_fields.php).
+// ws_channel_task_fields is shaped as ws_wtable_columns with channel_id for
+// table_id: a channel's fields in order, type one of the workflow tables'
+// simple types and options a JSON object of what that type takes; "On the
+// card" is the key card of options. ws_tasks.fields holds a task's values,
+// one JSON object by field id as a workflow table row's cells. Both stay
+// empty until a channel defines a field. Table and column approved by the
+// owner.
+function upgrade_2026_11_0_ws_task_fields() {
+
+	install_create_table('ws_channel_task_fields', "CREATE TABLE ws_channel_task_fields (
+		id           INT UNSIGNED NOT NULL AUTO_INCREMENT,
+		channel_id   INT UNSIGNED NOT NULL DEFAULT 0,
+		name         VARCHAR(255) NOT NULL DEFAULT '',
+		type         VARCHAR(16) NOT NULL DEFAULT 'text',
+		options      TEXT NULL,
+		position     INT UNSIGNED NOT NULL DEFAULT 0,
+		created_at   INT UNSIGNED NOT NULL DEFAULT 0,
+		PRIMARY KEY (id),
+		KEY idx_channel (channel_id, position)
+	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+
+	if (!install_table_exists('ws_tasks')) {
+
+		install_skipped('ws_tasks does not exist, skipped');
+
+	} else {
+
+		install_add_column('ws_tasks', 'fields', "MEDIUMTEXT NULL");
+
+	}
+
+	install_note('Workspace: a channel can define its own fields for its tasks, such as a budget or a stage. Existing tasks keep working as they do.');
 
 }

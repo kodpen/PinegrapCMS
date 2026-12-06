@@ -5706,6 +5706,8 @@ function ws_api_task_present($viewer, $task, $warnings = array(), $known = null)
         'waiting_changes'   => (int) ($waiting[$id] ?? 0),
         // The labels it carries, the team's first (labels.php).
         'labels'            => isset($known['labels'][$id]) ? $known['labels'][$id] : (ws_task_labels_map(array($id))[$id] ?? array()),
+        // Its values of its channel's own fields, by field id (task_fields.php).
+        'fields'            => (object) ws_task_field_values($task),
         // The column of its channel's board it stands in, null when the
         // channel made no column of its own (channel_stages.php).
         'stage'             => ws_api_task_stage_present(ws_task_stage($task)),
@@ -5754,6 +5756,7 @@ function ws_api_task_schema()
         'assistant_working' => 'string?',
         'waiting_changes'   => 'integer',
         'labels'            => array(array('id' => 'integer', 'name' => 'string', 'tone' => 'string', 'scope' => 'string', 'channel_id' => 'integer?', 'archived' => 'boolean')),
+        'fields'            => 'object',
         'stage'             => 'object?',
         'parent'            => 'integer?',
         'created_at'        => 'datetime',
@@ -5933,6 +5936,10 @@ function ws_api_task_input($params)
         }
 
         $data['refs'] = $refs;
+    }
+
+    if (array_key_exists('fields', $params) && ($params['fields'] !== null)) {
+        $data['fields'] = $params['fields'];
     }
 
     return $data;

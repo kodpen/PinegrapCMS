@@ -266,7 +266,8 @@ function ws_channel_export_task_due($task)
  * @param array $task number, title, status (its label), column (the
  *                    column's name, '' when it says no more than the
  *                    status: ws_channel_stage_chip()), due ('' for none),
- *                    people (names), hidden
+ *                    people (names), fields ("name: value" texts of the
+ *                    channel's own task fields), hidden
  * @return string
  */
 function ws_channel_export_task_line($task)
@@ -294,7 +295,35 @@ function ws_channel_export_task_line($task)
         $parts[] = implode(', ', (array) $task['people']);
     }
 
+    foreach ((array) ($task['fields'] ?? array()) as $field) {
+        $parts[] = (string) $field;
+    }
+
     return lang(array('string' => 'Task: {var:1}', 'vars' => implode(' · ', array_filter($parts, 'strlen'))));
+}
+
+/**
+ * A task's values of its channel's own fields as "name: value" texts, in
+ * the fields' order; an empty value is left out.
+ *
+ * @param array $task   ws_tasks row
+ * @param array $people user id => name
+ * @return string[]
+ */
+function ws_channel_export_task_fields($task, $people)
+{
+    $values = ws_task_field_values($task);
+    $out = array();
+
+    foreach (ws_task_fields((int) $task['channel_id']) as $field) {
+        $text = array_key_exists((string) (int) $field['id'], $values) ? ws_task_field_value_text($field, $values[(string) (int) $field['id']], $people) : '';
+
+        if ($text !== '') {
+            $out[] = (string) $field['name'] . ': ' . $text;
+        }
+    }
+
+    return $out;
 }
 
 /**
@@ -647,7 +676,24 @@ function ws_channel_export_tasks($viewer, $messages)
         }
     }
 
+    // The people its person fields name are read with the rest.
+    foreach ($tasks as $task) {
+        foreach (ws_task_fields((int) $task['channel_id']) as $field) {
+            $value = ws_task_field_values_kept(array($field), (string) ($task['fields'] ?? ''))[(string) (int) $field['id']] ?? null;
+
+            if (((string) $field['type'] === 'person') && is_int($value)) {
+                $everyone[$value] = $value;
+            }
+        }
+    }
+
     $people = ws_people(array_values($everyone));
+    $names_by_id = array();
+
+    foreach ($people as $user_id => $person) {
+        $names_by_id[(int) $user_id] = (string) $person['name'];
+    }
+
     $lines = array();
 
     foreach ($tasks as $task_id => $task) {
@@ -673,6 +719,7 @@ function ws_channel_export_tasks($viewer, $messages)
             'column' => ws_channel_stage_chip(ws_task_stage($task), ws_task_status_label((string) $task['status'])),
             'due'    => ws_channel_export_task_due($task),
             'people' => $names,
+            'fields' => ws_channel_export_task_fields($task, $names_by_id),
         );
     }
 
