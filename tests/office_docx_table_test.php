@@ -553,3 +553,38 @@ function test_office_docx_table_paragraph_limit()
 
 	office_docx_table_test_done($path);
 }
+
+// A table put after a right-to-left paragraph reads right to left, as
+// Word makes one there: its columns from the right and its cells'
+// paragraphs right to left.
+function test_office_docx_table_right_to_left()
+{
+	$w = office_docx_table_test_w();
+	$document = new DOMDocument();
+	$document->loadXML('<w:document xmlns:w="' . $w . '"><w:body><w:p/></w:body></w:document>');
+	$near = $document->getElementsByTagNameNS($w, 'p')->item(0);
+	$xml = $document->saveXML(pg_office_docx_table_new($near, 1, 1, 'TableGrid', 9026, true));
+
+	pg_assert_contains('<w:tblPr><w:tblStyle w:val="TableGrid"/><w:bidiVisual/><w:tblW ', $xml, 'the columns run from the right, in CT_TblPr order');
+	pg_assert_contains('<w:p><w:pPr><w:bidi/></w:pPr></w:p>', $xml, 'a cell\'s paragraph reads right to left');
+	pg_assert_same(false, strpos($document->saveXML(pg_office_docx_table_new($near, 1, 1, '', 9026)), 'bidi'), 'left to right as before');
+
+	if (!pg_office_ready()) {
+		return;
+	}
+
+	list($path) = office_docx_table_test_file(array('<w:p><w:pPr><w:bidi/></w:pPr><w:r><w:t>שלום</w:t></w:r></w:p>', '<w:p><w:pPr><w:bidi w:val="0"/></w:pPr></w:p>'));
+	$read = pg_office_read($path, 'tablo.docx', true);
+	$saved = pg_office_docx_save($path, array(
+		array('after' => 0, 'table' => array('rows' => 1, 'columns' => 2, 'cells' => array(array(array(array('text' => 'א'), array('text' => 'ב')))))),
+		array('after' => 1, 'table' => array('rows' => 1, 'columns' => 1)),
+	), $read['version'], sys_get_temp_dir());
+
+	pg_assert_true($saved['ok'], 'saved: ' . $saved['error']);
+
+	$xml = office_docx_table_test_part($path, 'word/document.xml');
+	pg_assert_same(1, substr_count($xml, '<w:bidiVisual/>'), 'only the table after the right-to-left paragraph');
+	pg_assert_contains('<w:p><w:pPr><w:bidi/></w:pPr><w:r><w:t>א</w:t></w:r></w:p><w:p><w:pPr><w:bidi/></w:pPr><w:r><w:t>ב</w:t></w:r></w:p>', $xml, 'a cell\'s paragraphs right to left');
+
+	office_docx_table_test_done($path);
+}

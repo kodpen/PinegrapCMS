@@ -385,24 +385,31 @@ function pg_office_docx_table_text_width($paragraph)
 
 /**
  * A new, empty table: its columns sharing the width, each cell one empty
- * paragraph, the style given or else thin single borders.
+ * paragraph, the style given or else thin single borders. Right to left,
+ * its columns run from the right and its cells' paragraphs right to left,
+ * as Word makes a table after a right-to-left paragraph.
  *
  * @param DOMElement $near    an element of the main part
  * @param int        $rows
  * @param int        $columns
  * @param string     $style   a table style's id, or ''
  * @param int        $width   the width the columns share, in twips
+ * @param bool       $bidi    right to left
  * @return DOMElement not yet placed
  */
-function pg_office_docx_table_new($near, $rows, $columns, $style, $width)
+function pg_office_docx_table_new($near, $rows, $columns, $style, $width, $bidi = false)
 {
     $strict = ((string) $near->namespaceURI === 'http://purl.oclc.org/ooxml/wordprocessingml/main');
     $table = pg_office_docx_table_element($near, 'tbl');
     $properties = $table->appendChild(pg_office_docx_table_element($near, 'tblPr'));
 
-    // In CT_TblPr order: style, width, borders, look.
+    // In CT_TblPr order: style, right to left, width, borders, look.
     if ($style !== '') {
         $properties->appendChild(pg_office_docx_table_element($near, 'tblStyle', array('val' => $style)));
+    }
+
+    if ($bidi) {
+        $properties->appendChild(pg_office_docx_table_element($near, 'bidiVisual'));
     }
 
     $properties->appendChild(pg_office_docx_table_element($near, 'tblW', array('w' => 0, 'type' => 'auto')));
@@ -434,7 +441,11 @@ function pg_office_docx_table_new($near, $rows, $columns, $style, $width)
             $cell = $line->appendChild(pg_office_docx_table_element($near, 'tc'));
             $cell_properties = $cell->appendChild(pg_office_docx_table_element($near, 'tcPr'));
             $cell_properties->appendChild(pg_office_docx_table_element($near, 'tcW', array('w' => $column, 'type' => 'dxa')));
-            $cell->appendChild(pg_office_docx_table_element($near, 'p'));
+            $paragraph = $cell->appendChild(pg_office_docx_table_element($near, 'p'));
+
+            if ($bidi) {
+                $paragraph->appendChild(pg_office_docx_table_element($near, 'pPr'))->appendChild(pg_office_docx_table_element($near, 'bidi'));
+            }
         }
     }
 
@@ -524,7 +535,12 @@ function pg_office_docx_table_cell_fill($cell, $items, &$kinds, &$links)
  */
 function pg_office_docx_table_add($anchor, $after, $table, $style, &$kinds, &$links)
 {
-    $element = pg_office_docx_table_new($anchor, $table['rows'], $table['columns'], $style, pg_office_docx_table_text_width($anchor));
+    // After a right-to-left paragraph the table reads right to left.
+    $properties = pg_office_docx_child($anchor, 'pPr');
+    $bidi = ($properties !== null) ? pg_office_docx_child($properties, 'bidi') : null;
+    $bidi = ($bidi !== null) && !in_array(strtolower(pg_office_attr($bidi, 'val')), array('0', 'false', 'off'), true);
+
+    $element = pg_office_docx_table_new($anchor, $table['rows'], $table['columns'], $style, pg_office_docx_table_text_width($anchor), $bidi);
     $after->parentNode->insertBefore($element, $after->nextSibling);
 
     foreach (pg_office_docx_table_children($element, 'tr') as $row => $line) {
