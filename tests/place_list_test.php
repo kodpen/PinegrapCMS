@@ -88,6 +88,27 @@ function test_place_list_records_query()
 	pg_assert_same(500, PG_PLACE_LIST_MAX);
 }
 
+// The records a list shows: its "one per submitter", its offset and its
+// "at most" setting hold the answer to the same records.
+function test_place_list_records_query_follows_the_list_window()
+{
+	$clause = array('join' => '', 'where' => '');
+	$order = array('sql' => 'forms.id DESC', 'join' => '');
+
+	$plain = pg_place_list_records_sql(42, $clause, $order, array());
+	pg_assert_contains('LIMIT ' . (PG_PLACE_LIST_MAX + 1) . ' OFFSET 0', $plain);
+	pg_assert_true(strpos($plain, 'newer_form') === false);
+
+	$one = pg_place_list_records_sql(42, $clause, $order, array('one_per_submitter' => true));
+	pg_assert_contains('newer_form.user_id = forms.user_id', $one, 'each submitter\'s newest record only, as the list');
+
+	$capped = pg_place_list_records_sql(42, $clause, $order, array('max_results' => 3, 'offset' => 2));
+	pg_assert_contains('LIMIT 3 OFFSET 2', $capped, 'a list showing three records after two gives those three');
+
+	$big = pg_place_list_records_sql(42, $clause, $order, array('max_results' => 2000, 'offset' => '-4'));
+	pg_assert_contains('LIMIT ' . (PG_PLACE_LIST_MAX + 1) . ' OFFSET 0', $big, 'a cap above the bound keeps the bound and its cut');
+}
+
 function test_place_list_item_and_cut_note()
 {
 	$roles = pg_place_list_field_roles(place_list_test_fields());

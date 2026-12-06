@@ -521,24 +521,32 @@ function pg_place_list_order($form_page_id, $cfg)
 
 /**
  * The query of the records an answer may carry: complete ones, under the
- * list's and its detail page's filters, in the list's order, one more than
- * the bound so a cut is seen. Pure.
+ * list's and its detail page's filters and its "one per submitter", in the
+ * list's order, after the list's offset. A list that shows at most
+ * PG_PLACE_LIST_MAX records gives at most as many as it shows; otherwise one
+ * more than the bound is read so a cut is seen. Pure.
  *
  * @param int   $form_page_id
  * @param array $clause pg_sw_list_record_filter_clause(): join, where
  * @param array $order  pg_place_list_order()
+ * @param array $cfg    the list widget's settings: one_per_submitter,
+ *                      offset, max_results
  * @return string
  */
-function pg_place_list_records_sql($form_page_id, $clause, $order)
+function pg_place_list_records_sql($form_page_id, $clause, $order, $cfg = array())
 {
+    $cfg = is_array($cfg) ? $cfg : array();
+    $max = (isset($cfg['max_results']) && is_scalar($cfg['max_results'])) ? (int) $cfg['max_results'] : 0;
+    $limit = (($max > 0) && ($max <= PG_PLACE_LIST_MAX)) ? $max : (PG_PLACE_LIST_MAX + 1);
+
     return "SELECT forms.id, forms.reference_code, forms.address_name
         FROM forms
         " . $clause['join'] . ' ' . $order['join'] . "
         WHERE forms.page_id = '" . (int) $form_page_id . "'
           AND forms.complete = 1
-          " . $clause['where'] . "
+          " . $clause['where'] . pg_sw_form_list_one_per_submitter_sql($cfg) . "
         ORDER BY " . $order['sql'] . "
-        LIMIT " . (PG_PLACE_LIST_MAX + 1);
+        LIMIT " . $limit . " OFFSET " . pg_sw_list_offset($cfg);
 }
 
 /**
@@ -665,7 +673,7 @@ function pg_place_list_for_page($page_id)
         return $empty;
     }
 
-    $records = (array) db_items(pg_place_list_records_sql($form_page_id, $clause, pg_place_list_order($form_page_id, $cfg)));
+    $records = (array) db_items(pg_place_list_records_sql($form_page_id, $clause, pg_place_list_order($form_page_id, $cfg), $cfg));
     $cut = count($records) > PG_PLACE_LIST_MAX;
     $records = array_slice($records, 0, PG_PLACE_LIST_MAX);
     $target = pg_sw_list_detail_target($detail_page_id, $form_page_id);
