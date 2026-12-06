@@ -667,6 +667,7 @@
 - decisions-made-product-172.md: Decisions made, product part 172 (2026-12-06): a volunteer's check-out is not taken in the first 5 minutes after the check-in, on the scan page, the Hours tab and in the write
 - decisions-made-product-173.md: Decisions made, product part 173 (2026-12-06): the checkout's billing and shipping form readers take only fields of their own kind; a page type change still keeps a custom form's fields
 - decisions-made-product-174.md: Decisions made, product part 174 (2026-12-06): a classic style opened from the Page Design Studio home goes through the move screen's dry run; the converting save is the move's alone
+- decisions-made-product-175.md: Decisions made, product part 175 (2026-12-06): Duplicate of a common region made a shared component makes a converted copy with a copy of the component; nothing is refused
 - decisions-made-product-18.md: Decisions list, product part 18 (2026-11-01 afternoon on): search and audits; editor presentation and silent video; redacted Workspace replace; a thank-you page behind the registration gate
 - decisions-made-product-19.md: Decisions list, product part 19 (2026-11-02 on): the owner answers of the 2026-11 feature plans (booking, importers, forms, mail complaints, Fediverse, stock, EU VAT, TLS settings)
 - decisions-made-product-2.md: Decisions list, product part 2 (2026-10-29 on): guest account and receipt of a webhook-completed order; PayTR instalments; layout editor of a page not on a visual design; carrier drivers
