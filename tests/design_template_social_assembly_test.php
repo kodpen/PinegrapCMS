@@ -236,7 +236,7 @@ function test_social_assembly_samples_kept()
 function test_social_assembly_follows_the_theme()
 {
 	$tpl = _test_sc_asm_tpl();
-	pg_assert_true(version_compare($tpl['version'], '1.0.3', '>='), 'the version moved');
+	pg_assert_true(version_compare($tpl['version'], '1.0.4', '>='), 'the version moved');
 	$nodes = array();
 	foreach (array($tpl['pages'], $tpl['widgets'], $tpl['shared']) as $list) {
 		foreach ($list as $item) {
@@ -261,4 +261,127 @@ function test_social_assembly_follows_the_theme()
 	$header = json_encode($parts);
 	pg_assert_true(strpos($header, 'link-body-emphasis text-decoration-none') !== false, 'the breadcrumb\'s link is the body\'s emphasis colour');
 	pg_assert_same(false, strpos($header, '"link-secondary text-decoration-none"'), 'no second-colour breadcrumb link');
+}
+
+// The home and the signature pages are built on the Social family's blocks
+// (style_designer_blocks_social.js): the community hero on the home, the
+// feed post on the home's newest posts and on the post page, the member
+// profile on the member page, the family's tile and count chip on every
+// photo grid. Each block section carries its label, every pg-social- class
+// has its rule in the User Styles, and the motion is kept as written.
+function test_social_pages_on_the_social_blocks()
+{
+	$tpl = _test_sc_asm_tpl();
+	pg_assert_true(version_compare($tpl['version'], '1.0.4', '>='), 'the version moved');
+	$styles = json_decode($tpl['assets']['css'], true);
+	$css = $styles[0]['content'];
+	$pages = array();
+	foreach ($tpl['pages'] as $p) $pages[$p['key']] = $p;
+	$trees = array(
+		'home'      => array($pages['home']['tree'], array('Community Hero', 'Topics', 'Featured Member Posts', 'Social (Feed Post)', 'People', 'Community News')),
+		'post_view' => array($tpl['widgets']['post_view']['tree'], array('Social (Feed Post)', 'Post', 'Actions', 'Sidebar')),
+		'member'    => array($pages['member']['tree'], array('Social (Member Profile)', 'Profile')),
+		'explore'   => array($tpl['widgets']['explore_posts']['tree'], array('Post Tile')),
+		'members'   => array($tpl['widgets']['member_posts']['tree'], array('Post Tile')),
+	);
+	foreach ($trees as $key => $t) {
+		$nodes = array();
+		_test_sc_asm_nodes($t[0], $nodes);
+		$labels = array();
+		$effects = 0;
+		$classes = '';
+		foreach ($nodes as $n) {
+			$classes .= ' ' . (isset($n['props']['cssClass']) ? $n['props']['cssClass'] : '');
+			if (isset($n['props']['_label'])) $labels[] = $n['props']['_label'];
+			if (!isset($n['props']['_fx'])) continue;
+			$effects++;
+			$kept = pg_fx_normalize($n['props']['_fx']);
+			foreach ($n['props']['_fx'] as $field => $value) {
+				pg_assert_true(is_array($kept) && isset($kept[$field]) && $kept[$field] === $value, "$key: $field is kept as written");
+			}
+		}
+		pg_assert_true($effects > 0, "$key: it moves");
+		foreach ($t[1] as $label) pg_assert_true(in_array(lang($label), $labels, true), "$key: places $label");
+		preg_match_all('/(?<![\w-])pg-social-[a-z0-9-]+(?![\w-])/', $classes, $m);
+		// The member page's family classes are in its widgets (members).
+		if ($key !== 'member') pg_assert_true(count($m[0]) > 0, "$key: on the family's classes");
+		foreach (array_unique($m[0]) as $c) pg_assert_contains('.' . $c, $css, "$key: the rule of $c ships");
+	}
+	foreach (array('home', 'member') as $key) {
+		$nodes = array();
+		_test_sc_asm_nodes($pages[$key]['tree'], $nodes);
+		$h1 = 0;
+		foreach ($nodes as $n) $h1 += (isset($n['props']['tag']) && $n['props']['tag'] === 'h1') ? 1 : 0;
+		pg_assert_same($key === 'home' ? 1 : 0, $h1, "$key: its h1 count (the member's name is the member page's h1, in its widget)");
+	}
+
+	// The hero: the two ways in, four faces, six photos each opening a tag,
+	// one post pinned; no like or follow anywhere on the home.
+	$home = json_encode($pages['home']['tree'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+	pg_assert_contains('"text":"' . lang('Join the Community') . '","href":"{{page:register}}"', $home, 'the hero opens the sign-up');
+	pg_assert_contains('"text":"' . lang('Look around first') . '","href":"{{page:explore}}"', $home, 'the hero opens the explore list');
+	foreach (array('home_featured_posts', 'home_latest_posts', 'home_news', 'newsletter_band') as $w) {
+		pg_assert_contains('"templateWidget":"' . $w . '"', $home, "the home places $w");
+	}
+	$nodes = array();
+	_test_sc_asm_nodes($pages['home']['tree'], $nodes);
+	$faces = $tiles = $pins = $tags = $topic_links = 0;
+	foreach ($nodes as $n) {
+		$cls = ' ' . (isset($n['props']['cssClass']) ? $n['props']['cssClass'] : '') . ' ';
+		if (strpos($cls, ' pg-social-faces ') !== false) $faces = count($n['children']);
+		if (strpos($cls, ' pg-social-mosaic ') !== false) {
+			foreach ($n['children'] as $tile) {
+				$tiles++;
+				pg_assert_contains('{{page:tag}}?tag=', $tile['props']['href'], 'a mosaic photo opens its tag');
+				pg_assert_true($tile['children'][0]['props']['alt'] !== '', 'a mosaic photo is described');
+			}
+		}
+		if (strpos($cls, ' pg-social-pin ') !== false) $pins++;
+		if (strpos($cls, ' pg-social-tags ') !== false) {
+			foreach ($n['children'] as $li) {
+				$tags++;
+				pg_assert_contains('{{page:tag}}?tag=', $li['children'][0]['props']['href'], 'a tag opens its page');
+			}
+		}
+		if (strpos($cls, ' pg-social-aside ') !== false) {
+			$json = json_encode($n, JSON_UNESCAPED_SLASHES);
+			$topic_links = substr_count($json, '{{page:explore}}?topic=');
+		}
+	}
+	pg_assert_same(4, $faces, 'four members\' faces');
+	pg_assert_same(6, $tiles, 'six photos in the mosaic');
+	pg_assert_same(1, $pins, 'one pinned post');
+	pg_assert_same(5, $tags, 'five tags to explore');
+	pg_assert_same(6, $topic_links, 'every topic beside the feed');
+	pg_assert_false((bool)preg_match('/\bbi-(heart-fill|hand-thumbs-up|person-plus)\b|"href":"[^"]*(like|follow|message)/i', $home), 'no like, follow or message');
+
+	// The post page: the caption is its h1, the actions end with the report
+	// link (?post=), and the live rule still keeps a hidden post off.
+	$view = $tpl['widgets']['post_view'];
+	pg_assert_contains('"is not equal to"', json_encode($view['config']['filters']), 'a hidden post stays off');
+	$nodes = array();
+	_test_sc_asm_nodes($view['tree'], $nodes);
+	$h1 = 0;
+	foreach ($nodes as $n) {
+		if (isset($n['props']['tag']) && $n['props']['tag'] === 'h1' && isset($n['props']['_bindings']['text']) && $n['props']['_bindings']['text'] === 'caption') $h1++;
+		$cls = ' ' . (isset($n['props']['cssClass']) ? $n['props']['cssClass'] : '') . ' ';
+		if (strpos($cls, ' pg-social-actions ') === false) continue;
+		$last = end($n['children']);
+		pg_assert_contains('"name":"post","token":"form_item_view"', json_encode($last), 'the last action reports the post');
+	}
+	pg_assert_same(1, $h1, 'the caption is the post page\'s h1');
+
+	// Every live tile's count chip reads the record's comment count.
+	foreach (array('explore_posts', 'tag_posts', 'saved_posts_list', 'home_featured_posts', 'member_posts') as $w) {
+		$nodes = array();
+		_test_sc_asm_nodes($tpl['widgets'][$w]['tree'], $nodes);
+		$chips = 0;
+		foreach ($nodes as $n) {
+			$cls = ' ' . (isset($n['props']['cssClass']) ? $n['props']['cssClass'] : '') . ' ';
+			if (strpos($cls, ' pg-social-count ') === false) continue;
+			$chips++;
+			pg_assert_contains('"text":"number_of_comments"', json_encode($n), "$w: the chip reads the comment count");
+		}
+		pg_assert_same(1, $chips, "$w: one chip on its tile");
+	}
 }

@@ -130,16 +130,75 @@ $pub_topic_members = array();
 foreach ($members as $member_key => $m) $pub_topic_members[$m['topic']][] = $member_key;
 
 // ── Home ────────────────────────────────────────────────────────────────
-// The hero's picture wall: the first post of four members.
-$pub_wall = array();
-foreach (array('ayla', 'tom', 'mira', 'sofia') as $member_key) {
-    $p = $social_posts[$member_key][0];
-    $pub_wall[] = $col(array(
-        $el('div', 'ratio ratio-1x1 rounded-4 overflow-hidden bg-body-tertiary', lang('Picture Frame'), array(
-            $image($photo('post-' . $member_key . '-1', 600, 600), $p['alt'], 'object-fit-cover'),
+// Social: Community Hero — the palette's Social family
+// (assets/js/style_designer_blocks_social.js) drawn with its own structure
+// and classes, filled with the community's samples; the block rules ship
+// in the template's User Styles (pinegrap-social.php). The words, the
+// search and the two ways in rise on load, beside four members' faces;
+// the mosaic holds the first post of six members, each opening its first
+// tag, and one more post is pinned over its corner.
+$social_hero = function () use ($el, $heading, $para, $link, $span, $image, $icon, $container, $row, $col, $fx, $photo, $avatar,
+    $members, $topics, $social_posts, $member_url, $tag_url, $search_box) {
+    $faces = array();
+    foreach (array('ayla', 'tom', 'mira', 'sofia') as $member_key) {
+        $faces[] = $el('li', '', $members[$member_key]['name'], array($avatar($member_key, 'psc-avatar')));
+    }
+    $tiles = array();
+    foreach (array('ayla', 'tom', 'mira', 'jonas', 'sofia', 'kai') as $member_key) {
+        $p = $social_posts[$member_key][0];
+        $tiles[] = $el('a', 'pg-social-tile', lang('Photo'), array(
+            $image($photo('post-' . $member_key . '-1', 800, 800), $p['alt'], ''),
+        ), array('href' => $tag_url($p['tags'][0])));
+    }
+    $pinned_key = 'lena';
+    $m = $members[$pinned_key];
+    $p = $social_posts[$pinned_key][0];
+    $pin = $fx($el('article', 'pg-social-pin card border shadow p-3', lang('Pinned Post'), array(
+        $el('div', 'd-flex align-items-center gap-2 mb-2', lang('Member'), array(
+            $avatar($pinned_key),
+            $el('div', 'flex-grow-1 lh-sm', lang('Text'), array(
+                $link($m['name'], $member_url($pinned_key), 'd-block small fw-semibold link-body-emphasis text-decoration-none'),
+                $span($p['place'], 'd-block small text-body-secondary', lang('Place')),
+            )),
+            $span($topics[$m['topic']]['title'], 'badge bg-primary-subtle text-primary-emphasis', lang('Topic')),
         )),
-    ), '', '', '', '6');
-}
+        $heading('h2', $p['caption'], 'h6 fw-semibold mb-2'),
+        $el('div', 'd-flex align-items-center gap-1 small text-body-secondary', lang('Comments'), array(
+            $icon('bi-chat'),
+            $span(sprintf(lang('%d comments'), (int)$p['comments']), '', lang('Value')),
+        )),
+    )), array('effect' => 'fade', 'trigger' => 'load', 'duration' => 600, 'delay' => 400));
+
+    return $el('section', 'py-5 overflow-hidden', lang('Community Hero'), array(
+        $container(array(
+            $row(array(
+                $col(array(
+                    $fx($el('div', '', lang('Body'), array(
+                        $para(lang('A photo community'), 'psc-eyebrow text-uppercase fw-semibold text-primary mb-2'),
+                        $heading('h1', lang('Every picture has a story. Share yours.'), 'display-5 fw-bold mb-3'),
+                        $para(lang('Post the photos you love, tell what happened just before you took them, and find people who see the world the way you do.'), 'lead text-body-secondary mb-4'),
+                        $search_box('sc-hero-search', 'mb-4 psc-search'),
+                        $el('div', 'd-flex flex-wrap gap-2 mb-4', lang('Buttons'), array(
+                            $link(lang('Join the Community'), '{{page:register}}', 'btn btn-primary btn-lg px-4'),
+                            $link(lang('Look around first'), '{{page:explore}}', 'btn btn-outline-primary btn-lg px-4'),
+                        )),
+                        $el('div', 'd-flex align-items-center gap-3', lang('Members'), array(
+                            $el('ul', 'pg-social-faces', lang('Members'), $faces),
+                            $para(lang('Members from Izmir to Denver share their photos here.'), 'small text-body-secondary mb-0'),
+                        )),
+                    )), array('effect' => 'slide-up', 'trigger' => 'load', 'duration' => 800)),
+                ), '', '6'),
+                $col(array(
+                    $el('div', 'position-relative ms-lg-5', lang('Picture Stack'), array(
+                        $fx($el('div', 'pg-social-mosaic', lang('Photos'), $tiles), array('effect' => 'fade', 'trigger' => 'load', 'duration' => 700, 'stagger' => 80)),
+                        $pin,
+                    )),
+                ), '', '6'),
+            ), '4', '', 'g-lg-5 align-items-center'),
+        ), 'py-lg-4'),
+    ));
+};
+
 $pub_people = array();
 foreach (array('lena', 'emre', 'jonas', 'kai') as $member_key) $pub_people[] = $profile_card($member_key);
 
@@ -151,70 +210,57 @@ $public_pages[] = array(
     'meta_description' => lang('A friendly photo community: share your pictures, tell the story behind them and meet people who love the same things.'),
     'tree'             => $page(array(
         // The community in one line, the search and the two ways in.
-        $el('section', 'py-5 bg-body-tertiary overflow-hidden', lang('Hero'), array(
-            $container(array(
-                $row(array(
-                    $col(array(
-                        $para(lang('A photo community'), 'psc-eyebrow text-uppercase fw-semibold text-primary mb-2'),
-                        $heading('h1', lang('Every picture has a story. Share yours.'), 'display-4 fw-semibold mb-3'),
-                        $para(lang('Post the photos you love, tell what happened just before you took them, and find people who see the world the way you do.'), 'lead text-body-secondary mb-4'),
-                        $search_box('sc-hero-search', 'mb-4 psc-search'),
-                        $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
-                            $link(lang('Join the Community'), '{{page:register}}', 'btn btn-primary btn-lg px-4'),
-                            $link(lang('Look around first'), '{{page:explore}}', 'btn btn-outline-primary btn-lg px-4'),
-                        )),
-                    ), '', '6'),
-                    $col(array(
-                        $row($pub_wall, '3'),
-                    ), '', '6'),
-                ), '4', '', 'g-lg-5 align-items-center'),
-            )),
-        )),
+        $social_hero(),
 
         // The topics, each opening the explore list filtered to it.
-        $el('section', 'py-5', lang('Topics'), array(
+        $el('section', 'py-5 bg-body-tertiary', lang('Topics'), array(
             $container(array(
-                $section_header(lang('Find your corner'), lang('Browse by topic'), lang('All topics'), '{{page:topics}}'),
-                $row($pub_topic_tiles, '4'),
+                $fx($section_header(lang('Find your corner'), lang('Browse by topic'), lang('All topics'), '{{page:topics}}'), $fade_in),
+                $rise($row($pub_topic_tiles, '4')),
             )),
         )),
 
-        // The posts the moderators feature, then the newest ones: the two
-        // Posts lists of the posts part.
-        $el('section', 'py-5 bg-body-tertiary', lang('Featured Member Posts'), array(
+        // The posts the moderators feature: a Posts list of the posts part.
+        $el('section', 'py-5', lang('Featured Member Posts'), array(
             $container(array(
-                $section_header(lang('Picked by the moderators'), lang('Featured photos'), lang('Explore'), '{{page:explore}}'),
+                $fx($section_header(lang('Picked by the moderators'), lang('Featured photos'), lang('Explore'), '{{page:explore}}'), $fade_in),
                 $widget('home_featured_posts'),
             )),
         )),
-        $el('section', 'py-5', lang('Newest Member Posts'), array(
+
+        // Social: Feed Post — the newest posts as the feed shows them, beside
+        // the tags to explore and the topics.
+        $el('section', 'py-5 bg-body-tertiary', lang('Social (Feed Post)'), array(
             $container(array(
-                $section_header(lang('Fresh from the members'), lang('Newest member posts'), lang('Explore'), '{{page:explore}}'),
-                $widget('home_latest_posts'),
+                $fx($section_header(lang('Fresh from the members'), lang('Newest member posts'), lang('Explore'), '{{page:explore}}'), $fade_in),
+                $row(array(
+                    $col(array($widget('home_latest_posts')), '', '7'),
+                    $col(array($social_aside('h3')), '', '5', '', '12', 'ps-lg-5'),
+                ), '4'),
             )),
         )),
 
         // A few members to meet; the people page lists them all.
-        $el('section', 'py-5 bg-body-tertiary', lang('People'), array(
+        $el('section', 'py-5', lang('People'), array(
             $container(array(
-                $section_header(lang('Say hello'), lang('People to meet'), lang('All people'), '{{page:people}}'),
-                $row($pub_people, '4'),
+                $fx($section_header(lang('Say hello'), lang('People to meet'), lang('All people'), '{{page:people}}'), $fade_in),
+                $rise($row($pub_people, '4')),
             )),
         )),
 
         // How joining works, in four steps beside a picture.
-        $el('section', 'py-5', lang('How it works'), array(
+        $el('section', 'py-5 bg-body-tertiary', lang('How it works'), array(
             $container(array(
                 $row(array(
                     $col(array(
-                        $el('div', 'ratio ratio-4x3 rounded-4 overflow-hidden bg-body-tertiary', lang('Picture Frame'), array(
+                        $fx($el('div', 'ratio ratio-4x3 rounded-4 overflow-hidden bg-body-tertiary', lang('Picture Frame'), array(
                             $image($photo('join', 1200, 900), lang('Friends looking at photos on a phone at a café table'), 'object-fit-cover', $pub_lazy),
-                        )),
+                        )), $fade_in),
                     ), '', '6'),
                     $col(array(
                         $para(lang('How it works'), 'psc-eyebrow text-uppercase fw-semibold text-primary mb-2'),
                         $heading('h2', lang('From sign-up to first post in minutes'), 'h2 fw-semibold mb-4'),
-                        $pub_step_list($social_steps),
+                        $rise($pub_step_list($social_steps)),
                         $link(lang('Read the Community Guidelines'), '{{page:guidelines}}', 'btn btn-outline-primary px-4 mt-4'),
                     ), '', '6'),
                 ), '4', '', 'g-lg-5 align-items-center'),
@@ -222,9 +268,9 @@ $public_pages[] = array(
         )),
 
         // The newest Community News: the blog list of the standard part.
-        $el('section', 'py-5 bg-body-tertiary', lang('Community News'), array(
+        $el('section', 'py-5', lang('Community News'), array(
             $container(array(
-                $section_header(lang('From the team'), lang('Community News'), lang('All news'), '{{page:blog}}'),
+                $fx($section_header(lang('From the team'), lang('Community News'), lang('All news'), '{{page:blog}}'), $fade_in),
                 $widget('home_news'),
             )),
         )),

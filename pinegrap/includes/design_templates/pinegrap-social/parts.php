@@ -122,6 +122,21 @@ $photo = function ($seed, $width, $height) {
     return 'https://picsum.photos/seed/pinegrap-social-' . $seed . '/' . (int)$width . '/' . (int)$height . '.jpg';
 };
 
+// ── Motion ──────────────────────────────────────────────────────────────
+// An interaction on a node (props._fx), played by the platform script,
+// which keeps the node still under reduced motion; the operator changes or
+// removes it in the Interactions section. $rise brings a row's children in
+// one after another as the page scrolls; $fade_in is the way a section's
+// heading comes in.
+$fx = function ($node, $effect) {
+    $node['props']['_fx'] = $effect;
+    return $node;
+};
+$rise = function ($node, $stagger = 100) use ($fx) {
+    return $fx($node, array('effect' => 'slide-up', 'trigger' => 'view', 'stagger' => $stagger));
+};
+$fade_in = array('effect' => 'fade', 'trigger' => 'view', 'duration' => 700);
+
 // ── The community: topics, members, posts ───────────────────────────────
 
 // The topics, in the order of the menu and the topic tiles. A post and a
@@ -459,6 +474,41 @@ $tag_links = function ($tags) use ($el, $link, $tag_url) {
     return $el('p', 'd-flex flex-wrap gap-2 small mb-0', lang('Tags'), $children);
 };
 
+// The column beside a post (the Social family's feed aside, sticky from
+// 992 px up), its headings at $level: the tags the samples use most,
+// ranked, each opening its page, and the topics, each opening the explore
+// list filtered to it.
+$social_aside = function ($level = 'h3') use ($el, $heading, $link, $attr, $topics, $social_posts, $tag_url, $topic_url) {
+    $seen = array();
+    foreach ($social_posts as $list) {
+        foreach ($list as $p) {
+            foreach ($p['tags'] as $tag) $seen[$tag] = isset($seen[$tag]) ? $seen[$tag] + 1 : 1;
+        }
+    }
+    // Most used first; a tie keeps the order the samples give.
+    $order = array_flip(array_keys($seen));
+    uksort($seen, function ($a, $b) use ($seen, $order) {
+        return $seen[$a] !== $seen[$b] ? $seen[$b] - $seen[$a] : $order[$a] - $order[$b];
+    });
+    $tags = array();
+    foreach (array_slice(array_keys($seen), 0, 5) as $tag) {
+        $tags[] = $el('li', '', '#' . $tag, array(
+            $link('#' . $tag, $tag_url($tag), 'fw-semibold link-body-emphasis text-decoration-none'),
+        ));
+    }
+    $topic_links = array();
+    foreach (array_keys($topics) as $key) {
+        $topic_links[] = $link($topics[$key]['title'], $topic_url($key), 'btn btn-sm btn-outline-secondary');
+    }
+    return $el('aside', 'pg-social-aside', lang('Sidebar'), array(
+        $heading($level, lang('Tags to explore'), 'h6 fw-semibold text-uppercase mb-2'),
+        $el('ol', 'pg-social-tags mb-4', lang('Tags'), $tags),
+        $heading($level, lang('Topics'), 'h6 fw-semibold text-uppercase mb-3'),
+        $el('nav', 'd-flex flex-wrap gap-2', lang('Topics'), $topic_links,
+            array('_attrs' => array($attr('aria-label', lang('Topics'))))),
+    ));
+};
+
 // The comment count of a post, an icon and the figure in words.
 $comment_count = function ($count) use ($el, $icon, $span) {
     return $el('span', 'd-inline-flex align-items-center gap-1 small text-body-secondary', lang('Comment Count'), array(
@@ -467,21 +517,30 @@ $comment_count = function ($count) use ($el, $icon, $span) {
     ));
 };
 
-// A post as a square tile of the explore grid: the photo, the comment count
-// over it on hover. The sample tile opens its first tag's page.
-$post_tile = function ($member_key, $n) use ($el, $image, $link, $col, $social_posts, $photo, $tag_url, $comment_count) {
+// A tile's comment count (the Social family's chip): an icon, the figure,
+// and the word for a screen reader; $extra binds the figure on a list.
+$tile_count = function ($count, $extra = array()) use ($el, $icon, $span) {
+    return $el('span', 'pg-social-count', lang('Comment Count'), array(
+        $icon('bi-chat'),
+        $span($count, '', lang('Value'), $extra),
+        $span(lang('comments'), 'visually-hidden', lang('Label')),
+    ));
+};
+
+// A post as a square tile of a photo grid (the Social family's tile): the
+// photo, its comment count on a chip of the page's background in the
+// corner. The sample tile opens its first tag's page.
+$post_tile = function ($member_key, $n) use ($el, $image, $link, $col, $social_posts, $photo, $tag_url, $tile_count) {
     $p = $social_posts[$member_key][$n];
     return $col(array(
-        $el('article', 'position-relative rounded-3 overflow-hidden psc-tile', lang('Post Tile'), array(
-            $el('div', 'ratio ratio-1x1 bg-body-tertiary', lang('Picture Frame'), array(
+        $el('article', 'pg-social-tile', lang('Post Tile'), array(
+            $el('div', 'ratio ratio-1x1', lang('Picture Frame'), array(
                 $image($photo('post-' . $member_key . '-' . ($n + 1), 600, 600), $p['alt'], 'object-fit-cover'),
             )),
-            $el('div', 'position-absolute bottom-0 start-0 end-0 p-2 psc-tile-info', lang('Post Info'), array(
-                $comment_count($p['comments']),
-            )),
+            $tile_count((string)$p['comments']),
             $link($p['caption'], $tag_url($p['tags'][0]), 'stretched-link visually-hidden-focusable'),
         )),
-    ), '4', '3', '', '6', 'psc-tile-col');
+    ), '4', '3', '', '6');
 };
 
 // A post as a card of the feed: who posted it and where, the photo, the

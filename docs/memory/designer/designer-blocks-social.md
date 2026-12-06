@@ -4,7 +4,7 @@ description: Social Community block family (social-, own group): community hero 
 ---
 
 ## Where does it live?
-- `assets/js/style_designer_blocks_social.js`, one `StyleDesigner.registerBlockFamily()` call ([[designer-block-family-files]]); prefix `social-`, rule classes `pg-social-`, palette group "Social Community" (`bi-people`). Built in the template's polishing round (`plans/design-template-own-looks-order.md`, `social-1`); the template's pages place the blocks in `social-2`. The template's own `psc-` classes stay in its User Styles.
+- `assets/js/style_designer_blocks_social.js`, one `StyleDesigner.registerBlockFamily()` call ([[designer-block-family-files]]); prefix `social-`, rule classes `pg-social-`, palette group "Social Community" (`bi-people`). Built in the template's polishing round (`plans/design-template-own-looks-order.md`, `social-1`); the template's pages place the blocks since `social-2` ([[design-template-social-pages]]). The template's own `psc-` classes stay in its User Styles.
 
 ## Which blocks does it hold?
 - `social-hero` (Social: Community Hero): eyebrow, `h1`, lead, Join the Community (`btn-primary`), Look around first (`btn-outline-primary`), four faces (`pg-social-faces`, ringed in `--bs-body-bg`) and the member count.

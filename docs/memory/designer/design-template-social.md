@@ -5,7 +5,7 @@ description: Social Community template (pinegrap-social): member photo posts and
 
 ## What does it ship?
 - Public: `home` (places `home_featured_posts`, `home_latest_posts`, `home_news`, `newsletter_band`), `topics`, `about`, `guidelines`, `faq`, `help`, `privacy`, `terms`. Posts: `post_new`, `explore` (`?topic=`), `tag` (`?tag=`), `post` (record view + `post_comments`), `my_posts`, `saved`. People: `people`, `member` (`?member=submitter_name`), `my_profile`, `staff_members`. Reports: `report`, `report_view`, `my_reports`, `staff_reports`, `staff_report` (`report_notes`), `staff_posts`, the report e-mails, `email_comment`, `email_reply`. Standard pages with the blog called Community News ([[design-templates-standard-pages]]); account and staff pages, account e-mails.
-- 1.0.3 (social-1): [[design-template-social-theme]]; its family [[designer-blocks-social]], placed in `social-2`.
+- 1.0.3 (social-1): [[design-template-social-theme]]; its family [[designer-blocks-social]]. 1.0.4 (social-2): pages on the family, [[design-template-social-pages]].
 - Shared: account_bar, notice, header (with the site search), member_bar, footer, join_band, staff_bar, email_header/footer. Order 78, icon `bi-camera`, look `modern-soft`, palette `lavender` (e-mail pink `#be185d` is its secondary). Contact group `newsletter` (Community Newsletter). Public folders `posts` and `avatars` (under root) hold post photos and profile pictures. Built in #6297–#6346.
 
 ## Why a main file plus a folder?
