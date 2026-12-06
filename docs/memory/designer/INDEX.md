@@ -331,6 +331,7 @@
 - design-template-realestate-booking-map.md: Real Estate template 1.1.0 (TR5, #13413): a viewing booked at a free time on book_online beside the request, the Map of places over the Office Places list, features, sample viewings
 - design-template-realestate.md: Real Estate Agency template (pinegrap-realestate): listings as a collection, neighbourhoods, agents, viewing and valuation requests followed from the account, pre- look, tests.
 - design-template-record-schema.md: What the built-in design templates preset for record pages: Item page (ItemPage) on every non-article collection form, sample photos ending in .jpg so sample records carry a picture (TP1)
+- design-template-recruitment-pages.md: Recruitment Agency 2.0.0 (recruitment-2): home, jobs and employers drawn on the Recruitment blocks, the job lists' cards, the salary guide data, motion, initials badges, sandbox check
 - design-template-recruitment.md: Recruitment Agency template (pinegrap-recruitment): jobs as a collection, applications and staff requests followed from the account, Career Advice, job alerts, no shop, prc- look, tests.
 - design-template-refresh-rules.md: How a shipped design template gets a later feature (booking, calendar, tickets, ratings, map): installed designs unchanged, switched on never off, samples only where none, existing widgets [decision: decisions-made-product-156.md, decisions-made-product-157.md]
 - design-template-replace.md: Publish onto a site that has pages (TF4): when the sheet asks, what "Make this the site's design" does (Recycle Bin, names without -2, home page), "Install beside it" [decision: decisions-made-product-157.md]
@@ -464,6 +465,7 @@
 - designer-blocks-school.md: The School block family (school- prefix, own palette group): hero with an age finder, age ladder, school year in terms; general blocks placed instead; rules, test
 - designer-blocks-skiresort.md: The Ski Resort block family (skiresort- prefix, its own palette group): the five blocks, what each draws, its pg-ski-* rules, why the pass cards are not a pricing or compare block, its test
 - designer-blocks-sportsclub.md: The Sports Club block family (sportsclub-): match day, fixtures and results, league table, squad by position; what a club places instead; rules; test
+- designer-blocks-theatre.md: The Theatre block family (theatre- prefix): curtain up with tonight's running order, season playbill, seat plan in price bands, cast and creatives; blocks placed instead; tests
 - designer-blocks-travel.md: The Travel block family (travel- prefix, own palette group): day-by-day itinerary, destination guide; general blocks placed instead; rules, test
 - designer-blocks-wedding.md: The Wedding block family (wedding- prefix, its own palette group): invitation hero, real wedding story, planning checklist; the general blocks a wedding site places instead; rules and test
 - designer-blocks-zoo.md: The Zoo block family (zoo- prefix, its own palette group): the four blocks, what each draws, the blocks reused instead, its pg-zoo-* rules, motion and test

@@ -312,6 +312,7 @@
 - bug-hunt-areas-notes-screen.md: The bug hunt in the My Notes screen as redrawn by NR1 to NR3 (2026-12-04, #13138): two folder faults fixed, three workspace.js faults opened as issues and fixed by #13154, what read clean
 - bug-hunt-areas-notifications-bell.md: The bug hunt of the panel's bell and the mails it sends (2026-11-24, #11438): the seven faults fixed, what was read clean, what was judged decided [decision: here]
 - bug-hunt-areas-oauth-connected-accounts.md: The bug hunt of OAuth and connected accounts (2026-11-24, area 42): the two faults fixed, what was read clean
+- bug-hunt-areas-offer-screens.md: Bug hunt of the offer screens (2026-12-06): All Offers, the offer editor, duplicate; days left across a clock change and the tier ladder on the wrong order discount fixed
 - bug-hunt-areas-office-docx-edit.md: Bug hunt of Word documents edited in place, server side (DA1-DA7, 2026-11-28): what was fixed, what read clean, what was left [decision: here]
 - bug-hunt-areas-ops-alerts-once.md: The bug hunt of staff alerts told once (2026-11-24, #11358): pg_ops_alert() and the bell lines on it; the five faults fixed, what was read clean, what was not there yet [decision: here]
 - bug-hunt-areas-order-account-lists.md: Bug hunt of the order view and My Account lists (widgets_lists_order.php and the rows they publish), 2026-12-02, #12872: three faults fixed, what read clean, what was left
@@ -352,6 +353,7 @@
 - bug-hunt-areas-photo-gallery.md: Bug hunt of the Photo Gallery widget and the classic photo gallery page (2026-12-02, #12921): eight faults fixed, issue #12935, the screens opened on a sandbox, what read clean
 - bug-hunt-areas-pick-pack.md: The bug hunt of pick and pack (PP1-PP7, 2026-11-24, #11341): six faults fixed, two issues opened for a decision, what was read clean
 - bug-hunt-areas-picture-translation.md: The bug hunt of picture text translation, the server's side (#10569, 2026-11-20): the seven faults fixed, what was read clean [decision: here]
+- bug-hunt-areas-places.md: Bug hunt of the "Map of places" block and the country district lists (2026-12-06, #13944): three faults fixed, what read clean
 - bug-hunt-areas-pptx-save.md: Bug hunt of a presentation saved as .pptx and the Artifact Canvas's Save menu (2026-12-02): three faults fixed, what read clean, the sandbox walk with LibreOffice, what was left
 - bug-hunt-areas-preview-as.md: Bug hunt in "Preview as" (2026-11-26): cart and checkout writes, the comments thread record, "Sold out" and Record, a late draw in "Check all cases"; read clean and left
 - bug-hunt-areas-price-history.md: The bug hunt of price history (2026-12-01, PR #12710): product_price_history rows from every price writer and the reference price the shop shows; what it fixed, what was read clean
