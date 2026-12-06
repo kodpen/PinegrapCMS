@@ -5,7 +5,7 @@ module: submitted_form_list
 ---
 
 ## What do the form chooser and the advanced filters' form list offer?
-- One entry per form name (`pg_submitted_form_list_groups()`, pure): the page forms of one name, a form widget on several pages (`designer/custom-form-shared-name.md`), are one entry "Name · N pages" with their submissions added up (`pg_submitted_form_list_group_total()`). Built by FN3 of plan `forms-counted-right` (#13728).
+- One entry per form name (`pg_submitted_form_list_groups()`, pure): the page forms of one name, a form widget on several pages (`designer/custom-form-shared-name.md`), are one entry "Name · N pages" with their submissions added up (`pg_submitted_form_list_group_total()`). Built by FN3 (#13728).
 - Names match by trimmed text without case, as the widget and the dashboard's "By form" match them. A binned form joins only the binned forms of its name; a form without a name and a gone page (`submitted-form-filter-gone-pages.md`) stay entries of their own with their old label.
 - An entry's value is its page ids in ascending order joined with commas, in `custom_form` and in a box of `custom_forms[]`. `pg_submitted_form_list_page_ids()` reads a pick; `pg_submitted_form_list_defaults()` sorts `custom_form`, sends it to [All] when one of its pages is not offered, and turns `custom_forms` into page ids.
 - A name's box in the advanced filters is checked while one of its pages is checked.
@@ -30,4 +30,4 @@ module: submitted_form_list
 ## Where is it tested?
 - `tests/submitted_forms_by_name_test.php`: the entries, the link's entry, the defaults, the conditions for a name and the Page filter, a field filter across two pages, the export columns, the Page column.
 
-Related: docs/memory/plans/forms-counted-right.md, docs/memory/ui/submitted-forms-export-columns.md
+Related: docs/memory/designer/custom-form-shared-name.md, docs/memory/ui/submitted-forms-export-columns.md

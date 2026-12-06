@@ -27,4 +27,4 @@ module: custom_form, form_reply
 - `tests/custom_form_awaits_reply_test.php`: the stored value, the copy, the template write, the step.
 - `tests/form_awaits_reply_test.php`: the rule and the SQL for a contact form, a sign-up form, a form switched each way, the switch's stored choice.
 
-Related: docs/memory/designer/custom-form-model.md, docs/memory/plans/forms-counted-right.md
+Related: docs/memory/designer/custom-form-model.md, docs/memory/designer/form-awaits-reply-switch.md

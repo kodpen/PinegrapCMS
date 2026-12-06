@@ -16,7 +16,7 @@ description: Steps FA1 and FA2 of plan forms-stronger, the answers summary: the 
 - FA2 (M, `free`) The "Summary" tab: board S1, lines 1 to 11. After FA1 and after the last field step has landed.
   - The tab is a state of the list's address (it can be linked and reloaded); the cards are loaded when the tab opens, not with the list.
   - The shapes of lines 6 and 7 (table, ranking) and the "Other" bar of line 5 are finished here if their field steps left them to the fallback.
-  - With plan `forms-counted-right` landed, a form name standing on several pages is one summary, its fields matched by name.
+  - A form name standing on several pages is one summary, its fields matched by name (`ui/forms-list-by-name.md`).
   - Screen check: a form with every kind, an empty period, a phone. Closes the plan (`forms-stronger.md`, "How does it close?").
 
 Related: docs/memory/plans/forms-stronger.md, docs/memory/ui/form-summary-drawing.md, docs/memory/plans/forms-stronger-steps-2.md
