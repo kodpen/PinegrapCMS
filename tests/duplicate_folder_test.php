@@ -33,3 +33,16 @@ function test_duplicate_folder_refuses_the_bin_and_the_root()
 	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/duplicate_folder.php');
 	pg_assert_contains('pg_duplicate_folder_refusal(', $screen, 'the screen refuses before the form');
 }
+
+// The copy's name after Find & Replace fits the column (100 characters)
+// before get_unique_name() looks for a free one: a longer name was cut by
+// the column afterwards and could come out as another folder's name.
+function test_duplicate_folder_name_fits_before_the_unique_check()
+{
+	$keywords = array(array('find' => 'Shop', 'replace' => str_repeat('b', 120)));
+
+	pg_assert_same(100, mb_strlen(pg_duplicate_folder_name('Shop', $keywords)), 'cut to 100');
+	pg_assert_same('Shop 2026', pg_duplicate_folder_name('Shop 2025', array(array('find' => '2025', 'replace' => '2026'))), 'replaced');
+	pg_assert_same('', pg_duplicate_folder_name('Shop', array(array('find' => 'Shop', 'replace' => '  '))), 'blank once trimmed');
+	pg_assert_same('Ürünler', pg_duplicate_folder_name('Ürünler', array()), 'no keywords');
+}
