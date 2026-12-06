@@ -193,6 +193,9 @@ function pg_mail_resend_webhook($raw, $headers)
 
     foreach ((isset($data['data']['to']) ? (array) $data['data']['to'] : array()) as $address) {
         if (is_string($address)) {
+            // "to" comes back as it was sent, '"Name" <address>' for a
+            // recipient with a name (pg_mail_resend_list()).
+            $address = preg_match('/<([^<>]*)>\s*$/', $address, $match) ? trim($match[1]) : trim($address);
             $events[] = array('id' => 'resend:' . $id . ':' . $address, 'kind' => $kind, 'address' => $address, 'message_id' => $message_id);
         }
     }

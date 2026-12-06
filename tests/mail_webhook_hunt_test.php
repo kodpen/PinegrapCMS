@@ -39,3 +39,15 @@ function test_mail_webhook_hunt_mailgun_unsubscribed_is_no_bounce()
 	$read = pg_mail_mailgun_webhook(mail_webhook_hunt_mailgun_failed('bounce'), array());
 	pg_assert_same('hard', $read[0]['kind']);
 }
+
+function test_mail_webhook_hunt_resend_named_recipient()
+{
+	// The driver sends "to" as '"Name" <address>' when the recipient has a
+	// name, and the report gives "to" back as it was sent.
+	$read = pg_mail_resend_webhook('{"type":"email.bounced","data":{"email_id":"x","to":["\"Jane Doe\" <Jane@Example.com>"],"bounce":{"type":"Permanent"}}}', array('svix-id' => 'msg_1'));
+	pg_assert_same('Jane@Example.com', $read[0]['address'], 'the address inside the name form');
+	pg_assert_same('record', pg_mail_webhook_decide($read[0])['action'], 'and the bounce is recorded');
+
+	$read = pg_mail_resend_webhook('{"type":"email.bounced","data":{"email_id":"x","to":["plain@example.com"],"bounce":{"type":"Permanent"}}}', array('svix-id' => 'msg_2'));
+	pg_assert_same('plain@example.com', $read[0]['address']);
+}
