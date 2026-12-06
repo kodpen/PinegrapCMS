@@ -337,3 +337,31 @@ function test_cart_recovery_open_untouched_leaves_out_counter_carts()
 	pg_assert_true(strpos($sql, 'order_items') !== false, 'only carts holding a line');
 	pg_assert_true(strpos(pg_cart_recovery_open_untouched_sql(false), 'orders.type') === false, 'no type test before the column exists');
 }
+
+// Every abandoned-order mail is a campaign of its own (one email_campaigns row
+// per cart, made from the profile): by message, the mails of one profile are
+// one message, so its sends add up and the message rule can weigh them. A
+// campaign with no profile stays its own message.
+function test_cart_recovery_figures_groups_a_profiles_campaigns()
+{
+	$from = 1800000000;
+	$to = $from + 86400;
+
+	$touches = array(
+		cart_recovery_figures_test_touch(1, 'email', 101, $from + 10, array('campaign_profile_id' => 7)),
+		cart_recovery_figures_test_touch(2, 'email', 102, $from + 20, array('campaign_profile_id' => 7, 'clicked_at' => $from + 30)),
+		cart_recovery_figures_test_touch(3, 'email', 103, $from + 40, array('campaign_profile_id' => 7, 'restored_at' => $from + 50, 'recovered' => 1, 'completed_total' => 5000)),
+		cart_recovery_figures_test_touch(4, 'email', 104, $from + 60, array('campaign_profile_id' => 0)),
+		cart_recovery_figures_test_touch(5, 'page', 9, $from + 70, array('source_type' => 'popup', 'campaign_profile_id' => 7)),
+	);
+
+	$f = pg_cart_recovery_figures($touches, $from, $to, 0);
+
+	pg_assert_same(array('campaign:104', 'popup:9', 'profile:7'), array_keys($f['messages']), 'one message per profile, a campaign with no profile apart, a pop-up as it was');
+	pg_assert_same(array('source_type' => 'profile', 'source_id' => 7, 'channel' => 'email', 'sent' => 3, 'reached' => 3, 'returned' => 2, 'recovered' => 1, 'revenue' => 5000), $f['messages']['profile:7'], "the profile's three mails add up");
+	pg_assert_same(1, $f['messages']['campaign:104']['sent'], 'a campaign with no profile is its own message');
+	pg_assert_same(array('profile', 7), pg_cart_recovery_message_source(array('source_type' => 'campaign', 'source_id' => 101, 'campaign_profile_id' => '7')), 'a campaign from a profile is that profile');
+	pg_assert_same(array('campaign', 101), pg_cart_recovery_message_source(array('source_type' => 'campaign', 'source_id' => 101)), 'without the profile column, the campaign');
+	pg_assert_same(array('template', 4), pg_cart_recovery_message_source(array('source_type' => 'template', 'source_id' => 4, 'campaign_profile_id' => 7)), 'only a campaign has a profile');
+	pg_assert_same('Campaign Profile #7', pg_cart_recovery_source_label('profile', 7), 'a profile with no name keeps its number');
+}
