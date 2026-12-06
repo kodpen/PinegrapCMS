@@ -9440,6 +9440,9 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
     // shipping or notes, instead of rendering as empty stubs.
     // ── Cancellation policy resolution ─────────────────────────────────
     // Three gates control whether the cancel UI surfaces on this order:
+    //   0. Reader: the signed-in owner on the site, as cancel_order.php
+    //      refuses anybody else (not a guest who has just ordered, not
+    //      the receipt e-mail).
     //   1. Site setting: ECOMMERCE_ORDER_CANCEL_ALLOWED must be true
     //   2. Order status: must not already be cancelled, and must be one
     //      process_order_cancellation() may cancel (a basket, incomplete,
@@ -9451,8 +9454,7 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
     // instead of being rendered then disabled.
     $_ov_cancel_allowed = defined('ECOMMERCE_ORDER_CANCEL_ALLOWED') && ECOMMERCE_ORDER_CANCEL_ALLOWED === true;
     $_ov_already_cancelled = ($order['status'] === 'cancelled');
-    $_ov_can_cancel = $_ov_cancel_allowed && !$_ov_already_cancelled
-        && pg_order_status_move($order['status'], 'cancelled') !== 'refuse';
+    $_ov_can_cancel = pg_sw_order_view_can_cancel($_ov_cancel_allowed, $order['status'], $is_owner, !empty($sw_ctx['email']));
     // This widget is the CUSTOMER's view, so the guard always applies here.
     // Must stay in lockstep with process_order_cancellation()'s guard — the
     // shared _order_has_shipped() helper is what keeps the button's visibility

@@ -123,6 +123,17 @@ function pg_sw_form_label_for(&$node, $values)
 
 // ── Cancel form ────────────────────────────────────────────────────────
 
+// Whether the order view offers the cancel form: the setting on, an order
+// process_order_cancellation() may still cancel, and the signed-in owner
+// reading it on the site. cancel_order.php lets only the owner cancel, so a
+// guest who has just ordered and the receipt e-mail are offered none.
+function pg_sw_order_view_can_cancel($allowed, $status, $is_owner, $email)
+{
+    $status = (string)$status;
+    return $allowed && $is_owner && !$email && $status !== 'cancelled'
+        && pg_order_status_move($status, 'cancelled') !== 'refuse';
+}
+
 // The cancel form's submit button, as the part draws it.
 function pg_sw_part_order_cancel_submit()
 {
