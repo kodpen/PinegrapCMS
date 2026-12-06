@@ -450,7 +450,8 @@
     white-space: pre-line;
   }
   .ws-diff-text del,
-  .ws-diff-text ins {
+  .ws-diff-text ins,
+  .ws-diff-note ins {
     border-radius: 4px;
     padding: 0 2px;
     text-decoration-thickness: 1px;
@@ -460,7 +461,9 @@
     color: var(--pg-tone-rose);
     text-decoration-line: line-through;
   }
-  .ws-diff-text ins {
+  /* A new value in a note ("Review date: <old> → <new>") too. */
+  .ws-diff-text ins,
+  .ws-diff-note ins {
     background: color-mix(in srgb, var(--pg-tone-teal) 18%, transparent);
     color: var(--pg-tone-teal);
     text-decoration: none;

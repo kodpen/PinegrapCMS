@@ -318,6 +318,13 @@ function ws_assist_diff_tabs($type, $action, $fields, $record)
         return ws_assist_tr_diff_tabs($types, $type, $fields, $record, pg_tr_language_label(pg_tr_source_language()));
     }
 
+    // A page's words: one tab, its texts a paragraph each (assist_page_text.php).
+    $words = ws_assist_pt_diff_tabs($fields, $type);
+
+    if ($words !== null) {
+        return $words;
+    }
+
     foreach ((array) $fields as $item) {
         $name = (string) ($item['name'] ?? '');
         $field = ws_change_field($types[$type], $name);
@@ -665,6 +672,9 @@ function ws_assist_diff_data($viewer, $change_id)
         'tabs'      => $hidden ? array() : ws_assist_diff_tabs($type, (string) $change['action'], (array) json_decode((string) $change['fields'], true), $record),
         'hidden'    => $hidden,
         'reason'    => (string) ($entry['reason'] ?? ''),
+        // "Note:" of a page's words, "Review date: <old> → <new>".
+        'notes'     => $hidden ? array() : ws_assist_pt_diff_notes($type, (array) json_decode((string) $change['fields'], true), (int) $job['id'], (int) $change['record_id']),
+        'open'      => ($tag === 'page') ? lang('Open the page') : lang('Open the record'),
         'looked'    => $hidden ? array() : ws_assist_diff_looked($lines, $item, $memory),
         'rule'      => $hidden ? '' : ws_assist_diff_rule($lines, $type, $tag, (int) $change['record_id']),
         'status'    => (string) $change['status'],
@@ -769,10 +779,12 @@ function ws_assist_diff_html($data)
     }
 
     $notes = '';
+    $lines = array_merge(array(array(lang('Why:'), $data['reason'], '')), (array) ($data['notes'] ?? array()), array(array(lang('Where it looked:'), implode(' · ', $data['looked']), ''), array(lang('Rule followed:'), ($data['rule'] !== '') ? '"' . $data['rule'] . '"' : '', '')));
 
-    foreach (array(array(lang('Why:'), $data['reason']), array(lang('Where it looked:'), implode(' · ', $data['looked'])), array(lang('Rule followed:'), ($data['rule'] !== '') ? '"' . $data['rule'] . '"' : '')) as $note) {
+    foreach ($lines as $note) {
+        // A new value is marked as the proposal's side marks it.
         if (trim((string) $note[1]) !== '') {
-            $notes .= '<p class="ws-diff-note"><strong>' . h($note[0]) . '</strong> ' . h($note[1]) . '</p>';
+            $notes .= '<p class="ws-diff-note"><strong>' . h($note[0]) . '</strong> ' . h($note[1]) . (((string) ($note[2] ?? '') !== '') ? '<ins>' . h($note[2]) . '</ins>' : '') . '</p>';
         }
     }
 
@@ -811,7 +823,7 @@ function ws_assist_diff_html($data)
     }
 
     if ($data['url'] !== '') {
-        $foot .= '<a class="pg-button pg-button-ghost" href="' . h($data['url']) . '" target="_blank" rel="noopener" data-ws-diff="open">' . h(lang('Open the record')) . '</a>';
+        $foot .= '<a class="pg-button pg-button-ghost" href="' . h($data['url']) . '" target="_blank" rel="noopener" data-ws-diff="open">' . h((string) ($data['open'] ?? lang('Open the record'))) . '</a>';
     }
 
     return array('head' => $head, 'body' => $body, 'foot' => $foot);

@@ -63,14 +63,15 @@ function ws_assist_tr_kind_of($type)
 
 /**
  * The record kind an item of a job is kept under for a change of this
- * kind: a translation is its page's or record's, any other its own. Pure.
+ * kind: a translation is its page's or record's, as are a page's text and
+ * a review date (assist_page_text.php), any other its own. Pure.
  *
  * @param string $type
  * @return string
  */
 function ws_assist_item_type($type)
 {
-    $kinds = ws_assist_tr_kinds();
+    $kinds = ws_assist_tr_kinds() + (function_exists('ws_assist_pt_item_kinds') ? ws_assist_pt_item_kinds() : array());
 
     return $kinds[(string) $type] ?? (string) $type;
 }

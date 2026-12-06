@@ -400,6 +400,10 @@ function ws_assist_tools($types, $changes = null)
         }
     }
 
+    // A page's words are proposed with their own tool too (assist_page_text.php).
+    $words = isset($changes['page_text']);
+    unset($changes['page_text']);
+
     foreach ($changes as $kind_actions) {
         $actions = array_values(array_unique(array_merge($actions, (array) $kind_actions)));
     }
@@ -436,6 +440,12 @@ function ws_assist_tools($types, $changes = null)
             'reason'   => array('type' => 'string', 'description' => 'One line on why.'),
             'rule'     => array('type' => 'string', 'description' => 'The title of the memory entry whose rule this follows, when one does.'),
         ), array('type', 'id', 'language', 'texts')),
+        $words ? $tool('propose_page_text', 'Change words on a design page: each pair\'s find, copied as the page has it, must be found exactly once, and only words change (design, images and links stay). A person applies it, or the job applies it at once where its permissions allow.', array(
+            'page'   => array('type' => 'integer', 'description' => 'The page id, as read.'),
+            'words'  => array('type' => 'array', 'items' => array('type' => 'object', 'properties' => (object) array('find' => array('type' => 'string'), 'replace' => array('type' => 'string')), 'required' => array('find', 'replace')), 'description' => 'Up to ' . WS_ASSIST_PT_PAIRS_MAX . ' pairs of {find, replace}.'),
+            'reason' => array('type' => 'string', 'description' => 'One line on why.'),
+            'rule'   => array('type' => 'string', 'description' => 'The title of the memory entry whose rule this follows, when one does.'),
+        ), array('page', 'words')) : null,
         $tool('ask_question', 'Ask a person about one record when it needs their choice before anything is proposed for it.', array(
             'type'     => array('type' => 'string', 'enum' => $types),
             'id'       => array('type' => 'integer'),
@@ -1613,6 +1623,37 @@ function ws_assist_tool_run($row, &$state, $name, $args)
             }
 
             $proposed = ws_assist_tool_run($row, $state, 'propose_change', $tr);
+
+            if ($record !== null) {
+                $state['record'] = $record;
+            }
+
+            return $proposed;
+
+        case 'propose_page_text':
+            $page = (int) ($args['page'] ?? 0);
+
+            // A turn of a list works on its page in hand only.
+            if (isset($state['record']) && ($state['record'] !== 'page:' . $page)) {
+                ws_assist_log((int) $job['id'], 'refused', array('tool' => $name, 'record_type' => 'page', 'action' => 'other', 'record_id' => $page));
+
+                return array('error' => 'This turn is about the record <#' . $state['record'] . '> only. Leave other records; each one of the list comes in its own turn.');
+            }
+
+            $pt = ws_assist_pt_tool_args($args);
+
+            if (isset($pt['error'])) {
+                return array('error' => $pt['error']);
+            }
+
+            // Then as propose_change of the page text kind.
+            $record = $state['record'] ?? null;
+
+            if ($record !== null) {
+                $state['record'] = 'page_text:' . $page;
+            }
+
+            $proposed = ws_assist_tool_run($row, $state, 'propose_change', $pt);
 
             if ($record !== null) {
                 $state['record'] = $record;
