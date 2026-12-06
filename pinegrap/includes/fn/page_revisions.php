@@ -78,6 +78,32 @@ function pg_page_revisions_ready()
 }
 
 /**
+ * Drop every revision of a page id; called right after a page row is
+ * inserted. The rows of a deleted page wait for the daily sweep (no delete
+ * path knows this table), and MySQL 5.7 sets AUTO_INCREMENT to MAX(id)+1 at
+ * server start, so a new page can be given the id of a page deleted at the
+ * top of the table: without this its History would list the old page's
+ * revisions and the sweep would never see them as orphans.
+ *
+ * @param int $page_id
+ * @return int Rows removed.
+ */
+function pg_page_revisions_forget($page_id)
+{
+    $page_id = (int) $page_id;
+
+    if ($page_id <= 0 || !pg_page_revisions_ready()) {
+        return 0;
+    }
+
+    if (!db_q("DELETE FROM page_revisions WHERE page_id = ?", array($page_id))) {
+        return 0;
+    }
+
+    return max(0, (int) mysqli_affected_rows(db::$con));
+}
+
+/**
  * The source labels, as a list.
  *
  * @return array<int,string>

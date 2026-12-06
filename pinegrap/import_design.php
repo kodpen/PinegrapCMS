@@ -670,6 +670,8 @@ if ($action != 'import') {
                     'We\'re sorry. New comments are no longer being accepted.')");
 
             $page_id = mysqli_insert_id(db::$con);
+            // A reused id (MySQL 5.7) starts with no revisions of the page deleted under it.
+            pg_page_revisions_forget($page_id);
 
             $imported_items[$url] = array(
                 'url' => $url,

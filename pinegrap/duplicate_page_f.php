@@ -371,6 +371,8 @@ function duplicate_page($request) {
     $result=db_q($query, $page_values) or output_error('Query failed');
 
     $new_page['id'] = mysqli_insert_id(db::$con);
+    // A reused id (MySQL 5.7) starts with no revisions of the page deleted under it.
+    pg_page_revisions_forget($new_page['id']);
     $new_page['name'] = $page_name;
 
     // The page's own meta tags go with it.

@@ -1,6 +1,6 @@
 ---
 name: bug-hunt-areas-page-revisions
-description: The bug hunt of page revisions (2026-12-05, PR #13798): three History faults fixed, the page id reuse left as issue #13808, what was read clean
+description: The bug hunt of page revisions (2026-12-05, PR #13798): three History faults fixed, the page id reuse left as issue #13808 (fixed on the create side), what was read clean
 ---
 
 ## Which area was hunted?
@@ -13,7 +13,7 @@ description: The bug hunt of page revisions (2026-12-05, PR #13798): three Histo
 - Tests: `tests/page_revisions_test.php` (`history_*`).
 
 ## What was left as an issue (#13808)?
-- On MySQL 5.7 a page id is handed out again after a server restart; the new page inherits the deleted page's revisions (History, Compare, Load), as rows of a deleted page wait for the daily sweep. The fix lies on the create or delete paths and needs a choice.
+- On MySQL 5.7 a page id is handed out again after a server restart; the new page inherits the deleted page's revisions (History, Compare, Load), as rows of a deleted page wait for the daily sweep. Fixed on the create side: `designer/page-revisions-reused-id.md`.
 
 ## What was read clean?
 - Revision write: number taken in the INSERT, retries, id read back, the identical check, the seed before the UPDATE (also in `tree_search.php`), no seed on a dry run.
