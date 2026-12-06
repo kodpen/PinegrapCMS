@@ -8611,6 +8611,40 @@ function pg_design_template_suggestions($tpl)
 }
 
 /**
+ * A template's ready themes for the theme picker, in order: its first
+ * suggested look with each suggested palette, then its second look with
+ * each (pg_design_template_suggestions()). The first pair is the one the
+ * template wears (pg_design_template_theme()), so where the template names
+ * a single look or palette that has no suggestion (the empty key), that
+ * worn value stands in. A template that leaves its look or its palette to
+ * the picker's default, or no template, has none.
+ *
+ * @param array|null $tpl a template (shipped or made from a design)
+ * @return array[] each array('look' => string, 'palette' => string)
+ */
+function pg_design_template_pairs($tpl)
+{
+    $sug   = pg_design_template_suggestions($tpl);
+    $theme = pg_design_template_theme($tpl);
+    $looks    = $sug['looks'];
+    $palettes = $sug['palettes'];
+    if ($theme['look'] !== null && (!$looks || $looks[0] !== $theme['look'])) {
+        $looks = array_values(array_unique(array_merge(array($theme['look']), $looks)));
+    }
+    if ($theme['palette'] !== null && (!$palettes || $palettes[0] !== $theme['palette'])) {
+        $palettes = array_values(array_unique(array_merge(array($theme['palette']), $palettes)));
+    }
+    $pairs = array();
+    if (!$looks || !$palettes) return $pairs;
+    foreach ($looks as $look) {
+        foreach ($palettes as $palette) {
+            $pairs[] = array('look' => (string)$look, 'palette' => (string)$palette);
+        }
+    }
+    return $pairs;
+}
+
+/**
  * What is wrong with a template's 'palettes' and 'looks' lists, one line
  * each (the test over the shipped templates expects none): a list that is
  * not a list, too long, a key that is not a built-in palette or look, or a

@@ -1145,12 +1145,13 @@ function pg_panel_designer($request, $action)
             break;
 
         // The palettes and looks the design's template suggests, which the
-        // Theme pane lists first (pg_design_template_suggestions()). An id
-        // no template has answers two empty lists.
+        // Theme pane lists first (pg_design_template_suggestions()), and its
+        // ready themes in order (pg_design_template_pairs()). An id no
+        // template has answers three empty lists.
         case 'template_theme':
             $tt_tpl = (isset($request['template']) && is_scalar($request['template']) && (string)$request['template'] !== '')
                 ? pg_design_template((string)$request['template']) : null;
-            respond(array('status' => 'success') + pg_design_template_suggestions($tt_tpl));
+            respond(array('status' => 'success') + pg_design_template_suggestions($tt_tpl) + array('pairs' => pg_design_template_pairs($tt_tpl)));
             break;
 
         // The Publish sheet of a design opened from a template and never
