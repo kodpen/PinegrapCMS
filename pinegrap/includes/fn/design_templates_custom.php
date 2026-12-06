@@ -282,7 +282,8 @@ function _pg_dtc_id_value($value)
 }
 
 // The props of a node: every string through pg_dtc_tokenize_string(), the
-// data bindings left exactly as they are, a folder id of the template's
+// data bindings left exactly as they are, a form control's row ids
+// (props._cf.ids) left out, a folder id of the template's
 // folders (a form field's upload folder, props._cf.upload_folder_id) as
 // {{folder:<key>}}. A link to another page (props._bindParams) keeps its
 // values as they are; the page it opens becomes {{tab:<key>}} when it is a
@@ -309,6 +310,10 @@ function _pg_dtc_tokenize_props($props, $ctx, $depth = 0)
             && isset($ctx['page_ids'][$id])) {
             $v['ref'] = '{{tab:' . $ctx['page_ids'][$id] . '}}';
         }
+        // A form control's rows on this site (props._cf.ids, page id =>
+        // form field id) belong to the design's own pages: a design made
+        // from the template makes its own rows at its first save.
+        if ($k === '_cf' && $depth === 0 && is_array($v)) unset($v['ids']);
         if (is_array($v)) {
             $props[$k] = _pg_dtc_tokenize_props($v, $ctx, $depth + 1);
         } elseif (is_string($k) && strpos($k, 'folder_id') !== false && ($id = _pg_dtc_id_value($v)) > 0

@@ -186,6 +186,20 @@ function test_design_templates_tokenize_tree_props()
 	pg_assert_same('{{folder:members}}', $out['props']['_cf']['upload_folder_id']);
 }
 
+// A form control's row ids (props._cf.ids: page id => form field id) are
+// this site's rows for the design's pages: a template carries none, as a
+// shipped one carries none. Kept, the form widget of a design made from the
+// template counted the source design's pages as its own ("This form stands
+// on 2 pages").
+function test_design_templates_tokenize_tree_drops_form_row_ids()
+{
+	$tree = array('type' => 'component', 'props' => array('name' => 'email',
+		'_cf' => array('ids' => array('12' => 501, '13' => 502), 'upload_folder_id' => 31, 'label' => 'E-mail')), 'children' => array());
+	$out = pg_dtc_tokenize_tree($tree, _test_dtc_ctx());
+	pg_assert_same(array('upload_folder_id' => '{{folder:members}}', 'label' => 'E-mail'), $out['props']['_cf']);
+	pg_assert_same(array(), pg_cf_widget_tree_page_ids($out), 'no page of the source design');
+}
+
 // Widget settings: a page of the design, a folder, a contact group become
 // placeholders; the template mark goes; any other id stays.
 function test_design_templates_tokenize_config()
