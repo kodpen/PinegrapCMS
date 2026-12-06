@@ -9578,15 +9578,18 @@ function pg_design_template_prepare_from($tpl, $user)
 
     // The parts this site has: a page for a feature it does not use (the shop
     // pages without the shop) is left out, and a widget goes with its page.
+    // A feature the template's own `features` switch on at Publish counts as
+    // used when the user may run that set-up.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/design_template_publish.php');
     $tpl_pages = array();
     foreach ($tpl['pages'] as $p) {
-        if (_pg_tpl_requirement_met(isset($p['requires']) ? $p['requires'] : '')) $tpl_pages[] = $p;
+        if (pg_design_template_requirement_met($tpl, isset($p['requires']) ? $p['requires'] : '', $user)) $tpl_pages[] = $p;
     }
     $page_keys = array();
     foreach ($tpl_pages as $p) $page_keys[(string)$p['key']] = true;
     $tpl_widgets = array();
     foreach ((isset($tpl['widgets']) && is_array($tpl['widgets'])) ? $tpl['widgets'] : array() as $wkey => $w) {
-        if (!_pg_tpl_requirement_met(isset($w['requires']) ? $w['requires'] : '')) continue;
+        if (!pg_design_template_requirement_met($tpl, isset($w['requires']) ? $w['requires'] : '', $user)) continue;
         $wpage = isset($w['page']) ? (string)$w['page'] : '';
         if ($wpage !== '' && !isset($page_keys[$wpage])) continue;
         $tpl_widgets[$wkey] = $w;
@@ -9957,21 +9960,27 @@ function pg_design_template_page_comments($c, $vars)
 // (StyleDesigner.starterTree()), so writing the template anywhere else needs
 // them handed in. $all: every such widget of the template; otherwise only
 // the ones this site gets (a shop widget without the shop is left out, the
-// way pg_design_template_prepare() leaves it out).
-function pg_design_template_starter_kinds($tpl, $all = false)
+// way pg_design_template_prepare() leaves it out). $user: the user opening
+// the template, whose Publish may switch on a feature the template names
+// (pg_design_template_requirement_met()); null reads the site as it is.
+function pg_design_template_starter_kinds($tpl, $all = false, $user = null)
 {
     $kinds = array();
     if (!is_array($tpl)) return $kinds;
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/design_template_publish.php');
+    $met = function ($requirement) use ($tpl, $user) {
+        return pg_design_template_requirement_met($tpl, $requirement, $user);
+    };
     $page_keys = array();
     foreach ((isset($tpl['pages']) && is_array($tpl['pages'])) ? $tpl['pages'] : array() as $p) {
-        if ($all || _pg_tpl_requirement_met(isset($p['requires']) ? $p['requires'] : '')) {
+        if ($all || $met(isset($p['requires']) ? $p['requires'] : '')) {
             $page_keys[(string)$p['key']] = true;
         }
     }
     foreach ((isset($tpl['widgets']) && is_array($tpl['widgets'])) ? $tpl['widgets'] : array() as $w) {
         if (!isset($w['tree']) || $w['tree'] !== 'starter') continue;
         if (!$all) {
-            if (!_pg_tpl_requirement_met(isset($w['requires']) ? $w['requires'] : '')) continue;
+            if (!$met(isset($w['requires']) ? $w['requires'] : '')) continue;
             $wpage = isset($w['page']) ? (string)$w['page'] : '';
             if ($wpage !== '' && !isset($page_keys[$wpage])) continue;
         }
@@ -10065,7 +10074,7 @@ function pg_design_template_install($template_id, $user, $opts = array())
         return array('ok' => false, 'error' => lang('You do not have access to add a design.'));
     }
     $starters = (isset($opts['starters']) && is_array($opts['starters'])) ? $opts['starters'] : array();
-    foreach (pg_design_template_starter_kinds($tpl) as $kind) {
+    foreach (pg_design_template_starter_kinds($tpl, false, $user) as $kind) {
         if (!isset($starters[$kind]) || !is_array($starters[$kind])) {
             return array('ok' => false, 'error' => lang(array('string' => 'The layout of the "{var:1}" widget is missing.', 'vars' => $kind)));
         }

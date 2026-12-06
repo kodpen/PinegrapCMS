@@ -8,7 +8,7 @@ description: What Publish of a design template sets up and leaves undone: featur
 
 ## What does a template switch on?
 - Its `features` list, at its first Publish (`design-template-features.md`); 46 of the 55 `pinegrap-*` templates carry one.
-- `requires` knows only `'ecommerce'` (`_pg_tpl_requirement_met()`, `includes/fn/designer.php`): an unmet one hides the template or skips its page or widget silently.
+- `requires` knows only `'ecommerce'` (`_pg_tpl_requirement_met()`, `includes/fn/designer.php`): an unmet one hides the template or skips its page or widget silently, unless the template's `features` switch it on for a role 0 to 2 user ([[design-template-feature-requirements]]).
 
 ## What does a booking template set up?
 - The 22 templates that place the booking widget carry a `booking` key that Publish makes while Settings › Bookings has no service, and the journey asks for "Booking hours" for each of them (`design-template-booking.md`).
