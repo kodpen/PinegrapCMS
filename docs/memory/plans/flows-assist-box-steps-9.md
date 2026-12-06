@@ -5,7 +5,7 @@ description: Plan flows-assist-box, steps AB25 (creating a form and its fields),
 
 ## What does AB25 build?
 - Picture: `diff-form`. Read first: search `docs/memory/*/INDEX.md` for "custom form"; `flows-assist-box-areas.md`.
-- No route or tool makes a form today: a change kind `form_new` whose apply calls the functions the panel's form editor saves with (never its own SQL), and whose undo deletes the form while it has no record. Area `form_new`; a deletion with records is tier 3.
+- No route or tool makes a form today: a change kind `form_new` whose apply makes the form as the Forms screen's "New form" does (a draft page with one Custom Form block: `flows-assist-box-form-home.md`; never its own SQL), and whose undo deletes the form while it has no record. Area `form_new`; a deletion with records is tier 3.
 - The tool `propose_form` (name, fields {label, type, required, choices}, what happens on submit); field types are those the form editor offers.
 - The drawer: "New form · 5 fields · not made yet", the pill "New", a table "Field", "Type", "Required", "Why:", "On submit:", the foot "Approve and make", "Edit", "Dismiss".
 - Tests: the fields' check (unknown type, no label, too many); undo with and without records. Sandbox: a form made from an instruction.
