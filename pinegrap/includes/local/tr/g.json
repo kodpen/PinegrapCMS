@@ -339,6 +339,7 @@
     "GitHub repositories": "GitHub depoları",
     "GitHub, the documentation, …": "GitHub, dokümantasyon, …",
     "Give \"{var:1}\" a letter from A to Z.": "\"{var:1}\" için A ile Z arasında bir harf verin.",
+    "Give \"{var:1}\" as many choices in every language as in the first, in the same order.": "\"{var:1}\" için her dilde ilk dildeki kadar seçenek yazın, aynı sırayla.",
     "Give \"{var:1}\" at least two choices, split by commas.": "\"{var:1}\" için virgülle ayrılmış en az iki seçenek yazın.",
     "Give Claude a job": "Claude'a iş ver",
     "Give Claude a job: \"Prepare this week's report\"": "Claude'a bir iş ver: \"Bu haftanın raporunu hazırla\"",

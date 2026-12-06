@@ -366,6 +366,15 @@ function pg_feedback_survey_input(array $post, array $known, $touchpoint)
 
         if (($extra['type'] === 'choice') && (count($extra['choices'][$first] ?? array()) < 2)) {
             $errors[] = lang(array('string' => 'Give "{var:1}" at least two choices, split by commas.', 'vars' => array($label_first)));
+        } elseif ($extra['type'] === 'choice') {
+            // An answer is stored as the first language's choice at the same
+            // place, so every language lists as many, in the same order.
+            foreach ($extra['choices'] as $list) {
+                if (count($list) !== count($extra['choices'][$first])) {
+                    $errors[] = lang(array('string' => 'Give "{var:1}" as many choices in every language as in the first, in the same order.', 'vars' => array($label_first)));
+                    break;
+                }
+            }
         }
 
         $texts['extra'][] = $extra;
@@ -418,18 +427,21 @@ function pg_feedback_survey_columns(array $survey)
 function pg_feedback_sent_after_words(array $survey)
 {
     if ($survey['touchpoint'] === 'periodic') {
-        return lang(array('string' => 'Every {var:1} months', 'vars' => array((int) $survey['filter']['every'])));
+        $every = (int) $survey['filter']['every'];
+
+        return ($every === 1) ? lang('Every month') : lang(array('string' => 'Every {var:1} months', 'vars' => array($every)));
     }
 
-    // Whole sentences, so each language can say them in its own order.
+    // Whole sentences, so each language can say them in its own order: right
+    // after, one hour, hours, one day, days.
     $words = array(
-        'booking'  => array('Right after a booking', '{var:1} hours after a booking', '{var:1} days after a booking'),
-        'ticket'   => array('Right after an event', '{var:1} hours after an event', '{var:1} days after an event'),
-        'course'   => array('Right after a course', '{var:1} hours after a course', '{var:1} days after a course'),
-        'form'     => array('Right after a form', '{var:1} hours after a form', '{var:1} days after a form'),
-        'delivery' => array('Right after a delivery', '{var:1} hours after a delivery', '{var:1} days after a delivery'),
-        'mail'     => array('Right after a mail conversation', '{var:1} hours after a mail conversation', '{var:1} days after a mail conversation'),
-        'queue'    => array('Right after a queue visit', '{var:1} hours after a queue visit', '{var:1} days after a queue visit'),
+        'booking'  => array('Right after a booking', '1 hour after a booking', '{var:1} hours after a booking', '1 day after a booking', '{var:1} days after a booking'),
+        'ticket'   => array('Right after an event', '1 hour after an event', '{var:1} hours after an event', '1 day after an event', '{var:1} days after an event'),
+        'course'   => array('Right after a course', '1 hour after a course', '{var:1} hours after a course', '1 day after a course', '{var:1} days after a course'),
+        'form'     => array('Right after a form', '1 hour after a form', '{var:1} hours after a form', '1 day after a form', '{var:1} days after a form'),
+        'delivery' => array('Right after a delivery', '1 hour after a delivery', '{var:1} hours after a delivery', '1 day after a delivery', '{var:1} days after a delivery'),
+        'mail'     => array('Right after a mail conversation', '1 hour after a mail conversation', '{var:1} hours after a mail conversation', '1 day after a mail conversation', '{var:1} days after a mail conversation'),
+        'queue'    => array('Right after a queue visit', '1 hour after a queue visit', '{var:1} hours after a queue visit', '1 day after a queue visit', '{var:1} days after a queue visit'),
     );
     $sentences = $words[$survey['touchpoint']] ?? $words['booking'];
     $delay = pg_feedback_delay_split($survey['delay_minutes']);
@@ -438,7 +450,13 @@ function pg_feedback_sent_after_words(array $survey)
         return lang($sentences[0]);
     }
 
-    return lang(array('string' => $sentences[($delay['unit'] === 'days') ? 2 : 1], 'vars' => array($delay['amount'])));
+    $at = ($delay['unit'] === 'days') ? 3 : 1;
+
+    if ($delay['amount'] === 1) {
+        return lang($sentences[$at]);
+    }
+
+    return lang(array('string' => $sentences[$at + 1], 'vars' => array($delay['amount'])));
 }
 
 /**
@@ -651,7 +669,9 @@ function pg_feedback_survey_choices()
         'fields'   => array(),
         'boxes'    => pg_schema_has('ws_mail_boxes') ? $pairs("SELECT id, IF(name = '', address, name) AS name FROM ws_mail_boxes ORDER BY name") : array(),
         'places'   => (function_exists('pg_waiting_ready') && pg_waiting_ready()) ? $pairs("SELECT id, name FROM waiting_places ORDER BY name") : array(),
-        'users'    => $pairs("SELECT user_id AS id, user_username AS name FROM user WHERE user_role <= 3 ORDER BY user_username LIMIT 1000"),
+        // A disabled account takes no low score (pg_feedback_followup_owner_pick()),
+        // so it is not offered, and a stored one reads as none on the next save.
+        'users'    => $pairs("SELECT user_id AS id, user_username AS name FROM user WHERE user_role <= 3" . pg_user_enabled_sql() . " ORDER BY user_username LIMIT 1000"),
         'channels' => array(),
     );
 
@@ -671,15 +691,16 @@ function pg_feedback_survey_choices()
 }
 
 /**
- * "Send me a test": the survey's e-mail in the site's first language to the
- * signed-in person, subject marked [Test]. Counts nowhere and writes no
- * answer row; the buttons lead nowhere until the sends give them links.
+ * "Send me a test"'s message, as email() takes it: the survey's e-mail in
+ * the site's first language, subject marked [Test], from the site's address
+ * under the store's name as a real send goes. Pure but for lang() and the
+ * site's languages.
  *
  * @param array  $survey
  * @param string $address
- * @return bool
+ * @return array email() properties
  */
-function pg_feedback_survey_test_send(array $survey, $address)
+function pg_feedback_survey_test_mail(array $survey, $address)
 {
     $first = array_keys(pg_feedback_survey_languages())[0];
     $defaults = pg_feedback_default_texts($survey['kind']);
@@ -687,10 +708,26 @@ function pg_feedback_survey_test_send(array $survey, $address)
     $comment = pg_feedback_text_in($survey['texts']['comment'], $first, $first);
     $question = ($question !== '') ? $question : $defaults['question'];
 
-    return (bool) email(array(
+    return array(
         'to' => (string) $address,
+        'from_name' => defined('ORGANIZATION_NAME') ? (string) ORGANIZATION_NAME : '',
+        'from_email_address' => defined('EMAIL_ADDRESS') ? (string) EMAIL_ADDRESS : '',
         'subject' => lang(array('string' => '[Test] {var:1}', 'vars' => array($question))),
         'format' => 'html',
         'body' => pg_feedback_mail_html($survey['kind'], $question, ($comment !== '') ? $comment : $defaults['comment']),
-    ));
+    );
+}
+
+/**
+ * "Send me a test": the survey's e-mail to the signed-in person. Counts
+ * nowhere and writes no answer row; the buttons lead nowhere until the
+ * sends give them links.
+ *
+ * @param array  $survey
+ * @param string $address
+ * @return bool
+ */
+function pg_feedback_survey_test_send(array $survey, $address)
+{
+    return (bool) email(pg_feedback_survey_test_mail($survey, $address));
 }
