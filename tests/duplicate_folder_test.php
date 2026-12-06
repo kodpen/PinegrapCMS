@@ -46,3 +46,18 @@ function test_duplicate_folder_name_fits_before_the_unique_check()
 	pg_assert_same('', pg_duplicate_folder_name('Shop', array(array('find' => 'Shop', 'replace' => '  '))), 'blank once trimmed');
 	pg_assert_same('Ürünler', pg_duplicate_folder_name('Ürünler', array()), 'no keywords');
 }
+
+// A page name changed by Duplicate Folder's Find & Replace keeps the rules
+// the page screens apply: a space, &, ?, % or + becomes _, a catalog page
+// takes no /, and the name fits its column before the unique check.
+function test_duplicate_folder_replaced_page_name_follows_page_rules()
+{
+	require_once(PG_FUNCTIONS_DIR . '/duplicate_page_f.php');
+
+	pg_assert_same('about_us', pg_duplicate_page_replaced_name('about us', 'standard'), 'space');
+	pg_assert_same('a_b_c_d_e', pg_duplicate_page_replaced_name('a&b?c%d+e', 'standard'), 'URL characters');
+	pg_assert_same('shop_new', pg_duplicate_page_replaced_name('shop/new', 'catalog'), 'catalog slash');
+	pg_assert_same('help/faq', pg_duplicate_page_replaced_name('help/faq', 'standard'), 'other pages keep a slash');
+	pg_assert_same(100, mb_strlen(pg_duplicate_page_replaced_name(str_repeat('x', 130), 'standard')), 'cut to 100');
+	pg_assert_same('no-name', pg_duplicate_page_replaced_name('   ', 'standard'), 'blank');
+}
