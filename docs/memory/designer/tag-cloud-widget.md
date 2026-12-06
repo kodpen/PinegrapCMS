@@ -21,7 +21,7 @@ description: Tag Cloud widget (tag_cloud_region): the classic <tcloud> region in
 - Flags `has_tags`, `no_tags`. Static tokens `__search_page_name`, `__tag_total`.
 
 ## What if the search page is in Drafts or the Recycle Bin?
-- Both page lookups append `pg_tcw_on_site_page_sql(pg_page_off_site_folder_ids())` (pure): the cloud draws `no_tags`, not links visitors cannot open (2026-12-06). The classic `<tcloud>` region still links to it.
+- Both page lookups append `pg_tcw_on_site_page_sql(pg_page_off_site_folder_ids())` (pure): the cloud draws `no_tags`, not links visitors cannot open (2026-12-06). The classic `<tcloud>` region's two lookups too: it draws nothing (#14127).
 
 ## How are keywords escaped?
 - `pg_tcw_escape_tokens()` (pure): `h()`, then every caret as `&#94;`. A keyword with `^^` is drawn several times a row; two runs paired as one `^^token^^` that the sweep cut out with the markup between (2026-12-06).

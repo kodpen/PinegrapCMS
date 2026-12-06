@@ -2130,12 +2130,17 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
     foreach ($regions[0] as $region) {
         $search_results_page_name = strip_tags($region);
         
-        // if the search results page name is blank, then use the first one in the databse
+        // A page in the Drafts folder or the recycle bin is not on the site:
+        // neither lookup takes it, so the region draws nothing, as it does
+        // for an unknown name, instead of links visitors cannot open.
+
+        // if the search results page name is blank, then use the first one on the site
         if ($search_results_page_name == '') {
-            $query = "SELECT page_name FROM page WHERE page_type = 'search results' LIMIT 1";
+            $query = "SELECT page_name FROM page WHERE page_type = 'search results'"
+                . pg_tcw_on_site_page_sql(pg_page_off_site_folder_ids()) . " LIMIT 1";
             $result = mysqli_query(db::$con, $query) or output_error('Query failed');
             $row = mysqli_fetch_assoc($result);
-            $search_results_page_name = $row['page_name'];
+            $search_results_page_name = $row['page_name'] ?? '';
         }
         
         // get search catalog items and product group id for this page
@@ -2148,14 +2153,15 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                 search_results_pages.catalog_detail_page_id
             FROM search_results_pages 
             LEFT JOIN page ON page.page_id = search_results_pages.page_id
-            WHERE page_name = ?";
+            WHERE page_name = ?"
+            . pg_tcw_on_site_page_sql(pg_page_off_site_folder_ids());
         $result = db_q($query, array((string) $search_results_page_name)) or output_error('Query failed.');
-        $row = mysqli_fetch_assoc($result);
-        $search_results_page_id = $row['page_id'];
-        $search_results_page_name = $row['page_name'];
-        $search_catalog_items = $row['search_catalog_items'];
-        $product_group_id = $row['product_group_id'];
-        $catalog_detail_page_id = $row['catalog_detail_page_id'];
+        $row = mysqli_fetch_assoc($result) ?: array();
+        $search_results_page_id = $row['page_id'] ?? '';
+        $search_results_page_name = $row['page_name'] ?? '';
+        $search_catalog_items = $row['search_catalog_items'] ?? '';
+        $product_group_id = $row['product_group_id'] ?? '';
+        $catalog_detail_page_id = $row['catalog_detail_page_id'] ?? '';
         
         $tag_cloud_content = '';
         

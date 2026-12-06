@@ -154,4 +154,9 @@ function test_tag_cloud_search_page_on_site()
 	pg_assert_same(' AND page.page_folder NOT IN (12,40)', pg_tcw_on_site_page_sql(array(12, '40', 12, "40'; DROP")));
 	$widget = (string)file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_tag_cloud.php');
 	pg_assert_same(2, substr_count($widget, 'pg_tcw_on_site_page_sql(pg_page_off_site_folder_ids())'), 'both lookups');
+	// The classic <tcloud> region: the blank-name fallback and the lookup by name.
+	$page = (string)file_get_contents(PG_FUNCTIONS_DIR . '/get_page_content.php');
+	$start = strpos($page, "preg_match_all('/<tcloud>");
+	$block = (string)substr($page, (int)$start, (int)strpos($page, "preg_replace('/<tcloud>", (int)$start) - (int)$start);
+	pg_assert_same(2, substr_count($block, 'pg_tcw_on_site_page_sql(pg_page_off_site_folder_ids())'), 'classic region: both lookups');
 }
