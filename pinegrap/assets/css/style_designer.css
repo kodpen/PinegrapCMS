@@ -3452,8 +3452,9 @@ a.sd-vb-btn, a.sd-vb-btn:hover { text-decoration:none; }
     font-size: 11.5px;
     color: var(--sd-text-muted);
 }
-/* The third part's tabs, a small segmented control at the head's left.
-   With three parts its one tab is drawn as the head's name instead. */
+/* The third part's tabs, a small segmented control at the head's left:
+   with three parts "Styles" and "Console", HTML and Attributes join them as
+   the parts become tabs. Shut or docked the head shows its name instead. */
 .sd-bp-tabs {
     display: none; flex: none;
     height: 24px; padding: 2px; gap: 2px; margin-left: -.25rem;
@@ -3517,8 +3518,8 @@ a.sd-vb-btn, a.sd-vb-btn:hover { text-decoration:none; }
 .sd-panel-bottom.sd-bp-n2[data-bp-tab="attrs"] .sd-bp-quad-bl,
 .sd-panel-bottom.sd-bp-n1[data-bp-tab="attrs"] .sd-bp-quad-bl,
 .sd-panel-bottom.sd-bp-n1[data-bp-tab="html"] .sd-bp-quad-tl { display: flex; }
-.sd-panel-bottom.sd-bp-n2:not([data-bp-tab="styles"]) .sd-bp-quad-tr > :not(.sd-bp-quad-hdr),
-.sd-panel-bottom.sd-bp-n1:not([data-bp-tab="styles"]) .sd-bp-quad-tr > :not(.sd-bp-quad-hdr) { display: none; }
+.sd-panel-bottom.sd-bp-n2:not([data-bp-tab="styles"]):not([data-bp-tab="console"]) .sd-bp-quad-tr > :not(.sd-bp-quad-hdr),
+.sd-panel-bottom.sd-bp-n1:not([data-bp-tab="styles"]):not([data-bp-tab="console"]) .sd-bp-quad-tr > :not(.sd-bp-quad-hdr) { display: none; }
 /* Attributes as a tab has no tools: the tab names it, its form starts
    under the head. HTML as a tab keeps "Edit" in its tools row. */
 .sd-panel-bottom.sd-bp-n2 .sd-bp-quad-bl > .sd-bp-quad-hdr,

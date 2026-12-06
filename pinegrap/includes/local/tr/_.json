@@ -1241,6 +1241,7 @@
     "{var:1} entries were called from the waitlist and are accepted.": "{var:1} başvuru yedek listeden çağrıldı ve kabul edildi.",
     "{var:1} entries were written to the site log today.": "Bugün site günlüğüne {var:1} kayıt yazıldı.",
     "{var:1} error_log file(s) deleted.": "{var:1} error_log dosyası silindi.",
+    "{var:1} errors": "{var:1} hata",
     "{var:1} errors of {var:2} kinds": "{var:2} türde {var:1} hata",
     "{var:1} error{suffix:1}": "{var:1} hata",
     "{var:1} event address(es) stopped answering and are no longer sent to: {var:2}": "{var:1} olay adresi yanıt vermeyi bıraktı ve artık gönderim yapılmıyor: {var:2}",

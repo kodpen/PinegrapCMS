@@ -46,6 +46,7 @@ function designer_panels_on_demand_run($script)
 		. 'function renderHtmlTree() { painted.push("html"); }'
 		. 'function renderAttrsPanel() { painted.push("attrs"); }'
 		. 'function renderStylesPanel() { painted.push("styles"); }'
+		. 'function _sdConsoleDrawList() { painted.push("console"); }'
 		. 'function renderStatusBar() { painted.push("status"); }'
 		. 'function _sdLivePreviewSchedule() { painted.push("preview"); }'
 		. 'var observed = 0;'

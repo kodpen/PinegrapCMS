@@ -1472,6 +1472,7 @@
     "Repeated in the file": "Dosyada tekrar eden",
     "Repeated soft bounces": "Tekrarlanan geçici geri dönmeler",
     "Repeated vomiting or a swollen belly": "Tekrarlayan kusma veya şişmiş karın",
+    "Repeated {var:1} times": "{var:1} kez tekrarlandı",
     "Repeating ERP invoice #{var:1} was stopped through the API.": "Tekrarlayan ERP faturası #{var:1} API üzerinden durduruldu.",
     "Repeating expenses": "Tekrarlayan giderler",
     "Repeating expenses come with the software update; run the update to use them.": "Tekrarlayan giderler yazılım güncellemesiyle gelir; kullanmak için güncellemeyi çalıştırın.",
