@@ -168,3 +168,23 @@ function test_arrival_date_list_screen_uses_the_shared_code()
 	pg_assert_contains('pg_arrival_date_form_errors($post)', $list, 'the screen\'s check');
 	pg_assert_contains('pg_store_arrival_date_save((int) $id, pg_arrival_date_form_values($post, $user[\'id\']))', $list, 'the screen\'s save');
 }
+
+// The list showed an arrival date as offered until midnight of its end
+// date; the checkout stops offering it at ECOMMERCE_END_OF_DAY_TIME of that
+// day (pg_arrival_dates_offered_sql()). The name's Inactive follows the
+// checkout's window now.
+function test_arrival_date_list_inactive_after_the_end_of_day_time()
+{
+	$row = pg_test_arrival_date_quick_row();
+
+	pg_assert_true(pg_arrival_date_offered_at($row, '2026-12-20 16:59:59', '17:00'), 'before the end of the last day');
+	pg_assert_false(pg_arrival_date_offered_at($row, '2026-12-20 17:00:00', '17:00'), 'at the end of the last day');
+	pg_assert_false(pg_arrival_date_offered_at($row, '2026-12-20 10:00:00', '9:30'), 'an hour of one digit');
+	pg_assert_true(pg_arrival_date_offered_at($row, '2026-12-20 23:00:00', 'not a time'), 'anything but a time is the end of the day');
+	pg_assert_false(pg_arrival_date_offered_at($row, '2026-10-31 12:00:00', '17:00'), 'not started');
+	pg_assert_true(pg_arrival_date_offered_at($row, '2026-11-01 00:00:00', '17:00'), 'its first day');
+	pg_assert_false(pg_arrival_date_offered_at(array('status' => 'disabled') + $row, '2026-11-15 12:00:00', '17:00'), 'disabled');
+
+	$late = pg_arrival_date_list_cells($row, pg_arrival_date_quick_edit_columns(), '2026-12-20 18:00:00', '17:00');
+	pg_assert_contains('status_disabled', $late['name']['html'], 'the list says Inactive after the hour');
+}

@@ -198,14 +198,45 @@ function pg_arrival_date_quick_cutoff_refusal(array $cutoffs, array $post)
 }
 
 /**
+ * Whether the checkout offers this arrival date at $now: the window of
+ * pg_arrival_dates_offered_sql(), enabled, started on or before $now's day
+ * and $now before the end of the day (ECOMMERCE_END_OF_DAY_TIME) of its
+ * end date; a setting that is not H:i or H:i:s reads as 23:59:59. Pure.
+ *
+ * @param array  $row             start_date, end_date, status
+ * @param string $now             'Y-m-d H:i:s' ('Y-m-d' reads as its midnight)
+ * @param string $end_of_day_time
+ * @return bool
+ */
+function pg_arrival_date_offered_at(array $row, $now, $end_of_day_time)
+{
+    $now = (string) $now;
+
+    if (strlen($now) === 10) {
+        $now .= ' 00:00:00';
+    }
+
+    if (preg_match('/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/', (string) $end_of_day_time, $time) === 1) {
+        $end_of_day_time = sprintf('%02d:%02d:%02d', $time[1], $time[2], $time[3] ?? 0);
+    } else {
+        $end_of_day_time = '23:59:59';
+    }
+
+    return ((string) ($row['status'] ?? '') === 'enabled')
+        && ((string) ($row['start_date'] ?? '') <= substr($now, 0, 10))
+        && (((string) ($row['end_date'] ?? '') . ' ' . $end_of_day_time) > $now);
+}
+
+/**
  * An arrival date's cells on the list, with their quick edit attributes.
  *
  * @param array $row pg_arrival_date_list_sql() row
  * @param array $quick_edit field => definition, empty for none
- * @param string $today 'Y-m-d'
+ * @param string $now 'Y-m-d H:i:s' ('Y-m-d' reads as its midnight)
+ * @param string $end_of_day_time ECOMMERCE_END_OF_DAY_TIME
  * @return array key => pg_list_cell()
  */
-function pg_arrival_date_list_cells(array $row, array $quick_edit, $today)
+function pg_arrival_date_list_cells(array $row, array $quick_edit, $now, $end_of_day_time = '23:59:59')
 {
     $id = (int) $row['id'];
 
@@ -224,13 +255,10 @@ function pg_arrival_date_list_cells(array $row, array $quick_edit, $today)
         $arrival_date = ($row['custom'] == 1) ? lang('Chosen by the customer') : lang('As soon as possible');
     }
 
-    // An enabled arrival date outside its dates is not offered: the name
-    // says Inactive under it, as the Status badge still reads Enabled.
-    if (
-        ($row['status'] == 'enabled')
-        && ($row['start_date'] <= $today)
-        && ($row['end_date'] >= $today)
-    ) {
+    // An enabled arrival date the checkout does not offer now (outside its
+    // dates, or past the end of day time of its last day): the name says
+    // Inactive under it, as the Status badge still reads Enabled.
+    if (pg_arrival_date_offered_at($row, $now, $end_of_day_time)) {
         $output_status_class = 'status_enabled';
         $output_state = '';
     } else {
@@ -346,5 +374,5 @@ function pg_arrival_date_quick_update($id, $field, $value, array $user, array $q
         return array('ok' => true, 'value' => (string) $value);
     }
 
-    return pg_arrival_date_quick_saved(pg_arrival_date_list_cells($row, $quick_edit, date('Y-m-d')), $field);
+    return pg_arrival_date_quick_saved(pg_arrival_date_list_cells($row, $quick_edit, date('Y-m-d H:i:s'), defined('ECOMMERCE_END_OF_DAY_TIME') ? ECOMMERCE_END_OF_DAY_TIME : ''), $field);
 }
