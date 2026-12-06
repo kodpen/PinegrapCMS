@@ -178,7 +178,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
         var head = [kit.icon(icon, 'fs-3 text-primary')];
         if (most) head.push(kit.h('span', _sdT('Most given'), 'badge text-bg-primary'));
         return kit.col(amount, [
-            kit.tag('article', 'card h-100 border p-4', _sdT('Gift Amount'), [
+            kit.tag('article', 'card h-100 border p-4 d-flex flex-column', _sdT('Gift Amount'), [
                 kit.div('d-flex align-items-start justify-content-between gap-2 mb-3', _sdT('Card Head'), head),
                 kit.h('h3', amount, 'display-6 fw-bold mb-2 pg-charity-figure'),
                 kit.p(text, 'text-body-secondary mb-4'),

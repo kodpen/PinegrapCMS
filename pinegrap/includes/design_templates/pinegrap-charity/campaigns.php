@@ -52,28 +52,31 @@ $campaign_sample = $campaigns[$campaign_sample_key];
 $campaign_sample_goal = $money($campaign_sample['goal']);
 $campaign_sample_raised = $money($raised($campaign_sample['goal'], $campaign_sample['percent']));
 
-// A progress bar filled from the record: the percent in its value, and in
-// its words for a browser that draws no bar.
-$campaign_progress = function ($label) use ($progress) {
-    $bar = $progress('{{percent}}', $label);
+// A progress bar filled from the record, in the Charity blocks' look: the
+// percent in its value, and in its words for a browser that draws no bar.
+$campaign_progress = function ($label) use ($charity_bar) {
+    $bar = $charity_bar('{{percent}}', $label);
     $bar['props']['_bindings'] = array('text' => 'percent');
     return $bar;
 };
 
-// What a campaign has raised of its goal, from the record.
-$campaign_figures = function ($class) use ($el, $span, $bind, $campaign_sample_goal, $campaign_sample_raised) {
-    return $el('p', 'd-flex justify-content-between ' . $class, lang('Figures'), array(
-        $span($campaign_sample_raised, 'fw-bold pch-figure', lang('Raised'), $bind('raised')),
-        $span($campaign_sample_goal, 'text-body-secondary pch-figure', lang('Goal'), $bind('goal')),
+// The percent of the goal, from the record.
+$campaign_percent = function ($class) use ($el, $span, $bind, $campaign_sample) {
+    return $el('span', $class, lang('Percent'), array(
+        $span((string)$campaign_sample['percent'], '', lang('Percent'), $bind('percent')),
+        $span(lang('% of the goal'), '', lang('Text')),
     ));
 };
 
-// A campaign of a list: its cover, cause and place, title, line, progress
-// and figures, opening the campaign's page. The record version of
+// A campaign of a list, as a card of the Campaign Cards block: its cover,
+// cause and place, title, line, bar, what is raised of its goal and a way
+// to give. The title opens the campaign's page; Give to This Campaign the
+// donate page on the campaign (?campaign=). The record version of
 // parts.php's sample card.
-$campaign_record_card = function () use ($el, $para, $link, $image, $span, $col, $bind, $photo, $causes, $campaign_sample, $campaign_progress, $campaign_figures) {
+$campaign_record_card = function () use ($el, $para, $link, $image, $span, $col, $bind, $photo, $causes, $campaign_sample, $campaign_progress,
+    $campaign_percent, $campaign_sample_goal, $campaign_sample_raised, $page_link) {
     return $col(array(
-        $el('article', 'card h-100 border-0 shadow-sm rounded-4 overflow-hidden position-relative pch-lift', lang('Campaign Card'), array(
+        $el('article', 'card h-100 border-0 shadow-sm overflow-hidden pch-lift', lang('Campaign Card'), array(
             $el('div', 'ratio ratio-16x9 bg-body-tertiary', lang('Picture Frame'), array(
                 $image($photo('campaign-wells', 800, 450), $campaign_sample['title'], 'object-fit-cover',
                     array('_bindings' => array('src' => 'cover', 'alt' => 'title'))),
@@ -84,14 +87,23 @@ $campaign_record_card = function () use ($el, $para, $link, $image, $span, $col,
                     $span(' · ', '', lang('Text')),
                     $span($campaign_sample['place'], '', lang('Place'), $bind('place')),
                 )),
-                $el('h3', 'h5 fw-bold mb-2 position-static', lang('Title'), array(
-                    $link($campaign_sample['title'], '#', 'stretched-link link-body-emphasis text-decoration-none', array(),
+                $el('h3', 'h5 fw-bold mb-2', lang('Title'), array(
+                    $link($campaign_sample['title'], '#', 'link-body-emphasis text-decoration-none', array(),
                         array('_bindings' => array('text' => 'title', 'href' => 'form_item_view'))),
                 )),
-                $para($campaign_sample['summary'], 'small text-body-secondary mb-3', $bind('summary')),
+                $para($campaign_sample['summary'], 'small text-body-secondary mb-4', $bind('summary')),
                 $el('div', 'mt-auto', lang('Progress'), array(
                     $campaign_progress($campaign_sample['title']),
-                    $campaign_figures('small mt-2 mb-0'),
+                    $el('div', 'd-flex flex-wrap justify-content-between column-gap-2 small mt-2 mb-3', lang('Figures'), array(
+                        $span($campaign_sample_raised, 'fw-bold text-body-emphasis pg-charity-figure', lang('Raised'), $bind('raised')),
+                        $campaign_percent('text-body-secondary pg-charity-figure'),
+                    )),
+                    $el('p', 'small text-body-secondary pg-charity-figure mb-3', lang('Goal'), array(
+                        $span(lang('of a goal of'), 'me-1', lang('Text')),
+                        $span($campaign_sample_goal, '', lang('Goal'), $bind('goal')),
+                    )),
+                    $link(lang('Give to This Campaign'), '#', 'btn btn-outline-primary w-100', array(),
+                        $page_link('donate', array('campaign' => 'title'))),
                 )),
             )),
         )),
@@ -138,7 +150,10 @@ $campaign_pages[] = array(
         $page_header(lang('Campaigns'),
             lang('Each campaign has a goal, a place and a team in the field. Choose a cause to narrow the list, and follow a campaign to hear what it builds.')),
         $el('section', 'py-5', lang('Campaigns'), array(
-            $container(array($campaign_cause_bar(), $widget('campaigns_list'))),
+            $container(array(
+                $campaign_cause_bar(),
+                $el('div', '', lang('Campaigns'), array($widget('campaigns_list')), array('_fx' => $fade_in)),
+            )),
         ), $searchable('campaign-list', lang('campaigns, appeals, projects, goal, progress'))),
         $shared('donate_band'),
     )),
@@ -214,6 +229,14 @@ $campaign_pages[] = array(
         )),
     )),
 );
+
+// The gift amounts of a campaign page's card, each opening the donate page
+// with the campaign named.
+$campaign_amounts = array();
+foreach ($gift_amounts as $g) {
+    $campaign_amounts[] = $link($money($g['price']), '#', 'btn btn-outline-primary pg-charity-figure', array(),
+        $page_link('donate', array('campaign' => 'title')));
+}
 
 // ── Widgets ─────────────────────────────────────────────────────────────
 
@@ -334,32 +357,34 @@ $campaign_widgets = array(
                                 $el('div', 'pg-field-value lh-lg', lang('Value'), array(), array_merge(array('text' => $campaign_sample['story']), $bind('story'))),
                             )),
                         ), '', '8'),
+                        // The Appeal Hero's gift card, filled from the
+                        // record: what is raised of the goal on its bar,
+                        // the gift amounts and Donate, each opening the
+                        // donate page with this campaign named
+                        // (?campaign=), where its gift and the pledge
+                        // form are.
                         $col(array(
-                            $el('aside', 'card border-0 shadow-sm rounded-4', lang('Give to This Campaign'), array(
-                                $el('div', 'card-body p-4', lang('Card Body'), array(
-                                    $para(lang('Raised so far'), 'small text-uppercase fw-semibold text-body-secondary mb-1'),
-                                    $para($campaign_sample_raised, 'h2 fw-bold text-primary mb-1 pch-figure', $bind('raised')),
-                                    $el('p', 'small text-body-secondary mb-3', lang('Goal'), array(
-                                        $span(lang('of a goal of'), 'me-1', lang('Text')),
-                                        $span($campaign_sample_goal, 'fw-semibold pch-figure', lang('Goal'), $bind('goal')),
-                                    )),
-                                    $campaign_progress($campaign_sample['title']),
-                                    $el('p', 'small text-body-secondary mt-2 mb-4', lang('Percent'), array(
-                                        $span((string)$campaign_sample['percent'], 'fw-semibold', lang('Percent'), $bind('percent')),
-                                        $span(lang('% of the goal'), '', lang('Text')),
-                                    )),
-                                    // Opens the donate page with this campaign
-                                    // named (?campaign=): its gift and the
-                                    // pledge form are there.
-                                    $link(lang('Donate to This Campaign'), '#', 'btn btn-primary w-100 mb-2', array(),
-                                        $page_link('donate', array('campaign' => 'title'))),
-                                    $link(lang('Where the money goes'), '{{page:transparency}}', 'btn btn-link link-secondary w-100 mb-3'),
-                                    $el('p', 'd-flex gap-2 small text-body-secondary mb-0', lang('Note'), array(
-                                        $icon('bi-info-circle', 'mt-1'),
-                                        $span(lang('The figures are updated by our team as gifts arrive. Follow the campaign below to hear what it builds.'), '', lang('Text')),
-                                    )),
+                            $fx($el('aside', 'card border shadow-sm p-4', lang('Give to This Campaign'), array(
+                                $heading('h2', lang('Give to This Campaign'), 'h5 fw-semibold mb-3'),
+                                $el('div', 'd-flex flex-wrap align-items-baseline column-gap-2 mb-2', lang('Figures'), array(
+                                    $span($campaign_sample_raised, 'h3 fw-bold text-body-emphasis mb-0 pg-charity-figure', lang('Raised'), $bind('raised')),
+                                    $span(lang('of a goal of'), 'text-body-secondary', lang('Text')),
+                                    $span($campaign_sample_goal, 'fw-semibold pg-charity-figure', lang('Goal'), $bind('goal')),
                                 )),
-                            )),
+                                $campaign_progress($campaign_sample['title']),
+                                $el('p', 'small text-body-secondary mt-2 mb-4', lang('Figures'), array(
+                                    $campaign_percent('pg-charity-figure'),
+                                )),
+                                $para(lang('Choose Your Gift'), 'small fw-semibold text-body-secondary mb-2'),
+                                $el('div', 'pg-charity-amounts mb-3', lang('Amounts'), $campaign_amounts),
+                                $link(lang('Donate to This Campaign'), '#', 'btn btn-primary btn-lg w-100 mb-2', array(),
+                                    $page_link('donate', array('campaign' => 'title'))),
+                                $link(lang('Where the money goes'), '{{page:transparency}}', 'btn btn-link link-secondary w-100 mb-3'),
+                                $el('p', 'd-flex gap-2 small text-body-secondary mb-0', lang('Note'), array(
+                                    $icon('bi-info-circle', 'mt-1'),
+                                    $span(lang('The figures are updated by our team as gifts arrive. Follow the campaign below to hear what it builds.'), '', lang('Text')),
+                                )),
+                            )), array('effect' => 'slide-up', 'trigger' => 'load', 'duration' => 700, 'delay' => 200)),
                         ), '', '4'),
                     ), '4', '', 'g-lg-5'),
                 ), $show_when('record_found')),

@@ -75,10 +75,6 @@ $catalog = array(
 
 // ── Pages ───────────────────────────────────────────────────────────────
 
-// The gift amounts, as cards that open this page's gift list.
-$donate_gift_cards = array();
-foreach (array_keys($gift_amounts) as $n) $donate_gift_cards[] = $gift_card($n);
-
 // The kinds of pledge, the values the Pledges form stores, and the
 // campaigns a pledge may name (the same titles the gifts carry).
 $pledge_kinds = array(
@@ -132,26 +128,24 @@ $donate_pages[] = array(
             $container(array(
                 $row(array(
                     $col(array(
-                        $para(lang('Your gift'), 'pch-eyebrow text-uppercase fw-semibold text-primary mb-2'),
-                        $heading('h1', lang('Give today, see what it builds'), 'display-5 fw-semibold mb-3'),
-                        $para(lang('Choose where your gift goes, type the amount in the cart and pay by card. Every gift gets a receipt by e-mail, and every campaign a report.'), 'lead text-body-secondary mb-0'),
+                        $fx($el('div', '', lang('Body'), array(
+                            $para(lang('Your gift'), 'pch-eyebrow text-uppercase fw-semibold text-primary mb-2'),
+                            $heading('h1', lang('Give today, see what it builds'), 'display-5 fw-semibold mb-3'),
+                            $para(lang('Choose where your gift goes, type the amount in the cart and pay by card. Every gift gets a receipt by e-mail, and every campaign a report.'), 'lead text-body-secondary mb-0'),
+                        )), array('effect' => 'slide-up', 'trigger' => 'load', 'duration' => 800)),
                     ), '', '7'),
                     $col(array(
-                        $el('div', 'p-4 rounded-4 bg-body shadow-sm', lang('In Short'), array(
+                        $fx($el('div', 'p-4 rounded-4 bg-body shadow-sm', lang('In Short'), array(
                             $heading('h2', lang('Where the money goes'), 'h5 fw-semibold mb-3'),
                             $spending_bars(),
                             $link(lang('Transparency'), '{{page:transparency}}', 'small fw-semibold link-primary'),
-                        )),
+                        )), array('effect' => 'slide-up', 'trigger' => 'load', 'duration' => 700, 'delay' => 200)),
                     ), '', '5'),
                 ), '4', '', 'g-lg-5 align-items-center'),
             )),
         )),
-        $el('section', 'py-5', lang('Gift Amounts'), array(
-            $container(array(
-                $section_header(lang('Your gift'), lang('What your gift can do')),
-                $row($donate_gift_cards, '4'),
-            )),
-        ), $searchable('gift-amounts', lang('how much, amount, what it buys'))),
+        // The gift amounts, each opening this page's list of gifts.
+        $gift_amounts_block('#give-online', $searchable('gift-amounts', lang('how much, amount, what it buys'))),
         // The gifts of the catalog: where it is needed most and each
         // campaign. Left out on a site without the shop.
         $el('section', 'py-5 bg-body-tertiary', lang('Choose Your Gift'), array(
@@ -178,7 +172,7 @@ $donate_pages[] = array(
             )),
         ), $searchable('pledge', lang('pledge, legacy, will, company, matching, standing order'))),
         $el('section', 'py-5 border-top bg-body-tertiary', lang('Promises'), array(
-            $container(array($promise_row())),
+            $container(array($rise($promise_row()))),
         )),
     ), false),
 );

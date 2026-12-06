@@ -4,13 +4,13 @@ description: Charity block family (charity-, own group): appeal hero with progre
 ---
 
 ## Where does it live?
-- `assets/js/style_designer_blocks_charity.js`, one `StyleDesigner.registerBlockFamily()` call ([[designer-block-family-files]]); prefix `charity-`, rule classes `pg-charity-`, palette group "Charity" (`bi-heart`). Built in the Charity template's polishing round (`plans/design-template-own-looks-order.md`, `charity-1`, PR #14168); the template's pages place the blocks in `charity-2`. The template's `pch-` look classes stay in its User Styles.
+- `assets/js/style_designer_blocks_charity.js`, one `StyleDesigner.registerBlockFamily()` call ([[designer-block-family-files]]); prefix `charity-`, rule classes `pg-charity-`, palette group "Charity" (`bi-heart`). Built in the Charity template's polishing round (`plans/design-template-own-looks-order.md`, `charity-1`, PR #14168); its pages place them since `charity-2` ([[design-template-charity-pages]]). The template's `pch-` look classes stay in its User Styles.
 
 ## Which blocks does it hold?
 - `charity-appeal` (Charity: Appeal Hero): eyebrow (cause · place), `h1` campaign, lead and story; a gift card (`aside`, `h2` "Give to This Campaign"): raised "of a goal of" goal, a `progress.pg-charity-progress`, percent and donors, four amounts in `pg-charity-amounts` (`btn-outline-primary`, 2 across on a phone, 4 from 576 px), Donate `btn-primary`, a secure checkout note.
 - Beside the appeal's text a 1:1 picture with a `figcaption.pg-charity-tag` (cause, place) on `--bs-body-bg`. Text rises on load, the card after, the picture fades in.
 - `charity-campaigns` (Charity: Campaign Cards): on `bg-body-tertiary`, eyebrow `text-body-secondary`, `h2`, All Campaigns `btn-secondary`; three cards (16:9 picture, cause · place, `h3`, line, progress, raised and percent, "of a goal of", Give to This Campaign); the row rises on view (stagger 120).
-- `charity-gifts` (Charity: Gift Amounts): `h2` "What your gift does", lead, Give another amount; four amount cards (icon, `h3` amount, what it pays for, "Give $50"), the most given one with a `text-bg-primary` badge. Cards rise on view (stagger 100).
+- `charity-gifts` (Charity: Gift Amounts): `h2` "What your gift does", lead, Give another amount; four amount cards (`d-flex flex-column`, so the link sits at the foot: icon, `h3` amount, what it pays for, "Give $50"), the most given one with a `text-bg-primary` badge. Cards rise on view (stagger 100).
 - A bar is a `<progress value max="100">` named by its campaign (`aria-label`), as the template's `pch-progress`: no inline width, exact percent.
 
 ## Why are these not reused blocks?

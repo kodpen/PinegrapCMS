@@ -37,7 +37,9 @@ function _test_charity_load()
 	$cards = array();
 	foreach (array_keys($campaigns) as $key) $cards[] = $campaign_card($key);
 	foreach (array_keys($causes) as $key) $cards[] = $cause_tile($key);
-	foreach (array_keys($gift_amounts) as $n) $cards[] = $gift_card($n);
+	$cards[] = $appeal_hero('wells', 318);
+	$cards[] = $gift_amounts_block('{{page:donate}}');
+	$cards[] = $campaign_cards_band(lang('Campaigns'), lang('Campaigns that need you now'), $row(array()));
 	$out = array(
 		'causes'       => $causes,
 		'campaigns'    => $campaigns,
