@@ -468,6 +468,8 @@ function pg_list_cell($html, $class = 'align-middle', $attributes = array())
 /**
  * When a record was last changed and, when known, by whom ("15 days ago by
  * ali"); an unknown user leaves the time alone instead of a dangling "by".
+ * A time that is not known (0, empty, NULL from a join) is an empty cell,
+ * not the Unix epoch read as "56 years ago".
  *
  * @param mixed  $timestamp
  * @param string $username
@@ -475,6 +477,10 @@ function pg_list_cell($html, $class = 'align-middle', $attributes = array())
  */
 function pg_list_when($timestamp, $username)
 {
+    if (!is_numeric($timestamp) || ((float) $timestamp <= 0)) {
+        return '';
+    }
+
     $html = get_relative_time(array('timestamp' => $timestamp));
 
     if (trim((string) $username) !== '') {

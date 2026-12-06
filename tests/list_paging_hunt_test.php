@@ -63,3 +63,18 @@ function test_list_search_where_labels_without_marks()
 	$where = pg_list_search_where(array('Şube'), array(), array(array('expr' => 'x', 'labels' => array('a' => 'Sube'))), '');
 	pg_assert_same(array('a'), $where['params'], 'a word with marks finds a label without');
 }
+
+function test_list_when_unknown_time_is_empty()
+{
+	// A record without a stored time (0, NULL from a join, empty) showed
+	// "56 years ago": the Unix epoch read as a time.
+	pg_assert_same('', pg_list_when(0, 'ali'));
+	pg_assert_same('', pg_list_when('0', ''));
+	pg_assert_same('', pg_list_when(null, 'ali'));
+	pg_assert_same('', pg_list_when('', ''));
+	pg_assert_same('', pg_list_when(-5, ''));
+
+	$time = time() - 3600;
+	pg_assert_same(get_relative_time(array('timestamp' => $time)), pg_list_when($time, ''), 'a known time as before');
+	pg_assert_same(get_relative_time(array('timestamp' => (string) $time)), pg_list_when((string) $time, ''), 'a time read as text');
+}
