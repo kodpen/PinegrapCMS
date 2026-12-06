@@ -149,21 +149,18 @@ function pg_ad_conversion_tiktok_settings_merge(array $stored, array $post, $sea
 
 /**
  * A phone number as TikTok asks it: E.164 (a + and the digits with the
- * country code; a leading 00 dropped), hashed with SHA-256; '' for fewer than
- * 7 digits. Pure.
+ * country code, pg_ad_conversion_phone_digits()), hashed with SHA-256; '' for
+ * fewer than 7 digits. Pure.
  *
- * @param mixed $phone
+ * @param mixed  $phone
+ * @param string $country ISO code of the billing country, '' for unknown
  * @return string
  */
-function pg_ad_conversion_tiktok_hash_phone($phone)
+function pg_ad_conversion_tiktok_hash_phone($phone, $country = '')
 {
-    $digits = preg_replace('/\D+/', '', (string) $phone);
+    $digits = pg_ad_conversion_phone_digits($phone, $country);
 
-    if (strpos($digits, '00') === 0) {
-        $digits = substr($digits, 2);
-    }
-
-    return (strlen($digits) >= 7) ? hash('sha256', '+' . $digits) : '';
+    return ($digits !== '') ? hash('sha256', '+' . $digits) : '';
 }
 
 /**
@@ -401,10 +398,12 @@ function pg_ad_conversion_tiktok_order_phone(array $event)
         return '';
     }
 
-    $result = db_q("SELECT billing_phone_number FROM orders WHERE reference_code = ? LIMIT 1", array((string) $event['event_id']));
+    $result = db_q("SELECT billing_phone_number, billing_country FROM orders WHERE reference_code = ? LIMIT 1", array((string) $event['event_id']));
     $row = $result ? mysqli_fetch_assoc($result) : null;
 
-    return is_array($row) ? pg_ad_conversion_tiktok_hash_phone($row['billing_phone_number'] ?? '') : '';
+    return is_array($row)
+        ? pg_ad_conversion_tiktok_hash_phone($row['billing_phone_number'] ?? '', pg_ad_conversion_country_code($row['billing_country'] ?? ''))
+        : '';
 }
 
 /**
