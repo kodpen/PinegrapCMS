@@ -166,6 +166,13 @@ if (!$_POST) {
     // to keep track of which items were actually created.
     $imported_items = array();
 
+    // The files this import wrote, by id. With a tag, two entries of one name
+    // in different folders (images/logo.png, blog/images/logo.png) want the
+    // same tagged name: the second must not take the first for an old file
+    // and rename it to a backup, or the first one's references end on the
+    // second one's bytes.
+    $imported_file_ids = array();
+
     // A zip is a stranger's directory listing: whoever made it chose the
     // names. Anything the web server would run or read as its own settings
     // is left in the archive, and the notice at the end says how many were.
@@ -240,16 +247,10 @@ if (!$_POST) {
 
             $folder_level = $import_zip_file_folder_level + 1;
 
-            // Set folder name to ZIP file name.
-            $folder_name = $zip_file_name;
-
-            // Add timestamp to folder name
-            $folder_name .= ' ' . get_absolute_time(array('timestamp' => time(), 'format' => 'plain_text', 'timezone_type' => 'site'));
-
-            // If the user supplied an import name, then add it to the folder name.
-            if ($import_name != '') {
-                $folder_name .= '-' . $import_name;
-            }
+            // The archive's name, the time and the tag, cut to the folder
+            // column before the uniqueness check with the time and the tag
+            // kept whole.
+            $folder_name = pg_site_import_folder_name($zip_file_name, get_absolute_time(array('timestamp' => time(), 'format' => 'plain_text', 'timezone_type' => 'site')), $import_name);
 
             $folder_name = get_unique_name(array(
                 'name' => $folder_name,
@@ -299,39 +300,20 @@ if (!$_POST) {
             $type = 'general';
         }
 
-        // If this is an HTML item then remove extension if one exists,
-        // because we don't want the page or style name to have an extension.
-        // We preserve all content before the first period, so this means
-        // that multiple extensions will be removed (e.g. example.min.html -> example)
+        // A page's name is the part before the first dot with the tag added,
+        // cut to its column before the uniqueness check. A file gets the
+        // tag once its name is prepared, below, so the 100-character limit
+        // shortens the name and never cuts the tag off.
         if ($type == 'html') {
-            $name = strtok($name, '.');
+            $name = pg_zip_import_page_name($name, $import_name);
             $extension = '';
-        }
-
-        if ($name == '') {
-            $name = 'home';
-        }
-
-        // If the user entered an import name, then add the import name to the
-        // page name. A file gets it once its name is prepared, below, so the
-        // 100-character limit shortens the name and never cuts the tag off.
-        if (($import_name != '') && ($type == 'html')) {
-            // If there is an extension in the name,
-            // then place the import name before the extension.
-            if ($extension != '') {
-                $extension_position = mb_strpos($name, '.');
-
-                $name = mb_substr($name, 0, $extension_position) . '-' . $import_name . mb_substr($name, $extension_position);
-
-            // Otherwise there is not an extension,
-            // so just place the import name after the name.
-            } else {
-                $name .= '-' . $import_name;
+        } else {
+            if ($name == '') {
+                $name = 'home';
             }
-        }
 
-        $name = str_replace(' ', '-', $name);
-        $name = str_replace('&', '-', $name);
+            $name = str_replace(array(' ', '&'), '-', $name);
+        }
 
         if ($type == 'html') {
 
@@ -363,6 +345,14 @@ if (!$_POST) {
                 }
             }
 
+            // Read in the charset the file declares before its charset tag
+            // is replaced by utf-8.
+            $content = pg_imported_page_to_utf8($content);
+
+            // An XML declaration would read as a PHP open tag in the style
+            // code.
+            $content = pg_imported_page_drop_xml_declaration($content);
+
             // Remove all meta charset tags from the HTML,
             // because we are going to add our own utf-8 charset tag,
             // so it is compatible with this system.
@@ -371,35 +361,10 @@ if (!$_POST) {
             // The page's title, taken out of the markup: the page draws its own.
             list($title, $content) = pg_imported_page_take_title($content);
 
-            // Get the meta description for the page so we can update the page property later.
-            preg_match('/<meta\s+[^>]*name\s*=\s*["\']\s*description\s*["\'].*?>/i', $content, $matches);
-
-            $meta_description = '';
-
-            // If a meta description was found, then remember it and remove meta description tags.
-            if (!empty($matches[0])) {
-                preg_match('/content\s*=\s*["\'](.*?)["\']/i', $matches[0], $matches);
-
-                $meta_description = unhtmlspecialchars(trim($matches[1]));
-
-                // Remove all meta description tags from the HTML.
-                $content = preg_replace('/<meta\s+[^>]*name\s*=\s*["\']\s*description\s*["\'].*?>/i', '', $content);
-            }
-
-            // Get the meta keywords for the page so we can update the page property later.
-            preg_match('/<meta\s+[^>]*name\s*=\s*["\']\s*keywords\s*["\'].*?>/i', $content, $matches);
-
-            $meta_keywords = '';
-
-            // If a meta keywords was found, then remember it and remove meta keywords tags.
-            if (!empty($matches[0])) {
-                preg_match('/content\s*=\s*["\'](.*?)["\']/i', $matches[0], $matches);
-
-                $meta_keywords = unhtmlspecialchars(trim($matches[1]));
-
-                // Remove all meta keywords tags from the HTML.
-                $content = preg_replace('/<meta\s+[^>]*name\s*=\s*["\']\s*keywords\s*["\'].*?>/i', '', $content);
-            }
+            // The meta description and keywords go to the page's own
+            // fields; their tags are taken out, as the page draws them.
+            list($meta_description, $content) = pg_imported_page_take_meta($content, 'description');
+            list($meta_keywords, $content) = pg_imported_page_take_meta($content, 'keywords');
 
             // Now that we have removed all necessary title and meta tags,
             // let's add our own head content.
@@ -532,6 +497,12 @@ if (!$_POST) {
                         design
                     FROM files WHERE name = '" . e($name) . "'");
 
+                // A file this import wrote is no old file: the new one takes a
+                // name of its own below.
+                if ($old_file && isset($imported_file_ids[(int) $old_file['id']])) {
+                    $old_file = false;
+                }
+
                 // If an old file was found, then rename it.
                 if ($old_file) {
 
@@ -628,6 +599,7 @@ if (!$_POST) {
                     UNIX_TIMESTAMP())");
 
             $file_id = mysqli_insert_id(db::$con);
+            $imported_file_ids[(int) $file_id] = true;
 
             $imported_items[$url] = array(
                 'url' => $url,
@@ -645,7 +617,14 @@ if (!$_POST) {
     $liveform->remove_form();
 
     $liveform_view_pages = new liveform('view_pages');
-    $liveform_view_pages->add_notice(lang('Items in ZIP file have been imported.') . ' ');
+
+    // Every entry may have been left out (blocked, unreadable, not written):
+    // the warnings below say why, and no success is claimed.
+    if (empty($imported_items)) {
+        $liveform_view_pages->add_warning(lang('Nothing in the ZIP file was imported.'));
+    } else {
+        $liveform_view_pages->add_notice(lang('Items in ZIP file have been imported.') . ' ');
+    }
 
     if ($skipped_blocked > 0) {
         $liveform_view_pages->add_warning(lang(array('string' => '{var:1} file(s) in the ZIP were left out because files of that type cannot be uploaded here.', 'vars' => $skipped_blocked)));
