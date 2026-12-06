@@ -75,3 +75,18 @@ function test_bookshop_features_and_version()
 	pg_assert_same(array('forms', 'commerce'), pg_design_template_features($tpl), 'Publish switches on the forms and the shop');
 	pg_assert_true(version_compare($tpl['version'], '1.4.0', '>='), 'the version is raised');
 }
+
+// The theme pass: the corners come from the look, the tiles, notes and
+// sample portraits from the palette, and the template's rules stay its own.
+function test_bookshop_follows_the_theme()
+{
+	$tpl = _tpl_threads_tpl('pinegrap-bookshop');
+	pg_assert_true(version_compare($tpl['version'], '1.4.1', '>='), 'the version moved for the theme pass');
+	$json = json_encode(array($tpl['pages'], $tpl['widgets'], $tpl['shared']));
+	pg_assert_same(0, preg_match('/"cssClass":"[^"]*\\brounded-pill\\b/', $json), 'no rounded-pill: the look gives the corner');
+	pg_assert_same(0, preg_match('/"cssClass":"[^"]*\\b(alert-info|alert-light|alert-warning|bg-success-subtle)\\b/', $json), 'no fixed-colour note or tile');
+	pg_assert_same(false, strpos($json, '3f6212\/ffffff'), 'no forest-green sample portrait');
+	pg_assert_true(strpos($json, 'f1f5f9\/334155') !== false, 'a neutral sample portrait');
+	pg_assert_true(strpos($json, 'rounded-4 p-3 p-lg-4 bg-body border') !== false, 'the Cards & Gifts tile is the outlined page');
+	pg_assert_same(false, strpos($tpl['assets']['css'], 'pg-bookshop-'), 'the family\'s rules are not copied into the template\'s own styles');
+}

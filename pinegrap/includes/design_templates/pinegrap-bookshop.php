@@ -185,7 +185,9 @@ $sample_product = 'https://picsum.photos/seed/pinegrap-bookshop-product/600/600'
 // ── The shop's categories and events ────────────────────────────────────
 
 // The categories of the catalog below, in the order the menus list them,
-// each with the tint of its tile on the home page.
+// each with the tint of its tile on the home page: theme surfaces only, so
+// the tiles follow the palette and the colour mode (the fourth is the page
+// itself, outlined: its primary link stays readable there in every palette).
 $categories = array(
     'books'     => array('title' => lang('Books'), 'icon' => 'bi-book', 'tint' => 'bg-primary-subtle',
                          'text' => lang('Novels, poetry, cookbooks and audiobooks, picked by people who read them.')),
@@ -193,7 +195,7 @@ $categories = array(
                          'text' => lang('Dotted, lined and plain pages, planners and reading journals.')),
     'pens'      => array('title' => lang('Pens & Art'), 'icon' => 'bi-palette', 'tint' => 'bg-body-tertiary',
                          'text' => lang('Fountain pens, pencils, brushes and paints for every kind of hand.')),
-    'cards'     => array('title' => lang('Cards & Gifts'), 'icon' => 'bi-gift', 'tint' => 'bg-success-subtle',
+    'cards'     => array('title' => lang('Cards & Gifts'), 'icon' => 'bi-gift', 'tint' => 'bg-body border',
                          'text' => lang('Greeting cards, wrapping and small things for the desk.')),
 );
 $category_url = function ($key) {
@@ -497,7 +499,7 @@ $staff_bar = function () use ($el, $link, $span) {
     };
     return $el('div', 'border-bottom small', lang('Staff Bar'), array(
         $el('div', 'container d-flex flex-wrap align-items-center gap-4 py-2', lang('Staff Bar Container'), array(
-            $span(lang('Staff'), 'badge rounded-pill text-bg-primary', lang('Staff Badge')),
+            $span(lang('Staff'), 'badge text-bg-primary', lang('Staff Badge')),
             $el('nav', 'nav nav-underline gap-4', lang('Staff Links'), array(
                 $item('staff', lang('Staff Area')),
                 $item('blog_new', lang('New Blog Post')),
@@ -587,7 +589,7 @@ $card_bestseller = function () use ($el, $col, $icon, $span, $product_name, $pro
                 )),
                 $el('div', 'col-8', lang('Details'), array(
                     $el('div', 'card-body d-flex flex-column h-100 p-3', lang('Card Body'), array(
-                        $el('span', 'badge rounded-pill bg-secondary-subtle text-secondary-emphasis align-self-start d-inline-flex align-items-center gap-1 mb-2', lang('Badge'), array(
+                        $el('span', 'badge bg-secondary-subtle text-secondary-emphasis align-self-start d-inline-flex align-items-center gap-1 mb-2', lang('Badge'), array(
                             $icon('bi-star-fill'),
                             $span(lang('Bestseller'), '', lang('Text')),
                         )),
@@ -783,7 +785,7 @@ $edit_button = function () use ($link) {
 // anybody may open.
 $ai_summary = function () use ($el, $link, $icon, $span, $attr, $bind, $show_when) {
     $assistant = function ($text, $token) use ($link, $attr) {
-        return $link($text, '#', 'btn btn-sm btn-outline-primary rounded-pill', array($attr('rel', 'noopener nofollow')),
+        return $link($text, '#', 'btn btn-sm btn-outline-primary', array($attr('rel', 'noopener nofollow')),
             array('target' => '_blank', '_bindings' => array('href' => $token)));
     };
     return $el('aside', 'p-3 rounded-4 bg-body-tertiary mb-4', lang('AI Summary'), array(
@@ -794,7 +796,7 @@ $ai_summary = function () use ($el, $link, $icon, $span, $attr, $bind, $show_whe
             $assistant('Claude', '__ai_claude_url'),
             $assistant('Perplexity', '__ai_perplexity_url'),
             $assistant('Google AI', '__ai_google_url'),
-            $el('button', 'btn btn-sm btn-primary rounded-pill', lang('Summarize Here Button'), array(), array(
+            $el('button', 'btn btn-sm btn-primary', lang('Summarize Here Button'), array(), array(
                 'text' => lang('Summarize here'), '_bindings' => array('action' => 'ai_summarize'))),
         )),
         $el('div', 'small mt-3', lang('Summary Box'), array(), array_merge(
@@ -843,10 +845,10 @@ $comment_thread = function ($w) use ($el, $heading, $para, $link, $span, $attr, 
     $badges = array(
         $span(lang('Jane Cooper'), 'fw-semibold', lang('Name'), $bind('__comment_name')),
         $span('jane', 'small text-body-secondary', lang('User Name'), array('_bindings' => array('text' => '__comment_staff_name', 'eo_visible_if' => 'is_staff'))),
-        $span(lang('Badge'), 'badge rounded-pill text-bg-secondary', lang('Badge'), array('_bindings' => array('text' => '__comment_badge', 'eo_visible_if' => 'comment_has_badge'))),
+        $span(lang('Badge'), 'badge text-bg-secondary', lang('Badge'), array('_bindings' => array('text' => '__comment_badge', 'eo_visible_if' => 'comment_has_badge'))),
     );
     if ($w['reply']) {
-        $badges[] = $span(lang('Featured'), 'badge rounded-pill text-bg-primary', lang('Featured'), $show_when('comment_is_featured'));
+        $badges[] = $span(lang('Featured'), 'badge text-bg-primary', lang('Featured'), $show_when('comment_is_featured'));
     }
     $card = $el('div', 'card border-0 bg-body-tertiary rounded-4 flex-grow-1', lang('Comment Card'), array(
         $el('div', 'card-body p-4', lang('Card Body'), array(
@@ -1049,7 +1051,7 @@ $pages[] = array(
                 $row(array(
                     $col(array(
                         $el('div', 'h-100 d-flex flex-column rounded-4 p-4 p-lg-5 text-bg-primary', lang('Staff Pick'), array(
-                            $el('span', 'badge rounded-pill text-bg-secondary align-self-start d-inline-flex align-items-center gap-1 mb-3', lang('Badge'), array(
+                            $el('span', 'badge text-bg-secondary align-self-start d-inline-flex align-items-center gap-1 mb-3', lang('Badge'), array(
                                 $icon('bi-bookmark-heart'),
                                 $span(lang('Staff picks of the week'), '', lang('Text')),
                             )),
@@ -1148,9 +1150,9 @@ $pages[] = array(
 // and the filters.
 $chips = array();
 foreach ($categories as $key => $c) {
-    $chips[] = $el('li', '', lang('List Item'), array($link($c['title'], $category_url($key), 'btn btn-sm btn-outline-secondary rounded-pill')));
+    $chips[] = $el('li', '', lang('List Item'), array($link($c['title'], $category_url($key), 'btn btn-sm btn-outline-secondary')));
 }
-$chips[] = $el('li', '', lang('List Item'), array($link(lang('Gift Cards'), $category_url('gift_cards'), 'btn btn-sm btn-outline-secondary rounded-pill')));
+$chips[] = $el('li', '', lang('List Item'), array($link(lang('Gift Cards'), $category_url('gift_cards'), 'btn btn-sm btn-outline-secondary')));
 $pages[] = array(
     'key'              => 'shop',
     'requires'         => 'ecommerce',
@@ -1329,7 +1331,7 @@ $pages[] = array(
 // with its own e-mail.
 $step = function ($n, $title, $text) use ($el, $heading, $para, $span) {
     return $el('li', 'd-flex gap-3 mb-4', lang('Step'), array(
-        $span((string)$n, 'badge rounded-pill text-bg-primary fs-6 align-self-start', lang('Step Number')),
+        $span((string)$n, 'badge text-bg-primary fs-6 align-self-start', lang('Step Number')),
         $el('div', '', lang('Text'), array(
             $heading('h3', $title, 'h6 fw-bold mb-1'),
             $para($text, 'text-body-secondary mb-0'),
@@ -1462,7 +1464,7 @@ $value = function ($icon_name, $title, $text) use ($el, $icon, $heading, $para, 
 $person = function ($name, $role, $reading, $initials) use ($el, $heading, $para, $image, $col) {
     return $col(array(
         $el('div', 'd-flex align-items-center gap-3', lang('Person'), array(
-            $image('https://placehold.co/96x96/3f6212/ffffff?text=' . $initials, $name, 'rounded-circle flex-shrink-0', array('width' => '72', 'height' => '72')),
+            $image('https://placehold.co/96x96/f1f5f9/334155?text=' . $initials, $name, 'rounded-circle flex-shrink-0', array('width' => '72', 'height' => '72')),
             $el('div', '', lang('Text'), array(
                 $heading('h3', $name, 'h6 fw-bold mb-0'),
                 $para($role, 'small text-primary mb-1'),
@@ -1776,7 +1778,7 @@ $pages[] = array(
             $container(array(
                 $row(array(
                     $col(array(
-                        $span(lang('Staff only'), 'badge rounded-pill text-bg-primary mb-3', lang('Badge')),
+                        $span(lang('Staff only'), 'badge text-bg-primary mb-3', lang('Badge')),
                         $heading('h1', lang('Welcome to the staff area'), 'display-6 fw-bold mb-3'),
                         $para(lang('Orders, books and customers are handled in the control panel. The blog, the events, the staff directory and the conversations with readers are kept here.'), 'lead text-body-secondary mb-4'),
                         $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
@@ -2200,7 +2202,7 @@ $widgets = array(
             ), $show_when('is_signed_out')),
             $el('div', 'dropdown', lang('Signed In'), array(
                 $el('button', 'btn btn-link d-flex align-items-center gap-2 p-0 border-0 link-body-emphasis text-decoration-none text-nowrap dropdown-toggle', lang('Account Button'), array(
-                    $image('https://placehold.co/64x64/3f6212/ffffff?text=JC', lang('Jane Cooper'), 'rounded-circle object-fit-cover',
+                    $image('https://placehold.co/64x64/f1f5f9/334155?text=JC', lang('Jane Cooper'), 'rounded-circle object-fit-cover',
                         array('width' => '24', 'height' => '24', '_bindings' => array('src' => '__user_avatar_url', 'alt' => '__user_name'))),
                     $span(lang('Jane'), 'fw-semibold', lang('First Name'), $bind('__user_first_name')),
                 ), array('_attrs' => array(
@@ -2874,7 +2876,7 @@ $widgets = array(
                                 $icon('bi-check-circle', 'mt-1'),
                                 $span(lang('Thank you, your message has reached us. Our answers appear on this page and in your inbox, and you can write back below.'), '', lang('Text')),
                             ), array_merge(array('_attrs' => array($attr('role', 'status'))), $show_when('submitted_this_session'))),
-                            $el('div', 'alert alert-info', lang('New Account'), array(
+                            $el('div', 'alert alert-secondary', lang('New Account'), array(
                                 $el('p', 'fw-semibold mb-2', lang('Title'), array(), array('text' => lang('We opened an account for you'))),
                                 $el('p', 'mb-1', lang('Sign-in Email'), array(
                                     $span(lang('Email') . ': ', '', lang('Label')),
@@ -3541,7 +3543,7 @@ $bookshop_css = implode("\n", array(
 
 return array(
     'name'        => lang('Bookshop'),
-    'version'     => '1.4.0',
+    'version'     => '1.4.1',
     'framework'   => 'bootstrap5',
     'order'       => 40,
     'icon'        => 'bi-book-half',
