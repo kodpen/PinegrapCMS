@@ -145,3 +145,20 @@ function test_volunteer_hours_answers_reach_the_page()
 	pg_assert_same(null, pg_volunteer_hours_answer_text('signed'), 'a shift action keeps its own text');
 	pg_assert_contains("if (\$action === 'hours')", pg_test_function_source('pg_volunteer_self_act'), 'the page\'s posted hours reach the store');
 }
+
+function test_volunteer_outside_repeat_of_a_double_press()
+{
+	$row = array('worked_on' => '2026-12-06', 'minutes' => 150, 'note' => 'Sorted donations');
+	$waiting = array('worked_on' => '2026-12-06', 'minutes' => 150, 'note' => 'Sorted donations', 'approved_at' => 0);
+
+	pg_assert_true(pg_volunteer_outside_repeat($row, array($waiting)), 'a second press sends the same hours again');
+	pg_assert_false(pg_volunteer_outside_repeat($row, array()), 'the first press');
+	pg_assert_false(pg_volunteer_outside_repeat($row, array(array('minutes' => 120) + $waiting)), 'other hours on the day');
+	pg_assert_false(pg_volunteer_outside_repeat($row, array(array('worked_on' => '2026-12-05') + $waiting)), 'another day');
+	pg_assert_false(pg_volunteer_outside_repeat($row, array(array('note' => 'Drove the van') + $waiting)), 'another note');
+	pg_assert_false(pg_volunteer_outside_repeat($row, array(array('approved_at' => 1765000000) + $waiting)), 'hours approved already are no repeat');
+
+	$add = pg_test_function_source('pg_volunteer_outside_add');
+	pg_assert_contains('GET_LOCK', $add, 'two presses at once read and write one after the other');
+	pg_assert_true(strpos($add, 'pg_volunteer_outside_repeat(') < strpos($add, 'INSERT INTO volunteer_signups'), 'a repeat is caught before the row is written');
+}

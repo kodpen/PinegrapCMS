@@ -37,6 +37,11 @@ if (!defined('PG_VOLUNTEER_NO_SHOW_MINUTES')) {
     define('PG_VOLUNTEER_NO_SHOW_MINUTES', 30);
 }
 
+if (!defined('PG_VOLUNTEER_OUTSIDE_REPEAT_SECONDS')) {
+    // Seconds within which the same hours sent again are taken as a repeat.
+    define('PG_VOLUNTEER_OUTSIDE_REPEAT_SECONDS', 600);
+}
+
 if (!defined('PG_VOLUNTEER_OUTSIDE_DAYS')) {
     // How far back a volunteer may enter hours worked outside a shift.
     define('PG_VOLUNTEER_OUTSIDE_DAYS', 90);
@@ -224,6 +229,28 @@ function pg_volunteer_outside_input(array $post, $today)
     $note = is_string($post['note'] ?? null) ? trim(preg_replace('/\s+/u', ' ', $post['note'])) : '';
 
     return array('row' => array('worked_on' => $day, 'minutes' => $minutes, 'note' => mb_substr($note, 0, 255)));
+}
+
+/**
+ * Whether hours typed outside a shift repeat a row of the same volunteer
+ * still waiting for approval: the same day, minutes and note. A second
+ * press of "Send for approval", or the form sent again, would otherwise be
+ * approved and counted twice. Pure.
+ *
+ * @param array $row    pg_volunteer_outside_input()'s row
+ * @param array $recent the volunteer's rows outside a shift sent lately
+ * @return bool
+ */
+function pg_volunteer_outside_repeat(array $row, array $recent)
+{
+    foreach ($recent as $old) {
+        if (((int) ($old['approved_at'] ?? 0) === 0) && ((string) ($old['worked_on'] ?? '') === (string) $row['worked_on'])
+            && ((int) ($old['minutes'] ?? 0) === (int) $row['minutes']) && ((string) ($old['note'] ?? '') === (string) $row['note'])) {
+            return true;
+        }
+    }
+
+    return false;
 }
 
 /**
@@ -498,8 +525,21 @@ function pg_volunteer_outside_add($volunteer_id, array $post)
         return 'closed';
     }
 
-    $ok = db_q("INSERT INTO volunteer_signups (programme_id, shift_id, volunteer_id, role, state, worked_on, minutes, note, created_at, updated_at) VALUES (?, NULL, ?, '', 'signed', ?, ?, ?, UNIX_TIMESTAMP(), UNIX_TIMESTAMP())",
-        array((int) $volunteer['programme_id'], (int) $volunteer['id'], $input['row']['worked_on'], $input['row']['minutes'], $input['row']['note']));
+    // Two presses at once read and write one after the other, so the second
+    // sees the first's row and adds nothing.
+    $lock = 'pg_volunteer_hours_' . (int) $volunteer['id'];
+
+    if ((int) db_value("SELECT GET_LOCK('" . escape($lock) . "', 5)") !== 1) {
+        return 'closed';
+    }
+
+    $recent = (array) db_items("SELECT worked_on, minutes, note, approved_at FROM volunteer_signups
+        WHERE volunteer_id = '" . (int) $volunteer['id'] . "' AND shift_id IS NULL AND state = 'signed' AND created_at >= UNIX_TIMESTAMP() - " . PG_VOLUNTEER_OUTSIDE_REPEAT_SECONDS);
+    $ok = pg_volunteer_outside_repeat($input['row'], $recent)
+        || db_q("INSERT INTO volunteer_signups (programme_id, shift_id, volunteer_id, role, state, worked_on, minutes, note, created_at, updated_at) VALUES (?, NULL, ?, '', 'signed', ?, ?, ?, UNIX_TIMESTAMP(), UNIX_TIMESTAMP())",
+            array((int) $volunteer['programme_id'], (int) $volunteer['id'], $input['row']['worked_on'], $input['row']['minutes'], $input['row']['note']));
+
+    db_value("SELECT RELEASE_LOCK('" . escape($lock) . "')");
 
     return $ok ? 'hours_added' : 'closed';
 }
