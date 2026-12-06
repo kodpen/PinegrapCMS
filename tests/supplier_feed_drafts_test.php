@@ -134,3 +134,12 @@ function test_supplier_feed_drafts_set_ids()
 	pg_assert_same(null, pg_supplier_feed_draft_set_ids(array('group_id' => 0, 'product_ids' => array(), 'errors' => array(array('field' => 'name'))), 2), 'refused: nothing made');
 	pg_assert_same(null, pg_supplier_feed_draft_set_ids(array('group_id' => 3, 'product_ids' => array(0, 0), 'errors' => array()), 2), 'no variant made');
 }
+
+function test_supplier_feed_drafts_todo()
+{
+	$groups = array(array('model' => 'M1'), array('model' => 'M2'), array('model' => ''));
+
+	pg_assert_same($groups, pg_supplier_feed_draft_todo($groups, array()), 'a file worked first: every group');
+	pg_assert_same(array(array('model' => 'M2'), array('model' => '')), pg_supplier_feed_draft_todo($groups, array('bucket' => 3, 'left' => 1)), 'a file worked again after a cut: the groups that failed before it are not tried or counted again');
+	pg_assert_same(array(), pg_supplier_feed_draft_todo($groups, array('left' => 5)), 'more left than groups: none');
+}

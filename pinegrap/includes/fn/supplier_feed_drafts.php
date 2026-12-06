@@ -369,12 +369,14 @@ function pg_supplier_feed_drafts_chunk($feed, &$state, $context, $mapping, $dead
         $groups = array();
     }
 
-    foreach ($groups as $group) {
+    foreach (pg_supplier_feed_draft_todo($groups, $state) as $group) {
         if (microtime(true) >= $deadline) {
             return true;
         }
 
-        pg_supplier_feed_draft_make($feed, $state, $context, $mapping, $group, $lines);
+        if (!pg_supplier_feed_draft_make($feed, $state, $context, $mapping, $group, $lines)) {
+            $state['left'] = (isset($state['left']) ? (int) $state['left'] : 0) + 1;
+        }
     }
 
     if (is_file($file)) {
@@ -382,8 +384,26 @@ function pg_supplier_feed_drafts_chunk($feed, &$state, $context, $mapping, $dead
     }
 
     $state['bucket'] = $bucket + 1;
+    $state['left'] = 0;
 
     return $state['bucket'] < PG_SUPPLIER_FEED_SPOOL_BUCKETS;
+}
+
+/**
+ * The groups of a spool file still to work. A group worked before a cut
+ * that left records new (a failed draft, a code two products hold) comes
+ * back first when the file is worked again, in the same order; state.left
+ * counts them, so they are neither tried nor counted failed twice. Pure.
+ *
+ * @param array $groups pg_supplier_feed_draft_groups()
+ * @param array $state  left
+ * @return array
+ */
+function pg_supplier_feed_draft_todo($groups, $state)
+{
+    $left = isset($state['left']) ? max(0, (int) $state['left']) : 0;
+
+    return array_slice(array_values((array) $groups), $left);
 }
 
 /**
@@ -419,13 +439,12 @@ function pg_supplier_feed_draft_writers()
  * @param array $mapping
  * @param array $group   pg_supplier_feed_draft_groups()
  * @param array $lines
- * @return void
+ * @return bool whether every record of the group has its product now
  */
 function pg_supplier_feed_draft_make($feed, &$state, $context, $mapping, $group, &$lines)
 {
     $user_id = (int) $feed['created_by'];
     $set_id = 0;
-
     $ambiguous = array();
 
     // Matched again: between the apply and this phase another feed's pull
@@ -451,8 +470,10 @@ function pg_supplier_feed_draft_make($feed, &$state, $context, $mapping, $group,
         $lines[] = array('line' => $key, 'reason' => lang('Two products have this code'));
     }
 
+    $done = ($split['ambiguous'] === array());
+
     if ($group['new'] === array()) {
-        return;
+        return $done;
     }
 
     if ($group['products'] !== array()) {
@@ -489,7 +510,7 @@ function pg_supplier_feed_draft_make($feed, &$state, $context, $mapping, $group,
             $state['count']['failed'] += count($drafts);
             $lines[] = array('line' => $group['model'], 'reason' => lang('The product group could not be created.'));
 
-            return;
+            return false;
         }
 
         foreach ($drafts as $index => $draft) {
@@ -498,10 +519,11 @@ function pg_supplier_feed_draft_make($feed, &$state, $context, $mapping, $group,
             } else {
                 $state['count']['failed']++;
                 $lines[] = array('line' => $draft['value']['key'], 'reason' => lang('The product could not be created.'));
+                $done = false;
             }
         }
 
-        return;
+        return $done;
     }
 
     foreach ($drafts as $draft) {
@@ -525,6 +547,7 @@ function pg_supplier_feed_draft_make($feed, &$state, $context, $mapping, $group,
         if ($id <= 0) {
             $state['count']['failed']++;
             $lines[] = array('line' => $value['key'], 'reason' => lang('The product could not be created.'));
+            $done = false;
             continue;
         }
 
@@ -534,6 +557,8 @@ function pg_supplier_feed_draft_make($feed, &$state, $context, $mapping, $group,
 
         pg_supplier_feed_draft_item($feed, $state, $draft, $id);
     }
+
+    return $done;
 }
 
 /**
