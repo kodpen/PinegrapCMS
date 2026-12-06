@@ -15,8 +15,7 @@ module: customer_rhythm_report
 - Products with a rhythm: the 50 with most repeat purchases from the summary's `products`, days per unit, pairs, customers, own or from its group.
 
 ## Who sees names?
-- Only a reader for whom `validate_contacts_access($user, true)` holds: the source then joins `contacts` (by `contact_id`) and `orders` (by `last_order_id`); the name is the contact's, else the billing name, else the company (`pg_customer_rhythm_name()`), searchable. Others get no name column and no join.
-- "Export customers" (`?csv=rhythm&stage=`) only for name readers, 403 otherwise, as the top customers CSV. Columns `pg_customer_rhythm_csv_head()`; dates Y-m-d, value in major units; read in batches of 1,000 by id.
+- Name readers only (`validate_contacts_access($user, true)`), and of those role 3 only for contacts in their groups; list and "Export customers" CSV: `docs/memory/commerce/customer-rhythm-report-names.md`.
 
 ## How is "came back" counted? (H13)
 - The nightly pass: an existing row with `reminded_at` and no `came_back_order_id` gets the first own (not marketplace) order placed after the reminder and within 14 days (`pg_customer_rhythm_came_back()`). Written by `pg_customer_rhythm_came_back_query()` (only where still 0) before the tell step, so a new reminder in the same pass clears it afterwards.
@@ -32,4 +31,4 @@ module: customer_rhythm_report
 ## Tests?
 - `tests/customer_rhythm_report_test.php`.
 
-Related: docs/memory/commerce/customer-rhythm-events.md, docs/memory/commerce/customer-rhythm-store.md, docs/memory/commerce/customer-value-report-screen.md, docs/memory/api/api-customer-rhythm-report.md, docs/memory/commerce/customer-rhythm-group-rule.md
+Related: docs/memory/commerce/customer-rhythm-report-names.md, docs/memory/commerce/customer-rhythm-events.md, docs/memory/commerce/customer-rhythm-store.md, docs/memory/commerce/customer-value-report-screen.md, docs/memory/api/api-customer-rhythm-report.md, docs/memory/commerce/customer-rhythm-group-rule.md

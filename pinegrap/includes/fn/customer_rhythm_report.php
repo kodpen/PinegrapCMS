@@ -439,12 +439,15 @@ function pg_customer_rhythm_list_levels()
 /**
  * One customer of the list. Pure.
  *
- * @param array $record  a customer_rhythm row with the names read beside it
- * @param bool  $names
+ * @param array $record    a customer_rhythm row with the names read beside it
+ * @param bool  $names     whether the list has the customer column
  * @param int   $now
+ * @param bool  $may_name  whether the reader may see this customer's name
+ *                         (pg_customer_rhythm_may_name()); a contact is then
+ *                         linked to Edit Contact
  * @return array  id, class, cells
  */
-function pg_customer_rhythm_list_row($record, $names, $now)
+function pg_customer_rhythm_list_row($record, $names, $now, $may_name = false)
 {
     $labels = pg_customer_rhythm_stage_labels();
     $stage = pg_customer_rhythm_stage_name($record['stage']);
@@ -455,9 +458,10 @@ function pg_customer_rhythm_list_row($record, $names, $now)
     $cells = array();
 
     if ($names) {
-        $name = pg_customer_rhythm_name($record);
-        $name = ($name !== '') ? h($name) : '<span class="fg-secondary">' . h(lang('Name not shown')) . '</span>';
-        $cells['customer'] = pg_list_cell(((int) $record['contact_id'] > 0) ? '<a href="edit_contact.php?id=' . (int) $record['contact_id'] . '">' . $name . '</a>' : $name);
+        $hidden = '<span class="fg-secondary">' . h(lang('Name not shown')) . '</span>';
+        $name = $may_name ? pg_customer_rhythm_name($record) : '';
+        $name = ($name !== '') ? h($name) : $hidden;
+        $cells['customer'] = pg_list_cell(($may_name && ((int) $record['contact_id'] > 0)) ? '<a href="edit_contact.php?id=' . (int) $record['contact_id'] . '">' . $name . '</a>' : $name);
     }
 
     $interval = (int) $record['interval_days'];
@@ -474,13 +478,56 @@ function pg_customer_rhythm_list_row($record, $names, $now)
 }
 
 /**
+ * Whether a reader who may read contacts ($names) may see a customer's
+ * name: roles 0-2 always (a buyer with no contact by the billing name);
+ * role 3 only for a contact Edit Contact would let them open
+ * (pg_can_open_contact(), the reader's contact groups).
+ *
+ * @param array $user
+ * @param int   $contact_id  0 for a buyer with no contact
+ * @param bool  $names       validate_contacts_access($user, true)
+ * @return bool
+ */
+function pg_customer_rhythm_may_name($user, $contact_id, $names)
+{
+    if (!$names) {
+        return false;
+    }
+
+    if ((int) $user['role'] < 3) {
+        return true;
+    }
+
+    return pg_can_open_contact($user, (int) $contact_id, true);
+}
+
+/**
+ * pg_customer_rhythm_may_name() as an SQL expression on
+ * customer_rhythm.contact_id, for the CSV that reads every customer at
+ * once: '1' for roles 0-2, else the contact in one of $group_ids (the
+ * reader's contact groups). Pure.
+ *
+ * @param int   $role
+ * @param array $group_ids
+ * @return string
+ */
+function pg_customer_rhythm_may_name_sql($role, $group_ids)
+{
+    $scope = pg_panel_search_scope_sql('contact_group', $role, 'customer_rhythm.contact_id', $group_ids);
+
+    return ($scope === '') ? '1' : '(1' . $scope . ')';
+}
+
+/**
  * The FROM part and the columns the list and its CSV read: names only for
  * a reader who may see them. Pure.
  *
- * @param bool $names
+ * @param bool   $names
+ * @param string $may_name_sql  pg_customer_rhythm_may_name_sql(), read as
+ *                              column may_name; '' leaves it out
  * @return array  array(from, select)
  */
-function pg_customer_rhythm_list_from($names)
+function pg_customer_rhythm_list_from($names, $may_name_sql = '')
 {
     $select = 'customer_rhythm.id, customer_rhythm.contact_id, customer_rhythm.orders, customer_rhythm.first_order_at, customer_rhythm.last_order_at, customer_rhythm.last_order_id, customer_rhythm.interval_days, customer_rhythm.stage, customer_rhythm.chance, customer_rhythm.expected_value, customer_rhythm.next_due_at';
 
@@ -490,7 +537,8 @@ function pg_customer_rhythm_list_from($names)
 
     return array(
         'customer_rhythm LEFT JOIN contacts ON contacts.id = customer_rhythm.contact_id LEFT JOIN orders ON orders.id = customer_rhythm.last_order_id',
-        $select . ', contacts.first_name AS contact_first_name, contacts.last_name AS contact_last_name, orders.order_number, orders.billing_first_name, orders.billing_last_name, orders.billing_company',
+        $select . ', contacts.first_name AS contact_first_name, contacts.last_name AS contact_last_name, orders.order_number, orders.billing_first_name, orders.billing_last_name, orders.billing_company'
+            . (($may_name_sql !== '') ? ', ' . $may_name_sql . ' AS may_name' : ''),
     );
 }
 
@@ -526,11 +574,11 @@ function pg_customer_rhythm_list_source($user, $params)
         'select' => $select,
         'search' => $names ? array('columns' => array('contacts.first_name', 'contacts.last_name', 'orders.billing_first_name', 'orders.billing_last_name', 'orders.billing_company', 'orders.order_number')) : array(),
         'levels' => pg_customer_rhythm_list_levels(),
-        'rows' => function ($records) use ($names, $now) {
+        'rows' => function ($records) use ($user, $names, $now) {
             $rows = array();
 
             foreach ($records as $record) {
-                $rows[] = pg_customer_rhythm_list_row($record, $names, $now);
+                $rows[] = pg_customer_rhythm_list_row($record, $names, $now, pg_customer_rhythm_may_name($user, $record['contact_id'], $names));
             }
 
             return $rows;
@@ -551,9 +599,10 @@ function pg_customer_rhythm_csv_head()
 
 /**
  * One customer as a CSV line: dates as Y-m-d in the site's time, the
- * expected value in major units with two decimals. Pure.
+ * expected value in major units with two decimals; the name only where
+ * the record's may_name column admits the reader. Pure.
  *
- * @param array  $record  pg_customer_rhythm_list_from()'s columns, names included
+ * @param array  $record  pg_customer_rhythm_list_from()'s columns, names and may_name included
  * @param int    $now
  * @param string $currency
  * @return string
@@ -564,7 +613,9 @@ function pg_customer_rhythm_csv_line($record, $now, $currency)
         return ((int) $time > 0) ? date('Y-m-d', (int) $time) : '';
     };
 
-    return '"' . csv_cell(pg_customer_rhythm_name($record)) . '",'
+    $name = !empty($record['may_name']) ? pg_customer_rhythm_name($record) : '';
+
+    return '"' . csv_cell($name) . '",'
         . pg_customer_rhythm_stage_name($record['stage']) . ','
         . (int) $record['orders'] . ','
         . $day($record['first_order_at']) . ','
@@ -580,14 +631,17 @@ function pg_customer_rhythm_csv_line($record, $now, $currency)
 
 /**
  * Prints the CSV of a stage's customers (every customer for ''), read in
- * batches by id. Only for a reader who may see names.
+ * batches by id. Only for a reader who may see names; a role-3 reader
+ * gets the names of the contacts in their contact groups only.
  *
  * @param string $stage
+ * @param array  $user
  * @return void
  */
-function pg_customer_rhythm_csv_print($stage)
+function pg_customer_rhythm_csv_print($stage, $user)
 {
-    list($from, $select) = pg_customer_rhythm_list_from(true);
+    $groups = ((int) $user['role'] < 3) ? array() : get_items_user_can_edit('contact_groups', $user['id']);
+    list($from, $select) = pg_customer_rhythm_list_from(true, pg_customer_rhythm_may_name_sql((int) $user['role'], $groups));
     $code = pg_customer_rhythm_stage_code($stage);
     $now = time();
     $currency = defined('BASE_CURRENCY_CODE') ? (string) BASE_CURRENCY_CODE : '';
