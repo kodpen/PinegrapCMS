@@ -4667,6 +4667,11 @@ function ws_flow_js_strings()
         'fl_assist_outside_note'      => lang('Every text read from outside reaches the assistant as "untrusted data"; instructions in it are not followed. Every source read is written in the run record.'),
         // "Keep working notes" under Memory (assist_notes.php).
         'fl_assist_notes'             => lang('Keep working notes'),
+        // "Ready instructions" over the instruction (flow_templates_assist.php,
+        // assets/js/workspace_flow_assist_ready.js).
+        'fl_assist_ready'             => lang('Ready instructions'),
+        'fl_assist_ready_note'        => lang('The chosen text is written into the instruction; then change it by hand.'),
+        'fl_assist_ready_replace'     => lang('Replace the instruction you wrote with this ready text?'),
     );
 }
 

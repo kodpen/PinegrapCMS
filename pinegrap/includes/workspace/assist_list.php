@@ -285,6 +285,7 @@ function ws_assist_sources($actor)
                 'label'   => ((string) $form['form_name'] !== '') ? (string) $form['form_name'] : (string) $form['page_name'],
                 'kind'    => $is_collection ? lang('collection') : lang('form'),
                 'type'    => 'form',
+                'collection' => $is_collection,
                 // Content review dates are kept for the records of a collection.
                 'review'  => ($review && $is_collection) ? 'record' : '',
                 'table'   => 'forms',

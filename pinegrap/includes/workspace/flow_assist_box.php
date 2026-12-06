@@ -521,7 +521,7 @@ function ws_step_assist_memory_offered($viewer, $limit = 200)
  *
  * @param array $viewer
  * @return array|false assistants, memory, records_max, sources, filters,
- *                     look_days, permissions
+ *                     look_days, permissions, outside, ready
  */
 function ws_step_assist_form($viewer)
 {
@@ -553,6 +553,9 @@ function ws_step_assist_form($viewer)
         'permissions' => ws_assist_areas_offer($viewer),
         // "Sources it may look at" on the Job tab (assist_outside.php).
         'outside'     => ws_assist_outside_offer(),
+        // The menu "Ready instructions" over the instruction
+        // (flow_templates_assist.php).
+        'ready'       => ws_assist_ready_instructions(),
     );
 }
 
