@@ -180,7 +180,8 @@
 - custom-form-shared-name.md: A form widget in "new form" mode standing on several pages gives them one form name; strangers are numbered; nothing renamed by an update. [decision: decisions-made-product-160.md]
 - custom-form-shown-when.md: "Shown when" rule of a designed form field (rules.shown_when): hidden row and disabled controls in the browser, value dropped and checks skipped on the server, cascade, designer row. [decision: decisions-made-product-161.md, decisions-made-product-19.md]
 - custom-form-steps.md: Steps of a designed form (FL2, FL3): the Step break (section form_step), pg_cf_apply_steps() fieldsets, Back/Next, progress, pg_cf_steps_script(), the sessionStorage draft and Start over
-- custom-form-summary-read.md: The read behind a form's answers summary (pg_form_summary()): shapes by field kind, the list's filters and folder rule, the queries and their time on 100,000 submissions
+- custom-form-summary-read.md: The read behind a form's answers summary (pg_form_summary()): shapes by field kind, a form name on several pages, the list's filters and folder rule, the queries and their time on 100,000 submissions
+- custom-form-surveys.md: What binds the designed forms' survey parts (conditions, Try the form, Star rating, Scale, Table question, Ranking, Picture choice, "Other", the Summary tab) and what was left out [decision: decisions-made-product-161.md, decisions-made-product-19.md]
 - custom-form-sync.md: custom_form field derivation on the server, per-page ids map and its PHP round-trip trap, name/group rules (_cfEnsureNames), RSS roles per widget. [decision: decisions-made-product-160.md]
 - custom-form-table.md: The "Table question" form field (kind table, board N3): each row a radio field of its own listed as "Table · Row", the markup, the Rows and Columns panel lists, the phone cards, what is stored
 - custom-form-translate-switch.md: Per-field "Include in translation" switch of custom forms (form_fields.translate_values, step 11.0.26): three-state _cf.translate, extraction and render skip, legacy screens, stale store and pages [decision: here]
@@ -228,6 +229,7 @@
 - design-template-cityhall-tests.md: The tests of the City Hall template (pinegrap-cityhall): which file checks what, and the shared lists it sits in
 - design-template-cityhall.md: City Hall template (pinegrap-cityhall): services directory, Notices and Events collections, citizen and meeting requests, no shop, pcy- look, tests.
 - design-template-clinic-places-map.md: Clinic template 1.4.0 (TR16): the Map of places block over the Practice Places list on the contact page, its form and links, the features forms and maps, the queue left out
+- design-template-clinic.md: Clinic template 1.5.0 (clinic-2): home and the practice's own pages on the Clinic blocks, their motion, the theme check, what the editor lacks, tests
 - design-template-comment-labels.md: Which comments labels the design templates set (singular nouns; `reply` on the forum topic and every conversation page, tested) and why not the verb key `Reply` (#3453, #4584).
 - design-template-construction-booking.md: Construction Firm 2.1.0 (TR27): a free site visit booked at a free time on book_online beside the quote request, features, sample site visits and hours
 - design-template-construction-pages.md: Construction template 2.0.0: home, projects and safety on the Construction blocks: the builders, each page's composition, motion, what left, the test
@@ -266,6 +268,7 @@
 - design-template-forum-replies.md: Forum template on the Comments widget (1.1.0, board list 1.2.0): seven comments widgets, why explicit trees, pages that keep the block, e-mails, page settings, older sites, quirks, checks
 - design-template-forum.md: Community Forum & Docs template (pinegrap-forum): what it ships, its three forms, the live rules, archives and feeds, replies on the Comments widget and their names, Turkish words.
 - design-template-gallery-calendar-reviews.md: Art Gallery template 1.1.0 (TR15): exhibitions calendar and event page, product reviews with stars, Favourites and its links, Google reviews on the home page, its features
+- design-template-gallery-home.md: Art Gallery template 1.2.0 (gallery-1): the home drawn on the Art Gallery blocks (private view invitation, hang), motion, what left the home, the theme check on a sandbox
 - design-template-gallery.md: Art Gallery template (pinegrap-gallery): artists, exhibitions and works as collections, work enquiries and private viewing requests, editions in the shop, the Journal, pgl- look, tests.
 - design-template-gym-home.md: Gym template's home, classes and timetable pages on the Gym blocks (1.1.0, #8655): sections, motion, the parallax picture layer, pgy-anchor and pgy-depth, what the editor cannot do yet, tests
 - design-template-gym-renewal-reviews.md: Gym template 1.2.0 (TR19): Unlimited renewed monthly (a recurring catalog product), member reviews with stars, Buy a Membership in the footer, subscriptions, features
@@ -444,6 +447,7 @@
 - designer-blocks-ferry.md: The Ferry block family (ferry- prefix, its own palette group): departure board, route timetable, crossing strip, fares by vehicle; the general blocks a ferry site places instead; rules and test
 - designer-blocks-filmstudio.md: The Film Studio block family (filmstudio- prefix, own palette group): showreel hero, title card with end credits, cuts for every screen drawn to scale; blocks placed instead; test
 - designer-blocks-florist.md: The Florist block family (florist- prefix): bouquet hero with tucked gift card, card message band, subscription with week strips; general locations-zones block (delivery or service areas)
+- designer-blocks-gallery.md: The Art Gallery block family (artgallery- prefix, not gallery-; own palette group): hang, artist roster, private view invitation; general blocks placed instead; rules, tests
 - designer-blocks-general-booking.md: The general booking family (booking- prefix, Services & Booking group): weekly class timetable and arrival windows, what each draws, its rules and test
 - designer-blocks-general.md: General sections the sector templates share: the existing block that covers each, and the ones added in general family files (hours, locations, booking)
 - designer-blocks-gym.md: The Gym block family (gym- prefix, own palette group): free pass hero, class finder with an intensity meter; the weekly timetable as a general block; general blocks placed instead; rules, test

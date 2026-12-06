@@ -134,6 +134,7 @@
 - erp-parasut-legacy-export-discount.md: Orders > Export for Paraşüt Selected: the order discount in İNDİRİM TUTARI (column Q) of the product lines, spread by line value, so the invoice is what was paid (#9139)
 - erp-parasut-legacy-export-text-cells.md: Orders > Export for Paraşüt writes typed text (names, e-mail, address, identity number, product name) as text cells, never a formula, through the shared xlsx writer.
 - erp-parasut-legacy-inbox-badges.md: Legacy Paraşüt inbox badges: every v4 payment status and item type code has a lang() label, "Export invoice" and "Sales quote" instead of the bare keys, the fallback for an unknown code (#12017)
+- erp-parasut-legacy-inbox-display.md: Legacy Paraşüt inbox: currency code after amounts, Invoice No as series+number, Refresh keeping the filter, the Paraşüt-off message, the VKN box (#13990)
 - erp-parasut-legacy-inbox.md: Legacy Paraşüt inbox (view_parasut_inbox.php): what its tabs read, the list query (gteq/lteq, #1505), the totals it shows and the VKN/TCKN it refuses (#1600), flaky purchase_bills
 - erp-parasut-legacy-invoice-shipment.md: The order screen's Paraşüt Create Invoice and E-Shipment on one order: shipment_included, the link between the two records, which press is refused, and the stock counted out twice before #1506
 - erp-parasut-legacy-invoice.md: What the order screen's legacy Paraşüt "Create Invoice" sends: its lines and refusals (#1268), an unanswered create (#1416), the buyer card (#1408), its e-document (#1278), after E-Shipment (#1506)
