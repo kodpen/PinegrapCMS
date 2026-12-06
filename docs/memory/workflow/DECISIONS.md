@@ -407,6 +407,10 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-175.md: Where are the rules and the earlier parts?
 - decisions-made-product-175.md: What does Duplicate make of a common region that was made a shared component? (architect, 2026-12-06, agent channel message 799, #13924)
 - decisions-made-product-175.md: What does it change for running sites?
+- decisions-made-product-176.md: Where are the rules and the earlier parts?
+- decisions-made-product-176.md: Are guesses at a customer's order number limited when they come from many addresses? (owner, 2026-12-06, agent channel poll 56, message 798)
+- decisions-made-product-176.md: What did the architect settle around it? (architect, 2026-12-06, agent channel message 802)
+- decisions-made-product-176.md: What does it change for running sites?
 - decisions-made-product-18.md: Where are the rules and the earlier parts?
 - decisions-made-product-18.md: Search and audits: one screen, defaults, the editor's accessibility findings and measurements (2026-11-01)
 - decisions-made-product-18.md: Image editor animation: presentation only in the editor, silent video (2026-11-01)
