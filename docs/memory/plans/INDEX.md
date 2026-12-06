@@ -50,6 +50,7 @@
 - flows-assist-box-areas.md: Plan flows-assist-box: the twelve areas of the Permissions tab (key, label, change kinds, the step that opens each), the four levels and the order the gate decides in
 - flows-assist-box-card.md: Plan flows-assist-box: the work card of the "Complete with an assistant" box in its four states (board C) and the job record in the run view (board D), in words
 - flows-assist-box-engine.md: Plan flows-assist-box: the box's schema (tables ws_assist_jobs and ws_assist_items, column assist_job_id on ws_ai_requests and ws_ai_changes), its log lines and its modules
+- flows-assist-box-form-home.md: Plan flows-assist-box, AB25 and AB26: where a form the assistant makes lives (a new draft page of a visual design with one Custom Form block), who may apply it, its undo, how a new page shows it
 - flows-assist-box-limits.md: Plan flows-assist-box: the limits the "Complete with an assistant" box owns (instruction, memory texts, records and changes a run, turns, time, decision closing, tokens)
 - flows-assist-box-list.md: Plan flows-assist-box: how the "Complete with an assistant" box walks a list (AB4): record sources, filters, the cursor, skipping a record that has not changed
 - flows-assist-box-phases.md: Plan flows-assist-box: the owner's words of 2026-12-04 and 12-05 on Phases 2 to 5 (who builds, pictures, the schema yes), what every later step reads and leaves
