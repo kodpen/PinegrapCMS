@@ -120,8 +120,8 @@ function pg_commerce_fold_store($store_on, $next_order_number, $tax_exempt)
  *
  * @param bool     $store_on
  * @param string[] $methods     the names of the methods switched on
- * @param string   $unconnected the card gateway chosen whose keys are not
- *                              all on Connections, '' for none
+ * @param string   $unconnected the first method on whose keys are not all on
+ *                              Connections (pg_commerce_fold_unconnected()), '' for none
  * @return array line, pill, attention
  */
 function pg_commerce_fold_payments($store_on, $methods, $unconnected)
@@ -138,6 +138,25 @@ function pg_commerce_fold_payments($store_on, $methods, $unconnected)
     }
 
     return pg_commerce_fold_state($store_on, implode(', ', $methods), pg_commerce_fold_pill(true, true));
+}
+
+/**
+ * The first payment method switched on whose keys are not all on its page
+ * of Connections, for pg_commerce_fold_payments(). Pure.
+ *
+ * @param array $methods list of array(name, connected), in the checkout's
+ *                       order
+ * @return string its name, '' when every method is connected
+ */
+function pg_commerce_fold_unconnected($methods)
+{
+    foreach ((array) $methods as $method) {
+        if (is_array($method) && empty($method[1])) {
+            return (string) $method[0];
+        }
+    }
+
+    return '';
 }
 
 /**
