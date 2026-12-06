@@ -142,3 +142,16 @@ function test_tag_cloud_row_tokens_carets()
 	$widget = (string)file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_tag_cloud.php');
 	pg_assert_same(3, substr_count($widget, 'pg_tcw_escape_tokens('), 'defined, then used for the rows and the static tokens');
 }
+
+// A search results page moved into the Drafts folder or the recycle bin is
+// not on the site: the cloud naming it drew links visitors could not open.
+// Both lookups (a classic page, a page with the Search Results widget) now
+// leave such a page out, and the cloud draws no_tags.
+function test_tag_cloud_search_page_on_site()
+{
+	pg_assert_same('', pg_tcw_on_site_page_sql(array()));
+	pg_assert_same('', pg_tcw_on_site_page_sql(array(0, '0')));
+	pg_assert_same(' AND page.page_folder NOT IN (12,40)', pg_tcw_on_site_page_sql(array(12, '40', 12, "40'; DROP")));
+	$widget = (string)file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_tag_cloud.php');
+	pg_assert_same(2, substr_count($widget, 'pg_tcw_on_site_page_sql(pg_page_off_site_folder_ids())'), 'both lookups');
+}
