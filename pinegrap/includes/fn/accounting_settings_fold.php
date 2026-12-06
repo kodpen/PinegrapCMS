@@ -84,7 +84,8 @@ function pg_accounting_fold_switch_pill($on)
  * Documents' line: the invoice series, how numbers run and the default
  * payment term.
  *
- * @param string $series       the invoice series ('' reads as PGF, as the save does)
+ * @param string $series       the invoice series; '' is stored while the module
+ *                             is off, and issuing refuses it
  * @param string $number_style gib, year or continuous
  * @param int    $due_days     the default payment term in days
  * @return array line, pill, attention
@@ -92,7 +93,6 @@ function pg_accounting_fold_switch_pill($on)
 function pg_accounting_fold_documents($series, $number_style, $due_days)
 {
     $series = trim((string) $series);
-    $series = ($series !== '') ? $series : 'PGF';
     $due_days = (int) $due_days;
 
     switch ((string) $number_style) {
@@ -111,7 +111,7 @@ function pg_accounting_fold_documents($series, $number_style, $due_days)
         : lang('due on the invoice date');
 
     return array(
-        'line'      => lang(array('string' => 'Series {var:1}', 'vars' => array($series))) . ' · ' . $numbers . ' · ' . $due,
+        'line'      => (($series !== '') ? lang(array('string' => 'Series {var:1}', 'vars' => array($series))) : lang('No invoice series')) . ' · ' . $numbers . ' · ' . $due,
         'pill'      => null,
         'attention' => false,
     );

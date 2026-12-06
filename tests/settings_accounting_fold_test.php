@@ -96,7 +96,7 @@ function test_settings_accounting_fold_documents_and_sales_lines()
 	pg_assert_contains(lang('numbers in the GİB shape'), pg_accounting_fold_documents('PGF', 'gib', 0)['line'], 'the GİB shape');
 	pg_assert_contains(lang('numbers never restart'), pg_accounting_fold_documents('PGF', 'continuous', 0)['line'], 'continuous numbers');
 	pg_assert_contains(lang('due on the invoice date'), pg_accounting_fold_documents('PGF', 'gib', 0)['line'], '0 is due on the invoice date');
-	pg_assert_contains(lang(array('string' => 'Series {var:1}', 'vars' => array('PGF'))), pg_accounting_fold_documents('', 'gib', 0)['line'], 'an empty series reads as PGF');
+	pg_assert_contains(lang('No invoice series'), pg_accounting_fold_documents('', 'gib', 0)['line'], 'an empty series is named, not read as PGF');
 	pg_assert_same(null, pg_accounting_fold_documents('PGF', 'gib', 0)['pill'], 'no pill');
 
 	pg_assert_same(lang('Till prices with tax') . ' · ' . lang('invoices change stock') . ' · Retail customer',

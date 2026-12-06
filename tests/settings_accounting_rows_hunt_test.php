@@ -60,3 +60,14 @@ function test_settings_accounting_rows_currency_line_listed_only()
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/accounting.php');
 	pg_assert_contains('pg_accounting_fold_currency($erp_fx_enabled === 1, BASE_CURRENCY_CODE, $erp_fx_selected, $accounting_fx_listed)', $source, 'the pane passes the listed currencies');
 }
+
+// The save stores an empty series while the module is off, and issuing then
+// stops at "No invoice series is set."; the Documents line says so rather
+// than showing PGF beside an empty field.
+function test_settings_accounting_rows_empty_series_not_pgf()
+{
+	$line = pg_accounting_fold_documents('', 'gib', 0)['line'];
+	pg_assert_contains(lang('No invoice series'), $line, 'an empty series is named');
+	pg_assert_false(strpos($line, 'PGF') !== false, 'PGF is not claimed');
+	pg_assert_contains(lang(array('string' => 'Series {var:1}', 'vars' => array('ABC'))), pg_accounting_fold_documents(' ABC ', 'gib', 0)['line'], 'a series is shown trimmed');
+}
