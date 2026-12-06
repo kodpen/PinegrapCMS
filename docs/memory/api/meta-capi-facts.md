@@ -32,7 +32,7 @@ module: ad_conversions_meta
 
 ## Would a fixed browser name make an event valid?
 - No. Read 2026-11-21, `…/conversions-api/best-practices` (since v13.0): an event is invalid if its customer information parameters are only one of `ct`+`country`+`st`+`zp`+`ge`+`client_user_agent`, `db`+`client_user_agent`, `fn`+`ge`, `ln`+`ge`, "or a subset thereof". `client_user_agent` alone is such a subset.
-- `customer-information-parameters`: `client_user_agent` is required for website events; `external_id` is in the list and in no invalid combination, so "Send a test event" adds a fixed one (#10993, `ad-conversions-meta.md`).
+- `customer-information-parameters`: `client_user_agent` is required for website events; `external_id` is in the list and in no invalid combination, so "Send a test event" adds a fixed one (#10993, `ad-conversions-meta-test-event.md`).
 
 ## What does Meta answer?
 - 2xx for a valid body: `events_received` (integer), `messages` (list), `fbtrace_id`; a 200 does not prove the event shows in Events Manager.
