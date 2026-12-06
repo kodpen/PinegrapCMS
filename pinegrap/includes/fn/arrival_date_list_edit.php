@@ -199,11 +199,12 @@ function pg_arrival_date_quick_cutoff_refusal(array $cutoffs, array $post)
 
 /**
  * Whether the checkout offers this arrival date at $now: the window of
- * pg_arrival_dates_offered_sql(), enabled, started on or before $now's day
- * and $now before the end of the day (ECOMMERCE_END_OF_DAY_TIME) of its
- * end date; a setting that is not H:i or H:i:s reads as 23:59:59. Pure.
+ * pg_arrival_dates_offered_sql(), enabled, started on or before $now's day,
+ * $now before the end of the day (ECOMMERCE_END_OF_DAY_TIME) of its end date
+ * and a fixed arrival day not before $now's day (a custom one and a blank
+ * one have none); a setting that is not H:i or H:i:s reads as 23:59:59. Pure.
  *
- * @param array  $row             start_date, end_date, status
+ * @param array  $row             start_date, end_date, status, arrival_date, custom
  * @param string $now             'Y-m-d H:i:s' ('Y-m-d' reads as its midnight)
  * @param string $end_of_day_time
  * @return bool
@@ -224,7 +225,12 @@ function pg_arrival_date_offered_at(array $row, $now, $end_of_day_time)
 
     return ((string) ($row['status'] ?? '') === 'enabled')
         && ((string) ($row['start_date'] ?? '') <= substr($now, 0, 10))
-        && (((string) ($row['end_date'] ?? '') . ' ' . $end_of_day_time) > $now);
+        && (((string) ($row['end_date'] ?? '') . ' ' . $end_of_day_time) > $now)
+        && (
+            !empty($row['custom'])
+            || in_array((string) ($row['arrival_date'] ?? ''), array('', '0000-00-00'), true)
+            || ((string) $row['arrival_date'] >= substr($now, 0, 10))
+        );
 }
 
 /**

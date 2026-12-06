@@ -236,9 +236,7 @@ function get_shipping_address_and_arrival($properties) {
                 "SELECT id
                 FROM arrival_dates
                 WHERE
-                    (status = 'enabled')
-                    AND (start_date <= CURRENT_DATE())
-                    AND (concat(end_date, ' " . ECOMMERCE_END_OF_DAY_TIME . "') > NOW())
+                    " . pg_arrival_dates_offered_sql(ECOMMERCE_END_OF_DAY_TIME) . "
                     AND (default_selected = '1')
                 ORDER BY sort_order, arrival_date
                 LIMIT 1");
@@ -699,7 +697,7 @@ function get_shipping_address_and_arrival($properties) {
         // get arrival dates
         $query = "SELECT id, name, description, arrival_date, default_selected, custom
                  FROM arrival_dates
-                 WHERE (status = 'enabled') AND (start_date <= CURRENT_DATE()) AND (concat(end_date, ' " . ECOMMERCE_END_OF_DAY_TIME . "') > NOW())
+                 WHERE " . pg_arrival_dates_offered_sql(ECOMMERCE_END_OF_DAY_TIME) . "
                  ORDER BY sort_order, arrival_date";
         $result = mysqli_query(db::$con, $query) or output_error('Query failed.');
         while ($row = mysqli_fetch_assoc($result)) {
@@ -1077,9 +1075,7 @@ function get_shipping_address_and_arrival($properties) {
             "SELECT id, name, description, default_selected, custom
             FROM arrival_dates
             WHERE
-                (status = 'enabled')
-                AND (start_date <= CURRENT_DATE())
-                AND (concat(end_date, ' " . ECOMMERCE_END_OF_DAY_TIME . "') > NOW())
+                " . pg_arrival_dates_offered_sql(ECOMMERCE_END_OF_DAY_TIME) . "
             ORDER BY sort_order, arrival_date");
 
         // If there is at least one active arrival date, then require one to be selected.

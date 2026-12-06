@@ -64,17 +64,43 @@ function test_checkout_hidden_arrival_date_box_is_not_posted()
 function test_arrival_dates_offered_sql_matches_the_listed_window()
 {
 	pg_assert_same(
-		"(status = 'enabled') AND (start_date <= CURRENT_DATE()) AND (concat(end_date, ' 17:00:00') > NOW())",
+		"(status = 'enabled') AND (start_date <= CURRENT_DATE()) AND (concat(end_date, ' 17:00:00') > NOW()) AND ((custom = 1) OR (arrival_date = '0000-00-00') OR (arrival_date >= CURRENT_DATE()))",
 		pg_arrival_dates_offered_sql('17:00:00'),
 		'the window the arrival date list shows');
 	pg_assert_same(
-		"(status = 'enabled') AND (start_date <= CURRENT_DATE()) AND (concat(end_date, ' 9:30') > NOW())",
+		"(status = 'enabled') AND (start_date <= CURRENT_DATE()) AND (concat(end_date, ' 9:30') > NOW()) AND ((custom = 1) OR (arrival_date = '0000-00-00') OR (arrival_date >= CURRENT_DATE()))",
 		pg_arrival_dates_offered_sql('9:30'),
 		'hours and minutes');
 	pg_assert_same(
-		"(status = 'enabled') AND (start_date <= CURRENT_DATE()) AND (concat(end_date, ' 23:59:59') > NOW())",
+		"(status = 'enabled') AND (start_date <= CURRENT_DATE()) AND (concat(end_date, ' 23:59:59') > NOW()) AND ((custom = 1) OR (arrival_date = '0000-00-00') OR (arrival_date >= CURRENT_DATE()))",
 		pg_arrival_dates_offered_sql("17:00') OR ('1"),
 		'anything but a time reads as the end of the day');
+}
+
+// A fixed arrival date (Arrival Date 24 December, End Date 30 December) was
+// offered until its End Date, after its day had passed: no shipping method
+// could meet it and the visitor was refused on the next step. Its day ends
+// the offer too; a custom one and an As soon as possible one have no day.
+function test_arrival_dates_offered_sql_ends_on_the_arrival_day()
+{
+	$sql = pg_arrival_dates_offered_sql('17:00');
+
+	pg_assert_contains("(arrival_date >= CURRENT_DATE())", $sql, 'a passed day is not offered');
+	pg_assert_contains("(custom = 1)", $sql, 'a custom arrival date has no fixed day');
+	pg_assert_contains("(arrival_date = '0000-00-00')", $sql, 'As soon as possible has no day');
+
+	$files = array(
+		'get_shipping_address_and_arrival.php' => 3,
+		'get_express_order.php'                => 3,
+		'express_order.php'                    => 1,
+	);
+
+	foreach ($files as $file => $count) {
+		$source = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/' . $file);
+
+		pg_assert_false(strpos($source, "(start_date <= CURRENT_DATE())") !== false, $file . ': no window of its own');
+		pg_assert_same($count, substr_count($source, 'pg_arrival_dates_offered_sql(ECOMMERCE_END_OF_DAY_TIME)'), $file . ': the offered window');
+	}
 }
 
 function test_shipping_address_step_refuses_an_arrival_date_not_offered()

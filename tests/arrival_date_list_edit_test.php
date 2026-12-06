@@ -185,6 +185,12 @@ function test_arrival_date_list_inactive_after_the_end_of_day_time()
 	pg_assert_true(pg_arrival_date_offered_at($row, '2026-11-01 00:00:00', '17:00'), 'its first day');
 	pg_assert_false(pg_arrival_date_offered_at(array('status' => 'disabled') + $row, '2026-11-15 12:00:00', '17:00'), 'disabled');
 
+	$late_end = array('end_date' => '2026-12-30') + $row;
+	pg_assert_true(pg_arrival_date_offered_at($late_end, '2026-12-24 12:00:00', '17:00'), 'on its arrival day');
+	pg_assert_false(pg_arrival_date_offered_at($late_end, '2026-12-25 09:00:00', '17:00'), 'after its arrival day, before its End Date');
+	pg_assert_true(pg_arrival_date_offered_at(array('custom' => '1', 'arrival_date' => '0000-00-00') + $late_end, '2026-12-25 09:00:00', '17:00'), 'a custom one has no fixed day');
+	pg_assert_true(pg_arrival_date_offered_at(array('arrival_date' => '0000-00-00') + $late_end, '2026-12-25 09:00:00', '17:00'), 'As soon as possible has no day');
+
 	$late = pg_arrival_date_list_cells($row, pg_arrival_date_quick_edit_columns(), '2026-12-20 18:00:00', '17:00');
 	pg_assert_contains('status_disabled', $late['name']['html'], 'the list says Inactive after the hour');
 }

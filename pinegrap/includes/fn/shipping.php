@@ -241,9 +241,13 @@ function pg_arrival_date_passed($date, $today)
 
 /**
  * SQL condition for the arrival dates a visitor is offered: enabled, started
- * today or earlier and not past the end of their last day. Both the list the
- * shipping step shows and the check of a posted id use it, so an id the list
- * never showed (disabled, not yet started, ended) is refused.
+ * today or earlier, not past the end of their last day, and with a fixed
+ * arrival day not before today (no shipping method can meet a passed day; a
+ * custom arrival date and an As soon as possible one, 0000-00-00, have no
+ * fixed day). CURRENT_DATE() is the site's date: init.php sets the database
+ * time zone to the site's. Every checkout list and the check of a posted id
+ * use it, so an id the list never showed (disabled, not yet started, ended,
+ * its day passed) is refused.
  *
  * @param  string $end_of_day_time ECOMMERCE_END_OF_DAY_TIME (H:i or H:i:s)
  * @return string
@@ -256,7 +260,8 @@ function pg_arrival_dates_offered_sql($end_of_day_time)
         $end_of_day_time = '23:59:59';
     }
 
-    return "(status = 'enabled') AND (start_date <= CURRENT_DATE()) AND (concat(end_date, ' " . $end_of_day_time . "') > NOW())";
+    return "(status = 'enabled') AND (start_date <= CURRENT_DATE()) AND (concat(end_date, ' " . $end_of_day_time . "') > NOW())"
+        . " AND ((custom = 1) OR (arrival_date = '0000-00-00') OR (arrival_date >= CURRENT_DATE()))";
 }
 
 /**
