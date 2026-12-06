@@ -14,7 +14,7 @@ module: cloudflare_tools
 - "Cache": the rose "Clear Cloudflare's cache" (purge everything), then the switch row "Cloudflare development mode" with its line "Cloudflare serves nothing from its cache for three hours." Named so it is not taken for Pinegrap's own development mode.
 - "Images": the WebP cache rule card as it was, under the title (`cloudflare-image-vary-rule.md`); shown once the image delivery columns exist.
 - "Protection": switch rows "Under Attack Mode" and "Always Use HTTPS", each with one line.
-- A switch row is `$switch_row()`: icon tile, the name as the switch's label, the line as its description, the switch submitting its own `disable_shortcut` form; the switch toggled last gets focus back after the redirect.
+- A switch row is `$switch_row()`, Design examples' "Switch rows" (`.pg-set-switch-row`): icon tile, the name as the switch's label, the line as its description, the switch submitting its own `disable_shortcut` form; the switch toggled last gets focus back after the redirect.
 
 ## How does DNS Records fold?
 - One folded row (`pg_settings_fold_row()` of `includes/settings/fold.php`, key `cloudflare-dns`), its table at the card's full width (`.cf-dns` in `backend.src.css`). Open: the line counts the records, the body has the search, "Add Record" and the table; Add, Edit and Delete as `cloudflare-dns-dialog.md` says.

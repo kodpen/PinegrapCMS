@@ -27,7 +27,7 @@ function test_cloudflare_names_switches_have_labels()
 	$source = cloudflare_names_source('cloudflare.php');
 	// One row draws the three switches: the label names the switch by its
 	// id, the line describes it.
-	pg_assert_contains('<label class="pg-list-row-title d-block" for="\' . $id . \'">', $source, 'the label points at the switch');
+	pg_assert_contains('<label class="pg-set-fold-name" for="\' . $id . \'">', $source, 'the label points at the switch');
 	pg_assert_contains('<input class="pg-switch" type="checkbox" id="\' . $id . \'" onchange="this.form.submit()"', $source, 'the switch has the id');
 	pg_assert_contains('aria-describedby="\' . $id . \'_line"', $source, 'the line describes the switch');
 	pg_assert_true(!preg_match('/type="checkbox" onchange=/', $source), 'no switch without an id');

@@ -84,7 +84,7 @@ function test_select_commit_cloudflare_forms_skip_the_save_shortcut()
 
 	// The three switches are drawn by one row, its form disable_shortcut, and
 	// the switch toggled last gets focus back.
-	pg_assert_true(preg_match('/<form method="post" class="disable_shortcut pg-card-inner-row">[^\n]*\n\s*<input type="hidden" name="action" value="\' \. \$action \. \'">/', $source) === 1, 'a switch row form is disable_shortcut');
+	pg_assert_true(preg_match('/<form method="post" class="disable_shortcut pg-set-switch-row">[^\n]*\n\s*<input type="hidden" name="action" value="\' \. \$action \. \'">/', $source) === 1, 'a switch row form is disable_shortcut');
 	pg_assert_contains('onchange="this.form.submit()"\' . $switch_focus($id) . \'', $source, 'a switch gets focus back');
 	foreach (array('toggle_dev', 'toggle_uam', 'toggle_always_https') as $action) {
 		pg_assert_contains("'" . $action . "', ", $source, $action . ' is a switch row');

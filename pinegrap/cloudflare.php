@@ -585,22 +585,23 @@ $switch_unread = function ($id) use ($unread_switches) {
     return isset($unread_switches[$id]) ? ' disabled aria-describedby="' . $id . '_unread"' : '';
 };
 $switch_unread_note = function ($id) use ($unread_switches) {
-    return isset($unread_switches[$id]) ? '<div id="' . $id . '_unread" class="pg-text-meta fg-danger">' . lang('Could not be read from Cloudflare.') . '</div>' : '';
+    return isset($unread_switches[$id]) ? '<span id="' . $id . '_unread" class="pg-text-meta fg-danger">' . lang('Could not be read from Cloudflare.') . '</span>' : '';
 };
 
-// One switch row of the "Cache" and "Protection" cards: an icon tile, the
-// name labelling the switch, its line, and the switch posting its own form.
+// One switch row of the "Cache" and "Protection" cards (the Switch rows of
+// Design examples): an icon tile, the name labelling the switch, its line,
+// and the switch posting its own form.
 $switch_row = function ($id, $action, $value, $checked, $icon, $tone, $name, $line) use ($switch_focus, $switch_unread, $switch_unread_note) {
     return '
-          <form method="post" class="disable_shortcut pg-card-inner-row">' . get_token_field() . '
+          <form method="post" class="disable_shortcut pg-set-switch-row">' . get_token_field() . '
             <input type="hidden" name="action" value="' . $action . '">
             <input type="hidden" name="value" value="' . $value . '">
             <span class="pg-icon-tile pg-icon-tile-lg ' . $tone . '" aria-hidden="true"><i class="bi ' . $icon . '"></i></span>
-            <div class="flex-grow-1 min-w-0">
-              <label class="pg-list-row-title d-block" for="' . $id . '">' . $name . '</label>
-              <div class="pg-text-meta" id="' . $id . '_line">' . $line . '</div>
+            <span class="pg-set-fold-text">
+              <label class="pg-set-fold-name" for="' . $id . '">' . $name . '</label>
+              <span class="pg-set-fold-line" id="' . $id . '_line">' . $line . '</span>
               ' . $switch_unread_note($id) . '
-            </div>
+            </span>
             <input class="pg-switch" type="checkbox" id="' . $id . '" onchange="this.form.submit()"' . $switch_focus($id) . ' aria-describedby="' . $id . '_line"' . ($checked ? ' checked' : '') . $switch_unread($id) . '>
           </form>';
 };
