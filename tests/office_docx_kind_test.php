@@ -388,3 +388,34 @@ function test_office_docx_kind_number_after_numbered_heading()
 	pg_assert_contains('<w:numId w:val="2"/></w:numPr></w:pPr><w:r><w:t>Madde</w:t>', $xml, 'a num of its own');
 }
 
+
+
+// A bulleted list next to a numbered list whose items under it are
+// bulleted joins that list at the bulleted items' level: at its own first
+// level it would be numbered, not the kind asked for.
+function test_office_docx_kind_list_level_of_kind()
+{
+	if (!pg_office_ready()) {
+		pg_assert_true(true, 'no zip extension here: the save is not run');
+		return;
+	}
+
+	list($kinds, $xml) = office_docx_kind_test_save_kinds(office_docx_kind_test_numbered_parts(array(
+		'<w:p><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="2"/></w:numPr></w:pPr><w:r><w:t>Bir</w:t></w:r></w:p>',
+		'<w:p><w:pPr><w:numPr><w:ilvl w:val="1"/><w:numId w:val="2"/></w:numPr></w:pPr><w:r><w:t>alt</w:t></w:r></w:p>',
+		'<w:p><w:r><w:t>Metin</w:t></w:r></w:p>',
+	)), array(array('p' => 2, 'kind' => 'bullet')));
+
+	pg_assert_same(array('0' => 'number', '1' => 'bullet', '2' => 'bullet'), $kinds, 'read back as the bulleted list asked for');
+	pg_assert_contains('<w:p><w:pPr><w:numPr><w:ilvl w:val="1"/><w:numId w:val="2"/></w:numPr></w:pPr><w:r><w:t>Metin</w:t>', $xml, 'in that list, at the bulleted level');
+
+	// A bulleted item under a numbered one made numbered goes up to the
+	// list's numbered level.
+	list($kinds, $xml) = office_docx_kind_test_save_kinds(office_docx_kind_test_numbered_parts(array(
+		'<w:p><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="2"/></w:numPr></w:pPr><w:r><w:t>Bir</w:t></w:r></w:p>',
+		'<w:p><w:pPr><w:numPr><w:ilvl w:val="1"/><w:numId w:val="2"/></w:numPr></w:pPr><w:r><w:t>alt</w:t></w:r></w:p>',
+	)), array(array('p' => 1, 'kind' => 'number')));
+
+	pg_assert_same(array('0' => 'number', '1' => 'number'), $kinds, 'read back as the numbered list asked for');
+	pg_assert_contains('<w:p><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="2"/></w:numPr></w:pPr><w:r><w:t>alt</w:t>', $xml, 'at the numbered level of the same list');
+}

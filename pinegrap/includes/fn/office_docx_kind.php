@@ -484,11 +484,20 @@ function pg_office_docx_kind_num_add(&$context, $bullet, $abstract)
     $context['numbering']['added'] .= '<' . $p . 'num ' . $p . 'numId="' . $num . '"><' . $p . 'abstractNumId ' . $p . 'val="' . $abstract . '"/>' . $override . '</' . $p . 'num>';
     $context['nums'][$num] = $abstract;
 
-    // The preview's reading of the numbering, for the paragraphs after.
+    // The preview's reading of the numbering, for the paragraphs after: the
+    // document's numbering read as another num on it reads, the product's
+    // the same at every level.
     $levels = array();
 
+    foreach ($context['nums'] as $other => $on) {
+        if (((string) $on === (string) $abstract) && ((string) $other !== $num) && isset($context['state']['lists'][$other])) {
+            $levels = $context['state']['lists'][$other];
+            break;
+        }
+    }
+
     for ($level = 0; $level < 9; $level++) {
-        $levels[$level] = $bullet ? 'ul' : 'ol';
+        $levels[$level] = isset($levels[$level]) ? $levels[$level] : ($bullet ? 'ul' : 'ol');
     }
 
     $context['state']['lists'][$num] = $levels;
@@ -516,13 +525,24 @@ function pg_office_docx_kind_heading_num($context, $num)
  * headings count with is never taken: a list on it would count as the
  * next heading and move every heading after it one number on.
  *
+ * The paragraph keeps its level when the list gives that level the kind;
+ * else it takes the level of the neighbour it joins (a bulleted item under
+ * a numbered one), or the first.
+ *
  * @param array      $context
  * @param DOMElement $paragraph
- * @param string     $kind bullet or number
- * @return string
+ * @param string     $kind  bullet or number
+ * @param int        $level the paragraph's own level
+ * @return array the num and the level
  */
-function pg_office_docx_kind_num(&$context, $paragraph, $kind)
+function pg_office_docx_kind_num(&$context, $paragraph, $kind, $level = 0)
 {
+    $gives = function ($num, $at) use (&$context, $kind) {
+        $format = isset($context['state']['lists'][$num][$at]) ? $context['state']['lists'][$num][$at] : 'ul';
+
+        return ($format === 'ul') === ($kind === 'bullet');
+    };
+
     foreach (array('previousSibling', 'nextSibling') as $side) {
         $near = $paragraph->$side;
 
@@ -535,7 +555,7 @@ function pg_office_docx_kind_num(&$context, $paragraph, $kind)
 
             if (($props['list'] !== '') && (pg_office_docx_kind_of($context['state'], $props) === $kind)
                 && (pg_office_docx_heading_level($context['state'], $props['style']) === 0) && !pg_office_docx_kind_heading_num($context, $props['list'])) {
-                return $props['list'];
+                return array($props['list'], $gives($props['list'], $level) ? $level : $props['level']);
             }
         }
     }
@@ -546,19 +566,21 @@ function pg_office_docx_kind_num(&$context, $paragraph, $kind)
         $first = isset($context['abstract'][$abstract]) ? $context['abstract'][$abstract] : '';
 
         if ($bullet && ($first === 'bullet') && !isset($context['heading_abstracts'][$abstract])) {
-            return (string) $num;
+            return array((string) $num, $gives((string) $num, $level) ? $level : 0);
         }
     }
 
     if (!$bullet) {
         foreach ($context['nums'] as $num => $abstract) {
             if (isset($context['abstract'][$abstract]) && ($context['abstract'][$abstract] === 'decimal') && !isset($context['heading_abstracts'][$abstract])) {
-                return pg_office_docx_kind_num_add($context, false, (string) $abstract);
+                $num = pg_office_docx_kind_num_add($context, false, (string) $abstract);
+
+                return array($num, $gives($num, $level) ? $level : 0);
             }
         }
     }
 
-    return pg_office_docx_kind_num_add($context, $bullet, null);
+    return array(pg_office_docx_kind_num_add($context, $bullet, null), $level);
 }
 
 /**
@@ -631,6 +653,13 @@ function pg_office_docx_paragraph_kind(&$context, $paragraph, $kind)
     };
 
     $style = pg_office_docx_paragraph_props($paragraph)['style'];
+    $numbering = pg_office_docx_child($properties, 'numPr');
+    $level = 0;
+
+    if ($numbering !== null) {
+        $ilvl = pg_office_docx_child($numbering, 'ilvl');
+        $level = ($ilvl !== null) ? min(8, max(0, (int) pg_office_attr($ilvl, 'val'))) : 0;
+    }
 
     // A style that is itself a heading, a title, a quote or a list gives
     // way; a plain style of the document's own stays under a list or
@@ -646,7 +675,7 @@ function pg_office_docx_paragraph_kind(&$context, $paragraph, $kind)
             $new_style = isset($context['by_name']['list paragraph']) ? $context['by_name']['list paragraph'] : '';
         }
 
-        $num = pg_office_docx_kind_num($context, $paragraph, $kind);
+        list($num, $level) = pg_office_docx_kind_num($context, $paragraph, $kind, $level);
     }
 
     if ($new_style !== '') {
@@ -655,16 +684,7 @@ function pg_office_docx_paragraph_kind(&$context, $paragraph, $kind)
         $properties->removeChild($old);
     }
 
-    $numbering = pg_office_docx_child($properties, 'numPr');
-
     if ($num !== '') {
-        $level = 0;
-
-        if ($numbering !== null) {
-            $ilvl = pg_office_docx_child($numbering, 'ilvl');
-            $level = ($ilvl !== null) ? min(8, max(0, (int) pg_office_attr($ilvl, 'val'))) : 0;
-        }
-
         $node = $element('numPr', array());
         $node->appendChild($element('ilvl', array('val' => (string) $level)));
         $node->appendChild($element('numId', array('val' => $num)));
