@@ -305,13 +305,56 @@ function pg_waiting_desk_set_state($desk, $state)
         return false;
     }
 
-    if (($state === 'closed') && pg_waiting_desk_current($desk['id'])) {
-        return false;
+    // Held under the desk's call lock: a Call next running at that moment
+    // (another tab, or the API) would otherwise find the desk still open
+    // and call a person to it after it closed, stranding the number.
+    $locked = pg_waiting_desk_locked($desk['id'], function () use ($desk, $state) {
+        if (($state === 'closed') && pg_waiting_desk_current($desk['id'])) {
+            return false;
+        }
+
+        $set = ($state === 'closed') ? "state = 'closed', user_id = 0, opened_at = 0" : "state = '" . $state . "'";
+
+        return db_q("UPDATE waiting_desks SET " . $set . ", updated_at = ? WHERE id = ? AND user_id = ?", array(time(), (int) $desk['id'], (int) $desk['user_id'])) !== false;
+    });
+
+    return $locked === true;
+}
+
+/**
+ * Work run while a desk's call lock is held; null when the lock was not
+ * had within PG_WAITING_DESK_LOCK_WAIT seconds.
+ *
+ * @param int      $desk_id
+ * @param callable $work
+ * @return mixed what $work returns, null without the lock
+ */
+function pg_waiting_desk_locked($desk_id, $work)
+{
+    $lock = "'" . e(pg_waiting_desk_lock_name($desk_id)) . "'";
+
+    if ((int) db_value("SELECT GET_LOCK(" . $lock . ", " . PG_WAITING_DESK_LOCK_WAIT . ")") !== 1) {
+        return null;
     }
 
-    $set = ($state === 'closed') ? "state = 'closed', user_id = 0, opened_at = 0" : "state = '" . $state . "'";
+    try {
+        return $work();
+    } finally {
+        db_value("SELECT RELEASE_LOCK(" . $lock . ")");
+    }
+}
 
-    return db_q("UPDATE waiting_desks SET " . $set . ", updated_at = ? WHERE id = ? AND user_id = ?", array(time(), (int) $desk['id'], (int) $desk['user_id'])) !== false;
+/**
+ * Whether a desk read again inside its lock may still call: open, and
+ * still had by the user the call was asked for. Pure.
+ *
+ * @param array|null $row     the desk's state and user_id as stored now
+ * @param array      $desk    the desk as the request read it
+ * @return bool
+ */
+function pg_waiting_desk_may_call($row, $desk)
+{
+    return is_array($row) && ((string) ($row['state'] ?? '') === 'open') && ((int) ($row['user_id'] ?? 0) === (int) $desk['user_id']) && ((int) $desk['user_id'] > 0);
 }
 
 /**
@@ -373,17 +416,9 @@ function pg_waiting_call_next($place, $desk, $user_id, $now = null)
         return null;
     }
 
-    $lock = "'" . e(pg_waiting_desk_lock_name($desk['id'])) . "'";
-
-    if ((int) db_value("SELECT GET_LOCK(" . $lock . ", " . PG_WAITING_DESK_LOCK_WAIT . ")") !== 1) {
-        return null;
-    }
-
-    try {
+    return pg_waiting_desk_locked($desk['id'], function () use ($place, $desk, $user_id, $now) {
         return pg_waiting_call_next_locked($place, $desk, $user_id, $now);
-    } finally {
-        db_value("SELECT RELEASE_LOCK(" . $lock . ")");
-    }
+    });
 }
 
 /**
@@ -397,6 +432,12 @@ function pg_waiting_call_next($place, $desk, $user_id, $now = null)
  */
 function pg_waiting_call_next_locked($place, $desk, $user_id, $now)
 {
+    // The desk as the request read it may have been closed or paused since
+    // (Close desk in another tab while the API calls): it is read again.
+    if (!pg_waiting_desk_may_call(db_item("SELECT state, user_id FROM waiting_desks WHERE id = '" . (int) $desk['id'] . "'"), $desk)) {
+        return null;
+    }
+
     if (pg_waiting_desk_current($desk['id'])) {
         return null;
     }
