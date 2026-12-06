@@ -27,7 +27,7 @@ module: cloudflare_tools
 
 ## Are all records listed?
 - Yes: the read follows `result_info.total_pages` (`pg_cloudflare_dns_next_page()`, 100 a page, at most 50 pages). Before, only the first 100 records were listed and the rest could not be edited or deleted here. A later page that fails keeps the records read so far and adds "DNS records request failed: …".
-- Add Record, Edit Record and Delete post a custom analytics period's dates (`$period_fields`), as the switches do, so the redirect keeps them.
+- The read is skipped while the person keeps the card folded (`cloudflare-tools-page.md`).
 
 Pinned by `tests/cloudflare_dns_dialog_test.php` and `tests/cloudflare_dns_records_test.php`.
 

@@ -358,80 +358,121 @@ function pg_cloudflare_analytics_card($totals, $area)
 }
 
 /**
- * The dates and group limit of an analytics day read. A preset period runs
- * from N days ago to today, which is N + 1 dates; the limit counts them all,
- * so Cloudflare does not leave one date out (it returns the groups in no set
- * order). The dates are UTC dates, as Cloudflare counts its days. A
- * custom range keeps its own dates.
+ * The length in days of an analytics period of the "Traffic" card: 24 hours,
+ * 7 days or 30 days. Any other value (the periods "All Time" and "Custom"
+ * kept in an older session, an array) is 30 days. Pure.
  *
- * @param int         $days       the preset period's length
- * @param string|null $start_date Y-m-d of a custom range, or null
- * @param string|null $end_date   Y-m-d of a custom range, or null
- * @param int         $now        the current time
- * @return array start, end (Y-m-d) and limit (the number of dates, at least 1)
+ * @param mixed $period '24h', '7d' or '30d'
+ * @return array period (one of the three) and days
  */
-function pg_cloudflare_analytics_range($days, $start_date, $end_date, $now)
+function pg_cloudflare_period($period)
 {
-    if (is_string($start_date) && is_string($end_date) && ($start_date !== '') && ($end_date !== '')) {
-        $start = $start_date;
-        $end   = $end_date;
-    } else {
-        // Cloudflare's day groups are UTC dates; the site's time zone would
-        // end the range on yesterday's UTC date for hours each evening.
-        $start = gmdate('Y-m-d', (int) $now - ((int) $days * 86400));
-        $end   = gmdate('Y-m-d', (int) $now);
-    }
+    $periods = array('24h' => 1, '7d' => 7, '30d' => 30);
+    $period = (is_string($period) && isset($periods[$period])) ? $period : '30d';
 
-    // Counted on UTC midnights, so a clock change in the range does not
-    // leave a 23- or 25-hour day.
-    $from = strtotime($start . ' 00:00:00 UTC');
-    $to   = strtotime($end . ' 00:00:00 UTC');
-    $limit = (($from !== false) && ($to !== false)) ? (int) round(($to - $from) / 86400) + 1 : 1;
-
-    return array('start' => $start, 'end' => $end, 'limit' => max(1, $limit));
+    return array('period' => $period, 'days' => $periods[$period]);
 }
 
 /**
- * The date range of the Zone Logs card (audit log and firewall events): the
- * dates chosen when both are Y-m-d strings, else the last seven days up to
- * today. The default dates are UTC dates, as Cloudflare counts them: in the
- * site's time zone a site west of UTC lost the events after UTC midnight
- * each evening. Pure.
+ * The dates and group limit of an analytics day read. A period runs from N
+ * days ago to today, which is N + 1 dates; the limit counts them all, so
+ * Cloudflare does not leave one date out (it returns the groups in no set
+ * order). The dates are UTC dates, as Cloudflare counts its days. Pure.
  *
- * @param mixed $start the requested start date
- * @param mixed $end   the requested end date
- * @param int   $now   the current time
- * @return array start, end (Y-m-d)
+ * @param int $days the period's length
+ * @param int $now  the current time
+ * @return array start, end (Y-m-d) and limit (the number of dates)
  */
-function pg_cloudflare_log_range($start, $end, $now)
+function pg_cloudflare_analytics_range($days, $now)
 {
-    if (is_string($start) && is_string($end)) {
-        $start = trim($start);
-        $end = trim($end);
-
-        if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $start) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $end)) {
-            return array('start' => $start, 'end' => $end);
-        }
-    }
+    // Cloudflare's day groups are UTC dates; the site's time zone would
+    // end the range on yesterday's UTC date for hours each evening.
+    $days = max(0, (int) $days);
 
     return array(
-        'start' => gmdate('Y-m-d', (int) $now - (7 * 86400)),
-        'end'   => gmdate('Y-m-d', (int) $now));
+        'start' => gmdate('Y-m-d', (int) $now - ($days * 86400)),
+        'end'   => gmdate('Y-m-d', (int) $now),
+        'limit' => $days + 1);
 }
 
 /**
- * The "before" date of an audit log read that ends on $end: the Audit Logs
- * API returns logs older than "before", so the end date itself is asked as
- * the next day. Counted on UTC midnights. Pure.
+ * The head line of Cloudflare Tools: the zone's name, its plan and its
+ * state, as the zone read (zones/<id>) gives them. A failed read keeps the
+ * name saved with the connection and leaves the plan and state out. Pure.
  *
- * @param string $end Y-m-d
- * @return string Y-m-d
+ * @param array  $answer     a cf_request() answer of zones/<id>
+ * @param string $saved_name the zone name saved on Connections
+ * @return string not escaped
  */
-function pg_cloudflare_audit_before($end)
+function pg_cloudflare_zone_line($answer, $saved_name)
 {
-    $time = strtotime((string) $end . ' 00:00:00 UTC');
+    $zone = (is_array($answer) && !pg_cloudflare_answer_failed($answer) && is_array($answer['json']['result'] ?? null))
+        ? $answer['json']['result']
+        : array();
+    $name = (isset($zone['name']) && is_string($zone['name']) && ($zone['name'] !== '')) ? $zone['name'] : (string) $saved_name;
+    $parts = array($name);
 
-    return ($time === false) ? (string) $end : gmdate('Y-m-d', $time + 86400);
+    if (isset($zone['plan']['name']) && is_string($zone['plan']['name']) && ($zone['plan']['name'] !== '')) {
+        $parts[] = $zone['plan']['name'];
+    }
+
+    if (isset($zone['status']) && is_string($zone['status']) && ($zone['status'] !== '')) {
+        $parts[] = pg_cloudflare_zone_status_label($zone['status']);
+    }
+
+    return implode(' · ', array_filter($parts, 'strlen'));
+}
+
+/**
+ * A zone's state as Cloudflare names it (active, pending, ...) in the panel
+ * language; a state this list does not know is returned as it came. Not
+ * escaped.
+ *
+ * @param string $status
+ * @return string
+ */
+function pg_cloudflare_zone_status_label($status)
+{
+    switch ((string) $status) {
+        case 'active':
+            return lang('Active');
+        case 'pending':
+            return lang('Pending');
+        case 'initializing':
+            return lang('Initializing');
+        case 'moved':
+            return lang('Moved');
+        case 'deactivated':
+            return lang('Deactivated');
+    }
+
+    return (string) $status;
+}
+
+/**
+ * The key in user.tours_seen that keeps the "DNS Records" card folded or
+ * open for a person. The number after the dot is the state, 1 folded, 0
+ * open: writing one drops the other (pg_tour_list_marked()), so the list
+ * holds one key for the card. Pure.
+ *
+ * @param bool $folded
+ * @return string
+ */
+function pg_cloudflare_dns_fold_key($folded)
+{
+    return 'cloudflare_dns_fold.' . ($folded ? '1' : '0');
+}
+
+/**
+ * Whether the "DNS Records" card is folded for this person: only when they
+ * folded it; it is open at first. Pure.
+ *
+ * @param array $user validate_user(), its tours_seen read
+ * @return bool
+ */
+function pg_cloudflare_dns_folded($user)
+{
+    return in_array(pg_cloudflare_dns_fold_key(true), pg_tour_list($user), true);
 }
 
 /**

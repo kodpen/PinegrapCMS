@@ -2,9 +2,9 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * Tests for the Cloudflare Tools screen layout (cloudflare.php): period,
- * analytics, DNS records and logs in a form column, the zone switches and
- * Clear Cache in a sticky status column written after it.
+ * Tests for the Cloudflare Tools screen layout (cloudflare.php): one column
+ * of cards (Traffic, Cache, Images, Protection, DNS Records) under a head
+ * that names the zone; DNS Records folds.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -23,62 +23,62 @@ function cloudflare_screen_layout_source()
 	return substr($source, (int) strpos($source, 'print pg_page_shell('));
 }
 
-function test_cloudflare_screen_has_form_and_status_columns()
+function test_cloudflare_screen_is_one_column_of_cards()
 {
 	$source = cloudflare_screen_layout_source();
 
-	$form = strpos($source, '<div class="col-12 lg:col-8 2xl:col-9 order-1">');
-	$status = strpos($source, '<div class="col-12 lg:col-4 2xl:col-3 order-2">');
+	pg_assert_true(strpos($source, 'order-1') === false && strpos($source, 'order-2') === false, 'no form and status columns');
+	pg_assert_contains("'extra classes' => 'pg-measure-edit pg-measure-single'", $source, 'one centred column');
 
-	pg_assert_true($form !== false, 'the form column is there');
-	pg_assert_true($status !== false, 'the status column is there');
-	pg_assert_true($form < $status, 'form column before status column');
-	pg_assert_contains('<div class="position-sticky my-7" style="top:3.3rem;">', $source, 'the status column sticks below the top bar');
-
-	foreach (array('pg-seg pg-list-seg', "pg_cloudflare_analytics_card(\$analytics, 'requests')", '$image_vary_card', "pg_list_table_search_box('cloudflare_dns')", '$audit_rows', '$fw_rows') as $part) {
-		$at = strpos($source, $part);
-		pg_assert_true($at !== false && $at > $form && $at < $status, $part . ' sits in the form column');
+	// The five cards in their order.
+	$at = 0;
+	foreach (array('aria-labelledby="cf_traffic_title"', 'aria-labelledby="cf_cache_title"', '$image_vary_card', 'aria-labelledby="cf_protection_title"', '$dns_card') as $card) {
+		$next = strpos($source, $card, $at);
+		pg_assert_true($next !== false, $card . ' is there, after the card before it');
+		$at = (int) $next;
 	}
 
-	foreach (array('id="cf_dev"', 'id="cf_uam"', 'id="cf_https"', 'id="cf_brotli"', 'id="cf_rocket"', 'value="clear_cache"') as $part) {
-		$at = strpos($source, $part);
-		pg_assert_true($at !== false && $at > $status, $part . ' sits in the status column');
+	// What left the page.
+	foreach (array('cf_brotli', 'cf_rocket', 'toggle_brotli', 'toggle_rocket', 'Zone Logs', 'Audit Logs', 'Firewall Events', '$audit_rows', '$fw_rows', 'firewallEventsAdaptiveGroups', 'logs/audit') as $gone) {
+		pg_assert_true(strpos((string) file_get_contents(PG_FUNCTIONS_DIR . '/cloudflare.php'), $gone) === false, $gone . ' left the page');
 	}
 }
 
-function test_cloudflare_screen_analytics_fill_the_row()
+function test_cloudflare_screen_head_names_the_zone()
 {
 	$source = cloudflare_screen_layout_source();
 
-	pg_assert_true(strpos($source, '<div class="md:col-2"><div class="card text-center">') === false, 'no analytics card is a fixed sixth of the row');
-	pg_assert_contains('<div class="pg-figures mb-5" style="--pg-figures: 5;">', $source, 'the five analytics figures share one row');
-	pg_assert_true(substr_count($source, '<div class="pg-card pg-figure">') === 5, 'each analytics figure is a figure card');
-	pg_assert_contains('<span class="pg-btn-label">\' . lang(\'Clear Cache\') . \'</span>', $source, 'the Clear Cache label is in its span');
+	pg_assert_contains("'heading_description' => \$zone_line", $source, 'the head line names the zone');
+	pg_assert_contains("lang('Connection'), 'url' => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/connections.php?service=cloudflare'", $source, 'Connection leads to the Cloudflare page on Connections');
+
+	$zone = array('status' => 200, 'json' => array('success' => true, 'result' => array('name' => 'example.com', 'status' => 'active', 'plan' => array('name' => 'Free Website'))));
+	pg_assert_same('example.com · Free Website · ' . lang('Active'), pg_cloudflare_zone_line($zone, 'saved.example'), 'name, plan and state');
+	pg_assert_same('saved.example', pg_cloudflare_zone_line(array('status' => 403, 'json' => array('success' => false)), 'saved.example'), 'a failed read keeps the saved name');
+	$zone['json']['result']['status'] = 'something_new';
+	unset($zone['json']['result']['plan']);
+	pg_assert_same('example.com · something_new', pg_cloudflare_zone_line($zone, ''), 'an unknown state as it came, no plan');
 }
 
-function test_cloudflare_screen_date_fields_are_labelled_form_fields()
+function test_cloudflare_screen_traffic_card()
 {
 	$source = cloudflare_screen_layout_source();
 
-	foreach (array('cf_start_date' => 'start_date', 'cf_end_date' => 'end_date', 'cf_log_start' => 'log_start', 'cf_log_end' => 'log_end') as $id => $name) {
-		pg_assert_contains('<label for="' . $id . '" class="form-label">', $source, $name . ' has its label');
-		pg_assert_contains('<input type="date" data-pg-date id="' . $id . '" name="' . $name . '"', $source, $name . ' carries the id its label names');
-	}
-
-	pg_assert_true(substr_count($source, '<div class="form-field">' . "\n") >= 4, 'the four date fields sit in form-field boxes');
-	pg_assert_true(strpos($source, '<form method="get" class="mb-7">\'.$period_fields.\'') !== false, 'Refresh Logs keeps a custom analytics period');
-	pg_assert_contains('<input type="hidden" name="log_start" value="\'.$log_start_val.\'">', $source, 'Apply keeps the log range');
+	pg_assert_contains('<div class="pg-figures" style="--pg-figures: 5;">', $source, 'the five figures share one row');
+	pg_assert_true(substr_count($source, '<div class="pg-card pg-figure">') === 5, 'each figure is a figure card');
+	pg_assert_true(substr_count($source, 'class="pg-seg-item ') === 3, 'the period has three choices');
+	pg_assert_contains('<span class="pg-btn-label">\' . lang(\'Clear Cloudflare\\\'s cache\') . \'</span>', $source, 'the clear button names what it clears');
+	pg_assert_contains("lang('Cloudflare development mode'), lang('Cloudflare serves nothing from its cache for three hours.')", $source, 'development mode is named Cloudflare\'s, with its line');
+	pg_assert_true(strpos($source, "lang('Development Mode')") === false, 'no bare Development Mode');
 }
 
-function test_cloudflare_screen_dns_and_logs_cards_have_headings()
+function test_cloudflare_screen_dns_card_folds()
 {
-	$source = cloudflare_screen_layout_source();
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/cloudflare.php');
 
-	pg_assert_true(strpos($source, '<label class="form-label mb-0 fw-bold">') === false, 'no card title is a label without a field');
-	pg_assert_contains('<section class="card my-7" aria-labelledby="cf_dns_title">', $source, 'the DNS card is named by its heading');
-	pg_assert_contains('<section class="card my-7" aria-labelledby="cf_logs_title">', $source, 'the logs card is named by its heading');
+	pg_assert_contains("'key'  => 'cloudflare-dns',", $source, 'DNS Records is a folded row');
+	pg_assert_contains('), !$dns_folded)', $source, 'open unless the person folded it');
+	pg_assert_contains("lang('Folded: the records are not read from Cloudflare.')", $source, 'folded, its line says the records are not read');
 	pg_assert_contains('<span class="pg-btn-label">\' . lang(\'Add Record\') . \'</span>', $source, 'the Add Record label is in its span');
-	pg_assert_true(strpos($source, '<th>') === false, 'every log table heading is a column header');
 }
 
 function test_cloudflare_screen_dns_dialogs_use_labelled_form_fields()

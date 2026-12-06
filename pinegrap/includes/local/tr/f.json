@@ -1221,6 +1221,7 @@
     "Folded lines": "Katlanan satırlar",
     "Folded ribbon": "Katlanmış kurdele",
     "Folded sub-row": "Katlanmış alt satır",
+    "Folded: the records are not read from Cloudflare.": "Katlı: kayıtlar Cloudflare’den okunmaz.",
     "Folder": "Klasör",
     "Folder ({var:1}) delete is unsuccess": "Klasör ({var:1}) silinemedi",
     "Folder ({var:1}) was changed through the API by the application {var:2} (key {var:3}).": "Klasör ({var:1}), {var:2} uygulaması tarafından API üzerinden değiştirildi (anahtar {var:3}).",

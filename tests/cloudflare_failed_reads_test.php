@@ -85,29 +85,18 @@ function test_cloudflare_page_reports_failures()
 {
 	$source = cloudflare_failed_reads_source();
 
-	foreach (array('Delete record failed', 'Development Mode toggle failed', 'Under Attack Mode toggle failed', 'Always Use HTTPS toggle failed', 'Brotli toggle failed', 'Cache purge failed') as $text) {
+	foreach (array('Delete record failed', 'Cloudflare development mode could not be changed', 'Under Attack Mode toggle failed', 'Always Use HTTPS toggle failed', 'Cache purge failed') as $text) {
 		pg_assert_true((bool) preg_match("/lang\\('" . preg_quote($text, '/') . "'\\) \\. ': ' \\. h\\(pg_cloudflare_answer_reason\\(\\\$resp\\)\\)/", $source), $text . ' carries Cloudflare\'s reason');
 	}
 
-	// A setting that could not be read is drawn disabled, never as Off.
-	foreach (array('cf_dev', 'cf_uam', 'cf_https', 'cf_brotli', 'cf_rocket') as $id) {
-		pg_assert_true((bool) preg_match('/id="' . $id . '" onchange="this\.form\.submit\(\)"\'\.\$switch_focus\(\'' . $id . '\'\)\.\' \'\.\([^)]*\)\.\$switch_unread\(\'' . $id . '\'\)\.\'>/', $source), $id . ' is disabled when unread');
-		pg_assert_contains("\$switch_unread_note('" . $id . "')", $source, $id . ' says it could not be read');
+	// A setting that could not be read is drawn disabled, never as Off; the
+	// three switch rows are drawn by one $switch_row().
+	pg_assert_contains('($checked ? \' checked\' : \'\') . $switch_unread($id) . \'>', $source, 'a switch is disabled when unread');
+	pg_assert_contains('\' . $switch_unread_note($id) . \'', $source, 'a switch says it could not be read');
+	foreach (array('cf_dev', 'cf_uam', 'cf_https') as $id) {
+		pg_assert_contains("\$switch_row('" . $id . "'", $source, $id . ' is a switch row');
 	}
-	pg_assert_contains('pg_cloudflare_answer_failed($resp_fw, true)', $source, 'a GraphQL error is a failed firewall read');
-	pg_assert_contains('$firewall_error', $source, 'the firewall row shows the reason');
 	pg_assert_true(strpos($source, 'getCloudflareAnalytics(') === false, 'the analytics are read once, before the print');
-	pg_assert_contains("\$audit_error .= ': ' . h(", $source, 'the audit log reason is escaped');
-}
-
-// The Audit Logs API returns logs older than "before": the end date itself
-// is asked as the next day, so today's changes are in the default list.
-function test_cloudflare_audit_log_includes_its_end_date()
-{
-	pg_assert_same('2026-12-06', pg_cloudflare_audit_before('2026-12-05'), 'the day after');
-	pg_assert_same('2027-01-01', pg_cloudflare_audit_before('2026-12-31'), 'over a year end');
-	pg_assert_same('2026-03-30', pg_cloudflare_audit_before('2026-03-29'), 'over a clock change');
-	pg_assert_contains('&before=" . pg_cloudflare_audit_before($audit_before)', cloudflare_failed_reads_source(), 'the audit read asks the day after');
 }
 
 // Bandwidth and cached bandwidth sit side by side in MB: the same bytes read
