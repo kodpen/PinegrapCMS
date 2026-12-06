@@ -289,6 +289,7 @@ function ws_api_channel_get($params)
 
 function ws_api_channel_files_list($params)
 {
+    ws_api_direct_reads_open();
     $viewer = ws_api_viewer();
     $channel = ws_api_channel_or_404($viewer, $params['id']);
     $rows = ws_channel_file_rows((int) $channel['id']);

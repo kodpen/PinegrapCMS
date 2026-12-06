@@ -1935,8 +1935,10 @@ function ws_api_channel_or_404($viewer, $id)
 
     // The room of a mailbox kept in no channel is no channel to an
     // application either: its mail is read through the mail endpoints. A
-    // direct message is read by its two people only, never through a key.
-    if (!$channel || ws_channel_is_mailbox($channel) || ws_channel_is_direct($channel) || !ws_can_read_channel($viewer, $channel)) {
+    // direct message is read by its two people only, from their own team
+    // devices session in a route that opened the reads (api_direct.php),
+    // never through a key or a connection.
+    if (!$channel || ws_channel_is_mailbox($channel) || (ws_channel_is_direct($channel) && !ws_direct_api_reach()) || !ws_can_read_channel($viewer, $channel)) {
         api_fail_not_found(lang('Channel'));
     }
 
@@ -1952,6 +1954,7 @@ function ws_api_channel_or_404($viewer, $id)
 
 function ws_api_messages_list($params)
 {
+    ws_api_direct_reads_open();
     $viewer = ws_api_viewer();
     $channel = ws_api_channel_or_404($viewer, $params['id']);
     $limit = (int) ($params['limit'] ?? 50);
@@ -2666,6 +2669,7 @@ function ws_api_message_file_or_404($viewer, $id)
 
 function ws_api_files_get($params)
 {
+    ws_api_direct_reads_open();
     $viewer = ws_api_viewer();
     $found = ws_api_message_file_or_404($viewer, (int) $params['id']);
     $message = $found['message'];
@@ -2695,6 +2699,7 @@ function ws_api_files_get($params)
  */
 function ws_api_files_content($params)
 {
+    ws_api_direct_reads_open();
     $viewer = ws_api_viewer();
     $found = ws_api_message_file_or_404($viewer, (int) $params['id']);
     $size = @filesize($found['path']);

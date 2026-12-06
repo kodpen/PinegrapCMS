@@ -182,7 +182,7 @@ function test_workspace_direct_a_line_tells_the_other_person_as_a_mention()
 
 function test_workspace_direct_hidden_from_applications_events_agents_and_today()
 {
-	pg_assert_contains('ws_channel_is_direct($channel) ||', pg_test_function_source('ws_api_channel_or_404'), 'no channel to an application');
+	pg_assert_contains('(ws_channel_is_direct($channel) && !ws_direct_api_reach()) ||', pg_test_function_source('ws_api_channel_or_404'), 'no channel to an application; its two people\'s session in a route that opened the reads (tests/workspace_api_direct_test.php)');
 	pg_assert_contains('ws_direct_event_quiet($event, (array) $data)', pg_test_function_source('pg_announce'), 'no webhook, flow or outside target');
 	pg_assert_contains('ws_direct_event_quiet($event, (array) $payload)', pg_test_function_source('ws_event'), 'no scheduled action or waiting box');
 	pg_assert_contains("((string) (\$channel['kind'] ?? '') === 'direct')", pg_test_function_source('ws_agent_reach_rows'), 'no agent wakes or is briefed');

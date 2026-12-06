@@ -669,12 +669,13 @@ function ws_channel_is_direct($channel)
 
 /**
  * Who reads a direct message: one of its two people, of the team, while
- * direct messages are on and no application is calling (the API and MCP
- * have no direct messages). Never an inspection. Pure.
+ * direct messages are on and no application is calling (over the API only
+ * the person's own session, ws_direct_api_caller_passes()). Never an
+ * inspection. Pure.
  *
  * @param bool $team   the reader is of the team
  * @param bool $on     ws_direct_on()
- * @param bool $by_app an application's key is calling (api_current_app())
+ * @param bool $by_app an application calls (!ws_direct_api_caller_passes())
  * @param bool $in     the reader is one of its two people
  * @return bool
  */
@@ -699,6 +700,43 @@ function ws_direct_post_verdict($reads, $archived, $other_team)
 }
 
 /**
+ * Does the caller pass a direct message's gate? The panel does; over the
+ * API only the person's own team devices session (POST /auth/login), and
+ * only in a route that opened the direct-message reads
+ * (ws_direct_api_reach(), api_direct.php). An application key and an OAuth
+ * connection never pass, so no MCP tool reaches one. Pure.
+ *
+ * @param bool $app_calling an API caller is behind the request (api_current_app())
+ * @param bool $own_session it is the person's own team devices session
+ * @param bool $route_open  the route opened the direct-message reads
+ * @return bool
+ */
+function ws_direct_api_caller_passes($app_calling, $own_session, $route_open)
+{
+    return !$app_calling || ($own_session && $route_open);
+}
+
+/**
+ * Whether the current API route reads direct messages for the person's own
+ * session: set by the routes that do (ws_api_direct_reads_open()), false
+ * for every other route, so a write or an application's read keeps
+ * refusing one.
+ *
+ * @param bool|null $open the new state; null reads it
+ * @return bool
+ */
+function ws_direct_api_reach($open = null)
+{
+    static $reach = false;
+
+    if ($open !== null) {
+        $reach = (bool) $open;
+    }
+
+    return $reach;
+}
+
+/**
  * May this person read the direct message (ws_can_read_channel())?
  *
  * @param array $rights
@@ -707,7 +745,10 @@ function ws_direct_post_verdict($reads, $archived, $other_team)
  */
 function ws_direct_can_read($rights, $channel)
 {
-    $by_app = function_exists('api_current_app') && (api_current_app() !== null);
+    $app = function_exists('api_current_app') && (api_current_app() !== null);
+    $device = function_exists('api_current_device') ? api_current_device() : null;
+    $own = is_array($device) && ((int) ($device['oauth_client_id'] ?? 0) <= 0);
+    $by_app = !ws_direct_api_caller_passes($app, $own, ws_direct_api_reach());
 
     return ws_direct_read_verdict(!empty($rights['member']), ws_direct_on(), $by_app,
         (bool) ws_channel_membership((int) $channel['id'], (int) $rights['id']));
