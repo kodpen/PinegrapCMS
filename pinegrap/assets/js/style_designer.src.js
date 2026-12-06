@@ -81719,17 +81719,9 @@ const StyleDesigner = (function () {
         document.dispatchEvent(new CustomEvent('pg-design-theme-change'));
     }
 
-    // A small picture of a look on its card, in the palette of the moment:
-    // the theme picker's small page (PGThemePicker.page(), the shared
-    // bundle themes.picker), empty until that bundle has run.
-    function _sdThemeLookDemo(pv, colors) {
-        if (!window.PGThemePicker) return '';
-        return window.PGThemePicker.page(pv, { primary: colors.primary, secondary: colors.secondary }, { button: _sdT('Button') });
-    }
-
     // The theme picker's bundle and stylesheet, appended once; the Theme
-    // pane is drawn again when they have run. A failure leaves the cards
-    // without their pictures and the next drawing tries again.
+    // pane is drawn again when they have run. A failure leaves the Theme
+    // row without the pair's name and the next drawing tries again.
     var _sdThemePickerLoading = null;
     function _sdThemePickerLoad() {
         if (window.PGThemePicker) return Promise.resolve();
@@ -81755,6 +81747,7 @@ const StyleDesigner = (function () {
     // look and the palette there at once through the two hidden inputs, so
     // the next Save or Publish keeps them. "Undo" goes back to the pair worn
     // when the drawer opened; "Done" and the close button only close it.
+    // The dashed tiles open a builder in place of the lists.
     var _sdThemeDrawer = { picker: null, start: null, mode: 'light' };
 
     function _sdThemeDrawerEl() { return document.getElementById('sd-theme-drawer'); }
@@ -81829,7 +81822,7 @@ const StyleDesigner = (function () {
     }
 
     function _sdThemeDrawerMount() {
-        var host = document.getElementById('sd-theme-drawer-body');
+        var host = document.getElementById('sd-theme-drawer-lists');
         var th = _sdThemes();
         if (!host || !th || !window.PGThemePicker) return;
         var opts = {
@@ -81839,7 +81832,7 @@ const StyleDesigner = (function () {
             palette: _sdThemeValue('palette'),
             width: 'drawer',
             open: true,
-            own: false,
+            own: true,
             head: false,
             mode: _sdThemeDrawer.mode,
             texts: _sdThemeDrawerTexts()
@@ -81857,7 +81850,7 @@ const StyleDesigner = (function () {
         el.hidden = false;
         var btn = document.getElementById('sd-theme-btn');
         if (btn) btn.setAttribute('aria-expanded', 'true');
-        var body = document.getElementById('sd-theme-drawer-body');
+        var body = document.getElementById('sd-theme-drawer-lists');
         if (!window.PGThemePicker && body) body.innerHTML = '<p class="small fg-2 mb-0">' + esc(_sdT('Loading…')) + '</p>';
         _sdThemePickerLoad().then(function () {
             if (el.hidden) return;
@@ -81877,11 +81870,26 @@ const StyleDesigner = (function () {
         var hadFocus = el.contains(document.activeElement);
         el.hidden = true;
         _sdThemeDrawer.start = null;
+        // A builder left open is dropped with its try.
+        _sdThemeBuilderClose();
+        _sdThemeBuilderRender();
         var btn = document.getElementById('sd-theme-btn');
         if (btn) {
             btn.setAttribute('aria-expanded', 'false');
             if (hadFocus && !btn.hidden) btn.focus();
         }
+    }
+
+    // Settings › Theme's "Change" and the Themes tab's head row: Settings
+    // closes first, so its focus return does not take the drawer's.
+    function _sdThemeDrawerFromSettings() {
+        var modalEl = document.getElementById('styleSettingsModal');
+        if (modalEl && window.pgUI && pgUI.dialog.isOpen(modalEl)) {
+            pgUI.dialog.on(modalEl, 'hidden', _sdThemeDrawerOpen, { once: true });
+            pgUI.dialog.hide(modalEl);
+            return;
+        }
+        _sdThemeDrawerOpen();
     }
 
     function _sdThemeDrawerInit() {
@@ -81895,6 +81903,8 @@ const StyleDesigner = (function () {
         document.getElementById('sd-theme-drawer-undo').addEventListener('click', function () {
             var st = _sdThemeDrawer.start;
             if (!st) return;
+            _sdThemeBuilderClose();
+            _sdThemeBuilderRender();
             _sdThemeWear(st.look, st.palette);
             if (_sdThemeDrawer.picker) _sdThemeDrawer.picker.set(st.look, st.palette);
             _sdThemeDrawerRefresh();
@@ -81907,6 +81917,11 @@ const StyleDesigner = (function () {
                 if (_sdThemeDrawer.picker) _sdThemeDrawer.picker.mode(_sdThemeDrawer.mode);
                 _sdThemeDrawerRefresh();
             });
+        });
+        // A dashed tile: "Make your own look" or "Your own colours".
+        el.addEventListener('pg-theme-picker-new', function (e) {
+            var d = e.detail || {};
+            _sdThemeAction(d.kind === 'look' ? 'look-new' : 'pal-new');
         });
         el.addEventListener('pg-theme-picker-pick', function (e) {
             var d = e.detail || {};
@@ -81984,26 +81999,26 @@ const StyleDesigner = (function () {
         return _sdLookDrawing(l && l.preview ? l.preview : null);
     }
 
-    // The colours the cards are drawn in: the palette chosen (or tried).
+    // The worn palette's main and second colours: where "Your own colours"
+    // starts.
     function _sdThemeColors() {
         var th = _sdThemes();
         var pal = _sdThemeFind('palette', _sdThemeValue('palette'));
-        var c = pal ? { primary: pal.primary, secondary: pal.secondary } : (th && th.bootstrap ? th.bootstrap : { primary: '#0d6efd', secondary: '#6c757d' });
-        if (_sdThemeTry.palette && _sdThemeBuilderState.palette) {
-            c = { primary: _sdThemeBuilderState.palette.primary, secondary: _sdThemeBuilderState.palette.secondary };
-        }
-        // Amber-like colours carry dark text (pg_design_palette_css()).
-        var m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(c.primary || '');
-        if (m) {
-            var lum = function (v) { v = parseInt(v, 16) / 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
-            var L = 0.2126 * lum(m[1]) + 0.7152 * lum(m[2]) + 0.0722 * lum(m[3]);
-            var cw = 1.05 / (L + 0.05), ci = (L + 0.05) / (0.0116 + 0.05);
-            c.on = (cw >= 4.5 || cw >= ci) ? '#fff' : '#111827';
-        }
-        return c;
+        return pal ? { primary: pal.primary, secondary: pal.secondary } : (th && th.bootstrap ? th.bootstrap : { primary: '#0d6efd', secondary: '#6c757d' });
     }
 
-    // The builders' working state, kept while the settings are redrawn.
+    // The Theme row's dots: the worn palette's main colour, second colour
+    // and accent (a palette of one's own has the first two).
+    function _sdThemeDots() {
+        var pal = _sdThemeFind('palette', _sdThemeValue('palette'));
+        var c = _sdThemeColors();
+        return [c.primary, c.secondary, pal && pal.accent ? pal.accent : ''].filter(function (v) {
+            return /^#[0-9a-f]{3,8}$/i.test(String(v || ''));
+        }).map(function (v) { return '<i style="background:' + _thAttr(v) + '"></i>'; }).join('');
+    }
+
+    // The builders' working state: one of them open at a time, drawn in
+    // the theme drawer in place of the lists (_sdThemeBuilderRender()).
     var _sdThemeBuilderState = { look: null, palette: null };
 
     // The palettes and looks the design's template suggests
@@ -82026,14 +82041,6 @@ const StyleDesigner = (function () {
             if (entry.pairs.length && _sdThemeDrawer.picker) _sdThemeDrawerMount();
         }, function () { entry.loading = false; });
         return null;
-    }
-
-    // One group of a Theme pane section: its small heading, then its cards
-    // as one radio group. Empty when it has no cards.
-    function _sdThemeGroup(cls, label, icon, cards) {
-        if (!cards) return '';
-        return '<div class="sd-th-group">' + (icon ? '<span class="bi ' + icon + '" aria-hidden="true"></span>' : '') + esc(label) + '</div>' +
-               '<div class="' + cls + '" role="radiogroup" aria-label="' + _thAttr(label) + '">' + cards + '</div>';
     }
 
     function _sdThemeRender() {
@@ -82078,88 +82085,22 @@ const StyleDesigner = (function () {
             _sdPartCall('variables', 'render', [_sdVarsHost(document.getElementById('sd-vars-pane'))]).catch(_sdPartFailed);
             return;
         }
-        var look = _sdThemeValue('look'), pal = _sdThemeValue('palette');
-        var colors = _sdThemeColors();
-        // The look cards' pictures are drawn by the theme picker's script.
+        // The pair's name is the theme picker's (pairName()): drawn again
+        // once its bundle has run.
         if (!window.PGThemePicker) _sdThemePickerLoad().then(_sdThemeRender, function () {});
-        // The template's suggestions stand first in each section, under
-        // their own heading, and are left out of the full list below.
-        var sug = _sdThemeSuggestions();
-        var sugLooks = sug ? sug.looks.filter(function (k) { return !!_sdThemeFind('look', k); }) : [];
-        var sugPals = sug ? sug.palettes.filter(function (k) { return !!_sdThemeFind('palette', k); }) : [];
         var h = tabs;
         if (!th.ready) {
             h += '<div class="sd-th-warn"><span class="bi bi-exclamation-triangle me-1"></span>' +
                  esc(_sdT('The database has not been updated yet: you can try a look and a palette on the canvas, but the choice is saved once the 2026.4.5 update has run.')) + '</div>';
         }
 
-        // ── Look ──
-        h += '<div class="sd-th-sec">' +
-                '<div class="sd-th-head"><span class="sd-th-title">' + esc(_sdT('Look')) + '</span>' +
-                '<span class="sd-th-sub">' + esc(_sdT('Corners, shadows, lines, type and how buttons and cards behave.')) + '</span></div>';
-        var lookCard = function (key, name, desc, pv, extra) {
-            var on = (look === key) && !_sdThemeTry.look;
-            return '<button type="button" class="sd-th-look' + (on ? ' is-on' : '') + (extra || '') + '" role="radio" aria-checked="' + (on ? 'true' : 'false') + '" data-th-look="' + _thAttr(key) + '">' +
-                       _sdThemeLookDemo(pv, colors) +
-                       '<span class="sd-th-look-name">' + esc(name) + (on ? '<span class="bi bi-check-circle-fill sd-th-check" aria-hidden="true"></span>' : '') + '</span>' +
-                       (desc ? '<span class="sd-th-look-desc">' + esc(desc) + '</span>' : '') +
-                   '</button>';
-        };
-        var sugCards = '';
-        sugLooks.forEach(function (k) { var l = _sdThemeFind('look', k); sugCards += lookCard(l.key, l.name, l.description, l.preview); });
-        var lookCards = lookCard('', _sdT('Plain Bootstrap'), _sdT('Plain Bootstrap 5.3, as it comes.'), _SD_PLAIN_LOOK_PREVIEW);
-        (th.looks || []).forEach(function (l) { if (sugLooks.indexOf(l.key) < 0) lookCards += lookCard(l.key, l.name, l.description, l.preview); });
-        (th.customLooks || []).forEach(function (l) {
-            var base = _sdThemeFind('look', l.base);
-            lookCards += lookCard(l.key, l.name, _sdT('Custom look, based on {var}', base ? base.name : '—'), base ? base.preview : null, ' is-custom');
-        });
-        var buildingLook = !!_sdThemeBuilderState.look;
-        lookCards += '<button type="button" class="sd-th-look sd-th-new' + (buildingLook ? ' is-on' : '') + '" data-th-act="look-new">' +
-                 '<span class="sd-th-new-icon bi bi-sliders" aria-hidden="true"></span>' +
-                 '<span class="sd-th-look-name">' + esc(_sdT('Make your own look')) + '</span>' +
-                 '<span class="sd-th-look-desc">' + esc(_sdT('Start from a look and change what you like.')) + '</span>' +
-             '</button>';
-        if (sugCards) {
-            h += _sdThemeGroup('sd-th-looks', _sdT('Suggested for this template'), 'bi-stars', sugCards) +
-                 _sdThemeGroup('sd-th-looks', _sdT('All looks'), '', lookCards);
-        } else {
-            h += '<div class="sd-th-looks" role="radiogroup" aria-label="' + _thAttr(_sdT('Look')) + '">' + lookCards + '</div>';
-        }
-        if (buildingLook) h += _sdThemeLookBuilderHtml();
-        h += '</div>';
-
-        // ── Palette ──
-        h += '<div class="sd-th-sec">' +
-                '<div class="sd-th-head"><span class="sd-th-title">' + esc(_sdT('Colour palette')) + '</span>' +
-                '<span class="sd-th-sub">' + esc(_sdT('A main colour and a second colour, worked out into every shade, in light and dark mode.')) + '</span></div>';
-        // A palette of four colours shows its paper and accent after the
-        // two main colours; the new palettes come first in th.palettes.
-        var palChip = function (key, name, p, s, extra, paper, accent) {
-            var on = (pal === key) && !_sdThemeTry.palette;
-            var cols = [p, s].concat(paper ? [paper] : [], accent ? [accent] : []);
-            return '<button type="button" class="sd-th-pal' + (on ? ' is-on' : '') + (extra || '') + '" role="radio" aria-checked="' + (on ? 'true' : 'false') + '" data-th-pal="' + _thAttr(key) + '" title="' + _thAttr(name + ' · ' + cols.join(' / ')) + '">' +
-                       '<span class="sd-th-sw" aria-hidden="true">' + cols.map(function (c) { return '<i style="background:' + _thAttr(c) + '"></i>'; }).join('') + '</span>' +
-                       '<span class="sd-th-pal-name">' + esc(name) + '</span>' +
-                   '</button>';
-        };
-        var sugChips = '';
-        sugPals.forEach(function (k) { var p = _sdThemeFind('palette', k); sugChips += palChip(p.key, p.name, p.primary, p.secondary, '', p.paper, p.accent); });
-        var palChips = palChip('', _sdT('Bootstrap'), th.bootstrap.primary, th.bootstrap.secondary);
-        (th.palettes || []).forEach(function (p) { if (sugPals.indexOf(p.key) < 0) palChips += palChip(p.key, p.name, p.primary, p.secondary, '', p.paper, p.accent); });
-        (th.customPalettes || []).forEach(function (p) { palChips += palChip(p.key, p.name, p.primary, p.secondary, ' is-custom'); });
-        var buildingPal = !!_sdThemeBuilderState.palette;
-        palChips += '<button type="button" class="sd-th-pal sd-th-new' + (buildingPal ? ' is-on' : '') + '" data-th-act="pal-new">' +
-                 '<span class="sd-th-sw sd-th-sw-new bi bi-plus-lg" aria-hidden="true"></span>' +
-                 '<span class="sd-th-pal-name">' + esc(_sdT('Your colours')) + '</span>' +
-             '</button>';
-        if (sugChips) {
-            h += _sdThemeGroup('sd-th-pals', _sdT('Suggested for this template'), 'bi-stars', sugChips) +
-                 _sdThemeGroup('sd-th-pals', _sdT('All palettes'), '', palChips);
-        } else {
-            h += '<div class="sd-th-pals" role="radiogroup" aria-label="' + _thAttr(_sdT('Colour palette')) + '">' + palChips + '</div>';
-        }
-        if (buildingPal) h += _sdThemePaletteBuilderHtml();
-        h += '</div>';
+        // ── Theme: one value row; "Change" opens the theme drawer ──
+        h += '<div class="sd-th-sec"><div class="sd-th-row">' +
+                '<span class="sd-th-dots" aria-hidden="true">' + _sdThemeDots() + '</span>' +
+                '<span class="sd-th-row-text"><span class="sd-th-title">' + esc(_sdT('Theme')) + '</span>' +
+                    '<span class="sd-th-sub">' + esc(_sdThemeDrawerName(_sdThemeValue('look'), _sdThemeValue('palette'))) + '</span></span>' +
+                '<button type="button" class="pg-button pg-button-sm pg-button-quiet ms-auto" data-th-act="drawer" aria-controls="sd-theme-drawer">' + esc(_sdT('Change')) + '</button>' +
+             '</div></div>';
 
         // ── Colour mode ──
         var mode = _sdColorMode();
@@ -82224,8 +82165,8 @@ const StyleDesigner = (function () {
                         '<input type="text" class="form-control form-control-sm" maxlength="60" data-th-lb="name" value="' + _thAttr(st.name) + '" placeholder="' + _thAttr(_sdT('For example: Our look')) + '"></label>' +
                     '<div class="sd-th-actions">' +
                         '<span class="sd-th-status" data-th-lb="status">' + esc(_sdT('The canvas shows the look as you change it.')) + '</span>' +
-                        '<button type="button" class="btn btn-sm btn-outline-light" data-th-act="look-cancel">' + esc(_sdT('Cancel')) + '</button>' +
-                        '<button type="button" class="btn btn-sm btn-solid theme-primary" data-th-act="look-save"><span class="bi bi-save me-1"></span>' + esc(_sdT('Save the look')) + '</button>' +
+                        '<button type="button" class="pg-button pg-button-sm pg-button-ghost" data-th-act="look-cancel">' + esc(_sdT('Cancel')) + '</button>' +
+                        '<button type="button" class="pg-button pg-button-sm pg-button-fill" data-th-act="look-save"><span class="bi bi-save me-1"></span>' + esc(_sdT('Save the look')) + '</button>' +
                     '</div>' +
                 '</div>';
         return h;
@@ -82241,15 +82182,15 @@ const StyleDesigner = (function () {
                        '</span></label>';
         };
         return '<div class="sd-th-builder">' +
-                   '<div class="sd-th-builder-title"><span class="bi bi-palette me-1"></span>' + esc(_sdT('Your colours')) + '</div>' +
+                   '<div class="sd-th-builder-title"><span class="bi bi-palette me-1"></span>' + esc(_sdT('Your own colours')) + '</div>' +
                    '<div class="sd-th-grid">' + sw('primary', _sdT('Main colour')) + sw('secondary', _sdT('Second colour')) + '</div>' +
                    '<p class="sd-th-hint">' + esc(_sdT('Buttons, links and highlights take the main colour; secondary buttons and badges the second. Text on them turns dark by itself where white would not read.')) + '</p>' +
                    '<label class="sd-th-field sd-th-field-wide"><span>' + esc(_sdT('Name')) + '</span>' +
                        '<input type="text" class="form-control form-control-sm" maxlength="60" data-th-pb="name" value="' + _thAttr(st.name) + '" placeholder="' + _thAttr(_sdT('For example: Brand colours')) + '"></label>' +
                    '<div class="sd-th-actions">' +
                        '<span class="sd-th-status" data-th-pb="status"></span>' +
-                       '<button type="button" class="btn btn-sm btn-outline-light" data-th-act="pal-cancel">' + esc(_sdT('Cancel')) + '</button>' +
-                       '<button type="button" class="btn btn-sm btn-solid theme-primary" data-th-act="pal-save"><span class="bi bi-save me-1"></span>' + esc(_sdT('Save the palette')) + '</button>' +
+                       '<button type="button" class="pg-button pg-button-sm pg-button-ghost" data-th-act="pal-cancel">' + esc(_sdT('Cancel')) + '</button>' +
+                       '<button type="button" class="pg-button pg-button-sm pg-button-fill" data-th-act="pal-save"><span class="bi bi-save me-1"></span>' + esc(_sdT('Save the palette')) + '</button>' +
                    '</div>' +
                '</div>';
     }
@@ -82273,21 +82214,8 @@ const StyleDesigner = (function () {
                 }
                 _sdThemeTry[kind] = res.css || '';
                 _sdThemeApply();
-                if (kind === 'palette') _sdThemeRefreshDemos();
             }).catch(function () {});
         }, kind === 'look' ? 300 : 200);
-    }
-
-    // The look cards follow the colours being tried without a full redraw
-    // (a redraw would take the focus out of the colour field).
-    function _sdThemeRefreshDemos() {
-        var c = _sdThemeColors();
-        document.querySelectorAll('#sd-theme-picker .pgtp-page').forEach(function (d) {
-            d.style.setProperty('--pgtp-pg-p', c.primary);
-            d.style.setProperty('--pgtp-pg-s', c.secondary);
-            d.style.setProperty('--pgtp-pg-a', c.secondary);
-            d.style.setProperty('--pgtp-pg-on', c.on || '#fff');
-        });
     }
 
     function _sdThemeBindTabs(host) {
@@ -82426,18 +82354,6 @@ const StyleDesigner = (function () {
         host.querySelectorAll('[data-th-mode]').forEach(function (b) {
             b.addEventListener('click', function () { _sdColorModeChoose(b.getAttribute('data-th-mode')); });
         });
-        host.querySelectorAll('[data-th-look]').forEach(function (b) {
-            b.addEventListener('click', function () {
-                _sdThemeBuilderState.look = null;
-                _sdThemeChoose('look', b.getAttribute('data-th-look'));
-            });
-        });
-        host.querySelectorAll('[data-th-pal]').forEach(function (b) {
-            b.addEventListener('click', function () {
-                _sdThemeBuilderState.palette = null;
-                _sdThemeChoose('palette', b.getAttribute('data-th-pal'));
-            });
-        });
         host.querySelectorAll('[data-th-act]').forEach(function (b) {
             b.addEventListener('click', function () { _sdThemeAction(b.getAttribute('data-th-act'), b); });
         });
@@ -82477,20 +82393,56 @@ const StyleDesigner = (function () {
         if (pbName) pbName.addEventListener('input', function () { _sdThemeBuilderState.palette.name = pbName.value; });
     }
 
+    // Closes an open builder: its try leaves the canvas, which wears the
+    // chosen look and palette again.
+    function _sdThemeBuilderClose() {
+        var tried = !!(_sdThemeTry.look || _sdThemeTry.palette);
+        _sdThemeBuilderState.look = null;
+        _sdThemeBuilderState.palette = null;
+        _sdThemeTry.look = '';
+        _sdThemeTry.palette = '';
+        if (tried) _sdThemeApply();
+    }
+
+    // "Make your own look" and "Your own colours" open their builder in the
+    // theme drawer in place of the lists, under a back arrow to them.
+    function _sdThemeBuilderRender() {
+        var box = document.getElementById('sd-theme-drawer-builder');
+        var lists = document.getElementById('sd-theme-drawer-lists');
+        if (!box || !lists) return;
+        var kind = _sdThemeBuilderState.look ? 'look' : (_sdThemeBuilderState.palette ? 'palette' : '');
+        var was = !box.hidden;
+        box.hidden = !kind;
+        lists.hidden = !!kind;
+        if (!kind) {
+            box.innerHTML = '';
+            // The picker learns a look or palette saved meanwhile.
+            if (was && _sdThemeDrawer.picker) _sdThemeDrawerMount();
+            return;
+        }
+        box.innerHTML = '<button type="button" class="pg-button pg-button-sm pg-button-quiet mb-3" data-th-act="' + (kind === 'look' ? 'look-cancel' : 'pal-cancel') + '">' +
+                '<span class="bi bi-arrow-left me-1" aria-hidden="true"></span>' + esc(_sdT('Back to the themes')) + '</button>' +
+            (kind === 'look' ? _sdThemeLookBuilderHtml() : _sdThemePaletteBuilderHtml());
+        _sdThemeBind(box);
+        var first = box.querySelector('select, input');
+        if (first) first.focus();
+    }
+
     function _sdThemeAction(act, btn) {
         var th = _sdThemes();
-        if (act === 'look-new') {
+        if (act === 'drawer') {
+            _sdThemeDrawerFromSettings();
+        } else if (act === 'look-new') {
             var cur = _sdThemeFind('look', _sdThemeValue('look'));
             var base = (cur && cur.base) ? cur.base : ((cur && !/^file-/.test(cur.key)) ? cur.key : (th.defaultLook || 'modern-soft'));
             var controls = (cur && cur.controls && typeof cur.controls === 'object') ? JSON.parse(JSON.stringify(cur.controls)) : {};
+            _sdThemeBuilderClose();
             _sdThemeBuilderState.look = { base: base, controls: controls, name: '' };
-            _sdThemeRender();
+            _sdThemeBuilderRender();
             _sdThemeTryBuilder('look');
-        } else if (act === 'look-cancel') {
-            _sdThemeBuilderState.look = null;
-            _sdThemeTry.look = '';
-            _sdThemeApply();
-            _sdThemeRender();
+        } else if (act === 'look-cancel' || act === 'pal-cancel') {
+            _sdThemeBuilderClose();
+            _sdThemeBuilderRender();
         } else if (act === 'look-save') {
             var st = _sdThemeBuilderState.look;
             if (!st.name || !st.name.trim()) {
@@ -82510,18 +82462,15 @@ const StyleDesigner = (function () {
                 th.customLooks.push({ key: res.key, name: res.name, url: res.url, base: res.base, controls: res.controls || {} });
                 _sdThemeBuilderState.look = null;
                 _sdThemeChoose('look', res.key);
+                _sdThemeBuilderRender();
                 sdToast('<strong>' + esc(res.name) + '</strong> ' + esc(_sdT('was saved to the file manager and chosen for this design. Publish to show it on the site.')), 'success', 7000);
             }).catch(function () { btn.disabled = false; sdToast(_sdT('Network error.'), 'error'); });
         } else if (act === 'pal-new') {
             var c = _sdThemeColors();
+            _sdThemeBuilderClose();
             _sdThemeBuilderState.palette = { primary: (c.primary || '#0d6efd').toLowerCase(), secondary: (c.secondary || '#6c757d').toLowerCase(), name: '' };
-            _sdThemeRender();
+            _sdThemeBuilderRender();
             _sdThemeTryBuilder('palette');
-        } else if (act === 'pal-cancel') {
-            _sdThemeBuilderState.palette = null;
-            _sdThemeTry.palette = '';
-            _sdThemeApply();
-            _sdThemeRender();
         } else if (act === 'pal-save') {
             var ps = _sdThemeBuilderState.palette;
             if (!ps.name || !ps.name.trim()) {
@@ -82541,6 +82490,7 @@ const StyleDesigner = (function () {
                 th.customPalettes.push({ key: res.key, name: res.name, url: res.url, primary: res.primary, secondary: res.secondary });
                 _sdThemeBuilderState.palette = null;
                 _sdThemeChoose('palette', res.key);
+                _sdThemeBuilderRender();
                 sdToast('<strong>' + esc(res.name) + '</strong> ' + esc(_sdT('was saved to the file manager and chosen for this design. Publish to show it on the site.')), 'success', 7000);
             }).catch(function () { btn.disabled = false; sdToast(_sdT('Network error.'), 'error'); });
         }
@@ -104701,7 +104651,6 @@ const StyleDesigner = (function () {
             _sdLocale: _sdLocale,
             _sdLookDrawingOf: _sdLookDrawingOf,
             _sdNodeSetBinding: _sdNodeSetBinding,
-            _sdOpenThemeSettings: _sdOpenThemeSettings,
             _sdPageBodyAttrs: _sdPageBodyAttrs,
             _sdPageEdit: _sdPageEdit,
             _sdPageFrameRows: _sdPageFrameRows,
@@ -104747,6 +104696,7 @@ const StyleDesigner = (function () {
             _sdSmartActiveHost: _sdSmartActiveHost,
             _sdT: _sdT,
             _sdTfOrigins: _sdTfOrigins,
+            _sdThemeDrawerFromSettings: _sdThemeDrawerFromSettings,
             _sdThemeFind: _sdThemeFind,
             _sdThemeValue: _sdThemeValue,
             _sdThemes: _sdThemes,

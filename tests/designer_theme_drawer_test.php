@@ -5,7 +5,9 @@
  * The Page Design Studio's theme drawer: the top bar's "Theme" button
  * before Preview, the drawer's head, body and foot
  * (pg_designer_theme_drawer()), its stylesheet in the editor's bundle and
- * the editor's glue that mounts the theme picker and wears each pick.
+ * the editor's glue that mounts the theme picker and wears each pick;
+ * Settings › Theme's "Theme" row that opens it, the two builders opened
+ * inside it and the old look and palette cards gone.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -29,6 +31,8 @@ function test_designer_theme_drawer_markup()
 	pg_assert_contains('data-sd-theme-mode="dark"', $html);
 	pg_assert_contains('class="btn-close" id="sd-theme-drawer-close"', $html);
 	pg_assert_contains('id="sd-theme-drawer-body"', $html);
+	// The lists, and the builder drawn in their place.
+	pg_assert_contains('<div id="sd-theme-drawer-lists"></div><div class="sd-theme-drawer-builder" id="sd-theme-drawer-builder" hidden></div>', $html);
 	pg_assert_contains('<button type="button" class="pg-button pg-button-ghost" id="sd-theme-drawer-undo" disabled>' . h(lang('Undo')) . '</button>', $html);
 	pg_assert_contains('<button type="button" class="pg-button pg-button-fill" id="sd-theme-drawer-done">' . h(lang('Done')) . '</button>', $html);
 	pg_assert_true(strpos($html, 'pg-button-ghost') < strpos($html, 'pg-button-fill'), 'Undo stands before Done');
@@ -56,6 +60,8 @@ function test_designer_theme_drawer_stylesheet_and_glue()
 	pg_assert_contains("width: 'drawer'", $mount);
 	pg_assert_contains('open: true', $mount);
 	pg_assert_contains('head: false', $mount);
+	pg_assert_contains('own: true', $mount);
+	pg_assert_contains("document.getElementById('sd-theme-drawer-lists')", $mount);
 	pg_assert_contains('templatePairs: _sdThemeDrawerPairs()', $mount);
 	// The button is hidden for a design built without a framework.
 	$sync = substr($js, (int) strpos($js, 'function _sdThemeDrawerSync('), 400);
@@ -63,4 +69,63 @@ function test_designer_theme_drawer_stylesheet_and_glue()
 	// A pick wears both keys on the canvas at once.
 	pg_assert_contains("_sdThemeWear(String(d.look || ''), String(d.palette || ''));", $js);
 	pg_assert_contains('_sdThemeDrawerInit();', $js);
+}
+
+function pg_theme_drawer_js_fn($js, $name, $len)
+{
+	$at = strpos($js, 'function ' . $name . '(');
+	pg_assert_true($at !== false, $name . '() exists');
+	return substr($js, (int) $at, $len);
+}
+
+function test_designer_theme_settings_row_opens_the_drawer()
+{
+	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$render = pg_theme_drawer_js_fn($js, '_sdThemeRender', 9000);
+	// The Theme row: the dots, "Theme", the pair's name and "Change".
+	pg_assert_contains('<span class="sd-th-dots" aria-hidden="true">\' + _sdThemeDots() + \'</span>', $render);
+	pg_assert_contains("esc(_sdThemeDrawerName(_sdThemeValue('look'), _sdThemeValue('palette')))", $render);
+	pg_assert_contains('class="pg-button pg-button-sm pg-button-quiet ms-auto" data-th-act="drawer"', $render);
+	// Colour mode and Page transition stay; the cards are gone.
+	pg_assert_contains("_sdT('Colour mode')", $render);
+	pg_assert_contains('data-sd-pagetrans', $render);
+	pg_assert_true(strpos($render, 'sd-th-look') === false, 'no look card in the Theme pane');
+	pg_assert_true(strpos($render, 'sd-th-pal') === false, 'no palette card in the Theme pane');
+	pg_assert_true(strpos($js, 'function _sdThemeLookDemo(') === false, 'the look card drawing is removed');
+	pg_assert_true(strpos($js, 'function _sdThemeGroup(') === false, 'the card groups are removed');
+	pg_assert_true(strpos($js, 'data-th-look') === false && strpos($js, 'data-th-pal=') === false, 'no card binding is left');
+
+	// "Change" closes Settings first, then opens the drawer.
+	$from = pg_theme_drawer_js_fn($js, '_sdThemeDrawerFromSettings', 600);
+	pg_assert_contains("pgUI.dialog.on(modalEl, 'hidden', _sdThemeDrawerOpen, { once: true });", $from);
+	pg_assert_contains('pgUI.dialog.hide(modalEl);', $from);
+	pg_assert_contains("if (act === 'drawer') {\n            _sdThemeDrawerFromSettings();", $js);
+
+	// The Themes tab's head row opens the drawer too.
+	$part = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer_theme.js');
+	pg_assert_contains('var _sdThemeDrawerFromSettings = K._sdThemeDrawerFromSettings;', $part);
+	pg_assert_contains("lookBtn.addEventListener('click', _sdThemeDrawerFromSettings);", $part);
+	pg_assert_contains('_sdThemeDrawerFromSettings: _sdThemeDrawerFromSettings,', $js);
+}
+
+function test_designer_theme_drawer_opens_the_builders()
+{
+	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	// A dashed tile opens its builder.
+	pg_assert_contains("el.addEventListener('pg-theme-picker-new', function (e) {", $js);
+	pg_assert_contains("_sdThemeAction(d.kind === 'look' ? 'look-new' : 'pal-new');", $js);
+	// In place of the lists, under a back arrow that cancels it.
+	$builder = pg_theme_drawer_js_fn($js, '_sdThemeBuilderRender', 1600);
+	pg_assert_contains('lists.hidden = !!kind;', $builder);
+	pg_assert_contains('bi-arrow-left', $builder);
+	pg_assert_contains("_sdT('Back to the themes')", $builder);
+	pg_assert_contains("(kind === 'look' ? 'look-cancel' : 'pal-cancel')", $builder);
+	pg_assert_contains('_sdThemeLookBuilderHtml()', $builder);
+	pg_assert_contains('_sdThemePaletteBuilderHtml()', $builder);
+	// Closing the drawer drops a builder and its try.
+	$close = pg_theme_drawer_js_fn($js, '_sdThemeDrawerClose', 700);
+	pg_assert_contains('_sdThemeBuilderClose();', $close);
+	$drop = pg_theme_drawer_js_fn($js, '_sdThemeBuilderClose', 500);
+	pg_assert_contains("_sdThemeTry.look = '';", $drop);
+	pg_assert_contains("_sdThemeTry.palette = '';", $drop);
 }

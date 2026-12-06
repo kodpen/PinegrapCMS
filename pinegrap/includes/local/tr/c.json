@@ -1208,6 +1208,7 @@
     "Change the start": "Başlangıcı değiştir",
     "Change the start from {var:1} to {var:2}? Its settings go; its place and arrows stay.": "Başlangıç {var:1} yerine {var:2} olsun mu? Ayarları gider; yeri ve okları kalır.",
     "Change the text as you need; it is kept with the request.": "Metni gerektiği gibi değiştirin; başvuruyla birlikte saklanır.",
+    "Change the theme": "Temayı değiştir",
     "Change the till": "Hesabı değiştir",
     "Change the time": "Zamanı değiştir",
     "Change the type of {var:1}? Every cell is converted; if one does not fit, nothing changes and those cells are listed.": "{var:1} sütununun türü değiştirilsin mi? Her hücre dönüştürülür; biri uymazsa hiçbir şey değişmez ve o hücreler listelenir.",

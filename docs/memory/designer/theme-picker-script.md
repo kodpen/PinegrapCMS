@@ -27,7 +27,7 @@ module: design_themes
 ## What is a card's small page?
 - `PGThemePicker.page(preview, colors, opts)`: a menu line, "Aa" in the look's type, two text lines, a filled and an outlined button in the look's button corner, a card in the look's corner, line and shadow with an accent square. `opts.aa` is a look card's large grey "Aa"; `opts.button` a label.
 - Sizes are `cqi` of the page (the outer span is the size container), so it keeps its proportions at any card width. Dark cards take the palette's `dark` colours (`designer/theme-picker-catalogue.md`).
-- The editor's look cards in Settings › Theme draw it: `_sdThemeLookDemo()` calls `PGThemePicker.page()`; `_sdThemePickerLoad()` appends `sdDesign.themes.picker` (the stylesheet and script addresses) on the pane's first drawing and draws it again.
+- The editor loads it with `_sdThemePickerLoad()`, which appends `sdDesign.themes.picker` (the stylesheet and script addresses): on the drawer's first opening, and on the Theme pane's first drawing for the pair's name in its "Theme" row ([[theme-picker-settings-row]]).
 
 ## How does it take the host's colours?
 - The host sets `--pgtp-surface`, `--pgtp-line`, `--pgtp-text`, `--pgtp-accent` on the picker's box or above it; each falls back to the panel token of its role (`--pg-surface-inset`, `--pg-border-color-translucent`, `--pg-fg-body`, `--pg-accent`), so the panel sets none.

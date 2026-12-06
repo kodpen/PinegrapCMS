@@ -29,7 +29,7 @@ StyleDesigner.definePart('theme', function (K) {
     var _sdThemeFind = K._sdThemeFind;
     var _sdThemeValue = K._sdThemeValue;
     var _sdLookDrawingOf = K._sdLookDrawingOf;
-    var _sdOpenThemeSettings = K._sdOpenThemeSettings;
+    var _sdThemeDrawerFromSettings = K._sdThemeDrawerFromSettings;
 
     // The assets panel's host, handed to every call: the user-styles
     // content, the rule-block helpers of the core and the mode shown.
@@ -354,8 +354,9 @@ StyleDesigner.definePart('theme', function (K) {
             var head = document.getElementById('sd-theme-head');
             if (!head) return;
             var th = H.activeTheme();
-            // The design's look and palette (Settings > Theme) come
-            // first: they are what the variables below are laid over.
+            // The design's look and palette come first: they are what the
+            // variables below are laid over. Its button opens the theme
+            // drawer.
             var _lk = _sdThemeFind('look', _sdThemeValue('look'));
             var _pl = _sdThemeFind('palette', _sdThemeValue('palette'));
             var lookRow = (_sdUsesBootstrap() && _sdThemes())
@@ -363,7 +364,7 @@ StyleDesigner.definePart('theme', function (K) {
                       '<span class="sd-theme-head-look">' + _sdLookDrawingOf(_sdThemeValue('look')) + '</span>' +
                       '<span class="sd-theme-head-txt"><strong>' + esc(_lk ? _lk.name : _sdT('Plain Bootstrap')) + '</strong> · ' + esc(_pl ? _pl.name : _sdT('Bootstrap')) +
                           '<br><span class="sd-theme-head-hint">' + esc(_sdT('Look and colour palette of the design')) + '</span></span>' +
-                      '<button type="button" class="sd-theme-head-btn" data-act="look" title="' + esc(_sdT('Change the look and the palette')) + '"><span class="bi bi-sliders"></span></button>' +
+                      '<button type="button" class="sd-theme-head-btn" data-act="look" title="' + esc(_sdT('Change the theme')) + '" aria-label="' + esc(_sdT('Change the theme')) + '" aria-controls="sd-theme-drawer"><span class="bi bi-palette2" aria-hidden="true"></span></button>' +
                   '</div>'
                 : '';
             // Without Bootstrap there are no variables below to speak of or
@@ -388,7 +389,7 @@ StyleDesigner.definePart('theme', function (K) {
             var _saveBtn = head.querySelector('[data-act="save"]');
             if (_saveBtn) _saveBtn.addEventListener('click', _sdSaveAsTheme);
             var lookBtn = head.querySelector('[data-act="look"]');
-            if (lookBtn) lookBtn.addEventListener('click', _sdOpenThemeSettings);
+            if (lookBtn) lookBtn.addEventListener('click', _sdThemeDrawerFromSettings);
         }
         // The part runs once, so the listener is bound once.
         document.addEventListener('pg-design-theme-change', function () { if (H) _renderThemeHead(); });

@@ -8576,44 +8576,24 @@ body.sd-view-mode .sd-pane-locked > *:not(.sd-page-locked-note) { pointer-events
     .sd-tpl-prep-steps li.is-active .sd-tpl-prep-mark { animation-duration: 3s; }
 }
 
-/* ── Settings > Design > Theme: looks and colour palettes ───────────────── */
+/* ── Settings > Design > Theme: the Theme row, colour mode, builders ────── */
 .sd-th-warn { font-size: 12px; color: #f0c674; background: rgba(240, 198, 116, .08); border: 1px solid rgba(240, 198, 116, .3); border-radius: 6px; padding: 8px 10px; margin-bottom: 12px; }
 .sd-th-sec { margin-bottom: 18px; }
 .sd-th-head { display: flex; flex-direction: column; gap: 2px; margin-bottom: 10px; }
 .sd-th-title { font-size: 13px; font-weight: 600; color: #e6edf3; }
 .sd-th-sub { font-size: 12px; color: #8b949e; }
-.sd-th-looks { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
-.sd-th-look { position: relative; display: flex; flex-direction: column; align-items: stretch; gap: 4px; text-align: left; padding: 8px; background: #161b22; border: 1px solid #30363d; border-radius: 8px; color: #c9d1d9; cursor: pointer; transition: border-color .15s, box-shadow .15s, transform .15s; }
-.sd-th-look:hover { border-color: #58a6ff; }
-.sd-th-look:focus-visible { outline: 2px solid #58a6ff; outline-offset: 2px; }
-.sd-th-look.is-on { border-color: #58a6ff; box-shadow: 0 0 0 1px #58a6ff inset; }
-.sd-th-look.is-custom .sd-th-look-name::before { content: "\F4CA"; font-family: "bootstrap-icons"; margin-right: 4px; color: #d2a8ff; font-weight: 400; }
-.sd-th-look-name { display: flex; align-items: center; gap: 4px; font-size: 12.5px; font-weight: 600; color: #e6edf3; }
-.sd-th-look-desc { font-size: 11px; line-height: 1.35; color: #8b949e; }
-.sd-th-check { margin-left: auto; color: #58a6ff; }
-.sd-th-new { align-items: center; justify-content: center; text-align: center; border-style: dashed; min-height: 120px; }
-.sd-th-new-icon { font-size: 22px; color: #58a6ff; }
-/* A section's groups: the template's suggestions first, then all. */
-.sd-th-group { display: flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 600; color: #8b949e; margin: 0 0 6px; }
-.sd-th-group .bi { color: #d2a8ff; }
-:is(.sd-th-looks, .sd-th-pals) + .sd-th-group { margin-top: 12px; }
+/* The Theme row: the worn palette's dots, "Theme" over the pair's name and
+   the quiet "Change" that opens the theme drawer. */
+.sd-th-row { display: flex; align-items: center; gap: 10px; padding: 10px 12px; background: #161b22; border: 1px solid #30363d; border-radius: 8px; }
+.sd-th-row-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.sd-th-row-text .sd-th-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sd-th-dots { display: inline-flex; flex-shrink: 0; }
+.sd-th-dots i { width: 18px; height: 18px; border-radius: 50%; box-shadow: 0 0 0 2px #161b22; }
+.sd-th-dots i + i { margin-left: -5px; }
 
-/* The little page each look card draws, in the palette of the moment: the
-   theme picker's small page (assets/css/pg_theme_picker.src.css). */
-.sd-th-look .pgtp-page { margin-bottom: 4px; border-radius: 6px; }
-
-.sd-th-pals { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 8px; }
-.sd-th-pal { display: flex; align-items: center; gap: 8px; padding: 6px 8px; background: #161b22; border: 1px solid #30363d; border-radius: 8px; color: #c9d1d9; cursor: pointer; text-align: left; transition: border-color .15s; }
-.sd-th-pal:hover { border-color: #58a6ff; }
-.sd-th-pal:focus-visible { outline: 2px solid #58a6ff; outline-offset: 2px; }
-.sd-th-pal.is-on { border-color: #58a6ff; box-shadow: 0 0 0 1px #58a6ff inset; }
-.sd-th-pal.is-custom .sd-th-pal-name { font-style: italic; }
-.sd-th-pal-name { font-size: 12px; line-height: 1.2; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.sd-th-sw { flex-shrink: 0; display: inline-flex; width: 30px; height: 30px; border-radius: 50%; overflow: hidden; box-shadow: 0 0 0 1px rgba(255, 255, 255, .15); transform: rotate(-45deg); }
-.sd-th-sw i { flex: 1; }
-.sd-th-sw-new { transform: none; align-items: center; justify-content: center; background: #0d1117; color: #58a6ff; box-shadow: 0 0 0 1px #30363d inset; font-size: 14px; }
-.sd-th-pal.sd-th-new { min-height: 0; justify-content: flex-start; }
-
+/* The builders, opened in the theme drawer in place of its lists. */
+.sd-theme-drawer-builder .sd-th-builder { margin-top: 0; }
+.sd-theme-drawer-builder .sd-th-grid { grid-template-columns: 1fr; }
 .sd-th-builder { margin-top: 10px; padding: 12px; background: #0d1117; border: 1px solid #30363d; border-radius: 8px; }
 .sd-th-builder-title { font-size: 12.5px; font-weight: 600; color: #e6edf3; margin-bottom: 10px; }
 .sd-th-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px 12px; margin-bottom: 8px; }

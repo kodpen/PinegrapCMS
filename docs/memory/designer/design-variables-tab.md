@@ -5,7 +5,7 @@ module: design_themes
 ---
 
 ## Where is the tab?
-- Settings, Theme has two tabs at the top of `#sd-theme-picker`: "Look and colours" (the cards, as before) and "Variables". No bar button; the part `variables` (`assets/js/style_designer_variables.js`) draws it, loaded on first show.
+- Settings, Theme has two tabs at the top of `#sd-theme-picker`: "Look and colours" (the "Theme" row that opens the theme drawer, colour mode, page transition; `theme-picker-settings-row.md`) and "Variables". No bar button; the part `variables` (`assets/js/style_designer_variables.js`) draws it, loaded on first show.
 - A fold per group (Colour, Typography, Spacing, Shape, then "Your own" with "Add a colour" / "Add a size", at most 24), one open at a time; its head as drawn: icon tile, name, a line from its values, chevron (#11835). "Typography", as `lang('Type')` is "Türü". A row: sample, the Light and Dark pickers under their column heads or the value field, then the contrast rows and "Back to the look and palette".
 - "More" closes on a click outside and on Escape (`_sdVarsMoreWatch()`, two listeners only while open).
 - Each row ends with "Used in n places" (DV3, `design-variables-options.md`); the start questions are DV4 (`design-variables-questions.md`), Export and Import DV5 (`design-variables-files.md`).
