@@ -205,7 +205,8 @@ function pg_menu_list_cells(array $menu, array $quick_edit, $send_to = '')
 /**
  * The quick edit answer from a menu read again: the edited cell and every
  * other cell of the row (the positions follow the effect, Last Modified
- * follows every change), each with the value its field opens with.
+ * follows every change), each with the value its field opens with and
+ * the value it sorts by.
  *
  * @param array  $cells pg_menu_list_cells()
  * @param string $field the edited cell's column
@@ -218,6 +219,12 @@ function pg_menu_quick_saved(array $cells, $field)
 
         if (isset($cell['attributes']['data-pg-edit-value'])) {
             $out['value'] = (string) $cell['attributes']['data-pg-edit-value'];
+        }
+
+        // The list sorts in the browser: a time drawn as text sorts by the
+        // value it carries, so the answer gives the new one with it.
+        if (isset($cell['attributes']['data-pg-sort-value'])) {
+            $out['sort'] = (string) $cell['attributes']['data-pg-sort-value'];
         }
 
         return $out;

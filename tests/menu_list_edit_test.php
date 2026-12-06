@@ -148,3 +148,16 @@ function test_menu_quick_saved_draws_the_whole_row()
 	pg_assert_true(isset($answer['cells']['last_modified']));
 	pg_assert_false(isset($answer['cells']['effect']));
 }
+
+// The list is sorted in the browser, Last Modified first by default: the
+// answer carries the times' sort values, or an edited row keeps sorting by
+// the time it had before the change.
+function test_menu_quick_saved_carries_the_sort_values()
+{
+	$row = pg_test_menu_quick_row(array('last_modified_timestamp' => '1800000000'));
+	$answer = pg_menu_quick_saved(pg_menu_list_cells($row, pg_menu_quick_edit_columns()), 'name');
+
+	pg_assert_same('1800000000', $answer['cells']['last_modified']['sort'] ?? null);
+	pg_assert_same('1700000000', $answer['cells']['created']['sort'] ?? null);
+	pg_assert_false(isset($answer['sort']), 'the name sorts by what it shows');
+}
