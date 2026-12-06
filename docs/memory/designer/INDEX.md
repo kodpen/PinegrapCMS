@@ -212,7 +212,8 @@
 - design-template-bookshop-events.md: Bookshop template (1.3.0) events as records of a collection form, the Café way: New Event page, sample events dated from today, home and events lists from today on, no fixed dates [decision: here]
 - design-template-bookshop-theme.md: Bookshop template 1.4.1 theme pass: corners left to the look, the fourth category tile, sample portraits and the new-account note made to follow the palette; what keeps a fixed colour
 - design-template-bookshop.md: Bookshop template 1.4.1 (1.4.0, TR10: gift card products in a Gift Cards group linked from the band, shop and footer; the home page's Google reviews; its features); 1.4.1 theme pass
-- design-template-boutique.md: Boutique template 1.3.1: gift cards in the shop (Gift Cards group, gift guide tab, footer link, 1.3.0), the home page's Google reviews, its features, the theme pass and its block family (1.3.1)
+- design-template-boutique-pages.md: Boutique 1.4.0 (boutique-2): the home opens on the Edit Hero, the gift guide places the ring size guide and gift wrapping, motion on home, shop, product, lookbook and gift guide; theme check
+- design-template-boutique.md: Boutique template: gift cards in the shop and Google reviews (1.3.0), the theme pass and its block family (1.3.1); 1.4.0 put its pages on the family
 - design-template-brewery-calendar.md: Craft Brewery template 2.1.0 (TR23): the calendar page of tastings and events with its event page, the home page's Google reviews, its features; what a site made from it still has to add
 - design-template-brewery-pages.md: Craft Brewery template 2.0.0: home, taproom and beer page on the Brewery blocks, motion on about: the builders, each page's composition, what could not be done, the test
 - design-template-brewery.md: Craft Brewery template (pinegrap-brewery): beers and taproom events as collections, tour booking requests, private tastings booked online, packs and Beer Club terms in the shop, pbw- look, tests.
@@ -306,6 +307,7 @@
 - design-template-magazine-a11y.md: Magazine accessibility: ink focus rings on links, buttons, fields and the shelf, headings that never repeat, e-mail frames light in the dark theme, the core items left open.
 - design-template-magazine-issues.md: Magazine issues: office pick list with the stored default Online only, ?issue= contents, index of live Editor's letters, value links, plain names, launching one.
 - design-template-magazine-layout.md: Magazine look and shapes: pm- User Styles, fonts and serif body, color-mix() paper, rust accent, sticky pull quote, drop cap resets, vanishing bands, preview placeholders.
+- design-template-magazine-motion.md: Magazine 1.4.0: the sections' ribbon (pg-marquee) under the cover, a section page's chips, the story's writer card, and the quiet fades on the home, section, issues and contributors pages.
 - design-template-magazine-publishing.md: Magazine template publishing: the shared live rule and leak closures, the desk lists, letter names (the contact's display name), author HTML and photos, the staff note's rules for renaming fields.
 - design-template-magazine-refresh.md: Magazine template 1.3.0 (TR12): the Listen block in the story, the Notify Me block on the newsletter page, a paid subscription (monthly, yearly) with its page and shop pages; its features
 - design-template-magazine.md: Long-Read Magazine template (pinegrap-magazine): what it ships, the contract shared with news, what it adds or drops, samples, no "haber", platform limits.
@@ -324,6 +326,7 @@
 - design-template-music-refresh.md: Music Artist template 2.1.0 (TR37): the Show Calendar and its event page whose places come as dated tickets, fans' star ratings on a release, the home page's Google reviews, its features
 - design-template-music.md: Music Artist template (pinegrap-music): shows and releases as collections, press kit with a public press folder, booking enquiries, merch and gift cards in the shop, pmu- look, tests.
 - design-template-news-layout.md: News template page shapes: the lead grid, most read in the article view, newsletter field order, one tip call, band padding, p titles in the drawer, whole tips, byline links.
+- design-template-news-pages.md: News Portal 1.4.0: the front page on News: Trending Topics and Category Columns, motion on the public lists, what stays still, the theme check, the test
 - design-template-news-publishing.md: News template publishing: who may submit, the three-row live rule, scheduling and search, where a draft could leak, search noise, structured data and feeds, author HTML, signed-in tips, e-mails. [decision: decisions-made-schema-6.md]
 - design-template-news-subscription.md: News Portal 1.3.0 (TR11): the paid subscription (recurring plans, Subscribe page, shop pages), the Listen block in the article, Notify Me on the newsletter page, its features
 - design-template-news.md: News Portal template (pinegrap-news): what it ships, the Articles form contract, the look, ?r= addresses, sample dates, preview, platform limits.
