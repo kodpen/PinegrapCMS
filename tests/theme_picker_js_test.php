@@ -87,6 +87,29 @@ function test_theme_picker_js_pair_order()
 	pg_assert_same(array('bold+amber', '+'), $out['bad'], 'an unknown key and a pair named twice are left out; the empty keys are known');
 }
 
+// The ready themes shown before "Show all": six places, one of them the
+// host's first card (the New design window's "Each template in its own
+// theme"); every one once opened.
+function test_theme_picker_js_ready_shown()
+{
+	$out = theme_picker_js_test_run('var all = P.otherPairs(C, []);
+		return {
+			plain: pairs(P.readyShown(all, false, false)).length,
+			first: pairs(P.readyShown(all, false, true)),
+			more: pairs(P.readyShown(all, true, true)).length,
+			none: P.readyShown(null, false, true).length
+		};');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(6, $out['plain'], 'six ready themes');
+	pg_assert_same(array('modern-soft+classic', 'organic+pine', 'display+onyx', 'luxe+plum', 'bold+amber'), $out['first'], 'five beside the host\'s first card, in order');
+	pg_assert_same(12, $out['more'], '"Show all" shows the twelve');
+	pg_assert_same(0, $out['none'], 'no list, none');
+}
+
 function test_theme_picker_js_family_filter()
 {
 	$out = theme_picker_js_test_run('return {
@@ -212,4 +235,30 @@ function test_theme_picker_js_bundle_and_stylesheet()
 	foreach (array('--pgtp-surface', '--pgtp-line', '--pgtp-text', '--pgtp-accent') as $name) {
 		pg_assert_contains('var(' . $name . ',', $src, $name . ' is read with a fallback');
 	}
+}
+
+// cardsOnly (the installer's block) draws the template's cards alone: no
+// group line, no other ready themes, no fold.
+function test_theme_picker_js_cards_only()
+{
+	$out = theme_picker_js_test_run(
+		"var fake = function () { return { innerHTML: '', className: '', addEventListener: function () {}, querySelectorAll: function () { return []; }, appendChild: function () {} }; };\n"
+		. "var doc = { createElement: fake };\n"
+		. "var host = fake(); host.ownerDocument = doc;\n"
+		. "var draw = function (only) { var p = window.PGThemePicker.mount(host, { catalog: C, templatePairs: R, look: 'elegant', palette: 'terracotta', width: 'column', head: false, templateLimit: 4, cardsOnly: only }); return p.element.innerHTML; };\n"
+		. "var whole = draw(false), only = draw(true);\n"
+		. "var count = function (h, s) { return h.split(s).length - 1; };\n"
+		. "return { wholeFold: count(whole, 'pgtp-fold'), wholeReady: count(whole, 'pgtp-grid-ready'), onlyCards: count(only, 'class=\"pgtp-card'), onlyGroup: count(only, 'pgtp-group'), onlyReady: count(only, 'pgtp-grid-ready'), onlyFold: count(only, 'pgtp-fold'), onlyOn: count(only, 'aria-checked=\"true\"') };"
+	);
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_true($out['wholeFold'] > 0 && $out['wholeReady'] === 1, 'without it the other ready themes and the fold are drawn');
+	pg_assert_same(4, $out['onlyCards'], 'four of the template\'s cards');
+	pg_assert_same(0, $out['onlyGroup'], 'no group line');
+	pg_assert_same(0, $out['onlyReady'], 'no other ready themes');
+	pg_assert_same(0, $out['onlyFold'], 'no fold');
+	pg_assert_same(1, $out['onlyOn'], 'the worn card is marked');
 }

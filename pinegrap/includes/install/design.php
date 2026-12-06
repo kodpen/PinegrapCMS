@@ -5,7 +5,8 @@
  * The installer's Design step: "What is this site for?" as chips that
  * filter the templates (the purposes of the site set-up journey, kept so the
  * first day does not ask again) beside a search box; the chosen template's
- * preview with its look and palette; the template tiles; "I will choose the
+ * preview with its theme (four ready themes, the whole theme picker in a
+ * dialog); the template tiles; "I will choose the
  * design later in the panel"; and a small link to the classic sample site.
  * What the form posts (design_template, its look and palette) is unchanged.
  *
@@ -39,10 +40,42 @@ function pg_install_ui_design_purposes($template_purposes, $cards)
     return $chips;
 }
 
+// The four ready themes the chosen template's block offers: its own pair
+// first ($look, $palette: what picking the template wears), then the pairs
+// it names (pg_design_template_pairs()), then the ready pairs
+// (pg_design_theme_pairs()) until $limit; no pair twice. Pure.
+function pg_install_ui_design_pairs($look, $palette, $template_pairs, $ready_pairs, $limit = 4)
+{
+    $pairs = array();
+    $seen = array();
+    $all = array_merge(array(array('look' => $look, 'palette' => $palette)), (array) $template_pairs, (array) $ready_pairs);
+
+    foreach ($all as $pair) {
+        if ((!is_array($pair)) || (!isset($pair['look'], $pair['palette'])) || (count($pairs) >= $limit)) {
+            continue;
+        }
+
+        $key = (string) $pair['look'] . '|' . (string) $pair['palette'];
+
+        if (isset($seen[$key])) {
+            continue;
+        }
+
+        $seen[$key] = true;
+        $pairs[] = array('look' => (string) $pair['look'], 'palette' => (string) $pair['palette']);
+    }
+
+    return $pairs;
+}
+
 // The chosen template's block above the tiles: its home page large, its
-// name, page count and description, what it has, and the look and palette
-// pickers ($looks, $palettes: their radios). Filled by the page's script.
-function pg_install_ui_design_chosen($looks, $palettes)
+// name, page count and description, what it has, and the theme: the head
+// line "Theme" with the worn pair's name, four ready-theme cards and "All
+// themes", which opens the whole theme picker in a dialog. $fields: the
+// hidden design_template_look and design_template_palette inputs. The cards
+// are drawn by PGThemePicker (assets/js/pg_theme_picker.js) from $data, the
+// JSON the page's script reads.
+function pg_install_ui_design_chosen($fields, $data)
 {
     return '<div class="pg-design-custom pg-design-chosen d-none" id="pg_design_custom">'
         . '<div class="pg-design-chosen-picture">'
@@ -66,13 +99,12 @@ function pg_install_ui_design_chosen($looks, $palettes)
         . '<summary>' . h(lang('What this template has')) . '</summary>'
         . '<ul class="pg-design-points list-unstyled" id="pg_design_chosen_points"></ul>'
         . '</details>'
-        . '<div class="pg-design-picker">'
-        . '<div class="pg-field-label">' . h(lang('Look')) . ' <span class="pg-text-meta">— ' . h(lang('corners, shadows, type and buttons')) . '</span></div>'
-        . '<div class="pg-seg pg-seg-wrap" role="radiogroup" aria-label="' . h(lang('Look')) . '">' . $looks . '</div>'
-        . '</div>'
-        . '<div class="pg-design-picker">'
-        . '<div class="pg-field-label">' . h(lang('Colour palette')) . ' <span class="pg-text-meta">— <span id="pg_design_palette_name"></span></span></div>'
-        . '<div class="pg-design-swatches" role="radiogroup" aria-label="' . h(lang('Colour palette')) . '">' . $palettes . '</div>'
+        . '<div class="pg-design-theme" role="group" aria-labelledby="pg_design_theme_label">'
+        . $fields
+        . '<div class="pg-design-theme-head"><span class="pg-field-label" id="pg_design_theme_label">' . h(lang('Theme')) . '</span><span class="pg-text-meta" id="pg_design_theme_name" aria-live="polite"></span></div>'
+        . '<div class="pg-design-theme-cards" id="pg_design_theme_cards"></div>'
+        . '<button type="button" class="pg-button pg-button-quiet pg-button-sm pg-design-theme-all" id="pg_design_theme_all" aria-haspopup="dialog"><i class="bi bi-grid" aria-hidden="true"></i>' . h(lang('All themes')) . '</button>'
+        . '<script type="application/json" id="pg_design_theme_data">' . $data . '</script>'
         . '</div>'
         . '<div class="pg-field-help">' . h(lang('You can change both later in the editor, under Settings, Design, Theme.')) . '</div>'
         . '</div>'
@@ -81,7 +113,8 @@ function pg_install_ui_design_chosen($looks, $palettes)
 
 // The Design step. $args: purposes (pg_install_ui_design_purposes()),
 // purpose (the one chosen, '' for none), hidden (the posted hidden fields),
-// looks, palettes, tiles (the template tiles' markup), count (how many),
+// theme_fields (the look and palette fields), theme_data (the theme
+// picker's JSON, pg_install_ui_design_chosen()), tiles (the template tiles' markup), count (how many),
 // selected (the design chosen: a template's id, 'later' or 'standard').
 function pg_install_ui_design_step($args)
 {
@@ -113,7 +146,7 @@ function pg_install_ui_design_step($args)
         . '</div>'
         . '<div class="pg-field-help" id="pg_purpose_help">' . h(lang('Only the templates made for it are shown. "Set up your site" in the panel follows the answer and does not ask again.')) . '</div>'
         . '</fieldset>'
-        . pg_install_ui_design_chosen($args['looks'], $args['palettes'])
+        . pg_install_ui_design_chosen($args['theme_fields'], $args['theme_data'])
         . '<div class="pg-install-design-head">'
         . '<span class="pg-group-label">' . h(lang('Templates')) . ' <span class="pg-group-label-count" id="pg_design_count">' . (int) $args['count'] . '</span></span>'
         . '<span class="pg-text-meta">' . h(lang('Click a template; its home page opens above.')) . '</span>'

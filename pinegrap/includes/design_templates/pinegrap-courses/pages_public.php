@@ -272,7 +272,7 @@ foreach ($courses as $key => $c) {
                 ? $link($l['title'], '{{page:lesson_' . $l['key'] . '}}', 'fw-semibold link-body-emphasis')
                 : $span($l['title'], 'fw-semibold', lang('Lesson Title'));
             $meta = array($span(sprintf(lang('%d min'), $l['minutes']), 'small text-body-secondary text-nowrap', lang('Length')));
-            if ($is_preview) array_unshift($meta, $span(lang('Free preview'), 'badge rounded-pill text-bg-success', lang('Preview')));
+            if ($is_preview) array_unshift($meta, $span(lang('Free preview'), 'badge rounded-pill bg-primary-subtle text-primary-emphasis', lang('Preview')));
             $items[] = $el('li', 'list-group-item d-flex align-items-start gap-3 px-0 bg-transparent', $l['title'], array(
                 $icon($is_preview ? 'bi-play-circle' : 'bi-lock', 'text-primary mt-1'),
                 $el('div', 'flex-grow-1', lang('Lesson'), array($title, $para($l['text'], 'small text-body-secondary mb-0'))),

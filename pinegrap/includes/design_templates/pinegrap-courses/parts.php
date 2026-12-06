@@ -127,12 +127,12 @@ $lang_switcher = function ($class = '', $variant = 'secondary') {
 $photo = function ($seed, $width, $height) {
     return 'https://picsum.photos/seed/pinegrap-courses-' . $seed . '/' . (int)$width . '/' . (int)$height . '.jpg';
 };
-// A sample portrait: the person's initials on the palette's colour. The
-// initials follow the name in the site's language.
+// A sample portrait: the person's initials on a neutral tile that sits in
+// any palette. The initials follow the name in the site's language.
 $portrait = function ($name, $size = 480) {
     $initials = '';
     foreach (array_slice(preg_split('/\s+/u', trim($name)), 0, 2) as $w) $initials .= mb_strtoupper(mb_substr($w, 0, 1, 'UTF-8'), 'UTF-8');
-    return 'https://placehold.co/' . (int)$size . 'x' . (int)$size . '/dcfce7/166534?text=' . rawurlencode($initials !== '' ? $initials : 'S');
+    return 'https://placehold.co/' . (int)$size . 'x' . (int)$size . '/f1f5f9/334155?text=' . rawurlencode($initials !== '' ? $initials : 'S');
 };
 // A sample company logo: the name on a light tile, until the real logo.
 $logo = function ($name) {
@@ -153,13 +153,13 @@ $figures = array(
 // Each has its section on the courses page (#subject-<key>) and the words a
 // visitor may search for.
 $subjects = array(
-    'development' => array('icon' => 'bi-code-slash', 'title' => lang('Web Development'), 'color' => 'primary',
+    'development' => array('icon' => 'bi-code-slash', 'title' => lang('Web Development'), 'badge' => 'bg-primary-subtle text-primary-emphasis',
         'text'   => lang('HTML, CSS and the habits that keep a website easy to change.'),
         'topics' => lang('web development, coding, HTML, CSS, website')),
-    'data'        => array('icon' => 'bi-bar-chart-line', 'title' => lang('Data & Analytics'), 'color' => 'success',
+    'data'        => array('icon' => 'bi-bar-chart-line', 'title' => lang('Data & Analytics'), 'badge' => 'bg-secondary-subtle text-secondary-emphasis',
         'text'   => lang('Spreadsheets, charts and questions a table of numbers can answer.'),
         'topics' => lang('data, analytics, spreadsheet, Excel, charts, reports')),
-    'design'      => array('icon' => 'bi-palette', 'title' => lang('Design'), 'color' => 'danger',
+    'design'      => array('icon' => 'bi-palette', 'title' => lang('Design'), 'badge' => 'bg-body-secondary text-body-emphasis',
         'text'   => lang('Research, wireframes and interfaces people understand at first sight.'),
         'topics' => lang('design, UX, UI, wireframe, prototype, research')),
 );
@@ -504,10 +504,12 @@ $icon_tile = function ($name, $class = '') use ($el, $icon) {
 };
 
 
-// A subject's badge: its name on the subject's own soft colour.
+// A subject's badge: its name on the subject's own soft colour, taken from
+// the palette's primary, its secondary or the page's grey, so the three
+// stay apart in any palette and in the dark theme.
 $subject_badge = function ($key) use ($span, $subjects) {
     $s = $subjects[$key];
-    return $span($s['title'], 'badge rounded-pill bg-' . $s['color'] . '-subtle text-' . $s['color'] . '-emphasis', lang('Subject'));
+    return $span($s['title'], 'badge rounded-pill ' . $s['badge'], lang('Subject'));
 };
 // A course's level badge.
 $level_badge = function ($key) use ($span, $levels) {
@@ -783,7 +785,7 @@ $comment_thread = function ($w) use ($el, $heading, $para, $link, $span, $attr, 
     ));
 
     $small_button = function ($text, $action) use ($el, $attr) {
-        return $el('button', 'btn btn-sm btn-outline-secondary rounded-pill', lang('Send Button'), array(), array('text' => $text, '_attrs' => array($attr('type', 'submit')), '_bindings' => array('action' => $action)));
+        return $el('button', 'btn btn-sm btn-outline-secondary', lang('Send Button'), array(), array('text' => $text, '_attrs' => array($attr('type', 'submit')), '_bindings' => array('action' => $action)));
     };
 
     $children = array(
@@ -917,7 +919,7 @@ $post_card = function () use ($el, $para, $span, $link, $col, $optional_image, $
 // anybody may open.
 $ai_summary = function () use ($el, $link, $icon, $span, $attr, $bind, $show_when) {
     $assistant = function ($text, $token) use ($link, $attr) {
-        return $link($text, '#', 'btn btn-sm btn-outline-primary rounded-pill', array($attr('rel', 'noopener nofollow')),
+        return $link($text, '#', 'btn btn-sm btn-outline-primary', array($attr('rel', 'noopener nofollow')),
             array('target' => '_blank', '_bindings' => array('href' => $token)));
     };
     return $el('aside', 'p-3 rounded-4 bg-body-tertiary mb-4', lang('AI Summary'), array(
@@ -928,7 +930,7 @@ $ai_summary = function () use ($el, $link, $icon, $span, $attr, $bind, $show_whe
             $assistant('Claude', '__ai_claude_url'),
             $assistant('Perplexity', '__ai_perplexity_url'),
             $assistant('Google AI', '__ai_google_url'),
-            $el('button', 'btn btn-sm btn-primary rounded-pill', lang('Summarize Here Button'), array(), array(
+            $el('button', 'btn btn-sm btn-primary', lang('Summarize Here Button'), array(), array(
                 'text' => lang('Summarize here'), '_bindings' => array('action' => 'ai_summarize'))),
         )),
         $el('div', 'small mt-3', lang('Summary Box'), array(), array_merge(

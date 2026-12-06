@@ -14,13 +14,14 @@ module: office_docx_kind
 
 ## Which styles and numbering are used?
 - Heading N: the document's style whose built-in name is "heading N" (Word writes it in English whatever the id or the shown name: "Balk1", "a2"), else one whose id reads as the heading; else the product adds `HeadingN` (or `HeadingNPgM` when the id is taken), based on the default paragraph style, bold, 16/14/12 pt, outline level.
-- The preview also draws a paragraph as `<hN>` by that built-in name now (`pg_office_docx_state()` `heads`), not only by an id that reads as a heading.
-- List: the numbering of the paragraph just before (else just after) when it is the same kind, so neighbours stay one list; a bullet else takes the document's first bulleted num; a numbered list else gets a new num on the document's own decimal numbering with `startOverride` 1, so it counts from 1; else the product adds a nine-level numbering. Style: List Paragraph when the document has it, a plain style of the document's own kept.
+- The preview draws a paragraph as `<hN>` by that built-in name too (`pg_office_docx_state()` `heads`).
+- List: the num of the paragraph just before (else after; marks between passed over) when it is the same kind; a bullet else the document's first bulleted num; a numbered list else a new num on the document's decimal numbering with `startOverride` 1; else the product's nine-level numbering. Style: List Paragraph when there, a plain own style kept.
+- Never the headings' numbering (a heading style's num, or a level naming a heading style). The level: its own when the list gives it the kind, else the joined neighbour's, else 0.
 - Normal and headings take the numbering off; a heading, title, quote or list style gives way. A heading style that numbers itself keeps doing so, and reads back as a numbered list.
 
 ## How are the parts written?
 - `word/document.xml` as for text (DOM); pPr children put in CT_PPr order (`pg_office_docx_ppr_put()`).
-- Styles and numbering are written only when something is added, as text inserted before the root's end (abstract numberings before the first `num`): the bytes before stay as they were. A part the document lacked (numbering.xml often) is written new and named in `word/_rels/document.xml.rels` and `[Content_Types].xml`, with the standard relationship type (never a Microsoft extension's), among the links' and pictures' (`pg_office_docx_rel_add()`).
+- Styles and numbering are written only when something is added, as text inserted before the root's end (an empty self-closed root opened; abstract numberings before the first `num`): the bytes before stay. A part the document lacked (numbering.xml often) is written new and named in `word/_rels/document.xml.rels` and `[Content_Types].xml`, with the standard relationship type (never a Microsoft extension's), among the links' and pictures' (`pg_office_docx_rel_add()`).
 
 ## What is refused?
 - `kind_unusual` ("The styles or the list numbering of this document cannot be changed here..."): the styles or numbering part elsewhere than the relationships name, or present without a relationship, too large, not UTF-8, a DOCTYPE, a root without the main namespace's prefix, no relationship type to name an added part with. Only saves with a kind read these parts; a text or format save is not refused by them.

@@ -16,7 +16,8 @@ module: short_link_list_edit
 ## How is a change checked and written?
 - `view_short_links.php` answers `pg_list_edit_request()` (managers and up) before drawing the screen.
 - `pg_short_link_quick_update()` fills a throwaway liveform (`short_link_quick_edit`) with the stored link as the screen opens it (`pg_short_link_form_values()`) plus the one change (`pg_short_link_quick_form_values()`), runs the screen's `pg_short_link_form_validate_name()`, `pg_short_link_form_validate_destination()` and `pg_short_link_form_answer()`, and writes with `pg_short_link_form_save()`, the screen's own save. The first field error is the refusal's message. The rewrite file must be writable, as on the screen.
-- A destination type change keeps the stored page in the new type's picker; a type whose target is missing (page to URL) is refused with the screen's "… is required".
+- A destination type change keeps the stored page in the new type's picker; a type whose target is missing (page to URL, page to Product) is refused with the screen's "… is required". The 0 a link keeps in the target columns its type does not use is posted empty, as the screen's pickers post it; before #14068 a page link changed to Product said "The product does not exist.", to File "The chosen file could not be found.".
+- The same value again writes nothing (`pg_short_link_quick_same()`, a name compared as stored, so a pasted address of it too): no new Last Modified, no Site Log line, and no refusal of a stored value a later rule refuses; the row is answered as stored. Before #14068 it was saved again.
 
 ## What does the answer redraw?
 - The row read again, every cell with its new value. A cell keeps the field it was drawn with, so after a destination type change the Page and Destination cells name the old type's field until the list reloads; a write through one is refused with "The short link has changed since the list was loaded".

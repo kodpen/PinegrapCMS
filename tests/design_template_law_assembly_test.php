@@ -235,3 +235,39 @@ function test_law_template_offices_map()
 	pg_assert_contains('.pg-map-list', $styles[0]['content'], 'the cards\' grid rule');
 	pg_assert_contains('.pg-map-picture', $styles[0]['content'], 'the picture rule');
 }
+
+// The pages follow the palette and the look: the look gives a button its
+// corner, a note sits on the body's own grey, the page header's breadcrumb
+// link is the body's emphasis colour and the sample portraits are neutral,
+// not the midnight palette's indigo.
+function test_law_template_follows_the_theme()
+{
+	$tpl = _test_law_tpl();
+	pg_assert_true(version_compare($tpl['version'], '1.2.1', '>='), 'the version moved');
+	$nodes = array();
+	foreach (array($tpl['pages'], $tpl['widgets'], $tpl['shared']) as $list) {
+		foreach ($list as $item) {
+			if (isset($item['tree'])) _test_law_tpl_nodes($item['tree'], $nodes);
+		}
+	}
+	$pill_buttons = array();
+	$fixed = array();
+	foreach ($nodes as $n) {
+		$cls = ' ' . (isset($n['props']['cssClass']) ? $n['props']['cssClass'] : '') . ' ';
+		// An e-mail's button keeps its inline look: a mail client reads no theme.
+		$inline = false;
+		foreach (isset($n['props']['_attrs']) ? $n['props']['_attrs'] : array() as $a) {
+			if ($a['name'] === 'style') $inline = true;
+		}
+		if (!$inline && strpos($cls, ' btn ') !== false && strpos($cls, ' rounded-pill ') !== false) $pill_buttons[] = trim($cls);
+		if (strpos($cls, ' alert-light ') !== false) $fixed[] = trim($cls);
+	}
+	pg_assert_same(array(), $pill_buttons, 'no button with rounded-pill: the look gives the corner');
+	pg_assert_same(array(), $fixed, 'no fixed light note');
+
+	$json = json_encode(array($tpl['pages'], $tpl['widgets'], $tpl['shared']));
+	pg_assert_same(0, preg_match('/e0e7ff\\\\\/1e3a8a/', $json), 'no indigo sample portrait');
+	pg_assert_true(strpos($json, 'f1f5f9\/334155') !== false, 'neutral sample portraits');
+	pg_assert_true(strpos($json, '"link-body-emphasis text-decoration-none"') !== false, 'the breadcrumb link');
+	pg_assert_same(0, strpos($json, '"link-secondary text-decoration-none"') !== false ? 1 : 0, 'no secondary breadcrumb link');
+}

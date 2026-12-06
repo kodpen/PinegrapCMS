@@ -1,0 +1,84 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Import Campaign Profiles (import_email_campaign_profiles.php): a cell
+ * longer than 100,000 bytes, a row with values but no name, and the cells
+ * the screen's own export blanks for the other format. The loop needs a
+ * database, so the screen is checked for the code that reads and writes the
+ * row.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/forms/email_campaign_profile_form.php');
+
+function campaign_profiles_import_hunt_test_source()
+{
+	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/import_email_campaign_profiles.php');
+}
+
+// A plain text body is one cell; written unquoted over 100,000 bytes,
+// fgetcsv() with that length cut it and read the rest of its line as a row
+// of its own. The screen reads the header and the rows with no cap.
+function test_campaign_profiles_import_reads_rows_without_length_cap()
+{
+	$source = campaign_profiles_import_hunt_test_source();
+
+	pg_assert_same(0, preg_match('/fgetcsv\(\$handle, [1-9]/', $source), 'no fgetcsv() with a length cap');
+	pg_assert_same(2, preg_match_all('/fgetcsv\(\$handle, 0, \$separator,/', $source), 'header and rows read with no cap');
+
+	// What the cap did: a 150,000-byte unquoted cell came back cut, and its
+	// tail as one more row.
+	$long = str_repeat('a', 150000);
+	$handle = fopen('php://temp', 'w+');
+	fwrite($handle, "x," . $long . "\ny,z\n");
+	rewind($handle);
+	$rows = array();
+
+	while (($row = fgetcsv($handle, 0, ',', '"', '\\')) !== false) {
+		$rows[] = $row;
+	}
+
+	fclose($handle);
+
+	pg_assert_same(2, count($rows), 'two rows with no cap');
+	pg_assert_same(150000, strlen($rows[0][1]), 'the long cell whole');
+}
+
+// A blank line is passed over; a row with values and an empty name cell is
+// named in the result as "Line n: Name is required" instead of dropped
+// without a word.
+function test_campaign_profiles_import_names_row_without_name()
+{
+	$source = campaign_profiles_import_hunt_test_source();
+	$blank = strpos($source, "if (!pg_csv_row_blank(\$row)) {");
+	$problem = strpos($source, "\$problems[] = array(\$line, lang(array('string' => '{var:1} is required', 'vars' => lang('Name'))));");
+	$lookup = strpos($source, '$existing_profile = db_item(');
+
+	pg_assert_true($blank !== false, 'blank rows told apart');
+	pg_assert_true(($problem !== false) && ($blank < $problem) && ($problem < $lookup), 'a row without a name recorded before the lookup');
+}
+
+// The export writes an HTML profile's body and a plain text profile's page
+// empty; an unchanged export read back wiped the stored body (or page), so
+// a profile switched back to plain text later had no text.
+function test_campaign_profiles_import_keeps_cells_the_export_blanks()
+{
+	$source = campaign_profiles_import_hunt_test_source();
+	$keep = strpos($source, 'pg_email_campaign_profile_import_blanked_cells(');
+	$update = strpos($source, 'UPDATE email_campaign_profiles');
+
+	pg_assert_true(($keep !== false) && ($update !== false) && ($keep < $update), 'blanked cells left out before the update');
+	pg_assert_same(array('body'), pg_email_campaign_profile_import_blanked_cells('html', array('body' => '', 'page_id' => '7')));
+	pg_assert_same(array('page_id'), pg_email_campaign_profile_import_blanked_cells('plain_text', array('body' => 'Hi', 'page_id' => '')));
+	pg_assert_same(array(), pg_email_campaign_profile_import_blanked_cells('html', array('body' => 'Old text', 'page_id' => '7')));
+	pg_assert_same(array(), pg_email_campaign_profile_import_blanked_cells('plain_text', array('subject' => 'Hello')));
+}

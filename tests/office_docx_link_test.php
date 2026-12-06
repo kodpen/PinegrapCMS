@@ -152,6 +152,28 @@ function test_office_docx_link_writes()
 		'a stretch past the text');
 }
 
+// A link's address changed keeps the look of Word's link character style:
+// the runs stay in a link, so the Hyperlink style is not taken off them.
+function test_office_docx_link_change_keeps_link_style()
+{
+	$rels = '<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+		. '<Relationship Id="rId1" Type="' . office_docx_link_test_r() . '/styles" Target="styles.xml"/></Relationships>';
+	$link = '<w:hyperlink r:id="rId5" w:history="1"><w:r><w:rPr><w:rStyle w:val="Hyperlink"/></w:rPr><w:t>baş orta son</w:t></w:r></w:hyperlink>';
+
+	list($xml) = office_docx_link_test_apply($link, array(array(0, 12, 'https://example.org/')), $rels);
+	pg_assert_same('<w:p><w:hyperlink r:id="rId2" w:history="1"><w:r><w:rPr><w:rStyle w:val="Hyperlink"/></w:rPr><w:t>baş orta son</w:t></w:r></w:hyperlink></w:p>',
+		$xml, 'the whole link given a new address keeps its link style');
+
+	list($xml) = office_docx_link_test_apply($link, array(array(4, 8, 'https://example.org/')), $rels);
+	pg_assert_same('<w:p><w:hyperlink r:id="rId5" w:history="1"><w:r><w:rPr><w:rStyle w:val="Hyperlink"/></w:rPr><w:t xml:space="preserve">baş </w:t></w:r></w:hyperlink>'
+		. '<w:hyperlink r:id="rId2" w:history="1"><w:r><w:rPr><w:rStyle w:val="Hyperlink"/></w:rPr><w:t>orta</w:t></w:r></w:hyperlink>'
+		. '<w:hyperlink r:id="rId5" w:history="1"><w:r><w:rPr><w:rStyle w:val="Hyperlink"/></w:rPr><w:t xml:space="preserve"> son</w:t></w:r></w:hyperlink></w:p>',
+		$xml, 'a word inside a link given its own address keeps the link style too');
+
+	list($xml) = office_docx_link_test_apply($link, array(array(4, 8, false)), $rels);
+	pg_assert_contains('<w:r><w:t>orta</w:t></w:r>', $xml, 'taken out of the link, it still loses the link style');
+}
+
 function test_office_docx_link_save_and_read_back()
 {
 	if (!pg_office_ready()) {

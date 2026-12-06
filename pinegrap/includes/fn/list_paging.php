@@ -99,8 +99,11 @@ function pg_list_page_clamp($page, $total, $per_page)
 
 /**
  * The words of a search box:
- * at spaces, with a "quoted phrase" kept as one word. Empty words and
- * repeats are dropped; at most ten words of the first 200 characters count.
+ * at spaces, with a "quoted phrase" kept as one word. A phrase may open
+ * with " or “ and close with " or ” (a phone's smart punctuation); a quote
+ * that closes no phrase is dropped from its word, as pgListTurkishMatch()
+ * reads the same box in a list printed whole. Empty words and repeats are
+ * dropped; at most ten words of the first 200 characters count.
  *
  * @param mixed $value the search box
  * @return array list of strings
@@ -117,12 +120,12 @@ function pg_list_search_terms($value)
         return array();
     }
 
-    preg_match_all('/"([^"]*)"|(\S+)/u', $value, $matches, PREG_SET_ORDER);
+    preg_match_all('/["“]([^"“”]*)["”]|(\S+)/u', $value, $matches, PREG_SET_ORDER);
 
     $terms = array();
 
     foreach ($matches as $match) {
-        $term = trim(isset($match[2]) ? $match[2] : $match[1]);
+        $term = trim(isset($match[2]) ? str_replace(array('"', '“', '”'), '', $match[2]) : $match[1]);
 
         if (($term === '') || in_array($term, $terms, true)) {
             continue;
@@ -195,6 +198,37 @@ function pg_list_search_connection_charset()
 function pg_list_search_fold($text)
 {
     return mb_strtolower(str_replace(array('İ', 'I', 'ı'), 'i', (string) $text), 'UTF-8');
+}
+
+/**
+ * Text with its marks stripped for a list search's label match: Ş is S, é
+ * is e, İ is I (ı has no mark and stays). The columns are searched under the
+ * connection's accent-insensitive collation and a list printed whole strips
+ * the marks too (pgListTurkishMatch()), so a shown label is matched the same
+ * way. Case is left alone.
+ *
+ * @param string $text
+ * @return string
+ */
+function pg_list_search_bare($text)
+{
+    $text = (string) $text;
+
+    if (class_exists('Normalizer', false)) {
+        $decomposed = Normalizer::normalize($text, Normalizer::FORM_D);
+
+        if (is_string($decomposed)) {
+            return (string) preg_replace('/\p{Mn}+/u', '', $decomposed);
+        }
+    }
+
+    return strtr($text, array(
+        'Ş' => 'S', 'ş' => 's', 'Ç' => 'C', 'ç' => 'c', 'Ğ' => 'G', 'ğ' => 'g', 'Ö' => 'O', 'ö' => 'o',
+        'Ü' => 'U', 'ü' => 'u', 'İ' => 'I', 'Â' => 'A', 'â' => 'a', 'Î' => 'I', 'î' => 'i', 'Û' => 'U',
+        'û' => 'u', 'É' => 'E', 'é' => 'e', 'È' => 'E', 'è' => 'e', 'Ê' => 'E', 'ê' => 'e', 'Ë' => 'E',
+        'ë' => 'e', 'Á' => 'A', 'á' => 'a', 'À' => 'A', 'à' => 'a', 'Ä' => 'A', 'ä' => 'a', 'Í' => 'I',
+        'í' => 'i', 'Ó' => 'O', 'ó' => 'o', 'Ú' => 'U', 'ú' => 'u', 'Ñ' => 'N', 'ñ' => 'n',
+    ));
 }
 
 /**
@@ -273,12 +307,19 @@ function pg_list_search_where($terms, $columns, $labels = array(), $turkish = nu
             }
         }
 
+        // A label is found as the word is, or both without their marks
+        // ("yonetici" finds "Yönetici"), or both folded on a Turkish panel.
+        $bare_term = pg_list_search_bare($term);
+
         foreach ($labels as $label_column) {
             $values = array();
 
             foreach ($label_column['labels'] as $value => $label) {
+                $bare_label = pg_list_search_bare($label);
+
                 if ((mb_stripos((string) $label, $term, 0, 'UTF-8') !== false)
-                    || (($turkish !== '') && (mb_strpos(pg_list_search_fold($label), pg_list_search_fold($term), 0, 'UTF-8') !== false))) {
+                    || (($bare_term !== '') && (mb_stripos($bare_label, $bare_term, 0, 'UTF-8') !== false))
+                    || (($turkish !== '') && ($bare_term !== '') && (mb_strpos(pg_list_search_fold($bare_label), pg_list_search_fold($bare_term), 0, 'UTF-8') !== false))) {
                     $values[] = (string) $value;
                 }
             }
@@ -427,6 +468,8 @@ function pg_list_cell($html, $class = 'align-middle', $attributes = array())
 /**
  * When a record was last changed and, when known, by whom ("15 days ago by
  * ali"); an unknown user leaves the time alone instead of a dangling "by".
+ * A time that is not known (0, empty, NULL from a join) is an empty cell,
+ * not the Unix epoch read as "56 years ago".
  *
  * @param mixed  $timestamp
  * @param string $username
@@ -434,6 +477,10 @@ function pg_list_cell($html, $class = 'align-middle', $attributes = array())
  */
 function pg_list_when($timestamp, $username)
 {
+    if (!is_numeric($timestamp) || ((float) $timestamp <= 0)) {
+        return '';
+    }
+
     $html = get_relative_time(array('timestamp' => $timestamp));
 
     if (trim((string) $username) !== '') {

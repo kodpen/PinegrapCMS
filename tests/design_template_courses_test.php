@@ -484,3 +484,50 @@ function test_courses_shop_sells_courses_and_membership()
 	_test_courses_refs(array($shop['pages'], $shop['widgets']), $refs);
 	foreach (array_unique($refs) as $key) pg_assert_true(isset($known[$key]), "shop names a page of the template: $key");
 }
+
+// The pages follow the palette and the look: no button with its own pill
+// corner (the look gives it), no fixed green or red where the palette's
+// colours belong (the subject badges, the Free preview badge), and sample
+// portraits on a neutral tile. "Mark as done" is the member blocks' button
+// and keeps its success colour.
+function test_courses_follow_the_theme()
+{
+	$t = _test_courses_load();
+	$nodes = array();
+	foreach (array('pages', 'widgets', 'learn', 'learn_widgets', 'study', 'study_widgets') as $part) {
+		foreach ($t[$part] as $item) {
+			if (isset($item['tree'])) _test_courses_nodes($item['tree'], $nodes);
+		}
+	}
+	foreach ($t['shared'] as $tree) _test_courses_nodes($tree, $nodes);
+	$pill_buttons = array();
+	$fixed = array();
+	$previews = 0;
+	foreach ($nodes as $n) {
+		$cls = ' ' . (isset($n['props']['cssClass']) ? $n['props']['cssClass'] : '') . ' ';
+		$inline = false;
+		foreach (isset($n['props']['_attrs']) ? $n['props']['_attrs'] : array() as $a) {
+			if ($a['name'] === 'style') $inline = true;
+		}
+		if (!$inline && strpos($cls, ' btn ') !== false && strpos($cls, ' rounded-pill ') !== false) $pill_buttons[] = trim($cls);
+		if (preg_match('/ (text-bg-success|bg-success-subtle|bg-danger-subtle|text-success-emphasis) /', $cls)) $fixed[] = trim($cls);
+		if (isset($n['props']['text']) && $n['props']['text'] === lang('Free preview')) {
+			$previews++;
+			pg_assert_true(strpos($cls, ' bg-primary-subtle text-primary-emphasis ') !== false, 'the Free preview badge is on the palette\'s tint');
+		}
+	}
+	pg_assert_same(array(), $pill_buttons, 'no button with rounded-pill: the look gives the corner');
+	pg_assert_same(array(), $fixed, 'no fixed green or red in place of the palette');
+	pg_assert_true($previews >= 2, 'the course page and the preview lesson mark the free preview');
+
+	$badges = array();
+	foreach ($t['subjects'] as $s) {
+		pg_assert_true((bool) preg_match('/^bg-(primary-subtle text-primary|secondary-subtle text-secondary|body-secondary text-body)-emphasis$/', $s['badge']), 'a subject badge takes a theme colour: ' . $s['badge']);
+		$badges[] = $s['badge'];
+	}
+	pg_assert_same(count($badges), count(array_unique($badges)), 'the subjects stay apart');
+
+	$json = json_encode(array($t['pages'], $t['learn'], $t['study']));
+	pg_assert_same(0, preg_match('/dcfce7|166534/', $json), 'no green sample portrait');
+	pg_assert_true(strpos($json, 'f1f5f9\/334155') !== false, 'neutral sample portraits');
+}

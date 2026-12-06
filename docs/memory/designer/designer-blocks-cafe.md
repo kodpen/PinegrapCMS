@@ -4,7 +4,7 @@ description: The Cafe block family (cafe- prefix, own palette group): counter he
 ---
 
 ## Where does it live?
-- `assets/js/style_designer_blocks_cafe.js`, one `StyleDesigner.registerBlockFamily()` call ([[designer-block-family-files]]); prefix `cafe-`, palette group "Cafe" (`bi-cup-hot`). Built in the Cafe template's polishing round (`plans/design-template-own-looks-order.md`, `cafe-1`, PR #14023); usable by any café, coffee bar or roaster. The template's pages place it from `cafe-2`.
+- `assets/js/style_designer_blocks_cafe.js`, one `StyleDesigner.registerBlockFamily()` call ([[designer-block-family-files]]); prefix `cafe-`, palette group "Cafe" (`bi-cup-hot`). Built in the Cafe template's polishing round (`plans/design-template-own-looks-order.md`, `cafe-1`, PR #14023); usable by any café, coffee bar or roaster. The template's home places both blocks since `cafe-2` (#14059, [[design-template-cafe-pages]]).
 
 ## Which blocks does it hold?
 - `cafe-counter` (Cafe: Counter Hero): eyebrow, `h1`, lead, See the Menu (`btn-primary`) and Book a Table (`btn-outline-secondary`), three facts; beside it a tall picture (`pg-cafe-tall`) and today's board (`pg-cafe-board`, `h2` "Today at the counter"): filter, soup and cake of the day with prices (`pg-cafe-figure`), today's hours. The text rises on load, the board fades in after it.
