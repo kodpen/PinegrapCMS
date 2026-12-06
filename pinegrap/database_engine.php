@@ -605,7 +605,15 @@ if (($visitor_settings === false) || ($visitor_catalog === null)) {
     // table that is not split yet is split by the same copy as the move.
     $visitor_layout = pg_visitor_partition_read('visitors');
     $visitor_split_support = pg_visitor_partition_support();
-    $visitor_move_kind = pg_visitor_move_kind($visitor_catalog['engine'], $visitor_layout['state'], $visitor_split_support['ok']);
+    // A table split into months whose pmax is too full to open the coming
+    // months in place gets them back by the same copy, started by the
+    // general job only. Read from the last look at the months, so the page
+    // counts nothing; a copy under way for it counts as well.
+    $visitor_partition_last = pg_visitor_partition_last();
+    $visitor_overflow = ($visitor_layout['state'] === 'monthly')
+        && ((($visitor_partition_last['state'] === 'waiting') && ($visitor_partition_last['reason'] === 'overflow'))
+            || ($visitor_moving && ($visitor_move['kind'] === 'split')));
+    $visitor_move_kind = pg_visitor_move_kind($visitor_catalog['engine'], $visitor_layout['state'], $visitor_split_support['ok'], $visitor_overflow);
 
     if ($visitor_catalog['engine'] === 'myisam') {
 
@@ -632,6 +640,24 @@ if (($visitor_settings === false) || ($visitor_catalog === null)) {
             'string' => 'The old table is kept as {var:1}; once you have looked at it, it can be dropped.',
             'vars' => array(PG_VISITOR_MOVE_OLD),
         ));
+
+    } elseif (($visitor_move_kind === 'split') && $visitor_overflow) {
+
+        // The Monthly partitions line says why; this says where the copy
+        // stands. No button: the general job starts and carries it.
+        if ($visitor_moving) {
+            $visitor_move_text = lang(array(
+                'string' => 'The general job is copying this table into one with all its months, a few thousand records at a time while the site keeps running: {var:1} of about {var:2} records copied so far. At the end the copy takes the place of the old table in a moment, and the old table is removed.',
+                'vars' => array(pg_format_number($visitor_move['copied'], 0), pg_format_number($visitor_catalog['rows'], 0)),
+            ));
+        } elseif (($visitor_move['state'] === 'failed') && ($visitor_move['kind'] === 'split')) {
+            $visitor_move_level = 'warning';
+            $visitor_move_text = pg_visitor_move_result_text($visitor_move) . ' ' . ($visitor_move['blind_failed']
+                ? lang('The free disk space of the database server cannot be read from here, so the general job does not start it on its own again.')
+                : lang('The general job tries again in a week.'));
+        } elseif (($visitor_move['kind'] === 'split') && !in_array($visitor_move['reason'], array('', 'backlog', 'blind_failed'), true)) {
+            $visitor_move_text = pg_visitor_move_reason_text($visitor_move);
+        }
 
     } elseif ($visitor_move_kind === 'split') {
 
@@ -880,7 +906,7 @@ if (($visitor_settings === false) || ($visitor_catalog === null)) {
                         ' . $engine_button('visitor_move', 'visitors', lang('Move to InnoDB now'), 'bi-database-gear', 'btn-outline theme-warning', lang(array(
                             'string' => 'Move the visitors table to InnoDB now? A copy is built next to it a few thousand records at a time while the site keeps running, so the database server needs about {var:1} of free disk until the old table is removed. The general job carries the move on.',
                             'vars' => array(pg_innodb_size_label(pg_visitor_move_disk_needed($visitor_catalog))),
-                        )), ($engine_tools && $engine_capability['ok'])) : '') . ((($visitor_move_kind === 'split') && !$visitor_moving) ? '
+                        )), ($engine_tools && $engine_capability['ok'])) : '') . ((($visitor_move_kind === 'split') && !$visitor_overflow && !$visitor_moving) ? '
                         ' . $engine_button('visitor_move', 'visitors', lang('Split into months now'), 'bi-calendar3', 'btn-outline theme-secondary', lang(array(
                             'string' => 'Split the visitors table into one partition per month now? A copy is built next to it a few thousand records at a time while the site keeps running, so the database server needs about {var:1} of free disk until the old table is removed. The general job carries the split on.',
                             'vars' => array(pg_innodb_size_label(pg_visitor_move_disk_needed($visitor_catalog))),

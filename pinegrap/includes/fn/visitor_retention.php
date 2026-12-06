@@ -1993,7 +1993,12 @@ function pg_visitor_move_due()
         return true;
     }
 
-    $every = in_array($last['state'], array('none', 'done'), true) ? 86400 : 3600;
+    // A pmax too full to open the coming months in place waits for the move:
+    // looked at hourly, like a move that has not started.
+    $partitions = pg_visitor_partition_last();
+    $overflow = ($partitions['state'] === 'waiting') && ($partitions['reason'] === 'overflow');
+
+    $every = (in_array($last['state'], array('none', 'done'), true) && !$overflow) ? 86400 : 3600;
 
     return $last['checked_at'] < (time() - $every);
 }
@@ -2215,22 +2220,25 @@ function pg_visitor_move_disk_free()
 /**
  * Which move the table needs: 'engine' from MyISAM to InnoDB (split into
  * months on the way where the server can), 'split' an InnoDB table that is
- * not split yet, '' none.
+ * not split yet, or one split into months whose pmax is too full to open the
+ * coming months in place (pg_visitor_partition_overflow_full()), '' none.
  *
  * No database access.
  *
- * @param string $engine    of `visitors`, lower case
- * @param string $partition pg_visitor_partition_read()['state']
- * @param bool   $splittable the server can partition the table
+ * @param string $engine        of `visitors`, lower case
+ * @param string $partition     pg_visitor_partition_read()['state']
+ * @param bool   $splittable    the server can partition the table
+ * @param bool   $overflow_full pmax holds more than
+ *                              PG_VISITOR_PARTITION_OVERFLOW_MAX_ROWS visits
  * @return string
  */
-function pg_visitor_move_kind($engine, $partition, $splittable)
+function pg_visitor_move_kind($engine, $partition, $splittable, $overflow_full = false)
 {
     if ($engine === 'myisam') {
         return 'engine';
     }
 
-    if (($engine === 'innodb') && ($partition === 'none') && $splittable) {
+    if (($engine === 'innodb') && $splittable && (($partition === 'none') || (($partition === 'monthly') && $overflow_full))) {
         return 'split';
     }
 
@@ -2613,7 +2621,16 @@ function pg_visitor_move_step(&$last, $deadline, $chunk, $result)
     }
 
     $support = pg_visitor_partition_support();
-    $kind = pg_visitor_move_kind($engines['visitors'], pg_visitor_partition_read('visitors')['state'], $support['ok']);
+    $partition = pg_visitor_partition_read('visitors')['state'];
+
+    // A table split into months whose pmax is too full to open the months in
+    // place is built again with them. A copy under way for it is not dropped
+    // because the cleanup took pmax back under the limit meanwhile.
+    $overflow_full = ($engines['visitors'] === 'innodb') && ($partition === 'monthly') && $support['ok']
+        && ((($last['state'] === 'copying') && ($last['kind'] === 'split') && ($engines[$copy] !== ''))
+            || pg_visitor_partition_overflow_full(pg_visitor_partition_overflow_rows('visitors')));
+
+    $kind = pg_visitor_move_kind($engines['visitors'], $partition, $support['ok'], $overflow_full);
 
     if ($kind === '') {
 
@@ -3011,6 +3028,16 @@ function pg_visitor_move_finish(&$last, $result)
 
     $catalog = pg_db_table_catalog();
     $file_after = isset($catalog['visitors']) ? pg_visitor_table_file_size($catalog['visitors']) : array('bytes' => 0.0, 'source' => '');
+
+    // The new table comes with its months: the next tick of the general job
+    // looks at them again, rather than keeping the full-pmax note for a day.
+    if ($last['kind'] === 'split') {
+        $partitions = pg_visitor_partition_last();
+        $partitions['state'] = '';
+        $partitions['reason'] = '';
+        $partitions['checked_at'] = 0;
+        pg_visitor_partition_save($partitions);
+    }
 
     $last['state'] = 'done';
     $last['error'] = '';
