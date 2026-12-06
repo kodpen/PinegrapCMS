@@ -80,7 +80,11 @@ function pg_image_draw_data_guide()
  */
 function pg_image_draw_data_js_round($n)
 {
-    return floor($n + 0.5);
+    // The fraction is exact; floor($n + 0.5) rounds the sum itself, so the
+    // largest double under a half and odd numbers above 2^52 went up.
+    $whole = floor($n);
+
+    return ($n - $whole >= 0.5) ? $whole + 1 : $whole;
 }
 
 /**
