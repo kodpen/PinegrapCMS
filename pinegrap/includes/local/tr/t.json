@@ -6520,6 +6520,7 @@
     "The page is nested too deeply to be saved.": "Sayfa kaydedilemeyecek kadar iç içe.",
     "The page is no longer on the site.": "Sayfa artık sitede değil.",
     "The page is not in this bundle.": "Sayfa bu pakette değil.",
+    "The page is not loaded yet.": "Sayfa henüz yüklenmedi.",
     "The page is not on the site, so the experiment cannot run.": "Sayfa sitede değil, bu yüzden deney çalışamaz.",
     "The page is not there any more: it was deleted or put in the Recycle Bin.": "Sayfa artık yok: silinmiş ya da Geri Dönüşüm Kutusu'na taşınmış.",
     "The page is now drawn by a \"{var}\" widget built from its layout; save the page to keep it.": "Sayfa artık yerleşiminden kurulan bir \"{var}\" bileşeniyle çiziliyor; korumak için sayfayı kaydedin.",

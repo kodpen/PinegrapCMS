@@ -6,8 +6,9 @@
  * (assets/js/style_designer.src.js): the text of a console call's
  * arguments, the caller's place from a stack, a row's place, the repeat
  * count and the 500 rows' cut, the counts after "Page loaded again", the
- * filter, an inline script's name, and the hook caught in a stand-in
- * window. The functions are cut out of the source and run under Node; on a
+ * filter, an inline script's name, the hook caught in a stand-in window,
+ * and the line: who has it, its history, a value's row and the variables
+ * it keeps. The functions are cut out of the source and run under Node; on a
  * machine without Node those cases are skipped.
  *
  * @author      Erdal Güral (Kodpen)
@@ -44,6 +45,8 @@ function designer_console_test_run($code)
 	$names = array(
 		'_sdConsoleArgText', '_sdConsoleStackFrame', '_sdConsolePlace', '_sdConsoleAdd',
 		'_sdConsoleCounts', '_sdConsoleShown', '_sdConsoleSourceName', '_sdConsoleHook',
+		'_sdConsoleLineAllowed', '_sdConsoleHistoryPush', '_sdConsoleHistoryWalk',
+		'_sdConsoleValueText', '_sdConsoleTopDecl',
 	);
 
 	foreach ($names as $name) {
@@ -313,4 +316,178 @@ JS
 	// The warning's place is its caller in the test script, not the hook.
 	pg_assert_same(array('warn', 'careful', true), $answer[4]);
 	pg_assert_same(1, $answer[5]);
+}
+
+// The line's rows: a typed line and its result never fold into a count,
+// and are no messages in the counts; a line's error is an error.
+function test_designer_console_line_rows()
+{
+	$answer = designer_console_test_run(<<<'JS'
+var rows = [];
+_sdConsoleAdd(rows, { level: 'input', text: '1', url: '', line: 0 }, 500);
+_sdConsoleAdd(rows, { level: 'input', text: '1', url: '', line: 0 }, 500);
+_sdConsoleAdd(rows, { level: 'result', text: '1', url: '', line: 0 }, 500);
+_sdConsoleAdd(rows, { level: 'result', text: '1', url: '', line: 0 }, 500);
+_sdConsoleAdd(rows, { level: 'error', text: 'Uncaught x', url: '', line: 0 }, 500);
+_sdConsoleAdd(rows, { level: 'log', text: 'hi', url: '', line: 0 }, 500);
+out = [rows.length, _sdConsoleCounts(rows), _sdConsoleShown(rows, 'error').length, _sdConsoleShown(rows, 'warn').length];
+JS
+	);
+
+	if ($answer === null) {
+		return;
+	}
+
+	pg_assert_same(array(6, array('all' => 2, 'error' => 1, 'warn' => 0), 1, 0), $answer);
+}
+
+// Who has the line: design level only; a content level or anything
+// unexpected has none.
+function test_designer_console_line_allowed()
+{
+	$answer = designer_console_test_run(<<<'JS'
+out = [_sdConsoleLineAllowed('full'), _sdConsoleLineAllowed('content'), _sdConsoleLineAllowed(''), _sdConsoleLineAllowed(undefined), _sdConsoleLineAllowed('FULL')];
+JS
+	);
+
+	if ($answer === null) {
+		return;
+	}
+
+	pg_assert_same(array(true, false, false, false, false), $answer);
+}
+
+// The history: oldest first, no empty line, no line twice in a row, its
+// last lines kept; Up and Down walk it and come back to the draft.
+function test_designer_console_history()
+{
+	$answer = designer_console_test_run(<<<'JS'
+var h = [];
+_sdConsoleHistoryPush(h, 'a', 3);
+_sdConsoleHistoryPush(h, '   ', 3);
+_sdConsoleHistoryPush(h, 'b', 3);
+_sdConsoleHistoryPush(h, 'b', 3);
+_sdConsoleHistoryPush(h, 'c', 3);
+_sdConsoleHistoryPush(h, 'a', 3);
+var walk = [], pos = h.length;
+[-1, -1, -1, -1, 1, 1, 1, 1].forEach(function (d) {
+	var w = _sdConsoleHistoryWalk(h, pos, d, 'draft');
+	pos = w.pos;
+	walk.push(w.text + (w.moved ? '' : '='));
+});
+out = [h, walk, _sdConsoleHistoryWalk([], 0, -1, 'x'), _sdConsoleHistoryWalk(['q'], 99, -1, '').text];
+JS
+	);
+
+	if ($answer === null) {
+		return;
+	}
+
+	pg_assert_same(array('b', 'c', 'a'), $answer[0]);
+	pg_assert_same(array('a', 'c', 'b', 'b=', 'c', 'a', 'draft', 'draft='), $answer[1]);
+	pg_assert_same(array('pos' => 0, 'text' => 'x', 'moved' => false), $answer[2]);
+	pg_assert_same('q', $answer[3]);
+}
+
+// A result row's text for each kind of value.
+function test_designer_console_value_text()
+{
+	$answer = designer_console_test_run(<<<'JS'
+out = [
+	_sdConsoleValueText('My "page"\n'),
+	_sdConsoleValueText(3),
+	_sdConsoleValueText(undefined),
+	_sdConsoleValueText(null),
+	_sdConsoleValueText(false),
+	_sdConsoleValueText(BigInt(10)),
+	_sdConsoleValueText(Symbol('k')),
+	_sdConsoleValueText([1, 'a']),
+	_sdConsoleValueText({ items: 2 }),
+	_sdConsoleValueText(new ReferenceError('x is not defined')),
+	_sdConsoleValueText(function go() {}),
+	_sdConsoleValueText({ nodeType: 1, tagName: 'H1', id: '', className: '' })
+];
+JS
+	);
+
+	if ($answer === null) {
+		return;
+	}
+
+	pg_assert_same(array(
+		'"My \"page\"\n"',
+		'3',
+		'undefined',
+		'null',
+		'false',
+		'10n',
+		'Symbol(k)',
+		'[1,"a"]',
+		'{"items":2}',
+		'ReferenceError: x is not defined',
+		'function go()',
+		'<h1>',
+	), $answer);
+}
+
+// Top-level let and const become var, so a window's eval keeps them for
+// the next line; inside brackets, strings and comments nothing changes.
+function test_designer_console_top_decl()
+{
+	$answer = designer_console_test_run(<<<'JS'
+var ge = eval;
+ge(_sdConsoleTopDecl('let kept = 41; const also = 1'));
+out = [
+	_sdConsoleTopDecl('let a = 1'),
+	_sdConsoleTopDecl('const {x, y} = o;\nlet [p] = q'),
+	_sdConsoleTopDecl('for (let i = 0; i < 2; i++) { let j = i; }'),
+	_sdConsoleTopDecl('"let s = 1"; // let c = 2\n/* const d */ x'),
+	_sdConsoleTopDecl('outlet = 1; obj.let = 2; let = 3'),
+	_sdConsoleTopDecl('f(); let z = `a ${1} let b`'),
+	ge('kept + also')
+];
+JS
+	);
+
+	if ($answer === null) {
+		return;
+	}
+
+	pg_assert_same(array(
+		'var a = 1',
+		"var {x, y} = o;\nvar [p] = q",
+		'for (let i = 0; i < 2; i++) { let j = i; }',
+		"\"let s = 1\"; // let c = 2\n/* const d */ x",
+		'outlet = 1; obj.let = 2; let = 3',
+		'f(); var z = `a ${1} let b`',
+		42,
+	), $answer);
+}
+
+// The hook keeps quiet while the line tries a text as an expression
+// under a policy without eval.
+function test_designer_console_hook_mute()
+{
+	$answer = designer_console_test_run(<<<'JS'
+var seen = [], listeners = {}, prevented = 0;
+var w = {
+	console: { log: function () {}, info: function () {}, warn: function () {}, error: function () {} },
+	addEventListener: function (t, fn) { (listeners[t] = listeners[t] || []).push(fn); },
+	removeEventListener: function () {},
+	__pgConsoleSink: function (e) { seen.push(e.text); }
+};
+_sdConsoleHook(w, _sdConsoleArgText, _sdConsoleStackFrame);
+w.__pgConsoleMute = true;
+listeners.error[0]({ target: w, message: 'SyntaxError: Unexpected token', preventDefault: function () { prevented++; } });
+w.__pgConsoleMute = false;
+listeners.error[0]({ target: w, message: 'later' });
+out = [seen, prevented];
+JS
+	);
+
+	if ($answer === null) {
+		return;
+	}
+
+	pg_assert_same(array(array('later'), 1), $answer);
 }

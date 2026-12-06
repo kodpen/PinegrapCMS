@@ -31186,6 +31186,22 @@ const StyleDesigner = (function () {
                         '</button>' +
                     '</div>' +
                     '<div class="sd-bp-quad-body sd-console-list" id="sd-bp-console" role="log" aria-live="off"></div>' +
+                    // The first paste's question, over the line, once a
+                    // browser (_sdConsoleInit()).
+                    '<div class="sd-console-ask" id="sd-console-ask" role="alertdialog" aria-labelledby="sd-console-ask-text" hidden>' +
+                        '<span class="bi bi-exclamation-triangle-fill" aria-hidden="true"></span>' +
+                        '<div><p id="sd-console-ask-text">' + esc(_sdT('Pasted code runs on this page as you. Paste only code you understand.')) + '</p>' +
+                            '<button type="button" class="sd-console-ask-btn" data-console-ask="paste">' + esc(_sdT('Paste')) + '</button>' +
+                            '<button type="button" class="sd-console-ask-btn" data-console-ask="cancel">' + esc(_sdT('Cancel')) + '</button>' +
+                        '</div>' +
+                    '</div>' +
+                    // The line that runs JavaScript on the canvas page; only
+                    // a user at design level has it (_sdConsoleLineSync()).
+                    '<div class="sd-console-line" id="sd-console-line" hidden>' +
+                        '<span class="bi bi-chevron-right" aria-hidden="true"></span>' +
+                        '<textarea id="sd-console-input" rows="1" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="' + esc(_sdT('Run JavaScript on this page')) + '" aria-label="' + esc(_sdT('Run JavaScript on this page')) + '"></textarea>' +
+                        '<kbd>' + esc(_sdT('Enter')) + '</kbd>' +
+                    '</div>' +
                 '</div>' +
             '</div>';
         canvas.appendChild(p);
@@ -31531,13 +31547,14 @@ const StyleDesigner = (function () {
 
     // Adds one row to `rows`: the same message again (level, text and place
     // as the last row's) counts on that row instead; a "Page loaded again"
-    // row ('reload') never repeats and is not the first row. The list keeps
-    // its last `max` rows. Returns `rows`.
+    // row ('reload') never repeats and is not the first row; a line typed
+    // ('input') and its result ('result') always get rows of their own. The
+    // list keeps its last `max` rows. Returns `rows`.
     function _sdConsoleAdd(rows, row, max) {
         var last = rows.length ? rows[rows.length - 1] : null;
         if (row.level === 'reload') {
             if (!last || last.level === 'reload') return rows;
-        } else if (last && last.level === row.level && last.text === row.text && last.url === row.url && last.line === row.line) {
+        } else if (last && row.level !== 'input' && row.level !== 'result' && last.level === row.level && last.text === row.text && last.url === row.url && last.line === row.line) {
             last.n = (last.n || 1) + 1;
             return rows;
         }
@@ -31548,12 +31565,14 @@ const StyleDesigner = (function () {
     }
 
     // The counts of the rows after the last "Page loaded again" row: all
-    // messages, errors, warnings, a repeated message counting each time.
+    // messages, errors, warnings, a repeated message counting each time. A
+    // line typed and its result are no messages; a line's error is an error.
     function _sdConsoleCounts(rows) {
         var c = { all: 0, error: 0, warn: 0 };
         for (var i = rows.length - 1; i >= 0; i--) {
             var r = rows[i];
             if (r.level === 'reload') break;
+            if (r.level === 'input' || r.level === 'result') continue;
             var n = r.n || 1;
             c.all += n;
             if (r.level === 'error') c.error += n;
@@ -31628,6 +31647,10 @@ const StyleDesigner = (function () {
         }
         var on = w.__pgConsoleOn = {
             error: function (ev) {
+                // The Console's line trying a text as an expression under a
+                // policy without eval (_sdConsoleRunScript()): its syntax
+                // error is the editor's question, not the page's.
+                if (w.__pgConsoleMute) { if (ev.preventDefault) ev.preventDefault(); return; }
                 var t = ev.target;
                 if (t && t !== w && t.nodeType === 1) {
                     var url = t.currentSrc || t.src || t.href || '';
@@ -31723,6 +31746,7 @@ const StyleDesigner = (function () {
     // Console can be seen, the list. The list stays at its end unless the
     // user scrolled up.
     function _sdConsoleDraw() {
+        _sdConsoleLineSync();
         var c = _sdConsoleCounts(_sdConsoleRows);
         var badge = document.getElementById('sd-console-count');
         if (badge) {
@@ -31755,7 +31779,7 @@ const StyleDesigner = (function () {
             list.innerHTML = '<div class="sd-bp-none sd-console-empty">' + esc(_sdT('No messages. What this page writes to the console, and its errors, appear here.')) + '</div>';
             return;
         }
-        var icons = { error: 'bi-x-circle-fill', warn: 'bi-exclamation-triangle-fill', info: 'bi-info-circle', log: 'bi-dot' };
+        var icons = { error: 'bi-x-circle-fill', warn: 'bi-exclamation-triangle-fill', info: 'bi-info-circle', log: 'bi-dot', input: 'bi-chevron-right', result: 'bi-arrow-return-left' };
         var html = '';
         rows.forEach(function (r) {
             if (r.level === 'reload') {
@@ -31772,6 +31796,282 @@ const StyleDesigner = (function () {
         });
         list.innerHTML = html;
         if (atEnd) list.scrollTop = list.scrollHeight;
+    }
+
+    // ── The line: JavaScript run on the canvas page ──
+    // What a line does lives on the canvas page only: nothing is saved or
+    // sent, and it is gone when the page is loaded again. What is typed is
+    // kept for Up and Down in this visit only; the first paste's answer is
+    // the one value a browser keeps.
+    var _SD_CONSOLE_HISTORY_MAX = 100;
+    var _SD_CONSOLE_PASTE_KEY = 'pinegrap_designer_console_paste';
+    var _sdConsoleHistory = [];
+    var _sdConsoleHistPos = 0;
+    var _sdConsoleDraft = '';
+    var _sdConsolePasteText = null;
+
+    // Who has the line: a user at design level (Designer or Administrator,
+    // pg_designer_access() 'full'). A Manager or a User edits content and
+    // gets the list without the line; anything unexpected has no line.
+    function _sdConsoleLineAllowed(access) {
+        return access === 'full';
+    }
+
+    // Adds a typed line to the history: an empty line or the same line as
+    // the last one is not added again; the history keeps its last `max`
+    // lines, oldest first. Returns `hist`.
+    function _sdConsoleHistoryPush(hist, code, max) {
+        code = String(code == null ? '' : code);
+        if (!code.trim()) return hist;
+        if (hist.length && hist[hist.length - 1] === code) return hist;
+        hist.push(code);
+        if (max > 0 && hist.length > max) hist.splice(0, hist.length - max);
+        return hist;
+    }
+
+    // One step through the history from `pos` (0 the oldest line,
+    // hist.length the line being typed): `dir` -1 is Up, 1 is Down. At
+    // hist.length the text is `draft`, what was typed before walking.
+    // Returns { pos, text, moved }; at either end it stays.
+    function _sdConsoleHistoryWalk(hist, pos, dir, draft) {
+        var n = hist.length;
+        pos = parseInt(pos, 10);
+        if (isNaN(pos) || pos > n) pos = n;
+        if (pos < 0) pos = 0;
+        var to = Math.max(0, Math.min(n, pos + (dir < 0 ? -1 : 1)));
+        return { pos: to, text: to === n ? String(draft == null ? '' : draft) : hist[to], moved: to !== pos };
+    }
+
+    // A line's value as its result row writes it: a string in quotes with
+    // its escapes ("abc"), a BigInt with its n, a symbol as Symbol(x), the
+    // rest as a console call writes it (_sdConsoleArgText()).
+    function _sdConsoleValueText(v) {
+        if (typeof v === 'string') return JSON.stringify(v);
+        if (typeof v === 'bigint') return String(v) + 'n';
+        if (typeof v === 'symbol') return v.toString();
+        return _sdConsoleArgText([v]);
+    }
+
+    // A line's top-level `let` and `const` written as `var`, so a variable
+    // a line makes stays for the next line: the canvas window's eval keeps
+    // a `var` and drops a `let`. Strings, comments and anything inside
+    // brackets are left as they are; `let` as a name is never a declaration
+    // here (it must be followed by a name or a destructuring pattern).
+    function _sdConsoleTopDecl(code) {
+        code = String(code == null ? '' : code);
+        var out = '', depth = 0, i = 0, n = code.length;
+        while (i < n) {
+            var c = code.charAt(i), d = code.charAt(i + 1), j;
+            if (c === '/' && (d === '/' || d === '*')) {
+                j = d === '/' ? code.indexOf('\n', i) : code.indexOf('*/', i + 2);
+                j = j < 0 ? n : (d === '/' ? j : j + 2);
+                out += code.slice(i, j);
+                i = j;
+                continue;
+            }
+            if (c === '"' || c === "'" || c === '`') {
+                j = i + 1;
+                while (j < n && code.charAt(j) !== c) j += code.charAt(j) === '\\' ? 2 : 1;
+                j = Math.min(n, j + 1);
+                out += code.slice(i, j);
+                i = j;
+                continue;
+            }
+            if (c === '{' || c === '(' || c === '[') depth++;
+            else if (c === '}' || c === ')' || c === ']') depth = Math.max(0, depth - 1);
+            if (depth === 0 && (c === 'l' || c === 'c') && !/[\w$.]/.test(code.charAt(i - 1))) {
+                var m = /^(let|const)(\s+)(?=[A-Za-z_$\[{])/.exec(code.slice(i, i + 12));
+                if (m && /(^|[;}\n])[ \t]*$/.test(out)) {
+                    out += 'var' + m[2];
+                    i += m[0].length;
+                    continue;
+                }
+            }
+            out += c;
+            i++;
+        }
+        return out;
+    }
+
+    // One row of the line's own: the line typed ('input'), its value
+    // ('result') or its error ('error'). The list goes to its end.
+    function _sdConsoleLine(level, text) {
+        text = String(text == null ? '' : text);
+        if (text.length > 4000) text = text.slice(0, 4000) + '…';
+        _sdConsoleAdd(_sdConsoleRows, { level: level, text: text, url: '', line: 0 }, _SD_CONSOLE_MAX);
+        var list = document.getElementById('sd-bp-console');
+        if (list) list._sdAtEnd = true;
+        _sdConsoleSoon();
+    }
+
+    // A line's value written; a promise is awaited and its value or its
+    // refusal written when it settles.
+    function _sdConsoleSettle(value) {
+        if (value && (typeof value === 'object' || typeof value === 'function')) {
+            var then;
+            try { then = value.then; } catch (e) { then = null; }
+            if (typeof then === 'function') {
+                try {
+                    then.call(value, function (v) {
+                        _sdConsoleLine('result', _sdConsoleValueText(v));
+                    }, function (e) {
+                        _sdConsoleLine('error', _sdT('Uncaught (in promise): {var:1}', _sdConsoleValueText(e)));
+                    });
+                    return;
+                } catch (e) {}
+            }
+        }
+        _sdConsoleLine('result', _sdConsoleValueText(value));
+    }
+
+    // Runs a line on the canvas page with that window's own eval: `this`
+    // and `document` are the page's, a variable stays for the next line
+    // (_sdConsoleTopDecl()). Under a policy without 'unsafe-eval' it runs
+    // as a script element instead (_sdConsoleRunScript()).
+    function _sdConsoleRun(code) {
+        _sdConsoleHistoryPush(_sdConsoleHistory, code, _SD_CONSOLE_HISTORY_MAX);
+        _sdConsoleHistPos = _sdConsoleHistory.length;
+        _sdConsoleDraft = '';
+        _sdConsoleLine('input', code);
+        var win = canvasDoc && canvasDoc.defaultView;
+        if (!win || typeof win.eval !== 'function') {
+            _sdConsoleLine('error', _sdT('The page is not loaded yet.'));
+            return;
+        }
+        var value;
+        try {
+            value = win.eval(_sdConsoleTopDecl(code));
+        } catch (e) {
+            if (e && e.name === 'EvalError' && /unsafe-eval|Content Security Policy|content security/i.test(String(e.message || ''))) {
+                _sdConsoleRunScript(win, code);
+                return;
+            }
+            _sdConsoleLine('error', _sdT('Uncaught {var:1}', _sdConsoleValueText(e)));
+            return;
+        }
+        _sdConsoleSettle(value);
+    }
+
+    // A line as a script element of the canvas page, for a policy that
+    // forbids eval: first as an expression whose value comes back through
+    // a holder on the window (a text that is no expression fails to parse,
+    // muted in the hook), else as statements that run without a value,
+    // their errors arriving through the hook as the page's.
+    function _sdConsoleRunScript(win, code) {
+        var doc = win.document, none = {};
+        function put(text) {
+            var s = doc.createElement('script');
+            s.textContent = text;
+            (doc.body || doc.documentElement).appendChild(s);
+            if (s.parentNode) s.parentNode.removeChild(s);
+        }
+        win.__pgConsoleRet = none;
+        win.__pgConsoleMute = true;
+        try {
+            put('try{window.__pgConsoleRet={v:(function(){return(\n' + String(code).replace(/[;\s]+$/, '') + '\n);}).call(window)};}catch(e){window.__pgConsoleRet={e:e};}');
+        } catch (e) {
+        } finally {
+            win.__pgConsoleMute = false;
+        }
+        var r = win.__pgConsoleRet;
+        try { delete win.__pgConsoleRet; } catch (e) { win.__pgConsoleRet = undefined; }
+        if (r !== none && r && typeof r === 'object') {
+            if ('e' in r) _sdConsoleLine('error', _sdT('Uncaught {var:1}', _sdConsoleValueText(r.e)));
+            else _sdConsoleSettle(r.v);
+            return;
+        }
+        try { put(code); } catch (e) {}
+    }
+
+    // The line shown only to a user who has it; without it, no question.
+    function _sdConsoleLineSync() {
+        var line = document.getElementById('sd-console-line');
+        if (!line) return;
+        var on = _sdConsoleLineAllowed(_design && _design.access);
+        line.hidden = !on;
+        if (!on) {
+            var ask = document.getElementById('sd-console-ask');
+            if (ask) ask.hidden = true;
+        }
+    }
+
+    // The line grows with its text up to a few lines, then scrolls.
+    function _sdConsoleFit(input) {
+        input.style.height = 'auto';
+        input.style.height = Math.min(input.scrollHeight, 140) + 'px';
+    }
+
+    // The line's keys and its first paste: Enter runs, Shift + Enter makes
+    // a new line, Up on the first line and Down on the last walk through
+    // what was typed. The first paste asks once a browser.
+    function _sdConsoleLineInit() {
+        var input = document.getElementById('sd-console-input');
+        var ask = document.getElementById('sd-console-ask');
+        if (!input) return;
+        input.addEventListener('input', function () { _sdConsoleFit(input); });
+        input.addEventListener('keydown', function (e) {
+            if (e.isComposing || e.keyCode === 229) return;
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                e.stopPropagation();
+                var code = input.value;
+                if (!code.trim()) return;
+                input.value = '';
+                _sdConsoleFit(input);
+                _sdConsoleRun(code);
+                return;
+            }
+            if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && !e.shiftKey && !e.altKey && !e.ctrlKey && !e.metaKey) {
+                e.stopPropagation();
+                var v = input.value, at = input.selectionStart, up = e.key === 'ArrowUp';
+                if (at !== input.selectionEnd) return;
+                if (up ? v.slice(0, at).indexOf('\n') !== -1 : v.slice(at).indexOf('\n') !== -1) return;
+                if (_sdConsoleHistPos >= _sdConsoleHistory.length) _sdConsoleDraft = v;
+                var w = _sdConsoleHistoryWalk(_sdConsoleHistory, _sdConsoleHistPos, up ? -1 : 1, _sdConsoleDraft);
+                if (!w.moved) return;
+                e.preventDefault();
+                _sdConsoleHistPos = w.pos;
+                input.value = w.text;
+                _sdConsoleFit(input);
+                input.setSelectionRange(w.text.length, w.text.length);
+            }
+        });
+        input.addEventListener('paste', function (e) {
+            var answered = false;
+            try { answered = localStorage.getItem(_SD_CONSOLE_PASTE_KEY) === '1'; } catch (x) {}
+            if (answered || !ask) return;
+            var text = e.clipboardData ? e.clipboardData.getData('text/plain') : '';
+            if (!text) return;
+            e.preventDefault();
+            _sdConsolePasteText = text;
+            ask.hidden = false;
+            var first = ask.querySelector('[data-console-ask="paste"]');
+            if (first) first.focus();
+        });
+        if (ask) {
+            ask.addEventListener('click', function (e) {
+                var b = e.target.closest ? e.target.closest('[data-console-ask]') : null;
+                if (!b) return;
+                var text = _sdConsolePasteText;
+                _sdConsolePasteText = null;
+                ask.hidden = true;
+                input.focus();
+                if (b.getAttribute('data-console-ask') !== 'paste' || text == null) return;
+                try { localStorage.setItem(_SD_CONSOLE_PASTE_KEY, '1'); } catch (x) {}
+                var done = false;
+                try { done = document.execCommand('insertText', false, text); } catch (x) {}
+                if (!done) input.setRangeText(text, input.selectionStart, input.selectionEnd, 'end');
+                _sdConsoleFit(input);
+            });
+            ask.addEventListener('keydown', function (e) {
+                if (e.key !== 'Escape') return;
+                e.preventDefault();
+                e.stopPropagation();
+                _sdConsolePasteText = null;
+                ask.hidden = true;
+                input.focus();
+            });
+        }
     }
 
     // The Console's tools row: the filter and Clear. The list remembers
@@ -31800,6 +32100,7 @@ const StyleDesigner = (function () {
             _sdConsoleRows.length = 0;
             _sdConsoleDraw();
         });
+        _sdConsoleLineInit();
         _sdConsoleDraw();
     }
 

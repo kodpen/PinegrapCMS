@@ -752,6 +752,7 @@
     "Paste the whole refresh token, with no spaces.": "Yenileme belirtecinin tamamını boşluksuz yapıştırın.",
     "Paste what was copied": "Kopyalananı yapıştır",
     "Pasted as text — the markup is shown, not applied.": "Metin olarak yapıştırıldı — işaretleme uygulanmadı, gösteriliyor.",
+    "Pasted code runs on this page as you. Paste only code you understand.": "Yapıştırılan kod bu sayfada sizin adınıza çalışır. Yalnızca anladığınız kodu yapıştırın.",
     "Pasted markup": "Yapıştırılan kod",
     "Pasted: {var:1} boxes": "Yapıştırıldı: {var:1} kutu",
     "Pastel Highlighters": "Pastel Fosforlu Kalemler",
