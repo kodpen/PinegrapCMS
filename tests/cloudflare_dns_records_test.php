@@ -74,3 +74,14 @@ function test_cloudflare_dns_reads_every_page()
 	$source = cloudflare_dns_records_source();
 	pg_assert_true(strpos($source, 'pg_cloudflare_dns_next_page($resp_dns_page)') !== false, 'the DNS read follows the pages');
 }
+
+function test_cloudflare_dns_forms_keep_a_custom_period()
+{
+	// The redirect after a record change keeps start_date and end_date only
+	// when the form posted them, as the switches and Clear Cache do.
+	$source = cloudflare_dns_records_source();
+
+	pg_assert_contains('<form method="post" id="pg-cf-delete-form" class="d-none">\' . $period_fields . \'', $source, 'Delete posts the period');
+	pg_assert_contains('<input type="hidden" name="action" value="add_record">\'.$period_fields.\'', $source, 'Add Record posts the period');
+	pg_assert_contains('<input type="hidden" name="action" value="edit_record">\'.$period_fields.\'', $source, 'Edit Record posts the period');
+}

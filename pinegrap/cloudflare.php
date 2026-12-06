@@ -1054,7 +1054,7 @@ print pg_page_shell([
         ' . pg_list_table_html($dns_list['source'], $dns_list['page'], lang('DNS Records')) . '
       </div>
     </section>
-    <form method="post" id="pg-cf-delete-form" class="d-none">
+    <form method="post" id="pg-cf-delete-form" class="d-none">' . $period_fields . '
       ' . get_token_field() . '
       <input type="hidden" name="action" value="delete_record">
       <input type="hidden" name="id" value="">
@@ -1179,7 +1179,7 @@ print pg_page_shell([
 <dialog class="dialog" id="addModal" aria-labelledby="addModal_title">
     <form method="post" class="d-contents">
       '.get_token_field().'
-      <input type="hidden" name="action" value="add_record">
+      <input type="hidden" name="action" value="add_record">'.$period_fields.'
       <div class="dialog-header"><h5 class="dialog-title" id="addModal_title">' . lang('Add DNS Record') . '</h5><button type="button" class="btn-close" data-bs-dismiss="dialog" aria-label="' . h(lang('Close')) . '"></button></div>
       <div class="dialog-body">
         <div class="row g-5">
@@ -1291,7 +1291,7 @@ print pg_page_shell([
 <dialog class="dialog" id="editModal" aria-labelledby="editModal_title">
     <form method="post" class="d-contents">
       '.get_token_field().'
-      <input type="hidden" name="action" value="edit_record">
+      <input type="hidden" name="action" value="edit_record">'.$period_fields.'
       <input type="hidden" name="id" id="edit_id">
       <div class="dialog-header"><h5 class="dialog-title" id="editModal_title">' . lang('Edit DNS Record') . '</h5><button type="button" class="btn-close" data-bs-dismiss="dialog" aria-label="' . h(lang('Close')) . '"></button></div>
       <div class="dialog-body">
