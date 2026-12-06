@@ -4,7 +4,7 @@ description: The assistant box's second assistants (fallback, second): keys, che
 ---
 
 ## Where is it?
-- `includes/workspace/assist_second.php` (loaded after `assist_agents.php`), the canvas part `assets/js/workspace_flow_assist_second.js` (`window.PGWsFlowAssistSecond`, in `workspace_flow.min.js` after the outside sources' file); tests `tests/workspace_assist_second_test.php`. Built in AB24 (plan flows-assist-box).
+- `includes/workspace/assist_second.php` (loaded after `assist_agents.php`), the canvas part `assets/js/workspace_flow_assist_second.js` (`window.PGWsFlowAssistSecond`, in `workspace_flow.min.js` after the outside sources' file); tests `tests/workspace_assist_second_test.php`.
 
 ## Which keys does the box keep?
 - `fallback` {assistant, after}: another assistant value than the box's own ('' none, the default), `after` minutes 15 (5-120; the select offers 5, 10, 15, 30, 60, 120). `second` {assistant}: '' ("None") by default, never the box's own assistant.

@@ -30,4 +30,4 @@ description: Flow box "Complete with an assistant" (kind assist): settings, chec
 - `ws_assist_jobs` (one row a run of a box: step, node, card, actor, assistant, mode, status, outcome, `config`, `log`, `summary`, counts, tokens, cursor, times; states queued, running, waiting, done, stopped, failed) and `ws_assist_items` (one a record: position, record, status, hash, request, note, question, answer; `idx_record` finds a record's last look). `assist_job_id` on `ws_ai_requests` and `ws_ai_changes` (0 none). VARCHAR states, never ENUM.
 - Step `upgrade_2026_11_0_ws_assist_jobs()`, 11.0.302; both tables in `get_tables()`. Written by the jobs (`workspace-flows-assist-jobs.md`).
 
-Related: docs/memory/plans/flows-assist-box.md, docs/memory/workspace/workspace-flows-adding.md
+Related: docs/memory/workspace/workspace-flows-assist-overview.md

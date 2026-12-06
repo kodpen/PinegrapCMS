@@ -1,6 +1,6 @@
 ---
 name: decisions-made-workspace-63
-description: Decisions made, workspace part 63 (2026-12-03 to 12-05): the flow box "Complete with an assistant" (kind assist): proposes by default, writes as far as its permission goes, a safeguard is a setting, its schema, a picture per screen part
+description: Decisions made, workspace part 63 (2026-12-03 to 12-05): the "Complete with an assistant" flow box proposes by default, writes as far as its permission goes; its schema and pictures
 ---
 
 ## Where are the rules and the earlier parts?
