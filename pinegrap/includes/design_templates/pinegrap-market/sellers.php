@@ -96,25 +96,35 @@ $seller_list_card = function () use ($el, $para, $link, $span, $icon, $col, $bin
         )),
     ), '6', '4');
 };
-// The cards of a list, in rows of three.
-$seller_grid = function () use ($widget_root, $row, $loop, $seller_list_card) {
-    return $widget_root(array($row(array($loop(array($seller_list_card()))), '4')));
+// The cards of a list, in rows of three, rising one after another as
+// they come into view.
+$seller_grid = function () use ($widget_root, $row, $loop, $seller_list_card, $rise) {
+    return $widget_root(array($rise($row(array($loop(array($seller_list_card()))), '4'), 100)));
 };
 
 // The links above the list that narrow it: one per category and one per
 // city, each opening the list with the filter set.
-$seller_filter_bar = function () use ($el, $link, $span, $attr, $seller_category_titles, $seller_city_names) {
-    $chips = function ($label, $param, $values) use ($el, $link, $span) {
+// A category's link carries its icon, as the Makers' Hero's ways in do.
+$seller_filter_bar = function () use ($el, $link, $span, $icon, $attr, $categories, $seller_city_names) {
+    $chips = function ($label, $param, $values) use ($el, $link, $span, $icon) {
         $children = array($span($label, 'small fw-semibold text-body-secondary me-1', lang('Label')));
         $children[] = $link(lang('All'), '{{page:sellers}}', 'btn btn-sm btn-outline-secondary');
-        foreach ($values as $v) {
-            $children[] = $link($v, '{{page:sellers}}?' . $param . '=' . rawurlencode($v), 'btn btn-sm btn-outline-secondary');
+        foreach ($values as $v => $chip_icon) {
+            $href = '{{page:sellers}}?' . $param . '=' . rawurlencode($v);
+            $children[] = $chip_icon === ''
+                ? $link($v, $href, 'btn btn-sm btn-outline-secondary')
+                : $el('a', 'btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1', $v, array(
+                    $icon($chip_icon),
+                    $span($v, '', lang('Link Text')),
+                ), array('href' => $href));
         }
         return $el('div', 'd-flex flex-wrap align-items-center gap-2 mb-2', $label, $children);
     };
+    $category_chips = array();
+    foreach ($categories as $c) $category_chips[$c['title']] = $c['icon'];
     return $el('nav', 'mb-4', lang('Filters'), array(
-        $chips(lang('Category'), 'category', $seller_category_titles),
-        $chips(lang('City'), 'city', $seller_city_names),
+        $chips(lang('Category'), 'category', $category_chips),
+        $chips(lang('City'), 'city', array_fill_keys($seller_city_names, '')),
     ), array('_attrs' => array($attr('aria-label', lang('Filter the makers')))));
 };
 
@@ -312,41 +322,44 @@ $seller_widgets = array(
                         ), array('href' => '{{page:sellers}}')),
                         $edit_button(),
                     )),
-                    $optional_image('cover', 'shop_name', 'rounded-4 object-fit-cover', 'ratio ratio-21x9 mb-4',
-                        $photo('shop-clay', 1200, 675), $seller_sample['name']),
+                    // The Maker Spotlight's card: the cover, the logo half
+                    // over its edge, the category, the shop's name, its
+                    // line, the maker's facts and the story; beside it the
+                    // shop's button and the one-cart note.
                     $row(array(
                         $col(array(
-                            $el('div', 'd-flex align-items-center gap-3 mb-3', lang('Shop'), array(
-                                $el('div', 'pg-hide-if-empty flex-shrink-0', lang('Logo'), array(
+                            $fx($el('div', 'card border-0 shadow-sm overflow-hidden', lang('Maker Card'), array(
+                                $optional_image('cover', 'shop_name', 'object-fit-cover', 'ratio ratio-21x9 bg-body-tertiary',
+                                    $photo('shop-clay', 1200, 514), $seller_sample['name']),
+                                $el('div', 'pg-hide-if-empty', lang('Logo'), array(
                                     $el('span', 'pg-field-value d-block', lang('Picture Frame'), array(
-                                        $image($photo('logo-clay', 400, 400), lang('Logo'), 'rounded-circle border object-fit-cover',
-                                            array('width' => '72', 'height' => '72', '_bindings' => array('src' => 'logo', 'alt' => 'shop_name'))),
+                                        $image($photo('logo-clay', 400, 400), lang('Logo'), 'pg-market-avatar shadow-sm',
+                                            array('width' => '88', 'height' => '88', '_bindings' => array('src' => 'logo', 'alt' => 'shop_name'))),
                                     )),
                                 )),
-                                $el('div', '', lang('Title'), array(
-                                    $heading('h1', $seller_sample['name'], 'display-6 fw-semibold mb-1', $bind('shop_name')),
-                                    $el('p', 'd-flex flex-wrap align-items-center gap-2 text-body-secondary mb-0', lang('Maker and Place'), array(
-                                        $icon('bi-person'),
-                                        $span($seller_sample['maker'], 'fw-semibold', lang('Maker'), $bind('maker')),
-                                        $icon('bi-geo-alt', 'ms-2'),
-                                        $span($cities[$seller_sample['city']], '', lang('City'), $bind('city')),
-                                        $span($categories[$seller_sample['category']]['title'], 'badge rounded-pill bg-primary-subtle text-primary-emphasis', lang('Category'), $bind('category')),
+                                $el('div', 'card-body p-4 pt-3', lang('Card Body'), array(
+                                    $para($categories[$seller_sample['category']]['title'], 'pmk-eyebrow text-uppercase fw-semibold text-primary mb-2', $bind('category')),
+                                    $heading('h1', $seller_sample['name'], 'display-6 fw-semibold mb-2', $bind('shop_name')),
+                                    $para($seller_sample['tagline'], 'lead text-body-secondary mb-4', $bind('tagline')),
+                                    $market_facts(array(
+                                        array(lang('Maker'), $seller_sample['maker'], $bind('maker')),
+                                        array(lang('City'), $cities[$seller_sample['city']], $bind('city')),
+                                    )),
+                                    $el('div', 'pg-hide-if-empty', lang('Story'), array(
+                                        $heading('h2', lang('The story'), 'h5 fw-semibold mb-2'),
+                                        $el('div', 'pg-field-value lh-lg', lang('Value'), array(), array_merge(array('text' => $seller_sample['story']), $bind('story'))),
                                     )),
                                 )),
-                            )),
-                            $para($seller_sample['tagline'], 'lead mb-4', $bind('tagline')),
-                            $el('div', 'pg-hide-if-empty mb-4', lang('Story'), array(
-                                $heading('h2', lang('The story'), 'h5 fw-semibold mb-2'),
-                                $el('div', 'pg-field-value lh-lg', lang('Value'), array(), array_merge(array('text' => $seller_sample['story']), $bind('story'))),
-                            )),
+                            )), $fade_in),
                         ), '', '8'),
                         $col(array(
-                            $el('aside', 'card border-0 bg-body-tertiary rounded-4', lang('Shop Card'), array(
+                            $fx($el('aside', 'card border-0 bg-body-tertiary', lang('Shop Card'), array(
                                 $el('div', 'card-body p-4', lang('Card Body'), array(
                                     $para(lang('Every order is sold and sent by us, in one cart with the other shops.'), 'small text-body-secondary mb-3'),
                                     $seller_shop_button(),
                                 )),
-                            )),
+                            )), array('effect' => 'slide-up', 'trigger' => 'view', 'duration' => 700, 'delay' => 150)),
+                            $fx($market_cart_note('mt-4'), array('effect' => 'fade', 'trigger' => 'view', 'duration' => 600, 'delay' => 300)),
                         ), '', '4'),
                     ), '4', '', 'g-lg-5'),
                 ), $show_when('record_found')),

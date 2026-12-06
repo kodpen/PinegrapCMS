@@ -151,7 +151,7 @@ $shop_pages[] = array(
         $el('section', 'py-5 border-top bg-body-tertiary', lang('With Every Order'), array(
             $container(array(
                 $section_header(lang('With every order'), lang('One cart, whichever shop it came from'), lang('How it works'), '{{page:how_it_works}}'),
-                $promise_row(),
+                $rise($promise_row(), 100),
             )),
         )),
         $shared('maker_band'),
@@ -192,7 +192,7 @@ $shop_pages[] = array_merge($shop_page('product', lang('product-detail'), lang('
     ), array_merge(array('id' => 'reviews'), $shop_fade)),
     $el('section', 'py-5 border-top bg-body-tertiary', lang('With Every Order'), array(
         $container(array(
-            $promise_row(),
+            $rise($promise_row(), 100),
             $el('div', 'd-flex flex-wrap gap-2 mt-4', lang('Buttons'), array(
                 $link(lang('Meet the makers'), '{{page:sellers}}', 'btn btn-outline-primary px-4'),
                 $link(lang('Help with an Order'), '{{page:help}}', 'btn btn-outline-secondary px-4'),

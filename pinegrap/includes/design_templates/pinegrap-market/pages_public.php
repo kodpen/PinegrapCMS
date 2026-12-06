@@ -113,6 +113,78 @@ $category_tiles = array();
 foreach (array_keys($categories) as $key) $category_tiles[] = $category_tile($key);
 
 // ── Home ────────────────────────────────────────────────────────────────
+// The Makers' Hero: the ways in by category beside a collage of three
+// featured pieces, each tagged with the maker who made it.
+$hero_categories = array();
+foreach ($categories as $key => $c) {
+    $hero_categories[] = $el('a', 'btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1', $c['title'], array(
+        $icon($c['icon']),
+        $span($c['title'], '', lang('Link Text')),
+    ), array('href' => '{{page:categories}}#category-' . $key));
+}
+
+// The Maker Spotlight: the first featured maker's shop beside three of its
+// pieces, each with the price the shop shows.
+$spotlight_key = 'clay';
+foreach ($sellers as $key => $s) {
+    if (!empty($s['featured'])) {
+        $spotlight_key = $key;
+        break;
+    }
+}
+$spotlight = $sellers[$spotlight_key];
+$spotlight_pieces = array();
+foreach (array_keys($market_products[$spotlight_key]) as $i) $spotlight_pieces[] = $market_shop_piece($spotlight_key, $i);
+
+// The One Cart: the featured pieces of three makers in a sample basket,
+// with one delivery and one total in every currency the prices list.
+$basket_lines = array(array('clay', 0), array('silver', 0), array('grove', 0));
+$basket_delivery = array('USD' => 6, 'EUR' => 6, 'GBP' => 5, 'TRY' => 260);
+$basket_subtotal = array();
+foreach ($basket_lines as $b) {
+    foreach ($market_products[$b[0]][$b[1]]['price'] as $currency => $amount) {
+        $basket_subtotal[$currency] = (isset($basket_subtotal[$currency]) ? $basket_subtotal[$currency] : 0) + $amount;
+    }
+}
+$basket_total = array();
+foreach ($basket_subtotal as $currency => $amount) {
+    $basket_total[$currency] = $amount + (isset($basket_delivery[$currency]) ? $basket_delivery[$currency] : 0);
+}
+$basket_groups = array();
+foreach ($basket_lines as $b) {
+    $s = $sellers[$b[0]];
+    $p = $market_products[$b[0]][$b[1]];
+    $basket_groups[] = $el('div', 'pg-market-group', $s['name'], array(
+        $el('p', 'small fw-semibold text-body-secondary d-flex align-items-center gap-2 mb-2', lang('Maker'), array(
+            $icon('bi-shop'),
+            $span($s['name'], '', lang('Text')),
+        )),
+        $el('div', 'd-flex align-items-center gap-3', lang('Piece'), array(
+            $image($photo($b[0] . '-' . ($b[1] + 1), 112, 112), $p['title'], 'pg-market-thumb', $lazy),
+            $span($p['title'], 'flex-grow-1 fw-semibold text-body-emphasis', lang('Title')),
+            $span($money($p['price']), 'pg-market-price fw-semibold', lang('Price')),
+        )),
+    ));
+}
+$basket_sum = function ($label, $amount, $strong = false) use ($el, $span) {
+    return array(
+        $el('dt', $strong ? 'fw-bold text-body-emphasis' : 'fw-normal text-body-secondary', lang('Term'), array($span($label, '', lang('Text')))),
+        $el('dd', $strong ? 'fw-bold text-body-emphasis' : '', lang('Value'), array($span($amount, 'pg-market-price', lang('Value')))),
+    );
+};
+// The market's steps as the One Cart's points, each with its icon.
+$basket_icons = array('bi-search', 'bi-basket', 'bi-truck', 'bi-chat-heart');
+$basket_points = array();
+foreach (array_values($market_steps) as $n => $st) {
+    $basket_points[] = $el('li', 'd-flex gap-3', $st[0], array(
+        $icon($basket_icons[$n % 4], 'fs-4 text-primary'),
+        $el('div', '', lang('Text'), array(
+            $heading('h3', $st[0], 'h6 fw-semibold mb-1'),
+            $para($st[1], 'small text-body-secondary mb-0'),
+        )),
+    ));
+}
+
 $public_pages[] = array(
     'key'              => 'home',
     'name'             => lang('home'),
@@ -120,39 +192,85 @@ $public_pages[] = array(
     'title'            => lang('Home Page'),
     'meta_description' => lang('A market of independent makers: ceramics, jewellery, prints, woven bags and pantry goods made by hand, in one cart.'),
     'tree'             => $page(array(
-        // The market in one line, the search and the two ways on.
-        $el('section', 'py-5 bg-body-tertiary overflow-hidden pmk-hero', lang('Hero'), array(
+        // The market in one line, the search, the two ways on and the
+        // categories, beside the pieces and who made them. The words rise
+        // on load, the collage and the one-cart note fade in after them.
+        $el('section', 'py-5 overflow-hidden', lang('Marketplace Hero'), array(
             $container(array(
                 $row(array(
                     $col(array(
-                        $para(lang('Made by hand, sold by us'), 'pmk-eyebrow text-uppercase fw-semibold text-primary mb-2'),
-                        $heading('h1', lang('Things made by people you can name'), 'display-4 fw-semibold mb-3'),
-                        $para(lang('Bowls, rings, prints and pantry goods from independent makers, in one cart and one delivery.'), 'lead text-body-secondary mb-4'),
-                        $search_box('mk-hero-search', 'mb-4 pmk-search'),
-                        $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
-                            $link(lang('Shop by category'), '{{page:categories}}', 'btn btn-primary btn-lg px-4'),
-                            $link(lang('Meet the makers'), '{{page:sellers}}', 'btn btn-outline-primary btn-lg px-4'),
-                        )),
+                        $fx($el('div', '', lang('Body'), array(
+                            $para(lang('Made by hand, sold by us'), 'pmk-eyebrow text-uppercase fw-semibold text-primary mb-2'),
+                            $heading('h1', lang('Things made by people you can name'), 'display-4 fw-semibold mb-3'),
+                            $para(lang('Bowls, rings, prints and pantry goods from independent makers, in one cart and one delivery.'), 'lead text-body-secondary mb-4'),
+                            $search_box('mk-hero-search', 'mb-4 pmk-search'),
+                            $el('div', 'd-flex flex-wrap gap-2 mb-4', lang('Buttons'), array(
+                                $link(lang('Shop by category'), '{{page:categories}}', 'btn btn-primary btn-lg px-4'),
+                                $link(lang('Meet the makers'), '{{page:sellers}}', 'btn btn-secondary btn-lg px-4'),
+                            )),
+                            $para(lang('Browse'), 'small fw-semibold text-body-secondary mb-2'),
+                            $el('div', 'd-flex flex-wrap gap-2', lang('Categories'), $hero_categories),
+                        )), array('effect' => 'slide-up', 'trigger' => 'load', 'duration' => 800)),
                     ), '', '6'),
                     $col(array(
-                        $el('div', 'ratio ratio-4x3 rounded-4 overflow-hidden bg-body-tertiary', lang('Picture Frame'), array(
-                            $image($photo('hero', 1200, 900), lang('A maker glazing a stoneware bowl at a workbench'), 'object-fit-cover'),
+                        $fx($market_collage(array(array('clay', 0), array('silver', 0), array('ink', 0))),
+                            array('effect' => 'fade', 'trigger' => 'load', 'duration' => 800, 'delay' => 200)),
+                        $fx($market_cart_note(), array('effect' => 'fade', 'trigger' => 'load', 'duration' => 600, 'delay' => 400)),
+                    ), '', '6'),
+                ), '4', '', 'g-lg-5 align-items-center'),
+            ), 'py-lg-4'),
+        )),
+
+        // The categories, each opening its part of the categories page.
+        $el('section', 'py-5 border-top', lang('Categories'), array(
+            $container(array(
+                $section_header(lang('Browse'), lang('Shop by category'), lang('All categories'), '{{page:categories}}'),
+                $rise($row($category_tiles, '3'), 100),
+            )),
+        )),
+
+        // One maker's shop: cover and portrait, the story and its facts,
+        // beside three of its pieces. The card fades in, the pieces rise.
+        $el('section', 'py-5 bg-body-tertiary', lang('Marketplace (Maker Spotlight)'), array(
+            $container(array(
+                $row(array(
+                    $col(array(
+                        $fx($el('article', 'card border-0 shadow-sm overflow-hidden h-100', lang('Maker Card'), array(
+                            $el('div', 'ratio ratio-21x9 bg-body-tertiary', lang('Cover'), array(
+                                $image($photo('shop-' . $spotlight_key, 1200, 514), $spotlight['tagline'], 'object-fit-cover', $lazy),
+                            )),
+                            $image($photo('logo-' . $spotlight_key, 176, 176), $spotlight['maker'], 'pg-market-avatar shadow-sm', $lazy),
+                            $el('div', 'card-body p-4 pt-3', lang('Card Body'), array(
+                                $para(lang('Maker of the month'), 'pmk-eyebrow text-uppercase fw-semibold text-primary mb-2'),
+                                $heading('h2', $spotlight['name'], 'h3 fw-semibold mb-1'),
+                                $el('p', 'd-flex flex-wrap align-items-center gap-2 text-body-secondary mb-3', lang('Maker and Place'), array(
+                                    $icon('bi-person'),
+                                    $span($spotlight['maker'], 'fw-semibold', lang('Maker')),
+                                    $icon('bi-geo-alt', 'ms-2'),
+                                    $span($cities[$spotlight['city']], '', lang('City')),
+                                )),
+                                $para($spotlight['story'], 'mb-4'),
+                                $market_facts(array(
+                                    array(lang('Category'), $categories[$spotlight['category']]['title']),
+                                    array(lang('Pieces'), (string)count($market_products[$spotlight_key])),
+                                )),
+                                $link(lang('See the makers'), $makers_in($spotlight['category']), 'btn btn-primary px-4'),
+                            )),
+                        )), $fade_in),
+                    ), '', '6'),
+                    $col(array(
+                        $para(lang('From the shop'), 'small text-uppercase fw-semibold text-body-secondary mb-3'),
+                        $rise($el('div', 'pg-market-pieces', lang('Pieces'), $spotlight_pieces)),
+                        $el('div', 'mt-4', lang('More'), array(
+                            $link(lang('All Makers'), '{{page:sellers}}', 'btn btn-secondary px-4'),
                         )),
                     ), '', '6'),
                 ), '4', '', 'g-lg-5 align-items-center'),
             )),
         )),
 
-        // The categories, each opening its part of the categories page.
-        $el('section', 'py-5', lang('Categories'), array(
-            $container(array(
-                $section_header(lang('Browse'), lang('Shop by category'), lang('All categories'), '{{page:categories}}'),
-                $row($category_tiles, '3'),
-            )),
-        )),
-
         // The makers the home page puts first: the Sellers list.
-        $el('section', 'py-5 bg-body-tertiary', lang('Makers'), array(
+        $el('section', 'py-5', lang('Makers'), array(
             $container(array(
                 $section_header(lang('The makers'), lang('Shops we love'), lang('All Makers'), '{{page:sellers}}'),
                 $widget('home_sellers'),
@@ -160,40 +278,56 @@ $public_pages[] = array(
         )),
 
         // A first piece from each maker.
-        $el('section', 'py-5', lang('Featured Products'), array(
+        $el('section', 'py-5 bg-body-tertiary', lang('Featured Products'), array(
             $container(array(
                 $section_header(lang('Just made'), lang('Something from every maker'), lang('Gift Guide'), '{{page:gift_guide}}'),
-                $row($featured_cards, '4'),
+                $rise($row($featured_cards, '4'), 100),
+            )),
+        )),
+
+        // Many makers, one order: the steps beside a sample basket whose
+        // pieces sit under their makers, with one delivery and one total.
+        $el('section', 'py-5', lang('Marketplace (One Cart)'), array(
+            $container(array(
+                $row(array(
+                    $col(array(
+                        $fx($el('div', '', lang('Section Header'), array(
+                            $para(lang('How it works'), 'pmk-eyebrow text-uppercase fw-semibold text-primary mb-2'),
+                            $heading('h2', lang('Many makers, one order'), 'h2 fw-semibold mb-3'),
+                            $para(lang('Everything goes into one cart and one checkout.'), 'lead text-body-secondary mb-4'),
+                        )), $fade_in),
+                        $rise($el('ol', 'list-unstyled d-grid gap-4 mb-4', lang('Steps'), $basket_points), 100),
+                        $link(lang('How it works'), '{{page:how_it_works}}', 'btn btn-secondary px-4'),
+                    ), '', '6'),
+                    $col(array(
+                        $fx($el('aside', 'pg-market-basket card border shadow-sm p-4', lang('Basket'), array_merge(
+                            array($el('div', 'd-flex align-items-center justify-content-between gap-2', lang('Basket Header'), array(
+                                $span(lang('Your basket'), 'fw-semibold text-body-emphasis', lang('Title')),
+                                $span(str_replace('{var}', (string)count($basket_lines), lang('{var} makers')), 'badge text-bg-primary', lang('Badge')),
+                            ))),
+                            $basket_groups,
+                            array(
+                                $el('dl', 'pg-market-sum mb-4', lang('Summary'), array_merge(
+                                    $basket_sum(lang('Subtotal'), $money($basket_subtotal)),
+                                    $basket_sum(lang('One delivery'), $money($basket_delivery)),
+                                    $basket_sum(lang('Total'), $money($basket_total), true)
+                                )),
+                                $link(lang('Shop by category'), '{{page:categories}}', 'btn btn-primary w-100'),
+                            )
+                        )), array('effect' => 'slide-up', 'trigger' => 'view', 'duration' => 700, 'delay' => 150)),
+                    ), '', '5', '', '12', 'offset-lg-1'),
+                ), '4', '', 'g-lg-5 align-items-center'),
             )),
         )),
 
         // What every order comes with, and after it the market's own Google
         // reviews, which show once Google Reviews is set up.
         $el('section', 'py-5 border-top', lang('Promises'), array(
-            $container(array($promise_row(), $widget('google_reviews'))),
-        )),
-
-        // How it works, in four steps beside a picture.
-        $el('section', 'py-5 bg-body-tertiary', lang('How it works'), array(
-            $container(array(
-                $row(array(
-                    $col(array(
-                        $el('div', 'ratio ratio-4x3 rounded-4 overflow-hidden bg-body-tertiary', lang('Picture Frame'), array(
-                            $image($photo('parcel', 1200, 900), lang('A parcel wrapped in paper and string on a packing table'), 'object-fit-cover', $lazy),
-                        )),
-                    ), '', '6'),
-                    $col(array(
-                        $para(lang('How it works'), 'pmk-eyebrow text-uppercase fw-semibold text-primary mb-2'),
-                        $heading('h2', lang('Many makers, one order'), 'h2 fw-semibold mb-4'),
-                        $market_step_list($market_steps),
-                        $link(lang('How it works'), '{{page:how_it_works}}', 'btn btn-outline-primary px-4 mt-4'),
-                    ), '', '6'),
-                ), '4', '', 'g-lg-5 align-items-center'),
-            )),
+            $container(array($rise($promise_row(), 100), $widget('google_reviews'))),
         )),
 
         // The newest from the Journal.
-        $el('section', 'py-5', lang('From the Journal'), array(
+        $el('section', 'py-5 bg-body-tertiary', lang('From the Journal'), array(
             $container(array(
                 $section_header(lang('Journal'), lang('Stories from the workshops'), lang('All stories'), '{{page:blog}}'),
                 $widget('home_posts'),
@@ -238,7 +372,7 @@ foreach ($categories as $key => $c) {
                     $link(lang('See the makers'), $makers_in($key), 'btn btn-outline-primary px-4'),
                 ), '', '8'),
             ), '4', '', 'g-lg-5 align-items-center mb-4'),
-            $row($category_cards, '4'),
+            $rise($row($category_cards, '4'), 100),
         )),
     ), $searchable('category-' . $key, $c['topics']));
     $band_n++;
@@ -286,7 +420,7 @@ $public_pages[] = array(
         $el('section', 'py-5 bg-body-tertiary', lang('Promises'), array(
             $container(array(
                 $section_header(lang('Every order'), lang('What every order comes with')),
-                $promise_row(),
+                $rise($promise_row(), 100),
             )),
         )),
         $market_band('delivery', lang('Delivery'), lang('Packed once, tracked to your door'),
@@ -332,30 +466,33 @@ $public_pages[] = array(
     'title'            => lang('Sell with us'),
     'meta_description' => lang('Open a shop on the market: we take the photos, the orders and the parcels, you keep making. Apply in ten minutes.'),
     'tree'             => $page(array(
-        $el('section', 'py-5 bg-primary-subtle pmk-hero', lang('Hero'), array(
+        // For makers: the words beside a collage of three other shops'
+        // pieces, each tagged with its maker. The words rise on load.
+        $el('section', 'py-5 overflow-hidden', lang('Hero'), array(
             $container(array(
                 $row(array(
                     $col(array(
-                        $para(lang('For makers'), 'pmk-eyebrow text-uppercase fw-semibold text-primary mb-2'),
-                        $heading('h1', lang('Sell with us'), 'display-4 fw-semibold mb-3'),
-                        $para(lang('Open a shop with us: we take the photos, the orders and the parcels, you keep making.'), 'lead mb-4'),
-                        $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
-                            $link(lang('Apply to Sell'), '{{page:apply}}', 'btn btn-primary btn-lg px-4'),
-                            $link(lang('Meet the makers'), '{{page:sellers}}', 'btn btn-outline-primary btn-lg px-4'),
-                        )),
+                        $fx($el('div', '', lang('Body'), array(
+                            $para(lang('For makers'), 'pmk-eyebrow text-uppercase fw-semibold text-primary mb-2'),
+                            $heading('h1', lang('Sell with us'), 'display-4 fw-semibold mb-3'),
+                            $para(lang('Open a shop with us: we take the photos, the orders and the parcels, you keep making.'), 'lead text-body-secondary mb-4'),
+                            $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
+                                $link(lang('Apply to Sell'), '{{page:apply}}', 'btn btn-primary btn-lg px-4'),
+                                $link(lang('Meet the makers'), '{{page:sellers}}', 'btn btn-secondary btn-lg px-4'),
+                            )),
+                        )), array('effect' => 'slide-up', 'trigger' => 'load', 'duration' => 800)),
                     ), '', '6'),
                     $col(array(
-                        $el('div', 'ratio ratio-4x3 rounded-4 overflow-hidden bg-body-tertiary', lang('Picture Frame'), array(
-                            $image($photo('sell', 1200, 900), lang('A weaver at a wooden loom'), 'object-fit-cover'),
-                        )),
+                        $fx($market_collage(array(array('loom', 0), array('timber', 0), array('grove', 0))),
+                            array('effect' => 'fade', 'trigger' => 'load', 'duration' => 800, 'delay' => 200)),
                     ), '', '6'),
                 ), '4', '', 'g-lg-5 align-items-center'),
-            )),
+            ), 'py-lg-4'),
         )),
         $el('section', 'py-5', lang('Why Sell With Us'), array(
             $container(array(
                 $section_header(lang('Why us'), lang('You make, we do the rest')),
-                $market_tiles($sell_reasons),
+                $rise($market_tiles($sell_reasons)),
             )),
         ), $searchable('why-sell', lang('sell, open a shop, become a maker, seller'))),
         $el('section', 'py-5 bg-body-tertiary', lang('How to Join'), array(
@@ -363,7 +500,7 @@ $public_pages[] = array(
                 $row(array(
                     $col(array(
                         $heading('h2', lang('From application to open shop'), 'h3 fw-semibold mb-4'),
-                        $market_step_list($sell_steps),
+                        $rise($market_step_list($sell_steps), 100),
                     ), '', '7'),
                     $col(array(
                         $el('div', 'p-4 rounded-4 bg-body', lang('What We Look For'), array(
@@ -444,7 +581,7 @@ $public_pages[] = array(
         $el('section', 'py-5 bg-body-tertiary', lang('Our Values'), array(
             $container(array(
                 $section_header(lang('What we stand for'), lang('How we choose and sell'), lang('Meet the makers'), '{{page:sellers}}'),
-                $market_tiles($about_values),
+                $rise($market_tiles($about_values)),
             )),
         ), $searchable('values', lang('values, sustainability, handmade, small makers'))),
         $market_strip(lang('Press and partners'), lang('Journalists, shops and partners: write to us and the right person answers.'), lang('Contact Us'), '{{page:contact}}'),
@@ -515,7 +652,7 @@ foreach ($gift_ideas as $key => $g) {
         $container(array(
             $section_header(lang('Gift ideas'), $g['title']),
             $para($g['text'], 'text-body-secondary mb-4'),
-            $row($gift_cards, '4'),
+            $rise($row($gift_cards, '4'), 100),
         )),
     ), $searchable('gift-' . $key, $g['topics']));
     $band_n++;
@@ -544,7 +681,7 @@ $public_pages[] = array(
             $el('section', 'py-5' . ($band_n % 2 === 1 ? ' bg-body-tertiary' : ''), lang('Small Gifts'), array(
                 $container(array(
                     $section_header(lang('From every maker'), lang('Small gifts')),
-                    $row($small_gifts, '4'),
+                    $rise($row($small_gifts, '4'), 100),
                 )),
             ), $searchable('gift-small', lang('small gifts, cheap, stocking fillers, under budget'))),
             $market_strip(lang('Not sure what to choose?'), lang('Tell us who it is for and what you have in mind: we suggest a few pieces.'), lang('Ask Us'), '{{page:help}}'),

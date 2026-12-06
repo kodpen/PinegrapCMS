@@ -288,5 +288,141 @@ function test_market_assembly_follows_the_theme()
 	}
 	pg_assert_true(strpos($about, 'link-body-emphasis text-decoration-none') !== false, 'the breadcrumb\'s link is the body\'s emphasis colour');
 	pg_assert_same(false, strpos($about, 'link-secondary text-decoration-none'), 'no second-colour breadcrumb link');
-	pg_assert_same(false, strpos($tpl['assets']['css'], 'pg-market-'), 'the family\'s rules are not copied into the template\'s own styles');
+	$css = json_decode($tpl['assets']['css'], true)[0]['content'];
+	$block_css = pg_designer_block_css(array('market-hero', 'market-maker', 'market-basket'));
+	pg_assert_same(0, strpos($css, $block_css), 'the family\'s rules come from the block stylesheet');
+	pg_assert_same(false, strpos(substr($css, strlen($block_css)), 'pg-market-'), 'the family\'s rules are not copied into the template\'s own styles');
+}
+
+function _test_mk_asm_page($key)
+{
+	foreach (_test_mk_asm_tpl()['pages'] as $p) {
+		if ($p['key'] === $key) return $p;
+	}
+	return null;
+}
+
+// The nodes of a tree whose layer name is $label.
+function _test_mk_asm_labelled($tree, $label)
+{
+	$nodes = array();
+	_test_mk_asm_tpl_nodes($tree, $nodes);
+	$out = array();
+	foreach ($nodes as $n) {
+		if (($n['props']['_label'] ?? '') === $label) $out[] = $n;
+	}
+	return $out;
+}
+
+// The home and the signature pages on the Marketplace blocks (1.2.0): the
+// home opens on the Makers' Hero (one h1, the five categories, three pieces
+// tagged with their makers, the one-cart note), then the Maker Spotlight
+// (the first featured maker, its facts and its three pieces at the shop's
+// prices) and the One Cart (the market's steps beside a basket of three
+// makers whose total is the subtotal and the delivery); the sell page's
+// hero is a collage of three other makers; a maker's page is the
+// spotlight's card read from the record. Every pg-market- class has its
+// rule, and the motion is the interactions on nodes.
+function test_market_assembly_pages_on_the_market_blocks()
+{
+	$tpl = _test_mk_asm_tpl();
+	pg_assert_same('1.2.0', $tpl['version'], 'the version moved');
+	$dir = PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-market';
+	include $dir . '/parts.php';
+	$home = _test_mk_asm_page('home');
+
+	$hero = _test_mk_asm_labelled($home['tree'], lang('Marketplace Hero'));
+	pg_assert_same(1, count($hero), 'the makers\' hero');
+	$nodes = array();
+	_test_mk_asm_tpl_nodes($hero[0], $nodes);
+	$h1 = 0;
+	$hrefs = array();
+	$tags = 0;
+	foreach ($nodes as $n) {
+		if (($n['props']['tag'] ?? '') === 'h1') $h1++;
+		if (isset($n['props']['href'])) $hrefs[] = $n['props']['href'];
+		if (($n['props']['cssClass'] ?? '') === 'pg-market-tag') $tags++;
+	}
+	pg_assert_same(1, $h1, 'one h1 in the hero');
+	foreach (array_keys($categories) as $key) {
+		pg_assert_true(in_array('{{page:categories}}#category-' . $key, $hrefs, true), "the hero opens $key");
+	}
+	pg_assert_same(3, $tags, 'three pieces tagged with their makers');
+	pg_assert_same(1, count(_test_mk_asm_labelled($hero[0], lang('One Cart Note'))), 'the one-cart note');
+	pg_assert_contains('"mk-hero-search"', json_encode($hero[0]), 'the search stays in the hero');
+
+	$spot = _test_mk_asm_labelled($home['tree'], lang('Marketplace (Maker Spotlight)'));
+	pg_assert_same(1, count($spot), 'the maker spotlight');
+	$spot_json = json_encode($spot[0], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+	pg_assert_contains(json_encode($sellers['clay']['name'], JSON_UNESCAPED_UNICODE), $spot_json, 'the first featured maker');
+	pg_assert_contains('pg-market-avatar', $spot_json, 'the portrait over the cover');
+	pg_assert_same(1, substr_count($spot_json, 'pg-market-facts'), 'its facts');
+	foreach ($market_products['clay'] as $p) {
+		pg_assert_contains(json_encode($money($p['price']), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), $spot_json, 'the shop\'s price of ' . $p['title']);
+	}
+	pg_assert_same(3, substr_count($spot_json, 'pg-market-price'), 'three pieces with their prices');
+
+	$cart = _test_mk_asm_labelled($home['tree'], lang('Marketplace (One Cart)'));
+	pg_assert_same(1, count($cart), 'the one cart');
+	$cart_json = json_encode($cart[0], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+	pg_assert_same(3, substr_count($cart_json, '"pg-market-group"'), 'three makers in the basket');
+	pg_assert_same(count($market_steps), count(_test_mk_asm_labelled($cart[0], lang('Steps'))[0]['children']), 'the market\'s steps');
+	pg_assert_same(0, preg_match('/\{var\}/', $cart_json), 'the makers\' count filled');
+	$sum = 0;
+	foreach (array(array('clay', 0), array('silver', 0), array('grove', 0)) as $b) $sum += $market_products[$b[0]][$b[1]]['price']['USD'];
+	pg_assert_same(123, $sum, 'the subtotal of the sample basket');
+	$values = array();
+	foreach (_test_mk_asm_labelled($cart[0], lang('Summary'))[0]['children'] as $cell) {
+		if ($cell['props']['tag'] === 'dd') $values[] = $cell['children'][0]['props']['text'];
+	}
+	pg_assert_same(3, count($values), 'subtotal, delivery and total');
+	pg_assert_same($money(array('USD' => $sum, 'EUR' => 99, 'GBP' => 88, 'TRY' => 3590)), $values[0], 'the subtotal adds the pieces');
+	pg_assert_same($money(array('USD' => $sum + 6, 'EUR' => 105, 'GBP' => 93, 'TRY' => 3850)), $values[2], 'the total adds the delivery');
+
+	$sell = json_encode(_test_mk_asm_page('sell')['tree'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+	pg_assert_same(3, substr_count($sell, '"pg-market-tag"'), 'the sell page\'s collage');
+	foreach (array('loom', 'timber', 'grove') as $k) {
+		pg_assert_contains(json_encode($sellers[$k]['name'], JSON_UNESCAPED_UNICODE), $sell, "the sell page tags $k");
+	}
+
+	$detail = $tpl['widgets']['seller_detail']['tree'];
+	$card = _test_mk_asm_labelled($detail, lang('Maker Card'));
+	pg_assert_same(1, count($card), 'a maker\'s page is the spotlight\'s card');
+	$tokens = array();
+	$cn = array();
+	_test_mk_asm_tpl_nodes($card[0], $cn);
+	foreach ($cn as $n) {
+		foreach (($n['props']['_bindings'] ?? array()) as $token) $tokens[$token] = true;
+	}
+	foreach (array('cover', 'logo', 'shop_name', 'category', 'tagline', 'maker', 'city', 'story') as $t) {
+		pg_assert_true(isset($tokens[$t]), "the card reads $t");
+	}
+	pg_assert_contains('pg-market-avatar', json_encode($card[0]), 'the logo over the cover');
+	pg_assert_contains('"shop_url"', json_encode($detail), 'the shop button stays');
+
+	$css = json_decode($tpl['assets']['css'], true)[0]['content'];
+	$used = '';
+	foreach (array($tpl['pages'], $tpl['widgets']) as $set) {
+		foreach ($set as $item) $used .= json_encode($item['tree']);
+	}
+	preg_match_all('/\bpg-market-[a-z-]+/', $used, $m);
+	pg_assert_true(count(array_unique($m[0])) >= 9, 'the blocks\' classes are placed');
+	foreach (array_unique($m[0]) as $cls) {
+		if ($cls === 'pg-market-group' || $cls === 'pg-market-thumb' || $cls === 'pg-market-sum') {
+			pg_assert_contains('.pg-market-basket .' . $cls, $css, "$cls has its rule");
+			continue;
+		}
+		pg_assert_true((bool)preg_match('/\.' . preg_quote($cls, '/') . '(?![\w-])/', $css), "$cls has its rule");
+	}
+
+	$moving = 0;
+	$hn = array();
+	_test_mk_asm_tpl_nodes($home['tree'], $hn);
+	foreach ($hn as $n) {
+		if (empty($n['props']['_fx'])) continue;
+		$moving++;
+		$fx = pg_fx_normalize($n['props']['_fx']);
+		pg_assert_true(in_array($fx['effect'] ?? '', array('fade', 'slide-up'), true), 'a known entrance');
+	}
+	pg_assert_true($moving >= 10, 'the home moves where it fits');
 }
