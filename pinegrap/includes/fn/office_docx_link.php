@@ -293,12 +293,17 @@ function pg_office_docx_link_runs($paragraph)
  * second a copy of the link), the runs inside go back into the paragraph.
  * The runs are split at the stretch's ends already.
  *
+ * The runs inside lose a link's character style only when they stay out
+ * of every link; a stretch given a new address goes straight into its own
+ * link and keeps the look Word's Hyperlink style gives it.
+ *
  * @param DOMElement       $paragraph
  * @param int              $start
  * @param int              $end
- * @param SplObjectStorage $reached the runs taken out are added
+ * @param SplObjectStorage $reached   the runs taken out are added
+ * @param bool             $style_off whether the runs taken out lose the link style
  */
-function pg_office_docx_link_unwrap($paragraph, $start, $end, $reached)
+function pg_office_docx_link_unwrap($paragraph, $start, $end, $reached, $style_off = true)
 {
     $inside = new SplObjectStorage();
 
@@ -355,7 +360,10 @@ function pg_office_docx_link_unwrap($paragraph, $start, $end, $reached)
                 $paragraph->insertBefore($node, $link);
 
                 if (($node instanceof DOMElement) && ($node->localName === 'r')) {
-                    pg_office_docx_link_style_off($node);
+                    if ($style_off) {
+                        pg_office_docx_link_style_off($node);
+                    }
+
                     $reached[$node] = true;
                 }
             }
@@ -398,7 +406,7 @@ function pg_office_docx_run_child_text_length($run)
  */
 function pg_office_docx_paragraph_link($paragraph, $start, $end, $address, &$context, $reached)
 {
-    pg_office_docx_link_unwrap($paragraph, $start, $end, $reached);
+    pg_office_docx_link_unwrap($paragraph, $start, $end, $reached, $address === false);
 
     if ($address === false) {
         return;
