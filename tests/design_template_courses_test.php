@@ -531,3 +531,80 @@ function test_courses_follow_the_theme()
 	pg_assert_same(0, preg_match('/dcfce7|166534/', $json), 'no green sample portrait');
 	pg_assert_true(strpos($json, 'f1f5f9\/334155') !== false, 'neutral sample portraits');
 }
+
+// 1.3.0: the home opens on the Online Courses: Classroom Hero and each
+// course page carries the Online Courses: Syllabus, as the palette family
+// draws them; the headings and card rows of the signature pages move
+// through props._fx, kept as written by pg_fx_normalize().
+function test_courses_pages_on_the_courses_blocks()
+{
+	$d = _test_courses_load();
+	$by_key = array();
+	foreach ($d['pages'] as $p) $by_key[$p['key']] = $p;
+
+	$home = array();
+	_test_courses_nodes($by_key['home']['tree'], $home);
+	$hero = null;
+	foreach ($home as $n) if (isset($n['props']['_label']) && $n['props']['_label'] === lang('Online Courses Hero')) $hero = $n;
+	pg_assert_true($hero !== null, 'the home opens on the Classroom Hero');
+	$hero_nodes = array();
+	_test_courses_nodes($hero, $hero_nodes);
+	$tags = array();
+	$hrefs = array();
+	$play = false;
+	$bar = false;
+	foreach ($hero_nodes as $n) {
+		if (isset($n['props']['tag']) && preg_match('/^h[1-6]$/', $n['props']['tag'])) $tags[] = $n['props']['tag'];
+		if (isset($n['props']['href'])) $hrefs[] = $n['props']['href'];
+		$cls = ' ' . (isset($n['props']['cssClass']) ? $n['props']['cssClass'] : '') . ' ';
+		if (strpos($cls, ' pg-courses-play ') !== false) $play = true;
+		if (strpos($cls, ' progress ') !== false) {
+			$attrs = array();
+			foreach ($n['props']['_attrs'] as $a) $attrs[$a['name']] = $a['value'];
+			$bar = isset($attrs['role'], $attrs['aria-label']) && $attrs['role'] === 'progressbar';
+		}
+	}
+	pg_assert_same(array('h1', 'h2'), array_slice($tags, 0, 2), 'the hero: h1 then the lesson\'s h2');
+	pg_assert_true($play && $bar, 'the hero: play button and a named watched bar');
+	pg_assert_same(array('{{page:courses}}', '{{page:lesson_' . $d['lessons']['web'][0]['key'] . '}}'), $hrefs, 'the hero: Browse courses and the free lesson');
+	pg_assert_true(strpos(' ' . $hero['props']['cssClass'] . ' ', ' pco-hero ') !== false, 'the hero keeps the template\'s wash');
+
+	foreach ($d['courses'] as $key => $c) {
+		$nodes = array();
+		_test_courses_nodes($by_key['course_' . $key]['tree'], $nodes);
+		$labels = array();
+		$modules = 0;
+		$previews = 0;
+		$locks = 0;
+		$enrol = false;
+		foreach ($nodes as $n) {
+			if (isset($n['props']['_label'])) $labels[] = $n['props']['_label'];
+			$cls = ' ' . (isset($n['props']['cssClass']) ? $n['props']['cssClass'] : '') . ' ';
+			if (strpos($cls, ' pg-courses-module ') !== false) $modules++;
+			if (strpos($cls, ' pg-courses-enrol ') !== false) $enrol = true;
+			if (isset($n['props']['text']) && $n['props']['text'] === lang('Free preview')) $previews++;
+			if (strpos($cls, ' bi-lock ') !== false) $locks++;
+		}
+		pg_assert_true(in_array(lang('Online Courses (Syllabus)'), $labels, true), "course $key: the Syllabus block");
+		pg_assert_same(count($c['modules']), $modules, "course $key: one module card a module");
+		pg_assert_same(1, $previews, "course $key: one free preview");
+		pg_assert_same(count($d['lessons'][$key]) - 1, $locks, "course $key: the other lessons locked");
+		pg_assert_true($enrol, "course $key: the sticky enrol card");
+	}
+
+	foreach (array('home', 'courses', 'course_web', 'instructors', 'pricing', 'about') as $key) {
+		$nodes = array();
+		_test_courses_nodes($by_key[$key]['tree'], $nodes);
+		$moving = 0;
+		foreach ($nodes as $n) {
+			if (empty($n['props']['_fx'])) continue;
+			$moving++;
+			$kept = pg_fx_normalize($n['props']['_fx']);
+			foreach ($n['props']['_fx'] as $field => $value) {
+				pg_assert_true(is_array($kept) && isset($kept[$field]) && $kept[$field] === $value, "$key: motion's $field kept as written");
+			}
+		}
+		pg_assert_true($moving >= 1, "$key moves");
+	}
+}
+

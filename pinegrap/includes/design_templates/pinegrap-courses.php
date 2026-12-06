@@ -258,7 +258,7 @@ return array(
     // The template's own look: its pco- rules in one User Styles entry, and
     // its two fonts.
     'assets'      => array(
-        'css'   => pg_design_template_user_styles(array(), $courses_css),
+        'css'   => pg_design_template_user_styles(array('courses-hero', 'courses-syllabus'), $courses_css),
         'fonts' => json_encode($courses_fonts),
     ),
 );

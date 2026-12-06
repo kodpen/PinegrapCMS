@@ -114,6 +114,111 @@ foreach ($subjects as $key => $s) {
     ), '', '4');
 }
 
+// ── Motion ──────────────────────────────────────────────────────────────
+// An interaction on a node (props._fx), played by the platform script,
+// which keeps the node still under reduced motion; the operator changes or
+// removes it in the Interactions section. $rise brings a row's children in
+// one after another as the page scrolls; $fade_in is the way a section's
+// heading or picture comes in.
+$fx = function ($node, $effect) {
+    $node['props']['_fx'] = $effect;
+    return $node;
+};
+$rise = function ($node, $stagger = 120) use ($fx) {
+    return $fx($node, array('effect' => 'slide-up', 'trigger' => 'view', 'stagger' => $stagger));
+};
+$fade_in = array('effect' => 'fade', 'trigger' => 'view', 'duration' => 700);
+
+// A line with an icon before its words (the hero's benefits, what a course
+// includes).
+$fact = function ($icon_name, $text) use ($el, $icon, $span) {
+    return $el('li', 'd-flex align-items-center gap-2', lang('List Item'), array(
+        $icon($icon_name, 'text-primary flex-shrink-0'),
+        $span($text, '', lang('Text')),
+    ));
+};
+
+// ── The Online Courses blocks ───────────────────────────────────────────
+// The palette's Online Courses family (assets/js/style_designer_blocks_courses.js)
+// drawn with its own structure and classes, filled with the school's data;
+// the block rules ship in the template's User Styles
+// (pg_design_template_user_styles() in pinegrap-courses.php). Each section
+// carries the block's label, so the operator finds it as the palette
+// names it.
+
+// Online Courses: Classroom Hero — the home's way in. The words rise on
+// load; beside them the first course's third lesson as a student sees it
+// (the video's picture with its play button, where it stands, the part
+// watched and what comes next), fading in after the words. The section
+// keeps the template's wash (pco-hero).
+$classroom_hero = function () use ($el, $heading, $para, $link, $span, $image, $icon, $attr, $container, $row, $col, $fx, $fact, $photo, $courses, $course_lessons) {
+    $lessons = $course_lessons('web');
+    $now = $lessons[2];
+    $next = $lessons[3];
+    $up_next = function ($icon_name, $title, $length) use ($el, $span, $icon) {
+        $children = array(
+            $icon($icon_name, 'text-body-secondary flex-shrink-0'),
+            $span($title, 'flex-grow-1', lang('Text')),
+        );
+        if ($length !== '') $children[] = $span($length, 'pg-courses-time small text-body-secondary', lang('Length'));
+        return $el('li', 'd-flex align-items-center gap-3 py-2', $title, $children);
+    };
+    $lesson = $fx($el('div', 'card border-0 shadow-lg rounded-4 overflow-hidden', lang('Lesson Card'), array(
+        $el('div', 'position-relative', lang('Video'), array(
+            $el('div', 'ratio ratio-16x9 bg-body-tertiary', lang('Picture Frame'), array(
+                $image($photo('lesson', 960, 540), lang('An instructor explaining a layout on a laptop screen in a video lesson'), 'object-fit-cover',
+                    array('width' => '960', 'height' => '540')),
+            )),
+            $el('div', 'pg-courses-play', lang('Play Button'), array(
+                $el('span', '', lang('Icon'), array($icon('bi-play-fill')), array('_attrs' => array($attr('aria-hidden', 'true')))),
+            )),
+        )),
+        $el('div', 'card-body p-4', lang('Card Body'), array(
+            $para(sprintf(lang('Lesson %d of %d'), 3, count($lessons)) . ' · ' . $courses['web']['title'], 'small text-body-secondary mb-1'),
+            $heading('h2', $now['title'], 'h5 fw-bold mb-3'),
+            $el('div', 'progress mb-2', lang('Bar'), array(
+                $el('div', 'progress-bar w-50', lang('Fill')),
+            ), array('_attrs' => array(
+                $attr('role', 'progressbar'), $attr('aria-label', lang('Lesson watched')),
+                $attr('aria-valuemin', '0'), $attr('aria-valuemax', '100'), $attr('aria-valuenow', '50'),
+            ))),
+            $el('div', 'd-flex justify-content-between small text-body-secondary mb-4', lang('Watched'), array(
+                $span(lang('Half watched'), '', lang('Text')),
+                $span(sprintf(lang('%d min left'), (int)round($now['minutes'] / 2)), 'pg-courses-time', lang('Text')),
+            )),
+            $para(lang('Up next'), 'small text-uppercase fw-semibold text-body-secondary mb-1'),
+            $el('ul', 'list-unstyled mb-0 border-top', lang('Next Lessons'), array(
+                $up_next('bi-play-circle', $next['title'], sprintf(lang('%d min'), $next['minutes'])),
+                $up_next('bi-lock', lang('Send your project and get written feedback'), ''),
+            )),
+        )),
+    )), array('effect' => 'fade', 'trigger' => 'load', 'duration' => 700, 'delay' => 300));
+
+    $words = $fx($el('div', '', lang('Body'), array(
+        $para(lang('Learn online, at your own pace'), 'small text-uppercase fw-semibold text-primary mb-2'),
+        $heading('h1', lang('Learn a skill you will use on Monday'), 'display-4 fw-bold mb-4'),
+        $para(lang('Short video lessons, a project in every course and instructors who answer your questions. Start with a free lesson; keep the course once you buy it.'), 'lead text-body-secondary mb-4'),
+        $el('div', 'd-flex flex-wrap gap-2 mb-4', lang('Buttons'), array(
+            $link(lang('Browse courses'), '{{page:courses}}', 'btn btn-primary btn-lg px-4'),
+            $link(lang('Watch a free lesson'), '{{page:lesson_' . $lessons[0]['key'] . '}}', 'btn btn-outline-secondary btn-lg px-4'),
+        )),
+        $el('ul', 'list-unstyled d-flex flex-wrap column-gap-4 row-gap-2 small mb-0', lang('Benefits'), array(
+            $fact('bi-collection-play', lang('Short video lessons')),
+            $fact('bi-hammer', lang('A project in every course')),
+            $fact('bi-chat-heart', lang('Instructors who answer')),
+        )),
+    )), array('effect' => 'slide-up', 'trigger' => 'load', 'duration' => 800));
+
+    return $el('section', 'py-5 overflow-hidden pco-hero', lang('Online Courses Hero'), array(
+        $container(array(
+            $row(array(
+                $col(array($words), '', '6'),
+                $col(array($lesson), '', '6'),
+            ), '4', '', 'g-lg-5 align-items-center'),
+        ), 'py-lg-4'),
+    ));
+};
+
 $public_pages[] = array(
     'key'              => 'home',
     'name'             => lang('home'),
@@ -121,30 +226,7 @@ $public_pages[] = array(
     'title'            => lang('Home Page'),
     'meta_description' => lang('Practical online courses in web development, data and design. Watch the first lesson of any course free, then learn at your own pace.'),
     'tree'             => $page(array(
-        // The school: what it teaches, the way to start and a picture.
-        $el('section', 'py-5 overflow-hidden pco-hero', lang('Hero'), array(
-            $container(array(
-                $row(array(
-                    $col(array(
-                        $el('p', 'd-flex flex-wrap align-items-center gap-2 small fw-semibold text-primary mb-3', lang('Tagline'), array(
-                            $icon('bi-play-circle'),
-                            $span(lang('Learn online, at your own pace'), '', lang('Text')),
-                        )),
-                        $heading('h1', lang('Learn a skill you will use on Monday'), 'display-4 fw-bold mb-3'),
-                        $para(lang('Short video lessons, a project in every course and instructors who answer your questions. Start with a free lesson; keep the course once you buy it.'), 'lead text-body-secondary mb-4'),
-                        $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
-                            $link(lang('Browse courses'), '{{page:courses}}', 'btn btn-primary btn-lg px-4'),
-                            $link(lang('Watch a free lesson'), '{{page:lesson_web_1}}', 'btn btn-outline-secondary btn-lg px-4'),
-                        )),
-                    ), '', '6'),
-                    $col(array(
-                        $el('div', 'ratio ratio-4x3 rounded-4 overflow-hidden shadow-sm', lang('Picture Frame'), array(
-                            $image($photo('hero', 1200, 900), lang('A student taking notes beside a laptop showing a video lesson'), 'object-fit-cover'),
-                        )),
-                    ), '', '6'),
-                ), '4', '', 'g-lg-5 align-items-center'),
-            )),
-        )),
+        $classroom_hero(),
 
         // The school in figures.
         $el('section', 'py-4 border-top border-bottom bg-body-tertiary', lang('Figures'), array(
@@ -154,16 +236,16 @@ $public_pages[] = array(
         // The courses.
         $el('section', 'py-5', lang('Courses'), array(
             $container(array(
-                $section_header(lang('Start here'), lang('Our courses'), lang('All courses'), '{{page:courses}}'),
-                $row($all_course_cards, '4'),
+                $fx($section_header(lang('Start here'), lang('Our courses'), lang('All courses'), '{{page:courses}}'), $fade_in),
+                $rise($row($all_course_cards, '4')),
             )),
         )),
 
         // The subjects.
         $el('section', 'py-5 bg-body-tertiary', lang('Subjects'), array(
             $container(array(
-                $section_header(lang('What you can learn'), lang('Subjects')),
-                $row($subject_cards, '4'),
+                $fx($section_header(lang('What you can learn'), lang('Subjects')), $fade_in),
+                $rise($row($subject_cards, '4')),
             )),
         )),
 
@@ -178,12 +260,12 @@ $public_pages[] = array(
                         $link(lang('Questions? Read the FAQ'), '{{page:faq}}', 'btn btn-outline-primary px-4'),
                     ), '', '5'),
                     $col(array(
-                        $el('ol', 'list-unstyled mb-0', lang('List'), array(
+                        $rise($el('ol', 'list-unstyled mb-0', lang('List'), array(
                             $step(1, lang('Watch the free lesson'), lang('The first lesson of every course is open to everyone, no account needed.')),
                             $step(2, lang('Enrol'), lang('Buy the course or ask us to enrol you; its classroom opens in your account.')),
                             $step(3, lang('Learn and ask'), lang('Watch the lessons in any order and ask under each one; the instructor answers.')),
                             $step(4, lang('Send your project'), lang('Hand in the course assignment and get written feedback.')),
-                        )),
+                        ))),
                     ), '', '7'),
                 ), '4', '', 'g-lg-5 align-items-center'),
             )),
@@ -192,8 +274,8 @@ $public_pages[] = array(
         // The instructors.
         $el('section', 'py-5 bg-body-tertiary', lang('Instructors'), array(
             $container(array(
-                $section_header(lang('Who teaches'), lang('Meet the instructors'), lang('All instructors'), '{{page:instructors}}'),
-                $row($instructor_cards, '4'),
+                $fx($section_header(lang('Who teaches'), lang('Meet the instructors'), lang('All instructors'), '{{page:instructors}}'), $fade_in),
+                $rise($row($instructor_cards, '4')),
             )),
         )),
 
@@ -201,12 +283,12 @@ $public_pages[] = array(
         // Google beside them once the place is set.
         $el('section', 'py-5', lang('Testimonials'), array(
             $container(array(
-                $section_header(lang('Our students'), lang('What students say')),
-                $row(array(
+                $fx($section_header(lang('Our students'), lang('What students say')), $fade_in),
+                $rise($row(array(
                     $testimonial(lang('“I had tried to learn HTML three times. This time I published my site in the second week.”'), lang('Deniz K.'), lang('Build Your First Website')),
                     $testimonial(lang('“The pivot table lesson alone saved me an hour every Monday.”'), lang('Aylin M.'), lang('Data Analysis with Spreadsheets')),
                     $testimonial(lang('“Maya\'s feedback on my wireframes was worth the whole course.”'), lang('Tom R.'), lang('UX Design Fundamentals')),
-                ), '4'),
+                ), '4')),
                 $widget('google_reviews'),
             )),
         )),
@@ -214,7 +296,7 @@ $public_pages[] = array(
         // The newest posts.
         $el('section', 'py-5 border-top', lang('From the Blog'), array(
             $container(array(
-                $section_header(lang('Blog'), lang('Latest posts'), lang('All posts'), '{{page:blog}}'),
+                $fx($section_header(lang('Blog'), lang('Latest posts'), lang('All posts'), '{{page:blog}}'), $fade_in),
                 $widget('home_posts'),
             )),
         )),
@@ -239,7 +321,7 @@ foreach ($subjects as $skey => $s) {
                 $para($s['text'], 'text-body-secondary mb-0'),
             )),
         )),
-        $row($cards, '4'),
+        $rise($row($cards, '4')),
     ), $searchable('subject-' . $skey, $s['topics']));
 }
 
@@ -257,33 +339,77 @@ $public_pages[] = array(
 );
 
 // ── One page per course ─────────────────────────────────────────────────
-// What it teaches, its curriculum by module (the first lesson linked as
-// the free preview), the instructor, the assignment, and the box with the
-// ways in.
+// What it teaches, then the Online Courses: Syllabus block: its modules
+// with their lessons (the first linked as the free preview, the rest
+// locked), the project as the last line, beside the enrol card with the
+// price, what the course includes and the ways in (the shop's buy box,
+// the free lesson, an enrolment request and the classroom). The modules
+// rise on view; the instructor follows.
 foreach ($courses as $key => $c) {
     $teacher = $instructors[$c['instructor']];
     $lessons = $course_lessons($key);
     $modules = array();
+    $last_module = count($c['modules']) - 1;
     foreach ($c['modules'] as $mn => $m) {
         $items = array();
+        $minutes = 0;
         foreach ($m['lessons'] as $l) {
+            $minutes += $l['minutes'];
             $is_preview = ($l['key'] === $lessons[0]['key']);
             $title = $is_preview
                 ? $link($l['title'], '{{page:lesson_' . $l['key'] . '}}', 'fw-semibold link-body-emphasis')
                 : $span($l['title'], 'fw-semibold', lang('Lesson Title'));
-            $meta = array($span(sprintf(lang('%d min'), $l['minutes']), 'small text-body-secondary text-nowrap', lang('Length')));
-            if ($is_preview) array_unshift($meta, $span(lang('Free preview'), 'badge rounded-pill bg-primary-subtle text-primary-emphasis', lang('Preview')));
-            $items[] = $el('li', 'list-group-item d-flex align-items-start gap-3 px-0 bg-transparent', $l['title'], array(
-                $icon($is_preview ? 'bi-play-circle' : 'bi-lock', 'text-primary mt-1'),
+            $row_children = array(
+                $icon($is_preview ? 'bi-play-circle' : 'bi-lock', ($is_preview ? 'text-primary' : 'text-body-secondary') . ' flex-shrink-0 mt-1'),
                 $el('div', 'flex-grow-1', lang('Lesson'), array($title, $para($l['text'], 'small text-body-secondary mb-0'))),
-                $el('div', 'd-flex flex-column align-items-end gap-1', lang('Lesson Details'), $meta),
+            );
+            if ($is_preview) $row_children[] = $span(lang('Free preview'), 'badge bg-primary-subtle text-primary-emphasis text-wrap', lang('Preview'));
+            $row_children[] = $span(sprintf(lang('%d min'), $l['minutes']), 'pg-courses-time small text-body-secondary', lang('Length'));
+            $items[] = $el('li', 'd-flex align-items-start gap-3 py-2', $l['title'], $row_children);
+        }
+        // The project closes the last module.
+        if ($mn === $last_module) {
+            $items[] = $el('li', 'd-flex align-items-start gap-3 py-2', lang('Project'), array(
+                $icon('bi-hammer', 'text-body-secondary flex-shrink-0 mt-1'),
+                $el('div', 'flex-grow-1', lang('Text'), array(
+                    $span(lang('Your project'), 'fw-semibold', lang('Lesson Title')),
+                    $para($c['assignment'], 'small text-body-secondary mb-0'),
+                )),
             ));
         }
-        $modules[] = $el('div', 'mb-4', $m['title'], array(
-            $heading('h3', sprintf(lang('Module %d: %s'), $mn + 1, $m['title']), 'h6 text-uppercase small fw-bold text-body-secondary mb-2'),
-            $el('ul', 'list-group list-group-flush', lang('Lessons'), $items),
+        $modules[] = $el('li', 'pg-courses-module p-3 p-md-4 mb-3', $m['title'], array(
+            $el('div', 'd-flex align-items-center gap-3 mb-2', lang('Module Title'), array(
+                $span((string)($mn + 1), 'pg-courses-num', lang('Number')),
+                $el('div', '', lang('Text'), array(
+                    $heading('h3', $m['title'], 'h6 fw-bold mb-0'),
+                    $span(sprintf(lang('%d lessons'), count($m['lessons'])) . ' · ' . sprintf(lang('%d min'), $minutes), 'pg-courses-time small text-body-secondary', lang('Summary')),
+                )),
+            )),
+            $el('ul', 'list-unstyled mb-0', lang('Lessons'), $items),
         ));
     }
+
+    $enrol = $el('aside', 'card border-0 shadow rounded-4 pg-courses-enrol', lang('Enrol Box'), array(
+        $el('div', 'card-body p-4', lang('Card Body'), array(
+            $span($c['price'], 'd-block display-6 fw-bold mb-1', lang('Price')),
+            $para(lang('One payment, no end date. Watch on any device.'), 'small text-body-secondary mb-3'),
+            $heading('h3', lang('This course includes'), 'h6 fw-bold mb-2'),
+            $el('ul', 'list-unstyled d-grid gap-2 small mb-4', lang('Includes'), array(
+                $fact('bi-collection-play', sprintf(lang('%d lessons'), count($lessons))),
+                $fact('bi-clock', $c['length']),
+                $fact('bi-hammer', lang('A project with written feedback')),
+                $fact('bi-chat-dots', lang('Questions under every lesson')),
+                $fact('bi-phone', lang('Watch on any device')),
+            )),
+            $widget('buy_' . $key),
+            $el('div', 'd-grid gap-2', lang('Buttons'), array(
+                $link(lang('Watch the free lesson'), '{{page:lesson_' . $lessons[0]['key'] . '}}', 'btn btn-outline-secondary'),
+                $link(lang('Request enrolment'), '{{page:enrolment}}?course=' . rawurlencode($c['title']), 'btn btn-outline-primary'),
+                $link(lang('Already enrolled? Open the classroom'), '{{page:learn_' . $key . '}}', 'btn btn-link'),
+            )),
+            $para(lang('Members get a discount code for every course.'), 'small text-body-secondary mt-3 mb-0'),
+        )),
+    ));
 
     $public_pages[] = array(
         'key'              => 'course_' . $key,
@@ -301,23 +427,22 @@ foreach ($courses as $key => $c) {
                     $el('span', 'd-inline-flex align-items-center gap-1', lang('Length'), array($icon('bi-clock'), $span($c['length'], '', lang('Text')))),
                 )),
             )),
-            $el('section', 'py-5', lang('Course'), array(
+            $el('section', 'py-5', lang('Online Courses (Syllabus)'), array(
                 $container(array(
                     $row(array(
                         $col(array(
-                            $el('div', 'mb-5', lang('What You Will Learn'), array(
+                            $fx($el('div', 'mb-5', lang('What You Will Learn'), array(
                                 $heading('h2', lang('What you will learn'), 'h4 fw-bold mb-3'),
                                 $check_list($c['outcomes']),
-                            ), $searchable('learn-' . $key, $subjects[$c['subject']]['topics'])),
+                            ), $searchable('learn-' . $key, $subjects[$c['subject']]['topics'])), $fade_in),
                             $el('div', 'mb-5', lang('Curriculum'), array(
-                                $heading('h2', lang('Curriculum'), 'h4 fw-bold mb-3'),
-                                $el('div', '', lang('Modules'), $modules),
+                                $fx($el('div', 'mb-4', lang('Section Header'), array(
+                                    $para(lang('Curriculum'), 'small text-uppercase fw-semibold text-primary mb-2'),
+                                    $heading('h2', lang('What the course covers'), 'h3 fw-bold mb-0'),
+                                )), $fade_in),
+                                $rise($el('ol', 'list-unstyled mb-0', lang('Modules'), $modules)),
                             ), array('id' => 'curriculum')),
-                            $el('div', 'p-4 rounded-4 bg-body-tertiary mb-5', lang('Assignment'), array(
-                                $heading('h2', lang('Your project'), 'h5 fw-bold mb-2'),
-                                $para($c['assignment'], 'mb-0'),
-                            )),
-                            $el('div', 'd-flex gap-3 align-items-start', lang('Instructor'), array(
+                            $fx($el('div', 'd-flex gap-3 align-items-start', lang('Instructor'), array(
                                 $image($portrait($teacher['name'], 160), $teacher['name'], 'rounded-circle object-fit-cover flex-shrink-0', array('width' => '80', 'height' => '80', '_attrs' => array($attr('loading', 'lazy')))),
                                 $el('div', '', lang('Text'), array(
                                     $para(lang('Your instructor'), 'small text-uppercase fw-semibold text-primary mb-1 pco-eyebrow'),
@@ -326,23 +451,9 @@ foreach ($courses as $key => $c) {
                                     $para($teacher['bio'], 'mb-2'),
                                     $link(lang('More about the instructor'), '{{page:instructors}}#instructor-' . $c['instructor'], 'small fw-semibold'),
                                 )),
-                            )),
+                            )), $fade_in),
                         ), '', '8'),
-                        $col(array(
-                            $el('aside', 'card border-0 shadow-sm rounded-4 position-sticky top-0', lang('Enrol Box'), array(
-                                $el('div', 'card-body p-4', lang('Card Body'), array(
-                                    $span($c['price'], 'd-block display-6 fw-bold mb-1', lang('Price')),
-                                    $para(lang('One payment, no end date. Watch on any device.'), 'small text-body-secondary mb-3'),
-                                    $widget('buy_' . $key),
-                                    $el('div', 'd-grid gap-2', lang('Buttons'), array(
-                                        $link(lang('Watch the free lesson'), '{{page:lesson_' . $lessons[0]['key'] . '}}', 'btn btn-outline-primary'),
-                                        $link(lang('Request enrolment'), '{{page:enrolment}}?course=' . rawurlencode($c['title']), 'btn btn-outline-secondary'),
-                                        $link(lang('Already enrolled? Open the classroom'), '{{page:learn_' . $key . '}}', 'btn btn-link'),
-                                    )),
-                                    $para(lang('Members get a discount code for every course.'), 'small text-body-secondary mt-3 mb-0'),
-                                )),
-                            )),
-                        ), '', '4'),
+                        $col(array($enrol), '', '4'),
                     ), '4', '', 'g-lg-5'),
                 )),
             )),
@@ -381,7 +492,7 @@ $public_pages[] = array(
     'meta_description' => lang('The instructors who teach our courses: what they do every day and what they teach.'),
     'tree'             => $page(array(
         $page_header(lang('Instructors'), lang('People who do the work every day and like explaining it.')),
-        $el('section', 'py-5', lang('Instructors'), array($container(array($row($instructor_profiles, '4'))))),
+        $el('section', 'py-5', lang('Instructors'), array($container(array($rise($row($instructor_profiles, '4')))))),
         $el('section', 'py-5 bg-body-tertiary', lang('Teach With Us'), array(
             $container(array(
                 $row(array(
@@ -428,7 +539,7 @@ $public_pages[] = array(
         $page_header(lang('Pricing'), lang('No subscription needed: buy the course you want and keep it.')),
         $el('section', 'py-5', lang('Plans'), array(
             $container(array(
-                $row(array(
+                $rise($row(array(
                     $col(array($plan_card(lang('One course'), lang('From $79'), lang('Pay once for a course and keep it, with every lesson, its project and the instructor\'s feedback.'), array(
                         $el('ul', 'list-group list-group-flush mb-3', lang('Courses'), $price_rows),
                         $link(lang('Browse courses'), '{{page:courses}}', 'btn btn-outline-primary mt-auto'),
@@ -442,7 +553,7 @@ $public_pages[] = array(
                         $check_list(array(lang('One invoice for the whole team'), lang('Enrolment by the staff, no card needed'), lang('A call with the instructor for the team')), 'list-unstyled mb-4'),
                         $link(lang('Request enrolment'), '{{page:enrolment}}', 'btn btn-outline-primary mt-auto'),
                     ), false)), '', '4'),
-                ), '4'),
+                ), '4')),
             )),
         ), $searchable('plans', lang('price, cost, membership, subscription, team, invoice'))),
         $el('section', 'py-5 bg-body-tertiary', lang('FAQ'), array(
@@ -479,9 +590,9 @@ $public_pages[] = array(
             $container(array(
                 $row(array(
                     $col(array(
-                        $el('div', 'ratio ratio-4x3 rounded-4 overflow-hidden', lang('Picture Frame'), array(
+                        $fx($el('div', 'ratio ratio-4x3 rounded-4 overflow-hidden', lang('Picture Frame'), array(
                             $image($photo('about', 1200, 900), lang('An instructor recording a lesson at a desk with a camera and a microphone'), 'object-fit-cover', array('_attrs' => array($attr('loading', 'lazy')))),
-                        )),
+                        )), $fade_in),
                     ), '', '6'),
                     $col(array(
                         $para(lang('Our story'), 'small text-uppercase fw-semibold text-primary mb-1 pco-eyebrow'),
@@ -495,12 +606,12 @@ $public_pages[] = array(
         ), $searchable('our-story', lang('story, school, team, history'))),
         $el('section', 'py-5 bg-body-tertiary', lang('How We Teach'), array(
             $container(array(
-                $section_header(lang('How we teach'), lang('Three promises')),
-                $row(array(
+                $fx($section_header(lang('How we teach'), lang('Three promises')), $fade_in),
+                $rise($row(array(
                     $col(array($icon_tile('bi-stopwatch', 'mb-3'), $heading('h3', lang('Short lessons'), 'h5 fw-bold mb-2'), $para(lang('Most lessons take under twenty minutes, so one fits into a lunch break.'), 'text-body-secondary mb-0')), '', '4'),
                     $col(array($icon_tile('bi-hammer', 'mb-3'), $heading('h3', lang('A real project'), 'h5 fw-bold mb-2'), $para(lang('Every course ends with something you made and can show.'), 'text-body-secondary mb-0')), '', '4'),
                     $col(array($icon_tile('bi-chat-heart', 'mb-3'), $heading('h3', lang('A person who answers'), 'h5 fw-bold mb-2'), $para(lang('Ask under any lesson; the instructor or a teaching assistant answers within two working days.'), 'text-body-secondary mb-0')), '', '4'),
-                ), '4'),
+                ), '4')),
             )),
         ), $searchable('how-we-teach', lang('method, lessons, project, feedback, support'))),
         $shared('enrol_band'),
