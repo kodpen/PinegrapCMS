@@ -117,7 +117,7 @@ if (($_GET['csv'] ?? '') === 'rhythm') {
 
     pg_list_excel_capture(array('orders' => 'number', 'interval_days' => 'number', 'days_since_last_order' => 'number', 'chance' => 'number', 'expected_value' => 'money'), lang('Order rhythm'));
     pg_csv_download_start('customer_rhythm' . (($rhythm_stage !== '') ? '_' . $rhythm_stage : '') . '.csv');
-    pg_customer_rhythm_csv_print($rhythm_stage);
+    pg_customer_rhythm_csv_print($rhythm_stage, $user);
     exit();
 }
 

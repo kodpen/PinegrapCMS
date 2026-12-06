@@ -201,7 +201,7 @@ function test_customer_rhythm_report_csv_line()
 	$record = array(
 		'id' => 3, 'contact_id' => 0, 'orders' => 4, 'first_order_at' => mktime(12, 0, 0, 1, 5, 2026), 'last_order_at' => _crr_test_now() - (45 * 86400),
 		'last_order_id' => 9, 'interval_days' => 30, 'stage' => 2, 'chance' => 72, 'expected_value' => 123456, 'next_due_at' => 0,
-		'contact_first_name' => '=cmd', 'contact_last_name' => '', 'order_number' => '1009',
+		'contact_first_name' => '=cmd', 'contact_last_name' => '', 'order_number' => '1009', 'may_name' => '1',
 	);
 	$line = pg_customer_rhythm_csv_line($record, _crr_test_now(), 'TRY');
 	$cells = str_getcsv($line, ',', '"', '\\');
@@ -280,7 +280,8 @@ function test_customer_rhythm_report_list_is_registered()
 	pg_assert_contains('LEFT JOIN contacts', pg_customer_rhythm_list_from(true)[0]);
 }
 
-// A list row: a name and the contact's link only for a name reader.
+// A list row: a name and the contact's link only for a name reader who
+// may open the contact.
 function test_customer_rhythm_report_list_row()
 {
 	$record = array(
@@ -288,7 +289,7 @@ function test_customer_rhythm_report_list_row()
 		'interval_days' => 30, 'stage' => 4, 'chance' => 31, 'expected_value' => 5000, 'next_due_at' => 0,
 		'contact_first_name' => '<b>Ayşe</b>', 'contact_last_name' => 'Kaya',
 	);
-	$row = pg_customer_rhythm_list_row($record, true, _crr_test_now());
+	$row = pg_customer_rhythm_list_row($record, true, _crr_test_now(), true);
 
 	pg_assert_same('3', $row['id']);
 	pg_assert_contains('<a href="edit_contact.php?id=12">&lt;b&gt;Ayşe&lt;/b&gt; Kaya</a>', $row['cells']['customer']['html'], 'the name escaped');
