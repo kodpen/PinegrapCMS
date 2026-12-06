@@ -5,7 +5,7 @@ description: Tag Cloud widget (tag_cloud_region): the classic <tcloud> region in
 
 ## What is it?
 - Kind `tag_cloud_region` (`includes/fn/widgets_tag_cloud.php`; not `tag_cloud`, the region node's type), label "Tag Cloud". `cfg.search_page_name` names a search results page as `<tcloud>name</tcloud>` does; the picker and a new widget's default also offer the pages carrying the Search Results widget (`regionData.tag_cloud_widget_pages` from `pg_sw_widget_pages('search_results')`, merged by `_sdTagCloudPageNames()`); the classic region node keeps only the classic pages. See [[classic-regions-in-designer]].
-- The keywords stay on the products and pages (`tag_cloud_keywords`, `tag_cloud_keywords_xref`); read on every request. No Messages block, no edit chip (no one screen edits a cloud).
+- Keywords stay on products and pages (`tag_cloud_keywords`, `_xref`), read per request. No Messages block, no edit chip.
 
 ## Which keywords, in which order?
 - `pg_tcw_keywords()`, as the classic region: the 25 used most by the page's catalog items (through the xref, joined rather than the classic OR of every item) when the page searches them, else by the site's pages. `pg_tcw_rows()` sorts them as the classic `sort()` does (keyword, then count).
@@ -19,6 +19,12 @@ description: Tag Cloud widget (tag_cloud_region): the classic <tcloud> region in
 ## What does a row hold?
 - `__tag_name` (translated with `pg_tr_text()` on a page in another language), `__tag_keyword` (as stored), `__tag_url` (`OUTPUT_PATH` + page name + `?query=` stored keyword: the search matches the stored word), `__tag_count`, `__tag_size` (the classic size, 100-200 percent), `__tag_weight` (1-5 from the size, steps of 25).
 - Flags `has_tags`, `no_tags`. Static tokens `__search_page_name`, `__tag_total`.
+
+## What if the search page is in Drafts or the Recycle Bin?
+- Both page lookups append `pg_tcw_on_site_page_sql(pg_page_off_site_folder_ids())` (pure): the cloud draws `no_tags`, not links visitors cannot open (2026-12-06). The classic `<tcloud>` region still links to it.
+
+## How are keywords escaped?
+- `pg_tcw_escape_tokens()` (pure): `h()`, then every caret as `&#94;`. A keyword with `^^` is drawn several times a row; two runs paired as one `^^token^^` that the sweep cut out with the markup between (2026-12-06).
 
 ## How is the size drawn?
 - Not as the classic inline `font-size: N% !important` (`style` is refused as an attribute value, [[widget-attr-bindings]]). The starter row holds five links, one per weight, each with `show_if __tag_weight eq N` and a Bootstrap size class (`fs-6` .. `fs-2`, about 100% to 200%): real elements a design restyles one by one.
