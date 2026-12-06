@@ -7,7 +7,7 @@
  * (/design/common-regions) share, so a row written from either place is
  * written the same way.
  *
- * The callers check the name first (pg_region_form_name_refusal(),
+ * The callers check the name first (pg_region_name_refusal(),
  * pg_cregion_name_taken() in includes/forms/common_region_form.php) and keep
  * a region drawn by its shared component (pg_common_region_components())
  * from being deleted or given content. The duplicate of such a region gets a

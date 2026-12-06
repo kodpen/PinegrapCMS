@@ -235,6 +235,37 @@ function pg_region_form_name_refusal($name, $taken)
 }
 
 /**
+ * Why a posted common, designer or dynamic region name is refused, '' when
+ * it is not: pg_region_form_name_refusal() first, then a new or changed name
+ * holding "<". The name is written between <cregion>/<dregion> tags and the
+ * page reads a <cregion> name with strip_tags(), which cuts "top<nav" to
+ * "top", so such a region is never drawn (or another one is drawn in its
+ * place). A stored name that already holds "<" saves untouched, so the
+ * region can still be opened, saved and renamed. Page styles keep
+ * pg_region_form_name_refusal(): a style's name is never inside a tag.
+ *
+ * @param string      $name    The trimmed posted name
+ * @param bool        $taken   pg_cregion_name_taken() / pg_dregion_name_taken()
+ * @param string|null $stored  The edited region's stored name, null on create
+ * @return string
+ */
+function pg_region_name_refusal($name, $taken, $stored = null)
+{
+    $name = (string) $name;
+    $refusal = pg_region_form_name_refusal($name, $taken);
+
+    if ($refusal !== '') {
+        return $refusal;
+    }
+
+    if ((strpos($name, '<') !== false) && (($stored === null) || ($name !== (string) $stored))) {
+        return lang('A region name cannot contain "<": the page would not find the region.');
+    }
+
+    return '';
+}
+
+/**
  * The name error a refused save left on the screen's liveform, as plain
  * text; '' when the name was not refused.
  *

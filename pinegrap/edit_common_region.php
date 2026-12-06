@@ -228,10 +228,11 @@ if (!isset($_POST['name']) && !isset($_POST['submit_convert'])) {
             exit();
         }
 
-        // A blank or too long name, or a rename onto a name another region
-        // already has (the site reads only one row per name), is refused. The
-        // screen comes back with the posted values.
-        $name_error = pg_region_form_name_refusal($name, pg_cregion_name_taken($name, $id));
+        // A blank or too long name, a rename onto a name another region
+        // already has (the site reads only one row per name) or onto one
+        // holding "<" (the page cuts the name at it) is refused; a stored name
+        // is kept as it is. The screen comes back with the posted values.
+        $name_error = pg_region_name_refusal($name, pg_cregion_name_taken($name, $id), (string) db_value("SELECT cregion_name FROM cregion WHERE cregion_id = '" . $id . "'"));
 
         if ($name_error !== '') {
             $liveform->add_fields_to_session(array('trim' => false));
