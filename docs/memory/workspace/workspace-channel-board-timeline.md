@@ -1,11 +1,11 @@
 ---
 name: workspace-channel-board-timeline
-description: The Board tab's "Timeline" view (BD11): rows by column, bars, diamonds, ws_task_links arrows, "starts too early", the scales, "No date", the phone list by week
+description: The Board tab's "Timeline" view (BD11): rows by column, bars, diamonds, ws_task_links arrows, "starts too early", the scales, "No date", the phone list by week; moving a bar is in -moving
 ---
 
 ## Where is it drawn?
 - `assets/js/workspace_board_timeline.js` (`window.PGWsTimeline`), bundled before `workspace_board_channel.js` in `workspace_board_channel.min.js`. The board's script calls `PGWsTimeline.draw()` from `draw()` when `prefs.view` is `timeline`.
-- The drawing: `workspace-board-depth-timeline-drawing.md` (boards A, C, E and the BD11 parts of B). Moving bars, grips and keys are BD14.
+- The drawing: `workspace-board-depth-timeline-drawing.md` (boards A, C, E and B). Moving a bar, an end or a diamond (BD14): `workspace-channel-board-timeline-moving.md`.
 - Its classes are `ws-btl-*`: `ws-tl-*` already belongs to the conversation timeline rail (`workspace-channel-timeline-rail.md`).
 
 ## What does it read?
@@ -29,4 +29,4 @@ description: The Board tab's "Timeline" view (BD11): rows by column, bars, diamo
 ## What tests it?
 - `tests/workspace_board_timeline_test.php`: the pure parts run in Node (widths, 8 px, rows, too early, weeks), `ws_channel_board_with_links()`, the toolbar's third view and the words.
 
-Related: docs/memory/workspace/workspace-channel-board-tab.md, docs/memory/workspace/workspace-board-depth-timeline-drawing.md, docs/memory/workspace/workspace-api-task-links.md
+Related: docs/memory/workspace/workspace-channel-board-timeline-moving.md, docs/memory/workspace/workspace-channel-board-tab.md, docs/memory/workspace/workspace-board-depth-timeline-drawing.md, docs/memory/workspace/workspace-api-task-links.md

@@ -45158,6 +45158,95 @@ main#content.pg-install {
 .ws-btl-dia.is-lifted {
   box-shadow: var(--pg-shadow-float);
 }
+/* Moving a bar (BD14): who may change the task grabs its body or a grip;
+   the others keep the default pointer. */
+.ws-btl-bar,
+.ws-btl-dia {
+  cursor: default;
+}
+.ws-btl-bar.is-movable,
+.ws-btl-dia.is-movable {
+  cursor: grab;
+  touch-action: none;
+}
+.ws-btl-bar.is-movable {
+  padding: 0 16px;
+}
+.ws-btl-bar.is-dragging,
+.ws-btl-dia.is-dragging {
+  cursor: grabbing;
+}
+.ws-btl-bar.is-dragging {
+  z-index: 5;
+  box-shadow: inset 0 0 0 1.5px var(--pg-accent-1), var(--pg-shadow-float);
+}
+.ws-btl-bar:focus-visible,
+.ws-btl-dia:focus-visible {
+  z-index: 4;
+  outline: none;
+  box-shadow: inset 0 0 0 1.5px var(--pg-accent-1), 0 0 0 3px var(--pg-primary-subtle);
+}
+.ws-btl-grip {
+  position: absolute;
+  top: 6px;
+  width: 4px;
+  height: 12px;
+  border-radius: var(--pg-radius-round);
+  background: currentColor;
+  cursor: ew-resize;
+  opacity: 0;
+}
+.ws-btl-grip.is-start {
+  left: 5px;
+}
+.ws-btl-grip.is-end {
+  right: 5px;
+}
+.ws-btl-bar.is-lifted .ws-btl-grip,
+.ws-btl-bar:focus-visible .ws-btl-grip,
+.ws-btl-bar.is-dragging .ws-btl-grip {
+  opacity: .6;
+}
+.ws-btl-bar[data-mode="start"] .ws-btl-grip.is-start,
+.ws-btl-bar[data-mode="end"] .ws-btl-grip.is-end {
+  top: 4px;
+  width: 5px;
+  height: 16px;
+  opacity: 1;
+}
+.ws-btl-ghost {
+  position: absolute;
+  top: 8px;
+  height: 24px;
+  border: 1.5px dashed var(--pg-border-color);
+  border-radius: var(--pg-radius-round);
+  pointer-events: none;
+}
+.ws-btl-ghost.is-one {
+  top: 13px;
+  width: 14px;
+  height: 14px;
+  border-radius: var(--pg-radius-sm);
+  transform: rotate(45deg) scale(.86);
+}
+.ws-btl-pill {
+  position: absolute;
+  top: 36px;
+  z-index: 7;
+  padding: 3px 10px;
+  border-radius: var(--pg-radius-round);
+  background: var(--pg-fg-emphasis);
+  color: var(--pg-bg-body);
+  font-size: var(--pg-text-meta);
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--pg-weight-title);
+  pointer-events: none;
+  white-space: nowrap;
+}
+.ws-btl-lane.is-moving .ws-btl-after,
+.ws-btl.is-moving .ws-btl-card {
+  visibility: hidden;
+}
 .ws-btl-after {
   position: absolute;
   top: 8px;

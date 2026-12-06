@@ -5,7 +5,8 @@
  * The Board tab's "Timeline" view: the pure parts of
  * assets/js/workspace_board_timeline.js run in Node (the scale's day and
  * week widths, the 8 px minimum bar, the rows grouped by column, the
- * "starts too early" rule, the phone list's weeks), the links the board
+ * "starts too early" rule, the phone list's weeks, a move's days, keys and
+ * save), the links the board
  * puts on its cards (ws_channel_board_with_links()) and the third view in
  * the toolbar.
  *
@@ -201,6 +202,101 @@ function test_workspace_board_timeline_toolbar()
 	pg_assert_true(strpos($list, "workspace_board_timeline.js\nassets/js/workspace_board_channel.js") !== false, 'the timeline script is bundled before the board');
 
 	foreach (array('cb_view_timeline', 'cb_tl_scale_week', 'cb_tl_scale_month', 'cb_tl_scale_quarter', 'cb_tl_no_date', 'cb_tl_empty', 'cb_tl_early', 'cb_tl_week_this') as $key) {
+		pg_assert_true(isset($strings[$key]), 'the board has the word ' . $key);
+	}
+}
+
+function test_workspace_board_timeline_drag_snaps_to_days()
+{
+	$out = workspace_board_timeline_node("out = [T.snapDays(0, 30), T.snapDays(14, 30), T.snapDays(16, 30), T.snapDays(-16, 30), T.snapDays(-14, 30), T.snapDays(160, 80 / 7), T.snapDays(151, 75)];");
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array(0, 0, 1, -1, 0, 14, 2), $out, 'a drag moves by whole days: half a day or more is a day, on each scale');
+}
+
+function test_workspace_board_timeline_moved_days()
+{
+	$code = "var d = { start: 10, end: 13, one: false }, one = { start: 20, end: 20, one: true };\n"
+		. "out = [T.moved(d, 'bar', 2), T.moved(d, 'end', 2), T.moved(d, 'start', -1), T.moved(d, 'end', -9), T.moved(d, 'start', 9), T.moved(one, 'end', -3), T.moved(one, 'bar', 1)];";
+	$out = workspace_board_timeline_node($code);
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array('start' => 12, 'end' => 15, 'one' => false), $out[0], 'the bar moves both dates and keeps its length');
+	pg_assert_same(array('start' => 10, 'end' => 15, 'one' => false), $out[1], 'a pulled end changes the due date only');
+	pg_assert_same(array('start' => 9, 'end' => 13, 'one' => false), $out[2], 'a pulled start changes the start date only');
+	pg_assert_same(array('start' => 10, 'end' => 10, 'one' => false), $out[3], 'the due date never passes the start: the bar stays a day long');
+	pg_assert_same(array('start' => 13, 'end' => 13, 'one' => false), $out[4], 'the start never passes the due date');
+	pg_assert_same(array('start' => 17, 'end' => 17, 'one' => true), $out[5], 'a diamond moves its one date whatever is pulled');
+	pg_assert_same(array('start' => 21, 'end' => 21, 'one' => true), $out[6], 'a diamond moves a day');
+}
+
+function test_workspace_board_timeline_keys()
+{
+	$out = workspace_board_timeline_node("out = [T.keyMove('ArrowLeft', false, false), T.keyMove('ArrowRight', true, false), T.keyMove('ArrowLeft', false, true), T.keyMove('ArrowRight', true, true), T.keyMove('ArrowUp', false, false), T.keyMove('Enter', false, false)];");
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array('mode' => 'bar', 'delta' => -1), $out[0], 'Left moves the bar a day back');
+	pg_assert_same(array('mode' => 'end', 'delta' => 1), $out[1], 'Shift moves the due date');
+	pg_assert_same(array('mode' => 'start', 'delta' => -1), $out[2], 'Alt moves the start date');
+	pg_assert_same('end', $out[3]['mode'], 'Shift wins over Alt');
+	pg_assert_same(null, $out[4], 'Up moves nothing');
+	pg_assert_same(null, $out[5], 'Enter is not a move');
+}
+
+function test_workspace_board_timeline_may_move()
+{
+	$out = workspace_board_timeline_node("out = [T.mayMove({ id: 1, kind: 'task', can_edit: true }), T.mayMove({ id: 1, can_edit: true }), T.mayMove({ id: 1, kind: 'task', can_edit: false }), T.mayMove({ id: 1, kind: 'task' }), T.mayMove({ id: 1, kind: 'row', can_edit: true }), T.mayMove(null)];");
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array(true, true, false, false, false, false), $out, 'only who may change the task gets grips, a drag and the keys');
+}
+
+function test_workspace_board_timeline_move_request()
+{
+	$code = "var bar = { id: 7, start_date: '2026-11-25', due_date: '2026-11-28' }, d = T.span(bar);\n"
+		. "var due = { id: 8, due_date: '2026-11-30', series_latest: true }, dd = T.span(due);\n"
+		. "var start = { id: 9, start_date: '2026-11-24', due_date: '0000-00-00' }, sd = T.span(start);\n"
+		. "out = [T.moveRequest(bar, d, 'bar', T.moved(d, 'bar', 2)), T.moveRequest(bar, d, 'end', T.moved(d, 'end', 2)), T.moveRequest(bar, d, 'start', T.moved(d, 'start', -1)),"
+		. " T.moveRequest(due, dd, 'bar', T.moved(dd, 'bar', -1)), T.moveRequest(start, sd, 'bar', T.moved(sd, 'bar', 3)), T.moveRequest(bar, d, 'bar', T.moved(d, 'bar', 0)),"
+		. " T.moveRequest(bar, d, 'end', T.moved(d, 'end', -9)), T.dayDate(T.dayNumber('2026-12-31') + 1)];";
+	$out = workspace_board_timeline_node($code);
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array('action' => 'ws_task_move', 'series' => false, 'data' => array('task_id' => 7, 'date' => '2026-11-30')), $out[0], 'the bar moved: the new due date through ws_task_move, which moves the start the same days');
+	pg_assert_same(array('action' => 'ws_task_save', 'series' => false, 'data' => array('task_id' => 7, 'due_date' => '2026-11-30')), $out[1], 'the end pulled: the due date through the task update');
+	pg_assert_same(array('action' => 'ws_task_save', 'series' => false, 'data' => array('task_id' => 7, 'start_date' => '2026-11-24')), $out[2], 'the start pulled: the start date through the task update');
+	pg_assert_same(array('action' => 'ws_task_move', 'series' => true, 'data' => array('task_id' => 8, 'date' => '2026-11-29')), $out[3], 'a diamond of a due date moves as the board moves it, the newest copy asking about the others');
+	pg_assert_same(array('action' => 'ws_task_save', 'series' => false, 'data' => array('task_id' => 9, 'start_date' => '2026-11-27')), $out[4], 'a diamond of a lone start moves the start: ws_task_move would clear it');
+	pg_assert_same(null, $out[5], 'dropped where it was: nothing is saved');
+	pg_assert_same(array('action' => 'ws_task_save', 'series' => false, 'data' => array('task_id' => 7, 'due_date' => '2026-11-25')), $out[6], 'an end pulled past the other stops on the start day');
+	pg_assert_same('2027-01-01', $out[7], 'a day number back to Y-m-d');
+}
+
+function test_workspace_board_timeline_moving_wired()
+{
+	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_board_channel.js');
+	$kit = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$strings = ws_channel_board_js_strings();
+
+	pg_assert_true(strpos($js, 'k.moveTask(request.data, false, reload, request.action, null, putBack);') !== false, 'a moved bar is saved by the board\'s move, with its clash question, and goes back when not saved');
+	pg_assert_true(strpos($kit, 'function moveTask(move, force, onDone, action, notice, onOff) {') !== false, 'the move tells when nothing was saved');
+
+	foreach (array('cb_tl_start', 'cb_tl_keys', 'cb_tl_keys_one') as $key) {
 		pg_assert_true(isset($strings[$key]), 'the board has the word ' . $key);
 	}
 }

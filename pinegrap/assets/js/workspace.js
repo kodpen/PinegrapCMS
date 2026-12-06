@@ -4603,20 +4603,27 @@
     // Moves a task to another day (and person), asking first when that
     // clashes with somebody's day. The channel board hands a task to other
     // people the same way, through ws_task_save (action). notice: a button
-    // on the saved notice (My calendar's Undo).
-    function moveTask(move, force, onDone, action, notice) {
+    // on the saved notice (My calendar's Undo). onOff: called when nothing
+    // was saved (refused, called off or failed), so a dragged mark goes back.
+    function moveTask(move, force, onDone, action, notice, onOff) {
         move.force = force ? 1 : 0;
 
         api(action || 'ws_task_move', move).then(function (result) {
             if (result.needs_confirm) {
                 if (result.check.hard && !result.check.may_override) {
                     ask(t('leave_blocks'), t('ok'), false, warningList(result.check));
+
+                    if (onOff) {
+                        onOff();
+                    }
                     return;
                 }
 
                 ask(t('move_despite'), t('move_anyway'), true, warningList(result.check)).then(function (yes) {
                     if (yes) {
-                        moveTask(move, true, onDone, action, notice);
+                        moveTask(move, true, onDone, action, notice, onOff);
+                    } else if (onOff) {
+                        onOff();
                     }
                 });
                 return;
@@ -4627,7 +4634,13 @@
             if (onDone) {
                 onDone();
             }
-        }).catch(fail);
+        }).catch(function (error) {
+            fail(error);
+
+            if (onOff) {
+                onOff();
+            }
+        });
     }
 
     // The newest copy of a repeating task moved to another day: that copy

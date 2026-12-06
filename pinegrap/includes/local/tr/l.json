@@ -732,6 +732,8 @@
     "Left Links": "Sol Bağlantılar",
     "Left Radius": "Sol Yuvarlaklık",
     "Left a cart": "Sepet bırakmış",
+    "Left and Right move the task a day, with Shift its due date, with Alt its start date. Enter opens it.": "Sol ve Sağ görevi bir gün taşır, Shift ile bitiş tarihini, Alt ile başlangıç tarihini. Enter görevi açar.",
+    "Left and Right move the task a day. Enter opens it.": "Sol ve Sağ görevi bir gün taşır. Enter görevi açar.",
     "Left automatic: the renderer pairs this label with the single control in the same wrapper.": "Otomatik bırakıldı: aynı sarmalayıcıda tek bir kontrol varsa sunucu eşleştirir.",
     "Left back": "Sol bek",
     "Left carts": "Terk edilen sepetler",
