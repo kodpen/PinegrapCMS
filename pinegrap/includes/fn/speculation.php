@@ -80,6 +80,34 @@ function pg_speculation_take()
 }
 
 /**
+ * How many addresses are noted now, for pg_speculation_forget_since().
+ *
+ * @return int
+ */
+function pg_speculation_mark()
+{
+    return count(_pg_speculation_noted());
+}
+
+/**
+ * Drop the addresses noted after a mark. A render that gets no block (an
+ * e-mail, edit mode) drops what its own menus noted: nothing else takes it,
+ * so a job drawing many e-mails would hold every link of every one, and a
+ * page drawn after or around the e-mail would list them. What was noted
+ * before the mark stays, for the page an e-mail is drawn inside of.
+ *
+ * @param int $mark  pg_speculation_mark() before the render
+ */
+function pg_speculation_forget_since($mark)
+{
+    $noted = &_pg_speculation_noted();
+
+    if (count($noted) > (int) $mark) {
+        array_splice($noted, max(0, (int) $mark));
+    }
+}
+
+/**
  * The href values of the navigation links in an HTML document: <a> tags with
  * the class "nav-link" that toggle nothing but a dropdown.
  *

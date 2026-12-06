@@ -322,6 +322,29 @@ function test_speculation_note_and_take()
 	pg_assert_same(array(), pg_speculation_take());
 }
 
+// An e-mail or edit-mode render drops the addresses its own menus noted, and
+// only those: a job sending many e-mails held every menu link of every one,
+// and a page drawn after (or around) an e-mail listed the e-mail's links.
+function test_speculation_forget_since_mark()
+{
+	pg_speculation_take();
+	pg_speculation_note(array('/about'));
+	$mark = pg_speculation_mark();
+	pg_speculation_note(array('/mail-menu', '/mail-other'));
+	pg_speculation_forget_since($mark);
+
+	pg_assert_same(array('/about'), pg_speculation_take());
+
+	// A take in between leaves nothing to drop.
+	$mark = pg_speculation_mark();
+	pg_speculation_note(array('/a', '/b'));
+	pg_speculation_take();
+	pg_speculation_note(array('/c'));
+	pg_speculation_forget_since($mark);
+
+	pg_assert_same(array(), pg_speculation_take());
+}
+
 // The renderers note what they draw, and the page splices the block outside
 // edit mode and e-mail.
 function test_speculation_wired_into_the_renderers()
@@ -333,4 +356,6 @@ function test_speculation_wired_into_the_renderers()
 	pg_assert_true(strpos($content, 'pg_speculation_note(') !== false, 'get_menu_content() notes its links');
 	pg_assert_true(strpos($widget, 'pg_speculation_note(') !== false, 'the Menu widget notes its links');
 	pg_assert_true(preg_match("~if \(\(\\\$mode != 'edit'\) && \(\\\$email == FALSE\)\) \{\s*\\\$content = pg_speculation_rules_inject\(~", $page) === 1, 'spliced outside edit mode and e-mail');
+	pg_assert_true(strpos($page, '$pg_speculation_mark = pg_speculation_mark();') !== false, 'the render marks the noted list');
+	pg_assert_true(preg_match('~\} else \{\s*pg_speculation_forget_since\(\$pg_speculation_mark\);~', $page) === 1, 'edit mode and e-mail drop their own notes');
 }
