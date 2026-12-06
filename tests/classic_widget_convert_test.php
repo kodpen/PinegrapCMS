@@ -55,7 +55,7 @@ function test_classic_widget_offers_reach_the_editor()
 	pg_assert_same(array(), pg_classic_widget_offers(array(0, -3, 'x')), 'no real page ids, no query');
 
 	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/designer_screen.php');
-	pg_assert_contains("'classicWidgets' => ((int)\$user['role'] <= 1) ? pg_classic_widget_offers(\$tab_page_ids) : array(),", $screen, 'every page of the design, for the layout roles');
+	pg_assert_contains("'classicWidgets' => ((int)\$user['role'] <= 1) ? pg_classic_widget_offers(\$tab_page_ids, \$sd_layout_override) : array(),", $screen, 'every page of the design, for the layout roles');
 
 	$layouts = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/layouts.php');
 	pg_assert_contains('return _pg_widget_offers($layout_page_ids, pg_layout_widget_kinds());', $layouts, 'the layout offer keeps its kinds');

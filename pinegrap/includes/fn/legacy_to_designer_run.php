@@ -1063,7 +1063,8 @@ function pg_ltd_run_types($state, $row, $user, $set_at, $starters)
     require_once(PG_FUNCTIONS_DIR . '/includes/designer_collab.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/designer_region_import.php');
     $hosted = pg_hosted();
-    foreach (pg_classic_type_facts(array_keys($pages)) as $page_id => $facts) {
+    // Drawn by the design's layout type override (a set's written first).
+    foreach (pg_classic_type_facts(array_keys($pages), pg_layout_style_override($design_id)) as $page_id => $facts) {
         $page = $pages[$page_id];
         // As the dry run reads it: a page drawn by its own layout file is
         // 'convert' only when the file drops no piece.
