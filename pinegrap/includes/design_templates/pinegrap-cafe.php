@@ -4847,7 +4847,7 @@ foreach ($pages as $i => $p) {
 
 return array(
     'name'        => lang('Café'),
-    'version'     => '1.3.1',
+    'version'     => '1.4.0',
     // Switched on at the first Publish where they are off: the forms the
     // booking, catering and contact pages are, and the contact page's map.
     'features'    => array('forms', 'maps'),
