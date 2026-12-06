@@ -57,6 +57,21 @@ function test_quiet_hours_keep_their_clock_times_when_the_clock_changes()
 	pg_assert_same(9 * 3600, pg_quiet_hours_left($setting, $zone, 31, quiet_hours_test_at('2026-10-24 23:00', $zone)));
 }
 
+// A range whose end falls in the hour the clock skips ends when the clock
+// jumps past it, not an hour after the end.
+function test_quiet_hours_end_in_the_skipped_hour()
+{
+	$zone = 'Europe/Berlin';
+
+	// 29 March 2026: 02:00 becomes 03:00, so 02:30 never comes and the
+	// range is over at 03:00 local, two hours after 01:00.
+	pg_assert_same(3600, pg_quiet_hours_left('{"start":"00:00","end":"02:30"}', $zone, 31, quiet_hours_test_at('2026-03-29 01:00', $zone)));
+	// The same with the range over midnight.
+	pg_assert_same(3600, pg_quiet_hours_left('{"start":"23:00","end":"02:15"}', $zone, 31, quiet_hours_test_at('2026-03-29 01:00', $zone)));
+	// Havana skips midnight itself: 00:00 becomes 01:00 on 8 March 2026.
+	pg_assert_same(3600, pg_quiet_hours_left('{"start":"22:00","end":"00:00"}', 'America/Havana', 31, quiet_hours_test_at('2026-03-07 23:00', 'America/Havana')));
+}
+
 function test_quiet_hours_equal_start_and_end_are_off()
 {
 	pg_assert_same(null, pg_quiet_hours_decode('{"start":"09:00","end":"09:00","off_days":1}'));

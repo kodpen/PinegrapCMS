@@ -130,12 +130,18 @@ function pg_quiet_hours_left($setting, $zone, $workdays, $now)
     }
 
     // The moments quiet can end at: each day's midnight (a day off ends
-    // there) and each day's range end, in the person's zone.
+    // there), each day's range end, in the person's zone, and each moment
+    // the clock changes: an end in the hour the clock skips never comes,
+    // and setTime() moves it an hour past the jump that already ended it.
     $end = pg_quiet_hours_minutes($setting['end']);
     $day = new DateTime('@' . $now);
     $day->setTimezone($zone);
     $day->setTime(0, 0);
     $candidates = array();
+
+    foreach ((array) $zone->getTransitions($day->getTimestamp(), $day->getTimestamp() + (PG_QUIET_HOURS_LOOKAHEAD_DAYS + 2) * 86400) as $transition) {
+        $candidates[] = (int) $transition['ts'];
+    }
 
     for ($i = 0; $i <= PG_QUIET_HOURS_LOOKAHEAD_DAYS; $i++) {
         $date = clone $day;
