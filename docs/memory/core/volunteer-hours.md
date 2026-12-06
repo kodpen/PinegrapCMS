@@ -14,7 +14,7 @@ module: volunteer_hours, volunteer_hours_view, widgets_volunteer_hours
 - Without `c` the page shows the scan button and the camera box (`assets/js/volunteer_check_in.js`, BarcodeDetector as `event_check_in.js`); it opens only this site's check-in address.
 
 ## Who is checked in?
-- Only the volunteers this browser holds: `$_SESSION['volunteer']['ids']` (a signed link opened, `core/volunteer-signup.md`) and the signed-in member's profiles (`pg_volunteer_account_ids()`). Neither: a card asks to open the coordinator's link once. Active volunteers only.
+- Only the volunteers this browser holds: a signed link opened here and still live (`pg_volunteer_session_ids()`, `core/volunteer-link-session.md`) and the signed-in member's profiles (`pg_volunteer_account_ids()`). Neither: a card asks to open the coordinator's link once. Active volunteers only.
 - `pg_volunteer_scan_pick()` takes their signed places at that place: an open check-out first, then a check-in, then the next shift too early. One button: "Check in" from 60 minutes before the start until the end, "Check out" after a check-in until 4 hours after the end, never on hours already approved; then the time.
 - Writes are conditional (`pg_volunteer_check_write()`): a second press or phone changes nothing; a check-in sets `outcome` `came`, also after "Did not come". `checked_by` is the coordinator's id, 0 for a scan.
 

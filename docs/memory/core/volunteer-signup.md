@@ -11,7 +11,7 @@ module: volunteer_signup, volunteer_page_view, widgets_volunteering
 
 ## How is the link made?
 - The profile drawer's "Send sign-up link" (active or paused volunteers) issues a new token (`pg_volunteer_link_send()`), stores only its hash in `link_hash`, and e-mails the link; a link sent before stops working.
-- A link opened adds the volunteer to `$_SESSION['volunteer']['ids']`, which `get_file.php` reads for the volunteer's own document files.
+- What an opened link lets the browser do, until a new link is sent: `core/volunteer-link-session.md`.
 
 ## What does the page show?
 - Per programme: "My next shifts" (signed and waiting rows of shifts not ended), "Shifts for you" (an active volunteer of an open programme: shifts of the next 60 days, at most 100, `PG_VOLUNTEER_AHEAD_DAYS`), "My documents" (kind, date, "Open" and "Upload a new one", `core/volunteer-document-upload.md`), "Shift calls" (`core/volunteer-messages.md`).

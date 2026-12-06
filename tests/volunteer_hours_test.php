@@ -132,7 +132,7 @@ function test_volunteer_check_in_page_is_sensitive()
 	pg_assert_contains("header('Cache-Control: no-store, private');", $page);
 	pg_assert_true(strpos($page, 'validate_token_field();') < strpos($page, 'pg_volunteer_check_write('), 'every write checks the form token first');
 	pg_assert_true(strpos($page, 'pg_volunteer_poster_code_valid(') < strpos($page, 'pg_volunteer_scan_rows('), 'the poster is checked before any shift is read');
-	pg_assert_contains("\$_SESSION['volunteer']['ids']", $page, 'only the volunteers this browser holds');
+	pg_assert_contains('pg_volunteer_session_ids()', $page, 'only the volunteers this browser holds');
 }
 
 function test_volunteer_hours_answers_reach_the_page()
