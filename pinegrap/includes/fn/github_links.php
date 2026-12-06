@@ -569,6 +569,18 @@ function pg_github_hook_url($base, $link_id)
 }
 
 /**
+ * Whether DELETE /repos/{owner}/{repo}/hooks/{id} left the repository
+ * without the hook: deleted (204), or already gone (404).
+ *
+ * @param int $status the HTTP status, 0 when GitHub was not reached
+ * @return bool
+ */
+function pg_github_hook_gone($status)
+{
+    return in_array((int) $status, array(204, 404), true);
+}
+
+/**
  * What a refused GitHub hook call means, for the link's card.
  *
  * @param int   $status the HTTP status, 0 when GitHub was not reached

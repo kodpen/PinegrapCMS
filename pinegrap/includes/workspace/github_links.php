@@ -381,15 +381,23 @@ function ws_github_link_save($viewer, $input, $username)
  *
  * @param array  $link     ws_github_link()
  * @param string $username
- * @return bool
+ * @return array ok (the row is gone), hook_deleted (the repository has no
+ *               hook left), problem (why GitHub kept it, else '')
  */
 function ws_github_link_remove($link, $username)
 {
-    if (($link['hook_id'] > 0) && ($link['connection_id'] > 0)) {
-        pg_connect_api($link['connection_id'], 'DELETE', 'https://api.github.com/repos/' . $link['repository'] . '/hooks/' . (int) $link['hook_id'], array(
-            'headers' => array('Accept: application/vnd.github+json', 'X-GitHub-Api-Version: 2022-11-28'),
-            'timeout' => 10,
-        ));
+    $hook_deleted = true;
+    $problem = '';
+
+    if ($link['hook_id'] > 0) {
+        $result = ($link['connection_id'] > 0)
+            ? pg_connect_api($link['connection_id'], 'DELETE', 'https://api.github.com/repos/' . $link['repository'] . '/hooks/' . (int) $link['hook_id'], array(
+                'headers' => array('Accept: application/vnd.github+json', 'X-GitHub-Api-Version: 2022-11-28'),
+                'timeout' => 10,
+            ))
+            : array('status' => 0, 'data' => null, 'error' => lang('The GitHub account the link was made through is no longer connected.'));
+        $hook_deleted = pg_github_hook_gone($result['status']);
+        $problem = $hook_deleted ? '' : pg_github_api_problem($result['status'], $result['data'], (string) $result['error']);
     }
 
     db("DELETE FROM ws_channel_link_deliveries WHERE link_id = '" . (int) $link['id'] . "'");
@@ -399,7 +407,7 @@ function ws_github_link_remove($link, $username)
         'string' => 'the link of the GitHub repository {var:1} to a channel was removed',
         'vars'   => $link['repository'])), (string) $username);
 
-    return $deleted !== false;
+    return array('ok' => $deleted !== false, 'hook_deleted' => $hook_deleted, 'problem' => $problem);
 }
 
 /**
@@ -664,8 +672,18 @@ function ws_github_links_settings_post($viewer, $action, $liveform, $input = nul
             return;
         }
 
-        ws_github_link_remove($link, $username);
-        $liveform->add_notice(lang('The link was removed and its webhook deleted from the repository.'));
+        $removed = ws_github_link_remove($link, $username);
+
+        if (!$removed['ok']) {
+            $refuse(lang('The link could not be removed.'));
+            return;
+        }
+
+        // A hook GitHub kept still posts to the site; the person deletes it
+        // in the repository.
+        $liveform->add_notice($removed['hook_deleted']
+            ? lang('The link was removed and its webhook deleted from the repository.')
+            : lang('The link was removed, but its webhook is still in the repository; delete it there under Settings › Webhooks.') . ' ' . $removed['problem']);
 
         return;
     }

@@ -174,6 +174,20 @@ function test_github_api_problem_reads_the_status()
 	pg_assert_same('timeout', pg_github_api_problem(0, null, 'timeout'), 'the transport\'s words');
 }
 
+function test_github_hook_gone_reads_the_delete_answer()
+{
+	pg_assert_true(pg_github_hook_gone(204), 'deleted');
+	pg_assert_true(pg_github_hook_gone(404), 'already gone');
+	pg_assert_false(pg_github_hook_gone(401), 'account no longer accepted');
+	pg_assert_false(pg_github_hook_gone(403), 'no right on the hooks');
+	pg_assert_false(pg_github_hook_gone(0), 'GitHub not reached');
+
+	// Remove says the webhook was deleted only when it was.
+	$post = pg_test_function_source('ws_github_links_settings_post');
+	pg_assert_contains("\$removed['hook_deleted']", $post, 'the notice follows the answer');
+	pg_assert_contains('pg_github_hook_gone(', pg_test_function_source('ws_github_link_remove'), 'the answer is read');
+}
+
 function test_github_link_channels_check_the_full_row()
 {
 	// The sidebar's short form has no archived_at, which the post check reads.
