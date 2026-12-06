@@ -26,6 +26,9 @@ validate_area_access($user, 'user');
 pg_request_single_values(array('page_id'));
 
 // Get various properties for page that we will use in various places below.
+// Every read and write below takes $page['id'], the page whose folder rights
+// are checked: a page id read again from $_GET or $_POST could differ from
+// $_REQUEST (a cookie or another request_order) and reach another page.
 $page = db_item(
     "SELECT
         page_id AS id,
@@ -60,7 +63,7 @@ $query = "SELECT
          WHERE
             (form_list_view_pages.page_id = ?)
             AND (form_list_view_pages.collection = 'a')";
-$result = db_q($query, array((string) $_REQUEST['page_id'])) or output_error('Query failed.');
+$result = db_q($query, array((string) $page['id'])) or output_error('Query failed.');
 $row = mysqli_fetch_assoc($result);
 
 // A form list view saved before its first edit has no row yet.
@@ -305,7 +308,7 @@ if (!$_POST) {
         FROM form_list_view_filters
         WHERE page_id = ?
         ORDER BY id";
-    $result = db_q($query, array((string) $_GET['page_id'])) or output_error('Query failed.');
+    $result = db_q($query, array((string) $page['id'])) or output_error('Query failed.');
 
     $filters = array();
 
@@ -540,7 +543,7 @@ if (!$_POST) {
                 date_format
             FROM form_list_view_browse_fields
             WHERE page_id = ?";
-        $result = db_q($query, array((string) $_GET['page_id'])) or output_error('Query failed.');
+        $result = db_q($query, array((string) $page['id'])) or output_error('Query failed.');
 
         $browse_fields = array();
 
@@ -744,7 +747,7 @@ if (!$_POST) {
                 <form action="edit_form_list_view.php" method="post">
                     ' . get_token_field() . '
                     <input type="hidden" name="send_to" value="' . h(($_GET['send_to'] ?? '')) . '" />
-                    <input type="hidden" name="page_id" value="' . h($_GET['page_id']) . '" />
+                    <input type="hidden" name="page_id" value="' . h($page['id']) . '" />
                     <input type="hidden" id="last_filter_number" name="last_filter_number" value="0" />
                     ' . $output_mysql_version_new_hidden_field . '
                     <div class="row">
@@ -1036,10 +1039,23 @@ if (!$_POST) {
         }
     }
 
-    for ($i = 1; $i <= (int) ($_POST['last_filter_number'] ?? 0); $i++) {
+    // One filter count for the check and the write: compared raw in the write
+    // loop, "3x" ran as text on PHP 8 (10 <= "3x") and wrote rows never checked.
+    $last_filter_number = (int) ($_POST['last_filter_number'] ?? 0);
+
+    for ($i = 1; $i <= $last_filter_number; $i++) {
         if ((($_POST['filter_' . $i . '_operator'] ?? '') != '')
             && !pg_form_list_view_field_allowed($_POST['filter_' . $i . '_field'] ?? '', $standard_fields, $form_field_ids)) {
             $field_error = lang('A filter field is not one this view can filter by. Please choose another field.');
+        }
+
+        // The day count of "Day(s) Ago" is stored only for a filter without a
+        // typed value, as the save below does.
+        if ((($_POST['filter_' . $i . '_operator'] ?? '') != '')
+            && (($_POST['filter_' . $i . '_value'] ?? '') == '')
+            && (($_POST['filter_' . $i . '_dynamic_value'] ?? '') == 'days ago')
+            && (pg_form_list_view_days_ago($_POST['filter_' . $i . '_dynamic_value_attribute'] ?? '') === null)) {
+            $field_error = lang('The number of days ago must be a whole number of 0 or more.');
         }
     }
 
@@ -1134,7 +1150,7 @@ if (!$_POST) {
 
     // delete old filters
     $query = "DELETE FROM form_list_view_filters WHERE page_id = ?";
-    $result = db_q($query, array((string) ($_POST['page_id'] ?? ''))) or output_error('Query failed.');
+    $result = db_q($query, array((string) $page['id'])) or output_error('Query failed.');
 
     // get standard fields in order to determine field type
     $standard_fields = get_standard_fields_for_view();
@@ -1156,7 +1172,7 @@ if (!$_POST) {
     }
 
     // loop through all filters in order to insert filters into database
-    for ($i = 1; $i <= $_POST['last_filter_number']; $i++) {
+    for ($i = 1; $i <= $last_filter_number; $i++) {
         // if filter exists and an operator was selected for this filter, then insert filter
         if (($_POST['filter_' . $i . '_operator'] ?? '') != '') {
             // if field value is not numeric, then a standard field was selected
@@ -1201,7 +1217,7 @@ if (!$_POST) {
 
                 // if days ago was selected for dynamic value, then set dynamic value attribute
                 if ($dynamic_value == 'days ago') {
-                    $dynamic_value_attribute = $_POST['filter_' . $i . '_dynamic_value_attribute'];
+                    $dynamic_value_attribute = pg_form_list_view_days_ago($_POST['filter_' . $i . '_dynamic_value_attribute'] ?? '');
                 } else {
                     $dynamic_value_attribute = '';
                 }
@@ -1225,13 +1241,13 @@ if (!$_POST) {
                     ?,
                     ?,
                     ?)";
-            $result = db_q($query, array((string) ($_POST['page_id'] ?? ''), (string) $standard_field_value, (string) $form_field_id, (string) $_POST['filter_' . $i . '_operator'], (string) pg_form_list_view_filter_value_for_storage($_POST['filter_' . $i . '_value'] ?? '', $field_type), (string) $dynamic_value, (string) $dynamic_value_attribute)) or output_error('Query failed.');
+            $result = db_q($query, array((string) $page['id'], (string) $standard_field_value, (string) $form_field_id, (string) $_POST['filter_' . $i . '_operator'], (string) pg_form_list_view_filter_value_for_storage($_POST['filter_' . $i . '_value'] ?? '', $field_type), (string) $dynamic_value, (string) $dynamic_value_attribute)) or output_error('Query failed.');
         }
     }
 
     // Delete old browse fields.
     $query = "DELETE FROM form_list_view_browse_fields WHERE page_id = ?";
-    $result = db_q($query, array((string) ($_POST['page_id'] ?? ''))) or output_error('Query failed.');
+    $result = db_q($query, array((string) $page['id'])) or output_error('Query failed.');
 
     // Loop through the custom fields in order to add active browse fields to database.
     foreach ($custom_fields as $field) {
@@ -1260,7 +1276,7 @@ if (!$_POST) {
                     ?,
                     ?,
                     ?)";
-            $result = db_q($query, array((string) ($_POST['page_id'] ?? ''), (string) $field['id'], (string) $number_of_columns, (string) ($_POST['browse_field_' . $field['id'] . '_sort_order'] ?? ''), (string) ($_POST['browse_field_' . $field['id'] . '_shortcut'] ?? ''), (string) ($_POST['browse_field_' . $field['id'] . '_date_format'] ?? ''))) or output_error('Query failed.');
+            $result = db_q($query, array((string) $page['id'], (string) $field['id'], (string) $number_of_columns, (string) ($_POST['browse_field_' . $field['id'] . '_sort_order'] ?? ''), (string) ($_POST['browse_field_' . $field['id'] . '_shortcut'] ?? ''), (string) ($_POST['browse_field_' . $field['id'] . '_date_format'] ?? ''))) or output_error('Query failed.');
         }
     }
 
@@ -1271,13 +1287,13 @@ if (!$_POST) {
             page_timestamp = UNIX_TIMESTAMP(),
             page_user = ?
         WHERE page_id = ?";
-    $result = db_q($query, array((string) $user['id'], (string) ($_POST['page_id'] ?? ''))) or output_error('Query failed.');
+    $result = db_q($query, array((string) $user['id'], (string) $page['id'])) or output_error('Query failed.');
     log_activity(lang(array('string'=>'page ({var:1}) was modified','vars'=>$page['name'])), $_SESSION['sessionusername']);
     
     if ($_POST['send_to']) {
         header('Location: ' . URL_SCHEME . HOSTNAME . pg_safe_redirect_path(($_POST['send_to'] ?? '')));
     } else {
-        header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_page.php?id=' . $_POST['page_id']);
+        header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_page.php?id=' . urlencode((string) $page['id']));
     }
 }
 

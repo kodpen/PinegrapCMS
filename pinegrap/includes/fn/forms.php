@@ -4219,6 +4219,15 @@ function pg_form_list_view_result_limit($value)
     return (int) $value;
 }
 
+// The day count of a form list view filter's "Day(s) Ago" dynamic value: a
+// whole number up to the unsigned INT column's top, 0 for empty (today), null
+// for any other text. The column stored "-3" as 0 and "1.5" as 2 without a
+// word, so the filter compared with another day than the one typed. Pure.
+function pg_form_list_view_days_ago($value)
+{
+    return pg_form_list_view_result_limit($value);
+}
+
 // The browse field a form list view expands by default: the posted field id
 // when it is one of the view's ticked browse fields, else 0 (none). The list
 // expands only a browse field, so an unticked one showed the browse pick
