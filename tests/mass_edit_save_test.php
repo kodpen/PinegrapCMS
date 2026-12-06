@@ -33,3 +33,13 @@ function test_mass_edit_find_replace_reads_null_as_empty_text()
 	pg_assert_false(strpos($source, '$current = $row[$field];') !== false, 'the raw NULL is not compared');
 	pg_assert_same('', str_replace('x', 'y', (string) null), 'no match leaves empty text empty');
 }
+
+// A grid save whose only changes were refused (a name in use, blank, or too
+// long) said "No change detected." under the list of the refused pages.
+function test_mass_edit_grid_save_with_only_refusals_says_nothing_applied()
+{
+	$source = _test_mass_edit_save_source();
+
+	pg_assert_contains("\$refused_count = count(\$page_name_refused) + count(\$page_name_conflicts) + count(\$page_too_long);", $source, 'the refusals are counted');
+	pg_assert_true((bool) preg_match("/if \\(\\(\\\$count_change == 0\\) && \\(\\\$refused_count > 0\\)\\) \\{\\s*\\\$liveform->add_notice\\(lang\\('No change was applied\\.'\\)\\);/", $source), 'nothing saved but something refused: no change was applied');
+}

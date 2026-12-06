@@ -794,9 +794,14 @@ if (!$_POST) {
         log_activity(lang('Mass Edit') . ': ' . implode(' ', $changed), $_SESSION['sessionusername']);
     }
 
-    //if there is no change, output notice for it.
-    if($count_change == 0){
-        $liveform->add_notice( lang('No change detected.') );
+    // A change that was typed but refused is not "no change": the notices
+    // above say why it was not saved.
+    $refused_count = count($page_name_refused) + count($page_name_conflicts) + count($page_too_long);
+
+    if (($count_change == 0) && ($refused_count > 0)) {
+        $liveform->add_notice(lang('No change was applied.'));
+    } elseif ($count_change == 0) {
+        $liveform->add_notice(lang('No change detected.'));
     }
 
     // Back to the screen of the grid that was saved.
