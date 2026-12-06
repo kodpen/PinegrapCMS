@@ -56,6 +56,7 @@
 - erp-edoc-settings-card.md: The E-Invoice card (pgset-invoice, Site Settings › Accounting): e-Document Provider choice (only a connected one), Test the connection, the owner decision to keep it there
 - erp-efatura-threshold-settings.md: The two e-Fatura threshold settings: config columns, constants, the card that edits them and how a typed amount is read.
 - erp-efatura-threshold.md: The e-Fatura threshold warning (includes/erp/efatura_threshold.php): sales without VAT, last year weighed until 1 July, the daily cache, the System Status tile. [decision: decisions-made.md]
+- erp-expense-category-names.md: Expense Categories names: each is its own (case and spacing ignored), blank and nameless-code rows refused, old duplicates still save (#14045)
 - erp-expense-change-lock.md: A change of an expense locks its row and is refused when it was paid or cancelled since the form read it, so it is never paid twice or rewritten behind its till movement
 - erp-expense-change-reaches-repeat.md: Changing an expense also updates the active repeat of its family (supplier, tax number, category, description, amount, tax rate, tax_deductible); frequency, day, end and till stay [decision: decisions-made-product-28.md]
 - erp-expense-form-checks.md: Expense screen checks: non-numbers, the field a refusal marks, the paid cancel's till right, send_to, repeat end dates, refused category saves, kept dates, card-body grids, the form layout.

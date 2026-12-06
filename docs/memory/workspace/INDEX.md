@@ -555,6 +555,8 @@
 - workspace-flows-assist-site.md: Site settings of the assistant jobs in flows: config_text row ws_assist_settings, its keys and defaults, the reader and writer, jobs off, who may add the box, applied_by_kind 'assist' (step 11.0.315)
 - workspace-flows-assist-stop.md: How a job of the flow box "Complete with an assistant" stops: the card's Stop, Site Settings' Stop all, a request not taken up, the run cancelled or ended, a record handed over once
 - workspace-flows-assist-translations.md: Translations area of the assistant box: kinds translation and record_translation, tool write_translation, filter "Translation missing", language narrowing, the drawer's language tabs, undo
+- workspace-flows-assist-trial-guard.md: How the assistant box's trial writes nothing: one guard in propose_change, its proposal kept stale, held questions and notes, the tool walk, the refusal on every apply path (AB19)
+- workspace-flows-assist-trial.md: Try on the assistant box: a trial job (ws_assist_jobs.trial) on the first three records, nothing written or sent; how it stays apart from the real box, Next 3, the cost line, the panel (AB19)
 - workspace-flows-assist-upkeep.md: Site upkeep of the assistant box: sources Comments, Pages with SEO problems, Addresses not found; kinds comment and redirect; areas comments and redirects; card words, drawer, undo
 - workspace-flows-box-form.md: PGWsFlow.boxForm() and its siblings in workspace_flow.js: a box's canvas settings drawn in another screen (the quick setup's step setting) with its own state, safe beside a mounted canvas
 - workspace-flows-box-look.md: How a flow box looks: a 196 x 72 card, group colour on tile, kind and port, three cut lines, tooltip, 8 px ports, ring, problem and run lines, 1.75 px arrows, List view entry
