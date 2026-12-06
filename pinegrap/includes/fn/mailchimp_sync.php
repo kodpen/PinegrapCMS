@@ -65,3 +65,19 @@ function pg_mailchimp_next_offset($answer, $list_key, $offset)
     // Without a total, only a full page can have one after it.
     return ($rows >= PG_MAILCHIMP_PAGE_SIZE) ? $next : null;
 }
+
+/**
+ * The title of a MailChimp product or variant: the short description, or the
+ * product name when that is empty. MailChimp refuses a product or variant
+ * without a title.
+ *
+ * @param mixed $short_description
+ * @param mixed $name
+ * @return string
+ */
+function pg_mailchimp_title($short_description, $name)
+{
+    $short_description = trim((string) $short_description);
+
+    return ($short_description !== '') ? $short_description : (string) $name;
+}

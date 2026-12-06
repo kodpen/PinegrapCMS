@@ -58,3 +58,19 @@ function test_mailchimp_sync_lists_are_read_page_by_page()
 	pg_assert_true(strpos($products, "mailchimp_request_all('/ecommerce/stores/'") !== false, 'the product sync reads every page of the store products');
 	pg_assert_same(2, substr_count($orders, 'mailchimp_request_all('), 'the order sync reads every page of the products and merge fields');
 }
+
+function test_mailchimp_sync_title_falls_back_to_the_name()
+{
+	pg_assert_same('Blue mug', pg_mailchimp_title('Blue mug', 'MUG-1'));
+	pg_assert_same('MUG-1', pg_mailchimp_title('', 'MUG-1'), 'an empty short description takes the product name');
+	pg_assert_same('MUG-1', pg_mailchimp_title('   ', 'MUG-1'), 'a blank short description takes the product name');
+	pg_assert_same('MUG-1', pg_mailchimp_title(null, 'MUG-1'), 'a deleted product (no short description) takes the order line name');
+}
+
+function test_mailchimp_sync_products_and_variants_carry_a_title()
+{
+	$products = mailchimp_sync_test_source('function mailchimp_sync_products()', 'function mailchimp_sync_orders()');
+
+	pg_assert_same(0, preg_match("/\\['title'\\] = \\\$product\\['short_description'\\]/", $products), 'no title is the bare short description');
+	pg_assert_same(3, substr_count($products, "pg_mailchimp_title(\$product['short_description'], \$product['name'])"), 'the group variant, the variant and the standalone product take a title');
+}

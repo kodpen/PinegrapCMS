@@ -225,7 +225,7 @@ function mailchimp_sync_products() {
 
             $variant = array();
             $variant['id'] = $product['id'];
-            $variant['title'] = $product['short_description'];
+            $variant['title'] = pg_mailchimp_title($product['short_description'], $product['name']);
             $variant['url'] = $mailchimp_product['url'];
             $variant['sku'] = $product['name'];
             $variant['price'] = sprintf("%01.2lf", $product['price'] / 100);
@@ -307,7 +307,7 @@ function mailchimp_sync_products() {
 
         $variant = array();
         $variant['id'] = $product['id'];
-        $variant['title'] = $product['short_description'];
+        $variant['title'] = pg_mailchimp_title($product['short_description'], $product['name']);
         $variant['url'] = $url . encode_url_path($product['address_name']);
         $variant['sku'] = $product['name'];
         $variant['price'] = sprintf("%01.2lf", $product['price'] / 100);
@@ -358,7 +358,7 @@ function mailchimp_sync_products() {
 
             $mailchimp_product = array();
             $mailchimp_product['id'] = 'p-' . $product['id'];
-            $mailchimp_product['title'] = $product['short_description'];
+            $mailchimp_product['title'] = pg_mailchimp_title($product['short_description'], $product['name']);
             $mailchimp_product['handle'] = $product['address_name'];
             $mailchimp_product['url'] = $url . encode_url_path($product['address_name']);
             $mailchimp_product['description'] = $product['short_description'];
