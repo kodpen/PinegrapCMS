@@ -41,11 +41,9 @@ function get_update_address_book($properties = array()) {
 
     // if an id was passed and form has not been filled out yet, get recipient data in order to populate fields
     if (($address_id > 0) && ($form->field_in_session('ship_to_name') == false)) {
-        // get user id because we want to make sure that this user has access to the recipient that they are requesting to update
-        $query = "SELECT user_id FROM user WHERE user_username = ?";
-        $result = db_q($query, array((string) ($_SESSION['sessionusername'] ?? ''))) or output_error('Query failed.');
-        $row = mysqli_fetch_assoc($result);
-        $user_id = (int) ($row['user_id'] ?? 0);
+        // The signed-in account, by the session's id, so only its own
+        // recipient is read (the session's username goes stale on a rename).
+        $user_id = pg_session_user_id($_SESSION);
 
         // get recipient data
         $query = "SELECT * FROM address_book WHERE id = ? AND user = ?";
