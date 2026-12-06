@@ -126,3 +126,15 @@ function test_product_group_copy_refuses_copy_into_itself()
 	pg_assert_true($children !== false && $insert !== false && $children < $insert, 'children read before the insert');
 	pg_assert_contains('if ($depth > 30) {', $code, 'depth cap kept');
 }
+
+// The product copies of Duplicate Product Group are announced as the other
+// copy paths announce theirs, once each, after the whole tree is copied.
+function test_product_group_copy_announces_product_copies()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/duplicate_product_group.php');
+
+	$copy = strpos($source, '$new_product_group_id = duplicate_product_group(array(');
+	$announce = strpos($source, 'pg_product_announce_created(array_values(array_filter(array_map(\'intval\', $duplicated_products))));');
+
+	pg_assert_true($copy !== false && $announce !== false && $announce > $copy, 'copies announced after the tree is copied');
+}
