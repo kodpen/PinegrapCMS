@@ -447,3 +447,25 @@ function test_office_docx_kind_insert_into_empty_part()
 
 	pg_assert_same(array('0' => 'heading1', '1' => 'bullet'), $kinds, 'a heading and a list saved into the empty parts');
 }
+
+// A bookmark's or a permission's mark standing between two paragraphs is
+// not a paragraph: a list item made next to a list still joins it.
+function test_office_docx_kind_list_joins_past_marks()
+{
+	if (!pg_office_ready()) {
+		pg_assert_true(true, 'no zip extension here: the save is not run');
+		return;
+	}
+
+	list($kinds, $xml) = office_docx_kind_test_save_kinds(office_docx_kind_test_numbered_parts(array(
+		'<w:p><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="2"/></w:numPr></w:pPr><w:r><w:t>Bir</w:t></w:r></w:p>',
+		'<w:bookmarkEnd w:id="0"/>',
+		'<w:p><w:r><w:t>İki</w:t></w:r></w:p>',
+		'<w:permStart w:id="1" w:edGrp="everyone"/>',
+		'<w:p><w:r><w:t>Üç</w:t></w:r></w:p>',
+	)), array(array('p' => 1, 'kind' => 'number'), array('p' => 2, 'kind' => 'number')));
+
+	pg_assert_same(array('0' => 'number', '1' => 'number', '2' => 'number'), $kinds, 'read back as numbered');
+	pg_assert_contains('<w:bookmarkEnd w:id="0"/><w:p><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="2"/></w:numPr></w:pPr><w:r><w:t>İki</w:t>', $xml, 'past a bookmark\'s end it joins the list before it');
+	pg_assert_contains('<w:permStart w:id="1" w:edGrp="everyone"/><w:p><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="2"/></w:numPr></w:pPr><w:r><w:t>Üç</w:t>', $xml, 'and past a permission\'s start too');
+}

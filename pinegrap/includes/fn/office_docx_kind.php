@@ -548,10 +548,14 @@ function pg_office_docx_kind_num(&$context, $paragraph, $kind, $level = 0)
         return ($format === 'ul') === ($kind === 'bullet');
     };
 
+    // A bookmark's, a permission's or a comment's mark between two
+    // paragraphs is passed over: the paragraph beyond it is the neighbour.
+    $marks = array('bookmarkStart', 'bookmarkEnd', 'permStart', 'permEnd', 'proofErr', 'commentRangeStart', 'commentRangeEnd');
+
     foreach (array('previousSibling', 'nextSibling') as $side) {
         $near = $paragraph->$side;
 
-        while (($near !== null) && !($near instanceof DOMElement)) {
+        while (($near !== null) && (!($near instanceof DOMElement) || in_array($near->localName, $marks, true))) {
             $near = $near->$side;
         }
 
