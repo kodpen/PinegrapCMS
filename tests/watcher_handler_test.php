@@ -1,0 +1,46 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for add_or_remove_watcher.php: the thread a watcher is added to, the
+ * watcher lookups by e-mail address, and the manager's add box.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+function pg_test_watcher_handler_source()
+{
+	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/add_or_remove_watcher.php');
+}
+
+// The watchers.item_type enum stores "Submitted_Form" as submitted_form, but
+// the handler compared it in PHP as another type, so on a designed record
+// page a hand-made post skipped the record's access check. A watcher may only
+// be added to a thread the page shows this visitor, as a comment may.
+function test_watcher_add_asks_the_comment_thread()
+{
+	$decision = pg_comment_thread_decision('standard', true, 'Submitted_Form', 5, 5, false);
+	pg_assert_false($decision['accept'], 'another spelling of the type is refused on a record view page');
+	pg_assert_same('item_type', $decision['refusal'], 'refused for its type');
+
+	$decision = pg_comment_thread_decision('standard', true, 'submitted_form', 5, 5, false);
+	pg_assert_same('record', $decision['refusal'], 'a record the visitor may not see is refused');
+
+	$source = pg_test_watcher_handler_source();
+	pg_assert_contains('$watcher_thread = pg_comment_thread_verify($page_id, $page_type, $item_type, $item_id);', $source, 'the handler asks the comment thread check');
+	pg_assert_same(false, strpos($source, "function_exists('pg_sw_record_comment_context')"), 'no own widget lookup for a posted submitted_form only');
+	pg_assert_contains("\$item_type = \$watcher_thread['item_type'];", $source, 'the accepted type is stored, not the posted spelling');
+	pg_assert_contains("\$item_id = \$watcher_thread['item_id'];", $source, 'the accepted id is stored');
+
+	// The check comes after the page gates and before either add.
+	$verify = strpos($source, '$watcher_thread = pg_comment_thread_verify(');
+	pg_assert_true($verify > strpos($source, 'check_view_access($folder_id) == false'), 'after the page gates');
+	pg_assert_true($verify < strpos($source, 'if ($management == TRUE)'), 'before the manager and self branches');
+}

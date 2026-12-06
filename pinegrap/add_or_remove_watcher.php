@@ -71,17 +71,6 @@ $comments = $row['comments'];
 $comments_label = $row['comments_label'];
 $comments_watcher_email_page_id = $row['comments_watcher_email_page_id'];
 
-// A page built in the visual editor shows a submitted form through its
-// form_item_view widget rather than a page type: it is a form item view page
-// here, and the widget's access setting is its submitter security.
-$watcher_record = null;
-if (($page_type != 'form item view') && ($item_type == 'submitted_form') && function_exists('pg_sw_record_comment_context')) {
-    $watcher_record = pg_sw_record_comment_context($page_id, $item_id);
-    if ($watcher_record !== null) {
-        $page_type = 'form item view';
-    }
-}
-
 // if comments are disabled for the page, log and output error
 if ($comments == 0) {
     log_activity(pg_log_lang(array('string' => 'access denied to add or remove watcher for page ({var:1}) because comments are disabled', 'vars' => $page_name)), $_SESSION['sessionusername'] ?? '');
@@ -107,6 +96,51 @@ if (check_view_access($folder_id) == false) {
 }
 
 $output_comment_label_lowercase = h(mb_strtolower(get_comment_label(array('label' => $comments_label))));
+
+// The thread the post names (page, item type, item id) is checked as a posted
+// comment's is: a legacy form item view page takes only a submitted form, a
+// page with a form_item_view widget only the record it shows this visitor,
+// any other page its own thread or a product, product group or calendar event
+// it shows. The watchers.item_type enum stores another spelling of a type
+// ("Submitted_Form") as that type, so only the accepted type and id are
+// stored. A designed record page is a form item view page for the checks
+// below, and the widget's access setting is its submitter security.
+$watcher_thread = pg_comment_thread_verify($page_id, $page_type, $item_type, $item_id);
+$watcher_record = $watcher_thread['record'];
+if ($watcher_record !== null) {
+    $page_type = 'form item view';
+}
+
+if ($watcher_thread['accept']) {
+    $item_type = $watcher_thread['item_type'];
+    $item_id = $watcher_thread['item_id'];
+
+// A manager may add a watcher to a record of the widget's own form that the
+// widget does not show them (its access setting or record filters hide it);
+// the manager's right is checked below.
+} else if (
+    ($management == TRUE)
+    && ($watcher_thread['refusal'] === 'record')
+    && is_array($watcher_record['form'] ?? null)
+    && is_scalar($item_id)
+    && ((int) $item_id > 0)
+    && ((int) $watcher_record['form']['id'] === (int) $item_id)
+) {
+    $item_type = 'submitted_form';
+    $item_id = (int) $item_id;
+
+// Removing a watcher row is not refused here: the remove paths delete only a
+// row of this page, item type and item, which a thread hidden since then
+// still has.
+} else if ($action == 'add') {
+    if ($watcher_thread['refusal'] === 'record') {
+        log_activity(pg_log_lang(array('string' => 'access denied to add watcher to page ({var:1}) because the submitted form could not be found', 'vars' => $page_name)), $_SESSION['sessionusername'] ?? '');
+        output_error(lang('Sorry, we could not add you as a watcher, because you do not have access to view that submitted form. <a href="javascript:history.go(-1);">Go back</a>.'));
+    }
+
+    log_activity(pg_log_lang(array('string' => 'access denied to add watcher to page ({var:1}) because the item type was not valid for the page type', 'vars' => $page_name)), $_SESSION['sessionusername'] ?? '');
+    output_error(lang('Sorry, we could not add you as a watcher, because the item type was not valid for the page type. <a href="javascript:history.go(-1);">Go back</a>.'));
+}
 
 // If the user is attempting to manage watchers, then handle request in a certain way.
 if ($management == TRUE) {
@@ -354,16 +388,6 @@ if ($management == TRUE) {
 } else {
     // if the user selected to add him/herself as a watcher, then do that
     if ($action == 'add') {
-        // If the page type or item type is not valid for a form item view/submitted form,
-        // then log activity and output error.
-        if (
-            (($page_type == 'form item view') && ($item_type != 'submitted_form'))
-            || (($page_type != 'form item view') && ($item_type == 'submitted_form'))
-        ) {
-            log_activity(pg_log_lang(array('string' => 'access denied to add watcher to page ({var:1}) because the item type was not valid for the page type', 'vars' => $page_name)), $_SESSION['sessionusername']);
-            output_error(lang('Sorry, we could not add you as a watcher, because the item type was not valid for the page type. <a href="javascript:history.go(-1);">Go back</a>.'));
-        }
-
         // If the item type is submitted form then check if visitor has view access to it.
         if ($item_type == 'submitted_form') {
             // Get various info for the submitted form.
