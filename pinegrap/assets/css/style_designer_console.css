@@ -128,14 +128,14 @@
     .sd-bp-shut-console { display: none; }
     .sd-panel-bottom.collapsed:not(.sd-docked) .sd-bp-shut-console,
     .sd-panel-bottom.sd-docked:not(.sd-dock-open) .sd-bp-shut-console {
-        display: inline-flex; align-items: center; gap: .3rem;
-        padding: 0 .4rem; font-size: 12px; color: var(--sd-label); cursor: pointer;
+        display: inline-flex; align-items: center;
+        padding: 0 .4rem 0 0; font-size: 12px; color: var(--sd-label); cursor: pointer;
     }
     .sd-panel-bottom.collapsed:not(.sd-docked) .sd-bp-shut-console:hover,
     .sd-panel-bottom.sd-docked:not(.sd-dock-open) .sd-bp-shut-console:hover { color: var(--sd-text); }
-    .sd-bp-shut-console::before { content: '\00b7'; margin-right: .1rem; color: var(--sd-text-muted); font-weight: 700; }
+    .sd-bp-shut-console::before { content: '\00b7'; margin: 0 .4rem 0 .15rem; color: var(--sd-text-muted); font-weight: 700; }
     .sd-panel-bottom .sd-bp-shut-console .sd-bp-count {
-        padding: 0 4px; min-width: 14px;
+        margin-left: .3rem; padding: 0 4px; min-width: 14px;
         border-radius: 7px; background: var(--sd-danger, #ff6b6b); color: #1a0606;
         font-style: normal; font-size: 10px; font-weight: 750; line-height: 14px;
         text-align: center;
