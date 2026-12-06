@@ -171,3 +171,13 @@ function test_find_replace_rules_submission_revision_and_last_modified()
 	pg_assert_true(($before < $write) && ($write < $after), 'the state is taken before the first write and recorded after the last');
 	pg_assert_contains('last_modified_timestamp = UNIX_TIMESTAMP()', $source, 'the submission shows it was modified');
 }
+
+// The success message counts a submission once, as the results list does,
+// not once per field row the replace changed in it.
+function test_find_replace_rules_items_count_submissions()
+{
+	$source = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/find_and_replace.php');
+
+	pg_assert_contains('$number_of_items += count($submission_before);', $source, 'submissions are counted once each');
+	pg_assert_contains("if (\$def['table'] !== 'form_data') {\n                \$number_of_items++;", $source, 'a field row is not an item');
+}

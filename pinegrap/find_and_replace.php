@@ -1004,9 +1004,13 @@ if (!$_POST) {
             if (!empty($def['seo_stale_page']) && ((int) $item[$def['seo_stale_page']] > 0)) {
                 db_q("UPDATE page SET seo_analysis_current = '0' WHERE page_id = ?", array((int) $item[$def['seo_stale_page']]));
             }
-            $number_of_items++;
+            // A submission's field rows are one item, counted below.
+            if ($def['table'] !== 'form_data') {
+                $number_of_items++;
+            }
         }
 
+        $number_of_items += count($submission_before);
         foreach ($submission_before as $submission_id => $before) {
             db_q("UPDATE forms SET last_modified_user_id = ?, last_modified_timestamp = UNIX_TIMESTAMP() WHERE id = ?",
                 array((int) $user['id'], (int) $submission_id));
