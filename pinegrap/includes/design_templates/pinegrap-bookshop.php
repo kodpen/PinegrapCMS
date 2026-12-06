@@ -127,6 +127,21 @@ $shared = function ($key) {
 $bind = function ($token) {
     return array('_bindings' => array('text' => $token));
 };
+// Motion: a node's interaction (props._fx, played by pg_fx.src.js, which
+// keeps the node still under reduced motion). $rise lets the items of a row
+// slide up one after another as they scroll in; $fade_in fades a widget in
+// from a plain wrapper, as a widget's own tree is the widget's.
+$fx = function ($node, $effect) {
+    $node['props']['_fx'] = $effect;
+    return $node;
+};
+$rise = function ($node, $stagger = 100) use ($fx) {
+    return $fx($node, array('effect' => 'slide-up', 'trigger' => 'view', 'stagger' => $stagger));
+};
+$fade_in = function ($child, $name) use ($fx) {
+    return $fx(array('type' => 'semantic', 'props' => array('tag' => 'div', 'cssClass' => '', '_label' => $name), 'children' => array($child)),
+        array('effect' => 'fade', 'trigger' => 'view', 'duration' => 600));
+};
 // A bound date with its format (month and day names would print in English,
 // so the formats are numbers).
 $bind_date = function ($token, $format) {
@@ -978,28 +993,51 @@ $comment_thread = function ($w) use ($el, $heading, $para, $link, $span, $attr, 
 
 $pages = array();
 
-// Home: the staff picks, the shelves, the coming events and the gift cards.
+// Home: the staff picks, the shelves, the first page of the book of the
+// week, the coming events and the gift cards. The picks and the first page
+// are the Bookshop: Staff Picks and Bookshop: First Page blocks (their rules
+// come from the block family, pg_designer_block_css()); the sample book of
+// the week is not in the catalogue, so no price or basket button is drawn:
+// the buttons open its shelf.
 
-// One of the three small staff picks beside the big one: a square picture
-// and why the staff love it.
-$pick = function ($key, $eyebrow, $title, $quote, $who) use ($el, $heading, $para, $image, $category_url, $attr) {
-    return $el('a', 'card flex-fill border-0 shadow-sm overflow-hidden text-decoration-none link-body-emphasis', lang('Card'), array(
-        $el('div', 'row g-0 h-100 align-items-center', lang('Card Row'), array(
-            $el('div', 'col-4 col-sm-3 col-lg-4', lang('Cover'), array(
-                $el('div', 'ratio ratio-1x1 bg-body-tertiary', lang('Picture Frame'), array(
-                    $image('{{product_group_image:' . $key . '}}', $title, 'object-fit-cover', array('_attrs' => array($attr('loading', 'lazy')))),
+// A book's cover: the shape of a book with the theme's corner and shadow.
+$cover = function ($src, $alt) use ($image, $attr) {
+    return $image($src, $alt, 'pg-bookshop-cover', array('_attrs' => array($attr('loading', 'lazy'))));
+};
+
+// One of the three smaller picks beside the book of the week: its cover,
+// its name (linked to its shelf over the whole card), the shelf, the shelf
+// talker the bookseller wrote for it and who wrote it.
+$pick = function ($key, $title, $note, $who) use ($el, $link, $para, $icon, $span, $col, $cover, $categories, $category_url) {
+    return $col(array(
+        $el('article', 'card h-100 border-0 shadow-sm', lang('Card'), array(
+            $el('div', 'card-body d-flex flex-column', lang('Card Body'), array(
+                $el('div', 'col-5 col-sm-4 col-md-12 mb-3', lang('Cover'), array(
+                    $cover('{{product_group_image:' . $key . '}}', $title),
                 )),
-            )),
-            $el('div', 'col-8 col-sm-9 col-lg-8', lang('Details'), array(
-                $el('div', 'card-body py-2 px-3', lang('Card Body'), array(
-                    $para($eyebrow, 'small text-primary fw-semibold mb-1'),
-                    $heading('h2', $title, 'h6 fw-bold mb-1'),
-                    $para($quote, 'small fst-italic text-body-secondary mb-1'),
-                    $para($who, 'small text-body-secondary mb-0'),
+                $el('h3', 'h6 fw-bold mb-1', lang('Title'), array(
+                    $link($title, $category_url($key), 'stretched-link text-decoration-none link-body-emphasis'),
+                )),
+                $para($categories[$key]['title'], 'small text-body-secondary mb-3'),
+                $el('blockquote', 'pg-bookshop-talker small mb-2', lang('Shelf Talker'), array(
+                    $para($note, 'fst-italic mb-0'),
+                )),
+                $para($who, 'small text-body-secondary mb-3'),
+                $el('span', 'd-inline-flex align-items-center gap-1 fw-semibold small text-primary mt-auto', lang('Link Text'), array(
+                    $span(lang('Browse'), '', lang('Text')),
+                    $icon('bi-arrow-right'),
                 )),
             )),
         )),
-    ), array('href' => $category_url($key)));
+    ), '', '4');
+};
+
+// A fact of the book of the week: its label and value.
+$fact = function ($term, $value) use ($el) {
+    return array(
+        $el('dt', '', lang('Term'), array(), array('text' => $term)),
+        $el('dd', '', lang('Value'), array(), array('text' => $value)),
+    );
 };
 
 $category_tiles = array();
@@ -1044,56 +1082,56 @@ $pages[] = array(
     'title'            => lang('Home Page'),
     'meta_description' => lang('Books, notebooks, pens and cards, picked by booksellers who read, with events and a book club.'),
     'tree'             => $page(array(
-        // Staff picks: the book of the week on a large panel, three smaller
-        // picks beside it.
-        $el('section', 'py-4 py-lg-5', lang('Hero'), array(
+        // Staff picks (Bookshop: Staff Picks): the book of the week on the
+        // primary panel with the bookseller's note, three more picks beside
+        // it, each with its shelf talker. The panel fades in, the picks rise.
+        $el('section', 'py-4 py-lg-5', lang('Bookshop (Staff Picks)'), array(
             $container(array(
+                $el('div', 'mb-4', lang('Section Header'), array(
+                    $para(lang('Staff picks of the week'), 'small text-uppercase fw-semibold text-primary mb-2'),
+                    $heading('h1', lang('Books we cannot stop talking about'), 'display-6 fw-bold mb-2'),
+                    $para(lang('Every week the people behind the counter choose the books, notebooks and pens they would press into your hands.'), 'lead text-body-secondary mb-0'),
+                )),
                 $row(array(
                     $col(array(
-                        $el('div', 'h-100 d-flex flex-column rounded-4 p-4 p-lg-5 text-bg-primary', lang('Staff Pick'), array(
-                            $el('span', 'badge text-bg-secondary align-self-start d-inline-flex align-items-center gap-1 mb-3', lang('Badge'), array(
-                                $icon('bi-bookmark-heart'),
-                                $span(lang('Staff picks of the week'), '', lang('Text')),
+                        $fx($el('article', 'h-100 rounded-4 p-4 p-lg-5 text-bg-primary', lang('Book of the week'), array(
+                            $el('div', 'col-6 col-sm-4 col-lg-6 mb-4', lang('Cover'), array(
+                                $cover('{{product_group_image:books}}', lang('The Lighthouse Year')),
                             )),
-                            $heading('h1', lang('Books we cannot stop talking about'), 'display-6 fw-bold mb-3'),
-                            $para(lang('Every week the people behind the counter choose the books, notebooks and pens they would press into your hands.'), 'lead mb-4'),
-                            $el('div', 'd-flex align-items-center gap-3 rounded-3 p-3 mb-4 bg-body bg-opacity-10', lang('Featured'), array(
-                                $el('div', 'flex-shrink-0 w-25', lang('Cover'), array(
-                                    $el('div', 'ratio ratio-1x1 rounded-3 overflow-hidden', lang('Picture Frame'), array(
-                                        $image('{{product_group_image:books}}', lang('The Lighthouse Year'), 'object-fit-cover'),
-                                    )),
-                                )),
-                                $el('div', '', lang('Text'), array(
-                                    $para(lang('Book of the week'), 'small text-uppercase fw-semibold mb-1'),
-                                    $heading('h2', lang('The Lighthouse Year'), 'h4 fw-bold mb-1'),
-                                    $para(lang('by Jane Cooper · “Quiet, funny and impossible to put down.”'), 'small mb-0'),
-                                )),
+                            $span(lang('Book of the week'), 'badge text-bg-secondary mb-3', lang('Badge')),
+                            $heading('h2', lang('The Lighthouse Year'), 'h2 fw-bold mb-1'),
+                            $para(lang('by Jane Cooper'), 'mb-3'),
+                            // On the primary panel the note takes the panel's
+                            // own text colour: no grey, no opacity.
+                            $el('blockquote', 'pg-bookshop-quote mb-2', lang('Shelf Talker'), array(
+                                $para(lang('“Quiet, funny and impossible to put down.”'), 'lead fst-italic mb-0'),
                             )),
-                            $el('div', 'd-flex flex-wrap gap-2 mt-auto', lang('Buttons'), array(
+                            $para(lang('Picked by Jane, the counter'), 'small fw-semibold mb-4'),
+                            $el('div', 'd-flex flex-wrap align-items-center gap-2', lang('Buttons'), array(
                                 $link(lang('See the bestsellers'), $category_url('books'), 'btn btn-secondary px-4'),
-                                $link(lang('Join the book club'), '{{page:book_club}}', 'btn btn-link text-reset'),
+                                $link(lang('Read the first page'), '#first-page', 'btn btn-link text-reset'),
                             )),
-                        )),
-                    ), '', '7'),
-                    $col(array(
-                        $el('div', 'd-flex flex-column gap-3 h-100', lang('More Picks'), array(
-                            $pick('notebooks', lang('Notebooks & Journals'), lang('Dotted Journal A5'),
-                                lang('“Paper that takes a fountain pen without a shadow on the back.”'), lang('Picked by Alex, stationery')),
-                            $pick('pens', lang('Pens & Art'), lang('Brush Pen Set'),
-                                lang('“The set our lettering workshop starts with, and the one we keep at home.”'), lang('Picked by Sam, workshops')),
-                            $pick('cards', lang('Cards & Gifts'), lang('Letterpress Card Set'),
-                                lang('“Pressed by hand; people keep these cards long after the birthday.”'), lang('Picked by Jane, the counter')),
-                        )),
+                        )), array('effect' => 'fade', 'trigger' => 'view', 'duration' => 700)),
                     ), '', '5'),
+                    $col(array(
+                        $rise($row(array(
+                            $pick('notebooks', lang('Dotted Journal A5'),
+                                lang('“Paper that takes a fountain pen without a shadow on the back.”'), lang('Picked by Alex, stationery')),
+                            $pick('pens', lang('Brush Pen Set'),
+                                lang('“The set our lettering workshop starts with, and the one we keep at home.”'), lang('Picked by Sam, workshops')),
+                            $pick('cards', lang('Letterpress Card Set'),
+                                lang('“Pressed by hand; people keep these cards long after the birthday.”'), lang('Picked by Jane, the counter')),
+                        ), '3'), 120),
+                    ), '', '7'),
                 ), '4'),
             )),
         )),
 
-        // The four categories, as tinted boxes.
+        // The four categories, as tinted boxes rising in turn.
         $el('section', 'pb-5', lang('Categories'), array(
             $container(array(
                 $shelf_header(lang('The shelves'), lang('What are you looking for?'), lang('Everything in the shop'), '{{page:shop}}'),
-                $el('div', 'row g-3 g-lg-4', lang('Row'), $category_tiles),
+                $rise($el('div', 'row g-3 g-lg-4', lang('Row'), $category_tiles)),
             )),
         )),
 
@@ -1101,15 +1139,53 @@ $pages[] = array(
         $el('section', 'py-5 bg-body-tertiary', lang('Bestsellers'), array(
             $container(array(
                 $shelf_header(lang('Bestsellers'), lang('The books everyone is buying'), lang('All books'), $category_url('books')),
-                $widget('home_bestsellers'),
+                $fade_in($widget('home_bestsellers'), lang('Products')),
             )),
         )),
 
+        // The first page of the book of the week (Bookshop: First Page): the
+        // cover over its facts beside the opening page to read. The staff
+        // pick's "Read the first page" opens it here.
+        $el('section', 'py-5', lang('Bookshop (First Page)'), array(
+            $container(array(
+                $row(array(
+                    $col(array(
+                        $fx($el('div', '', lang('Book'), array(
+                            $el('div', 'col-6 col-sm-5 col-lg-8 mx-auto mb-4', lang('Cover'), array(
+                                $cover('{{product_group_image:books}}', lang('The Lighthouse Year')),
+                            )),
+                            $el('dl', 'pg-bookshop-facts small mb-0', lang('Book Facts'), array_merge(
+                                $fact(lang('Author'), lang('Jane Cooper')),
+                                $fact(lang('Format'), lang('Hardback')),
+                                $fact(lang('Pages'), '312'),
+                                $fact(lang('Reading time'), lang('About 9 hours'))
+                            )),
+                        )), array('effect' => 'fade', 'trigger' => 'view', 'duration' => 700)),
+                    ), '', '4'),
+                    $col(array(
+                        $para(lang('Before you buy'), 'small text-uppercase fw-semibold text-primary mb-2'),
+                        $heading('h2', lang('Read the first page'), 'h2 fw-bold mb-2'),
+                        $para(lang('The opening of the book of the week, as it is printed. If it keeps you reading, the rest is on the shelf.'), 'text-body-secondary mb-4'),
+                        $fx($el('article', 'pg-bookshop-page bg-body rounded-3 shadow-sm p-4 p-lg-5 mb-4', lang('Opening Page'), array(
+                            $heading('h3', lang('Chapter One'), 'small text-uppercase fw-semibold text-body-secondary mb-3'),
+                            $para(lang('The lamp went out on the first night of the year, and nobody on the island noticed but me.'), 'pg-bookshop-dropcap mb-3'),
+                            $para(lang('I had come for the quiet. My aunt had kept the light for thirty winters, and when she left it to me I thought I would stay a season, write a little and leave before the storms.'), 'mb-3'),
+                            $para(lang('Instead I climbed the hundred and twelve steps that evening with a torch in my teeth, and found a letter waiting at the top.'), 'mb-0'),
+                        )), array('effect' => 'slide-up', 'trigger' => 'view', 'duration' => 800)),
+                        $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
+                            $link(lang('Find it in the shop'), $category_url('books'), 'btn btn-primary px-4'),
+                            $link(lang('Reserve a copy'), '{{page:contact}}', 'btn btn-outline-primary px-4'),
+                        )),
+                    ), '', '8'),
+                ), '4', '', 'g-lg-5 align-items-center'),
+            )),
+        ), array('id' => 'first-page')),
+
         // Notebooks: the new arrivals, upright cards.
-        $el('section', 'py-5', lang('New arrivals'), array(
+        $el('section', 'py-5 bg-body-tertiary', lang('New arrivals'), array(
             $container(array(
                 $shelf_header(lang('New arrivals'), lang('Fresh notebooks and journals'), lang('All notebooks'), $category_url('notebooks')),
-                $widget('home_new'),
+                $fade_in($widget('home_new'), lang('Products')),
             )),
         )),
 
@@ -1119,7 +1195,7 @@ $pages[] = array(
         $el('section', 'py-5', lang('Stationery corner'), array(
             $container(array(
                 $shelf_header(lang('Stationery corner'), lang('Pens, pencils and paints'), lang('All pens & art'), $category_url('pens')),
-                $widget('home_stationery'),
+                $fade_in($widget('home_stationery'), lang('Products')),
             )),
         )),
 
@@ -1127,7 +1203,7 @@ $pages[] = array(
         $el('section', 'py-5 bg-body-tertiary', lang('Events'), array(
             $container(array(
                 $shelf_header(lang('In the shop'), lang('Upcoming events'), lang('All events'), '{{page:events}}'),
-                $widget('home_events'),
+                $fade_in($widget('home_events'), lang('Events')),
             )),
         )),
 
@@ -1140,7 +1216,7 @@ $pages[] = array(
         $el('section', 'py-5', lang('From the Blog'), array(
             $container(array(
                 $shelf_header(lang('From the blog'), lang('Reading notes and news from the shop'), lang('All posts'), '{{page:blog}}'),
-                $widget('home_posts'),
+                $fade_in($widget('home_posts'), lang('Posts')),
             )),
         )),
     )),
@@ -1162,9 +1238,9 @@ $pages[] = array(
     'meta_description' => lang('Every book, notebook, pen and card in the shop, ready to order online or collect.'),
     'tree'             => $page(array(
         $page_header(lang('Shop'), lang('Every book, notebook, pen and card in the shop. Search, sort and filter to find yours.'), array(
-            $el('ul', 'list-unstyled d-flex flex-wrap gap-2 mt-3 mb-0', lang('Categories'), $chips),
+            $rise($el('ul', 'list-unstyled d-flex flex-wrap gap-2 mt-3 mb-0', lang('Categories'), $chips), 60),
         )),
-        $widget('shop_catalog'),
+        $fade_in($widget('shop_catalog'), lang('Products')),
     )),
 );
 
@@ -1198,24 +1274,24 @@ $pages[] = array(
         $el('section', 'py-5 border-top', lang('Reviews'), array(
             $container(array(
                 $row(array(
-                    $col(array($widget('product_reviews')), '', '8'),
+                    $col(array($fade_in($widget('product_reviews'), lang('Reviews'))), '', '8'),
                 ), '', 'center'),
             )),
         )),
         $el('section', 'py-5 border-top', lang('Questions'), array(
             $container(array(
                 $row(array(
-                    $col(array($widget('product_questions')), '', '8'),
+                    $col(array($fade_in($widget('product_questions'), lang('Questions'))), '', '8'),
                 ), '', 'center'),
             )),
         )),
         $el('section', 'py-5 border-top bg-body-tertiary', lang('Benefits'), array(
             $container(array(
-                $row(array(
+                $rise($row(array(
                     $promise('bi-shop', lang('Click & collect'), lang('Order online and pick it up at the counter the same day.')),
                     $promise('bi-gift', lang('Gift wrapping'), lang('Ask at checkout and we wrap it in kraft paper with a ribbon.')),
                     $promise('bi-book', lang('Any book, ordered in'), lang('Not on our shelves? We order it for you, usually within three days.')),
-                ), '4'),
+                ), '4')),
             )),
         )),
     )),
@@ -1302,9 +1378,9 @@ $pages[] = array(
                 $row(array(
                     $col(array(
                         $heading('h2', lang('Coming up'), 'h4 fw-bold mb-3'),
-                        $widget('events_list'),
+                        $fade_in($widget('events_list'), lang('Events')),
                     ), '', '8'),
-                    $col(array(
+                    $col(array($rise($el('div', '', lang('Aside'), array(
                         $el('div', 'p-4 rounded-4 bg-body-tertiary mb-4', lang('Info'), array(
                             $heading('h2', lang('How to reserve a seat'), 'h5 fw-bold mb-3'),
                             $el('ol', 'small text-body-secondary ps-3 mb-0', lang('List'), array(
@@ -1318,23 +1394,40 @@ $pages[] = array(
                             $para(lang('The reading room seats thirty. Schools, clubs and launches can book it in the evenings.'), 'small text-body-secondary mb-3'),
                             $link(lang('Ask about the room'), '{{page:contact}}', 'btn btn-sm btn-primary'),
                         )),
-                    ), '', '4'),
+                    )), 150)), '', '4'),
                 ), '4', '', 'g-lg-5'),
             )),
         )),
         $shared('gift_band'),
     )),
-);
 
-// The book club: how it works, this month's book, the questions people ask
-// and the sign-up. The form tells the staff and welcomes the new member
-// with its own e-mail.
+);
+// The book club: the month's book read along week by week (the Bookshop:
+// Read Along block), how the club works, the questions people ask and the
+// sign-up. The form tells the staff and welcomes the new member with its
+// own e-mail.
 $step = function ($n, $title, $text) use ($el, $heading, $para, $span) {
-    return $el('li', 'd-flex gap-3 mb-4', lang('Step'), array(
+    return $el('li', 'col-md-4 d-flex gap-3', lang('Step'), array(
         $span((string)$n, 'badge text-bg-primary fs-6 align-self-start', lang('Step Number')),
         $el('div', '', lang('Text'), array(
             $heading('h3', $title, 'h6 fw-bold mb-1'),
             $para($text, 'text-body-secondary mb-0'),
+        )),
+    ));
+};
+// A week of the reading: its number on the line (hidden from a screen
+// reader, which reads the heading), the chapters, what to look for and the
+// pages. The current week's number is in the palette's colour.
+$week = function ($n, $title, $prompt, $pages, $current = false) use ($el, $heading, $para, $span, $attr) {
+    $head = array($heading('h3', $title, 'h6 fw-bold mb-0'));
+    if ($current) $head[] = $span(lang('This week'), 'badge text-bg-secondary', lang('Badge'));
+    return $el('li', 'd-flex gap-3', lang('Week'), array(
+        $span($n, 'pg-bookshop-week ' . ($current ? 'text-bg-primary' : 'bg-body-secondary text-body-emphasis'), lang('Week Number'),
+            array('_attrs' => array($attr('aria-hidden', 'true')))),
+        $el('div', 'pt-2', lang('Text'), array(
+            $el('div', 'd-flex flex-wrap align-items-center gap-2 mb-1', lang('Week Heading'), $head),
+            $para($prompt, 'text-body-secondary mb-1'),
+            $para($pages, 'small fw-semibold text-body-emphasis mb-0'),
         )),
     ));
 };
@@ -1377,41 +1470,56 @@ $pages[] = array(
     ),
     'tree'             => $page(array(
         $page_header(lang('Book Club'), lang('One book a month, read at your own pace and talked over together. Anyone can join.')),
-        $el('section', 'py-5', lang('How It Works'), array(
+        // Read along (Bookshop: Read Along): the month's book and the next
+        // meeting beside its four weekly readings, which rise in turn.
+        $el('section', 'py-5', lang('Bookshop (Read Along)'), array(
             $container(array(
                 $row(array(
                     $col(array(
-                        $heading('h2', lang('How the club works'), 'h3 fw-bold mb-4'),
-                        $el('ol', 'list-unstyled mb-0', lang('List'), array(
-                            $step(1, lang('Choose a group'), lang('Thursday evenings or Saturday mornings in the shop, or the online group on a video call.')),
-                            $step(2, lang('Read the month\'s book'), lang('We pick one book a month; members get 10% off it at the counter.')),
-                            $step(3, lang('Come and talk it over'), lang('An hour and a half of conversation, coffee and cake. Finished the book or not, you are welcome.')),
-                        )),
-                    ), '', '7'),
-                    $col(array(
-                        $el('div', 'card border-0 shadow-sm overflow-hidden', lang('Card'), array(
-                            $el('div', 'row g-0', lang('Card Row'), array(
-                                $el('div', 'col-5', lang('Cover'), array(
-                                    $el('div', 'ratio ratio-1x1 h-100 bg-body-tertiary', lang('Picture Frame'), array(
-                                        $image('{{product_group_image:books}}', lang('The Lighthouse Year'), 'object-fit-cover'),
-                                    )),
+                        $fx($el('div', '', lang('Club Book'), array(
+                            $el('div', 'd-flex gap-3 align-items-center mb-4', lang('Book Row'), array(
+                                $el('div', 'col-4 col-sm-3 col-lg-4', lang('Cover'), array(
+                                    $cover('{{product_group_image:books}}', lang('The Lighthouse Year')),
                                 )),
-                                $el('div', 'col-7', lang('Details'), array(
-                                    $el('div', 'card-body', lang('Card Body'), array(
-                                        $span(lang('This month\'s pick'), 'badge text-bg-primary mb-2', lang('Badge')),
-                                        $heading('h3', lang('The Lighthouse Year'), 'h5 fw-bold mb-1'),
-                                        $para(lang('by Jane Cooper'), 'small text-body-secondary mb-2'),
-                                        $el('p', 'd-flex align-items-start gap-2 small mb-3', lang('Meeting'), array(
-                                            $icon('bi-calendar-event', 'text-primary'),
-                                            $span(lang('We meet on Thursday evenings at 19:00; the next date is on the events page.'), '', lang('Text')),
-                                        )),
-                                        $link(lang('Find it in the shop'), $category_url('books'), 'btn btn-sm btn-primary'),
-                                    )),
+                                $el('div', 'flex-grow-1 min-w-0', lang('Details'), array(
+                                    $para(lang('This month\'s pick'), 'small text-uppercase fw-semibold text-primary mb-2'),
+                                    $heading('h2', lang('Read along with us'), 'h2 fw-bold mb-2'),
+                                    $para(lang('This month we read The Lighthouse Year together, a few chapters a week, and talk it over on Thursday evenings.'), 'text-body-secondary mb-0'),
                                 )),
                             )),
-                        )),
+                            $el('div', 'd-flex gap-3 rounded-3 p-3 mb-4 bg-primary-subtle text-primary-emphasis', lang('Next meeting'), array(
+                                $icon('bi-calendar-event', 'fs-4'),
+                                $el('div', '', lang('Text'), array(
+                                    $para(lang('Next meeting'), 'fw-bold mb-1'),
+                                    $para(lang('We meet on Thursday evenings at 19:00; the next date is on the events page.'), 'mb-0'),
+                                )),
+                            )),
+                            $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
+                                $link(lang('Join the book club'), '#join', 'btn btn-primary px-4'),
+                                $link(lang('Find it in the shop'), $category_url('books'), 'btn btn-outline-primary px-4'),
+                            )),
+                        )), array('effect' => 'fade', 'trigger' => 'view', 'duration' => 700)),
                     ), '', '5'),
-                ), '4', '', 'g-lg-5 align-items-center'),
+                    $col(array(
+                        $rise($el('ol', 'pg-bookshop-weeks list-unstyled d-grid gap-4 mb-0', lang('Weekly Readings'), array(
+                            $week('1', lang('Week 1: chapters 1 to 6'), lang('The island, the lamp and the letter. Who wrote it, do you think?'), lang('About 70 pages')),
+                            $week('2', lang('Week 2: chapters 7 to 12'), lang('Winter comes in. Watch how the town talks about the aunt.'), lang('About 80 pages'), true),
+                            $week('3', lang('Week 3: chapters 13 to 19'), lang('The storm chapters. Mark the line that stayed with you.'), lang('About 85 pages')),
+                            $week('4', lang('Week 4: chapters 20 to the end'), lang('The last letter. Bring your theory to the meeting.'), lang('About 75 pages')),
+                        ))),
+                    ), '', '7'),
+                ), '4', '', 'g-lg-5'),
+            )),
+        )),
+        // How the club works: three steps on a line, rising in turn.
+        $el('section', 'py-5 border-top', lang('How It Works'), array(
+            $container(array(
+                $heading('h2', lang('How the club works'), 'h3 fw-bold mb-4'),
+                $rise($el('ol', 'list-unstyled row g-4 mb-0', lang('List'), array(
+                    $step(1, lang('Choose a group'), lang('Thursday evenings or Saturday mornings in the shop, or the online group on a video call.')),
+                    $step(2, lang('Read the month\'s book'), lang('We pick one book a month; members get 10% off it at the counter.')),
+                    $step(3, lang('Come and talk it over'), lang('An hour and a half of conversation, coffee and cake. Finished the book or not, you are welcome.')),
+                ))),
             )),
         )),
         $el('section', 'py-5 border-top', lang('Frequently Asked Questions'), array(
@@ -1447,7 +1555,7 @@ $pages[] = array(
                     ), '', '8'),
                 ), '', 'center'),
             )),
-        )),
+        ), array('id' => 'join')),
     )),
 );
 
@@ -3543,7 +3651,7 @@ $bookshop_css = implode("\n", array(
 
 return array(
     'name'        => lang('Bookshop'),
-    'version'     => '1.4.1',
+    'version'     => '1.5.0',
     'framework'   => 'bootstrap5',
     'order'       => 40,
     'icon'        => 'bi-book-half',
@@ -3616,6 +3724,6 @@ return array(
 
     // The template's own rules in one User Styles entry.
     'assets'      => array(
-        'css' => pg_design_template_user_styles(array(), $bookshop_css),
+        'css' => pg_design_template_user_styles(array('bookshop-picks', 'bookshop-excerpt', 'bookshop-readalong'), $bookshop_css),
     ),
 );

@@ -6,7 +6,8 @@
  * pinegrap-bookshop.php) since 1.4.0: the gift cards sold in the shop (a
  * Gift Cards group of gift card products, linked from the gift card band,
  * the shop's category links and the footer), the bookshop's Google reviews
- * on the home page and the features Publish switches on. Its events are tested in
+ * on the home page, the features Publish switches on and, since 1.5.0, the
+ * pages placed on the Bookshop block family. Its events are tested in
  * design_template_bookshop_events_test.php.
  *
  * @author      Erdal Güral (Kodpen)
@@ -88,5 +89,113 @@ function test_bookshop_follows_the_theme()
 	pg_assert_same(false, strpos($json, '3f6212\/ffffff'), 'no forest-green sample portrait');
 	pg_assert_true(strpos($json, 'f1f5f9\/334155') !== false, 'a neutral sample portrait');
 	pg_assert_true(strpos($json, 'rounded-4 p-3 p-lg-4 bg-body border') !== false, 'the Cards & Gifts tile is the outlined page');
-	pg_assert_same(false, strpos($tpl['assets']['css'], 'pg-bookshop-'), 'the family\'s rules are not copied into the template\'s own styles');
+	// The family's rules come from the family file through the reader, never
+	// a copy in the template's own styles.
+	$styles = json_decode($tpl['assets']['css'], true);
+	$block_css = pg_designer_block_css(array('bookshop-picks', 'bookshop-excerpt', 'bookshop-readalong'));
+	pg_assert_true($block_css !== '' && strpos($styles[0]['content'], $block_css) === 0, 'the family\'s rules come first, from the family file');
+	pg_assert_same(0, preg_match('/\.pg-bookshop-[a-z0-9-]+/', substr($styles[0]['content'], strlen($block_css))), 'no family rule copied into the template\'s own styles');
+}
+
+// 1.5.0 (bookshop-2): the home opens on the staff picks and shows the first
+// page of the book of the week, the book club reads along week by week, and
+// the shop, product and events pages move where they show products and
+// events; the cart and checkout stay still, every widget stays on its page.
+function test_bookshop_pages_on_the_bookshop_blocks()
+{
+	$tpl = _tpl_threads_tpl('pinegrap-bookshop');
+	pg_assert_true(version_compare($tpl['version'], '1.5.0', '>='), 'the version moved for the rebuild');
+	$styles = json_decode($tpl['assets']['css'], true);
+	$css = $styles[0]['content'];
+
+	foreach (array('home', 'shop', 'product', 'events', 'book_club') as $key) {
+		$page = _tpl_threads_page($tpl, $key);
+		$h1 = $effects = 0;
+		$classes = '';
+		foreach (_tpl_threads_nodes($page['tree']) as $n) {
+			$classes .= ' ' . (isset($n['props']['cssClass']) ? $n['props']['cssClass'] : '');
+			if ((isset($n['props']['tag']) ? $n['props']['tag'] : '') === 'h1') $h1++;
+			if (!isset($n['props']['_fx'])) continue;
+			$effects++;
+			$kept = pg_fx_normalize($n['props']['_fx']);
+			foreach ($n['props']['_fx'] as $field => $value) {
+				pg_assert_true(is_array($kept) && isset($kept[$field]) && $kept[$field] === $value, "$key: $field is kept as written");
+			}
+		}
+		pg_assert_true($effects > 0, "$key: the page moves");
+		if ($key !== 'product') pg_assert_same(1, $h1, "$key: one h1");
+		preg_match_all('/(?<![\w-])pg-bookshop-[a-z0-9-]+(?![\w-])/', $classes, $m);
+		foreach (array_unique($m[0]) as $c) pg_assert_contains('.' . $c, $css, "$key: the rule of $c ships");
+		pg_assert_same(0, preg_match('/(?<![\w-])(rounded-pill|opacity-\d+|bg-opacity-\d+)(?![\w-])/', $classes), "$key: no pill or see-through class");
+	}
+
+	$want = array(
+		'home'      => array('home_bestsellers', 'home_new', 'home_stationery', 'home_events', 'google_reviews', 'home_posts'),
+		'shop'      => array('shop_catalog'),
+		'product'   => array('product_detail', 'product_reviews', 'product_questions'),
+		'cart'      => array('cart'),
+		'checkout'  => array('checkout'),
+		'order'     => array('order_view'),
+		'events'    => array('events_list'),
+		'book_club' => array('club_form'),
+	);
+	foreach ($want as $key => $widgets) {
+		$order = _tpl_threads_order(_tpl_threads_page($tpl, $key)['tree']);
+		foreach ($widgets as $w) pg_assert_true(in_array($w, $order, true), "$key places $w");
+	}
+	foreach (array('cart', 'checkout', 'order') as $key) {
+		foreach (_tpl_threads_nodes(_tpl_threads_page($tpl, $key)['tree']) as $n) {
+			pg_assert_false(isset($n['props']['_fx']), "$key stays still");
+		}
+	}
+
+	// Home: the staff picks hold the h1, four covers (the book of the week
+	// and three picks, each with its shelf talker linking its shelf), the
+	// first page has the dropped letter and four facts, and the pick's
+	// "Read the first page" opens it.
+	$home = _tpl_threads_page($tpl, 'home');
+	$covers = $talkers = $dropcaps = $facts = 0;
+	$first_page = false;
+	foreach (_tpl_threads_nodes($home['tree']) as $n) {
+		$cls = ' ' . (isset($n['props']['cssClass']) ? $n['props']['cssClass'] : '') . ' ';
+		if (strpos($cls, ' pg-bookshop-cover ') !== false) {
+			$covers++;
+			pg_assert_contains('{{product_group_image:', $n['props']['src'], 'a cover is a shelf\'s picture');
+		}
+		if (strpos($cls, ' pg-bookshop-talker ') !== false) $talkers++;
+		if (strpos($cls, ' pg-bookshop-dropcap ') !== false) $dropcaps++;
+		if ((isset($n['props']['tag']) ? $n['props']['tag'] : '') === 'dt') $facts++;
+		if ((isset($n['props']['id']) ? $n['props']['id'] : '') === 'first-page') $first_page = true;
+	}
+	pg_assert_same(5, $covers, 'the picks\' four covers and the first page\'s');
+	pg_assert_same(3, $talkers, 'three shelf talkers');
+	pg_assert_same(1, $dropcaps, 'the opening page drops its first letter');
+	pg_assert_same(4, $facts, 'four facts of the book');
+	pg_assert_true($first_page, 'the first page has its anchor');
+	$json = json_encode($home['tree'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+	pg_assert_true(strpos($json, '"text":"' . lang('Read the first page') . '","href":"#first-page"') !== false, 'the pick opens the first page');
+	pg_assert_same(3, substr_count($json, 'stretched-link'), 'each pick links its shelf');
+	pg_assert_same(0, preg_match('/"cssClass":"[^"]*\bpg-bookshop-price\b/', $json), 'no price for a book the catalogue does not hold');
+
+	// The book club reads along: four weeks, the numbers hidden from a
+	// screen reader, one "This week"; its button opens the sign-up, and the
+	// meeting names a weekday, no date.
+	$club = _tpl_threads_page($tpl, 'book_club');
+	$weeks = $this_week = 0;
+	$join = false;
+	foreach (_tpl_threads_nodes($club['tree']) as $n) {
+		$cls = ' ' . (isset($n['props']['cssClass']) ? $n['props']['cssClass'] : '') . ' ';
+		if (strpos($cls, ' pg-bookshop-week ') !== false) {
+			$weeks++;
+			pg_assert_same(array(array('name' => 'aria-hidden', 'value' => 'true')), $n['props']['_attrs'], 'a week\'s number is hidden from a screen reader');
+		}
+		if ((isset($n['props']['text']) ? $n['props']['text'] : '') === lang('This week')) $this_week++;
+		if ((isset($n['props']['id']) ? $n['props']['id'] : '') === 'join') $join = true;
+	}
+	pg_assert_same(4, $weeks, 'four weekly readings');
+	pg_assert_same(1, $this_week, 'one week is this week');
+	pg_assert_true($join, 'the sign-up has its anchor');
+	$json = json_encode($club['tree'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+	pg_assert_true(strpos($json, '"text":"' . lang('Join the book club') . '","href":"#join"') !== false, 'Join the book club opens the sign-up');
+	pg_assert_contains(lang('We meet on Thursday evenings at 19:00; the next date is on the events page.'), $json, 'the meeting as the welcome e-mail gives it');
 }
