@@ -325,14 +325,19 @@ body { font-family: "Inter", system-ui, sans-serif; font-size: 13.5px; line-heig
 .node .menu { width: auto; margin-top: 8px; }
 .cond { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .note { display: flex; gap: 8px; align-items: center; color: var(--ink3); font-size: 12.5px; margin-top: 12px; }
-.btn.quiet.hov { background: var(--tint); color: var(--ink); }
-.bar .btn.quiet { position: relative; padding-left: 9px; padding-right: 9px; }
+.bar .ib { position: relative; }
 .pin.over { position: absolute; top: -8px; right: -6px; }
-.bar .search { min-width: 72px; }
-.bar.end { border-bottom: 1px solid var(--rule); padding-top: 18px; padding-bottom: 18px; }
+.bar.end { padding-top: 18px; padding-bottom: 6px; }
+.menus { display: flex; justify-content: flex-end; align-items: flex-start; gap: 22px; padding: 0 22px 22px; border-bottom: 1px solid var(--rule); }
+.menus .cap { margin-top: 8px; }
+.mi.info { min-height: 50px; padding-top: 7px; padding-bottom: 7px; color: var(--ink2); }
+.mi.info > i { flex: none; }
+.mi.info small { display: block; color: var(--ink3); font-size: 12px; }
+.addr { display: flex; gap: 8px; align-items: center; margin-top: 14px; }
+.addr .inp.ro { flex: 1; min-width: 0; }
+.addr .inp.ro span { overflow: hidden; text-overflow: ellipsis; }
 .bar.end .cap { margin: 0; white-space: nowrap; }
 .bar.end .search { flex-basis: 180px; }
-.btn.quiet.bad { color: var(--bad-ink); }
 .pair { display: flex; justify-content: center; gap: 34px; padding: 22px 22px 30px; align-items: flex-start; }
 .pair > div { width: 440px; flex: none; }
 .swrow small, .dlg small.help { display: block; color: var(--ink3); font-size: 12.5px; font-weight: 480; }
@@ -415,10 +420,10 @@ var TR = {
 };
 /* the labels of this sheet's own parts */
 var TR_OWN = {
-  'Fields': 'Alanlar', 'Task fields': 'Görev alanları', 'On the card': 'Kartta', 'Share': 'Paylaş',
+  'Fields': 'Alanlar', 'Task fields': 'Görev alanları', 'On the card': 'Kartta',
   'Budget': 'Bütçe', 'Stage': 'Aşama', 'Client': 'Müşteri', 'Print deadline': 'Baskı teslim tarihi', 'Approved by': 'Onaylayan', 'Invoice sent': 'Fatura gönderildi',
   'Draft': 'Taslak', 'Approved': 'Onaylandı', '5 Dec': '5 Ara',
-  'Text': 'Metin', 'Number': 'Sayı', 'Money': 'Para', 'Date': 'Tarih', 'Person (team member)': 'Kişi (ekip üyesi)', 'Checkbox': 'Onay kutusu',
+  'Text': 'Metin', 'Number': 'Sayı', 'Money': 'Para', 'Date': 'Tarih', 'Person (team member)': 'Kişi', 'Checkbox': 'Onay kutusu',
   '6 of 10': '10 alanın 6’sı', '5 of 10': '10 alanın 5’i', 'Add a field': 'Alan ekle', 'Two fields can be on the card.': 'Kartta iki alan gösterilebilir.',
   'Choices': 'Seçenekler', 'Move up': 'Yukarı taşı', 'Move down': 'Aşağı taşı', 'Delete the field': 'Alanı sil',
   'Delete “Client”?': '“Müşteri” silinsin mi?', '14 tasks hold a value; the values go with it.': '14 görevde değeri var; değerler de onunla birlikte silinir.',
@@ -426,9 +431,10 @@ var TR_OWN = {
   'Only if': 'Yalnızca şu durumda', 'Choose a value': 'Bir değer seçin', 'Task': 'Görev', 'Title': 'Başlık', 'Column': 'Sütun', 'Due date': 'Bitiş tarihi', 'Person': 'Kişi',
   'is': 'eşittir', 'is greater than': 'daha büyüktür', 'Listed when the flow’s start names a channel.': 'Akışın başlangıcı bir kanalı belirtiyorsa listelenir.',
   'Share the board': 'Panoyu paylaş', 'Anyone with the link reads this board’s columns and cards. Descriptions, notes and files are never shown.': 'Bağlantıya sahip herkes bu panonun sütunlarını ve kartlarını okur. Açıklamalar, notlar ve dosyalar hiçbir zaman gösterilmez.',
-  'The link ends after': 'Bağlantının süresi', '1 day': '1 gün', '7 days': '7 gün', '30 days': '30 gün',
-  'Show people’s names': 'Kişilerin adlarını göster', 'Off: cards show no faces and no names.': 'Kapalıyken kartlarda yüz de ad da görünmez.', 'Create the link': 'Bağlantıyı oluştur',
-  'The link is shown once. Copy it now.': 'Bağlantı yalnızca bir kez gösterilir. Şimdi kopyalayın.', 'Ends on 13 Dec · opened 0 times': '13 Ara’da sona erer · 0 kez açıldı', 'Take the link back': 'Bağlantıyı geri çek',
+  'Share the board…': 'Panoyu paylaş…', 'While a link is open': 'Bağlantı açıkken', 'Shared by link until 13 Dec': '13 Ara tarihine kadar bağlantıyla paylaşıldı', 'opened 4 times': '4 kez açıldı', 'Stop sharing': 'Paylaşımı kaldır',
+  'Ends after': 'Bitiş süresi', 'Create': 'Oluştur', '1 day': '1 gün', '7 days': '7 gün', '30 days': '30 gün',
+  'Show people’s names': 'Kişilerin adlarını göster', 'Off: cards show no faces and no names.': 'Kapalıyken kartlarda yüz de ad da görünmez.',
+  'Shown once. Anyone with this address can read this board until 13 Dec.': 'Yalnızca bir kez gösterilir. Bu adresi bilen herkes panoyu 13 Ara’ya kadar okuyabilir.',
   'Read only': 'Salt okunur', 'Ends on 13 Dec': '13 Ara’da sona erer', 'This link is not valid.': 'Bu bağlantı geçerli değil.',
   'The drawer of a task': 'Bir görevin çekmecesi', 'Editing in place': 'Yerinde düzenleme', 'A task with empty fields': 'Alanları boş bir görev',
   'The list': 'Liste', 'A row’s menu, open': 'Satırın menüsü açık', '“Delete the field” asks': '“Alanı sil” sorar', '“Add a field”, open': '“Alan ekle” açık',
@@ -438,9 +444,9 @@ var TR_OWN = {
   'The “Task fields” window': '“Görev alanları” penceresi', 'The shared board': 'Paylaşılan pano',
   'The task drawer: a row a field': 'Görev çekmecesi: her alana bir satır', 'The channel’s fields as value rows after “Labels”; a value is edited in its row (BD10b)': 'Kanalın alanları “Etiketler”den sonra değer satırları olarak; değer kendi satırında düzenlenir',
   'The window “Task fields”': '“Görev alanları” penceresi', 'One window in three states: the list, a row’s menu, “Add a field” (BD10b)': 'Üç durumlu tek pencere: liste, satırın menüsü, “Alan ekle”',
-  'The board: the fields on the card, and the toolbar': 'Pano: karttaki alanlar ve araç çubuğu', 'One quiet line a card for the fields marked “On the card”; “Fields” before “Filter” (BD10b)': '“Kartta” işaretli alanlar için kartta tek sade satır; “Süz”den önce “Alanlar”',
+  'The board: the fields on the card, and the toolbar': 'Pano: karttaki alanlar ve araç çubuğu', 'One quiet line a card for the fields marked “On the card”; the board’s “⋯” menu after “New task” (BD10b)': '“Kartta” işaretli alanlar için kartta tek sade satır; “Yeni görev”den sonra panonun “⋯” menüsü',
   'Flows: a condition on a task field': 'Akışlar: görev alanına bağlı koşul', 'The condition box’s value picker lists the channel’s fields (BD10c)': 'Koşul kutusunun değer seçicisi kanalın alanlarını listeler',
-  'Sharing the board': 'Panoyu paylaşma', 'A read-only link of the board, made from the Board tab (BD12)': 'Panonun salt okunur bağlantısı, Pano sekmesinden oluşturulur',
+  'Sharing the board': 'Panoyu paylaşma', 'A read-only link of the board, made from the board’s “⋯” menu (BD12)': 'Panonun salt okunur bağlantısı, panonun “⋯” menüsünden oluşturulur',
   'The shared board’s page, read only': 'Paylaşılan panonun sayfası, salt okunur', 'What the link opens: columns and cards, nothing to press (BD12)': 'Bağlantının açtığı sayfa: sütunlar ve kartlar, basılacak bir şey yok',
   'A, B and F at 390 px': 'A, B ve F, 390 px'
 };
@@ -560,11 +566,11 @@ function group(on, withLabel, p) {
   if (withLabel) g.push('By label');
   return g.map(function (x) { return '<span class="chip' + (x === on ? ' on' : '') + '">' + L(x) + '</span>'; }).join('') + (p || '');
 }
-/* the Board tab's toolbar: "Fields" before "Filter"; o.share adds "Share" at its end */
+/* the Board tab's toolbar; at its end the board's own menu button: o.more 'on' draws it pressed */
 function barEnd(o) {
   return '<span class="search">' + I('search') + L('Search the cards') + '</span><span class="chip">' + I('person') + L('Only mine') + '</span>' +
-    '<span class="btn quiet">' + I('sliders') + L('Fields') + (o.pf || '') + '</span><span class="btn">' + I('funnel') + L('Filter') + '</span><span class="btn flow">' + I('lightning-charge-fill') + L('Automations') + '<span class="n">2</span></span><span class="btn primary">' + I('plus-lg') + L('New task') + '</span>' +
-    (o.share ? '<span class="btn quiet hov">' + I('link-45deg') + L('Share') + (o.ps || '') + '</span>' : '');
+    '<span class="btn">' + I('funnel') + L('Filter') + '</span><span class="btn flow">' + I('lightning-charge-fill') + L('Automations') + '<span class="n">2</span></span><span class="btn primary">' + I('plus-lg') + L('New task') + '</span>' +
+    '<span class="ib' + (o.more === 'on' ? ' on' : '') + '">' + I('three-dots') + (o.pm || '') + '</span>';
 }
 function bar(mid, o) { return '<div class="bar">' + seg('board') + '<span class="sep"></span>' + mid + '<span class="grow"></span>' + barEnd(o || {}) + '</div>'; }
 function pinOver(n) { return '<span class="pin over">' + n + '</span>'; }
@@ -652,7 +658,7 @@ var typeLine = '<div class="ftypes">' + cap(pin(4), 'The line, by type') + [
   fpart('Budget', '<b>12.000 ₺</b>'), fpart('Stage', '<span class="dot d-amber"></span><b>' + L('Review') + '</b>'), fpart('Client', '<b>Northwind</b>'),
   fpart('Print deadline', '<b>' + L('5 Dec') + '</b>'), fpart('Approved by', '<b>Elif</b>'), fpart('Invoice sent', I('check2'))
 ].map(function (x) { return '<div class="fline">' + x + '</div>'; }).join('') + '</div>';
-var C = frame(head() + bar(group('By status', 1), { pf: pinOver(6) }) + '<div class="cols">' +
+var C = frame(head() + bar(group('By status', 1), { pm: pinOver(6) }) + '<div class="cols">' +
   col('Ideas', 'gray', [142, 145, 147], { count: 4, card: withLine(cPins) }) + col('Design', 'blue', [138, 141], { card: withLine(cPins) }) +
   col('Copy', 'violet', [139, 143], { count: 4, limit: 3, card: withLine(cPins) }) + col('Approval', 'amber', [133], { count: 2, card: withLine(cPins) }) + '</div>' + typeLine);
 
@@ -670,16 +676,20 @@ var D = frame('<div class="flowrow">' +
   '</div></div>');
 
 /* E: sharing the board */
+var boardMenu = '<div class="menu">' + mi('sliders', 'Task fields') + mi('link-45deg', 'Share the board…', 'hov', pin(2)) + '</div>';
+var boardMenuOpen = '<div class="menu">' + mi('sliders', 'Task fields') + '<div class="mdiv"></div>' +
+  '<div class="mi info">' + I('link-45deg') + '<div>' + L('Shared by link until 13 Dec') + '<small>' + L('opened 4 times') + '</small></div></div>' + mi('x-circle', 'Stop sharing', 'bad') + '</div>';
 var shareAsk = '<div class="dlg">' + dlgHead('Share the board') + '<div class="dlg-text">' + L('Anyone with the link reads this board’s columns and cards. Descriptions, notes and files are never shown.') + '</div>' +
-  '<div class="fl" style="margin-bottom:8px">' + L('The link ends after') + ' ' + pin(3) + '</div><span class="seg full"><span>' + L('1 day') + '</span><span class="on">' + L('7 days') + '</span><span>' + L('30 days') + '</span></span>' +
-  '<div class="swrow" style="margin-top:16px;padding:10px 0 2px"><div>' + L('Show people’s names') + ' ' + pin(4) + '<small>' + L('Off: cards show no faces and no names.') + '</small></div><span class="sw"></span></div>' +
-  '<div class="dlg-foot"><span class="btn quiet">' + L('Cancel') + '</span><span class="btn primary">' + L('Create the link') + '</span></div></div>';
-var shareMade = '<div class="dlg">' + dlgHead('Share the board') + '<div class="dlg-text" style="color:var(--ink);font-weight:600">' + L('The link is shown once. Copy it now.') + '</div>' +
-  '<span class="inp ro">https://example.com/pinegrap/workspace_share.php?t=…</span>' +
-  '<div class="quiet" style="font-size:12.5px;margin-top:10px">' + L('Ends on 13 Dec · opened 0 times') + ' ' + pin(6) + '</div>' +
-  '<div class="dlg-foot" style="justify-content:space-between"><span class="btn quiet bad" style="margin-left:-14px">' + I('x-circle') + L('Take the link back') + '</span><span class="btn primary">' + I('copy') + L2('Copy', 'Kopyala') + '</span></div></div>';
-var E = frame('<div class="bar end">' + cap('', 'The Board tab’s toolbar, its end') + '<span class="grow"></span>' + barEnd({ share: 1, ps: pinOver(1) }) + '</div>' +
-  '<div class="pair"><div>' + cap(pin(2), 'The dialog') + shareAsk + '</div><div>' + cap(pin(5), 'The made link') + shareMade + '</div></div>');
+  '<div class="fl" style="margin-bottom:8px">' + L('Ends after') + ' ' + pin(5) + '</div><span class="seg full"><span>' + L('1 day') + '</span><span class="on">' + L('7 days') + '</span><span>' + L('30 days') + '</span></span>' +
+  '<div class="swrow" style="margin-top:16px;padding:10px 0 2px"><div>' + L('Show people’s names') + ' ' + pin(6) + '<small>' + L('Off: cards show no faces and no names.') + '</small></div><span class="sw"></span></div>' +
+  '<div class="dlg-foot"><span class="btn quiet">' + L('Cancel') + '</span><span class="btn primary">' + L('Create') + '</span></div></div>';
+var shareMade = '<div class="dlg">' + dlgHead('Share the board') +
+  '<div class="addr"><span class="inp ro"><span>https://example.com/pinegrap/workspace_share.php?t=…</span></span><span class="btn">' + I('copy') + L2('Copy', 'Kopyala') + '</span></div>' +
+  '<div class="dlg-text" style="margin:10px 0 0">' + L('Shown once. Anyone with this address can read this board until 13 Dec.') + '</div>' +
+  '<div class="dlg-foot"><span class="btn primary">' + L2('Done', 'Tamam') + '</span></div></div>';
+var E = frame('<div class="bar end">' + cap('', 'The Board tab’s toolbar, its end') + '<span class="grow"></span>' + barEnd({ more: 'on', pm: pinOver(1) }) + '</div>' +
+  '<div class="menus"><div>' + cap(pin(3), 'While a link is open') + boardMenuOpen + '</div><div>' + boardMenu + '</div></div>' +
+  '<div class="pair"><div>' + cap(pin(4), 'The dialog') + shareAsk + '</div><div>' + cap(pin(7), 'The made link') + shareMade + '</div></div>');
 
 /* F: the shared board's page */
 function pageHead(p, phone) {
@@ -714,7 +724,7 @@ var frames = {
     ['The link “Fields”', '-', 'Under the last field row, a quiet link with the sliders icon: opens the window “Task fields”. Only for who may change the channel’s settings; others see no link.', 'BD10b']
   ]),
   B: wrap('B', 'The window “Task fields”', 'One window in three states: the list, a row’s menu, “Add a field” (BD10b)', B, [
-    ['The window', 'None.', 'A dialog 520 px wide (drawn narrower here, three side by side), corner 20 px. Head: the title, the count “6 of 10” in quiet ink, the round close button. Opened by “Fields” in the task drawer and on the Board’s toolbar.', 'BD10b'],
+    ['The window', 'None.', 'A dialog 520 px wide (drawn narrower here, three side by side), corner 20 px. Head: the title, the count “6 of 10” in quiet ink, the round close button. Opened by “Fields” in the task drawer and by “Task fields” in the board’s “⋯” menu (boards C and E).', 'BD10b'],
     ['A field’s row', '-', '52 px: a gray tile with the type’s icon, the field’s name, under it the type’s label in quiet ink, the switch, a round “⋯” button 30 px. The rows’ order is the drawer’s order.', 'BD10b'],
     ['“On the card”', '-', 'A switch a row under the column head “On the card”; a turn saves at once. Two fields at most: with two on, a third is refused with the foot’s line “Two fields can be on the card.”', 'BD10b'],
     ['The row’s menu', '-', 'Floating menu under “⋯”, 216 px, rows 36 px: “Rename” (the name becomes a field in place, as a column’s), “Move up”, “Move down” (dimmed at the list’s end). Closes on a choice, a press outside and Esc.', 'BD10b'],
@@ -723,13 +733,13 @@ var frames = {
     ['“Add a field”', '-', 'A button with a plus at the foot; a press puts the form in the foot’s place: “Name” with the focus, “Type”, what the type asks, the hint, quiet “Cancel”, filled “Add”. Enter adds, Esc gives up. Not offered at 10 fields.', 'BD10b'],
     ['“Type”', '-', 'A pill select of the seven types, each with its icon: Text, Number, Money, Date, Person (team member), Status, Checkbox. A status asks for its choices, one a line. The hint says “The type is chosen once.”: a field’s type is not changed later.', 'BD10b']
   ]),
-  C: wrap('C', 'The board: the fields on the card, and the toolbar', 'One quiet line a card for the fields marked “On the card”; “Fields” before “Filter” (BD10b)', C, [
+  C: wrap('C', 'The board: the fields on the card, and the toolbar', 'One quiet line a card for the fields marked “On the card”; the board’s “⋯” menu after “New task” (BD10b)', C, [
     ['The fields’ line', 'None.', 'One line at 12 px for the fields marked “On the card”, two at most: the field’s name in quiet ink, its value in the card’s ink, a middle dot between two fields. A status value carries its tone’s 7 px dot. The line wraps in a narrow column.', 'BD10b'],
     ['Its place', '-', 'Under the labels’ line, 8 px over it; above the card’s last line (due chip, steps, counts, faces).', 'BD10b'],
     ['Empty values', '-', 'A field without a value is not drawn: a card with one value shows that one alone; a card with none shows no line and keeps today’s height.', 'BD10b'],
     ['The line, by type', '-', 'A figure the site’s way; a choice with its dot; the text; the date; the person’s name without a face. A ticked checkbox is drawn as its name with a tick, an empty one is not drawn.', 'BD10b'],
     ['List, Timeline, My Tasks', 'As built.', 'Unchanged: no line and no column for a field there.', '-'],
-    ['“Fields” on the toolbar', 'None.', 'A quiet pill button with the sliders icon before “Filter”: opens the window “Task fields”. Only for who may change the channel’s settings. Every other part of the toolbar stays where it is.', 'BD10b']
+    ['The board’s menu “⋯”', 'None. The toolbar ends with “New task”.', 'A round quiet icon button 30 px after “New task”, the toolbar’s one new part: no “Fields” button and no “Share” button stand beside it. Its menu holds “Task fields” (sliders icon), which opens the window of board B, and “Share the board…” (board E). “Task fields” is there only for who may change the channel’s settings. Every other part of the toolbar stays where it is.', 'BD10b']
   ]),
   D: wrap('D', 'Flows: a condition on a task field', 'The condition box’s value picker lists the channel’s fields (BD10c)', D, [
     ['The group “Task fields”', 'The picker’s group “Task”: Title, Status, Column, Labels, Due date, Person.', 'A second group “Task fields” under it with the fields of the channel the flow’s start names, in the order of the “Task fields” window.', 'BD10c'],
@@ -737,13 +747,14 @@ var frames = {
     ['The finished condition', 'Three pill selects: the value, the comparison, what it is compared with.', 'The same three for a field. The comparisons follow the field’s type as the picker’s other values do: a status offers its choices, a number and money “is greater than” and “is less than” with a typed figure read the site’s way.', 'BD10c'],
     ['The note', '-', 'One quiet line under the picker: “Listed when the flow’s start names a channel.” A flow whose start names no channel has no group “Task fields”.', 'BD10c']
   ]),
-  E: wrap('E', 'Sharing the board', 'A read-only link of the board, made from the Board tab (BD12)', E, [
-    ['“Share” on the toolbar', 'None. The toolbar has no “⋯” menu.', 'A quiet pill button with the link icon at the toolbar’s end, after “New task” (the strip shows the toolbar from the search on); the gray fill on hover and while its dialog is open. Only for who may share in the channel.', 'BD12'],
-    ['The dialog “Share the board”', 'None.', '440 px, corner 20 px. One line says what the link opens and what it never shows. Nothing is made before “Create the link”; quiet “Cancel”.', 'BD12'],
-    ['“The link ends after”', '-', 'A Segmented control across the dialog: “1 day”, “7 days”, “30 days”; “7 days” is chosen at first.', 'BD12'],
+  E: wrap('E', 'Sharing the board', 'A read-only link of the board, made from the board’s “⋯” menu (BD12)', E, [
+    ['The board’s menu “⋯”', 'None. The toolbar ends with “New task”.', 'The round quiet icon button after “New task”, with the gray fill while its menu is open. The menu, 248 px with rows 36 px, hangs under the button, its right edge on the button’s: “Task fields” with the sliders icon, then “Share the board…” with the link icon. Closes on a choice, a press outside and Esc.', 'BD10b, BD12'],
+    ['“Share the board…”', '-', 'Opens the dialog “Share the board”. Only for who may share in the channel. One open link a board: while a link is open the row is not in the menu.', 'BD12'],
+    ['While a link is open', '-', 'Under a hairline: a quiet two-line entry with the link icon, “Shared by link until” with the day and under it “opened n times”, which takes no press; then “Stop sharing” in rose. It asks once, as the other share links do, and the address stops working at once.', 'BD12'],
+    ['The dialog “Share the board”', 'None.', '440 px, corner 20 px, built as the dialog of “Share by link…”. One line says what the link opens and what it never shows. Nothing is made before “Create”; quiet “Cancel”.', 'BD12'],
+    ['“Ends after”', '-', 'A Segmented control across the dialog: “1 day”, “7 days”, “30 days”; “7 days” is pressed at first.', 'BD12'],
     ['“Show people’s names”', '-', 'A switch, off at first, with its help line under the label. On: the page’s cards carry the faces of the responsible people.', 'BD12'],
-    ['The made link', '-', 'The same dialog: “The link is shown once. Copy it now.”, the address in a read-only field with the gray fill, the filled button “Copy”. The address is not shown a second time.', 'BD12'],
-    ['Its state, “Take the link back”', '-', 'A quiet line with the day the link ends and the count of its opens; a quiet rose button “Take the link back”.', 'BD12']
+    ['The made link', '-', 'The same dialog: the address in a read-only field with the gray fill and “Copy” beside it on one row; under it the line “Shown once. Anyone with this address can read this board until” with the day; one filled button “Done” closes it. The address is not shown a second time.', 'BD12']
   ]),
   F: wrap('F', 'The shared board’s page, read only', 'What the link opens: columns and cards, nothing to press (BD12)', Fn, [
     ['The page', 'None.', 'A page of its own: no Workspace frame, no tabs, no toolbar, no figures. A slim head: the channel’s tile and name, a quiet pill “Read only” with the eye icon, at the right “Ends on” with the day. Under it the board’s columns in the board’s order.', 'BD12'],
@@ -751,7 +762,7 @@ var frames = {
     ['What a card never shows', '-', 'No description, no notes or their count, no files or their count, no cover, no fields’ line, no priority chip, no gray tags, no tagged records.', 'BD12'],
     ['People’s names', '-', 'Only with the link’s switch “Show people’s names”: the faces at the end of the card’s last line, as on the board. Off: no face and no name anywhere on the page.', 'BD12'],
     ['Nothing to press', '-', 'A column’s head is its dot, name and count: no “⋯”, no “New task in this column”, no “Add a column”. A card is not a link and does not lift; nothing is dragged, nothing opens.', 'BD12'],
-    ['A link that is not valid', '-', 'One centred line “This link is not valid.” and nothing else, the same for every fault: an address never made, an ended link, a link taken back.', 'BD12']
+    ['A link that is not valid', '-', 'One centred line “This link is not valid.” and nothing else, the same for every fault: an address never made, an ended link, a link stopped with “Stop sharing”.', 'BD12']
   ]),
   G: wrap('G', 'Phone width', 'A, B and F at 390 px', Gn, [
     ['Task drawer', 'As built: a Back arrow, rows 44 px, pickers as bottom sheets.', 'The field rows follow “Labels” as the same rows; a row’s editor opens as a bottom sheet. “Fields” stays the last line.', 'BD10b'],
