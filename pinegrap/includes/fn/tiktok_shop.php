@@ -1745,15 +1745,7 @@ function pg_tiktok_shop_order_packages($order, $currency, $no_address)
         return array();
     }
 
-    $groups = array();
-
-    foreach ((isset($order['packages']) && is_array($order['packages'])) ? $order['packages'] : array() as $package) {
-        $id = pg_tiktok_shop_text($package, 'id');
-
-        if ($id !== '') {
-            $groups[$id] = array();
-        }
-    }
+    $groups = array_fill_keys(pg_tiktok_shop_order_package_ids($order), array());
 
     foreach ((isset($order['line_items']) && is_array($order['line_items'])) ? $order['line_items'] : array() as $item) {
         if (!is_array($item)) {
@@ -1848,6 +1840,122 @@ function pg_tiktok_shop_order_packages($order, $currency, $no_address)
 
     if ($packages) {
         $packages[0]['shipping_cost'] = $shipping;
+    }
+
+    return $packages;
+}
+
+/**
+ * The package ids an order's detail names: each of its packages, then each
+ * line item's package, the order's own id for an item without one (the key
+ * pg_tiktok_shop_order_packages() gives such items). Pure.
+ *
+ * @param array $order Get Order Detail's order
+ * @return array
+ */
+function pg_tiktok_shop_order_package_ids($order)
+{
+    $order_id = pg_tiktok_shop_text($order, 'id');
+    $ids = array();
+
+    foreach ((isset($order['packages']) && is_array($order['packages'])) ? $order['packages'] : array() as $package) {
+        $id = is_array($package) ? pg_tiktok_shop_text($package, 'id') : '';
+
+        if ($id !== '') {
+            $ids[$id] = true;
+        }
+    }
+
+    foreach ((isset($order['line_items']) && is_array($order['line_items'])) ? $order['line_items'] : array() as $item) {
+        if (!is_array($item)) {
+            continue;
+        }
+
+        $id = pg_tiktok_shop_text($item, 'package_id');
+        $id = ($id !== '') ? $id : $order_id;
+
+        if ($id !== '') {
+            $ids[$id] = true;
+        }
+    }
+
+    return array_map('strval', array_keys($ids));
+}
+
+/**
+ * The earlier packages of an order that its detail no longer names, as
+ * CANCELLED packages for mp_import_order(). TikTok gives a package to items
+ * imported under the order's id, and a split in Seller Center replaces a
+ * package with new ones; the detail then names only the new ids and never
+ * the old one again. Answered cancelled, the old package's local order is
+ * cancelled and its stock given back (mp_order_cancellations_first() puts
+ * it before the new packages), as Trendyol's split works.
+ *
+ * $earlier holds map rows (remote_order_id, remote_package_id,
+ * remote_status) of this order, and of any other order that names one of
+ * this order's packages. An order one of whose packages another order holds
+ * was combined with it: its earlier packages are left as they are, as
+ * cancelling them would leave its items in no order at all. A row already
+ * CANCELLED is not answered again. An order still waiting, or whose detail
+ * names no package, answers none. Pure.
+ *
+ * @param array $order   Get Order Detail's order
+ * @param array $earlier map rows of the account
+ * @return array
+ */
+function pg_tiktok_shop_vanished_packages($order, $earlier)
+{
+    $order_id = pg_tiktok_shop_text($order, 'id');
+    $status = strtoupper(pg_tiktok_shop_text($order, 'status'));
+    $named = array_fill_keys(pg_tiktok_shop_order_package_ids($order), true);
+
+    if (($order_id === '') || ($status === '') || pg_tiktok_shop_order_waits($status) || !$named) {
+        return array();
+    }
+
+    $gone = array();
+
+    foreach (is_array($earlier) ? $earlier : array() as $row) {
+        if (!is_array($row)) {
+            continue;
+        }
+
+        $row_order = pg_tiktok_shop_text($row, 'remote_order_id');
+        $row_package = pg_tiktok_shop_text($row, 'remote_package_id');
+
+        if ($row_package === '') {
+            continue;
+        }
+
+        if (isset($named[$row_package])) {
+            if ($row_order !== $order_id) {
+                return array();
+            }
+
+            continue;
+        }
+
+        if (($row_order === $order_id) && (strtoupper(pg_tiktok_shop_text($row, 'remote_status')) !== 'CANCELLED')) {
+            $gone[$row_package] = true;
+        }
+    }
+
+    $packages = array();
+
+    foreach (array_keys($gone) as $package_id) {
+        $packages[] = array(
+            'remote_order_id'   => $order_id,
+            'remote_package_id' => (string) $package_id,
+            'remote_status'     => 'CANCELLED',
+            'placed_at'         => isset($order['update_time']) ? (int) $order['update_time'] : 0,
+            'ordered_at'        => isset($order['create_time']) ? (int) $order['create_time'] : 0,
+            'currency'          => '',
+            'customer'          => array('first_name' => '', 'last_name' => '', 'email' => '', 'phone' => '', 'company' => ''),
+            'billing'           => array(),
+            'shipping_address'  => array(),
+            'shipping_cost'     => 0,
+            'lines'             => array(),
+        );
     }
 
     return $packages;

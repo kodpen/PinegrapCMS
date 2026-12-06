@@ -15,7 +15,7 @@ module: tiktok_shop
 - UNPAID (not paid) and ON_HOLD (the buyer may still cancel; TikTok gives no address) make no package and are not read in detail. Paying or leaving the hold changes `update_time`, so a later window brings them.
 
 ## What is one package? (`pg_tiktok_shop_order_packages()`, pure, `includes/fn/tiktok_shop.php`)
-- One TikTok package is one package: `remote_package_id` the package id, `remote_order_id` the order id. Items without a `package_id` go under the order id; such a package is refused at shipment ("had made no package").
+- One TikTok package is one package: `remote_package_id` the package id, `remote_order_id` the order id. Items without a `package_id` go under the order id; such a package is refused at shipment ("had made no package"). A package whose id changes after import: `tiktok-shop-package-change.md`.
 - `remote_status` (`pg_tiktok_shop_package_status()`): the order's status; in a PARTIALLY_SHIPPING order the package's own (TO_FULFILL AWAITING_SHIPMENT, PROCESSING AWAITING_COLLECTION, FULFILLING IN_TRANSIT, COMPLETED DELIVERED); CANCELLED when all its items are. Stage (`pg_tiktok_shop_order_stage()`): AWAITING_COLLECTION, IN_TRANSIT shipped; DELIVERED, COMPLETED delivered; CANCELLED cancelled; the rest open.
 - TikTok gives one line item a unit: items of one SKU, price and seller discount become one line with their count. A cancelled item is left out while the package keeps others.
 - Line: `code` and `sku` = `seller_sku`, price = `original_price` (VAT inside where the market shows it), discount = `seller_discount`, tax 0. The platform's discount and the US sales tax TikTok collects are TikTok's money, left out as eBay's.
@@ -25,5 +25,4 @@ module: tiktok_shop
 
 ## What is open?
 - Buyers' data: TikTok's TSP Security and Data Protection Policy 18.1 keeps buyers' order data no longer than 30 days after delivery: the Privacy centre rule `tiktok_shop_orders` (`commerce/tiktok-shop-privacy-rule.md`).
-- A package whose id changes after import (no `package_id` at first, a split, a combine) comes in twice: #13096.
 - Shipment: `tiktok-shop-shipment.md`. Not tried live. Unverified: district levels by market, the buyer e-mail's relay domain. Fixtures `tests/fixtures/tiktok_shop/orders-*.json`, tests `tests/tiktok_shop_orders_test.php`. Built in TT5 (`marketplace-tiktok.md`).

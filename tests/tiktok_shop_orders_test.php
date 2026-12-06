@@ -57,6 +57,14 @@ function tiktok_orders_call($answers, &$calls)
 	};
 }
 
+// The map lookup of a shop nothing was imported from yet.
+function tiktok_orders_no_rows()
+{
+	return function ($order_ids, $package_ids) {
+		return array();
+	};
+}
+
 function tiktok_orders_account()
 {
 	return array('id' => 4, 'provider' => 'tiktok_shop', 'pull_orders' => 1,
@@ -199,7 +207,7 @@ function test_tiktok_shop_pull_reads_pages_and_details()
 		array(200, 'orders-detail-split.json'),
 	), $calls);
 
-	$result = mp_tiktok_shop_pull_orders(tiktok_orders_account(), 1764599000, $call, 1764700000);
+	$result = mp_tiktok_shop_pull_orders(tiktok_orders_account(), 1764599000, $call, 1764700000, tiktok_orders_no_rows());
 
 	pg_assert_true($result['ok']);
 	pg_assert_true($result['data']['complete']);
@@ -232,7 +240,7 @@ function test_tiktok_shop_pull_details_fifty_a_call()
 			'data' => ($method === 'POST') ? $list : array('code' => 0, 'data' => array('orders' => array())));
 	};
 
-	$result = mp_tiktok_shop_pull_orders(tiktok_orders_account(), 1764599000, $call, 1764700000);
+	$result = mp_tiktok_shop_pull_orders(tiktok_orders_account(), 1764599000, $call, 1764700000, tiktok_orders_no_rows());
 
 	pg_assert_true($result['ok']);
 	pg_assert_same(3, count($calls));
@@ -250,7 +258,7 @@ function test_tiktok_shop_pull_cut_short_moves_to_the_last_change_read()
 		$answers[] = array(200, 'orders-search.json');
 		$answers[] = array(200, 'orders-detail.json');
 	}
-	$result = mp_tiktok_shop_pull_orders(tiktok_orders_account(), 1764599000, tiktok_orders_call($answers, $calls), 1764700000);
+	$result = mp_tiktok_shop_pull_orders(tiktok_orders_account(), 1764599000, tiktok_orders_call($answers, $calls), 1764700000, tiktok_orders_no_rows());
 
 	pg_assert_true($result['ok']);
 	pg_assert_true($result['data']['complete']);
@@ -260,7 +268,7 @@ function test_tiktok_shop_pull_cut_short_moves_to_the_last_change_read()
 	// Throttled on the second page: the first page counts.
 	$calls = array();
 	$result = mp_tiktok_shop_pull_orders(tiktok_orders_account(), 1764599000, tiktok_orders_call(array(
-		array(200, 'orders-search.json'), array(200, 'orders-detail.json'), array(429, 'error-rate-limit.json')), $calls), 1764700000);
+		array(200, 'orders-search.json'), array(200, 'orders-detail.json'), array(429, 'error-rate-limit.json')), $calls), 1764700000, tiktok_orders_no_rows());
 
 	pg_assert_true($result['ok']);
 	pg_assert_same(1764601000, $result['data']['read_to']);
@@ -269,14 +277,14 @@ function test_tiktok_shop_pull_cut_short_moves_to_the_last_change_read()
 	// does not pass them; with nothing read through the error is answered.
 	$calls = array();
 	$result = mp_tiktok_shop_pull_orders(tiktok_orders_account(), 1764599000, tiktok_orders_call(array(
-		array(200, 'orders-search.json'), array(500, 'error-rate-limit.json')), $calls), 1764700000);
+		array(200, 'orders-search.json'), array(500, 'error-rate-limit.json')), $calls), 1764700000, tiktok_orders_no_rows());
 
 	pg_assert_true($result['ok']);
 	pg_assert_false($result['data']['complete']);
 
 	$calls = array();
 	$result = mp_tiktok_shop_pull_orders(tiktok_orders_account(), 1764599000, tiktok_orders_call(array(
-		array(400, 'error-scope.json')), $calls), 1764700000);
+		array(400, 'error-scope.json')), $calls), 1764700000, tiktok_orders_no_rows());
 
 	pg_assert_false($result['ok']);
 	pg_assert_false($result['data']['complete']);
@@ -287,7 +295,7 @@ function test_tiktok_shop_pull_without_shop()
 	$account = tiktok_orders_account();
 	$account['credentials']['shop'] = '';
 	$calls = array();
-	$result = mp_tiktok_shop_pull_orders($account, 0, tiktok_orders_call(array(), $calls), 1764700000);
+	$result = mp_tiktok_shop_pull_orders($account, 0, tiktok_orders_call(array(), $calls), 1764700000, tiktok_orders_no_rows());
 
 	pg_assert_false($result['ok']);
 	pg_assert_same(0, count($calls));
