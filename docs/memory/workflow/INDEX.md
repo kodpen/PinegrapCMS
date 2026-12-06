@@ -11,7 +11,7 @@
 - agent-channel-post-repeat.md: tools/ws_post.php never writes a channel line twice: every post has an Idempotency-Key, a call without an answer is repeated once with it, exit 3 names the key the caller repeats with [decision: here]
 - agent-channel-reads.md: How much of a Workspace channel an agent session reads per turn: the message that woke it, its request and brief, no history; at most 5 messages for a check; more only when a person asks [decision: here]
 - agent-channel-request-wait.md: tools/ws_wait.php --requests, a session's waiter on its own request queue (GET /workspace/agent-requests): what wakes it, the printed line, exits, restarting, the 3300-second timeout
-- agent-channel-wake.md: How a session waits on the agent channel: on its request queue (tools/ws_wait.php --requests), what makes a request (a mention, @herkes), on changes (a note's card too), the handles typed [decision: here]
+- agent-channel-wake.md: How a session waits on the agent channel: on its request queue (tools/ws_wait.php --requests), what makes a request (a mention, @herkes), on changes (a note's card too), the handles typed [decision: decisions-made-product-180.md]
 - agent-wake-backup.md: Every agent of the agent channel but the architect backs its request waiter with an hourly routine (at most 55 minutes apart) that restarts the waiter and, for a coordinator, refills its places
 - api-answer-check-run.md: Working rule: who runs tools/check_api_answers.php, when and how: a running site with a database, settings from the environment only, never in CI, findings filed as bug issues
 - architect-asking.md: How a session asks a decision question: search first, one message in the agent channel naming the architect, the PR back to draft, the session ends; no PR asks the owner's approval since 2026-11-20 [decision: decisions-made.md]
@@ -176,6 +176,7 @@
 - bug-hunt-areas-dashboard-cards.md: Bug hunt of the new dashboard's cards (2026-12-01): opened at 1440 and 390 px, light and dark, all 30 cards with every part on; four faults fixed, one issue, what read clean
 - bug-hunt-areas-data-list.md: The bug hunt of the Workspace Data list (includes/workspace/wtable_list.php, 2026-12-05): the one fault it fixed and what read clean
 - bug-hunt-areas-database-engine.md: The bug hunt of the Database Engine screen's helpers (table catalog, server facts, OPTIMIZE / CHECK / REPAIR TABLE, findings, InnoDB conversion and marker): what it fixed, opened and read clean
+- bug-hunt-areas-delete-fields.md: The bug hunt of deleting form fields (delete_fields.php, 2026-12-06): field ids tied to the form named, the variant set template's log, the way back; what read clean, the signature issue left
 - bug-hunt-areas-delivery-tower.md: The delivery tower bug hunt (2026-11-26, #11800): rules, passes, desk, scorecard, chooser, API; two faults fixed, the hand-closed rule built, read clean, left [decision: here]
 - bug-hunt-areas-design-leftovers.md: Bug hunt of what a deleted design takes to the Recycle Bin besides its pages (2026-12-06): a pop-up's component, the designs home reading every tree per design; what read clean
 - bug-hunt-areas-design-variables.md: The bug hunt in a design's variables (2026-11-26, PR #11770): the Variables tab, the start questions, "Ask me again", Export and Import; what was read, fixed, seen and left
@@ -532,6 +533,7 @@
 - bug-hunt-areas-update-backup-repair.md: Bug hunt of the backup taken before an update and before a repair, and the Repair Software rollback (architect, 2026-12-01, area 5): two faults fixed in PR #12622, one bug issue (#12631) [decision: here]
 - bug-hunt-areas-users.md: Bug hunt of the Users list, Create User and Edit User after NU1 and FU3 (2026-12-02): four faults fixed, roles and rights read clean, two open faults fixed later [decision: here]
 - bug-hunt-areas-vat-number-checkout.md: Bug hunt of the EU VAT number at checkout (2026-12-04): VIES check, reverse charge, billing and express forms, the order's VAT columns; three faults fixed, one issue, what read clean
+- bug-hunt-areas-vendor-api.md: Bug hunt of the Kodpen API client (includes/fn/vendor_api.php, 2026-12-06): what was read, the local-name warning it widened (.localhost, 0.0.0.0/8), what read clean and why
 - bug-hunt-areas-verified-shipping-addresses.md: Bug hunt of the verified shipping addresses (2026-12-06, #13927): what was read, the one fault fixed (a deleted state saved from Create/Edit), what read clean
 - bug-hunt-areas-view-fields.md: The bug hunt of the View Fields screen (view_fields.php, 2026-12-06): a posted page_id past the folder check, Edit Layout's lost page style, the empty product heading; what read clean, what was left
 - bug-hunt-areas-visitor-chat.md: Bug hunt of the site visitor chat (2026-12-01): the bubble and the panel's chat page with two browsers on a sandbox; the five faults fixed, what was read clean, what was left
@@ -562,6 +564,8 @@
 - bug-hunt-areas-widget-finish-pass.md: Bug hunt of the system widget finish pass (includes/fn/widgets_finish.php), 2026-12-06, PR #14037: two edit pencil faults around pg-hide-if-empty fixed; what read clean and what was left
 - bug-hunt-areas-widget-lists-product.md: Bug hunt of the product sources of the lists inside a record (widgets_lists_product.php, 2026-12-06): the attributes order fault it fixed and what read clean
 - bug-hunt-areas-widget-parts.md: Bug hunt of system widget default parts (includes/fn/widgets_parts.php), 2026-12-05, #13612: no fault found; what read clean and what was looked at and left
+- bug-hunt-areas-widgets-billing-information.md: Bug hunt of the Billing Information system widget (2026-12-06): tax number box width, a guest's tax number on a return visit, the opt-in mark; three faults fixed, what read clean
+- bug-hunt-areas-widgets-lists-cart.md: Bug hunt of the cart list widget (widgets_lists_cart.php, 2026-12-06): the cart link's subtotal and mini cart converted twice in a market cart, fixed; what read clean and what was left
 - bug-hunt-areas-widgets-starters.md: Bug hunt of the designer widget starters (#13815): the layout gallery's Starters of seven widget kinds, four faults fixed, one bug issue, what read clean
 - bug-hunt-areas-wishlist-2.md: Second wishlist (Favourites) bug hunt, 2026-12-01 (PR #12762): the parts the first left and the Favourites page on a sandbox; what it fixed and read clean
 - bug-hunt-areas-workload-plan.md: Bug hunt of the Workspace workload plan (includes/workspace/schedule.php, 2026-12-05, #13637): four faults fixed, what read clean
@@ -591,6 +595,7 @@
 - bug-hunt-areas-workspace-voice.md: The bug hunt of Workspace voice messages (V3-V5, VA1-VA6), 2026-11-26, #11809: five faults fixed in the transcript job, the voice ask and the speech answer; what read clean and what was left [decision: here]
 - bug-hunt-areas-ws-api-day.md: Bug hunt of the Workspace API's plan items, search and owner's day (includes/workspace/api_day.php, #13599): three faults fixed, what read clean
 - bug-hunt-areas-ws-highlights.md: Bug hunt of Workspace message highlights, 2026-12-05, #13581: five faults fixed (scope change, card note, My highlights counts and chips, selection bar), what read clean, what was left
+- bug-hunt-areas-xero-page.md: Bug hunt of Xero's Connections page (2026-12-06): the Status organisation line, Connection details and its three forms; the three faults fixed, what read clean
 - bug-hunt-areas-xlsx-cell-edit.md: Bug hunt of xlsx cells edited in the file window's sheet editor and saved back (2026-12-01): what was fixed, what read clean, what was left
 - bug-hunt-areas-zip-import.md: Bug hunt of Import ZIP File (import_zip.php, update_imported_items.php), 2026-12-06, #13962: eight faults fixed, what read clean, what was left
 - bug-hunt-areas.md: The areas given to a bug hunt on 2026-11-15 and 2026-11-16, the issues each ended with and what it read and found clean; the hunts from 2026-11-17 on are in bug-hunt-areas-2.md

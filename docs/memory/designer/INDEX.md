@@ -238,6 +238,7 @@
 - design-template-construction.md: Construction Firm template 2.1.0 (pinegrap-construction): services, a projects portfolio collection, quote requests and careers followed from the account, News, no shop, pcn- look, tests.
 - design-template-contrast-planetarium-zoo.md: Planetarium to Zoo: User Styles keep palette text readable on dark grey and soft-tint sections in every palette; vet red and zoo green readable; store's User Styles
 - design-template-courses-blocks.md: The Online Courses template's course blocks (TR3): progress, lessons, Mark as done and My courses on its classroom, lesson and My Courses pages; Courses switched on; no course row made
+- design-template-courses-pages.md: Online Courses template 1.3.0 (courses-2): the home on the Classroom Hero, the course pages on the Syllabus block, motion on the signature pages, what stayed, the theme check, the test
 - design-template-courses-theme.md: Online Courses template 1.2.1 (courses-1): what was fixed so its pages follow the palette and the look, what keeps a fixed colour and why, what was opened on a sandbox, the tests
 - design-template-courses.md: Online Courses template (pinegrap-courses): courses as products granting a private folder, lessons as pages, the course blocks, membership library, enrolment and assignments, pco- look, tests.
 - design-template-coworking-calendar-renewal.md: Coworking 2.1.0 (TR28, #13496): the event calendar with a page per date, the Open Membership renewed monthly as a subscription, My Subscriptions on My Account, features
@@ -291,6 +292,7 @@
 - design-template-launch-support-email.md: Phone Launch Site template 2.1.0 (TR33): Support by E-mail page, My Account's e-mail requests, features forms and workspace
 - design-template-launch.md: Phone Launch Site template (pinegrap-launch, 2.0.0): the Orbit in three models from one data file, pages on the launch- blocks, a buy page without the shop, requests, tests
 - design-template-law-offices-map.md: Law Firm template 1.2.0 (TR4): the Map of places block over the Offices list on the contact page, the Add an Office form, its links, the features forms and maps
+- design-template-law-pages.md: Law Firm template 1.3.0 (law-2): its home and signature pages on the Law Firm block family, fades only, the consultation page's conflict check, what was opened on a sandbox
 - design-template-law-theme.md: Law Firm template 1.2.1 (law-1): what was fixed so its pages follow the palette and the look, what keeps a fixed colour and why, what was opened on a sandbox, the test
 - design-template-law.md: Law Firm template (pinegrap-law): practice areas, lawyers, results, fees, a consultation request with a conflict check followed from the account, careers, no shop, plw- look, tests.
 - design-template-library-pages.md: Public Library 2.0.0 (#8846): home, visit, Central Library and catalogue drawn on the Library blocks and the general hours and floor blocks; the data behind them, motion, browser fixes, tests
@@ -1169,6 +1171,7 @@
 - tag-cloud-widget.md: Tag Cloud widget (tag_cloud_region): the classic <tcloud> region in the designer; which keywords, their order, size and weight, the search links, translation, what is left out.
 - text-inner-elements.md: Elements written inside a heading, paragraph, link or span text (span, strong, a, badge, icon) are picked by themselves on the canvas and in the overview, and edited through the text.
 - theme-picker-catalogue.md: Theme picker catalogue (sdDesign.themes): look families, palette tones, the twelve ready pairs, a template's pairs, a palette's dark colours
+- theme-picker-designer-drawer.md: The Page Design Studio's theme drawer (TP5): the top bar's "Theme" button, the drawer with the theme picker, a press worn on the canvas, "Undo" and "Done"
 - theme-picker-drawing.md: The drawing of the theme picker the owner answered on 2026-12-06 (theme-picker-drawing/picker.html): its three boards, what each shows, how it is rendered and rebuilt [decision: decisions-made-product-177.md]
 - theme-picker-install.md: The installer's Design step wears the theme picker: "Theme" with the pair's name, four ready-theme cards (cardsOnly), "All themes" opening the whole picker in a dialog; what it posts is unchanged
 - theme-picker-new-design.md: The New design window's Template tab wears the theme picker (TP4, #14053): the "Theme" row, "Change", the first card "Each template in its own theme", what a pick redraws
