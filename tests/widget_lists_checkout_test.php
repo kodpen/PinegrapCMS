@@ -116,3 +116,36 @@ function test_widget_lists_checkout_renderer_wiring()
 	pg_assert_contains("'^^__ship_to_key^^'                      => (string)\$rid,", $eo);
 	pg_assert_contains('$offers = pg_sw_list_checkout_applied_offers($oid);', $eo);
 }
+
+// On the express order the recipients list reads the address the form shows
+// (the liveform's shipping_<rid>_<field>) first and the stored ship-to value
+// when the form has none, as the recipient loop does; the name falls back to
+// the typed first and last name.
+function test_widget_lists_checkout_recipients_form_values()
+{
+	$form = array('shipping_9_address_1' => 'Kordon 1', 'shipping_9_city' => 'İzmir', 'shipping_10_first_name' => 'Ada',
+		'shipping_10_last_name' => 'Lovelace', 'shipping_10_zip_code' => '35000');
+	$rows = pg_sw_list_checkout_rows(array(
+		'recipients'  => array(array('id' => 9, 'ship_to_name' => 'Home', 'city' => 'Ankara', 'country' => 'TR'),
+		                       array('id' => 10, 'ship_to_name' => '', 'first_name' => '', 'last_name' => '')),
+		'field_value' => function ($rid, $field) use ($form) {
+			$k = 'shipping_' . $rid . '_' . $field;
+			return isset($form[$k]) ? $form[$k] : '';
+		},
+	));
+	$r = $rows['checkout.recipients'][0];
+	pg_assert_same('Kordon 1', $r[0]['__recipient_address_address_1'], 'the form value');
+	pg_assert_same('İzmir', $r[0]['__recipient_address_city'], 'the form value over the stored one');
+	pg_assert_same('TR', $r[0]['__recipient_address_country'], 'the stored value when the form has none');
+	pg_assert_same('Home', $r[0]['__recipient_name'], 'the ship-to name first');
+	pg_assert_same('Ada Lovelace', $r[1]['__recipient_name'], 'the typed first and last name');
+	pg_assert_same('Ada', $r[1]['__recipient_address_first_name']);
+	pg_assert_same('35000', $r[1]['__recipient_address_zip_code']);
+
+	// Without a getter the stored values stay, as other callers read them.
+	$plain = pg_sw_list_checkout_rows(array('recipients' => array(array('id' => 9, 'ship_to_name' => '', 'first_name' => 'Ada', 'city' => 'Ankara'))));
+	pg_assert_same(array('Ada', 'Ankara'), array($plain['checkout.recipients'][0][0]['__recipient_name'], $plain['checkout.recipients'][0][0]['__recipient_address_city']));
+
+	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_cart.php');
+	pg_assert_contains("'field_value' => function (\$rid, \$field) use (\$_eo_lf_rows) {", $src, 'the express order passes the liveform copy the recipient loop reads');
+}
