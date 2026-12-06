@@ -42,6 +42,25 @@ function pg_comment_form_publish_state(array $comment)
 }
 
 /**
+ * Whether a comment takes a rating on the edit screen and the Comments
+ * list: only while its page rates comments, and never for a product
+ * question or its answer, which carry no stars and count in no rating.
+ * Pure.
+ *
+ * @param mixed $comments_rating page.comments_rating (null when the page is gone)
+ * @param mixed $kind            comments.kind; null on a site before the column
+ * @return bool
+ */
+function pg_comment_form_rates($comments_rating, $kind)
+{
+    if (empty($comments_rating)) {
+        return false;
+    }
+
+    return !in_array((string) $kind, array('question', 'answer'), true);
+}
+
+/**
  * The edit screen's checks: a message is required; a scheduled comment
  * needs a valid date and time in the future. Errors are marked on the form.
  *
