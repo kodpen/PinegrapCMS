@@ -208,3 +208,28 @@ function test_google_reviews_carets_kept()
 	pg_assert_contains('Cafe ^^ Bar ^^ Inn', $text, 'the place name keeps its carets');
 	pg_assert_contains('Spelled ^^__place_name^^ here', $text, 'a review cannot spell a token that gets filled');
 }
+
+// A read takes up to ten seconds, and the job reads one language after
+// another: what it writes back is merged into the entry as stored now. A
+// Disconnect or another key or place saved meanwhile is never undone, and
+// another language's answer written meanwhile is never put back to the old.
+function test_google_reviews_state_merge()
+{
+	$now = 1800000000;
+	$place = array('name' => 'Cafe', 'rating' => 4.5, 'count' => 10, 'maps_url' => '', 'reviews' => array());
+	$entry = array('fetched_at' => $now, 'tried_at' => $now, 'logged' => false, 'place' => $place);
+	$fresh_tr = array('fetched_at' => $now - 5, 'tried_at' => $now - 5, 'logged' => false, 'place' => $place);
+	$latest = array('key' => 'AIzaOld', 'place_id' => 'ChIJN1t_tDeuEmsRUsoyG83frY4', 'cache' => array('tr' => $fresh_tr));
+
+	$merged = pg_grev_state_merge($latest, 'AIzaOld', 'ChIJN1t_tDeuEmsRUsoyG83frY4', 'en', $entry, $now);
+	pg_assert_same($entry, $merged['cache']['en'], 'the answer is kept');
+	pg_assert_same($fresh_tr, $merged['cache']['tr'], 'a language written meanwhile stays as written');
+	pg_assert_same('AIzaOld', $merged['key'], 'the key as stored');
+
+	$disconnected = array('key' => '', 'place_id' => '', 'cache' => array());
+	pg_assert_same(null, pg_grev_state_merge($disconnected, 'AIzaOld', 'ChIJN1t_tDeuEmsRUsoyG83frY4', 'en', $entry, $now), 'disconnected meanwhile: nothing written back');
+	$rekeyed = array('key' => 'AIzaNew', 'place_id' => 'ChIJN1t_tDeuEmsRUsoyG83frY4', 'cache' => array());
+	pg_assert_same(null, pg_grev_state_merge($rekeyed, 'AIzaOld', 'ChIJN1t_tDeuEmsRUsoyG83frY4', 'en', $entry, $now), 'another key saved meanwhile: the old answer is dropped');
+	$moved = array('key' => 'AIzaOld', 'place_id' => 'ChIJOtherPlace_000000', 'cache' => array());
+	pg_assert_same(null, pg_grev_state_merge($moved, 'AIzaOld', 'ChIJN1t_tDeuEmsRUsoyG83frY4', 'en', $entry, $now), 'another place saved meanwhile: the old answer is dropped');
+}

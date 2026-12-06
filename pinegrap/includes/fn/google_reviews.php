@@ -188,16 +188,17 @@ function pg_grev_usable($entry, $now)
  * The stored settings and cache, read once per request.
  *
  * @param array|null $replace the state just written, kept as the request's copy
+ * @param bool       $reload  read the stored entry again
  * @return array key, place_id, cache (language => fetched_at, tried_at,
  *               logged, place)
  */
-function pg_grev_state($replace = null)
+function pg_grev_state($replace = null, $reload = false)
 {
     static $state = null;
 
     if (is_array($replace)) {
         $state = $replace;
-    } elseif ($state === null) {
+    } elseif (($state === null) || $reload) {
         $stored = function_exists('pg_connect_service_get') ? pg_connect_service_get('google_reviews') : array();
         $state = array(
             'key'      => isset($stored['key']) ? (string) $stored['key'] : '',
@@ -207,6 +208,36 @@ function pg_grev_state($replace = null)
     }
 
     return $state;
+}
+
+/**
+ * What a read writes back: its language's entry merged into the state as
+ * stored now, not into the copy the request began with. A read takes up to
+ * ten seconds and the job reads one language after another, so the stored
+ * entry may have changed meanwhile: a Disconnect or another key or place
+ * saved then is never undone (the old place's answer is dropped), and
+ * another language's answer written then stays. Pure.
+ *
+ * @param array  $latest   pg_grev_state() read again
+ * @param string $key      the key the read used
+ * @param string $place_id the Place ID the read used
+ * @param string $language
+ * @param array  $entry    the language's new entry
+ * @param int    $now
+ * @return array|null the state to write; null when nothing is written
+ */
+function pg_grev_state_merge($latest, $key, $place_id, $language, $entry, $now)
+{
+    if (!is_array($latest) || !isset($latest['key'], $latest['place_id']) || ((string) $key === '')
+        || ($latest['key'] !== (string) $key) || ($latest['place_id'] !== (string) $place_id)) {
+        return null;
+    }
+
+    $cache = (isset($latest['cache']) && is_array($latest['cache'])) ? $latest['cache'] : array();
+    $cache[$language] = $entry;
+    $latest['cache'] = pg_grev_cache_prune($cache, $language, $now);
+
+    return $latest;
 }
 
 /**
@@ -318,7 +349,9 @@ function pg_grev_cache_prune(array $cache, $language, $now)
  */
 function pg_grev_refresh($language)
 {
-    $state = pg_grev_state();
+    // The stored entry, not the request's copy: it may be minutes old in the
+    // job, and writing it back would undo what was saved since.
+    $state = pg_grev_state(null, true);
 
     if (!pg_grev_configured()) {
         return false;
@@ -347,10 +380,13 @@ function pg_grev_refresh($language)
         }
     }
 
-    $state['cache'][$language] = $entry;
-    $state['cache'] = pg_grev_cache_prune($state['cache'], $language, $now);
+    $merged = pg_grev_state_merge(pg_grev_state(null, true), $state['key'], $state['place_id'], $language, $entry, $now);
 
-    pg_grev_state_put($state);
+    if ($merged === null) {
+        return false;
+    }
+
+    pg_grev_state_put($merged);
 
     return $result['ok'];
 }
