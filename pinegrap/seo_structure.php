@@ -1253,13 +1253,31 @@ function pg_seo_document_only_codes()
 // detail panel goes on listing findings, pg_seo_structure_flag_map() goes on
 // rebuilding the badge and the filters from them, and its stale seo_link rows
 // go on counting as inbound links, which hides a genuinely orphaned page.
+//
+// The accessibility rows (codes starting with a11y_) are not this pass's to
+// forget: the accessibility pass owns them, keeps them when a page cannot be
+// rendered and clears those of pages that left its report itself, and the
+// rows measured in the visual editor are replaced only by the page's next
+// save (pg_seo_store_issues()).
 function pg_seo_forget_findings($type, $id)
 {
-    db("DELETE FROM seo_issue WHERE (entity_type = '" . e($type) . "') AND (entity_id = '" . (int) $id . "')");
-
-    if (pg_schema_has('seo_link')) {
-        db("DELETE FROM seo_link WHERE (from_type = '" . e($type) . "') AND (from_id = '" . (int) $id . "')");
+    foreach (pg_seo_forget_findings_sql($type, $id, pg_schema_has('seo_link')) as $sql) {
+        db($sql);
     }
+}
+
+// The statements pg_seo_forget_findings() runs. Pure.
+function pg_seo_forget_findings_sql($type, $id, $has_links)
+{
+    $statements = array(
+        "DELETE FROM seo_issue WHERE (entity_type = '" . e($type) . "') AND (entity_id = '" . (int) $id . "') AND (LEFT(code, 5) <> 'a11y_')",
+    );
+
+    if ($has_links) {
+        $statements[] = "DELETE FROM seo_link WHERE (from_type = '" . e($type) . "') AND (from_id = '" . (int) $id . "')";
+    }
+
+    return $statements;
 }
 
 // Analyze one page: render it in process, run the rules, attribute the
