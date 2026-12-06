@@ -81,3 +81,27 @@ function pg_mailchimp_title($short_description, $name)
 
     return ($short_description !== '') ? $short_description : (string) $name;
 }
+
+/**
+ * The opt_in_status an order reports to MailChimp: true only when the order's
+ * own opt-in box was ticked and the address's newest contact is not opted
+ * out. A contact made without the opt-in question starts opted in, so it
+ * never makes an unticked order subscribed; a later opt-out on the site still
+ * wins over a ticked box.
+ *
+ * @param mixed $order_opt_in orders.opt_in
+ * @param mixed $contact the address's newest contacts row (with opt_in), or null when there is none
+ * @return bool
+ */
+function pg_mailchimp_opt_in_status($order_opt_in, $contact)
+{
+    if (!$order_opt_in) {
+        return false;
+    }
+
+    if (is_array($contact) && array_key_exists('opt_in', $contact) && !$contact['opt_in']) {
+        return false;
+    }
+
+    return true;
+}

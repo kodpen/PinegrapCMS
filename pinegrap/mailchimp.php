@@ -575,10 +575,11 @@ function mailchimp_sync_orders() {
             $mailchimp_order['customer']['email_address'] = $order['billing_email_address'];
         }
 
-        // Look for a contact for the email address, in order to determine opt-in status, because
-        // that should be the most recent opt-in status that we have. We don't want to simply look
-        // at the order opt-in value because this might be an old order.
-        
+        // The newest contact of the address: an opt-out on the site after the order
+        // wins over the order's ticked box. The contact alone never subscribes an
+        // order whose box was unticked, since a contact made without the question
+        // starts opted in.
+
         $contact = db_item("
             SELECT
                 id,
@@ -588,20 +589,7 @@ function mailchimp_sync_orders() {
             ORDER BY timestamp DESC
             LIMIT 1");
 
-        // If a contact was found, then use opt-in status from that.
-        if ($contact) {
-            $opt_in = $contact['opt_in'];
-
-        // Otherwise a contact was not found, so use opt-in status from order.
-        } else {
-            $opt_in = $order['opt_in'];
-        }
-
-        if ($opt_in) {
-            $mailchimp_order['customer']['opt_in_status'] = true;
-        } else {
-            $mailchimp_order['customer']['opt_in_status'] = false;
-        }
+        $mailchimp_order['customer']['opt_in_status'] = pg_mailchimp_opt_in_status($order['opt_in'], $contact);
 
         $mailchimp_order['customer']['first_name'] = $order['billing_first_name'];
         $mailchimp_order['customer']['last_name'] = $order['billing_last_name'];

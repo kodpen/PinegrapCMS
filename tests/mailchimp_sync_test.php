@@ -98,3 +98,20 @@ function test_mailchimp_sync_order_already_in_mailchimp_is_marked()
 	pg_assert_true($start !== false, 'the order post is found');
 	pg_assert_true(($check !== false) && ($check < $abort), 'a refused post asks whether MailChimp already has the order before the sync stops');
 }
+
+function test_mailchimp_sync_opt_in_follows_the_order_box()
+{
+	pg_assert_same(false, pg_mailchimp_opt_in_status(0, null), 'an unticked box without a contact is not subscribed');
+	pg_assert_same(false, pg_mailchimp_opt_in_status(0, array('opt_in' => '1')), 'a contact that started at 1 does not subscribe an unticked order');
+	pg_assert_same(true, pg_mailchimp_opt_in_status(1, null), 'a ticked box without a contact is subscribed');
+	pg_assert_same(true, pg_mailchimp_opt_in_status('1', array('opt_in' => '1')), 'a ticked box and a contact still opted in are subscribed');
+	pg_assert_same(false, pg_mailchimp_opt_in_status(1, array('opt_in' => '0')), 'a later opt-out on the site wins over the ticked box');
+	pg_assert_same(false, pg_mailchimp_opt_in_status(null, false), 'an order without the column is not subscribed');
+}
+
+function test_mailchimp_sync_orders_send_the_decided_opt_in()
+{
+	$orders = mailchimp_sync_test_source('function mailchimp_sync_orders()', 'function mailchimp_request(');
+
+	pg_assert_true(strpos($orders, "\$mailchimp_order['customer']['opt_in_status'] = pg_mailchimp_opt_in_status(\$order['opt_in'], \$contact);") !== false, 'the order sends the opt-in of the order box and the newest contact');
+}
