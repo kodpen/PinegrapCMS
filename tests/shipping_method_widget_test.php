@@ -28,6 +28,24 @@ function test_shipping_method_widget_address_lines()
 	pg_assert_same(array(), pg_sm_address_lines(null), 'no recipient');
 }
 
+function test_shipping_method_widget_address_lines_district()
+{
+	$r = array('address_1' => 'Moda Cd. 5', 'zip_code' => '34710', 'district' => 'Kadıköy',
+		'city' => 'İstanbul', 'state' => 'İstanbul', 'country' => 'TR');
+	pg_assert_same(array('Moda Cd. 5', '34710 Kadıköy İstanbul', 'Türkiye'), pg_sm_address_lines($r, 'Türkiye'), 'the district before the city');
+	$r['district'] = 'istanbul';
+	pg_assert_same(array('Moda Cd. 5', '34710 İstanbul', 'Türkiye'), pg_sm_address_lines($r, 'Türkiye'), 'a district repeating the city is left out');
+}
+
+function test_shipping_method_widget_country_label()
+{
+	// The country in the site's language, as the order documents name it
+	// ("Türkiye"), not the countries table's own name ("Turkey").
+	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_shipping_method.php');
+	pg_assert_contains("pg_geo_country_label_site(", $src, 'named through the site language label');
+	pg_assert_false(strpos($src, 'SELECT name FROM countries') !== false, 'not the table name');
+}
+
 function test_shipping_method_widget_chosen_method()
 {
 	pg_assert_same('7', pg_sm_chosen_method(array(5, 7), '7', '5'), 'the posted method first');
@@ -44,6 +62,16 @@ function test_shipping_method_widget_flags()
 	$f = pg_sm_flags(false, true, 3, true);
 	pg_assert_true($f['no_recipient'] && $f['is_multi_recipient'], 'no recipient');
 	pg_assert_false($f['has_shipping_methods'] || $f['no_shipping_methods'] || $f['has_arrival_date'], 'the form blocks need a recipient');
+}
+
+function test_shipping_method_widget_row_flags()
+{
+	$sm = pg_sm_flags(true, true, 2, true);
+	$row = pg_sm_row_flags($sm, array('id' => 5, 'discounted' => true));
+	pg_assert_true($row['shipping_method_discounted'], 'the row flag');
+	pg_assert_true($row['has_arrival_date'] && $row['is_multi_recipient'] && $row['has_several_shipping_methods'], 'the widget flags hold inside a row too');
+	$row = pg_sm_row_flags($sm, array('id' => 6, 'discounted' => false));
+	pg_assert_false($row['shipping_method_discounted'], 'a method no offer lowers');
 }
 
 function test_shipping_method_widget_registered()

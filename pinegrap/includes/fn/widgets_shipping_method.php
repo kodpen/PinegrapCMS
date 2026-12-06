@@ -25,8 +25,10 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 /**
- * A recipient's address as lines: company, address lines, "zip city
- * state", country, the empty ones left out.
+ * A recipient's address as lines: company, address lines, "zip district
+ * city state", country, the empty ones left out. The district and the
+ * state go when they repeat the city, as the order documents print them
+ * (_pg_sw_list_order_city_line()).
  *
  * @param array  $recipient    ship_tos columns
  * @param string $country_name the country's name ('' to print its code)
@@ -36,12 +38,11 @@ function pg_sm_address_lines($recipient, $country_name = '')
 {
     $r = is_array($recipient) ? $recipient : array();
     $get = function ($k) use ($r) { return isset($r[$k]) ? trim((string)$r[$k]) : ''; };
-    $state = ($get('state') !== $get('city')) ? $get('state') : '';
     return array_values(array_filter(array(
         $get('company'),
         $get('address_1'),
         $get('address_2'),
-        trim(implode(' ', array_filter(array($get('zip_code'), $get('city'), $state), 'strlen'))),
+        _pg_sw_list_order_city_line($get('zip_code'), $get('city'), $get('state'), $get('district')),
         $country_name !== '' ? $country_name : $get('country'),
     ), 'strlen'));
 }
@@ -93,6 +94,20 @@ function pg_sm_flags($has_recipient, $multi_recipient, $methods, $has_arrival, $
         'recipient_has_address_2'      => $has_recipient && $line('address_2'),
     );
     return $sm_flags;
+}
+
+/**
+ * A method row's flags: the widget's flags, which a block inside the row
+ * may be bound to as well, and the row's own shipping_method_discounted.
+ *
+ * @param array $sm_flags pg_sm_flags()
+ * @param array $method   a get_shipping_methods() row
+ * @return array
+ */
+function pg_sm_row_flags($sm_flags, $method)
+{
+    $sm_row_flags = array('shipping_method_discounted' => !empty($method['discounted']));
+    return $sm_row_flags + (array)$sm_flags;
 }
 
 // The recipient's items, as the classic page lists them: name, quantity
@@ -235,7 +250,9 @@ function _render_system_widget_shipping_method($tree_json, $widget_id, $cfg = ar
                 ? get_absolute_time(array('timestamp' => strtotime((string)$recipient['arrival_date']), 'type' => 'date', 'size' => 'long', 'format' => 'plain_text'))
                 : (string)$date['name'];
         }
-        $country_name = (string)db_value("SELECT name FROM countries WHERE code = '" . e($recipient['country']) . "'");
+        // The site language's name ("Türkiye"), as the order summary and
+        // the legal documents print it.
+        $country_name = (string)pg_geo_country_label_site((string)$recipient['country']);
         $items_html = _pg_sm_items_html($ship_to_id, $recipient['order_id'], (string)$recipient['country'], (string)$recipient['state']);
     }
 
@@ -270,7 +287,8 @@ function _render_system_widget_shipping_method($tree_json, $widget_id, $cfg = ar
         foreach ($methods as $m) {
             $mid = (int)$m['id'];
             $t = $row_tree;
-            _eo_apply_visibility_bindings($t, array('shipping_method_discounted' => !empty($m['discounted'])));
+            $sm_row_flags = pg_sm_row_flags($sm_flags, $m);
+            _eo_apply_visibility_bindings($t, $sm_row_flags);
             _pg_member_edit_control($t, 'shipping_method', function (&$node) use ($mid) {
                 _pg_member_set_attr($node, 'value', (string)$mid);
             });
