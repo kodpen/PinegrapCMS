@@ -74,8 +74,6 @@
 - flows-assist-box.md: Plan (owner 2026-12-03): the flow box "Complete with an assistant" (kind `assist`); Phase 1 landed, Phases 2 to 5 are steps AB7-AB28 in three arms, each with its pictures
 - flows-first-use-steps.md: Steps FF1 to FF4 of flows-first-use: box names by kind in the trial, notices, card and log; the editor's List view, run card, badge and bar; Quick setup's dry check; words
 - flows-first-use.md: Plan (owner 2026-12-02): what a first flow meets on the Flows screens; four steps FF1-FF4: box names, the editor's List and run views, Quick setup's Summary, words
-- forms-counted-right-steps.md: Steps FN1 to FN5 of plan forms-counted-right: one name for a shared form widget, the dashboard card and Submitted Forms by form name, the awaits_reply column, the "Waits for a reply" setting
-- forms-counted-right.md: Plan (owner 2026-12-04): a form widget standing on several pages is held as one form by its form name, and a form says whether it waits for a reply
 - forms-stronger-steps-2.md: Steps FF1 to FF6 of plan forms-stronger, the new form fields: the kind key with star rating, scale, table question, ranking, picture choice, the "Other" option
 - forms-stronger-steps-3.md: Steps FA1 and FA2 of plan forms-stronger, the answers summary: the read that sums a form's answers by each field's kind, the "Summary" tab of Submitted Forms
 - forms-stronger-steps.md: Steps FS1 to FS4 of plan forms-stronger, the conditions: the rule's wider shape on the server and the site, the condition rows of the panel, a rule on a group and a step, "Try the form" on the canvas
