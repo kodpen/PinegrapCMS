@@ -86,3 +86,15 @@ function test_mailchimp_sync_order_without_lines_is_marked()
 
 	pg_assert_true(($mark !== false) && ($mark < strpos($block, 'continue;')), 'it is marked before the next order, so it does not come back in every batch');
 }
+
+function test_mailchimp_sync_order_already_in_mailchimp_is_marked()
+{
+	$orders = mailchimp_sync_test_source('function mailchimp_sync_orders()', 'function mailchimp_request(');
+	$start = strpos($orders, "'path' => '/ecommerce/stores/' . MAILCHIMP_STORE_ID . '/orders',");
+	$block = (string) substr($orders, (int) $start, 3000);
+	$check = preg_match("/'\\/orders\\/' \\.\\s+rawurlencode\\(\\\$order\\['id'\\]\\)/", $block, $found, PREG_OFFSET_CAPTURE) ? $found[0][1] : false;
+	$abort = strpos($block, 'return $response;');
+
+	pg_assert_true($start !== false, 'the order post is found');
+	pg_assert_true(($check !== false) && ($check < $abort), 'a refused post asks whether MailChimp already has the order before the sync stops');
+}

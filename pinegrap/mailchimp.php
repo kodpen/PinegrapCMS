@@ -939,6 +939,23 @@ function mailchimp_sync_orders() {
             'path' => '/ecommerce/stores/' . MAILCHIMP_STORE_ID . '/orders',
             'data' => $mailchimp_order));
 
+        // A refused post of an order MailChimp already has (a run that stopped after posting
+        // it and before marking it) is the order synced: without this check the refusal stopped
+        // every later run at the same order.
+        if ($response['status'] == 'error' and isset($response['mailchimp_response']['status'])
+            and $response['mailchimp_response']['status'] == 400
+        ) {
+
+            $existing = mailchimp_request(array(
+                'path' => '/ecommerce/stores/' . MAILCHIMP_STORE_ID . '/orders/' .
+                    rawurlencode($order['id']) . '?fields=id',
+                'quiet' => true));
+
+            if ($existing['status'] == 'success') {
+                $response = $existing;
+            }
+        }
+
         if ($response['status'] == 'error') {
 
             // If MailChimp responded with a 400 Invalid Resource error, then there is probably
@@ -948,7 +965,8 @@ function mailchimp_sync_orders() {
             // MailChimp won't allow addresses like "example.@example.com" and "spam@example.com".
 
             if (
-                $response['mailchimp_response']['status'] == 400
+                isset($response['mailchimp_response']['status'], $response['mailchimp_response']['title'])
+                and $response['mailchimp_response']['status'] == 400
                 and $response['mailchimp_response']['title'] == 'Invalid Resource'
             ) {
 
