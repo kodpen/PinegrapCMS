@@ -215,6 +215,10 @@ function pg_svg_sanitize_name($name, $context, $class = false)
 {
     $prefix = isset($context['prefix']) ? $context['prefix'] : '';
 
+    if (!$class && ($name !== '') && isset($context['own_id']) && ($name === $context['own_id'])) {
+        return $context['root_id'];
+    }
+
     if (($prefix === '') || ($name === '') || preg_match('/^pgsvg-[0-9a-f]{10}-/', $name)
         || ($class ? !isset($context['classes'][$name]) : ($name === $context['root_id']))) {
         return $name;
@@ -263,9 +267,12 @@ function pg_svg_sanitize_selectors($prelude, $context, &$classes = null)
     foreach (explode(',', $prelude) as $part) {
         $part = preg_replace('/\s*>\s*/', ' > ', trim(preg_replace('/\s+/', ' ', $part)));
 
-        // A rule already scoped (a file this sanitizer wrote) is scoped once.
-        while (strpos($part, '#' . $root_id . ' ') === 0) {
-            $part = trim(ltrim(substr($part, strlen($root_id) + 2), ' >'));
+        // A rule already scoped (a file this sanitizer wrote, or one under
+        // the root's id as the file gave it) is scoped once.
+        foreach (array_unique(array($root_id, isset($context['own_id']) ? $context['own_id'] : '')) as $scope) {
+            while (($scope !== '') && (strpos($part, '#' . $scope . ' ') === 0)) {
+                $part = trim(ltrim(substr($part, strlen($scope) + 2), ' >'));
+            }
         }
 
         if (!preg_match('/^' . $compound . '(?: (?:> )?' . $compound . ')*$/', $part) || preg_match('/^svg(?![a-zA-Z0-9_-])/i', $part)) {
@@ -526,10 +533,12 @@ function pg_svg_sanitize($svg)
     // Style sheets are scoped to the root's id: its own when it is a plain
     // name, else one made from the file.
     $id = $root->getAttribute('id');
+    $own = preg_match('/^[A-Za-z][A-Za-z0-9_-]{0,63}$/', $id) ? $id : '';
     $hash = substr(sha1($svg), 0, 10);
     $context = array(
         'root'    => $root,
-        'root_id' => preg_match('/^[A-Za-z][A-Za-z0-9_-]{0,63}$/', $id) ? $id : 'pgsvg-' . $hash,
+        'own_id'  => $own,
+        'root_id' => ($own !== '') ? $own : 'pgsvg-' . $hash,
         'prefix'  => '',
         'classes' => array(),
         'sheet'   => false);
@@ -549,6 +558,15 @@ function pg_svg_sanitize($svg)
     if ($rules) {
         $context['prefix'] = 'pgsvg-' . $hash . '-';
         $context['classes'] = $classes;
+
+        // The root's own id is renamed too: a rule naming it is not scoped
+        // again, and as #content it would match the page element of that id
+        // (the panel's, the site's). An id this sanitizer gave keeps it.
+        if (($own !== '') && !preg_match('/^pgsvg-[0-9a-f]{10}(-|$)/', $own)) {
+            // Cut to the 64 characters an id is read back with (here, the
+            // motion writer, the drawing of a save).
+            $context['root_id'] = $context['prefix'] . substr($own, 0, 64 - strlen($context['prefix']));
+        }
     }
 
     $out = new DOMDocument('1.0', 'UTF-8');
