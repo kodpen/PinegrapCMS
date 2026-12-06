@@ -103,9 +103,19 @@ function test_campaign_profiles_export_guards_and_import_unguards()
 {
 	$export = csv_import_export_hunt_test_source('view_email_campaign_profiles.php');
 
-	foreach (array("['name']", '$action_item', "['subject']", "['body']", '$page_name', "['from_name']", "['from_email_address']", "['reply_email_address']", "['bcc_email_address']", "['created_username']", "['last_modified_username']") as $cell) {
-		pg_assert_true(strpos($export, 'csv_cell(' . (($cell[0] === '$') ? $cell : '$email_campaign_profile' . $cell) . ')') !== false, $cell . ' is guarded');
+	// The row goes through pg_csv_export_line(): its cell list, then the
+	// indexes of the cells that take the formula guard.
+	pg_assert_true(preg_match('/echo pg_csv_export_line\(\s*array\((.*?)\),\s*array\(([0-9, ]*)\)\s*\);/s', $export, $match) === 1, 'the row is written by pg_csv_export_line()');
+	$cells = array_values(array_filter(array_map('trim', explode("\n", $match[1])), 'strlen'));
+	$guarded = array();
+	foreach (array_map('intval', explode(',', $match[2])) as $index) {
+		$guarded[] = rtrim($cells[$index], ',');
 	}
+
+	foreach (array("['name']", '$action_item', "['subject']", "['body']", '$page_name', "['from_name']", "['from_email_address']", "['reply_email_address']", "['bcc_email_address']", "['created_username']", "['last_modified_username']") as $cell) {
+		pg_assert_true(in_array((($cell[0] === '$') ? $cell : '$email_campaign_profile' . $cell), $guarded, true), $cell . ' is guarded');
+	}
+	pg_assert_same(11, count($guarded), 'only the text cells are guarded');
 
 	pg_assert_same(false, strpos($export, 'escape_csv($email_campaign_profile'), 'no unguarded text cell');
 
