@@ -544,3 +544,45 @@ function test_widget_entity_fields_field_values()
 	}
 	pg_assert_same(array(), pg_sw_entity_field_values(null, array()));
 }
+
+// An order kept in another currency than the base prints its amounts in that
+// currency, never converted as if they were base amounts (pg_order_money(),
+// which reads the currencies table), like the order view's own totals; an
+// order in base keeps the visitor's currency.
+function test_widget_entity_fields_order_own_currency()
+{
+	$base = defined('BASE_CURRENCY_CODE') ? (string)BASE_CURRENCY_CODE : '';
+	pg_assert_true(pg_sw_entity_money_in_order(array('charged_currency' => 'ZZZ')), 'an order in another currency');
+	pg_assert_false(pg_sw_entity_money_in_order(array('charged_currency' => '')), 'an order in base');
+	pg_assert_false(pg_sw_entity_money_in_order(array('charged_currency' => $base)), 'the base code');
+	pg_assert_false(pg_sw_entity_money_in_order(_wef_product()), 'a catalog row');
+
+	$v = pg_sw_entity_values('order', _wef_order(array('charged_currency' => '')), array('currency_symbol' => '$'));
+	pg_assert_contains('$', $v['__order_gift_card_discount'], 'an order in base keeps the visitor\'s symbol');
+	pg_assert_true(strpos(pg_sw_entity_select('order_line', 'oi'), 'oi.order_id') !== false, 'a line reads its order');
+}
+
+// A text box that fills the submitter's contact e-mail is an e-mail address
+// too: it never becomes a public record field, as an e-mail field does not.
+function test_widget_entity_fields_field_values_contact_email()
+{
+	$rows = array(
+		array('field_name' => 'contact', 'field_type' => 'text box', 'data' => 'ada@example.com', 'file_name' => '', 'field_wysiwyg' => '0', 'field_office_use' => '0', 'field_contact' => 'email_address'),
+		array('field_name' => 'city', 'field_type' => 'text box', 'data' => 'Izmir', 'file_name' => '', 'field_wysiwyg' => '0', 'field_office_use' => '0', 'field_contact' => 'business_city'),
+	);
+	$v = pg_sw_entity_field_values($rows, array());
+	pg_assert_false(isset($v['__field_contact']), 'the submitter\'s e-mail stays off');
+	pg_assert_same('Izmir', $v['__field_city']);
+}
+
+// A custom field answered "0" is an answer: its label shows beside it, as the
+// classic layout's row does (pg_ov_layout_flags() reads it as filled).
+function test_widget_entity_fields_order_custom_field_zero()
+{
+	$v = pg_sw_entity_values('order', _wef_order(array('custom_field_1' => '0')));
+	pg_assert_same('0', $v['__order_custom_field_1']);
+	pg_assert_same('Colour', $v['__order_custom_field_1_label'], 'the label of a "0" answer');
+
+	$v = pg_sw_entity_values('order', _wef_order(array('custom_field_1' => '  ')));
+	pg_assert_same('', $v['__order_custom_field_1_label'], 'blank: no label');
+}
