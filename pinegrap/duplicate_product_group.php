@@ -466,6 +466,12 @@ if (!$_POST) {
         'duplicate_product_groups' => $duplicate_product_groups,
         'duplicate_products' => $duplicate_products));
 
+    // Each product copy is a new product to webhooks and flows, as a copy
+    // made by Edit Product's Duplicate or Duplicate Products is.
+    if ($duplicated_products) {
+        pg_product_announce_created(array_values(array_filter(array_map('intval', $duplicated_products))));
+    }
+
     // Update tag clouds.
 
     $search_results_pages = array();
