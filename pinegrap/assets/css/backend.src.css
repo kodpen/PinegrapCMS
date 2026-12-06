@@ -22860,6 +22860,219 @@ a.ws-tr-file-name:hover {
   border-radius: 50%;
   background: var(--ws-lb-tone, var(--pg-tone-gray));
 }
+/* A channel's own task fields (workspace_task_fields.js): the drawer's
+   value rows and quiet "Fields", the window "Task fields" (a bottom sheet
+   at phone width), the Board card's quiet line. */
+.ws-tf-dot {
+  flex: none;
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 5px;
+  border-radius: 50%;
+  background: var(--ws-tf-tone, var(--pg-tone-gray));
+}
+.ws-tf-date {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: var(--pg-radius-chip);
+  background: color-mix(in srgb, var(--pg-tone-gray) 14%, transparent);
+}
+.ws-tr-v .ws-tf-figure {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+.ws-tr-row.is-editing {
+  grid-template-columns: 132px minmax(0, 1fr) auto;
+}
+.ws-tf-input.is-figure {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+.ws-tf-unit {
+  padding-left: 4px;
+}
+.ws-tf-check {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+}
+.ws-tf-menu .ws-tf-choice {
+  display: inline-flex;
+  align-items: center;
+}
+.ws-tr-pick .ws-tf-input {
+  width: 100%;
+  margin-bottom: 8px;
+}
+.ws-tr-rows > .ws-tf-link {
+  margin: 4px -8px 6px;
+  color: var(--pg-fg-2);
+  font-weight: var(--pg-weight-regular);
+}
+.dialog.ws-tf-window {
+  width: 520px;
+  max-width: calc(100% - 32px);
+  border-radius: var(--pg-radius-xl);
+}
+.ws-tf-count {
+  margin-left: 6px;
+  font-size: var(--pg-text-base);
+  font-weight: var(--pg-weight-regular);
+}
+.ws-tf-window .dialog-body {
+  padding-top: 0;
+}
+.ws-tf-head {
+  padding: 0 44px 6px 0;
+  border-bottom: 1px solid var(--pg-border-color-translucent);
+  color: var(--pg-fg-3);
+  font-size: var(--pg-text-meta);
+  font-weight: var(--pg-weight-strong);
+  text-align: end;
+  text-transform: uppercase;
+}
+.ws-tf-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  border-bottom: 1px solid var(--pg-border-color-translucent);
+}
+.ws-tf-tile {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--pg-radius-sm);
+  background: color-mix(in srgb, var(--pg-tone-gray) 14%, transparent);
+  color: var(--pg-fg-2);
+}
+.ws-tf-words {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+}
+.ws-tf-name {
+  overflow: hidden;
+  font-weight: var(--pg-weight-medium);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ws-tf-switch {
+  flex: none;
+  margin: 0 12px 0 0;
+}
+.ws-tf-more {
+  flex: none;
+  border-radius: 50%;
+}
+.ws-tf-row-menu.ws-cb-menu {
+  position: absolute;
+  top: calc(100% - 6px);
+  right: 0;
+  z-index: 2;
+  width: 216px;
+}
+.ws-tf-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  padding-top: 14px;
+}
+.ws-tf-add {
+  border-radius: var(--pg-radius-pill);
+}
+.ws-tf-form {
+  flex: 1 1 100%;
+  padding: 14px;
+  border: 1px solid var(--pg-border-color);
+  border-radius: var(--pg-radius-lg);
+}
+.ws-tf-options {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ws-tf-form-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 12px;
+}
+.ws-tf-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 6px;
+  margin-top: 8px;
+  font-size: var(--pg-text-meta);
+}
+.ws-tf-part {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.ws-tf-part-name,
+.ws-tf-sep {
+  color: var(--pg-fg-3);
+}
+.ws-tf-part-value {
+  display: inline-flex;
+  align-items: center;
+  color: var(--pg-fg-body);
+  font-weight: var(--pg-weight-medium);
+}
+.ws-tf-part-value .ws-tf-dot {
+  margin-right: 4px;
+}
+.ws-tf-tick {
+  color: var(--pg-fg-2);
+}
+@media (max-width: 767.98px) {
+  .dialog.ws-tf-window.ws-tf-sheet {
+    --bs-dialog-margin: 0;
+    width: 100%;
+    max-width: 100%;
+    max-height: 85%;
+    margin: auto 0 0;
+    border-width: 0;
+    border-radius: var(--pg-radius-xl) var(--pg-radius-xl) 0 0;
+  }
+  .ws-tf-sheet::before {
+    content: "";
+    align-self: center;
+    flex: 0 0 auto;
+    width: 2.5rem;
+    height: 0.3rem;
+    margin-top: 0.45rem;
+    border-radius: var(--pg-radius-pill);
+    background: var(--pg-border-color);
+  }
+  .ws-tf-sheet .ws-tf-row {
+    min-height: 58px;
+  }
+  .ws-tf-sheet .ws-tf-more {
+    width: 40px;
+    height: 40px;
+    background: color-mix(in srgb, var(--pg-tone-gray) 14%, transparent);
+  }
+  .ws-tf-sheet .ws-tf-foot {
+    flex-direction: column;
+  }
+  .ws-tf-sheet .ws-tf-add {
+    width: 100%;
+    justify-content: center;
+  }
+}
 /* "By label" columns share the board's width and keep 220 px each; past
    that the board scrolls sideways. */
 .ws-pane-board .ws-cb-by-label > .ws-cb-col {

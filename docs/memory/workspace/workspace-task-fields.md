@@ -1,6 +1,6 @@
 ---
 name: workspace-task-fields
-description: A channel's own task fields (BD10a): tables, limits, fixed type, values on the task's write path, API routes, workspace.task.fields_changed, templates, export
+description: A channel's own task fields (BD10a): tables, limits, fixed type, values on the task's path, API routes, workspace.task.fields_changed, templates, export; screens: workspace-task-fields-screens.md
 ---
 
 ## What is a task field, and where is it kept?
@@ -16,6 +16,7 @@ description: A channel's own task fields (BD10a): tables, limits, fixed type, va
 ## Who may do what?
 - Fields are added, changed, moved and deleted by who may change the channel's settings (`ws_can_manage_channel()`), in `ws_task_field_write_check()` / `ws_task_field_write()`.
 - Values are written by whoever may change the task, on its own write path: `fields` in the data of `ws_task_update_check()` (checked against the channel the task stands in after the change), written by `ws_task_update()` through `ws_task_fields_write()`. Tasks have no revision column; the write bumps `updated_at` and announces the event.
+- On the screens (BD10b, `workspace-task-fields-screens.md`): the window's panel actions `ws_task_fields`, `ws_task_field_save`, `_move`, `_delete` call `ws_task_field_write()`; a drawer row's `ws_task_field_value` calls `ws_task_update()`.
 
 ## What happens to a deleted field or a moved task?
 - Their values are left out on read (`ws_task_field_values_kept()`: only keys of the task's current channel's fields) and dropped at the task's next write of fields. Nothing sweeps.
@@ -26,9 +27,6 @@ description: A channel's own task fields (BD10a): tables, limits, fixed type, va
 - Webhook `workspace.task.fields_changed` (`tasks:read`): the task payload with `fields` (values now) and `changed` (field ids). A `pg_announce()` only, no `ws_event()`.
 - A flow's condition compares a field where its start names the channel (`workspace-flows-condition-task-fields.md`).
 - Channel templates keep the definitions in `body.fields` (`ws_task_fields_template_clean()`, a field breaking a rule left out); applied only to a channel with no fields yet, on the terms of board columns. The template editor keeps them as they came.
-- Channel export: a task's line ends with "name: value" parts (`ws_channel_export_task_fields()`, `ws_task_field_value_text()`).
+- Channel export: a task's line ends with "name: value" parts (`ws_channel_export_task_fields()`, `ws_task_field_value_text()`; a date as the site writes one since BD10b).
 
-## What is left for later steps?
-- BD10b: drawer rows, the "Task fields" window, the card's line, "Duplicate" carrying values (`plans/workspace-board-depth-fields.md`).
-
-Related: docs/memory/workspace/workspace-task-labels.md, docs/memory/workspace/workflow-tables.md, docs/memory/plans/workspace-board-depth-fields.md
+Related: docs/memory/workspace/workspace-task-fields-screens.md, docs/memory/workspace/workspace-task-labels.md, docs/memory/workspace/workflow-tables.md, docs/memory/plans/workspace-board-depth-fields.md

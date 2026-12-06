@@ -8574,9 +8574,18 @@
                 hideOffcanvas(self.node);
                 toast(self.task ? t('task_saved') : t('task_created'), 'success');
 
-                if (self.onSaved) {
-                    self.onSaved(result.task_id);
-                }
+                // A duplicate's task field values are written once the copy
+                // is made, on its own write path (task_fields.php).
+                var copied = (!self.task && self.defaults && self.defaults.fields) ? self.defaults.fields : null;
+                var after = (copied && Object.keys(copied).length && result.task_id)
+                    ? api('ws_task_field_value', { task_id: result.task_id, values: JSON.stringify(copied) }).catch(fail)
+                    : Promise.resolve();
+
+                after.then(function () {
+                    if (self.onSaved) {
+                        self.onSaved(result.task_id);
+                    }
+                });
             }).catch(function (error) {
                 fail(error);
 

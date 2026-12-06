@@ -477,6 +477,9 @@ function ws_channel_board_task_card($brief, $today, $priorities, $extra = array(
         'delegate_avatar' => (string) ($brief['delegate_avatar'] ?? ''),
         // Its labels as chips (labels.php), the team's first.
         'labels'          => array_values((array) ($brief['labels'] ?? array())),
+        // The channel's fields marked "On the card", the Board's alone
+        // (ws_task_field_card_parts()).
+        'field_line'      => array_values((array) ($extra['field_line'] ?? array())),
     );
 }
 
@@ -594,6 +597,9 @@ function ws_channel_board_tasks($viewer, $channel, $options)
     $today = date('Y-m-d');
     $out = array();
 
+    // The quiet line of the fields marked "On the card" (task_fields.php).
+    $field_lines = ws_task_field_board_lines($channel, $briefs);
+
     foreach ($briefs as $brief) {
         $row = $rows[(int) $brief['id']] ?? array();
         $people = array_map('ws_channel_board_face', $brief['assignees']);
@@ -611,6 +617,7 @@ function ws_channel_board_tasks($viewer, $channel, $options)
             'series_latest' => isset($newest[(int) $brief['id']]),
             'reminder'      => (($row['remind_minutes'] ?? null) !== null) && ((int) ($row['remind_at'] ?? 0) > 0),
             'completed_at'  => (int) ($row['completed_at'] ?? 0),
+            'field_line'    => $field_lines[(int) $brief['id']] ?? array(),
         ));
     }
 
@@ -650,7 +657,8 @@ function ws_channel_board($viewer, $channel, $options = array())
     $figure = in_array((string) ($options['figure'] ?? ''), ws_channel_board_figure_keys(), true) ? (string) $options['figure'] : '';
 
     if (!empty($options['figures_only'])) {
-        return array('figure' => $figure, 'figures' => $figures, 'stamp' => ws_channel_board_stamp($channel));
+        return array('figure' => $figure, 'figures' => $figures, 'stamp' => ws_channel_board_stamp($channel),
+            'task_fields' => ws_task_fields_ready() && ws_can_manage_channel($viewer, $channel));
     }
 
     $tasks = ws_channel_board_figure_filter($tasks, $figure, $today, $now);
@@ -805,6 +813,9 @@ function ws_channel_board($viewer, $channel, $options = array())
         // What the column menu and "Add a column" need ("By status" only).
         'stages'   => ($group_by === 'status') ? ws_channel_board_stage_options($can_manage, !empty($own_stages) ? count($own_stages) : count(ws_task_statuses())) : null,
         'stamp'    => ws_channel_board_stamp($channel),
+        // "Task fields" in the board's menu "⋯", for who may define them
+        // (task_fields.php).
+        'task_fields' => ws_task_fields_ready() && ws_can_manage_channel($viewer, $channel),
     );
 }
 

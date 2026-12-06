@@ -14,6 +14,7 @@ assets/js/workspace_my_tasks.js
 assets/js/workspace_my_tasks_board.js
 assets/js/workspace_task_approval.js
 assets/js/workspace_task_labels.js
+assets/js/workspace_task_fields.js
 assets/js/workspace_task_read.js
 assets/js/workspace_approvals.js
 assets/js/workspace_acks.js

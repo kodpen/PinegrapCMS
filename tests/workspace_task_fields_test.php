@@ -20,6 +20,7 @@ if (!defined('PG_TEST_RUNNER')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtables.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_rows.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_screen.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/task_fields.php');
 
 // A channel's fields as ws_task_fields() reads them.
@@ -183,6 +184,86 @@ function test_workspace_task_fields_value_text()
 	pg_assert_same('Ayşe', ws_task_field_value_text($fields[4], 12, array(12 => 'Ayşe')), 'a person by name');
 	pg_assert_same('Review', ws_task_field_value_text($fields[5], 'review'), 'a status by its label');
 	pg_assert_same('✓', ws_task_field_value_text($fields[6], true), 'a ticked checkbox');
+	pg_assert_true(!in_array(ws_task_field_value_text($fields[3], '2026-12-05'), array('', '2026-12-05'), true), 'a date as the site writes one');
+}
+
+function test_workspace_task_fields_window_count()
+{
+	pg_assert_same('4 of 10', ws_task_fields_count_text(4), 'the window\'s head');
+	pg_assert_same('0 of 10', ws_task_fields_count_text(-2), 'never below none');
+}
+
+function test_workspace_task_fields_which_reach_the_card()
+{
+	$fields = ws_task_fields_test_fields();
+	$fields[5]['options']['card'] = true;
+	$fields[6]['options']['card'] = true;
+
+	pg_assert_same(array(3, 6), array_map(function ($f) { return (int) $f['id']; }, ws_task_fields_for_card(array_reverse($fields))), 'marked ones in the channel\'s order, two at most');
+	pg_assert_same(array(), ws_task_fields_for_card(array($fields[0], $fields[1])), 'none marked, no line');
+}
+
+function test_workspace_task_fields_card_line_parts()
+{
+	$fields = ws_task_fields_test_fields();
+	$fields[2]['options']['card'] = false;
+	$fields[5]['options']['card'] = true;
+	$fields[5]['options']['choices'][0]['color'] = 'amber';
+	$fields[6]['options']['card'] = true;
+
+	$parts = ws_task_field_card_parts($fields, array('6' => 'review', '7' => true));
+	pg_assert_same(array(
+		array('name' => 'Stage', 'text' => 'Review', 'tone' => 'amber', 'status' => true, 'tick' => false),
+		array('name' => 'Signed', 'text' => '', 'tone' => '', 'status' => false, 'tick' => true),
+	), $parts, 'a status with its tone, a ticked checkbox as its name');
+
+	pg_assert_same(array(), ws_task_field_card_parts($fields, array('6' => 'gone', '7' => false)), 'an empty value is not drawn');
+	pg_assert_same(array(), ws_task_field_card_parts($fields, array('1' => 'Not on the card')), 'a field not marked is not drawn');
+}
+
+function test_workspace_task_fields_drawer_rows()
+{
+	$fields = ws_task_fields_test_fields();
+	$fields[5]['options']['choices'][0]['color'] = '#f59e0b';
+	$rows = ws_task_field_rows($fields, array('1' => 'Call first', '4' => '2026-12-05', '6' => 'review', '7' => true));
+
+	pg_assert_same(array(1, 2, 3, 4, 5, 6, 7), array_map(function ($row) { return $row['id']; }, $rows), 'a row a field, in the channel\'s order');
+	pg_assert_same(array('Call first', 'Call first'), array($rows[0]['text'], $rows[0]['form']), 'a text as it reads and as its field holds it');
+	pg_assert_same(array('', ''), array($rows[1]['text'], $rows[1]['form']), 'an empty value reads None on the screen');
+	pg_assert_same('2026-12-05', $rows[3]['form'], 'a date as the date box takes it');
+	pg_assert_same(array('Review', 'review', '#f59e0b'), array($rows[5]['text'], $rows[5]['form'], $rows[5]['tone']), 'a status with its key and tone');
+	pg_assert_same('1', $rows[6]['form'], 'a ticked checkbox');
+}
+
+function test_workspace_task_fields_window_rows()
+{
+	$fields = ws_task_fields_test_fields();
+	$fields[5]['options']['choices'][] = array('key' => 'done', 'label' => 'Approved', 'color' => '');
+	$window = ws_task_field_window($fields);
+
+	pg_assert_same(array(7, '7 of 10', true, false), array($window['count'], $window['count_text'], $window['can_add'], $window['card_full']), 'the head\'s count, room for more');
+	pg_assert_same("Review\nApproved", $window['fields'][5]['choices_text'], 'a status\'s choices one a line');
+	pg_assert_true($window['fields'][2]['on_card'], 'the switch');
+
+	$ten = array();
+
+	for ($i = 1; $i <= 10; $i++) {
+		$ten[] = array('id' => $i, 'channel_id' => 5, 'name' => 'F' . $i, 'type' => 'text', 'options' => ($i <= 2) ? array('card' => true) : array(), 'position' => $i);
+	}
+
+	$full = ws_task_field_window($ten);
+	pg_assert_same(array(false, true), array($full['can_add'], $full['card_full']), 'no "Add a field" at ten; a third on the card refused');
+}
+
+function test_workspace_task_fields_window_request()
+{
+	$fields = ws_task_fields_test_fields();
+
+	pg_assert_same(array('name' => 'Stage', 'type' => 'status', 'options' => array('choices' => array(
+		array('key' => 's1', 'label' => 'Draft', 'color' => ''), array('key' => 's2', 'label' => 'Review', 'color' => ''),
+	))), ws_task_field_request_data(array('name' => 'Stage', 'type' => 'status', 'options' => '1', 'choices' => "Draft\nReview")), 'a new status field with its choices');
+	pg_assert_same(array('on_card' => false), ws_task_field_request_data(array('on_card' => '0'), $fields[2]), 'the switch alone');
+	pg_assert_same(array('options' => array('time' => true)), ws_task_field_request_data(array('options' => '1', 'time' => '1'), $fields[3]), 'a date\'s time, no type sent for a made field');
 }
 
 function test_workspace_task_fields_export_line()

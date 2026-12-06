@@ -479,6 +479,10 @@ function ws_task_detail($viewer, $task)
         $detail = array_merge($detail, ws_task_reminder_detail($task));
     }
 
+    // The channel's own task fields as value rows after "Labels", and the
+    // quiet "Fields" link for who may define them (task_fields.php).
+    $detail['field_drawer'] = ws_task_field_drawer($viewer, $task);
+
     return $detail;
 }
 
@@ -1957,7 +1961,8 @@ function ws_task_card_html($viewer, $task, $assignees)
  * Nothing is written: the form opens filled and the copy is made only by
  * "Create the task". The title, the description (its checklist unticked,
  * given by the caller), the people, the priority, the department, the
- * channel, the column and the labels come along; dates, notes, time spent,
+ * channel, the column, the labels and the channel's task field values
+ * come along; dates, notes, time spent,
  * the repeat and sub-tasks do not. The tags of the description come with
  * their names, so the form draws them as chips and lists the records under
  * "Tagged records"; the chosen cover comes along while the copy tags it.
@@ -1967,9 +1972,10 @@ function ws_task_card_html($viewer, $task, $assignees)
  * @param int[] $assignees   the people on the task
  * @param int[] $labels      the task's label ids
  * @param array $refs        ws_refs_resolve() of the description's tags
+ * @param array $fields      ws_task_field_values() of the task
  * @return array the defaults the task drawer reads
  */
-function ws_task_duplicate_defaults($task, $description, $assignees, $labels = array(), $refs = array())
+function ws_task_duplicate_defaults($task, $description, $assignees, $labels = array(), $refs = array(), $fields = array())
 {
     $ids = function ($list) {
         $out = array();
@@ -2024,6 +2030,12 @@ function ws_task_duplicate_defaults($task, $description, $assignees, $labels = a
 
     if ($cover !== 0) {
         $defaults['cover_file_id'] = $cover;
+    }
+
+    // The channel's own task fields' values go along (task_fields.php);
+    // the copy writes them once it is made.
+    if (!empty($fields) && $defaults['channel_id'] > 0) {
+        $defaults['fields'] = (object) $fields;
     }
 
     // The column only counts in the channel the copy goes to.

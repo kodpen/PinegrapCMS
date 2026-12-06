@@ -881,6 +881,12 @@
             list.appendChild(window.PGWsTaskLabels.row(ctx, { valueRow: valueRow, redraw: redraw, stillShown: stillShown }));
         }
 
+        // The channel's own task fields after "Labels", then the quiet
+        // "Fields" (workspace_task_fields.js); each value saves on its own.
+        if (window.PGWsTaskFields && task.field_drawer) {
+            list.appendChild(window.PGWsTaskFields.rows(ctx, { valueRow: valueRow, redraw: redraw, stillShown: stillShown, option: option, closePicker: closePicker }));
+        }
+
         var departments = [{ key: 0, node: ctx.h.el('span', '', t('no_department')), save: 'department', text: t('no_department') }];
 
         (boot.departments || []).forEach(function (item) {

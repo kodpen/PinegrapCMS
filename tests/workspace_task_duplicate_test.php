@@ -171,3 +171,15 @@ function test_workspace_task_duplicate_is_offered_in_the_task_menu()
 	pg_assert_contains("api('ws_task_duplicate', { task_id: task.id })", $menu, 'asks for the values');
 	pg_assert_contains('taskDrawer.open(0, data.defaults', $menu, 'opens New task, writes nothing');
 }
+
+function test_workspace_task_duplicate_carries_the_task_field_values()
+{
+	$values = array('3' => 1250000, '6' => 'review');
+
+	pg_assert_same($values, (array) ws_task_duplicate_defaults(workspace_task_duplicate_row(), '', array(), array(), array(), $values)['fields'], 'the values go along');
+	pg_assert_false(array_key_exists('fields', ws_task_duplicate_defaults(workspace_task_duplicate_row(), '', array())), 'none, no key');
+
+	$row = workspace_task_duplicate_row();
+	$row['channel_id'] = 0;
+	pg_assert_false(array_key_exists('fields', ws_task_duplicate_defaults($row, '', array(), array(), array(), $values)), 'no channel, no fields');
+}
