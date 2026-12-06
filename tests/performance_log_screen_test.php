@@ -61,3 +61,16 @@ function test_performance_log_filter_form_keeps_the_sort()
 		pg_assert_contains('<input type="hidden" name="' . $name . '" value="\' . h($' . $name . ') . \'">', $form, 'the filter form carries ' . $name);
 	}
 }
+
+// Sorting by Area (two values) or Hits (many pages with the same count) left
+// MySQL free to pick any 25 rows among the ties, and the pick could change
+// from one load to the next. Each table orders ties by its own default key,
+// then by page and area.
+function test_performance_log_sort_breaks_ties()
+{
+	$source = performance_log_screen_test_source();
+
+	pg_assert_contains("\$slowest_order = \$slow_sort_columns[\$slow_sort] . ' ' . strtoupper(\$slow_dir) . ', avg_ms DESC, label ASC, area ASC';", $source, 'the slowest pages break ties');
+	pg_assert_contains("\$memory_order = \$mem_sort_columns[\$mem_sort] . ' ' . strtoupper(\$mem_dir) . ', max_kb DESC, label ASC, area ASC';", $source, 'the memory pages break ties');
+	pg_assert_contains("ORDER BY duration_ms DESC, id DESC", $source, 'the slow requests break ties');
+}

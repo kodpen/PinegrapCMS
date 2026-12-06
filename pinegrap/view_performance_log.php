@@ -241,7 +241,10 @@ $slow_total = (int) $summary['slow_total'];
 // for backend, script_name is (every backend script has a single URL anyway).
 // Using a single grouping expression keeps this in one query — COALESCE/IF picks
 // the right label per row.
-$slowest_order = $slow_sort_columns[$slow_sort] . ' ' . strtoupper($slow_dir);
+// Ties (Area has two values, many pages share a hit count) are ordered by
+// the table's default key, then page and area, so LIMIT always keeps the
+// same rows.
+$slowest_order = $slow_sort_columns[$slow_sort] . ' ' . strtoupper($slow_dir) . ', avg_ms DESC, label ASC, area ASC';
 $slowest_query =
     "SELECT
         label,
@@ -267,7 +270,7 @@ $slowest_result = mysqli_query(db::$con, $slowest_query);
 
 // ---- Top memory-hungry pages -----------------------------------------------
 
-$memory_order = $mem_sort_columns[$mem_sort] . ' ' . strtoupper($mem_dir);
+$memory_order = $mem_sort_columns[$mem_sort] . ' ' . strtoupper($mem_dir) . ', max_kb DESC, label ASC, area ASC';
 $memory_query =
     "SELECT
         label,
@@ -296,7 +299,7 @@ $recent_slow_query =
             ip_address, user_agent, user_id, log_timestamp" . ($has_query_log ? ", query_count" : "") . "
     FROM perf_log
     $where
-    ORDER BY duration_ms DESC
+    ORDER BY duration_ms DESC, id DESC
     LIMIT 50";
 
 $recent_slow_result = mysqli_query(db::$con, $recent_slow_query);
