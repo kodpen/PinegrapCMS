@@ -108,3 +108,21 @@ function test_booking_link_screen_is_behind_more_for_booking_staff_only()
 	pg_assert_same('/pg/workspace_meeting_link.php', $entry['url'] ?? '');
 	pg_assert_same('meeting_link', ws_side_screen('/pg/workspace_meeting_link.php'), 'the list marks the screen');
 }
+
+function test_booking_link_screen_bookable_needs_a_service_the_link_offers()
+{
+	$services = _booking_link_screen_test_services();
+
+	pg_assert_same(true, pg_booking_link_screen_bookable(_booking_link_screen_test_member(), $services), 'a service without a deposit: the link works');
+
+	// book_with.php answers 404 when the link offers none of the member's
+	// services, so the screen must not hand out the link as working.
+	pg_assert_same(false, pg_booking_link_screen_bookable(_booking_link_screen_test_member(array('service_ids' => '[2]')), $services), 'only a service with a deposit');
+	pg_assert_same(false, pg_booking_link_screen_bookable(_booking_link_screen_test_member(array('service_ids' => '[5]')), $services), 'only a service that is switched off (not in the bookable list)');
+	pg_assert_same(false, pg_booking_link_screen_bookable(_booking_link_screen_test_member(array('service_ids' => '[]')), $services), 'no services');
+	pg_assert_same(false, pg_booking_link_screen_bookable(_booking_link_screen_test_member(array('enabled' => 0)), $services), 'switched off');
+
+	// The screen and the API route read it the same way.
+	pg_assert_contains('pg_booking_link_screen_bookable($member, $all_services)', (string) file_get_contents(PG_FUNCTIONS_DIR . '/workspace_meeting_link.php'));
+	pg_assert_contains('pg_booking_link_screen_bookable($member, $all_services)', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/api_meeting_link.php'));
+}
