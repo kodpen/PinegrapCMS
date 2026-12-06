@@ -126,3 +126,19 @@ function test_tag_cloud_page_reads_leave_out_hidden_pages()
 	$classic = (string)file_get_contents($root . 'get_page_content.php');
 	pg_assert_true(strpos($classic, "WHERE (item_type = 'page')\" . pg_tcw_hidden_page_sql(pg_page_off_site_folder_ids())") !== false);
 }
+
+// A keyword holding "^^" (written on a page or a product) is shown twice in
+// a row (name and keyword) and in each of the starter's five links: two such
+// runs paired up as one ^^token^^ and the sweep cut the markup between them.
+// Every caret is written as &#94;, as the comments widget does.
+function test_tag_cloud_row_tokens_carets()
+{
+	$out = pg_tcw_escape_tokens(array('__tag_name' => 'C^^2 <b>', '__tag_url' => '/s?query=C%5E%5E2'));
+	pg_assert_same('C&#94;&#94;2 &lt;b&gt;', $out['__tag_name'], 'escaped, carets as entities');
+	pg_assert_same('/s?query=C%5E%5E2', $out['__tag_url']);
+	$html = '<a href="^^__tag_url^^">^^__tag_name^^</a><span>^^__tag_name^^</span>';
+	$filled = pg_sw_sweep_tokens(_pg_sw_fill_tokens($html, $out));
+	pg_assert_same('<a href="/s?query=C%5E%5E2">C&#94;&#94;2 &lt;b&gt;</a><span>C&#94;&#94;2 &lt;b&gt;</span>', $filled, 'the sweep leaves the row whole');
+	$widget = (string)file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_tag_cloud.php');
+	pg_assert_same(3, substr_count($widget, 'pg_tcw_escape_tokens('), 'defined, then used for the rows and the static tokens');
+}

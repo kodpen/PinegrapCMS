@@ -37,6 +37,25 @@ function pg_tcw_hidden_page_sql($folder_ids)
 }
 
 /**
+ * A row's or the widget's tokens escaped for the markup, every caret
+ * written as &#94;: a keyword is text an editor, a manager or an API key
+ * wrote, and two "^^" runs in one row (the name and the keyword, or the
+ * starter's five links) would read as one ^^token^^ that the sweep cuts
+ * out with the markup between them. Pure.
+ *
+ * @param array $values token => raw value
+ * @return array token => escaped value
+ */
+function pg_tcw_escape_tokens($values)
+{
+    $out = array();
+    foreach ((array)pg_sw_escape_token_values($values) as $key => $value) {
+        $out[$key] = str_replace('^', '&#94;', (string)$value);
+    }
+    return $out;
+}
+
+/**
  * The tag cloud's rows, as the classic region draws them: keywords in
  * alphabetical order, each sized from 100% (used least) to 200% (used
  * most), and a weight of 1 to 5 from that size for a design to pick its
@@ -297,13 +316,13 @@ function _render_system_widget_tag_cloud_region($tree_json, $widget_id, $cfg = a
         foreach ($split['loop_children'] as $child) $loop_template .= _render_tree_node($child, 0, 0);
         $loop_template = trim($loop_template);
         foreach ($rows as $i => $row) {
-            $row_html = pg_sw_sweep_tokens(_pg_sw_fill_tokens($loop_template, pg_sw_escape_token_values($row)));
+            $row_html = pg_sw_sweep_tokens(_pg_sw_fill_tokens($loop_template, pg_tcw_escape_tokens($row)));
             $loop_rendered .= pg_sw_uniquify_loop_row_ids($row_html, $widget_id, $i + 1, $again);
         }
     }
 
     $static = trim(_render_tree_node($split['static_tree'], 0, 0));
-    $tokens = pg_sw_escape_token_values(array(
+    $tokens = pg_tcw_escape_tokens(array(
         '__search_page_name' => is_array($page) ? (string)$page['page_name'] : '',
         '__tag_total'        => (string)count($rows),
     ));
