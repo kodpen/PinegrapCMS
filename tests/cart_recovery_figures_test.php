@@ -324,3 +324,16 @@ function test_cart_recovery_touch_read_open_cart_under_six_hours()
 	pg_assert_same(2, $f['reached'], 'nor reached');
 	pg_assert_same(array('reached' => 2, 'returned' => 0, 'recovered' => 0, 'revenue' => 0), $f['channels']['page'], 'nor on the page channel');
 }
+
+// An unfinished counter sale (orders.type = 'local') is the till's cart, never
+// a shopper's left cart: the untouched open carts leave it out, in the figures
+// and in What weakens recovery alike. Before the type column, every order.
+function test_cart_recovery_open_untouched_leaves_out_counter_carts()
+{
+	$sql = pg_cart_recovery_open_untouched_sql(true);
+	pg_assert_true(strpos($sql, "(orders.type <> 'local')") !== false, 'a counter cart is not a left cart');
+	pg_assert_true(strpos($sql, "(orders.status = 'incomplete')") !== false, 'only open carts');
+	pg_assert_true(strpos($sql, 'NOT EXISTS') !== false, 'only carts no message touched');
+	pg_assert_true(strpos($sql, 'order_items') !== false, 'only carts holding a line');
+	pg_assert_true(strpos(pg_cart_recovery_open_untouched_sql(false), 'orders.type') === false, 'no type test before the column exists');
+}

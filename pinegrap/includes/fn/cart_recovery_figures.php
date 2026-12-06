@@ -207,10 +207,32 @@ function pg_cart_recovery_figures(array $touches, $from, $to, $untouched)
 }
 
 /**
+ * The conditions an open cart meets to be a left cart no message touched,
+ * over the outer query's `orders`, pure: still incomplete, holding a line not
+ * saved for later, with no touch. An unfinished counter sale (type local) is
+ * the till's cart, never a shopper's, so it is left out once the column is
+ * there.
+ *
+ * @param bool $has_type whether orders.type exists
+ * @return string SQL
+ */
+function pg_cart_recovery_open_untouched_sql($has_type)
+{
+    return "(orders.status = 'incomplete')" . ($has_type ? "
+            AND (orders.type <> 'local')" : '') . "
+            AND NOT EXISTS (
+                SELECT 1 FROM cart_recovery_touch
+                WHERE cart_recovery_touch.order_id = orders.id)
+            AND EXISTS (
+                SELECT 1 FROM order_items
+                WHERE (order_items.order_id = orders.id)" . pg_order_item_active_sql('order_items') . ")";
+}
+
+/**
  * Left carts of [from, to) no message touched: the carts completed in the
  * period with no touch (their channel '' row) and the carts still open that
  * were started in the period, are at least 6 hours old, hold a line and have
- * no touch.
+ * no touch (pg_cart_recovery_open_untouched_sql()).
  *
  * @param int $from
  * @param int $to
@@ -233,15 +255,9 @@ function pg_cart_recovery_untouched($from, $to, $now)
     $open = (int) pg_cart_recovery_first(
         "SELECT COUNT(*) FROM orders
         WHERE
-            (orders.status = 'incomplete')
-            AND (orders.order_date >= ?)
+            (orders.order_date >= ?)
             AND (orders.order_date < ?)
-            AND NOT EXISTS (
-                SELECT 1 FROM cart_recovery_touch
-                WHERE cart_recovery_touch.order_id = orders.id)
-            AND EXISTS (
-                SELECT 1 FROM order_items
-                WHERE (order_items.order_id = orders.id)" . pg_order_item_active_sql('order_items') . ")",
+            AND " . pg_cart_recovery_open_untouched_sql(pg_schema_has('orders', 'type')),
         array((string) (int) $from, (string) $until));
 
     return $completed + $open;
