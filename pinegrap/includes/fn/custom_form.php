@@ -2748,6 +2748,7 @@ function pg_cf_apply_field_bindings(&$tree, $map, $lf = null, $cf_folder_id = 0,
         // while its radios still carry the names they were drawn with.
         pg_cf_rating_draw($tree, $map);
         pg_cf_ranking_mark($tree, $map);
+        pg_cf_picture_draw($tree, $map);
 
         foreach ($tree['children'] as &$child) {
             pg_cf_apply_field_bindings($child, $map, $lf, $cf_folder_id, $staff, $url_values);

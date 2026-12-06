@@ -2426,6 +2426,7 @@
     "The answer goes to this address.": "Yanıt bu adrese gider.",
     "The answer goes to {var:1}.": "Yanıt {var:1} adresine gönderilir.",
     "The answer has to be a number.": "Cevap bir sayı olmalı.",
+    "The answer is the chosen option's text, which is also the picture's alternative text. Pick each picture in the Options panel.": "Yanıt, seçilen seçeneğin metnidir; bu metin görselin alternatif metni de olur. Her görseli Seçenekler panelinden seçin.",
     "The answer is the number chosen; e-mails and record pages show it as 4 / 5. A second click on the chosen one clears a field that is not required.": "Yanıt seçilen sayıdır; e-postalar ve kayıt sayfaları onu 4 / 5 olarak gösterir. Zorunlu olmayan bir alanda seçili olana ikinci kez tıklamak seçimi kaldırır.",
     "The answer is the number chosen; e-mails and record pages show it as 7 / 10.": "Yanıt seçilen sayıdır; e-postalar ve kayıt sayfaları bunu 7 / 10 olarak gösterir.",
     "The answer is waiting to be sent by SMS.": "Yanıt SMS ile gönderilmeyi bekliyor.",
