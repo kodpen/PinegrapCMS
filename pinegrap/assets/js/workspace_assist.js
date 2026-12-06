@@ -301,6 +301,9 @@
                         });
                     }
                 });
+            } else if (what === 'rule-add') {
+                // "Add to memory": the rule offered goes into the box's working notes.
+                send([button], view, h, 'ws_assist_rule_add', { job_id: card.job_id });
             } else if (what === 'stop') {
                 h.ask(h.t('assist_stop_ask'), h.t('assist_stop'), true).then(function (yes) {
                     if (yes) {

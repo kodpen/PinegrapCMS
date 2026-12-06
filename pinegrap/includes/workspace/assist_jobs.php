@@ -417,6 +417,7 @@ function ws_assist_tools($types, $changes = null)
             'choices'  => array('type' => 'array', 'items' => array('type' => 'string'), 'description' => 'Up to ' . WS_ASSIST_CHOICES_MAX . ' short answers to choose from.'),
         ), array('type', 'id', 'question')),
         ws_assist_outside_tool(),
+        ws_assist_notes_tool(),
     );
 
     return array_values(array_filter($tools));
@@ -1407,7 +1408,7 @@ function ws_assist_start($row, $asker)
 
     $config = json_decode((string) $job['config'], true);
     $config = is_array($config) ? $config : array();
-    $memory = ws_assist_memory_text(ws_assist_memory_entries($asker, (array) ($config['memory'] ?? array())), (int) ($config['memory_max'] ?? WS_ASSIST_MEMORY_MAX));
+    $memory = ws_assist_memory_text(ws_assist_notes_with(ws_assist_memory_entries($asker, (array) ($config['memory'] ?? array())), $job, $asker), (int) ($config['memory_max'] ?? WS_ASSIST_MEMORY_MAX));
     $instruction = (string) ($config['instruction'] ?? '');
 
     $proposed = (int) db_value("SELECT COUNT(*) FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "'");
@@ -1585,6 +1586,8 @@ function ws_assist_tool_run($row, &$state, $name, $args)
             return array('ok' => true, 'note' => 'Asked; a person answers it later. Propose nothing for this record; go on with the others, then call answer.');
 
         case 'read_outside_source': return ws_assist_outside_run($job, $state, $args);
+
+        case 'note_for_next_time': return ws_assist_notes_run($job, $args);
     }
 
     return array('error' => 'There is no tool named ' . $name . ' in this job.');
@@ -1964,6 +1967,9 @@ function ws_assist_job_settle($job_id)
     if (($outcome === 'nothing') && !empty(ws_assist_job_settings($job)['quiet_nothing'])) {
         ws_assist_card_remove($job);
     }
+
+    // A dismissal may teach a rule for the working notes (assist_notes.php).
+    ws_assist_notes_ask_later($job);
 
     $settled = ws_assist_step_settle(ws_assist_job($job['id']));
 

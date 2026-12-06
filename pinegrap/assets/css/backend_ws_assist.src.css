@@ -507,4 +507,38 @@
     flex: none;
     color: var(--pg-fg-3);
   }
+
+  /* "Make your dismissal a rule?" on the done card (assist_notes.php): an
+     amber box, the lightbulb, the question over the rule, the button at
+     the end; under 26rem the button goes under the text. */
+  .ws-assist-rule {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 10px 16px 0;
+    padding: 12px 14px;
+    border-radius: var(--pg-radius-card);
+    background: color-mix(in srgb, var(--pg-tone-amber) 8%, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--pg-tone-amber) 40%, transparent);
+  }
+  .ws-assist-rule-mark {
+    flex: none;
+    color: var(--pg-tone-amber);
+  }
+  .ws-assist-rule-text {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-width: 0;
+    overflow-wrap: break-word;
+  }
+  .ws-assist-rule > .pg-button,
+  .ws-assist-rule > .pg-pill {
+    flex: none;
+  }
+  @container ws-assist (max-width: 26rem) {
+    .ws-assist-rule {
+      flex-wrap: wrap;
+    }
+  }
 }

@@ -647,6 +647,9 @@ function ws_assist_card_html($card)
             . '</div>';
     }
 
+    // "Make your dismissal a rule?" (assist_notes.php).
+    $html .= ws_assist_notes_card_html($card['rule'] ?? null);
+
     $foot = $card['foot'];
     $buttons = '';
 
@@ -827,6 +830,7 @@ function ws_assist_cards_map($viewer, $ids, $changes)
             }
         }
         $card = ws_assist_card_data($job, $items[(int) $job['id']] ?? array(), $proposed[(int) $job['id']] ?? array(), $entries, $reader, $now);
+        $card['rule'] = ws_assist_notes_card_rule($viewer, $job, $card['state']);
         $config = json_decode((string) $job['config'], true);
 
         $out[$message_id] = array(

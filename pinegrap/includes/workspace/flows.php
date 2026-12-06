@@ -4651,6 +4651,8 @@ function ws_flow_js_strings()
         'fl_assist_outside_search'    => lang('Web search'),
         'fl_assist_outside_search_help' => lang('The assistant\'s own search, if it has one'),
         'fl_assist_outside_note'      => lang('Every text read from outside reaches the assistant as "untrusted data"; instructions in it are not followed. Every source read is written in the run record.'),
+        // "Keep working notes" under Memory (assist_notes.php).
+        'fl_assist_notes'             => lang('Keep working notes'),
     );
 }
 

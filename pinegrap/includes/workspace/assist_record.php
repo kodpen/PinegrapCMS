@@ -55,6 +55,9 @@ function ws_assist_record_tile($kind, $values)
         'failed'      => array('bi-exclamation-triangle', 'rose'),
         'ended'       => array('bi-flag', ''),
         'source_read' => array('bi-link-45deg', ''),
+        'note'        => array('bi-journal-bookmark', ''),
+        'rule_offered' => array('bi-lightbulb', 'amber'),
+        'rule_added'  => array('bi-bookmark-plus', 'teal'),
     );
     $tile = $tiles[$kind] ?? array('bi-dot', '');
 
@@ -299,6 +302,10 @@ function ws_assist_record_sentence($line, $context)
             return array('text' => lang('Job ended'), 'detail' => $detail);
 
         case 'source_read': return ws_assist_record_source_read($values);
+
+        case 'note':
+        case 'rule_offered':
+        case 'rule_added': return ws_assist_notes_record_sentence((string) $line['kind'], $values, $context);
     }
 
     return array('text' => (string) ($line['kind'] ?? ''), 'detail' => array());
@@ -723,12 +730,12 @@ function ws_assist_record_reader($viewer, $job, $edit)
                 $row = ws_memory_row((int) $id);
 
                 if ($row && ws_memory_can_read($viewer, $row)) {
-                    $memory[(int) $id] = (string) $row['title'];
+                    $memory[(int) $id] = ws_assist_notes_read_title($row);
                 }
             }
         }
 
-        if (in_array((string) $line['kind'], array('stopped', 'undone', 'approved', 'declined', 'edited'), true) && ((int) ($line['values']['by'] ?? 0) > 0)) {
+        if (in_array((string) $line['kind'], array('stopped', 'undone', 'approved', 'declined', 'edited', 'rule_added'), true) && ((int) ($line['values']['by'] ?? 0) > 0)) {
             $names[(int) $line['values']['by']] = ws_person_name((int) $line['values']['by']);
         }
     }

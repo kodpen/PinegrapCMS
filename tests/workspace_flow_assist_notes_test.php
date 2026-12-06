@@ -1,0 +1,158 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for the working notes of the "Complete with an assistant" flow box
+ * (includes/workspace/assist_notes.php): a note as kept, the notes' cap (20,
+ * the oldest dropped, the entry's text limit), the entry's tag, the setting,
+ * the tool, the rule offered on the done card and that only a decider adds
+ * it, and the record's lines.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+
+function test_workspace_flow_assist_notes_line()
+{
+	pg_assert_same('Use the 2026 tariff.', ws_assist_notes_line("  Use the\n 2026   tariff. "));
+	pg_assert_same('', ws_assist_notes_line(" \n "));
+	pg_assert_same(WS_ASSIST_NOTE_MAX, mb_strlen(ws_assist_notes_line(str_repeat('ğ', 900))), 'cut to 500 characters');
+}
+
+function test_workspace_flow_assist_notes_lines_read()
+{
+	pg_assert_same(array('one', 'two'), ws_assist_notes_lines("- one\n\n- two\n"));
+	pg_assert_same(array('typed by a person'), ws_assist_notes_lines("typed by a person"), 'a line without a dash is a note too');
+	pg_assert_same(array(), ws_assist_notes_lines(''));
+}
+
+function test_workspace_flow_assist_notes_cap()
+{
+	$text = '';
+
+	for ($i = 1; $i <= 25; $i++) {
+		$text = ws_assist_notes_add($text, 'note ' . $i);
+	}
+
+	$lines = ws_assist_notes_lines($text);
+	pg_assert_same(WS_ASSIST_NOTES_MAX, count($lines), '20 notes at most');
+	pg_assert_same('note 6', $lines[0], 'the oldest are dropped');
+	pg_assert_same('note 25', $lines[19], 'the newest is last');
+
+	// The same note again moves to the end, once.
+	$again = ws_assist_notes_lines(ws_assist_notes_add("- a\n- b\n- c", ' a '));
+	pg_assert_same(array('b', 'c', 'a'), $again);
+
+	// The entry's text limit drops the oldest too.
+	$long = '';
+
+	for ($i = 0; $i < 20; $i++) {
+		$long = ws_assist_notes_add($long, $i . str_repeat('x', 490), 4000);
+	}
+
+	pg_assert_true(mb_strlen($long) <= 4000, 'the text fits the entry');
+	$kept = ws_assist_notes_lines($long);
+	pg_assert_same(19, (int) substr($kept[count($kept) - 1], 0, 2), 'the newest stays');
+
+	pg_assert_same("- a", ws_assist_notes_add('', 'a'));
+	pg_assert_same("- a", ws_assist_notes_add('- a', ''), 'an empty note adds nothing');
+}
+
+function test_workspace_flow_assist_notes_key_and_title()
+{
+	$key = ws_assist_notes_key(12, 'assist_3');
+	pg_assert_same($key, ws_assist_notes_key('12', 'assist_3'));
+	pg_assert_true($key !== ws_assist_notes_key(12, 'assist_4'), 'one entry a box');
+	pg_assert_true(mb_strlen($key) <= WS_MEMORY_TAG_MAX, 'a tag a memory entry may hold');
+	pg_assert_same(array(), (array) ws_memory_entry_fault(array('title' => 'x', 'text' => 'y', 'tags' => array(WS_ASSIST_NOTES_TAG, $key)), time()));
+
+	pg_assert_same('Working notes · Blog upkeep', ws_assist_notes_title('Blog upkeep'));
+	pg_assert_same('Working notes', ws_assist_notes_title(''));
+	pg_assert_true(mb_strlen(ws_assist_notes_title(str_repeat('b', 300))) <= WS_MEMORY_TITLE_MAX);
+	pg_assert_true(ws_assist_notes_is(array('tags' => 'working-notes,' . $key)));
+	pg_assert_true(!ws_assist_notes_is(array('tags' => 'blog')));
+}
+
+function test_workspace_flow_assist_notes_setting()
+{
+	pg_assert_true(ws_step_assist_normalize(array())['notes'], 'on by default');
+	pg_assert_true(!ws_step_assist_normalize(array('notes' => false))['notes']);
+	pg_assert_true(ws_step_assist_normalize(array('notes' => '1'))['notes']);
+}
+
+function test_workspace_flow_assist_notes_tool()
+{
+	$names = array_map(function ($tool) {
+		return $tool['function']['name'];
+	}, ws_assist_tools(array('blog'), array()));
+
+	pg_assert_same('note_for_next_time', $names[count($names) - 1], 'the last tool of a job');
+	$tool = ws_assist_notes_tool();
+	pg_assert_same(array('note'), $tool['function']['parameters']['required']);
+}
+
+function test_workspace_flow_assist_notes_rule_offer()
+{
+	$line = function ($kind, $values) {
+		return array('t' => 1, 'kind' => $kind, 'values' => $values, 'tokens' => 0, 'item' => 0);
+	};
+
+	pg_assert_same(null, ws_assist_notes_rule_offer(array($line('ended', array()))));
+	pg_assert_same(array('rule' => 'Leave the meta of company pages.', 'added' => false, 'by' => 0),
+		ws_assist_notes_rule_offer(array($line('ended', array()), $line('rule_offered', array('rule' => 'Leave the meta of company pages.')))));
+	pg_assert_same(array('rule' => 'Leave the meta of company pages.', 'added' => true, 'by' => 4),
+		ws_assist_notes_rule_offer(array($line('rule_offered', array('rule' => 'Leave the meta of company pages.')), $line('rule_added', array('by' => 4)))));
+
+	pg_assert_same('Leave the meta of company pages.', ws_assist_notes_rule_text("\"Leave the meta of company pages.\"\nBecause they are legal texts."));
+	pg_assert_same('', ws_assist_notes_rule_text('NONE'));
+	pg_assert_same('', ws_assist_notes_rule_text('  '));
+}
+
+function test_workspace_flow_assist_notes_rule_only_by_a_decider()
+{
+	$owner = array('kind' => 'owner', 'ids' => array(), 'need' => 'one');
+	$chosen = array('kind' => 'chosen', 'ids' => array(7), 'need' => 'one');
+
+	// The flow's owner decides; another person does not, nor one who does not write in the channel.
+	pg_assert_true(ws_assist_notes_rule_may($owner, 3, 3, true, true, false));
+	pg_assert_true(!ws_assist_notes_rule_may($owner, 5, 3, true, true, false));
+	pg_assert_true(!ws_assist_notes_rule_may($owner, 3, 3, false, true, false));
+	pg_assert_true(ws_assist_notes_rule_may($chosen, 7, 3, true, false, false));
+	pg_assert_true(!ws_assist_notes_rule_may($chosen, 3, 3, true, true, false), 'the owner is no chosen decider');
+	pg_assert_true(!ws_assist_notes_rule_may($owner, 0, 0, true, true, true));
+}
+
+function test_workspace_flow_assist_notes_card_html()
+{
+	pg_assert_same('', ws_assist_notes_card_html(null));
+
+	$html = ws_assist_notes_card_html(array('rule' => 'Leave <b>it</b>.', 'added' => false, 'may' => true));
+	pg_assert_contains('data-ws-assist="rule-add"', $html);
+	pg_assert_contains('Leave &lt;b&gt;it&lt;/b&gt;.', $html);
+
+	$read = ws_assist_notes_card_html(array('rule' => 'Leave it.', 'added' => false, 'may' => false));
+	pg_assert_true(strpos($read, 'data-ws-assist="rule-add"') === false, 'no button for who does not decide');
+
+	$added = ws_assist_notes_card_html(array('rule' => 'Leave it.', 'added' => true, 'may' => true));
+	pg_assert_true(strpos($added, 'data-ws-assist="rule-add"') === false, 'added once');
+}
+
+function test_workspace_flow_assist_notes_record_lines()
+{
+	$context = array('names' => array(4 => 'Erdal'));
+
+	pg_assert_same('Working note written', ws_assist_notes_record_sentence('note', array('note' => 'Use the 2026 tariff.'), $context)['text']);
+	pg_assert_same(array('"Use the 2026 tariff."'), ws_assist_notes_record_sentence('note', array('note' => 'Use the 2026 tariff.'), $context)['detail']);
+	pg_assert_same('Rule offered', ws_assist_notes_record_sentence('rule_offered', array('rule' => 'Leave it.'), $context)['text']);
+	pg_assert_same(array('Erdal'), ws_assist_notes_record_sentence('rule_added', array('by' => 4), $context)['detail']);
+	pg_assert_same('Working notes (2)', ws_assist_notes_read_title(array('title' => 'Working notes · Blog', 'tags' => WS_ASSIST_NOTES_TAG, 'text' => "- a\n- b")));
+	pg_assert_same('Brand voice', ws_assist_notes_read_title(array('title' => 'Brand voice', 'tags' => 'brand', 'text' => 'x')));
+}
