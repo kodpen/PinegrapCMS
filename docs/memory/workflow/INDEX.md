@@ -303,7 +303,7 @@
 - bug-hunt-areas-page-custom-layout.md: Bug hunt of a page's custom layout (2026-12-05): includes/fn/layouts.php and render_layout(), generated while unmodified, edit and reset; what was fixed and what read clean [decision: decisions-made-product-171.md]
 - bug-hunt-areas-page-experiments.md: The bug hunt of page experiments (2026-12-01, page-experiments of bug-hunt-areas-15): the five faults fixed in #12745, what was read clean, the screens on a sandbox
 - bug-hunt-areas-page-facts.md: Bug hunt of page facts (area 106, 2026-12-05): elements shown by the visit's facts and the page's record; nothing to fix in page_facts.php, one issue (#13420), what was read clean
-- bug-hunt-areas-page-revisions.md: The bug hunt of page revisions (2026-12-05, PR #13798): three History faults fixed, the page id reuse left as issue #13808, what was read clean [decision: decisions-made-product-171.md]
+- bug-hunt-areas-page-revisions.md: The bug hunt of page revisions (2026-12-05, PR #13798): three History faults fixed, the page id reuse left as issue #13808 (fixed on the create side), what was read clean [decision: decisions-made-product-171.md]
 - bug-hunt-areas-page-versions-publish.md: The bug hunt of page drafts, scheduled publishing and revisions (2026-11-24, hunt 35): the three faults fixed, the finding left as an issue, what was read clean
 - bug-hunt-areas-page-vitals.md: Bug hunt of real-user page speed (page_vitals.php, pg_vitals.src.js, Speed section, reports/vitals) on 2026-12-05: two faults fixed, what read clean
 - bug-hunt-areas-pages-list.md: Bug hunt of the Pages list (view_pages.php, includes/fn/page_list.php, edit_pages.php, 2026-12-05, PR #13765): the mobile Style column fault fixed and what was read clean
@@ -350,6 +350,7 @@
 - bug-hunt-areas-prototype-view.md: Bug hunt of the Prototype view's site map (PF2), Status lens (PF3) and Flows tab (PF4) on 2026-12-02 (#12939): five faults fixed, what read clean, what was left
 - bug-hunt-areas-publish-check-server.md: Bug hunt of the designer's Publish check, server side (2026-11-26): three faults fixed in seo_check and the weight measure, what was read clean
 - bug-hunt-areas-publish-new-version.md: The publish-new-version bug hunt (2026-11-29, #12490): a live page's new version and the Publish check's Content group, what it fixed and what read clean
+- bug-hunt-areas-quiet-hours.md: The bug hunt of Workspace quiet hours (2026-12-06): three faults fixed, the banner leak on another wake left as issue #13837, what read clean
 - bug-hunt-areas-record-edit-in-place.md: Bug hunt of record edit in place ("Edit content here", "Edit this record's content", 2026-11-26): what was fixed, what read clean, what was left [decision: here]
 - bug-hunt-areas-record-files-designed.md: Bug hunt of record uploads on designed pages (includes/record_files.php, 2026-12-05, PR #13648): the four faults fixed, what read clean, what was left and why
 - bug-hunt-areas-record-old-address.md: Bug hunt of renamed records' old addresses (form_old_address, the 301 from an old name, 2026-12-04): what was fixed, what read clean, what was left

@@ -393,6 +393,7 @@
 - workspace-calendar-write-job.md: When a person's tasks and plans are written to their Google or Outlook calendar (ws_calsync_tick(), ws_calsync_pick()) and what stops it: left the team, disconnected, a deleted tasks or plans calendar
 - workspace-calendar-write-plans.md: A person's own plans written one way to their Google or Outlook calendar (calendar_sync.php, PC13): the My calendar switch, the second calendar, which plans, the body, off and deleted [decision: here]
 - workspace-calendar-write.md: A person's Workspace tasks written to their own Google or Outlook calendar (calendar_sync.php, #4387, #4420): app-made calendar, derived ids, sealed state per person, the hourly job [decision: decisions-made-workspace-6.md]
+- workspace-calendars-rounder-look.md: The rounder look on the Planning Board, the Work Calendar and My calendar (RL13, boards T6, T7): one bar row at 375 px, the board's "⋯", round Figures and Filter, no floating New plan
 - workspace-card-long-words.md: Task card in a channel and template card in the New channel drawer wrap a long word or link (overflow-wrap anywhere)
 - workspace-cart-quote-tag.md: The cart quote's Workspace tag (cart_quote, #3256): prefixes, the ecommerce right, orders:read, what the chip shows, the search, view_cart_quotes.php?id= and its Workspace button
 - workspace-change-proposal-display.md: How an application's proposal is shown: its name on cards, bells, push, Site Log (every bulk slice) and decisions, the task drawer's "Proposed for" line, the agent GET /workspace/decisions gives
@@ -784,6 +785,7 @@
 - workspace-ref-sources.md: Notes and workflow table rows as ws_refs tag sources (#3135, decision #3138, 11.0.116): VARCHAR source_type, probe, writers with channel 0, per-source access in readers, backfill
 - workspace-roadmap-templates.md: Team roadmap templates (PC12, #9562): Save as team template, the two tables, who changes or deletes one, Team templates under New roadmap, Move the following steps too [decision: here]
 - workspace-root-folder.md: The Workspace folder at the top of the file manager (ws_root_folder_id()): when an existing top-level "Workspace" folder is taken over and when a new one is made beside it
+- workspace-rounder-files-summary-today.md: The channel's Files, Summary and Decisions tabs and Today in the rounder look (RL11, boards T1-T3): .pg-round scopes, corner tokens, a file row's phone "⋯", Today's stacked buttons
 - workspace-rounder-look-drawing-2.md: Drawing in words of the Workspace's rounder look, part 2: board R2 the channel conversation on a wide screen, R3 the upright conversation timeline with its card, R4 the Board tab
 - workspace-rounder-look-drawing.md: Drawing in words of the Workspace's rounder look, part 1: board R0 the shared parts and their measures, R1 the channel conversation on a phone (head, tabs, messages, the e-mail card, the writing box)
 - workspace-rounder-look-lists-drawing.md: Drawing in words of the rounder look on the Workspace's list screens: board L1 the phone bar every list shares, L2 the Data list, L3 a Data table, L4 My notes; what was seen on a sandbox on 2026-12-04 [decision: decisions-made-workspace-56.md]
