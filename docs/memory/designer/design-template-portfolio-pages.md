@@ -1,6 +1,6 @@
 ---
 name: design-template-portfolio-pages
-description: Portfolio template 1.0.5 (portfolio-2): the home on the Studio Hero and a case study, the case study page and the brief's next steps on the block's numbered list, figures that count, motion, what stayed, the theme check, the test
+description: Portfolio template 1.0.5 (portfolio-2): home on the Studio Hero and a case study, the case study page and brief steps on the numbered list, counting figures, motion, theme check, test
 ---
 
 ## What does the home hold since 1.0.5?
