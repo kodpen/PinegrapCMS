@@ -11,7 +11,7 @@ description: Start file of the volunteer cluster: what volunteer shifts are, whi
 - The owner's and the architect's decisions, the words on screen and what was left out: `volunteer-shifts-decisions.md`.
 
 ## Which file holds what?
-- Pure rules (fit, waitlist, cut-off, call pick, show-up rate, token): `volunteer-shift-rules.md`. Tables, erasure, privacy: `volunteer-store.md`. A document's file: `volunteer-document-file.md`; its upload: `volunteer-document-upload.md`.
+- Pure rules (fit, waitlist, cut-off, call pick, show-up rate, token): `volunteer-shift-rules.md`; where the waitlist pass runs: `volunteer-waitlist-pass.md`. Tables, erasure, privacy: `volunteer-store.md`. A document's file: `volunteer-document-file.md`; its upload: `volunteer-document-upload.md`.
 - Panel: programmes, Set-up, applications, profile `volunteer-programmes.md`; the Shifts board `volunteer-board.md`; Hours and check-in `volunteer-hours.md`; Report `volunteer-report.md`.
 - The volunteer's side: `volunteer.php` and My Account `volunteer-signup.md`; the `account.volunteering` list `volunteer-account-list.md`; Pause and Leave by the volunteer `volunteer-self-move.md`; certificate and thank-you `volunteer-certificate.md`.
 - The job's calls, reminders and notices: `volunteer-messages.md`. Events: `volunteer-events.md`. API and MCP: `api/api-volunteers.md`.
