@@ -305,10 +305,13 @@ function pg_firewall_fold_addresses($allowed, $banned, $bans)
  * @param bool   $ready       the country columns exist
  * @param string $mode        off, block or allow
  * @param int    $count       countries listed
- * @param bool   $you_refused the operator's own request would be refused
+ * @param bool   $you_refused the saved restriction refuses the operator's own request
+ * @param string $firewall    off, monitor or block (waf_mode()): the
+ *                            restriction runs only while the firewall is on
+ *                            and refuses only in Block mode
  * @return array line, pill, attention
  */
-function pg_firewall_fold_countries($ready, $mode, $count, $you_refused)
+function pg_firewall_fold_countries($ready, $mode, $count, $you_refused, $firewall = 'block')
 {
     if (!$ready) {
         return array('line' => lang('Arrives with the 2026.4.10 upgrade'), 'pill' => null, 'attention' => false);
@@ -324,11 +327,18 @@ function pg_firewall_fold_countries($ready, $mode, $count, $you_refused)
         $line = lang('Every country is let in');
     }
 
-    if ($you_refused) {
+    $restricted = ($mode === 'block' || $mode === 'allow');
+    $refused = $you_refused && $restricted && ($firewall === 'block');
+
+    if ($restricted && ($firewall === 'off')) {
+        $line .= ' · ' . lang('not applied while the firewall is off');
+    } elseif ($refused) {
         $line .= ' · ' . lang('yours is refused');
+    } elseif ($you_refused && $restricted) {
+        $line .= ' · ' . lang('yours would be refused in Block mode');
     }
 
-    return array('line' => $line, 'pill' => pg_firewall_fold_switch_pill($mode === 'block' || $mode === 'allow'), 'attention' => (bool) $you_refused);
+    return array('line' => $line, 'pill' => pg_firewall_fold_switch_pill($restricted), 'attention' => $refused);
 }
 
 /**

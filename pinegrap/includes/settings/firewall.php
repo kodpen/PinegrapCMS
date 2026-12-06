@@ -54,6 +54,11 @@ if (!empty($waf_schema_ready) && function_exists('waf_unlisted_proxy_offer')) {
 }
 
 
+// How the firewall runs as saved: off, monitor or block (waf_mode()). The
+// country restriction, the limits, the bot policy and the address lists act
+// only while it is on.
+$waf_fold_firewall = (empty($waf_schema_ready) || $waf_enabled_checked === '') ? 'off' : (($waf_mode_block_checked !== '') ? 'block' : 'monitor');
+
 // Each part's card and its line of state, by row key; drawn as rows in
 // pg_firewall_fold_order() once every card is built.
 $firewall_parts = array();
@@ -395,6 +400,7 @@ $pg_settings_modals[] = '
 
 // ── Countries ──
 $waf_country_here_warn = false;
+$waf_country_here_refused_saved = false;
 
 if (!empty($waf_country_ready)) {
 
@@ -446,13 +452,16 @@ if (!empty($waf_country_ready)) {
 
         if (!$waf_country_here_refused) {
             $waf_country_here_text = lang(array('string' => 'You are in {var:1}, which these settings let in.', 'vars' => array($waf_country_here_label)));
+        } elseif ($waf_fold_firewall !== 'block') {
+            $waf_country_here_text = lang(array('string' => 'You are in {var:1}, which these settings refuse once the firewall is on in Block mode; for now the site still opens for you.', 'vars' => array($waf_country_here_label)));
         } elseif ($waf_country_here_allowed) {
             $waf_country_here_text = lang(array('string' => 'You are in {var:1}, which these settings refuse; your address is on the Allowed IP Addresses, so the site still opens for you.', 'vars' => array($waf_country_here_label)));
         } else {
             $waf_country_here_text = lang(array('string' => 'You are in {var:1}, which these settings refuse: the site\'s pages do not open for you.', 'vars' => array($waf_country_here_label)));
         }
 
-        $waf_country_here_warn = $waf_country_here_refused && !$waf_country_here_allowed;
+        $waf_country_here_refused_saved = $waf_country_here_refused && !$waf_country_here_allowed;
+        $waf_country_here_warn = $waf_country_here_refused_saved && ($waf_fold_firewall === 'block');
 
         $output_waf_country_check = '
                     <div class="col-12">
@@ -507,7 +516,7 @@ $firewall_parts['countries'] = array('html' => '
                 </div>
             </div>
         </div>
-    </div>') + pg_firewall_fold_countries(!empty($waf_country_ready), !empty($waf_country_ready) ? $waf_country_mode : 'off', !empty($waf_country_ready) ? count($waf_country_list) : 0, $waf_country_here_warn);
+    </div>') + pg_firewall_fold_countries(!empty($waf_country_ready), !empty($waf_country_ready) ? $waf_country_mode : 'off', !empty($waf_country_ready) ? count($waf_country_list) : 0, $waf_country_here_refused_saved, $waf_fold_firewall);
 
 // ── Trusted proxies ──
 // Its own row rather than under the firewall switch: the visitor address it

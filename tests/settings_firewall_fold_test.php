@@ -281,3 +281,20 @@ function test_settings_firewall_fold_registry_and_anchors()
 	pg_assert_same(array('All Requests'), $labels['pgset-limits'], 'the Limits row\'s label');
 	pg_assert_contains('aria-expanded="true" aria-controls="pg-fold-limits-body"', $html, 'the row that asks for attention arrives open');
 }
+
+// The country restriction runs only while the firewall is on, and refuses
+// only in Block mode (waf-country-restriction.md): the operator's own country
+// opens the row only when it is really refused.
+function test_settings_firewall_fold_countries_follow_the_firewall()
+{
+	$off = pg_firewall_fold_countries(true, 'allow', 4, true, 'off');
+	pg_assert_same(lang(array('string' => 'Lets in only {var:1} countries', 'vars' => 4)) . ' · ' . lang('not applied while the firewall is off'), $off['line'], 'firewall off: nothing is refused');
+	pg_assert_true(!$off['attention'], 'firewall off: the operator is not refused');
+
+	$monitor = pg_firewall_fold_countries(true, 'allow', 4, true, 'monitor');
+	pg_assert_same(lang(array('string' => 'Lets in only {var:1} countries', 'vars' => 4)) . ' · ' . lang('yours would be refused in Block mode'), $monitor['line'], 'Monitor: only recorded');
+	pg_assert_true(!$monitor['attention'], 'Monitor: the operator is not refused');
+
+	pg_assert_true(pg_firewall_fold_countries(true, 'allow', 4, true, 'block')['attention'], 'Block: the operator is refused');
+	pg_assert_same(lang('Every country is let in'), pg_firewall_fold_countries(true, 'off', 0, false, 'off')['line'], 'no restriction, nothing to add');
+}

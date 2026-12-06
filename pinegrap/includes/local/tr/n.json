@@ -4234,6 +4234,7 @@
     "not active": "etkin değil",
     "not added in": "toplama katılmadı",
     "not allowed here": "burada izin verilmiyor",
+    "not applied while the firewall is off": "güvenlik duvarı kapalıyken uygulanmaz",
     "not approved": "onaylı değil",
     "not bound": "bağlı değil",
     "not changed since the last look": "son bakıştan beri değişmemiş",
