@@ -12628,7 +12628,8 @@
             sources: assist.sources || [],
             filters: assist.filters || [],
             days: assist.look_days || 30,
-            languages: assist.languages || [],
+            // The chips of "Translation missing" (ws_assist_list_offer()).
+            languages: ((assist.filters || []).filter(function (item) { return item.kind === 'translation_missing'; })[0] || {}).languages || [],
             permissions: assist.permissions || null
         };
     }

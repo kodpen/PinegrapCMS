@@ -495,7 +495,7 @@ function ws_step_assist_memory_offered($viewer, $limit = 200)
  *
  * @param array $viewer
  * @return array|false assistants, memory, records_max, sources, filters,
- *                     look_days, languages, permissions
+ *                     look_days, permissions
  */
 function ws_step_assist_form($viewer)
 {
@@ -523,8 +523,6 @@ function ws_step_assist_form($viewer)
         'sources'     => $list['sources'],
         'filters'     => $list['filters'],
         'look_days'   => WS_ASSIST_LOOK_DAYS_DEFAULT,
-        // The chips of "Translation missing".
-        'languages'   => ws_assist_tr_languages_offered(),
         // The Permissions tab: areas, levels, presets, the site's list.
         'permissions' => ws_assist_areas_offer($viewer),
     );

@@ -522,6 +522,33 @@ function ws_assist_tr_present($record, $source, $languages)
 }
 
 /**
+ * read_record's answer with the record's texts added, for a page or a
+ * record of a job whose translations area is not off.
+ *
+ * @param array  $present ws_ai_record_present()
+ * @param array  $job
+ * @param string $type    page | form
+ * @param int    $id
+ * @return array
+ */
+function ws_assist_tr_read($present, $job, $type, $id)
+{
+    $kind = ws_assist_tr_kind_of($type);
+
+    if (!empty($present['error']) || ($kind === '') || !isset(ws_change_types()[$kind]) || (ws_assist_gate($job, $kind, 'read', $id) === 'off')) {
+        return $present;
+    }
+
+    $texts = ws_assist_tr_present((array) ws_change_record($kind, $id), pg_tr_source_language(), ws_assist_tr_codes_open(ws_assist_tr_languages(), ws_assist_job_settings($job)['scope']));
+
+    if ($texts !== null) {
+        $present['translations'] = $texts;
+    }
+
+    return $present;
+}
+
+/**
  * The codes a job may write: the target languages its narrowing keeps.
  * Pure.
  *

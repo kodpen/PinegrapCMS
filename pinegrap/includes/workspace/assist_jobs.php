@@ -1542,17 +1542,8 @@ function ws_assist_tool_run($row, &$state, $name, $args)
                 return $refused('read');
             }
 
-            $present = ws_ai_record_present(ws_ai_viewer((int) $job['actor_id']), $type, $id);
-            $kind = function_exists('ws_assist_tr_kind_of') ? ws_assist_tr_kind_of($type) : '';
-
             // A page's or a record's texts, where translations are not off.
-            if (empty($present['error']) && ($kind !== '') && isset(ws_change_types()[$kind]) && (ws_assist_gate($job, $kind, 'read', $id) !== 'off')) {
-                $texts = ws_assist_tr_present((array) ws_change_record($kind, $id), pg_tr_source_language(), ws_assist_tr_codes_open(ws_assist_tr_languages(), ws_assist_job_settings($job)['scope']));
-
-                if ($texts !== null) {
-                    $present['translations'] = $texts;
-                }
-            }
+            $present = ws_assist_tr_read(ws_ai_record_present(ws_ai_viewer((int) $job['actor_id']), $type, $id), $job, $type, $id);
 
             if (empty($present['error'])) {
                 ws_ai_seen_add($state, '<#' . $type . ':' . $id . '>');

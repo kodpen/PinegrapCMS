@@ -4,7 +4,7 @@ description: Translations area of the assistant box: kinds translation and recor
 ---
 
 ## Where is it?
-- `includes/workspace/assist_translation.php` (prefix `ws_assist_tr_`, plus `ws_assist_item_type()` and the writers `ws_change_write_translation()` / `ws_change_write_record_translation()`), loaded after `assist_diff.php`; tests `tests/workspace_flow_assist_translation_test.php`. Pictures `sources`, `scope`, `diff-translation`.
+- `includes/workspace/assist_translation.php` (prefix `ws_assist_tr_`, plus `ws_assist_item_type()` and the writers `ws_change_write_translation()` / `ws_change_write_record_translation()`), loaded by `assist_areas.php`; tests `tests/workspace_flow_assist_translation_test.php`. Pictures `sources`, `scope`, `diff-translation`.
 
 ## Why two change kinds?
 - A change row names one record (`record_type` + `record_id`), so a page's texts (`translation`, tag `page`) and a collection record's (`record_translation`, tag `form`, table `forms`) are two kinds sharing reader, check and writer; area `translations`, action `update` only.

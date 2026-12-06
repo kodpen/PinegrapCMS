@@ -141,7 +141,6 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_jobs.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_list.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_card.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_diff.php');
-require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_translation.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_answers.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_deciders.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_record.php');

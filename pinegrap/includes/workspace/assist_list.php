@@ -318,7 +318,7 @@ function ws_assist_sources($actor)
  * labels.
  *
  * @param array $sources ws_assist_sources()
- * @return array sources (key, label, kind, filters), filters (kind, label, days)
+ * @return array sources (key, label, kind, filters), filters (kind, label, days, languages)
  */
 function ws_assist_list_offer($sources)
 {
@@ -338,7 +338,8 @@ function ws_assist_list_offer($sources)
     }
 
     foreach ($filters as $kind => $filter) {
-        $out['filters'][] = array('kind' => $kind, 'label' => (string) $filter['label'], 'days' => (bool) $filter['days'], 'languages' => !empty($filter['languages']));
+        // "Translation missing" carries the languages its chips offer.
+        $out['filters'][] = array('kind' => $kind, 'label' => (string) $filter['label'], 'days' => (bool) $filter['days'], 'languages' => !empty($filter['languages']) ? ws_assist_tr_languages_offered() : array());
     }
 
     return $out;

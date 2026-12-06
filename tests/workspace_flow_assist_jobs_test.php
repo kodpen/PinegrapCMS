@@ -120,7 +120,7 @@ function test_workspace_flow_assist_jobs_gate_refusal()
 {
 	$run = workspace_flow_assist_jobs_test_source('ws_assist_tool_run');
 
-	pg_assert_same(5, substr_count($run, 'ws_assist_gate($job'), 'read, search, propose and ask each pass the gate, and a read the translations area');
+	pg_assert_same(4, substr_count($run, 'ws_assist_gate($job'), 'read, search, propose and ask each pass the gate');
 	pg_assert_contains("ws_assist_log((int) \$job['id'], 'refused'", $run);
 	pg_assert_contains('Outside the job\\\'s permission', $run);
 
