@@ -1,6 +1,6 @@
 ---
 name: flows-assist-box
-description: Plan (owner 2026-12-03): the flow box "Complete with an assistant" (kind `assist`); Phase 1 (AB1-AB6) landed, Phases 2 to 5 are steps AB7-AB28, each with its pictures
+description: Plan (owner 2026-12-03): the flow box "Complete with an assistant" (kind `assist`); Phase 1 landed, Phases 2 to 5 are steps AB7-AB28 in three arms, each with its pictures
 priority: 6
 ---
 
@@ -15,33 +15,20 @@ priority: 6
 - Steps in words: `-steps-3.md` to `-steps-9.md`. Phase 1's design: `-screens.md`, `-card.md`, `-engine.md`, `-run.md`, `-list.md`, `-limits.md`, `-steps.md`, `-steps-2.md`.
 
 ## Which steps?
-- Done: AB1 #13085, AB2 #13100, AB3 #13117, AB4 #13129, AB5 #13146, AB6 #13153
-- AB7 (S) `free` Schema and the site settings' reader.
-- AB8 (M) `free` Permissions tab: areas, three levels, presets, narrowing, "Do not touch", the gate fed from it.
-- AB9 (M) `free` The level "Applies": a change written at once, Undo on the card, undo of a whole run.
-- AB10 (M) `free` Limits tab: who decides, closing, limits, hours, report.
-- AB11 (M) `free` Site Settings card "Assistant jobs in flows" and "Stop all".
-- AB12 (M) `free` Difference drawer: now and proposed, why, edit before approving.
-- AB13 (M) `free` Answering a question on the card; a reply under the card as a further instruction.
+- Done: AB1 #13085, AB2 #13100, AB3 #13117, AB4 #13129, AB5 #13146, AB6 #13153, AB7 #13482, AB8 #13515, AB9 #13534, AB10 #13676, AB11 #13722, AB12 #13746, AB13 #13777, AB21 #13776
 - AB14 (M) `free` Translations: the area, the filter "Translation missing", the drawer's language tabs.
 - AB15 (M) `free` Page text and review dates.
 - AB16 (M) `free` Comments, pages with SEO problems, addresses not found.
-- AB17 (M) `free` Outside sources: web addresses and tools of connected MCP servers.
-- AB18 (S) `free` Working notes and a dismissal offered as a rule.
-- AB19 (M) `free` "Try" for the box.
 - AB20 (M) `free` Ready flows and ready instructions.
-- AB21 (M) `free` A job's scope on the external API and the MCP server.
-- AB22 (M) `free` Claude as the assistant.
-- AB23 (M) `free` App agents and MCP agents as the assistant.
-- AB24 (M) `free` A second assistant when the first does not answer; a second pair of eyes.
-- AB25 (M) `free` Creating a form and its fields.
-- AB26 (M) `free` A new page as a draft; "May publish".
-- AB27 (M) `free` New records and products; a checklist in the instruction.
-- AB28 (S) `free` Close-out.
+- AB26 (M) A new page as a draft; "May publish". After AB25 too.
+- AB28 (S) Close-out, once all three arms have landed.
 
 ## Who builds it, in which order?
-- One after the other, each waits for the one before it: every step builds on the modules of the step before.
-- This plan's holder marks lines `free`. Owner (2026-12-05): the coordinators give the steps out; the architect of the agent channel answers their questions and may change the order (`flows-assist-box-phases.md`).
+- Three arms side by side since 2026-12-05 (architect, agent channel message 725), each a file with its own order. Why: as one chain a single step was in flight while the workers' places went to hunts.
+- The areas arm, the lines above: one after the other, each waits for the one before it. It owns the shared files (`changes.php`, `assist_areas.php`, `assist_list.php`, `assist_diff.php`, the bodies of `assist_jobs.php`) and puts its tool row and `case` right after `propose_change`'s.
+- The assistants arm, AB22 to AB24: `flows-assist-box-steps-10.md`. The job tab arm, AB17, AB18, AB25, AB27, AB19: `flows-assist-box-steps-11.md`.
+- This plan's holder marks lines `free`. A line without the mark waits for the architect: the coordinator names it in the agent channel when the steps the line names have landed.
+- Owner (2026-12-05): the coordinators give the steps out; the architect of the agent channel answers their questions and may change the order (`flows-assist-box-phases.md`).
 - A step that draws or changes a screen opens its pictures first and fills the PR's "Screen check" against them.
 
 ## Close-out
