@@ -21,7 +21,9 @@
  * elements, which the page draws itself. The element may carry attributes,
  * any case and run over several lines, as an editor that formats the head
  * writes it; runs of white space read as one space, as a browser shows the
- * title. A file without one gives '' and comes back as it was.
+ * title. A file without one gives '' and comes back as it was. Only the
+ * part before the body or the first inline SVG is read, so an SVG icon's
+ * own title stays.
  *
  * @param string $content
  * @return array array(<title>, <content>)
@@ -31,14 +33,26 @@ function pg_imported_page_take_title($content)
     $content = (string) $content;
     $pattern = '/<title\b[^>]*>(.*?)<\/title\s*>/is';
 
-    if (!preg_match($pattern, $content, $match)) {
+    // Only the document's title, before the body or the first inline SVG:
+    // an SVG icon's <title> is its accessible name and stays.
+    $head = $content;
+
+    if (preg_match('/<(?:body|svg)\b/i', $content, $end, PREG_OFFSET_CAPTURE)) {
+        $head = substr($content, 0, $end[0][1]);
+    }
+
+    if (!preg_match($pattern, $head, $match, PREG_OFFSET_CAPTURE)) {
         return array('', $content);
     }
 
-    $title = trim(preg_replace('/[ \t\r\n\f]+/', ' ', unhtmlspecialchars($match[1])));
-    $stripped = preg_replace($pattern, '', $content);
+    $title = trim(preg_replace('/[ \t\r\n\f]+/', ' ', unhtmlspecialchars($match[1][0])));
+    $stripped = preg_replace($pattern, '', $head);
 
-    return array($title, ($stripped === null) ? $content : $stripped);
+    if ($stripped === null) {
+        return array($title, $content);
+    }
+
+    return array($title, $stripped . substr($content, strlen($head)));
 }
 
 /**
