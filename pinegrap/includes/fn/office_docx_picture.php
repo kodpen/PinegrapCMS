@@ -314,9 +314,10 @@ function pg_office_docx_picture_extent($width, $height, $widest)
  * @param int[]      $extent width, height in EMU
  * @param string     $name   the picture's description
  * @param bool       $strict
+ * @param bool       $bidi   right to left
  * @return DOMElement not yet placed
  */
-function pg_office_docx_picture_paragraph($near, $align, $rel_id, $id, $extent, $name, $strict)
+function pg_office_docx_picture_paragraph($near, $align, $rel_id, $id, $extent, $name, $strict, $bidi = false)
 {
     $ns = pg_office_docx_picture_namespaces($strict);
     $text = function ($value) {
@@ -326,8 +327,11 @@ function pg_office_docx_picture_paragraph($near, $align, $rel_id, $id, $extent, 
     $alt = ($name !== '') ? ' descr="' . $text($name) . '"' : '';
     $size = 'cx="' . (int) $extent[0] . '" cy="' . (int) $extent[1] . '"';
 
+    // In CT_PPr order: bidi, jc.
+    $properties = ($bidi ? '<w:bidi/>' : '')
+        . (($align !== '') ? '<w:jc w:val="' . $text($align) . '"/>' : '');
     $xml = '<w:p xmlns:w="' . $text($near->namespaceURI) . '" xmlns:wp="' . $ns['wp'] . '" xmlns:a="' . $ns['a'] . '" xmlns:pic="' . $ns['pic'] . '" xmlns:r="' . $ns['r'] . '">'
-        . (($align !== '') ? '<w:pPr><w:jc w:val="' . $text($align) . '"/></w:pPr>' : '')
+        . (($properties !== '') ? '<w:pPr>' . $properties . '</w:pPr>' : '')
         . '<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0">'
         . '<wp:extent ' . $size . '/><wp:effectExtent l="0" t="0" r="0" b="0"/>'
         . '<wp:docPr id="' . (int) $id . '" name="' . $title . '"' . $alt . '/>'
@@ -373,8 +377,13 @@ function pg_office_docx_picture_add($anchor, $after, $picture, &$context, &$link
     $properties = pg_office_docx_child($anchor, 'pPr');
     $align = ($properties !== null) ? pg_office_docx_child($properties, 'jc') : null;
     $align = ($align !== null) ? pg_office_attr($align, 'val') : '';
+
+    // A right-to-left paragraph starts at the right; the picture stands
+    // where it does.
+    $bidi = ($properties !== null) ? pg_office_docx_child($properties, 'bidi') : null;
+    $bidi = ($bidi !== null) && !in_array(strtolower(pg_office_attr($bidi, 'val')), array('0', 'false', 'off'), true);
     $extent = pg_office_docx_picture_extent($picture['width'], $picture['height'], pg_office_docx_table_text_width($anchor));
-    $paragraph = pg_office_docx_picture_paragraph($anchor, $align, $rel_id, $context['id'], $extent, $picture['name'], $context['strict']);
+    $paragraph = pg_office_docx_picture_paragraph($anchor, $align, $rel_id, $context['id'], $extent, $picture['name'], $context['strict'], $bidi);
     $after->parentNode->insertBefore($paragraph, $after->nextSibling);
 
     return $paragraph;

@@ -364,3 +364,25 @@ function test_office_docx_picture_request_lines_not_counted()
 	pg_assert_same('png', pg_office_docx_picture_request(array('data' => $lines))['kind'], 'taken: under 2 MB without its line breaks');
 	pg_assert_same('picture_large', pg_office_docx_picture_request(array('data' => chunk_split(base64_encode($bytes . str_repeat("\x00", 2048)), 76, "\r\n"))), 'over 2 MB still refused');
 }
+
+function test_office_docx_picture_right_to_left()
+{
+	if (!pg_office_ready()) {
+		pg_assert_true(true, 'no zip extension here: the save is not run');
+		return;
+	}
+
+	// A right-to-left paragraph starts at the right: the picture after it
+	// keeps that direction, so it stands where the paragraph does.
+	list($path) = office_docx_picture_test_file(array('<w:p><w:pPr><w:bidi/></w:pPr><w:r><w:t>نص</w:t></w:r></w:p>', '<w:p><w:pPr><w:bidi w:val="0"/><w:jc w:val="center"/></w:pPr></w:p>'));
+	$read = pg_office_read($path, 'rtl.docx', true);
+	$gif = base64_encode(office_docx_picture_test_gif());
+	$saved = pg_office_docx_save($path, array(array('after' => 0, 'picture' => array('data' => $gif)), array('after' => 1, 'picture' => array('data' => $gif))), $read['version'], sys_get_temp_dir());
+	$xml = office_docx_picture_test_part($path, 'word/document.xml');
+
+	pg_assert_true($saved['ok'], 'saved: ' . $saved['error']);
+	pg_assert_contains('xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><w:pPr><w:bidi/></w:pPr><w:r><w:drawing>', $xml, 'right to left as its paragraph');
+	pg_assert_contains('xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><w:pPr><w:jc w:val="center"/></w:pPr><w:r><w:drawing>', $xml, 'a direction turned off is not taken');
+
+	office_docx_picture_test_done($path);
+}
