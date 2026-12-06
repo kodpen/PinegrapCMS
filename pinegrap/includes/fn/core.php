@@ -1318,6 +1318,23 @@ function csv_cell($value)
     return str_replace('"', '""', pg_csv_formula_guard($value));
 }
 
+// One comma-separated export line for an importer that reads it back with
+// fgetcsv() and its backslash escape: the cells at $text_indexes take the
+// formula guard, then pg_sheet_import_csv_line() quotes every cell so that a
+// cell ending in a backslash keeps it without running into the next row.
+function pg_csv_export_line($cells, $text_indexes)
+{
+    $cells = array_values($cells);
+
+    foreach ($text_indexes as $index) {
+        if (array_key_exists($index, $cells)) {
+            $cells[$index] = pg_csv_formula_guard($cells[$index]);
+        }
+    }
+
+    return pg_sheet_import_csv_line($cells, ',');
+}
+
 // The headers of a panel CSV download: UTF-8 named in the content type and
 // the file offered as an attachment called $filename.
 function pg_csv_download_headers($filename)
