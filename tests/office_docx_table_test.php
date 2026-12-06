@@ -588,3 +588,63 @@ function test_office_docx_table_right_to_left()
 
 	office_docx_table_test_done($path);
 }
+
+// A bookmark or an editing permission over some columns of a table (a
+// protected document's editable column) keeps covering the same columns
+// when a column is put in or deleted before it.
+function test_office_docx_table_column_ranges()
+{
+	if (!pg_office_ready()) {
+		pg_assert_true(true, 'no zip extension here: the save is not run');
+		return;
+	}
+
+	$cell = function ($text) {
+		return '<w:tc><w:tcPr><w:tcW w:w="3000" w:type="dxa"/></w:tcPr><w:p><w:r><w:t>' . $text . '</w:t></w:r></w:p></w:tc>';
+	};
+	$table = '<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w="3000"/><w:gridCol w:w="3000"/><w:gridCol w:w="3000"/></w:tblGrid>'
+		. '<w:tr><w:permStart w:id="1" w:edGrp="everyone" w:colFirst="2" w:colLast="2"/><w:bookmarkStart w:id="2" w:name="b" w:colFirst="1" w:colLast="2"/>'
+		. $cell('a') . $cell('b') . $cell('c') . '</w:tr>'
+		. '<w:tr>' . $cell('d') . $cell('e') . $cell('f') . '<w:permEnd w:id="1"/><w:bookmarkEnd w:id="2"/></w:tr></w:tbl>';
+	$body = array('<w:p/>', $table, '<w:p/>');
+
+	list($path) = office_docx_table_test_file($body);
+	$read = pg_office_read($path, 'tablo.docx', true);
+	$saved = pg_office_docx_save($path, array(array('cell' => 1, 'table' => 'column_after')), $read['version'], sys_get_temp_dir());
+	pg_assert_true($saved['ok'], 'a column put in: ' . $saved['error']);
+	$xml = office_docx_table_test_part($path, 'word/document.xml');
+	pg_assert_contains('w:colFirst="3" w:colLast="3"/>', $xml, 'the editable column moves on with its cells');
+	pg_assert_contains('w:name="b" w:colFirst="2" w:colLast="3"/>', $xml, 'the bookmark\'s columns too');
+	office_docx_table_test_done($path);
+
+	list($path) = office_docx_table_test_file($body);
+	$read = pg_office_read($path, 'tablo.docx', true);
+	$saved = pg_office_docx_save($path, array(array('cell' => 3, 'table' => 'column_after')), $read['version'], sys_get_temp_dir());
+	pg_assert_true($saved['ok'], 'a column put in after the last: ' . $saved['error']);
+	pg_assert_contains('w:edGrp="everyone" w:colFirst="2" w:colLast="2"/>', office_docx_table_test_part($path, 'word/document.xml'), 'a column after the range leaves it');
+	office_docx_table_test_done($path);
+
+	list($path) = office_docx_table_test_file($body);
+	$read = pg_office_read($path, 'tablo.docx', true);
+	$saved = pg_office_docx_save($path, array(array('cell' => 1, 'table' => 'column_delete')), $read['version'], sys_get_temp_dir());
+	pg_assert_true($saved['ok'], 'a column deleted: ' . $saved['error']);
+	$xml = office_docx_table_test_part($path, 'word/document.xml');
+	pg_assert_contains('w:edGrp="everyone" w:colFirst="1" w:colLast="1"/>', $xml, 'the editable column moves back with its cells');
+	pg_assert_contains('w:name="b" w:colFirst="0" w:colLast="1"/>', $xml, 'the bookmark\'s columns too');
+	office_docx_table_test_done($path);
+
+	list($path) = office_docx_table_test_file($body);
+	$read = pg_office_read($path, 'tablo.docx', true);
+	$saved = pg_office_docx_save($path, array(array('cell' => 2, 'table' => 'column_delete')), $read['version'], sys_get_temp_dir());
+	pg_assert_true($saved['ok'], 'a column inside the bookmark deleted: ' . $saved['error']);
+	pg_assert_contains('w:name="b" w:colFirst="1" w:colLast="1"/>', office_docx_table_test_part($path, 'word/document.xml'), 'the bookmark one column narrower');
+	office_docx_table_test_done($path);
+
+	list($path) = office_docx_table_test_file($body);
+	$read = pg_office_read($path, 'tablo.docx', true);
+	$before = sha1_file($path);
+	$saved = pg_office_docx_save($path, array(array('cell' => 3, 'table' => 'column_delete')), $read['version'], sys_get_temp_dir());
+	pg_assert_same('table_delete', $saved['code'], 'the only editable column of a protected table may not go');
+	pg_assert_same($before, sha1_file($path), 'the file as it was');
+	office_docx_table_test_done($path);
+}

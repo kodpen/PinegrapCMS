@@ -791,6 +791,75 @@ function pg_office_docx_table_cell_width($cell)
 }
 
 /**
+ * The bookmarks and editing permissions of a table that cover some of its
+ * columns (colFirst, colLast): those of the table itself, not of a table
+ * inside one of its cells.
+ *
+ * @param DOMElement $table
+ * @return DOMElement[]
+ */
+function pg_office_docx_table_column_marks($table)
+{
+    $out = array();
+
+    foreach (array('bookmarkStart', 'permStart') as $local) {
+        foreach ($table->getElementsByTagNameNS('*', $local) as $mark) {
+            if ((pg_office_attr($mark, 'colFirst') === '') && (pg_office_attr($mark, 'colLast') === '')) {
+                continue;
+            }
+
+            $owner = $mark->parentNode;
+
+            while (($owner instanceof DOMElement) && ($owner->localName !== 'tbl')) {
+                $owner = $owner->parentNode;
+            }
+
+            if (($owner !== null) && $owner->isSameNode($table)) {
+                $out[] = $mark;
+            }
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * Moves the columns a table's bookmarks and editing permissions cover as
+ * a column is put in or deleted, so they keep covering the same cells.
+ *
+ * @param DOMElement $table
+ * @param int        $index the column put in (at that place) or deleted
+ * @param bool       $put   whether it is put in
+ * @return bool false when a deleted column is all a range covers
+ */
+function pg_office_docx_table_column_marks_move($table, $index, $put)
+{
+    foreach (pg_office_docx_table_column_marks($table) as $mark) {
+        $first = (pg_office_attr($mark, 'colFirst') !== '') ? (int) pg_office_attr($mark, 'colFirst') : null;
+        $last = (pg_office_attr($mark, 'colLast') !== '') ? (int) pg_office_attr($mark, 'colLast') : null;
+
+        if (!$put && ($first !== null) && ($last !== null) && ($first === $index) && ($last === $index)) {
+            return false;
+        }
+
+        $namespace = (string) $mark->namespaceURI;
+        $prefix = ((string) $mark->prefix !== '') ? $mark->prefix . ':' : '';
+
+        // A column put in at the range's first column goes before it; one
+        // put in inside the range or deleted from it widens or narrows it.
+        if (($first !== null) && ($put ? ($first >= $index) : ($first > $index))) {
+            $mark->setAttributeNS($namespace, $prefix . 'colFirst', (string) ($put ? $first + 1 : $first - 1));
+        }
+
+        if (($last !== null) && ($last >= $index) && ($put || ($last > 0))) {
+            $mark->setAttributeNS($namespace, $prefix . 'colLast', (string) ($put ? $last + 1 : $last - 1));
+        }
+    }
+
+    return true;
+}
+
+/**
  * Puts a new column into a table beside a column, the two sharing that
  * column's width; each new cell a copy of the cell of its row it is put
  * beside.
@@ -812,6 +881,7 @@ function pg_office_docx_table_column_insert($table, $source, $at)
     }
 
     $grid->insertBefore($column, isset($columns[$at]) ? $columns[$at] : null);
+    pg_office_docx_table_column_marks_move($table, $at, true);
     $made = array();
 
     foreach (pg_office_docx_table_children($table, 'tr') as $row) {
@@ -838,6 +908,8 @@ function pg_office_docx_table_column_insert($table, $source, $at)
  *
  * @param DOMElement $table
  * @param int[]      $indexes columns counted from 0
+ * @return bool false when a column is all a bookmark or editing permission
+ *              covers (pg_office_docx_table_column_marks_move())
  */
 function pg_office_docx_table_columns_delete($table, $indexes)
 {
@@ -869,7 +941,13 @@ function pg_office_docx_table_columns_delete($table, $indexes)
 
             $row->removeChild($cells[$index]);
         }
+
+        if (!pg_office_docx_table_column_marks_move($table, $index, false)) {
+            return false;
+        }
     }
+
+    return true;
 }
 
 /**
@@ -1112,8 +1190,9 @@ function pg_office_docx_tables_change($paragraphs, $changes, &$kinds, &$links)
             }
         }
 
-        if (!empty($entry['columns'])) {
-            pg_office_docx_table_columns_delete($table, $entry['columns']);
+        // The cells a range covers may go, never the whole range.
+        if (!empty($entry['columns']) && !pg_office_docx_table_columns_delete($table, $entry['columns'])) {
+            return $fail('table_delete', $deletes[0][4]);
         }
     }
 
