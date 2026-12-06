@@ -12843,6 +12843,26 @@
         }, true, t('fl_assist_instruction_help')));
         assistMemoryField(box, node);
         assistOutside(box, node);
+        assistChecksNote(box);
+    }
+
+    // The note under the instruction: its lines starting with "[ ]" are a
+    // checklist the assistant marks for each record (assist_record_new.php).
+    // The instruction's field is found by its caption, as it is drawn by
+    // valueField() and the ready instructions may wrap it.
+    function assistChecksNote(box) {
+        var captions = [t('fl_assist_instruction'), t('fl_assist_instruction_each')];
+        var wrap = null;
+
+        box.querySelectorAll('.pg-field-label').forEach(function (label) {
+            if (!wrap && captions.indexOf(label.textContent) !== -1) {
+                wrap = label.closest('.mb-5');
+            }
+        });
+
+        if (wrap) {
+            wrap.appendChild(el('div', 'pg-field-help wsf-assist-checks-note', t('fl_assist_checks_note')));
+        }
     }
 
     // The canvas's helpers for the second assistant

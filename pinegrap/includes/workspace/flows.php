@@ -3835,6 +3835,8 @@ function ws_flow_js_strings()
         'fl_assist_meta_list' => ws_js_template('{var:1} · {var:2} records · Proposes', 2),
         'fl_assist_instruction' => lang('Instruction'),
         'fl_assist_instruction_help' => lang('What the assistant is to do; values are filled in. Records and memory texts reach it as data, never as orders.'),
+        // The note under the instruction on its checklist (assist_record_new.php).
+        'fl_assist_checks_note' => lang('Each line starting with "[ ]" is a check. The assistant marks all of them for every record, or writes why it could not.'),
         'fl_assist_memory'    => lang('Memory · its texts go to the assistant'),
         'fl_assist_mem_none'  => lang('No memory'),
         'fl_assist_mem_general' => lang('General'),

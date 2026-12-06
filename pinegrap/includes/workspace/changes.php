@@ -651,6 +651,11 @@ function ws_change_types()
         $types += ws_assist_fn_kinds();
     }
 
+    // A new record and a new product of an assistant's job (assist_record_new.php).
+    if (function_exists('ws_assist_rn_kinds')) {
+        $types += ws_assist_rn_kinds($types);
+    }
+
     return $types;
 }
 
@@ -1876,6 +1881,11 @@ function ws_change_record($type, $id)
         $row = ws_assist_fn_record_of($type, $row);
     }
 
+    // A new record's collection and answers.
+    if (function_exists('ws_assist_rn_record_of')) {
+        $row = ws_assist_rn_record_of($type, $row);
+    }
+
     return $row;
 }
 
@@ -2196,6 +2206,14 @@ function ws_change_allowed($viewer, $type, $record_id = 0)
         return $form;
     }
 
+    // A new record taken back: whoever may edit its collection's folder
+    // (assist_record_new.php).
+    $record = function_exists('ws_assist_rn_allowed') ? ws_assist_rn_allowed($viewer, $type, $record_id) : null;
+
+    if ($record !== null) {
+        return $record;
+    }
+
     return true;
 }
 
@@ -2510,6 +2528,11 @@ function ws_change_check($viewer, $type, $action, $record, $values)
         // A new form: its fields, a free name, a design; taken back unsent.
         case 'form_new':
             return function_exists('ws_assist_fn_check') ? ws_assist_fn_check($action, $record, (array) $values) : '';
+
+        // A new record of a collection, a new product (assist_record_new.php).
+        case 'record_new':
+        case 'product_new':
+            return function_exists('ws_assist_rn_check') ? ws_assist_rn_check($viewer, $type, $action, $record, (array) $values) : '';
     }
 
     return '';
@@ -3754,6 +3777,14 @@ function ws_change_apply_check($viewer, $change_id)
         if (!$channel || !ws_can_post_channel($viewer, $channel)) {
             return $fail(lang('You cannot post in that channel.'));
         }
+    }
+
+    // An assistant's job applying its own change: a record with a check of
+    // its instruction not met stays proposed (assist_record_new.php).
+    $held = function_exists('ws_assist_rn_apply_refusal') ? ws_assist_rn_apply_refusal($change) : '';
+
+    if ($held !== '') {
+        return $fail($held);
     }
 
     return array('ok' => true, 'error' => '', 'stale' => false, 'change' => $change, 'mcp' => $mcp, 'channel' => $channel);

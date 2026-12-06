@@ -479,6 +479,7 @@
     "A chat message waits a minute": "Sohbet mesajı bir dakika bekler",
     "A chat notification to {var:1} ({var:2}) was given up after {var:3} attempts: {var:4}": "{var:1} ({var:2}) hedefine giden sohbet bildiriminden {var:3} denemeden sonra vazgeçildi: {var:4}",
     "A check after the operation included": "Ameliyat sonrası kontrol dahil",
+    "A check of the instruction is not met, so the change waits for a person.": "Talimattaki bir kontrol karşılanmadı, bu yüzden değişiklik bir kişinin onayını bekliyor.",
     "A check on forms against bots": "Formlarda botlara karşı denetim",
     "A check that keeps automated spam out of the form.": "Formu otomatik spam gönderimlerinden koruyan doğrulama.",
     "A checklist in the description (the list button, or lines that start with - [ ]) becomes the task's checklist.": "Açıklamadaki kontrol listesi (liste düğmesi ya da - [ ] ile başlayan satırlar) görevin kontrol listesi olur.",

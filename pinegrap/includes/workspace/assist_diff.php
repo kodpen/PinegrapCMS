@@ -903,6 +903,13 @@ function ws_assist_diff($viewer, $change_id)
         return array('ok' => true, 'error' => '', 'job_id' => $data['job_id']) + $form;
     }
 
+    // So does a new record or product (assist_record_new.php).
+    $made = function_exists('ws_assist_rn_diff') ? ws_assist_rn_diff($data) : null;
+
+    if ($made !== null) {
+        return array('ok' => true, 'error' => '', 'job_id' => $data['job_id']) + $made;
+    }
+
     return array('ok' => true, 'error' => '', 'job_id' => $data['job_id']) + ws_assist_diff_html($data);
 }
 

@@ -457,6 +457,8 @@ function ws_assist_tools($types, $changes = null)
         ws_assist_outside_tool(),
         ws_assist_notes_tool(),
         function_exists('ws_assist_fn_tool') ? ws_assist_fn_tool($changes) : null,
+        function_exists('ws_assist_rn_tool') ? ws_assist_rn_tool($changes) : null,
+        function_exists('ws_assist_rn_tool') ? ws_assist_rn_tool($changes, 'checks') : null,
     );
 
     return array_values(array_filter($tools));
@@ -870,6 +872,8 @@ function ws_assist_result_data($job, $items)
         'answer' => mb_substr($answer, 0, WS_ASSIST_ANSWER_MAX),
         'error' => (string) ($job['error'] ?? ''),
         'card' => ((int) ($job['message_id'] ?? 0) > 0) ? (int) $job['message_id'] : null,
+        // A line for each record the instruction's checklist was marked for (assist_record_new.php).
+        'checks' => function_exists('ws_assist_checks_text') ? ws_assist_checks_text($job, $items) : '',
     );
 }
 
@@ -1699,6 +1703,8 @@ function ws_assist_tool_run($row, &$state, $name, $args)
         case 'note_for_next_time': return ws_assist_notes_run($job, $args);
 
         case 'propose_form': return ws_assist_fn_tool_run($row, $state, $args);
+
+        case 'propose_record': case 'mark_checks': return ws_assist_rn_tool_run($row, $state, $name, $args);
     }
 
     return array('error' => 'There is no tool named ' . $name . ' in this job.');

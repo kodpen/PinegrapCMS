@@ -37,6 +37,9 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_review.php');
 // The comments and redirects areas' kinds and the site upkeep sources.
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_upkeep.php');
 
+// New records and products, and the instruction's checklist.
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_record_new.php');
+
 /** Forms one area may be narrowed to, languages too. */
 define('WS_ASSIST_SCOPE_FORMS_MAX', 50);
 define('WS_ASSIST_SCOPE_LANGUAGES_MAX', 20);
@@ -98,15 +101,15 @@ function ws_assist_area_rows()
         'page_info'    => $area(array('page' => array('update')), true, 'folder'),
         'page_text'    => $area(array('page_text' => array('update')), true, 'folder'),
         'page_new'     => $area(array(), false, 'folder'),
-        'records'      => $area(array('form' => array('update')), true, 'forms'),
+        'records'      => $area(array('form' => array('update'), 'record_new' => array('create')), true, 'forms'),
         'form_new'     => $area(array('form_new' => array('create')), true),
         'translations' => $area(array('translation' => array('update'), 'record_translation' => array('update')), true, 'languages'),
         'comments'     => $area(array('comment' => array('update')), true),
         'redirects'    => $area(array('redirect' => array('update')), true),
         'files'        => $area(array('file' => array('update', 'create')), true),
-        // A new product comes with the step that creates records.
         'products'     => $area(array(
             'product'       => array('update'),
+            'product_new'   => array('create'),
             'stock'         => array('update'),
             'product_group' => array('update', 'add', 'remove'),
             'variant_set'   => array(),
