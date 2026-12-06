@@ -4,7 +4,7 @@ description: The Theatre block family (theatre- prefix): curtain up with tonight
 ---
 
 ## Where does it live?
-- `assets/js/style_designer_blocks_theatre.js`, one `StyleDesigner.registerBlockFamily()` call ([[designer-block-family-files]]); prefix `theatre-`, palette group "Theatre" (`bi-ticket-perforated`). Built in `theatre-1` for [[design-template-theatre]]; `theatre-2` places it.
+- `assets/js/style_designer_blocks_theatre.js`, one `StyleDesigner.registerBlockFamily()` call ([[designer-block-family-files]]); prefix `theatre-`, palette group "Theatre" (`bi-ticket-perforated`). For [[design-template-theatre]]; placed: [[design-template-theatre-pages]].
 
 ## Which blocks does it hold?
 - `theatre-curtain` (Curtain Up): a dark band (`data-bs-theme="dark"`), the production as `h1` (`pg-display-xl`), credits, a line, length, age and stage as icon facts, two buttons. Beside it the stage (`pg-theatre-stage`): the scene under a pelmet, a drape each side, footlights (`pg-theatre-lights`); under it `h2` Tonight and an `ol.pg-theatre-running` of four `<time>`s (doors, curtain up, interval, curtain down).

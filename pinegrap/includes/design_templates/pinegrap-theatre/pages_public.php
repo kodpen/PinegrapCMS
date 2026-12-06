@@ -97,8 +97,10 @@ $genre_cols = array();
 foreach (array_keys($genres) as $key) $genre_cols[] = $genre_card($key);
 $access_cols = array();
 foreach (array_keys($access_types) as $key) $access_cols[] = $access_card($key);
-$ticket_cols = array();
-foreach (array_keys($tickets) as $key) $ticket_cols[] = $ticket_card($key);
+// The bands the seat plan does not draw: a price for who you are, not where
+// you sit.
+$concession_cols = array();
+foreach (array('concession', 'young') as $key) $concession_cols[] = $ticket_card($key);
 $tier_cols = array();
 foreach (array_keys($tiers) as $key) $tier_cols[] = $tier_card($key);
 $facility_tiles = array();
@@ -133,6 +135,21 @@ foreach ($help_ways as $h) {
 
 // ── Home ────────────────────────────────────────────────────────────────
 
+// A half of the home page's Off the Stage section: its picture, then the
+// words and the ways on. A search section
+// under its anchor $id.
+$offstage = function ($id, $eyebrow, $title, $text, $picture, $alt, $buttons, $topics) use ($el, $heading, $para, $image, $attr, $th_eyebrow) {
+    return $el('article', 'h-100', $title, array(
+        $el('div', 'ratio ratio-16x9 overflow-hidden rounded-4 bg-body-tertiary mb-4', lang('Picture Frame'), array(
+            $image($picture, $alt, 'object-fit-cover', array('_attrs' => array($attr('loading', 'lazy')))),
+        )),
+        $th_eyebrow($eyebrow),
+        $heading('h2', $title, 'pth-display h3 mb-3'),
+        $para($text, 'text-body-secondary mb-4'),
+        $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), $buttons),
+    ), array('id' => $id, 'searchSection' => true, 'searchKeywords' => $topics));
+};
+
 $public_pages[] = array(
     'key'              => 'home',
     'name'             => lang('home'),
@@ -140,99 +157,74 @@ $public_pages[] = array(
     'title'            => lang('Home Page'),
     'meta_description' => lang('New plays, musicals, dance, opera and family shows on two stages, with a youth theatre and spaces to hire.'),
     'tree'             => $page(array(
-        // The way in: what the theatre is, the two ways on and a picture
-        // of the stage.
-        $el('section', 'pth-hero py-5 overflow-hidden', lang('Hero'), array(
-            $container(array(
-                $row(array(
-                    $col(array(
-                        $para(lang('Plays, music and dance'), 'pth-eyebrow text-uppercase fw-semibold text-primary mb-3'),
-                        $heading('h1', lang('Your night at the theatre starts here'), 'pth-display display-3 mb-3'),
-                        $para($theatre['tagline'] . '.', 'lead text-body-secondary mb-2'),
-                        $para($theatre['hours'] . '.', 'small fw-semibold mb-4'),
-                        $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
-                            $link(lang('Find a Performance'), '{{page:whats_on}}', 'btn btn-primary btn-lg px-4'),
-                            $link(lang('See the Season'), '{{page:season}}', 'btn btn-outline-secondary btn-lg px-4'),
-                        )),
-                    ), '', '5'),
-                    $col(array(
-                        $framed($photo('hero', 1400, 1050), lang('A stage lit in warm light seen from the stalls, with red seats in the foreground'), '4x3', false),
-                    ), '', '7'),
-                ), '4', '', 'g-lg-5 align-items-center'),
-            )),
-        )),
+        // The way in: the production on stage now, its stage and an
+        // evening's running order.
+        $th_curtain(),
 
-        $figures_band(),
-
-        // The productions playing now, read from the Productions collection.
-        $el('section', 'py-5', lang('Now Playing'), array(
+        // Theatre (Season Playbill): the productions playing now, read
+        // from the Productions collection.
+        $el('section', 'py-5 bg-body-tertiary', lang('Theatre (Season Playbill)'), array(
             $container(array(
-                $section_header(lang('The Season'), lang('Now playing'), lang('The Whole Season'), '{{page:season}}'),
+                $fx($el('div', 'd-flex flex-column flex-md-row align-items-md-end justify-content-between gap-3 mb-4', lang('Section Header'), array(
+                    $el('div', '', lang('Text'), array(
+                        $th_eyebrow(lang('The Season')),
+                        $heading('h2', lang('On our stages this season'), 'display-5 mb-2'),
+                        $para($theatre['tagline'], 'lead text-body-secondary mb-0'),
+                    )),
+                    $th_second(lang('See the whole season'), '{{page:season}}'),
+                )), $fade_in),
                 $widget('home_productions'),
             )),
-        )),
+        ), $searchable('th-home-season', lang('plays, musicals, comedy, dance, ballet, opera, children, family, what\'s on'))),
 
         // The next performances, read from the Performances collection.
-        $el('section', 'py-5 bg-body-tertiary', lang('Coming Up'), array(
+        $el('section', 'py-5', lang('Coming Up'), array(
             $container(array(
-                $section_header(lang('What\'s On'), lang('The next performances'), lang('All Performances'), '{{page:whats_on}}'),
+                $fx($section_header(lang('What\'s On'), lang('The next performances'), lang('All Performances'), '{{page:whats_on}}'), $fade_in),
                 $widget('home_performances'),
             )),
         )),
 
-        $el('section', 'py-5', lang('Genres'), array(
+        $th_cast(),
+
+        $th_seats('th-home-seats', lang('tickets, prices, seats, stalls, circle, balcony, access'), 'py-5 bg-body-tertiary'),
+
+        // Off the stage: the youth theatre and schools, and the spaces to
+        // hire, side by side, coming in one after the other.
+        $el('section', 'py-5', lang('Off the Stage'), array(
             $container(array(
-                $section_header(lang('Something for everyone'), lang('Find your kind of show')),
-                $row($genre_cols, '4'),
+                $rise($row(array(
+                    $col(array($offstage('th-home-learning', lang('Learning'), lang('A stage for young people'),
+                        lang('Hundreds of young people act, write and make theatre with us every week, and schools come for backstage tours and a play made in a single day.'),
+                        $photo('home-learning', 1200, 675), lang('Young actors rehearsing on a bare stage'),
+                        array(
+                            $link(lang('Learning'), '{{page:learning}}', 'btn btn-primary px-4'),
+                            $th_second(lang('Book a School Workshop'), '{{page:school_group}}'),
+                        ), lang('youth theatre, drama classes, schools, education, workshops, children'))), '', '6'),
+                    $col(array($offstage('th-home-hire', lang('Hire a Space'), lang('Your event on our stage'),
+                        lang('Two stages, a rehearsal room and a foyer bar for conferences, launches, parties and filming, with our technical team on hand.'),
+                        $photo('home-hire', 1200, 675), lang('An empty auditorium with a lectern on stage'),
+                        array(
+                            $link(lang('Hire a Space'), '{{page:hire}}', 'btn btn-primary px-4'),
+                        ), lang('venue hire, conference, meeting room, private event, filming'))), '', '6'),
+                ), '4', '', 'g-lg-5'), 150),
             )),
-        ), $searchable('th-home-genres', lang('plays, musicals, comedy, dance, ballet, opera, children, family'))),
-
-        $story_band('th-home-visit', lang('Your Visit'), lang('Before the curtain goes up'),
-            array(
-                $theatre['doors'] . '. ' . $theatre['late'] . '.',
-                lang('Order interval drinks at the bar, borrow a headset at the cloakroom and ask our ushers anything: they are there to help.'),
-            ),
-            $photo('home-foyer', 1200, 900), lang('A busy foyer bar before a show, with people talking under warm lights'), false,
-            array($el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
-                $link(lang('Plan Your Visit'), '{{page:visit}}', 'btn btn-primary px-4'),
-                $link(lang('Access Performances'), '{{page:visit}}#th-access', 'btn btn-outline-secondary px-4'),
-            ))),
-            lang('box office, opening times, doors, bar, access, parking'), 'py-5 bg-body-tertiary'),
-
-        $story_band('th-home-learning', lang('Learning'), lang('A stage for young people'),
-            array(
-                lang('Hundreds of young people act, write and make theatre with us every week, from Saturday mornings for the youngest to new plays made by the Youth Company.'),
-                lang('Schools come for backstage tours, workshops and a play made in a single day.'),
-            ),
-            $photo('home-learning', 1200, 900), lang('Young actors rehearsing on a bare stage'), true,
-            array($el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
-                $link(lang('Learning'), '{{page:learning}}', 'btn btn-primary px-4'),
-                $link(lang('Book a School Workshop'), '{{page:school_group}}', 'btn btn-outline-secondary px-4'),
-            ))),
-            lang('youth theatre, drama classes, schools, education, workshops, children')),
-
-        $story_band('th-home-hire', lang('Hire a Space'), lang('Your event on our stage'),
-            array(
-                lang('Two stages, a rehearsal room and a foyer bar for conferences, launches, parties and filming, with our technical team on hand.'),
-            ),
-            $photo('home-hire', 1200, 900), lang('An empty auditorium with a lectern on stage'), false,
-            array($link(lang('Hire a Space'), '{{page:hire}}', 'btn btn-primary px-4')),
-            lang('venue hire, conference, meeting room, private event, filming'), 'py-5 bg-body-tertiary'),
+        )),
 
         // What audiences say: sample words for the theatre to replace, and
         // beside them its own Google reviews, which show once Google Reviews
         // is set up under Site Settings.
-        $el('section', 'py-5', lang('Testimonials'), array(
+        $el('section', 'py-5 bg-body-tertiary', lang('Testimonials'), array(
             $container(array(
-                $section_header(lang('Our audiences'), lang('What audiences say')),
-                $row($testimonial_cols, '4'),
+                $fx($section_header(lang('Our audiences'), lang('What audiences say')), $fade_in),
+                $rise($row($testimonial_cols, '4')),
                 $widget('google_reviews'),
             )),
         )),
 
-        $el('section', 'py-5 bg-body-tertiary', lang('Latest News'), array(
+        $el('section', 'py-5', lang('Latest News'), array(
             $container(array(
-                $section_header(lang('News'), lang('News from the theatre'), lang('All News'), '{{page:blog}}'),
+                $fx($section_header(lang('News'), lang('News from the theatre'), lang('All News'), '{{page:blog}}'), $fade_in),
                 $widget('home_posts'),
             )),
         )),
@@ -266,15 +258,16 @@ $public_pages[] = array(
             )),
         ), $searchable('th-box-office', lang('box office, opening times, phone, address, location, map, doors'))),
 
-        $el('section', 'py-5 bg-body-tertiary', lang('Tickets'), array(
+        // Theatre (Seat Plan): the three levels' bands, then the
+        // concessions as cards.
+        $th_seats('th-tickets', lang('tickets, prices, seats, stalls, circle, balcony, seat plan'), 'py-5 bg-body-tertiary'),
+        $el('section', 'pb-5 bg-body-tertiary', lang('Concessions'), array(
             $container(array(
-                $section_header(lang('Seats'), lang('Ticket prices')),
-                $row($ticket_cols, '4'),
+                $rise($row($concession_cols, '4')),
                 $para(implode('. ', $stage_lines) . '.', 'small text-body-secondary mt-4 mb-2'),
-                $para(lang('Prices are for most performances; first nights and some visiting companies may differ. Book at the box office, on the phone or ask for a performance\'s date below.'), 'mb-3'),
-                $link(lang('Find a Performance'), '{{page:whats_on}}', 'btn btn-primary px-4'),
+                $para(lang('Prices are for most performances; first nights and some visiting companies may differ. Book at the box office, on the phone or ask for a performance\'s date below.'), 'mb-0'),
             )),
-        ), $searchable('th-tickets', lang('tickets, prices, seats, stalls, circle, balcony, discount, concession, students'))),
+        ), $searchable('th-concessions', lang('discount, concession, students, under 26, over 65, job seekers'))),
 
         $el('section', 'py-5', lang('Access Performances'), array(
             $container(array(

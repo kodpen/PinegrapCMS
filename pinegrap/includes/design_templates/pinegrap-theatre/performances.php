@@ -86,7 +86,7 @@ $performance_pages[] = array(
         $page_header(lang('What\'s On'), lang('Every performance to come, nearest first. Choose an access performance to narrow the list, or open a production for its own dates.')),
         $el('section', 'py-5', lang('What\'s On'), array(
             $container(array(
-                $th_filter_bar('whats_on', lang('Access Performance'), 'access', $access_titles),
+                $fx($th_filter_bar('whats_on', lang('Access Performance'), 'access', $access_titles), $fade_in),
                 $widget('whats_on_list'),
                 $el('p', 'd-flex flex-wrap column-gap-4 row-gap-2 mt-4 mb-0', lang('Text'), array(
                     $link(lang('See the performances already played'), '{{page:past_performances}}', 'fw-semibold link-primary'),

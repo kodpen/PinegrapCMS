@@ -184,9 +184,6 @@ $theatre_css = implode("\n", array(
     '@media (min-width:768px){.pth-date{min-width:9rem}}',
     // What an audience member says: the serif face in italics, larger.
     '.pth-quote{font-family:var(--pg-font-heading);font-style:italic;font-size:1.2rem;line-height:1.55}',
-    // The home page's way in: the primary colour rising from the foot of
-    // the band, as stage light on a curtain.
-    '.pth-hero{background-image:radial-gradient(ellipse at 50% 120%,rgba(var(--bs-primary-rgb),.16),transparent 60%)}',
     // Production and space cards rise a little under the pointer.
     '.pth-lift{transition:transform .2s ease,box-shadow .2s ease}',
     '.pth-lift:hover,.pth-lift:focus-visible,.pth-lift:focus-within{transform:translateY(-3px);box-shadow:var(--bs-box-shadow)}',
@@ -225,7 +222,7 @@ $theatre_css = implode("\n", array(
 
 return array(
     'name'        => lang('Theatre'),
-    'version'     => '1.1.0',
+    'version'     => '2.0.0',
     'framework'   => 'bootstrap5',
     'order'       => 107,
     'icon'        => 'bi-ticket-perforated',
@@ -286,10 +283,13 @@ return array(
         'email_footer'    => array('name' => lang('Theatre E-mail Footer'), 'tree' => $email_footer_tree()),
     ),
 
-    // The template's own look: its pth- rules in one User Styles entry, and
-    // its two fonts.
+    // The template's own look: the rules of the Theatre blocks its pages
+    // place (curtain up, the season playbill, the seat plan, the cast and
+    // creatives) and of Spaces to Hire (the hire page), each from its block
+    // family, then its pth- rules in the same User Styles entry, and its
+    // two fonts.
     'assets'      => array(
-        'css'   => pg_design_template_user_styles(array(), $theatre_css),
+        'css'   => pg_design_template_user_styles(array('theatre-curtain', 'theatre-season', 'theatre-seats', 'theatre-cast', 'locations-spaces'), $theatre_css),
         'fonts' => json_encode($theatre_fonts),
     ),
 );

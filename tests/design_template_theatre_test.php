@@ -31,12 +31,14 @@ function _test_th_load()
 	static $out = null;
 	if ($out !== null) return $out;
 	include PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-theatre/parts.php';
+	// The season's playbill line is built with the productions' list.
+	include PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-theatre/productions.php';
 	$cards = array('production' => array(), 'production_facts' => array(), 'performance' => array(), 'performance_facts' => array(),
 		'genre' => array(), 'access' => array(), 'ticket' => array(), 'tier' => array(), 'group' => array(), 'workshop' => array(),
-		'space' => array(), 'person' => array(), 'testimonial' => array());
+		'person' => array(), 'testimonial' => array());
 	$words = array('production' => array(), 'genre' => array(), 'performance' => array(), 'access' => array(), 'state' => array());
 	foreach (array_keys($productions) as $key) {
-		$cards['production'][$key] = $production_card($key);
+		$cards['production'][$key] = $th_play($key);
 		$cards['production_facts'][$key] = $production_facts($key);
 		$words['production'][$key] = $production_status($key);
 		$words['genre'][$key] = $production_genre($key);
@@ -56,7 +58,6 @@ function _test_th_load()
 	foreach (array_keys($tiers) as $key) $cards['tier'][$key] = $tier_card($key);
 	foreach (array_keys($youth_groups) as $key) $cards['group'][$key] = $group_card($key);
 	foreach (array_keys($workshops) as $key) $cards['workshop'][$key] = $workshop_card($key);
-	foreach (array_keys($spaces) as $key) $cards['space'][$key] = $space_card($key);
 	foreach (array_keys($people) as $n) $cards['person'][] = $person_card($n);
 	foreach (array_keys($testimonials) as $n) $cards['testimonial'][] = $testimonial_card($n);
 	$out = array(
@@ -323,8 +324,9 @@ function _test_th_query_links($tree, $page)
 }
 
 // The footer opens the season on each state and each genre, in the words
-// the lists use; a genre card, an access card, a group card, a workshop
-// card and a space card open theirs the same way.
+// the lists use; a genre card, an access card, a group card and a workshop
+// card open theirs the same way (the hire page's space cards: the hire
+// test).
 function test_theatre_links_filter_in_the_lists_words()
 {
 	$d = _test_th_load();
@@ -336,7 +338,6 @@ function test_theatre_links_filter_in_the_lists_words()
 		'access'   => array('whats_on', 'access', 'access_titles'),
 		'group'    => array('youth_place', 'group', 'group_titles'),
 		'workshop' => array('school_group', 'workshop', 'school_workshop_choices'),
-		'space'    => array('hire', 'space', 'space_choices'),
 	);
 	foreach ($cases as $kind => $c) {
 		foreach ($d['cards'][$kind] as $key => $card) {
@@ -374,7 +375,7 @@ function test_theatre_cards_read_their_records()
 	$d = _test_th_load();
 	foreach ($d['cards']['production'] as $key => $card) {
 		list($tokens, $texts) = _test_th_card_reads($card);
-		foreach (array('photo_1', 'title', 'form_item_view', 'genre', 'status', 'run', 'stage', 'summary') as $t) pg_assert_true(isset($tokens[$t]), "production $key: card reads $t");
+		foreach (array('photo_1', 'title', 'form_item_view', 'genre', 'status', 'run', 'stage', 'credits', '__loop_index') as $t) pg_assert_true(isset($tokens[$t]), "production $key: playbill line reads $t");
 		pg_assert_true(in_array($d['productions'][$key]['title'], $texts, true), "production $key: sample title on the canvas");
 		pg_assert_true(in_array($d['words']['production'][$key], $texts, true), "production $key: sample state on the canvas");
 		pg_assert_true(in_array($d['words']['genre'][$key], $texts, true), "production $key: sample genre on the canvas");
