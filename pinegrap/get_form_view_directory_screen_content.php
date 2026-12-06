@@ -192,7 +192,8 @@ function get_form_view_directory_screen_content($properties) {
                                 AND (contact_field = 'email_address')");
 
                         // If a submitter field was found for the custom form, then include SQL filter for it.
-                        if ($submitter_field_id) {
+                        // A blank address would match every record whose field was left empty.
+                        if ($submitter_field_id && (USER_EMAIL_ADDRESS != '')) {
                             // If this is not the first filter, then add an "OR" for separation.
                             if ($sql_viewer_filters != '') {
                                 $sql_viewer_filters .= " OR ";
@@ -234,7 +235,7 @@ function get_form_view_directory_screen_content($properties) {
                                         AND
                                         (
                                             (watchers.user_id = '" . USER_ID . "')
-                                            OR (watchers.email_address = '" . escape(USER_EMAIL_ADDRESS) . "')
+                                            OR ((watchers.email_address = '" . escape(USER_EMAIL_ADDRESS) . "') AND (watchers.email_address != ''))
                                         )
                                     LIMIT 1)
                                 )";

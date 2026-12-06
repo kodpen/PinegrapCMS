@@ -26,3 +26,11 @@ function test_form_view_directory_starts_from_the_complete_filter()
 {
 	pg_assert_contains('$sql_viewer_filter = pg_form_list_view_complete_sql($viewer_filter == 1);', _form_view_directory_source(), 'incomplete records stay out as on the list');
 }
+
+function test_form_view_directory_matches_no_record_by_a_blank_email_address()
+{
+	$source = _form_view_directory_source();
+
+	pg_assert_contains("if (\$submitter_field_id && (USER_EMAIL_ADDRESS != ''))", $source, 'the contact e-mail clause needs an address');
+	pg_assert_contains("OR ((watchers.email_address = '\" . escape(USER_EMAIL_ADDRESS) . \"') AND (watchers.email_address != ''))", $source, 'a watcher added by user id has a blank address');
+}
