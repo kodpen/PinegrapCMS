@@ -210,6 +210,26 @@ function ws_assist_agent_row($assistant)
 }
 
 /**
+ * An agent's name as a job's record and card name it: an app agent's
+ * @handle, an MCP agent's server name or alias; "An agent" once it is gone.
+ *
+ * @param string $assistant agent:<id> or mcp:<id>
+ * @return string
+ */
+function ws_assist_agents_name($assistant)
+{
+    if (ws_assist_agents_kind($assistant) === 'agent') {
+        $handle = function_exists('ws_agents_ready') && ws_agents_ready() ? (string) db_value("SELECT handle FROM ws_agents WHERE id = '" . ws_assist_agents_id($assistant) . "'") : '';
+
+        return ($handle !== '') ? '@' . $handle : lang('An agent');
+    }
+
+    $server = function_exists('ws_mcp_server') ? ws_mcp_server(ws_assist_agents_id($assistant)) : null;
+
+    return $server ? ws_assist_mcp_option($server)['name'] : lang('An agent');
+}
+
+/**
  * The tier an app agent is allowed in a channel (its row there, or the
  * row of the channel a discussion is about), 1 with none.
  *

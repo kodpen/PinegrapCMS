@@ -6707,6 +6707,7 @@
     "An affiliate has requested your approval.": "Bir ortak onayınızı istedi.",
     "An afternoon in the spring term, 14:00 to 16:00": "Bahar döneminde bir öğleden sonra, 14:00-16:00",
     "An agenda, a seating plan or a mood board (PDF, Word or a picture). More can follow under your enquiry.": "Bir program, oturma planı ya da ilham panosu (PDF, Word ya da resim). Fazlasını talebinizin altından gönderebilirsiniz.",
+    "An agent": "Bir ajan",
     "An agent added here is woken by this discussion's messages as you choose. The channel's agents answer here only when named.": "Buraya eklenen ajanı bu tartışmanın mesajları seçtiğiniz gibi uyandırır. Kanalın ajanları burada yalnızca adları yazılınca yanıtlar.",
     "An agent added here is woken in this channel by the rule you choose. Adding it changes only when it wakes, never what it may read.": "Buraya eklenen ajan bu kanalda seçtiğiniz kuralla uyandırılır. Eklemek yalnızca ne zaman uyandığını değiştirir, neyi okuyabileceğini asla.",
     "An agent answers as itself in Workspace channels when its @handle is called. It signs in with this application's key and secret.": "Ajan, @kullanıcı adı çağrıldığında Çalışma Alanı kanallarında kendi adına yanıt verir. Bu uygulamanın anahtarı ve gizli anahtarıyla oturum açar.",
