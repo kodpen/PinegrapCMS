@@ -4332,21 +4332,7 @@ function _civ_get_cross_sell_items($product_id, $catalog_detail_pid, $count = 4)
 
     // ── Tier 2: same-group siblings ─────────────────────────────────────
     if (empty($items)) {
-        $rows = db_items(
-            "SELECT DISTINCT
-                 p.id, p.name, p.short_description, p.address_name,
-                 p.image_name, p.price
-             FROM products p
-             INNER JOIN products_groups_xref pgx1 ON pgx1.product = p.id
-             WHERE p.enabled = 1
-               AND p.id != '" . (int)$product_id . "'
-               AND pgx1.product_group IN (
-                   SELECT product_group FROM products_groups_xref
-                   WHERE product = '" . (int)$product_id . "'
-               )
-             ORDER BY p.id DESC
-             LIMIT " . (int)$count
-        );
+        $rows = db_items(_civ_xsell_sibling_sql($product_id, $count));
         if (is_array($rows)) {
             foreach ($rows as $row) {
                 $items[] = _civ_normalize_xsell_item(array(
@@ -4361,6 +4347,31 @@ function _civ_get_cross_sell_items($product_id, $catalog_detail_pid, $count = 4)
         }
     }
     return $items;
+}
+
+// The query of the cross-sell fallback: up to $count enabled products
+// sharing a group with product $product_id, newest first. Only groups
+// that are switched on (a binned group is switched off) and not select
+// groups count: a select group's products are the product's own variants,
+// which the ordered-together tier leaves out too.
+function _civ_xsell_sibling_sql($product_id, $count)
+{
+    return "SELECT DISTINCT
+                 p.id, p.name, p.short_description, p.address_name,
+                 p.image_name, p.price
+             FROM products p
+             INNER JOIN products_groups_xref pgx1 ON pgx1.product = p.id
+             WHERE p.enabled = 1
+               AND p.id != '" . (int)$product_id . "'
+               AND pgx1.product_group IN (
+                   SELECT x.product_group FROM products_groups_xref x
+                   INNER JOIN product_groups g ON g.id = x.product_group
+                   WHERE x.product = '" . (int)$product_id . "'
+                     AND g.enabled = '1'
+                     AND g.display_type != 'select'
+               )
+             ORDER BY p.id DESC
+             LIMIT " . (int)$count;
 }
 
 // The cross-sell part of a catalog detail view's tree (the first node

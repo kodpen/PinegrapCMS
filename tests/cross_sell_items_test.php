@@ -168,3 +168,16 @@ function test_cross_sell_items_together_read_has_a_limit()
 	}
 	pg_assert_true(preg_match('/ORDER BY number DESC\s+LIMIT 100\s*$/', $together) === 1, 'LIMIT 100 on the ordered-together read');
 }
+
+// The fallback (products of the same groups) reads only groups the
+// visitor can open and that are not the product's own variant group: a
+// select group's products are the product itself in another colour, and a
+// switched-off or binned group is not in the catalog.
+function test_cross_sell_siblings_only_from_open_browse_groups()
+{
+	$sql = _civ_xsell_sibling_sql(9, 4);
+	pg_assert_contains("g.enabled = '1'", $sql, 'switched-off and binned groups left out');
+	pg_assert_contains("g.display_type != 'select'", $sql, 'the variant group left out');
+	pg_assert_contains("p.id != '9'", $sql, 'not the product itself');
+	pg_assert_contains('LIMIT 4', $sql, 'the count');
+}
