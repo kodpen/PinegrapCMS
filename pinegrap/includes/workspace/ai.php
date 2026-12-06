@@ -1279,6 +1279,12 @@ function ws_ai_kick($budget = WS_AI_BUDGET)
         ws_assist_claude_kick();
     }
 
+    // A flow job handed to an app agent knocks its door; one handed to an
+    // MCP agent is sent (assist_agents.php).
+    if (function_exists('ws_assist_agents_kick')) {
+        ws_assist_agents_kick();
+    }
+
     // Push doors that failed are knocked again once their wait is over.
     if (function_exists('ws_agent_knocks_retry')) {
         ws_agent_knocks_retry();

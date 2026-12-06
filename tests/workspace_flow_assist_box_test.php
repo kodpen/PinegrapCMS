@@ -175,8 +175,9 @@ function test_workspace_flow_assist_box_settings()
 	pg_assert_same(WS_ASSIST_CLOSES_MAX, ws_step_assist_normalize(array('closes_in' => 9999))['closes_in']);
 	pg_assert_same(1, ws_step_assist_normalize(array('per_run' => 0))['per_run']);
 
-	// Only Pinegrap AI or a model assistant; an unknown word is the default.
-	foreach (array('claude:1', 'mcp:3', 'agent:2', 'model:0', 'model:x', ' ai ') as $key) {
+	// Only an assistant's request key; an unknown word is the default
+	// (agent:<id> and mcp:<id>: workspace_assist_agents_test.php).
+	foreach (array('claude:1', 'mcp:0', 'agent:x', 'model:0', 'model:x', ' ai ') as $key) {
 		pg_assert_same(($key === ' ai ') ? 'ai' : '', ws_step_assist_normalize(array('assistant' => $key))['assistant'], $key);
 	}
 

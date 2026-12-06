@@ -709,6 +709,9 @@ function ws_assist_record_reader($viewer, $job, $edit)
 
     if ($assistant === 'claude') {
         $name = 'Claude';
+    } elseif (function_exists('ws_assist_agents_kind') && (ws_assist_agents_kind($assistant) !== '')) {
+        // An app agent's @handle, an MCP agent's server (assist_agents.php).
+        $name = ws_assist_agents_name($assistant);
     } elseif (strpos($assistant, 'model:') === 0) {
         $model = ws_model_agent_row(ws_model_agent_id_of($assistant));
         $name = $model ? (string) $model['name'] : lang('A model assistant');

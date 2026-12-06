@@ -115,8 +115,9 @@ function ws_assist_gate($job, $record_type, $action, $record_id, $fields = array
     $tag = isset($types[$type]) ? (string) $types[$type]['tag'] : $type;
 
     // The kinds the assistant's application reads: Claude's own for its
-    // job (assist_claude.php).
+    // job (assist_claude.php), an agent's (assist_agents.php).
     $readable = $actor ? ((((string) ($job['assistant'] ?? '') === 'claude') && function_exists('ws_assist_claude_readable')) ? ws_assist_claude_readable($actor) : ws_ai_readable_types($actor)) : array();
+    $readable = ($actor && function_exists('ws_assist_agents_kind') && (ws_assist_agents_kind((string) ($job['assistant'] ?? '')) !== '')) ? ws_assist_agents_readable((string) $job['assistant'], $actor) : $readable;
 
     if (!$actor || (($tag !== '') && !isset($readable[$tag]))) {
         return 'off';
@@ -146,7 +147,8 @@ function ws_assist_gate($job, $record_type, $action, $record_id, $fields = array
         'hours_open'   => !$change || ws_step_assist_hours_open($config['hours'], time()),
     );
 
-    return ws_assist_gate_answer($facts);
+    // An app agent's job: no more than the lower of its tier and this.
+    return function_exists('ws_assist_agents_cap') ? ws_assist_agents_cap($job, ws_assist_gate_answer($facts), (int) $facts['tier']) : ws_assist_gate_answer($facts);
 }
 
 /**
@@ -2145,8 +2147,9 @@ function ws_assist_recheck($step)
     // A list's request waits behind the ones before it: what its time ran
     // out on is the job's time, not a request never taken up. Claude's
     // routine takes requests up when it runs: one it did not answer in the
-    // job's time leaves the job unfinished.
-    if (($verdict === 'stale') && (((string) $job['mode'] === 'list') || ((string) $job['assistant'] === 'claude'))) {
+    // job's time leaves the job unfinished; so do the agents (assist_agents.php).
+    if (($verdict === 'stale') && (((string) $job['mode'] === 'list') || ((string) $job['assistant'] === 'claude')
+        || (function_exists('ws_assist_agents_wakes_later') && ws_assist_agents_wakes_later((string) $job['assistant'])))) {
         $verdict = 'time';
     }
 

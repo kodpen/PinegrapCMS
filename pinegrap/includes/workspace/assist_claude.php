@@ -57,14 +57,16 @@ function ws_assist_claude_offered()
 
 /**
  * The kinds of record Claude reads in a job: those of the person's that
- * Claude's application holds the read scope of.
+ * Claude's application holds the read scope of; with an application's id,
+ * that application's (an app agent's, assist_agents.php).
  *
  * @param array $viewer
+ * @param int   $app_id 0 for Claude's application
  * @return array type => label
  */
-function ws_assist_claude_readable($viewer)
+function ws_assist_claude_readable($viewer, $app_id = 0)
 {
-    $app = function_exists('ws_claude_app') ? ws_claude_app() : null;
+    $app = function_exists('ws_claude_app') ? ws_claude_app((int) $app_id) : null;
     $scopes = $app ? (array) $app['scopes'] : array();
     $out = array();
 
@@ -82,14 +84,15 @@ function ws_assist_claude_readable($viewer)
  * off and those the site sends no outside assistant ("Content sent to
  * outside assistants"). Pure.
  *
- * @param array $readable type => label
- * @param array $areas    ws_assist_areas_normalize()
- * @param array $settings ws_assist_site_normalize()
+ * @param array  $readable  type => label
+ * @param array  $areas     ws_assist_areas_normalize()
+ * @param array  $settings  ws_assist_site_normalize()
+ * @param string $assistant the job's assistant, an outside one
  * @return array type => label
  */
-function ws_assist_claude_kinds($readable, $areas, $settings)
+function ws_assist_claude_kinds($readable, $areas, $settings, $assistant = 'claude')
 {
-    return ws_assist_site_outside_readable(ws_assist_readable_in((array) $readable, $areas), $settings, 'claude');
+    return ws_assist_site_outside_readable(ws_assist_readable_in((array) $readable, $areas), $settings, (string) $assistant);
 }
 
 /**
@@ -100,11 +103,13 @@ function ws_assist_claude_kinds($readable, $areas, $settings)
  *
  * @param array $parts brief (ws_assist_brief()), record (ws_assist_record_brief(), '' for one job),
  *                     job_id, request_id, token, kinds (type => label),
- *                     changes (type => actions, ws_assist_proposable()), changes_max
+ *                     changes (type => actions, ws_assist_proposable()), changes_max,
+ *                     requests (the request routes, /workspace/claude/requests when left out)
  * @return string
  */
 function ws_assist_claude_handover_text($parts)
 {
+    $requests = (string) ($parts['requests'] ?? '/workspace/claude/requests');
     $job = (int) $parts['job_id'];
     $request = (int) $parts['request_id'];
     $token = (string) $parts['token'];
@@ -130,7 +135,7 @@ function ws_assist_claude_handover_text($parts)
     $lines = array_merge($lines, array(
         '',
         'How to work on this job:',
-        '- Send the job\'s token on every call you make for it, except the calls under /workspace/claude/requests: the header X-Pinegrap-Job: ' . $token . ' on the Site API, or the argument "job": "' . $token . '" on any tool of the site\'s MCP server. Every call that carries it is the job\'s: it reaches what the job may and nothing more.',
+        '- Send the job\'s token on every call you make for it, except the calls under ' . $requests . ': the header X-Pinegrap-Job: ' . $token . ' on the Site API, or the argument "job": "' . $token . '" on any tool of the site\'s MCP server. Every call that carries it is the job\'s: it reaches what the job may and nothing more.',
         empty($kinds)
             ? '- No record may be read in this job.'
             : '- Records of these kinds may be read through the site\'s GET endpoints (GET /meta lists them): ' . implode(', ', $kinds) . '. Read a record before you change it; never guess an id.',
@@ -138,8 +143,8 @@ function ws_assist_claude_handover_text($parts)
             ? '- No change may be written in this job.'
             : '- Write changes only with POST /workspace/assist-jobs/' . $job . '/changes and {"changes": [...]}, each change as the propose route takes it ({"type", "action", "id", "fields", "reason"}). These kinds and actions may be written: ' . implode(', ', $changes) . '. At most ' . (int) $parts['changes_max'] . ' changes in this job. Each is applied at once or waits for a person, as the job\'s permission says; the answer says which.',
         '- A call may answer 403 "Outside its permission": leave that record or change and go on with the rest. Never look for another endpoint to do it.',
-        '- When you are done, POST /workspace/claude/requests/' . $request . '/answer with {"text": "..."} alone: two sentences on what you looked at and what you changed or proposed. It ends the job; it takes no tasks and no changes.',
-        '- When the job cannot be done at all, POST /workspace/claude/requests/' . $request . '/fail with {"reason": "..."}.',
+        '- When you are done, POST ' . $requests . '/' . $request . '/answer with {"text": "..."} alone: two sentences on what you looked at and what you changed or proposed. It ends the job; it takes no tasks and no changes.',
+        '- When the job cannot be done at all, POST ' . $requests . '/' . $request . '/fail with {"reason": "..."}.',
         '- An answer that does not come within the job\'s time leaves the job unfinished.',
     ));
 
@@ -193,12 +198,16 @@ function ws_assist_claude_job($row)
  * The hand-over of a job's request (GET /workspace/claude/requests/{id}/brief):
  * the brief as Pinegrap AI's job gets it, a list's record with its fields
  * as the actor reads them, the job token made for Claude's application,
- * and what the job may read and write.
+ * and what the job may read and write. An app agent's or an MCP agent's
+ * job is handed over the same way (assist_agents.php), with $as.
  *
- * @param array $row ws_ai_requests, with assist_job_id
+ * @param array      $row ws_ai_requests, with assist_job_id
+ * @param array|null $as  assistant (its value), app_id (the token's; 0: no
+ *                        token), readable (function of the actor: type => label),
+ *                        requests (its request routes), handover (the text's function)
  * @return array ok, error, text
  */
-function ws_assist_claude_brief($row)
+function ws_assist_claude_brief($row, $as = null)
 {
     $fail = function ($error) {
         return array('ok' => false, 'error' => (string) $error, 'text' => '');
@@ -210,10 +219,12 @@ function ws_assist_claude_brief($row)
         return $fail(lang('The job is no longer open.'));
     }
 
-    $app_id = (int) ws_claude_config()['app_id'];
-    $token = ws_assist_job_token($job, $app_id);
+    $assistant = $as ? (string) $as['assistant'] : 'claude';
+    $app_id = $as ? (int) $as['app_id'] : (int) ws_claude_config()['app_id'];
+    $token = (!$as || ($app_id > 0)) ? ws_assist_job_token($job, $app_id) : '';
+    $readable = $as ? call_user_func($as['readable'], $actor) : ws_assist_claude_readable($actor);
 
-    if ($token === '') {
+    if (($token === '') && (!$as || ($app_id > 0))) {
         return $fail(lang('The job cannot be handed over: the site has no secret to sign its token with.'));
     }
 
@@ -250,24 +261,25 @@ function ws_assist_claude_brief($row)
             return $fail(lang('The record is gone, or the person who runs the flow may not read it.'));
         }
 
-        if (!ws_assist_site_outside_allows($site, 'claude', ws_assist_area_of((string) $item['record_type'], 'read'))) {
+        if (!ws_assist_site_outside_allows($site, $assistant, ws_assist_area_of((string) $item['record_type'], 'read'))) {
             return $fail(lang('Site Settings do not let this record be sent to an outside assistant.'));
         }
 
         $record = ws_assist_record_brief($item, ws_assist_fields_text((array) ($fields['fields'] ?? array())));
     }
 
-    $areas = ws_assist_site_outside_areas($settings['areas'], $site, 'claude');
+    $areas = ws_assist_site_outside_areas($settings['areas'], $site, $assistant);
 
-    return array('ok' => true, 'error' => '', 'text' => ws_assist_claude_handover_text(array(
+    return array('ok' => true, 'error' => '', 'text' => call_user_func($as['handover'] ?? 'ws_assist_claude_handover_text', array(
         'brief'       => $brief,
         'record'      => $record,
         'job_id'      => (int) $job['id'],
         'request_id'  => (int) $row['id'],
         'token'       => $token,
-        'kinds'       => ws_assist_claude_kinds(ws_assist_claude_readable($actor), $settings['areas'], $site),
+        'kinds'       => ws_assist_claude_kinds((array) $readable, $settings['areas'], $site, $assistant),
         'changes'     => ws_assist_proposable($areas, (string) $site['ceiling'], !empty($site['tier3'])),
         'changes_max' => $left,
+        'requests'    => $as['requests'] ?? '/workspace/claude/requests',
     )));
 }
 
@@ -308,10 +320,12 @@ function ws_assist_claude_claimed($row)
  * list, or the decisions, or its end. Nothing is posted: the changes it
  * wrote through the job's route are on the card and in the log already.
  *
- * @param array  $row  ws_ai_requests, with assist_job_id
+ * @param array  $row    ws_ai_requests, with assist_job_id
  * @param string $text
+ * @param bool   $logged its changes were logged as they were written; false
+ *                       for changes kept with the answer (an MCP agent's)
  */
-function ws_assist_claude_answer($row, $text)
+function ws_assist_claude_answer($row, $text, $logged = true)
 {
     $job = ws_assist_job((int) $row['assist_job_id']);
     $card = $job ? (int) $job['message_id'] : 0;
@@ -325,7 +339,7 @@ function ws_assist_claude_answer($row, $text)
         return;
     }
 
-    ws_assist_answered($row, (string) $text, true);
+    ws_assist_answered($row, (string) $text, $logged);
     ws_message_touch($card);
 }
 

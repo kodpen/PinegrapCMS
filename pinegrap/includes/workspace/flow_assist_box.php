@@ -153,10 +153,11 @@ function ws_step_assist_normalize($config)
     $mode = (string) ($config['mode'] ?? '');
     $mode = in_array($mode, ws_step_assist_modes(), true) ? $mode : 'single';
 
-    // Pinegrap AI, Claude or a model assistant, by its request key.
+    // Pinegrap AI, Claude, a model assistant, an app agent or an MCP agent,
+    // by its request key.
     $assistant = is_string($config['assistant'] ?? null) ? trim($config['assistant']) : '';
 
-    if (($assistant !== 'ai') && ($assistant !== 'claude') && !preg_match('/^model:[1-9][0-9]{0,9}$/', $assistant)) {
+    if (($assistant !== 'ai') && ($assistant !== 'claude') && !preg_match('/^(model|agent|mcp):[1-9][0-9]{0,9}$/', $assistant)) {
         $assistant = '';
     }
 
@@ -470,6 +471,11 @@ function ws_step_assist_assistants($viewer)
         $out['claude'] = $claude;
     }
 
+    // App agents with their tier and state, MCP agents (assist_agents.php).
+    if (function_exists('ws_assist_agents_offered')) {
+        $out += ws_assist_agents_offered($viewer);
+    }
+
     return $out;
 }
 
@@ -623,7 +629,8 @@ function ws_step_assist_check($viewer, $config)
     // must hold the read scope of the source's records.
     if ($config['mode'] === 'list') {
         $source = $sources[$config['source']];
-        $readable = ($config['assistant'] === 'claude') ? ws_assist_claude_readable($viewer) : ws_step_assist_readable($viewer, $model);
+        $readable = ($config['assistant'] === 'claude') ? ws_assist_claude_readable($viewer)
+            : ((ws_assist_agents_kind($config['assistant']) !== '') ? ws_assist_agents_readable($config['assistant'], $viewer) : ws_step_assist_readable($viewer, $model));
         $unread = ws_step_assist_source_refusal((string) $assistants[$config['assistant']]['name'], (string) $source['label'], (string) $source['type'], $readable);
 
         if ($unread !== '') {
@@ -710,6 +717,11 @@ function ws_step_assist_channel_allowed($assistant, $model, $channel)
 
     if ((string) $assistant === 'claude') {
         return function_exists('ws_claude_channel_allowed') && ws_claude_channel_allowed($channel);
+    }
+
+    // An app agent by its channel-agent row, an MCP agent as Pinegrap AI.
+    if (function_exists('ws_assist_agents_kind') && (ws_assist_agents_kind($assistant) !== '')) {
+        return ws_assist_agents_channel_allowed((string) $assistant, $channel);
     }
 
     return ((string) $assistant === 'ai') && ws_ai_channel_allowed($channel);
