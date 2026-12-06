@@ -174,7 +174,8 @@ function pg_push_broker_detail($body)
  *
  * register: ok with the endpoint (an https URL of at most 500 characters) on
  * 200 or 201. forget: ok on 2xx, and on 404 and 410, which say the endpoint
- * is already gone. A refusal gives reason (unreachable, unreadable, busy,
+ * is already gone; otherwise reason busy (429), refused (another 3xx or 4xx
+ * but 408) or unreachable. A register refusal gives reason (unreachable, unreadable, busy,
  * token, refused; a 408 is unreachable), the status and code the device is answered with, the
  * field, retry_after in seconds for busy (Retry-After as seconds or an HTTP
  * date, 1 to 3600, 60 when unreadable), and the broker's detail.
@@ -192,7 +193,19 @@ function pg_push_broker_answer($action, $result, $now = null)
 
     if ($action === 'forget') {
         $out['ok'] = (($status >= 200) && ($status < 300)) || ($status === 404) || ($status === 410);
-        $out['reason'] = $out['ok'] ? '' : 'unreachable';
+
+        // A refusal of one endpoint is an answer, so the other endpoints are
+        // still asked; no answer, a timeout, a 5xx or a 429 is not.
+        if ($out['ok']) {
+            $out['reason'] = '';
+        } elseif ($status === 429) {
+            $out['reason'] = 'busy';
+        } elseif (($status >= 300) && ($status < 500) && ($status !== 408)) {
+            $out['reason'] = 'refused';
+        } else {
+            $out['reason'] = 'unreachable';
+        }
+
         return $out;
     }
 
@@ -312,7 +325,8 @@ function pg_push_broker_unanswered($set = null)
  * Has the broker forget native push endpoints whose rows the site is about to
  * delete: a device signed out or revoked, its registration deleted, a row an
  * operator stopped. Asks nothing while no broker is set; a broker that does
- * not answer is not asked again in the same request, and the endpoint, never
+ * not answer, or answers 429, is not asked again in the same request (one
+ * that refuses an endpoint is), and the endpoint, never
  * used again, expires there. The caller deletes the rows itself. Needs
  * includes/push.php.
  *
@@ -340,7 +354,7 @@ function pg_push_broker_forget_endpoints($endpoints, $forget = null)
 
         $answer = call_user_func($forget, (string) $endpoint);
 
-        if ($answer['reason'] === 'unreachable') {
+        if (in_array($answer['reason'], array('unreachable', 'busy'), true)) {
             pg_push_broker_unanswered(true);
         }
     }

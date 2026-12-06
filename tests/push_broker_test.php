@@ -255,3 +255,42 @@ function test_push_broker_request_timeout_is_not_a_refusal()
 	$answer = pg_push_broker_answer('register', array('status' => 408, 'body' => '{"title":"Request Timeout"}'));
 	pg_assert_same(array('unreachable', 503, 'service_unavailable', ''), array($answer['reason'], $answer['status'], $answer['code'], $answer['detail']));
 }
+
+// A broker that answers a forget with a refusal (403, 422) has answered: the
+// person's other devices are still forgotten. Only no answer, a timeout, a
+// 5xx or a 429 stops asking for the rest of the request.
+function test_push_broker_forget_goes_on_after_a_refusal()
+{
+	foreach (array(400, 401, 403, 422) as $status) {
+		$answer = pg_push_broker_answer('forget', array('status' => $status));
+		pg_assert_false($answer['ok'], (string) $status);
+		pg_assert_same('refused', $answer['reason'], (string) $status);
+	}
+
+	foreach (array(0, 408, 500, 504) as $status) {
+		pg_assert_same('unreachable', pg_push_broker_answer('forget', array('status' => $status))['reason'], (string) $status);
+	}
+
+	pg_assert_same('busy', pg_push_broker_answer('forget', array('status' => 429))['reason']);
+
+	pg_push_broker_unanswered(false);
+	$asked = array();
+	$refusing = function ($endpoint) use (&$asked) {
+		$asked[] = $endpoint;
+		return pg_push_broker_answer('forget', array('status' => 403));
+	};
+
+	pg_push_broker_forget_endpoints(array('https://push.pinegrap.com/e/1', 'https://push.pinegrap.com/e/2'), $refusing);
+	pg_assert_same(2, count($asked), 'a refusal is an answer: the next endpoint is asked');
+	pg_assert_false(pg_push_broker_unanswered());
+
+	$asked = array();
+	$busy = function ($endpoint) use (&$asked) {
+		$asked[] = $endpoint;
+		return pg_push_broker_answer('forget', array('status' => 429));
+	};
+
+	pg_push_broker_forget_endpoints(array('https://push.pinegrap.com/e/1', 'https://push.pinegrap.com/e/2'), $busy);
+	pg_assert_same(1, count($asked), 'a busy broker is not asked again in the request');
+	pg_push_broker_unanswered(false);
+}
