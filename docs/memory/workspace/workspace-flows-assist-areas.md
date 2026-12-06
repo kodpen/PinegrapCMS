@@ -8,6 +8,7 @@ description: The Permissions tab of the assistant box: areas and levels, presets
 
 ## Which areas, which levels?
 - `ws_assist_area_rows()`: twelve areas in the tab's order, each with kinds of `ws_change_types()` and the actions a job may propose, `ready`, `narrow` (`forms`, `folder`, `languages`, ''). Ready: `page_info` (page update), `records` (form update), `files` (file update, create), `products` (product, stock, offer update; product_group update/add/remove; variant_set read only), `workspace` (task update, task_note and note create, calendar_event update/create). No new product yet.
+- Also ready: `translations` (translation, record_translation update: `workspace-flows-assist-translations.md`).
 - A deletion only with the box's `tier3` on, where the catalogue has one.
 - Levels `off`, `read`, `propose`, `apply`; the tab offers all four, Off, Reads, Proposes, Applies (`ws_assist_levels_offered()`). Applying and tier 3: `workspace-flows-assist-applies.md`.
 - `ws_assist_area_of($type, $action)`: for `read` the area holding the kind, else the area listing that action; '' for none.
@@ -17,13 +18,13 @@ description: The Permissions tab of the assistant box: areas and levels, presets
 - The canvas meta and the job record's "Job started" line name the preset (`preset` value of the `started` log line; a job begun before shows "mode: Proposes").
 
 ## How is it kept?
-- `ws_step_assist_normalize()` keys `areas` (every area, a missing or unknown level takes its default), `scope`, `never`, `tier3` (true only, default false). A box saved before has page_info and records at propose, the rest read: it reads as "Content editor".
+- `ws_step_assist_normalize()` keys `areas` (every area, a missing or unknown level takes its default), `scope`, `never`, `tier3` (true only, default false). A box saved before has page_info, records and translations at propose, the rest read: it reads as "Content editor".
 - `scope`: `records` {forms: custom form page ids, ≤50}, a page area {folder}, `translations` {languages}; nothing chosen, no key. The tab sets them in Narrow: form chips from the list's form sources, the folder from `ws_assist_folders_offered()` (the Pages list's folder choices for the person).
 - `never` [{type, id, label}] ≤50, added by searching `ws_ref_search` over page, form, product, file. The site's list (`ws_assist_site_settings()['never']`) shows as chips marked "site", not removable here.
 
 ## In which order does the gate decide?
 - `ws_assist_gate_answer($facts)`, pure, each line only lowers: 1 actor cannot read: off, cannot change: read; 2 in "Do not touch" (site's or box's; a stock change is its product's): read; 3 the kind's area off: off, the action's area level (a kind or action in no ready area: read).
-- Then: 4 outside the narrowing (`ws_assist_scope_reaches()`: a record's form, a page's folder or one below it): read; 5 the site's `ceiling`; 6 tier 3: read unless the box's `tier3`, propose unless the site's too; 8 outside the box's hours: propose (`workspace-flows-assist-limits.md`).
+- Then: 4 outside the narrowing (`ws_assist_scope_reaches()`: a record's form, a page's folder or one below it, every language a translation writes): read; 5 the site's `ceiling`; 6 tier 3: read unless the box's `tier3`, propose unless the site's too; 8 outside the box's hours: propose (`workspace-flows-assist-limits.md`).
 - `ws_assist_gate_table()` and `ws_assist_gate_level()` are gone.
 
 ## What else does it change?
