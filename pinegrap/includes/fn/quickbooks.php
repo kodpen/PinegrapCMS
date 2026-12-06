@@ -576,6 +576,24 @@ function quickbooks_state_connected($state, $connection_id, $realm, $company, $n
     return quickbooks_state_parse($state);
 }
 
+/**
+ * Whether a posted form of "Connection details" was drawn for the company
+ * kept now. Account and tax code ids are small numbers in every company, so
+ * a page opened before the company changed would otherwise save its choices
+ * against the new one. Pure.
+ *
+ * @param array $input the posted values (quickbooks_realm)
+ * @param array $state quickbooks_state_parse()
+ * @return bool
+ */
+function quickbooks_form_realm_matches($input, $state)
+{
+    $posted = (is_array($input) && isset($input['quickbooks_realm']) && is_string($input['quickbooks_realm'])) ? $input['quickbooks_realm'] : '';
+    $realm = is_array($state) ? (string) ($state['realm_id'] ?? '') : '';
+
+    return quickbooks_realm_valid($realm) && ($posted === $realm);
+}
+
 /* ---------------------------------------------------------------------------
    State
    --------------------------------------------------------------------------- */

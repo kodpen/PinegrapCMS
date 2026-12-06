@@ -1957,6 +1957,7 @@
     "The Production": "Oyun",
     "The QuickBooks accounts could not be read: {var:1}": "QuickBooks hesapları okunamadı: {var:1}",
     "The QuickBooks accounts were saved.": "QuickBooks hesapları kaydedildi.",
+    "The QuickBooks company changed after this page was opened. Check the choices and save again.": "Bu sayfa açıldıktan sonra QuickBooks şirketi değişti. Seçimleri kontrol edip yeniden kaydedin.",
     "The QuickBooks environment was saved.": "QuickBooks ortamı kaydedildi.",
     "The QuickBooks settings could not be saved.": "QuickBooks ayarları kaydedilemedi.",
     "The QuickBooks tax codes could not be read: {var:1}": "QuickBooks vergi kodları okunamadı: {var:1}",
