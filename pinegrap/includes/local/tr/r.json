@@ -2721,6 +2721,7 @@
     "Run Cron Jobs Automatically": "Cron İşlerini Otomatik Yürüt",
     "Run Cron Jobs Automatically is off, so no engine runs on a schedule: switch it on in Site Settings › Updates and maintenance › Cron Jobs, or use Run now.": "Cron İşlerini Otomatik Yürüt kapalı, bu yüzden hiçbir tarama zamanlamayla çalışmıyor: Site Ayarları › Güncellemeler ve Bakım › Cron işleri bölümünden açın ya da Şimdi çalıştır'ı kullanın.",
     "Run Dates": "Gösterim Dönemi",
+    "Run JavaScript on this page": "Bu sayfada JavaScript çalıştır",
     "Run a project from the site visit to the handover, with its budget, programme and client.": "Bir projeyi bütçesi, iş programı ve müşterisiyle birlikte keşiften teslime kadar yönetin.",
     "Run a short interview that teaches you something": "Size bir şey öğreten kısa bir görüşme yapın",
     "Run a stand, welcome guests or count a collection near you.": "Yakınınızda bir stant yürütün, konukları karşılayın ya da toplanan bağışları sayın.",
