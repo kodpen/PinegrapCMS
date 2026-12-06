@@ -167,8 +167,10 @@ if (!$_POST) {
     // writes ';').
     $separator = pg_csv_read_separator($handle);
 
-    // Get column names from first row of CSV file.
-    $row = fgetcsv($handle, 100000, $separator, '"', '\\');
+    // Get column names from first row of CSV file. No length cap here or
+    // below: with 100,000 an unquoted body cell longer than that was cut and
+    // the rest of its line read as a row of its own.
+    $row = fgetcsv($handle, 0, $separator, '"', '\\');
     
     // If the file is empty then add error and forward user back to previous screen.
     if (!$row) {
@@ -257,7 +259,7 @@ if (!$_POST) {
     $next_line = 2;
 
     // Loops through all rows of data in CSV file, in order to create or update campaign profiles.
-    while ($row = fgetcsv($handle, 100000, $separator, '"', '\\')) {
+    while ($row = fgetcsv($handle, 0, $separator, '"', '\\')) {
         // The file line the row starts on.
         $line = $next_line;
         $next_line += pg_csv_row_lines($row);
