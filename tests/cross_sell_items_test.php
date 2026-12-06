@@ -47,3 +47,110 @@ function test_cross_sell_group_item_shows_its_lowest_price()
 	pg_assert_same(5000, $item['original_price_cents'], 'the sticker price');
 	pg_assert_same('1', $item['has_discount'], 'a discount');
 }
+
+// A card links to the detail page the widget names; without one it links
+// nowhere ('#'). get_cross_sell_items() wrote PATH + '' + '/' + address
+// without a page, '//mug', which a browser opens as the host "mug".
+function test_cross_sell_card_link_without_detail_page()
+{
+	$item = _civ_normalize_xsell_item(array('id' => 7, 'price' => 10, 'address_name' => 'mug', 'url' => '//mug'), '', array());
+	pg_assert_same('#', $item['url'], 'no detail page: no link');
+	$item = _civ_normalize_xsell_item(array('id' => 7, 'price' => 10, 'address_name' => 'red mug', 'url' => '//red mug'), '/shop/', array());
+	pg_assert_same('/shop/red%20mug', $item['url'], 'the detail page and the address');
+}
+
+// Runs get_cross_sell_items() on $request in a fresh PHP with every warning
+// a failure and a database answering from $db: 'together' (the products
+// ordered with the sources, id and number), 'products' (id => row of
+// products), 'page_name' (the detail page's name). Every product is in the
+// root group, a browse group. Returns array('response', 'queries'),
+// array('error' => output), or null when PHP cannot be started again.
+function cross_sell_items_run($request, $db)
+{
+	if (!function_exists('exec') || !defined('PHP_BINARY') || (PHP_BINARY === '')) {
+		return null;
+	}
+	$file = @tempnam(sys_get_temp_dir(), 'pgxsell');
+	if ($file === false) {
+		return null;
+	}
+	$script = <<<'PHP'
+set_error_handler(function ($severity, $message, $file, $line) {
+	throw new ErrorException($message, 0, $severity, $file, $line);
+});
+define('PATH', '/');
+$GLOBALS['queries'] = array();
+function db_items($sql) {
+	$GLOBALS['queries'][] = $sql;
+	if (strpos($sql, 'order_items_2.product_id AS id') !== false) return $GLOBALS['db']['together'];
+	return array();
+}
+function db_item($sql) {
+	$GLOBALS['queries'][] = $sql;
+	if (strpos($sql, "parent_id = '0'") !== false) return array('id' => '1', 'display_type' => 'browse');
+	if (preg_match("/FROM products\s+WHERE id = '(\d+)'/", $sql, $m) && isset($GLOBALS['db']['products'][$m[1]])) return $GLOBALS['db']['products'][$m[1]];
+	return array();
+}
+function db($sql) {
+	$GLOBALS['queries'][] = $sql;
+	if (strpos($sql, 'FROM products_groups_xref') !== false) return '1';
+	return '';
+}
+function e($value) { return addslashes((string) $value); }
+function lang($text) { return $text; }
+function error_response($message = '') { return array('status' => 'error', 'message' => $message); }
+function get_discounted_product_prices() { return array(); }
+function get_page_name($id) { return $GLOBALS['db']['page_name']; }
+function encode_url_path($path) { return str_replace('%2F', '/', rawurlencode((string) $path)); }
+function get_price_info($properties) { return ''; }
+
+require $pg_dir . '/get_cross_sell_items.php';
+
+try {
+	$response = get_cross_sell_items($request);
+} catch (Throwable $error) {
+	echo get_class($error) . ': ' . $error->getMessage() . ' at line ' . $error->getLine();
+	exit(1);
+}
+
+echo json_encode(array('response' => $response, 'queries' => $GLOBALS['queries']));
+PHP;
+	file_put_contents($file, '<?php' . "\n"
+		. '$pg_dir = ' . var_export(PG_FUNCTIONS_DIR, true) . ";\n"
+		. '$request = ' . var_export($request, true) . ";\n"
+		. '$GLOBALS[\'db\'] = ' . var_export($db, true) . ";\n"
+		. $script . "\n");
+	$lines = array();
+	$code = 1;
+	@exec(escapeshellarg(PHP_BINARY) . ' -d display_errors=stderr -d error_reporting=-1 ' . escapeshellarg($file) . ' 2>&1', $lines, $code);
+	@unlink($file);
+	$result = json_decode(implode("\n", $lines), true);
+	if (($code !== 0) || !is_array($result) || !isset($result['response'])) {
+		return array('error' => implode("\n", $lines));
+	}
+	return $result;
+}
+
+function cross_sell_items_db($page_name = 'shop')
+{
+	$row = array('name' => 'MUG-1', 'short_description' => 'Mug', 'image_name' => '', 'price' => '1000', 'selection_type' => 'checkbox', 'address_name' => 'mug', 'inventory' => '0', 'inventory_quantity' => '0');
+	return array(
+		'together'  => array(array('id' => '7', 'number' => '3')),
+		'products'  => array('7' => $row),
+		'page_name' => $page_name,
+	);
+}
+
+// The public action without a catalog detail page answered '//mug': a
+// link to the host "mug". It answers '#' now; with a page, the page's
+// address and the product's.
+function test_cross_sell_items_link_without_detail_page()
+{
+	$run = cross_sell_items_run(array('products' => array(array('id' => 3))), cross_sell_items_db(''));
+	if ($run === null) return;
+	pg_assert_false(isset($run['error']), isset($run['error']) ? $run['error'] : 'runs');
+	pg_assert_same('#', $run['response']['items'][0]['url'], 'no page: no link');
+
+	$run = cross_sell_items_run(array('products' => array(array('id' => 3)), 'catalog_detail_page' => array('id' => 5)), cross_sell_items_db('shop'));
+	pg_assert_same('/shop/mug', $run['response']['items'][0]['url'], 'the page and the address');
+}

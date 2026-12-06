@@ -4556,9 +4556,10 @@ function _civ_normalize_xsell_item($it, $url_prefix, $disc_prices)
     $image_name = isset($it['image_name']) ? (string)$it['image_name'] : '';
     $image_url  = $image_name !== '' ? $base_path . encode_url_path($image_name) : '';
     $address    = isset($it['address_name']) ? (string)$it['address_name'] : '';
-    $url        = isset($it['url']) && $it['url'] !== '' && $it['url'] !== '#'
-                    ? (string)$it['url']
-                    : (($url_prefix !== '' && $address !== '') ? $url_prefix . encode_url_path($address) : '#');
+    // Built from the detail page the widget names, whichever tier gave the
+    // item: get_cross_sell_items() writes '//address' without a page, a
+    // link a browser opens as another host.
+    $url        = ($url_prefix !== '' && $address !== '') ? $url_prefix . encode_url_path($address) : '#';
 
     return array(
         'id'                       => $pid,

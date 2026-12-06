@@ -253,7 +253,10 @@ function get_cross_sell_items($request) {
 
     $added_product_groups = array();
 
-    $url = PATH . encode_url_path(get_page_name($request['catalog_detail_page']['id'] ?? '')) . '/';
+    // Without a detail page an item links nowhere: PATH . '' . '/' would make
+    // '//address', a link a browser opens as another host.
+    $detail_page_name = (string) get_page_name($request['catalog_detail_page']['id'] ?? '');
+    $url = ($detail_page_name !== '') ? PATH . encode_url_path($detail_page_name) . '/' : '';
 
     require_once(dirname(__FILE__) . '/get_catalog_item.php');
 
@@ -323,6 +326,10 @@ function get_cross_sell_items($request) {
         // If we could not find info for item, then skip to next product.
         if (!$response['item']) {
             continue;
+        }
+
+        if ($url === '') {
+            $response['item']['url'] = '#';
         }
 
         $items[] = $response['item'];
