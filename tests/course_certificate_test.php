@@ -105,8 +105,9 @@ function test_course_certificate_completed_event()
 	pg_assert_true(api_webhook_event_is_valid('course.completed'), 'a webhook may subscribe to it');
 	pg_assert_true(in_array('course.completed', pg_event_workspace_events(), true), 'kept for the Workspace');
 
-	$writer = pg_test_function_source('pg_course_mark_done');
-	pg_assert_contains("if (\$out['completed'] && function_exists('pg_announce'))", $writer, 'only a new completion row is announced');
+	pg_assert_contains('pg_course_complete(', pg_test_function_source('pg_course_mark_done'), 'the press completes through the completion writer');
+	$writer = pg_test_function_source('pg_course_complete');
+	pg_assert_contains("if (\$completed && function_exists('pg_announce'))", $writer, 'only a new completion row is announced');
 	pg_assert_contains("pg_announce('course.completed'", $writer);
 
 	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
