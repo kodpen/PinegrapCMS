@@ -119,7 +119,9 @@ function pg_volunteer_board_week_html(array $programme, $monday, $place)
 }
 
 /**
- * The place filter as a segmented control; '' with fewer than two places.
+ * The place filter as a segmented control; '' with fewer than two places
+ * and no place chosen. A chosen place the week has no shift at stays in it,
+ * so the filter can be left in a week whose shifts it hides.
  *
  * @param array  $programme
  * @param array  $places
@@ -129,6 +131,11 @@ function pg_volunteer_board_week_html(array $programme, $monday, $place)
  */
 function pg_volunteer_board_places_html(array $programme, array $places, $monday, $place)
 {
+    if (($place !== '') && !in_array($place, $places, true)) {
+        $places[] = $place;
+        sort($places);
+    }
+
     if (count($places) < 2) {
         return '';
     }
