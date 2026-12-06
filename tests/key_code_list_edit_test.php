@@ -99,3 +99,33 @@ function test_key_code_quick_cells_carry_the_values_their_fields_open_with()
 	pg_assert_same('VIP<1>', $answer['cells']['code']['value'], 'the other cells carry theirs');
 	pg_assert_false(isset($answer['cells']['enabled']), 'the edited cell is the answer itself');
 }
+
+function test_key_code_quick_answer_carries_the_sort_values_of_the_redrawn_cells()
+{
+	$columns = pg_key_code_edit_columns();
+	$row = pg_test_key_code_quick_row(array('expiration_date' => '2027-03-01', 'last_modified_timestamp' => 1767225600));
+	$answer = pg_key_code_quick_saved(pg_key_code_list_row_cells($row, '2026-11-05', $columns), 'expiration_date');
+
+	pg_assert_same((string) strtotime('2027-03-01'), $answer['sort'] ?? null, 'the edited date sorts by its new day, not the one the list was drawn with');
+	pg_assert_same('1767225600', $answer['cells']['last_modified']['sort'] ?? null, 'Last Modified sorts by the save');
+	pg_assert_same('VIP<1>', $answer['cells']['code']['sort'] ?? null, 'a changed code sorts by its new text');
+	pg_assert_same('1', $answer['cells']['enabled']['sort'] ?? null, 'the switches too');
+	pg_assert_false(isset($answer['cells']['notes']['sort']), 'a cell sorted by its text carries none');
+}
+
+function test_key_code_quick_values_as_stored_change_nothing()
+{
+	$row = pg_test_key_code_quick_row(array('enabled' => '0', 'single_use' => '0', 'expiration_date' => '0000-00-00'));
+
+	// What pg_key_code_form_values() gives for the row unchanged: switches
+	// that are off as the unticked boxes post them, a never date as ''.
+	$same = array('VIP<1>', 'SUMMER', '0', '', 'For the fair', '', 'offer_code');
+	pg_assert_false(pg_key_code_quick_changed($same, $row), 'a switch off and a blank date are the stored values');
+
+	$crlf = pg_test_key_code_quick_row(array('notes' => "One\r\nTwo"));
+	pg_assert_false(pg_key_code_quick_changed(array('VIP<1>', 'SUMMER', '1', '2026-12-31', "One\nTwo", '', 'offer_code'), $crlf), 'notes the edit screen stored with CR LF');
+
+	pg_assert_true(pg_key_code_quick_changed(array('VIP<1>', 'SUMMER', '0', '', 'For the fair', '1', 'offer_code'), $row), 'single-use turned on');
+	pg_assert_true(pg_key_code_quick_changed(array('VIP<1>', 'SUMMER', '0', '2027-01-01', 'For the fair', '', 'offer_code'), $row), 'a date given');
+	pg_assert_true(pg_key_code_quick_changed(array('VIP<2>', 'SUMMER', '0', '', 'For the fair', '', 'offer_code'), $row), 'the code');
+}
