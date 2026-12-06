@@ -13,6 +13,7 @@ module: form_payments
 
 ## How is the amount worked out?
 - `pg_form_fee($settings, $values)` (pure): `$settings` plus `product_price` read by the caller. null = no payment (no product, or the product priced 0). Field source: the posted figure through `pg_parse_amount()`, `round()` to minor units; a one-value list is its value. Under the minimum or over the maximum is refused (`below_min`, `above_max`), never moved to the bound; nothing positive is `no_amount`.
+- Past `PG_FORM_FEE_MAX` (2147483647, the INT of `orders.total`): `above_max` whatever the maximum.
 
 ## Where are the setting and the paid state kept?
 - Decided in #6129, step 11.0.158 (`upgrade_2026_11_0_form_fee()`): `custom_form_pages.payment` TEXT NULL holds the setting as JSON (`pg_form_fee_settings_encode()` / `_decode()`; '' or NULL = no fee); `forms.order_id` (indexed) points at the fee order, the order carries nothing; `forms.paid_at` is the completion time, 0 = unpaid. All behind `pg_form_payment_ready()`: code landed before the upgrade reads and writes no fee.
@@ -29,4 +30,4 @@ module: form_payments
 - Custom Form Settings, last rows (`_cfPaymentRows()`): the fee product (`list_fee_products`, the first 2000 by name), the amount source, the field and min/max in major units (stored in minor units), offline. Drawn only when `formMeta.payment` (store on and columns there). Written as one `payment` object (`.sd-cf-pay` handler).
 
 ## Tested?
-- `tests/custom_form_payment_test.php`: the fee from the product price and from a field, bounds, unreadable figures, the setting's shape and its stored JSON, the order's columns, the once-only paid statement gated on the order's paid_at.
+- `tests/custom_form_payment_test.php`: the fee (product, field, bounds, unreadable), the setting and its JSON, the order's columns, the once-only paid statement.
