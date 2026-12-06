@@ -94,7 +94,7 @@ $market_strip = function ($title, $text, $button, $href, $class = 'py-5') use ($
                     $heading('h2', $title, 'h4 fw-semibold mb-1'),
                     $para($text, 'text-body-secondary mb-0'),
                 )),
-                $link($button, $href, 'btn btn-primary rounded-pill px-4 text-nowrap'),
+                $link($button, $href, 'btn btn-primary px-4 text-nowrap'),
             )),
         )),
     ));
@@ -130,8 +130,8 @@ $public_pages[] = array(
                         $para(lang('Bowls, rings, prints and pantry goods from independent makers, in one cart and one delivery.'), 'lead text-body-secondary mb-4'),
                         $search_box('mk-hero-search', 'mb-4 pmk-search'),
                         $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
-                            $link(lang('Shop by category'), '{{page:categories}}', 'btn btn-primary btn-lg rounded-pill px-4'),
-                            $link(lang('Meet the makers'), '{{page:sellers}}', 'btn btn-outline-primary btn-lg rounded-pill px-4'),
+                            $link(lang('Shop by category'), '{{page:categories}}', 'btn btn-primary btn-lg px-4'),
+                            $link(lang('Meet the makers'), '{{page:sellers}}', 'btn btn-outline-primary btn-lg px-4'),
                         )),
                     ), '', '6'),
                     $col(array(
@@ -186,7 +186,7 @@ $public_pages[] = array(
                         $para(lang('How it works'), 'pmk-eyebrow text-uppercase fw-semibold text-primary mb-2'),
                         $heading('h2', lang('Many makers, one order'), 'h2 fw-semibold mb-4'),
                         $market_step_list($market_steps),
-                        $link(lang('How it works'), '{{page:how_it_works}}', 'btn btn-outline-primary rounded-pill px-4 mt-4'),
+                        $link(lang('How it works'), '{{page:how_it_works}}', 'btn btn-outline-primary px-4 mt-4'),
                     ), '', '6'),
                 ), '4', '', 'g-lg-5 align-items-center'),
             )),
@@ -235,7 +235,7 @@ foreach ($categories as $key => $c) {
                     )),
                     $para($c['text'], 'lead text-body-secondary mb-3'),
                     $para(sprintf(lang('Made by %s.'), implode(', ', $maker_names)), 'small text-body-secondary mb-3'),
-                    $link(lang('See the makers'), $makers_in($key), 'btn btn-outline-primary rounded-pill px-4'),
+                    $link(lang('See the makers'), $makers_in($key), 'btn btn-outline-primary px-4'),
                 ), '', '8'),
             ), '4', '', 'g-lg-5 align-items-center mb-4'),
             $row($category_cards, '4'),
@@ -340,8 +340,8 @@ $public_pages[] = array(
                         $heading('h1', lang('Sell with us'), 'display-4 fw-semibold mb-3'),
                         $para(lang('Open a shop with us: we take the photos, the orders and the parcels, you keep making.'), 'lead mb-4'),
                         $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
-                            $link(lang('Apply to Sell'), '{{page:apply}}', 'btn btn-primary btn-lg rounded-pill px-4'),
-                            $link(lang('Meet the makers'), '{{page:sellers}}', 'btn btn-outline-primary btn-lg rounded-pill px-4'),
+                            $link(lang('Apply to Sell'), '{{page:apply}}', 'btn btn-primary btn-lg px-4'),
+                            $link(lang('Meet the makers'), '{{page:sellers}}', 'btn btn-outline-primary btn-lg px-4'),
                         )),
                     ), '', '6'),
                     $col(array(
