@@ -23,11 +23,12 @@ description: Real Estate Agency template (pinegrap-realestate): listings as a co
 ## What did 1.1.0 add?
 - A viewing booked at a free time and the offices on a map on the contact page: [[design-template-realestate-booking-map]].
 
-## What did 1.1.1 change?
-- The theme pass of `realestate-1` (#14087): [[design-template-realestate-theme]]; the palette family `realestate-` ([[designer-blocks-realestate]]), placed on the pages in `realestate-2`.
+## What did 1.1.1 and 1.2.0 change?
+- 1.1.1, `realestate-1` (#14087): the theme pass ([[design-template-realestate-theme]]) and the `realestate-` family ([[designer-blocks-realestate]]).
+- 1.2.0, `realestate-2`: the home and signature pages on that family, with motion ([[design-template-realestate-pages]]).
 
 ## What is the pre- look?
-- `pre-brand`, `pre-eyebrow`, `pre-hero`, `pre-lift`, `pre-price` (tabular figures); two fonts (Fraunces headings, Inter body). `pre-` because Bootstrap owns `pe-`; field ids use `re-`.
+- `pre-brand`, `pre-eyebrow`, `pre-lift`, `pre-price` (tabular figures); two fonts (Fraunces headings, Inter body). `pre-` because Bootstrap owns `pe-`; field ids use `re-`.
 
 ## Which tests cover it?
 - `design_template_realestate_test.php` (data, shared parts, public, listings, requests), `…_standard_test.php`, `…_account_test.php` load the parts; `…_assembly_test.php` the main file: offered without a catalog, pages in order, widgets once and all placed, placeholders name pages and folders, contact search sections, `pre-` classes equal rules, the four comment threads and the reply e-mail card, sample listings kept, Google Reviews after the sample testimonials. It is in the shared lists of the collection-form (`listing_new` too), account-e-mail, submitter-name, consent-privacy and faded-text tests.

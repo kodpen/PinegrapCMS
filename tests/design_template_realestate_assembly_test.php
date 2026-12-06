@@ -325,3 +325,117 @@ function test_realestate_assembly_follows_the_theme()
 	pg_assert_true(strpos($about, 'link-body-emphasis text-decoration-none') !== false, 'the breadcrumb\'s link is the body\'s emphasis colour');
 	pg_assert_same(0, strpos($about, 'link-secondary text-decoration-none') !== false ? 1 : 0, 'no second-colour breadcrumb link');
 }
+
+// The nodes of a tree with a label, by the label the layer tree shows.
+function _test_re_asm_labelled($tree, $label)
+{
+	$nodes = array();
+	_test_re_asm_tpl_nodes($tree, $nodes);
+	$out = array();
+	foreach ($nodes as $n) {
+		if (isset($n['props']['_label']) && $n['props']['_label'] === $label) $out[] = $n;
+	}
+	return $out;
+}
+
+// The home and the signature pages on the Real Estate blocks (1.2.0): the
+// home opens on the Search Hero (one h1, every kind of home and every
+// neighbourhood opening the listings with the filter set, the newest
+// sample listing pinned with its price), the Neighbourhood Guide shows
+// three neighbourhoods on the home and all five on their own page, each
+// card linking its page and its homes; the list pages carry the search
+// panel aimed at their own list; the listing page is the Key Facts grid of
+// the record's fields beside the price card with both ways to a viewing.
+// Every pg-realestate- class the template uses has its rule in User
+// Styles, and the motion is the interactions on nodes.
+function test_realestate_assembly_pages_on_the_realestate_blocks()
+{
+	$tpl = _test_re_asm_tpl();
+	pg_assert_same('1.2.0', $tpl['version'], 'the version moved');
+	$home = _test_re_asm_page('home');
+	$json = json_encode($home['tree'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+
+	$hero = _test_re_asm_labelled($home['tree'], lang('Real Estate Hero'));
+	pg_assert_same(1, count($hero), 'the search hero');
+	$nodes = array();
+	_test_re_asm_tpl_nodes($hero[0], $nodes);
+	$h1 = 0;
+	$hrefs = array();
+	$texts = array();
+	foreach ($nodes as $n) {
+		if (($n['props']['tag'] ?? '') === 'h1') $h1++;
+		if (isset($n['props']['href'])) $hrefs[] = $n['props']['href'];
+		if (isset($n['props']['text'])) $texts[] = $n['props']['text'];
+	}
+	pg_assert_same(1, $h1, 'one h1 in the hero');
+	foreach (array('{{page:buy}}', '{{page:rent}}', '{{page:listings}}') as $h) pg_assert_true(in_array($h, $hrefs, true), "the hero links $h");
+	foreach (array(lang('Apartment'), lang('Shop'), lang('Land')) as $t) {
+		pg_assert_true(in_array('{{page:listings}}?type=' . rawurlencode($t), $hrefs, true), "the hero filters by $t");
+	}
+	foreach (array(lang('Seafront'), lang('Business District')) as $a) {
+		pg_assert_true(in_array('{{page:listings}}?area=' . rawurlencode($a), $hrefs, true), "the hero filters by $a");
+	}
+	pg_assert_true(in_array(lang('Bright two-bedroom flat with a sea view'), $texts, true) && in_array('$385,000', $texts, true), 'the pinned listing and its price');
+	pg_assert_same(1, count(_test_re_asm_labelled($home['tree'], lang('Newest Listing'))), 'one pinned listing');
+	pg_assert_same(0, strpos($json, 'pre-hero') !== false ? 1 : 0, 'the old hero wash is gone');
+
+	$guide = _test_re_asm_labelled($home['tree'], lang('Real Estate (Neighbourhood Guide)'));
+	pg_assert_same(1, count($guide), 'the guide on the home');
+	pg_assert_same(3, substr_count(json_encode($guide[0]), 'pg-realestate-area '), 'three neighbourhoods on the home');
+	pg_assert_contains('{{page:neighbourhoods}}', json_encode($guide[0], JSON_UNESCAPED_SLASHES), 'the link to all of them');
+	$all = json_encode(_test_re_asm_page('neighbourhoods')['tree'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+	pg_assert_same(5, substr_count($all, 'pg-realestate-area '), 'five on the neighbourhoods page');
+	foreach (array('seafront', 'oldtown', 'parkside', 'hillside', 'business') as $k) {
+		pg_assert_contains('{{page:area_' . $k . '}}', $all, "the card links area_$k");
+		$area = json_encode(_test_re_asm_page('area_' . $k)['tree'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+		pg_assert_contains('pg-realestate-costs', $area, "area_$k: its prices");
+		pg_assert_contains('pg-realestate-specs', $area, "area_$k: its walking times");
+	}
+	pg_assert_same(0, preg_match('/\{var\}/', $all), 'walking times filled');
+
+	foreach (array('buy', 'rent', 'listings') as $k) {
+		$list = json_encode(_test_re_asm_page($k)['tree'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+		pg_assert_contains('{{page:' . $k . '}}?type=' . rawurlencode(lang('Villa')), $list, "$k: the panel narrows its own list");
+		pg_assert_contains(lang('Search Box'), $list, "$k: the search panel");
+	}
+
+	$detail = $tpl['widgets']['listing_detail']['tree'];
+	$facts = _test_re_asm_labelled($detail, lang('Key Facts'));
+	pg_assert_same(1, count($facts), 'the key facts grid');
+	pg_assert_same('dl', $facts[0]['props']['tag'], 'a description list');
+	$tokens = array();
+	foreach ($facts[0]['children'] as $cell) {
+		$cn = array();
+		_test_re_asm_tpl_nodes($cell, $cn);
+		foreach ($cn as $n) if (isset($n['props']['_bindings']['text'])) $tokens[] = $n['props']['_bindings']['text'];
+	}
+	pg_assert_same(array('deal', 'type', 'status', 'area', 'bedrooms', 'bathrooms', 'size', 'agent'), $tokens, 'eight facts read from the record');
+	$aside = json_encode(_test_re_asm_labelled($detail, lang('Price Card')), JSON_UNESCAPED_SLASHES);
+	pg_assert_contains('pg-realestate-aside', $aside, 'the sticky price card');
+	pg_assert_contains('{{page:book_online}}', $aside, 'the booking link');
+	pg_assert_contains('__page_link', $aside, 'the viewing request link');
+
+	$styles = json_decode($tpl['assets']['css'], true);
+	$css = $styles[0]['content'];
+	$used = '';
+	foreach (array($tpl['pages'], $tpl['widgets']) as $set) {
+		foreach ($set as $item) $used .= json_encode($item['tree']);
+	}
+	preg_match_all('/\bpg-realestate-[a-z-]+/', $used, $m);
+	pg_assert_true(count(array_unique($m[0])) >= 8, 'the blocks\' classes are placed');
+	foreach (array_unique($m[0]) as $cls) {
+		if ($cls === 'pg-realestate-fact' || $cls === 'pg-realestate-costs') continue;
+		pg_assert_true((bool)preg_match('/\.' . preg_quote($cls, '/') . '(?![\w-])/', $css), "$cls has its rule");
+	}
+	pg_assert_contains('.pg-ratio-16x9', $css, 'the guide\'s picture ratio');
+
+	$moving = 0;
+	$hn = array();
+	_test_re_asm_tpl_nodes($home['tree'], $hn);
+	foreach ($hn as $n) {
+		if (empty($n['props']['_fx'])) continue;
+		$moving++;
+		pg_assert_true(in_array($n['props']['_fx']['effect'], array('fade', 'slide-up'), true), 'a known entrance');
+	}
+	pg_assert_true($moving >= 10, 'the home moves where it fits');
+}
