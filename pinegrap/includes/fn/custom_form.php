@@ -2503,8 +2503,11 @@ function pg_cf_apply_field_bindings(&$tree, $map, $lf = null, $cf_folder_id = 0,
                 $tree['props']['id'] = 'cf_' . $field_id . ($cf_seq[$field_id] > 0 ? '_' . $cf_seq[$field_id] : '');
             }
 
-            // A multi-select and a checkbox group post an array.
-            $array_post = ($tag_lc === 'select' && !empty($row['multiple']))
+            // A multi-select, a checkbox group and a ranking's pick lists
+            // (one a place, pg_cf_ranking_mark()) post an array.
+            $cf_rank = isset($tree['props']['_pg_cf_rank']) ? (int)$tree['props']['_pg_cf_rank'] : null;
+            unset($tree['props']['_pg_cf_rank']);
+            $array_post = ($tag_lc === 'select' && (!empty($row['multiple']) || $cf_rank !== null))
                        || ($input_type === 'checkbox' && !empty($row['multiple']));
             $set_attr($tree['props']['_attrs'], 'name', $field_id . ($array_post ? '[]' : ''));
 
@@ -2655,6 +2658,9 @@ function pg_cf_apply_field_bindings(&$tree, $map, $lf = null, $cf_folder_id = 0,
                 $hit = is_array($stored) ? in_array($own, $stored, true) : ((string)$stored === $own && $own !== '');
                 if ($hit) $set_attr($tree['props']['_attrs'], 'checked', '');
                 elseif ($stored !== '' && $stored !== null) $set_attr($tree['props']['_attrs'], 'checked', null);
+            } elseif ($tag_lc === 'select' && $cf_rank !== null) {
+                $cf_pick = pg_cf_ranking_pick($row, $stored, $cf_rank);
+                if ($cf_pick !== null) pg_cf_select_stored_option($tree, $cf_pick);
             } elseif ($tag_lc === 'select') {
                 pg_cf_select_stored_option($tree, $stored);
             } elseif ($input_type !== 'file' && $input_type !== 'password') {
@@ -2741,6 +2747,7 @@ function pg_cf_apply_field_bindings(&$tree, $map, $lf = null, $cf_folder_id = 0,
         // A star rating's row takes its shape from the stored kind; read
         // while its radios still carry the names they were drawn with.
         pg_cf_rating_draw($tree, $map);
+        pg_cf_ranking_mark($tree, $map);
 
         foreach ($tree['children'] as &$child) {
             pg_cf_apply_field_bindings($child, $map, $lf, $cf_folder_id, $staff, $url_values);
@@ -4272,6 +4279,10 @@ function _pg_cf_controls($widget_tree, $page_id = 0)
                         elseif ($cf['label'] !== '')                $label = $cf['label'];
                         elseif ($id !== '' && isset($labels[$id]))  $label = $labels[$id];
                     }
+                } elseif ($legend !== '' && $tag === 'select' && pg_cf_rules_are_ranking($cf['rules'])) {
+                    // A ranking's pick lists are one field; each <label for>
+                    // is a place number.
+                    $label = $legend;
                 } else {
                     if ($id !== '' && isset($labels[$id]))      $label = $labels[$id];
                     elseif ($cf['label'] !== '')                $label = $cf['label'];

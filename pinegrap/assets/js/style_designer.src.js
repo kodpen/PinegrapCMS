@@ -1786,6 +1786,11 @@ const StyleDesigner = (function () {
         return _cfTagOf(n) === 'table' && _cfHasAttr(n, 'data-pg-table');
     }
 
+    // A ranking (board N4): <ol data-pg-ranking>.
+    function _cfIsRankingQ(n) {
+        return _cfTagOf(n) === 'ol' && _cfHasAttr(n, 'data-pg-ranking');
+    }
+
     function _cfIsCheck(node) {
         var it = _cfInputType(node);
         return it === 'checkbox' || it === 'radio';
@@ -1993,7 +1998,7 @@ const StyleDesigner = (function () {
         })(root);
 
         var out = [];
-        (function walk(n, legend, fieldset, table) {
+        (function walk(n, legend, fieldset, table, ranking) {
             if (!n) return;
             var tag = _cfTagOf(n);
             if (tag === 'fieldset' && Array.isArray(n.children)) {
@@ -2007,17 +2012,19 @@ const StyleDesigner = (function () {
             // legend around the table stays its title.
             if (_cfIsTableQ(n)) table = n;
             if (table && tag === 'tr') fieldset = n;
+            // A ranking's pick lists, one a place, are one field.
+            if (_cfIsRankingQ(n)) ranking = n;
             if (_cfIsFormControl(n)) {
                 var id = _cfNodeAttr(n, 'id') || '';
                 out.push({
                     node: n, tag: tag, itype: _cfInputType(n), check: _cfIsCheck(n),
                     name: _cfControlName(n), id: id,
                     label: (id && labels[id]) ? labels[id] : null,
-                    legend: legend, fieldset: fieldset, table: table
+                    legend: legend, fieldset: fieldset, table: table, ranking: ranking
                 });
             }
-            if (Array.isArray(n.children)) n.children.forEach(function (c) { walk(c, legend, fieldset, table); });
-        })(root, null, null, null);
+            if (Array.isArray(n.children)) n.children.forEach(function (c) { walk(c, legend, fieldset, table, ranking); });
+        })(root, null, null, null, null);
         return out;
     }
 
@@ -2037,6 +2044,12 @@ const StyleDesigner = (function () {
                 var title = c.legend ? _cfNodeText(c.legend) : '';
                 return { el: rowHead, kind: 'row', row: rowText, text: title !== '' ? title + ' · ' + rowText : rowText };
             }
+        }
+        // A ranking's pick lists are named by the legend; each <label for>
+        // is a place number (_pg_cf_controls()).
+        if (c.ranking && c.tag === 'select' && c.legend && _cfNodeText(c.legend) !== ''
+            && (_cfRulesOf(owner).kind || {}).is === 'ranking') {
+            return { el: c.legend, kind: 'legend', text: _cfNodeText(c.legend) };
         }
         if (c.check) {
             if (c.legend && _cfNodeText(c.legend) !== '') return { el: c.legend, kind: 'legend', text: _cfNodeText(c.legend) };
@@ -2069,17 +2082,19 @@ const StyleDesigner = (function () {
                 var rss = String(rec.rss_field || '');
                 if (rss && roles[rss]) rss = '';
                 if (rss && _cfRoleSingle(rss)) roles[rss] = true;
+                var fKind = _cfKindOf(c.node) || { is: _cfControlType(c.node) };
                 byKey[key] = {
                     key: key, name: c.name, lead: c.node, members: [],
                     label: src.text || c.name, labelSource: src,
-                    type: _cfControlType(c.node), check: c.check,
+                    // A ranking is stored as a text area (pg_cf_ranking_control()).
+                    type: fKind.is === 'ranking' ? 'text area' : _cfControlType(c.node), check: c.check,
                     required: _cfHasAttr(c.node, 'required'),
                     rss_field: rss,
                     contact_field: String(rec.contact_field || ''),
                     url_param: String(rec.url_param || ''),
                     office_use_only: !!rec.office_use_only,
                     rich: _cfRichOn(c.node) === true,
-                    kind: _cfKindOf(c.node) || { is: _cfControlType(c.node) },
+                    kind: fKind,
                     id: _cfRowId(c.node)
                 };
                 order.push(byKey[key]);
@@ -2210,6 +2225,11 @@ const StyleDesigner = (function () {
         var me = null;
         for (var i = 0; i < list.length; i++) if (list[i].node === node) { me = list[i]; break; }
         if (!me) return node;
+        if (me.ranking && me.tag === 'select') {
+            for (var r = 0; r < list.length; r++) {
+                if (list[r].ranking === me.ranking && list[r].tag === 'select') return list[r].node;
+            }
+        }
         if (!me.check || !me.fieldset) return node;
         for (var j = 0; j < list.length; j++) {
             if (list[j].fieldset === me.fieldset && list[j].itype === me.itype) return list[j].node;
@@ -2238,6 +2258,9 @@ const StyleDesigner = (function () {
     function _cfUrlParamApplies(lead, members) {
         var type = _cfControlType(lead);
         if (type === 'file upload' || _cfInputType(lead) === 'password') return false;
+        // A ranking starts at the design's order (pg_cf_ranking_control()).
+        var leadKind = lead.props && lead.props._cf && lead.props._cf.rules && lead.props._cf.rules.kind;
+        if (leadKind && leadKind.is === 'ranking') return false;
         if (type === 'check box') {
             var values = [];
             (members || [lead]).forEach(function (n) {
@@ -2320,16 +2343,21 @@ const StyleDesigner = (function () {
         var fsLead  = [];    // [{fieldset, itype, name}] — radios and boxes in one fieldset are two questions
         list.forEach(function (c) {
             var key = c.name.toLowerCase();
-            if (c.check && c.fieldset) {
+            // A ranking's pick lists share the first one's name, as a group
+            // in a fieldset does.
+            var rankSel = !!(c.ranking && c.tag === 'select');
+            var grp = rankSel ? c.ranking : (c.check ? c.fieldset : null);
+            var gtype = rankSel ? 'ranking' : c.itype;
+            if (grp) {
                 var lead = null;
                 for (var i = 0; i < fsLead.length; i++) {
-                    if (fsLead[i].fieldset === c.fieldset && fsLead[i].itype === c.itype) { lead = fsLead[i]; break; }
+                    if (fsLead[i].fieldset === grp && fsLead[i].itype === gtype) { lead = fsLead[i]; break; }
                 }
                 if (!lead) {
                     var name = c.name;
                     if (!name || claimed[key]) name = fresh(c);
                     claimed[name.toLowerCase()] = 'fs';
-                    lead = { fieldset: c.fieldset, itype: c.itype, name: name };
+                    lead = { fieldset: grp, itype: gtype, name: name };
                     fsLead.push(lead);
                 }
                 if (c.name !== lead.name) rename(c.node, lead.name);
@@ -2855,6 +2883,25 @@ const StyleDesigner = (function () {
             html += row(_sdT('Columns'), tqList('sd-cf-tq-col', _cfTableCols(tableAt.table), _sdT('Column'), _sdT('Add column'), 2) +
                 _cfHint(esc(_sdT('Each row is a field of its own, listed as "Table · Row"; the columns are its answers. A required table asks every row.'))));
         }
+        // A ranking (board N4): its options, each a place and a pick list.
+        var rankList = (fieldKind && fieldKind.is === 'ranking') ? _cfRankingOf(ruleLead) : null;
+        if (rankList) {
+            var rankOpts = _cfRankingOptions(rankList), rankHtml = '';
+            rankOpts.forEach(function (t, i) {
+                // The Options panel's row look (.sd-choice-btn).
+                rankHtml += '<div class="d-flex align-items-center gap-1 mb-1">' +
+                    '<input type="text" class="form-control form-control-sm sd-cf-rk-opt" data-i="' + i + '" maxlength="200" value="' + esc(t) + '"' +
+                        ' aria-label="' + esc(_sdT('Option {var}', i + 1)) + '">' +
+                    (rankOpts.length <= 2 ? '' :
+                    '<button type="button" class="sd-choice-btn sd-cf-rk-opt-del" data-i="' + i + '"' +
+                        ' title="' + esc(_sdT('Remove')) + '" aria-label="' + esc(_sdT('Remove')) + '"><span class="bi bi-x-lg"></span></button>') + '</div>';
+            });
+            if (rankOpts.length < CF_RANKING_MAX) {
+                rankHtml += '<button type="button" class="btn btn-sm btn-outline theme-primary w-100 sd-cf-rk-opt-add"><span class="bi bi-plus-lg me-1"></span>' + esc(_sdT('Add choice')) + '</button>';
+            }
+            html += row(_sdT('Options'), rankHtml +
+                _cfHint(esc(_sdT('Each option is a place. The answer is the options in the visitor\'s order, one per line.'))));
+        }
         // "Require this field if" and "Show this field if" (board C1): up to
         // three condition rows on the other fields of the form. On the site a
         // shown rule hides the field's row and the server drops its value.
@@ -2916,7 +2963,12 @@ const StyleDesigner = (function () {
     // {is, table, row}; null for any other control.
     function _cfKindOf(lead) {
         var k = _cfRulesOf(lead).kind;
-        if (!k || typeof k !== 'object' || _cfInputType(lead) !== 'radio') return null;
+        if (!k || typeof k !== 'object') return null;
+        if (k.is === 'ranking') {
+            var rList = (_cfTagOf(lead) === 'select') ? _cfRankingOf(lead) : null;
+            return rList ? { is: 'ranking', options: _cfRankingOptions(rList) } : null;
+        }
+        if (_cfInputType(lead) !== 'radio') return null;
         if (k.is === 'table') {
             var tid = _cfTableIdClean(k.table);
             return tid ? { is: 'table', table: tid, row: _cfTableRowClean(k.row) } : null;
@@ -3261,6 +3313,107 @@ const StyleDesigner = (function () {
             (n.children || []).forEach(walk);
         })(root);
         return touched;
+    }
+
+    /* ── A ranking (board N4) ─────────────────────────────────────────────
+       An <ol data-pg-ranking>: a row a place, each its place number (a
+       <label for>) and a pick list of every option, the place's option
+       chosen. The pick lists share one name and the first carries the kind
+       {is: 'ranking'}; the save stores one text area field whose kind holds
+       the options (pg_cf_ranking_control()). */
+
+    var CF_RANKING_MAX = 20;
+
+    function _cfRankingRows(list) {
+        return _cfTableKids(list, 'li');
+    }
+
+    function _cfRankingSelect(li) {
+        return _cfTableKids(li, 'select')[0] || null;
+    }
+
+    // The options: the first pick list's, in order.
+    function _cfRankingOptions(list) {
+        var first = null;
+        _cfRankingRows(list).some(function (li) { first = _cfRankingSelect(li); return !!first; });
+        return first ? _cfTableKids(first, 'option').map(function (o) {
+            var v = _cfNodeAttr(o, 'value');
+            return v === null ? _cfNodeText(o) : v;
+        }) : [];
+    }
+
+    // The ranking a node stands in, climbing its parents; null for none.
+    function _cfRankingOf(n) {
+        for (var i = 0; n && i < 4; i++) {
+            if (_cfIsRankingQ(n)) return n;
+            var found = _sdAnyParent(n);
+            n = found && found.parent;
+        }
+        return null;
+    }
+
+    /* @pg-site-output */
+    function _cfRankingOption(text, chosen) {
+        var attrs = [{ name: 'value', value: text }];
+        if (chosen) attrs.push({ name: 'selected', value: '' });
+        return createNode('semantic', { tag: 'option', text: text, customName: _sdT('Option'), _attrs: attrs });
+    }
+
+    // One place: its number and a pick list of every option.
+    /* @pg-site-output */
+    function _cfRankingRow(name, oid, place, options) {
+        return createNode('semantic', { tag: 'li', cssClass: 'pg-ranking-row', customName: _sdT('Place') }, [
+            createNode('semantic', { tag: 'label', cssClass: 'pg-ranking-place', text: String(place), customName: _sdT('Place'),
+                _attrs: [{ name: 'for', value: oid }] }),
+            createNode('semantic', { tag: 'select', cssClass: 'form-select', id: oid, _attrs: [{ name: 'name', value: name }] },
+                options.map(function (t, i) { return _cfRankingOption(t, i === place - 1); }))
+        ]);
+    }
+
+    /**
+     * Give a ranking a row a place for `options`: every pick list lists
+     * them all and place i chooses option i, the design's order. The rows
+     * already there are kept in order (the first pick list carries the
+     * field's `_cf`), the rest are new; rows past the count go.
+     */
+    /* @pg-site-output */
+    function _cfRankingFill(list, options) {
+        var rows = _cfRankingRows(list);
+        var lead = rows.length ? _cfRankingSelect(rows[0]) : null;
+        var name = lead ? (_cfNodeAttr(lead, 'name') || '') : '';
+        var stem = (lead && _cfNodeAttr(lead, 'id')) || ('r' + _cfTableUid());
+        list.children = options.map(function (t, i) {
+            var li = rows[i], sel = li ? _cfRankingSelect(li) : null;
+            if (!sel) return _cfRankingRow(name, stem + '_' + _cfTableUid() + '_' + i, i + 1, options);
+            sel.children = options.map(function (o, j) { return _cfRankingOption(o, j === i); });
+            var place = _cfTableKids(li, 'label')[0];
+            if (place) _cfSetNodeText(place, String(i + 1));
+            return li;
+        });
+    }
+
+    /**
+     * Change a ranking's options: op 'add', 'set' or 'del', `i` the
+     * option's place, `text` its new text. At least two and at most
+     * CF_RANKING_MAX options stay, and two never share a text (it is the
+     * stored answer). Returns whether the ranking changed.
+     */
+    function _cfRankingEdit(list, op, i, text) {
+        var opts = _cfRankingOptions(list), t = _cfTableRowClean(text);
+        if (op === 'add') {
+            if (opts.length >= CF_RANKING_MAX) return false;
+            opts.push((t && opts.indexOf(t) === -1) ? t : _cfTableFresh(opts, _sdT('Option'), opts.length + 1));
+        } else if (op === 'set') {
+            if (i < 0 || i >= opts.length || t === '' || (opts.indexOf(t) !== -1 && opts.indexOf(t) !== i)) return false;
+            opts[i] = t;
+        } else if (op === 'del') {
+            if (opts.length <= 2 || i < 0 || i >= opts.length) return false;
+            opts.splice(i, 1);
+        } else {
+            return false;
+        }
+        _cfRankingFill(list, opts);
+        return true;
     }
 
     /* ── The condition rows of a rule (board C1) ─────────────────────────
@@ -4020,6 +4173,27 @@ const StyleDesigner = (function () {
             var add = host.querySelector('.' + pair[0] + '-add');
             if (add) add.addEventListener('click', function () { tableEdit(pair[1] + '-add', -1, ''); });
         });
+        // A ranking's options (_cfRankingEdit()).
+        var rankEdit = function (op, i, text) {
+            var rl = _cfRankingOf(_cfFieldLeadOf(node, w.tree));
+            if (!rl) return;
+            saveState();
+            if (!_cfRankingEdit(rl, op, i, text)) {
+                if (typeof renderProperties === 'function') renderProperties();
+                return;
+            }
+            var kept = (function has(n) { return n === selectedNode || (n.children || []).some(has); })(rl);
+            if (!kept) selectedNode = _cfRankingSelect(_cfRankingRows(rl)[0]) || selectedNode;
+            commit(true);
+        };
+        host.querySelectorAll('input.sd-cf-rk-opt').forEach(function (el) {
+            el.addEventListener('change', function () { rankEdit('set', parseInt(el.getAttribute('data-i'), 10), el.value); });
+        });
+        host.querySelectorAll('.sd-cf-rk-opt-del').forEach(function (el) {
+            el.addEventListener('click', function () { rankEdit('del', parseInt(el.getAttribute('data-i'), 10), ''); });
+        });
+        var rankAdd = host.querySelector('.sd-cf-rk-opt-add');
+        if (rankAdd) rankAdd.addEventListener('click', function () { rankEdit('add', -1, ''); });
         _cfBindRuleRows(host, node, w, commit);
         on('sd-cf-folder', 'change', function (el) {
             _cfRec(lead).upload_folder_id = parseInt(el.value, 10) || 0;
@@ -4056,6 +4230,7 @@ const StyleDesigner = (function () {
         rating:     { label: _sdT('Star rating'),      control: 'rating',   type: 'radio',          icon: 'bi-star-half',                name: 'puan' },
         scale:      { label: _sdT('Scale question'),   control: 'scale',    type: 'radio',          icon: 'bi-speedometer2',             name: 'olcek' },
         table:      { label: _sdT('Table question'),   control: 'table',    type: 'radio',          icon: 'bi-table',                    name: 'tablo' },
+        ranking:    { label: _sdT('Ranking'),          control: 'ranking',  type: 'select',         icon: 'bi-sort-numeric-down',        name: 'siralama' },
         toggle:     { label: _sdT('Switch'),          control: 'check',    type: 'checkbox',       icon: 'bi-toggle-on',                name: 'anahtar', cssExtra: 'form-switch' },
         date:       { label: _sdT('Date'),            control: 'input',    type: 'date',           icon: 'bi-calendar-date',            name: 'tarih' },
         time:       { label: _sdT('Time'),             control: 'input',    type: 'time',           icon: 'bi-clock',                    name: 'saat' },
@@ -4076,7 +4251,7 @@ const StyleDesigner = (function () {
 
     // The palette's Form category, from the table above, in this order.
     var CF_PALETTE_ORDER = ['text', 'email', 'tel', 'number', 'url', 'password', 'textarea', 'select', 'multi',
-                            'checkbox', 'checkgroup', 'radiogroup', 'rating', 'scale', 'table', 'toggle', 'date', 'time', 'datetime', 'file',
+                            'checkbox', 'checkgroup', 'radiogroup', 'rating', 'scale', 'table', 'ranking', 'toggle', 'date', 'time', 'datetime', 'file',
                             'color', 'range', 'hidden', 'floating', 'label', 'group', 'step', 'submit', 'reset', 'captcha', 'form'];
 
     /**
@@ -4207,6 +4382,19 @@ const StyleDesigner = (function () {
                         ]),
                         createNode('semantic', { tag: 'tbody', customName: _sdT('Table Body') }, tRows)
                     ])
+                ]);
+            }
+            case 'ranking': {
+                // A ranking (board N4): a row a place, each its number and a
+                // pick list of every option; the kind sits on the first.
+                var rOpts = [1, 2, 3].map(function (n) { return _sdT('Option {var}', n); });
+                var rList = createNode('semantic', { tag: 'ol', cssClass: 'list-unstyled pg-ranking', customName: def.label,
+                    _attrs: [{ name: 'data-pg-ranking', value: '' }] }, [_cfRankingRow(def.name, id, 1, rOpts)]);
+                _cfRec(_cfRankingSelect(rList.children[0])).rules = { kind: { is: 'ranking' } };
+                _cfRankingFill(rList, rOpts);
+                return createNode('semantic', { tag: 'fieldset', cssClass: 'mb-3', customName: def.label }, [
+                    createNode('semantic', { tag: 'legend', cssClass: 'form-label fs-6', text: def.label, customName: _sdT('Title') }),
+                    rList
                 ]);
             }
             case 'check': {
@@ -8452,6 +8640,11 @@ const StyleDesigner = (function () {
         // On the canvas a cell's radio and label stand in wrappers: the
         // label stays in the cell's flow, so the radio can be picked.
         '.pg-table td > .sd-wrap { display:inline-block; } .pg-table td > .sd-wrap > label { position:static; }',
+        // A ranking (board N4): the same text as the site's
+        // pg_cf_ranking_css(), the look without script.
+        '.pg-ranking{clear:left;padding:0;margin-bottom:0}.pg-ranking-row{display:flex;align-items:center;gap:.5rem;margin-bottom:.5rem}.pg-ranking-place{flex:0 0 2rem;min-height:44px;margin:0;display:flex;align-items:center;justify-content:center;font-weight:600}.pg-ranking-row select{flex:1 1 auto;width:auto;min-width:0;min-height:44px}',
+        // On the canvas a row's number and pick list stand in wrappers.
+        '.pg-ranking-row > .sd-wrap:has(> select) { flex:1 1 auto; min-width:0; } .pg-ranking-row > .sd-wrap > select { width:100%; } .pg-ranking-row > .sd-wrap:has(> .pg-ranking-place) { flex:0 0 2rem; }',
     ];
 
     // The canvas stylesheet for this design: everything for a Bootstrap design,
@@ -58896,6 +59089,8 @@ const StyleDesigner = (function () {
         if (!kind) return '';
         // A star rating's options are its numbers (Form Field: "How many").
         if (kind === 'check' && (_cfRatingRowOf(n) || _cfScaleRowOf(n) || _cfInTableQ(n))) return '';
+        // A ranking's options are edited in Form Field ("Options").
+        if (kind === 'select' && _cfRankingOf(n)) return '';
         var list = _sdReadChoices(n);
 
         var rows = '';
@@ -101933,6 +102128,8 @@ const StyleDesigner = (function () {
             if (el.closest(_SD_CANVAS_AUDIT_SKIP)) return;
             var type = (el.getAttribute('type') || 'text').toLowerCase();
             if (el.tagName === 'INPUT' && _SD_ENTRY_NOT_TYPED.indexOf(type) !== -1) return;
+            // A ranking's pick lists, one a place, are one choice.
+            if (el.tagName === 'SELECT' && el.closest('ol[data-pg-ranking]')) return;
             var scope = el.closest('form') || el.closest('.sd-system-wrap');
             var purpose = scope ? _sdEntryPurpose(el) : '';
             if (!purpose) return;

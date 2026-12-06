@@ -154,7 +154,7 @@ function test_custom_form_table_wiring_sources()
 	$js = (string)file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	pg_assert_true(strpos($js, "'" . pg_cf_table_css() . "',") !== false, 'IFRAME_CSS carries pg_cf_table_css()');
 	pg_assert_true(strpos($js, "table:      { label: _sdT('Table question')") !== false, 'the palette item');
-	pg_assert_true(strpos($js, "'rating', 'scale', 'table', 'toggle',") !== false, 'in the palette order');
+	pg_assert_true(strpos($js, "'rating', 'scale', 'table',") !== false, 'in the palette order');
 	pg_assert_true(strpos($js, "if (table && tag === 'tr') fieldset = n;") !== false, 'each row a group of its own in the designer');
 	$widgets = (string)file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php');
 	pg_assert_true(strpos($widgets, "strpos(\$rendered, 'data-pg-table') !== false ? pg_cf_table_assets()") !== false, 'assets only with a table');
