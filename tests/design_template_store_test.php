@@ -68,3 +68,24 @@ function test_design_template_store_affiliate_page()
 	}
 	pg_assert_same(1, $fx, 'one moving part: the steps');
 }
+
+// The theme pass of 1.3.1: no sample colour of one palette, no fixed
+// status tint for a note, primary text on the grey surfaces readable in a
+// light design too, and the Online Store family's rules left to the
+// family file.
+function test_design_template_store_follows_the_theme()
+{
+	$tpl = _tpl_threads_tpl('pinegrap-store');
+	pg_assert_true(version_compare($tpl['version'], '1.3.1', '>='), 'the version moved for the theme pass');
+	$json = json_encode(array($tpl['pages'], $tpl['widgets'], $tpl['shared']));
+	pg_assert_same(false, strpos($json, 'e11d48\/ffffff'), 'no Berry-red sample portrait');
+	pg_assert_true(strpos($json, 'f1f5f9\/334155') !== false, 'a neutral sample portrait');
+	pg_assert_same(0, preg_match('/"cssClass":"[^"]*\\b(alert-info|alert-light|alert-warning)\\b/', $json), 'no fixed-colour note');
+	pg_assert_same(0, preg_match('/"cssClass":"[^"]*\\bbtn\\b[^"]*\\brounded-pill\\b/', $json), 'no button with rounded-pill: the look gives the corner');
+
+	$css = $tpl['assets']['css'];
+	pg_assert_true(strpos($css, '.bg-body-tertiary :is(.text-primary,.link-primary){color:var(--bs-primary-text-emphasis)!important}') !== false, 'primary text on grey in a light design');
+	pg_assert_true(strpos($css, 'color-mix(in srgb,var(--bs-primary) 85%,var(--bs-emphasis-color))') !== false, 'darkened a seventh where colours mix');
+	pg_assert_true(strpos($css, '[data-bs-theme=dark] .bg-body-tertiary :is(.text-primary,.link-primary)') !== false, 'the dark rule stays');
+	pg_assert_same(false, strpos($css, 'pg-store-'), 'the family\'s rules are not copied into the template\'s own styles');
+}

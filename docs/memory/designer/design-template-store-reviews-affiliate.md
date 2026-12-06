@@ -1,6 +1,6 @@
 ---
 name: design-template-store-reviews-affiliate
-description: Store template 1.3.0 (TR8): Google Reviews as a home page section inside the widget, the affiliate sign-up page and its links, why the affiliate programme stays off
+description: Store template 1.3.0 (TR8): Google Reviews on the home page, the affiliate sign-up page and its links, why the programme stays off; 1.3.1 theme pass
 ---
 
 ## What did 1.3.0 add?
@@ -14,6 +14,9 @@ description: Store template 1.3.0 (TR8): Google Reviews as a home page section i
 
 ## Why is the affiliate programme not switched on?
 - Its switch is Settings › Ecommerce › Affiliate (`affiliate_program`), not one of `pg_design_template_feature_names()`. The form works without it (staff approve the application), as the classic page did ([[affiliate-sign-up-widget]]); commissions need the switch. Named in PR #13417 under "Needs from the designer".
+
+## What came after 1.3.0?
+- 1.3.1 (store-1, #14169): the theme pass ([[design-template-store-theme]]) and the Online Store block family ([[designer-blocks-store]]); the pages place the family in `store-2`.
 
 ## Which tests cover it?
 - `tests/design_template_store_test.php`: version and features, the Google section through `tests/helpers/template_threads.php`, the affiliate page, widget, links and motion.

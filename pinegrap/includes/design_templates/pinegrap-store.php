@@ -1914,7 +1914,7 @@ $widgets = array(
             ), $show_when('is_signed_out')),
             $el('div', 'dropdown', lang('Signed In'), array(
                 $el('button', 'btn btn-link d-flex align-items-center gap-2 p-0 border-0 link-body-emphasis text-decoration-none text-nowrap dropdown-toggle', lang('Account Button'), array(
-                    $image('https://placehold.co/64x64/e11d48/ffffff?text=JC', lang('Jane Cooper'), 'rounded-circle object-fit-cover',
+                    $image('https://placehold.co/64x64/f1f5f9/334155?text=JC', lang('Jane Cooper'), 'rounded-circle object-fit-cover',
                         array('width' => '28', 'height' => '28', '_bindings' => array('src' => '__user_avatar_url', 'alt' => '__user_name'))),
                     $span(lang('Jane'), 'fw-semibold', lang('First Name'), $bind('__user_first_name')),
                 ), array('_attrs' => array(
@@ -2434,7 +2434,7 @@ $widgets = array(
                                 $icon('bi-check-circle', 'mt-1'),
                                 $span(lang('Thank you, your message has reached us. Our answers appear on this page and in your inbox, and you can write back below.'), ''),
                             ), array_merge(array('_attrs' => array($attr('role', 'status'))), $show_when('submitted_this_session'))),
-                            $el('div', 'alert alert-info', lang('New Account'), array(
+                            $el('div', 'alert alert-secondary', lang('New Account'), array(
                                 $el('p', 'fw-semibold mb-2', lang('Title'), array(), array('text' => lang('We opened an account for you'))),
                                 $el('p', 'mb-1', lang('Sign-in Email'), array(
                                     $span(lang('Email') . ': ', ''),
@@ -3088,6 +3088,16 @@ foreach ($pages as $i => $p) {
 $store_css = implode("\n", array(
     // The numbered steps of the affiliate page: a round badge of one size.
     '.ps-step-number{width:2rem;height:2rem}',
+    // Light theme, grey sections: Coral's primary is made readable on the
+    // page background and falls to 4.46:1 on this grey. Primary text, links
+    // and outline buttons there take the primary darkened a seventh towards
+    // the text colour where the browser mixes colours, else its emphasis
+    // tint. The dark rules below are more specific and win in dark.
+    '.bg-body-tertiary :is(.text-primary,.link-primary){color:var(--bs-primary-text-emphasis)!important}',
+    '.bg-body-tertiary :is(.btn-outline-primary,.btn-link){--bs-btn-color:var(--bs-primary-text-emphasis)}',
+    '@supports (color:color-mix(in srgb,red 50%,blue)){'
+        . '.bg-body-tertiary :is(.text-primary,.link-primary){color:color-mix(in srgb,var(--bs-primary) 85%,var(--bs-emphasis-color))!important}'
+        . '.bg-body-tertiary :is(.btn-outline-primary,.btn-link){--bs-btn-color:color-mix(in srgb,var(--bs-primary) 85%,var(--bs-emphasis-color))}}',
     // Dark theme, grey sections (the account bar, the category bands, page
     // headers): the palette's primary and second colours are made readable
     // on the page background and fall to about 4:1 on this lighter grey
@@ -3119,7 +3129,7 @@ $store_css = implode("\n", array(
 
 return array(
     'name'        => lang('Online Store'),
-    'version'     => '1.3.0',
+    'version'     => '1.3.1',
     // Switched on at the first Publish where they are off: the shop, and
     // the forms the newsletter, the contact page and the blog's staff form
     // are.
