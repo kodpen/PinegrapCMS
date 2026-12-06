@@ -217,7 +217,7 @@ $gallery_css = implode("\n", array(
 
 return array(
     'name'        => lang('Art Gallery'),
-    'version'     => '1.2.0',
+    'version'     => '1.3.0',
     'framework'   => 'bootstrap5',
     'order'       => 133,
     'icon'        => 'bi-easel2',
@@ -284,7 +284,7 @@ return array(
     // The template's own look: its pgl- rules in one User Styles entry, and
     // its two fonts.
     'assets'      => array(
-        'css'   => pg_design_template_user_styles(array('artgallery-wall', 'artgallery-invitation'), $gallery_css),
+        'css'   => pg_design_template_user_styles(array('artgallery-wall', 'artgallery-roster', 'artgallery-invitation'), $gallery_css),
         'fonts' => json_encode($gallery_fonts),
     ),
 );
