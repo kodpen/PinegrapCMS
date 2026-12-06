@@ -186,11 +186,13 @@ function pg_email_design_starter_tree()
  * A page name for a new e-mail design: the words as an address, with the
  * first number from 2 that no page has taken when the plain name is taken.
  *
- * @param string $words  e.g. "E-posta tasarımı"
- * @param array  $taken  page names already used (any case)
+ * @param string        $words    e.g. "E-posta tasarımı"
+ * @param array         $taken    page names already used (any case)
+ * @param callable|null $is_taken whether a name is held by something else
+ *                                (a file, a short link, a language directory)
  * @return string
  */
-function pg_email_design_page_name($words, $taken)
+function pg_email_design_page_name($words, $taken, $is_taken = null)
 {
     $base = trim(str_replace('_', '-', pg_sw_slugify((string) $words)), '-');
     if ($base === '') {
@@ -203,7 +205,11 @@ function pg_email_design_page_name($words, $taken)
     }
 
     $name = $base;
-    for ($n = 2; isset($used[$name]) && $n < 10000; $n++) {
+    $held = function ($name) use ($used, $is_taken) {
+        return isset($used[$name]) || (is_callable($is_taken) && $is_taken($name));
+    };
+
+    for ($n = 2; $held($name) && $n < 10000; $n++) {
         $name = $base . '-' . $n;
     }
 
@@ -211,8 +217,10 @@ function pg_email_design_page_name($words, $taken)
 }
 
 /**
- * A page name for a new e-mail design that no page has yet. The base is
- * letters, digits and hyphens only, so it needs no LIKE escaping.
+ * A page name for a new e-mail design that no page has yet, and that the
+ * save would not refuse as held by a file, a short link, a root folder or a
+ * language directory. The base is letters, digits and hyphens only, so it
+ * needs no LIKE escaping.
  *
  * @param string $words
  * @return string
@@ -222,7 +230,9 @@ function pg_email_design_free_page_name($words)
     $base = pg_email_design_page_name($words, array());
     $rows = db_values("SELECT page_name FROM page WHERE page_name LIKE '" . e($base) . "%'");
 
-    return pg_email_design_page_name($words, is_array($rows) ? $rows : array());
+    return pg_email_design_page_name($words, is_array($rows) ? $rows : array(), function ($name) {
+        return pg_designer_page_name_taken_elsewhere($name) || pg_tr_is_reserved_name($name);
+    });
 }
 
 /**

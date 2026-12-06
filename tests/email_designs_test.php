@@ -290,3 +290,18 @@ function test_email_designs_footer_without_a_way_out_keeps_the_campaign_footer()
 	pg_assert_contains('$with_footer = !$own_footer || !pg_mail_footer_has_unsubscribe($body);', $src, 'the fixed footer stays when the design gives no way out');
 	pg_assert_contains('if ($own_footer) {', $src, 'the design\'s own footer is still filled');
 }
+
+function test_email_designs_page_name_skips_names_taken_elsewhere()
+{
+	$elsewhere = function ($name) {
+		return in_array($name, array('e-mail-design', 'e-mail-design-2'), true);
+	};
+
+	pg_assert_same('e-mail-design-3', pg_email_design_page_name('E-mail design', array(), $elsewhere), 'a file or short link of the name: the next free number');
+	pg_assert_same('e-mail-design-4', pg_email_design_page_name('E-mail design', array('e-mail-design-3'), $elsewhere), 'pages and the rest together');
+	pg_assert_same('e-mail-design', pg_email_design_page_name('E-mail design', array(), null), 'no check: as before');
+
+	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/email_designs.php');
+	pg_assert_contains('pg_designer_page_name_taken_elsewhere($name)', $src, 'the save\'s own check');
+	pg_assert_contains('pg_tr_is_reserved_name($name)', $src, 'a language directory');
+}
