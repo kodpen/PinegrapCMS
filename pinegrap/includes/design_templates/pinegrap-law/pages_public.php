@@ -53,31 +53,6 @@ $figure_row = function ($class = '') use ($el, $para, $row, $col, $figures) {
     return $el('div', $class, lang('Figures'), array($row($cols, '4')));
 };
 
-// A case result: its area, what was done and how it ended.
-$result_card = function ($r, $md = '6', $lg = '') use ($el, $heading, $para, $span, $icon, $col, $practice_areas) {
-    return $col(array(
-        $el('article', 'card h-100 border-0 shadow-sm rounded-3', $r['title'], array(
-            $el('div', 'card-body p-4', lang('Card Body'), array(
-                $span($practice_areas[$r['area']]['title'], 'badge rounded-pill bg-primary-subtle text-primary-emphasis mb-3', lang('Badge')),
-                $heading('h3', $r['title'], 'h5 fw-semibold mb-2'),
-                $para($r['text'], 'small text-body-secondary mb-3'),
-                $el('p', 'd-flex align-items-start gap-2 small fw-semibold mb-0', lang('Outcome'), array(
-                    $icon('bi-check2-circle', 'text-primary'),
-                    $span($r['outcome'], '', lang('Text')),
-                )),
-            )),
-        )),
-    ), $md, $lg);
-};
-
-// The line every page with results carries: a result is no promise.
-$results_note = function () use ($el, $icon, $span) {
-    return $el('div', 'alert bg-body-tertiary border d-flex gap-2 small mt-4 mb-0', lang('Note'), array(
-        $icon('bi-info-circle', 'mt-1'),
-        $span(lang('Every matter is different; past results do not promise the outcome of another case.'), '', lang('Text')),
-    ));
-};
-
 // What clients say.
 $testimonial = function ($quote, $who, $what) use ($el, $para, $stars, $col) {
     return $col(array(
@@ -103,13 +78,15 @@ $process_steps = function () use ($el, $step) {
 };
 
 // ── Home ────────────────────────────────────────────────────────────────
+// The Counsel Hero, the practice areas, the Conflict Check, the lawyers,
+// what clients say, the Case Results ledger, the newest insights and the
+// call to a consultation. Headings fade in, card rows one card after
+// another.
 
 $area_cards = array();
 foreach (array_keys($practice_areas) as $key) $area_cards[] = $area_card($key);
 $home_lawyers = array();
 foreach (array_slice(array_keys($lawyers), 0, 3) as $key) $home_lawyers[] = $lawyer_card($key);
-$home_results = array();
-foreach (array_slice($results, 0, 3) as $r) $home_results[] = $result_card($r, '', '4');
 
 $public_pages[] = array(
     'key'              => 'home',
@@ -118,77 +95,23 @@ $public_pages[] = array(
     'title'            => lang('Home Page'),
     'meta_description' => lang('A law firm for businesses and families: practice areas, the lawyers, case results, clear fees and a free first consultation.'),
     'tree'             => $page(array(
-        // The way in: the words and buttons on the left, the office with
-        // the hours on the right.
-        $el('section', 'plw-hero py-5 overflow-hidden', lang('Hero'), array(
-            $container(array(
-                $row(array(
-                    $col(array(
-                        $para(lang('Attorneys at law · Istanbul'), 'plw-eyebrow text-uppercase fw-semibold text-primary mb-3'),
-                        $heading('h1', lang('Clear advice when it matters most'), 'display-4 fw-semibold mb-3'),
-                        $para(lang('Companies, employers, property owners and families come to us for advice they can act on, a fee agreed in advance and a lawyer who answers.'), 'lead text-body-secondary mb-4'),
-                        $el('div', 'd-flex flex-wrap gap-2 mb-4', lang('Buttons'), array(
-                            $link(lang('Book a Consultation'), '{{page:consultation}}', 'btn btn-primary btn-lg px-4'),
-                            $link(lang('Practice Areas'), '{{page:practice}}', 'btn btn-outline-secondary btn-lg px-4'),
-                        )),
-                    ), '', '6'),
-                    $col(array(
-                        $el('div', 'position-relative', lang('Picture Area'), array(
-                            $el('div', 'ratio ratio-4x3 rounded-3 overflow-hidden shadow-sm', lang('Picture Frame'), array(
-                                $image($photo('hero', 1200, 900), lang('A meeting room with a long table and shelves of law books'), 'object-fit-cover'),
-                            )),
-                            $el('div', 'card border-0 shadow position-absolute bottom-0 start-0 m-3', lang('Hours Card'), array(
-                                $el('div', 'card-body py-3 px-4', lang('Card Body'), array(
-                                    $el('p', 'd-flex align-items-center gap-2 fw-semibold mb-2', lang('Title'), array(
-                                        $icon('bi-clock', 'text-primary'),
-                                        $span(lang('Office hours'), '', lang('Text')),
-                                    )),
-                                    $hours(),
-                                )),
-                            )),
-                        )),
-                    ), '', '6'),
-                ), '4', '', 'g-lg-5 align-items-center'),
-            )),
-        )),
-
-        $el('section', 'py-4 border-top border-bottom', lang('Figures'), array(
-            $container(array($figure_row())),
-        )),
+        // The way in: the Counsel Hero, the welcome beside what the first
+        // consultation promises.
+        $counsel_hero(),
 
         $el('section', 'py-5', lang('Practice Areas'), array(
             $container(array(
-                $section_header(lang('What we do'), lang('Practice areas'), lang('All practice areas'), '{{page:practice}}'),
-                $row($area_cards, '4'),
+                $fx($section_header(lang('What we do'), lang('Practice areas'), lang('All practice areas'), '{{page:practice}}'), $fade_in),
+                $fade_row($row($area_cards, '4')),
             )),
         )),
 
-        $el('section', 'py-5 bg-body-tertiary', lang('How It Works'), array(
-            $container(array(
-                $row(array(
-                    $col(array(
-                        $para(lang('Working with us'), 'small text-uppercase fw-semibold text-primary mb-1'),
-                        $heading('h2', lang('From the first message to the last document'), 'h3 fw-semibold mb-3'),
-                        $para(lang('No account needed to begin: the form opens one for you, so you can follow your matter and write to your lawyer afterwards.'), 'text-body-secondary mb-4'),
-                        $link(lang('How our fees work'), '{{page:fees}}', 'btn btn-outline-primary px-4'),
-                    ), '', '5'),
-                    $col(array($process_steps()), '', '7'),
-                ), '4', '', 'g-lg-5 align-items-center'),
-            )),
-        )),
+        $conflict_check(),
 
         $el('section', 'py-5', lang('Our Lawyers'), array(
             $container(array(
-                $section_header(lang('The team'), lang('Your lawyers'), lang('All lawyers'), '{{page:lawyers}}'),
-                $row($home_lawyers, '4'),
-            )),
-        )),
-
-        $el('section', 'py-5 border-top', lang('Case Results'), array(
-            $container(array(
-                $section_header(lang('Track record'), lang('Recent results'), lang('All results'), '{{page:results}}'),
-                $row($home_results, '4'),
-                $results_note(),
+                $fx($section_header(lang('The team'), lang('Your lawyers'), lang('All lawyers'), '{{page:lawyers}}'), $fade_in),
+                $fade_row($row($home_lawyers, '4')),
             )),
         )),
 
@@ -197,19 +120,21 @@ $public_pages[] = array(
         // is set up under Site Settings.
         $el('section', 'py-5 bg-body-tertiary', lang('Testimonials'), array(
             $container(array(
-                $section_header(lang('Our clients'), lang('What clients say')),
-                $row(array(
+                $fx($section_header(lang('Our clients'), lang('What clients say')), $fade_in),
+                $fade_row($row(array(
                     $testimonial(lang('“They explained the shareholder agreement line by line and the fee never changed from the first quote.”'), lang('Can D.'), lang('Corporate & Commercial')),
                     $testimonial(lang('“A hard divorce handled calmly. Ayşe answered every message the same day.”'), lang('Selin K.'), lang('Family & Inheritance')),
                     $testimonial(lang('“Murat settled our dispute with a former manager at mediation, without a day in court.”'), lang('Deniz Lojistik'), lang('Employment')),
-                ), '4'),
+                ), '4')),
                 $widget('google_reviews'),
             )),
         )),
 
+        $results_ledger($results, lang('Recent results'), lang('A selection of recent matters, told with the clients\' permission and without their names.'), '{{page:results}}'),
+
         $el('section', 'py-5 border-top', lang('Insights'), array(
             $container(array(
-                $section_header(lang('Legal updates'), lang('Insights'), lang('All insights'), '{{page:blog}}'),
+                $fx($section_header(lang('Legal updates'), lang('Insights'), lang('All insights'), '{{page:blog}}'), $fade_in),
                 $widget('home_posts'),
             )),
         )),
@@ -229,7 +154,23 @@ $public_pages[] = array(
     'tree'             => $page(array(
         $page_header(lang('Practice Areas'), lang('Six areas, each led by a partner or senior lawyer. Not sure where your matter belongs? Ask us; we tell you within a day.')),
         $el('section', 'py-5', lang('Practice Areas'), array(
-            $container(array($row($area_cards, '4'))),
+            $container(array($fade_row($row($area_cards, '4')))),
+        )),
+        // How a matter goes, whatever its area.
+        $el('section', 'py-5 bg-body-tertiary', lang('How It Works'), array(
+            $container(array(
+                $row(array(
+                    $col(array(
+                        $fx($el('div', '', lang('Body'), array(
+                            $para(lang('Working with us'), 'small text-uppercase fw-semibold text-primary mb-1'),
+                            $heading('h2', lang('From the first message to the last document'), 'h3 fw-semibold mb-3'),
+                            $para(lang('No account needed to begin: the form opens one for you, so you can follow your matter and write to your lawyer afterwards.'), 'text-body-secondary mb-4'),
+                            $link(lang('How our fees work'), '{{page:fees}}', 'btn btn-outline-primary px-4'),
+                        )), $fade_in),
+                    ), '', '5'),
+                    $col(array($fade_row($process_steps(), 150)), '', '7'),
+                ), '4', '', 'g-lg-5 align-items-center'),
+            )),
         )),
         $shared('consult_band'),
     )),
@@ -254,7 +195,7 @@ foreach ($practice_areas as $key => $a) {
     }
     $area_results = array();
     foreach ($results as $r) {
-        if ($r['area'] === $key) $area_results[] = $result_card($r);
+        if ($r['area'] === $key) $area_results[] = $r;
     }
     $lead = $lawyers[$a['lead']];
     $ask = '{{page:consultation}}?' . $consultation_query(array('area' => $a['title']));
@@ -270,9 +211,11 @@ foreach ($practice_areas as $key => $a) {
             $container(array(
                 $row(array(
                     $col(array(
-                        $para(lang('What we cover'), 'plw-eyebrow text-uppercase fw-semibold text-primary mb-1'),
-                        $heading('h2', lang('Matters we handle'), 'h3 fw-semibold mb-3'),
-                        $check_list($a['matters']),
+                        $fx($el('div', '', lang('Body'), array(
+                            $para(lang('What we cover'), 'plw-eyebrow text-uppercase fw-semibold text-primary mb-1'),
+                            $heading('h2', lang('Matters we handle'), 'h3 fw-semibold mb-3'),
+                            $check_list($a['matters']),
+                        )), $fade_in),
                     ), '', '7'),
                     $col(array(
                         $el('aside', 'card border-0 bg-body-tertiary rounded-3', lang('Lead Lawyer'), array(
@@ -290,19 +233,13 @@ foreach ($practice_areas as $key => $a) {
         ), $searchable('matters', $a['topics'])),
         $el('section', 'py-5 bg-body-tertiary', lang('Our Lawyers'), array(
             $container(array(
-                $section_header(lang('The team'), lang('Lawyers in this area')),
-                $row($area_lawyers, '4'),
+                $fx($section_header(lang('The team'), lang('Lawyers in this area')), $fade_in),
+                $fade_row($row($area_lawyers, '4')),
             )),
         )),
     );
     if ($area_results) {
-        $sections[] = $el('section', 'py-5', lang('Case Results'), array(
-            $container(array(
-                $section_header(lang('Track record'), lang('Results in this area'), lang('All results'), '{{page:results}}'),
-                $row($area_results, '4'),
-                $results_note(),
-            )),
-        ));
+        $sections[] = $results_ledger($area_results, lang('Results in this area'), lang('A selection of recent matters, told with the clients\' permission and without their names.'), '{{page:results}}');
     }
     $sections[] = $shared('consult_band');
 
@@ -368,7 +305,7 @@ $public_pages[] = array(
         $page_header(lang('Our Lawyers'), lang('Every matter has one lawyer you can reach, with a partner who reviews the work.')),
         $el('section', 'py-5', lang('Lawyers'), array(
             $container(array(
-                $row($lawyer_profiles, '4'),
+                $fade_row($row($lawyer_profiles, '4')),
                 $el('div', 'alert bg-body-tertiary border d-flex gap-2 mt-4 mb-0', lang('Note'), array(
                     $icon('bi-info-circle', 'mt-1'),
                     $span(lang('No preference? Choose "No preference" on the form and the lawyer of the practice area takes your matter.'), '', lang('Text')),
@@ -380,8 +317,7 @@ $public_pages[] = array(
 );
 
 // ── Case Results ────────────────────────────────────────────────────────
-$all_results = array();
-foreach ($results as $r) $all_results[] = $result_card($r);
+// The whole ledger, then the firm's figures.
 
 $public_pages[] = array(
     'key'              => 'results',
@@ -391,14 +327,9 @@ $public_pages[] = array(
     'meta_description' => lang('A selection of the firm\'s recent matters: what was at stake, what we did and how it ended.'),
     'tree'             => $page(array(
         $page_header(lang('Case Results'), lang('A selection of recent matters, told with the clients\' permission and without their names.')),
-        $el('section', 'py-5', lang('Case Results'), array(
-            $container(array(
-                $row($all_results, '4'),
-                $results_note(),
-            )),
-        ), $searchable('results', lang('results, cases, track record, references'))),
+        $results_ledger($results, lang('Every matter in brief'), lang('Its practice area, what we did, how it ended and how long it took.'), '', $searchable('results', lang('results, cases, track record, references'))),
         $el('section', 'py-4 border-top', lang('Figures'), array(
-            $container(array($figure_row())),
+            $container(array($fx($figure_row(), $fade_in))),
         )),
         $shared('consult_band'),
     )),
@@ -428,7 +359,7 @@ $public_pages[] = array(
     'tree'             => $page(array(
         $page_header(lang('Fees'), lang('You know the fee before the work begins: a written offer after the first consultation, and no surprises on the invoice.')),
         $el('section', 'py-5', lang('Fee Models'), array(
-            $container(array($row($fee_cards, '4'))),
+            $container(array($fade_row($row($fee_cards, '4')))),
         ), $searchable('fee-models', lang('price, cost, fee, hourly rate, retainer, fixed fee'))),
         $el('section', 'py-5 bg-body-tertiary', lang('What Is Included'), array(
             $container(array(
@@ -443,7 +374,7 @@ $public_pages[] = array(
                             lang('An itemised invoice; court fees and notary costs shown apart'),
                         )),
                     ), '', '7'),
-                    $col(array($process_steps()), '', '5'),
+                    $col(array($fade_row($process_steps(), 150)), '', '5'),
                 ), '4', '', 'g-lg-5'),
             )),
         )),
@@ -474,9 +405,9 @@ $public_pages[] = array(
             $container(array(
                 $row(array(
                     $col(array(
-                        $el('div', 'ratio ratio-4x3 rounded-3 overflow-hidden', lang('Picture Frame'), array(
+                        $fx($el('div', 'ratio ratio-4x3 rounded-3 overflow-hidden', lang('Picture Frame'), array(
                             $image($photo('about', 1200, 900), lang('The firm\'s lawyers around a meeting table'), 'object-fit-cover', array('_attrs' => array($attr('loading', 'lazy')))),
-                        )),
+                        )), $fade_in),
                     ), '', '6'),
                     $col(array(
                         $para(lang('Our story'), 'small text-uppercase fw-semibold text-primary mb-1'),
@@ -492,13 +423,13 @@ $public_pages[] = array(
         )),
         $el('section', 'py-5 bg-body-tertiary', lang('Our Values'), array(
             $container(array(
-                $section_header(lang('How we work'), lang('Our principles')),
-                $row(array(
+                $fx($section_header(lang('How we work'), lang('Our principles')), $fade_in),
+                $fade_row($row(array(
                     $value('bi-chat-left-text', lang('Plain words'), lang('Advice you can act on, without jargon, in Turkish or in English.')),
                     $value('bi-tag', lang('Fees agreed first'), lang('A written offer before the work begins, and no change without your consent.')),
                     $value('bi-lock', lang('Confidentiality'), lang('What you tell us stays with us; every file is kept under professional secrecy.')),
                     $value('bi-shield-check', lang('No conflicts'), lang('We check every new matter against our clients before we take it on.')),
-                ), '4'),
+                ), '4')),
             )),
         ), $searchable('values', lang('confidentiality, secrecy, conflict of interest, ethics'))),
         $shared('consult_band'),

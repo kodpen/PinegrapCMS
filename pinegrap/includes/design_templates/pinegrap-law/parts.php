@@ -199,20 +199,21 @@ $figures = array(
     array('value' => '5', 'label' => lang('Working languages')),
 );
 
-// Case results: what the firm did, never a promise. Each names its area.
+// Case results: what the firm did, never a promise. Each names its area,
+// how it ended and how long it took (the Case Results block's ledger).
 $results = array(
     array('area' => 'corporate', 'title' => lang('Sale of a family manufacturer'),
           'text'    => lang('Due diligence, negotiation and the share purchase agreement for the sale of a third-generation company.'),
-          'outcome' => lang('Closed in four months, with the founders keeping a seat on the board.')),
+          'outcome' => lang('Sold, with the founders keeping a seat on the board.'), 'length' => lang('Closed in 4 months')),
     array('area' => 'employment', 'title' => lang('Group dismissal at a logistics firm'),
           'text'    => lang('Advice to an employer on the notice, the consultation and the severance of forty staff.'),
-          'outcome' => lang('No claim reached the court; every settlement was signed at mediation.')),
+          'outcome' => lang('No claim reached the court; every settlement was signed at mediation.'), 'length' => lang('Closed in 2 months')),
     array('area' => 'disputes', 'title' => lang('Construction arbitration'),
           'text'    => lang('Counsel to a contractor in an arbitration over delay and unpaid progress payments.'),
-          'outcome' => lang('The tribunal awarded the full amount claimed, with interest and costs.')),
+          'outcome' => lang('The tribunal awarded the full amount claimed, with interest and costs.'), 'length' => lang('Closed in 14 months')),
     array('area' => 'realestate', 'title' => lang('Urban renewal of an apartment block'),
           'text'    => lang('Representation of thirty owners in choosing a developer and agreeing the share of the new flats.'),
-          'outcome' => lang('A contract signed by every owner, with a completion guarantee from the developer.')),
+          'outcome' => lang('A contract signed by every owner, with a completion guarantee from the developer.'), 'length' => lang('Closed in 9 months')),
 );
 
 // How the firm charges, in the order the fees page lists them.
@@ -532,6 +533,158 @@ $check_list = function ($items, $class = 'list-unstyled mb-0') use ($el, $icon, 
         ));
     }
     return $el('ul', $class, lang('Check List'), $children);
+};
+
+// ── Motion ──────────────────────────────────────────────────────────────
+// An interaction on a node (props._fx), played by the platform script,
+// which keeps the node still under reduced motion; the operator changes or
+// removes it in the Interactions section. A firm's pages stay quiet: a
+// heading fades in as it comes into view, a row of cards fades in one card
+// after another, nothing slides or moves under the pointer.
+$fx = function ($node, $effect) {
+    $node['props']['_fx'] = $effect;
+    return $node;
+};
+$fade_in = array('effect' => 'fade', 'trigger' => 'view', 'duration' => 600);
+$fade_row = function ($node, $stagger = 100) use ($fx) {
+    return $fx($node, array('effect' => 'fade', 'trigger' => 'view', 'duration' => 700, 'stagger' => $stagger));
+};
+
+// ── The Law Firm blocks ─────────────────────────────────────────────────
+// The palette's Law Firm family (assets/js/style_designer_blocks_law.js)
+// drawn with its own structure and classes, filled with the firm's data;
+// the block rules ship in the template's User Styles
+// (pg_design_template_user_styles() in pinegrap-law.php). Each section
+// carries the block's label, so the operator finds it as the palette
+// names it.
+
+// A small line over a title; primary text keeps its contrast on bg-body.
+$block_eyebrow = function ($text, $cls = 'text-primary') use ($para) {
+    return $para($text, 'small text-uppercase fw-semibold ' . $cls . ' mb-2');
+};
+
+// Law Firm: Counsel Hero — the home's way in. The welcome and the two ways
+// on the left; beside it the card of what the first consultation promises,
+// fading in on load, with the urgent phone line under it.
+$counsel_hero = function () use ($el, $heading, $para, $link, $span, $icon, $container, $row, $col, $fx, $block_eyebrow) {
+    $point = function ($icon_name, $title, $text) use ($el, $span, $icon) {
+        return $el('li', 'd-flex gap-3 py-3', $title, array(
+            $icon($icon_name, 'fs-5 text-primary flex-shrink-0'),
+            $el('div', '', lang('Text'), array(
+                $span($title, 'd-block fw-semibold', lang('Title')),
+                $span($text, 'd-block small text-body-secondary', lang('Text')),
+            )),
+        ));
+    };
+    $brief = $fx($el('aside', 'pg-law-brief p-4 shadow-sm', lang('First Consultation'), array(
+        $heading('h2', lang('Your first consultation'), 'h5 fw-semibold mb-1'),
+        $para(lang('What we promise before you tell us anything.'), 'small text-body-secondary mb-2'),
+        $el('ul', 'list-unstyled mb-3', lang('Promises'), array(
+            $point('bi-clock', lang('Thirty minutes, free of charge'), lang('By video, by phone or at the office, without obligation.')),
+            $point('bi-shield-check', lang('A conflict check first'), lang('We make sure we do not act for the other side.')),
+            $point('bi-lock', lang('Confidential from the first line'), lang('Kept under professional secrecy, whether or not we take the matter.')),
+            $point('bi-file-earmark-text', lang('The fee in writing'), lang('A written offer before any work begins.')),
+        )),
+        $el('div', 'd-flex align-items-center gap-2 small', lang('Phone'), array(
+            $icon('bi-telephone', 'text-primary'),
+            $link(lang('A hearing this week? Call +90 555 000 00 00'), 'tel:+905550000000', 'fw-semibold link-body-emphasis text-decoration-none'),
+        )),
+    )), array('effect' => 'fade', 'trigger' => 'load', 'duration' => 700, 'delay' => 200));
+
+    return $el('section', 'plw-hero py-5 border-bottom', lang('Law Firm Hero'), array(
+        $container(array(
+            $row(array(
+                $col(array(
+                    $block_eyebrow(lang('Attorneys at law · Istanbul')),
+                    $heading('h1', lang('Clear advice when it matters most'), 'display-4 fw-semibold mb-4'),
+                    $para(lang('Companies, employers, property owners and families come to us for advice they can act on, a fee agreed in advance and a lawyer who answers.'), 'lead text-body-secondary mb-4'),
+                    $el('div', 'd-flex flex-wrap gap-2 mb-4', lang('Buttons'), array(
+                        $link(lang('Book a Consultation'), '{{page:consultation}}', 'btn btn-primary btn-lg px-4'),
+                        $link(lang('Practice Areas'), '{{page:practice}}', 'btn btn-outline-secondary btn-lg px-4'),
+                    )),
+                    $para(lang('Nothing on this site is legal advice until we agree in writing to act for you.'), 'small text-body-secondary mb-0'),
+                ), '', '7'),
+                $col(array($brief), '', '5'),
+            ), '4', '', 'g-lg-5 align-items-center'),
+        ), 'py-lg-4'),
+    ));
+};
+
+// Law Firm: Case Results — matters as a ledger: the area, what was at stake
+// and what was done, how it ended and how long it took; under it the note
+// that a past result promises nothing. The header fades in, the matters
+// one after another. $results_href adds the All results button.
+$results_ledger = function ($items, $title, $lead, $results_href = '', $extra = array(), $class = 'py-5') use ($el, $heading, $para, $link, $span, $icon, $attr, $container, $fx, $fade_in, $fade_row, $block_eyebrow, $practice_areas) {
+    $matters = array();
+    foreach ($items as $r) {
+        $matters[] = $el('li', '', $r['title'], array(
+            $span($practice_areas[$r['area']]['title'], 'pg-law-area', lang('Practice Area')),
+            $el('div', '', lang('Matter'), array(
+                $heading('h3', $r['title'], 'h5 fw-semibold mb-1'),
+                $para($r['text'], 'small text-body-secondary mb-0'),
+            )),
+            $el('div', 'pg-law-outcome', lang('Outcome'), array(
+                $span($r['outcome'], 'd-block fw-semibold', lang('Text')),
+                $span($r['length'], 'd-block small text-body-secondary', lang('Length')),
+            )),
+        ));
+    }
+    $header = array($el('div', 'col-lg-8', lang('Title'), array(
+        $block_eyebrow(lang('Track record')),
+        $heading('h2', $title, 'h2 fw-semibold mb-2'),
+        $para($lead, 'text-body-secondary mb-0'),
+    )));
+    if ($results_href !== '') {
+        $header[] = $el('div', 'col-lg-4 text-lg-end', lang('Link'), array(
+            $link(lang('All results'), $results_href, 'btn btn-outline-primary'),
+        ));
+    }
+    return $el('section', $class, lang('Law Firm (Case Results)'), array(
+        $container(array(
+            $fx($el('div', 'row g-4 align-items-end mb-4', lang('Section Header'), $header), $fade_in),
+            $fade_row($el('ol', 'pg-law-ledger list-unstyled mb-4', lang('Matters'), $matters)),
+            $el('div', 'd-flex gap-2 small text-body-secondary', lang('Note'), array(
+                $icon('bi-info-circle'),
+                $span(lang('Every matter is different; past results do not promise the outcome of another case.'), '', lang('Text')),
+            ), array('_attrs' => array($attr('role', 'note')))),
+        )),
+    ), $extra);
+};
+
+// Law Firm: Conflict Check — why the firm asks for the other side's name,
+// beside the check in three steps numbered by the list itself. $book_href
+// adds the Book a Consultation button (the consultation page itself has
+// none: its form is above).
+$conflict_check = function ($book_href = '{{page:consultation}}') use ($el, $heading, $para, $link, $container, $row, $col, $fx, $block_eyebrow) {
+    $check = function ($title, $text) use ($el, $heading, $para) {
+        return $el('li', 'mb-4', $title, array(
+            $heading('h3', $title, 'h6 fw-semibold mb-1'),
+            $para($text, 'small text-body-secondary mb-0'),
+        ));
+    };
+    $body = array(
+        $block_eyebrow(lang('Before we take your matter'), 'text-body-secondary'),
+        $heading('h2', lang('Why we ask for the other side\'s name'), 'h3 fw-semibold mb-3'),
+        $para(lang('A lawyer may not advise both sides of the same matter. So before your first consultation we look for the other party among our clients, past and present.'), 'text-body-secondary mb-3'),
+        $para(lang('Only the name is checked; what you wrote stays with the lawyer who reads it.'), 'small text-body-secondary ' . ($book_href !== '' ? 'mb-4' : 'mb-0')),
+    );
+    if ($book_href !== '') $body[] = $link(lang('Book a Consultation'), $book_href, 'btn btn-primary px-4');
+    return $el('section', 'py-5 bg-body-tertiary', lang('Law Firm (Conflict Check)'), array(
+        $container(array(
+            $row(array(
+                $col(array(
+                    $fx($el('div', '', lang('Body'), $body), array('effect' => 'fade', 'trigger' => 'view', 'duration' => 600)),
+                ), '', '5'),
+                $col(array(
+                    $fx($el('ol', 'pg-law-checks list-unstyled mb-0', lang('Steps'), array(
+                        $check(lang('You name the other party'), lang('A person or a company, on the form or by phone.')),
+                        $check(lang('We search our files'), lang('Clients, former clients and the parties of their matters.')),
+                        $check(lang('We answer within one working day'), lang('Clear: your consultation is booked. A conflict: we tell you, and suggest another firm.')),
+                    )), array('effect' => 'fade', 'trigger' => 'view', 'duration' => 700, 'delay' => 150)),
+                ), '', '6', '', '12', 'offset-lg-1'),
+            ), '4', '', 'align-items-center'),
+        )),
+    ));
 };
 
 // A question: a search section of its own, so a search that matches it

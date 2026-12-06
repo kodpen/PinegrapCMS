@@ -102,6 +102,7 @@ function test_law_data_hangs_together()
 	foreach ($d['results'] as $n => $r) {
 		pg_assert_true(isset($d['areas'][$r['area']]), "result $n: known area");
 		pg_assert_true(trim($r['outcome']) !== '', "result $n: outcome");
+		pg_assert_true(trim($r['length']) !== '', "result $n: how long it took (the ledger's line)");
 	}
 	pg_assert_true(count($d['fees']) >= 3, 'fee models');
 	// The pick lists: one answer per area plus "something else", one per
