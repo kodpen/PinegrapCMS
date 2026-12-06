@@ -29,6 +29,7 @@ function test_order_view_forms_hunt_cancel_only_for_the_owner()
 	pg_assert_true(pg_sw_order_view_can_cancel(true, 'exported', true, false), 'exported');
 	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php');
 	pg_assert_contains("pg_sw_order_view_can_cancel(\$_ov_cancel_allowed, \$order['status'], \$is_owner, !empty(\$sw_ctx['email']))", $src, 'the order view asks it');
+	pg_assert_contains("'__cancel_form'           => \$_ov_can_cancel ? _eo_render_cancel_order_form(", $src, 'the old token is empty too');
 }
 
 // The page each form comes back to is the visitor's address: its carets

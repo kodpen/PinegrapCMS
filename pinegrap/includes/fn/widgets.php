@@ -9735,11 +9735,13 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
         // __cancel_status: pre-built alert block shown after the redirect
         //   from cancel_order.php (?cancelled=1 success / =shipped error /
         //   =already info). Empty string when no flash present.
-        '__cancel_form'           => _eo_render_cancel_order_form(
+        // Empty while the order may not be cancelled here, for a token
+        // inside a longer text that no can_cancel binding hides.
+        '__cancel_form'           => $_ov_can_cancel ? _eo_render_cancel_order_form(
             (int)$order['id'],
             (string)$order['payment_method'],
             (int)$order['total']
-        ),
+        ) : '',
         '__cancel_status'         => _eo_render_cancel_status_alert($_ov_cancel_flash),
 
         // ── Returns ───────────────────────────────────────────────────
