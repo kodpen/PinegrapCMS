@@ -261,7 +261,10 @@ function pg_short_link_quick_attributes($column, array $link, array $quick_edit,
  * edit screen opens it (pg_short_link_form_values()) with the one changed
  * value put into the field the screen posts it in. A product group's page
  * goes to the catalog or the catalog detail picker by its type; a new
- * destination type takes the stored page into its own picker. Pure.
+ * destination type takes the stored page into its own picker. A target
+ * column the stored type left at 0 is posted empty, as the screen's pickers
+ * post it, so a type changed to one without its target is refused with the
+ * screen's "… is required", not "… does not exist". Pure.
  *
  * @param array  $link       short_links row with page_type
  * @param string $field      a quick edit field
@@ -302,7 +305,15 @@ function pg_short_link_quick_form_values(array $link, $field, $value, array $pag
             break;
     }
 
-    return pg_short_link_form_values($link);
+    $values = pg_short_link_form_values($link);
+
+    foreach (array('page_id', 'catalog_page_id', 'catalog_detail_page_id', 'product_group_id', 'product_id', 'file') as $target) {
+        if (isset($values[$target]) && ((string) $values[$target] === '0')) {
+            $values[$target] = '';
+        }
+    }
+
+    return $values;
 }
 
 /**
