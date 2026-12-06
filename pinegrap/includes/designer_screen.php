@@ -2516,7 +2516,7 @@ function pg_designer_template_gallery($templates, $from_pages)
         $fw_version = isset($s['framework_version']) ? (string)$s['framework_version'] : '';
         $ver_badge  = '<span class="sd-tpl-ver">' . h('v' . $s['version'] . ' · ' . $s['framework_label'] . ($fw_version !== '' ? ' ' . $fw_version : '')) . '</span>';
         // The template's home page in the theme the card opens in (its own:
-        // the picker's first choices); the drawing until the page arrives,
+        // the picker's first card); the drawing until the page arrives,
         // or alone when the template has no page a preview can show.
         $theme = pg_designer_template_card_theme($s, '@template', '@template');
         $picture_src = pg_designer_template_picture_src($tpl, $theme['look'], $theme['palette']);
@@ -2532,9 +2532,9 @@ function pg_designer_template_gallery($templates, $from_pages)
         } else {
             $thumb = '';
         }
-        // The theme the template is made for: the picker's first choices
-        // ("Template's theme", "Template's palette") open each card in its
-        // own; any other choice opens every card in that one.
+        // The theme the template is made for: the picker's first card
+        // ("Each template in its own theme") opens each card in its own;
+        // any other pick opens every card in that one.
         $theme_attrs = ' data-look="' . h(($s['look'] !== null) ? (string)$s['look'] : $look0) . '" data-palette="' . h((string)$s['palette']) . '"'
                      . ' data-has-look="' . ($s['look'] !== null ? '1' : '0') . '" data-has-palette="' . ($s['palette'] !== null ? '1' : '0') . '"'
                      . ' data-picture="' . h($picture_src !== '' ? pg_design_preview_address('panel', array('template' => $s['id'], 'still' => true)) : '') . '"'
@@ -2653,87 +2653,112 @@ function pg_designer_template_gallery($templates, $from_pages)
 }
 
 /**
- * The look and the colour palette a template opens in, above the template
- * cards. The first choices, checked at first, are each template's own
- * ("Template's theme", "Template's palette"); any other opens every
- * template in that one. The cards' pictures follow the choice
+ * The theme the templates open in, above the template cards: one row (three
+ * dots of the worn pair, "Theme", its name, the quiet button "Change"), and
+ * under it the theme picker (assets/js/pg_theme_picker.js, wide, no group of
+ * one template's own) once "Change" is pressed. Its first card, worn at the
+ * start, is "Each template in its own theme" (@template for both): every
+ * card opens in the theme it is made for. Any other pick opens every
+ * template in that one; a look or a palette chosen one by one keeps the
+ * template's own for the other. The cards' pictures follow the pick
  * (PGLivePicture.set(), 300 ms after the last change, the cards in view
- * first), and "Use this template" and "Preview" carry it
- * (?look=&palette=). Both can be changed later in the editor, under
- * Settings > Theme.
+ * first), and "Use this template" and "Preview" carry it (?look=&palette=).
+ * Both can be changed later in the editor, under Settings > Theme. The
+ * catalogue is the built-in one: one's own looks and palettes are chosen in
+ * the editor.
  */
 function pg_designer_template_theme_picker()
 {
-    if (!function_exists('pg_design_looks')) return '';
-    $looks = array(
-        '@template' => array('name' => lang('Template\'s theme'), 'description' => lang('Each template in the look it is made for.')),
-        '' => array('name' => lang('Plain Bootstrap'), 'description' => lang('Plain Bootstrap 5.3, as it comes.')),
+    if (!function_exists('pg_design_theme_builtin_catalog')) return '';
+    $catalog = pg_design_theme_builtin_catalog();
+    $texts = pg_design_theme_picker_texts();
+    // Nothing is made for one template here, so the ready themes are not
+    // "other" ones.
+    $texts['otherReady'] = lang('Ready themes');
+    $data = array(
+        'catalog' => $catalog,
+        'texts'   => $texts,
+        // The preview addresses take only the looks and palettes the site
+        // knows (pg_design_preview_address()).
+        'known'   => array('looks' => array_keys(pg_design_looks()), 'palettes' => array_keys(pg_design_palettes())),
+        'words'   => array(
+            'each'       => lang('each template in its own'),
+            'first'      => lang('Each template in its own theme'),
+            'ownLook'    => lang('the template\'s own look'),
+            'ownPalette' => lang('the template\'s own palette'),
+            'change'     => lang('Change'),
+            'close'      => lang('Close'),
+        ),
     );
-    $looks = array_merge($looks, pg_design_looks());
-    $look_btns = '';
-    $n = 0;
-    foreach ($looks as $key => $l) {
-        $id = 'sd-tpl-look-' . (++$n);
-        // Each look is drawn small before its name (pg_design_look_drawing()).
-        $icon = ($key === '@template')
-            ? '<i class="bi bi-stars me-1" aria-hidden="true"></i>'
-            : pg_design_look_drawing($key === '' ? null : $l['preview']);
-        $look_btns .= '<input type="radio" class="btn-check" name="sd_tpl_look" id="' . $id . '" value="' . h($key) . '"' . ($key === '@template' ? ' checked' : '') . ' autocomplete="off">'
-                    . '<label class="btn btn-outline theme-secondary rounded-pill no-popover" for="' . $id . '" data-bs-toggle="tooltip" title="' . h($l['description']) . '">' . $icon . h($l['name']) . '</label>';
-    }
-    $own = lang('the template\'s own palette');
-    $pal_btns = '<input type="radio" class="btn-check" name="sd_tpl_palette" id="sd-tpl-pal-0" value="@template" checked data-name="' . h($own) . '" autocomplete="off">'
-              . '<label class="btn btn-outline theme-secondary rounded-pill no-popover sd-tpl-pal-own" for="sd-tpl-pal-0"><i class="bi bi-stars me-1" aria-hidden="true"></i>' . h(lang('Template\'s palette')) . '</label>';
-    $bs = pg_design_bootstrap_colors();
-    $palettes = array('' => array('name' => lang('Bootstrap'), 'primary' => $bs['primary'], 'secondary' => $bs['secondary']));
-    $palettes = array_merge($palettes, pg_design_palettes());
-    foreach (pg_design_theme_files('palette') as $f) {
-        if (!isset($f['meta']['primary'], $f['meta']['secondary'])) continue;
-        $palettes['file-' . $f['id']] = array('name' => $f['name'], 'primary' => $f['meta']['primary'], 'secondary' => $f['meta']['secondary']);
-    }
-    $n = 0;
-    // Bootstrap first, then the palettes in their order (the four-colour
-    // ones before those of two); a paper and an accent follow the two.
-    foreach ($palettes as $key => $p) {
-        $id = 'sd-tpl-pal-' . (++$n);
-        $swatches = '';
-        foreach (array('primary', 'secondary', 'paper', 'accent') as $role) {
-            if (!empty($p[$role])) $swatches .= '<i style="background:' . h($p[$role]) . '"></i>';
-        }
-        $pal_btns .= '<input type="radio" class="btn-check" name="sd_tpl_palette" id="' . $id . '" value="' . h($key) . '"'
-                   . ' data-name="' . h($p['name']) . '" autocomplete="off">'
-                   . '<label class="sd-tpl-pal no-popover" for="' . $id . '" data-bs-toggle="tooltip" title="' . h($p['name']) . '">' . $swatches
-                   . '<span class="visually-hidden">' . h($p['name']) . '</span></label>';
-    }
-    // The preview addresses take only the looks and palettes these lists
-    // know (pg_design_preview_address()); a palette from a theme file shows
-    // in plain Bootstrap colours on the picture and opens in its own.
-    $known = array('looks' => array_keys(pg_design_looks()), 'palettes' => array_keys(pg_design_palettes()));
     return '
-        <div class="border rounded-5 p-5 mb-5 bg-1" id="sd-tpl-theme" data-known="' . h(json_encode($known)) . '">
-            <div class="mb-5">
-                <div class="small fw-semibold mb-1">' . lang('Look') . ' <span class="fw-normal fg-secondary">— ' . lang('corners, shadows, type and buttons') . '</span></div>
-                <div class="d-flex flex-wrap gap-1 sd-tpl-look" role="radiogroup" aria-label="' . h(lang('Look')) . '">' . $look_btns . '</div>
+        <div class="sd-tpl-theme" id="sd-tpl-theme">
+            <div class="sd-tpl-theme-row">
+                <span class="sd-tpl-theme-dots" id="sd-tpl-theme-dots" aria-hidden="true">' . pg_designer_template_theme_dots($catalog) . '</span>
+                <span class="sd-tpl-theme-text"><span class="fw-semibold">' . h(lang('Theme')) . '</span>
+                    <span class="pg-text-2" id="sd-tpl-theme-name">' . h(lang('each template in its own')) . '</span></span>
+                <button type="button" class="pg-button pg-button-sm pg-button-quiet ms-auto" id="sd-tpl-theme-change" aria-expanded="false" aria-controls="sd-tpl-theme-picker">' . h(lang('Change')) . '</button>
             </div>
-            <div>
-                <div class="small fw-semibold mb-1">' . lang('Colour palette') . ' <span class="fw-normal fg-secondary">— <span id="sd-tpl-pal-name">' . h($own) . '</span></span></div>
-                <div class="d-flex flex-wrap align-items-center gap-3" role="radiogroup" aria-label="' . h(lang('Colour palette')) . '">' . $pal_btns . '</div>
+            <div class="sd-tpl-theme-picker" id="sd-tpl-theme-picker" hidden>
+                <div id="sd-tpl-theme-host"></div>
+                <p class="pg-text-meta mb-0">' . h(lang('You can change both later in the editor, under Settings, Design, Theme.')) . '</p>
             </div>
-            <div class="form-text mt-3">' . lang('You can change both later in the editor, under Settings, Design, Theme.') . '</div>
         </div>
+        <script type="application/json" id="sd-tpl-theme-data">' . json_encode($data, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE) . '</script>
+        ' . pg_css_bundle_tags('assets/css/pg_theme_picker.min.css') . '
+        ' . pg_js_bundle_tags('assets/js/pg_theme_picker.min.js') . '
         <script>
             (function () {
                 var box = document.getElementById("sd-tpl-theme");
                 if (!box) return;
-                var modal = box.closest(".dialog");
-                var known = { looks: [], palettes: [] };
-                try { known = JSON.parse(box.getAttribute("data-known")) || known; } catch (e) {}
-                var timer = null;
+                var modal = box.closest(".dialog") || document;
+                var data = {};
+                try { data = JSON.parse(document.getElementById("sd-tpl-theme-data").textContent) || {}; } catch (e) {}
+                var cat = data.catalog || {}, words = data.words || {}, texts = data.texts || {};
+                var known = data.known || { looks: [], palettes: [] };
+                var cur = { look: "@template", palette: "@template" };
+                var btn = document.getElementById("sd-tpl-theme-change");
+                var wrap = document.getElementById("sd-tpl-theme-picker");
+                var picker = null, timer = null;
+                function find(items, key) {
+                    var hit = null;
+                    (items || []).some(function (i) { if (i.key === key) { hit = i; return true; } return false; });
+                    return hit;
+                }
+                // The row\'s line: the palette, a middle dot, the look; the
+                // template\'s own where @template stands.
+                function named(t) {
+                    if (t.look === "@template" && t.palette === "@template") return words.each;
+                    var l = find(cat.looks, t.look), p = find(cat.palettes, t.palette);
+                    var ln = t.look === "@template" ? words.ownLook : (t.look === "" ? texts.noLook : (l ? l.name : t.look));
+                    var pn = t.palette === "@template" ? words.ownPalette : (t.palette === "" ? texts.noPalette : (p ? p.name : t.palette));
+                    return pn + " · " + ln;
+                }
+                // Three dots of the palette (twin of pg_designer_template_theme_dots()):
+                // its main and second colour, then its accent, its paper or white; the first three ready
+                // themes\' main colours for each template\'s own.
+                function dots(palette) {
+                    var c = [];
+                    if (palette === "@template") {
+                        (cat.pairs || []).slice(0, 3).forEach(function (pr) { var p = find(cat.palettes, pr.palette); if (p) c.push(p.primary); });
+                    } else {
+                        var p = palette === "" ? cat.bootstrap : find(cat.palettes, palette);
+                        if (p) c = [p.primary, p.secondary, p.accent || p.paper || "#ffffff"];
+                    }
+                    var span = document.getElementById("sd-tpl-theme-dots");
+                    if (!span) return;
+                    span.textContent = "";
+                    c.forEach(function (col) {
+                        if (!col) return;
+                        var i = document.createElement("i");
+                        i.style.background = col;
+                        span.appendChild(i);
+                    });
+                }
                 // What a card opens in (twin of pg_designer_template_card_theme()).
-                function theme(card, look, palette) {
+                function theme(card, t) {
                     return {
-                        look: look === "@template" ? (card.getAttribute("data-look") || "") : look,
-                        palette: palette === "@template" ? (card.getAttribute("data-palette") || "") : palette
+                        look: t.look === "@template" ? (card.getAttribute("data-look") || "") : t.look,
+                        palette: t.palette === "@template" ? (card.getAttribute("data-palette") || "") : t.palette
                     };
                 }
                 // A preview address with the theme (twin of pg_designer_template_theme_query()).
@@ -2747,7 +2772,7 @@ function pg_designer_template_theme_picker()
                     var r = el.getBoundingClientRect();
                     return r.bottom > 0 && r.top < (window.innerHeight || document.documentElement.clientHeight);
                 }
-                // The pictures follow the choice once it settles, the cards in view first.
+                // The pictures follow the pick once it settles, the cards in view first.
                 function redraw() {
                     if (!window.PGLivePicture) return;
                     var first = [], rest = [];
@@ -2759,13 +2784,11 @@ function pg_designer_template_theme_picker()
                     first.concat(rest).forEach(function (pic) { PGLivePicture.set(pic, pic.getAttribute("data-want")); });
                 }
                 function sync() {
-                    var l = box.querySelector("input[name=sd_tpl_look]:checked");
-                    var p = box.querySelector("input[name=sd_tpl_palette]:checked");
-                    var look = l ? l.value : "@template", palette = p ? p.value : "@template";
-                    var nm = document.getElementById("sd-tpl-pal-name");
-                    if (nm && p) nm.textContent = p.getAttribute("data-name");
+                    var nm = document.getElementById("sd-tpl-theme-name");
+                    if (nm) nm.textContent = named(cur);
+                    dots(cur.palette);
                     modal.querySelectorAll(".sd-tpl-card").forEach(function (card) {
-                        var t = theme(card, look, palette);
+                        var t = theme(card, cur);
                         card.setAttribute("data-use", card.getAttribute("data-href") + "&look=" + encodeURIComponent(t.look) + "&palette=" + encodeURIComponent(t.palette));
                         var tour = card.querySelector(".sd-tpl-tour");
                         if (tour) tour.href = themed(card.getAttribute("data-tour"), t);
@@ -2775,11 +2798,49 @@ function pg_designer_template_theme_picker()
                     clearTimeout(timer);
                     timer = setTimeout(redraw, 300);
                 }
-                box.addEventListener("change", sync);
+                // "Change" opens the picker under the row, drawn on its first
+                // opening; it reads "Close" while the picker is open.
+                btn.addEventListener("click", function () {
+                    var open = wrap.hidden;
+                    if (open && !picker) {
+                        if (!window.PGThemePicker) return;
+                        picker = window.PGThemePicker.mount(document.getElementById("sd-tpl-theme-host"), {
+                            catalog: cat, texts: texts, templatePairs: [], look: cur.look, palette: cur.palette,
+                            width: "wide", open: false, own: false, head: false, mode: "light",
+                            first: { look: "@template", palette: "@template", name: words.first, icon: "bi-stars" }
+                        });
+                    }
+                    wrap.hidden = !open;
+                    btn.setAttribute("aria-expanded", open ? "true" : "false");
+                    btn.textContent = open ? words.close : words.change;
+                });
+                box.addEventListener("pg-theme-picker-pick", function (e) {
+                    cur = { look: String(e.detail.look), palette: String(e.detail.palette) };
+                    sync();
+                });
                 // The cards come after this script in the page.
                 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", sync); else sync();
             })();
         </script>';
+}
+
+/**
+ * The row's three dots for "each template in its own": the main colours of
+ * the first three ready themes' palettes (twin: dots() in
+ * pg_designer_template_theme_picker()). Pure.
+ *
+ * @param array $catalog pg_design_theme_builtin_catalog()
+ * @return string
+ */
+function pg_designer_template_theme_dots($catalog)
+{
+    $palettes = array();
+    foreach (isset($catalog['palettes']) ? (array)$catalog['palettes'] : array() as $p) $palettes[$p['key']] = $p;
+    $out = '';
+    foreach (array_slice(isset($catalog['pairs']) ? (array)$catalog['pairs'] : array(), 0, 3) as $pair) {
+        if (isset($palettes[$pair['palette']])) $out .= '<i style="background:' . h($palettes[$pair['palette']]['primary']) . '"></i>';
+    }
+    return $out;
 }
 
 /**

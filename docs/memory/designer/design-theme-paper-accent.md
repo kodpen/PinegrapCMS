@@ -18,7 +18,7 @@ module: design_themes
 
 ## Which palettes come first?
 - The new ones lead `pg_design_palettes()`, so the Theme pane (after "Bootstrap"), Choose a Template, the installer and the preview addresses list them first; the 22 follow in their old order. Values: `design-theme-new-palettes-drawing.md`.
-- Both lists draw the paper and the accent as two more strips of the round swatch (`palChip()` in `style_designer.src.js`, `pg_designer_template_theme_picker()`).
+- The editor's list draws the paper and the accent as two more strips of the round swatch (`palChip()` in `style_designer.src.js`); the theme picker's palette cards draw them in their strip (`theme-picker-script.md`).
 - `pg_design_palette_colors()` still returns primary and secondary only: the API's `colors` object and its schema are unchanged.
 
 ## What is not in yet?

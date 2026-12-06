@@ -8,7 +8,7 @@ module: design_themes
 - `assets/js/pg_theme_picker.js`, `window.PGThemePicker`, its own bundle `pg_theme_picker.min.js` (`includes/asset_lists/js/pg_theme_picker.txt`); its stylesheet `assets/css/pg_theme_picker.src.css`, bundle `pg_theme_picker.min.css`. No jQuery, nothing of the panel or the editor (`tests/theme_picker_js_test.php`). Built in TP2 of plan `plans/theme-picker.md` (#14014).
 
 ## What does a host hand to PGThemePicker.mount(host, options)?
-- `catalog` (`pg_design_theme_catalog()`, or `pg_design_theme_builtin_catalog()` where no database is read), `templatePairs` (`pg_design_template_pairs()`), `look`, `palette`, `width` (`wide`, `column`, `drawer`), `open` (the fold), `own` ("Yours" chips and the dashed tiles), `head` (false: the host draws its own), `mode`, `templateLimit` (default 6 at `wide`, 4 elsewhere), `texts`.
+- `catalog` (`pg_design_theme_catalog()`, or `pg_design_theme_builtin_catalog()` where no database is read), `templatePairs` (`pg_design_template_pairs()`), `look`, `palette`, `width` (`wide`, `column`, `drawer`), `open` (the fold), `own` ("Yours" chips and the dashed tiles), `head` (false: the host draws its own), `mode`, `templateLimit` (default 6 at `wide`, 4 elsewhere), `first` (`theme-picker-new-design.md`), `texts`.
 - `texts` are translated by the host: `pg_design_theme_picker_texts()` for a PHP page, `_sdT()` in the editor. `{n}` in `showAll`, `{looks}` and `{palettes}` in `foldCount` are filled by the script.
 - It returns `{element, set(look, palette), mode(m), update(options), destroy()}`.
 
