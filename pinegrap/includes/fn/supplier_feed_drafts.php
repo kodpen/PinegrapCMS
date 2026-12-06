@@ -493,7 +493,12 @@ function pg_supplier_feed_draft_make($feed, &$state, $context, $mapping, $group,
         }
 
         foreach ($drafts as $index => $draft) {
-            pg_supplier_feed_draft_item($feed, $state, $draft, $made[$index]);
+            if ($made[$index] > 0) {
+                pg_supplier_feed_draft_item($feed, $state, $draft, $made[$index]);
+            } else {
+                $state['count']['failed']++;
+                $lines[] = array('line' => $draft['value']['key'], 'reason' => lang('The product could not be created.'));
+            }
         }
 
         return;
@@ -540,7 +545,8 @@ function pg_supplier_feed_draft_make($feed, &$state, $context, $mapping, $group,
  * @param string $model
  * @param array  $drafts value, buy, price, images
  * @param int    $user_id
- * @return int[]|null the products, in the drafts' order; null when none was made
+ * @return int[]|null the products, in the drafts' order, 0 for one not made;
+ *                    null when none was made
  */
 function pg_supplier_feed_draft_set($feed, $mapping, $model, $drafts, $user_id)
 {
@@ -580,7 +586,31 @@ function pg_supplier_feed_draft_set($feed, $mapping, $model, $drafts, $user_id)
 
     $made = pg_catalog_variant_set_create($set, $user_id, array('submit_form' => array(), 'barcode_auto' => false, 'price_source' => 'supplier'));
 
-    return (empty($made['errors']) && (count($made['product_ids']) === count($drafts))) ? array_map('intval', $made['product_ids']) : null;
+    return pg_supplier_feed_draft_set_ids($made, count($drafts));
+}
+
+/**
+ * The products a variant set's creation made, in the drafts' order, 0 for a
+ * variant not made; null when it made none. A set made in part keeps what it
+ * made: its items point at them, so the next pull makes no second set. Pure.
+ *
+ * @param array $made  pg_catalog_variant_set_create()
+ * @param int   $count drafts given
+ * @return int[]|null
+ */
+function pg_supplier_feed_draft_set_ids($made, $count)
+{
+    if (!empty($made['errors']) || empty($made['group_id'])) {
+        return null;
+    }
+
+    $ids = array();
+
+    for ($index = 0; $index < (int) $count; $index++) {
+        $ids[] = isset($made['product_ids'][$index]) ? max(0, (int) $made['product_ids'][$index]) : 0;
+    }
+
+    return (($ids !== array()) && (max($ids) > 0)) ? $ids : null;
 }
 
 /**

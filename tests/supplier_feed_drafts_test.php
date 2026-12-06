@@ -125,3 +125,12 @@ function test_supplier_feed_drafts_found_since_apply()
 
 	pg_assert_same(array('group' => $group, 'found' => array(), 'ambiguous' => array()), pg_supplier_feed_draft_found($group, array(), array()), 'nothing found: the group as it was');
 }
+
+function test_supplier_feed_drafts_set_ids()
+{
+	pg_assert_same(array(5, 6), pg_supplier_feed_draft_set_ids(array('group_id' => 3, 'product_ids' => array(5, '6'), 'errors' => array()), 2), 'every variant made');
+	pg_assert_same(array(5, 0, 7), pg_supplier_feed_draft_set_ids(array('group_id' => 3, 'product_ids' => array(5, 0, 7), 'errors' => array()), 3), 'a variant not made is 0, the made ones are kept, so the next pull makes no second set');
+	pg_assert_same(array(5, 0), pg_supplier_feed_draft_set_ids(array('group_id' => 3, 'product_ids' => array(5), 'errors' => array()), 2), 'a short list is filled with 0');
+	pg_assert_same(null, pg_supplier_feed_draft_set_ids(array('group_id' => 0, 'product_ids' => array(), 'errors' => array(array('field' => 'name'))), 2), 'refused: nothing made');
+	pg_assert_same(null, pg_supplier_feed_draft_set_ids(array('group_id' => 3, 'product_ids' => array(0, 0), 'errors' => array()), 2), 'no variant made');
+}
