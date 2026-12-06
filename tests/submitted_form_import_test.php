@@ -53,3 +53,11 @@ function test_submitted_form_import_screen_checks_collection_choices()
 	pg_assert_true(strpos($source, 'pg_submitted_form_import_values(') !== false, 'the screen reads cells through pg_submitted_form_import_values()');
 	pg_assert_true(strpos($source, 'pg_submitted_form_import_choice_exists(') !== false, 'a reference, product or page is looked up');
 }
+
+function test_submitted_form_import_refuses_a_binned_form()
+{
+	$source = submitted_form_import_test_source();
+
+	pg_assert_true(strpos($source, 'pg_submitted_form_list_options(pg_submitted_form_live_forms(pg_submitted_form_list_custom_forms()))') !== false, 'the picker leaves out forms in the Recycle Bin');
+	pg_assert_true(strpos($source, 'pg_submitted_form_add_refusal(') !== false, 'a posted form in the Recycle Bin is refused');
+}

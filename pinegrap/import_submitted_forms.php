@@ -39,10 +39,11 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_import.php');
 $liveform = new liveform('import_submitted_forms');
 
 if (!$_POST) {
-    // Every custom form the user may edit is its own option: same-named forms
-    // get their page name, binned ones are marked and go last.
+    // Every custom form the user may edit is its own option, same-named forms
+    // with their page name; a form in the Recycle Bin takes no new
+    // submissions, as on Add Submitted Form, so it is not offered.
     $custom_form_options = array('-' . lang('Select') . '-' => '')
-        + pg_submitted_form_list_options(pg_submitted_form_list_custom_forms());
+        + pg_submitted_form_list_options(pg_submitted_form_live_forms(pg_submitted_form_list_custom_forms()));
 
     // One Summary row of the status column: a label (plain text), its value
     // (HTML) and, unless it is the last row, the line under it.
@@ -203,6 +204,10 @@ if (!$_POST) {
         } elseif (check_edit_access($row['page_folder']) == false) {
             log_activity(lang('access denied to import submitted forms because user does not have access to modify folder that custom form is in'), $_SESSION['sessionusername']);
             $liveform->mark_error('custom_form_page_id', lang('You do not have access to import submitted forms for that custom form. Please choose a different custom form.'));
+
+        // A form whose page is in the Recycle Bin takes no new submissions.
+        } elseif (($binned_refusal = pg_submitted_form_add_refusal($row['page_folder'], pg_recycle_bin_folder_ids())) !== '') {
+            $liveform->mark_error('custom_form_page_id', h($binned_refusal));
         }
     }
     
