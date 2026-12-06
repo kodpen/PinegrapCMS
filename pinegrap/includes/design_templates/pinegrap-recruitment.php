@@ -228,7 +228,7 @@ return array(
     // The template's own look: its prc- rules in one User Styles entry, and
     // its two fonts.
     'assets'      => array(
-        'css'   => pg_design_template_user_styles(array(), $recruitment_css),
+        'css'   => pg_design_template_user_styles(array('recruitment-search', 'recruitment-board', 'recruitment-salaries'), $recruitment_css),
         'fonts' => json_encode($recruitment_fonts),
     ),
 );

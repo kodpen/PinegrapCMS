@@ -340,7 +340,10 @@ function test_recruitment_classes_are_its_own()
 function test_recruitment_no_fixed_dates()
 {
 	$d = _test_rc_load();
-	$json = json_encode(array($d['jobs'], $d['consultants'], $d['agency'], $d['testimonials'], _test_rc_trees()), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+	// A job's pay is monthly amounts, not dates.
+	$jobs = $d['jobs'];
+	foreach ($jobs as $k => $j) unset($jobs[$k]['pay']);
+	$json = json_encode(array($jobs, $d['consultants'], $d['agency'], $d['testimonials'], _test_rc_trees()), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 	// The SVG namespace of the drawn stars is not a date.
 	$json = str_replace('www.w3.org/2000/svg', '', $json);
 	pg_assert_false((bool)preg_match('/\b(19|20)[0-9]{2}\b/', $json), 'no year in the sample');
