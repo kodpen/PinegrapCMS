@@ -39,6 +39,17 @@ if (mysqli_num_rows($result) == 0) {
 $row = mysqli_fetch_assoc($result);
 $folder_id = $row['page_folder'];
 
+// The page's folder decides who may send from it, as it decides who may see
+// it: a page in a private or membership folder is no form for everyone.
+if (isset($_SESSION['sessionusername']) == true) {
+    $user = validate_user();
+}
+
+if (check_view_access($folder_id) == false) {
+    log_activity(pg_log_lang(array('string' => 'access denied to e-mail a link to a friend because the visitor does not have access to the e-mail a friend page')), $_SESSION['sessionusername'] ?? '');
+    output_error(lang('You do not have access to send an e-mail from this page.') . ' <a href="javascript:history.go(-1);">' . lang('Go back') . '</a>.');
+}
+
 $liveform->validate_required_field('from_email_address', lang('Your E-mail Address is required.'));
 $liveform->validate_required_field('recipients_email_address', lang('Recipient\'s E-mail Address is required.'));
 $liveform->validate_required_field('subject', lang('Subject is required.'));
