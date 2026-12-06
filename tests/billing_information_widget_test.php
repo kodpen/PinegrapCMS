@@ -78,3 +78,24 @@ function test_billing_information_query_value_and_custom_field_errors()
 	pg_assert_contains("lang(array('string' => '{var:1} is required.', 'vars' => h(\$custom_field_1_label)))", $handler, 'custom field 1');
 	pg_assert_contains("lang(array('string' => '{var:1} is required.', 'vars' => h(\$custom_field_2_label)))", $handler, 'custom field 2');
 }
+
+// The starter tree draws the tax number box with maxlength 11 (a Turkish
+// id). A store outside Turkey takes an EU VAT id with its prefix
+// (NL123456789B01 is 14 characters), as the classic page and the express
+// order widget do.
+function test_billing_information_widget_tax_number_box_fits_vat_id()
+{
+	$tree = array('type' => 'semantic', 'props' => array('tag' => 'div'), 'children' => array(
+		array('type' => 'semantic', 'props' => array('tag' => 'input', '_attrs' => array(
+			array('name' => 'type', 'value' => 'text'), array('name' => 'name', 'value' => 'tax_number'), array('name' => 'maxlength', 'value' => '11'))), 'children' => array()),
+		array('type' => 'semantic', 'props' => array('tag' => 'input', '_attrs' => array(
+			array('name' => 'name', 'value' => 'tax_office'), array('name' => 'maxlength', 'value' => '100'))), 'children' => array()),
+	));
+	$tr = $tree;
+	pg_bi_fit_tax_number($tr, 'TR');
+	pg_assert_same($tree, $tr, 'a Turkish store keeps the box');
+	pg_bi_fit_tax_number($tree, 'DE');
+	pg_assert_same(array('name' => 'maxlength', 'value' => '20'), $tree['children'][0]['props']['_attrs'][2], 'widened to the column');
+	pg_assert_same(array('name' => 'maxlength', 'value' => '100'), $tree['children'][1]['props']['_attrs'][1], 'the tax office box is left alone');
+}
+

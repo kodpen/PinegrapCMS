@@ -146,6 +146,25 @@ function pg_bi_flags($row, $opt_in, $signed_in, $referral, $tax_exempt, $opt_in_
     return $bi_flags;
 }
 
+/**
+ * The tax number box fitted to the store's country, as the classic page
+ * draws it: the starter tree gives it the 11 characters of a Turkish id, and
+ * a store elsewhere takes an EU VAT id with its prefix
+ * (pg_vat_tax_number_attrs_fit()). Pure.
+ *
+ * @param array  $tree          the widget's tree, changed in place
+ * @param string $store_country ISO code
+ * @return void
+ */
+function pg_bi_fit_tax_number(&$tree, $store_country)
+{
+    $store_country = (string)$store_country;
+    _pg_member_edit_control($tree, 'tax_number', function (&$node) use ($store_country) {
+        $attrs = isset($node['props']['_attrs']) ? (array)$node['props']['_attrs'] : array();
+        $node['props']['_attrs'] = pg_vat_tax_number_attrs_fit($attrs, $store_country);
+    });
+}
+
 // The page's billing_information_pages row, made when missing and brought
 // in line with the widget's settings.
 function _pg_bi_page_settings($page_id, $cfg)
@@ -283,6 +302,7 @@ function _render_system_widget_billing_information($tree_json, $widget_id, $cfg 
             _pg_member_set_attr($node, 'required', $required ? '' : null);
         });
     }
+    pg_bi_fit_tax_number($tree, function_exists('pg_erp_store_country') ? (string)pg_erp_store_country() : '');
 
     $states = array();
     foreach ((array)db_items("SELECT states.code, states.name, countries.code AS country_code FROM states
