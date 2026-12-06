@@ -11,7 +11,7 @@ module: site_search_stats
 - A result click on a day without a counted search of its term (searched before midnight, clicked after) adds a row with 0 searches. Most searched terms listed such a term with 0 searches, the Search terms tile counted it, and the dashboard card could show it. `pg_site_search_terms_sql('top')` now has `HAVING SUM(searches) > 0`, `pg_site_search_summary_sql()` counts `DISTINCT CASE WHEN searches > 0 THEN term END`. Its click still counts in Result clicks.
 
 ## What became an issue?
-- #13804: `pg_site_search_term()` lower-cases a capital `I` to `i`, so a Turkish `IŞIK` is kept as `işik`, apart from `ışık`. The fold is a behaviour choice and changes the row key.
+- #13804: a Turkish `IŞIK` was kept as `işik`, apart from `ışık`; fixed by the page language (`visitors/site-search-term-turkish-i.md`).
 
 ## What read clean?
 - Term fold: whitespace (NBSP, U+3000 too) folded, invalid UTF-8 gives '' and counts nothing, 100 characters, the key `sha1(day|term)`.
