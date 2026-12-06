@@ -7004,8 +7004,14 @@
 
                 var field = (error.field === 'end') ? to : ((error.field === 'start') ? from : null);
 
+                // The time input is the hidden store of the drawn box
+                // (pg_fields.js): the box after it is what takes the focus.
                 if (field) {
-                    field.focus();
+                    if (window.pgFields && window.pgFields.focus) {
+                        window.pgFields.focus(field);
+                    } else {
+                        field.focus();
+                    }
                 }
             }).then(function () {
                 save.disabled = false;
