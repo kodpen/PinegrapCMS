@@ -398,6 +398,73 @@ function pg_common_regions_from_rows(array $names, array $rows)
 }
 
 /**
+ * The error status an inline region save of the edit mode
+ * (save_region_content.php with inline=true) is refused with before
+ * validate_user() and validate_token_field() run: 403 when nobody is signed
+ * in or the posted token is not the session's, else 0. Those two answer 200
+ * (a redirect to the login screen, an error page), which the inline editor
+ * took for a save. Pure.
+ *
+ * @param mixed $session_user_id  $_SESSION['sessionuserid']
+ * @param mixed $session_token    $_SESSION['software']['token']
+ * @param mixed $posted_token     $_POST['token']
+ * @return int
+ */
+function pg_region_content_inline_refusal($session_user_id, $session_token, $posted_token)
+{
+    if (((string) $session_user_id === '') || !is_string($session_token) || ($session_token === '')) {
+        return 403;
+    }
+
+    if (!is_string($posted_token) || !hash_equals($session_token, $posted_token)) {
+        return 403;
+    }
+
+    return 0;
+}
+
+/**
+ * The stored page region at a place of a page (its order and collection),
+ * 0 for none: the edit mode sends a region it opened empty with no id, and
+ * the inline editor keeps none after the first save, so a later save of the
+ * same region updates this row instead of inserting a second one, which
+ * pushed every later region of the page one place down.
+ *
+ * @param mixed         $page_id
+ * @param mixed         $order       1 for the first region
+ * @param mixed         $collection  'a' published, 'b' draft
+ * @param callable|null $lookup      function ($sql, $values) returning the
+ *                                   first column of the first row (tests)
+ * @return int
+ */
+function pg_pregion_slot_id($page_id, $order, $collection, $lookup = null)
+{
+    if (((int) $page_id < 1) || ((int) $order < 1)) {
+        return 0;
+    }
+
+    if ($lookup === null) {
+        $lookup = function ($sql, $values) {
+            $result = db_q($sql, $values);
+            $row = $result ? mysqli_fetch_row($result) : null;
+
+            return $row ? $row[0] : null;
+        };
+    }
+
+    return (int) call_user_func($lookup,
+        "SELECT pregion_id
+        FROM pregion
+        WHERE
+            (pregion_page = ?)
+            AND (pregion_order = ?)
+            AND (collection = ?)
+        ORDER BY pregion_id
+        LIMIT 1",
+        array((string) $page_id, (string) $order, (string) $collection));
+}
+
+/**
  * The shared component category that marks a component made from a common
  * region (pg_common_region_component()); the classic <cregion> tag of that
  * region draws the component from then on.
