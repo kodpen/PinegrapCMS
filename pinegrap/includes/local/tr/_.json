@@ -1936,6 +1936,7 @@
     "{var:1} of {var:2} sent": "{var:1} / {var:2} gönderildi",
     "{var:1} of {var:2} shown": "{var:1} / {var:2} gösteriliyor",
     "{var:1} of {var:2} similar": "{var:2} benzerden {var:1}",
+    "{var:1} of {var:2} steps": "{var:1}/{var:2} adım",
     "{var:1} of {var:2} steps done": "{var:2} adımdan {var:1} tanesi bitti",
     "{var:1} of {var:2} styles done": "{var:2} stilden {var:1} tanesi bitti",
     "{var:1} of {var:2} texts set": "{var:1}/{var:2} metin girildi",

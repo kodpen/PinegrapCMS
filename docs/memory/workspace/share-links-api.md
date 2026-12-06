@@ -4,7 +4,7 @@ description: Share links of agent channel items (SL1, SL2): ws_share_links (11.0
 ---
 
 ## What is stored?
-- `ws_share_links` (step 11.0.275, `upgrade_2026_11_0_ws_share_links()`): the columns of `workflow/decisions-made-schema-48.md`. `kind` is an ENUM of every kind the plan names (file, note, table, list), so later steps add no schema; `created_by_kind` is user or app.
+- `ws_share_links` (step 11.0.275, `upgrade_2026_11_0_ws_share_links()`): the columns of `workflow/decisions-made-schema-48.md`. `kind` is an ENUM (file, note, table, list; `board` and `show_people` from step 11.0.317, `workspace-board-share-link.md`); `created_by_kind` is user or app.
 - The token is `pg_short_link_new_token()` (43 characters), kept only as SHA-256; the shape check is `ws_approval_guest_token_shape()`.
 
 ## What does share_links.php hold?

@@ -1,11 +1,12 @@
 ---
 name: share-links
-description: Share by link of an agent channel's item (SL1-SL6): a file, note, table or checklist by an unguessable address with an end; who makes one, when it closes, the address
+description: Share by link (SL1-SL6, BD12): an agent channel's file, note, table or checklist, or a channel's board, by an unguessable address with an end; who makes one, when it closes
 ---
 
 ## What is a share link?
 - Owner (2026-11-23): an item of an agent channel can be handed on by a link, so a coordinator gives a worker the picture the owner posted; one item a link, read only, always with an end, taken back at any time (`workflow/decisions-made-workspace-49.md`).
 - A `ws_share_links` row: one item of one message of an agent channel (`ws_channels.agent_channel`) or of a discussion of one. Kinds: `file`, `note` (the channel's own note whose card the message is, never a person's note shown there), `table` and `list` (a table or a checklist written in the message's text, `share-links-table-list.md`).
+- Kind `board` (BD12) is a channel's board, in any channel with a board: `message_id` 0, `item_id` the channel, `show_people` for the faces (`workspace-board-share-link.md`).
 - The address is `workspace_share.php?t=<token>`, shown once when the link is made; only the token's SHA-256 is kept (`share-links-api.md`).
 
 ## How long does it last?
@@ -14,7 +15,7 @@ description: Share by link of an agent channel's item (SL1-SL6): a file, note, t
 - At most 200 open links a channel; a second link to an item with an open one is refused with that link's end.
 
 ## Who makes one?
-- A person who may post in the channel, from the item's menu (`share-links-screens.md`).
+- A person who may post in the channel, from the item's menu (`share-links-screens.md`). A board: who may post in an agent channel, who manages any other channel, from the Board tab's "⋯".
 - An application with an allowed agent row in the channel, by `POST /workspace/messages/{id}/share-links` or its MCP tool, at once and without a card: making a link changes no record (`agent-risk-tiers.md`).
 
 ## What does the address answer?

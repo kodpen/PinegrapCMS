@@ -36506,6 +36506,9 @@
             toast: toast,
             fail: fail,
             ask: ask,
+            // Waits for the question dialog to close, before a second one.
+            askClosed: askClosed,
+            copyText: copyText,
             clear: clear,
             debounce: debounce,
             onContext: onContext,

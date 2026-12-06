@@ -1010,6 +1010,7 @@
     "Ends after": "Bitiş süresi",
     "Ends at": "Bitiş",
     "Ends at {var:1}": "{var:1} saatinde bitiyor",
+    "Ends on {var:1}": "{var:1} tarihinde sona erer",
     "Ends {var:1}": "{var:1} döngüsünü bitirir",
     "Energy upgrades for old buildings": "Eski yapılar için enerji iyileştirmeleri",
     "Energy-efficient building envelopes": "Enerji verimli bina kabukları",

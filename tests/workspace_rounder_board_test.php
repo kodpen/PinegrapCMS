@@ -66,7 +66,7 @@ function test_workspace_rounder_board_phone_bar_two_rows()
 	$css = workspace_rounder_board_css();
 
 	pg_assert_contains("window.matchMedia('(max-width: 767.98px)')", $js, 'the rows follow the 768 px break');
-	pg_assert_contains('barRows(bar, [views.node, groups, scale.node, status, grow, search, mine, self.filter.slot, auto, add], [search, add], [views.node, groups, scale.node, status, mine, self.filter.slot, auto]);', $js, 'the head holds the search and New task, the tools the rest');
+	pg_assert_contains('barRows(bar, [views.node, groups, scale.node, status, grow, search, mine, self.filter.slot, auto, add, more], [search, add, more], [views.node, groups, scale.node, status, mine, self.filter.slot, auto]);', $js, 'the head holds the search, New task and the board\'s menu, the tools the rest');
 
 	$tools = workspace_rounder_board_block($css, '.ws-cb-bar-tools');
 

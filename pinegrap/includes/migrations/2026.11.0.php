@@ -303,6 +303,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_ws_assist_applied_kind(); // 11.0.315
 	upgrade_2026_11_0_erp_rate_decimals();       // 11.0.316
 	upgrade_2026_11_0_erp_stock_count_scan_stock(); // 11.0.66
+	upgrade_2026_11_0_ws_share_links_board();    // 11.0.317
 
 }
 
@@ -10683,5 +10684,44 @@ function upgrade_2026_11_0_erp_rate_decimals() {
 	}
 
 	install_note('ERP: exchange rates keep eight decimals. Rates saved before keep the six decimals they were saved with.');
+
+}
+
+// 11.0.317 - A read-only share link of a channel's board
+// (includes/workspace/share_links_board.php). ws_share_links.kind takes the
+// value 'board' (channel_id the channel, message_id 0, item_id the channel's
+// id), and show_people says whether the shared page carries the faces of the
+// people on the tasks, 0 unless the link's switch was on. The enum is read
+// first and every value it holds is kept, so a rerun or a later value is
+// never lost; a column already there is left alone. Existing links keep
+// their kind and read 0.
+function upgrade_2026_11_0_ws_share_links_board() {
+
+	$kind = install_column_info('ws_share_links', 'kind');
+
+	if (!is_array($kind)) {
+
+		install_skipped('ws_share_links.kind does not exist, skipped');
+
+	} elseif (stripos((string) $kind['Type'], "'board'") === false) {
+
+		preg_match_all("/'((?:[^'\\\\]|\\\\.)*)'/", (string) $kind['Type'], $matches);
+		$values = array();
+
+		foreach ($matches[1] as $value) {
+			$values[] = "'" . $value . "'";
+		}
+
+		$values[] = "'board'";
+
+		$default = ((string) $kind['Default'] !== '') ? (string) $kind['Default'] : 'file';
+
+		install_modify_column('ws_share_links', 'kind', "ENUM(" . implode(',', $values) . ") NOT NULL DEFAULT '" . $default . "'");
+
+	}
+
+	install_add_column('ws_share_links', 'show_people', "TINYINT(1) NOT NULL DEFAULT 0 AFTER item_id");
+
+	install_note('Workspace: a channel\'s board can be shared by a read-only link that ends after 1, 7 or 30 days.');
 
 }
