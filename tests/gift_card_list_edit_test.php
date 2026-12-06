@@ -188,3 +188,12 @@ function test_gift_card_screen_and_list_share_one_save()
 
 	pg_assert_contains('pg_gift_card_list_row_cells(', $list, 'the list draws its rows as the answer does');
 }
+
+function test_gift_card_quick_log_line_masks_the_code()
+{
+	$line = pg_gift_card_quick_log_line('4059436642850475', 'Notes', 'old', 'new');
+
+	pg_assert_contains(pg_gift_card_log_code('4059436642850475'), $line, 'the card named by its last four characters');
+	pg_assert_false(strpos($line, '4059') !== false, 'never the spendable code');
+	pg_assert_contains('"old" to "new"', $line, 'what changed');
+}

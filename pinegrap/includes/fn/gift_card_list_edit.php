@@ -293,6 +293,26 @@ function pg_gift_card_quick_saved(array $cells, $field)
 }
 
 /**
+ * The Site Log line of a quick edit. The card is named by its last four
+ * characters (pg_gift_card_log_code()): the code is the card's money, and
+ * the log is read by the site_log:read API scope, the dashboard feed and
+ * the user screen. Pure but for lang().
+ *
+ * @param string $code  the stored code
+ * @param string $label the changed column's label
+ * @param string $from  the value before, as its field shows it
+ * @param string $to    the value after
+ * @return string
+ */
+function pg_gift_card_quick_log_line($code, $label, $from, $to)
+{
+    return lang(array(
+        'string' => 'gift card ({var:1}) was changed on the gift card list: {var:2} from "{var:3}" to "{var:4}"',
+        'vars'   => array(pg_gift_card_log_code($code), (string) $label, (string) $from, (string) $to),
+    ));
+}
+
+/**
  * Writes one value changed on the list through the gift card screen's own
  * check (pg_gift_card_form_check(): a balance of 0 or above, a real
  * expiration date or blank) and save (pg_gift_card_form_write(): a typed
@@ -375,10 +395,7 @@ function pg_gift_card_quick_update($id, $field, $value, $user_id, array $quick_e
         }
 
         log_activity(
-            lang(array(
-                'string' => 'gift card ({var:1}) was changed on the gift card list: {var:2} from "{var:3}" to "{var:4}"',
-                'vars'   => array(output_gift_card_code($gift_card['code']), (string) ($quick_edit[$field]['label'] ?? $field), pg_gift_card_quick_value($gift_card, $field), ($field === 'balance') ? pg_gift_card_quick_value(array('balance' => $save['balance']), 'balance') : (string) $value),
-            )),
+            pg_gift_card_quick_log_line($gift_card['code'], (string) ($quick_edit[$field]['label'] ?? $field), pg_gift_card_quick_value($gift_card, $field), ($field === 'balance') ? pg_gift_card_quick_value(array('balance' => $save['balance']), 'balance') : (string) $value),
             $_SESSION['sessionusername'] ?? '');
 
         $gift_card = db_item(pg_gift_card_list_sql($id));
