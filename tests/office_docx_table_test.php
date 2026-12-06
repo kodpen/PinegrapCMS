@@ -499,3 +499,20 @@ function test_office_docx_table_refusals()
 
 	office_docx_table_test_done($path);
 }
+
+// A table put after the paragraph that ends a section goes into the next
+// section, so it takes the next section's width: after a landscape page
+// it is not drawn at the landscape width on a portrait one.
+function test_office_docx_table_width_after_section_break()
+{
+	$w = office_docx_table_test_w();
+	$document = new DOMDocument();
+	$document->loadXML('<w:document xmlns:w="' . $w . '"><w:body><w:p/>'
+		. '<w:p><w:pPr><w:sectPr><w:pgSz w:w="16838" w:h="11906" w:orient="landscape"/><w:pgMar w:left="1440" w:right="1440"/></w:sectPr></w:pPr></w:p>'
+		. '<w:p/><w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:left="1440" w:right="1440"/></w:sectPr></w:body></w:document>');
+	$paragraphs = pg_office_docx_paragraphs($document);
+
+	pg_assert_same(13958, pg_office_docx_table_text_width($paragraphs[0]), 'a paragraph inside the landscape section');
+	pg_assert_same(9026, pg_office_docx_table_text_width($paragraphs[1]), 'after the landscape section\'s last paragraph: the portrait section\'s width');
+	pg_assert_same(9026, pg_office_docx_table_text_width($paragraphs[2]), 'a paragraph of the portrait section');
+}

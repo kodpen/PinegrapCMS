@@ -276,8 +276,9 @@ function pg_office_docx_table_style($zip, $document)
 /**
  * How wide the text is where a table goes after a paragraph, in twips:
  * the cell's own width inside a table cell, else the page's width less its
- * side margins in the section the paragraph is in, one column's width when
- * that section sets its text in columns.
+ * side margins in the section what follows the paragraph is in (the next
+ * one after a paragraph ending a section), one column's width when that
+ * section sets its text in columns.
  *
  * @param DOMElement $paragraph
  * @return int
@@ -300,14 +301,19 @@ function pg_office_docx_table_text_width($paragraph)
         return 4000;
     }
 
-    // The section a paragraph is in ends at the next paragraph holding a
-    // section break, or with the body's own.
+    // What goes after a paragraph is in the section that ends at the next
+    // paragraph holding a section break, or with the body's own. The
+    // paragraph's own break is passed over: what follows the last
+    // paragraph of a section is in the next one.
     $section = null;
     $paragraphs = $paragraph->ownerDocument->getElementsByTagNameNS((string) $paragraph->namespaceURI, 'p');
     $past = false;
 
     foreach ($paragraphs as $node) {
-        $past = $past || $node->isSameNode($paragraph);
+        if ($node->isSameNode($paragraph)) {
+            $past = true;
+            continue;
+        }
 
         if ($past && (($properties = pg_office_docx_child($node, 'pPr')) !== null) && (($found = pg_office_docx_child($properties, 'sectPr')) !== null)) {
             $section = $found;
