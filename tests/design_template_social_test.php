@@ -221,7 +221,7 @@ function test_social_classes_are_its_own()
 			if (strpos($c, 'psc-') === 0) $own[$c] = true;
 		}
 	}
-	foreach (array('psc-brand', 'psc-eyebrow', 'psc-lift', 'psc-band', 'psc-search', 'psc-avatar', 'psc-avatar-lg', 'psc-tile', 'psc-tile-info', 'psc-post') as $c) {
+	foreach (array('psc-brand', 'psc-eyebrow', 'psc-lift', 'psc-band', 'psc-search', 'psc-avatar', 'psc-avatar-lg', 'psc-post') as $c) {
 		pg_assert_true(isset($own[$c]), "$c is used");
 	}
 }

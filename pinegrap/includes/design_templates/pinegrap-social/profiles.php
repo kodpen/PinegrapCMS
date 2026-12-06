@@ -105,9 +105,10 @@ $profile_list_card = function ($sample_key) use ($el, $para, $link, $col, $bind,
     ), '6', '3');
 };
 
-// The people cards of a list, in rows of four from lg up.
-$profile_grid = function ($sample_key) use ($widget_root, $row, $loop, $profile_list_card) {
-    return $widget_root(array($row(array($loop(array($profile_list_card($sample_key)))), '4')));
+// The people cards of a list, in rows of four from lg up, coming in one
+// after another as the page scrolls.
+$profile_grid = function ($sample_key) use ($widget_root, $row, $loop, $rise, $profile_list_card) {
+    return $widget_root(array($rise($row(array($loop(array($profile_list_card($sample_key)))), '4'), 80)));
 };
 
 // The profile as its own page shows it: the picture, the display name, the
@@ -144,21 +145,46 @@ $profile_topic_bar = function () use ($el, $link, $span, $attr, $topics) {
         array('_attrs' => array($attr('aria-label', lang('Filter the people by topic')))));
 };
 
-// A post of the member's page as a square tile: the photo from the record,
+// The profile as the member's page shows it (the Social family's member
+// profile card): the large picture, the display name, the city and
+// interest, the words, the member's own address (printed, never a link)
+// and the way to the other members.
+$profile_view = function ($sample_key) use ($el, $heading, $para, $link, $span, $icon, $bind, $members, $profile_avatar, $profile_facts) {
+    $m = $members[$sample_key];
+    return $el('div', 'text-center', lang('Profile'), array(
+        $el('div', 'd-flex justify-content-center mb-3', lang('Picture'), array($profile_avatar('psc-avatar-lg', $sample_key))),
+        $heading('h1', $m['name'], 'h4 fw-bold mb-1', $bind('display_name')),
+        $profile_facts($m, 'd-flex flex-wrap justify-content-center align-items-center gap-2 small text-body-secondary mb-3'),
+        $el('div', 'pg-hide-if-empty mb-3', lang('About'), array(
+            $el('p', 'pg-field-value mb-0', lang('Value'), array(), array_merge(array('text' => $m['bio']), $bind('bio'))),
+        )),
+        $el('p', 'pg-hide-if-empty d-flex justify-content-center align-items-center gap-2 small mb-4', lang('Website'), array(
+            $icon('bi-link-45deg'),
+            $span('example.com', 'pg-field-value text-break', lang('Value'), $bind('website')),
+        )),
+        $el('div', 'd-grid gap-2', lang('Buttons'), array(
+            $link(lang('Meet All the Members'), '{{page:people}}', 'btn btn-outline-secondary'),
+        )),
+    ));
+};
+
+// A post of the member's page as a square tile (the Social family's tile):
+// the photo from the record, its comment count on a chip in the corner,
 // opening the post's page. The Posts form's fields: photo, alt_text,
 // caption, status.
-$profile_post_tile = function ($sample_key) use ($el, $image, $link, $col, $social_posts, $photo) {
+$profile_post_tile = function ($sample_key) use ($el, $image, $link, $col, $bind, $social_posts, $photo, $tile_count) {
     $p = $social_posts[$sample_key][0];
     return $col(array(
-        $el('article', 'position-relative rounded-3 overflow-hidden psc-tile', lang('Post Tile'), array(
-            $el('div', 'ratio ratio-1x1 bg-body-tertiary', lang('Picture Frame'), array(
+        $el('article', 'pg-social-tile', lang('Post Tile'), array(
+            $el('div', 'ratio ratio-1x1', lang('Picture Frame'), array(
                 $image($photo('post-' . $sample_key . '-1', 600, 600), $p['alt'], 'object-fit-cover',
                     array('_bindings' => array('src' => 'photo', 'alt' => 'alt_text'))),
             )),
+            $tile_count((string)$p['comments'], $bind('number_of_comments')),
             $link($p['caption'], '#', 'stretched-link visually-hidden-focusable', array(),
                 array('_bindings' => array('text' => 'caption', 'href' => 'form_item_view'))),
         )),
-    ), '4', '3', '', '6', 'psc-tile-col');
+    ), '', '4', '', '6');
 };
 
 // ── Pages ───────────────────────────────────────────────────────────────
@@ -189,13 +215,20 @@ $profile_pages[] = array(
     'meta_description' => lang('A member of the community: their profile and the photos they shared.'),
     'sitemap'          => false,
     'tree'             => $page(array(
-        $el('section', 'py-5 border-bottom bg-body-tertiary', lang('Profile'), array(
-            $container(array($widget('member_profile'))),
-        )),
-        $el('section', 'py-5', lang('Posts'), array(
+        // Social: Member Profile — the profile card beside the member's
+        // photos, each with its comment count.
+        $el('section', 'py-5', lang('Social (Member Profile)'), array(
             $container(array(
-                $section_header(lang('Their photos'), lang('Posts by this member')),
-                $widget('member_posts'),
+                $row(array(
+                    $col(array(
+                        $fx($el('div', 'card border shadow-sm p-4', lang('Profile'), array($widget('member_profile'))),
+                            array('effect' => 'fade', 'trigger' => 'load', 'duration' => 600)),
+                    ), '', '4'),
+                    $col(array(
+                        $heading('h2', lang('Posts by this member'), 'h5 fw-semibold mb-3'),
+                        $widget('member_posts'),
+                    ), '', '8'),
+                ), '4', '', 'g-lg-5'),
             )),
         )),
     )),
@@ -357,7 +390,7 @@ $profile_widgets = array(
             'empty_message'  => lang('This member has not set up a profile yet.'),
         )),
         'tree'   => $widget_root(array(
-            $el('div', '', lang('Rows'), array($loop(array($profile_header('ayla', 'h1')))), $show_when('has_filter_value')),
+            $el('div', '', lang('Rows'), array($loop(array($profile_view('ayla')))), $show_when('has_filter_value')),
             $el('div', 'alert alert-secondary d-flex gap-2 align-items-start mb-0', lang('No Member Chosen'), array(
                 $icon('bi-person', 'mt-1'),
                 $el('p', 'mb-0', lang('Text'), array(
@@ -383,7 +416,7 @@ $profile_widgets = array(
             'empty_message'       => lang('No photos shared under this name yet.'),
         ),
         'tree'   => $widget_root(array(
-            $el('div', '', lang('Rows'), array($row(array($loop(array($profile_post_tile('ayla')))), '3')), $show_when('has_filter_value')),
+            $el('div', '', lang('Rows'), array($rise($row(array($loop(array($profile_post_tile('ayla')))), '3'), 60)), $show_when('has_filter_value')),
             $para(lang('Choose a member to see the photos they shared.'), 'text-body-secondary mb-0', $show_when('no_filter_value')),
         )),
     ),

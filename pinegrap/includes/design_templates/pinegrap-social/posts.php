@@ -101,58 +101,74 @@ $post_count = function ($sample) use ($el, $icon, $span, $bind) {
     ));
 };
 
-// A post as a square tile of a grid: the photo, the comment count over it,
-// the whole tile opening the post's page.
-$post_live_tile = function ($member_key = 'ayla', $n = 0) use ($el, $image, $link, $col, $attr, $social_posts, $photo, $post_count) {
+// A post as a square tile of a grid (the Social family's tile): the photo,
+// its comment count on a chip of the page's background in the corner, the
+// whole tile opening the post's page.
+$post_live_tile = function ($member_key = 'ayla', $n = 0) use ($el, $image, $link, $col, $attr, $bind, $social_posts, $photo, $tile_count) {
     $p = $social_posts[$member_key][$n];
     return $col(array(
-        $el('article', 'position-relative rounded-3 overflow-hidden psc-tile', lang('Post Tile'), array(
-            $el('span', 'pg-field-value d-block ratio ratio-1x1 bg-body-tertiary', lang('Picture Frame'), array(
-                $image($photo('post-' . $member_key . '-' . ($n + 1), 600, 600), $p['alt'], 'w-100 h-100 object-fit-cover',
+        $el('article', 'pg-social-tile', lang('Post Tile'), array(
+            $el('span', 'pg-field-value d-block ratio ratio-1x1', lang('Picture Frame'), array(
+                $image($photo('post-' . $member_key . '-' . ($n + 1), 600, 600), $p['alt'], 'object-fit-cover',
                     array('_bindings' => array('src' => 'photo', 'alt' => 'alt_text'), '_attrs' => array($attr('loading', 'lazy')))),
             )),
-            $el('div', 'position-absolute bottom-0 start-0 end-0 p-2 psc-tile-info', lang('Post Info'), array(
-                $post_count($p['comments']),
-            )),
+            $tile_count((string)$p['comments'], $bind('number_of_comments')),
             $link($p['caption'], '#', 'stretched-link visually-hidden-focusable', array(),
                 array('_bindings' => array('text' => 'caption', 'href' => 'form_item_view'))),
         )),
-    ), '4', '3', '', '6', 'psc-tile-col');
+    ), '4', '3', '', '6');
 };
-// The tiles of a list, in rows of four (two on a phone).
-$post_live_grid = function ($member_key = 'ayla', $n = 0) use ($row, $loop, $post_live_tile) {
-    return $row(array($loop(array($post_live_tile($member_key, $n)))), '3');
+// The tiles of a list, in rows of four (two on a phone), coming in one
+// after another as the page scrolls.
+$post_live_grid = function ($member_key = 'ayla', $n = 0) use ($row, $loop, $rise, $post_live_tile) {
+    return $rise($row(array($loop(array($post_live_tile($member_key, $n)))), '3'), 60);
 };
 
-// A post as a card of the feed: who sent it and where, the photo, the
-// caption, the topic, the tags and the comment count.
-$post_live_card = function ($member_key = 'tom', $n = 0) use ($el, $para, $link, $image, $span, $icon, $bind, $bind_date, $attr, $members, $topics, $social_posts, $photo, $post_byline, $post_count) {
+// The report link of a post: the report form with this post's address
+// (?post=), at the end of the post's actions.
+$post_report_link = function ($text) use ($el, $icon, $span, $attr, $page_link) {
+    return $el('a', 'd-inline-flex align-items-center gap-1 link-body-emphasis', lang('Report'), array(
+        $icon('bi-flag'),
+        $span($text, '', lang('Link Text')),
+    ), array_merge(array('href' => '#', '_attrs' => array($attr('rel', 'nofollow'))), $page_link('report', array('post' => 'form_item_view'))));
+};
+
+// A post as a card of the feed (the Social family's feed post): who sent
+// it, where and its topic, the photo, the actions (comments, open, report),
+// the caption and the tags.
+$post_live_card = function ($member_key = 'tom', $n = 0) use ($el, $para, $link, $image, $span, $icon, $bind, $bind_date, $attr, $members, $topics, $social_posts, $photo, $post_byline, $post_count, $post_report_link) {
     $m = $members[$member_key];
     $p = $social_posts[$member_key][$n];
-    return $el('article', 'card border-0 shadow-sm rounded-4 overflow-hidden mb-4 psc-post', lang('Member Post'), array(
-        $el('div', 'card-header bg-body border-0 d-flex flex-wrap align-items-center justify-content-between gap-2 p-3', lang('Post Author'), array(
-            $el('div', 'lh-sm', lang('Author'), array(
-                $post_byline($m['name'], 'fw-semibold link-body-emphasis text-decoration-none'),
-                $el('p', 'd-flex align-items-center gap-1 small text-body-secondary mb-0 pg-hide-if-empty', lang('Place'), array(
-                    $icon('bi-geo-alt'), $span($p['place'], 'pg-field-value', lang('Value'), $bind('place')),
+    return $el('article', 'card border shadow-sm overflow-hidden mb-4 psc-post', lang('Member Post'), array(
+        $el('div', 'd-flex align-items-center gap-2 p-3', lang('Post Author'), array(
+            $el('div', 'flex-grow-1 lh-sm', lang('Author'), array(
+                $post_byline($m['name'], 'small fw-semibold link-body-emphasis text-decoration-none'),
+                $el('p', 'd-flex flex-wrap align-items-center gap-1 small text-body-secondary mb-0', lang('Place and Date'), array(
+                    $el('span', 'd-inline-flex align-items-center gap-1 pg-hide-if-empty', lang('Place'), array(
+                        $icon('bi-geo-alt'), $span($p['place'], 'pg-field-value', lang('Value'), $bind('place')),
+                    )),
+                    $span(lang('2 days ago'), '', lang('Date'), $bind_date('submitted_date_and_time', 'relative')),
                 )),
             )),
-            $span(lang('2 days ago'), 'small text-body-secondary', lang('Date'), $bind_date('submitted_date_and_time', 'relative')),
+            $span($topics[$m['topic']]['title'], 'badge bg-primary-subtle text-primary-emphasis', lang('Topic'), $bind('topic')),
         )),
         $el('a', 'd-block ratio ratio-1x1 bg-body-tertiary', lang('Picture Frame'), array(
             $image($photo('post-' . $member_key . '-' . ($n + 1), 1080, 1080), $p['alt'], 'w-100 h-100 object-fit-cover',
                 array('_bindings' => array('src' => 'photo', 'alt' => 'alt_text'), '_attrs' => array($attr('loading', 'lazy')))),
         ), array('href' => '#', '_bindings' => array('href' => 'form_item_view'))),
         $el('div', 'card-body p-3', lang('Card Body'), array(
-            $para($p['caption'], 'mb-2', $bind('caption')),
-            $el('p', 'd-flex flex-wrap align-items-center gap-2 small mb-2', lang('Topic and Tags'), array(
-                $span($topics[$m['topic']]['title'], 'badge rounded-pill bg-primary-subtle text-primary-emphasis', lang('Topic'), $bind('topic')),
-                $span(implode(', ', $p['tags']), 'pg-field-value text-body-secondary', lang('Tags'), $bind('tags')),
+            $el('ul', 'pg-social-actions small text-body-secondary mb-3', lang('Actions'), array(
+                $el('li', '', lang('Comments'), array($post_count($p['comments']))),
+                $el('li', '', lang('Open the post'), array(
+                    $link(lang('Open the post'), '#', 'fw-semibold link-primary text-decoration-none', array(),
+                        array('_bindings' => array('href' => 'form_item_view'))),
+                )),
+                $el('li', '', lang('Report'), array($post_report_link(lang('Report')))),
             )),
-            $el('div', 'd-flex align-items-center justify-content-between gap-2', lang('Post Footer'), array(
-                $post_count($p['comments']),
-                $link(lang('Open the post'), '#', 'small fw-semibold link-primary text-decoration-none', array(),
-                    array('_bindings' => array('href' => 'form_item_view'))),
+            $para($p['caption'], 'mb-2', $bind('caption')),
+            $el('p', 'd-flex align-items-center gap-2 small text-body-secondary mb-0 pg-hide-if-empty', lang('Tags'), array(
+                $icon('bi-tags'),
+                $span(implode(', ', $p['tags']), 'pg-field-value', lang('Value'), $bind('tags')),
             )),
         )),
     ));
@@ -461,10 +477,11 @@ $post_widgets['home_featured_posts'] = $post_list('home', 8, 8, array($post_filt
     lang('No featured photos yet.'),
     array($post_live_grid('kai', 0)));
 
-// The home page's latest posts, six feed cards in two columns.
-$post_widgets['home_latest_posts'] = $post_list('home', 6, 6, array(),
+// The home page's latest posts, three feed cards in one column beside the
+// tags and topics.
+$post_widgets['home_latest_posts'] = $post_list('home', 3, 3, array(),
     lang('No photos yet. Share the first one.'),
-    array($row(array($loop(array($col(array($post_live_card('sofia', 0)), '6')))), '4')));
+    array($loop(array($post_live_card('sofia', 0)))));
 
 // One post: the photo beside who shared it, the caption, topic, tags and
 // place, the comment count, the report link and the moderators' Edit.
@@ -490,7 +507,7 @@ $post_widgets['post_view'] = array(
                 $para(lang('This photo is not available. It may have been removed or hidden by the moderators.'), 'text-body-secondary mb-4', $bind('not_found')),
                 $link(lang('Explore'), '{{page:explore}}', 'btn btn-primary px-4'),
             ), $show_when('record_not_found')),
-            $el('article', '', lang('Member Post'), array(
+            $el('article', '', lang('Social (Feed Post)'), array(
                 $el('div', 'alert alert-success d-flex gap-2', lang('Sent Notice'), array(
                     $icon('bi-check-circle', 'mt-1'),
                     $span(lang('Your photo is shared: it is live in the community now.'), '', lang('Text')),
@@ -504,36 +521,33 @@ $post_widgets['post_view'] = array(
                 )),
                 $row(array(
                     $col(array(
-                        $optional_image('photo', 'alt_text', 'w-100 h-100 object-fit-cover rounded-4', 'ratio ratio-1x1 bg-body-tertiary rounded-4',
-                            $photo('post-' . $post_sample_key . '-1', 1080, 1080), $post_sample['alt']),
+                        $fx($el('div', 'card border shadow-sm overflow-hidden', lang('Post'), array(
+                            $el('div', 'd-flex align-items-center gap-2 p-3', lang('Post Author'), array(
+                                $el('div', 'flex-grow-1 lh-sm', lang('Author'), array(
+                                    $post_byline($post_sample_member['name'], 'fw-semibold link-body-emphasis text-decoration-none'),
+                                    $span(lang('2 days ago'), 'd-block small text-body-secondary', lang('Date'), $bind_date('submitted_date_and_time', 'relative')),
+                                )),
+                                $span($topics[$post_sample_member['topic']]['title'], 'badge bg-primary-subtle text-primary-emphasis', lang('Topic'), $bind('topic')),
+                            )),
+                            $optional_image('photo', 'alt_text', 'w-100 h-100 object-fit-cover', 'ratio ratio-1x1 bg-body-tertiary',
+                                $photo('post-' . $post_sample_key . '-1', 1080, 1080), $post_sample['alt']),
+                            $el('div', 'card-body p-3 p-lg-4', lang('Card Body'), array(
+                                $el('ul', 'pg-social-actions small text-body-secondary mb-3', lang('Actions'), array(
+                                    $el('li', '', lang('Comments'), array($post_count($post_sample['comments']))),
+                                    $el('li', '', lang('Report'), array($post_report_link(lang('Report this photo')))),
+                                )),
+                                $heading('h1', $post_sample['caption'], 'h4 fw-semibold mb-3', $bind('caption')),
+                                $el('p', 'd-flex align-items-center gap-1 small text-body-secondary mb-2 pg-hide-if-empty', lang('Place'), array(
+                                    $icon('bi-geo-alt'), $span($post_sample['place'], 'pg-field-value', lang('Value'), $bind('place')),
+                                )),
+                                $el('p', 'd-flex align-items-center gap-2 small mb-0 pg-hide-if-empty', lang('Tags'), array(
+                                    $icon('bi-tags', 'text-body-secondary'),
+                                    $span(implode(', ', $post_sample['tags']), 'pg-field-value text-body-secondary', lang('Value'), $bind('tags')),
+                                )),
+                            )),
+                        )), array('effect' => 'slide-up', 'trigger' => 'load', 'duration' => 700)),
                     ), '', '7'),
-                    $col(array(
-                        $el('div', 'd-flex align-items-center gap-2 mb-3', lang('Post Author'), array(
-                            $el('div', 'lh-sm', lang('Author'), array(
-                                $post_byline($post_sample_member['name'], 'fw-semibold link-body-emphasis text-decoration-none'),
-                                $span(lang('2 days ago'), 'd-block small text-body-secondary', lang('Date'), $bind_date('submitted_date_and_time', 'relative')),
-                            )),
-                        )),
-                        $heading('h1', $post_sample['caption'], 'h4 fw-semibold mb-3', $bind('caption')),
-                        $el('p', 'd-flex flex-wrap align-items-center gap-2 small mb-3', lang('Topic and Place'), array(
-                            $span($topics[$post_sample_member['topic']]['title'], 'badge rounded-pill bg-primary-subtle text-primary-emphasis', lang('Topic'), $bind('topic')),
-                            $el('span', 'd-inline-flex align-items-center gap-1 text-body-secondary pg-hide-if-empty', lang('Place'), array(
-                                $icon('bi-geo-alt'), $span($post_sample['place'], 'pg-field-value', lang('Value'), $bind('place')),
-                            )),
-                        )),
-                        $el('p', 'd-flex align-items-center gap-2 small mb-3 pg-hide-if-empty', lang('Tags'), array(
-                            $icon('bi-tags', 'text-body-secondary'),
-                            $span(implode(', ', $post_sample['tags']), 'pg-field-value text-body-secondary', lang('Value'), $bind('tags')),
-                        )),
-                        $el('div', 'd-flex flex-wrap align-items-center gap-3 border-top pt-3', lang('Post Footer'), array(
-                            $post_count($post_sample['comments']),
-                            // Opens the report form with this post's address (?post=).
-                            $el('a', 'd-inline-flex align-items-center gap-1 small link-secondary ms-auto', lang('Report'), array(
-                                $icon('bi-flag'),
-                                $span(lang('Report this photo'), '', lang('Link Text')),
-                            ), array_merge(array('href' => '#', '_attrs' => array($attr('rel', 'nofollow'))), $page_link('report', array('post' => 'form_item_view')))),
-                        )),
-                    ), '', '5'),
+                    $col(array($fx($social_aside('h2'), array('effect' => 'fade', 'trigger' => 'load', 'duration' => 600, 'delay' => 200))), '', '5', '', '12', 'ps-lg-5'),
                 ), '4', '', 'g-lg-5 mb-4'),
             ), $show_when('record_found')),
         ), 'pt-4 pb-3'),

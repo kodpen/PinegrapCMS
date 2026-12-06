@@ -157,24 +157,12 @@ $social_css = implode("\n", array(
     // A post of the feed is never wider than a phone's picture, so the
     // photo stays whole on a wide screen.
     '.psc-post{max-width:36rem;margin-inline:auto}',
-    // A tile of a photo grid fills its column; the photo grows a little
-    // under the pointer and the comment count shows over it on a shade, so
-    // its words read on any photo.
-    '.psc-tile-col .psc-tile{height:100%}',
-    '.psc-tile img{transition:transform .3s ease}',
-    '.psc-tile:hover img,.psc-tile:focus-within img{transform:scale(1.04)}',
-    '.psc-tile-info{background:linear-gradient(to top,rgba(var(--bs-black-rgb),.65),transparent);opacity:0;transition:opacity .2s ease}',
-    '.psc-tile:hover .psc-tile-info,.psc-tile:focus-within .psc-tile-info{opacity:1}',
-    // A touch screen has no pointer to rest on a tile: there the count
-    // stays in view.
-    '@media (hover:none){.psc-tile-info{opacity:1}}',
-    '.psc-tile-info,.psc-tile-info .text-body-secondary{color:var(--bs-white)!important}',
     // The join band: a soft light of the palette's colour from a corner.
     '@supports (background-color:color-mix(in srgb,red 8%,blue)){.psc-band{background-image:radial-gradient(ellipse 60% 90% at 100% 0%,color-mix(in srgb,var(--bs-secondary) 14%,transparent) 0%,transparent 70%)}}',
     // Cards that lead somewhere rise a little under the pointer.
     '.psc-lift{transition:transform .2s ease,box-shadow .2s ease}',
     '.psc-lift:hover,.psc-lift:focus-visible,.psc-lift:focus-within{transform:translateY(-3px);box-shadow:var(--bs-box-shadow)}',
-    '@media (prefers-reduced-motion:reduce){.psc-lift,.psc-tile img{transition:none}.psc-tile-info{transition:none}.psc-lift:hover,.psc-lift:focus-visible,.psc-lift:focus-within{transform:none}.psc-tile:hover img,.psc-tile:focus-within img{transform:none}}',
+    '@media (prefers-reduced-motion:reduce){.psc-lift{transition:none}.psc-lift:hover,.psc-lift:focus-visible,.psc-lift:focus-within{transform:none}}',
     // Dark theme, grey sections (the account bar, page headers, grey bands):
     // the palette's primary and second colours are made readable on the
     // page background and fall to about 4:1 on this lighter grey. Links,
@@ -267,10 +255,11 @@ return array(
         'email_footer' => array('name' => lang('Community E-mail Footer'), 'tree' => $email_footer_tree()),
     ),
 
-    // The template's own look: its psc- rules in one User Styles entry, and
-    // its two fonts.
+    // The template's own look: the rules of the Social family's blocks its
+    // pages place, then its psc- rules, in one User Styles entry, and its
+    // two fonts.
     'assets'      => array(
-        'css'   => pg_design_template_user_styles(array(), $social_css),
+        'css'   => pg_design_template_user_styles(array('social-hero', 'social-feed', 'social-profile'), $social_css),
         'fonts' => json_encode($social_fonts),
     ),
 );

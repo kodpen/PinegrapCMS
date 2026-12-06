@@ -4,9 +4,10 @@ description: Social Community template's psc- look, and 1.0.3 (social-1): what w
 ---
 
 ## What is the psc- look?
-- `psc-brand`, `psc-eyebrow`, `psc-search` (width cap), `psc-avatar`/`-lg`, `psc-thumb`, `psc-post` (feed card width cap), `psc-tile`/`-col`/`-info` (photo grid, hover count), `psc-band` (token tint), `psc-lift`; no motion under `prefers-reduced-motion`. Fonts Figtree (headings) and Inter (body). Field ids `sc-`.
+- `psc-brand`, `psc-eyebrow`, `psc-search` (width cap), `psc-avatar`/`-lg`, `psc-thumb`, `psc-post` (feed card width cap), `psc-band` (token tint), `psc-lift`; no motion under `prefers-reduced-motion`. Fonts Figtree (headings) and Inter (body). Field ids `sc-`.
 
 ## What was fixed?
+- 1.0.4: the photo grids use the family tile and count chip; the `psc-tile` rules were removed ([[design-template-social-pages]]).
 - 48 buttons lost `rounded-pill` (header and join band calls, account and staff buttons, topic and people filters, comment Send, Edit, the report pages' links, the standard pages' buttons): the look gives the corner, so Modern Soft and Pill now differ. Badges keep their pill.
 - The page header's breadcrumb Homepage link was `link-secondary`, now `link-body-emphasis`, as in the other polished templates.
 
