@@ -605,3 +605,134 @@ function test_carrier_label_geliver_rate_refused_or_empty()
 
 	pg_assert_true(strpos(json_encode($refused['raw']), 'gl-test-token-123456') === false, 'token masked');
 }
+
+// Geliver takes a Turkish phone number only as +90 and ten digits without
+// spaces (+905051234567): one typed at checkout as 0532 123 45 67 was sent
+// as it stood and the purchase was refused.
+function test_carrier_label_geliver_phone_is_sent_as_geliver_writes_it()
+{
+	foreach (array(
+		'+905051234567'     => '+905051234567',
+		'0505 123 45 67'    => '+905051234567',
+		'(505) 123-4567'    => '+905051234567',
+		'90 505 123 45 67'  => '+905051234567',
+		'0090 505 123 4567' => '+905051234567',
+		'0 (212) 555 12 34' => '+902125551234',
+	) as $typed => $sent) {
+		pg_assert_same($sent, pg_label_geliver_phone($typed, 'TR'), $typed);
+	}
+
+	pg_assert_same('+4915112345678', pg_label_geliver_phone('+49 151 1234 5678', 'DE'), 'another country keeps its own code');
+	pg_assert_same('123', pg_label_geliver_phone(' 123 ', 'TR'), 'a number that is not Turkish is passed on as its digits');
+	pg_assert_same('', pg_label_geliver_phone('', 'TR'));
+
+	$shipment = carrier_label_geliver_test_shipment();
+	$shipment['recipient']['phone'] = '0505 123 45 67';
+	$body = pg_label_geliver_shipment_body($shipment, carrier_label_geliver_test_account());
+	pg_assert_same('+905051234567', $body['recipientAddress']['phone']);
+}
+
+// Geliver can offer one service twice (the account's own carrier contract
+// and its own): the price list quotes the lower, and create() bought the
+// first listed, so the label could cost more than the customer was charged.
+function test_carrier_label_geliver_chosen_service_offered_twice_takes_the_cheaper()
+{
+	$offers = array(
+		'cheapest' => array('id' => 'o-0', 'providerServiceCode' => 'PTT_STANDART', 'totalAmount' => '1'),
+		'list'     => array(
+			array('id' => 'o-1', 'providerServiceCode' => 'YURTICI_STANDART', 'totalAmount' => '95.4', 'isProviderAccountOffer' => true),
+			array('id' => 'o-2', 'providerServiceCode' => 'YURTICI_STANDART', 'totalAmount' => '80.1'),
+			array('id' => 'o-3', 'providerServiceCode' => 'YURTICI_STANDART'),
+			array('id' => 'o-4', 'providerServiceCode' => 'ARAS_STANDART', 'totalAmount' => '50'),
+		),
+	);
+
+	pg_assert_same('o-2', pg_label_geliver_offer($offers, 'YURTICI_STANDART')['id']);
+
+	unset($offers['list'][1]);
+	pg_assert_same('o-1', pg_label_geliver_offer($offers, 'yurtici_standart')['id']);
+
+	$offers['list'] = array(array('id' => 'o-3', 'providerServiceCode' => 'YURTICI_STANDART'));
+	pg_assert_same('o-3', pg_label_geliver_offer($offers, 'YURTICI_STANDART')['id'], 'an offer of the service without a price is still the service asked for');
+}
+
+// The chosen service's first offer is in while the rest are still being
+// collected: the shipment is read again until all are in, so a cheaper
+// offer of the same service is not missed.
+function test_carrier_label_geliver_create_with_a_service_waits_for_every_offer()
+{
+	$pending = json_decode(carrier_label_geliver_test_fixture('shipment_offers_pending'), true);
+	$pending['data']['offers']['list'] = array(array('id' => 'o-1', 'providerServiceCode' => 'YURTICI_STANDART', 'totalAmount' => '95.4'));
+
+	$complete = json_decode(carrier_label_geliver_test_fixture('shipment_offers'), true);
+	$complete['data']['offers']['list'] = array(
+		array('id' => 'o-1', 'providerServiceCode' => 'YURTICI_STANDART', 'totalAmount' => '95.4'),
+		array('id' => 'o-2', 'providerServiceCode' => 'YURTICI_STANDART', 'totalAmount' => '80.1'),
+	);
+
+	carrier_label_geliver_test_stub(array(
+		'POST /shipments'    => array(array(200, json_encode($pending))),
+		'GET /shipments/4aaaf0b4-d071-4edc-a941-cea2f6a78453' => array(array(200, json_encode($complete))),
+		'POST /transactions' => array('transaction_accepted'),
+	));
+
+	pg_label_call('geliver', 'create', array(carrier_label_geliver_test_shipment(), carrier_label_geliver_test_account(array('service' => 'YURTICI_STANDART'))));
+	$sent = $GLOBALS['carrier_label_geliver_test_sent'];
+	carrier_label_geliver_test_done();
+
+	pg_assert_same('GET /shipments/4aaaf0b4-d071-4edc-a941-cea2f6a78453', $sent[1]['request']);
+	pg_assert_same(array('offerID' => 'o-2'), $sent[2]['body']);
+}
+
+// The reference's own example of an accepted offer carries no shipment: the
+// label was bought, and the answer was taken for one that cannot be read.
+// The shipment is read once more for its barcode and label.
+function test_carrier_label_geliver_create_reads_the_shipment_the_purchase_left_out()
+{
+	$accepted = json_decode(carrier_label_geliver_test_fixture('transaction_accepted'), true);
+	$shipment = $accepted['data']['shipment'];
+	unset($accepted['data']['shipment']);
+
+	carrier_label_geliver_test_stub(array(
+		'POST /shipments'    => array('shipment_offers'),
+		'POST /transactions' => array(array(200, json_encode($accepted))),
+		'GET /shipments/4aaaf0b4-d071-4edc-a941-cea2f6a78453' => array(array(200, json_encode(array('result' => true, 'data' => $shipment)))),
+		'GET https://labels3.geliver.io/labels/4aaaf0b4-d071-4edc-a941-cea2f6a78453.pdf' => array(array(200, carrier_label_geliver_test_pdf())),
+	));
+
+	$answer = pg_label_call('geliver', 'create', array(carrier_label_geliver_test_shipment(), carrier_label_geliver_test_account()));
+	carrier_label_geliver_test_done();
+
+	pg_assert_true($answer['success'], $answer['error']);
+	pg_assert_same('64124002705', $answer['tracking_number']);
+	pg_assert_same('ptt', $answer['carrier']);
+	pg_assert_same(carrier_label_geliver_test_pdf(), $answer['label']);
+}
+
+// A shipment Geliver could make no offer for keeps its reason in
+// lastErrorMessage; the error said only that no offer was made.
+function test_carrier_label_geliver_no_offer_says_geliver_s_reason()
+{
+	$none = json_decode(carrier_label_geliver_test_fixture('shipment_offers'), true);
+	$none['data']['offers']['cheapest'] = null;
+	$none['data']['offers']['list'] = array();
+	$none['data']['hasError'] = true;
+	$none['data']['lastErrorCode'] = 'E1132';
+	$none['data']['lastErrorMessage'] = 'Alıcı ilçesi boş.';
+
+	carrier_label_geliver_test_stub(array('POST /shipments' => array(array(200, json_encode($none)))));
+
+	$answer = pg_label_call('geliver', 'create', array(carrier_label_geliver_test_shipment(), carrier_label_geliver_test_account()));
+	carrier_label_geliver_test_done();
+
+	pg_assert_false($answer['success']);
+	pg_assert_false($answer['unclear']);
+	pg_assert_contains('(E1132 Alıcı ilçesi boş.)', $answer['error']);
+
+	$none['data']['hasError'] = false;
+	carrier_label_geliver_test_stub(array('POST /shipments' => array(array(200, json_encode($none)))));
+	$answer = pg_label_call('geliver', 'create', array(carrier_label_geliver_test_shipment(), carrier_label_geliver_test_account()));
+	carrier_label_geliver_test_done();
+
+	pg_assert_false(strpos($answer['error'], 'E1132'), 'an error Geliver no longer reports is not shown');
+}

@@ -612,6 +612,7 @@ $footer = function () use ($el, $para, $link, $icon, $span, $heading, $formats, 
     $country_links = array($link(lang('All Shows'), '{{page:tour}}', $plain));
     foreach ($countries as $c) $country_links[] = $link($c, '{{page:tour}}?' . $query(array('country' => $c)), $plain);
     $country_links[] = $link(lang('Past Shows'), '{{page:past_shows}}', $plain);
+    $country_links[] = $link(lang('Show Calendar'), '{{page:calendar}}', $plain);
     $contact_line = function ($icon_name, $label, $address) use ($el, $icon, $span, $link, $plain) {
         return $el('p', 'd-flex align-items-start gap-2 small mb-2', $label, array(
             $icon($icon_name, 'text-primary'),

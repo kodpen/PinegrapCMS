@@ -25,7 +25,7 @@ description: The drawing of a channel's Board tab (BM1 to BM5, built): one sheet
 - The due chip: gray for a later day, amber for today and tomorrow, rose for "n days late", green with a check on a done task. The priority chip sits at the right of the card's first line.
 - The dragged card is lifted and turned a little; the drop place shows only in the column under the pointer.
 - In the drawer a rule that is on has the primary line around its row. "Turn on" is the drawer's one filled button and is there only while a row asks for its answer.
-- At phone width the toolbar is three lines: the Segmented control with "New task"; the grouping chips; the search field with "Only mine", "Filter" and "Automations" as icon buttons that keep their names.
+- At phone width the toolbar's three lines became two rows by `ui/phone-bars-one-row.md` (RL6, `workspace-board-rounder-look.md`); "Only mine", "Filter" and "Automations" stay icon buttons that keep their names.
 
 ## Which states have no board?
 - An empty board and an empty list: the channel panes' dashed empty card as today (`workspace-channel-summary-board-memory.md`).

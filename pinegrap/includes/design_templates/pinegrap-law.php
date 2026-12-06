@@ -185,7 +185,7 @@ $law_css = implode("\n", array(
 
 return array(
     'name'        => lang('Law Firm'),
-    'version'     => '1.2.0',
+    'version'     => '1.3.0',
     // Switched on at the first Publish where they are off: the forms the
     // consultation, careers and contact pages are, and the map of the
     // contact page.
@@ -265,7 +265,7 @@ return array(
     // its two fonts. The Map of places block's rules (the cards' grid, the
     // picture) come from the block's own family.
     'assets'      => array(
-        'css'   => pg_design_template_user_styles(array('locations-map'), $law_css),
+        'css'   => pg_design_template_user_styles(array('locations-map', 'law-counsel', 'law-results', 'law-conflict'), $law_css),
         'fonts' => json_encode($law_fonts),
     ),
 );

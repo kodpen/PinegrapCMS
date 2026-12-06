@@ -305,6 +305,8 @@ $account_links = array(
     $account_link('bi-pencil-square', lang('Apply Now'), '{{page:apply}}'),
     $account_link('bi-door-open', lang('Book a School Visit'), '{{page:visit}}'),
     $account_link('bi-calendar-event', lang('Events'), '{{page:events}}'),
+    $account_link('bi-journal-check', lang('My Learning'), '{{page:my_learning}}'),
+    $account_link('bi-calendar3', lang('School Calendar'), '{{page:calendar}}'),
     $account_link('bi-inbox', lang('Inbox'), '{{page:inbox}}'),
     $account_link('bi-person-vcard', lang('My Profile'), '#', '__profile_url'),
 );

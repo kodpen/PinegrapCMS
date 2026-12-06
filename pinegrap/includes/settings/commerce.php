@@ -431,51 +431,53 @@ $commerce_parts['rewards'] = array('html' => '
     </div>') + pg_commerce_fold_rewards($commerce_on, $ecommerce_reward_program == 1, $ecommerce_reward_program_points);
 
 // ── Payment Methods ──
-// The methods switched on, by name, in the checkout's order, and a card
-// gateway chosen whose keys are not all on its page of Connections.
+// The methods switched on, by name, in the checkout's order, each with
+// whether its keys are all on its page of Connections: the card gateway
+// chosen, PayPal Express Checkout, Pay with iyzico, a redirect driver. A method can be on
+// with its keys gone (Disconnect on its page keeps the switch), and the
+// line then asks for the first such one to be connected.
 $commerce_methods = array();
-$commerce_unconnected = '';
 
 if ($ecommerce_credit_debit_card == 1) {
     $commerce_gateway_page = pg_payment_gateway_connection_for($ecommerce_payment_gateway);
     $commerce_gateway_driver = pg_payment_driver_for_gateway($ecommerce_payment_gateway);
     $commerce_gateway_name = lang('Cards');
+    $commerce_gateway_connected = true;
 
     if ($commerce_gateway_page !== '') {
         $commerce_gateway_definitions = pg_payment_gateway_connections();
         $commerce_gateway_name = $commerce_gateway_definitions[$commerce_gateway_page]['label'];
-
-        if (!pg_payment_gateway_connected($commerce_gateway_definitions[$commerce_gateway_page], pg_payment_gateway_connection_stored())) {
-            $commerce_unconnected = $commerce_gateway_name;
-        }
+        $commerce_gateway_connected = pg_payment_gateway_connected($commerce_gateway_definitions[$commerce_gateway_page], pg_payment_gateway_connection_stored());
     } elseif ($commerce_gateway_driver !== '') {
         $commerce_gateway_name = pg_payment_driver_label($commerce_gateway_driver);
-
-        if (pg_payment_driver_has_page($commerce_gateway_driver)
-            && !pg_payment_driver_keys_complete(pg_payment_fields($commerce_gateway_driver), pg_payment_settings($commerce_gateway_driver))) {
-            $commerce_unconnected = $commerce_gateway_name;
-        }
+        $commerce_gateway_connected = !pg_payment_driver_has_page($commerce_gateway_driver)
+            || pg_payment_driver_keys_complete(pg_payment_fields($commerce_gateway_driver), pg_payment_settings($commerce_gateway_driver));
     }
 
-    $commerce_methods[] = $commerce_gateway_name;
+    $commerce_methods[] = array($commerce_gateway_name, $commerce_gateway_connected);
 }
 
 if ($ecommerce_paypal_express_checkout == 1) {
-    $commerce_methods[] = 'PayPal Express Checkout';
+    $commerce_method_definitions = pg_payment_method_connections();
+    $commerce_methods[] = array('PayPal Express Checkout', pg_payment_gateway_connected($commerce_method_definitions['paypal_express'], $ecommerce_method_connection_stored));
 }
 
+// Pay with iyzico charges with the keys on iyzico's page, the card
+// gateway's.
 if ($ecommerce_pay_with_iyzico == 1) {
-    $commerce_methods[] = lang('Pay with iyzico');
+    $commerce_iyzico_definitions = pg_payment_gateway_connections();
+    $commerce_methods[] = array(lang('Pay with iyzico'), pg_payment_gateway_connected($commerce_iyzico_definitions['iyzico'], pg_payment_gateway_connection_stored()));
 }
 
 foreach (pg_payment_drivers() as $commerce_driver_key => $commerce_driver) {
     if (($commerce_driver['kind'] === 'redirect') && ($commerce_driver['settings'] === 'connect') && pg_payment_settings($commerce_driver_key)['enabled']) {
-        $commerce_methods[] = $commerce_driver['label'];
+        $commerce_methods[] = array($commerce_driver['label'], !pg_payment_driver_has_page($commerce_driver_key)
+            || pg_payment_driver_keys_complete(pg_payment_fields($commerce_driver_key), pg_payment_settings($commerce_driver_key)));
     }
 }
 
 if ($ecommerce_offline_payment == 1) {
-    $commerce_methods[] = lang('Offline payments');
+    $commerce_methods[] = array(lang('Offline payments'), true);
 }
 
 $commerce_parts['payments'] = array('html' => '
@@ -584,7 +586,7 @@ $commerce_parts['payments'] = array('html' => '
                 </div>
             </div>
         </div>
-    </div>') + pg_commerce_fold_payments($commerce_on, $commerce_methods, $commerce_unconnected);
+    </div>') + pg_commerce_fold_payments($commerce_on, array_column($commerce_methods, 0), pg_commerce_fold_unconnected($commerce_methods));
 
 // ── Reference Price ──
 // Which price stands beside a reduced price as the price before the discount

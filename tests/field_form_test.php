@@ -30,6 +30,40 @@ function test_field_form_page_form_type()
 	pg_assert_same('', pg_field_form_page_form_type('standard', ''), 'a page without a field form');
 }
 
+function test_field_form_page_type_filter()
+{
+	pg_assert_same(" AND (form_fields.form_type = 'billing')", pg_field_form_page_type_filter('billing information'), 'billing page: billing rows only');
+	pg_assert_same(" AND (form_fields.form_type = 'shipping')", pg_field_form_page_type_filter('shipping address and arrival'), 'shipping page: shipping rows only');
+	pg_assert_same(" AND (form_fields.form_type = 'shipping')", pg_field_form_page_type_filter('express order', 'shipping'), 'express order shipping form');
+	pg_assert_same(" AND (form_fields.form_type = 'billing')", pg_field_form_page_type_filter('express order', ''), 'express order billing form');
+	pg_assert_same('', pg_field_form_page_type_filter('custom form'), 'a custom form reads every row of its page');
+	pg_assert_same('', pg_field_form_page_type_filter('standard'), 'a page without a field form');
+}
+
+function test_checkout_form_readers_pin_form_type()
+{
+	$billing = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_billing_information.php');
+	pg_assert_contains("pg_field_form_page_type_filter('billing information')", $billing, 'billing reader pins billing rows');
+	$shipping = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_shipping_address_and_arrival.php');
+	pg_assert_contains("pg_field_form_page_type_filter('shipping address and arrival')", $shipping, 'shipping reader pins shipping rows');
+	$view = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_fields.php');
+	pg_assert_contains('pg_field_form_page_type_filter($page_type, $form_type)', $view, 'the field list pins the form type');
+}
+
+function test_form_info_and_form_save_pin_form_type()
+{
+	// The checkout's system layout and widgets, the submitted billing /
+	// shipping form views and the save of a submitted billing or shipping form
+	// take only the rows of their own form_type on every billing or shipping
+	// page, not only on an Express Order page.
+	$content = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/content.php');
+	pg_assert_contains('pg_field_form_page_type_filter($page_type, $express_order_form_type)', $content, 'get_form_info() pins the form type');
+	pg_assert_same(2, substr_count($content, "pg_field_form_page_type_filter(\$page_type, (\$type == 'custom_shipping_form') ? 'shipping' : 'billing')"), 'both submitted form views pin the form type');
+	pg_assert_same(false, strpos($content, "if (\$page_type == 'express order') {\n            \$sql_where .= \" AND (form_type = '\""), 'no reader pins the form type on an Express Order page only');
+	$custom_form = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/custom_form.php');
+	pg_assert_contains('pg_field_form_page_type_filter($page_type, $form_type)', $custom_form, 'submit_custom_form() pins the form type');
+}
+
 function test_field_form_type_name()
 {
 	pg_assert_same(lang('custom form'), pg_field_form_type_name('custom'), 'custom');
@@ -331,4 +365,45 @@ function test_field_form_wide_layout()
 	$edit = file_get_contents(PG_FUNCTIONS_DIR . '/edit_field.php');
 	pg_assert_contains("lang('Last Modified')", $edit, 'edit shows Last Modified');
 	pg_assert_contains('theme-danger" formnovalidate', $edit, 'an emptied box does not block Delete');
+}
+
+// liveform::output_field() escapes the value it is given, so the Name box
+// gets the stored name raw: an escaped one showed as "Customer&#039;s" and a
+// save stored the entities.
+function test_field_form_name_attributes_raw_value()
+{
+	$attributes = pg_field_form_name_attributes(array('id' => '12', 'name' => 'Customer\'s "VIP" note'));
+	pg_assert_same('Customer\'s "VIP" note', $attributes['value'], 'stored name given raw');
+	pg_assert_true(!isset($attributes['required']), 'a stored name is not marked required');
+
+	$attributes = pg_field_form_name_attributes(array('id' => '', 'name' => ''));
+	pg_assert_true(!isset($attributes['value']), 'a new field takes its sent-back name from the liveform');
+	pg_assert_same('required', $attributes['required'], 'a new field name is required');
+
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/field_form.php');
+	pg_assert_true(strpos($source, "\$name_attributes['value'] = h(") === false, 'the cards do not escape the name before output_field()');
+}
+
+// A value that equals its label only as a number ("1" and "01") is written
+// on its own line part, or the next save turns the value into the label.
+function test_field_form_option_line_numeric_value_kept()
+{
+	$option = array('label' => '01', 'value' => '1', 'default_selected' => 0, 'upload_folder_id' => 0, 'email_address' => '');
+	pg_assert_same('01|1', pg_field_form_option_line($option, array()), 'numeric twin kept');
+	pg_assert_same('1', pg_field_form_parse_option_line(pg_field_form_option_line($option, array()))['value'], 'round trip keeps the value');
+
+	$option = array('label' => '1.50', 'value' => '1.5', 'default_selected' => 0, 'upload_folder_id' => 0, 'email_address' => '');
+	pg_assert_same('1.50|1.5', pg_field_form_option_line($option, array()), 'decimal twin kept');
+
+	$option = array('label' => '10', 'value' => '10', 'default_selected' => 0, 'upload_folder_id' => 0, 'email_address' => '');
+	pg_assert_same('10', pg_field_form_option_line($option, array()), 'equal value left out');
+}
+
+// A position that is no longer one of the form's fields (deleted meanwhile)
+// puts the field last instead of leaving it out of the new order.
+function test_field_form_sorted_ids_unknown_position()
+{
+	pg_assert_same(array('1', '2', '9'), pg_field_form_sorted_ids(array('1', '2'), '9', '5'), 'gone position: last');
+	pg_assert_same(array('1', '2', '9'), pg_field_form_sorted_ids(array('1', '2'), '9', ''), 'no position: last');
+	pg_assert_same(array('1', '2', '9'), pg_field_form_sorted_ids(array('1', '2'), '9', '9'), 'its own id: last');
 }

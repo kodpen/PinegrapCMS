@@ -92,9 +92,10 @@ if ($vo_linked === null) {
     go(pg_safe_redirect_path($_POST['send_to'] ?? '', $vo_account));
 }
 
-// The signed link lets this session open the volunteer's document files
-// (get_file.php).
-$_SESSION['volunteer']['ids'] = array_values(array_unique(array_merge((array) ($_SESSION['volunteer']['ids'] ?? array()), array($vo_linked))));
+// The signed link lets this session check in at a poster, print the
+// certificate and open the volunteer's document files, until a new link is
+// sent (pg_volunteer_session_ids()).
+pg_volunteer_session_link_add($vo_linked);
 $vo_link = $vo_page . '?v=' . $vo_linked . '&t=' . (string) $vo_input['t'];
 $vo_content = '';
 

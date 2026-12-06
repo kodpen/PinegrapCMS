@@ -399,3 +399,29 @@ function test_cloud_picker_onedrive_closed_window_is_no_error()
 	pg_assert_contains("if (win.closed) {\n                return;\n            }", $then, 'a closed window ends the answer quietly');
 	pg_assert_false(strpos($then, '|| win.closed)') !== false, 'a closed window is not thrown as a failure');
 }
+
+// A Drive or OneDrive title need not carry an extension; the library reads a
+// file's type from its name, so the extension is taken from the MIME type
+// the provider reports, and a name that has one keeps it.
+function test_cloud_picker_name_gets_its_extension_from_the_type()
+{
+	pg_assert_same('Scan 5 Dec.jpg', pg_cloud_picker_google_meta(array('name' => 'Scan 5 Dec', 'mimeType' => 'image/jpeg', 'size' => '10'))['name'], 'a Drive photo without an extension');
+	pg_assert_same('Katalog.pdf', pg_cloud_picker_google_meta(array('name' => 'Katalog.pdf', 'mimeType' => 'application/pdf'))['name'], 'an extension is kept');
+	pg_assert_same('photo.PNG', pg_cloud_picker_google_meta(array('name' => 'photo.PNG', 'mimeType' => 'image/jpeg'))['name'], 'a different one too');
+	pg_assert_same('Notes', pg_cloud_picker_google_meta(array('name' => 'Notes', 'mimeType' => 'application/x-unknown'))['name'], 'an unknown type adds nothing');
+	pg_assert_same('Readme.txt', pg_cloud_picker_google_meta(array('name' => 'Readme', 'mimeType' => 'text/plain; charset=UTF-8'))['name'], 'parameters are left out');
+	pg_assert_same('Q4 v1.2 summary.pdf', pg_cloud_picker_google_meta(array('name' => 'Q4 v1.2 summary', 'mimeType' => 'application/pdf'))['name'], 'a dot inside the title is no extension');
+	pg_assert_same('Teklif.docx', pg_cloud_picker_onedrive_meta(array('name' => 'Teklif', 'size' => 4096, 'file' => array('mimeType' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document')))['name'], 'a OneDrive item');
+	pg_assert_same('Teklif', pg_cloud_picker_onedrive_meta(array('name' => 'Teklif', 'file' => array()))['name'], 'no type reported');
+}
+
+// A Drive shortcut has no bytes either, but it is no Docs, Sheets or Slides
+// file: the refusal says what it is and what to pick instead.
+function test_cloud_picker_google_shortcut_is_named_as_one()
+{
+	$shortcut = pg_cloud_picker_google_meta(array('name' => 'Fiyat listesi.pdf', 'mimeType' => 'application/vnd.google-apps.shortcut'));
+
+	pg_assert_true(!$shortcut['ok'], 'a shortcut is refused');
+	pg_assert_contains('shortcut', $shortcut['error'], 'as a shortcut');
+	pg_assert_true(strpos($shortcut['error'], 'Docs, Sheets or Slides') === false, 'not as a Docs file');
+}

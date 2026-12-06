@@ -18,7 +18,7 @@ module: design_themes
 
 ## Which palettes come first?
 - The new ones lead `pg_design_palettes()`, so the Theme pane (after "Bootstrap"), Choose a Template, the installer and the preview addresses list them first; the 22 follow in their old order. Values: `design-theme-new-palettes-drawing.md`.
-- Both lists draw the paper and the accent as two more strips of the round swatch (`palChip()` in `style_designer.src.js`, `pg_designer_template_theme_picker()`).
+- The editor's list draws the paper and the accent as two more strips of the round swatch (`palChip()` in `style_designer.src.js`); the theme picker's palette cards draw them in their strip (`theme-picker-script.md`).
 - `pg_design_palette_colors()` still returns primary and secondary only: the API's `colors` object and its schema are unchanged.
 
 ## What is not in yet?
@@ -29,4 +29,4 @@ module: design_themes
 - The Turkish of "Pill" is the existing key's "Hap (tam yuvarlak)", shared with a shape option; the sheet's "Oval" was not taken so as not to change that option's label.
 - `tests/design_theme_paper_accent_test.php` holds the byte-for-byte rule, the drawn values and contrasts, the order and each look's tokens.
 
-Related: docs/memory/designer/design-theme-new-palettes-drawing.md, docs/memory/designer/design-theme-look-and-palette.md, docs/memory/plans/template-refresh-steps-3.md
+Related: docs/memory/designer/design-theme-new-palettes-drawing.md, docs/memory/designer/design-theme-look-and-palette.md, docs/memory/designer/design-template-theme-suggestions.md

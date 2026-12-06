@@ -11,7 +11,9 @@
  * request (a free trial pass among the plans) the member follows from
  * their account, with the status and the front desk's answers;
  * memberships sold in the shop when the shop is on, which open a members'
- * area with the workout library; a contact page whose messages become
+ * area with the workout library, Unlimited renewed monthly as a
+ * subscription the member follows from My Account, and member reviews with
+ * stars on a membership's page; a contact page whose messages become
  * conversations, Training Notes (the blog) with its post page, a
  * newsletter, the sign-in and account pages, a staff area (the new
  * trainer form, the class booking and join requests, the blog and staff
@@ -31,9 +33,9 @@
  * Opening the template gives the site the newsletter's contact group
  * ('contact_groups'), made once and found again by its name the next time
  * (_pg_tpl_contact_groups()). With the shop on it also gets the
- * Memberships group and a product per plan ('catalog', _pg_tpl_catalog());
- * a plan's product renews the buyer's membership, which opens the members
- * folder. Only the shop pages need the shop, and the shared parts never
+ * Memberships group, a product per plan and Unlimited renewed monthly
+ * ('catalog', _pg_tpl_catalog()); each renews the buyer's membership, which
+ * opens the members folder. Only the shop pages need the shop, and the shared parts never
  * link them.
  *
  * A trainer is a record of the Trainers form, a collection: the staff add
@@ -213,7 +215,7 @@ $gym_css = implode("\n", array(
 
 return array(
     'name'        => lang('Gym'),
-    'version'     => '1.1.3',
+    'version'     => '1.2.0',
     // Sample bookings Publish makes while Settings › Bookings has no
     // service (includes/fn/design_template_booking.php): prices in
     // minor units, the weekly hours of the staff member.
@@ -231,6 +233,11 @@ return array(
             6 => array(array('09:00', '14:00')),
         )),
     ),
+    // What Publish switches on when it is off: the shop (the memberships,
+    // the monthly renewal and the reviews with stars on a membership's
+    // page) and the designed forms (the trainers, the class bookings and
+    // the join requests).
+    'features'    => array('commerce', 'forms'),
     'framework'   => 'bootstrap5',
     'order'       => 79,
     'icon'        => 'bi-lightning-charge',
@@ -252,6 +259,7 @@ return array(
         lang('Group classes by focus and level and a weekly timetable whose every class opens its booking request.'),
         lang('Trainers with a page each, filtered by focus, and personal training booked at a free time.'),
         lang('Membership plans with a free trial pass and a join request followed from the account; with the shop on, memberships that open a members\' area.'),
+        lang('With the shop on, Unlimited renewed monthly by card until the member pauses or cancels it from My Account, and member reviews with stars on every membership\'s page.'),
         lang('Training Notes, a newsletter, an inbox, a staff area and a member help.'),
     ),
 

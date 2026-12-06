@@ -250,7 +250,7 @@ function test_record_edit_panel_actions()
 {
 	$actions = pg_panel_actions();
 
-	foreach (array('record_edit_read' => false, 'record_edit_save' => true) as $name => $write) {
+	foreach (array('record_edit_read' => false, 'record_edit_save' => true, 'record_edit_warnings' => false) as $name => $write) {
 		pg_assert_true(isset($actions[$name]), $name . ' is listed');
 		pg_assert_same('record_edit.php', $actions[$name]['file']);
 		pg_assert_true(!empty($actions[$name]['any_role']) && empty($actions[$name]['exempt']), $name . ' asks for the session only');
@@ -426,4 +426,102 @@ function test_record_edit_picture_file_ok()
 	pg_assert_contains('SELECT name, folder, attachment, design FROM files', $body);
 	pg_assert_contains('pg_file_chat_conversations(', $body);
 	pg_assert_contains('pg_rec_edit_picture_file_ok(', $body);
+}
+
+// The read says whether the record is complete, so the foot bar shows the "Draft" pill and "Publish" only for one that is not.
+function test_record_edit_record_out_says_complete()
+{
+	$base = array('id' => '7', 'page_id' => '31', 'reference_code' => 'ABC', 'address_name' => 'blue', 'form_name' => 'Coffees');
+
+	pg_assert_same(false, pg_rec_edit_record_out($base + array('complete' => '0'), array())['complete']);
+	pg_assert_same(true, pg_rec_edit_record_out($base + array('complete' => '1'), array())['complete']);
+	pg_assert_same(false, pg_rec_edit_record_out($base, array())['complete'], 'no column read as not complete');
+}
+
+// Publish is a write of every role past the session check; the handler admits by the record's rule and answers 200 once published.
+function test_record_edit_publish_action()
+{
+	$actions = pg_panel_actions();
+
+	pg_assert_true(isset($actions['record_edit_publish']), 'record_edit_publish is listed');
+	pg_assert_same('record_edit.php', $actions['record_edit_publish']['file']);
+	pg_assert_true(!empty($actions['record_edit_publish']['any_role']) && empty($actions['record_edit_publish']['exempt']), 'it asks for the session only');
+	pg_assert_true($actions['record_edit_publish']['token'], 'it checks the token');
+	pg_assert_true($actions['record_edit_publish']['write'], 'it is a write');
+
+	if (!defined('PG_PANEL_ACTIONS')) {
+		define('PG_PANEL_ACTIONS', true);
+	}
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/panel/record_edit.php');
+	pg_assert_same(200, pg_panel_record_edit_http('published'));
+
+	// A record written or published in place changes what a visitor sees: the page cache is dirtied.
+	foreach (array('record_edit_save', 'record_edit_publish') as $name) {
+		pg_assert_true(pg_page_cache_panel_dirties($name, $actions[$name]), $name . ' dirties the page cache');
+	}
+
+	pg_assert_false(pg_page_cache_panel_dirties('record_edit_read', $actions['record_edit_read']), 'the read does not');
+}
+
+// Publish runs under the item's lock, checks rights and approval first, then completes the record by the list's own rule with the designer as the source.
+function test_record_edit_publish_order()
+{
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/record_edit.php');
+	$publish = substr($source, strpos($source, 'function pg_rec_edit_publish('));
+	$publish = substr($publish, 0, strpos($publish, "\n}\n"));
+
+	pg_assert_true(strpos($publish, 'GET_LOCK') < strpos($publish, 'pg_rec_edit_publish_locked(') && strpos($publish, 'pg_rec_edit_publish_locked(') < strpos($publish, 'RELEASE_LOCK'), 'publish runs under the item lock');
+
+	$locked = substr($source, strpos($source, 'function pg_rec_edit_publish_locked('));
+	$locked = substr($locked, 0, strpos($locked, "\n}\n"));
+	$order = array('pg_rec_edit_rights(', "['may']", "['waits']", "['complete']", "pg_submitted_form_complete(\$record, (int) \$user['id'], 'designer')", 'log_activity(', 'pg_tr_records_saved(');
+	$last = -1;
+
+	foreach ($order as $call) {
+		$at = strpos($locked, $call);
+		pg_assert_true(($at !== false) && ($at > $last), 'publish calls ' . $call . ' in its place');
+		$last = (int) $at;
+	}
+
+	pg_assert_false(strpos($locked, 'UPDATE forms') !== false, 'publish writes the status only through pg_submitted_form_complete()');
+}
+
+// The warnings check reads the record with its unsaved values: a sent value
+// replaces a field's stored one, a field the record does not edit in place
+// is not taken.
+function test_record_edit_draft_fields()
+{
+	$fields = array(
+		3 => array('id' => 3, 'rss_field' => 'title', 'control' => 'text', 'value' => 'Old'),
+		4 => array('id' => 4, 'rss_field' => 'description', 'control' => 'rich', 'value' => '<p>Old &amp; gone</p>'),
+	);
+
+	$draft = pg_rec_edit_draft_fields($fields, array(3 => array('value' => 'New', 'base' => 'Old'), 9 => array('value' => 'x', 'base' => '')));
+
+	pg_assert_same('New', $draft[3]['value']);
+	pg_assert_same('<p>Old &amp; gone</p>', $draft[4]['value']);
+	pg_assert_same(array(3, 4), array_keys($draft), 'an unknown field is not added');
+	pg_assert_same('Old', $fields[3]['value'], 'the stored fields stay');
+}
+
+// The text a record gives its head for an RSS role: the first such field, as plain text; null when the form has none.
+function test_record_edit_rss_text()
+{
+	$fields = array(
+		array('rss_field' => '', 'control' => 'text', 'value' => 'Body'),
+		array('rss_field' => 'description', 'control' => 'rich', 'value' => '<p>Fresh &amp; <b>roasted</b></p> '),
+	);
+
+	pg_assert_same('Fresh & roasted', pg_rec_edit_rss_text($fields, 'description'));
+	pg_assert_same(null, pg_rec_edit_rss_text($fields, 'title'));
+	pg_assert_same('', pg_rec_edit_rss_text(array(array('rss_field' => 'description', 'control' => 'text', 'value' => ' ')), 'description'));
+}
+
+// The warnings check writes nothing, so it leaves the page cache alone.
+function test_record_edit_warnings_action()
+{
+	$actions = pg_panel_actions();
+
+	pg_assert_false(pg_page_cache_panel_dirties('record_edit_warnings', $actions['record_edit_warnings']), 'the check does not dirty the cache');
 }

@@ -107,6 +107,15 @@ foreach ($erp_walkin_accounts as $accounting_walkin) {
     }
 }
 
+// The stored account no longer listed (inactive, or not a customer) stays
+// picked, so the next save keeps it rather than posting None.
+if (($accounting_walkin_name === '') && ($erp_walkin_account_id > 0)) {
+    $accounting_walkin_title = db_value("SELECT title FROM erp_accounts WHERE id = '" . $erp_walkin_account_id . "'");
+    $accounting_walkin_title = ($accounting_walkin_title === null) ? null : (string) $accounting_walkin_title;
+    $erp_walkin_options .= pg_accounting_walkin_option($erp_walkin_accounts, $erp_walkin_account_id, $accounting_walkin_title);
+    $accounting_walkin_name = (string) $accounting_walkin_title;
+}
+
 $accounting_parts['erp-sales'] = array('html' => '
     <div id="pgset-erp-sales" class="pg-set-card">
         <div class="card">
@@ -198,7 +207,14 @@ if ($erp_credit_ready || $erp_storefront_prices_ready || $erp_open_account_ready
 }
 
 // ── Foreign currency ──
-// The switch, then what it governs under it, shown whatever its state.
+// The switch, then what it governs under it, shown whatever its state. The
+// line names only the currencies drawn as ticks, the ones the save keeps.
+$accounting_fx_listed = array();
+
+foreach ((array) db_items("SELECT code FROM currencies WHERE base != 1") as $accounting_fx_row) {
+    $accounting_fx_listed[] = (string) $accounting_fx_row['code'];
+}
+
 $accounting_parts['erp-currency'] = array('html' => '
     <div id="pgset-erp-currency" class="pg-set-card">
         <div class="card">
@@ -212,7 +228,7 @@ $accounting_parts['erp-currency'] = array('html' => '
                 </div>
             </div>
         </div>
-    </div>') + pg_accounting_fold_currency($erp_fx_enabled === 1, BASE_CURRENCY_CODE, $erp_fx_selected);
+    </div>') + pg_accounting_fold_currency($erp_fx_enabled === 1, BASE_CURRENCY_CODE, $erp_fx_selected, $accounting_fx_listed);
 
 // ── Reminders and notices ──
 // Overdue receivable reminders, then the notices as they happen, each under

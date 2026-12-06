@@ -50,6 +50,66 @@ function pg_order_currency_code($code)
 }
 
 /**
+ * How many decimals a currency is counted in (ISO 4217): none for the
+ * currencies without a minor unit, two for every other code. The payment
+ * drivers keep their own lists for how they write an amount to their API.
+ * Pure.
+ *
+ * @param string $code
+ * @return int  0 or 2
+ */
+function pg_currency_decimals($code)
+{
+    static $whole = array('BIF', 'CLP', 'DJF', 'GNF', 'JPY', 'KMF', 'KRW', 'PYG', 'RWF', 'UGX', 'VND', 'VUV', 'XAF', 'XOF', 'XPF');
+
+    return in_array(pg_order_currency_code($code), $whole, true) ? 0 : 2;
+}
+
+/**
+ * The smallest unit of a currency in the hundredths every amount is stored
+ * in: 100 for a currency without decimals, 1 for any other. Pure.
+ *
+ * @param string $code
+ * @return int
+ */
+function pg_currency_minor_step($code)
+{
+    return (pg_currency_decimals($code) === 0) ? 100 : 1;
+}
+
+/**
+ * Stored hundredths rounded half away from zero to a currency's smallest
+ * unit (pg_currency_minor_step()). As it is for a step of 1. Pure.
+ *
+ * @param int|float $minor
+ * @param int       $step
+ * @return int|float  a float only on a 32-bit build, past PHP_INT_MAX
+ */
+function pg_round_to_step($minor, $step)
+{
+    $step = (int) $step;
+
+    if ($step <= 1) {
+        return $minor;
+    }
+
+    if (is_float($minor)) {
+        if (abs($minor) >= PHP_INT_MAX) {
+            return round($minor / $step) * $step;
+        }
+
+        $minor = (int) round($minor);
+    }
+
+    // Whole numbers: the remainder decides, never a float's last digit.
+    $minor = (int) $minor;
+    $size = abs($minor);
+    $units = intdiv($size, $step) + ((($size % $step) * 2 >= $step) ? 1 : 0);
+
+    return (($minor < 0) ? -1 : 1) * $units * $step;
+}
+
+/**
  * The charged currency and rate an order is written with. A code that is
  * empty or the base one is the base currency: '' and rate 0. Another code
  * takes the rate of the order's day when one is known, else today's, else 0

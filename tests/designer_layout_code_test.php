@@ -78,8 +78,8 @@ function test_layout_code_handler_checks()
 
 	$token = strpos($source, 'validate_token();');
 	$role = strpos($source, "if ((int) \$user['role'] > 1)");
-	$query = strpos($source, 'FROM page');
-	$custom = strpos($source, "\$page['layout_type'] !== 'custom'");
+	$query = strpos($source, 'pg_layout_drawn_pages(');
+	$custom = strpos($source, "!pg_layout_drawn_custom(\$page['drawn'])");
 	$save = strpos($source, 'pg_layout_save(');
 
 	pg_assert_true($token !== false, 'the token is checked');

@@ -12,7 +12,8 @@ module: commerce_settings_fold
 
 ## What replaced the Ctrl multi-select?
 - `pg_commerce_settings_group_ticks($name, $legend, $groups, $chosen, $help, $filter_label)`: a `pg-checkbox` a group, each posting its id into `product_feed_excluded_groups[]` as the select did, so `commerce.save.php` and the registry's `lists` entry read it unchanged. None ticked posts nothing, as an empty select did.
-- Above eight groups a filter ("Filter groups") stands over the list; `pg_commerce_settings_reveal_script()` hides the ticks whose words miss it with an inline display (a tick's `d-flex` outweighs `d-none`). A hidden tick keeps its state and still posts. The list scrolls past 18rem (`.pg-commerce-ticks`, `backend.src.css`).
+- Above eight groups a filter ("Filter groups") stands over the list; `pg_commerce_settings_reveal_script()` hides the ticks whose name (as written, `data-pg-filter-text`) `pgListTurkishMatch()` does not find, with an inline display (a tick's `d-flex` outweighs `d-none`). A hidden tick keeps its state and still posts.
+- Until #13889 the tick held a PHP lower-cased copy, in which "İ" became "i" and a combining dot, so "içecek" never found "İçecekler". The list scrolls past 18rem (`.pg-commerce-ticks`, `backend.src.css`).
 
 ## Where did New address's confirm go?
 - The browser `confirm()` became a drawer a format (`pg-feed-address-<format>`, `pg_settings_drawer()`): the row's quiet New address opens it; the drawer's danger button "Make a new address" posts `product_feed_new_address=<format>` through `form="pg_settings_modal_form"` (or `pg_settings_page_form` on the page path), as the drawer is drawn beside the pane.

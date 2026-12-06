@@ -21,6 +21,13 @@
  * choice (office use only): the home page shows the featured shows to
  * come.
  *
+ * The calendar page lays the month out from the site's Calendars, where
+ * the band adds its shows, signings and listening parties; each opens the
+ * calendar's event page, whose reservation form sells a place. With
+ * Tickets on, a place bought there comes as a dated ticket with its code,
+ * checked at the door. Its two widgets keep the layout the editor gives
+ * them; the Shows collection stays the tour's list.
+ *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
  * @copyright   2017–2026 Kodpen
@@ -53,8 +60,9 @@ $show_pages[] = array(
             $container(array(
                 $mu_filter_bar('tour', lang('Country'), 'country', $country_titles),
                 $widget('tour_list'),
-                $el('p', 'mt-4 mb-0', lang('Text'), array(
+                $el('p', 'd-flex flex-wrap column-gap-4 row-gap-2 mt-4 mb-0', lang('Text'), array(
                     $link(lang('See the shows already played'), '{{page:past_shows}}', 'fw-semibold link-primary'),
+                    $link(lang('See the month in the show calendar'), '{{page:calendar}}', 'fw-semibold link-primary'),
                 )),
             )),
         )),
@@ -136,6 +144,53 @@ $show_pages[] = array(
     'tree'    => $mu_form_page(lang('New Show'),
         lang('Add the show with its date, venue and ticket link; it appears in the tour dates as soon as you send it and moves to the past shows the day after.'),
         'show_form'),
+);
+
+// The month of shows and events, read from the site's Calendars: what the
+// band adds there is laid out by day, each event opening the calendar's
+// event page.
+$show_pages[] = array(
+    'key'              => 'calendar',
+    'name'             => lang('calendar'),
+    'folder'           => 'public',
+    'title'            => lang('Show Calendar'),
+    'meta_description' => lang('The band\'s month at a glance: shows, signings and listening parties by day, with tickets for each.'),
+    'tree'             => $page(array(
+        $page_header(lang('Show Calendar'), lang('The month at a glance. Choose a day\'s event to see when the doors open and to get your ticket.')),
+        $el('section', 'py-5', lang('Calendar'), array(
+            $container(array(
+                $fx($el('div', '', lang('Month'), array($widget('calendar'))), array('effect' => 'fade', 'trigger' => 'view', 'duration' => 800)),
+                $rise($el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-3 p-4 mt-4 rounded-4 bg-body-tertiary', lang('Tickets'), array(
+                    $el('div', '', lang('Text'), array(
+                        $heading('h2', lang('Your ticket at the door'), 'pmu-display h4 mb-1'),
+                        $para(lang('A place bought on an event\'s page comes by e-mail as a ticket with its own code; show it at the door from your phone.'), 'text-body-secondary mb-0'),
+                    )),
+                    $link(lang('See the tour dates'), '{{page:tour}}', 'btn btn-primary rounded-pill px-4'),
+                ))),
+            )),
+        ), $searchable('mu-calendar', lang('calendar, dates, this month, concert, signing, listening party, tickets'))),
+    )),
+);
+
+// One event of the calendar, the page its days link to, with the way to a
+// ticket.
+$show_pages[] = array(
+    'key'              => 'calendar_event',
+    'name'             => lang('calendar-event'),
+    'folder'           => 'public',
+    'title'            => lang('Calendar Event'),
+    'meta_description' => lang('A show or an event of the band: the date, the time, the place and the way to a ticket.'),
+    'sitemap'          => false,
+    'tree'             => $page(array(
+        $el('section', 'py-5', lang('Calendar Event'), array(
+            $container(array(
+                $fx($el('div', '', lang('Event Details'), array($widget('calendar_event'))), array('effect' => 'fade', 'trigger' => 'view', 'duration' => 800)),
+                $el('p', 'mt-4 mb-0', lang('Text'), array(
+                    $link(lang('Back to the show calendar'), '{{page:calendar}}', 'fw-semibold link-primary'),
+                )),
+            )),
+        )),
+    )),
 );
 
 // ── Widgets ─────────────────────────────────────────────────────────────
@@ -266,6 +321,33 @@ $show_widgets['show_detail'] = array(
             ), $show_when('record_found')),
         ), 'py-5'),
     )),
+);
+
+// The calendar: the month of every calendar of the site, a day's events
+// linking the calendar event page.
+$show_widgets['calendar'] = array(
+    'page'   => 'calendar',
+    'slug'   => lang('calendar'),
+    'config' => array(
+        'regionType'    => 'calendar_view',
+        'default_view'  => 'monthly',
+        'week_start'    => 'monday',
+        'event_page_id' => '{{tab:calendar_event}}',
+        'empty_message' => lang('Nothing is in the calendar this month yet. Join the mailing list to hear about new dates first.'),
+    ),
+    'tree'   => 'starter',
+);
+
+// One event of the calendar with its reservation form: with Tickets on, a
+// place bought here comes as a dated ticket.
+$show_widgets['calendar_event'] = array(
+    'page'   => 'calendar_event',
+    'slug'   => lang('calendar-event'),
+    'config' => array(
+        'regionType'        => 'calendar_event_view',
+        'not_found_message' => lang('This event could not be found. It may have been moved or called off.'),
+    ),
+    'tree'   => 'starter',
 );
 
 return array('pages' => $show_pages, 'widgets' => $show_widgets);

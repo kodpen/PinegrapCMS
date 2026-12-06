@@ -1178,14 +1178,10 @@ function router_output_error($error_message) {
         }
     }
    
-    // If the ENVIRONMENT constant is set to "development", then set the ENVIRONMENT_SUFFIX to "src".
-    // This allows us to use source files instead of minified files during development.
-    if (defined('ENVIRONMENT') and ENVIRONMENT == 'development') {
-        define('ENVIRONMENT_SUFFIX', 'src');
-        // Otherwise the ENVIRONMENT constant is not defined or set to something else, so set the ENVIRONMENT_SUFFIX to "min".
-    }
-    else {
-        define('ENVIRONMENT_SUFFIX', 'min');
+    // Source files in development mode, minified ones otherwise. The reader
+    // is quiet when the database is the reason for this page.
+    if (!defined('ENVIRONMENT_SUFFIX')) {
+        define('ENVIRONMENT_SUFFIX', pg_development_mode() ? 'src' : 'min');
     }
     $output_page_title = lang('Error');
     $output_quick_fix_buttons = '';

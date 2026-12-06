@@ -54,7 +54,7 @@ function test_market_invoice_currency_of_an_order()
 	$placed = mktime(12, 0, 0, 11, 20, 2026);
 	$usd = erp_order_invoice_currency(array('charged_currency' => 'USD', 'charged_rate' => '34.12345678', 'order_date' => (string) $placed), 'TRY');
 	pg_assert_same('USD', $usd['currency'], 'the charged currency');
-	pg_assert_same(34.123457, $usd['rate'], 'the order\'s rate, rounded to the six places the ERP keeps');
+	pg_assert_same(34.12345678, $usd['rate'], 'the order\'s rate, rounded to the eight places the ERP keeps');
 	pg_assert_same('2026-11-20', $usd['rate_date'], 'dated the order\'s day');
 	pg_assert_same('order', $usd['source']);
 	pg_assert_same('', $usd['error']);
@@ -63,8 +63,11 @@ function test_market_invoice_currency_of_an_order()
 	pg_assert_same('EUR', $unknown['currency']);
 	pg_assert_same('no_rate', $unknown['error'], 'a charged currency without a rate is refused, never priced at today\'s rate');
 
-	$tiny = erp_order_invoice_currency(array('charged_currency' => 'IDR', 'charged_rate' => '0.00000040'), 'TRY');
-	pg_assert_same('no_rate', $tiny['error'], 'a rate the six places cannot hold is no rate');
+	$weak = erp_order_invoice_currency(array('charged_currency' => 'IDR', 'charged_rate' => '0.00006130'), 'USD');
+	pg_assert_same(0.0000613, $weak['rate'], 'a weak currency keeps every digit of its rate');
+
+	$tiny = erp_order_invoice_currency(array('charged_currency' => 'IDR', 'charged_rate' => '0.000000004'), 'TRY');
+	pg_assert_same('no_rate', $tiny['error'], 'a rate the eight places cannot hold is no rate');
 }
 
 // The writer stores the order's currency and rate on the invoice, its base
@@ -76,7 +79,7 @@ function test_market_invoice_writer_uses_the_order_currency()
 
 	pg_assert_contains("erp_order_invoice_currency(\$order, erp_base_currency())", $body, 'the order\'s currency is read');
 	pg_assert_contains("currency = '\" . escape(\$money['currency']) . \"'", $body, 'the invoice row\'s currency');
-	pg_assert_contains("number_format(\$money['rate'], 6, '.', '')", $body, 'its rate');
+	pg_assert_contains("escape(erp_rate_text(\$money['rate']))", $body, 'its rate');
 	pg_assert_contains("exchange_rate_source = '\" . escape(\$money['source']) . \"'", $body, 'its rate source');
 	pg_assert_contains("erp_to_base((int) \$totals['grand_total'], \$money['rate'])", $body, 'the base total at the order\'s rate');
 	pg_assert_true(substr_count($body, "'exchange_rate' => \$money['rate']") === 2, 'the ledger debit and the gift card credit convert alike');
@@ -112,8 +115,8 @@ function test_market_feed_market_for()
 	pg_assert_same(false, pg_product_feed_market_for(9, $markets, $rates, 'TRY'), 'a market that is not enabled fails the build');
 	pg_assert_same(false, pg_product_feed_market_for(5, $markets, $rates, 'TRY'), 'a currency without a rate fails the build');
 
-	pg_assert_same(array('id' => 3, 'currency' => 'EUR', 'rate' => 0.027, 'rounding' => 'end99'), pg_product_feed_market_for(3, $markets, $rates, 'TRY'));
-	pg_assert_same(array('id' => 4, 'currency' => 'TRY', 'rate' => 1.0, 'rounding' => 'whole'), pg_product_feed_market_for('4', $markets, $rates, 'try'), 'a market in the base currency still rounds');
+	pg_assert_same(array('id' => 3, 'currency' => 'EUR', 'rate' => 0.027, 'rounding' => 'end99', 'step' => 1), pg_product_feed_market_for(3, $markets, $rates, 'TRY'));
+	pg_assert_same(array('id' => 4, 'currency' => 'TRY', 'rate' => 1.0, 'rounding' => 'whole', 'step' => 1), pg_product_feed_market_for('4', $markets, $rates, 'try'), 'a market in the base currency still rounds');
 }
 
 // A price and a sale price as the market charges them.

@@ -1519,10 +1519,11 @@ function pg_stock_notify_export_event_dates(array $rows, $start)
 }
 
 /**
- * Which waiting rows a withdraw removes. Signed in, the account's rows,
- * whatever address it typed; a guest, the rows of the address typed, since
+ * Which waiting rows a withdraw removes: the rows of the address typed, since
  * a request is kept without proof of the address and taking one back asks
- * for no more. Only waiting rows (sent_at 0) of that product, or of that
+ * for no more, and, signed in, the account's rows too, whatever address they
+ * were made with. Those are the rows that answer a request "already", so a
+ * request made as a guest before signing in is taken back as well. Only waiting rows (sent_at 0) of that product, or of that
  * event's date, are taken: a sent row is never touched. Whether a row was
  * there changes nothing in the answer. Pure.
  *
@@ -1530,7 +1531,8 @@ function pg_stock_notify_export_event_dates(array $rows, $start)
  * @param string $kind    product or event
  * @param int    $id      the product's or the event's id
  * @param int    $date    the event's date (pg_stock_notify_event_date())
- * @param string $email   pg_stock_notify_email() of the address typed
+ * @param string $email   pg_stock_notify_email() of the address typed (signed
+ *                        in with none typed, the account's)
  * @param int    $user_id the signed-in account, 0 for a guest
  * @param array  $rows    candidate stock_notify rows (id, product_id,
  *                        calendar_event_id, recurrence_number,
@@ -1568,9 +1570,8 @@ function pg_stock_notify_withdraw_status($ready, $kind, $id, $date, $email, $use
             $same = false;
         }
 
-        $owner = ($user_id > 0)
-            ? ((int) ($row['user_id'] ?? 0) === $user_id)
-            : (strcasecmp((string) ($row['email_address'] ?? ''), $email) === 0);
+        $owner = (($user_id > 0) && ((int) ($row['user_id'] ?? 0) === $user_id))
+            || (($email !== '') && (strcasecmp((string) ($row['email_address'] ?? ''), $email) === 0));
 
         if ($same && $owner && ((int) ($row['id'] ?? 0) > 0)) {
             $ids[] = (int) $row['id'];
@@ -1600,7 +1601,8 @@ function pg_stock_notify_withdraw_message($kind)
  * @param string $kind       product or event
  * @param int    $id         the product's or the event's id
  * @param int    $recurrence the event's occurrence asked for
- * @param string $email      the address typed; ignored when signed in
+ * @param string $email      the address typed; '' takes the signed-in
+ *                           account's, as a request does
  * @param int    $user_id    the signed-in account, 0 for a guest
  * @return string withdrawn, email, unavailable
  */
@@ -1608,6 +1610,11 @@ function pg_stock_notify_withdraw($kind, $id, $recurrence, $email, $user_id)
 {
     $id = (int) $id;
     $user_id = max(0, (int) $user_id);
+
+    if (((string) $email === '') && ($user_id > 0) && defined('USER_EMAIL_ADDRESS')) {
+        $email = (string) USER_EMAIL_ADDRESS;
+    }
+
     $email = pg_stock_notify_email($email);
     $ready = ($kind === 'event') ? pg_stock_notify_event_ready() : pg_stock_notify_ready();
     $date = 0;
@@ -1626,7 +1633,10 @@ function pg_stock_notify_withdraw($kind, $id, $recurrence, $email, $user_id)
                 "SELECT id, product_id, " . (($kind === 'event') ? 'calendar_event_id, recurrence_number' : "0 AS calendar_event_id, 0 AS recurrence_number") . ", email_address, user_id, sent_at
                 FROM stock_notify
                 WHERE " . $where . "
-                AND " . (($user_id > 0) ? "(user_id = '" . $user_id . "')" : "(email_address = '" . e($email) . "')"));
+                AND (" . implode(' OR ', array_filter(array(
+                    ($user_id > 0) ? "(user_id = '" . $user_id . "')" : '',
+                    ($email !== '') ? "(email_address = '" . e($email) . "')" : '',
+                ))) . ")");
         }
     }
 

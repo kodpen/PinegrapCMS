@@ -107,7 +107,7 @@ function test_skiresort_shop_widgets_point_at_each_other()
 {
 	$d = _test_skshop_load();
 	$w = $d['shop']['widgets'];
-	pg_assert_same(array('lift_pass_catalog', 'season_pass_catalog', 'rental_catalog', 'cart_link', 'product_detail', 'cart', 'checkout', 'order_view', 'email_order'), array_keys($w));
+	pg_assert_same(array('lift_pass_catalog', 'season_pass_catalog', 'rental_catalog', 'cart_link', 'product_detail', 'product_reviews', 'cart', 'checkout', 'order_view', 'email_order'), array_keys($w));
 	$placed = array();
 	foreach ($d['pages'] as $p) {
 		preg_match_all('/"templateWidget":"([a-z_]+)"/', json_encode($p['tree']), $m);
@@ -171,7 +171,9 @@ function test_skiresort_shop_links_ids_and_classes()
 			}
 			$id = (string)($n['props']['id'] ?? '');
 			if ($id === '') continue;
-			pg_assert_true(strpos($id, 'skr-') === 0, "$key: id $id is the template's");
+			// The review form's fields carry the Comments widget's own ids.
+			pg_assert_true(strpos($id, 'skr-') === 0 || strpos($id, 'comment_') === 0, "$key: id $id is the template's");
+			if (strpos($id, 'comment_') === 0) continue;
 			pg_assert_false(isset($ids[$id]), "id $id once");
 			$ids[$id] = true;
 		}
@@ -190,6 +192,8 @@ function test_skiresort_shop_links_ids_and_classes()
 	// No year or month in the pages' words (an old page a year later); the
 	// catalog's prices are figures, not years.
 	$json = json_encode(array($d['pages'], $d['shop']['widgets']), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+	// The review stars are SVG pictures: their namespace address is no date.
+	$json = str_replace('http://www.w3.org/2000/svg', '', $json);
 	pg_assert_false((bool)preg_match('/\b(19|20)[0-9]{2}\b/', $json), 'no year in the shop');
 	pg_assert_false((bool)preg_match('/\b(January|February|March|April|June|July|August|September|October|November|December)\b/', $json), 'no month in the shop');
 }

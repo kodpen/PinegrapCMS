@@ -273,7 +273,7 @@ foreach ($courses as $key => $c) {
                                     )),
                                 ), array('_attrs' => array($attr('aria-label', lang('Breadcrumb'))))),
                                 $el('div', 'd-flex flex-wrap align-items-center gap-2 mb-2', lang('Badges'), $is_preview
-                                    ? array($span(lang('Free preview'), 'badge rounded-pill text-bg-success', lang('Preview')), $span(sprintf(lang('%d min'), $l['minutes']), 'small text-body-secondary', lang('Length')))
+                                    ? array($span(lang('Free preview'), 'badge rounded-pill bg-primary-subtle text-primary-emphasis', lang('Preview')), $span(sprintf(lang('%d min'), $l['minutes']), 'small text-body-secondary', lang('Length')))
                                     : array($span(sprintf(lang('Lesson %d of %d'), $n + 1, count($lessons)), 'small fw-semibold text-primary', lang('Lesson Number')), $span(sprintf(lang('%d min'), $l['minutes']), 'small text-body-secondary', lang('Length')))),
                                 $heading('h1', $l['title'], 'h2 fw-bold mb-4'),
                                 $lesson_video('lesson-' . $l['key'], $l['title']),

@@ -46,6 +46,16 @@
  * the staff change in the control panel; the messages under it are the
  * page's comments, mailed to the citizen and to the city hall.
  *
+ * A visit to a desk can also be taken at a free time on the booking page
+ * (the booking widget), beside the citizen request and the meeting
+ * request. The city calendar shows the site's calendars month by month;
+ * the accessibility statement says what the site and the buildings offer
+ * and how to report a barrier. The contact page shows the service points
+ * (the Service Points collection) as cards with a search box, on a map once
+ * the Maps feature is on. Publish switches on what the template needs
+ * ('features') and makes the booking page's sample desks and hours
+ * ('booking').
+ *
  * Placeholders, filled when the template is opened (pg_design_template_prepare()):
  *   {{page:<key>}}                  address of the template page with that key
  *   {{tab:<key>}}                   that page in a widget setting; its id once published
@@ -104,6 +114,7 @@ $search_sections = array(
     'contact' => array(
         lang('Contact Details') => array('contact-details', lang('address, phone, e-mail, city hall, office hours, town hall')),
         lang('Inbox Note')      => array('inbox-note', lang('answer, reply, conversation, inbox')),
+        lang('Getting Here')    => array('getting-here', lang('map, directions, how to get here, tram, parking, service point')),
     ),
 );
 $searchable_tree = function ($node, $marks, &$used) use (&$searchable_tree) {
@@ -192,11 +203,32 @@ $cityhall_css = implode("\n", array(
 
 return array(
     'name'        => lang('City Hall'),
-    'version'     => '2.0.4',
+    'version'     => '2.1.0',
+    // Switched on at the first Publish where they are off: the forms the
+    // requests, the notices, the events and the contact page are, the city
+    // calendar and the contact page's map.
+    'features'    => array('forms', 'calendars', 'maps'),
+    // Sample desks Publish makes while Settings › Bookings has no service
+    // (includes/fn/design_template_booking.php): free, the weekly hours of
+    // the clerk within the city hall's opening hours.
+    'booking'     => array(
+        'services' => array(
+            array('name' => lang('Citizen desk'), 'minutes' => 15, 'price' => 0),
+            array('name' => lang('Civil registry desk'), 'minutes' => 20, 'price' => 0),
+            array('name' => lang('Building permits desk'), 'minutes' => 30, 'price' => 0),
+        ),
+        'staff'    => array('hours' => array(
+            1 => array(array('08:30', '17:30')),
+            2 => array(array('08:30', '17:30')),
+            3 => array(array('08:30', '17:30')),
+            4 => array(array('08:30', '17:30')),
+            5 => array(array('08:30', '17:30')),
+        )),
+    ),
     'framework'   => 'bootstrap5',
     'order'       => 101,
     'icon'        => 'bi-building',
-    'description' => lang('A municipality or city hall: a services directory with a page per service area, the mayor, the council and its committees, the departments, service points and useful numbers, public notices, tenders and council decisions, city events, citizen requests and complaints and meeting requests the citizen follows from their account with the city hall\'s answers, News, a newsletter, an inbox, a staff area and a help that searches the whole site.'),
+    'description' => lang('A municipality or city hall: a services directory with a page per service area, the mayor, the council and its committees, the departments, service points and useful numbers, public notices, tenders and council decisions, city events, citizen requests and complaints and meeting requests the citizen follows from their account with the city hall\'s answers, desk appointments booked online, a city calendar, the service points on a map, an accessibility statement, News, a newsletter, an inbox, a staff area and a help that searches the whole site.'),
 
     // The theme the template is made for; the operator can pick another
     // before opening it, and change it later in the editor. The e-mails'
@@ -214,6 +246,7 @@ return array(
         lang('A services directory: service areas with a page each, their services as cards, and a request on the right topic from every service.'),
         lang('Public notices, tenders, council decisions and vacancies as a collection with a filter by type and a page per notice; city events the same way.'),
         lang('Citizen requests and complaints and meeting requests with the mayor\'s office, each with its own page, status and answers, followed from the citizen\'s account.'),
+        lang('Desk appointments booked online at a free time, a city calendar month by month, the service points on a map and an accessibility statement.'),
         lang('The mayor, the council, the departments, service points with their hours, useful numbers, News, a newsletter, an inbox, a staff area and a help.'),
     ),
 
@@ -248,10 +281,11 @@ return array(
         'email_footer'  => array('name' => lang('City Hall E-mail Footer'), 'tree' => $email_footer_tree()),
     ),
 
-    // The template's own look: the City Hall blocks' pg-cityhall- rules and
-    // its pcy- rules in one User Styles entry, and its two fonts.
+    // The template's own look: the City Hall blocks' pg-cityhall- rules, the
+    // Map of places block's rules (the cards' grid, the picture) and its
+    // pcy- rules in one User Styles entry, and its two fonts.
     'assets'      => array(
-        'css'   => pg_design_template_user_styles(array('cityhall-hero', 'cityhall-service', 'cityhall-council'), $cityhall_css),
+        'css'   => pg_design_template_user_styles(array('cityhall-hero', 'cityhall-service', 'cityhall-council', 'locations-map'), $cityhall_css),
         'fonts' => json_encode($cityhall_fonts),
     ),
 );

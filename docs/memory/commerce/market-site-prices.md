@@ -13,7 +13,7 @@ module: markets_site
 - `VISITOR_MARKET_ID` (0 none) and `VISITOR_MARKET_ROUNDING`; a market in the base currency keeps the base constants and still rounds.
 
 ## How is a price converted and rounded?
-- `pg_market_price_minor($base_minor, $rate, $rule)`: base minor units times `currencies.exchange_rate` (the day's rate), `round()` to minor units, then `pg_market_round_minor()`: `whole` up to whole units, `end99` up to the next .99 (13.00 becomes 13.99), a negative amount by its size, 0 stays 0.
+- `pg_market_price_minor($base_minor, $rate, $rule, $step)`: base minor units times `currencies.exchange_rate` (the day's rate), `round()` to minor units, then `pg_market_round_minor()`: `whole` up to whole units, `end99` up to the next .99 (13.00 becomes 13.99), a negative amount by its size, 0 stays 0; then to the currency's unit (`market-currency-whole-units.md`).
 - `pg_visitor_price($major)` is the printed price: market rule inside a market, `pg_visitor_amount()` outside. `prepare_price_for_output()`, `pg_visitor_money()`, `pg_visitor_money_text()`, the collection reference price and the entity money field go through it.
 - `pg_visitor_amount()` stays the bare rate: a typed donation is divided back by it and the price filter of the catalog divides by it; never round there.
 - The classic product page's attribute script gets prices already in the market (`pg_market_js_prices()`) and rate 1 (`pg_market_js_rate()`): `frontend.min.js` is hand-patched, so the script is not changed.

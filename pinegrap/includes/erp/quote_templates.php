@@ -5,9 +5,9 @@
  * ERP - sales quote templates.
  *
  * The lines of the quote editor kept under a name (erp_quote_templates,
- * 2026.11.0 step 11.0.63), to fill a new quote with. A template keeps lines
- * alone: the account, the dates, the currency and the number are always the
- * operator's. A personal template is seen and changed by its owner only; a
+ * 2026.11.0 step 11.0.63), to fill a new quote with. A template keeps its
+ * lines and the currency their prices are in; the account, the dates, the
+ * quote's currency and the number are always the operator's. A personal template is seen and changed by its owner only; a
  * site template is seen by everyone with the ERP right and changed by anyone
  * who may write quotes.
  *
@@ -113,12 +113,14 @@ function erp_quote_template_line($line)
 }
 
 /**
- * form_data for a template: {"lines": [...]} and nothing else.
+ * form_data for a template: {"lines": [...]} and, when given, the currency
+ * the lines' prices are in ({"currency": "TRY"}).
  *
- * @param array $lines  Stored lines (erp_invoice_form_read()['data']['lines'])
+ * @param array  $lines     Stored lines (erp_invoice_form_read()['data']['lines'])
+ * @param string $currency  The code of the quote the lines were kept from; '' keeps none
  * @return string JSON
  */
-function erp_quote_template_encode($lines)
+function erp_quote_template_encode($lines, $currency = '')
 {
     $kept = array();
 
@@ -130,7 +132,101 @@ function erp_quote_template_encode($lines)
         }
     }
 
-    return (string) json_encode(array('lines' => $kept), JSON_UNESCAPED_UNICODE);
+    $data = array('lines' => $kept);
+    $currency = strtoupper(trim((string) $currency));
+
+    if (preg_match('/^[A-Z]{3}$/', $currency)) {
+        $data['currency'] = $currency;
+    }
+
+    return (string) json_encode($data, JSON_UNESCAPED_UNICODE);
+}
+
+/**
+ * The currency a template's prices are in, '' when it names none (kept
+ * before the currency was recorded, or written without one).
+ *
+ * @param string|null $form_data
+ * @return string  Code, upper case
+ */
+function erp_quote_template_currency($form_data)
+{
+    $data = json_decode((string) $form_data, true);
+    $currency = is_array($data) ? ($data['currency'] ?? '') : '';
+
+    if (!is_string($currency)) {
+        return '';
+    }
+
+    $currency = strtoupper(trim($currency));
+
+    return preg_match('/^[A-Z]{3}$/', $currency) ? $currency : '';
+}
+
+/**
+ * Whether a currency code is one of the store's.
+ *
+ * @param string     $code
+ * @param array|null $store  code => name; erp_fx_store_currencies() when null
+ * @return bool
+ */
+function erp_quote_template_currency_known($code, $store = null)
+{
+    $code = strtoupper(trim((string) $code));
+
+    if ($store === null) {
+        $store = erp_fx_store_currencies();
+        $store[erp_base_currency()] = '';
+    }
+
+    return ($code !== '') && array_key_exists($code, (array) $store);
+}
+
+/**
+ * A template's prices as they fill a quote. In the template's own currency
+ * they fill as kept; in another currency every unit price is left empty, as
+ * the line editor does for a product picked on a document in another
+ * currency, since a price is never right in a currency it was not given in.
+ * A template that names no currency fills its prices as they are, and on a
+ * quote outside the main currency the operator is asked to check them. Pure.
+ *
+ * @param array  $lines              Stored lines
+ * @param string $template_currency  erp_quote_template_currency(), '' for none
+ * @param string $quote_currency     The quote's currency, '' for the main one
+ * @param string $base_currency      The store's main currency
+ * @return array ['lines' => stored lines, 'empty_prices' => bool, 'emptied' => int prices left empty, 'check' => bool]
+ */
+function erp_quote_template_fill_prices(array $lines, $template_currency, $quote_currency, $base_currency)
+{
+    $base = strtoupper(trim((string) $base_currency));
+    $quote = strtoupper(trim((string) $quote_currency));
+    $template = strtoupper(trim((string) $template_currency));
+
+    if ($quote === '') {
+        $quote = $base;
+    }
+
+    $result = array('lines' => $lines, 'empty_prices' => false, 'emptied' => 0, 'check' => false);
+
+    if ($template === '') {
+        $result['check'] = ($quote !== $base);
+        return $result;
+    }
+
+    if ($template === $quote) {
+        return $result;
+    }
+
+    $result['empty_prices'] = true;
+
+    foreach ($lines as $index => $line) {
+        if ((int) ($line['unit_price'] ?? 0) !== 0) {
+            $result['emptied']++;
+        }
+        $result['lines'][$index]['unit_price'] = 0;
+    }
+
+    return $result;
 }
 
 /**
@@ -337,9 +433,10 @@ function erp_quote_template_existing($scope, $owner_id, $name)
  * @param bool          $readonly  The accountant's read-only ERP right
  * @param callable|null $existing  fn($scope, $owner_id, $name) => ['id', 'name'] or null (an id alone is
  *                                 taken too); erp_quote_template_existing() when null
+ * @param string        $currency  The currency the lines' prices are in; '' records none
  * @return array ['error' => string, 'field' => string, 'name', 'scope', 'owner_id', 'form_data', 'replaces' => int]
  */
-function erp_quote_template_save_check($name, $scope, $lines, $user_id, $readonly, $existing = null)
+function erp_quote_template_save_check($name, $scope, $lines, $user_id, $readonly, $existing = null, $currency = '')
 {
     $result = array('error' => '', 'field' => '', 'name' => '', 'scope' => (string) $scope, 'owner_id' => 0, 'form_data' => '', 'replaces' => 0);
 
@@ -358,7 +455,7 @@ function erp_quote_template_save_check($name, $scope, $lines, $user_id, $readonl
     }
     $result['name'] = function_exists('mb_substr') ? mb_substr($name, 0, 100, 'UTF-8') : substr($name, 0, 100);
 
-    $result['form_data'] = erp_quote_template_encode($lines);
+    $result['form_data'] = erp_quote_template_encode($lines, $currency);
     if (empty(erp_quote_template_lines($result['form_data']))) {
         $result['error'] = lang('Enter at least one line.');
         $result['field'] = 'lines';
@@ -392,9 +489,10 @@ function erp_quote_template_save_check($name, $scope, $lines, $user_id, $readonl
  * @param array  $lines     Stored lines
  * @param int    $user_id
  * @param bool   $readonly
+ * @param string $currency  The currency the lines' prices are in; '' records none
  * @return array ['success' => bool, 'template_id' => int, 'name' => string, 'created' => bool, 'error' => string, 'field' => string]
  */
-function erp_quote_template_save($name, $scope, $lines, $user_id, $readonly)
+function erp_quote_template_save($name, $scope, $lines, $user_id, $readonly, $currency = '')
 {
     $fail = function ($message, $field = '') {
         return array('success' => false, 'template_id' => 0, 'name' => '', 'created' => false, 'error' => $message, 'field' => $field);
@@ -404,7 +502,7 @@ function erp_quote_template_save($name, $scope, $lines, $user_id, $readonly)
         return $fail(lang('Quote templates come with the software update; run the update to use them.'));
     }
 
-    $check = erp_quote_template_save_check($name, $scope, $lines, $user_id, $readonly);
+    $check = erp_quote_template_save_check($name, $scope, $lines, $user_id, $readonly, null, $currency);
     if ($check['error'] !== '') {
         return $fail($check['error'], $check['field']);
     }

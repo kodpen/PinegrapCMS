@@ -7,7 +7,8 @@
  * connect row, a list's empty state), with the classes that draw each and
  * what the look does not cover yet. A screen copies its markup from here
  * (includes/fn/look_examples.php). With ?phone=1 it draws only the phone
- * pane, the page the screen shows in its 390 px frame.
+ * pane, the page the screen shows in its 390 px frame. The pattern "Theme
+ * picker" mounts the theme picker's script on its hosts.
  * For the Designer role and above.
  *
  * @author      Erdal Güral (Kodpen)
@@ -74,5 +75,26 @@ pg_page_shell(array(
     </div>
     ' . pg_look_examples_phone_frame() . '
 </main>
+' . pg_look_examples_theme_picker_data() . '
+' . pg_css_bundle_tags('assets/css/pg_theme_picker.min.css') . '
+' . pg_js_bundle_tags('assets/js/pg_theme_picker.min.js') . '
+<script>
+    // The pattern "Theme picker": each host mounted with the shared data
+    // and its own width; a pick is worn by the picker alone here.
+    document.addEventListener("DOMContentLoaded", function () {
+        var data = document.getElementById("pg_look_theme_picker_data");
+        if (!window.PGThemePicker || !data) return;
+        data = JSON.parse(data.textContent);
+        document.querySelectorAll("[data-pg-theme-picker]").forEach(function (host) {
+            var o = JSON.parse(host.getAttribute("data-pg-theme-picker"));
+            o.catalog = data.catalog;
+            o.texts = data.texts;
+            o.templatePairs = data.templatePairs;
+            o.look = data.templatePairs.length ? data.templatePairs[0].look : "";
+            o.palette = data.templatePairs.length ? data.templatePairs[0].palette : "";
+            window.PGThemePicker.mount(host, o);
+        });
+    });
+</script>
 ' . pg_doc_head_includes() .
 output_footer();

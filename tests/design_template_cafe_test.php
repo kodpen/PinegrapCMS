@@ -338,3 +338,155 @@ function test_design_template_cafe_book_online()
 	}
 	pg_assert_true(_test_tpl_cafe_node_by_id($tpl, 'book-online') !== null, 'the booking section is a search section');
 }
+
+// The pages follow the palette and the look (1.3.1): no button carries a
+// pill corner the look cannot change, no status yellow stands in for the
+// palette (the "New" badge, the stamp card's free coffee; the diet key's
+// tones carry a meaning beside their icons and stay), the home hero's
+// second button is never an outline primary, and the sample
+// portraits are neutral instead of the old brown.
+function test_design_template_cafe_follows_the_theme()
+{
+	$tpl = _test_tpl_cafe_load('pinegrap-cafe');
+	pg_assert_true(version_compare($tpl['version'], '1.3.1', '>='), 'the version moved');
+	$nodes = array();
+	foreach (array($tpl['pages'], $tpl['widgets'], $tpl['shared']) as $list) {
+		foreach ($list as $item) {
+			if (isset($item['tree'])) _test_tpl_cafe_nodes($item['tree'], $nodes);
+		}
+	}
+	$pill_buttons = array();
+	$warning = array();
+	foreach ($nodes as $n) {
+		$cls = ' ' . (isset($n['props']['cssClass']) ? $n['props']['cssClass'] : '') . ' ';
+		// An e-mail's button keeps its inline look: a mail client reads no theme.
+		$inline = false;
+		foreach (isset($n['props']['_attrs']) ? $n['props']['_attrs'] : array() as $a) {
+			if ($a['name'] === 'style') $inline = true;
+		}
+		if (!$inline && strpos($cls, ' btn ') !== false && strpos($cls, ' rounded-pill ') !== false) $pill_buttons[] = trim($cls);
+		if (preg_match('/ (text-bg-warning|border-warning) /', $cls)) $warning[] = trim($cls);
+	}
+	pg_assert_same(array(), $pill_buttons, 'no button with rounded-pill: the look gives the corner');
+	pg_assert_same(array(), $warning, 'no status yellow in place of the palette');
+
+	// Since 1.4.0 the hero is the Counter Hero on the page background: its
+	// Book a Table is the block's outline secondary, never outline primary.
+	$home = json_encode(_test_tpl_cafe_page($tpl, 'home')['tree']);
+	pg_assert_true(strpos($home, '"btn btn-outline-secondary btn-lg px-4"') !== false, 'the hero\'s Book a Table is the block\'s outline secondary');
+	pg_assert_same(0, strpos($home, 'btn-outline-primary btn-lg') !== false ? 1 : 0, 'no outline primary button on the hero');
+
+	$json = json_encode(array($tpl['pages'], $tpl['widgets'], $tpl['shared']));
+	pg_assert_same(0, preg_match('/f1e6dc|6f4e37\\\\\/ffffff/', $json), 'no brown sample portrait');
+	pg_assert_true(strpos($json, 'f1f5f9\/334155') !== false, 'neutral sample portraits');
+}
+
+// A page header sits on the palette's tint: its second button is a solid
+// secondary and its breadcrumb link the body's emphasis colour, both
+// readable in every palette (link-secondary measured 4.03:1 in cocoa, an
+// outline button 4.3:1 in clay-sky and terracotta).
+function test_design_template_cafe_page_header_on_the_tint()
+{
+	$tpl = _test_tpl_cafe_load('pinegrap-cafe');
+	foreach (array('corporate', 'careers', 'menu') as $key) {
+		$json = json_encode(_test_tpl_cafe_page($tpl, $key)['tree']);
+		pg_assert_true(strpos($json, '"link-body-emphasis text-decoration-none"') !== false, $key . ': the breadcrumb link');
+		pg_assert_same(0, strpos($json, '"link-secondary text-decoration-none"') !== false ? 1 : 0, $key . ': no secondary breadcrumb link');
+	}
+	foreach (array('corporate', 'careers') as $key) {
+		$page = _test_tpl_cafe_page($tpl, $key);
+		$nodes = array();
+		_test_tpl_cafe_nodes($page['tree'], $nodes);
+		$outline = 0;
+		foreach ($nodes as $n) {
+			if (isset($n['props']['cssClass']) && $n['props']['cssClass'] === 'py-4 py-lg-5 border-bottom bg-primary-subtle') {
+				$inside = array();
+				_test_tpl_cafe_nodes($n, $inside);
+				foreach ($inside as $m) {
+					if (isset($m['props']['cssClass']) && strpos(' ' . $m['props']['cssClass'] . ' ', ' btn-outline-primary ') !== false) $outline++;
+				}
+			}
+		}
+		pg_assert_same(0, $outline, $key . ': no outline button on the header\'s tint');
+	}
+}
+
+// 1.4.0 (cafe-2): the home opens on the Cafe family's Counter Hero and
+// places its Brew Guide, both with the block's structure and rules; the
+// home and the signature pages move (each interaction kept as written by
+// pg_fx_normalize()); every pg-cafe- class's rule ships in the User Styles;
+// the board is dark by the palette, the body scales are named, and the
+// links and widgets the pages carried stay.
+function test_design_template_cafe_pages_on_the_cafe_blocks()
+{
+	$tpl = _test_tpl_cafe_load('pinegrap-cafe');
+	pg_assert_true(version_compare($tpl['version'], '1.4.0', '>='), 'the version moved');
+	$styles = json_decode($tpl['assets']['css'], true);
+	$css = $styles[0]['content'];
+	$labels_on = array(
+		'home'      => array('Cafe Hero', 'Cafe (Brew Guide)', 'Favourites', 'Our Cafés', 'Coffee Club', 'Corporate Catering', 'Coming Events', 'Testimonials', 'From the Blog'),
+		'menu'      => array('Diet Key', 'This Season\'s Coffee', 'Before You Order'),
+		'locations' => array('Opening Hours'),
+		'corporate' => array('Catering Packages', 'Request a Quote'),
+		'events'    => array('Coming Events', 'Private Events'),
+	);
+	foreach ($labels_on as $key => $want) {
+		$page = _test_tpl_cafe_page($tpl, $key);
+		pg_assert_true($page !== null, "$key is a page");
+		$nodes = array();
+		_test_tpl_cafe_nodes($page['tree'], $nodes);
+		$labels = array();
+		$h1 = $effects = 0;
+		$classes = '';
+		foreach ($nodes as $n) {
+			$classes .= ' ' . (isset($n['props']['cssClass']) ? $n['props']['cssClass'] : '');
+			if (isset($n['props']['_label'])) $labels[] = $n['props']['_label'];
+			if ((isset($n['props']['tag']) ? $n['props']['tag'] : '') === 'h1' || (isset($n['props']['contentType'], $n['props']['tag']) && $n['props']['tag'] === 'h1')) $h1++;
+			if (!isset($n['props']['_fx'])) continue;
+			$effects++;
+			$kept = pg_fx_normalize($n['props']['_fx']);
+			foreach ($n['props']['_fx'] as $field => $value) {
+				pg_assert_true(is_array($kept) && isset($kept[$field]) && $kept[$field] === $value, "$key: $field is kept as written");
+			}
+		}
+		pg_assert_same(1, $h1, "$key: one h1");
+		pg_assert_true($effects > 0, "$key: the page moves");
+		foreach ($want as $label) pg_assert_true(in_array(lang($label), $labels, true), "$key: places $label");
+		preg_match_all('/(?<![\w-])pg-cafe-[a-z0-9-]+(?![\w-])/', $classes, $m);
+		foreach (array_unique($m[0]) as $c) pg_assert_contains('.' . $c, $css, "$key: the rule of $c ships");
+	}
+
+	$home = _test_tpl_cafe_page($tpl, 'home');
+	$json = json_encode($home['tree'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+	// The hero's two ways in, and the brew guide's way to the menu.
+	pg_assert_true(strpos($json, '"text":"' . lang('See the Menu') . '","href":"{{page:menu}}"') !== false, 'the hero opens the menu');
+	pg_assert_true(strpos($json, '"text":"' . lang('Book a Table') . '","href":"{{page:reservation}}"') !== false, 'the hero opens the reservation form');
+	pg_assert_true(strpos($json, '"text":"' . lang('See the coffee menu') . '","href":"{{page:menu}}"') !== false, 'the brew guide opens the menu');
+	// The widgets the home placed stay.
+	foreach (array('home_favourites', 'home_events', 'home_posts', 'google_reviews') as $w) {
+		pg_assert_true(strpos($json, '"templateWidget":"' . $w . '"') !== false, "the home places $w");
+	}
+
+	$nodes = array();
+	_test_tpl_cafe_nodes($home['tree'], $nodes);
+	$board = null;
+	$scales = array();
+	$dots = $on = 0;
+	foreach ($nodes as $n) {
+		$cls = ' ' . (isset($n['props']['cssClass']) ? $n['props']['cssClass'] : '') . ' ';
+		if (strpos($cls, ' pg-cafe-board ') !== false) $board = $n;
+		if (strpos($cls, ' pg-cafe-body ') !== false) $scales[] = _test_tpl_cafe_attr($n, 'aria-label');
+		if (strpos($cls, ' pg-cafe-dot ') !== false) $dots++;
+		if (strpos($cls, ' pg-cafe-on ') !== false) $on++;
+	}
+	pg_assert_true($board !== null, 'today\'s board is on the hero');
+	pg_assert_same('dark', _test_tpl_cafe_attr($board, 'data-bs-theme'), 'the board takes the palette\'s dark colours');
+	pg_assert_contains('bg-body text-body', $board['props']['cssClass'], 'no fixed black on the board');
+	pg_assert_same(array(lang('Body: 5 of 5'), lang('Body: 2 of 5'), lang('Body: 3 of 5'), lang('Body: 4 of 5')), $scales, 'four named body scales');
+	pg_assert_same(20, $dots, 'five dots a method');
+	pg_assert_same(14, $on, 'the filled dots');
+	// The hero's h1 comes before the board's h2.
+	$h1 = strpos($json, '"tag":"h1"');
+	$h2 = strpos($json, '"text":"' . lang('Today at the counter') . '"');
+	pg_assert_true($h1 !== false && $h2 !== false && $h1 < $h2, 'the h1 before the board\'s heading');
+}

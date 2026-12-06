@@ -103,8 +103,11 @@ function pg_supplier_feed_category_names($category)
     }
 
     $names = array($category);
-    $steps = preg_split('/\s*(?:>|»|\/|\\\\|\|)\s*/u', $category);
-    $last = trim((string) end($steps));
+
+    // A path written with a separator at its end ("Ev > Mutfak >") is
+    // looked up by its last step that has a name.
+    $steps = preg_split('/\s*(?:>|»|\/|\\\\|\|)\s*/u', $category, -1, PREG_SPLIT_NO_EMPTY);
+    $last = (is_array($steps) && ($steps !== array())) ? trim((string) end($steps)) : '';
 
     if (($last !== '') && ($last !== $category)) {
         $names[] = $last;
@@ -216,6 +219,41 @@ function pg_supplier_feed_draft_groups($rows, $items)
     }
 
     return $groups;
+}
+
+/**
+ * A group's records split by what matching finds now: one a product took
+ * since the apply (another feed's draft, a product made by hand) points at
+ * it and joins the model's products, one whose code two products hold makes
+ * nothing, the rest stay new. Pure.
+ *
+ * @param array $group     pg_supplier_feed_draft_groups()
+ * @param array $found     lower key => product id (pg_supplier_feed_match())
+ * @param array $ambiguous lower key => true
+ * @return array group (the rest), found (key => product id), ambiguous (keys)
+ */
+function pg_supplier_feed_draft_found($group, $found, $ambiguous)
+{
+    $out = array('group' => $group, 'found' => array(), 'ambiguous' => array());
+    $out['group']['new'] = array();
+
+    foreach ($group['new'] as $value) {
+        $lower = pg_supplier_feed_lower((string) $value['key']);
+
+        if (isset($found[$lower])) {
+            $out['found'][(string) $value['key']] = (int) $found[$lower];
+
+            if (!in_array((int) $found[$lower], $out['group']['products'], true)) {
+                $out['group']['products'][] = (int) $found[$lower];
+            }
+        } elseif (isset($ambiguous[$lower])) {
+            $out['ambiguous'][] = (string) $value['key'];
+        } else {
+            $out['group']['new'][] = $value;
+        }
+    }
+
+    return $out;
 }
 
 /**
@@ -334,12 +372,14 @@ function pg_supplier_feed_drafts_chunk($feed, &$state, $context, $mapping, $dead
         $groups = array();
     }
 
-    foreach ($groups as $group) {
+    foreach (pg_supplier_feed_draft_todo($groups, $state) as $group) {
         if (microtime(true) >= $deadline) {
             return true;
         }
 
-        pg_supplier_feed_draft_make($feed, $state, $context, $mapping, $group, $lines);
+        if (!pg_supplier_feed_draft_make($feed, $state, $context, $mapping, $group, $lines)) {
+            $state['left'] = (isset($state['left']) ? (int) $state['left'] : 0) + 1;
+        }
     }
 
     if (is_file($file)) {
@@ -347,8 +387,26 @@ function pg_supplier_feed_drafts_chunk($feed, &$state, $context, $mapping, $dead
     }
 
     $state['bucket'] = $bucket + 1;
+    $state['left'] = 0;
 
     return $state['bucket'] < PG_SUPPLIER_FEED_SPOOL_BUCKETS;
+}
+
+/**
+ * The groups of a spool file still to work. A group worked before a cut
+ * that left records new (a failed draft, a code two products hold) comes
+ * back first when the file is worked again, in the same order; state.left
+ * counts them, so they are neither tried nor counted failed twice. Pure.
+ *
+ * @param array $groups pg_supplier_feed_draft_groups()
+ * @param array $state  left
+ * @return array
+ */
+function pg_supplier_feed_draft_todo($groups, $state)
+{
+    $left = isset($state['left']) ? max(0, (int) $state['left']) : 0;
+
+    return array_slice(array_values((array) $groups), $left);
 }
 
 /**
@@ -384,12 +442,42 @@ function pg_supplier_feed_draft_writers()
  * @param array $mapping
  * @param array $group   pg_supplier_feed_draft_groups()
  * @param array $lines
- * @return void
+ * @return bool whether every record of the group has its product now
  */
 function pg_supplier_feed_draft_make($feed, &$state, $context, $mapping, $group, &$lines)
 {
     $user_id = (int) $feed['created_by'];
     $set_id = 0;
+    $ambiguous = array();
+
+    // Matched again: between the apply and this phase another feed's pull
+    // may have drafted the same code or barcode, or a person made it; a
+    // draft now would be a second product of it.
+    $values = array();
+
+    foreach ($group['new'] as $value) {
+        $values[pg_supplier_feed_lower((string) $value['key'])] = $value;
+    }
+
+    $split = pg_supplier_feed_draft_found($group, pg_supplier_feed_match($values, $ambiguous), $ambiguous);
+    $group = $split['group'];
+
+    foreach ($split['found'] as $key => $product_id) {
+        // Not followed yet: the next pull's choice between feeds decides.
+        db("UPDATE supplier_feed_items SET product_id = '" . (int) $product_id . "', active = 0, changed_at = '" . time() . "'
+            WHERE feed_id = '" . (int) $feed['id'] . "' AND supplier_key = '" . escape($key) . "' AND product_id = 0");
+    }
+
+    foreach ($split['ambiguous'] as $key) {
+        $state['count']['failed']++;
+        $lines[] = array('line' => $key, 'reason' => lang('Two products have this code'));
+    }
+
+    $done = ($split['ambiguous'] === array());
+
+    if ($group['new'] === array()) {
+        return $done;
+    }
 
     if ($group['products'] !== array()) {
         $set_id = (int) db_value("SELECT product_groups.id FROM products_groups_xref
@@ -425,14 +513,20 @@ function pg_supplier_feed_draft_make($feed, &$state, $context, $mapping, $group,
             $state['count']['failed'] += count($drafts);
             $lines[] = array('line' => $group['model'], 'reason' => lang('The product group could not be created.'));
 
-            return;
+            return false;
         }
 
         foreach ($drafts as $index => $draft) {
-            pg_supplier_feed_draft_item($feed, $state, $draft, $made[$index]);
+            if ($made[$index] > 0) {
+                pg_supplier_feed_draft_item($feed, $state, $draft, $made[$index]);
+            } else {
+                $state['count']['failed']++;
+                $lines[] = array('line' => $draft['value']['key'], 'reason' => lang('The product could not be created.'));
+                $done = false;
+            }
         }
 
-        return;
+        return $done;
     }
 
     foreach ($drafts as $draft) {
@@ -456,6 +550,7 @@ function pg_supplier_feed_draft_make($feed, &$state, $context, $mapping, $group,
         if ($id <= 0) {
             $state['count']['failed']++;
             $lines[] = array('line' => $value['key'], 'reason' => lang('The product could not be created.'));
+            $done = false;
             continue;
         }
 
@@ -465,6 +560,8 @@ function pg_supplier_feed_draft_make($feed, &$state, $context, $mapping, $group,
 
         pg_supplier_feed_draft_item($feed, $state, $draft, $id);
     }
+
+    return $done;
 }
 
 /**
@@ -476,7 +573,8 @@ function pg_supplier_feed_draft_make($feed, &$state, $context, $mapping, $group,
  * @param string $model
  * @param array  $drafts value, buy, price, images
  * @param int    $user_id
- * @return int[]|null the products, in the drafts' order; null when none was made
+ * @return int[]|null the products, in the drafts' order, 0 for one not made;
+ *                    null when none was made
  */
 function pg_supplier_feed_draft_set($feed, $mapping, $model, $drafts, $user_id)
 {
@@ -516,7 +614,31 @@ function pg_supplier_feed_draft_set($feed, $mapping, $model, $drafts, $user_id)
 
     $made = pg_catalog_variant_set_create($set, $user_id, array('submit_form' => array(), 'barcode_auto' => false, 'price_source' => 'supplier'));
 
-    return (empty($made['errors']) && (count($made['product_ids']) === count($drafts))) ? array_map('intval', $made['product_ids']) : null;
+    return pg_supplier_feed_draft_set_ids($made, count($drafts));
+}
+
+/**
+ * The products a variant set's creation made, in the drafts' order, 0 for a
+ * variant not made; null when it made none. A set made in part keeps what it
+ * made: its items point at them, so the next pull makes no second set. Pure.
+ *
+ * @param array $made  pg_catalog_variant_set_create()
+ * @param int   $count drafts given
+ * @return int[]|null
+ */
+function pg_supplier_feed_draft_set_ids($made, $count)
+{
+    if (!empty($made['errors']) || empty($made['group_id'])) {
+        return null;
+    }
+
+    $ids = array();
+
+    for ($index = 0; $index < (int) $count; $index++) {
+        $ids[] = isset($made['product_ids'][$index]) ? max(0, (int) $made['product_ids'][$index]) : 0;
+    }
+
+    return (($ids !== array()) && (max($ids) > 0)) ? $ids : null;
 }
 
 /**

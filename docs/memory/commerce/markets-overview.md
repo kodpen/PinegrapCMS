@@ -30,7 +30,6 @@ module: markets, markets_site, market_cart, order_currency
 
 ## What is not built yet?
 - Gift cards and store credit are not yet spent at the order's rate: a base balance is taken as units of the cart's currency; On Account compares with base limits (`market-cart.md`).
-- A contact group's minimum order is not converted.
 - Printed catalog prices do not show a market's fixed price, only the converted one; the cart charges the fixed one (`market-prices.md`).
 - Product prices inside a cart page outside its lines (upsell, quick-add) are base figures printed in the cart's currency.
 - A marketplace is sent the base price converted (`marketplace-ebay.md`), not a market's price.

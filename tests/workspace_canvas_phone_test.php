@@ -58,6 +58,6 @@ function test_workspace_canvas_phone_data_list()
 	pg_assert_contains($card . ' > td::before {' . "\n" . '    content: none;', $src, 'no column labels');
 	pg_assert_contains('-webkit-line-clamp: 2;', $src, 'the description in two lines at most');
 
-	// The footer keeps room under its last line for My calendar's floating button.
-	pg_assert_true(strpos($css, 'html:has(.ws-mycal-screen .ws-mycal-fab:not(.d-none)) #footer') !== false, 'the footer clears My calendar\'s New plan');
+	// My calendar's New plan stands in its bar: nothing floats over the footer.
+	pg_assert_true(strpos($css, 'ws-mycal-fab') === false, 'no floating New plan');
 }

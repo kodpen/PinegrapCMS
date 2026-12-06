@@ -9,8 +9,7 @@ module: ws_task_files
 - A file deleted since it was tagged is left out; a file the reader may not open is listed without its link (`ws_refs_resolve()` decides, as for "Tagged records").
 
 ## What does the task drawer show?
-- The fold row "Files" before "Tagged records", with the count: file cards two a row (one at 575.98 px and under): a 44 px picture or the extension tile, the name (a link), the size and "Cover" on the cover shown. A card's "⋯" holds "Use as cover" (pictures only, for who may change the task), "Open", "Download" (`filesPart()` in `workspace_task_read.js`).
-- "Add a file" (dashed, as high as a card) sends the file as the channel's writing box does (`ws_attach`, words `<#task:N>`, so the channel shows it), takes the `file_id` that `ws_attach` now answers and saves the task with `<#file:N>` added at the description's end. A task whose channel the reader cannot read offers no "Add a file".
+- The fold row "Files" before "Tagged records" with the count, its cards, their "⋯" menu and "Add a file": `workspace-task-files-card.md`.
 
 ## How is the cover chosen?
 - `ws_tasks.cover_file_id` INT (2026.11.0, 11.0.309; owner approved 2026-12-04): a tagged file id once chosen, 0 by itself, -1 none.

@@ -362,3 +362,171 @@ function test_sheet_read_xls_keeps_a_formats_leading_zeros()
 		5 => array('n', '12345678901'),
 	), $read);
 }
+
+// Excel keeps 15 significant digits, and shows a 15-digit whole number (a
+// tracking or reference number typed as a number) in full; the reader wrote
+// the float with PHP's 14-digit precision, so 123456789012345 came out as
+// 1.2345678901234E+14, its last digit lost. A .xlsx of the same cells read
+// every digit.
+function test_sheet_read_xls_keeps_fifteen_significant_digits()
+{
+	$number = function ($row, $value) {
+		return sheet_read_xls_test_record(0x203, pack('vvv', $row, 0, 16) . pack('d', $value));
+	};
+	$values = array(123456789012345, 987654321098765, 1234567.12345678, 0.1 + 0.2, 12.5, -0.01, 3, 1e20, 0.00001);
+	$cells = array();
+
+	foreach ($values as $row => $value) {
+		$cells[] = $number($row, $value);
+	}
+
+	$path = tempnam(sys_get_temp_dir(), 'pg_sheet_xls') . '.xls';
+	file_put_contents($path, sheet_read_xls_test_ole(sheet_read_xls_test_book('', $cells)));
+	list($read, $error) = sheet_read_xls_test_column($path);
+	unlink($path);
+
+	pg_assert_same('', $error, 'the file is read');
+	pg_assert_same(array(
+		1 => '123456789012345',
+		2 => '987654321098765',
+		3 => '1234567.12345678',
+		4 => '0.3',
+		5 => '12.5',
+		6 => '-0.01',
+		7 => '3',
+		8 => '1.0E+20',
+		9 => '1.0E-5',
+	), $read);
+}
+
+// The same in an .xls counting from 1904 (its DATEMODE record): a time alone
+// stays a fraction of a day, a date moves to the 1900 count.
+function test_sheet_read_xls_a_time_alone_in_a_1904_workbook()
+{
+	$cells = array(
+		sheet_read_xls_test_record(0x203, pack('vvv', 0, 0, 17) . pack('d', 0.4375)),
+		sheet_read_xls_test_record(0x203, pack('vvv', 1, 0, 17) . pack('d', 45000)),
+	);
+	$path = tempnam(sys_get_temp_dir(), 'pg_sheet_xls') . '.xls';
+	file_put_contents($path, sheet_read_xls_test_ole(sheet_read_xls_test_book(sheet_read_xls_test_record(0x22, pack('v', 1)), $cells)));
+	list($read, $error) = sheet_read_xls_test_column($path);
+	unlink($path);
+
+	pg_assert_same('', $error, 'the file is read');
+	pg_assert_same(array(1 => '0.4375', 2 => '46462'), $read);
+}
+
+// The same in an .xls: Excel's day 1 is 1900-01-01 and its day 59
+// 1900-02-28, a day after the count from 30 December 1899.
+function test_sheet_read_xls_dates_before_march_1900()
+{
+	$cells = array();
+
+	foreach (array(1, 59, 61) as $row => $value) {
+		$cells[] = sheet_read_xls_test_record(0x203, pack('vvv', $row, 0, 17) . pack('d', $value));
+	}
+
+	$path = tempnam(sys_get_temp_dir(), 'pg_sheet_xls') . '.xls';
+	file_put_contents($path, sheet_read_xls_test_ole(sheet_read_xls_test_book('', $cells)));
+	list($read, $error) = sheet_read_xls_test_column($path);
+	unlink($path);
+
+	pg_assert_same('', $error, 'the file is read');
+	pg_assert_same(array(1 => '1900-01-01', 2 => '1900-02-28', 3 => '1900-03-01'), array_map('pg_sheet_date_text', $read));
+}
+
+// -- records the reader does not use -----------------------------------------
+
+// The library walks every column of a COLINFO record, every cell of a
+// HYPER record's range and every range a MERGEDCELLS record counts, though
+// the reader keeps none of it: 2,000 COLINFO records over 65,536 columns (a
+// 34 KB file) held the import for eight seconds, and one link over a
+// 65,536 x 256 range filled the memory.
+function test_sheet_read_xls_unused_records_cost_nothing()
+{
+	$cells = array();
+
+	for ($index = 0; $index < 2000; $index++) {
+		$cells[] = sheet_read_xls_test_record(0x7D, pack('vvvvvv', 0, 65535, 2000, 15, 0, 0));
+	}
+
+	$cells[] = sheet_read_xls_test_record(0x1B8, pack('vvvv', 0, 65535, 0, 255) . str_repeat("\0", 24));
+	$cells[] = sheet_read_xls_test_record(0xE5, pack('v', 65535) . str_repeat("\0", 8));
+	$cells[] = sheet_read_xls_test_record(0x203, pack('vvv', 0, 0, 16) . pack('d', 7));
+	$path = tempnam(sys_get_temp_dir(), 'pg_sheet_xls') . '.xls';
+	file_put_contents($path, sheet_read_xls_test_ole(sheet_read_xls_test_book('', $cells)));
+	$started = microtime(true);
+	list($read, $error) = sheet_read_xls_test_column($path);
+	$seconds = microtime(true) - $started;
+	unlink($path);
+
+	pg_assert_same('', $error, 'the file is read');
+	pg_assert_same(array(1 => '7'), $read, 'its one cell');
+	pg_assert_true($seconds < 1, 'read within a second (took ' . round($seconds, 2) . ' s)');
+}
+
+// -- columns past IV -----------------------------------------------------------
+
+// A BIFF5 or BIFF8 sheet has 256 columns (A to IV), as Excel and LibreOffice
+// write them. A cell record naming column 60,000 had every row padded to
+// 60,000 cells (2,000 rows in a 6 KB file: a second), and a MULRK record
+// whose last column disagrees with its length made the library read 65,000
+// cells out of the bytes after it: 2,000 of them (23 KB) filled 1 GB.
+function test_sheet_read_xls_refuses_a_column_past_iv()
+{
+	$files = array(
+		'a number in column 60,000' => array(sheet_read_xls_test_record(0x203, pack('vvv', 0, 60000, 16) . pack('d', 1))),
+		'a text cell in column 256' => array(sheet_read_xls_test_record(0x204, pack('vvvvC', 0, 256, 16, 1, 0) . 'x')),
+		'a MULRK past its length' => array(sheet_read_xls_test_record(0xBD, pack('vvvVv', 0, 0, 16, 2, 65000))),
+		'a MULRK ending past IV' => array(sheet_read_xls_test_record(0xBD, pack('vvvVvVv', 0, 255, 16, 2, 16, 6, 256))),
+	);
+
+	foreach ($files as $label => $cells) {
+		$path = tempnam(sys_get_temp_dir(), 'pg_sheet_xls') . '.xls';
+		file_put_contents($path, sheet_read_xls_test_ole(sheet_read_xls_test_book('', $cells)));
+		list($read, $error) = sheet_read_xls_test_column($path);
+		unlink($path);
+
+		pg_assert_same('read', $error, $label . ': refused');
+	}
+
+	// Column IV itself, and a MULRK that ends there, are read.
+	$cells = array(
+		sheet_read_xls_test_record(0x203, pack('vvv', 0, 255, 16) . pack('d', 5)),
+		sheet_read_xls_test_record(0xBD, pack('vvvVvVv', 1, 254, 16, 2, 16, 26, 255)),
+	);
+	$path = tempnam(sys_get_temp_dir(), 'pg_sheet_xls') . '.xls';
+	file_put_contents($path, sheet_read_xls_test_ole(sheet_read_xls_test_book('', $cells)));
+	$error = 'not run';
+	$read = array();
+
+	foreach (pg_sheet_rows($path, 'xls', $error) as $number => $row) {
+		$read[$number] = array(count($row), $row[count($row) - 1]['v']);
+	}
+
+	unlink($path);
+
+	pg_assert_same('', $error, 'column IV is read');
+	pg_assert_same(array(1 => array(256, '5'), 2 => array(256, '6')), $read, 'the last column');
+}
+
+// -- rich text cells -----------------------------------------------------------
+
+// A cell of styled text written in its own RSTRING record (Excel 5 and 95,
+// and some other writers) rather than through the shared strings. The
+// library does not know the record, so the cell read empty; PHPExcel and
+// LibreOffice read its text.
+function test_sheet_read_xls_rich_text_cell()
+{
+	$cells = array(
+		sheet_read_xls_test_record(0xD6, pack('vvvvC', 0, 0, 16, 7, 0) . mb_convert_encoding('Ödeme X', 'ISO-8859-1', 'UTF-8') . pack('vvvvv', 2, 0, 1, 4, 2)),
+		sheet_read_xls_test_record(0xD6, pack('vvvvC', 1, 0, 16, 5, 1) . mb_convert_encoding('Şubat', 'UTF-16LE', 'UTF-8') . pack('vvv', 1, 0, 1)),
+	);
+	$path = tempnam(sys_get_temp_dir(), 'pg_sheet_xls') . '.xls';
+	file_put_contents($path, sheet_read_xls_test_ole(sheet_read_xls_test_book('', $cells)));
+	list($read, $error) = sheet_read_xls_test_column($path);
+	unlink($path);
+
+	pg_assert_same('', $error, 'the file is read');
+	pg_assert_same(array(1 => 'Ödeme X', 2 => 'Şubat'), $read, 'each rich text cell');
+}

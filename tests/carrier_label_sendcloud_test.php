@@ -350,7 +350,7 @@ function test_carrier_label_sendcloud_label_reads_the_parcel_document()
 	$id = 'f3a1c2d4-5b6e-4f70-8a9b-0c1d2e3f4a5b';
 	carrier_label_sendcloud_test_stub(array(
 		'GET /shipments/' . $id                            => array('shipment_get.json', 'shipment_cancelled.json'),
-		'GET /parcels/383707309/documents/label?paper_size=a6' => array('label.pdf'),
+		'GET /parcels/383707309/documents/label?paper_size=A6' => array('label.pdf'),
 	));
 	$answer = pg_label_call('sendcloud', 'label', array($id, 'pdf', carrier_label_sendcloud_test_account()));
 	$sent = $GLOBALS['carrier_label_sendcloud_test_sent'];
@@ -413,6 +413,63 @@ function test_carrier_label_sendcloud_track_reads_the_latest_event()
 	pg_assert_same('', pg_label_sendcloud_status(array('phase' => 'unknown', 'exception' => 'unknown')));
 }
 
+// A state kept as the country's own code (CA, RM) is sent as the ISO 3166-2
+// code Sendcloud takes where carriers ask for it; a full code stays, a name
+// is left out.
+function test_carrier_label_sendcloud_recipient_state_is_sent_as_iso_code()
+{
+	$address = function ($country, $state, $state_code = '') {
+		return pg_label_sendcloud_recipient_address(array('name' => 'A', 'country' => $country, 'state' => $state, 'state_code' => $state_code));
+	};
+	$state = function ($answer) {
+		return isset($answer['state_province_code']) ? $answer['state_province_code'] : null;
+	};
+
+	pg_assert_same('US-CA', $state($address('us', 'ca')));
+	pg_assert_same('IT-RM', $state($address('IT', 'RM')));
+	pg_assert_same('IT-RM', $state($address('IT', 'Roma', 'it-rm')));
+	pg_assert_same('ES-B', $state($address('ES', 'ES-B')));
+	pg_assert_same('TR-34', $state($address('TR', 'İstanbul', 'TR-34')));
+	pg_assert_same(null, $state($address('NL', 'NA')), 'a short code only where carriers ask for the state');
+	pg_assert_same(null, $state($address('IT', 'FR-75')));
+	pg_assert_same(null, $state($address('DE', 'Berlin')));
+	pg_assert_same(null, $state($address('US', 'C A')));
+	pg_assert_same(null, $state($address('', 'CA')));
+}
+
+// The latest event is the one with the latest time, whatever order the
+// answer lists them in; an informative event with no phase of its own (a
+// note, a calculated estimate) does not move the parcel back to created.
+function test_carrier_label_sendcloud_track_takes_the_latest_event_with_a_status()
+{
+	$id = 'f3a1c2d4-5b6e-4f70-8a9b-0c1d2e3f4a5b';
+	$tracking = json_decode(carrier_label_sendcloud_test_fixture('tracking.json'), true);
+	$oldest_first = $tracking;
+	$oldest_first['events'] = array_reverse($tracking['events']);
+	$noted = $tracking;
+	$noted['events'] = array(
+		array('event_at' => '2026-10-30T07:00:00Z', 'event_type' => 'calculated', 'phase' => null, 'exception' => 'none'),
+		array('event_at' => '2026-10-29T15:30:00Z', 'event_type' => 'carrier', 'phase' => 'delivered', 'exception' => 'none'),
+		array('event_at' => '2026-10-29T08:12:00Z', 'event_type' => 'carrier', 'phase' => 'in_delivery', 'exception' => 'none'),
+	);
+
+	carrier_label_sendcloud_test_stub(array(
+		'GET /shipments/' . $id                => array('shipment_get.json', 'shipment_get.json'),
+		'GET /parcels/tracking/05212345678901' => array(array(200, json_encode($oldest_first)), array(200, json_encode($noted))),
+	));
+	$account = carrier_label_sendcloud_test_account();
+	$reversed = pg_label_call('sendcloud', 'track', array($id, $account));
+	$informative = pg_label_call('sendcloud', 'track', array($id, $account));
+	carrier_label_sendcloud_test_done();
+
+	pg_assert_true($reversed['success'], $reversed['error']);
+	pg_assert_same('out_for_delivery', $reversed['status']);
+	pg_assert_same(strtotime('2026-10-29T08:12:00Z'), $reversed['status_at']);
+	pg_assert_true($informative['success'], $informative['error']);
+	pg_assert_same('delivered', $informative['status']);
+	pg_assert_same(strtotime('2026-10-29T15:30:00Z'), $informative['status_at']);
+}
+
 // A shipment the carrier has not scanned yet is created, not a failure: the
 // tracking job stops a driver after failures in a row.
 function test_carrier_label_sendcloud_track_not_scanned_is_created()
@@ -472,7 +529,7 @@ function test_carrier_label_sendcloud_return_announces_from_the_customer()
 		'POST /shipping-options'                              => array('shipping_options_return.json'),
 		'POST /returns/announce-synchronously'               => array(array(201, '{"return_id": 12345, "parcel_id": 67880, "multi_collo_ids": []}')),
 		'GET /returns/12345'                                  => array('return_pending.json', 'return.json'),
-		'GET /parcels/67880/documents/label?paper_size=a6'   => array('label.pdf'),
+		'GET /parcels/67880/documents/label?paper_size=A6'   => array('label.pdf'),
 	));
 	$shipment = carrier_label_sendcloud_test_shipment(array('return' => true));
 	$shipment['recipient']['state_code'] = 'DE-BE';
@@ -488,7 +545,7 @@ function test_carrier_label_sendcloud_return_announces_from_the_customer()
 		'POST /returns/announce-synchronously',
 		'GET /returns/12345',
 		'GET /returns/12345',
-		'GET /parcels/67880/documents/label?paper_size=a6',
+		'GET /parcels/67880/documents/label?paper_size=A6',
 	), carrier_label_sendcloud_test_sent());
 	pg_assert_same(array(2), $waits, 'asked again once while the number was missing');
 	pg_assert_same('r-12345-67880', $answer['reference']);

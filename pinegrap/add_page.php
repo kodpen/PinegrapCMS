@@ -92,7 +92,7 @@ if (!$_POST) {
                     <div class="switch"><input class="" type="checkbox" id="noindex" name="noindex" value="1"' . $noindex_checked . '></div>
                     <label class="" for="noindex">' . lang('Close to Search Engines (noindex)') . '</label>
                 </div>
-                <div class="form-text">' . lang('The page is served with a noindex robots tag, is blocked in robots.txt and is left out of the site map.') . '</div>
+                <div class="form-text">' . lang('The page is served with a noindex robots tag and is left out of the site map.') . '</div>
                 <div class="form-field mt-5 ms-7">
                     <div class="switch"><input class="" type="checkbox" id="nofollow" name="nofollow" value="1"' . $nofollow_checked . $nofollow_disabled . '></div>
                     <label class="" for="nofollow">' . lang('Do Not Follow Links on This Page (nofollow)') . '</label>
@@ -455,6 +455,8 @@ if (!$_POST) {
         $sql_seo_extras['params']
     )) or output_error('Query failed.');
     $page_id = mysqli_insert_id(db::$con);
+    // A reused id (MySQL 5.7) starts with no revisions of the page deleted under it.
+    pg_page_revisions_forget($page_id);
 
     // A page that did not exist before this request. Announced here and
     // not in the duplicate or import paths: those create pages in bulk and

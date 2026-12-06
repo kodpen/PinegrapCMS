@@ -71,6 +71,22 @@ $rc_job_list = function ($empty, $more) {
 $job_rows = function () use ($widget_root, $loop, $job_card) {
     return $widget_root(array($loop(array($job_card()))));
 };
+// The home's featured jobs, the Job Search Hero's compact cards.
+$hero_job_rows = function () use ($widget_root, $loop, $hero_job_card) {
+    return $widget_root(array($loop(array($hero_job_card()))));
+};
+
+// The contract types as the Job Board's pills, in a navigation named for
+// screen readers; each opens the list with that contract set (?type=).
+$rc_contract_nav = function () use ($el, $link, $attr, $query, $contract_titles) {
+    $items = array($el('li', 'nav-item', lang('All'), array($link(lang('All'), '{{page:jobs}}', 'nav-link'))));
+    foreach ($contract_titles as $t) {
+        $items[] = $el('li', 'nav-item', $t, array($link($t, '{{page:jobs}}?' . $query(array('type' => $t)), 'nav-link')));
+    }
+    return $el('nav', 'mb-3', lang('Contract Filter'), array(
+        $el('ul', 'nav nav-pills gap-2', lang('Contracts'), $items),
+    ), array('_attrs' => array($attr('aria-label', lang('Contract type')))));
+};
 
 // The links above the list that narrow it: one per answer of each pick
 // list, each opening the list with the filter set.
@@ -98,8 +114,10 @@ $rc_lines = function ($title, $token, $sample) use ($el, $heading, $bind) {
 
 // ── Pages ───────────────────────────────────────────────────────────────
 
-// Every open job, narrowed by sector, city and contract type from the
-// address.
+// Every open job, the Recruitment: Job Board block: the contract types as
+// pills, the sectors and cities as filters (each narrows the list from the
+// address), the jobs as the board's cards, rising into view, and the open
+// application closing it.
 $job_pages[] = array(
     'key'              => 'jobs',
     'name'             => lang('jobs'),
@@ -108,21 +126,25 @@ $job_pages[] = array(
     'meta_description' => lang('Open jobs in technology, finance, engineering, healthcare, sales and logistics, by city and contract type.'),
     'tree'             => $page(array(
         $page_header(lang('Find a Job'), lang('Every job open with us now. Choose a sector, a city or a contract type to narrow the list.')),
-        $el('section', 'py-5', lang('Jobs'), array(
+        $el('section', 'py-5', lang('Recruitment Job Board'), array(
             $container(array(
-                $rc_filter_bar(array(
-                    array('label' => lang('Sector'), 'param' => 'sector', 'values' => $sector_titles),
-                    array('label' => lang('City'), 'param' => 'city', 'values' => $city_titles),
-                    array('label' => lang('Contract Type'), 'param' => 'type', 'values' => $contract_titles),
-                )),
-                $widget('jobs_list'),
-                $el('div', 'd-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3 p-4 mt-4 rounded-4 bg-body-tertiary', lang('Open Application'), array(
-                    $el('div', '', lang('Text'), array(
+                $fx($el('div', '', lang('Filters'), array(
+                    $rc_contract_nav(),
+                    $rc_filter_bar(array(
+                        array('label' => lang('Sector'), 'param' => 'sector', 'values' => $sector_titles),
+                        array('label' => lang('City'), 'param' => 'city', 'values' => $city_titles),
+                    )),
+                )), $fade_in),
+                $fx($el('div', '', lang('Jobs'), array($widget('jobs_list'))),
+                    array('effect' => 'slide-up', 'trigger' => 'load', 'duration' => 600, 'delay' => 200, 'distance' => 24)),
+                $fx($el('div', 'd-flex flex-column flex-sm-row align-items-sm-center gap-3 p-3 p-md-4 mt-4 rounded-4 border', lang('Open Application'), array(
+                    $icon('bi-envelope-paper', 'fs-3 text-primary'),
+                    $el('div', 'flex-grow-1', lang('Text'), array(
                         $heading('h2', lang('Nothing for you today?'), 'prc-display h5 mb-1'),
                         $para(lang('Send an open application: your consultant calls you when a job fits, often before it is advertised.'), 'small text-body-secondary mb-0'),
                     )),
                     $link(lang('Send an Open Application'), '{{page:apply}}', 'btn btn-primary px-4 text-nowrap'),
-                )),
+                )), $fade_in),
             )),
         ), $searchable('rc-jobs', lang('vacancies, job search, open positions, work, careers'))),
     )),
@@ -257,7 +279,7 @@ $job_widgets = array(
             'max_results'    => 3,
             'filters'        => array($rc_filter('featured', 'is equal to', $rc_featured_choices[0])),
         )),
-        'tree'   => $job_rows(),
+        'tree'   => $hero_job_rows(),
     ),
 );
 
@@ -284,7 +306,7 @@ $job_widgets['job_detail'] = array(
                 $para($job_not_found, 'text-body-secondary mb-4', $bind('not_found')),
                 $link(lang('See the Open Jobs'), '{{page:jobs}}', 'btn btn-primary px-4'),
             ), $show_when('record_not_found')),
-            $el('article', '', lang('Job'), array(
+            $fx($el('article', '', lang('Job'), array(
                 $el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-2 mb-3', lang('Toolbar'), array(
                     $el('a', 'd-inline-flex align-items-center gap-1 small fw-semibold link-primary text-decoration-none', lang('Link'), array(
                         $icon('bi-arrow-left'),
@@ -306,7 +328,7 @@ $job_widgets['job_detail'] = array(
                         $rc_lines(lang('What you need'), 'requirements', $requirements_text($job_sample_key)),
                     ), '', '8'),
                     $col(array(
-                        $el('aside', 'card border-0 shadow-sm rounded-4', lang('Apply Card'), array(
+                        $fx($el('aside', 'card border-0 shadow-sm rounded-4', lang('Apply Card'), array(
                             $el('div', 'card-body p-4', lang('Card Body'), array(
                                 $heading('h2', lang('Interested?'), 'prc-display h5 mb-2'),
                                 $para(lang('Apply with your CV. A consultant reads every application and calls you back.'), 'small text-body-secondary mb-3'),
@@ -324,10 +346,10 @@ $job_widgets['job_detail'] = array(
                                 $link(lang('More jobs in this sector'), '#', 'btn btn-outline-secondary w-100', array(),
                                     $rc_page_link('jobs', array('sector' => 'sector'))),
                             )),
-                        )),
+                        )), array('effect' => 'slide-left', 'trigger' => 'load', 'duration' => 700, 'delay' => 300, 'distance' => 40)),
                     ), '', '4'),
                 ), '4', '', 'g-lg-5 mb-4'),
-            ), $show_when('record_found')),
+            ), $show_when('record_found')), array('effect' => 'slide-up', 'trigger' => 'load', 'duration' => 700, 'distance' => 24)),
         ), 'py-5'),
     )),
 );

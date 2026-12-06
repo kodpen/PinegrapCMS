@@ -13,6 +13,7 @@ description: The "Who wakes here" block of an app agent's brief and the instruct
 - In a discussion that follows an agent (`ws_agent_brief_followed()`): a person's message reaches it with no name; the reader's words still wake it only as above ("follows you" when it is the reader; Claude or Pinegrap AI: "your words never ask it").
 - Claude and Pinegrap AI where a person may ask them there (`ws_agent_brief_assistants()`): an application's words never ask them.
 - A person's request: the answer is written under their message and tells them, so they are not named again.
+- Last line, always: an application's `@herkes` or `@everyone` rings the room's people and wakes no agent; name each agent (#14091, `workspace-everyone-agent-notice.md`).
 
 ## What did the instructions gain?
 - Writing lines: name an agent with @ only in a question or an order to it, or in an answer it must read; a note that asks nothing names nobody with the mark; an answer under a message wakes nobody by itself unless that agent wakes on answers.

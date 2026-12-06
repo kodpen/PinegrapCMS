@@ -1162,7 +1162,7 @@ function get_order_preview_content($properties) {
                 $applied_balances = pg_gift_card_applied_balances((int) $order_id);
                 $gift_card_discount = pg_gift_card_applied_discount((int) round($grand_total * 100),
                     pg_order_items_gift_card_lines_part($charged_item_ids, (int) round($order_discount * 100)),
-                    $applied_balances['credit'], $applied_balances['cards'])['discount'] / 100;
+                    $applied_balances['credit'], $applied_balances['cards'], pg_market_cart_step())['discount'] / 100;
                 
                 // update the grand total
                 $grand_total = $grand_total - $gift_card_discount;
@@ -1386,12 +1386,19 @@ function get_order_preview_content($properties) {
             $output_billing_information .= h($billing_address_2) . '<br />';
         }
 
-        if ($billing_city) {
-            $output_billing_information .= h($billing_city) . ', ';
+        // The parts the address does not have leave no lone comma behind,
+        // as on the receipt.
+        $billing_city_line = pg_order_receipt_city_line($billing_city, $billing_state, $billing_zip_code);
+
+        if ($billing_city_line !== '') {
+            $output_billing_information .= h($billing_city_line) . '<br />';
         }
 
-        $output_billing_information .= h($billing_state) . ' ' . h($billing_zip_code) . '<br />
-            ' . h(pg_geo_country_label_site($billing_country)) . '<br />';
+        $billing_country_label = pg_geo_country_label_site($billing_country);
+
+        if ((string) $billing_country_label !== '') {
+            $output_billing_information .= h($billing_country_label) . '<br />';
+        }
 
         if ($billing_phone_number) {
             $output_billing_information .= h(lang('Phone')) . ': ' . h($billing_phone_number) . '<br />';
@@ -1427,7 +1434,7 @@ function get_order_preview_content($properties) {
         if ((ECOMMERCE_GIFT_CARD == true) && (count($applied_gift_cards) > 0)) {
             $output_applied_gift_cards =
                 '<div class="applied_gift_cards" style="margin-bottom: 1em">
-                    <div class="heading">' . h(lang('Applied Gift Cards')) . '</div>
+                    <div class="heading">' . h((count($applied_gift_cards) > 1) ? lang('Applied Gift Cards') : lang('Applied Gift Card')) . '</div>
                     <div class="data">
                     <ul style="margin-top: 0em">';
             
@@ -1454,7 +1461,7 @@ function get_order_preview_content($properties) {
 
                 $protected_gift_card_code = pg_credit_applied_name($applied_gift_card, $store_credit_ids);
                 
-                $output_applied_gift_cards .= '<li>' . h($protected_gift_card_code) . ' (Remaining Balance: ' . prepare_price_for_output($remaining_balance, FALSE, $discounted_price = '', 'html') . ') <a href="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/remove_gift_card_from_order.php?applied_gift_card_id=' . $applied_gift_card['id'] . '&send_to=' . h(urlencode(get_request_uri())) . get_token_query_string_field() . '" class="software_button_small_secondary remove_button" title="Remove">X</a></li>';
+                $output_applied_gift_cards .= '<li>' . h($protected_gift_card_code) . ' (' . h(lang('Remaining Balance')) . ': ' . prepare_price_for_output($remaining_balance, FALSE, $discounted_price = '', 'html') . ') <a href="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/remove_gift_card_from_order.php?applied_gift_card_id=' . $applied_gift_card['id'] . '&send_to=' . h(urlencode(get_request_uri())) . get_token_query_string_field() . '" class="software_button_small_secondary remove_button" title="' . h(lang('Remove')) . '">X</a></li>';
                 
                 $current_redemption_amount = $current_redemption_amount + $amount;
             }
@@ -1590,7 +1597,7 @@ function get_order_preview_content($properties) {
                 ) {
                     // Taken in minor units, as submit_order.php charges it
                     // (pg_percent_of()), and shown in major units.
-                    $surcharge = pg_percent_of(round($grand_total * 100), ECOMMERCE_SURCHARGE_PERCENTAGE) / 100;
+                    $surcharge = pg_market_cart_round(pg_percent_of(round($grand_total * 100), ECOMMERCE_SURCHARGE_PERCENTAGE)) / 100;
 
                     // Like the shipping, a minor unit lower where it would
                     // leave a rate's total no amount reaches.
@@ -2164,6 +2171,7 @@ function get_order_preview_content($properties) {
         $billing_email_address = '';
         $po_number = '';
         $tax_exempt = false;
+        $vat_note = '';
         // If there are recipients, then there are products in the cart, so output cart.
         if ($recipients) {
 
@@ -2745,7 +2753,7 @@ function get_order_preview_content($properties) {
                     $applied_balances = pg_gift_card_applied_balances((int) ($_SESSION['ecommerce']['order_id'] ?? 0));
                     $gift_card_discount = pg_gift_card_applied_discount((int) round($total * 100),
                         pg_order_items_gift_card_lines_part($charged_item_ids, (int) round($discount * 100)),
-                        $applied_balances['credit'], $applied_balances['cards'])['discount'] / 100;
+                        $applied_balances['credit'], $applied_balances['cards'], pg_market_cart_step())['discount'] / 100;
                     
                     // update the grand total
                     $total -= $gift_card_discount;
@@ -3129,7 +3137,7 @@ function get_order_preview_content($properties) {
 
                         // Taken in minor units, as submit_order.php charges
                         // it (pg_percent_of()), and shown in major units.
-                        $surcharge = pg_percent_of(round($total * 100), ECOMMERCE_SURCHARGE_PERCENTAGE) / 100;
+                        $surcharge = pg_market_cart_round(pg_percent_of(round($total * 100), ECOMMERCE_SURCHARGE_PERCENTAGE)) / 100;
 
                         // Like the shipping, a minor unit lower where it
                         // would leave a rate's total no amount reaches.

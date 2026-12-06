@@ -1063,23 +1063,23 @@ function pg_ltd_run_types($state, $row, $user, $set_at, $starters)
     require_once(PG_FUNCTIONS_DIR . '/includes/designer_collab.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/designer_region_import.php');
     $hosted = pg_hosted();
-    foreach (pg_classic_type_facts(array_keys($pages)) as $page_id => $facts) {
+    // Drawn by the design's layout type override (a set's written first).
+    foreach (pg_classic_type_facts(array_keys($pages), pg_layout_style_override($design_id)) as $page_id => $facts) {
         $page = $pages[$page_id];
+        // As the dry run reads it: a page drawn by its own layout file is
+        // 'convert' only when the file drops no piece.
+        if (!empty($facts['modified']) && !$hosted) $facts['dropped'] = pg_ltd_type_file_dropped($page_id, $facts);
         $target = pg_ltd_type_target((string)$page['page_name'], $facts, $hosted);
         if ($target['state'] !== 'convert') continue;
         if (!empty($target['file'])) {
             // Read again: the file may have changed since the dry run.
             $code = pg_ltd_type_file_code($page_id, $facts);
             $widget = ($code === null) ? null : pg_ltd_type_file_widget($target, $facts, $code, $starters);
-            if ($widget === null) {
-                $state = pg_ltd_state_line($state, 'skipped', lang(array('string' => '"{var:1}" keeps its System region: its layout has pieces that have no design element.', 'vars' => array($page['page_name']))));
-                continue;
-            }
         } else {
             $widget = pg_ltd_type_widget($target, $facts, $starters);
         }
         if ($widget === null) {
-            $state = pg_ltd_state_line($state, 'skipped', lang(array('string' => '"{var:1}" keeps its System region: its widget\'s layout did not come with Convert.', 'vars' => array($page['page_name']))));
+            $state = pg_ltd_state_line($state, 'skipped', pg_ltd_type_kept_reason($target, $starters, (string)$page['page_name']));
             continue;
         }
         if (!pg_collab_may_edit_page('', (int)$page_id)) {
@@ -1104,6 +1104,28 @@ function pg_ltd_run_types($state, $row, $user, $set_at, $starters)
         $state = pg_ltd_state_line($state, 'made', lang(array('string' => 'The page "{var:1}" is now drawn by the widget {var:2}.', 'vars' => array($page['page_name'], $w['name']))), 'widgets');
     }
     return $state;
+}
+
+/**
+ * The report line of a 'convert' page type target the types step leaves
+ * its System region: its kind's starter layout did not come with Convert,
+ * else (a page drawn by its own layout file) the file now drops a piece or
+ * cannot be read.
+ *
+ * Pure: no query.
+ *
+ * @param array  $target    pg_ltd_type_target()
+ * @param array  $starters  kind => tree
+ * @param string $page_name
+ * @return string
+ */
+function pg_ltd_type_kept_reason($target, $starters, $page_name)
+{
+    $kind = (string)($target['kind'] ?? '');
+    if (!empty($target['file']) && $kind !== '' && isset($starters[$kind]) && is_array($starters[$kind])) {
+        return lang(array('string' => '"{var:1}" keeps its System region: its layout has pieces that have no design element.', 'vars' => array((string)$page_name)));
+    }
+    return lang(array('string' => '"{var:1}" keeps its System region: its widget\'s layout did not come with Convert.', 'vars' => array((string)$page_name)));
 }
 
 /**
@@ -1427,11 +1449,23 @@ function pg_ltd_run_set_pages($state, $row, $user, $set)
         $state = pg_ltd_state_origin($state, $page_id, $style_id, $from_folder);
         return pg_ltd_state_line($state, 'made', lang(array('string' => 'The page "{var:1}" moved to the design "{var:2}".', 'vars' => array($name, $set['name']))), 'pages');
     };
+    // A page's origin is in the cursor before the page moves: a request that
+    // ends after the save leaves the page out of the style's pages, and the
+    // step run again would never record it (the page_parts and types steps
+    // and Back to classic read it). One recorded for a page that did not
+    // move is taken out.
+    $unmoved = function ($state, $page_id) {
+        unset($state['origins'][(string)(int)$page_id]);
+        return $state;
+    };
     foreach ($open['pages'] as $page) {
         if (!pg_collab_may_edit_page('', (int)$page['page_id'])) {
+            $state = $unmoved($state, (int)$page['page_id']);
             $state = pg_ltd_state_line($state, 'skipped', lang(array('string' => 'Skipped: "{var:1}" is being edited in the Page Design Studio.', 'vars' => array($page['page_name']))));
             continue;
         }
+        $state = pg_ltd_state_origin($state, (int)$page['page_id'], $style_id, false);
+        pg_ltd_state_write($state);
         $tree = json_decode((string)$page['tree_json'], true);
         $warnings = array();
         if (is_array($tree)) {
@@ -1443,13 +1477,21 @@ function pg_ltd_run_set_pages($state, $row, $user, $set)
         if (is_array($tree)) $page['tree_json'] = pg_designer_tree_encode(pg_ltd_fold_body_classes($tree, $classes));
         $saved = pg_ltd_save_page($design_id, $page, $user);
         if (!$saved['ok']) {
+            $state = $unmoved($state, (int)$page['page_id']);
             $state = pg_ltd_state_line($state, 'failed', $page['page_name'] . ': ' . implode(' ', (array)$saved['errors']));
             continue;
         }
         $state = $moved($state, (int)$page['page_id'], (string)$page['page_name'], false);
         foreach ($warnings as $w) $state = pg_ltd_state_line($state, 'skipped', $page['page_name'] . ': ' . $w);
     }
+    $waiting = array();
+    foreach (pg_classic_style_folder_pages($style_id) as $p) {
+        $waiting[] = (int)$p['page_id'];
+        $state = pg_ltd_state_origin($state, (int)$p['page_id'], $style_id, true);
+    }
+    if ($waiting) pg_ltd_state_write($state);
     $folder = pg_classic_style_convert_folder_pages($style_id, $user, $classes, $design_id);
+    foreach (array_diff($waiting, array_map('intval', $folder)) as $page_id) $state = $unmoved($state, $page_id);
     foreach ($folder as $page_id) {
         $state = $moved($state, (int)$page_id, (string)db_value("SELECT page_name FROM page WHERE page_id = '" . (int)$page_id . "' LIMIT 1"), true);
     }

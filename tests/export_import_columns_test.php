@@ -63,7 +63,12 @@ function test_export_import_columns_products_export_writes_every_imported_column
 	preg_match_all("/'column'\s*=>\s*'([a-z0-9_]+)'/", $body, $matches);
 	$exported = $matches[1];
 
-	$imported = export_import_columns_importer_columns('import_products.php');
+	// convert_column_name() reads the fixed headings from
+	// pg_products_import_fixed_column()'s map, and the custom labels only
+	// after them.
+	$map = export_import_columns_function_body(export_import_columns_source('includes/fn/ecommerce.php'), 'pg_products_import_fixed_column');
+	preg_match_all("/=>\s*'([a-z0-9_]+)'/", $map, $matches);
+	$imported = array_values(array_unique($matches[1]));
 	pg_assert_true(count($imported) > 50, 'the importer column map was read');
 	pg_assert_true(in_array('minimum_quantity', $imported, true), 'the importer reads minimum_quantity');
 

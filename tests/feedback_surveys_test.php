@@ -82,7 +82,7 @@ function test_feedback_surveys_input_reads_the_form()
 		'filter' => array('service' => '3', 'stray' => 'x'), 'delay_amount' => '2', 'delay_unit' => 'days',
 		'question' => array('tr' => 'Nasıldı?', 'en' => '', 'de' => 'Wie?'), 'comment' => array('tr' => 'Neden?'),
 		'extra' => array(
-			array('type' => 'choice', 'label' => array('tr' => 'Şube', 'en' => 'Branch'), 'choices' => array('tr' => 'Kadıköy, Beşiktaş', 'en' => 'East')),
+			array('type' => 'choice', 'label' => array('tr' => 'Şube', 'en' => 'Branch'), 'choices' => array('tr' => 'Kadıköy, Beşiktaş', 'en' => 'East, West')),
 			array('type' => 'text', 'label' => array('tr' => '', 'en' => 'Only English')),
 		),
 	);
@@ -102,7 +102,7 @@ function test_feedback_surveys_input_reads_the_form()
 	pg_assert_same(2880, $survey['delay_minutes'], 'two days');
 	pg_assert_same(array('tr' => 'Nasıldı?'), $survey['texts']['question'], 'empty and unknown languages are left out');
 	pg_assert_same(1, count($survey['texts']['extra']), 'a question without the first language\'s label is dropped');
-	pg_assert_same(array('tr' => array('Kadıköy', 'Beşiktaş'), 'en' => array('East')), $survey['texts']['extra'][0]['choices'], 'choices per language');
+	pg_assert_same(array('tr' => array('Kadıköy', 'Beşiktaş'), 'en' => array('East', 'West')), $survey['texts']['extra'][0]['choices'], 'choices per language');
 }
 
 function test_feedback_surveys_input_refuses()
@@ -172,4 +172,50 @@ function test_feedback_surveys_input_keeps_a_sent_kind()
 
 	$fresh = pg_feedback_survey_input(array('name' => 'X', 'kind' => (string) PG_FEEDBACK_CSAT), feedback_surveys_test_known(), 'booking');
 	pg_assert_same(PG_FEEDBACK_CSAT, $fresh['survey']['kind'], 'an unsent survey may change its kind');
+}
+
+// "Send me a test" leaves as the real send does: from the site's address
+// under the store's name. Without a sender PHPMailer refuses the empty From
+// and every test failed on a site without a connected mail account.
+function test_feedback_surveys_test_mail_has_a_sender()
+{
+	$survey = pg_feedback_survey_start('booking');
+	$survey['texts']['question'] = array(array_keys(pg_feedback_survey_languages())[0] => 'How was it?');
+	$mail = pg_feedback_survey_test_mail($survey, 'staff@example.com');
+
+	pg_assert_same('staff@example.com', $mail['to'], 'to the signed-in person');
+	pg_assert_same(defined('EMAIL_ADDRESS') ? (string) EMAIL_ADDRESS : '', $mail['from_email_address'], 'from the site\'s address');
+	pg_assert_same(defined('ORGANIZATION_NAME') ? (string) ORGANIZATION_NAME : '', $mail['from_name'], 'under the store\'s name');
+	pg_assert_contains('How was it?', $mail['subject'], 'the question in the subject');
+	pg_assert_contains('How was it?', $mail['body'], 'the question in the body');
+}
+
+// One hour, one day and every month read in the singular: the starting
+// points of an event, a course and a form wait one day, and the list showed
+// "1 days after an event".
+function test_feedback_surveys_sent_after_words_singular()
+{
+	pg_assert_same('1 day after an event', pg_feedback_sent_after_words(pg_feedback_survey_start('ticket')), 'one day');
+	pg_assert_same('1 day after a course', pg_feedback_sent_after_words(pg_feedback_survey_start('course')), 'one day after a course');
+	$booking = pg_feedback_survey_start('booking');
+	$booking['delay_minutes'] = 60;
+	pg_assert_same('1 hour after a booking', pg_feedback_sent_after_words($booking), 'one hour');
+	$periodic = pg_feedback_survey_start('periodic');
+	$periodic['filter']['every'] = 1;
+	pg_assert_same('Every month', pg_feedback_sent_after_words($periodic), 'every month');
+}
+
+// A visitor's choice is stored as the first language's choice at the same
+// place, so another language's list must hold as many choices: with fewer a
+// visitor of it could not pick the rest, with more the stored answer was a
+// word of their language the results never group with the others.
+function test_feedback_surveys_input_refuses_uneven_choices()
+{
+	$known = feedback_surveys_test_known();
+	$extra = array('type' => 'choice', 'label' => array('tr' => 'Şube', 'en' => 'Branch'), 'choices' => array('tr' => 'Kadıköy, Beşiktaş, Üsküdar', 'en' => 'East, West'));
+	$errors = pg_feedback_survey_input(array('name' => 'X', 'extra' => array($extra)), $known, 'booking')['errors'];
+	pg_assert_same(1, count($errors), 'two English choices for three Turkish ones are refused');
+
+	$extra['choices']['en'] = '';
+	pg_assert_same(array(), pg_feedback_survey_input(array('name' => 'X', 'extra' => array($extra)), $known, 'booking')['errors'], 'a language without choices shows the first language\'s');
 }

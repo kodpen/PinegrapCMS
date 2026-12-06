@@ -24,7 +24,7 @@ description: Plan (owner 2026-12-04): a document written in a channel is a note;
 
 - DN2 (M, `free`) Insert's "Document": board B1. After DN1, landed as #13253.
   - The item in the Insert menu; the note window's foot with the split button; "Send as Word" through a new action that builds the file with DN1 and posts it as a file message with the channel's upload checks.
-  - The paperclip's "Write a note" stays until OT4 of plan `workspace-one-table` takes it away.
+  - The paperclip's "Write a note" went with OT4 of plan `workspace-one-table`.
   - Screen check: both choices, a refusal, a phone.
 
 - DN3 (S, `free` after DN2) "Send as Word" and "Download as Word" in the note card's menu: board B2, lines 1 and 4. After DN2.
@@ -37,4 +37,4 @@ description: Plan (owner 2026-12-04): a document written in a channel is a note;
 - A Word file opened as a note, a canvas as a .pptx, the family's one "New" menu: after the launch, as decided on 2026-11-28.
 - A PDF export; a Word choice in "Export all"; a template or a letterhead for the file.
 
-Related: docs/memory/workspace/channel-document-drawing.md, docs/memory/workflow/decisions-made-workspace-56.md, docs/memory/plans/workspace-one-table.md
+Related: docs/memory/workspace/channel-document-drawing.md, docs/memory/workflow/decisions-made-workspace-56.md, docs/memory/workspace/channel-table-card.md

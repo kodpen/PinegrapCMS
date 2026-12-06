@@ -101,14 +101,15 @@ function pg_search_synonyms_format($groups)
  * word of the group, at most $max in all, each once. A whole-query match
  * comes before single words. Pure.
  *
- * @param mixed $query
- * @param array $groups pg_search_synonyms_parse()
- * @param int   $max
+ * @param mixed  $query
+ * @param array  $groups   pg_search_synonyms_parse()
+ * @param int    $max
+ * @param string $language the page's language (pg_site_search_term())
  * @return array list of queries; empty for an empty query
  */
-function pg_search_expand($query, $groups, $max = PG_SEARCH_EXPAND_MAX)
+function pg_search_expand($query, $groups, $max = PG_SEARCH_EXPAND_MAX, $language = '')
 {
-    $query = pg_site_search_term($query);
+    $query = pg_site_search_term($query, $language);
 
     if ($query === '') {
         return array();
@@ -266,13 +267,14 @@ function pg_search_promoted_format($entries)
  * The promoted results of a query: the entries one of whose terms is the
  * query, in the order of the settings, each address once. Pure.
  *
- * @param mixed $query
- * @param array $entries pg_search_promoted_parse()
+ * @param mixed  $query
+ * @param array  $entries  pg_search_promoted_parse()
+ * @param string $language the page's language (pg_site_search_term())
  * @return array
  */
-function pg_search_promoted_for($query, $entries)
+function pg_search_promoted_for($query, $entries, $language = '')
 {
-    $query = pg_site_search_term($query);
+    $query = pg_site_search_term($query, $language);
     $out = array();
     $seen = array();
 
@@ -434,7 +436,10 @@ function pg_search_tuning_apply($query, array $found, $collect, $groups, $promot
         }
     }
 
-    foreach (array_slice(pg_search_expand($query, $groups), 1) as $alt) {
+    // The typed query is lowered by the language of the page searched on.
+    $language = pg_site_search_language();
+
+    foreach (array_slice(pg_search_expand($query, $groups, PG_SEARCH_EXPAND_MAX, $language), 1) as $alt) {
         $more = $collect($alt);
 
         foreach (array('featured', 'catalog', 'pages') as $list) {
@@ -453,7 +458,7 @@ function pg_search_tuning_apply($query, array $found, $collect, $groups, $promot
 
     $pinned = array();
 
-    foreach (pg_search_promoted_for($query, $promoted) as $entry) {
+    foreach (pg_search_promoted_for($query, $promoted, $language) as $entry) {
         $r = $row($entry);
 
         if (is_array($r)) {

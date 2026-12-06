@@ -9,7 +9,8 @@
  * package, testimonials about a sample wedding, the timeline counting
  * down, the forms' pick lists without an answer twice), a price is written
  * as the shop writes it, every page link of the shared parts names a page
- * of the finished template and none names a shop page, the footer opens
+ * of the finished template and none names a shop page (but the footer's
+ * link to the shop page with the shop on), the footer opens
  * the Real Weddings list filtered, a wedding card reads its form's fields,
  * the service, package and space cards open the enquiry with their choice
  * made, the classes are the template's own, the sample carries no fixed
@@ -240,14 +241,20 @@ function test_wedding_page_links_name_template_pages()
 }
 
 // The shared parts stand on a site without the shop: none links a page
-// that only the shop makes, and the menu marks the current page itself.
+// that only the shop makes, but for the footer's link to the shop page
+// while the shop is on; the menu marks the current page itself.
 function test_wedding_shared_parts_stand_without_the_shop()
 {
+	$d = _test_wd_load();
+	$shop_on = defined('ECOMMERCE') && ECOMMERCE;
+	$footer = json_encode($d['footer']);
+	pg_assert_same($shop_on, strpos($footer, '{{page:shop}}') !== false, 'the footer links the shop only with the shop on');
 	$json = json_encode(_test_wd_trees());
+	$json = str_replace('{{page:shop}}', '', $json, $count);
+	pg_assert_same($shop_on ? 1 : 0, $count, 'and nothing else links it');
 	foreach (_test_wd_shop_keys() as $key) {
 		pg_assert_false(strpos($json, '{{page:' . $key . '}}') !== false, "shared parts do not link to $key");
 	}
-	$d = _test_wd_load();
 	pg_assert_contains('{{page:enquiry}}', json_encode($d['header']), 'the header opens the enquiry');
 	pg_assert_contains('{{page:book_visit}}', json_encode($d['shared'][2]), 'the date band books a visit');
 	$nodes = array();

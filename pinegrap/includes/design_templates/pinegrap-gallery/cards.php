@@ -104,10 +104,14 @@ $header = function () use ($el, $link, $icon, $span, $attr, $brand) {
     ));
 };
 
-// The footer: the gallery in a sentence and its profiles, what is on, the
-// collectors' pages, the gallery's pages and how to reach it with the
-// opening hours; at the bottom the year and the site's name.
+// The footer: the gallery in a sentence and its profiles, what is on and
+// the exhibitions calendar, the collectors' pages, the gallery's pages and
+// how to reach it with the opening hours; at the bottom the year and the
+// site's name. Every link names a page that stands without the shop, but
+// Favourites, written only while the shop is on: a visitor who is not
+// signed in has no other way to their saved pieces.
 $footer = function () use ($el, $para, $link, $icon, $span, $heading, $gallery, $opening_hours, $attr, $brand, $tel, $query, $exhibition_statuses) {
+    $shop_on = defined('ECOMMERCE') && ECOMMERCE;
     $plain = 'link-body-emphasis text-decoration-none';
     $list = function ($links) use ($el) {
         $items = array();
@@ -147,21 +151,23 @@ $footer = function () use ($el, $para, $link, $icon, $span, $heading, $gallery, 
                 $el('div', 'col-6 col-md-3 col-lg-2', lang('Exhibition Links'), array(
                     $heading('h2', lang('Exhibitions'), 'h6 text-uppercase small fw-bold mb-3'),
                     $list(array_merge($status_links, array(
+                        $link(lang('Calendar'), '{{page:calendar}}', $plain),
                         $link(lang('Artists'), '{{page:artists}}', $plain),
                         $link(lang('Works'), '{{page:works}}', $plain),
                     ))),
                 )),
                 $el('div', 'col-6 col-md-3 col-lg-2', lang('Collector Links'), array(
                     $heading('h2', lang('For Collectors'), 'h6 text-uppercase small fw-bold mb-3'),
-                    $list(array(
+                    $list(array_merge(array(
                         $link(lang('Ask About a Work'), '{{page:enquire}}', $plain),
                         $link(lang('My Enquiries'), '{{page:my_enquiries}}', $plain),
                         $link(lang('Book a Private Viewing'), '{{page:viewing}}', $plain),
                         $link(lang('My Private Viewings'), '{{page:my_viewings}}', $plain),
+                    ), $shop_on ? array($link(lang('Favourites'), '{{page:favourites}}', $plain)) : array(), array(
                         $link(lang('Art Advisory'), '{{page:advisory}}', $plain),
                         $link(lang('FAQ'), '{{page:faq}}', $plain),
                         $link(lang('Privacy Policy'), '{{page:privacy}}', $plain),
-                    )),
+                    ))),
                 )),
                 $el('div', 'col-6 col-md-3 col-lg-2', lang('Footer Links'), array(
                     $heading('h2', lang('The Gallery'), 'h6 text-uppercase small fw-bold mb-3'),

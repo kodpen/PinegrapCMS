@@ -5,8 +5,8 @@
  * Design template "Veterinary", its shop: the catalog (the Health Plans
  * group, a product for each plan of $plans that pays its year at once; the
  * Pet Care group, a product for each item of $care_products), the shop
- * page, the product, cart, checkout and order pages and the order receipt
- * e-mail. Included after parts.php and mail.php in the same scope; returns
+ * page, the product page with its reviews (stars), the cart, checkout and
+ * order pages and the order receipt e-mail. Included after parts.php and mail.php in the same scope; returns
  * array('pages' => ..., 'widgets' => ..., 'catalog' => ...).
  *
  * Every page and widget here needs the shop: the shared parts and the
@@ -150,12 +150,12 @@ $shop_pages[] = array(
                         $el('div', 'p-4 rounded-4 bg-body border mb-4', lang('Box'), array(
                             $heading('h3', lang('Rather pay each month?'), 'pvt-display h5 mb-2'),
                             $para(lang('Send a sign-up request and the reception sets up the monthly payment with you at the first check.'), 'text-body-secondary mb-3'),
-                            $link(lang('Join a Health Plan'), '{{page:plan_join}}', 'btn btn-outline-primary rounded-pill px-4'),
+                            $link(lang('Join a Health Plan'), '{{page:plan_join}}', 'btn btn-outline-primary px-4'),
                         )),
                         $el('div', 'p-4 rounded-4 bg-body border', lang('Box'), array(
                             $heading('h3', lang('Not sure what your pet needs?'), 'pvt-display h5 mb-2'),
                             $para(lang('Ask at your next visit: the vet checks the plan and the products fit your pet.'), 'text-body-secondary mb-3'),
-                            $link(lang('Request an Appointment'), '{{page:appointment}}', 'btn btn-primary rounded-pill px-4'),
+                            $link(lang('Request an Appointment'), '{{page:appointment}}', 'btn btn-primary px-4'),
                         )),
                     ), '', '6'),
                 ), '4', '', 'g-lg-5'),
@@ -186,8 +186,27 @@ $shop_page = function ($key, $name, $title, $widget_key) use ($page, $widget) {
         'tree'     => $page(array($widget($widget_key)), false),
     );
 };
-$shop_pages[] = array_merge($shop_page('product', lang('product-detail'), lang('Product'), 'product_detail'),
-    array('search' => true, 'sitemap' => true, 'noindex' => false, 'meta_description' => lang('Product details, options and price.')));
+// A product: its page, then its reviews, which fade in as they come into
+// view. Only an owner who bought the product writes a review
+// (includes/fn/reviews.php), with stars; the practice is told of each one.
+$shop_pages[] = array_merge($shop_page('product', lang('product-detail'), lang('Product'), 'product_detail'), array(
+    'search'           => true,
+    'sitemap'          => true,
+    'noindex'          => false,
+    'meta_description' => lang('Product details, options, price and reviews.'),
+    'tree'             => $page(array(
+        $widget('product_detail'),
+        $el('section', 'py-5 border-top', lang('Reviews'), array(
+            $container(array(
+                $row(array(
+                    $col(array($widget('product_reviews')), '', '8'),
+                ), '', 'center'),
+            )),
+        ), array('id' => 'vt-reviews', '_fx' => array('effect' => 'fade', 'trigger' => 'view'))),
+    ), false),
+    'comments'         => array('label' => lang('Review'), 'allow_new' => true, 'rating' => true, 'auto_publish' => true, 'show_date' => true,
+                                'login' => true, 'notify_email' => '{{site_email}}'),
+));
 $shop_pages[] = $shop_page('cart', lang('cart'), lang('Shopping Cart'), 'cart');
 $shop_pages[] = $shop_page('checkout', lang('checkout'), lang('Checkout'), 'checkout');
 $shop_pages[] = $shop_page('order', lang('order-summary'), lang('Order Summary'), 'order_view');
@@ -311,6 +330,38 @@ $shop_widgets = array(
             'not_found_message'       => lang('Product not found.'),
         ),
         'tree'     => 'starter',
+    ),
+    // A product's reviews (the Comments widget reads the product in the
+    // address): newest first, with stars; the practice's answer sits under
+    // the review it answers. Every word says review, like the page's
+    // comments label.
+    'product_reviews' => array(
+        'page'     => 'product',
+        'requires' => 'ecommerce',
+        'slug'     => lang('reviews'),
+        'config'   => array(
+            'regionType' => 'comments',
+            'order'      => 'newest',
+            'featured'   => 'none',
+            'layout'     => 'threaded',
+            'max_depth'  => 1,
+            'per_page'   => 10,
+        ),
+        'tree'     => $comment_thread(array(
+            'title'     => lang('Customer reviews'),
+            'empty'     => lang('No reviews yet. Bought this for your pet? Tell other owners what you think.'),
+            'heading'   => lang('Review this product'),
+            'label'     => lang('Your review'),
+            'sign_in'   => lang('Sign in to write a review.'),
+            'submit'    => lang('Submit review'),
+            'watch_box' => lang('Notify me when a new review is added.'),
+            'follow'    => lang('Notify me of new reviews'),
+            'unfollow'  => lang('Stop notifying me'),
+            'close'     => lang('Stop new reviews'),
+            'reopen'    => lang('Allow new reviews'),
+            'reply'     => true,
+            'watch'     => true,
+        )),
     ),
     'cart' => array(
         'page'     => 'cart',

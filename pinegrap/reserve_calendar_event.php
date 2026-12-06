@@ -129,8 +129,9 @@ if ($calendar_event['product_id'] == '') {
     output_error(lang('You do not have access to reserve this calendar event because the product for it no longer exists.') . ' <a href="javascript:history.go(-1);">' . lang('Go back') . '</a>.');
 }
 
-// A recurring event with separate spots per occurrence takes only an
-// occurrence it has that was not removed from the calendar.
+// A recurring event takes only an occurrence it has that was not removed
+// from the calendar: the posted number dates the "event has ended" check
+// below, with shared spots as with separate ones.
 $calendar_event_exceptions = array();
 $result = db_q("SELECT recurrence_number FROM calendar_event_exceptions WHERE calendar_event_id = ?", array((string) $calendar_event_id)) or output_error('Query failed.');
 

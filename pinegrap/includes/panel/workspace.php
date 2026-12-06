@@ -7,7 +7,8 @@
  *   pg_panel_ws  ws_* - every workspace action
  *                (includes/workspace/actions.php; a channel's agents in
  *                includes/workspace/channel_agents_panel.php, a person's
- *                card in includes/workspace/person_card.php)
+ *                card in includes/workspace/person_card.php, a channel's
+ *                task fields in includes/workspace/task_fields.php)
  *
  * Called by pg_panel_dispatch() (includes/panel/actions.php); see that file
  * for the contract.
@@ -43,6 +44,12 @@ function pg_panel_ws($request, $action)
     // A person's card on their name or picture (person_card.php).
     if (in_array($action, ws_person_card_actions(), true)) {
         respond(ws_person_card_action($action, $request));
+    }
+
+    // A channel's own task fields: the window, a drawer row's value
+    // (task_fields.php).
+    if (in_array($action, ws_task_field_panel_actions(), true)) {
+        respond(ws_task_field_panel_action($action, $request));
     }
 
     respond(ws_handle_action($action, $request));

@@ -241,7 +241,10 @@ $slow_total = (int) $summary['slow_total'];
 // for backend, script_name is (every backend script has a single URL anyway).
 // Using a single grouping expression keeps this in one query — COALESCE/IF picks
 // the right label per row.
-$slowest_order = $slow_sort_columns[$slow_sort] . ' ' . strtoupper($slow_dir);
+// Ties (Area has two values, many pages share a hit count) are ordered by
+// the table's default key, then page and area, so LIMIT always keeps the
+// same rows.
+$slowest_order = $slow_sort_columns[$slow_sort] . ' ' . strtoupper($slow_dir) . ', avg_ms DESC, label ASC, area ASC';
 $slowest_query =
     "SELECT
         label,
@@ -267,7 +270,7 @@ $slowest_result = mysqli_query(db::$con, $slowest_query);
 
 // ---- Top memory-hungry pages -----------------------------------------------
 
-$memory_order = $mem_sort_columns[$mem_sort] . ' ' . strtoupper($mem_dir);
+$memory_order = $mem_sort_columns[$mem_sort] . ' ' . strtoupper($mem_dir) . ', max_kb DESC, label ASC, area ASC';
 $memory_query =
     "SELECT
         label,
@@ -296,7 +299,7 @@ $recent_slow_query =
             ip_address, user_agent, user_id, log_timestamp" . ($has_query_log ? ", query_count" : "") . "
     FROM perf_log
     $where
-    ORDER BY duration_ms DESC
+    ORDER BY duration_ms DESC, id DESC
     LIMIT 50";
 
 $recent_slow_result = mysqli_query(db::$con, $recent_slow_query);
@@ -379,13 +382,13 @@ if ($slowest_result && mysqli_num_rows($slowest_result) > 0) {
         $slowest_rows .= '
             <tr>
                 <td>' . pmon_area_badge($r['area']) . '</td>
-                <td><code>' . h($r['label']) . '</code></td>
+                <td><code>' . h(pg_perf_label_display($r['label'])) . '</code></td>
                 <td class="text-end">' . pg_format_number((int) $r['hits'], 0) . '</td>
-                <td class="text-end ' . pmon_duration_class((int) $r['avg_ms']) . '">' . pg_format_number((int) $r['avg_ms'], 0) . ' ms</td>
+                <td class="text-end ' . pmon_duration_class(round((float) $r['avg_ms'])) . '">' . pg_format_number(round((float) $r['avg_ms']), 0) . ' ms</td>
                 <td class="text-end ' . pmon_duration_class((int) $r['max_ms']) . '">' . pg_format_number((int) $r['max_ms'], 0) . ' ms</td>
                 <td class="text-end">' . pmon_format_kb($r['avg_kb']) . '</td>
                 <td class="text-end">' . pmon_format_kb($r['max_kb']) . '</td>
-                <td class="text-end">' . pg_format_number((int) $r['avg_cpu'], 0) . ' ms</td>'
+                <td class="text-end">' . pg_format_number(round((float) $r['avg_cpu']), 0) . ' ms</td>'
                 . ($has_query_stats
                     ? '<td class="text-end">' . pg_format_number((float) $r['avg_queries'], 0) . '</td>
                 <td class="text-end">' . pg_format_number((int) $r['max_queries'], 0) . '</td>'
@@ -404,11 +407,11 @@ if ($memory_result && mysqli_num_rows($memory_result) > 0) {
         $memory_rows .= '
             <tr>
                 <td>' . pmon_area_badge($r['area']) . '</td>
-                <td><code>' . h($r['label']) . '</code></td>
+                <td><code>' . h(pg_perf_label_display($r['label'])) . '</code></td>
                 <td class="text-end">' . pg_format_number((int) $r['hits'], 0) . '</td>
                 <td class="text-end fw-bold">' . pmon_format_kb($r['max_kb']) . '</td>
                 <td class="text-end">' . pmon_format_kb($r['avg_kb']) . '</td>
-                <td class="text-end ' . pmon_duration_class((int) $r['avg_ms']) . '">' . pg_format_number((int) $r['avg_ms'], 0) . ' ms</td>
+                <td class="text-end ' . pmon_duration_class(round((float) $r['avg_ms'])) . '">' . pg_format_number(round((float) $r['avg_ms']), 0) . ' ms</td>
             </tr>';
     }
 } else {
@@ -511,6 +514,10 @@ echo '
 <main id="content" class="container-fluid">
     ' . pg_screen_toolbar(array(
         'search'   => '<form action="view_performance_log.php" method="get" class="pg-toolbar-filter disable_shortcut d-inline-flex flex-wrap row-gap-2 gap-2 align-items-center" role="search">
+            <input type="hidden" name="slow_sort" value="' . h($slow_sort) . '">
+            <input type="hidden" name="slow_dir" value="' . h($slow_dir) . '">
+            <input type="hidden" name="mem_sort" value="' . h($mem_sort) . '">
+            <input type="hidden" name="mem_dir" value="' . h($mem_dir) . '">
             <div class="input-group input-group-sm w-auto flex-nowrap">
                 <label for="perf_log_search" class="input-group-text" title="' . h(lang('Search')) . '"><i class="bi bi-search" aria-hidden="true"></i><span class="visually-hidden">' . lang('Search') . '</span></label>
                 <input type="search" id="perf_log_search" name="search" value="' . h($search) . '" class="form-control form-control-sm w-auto" maxlength="200" placeholder="' . h(lang('Search by page...')) . '">
@@ -576,7 +583,7 @@ echo '
                     <div class="card h-100">
                         <div class="card-body py-5">
                             <div class="small fg-secondary">' . lang('Average Duration') . '</div>
-                            <div class="h4 mb-0 pg-fg-emphasis">' . pg_format_number((int) $summary['avg_duration'], 0) . ' <small>ms</small></div>
+                            <div class="h4 mb-0 pg-fg-emphasis">' . pg_format_number(round((float) $summary['avg_duration']), 0) . ' <small>ms</small></div>
                             <div class="small fg-secondary">' . lang(array(
                                 'string' => '{var:1} slow request{suffix:1}',
                                 'vars'   => pg_format_number($slow_total, 0),
@@ -598,7 +605,7 @@ echo '
                     <div class="card h-100">
                         <div class="card-body py-5">
                             <div class="small fg-secondary">' . lang('Average CPU Time') . '</div>
-                            <div class="h4 mb-0 pg-fg-emphasis">' . pg_format_number((int) $summary['avg_cpu'], 0) . ' <small>ms</small></div>
+                            <div class="h4 mb-0 pg-fg-emphasis">' . pg_format_number(round((float) $summary['avg_cpu']), 0) . ' <small>ms</small></div>
                             <div class="small fg-secondary">' . lang('User + system') . '</div>
                         </div>
                     </div>
@@ -655,3 +662,7 @@ echo '
         </div>
     </div>
 </main>' . output_footer();
+
+// The notices were printed above; without this the clear notice would come
+// back on every later visit.
+$liveform->remove_form();

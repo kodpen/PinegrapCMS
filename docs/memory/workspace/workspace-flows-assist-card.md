@@ -1,6 +1,6 @@
 ---
 name: workspace-flows-assist-card
-description: Work card of the flow box "Complete with an assistant": the one message a job keeps in its report channel, states, rows, Approve all, Dismiss all, Stop, View change
+description: Work card of the flow box "Complete with an assistant": the one message a job keeps in its report channel, states, rows, Approve all, Dismiss all, Stop, See the difference
 ---
 
 ## Where is it?
@@ -19,11 +19,11 @@ description: Work card of the flow box "Complete with an assistant": the one mes
 
 ## Who sees what?
 - A pending proposal has its buttons in every state but Working, so one left by a stopped job (its run cancelled) is still decided on the card.
-- Buttons follow `ws_changes_map()`: Approve where `can_apply`, Dismiss where `can_dismiss`, View change always; a reader who may decide nothing reads a pill "Proposal". A kind the reader may not read shows "A record", no values.
+- Buttons follow `ws_changes_map()`, rewritten for the box's deciders (`ws_assist_decide_entries()`, `workspace-flows-assist-deciders.md`): Approve where `can_apply`, Dismiss where `can_dismiss`, See the difference always; a reader who may decide nothing reads a pill "Proposal". A kind the reader may not read shows "A record", no values.
 - Stop for who may edit the flow or cancel its run (`ws_flow_run_access()`); also for one-record jobs.
 
 ## What do the buttons call?
-- Approve / Dismiss: today's `ws_ai_change_apply` / `ws_ai_change_dismiss`. View change: today's change card in a drawer (`changesNode()`), redrawn with the card.
+- Approve / Dismiss: today's `ws_ai_change_apply` / `ws_ai_change_dismiss`. Undo and Undo this run: `workspace-flows-assist-applies.md`. See the difference: `workspace-flows-assist-diff.md`.
 - Approve all / Dismiss all: one request `ws_assist_decide_all` (job_id, decision); decides only what the reader may, answers done/left/failed and a sentence naming what is left for others. Approve all asks first.
 - Stop: `ws_assist_stop` → `ws_assist_card_stop()` → `ws_assist_job_stop($job, 'person', $by)` then `ws_assist_job_advance()`; done work stays.
 

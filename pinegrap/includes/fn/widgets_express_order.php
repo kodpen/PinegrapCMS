@@ -3927,13 +3927,8 @@ function _eo_prefill_shipping_fields($lf, $recipient, $ghost)
         if (!empty($recipient['arrival_date_id'])) {
             $lf->assign_field_value($prefix . 'arrival_date', (string)$recipient['arrival_date_id']);
         } elseif (defined('ECOMMERCE_END_OF_DAY_TIME')) {
-            $today = date('Y-m-d');
-            $eod   = ECOMMERCE_END_OF_DAY_TIME;
             $aid = (string)db_value(
-                "SELECT id FROM arrival_dates
-                 WHERE status = 'enabled'
-                   AND (start_date IS NULL OR start_date <= '$today')
-                   AND (end_date IS NULL OR CONCAT(end_date, ' " . e($eod) . "') > NOW())
+                "SELECT id FROM arrival_dates WHERE " . pg_arrival_dates_offered_sql(ECOMMERCE_END_OF_DAY_TIME) . "
                    AND default_selected = 1
                  ORDER BY sort_order, arrival_date LIMIT 1"
             );
@@ -4152,19 +4147,15 @@ function _eo_render_shipping_section($recipients, $lf, $form_id, $widget_id, $in
     // logic mirrors the legacy template's filter at shipping_address_and_arrival.php:135).
     $arrival_dates = array();
     if (defined('ECOMMERCE_END_OF_DAY_TIME')) {
-        // Legacy convention: only show dates whose start_date is on/before
-        // today AND end_date is on/after today (or NULL = open-ended).
-        $today_sql = date('Y-m-d');
+        // The window the purchase (express_order.php) accepts: enabled,
+        // started, and not past ECOMMERCE_END_OF_DAY_TIME of the last day.
         // `default_selected` is REQUIRED — the recipient-block render reads
         // it to honor the admin's chosen default radio (otherwise the form
         // shows whatever happens to be first in sort order, which the
         // operator may not have meant).
         $arrival_dates = db_items(
             "SELECT id, name, arrival_date, custom, custom_maximum_arrival_date, default_selected
-             FROM arrival_dates
-             WHERE status = 'enabled'
-               AND (start_date IS NULL OR start_date <= '$today_sql')
-               AND (end_date IS NULL OR end_date >= '$today_sql')
+             FROM arrival_dates WHERE " . pg_arrival_dates_offered_sql(ECOMMERCE_END_OF_DAY_TIME) . "
              ORDER BY sort_order ASC, id ASC"
         );
         if (!is_array($arrival_dates)) $arrival_dates = array();
@@ -4521,6 +4512,9 @@ function _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients
     $_eo_surcharge_units = (defined('ECOMMERCE_SURCHARGE_PERCENTAGE') && (float)ECOMMERCE_SURCHARGE_PERCENTAGE > 0)
         ? (int)pg_decimal_units(ECOMMERCE_SURCHARGE_PERCENTAGE, 3)
         : 0;
+    // The cart currency's smallest unit in hundredths: the surcharge is taken
+    // in whole units of a currency without decimals, as submit_order() takes it.
+    $_eo_money_step = function_exists('pg_market_cart_step') ? max(1, (int) pg_market_cart_step()) : 1;
 
     // Inline script. Idempotent — multiple express_order widgets on the
     // same page register only one global init via window.__pgEoInit.
@@ -4535,6 +4529,7 @@ function _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients
     var SHIP_CHARGED = {$_eo_ship_charged};
     var TOTAL_SHOWN  = {$_eo_total_shown};
     var SURCHARGE_UNITS = {$_eo_surcharge_units};
+    var MONEY_STEP = {$_eo_money_step};
     var form = document.getElementById(FORM_ID);
     if (!form) return;
     // The posted total without the card surcharge, as drawn: read before
@@ -5060,7 +5055,7 @@ function _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients
             base = Math.max(0, POSTED_TOTAL + shipCents - SHIP_CHARGED);
             cents = base;
             if (SURCHARGE_UNITS > 0 && TOTAL_SHOWN > POSTED_TOTAL) {
-                cents += Math.round(base * SURCHARGE_UNITS / 100000);
+                cents += Math.round(base * SURCHARGE_UNITS / 100000 / MONEY_STEP) * MONEY_STEP;
             }
         }
         totalSpan.textContent = formatCost(cents / 100 * moneyRate());

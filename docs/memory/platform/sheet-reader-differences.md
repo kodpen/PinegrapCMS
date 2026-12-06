@@ -12,6 +12,7 @@ module: sheet_read
 - The shared string table (#10537): `pg_shared_strings()` reads the SST and its CONTINUE records, and the library passes over the record. The library refused the whole file when a split fell in a string's formatting runs (a few thousand styled cells) and kept only the last character of a string that went on two bytes a character after a split.
 - Memory (#10537): `addcell()` keeps each cell as its type letter and value in one string, the workbook's bytes are let go after the read and rows are made as given. The library's cell, text and details took 3 to 5 times PHPExcel's memory (60,000 cells: over 100 MB against 24.5 MB).
 
+- COLINFO, HYPER and MERGEDCELLS are passed over: the library walked every column, cell or range they name (#13688). RSTRING (Excel 95 rich text) reads as LABEL.
 ## Which .xlsx parts are found through the relationships?
 - The shared strings (sheet reader and product import) and the product import's styles: `pg_sheet_xlsx_part()` (#10537), as PHPExcel found them; before, a writer naming them otherwise lost every text cell. The sheet reader's date and zero styles too (#10765, `office-xlsx-cell-values.md`); the workbook part through `_rels/.rels` (#10764, `xlsx-workbook-part.md`).
 

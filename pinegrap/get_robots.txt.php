@@ -24,20 +24,17 @@ $result = mysqli_query(db::$con, $query) or output_error('Query failed.');
 $row = mysqli_fetch_assoc($result);
 $additional_robots_content = $row['additional_robots_content'];
 
-// Pages the operator has taken out of the search engines, under every
-// language directory as well.
-$disallow_rules = pg_build_robots_disallow_rules();
-
-if (function_exists('pg_tr_robots_rules')) {
-    $disallow_rules = pg_tr_robots_rules($disallow_rules);
-}
+// A page closed to search engines is not named here: its noindex tag and
+// header keep it out of the results, which only works while crawlers may
+// fetch it, and this file is public, so a line for it would publish an
+// address meant to be reached only through its link.
 
 // The AI section (Site Settings, SEO, AI Crawlers; includes/fn/ai_crawlers.php)
 // and the file around it. With the section off, or before its 2026.11.0 step,
 // the file is exactly what it was without it.
 $content = pg_robots_txt_content(
     $additional_robots_content,
-    $disallow_rules,
+    array(),
     URL_SCHEME . HOSTNAME_SETTING . PATH . 'sitemap.xml',
     pg_ai_crawler_settings());
 

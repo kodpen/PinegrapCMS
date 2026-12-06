@@ -23,6 +23,9 @@ description: Real Estate Agency template (pinegrap-realestate): listings as a co
 ## What did 1.1.0 add?
 - A viewing booked at a free time and the offices on a map on the contact page: [[design-template-realestate-booking-map]].
 
+## What did 1.1.1 change?
+- The theme pass of `realestate-1` (#14087): [[design-template-realestate-theme]]; the palette family `realestate-` ([[designer-blocks-realestate]]), placed on the pages in `realestate-2`.
+
 ## What is the pre- look?
 - `pre-brand`, `pre-eyebrow`, `pre-hero`, `pre-lift`, `pre-price` (tabular figures); two fonts (Fraunces headings, Inter body). `pre-` because Bootstrap owns `pe-`; field ids use `re-`.
 

@@ -4,7 +4,8 @@
  *
  * The installer's Design step (includes/install/design.php): the purpose
  * chips and their counts, the search box, "later" and the classic sample
- * site's link; the answers it keeps for the first day
+ * site's link; the chosen template's theme (four ready themes and "All
+ * themes"); the answers it keeps for the first day
  * (includes/fn/install_first_day.php) and the last steps that write them
  * (includes/fn/install_owed.php).
  *
@@ -29,8 +30,8 @@ function installer_design_step_test_args($changes = array())
 		'purposes' => pg_install_ui_design_purposes(array('pinegrap-store' => 'shop', 'pinegrap-boutique' => 'shop', 'pinegrap-law' => 'company', 'plain' => ''), pg_launch_journey_purpose_cards()),
 		'purpose' => '',
 		'hidden' => '<input type="hidden" id="site_purpose" name="site_purpose" value="">',
-		'looks' => '',
-		'palettes' => '',
+		'theme_fields' => '<input type="hidden" name="design_template_look" id="design_template_look" value="elegant">',
+		'theme_data' => '{"catalog":{}}',
 		'tiles' => '<div class="pg-design-tile"></div>',
 		'count' => 4,
 		'selected' => 'pinegrap-store',
@@ -63,6 +64,46 @@ function test_installer_design_step_markup()
 	pg_assert_contains('aria-pressed="false" aria-describedby="pg_design_classic_note"', $html, 'not chosen');
 	pg_assert_false(strpos($html, lang('Standard installation')) !== false, 'no "Standard installation" row');
 	pg_assert_contains('pg-install-foot', $html, 'the frame\'s foot');
+}
+
+function test_installer_design_step_theme()
+{
+	$html = pg_install_ui_design_step(installer_design_step_test_args());
+
+	pg_assert_contains('<span class="pg-field-label" id="pg_design_theme_label">' . h(lang('Theme')) . '</span>', $html, 'the head line "Theme"');
+	pg_assert_contains('id="pg_design_theme_name"', $html, 'beside it the worn pair\'s name');
+	pg_assert_contains('<div class="pg-design-theme-cards" id="pg_design_theme_cards"></div>', $html, 'the box the four cards are drawn in');
+	pg_assert_contains('id="pg_design_theme_all" aria-haspopup="dialog"><i class="bi bi-grid" aria-hidden="true"></i>' . h(lang('All themes')) . '</button>', $html, '"All themes" opens a dialog');
+	pg_assert_contains('name="design_template_look" id="design_template_look"', $html, 'the look travels with the form');
+	pg_assert_contains('<script type="application/json" id="pg_design_theme_data">{"catalog":{}}</script>', $html, 'the picker\'s data');
+	pg_assert_contains(h(lang('You can change both later in the editor, under Settings, Design, Theme.')), $html, 'the sentence stays under the cards');
+	pg_assert_false(strpos($html, 'pg-design-swatch') !== false, 'no palette dots');
+	pg_assert_false(strpos($html, 'role="radiogroup" aria-label="' . h(lang('Look')) . '"') !== false, 'no look chips');
+}
+
+function test_installer_design_theme_pairs()
+{
+	$ready = array(
+		array('look' => 'modern-soft', 'palette' => 'classic'),
+		array('look' => 'organic', 'palette' => 'pine'),
+		array('look' => 'display', 'palette' => 'onyx'),
+		array('look' => 'luxe', 'palette' => 'plum'),
+	);
+	$template = array(
+		array('look' => 'elegant', 'palette' => 'terracotta'),
+		array('look' => 'elegant', 'palette' => 'ink-sand'),
+	);
+
+	pg_assert_same(array(
+		array('look' => 'elegant', 'palette' => 'terracotta'),
+		array('look' => 'elegant', 'palette' => 'ink-sand'),
+		array('look' => 'modern-soft', 'palette' => 'classic'),
+		array('look' => 'organic', 'palette' => 'pine'),
+	), pg_install_ui_design_pairs('elegant', 'terracotta', $template, $ready), 'its own pair first, no pair twice, the ready pairs fill four');
+
+	pg_assert_same(array('look' => 'modern-soft', 'palette' => ''), pg_install_ui_design_pairs('modern-soft', '', $template, $ready)[0], 'a template naming no palette wears Bootstrap\'s first');
+	pg_assert_same(4, count(pg_install_ui_design_pairs('elegant', 'terracotta', array(), $ready)), 'a template naming no pairs gets the ready ones');
+	pg_assert_same(2, count(pg_install_ui_design_pairs('elegant', 'terracotta', array(array('bad')), $ready, 2)), 'a broken pair is left out; the limit holds');
 }
 
 function test_installer_design_step_marks_the_choice()

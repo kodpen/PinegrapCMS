@@ -15,6 +15,7 @@ module: design_leftovers
 
 ## Which parts stay?
 - A component placed on a page that is not the design's (the bin included) or inside a component that stays; one placed by another design from the same template.
+- A component a pop-up shows (Auto Dialogs, `auto_dialogs.component_id`), and what it places: without the row the site leaves the pop-up out.
 - A folder holding a file, a page of another design or a folder the template did not make; its parent stays with it.
 - The pure rules: `pg_design_leftover_components()`, `pg_design_leftover_folders()` (`tests/design_leftovers_test.php`).
 

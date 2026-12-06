@@ -357,11 +357,13 @@ function mp_n11_push_stock_price($account, $rows) {
 
 	if (!$skus) {
 
-		// Only n11 warehouse stock was left to send, which is n11's: nothing
-		// to say, and nothing wrong either (the rows are closed as done).
-		if ($built['warehouse'] > 0) {
+		// Only n11 warehouse stock was left to send, which is n11's, or every
+		// other product was refused: nothing to say, and nothing wrong with
+		// the batch either (the refused rows fail on their own reason, the
+		// rest are closed as done).
+		if (($built['warehouse'] > 0) || $built['refused']) {
 
-			return mp_ok(array('task_id' => '', 'sent' => 0));
+			return mp_ok(array('task_id' => '', 'sent' => 0, 'refused' => $built['refused']));
 
 		}
 
@@ -382,7 +384,15 @@ function mp_n11_push_stock_price($account, $rows) {
 
 	}
 
-	return mp_n11_task_handle($result['data'], count($skus));
+	$handle = mp_n11_task_handle($result['data'], count($skus));
+
+	if ($handle['ok'] && $built['refused']) {
+
+		$handle['data']['refused'] = $built['refused'];
+
+	}
+
+	return $handle;
 
 }
 
@@ -393,7 +403,9 @@ function mp_n11_push_stock_price($account, $rows) {
 // never sent, and on an account that sends stock alone it has nothing to
 // send. Codes are compared byte for byte, as the catalogue keeps them.
 //
-// Answers skus (stockCode, and quantity and/or the prices) and warehouse.
+// Answers skus (stockCode, and quantity and/or the prices), warehouse, and
+// refused: product id => reason, for a product that has no price on an
+// account that sends prices.
 function mp_n11_stock_price_skus($account, $rows, $warehouse = array()) {
 
 	$with_price = !empty($account['push_price']);
@@ -401,6 +413,7 @@ function mp_n11_stock_price_skus($account, $rows, $warehouse = array()) {
 
 	$skus = array();
 	$held = 0;
+	$refused = array();
 
 	foreach ((array) $rows as $row) {
 
@@ -434,6 +447,20 @@ function mp_n11_stock_price_skus($account, $rows, $warehouse = array()) {
 
 		if ($with_price) {
 
+			// A product without a price would be put on sale over there for
+			// 0.00. It is refused on its own instead, stock included, and fails
+			// on its mapping row until a price is typed.
+			if (round((float)$row['price_major'], 2) <= 0) {
+
+				$refused[isset($row['product_id']) ? (int)$row['product_id'] : 0] = lang(array(
+					'string' => '{var:1} has no price, so n11 is not sent its stock and price.',
+					'vars'   => array($code)
+				));
+
+				continue;
+
+			}
+
 			// Two decimal places with a point, which is their format. The shop
 			// keeps minor units, so this is the one place the hundred lives.
 			$price = number_format((float)$row['price_major'], 2, '.', '');
@@ -456,7 +483,7 @@ function mp_n11_stock_price_skus($account, $rows, $warehouse = array()) {
 
 	}
 
-	return array('skus' => $skus, 'warehouse' => $held);
+	return array('skus' => $skus, 'warehouse' => $held, 'refused' => $refused);
 
 }
 
@@ -521,10 +548,10 @@ function mp_n11_task_handle($data, $sent) {
 	// oddity in their reply into a batch permanently marked as failed.
 	if ($status === 'REJECT') {
 
-		$reasons = isset($data['reasons']) ? (array)$data['reasons'] : array();
+		$reasons = isset($data['reasons']) ? mp_n11_reason_text($data['reasons']) : '';
 
-		return mp_error($reasons
-			? implode('; ', $reasons)
+		return mp_error(($reasons !== '')
+			? $reasons
 			: lang('n11 refused the batch without saying why.'));
 
 	}
@@ -545,7 +572,7 @@ function mp_n11_task_handle($data, $sent) {
 // results map keyed by stockCode. n11 reports the task as PROCESSED even when
 // every line in it failed, so "finished" and "worked" are two different
 // questions and the caller is given both.
-function mp_n11_read_task($account, $task_id) {
+function mp_n11_read_task($account, $task_id, $transport = null) {
 
 	$task_id = trim((string)$task_id);
 
@@ -558,7 +585,7 @@ function mp_n11_read_task($account, $task_id) {
 	$result = mp_n11_call($account, 'POST', '/ms/product/task-details/page-query', array(
 		'taskId'   => (int)$task_id,
 		'pageable' => array('page' => 0, 'size' => 1000)
-	), 4194304);
+	), 4194304, $transport);
 
 	if (!$result['ok']) {
 
@@ -578,9 +605,9 @@ function mp_n11_read_task($account, $task_id) {
 
 	if ($status === 'REJECT') {
 
-		$reasons = isset($data['reasons']) ? (array)$data['reasons'] : array();
+		$reasons = isset($data['reasons']) ? mp_n11_reason_text($data['reasons']) : '';
 
-		return mp_error($reasons ? implode('; ', $reasons) : lang('n11 rejected the batch.'));
+		return mp_error(($reasons !== '') ? $reasons : lang('n11 rejected the batch.'));
 
 	}
 
@@ -686,7 +713,8 @@ function mp_n11_reason_text($reasons) {
 // keyed on the package id and refuses a repeat.
 //
 // Answers data['read_to'], the moment the cursor may move to. When the feed
-// ran out that is now. When the page cap ran out first it is the modification
+// ran out that is now, held to the end of the window asked for
+// (mp_n11_read_to()). When the page cap ran out first it is the modification
 // time of the last package read: the feed is asked in ascending order of that
 // time, so everything not yet read was modified at or after it, and the next
 // pass starts there and reads on.
@@ -825,7 +853,7 @@ function mp_n11_pull_orders($account, $since, $transport = null) {
 
 	if (!$more) {
 
-		return mp_ok(array('packages' => $packages, 'complete' => true, 'read_to' => time()));
+		return mp_ok(array('packages' => $packages, 'complete' => true, 'read_to' => mp_n11_read_to($end, time())));
 
 	}
 
@@ -838,6 +866,18 @@ function mp_n11_pull_orders($account, $since, $transport = null) {
 	// Even the ceiling did not get past the start. The packages are imported
 	// and the cursor stays where it was rather than jumping over the rest.
 	return mp_ok(array('packages' => $packages, 'complete' => false, 'more' => true));
+
+}
+
+// How far a pull that read its feed to the end may move the cursor: now, but
+// never past the end of the window it asked for ($end, milliseconds). That
+// end is fixed when the pull starts; a pass that took longer than the window's
+// minute and the next pass's five-minute overlap would otherwise step over
+// every package modified after the window closed, and never import them.
+// Pure.
+function mp_n11_read_to($end, $now) {
+
+	return min((int)$now, (int)floor($end / 1000));
 
 }
 
@@ -942,7 +982,11 @@ function mp_n11_package($entry) {
 		'remote_order_id'   => isset($entry['orderNumber']) ? (string)$entry['orderNumber'] : $package_id,
 		'remote_package_id' => $package_id,
 		'remote_status'     => isset($entry['shipmentPackageStatus']) ? (string)$entry['shipmentPackageStatus'] : '',
+		// The modification time, on the scale the feed is asked on: "Try
+		// again" moves the pull cursor back to it. The order is dated by the
+		// creation time.
 		'placed_at'         => mp_n11_seconds($entry, 'lastModifiedDate'),
+		'ordered_at'        => mp_n11_seconds($entry, 'createDate'),
 		'currency'          => 'TRY',
 		'customer' => array(
 			// One field, and the surname is the last word of it. Wrong for a
@@ -1037,9 +1081,7 @@ function mp_n11_minor($row, $key) {
 
 	}
 
-	// A comma is a decimal separator in their locale and would truncate the
-	// number to its whole part if it reached (float) unchanged.
-	$value = str_replace(',', '.', (string)$row[$key]);
+	$value = mp_n11_decimal($row[$key]);
 
 	if (!is_numeric($value)) {
 
@@ -1048,6 +1090,44 @@ function mp_n11_minor($row, $key) {
 	}
 
 	return (int) round(((float)$value) * 100);
+
+}
+
+// One of their decimal amounts with a point for the decimals and no
+// thousands mark. A comma is a decimal separator in their locale and would
+// truncate the number to its whole part if it reached (float) unchanged; with
+// both marks present the last one is the decimal one ("1.234,56",
+// "1,234.56"), and one mark written more than once is a thousands mark
+// ("1.234.567"). Without this a thousands mark left a string that is not
+// numeric, and the amount was read as 0. Pure.
+function mp_n11_decimal($value) {
+
+	$value = trim((string)$value);
+
+	$point = strrpos($value, '.');
+	$comma = strrpos($value, ',');
+
+	if (($point !== false) && ($comma !== false)) {
+
+		$thousands = ($point > $comma) ? ',' : '.';
+
+		$value = str_replace($thousands, '', $value);
+
+	} else {
+
+		foreach (array('.', ',') as $mark) {
+
+			if (substr_count($value, $mark) > 1) {
+
+				$value = str_replace($mark, '', $value);
+
+			}
+
+		}
+
+	}
+
+	return str_replace(',', '.', $value);
 
 }
 

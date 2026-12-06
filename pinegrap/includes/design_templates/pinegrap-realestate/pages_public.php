@@ -80,7 +80,7 @@ $service_card = function ($key, $lg = '6') use ($el, $heading, $para, $link, $ic
 $quick_search = function () use ($el, $link, $icon, $span, $query, $deals, $property_types) {
     $chips = array();
     foreach ($property_types as $t) {
-        $chips[] = $el('a', 'btn btn-sm btn-outline-secondary rounded-pill d-inline-flex align-items-center gap-1', $t['title'], array(
+        $chips[] = $el('a', 'btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1', $t['title'], array(
             $icon($t['icon'], 'text-primary'),
             $span($t['title'], '', lang('Link Text')),
         ), array('href' => '{{page:listings}}?' . $query(array('type' => $t['title']))));
@@ -330,7 +330,7 @@ $public_pages[] = array(
         $el('section', 'py-5', lang('Agents'), array(
             $container(array(
                 $row($agent_cards, '4'),
-                $el('div', 'alert alert-light border d-flex gap-2 mt-4 mb-0', lang('Note'), array(
+                $el('div', 'alert alert-secondary d-flex gap-2 mt-4 mb-0', lang('Note'), array(
                     $icon('bi-info-circle', 'mt-1'),
                     $span(lang('No preference? Choose "No preference" on the form and the agent of the neighbourhood takes your request.'), '', lang('Text')),
                 )),

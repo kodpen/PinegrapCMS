@@ -352,6 +352,13 @@ function ws_events_catalog()
         'workspace.task.overdue'        => array('label' => lang('A task becomes overdue'), 'when' => lang('When a task becomes overdue'), 'record' => 'task', 'right' => 'member', 'filter' => '', 'channel' => true),
     );
 
+    // A task put in another column of its channel's board, narrowed to the
+    // column it comes to (channel_stages.php); the columns are a channel's,
+    // so the filter is offered once a channel is chosen.
+    if (function_exists('ws_channel_stages_ready') && ws_channel_stages_ready()) {
+        $catalog['workspace.task.column_changed'] = array('label' => lang('A task comes to a column'), 'when' => lang('When a task is put in another column of its board'), 'record' => 'task', 'right' => 'member', 'filter' => 'stage', 'channel' => true);
+    }
+
     // About the parent, when the last open sub-task closes (subtasks.php).
     if (function_exists('ws_subtasks_ready') && ws_subtasks_ready()) {
         $catalog['workspace.task.subtasks_completed'] = array('label' => lang('A task\'s sub-tasks are all closed'), 'when' => lang('When the last open sub-task of a task closes'), 'record' => 'task', 'right' => 'member', 'filter' => '', 'channel' => true);
@@ -394,6 +401,7 @@ function ws_events_own()
         'workspace.task.status_changed',
         'workspace.task.overdue',
         'workspace.task.subtasks_completed',
+        'workspace.task.column_changed',
         'workspace.approval.decided',
         'workspace.guest.message',
         'workspace.mail.received',
@@ -1001,6 +1009,11 @@ function ws_events_filter_value($event, $payload)
     // A delivery problem's kind.
     if (strpos((string) $event, 'shipment.problem') === 0) {
         return (string) ($payload['kind'] ?? '');
+    }
+
+    // The column a task comes to, by its id.
+    if ((string) $event === 'workspace.task.column_changed') {
+        return (string) (int) ($payload['stage_id'] ?? 0);
     }
 
     // A customer's rhythm stage.
@@ -1824,6 +1837,12 @@ function ws_events_js_config($viewer)
             $list[$key] += array('filter_label' => lang('Contact group'), 'any' => lang('Any contact group'), 'options' => $pairs(ws_events_contact_groups()));
         }
 
+        // A board's columns are a channel's: the list of each channel the
+        // person reads comes in stages, chosen after the channel.
+        if ($info['filter'] === 'stage') {
+            $list[$key] += array('filter_label' => lang('Column it comes to'), 'any' => lang('Any column'), 'per_channel' => true);
+        }
+
         if (!empty($info['channel'])) {
             $list[$key]['channel'] = true;
             $channels = true;
@@ -1842,11 +1861,16 @@ function ws_events_js_config($viewer)
         }
     }
 
+    $channel_list = $channels ? ws_events_channels($viewer) : array();
+
     return array(
         'list'     => $list,
         'forms'    => $forms,
         'statuses' => $pairs(ws_events_order_statuses()),
-        'channels' => $channels ? ws_events_channels($viewer) : array(),
+        'channels' => $channel_list,
+        // The board columns of those channels, for the column filter and the
+        // column field of the task boxes.
+        'stages'   => function_exists('ws_events_channel_stages') ? ws_events_channel_stages(array_column($channel_list, 0)) : (object) array(),
     );
 }
 

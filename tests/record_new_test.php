@@ -321,3 +321,58 @@ function test_record_new_wiring()
 	pg_assert_true(strpos($core, "_pgApiPost('record_new_' + op, body || {})") !== false);
 	pg_assert_true(strpos($core, "return _sdPartLoad('recordedit').then(function () { return new Promise(") !== false, 'the spots\' module comes with the part recordedit');
 }
+
+// A number is written as the item's own screen writes it (pg_coll_number_value()):
+// the writer's check normalises it in a live form the write does not reuse,
+// so the window's values carry the normalised number themselves.
+function test_record_new_values_number()
+{
+	$asked = array(
+		array('id' => 7, 'type' => 'text box', 'control' => 'number'),
+		array('id' => 8, 'type' => 'text box', 'control' => 'number'),
+		array('id' => 9, 'type' => 'text box', 'control' => 'number'),
+	);
+
+	pg_assert_same(array(7 => '12.5', 8 => '7', 9 => 'ten'), pg_rec_new_values($asked, array(7 => '12,5', 8 => ' 7 ', 9 => 'ten')), 'a comma and spaces as the screen writes them; a word left to the writer\'s check');
+}
+
+// A collection without a Title field (or with no field at all): the server
+// makes the record, so the window does not stop "Create and write" on a
+// Title it never drew.
+function test_record_new_without_title()
+{
+	$set = pg_rec_new_asked(array(), array());
+	pg_assert_same(array('asked' => array(), 'later' => array(), 'title' => 0), $set);
+
+	list($io, $log) = pg_test_rec_new_io();
+	$io['fields'] = function () {
+		return array();
+	};
+	pg_assert_same('created', pg_rec_new_create(array('role' => '1', 'id' => 4), array('form' => 11, 'values' => array()), $io)['status'], 'no field: the record is made');
+
+	$js = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer_newrecord.js'));
+	pg_assert_true(strpos($js, "if (S.set.title && !String(values[S.set.title] || '').trim()) {") !== false, 'the Title is asked for only when the window drew one');
+}
+
+// A choice shows its options' labels, as Add Submitted Form and the site do;
+// the value is what is sent and checked.
+function test_record_new_choice_labels()
+{
+	list($io) = pg_test_rec_new_io();
+	$fields = $io['fields'];
+	$io['fields'] = function ($form) use ($fields) {
+		$all = $fields($form);
+		$all[2]['labels'] = array('Latest news', '');
+
+		return $all;
+	};
+	$read = pg_rec_new_read(array('role' => '1'), array('form' => 11, 'page' => 7), $io);
+	pg_assert_same(array('News', 'Notes'), $read['fields'][2]['options'], 'the values');
+	pg_assert_same(array('Latest news', 'Notes'), $read['fields'][2]['labels'], 'a label, else the value');
+	pg_assert_same(array(), $read['fields'][0]['labels'], 'no choice, no labels');
+
+	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/record_new.php');
+	pg_assert_true(strpos($src, 'SELECT value, label, default_selected FROM form_field_options') !== false, 'the option rows\' labels are read');
+	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer_newrecord.js');
+	pg_assert_true(strpos($js, "'>' + esc((f.labels && f.labels[i]) || o) + '</option>'") !== false, 'the list shows the labels');
+}

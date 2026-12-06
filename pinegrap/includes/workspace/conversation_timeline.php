@@ -852,6 +852,8 @@ function ws_conversation_timeline_js_strings()
         'ctl_yesterday_at'  => ws_js_template('Yesterday {var:1}', 1),
         'ctl_zoom_in'       => lang('Zoom in (+, or Ctrl and the wheel)'),
         'ctl_zoom_out'      => lang('Zoom out (-, or Ctrl and the wheel)'),
+        'ctl_rail_hide'     => lang('Hide the timeline'),
+        'ctl_rail_show'     => lang('Show the timeline'),
         'ctl_kind_agent'    => lang('AI agent'),
         'ctl_kind_app'      => lang('Application'),
         'ctl_kind_guest'    => lang('Guest'),

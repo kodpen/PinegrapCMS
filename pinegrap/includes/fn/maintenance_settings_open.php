@@ -81,3 +81,39 @@ function pg_maintenance_settings_group($label)
     return '
                     <div class="col-12"><h3 class="pg-group-label mb-0">' . h($label) . '</h3></div>';
 }
+
+/**
+ * The Development mode switch with the quiet lines of what it changes. When
+ * config.php sets the mode the switch is on, disabled and says so; a
+ * disabled box posts nothing and the save leaves the setting alone. Pure.
+ *
+ * @param bool $on     the stored switch
+ * @param bool $config config.php says development
+ * @return string HTML, a column of the card's row
+ */
+function pg_maintenance_settings_development($on, $config)
+{
+    $lines = '';
+
+    foreach (array(
+        lang('Scripts and styles are served from their sources.'),
+        lang('The file integrity check is off.'),
+        lang('No security alert is sent.'),
+        lang('For a site under development only.'),
+    ) as $line) {
+        $lines .= '
+                            <p class="pg-field-help pg-text-meta fg-secondary mb-0">' . h($line) . '</p>';
+    }
+
+    return '
+                    <div class="col-12">
+                        <input type="hidden" name="development_mode_card" value="1"/>
+                        <div class="d-flex align-items-center gap-5">
+                            <input type="checkbox" class="pg-switch" value="1"' . (($on || $config) ? ' checked="checked"' : '') . ' id="development_mode" name="development_mode" aria-describedby="development_mode_help"' . ($config ? ' disabled="disabled"' : '') . '/>
+                            <label class="pg-text-2" for="development_mode">' . h(lang('Development mode')) . '</label>
+                        </div>
+                        <div id="development_mode_help">' . $lines . ($config ? '
+                            <p class="pg-field-help pg-text-meta fg-secondary mb-0">' . h(lang('Set in config.php (ENVIRONMENT). Change it there.')) . '</p>' : '') . '
+                        </div>
+                    </div>';
+}

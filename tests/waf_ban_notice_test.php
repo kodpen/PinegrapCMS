@@ -176,3 +176,49 @@ function test_waf_ban_notice_burst_html()
 	pg_assert_true(strpos($html, '2001:db8:1:2::/64') !== false);
 	pg_assert_true(strpos($html, 'search=rate-sensitive') !== false);
 }
+
+// Requests already in flight when an address is banned each cross the
+// threshold and queue the same ban again: the repeats are one ban, mailed
+// once, and never a "several addresses" notice that silences the rule.
+function test_waf_ban_notice_plan_repeat_of_one_ban()
+{
+	$now = 1700000000;
+
+	// Drained together.
+	$plan = pg_waf_ban_notice_plan(array(
+		waf_ban_notice_test_entry($now, '203.0.113.7', 'rate-sensitive'),
+		waf_ban_notice_test_entry($now, '203.0.113.7', 'rate-sensitive'),
+		waf_ban_notice_test_entry($now + 1, '203.0.113.7', 'rate-sensitive'),
+	), array(), $now + 1);
+
+	pg_assert_same(1, count($plan['notices']));
+	pg_assert_same('ban', $plan['notices'][0]['kind']);
+
+	// Drained by the next request.
+	$next = pg_waf_ban_notice_plan(array(waf_ban_notice_test_entry($now + 2, '203.0.113.7', 'rate-sensitive')), $plan['state'], $now + 2);
+	pg_assert_same(array(), $next['notices']);
+
+	// The rule is not silenced: a second address is still a burst notice
+	// naming both addresses once.
+	$second = pg_waf_ban_notice_plan(array(waf_ban_notice_test_entry($now + 600, '203.0.113.8', 'rate-sensitive')), $next['state'], $now + 600);
+	pg_assert_same(1, count($second['notices']));
+	pg_assert_same('burst', $second['notices'][0]['kind']);
+	pg_assert_same(array('203.0.113.7', '203.0.113.8'), $second['notices'][0]['subjects']);
+}
+
+// The same address banned again after its ban ran out is a new ban, told on
+// its own, not a burst of one address.
+function test_waf_ban_notice_plan_new_ban_of_the_same_address()
+{
+	$now = 1700000000;
+	$entry = waf_ban_notice_test_entry($now, '203.0.113.7', 'rate-sensitive');
+	$entry['minutes'] = 10;
+
+	$first = pg_waf_ban_notice_plan(array($entry), array(), $now);
+
+	$entry['when'] = $now + 900;
+	$again = pg_waf_ban_notice_plan(array($entry), $first['state'], $now + 900);
+
+	pg_assert_same(1, count($again['notices']));
+	pg_assert_same('ban', $again['notices'][0]['kind']);
+}

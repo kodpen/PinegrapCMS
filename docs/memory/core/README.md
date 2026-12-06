@@ -22,11 +22,11 @@ Code rules, file layout, translation, JavaScript twins and bundles, roles and ac
 
 - `application-review-*`: 12 files; start at `application-review.md`.
 - `audit-trail-*`: 9 files.
-- `campaign-profile-*`: 8 files.
+- `campaign-profile-*`: 9 files.
 - `code-editor-*`: 6 files.
 - `content-translation-*`: 8 files.
 - `email-campaign-*`: 6 files.
-- `personal-data-*`: 6 files.
+- `personal-data-*`: 7 files.
 - `picture-text-*`: 18 files; start at `picture-text-overview.md`.
 - `privacy-request-*`: 6 files; start at `privacy-requests.md`.
 - `social-sign-*`: 6 files.

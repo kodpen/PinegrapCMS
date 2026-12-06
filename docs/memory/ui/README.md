@@ -34,11 +34,12 @@ Panel screens, settings modal, dashboard, panel JavaScript pitfalls.
 
 - `ai-write-*`: 8 files; start at `ai-write.md`.
 - `bootstrap-6-*`: 12 files; start at `bootstrap-6.md`.
-- `calendar-event-*`: 7 files.
+- `calendar-event-*`: 8 files.
 - `dashboard-v2-*`: 50 files; start at `dashboard-v2-overview.md`.
-- `email-campaign-*`: 8 files.
+- `email-campaign-*`: 9 files.
+- `form-list-*`: 6 files.
 - `graph-canvas-*`: 6 files.
-- `image-editor-*`: 106 files; start at `image-editor-overview.md`.
+- `image-editor-*`: 107 files; start at `image-editor-overview.md`.
 - `launch-journey-*`: 8 files; start at `launch-journey.md`.
 - `list-table-*`: 53 files; start at `list-table-overview.md`.
 - `look-settings-*`: 7 files.

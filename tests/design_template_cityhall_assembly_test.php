@@ -53,7 +53,7 @@ function test_cityhall_assembly_template_offered()
 	pg_assert_same(101, $tpl['order']);
 	pg_assert_true(!isset($tpl['requires']), 'the template opens without the shop');
 	pg_assert_true(!isset($tpl['catalog']), 'no catalog: the city hall takes no payment online');
-	pg_assert_same(4, count($tpl['highlights']));
+	pg_assert_same(5, count($tpl['highlights']));
 	pg_assert_same(array('root', 'public', 'registration', 'private'), array_keys($tpl['folders']));
 	pg_assert_same('minimal', $tpl['look']);
 	pg_assert_same('classic', $tpl['palette'], 'the palette the e-mails\' blue is made for');

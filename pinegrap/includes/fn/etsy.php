@@ -1444,6 +1444,9 @@ function pg_etsy_receipt_package($receipt, $no_address)
     $updated = isset($receipt['updated_timestamp']) ? (int) $receipt['updated_timestamp']
         : (isset($receipt['update_timestamp']) ? (int) $receipt['update_timestamp'] : 0);
 
+    $created = isset($receipt['created_timestamp']) ? (int) $receipt['created_timestamp']
+        : (isset($receipt['create_timestamp']) ? (int) $receipt['create_timestamp'] : 0);
+
     $package = array(
         'remote_order_id'   => $receipt_id,
         'remote_package_id' => $receipt_id,
@@ -1451,6 +1454,8 @@ function pg_etsy_receipt_package($receipt, $no_address)
         // The modification time, on the scale the feed is asked on: "Try
         // again" moves the pull cursor back to it.
         'placed_at'         => $updated,
+        // When the buyer placed it: the order is dated by this.
+        'ordered_at'        => $created,
         'currency'          => strtoupper($currency),
         'customer'          => array(
             'first_name' => ($space === false) ? $name : trim(substr($name, 0, $space)),

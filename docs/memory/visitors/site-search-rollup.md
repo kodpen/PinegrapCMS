@@ -6,7 +6,7 @@ module: site_search_stats
 
 ## What does the table hold?
 - `site_search_daily` (`upgrade_2026_11_0_site_search_daily()`, decision #5047): `id` CHAR(40) = `sha1("Y-m-d|term")`, `day`, `term` VARCHAR(191), `searches`, `zero_results`, `clicks`; `idx_day (day, searches)` for the report's top terms. One `INSERT … ON DUPLICATE KEY UPDATE` per count (`pg_site_search_upsert_sql()`), by `visitors/high-volume-counter-rules.md`. Listed in `get_tables()`.
-- The term is `pg_site_search_term()`: lower case (İ → i, ı stays), whitespace folded, at most 100 characters, '' without a letter or digit. Days are PHP `date('Y-m-d')`, the site's time zone.
+- The term is `pg_site_search_term()`: lower case by page language (`site-search-term-turkish-i.md`), spaces folded, ≤ 100 characters, '' without a letter or digit. Days are PHP `date('Y-m-d')`, the site's time zone.
 
 ## Who counts a search?
 - The search results widget (`_render_system_widget_search_results()`, first results page only, with the shown total after `offset`) and the legacy `get_search_results.php` (featured + catalog + pages, `pg_search_legacy_result_count()`), both through `pg_site_search_count($query, $results)`; 0 results raises `zero_results` too.
@@ -16,7 +16,7 @@ module: site_search_stats
 
 ## How is a result click counted?
 - The widget appends `pg_site_search_click_script_for()` after its results: a document click listener that, for a link whose `href` is one of the shown result addresses, posts `sc` (term), `ss` (HMAC-SHA256 of `'search-click:' . term` over `ENCRYPTION_KEY`) and `u` (the href) to `page_view.php` with `sendBeacon`, else `fetch` keepalive. No key, no script.
-- `page_view.php` handles `sc` before the page-view payload and exits: a valid signature calls `pg_site_search_click()`, once a day per visit, term and address. The signature only proves the term was searched here; a replay counts like a reload, within the once rule.
+- `page_view.php` handles `sc` first and exits: a valid signature calls `pg_site_search_click()`, once a day per visit, term and address. A replay counts like a reload, within the once rule.
 - The legacy Search Results page counts searches but no clicks.
 
 ## How long are rows kept?
@@ -25,8 +25,9 @@ module: site_search_stats
 ## Where is the report?
 - The Site Search section of the Visitors overview, `visitors.php#site_search` (`includes/visitors/site_search.php`, V17 #6475), over the overview's period: `pg_site_search_figures($from, $to)` reads, `pg_site_search_report($figures, $may_tune)` draws (pure). Both SQL statements bind the first and the last day (`day >= ? AND day <= ?`). Nothing is drawn until `pg_site_search_stats_ready()`.
 - Tiles: searches, terms, no results, result clicks, clicks per search (`pg_site_search_click_rate()`, can pass 100%: several results of one search may be clicked; '-' with no search). Tables: top 100 terms by searches, top 100 terms that found nothing (`pg_site_search_terms_sql()`; rows summed, `GROUP BY term`), 5 of each shown at first (`pg_visitors_table()` `limit`).
+- A term with clicks but no search in the period is left out of the top list and the terms tile (#13799).
 - A manager (role < 3) gets a promote button per zero-result term: `settings_features.php?search_promote=<term>#pgset-search-tuning`, where the card adds a `term => ` line (`pg_search_promoted_add_line()`) for the operator to finish and save.
-- `visitor_search.php` only answers a 301 to the overview (`pg_site_search_overview_query()`): `days` 7/30/90 become `p=`, a year a custom range ending today.
+- `visitor_search.php` answers a 301 to the overview (`pg_site_search_overview_query()`), its `days` kept.
 
 ## Where are synonyms and promoted results?
 - `designer/search-synonyms-promoted.md`.

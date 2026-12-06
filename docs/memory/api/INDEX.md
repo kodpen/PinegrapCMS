@@ -10,6 +10,7 @@
 - ad-conversions-ga4.md: GA4 Measurement Protocol (#10866): its Connections page, Measurement ID from the Google Analytics page, sealed API secret, sender, refunds from order_refunds, test
 - ad-conversions-log.md: Ad conversions log (#10907): the Events card on each service's Connections page (daily counts, last 50 events), the ad_events_refused operations alert, GET /reports/ad-conversions
 - ad-conversions-meta.md: Meta Conversions API (#10812): its Connections page and gate, the sealed token, the sender, how Meta's answers become a row's outcome, the test event, the registry row [decision: here]
+- ad-conversions-phone.md: How Meta and TikTok events normalise the buyer's phone: the billing country's calling code for a number typed the local way, trunk prefixes, what stays as typed (#13809)
 - ad-conversions-privacy.md: ad_conversion_events in a person's erase and export: rows of their orders, and Lead and sign-up rows (order_id 0) found by the hashed e-mail in ids (#10955)
 - ad-conversions-queue.md: ad_conversion_events (11.0.254): the three-input consent reader, status 0 rows at the payment step, queueing at completion, the job's pass, sweep
 - ad-conversions-tiktok.md: TikTok Events API (#10862): its Connections page and gate, the sealed token, the sender, the E.164 phone hash, how TikTok's answers become a row's outcome, the test event, the registry row
@@ -35,7 +36,7 @@
 - api-calendar-locations-reservations.md: /calendars/locations CRUD (fn/calendar_writes.php, role 3 refused), GET /calendars/events/{id}/reservations, the calendar_event.reserved webhook
 - api-calendar-writes.md: Calendar create, rename, delete over the API (calendars:write) through fn/calendar_writes.php shared with the screens; role-3 rules, name_taken, calendar_has_events
 - api-campaign-create.md: POST /campaigns (plain-text draft) and POST /campaigns/{id}/schedule through the create screen's recipient pick and insert (fn/email_campaign_create.php); why HTML is not offered
-- api-campaign-profiles.md: /campaigns/profiles CRUD (PR #6353): write path shared with the profile screens, owner-based access checks, partial updates, schedule time, refusals, user-role rows
+- api-campaign-profiles.md: /campaigns/profiles CRUD (#6353): shared write path, owner access checks, profiles turned into flows (#13569), partial updates, schedule time, refusals, user-role rows
 - api-catalogue-writes.md: External API writes to products, groups, pages and key codes: the screen's create function, list fields that replace, barcode, SEO rescoring, Recycle Bin deletes, key code vs offer code
 - api-change-rules.md: How the external API may change: by adding only, no version in the address, English endpoint texts, the checks every API change keeps, and what the 2026-11-17 test measured that is still open [decision: decisions-made-product-92.md]
 - api-commission-writes.md: POST /commissions/{id} status (commissions:write) through the screen's write, GET /commissions/recurring-profiles, POST /affiliates/{id}/approve (customers:write), their events
@@ -78,7 +79,7 @@
 - api-field-errors.md: External API 422 lists every wrong field in error.errors (field, code, message; at most 20); a JSON list as body is 400 invalid_json, [] an empty body (#10156)
 - api-fields-parameter.md: External API ?fields= on reads: which answers are trimmed row by row (paged listings and GET /webhooks, api_route_returns_listing()) and which as one record
 - api-file-endpoints.md: External API routes that send or take a file: api_send_file() and binary routes, Range/If-Range, multipart form_file uploads, $_FILES outside MCP, the Idempotency-Key fingerprint, picture copies
-- api-folder-access-widening.md: External API page and folder moves keep or narrow access: access type rank, and for private folders the aclfolder reader list (PR #1786); 409 access_widening_refused
+- api-folder-access-widening.md: External API page and folder moves keep or narrow access: access type rank, then the accounts that open a private (reader list) or membership (members and editors) folder; 409 access_widening_refused
 - api-form-facts.md: What GET /forms/{id} and /forms/{id}/fields tell a client before it writes a record: framework, is_collection, record_url_pattern; rich_text, html_allowed and max_length on a rich text area
 - api-form-field-facts.md: FormField facts of GET /forms/{id}/fields beside the type: format, multiple, kind_target, upload, help, role, writable, a Status option's publishes; where each is read, what is not stored
 - api-form-record-view.md: GET /forms/{id}/record-view and MCP tool forms_record_view (FP4): page, design, bound parts in drawn order, body, live_when, lists; a submission's visible, preview_url and preview_kind [decision: here]
@@ -87,6 +88,7 @@
 - api-form-submission-revisions.md: The History of a collection item over the API: list revisions, one compared with the record, restore (dry_run), through includes/fn/record_revisions.php
 - api-form-submission-writes.md: POST /forms/{id}/submissions, its update and delete: the screens' write path, one answer check, refusals, events, the answer; start file of the form API [decision: decisions-made-product-126.md]
 - api-form-upload-answers.md: An upload field answered over the API and MCP: POST /files with form_id and field, then {name, file_id} on create and update; refusals, the screen's write and removal, file_id and url
+- api-forms-by-name.md: GET /forms and GET /forms/{id} carry form_name, form_page_ids and form_submission_count: the page forms of one form name grouped as the dashboard groups them (FN2)
 - api-github-channel-lines-read.md: The GitHub application's channel lines read back into their parts, and the Activity tab's repository numbers of today counted from them (KA4, #10803) [decision: decisions-made-product-128.md]
 - api-github-channel-links.md: GitHub repository links of a Workspace channel (G2): link tables, the settings card, hook creation and removal, github_webhook.php, the GitHub application, the [ci]/[pr]/[label] lines [decision: decisions-made-product-128.md]
 - api-http-manners.md: External API manners (#10142): HEAD as GET without a body, Location on a 201, Content-Language on an error, exposed headers, the Basic challenge on credentials_missing
@@ -200,6 +202,8 @@
 - ga4-mp-facts.md: GA4 Measurement Protocol as Google's own documents say it (read 2026-11-20): addresses, secret, body, client id, consent, 72-hour limit, user data hashing, validation endpoint, answers
 - google-analytics-card.md: GA4 dashboard card (widget 32, #3275): purpose google_analytics, property pick on its Connections page, batchRunReports cached by an hourly job, state in a sealed service entry [decision: decisions-made-product-5.md]
 - mail-one-account.md: One Google or Microsoft account sends the site's e-mail and reads mailboxes (EM4): "Connected for a mailbox", Allow reading mail, Disconnect naming both uses [decision: here]
+- mailchimp-site-opt-out.md: MailChimp sync opt-out step (#13968): an address whose contacts are all opted out is set to unsubscribed in the audience once per opt-out; the sent record in config_text rows; the batch [decision: decisions-made-product-178.md, decisions-made-product-179.md]
+- mailchimp-sync-lists-and-orders.md: MailChimp sync: lists read page by page, a title for every product, orders without lines or already sent marked synced, opt_in_status from the order's own box [decision: decisions-made-product-178.md, decisions-made-product-179.md]
 - mailchimp-sync-running-claim.md: How the MailChimp sync in the general job keeps two overlapping runs from syncing at once.
 - mcp-agent-own-tools.md: An application agent's own routes as MCP tools ('mcp' => 'agent', #10867): which ten, only for an active app agent's own key, the callers that never see them, the budget, the second sending form [decision: decisions-made-workspace-43.md]
 - mcp-compact-list.md: The MCP server's compact list (mcp_compact.php, AG7): guide_read, tools_find, tools_describe, tools_read, tools_write and the money tools by name; one OAuth resource with mcp.php; refusal codes; sizes

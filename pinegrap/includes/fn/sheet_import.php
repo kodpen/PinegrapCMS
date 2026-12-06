@@ -235,6 +235,10 @@ function pg_sheet_xls_names($path)
  * @param string $kind   pg_sheet_kind()
  * @param int    $sheet  which sheet, 0 for the first
  * @param string $target the CSV file to write
+ * A write the disk does not take whole (full, over a quota) refuses the
+ * file as unreadable: the importer would read the part written as the
+ * whole sheet.
+ *
  * @param string $error  '' or read, large, sheet (pg_sheet_rows()), empty
  * @param string $separator the importer's own separator, '' to choose one
  * @return bool
@@ -245,6 +249,7 @@ function pg_sheet_import_csv($path, $kind, $sheet, $target, &$error, $separator 
     $header = null;
     $width = 0;
     $last = 0;
+    $written = true;
     $handle = @fopen($target, 'wb');
 
     if (!$handle) {
@@ -285,12 +290,17 @@ function pg_sheet_import_csv($path, $kind, $sheet, $target, &$error, $separator 
                 }
             }
 
-            fwrite($handle, pg_sheet_import_csv_line($header, $separator));
+            $written = pg_sheet_import_csv_write($handle, pg_sheet_import_csv_line($header, $separator));
+
+            if (!$written) {
+                break;
+            }
+
             continue;
         }
 
-        for ($gap = $last + 1; $gap < $number; $gap++) {
-            fwrite($handle, pg_sheet_import_csv_line(array(), $separator));
+        for ($gap = $last + 1; $written && ($gap < $number); $gap++) {
+            $written = pg_sheet_import_csv_write($handle, pg_sheet_import_csv_line(array(), $separator));
         }
 
         // A row as wide as the header at least, as a CSV file writes it.
@@ -298,11 +308,19 @@ function pg_sheet_import_csv($path, $kind, $sheet, $target, &$error, $separator 
             $texts[] = '';
         }
 
-        fwrite($handle, pg_sheet_import_csv_line($texts, $separator));
+        if (!$written || !pg_sheet_import_csv_write($handle, pg_sheet_import_csv_line($texts, $separator))) {
+            $written = false;
+            break;
+        }
+
         $last = $number;
     }
 
-    if (($read_error === '') && ($header === null)) {
+    // A walk left early has not set the reader's error; the file is refused
+    // as one that could not be written.
+    if (!$written) {
+        $read_error = 'read';
+    } elseif (($read_error === '') && ($header === null)) {
         $read_error = 'empty';
     }
 
@@ -319,7 +337,28 @@ function pg_sheet_import_csv($path, $kind, $sheet, $target, &$error, $separator 
 }
 
 /**
- * One CSV line with every cell quoted and a quote inside a cell doubled.
+ * Writes one line to the CSV file: false when the disk took less than all
+ * of it.
+ *
+ * @param resource $handle
+ * @param string   $line
+ * @return bool
+ */
+function pg_sheet_import_csv_write($handle, $line)
+{
+    $done = @fwrite($handle, $line);
+
+    return is_int($done) && ($done === strlen($line));
+}
+
+/**
+ * One CSV line with every cell quoted and a quote inside a cell doubled,
+ * written for the importers' fgetcsv() with its backslash escape: inside a
+ * quoted cell a backslash makes the reader take the next character as it is
+ * (both kept), so a quote right after a backslash is not doubled, and a
+ * cell ending in an unpaired backslash has it written after the closing
+ * quote, where the reader adds it to the cell instead of reading the quote
+ * as text and running into the next cell.
  *
  * @param array  $texts
  * @param string $separator
@@ -330,7 +369,26 @@ function pg_sheet_import_csv_line($texts, $separator)
     $cells = array();
 
     foreach ($texts as $text) {
-        $cells[] = '"' . str_replace('"', '""', (string) $text) . '"';
+        $text = (string) $text;
+        $body = '';
+        $escaped = false;
+        $length = strlen($text);
+
+        for ($index = 0; $index < $length; $index++) {
+            $character = $text[$index];
+
+            if ($escaped) {
+                $body .= $character;
+                $escaped = false;
+            } elseif ($character === '\\') {
+                $body .= $character;
+                $escaped = true;
+            } else {
+                $body .= ($character === '"') ? '""' : $character;
+            }
+        }
+
+        $cells[] = $escaped ? ('"' . substr($body, 0, -1) . '"\\') : ('"' . $body . '"');
     }
 
     return implode($separator, $cells) . "\n";

@@ -73,14 +73,14 @@ $learning_pages[] = array(
         )),
         $el('section', 'py-5', lang('Youth Theatre'), array(
             $container(array(
-                $section_header(lang('Youth theatre'), lang('A group for every age')),
-                $row($learning_group_cols, '4'),
+                $fx($section_header(lang('Youth theatre'), lang('A group for every age')), $fade_in),
+                $rise($row($learning_group_cols, '4')),
             )),
         ), $searchable('th-youth-theatre', lang('youth theatre, drama club, acting classes, children, teenagers, adults, weekly'))),
         $el('section', 'py-5 bg-body-tertiary', lang('School Workshops'), array(
             $container(array(
-                $section_header(lang('For schools'), lang('Workshops for your class')),
-                $row($learning_workshop_cols, '4'),
+                $fx($section_header(lang('For schools'), lang('Workshops for your class')), $fade_in),
+                $rise($row($learning_workshop_cols, '4')),
             )),
         ), $searchable('th-school-workshops', lang('school trip, class visit, pupils, teachers, set text, backstage tour, careers'))),
         $el('section', 'py-5', lang('How It Works'), array(
@@ -88,12 +88,12 @@ $learning_pages[] = array(
                 $row(array(
                     $col(array(
                         $section_header(lang('School groups'), lang('How a school workshop works')),
-                        $el('ol', 'list-unstyled mb-0', lang('Steps'), array(
+                        $rise($el('ol', 'list-unstyled mb-0', lang('Steps'), array(
                             $step(1, lang('Choose a workshop'), lang('Pick the workshop for your pupils\' age, or tell us you are not sure yet.')),
                             $step(2, lang('Send a request'), lang('Tell us your school, how many are coming and the days that suit you. Your request opens its own page.')),
                             $step(3, lang('We find a day'), lang('The learning team writes to you there within two working days with a day and a time.')),
                             $step(4, lang('Come to the theatre'), lang('A member of the team meets your class at the stage door and leads the workshop.')),
-                        )),
+                        )), 120),
                     ), '', '7'),
                     $col(array(
                         $el('div', 'p-4 bg-body-tertiary', lang('Good to Know'), array(

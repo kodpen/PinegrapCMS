@@ -118,9 +118,9 @@ $account_pages[] = array(
                         $heading('h1', lang('Welcome to the staff area'), 'pvt-display display-6 mb-3'),
                         $para(lang('The appointment requests, the health plan requests, the vets, the conversations and Pet Care Articles are kept here. Open a request and press Change Status when you confirm it or need something from the owner; what you write under it reaches the owner by e-mail.'), 'lead text-body-secondary mb-4'),
                         $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
-                            $link(lang('Appointment Requests'), '{{page:staff_appointments}}', 'btn btn-primary rounded-pill px-4'),
-                            $link(lang('Health Plan Requests'), '{{page:staff_plan_joins}}', 'btn btn-outline-primary rounded-pill px-4'),
-                            $link(lang('Open the control panel'), $panel_url, 'btn btn-outline-secondary rounded-pill px-4'),
+                            $link(lang('Appointment Requests'), '{{page:staff_appointments}}', 'btn btn-primary px-4'),
+                            $link(lang('Health Plan Requests'), '{{page:staff_plan_joins}}', 'btn btn-outline-primary px-4'),
+                            $link(lang('Open the control panel'), $panel_url, 'btn btn-outline-secondary px-4'),
                         )),
                     ), '', '8'),
                 )),
@@ -409,13 +409,13 @@ $account_widgets = array(
                     $col(array(
                         $request_card(lang('Appointments Card'), 'bi-calendar-check', lang('Your appointments'),
                             lang('Follow each request until the time is confirmed, and tell the reception when you cannot come.'), array(
-                                $link(lang('My Appointments'), '{{page:my_appointments}}', 'btn btn-primary rounded-pill px-4'),
-                                $link(lang('Book Online'), '{{page:book_online}}', 'btn btn-outline-primary rounded-pill px-4'),
+                                $link(lang('My Appointments'), '{{page:my_appointments}}', 'btn btn-primary px-4'),
+                                $link(lang('Book Online'), '{{page:book_online}}', 'btn btn-outline-primary px-4'),
                             ), 'p-4 rounded-4 border mb-4'),
                         $request_card(lang('Health Plan Card'), 'bi-card-checklist', lang('Health plans'),
                             lang('Spread the cost of your pet\'s preventive care over the year, with ten per cent off other treatments.'), array(
-                                $link(lang('Join a Health Plan'), '{{page:plan_join}}', 'btn btn-primary rounded-pill px-4'),
-                                $link(lang('Health Plans'), '{{page:health_plans}}', 'btn btn-outline-primary rounded-pill px-4'),
+                                $link(lang('Join a Health Plan'), '{{page:plan_join}}', 'btn btn-primary px-4'),
+                                $link(lang('Health Plans'), '{{page:health_plans}}', 'btn btn-outline-primary px-4'),
                             ), 'p-4 rounded-4 border mb-4'),
                         $heading('h2', lang('My Orders'), 'h5 fw-semibold mb-3', $show_when('has_orders')),
                         $el('div', '', lang('Order History'), array(), array('_bindings' => array('section' => 'order_history'))),

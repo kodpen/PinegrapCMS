@@ -234,7 +234,43 @@ function ws_quiet_hours_save($viewer, $request)
     db_q("INSERT INTO ws_profiles (user_id, quiet_hours, updated_at) VALUES (?, ?, ?)
         ON DUPLICATE KEY UPDATE quiet_hours = VALUES(quiet_hours)", array($check['user_id'], $json, time()));
 
+    ws_quiet_hours_requeue($check['user_id']);
+
     return array('ok' => true, 'value' => $check['value'], 'error' => '', 'field' => '');
+}
+
+/**
+ * Times the person's waiting Workspace pushes again after they saved their
+ * quiet hours (pg_quiet_hours_send_after()): a push held for a range they
+ * cleared or shortened goes now, within the chat delay, instead of at the
+ * old end; a range quiet now holds what was about to go.
+ *
+ * @param int $user_id
+ * @return void
+ */
+function ws_quiet_hours_requeue($user_id)
+{
+    $user_id = (int) $user_id;
+
+    include_once(PG_FUNCTIONS_DIR . '/includes/push.php');
+
+    if (($user_id <= 0) || !function_exists('pg_push_queue_available') || !pg_push_queue_available()) {
+        return;
+    }
+
+    $now = time();
+    $left = ws_quiet_hours_delay($user_id, $now);
+    $chat_delay = pg_push_chat_delay();
+    $rows = (array) db_items("SELECT id, send_after FROM push_queue
+        WHERE user_id = '" . $user_id . "' AND source = 'ws' AND send_after > '" . $now . "'");
+
+    foreach ($rows as $row) {
+        $due = pg_quiet_hours_send_after((int) $row['send_after'], $now, $left, $chat_delay);
+
+        if ($due !== (int) $row['send_after']) {
+            db("UPDATE push_queue SET send_after = '" . $due . "' WHERE id = '" . (int) $row['id'] . "'");
+        }
+    }
 }
 
 /**

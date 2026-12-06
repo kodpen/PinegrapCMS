@@ -600,6 +600,7 @@ $footer = function () use ($el, $para, $link, $icon, $span, $heading, $categorie
                     $list(array(
                         $link(lang('Get Help'), '{{page:support}}', $plain),
                         $link(lang('My Requests'), '{{page:my_tickets}}', $plain),
+                        $link(lang('Support by E-mail'), '{{page:support_email}}', $plain),
                         $link(lang('What\'s New'), '{{page:releases}}', $plain),
                         $link(lang('Join the Beta'), '{{page:beta}}', $plain),
                         $link(lang('Privacy Policy'), '{{page:privacy}}', $plain),

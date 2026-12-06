@@ -26,6 +26,7 @@ description: A channel's own Board columns (code stage, ws_channel_stages, ws_ta
 ## What do the API and events carry?
 - `ws_task_brief()` and every task event (`ws_task_event_payload()`) carry `stage_id` (0 when the channel made none) and `stage_name` (null then); `ws_task_detail()` adds `stages`, the board's columns for the drawer.
 - `workspace.task.column_changed` (scope `tasks:read`, with `channel_id`, `previous_stage_id`, `previous_stage_name`) is sent by `ws_task_stage_announce()` whenever the column a task stands in changes on a channel with its own columns, a status change included. It goes to `ws_event()` too; its Flows start filter comes with BD3.
-- Not yet built: the Board tab's drawing (BD2), the drawer, lists, routes, MCP tools and Flows boxes (BD3).
+
+- Where a task shows its column outside the board (drawer, rows, cards): `workspace-board-columns-places.md`.
 
 Related: docs/memory/plans/workspace-board-depth-stages.md, docs/memory/workspace/workspace-channel-board-tab.md, docs/memory/workspace/workspace-flows-parity-test.md

@@ -62,6 +62,16 @@ function pg_state_form_required_errors($values)
         $errors['code'] = lang('Enter a code.');
     }
 
+    // Both columns are varchar(50) and the session runs without strict
+    // mode: a longer value would be cut without a word, and a cut code could
+    // equal one the taken check never saw. The fields' maxlength is only the
+    // browser's; the API and the list's quick edit refuse the same length.
+    foreach (array('name' => lang('Name'), 'code' => lang('Code')) as $field => $label) {
+        if (!isset($errors[$field]) && (mb_strlen(trim((string) ($values[$field] ?? '')), 'UTF-8') > 50)) {
+            $errors[$field] = lang(array('string' => '{var:1} can be at most {var:2} characters long.', 'vars' => array($label, 50)));
+        }
+    }
+
     return $errors;
 }
 
@@ -322,38 +332,32 @@ function pg_state_form_layout($cards, $buttons)
 
 /**
  * What a state delete takes or unlinks: its verified shipping addresses,
- * then the shipping zone and tax zone counts of
- * pg_zone_form_member_delete_counts(), then the zones it widens to the
- * whole country (pg_zone_form_state_widened_counts()).
+ * then the shipping zone and tax zone counts the Summary shows.
  *
  * @param int $state_id
- * @return array list of (addresses, zones, tax zones, emptied zones,
- *               emptied tax zones, widened zones, widened tax zones)
+ * @return array list of (addresses, zones, tax zones)
  */
 function pg_state_form_delete_counts($state_id)
 {
     $result = db_q("SELECT COUNT(*) FROM verified_shipping_addresses WHERE state_id = ?", array((int) $state_id));
     $row = $result ? mysqli_fetch_row($result) : null;
+    $zones = pg_zone_form_member_delete_counts('state', $state_id);
 
-    return array_merge(array($row ? (int) $row[0] : 0), pg_zone_form_member_delete_counts('state', $state_id), pg_zone_form_state_widened_counts($state_id));
+    return array($row ? (int) $row[0] : 0, $zones[0], $zones[1]);
 }
 
 /**
  * The Delete confirmation of Edit State as lang() arguments: the verified
  * shipping addresses of the state go with it, so they are named when there
- * are any; then the shipping zones and tax zones it leaves, and those left
- * with no member, then those it widens to the whole country.
+ * are any; then the zones it leaves and those that drop its country, by
+ * name (pg_store_state_zone_sentences()).
  *
- * @param int $addresses
- * @param int $zones
- * @param int $tax_zones
- * @param int $emptied_zones
- * @param int $emptied_tax_zones
- * @param int $widened_zones     shipping zones that will cover the whole country
- * @param int $widened_tax_zones tax zones that will tax the whole country
+ * @param int        $addresses
+ * @param array|null $zone_effect  pg_store_state_zone_effect()
+ * @param string     $country_name the state's country, as shown
  * @return array list of lang() arguments, one per sentence
  */
-function pg_state_form_delete_confirm($addresses, $zones = 0, $tax_zones = 0, $emptied_zones = 0, $emptied_tax_zones = 0, $widened_zones = 0, $widened_tax_zones = 0)
+function pg_state_form_delete_confirm($addresses, $zone_effect = null, $country_name = '')
 {
     $addresses = (int) $addresses;
 
@@ -367,9 +371,5 @@ function pg_state_form_delete_confirm($addresses, $zones = 0, $tax_zones = 0, $e
         ));
     }
 
-    return array_merge(
-        $sentences,
-        pg_zone_form_member_delete_sentences($zones, $tax_zones, $emptied_zones, $emptied_tax_zones),
-        pg_zone_form_state_widened_sentences($widened_zones, $widened_tax_zones)
-    );
+    return array_merge($sentences, pg_store_state_zone_sentences($zone_effect, $country_name));
 }

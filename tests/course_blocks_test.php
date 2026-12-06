@@ -132,3 +132,28 @@ function test_course_blocks_inject()
 	}
 	pg_assert_true(pg_course_blocks_on_page('<div data-pg-course>'), 'a bare mark');
 }
+
+// A member who has done every lesson that still counts gets the completion
+// row when the view is read, so removing the one lesson left (or moving its
+// page out of the folder) does not leave "Course complete" without a
+// certificate: no press is left to write it.
+function test_course_view_writes_owed_completion()
+{
+	$course = array('name' => 'Bread', 'url' => '/classroom', 'in_order' => 1);
+	$all = pg_course_blocks_view($course, _test_course_lessons(), true, array(1, 2, 3, 4), '2026-11-10', '2026-11-12', false, 0);
+	pg_assert_true(pg_course_view_owes_completion($all, 0), 'every lesson done, no completion row');
+	pg_assert_false(pg_course_view_owes_completion($all, 1700000000), 'the completion row is never written again');
+
+	$part = pg_course_blocks_view($course, _test_course_lessons(), true, array(1, 2), '2026-11-10', '2026-11-12', false, 0);
+	pg_assert_false(pg_course_view_owes_completion($part, 0), 'a lesson left');
+
+	$visitor = pg_course_blocks_view($course, _test_course_lessons(), false, array(1, 2, 3, 4), '2026-11-10', '2026-11-12', false, 0);
+	pg_assert_false(pg_course_view_owes_completion($visitor, 0), 'not a member');
+
+	$empty = pg_course_blocks_view($course, array(), true, array(), '2026-11-10', '2026-11-12', false, 0);
+	pg_assert_false(pg_course_view_owes_completion($empty, 0), 'a course without lessons is never complete');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/course_blocks.php');
+	pg_assert_contains('pg_course_complete(', $source, 'the view writes through the completion writer');
+	pg_assert_contains('pg_course_complete(', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/courses.php'));
+}

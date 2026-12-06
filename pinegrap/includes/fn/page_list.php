@@ -623,6 +623,36 @@ function pg_page_list_inherited_styles()
 }
 
 /**
+ * The style a page without one of its own for the device type is shown in,
+ * as get_activated_style() picks it: its folder's for the device type; on
+ * the mobile view without one, the page's own desktop style, else its
+ * folder's desktop style (fallback).
+ *
+ * @param array  $page        page_folder, page_style
+ * @param array  $styles      pg_page_list_inherited_styles()
+ * @param string $device_type 'desktop' or 'mobile'
+ * @return array array('id' => style id, 0 for none, 'fallback' => bool)
+ */
+function pg_page_list_inherited_style($page, $styles, $device_type)
+{
+    $folder_id = (int) ($page['page_folder'] ?? 0);
+    $style_id = (int) ($styles[$device_type][$folder_id] ?? 0);
+    $fallback = false;
+
+    if (($device_type === 'mobile') && !$style_id) {
+        $style_id = (int) ($page['page_style'] ?? 0);
+
+        if (!$style_id) {
+            $style_id = (int) ($styles['desktop'][$folder_id] ?? 0);
+        }
+
+        $fallback = true;
+    }
+
+    return array('id' => $style_id, 'fallback' => $fallback);
+}
+
+/**
  * The style column of each page: a previewed theme's style ([P]), the
  * page's own style, or its folder's ("Default: …"; red on the mobile view
  * when only a desktop style was found), with [A] while a theme is previewed.
@@ -669,18 +699,7 @@ function pg_page_list_style_cells($view, $pages)
         $page_id = (int) $page['page_id'];
 
         if (!isset($preview[$page_id]) && ((string) $page['style_name'] === '')) {
-            $styles = pg_page_list_inherited_styles();
-            $folder_id = (int) $page['page_folder'];
-            $style_id = (int) ($styles[$view['device_type']][$folder_id] ?? 0);
-            $fallback = false;
-
-            // A page without a mobile style is shown in the desktop one.
-            if (($view['device_type'] === 'mobile') && !$style_id) {
-                $style_id = (int) ($styles['desktop'][$folder_id] ?? 0);
-                $fallback = true;
-            }
-
-            $inherited[$page_id] = array('id' => $style_id, 'fallback' => $fallback);
+            $inherited[$page_id] = pg_page_list_inherited_style($page, pg_page_list_inherited_styles(), $view['device_type']);
         }
     }
 

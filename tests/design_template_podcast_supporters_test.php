@@ -40,7 +40,7 @@ function _test_ppdu_load()
 	$pages = array();
 	foreach ($part['pages'] as $p) $pages[$p['key']] = $p;
 	$out = array('part' => $part, 'pages' => $pages, 'widgets' => $part['widgets'], 'catalog' => $part['catalog'],
-		'tiers' => $tiers, 'gift_memberships' => $gift_memberships, 'membership_days' => $membership_days,
+		'tiers' => $tiers, 'gift_memberships' => $gift_memberships, 'membership_days' => $membership_days, 'monthly_support' => $monthly_support,
 		'bonus_episodes' => $bonus_episodes, 'podcasts' => $podcasts, 'money' => $money);
 	return $out;
 }
@@ -71,7 +71,7 @@ function test_podcast_supporters_pages_and_widgets()
 	$folders = array('support' => 'public', 'supporters_home' => 'supporters', 'bonus_outtakes' => 'supporters', 'bonus_askus' => 'supporters',
 		'bonus_live' => 'supporters', 'product' => 'public', 'cart' => 'public', 'checkout' => 'public', 'order' => 'public', 'email_order' => 'private');
 	pg_assert_same(array_keys($folders), array_keys($d['pages']));
-	pg_assert_same(array('buy_listener', 'buy_friend', 'buy_patron', 'buy_gift', 'cart_link', 'product_detail', 'cart', 'checkout', 'order_view', 'email_order'),
+	pg_assert_same(array('buy_listener', 'buy_friend', 'buy_patron', 'buy_monthly', 'buy_gift', 'cart_link', 'product_detail', 'cart', 'checkout', 'order_view', 'email_order'),
 		array_keys($d['widgets']));
 	$known = array_flip(_test_ppd_page_keys());
 	$shop = _test_ppd_shop_keys();
@@ -113,6 +113,20 @@ function test_podcast_supporters_catalog()
 		pg_assert_false($p['shippable'], "$key: not shipped");
 		$skus[] = $p['sku'];
 	}
+	$monthly = $groups['support_monthly'];
+	pg_assert_same('supporters', $monthly['parent'], 'the monthly tier: under Supporters');
+	pg_assert_same(1, count($monthly['products']), 'the monthly tier: one product, so its buy box lists it alone');
+	$m = $monthly['products'][0];
+	pg_assert_same($d['monthly_support']['sku'], $m['sku'], 'the monthly tier\'s SKU');
+	pg_assert_same($d['tiers']['friend']['price'], $m['price'], 'charged at the Friend tier\'s prices');
+	pg_assert_same(array('period' => 'Monthly'), $m['recurring'], 'charged again every month until cancelled');
+	$cols = _pg_tpl_recurring_columns($m);
+	pg_assert_same('1', $cols['recurring'] ?? '', 'the catalog maker makes it a recurring product');
+	pg_assert_same('Monthly', $cols['payment_period'] ?? '', 'with the Monthly payment period');
+	pg_assert_same(0, $cols['number_of_payments'] ?? -1, 'charged until it is cancelled');
+	pg_assert_same(31, $m['membership_days'], 'each paid month renews the membership with no day between two charges');
+	pg_assert_false($m['shippable'], 'the monthly tier is not shipped');
+	$skus[] = $m['sku'];
 	$gift = $groups['support_gift']['products'][0];
 	pg_assert_same($d['gift_memberships']['gift']['sku'], $gift['sku'], 'the gift\'s SKU');
 	pg_assert_same($d['gift_memberships']['gift']['price'], $gift['price'], 'the gift\'s prices');
@@ -144,7 +158,19 @@ function test_podcast_supporters_support_page()
 		pg_assert_contains(json_encode($d['money']($t['price'])), $json, "$key: its price as the shop writes it");
 	}
 	pg_assert_contains(json_encode($d['money']($d['gift_memberships']['gift']['price'])), $json, 'the gift\'s price');
-	pg_assert_same(array('buy_listener', 'buy_friend', 'buy_patron', 'buy_gift'), _test_ppdu_widgets_placed($tree), 'a buy box per tier and the gift');
+	pg_assert_same(array('buy_listener', 'buy_friend', 'buy_patron', 'buy_monthly', 'buy_gift'), _test_ppdu_widgets_placed($tree), 'a buy box per tier, the monthly tier and the gift');
+	// The monthly tier's band: found by the site search, fading in.
+	$band = null;
+	foreach ($tree['children'] as $top) {
+		if (($top['props']['tag'] ?? '') !== 'main') continue;
+		foreach ($top['children'] as $n) {
+			if (($n['props']['id'] ?? '') === 'pd-monthly') $band = $n;
+		}
+	}
+	pg_assert_true($band !== null, 'the monthly tier has its own section #pd-monthly');
+	pg_assert_true(!empty($band['props']['searchSection']), 'the site search finds it');
+	pg_assert_same('fade', $band['props']['_fx']['effect'] ?? '', 'it fades in');
+	pg_assert_contains(json_encode($d['monthly_support']['title']), json_encode($d['catalog']), 'the monthly tier is in the catalog');
 	pg_assert_true(in_array('contact', _test_ppdu_links($tree), true), 'without the shop the support page links the contact page');
 	foreach (_test_ppd_shop_keys() as $key) {
 		pg_assert_false(in_array($key, _test_ppdu_links($tree), true), "the support page never links $key");

@@ -834,6 +834,11 @@ function submit_order($type) {
     // after an order discount (pg_order_charged_tax()).
     $charged_lines = array();
 
+    // The smallest unit of the order's currency: whole units of a market's
+    // currency without decimals, so every amount of the total is one the
+    // payment services charge as it is (pg_order_money_step()).
+    $money_step = pg_order_money_step((int) ($_SESSION['ecommerce']['order_id'] ?? 0));
+
     // loop through all nonrecurring products in order to get totals for order
     foreach ($nonrecurring_products as $product) {
 
@@ -877,7 +882,7 @@ function submit_order($type) {
     // (pg_order_charged_tax(); never below zero). A discount is only above
     // zero when the subtotal is.
     if ($discount && ($subtotal > 0)) {
-        $tax = pg_order_charged_tax($charged_lines, $discount);
+        $tax = pg_order_charged_tax($charged_lines, $discount, $money_step);
     }
     
     // get shipping total for all ship tos
@@ -898,7 +903,7 @@ function submit_order($type) {
     $shipping_less_from = 0;
 
     if (($shipping > 0) && pg_order_charges_settle_rates()) {
-        $settled = pg_order_charges_reachable($charged_lines, $discount, array('shipping' => $shipping));
+        $settled = pg_order_charges_reachable($charged_lines, $discount, array('shipping' => $shipping), $money_step);
 
         if ($settled['shipping'] < $shipping) {
             $shipping_less_row = db_item(
@@ -925,7 +930,7 @@ function submit_order($type) {
     // (pg_gift_card_applied_discount()).
     if ($total > 0) {
         $gift_card_discount = pg_gift_card_applied_discount($total, pg_gift_card_lines_part($charged_lines, $discount),
-            $credit_balance, $gift_card_balance - $credit_balance)['discount'];
+            $credit_balance, $gift_card_balance - $credit_balance, $money_step)['discount'];
     }
     
     // update the total to include the gift card discount
@@ -950,12 +955,12 @@ function submit_order($type) {
             (ECOMMERCE_SURCHARGE_PERCENTAGE > 0)
             && ($liveform->get_field_value('payment_method') == 'Credit/Debit Card')
         ) {
-            $surcharge = pg_percent_of($total, ECOMMERCE_SURCHARGE_PERCENTAGE);
+            $surcharge = pg_round_to_step(pg_percent_of($total, ECOMMERCE_SURCHARGE_PERCENTAGE), $money_step);
 
             // Like the shipping, a minor unit lower where it would leave a
             // rate's total no amount reaches (pg_order_charges_reachable()).
             if (pg_order_charges_settle_rates()) {
-                $surcharge = pg_order_charges_reachable($charged_lines, $discount, array('shipping' => $shipping, 'surcharge' => (int) $surcharge))['surcharge'];
+                $surcharge = pg_order_charges_reachable($charged_lines, $discount, array('shipping' => $shipping, 'surcharge' => (int) $surcharge), $money_step)['surcharge'];
             }
 
             $total = $total + $surcharge;
@@ -1541,7 +1546,7 @@ function submit_order($type) {
     }
 
     // A signed-in customer's contact groups may set a minimum order value
-    // (includes/fn/minimum_order.php): the goods in base-currency minor units.
+    // (includes/fn/minimum_order.php): the goods in the cart's minor units.
     // A payment's return is not refused here: the cart was checked when it
     // was sent to the payment and the payment may already be taken.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/minimum_order.php');
@@ -1942,7 +1947,7 @@ function submit_order($type) {
             // completing the order without a charge. A redirect driver's method is paid by its
             // driver below.
             default:
-                if (isset(pg_payment_driver_methods(true)[$liveform->get_field_value('payment_method')])) {
+                if (isset(pg_payment_checkout_driver_keys()[$liveform->get_field_value('payment_method')])) {
                     break;
                 }
 

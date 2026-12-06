@@ -6,8 +6,12 @@
  * channel. The server draws the card from the job for each reader
  * (includes/workspace/assist_card.php) and the conversation reads it again
  * with its tick while the job works; this file binds its buttons: a row's
- * approve and dismiss (today's change routes), View change (today's change
- * card in a drawer), Approve all, Dismiss all and Stop.
+ * approve and dismiss (today's change routes), See the difference (the
+ * proposal's drawer, drawn by includes/workspace/assist_diff.php, with
+ * Approve and apply, Edit, Dismiss, Have the assistant correct it and Open
+ * the record), Undo of a change the job applied, Approve all, Dismiss all,
+ * Undo this run and Stop, and the answers to a question of the job (a
+ * choice, Leave it or a typed answer, includes/workspace/assist_answers.php).
  *
  * assets/js/workspace.js draws the conversation and calls in here with its
  * own helpers. What a reader may do is decided by the server and checked
@@ -25,39 +29,201 @@
 (function () {
     'use strict';
 
-    // The change shown in the drawer, so a redraw of its card brings the
-    // drawer up to date too.
-    var shown = null;
+    // The proposal open in the difference drawer.
+    var diff = null;
 
-    // Today's card of one proposal (workspace.js changesNode()), in a drawer.
-    function viewChange(message, view, h, changeId) {
-        var node = h.offcanvas('ws-assist-change', h.t('assist_change'));
+    // "See the difference": the drawer of one proposal, drawn on the server
+    // for the reader (includes/workspace/assist_diff.php).
+    function openDiff(message, view, h, changeId) {
+        var node = h.offcanvas('ws-assist-diff', '');
 
-        shown = { message: message.id, change: changeId, node: node };
-        fillChange(message, view, h);
-        h.clear(node.querySelector('.drawer-footer')).classList.add('d-none');
-        h.showOffcanvas(node);
+        node.classList.add('ws-diff-drawer');
+        node.style.width = 'min(60rem, 100vw)';
+        diff = { message: message.id, change: changeId, node: node, view: view, h: h };
+
+        if (!node.getAttribute('data-ws-diff-bound')) {
+            node.setAttribute('data-ws-diff-bound', '1');
+            node.addEventListener('click', diffClick);
+        }
+
+        loadDiff();
+
+        if (!node.open) {
+            h.showOffcanvas(node);
+        }
     }
 
-    function fillChange(message, view, h) {
-        var body = h.clear(shown.node.querySelector('.drawer-body'));
-        var entry = ((message.assist && message.assist.changes) || {})[shown.change];
+    function loadDiff() {
+        var shown = diff;
+        var body = shown.node.querySelector('.drawer-body');
 
-        if (!entry) {
-            body.appendChild(h.el('p', 'pg-text-2', h.t('assist_gone')));
+        body.setAttribute('aria-busy', 'true');
+
+        shown.h.api('ws_assist_diff', { change_id: shown.change }).then(function (answer) {
+            if (diff === shown) {
+                fillDiff(answer || {});
+            }
+        }).catch(function () {
+            if (diff === shown) {
+                fillDiff({ body: '' });
+            }
+        });
+    }
+
+    function fillDiff(answer) {
+        var node = diff.node;
+        var header = node.querySelector('.drawer-header');
+        var close = header.querySelector('.btn-close');
+        var body = node.querySelector('.drawer-body');
+        var foot = node.querySelector('.drawer-footer');
+
+        Array.prototype.slice.call(header.children).forEach(function (child) {
+            if (child !== close) {
+                child.remove();
+            }
+        });
+
+        // Server-drawn: every word was escaped in assist_diff.php.
+        close.insertAdjacentHTML('beforebegin', answer.head || '');
+        body.removeAttribute('aria-busy');
+        body.innerHTML = answer.body || '';
+
+        if (!answer.body) {
+            body.appendChild(diff.h.el('p', 'pg-text-2', diff.h.t('assist_gone')));
+        }
+
+        // The foot lays its buttons out from the left, Dismiss and Open the
+        // record pushed to the right by a spacer.
+        foot.classList.remove('justify-content-end');
+        foot.innerHTML = answer.foot || '';
+        foot.classList.toggle('d-none', !answer.foot);
+        node.setAttribute('aria-label', (header.querySelector('.drawer-title') || {}).textContent || '');
+    }
+
+    // Edit: each field's box in place of the proposed words, Save and Cancel
+    // in place of the other buttons of the foot.
+    function editMode(on) {
+        var node = diff.node;
+
+        node.querySelectorAll('.ws-diff-input').forEach(function (input) {
+            input.hidden = !on;
+            input.parentNode.querySelector('[data-ws-diff-shown]').hidden = on;
+        });
+        node.querySelectorAll('.drawer-footer [data-ws-diff]').forEach(function (button) {
+            var what = button.getAttribute('data-ws-diff');
+
+            button.hidden = on ? ((what !== 'save') && (what !== 'cancel')) : ((what === 'save') || (what === 'cancel'));
+        });
+
+        var input = node.querySelector('.ws-diff-pane:not([hidden]) .ws-diff-input');
+
+        if (on && input) {
+            input.focus();
+        }
+    }
+
+    // Each field typed again is saved in turn; the drawer and the card are
+    // read again afterwards.
+    function saveEdits(button) {
+        var shown = diff;
+        var edits = [];
+
+        shown.node.querySelectorAll('.ws-diff-input').forEach(function (input) {
+            if (input.value !== input.defaultValue) {
+                edits.push({ field: input.closest('.ws-diff-pane').getAttribute('data-field'), value: input.value });
+            }
+        });
+
+        if (!edits.length) {
+            editMode(false);
             return;
         }
 
-        var changes = view.changesNode({ id: message.id, sender: message.sender, changes: [entry] });
-        var title = changes.querySelector('.ws-drafts-title');
+        button.disabled = true;
 
-        // The drawer's head names it; the box's own head names the writer
-        // of a reply, which a work card is not.
-        if (title) {
-            title.remove();
+        edits.reduce(function (chain, edit) {
+            return chain.then(function () {
+                return shown.h.api('ws_assist_change_edit', { change_id: shown.change, field: edit.field, value: edit.value });
+            });
+        }, Promise.resolve()).then(function () {
+            shown.h.toast(shown.h.t('assist_edited'), 'success');
+        }).catch(function (error) {
+            shown.h.fail(error);
+        }).then(function () {
+            button.disabled = false;
+            shown.view.sync();
+
+            if (diff === shown) {
+                loadDiff();
+            }
+        });
+    }
+
+    function decide(button, action) {
+        var shown = diff;
+
+        button.disabled = true;
+        shown.h.api(action, { change_id: shown.change }).catch(function (error) {
+            shown.h.fail(error);
+        }).then(function () {
+            button.disabled = false;
+            shown.view.sync();
+
+            if (diff === shown) {
+                loadDiff();
+            }
+        });
+    }
+
+    function diffClick(event) {
+        var button = event.target.closest('[data-ws-diff]');
+
+        if (!diff || !button || (button.tagName !== 'BUTTON') || button.disabled) {
+            return;
         }
 
-        body.appendChild(changes);
+        var what = button.getAttribute('data-ws-diff');
+
+        if (what === 'tab') {
+            button.parentNode.querySelectorAll('[role="tab"]').forEach(function (tab) {
+                var on = (tab === button);
+
+                tab.setAttribute('aria-selected', on ? 'true' : 'false');
+                tab.tabIndex = on ? 0 : -1;
+                document.getElementById(tab.getAttribute('aria-controls')).hidden = !on;
+            });
+        } else if (what === 'go') {
+            diff.change = parseInt(button.getAttribute('data-change') || '0', 10);
+            loadDiff();
+        } else if (what === 'apply') {
+            decide(button, 'ws_ai_change_apply');
+        } else if (what === 'dismiss') {
+            decide(button, 'ws_ai_change_dismiss');
+        } else if (what === 'edit') {
+            editMode(true);
+        } else if (what === 'cancel') {
+            loadDiff();
+        } else if (what === 'save') {
+            saveEdits(button);
+        } else if (what === 'correct') {
+            correct(button);
+        }
+    }
+
+    // "Have the assistant correct it": a reply to the card in the writing
+    // box, the record named; a decider's reply is read by the job.
+    function correct(button) {
+        var shown = diff;
+        var view = shown.view;
+
+        if (!view.channel || !view.channel.can_post || !view.drawReplyBar) {
+            return;
+        }
+
+        shown.h.hideOffcanvas(shown.node);
+        view.reply = (view.findMessage && view.findMessage(shown.message)) || { id: shown.message };
+        view.drawReplyBar();
+        view.insertText((button.getAttribute('data-title') || '') + ': ');
     }
 
     // One request at a time: the buttons wait while it runs, and every
@@ -101,8 +267,12 @@
             var what = button.getAttribute('data-ws-assist');
             var changeId = parseInt(button.getAttribute('data-change') || '0', 10);
 
-            if (what === 'view') {
-                viewChange(message, view, h, changeId);
+            var itemId = parseInt(button.getAttribute('data-item') || '0', 10);
+
+            if ((what === 'answer') || (what === 'leave') || (what === 'answer-text')) {
+                answer(wrap, button, view, h, card.job_id, itemId, what);
+            } else if (what === 'diff') {
+                openDiff(message, view, h, changeId);
             } else if (what === 'apply') {
                 send([button], view, h, 'ws_ai_change_apply', { change_id: changeId });
             } else if (what === 'dismiss') {
@@ -119,6 +289,21 @@
                 send(all(), view, h, 'ws_assist_decide_all', { job_id: card.job_id, decision: 'dismiss' }, function (answer) {
                     h.toast(answer.text, answer.left ? 'warning' : 'success');
                 });
+            } else if (what === 'undo') {
+                send([button], view, h, 'ws_agent_change_undo', { change_id: changeId }, function () {
+                    h.toast(h.t('assist_undone'), 'success');
+                });
+            } else if (what === 'undo-run') {
+                h.ask(h.t('assist_undo_ask', button.getAttribute('data-count')), h.t('assist_undo_run'), true).then(function (yes) {
+                    if (yes) {
+                        send(all(), view, h, 'ws_assist_undo_run', { job_id: card.job_id }, function (answer) {
+                            h.toast(answer.text, answer.failed ? 'warning' : 'success');
+                        });
+                    }
+                });
+            } else if (what === 'rule-add') {
+                // "Add to memory": the rule offered goes into the box's working notes.
+                send([button], view, h, 'ws_assist_rule_add', { job_id: card.job_id });
             } else if (what === 'stop') {
                 h.ask(h.t('assist_stop_ask'), h.t('assist_stop'), true).then(function (yes) {
                     if (yes) {
@@ -130,12 +315,44 @@
             }
         });
 
-        // The drawer of a change of this card follows the card.
-        if (shown && (shown.message === message.id) && shown.node.open) {
-            fillChange(message, view, h);
-        }
+        // Enter in a typed answer sends it.
+        wrap.addEventListener('keydown', function (event) {
+            var input = event.target.closest('[data-ws-assist-input]');
+
+            if (input && (event.key === 'Enter') && !event.isComposing) {
+                event.preventDefault();
+                event.stopPropagation();
+
+                var go = wrap.querySelector('[data-ws-assist="answer-text"][data-item="' + input.getAttribute('data-ws-assist-input') + '"]');
+
+                if (go && !go.disabled) {
+                    go.click();
+                }
+            }
+        });
 
         return wrap;
+    }
+
+    // A question answered: a choice, Leave it or the typed words; the job
+    // works again for the record unless it is left.
+    function answer(wrap, button, view, h, jobId, itemId, what) {
+        var input = wrap.querySelector('[data-ws-assist-input="' + itemId + '"]');
+        var words = (what === 'answer') ? (button.getAttribute('data-answer') || '') : ((what === 'answer-text') && input ? input.value.trim() : '');
+
+        if ((what === 'answer-text') && !words) {
+            if (input) {
+                input.focus();
+            }
+
+            return;
+        }
+
+        var buttons = Array.prototype.slice.call(wrap.querySelectorAll('button[data-item="' + itemId + '"]'));
+
+        send(buttons, view, h, 'ws_assist_answer', { job_id: jobId, item_id: itemId, answer: words, leave: (what === 'leave') ? 1 : 0 }, function () {
+            h.toast(h.t('assist_answered'), 'success');
+        });
     }
 
     window.PGWsAssist = { node: node };

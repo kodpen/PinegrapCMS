@@ -105,7 +105,7 @@ function test_cityhall_public_links_name_template_pages()
 {
 	$keys = array(
 		'home', 'services', 'mayor', 'council', 'departments', 'city', 'service_points', 'numbers', 'faq',
-		'notices', 'notice', 'events', 'event', 'request', 'my_requests', 'meet', 'privacy',
+		'notices', 'notice', 'events', 'event', 'request', 'my_requests', 'meet', 'book_online', 'privacy',
 		'contact', 'newsletter', 'blog', 'blog_post', 'search', 'my_account', 'login', 'register',
 	);
 	foreach (array_keys(_test_cyp_load()['service_areas']) as $key) $keys[] = 'service_' . $key;

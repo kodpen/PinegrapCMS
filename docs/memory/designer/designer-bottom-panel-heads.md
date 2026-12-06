@@ -1,23 +1,31 @@
 ---
 name: designer-bottom-panel-heads
-description: The Page Design Studio bottom panel heads (30 px, one chevron at the right end, tags, "No element selected", the narrow Styles head) and the status bar line, Help and Validate
+description: Page Design Studio bottom panel: stays at the bottom (no side docking), parts by its own width, widths and floors, heads with tabs and one chevron, the tools row, the size badge
 ---
 
-## How are the bottom panel's heads drawn?
-- Three parts side by side, each with a 30 px head in sentence case at 12.5 px: HTML (and its code view switch, "Edit"), Attributes, Styles. Board F5 of `designer-frame-tidy-drawing.md`, step FR3.
-- The chevron that shuts the panel (`#sd-bp-collapse`) is the last control of the Styles head, the panel's right end; the shut strip shows it at its right end too. Before FR3 it stood in the HTML head, in the middle of the panel.
-- The selected element's tag stands beside Attributes and Styles as the bare tag (`h1`), or "3 elements" for a multi-selection. The Styles one is written by the live `renderStylesPanel()`; it was never written before.
+## Why does the panel stay at the bottom?
+- Owner (2026-12-05): "Yana sabitleme olmasın": the panel keeps its place under the canvas and is drawn anew so no head runs out of it; it shows side by side the parts its own width holds, the rest are tabs, and it gets a Console tab with a line (`workflow/decisions-made-product-166.md`, drawing `designer-bottom-panel-drawing.md`). A panel docked at the left or right is not built.
+- Nothing of it is stored on the server: no table, column or setting. A browser keeps the open tab (`pinegrap_designer_bp_tab`), the shut state and height (`designer-right-column.md`) and the Console's paste answer (`designer-console-line.md`).
+
+## How are the parts laid out?
+- By the panel's own width (`_sdBpForm()`, a ResizeObserver on `#sd-bottom-panel`), so a side column opened or folded changes it at once: three parts from 860 px (HTML, Attributes, the third part), two from 520 px (classes `sd-bp-n2`: HTML, and one part with the tabs "Styles", "Attributes", "Console"), one under it (`sd-bp-n1`: the tabs "HTML", "Attributes", "Styles", "Console"). Shut or docked the panel keeps three. Since #13771; fixes #13607.
+- Three parts: `1fr 5px 240px 5px 1.25fr`, floors HTML 200, Attributes 200, the third part 300 px. The splitters write `--sd-bp-col-w-1` / `-2`; the first keeps the sum of HTML and Attributes, the second keeps HTML (`_sdBpDragCols()`). Widths that no longer fit are fitted and written back, HTML giving way first (`_sdBpFitCols()`). They are not stored across visits.
+- A part that became a tab lies over the third part under its head (absolute in its grid area). The open tab is `data-bp-tab` on the panel, kept per browser in `pinegrap_designer_bp_tab` (`_sdBpTab()`): a tab that is a part of its own again gives "Styles". Selecting an element never changes it.
+- Why: with both side columns open each third was 146 to 285 px and the Styles head, the chevron first, was cut (#13607).
+
+## How are the heads drawn?
+- 30 px, sentence case at 12.5 px. HTML carries its code view switch, "Edit" (in the one-part form it stands in the HTML tab's tools row); Attributes carries the bare tag (`h1`, "3 elements").
+- The third part's head holds only its tabs (`#sd-bp-tabs`, a segmented control) and the chevron that shuts the panel (`#sd-bp-collapse`) at its right end, so it is whole at every width. With three parts the tabs are "Styles" and "Console" (`designer-console-list.md`); shut or docked the head shows its name, "Styles".
+- Under it a 32 px tools row belongs to the open tab (`#sd-styles-tools`, the Console's `#sd-console-tools`). Styles: the bare tag, "Search rules..." taking the free width, "Create", "Export to a File" as its icon with the words in its tip. Attributes as a tab has none.
+- The narrow Styles head (under 460 px, the search laid over the head) is gone with BP1.
 
 ## What do Attributes and Styles say with nothing selected?
-- One line at the top of the part, "No element selected" (`_sdBpNoneHtml()`, class `sd-bp-none`); the large icons in the middle are gone.
+- One line at the top of the part, "No element selected" (`_sdBpNoneHtml()`, class `sd-bp-none`); the large icons in the middle are gone. `renderStylesTabPane()` draws the same line since BP1.
 
-## What does the Styles head do when it is narrow?
-- Under 460 px of the part's own width (`_sdBpStylesNarrow()`, a ResizeObserver on `#sd-bp-quad-tr`, class `sd-bp-styles-narrow`) "Create" keeps its word, "Export to a File" is its icon and the rules' search is a button (`#sd-styles-find-btn`) that lays the field over the head (`sd-find-open`). Escape, or leaving it empty, shuts it; a typed search keeps it open. Tests in `tests/designer_right_column_test.php`.
-- Why: the head ran out of its part and its last control was cut.
+## Where does the size badge stand?
+- `_positionSizeBadge()` clamps its left to the canvas wrapper and its top above the bottom panel's top edge: an element running under the panel keeps its badge on the canvas (#13607).
 
-## What does the status bar show?
-- 24 px: the selection's path; "Saved 19 hours ago by admin" (`lang('Saved {var:1} by {var:2}')` in `designer_screen.php`; after an AJAX save the date and the user with the same words); Help with its word (`#sd-status-shortcuts`, the first tour's last stop); Validate.
-- Validate shows its result in its place: "Validate" until the first check has run, then "Valid", "1 problem" or "N problems" (`updateValidationChip(ran)`; `scheduleValidation()` passes `true`).
-- The design Settings summary shows the saved line as it stands, no longer behind "Last saved:".
+## Where is the status bar?
+- Under the panel, in its own file: `designer-status-bar.md`.
 
 Related: docs/memory/designer/designer-right-column.md, docs/memory/designer/designer-frame-tidy-drawing.md

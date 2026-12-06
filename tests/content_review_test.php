@@ -59,6 +59,20 @@ function test_content_review_next_date()
 	pg_assert_same(null, pg_content_review_next_date('', 3), 'no today: cleared');
 }
 
+function test_content_review_next_date_west_of_utc()
+{
+	// The target month's length must not depend on the site's zone: west of
+	// UTC, midnight UTC on the 1st is still the month before.
+	$zone = date_default_timezone_get();
+	date_default_timezone_set('America/New_York');
+	$april = pg_content_review_next_date('2026-01-31', 3);
+	$march = pg_content_review_next_date('2026-12-31', 3);
+	date_default_timezone_set($zone);
+
+	pg_assert_same('2026-04-30', $april, '31 January + 3 months is 30 April, never 31 April');
+	pg_assert_same('2027-03-31', $march, '31 December + 3 months is 31 March, not 28 March');
+}
+
 function test_content_review_intervals()
 {
 	pg_assert_same(array(0, 3, 6, 12), pg_content_review_intervals(), 'not at all, 3, 6, 12 months');

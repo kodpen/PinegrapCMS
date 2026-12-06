@@ -202,3 +202,38 @@ function test_workspace_agent_who_wakes_instruction_lines()
 	pg_assert_true(strpos($request, 'you may say where you are') === false, 'progress is no longer optional');
 	pg_assert_contains('When a request takes longer than a few minutes, say where you are', $request);
 }
+
+// The tag of an agent rings people and wakes no agent: the instructions say
+// so beside the naming line, and the block closes with it, within its limit
+// with twelve agents and with none.
+function test_workspace_agent_who_wakes_everyone_line()
+{
+	$sentence = '@herkes or @everyone written by an application rings every person of the room and wakes no agent; to reach agents, name each one.';
+	$writing = ws_agent_instructions_writing_lines();
+	$naming = 0;
+
+	foreach ($writing as $i => $line) {
+		if (strpos($line, 'Name an agent with @') !== false) {
+			$naming = $i;
+		}
+	}
+
+	pg_assert_contains($sentence, implode("\n", $writing), 'the instructions name the tag');
+	pg_assert_contains($sentence, (string) ($writing[$naming + 1] ?? ''), 'beside the line on naming an agent');
+
+	$rows = array();
+
+	for ($i = 2; $i <= 13; $i++) {
+		$rows[] = workspace_agent_who_wakes_test_row($i, 'agent' . $i, 'replies', '', array('name' => str_repeat('Long name ', 10)));
+	}
+
+	$lines = ws_agent_brief_who_wakes_lines($rows, workspace_agent_who_wakes_test_reader(), array('handle' => '@agent2', 'registry' => true), array('Claude', 'Pinegrap AI'), true);
+	$text = implode("\n", $lines);
+
+	pg_assert_contains($sentence, $text, 'the block holds the sentence with twelve agents');
+	pg_assert_true(mb_strlen($text) <= 1000, 'at most 1,000 characters with twelve agents, got ' . mb_strlen($text));
+	pg_assert_contains($sentence, end($lines), 'it closes the block');
+
+	$none = ws_agent_brief_who_wakes_lines(array(), workspace_agent_who_wakes_test_reader());
+	pg_assert_contains($sentence, end($none), 'and closes it when no agent is reached');
+}

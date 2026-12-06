@@ -73,7 +73,17 @@ function test_workspace_rounder_head_actions()
 	$center = workspace_rounder_head_method('drawCenter');
 
 	pg_assert_contains("var card = el('div', 'ws-channel-card pg-round');", $center, 'the card is the rounder scope: its icon buttons are circles');
-	pg_assert_contains("var addTask = button('pg-button pg-button-quiet pg-button-sm ws-head-wide', t('new_task'), 'bi-check2-square');", $center, 'New task is a pill with its word');
+	pg_assert_contains("var addTask = button('pg-button pg-button-quiet pg-button-sm ws-head-wide', t('new_task'), 'bi-plus-lg');", $center, 'New task is a quiet pill with its word and a plus');
+
+	// At the head's end: the faces, New task, search, channel info, the calls, the tour, the menu.
+	$order = array('actions.appendChild(faces);', 'actions.appendChild(addTask);', 'actions.appendChild(find);', 'actions.appendChild(info);', 'actions.appendChild(callTools);', 'actions.appendChild(tour);', 'actions.appendChild(self.channelMenu());');
+	$at = -1;
+
+	foreach ($order as $step) {
+		$next = strpos($center, $step);
+		pg_assert_true($next !== false && $next > $at, 'the head\'s end in the drawn order: ' . $step);
+		$at = (int) $next;
+	}
 
 	$js = workspace_rounder_head_js();
 
@@ -83,6 +93,18 @@ function test_workspace_rounder_head_actions()
 	$css = workspace_rounder_head_css();
 
 	pg_assert_contains('border-radius: var(--pg-radius-card);', workspace_rounder_head_block($css, '.ws-channel-card'), 'the card reads the card token');
+
+	$button = workspace_rounder_head_block($css, '.ws-head-actions .pg-icon-button');
+
+	pg_assert_contains('width: var(--pg-icon-button-round);', $button, 'a head icon button is the rounder circle');
+	pg_assert_contains('height: var(--pg-icon-button-round);', $button);
+	pg_assert_contains('background: var(--pg-quiet);', $button, 'with the quiet fill at rest');
+
+	$toggle = workspace_rounder_head_block($css, '.ws-channels-toggle');
+
+	pg_assert_contains('border-radius: var(--pg-radius-round);', $toggle, 'the way back on a phone is the quiet pill');
+	pg_assert_contains('background: var(--pg-quiet);', $toggle);
+	pg_assert_contains('color: var(--pg-fg-body);', $toggle, 'with no violet');
 }
 
 function test_workspace_rounder_head_tabs_track()

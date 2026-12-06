@@ -621,7 +621,7 @@ $standard_widgets = array(
                             $icon('bi-journal-x', 'display-5 text-body-tertiary'),
                             $heading('h2', lang('Post not found'), 'h3 fw-semibold mt-3'),
                             $para(lang('This post could not be found. It may have been removed.'), 'text-body-secondary mb-4', $bind('not_found')),
-                            $link(lang('Back to Market News'), '{{page:blog}}', 'btn btn-primary rounded-pill px-4'),
+                            $link(lang('Back to Market News'), '{{page:blog}}', 'btn btn-primary px-4'),
                         ), $show_when('record_not_found')),
                         $el('article', '', lang('Post'), array(
                             $el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-2 mb-3', lang('Toolbar'), array(
@@ -748,7 +748,7 @@ $standard_widgets = array(
                             $icon('bi-chat-left-dots', 'display-5 text-body-tertiary'),
                             $heading('h2', lang('Conversation not found'), 'h3 fw-semibold mt-3'),
                             $para(lang('This conversation could not be found, or it is not yours to read.'), 'text-body-secondary mb-4', $bind('not_found')),
-                            $link(lang('Back to the inbox'), '{{page:inbox}}', 'btn btn-primary rounded-pill px-4'),
+                            $link(lang('Back to the inbox'), '{{page:inbox}}', 'btn btn-primary px-4'),
                         ), $show_when('record_not_found')),
                         $el('div', '', lang('Conversation'), array(
                             $el('div', 'alert alert-success d-flex gap-2', lang('Sent Notice'), array(

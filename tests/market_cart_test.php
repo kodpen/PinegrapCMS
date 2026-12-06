@@ -25,11 +25,11 @@ function test_market_cart_state()
 	pg_assert_same(null, pg_market_cart_state_for(2, 'EUR', 'x', 'none', 'TRY'), 'a rate that is not a number');
 
 	$state = pg_market_cart_state_for(2, 'eur', '0.03', 'end99', 'TRY');
-	pg_assert_same(array('market_id' => 2, 'code' => 'EUR', 'rate' => 0.03, 'rounding' => 'end99'), $state);
+	pg_assert_same(array('market_id' => 2, 'code' => 'EUR', 'rate' => 0.03, 'rounding' => 'end99', 'step' => 1), $state);
 
 	// A market in the base currency rounds at rate 1, whatever the row says.
 	$base = pg_market_cart_state_for(3, 'TRY', 0, 'whole', 'TRY');
-	pg_assert_same(array('market_id' => 3, 'code' => '', 'rate' => 1.0, 'rounding' => 'whole'), $base);
+	pg_assert_same(array('market_id' => 3, 'code' => '', 'rate' => 1.0, 'rounding' => 'whole', 'step' => 1), $base);
 	pg_assert_same(3, pg_market_cart_state_for(3, '', 0, 'bogus', 'TRY')['market_id'], 'no code is base');
 	pg_assert_same('none', pg_market_cart_state_for(3, '', 0, 'bogus', 'TRY')['rounding'], 'an unknown rule is none');
 }
@@ -142,6 +142,12 @@ function test_market_cart_wiring()
 	pg_assert_same(3, substr_count(file_get_contents($root . 'includes/fn/designer.php'), 'pg_market_cart_drawn(function ()'), 'the cart, express order and shipping method widgets');
 	pg_assert_contains('pg_market_cart_display_begin()', file_get_contents($root . 'includes/panel/commerce.php'), 'the express order\'s method list prints in the cart currency');
 	pg_assert_contains('pg_market_cart_seal(', file_get_contents($root . 'submit_order.php'), 'the order is placed at its rate');
+
+	// A fixed-price donation from the product page is the product's price in
+	// the cart's market: add_order_item() keeps a donation's amount as it is.
+	$detail = file_get_contents($root . 'catalog_detail.php');
+	pg_assert_contains('$donation_amount = pg_market_cart_price($price, $product_id) * $actual_quantity;', $detail, 'a product page donation is priced in the market');
+	pg_assert_true(strpos($detail, 'pg_market_cart_sync();') < strpos($detail, 'pg_market_cart_price($price'), 'the cart follows the market before the donation is priced');
 }
 
 // The express order adds the "(base total) *" note and its disclaimer only

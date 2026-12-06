@@ -385,6 +385,13 @@
         body.appendChild(pgDash.tiles(data.tiles));
         body.appendChild(el("p", "pg-dash-card-note", data.range));
 
+        // The last reading failed: the figures are from the one before.
+        if (data.failed) {
+            var failed = el("p", "pg-dash-card-note pg-dash-ga-failed", data.failed);
+            failed.setAttribute("role", "status");
+            body.appendChild(failed);
+        }
+
         if ((data.sources || []).length) {
             body.appendChild(el("h3", "pg-dash-rows-title", data.sources_title));
             var bar = el("div", "pg-dash-stack");

@@ -55,6 +55,9 @@ function test_wedding_assembly_template_offered()
 	pg_assert_true(!isset($tpl['requires']), 'the template opens without the shop');
 	pg_assert_true(!empty($tpl['catalog']), 'the deposits and gift cards\' catalog');
 	pg_assert_same(4, count($tpl['highlights']));
+	pg_assert_true(version_compare($tpl['version'], '2.1.0', '>='), 'raised for the product reviews');
+	pg_assert_same(array('commerce', 'forms'), pg_design_template_features($tpl), 'Publish switches on the shop and the forms');
+	pg_assert_same(array(), pg_design_template_features_unknown($tpl), 'every name known');
 	pg_assert_same(array('root', 'public', 'registration', 'private'), array_keys($tpl['folders']));
 	pg_assert_same('luxe', $tpl['look']);
 	pg_assert_same('sage', $tpl['palette'], 'the palette the e-mails\' greens are made for');
@@ -176,15 +179,16 @@ function test_wedding_assembly_comment_threads()
 	$tpl = _tpl_threads_tpl('pinegrap-wedding');
 	_tpl_threads_check_no_fixed_block('pinegrap-wedding', array(
 		'conversation_replies' => 'comments', 'email_comment' => 'comments',
-		'enquiry_messages' => 'comments', 'post_comments' => 'comments',
+		'enquiry_messages' => 'comments', 'post_comments' => 'comments', 'product_reviews' => 'comments',
 	));
 	$labels = array('blog_post' => lang('Comment'), 'enquiry_view' => lang('Message'),
-		'conversation' => lang('reply'));
+		'conversation' => lang('reply'), 'product' => lang('Review'));
 	foreach ($labels as $key => $label) {
 		$c = _tpl_threads_page($tpl, $key)['comments'];
 		pg_assert_same($label, $c['label'], $key . ': its label');
 		pg_assert_true($c['login'] && $c['auto_publish'], $key . ': signed in, published at once');
 	}
+	pg_assert_true(!empty(_tpl_threads_page($tpl, 'product')['comments']['rating']), 'a product\'s reviews carry stars');
 	foreach (_test_wd_asm_threads() as $key => $t) {
 		_tpl_threads_check_thread('pinegrap-wedding', $key, $t);
 		_tpl_threads_check_draws('pinegrap-wedding', $key, $t);

@@ -1802,6 +1802,8 @@ function pg_tiktok_shop_order_packages($order, $currency, $no_address)
             // The update time, on the scale the pull is asked on: "Try again"
             // moves the pull cursor back to it.
             'placed_at'         => isset($order['update_time']) ? (int) $order['update_time'] : 0,
+            // When the buyer placed it: the order is dated by this.
+            'ordered_at'        => isset($order['create_time']) ? (int) $order['create_time'] : 0,
             'currency'          => $order_currency,
             'customer'          => array(
                 'first_name' => $first_name,

@@ -1,0 +1,5 @@
+# assets/js/pg_theme_picker.min.js
+# The theme picker: the installer's Design step and the New design
+# window print it, the designer loads it on first use; no jQuery.
+
+assets/js/pg_theme_picker.js

@@ -187,10 +187,11 @@ function ws_canvas_split_uniform($m)
  */
 function ws_canvas_split_text_lines($node)
 {
-    $number = function ($el, $name) {
-        $n = ws_canvas_svg_numbers($el->getAttribute($name));
-
-        return (count($n) === 1) ? $n[0] : null;
+    // An em is the text's size; a span with a size of its own is refused
+    // below.
+    $size = ws_canvas_split_number(ws_canvas_split_inherited($node, 'font-size')) ?: 16.0;
+    $number = function ($el, $name) use ($size) {
+        return ws_canvas_split_length($el->getAttribute($name), $size);
     };
 
     foreach (array('rotate', 'textLength', 'dx', 'dy') as $name) {
@@ -251,11 +252,13 @@ function ws_canvas_split_text_lines($node)
 
         $sx = $span->hasAttribute('x') ? $number($span, 'x') : $x;
         $sy = $span->hasAttribute('y') ? $number($span, 'y') : (($at !== null) ? $at : $y);
-        $sy += $span->hasAttribute('dy') ? (float) $number($span, 'dy') : 0;
+        $dy = $span->hasAttribute('dy') ? $number($span, 'dy') : 0.0;
 
-        if (($sx === null) || ($sy === null) || (($i > 0) && (abs($sx - $x) > 1e-6))) {
+        if (($sx === null) || ($sy === null) || ($dy === null) || (($i > 0) && (abs($sx - $x) > 1e-6))) {
             return null;
         }
+
+        $sy += $dy;
 
         if ($i === 0) {
             $x = $sx;
@@ -409,7 +412,11 @@ function ws_canvas_split_picture_layer($node, $m, $file)
     $h = ws_canvas_split_number($node->getAttribute('height'));
     $fit = trim($node->getAttribute('preserveAspectRatio'));
 
-    if (($w <= 0) || ($h <= 0) || !ws_canvas_split_uniform($m) || ($node->getAttribute('class') !== '')) {
+    // Opacity and display as an attribute or in the style, its own or the
+    // root's, as a text layer reads them.
+    $opacity_text = ws_canvas_split_inherited($node, 'opacity');
+
+    if (($w <= 0) || ($h <= 0) || !ws_canvas_split_uniform($m) || ($node->getAttribute('class') !== '') || (strtolower(ws_canvas_split_inherited($node, 'display')) === 'none')) {
         return null;
     }
 
@@ -431,7 +438,7 @@ function ws_canvas_split_picture_layer($node, $m, $file)
     }
 
     $box = ws_canvas_split_place(array('x' => $x, 'y' => $y, 'w' => $w, 'h' => $h), $m);
-    $opacity = ($node->getAttribute('opacity') === '') ? 1 : ws_canvas_split_number($node->getAttribute('opacity'));
+    $opacity = ($opacity_text === '') ? 1 : ws_canvas_split_number($opacity_text);
 
     if (!$box || !empty($box['mirror'])) {
         return null;

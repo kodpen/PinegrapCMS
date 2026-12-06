@@ -650,8 +650,11 @@ function erp_api_stock_counts_apply($params)
     $count = erp_api_stock_count_for_write((int) $params['id']);
 
     // A line whose product stopped tracking stock is not applied, so it is
-    // no change (erp_stock_count_line_skip()).
-    $lines = db_item("SELECT COUNT(*) AS line_count, SUM(p.inventory = '1' AND i.counted <> p.inventory_quantity) AS changes
+    // no change (erp_stock_count_line_skip()); the others change by
+    // erp_stock_count_target().
+    $lines = db_item("SELECT COUNT(*) AS line_count, SUM(p.inventory = '1' AND " . (erp_stock_count_scan_stock_ready()
+            ? "GREATEST(0, IF(i.scan_stock IS NULL, i.counted, CAST(i.counted AS SIGNED) + CAST(p.inventory_quantity AS SIGNED) - i.scan_stock)) <> p.inventory_quantity"
+            : "i.counted <> p.inventory_quantity") . ") AS changes
         FROM erp_stock_count_items i
         INNER JOIN products p ON p.id = i.product_id
         WHERE i.count_id = '" . (int) $count['id'] . "'");
@@ -749,7 +752,9 @@ function erp_api_stock_minimums_save($params)
     // stock without a word; the caller is told instead.
     $products = array();
 
-    foreach ((array) db_items("SELECT id, name, short_description, inventory FROM products WHERE id IN (" . implode(',', array_keys($values)) . ")") as $row) {
+    // A product in the catalogue's Recycle Bin is answered as a missing one,
+    // as the Minimum stock screen's quick edit does.
+    foreach ((array) db_items("SELECT id, name, short_description, inventory FROM products WHERE id IN (" . implode(',', array_keys($values)) . ")" . pg_catalog_bin_live_sql('products')) as $row) {
         $products[(int) $row['id']] = $row;
     }
 
@@ -785,7 +790,7 @@ function erp_api_stock_minimums_save($params)
             p.inventory_quantity, p.enabled, COALESCE(m.min_quantity, 0) AS min_quantity
         FROM products p
         LEFT JOIN erp_stock_minimums m ON m.product_id = p.id
-        WHERE p.id IN (" . implode(',', array_keys($values)) . ")
+        WHERE p.id IN (" . implode(',', array_keys($values)) . ")" . pg_catalog_bin_live_sql('p') . "
         ORDER BY p.id ASC") as $row) {
         $levels[] = erp_api_stock_level_present($row);
     }

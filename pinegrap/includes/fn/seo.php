@@ -3561,69 +3561,6 @@ function pg_page_own_url($address = null)
 }
 
 /**
- * Disallow lines that block crawling of the pages marked noindex.
- *
- * Returns one "Disallow: ..." line per entry and no User-agent line of its own:
- * a rule belongs to whichever group it is written into, and choosing that group
- * is the caller's job. Empty when the feature has nothing to say, so a site with
- * no noindex page gets exactly the robots.txt it got before this existed.
- */
-function pg_build_robots_disallow_rules()
-{
-    // PATH is defined by both entry points that can reach robots.txt, but this
-    // function builds absolute paths and has nothing to fall back on without it.
-    if (!defined('PATH') || !pg_page_noindex_ready()) {
-        return array();
-    }
-
-    $pages = db_items(
-        "SELECT
-            page_name,
-            page_folder,
-            page_home
-        FROM page
-        WHERE noindex = '1'
-        ORDER BY page_name ASC");
-
-    $rules = array();
-
-    foreach ($pages as $page) {
-        // A page behind a login is already out of reach for a crawler, and
-        // robots.txt is world readable: naming it here would publish the
-        // address of something the operator is keeping private.
-        if (get_access_control_type($page['page_folder']) != 'public') {
-            continue;
-        }
-
-        // The home page answers on the site root as well as under its own name.
-        if ($page['page_home'] == 'yes') {
-            $rules[] = 'Disallow: ' . PATH . '$';
-        }
-
-        $page_name = trim($page['page_name']);
-
-        if ($page_name == '') {
-            continue;
-        }
-
-        $path = PATH . encode_url_path($page_name);
-
-        // Three anchored rules rather than one prefix rule. A bare
-        // "Disallow: /search" also matches /search-engine-optimisation, which is
-        // a different page nobody asked to hide. '$' ends the match, '?' pins
-        // the query string form the site search page answers on, and the
-        // trailing slash covers the item addresses a list view builds below its
-        // own name. Both characters are part of the robots.txt grammar in
-        // RFC 9309, so a conforming crawler has to honour them.
-        $rules[] = 'Disallow: ' . $path . '$';
-        $rules[] = 'Disallow: ' . $path . '?';
-        $rules[] = 'Disallow: ' . $path . '/';
-    }
-
-    return array_values(array_unique($rules));
-}
-
-/**
  * Write the rules into the operator's own catch-all group.
  *
  * Returns the rewritten robots.txt text, or FALSE when the operator's text has
@@ -6973,6 +6910,96 @@ function pg_sitemap_catalog_item_path($item, $path, $catalog_page_name, $detail_
         && ($item['type'] == 'product_group') && ($item['display_type'] == 'browse');
 
     return $path . encode_url_path((string) ($browse ? $catalog_page_name : $detail_page_name)) . '/' . encode_url_path($address_name);
+}
+
+// The most addresses one sitemap file may hold (sitemaps.org); a search
+// engine refuses a larger file as a whole.
+define('PG_SITEMAP_URL_LIMIT', 50000);
+
+/**
+ * The first $limit <url> entries of the sitemap's entries, as
+ * get_sitemap_info() writes them (each opens with "    <url>" on its own
+ * line). The pages come first there, then the items behind them, so a site
+ * with more addresses than one file holds keeps its pages. Pure.
+ *
+ * @param string $urls  the entries, without <urlset>
+ * @param int    $limit
+ * @return string
+ */
+function pg_sitemap_cap_urls($urls, $limit)
+{
+    $urls = (string) $urls;
+    $limit = max(0, (int) $limit);
+    $offset = 0;
+
+    for ($n = 0; $n <= $limit; $n++) {
+        $at = strpos($urls, '    <url>', $offset);
+
+        if ($at === false) {
+            return $urls;
+        }
+
+        if ($n === $limit) {
+            return (string) substr($urls, 0, $at);
+        }
+
+        $offset = $at + 9;
+    }
+
+    return $urls;
+}
+
+/**
+ * Whether a page's own canonical address (page.canonical_url) names another
+ * address than the one sitemap.xml would list for it. Such a page tells the
+ * search engines that the other address is the one to index, so listing its
+ * own address beside it sends them two answers. Read the way
+ * get_page_content() draws the canonical link (pg_page_canonical_href()): a
+ * stored value that no longer passes the check is ignored there, and here.
+ * Pure.
+ *
+ * @param string|null $stored page.canonical_url
+ * @param string      $base   URL_SCHEME . HOSTNAME_SETTING
+ * @param string      $own    the page's own address, unescaped
+ * @return bool
+ */
+function pg_sitemap_canonical_elsewhere($stored, $base, $own)
+{
+    if (((string) $stored === '') || !function_exists('pg_page_canonical_href')) {
+        return false;
+    }
+
+    $href = pg_page_canonical_href((string) $stored, $base);
+
+    return ($href !== '') && ($href !== (string) $own);
+}
+
+/**
+ * Where sitemap.xml lists an item a Catalog widget reaches: a browse product
+ * group under the widget's own page ('listing'), a select product group or a
+ * product under the page of its Catalog Detail widget ('detail'), nothing
+ * ('') for an item with no address name. The home page shows a group only
+ * through ?cat=, so a Catalog widget there lists no group of its own; its
+ * products still open on the detail page, which is their address. Pure.
+ *
+ * @param array $item         a get_catalog_items_for_sitemap() item
+ * @param bool  $host_is_home whether the widget sits on the home page
+ * @return string 'listing', 'detail' or ''
+ */
+function pg_sitemap_widget_catalog_item_target($item, $host_is_home)
+{
+    if (!isset($item['address_name']) || ((string) $item['address_name'] === '')) {
+        return '';
+    }
+
+    $browse = isset($item['type'], $item['display_type'])
+        && ($item['type'] == 'product_group') && ($item['display_type'] == 'browse');
+
+    if ($browse) {
+        return $host_is_home ? '' : 'listing';
+    }
+
+    return 'detail';
 }
 
 /**

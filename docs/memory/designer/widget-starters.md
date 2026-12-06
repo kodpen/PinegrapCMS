@@ -20,6 +20,7 @@ module: widgets_starters
 - W20b-1 (#3200): catalog card (`catalog_listing`: card grid, list with the picture beside, picture tiles), form list (`form_list_view`: three cards, one record, two wide cards to a row), recent comments (`comments_recent`: cards, quotes).
 - W20b-2 (#3234), whole layouts: product detail (`catalog_item_view`: pictures beside with the texts below, one centred column with disclosures), cart (`shopping_cart`: one column with the summary below, product cards with the summary beside), order preview (`order_preview`: the order beside billing and payment, numbered steps), form detail (`form_item_view`: a plain column with a line, a card with a heading band; both say when there is no record).
 - Further kinds: later slices of the same shape.
+- How a catalog card's name link covers the card: [[catalog-starter-stretched-link]].
 
 ## What does the test pin?
 - `tests/widget_starters_test.php`: every binding value is in the kind's designer palette (the `SW_*` lists `check_bindings.php` compares with the renderers), every `eo_visible_if` flag is listed for the kind in `SW_VISIBILITY_FLAGS`, every action, section or control value is one the kind's Default uses, every marker names a part the Default's source (with its part helpers) has; one main loop per body; no style attribute or fixed colour; the listing shape and keys; the wiring.

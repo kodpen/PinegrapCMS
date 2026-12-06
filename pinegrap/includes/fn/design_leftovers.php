@@ -79,14 +79,18 @@ function pg_design_leftover_refs($json)
  * outside the design places. Pure.
  *
  * @param string $template_id  the design's style_template
- * @param array  $design_trees tree JSON of the design's pages, binned ones too
- * @param array  $other_trees  tree JSON of every other page, binned ones too
+ * @param array  $design_trees the design's pages, binned ones too: each its
+ *                             tree JSON, or the id set
+ *                             pg_design_leftover_refs() read from it
+ * @param array  $other_trees  every other page, binned ones too, the same way
  * @param array  $rows         id => shared_components row (id, category,
  *                             system_region_config, tree_json): every row
  *                             that is marked or places another
+ * @param int[]  $shown        components something other than a page tree
+ *                             draws: a pop-up's (auto_dialogs.component_id)
  * @return int[] ascending
  */
-function pg_design_leftover_components($template_id, $design_trees, $other_trees, $rows)
+function pg_design_leftover_components($template_id, $design_trees, $other_trees, $rows, $shown = array())
 {
     $rows = is_array($rows) ? $rows : array();
     $marked = array();
@@ -95,10 +99,19 @@ function pg_design_leftover_components($template_id, $design_trees, $other_trees
     }
     if (!$marked) return array();
 
-    $refs_of = function ($id) use ($rows) {
-        $refs = isset($rows[$id]['tree_json']) ? pg_design_leftover_refs($rows[$id]['tree_json']) : array();
-        unset($refs[$id]);
-        return $refs;
+    // Each row's tree is read once: the passes below go over the rows again
+    // and again.
+    $row_refs = array();
+    foreach ($rows as $id => $row) {
+        $refs = isset($row['tree_json']) ? pg_design_leftover_refs($row['tree_json']) : array();
+        unset($refs[(int)$id]);
+        $row_refs[(int)$id] = $refs;
+    }
+    $refs_of = function ($id) use ($row_refs) {
+        return isset($row_refs[$id]) ? $row_refs[$id] : array();
+    };
+    $page_refs = function ($tree) {
+        return is_array($tree) ? $tree : pg_design_leftover_refs($tree);
     };
 
     // What the design reaches: its pages' marked rows, then the marked rows
@@ -106,7 +119,7 @@ function pg_design_leftover_components($template_id, $design_trees, $other_trees
     $take = array();
     $queue = array();
     foreach ((array)$design_trees as $json) {
-        foreach (pg_design_leftover_refs($json) as $sid => $_) {
+        foreach ($page_refs($json) as $sid => $_) {
             if (isset($marked[$sid]) && !isset($take[$sid])) { $take[$sid] = true; $queue[] = $sid; }
         }
     }
@@ -116,20 +129,24 @@ function pg_design_leftover_components($template_id, $design_trees, $other_trees
         }
     }
 
-    // What stays: placed on another page, or inside a row that stays. A row
+    // What stays: placed on another page or shown by a pop-up, or inside a
+    // row that stays. A row
     // dropped from the set may hold others, so the rows are gone over again
     // until nothing more is dropped.
     $outside = array();
-    foreach ((array)$other_trees as $json) $outside += pg_design_leftover_refs($json);
+    foreach ((array)$other_trees as $json) $outside += $page_refs($json);
+    foreach ((array)$shown as $sid) {
+        if ((int)$sid > 0) $outside[(int)$sid] = true;
+    }
     foreach (array_keys($take) as $sid) {
         if (isset($outside[$sid])) unset($take[$sid]);
     }
     do {
         $dropped = false;
         $held = array();
-        foreach (array_keys($rows) as $id) {
-            if (isset($take[(int)$id])) continue;
-            $held += $refs_of((int)$id);
+        foreach ($row_refs as $id => $refs) {
+            if (isset($take[$id])) continue;
+            $held += $refs;
         }
         foreach (array_keys($take) as $sid) {
             if (isset($held[$sid])) { unset($take[$sid]); $dropped = true; }
@@ -223,6 +240,35 @@ function pg_design_leftover_folders($defs, $folders, $root_id, $design_folders, 
 }
 
 /**
+ * The folders a design's pages stand in, and the folders something else
+ * holds, read from the site's pages. A draft sits in the drafts folder and
+ * counts in the folder it goes back to when published (page_drafts), so a
+ * template folder holding only the design's drafts goes with it, and one
+ * another design's draft goes back to stays. Pure.
+ *
+ * @param array $rows         page_style, page_folder, draft_target (the
+ *                            page_drafts folder or null)
+ * @param int   $style_id     the design
+ * @param int   $draft_folder the drafts folder, 0 for none
+ * @return array 'design' => folder ids ascending, 'occupied' => folder_id => true
+ */
+function pg_design_leftover_page_folders($rows, $style_id, $draft_folder)
+{
+    $design = array();
+    $occupied = array();
+    foreach ((array)$rows as $r) {
+        $fid = (int)$r['page_folder'];
+        $target = isset($r['draft_target']) ? (int)$r['draft_target'] : 0;
+        if ((int)$draft_folder > 0 && $fid === (int)$draft_folder && $target > 0) $fid = $target;
+        if ((int)$r['page_style'] === (int)$style_id) $design[$fid] = $fid;
+        else $occupied[$fid] = true;
+    }
+    sort($design);
+    ksort($occupied);
+    return array('design' => array_values($design), 'occupied' => $occupied);
+}
+
+/**
  * A tree or its rendered code with component ids changed: "sharedId" in a
  * tree, <!--pg-shared-ref:ID--> in the code. A longer id that starts with
  * the same digits is left alone. Pure.
@@ -268,10 +314,16 @@ function pg_design_leftovers_plan($style_ids)
     if (!$templates) return $out;
 
     $tree_expr = pg_page_tree_sql_expr();
-    $trees = db_items(
+    // Each page tree is read once, into the ids it places, whatever number
+    // of designs is asked about (the designs home asks for all of them).
+    $trees = array();
+    foreach ((array)db_items(
         "SELECT page.page_style, " . $tree_expr . " AS tree FROM page
          LEFT JOIN style ON page.page_style = style.style_id
-         WHERE " . $tree_expr . " LIKE '%sharedId%'");
+         WHERE " . $tree_expr . " LIKE '%sharedId%'") as $t) {
+        $refs = pg_design_leftover_refs($t['tree']);
+        if ($refs) $trees[] = array('style' => (int)$t['page_style'], 'refs' => $refs);
+    }
     $rows = array();
     foreach ((array)db_items(
         "SELECT id, category, system_region_config, tree_json FROM shared_components
@@ -283,28 +335,34 @@ function pg_design_leftovers_plan($style_ids)
         $folders[(int)$f['folder_id']] = array('name' => (string)$f['folder_name'], 'parent' => (int)$f['folder_parent']);
     }
     $root = (int)db_value("SELECT folder_id FROM folder WHERE folder_parent = '0' ORDER BY folder_id LIMIT 1");
-    $page_folders = (array)db_items("SELECT DISTINCT page_style, page_folder FROM page");
+    $draft_folder = (function_exists('pg_page_draft_ready') && pg_page_draft_ready()) ? (int)pg_page_draft_folder_id(false) : 0;
+    $page_folders = (array)db_items($draft_folder > 0
+        ? "SELECT DISTINCT page.page_style, page.page_folder, page_drafts.folder_id AS draft_target FROM page
+           LEFT JOIN page_drafts ON page_drafts.page_id = page.page_id"
+        : "SELECT DISTINCT page_style, page_folder FROM page");
+    // A pop-up that shows a component keeps it: without the row the site
+    // leaves the pop-up out (pg_auto_dialogs_for_page()).
+    $shown = array();
+    if (function_exists('pg_schema_has') && pg_schema_has('auto_dialogs', 'component_id')) {
+        $shown = array_map('intval', (array)db_values("SELECT DISTINCT component_id FROM auto_dialogs
+            WHERE content = 'component' AND component_id > 0"));
+    }
     $file_folders = array();
     foreach ((array)db_values("SELECT DISTINCT folder FROM files") as $fid) $file_folders[(int)$fid] = true;
 
     foreach ($templates as $sid => $tpl_id) {
         $mine = array();
         $other = array();
-        foreach ((array)$trees as $t) {
-            if ((int)$t['page_style'] === $sid) $mine[] = (string)$t['tree']; else $other[] = (string)$t['tree'];
+        foreach ($trees as $t) {
+            if ($t['style'] === $sid) $mine[] = $t['refs']; else $other[] = $t['refs'];
         }
-        $out[$sid]['components'] = pg_design_leftover_components($tpl_id, $mine, $other, $rows);
+        $out[$sid]['components'] = pg_design_leftover_components($tpl_id, $mine, $other, $rows, $shown);
 
         $tpl = function_exists('pg_design_template') ? pg_design_template($tpl_id) : null;
         $defs = (is_array($tpl) && isset($tpl['folders']) && is_array($tpl['folders'])) ? $tpl['folders'] : array();
         if (!$defs) continue;
-        $design_folders = array();
-        $occupied = $file_folders;
-        foreach ($page_folders as $p) {
-            if ((int)$p['page_style'] === $sid) $design_folders[] = (int)$p['page_folder'];
-            else $occupied[(int)$p['page_folder']] = true;
-        }
-        $f = pg_design_leftover_folders($defs, $folders, $root, $design_folders, $occupied);
+        $held = pg_design_leftover_page_folders($page_folders, $sid, $draft_folder);
+        $f = pg_design_leftover_folders($defs, $folders, $root, $held['design'], $file_folders + $held['occupied']);
         $out[$sid]['folders'] = $f['top'];
         $out[$sid]['folder_count'] = count($f['all']);
     }

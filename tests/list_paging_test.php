@@ -25,7 +25,7 @@ function test_list_search_terms_split_like_datatables()
 	pg_assert_same(array(), pg_list_search_terms(array('x')));
 	pg_assert_same(array('erdal', 'kodpen'), pg_list_search_terms('  erdal   kodpen '));
 	pg_assert_same(array('Ali Veli', 'admin'), pg_list_search_terms('"Ali Veli" admin'), 'quoted phrase');
-	pg_assert_same(array('"open'), pg_list_search_terms('"open'), 'unclosed quote');
+	pg_assert_same(array('open'), pg_list_search_terms('"open'), 'unclosed quote');
 	pg_assert_same(array('a'), pg_list_search_terms('a a "a"'), 'repeats');
 	pg_assert_same(array('Şükrü', 'ığ'), pg_list_search_terms('Şükrü ığ'));
 }

@@ -61,6 +61,151 @@ function pg_layout_strip_template_header($content)
     );
 }
 
+// The path of the page's own layout file that draws it, or '' when the
+// generated layout does: the file only while the page is modified, on a
+// site that is not hosted, and when it is there. A page marked modified
+// without its file (copied in by the Migration screen, a restored database,
+// a file deleted on the server) draws the generated layout instead of an
+// empty region; render_layout() and pg_layout_read() both ask here, so the
+// editor shows what the site draws.
+function pg_layout_own_file($dir, $page_id, $modified, $hosted)
+{
+    $file = pg_layout_file_name($page_id);
+
+    if (($file === '') || !$modified || $hosted) {
+        return '';
+    }
+
+    $path = $dir . '/' . $file;
+
+    return is_file($path) ? $path : '';
+}
+
+// Which layout render_layout() draws for a page: 'system' (the page type's
+// system template), 'file' (the page's own layout file) or 'custom' (the
+// generated layout); '' for a page type without a layout, which never calls
+// render_layout(). A design style's layout type, when it has one, overrides
+// the page's own, as pg_render_layout_type() does at render time. $own_file
+// is whether pg_layout_own_file() finds the page's file. Pure.
+function pg_layout_drawn($page_type, $layout_type, $style_layout_type, $own_file)
+{
+    if (!check_if_page_type_supports_layout((string) $page_type)) {
+        return '';
+    }
+
+    $type = ((string) $style_layout_type !== '') ? (string) $style_layout_type : (string) $layout_type;
+
+    if ($type === 'system') {
+        return 'system';
+    }
+
+    return $own_file ? 'file' : 'custom';
+}
+
+// Whether a pg_layout_drawn() answer is a custom layout: the pages whose
+// system region opens the layout code tab. Pure.
+function pg_layout_drawn_custom($drawn)
+{
+    return ($drawn === 'file') || ($drawn === 'custom');
+}
+
+// A style's layout type override ('' for none or a missing style).
+function pg_layout_style_override($style_id)
+{
+    return ((int) $style_id > 0)
+        ? (string) db_value("SELECT layout_type FROM style WHERE style_id = '" . (int) $style_id . "'")
+        : '';
+}
+
+// Of the given pages, page id => array('type' => page type, 'drawn' =>
+// pg_layout_drawn()). $style_layout_type is the override of the style that
+// draws them all (the design being edited, the design a move writes them
+// to); null reads each page's own style: page_style, else its folder's
+// (get_style()).
+function pg_layout_drawn_pages(array $page_ids, $style_layout_type = null)
+{
+    $ids = array();
+
+    foreach ($page_ids as $id) {
+        if ((int) $id > 0) {
+            $ids[(int) $id] = true;
+        }
+    }
+
+    if (!$ids) {
+        return array();
+    }
+
+    $rows = db_items(
+        "SELECT page_id, page_type, layout_type, layout_modified, page_style, page_folder
+        FROM page
+        WHERE page_id IN (" . implode(',', array_keys($ids)) . ")"
+    );
+    $rows = is_array($rows) ? $rows : array();
+    $overrides = array();
+
+    if ($style_layout_type === null) {
+        $folders = array();
+        $styles = array();
+
+        foreach ($rows as $i => $row) {
+            $style_id = (int) $row['page_style'];
+
+            if ($style_id <= 0) {
+                $folder_id = (int) $row['page_folder'];
+
+                if (!isset($folders[$folder_id])) {
+                    $folders[$folder_id] = (int) get_style($folder_id);
+                }
+
+                $style_id = $folders[$folder_id];
+            }
+
+            $rows[$i]['style_id'] = $style_id;
+
+            if ($style_id > 0) {
+                $styles[$style_id] = true;
+            }
+        }
+
+        if ($styles) {
+            foreach ((array) db_items("SELECT style_id, layout_type FROM style WHERE style_id IN (" . implode(',', array_keys($styles)) . ")") as $style) {
+                $overrides[(int) $style['style_id']] = (string) $style['layout_type'];
+            }
+        }
+    }
+
+    $hosted = pg_hosted();
+    $out = array();
+
+    foreach ($rows as $row) {
+        $page_id = (int) $row['page_id'];
+        $override = ($style_layout_type === null)
+            ? (isset($overrides[$row['style_id']]) ? $overrides[$row['style_id']] : '')
+            : (string) $style_layout_type;
+        $own_file = pg_layout_own_file(LAYOUT_DIRECTORY_PATH, $page_id, $row['layout_modified'], $hosted) !== '';
+
+        $out[$page_id] = array(
+            'type'  => (string) $row['page_type'],
+            'drawn' => pg_layout_drawn($row['page_type'], $row['layout_type'], $override, $own_file),
+        );
+    }
+
+    return $out;
+}
+
+// The SET part that marks a page unmodified when its type changes, '' when
+// the type stays: a layout edited for one page type is that type's template
+// with its variables, and included for another type it draws the wrong
+// markup and PHP warnings. The page follows its new type's generated layout;
+// the file stays until a save writes or removes it.
+function pg_layout_type_change_sql($current_type, $new_type)
+{
+    $new_type = (string) $new_type;
+
+    return (($new_type !== '') && ($new_type !== (string) $current_type)) ? "layout_modified = '0'," : '';
+}
+
 function pg_layout_generated($page_id)
 {
     require_once(PG_FUNCTIONS_DIR . '/generate_layout_content.php');
@@ -69,8 +214,9 @@ function pg_layout_generated($page_id)
 }
 
 // The page's layout as the site draws it: the saved file while the page is
-// modified, else the generated text (always the generated text on a hosted
-// site, which ignores the file). False when the page does not exist.
+// modified and the file is there, else the generated text (always the
+// generated text on a hosted site, which ignores the file)
+// (pg_layout_own_file()). False when the page does not exist.
 function pg_layout_read($page_id)
 {
     $file = pg_layout_file_name($page_id);
@@ -94,8 +240,10 @@ function pg_layout_read($page_id)
         return false;
     }
 
-    if ($layout['modified'] && !pg_hosted()) {
-        $layout['content'] = (string) @file_get_contents(LAYOUT_DIRECTORY_PATH . '/' . $file);
+    $own = pg_layout_own_file(LAYOUT_DIRECTORY_PATH, (int) $layout['id'], (int) $layout['modified'], pg_hosted());
+
+    if ($own !== '') {
+        $layout['content'] = (string) @file_get_contents($own);
     } else {
         $layout['content'] = pg_layout_generated($layout['id']);
     }
@@ -159,36 +307,17 @@ function pg_layout_save($page_id, $content)
     return array('ok' => true, 'modified' => $modified, 'message' => '');
 }
 
-// Of the given pages, the ids of those that draw a custom layout (a page
-// type with a layout and layout type 'custom'): the pages whose system
-// region opens the layout code tab in the visual designer.
-function pg_layout_custom_page_ids(array $page_ids)
+// Of the given pages, the ids of those that draw a custom layout
+// (pg_layout_drawn_custom(), the design style's override included): the
+// pages whose system region opens the layout code tab in the visual
+// designer. $style_layout_type as pg_layout_drawn_pages() takes it.
+function pg_layout_custom_page_ids(array $page_ids, $style_layout_type = null)
 {
-    $ids = array();
-
-    foreach ($page_ids as $id) {
-        if ((int) $id > 0) {
-            $ids[(int) $id] = true;
-        }
-    }
-
-    if (!$ids) {
-        return array();
-    }
-
-    $rows = db_items(
-        "SELECT page_id, page_type
-        FROM page
-        WHERE
-            page_id IN (" . implode(',', array_keys($ids)) . ")
-            AND layout_type = 'custom'"
-    );
-
     $out = array();
 
-    foreach (is_array($rows) ? $rows : array() as $row) {
-        if (check_if_page_type_supports_layout($row['page_type'])) {
-            $out[] = (int) $row['page_id'];
+    foreach (pg_layout_drawn_pages($page_ids, $style_layout_type) as $page_id => $page) {
+        if (pg_layout_drawn_custom($page['drawn'])) {
+            $out[] = (int) $page_id;
         }
     }
 
@@ -821,14 +950,18 @@ function pg_classic_widget_kinds()
 // "Convert to design elements" on the page's own system region puts that
 // widget in the region's place.
 //
-// A page with its own layout file of a type the converter maps
-// (pg_layout_convert_types()) also gets 'file' true and 'dropped': the
+// A page that draws its own layout file (pg_layout_drawn() 'file', the
+// design style's layout type override included) of a type the converter
+// maps (pg_layout_convert_types()) also gets 'file' true and 'dropped': the
 // pieces the file would lose (pg_layout_dropped_rows()), so the Region panel
 // lists them and "Convert to design elements" builds the widget from the
-// file (layout_code convert_type). A hosted site draws no layout file.
-function pg_classic_widget_offers(array $page_ids)
+// file (layout_code convert_type). A page whose file is not drawn (layout
+// type System) gets neither and converts from the widget's starter, as the
+// site draws it. A hosted site draws no layout file. $style_layout_type as
+// pg_layout_drawn_pages() takes it.
+function pg_classic_widget_offers(array $page_ids, $style_layout_type = null)
 {
-    $facts = _pg_widget_type_facts($page_ids, pg_classic_widget_kinds());
+    $facts = _pg_widget_type_facts($page_ids, pg_classic_widget_kinds(), $style_layout_type);
     $out = _pg_widget_offers_of($facts);
 
     if (pg_hosted()) {
@@ -946,18 +1079,21 @@ function _pg_widget_offers_of(array $facts)
 // Of the given pages, those whose type a system widget stands in for
 // (pg_classic_widget_kinds()), page id => facts of _pg_widget_type_facts():
 // what the move's run reads to put the widget in the System region's place.
-function pg_classic_type_facts(array $page_ids)
+// $style_layout_type as pg_layout_drawn_pages() takes it.
+function pg_classic_type_facts(array $page_ids, $style_layout_type = null)
 {
-    return _pg_widget_type_facts($page_ids, pg_classic_widget_kinds());
+    return _pg_widget_type_facts($page_ids, pg_classic_widget_kinds(), $style_layout_type);
 }
 
 // Of the given pages, those whose type is in $kinds, page id => array(
 // 'type' => page type, 'kind' => widget kind, 'modified' => whether the
-// page draws its own layout file (page.layout_modified), 'cfg' =>
+// page draws its own layout file (pg_layout_drawn() 'file': modified, its
+// file there and its layout type, or its style's override, custom), 'cfg' =>
 // pg_layout_widget_seed(), 'tree' => pg_layout_widget_tree_seed(), 'held'
 // => pg_layout_widget_held() codes, 'state' => pg_layout_convert_state()),
-// read from the page's type row.
-function _pg_widget_type_facts(array $page_ids, array $kinds)
+// read from the page's type row. $style_layout_type as
+// pg_layout_drawn_pages() takes it.
+function _pg_widget_type_facts(array $page_ids, array $kinds, $style_layout_type = null)
 {
     $ids = array();
 
@@ -985,9 +1121,9 @@ function _pg_widget_type_facts(array $page_ids, array $kinds)
     );
     $out = array();
 
-    foreach ((array) db_items("SELECT page_id, page_type, layout_modified FROM page WHERE page_id IN (" . implode(',', array_keys($ids)) . ")") as $page) {
-        $page_id = (int) $page['page_id'];
-        $type = (string) $page['page_type'];
+    foreach (pg_layout_drawn_pages(array_keys($ids), $style_layout_type) as $page_id => $page) {
+        $page_id = (int) $page_id;
+        $type = (string) $page['type'];
 
         if (!isset($kinds[$type])) {
             continue;
@@ -1016,7 +1152,7 @@ function _pg_widget_type_facts(array $page_ids, array $kinds)
         $out[$page_id] = array(
             'type'     => $type,
             'kind'     => $kinds[$type],
-            'modified' => !empty($page['layout_modified']),
+            'modified' => ($page['drawn'] === 'file'),
             'cfg'      => pg_layout_widget_seed($type, $row, $field_names),
             'tree'     => pg_layout_widget_tree_seed($type, $row),
             'held'     => pg_layout_widget_held($type, $row, $field_names),

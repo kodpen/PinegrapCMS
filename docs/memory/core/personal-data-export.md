@@ -20,6 +20,7 @@ module: privacy_export
 - Bookings (`bookings`): `commerce/booking-retention.md`.
 - Tickets (`event_tickets`), no code: `commerce/event-tickets-api.md`.
 - Bounces (`mail_bounces`, after `mail`): by the person's addresses.
+- SMS and WhatsApp: `personal-data-export-messages.md`.
 - Passkeys (`passkeys`, after `identities`, PR #1384): name, aaguid, transports, backup flags and dates; the credential (id, hash, public key, user handle, sign count, alg) is never read (tested).
 - Privacy requests (`privacy_requests`, last): `personal-data-export-privacy-requests.md`.
 - References only: ERP documents (number, date, totals, status) and Workspace customer channels. Not read, by the owner's decision (#2434): site log, `audit_log`, `visitors`; nor Workspace guest rooms (a guest has only a name).
@@ -31,7 +32,7 @@ module: privacy_export
 - The sessions screen's rule, checked over the person's accounts and those holding their addresses: `personal-data-export-role.md`.
 
 ## What does the audit trail keep?
-- Each download: `pg_audit('export', 'person', 0, [], after, label)`; label = first address, after = format, `person` (the person token, not masked), user and contact ids, counts of non-empty sections. The preview writes nothing.
+- Each download: `pg_audit('export', 'person', 0, [], after, label)`; label = first address, after = format, `person` (the person token, not masked), user and contact ids, Fediverse `actors`, counts of non-empty sections. The preview writes nothing.
 - Sandbox (2026-10-20): found by id and upper-case address, no secret in JSON, a manager refused.
 
 Related: [[consent-log-and-audit-trail]], [[audit-trail-writers]], [[dompdf-embedding]], [[personal-data-export-privacy-requests]]

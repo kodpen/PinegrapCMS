@@ -107,6 +107,8 @@ function test_workspace_agent_activity_actions()
 	pg_assert_same(false, ws_agent_activity_actions($asker, $queued, array('status' => 'paused') + $push)['knock']);
 	pg_assert_same(array('cancel' => false, 'retry' => false, 'knock' => false), ws_agent_activity_actions($admin, array('status' => 'answered') + $queued, $push));
 	pg_assert_same(array('cancel' => false, 'retry' => false, 'knock' => false), ws_agent_activity_actions(null, $queued, $push));
+	pg_assert_same(array('cancel' => false, 'retry' => false, 'knock' => false), ws_agent_activity_actions($asker, $failed, $model, true, false), 'no Ask again for a reader who may no longer write in the channel');
+	pg_assert_same(array('cancel' => true, 'retry' => false, 'knock' => true), ws_agent_activity_actions($asker, $queued, $push, true, false), 'Cancel and Knock now do not ask in the channel');
 }
 
 function test_workspace_agent_activity_place()
@@ -199,4 +201,42 @@ function test_workspace_agent_token_limit_sentence()
 
 	pg_assert_true(strpos($sentence, 'Helper') !== false, 'names the assistant');
 	pg_assert_true(preg_match('/5[.,]?000/', $sentence) === 1, 'names the limit');
+}
+
+function test_workspace_agent_activity_where()
+{
+	pg_assert_same("((agent IN ('agent:4', 'model:7')) OR (agent IN ('app:4') AND message_id > 0))",
+		ws_agent_activity_where(array(array('kind' => 'app', 'id' => 4), array('kind' => 'model', 'id' => 7))),
+		'an older app:<id> row counts only on a message: a proposal carries app:<api app id> with none');
+	pg_assert_same("((agent IN ('model:7')))", ws_agent_activity_where(array(array('kind' => 'model', 'id' => 7))));
+	pg_assert_same('', ws_agent_activity_where(array(array('kind' => 'claude', 'id' => 1))), 'no registry agent, no condition');
+	pg_assert_same('', ws_agent_activity_where(array()));
+}
+
+function test_workspace_agent_activity_asked_again()
+{
+	$failed = array('id' => 20, 'status' => 'failed', 'message_id' => 10);
+	$rows = array(
+		array('id' => 31, 'status' => 'queued', 'message_id' => 10),
+		$failed,
+	);
+
+	pg_assert_true(ws_agent_activity_asked_again($failed, $rows), 'a newer waiting request on the same message: asked again already');
+	pg_assert_true(ws_agent_activity_asked_again($failed, array(array('id' => 31, 'status' => 'running', 'message_id' => 10))), 'a claimed one too');
+	pg_assert_true(!ws_agent_activity_asked_again($failed, array(array('id' => 31, 'status' => 'failed', 'message_id' => 10))), 'a newer failed one is not waiting');
+	pg_assert_true(!ws_agent_activity_asked_again($failed, array(array('id' => 31, 'status' => 'queued', 'message_id' => 11))), 'another message');
+	pg_assert_true(!ws_agent_activity_asked_again($failed, array($failed)), 'itself');
+	pg_assert_true(!ws_agent_activity_asked_again(array('message_id' => 0) + $failed, array(array('id' => 31, 'status' => 'queued', 'message_id' => 0))), 'wakes have no message');
+}
+
+function test_workspace_agent_activity_cancel_settles_flow_box()
+{
+	// The card's Cancel closes the request through the shared cancel, which
+	// lets a flow's agent box waiting on it go on at once
+	// (ws_step_agent_request_closed()), as every other cancel does.
+	$fn = new ReflectionFunction('ws_agent_activity_cancel');
+	$source = implode('', array_slice(file($fn->getFileName()), $fn->getStartLine() - 1, $fn->getEndLine() - $fn->getStartLine() + 1));
+
+	pg_assert_true(strpos($source, 'ws_agent_request_cancel(') !== false, 'Cancel goes through ws_agent_request_cancel()');
+	pg_assert_true(strpos($source, 'UPDATE ws_ai_requests') === false, 'no update of its own that skips the flow box');
 }

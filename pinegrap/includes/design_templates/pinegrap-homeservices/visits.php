@@ -16,8 +16,9 @@
  * once. Its Status is an office-use-only field the company changes in the
  * control panel; the technician, the arrival time and the price are
  * written under it as messages (the page's comments), mailed to the
- * customer and to the company. The template keeps no technician calendar
- * and no free slots per day.
+ * customer and to the company. The request page keeps no technician
+ * calendar; a visit can also be taken at once at a free time on the
+ * online visit page (the booking widget), beside the request.
  *
  * The service and the area start with what a link sends (?service=,
  * ?area=: the service's name and the area's name, as parts.php and
@@ -48,9 +49,10 @@ $call_out_words = $money($call_out);
 
 // ── Page shells ─────────────────────────────────────────────────────────
 
-// The side column of the booking page: what happens next, then the
-// call-out charge, the areas and the estimate link.
-$visit_aside = function () use ($el, $heading, $link, $check_list, $call_out_words) {
+// The side column of the booking page: the way to a free time at once
+// (book_online), what happens next, then the call-out charge, the areas
+// and the estimate link.
+$visit_aside = function () use ($el, $heading, $link, $para, $icon, $span, $check_list, $call_out_words) {
     $steps = array(
         lang('Your booking opens its own page, and an account for you if you have none.'),
         lang('We confirm the day and the time window within a working day, and name the technician.'),
@@ -62,6 +64,14 @@ $visit_aside = function () use ($el, $heading, $link, $check_list, $call_out_wor
         $items[] = $el('li', $n < count($steps) - 1 ? 'mb-2' : '', lang('Step'), array(), array('text' => $text));
     }
     return array(
+        $el('div', 'p-4 rounded-3 border mb-4', lang('Online Visit'), array(
+            $el('p', 'd-flex align-items-center gap-2 fw-semibold mb-2', lang('Title'), array(
+                $icon('bi-lightning-charge', 'text-primary'),
+                $span(lang('Pick a free time now'), '', lang('Text')),
+            )),
+            $para(lang('Choose the job, a technician and a free time: the visit is yours as soon as you confirm.'), 'small text-body-secondary mb-3'),
+            $link(lang('Book a Visit Online'), '{{page:book_online}}', 'btn btn-sm btn-outline-primary px-3'),
+        )),
         $el('div', 'p-4 rounded-3 bg-body-tertiary mb-4', lang('How It Works'), array(
             $heading('h2', lang('What happens next'), 'phs-display h5 mb-3'),
             $el('ol', 'small text-body-secondary ps-3 mb-0', lang('List'), $items),
@@ -117,6 +127,51 @@ $visit_pages[] = array(
                 ), '4', '', 'g-lg-5'),
             )),
         )),
+    ), false),
+);
+
+// Book a visit online: the booking widget's starter (the kind of visit,
+// the technician, the day and the free time, the customer's details)
+// beside the visit request, for a job that needs a word first or a day
+// the widget does not offer.
+$visit_pages[] = array(
+    'key'              => 'book_online',
+    'name'             => lang('book-a-visit-online'),
+    'folder'           => 'public',
+    'title'            => lang('Book a Visit Online'),
+    'meta_description' => lang('Book a home visit online: pick the job, a technician and a free time, and the visit is yours as soon as you confirm. Nothing is paid now.'),
+    'tree'             => $page(array(
+        $page_header(lang('Book a Visit Online'),
+            lang('Pick the job and a free time; the visit is yours as soon as you confirm, and the confirmation comes by e-mail. Nothing is paid now.')),
+        $el('section', 'py-5', lang('Content'), array(
+            $container(array(
+                $row(array(
+                    $col(array(
+                        $el('div', 'card border-0 shadow-sm rounded-3', lang('Visit Card'), array(
+                            $el('div', 'card-body p-4 p-lg-5', lang('Card Body'), array($widget('visit_slots'))),
+                        )),
+                    ), '', '8'),
+                    $col(array(
+                        $el('div', 'p-4 rounded-3 bg-body-tertiary mb-4', lang('Request'), array(
+                            $el('p', 'd-flex align-items-center gap-2 fw-semibold mb-2', lang('Title'), array(
+                                $icon('bi-chat-square-text', 'text-primary'),
+                                $span(lang('Rather describe the job first?'), '', lang('Text')),
+                            )),
+                            $para(lang('A larger job, an area outside the core ones or a day that is not offered: ask for a visit with a time window and we confirm it within a working day.'), 'small text-body-secondary mb-3'),
+                            $link(lang('Book a Visit'), '{{page:book}}', 'btn btn-sm btn-outline-primary px-3'),
+                        )),
+                        $el('div', 'p-4 rounded-3 border', lang('Opening Hours'), array(
+                            $el('p', 'd-flex align-items-center gap-2 fw-semibold mb-2', lang('Title'), array(
+                                $icon('bi-clock'),
+                                $span(lang('Opening Hours'), '', lang('Text')),
+                            )),
+                            $para($company['hours'], 'small text-body-secondary mb-1'),
+                            $para($company['phone'], 'small fw-semibold mb-0'),
+                        )),
+                    ), '', '4'),
+                ), '4', '', 'g-lg-5'),
+            )),
+        ), array('id' => 'hs-book-online', '_fx' => array('effect' => 'fade', 'trigger' => 'view'))),
     ), false),
 );
 
@@ -391,6 +446,14 @@ $visit_list = function ($page_key, $staff, $empty) use ($widget_root, $el, $loop
 $visit_missing = lang('This visit booking could not be found, or it is not yours to see.');
 
 $visit_widgets = array(
+
+    // A visit at a free time: the booking widget's own starter layout.
+    'visit_slots' => array(
+        'page'   => 'book_online',
+        'slug'   => 'visit-times',
+        'config' => array('regionType' => 'booking'),
+        'tree'   => 'starter',
+    ),
 
     // The visit booking: the fields are the page's form. The service and the
     // area start with what a link sends (?service=, ?area=). The Status is

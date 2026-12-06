@@ -23,7 +23,7 @@ module: site_push
 - `action=stop` with the secret removes the row and its queue rows. `action=message` with the secret returns the newest pushed, unread message of that subscription within a day and marks it read, or one read in the last 5 minutes again (a worker woken twice, #9957); the query is scoped by the secret's subscription (`pg_site_push_waiting_query()`).
 
 ## Which message does a wake get?
-- `pg_site_push_waiting_query()` orders `(q.status = PUSHED) DESC, q.sent_at DESC, q.message_id DESC`: any unread row before a re-read one, then the newest. Messages pushed close together (a phone waking from sleep, news and a stock notice to one device) show one per wake, newest first; a re-read only when nothing unread waits (#10247).
+- `pg_site_push_waiting_query()` orders `(q.status <> READ) DESC, q.sent_at DESC, q.message_id DESC`: any unread row before a re-read one, then the newest. Messages pushed close together (a phone waking from sleep, news and a stock notice to one device) show one per wake, newest first; a re-read only when nothing unread waits (#10247).
 - Ordered by `sent_at` alone, the message just read stayed newer than the unread ones: every wake showed the newest, the older never. The test runs the query on in-memory SQLite when pdo_sqlite is there.
 
 ## What goes to the consent log, export and erasure?

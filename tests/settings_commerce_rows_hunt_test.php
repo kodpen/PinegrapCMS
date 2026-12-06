@@ -1,0 +1,99 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Site Settings > Ecommerce folded rows: what each row says closed is the
+ * state the checkout acts on. A payment method switched on whose keys were
+ * removed on its page of Connections asks to be connected, whichever method
+ * it is.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+if (!defined('PG_SETTINGS_ENTRY')) {
+	define('PG_SETTINGS_ENTRY', true);
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/commerce_settings_fold.php');
+
+function settings_commerce_rows_hunt_test_pane()
+{
+	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/commerce.php');
+}
+
+function test_settings_commerce_rows_first_unconnected_method()
+{
+	pg_assert_same('', pg_commerce_fold_unconnected(array()), 'no method on');
+	pg_assert_same('', pg_commerce_fold_unconnected(array(array('Stripe', true), array('PayTR', true))), 'every method connected');
+	pg_assert_same('PayTR', pg_commerce_fold_unconnected(array(array('Stripe', true), array('PayTR', false))), 'a redirect method whose keys are gone');
+	pg_assert_same('Stripe', pg_commerce_fold_unconnected(array(array('Stripe', false), array('PayTR', false))), 'the first in the checkout\'s order');
+}
+
+function test_settings_commerce_rows_payments_line_reads_every_method_keys()
+{
+	$pane = settings_commerce_rows_hunt_test_pane();
+	$start = strpos($pane, '// ── Payment Methods ──');
+	$end = strpos($pane, "\$commerce_parts['payments']", (int) $start);
+	$part = substr($pane, (int) $start, (int) $end - (int) $start);
+
+	// PayPal Express Checkout keeps its keys in config columns typed on
+	// PayPal's page; a redirect driver with a page keeps them in connect_apps.
+	pg_assert_contains('pg_payment_method_connections()', $part, 'PayPal Express Checkout\'s keys are read');
+	pg_assert_contains('pg_payment_gateway_connected(', $part, 'through the gateways\' reader');
+	pg_assert_contains('pg_payment_driver_keys_complete(pg_payment_fields($commerce_driver_key)', $part, 'a redirect driver\'s keys are read');
+	pg_assert_contains("\$commerce_iyzico_definitions['iyzico']", $part, 'Pay with iyzico reads iyzico\'s keys');
+	pg_assert_contains('pg_commerce_fold_unconnected($commerce_methods)', $pane, 'the line names the first method to connect');
+}
+
+function test_settings_commerce_rows_group_filter_turkish_letters()
+{
+	// The filter over Product feeds' groups finds a Turkish name whatever
+	// way I, İ, ı and i are typed: the list's own text goes to the panel's
+	// Turkish matcher (pgListTurkishMatch()), never a lower-cased copy, in
+	// which "İçecekler" became "i̇çecekler" and "içecek" found nothing.
+	$groups = array();
+
+	for ($id = 1; $id <= 9; $id++) {
+		$groups[$id] = 'Grup ' . $id;
+	}
+
+	$groups[10] = 'İçecekler';
+	$groups[11] = 'IŞIK';
+	$html = pg_commerce_settings_group_ticks('product_feed_excluded_groups', 'Leave out', $groups, array(), '', 'Filter groups');
+
+	pg_assert_contains('data-pg-filter-text="İçecekler"', $html, 'a name kept as written');
+	pg_assert_contains('data-pg-filter-text="IŞIK"', $html, 'capitals kept');
+
+	$script = pg_commerce_settings_reveal_script();
+	pg_assert_contains('window.pgListTurkishMatch', $script, 'the panel\'s Turkish matcher');
+}
+
+function test_settings_commerce_rows_gateway_rows_drawn_while_store_off()
+{
+	// The rows' settings are kept and edited while the store is off: the
+	// chosen gateway's rows (Transaction type, Mode, Installment, 3D Secure)
+	// and Surcharge follow the Cards switch and the gateway alone. Before,
+	// prep.php drew them all hidden with the store off, and only a click on
+	// Cards showed them.
+	$prep = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/prep.php');
+	$start = strpos($prep, "\$ecommerce_surcharge_percentage_row_style = 'display: none';");
+	$end = strpos($prep, 'if ($forms == 1)', (int) $start);
+	$block = substr($prep, (int) $start, (int) $end - (int) $start);
+
+	pg_assert_true($block !== '', 'the gateway rows\' block is found');
+	pg_assert_false(strpos($block, '$ecommerce_on_or_off') !== false, 'the store\'s switch hides none of them');
+	pg_assert_contains('if ($ecommerce_credit_debit_card == 1)', $block, 'the Cards switch decides');
+
+	// The script shows Surcharge with Cards as prep.php draws it.
+	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
+	$start = strpos($js, 'function show_or_hide_ecommerce_payment_gateway()');
+	$function = substr($js, (int) $start, (int) strpos($js, "\n}\n", (int) $start) - (int) $start);
+	pg_assert_contains("getElementById('ecommerce_surcharge_percentage_row')", $function, 'Surcharge follows the Cards switch');
+}

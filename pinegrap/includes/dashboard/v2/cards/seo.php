@@ -2,8 +2,9 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * The SEO health card: the average SEO score of the scored pages, then what
- * pages miss, each row opening the Pages list with its filter on. The counts
+ * The SEO health card: the average SEO score of the scored pages and public
+ * records, then what pages miss, each row opening the Pages list with its
+ * filter on, and the scored records, opening Submitted Forms. The counts
  * are the Pages screen's SEO summary (pg_seo_pages_summary()) over the same
  * rows that screen reads (pg_seo_pages_summary_rows()), so both agree. As
  * drawn, the card has no foot: its rows are the links.
@@ -78,10 +79,16 @@ function pg_dashboard_v2_card_seo($user, $period, $compare)
         return array('status' => 'denied');
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/seo_record.php');
+
     $pages = pg_seo_pages_summary_rows();
     $summary = pg_seo_pages_summary($pages);
-    $average = pg_seo_pages_average($pages);
-    $base = OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_pages.php';
+    // Public records (blog posts, collection records) are scored as pages
+    // of their own and count in the average beside them.
+    $records = pg_seo_record_summary();
+    $page_average = pg_seo_pages_average($pages);
+    $average = pg_seo_pages_average(array_merge($pages, $records['rows']));
+    $base = OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/';
     $rows = array();
 
     foreach (pg_dashboard_v2_seo_rows($summary) as $row) {
@@ -90,17 +97,36 @@ function pg_dashboard_v2_card_seo($user, $period, $compare)
             'text'  => $label['text'],
             'title' => $label['title'],
             'value' => pg_format_number($row['count'], 0),
-            'url'   => $base . '?filter=' . $row['filter'],
+            'url'   => $base . 'view_pages.php?filter=' . $row['filter'],
+        );
+    }
+
+    // The scored records, opening Submitted Forms narrowed to their forms,
+    // where each shows its score.
+    $record_count = count($records['rows']);
+
+    if ($record_count > 0) {
+        $rows[] = array(
+            'text'  => lang('Records'),
+            'title' => lang('Blog posts and collection records with an SEO score'),
+            'value' => pg_format_number($record_count, 0),
+            'url'   => $base . pg_seo_record_list_url($records['forms']),
         );
     }
 
     $score = $average['average'];
 
+    if ($score === null) {
+        $sub = lang('No page is scored yet');
+    } elseif ($record_count > 0) {
+        $sub = lang(array('string' => 'average score of {var:1} pages and records', 'vars' => pg_format_number($average['scored'], 0)));
+    } else {
+        $sub = lang(array('string' => 'average score of {var:1} page{suffix:1}', 'vars' => pg_format_number($page_average['scored'], 0), 'suffix' => array(($page_average['scored'] === 1) ? '' : 's')));
+    }
+
     return array('status' => 'success', 'data' => array(
         'figure' => ($score === null) ? '–' : pg_format_number($score, 0),
-        'sub'    => ($score === null)
-            ? lang('No page is scored yet')
-            : lang(array('string' => 'average score of {var:1} page{suffix:1}', 'vars' => pg_format_number($average['scored'], 0), 'suffix' => array(($average['scored'] === 1) ? '' : 's'))),
+        'sub'    => $sub,
         // 0 to 100 for the bar under the figure; null draws no bar.
         'score'  => $score,
         'label'  => ($score === null) ? '' : lang(array('string' => 'Average SEO score: {var:1} of 100', 'vars' => pg_format_number($score, 0))),

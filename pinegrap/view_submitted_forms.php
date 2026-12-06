@@ -52,6 +52,16 @@ $filter = (isset($_REQUEST['filter']) && is_string($_REQUEST['filter'])) ? $_REQ
 
 // store all values collected in request to session
 foreach ($_REQUEST as $key => $value) {
+    // The toggle is left to pg_submitted_form_list_advanced_toggle() below.
+    if ($key === 'advanced_filters') {
+        continue;
+    }
+
+    // The Summary tab and its cards are states of the address, not filters.
+    if (($key === 'view') || ($key === 'summary')) {
+        continue;
+    }
+
     // if the value is a string or this is the custom forms array then add it to the session
     // we have to do this check because cookie arrays are sometimes included in the $_REQUEST array,
     // for certain php.ini settings
@@ -68,11 +78,13 @@ foreach ($_REQUEST as $key => $value) {
     }
 }
 
-// if advanced filters value was passed in the query string, turn them on or
-// off before the defaults below, so the checked custom forms start out filled
-if (isset($_REQUEST['advanced_filters']) == true) {
-    $_SESSION['software']['forms']['view_submitted_forms']['advanced_filters'] = ($_REQUEST['advanced_filters'] == 'true');
-}
+// The advanced filters turned on or off from the query string, before the
+// defaults below, so the checked custom forms start out from the form picked
+// meanwhile (pg_submitted_form_list_advanced_toggle()).
+$_SESSION['software']['forms']['view_submitted_forms'] = pg_submitted_form_list_advanced_toggle(
+    (array) ($_SESSION['software']['forms']['view_submitted_forms'] ?? array()),
+    (isset($_REQUEST['advanced_filters']) && is_string($_REQUEST['advanced_filters'])) ? $_REQUEST['advanced_filters'] : null
+);
 
 // The list's filters, its folder rule and its rows are shared with the list
 // table driver's rows action (includes/fn/submitted_form_list.php).
@@ -90,6 +102,50 @@ $sort_columns = $list_filter['sort_columns'];
 $sort_default = $list_filter['sort_default'];
 $sort_levels = $list_filter['sort_levels'];
 $date_type_column = $list_filter['date_type_column'];
+
+// The "Summary" tab (?view=summary): a state of the address, never kept in
+// the session, offered while the list is narrowed to one form or to the
+// pages of one form name (pg_submitted_form_list_summary_pages()).
+$summary_state = $_SESSION['software']['forms']['view_submitted_forms'] ?? array();
+$summary_narrowed = pg_submitted_form_list_narrowed_forms($summary_state);
+$summary_page_ids = array();
+
+if ($summary_narrowed) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_reply.php');
+    $summary_page_ids = pg_submitted_form_list_summary_pages(
+        $summary_narrowed,
+        pg_submitted_form_list_groups($custom_forms),
+        pg_submitted_form_list_page_pick($summary_state),
+        pg_form_content_page_ids($summary_narrowed)
+    );
+}
+
+$summary_view = $summary_page_ids && (($_GET['view'] ?? '') === 'summary');
+
+// The Summary tab's cards, asked by the tab once it is open, so the list
+// never waits for them.
+if (($_GET['summary'] ?? '') === 'cards') {
+    header('Content-Type: text/html; charset=utf-8');
+    header('Cache-Control: no-store');
+
+    if (!$summary_page_ids) {
+        http_response_code(404);
+        exit;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_summary.php');
+
+    echo pg_form_summary_cards_html(
+        pg_form_summary($user, $summary_page_ids, array('filter' => $list_filter)),
+        pg_list_period_heading($summary_state),
+        'view_submitted_forms.php'
+    );
+    exit;
+}
+
+// What every link of the toolbar carries on the Summary tab, so a filter
+// or a period changed there keeps it open.
+$summary_query = $summary_view ? '&view=summary' : '';
 
 $date_type_last_modified_selected = '';
 $date_type_submitted_selected = '';
@@ -186,11 +242,13 @@ $output_date_range_time = h(pg_list_period_heading($_SESSION['software']['forms'
 
 // if user requested to export forms, export forms
 if ((($_GET['submit_data'] ?? '') == 'Export Forms') || pg_list_excel_asked()) {
-    if (($_SESSION['software']['forms']['view_submitted_forms']['advanced_filters'] ?? '') == true) {
-        $custom_form_page_id = ($_SESSION['software']['forms']['view_submitted_forms']['custom_forms'][0] ?? '');
-    } else {
-        $custom_form_page_id = ($_SESSION['software']['forms']['view_submitted_forms']['custom_form'] ?? '');
-    }
+    // The pages the list holds: one form, or the pages of a form name (the
+    // Page filter narrows them to one), whose fields are matched by name.
+    $export_state = $_SESSION['software']['forms']['view_submitted_forms'] ?? array();
+    $export_page_ids = (pg_submitted_form_list_page_pick($export_state) !== '')
+        ? array(pg_submitted_form_list_page_pick($export_state))
+        : (array) pg_submitted_form_list_narrowed_forms($export_state);
+    $custom_form_page_id = (string) ($export_page_ids[0] ?? '');
 
     pg_list_excel_capture(array('submitted' => 'date', 'last_modified' => 'date', 'quiz_score' => 'number'), lang('Forms'));
     pg_csv_download_start('forms.csv');
@@ -217,7 +275,7 @@ if ((($_GET['submit_data'] ?? '') == 'Export Forms') || pg_list_excel_asked()) {
     // in this order, so a value can never land under another field's heading
     // (fields of equal sort order, such as a signature row a designer save
     // keeps beside the renumbered fields, came back in another order).
-    $export_fields = pg_submitted_form_export_fields($custom_form_page_id);
+    $export_fields = pg_submitted_form_export_fields($export_page_ids);
 
     foreach ($export_fields as $export_field) {
         // replace quotation mark with two quotation marks
@@ -400,21 +458,41 @@ if ((($_GET['submit_data'] ?? '') == 'Export Forms') || pg_list_excel_asked()) {
 
     $output_custom_form_options = '';
 
+    // One entry per form name (pg_submitted_form_list_groups()): the page
+    // forms of one name are one entry holding all their pages.
+    $form_groups = pg_submitted_form_list_groups($custom_forms);
+
     // create custom form selection list
-    foreach ($custom_forms as $custom_form) {
-        // if the custom form is equal to selected custom form
-        if ($custom_form['id'] == ($_SESSION['software']['forms']['view_submitted_forms']['custom_form'] ?? '')) {
-            $selected = ' selected="selected"';
-        } else {
-            $selected = '';
+    if (($_SESSION['software']['forms']['view_submitted_forms']['advanced_filters'] ?? '') == false) {
+        foreach (pg_submitted_form_list_chooser($form_groups, $custom_forms, (string) ($_SESSION['software']['forms']['view_submitted_forms']['custom_form'] ?? '')) as $form_group) {
+            $selected = $form_group['selected'] ? ' selected="selected"' : '';
+            $output_custom_form_options .= '<option value="' . h($form_group['id']) . '"' . $selected . '>' . h($form_group['name']) . ' (' . pg_submitted_form_list_group_total($form_group, $form_counts) . ')</option>';
+        }
+    }
+
+    // The Page filter: shown while the list holds several pages (a form
+    // name on several pages); it narrows the list to one of them.
+    $list_state = $_SESSION['software']['forms']['view_submitted_forms'] ?? array();
+    $narrowed_page_ids = pg_submitted_form_list_narrowed_forms($list_state);
+    $output_page_selection = '';
+
+    if ($narrowed_page_ids && (count($narrowed_page_ids) > 1)) {
+        $page_pick = pg_submitted_form_list_page_pick($list_state);
+        $page_names = array();
+
+        foreach ($custom_forms as $custom_form) {
+            $page_names[(string) $custom_form['id']] = (($custom_form['page_name'] ?? '') !== '') ? $custom_form['page_name'] : $custom_form['name'];
         }
 
-        $number_of_forms = $form_counts[(string) $custom_form['id']] ?? 0;
+        $output_page_options = '<option value="">[' . h(lang('All pages')) . ']</option>';
 
-        // if the advanced filters are not on, then prepare custom form picklist
-        if (($_SESSION['software']['forms']['view_submitted_forms']['advanced_filters'] ?? '') == false) {
-            $output_custom_form_options .= '<option value="' . h($custom_form['id']) . '"' . $selected . '>' . h($custom_form['name']) . ' (' . $number_of_forms . ')</option>';
+        foreach ($narrowed_page_ids as $page_id) {
+            $output_page_options .= '<option value="' . h($page_id) . '"' . (($page_id === $page_pick) ? ' selected="selected"' : '') . '>' . h($page_names[$page_id] ?? $page_id) . ' (' . ($form_counts[$page_id] ?? 0) . ')</option>';
         }
+
+        $output_page_selection = '
+            <label class="input-group-text" for="form_page" title="' . h(lang('Page')) . '"><i class="bi bi-file-earmark" aria-hidden="true"></i></label>
+            <select id="form_page" aria-label="' . h(lang('Page')) . '" name="form_page" class="form-control" title="' . h(lang('Page')) . '" onchange="submit_form(\'advanced_filters_form\')">' . $output_page_options . '</select>';
     }
 
     // if the advanced filters are not on, then prepare custom form picklist
@@ -439,7 +517,8 @@ if ((($_GET['submit_data'] ?? '') == 'Export Forms') || pg_list_excel_asked()) {
         output_error(lang('Access denied'));
     }
 
-    $list_page = pg_list_table_page($list_source, array(), null);
+    // The Summary tab draws no row: its cards come on their own request.
+    $list_page = $summary_view ? array() : pg_list_table_page($list_source, array(), null);
 
     if ($list_page === false) {
         output_error(lang('Query failed.'));
@@ -454,28 +533,29 @@ if ((($_GET['submit_data'] ?? '') == 'Export Forms') || pg_list_excel_asked()) {
 
     if (pg_form_payment_ready()) {
         $unpaid_on = (pg_submitted_form_list_value($_SESSION['software']['forms']['view_submitted_forms'] ?? array(), 'payment') === 'unpaid');
-        $output_unpaid_filter = '<a class="pg-button pg-button-quiet pg-button-sm' . ($unpaid_on ? ' active' : '') . '" role="button" aria-pressed="' . ($unpaid_on ? 'true' : 'false') . '" title="' . h(lang('Show only the forms whose fee is not paid yet')) . '" href="view_submitted_forms.php?payment=' . ($unpaid_on ? 'any' : 'unpaid') . '"><i class="bi bi-cash-coin" aria-hidden="true"></i>' . h(lang('Unpaid')) . '</a>';
+        $output_unpaid_filter = '<a class="pg-button pg-button-quiet pg-button-sm' . ($unpaid_on ? ' active' : '') . '" role="button" aria-pressed="' . ($unpaid_on ? 'true' : 'false') . '" title="' . h(lang('Show only the forms whose fee is not paid yet')) . '" href="view_submitted_forms.php?payment=' . ($unpaid_on ? 'any' : 'unpaid') . h($summary_query) . '"><i class="bi bi-cash-coin" aria-hidden="true"></i>' . h(lang('Unpaid')) . '</a>';
     }
 
     // The Unread filter: a toggle kept in the session as 'unread', the
     // submissions whose bell row the viewer has not read (the main menu's
     // Forms count and its "Unread" entry).
     $unread_on = (pg_submitted_form_list_value($_SESSION['software']['forms']['view_submitted_forms'] ?? array(), 'unread') === '1');
-    $output_unread_filter = '<a class="pg-button pg-button-quiet pg-button-sm' . ($unread_on ? ' active' : '') . '" role="button" aria-pressed="' . ($unread_on ? 'true' : 'false') . '" title="' . h(lang('Show only the submissions you have not read yet')) . '" href="view_submitted_forms.php?unread=' . ($unread_on ? '0' : '1') . '"><i class="bi bi-envelope-exclamation" aria-hidden="true"></i>' . lang('Unread') . '</a>';
+    $output_unread_filter = '<a class="pg-button pg-button-quiet pg-button-sm' . ($unread_on ? ' active' : '') . '" role="button" aria-pressed="' . ($unread_on ? 'true' : 'false') . '" title="' . h(lang('Show only the submissions you have not read yet')) . '" href="view_submitted_forms.php?unread=' . ($unread_on ? '0' : '1') . h($summary_query) . '"><i class="bi bi-envelope-exclamation" aria-hidden="true"></i>' . lang('Unread') . '</a>';
 
     // The Not answered filter: a toggle kept in the session as 'answered',
     // the submissions sent whole that nobody answered from the panel or in
     // the conversation on the site. The dashboard's Reply row opens it with
     // 'recent' too, the last 24 hours, shown as a chip that takes it off.
     $list_state = $_SESSION['software']['forms']['view_submitted_forms'] ?? array();
-    // A list narrowed to content forms (the blog, a collection) holds no
-    // row waiting for a reply, so the filter is not offered there.
-    $content_only = pg_submitted_form_list_content_only($list_state);
+    // A list narrowed to forms that wait for no reply (the blog, a
+    // collection, a form switched off) holds no row waiting for one, so the
+    // filter is not offered there.
+    $none_waits = pg_submitted_form_list_none_waits($list_state);
     $answered_on = (pg_submitted_form_list_value($list_state, 'answered') === 'no');
-    $output_answered_filter = $content_only ? '' : '<a class="pg-button pg-button-quiet pg-button-sm' . ($answered_on ? ' active' : '') . '" role="button" aria-pressed="' . ($answered_on ? 'true' : 'false') . '" title="' . h(lang('Show only the submissions nobody has answered yet')) . '" href="view_submitted_forms.php?answered=' . ($answered_on ? 'any' : 'no') . '"><i class="bi bi-reply" aria-hidden="true"></i>' . h(lang('Not answered')) . '</a>';
+    $output_answered_filter = $none_waits ? '' : '<a class="pg-button pg-button-quiet pg-button-sm' . ($answered_on ? ' active' : '') . '" role="button" aria-pressed="' . ($answered_on ? 'true' : 'false') . '" title="' . h(lang('Show only the submissions nobody has answered yet')) . '" href="view_submitted_forms.php?answered=' . ($answered_on ? 'any' : 'no') . h($summary_query) . '"><i class="bi bi-reply" aria-hidden="true"></i>' . h(lang('Not answered')) . '</a>';
 
-    if (!$content_only && (pg_submitted_form_list_value($list_state, 'recent') === '1')) {
-        $output_answered_filter .= '<a class="pg-button pg-button-quiet pg-button-sm active" role="button" aria-pressed="true" title="' . h(lang('Show every date in the range again')) . '" href="view_submitted_forms.php?recent=0"><i class="bi bi-clock-history" aria-hidden="true"></i>' . h(lang('Last 24 hours')) . '<i class="bi bi-x" aria-hidden="true"></i></a>';
+    if (!$none_waits && (pg_submitted_form_list_value($list_state, 'recent') === '1')) {
+        $output_answered_filter .= '<a class="pg-button pg-button-quiet pg-button-sm active" role="button" aria-pressed="true" title="' . h(lang('Show every date in the range again')) . '" href="view_submitted_forms.php?recent=0' . h($summary_query) . '"><i class="bi bi-clock-history" aria-hidden="true"></i>' . h(lang('Last 24 hours')) . '<i class="bi bi-x" aria-hidden="true"></i></a>';
     }
 
     // On a site with Record rows fields the question names the rows that go
@@ -488,7 +568,7 @@ if ((($_GET['submit_data'] ?? '') == 'Export Forms') || pg_list_excel_asked()) {
         
         $output_custom_form_selection = '
             <label class="input-group-text material-icons" title="' . lang('Custom Form') . '" for="custom_form">format_list_bulleted</label>
-            <select id="custom_form" aria-label="' . h(lang('Custom Form')) . '" name="custom_form" class="form-control" title="' . lang('Custom Form') . '" onchange="submit_form(\'advanced_filters_form\')">' . $output_custom_form_options . '</select>';
+            <select id="custom_form" aria-label="' . h(lang('Custom Form')) . '" name="custom_form" class="form-control" title="' . lang('Custom Form') . '" onchange="if (this.form.form_page) { this.form.form_page.value = \'\'; } submit_form(\'advanced_filters_form\')">' . $output_custom_form_options . '</select>';
         $output_advanced_filters_value = 'true';
         $output_advanced_filters_label = lang('Add Advanced Filters');
         $output_advanced_filters = '';
@@ -530,44 +610,41 @@ if ((($_GET['submit_data'] ?? '') == 'Export Forms') || pg_list_excel_asked()) {
         $output_form_fields = '';
         $output_custom_forms = '';
 
-        foreach ($custom_forms as $custom_form) {
-            $number_of_forms = $form_counts[(string) $custom_form['id']] ?? 0;
+        // One box per form name; a name's box is checked while one of its
+        // pages is (pg_submitted_form_list_defaults() keeps the pages).
+        $checked_page_ids = (array) pg_submitted_form_list_narrowed_forms($list_state);
+        $group_labels = array();
 
-            // if this custom form should be checked
-            if ((is_array(($_SESSION['software']['forms']['view_submitted_forms']['custom_forms'] ?? array())) == true) && (in_array($custom_form['id'], ($_SESSION['software']['forms']['view_submitted_forms']['custom_forms'] ?? array())) == true)) {
-                $checked = ' checked="checked"';
+        foreach ($form_groups as $form_group) {
+            $checked = array_intersect($form_group['page_ids'], $checked_page_ids) ? ' checked="checked"' : '';
+            $box_id = 'custom_form_' . str_replace(',', '_', $form_group['id']);
 
-                // get fields for custom form, so user can enter a filter for fields
-                $query = "SELECT
-                            form_fields.id,
-                            form_fields.name,
-                            form_fields.label
-                         FROM form_fields
-                         WHERE (form_fields.page_id = ?) AND (form_fields.type != 'information') AND (form_fields.type != 'file upload')
-                         ORDER BY form_fields.sort_order";
-                $result = db_q($query, array((string) $custom_form['id'])) or output_error('Query failed.');
-
-                while ($row = mysqli_fetch_assoc($result)) {
-                    $field_id = $row['id'];
-                    $field_label = pg_submitted_form_list_field_label($row['label'], $row['name']);
-
-                    $output_form_fields .=
-                    '<div class="col-12 sm:col-6 md:col-12 my-1">
-                        <label for="form_field_' . $field_id . '" class="form-label" title="' . h($field_label['title']) . '">' . h($custom_form['name']) . ' :: ' . h($field_label['text']) . '</label>
-                        <input type="text" id="form_field_' . $field_id . '" name="form_field_' . $field_id . '" class="form-control" value="' . h($_SESSION['software']['forms']['view_submitted_forms']['form_field_' . $field_id] ?? '') . '" />
-                    </div>';
-                }
-            } else {
-                $checked = '';
+            foreach ($form_group['page_ids'] as $page_id) {
+                $group_labels[$page_id] = $form_group['name'];
             }
 
-            $output_custom_forms .= '<div class="form-field"><input type="checkbox" name="custom_forms[]" id="custom_form_' . $custom_form['id'] . '" value="' . $custom_form['id'] . '"' . $checked . ' class="check multiselect-checkbox" /><label class="" for="custom_form_' . $custom_form['id'] . '">' . h($custom_form['name']) . ' (' . $number_of_forms . ')</label></div>';
+            $output_custom_forms .= '<div class="form-field"><input type="checkbox" name="custom_forms[]" id="' . h($box_id) . '" value="' . h($form_group['id']) . '"' . $checked . ' class="check multiselect-checkbox" /><label class="" for="' . h($box_id) . '">' . h($form_group['name']) . ' (' . pg_submitted_form_list_group_total($form_group, $form_counts) . ')</label></div>';
+        }
+
+        // The checked forms' fields, one box per field name of a form name
+        // (pg_submitted_form_list_field_boxes()), so the user can enter a
+        // filter for fields.
+        foreach (pg_submitted_form_list_field_boxes($checked_page_ids, pg_submitted_form_list_field_rows($checked_page_ids)) as $box) {
+            $field_id = $box['id'];
+            $field_label = pg_submitted_form_list_field_label($box['label'], $box['name']);
+
+            $output_form_fields .=
+            '<div class="col-12 sm:col-6 md:col-12 my-1">
+                <label for="form_field_' . h($field_id) . '" class="form-label" title="' . h($field_label['title']) . '">' . h($group_labels[$box['page_id']] ?? '') . ' :: ' . h($field_label['text']) . '</label>
+                <input type="text" id="form_field_' . h($field_id) . '" name="form_field_' . h($field_id) . '" class="form-control" value="' . h($_SESSION['software']['forms']['view_submitted_forms']['form_field_' . $field_id] ?? '') . '" />
+            </div>';
         }
 
         $output_advanced_filters =
             '<div class="advanced_filters advanced-filter-bar" id="advanced_filters">
                 ' . pg_advanced_filters_head('view_submitted_forms.php?advanced_filters=' . $output_advanced_filters_value, $output_advanced_filters_label, 0) . '
                 <form class="advanced-filter-body disable_shortcut" id="search_advanced" action="view_submitted_forms.php" method="get">
+                    ' . ($summary_view ? '<input type="hidden" name="view" value="summary">' : '') . '
                     <div class="advanced-filter-scroll"><div class="row">
                         <div class="col-12"><h5 class="fg-success fw-bold mt-7 mb-3">' . lang('General') . '</h5></div>
                         <div class="col-12 sm:col-6 md:col-12 my-1">
@@ -666,21 +743,14 @@ if ((($_GET['submit_data'] ?? '') == 'Export Forms') || pg_list_excel_asked()) {
 
     $selected_custom_form_page_id = '';
 
-    // If advanced filters are on, then the custom form selection lives in custom_forms.
-    if (($_SESSION['software']['forms']['view_submitted_forms']['advanced_filters'] ?? '') == true) {
-        // Only pass the custom form along if exactly one custom form is selected.
-        if (
-            (is_array(($_SESSION['software']['forms']['view_submitted_forms']['custom_forms'] ?? array())) == true)
-            && (count(($_SESSION['software']['forms']['view_submitted_forms']['custom_forms'] ?? array())) == 1)
-        ) {
-            $selected_custom_form_page_id = $_SESSION['software']['forms']['view_submitted_forms']['custom_forms'][0];
-        }
+    // Only when the list holds one page: one form, or the Page filter's pick
+    // inside a form name on several pages.
+    $create_page_ids = (pg_submitted_form_list_page_pick($list_state) !== '')
+        ? array(pg_submitted_form_list_page_pick($list_state))
+        : (array) pg_submitted_form_list_narrowed_forms($list_state);
 
-    // Otherwise the custom form selection lives in custom_form.
-    } else {
-        if (($_SESSION['software']['forms']['view_submitted_forms']['custom_form'] ?? '') != '[All]') {
-            $selected_custom_form_page_id = ($_SESSION['software']['forms']['view_submitted_forms']['custom_form'] ?? '');
-        }
+    if (count($create_page_ids) == 1) {
+        $selected_custom_form_page_id = (string) $create_page_ids[0];
     }
 
     // A form whose page is gone, holds no form any more or is in the Recycle
@@ -796,36 +866,63 @@ if ((($_GET['submit_data'] ?? '') == 'Export Forms') || pg_list_excel_asked()) {
                             ' . $output_delete_forms_button . '
                         </form>',
                     ),
+                    // The search and the sort belong to the list's rows: the
+                    // Summary tab has none.
                     'search'    => array(
-                        '<label class="form-control form-control-sm form-adorn rounded-pill pg-toolbar-search">
+                        $summary_view ? '' : '<label class="form-control form-control-sm form-adorn rounded-pill pg-toolbar-search">
                             <span class="form-adorn-text" aria-hidden="true"><i class="bi bi-search"></i></span>
                             <input type="search" class="form-ghost" data-pg-list-search="view_submitted_forms" placeholder="' . h(lang('Search')) . '" aria-label="' . h(lang('Search')) . '">
                         </label>',
-                        pg_list_sort_menu('view_submitted_forms.php', $sort_columns, $sort_levels, $sort_default),
+                        $summary_view ? '' : pg_list_sort_menu('view_submitted_forms.php', $sort_columns, $sort_levels, $sort_default),
                         '<form id="advanced_filters_form" action="view_submitted_forms.php" method="get" class="search_form disable_shortcut">
                             <input type="hidden" name="filter" value="' . h($filter) . '">
+                            ' . ($summary_view ? '<input type="hidden" name="view" value="summary">' : '') . '
                             <div class="input-group input-group-sm w-auto">
                                 ' . $output_custom_form_selection . '
                             </div>
+                            ' . (($output_page_selection !== '') ? '<div class="input-group input-group-sm w-auto">' . $output_page_selection . '</div>' : '') . '
                         </form>',
                         $output_unread_filter,
                         $output_answered_filter,
                         $output_unpaid_filter,
-                        '<a class="pg-icon-button' . $output_advanced_filters_class . '" title="' . $output_advanced_filters_label . '" aria-label="' . $output_advanced_filters_label . '" href="view_submitted_forms.php?advanced_filters=' . $output_advanced_filters_value . '"><i class="bi ' . $advanced_filters_icon . '" aria-hidden="true"></i></a>',
+                        '<a class="pg-icon-button' . $output_advanced_filters_class . '" title="' . $output_advanced_filters_label . '" aria-label="' . $output_advanced_filters_label . '" href="view_submitted_forms.php?advanced_filters=' . $output_advanced_filters_value . h($summary_query) . '"><i class="bi ' . $advanced_filters_icon . '" aria-hidden="true"></i></a>',
                     ),
                     'view'      => pg_period_nav('view_submitted_forms.php', ($_SESSION['software']['forms']['view_submitted_forms'] ?? array()), array(
                         'day'   => array($decrease_day, $current_day, $increase_day),
                         'week'  => array($decrease_week, $current_week, $increase_week),
                         'month' => array($decrease_month, $current_month, $increase_month),
                         'year'  => array($decrease_year, $current_year, $increase_year),
-                    ), $output_date_range_time),
+                    ), $output_date_range_time, '', $summary_view ? array('view' => 'summary') : array()),
                 ), array('class' => 'navigation')) . '
                 ' . $output_advanced_filters . '
+                ' . ($summary_page_ids ? pg_submitted_form_list_view_tabs($summary_view) : '') . '
+                ' . ($summary_view ? '
+                <section class="pg-form-summary" data-pg-form-summary="view_submitted_forms.php?summary=cards" aria-busy="true" aria-label="' . h(lang('Summary')) . '">
+                    <p class="pg-text-meta"><span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>' . h(lang('Loading...')) . '</p>
+                </section>
+                <script>
+                    // The cards are read once the tab is open: the list\'s period
+                    // and filters are the session\'s, so the address needs no more.
+                    (function () {
+                        var box = document.querySelector(\'[data-pg-form-summary]\');
+
+                        if (!box || !window.fetch) {
+                            return;
+                        }
+
+                        fetch(box.getAttribute(\'data-pg-form-summary\'), { credentials: \'same-origin\', headers: { \'X-Requested-With\': \'XMLHttpRequest\' } })
+                            .then(function (response) { if (!response.ok) { throw new Error(String(response.status)); } return response.text(); })
+                            .then(function (html) { box.innerHTML = html; })
+                            .catch(function () { box.innerHTML = \'<p class="pg-text-meta fg-danger">' . h(lang('The summary could not be loaded. Please reload the page.')) . '</p>\'; })
+                            .then(function () { box.removeAttribute(\'aria-busy\'); });
+                    }());
+                </script>' : '
                 <form name="form" action="delete_submitted_forms.php" method="post" class="disable_shortcut">
                     ' . get_token_field() . '
                     <input type="hidden" name="selection" />
                     ' . pg_list_table_html($list_source, $list_page, lang('Submitted Forms'), $output_bulk_buttons) . '
-                </form>
+                </form>') . '
+                ' . (isset($list_source['columns']['seo']) ? pg_seo_render_run_script() : '') . '
             </div>
         </div>
 </main>

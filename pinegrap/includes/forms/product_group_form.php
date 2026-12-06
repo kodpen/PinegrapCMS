@@ -758,6 +758,26 @@ function pg_product_group_form_mark_problems($liveform, $problems, $required_mes
 }
 
 /**
+ * What a save does to the group's status: 'enabled' or 'disabled' when the
+ * Enabled switch differs from the stored flag, '' when it is as stored. The
+ * switch posts '1' when on and nothing when off. Pure.
+ *
+ * @param mixed $posted  The posted enabled value, null when not posted
+ * @param mixed $stored  product_groups.enabled as read
+ * @return string
+ */
+function pg_product_group_form_status_change($posted, $stored)
+{
+    $on = is_scalar($posted) && ((string) $posted !== '') && ((string) $posted !== '0');
+
+    if ($on === ((int) $stored === 1)) {
+        return '';
+    }
+
+    return $on ? 'enabled' : 'disabled';
+}
+
+/**
  * Links the ticked products to the group with their sort orders.
  *
  * @param mixed $product_group_id

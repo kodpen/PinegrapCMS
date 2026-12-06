@@ -55,7 +55,12 @@ function test_gallery_assembly_template_offered()
 	pg_assert_same(133, $tpl['order']);
 	pg_assert_true(!isset($tpl['requires']), 'the template opens without the shop');
 	pg_assert_true(!empty($tpl['catalog']), 'the shop\'s catalog');
-	pg_assert_same(4, count($tpl['highlights']));
+	pg_assert_same(5, count($tpl['highlights']));
+	pg_assert_true(version_compare($tpl['version'], '1.1.0', '>='), 'raised for the calendar, the reviews, Favourites and Google reviews');
+	pg_assert_true(version_compare($tpl['version'], '1.2.0', '>='), 'raised for the home drawn on the Art Gallery blocks');
+	pg_assert_true(version_compare($tpl['version'], '1.3.0', '>='), 'raised for the artists and exhibitions pages drawn on the Art Gallery blocks');
+	pg_assert_same(array('calendars', 'commerce', 'forms'), pg_design_template_features($tpl), 'Publish switches on the calendars, the shop and the forms');
+	pg_assert_same(array(), pg_design_template_features_unknown($tpl), 'every name known');
 	pg_assert_same(array('root', 'public', 'registration', 'private'), array_keys($tpl['folders']));
 	pg_assert_same('minimal', $tpl['look']);
 	pg_assert_same('graphite', $tpl['palette']);
@@ -161,6 +166,15 @@ function test_gallery_assembly_template_search_and_look()
 	sort($ruled);
 	sort($used);
 	pg_assert_same($ruled, $used, 'pgl- classes and rules match');
+	// The Art Gallery blocks the pages place bring their rules in the same
+	// User Styles entry, from the family file, never a copy.
+	preg_match_all('/\bpg-ag-[a-z0-9-]+/', $classes, $m);
+	pg_assert_true(count($m[0]) > 0, 'the pages place Art Gallery blocks');
+	$block_css = pg_designer_block_css(array('artgallery-wall', 'artgallery-roster', 'artgallery-invitation'));
+	foreach (array('pg-ag-wall', 'pg-ag-label', 'pg-ag-dot', 'pg-ag-roster', 'pg-ag-card') as $rule) {
+		pg_assert_true(strpos($css, '.' . $rule . ' ') !== false, 'the User Styles carry ' . $rule);
+	}
+	pg_assert_true(strpos($css, trim($block_css)) !== false, 'the block rules are the family file\'s own');
 	$fonts = json_decode($tpl['assets']['fonts'], true);
 	pg_assert_same(array('DM Serif Display', 'Inter'), array($fonts[0]['family'], $fonts[1]['family']), 'a display serif and a clean sans');
 	// No other template pairs the same two fonts.
@@ -193,15 +207,16 @@ function test_gallery_assembly_comment_threads()
 	$tpl = _tpl_threads_tpl('pinegrap-gallery');
 	_tpl_threads_check_no_fixed_block('pinegrap-gallery', array(
 		'enquiry_messages' => 'comments', 'conversation_replies' => 'comments', 'email_comment' => 'comments',
-		'viewing_messages' => 'comments', 'post_comments' => 'comments',
+		'viewing_messages' => 'comments', 'post_comments' => 'comments', 'product_reviews' => 'comments',
 	));
 	$labels = array('blog_post' => lang('Comment'), 'enquiry_view' => lang('Message'), 'viewing_view' => lang('Message'),
-		'conversation' => lang('reply'));
+		'conversation' => lang('reply'), 'product' => lang('Review'));
 	foreach ($labels as $key => $label) {
 		$c = _tpl_threads_page($tpl, $key)['comments'];
 		pg_assert_same($label, $c['label'], $key . ': its label');
 		pg_assert_true($c['login'] && $c['auto_publish'], $key . ': signed in, published at once');
 	}
+	pg_assert_true(!empty(_tpl_threads_page($tpl, 'product')['comments']['rating']), 'a product\'s reviews carry stars');
 	foreach (_test_gl_asm_threads() as $key => $t) {
 		_tpl_threads_check_thread('pinegrap-gallery', $key, $t);
 		_tpl_threads_check_draws('pinegrap-gallery', $key, $t);
@@ -211,6 +226,25 @@ function test_gallery_assembly_comment_threads()
 	}
 	_tpl_threads_check_email_card('pinegrap-gallery', 'email_comment', 'email_reply',
 		array('blog_post', 'enquiry_view', 'viewing_view', 'conversation'));
+}
+
+// The gallery's Google reviews follow the collectors' words on the home
+// page and show only once Google Reviews is set up; they stand without the
+// shop.
+function test_gallery_assembly_google_reviews()
+{
+	_tpl_threads_check_google_reviews('pinegrap-gallery', 'google_reviews', 'home', lang('Collector Stories'));
+	pg_assert_false(isset(_test_gl_asm_tpl()['widgets']['google_reviews']['requires']), 'no shop needed');
+}
+
+// Favourites is linked from My Account and the footer only while the shop
+// is on, so a site without it has no dead link.
+function test_gallery_assembly_favourites_links()
+{
+	$tpl = _test_gl_asm_tpl();
+	$account = json_encode($tpl['widgets']['my_account']['tree']);
+	pg_assert_same(defined('ECOMMERCE') && ECOMMERCE, strpos($account, '"__my_account_wishlist_url"') !== false, 'My Account links Favourites with the shop on');
+	pg_assert_same(defined('ECOMMERCE') && ECOMMERCE, strpos(json_encode($tpl['shared']['footer']['tree']), '{{page:favourites}}') !== false, 'and the footer');
 }
 
 // The sample artists, exhibitions and works are parts.php's $artists,

@@ -32,9 +32,20 @@ if (!defined('PG_VOLUNTEER_CHECK_OUT_LATE')) {
     define('PG_VOLUNTEER_CHECK_OUT_LATE', 240);
 }
 
+if (!defined('PG_VOLUNTEER_CHECK_OUT_AFTER_MINUTES')) {
+    // No check-out within these minutes of the check-in: a double tap on the
+    // scan page would otherwise check the volunteer out at once.
+    define('PG_VOLUNTEER_CHECK_OUT_AFTER_MINUTES', 5);
+}
+
 if (!defined('PG_VOLUNTEER_NO_SHOW_MINUTES')) {
     // Minutes after the start with no check-in that make "Did not come".
     define('PG_VOLUNTEER_NO_SHOW_MINUTES', 30);
+}
+
+if (!defined('PG_VOLUNTEER_OUTSIDE_REPEAT_SECONDS')) {
+    // Seconds within which the same hours sent again are taken as a repeat.
+    define('PG_VOLUNTEER_OUTSIDE_REPEAT_SECONDS', 600);
 }
 
 if (!defined('PG_VOLUNTEER_OUTSIDE_DAYS')) {
@@ -91,13 +102,28 @@ function pg_volunteer_poster_code_valid($programme_id, $place, $code, $key)
 }
 
 /**
+ * Whether a check-out may be written now: a check-in at least
+ * PG_VOLUNTEER_CHECK_OUT_AFTER_MINUTES ago. Pure.
+ *
+ * @param mixed  $check_in 'YYYY-MM-DD HH:MM:SS', empty when not checked in
+ * @param string $now
+ * @return bool
+ */
+function pg_volunteer_check_out_open($check_in, $now)
+{
+    $from = pg_volunteer_time_add((string) $check_in, PG_VOLUNTEER_CHECK_OUT_AFTER_MINUTES);
+
+    return ($from !== '') && (strcmp((string) $now, $from) >= 0);
+}
+
+/**
  * What a scan of the poster does to one sign-up. Pure.
  *
- * @param array  $signup state, check_in, check_out
+ * @param array  $signup state, check_in, check_out, approved_at
  * @param array  $shift  start, end
  * @param string $now
- * @return string check_in, check_out, early (before the hour before the
- *                start), done (checked out, or the check-out time passed),
+ * @return string check_in, check_out, checked_in (checked in, too soon to
+ *                check out), early (before the hour before the start), done (checked out, approved, or the check-out time passed),
  *                over (ended without a check-in), none (not signed)
  */
 function pg_volunteer_scan_step(array $signup, array $shift, $now)
@@ -106,14 +132,20 @@ function pg_volunteer_scan_step(array $signup, array $shift, $now)
         return 'none';
     }
 
-    if ((string) ($signup['check_out'] ?? '') !== '') {
+    // Approved hours are closed: pg_volunteer_check_write() writes no
+    // check-out on them.
+    if (((string) ($signup['check_out'] ?? '') !== '') || ((int) ($signup['approved_at'] ?? 0) > 0)) {
         return 'done';
     }
 
     $end = (string) $shift['end'];
 
     if ((string) ($signup['check_in'] ?? '') !== '') {
-        return (strcmp((string) $now, pg_volunteer_time_add($end, PG_VOLUNTEER_CHECK_OUT_LATE)) <= 0) ? 'check_out' : 'done';
+        if (strcmp((string) $now, pg_volunteer_time_add($end, PG_VOLUNTEER_CHECK_OUT_LATE)) > 0) {
+            return 'done';
+        }
+
+        return pg_volunteer_check_out_open($signup['check_in'], $now) ? 'check_out' : 'checked_in';
     }
 
     if (strcmp((string) $now, pg_volunteer_time_add((string) $shift['start'], -PG_VOLUNTEER_CHECK_IN_EARLY)) < 0) {
@@ -125,7 +157,7 @@ function pg_volunteer_scan_step(array $signup, array $shift, $now)
 
 /**
  * The sign-up a scan acts on among a volunteer's rows at one place: an open
- * check-out first, then a check-in, then the next shift too early to start.
+ * check-out first (also one too soon to press), then a check-in, then the next shift too early to start.
  * Pure.
  *
  * @param array  $rows sign-ups, each with 'shift' (start, end)
@@ -135,7 +167,7 @@ function pg_volunteer_scan_step(array $signup, array $shift, $now)
 function pg_volunteer_scan_pick(array $rows, $now)
 {
     $best = null;
-    $rank = array('check_out' => 0, 'check_in' => 1, 'early' => 2, 'done' => 3);
+    $rank = array('check_out' => 0, 'checked_in' => 0, 'check_in' => 1, 'early' => 2, 'done' => 3);
 
     foreach ($rows as $row) {
         $step = pg_volunteer_scan_step($row, $row['shift'], $now);
@@ -227,6 +259,28 @@ function pg_volunteer_outside_input(array $post, $today)
 }
 
 /**
+ * Whether hours typed outside a shift repeat a row of the same volunteer
+ * still waiting for approval: the same day, minutes and note. A second
+ * press of "Send for approval", or the form sent again, would otherwise be
+ * approved and counted twice. Pure.
+ *
+ * @param array $row    pg_volunteer_outside_input()'s row
+ * @param array $recent the volunteer's rows outside a shift sent lately
+ * @return bool
+ */
+function pg_volunteer_outside_repeat(array $row, array $recent)
+{
+    foreach ($recent as $old) {
+        if (((int) ($old['approved_at'] ?? 0) === 0) && ((string) ($old['worked_on'] ?? '') === (string) $row['worked_on'])
+            && ((int) ($old['minutes'] ?? 0) === (int) $row['minutes']) && ((string) ($old['note'] ?? '') === (string) $row['note'])) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
  * Minutes as hours and minutes for a list. Pure.
  *
  * @param int $minutes
@@ -283,7 +337,7 @@ function pg_volunteer_scan_rows(array $volunteer_ids, $programme_id, $place, $no
 
     $rows = array();
 
-    foreach ((array) db_items("SELECT volunteer_signups.id, volunteer_signups.volunteer_id, volunteer_signups.role, volunteer_signups.state, volunteer_signups.check_in, volunteer_signups.check_out, volunteer_shifts.start_time, volunteer_shifts.end_time, volunteer_shifts.place
+    foreach ((array) db_items("SELECT volunteer_signups.id, volunteer_signups.volunteer_id, volunteer_signups.role, volunteer_signups.state, volunteer_signups.check_in, volunteer_signups.check_out, volunteer_signups.approved_at, volunteer_shifts.start_time, volunteer_shifts.end_time, volunteer_shifts.place
         FROM volunteer_signups INNER JOIN volunteer_shifts ON volunteer_shifts.id = volunteer_signups.shift_id
         INNER JOIN volunteers ON volunteers.id = volunteer_signups.volunteer_id AND volunteers.state = 'active'
         WHERE volunteer_signups.volunteer_id IN (" . implode(', ', $ids) . ") AND volunteer_signups.state = 'signed'
@@ -300,7 +354,8 @@ function pg_volunteer_scan_rows(array $volunteer_ids, $programme_id, $place, $no
 
 /**
  * Writes a check-in or check-out once: a second press, or a second phone,
- * changes nothing. A check-in makes the outcome "came", also after "Did not
+ * changes nothing, and no check-out is written within
+ * PG_VOLUNTEER_CHECK_OUT_AFTER_MINUTES of the check-in. A check-in makes the outcome "came", also after "Did not
  * come".
  *
  * @param int    $signup_id
@@ -314,7 +369,16 @@ function pg_volunteer_check_write($signup_id, $step, $user_id, $now)
     if ($step === 'check_in') {
         $ok = db_q("UPDATE volunteer_signups SET check_in = ?, outcome = 'came', checked_by = ?, updated_at = UNIX_TIMESTAMP() WHERE id = ? AND state = 'signed' AND check_in IS NULL AND approved_at = 0", array((string) $now, (int) $user_id, (int) $signup_id));
     } elseif ($step === 'check_out') {
-        $ok = db_q("UPDATE volunteer_signups SET check_out = ?, updated_at = UNIX_TIMESTAMP() WHERE id = ? AND state = 'signed' AND check_in IS NOT NULL AND check_in < ? AND check_out IS NULL AND approved_at = 0", array((string) $now, (int) $signup_id, (string) $now));
+        // The same rule as pg_volunteer_check_out_open(), kept in the WHERE so
+        // that a check-out sent within the minutes after the check-in, by any
+        // page or phone, changes nothing.
+        $from = pg_volunteer_time_add((string) $now, -PG_VOLUNTEER_CHECK_OUT_AFTER_MINUTES);
+
+        if ($from === '') {
+            return false;
+        }
+
+        $ok = db_q("UPDATE volunteer_signups SET check_out = ?, updated_at = UNIX_TIMESTAMP() WHERE id = ? AND state = 'signed' AND check_in IS NOT NULL AND check_in <= ? AND check_out IS NULL AND approved_at = 0", array((string) $now, (int) $signup_id, $from));
     } else {
         return false;
     }
@@ -498,8 +562,21 @@ function pg_volunteer_outside_add($volunteer_id, array $post)
         return 'closed';
     }
 
-    $ok = db_q("INSERT INTO volunteer_signups (programme_id, shift_id, volunteer_id, role, state, worked_on, minutes, note, created_at, updated_at) VALUES (?, NULL, ?, '', 'signed', ?, ?, ?, UNIX_TIMESTAMP(), UNIX_TIMESTAMP())",
-        array((int) $volunteer['programme_id'], (int) $volunteer['id'], $input['row']['worked_on'], $input['row']['minutes'], $input['row']['note']));
+    // Two presses at once read and write one after the other, so the second
+    // sees the first's row and adds nothing.
+    $lock = 'pg_volunteer_hours_' . (int) $volunteer['id'];
+
+    if ((int) db_value("SELECT GET_LOCK('" . escape($lock) . "', 5)") !== 1) {
+        return 'closed';
+    }
+
+    $recent = (array) db_items("SELECT worked_on, minutes, note, approved_at FROM volunteer_signups
+        WHERE volunteer_id = '" . (int) $volunteer['id'] . "' AND shift_id IS NULL AND state = 'signed' AND created_at >= UNIX_TIMESTAMP() - " . PG_VOLUNTEER_OUTSIDE_REPEAT_SECONDS);
+    $ok = pg_volunteer_outside_repeat($input['row'], $recent)
+        || db_q("INSERT INTO volunteer_signups (programme_id, shift_id, volunteer_id, role, state, worked_on, minutes, note, created_at, updated_at) VALUES (?, NULL, ?, '', 'signed', ?, ?, ?, UNIX_TIMESTAMP(), UNIX_TIMESTAMP())",
+            array((int) $volunteer['programme_id'], (int) $volunteer['id'], $input['row']['worked_on'], $input['row']['minutes'], $input['row']['note']));
+
+    db_value("SELECT RELEASE_LOCK('" . escape($lock) . "')");
 
     return $ok ? 'hours_added' : 'closed';
 }

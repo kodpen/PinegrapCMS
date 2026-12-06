@@ -231,6 +231,7 @@ function pg_quickbooks_page_accounts($state, $connection)
 				' . get_token_field() . '
 				<input type="hidden" name="connections_action" value="quickbooks_accounts">
 				<input type="hidden" name="connections_return" value="quickbooks">
+				<input type="hidden" name="quickbooks_realm" value="' . h($state['realm_id']) . '">
 				' . $fields . '
 				<div class="d-flex flex-wrap align-items-center gap-3">
 					<button type="submit" class="pg-button pg-button-sm pg-button-fill">' . h(lang('Save')) . '</button>
@@ -301,8 +302,9 @@ function pg_quickbooks_page_tax_codes($state, $connection)
 				' . get_token_field() . '
 				<input type="hidden" name="connections_action" value="quickbooks_tax_codes">
 				<input type="hidden" name="connections_return" value="quickbooks">
+				<input type="hidden" name="quickbooks_realm" value="' . h($state['realm_id']) . '">
 				' . $fields . '
-				<div class="pg-field-help">' . h(lang('The rates of the tax zones, the products\' own rates, 0% for an untaxed sale and, with Rates by the buyer\'s country on, the EU standard rates.')) . '</div>
+				<div class="pg-field-help">' . h(lang('The rates of the tax zones, the products\' own rates, 0% for an untaxed sale and, with Rates by the buyer\'s country on, each EU state\'s standard and reduced rates.')) . '</div>
 				<div class="d-flex flex-wrap align-items-center gap-3">
 					<button type="submit" class="pg-button pg-button-sm pg-button-fill">' . h(lang('Save')) . '</button>
 				</div>
@@ -328,6 +330,12 @@ function pg_quickbooks_page_save_tax_codes($state, $connection, $input)
 
     if (quickbooks_tax_us($state) || !is_array($target) || ($target['service'] !== 'quickbooks')) {
         $answer['messages'][] = array('error', lang('The tax codes can be matched once the site\'s update has run.'));
+
+        return $answer;
+    }
+
+    if (!quickbooks_form_realm_matches($input, $state)) {
+        $answer['messages'][] = array('error', lang('The QuickBooks company changed after this page was opened. Check the choices and save again.'));
 
         return $answer;
     }
@@ -432,6 +440,12 @@ function pg_quickbooks_page_save($action, $input)
 
     if ($action === 'quickbooks_tax_codes') {
         return pg_quickbooks_page_save_tax_codes($state, $connection, $input);
+    }
+
+    if (!quickbooks_form_realm_matches($input, $state)) {
+        $answer['messages'][] = array('error', lang('The QuickBooks company changed after this page was opened. Check the choices and save again.'));
+
+        return $answer;
     }
 
     $read = quickbooks_accounts_read($connection['id'], $state);

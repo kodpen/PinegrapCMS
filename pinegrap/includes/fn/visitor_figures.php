@@ -115,7 +115,16 @@ function pg_visitor_window_bounds($from, $to)
             return null;
         }
 
-        return $end ? ((int) strtotime('+1 day', $start) - 1) : (int) $start;
+        // The last moment is before the next day's own midnight
+        // (pg_visitor_day_bounds()), never "+1 day" from a start that a
+        // midnight clock change moved to 01:00.
+        if ($end) {
+            $day = pg_visitor_day_bounds($value);
+
+            return $day[1] - 1;
+        }
+
+        return (int) $start;
     };
 
     $first = $bound($from, false);
@@ -157,8 +166,9 @@ function pg_visitor_day_split($from, $to, $run, $today)
     $last = date('Y-m-d', $to);
 
     while ($date <= $last) {
-        $day_start = (int) strtotime($date . ' 00:00:00');
-        $day_end = (int) strtotime('+1 day', $day_start) - 1;
+        $day = pg_visitor_day_bounds($date);
+        $day_start = $day[0];
+        $day_end = $day[1] - 1;
 
         $whole = ($from <= $day_start) && ($to >= $day_end);
 
@@ -296,14 +306,14 @@ function pg_visitor_parts_move_days($parts, $days)
         $date = $part['first'];
 
         while ($date <= $part['last']) {
-            $day_start = (int) strtotime($date . ' 00:00:00');
+            $day = pg_visitor_day_bounds($date);
 
             $add(array(
                 'source' => isset($move[$date]) ? 'raw' : 'summary',
                 'first' => $date,
                 'last' => $date,
-                'from' => $day_start,
-                'to' => (int) strtotime('+1 day', $day_start) - 1,
+                'from' => $day[0],
+                'to' => $day[1] - 1,
                 'days' => 1,
             ));
 

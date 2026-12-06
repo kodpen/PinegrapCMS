@@ -8,6 +8,9 @@ module: volunteer_messages
 - `includes/fn/volunteer_messages.php`, run by `job.php` through `pg_volunteer_job_run()` before the mail and SMS passes, only when `pg_volunteer_ready()`. Pure parts tested in `tests/volunteer_messages_test.php`. Built in #11250, step VS5 (`volunteer-shifts.md`).
 - The board's "Call volunteers" (`pg_volunteer_shift_call()`) sends through the same `pg_volunteer_shift_call_send()`.
 
+## Does the job move the waitlist?
+- Yes, first: `pg_volunteer_waitlist_run()` gives each coming shift's free place to the first waiting volunteer who fits, at any hour (`core/volunteer-waitlist-pass.md`).
+
 ## When do calls and reminders go?
 - Only between 09:00 and 20:00 site time (`pg_volunteer_send_hour()`, `PG_VOLUNTEER_SEND_FROM` / `_TO`): never at night, also from the board's button, whose drawer then says the call goes by itself later (`pg_volunteer_call_hint()`).
 - Call: each open programme with a call channel, shifts not started within its call days (`pg_volunteer_call_due()`); the ids go into the shift's `called` by one UPDATE conditional on the list read, then the messages, so two runs never ask anyone twice. A full role asks nobody.

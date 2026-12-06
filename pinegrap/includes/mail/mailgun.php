@@ -190,10 +190,16 @@ function pg_mail_mailgun_webhook($raw, $headers)
         // for hours and posts an event for every attempt, so counting each
         // would stop an address after one deferred message. When it gives
         // up it posts a permanent failure with reason "old": the message
-        // never got through, yet the address was never refused.
+        // never got through, yet the address was never refused. Reason
+        // "suppress-unsubscribe" is Mailgun keeping back a message to an
+        // address on its own unsubscribe list: the mailbox works, so it is
+        // no bounce, or the person's order mail would stop with it.
         $severity = isset($event['severity']) ? (string) $event['severity'] : '';
         $reason = isset($event['reason']) ? (string) $event['reason'] : '';
-        $kind = ($severity === 'permanent') ? (($reason === 'old') ? 'soft' : 'hard') : '';
+
+        if (($severity === 'permanent') && ($reason !== 'suppress-unsubscribe')) {
+            $kind = ($reason === 'old') ? 'soft' : 'hard';
+        }
     } elseif ($event['event'] === 'complained') {
         $kind = 'complaint';
     } elseif ($event['event'] === 'delivered') {

@@ -5,7 +5,7 @@ description: Shared note groups on the screen (G6) — workspace_note_group_shar
 
 ## What does the list answer for shared groups?
 - `ws_notes_list()` adds `shared_groups` (`ws_note_groups_shared_with()`: groups shared with the person by name, not own, not locked; `ws_note_group_present()` + `owner`, `reach` edit/view, `shared`, `count` of the notes the person reads) and marks own groups `shared` (`ws_note_groups_mark_shared()`).
-- Each listed note gets `shared_group`; `ws_note_groups_shared_assign()` (pure, `tests/workspace_note_groups_shared_screen_test.php`) puts a note not in an own group into the shared group that holds it (the lower group id when two), with that group's `group_sort`. So `group_id` of a note may name a shared group; own folders ignore unknown ids.
+- Each listed note gets `shared_group`; `ws_note_groups_shared_assign()` (pure, `tests/workspace_note_groups_shared_screen_test.php`) puts a note not in an own group into the shared group that holds it (the lower group id when two), with that group's `group_sort`. So `group_id` of a note may name a shared group; own folders ignore unknown ids. A note a member put into the person's own group is drawn in that own folder, `shared_group` 0: the owner keeps no place of it (#13625).
 - A group reached only through a channel is not listed (as a note shared in a channel is not): its card is the way in.
 
 ## Where is the screen code?

@@ -10,6 +10,8 @@ description: The Sales map card's world map when the home country has no region 
 ## How is it shaded and named?
 - Every country that sold, by its ISO code, in the quantile steps of `pg_sales_map_steps()`, as the Visitor map card's world map (`dashboard-v2-visitmap-world.md`), but in the Sales map's own hue (no `.pg-dash-map-world`).
 - A sale with no known country keeps its "Unknown" row and moves no step. A country the file has no outline for keeps its row; the renderer skips an id it cannot find.
+- Only an ISO country code is ranked and placed (`pg_sales_map_iso_countries()`): a two-letter value of no country (`EU`, a typo) keeps its row and link, takes no step, and alone draws no map (#13455). `EL` resolves to Greece, `UK` to GB.
+- A country the store's countries table lacks is collected under its code; its row and tip are named from the code (`pg_geo_country_label('', $code)`), not "DE" (#13455).
 - `places` are only the countries that sold, by sales; tip "<country in the panel language>\n<money> · N orders". With the `shop` gate a country is an SVG link to the same orders as its row (`pg_sales_map_orders_url()`: the stored name and the code, matched exactly).
 
 ## What do both maps (home regions and world) share since #13328?

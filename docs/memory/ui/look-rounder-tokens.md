@@ -5,7 +5,7 @@ module: look_examples
 ---
 
 ## What did RL1 add?
-- Board R0 of `workspace/workspace-rounder-look-drawing.md` (plan `plans/workspace-rounder-look.md`, owner 2026-12-04, `workflow/decisions-made-workspace-54.md`): the measures as tokens of the look and the part "Rounder parts (Workspace)" on the Design examples screen, light, dark and the phone pane.
+- Board R0 of `workspace/workspace-rounder-look-drawing.md` (owner 2026-12-04, `workflow/decisions-made-workspace-54.md`; every step: `workspace/workspace-rounder-overview.md`): the measures as tokens of the look and the part "Rounder parts (Workspace)" on the Design examples screen, light, dark and the phone pane.
 - Only the look: no screen changed in RL1. A screen takes the rounder look when its step puts `.pg-round` on its container.
 
 ## Which tokens are there?
@@ -27,7 +27,7 @@ module: look_examples
 - `.pg-icon-button-fill`: a filled icon button (`.pg-button-fill`'s fill, kept on hover), shown in "Rounder parts"; `.pg-round .menu` takes `--pg-radius-menu`.
 - `ws_bar_new_html()` (the round filled "new" of a list bar under 576 px, `sm:d-none`, beside the worded `d-none sm:d-inline-flex` button) and `ws_more_menu_html()` (a "⋯" and its menu, icon and word per item, danger last under a divider) in `includes/workspace/screen.php`; `.ws-bar-list` orders a `.ws-bar` as board L1 under 576 px. RL9 and RL10 reuse them (`workspace/workflow-tables-data-list.md`).
 
-## What do the later steps do?
-- RL2 to RL11 put `.pg-round` on their part's container and use the corner tokens for bubbles, chips, task cards, columns, menus, dialogs and the bottom sheet; a row under 576 px holds what fits at 375 px, the rest in a "⋯" menu or a second line (R0 line 7).
+## How do the screens use it?
+- Each rebuilt Workspace view puts `.pg-round` on its container and reads the corner tokens for chips, task cards, columns, menus, dialogs and the bottom sheet; which view, step and file: `workspace/workspace-rounder-overview.md`. `--pg-radius-bubble` is shown only on the Design examples screen (no message bubble since #13399).
 
-Related: docs/memory/ui/look-type-and-recipes.md, docs/memory/ui/look-design-examples.md, docs/memory/ui/panel-radius-tokens.md, docs/memory/plans/workspace-rounder-look.md
+Related: docs/memory/ui/look-type-and-recipes.md, docs/memory/ui/look-design-examples.md, docs/memory/ui/panel-radius-tokens.md, docs/memory/workspace/workspace-rounder-overview.md

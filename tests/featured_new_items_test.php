@@ -109,3 +109,70 @@ function test_featured_new_items_wide_layout()
 	pg_assert_contains('pg_featured_new_summary_counts($items)', $source, 'the Summary reads the listed rows');
 	pg_assert_contains('<div class="col-12 order-3 position-sticky" style="bottom:0; z-index:3;">', $source, 'the save bar sticks');
 }
+
+// The catalog page's featured and new items: a disabled product group is no
+// item of the shop, and nothing under it is walked.
+function test_featured_new_walk_skips_disabled_groups()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/ecommerce.php');
+
+	$items = array(
+		array('type' => 'product group', 'id' => 2, 'parent_product_group_id' => 1, 'enabled' => '1', 'display_type' => 'browse', 'featured' => '1', 'featured_sort_order' => '1', 'new_date' => '0000-00-00'),
+		array('type' => 'product group', 'id' => 3, 'parent_product_group_id' => 1, 'enabled' => '0', 'display_type' => 'browse', 'featured' => '1', 'featured_sort_order' => '2', 'new_date' => '2026-12-01'),
+		array('type' => 'product', 'id' => 10, 'parent_product_group_id' => 2, 'featured' => '1', 'featured_sort_order' => '0', 'new_date' => '2026-12-06'),
+		array('type' => 'product', 'id' => 11, 'parent_product_group_id' => 3, 'featured' => '1', 'featured_sort_order' => '0', 'new_date' => '2026-12-01'),
+		array('type' => 'product', 'id' => 12, 'parent_product_group_id' => 2, 'featured' => '0', 'featured_sort_order' => '0', 'new_date' => '2026-12-07'),
+	);
+
+	$walk = pg_catalog_featured_new_walk($items, 1, '2026-12-06');
+	$ids = function ($list) {
+		return array_map(function ($item) { return $item['type'] . ':' . $item['id']; }, $list);
+	};
+
+	pg_assert_same(array('product group:2', 'product:10'), $ids($walk['featured']), 'the disabled group and its product are not featured');
+	pg_assert_same(array('product:10'), $ids($walk['new']), 'new from today on; tomorrow and the disabled group are left out');
+}
+
+// A product featured in two groups is shown once, and the place it leaves
+// goes to the next item: the duplicate is dropped before the list is cut.
+function test_featured_new_pick_drops_duplicates_before_the_cut()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/ecommerce.php');
+
+	$items = array(
+		array('type' => 'product', 'id' => 10, 'name' => 'Lamp', 'featured_sort_order' => '1', 'new_date' => '2026-12-01'),
+		array('type' => 'product', 'id' => 10, 'name' => 'Lamp', 'featured_sort_order' => '2', 'new_date' => '2026-12-01'),
+		array('type' => 'product group', 'id' => 10, 'name' => 'Lights', 'featured_sort_order' => '10', 'new_date' => '2026-11-01'),
+		array('type' => 'product', 'id' => 11, 'name' => 'Chair', 'featured_sort_order' => '3', 'new_date' => '2026-12-03'),
+		array('type' => 'product', 'id' => 12, 'name' => 'apple', 'featured_sort_order' => '3', 'new_date' => '2026-11-01'),
+	);
+	$ids = function ($list) {
+		return array_map(function ($item) { return $item['type'] . ':' . $item['id']; }, $list);
+	};
+
+	pg_assert_same(array('product:10', 'product:12', 'product:11'), $ids(pg_catalog_featured_new_pick($items, 'featured', 3)), 'three featured items: the second Lamp gives its place, a tie goes by name');
+	pg_assert_same(array('product:11', 'product:10', 'product:12'), $ids(pg_catalog_featured_new_pick($items, 'new', 3)), 'newest first, the Lamp once, a tie by name');
+	pg_assert_same(array(0, 1), array_keys(pg_catalog_featured_new_pick($items, 'featured', 2)), 'the list is indexed from 0: the first is the top item');
+	pg_assert_same(array('product:10', 'product:12', 'product:11', 'product group:10'), $ids(pg_catalog_featured_new_pick($items, 'featured', 9)), 'a group and a product with the same id are two items');
+}
+
+// The save changes only the items whose boxes were posted: an item that
+// came into the list after the screen was opened (a product added to a
+// group, a group copied with its featured mark) keeps what it has.
+function test_featured_new_save_skips_items_not_posted()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/ecommerce.php');
+
+	$group = array('type' => 'product group', 'id' => 5, 'parent_product_group_id' => 1);
+	$product = array('type' => 'product', 'id' => 9, 'parent_product_group_id' => 5);
+
+	pg_assert_same(array('featured_sort_order_product_group_5', 'new_date_product_group_5'), pg_featured_new_field_names($group));
+	pg_assert_same(array('featured_sort_order_product_group_5_product_9', 'new_date_product_group_5_product_9'), pg_featured_new_field_names($product));
+
+	pg_assert_true(pg_featured_new_item_posted(array('featured_sort_order_product_group_5' => '', 'new_date_product_group_5' => ''), $group), 'empty boxes are posted boxes');
+	pg_assert_false(pg_featured_new_item_posted(array('featured_sort_order_product_group_5' => '3'), $product), 'a row the screen did not show is not posted');
+	pg_assert_false(pg_featured_new_item_posted(array(), $group));
+
+	$source = featured_new_items_source();
+	pg_assert_contains('if (!pg_featured_new_item_posted($_POST, $item)) {', $source, 'the save loop skips an item not posted');
+}

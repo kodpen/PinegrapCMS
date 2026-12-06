@@ -283,7 +283,9 @@ function pg_search_audits_log_since($now, $state)
     $since = (int) $now - (8 * 86400);
 
     if (is_array($state)) {
-        $start = isset($state['last_started']) ? (int) $state['last_started'] : (isset($state['started']) ? (int) $state['started'] : 0);
+        // last_started is 0 until a pass has finished (pg_a11y_run()): the
+        // pass going is then the only one the card speaks of.
+        $start = !empty($state['last_started']) ? (int) $state['last_started'] : (isset($state['started']) ? (int) $state['started'] : 0);
         $since = max($since, $start);
     }
 
@@ -485,6 +487,27 @@ function pg_search_audits_tables()
 }
 
 /**
+ * The tables a Run now of the HTML structure marks for a new pass: the
+ * audited kinds of pg_search_audits_tables(), and seo_record once the
+ * upgrade made it, since the structure pass audits each public record too
+ * and takes a marked one as stale (pg_seo_record_stale()). Pure.
+ *
+ * @param array $tables  pg_search_audits_tables()
+ * @param bool  $records seo_record exists
+ * @return string[] table names
+ */
+function pg_search_audits_structure_tables(array $tables, $records)
+{
+    $names = array_keys($tables);
+
+    if ($records) {
+        $names[] = 'seo_record';
+    }
+
+    return $names;
+}
+
+/**
  * One bounded tick of an engine's pass, as its job runs it (the index runs in
  * update_search_index.php, which the screen asks directly).
  *
@@ -550,13 +573,14 @@ function pg_search_audits_tick($key, $budget, $start)
 
         if ($start) {
             $queued = 0;
+            $marked = pg_search_audits_structure_tables(pg_search_audits_tables(), pg_schema_has('seo_record'));
 
-            foreach (pg_search_audits_tables() as $table => $columns) {
+            foreach ($marked as $table) {
                 $queued += (int) db_value("SELECT COUNT(*) FROM `" . $table . "` WHERE seo_struct_current = 0");
             }
 
             if (!$queued) {
-                foreach (pg_search_audits_tables() as $table => $columns) {
+                foreach ($marked as $table) {
                     db("UPDATE `" . $table . "` SET seo_struct_current = 0");
                 }
             }
@@ -758,7 +782,19 @@ function pg_search_audits_refuse($code, $message, $status)
 }
 
 /**
- * Gate of a JSON request: a signed-in manager or above, read from the
+ * Whether the account a JSON request's session names may use the screen: a
+ * manager or above whose account is not disabled. Pure.
+ *
+ * @param array|null $row user_role and, once the column exists, user_disabled_at.
+ * @return bool
+ */
+function pg_search_audits_gate_allows($row)
+{
+    return pg_user_row_runs_manager_tools($row);
+}
+
+/**
+ * Gate of a JSON request: a signed-in manager or above, not disabled, read from the
  * session (the run endpoint signs nobody in, so no user is loaded there),
  * and the session's token posted with it. Refuses in JSON otherwise.
  *
@@ -772,7 +808,9 @@ function pg_search_audits_json_gate()
         pg_search_audits_refuse('session', lang('Your session has expired. Reload the page and sign in again.'), 401);
     }
 
-    if (db_value("SELECT user_id FROM user WHERE (user_id = '" . $user_id . "') AND (user_role < '3')") == '') {
+    // The session outlives a disabled account (validate_user() ends it on the
+    // next screen), so the account is read again here.
+    if (!pg_search_audits_gate_allows(pg_session_manager_row($user_id))) {
         pg_search_audits_refuse('denied', lang('Access denied.'), 403);
     }
 

@@ -115,18 +115,149 @@ function ws_template_days($value)
 }
 
 /**
- * Checks and cleans the tasks and notes of a template. Unknown keys are
+ * The board columns a template carries, as kept: each with a name, a status,
+ * a tone and a work limit by the rules of channel_stages.php, in the
+ * statuses' order. A list that leaves a status without a column, gives
+ * "Cancelled" more than one or holds more than a board does is dropped
+ * whole, so a channel never gets half a board. Pure.
+ *
+ * @param mixed $columns
+ * @param array $statuses status => label (ws_task_statuses())
+ * @return array[] name, status, tone, work_limit; empty for none
+ */
+function ws_template_columns_clean($columns, $statuses)
+{
+    if (!is_array($columns) || empty($columns) || (count($columns) > WS_CHANNEL_STAGES_MAX)) {
+        return array();
+    }
+
+    $by_status = array_fill_keys(array_keys((array) $statuses), array());
+
+    foreach (array_values($columns) as $column) {
+        $status = is_array($column) ? (string) ($column['status'] ?? '') : '';
+        $name = is_array($column) && is_scalar($column['name'] ?? null) ? ws_channel_stage_clean_name($column['name']) : '';
+
+        if (!isset($by_status[$status]) || ($name === '')) {
+            return array();
+        }
+
+        $tone = (string) ($column['tone'] ?? '');
+        $limit = ws_channel_stage_limit_rule(is_scalar($column['work_limit'] ?? null) ? $column['work_limit'] : 0, $status);
+
+        $by_status[$status][] = array(
+            'name'       => $name,
+            'status'     => $status,
+            'tone'       => in_array($tone, ws_channel_stage_tones(), true) ? $tone : ws_channel_stage_status_tone($status),
+            'work_limit' => $limit['ok'] ? $limit['value'] : 0,
+        );
+    }
+
+    $out = array();
+
+    foreach ($by_status as $status => $rows) {
+        if (empty($rows) || (in_array($status, ws_channel_stage_single_statuses(), true) && (count($rows) > 1))) {
+            return array();
+        }
+
+        $out = array_merge($out, $rows);
+    }
+
+    return $out;
+}
+
+/**
+ * The column a template task starts in, as kept: the place of a "To do"
+ * column in the template's columns, since a task a template makes starts to
+ * do; null for the first. Pure.
+ *
+ * @param mixed   $column  the place in $columns
+ * @param array[] $columns ws_template_columns_clean()
+ * @return int|null
+ */
+function ws_template_task_column($column, $columns)
+{
+    if (!is_numeric($column) || is_bool($column)) {
+        return null;
+    }
+
+    $column = (int) $column;
+
+    return (isset($columns[$column]) && ((string) $columns[$column]['status'] === 'todo')) ? $column : null;
+}
+
+/**
+ * The column of a channel's board a template task goes to: the channel's
+ * "To do" column of the same name, else 0 (the first "To do" column). Pure.
+ *
+ * @param int|null $column   ws_template_task_column()
+ * @param array[]  $template the template's columns
+ * @param array[]  $stages   the channel's own columns
+ * @return int the column's id, 0 for the first
+ */
+function ws_template_task_stage_id($column, $template, $stages)
+{
+    if (($column === null) || !isset($template[$column])) {
+        return 0;
+    }
+
+    $lower = function ($text) {
+        return function_exists('mb_strtolower') ? mb_strtolower((string) $text, 'UTF-8') : strtolower((string) $text);
+    };
+
+    foreach ((array) $stages as $stage) {
+        if (((string) $stage['status'] === 'todo') && ($lower($stage['name']) === $lower($template[$column]['name']))) {
+            return (int) $stage['id'];
+        }
+    }
+
+    return 0;
+}
+
+/**
+ * The rows the template screen lists for a template's board columns, in
+ * the board's order: name, tone, and the quiet line (the status where the
+ * name does not say it, and the work limit where one is set). Empty when the template carries none or
+ * they do not hold together (ws_template_columns_clean()). Pure.
+ *
+ * @param mixed $columns  the body's columns
+ * @param array $statuses ws_task_statuses()
+ * @return array[] name, tone, line
+ */
+function ws_template_columns_rows($columns, $statuses)
+{
+    $rows = array();
+
+    foreach (ws_template_columns_clean($columns, $statuses) as $column) {
+        $status = (string) ($statuses[$column['status']] ?? $column['status']);
+        // A column named as its status says it already (ws_channel_stage_chip()).
+        $line = (ws_channel_stage_chip(array('id' => 1) + $column, $status) === '') ? '' : $status;
+
+        if ((int) $column['work_limit'] > 0) {
+            $line = ($line === '')
+                ? lang(array('string' => 'at most {var:1} tasks', 'vars' => (int) $column['work_limit']))
+                : lang(array('string' => '{var:1} · at most {var:2} tasks', 'vars' => array($line, (int) $column['work_limit'])));
+        }
+
+        $rows[] = array('name' => (string) $column['name'], 'tone' => (string) $column['tone'], 'line' => $line);
+    }
+
+    return $rows;
+}
+
+/**
+ * Checks and cleans the tasks, notes and board columns of a template
+ * (ws_template_columns_clean(); a task's column is ws_template_task_column()). Unknown keys are
  * dropped, numbers are kept in their ranges, texts are cut to their lengths;
  * a task without a title, a task that starts after it is due and a body too
  * large to keep are refused. depends_on keeps only earlier tasks of the same
  * template, which keeps the order free of loops.
  *
  * @param string|array $json
- * @return array ok, error, body (tasks, notes)
+ * @return array ok, error, body (tasks, notes, columns, fields)
  */
 function ws_template_body_clean($json)
 {
-    $empty = array('tasks' => array(), 'notes' => array());
+    $empty = array('tasks' => array(), 'notes' => array(), 'columns' => array(), 'fields' => array());
     $fail = function ($error) use ($empty) {
         return array('ok' => false, 'error' => $error, 'body' => $empty);
     };
@@ -162,6 +293,7 @@ function ws_template_body_clean($json)
         return is_scalar($value) ? mb_substr(trim(str_replace(array("\r\n", "\r"), "\n", (string) $value)), 0, $max) : '';
     };
 
+    $columns = ws_template_columns_clean($data['columns'] ?? array(), ws_task_statuses());
     $tasks = array();
 
     foreach ($tasks_in as $index => $task) {
@@ -216,6 +348,7 @@ function ws_template_body_clean($json)
             'assign'           => ws_template_assign_valid($assign) ? $assign : 'none',
             'checklist'        => $checklist,
             'depends_on'       => array_values($depends),
+            'column'           => ws_template_task_column($task['column'] ?? null, $columns),
         );
     }
 
@@ -236,7 +369,9 @@ function ws_template_body_clean($json)
         $notes[] = array('title' => $title, 'body' => $body);
     }
 
-    $body = array('tasks' => $tasks, 'notes' => $notes);
+    // The channel's own task fields, definitions only (task_fields.php).
+    $fields = function_exists('ws_task_fields_template_clean') ? ws_task_fields_template_clean($data['fields'] ?? array()) : array();
+    $body = array('tasks' => $tasks, 'notes' => $notes, 'columns' => $columns, 'fields' => $fields);
 
     if (strlen(json_encode($body, JSON_UNESCAPED_UNICODE)) > WS_TEMPLATE_BODY_BYTES) {
         return $fail(lang('The template is too long to keep: shorten its notes or take some tasks out.'));
@@ -1078,7 +1213,17 @@ function ws_template_apply($viewer, $channel, $template, $options = array())
         }
     }
 
-    foreach ($planned as $data) {
+    // The template's board columns, on a board that made none of its own
+    // yet, for whoever may change the channel's settings; a board with its
+    // own keeps them, and a task goes to its column of the same name there.
+    $stages = ws_template_apply_columns($viewer, $channel, $body['columns'] ?? array(), $new_channel);
+
+    // Its task fields, on a channel that defines none yet, on the same terms.
+    if (function_exists('ws_task_fields_apply_template')) {
+        ws_task_fields_apply_template($viewer, $channel, $body['fields'] ?? array(), $new_channel);
+    }
+
+    foreach ($planned as $index => $data) {
         if ($broke !== '') {
             break;
         }
@@ -1091,6 +1236,13 @@ function ws_template_apply($viewer, $channel, $template, $options = array())
         }
 
         $made[] = (int) $created['task_id'];
+        $stage_id = ws_template_task_stage_id($body['tasks'][$index]['column'] ?? null, $body['columns'] ?? array(), $stages);
+
+        // A new task stands in the first "To do" column with 0: only another
+        // one is written, with no event, as /task places a task.
+        if ($stage_id > 0) {
+            db_q("UPDATE ws_tasks SET stage_id = ? WHERE id = ? AND status = 'todo'", array($stage_id, (int) $created['task_id']));
+        }
     }
 
     // The order of the tasks (task links are kept by ws_task_link_add(),
@@ -1223,6 +1375,42 @@ function ws_template_apply($viewer, $channel, $template, $options = array())
 }
 
 /**
+ * Writes a template's board columns to a channel whose board made none of
+ * its own yet, when the person may manage its columns (or made the channel
+ * a moment ago). Answers the channel's own columns afterwards, empty when it
+ * has none.
+ *
+ * @param array   $viewer
+ * @param array   $channel
+ * @param array[] $columns     ws_template_columns_clean()
+ * @param bool    $new_channel
+ * @return array[]
+ */
+function ws_template_apply_columns($viewer, $channel, $columns, $new_channel)
+{
+    if (!function_exists('ws_channel_stages_ready') || !ws_channel_stages_ready() || !ws_channel_board_available($channel)) {
+        return array();
+    }
+
+    $own = ws_channel_stages($channel['id']);
+
+    if (!empty($own) || empty($columns) || (!$new_channel && !ws_can_manage_channel($viewer, $channel))) {
+        return $own;
+    }
+
+    $now = time();
+
+    foreach (array_values($columns) as $position => $column) {
+        db_q("INSERT INTO ws_channel_stages (channel_id, name, status, position, tone, work_limit, created_by, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", array((int) $channel['id'], $column['name'], $column['status'], $position, $column['tone'], (int) $column['work_limit'], (int) $viewer['id'], $now, $now));
+    }
+
+    ws_channel_stages_forget($channel['id']);
+
+    return ws_channel_stages($channel['id']);
+}
+
+/**
  * Where the template screen's back arrow and Cancel lead: a draft taken from
  * a channel goes back to that channel; every other entry (Edit, Copy and New
  * in the Channel templates card) to the dashboard with the Site Settings
@@ -1261,6 +1449,16 @@ function ws_template_from_channel($viewer, $channel)
     $today = date('Y-m-d');
     $tasks = array();
 
+    // The board's own columns, and the place of each among them, so a task
+    // keeps its "To do" column (ws_template_task_column()).
+    $columns = array();
+    $places = array();
+
+    foreach (ws_channel_board_available($channel) ? ws_channel_stages($channel['id']) : array() as $place => $stage) {
+        $columns[] = array('name' => $stage['name'], 'status' => $stage['status'], 'tone' => $stage['tone'], 'work_limit' => $stage['work_limit']);
+        $places[(int) $stage['id']] = $place;
+    }
+
     foreach ((array) db_items("SELECT * FROM ws_tasks
         WHERE channel_id = '" . (int) $channel['id'] . "' AND status IN ('todo', 'doing', 'waiting')
         ORDER BY (due_date IS NULL), due_date, id LIMIT " . WS_TEMPLATE_TASKS_MAX) as $row) {
@@ -1285,6 +1483,7 @@ function ws_template_from_channel($viewer, $channel)
             'assign'           => !empty($assignees) ? 'user:' . (int) $assignees[0] : (((int) $row['department_id'] > 0) ? 'department:' . (int) $row['department_id'] : 'none'),
             'checklist'        => $split['items'],
             'depends_on'       => array(),
+            'column'           => (($stage = ws_task_stage($row)) !== null) ? ($places[(int) $stage['id']] ?? null) : null,
         );
     }
 
@@ -1317,10 +1516,11 @@ function ws_template_from_channel($viewer, $channel)
 
     // Cut to what a template keeps; the screen shows the draft as it will be
     // kept.
-    $clean = ws_template_body_clean(array('tasks' => $tasks, 'notes' => $notes));
+    $fields = ws_task_fields_template_rows(ws_task_fields($channel['id']));
+    $clean = ws_template_body_clean(array('tasks' => $tasks, 'notes' => $notes, 'columns' => $columns, 'fields' => $fields));
 
     if (!$clean['ok']) {
-        $clean = ws_template_body_clean(array('tasks' => $tasks, 'notes' => array()));
+        $clean = ws_template_body_clean(array('tasks' => $tasks, 'notes' => array(), 'columns' => $columns, 'fields' => $fields));
     }
 
     return array(

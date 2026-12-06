@@ -53,6 +53,22 @@ foreach ($plans as $key => $p) {
         'keywords'        => lang('gym membership, monthly pass, classes, weights'),
     );
 }
+// Unlimited paid by the month: a subscription the shop charges again every
+// month until the member cancels it from My Account. Each paid month renews
+// the membership like a plan bought again; 31 days, so a long month never
+// leaves a day between two charges.
+$membership_products[] = array(
+    'sku'             => 'GYM-UNLIMITED-MONTHLY',
+    'title'           => lang('Unlimited, Renewed Monthly'),
+    'description'     => lang('The Unlimited plan paid by card each month and renewed for you, so your training never stops; pause or cancel it from your account.') . ' ' . implode(' · ', $plans['unlimited']['points']),
+    'price'           => $plans['unlimited']['price'],
+    'shippable'       => false,
+    'membership_days' => 31,
+    'recurring'       => array('period' => 'Monthly'),
+    'featured'        => false,
+    'sort_order'      => ++$n,
+    'keywords'        => lang('gym membership, monthly subscription, auto-renew, pay monthly'),
+);
 $catalog = array(
     'folder'  => 'pinegrap_gym_catalog',
     // The Details tab of every product's page.
@@ -121,6 +137,13 @@ $member_pages[] = array(
                     $col(array(
                         $section_header(lang('Memberships'), lang('How it works')),
                         $el('ol', 'list-unstyled mb-0', lang('Steps'), $membership_steps),
+                        $el('div', 'd-flex gap-3 p-4 rounded-3 bg-body border mt-4', lang('Monthly Renewal'), array(
+                            $icon('bi-arrow-repeat', 'fs-4 text-primary'),
+                            $el('div', '', lang('Text'), array(
+                                $heading('h3', lang('Rather not buy every month?'), 'pgy-display h6 mb-1'),
+                                $para(lang('Choose Unlimited, Renewed Monthly: your card is charged each month and your membership carries on until you pause or cancel it under My Account.'), 'small text-body-secondary mb-0'),
+                            )),
+                        ), $searchable('gy-monthly-renewal', lang('subscription, auto-renew, monthly payment, cancel, pause'))),
                     ), '', '6'),
                     $col(array(
                         $el('div', 'p-4 rounded-3 bg-body border', lang('Box'), array(
@@ -150,8 +173,27 @@ $shop_page = function ($key, $name, $title, $widget_key) use ($page, $widget) {
         'tree'     => $page(array($widget($widget_key)), false),
     );
 };
-$member_pages[] = array_merge($shop_page('product', lang('product-detail'), lang('Product'), 'product_detail'),
-    array('search' => true, 'sitemap' => true, 'noindex' => false, 'meta_description' => lang('Product details, options and price.')));
+// A membership's page: the product, then its reviews with stars, which
+// fade in as they come into view. Only a member who bought it writes one
+// (includes/fn/reviews.php); the gym is told of each.
+$member_pages[] = array_merge($shop_page('product', lang('product-detail'), lang('Product'), 'product_detail'), array(
+    'search'           => true,
+    'sitemap'          => true,
+    'noindex'          => false,
+    'meta_description' => lang('Membership details, price and what members say.'),
+    'comments'         => array('label' => lang('Review'), 'allow_new' => true, 'rating' => true, 'auto_publish' => true, 'show_date' => true,
+                                'login' => true, 'notify_email' => '{{site_email}}'),
+    'tree'             => $page(array(
+        $widget('product_detail'),
+        $fx($el('section', 'py-5 border-top', lang('Reviews'), array(
+            $container(array(
+                $row(array(
+                    $col(array($widget('product_reviews')), '', '8'),
+                ), '', 'center'),
+            )),
+        ), array('id' => 'gy-reviews')), array('effect' => 'fade', 'trigger' => 'view')),
+    ), false),
+));
 $member_pages[] = $shop_page('cart', lang('cart'), lang('Shopping Cart'), 'cart');
 $member_pages[] = $shop_page('checkout', lang('checkout'), lang('Checkout'), 'checkout');
 $member_pages[] = $shop_page('order', lang('order-summary'), lang('Order Summary'), 'order_view');
@@ -323,6 +365,38 @@ $member_widgets = array(
         ),
         'tree'     => $widget_root(array(
             $row(array($loop(array($membership_card('unlimited')))), '4'),
+        )),
+    ),
+
+    // A membership's reviews (the comments widget reads the product in the
+    // address): newest first, with stars; the gym's answer sits under the
+    // review it answers, in review words like the page's comments label.
+    'product_reviews' => array(
+        'page'     => 'product',
+        'requires' => 'ecommerce',
+        'slug'     => lang('reviews'),
+        'config'   => array(
+            'regionType' => 'comments',
+            'order'      => 'newest',
+            'featured'   => 'none',
+            'layout'     => 'threaded',
+            'max_depth'  => 1,
+            'per_page'   => 10,
+        ),
+        'tree'     => $comment_thread(array(
+            'title'     => lang('Member reviews'),
+            'empty'     => lang('No reviews yet. A member of this plan? Tell others how you train with it.'),
+            'heading'   => lang('Review this membership'),
+            'label'     => lang('Your review'),
+            'sign_in'   => lang('Sign in to write a review.'),
+            'submit'    => lang('Submit review'),
+            'watch_box' => lang('Notify me when a new review is added.'),
+            'follow'    => lang('Notify me of new reviews'),
+            'unfollow'  => lang('Stop notifying me'),
+            'close'     => lang('Stop new reviews'),
+            'reopen'    => lang('Allow new reviews'),
+            'reply'     => true,
+            'watch'     => true,
         )),
     ),
 

@@ -180,7 +180,7 @@ function test_workspace_task_filters_calendar_board_timeline_bars()
 	foreach (array('startCalendar', 'startBoard', 'startTimeline') as $name) {
 		$body = workspace_task_filters_body($name);
 
-		pg_assert_contains(($name === 'startBoard') ? "var bar = el('nav', 'pg-toolbar ws-bar ws-bar-wraps');" : "var bar = el('nav', 'pg-toolbar ws-bar');", $body, $name);
+		pg_assert_contains(array('startBoard' => "var bar = el('nav', 'pg-toolbar ws-bar ws-bar-board');", 'startCalendar' => "var bar = el('nav', 'pg-toolbar ws-bar ws-bar-cal');", 'startTimeline' => "var bar = el('nav', 'pg-toolbar ws-bar');")[$name], $body, $name);
 		pg_assert_contains('frame.appendChild(bar);', $body, $name);
 		pg_assert_contains('barFilter({', $body, $name);
 		pg_assert_true(substr_count($body, 'pg-button-fill') <= 1, $name . ': at most one filled button');
@@ -196,7 +196,7 @@ function test_workspace_task_filters_calendar_board_timeline_bars()
 
 	$board = workspace_task_filters_body('startBoard');
 
-	pg_assert_contains("lookButton('pg-button pg-button-fill', t('add_plan_item'), 'bi-calendar-plus')", $board);
+	pg_assert_contains("lookButton('pg-button pg-button-fill d-none sm:d-inline-flex', t('add_plan_item'), 'bi-calendar-plus')", $board);
 	pg_assert_contains("api('ws_conflicts', conflictRange())", $board);
 	pg_assert_contains("conflictCount.hidden = !number;", $board);
 	pg_assert_contains("emptyScreen({ tone: 'violet', icon: 'bi-people', title: t('board_none_title'), text: t('board_empty') })", $board);

@@ -43,8 +43,9 @@ function pg_push_broker_providers()
 
 /**
  * The broker's base address: an https URL with a host and an optional path,
- * no user, query or fragment, without the trailing slash; '' for anything
- * else, so a mistyped value calls nothing. Pure.
+ * no user, query or fragment, without the trailing slash, scheme and host in
+ * lower case and without port 443; '' for anything else, so a mistyped value
+ * calls nothing. Pure.
  *
  * @param string $value
  * @return string
@@ -64,7 +65,11 @@ function pg_push_broker_base($value)
         return '';
     }
 
-    return rtrim($value, '/');
+    // Written as the broker compares the token's audience with its origin:
+    // scheme and host in lower case, no default port.
+    $port = isset($parts['port']) ? (int) $parts['port'] : 443;
+
+    return 'https://' . strtolower((string) $parts['host']) . (($port !== 443) ? ':' . $port : '') . rtrim((string) ($parts['path'] ?? ''), '/');
 }
 
 /**
@@ -174,7 +179,8 @@ function pg_push_broker_detail($body)
  *
  * register: ok with the endpoint (an https URL of at most 500 characters) on
  * 200 or 201. forget: ok on 2xx, and on 404 and 410, which say the endpoint
- * is already gone. A refusal gives reason (unreachable, unreadable, busy,
+ * is already gone; otherwise reason busy (429), refused (another 3xx or 4xx
+ * but 408) or unreachable. A register refusal gives reason (unreachable, unreadable, busy,
  * token, refused; a 408 is unreachable), the status and code the device is answered with, the
  * field, retry_after in seconds for busy (Retry-After as seconds or an HTTP
  * date, 1 to 3600, 60 when unreadable), and the broker's detail.
@@ -192,7 +198,19 @@ function pg_push_broker_answer($action, $result, $now = null)
 
     if ($action === 'forget') {
         $out['ok'] = (($status >= 200) && ($status < 300)) || ($status === 404) || ($status === 410);
-        $out['reason'] = $out['ok'] ? '' : 'unreachable';
+
+        // A refusal of one endpoint is an answer, so the other endpoints are
+        // still asked; no answer, a timeout, a 5xx or a 429 is not.
+        if ($out['ok']) {
+            $out['reason'] = '';
+        } elseif ($status === 429) {
+            $out['reason'] = 'busy';
+        } elseif (($status >= 300) && ($status < 500) && ($status !== 408)) {
+            $out['reason'] = 'refused';
+        } else {
+            $out['reason'] = 'unreachable';
+        }
+
         return $out;
     }
 
@@ -244,6 +262,29 @@ function pg_push_broker_answer($action, $result, $now = null)
 }
 
 /**
+ * The outbound client's options for a broker call. The answer is kept up to
+ * 16 KB: the client's default of 1000 bytes cuts a problem+json refusal whose
+ * JSON escapes non-ASCII text, and a cut answer cannot be decoded. Pure.
+ *
+ * @param string $action  register or forget
+ * @param string $body
+ * @param string[] $headers
+ * @return array
+ */
+function pg_push_broker_request_options($action, $body, $headers)
+{
+    return array(
+        'body'             => $body,
+        'headers'          => $headers,
+        // A forget runs inside a sign-out; it does not hold it long.
+        'timeout'          => ($action === 'forget') ? 5 : 10,
+        'agent'            => 'push',
+        'response_headers' => true,
+        'max_body'         => 16384,
+    );
+}
+
+/**
  * The one call to the broker. register sends provider, token and bundle_id
  * to POST {broker}/v1/endpoints; forget sends endpoint to
  * POST {broker}/v1/endpoints/delete. Signed with the site's VAPID key for the
@@ -273,14 +314,7 @@ function pg_push_broker_call($action, array $payload, $send = null)
         $send = function ($url, $body, $headers) use ($action) {
             include_once(PG_FUNCTIONS_DIR . '/includes/api/outbound/http.php');
 
-            return api_http_request('POST', $url, array(
-                'body'             => $body,
-                'headers'          => $headers,
-                // A forget runs inside a sign-out; it does not hold it long.
-                'timeout'          => ($action === 'forget') ? 5 : 10,
-                'agent'            => 'push',
-                'response_headers' => true,
-            ));
+            return api_http_request('POST', $url, pg_push_broker_request_options($action, $body, $headers));
         };
     }
 
@@ -312,7 +346,8 @@ function pg_push_broker_unanswered($set = null)
  * Has the broker forget native push endpoints whose rows the site is about to
  * delete: a device signed out or revoked, its registration deleted, a row an
  * operator stopped. Asks nothing while no broker is set; a broker that does
- * not answer is not asked again in the same request, and the endpoint, never
+ * not answer, or answers 429, is not asked again in the same request (one
+ * that refuses an endpoint is), and the endpoint, never
  * used again, expires there. The caller deletes the rows itself. Needs
  * includes/push.php.
  *
@@ -340,7 +375,7 @@ function pg_push_broker_forget_endpoints($endpoints, $forget = null)
 
         $answer = call_user_func($forget, (string) $endpoint);
 
-        if ($answer['reason'] === 'unreachable') {
+        if (in_array($answer['reason'], array('unreachable', 'busy'), true)) {
             pg_push_broker_unanswered(true);
         }
     }

@@ -55,6 +55,21 @@ function pg_booking_link_screen_services($services, $member)
 }
 
 /**
+ * Whether the member's link works: they can be booked through a link and it
+ * offers at least one of their services. book_with.php answers 404 when it
+ * offers none (each takes a deposit or is switched off), so the screen does
+ * not hand that link out as working. Pure.
+ *
+ * @param array $member   booking_staff row with user_role and service_ids
+ * @param array $services booking_services rows (pg_booking_widget_data())
+ * @return bool
+ */
+function pg_booking_link_screen_bookable($member, $services)
+{
+    return pg_booking_link_bookable($member) && (pg_booking_link_services($services, $member) !== array());
+}
+
+/**
  * The site path a short address of the member's link points at, '' without
  * a key. A path, not a whole address, so a new host name keeps it. The page
  * sits in the software folder, as pg_booking_link_url() writes it: the same
@@ -98,7 +113,9 @@ function pg_booking_link_screen_member($user_id)
 
 /**
  * The live short link that points at one of the target paths, null when
- * there is none (the oldest when there are more).
+ * there is none (the oldest when there are more). A link in the Recycle
+ * Bin, a one-time or expired one and one opened by a token instead of a
+ * name do not work as the member's short address and are not it.
  *
  * @param string[] $targets pg_booking_link_short_target(), the link's path
  *                          and the one the screen's first version saved
@@ -106,19 +123,47 @@ function pg_booking_link_screen_member($user_id)
  */
 function pg_booking_link_short_link($targets)
 {
+    $query = pg_booking_link_short_link_query($targets, pg_schema_has('short_links', 'recycled'), pg_short_link_modes_ready(), time());
+
+    if ($query === null) {
+        return null;
+    }
+
+    $result = db_q($query[0], $query[1]);
+    $row = $result ? mysqli_fetch_assoc($result) : null;
+
+    return is_array($row) ? $row : null;
+}
+
+/**
+ * The query of pg_booking_link_short_link(): array(sql, values), null
+ * without a target. Pure.
+ *
+ * @param string[] $targets
+ * @param bool     $recycled the recycled column is there
+ * @param bool     $modes    the link mode, expiry and token columns are there
+ * @param int      $now
+ * @return array|null
+ */
+function pg_booking_link_short_link_query($targets, $recycled, $modes, $now)
+{
     $targets = array_values(array_unique(array_filter(array_map('strval', (array) $targets), 'strlen')));
 
     if (!$targets) {
         return null;
     }
 
-    $live = function_exists('pg_short_link_recycle_ready') && pg_short_link_recycle_ready() ? " AND recycled = '0'" : '';
-    $modes = pg_short_link_modes_ready() ? " AND link_mode <> 'once'" : '';
+    $values = $targets;
+    $where = "destination_type = 'url' AND url IN (" . implode(', ', array_fill(0, count($targets), '?')) . ")";
 
-    $row = db_item(
-        "SELECT * FROM short_links
-        WHERE destination_type = 'url' AND url IN ('" . implode("', '", array_map('e', $targets)) . "')" . $live . $modes . "
-        ORDER BY id LIMIT 1");
+    if ($recycled) {
+        $where .= " AND recycled = '0'";
+    }
 
-    return is_array($row) ? $row : null;
+    if ($modes) {
+        $where .= " AND link_mode <> 'once' AND (expires_at = '0' OR expires_at > ?) AND token_hash = ''";
+        $values[] = (string) (int) $now;
+    }
+
+    return array("SELECT * FROM short_links WHERE " . $where . " ORDER BY id LIMIT 1", $values);
 }

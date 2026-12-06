@@ -5,6 +5,7 @@ description: City Hall template (pinegrap-cityhall): services directory, Notices
 
 ## What does it ship?
 - Home (places `home_notices`, `home_events`, `home_posts`), `services` and one `service_<key>` per service area, `mayor`, `council`, `departments`, `city`, `service_points`, `numbers`, `faq`; `notices` (`?type=`), the `notice` record page, `notice_new`; `events` (`?category=`), `event`, `event_new` (staff); `request` (`?topic=`), `request_view`, `my_requests`, `staff_requests`; `meet`, `meeting_view`, `my_meetings`, `staff_meetings`; `privacy`, `email_reply`; the standard pages, News as the blog ([[design-templates-standard-pages]]); account pages, `staff`, `blog_new`, `staff_directory`, `staff_entry`.
+- 2.1.0 added `book_online`, `calendar`, `calendar_event`, `accessibility` and `place_entry`: [[design-template-cityhall-booking-calendar-map]].
 - No shop and no catalog: the city hall takes no payment online (only `address_book` carries `requires => ecommerce`).
 - Shared: account_bar, notice, header, footer, staff_bar, request_band, email_header/footer. Order 101, icon `bi-building`, look `minimal` (there is no `classic` look), palette `classic` (Classic Blue; e-mail blue `#1d4ed8`). Contact group `newsletter`. Built in #7783-#7899 + assembly; 2.0.0: [[design-template-cityhall-pages]].
 
@@ -24,5 +25,4 @@ description: City Hall template (pinegrap-cityhall): services directory, Notices
 - Turkish: "belediye", "belediye meclisi", "müdürlük", "duyuru", "ihale", "meclis kararı", "talep" / "şikâyet", "mahalle", "hizmet noktası", "Haberler".
 
 ## Which tests cover it?
-- `design_template_cityhall_test.php` (data, shared parts, `_test_cy_page_keys()`) and `…_public_`, `…_notices_`, `…_requests_`, `…_standard_`, `…_account_test.php`; `…_assembly_test.php`: settings, pages in order, widgets placed once, placeholders, contact search sections, `pcy-` rules, comment threads and reply e-mail card, samples, a page per service area.
-- In the shared lists of the collection-form (`blog_new`, `event_new`, `notice_new`, `staff_entry`), account-email, submitter-name, consent-privacy (`cy-rq-consent`, `cy-mt-consent`) and faded-text tests; the url-params test reads every template.
+- [[design-template-cityhall-tests]].

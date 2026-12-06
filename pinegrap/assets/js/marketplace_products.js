@@ -159,8 +159,12 @@
             sendAll.disabled = !counts.matched;
         }
 
-        if (counts.all) {
+        // The matched share in the catalogue and shop views, the ready share
+        // in the Listings view, whose answer has no matched count.
+        if (counts.all && Object.prototype.hasOwnProperty.call(counts, 'matched')) {
             setMeter(Math.round(100 * counts.matched / counts.all), label('matched'));
+        } else if (counts.all && Object.prototype.hasOwnProperty.call(counts, 'ready')) {
+            setMeter(Math.round(100 * counts.ready / counts.all), label('ready'));
         }
     }
 
@@ -834,6 +838,16 @@
             rowStep(row, 'accept', { product_id: product.id }).then(function (answer) {
                 button.disabled = false;
 
+                // Every answer draws the row again, a refusal too: the picker
+                // follows the fresh row, or the next pick would go to a row
+                // no longer on the page.
+                picker.row = (list && list.querySelector('[data-mp-row="' + id + '"]')) || row;
+
+                // The page's message area lies behind the open dialog.
+                if (!answer.ok) {
+                    picker.caption.textContent = answer.error || label('failed');
+                }
+
                 if (answer.ok) {
                     // The opener row was redrawn, so the dialog has nothing to
                     // give the focus back to: the fresh row takes it.
@@ -1023,13 +1037,18 @@
             button.disabled = false;
 
             if (answer.rows && Object.keys(answer.rows).length) {
-                pgUI.dialog.hide(categories.root);
-            }
-
-            // One article whose category asks for something goes on to its
-            // answers.
-            if (answer.ask) {
-                openForm(ids[0]);
+                // One article whose category asks for something goes on to
+                // its answers, once this dialog has closed: until then a
+                // Bootstrap 6 dialog keeps the page inert.
+                Promise.resolve(pgUI.dialog.hide(categories.root)).then(function () {
+                    if (answer.ask) {
+                        openForm(ids[0]);
+                    }
+                });
+            } else if (!answer.ok) {
+                // Nothing was filed and the dialog stays open over the page's
+                // message area, so the reason is told in the dialog.
+                categories.status.textContent = answer.error || label('failed');
             }
         });
     }
@@ -1100,11 +1119,26 @@
             save.disabled = true;
 
             shopStep('list_attributes', [answers.id], null, data).then(function (answer) {
+                var old = built.body.querySelector('[data-mp-form-error]');
+
                 save.disabled = false;
+
+                if (old) {
+                    old.remove();
+                }
 
                 if (answer.ok) {
                     pgUI.dialog.hide(built.root);
+                    return;
                 }
+
+                // The page's message area lies behind the open dialog, so the
+                // reason is told above the form.
+                var note = element('div', 'alert theme-warning mb-3', answer.error || label('failed'));
+
+                note.setAttribute('role', 'alert');
+                note.setAttribute('data-mp-form-error', '');
+                built.body.insertBefore(note, built.body.firstChild);
             });
         });
 

@@ -231,7 +231,8 @@ if (!$_POST) {
         $output_credit_info = pg_credit_staff_gift_card_info_html(array(
             'kind' => $gift_card['credit_kind'],
             'reason' => $gift_card['credit_reason'],
-            'expires_at' => $gift_card['credit_expires_at']), $output_owner);
+            'expires_at' => $gift_card['credit_expires_at'],
+            'expiration_date' => $gift_card['expiration_date']), $output_owner);
 
         $output_order_info_rows = $gift_card['order_id'] ? $output_credit_info . $output_order_info_rows : $output_credit_info;
     }

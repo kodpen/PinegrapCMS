@@ -114,6 +114,76 @@ function test_image_draw_data_check()
 		array('legendAt' => 1, 'limit' => 1, 'size' => 1))), 'the legend under the plot, a row limit and a type size are kept');
 }
 
+// A title is measured as the browser measures it: in UTF-16 units, so a
+// letter outside the Basic Multilingual Plane counts two.
+function test_image_draw_data_title_length_as_the_browser()
+{
+	$base = array('table' => 1, 'label' => 'a', 'values' => array('b'));
+	$face = "\u{1F600}";
+
+	pg_assert_same('data_title', pg_image_draw_data_check(array('title' => str_repeat($face, 61)) + $base)['error'] ?? 'passed', '61 emoji are 122 units');
+	pg_assert_true(pg_image_draw_data_check(array('title' => str_repeat($face, 60)) + $base)['ok'], '60 emoji are 120 units');
+	pg_assert_true(pg_image_draw_data_check(array('title' => str_repeat('ş', 120)) + $base)['ok'], 'a Turkish letter counts one');
+}
+
+// Spaces are the ones JavaScript's \s and trim() know: a no-break space
+// around a figure still leaves a number, a next-line control is no space.
+function test_image_draw_data_spaces_as_the_browser()
+{
+	$base = array('table' => 1, 'label' => 'a', 'values' => array('b'));
+
+	pg_assert_same(array(5.0, 7.0, null), array(pg_image_draw_data_number("5\u{A0}"), pg_image_draw_data_number("\u{3000} 7"), pg_image_draw_data_number("\u{85}7")));
+	pg_assert_same(array('a b', 'x', "a\u{85}b"), array(pg_image_draw_data_text("a\u{A0}\u{A0}b "), pg_image_draw_data_text("\u{FEFF}x"), pg_image_draw_data_text("a\u{85}b")));
+	pg_assert_same('Sales', pg_image_draw_data_check(array('title' => "\u{FEFF}Sales\u{A0}") + $base)['data']['title'], 'the title is trimmed as trim() does');
+
+	$d = pg_image_draw_data_check(array('table' => 1, 'label' => 'a', 'values' => array('b'), 'group' => 'sum'))['data'];
+	$read = pg_image_draw_data_series($d, array(), array(array('cells' => array('a' => 'x', 'b' => "1\u{A0}250")), array('cells' => array('a' => 'x', 'b' => "5\u{A0}"))), array());
+	pg_assert_same(5.0, (float) $read['series'][0]['values'][0], 'a figure with a no-break space after it is summed');
+}
+
+// A number cell is written as JavaScript's String() writes it, the
+// exponent forms and a negative zero included.
+function test_image_draw_data_numbers_as_the_browser()
+{
+	$in = array(1e21, 1e-7, -0.0, 1.5e-7, 123e20, 0.000001, 1e20, 12345678901234567890, -2.5e-9, 0.1 + 0.2, 900.5, 1200.0, -3);
+	$out = array('1e+21', '1e-7', '0', '1.5e-7', '1.23e+22', '0.000001', '100000000000000000000', '12345678901234567000', '-2.5e-9', '0.30000000000000004', '900.5', '1200', '-3');
+
+	pg_assert_same($out, array_map('pg_image_draw_data_text', $in));
+}
+
+// A colour or a column id ending in a line break is refused, as the
+// browser's $ refuses it (PCRE's $ alone lets one final "\n" through).
+function test_image_draw_data_check_refuses_a_final_line_break()
+{
+	$base = array('table' => 1, 'label' => 'a', 'values' => array('b'));
+
+	pg_assert_same('data_colours', pg_image_draw_data_check(array('colours' => array("#aabbcc\n")) + $base)['error'] ?? 'passed', 'a colour');
+	pg_assert_same('data_columns', pg_image_draw_data_check(array('label' => "a\n") + $base)['error'] ?? 'passed', 'a label column');
+	pg_assert_same('data_columns', pg_image_draw_data_check(array('values' => array("b\n")) + $base)['error'] ?? 'passed', 'a value column');
+	pg_assert_false(pg_image_draw_data_column_id("a\n"));
+}
+
+// Only ASCII digits make a number, as JavaScript's \d: Arabic-Indic or
+// other digits are words (PCRE's \d under /u takes them, and (float)
+// read them as 0).
+function test_image_draw_data_number_takes_ascii_digits_only()
+{
+	pg_assert_same(array(null, null, 12.0), array(pg_image_draw_data_number("\u{0661}\u{0662}"), pg_image_draw_data_number("\u{06F5}"), pg_image_draw_data_number('12')));
+
+	$d = pg_image_draw_data_check(array('table' => 1, 'show' => 'table', 'label' => 'a', 'values' => array('b')))['data'];
+	$read = pg_image_draw_data_series($d, array(), array(array('cells' => array('a' => 'x', 'b' => "\u{0661}\u{0662}"))), array());
+	pg_assert_same("\u{0661}\u{0662}", $read['series'][0]['texts'][0], 'a plain table shows the cell as written');
+}
+
+// Rounded as Math.round(): the largest double under a half goes down, and
+// a whole number above 2^52 stays itself (floor(n + 0.5) rounds the sum).
+function test_image_draw_data_js_round_as_the_browser()
+{
+	pg_assert_same(array(0.0, 4503599627370497.0, -2.0, 3.0, -3.0), array(pg_image_draw_data_js_round(0.49999999999999994), pg_image_draw_data_js_round(4503599627370497.0),
+		pg_image_draw_data_js_round(-2.5), pg_image_draw_data_js_round(2.5), pg_image_draw_data_js_round(-2.6)));
+	pg_assert_same('45,035,996,273,704.97', pg_image_draw_data_format(45035996273704.97, 'en', true), 'a plain table cell keeps its cents');
+}
+
 // Rows grouped, averaged, sorted and cut as the model's (the same cases as its test).
 function test_image_draw_data_series()
 {
@@ -158,13 +228,41 @@ function test_image_draw_data_series()
 	pg_assert_same(array('900.5', '0.3', '1200', '1, 2'), array(pg_image_draw_data_text(900.5), pg_image_draw_data_text(0.3), pg_image_draw_data_text(1200.0), pg_image_draw_data_text(array(1, '', 2))));
 }
 
+// Sorted by label as the browser's model: numbers first, then words, one order whatever the rows' order (the fixture's label_sort).
+function test_image_draw_data_label_sort()
+{
+	$f = image_draw_data_test_fixture();
+
+	foreach ($f['label_sort']['orders'] as $o) {
+		$name = implode(', ', array_map('strval', $o['labels']));
+		$rows = array();
+
+		foreach ($o['labels'] as $label) {
+			$rows[] = array('cells' => array('11' => $label, '12' => 1));
+		}
+
+		foreach (array('asc', 'desc') as $dir) {
+			$d = pg_image_draw_data_check(array('table' => 7, 'label' => '11', 'values' => array('12'), 'sort' => 'label', 'dir' => $dir))['data'];
+			pg_assert_same($o[$dir], pg_image_draw_data_series($d, $f['columns'], $rows, $f['words'])['labels'], $name . ' ' . $dir);
+		}
+	}
+}
+
 // Numbers, axis steps and the guide's values are the chart operation's.
 function test_image_draw_data_matches_the_chart_guide()
 {
-	foreach (array(0, 7, 12.5, 999, 1234, 9999, 10000, 12345, 15250, 250000, 1234567, -1500) as $n) {
+	foreach (array(0, 7, 12.5, 999, 1234, 9999, 10000, 12345, 15250, 250000, 1234567, -1500, 999949, 999960, 1500000, 1200000000, 999500000000, 999960000000, 3400000000000, 1e15) as $n) {
 		pg_assert_same(ws_canvas_chart_number($n, 'en'), pg_image_draw_data_format($n, 'en'), 'en ' . $n);
 		pg_assert_same(ws_canvas_chart_number($n, 'tr'), pg_image_draw_data_format($n, 'tr'), 'tr ' . $n);
 	}
+
+	// An axis label above 10,000 keeps up to two decimals in both.
+	foreach (array(12500, 250000, 1250000, 2750000000, 1e15) as $n) {
+		pg_assert_same(ws_canvas_chart_number($n, 'en', 0), pg_image_draw_data_format($n, 'en', false, true), 'axis en ' . $n);
+		pg_assert_same(ws_canvas_chart_number($n, 'tr', 0), pg_image_draw_data_format($n, 'tr', false, true), 'axis tr ' . $n);
+	}
+
+	pg_assert_same(array('0.25', '1,000T', '-1.5M'), array(pg_image_draw_data_format(0.25, 'en', false, true), pg_image_draw_data_format(1e15, 'en'), pg_image_draw_data_format(-1500000, 'en')));
 
 	pg_assert_same(array('1,234.5', '1.234,56', '12,345', '0.1'), array(pg_image_draw_data_format(1234.5, 'en', true), pg_image_draw_data_format(1234.555, 'tr', true),
 		pg_image_draw_data_format(12345, 'en', true), pg_image_draw_data_format(0.1, 'en', true)), 'a plain table writes every digit');

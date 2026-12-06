@@ -16,10 +16,11 @@ module: payments
 - `pg_order_paid_with_method($payment_method, $card_type)` (`includes/fn/payments.php`): true only for a card order whose `card_type` equals one of the Stripe driver's names exactly; it loads the driver with `pg_payment_load('stripe')`. A brand (Visa, ...) never matches.
 - View Order, Payment card: the grey line under the method says "Paid with iDEAL", the tile shows a wallet, and no card number, expiry, Cardholder or Verification Number row is drawn.
 - The order mail (`get_order_receipt_in_plain_text.php`): "Paid with: iDEAL" instead of Card Type and Card Number.
+- The classic Order Receipt page and its HTML e-mail (`get_order_receipt.php`): "Paid with: iDEAL" too (#13585: before, "Card Type: iDEAL" over an empty "Card Number:"). A receipt layout gets `$paid_with` (the name, '' for a card); the receipt template prints it instead of the card rows, a site's own older layout keeps the card rows.
 - API order (every answer that carries an order): `payment.paid_with` = `card_type` for a Credit/Debit Card order (brand or method), `''` otherwise; `api_order_select()` reads `orders.card_type`.
 
 ## What still says Card Type?
-- The order receipt page, the account's order page, Print Order, the orders list filter and the order report still label the value "Card Type"; the value itself is the method's name.
+- The account's order page, Print Order, the orders list filter and the order report still label the value "Card Type"; the value itself is the method's name.
 
 ## How is it verified?
 - `tests/payment_stripe_webhook_test.php` (the webhook's name), `tests/order_completion_test.php` (`pg_order_payment_card_type()`), `tests/payment_stripe_methods_test.php` (names, card details, the return's answer, `pg_order_paid_with_method()`), `tests/api_order_present_test.php` (`paid_with`).

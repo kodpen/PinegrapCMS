@@ -770,7 +770,10 @@ $liveform->remove_form('edit_file');
     $result = db_q("SELECT name, folder FROM files WHERE id = ?", array((string) ($_POST['id'] ?? ''))) or output_error('Query failed');
     $row = mysqli_fetch_array($result);
 
-    $name = prepare_file_name($_POST['name']);
+    // A name left as it was is kept as stored: a file named before today's
+    // rules (a space, a plus sign) would otherwise be renamed on disk by a
+    // save of its description alone, and every link to it would break.
+    $name = (trim((string) $_POST['name']) === (string) $row['name']) ? (string) $row['name'] : prepare_file_name($_POST['name']);
     // $file_path is the target of the final rename; the in-place image tools
     // below must read and write the file under its stored name, because the
     // posted name may differ and does not exist on disk until the rename.
@@ -838,7 +841,7 @@ $liveform->remove_form('edit_file');
 
         pg_audit_record('delete', 'files', (int) $file_id, $audit_before);
 
-        log_activity(lang(array('string'=>'file ({var:1}) was deleted','vars'=>$name)), $_SESSION['sessionusername']);
+        log_activity(lang(array('string'=>'file ({var:1}) was deleted','vars'=>$row['name'])), $_SESSION['sessionusername']);
 
         if ($notice_form !== '') {
             $liveform = new liveform($notice_form);
@@ -846,6 +849,19 @@ $liveform->remove_form('edit_file');
         }
         header('Location: ' . URL_SCHEME . HOSTNAME . $location);
         exit();
+    }
+
+    // BINNED FILE
+    //
+    // A file in the Recycle Bin waits under a parked name beside its restore
+    // record, and the File Manager refuses to rename, move, copy or save it.
+    // The folder list leaves the bin out, so a Save here moved the file out
+    // of the bin to the list's first folder without that record. Delete above
+    // still removes it for good.
+    require_once(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php');
+
+    if (pg_recycle_is_inside((int) $row['folder'])) {
+        output_error(h(pg_recycle_binned_message($row['name'], (int) $file_id)) . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
     }
 
     // INVALID NAME
@@ -870,16 +886,39 @@ $liveform->remove_form('edit_file');
     // DESTINATION FOLDER
     //
     // The check at the top of the file covers the folder the file is in now.
-    // Every write below that stores $_POST['folder'] -- the WebP copy, the
+    // Every write below that stores the folder -- the WebP copy, the
     // raster copy and the save itself -- would otherwise land the file in a
     // folder the user has no edit rights to.
+    // The bin is only fed by Delete, so a restore record exists for what sits
+    // in it; a folder of 0 leaves the file in no folder at all. A request
+    // without the field keeps the stored folder instead of writing 0.
+    $folder_id = isset($_POST['folder']) ? (int) $_POST['folder'] : (int) $row['folder'];
+
     if (
-        isset($_POST['folder'])
-        && ((int) $_POST['folder'] != (int) $row['folder'])
-        && (check_edit_access($_POST['folder']) == false)
+        ($folder_id != (int) $row['folder'])
+        && (($folder_id <= 0) || (check_edit_access($folder_id) == false) || pg_recycle_is_inside($folder_id))
     ) {
         log_activity(lang('access denied because user does not have access to modify folder'), $_SESSION['sessionusername']);
         output_error(lang('Access denied') . '. <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
+    }
+
+    // SAVE REFUSALS
+    //
+    // Asked before the WebP copy below is written, so a refused save leaves
+    // no copy behind and a retry does not add another.
+    $save_pressed = (!empty($_POST['submit_save']) || !empty($_POST['submit_save_and_return']));
+    $saved_notice = lang('The file was edited successfully.');
+
+    if ($save_pressed) {
+        // Under another name the signing key would be served.
+        if (($name !== $row['name']) && pg_file_withheld($row['name'])) {
+            output_error(lang('Access denied'));
+        }
+
+        // NAME CONFLICT
+        if (!check_name_availability(array('name' => $name, 'ignore_item_id' => $_POST['id'], 'ignore_item_type' => 'file'))) {
+            output_error(lang(array('string'=>'{var:1} already exists. Please choose a different file name.','vars'=>array(h($name)))) . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
+        }
     }
 
     // DESIGN FIELD
@@ -1007,7 +1046,7 @@ $liveform->remove_form('edit_file');
             name, folder, description, type, size, image_width, image_height, optimized, optimization_percent, " . $sql_design_1 . " user, timestamp
         ) VALUES (
             '" . escape($webpname) . "',
-            '" . escape($_POST['folder'] ?? '') . "',
+            '" . $folder_id . "',
             '" . escape($_POST['description'] ?? '') . "',
             'webp',
             '" . (int) strlen($webp_report['data']) . "',
@@ -1026,7 +1065,10 @@ $liveform->remove_form('edit_file');
     }
 
     // SVG → RASTER CONVERSION
-    if (!empty($_POST['convert_svg_raster']) && !empty($_POST['svg_convert_data'])) {
+    //
+    // The screen draws it for an SVG and sends the picture only with Save or
+    // Save & Return; the replace goes on through that save below.
+    if ($save_pressed && ($stored_file_extension === 'svg') && !empty($_POST['convert_svg_raster']) && !empty($_POST['svg_convert_data'])) {
         $data_url = $_POST['svg_convert_data'];
 
         // Validate data URL format — only accept PNG, JPEG or WebP
@@ -1061,7 +1103,7 @@ $liveform->remove_form('edit_file');
             db("INSERT INTO files (name, folder, description, type, size, " . $sql_design_1 . " user, timestamp)
                 VALUES (
                     '" . escape($new_name) . "',
-                    '" . escape($_POST['folder'] ?? '') . "',
+                    '" . $folder_id . "',
                     '" . escape($_POST['description'] ?? '') . "',
                     '" . escape($target_ext) . "',
                     '" . escape($new_size) . "',
@@ -1092,38 +1134,24 @@ $liveform->remove_form('edit_file');
             }
 
             @unlink(FILE_DIRECTORY_PATH . '/' . $row['name']);
-            $new_size = filesize($new_path);
-
-            db("UPDATE files SET
-                name      = '" . escape($new_name) . "',
-                type      = '" . escape($target_ext) . "',
-                size      = '" . escape($new_size) . "',
-                timestamp = UNIX_TIMESTAMP()
-                WHERE id  = '" . $file_id . "'");
-
-            pg_audit_record('update', 'files', (int) $file_id, $audit_before);
+            clearstatcache(true, $new_path);
 
             log_activity(lang(array('string' => 'file ({var:1}) was converted to {var:2}', 'vars' => array($name, strtoupper($target_ext)))), $_SESSION['sessionusername']);
 
-            $liveform_redirect = new liveform('edit_file');
-            $liveform_redirect->add_notice(lang('SVG was converted successfully.'));
-            header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_file.php?id=' . urlencode($_POST['id']) . '&send_to=' . urlencode(pg_send_to_url('')));
-            exit();
+            // The save below stores the raster under its name and type with
+            // the form's other fields (folder, description, design flag),
+            // and the site settings that named the SVG follow it. With the
+            // SVG gone from the disk, its rename there is skipped.
+            $name = $new_name;
+            $file_path = $new_path;
+            $file_extension = $target_ext;
+            $sql_size = "size = '" . (int) filesize($new_path) . "',";
+            $saved_notice = lang('SVG was converted successfully.');
         }
     }
 
     // SAVE / SAVE & RETURN
-    if (!empty($_POST['submit_save']) || !empty($_POST['submit_save_and_return'])) {
-        // Under another name the signing key would be served.
-        if (($name !== $row['name']) && pg_file_withheld($row['name'])) {
-            output_error(lang('Access denied'));
-        }
-
-        // NAME CONFLICT
-        if (!check_name_availability(array('name' => $name, 'ignore_item_id' => $_POST['id'], 'ignore_item_type' => 'file'))) {
-            output_error(lang(array('string'=>'{var:1} already exists. Please choose a different file name.','vars'=>array(h($name)))) . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
-        }
-
+    if ($save_pressed) {
         // RENAME THE FILE ON DISK
         //
         // The record's name is the address: every reader resolves a file as
@@ -1168,7 +1196,7 @@ $liveform->remove_form('edit_file');
 
         $query = "UPDATE files SET
             name = '" . escape($name) . "',
-            folder = '" . escape($_POST['folder'] ?? '') . "',
+            folder = '" . $folder_id . "',
             description = '" . escape($_POST['description'] ?? '') . "',
             type = '" . escape($file_extension) . "',
             " . $sql_design . "
@@ -1199,7 +1227,7 @@ $liveform->remove_form('edit_file');
 
         if (!empty($_POST['submit_save']) && ($_POST['submit_save'] ?? '') === 'Save') {
             $liveform = new liveform('edit_file');
-            $liveform->add_notice(lang('The file was edited successfully.'));
+            $liveform->add_notice($saved_notice);
             header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_file.php?id=' . urlencode($_POST['id']) . '&send_to=' . urlencode(pg_send_to_url('')));
             exit();
         } elseif (!empty($_POST['submit_save_and_return']) && ($_POST['submit_save_and_return'] ?? '') === 'Save & Return') {
@@ -1209,7 +1237,7 @@ $liveform->remove_form('edit_file');
             $notice_form = pg_redirect_notice_form($location);
             if ($notice_form !== '') {
                 $liveform = new liveform($notice_form);
-                $liveform->add_notice(lang('The file was edited successfully.'));
+                $liveform->add_notice($saved_notice);
             }
             header('Location: ' . URL_SCHEME . HOSTNAME . $location);
             exit();
@@ -1231,8 +1259,12 @@ $liveform->remove_form('edit_file');
         $new_file_path = FILE_DIRECTORY_PATH . '/' . $new_file_name;
         $file_extension = strtolower(pathinfo($new_file_name, PATHINFO_EXTENSION));
 
-        // Always copy from filesystem, never from $_POST['code']
-        copy(FILE_DIRECTORY_PATH . '/' . $original_name, $new_file_path);
+        // Always copy from filesystem, never from $_POST['code']. A file
+        // missing from the disk gets no record of a copy that is not there.
+        if (@copy(FILE_DIRECTORY_PATH . '/' . $original_name, $new_file_path) == false) {
+            @unlink($new_file_path);
+            output_error(lang(array('string' => 'Sorry, {var:1} is recorded here but is not on the disk.', 'vars' => h($original_name))) . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
+        }
 
         // Fetch folder, description and the picture's optimisation state from DB
         $query = "SELECT folder, description, design, optimized, image_width, image_height, optimization_percent FROM files WHERE id = ?";

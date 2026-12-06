@@ -172,15 +172,18 @@ function test_note_docx_a_note_the_reader_may_not_view_gives_no_file()
 	pg_assert_same('', pg_note_docx_bytes($viewer, $row, array()), 'a row without the reader\'s access');
 	pg_assert_same('', pg_note_docx_bytes($viewer, $row + array('access' => ''), array()), 'no access');
 	pg_assert_same('', pg_note_docx_bytes($viewer, null, array()), 'no note');
+	pg_assert_false(pg_note_docx_file($viewer, $row, array(), sys_get_temp_dir() . '/pg_note_docx_none.docx'), 'no file written for a row without the reader\'s access');
+	pg_assert_false(is_file(sys_get_temp_dir() . '/pg_note_docx_none.docx'), 'and nothing left on the disk');
 
 	// The route reads the note for this reader, behind the person's lock,
 	// before the Word file is made.
 	$route = (string) file_get_contents(PG_FUNCTIONS_DIR . '/workspace_notes_export.php');
-	$word = strpos($route, 'pg_note_docx_bytes(');
+	$word = strpos($route, 'pg_note_docx_file(');
 
 	pg_assert_true($word !== false, 'the route makes the Word file');
 	pg_assert_true(strpos($route, "ws_note_for(\$viewer, (int) (\$_GET['note'] ?? 0), 'view')") < $word, 'after the view check');
 	pg_assert_true(strpos($route, 'ws_note_lock_closed($viewer, $note)') < $word, 'and the lock');
+	pg_assert_contains("'', \$docx_path);", $route, 'the file is streamed from the disk');
 }
 
 function test_note_docx_name_follows_the_markdown_rules()
@@ -205,4 +208,89 @@ function test_note_docx_control_characters_never_break_the_file()
 
 	pg_assert_true($out['read']['ok'], 'characters XML refuses are dropped');
 	pg_assert_contains('<p data-p="1">ab<span class="office-tabchar"> </span>c</p>', $out['html'], 'a tab is Word\'s own');
+}
+
+// A numbered sub-list starts from 1 under each item above it, and in each
+// list: a level of a list Word continues unless the list says otherwise.
+function test_note_docx_numbered_sub_lists_start_again()
+{
+	$out = note_docx_test_read('T', "- a\n  1. x\n  2. y\n- b\n  1. z\n  2. w\n\nText\n\n- c\n  1. v");
+	preg_match_all('#<w:ilvl w:val="(\d)"/><w:numId w:val="(\d+)"/>#', $out['parts']['word/document.xml'], $found, PREG_SET_ORDER);
+	$sub = array();
+
+	foreach ($found as $match) {
+		if ($match[1] === '1') {
+			$sub[] = $match[2];
+		}
+	}
+
+	pg_assert_same(5, count($sub), 'five numbered sub-items');
+	pg_assert_same($sub[0], $sub[1], 'x and y count on in one list');
+	pg_assert_true($sub[2] !== $sub[0], 'z, under b, starts a list of its own');
+	pg_assert_same($sub[2], $sub[3], 'z and w count on in one list');
+	pg_assert_true(($sub[4] !== $sub[0]) && ($sub[4] !== $sub[2]), 'v, in the next list, starts a list of its own');
+
+	foreach (array_unique($sub) as $num) {
+		pg_assert_contains('<w:num w:numId="' . $num . '"><w:abstractNumId w:val="1"/>', $out['parts']['word/numbering.xml'], 'num ' . $num . ' is numbered');
+		pg_assert_true((bool) preg_match('#<w:num w:numId="' . $num . '">(?:(?!</w:num>).)*<w:lvlOverride w:ilvl="1"><w:startOverride w:val="1"/>#s', $out['parts']['word/numbering.xml']), 'num ' . $num . ' starts its second level from 1');
+	}
+}
+
+// A note's pictures go into the file from their own files, and the file is
+// written to a path the route streams: memory does not grow with them, so a
+// note with many large photos still downloads under a usual memory limit.
+function test_note_docx_pictures_are_not_held_in_memory()
+{
+	$png = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==');
+	$files = array();
+	$text = '';
+
+	for ($i = 0; $i < 4; $i++) {
+		$path = tempnam(sys_get_temp_dir(), 'pg_note_docx_mem_');
+		file_put_contents($path, $png . str_repeat(chr(65 + $i), 4 * 1048576));
+		$files['photo' . $i . '.png'] = $path;
+		$text .= '[Photo ' . $i . '](https://shop.test/photo' . $i . ".png)\n";
+	}
+
+	$out = tempnam(sys_get_temp_dir(), 'pg_note_docx_out_');
+	$reset = function_exists('memory_reset_peak_usage');
+
+	if ($reset) {
+		memory_reset_peak_usage();
+	}
+
+	$before = memory_get_usage();
+	$written = pg_note_docx_write('T', $text, $files, 'shop.test/', $out);
+	$grew = memory_get_peak_usage() - $before;
+
+	pg_assert_true($written, 'the file is written');
+
+	$zip = new ZipArchive();
+	pg_assert_true($zip->open($out) === true, 'as a Word package');
+	pg_assert_same(4, count(array_filter(array_map(array($zip, 'getNameIndex'), range(0, $zip->numFiles - 1)), function ($name) {
+		return strpos($name, 'word/media/') === 0;
+	})), 'with the four photos');
+	pg_assert_same(filesize($files['photo3.png']), strlen((string) $zip->getFromName('word/media/image4.png')), 'each photo whole');
+	$zip->close();
+
+	if ($reset) {
+		pg_assert_true($grew < 8 * 1048576, 'memory does not grow with 16 MB of photos: grew ' . $grew);
+	}
+
+	foreach ($files as $path) {
+		@unlink($path);
+	}
+
+	@unlink($out);
+}
+
+// The title stands as the person wrote it, as the notes screen shows it:
+// its signs are no formatting and an address in it is no link.
+function test_note_docx_title_is_plain_text()
+{
+	$out = note_docx_test_read('Q1 **draft** _v2_ see https://shop.test', 'Text');
+	$document = $out['parts']['word/document.xml'];
+
+	pg_assert_contains('<w:pStyle w:val="Title"/></w:pPr><w:r><w:t xml:space="preserve">Q1 **draft** _v2_ see https://shop.test</w:t></w:r></w:p>', $document, 'the title as written');
+	pg_assert_false(strpos($document, '<w:hyperlink') !== false, 'no link in the title');
 }

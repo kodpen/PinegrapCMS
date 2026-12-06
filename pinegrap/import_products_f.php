@@ -49,6 +49,63 @@ function pg_products_import_unguard_row($row)
     return array_map('pg_csv_formula_unguard', (array) $row);
 }
 
+// One row of the import file, or false at its end. No line length limit: a
+// limit cut a cell past it (a long full description of a CSV export) and read
+// the rest of the line as a row of its own, so the description was stored
+// short and a product was made of its tail.
+function pg_products_import_read_row($handle, $separator)
+{
+    return fgetcsv($handle, 0, $separator, '"', '\\');
+}
+
+// Write one row of a converted spreadsheet for pg_products_import_read_row():
+// a cell ending in a backslash keeps its closing quote
+// (pg_sheet_import_csv_line(), includes/fn/sheet_import.php). fputcsv() left
+// it to be read as escaped, and the next cell was swallowed into the cell, so
+// the row's columns moved one place.
+function pg_products_import_write_row($handle, $row)
+{
+    return fwrite($handle, pg_sheet_import_csv_line($row, ','));
+}
+
+// Whether a row's contact_group_id cell names a group the importing user may
+// not file a product under, as Edit Product refuses it
+// (pg_pb_validate_product_post()): a user of the User role (3) reaches only
+// the groups $may (validate_contact_group_access()) allows. An empty cell
+// leaves the group as stored, 0 takes it off, and the group the product
+// already has stays. $current is the product's stored group, '' for a new one.
+function pg_products_import_contact_group_refused($role, $cell, $current, $may)
+{
+    $cell = trim((string) $cell);
+
+    if (((int) $role < 3) || ($cell === '') || ($cell === '0') || ($cell === trim((string) $current))) {
+        return false;
+    }
+
+    return !call_user_func($may, $cell);
+}
+
+// A row's name cell (the product ID / SKU every row is matched by), trimmed
+// as Edit Product trims the code it stores: " KALEM-01" read as it stood
+// matched no product and created a second one. '' for a short row.
+function pg_products_import_row_name($row, $name_key)
+{
+    return isset($row[$name_key]) ? trim((string) $row[$name_key]) : '';
+}
+
+// Whether a row holds any text: a row without a product code but with cells
+// is named in the result, a row of empty cells is passed over.
+function pg_products_import_row_has_text($row)
+{
+    foreach ((array) $row as $cell) {
+        if (trim((string) $cell) !== '') {
+            return true;
+        }
+    }
+
+    return false;
+}
+
 // Turn an uploaded spreadsheet into a CSV file and return its path.
 //
 // $sheet is the worksheet to read, 0 for the first: a workbook with more
@@ -155,7 +212,7 @@ function pg_products_import_sheet_to_csv($source_path, $kind, &$error, $sheet = 
             $row[] = '';
         }
 
-        fputcsv($handle, $row, ',', '"', '\\');
+        pg_products_import_write_row($handle, $row);
     }
 
     fclose($handle);
@@ -467,6 +524,7 @@ function pg_products_import_xlsx_to_csv($source_path, &$error, $sheet = 0)
 
     $written = 0;
     $width = 0;
+    $too_wide = false;
 
     // A sheet cut at its declared size ends in a parser error; it is answered
     // below, not printed as a warning.
@@ -482,6 +540,7 @@ function pg_products_import_xlsx_to_csv($source_path, &$error, $sheet = 0)
         $filled = false;
         $depth = $reader->depth;
         $has_cells = !$reader->isEmptyElement;
+        $next_column = 0;
 
         // The row's own cells, each read node by node
         // (pg_office_xlsx_cell_parts()). A row is never built as a tree:
@@ -496,7 +555,19 @@ function pg_products_import_xlsx_to_csv($source_path, &$error, $sheet = 0)
                 continue;
             }
 
-            $column = pg_products_import_xlsx_column((string) $reader->getAttribute('r'));
+            // The reference is optional (ECMA-376): a cell without one is the
+            // column after the last, as the sheet reader reads it. A column
+            // past the reader's last refuses the file: the gap before it
+            // would be filled with empty cells, millions for a doctored one.
+            $reference = (string) $reader->getAttribute('r');
+            $column = ($reference !== '') ? pg_products_import_xlsx_column($reference) : $next_column;
+            $next_column = $column + 1;
+
+            if ($column >= PG_SHEET_MAX_COLUMNS) {
+                $too_wide = true;
+                break 2;
+            }
+
             $type = (string) $reader->getAttribute('t');
             $style = (int) $reader->getAttribute('s');
             $cell = pg_office_xlsx_cell_parts($reader);
@@ -570,7 +641,7 @@ function pg_products_import_xlsx_to_csv($source_path, &$error, $sheet = 0)
 
         ksort($row);
 
-        fputcsv($handle, $row, ',', '"', '\\');
+        pg_products_import_write_row($handle, $row);
         $written++;
     }
 
@@ -581,7 +652,7 @@ function pg_products_import_xlsx_to_csv($source_path, &$error, $sheet = 0)
 
     // A sheet that unpacks past its declared size is a damaged or doctored
     // file; what was read of it is not imported.
-    if (pg_zip_entry_overran()) {
+    if ($too_wide || pg_zip_entry_overran()) {
         unlink($path);
         $error = lang('The file could not be read.');
         return '';

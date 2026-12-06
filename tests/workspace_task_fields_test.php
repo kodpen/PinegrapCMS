@@ -1,0 +1,308 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for a channel's own task fields (includes/workspace/task_fields.php)
+ * that need no database: the ten-field limit, the third "On the card", the
+ * fixed type, each type's value check (the workflow tables' own), a deleted
+ * field's and a moved task's values, the order, the template rows, the
+ * export line and the routes.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtables.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_rows.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_screen.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/task_fields.php');
+
+// A channel's fields as ws_task_fields() reads them.
+function ws_task_fields_test_fields()
+{
+	return array(
+		array('id' => 1, 'channel_id' => 5, 'name' => 'Note', 'type' => 'text', 'options' => array(), 'position' => 1),
+		array('id' => 2, 'channel_id' => 5, 'name' => 'Pages', 'type' => 'number', 'options' => array('decimals' => 1), 'position' => 2),
+		array('id' => 3, 'channel_id' => 5, 'name' => 'Budget', 'type' => 'money', 'options' => array('decimals' => 2, 'currency' => 'TRY', 'card' => true), 'position' => 3),
+		array('id' => 4, 'channel_id' => 5, 'name' => 'Ends', 'type' => 'date', 'options' => array('time' => false), 'position' => 4),
+		array('id' => 5, 'channel_id' => 5, 'name' => 'Owner', 'type' => 'person', 'options' => array(), 'position' => 5),
+		array('id' => 6, 'channel_id' => 5, 'name' => 'Stage', 'type' => 'status', 'options' => array('choices' => array(array('key' => 'review', 'label' => 'Review', 'color' => ''))), 'position' => 6),
+		array('id' => 7, 'channel_id' => 5, 'name' => 'Signed', 'type' => 'checkbox', 'options' => array(), 'position' => 7),
+	);
+}
+
+function test_workspace_task_fields_types_and_limits()
+{
+	pg_assert_same(array('text', 'number', 'money', 'date', 'person', 'status', 'checkbox'), array_keys(ws_task_field_types()), 'the simple types of the workflow tables');
+	pg_assert_same(10, WS_TASK_FIELDS_MAX, 'ten fields a channel');
+	pg_assert_same(2, WS_TASK_FIELDS_ON_CARD_MAX, 'two on the card');
+
+	$fields = array();
+
+	for ($id = 1; $id <= 10; $id++) {
+		$fields[] = array('id' => $id, 'name' => 'Field ' . $id, 'type' => 'text', 'options' => array());
+	}
+
+	pg_assert_same('limit_reached', ws_task_field_rules($fields, array('name' => 'Eleventh', 'type' => 'text'))['error'], 'the eleventh field is refused');
+	pg_assert_true(ws_task_field_rules(array_slice($fields, 0, 9), array('name' => 'Tenth', 'type' => 'text'))['ok'], 'the tenth fits');
+	pg_assert_true(ws_task_field_rules($fields, array('name' => 'Renamed'), $fields[0])['ok'], 'a full channel still renames a field');
+}
+
+function test_workspace_task_fields_add_rules()
+{
+	$fields = ws_task_fields_test_fields();
+	$new = ws_task_field_rules($fields, array('name' => ' Client ', 'type' => 'text', 'options' => array('key' => true)));
+
+	pg_assert_true($new['ok'], 'a text field');
+	pg_assert_same(array('name' => 'Client', 'type' => 'text', 'options' => array()), $new['sets'], 'trimmed, no table key');
+
+	pg_assert_same('name_taken', ws_task_field_rules($fields, array('name' => 'budget', 'type' => 'text'))['error'], 'a name is unique, case not counted');
+	pg_assert_same('name_empty', ws_task_field_rules($fields, array('name' => ' ', 'type' => 'text'))['error'], 'a name is needed');
+	pg_assert_same('type_unknown', ws_task_field_rules($fields, array('name' => 'Sum', 'type' => 'formula'))['error'], 'a formula stays with the tables');
+	pg_assert_same('type_unknown', ws_task_field_rules($fields, array('name' => 'Rows', 'type' => 'row'))['error'], 'a row link stays with the tables');
+	pg_assert_same('choices_empty', ws_task_field_rules($fields, array('name' => 'Phase', 'type' => 'status'))['error'], 'a status needs choices, as a column');
+	pg_assert_same('currency_invalid', ws_task_field_rules($fields, array('name' => 'Cost', 'type' => 'money', 'options' => array('currency' => 'lira')))['error'], 'the column\'s option check');
+	pg_assert_same(array('decimals' => 2, 'currency' => ''), ws_task_field_rules($fields, array('name' => 'Cost', 'type' => 'money'))['sets']['options'], 'money takes the column\'s defaults');
+}
+
+function test_workspace_task_fields_on_the_card()
+{
+	$fields = ws_task_fields_test_fields();
+	$second = ws_task_field_rules($fields, array('name' => 'Client', 'type' => 'text', 'on_card' => true));
+
+	pg_assert_true($second['ok'], 'a second field on the card');
+	pg_assert_same(array('card' => true), $second['sets']['options'], 'kept in the options');
+
+	$fields[] = array('id' => 8, 'name' => 'Client', 'type' => 'text', 'options' => array('card' => true));
+
+	pg_assert_same('card_full', ws_task_field_rules($fields, array('name' => 'Third', 'type' => 'text', 'on_card' => true))['error'], 'a third on the card is refused');
+	pg_assert_same('card_full', ws_task_field_rules($fields, array('on_card' => true), $fields[0])['error'], 'turning a third on is refused');
+	pg_assert_true(ws_task_field_rules($fields, array('name' => 'Budget (TRY)'), $fields[2])['ok'], 'a field already on the card keeps its place');
+	pg_assert_same(array('decimals' => 2, 'currency' => 'TRY'), ws_task_field_rules($fields, array('on_card' => false), $fields[2])['sets']['options'], 'taken off the card');
+	pg_assert_true(ws_task_field_on_card(array('options' => array('card' => true))), 'on the card');
+	pg_assert_same(array('type' => 'money', 'options' => array('decimals' => 2, 'currency' => 'TRY')), ws_task_field_column($fields[2]), 'the column the validators read has no card key');
+}
+
+function test_workspace_task_fields_type_is_fixed()
+{
+	$fields = ws_task_fields_test_fields();
+
+	pg_assert_same('type_fixed', ws_task_field_rules($fields, array('type' => 'text'), $fields[1])['error'], 'a number stays a number');
+	pg_assert_true(ws_task_field_rules($fields, array('type' => 'number', 'options' => array('decimals' => 3)), $fields[1])['ok'], 'its own type may be sent');
+	pg_assert_same(array('decimals' => 3), ws_task_field_rules($fields, array('options' => array('decimals' => 3)), $fields[1])['sets']['options'], 'new options');
+	pg_assert_same(array('decimals' => 2, 'currency' => 'EUR', 'card' => true), ws_task_field_rules($fields, array('options' => array('currency' => 'EUR')), $fields[2])['sets']['options'], 'options sent are laid over the field\'s');
+}
+
+function test_workspace_task_fields_each_type_validator()
+{
+	$fields = ws_task_fields_test_fields();
+	$team = array(12, 14);
+	$ok = function ($asked) use ($fields, $team) {
+		$rules = ws_task_field_values_rules($fields, '', $asked, $team);
+
+		return $rules['ok'] ? $rules['values'] : $rules['error'] . ':' . $rules['field_id'];
+	};
+
+	pg_assert_same(array('1' => 'Call first'), $ok(array(1 => 'Call first')), 'text');
+	pg_assert_same('too_long:1', $ok(array(1 => str_repeat('a', 10001))), 'text too long');
+	pg_assert_same(array('2' => 12.3), $ok(array(2 => '12.34')), 'a number rounded to its decimals');
+	pg_assert_same('not_number:2', $ok(array(2 => 'twelve')), 'not a number');
+	pg_assert_same(array('3' => 1250000), $ok(array(3 => 1250000)), 'money in minor units');
+	pg_assert_same('not_minor_units:3', $ok(array(3 => 12.5)), 'money with a fraction is refused, not cut');
+	pg_assert_same(array('4' => '2026-12-31'), $ok(array(4 => '2026-12-31')), 'a date');
+	pg_assert_same('not_date:4', $ok(array(4 => '2026-02-30')), 'no such day');
+	pg_assert_same(array('5' => 12), $ok(array(5 => '12')), 'a team member');
+	pg_assert_same('not_person:5', $ok(array(5 => 99)), 'somebody outside the team');
+	pg_assert_same(array('6' => 'review'), $ok(array(6 => 'review')), 'a status by its key');
+	pg_assert_same('not_status:6', $ok(array(6 => 'done')), 'a key it has not');
+	pg_assert_same(array('7' => true), $ok(array(7 => 'true')), 'a ticked checkbox');
+	pg_assert_same(array(), $ok(array(7 => false)), 'an unticked checkbox keeps nothing');
+	pg_assert_same('field_unknown:9', $ok(array(9 => 'x')), 'a field the channel has not');
+	pg_assert_same('fields_invalid:0', $ok('x'), 'not an object');
+
+	$cleared = ws_task_field_values_rules($fields, '{"1":"a","3":500}', array(1 => '', 2 => 4), $team);
+	pg_assert_same(array('3' => 500, '2' => 4.0), $cleared['values'], 'empty clears one, the rest is kept, the new one added');
+
+	$kept = ws_task_field_values_rules($fields, '{"5":99}', array(1 => 'x'), $team);
+	pg_assert_true($kept['ok'], 'a person who left the team does not block another value');
+}
+
+function test_workspace_task_fields_deleted_field_and_moved_task()
+{
+	$fields = ws_task_fields_test_fields();
+	$stored = '{"1":"a","3":500,"40":"from a deleted field"}';
+
+	pg_assert_same(array('1' => 'a', '3' => 500), ws_task_field_values_kept($fields, $stored), 'a deleted field\'s value is left out on read');
+	pg_assert_same(array('1' => 'b', '3' => 500), ws_task_field_values_rules($fields, $stored, array(1 => 'b'), array())['values'], 'and dropped at the next write');
+
+	$other = array(array('id' => 21, 'channel_id' => 6, 'name' => 'Budget', 'type' => 'money', 'options' => array('decimals' => 2)));
+
+	pg_assert_same(array(), ws_task_field_values_kept($other, $stored), 'a moved task reads none of its old channel\'s values');
+	pg_assert_same(array('21' => 700), ws_task_field_values_rules($other, $stored, array(21 => 700), array())['values'], 'its next write keeps only the new channel\'s');
+	pg_assert_same(array(), ws_task_field_values_kept($fields, 'not json'), 'an unreadable value is none');
+	pg_assert_same(array(), ws_task_field_values($task = array('channel_id' => 5, 'fields' => null)), 'a task without values');
+}
+
+function test_workspace_task_fields_move_order()
+{
+	$fields = ws_task_fields_test_fields();
+
+	pg_assert_same(array(2, 1, 3, 4, 5, 6, 7), ws_task_field_move_order($fields, 2, 'up'), 'up one place');
+	pg_assert_same(array(1, 2, 3, 4, 5, 7, 6), ws_task_field_move_order($fields, 6, 'down'), 'down one place');
+	pg_assert_same(null, ws_task_field_move_order($fields, 1, 'up'), 'the first cannot go up');
+	pg_assert_same(null, ws_task_field_move_order($fields, 7, 'down'), 'the last cannot go down');
+	pg_assert_same(null, ws_task_field_move_order($fields, 40, 'up'), 'a field it has not');
+}
+
+function test_workspace_task_fields_template_rows()
+{
+	$rows = ws_task_fields_template_rows(ws_task_fields_test_fields());
+
+	pg_assert_same(array('name' => 'Budget', 'type' => 'money', 'options' => array('decimals' => 2, 'currency' => 'TRY'), 'on_card' => true), $rows[2], 'a template keeps the definition');
+
+	$rows[] = array('name' => 'Sum', 'type' => 'formula', 'options' => array('expression' => '1+1'));
+	$rows[] = array('name' => 'Client', 'type' => 'text', 'on_card' => true);
+	$rows[] = array('name' => 'Third', 'type' => 'text', 'on_card' => true);
+	$clean = ws_task_fields_template_clean($rows);
+
+	pg_assert_same(array('Note', 'Pages', 'Budget', 'Ends', 'Owner', 'Stage', 'Signed', 'Client'), array_column($clean, 'name'), 'a field that breaks a rule is left out');
+	pg_assert_same(array(), ws_task_fields_template_clean('x'), 'no fields');
+}
+
+function test_workspace_task_fields_value_text()
+{
+	$fields = ws_task_fields_test_fields();
+
+	pg_assert_same('Call first', ws_task_field_value_text($fields[0], 'Call first'), 'text');
+	pg_assert_true(in_array(ws_task_field_value_text($fields[2], 1250000), array('12.500,00 TRY', '12,500.00 TRY'), true), 'money in the site\'s figures with its currency');
+	pg_assert_same('Ayşe', ws_task_field_value_text($fields[4], 12, array(12 => 'Ayşe')), 'a person by name');
+	pg_assert_same('Review', ws_task_field_value_text($fields[5], 'review'), 'a status by its label');
+	pg_assert_same('✓', ws_task_field_value_text($fields[6], true), 'a ticked checkbox');
+	pg_assert_true(!in_array(ws_task_field_value_text($fields[3], '2026-12-05'), array('', '2026-12-05'), true), 'a date as the site writes one');
+}
+
+function test_workspace_task_fields_window_count()
+{
+	pg_assert_same('4 of 10', ws_task_fields_count_text(4), 'the window\'s head');
+	pg_assert_same('0 of 10', ws_task_fields_count_text(-2), 'never below none');
+}
+
+function test_workspace_task_fields_which_reach_the_card()
+{
+	$fields = ws_task_fields_test_fields();
+	$fields[5]['options']['card'] = true;
+	$fields[6]['options']['card'] = true;
+
+	pg_assert_same(array(3, 6), array_map(function ($f) { return (int) $f['id']; }, ws_task_fields_for_card(array_reverse($fields))), 'marked ones in the channel\'s order, two at most');
+	pg_assert_same(array(), ws_task_fields_for_card(array($fields[0], $fields[1])), 'none marked, no line');
+}
+
+function test_workspace_task_fields_card_line_parts()
+{
+	$fields = ws_task_fields_test_fields();
+	$fields[2]['options']['card'] = false;
+	$fields[5]['options']['card'] = true;
+	$fields[5]['options']['choices'][0]['color'] = 'amber';
+	$fields[6]['options']['card'] = true;
+
+	$parts = ws_task_field_card_parts($fields, array('6' => 'review', '7' => true));
+	pg_assert_same(array(
+		array('name' => 'Stage', 'text' => 'Review', 'tone' => 'amber', 'status' => true, 'tick' => false),
+		array('name' => 'Signed', 'text' => '', 'tone' => '', 'status' => false, 'tick' => true),
+	), $parts, 'a status with its tone, a ticked checkbox as its name');
+
+	pg_assert_same(array(), ws_task_field_card_parts($fields, array('6' => 'gone', '7' => false)), 'an empty value is not drawn');
+	pg_assert_same(array(), ws_task_field_card_parts($fields, array('1' => 'Not on the card')), 'a field not marked is not drawn');
+}
+
+function test_workspace_task_fields_drawer_rows()
+{
+	$fields = ws_task_fields_test_fields();
+	$fields[5]['options']['choices'][0]['color'] = '#f59e0b';
+	$rows = ws_task_field_rows($fields, array('1' => 'Call first', '4' => '2026-12-05', '6' => 'review', '7' => true));
+
+	pg_assert_same(array(1, 2, 3, 4, 5, 6, 7), array_map(function ($row) { return $row['id']; }, $rows), 'a row a field, in the channel\'s order');
+	pg_assert_same(array('Call first', 'Call first'), array($rows[0]['text'], $rows[0]['form']), 'a text as it reads and as its field holds it');
+	pg_assert_same(array('', ''), array($rows[1]['text'], $rows[1]['form']), 'an empty value reads None on the screen');
+	pg_assert_same('2026-12-05', $rows[3]['form'], 'a date as the date box takes it');
+	pg_assert_same(array('Review', 'review', '#f59e0b'), array($rows[5]['text'], $rows[5]['form'], $rows[5]['tone']), 'a status with its key and tone');
+	pg_assert_same('1', $rows[6]['form'], 'a ticked checkbox');
+}
+
+function test_workspace_task_fields_window_rows()
+{
+	$fields = ws_task_fields_test_fields();
+	$fields[5]['options']['choices'][] = array('key' => 'done', 'label' => 'Approved', 'color' => '');
+	$window = ws_task_field_window($fields);
+
+	pg_assert_same(array(7, '7 of 10', true, false), array($window['count'], $window['count_text'], $window['can_add'], $window['card_full']), 'the head\'s count, room for more');
+	pg_assert_same("Review\nApproved", $window['fields'][5]['choices_text'], 'a status\'s choices one a line');
+	pg_assert_true($window['fields'][2]['on_card'], 'the switch');
+
+	$ten = array();
+
+	for ($i = 1; $i <= 10; $i++) {
+		$ten[] = array('id' => $i, 'channel_id' => 5, 'name' => 'F' . $i, 'type' => 'text', 'options' => ($i <= 2) ? array('card' => true) : array(), 'position' => $i);
+	}
+
+	$full = ws_task_field_window($ten);
+	pg_assert_same(array(false, true), array($full['can_add'], $full['card_full']), 'no "Add a field" at ten; a third on the card refused');
+}
+
+function test_workspace_task_fields_window_request()
+{
+	$fields = ws_task_fields_test_fields();
+
+	pg_assert_same(array('name' => 'Stage', 'type' => 'status', 'options' => array('choices' => array(
+		array('key' => 's1', 'label' => 'Draft', 'color' => ''), array('key' => 's2', 'label' => 'Review', 'color' => ''),
+	))), ws_task_field_request_data(array('name' => 'Stage', 'type' => 'status', 'options' => '1', 'choices' => "Draft\nReview")), 'a new status field with its choices');
+	pg_assert_same(array('on_card' => false), ws_task_field_request_data(array('on_card' => '0'), $fields[2]), 'the switch alone');
+	pg_assert_same(array('options' => array('time' => true)), ws_task_field_request_data(array('options' => '1', 'time' => '1'), $fields[3]), 'a date\'s time, no type sent for a made field');
+}
+
+function test_workspace_task_fields_export_line()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/channel_export.php');
+
+	pg_assert_same('Task: T-44 · Write the brief · To do · Budget: 12.500,00 TRY · Stage: Review', ws_channel_export_task_line(array(
+		'number' => 'T-44', 'title' => 'Write the brief', 'status' => 'To do', 'fields' => array('Budget: 12.500,00 TRY', 'Stage: Review'),
+	)), 'the values after the people');
+}
+
+function test_workspace_task_fields_routes_and_write_path()
+{
+	if (!function_exists('ws_task_field_api_routes')) {
+		if (!defined('PG_API_PANEL')) {
+			define('PG_API_PANEL', true);
+		}
+
+		require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_task_fields.php');
+	}
+
+	$routes = array();
+
+	foreach (ws_task_field_api_routes() as $route) {
+		$routes[$route['id']] = $route;
+	}
+
+	pg_assert_same(array('workspace.channels.task_fields.list', 'workspace.channels.task_fields.create', 'workspace.channels.task_fields.update', 'workspace.channels.task_fields.move', 'workspace.channels.task_fields.delete'), array_keys($routes), 'the field routes');
+
+	foreach ($routes as $id => $route) {
+		if ($route['method'] !== 'GET') {
+			pg_assert_true(!empty($route['dry_run']), $id . ' has a dry run');
+		}
+
+		pg_assert_true(!isset($route['mcp']) || $route['mcp'] !== false, $id . ' is an MCP tool');
+	}
+
+	$tasks = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/tasks.php');
+
+	pg_assert_true(strpos($tasks, '$fields = ws_task_fields_check($target, $data[\'fields\']);') !== false, 'values are checked on the task\'s own update check');
+	pg_assert_true(strpos($tasks, 'ws_task_fields_write(ws_task($task[\'id\']), $clean[\'fields\']);') !== false, 'and written by ws_task_update()');
+}

@@ -3,8 +3,10 @@
  *
  * The flow box "Complete with an assistant" on screen: the work card of a
  * job in a Workspace channel (includes/workspace/assist_card.php,
- * assets/js/workspace_assist.js) and the job record in a flow's run view
- * (assistRecord() in assets/js/workspace_flow.js). A source of
+ * assets/js/workspace_assist.js), the job record in a flow's run view
+ * (assistRecord() in assets/js/workspace_flow.js), the box's Permissions
+ * tab (assets/js/workspace_flow_assist_perm.js) and its Limits and approval
+ * tab (assets/js/workspace_flow_assist_limits.js). A source of
  * backend.min.css (includes/asset_lists/css/backend.txt).
  *
  * @author      Erdal Güral (Kodpen)
@@ -89,6 +91,18 @@
   .ws-assist-choices {
     margin: 6px 0 0;
     overflow-wrap: break-word;
+  }
+  .ws-assist-answers,
+  .ws-assist-answer-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin-top: 8px;
+  }
+  .ws-assist-answer-input {
+    flex: 1 1 10rem;
+    min-width: 0;
   }
   .ws-assist-stats {
     margin: 10px 16px 0;
@@ -232,8 +246,385 @@
   .wsf-assist-record-foot {
     display: flex;
     flex-wrap: wrap;
+    align-items: center;
     gap: 8px;
     padding: 10px 14px 12px;
     border-top: 1px solid var(--pg-border-color-translucent);
+  }
+
+  /* The Permissions tab: a row for each area, its label and help line at
+     the left, its level as a segmented choice at the right; in a narrow
+     panel the choice goes under the words. */
+  .wsf-assist-areas {
+    container: wsf-assist-areas / inline-size;
+    border-top: 1px solid var(--pg-border-color);
+  }
+
+  .wsf-assist-area {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .75rem;
+    padding: .625rem 0;
+    border-bottom: 1px solid var(--pg-border-color);
+  }
+
+  .wsf-assist-area-words { min-width: 0; }
+
+  .wsf-assist-area-name { font-weight: var(--pg-weight-strong); }
+
+  .wsf-assist-area-help {
+    color: var(--pg-text-meta);
+    font-size: .8125rem;
+  }
+
+  .wsf-assist-area > .pg-seg { flex: none; }
+
+  /* Four levels stand under the area's name in the side panel. */
+  @container wsf-assist-areas (max-width: 28rem) {
+    .wsf-assist-area {
+      flex-direction: column;
+      align-items: stretch;
+    }
+  }
+
+  /* "Changes that cannot be undone": the switch, its help, the tier pill. */
+  .wsf-assist-tier3 {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .75rem;
+  }
+
+  .wsf-assist-tier3 > .ws-plan-switch { min-width: 0; }
+
+  .wsf-assist-tier3 > .pg-pill { flex: none; }
+
+  /* The New page row's template page under its help line, and "May
+     publish" above "Changes that cannot be undone"
+     (assets/js/workspace_flow_assist_perm.js). */
+  .wsf-assist-template {
+    margin-top: .5rem;
+    max-width: 20rem;
+  }
+
+  .wsf-assist-publish > .ws-plan-switch { min-width: 0; }
+
+  /* A chip's second word ("site", a record's kind) in the meta tone. */
+  .wsf-assist-chip-meta {
+    margin-inline-start: .375rem;
+    color: var(--pg-text-meta);
+    font-weight: 400;
+  }
+
+  /* Narrow: a form chip checked; the "Do not touch" search's results. */
+  .wsf-assist-narrow { padding: .875rem; }
+
+  .wsf-assist-narrow .pg-button[aria-pressed="true"] {
+    border-color: var(--pg-primary-border-subtle);
+    background: var(--pg-primary-bg-subtle);
+  }
+
+  .wsf-assist-never-found:not(:empty) {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin-top: .25rem;
+  }
+
+  .wsf-assist-never-item {
+    justify-content: flex-start;
+    max-width: 100%;
+  }
+
+  .wsf-assist-never-item > .text-truncate { min-width: 0; }
+
+  /* The Limits and approval tab: a group's heading with its quiet words,
+     the limits two by two (one under the other in a narrow panel), the day
+     chips of the hours on one row, from and to side by side. */
+  .wsf-assist-group { container: wsf-assist-group / inline-size; }
+
+  .wsf-assist-group-head {
+    margin-bottom: .5rem;
+    font-weight: var(--pg-weight-strong);
+  }
+
+  .wsf-assist-limits {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: .75rem;
+  }
+
+  @container wsf-assist-group (max-width: 16rem) {
+    .wsf-assist-limits { grid-template-columns: minmax(0, 1fr); }
+  }
+
+  .wsf-assist-limit { min-width: 0; }
+
+  .wsf-assist-limit-wide { grid-column: 1 / -1; }
+
+  /* "If it does not answer" on the Job tab: the second assistant and its
+     minutes on one row; the minutes go under it in a narrow panel. */
+  .wsf-assist-fallback {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+  }
+
+  .wsf-assist-fallback > select {
+    flex: 1 1 7rem;
+    width: auto;
+    min-width: 0;
+  }
+
+  .wsf-assist-fallback > select + select { flex: 0 1 auto; }
+
+  .wsf-assist-limit + .wsf-assist-switch,
+  .wsf-assist-switch + .wsf-assist-switch { margin-top: .5rem; }
+
+  .wsf-assist-days {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 4px;
+  }
+
+  .wsf-assist-days > .pg-button { padding-inline: 0; }
+
+  .wsf-assist-days > .pg-button[aria-pressed="true"] {
+    border-color: var(--pg-primary-border-subtle);
+    background: var(--pg-primary-bg-subtle);
+  }
+
+  .wsf-assist-hours {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    margin-top: .5rem;
+  }
+
+  .wsf-assist-hours > .pg-input { flex: 1 1 0; min-width: 0; }
+}
+
+@layer custom {
+
+  /* The difference drawer of a proposal (includes/workspace/assist_diff.php):
+     a head with the record and the proposal's place, the field tabs, the
+     two columns side by side (one above the other in a narrow drawer) with
+     the changed words marked, the notes, and the foot. */
+  .ws-diff-drawer .drawer-header {
+    align-items: flex-start;
+    gap: 12px;
+  }
+  /* In a narrow drawer the proposal's place and the arrows go under the
+     title rather than squeezing it. */
+  .ws-diff-head {
+    display: flex;
+    flex: 1 1 auto;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 8px 12px;
+    min-width: 0;
+  }
+  .ws-diff-head-text {
+    flex: 1 1 14rem;
+    min-width: 0;
+  }
+  .ws-diff-title {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .ws-diff-meta {
+    margin: 2px 0 0;
+    overflow-wrap: anywhere;
+  }
+  .ws-diff-head-side {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 4px;
+  }
+  .ws-diff-drawer .drawer-body {
+    container: ws-diff / inline-size;
+    padding: 0;
+  }
+  /* A scroller of its own: kept whole when the drawer's body, a flex
+     column, is taller than the screen. */
+  .ws-diff-tabs {
+    display: flex;
+    flex: none;
+    overflow-x: auto;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--pg-border-color);
+  }
+  .ws-diff-tabs > .pg-seg {
+    flex: none;
+  }
+  .ws-diff-cols {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .ws-diff-col {
+    min-width: 0;
+    padding: 16px;
+  }
+  .ws-diff-col + .ws-diff-col {
+    border-left: 1px solid var(--pg-border-color);
+  }
+  .ws-diff-text {
+    overflow-wrap: anywhere;
+    white-space: pre-line;
+  }
+  .ws-diff-text del,
+  .ws-diff-text ins,
+  .ws-diff-note ins {
+    border-radius: 4px;
+    padding: 0 2px;
+    text-decoration-thickness: 1px;
+  }
+  .ws-diff-text del {
+    background: color-mix(in srgb, var(--pg-tone-rose) 18%, transparent);
+    color: var(--pg-tone-rose);
+    text-decoration-line: line-through;
+  }
+  /* A new value in a note ("Review date: <old> → <new>") too. */
+  .ws-diff-text ins,
+  .ws-diff-note ins {
+    background: color-mix(in srgb, var(--pg-tone-teal) 18%, transparent);
+    color: var(--pg-tone-teal);
+    text-decoration: none;
+  }
+  /* A text of a translation's language tab: one a paragraph. */
+  .ws-diff-line {
+    margin: 0 0 12px;
+    white-space: normal;
+  }
+  .ws-diff-line:last-child {
+    margin-bottom: 0;
+  }
+  .ws-diff-input {
+    width: 100%;
+  }
+  .ws-diff-notes {
+    padding: 12px 16px;
+    border-top: 1px solid var(--pg-border-color);
+  }
+  .ws-diff-note {
+    margin: 0 0 4px;
+  }
+  .ws-diff-empty {
+    margin: 0;
+    padding: 16px;
+  }
+  .ws-diff-drawer .drawer-footer {
+    flex-wrap: wrap;
+  }
+
+  @container ws-diff (max-width: 36rem) {
+    .ws-diff-cols {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .ws-diff-col + .ws-diff-col {
+      border-top: 1px solid var(--pg-border-color);
+      border-left: 0;
+    }
+  }
+
+  /* "Sources it may look at" on the Job tab
+     (assets/js/workspace_flow_assist_outside.js): the switch rows' recipe
+     at the panel's width, a line between the rows, the web addresses'
+     chips under their heading. */
+  .wsf-assist-outside-rows > * {
+    padding: .75rem 0;
+  }
+  .wsf-assist-outside-rows > * + * {
+    border-top: 1px solid var(--pg-border-color-translucent);
+  }
+  .wsf-assist-outside-rows > .pg-set-switch-row > .bi {
+    flex: none;
+    color: var(--pg-fg-3);
+  }
+
+  /* "Make your dismissal a rule?" on the done card (assist_notes.php): an
+     amber box, the lightbulb, the question over the rule, the button at
+     the end; under 26rem the button goes under the lightbulb and text. */
+  .ws-assist-rule {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 10px 16px 0;
+    padding: 12px 14px;
+    border-radius: var(--pg-radius-card);
+    background: color-mix(in srgb, var(--pg-tone-amber) 8%, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--pg-tone-amber) 40%, transparent);
+  }
+  .ws-assist-rule-mark {
+    flex: none;
+    color: var(--pg-tone-amber);
+  }
+  .ws-assist-rule-text {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    min-width: 10rem;
+    overflow-wrap: break-word;
+  }
+  .ws-assist-rule > .pg-button,
+  .ws-assist-rule > .pg-pill {
+    flex: none;
+  }
+  @container ws-assist (max-width: 26rem) {
+    .ws-assist-rule {
+      flex-wrap: wrap;
+    }
+  }
+
+  /* A new form's drawer (includes/workspace/assist_form_new.php): the
+     fields to make as a table, label, type and a mark when required; a
+     field's choices under its label. */
+  .ws-fn-fields {
+    padding: 16px;
+  }
+  .ws-fn-table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+  .ws-fn-table th {
+    padding: 0 0 8px;
+    border-bottom: 1px solid var(--pg-border-color);
+    color: var(--pg-fg-3);
+    font-size: var(--pg-text-meta);
+    font-weight: var(--pg-weight-strong);
+    text-align: left;
+  }
+  .ws-fn-table td {
+    padding: 10px 0;
+    border-bottom: 1px solid var(--pg-border-color);
+    overflow-wrap: anywhere;
+    vertical-align: middle;
+  }
+  .ws-fn-choices {
+    display: block;
+  }
+  .ws-fn-table tr:last-child td {
+    border-bottom: 0;
+  }
+  .ws-fn-table .ws-fn-type {
+    width: 9rem;
+    padding-inline: 12px;
+    text-align: center;
+  }
+  .ws-fn-table .ws-fn-required {
+    width: 6rem;
+    text-align: center;
+  }
+  @container ws-diff (max-width: 28rem) {
+    .ws-fn-table .ws-fn-type {
+      width: 6.5rem;
+      padding-inline: 8px;
+    }
+    .ws-fn-table .ws-fn-required {
+      width: 4.5rem;
+    }
   }
 }

@@ -10,7 +10,7 @@ module: feedback_surveys
 - Without the tables (`pg_feedback_surveys_ready()`) the tab shows a note and the edit screen asks for the update.
 
 ## What does the list show?
-- On the list table driver, list `messages_surveys`, surveys with `archived_at` 0: Name (opens the survey), Kind (NPS, CSAT, Effort), Sent after ("2 hours after a booking", "Every 6 months": `pg_feedback_sent_after_words()`, whole sentences per touchpoint so Turkish keeps its order), Channel, Status pill (On teal, Off gray), Actions.
+- On the list table driver, list `messages_surveys`, surveys with `archived_at` 0: Name (opens the survey), Kind (NPS, CSAT, Effort), Sent after ("2 hours after a booking", "Every 6 months": `pg_feedback_sent_after_words()`, whole sentences per touchpoint so Turkish keeps its order, one hour, one day and "Every month" in the singular), Channel, Status pill (On teal, Off gray), Actions.
 - Actions: Edit, "Send me a test" (quiet, small), and the row menu: Delete while no `feedback_responses` row names the survey, else Archive (switches it off, sets `archived_at`; the answers stay for the results). Both ask a confirm and post to the edit screen.
 - Empty: one line on what a survey does and the Add survey button.
 

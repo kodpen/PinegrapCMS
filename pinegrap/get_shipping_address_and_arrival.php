@@ -236,9 +236,7 @@ function get_shipping_address_and_arrival($properties) {
                 "SELECT id
                 FROM arrival_dates
                 WHERE
-                    (status = 'enabled')
-                    AND (start_date <= CURRENT_DATE())
-                    AND (concat(end_date, ' " . ECOMMERCE_END_OF_DAY_TIME . "') > NOW())
+                    " . pg_arrival_dates_offered_sql(ECOMMERCE_END_OF_DAY_TIME) . "
                     AND (default_selected = '1')
                 ORDER BY sort_order, arrival_date
                 LIMIT 1");
@@ -699,7 +697,7 @@ function get_shipping_address_and_arrival($properties) {
         // get arrival dates
         $query = "SELECT id, name, description, arrival_date, default_selected, custom
                  FROM arrival_dates
-                 WHERE (status = 'enabled') AND (start_date <= CURRENT_DATE()) AND (concat(end_date, ' " . ECOMMERCE_END_OF_DAY_TIME . "') > NOW())
+                 WHERE " . pg_arrival_dates_offered_sql(ECOMMERCE_END_OF_DAY_TIME) . "
                  ORDER BY sort_order, arrival_date";
         $result = mysqli_query(db::$con, $query) or output_error('Query failed.');
         while ($row = mysqli_fetch_assoc($result)) {
@@ -845,6 +843,10 @@ function get_shipping_address_and_arrival($properties) {
             $custom_shipping_form = true;
             $custom_shipping_form_title = $form_name;
 
+            // Only the rows of this form's own form type: a page type change keeps
+            // the rows of the page's earlier form (pg_field_form_page_type_filter()).
+            require_once(PG_FUNCTIONS_DIR . '/includes/forms/field_form.php');
+
             $fields = db_items(
                 "SELECT
                     id,
@@ -862,7 +864,7 @@ function get_shipping_address_and_arrival($properties) {
                     cols,
                     information
                 FROM form_fields
-                WHERE page_id = '" . e($page_id) . "'
+                WHERE (form_fields.page_id = '" . e($page_id) . "')" . pg_field_form_page_type_filter('shipping address and arrival') . "
                 ORDER BY sort_order",
                 'id');
 
@@ -1073,9 +1075,7 @@ function get_shipping_address_and_arrival($properties) {
             "SELECT id, name, description, default_selected, custom
             FROM arrival_dates
             WHERE
-                (status = 'enabled')
-                AND (start_date <= CURRENT_DATE())
-                AND (concat(end_date, ' " . ECOMMERCE_END_OF_DAY_TIME . "') > NOW())
+                " . pg_arrival_dates_offered_sql(ECOMMERCE_END_OF_DAY_TIME) . "
             ORDER BY sort_order, arrival_date");
 
         // If there is at least one active arrival date, then require one to be selected.

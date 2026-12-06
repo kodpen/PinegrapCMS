@@ -17,6 +17,6 @@ module: arrival_date_list_edit
 
 ## Who may change them, and what does the answer redraw?
 - The screen's rights (`role < 3` or `manage_ecommerce`); `view_arrival_dates.php` answers `pg_list_edit_request()` before `validate_ecommerce_access()`, so a refusal is JSON.
-- Every cell of the row read again (`pg_arrival_date_quick_saved()`): the name's colour and "Inactive" follow the status and the dates.
+- Every cell of the row read again (`pg_arrival_date_quick_saved()`): the name's colour and "Inactive" follow the status and the dates, by the checkout's window: past `ECOMMERCE_END_OF_DAY_TIME` of the End Date the row is Inactive (`pg_arrival_date_offered_at()`, PR #13926).
 
 Related: docs/memory/ui/list-table-quick-edit-values.md, docs/memory/ui/arrival-date-shared-form.md

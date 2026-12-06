@@ -63,7 +63,7 @@ function pg_explorer_side_ids($raw, $limit = 25)
     $ids = array();
 
     foreach ($raw as $value) {
-        if (is_int($value) || (is_string($value) && ctype_digit($value))) {
+        if ((is_int($value) && ($value >= 0)) || (is_string($value) && ctype_digit($value))) {
             $id = (int) $value;
 
             if (!in_array($id, $ids, true)) {

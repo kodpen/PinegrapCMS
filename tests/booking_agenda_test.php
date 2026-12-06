@@ -199,7 +199,7 @@ function test_booking_agenda_contact_error()
 	pg_assert_same(lang('Enter an e-mail address or a phone number.'), pg_booking_agenda_contact_error(' ', ' '), 'neither');
 	pg_assert_same(lang('Enter a valid e-mail address.'), pg_booking_agenda_contact_error('ayse@', '555'), 'a bad address with a phone');
 
-	pg_assert_contains('pg_booking_agenda_contact_error($email, $phone)', (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_booking.php'), 'the edit screen applies it');
+	pg_assert_contains('pg_booking_agenda_contact_error($email, $phone)', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/booking_agenda.php'), 'a change to a booking applies it (pg_booking_agenda_change_errors())');
 }
 
 function test_booking_agenda_source_label()
@@ -365,4 +365,55 @@ function test_booking_agenda_edit_loads_any_non_zero_id()
 
 	pg_assert_contains('if ($booking_id !== 0) {' . "\n" . '    $booking = db_item("SELECT * FROM bookings', $source, 'a negative id is looked up too');
 	pg_assert_false(strpos($source, '$booking_id > 0') !== false, 'no branch reads only the ids above zero');
+}
+
+// A visitor's hold has no customer yet (the widget holds the time before the
+// details step): cancelling it, or keeping it, asks for no name or contact.
+// Every other change keeps the rules of a new booking.
+function test_booking_agenda_change_errors_spare_a_hold_without_customer()
+{
+	$hold = array('status' => 'held', 'name' => '', 'email' => '', 'phone' => '');
+
+	pg_assert_same(array(), pg_booking_agenda_change_errors($hold, 'cancelled', '', '', ''), 'a hold is cancelled without details');
+	pg_assert_same(array(), pg_booking_agenda_change_errors($hold, 'held', '', '', ''), 'a hold kept as it is');
+	pg_assert_same(array('name', 'email'), array_keys(pg_booking_agenda_change_errors($hold, 'confirmed', '', '', '')), 'a hold confirmed needs the customer');
+	pg_assert_same(array('email'), array_keys(pg_booking_agenda_change_errors($hold, 'cancelled', '', 'ayse@', '')), 'a typed address is still checked');
+
+	$booked = array('status' => 'confirmed', 'name' => 'Ayşe', 'email' => 'ayse@example.com', 'phone' => '');
+
+	pg_assert_same(array('name', 'email'), array_keys(pg_booking_agenda_change_errors($booked, 'cancelled', ' ', '', '')), 'a booking with a customer keeps them');
+	pg_assert_same(array(), pg_booking_agenda_change_errors($booked, 'done', 'Ayşe', '', '555'));
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_booking.php');
+	pg_assert_contains('pg_booking_agenda_change_errors($booking, $status, $name, $email, $phone)', $source, 'the edit screen applies it');
+}
+
+// A booking in a final status posts no status field: after a refused save the
+// form must still show what was typed, so the stored values are put in only
+// when no name (posted by every form) waits in the session.
+function test_booking_agenda_edit_keeps_typed_values_of_a_final_booking()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_booking.php');
+	$at = strpos($source, '// An existing booking.');
+
+	pg_assert_true($at !== false, 'the existing booking part is there');
+	pg_assert_contains("if (!\$liveform->field_in_session('name')) {", substr($source, $at, 300), 'the stored values wait for a field every form posts');
+}
+
+// In a zone whose clock skips midnight (Santiago, 7 September 2025, 00:00 to
+// 01:00), the week opened from that day starts at the first day's midnight,
+// as the same week opened from any other day does: bookings between 00:00
+// and 01:00 of the first day are not left out.
+function test_booking_agenda_week_from_a_day_without_midnight()
+{
+	$zone = 'America/Santiago';
+	$now = booking_agenda_test_at('2025-09-03 12:00', $zone);
+
+	$from_skip_day = pg_booking_agenda_period('week', '2025-09-07', $now, 1, $zone);
+	$from_wednesday = pg_booking_agenda_period('week', '2025-09-03', $now, 1, $zone);
+
+	pg_assert_same('2025-09-01', $from_skip_day['days'][0]);
+	pg_assert_same(booking_agenda_test_at('2025-09-01 00:00', $zone), $from_skip_day['start']);
+	pg_assert_same($from_wednesday['start'], $from_skip_day['start']);
+	pg_assert_same($from_wednesday['end'], $from_skip_day['end']);
 }

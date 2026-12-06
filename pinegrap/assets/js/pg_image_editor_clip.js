@@ -804,9 +804,9 @@
     // Detach sound: the clip's sound as a row of its own (doc.sounds) from
     // the same source and times; the clip muted. One undo step.
     Editor.prototype.clipDetach = function (l) {
-        var o = origin(), snd = M.clipDetach(l, M.soundId(this.doc), this.motionStart());
+        var o = origin(), at = this.motionStart(), snd = M.clipDetach(l, M.soundId(this.doc), at), have = M.soundList(this.doc, o);
 
-        if (!snd || (M.soundList(this.doc, o).length >= M.SOUND_MAX)) {
+        if (!snd || (have.length >= M.SOUND_MAX) || M.clipDetached(l, have, at)) {
             return;
         }
 
@@ -820,19 +820,20 @@
     };
 
     // Why Detach sound is refused (M.clipDetachWhy()): the line it says.
-    var DETACH_WHY = { locked: 'clipDetachLocked', sound: 'clipNoSound', speed: 'clipDetachSpeed', full: 'clipDetachFull' };
+    var DETACH_WHY = { locked: 'clipDetachLocked', sound: 'clipNoSound', speed: 'clipDetachSpeed', detached: 'clipDetachDone', full: 'clipDetachFull' };
 
     // Detach sound from the bar over the clip, a clip row's menu and Detach
     // from a video: a refusal says its reason in the toast (an alert, so a
     // screen reader hears it).
     Editor.prototype.clipDetachHere = function (id) {
-        var l = this.doc.layers.find(function (o) { return o.id === id; }), why;
+        var l = this.doc.layers.find(function (o) { return o.id === id; }), why, sounds;
 
         if (!l || (l.type !== 'video')) {
             return;
         }
 
-        why = M.clipDetachWhy(l, M.soundList(this.doc, origin()).length);
+        sounds = M.soundList(this.doc, origin());
+        why = M.clipDetachWhy(l, sounds.length, sounds, this.motionStart());
 
         if (why) {
             this.showMessage(t(DETACH_WHY[why]).replace('{max}', String(M.SOUND_MAX)), true);
@@ -842,10 +843,16 @@
         this.clipDetach(l);
     };
 
+    // The clips Detach from a video offers (M.clipDetachList()): those
+    // whose sound is not yet a row of its own.
+    Editor.prototype.clipDetachOffered = function () {
+        return M.clipDetachList(this.doc.layers, M.soundList(this.doc, origin()), this.motionStart());
+    };
+
     // Detach from a video, under Add sound: the selected clip, the only
     // one, else a menu naming each clip at the button b.
     Editor.prototype.clipDetachFrom = function (b) {
-        var sel = this.sel, list = M.clipDetachList(this.doc.layers), picked = list.filter(function (l) { return sel.indexOf(l.id) >= 0; })[0], r;
+        var sel = this.sel, list = this.clipDetachOffered(), picked = list.filter(function (l) { return sel.indexOf(l.id) >= 0; })[0], r;
 
         if (picked || (list.length === 1)) {
             this.clipDetachHere((picked || list[0]).id);
@@ -876,7 +883,7 @@
     Editor.prototype.soundsNode = function () {
         var box = soundsNode.call(this), add = box ? box.querySelector('.pgie-sndadd') : null;
 
-        if (add && M.clipDetachList(this.doc.layers).length) {
+        if (add && this.clipDetachOffered().length) {
             add.parentNode.insertBefore(el('div', { class: 'pgie-trrow pgie-sndadd pgie-snddetach' }, [this.clipDetachButton('pgie-trname'), el('div', { class: 'pgie-trlane' })]), add.nextSibling);
         }
 
@@ -895,7 +902,7 @@
 
         var adds = body.querySelectorAll('.pgie-sndaddbtn'), add = adds[adds.length - 1];
 
-        if (add && M.clipDetachList(this.doc.layers).length) {
+        if (add && this.clipDetachOffered().length) {
             add.parentNode.insertBefore(this.clipDetachButton('pgie-btn pgie-sndaddbtn pgie-snddetach'), add.nextSibling);
         }
     };
@@ -1655,7 +1662,7 @@
         split.disabled = !!l.locked;
         split.title = t('clipSplitNote');
 
-        detach.disabled = !c.sound || (c.speed !== 1) || l.locked;
+        detach.disabled = !c.sound || (c.speed !== 1) || l.locked || M.clipDetached(l, M.soundList(this.doc, origin()), this.motionStart());
         detach.title = t('clipDetachNote');
 
         if (this.importApi()) {

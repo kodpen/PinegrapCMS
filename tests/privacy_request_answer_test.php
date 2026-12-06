@@ -245,7 +245,7 @@ function test_privacy_request_send_lets_its_own_request_through()
 	$send = pg_test_function_source('pg_privacy_request_send');
 	$gather = pg_test_function_source('pg_privacy_request_gather');
 
-	pg_assert_same(2, substr_count($send, ", (int) \$request['id'])"), 'the dry run and the erasure let it through');
+	pg_assert_same(2, substr_count($send, "\$operator, false, (int) \$request['id'])") + substr_count($send, "\$operator, true, (int) \$request['id'])"), 'the dry run and the erasure let it through');
 	pg_assert_contains("return 'request';", $send, 'its own code');
 	pg_assert_true(strpos($send, "return 'request';") < strpos($send, 'email('), 'before the e-mail');
 	pg_assert_contains("pg_privacy_erase(\$input, \$operator, false, (int) \$request['id'])", $gather, 'the gather lets it through');

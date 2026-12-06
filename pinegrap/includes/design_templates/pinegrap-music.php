@@ -45,8 +45,17 @@
  * without an account gets one (auto-registration), so the enquiry's page
  * and the account's list show it at once. Its Status is an office-use-only
  * field the staff change in the control panel; the messages under it are
- * the page's comments, mailed to the sender and to the band. The template
- * sells no tickets: a show links to the seller.
+ * the page's comments, mailed to the sender and to the band. A show of the
+ * collection links to the seller.
+ *
+ * The show calendar lays out the month of the site's Calendars, where the
+ * band adds its shows and events; an event's page sells a place, which
+ * comes as a dated ticket while Tickets is on. The fans rate a release
+ * with stars beside their words. The home page carries the band's reviews
+ * on Google (the Google Reviews widget), which show once Google Reviews is
+ * set up under Site Settings and Google returns reviews. Publish switches
+ * on what the template needs ('features'): the forms, the calendars and
+ * the tickets.
  *
  * Placeholders, filled when the template is opened (pg_design_template_prepare()):
  *   {{page:<key>}}                  address of the template page with that key
@@ -208,11 +217,13 @@ $music_css = implode("\n", array(
 
 return array(
     'name'        => lang('Music Artist'),
-    'version'     => '2.0.3',
+    'version'     => '2.1.0',
     'framework'   => 'bootstrap5',
     'order'       => 91,
     'icon'        => 'bi-music-note-beamed',
-    'description' => lang('A band or a solo artist: tour dates from today on with a page per show and its ticket link, the discography with a page per release, its track list and listening links, the band and the videos, a press kit with downloads, booking enquiries promoters follow from their account, merch and gift cards with the shop on, the News, a mailing list, an inbox, a staff area and a help page that searches the whole site.'),
+    // Turned on by Publish when they are off (pg_design_template_features()).
+    'features'    => array('forms', 'calendars', 'tickets'),
+    'description' => lang('A band or a solo artist: tour dates from today on with a page per show and its ticket link, a show calendar whose events sell dated tickets, the discography with a page per release, its track list, listening links and the fans\' star ratings, the band\'s Google reviews, the band and the videos, a press kit with downloads, booking enquiries promoters follow from their account, merch and gift cards with the shop on, the News, a mailing list, an inbox, a staff area and a help page that searches the whole site.'),
 
     // The theme the template is made for; the operator can pick another
     // before opening it, and change it later in the editor. The e-mails'
@@ -231,6 +242,7 @@ return array(
         lang('A press kit with the biography in three lengths, quotes and downloadable press files, and booking enquiries promoters follow with their status and the band\'s answers.'),
         lang('The band, the videos, the questions and the fans\' words on each release.'),
         lang('Merch and gift cards with the shop on, the News, a mailing list, an inbox, a staff area and a help page.'),
+        lang('A month calendar of shows and events whose places come as dated tickets, fans\' star ratings on each release, and the band\'s Google reviews on the home page.'),
     ),
 
     // Made (or found again) when the template is opened; see

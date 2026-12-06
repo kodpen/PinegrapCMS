@@ -9796,5 +9796,157 @@
     }
    ]
   }
- ]
+ ],
+ "label_sort": {
+  "about": "A data layer sorted by its label in both twins: labels that are numbers first in numeric order, then the rest as words without case. Each list is one table's label cells in row order; asc is the sorted labels whatever that order, desc the same reversed.",
+  "orders": [
+   {
+    "labels": [
+     "3",
+     "10",
+     "2XL"
+    ],
+    "asc": [
+     "3",
+     "10",
+     "2XL"
+    ],
+    "desc": [
+     "2XL",
+     "10",
+     "3"
+    ]
+   },
+   {
+    "labels": [
+     "2XL",
+     "3",
+     "10"
+    ],
+    "asc": [
+     "3",
+     "10",
+     "2XL"
+    ],
+    "desc": [
+     "2XL",
+     "10",
+     "3"
+    ]
+   },
+   {
+    "labels": [
+     "10",
+     "2XL",
+     "3"
+    ],
+    "asc": [
+     "3",
+     "10",
+     "2XL"
+    ],
+    "desc": [
+     "2XL",
+     "10",
+     "3"
+    ]
+   },
+   {
+    "labels": [
+     "M",
+     "10",
+     "2XL",
+     7,
+     "-1.5",
+     "xl",
+     "3",
+     "L"
+    ],
+    "asc": [
+     "-1.5",
+     "3",
+     "7",
+     "10",
+     "2XL",
+     "L",
+     "M",
+     "xl"
+    ],
+    "desc": [
+     "xl",
+     "M",
+     "L",
+     "2XL",
+     "10",
+     "7",
+     "3",
+     "-1.5"
+    ]
+   },
+   {
+    "labels": [
+     "L",
+     "3",
+     "xl",
+     "-1.5",
+     7,
+     "2XL",
+     "10",
+     "M"
+    ],
+    "asc": [
+     "-1.5",
+     "3",
+     "7",
+     "10",
+     "2XL",
+     "L",
+     "M",
+     "xl"
+    ],
+    "desc": [
+     "xl",
+     "M",
+     "L",
+     "2XL",
+     "10",
+     "7",
+     "3",
+     "-1.5"
+    ]
+   },
+   {
+    "labels": [
+     "xl",
+     "3",
+     "L",
+     "M",
+     "-1.5",
+     "2XL",
+     7,
+     "10"
+    ],
+    "asc": [
+     "-1.5",
+     "3",
+     "7",
+     "10",
+     "2XL",
+     "L",
+     "M",
+     "xl"
+    ],
+    "desc": [
+     "xl",
+     "M",
+     "L",
+     "2XL",
+     "10",
+     "7",
+     "3",
+     "-1.5"
+    ]
+   }
+  ]
+ }
 }

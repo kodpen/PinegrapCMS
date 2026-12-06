@@ -66,6 +66,10 @@ function ws_js_strings()
         'archived_channels'      => lang('Archived channels'),
         'archived_readonly'      => lang('This channel is archived. It can be read but not written in.'),
         'attach'                 => lang('Attach a file'),
+        // The writing box's "+" on a phone and the lines of its sheet.
+        'box_tools'              => lang('Tools'),
+        'box_insert'             => lang('Insert'),
+        'box_format'             => lang('Format'),
         'audit_bar'              => lang('You are reading this private channel for inspection. The members were told; you cannot write in it.'),
         'audit_confirm'          => ws_js_template('Open #{var:1} for inspection? A line saying you opened it is written into the channel and the log.', 1),
         'audit_help'             => lang('Private channels you are not a member of. Opening one leaves a line in the channel and in the log, so the members know.'),
@@ -297,7 +301,8 @@ function ws_js_strings()
         'tr_cover'               => lang('Cover'),
         'tr_use_cover'           => lang('Use as cover'),
         'tr_add_file'            => lang('Add a file'),
-        'tr_file_open'           => lang('Open the file'),
+        // The menu's verb; the shared lang('Open') is the state word.
+        'tr_file_open'           => lang('Open it'),
         'tr_file_menu'           => ws_js_template('What to do with {var:1}', 1),
         'tr_no_assistant'        => lang('Not handed to an assistant'),
         'tr_no_description'      => lang('No description'),
@@ -1014,6 +1019,11 @@ function ws_screen_config($viewer, $mode, $extra = array())
         $strings = array_merge($strings, ws_notes_js_strings());
     }
 
+    // A channel's Data table card in the conversation (wtable_card.php).
+    if (function_exists('ws_wtable_card_js_strings')) {
+        $strings = array_merge($strings, ws_wtable_card_js_strings(), ws_wtable_window_js_strings());
+    }
+
     // The notes lock on the My Notes screen (note_lock_screen.php).
     if (function_exists('ws_note_lock_js_strings')) {
         $strings = array_merge($strings, ws_note_lock_js_strings());
@@ -1053,7 +1063,7 @@ function ws_screen_config($viewer, $mode, $extra = array())
     $strings = array_merge($strings, ws_threads_js_strings(), ws_bulk_js_strings());
 
     // Channel templates (includes/workspace/templates.php).
-    $strings = array_merge($strings, ws_templates_js_strings());
+    $strings = array_merge($strings, ws_templates_js_strings(), ws_board_import_js_strings());
 
     // Colours and groups of channels, versions of a conversation.
     $strings = array_merge($strings, ws_groups_js_strings(), ws_channel_icon_js_strings(),ws_eras_js_strings(), ws_pins_js_strings(), ws_forward_js_strings(), ws_blocks_js_strings(), ws_customer_js_strings(), ws_quick_edit_js_strings());
@@ -1074,6 +1084,9 @@ function ws_screen_config($viewer, $mode, $extra = array())
     $strings = array_merge($strings, ws_link_preview_js_strings());
     // Share by link on an item of an agent channel (share_links.php).
     $strings = array_merge($strings, ws_share_link_js_strings());
+    // A channel's own task fields: the drawer's rows, the window "Task
+    // fields", the Board card's line (task_fields.php).
+    $strings = array_merge($strings, ws_task_field_js_strings());
     // Remind me later's words (mail_remind.php).
     $strings = array_merge($strings, ws_mail_remind_js_strings());
     // Add to my calendar on a mail (personal_plan_mail.php).
@@ -1155,6 +1168,7 @@ function ws_screen_config($viewer, $mode, $extra = array())
             'notes_export' => $base . 'workspace_notes_export.php',
             'channel_export' => $base . 'workspace_channel_export.php',
             'notes_import' => $base . 'workspace_notes_import.php',
+            'board_import' => $base . 'workspace_board_import.php',
             'file_save' => $base . 'workspace_file_save.php',
             // Where the site serves its files: a note line linking only to
             // one is drawn as the file (note_media.php, workspace_editor.js).
@@ -1188,6 +1202,13 @@ function ws_screen_config($viewer, $mode, $extra = array())
             'types' => ws_note_import_extensions(),
             'limit' => WS_NOTE_LIMIT,
         ) : null,
+        // "From a Trello board" in the New channel window
+        // (workspace_board_import.php): a member's, once columns and labels
+        // are installed; the largest file it takes.
+        'board_import' => array(
+            'ready' => !empty($viewer['member']) && ws_channel_stages_ready() && ws_labels_ready(),
+            'max'   => ws_board_import_bytes_max(),
+        ),
         // A From Notion part in the import window: the site has a Notion
         // MCP server (notes_notion.php).
         'notes_notion' => function_exists('ws_note_notion_server') && (ws_note_notion_server() !== null),
@@ -1203,6 +1224,8 @@ function ws_screen_config($viewer, $mode, $extra = array())
             'script'  => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/js/pg_office_view.js?v=' . (int) @filemtime(PG_FUNCTIONS_DIR . '/assets/js/pg_office_view.js'),
             'strings' => pg_office_view_strings() + pg_office_format_view_strings(),
         ) : null,
+        // Insert's "Add a table" window (wtable_card.php).
+        'table_window' => function_exists('ws_wtable_window_js_config') ? ws_wtable_window_js_config($viewer) : null,
         'strings'      => $strings,
         'recurrence'   => function_exists('ws_recurrence_js_config') ? ws_recurrence_js_config() : array('ready' => false),
         'reminders'    => function_exists('ws_task_reminders_js_config') ? ws_task_reminders_js_config() : array('ready' => false),

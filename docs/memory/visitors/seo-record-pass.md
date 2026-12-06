@@ -11,6 +11,7 @@ description: SEO pass over public records (blog posts, collections): which recor
 - `pg_seo_record_pass()` (`includes/fn/seo_record.php`), from `pg_seo_analyze_batch()` (`seo_structure.php`): the structure job (`seo_analyze_job.php`) and the Pages screen's button, after the pages and the catalog, inside the same time budget.
 - Order (`pg_seo_record_queue()`, pure): never audited first, then the most viewed (record views in the impact window, `visitor_content_hourly` item type `form`), then the oldest audit, the id last. Due: never audited, stale, or audited before the full refresh (`SEO_ANALYZE_FULL_REFRESH_DAYS`, 7 days).
 - Records left over make the job due again in a minute; the batch's remaining count includes them.
+- Search audits' Run now (HTML structure) marks `seo_record` rows stale too (`pg_search_audits_structure_tables()`, #13473).
 
 ## When is an audit stale?
 - `pg_seo_record_stale()`: the record was saved in or after the audit's second (`forms.last_modified_timestamp`, moved by every save: Edit Submitted Form, the API, list edits, the editor's record edit, the Workspace), or `seo_struct_current` is 0. As a page's `page_timestamp`, so no save path needs to know the pass.
@@ -31,4 +32,4 @@ description: SEO pass over public records (blog posts, collections): which recor
 - On the next pass `pg_seo_record_clean()` deletes the `seo_record` row, findings and links (`pg_seo_record_delete()`, `seo-record-audit-rows.md`) of every stored record the sitemap no longer lists (`pg_seo_record_departed()`, pure).
 - The accessibility pass (`seo_a11y_job.php`) does not walk records.
 
-Related: docs/memory/visitors/seo-record-audit-rows.md, docs/memory/visitors/sitemap-listed-pages.md, docs/memory/plans/record-pages-measured-steps-2.md
+Related: docs/memory/visitors/seo-record-audit-rows.md, docs/memory/visitors/sitemap-listed-pages.md, docs/memory/visitors/seo-record-screens.md

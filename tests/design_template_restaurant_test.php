@@ -132,7 +132,7 @@ function _test_rt_page_keys()
 		'contact', 'inbox', 'conversation', 'newsletter', 'blog', 'blog_post', 'search', 'error',
 		'email_new_message', 'email_message_received', 'email_welcome', 'email_account_welcome', 'email_password_reset',
 		'my_account', 'staff', 'blog_new', 'login', 'register', 'set_password', 'logout', 'profile',
-		'change_password', 'email_preferences', 'address_book', 'staff_directory', 'staff_entry', 'forgot_password',
+		'change_password', 'email_preferences', 'address_book', 'staff_directory', 'staff_entry', 'place_entry', 'forgot_password',
 	), _test_rt_shop_keys());
 }
 
@@ -274,13 +274,20 @@ function test_restaurant_page_links_name_template_pages()
 }
 
 // The shared parts stand on a site without the shop: none links a page
-// that only the shop makes, and the menu marks the current page itself.
+// that only the shop makes, but for the footer's Gift Cards link, drawn only
+// while the shop is on; the menu marks the current page itself.
 function test_restaurant_shared_parts_stand_without_the_shop()
 {
+	$d = _test_rt_load();
 	$json = json_encode(_test_rt_trees());
+	$others = json_encode(array_slice(_test_rt_trees(), 2));
 	foreach (_test_rt_shop_keys() as $key) {
-		pg_assert_false(strpos($json, '{{page:' . $key . '}}') !== false, "shared parts do not link to $key");
+		if ($key !== 'vouchers') pg_assert_false(strpos($json, '{{page:' . $key . '}}') !== false, "shared parts do not link to $key");
 	}
+	pg_assert_false(strpos(json_encode($d['header']), '{{page:vouchers}}') !== false, 'the header does not link the vouchers');
+	pg_assert_false(strpos($others, '{{page:vouchers}}') !== false, 'only the footer links the vouchers');
+	$src = file_get_contents(PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-restaurant/parts.php');
+	pg_assert_contains("\$shop_on ? array(\$link(lang('Gift Cards'), '{{page:vouchers}}', \$plain)) : array()", $src, 'the footer links the gift cards only with the shop');
 	$d = _test_rt_load();
 	pg_assert_contains('{{page:reserve}}', json_encode($d['header']), 'the header reserves a table');
 	$nodes = array();

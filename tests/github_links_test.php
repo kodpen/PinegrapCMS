@@ -128,6 +128,26 @@ function test_github_line_pull_requests_and_labels()
 	pg_assert_same('', pg_github_line('pull_request', 'nope', $link), 'not a payload');
 }
 
+function test_github_line_mentions_nobody()
+{
+	// A pull request's title, its branch and a run's title are typed by
+	// whoever opens the pull request; written through ws_message_send(), a
+	// typed @name, a people tag or @everyone there would ring the channel.
+	$pull = array('number' => 7, 'title' => '@everyone look <@user:1> <@app:3> mail a@b.io', 'html_url' => 'https://github.com/o/r/pull/7', 'merged' => false,
+		'head' => array('ref' => '@herkes', 'sha' => '1234567abcdef'));
+	$link = array('events' => array('ci', 'pull_request', 'label'), 'labels' => array('ready'));
+	$line = pg_github_line('pull_request', array('action' => 'opened', 'pull_request' => $pull), $link);
+
+	pg_assert_same('[pr] opened #7 ＠herkes 1234567 https://github.com/o/r/pull/7 ＠everyone look mail a@b.io', $line, 'no mention, an e-mail address stays');
+	pg_assert_same('＠herkes', pg_github_line_read($line)['branch'], 'still read back');
+
+	$line = pg_github_line('pull_request', array('action' => 'labeled', 'label' => array('name' => 'ready'), 'pull_request' => $pull), $link);
+	pg_assert_false(strpos($line, '@everyone') !== false, 'label line');
+
+	$run = array('conclusion' => 'success', 'name' => 'ci', 'head_branch' => 'main', 'head_sha' => 'abcdef1234', 'html_url' => 'https://github.com/o/r/actions/runs/1', 'display_title' => 'ping @agent now', 'pull_requests' => array());
+	pg_assert_same('[ci] green main abcdef1 ci=success https://github.com/o/r/actions/runs/1 ping ＠agent now', pg_github_line('workflow_run', array('action' => 'completed', 'workflow_run' => $run), $link), 'CI line');
+}
+
 function test_github_label_prefix()
 {
 	pg_assert_same('needs-review', pg_github_label_prefix(' Needs Review! '), 'folded');
@@ -154,6 +174,20 @@ function test_github_api_problem_reads_the_status()
 	pg_assert_same('timeout', pg_github_api_problem(0, null, 'timeout'), 'the transport\'s words');
 }
 
+function test_github_hook_gone_reads_the_delete_answer()
+{
+	pg_assert_true(pg_github_hook_gone(204), 'deleted');
+	pg_assert_true(pg_github_hook_gone(404), 'already gone');
+	pg_assert_false(pg_github_hook_gone(401), 'account no longer accepted');
+	pg_assert_false(pg_github_hook_gone(403), 'no right on the hooks');
+	pg_assert_false(pg_github_hook_gone(0), 'GitHub not reached');
+
+	// Remove says the webhook was deleted only when it was.
+	$post = pg_test_function_source('ws_github_links_settings_post');
+	pg_assert_contains("\$removed['hook_deleted']", $post, 'the notice follows the answer');
+	pg_assert_contains('pg_github_hook_gone(', pg_test_function_source('ws_github_link_remove'), 'the answer is read');
+}
+
 function test_github_link_channels_check_the_full_row()
 {
 	// The sidebar's short form has no archived_at, which the post check reads.
@@ -161,6 +195,25 @@ function test_github_link_channels_check_the_full_row()
 
 	pg_assert_contains("ws_can_post_channel(\$viewer, ws_channel(\$brief['id']))", $source, 'the channel\'s own row is checked');
 	pg_assert_false(strpos($source, "ws_can_post_channel(\$viewer, \$brief)") !== false, 'never the short form');
+}
+
+function test_github_link_seen_by_who_reads_its_channel()
+{
+	// Reading, not posting: an archived channel takes no post, yet its link
+	// still writes failed deliveries and has to be seen and removed.
+	$viewer = array('id' => 5, 'member' => true, 'settings' => true, 'role' => 2);
+	$archived = array('id' => 9, 'kind' => 'public', 'archived_at' => 1700000000);
+
+	pg_assert_true(ws_github_link_seen($viewer, $archived), 'an archived public channel');
+	pg_assert_true(ws_github_link_seen($viewer, null), 'a deleted channel');
+	pg_assert_false(ws_github_link_seen(array('member' => false) + $viewer, $archived), 'not a member of the team');
+
+	$card = pg_test_function_source('ws_github_links_page_card');
+	pg_assert_contains('ws_github_links_seen($viewer)', $card, 'the card lists the links seen');
+
+	$post = pg_test_function_source('ws_github_links_settings_post');
+	pg_assert_contains('ws_github_link_seen($viewer, is_array($channel) ? $channel : null)', $post, 'Remove takes a link seen');
+	pg_assert_false(strpos($post, 'ws_can_post_channel') !== false, 'never the post check');
 }
 
 function test_github_line_read_round_trips_every_written_shape()
@@ -180,11 +233,11 @@ function test_github_line_read_round_trips_every_written_shape()
 	$cases = array(
 		'ci red' => array(
 			pg_github_line('workflow_run', array('action' => 'completed', 'workflow_run' => $run), $link),
-			array('kind' => 'ci', 'state' => 'red', 'number' => 42, 'branch' => 'plan/x', 'sha' => 'abcdef1', 'check' => 'php-checks=failure', 'url' => 'https://github.com/o/r/actions/runs/9', 'title' => 'Fix the @thing now'),
+			array('kind' => 'ci', 'state' => 'red', 'number' => 42, 'branch' => 'plan/x', 'sha' => 'abcdef1', 'check' => 'php-checks=failure', 'url' => 'https://github.com/o/r/actions/runs/9', 'title' => 'Fix the ＠thing now'),
 		),
 		'ci green, no pull request' => array(
 			pg_github_line('workflow_run', array('action' => 'completed', 'workflow_run' => array('conclusion' => 'success', 'pull_requests' => array()) + $run), $link),
-			array('kind' => 'ci', 'state' => 'green', 'number' => null, 'branch' => 'plan/x', 'sha' => 'abcdef1', 'check' => 'php-checks=success', 'url' => 'https://github.com/o/r/actions/runs/9', 'title' => 'Fix the @thing now'),
+			array('kind' => 'ci', 'state' => 'green', 'number' => null, 'branch' => 'plan/x', 'sha' => 'abcdef1', 'check' => 'php-checks=success', 'url' => 'https://github.com/o/r/actions/runs/9', 'title' => 'Fix the ＠thing now'),
 		),
 		'ci with no address and no title' => array(
 			pg_github_line('workflow_run', array('action' => 'completed', 'workflow_run' => array('html_url' => '', 'display_title' => '') + $run), $link),
@@ -192,7 +245,7 @@ function test_github_line_read_round_trips_every_written_shape()
 		),
 		'ci of a branch named like a check' => array(
 			pg_github_line('workflow_run', array('action' => 'completed', 'workflow_run' => array('head_branch' => 'a=success') + $run), $link),
-			array('kind' => 'ci', 'state' => 'red', 'number' => 42, 'branch' => 'a=success', 'sha' => 'abcdef1', 'check' => 'php-checks=failure', 'url' => 'https://github.com/o/r/actions/runs/9', 'title' => 'Fix the @thing now'),
+			array('kind' => 'ci', 'state' => 'red', 'number' => 42, 'branch' => 'a=success', 'sha' => 'abcdef1', 'check' => 'php-checks=failure', 'url' => 'https://github.com/o/r/actions/runs/9', 'title' => 'Fix the ＠thing now'),
 		),
 		'pr opened' => array(
 			pg_github_line('pull_request', array('action' => 'opened', 'pull_request' => $pull), $link),

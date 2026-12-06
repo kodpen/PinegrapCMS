@@ -449,3 +449,32 @@ function test_designer_api_designs_share_the_listed_style_sql()
 		pg_assert_false(strpos($body, 'page_tree_json') !== false, $fn . ' builds no condition of its own');
 	}
 }
+
+// The theme the templates open in: one row ("Theme", "each template in its
+// own", "Change") over a closed picker whose data the script mounts; the
+// row's dots are the first three ready themes' main colours.
+function test_designer_template_theme_row()
+{
+	$html = pg_designer_template_theme_picker();
+	pg_assert_contains('id="sd-tpl-theme-change" aria-expanded="false" aria-controls="sd-tpl-theme-picker">' . h(lang('Change')) . '</button>', $html);
+	pg_assert_contains('id="sd-tpl-theme-name">' . h(lang('each template in its own')) . '</span>', $html);
+	pg_assert_contains('id="sd-tpl-theme-picker" hidden', $html, 'the picker starts closed');
+	pg_assert_contains('pg_theme_picker.min.js', $html);
+	pg_assert_contains('pg_theme_picker.min.css', $html);
+	pg_assert_false(strpos($html, 'sd_tpl_look') !== false, 'no look chips');
+	pg_assert_false(strpos($html, 'sd_tpl_palette') !== false, 'no palette dots');
+	pg_assert_true(preg_match('~<script type="application/json" id="sd-tpl-theme-data">(.*?)</script>~s', $html, $m) === 1, 'the picker\'s data');
+	$data = json_decode($m[1], true);
+	pg_assert_same(12, count($data['catalog']['pairs']), 'the twelve ready themes');
+	pg_assert_same(lang('Ready themes'), $data['texts']['otherReady'], 'nothing is made for one template here');
+	pg_assert_same(lang('Each template in its own theme'), $data['words']['first']);
+	pg_assert_same(array(), $data['catalog']['customPalettes'], 'one\'s own palettes are chosen in the editor');
+
+	$catalog = pg_design_theme_builtin_catalog();
+	$pals = array();
+	foreach ($catalog['palettes'] as $p) $pals[$p['key']] = $p['primary'];
+	$want = '';
+	foreach (array_slice($catalog['pairs'], 0, 3) as $pair) $want .= '<i style="background:' . h($pals[$pair['palette']]) . '"></i>';
+	pg_assert_same($want, pg_designer_template_theme_dots($catalog));
+	pg_assert_same('', pg_designer_template_theme_dots(array()), 'no catalogue, no dots');
+}

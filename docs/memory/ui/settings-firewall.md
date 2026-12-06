@@ -14,10 +14,12 @@ module: firewall_settings_fold
 - Limits (`pgset-limits`, new): the rate limit and the bans, and value rows for the Accounts limits (`ui/settings-firewall-limits.md`).
 - Bots (`pgset-bots`): whether unknown bots are refused, and how many the operator allowed or blocked; holds Block unknown bots, Allowed bots, Blocked bots.
 - Addresses (`pgset-iplists`): the automatic bans sentence ("No address is banned by the firewall now", "2 addresses banned now"), then the hand-written counts. Holds the two IP lists and the same sentence with "See the bans", which opens the drawer `waf_bans_drawer` (`pg_settings_drawer()`) with the table of active automatic bans and their Release buttons.
-- Countries (`pgset-countries`): the restriction and the number of countries; attention when the operator's own request would be refused. Trusted proxies (`pgset-proxies`): how many are listed; attention when a proxy staff came through is not listed.
+- Countries (`pgset-countries`): the restriction and the number of countries; attention only in Block mode when the operator's own request is refused (Monitor: "yours would be refused in Block mode").
+- Trusted proxies (`pgset-proxies`): how many are listed; attention when a proxy staff came through is not listed, or when the operator's own request resolves to a private (not loopback) or listed proxy's address ("every visitor reads as one address", `$waf_own_shared`).
+- Firewall off (`$waf_fold_firewall`): Limits, Bots, Addresses and Countries end with "not applied while the firewall is off" when they hold something (`waf_run()` returns before them).
 
 ## What moved, and why?
-- The bans table left IP Lists for the drawer, as a live list sat among settings (plan S4); the logs left the Firewall card and the headers' popover for Logs (S2); the rate limit and bans left the Firewall card for Limits (S5). #11000, #11074, #11237.
+- The bans table left IP Lists for the drawer (S4); the logs left the Firewall card and the headers' popover for Logs (S2); the rate limit and bans went to Limits (S5). #11000, #11074, #11237.
 
 ## What stayed?
 - Card ids, field names and `firewall.save.php`; the Release buttons (`prep.php`) still submit the hidden `pgset_waf_release` form to `view_waf_log.php`, which returns to `settings_firewall.php#pgset-iplists`. Old anchors (`pg_settings_legacy_anchors()`) land on the cards (`waf_log_retention_days`, `waf_log_max_rows` and `waf_text_log` on Logs) and the client opens the row a card or field sits in (`pgSettingsFoldReveal()`).

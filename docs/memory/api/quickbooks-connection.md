@@ -11,7 +11,9 @@ module: quickbooks, quickbooks_page
 
 ## How is the company named?
 - Only by `realmId` on the return address. A provider lists the return parameters to keep as `return_params` (name => pattern); `pg_connect_return_params()` keeps the matching ones, `pg_connect_finish()` answers them as `params`, `connect.php` puts them in the flash, and Connections hands `realmId` to `quickbooks_after_connect()`, which reads `companyinfo/<realmId>` for the name and country.
-- Another company leaves no account chosen. Connecting again with QuickBooks' own company choice is how the company changes.
+- Another company leaves no account chosen. Connecting again is how the company changes (`quickbooks_state_connected()`).
+- A return naming no company keeps none (the token may reach another one); a company not read keeps its name and country read before, so a US one stays US (PR #13892).
+- The account and tax code forms carry their company (`quickbooks_realm`); a save from a page drawn for another is refused (`quickbooks_form_realm_matches()`, PR #13892).
 
 ## Which environment and addresses?
 - "Environment" under Connection details: Production or Sandbox (development keys), saved before connecting, read-only while connected. Calls go to `quickbooks.api.intuit.com` or `sandbox-quickbooks.api.intuit.com` `/v3/company/<realmId>/…?minorversion=75`.
@@ -29,4 +31,4 @@ module: quickbooks, quickbooks_page
 - The Events card shows only on the page of the service the site books into. What the rows become: `quickbooks-sync-driver.md`.
 
 ## What was not tried live?
-- No call to a real Intuit sandbox or company (no test keys); shapes come from Intuit's pages (`quickbooks-service-facts.md`). Not verified: Intuit ignoring the PKCE parameters, and its revocation taking a form body. Tests: `tests/quickbooks_test.php`.
+- No call to a real Intuit sandbox or company (no test keys); shapes come from Intuit's pages (`quickbooks-service-facts.md`). Not verified: Intuit ignoring PKCE, its revocation taking a form body. Tests: `tests/quickbooks_test.php`.

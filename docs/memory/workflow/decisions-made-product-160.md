@@ -14,7 +14,7 @@ description: Decisions made, product part 160 (2026-12-04), forms: a form widget
 - Decided: forms are held by their form name. A shared form widget gives every page it stands on one form name, and the lists show the forms of one name as one form with its total.
 - No schema: he did not choose A. Each page keeps its own `custom_form_pages` row and its submissions; the page a submission came from is the form's page, which is already stored.
 - Nothing collected is moved or renamed by an update; a form takes the shared name when its widget is saved again.
-- Built by plan `plans/forms-counted-right.md`.
+- Built by FN1 to FN3 (#13241, #13724, #13728): `designer/custom-form-shared-name.md`.
 
 ## Does a form say whether it waits for a reply? (owner, 2026-12-04, agent channel poll 16, message 329)
 - Before: every complete submission without a reply counted as unanswered, also a newsletter sign-up, a survey or a quiz (`visitors/record-pages-measured-today.md`).
@@ -23,6 +23,6 @@ description: Decisions made, product part 160 (2026-12-04), forms: a form widget
 - A form that does not wait is in no unanswered count; its unread count and its list stay.
 - Schema approved with the answer: one column on the form's settings (`custom_form_pages`).
 - A content form (the blog form, a collection) waits for no reply by part 158 and is not offered the setting.
-- Built by plan `plans/forms-counted-right.md`, steps FN4 and FN5.
+- Built by FN4 and FN5 (#13240, #13783): `designer/custom-form-awaits-reply.md`, `designer/form-awaits-reply-switch.md`.
 
-Related: docs/memory/plans/forms-counted-right.md, docs/memory/workflow/decisions-made-product-158.md, docs/memory/designer/custom-form-sync.md
+Related: docs/memory/designer/custom-form-shared-name.md, docs/memory/workflow/decisions-made-product-158.md, docs/memory/designer/custom-form-sync.md

@@ -1181,6 +1181,40 @@ function pg_payment_driver_methods($enabled_only = false)
 }
 
 /**
+ * Whether a redirect driver's method is offered at the checkout: switched on
+ * with every required key stored. Disconnect on its page of Connections
+ * removes the keys and keeps the switch, and a driver without its keys would
+ * only fail at the provider. Pure.
+ *
+ * @param array $fields   pg_payment_fields()
+ * @param array $settings pg_payment_settings()
+ * @return bool
+ */
+function pg_payment_driver_offered($fields, $settings)
+{
+    return !empty($settings['enabled']) && pg_payment_driver_keys_complete($fields, $settings);
+}
+
+/**
+ * The payment methods of the redirect drivers the checkout offers: switched
+ * on with their keys stored (pg_payment_driver_offered()).
+ *
+ * @return array method => driver key
+ */
+function pg_payment_checkout_driver_keys()
+{
+    $methods = array();
+
+    foreach (pg_payment_driver_methods(true) as $method => $key) {
+        if (pg_payment_driver_offered(pg_payment_fields($key), pg_payment_settings($key))) {
+            $methods[$method] = $key;
+        }
+    }
+
+    return $methods;
+}
+
+/**
  * Every value orders.payment_method can carry from a checkout: the built-in
  * methods, then the redirect drivers' methods, switched on or not.
  *
@@ -1247,7 +1281,7 @@ function pg_order_paid_with_method($payment_method, $card_type)
  * allow it, or the page always allows it).
  *
  * @param array $switches        built-in method => bool (its config switch)
- * @param array $driver_methods  the methods of the redirect drivers switched on
+ * @param array $driver_methods  the methods of the redirect drivers offered (switched on, keys stored)
  * @param bool  $recurring       the order has a recurring line
  * @param bool  $offline_allowed the order may be paid offline
  * @return array methods
@@ -1361,7 +1395,8 @@ function pg_payment_builtin_switches($card_brands = false)
 
 /**
  * The payment methods an order is offered, from the store's config and the
- * redirect drivers switched on (pg_payment_checkout_methods_decide()).
+ * redirect drivers offered: switched on with their keys stored
+ * (pg_payment_checkout_methods_decide(), pg_payment_driver_offered()).
  *
  * @param array $order recurring (bool, default false), offline_allowed (bool,
  *                     default true), card_brands (bool, default false: see
@@ -1372,7 +1407,7 @@ function pg_payment_checkout_methods($order = array())
 {
     return pg_payment_order_currency_methods(pg_payment_checkout_methods_decide(
         pg_payment_builtin_switches(!empty($order['card_brands'])),
-        array_keys(pg_payment_driver_methods(true)),
+        array_keys(pg_payment_checkout_driver_keys()),
         !empty($order['recurring']),
         !array_key_exists('offline_allowed', $order) || !empty($order['offline_allowed'])
     ));
@@ -1485,7 +1520,7 @@ function pg_payment_checkout_driver_methods($recurring)
 {
     $methods = array();
 
-    foreach (pg_payment_order_currency_methods(pg_payment_checkout_methods_decide(array(), array_keys(pg_payment_driver_methods(true)), (bool) $recurring, false)) as $method) {
+    foreach (pg_payment_order_currency_methods(pg_payment_checkout_methods_decide(array(), array_keys(pg_payment_checkout_driver_keys()), (bool) $recurring, false)) as $method) {
         $methods[$method] = pg_payment_method_label($method);
     }
 

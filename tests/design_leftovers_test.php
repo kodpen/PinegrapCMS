@@ -147,6 +147,28 @@ function test_design_leftovers_only_the_folders_that_held_the_design()
 	pg_assert_same(array(), $f['all'], 'a template without folders');
 }
 
+function test_design_leftovers_a_draft_counts_in_the_folder_it_returns_to()
+{
+	// Folder 20 holds the drafts; page_drafts says where each goes back.
+	$rows = array(
+		array('page_style' => 3, 'page_folder' => 6, 'draft_target' => null),
+		array('page_style' => 3, 'page_folder' => 20, 'draft_target' => 7),
+		array('page_style' => 4, 'page_folder' => 20, 'draft_target' => 8),
+		array('page_style' => 0, 'page_folder' => 11, 'draft_target' => null),
+	);
+	$p = pg_design_leftover_page_folders($rows, 3, 20);
+	pg_assert_same(array(6, 7), $p['design'], 'the design\'s draft is in the template folder it returns to');
+	pg_assert_same(array(8 => true, 11 => true), $p['occupied'], 'another design\'s draft keeps its folder');
+
+	$f = pg_design_leftover_folders(_dl_defs(), _dl_folders(), 1, $p['design'], $p['occupied']);
+	pg_assert_same(array(6, 7), $f['all'], 'the folder that held only the design\'s drafts goes; the one another draft returns to stays');
+
+	$p = pg_design_leftover_page_folders(array(array('page_style' => 3, 'page_folder' => 20, 'draft_target' => 0)), 3, 20);
+	pg_assert_same(array(20), $p['design'], 'a draft moved there by hand has no folder to return to');
+	$p = pg_design_leftover_page_folders(array(array('page_style' => 3, 'page_folder' => 6, 'draft_target' => 9)), 3, 0);
+	pg_assert_same(array(6), $p['design'], 'no drafts folder: the page\'s own folder');
+}
+
 function test_design_leftovers_remap_changes_whole_ids_only()
 {
 	$map = array(12 => 40);
@@ -155,4 +177,37 @@ function test_design_leftovers_remap_changes_whole_ids_only()
 	pg_assert_same('<!--pg-shared-ref:40--><!--pg-shared-ref:121-->',
 		pg_design_leftover_remap('<!--pg-shared-ref:12--><!--pg-shared-ref:121-->', $map), 'code markers');
 	pg_assert_same('{"sharedId":12}', pg_design_leftover_remap('{"sharedId":12}', array()), 'nothing to change');
+}
+
+function test_design_leftovers_a_component_a_pop_up_shows_stays()
+{
+	// A pop-up (auto_dialogs.component_id) draws the template's band and,
+	// through it, the band's widget: neither may go with the design.
+	$rows = array(
+		10 => _dl_shared(10, 'pinegrap-salon/header'),
+		13 => _dl_shared(13, 'pinegrap-salon/band', array(11)),
+		11 => _dl_widget(11, 'pinegrap-salon/login'),
+	);
+	$design = array(_dl_tree(array(10, 13)));
+	pg_assert_same(array(10, 11, 13), pg_design_leftover_components('pinegrap-salon', $design, array(), $rows), 'nothing else uses them');
+	pg_assert_same(array(10), pg_design_leftover_components('pinegrap-salon', $design, array(), $rows, array(13)),
+		'the pop-up\'s component and the widget inside it stay');
+}
+
+function test_design_leftovers_components_take_trees_read_once()
+{
+	// The designs home asks for every design at once: each page tree is read
+	// once (pg_design_leftover_refs()) and handed in as its id set.
+	$rows = array(
+		10 => _dl_shared(10, 'pinegrap-salon/header', array(11)),
+		11 => _dl_widget(11, 'pinegrap-salon/login'),
+		13 => _dl_shared(13, 'pinegrap-salon/band'),
+	);
+	$design = array(_dl_tree(array(10, 13)));
+	$other = array(_dl_tree(array(13)));
+	$read = function ($trees) {
+		return array_map('pg_design_leftover_refs', $trees);
+	};
+	pg_assert_same(array(10, 11), pg_design_leftover_components('pinegrap-salon', $design, $other, $rows), 'from the JSON');
+	pg_assert_same(array(10, 11), pg_design_leftover_components('pinegrap-salon', $read($design), $read($other), $rows), 'from the id sets');
 }

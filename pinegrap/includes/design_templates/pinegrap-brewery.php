@@ -50,6 +50,13 @@
  * service; the template keeps no tour capacity per slot and sells no
  * event tickets.
  *
+ * The calendar page lays out the month of the site's Calendars, where the
+ * brewery adds its tastings and events; each opens the calendar's event
+ * page. The home page carries the taproom's reviews on Google (the Google
+ * Reviews widget), which show once Google Reviews is set up under Site
+ * Settings and Google returns reviews. Publish switches on what the
+ * template needs ('features'): the forms and the calendars.
+ *
  * Placeholders, filled when the template is opened (pg_design_template_prepare()):
  *   {{page:<key>}}                  address of the template page with that key
  *   {{tab:<key>}}                   that page in a widget setting; its id once published
@@ -201,7 +208,7 @@ $brewery_css = implode("\n", array(
 
 return array(
     'name'        => lang('Craft Brewery'),
-    'version'     => '2.0.4',
+    'version'     => '2.1.0',
     // Sample bookings Publish makes while Settings › Bookings has no
     // service (includes/fn/design_template_booking.php): prices in
     // minor units, the weekly hours of the staff member.
@@ -221,7 +228,9 @@ return array(
     'framework'   => 'bootstrap5',
     'order'       => 129,
     'icon'        => 'bi-cup-straw',
-    'description' => lang('A craft brewery with a taproom: the beers by style with a page each and drinkers\' notes, the taproom\'s hours, taps and food, taproom events from today on, brewery tour bookings the visitor follows from their account, private tastings booked at a free time, beer packs, merch, gift cards and Beer Club terms sold in the shop with a members\' area, News, a newsletter, an inbox, a staff area and a help page that searches the whole site.'),
+    // Turned on by Publish when they are off (pg_design_template_features()).
+    'features'    => array('forms', 'calendars'),
+    'description' => lang('A craft brewery with a taproom: the beers by style with a page each and drinkers\' notes, the taproom\'s hours, taps and food, taproom events from today on, a calendar of tastings and events, the taproom\'s Google reviews, brewery tour bookings the visitor follows from their account, private tastings booked at a free time, beer packs, merch, gift cards and Beer Club terms sold in the shop with a members\' area, News, a newsletter, an inbox, a staff area and a help page that searches the whole site.'),
 
     // The theme the template is made for; the operator can pick another
     // before opening it, and change it later in the editor. The e-mails'
@@ -238,7 +247,8 @@ return array(
     'highlights'  => array(
         lang('Beers by style with a page each, drinkers\' notes with stars, and sample beers the staff replace from a form.'),
         lang('Brewery tour bookings with their own page, status and the brewery\'s answers, and private tastings booked at a free time.'),
-        lang('Taproom events from today on, the taproom\'s hours, tap list and food, and News.'),
+        lang('Taproom events from today on, a month calendar of tastings and events, the taproom\'s hours, tap list and food, and News.'),
+        lang('The taproom\'s rating and newest reviews on Google on the home page, once Google Reviews is set up.'),
         lang('With the shop on, beer packs, merch, gift cards and Beer Club terms that open a members\' area.'),
     ),
 

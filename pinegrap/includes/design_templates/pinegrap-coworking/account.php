@@ -384,8 +384,9 @@ $account_widgets = array(
     ),
 
     // My Account: the member's card and menu beside the tour, event and
-    // meeting room cards and the orders (drawn only for a member who
-    // has any).
+    // meeting room cards, the monthly subscriptions with their pause,
+    // resume and cancel forms, and the orders (each drawn only for a
+    // member who has any).
     'my_account' => array(
         'page'   => 'my_account',
         'slug'   => lang('my-account'),
@@ -417,12 +418,17 @@ $account_widgets = array(
                             lang('See the places you signed up for, and find the next talk, workshop or breakfast.'), array(
                                 $link(lang('My Sign-ups'), '{{page:my_signups}}', 'btn btn-primary px-4'),
                                 $link(lang('Events'), '{{page:events}}', 'btn btn-outline-primary px-4'),
+                                $link(lang('Event Calendar'), '{{page:event_calendar}}', 'btn btn-link px-2'),
                             ), 'p-4 rounded-3 border mb-4'),
                         $request_card(lang('Meeting Rooms Card'), 'bi-easel', lang('Meeting rooms'),
                             lang('Book a meeting room by the hour at a free time.'), array(
                                 $link(lang('Book a Meeting Room'), '{{page:book_online}}', 'btn btn-primary px-4'),
                                 $link(lang('Spaces'), '{{page:spaces}}', 'btn btn-outline-primary px-4'),
                             ), 'p-4 rounded-3 border mb-4'),
+                        $heading('h2', lang('My Subscriptions'), 'h5 fw-semibold mb-3', $show_when('has_subscriptions')),
+                        $el('div', 'mb-4', lang('Subscriptions'), array(
+                            $el('div', '', lang('Subscription List'), array(), array('_bindings' => array('section' => 'subscriptions'))),
+                        ), $show_when('has_subscriptions')),
                         $heading('h2', lang('My Orders'), 'h5 fw-semibold mb-3', $show_when('has_orders')),
                         $el('div', '', lang('Order History'), array(), array('_bindings' => array('section' => 'order_history'))),
                     ), '', '8'),

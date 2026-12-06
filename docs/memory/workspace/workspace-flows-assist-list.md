@@ -8,12 +8,12 @@ description: Jobs of the flow box "Complete with an assistant" over a list: the 
 
 ## Which records can a list go through?
 - `ws_assist_sources($actor)`: `form:<page_id>` for each custom form in a folder the person edits (`ws_viewer_folder_open()`, no Recycle Bin, `forms` right via `ws_ref_types()`), and `page` for the pages of those folders.
-- Each row comes from `ws_assist_source_sql()` (table, id, where, `review` kind, `changed` column) with `ids()`, `count()`, `title()`, `fields()` (of `ws_ai_record_present()`).
-- The box keeps `source` as the key (`ws_assist_source_key()`); an older free line becomes ''.
+- Each row: `ws_assist_source_sql()` (table, id, where, `review`, `changed`, `translation`) with ids(), count(), title(), fields().
+- The box keeps `source` as its key (`ws_assist_source_key()`); an older free line becomes ''.
 
 ## Which filters?
-- `ws_assist_filters()`, kept as `{kind, days}`, each kind once: `review_due` (`content_review.review_on` <= today; pages and collection records only), `not_looked` (default 30 days, 1-365; no look of this box), `changed` (no look started at or after `page_timestamp` / `last_modified_timestamp`).
-- A look is an item ended `nothing`, `proposed`, `applied`, `rejected` or `question`; a skip is no look.
+- `ws_assist_filters()`, kept as `{kind, days}`, each kind once: `review_due` (`content_review.review_on` <= today), `not_looked` (default 30 days, 1-365; no look of this box), `changed` (no look started since the source's `changed` time), `translation_missing` (`workspace-flows-assist-translations.md`); upkeep: `workspace-flows-assist-upkeep.md`.
+- A look: an item ended `nothing`, `proposed`, `applied`, `rejected`, `question`; a skip is none.
 
 ## How does a run pick its records?
 - `ws_assist_list_pick()`: by id after the cursor, at most `per_run`; the rest is `left_over` (no items); nothing after the cursor starts at the start. The cursor: the box's last finished list job's `cursor_to` while "Continue where it left off" is on, else 0.

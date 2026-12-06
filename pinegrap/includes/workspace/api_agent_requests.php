@@ -26,8 +26,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 /**
- * What the answer route returns: the request, and how concluding the
- * discussion went (asked false when conclude was not sent).
+ * What the answer route returns: the request, how concluding the
+ * discussion went (asked false when conclude was not sent), and the notice
+ * an answer's @herkes carries (ws_everyone_app_notice(), null when none).
  *
  * @return array
  */
@@ -36,6 +37,7 @@ function ws_api_agent_answer_schema()
     return ws_api_claude_request_schema() + array(
         'conclude' => array('asked' => 'boolean', 'done' => 'boolean', 'error' => 'string'),
         'offer'    => array('asked' => 'boolean', 'done' => 'boolean', 'error' => 'string'),
+        'everyone_notice' => 'string?',
     );
 }
 
@@ -88,7 +90,7 @@ function ws_agent_request_api_routes()
             'returns'     => ws_api_agent_answer_schema(),
             'summary'     => 'Answer a request',
             'description' => 'Writes text under the message that asked, mentioning the asker; no_answer true closes it writing nothing. A task run takes text only. Other work has its own routes: /workspace/tasks, /workspace/channels/{id}/polls, /workspace/channels/{id}/approvals, /workspace/approvals/{id}/decide, /workspace/changes. 403: close it with POST /workspace/agent-requests/{id}/fail. 409 closed, editing (retry in a minute) or edited (claim again, read the new words).' . $only,
-            'details'     => 'The answer is written as the application. For a run on a task the text is kept on the run and shown on the task, the person who asked is told, and no message is written; it answers 422 for no_answer, emoji, conclude or offer_conclude, and 403 once the task\'s channel no longer allows the agent. emoji leaves one emoji on the message that asked, with text or with no_answer. conclude true, for a request asked in a discussion by a person in it who asks for it, concludes the discussion after the answer is written (closed_by is that person); any other request is not concluded, conclude.error says why and the answer is still written. offer_conclude true, with text, unasked, puts a Conclude the discussion button under the answer for the people in the discussion; one of them presses it to conclude in their own name (the same asker rule; offer.error says why it was not made). 403 also when the person who asked can no longer write there. 422 on text for a wake made in no channel: write with POST /workspace/channels/{id}/messages, then close it with no_answer.',
+            'details'     => 'The answer is written as the application. For a run on a task the text is kept on the run and shown on the task, the person who asked is told, and no message is written; it answers 422 for no_answer, emoji, conclude or offer_conclude, and 403 once the task\'s channel no longer allows the agent. emoji leaves one emoji on the message that asked, with text or with no_answer. conclude true, for a request asked in a discussion by a person in it who asks for it, concludes the discussion after the answer is written (closed_by is that person); any other request is not concluded, conclude.error says why and the answer is still written. offer_conclude true, with text, unasked, puts a Conclude the discussion button under the answer for the people in the discussion; one of them presses it to conclude in their own name (the same asker rule; offer.error says why it was not made). 403 also when the person who asked can no longer write there. 422 on text for a wake made in no channel: write with POST /workspace/channels/{id}/messages, then close it with no_answer. An answer whose text holds @herkes or @everyone rings the room\'s people and wakes no agent: everyone_notice says so and names the agents that wake by name (null otherwise).',
             'params'      => array(
                 $id,
                 array('name' => 'text', 'in' => 'body', 'type' => 'string', 'max_length' => 3900, 'description' => 'The answer; required unless no_answer is true. ' . WS_WRITING_RULES_POINTER),
@@ -377,6 +379,17 @@ function ws_api_agent_request_brief($params)
     $agent = ws_api_agent_caller();
     $row = ws_api_agent_request_or_404($agent, $params['id']);
 
+    // A flow job's hand-over (assist_agents.php).
+    if ((int) ($row['assist_job_id'] ?? 0) > 0) {
+        $briefing = ws_assist_agent_brief($agent, $row);
+
+        if (!$briefing['ok']) {
+            api_fail(409, 'closed', $briefing['error']);
+        }
+
+        api_ok(array('request_id' => (int) $row['id'], 'text' => $briefing['text']));
+    }
+
     api_ok(array('request_id' => (int) $row['id'], 'text' => ws_agent_brief($agent, $row, api_current_scopes())));
 }
 
@@ -572,6 +585,13 @@ function ws_api_agent_request_claim($params)
         api_fail(409, $said['code'], $said['error']);
     }
 
+    // A flow job that ended meanwhile is no work any more.
+    $job = ((int) ($row['assist_job_id'] ?? 0) > 0);
+
+    if ($job && !ws_assist_claude_job($row)) {
+        api_fail(409, 'closed', lang('The job is no longer open.'));
+    }
+
     api_dry_run_stop('claimed', 'workspace_agent_request', array('id' => (int) $row['id']));
 
     db("UPDATE ws_ai_requests SET status = 'running', claimed_at = '" . time() . "', error = ''
@@ -582,6 +602,10 @@ function ws_api_agent_request_claim($params)
     }
 
     ws_agent_react((int) $agent['app_id'], (int) $row['message_id'], '👀', true);
+
+    if ($job) {
+        ws_assist_claude_claimed($row);
+    }
 
     api_ok(ws_api_claude_request_present($viewer, ws_api_agent_request_or_404($agent, $row['id'])));
 }
@@ -653,6 +677,12 @@ function ws_api_agent_request_answer($params)
         return;
     }
 
+    // A flow job: words only, the job moves on (assist_agents.php).
+    if ((int) ($row['assist_job_id'] ?? 0) > 0) {
+        ws_assist_agent_api_answer($agent, $viewer, $row, $params);
+        return;
+    }
+
     ws_api_agent_request_kept_stop($row);
 
     // Held while the message is edited; edited after the claim, the
@@ -704,6 +734,7 @@ function ws_api_agent_request_answer($params)
 
     $now = time();
     $reply_id = 0;
+    $everyone = array('everyone_notice' => null);
 
     if (empty($params['no_answer'])) {
         // A wake made in no channel: the agent writes where it needs with
@@ -761,6 +792,7 @@ function ws_api_agent_request_answer($params)
         }
 
         $reply_id = (int) $sent['message_id'];
+        $everyone = ws_api_everyone_notice($place['channel'], (int) $agent['app_id'], $text, $sent);
 
         db("UPDATE ws_ai_requests SET reply_message_id = '" . $reply_id . "' WHERE id = '" . (int) $row['id'] . "'");
 
@@ -815,7 +847,7 @@ function ws_api_agent_request_answer($params)
     api_ok(ws_api_claude_request_present($viewer, ws_api_agent_request_or_404($agent, $row['id'])) + array(
         'conclude' => array('asked' => (bool) $conclude, 'done' => $conclude ? $conclude['ok'] : false, 'error' => $conclude ? $conclude['error'] : ''),
         'offer'    => array('asked' => ($offer_problem !== null), 'done' => ($offer_problem === ''), 'error' => (string) $offer_problem),
-    ));
+    ) + $everyone);
 }
 
 /**
@@ -908,6 +940,13 @@ function ws_api_agent_request_fail($params)
     }
 
     $reason = trim(mb_substr(preg_replace('/\s+/u', ' ', (string) $params['reason']), 0, 250));
+
+    // A flow job shows its failure on its work card, not in the channel.
+    if ((int) ($row['assist_job_id'] ?? 0) > 0) {
+        ws_assist_agent_api_fail($agent, $viewer, $row, $reason);
+        return;
+    }
+
     // A message in an earlier version of the conversation is kept as it
     // was: the failure is recorded, nothing is written under it.
     $kept = function_exists('ws_agent_request_in_past') && ws_agent_request_in_past($row);

@@ -31,6 +31,10 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
         ? pg_sw_render_context(array('email' => (bool)$email))
         : null;
 
+    // The menu addresses noted so far belong to the caller's page; what this
+    // render's menus note is dropped again when it gets no prefetch block.
+    $pg_speculation_mark = pg_speculation_mark();
+
     // get data for the page
     $query = "SELECT * " .
              "FROM page " .
@@ -566,7 +570,8 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
     // (widgets_comments.php); the classic comments block below leaves them
     // alone.
     $pg_cw_pages = array();
-    // The record the page opens, published by its widget (page_facts.php).
+    // The record the page opens, published by its widget (page_facts.php),
+    // kept until the pass ends.
     $pg_pr_prev = pg_page_record_begin();
     if (strpos($content, '<!--pg-system-widget:') !== false) {
         // The drawn page's id wins over a dynamic property of that name: a
@@ -639,7 +644,6 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
     if (!pg_page_fact_background($email)) {
         pg_audience_returning_touch();
     }
-    pg_page_record_end($pg_pr_prev);
 
     // ── Custom PHP marker expansion ─────────────────────────────────────────────
     // Visual-designer `custom_php` content nodes are emitted as `<!--pg-custom-php:BASE64-->`
@@ -1193,7 +1197,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
 
         $software_environment = '';
 
-        if (defined('ENVIRONMENT') and ENVIRONMENT == 'development') {
+        if (pg_development_mode()) {
             $software_environment = 'var software_environment = "development";';
         }
 
@@ -6870,6 +6874,8 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
     // (includes/fn/speculation.php). Never in edit mode or an e-mail.
     if (($mode != 'edit') && ($email == FALSE)) {
         $content = pg_speculation_rules_inject($content, $page_name, ($page_home == 'yes'));
+    } else {
+        pg_speculation_forget_since($pg_speculation_mark);
     }
 
     // ── Live chat site bubble ────────────────────────────────────────────
@@ -6895,6 +6901,11 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
             }
         }
     }
+
+    // The page's record slot comes back too (opened before the widgets): the
+    // converted common regions and the designed pop-ups, drawn after the
+    // page conditions, read the record through pg_page_facts_apply().
+    pg_page_record_end($pg_pr_prev);
 
     // The page is drawn: the caller's render context comes back (set at the
     // top of this function).

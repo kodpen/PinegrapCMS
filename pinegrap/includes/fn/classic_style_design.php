@@ -38,11 +38,19 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/legacy_design_theme.php');
  * of its own. A visual design is already one; an older system style is
  * drawn from its cells, not from code.
  *
- * @param array $row  style_type, style_layout, style_code
+ * Before the update that gives pages a tree of their own
+ * (pg_multi_page_design_ready()) the editor's save writes the first tab's
+ * code over style_code, so the classic code would be lost: refused.
+ *
+ * @param array $row         style_type, style_layout, style_code
+ * @param bool  $tree_ready  pg_multi_page_design_ready()
  */
-function pg_classic_style_refusal($row)
+function pg_classic_style_refusal($row, $tree_ready = true)
 {
     if (!is_array($row)) return lang('Record not found.');
+    if (!$tree_ready) {
+        return lang('Opening a classic style in the Page Design Studio waits for a database update. Run the update, then try again.');
+    }
     if ((string)($row['style_layout'] ?? '') === 'visual_designer') {
         return lang('This style is already a design.');
     }
@@ -421,7 +429,7 @@ function pg_classic_style_design_open($style_id, $user)
         return $out;
     }
     $row = db_item("SELECT style_id, style_name, style_type, style_layout, style_code FROM style WHERE style_id = '$style_id' LIMIT 1");
-    $refusal = pg_classic_style_refusal($row);
+    $refusal = pg_classic_style_refusal($row, pg_multi_page_design_ready());
     if ($refusal !== '') {
         $out['error'] = $refusal;
         return $out;
@@ -465,13 +473,36 @@ function pg_classic_style_design_open($style_id, $user)
 }
 
 /**
- * A classic style made a visual design: style_type 'system', style_layout
- * 'visual_designer', the framework it was opened with ('legacy': no
- * framework files, the theme keeps its own Bootstrap and scripts, and the
- * key marks a moved classic style; an update changes a design's framework
- * only in the 2026.11.0 step that gave the earlier moves this key) and one
- * log line. style_code stays: the
- * fallback of a page with no tree. The editor's Save of a converted style
+ * The columns that make a style row a visual design: style_type 'system',
+ * style_layout 'visual_designer', the framework when the column exists. A
+ * row still 'custom' also loses its Head code: get_page_content.php prints
+ * style_head only for a 'system' style, so the classic pages never printed
+ * it and the design must not start to. The editor's save writes the row
+ * first (save_system_style(), with the Head code typed there), so it comes
+ * here as 'system' and keeps that code.
+ *
+ * Pure: no query.
+ *
+ * @param string      $was_type   the row's style_type before
+ * @param string|null $framework  a pg_design_frameworks() key, null when the
+ *                                column does not exist
+ * @return array  column => value
+ */
+function pg_classic_style_design_columns($was_type, $framework)
+{
+    $out = array('style_type' => 'system', 'style_layout' => 'visual_designer');
+    if ((string)$was_type === 'custom') $out['style_head'] = '';
+    if ($framework !== null) $out['style_framework'] = pg_design_framework_key((string)$framework);
+    return $out;
+}
+
+/**
+ * A classic style made a visual design (pg_classic_style_design_columns()):
+ * the framework it was opened with ('legacy': no framework files, the theme
+ * keeps its own Bootstrap and scripts, and the key marks a moved classic
+ * style; an update changes a design's framework only in the 2026.11.0 step
+ * that gave the earlier moves this key) and one log line. style_code stays:
+ * the fallback of a page with no tree. The editor's Save of a converted style
  * (pg_designer_screen_post()) and the bulk move call it.
  *
  * @param int    $style_id
@@ -482,13 +513,14 @@ function pg_classic_style_design_open($style_id, $user)
 function pg_classic_style_mark_design($style_id, $framework, $username)
 {
     $style_id = (int)$style_id;
-    $name = ($style_id > 0) ? db_value("SELECT style_name FROM style WHERE style_id = '$style_id' LIMIT 1") : null;
-    if ($name === null || $name === false) return false;
-    db("UPDATE style SET style_type = 'system', style_layout = 'visual_designer' WHERE style_id = '$style_id' LIMIT 1");
-    if (pg_style_framework_ready()) {
-        db("UPDATE style SET style_framework = '" . e(pg_design_framework_key((string)$framework)) . "' WHERE style_id = '$style_id' LIMIT 1");
+    $row = ($style_id > 0) ? db_item("SELECT style_name, style_type FROM style WHERE style_id = '$style_id' LIMIT 1") : null;
+    if (!is_array($row)) return false;
+    $sets = array();
+    foreach (pg_classic_style_design_columns((string)$row['style_type'], pg_style_framework_ready() ? (string)$framework : null) as $col => $value) {
+        $sets[] = $col . " = '" . e($value) . "'";
     }
-    log_activity(lang(array('string' => 'style ({var:1}) was made a design', 'vars' => array((string)$name))), (string)$username);
+    db("UPDATE style SET " . implode(', ', $sets) . " WHERE style_id = '$style_id' LIMIT 1");
+    log_activity(lang(array('string' => 'style ({var:1}) was made a design', 'vars' => array((string)$row['style_name']))), (string)$username);
     return true;
 }
 

@@ -7,8 +7,8 @@
  * Read and written the way the quote screen's template box does
  * (includes/erp/quote_templates.php): the same rule for who sees a template
  * and who changes it, the same overwrite of a template of the same name, and
- * the same events. A template keeps lines only; a client fills a quote by
- * reading one and sending its lines to POST /erp/quotes.
+ * the same events. A template keeps lines and the currency of their prices;
+ * a client fills a quote by reading one and sending its lines to POST /erp/quotes.
  *
  * Every check the domain function makes is made here first, before the
  * first write, which is where X-Dry-Run stops (includes/api/dry_run.php).
@@ -60,6 +60,7 @@ function erp_api_quote_template_schema()
         'name' => 'string',
         'scope' => 'string',
         'mine' => 'boolean',
+        'currency' => 'string',
         'lines' => array(array(
             'product_id' => 'integer',
             'description' => 'string',
@@ -108,6 +109,7 @@ function erp_api_quote_template_present($row, $user_id)
         'name' => (string) $row['name'],
         'scope' => (string) $row['scope'],
         'mine' => ((string) $row['scope'] === 'personal') && ((int) $user_id > 0) && ((int) ($row['user_id'] ?? 0) === (int) $user_id),
+        'currency' => erp_quote_template_currency($row['form_data'] ?? ''),
         'lines' => $lines,
         'updated_at' => api_time($row['updated_at'] ?? 0),
     );
@@ -167,7 +169,12 @@ function erp_api_quote_templates_save($params)
         api_fail_validation($read['error'], $read['field']);
     }
 
-    $check = erp_quote_template_save_check((string) ($params['name'] ?? ''), $scope, $read['lines'], $user_id, $readonly);
+    $currency = strtoupper(trim((string) ($params['currency'] ?? '')));
+    if (($currency !== '') && !erp_quote_template_currency_known($currency)) {
+        api_fail_validation(lang('That currency is not one of the store\'s.'), 'currency');
+    }
+
+    $check = erp_quote_template_save_check((string) ($params['name'] ?? ''), $scope, $read['lines'], $user_id, $readonly, null, $currency);
     if ($check['error'] !== '') {
         api_fail_validation($check['error'], ($check['field'] !== '') ? $check['field'] : null);
     }
@@ -176,10 +183,11 @@ function erp_api_quote_templates_save($params)
         'id' => (int) $check['replaces'],
         'name' => $check['name'],
         'scope' => $scope,
+        'currency' => $currency,
         'lines' => count($read['lines']),
     ));
 
-    $saved = erp_quote_template_save($check['name'], $scope, $read['lines'], $user_id, $readonly);
+    $saved = erp_quote_template_save($check['name'], $scope, $read['lines'], $user_id, $readonly, $currency);
 
     if (empty($saved['success'])) {
         api_fail_validation((string) $saved['error'], ((string) $saved['field'] !== '') ? (string) $saved['field'] : null);

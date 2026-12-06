@@ -85,8 +85,9 @@ function pg_js_error_clean_text($text)
 /**
  * The message of an error as a signature part: what stays the same each time
  * the same fault happens, and nothing that names a person, a server or a
- * record. Addresses, e-mail addresses, IP addresses, quoted values and server
- * paths are folded to a placeholder, numbers to N. Chrome's "Uncaught " is
+ * record. Addresses, query strings, e-mail addresses, IP addresses, quoted
+ * values, server paths, licence keys and tokens are folded to a placeholder,
+ * numbers to N. Chrome's "Uncaught " is
  * dropped so the same fault from two browsers counts once.
  *
  * "Uncaught TypeError: Cannot read properties of undefined (reading 'a@b.c')"
@@ -101,11 +102,19 @@ function pg_js_error_fold_message($message)
     $text = (string) preg_replace('/^Uncaught (?:\(in promise\) )?/i', '', $text);
 
     $text = (string) preg_replace('#\b[a-z][a-z0-9+.\-]*://\S+#i', '<url>', $text);
+    $text = (string) preg_replace('#\?[^\s\'"`<>()]*=[^\s\'"`<>()]*#', '?<query>', $text);
     $text = (string) preg_replace('/[^\s@\'"`<>()]+@[^\s@\'"`<>()]+\.[a-z]{2,}/i', '<email>', $text);
-    $text = (string) preg_replace('/(?<![\w:])(?=[0-9a-f:]*[0-9a-f])[0-9a-f]{0,4}(?::[0-9a-f]{0,4}){2,7}(?![\w:])/i', '<ip>', $text);
+    // An IPv6 address holds a digit, so a name pair such as Feed::add stays.
+    $text = (string) preg_replace('/(?<![\w:])(?=[0-9a-f:]*\d)[0-9a-f]{0,4}(?::[0-9a-f]{0,4}){2,7}(?![\w:])/i', '<ip>', $text);
     $text = (string) preg_replace('/\b\d{1,3}(?:\.\d{1,3}){3}\b/', '<ip>', $text);
     $text = (string) preg_replace(array('/\'[^\']*\'/', '/"[^"]*"/', '/`[^`]*`/'), array('\'?\'', '"?"', '`?`'), $text);
     $text = (string) preg_replace('#(?:\b[A-Za-z]:[\\\\/]|(?<![\w.<])/)(?:[^\s/\\\\:\'"`]+[/\\\\])+[^\s\'"`:,;)]*#', '<path>', $text);
+    // A licence key (with or without its dashes), then tokens: hexadecimal
+    // runs of 12 or more and runs of 16 or more letters and digits.
+    $text = (string) preg_replace('/\b[0-9A-HJKMNP-TV-Z]{4}(?:-[0-9A-HJKMNP-TV-Z]{4}){3}\b/i', '<key>', $text);
+    $text = (string) preg_replace('/\b[0-9A-HJKMNP-TV-Z]{16}\b/', '<key>', $text);
+    $text = (string) preg_replace('/\b(?=[0-9a-f]*\d)[0-9a-f]{12,}\b/i', 'X', $text);
+    $text = (string) preg_replace('/\b(?=[A-Za-z0-9]*\d)(?=[A-Za-z0-9]*[A-Za-z])[A-Za-z0-9]{16,}\b/', 'X', $text);
     $text = (string) preg_replace('/\b\d+(?:\.\d+)?\b/', 'N', $text);
     $text = trim((string) preg_replace('/\s+/', ' ', $text));
 

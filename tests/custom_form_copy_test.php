@@ -70,5 +70,5 @@ function test_cf_duplicate_page_uses_the_copier()
 	$start = strpos($cf, 'function pg_cf_copy_page_fields(');
 	$body = substr($cf, $start, strpos($cf, "\n}\n", $start) - $start);
 	pg_assert_true(strpos($body, 'if (isset($have[$key]))') !== false, 'a name the copy already has is not copied again');
-	pg_assert_true(strpos($body, 'target_options') !== false, 'pick list targets are copied');
+	pg_assert_true(strpos($body, 'pg_cf_copy_field_choices(') !== false, 'choices, pick list targets and triggers are copied');
 }

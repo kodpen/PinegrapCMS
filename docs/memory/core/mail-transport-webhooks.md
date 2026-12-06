@@ -19,13 +19,9 @@ module: mail_webhook
 - Replay: the event id among the last 500 (`data/temp/mail_webhook.json`, locked) or a signed report older than `PG_MAIL_WEBHOOK_MAX_AGE` (300 s) answers 200 and records nothing. The provider's message id is not stored by the queue (would need a schema change), so a report is placed by its address, not by the message.
 
 ## Mapping per provider?
-- Postmark: Bounce `HardBounce`/`BadEmailAddress`/`ManuallyDeactivated` hard, `SoftBounce`/`Transient`/`DnsError`/`InboxFull` soft; SpamComplaint; Delivery.
-- Mailgun: `failed` permanent hard, but reason `old` (retries given up after hours) soft; temporary is one retried attempt and ignored (before, each attempt counted, so one deferred message stopped the address; #13332); `complained`; `delivered`.
-- Brevo: `hard_bounce`/`invalid_email` hard, `soft_bounce` soft, `spam` complaint, `delivered`. A batched webhook posts a JSON list of these; each is read (before, the list answered 400 and every report was lost; #13332).
-- Resend: `email.bounced` Permanent hard, else soft; `email.complained`; `email.delivered`; one event per `to`.
-- SES: Bounce Permanent hard, Transient/Undetermined soft; Complaint, but `complaintFeedbackType` `not-spam` is none (it takes back a spam mark; before, it unsubscribed the contact; #13332); Delivery (`notificationType` or `eventType`).
+- Which provider event is hard, soft, complaint or delivered: `mail-transport-webhook-mapping.md`.
 
 ## How was it verified?
 - `tests/mail_webhook_test.php`: each provider's documented payload, both signatures (good, wrong, stale), the decisions, the replay list, the card's save decision. No provider posted to a running site; the card was not opened in a browser.
 
-Related: mail-bounces.md, mail-transports.md
+Related: mail-bounces.md, mail-transports.md, mail-transport-webhook-mapping.md

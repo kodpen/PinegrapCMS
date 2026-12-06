@@ -398,7 +398,8 @@ function ws_action_flow_run_answer($viewer, $run_id)
  * The panel actions the Flows screen (workspace_flows.php) sends, which
  * answer on a site whose Workspace is off while flows run there
  * (pg_flows_enabled()): the list, the canvas, publishing, templates, runs,
- * shares and the web address, the team the screen picks people from
+ * shares and the web address, Undo this run on an assistant's job record
+ * (refused while the Workspace is off), the team the screen picks people from
  * (ws_bootstrap), the screen's run of what is due (ws_tick) and the
  * customer search of Run (ws_ref_search). The flow views that live in a
  * channel stay the Workspace's: a draft's card, the editor over a channel
@@ -416,7 +417,8 @@ function ws_flow_actions_without_workspace()
         'ws_flow_template_save', 'ws_flow_template_update', 'ws_flow_template_bin',
         'ws_flow_run_start', 'ws_flow_run_now', 'ws_flow_runs_list', 'ws_flow_run_get',
         'ws_flow_run_cancel', 'ws_flow_step_mend', 'ws_flow_box_try', 'ws_flow_trial', 'ws_flow_assist_preview', 'ws_flow_counts', 'ws_flow_tidy', 'ws_flow_web_address',
-        'ws_flow_shares', 'ws_flow_share_set', 'ws_flow_share_remove',
+        'ws_flow_shares', 'ws_flow_share_set', 'ws_flow_share_remove', 'ws_assist_undo_run',
+        'ws_flow_assist_trial',
     );
 }
 
@@ -1407,6 +1409,14 @@ function ws_handle_action($action, $request)
             }
 
             return ws_action_ok(array('count' => $preview['count'], 'titles' => $preview['titles']));
+
+        // The trial of an assistant's job box (assist_trial.php): its cost
+        // before the start, a job on the first three records with nothing
+        // written or sent, and its result.
+        case 'ws_flow_assist_trial':
+            $result = ws_assist_trial_action($viewer, $request);
+
+            return $result['ok'] ? ws_action_ok(array('trial' => $result['trial'])) : ws_action_error($result['error']);
 
         // The whole draft tried from its start (flow_trial.php): the record
         // and the outcomes chosen so far in, every step out; nothing sent or
@@ -3156,6 +3166,45 @@ function ws_handle_action($action, $request)
             $payload = $message ? ws_message_payloads($viewer, array($message)) : array();
 
             return ws_action_ok(array('message' => $payload ? $payload[0] : null));
+
+        // Share the board: a read-only link of the channel's board
+        // (share_links_board.php). The address is answered this once; the
+        // board's menu comes back with the open link.
+        case 'ws_share_link_board_make':
+            $channel = ws_action_channel($viewer, $request);
+
+            if (!is_array($channel)) {
+                return ws_action_error($channel);
+            }
+
+            $maker = ws_share_link_maker((int) $viewer['id']);
+            $checked = ws_share_link_board_make_check($viewer, $channel, (string) ($request['days'] ?? ''), $maker);
+
+            if (!$checked['ok']) {
+                return ws_action_error($checked['error']);
+            }
+
+            $made = ws_share_link_board_make($checked, ws_share_link_board_flag($request['show_people'] ?? 0), $maker);
+
+            if (!$made['ok']) {
+                return ws_action_error($made['error']);
+            }
+
+            return ws_action_ok(array('url' => $made['url'], 'until' => date('d.m.Y H:i', (int) $checked['expires_at']),
+                'share' => ws_share_link_board_menu($viewer, $channel)));
+
+        // What a delete for everyone would say before it is asked: the
+        // tasks that keep the message's file (ws_message_delete_check()).
+        case 'ws_delete_check':
+            $message = ws_message((int) ($request['message_id'] ?? 0));
+
+            if (!$message) {
+                return ws_action_error(lang('That message could not be found.'));
+            }
+
+            $checked = ws_message_delete_check($viewer, $message);
+
+            return $checked['ok'] ? ws_action_ok(array('kept' => $checked['kept'])) : ws_action_error($checked['error']);
 
         case 'ws_delete':
             $message = ws_message((int) ($request['message_id'] ?? 0));
@@ -4995,8 +5044,42 @@ function ws_handle_action($action, $request)
 
             return $result['ok'] ? ws_action_ok() : ws_action_error($result['error']);
 
-        // A change an agent applied at once within its tier, put back by a
-        // member (agent_tiers.php).
+        // A question of an assistant's job answered on its card by a choice,
+        // a typed answer or "Leave it" (assist_answers.php).
+        case 'ws_assist_answer':
+            $result = ws_assist_answer($viewer, (int) ($request['job_id'] ?? 0), (int) ($request['item_id'] ?? 0), (string) ($request['answer'] ?? ''), !empty($request['leave']));
+
+            return $result['ok'] ? ws_action_ok() : ws_action_error($result['error']);
+
+        // The difference drawer of one proposal of an assistant's job, and
+        // Edit in it: a person who may approve it types a value again
+        // (assist_diff.php).
+        case 'ws_assist_diff':
+            $result = ws_assist_diff($viewer, (int) ($request['change_id'] ?? 0));
+
+            return $result['ok'] ? ws_action_ok(array('job_id' => $result['job_id'], 'head' => $result['head'], 'body' => $result['body'], 'foot' => $result['foot'])) : ws_action_error($result['error']);
+
+        case 'ws_assist_change_edit':
+            $result = ws_assist_change_edit($viewer, (int) ($request['change_id'] ?? 0), (string) ($request['field'] ?? ''), (string) ($request['value'] ?? ''));
+
+            return $result['ok'] ? ws_action_ok() : ws_action_error($result['error']);
+
+        // Undo this run: every change an assistant's job applied that is
+        // still open, undone newest first (assist_card.php).
+        case 'ws_assist_undo_run':
+            $result = ws_assist_undo_run($viewer, (int) ($request['job_id'] ?? 0));
+
+            return $result['ok'] ? ws_action_ok(array('done' => $result['done'], 'failed' => $result['failed'], 'text' => $result['text'])) : ws_action_error($result['error']);
+
+        // "Add to memory" on a done card: the rule offered goes into the
+        // box's working notes (assist_notes.php).
+        case 'ws_assist_rule_add':
+            $result = ws_assist_notes_rule_add($viewer, (int) ($request['job_id'] ?? 0));
+
+            return $result['ok'] ? ws_action_ok() : ws_action_error($result['error']);
+
+        // A change an agent or an assistant's job applied at once, put back
+        // by a member (agent_tiers.php).
         case 'ws_agent_change_undo':
             $result = ws_agent_change_undo($viewer, (int) ($request['change_id'] ?? 0));
 
@@ -5354,8 +5437,9 @@ function ws_handle_action($action, $request)
                 return ws_action_error(lang('This channel has no board.'));
             }
 
-            // Whether the toolbar offers "Automations" (channel_board_rules.php).
-            return ws_action_ok(array('automations' => ws_board_rules_gate($viewer, $channel)) + ws_channel_board($viewer, $channel, array(
+            // Whether the toolbar offers "Automations" (channel_board_rules.php)
+            // and the board's share link in its "⋯" menu (share_links_board.php).
+            return ws_action_ok(array('automations' => ws_board_rules_gate($viewer, $channel), 'share' => ws_share_link_board_menu($viewer, $channel)) + ws_channel_board($viewer, $channel, array(
                 'group_by'  => (string) ($request['group_by'] ?? 'status'),
                 'priority'  => (string) ($request['priority'] ?? ''),
                 'person'    => (int) ($request['person'] ?? 0),
@@ -5480,11 +5564,15 @@ function ws_handle_action($action, $request)
                 }
             }
 
+            $description = ws_recurrence_description($task);
+
             return ws_action_ok(array('defaults' => ws_task_duplicate_defaults(
                 $task,
-                ws_recurrence_description($task),
+                $description,
                 ws_task_assignees_map(array((int) $task['id']))[(int) $task['id']] ?? array(),
-                $labels
+                $labels,
+                ws_refs_resolve($viewer, ws_tokens($description)),
+                ws_task_field_values($task)
             )));
 
         case 'ws_task_get':
@@ -5677,6 +5765,16 @@ function ws_handle_action($action, $request)
 
             if (!$result['ok']) {
                 return ws_action_error($result['error'], $result['field']);
+            }
+
+            // A duplicate wears its source's chosen cover, or none, while
+            // its description still tags that picture (ws_task_duplicate_cover()).
+            if (array_key_exists('cover_file_id', $request) && ws_task_cover_ready()) {
+                $cover = ws_task_duplicate_cover($request['cover_file_id'], (string) ($fields['description'] ?? ''));
+
+                if ($cover !== 0) {
+                    db("UPDATE ws_tasks SET cover_file_id = '" . (int) $cover . "' WHERE id = '" . (int) $result['task_id'] . "'");
+                }
             }
 
             if ($recurrence !== null) {
@@ -5987,7 +6085,13 @@ function ws_handle_action($action, $request)
                 return ws_action_error(lang('That task could not be found.'));
             }
 
-            $result = ws_task_set_status($viewer, $task, (string) ($request['status'] ?? ''));
+            // The task drawer's status menu names a column of the channel's
+            // own board (channel_stages.php): the column's status through the
+            // same door, the task in that column.
+            $stage_ref = (string) ($request['stage'] ?? '');
+            $result = (ctype_digit($stage_ref) && ((int) $stage_ref > 0))
+                ? ws_task_set_stage($viewer, $task, $stage_ref)
+                : ws_task_set_status($viewer, $task, (string) ($request['status'] ?? ''));
 
             if (!$result['ok']) {
                 return ws_action_error($result['error']);

@@ -4,7 +4,7 @@ description: Drawing of a form's answers summary in words, board S1: the "Summar
 ---
 
 ## What is it?
-- The drawing the owner chose (2026-12-04, agent channel message 356, `workflow/decisions-made-product-161.md`), line by line. Built by plan `plans/forms-stronger.md`, steps FA1 and FA2.
+- The drawing the owner chose (2026-12-04, agent channel message 356, `workflow/decisions-made-product-161.md`), line by line. Built by FA1 and FA2 (#13947): the read `designer/custom-form-summary-read.md`, the tab `form-summary-tab.md`.
 
 ## Board S1: the "Summary" tab
 1. Submitted Forms narrowed to one form shows two tabs above the list: "Submissions" (today's list, unchanged) and "Summary". Not narrowed, or narrowed to a content form (the blog form, a collection): no tabs.
@@ -19,4 +19,4 @@ description: Drawing of a form's answers summary in words, board S1: the "Summar
 10. No submission in the period: the look's empty state with "No submissions in this period."
 11. A phone: the cards one under the other, bars the full width, nothing scrolls sideways.
 
-Related: docs/memory/plans/forms-stronger.md, docs/memory/ui/submitted-forms-answered-filter.md, docs/memory/ui/screen-composition-rules.md
+Related: docs/memory/ui/form-summary-tab.md, docs/memory/ui/submitted-forms-answered-filter.md, docs/memory/ui/screen-composition-rules.md

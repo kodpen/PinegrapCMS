@@ -119,7 +119,8 @@ function pg_vitals_metric_labels()
 
 /**
  * A figure as text: LCP in seconds from one second up, else milliseconds;
- * INP in milliseconds; CLS as the unitless score (stored × 1000). '-' when
+ * INP in milliseconds; CLS as the unitless score (stored × 1000), with a
+ * place more where rounding would carry it across a threshold. '-' when
  * there is no value. Pure.
  *
  * @param string   $metric 'lcp', 'inp' or 'cls'
@@ -134,15 +135,22 @@ function pg_vitals_display($metric, $value)
 
     $value = (int) $value;
 
-    if ($metric === 'cls') {
-        return pg_format_number($value / 1000, 2);
+    if (($metric !== 'cls') && (($metric !== 'lcp') || ($value < 1000))) {
+        return pg_format_number($value, 0) . ' ms';
     }
 
-    if (($metric === 'lcp') && ($value >= 1000)) {
-        return pg_format_number($value / 1000, 1) . ' s';
+    // A figure rounded onto a threshold would read as that limit in the
+    // colour of the other side (2549 ms as "2.5 s" in needs-work yellow, when
+    // up to 2.5 s is good): one more place is shown until the text keeps the
+    // figure's rating. Three places are the stored value itself.
+    $places = ($metric === 'cls') ? 2 : 1;
+    $bucket = pg_vitals_bucket($metric, $value);
+
+    while (($places < 3) && (pg_vitals_bucket($metric, (int) round(round($value / 1000, $places) * 1000)) !== $bucket)) {
+        $places++;
     }
 
-    return pg_format_number($value, 0) . ' ms';
+    return pg_format_number($value / 1000, $places) . (($metric === 'lcp') ? ' s' : '');
 }
 
 /**
@@ -180,14 +188,28 @@ function pg_visitor_insight_tone_class($tone)
 
 /**
  * A share (0-1) as a whole percent through the '{var:1}%' key (Turkish
- * "%83"), '-' for none. Pure.
+ * "%83"), '-' for none. Only all reads 100% and only none 0%: rounding
+ * stops at 99 and 1, so one poor view among many is not "100% good". Pure.
  *
  * @param float|null $share
  * @return string
  */
 function pg_visitor_insight_percent($share)
 {
-    return ($share === null) ? '-' : lang(array('string' => '{var:1}%', 'vars' => array(pg_format_number(round((float) $share * 100), 0))));
+    if ($share === null) {
+        return '-';
+    }
+
+    $share = (float) $share;
+    $percent = round($share * 100);
+
+    if (($percent >= 100) && ($share < 1)) {
+        $percent = 99;
+    } elseif (($percent <= 0) && ($share > 0)) {
+        $percent = 1;
+    }
+
+    return lang(array('string' => '{var:1}%', 'vars' => array(pg_format_number($percent, 0))));
 }
 
 /**
@@ -471,6 +493,7 @@ function pg_visitor_ai_section(array $window, array $user)
     $referrals = pg_ai_referrals($window['from'], $window['to']);
     $totals = $referrals['totals'];
     $shop = defined('ECOMMERCE') && (ECOMMERCE === true);
+    $waf_mode = function_exists('waf_mode') ? waf_mode() : 'off';
 
     $tiles = array(
         array('label' => lang('AI fetches'), 'text' => pg_format_number($summary['fetches'], 0), 'note' => lang(array('string' => '{var:1} bots fetched pages', 'vars' => array(pg_format_number($summary['bots'], 0)))), 'tone' => ''),
@@ -486,13 +509,7 @@ function pg_visitor_ai_section(array $window, array $user)
     $bot_rows = array();
 
     foreach ($bots as $bot) {
-        if ($bot['kind'] === 'unverified') {
-            $state = '<span class="fg-secondary">' . h(lang('Counted only')) . '</span>';
-        } elseif ($bot['firewall_allowed']) {
-            $state = '<span class="fg-success">' . h(lang('Allowed')) . '</span>';
-        } else {
-            $state = '<span class="fg-danger">' . h(lang('Blocked by the firewall')) . '</span>';
-        }
+        $state = pg_visitor_ai_bot_state($bot, $waf_mode);
 
         // The kind sits under the name, so the table fits a phone.
         $bot_rows[] = array(
@@ -503,7 +520,14 @@ function pg_visitor_ai_section(array $window, array $user)
         );
     }
 
+    // The firewall writes the counter: while it is off nothing is counted,
+    // and on a new site it is off.
     $policy_line = '<p class="pg-visitors-note">'
+        . (($waf_mode === 'off')
+            ? h(lang('The firewall is off, so no AI fetch is counted.'))
+                . (((int) $user['role'] < 3) ? ' <a href="' . h(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/settings_firewall.php#pgset-waf') . '">' . h(lang('Firewall settings')) . '</a>' : '')
+                . '</p><p class="pg-visitors-note">'
+            : '')
         . h(!empty($settings['rules']) ? lang('robots.txt carries the AI section.') : lang('robots.txt carries no AI section.')) . ' '
         . h(!empty($settings['llms']) ? lang('llms.txt is served.') : lang('llms.txt is not served.'))
         . (((int) $user['role'] < 3) ? ' <a href="' . h(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/settings_seo.php#pgset-ai') . '">' . h(lang('AI crawler settings')) . '</a>' : '')
@@ -604,6 +628,38 @@ function pg_visitor_ai_section(array $window, array $user)
             array(lang('Page')), $unfetched_rows, lang('Every sitemap page was fetched by an AI bot in this period.'), $unfetched_note,
             array('limit' => PG_VISITORS_LIST_ROWS, 'hide_first' => true)) . '
     </div>';
+}
+
+/**
+ * The Firewall cell of a bot in the AI bots table. With the firewall off no
+ * bot is turned away and none is counted, whatever its switch says; in
+ * Monitor mode a bot whose switch is off is served and counted. Pure.
+ *
+ * @param array  $bot      a pg_ai_fetch_bot_totals() row
+ * @param string $waf_mode waf_mode(): 'off', 'monitor' or 'block'
+ * @return string HTML
+ */
+function pg_visitor_ai_bot_state(array $bot, $waf_mode)
+{
+    if ($waf_mode === 'off') {
+        return '<span class="fg-secondary">' . h(lang('Firewall off')) . '</span>';
+    }
+
+    if ($bot['kind'] === 'unverified') {
+        return '<span class="fg-secondary">' . h(lang('Counted only')) . '</span>';
+    }
+
+    if ($bot['firewall_allowed']) {
+        return '<span class="fg-success">' . h(lang('Allowed')) . '</span>';
+    }
+
+    // Monitor mode only records what it would refuse: the bot is served and
+    // its fetches are counted.
+    if ($waf_mode !== 'block') {
+        return '<span class="fg-warning">' . h(lang('Would be blocked (Monitor mode)')) . '</span>';
+    }
+
+    return '<span class="fg-danger">' . h(lang('Blocked by the firewall')) . '</span>';
 }
 
 /**

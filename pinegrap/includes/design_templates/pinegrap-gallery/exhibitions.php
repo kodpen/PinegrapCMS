@@ -6,7 +6,8 @@
  * an exhibition (the Exhibitions form, a collection, with the sample
  * exhibitions written in when it is made), the list of every exhibition
  * with its state filter, the exhibition's own page with its works and its
- * opening night, and the exhibitions the home page places. Included after
+ * opening night, the exhibitions calendar with its event page, and the
+ * exhibitions the home page places. Included after
  * parts.php, cards.php and artists.php in the same scope (it uses the list
  * pieces of artists.php); returns array('pages' => ..., 'widgets' => ...).
  *
@@ -20,6 +21,12 @@
  * exhibition's page lists its works (the dynamic value "shown record").
  * The home page shows the exhibitions now on and coming soon. The newest
  * added comes first.
+ *
+ * The calendar is the site's own (Calendars in the control panel): its
+ * month shows the events of every calendar, the opening nights, talks and
+ * tours the gallery adds there, each opening on the event page. An
+ * exhibition record is not an event: the gallery adds the dates it wants
+ * on the calendar itself.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -56,7 +63,8 @@ $installation_view = function ($n, $sample_key) use ($col, $optional_image, $pho
 
 // ── Pages ───────────────────────────────────────────────────────────────
 
-// Every exhibition, narrowed by state from the address.
+// Every exhibition, narrowed by state from the address, then the next
+// opening night as an invitation and the works now on the walls.
 $exhibition_pages[] = array(
     'key'              => 'exhibitions',
     'name'             => lang('exhibitions'),
@@ -64,13 +72,38 @@ $exhibition_pages[] = array(
     'title'            => lang('Exhibitions'),
     'meta_description' => lang('The gallery\'s exhibitions now on, coming soon and past, each with its artists, its works and its opening night.'),
     'tree'             => $page(array(
-        $page_header(lang('Exhibitions'), lang('What is on the walls now, what opens next and what we have shown before. Every opening night is open to all.')),
+        $page_header(lang('Exhibitions'), lang('What is on the walls now, what opens next and what we have shown before. Every opening night is open to all.'), array(
+            $el('div', 'mt-4', lang('Buttons'), array(
+                $el('a', 'btn btn-sm btn-outline-primary rounded-0 px-3 d-inline-flex align-items-center gap-2', lang('Link'), array(
+                    $icon('bi-calendar3'),
+                    $span(lang('See the Calendar'), '', lang('Link Text')),
+                ), array('href' => '{{page:calendar}}')),
+            )),
+        )),
         $el('section', 'py-5', lang('Exhibitions'), array(
             $container(array(
                 $gl_filter_bar('exhibitions', lang('Status'), 'status', $status_titles),
                 $widget('exhibitions_list'),
             )),
         ), $searchable('gl-exhibitions', lang('exhibitions, shows, now on, coming soon, past, opening night, private view'))),
+
+        // The next opening night as a printed invitation (the Art Gallery:
+        // Private View Invitation block).
+        $private_view('gl-exhibitions-opening', 'night_lines', lang('Thursday, 6 to 9 pm'),
+            lang('opening night, private view, invitation, preview, launch')),
+
+        // The works of the exhibitions now on, hung side by side with their
+        // wall labels (the Art Gallery: Hang block).
+        $hang('gl-exhibitions-hang', lang('Now On'), lang('In the exhibitions now'),
+            lang('The works of the exhibitions on the walls, each with its wall label and whether it is still available.'),
+            array(
+                'last_table'   => array('large', 1200, 960, lang('A large painting of a café table after closing time')),
+                'harbour_beam' => array('', 700, 1000, lang('A tall sculpture of a salvaged steel beam on a limestone base')),
+                'window_seat'  => array('', 800, 1000, lang('A painting of an empty chair turned to a window')),
+                'ash_vessel'   => array('small', 900, 900, lang('A wood-fired stoneware vessel with an ash glaze')),
+                'small_gate'   => array('', 600, 800, lang('A small forged steel sculpture shaped like a gate')),
+            ),
+            lang('Browse the Works'), '{{page:works}}', lang('works on show, wall label, available, reserved, sold')),
     )),
 );
 
@@ -90,6 +123,62 @@ $exhibition_pages[] = array(
                 $widget('exhibition_works'),
             )),
         )),
+    )),
+);
+
+// The calendar: the opening nights, talks and tours of the month (or the
+// week), each opening on the event page; the month slides in and the
+// visit note beside it fades in as they come into view.
+$exhibition_pages[] = array(
+    'key'              => 'calendar',
+    'name'             => lang('calendar'),
+    'folder'           => 'public',
+    'title'            => lang('Exhibition Calendar'),
+    'meta_description' => lang('The gallery\'s calendar: opening nights, artist talks and tours of the exhibitions, month by month.'),
+    'tree'             => $page(array(
+        $page_header(lang('Exhibition Calendar'), lang('Opening nights, artist talks and tours, month by month. Every event at the gallery is free and open to all.'), array(
+            $el('div', 'mt-4', lang('Buttons'), array(
+                $link(lang('See the Exhibitions'), '{{page:exhibitions}}', 'btn btn-sm btn-outline-primary rounded-0 px-3'),
+            )),
+        )),
+        $el('section', 'py-5', lang('Calendar'), array(
+            $container(array(
+                $row(array(
+                    $col(array(
+                        $el('div', '', lang('Month'), array($widget('exhibition_calendar')), array('_fx' => array('effect' => 'slide-up', 'trigger' => 'view'))),
+                    ), '', '8'),
+                    $col(array(
+                        $el('aside', 'border p-4', lang('Visit Note'), array(
+                            $icon('bi-door-open', 'd-block fs-2 text-primary mb-2'),
+                            $heading('h2', lang('Coming to an event?'), 'pgl-display h4 mb-2'),
+                            $para(lang('Opening nights start at six and need no ticket. For a quiet look before or after, book a private viewing.'), 'small text-body-secondary mb-3'),
+                            $link(lang('Book a Private Viewing'), '{{page:viewing}}', 'btn btn-primary rounded-0 w-100 mb-2'),
+                            $link(lang('Plan Your Visit'), '{{page:visit}}', 'btn btn-link link-body-emphasis'),
+                        ), array('_fx' => array('effect' => 'fade', 'trigger' => 'view'))),
+                    ), '', '4'),
+                ), '4'),
+            )),
+        ), $searchable('gl-calendar', lang('calendar, events, opening night, artist talk, tour, dates, what is on'))),
+    )),
+);
+
+// One event of the calendar: its date, time, place and words, the way back
+// to the month and the event in a calendar file.
+$exhibition_pages[] = array(
+    'key'              => 'event',
+    'name'             => lang('event'),
+    'folder'           => 'public',
+    'title'            => lang('Event'),
+    'meta_description' => lang('An event at the gallery: an opening night, an artist talk or a tour, with its date, time and place.'),
+    'sitemap'          => false,
+    'tree'             => $page(array(
+        $el('section', 'py-5', lang('Event'), array(
+            $container(array(
+                $row(array(
+                    $col(array($widget('exhibition_event')), '', '8'),
+                ), '', 'center'),
+            )),
+        ), array('_fx' => array('effect' => 'fade', 'trigger' => 'view'))),
     )),
 );
 
@@ -191,6 +280,34 @@ $exhibition_widgets = array(
             'filters'        => array($gl_filter('status', 'is equal to', '', 'status')),
         )),
         'tree'   => $exhibition_grid(),
+    ),
+
+    // The calendar: every calendar of the site, by month (the visitor may
+    // switch to a week), each event linking to the event page.
+    'exhibition_calendar' => array(
+        'page'   => 'calendar',
+        'slug'   => lang('calendar'),
+        'config' => array(
+            'regionType'    => 'calendar_view',
+            'calendar_ids'  => array(),
+            'default_view'  => 'monthly',
+            'week_start'    => 'monday',
+            'event_page_id' => '{{tab:event}}',
+            'empty_message' => lang('No events this month yet. See what is on the walls now.'),
+        ),
+        'tree'   => 'starter',
+    ),
+
+    // One event, the page the calendar's events open.
+    'exhibition_event' => array(
+        'page'   => 'event',
+        'slug'   => lang('event'),
+        'config' => array(
+            'regionType'        => 'calendar_event_view',
+            'calendar_ids'      => array(),
+            'not_found_message' => lang('This event could not be found. It may have been moved or cancelled.'),
+        ),
+        'tree'   => 'starter',
     ),
 
     // The home page's exhibitions: those now on and coming soon, three at

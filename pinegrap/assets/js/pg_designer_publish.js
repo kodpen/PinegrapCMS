@@ -616,9 +616,11 @@ var PgDesignerPublish = (function () {
         var url = (d && d.apiUrl) ? d.apiUrl
             : ((window.OUTPUT_PATH || '/') + (typeof software_directory !== 'undefined' ? software_directory : 'pinegrap') + '/api.php');
         var body = { action: 'designer', sub_action: 'template_setup', template: setup.tpl, run: run ? 1 : 0, token: tok };
+        // The open tabs go with the preview too: a page of the same name
+        // whose template tab was closed is not asked about.
+        if (bridge && bridge.template) body.tabs = bridge.template.tabs();
         if (run && setup.choice === 'replace' && bridge && bridge.template) {
             body.replace = 1;
-            body.tabs = bridge.template.tabs();
             body.rows = bridge.template.rows();
         }
         return fetch(url, { method: 'POST', body: JSON.stringify(body), credentials: 'same-origin',
@@ -647,7 +649,8 @@ var PgDesignerPublish = (function () {
             var ic = document.createElement('span');
             // A switch turned on, a booking service made: the server names it.
             var icon = /^bi-[a-z0-9-]+$/.test(String(it.icon || '')) ? String(it.icon) : 'bi-toggle-on';
-            ic.className = 'bi ' + icon + ' fg-success flex-shrink-0';
+            // A page that could not be moved is a warning, the rest done.
+            ic.className = 'bi ' + icon + (it.tone === 'warning' ? ' fg-warning' : ' fg-success') + ' flex-shrink-0';
             ic.setAttribute('aria-hidden', 'true');
             var name = document.createElement('span');
             name.className = 'flex-grow-1 text-truncate';
@@ -656,8 +659,19 @@ var PgDesignerPublish = (function () {
             line.className = 'small fg-secondary text-nowrap';
             line.textContent = String(it.line || '');
             li.appendChild(ic);
-            li.appendChild(name);
-            if (line.textContent) li.appendChild(line);
+            if (it.tone === 'warning') {
+                // A reason is a sentence: it goes under the name and wraps.
+                var col = document.createElement('div');
+                col.className = 'flex-grow-1 min-w-0';
+                name.className = 'd-block text-truncate';
+                line.className = 'd-block small fg-secondary';
+                col.appendChild(name);
+                if (line.textContent) col.appendChild(line);
+                li.appendChild(col);
+            } else {
+                li.appendChild(name);
+                if (line.textContent) li.appendChild(line);
+            }
             list.appendChild(li);
         });
         box.appendChild(list);
@@ -785,6 +799,8 @@ var PgDesignerPublish = (function () {
             var rp = ans && ans.replace;
             if (rp && bridge && bridge.template && typeof bridge.template.apply === 'function') {
                 try { bridge.template.apply(rp); } catch (e) { if (window.console) console.error('[pg-publish]', e); }
+                // The result lists the pages under the names they are saved with.
+                current = bridge.rows() || current;
             }
             fn();
         });
@@ -923,13 +939,15 @@ var PgDesignerPublish = (function () {
                         // The versions go after the save is over: the
                         // editor takes the reply in first (baselines).
                         var vs = saved(p.versions, reply.pages);
-                        vrun = { todo: vs.todo, replace: {}, done: vs.done, ask: {}, reply: reply, hold: p.hold, rows: rows };
+                        vrun = { todo: vs.todo, replace: {}, done: vs.done, ask: {}, reply: reply, hold: p.hold, rows: current };
                         setTimeout(versionsNext, 0);
                         return !!(root && root.open);
                     }
                     busy(false);
                     if (!reply) return false;
-                    drawResult(outcome(rows, reply.pages, p.hold));
+                    // The rows as read after the set-up: "Make this the
+                    // site's design" may have renamed the tabs.
+                    drawResult(outcome(current, reply.pages, p.hold));
                     view(true);
                     return !!(root && root.open);
                 };

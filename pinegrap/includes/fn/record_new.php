@@ -118,7 +118,8 @@ function pg_rec_new_asked($fields, $spots)
 
 /**
  * The window's values as the writer takes them: each asked field's value
- * as a string, trimmed for a line of text, a formatted text's lines as
+ * as a string, trimmed for a line of text, a number as the item screen
+ * stores it, a formatted text's lines as
  * paragraphs (the window asks plain text), anything sent for a field not
  * asked left out. Pure.
  *
@@ -138,6 +139,12 @@ function pg_rec_new_values($asked, $values)
 
         if ($field['control'] === 'rich') {
             $out[$id] = pg_rec_new_paragraphs($value);
+        } elseif ($field['control'] === 'number') {
+            // Stored as the item's screen stores it ('12,5' as '12.5'), so
+            // it sorts and filters as the number; the writer's own check
+            // refuses what is no number.
+            $number = pg_coll_number_value($value);
+            $out[$id] = ($number === null) ? $value : $number;
         } else {
             $out[$id] = (($field['control'] === 'text') && (($field['type'] ?? '') !== 'text area')) ? trim($value) : $value;
         }
@@ -308,6 +315,7 @@ function pg_rec_new_read($user, $req, $io)
             'rss' => (string) $field['rss_field'],
             'multiline' => (($field['type'] ?? '') === 'text area') && ($field['control'] === 'text'),
             'options' => array_values((array) ($field['options'] ?? array())),
+            'labels' => pg_rec_new_labels($field),
             'value' => (string) ($field['start'] ?? ''),
         );
     }
@@ -326,6 +334,26 @@ function pg_rec_new_read($user, $req, $io)
         ),
         'fields' => $fields,
     );
+}
+
+/**
+ * A choice's option labels in the order of its values, the value where an
+ * option has no label, as Add Submitted Form shows them. Pure.
+ *
+ * @param array $field  options (values), labels (option labels, same order)
+ * @return array
+ */
+function pg_rec_new_labels($field)
+{
+    $labels = array_values((array) ($field['labels'] ?? array()));
+    $out = array();
+
+    foreach (array_values((array) ($field['options'] ?? array())) as $i => $value) {
+        $label = isset($labels[$i]) ? (string) $labels[$i] : '';
+        $out[] = ($label !== '') ? $label : (string) $value;
+    }
+
+    return $out;
 }
 
 /**
@@ -535,14 +563,16 @@ function pg_rec_new_fields($form)
         // (PGRecordEditSpots).
         $field['edit'] = pg_rec_edit_control($field, $kinds[(int) $field['id']]['kind'] ?? '');
         $field['options'] = array();
+        $field['labels'] = array();
         $field['start'] = pg_submitted_form_start_value($field, $folder_name);
 
         if ($field['control'] === 'choice') {
             foreach ((array) db_items(
-                "SELECT value, default_selected FROM form_field_options
+                "SELECT value, label, default_selected FROM form_field_options
                 WHERE form_field_id = '" . (int) $field['id'] . "' ORDER BY sort_order") as $option
             ) {
                 $field['options'][] = (string) $option['value'];
+                $field['labels'][] = (string) $option['label'];
 
                 if (!empty($option['default_selected']) && ($field['start'] === '')) {
                     $field['start'] = (string) $option['value'];

@@ -120,10 +120,13 @@ function test_design_look_drawing_twins_give_the_same_svg()
 	pg_assert_same(pg_design_look_drawing(null), isset($got['@null']) ? $got['@null'] : null, 'both twins draw no preview alike');
 }
 
-function test_design_look_drawing_is_shown_in_both_places()
+// The template chooser's look pills went with the theme picker, whose look
+// cards draw a small page (PGThemePicker.page()); the Themes tab keeps the
+// drawing.
+function test_design_look_drawing_is_shown_in_the_themes_tab()
 {
 	$picker = (string)file_get_contents(PG_FUNCTIONS_DIR . '/includes/designer_screen.php');
-	pg_assert_contains("pg_design_look_drawing(\$key === '' ? null : \$l['preview'])", $picker, 'the template chooser draws each look');
+	pg_assert_true(strpos($picker, 'pg_design_look_drawing(') === false, 'the template chooser wears the theme picker');
 	$part = (string)file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer_theme.js');
 	pg_assert_contains("_sdLookDrawingOf(_sdThemeValue('look'))", $part, 'the Themes tab head row draws the design\'s look');
 	pg_assert_true(strpos($part, 'bi-brush sd-theme-head-icon') === false, 'the brush icon gave way to the drawing');

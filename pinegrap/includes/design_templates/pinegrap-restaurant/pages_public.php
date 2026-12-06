@@ -98,12 +98,52 @@ $hours_list = function ($class = 'list-unstyled mb-0') use ($el, $span, $opening
 };
 
 // The cards of the shared data, in their order.
-$tasting_cards_row = array();
-foreach (array_keys($tastings) as $key) $tasting_cards_row[] = $tasting_card($key);
+// The tasting page shows the Seasons Menu as the block's printed card and
+// the other menus as cards.
+$tasting_more_row = array();
+foreach (array_keys($tastings) as $key) if ($key !== 'seasons') $tasting_more_row[] = $tasting_card($key);
 $testimonial_cols = array();
 foreach (array_keys($testimonials) as $n) $testimonial_cols[] = $testimonial_card($n);
 $team_cols = array();
 foreach (array_keys($team) as $key) $team_cols[] = $team_card($key);
+
+// Private dining on the home: the cellar's long table in a picture that
+// moves slower than the page, beside the three rooms as a list of how many
+// each seats, each opening the enquiry with the room chosen.
+$private_band = function () use ($el, $heading, $para, $link, $span, $icon, $container, $row, $col, $framed, $photo, $fx, $rise,
+    $searchable, $rooms, $query) {
+    $items = array();
+    foreach ($rooms as $r) {
+        $items[] = $el('li', 'd-flex align-items-baseline justify-content-between gap-3 py-3 border-bottom', $r['title'], array(
+            $link($r['title'], '{{page:private_enquiry}}?' . $query(array('room' => $r['title'])), 'prt-display h5 mb-0 link-body-emphasis text-decoration-none'),
+            $span(sprintf(lang('%d seated'), $r['seated']), 'prt-price small text-body-secondary', lang('Seated')),
+        ));
+    }
+    return $el('section', 'py-5 bg-body-tertiary overflow-hidden', lang('Private Dining'), array(
+        $container(array(
+            $row(array(
+                $col(array(
+                    $fx($el('div', '', lang('Picture'), array(
+                        $framed($photo('home-private', 1200, 900), lang('A long table laid for a private dinner in the wine cellar')),
+                    )), array('effect' => 'parallax', 'speed' => 10)),
+                ), '', '7'),
+                $col(array(
+                    $para(lang('Private Dining'), 'prt-eyebrow text-uppercase fw-semibold text-primary mb-2'),
+                    $heading('h2', lang('A room of your own'), 'prt-display display-6 mb-3'),
+                    $para(lang('Tell us the occasion and the chef writes a menu for it.'), 'text-body-secondary mb-3'),
+                    $rise($el('ul', 'list-unstyled border-top mb-4', lang('Private Rooms'), $items), 120),
+                    $el('div', 'd-flex flex-wrap align-items-center gap-3', lang('Buttons'), array(
+                        $link(lang('Plan a private dinner'), '{{page:private_dining}}', 'btn btn-primary px-4'),
+                        $el('span', 'd-inline-flex align-items-center gap-2 small text-body-secondary', lang('Note'), array(
+                            $icon('bi-clock-history', 'text-primary'),
+                            $span(lang('A proposal within two working days'), '', lang('Text')),
+                        )),
+                    )),
+                ), '', '5'),
+            ), '4', '', 'g-lg-5 align-items-center'),
+        )),
+    ), $searchable('rt-home-private', lang('private room, party, group, wedding, company dinner')));
+};
 
 // ── Home ────────────────────────────────────────────────────────────────
 
@@ -114,81 +154,49 @@ $public_pages[] = array(
     'title'            => lang('Home Page'),
     'meta_description' => lang('A seasonal restaurant with a wood oven, tasting menus, a wine list of small growers, a chef\'s table, private rooms and events.'),
     'tree'             => $page(array(
-        // The way in: the restaurant in a sentence, the two ways on and a
-        // photo of the dining room.
-        $el('section', 'prt-hero py-5 overflow-hidden', lang('Hero'), array(
-            $container(array(
-                $row(array(
-                    $col(array(
-                        $para($restaurant['region'], 'prt-eyebrow text-uppercase fw-semibold text-primary mb-3'),
-                        $heading('h1', lang('Cooked with the seasons'), 'prt-display display-3 mb-3'),
-                        $para($restaurant['tagline'] . '.', 'lead text-body-secondary mb-4'),
-                        $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
-                            $link(lang('Reserve a Table'), '{{page:reserve}}', 'btn btn-primary btn-lg px-4'),
-                            $link(lang('See the menu'), '{{page:menu}}', 'btn btn-outline-primary btn-lg px-4'),
-                        )),
-                    ), '', '5'),
-                    $col(array(
-                        $framed($photo('hero', 1400, 1050), lang('The candle-lit dining room with the wood oven glowing at the back'), '4x3', false),
-                    ), '', '7'),
-                ), '4', '', 'g-lg-5 align-items-center'),
-            )),
-        )),
-
-        $el('section', 'py-4 border-top border-bottom bg-body-tertiary', lang('Figures'), array(
-            $container(array($figure_row())),
-        )),
+        // The way in: the evening hero on a dark band, tonight's sitting on
+        // its slip beside the signature dish.
+        $rt_hero(),
 
         // The favourites, read from the Menu form: the dishes marked for
-        // the home page.
+        // the home page, rising as the list comes into view.
         $el('section', 'py-5', lang('From the Menu'), array(
             $container(array(
-                $section_header(lang('This week'), lang('Plates our guests come back for'), lang('The whole menu'), '{{page:menu}}'),
-                $widget('home_dishes'),
+                $fx($section_header(lang('This week'), lang('Plates our guests come back for'), lang('The whole menu'), '{{page:menu}}'), $fade_in),
+                $rise($el('div', '', lang('Dishes'), array($widget('home_dishes')))),
             )),
         ), $searchable('rt-home-menu', lang('food, dishes, menu, plates, à la carte'))),
 
-        $el('section', 'py-5 bg-body-tertiary', lang('Tasting Menus'), array(
-            $container(array(
-                $section_header(lang('Let the kitchen choose'), lang('Our tasting menus'), lang('About the tasting menus'), '{{page:tasting}}'),
-                $row($tasting_cards_row, '4'),
-            )),
-        ), $searchable('rt-home-tasting', lang('tasting menu, set menu, degustation, wine pairing'))),
+        // The Seasons Menu as the printed card, between two pictures.
+        $rt_tasting('seasons', 'rt-home-tasting', lang('tasting menu, set menu, degustation, wine pairing')),
 
-        $story_band('rt-home-chefs-table', lang('The Chef\'s Table'), lang('Six seats beside the fire'),
-            array(lang('One sitting a night at the kitchen counter: the chef cooks in front of you, talks you through every plate and pours a glass to go with it. Pick a free evening online.')),
-            $photo('home-counter', 1200, 900), lang('Guests at the kitchen counter watching the chef plate a dish'), true,
-            array($link(lang('Book the chef\'s table'), '{{page:book_online}}', 'btn btn-outline-primary px-4')),
-            lang('chef\'s table, kitchen counter, open kitchen')),
+        // The chef's table: the counter drawn in front of the kitchen.
+        $rt_counter('rt-home-chefs-table', lang('chef\'s table, kitchen counter, open kitchen'), '{{page:book_online}}'),
 
-        $story_band('rt-home-private', lang('Private Dining'), lang('A room of your own'),
-            array(lang('The wine cellar for twelve, the garden room for twenty-eight or the whole restaurant: tell us the occasion and we write a menu for it.')),
-            $photo('home-private', 1200, 900), lang('A long table laid for a private dinner in the wine cellar'), false,
-            array($link(lang('Plan a private dinner'), '{{page:private_dining}}', 'btn btn-outline-primary px-4')),
-            lang('private room, party, group, wedding, company dinner'), 'py-5 bg-body-tertiary'),
+        $private_band(),
 
         // The next events, read from the Events form.
         $el('section', 'py-5', lang('Events'), array(
             $container(array(
-                $section_header(lang('Coming up'), lang('Dinners, classes and long lunches'), lang('All events'), '{{page:events}}'),
-                $widget('home_events'),
+                $fx($section_header(lang('Coming up'), lang('Dinners, classes and long lunches'), lang('All events'), '{{page:events}}'), $fade_in),
+                $rise($el('div', '', lang('Events'), array($widget('home_events')))),
             )),
         )),
 
-        // What guests say: sample words for the restaurant to replace, and
-        // beside them its own Google reviews, which show once Google
-        // Reviews is set up under Site Settings.
+        // What guests say: sample words for the restaurant to replace,
+        // rising one after another, and under them its own Google reviews,
+        // which show once Google Reviews is set up under Site Settings.
         $el('section', 'py-5 bg-body-tertiary', lang('Guest Stories'), array(
             $container(array(
-                $section_header(lang('Our guests'), lang('What guests say')),
-                $row($testimonial_cols, '4'),
+                $fx($section_header(lang('Our guests'), lang('What guests say')), $fade_in),
+                $rise($row($testimonial_cols, '4'), 120),
                 $widget('google_reviews'),
             )),
         )),
 
         $el('section', 'py-5', lang('From the Kitchen Journal'), array(
             $container(array(
-                $section_header(lang('Kitchen Journal'), lang('Notes from the kitchen and the cellar'), lang('All posts'), '{{page:blog}}'),
+                $fx($section_header(lang('Kitchen Journal'), lang('Notes from the kitchen and the cellar'), lang('All posts'), '{{page:blog}}'), $fade_in),
                 $widget('home_posts'),
             )),
         )),
@@ -214,18 +222,22 @@ $public_pages[] = array(
     'meta_description' => lang('The Seasons Menu, the vegetarian Garden Menu and the Long Lunch, each with a wine pairing chosen by our sommelier.'),
     'tree'             => $page(array(
         $page_header(lang('Tasting Menus'), lang('Let the kitchen cook for you: the week\'s market in a row of small plates, with a glass chosen for each.')),
-        $el('section', 'py-5', lang('Menus'), array(
+        // The Seasons Menu as the printed card with its wines, then the
+        // other menus as cards that rise one after the other.
+        $rt_tasting('seasons', 'rt-tasting', lang('tasting menu, set menu, price, wine pairing'), 'py-5 overflow-hidden'),
+        $el('section', 'py-5 bg-body-tertiary', lang('More Menus'), array(
             $container(array(
-                $row($tasting_cards_row, '4'),
+                $fx($section_header(lang('Two more ways'), lang('A garden menu and a long lunch')), $fade_in),
+                $rise($row($tasting_more_row, '4', 'center'), 120),
             )),
-        ), $searchable('rt-tasting', lang('tasting menu, set menu, price, wine pairing, vegetarian'))),
-        $el('section', 'py-5 bg-body-tertiary', lang('Good to Know'), array(
+        ), $searchable('rt-tasting-more', lang('vegetarian, garden menu, lunch, weekend, price'))),
+        $el('section', 'py-5', lang('Good to Know'), array(
             $container(array(
-                $section_header(lang('Before you book'), lang('Good to know')),
-                $row($tasting_point_tiles, '4'),
+                $fx($section_header(lang('Before you book'), lang('Good to know')), $fade_in),
+                $rise($row($tasting_point_tiles, '4')),
             )),
         ), $searchable('rt-tasting-notes', lang('allergy, allergies, diet, vegan, gluten, how long'))),
-        $el('section', 'py-5', lang('How It Works'), array(
+        $el('section', 'py-5 bg-body-tertiary', lang('How It Works'), array(
             $container(array(
                 $row(array(
                     $col(array(
@@ -247,14 +259,14 @@ $public_pages[] = array(
 );
 
 // ── Wine list ───────────────────────────────────────────────────────────
-// A link to each kind at the top, the kinds in their order, then the
-// sommelier.
+// A link to each kind at the top, the kinds in their order (each fading
+// in as it comes into view), then the sommelier.
 $wine_jumps = array();
 foreach ($wine_groups as $g => $title) {
     $wine_jumps[] = $el('li', 'nav-item', lang('Nav Item'), array($link($title, '#rt-wine-' . $g, 'nav-link')));
 }
 $wine_sections = array();
-foreach (array_keys($wine_groups) as $g) $wine_sections[] = $wine_group($g);
+foreach (array_keys($wine_groups) as $g) $wine_sections[] = $fx($wine_group($g), $fade_in);
 
 $public_pages[] = array(
     'key'              => 'wine',
@@ -389,6 +401,60 @@ $ways_here = array(
 $way_tiles = array();
 foreach ($ways_here as $w) $way_tiles[] = $feature_tile($w['icon'], $w['title'], $w['text']);
 
+// The restaurant on the map: the "Map of places" block of the palette
+// (Locations: Map of Places) drawn with its own structure, classes and data
+// attributes. assets/js/pg_map.js fills it on the site from the page's form
+// list (the Restaurant Places collection, restaurant_places below): a card
+// per place with its address, hours, phone and directions, and a map once
+// Site Settings › Features › Maps is on; until then the still picture
+// leaves and the cards take the row. The sample card is the canvas's only;
+// the page drops it.
+$map_picture = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 260" fill="none" aria-hidden="true">'
+    . '<rect width="400" height="260" rx="16" fill="currentColor" fill-opacity=".05"/>'
+    . '<path d="M0 190C80 170 120 215 200 200S330 150 400 170V260H0Z" fill="currentColor" fill-opacity=".1"/>'
+    . '<rect x="250" y="30" width="90" height="60" rx="10" fill="currentColor" fill-opacity=".08"/>'
+    . '<path d="M0 70H400M0 140H400M90 0V260M210 0V260M320 0V260M30 0L180 260" stroke="currentColor" stroke-opacity=".18" stroke-width="6"/>'
+    . '<g fill="currentColor"><path d="M210 112c-11 0-20 9-20 20 0 15 20 36 20 36s20-21 20-36c0-11-9-20-20-20Z"/></g>'
+    . '<g fill="var(--bs-body-bg, #fff)"><circle cx="210" cy="132" r="7"/></g></svg>';
+// The opening hours on one line: the map's sample card and the sample
+// place of the Add a Place form (account.php).
+$hours_line = array();
+foreach ($opening_hours as $h) $hours_line[] = $h['days'] . ' ' . $h['hours'];
+$hours_line = implode('; ', $hours_line);
+$map_block = function () use ($el, $heading, $para, $link, $span, $row, $col, $attr, $map_picture, $restaurant, $hours_line) {
+    $sample = $el('li', 'pg-map-card', lang('Place'), array(
+        $heading('h3', lang('The Restaurant'), 'h6 mb-1'),
+        $para($restaurant['address'], 'mb-1'),
+        $para($hours_line, 'mb-1 text-body-secondary small'),
+        $link($restaurant['phone'], '#', 'd-inline-block mb-2', array(), array('_label' => lang('Phone'))),
+        $el('div', 'd-flex flex-wrap gap-2', lang('Links'), array(
+            $link(lang('Directions'), '#', 'btn btn-sm btn-outline-primary', array(), array('_label' => lang('Directions'))),
+        )),
+    ), array('_attrs' => array($attr('data-pg-map-sample', ''))));
+    return $el('div', '', lang('Map of Places'), array(
+        $el('div', 'mb-4', lang('Search'), array(
+            $el('label', 'form-label', lang('Search Label'), array($span(lang('Search by town, postcode or name'), '', lang('Text'))),
+                array('_attrs' => array($attr('for', 'rt-map-q')))),
+            $el('input', 'form-control', lang('Search Box'), array(), array('_attrs' => array(
+                $attr('type', 'search'), $attr('id', 'rt-map-q'), $attr('data-pg-map-search', ''), $attr('autocomplete', 'off'),
+            ))),
+        )),
+        $row(array(
+            $col(array(
+                $el('div', 'pg-map-picture text-primary', lang('Map Picture'), array(
+                    array('type' => 'content', 'props' => array('contentType' => 'svg', 'html' => $map_picture, 'cssClass' => ''), 'children' => array()),
+                ), array('_attrs' => array($attr('data-pg-map-picture', '')))),
+            ), '', '7'),
+            $col(array(
+                $el('p', 'small text-body-secondary mb-2', lang('Status'), array(), array('_attrs' => array(
+                    $attr('data-pg-map-status', ''), $attr('role', 'status'), $attr('aria-live', 'polite'),
+                ))),
+                $el('ul', 'pg-map-list', lang('Places'), array($sample), array('_attrs' => array($attr('data-pg-map-list', '')))),
+            ), '', '5'),
+        ), '4'),
+    ), array('_attrs' => array($attr('data-pg-map', '')), '_fx' => array('effect' => 'fade', 'trigger' => 'view')));
+};
+
 $public_pages[] = array(
     'key'              => 'location',
     'name'             => lang('find-us'),
@@ -421,6 +487,15 @@ $public_pages[] = array(
                 ), '4', '', 'g-lg-5 align-items-center'),
             )),
         ), $searchable('rt-address', lang('address, map, directions, opening hours, where'))),
+        // The restaurant on the map, with the way there: the staff keep its
+        // places on the Add a Place page.
+        $el('section', 'py-5 border-top', lang('On the Map'), array(
+            $container(array(
+                $section_header(lang('Find us'), lang('On the map')),
+                $map_block(),
+                $widget('restaurant_places'),
+            )),
+        ), $searchable('rt-map', lang('map, directions, location, parking, how to find us'))),
         $el('section', 'py-5 bg-body-tertiary', lang('How to Get Here'), array(
             $container(array(
                 $section_header(lang('On the way'), lang('How to get here')),
@@ -432,8 +507,40 @@ $public_pages[] = array(
 
 // The home page's lists: its dishes (home_dishes) and events (home_events)
 // come with the menu, its posts (home_posts) and the Google reviews
-// (google_reviews) with the standard pages; this part places no widget of
-// its own.
-$public_widgets = array();
+// (google_reviews) with the standard pages. This part's one widget is the
+// getting-here page's list of places.
+$public_widgets = array(
+
+    // The restaurant's places under the map, with the way to each: the form
+    // list the map block reads its places from (places.php takes the page's
+    // first form list), public, every place on one page.
+    'restaurant_places' => array(
+        'page'   => 'location',
+        'slug'   => lang('form-list'),
+        'config' => array(
+            'regionType'          => 'form_list_view',
+            'custom_form_page_id' => '{{tab:place_entry}}',
+            'items_per_page'      => 50,
+            'order_by_field'      => 'name',
+            'order_by_direction'  => 'ASC',
+            'empty_message'       => lang('No places yet.'),
+        ),
+        'tree'   => $widget_root(array(
+            $row(array($loop(array(
+                $col(array(
+                    $el('div', 'd-flex align-items-start gap-3 h-100 p-4 rounded-3 bg-body-tertiary', lang('Place Card'), array(
+                        $icon('bi-signpost-split', 'fs-4 text-primary'),
+                        $el('div', 'min-w-0', lang('Details'), array(
+                            $heading('h3', lang('The Restaurant'), 'prt-display h5 mb-1', $bind('name')),
+                            $el('p', 'pg-hide-if-empty small text-body-secondary mb-0', lang('Getting Here'), array(
+                                $span(lang('From the market square take Market Lane past the fountain; we are on the left with the green door.'), 'pg-field-value', lang('Value'), $bind('getting_here')),
+                            )),
+                        )),
+                    )),
+                ), '6'),
+            ))), '4', '', 'mt-4'),
+        )),
+    ),
+);
 
 return array('pages' => $public_pages, 'widgets' => $public_widgets);

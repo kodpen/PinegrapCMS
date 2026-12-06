@@ -37,6 +37,29 @@ function pg_featured_sort_order_value($value)
     return (int) $value;
 }
 
+// The names of an item's Featured Order and New on Date boxes on Edit
+// Featured & New Items: a product's carry its group, as it can sit in two.
+function pg_featured_new_field_names($item)
+{
+    if (($item['type'] ?? '') === 'product group') {
+        $suffix = 'product_group_' . $item['id'];
+    } else {
+        $suffix = 'product_group_' . $item['parent_product_group_id'] . '_product_' . $item['id'];
+    }
+
+    return array('featured_sort_order_' . $suffix, 'new_date_' . $suffix);
+}
+
+// Whether the screen posted the boxes of this item. The save walks the list
+// as it is now: an item that came into it after the screen was opened has
+// no boxes in the post and keeps its featured mark and new date.
+function pg_featured_new_item_posted($post, $item)
+{
+    list($order_field, $date_field) = pg_featured_new_field_names($item);
+
+    return is_array($post) && array_key_exists($order_field, $post) && array_key_exists($date_field, $post);
+}
+
 // The Summary of Edit Featured & New Items, from the rows the screen lists
 // (get_items_that_can_be_featured_and_new()): the product groups and the
 // distinct products under them, the rows featured and the rows with a New on
@@ -75,6 +98,94 @@ function pg_featured_new_summary_counts($items)
     $counts['products'] = count($products);
 
     return $counts;
+}
+
+// The featured and new items of a catalog page (get_featured_and_new_items()
+// in get_catalog.php): walks the product groups and product instances read
+// for it from $parent_product_group_id down through the browse groups, and
+// returns array('featured' => [...], 'new' => [...]). A product group whose
+// 'enabled' is not 1 is no item of the shop, so it is neither listed nor
+// walked; an item is new from its new date ($today, Y-m-d) on.
+function pg_catalog_featured_new_walk($items, $parent_product_group_id, $today)
+{
+    $result = array('featured' => array(), 'new' => array());
+
+    foreach ((array) $items as $item) {
+        if ((string) ($item['parent_product_group_id'] ?? '') !== (string) $parent_product_group_id) {
+            continue;
+        }
+
+        $is_group = (($item['type'] ?? '') === 'product group');
+
+        if ($is_group && (int) ($item['enabled'] ?? 1) !== 1) {
+            continue;
+        }
+
+        if ((int) ($item['featured'] ?? 0) === 1) {
+            $result['featured'][] = $item;
+        }
+
+        $new_date = (string) ($item['new_date'] ?? '');
+        if (($new_date > '0000-00-00') && ($new_date <= $today)) {
+            $result['new'][] = $item;
+        }
+
+        if ($is_group && (($item['display_type'] ?? '') === 'browse')) {
+            $child = pg_catalog_featured_new_walk($items, $item['id'], $today);
+            $result['featured'] = array_merge($result['featured'], $child['featured']);
+            $result['new'] = array_merge($result['new'], $child['new']);
+        }
+    }
+
+    return $result;
+}
+
+// The featured ('featured') or new ('new') items a catalog page shows, from
+// pg_catalog_featured_new_walk(): featured by Featured Order, new by New on
+// Date newest first, a tie by name; a product in two groups is kept once
+// (its first place) before the list is cut to $limit, so the place of a
+// duplicate goes to the next item. Indexed from 0: the first is the top item.
+function pg_catalog_featured_new_pick($items, $kind, $limit)
+{
+    $rows = array();
+    foreach (array_values((array) $items) as $index => $item) {
+        $rows[] = array(
+            'order' => (int) ($item['featured_sort_order'] ?? 0),
+            'date' => (string) ($item['new_date'] ?? ''),
+            'name' => mb_strtolower((string) ($item['name'] ?? '')),
+            'index' => $index,
+            'item' => $item,
+        );
+    }
+
+    usort($rows, function ($a, $b) use ($kind) {
+        $by = ($kind === 'new') ? strcmp($b['date'], $a['date']) : ($a['order'] <=> $b['order']);
+        if ($by === 0) {
+            $by = strcmp($a['name'], $b['name']);
+        }
+
+        return ($by !== 0) ? $by : ($a['index'] <=> $b['index']);
+    });
+
+    $picked = array();
+    $product_ids = array();
+    foreach ($rows as $row) {
+        if (count($picked) >= (int) $limit) {
+            break;
+        }
+
+        if (($row['item']['type'] ?? '') === 'product') {
+            $id = (string) ($row['item']['id'] ?? '');
+            if (isset($product_ids[$id])) {
+                continue;
+            }
+            $product_ids[$id] = true;
+        }
+
+        $picked[] = $row['item'];
+    }
+
+    return $picked;
 }
 
 // The quantity a product enters the cart with when the visitor gives none
@@ -645,7 +756,7 @@ function apply_offer_gift_to_cart($offer_id, $offer_action_id, $ship_to_id = 0)
     if (!$action || !$action['add_product_product_id'] || !$action['add_product_quantity'] || ($action['product_name'] === NULL)) {
         return true;
     }
-    $discounted_price = pg_offer_gift_price($action['product_price'], $action['add_product_discount_amount'], $action['add_product_discount_percentage']);
+    $discounted_price = pg_offer_gift_price($action['product_price'], $action['add_product_discount_amount'], $action['add_product_discount_percentage'], pg_market_cart_step());
     $discounted_by_offer = (($action['add_product_discount_amount'] != 0) || ($action['add_product_discount_percentage'] != 0)) ? 1 : 0;
 
     $sql_ship_to = $ship_to_id ? " AND (ship_to_id = '" . e($ship_to_id) . "')" : "";
@@ -4318,11 +4429,17 @@ function pg_percent_off($amount, $percent)
  * of zero or more without withholding). A line with a negative amount is
  * taxed alone, so a group's shares never run backwards.
  *
+ * In a currency without decimals ($step 100, pg_currency_minor_step()) each
+ * group's tax is rounded to whole units and shared out in whole units, so
+ * every line's tax and the order's are whole.
+ *
  * @param array $lines  key => ['amount' => int minor units, 'rate' => float percent]; no rate, or 0, is no tax
+ * @param int   $step   the order currency's smallest unit in hundredths
  * @return array  key => int tax, in the order given
  */
-function pg_tax_by_rate($lines)
+function pg_tax_by_rate($lines, $step = 1)
 {
+    $step = max(1, (int) $step);
     $taxes = array();
     $groups = array();
 
@@ -4337,6 +4454,9 @@ function pg_tax_by_rate($lines)
 
         if ($amount < 0) {
             $taxes[$key] = pg_tax_apply_rate($amount, $rate);
+            if ($step > 1) {
+                $taxes[$key] = pg_round_to_step($taxes[$key], $step);
+            }
             continue;
         }
 
@@ -4354,8 +4474,16 @@ function pg_tax_by_rate($lines)
     foreach ($groups as $group) {
         $tax = pg_tax_apply_rate($group['amount'], $group['rate']);
 
-        foreach (pg_tax_spread($tax, $group['members']) as $key => $share) {
-            $taxes[$key] = $share;
+        if ($step === 1) {
+            foreach (pg_tax_spread($tax, $group['members']) as $key => $share) {
+                $taxes[$key] = $share;
+            }
+            continue;
+        }
+
+        // Whole units of the currency, shared out in whole units.
+        foreach (pg_tax_spread(intdiv((int) pg_round_to_step($tax, $step), $step), $group['members']) as $key => $share) {
+            $taxes[$key] = $share * $step;
         }
     }
 
@@ -4450,9 +4578,10 @@ function pg_tax_spread($total, $weights)
  * @param array $lines     key => ['amount' => int minor units, 'rate' => float|string|null, 'tax' => int],
  *                         the lines charged today in the order of their ids
  * @param int   $discount  the order discount charged today, minor units
+ * @param int   $step      the order currency's smallest unit in hundredths (pg_tax_by_rate())
  * @return int
  */
-function pg_order_charged_tax($lines, $discount)
+function pg_order_charged_tax($lines, $discount, $step = 1)
 {
     $amounts = array();
     $subtotal = 0;
@@ -4477,7 +4606,9 @@ function pg_order_charged_tax($lines, $discount)
     }
 
     if (!$rated) {
-        return max(0, $tax - (int) round($tax * ($discount / $subtotal)));
+        $less = (int) round($tax * ($discount / $subtotal));
+
+        return max(0, $tax - (((int) $step > 1) ? pg_round_to_step($less, $step) : $less));
     }
 
     $shares = pg_tax_spread($discount, $amounts);
@@ -4487,7 +4618,7 @@ function pg_order_charged_tax($lines, $discount)
         $taxed[$key] = array('amount' => $amounts[$key] - $shares[$key], 'rate' => (float) $line['rate']);
     }
 
-    return max(0, array_sum(pg_tax_by_rate($taxed)));
+    return max(0, array_sum(pg_tax_by_rate($taxed, $step)));
 }
 
 /**
@@ -4590,11 +4721,13 @@ function pg_order_items_charged_tax($item_ids, $discount)
 
     $with_rate = pg_schema_has('order_items', 'tax_rate');
     $lines = array();
+    $order_id = 0;
 
-    foreach ((array) db_items("SELECT id, price, quantity, tax_total" . ($with_rate ? ", tax_rate" : "") . "
+    foreach ((array) db_items("SELECT id, order_id, price, quantity, tax_total" . ($with_rate ? ", tax_rate" : "") . "
         FROM order_items
         WHERE id IN (" . implode(', ', $ids) . ")
         ORDER BY id") as $item) {
+        $order_id = (int) $item['order_id'];
         $lines[(int) $item['id']] = array(
             'amount' => (int) $item['price'] * max(1, (int) $item['quantity']),
             'rate' => $with_rate ? $item['tax_rate'] : null,
@@ -4602,7 +4735,20 @@ function pg_order_items_charged_tax($item_ids, $discount)
         );
     }
 
-    return pg_order_charged_tax($lines, $discount);
+    return pg_order_charged_tax($lines, $discount, pg_order_money_step($order_id));
+}
+
+/**
+ * The smallest unit of an order's currency in stored hundredths
+ * (pg_market_cart_step()): 100 for an order of a market in a currency
+ * without decimals, 1 for any other order.
+ *
+ * @param int $order_id
+ * @return int
+ */
+function pg_order_money_step($order_id)
+{
+    return (((int) $order_id > 0) && function_exists('pg_market_cart_step')) ? pg_market_cart_step((int) $order_id) : 1;
 }
 
 /**
@@ -4654,9 +4800,10 @@ function pg_order_page_figures($order, $session)
  * so a rate's minor unit left over by the spread lands on the same line there.
  *
  * @param array $lines  id => ['amount' => int minor units, 'rate' => float percent, 'alone' => bool]
+ * @param int   $step   the order currency's smallest unit in hundredths (pg_tax_by_rate())
  * @return array  id => int, in the order of the ids
  */
-function pg_order_line_taxes($lines)
+function pg_order_line_taxes($lines, $step = 1)
 {
     $lines = (array) $lines;
     ksort($lines);
@@ -4665,13 +4812,13 @@ function pg_order_line_taxes($lines)
 
     foreach ($lines as $id => $line) {
         if (!empty($line['alone'])) {
-            $taxes[$id] = pg_tax_by_rate(array($id => $line))[$id];
+            $taxes[$id] = pg_tax_by_rate(array($id => $line), $step)[$id];
         } else {
             $together[$id] = $line;
         }
     }
 
-    foreach (pg_tax_by_rate($together) as $id => $tax) {
+    foreach (pg_tax_by_rate($together, $step) as $id => $tax) {
         $taxes[$id] = $tax;
     }
 
@@ -4840,11 +4987,18 @@ function pg_order_charge_shares($gross, $groups)
  *                         the lines charged today in the order of their ids
  * @param int   $discount  the order discount charged today, minor units
  * @param array $charges   name => int minor units, tax inside, in the order they are settled
+ * @param int   $step      the order currency's smallest unit in hundredths: above 1 (a
+ *                         currency without decimals) the charges stay as they are, as a
+ *                         minor unit lower would leave a fraction of a unit
  * @return array  name => int, as they are charged
  */
-function pg_order_charges_reachable($lines, $discount, $charges)
+function pg_order_charges_reachable($lines, $discount, $charges, $step = 1)
 {
     $charged = array_map('intval', (array) $charges);
+
+    if ((int) $step > 1) {
+        return $charged;
+    }
     $amounts = array();
     $subtotal = 0;
 
@@ -4950,18 +5104,20 @@ function pg_order_items_charges_reachable($item_ids, $discount, $charges)
     }
 
     $lines = array();
+    $order_id = 0;
 
-    foreach ((array) db_items("SELECT id, price, quantity, tax_rate
+    foreach ((array) db_items("SELECT id, order_id, price, quantity, tax_rate
         FROM order_items
         WHERE id IN (" . implode(', ', $ids) . ")
         ORDER BY id") as $item) {
+        $order_id = (int) $item['order_id'];
         $lines[(int) $item['id']] = array(
             'amount' => (int) $item['price'] * max(1, (int) $item['quantity']),
             'rate' => $item['tax_rate'],
         );
     }
 
-    return pg_order_charges_reachable($lines, $discount, $charges);
+    return pg_order_charges_reachable($lines, $discount, $charges, pg_order_money_step($order_id));
 }
 
 /**
@@ -5164,7 +5320,7 @@ function update_order_item_taxes($ship_to_addresses = array())
         // tax is left at zero. It held the unit amount and is no longer
         // written, so anything still reading it shows nothing rather than
         // quietly multiplying a line amount by the quantity again.
-        $taxes = pg_order_line_taxes($lines);
+        $taxes = pg_order_line_taxes($lines, pg_order_money_step((int) ($_SESSION['ecommerce']['order_id'] ?? 0)));
 
         foreach ($lines as $id => $line) {
             $query = "UPDATE order_items
@@ -5381,8 +5537,10 @@ function pg_offer_gift_line_unit_price($line_unit_price, $quantity, $paid_unit_p
 // price less the action's amount, or less its percentage (pg_percent_off()),
 // in minor units. Never below zero: an amount larger than the price, or a
 // price lowered after the offer was set up, would otherwise leave a line that
-// takes money off the order.
-function pg_offer_gift_price($product_price, $discount_amount, $discount_percentage)
+// takes money off the order. $step: the cart currency's smallest unit in
+// hundredths (pg_market_cart_step()), whole units of a currency without
+// decimals.
+function pg_offer_gift_price($product_price, $discount_amount, $discount_percentage, $step = 1)
 {
     if ($discount_amount != 0) {
         $price = $product_price - $discount_amount;
@@ -5392,7 +5550,7 @@ function pg_offer_gift_price($product_price, $discount_amount, $discount_percent
     if ($price < 0) {
         $price = 0;
     }
-    return (int) round($price);
+    return ((int) $step > 1) ? pg_round_to_step((int) round($price), $step) : (int) round($price);
 }
 
 // An action with nothing to discount is skipped before the cart is walked. A
@@ -5875,13 +6033,17 @@ function pg_offer_order_discount_percentage($tiers, $subtotal, $action_percentag
 // What one 'discount order' action takes off this subtotal, in minor units:
 // its amount when it has one, otherwise its percentage (the ladder's rung when
 // there is a ladder) of the subtotal (pg_percent_of()). Never more than the
-// subtotal, so an order total is never shown below zero.
-function pg_offer_order_discount_value($amount, $percentage, $tiers, $subtotal)
+// subtotal, so an order total is never shown below zero. A percentage is
+// rounded to the cart currency's smallest unit ($step, pg_market_cart_step()).
+function pg_offer_order_discount_value($amount, $percentage, $tiers, $subtotal, $step = 1)
 {
     if ($amount != 0) {
         $discount = $amount;
     } else {
         $discount = pg_percent_of($subtotal, pg_offer_order_discount_percentage($tiers, $subtotal, $percentage));
+        if ((int) $step > 1) {
+            $discount = pg_round_to_step($discount, $step);
+        }
     }
     if ($discount > $subtotal) {
         $discount = $subtotal;
@@ -5893,11 +6055,11 @@ function pg_offer_order_discount_value($amount, $percentage, $tiers, $subtotal)
 // discount); array(0, 0) when none takes anything off. Each candidate is
 // array('offer_id', 'amount', 'percentage', 'tiers'), in the order the offers
 // were weighed; the first one wins a tie.
-function pg_offer_best_order_discount($candidates, $subtotal)
+function pg_offer_best_order_discount($candidates, $subtotal, $step = 1)
 {
     $best = array(0, 0);
     foreach ($candidates as $candidate) {
-        $discount = pg_offer_order_discount_value($candidate['amount'], $candidate['percentage'], $candidate['tiers'], $subtotal);
+        $discount = pg_offer_order_discount_value($candidate['amount'], $candidate['percentage'], $candidate['tiers'], $subtotal, $step);
         if ($discount > $best[1]) {
             $best = array($candidate['offer_id'], $discount);
         }
@@ -6833,7 +6995,7 @@ function apply_offers_to_cart()
                                         $discounted_price = $order_item['product_price'] - $offer_action['discount_product_amount'];
                                         // else discount is by percentage, so get discounted price
                                     } else {
-                                        $discounted_price = pg_percent_off($order_item['product_price'], $offer_action['discount_product_percentage']);
+                                        $discounted_price = pg_market_cart_round(pg_percent_off($order_item['product_price'], $offer_action['discount_product_percentage']));
                                     }
                                     // if the discounted price is less than 0, then set discounted price to 0
                                     if ($discounted_price < 0) {
@@ -6982,7 +7144,7 @@ function apply_offers_to_cart()
         // or the product is allowed to be added multiple times,
         // then the order item is valid, so update quantity and discount for product
         if (!pg_offer_gift_line_product_gone($order_item) && (($order_item['offer_require_code'] == 0) || (mb_strtolower((string) $order_item['offer_code']) == mb_strtolower((string) $offer_code))) && (validate_offer($order_item['offer_id'], $order_item['ship_to_id']) == true) && (($order_item['offer_only_apply_best_offer'] == 0) || ($order_item['offer_id'] == get_best_offer_id($order_item['offer_code']))) && ($order_item['offer_action_type'] == 'add product') && ($order_item['offer_action_add_product_product_id'] == $order_item['product_id']) && ((in_array($order_item['offer_id'] . '_' . $order_item['offer_action_id'], $offers_and_offer_actions) == false) || (ECOMMERCE_SHIPPING == false) || (ECOMMERCE_RECIPIENT_MODE == 'single recipient') || ($order_item['offer_scope'] == 'order') || ($order_item['product_shippable'] == 0) || ($order_item['offer_multiple_recipients'] == 1))) {
-            $discounted_price = pg_offer_gift_price($order_item['product_price'], $order_item['offer_action_add_product_discount_amount'], $order_item['offer_action_add_product_discount_percentage']);
+            $discounted_price = pg_offer_gift_price($order_item['product_price'], $order_item['offer_action_add_product_discount_amount'], $order_item['offer_action_add_product_discount_percentage'], pg_market_cart_step());
             // A free gift left alone in its recipient (the last paid line
             // there was taken out) would stop the checkout, so it goes too;
             // the offer still applies, and the loop below puts it among the
@@ -7224,7 +7386,7 @@ function apply_offers_to_cart()
                                     // if this offer and action is valid for the shipping method then continue to prepare to discount shipping
                                     if (mysqli_num_rows($result) != 0) {
                                         $original_shipping_cost = $ship_to['shipping_cost'];
-                                        $discounted_shipping_cost = pg_percent_off($original_shipping_cost, $offer_action['discount_shipping_percentage']);
+                                        $discounted_shipping_cost = pg_market_cart_round(pg_percent_off($original_shipping_cost, $offer_action['discount_shipping_percentage']));
                                         // if this offer is going to discount the ship to more than any previous offer so far, use this offer
                                         if ((isset($discounted_ship_tos[$ship_to['id']]) == false) || ($discounted_shipping_cost < $discounted_ship_tos[$ship_to['id']]['shipping_cost'])) {
                                             // if this is the first offer that has discounted this ship to, then prepare array
@@ -7269,7 +7431,7 @@ function apply_offers_to_cart()
                 $qualified_candidates[] = $candidate;
             }
         }
-        list($best_order_discount_offer_id, $best_order_discount) = pg_offer_best_order_discount($qualified_candidates, $final_subtotal);
+        list($best_order_discount_offer_id, $best_order_discount) = pg_offer_best_order_discount($qualified_candidates, $final_subtotal, pg_market_cart_step());
     }
     // The order keeps the winning offer, or none. A stored offer is cleared
     // also when the session holds no amount for it: a cart retrieved in a new
@@ -7603,7 +7765,7 @@ function get_best_offer_id($offer_code, $scope = '')
                                         $discounted_price = $order_item['product_price'] - $offer_action['discount_product_amount'];
                                         // else discount is by percentage, so get discounted price
                                     } else {
-                                        $discounted_price = pg_percent_off($order_item['product_price'], $offer_action['discount_product_percentage']);
+                                        $discounted_price = pg_market_cart_round(pg_percent_off($order_item['product_price'], $offer_action['discount_product_percentage']));
                                     }
                                     // if the discounted price is less than 0, then set discounted price to 0
                                     if ($discounted_price < 0) {
@@ -7662,7 +7824,7 @@ function get_best_offer_id($offer_code, $scope = '')
                         if (validate_offer($offer['id'], 0, $subtotal) == true) {
                             // The same value the cart is charged: below a
                             // ladder's first rung this offer takes nothing off.
-                            $order_discount = pg_offer_order_discount_value($offer_action['discount_order_amount'], $offer_action['discount_order_percentage'], pg_offer_tiers($offer['id']), $subtotal);
+                            $order_discount = pg_offer_order_discount_value($offer_action['discount_order_amount'], $offer_action['discount_order_percentage'], pg_offer_tiers($offer['id']), $subtotal, pg_market_cart_step());
                             // if this is the best order discount, then remember that
                             if ($order_discount > $best_order_discount) {
                                 $best_order_discount = $order_discount;
@@ -7680,7 +7842,7 @@ function get_best_offer_id($offer_code, $scope = '')
                             if (validate_offer($offer['id'], 0, $subtotal) == true) {
                                 // If the product is discounted then get discount.
                                 if ($offer_action['add_product_discount_amount'] or $offer_action['add_product_discount_percentage']) {
-                                    $discounted_price = pg_offer_gift_price($offer_action['add_product_price'], $offer_action['add_product_discount_amount'], $offer_action['add_product_discount_percentage']);
+                                    $discounted_price = pg_offer_gift_price($offer_action['add_product_price'], $offer_action['add_product_discount_amount'], $offer_action['add_product_discount_percentage'], pg_market_cart_step());
                                     // add discount for this added product to add product discount (multiply discount by quantity)
                                     $add_product_discount = $add_product_discount + (($offer_action['add_product_price'] - $discounted_price) * $offer_action['add_product_quantity']);
                                 }
@@ -7694,7 +7856,7 @@ function get_best_offer_id($offer_code, $scope = '')
                                 if (validate_offer($offer['id'], $ship_to['id'], $subtotal) == true) {
                                     // If the product is discounted then get discount.
                                     if ($offer_action['add_product_discount_amount'] or $offer_action['add_product_discount_percentage']) {
-                                        $discounted_price = pg_offer_gift_price($offer_action['add_product_price'], $offer_action['add_product_discount_amount'], $offer_action['add_product_discount_percentage']);
+                                        $discounted_price = pg_offer_gift_price($offer_action['add_product_price'], $offer_action['add_product_discount_amount'], $offer_action['add_product_discount_percentage'], pg_market_cart_step());
                                         // add discount for this added product to discount amount (multiply discount by quantity)
                                         $add_product_discount = $add_product_discount + (($offer_action['add_product_price'] - $discounted_price) * $offer_action['add_product_quantity']);
                                     }
@@ -7751,7 +7913,7 @@ function get_best_offer_id($offer_code, $scope = '')
                                         } else {
                                             $original_shipping_cost = $ship_to['shipping_cost'];
                                         }
-                                        $discounted_shipping_cost = pg_percent_off($original_shipping_cost, $offer_action['discount_shipping_percentage']);
+                                        $discounted_shipping_cost = pg_market_cart_round(pg_percent_off($original_shipping_cost, $offer_action['discount_shipping_percentage']));
                                         // if this offer is going to discount the ship to more than any previous offer so far, use this offer
                                         if ((isset($discounted_ship_tos[$ship_to['id']]) == false) || ($discounted_shipping_cost < $discounted_ship_tos[$ship_to['id']]['shipping_cost'])) {
                                             // if this is the first offer that has discounted this ship to, then prepare array
@@ -8139,7 +8301,7 @@ function add_pending_offers($liveform, $redirect = true)
                                 $result = db_q($query, array((string) ($_SESSION['ecommerce']['order_id'] ?? ''), (string) $offer_action['offer_id'], (string) $offer_action['id'])) or output_error(lang('Query failed.'));
                                 // if this offer and action have not already been applied to this order, add pending offer
                                 if (mysqli_num_rows($result) == 0) {
-                                    $discounted_price = pg_offer_gift_price($offer_action['add_product_price'], $offer_action['add_product_discount_amount'], $offer_action['add_product_discount_percentage']);
+                                    $discounted_price = pg_offer_gift_price($offer_action['add_product_price'], $offer_action['add_product_discount_amount'], $offer_action['add_product_discount_percentage'], pg_market_cart_step());
                                     // if product that is being added is also being discounted, prepare to mark order item accordingly
                                     if (($offer_action['add_product_discount_amount'] > 0) || ($offer_action['add_product_discount_percentage'] > 0)) {
                                         $discounted_by_offer = 1;
@@ -8264,7 +8426,7 @@ function add_pending_offers($liveform, $redirect = true)
                                     $result = db_q($query, array((string) ($_SESSION['ecommerce']['order_id'] ?? ''), (string) $ship_to_id, (string) $offer_action['offer_id'], (string) $offer_action['id'])) or output_error(lang('Query failed.'));
                                     // if offer has not already been applied to this recipient, then add pending offer
                                     if (mysqli_num_rows($result) == 0) {
-                                        $discounted_price = pg_offer_gift_price($offer_action['add_product_price'], $offer_action['add_product_discount_amount'], $offer_action['add_product_discount_percentage']);
+                                        $discounted_price = pg_offer_gift_price($offer_action['add_product_price'], $offer_action['add_product_discount_amount'], $offer_action['add_product_discount_percentage'], pg_market_cart_step());
                                         // if product that is being added is also being discounted, prepare to mark order item accordingly
                                         if (($offer_action['add_product_discount_amount'] > 0) || ($offer_action['add_product_discount_percentage'] > 0)) {
                                             $discounted_by_offer = 1;
@@ -11600,6 +11762,7 @@ function duplicate_product($id)
     // standalone product, not a variant generated from somebody's template.
     $query = "SELECT * FROM form_fields WHERE (product_id = ?) AND (form_type = 'product')";
     $result = db_q($query, array((string) $id)) or output_error(lang('Query failed.'));
+    $field_map = array();
     while ($row = mysqli_fetch_assoc($result)) {
         // insert row for field for new product
         $query = "INSERT INTO form_fields (
@@ -11686,46 +11849,12 @@ function duplicate_product($id)
 
                 UNIX_TIMESTAMP())";
         $result_2 = db_q($query, array((string) $row['form_type'], (string) $new_product_id, (string) $row['name'], (string) $row['label'], (string) $row['type'], (string) $row['sort_order'], (string) $row['required'], (string) $row['information'], (string) $row['default_value'], (string) $row['use_folder_name_for_default_value'], (string) $row['size'], (string) $row['maxlength'], (string) $row['wysiwyg'], (string) $row['rows'], (string) $row['cols'], (string) $row['multiple'], (string) $row['spacing_above'], (string) $row['spacing_below'], (string) USER_ID)) or output_error(lang('Query failed.'));
-        $new_form_field_id = mysqli_insert_id(db::$con);
-        // get form field options
-        $query = "SELECT * FROM form_field_options WHERE form_field_id = ?";
-        $result2 = db_q($query, array((string) $row['id'])) or output_error(lang('Query failed.'));
-        $form_field_options = array();
-        while ($row = mysqli_fetch_assoc($result2)) {
-            $form_field_options[] = $row;
-        }
-        foreach ($form_field_options as $form_field_option) {
-            // create form field option
-            $query = "INSERT INTO form_field_options (
-
-                        product_id,
-
-                        form_field_id,
-
-                        label,
-
-                        value,
-
-                        default_selected,
-
-                        sort_order)
-
-                     VALUES (
-
-                        ?,
-
-                        ?,
-
-                        ?,
-
-                        ?,
-
-                        ?,
-
-                        ?)";
-            $result2 = db_q($query, array((string) $new_product_id, (string) $new_form_field_id, (string) $form_field_option['label'], (string) $form_field_option['value'], (string) $form_field_option['default_selected'], (string) $form_field_option['sort_order'])) or output_error(lang('Query failed.'));
-        }
+        $field_map[(int) $row['id']] = (int) mysqli_insert_id(db::$con);
     }
+    // Choices with their administrator addresses, upload folders and pick
+    // list targets, and the triggers that show a field on a choice, moved to
+    // the copy's field and option ids.
+    pg_cf_copy_field_choices(array_keys($field_map), $field_map, array('product_id' => (int) $new_product_id));
     // Get submit form fields, in order to duplicate them.
     $submit_form_fields = db_items("SELECT
 
@@ -11846,6 +11975,12 @@ function duplicate_product($id)
 
     // The copy starts a price history of its own at the original's price.
     pg_price_history_record($new_product_id, 'panel');
+
+    // The fixed prices in other markets go with the copy; without them it
+    // sold there at the base price converted.
+    if (function_exists('pg_market_prices_save')) {
+        pg_market_prices_save($new_product_id, pg_market_prices_for_product($id));
+    }
 
     // A bundle copy takes the same contents, then its stock and price are
     // derived from them like any bundle's instead of kept from the copied row.
@@ -14658,6 +14793,140 @@ function pg_import_heading($heading)
     $heading = mb_strtolower(trim((string) $heading), 'UTF-8');
 
     return (string) preg_replace('/[\s\-]+/u', '_', $heading);
+}
+
+// The products column a fixed heading of a products file stands for, read
+// with pg_import_heading(), or false when the heading is no fixed one. The
+// headings custom_field_1 to custom_field_4 always mean the custom fields,
+// whatever the site labels them. compare_at_price, hs_code and
+// origin_country are listed whether or not the table has them yet; the
+// importer leaves them out until it does. A custom field's label is matched
+// only when the heading is none of these (convert_column_name()), and the
+// export writes a custom field whose label is one of them under
+// custom_field_<n> (pg_products_export_custom_heading()), so an exported
+// file comes back whole. Pure.
+function pg_products_import_fixed_column($heading)
+{
+    static $map = array(
+        'name' => 'name',
+        'enabled' => 'enabled',
+        'short_description' => 'short_description',
+        'full_description' => 'full_description',
+        'details' => 'details',
+        'code' => 'code',
+        'keywords' => 'keywords',
+        'image_name' => 'image_name',
+        'price' => 'price',
+        'taxable' => 'taxable',
+        'tax_rate' => 'tax_rate',
+        'selection_type' => 'selection_type',
+        'default_quantity' => 'default_quantity',
+        'minimum_quantity' => 'minimum_quantity',
+        'maximum_quantity' => 'maximum_quantity',
+        'address_name' => 'address_name',
+        'title' => 'title',
+        'meta_description' => 'meta_description',
+        'meta_keywords' => 'meta_keywords',
+        'inventory' => 'inventory',
+        'inventory_quantity' => 'inventory_quantity',
+        'backorder' => 'backorder',
+        'out_of_stock_message' => 'out_of_stock_message',
+        'required_product_id' => 'required_product',
+        'form' => 'form',
+        'form_name' => 'form_name',
+        'form_label_column_width' => 'form_label_column_width',
+        'form_quantity_type' => 'form_quantity_type',
+        'shippable' => 'shippable',
+        'weight' => 'weight',
+        'primary_weight_points' => 'primary_weight_points',
+        'secondary_weight_points' => 'secondary_weight_points',
+        'length' => 'length',
+        'width' => 'width',
+        'height' => 'height',
+        'container_required' => 'container_required',
+        'preparation_time' => 'preparation_time',
+        'free_shipping' => 'free_shipping',
+        'extra_shipping_cost' => 'extra_shipping_cost',
+        'commissionable' => 'commissionable',
+        'commission_rate_limit' => 'commission_rate_limit',
+        'order_receipt_message' => 'order_receipt_message',
+        'order_receipt_bcc_email_address' => 'order_receipt_bcc_email_address',
+        'email_page_id' => 'email_page',
+        'email_bcc_email_address' => 'email_bcc',
+        'recurring' => 'recurring',
+        'recurring_schedule_editable_by_customer' => 'recurring_schedule_editable_by_customer',
+        'recurring_days_before_start' => 'start',
+        'recurring_number_of_payments' => 'number_of_payments',
+        'recurring_payment_period' => 'payment_period',
+        'recurring_profile_disabled_perform_actions' => 'recurring_profile_disabled_perform_actions',
+        'recurring_profile_disabled_expire_membership' => 'recurring_profile_disabled_expire_membership',
+        'recurring_profile_disabled_revoke_private_access' => 'recurring_profile_disabled_revoke_private_access',
+        'recurring_profile_disabled_email' => 'recurring_profile_disabled_email',
+        'recurring_profile_disabled_email_subject' => 'recurring_profile_disabled_email_subject',
+        'recurring_profile_disabled_email_page_id' => 'recurring_profile_disabled_email_page_id',
+        'recurring_sage_group_id' => 'sage_group_id',
+        'contact_group_id' => 'contact_group_id',
+        'membership_renewal' => 'membership_renewal',
+        'grant_private_access' => 'grant_private_access',
+        'private_folder_id' => 'private_folder',
+        'private_days' => 'private_days',
+        'start_page_id' => 'send_to_page',
+        'reward_points' => 'reward_points',
+        'gift_card' => 'gift_card',
+        'gift_card_email_subject' => 'gift_card_email_subject',
+        'gift_card_email_format' => 'gift_card_email_format',
+        'gift_card_email_body' => 'gift_card_email_body',
+        'gift_card_email_page_id' => 'gift_card_email_page_id',
+        'submit_form' => 'submit_form',
+        'submit_form_custom_form_page_id' => 'submit_form_custom_form_page_id',
+        'submit_form_create' => 'submit_form_create',
+        'submit_form_update' => 'submit_form_update',
+        'submit_form_update_where_field' => 'submit_form_update_where_field',
+        'submit_form_update_where_value' => 'submit_form_update_where_value',
+        'submit_form_quantity_type' => 'submit_form_quantity_type',
+        'add_comment' => 'add_comment',
+        'add_comment_page_id' => 'add_comment_page_id',
+        'add_comment_message' => 'add_comment_message',
+        'add_comment_name' => 'add_comment_name',
+        'add_comment_only_for_submit_form_update' => 'add_comment_only_for_submit_form_update',
+        'notes' => 'notes',
+        'google_product_category' => 'google_product_category',
+        'gtin' => 'gtin',
+        'brand' => 'brand',
+        'compare_at_price' => 'compare_at_price',
+        'hs_code' => 'hs_code',
+        'origin_country' => 'origin_country',
+        'custom_field_1' => 'custom_field_1',
+        'custom_field_2' => 'custom_field_2',
+        'custom_field_3' => 'custom_field_3',
+        'custom_field_4' => 'custom_field_4',
+    );
+
+    $heading = pg_import_heading($heading);
+
+    return isset($map[$heading]) ? $map[$heading] : false;
+}
+
+// The mark a products workbook ends a cut cell with. Excel holds at most
+// 32,767 characters in a cell, so the Catalog Manager's .xlsx cuts a longer
+// value and ends it with this; Import Products never writes a value that
+// carries it. Fixed and never translated: a file exported in one language
+// is imported in another.
+define('PG_PRODUCTS_FILE_CUT_MARK', '[Pinegrap: cut at 32767 characters]');
+
+// The positions among $positions whose cell carries PG_PRODUCTS_FILE_CUT_MARK.
+// Pure.
+function pg_products_import_cut_positions($row, $positions)
+{
+    $cut = array();
+
+    foreach ((array) $positions as $position) {
+        if (isset($row[$position]) && (strpos((string) $row[$position], PG_PRODUCTS_FILE_CUT_MARK) !== false)) {
+            $cut[] = $position;
+        }
+    }
+
+    return $cut;
 }
 
 /**

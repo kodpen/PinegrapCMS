@@ -27,7 +27,7 @@ function file_style_duplicate_source($file)
 function file_style_duplicate_edit_file_branch()
 {
 	$source = file_style_duplicate_source('edit_file.php');
-	$start = strpos($source, "copy(FILE_DIRECTORY_PATH . '/' . \$original_name, \$new_file_path);");
+	$start = strpos($source, "copy(FILE_DIRECTORY_PATH . '/' . \$original_name, \$new_file_path)");
 	$end = strpos($source, "A new copy of the file has been created.", (int) $start);
 
 	pg_assert_true(($start !== false) && ($end !== false), 'the Duplicate branch of Edit File is found');

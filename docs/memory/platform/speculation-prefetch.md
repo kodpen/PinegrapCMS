@@ -11,6 +11,7 @@ module: speculation
 ## Where do the addresses come from?
 - Menus note what they draw with `pg_speculation_note()`: `get_menu_content()` (classic `<menu>`, after its access check) and the Menu widget (`_render_system_widget_menu_region()`, the rows of `pg_sw_list_menu_rows()`). Navbar links of designer pages are read from the finished HTML: `<a>` with class `nav-link` and no `data-bs-toggle` (`pg_speculation_nav_hrefs()`). Other links of the page are never listed.
 - `pg_speculation_take()` hands the noted ones over and forgets them, once per page.
+- A render that splices no block (e-mail, edit mode) drops what its own menus noted: `get_page_content()` takes `pg_speculation_mark()` first and calls `pg_speculation_forget_since()` instead of the splice. Before it a job drawing many e-mails held every menu link, and a later page listed an e-mail's links.
 
 ## What is left out?
 - Query strings, other hosts, the software directory, non-public folders, acting page types and designer pages holding acting widgets: `speculation-prefetch-left-out.md`.

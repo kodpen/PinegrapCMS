@@ -101,11 +101,11 @@ function test_brewery_collections_pages_and_widgets()
 {
 	$d = _test_bwc_load();
 	pg_assert_same(array('beers', 'beer', 'beer_new'), array_map(function ($p) { return $p['key']; }, $d['parts']['beers']['pages']));
-	pg_assert_same(array('events', 'past_events', 'event', 'event_new'), array_map(function ($p) { return $p['key']; }, $d['parts']['events']['pages']));
+	pg_assert_same(array('events', 'past_events', 'event', 'event_new', 'calendar', 'calendar_event'), array_map(function ($p) { return $p['key']; }, $d['parts']['events']['pages']));
 	pg_assert_same(array('beer_form', 'beers_list', 'home_beers', 'beer_notes', 'beer_detail'), array_keys($d['parts']['beers']['widgets']));
-	pg_assert_same(array('event_form', 'events_list', 'past_events_list', 'home_events', 'event_detail'), array_keys($d['parts']['events']['widgets']));
-	foreach (array('beers', 'beer', 'events', 'past_events', 'event') as $key) pg_assert_same('public', $d['pages'][$key]['folder'], "$key is public");
-	foreach (array('beer', 'event') as $key) pg_assert_false($d['pages'][$key]['sitemap'], "$key is a record page, out of the sitemap");
+	pg_assert_same(array('event_form', 'events_list', 'past_events_list', 'home_events', 'calendar', 'calendar_event', 'event_detail'), array_keys($d['parts']['events']['widgets']));
+	foreach (array('beers', 'beer', 'events', 'past_events', 'event', 'calendar', 'calendar_event') as $key) pg_assert_same('public', $d['pages'][$key]['folder'], "$key is public");
+	foreach (array('beer', 'event', 'calendar_event') as $key) pg_assert_false($d['pages'][$key]['sitemap'], "$key is a record page, out of the sitemap");
 	foreach (array('beer_new', 'event_new') as $key) {
 		pg_assert_same('private', $d['pages'][$key]['folder'], "only the staff open $key");
 		pg_assert_true(!empty($d['pages'][$key]['noindex']), "$key is not indexed");

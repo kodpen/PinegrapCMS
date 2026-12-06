@@ -1262,7 +1262,8 @@ if (function_exists('pg_proto_answer_by_reminders_run')) {
 // includes/fn/volunteer_messages.php): between 09:00 and 20:00 site time the
 // call to volunteers who fit a short shift within its call days and the
 // day-before reminder, then the notices 30 and 7 days before a document's
-// end. Before the mail and SMS passes, so a message made now goes out in this
+// end; at any hour the waitlist pass of coming shifts with a free place.
+// Before the mail and SMS passes, so a message made now goes out in this
 // run. Nothing on a site without the volunteer tables.
 if (pg_volunteer_ready()) {
 
@@ -1527,9 +1528,10 @@ if ((defined('WORKSPACE_ENABLED') && WORKSPACE_ENABLED && ws_mail_on()) || ws_ma
 }
 
 // The visitor location database (includes/fn/geo.php): this month's list,
-// fetched while a setting reads the visitor's location. The look is a file
-// read; the fetch happens about once a month, and a failed one is tried again
-// twelve hours later, not on every tick.
+// fetched while a setting or a page's audience condition reads the visitor's
+// location. The look is a file read (the page trees only once a fetch would
+// be due); the fetch happens about once a month, and a failed one is tried
+// again twelve hours later, not on every tick.
 // Google reviews (includes/fn/google_reviews.php): the kept answers past
 // their fresh hour are read again; nothing happens without a key and a
 // Place ID.

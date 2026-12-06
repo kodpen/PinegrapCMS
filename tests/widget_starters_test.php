@@ -310,3 +310,77 @@ function test_widget_starters_wiring()
 	$cache = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/page_cache.php');
 	pg_assert_contains("'template_layouts', 'starter_layouts')", $cache, 'reading the starters leaves the page cache alone');
 }
+
+// Whether a node under $nodes is a starterKeep marker for $key with an
+// element shown only on $flag around it; null when no such marker is there.
+function widget_starters_test_keep_under_flag($nodes, $key, $flag, $inside = false)
+{
+	foreach ((array) $nodes as $node) {
+		if (!is_array($node)) continue;
+		if (isset($node['props']['starterKeep']) && $node['props']['starterKeep'] === $key) return $inside;
+		$here = $inside || (isset($node['props']['_bindings']['eo_visible_if']) && $node['props']['_bindings']['eo_visible_if'] === $flag);
+		$found = widget_starters_test_keep_under_flag(isset($node['children']) ? $node['children'] : array(), $key, $flag, $here);
+		if ($found !== null) return $found;
+	}
+
+	return null;
+}
+
+// With no record to show, the renderer keeps a form detail's surround as
+// designed: the frame around the record (a card with its heading band, a
+// line beside it) must go with the record, or it is drawn empty under the
+// "no record" note.
+function test_widget_starters_form_detail_frame_needs_a_record()
+{
+	foreach (pg_sw_starter_layouts('form_item_view') as $item) {
+		pg_assert_true(widget_starters_test_keep_under_flag($item['body'], 'loop', 'record_found') === true,
+			'form_item_view/' . $item['key'] . ': the record\'s frame is shown only when the record is');
+	}
+}
+
+// A recent comments list can show comments not published yet (Show: the
+// visitor's own, or those awaiting approval): each starter carries the
+// status line the default layout has, or such a comment reads as published.
+function test_widget_starters_recent_comments_say_awaiting_approval()
+{
+	foreach (pg_sw_starter_layouts('comments_recent') as $item) {
+		$has = false;
+		foreach (widget_starters_test_placed($item) as $node) {
+			$b = isset($node['props']['_bindings']) ? $node['props']['_bindings'] : array();
+			if (isset($b['text'], $b['eo_visible_if']) && $b['text'] === '__comment_status' && $b['eo_visible_if'] === 'comment_is_pending') $has = true;
+		}
+		pg_assert_true($has, 'comments_recent/' . $item['key'] . ': a comment not published yet says so');
+	}
+}
+
+// Both cart buttons submit the cart form, so Enter in a quantity box takes
+// the first in the page: the starters put Update before Checkout, as the
+// default layout does, or Enter leaves the cart for the checkout.
+function test_widget_starters_cart_enter_updates()
+{
+	foreach (pg_sw_starter_layouts('shopping_cart') as $item) {
+		$order = array();
+		foreach (widget_starters_test_placed($item) as $node) {
+			$action = isset($node['props']['_bindings']['action']) ? $node['props']['_bindings']['action'] : '';
+			if (in_array($action, array('cart_update', 'cart_checkout'), true)) $order[] = $action;
+		}
+		pg_assert_same(array('cart_update', 'cart_checkout'), $order, 'shopping_cart/' . $item['key'] . ': Update comes first');
+	}
+}
+
+// On a select group's product page the variant script writes the variant's
+// value into the bound element (pg_civ_variants.js): a value element the
+// server cut because the first variant had no value (no brand, in stock,
+// not on pre-order) cannot show another variant's. Such an element hides
+// itself while empty ([data-pg-bind]:empty), so it carries no condition on
+// its own value.
+function test_widget_starters_product_values_survive_a_variant_switch()
+{
+	foreach (pg_sw_starter_layouts('catalog_item_view') as $item) {
+		foreach (widget_starters_test_placed($item) as $node) {
+			$b = isset($node['props']['_bindings']) ? $node['props']['_bindings'] : array();
+			if (!isset($b['text'], $b['show_if'])) continue;
+			pg_assert_false($b['show_if'] === $b['text'], 'catalog_item_view/' . $item['key'] . ': ' . $b['text'] . ' is not cut on the server');
+		}
+	}
+}

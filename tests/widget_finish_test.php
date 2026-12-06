@@ -615,3 +615,40 @@ function test_widget_finish_hooks_in_source()
 	pg_assert_contains("require_once(PG_FUNCTIONS_DIR . '/includes/fn/widgets_conditions.php');", $functions);
 	pg_assert_contains("require_once(PG_FUNCTIONS_DIR . '/includes/fn/widgets_finish.php');", $functions);
 }
+
+// In a kind whose pg-hide-if-empty is judged by the pass (stage 4), a
+// record whose first element is an empty marked box keeps its pencil on the
+// next element: put in at once, the pencil went with a box judged by its
+// value element, and kept a box without one standing as if it were content.
+function test_widget_finish_edit_chip_waits_for_hide_if_empty()
+{
+	$href  = '/edit_product.php?id=3';
+	$boxes = array(
+		'value element' => '<div class="badge pg-hide-if-empty"><b>Sale</b> <span class="pg-field-value"></span></div>',
+		'no value element' => '<div class="badge pg-hide-if-empty"><span></span></div>',
+	);
+	foreach ($boxes as $label => $box) {
+		$out = _widget_finish_in_scope('catalog_listing', function ($scope) use ($box, $href) {
+			return pg_sw_finish_widget_html(pg_sw_add_edit_chip($box . '<h3>Chair</h3>', $href, 'Edit the product', 'ecommerce'), $scope);
+		});
+		pg_assert_same(false, strpos($out, 'badge'), $label . ': the empty box went');
+		pg_assert_same(1, _widget_finish_chips($out), $label . ': one pencil');
+		pg_assert_true(_widget_finish_chip_in($out, 'h3', $href), $label . ': on the element the record kept');
+		pg_assert_same(false, strpos($out, 'pg-chip:'), $label . ': no pencil marker left');
+	}
+
+	// A box that keeps its value keeps the pencil, as before.
+	$out = _widget_finish_in_scope('catalog_listing', function ($scope) use ($href) {
+		return pg_sw_finish_widget_html(pg_sw_add_edit_chip('<div class="badge pg-hide-if-empty">10%</div><h3>Chair</h3>', $href, 'Edit the product', 'ecommerce'), $scope);
+	});
+	pg_assert_true(_widget_finish_chip_in($out, 'div', $href), 'kept box: the box');
+
+	// Outside a scope, and in a kind whose renderer judges the mark before
+	// the pencil, the pencil goes in at once.
+	$box = '<div class="pg-hide-if-empty">x</div>';
+	pg_assert_same(false, strpos(pg_sw_add_edit_chip($box, $href, 'E', 'page'), 'pg-chip:'), 'outside a scope');
+	$out = _widget_finish_in_scope('form_item_view', function () use ($box, $href) {
+		return pg_sw_add_edit_chip($box, $href, 'E', 'forms');
+	});
+	pg_assert_same(false, strpos($out, 'pg-chip:'), 'a judged kind');
+}

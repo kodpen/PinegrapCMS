@@ -1,0 +1,151 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for new records and products of the assistant box and the checklist
+ * of its instruction (includes/workspace/assist_record_new.php).
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_record_new.php');
+
+function test_workspace_flow_assist_record_new_checklist_read()
+{
+	$text = "Write a short post for each event.\n[ ] The title names the event\n  [ ]   It has a date \n[x] Not a check\n- [ ] Not at the line's start\n[ ]\n";
+
+	pg_assert_same(array('The title names the event', 'It has a date'), ws_assist_checklist($text));
+	pg_assert_same(array(), ws_assist_checklist('No checks here.'));
+	pg_assert_same(array(), ws_assist_checklist(null));
+}
+
+function test_workspace_flow_assist_record_new_checklist_marks()
+{
+	$checks = array('Title under 60 characters', 'One inner link');
+
+	pg_assert_same(array('met' => 2, 'of' => 2, 'missed' => ''), ws_assist_checks_marks($checks, array(array('met' => true), array('met' => 1))));
+	pg_assert_same(array('met' => 1, 'of' => 2, 'missed' => 'No post to link to'),
+		ws_assist_checks_marks($checks, array(array('met' => true), array('met' => false, 'why' => '  No post   to link to '))));
+
+	// A check not met needs its reason; one mark for each check.
+	pg_assert_same('checks[1]: say why "One inner link" could not be met.', ws_assist_checks_marks($checks, array(array('met' => true), array('met' => false))));
+	pg_assert_true(strpos(ws_assist_checks_marks($checks, array(array('met' => true))), 'one mark for each of the 2 checks') !== false);
+	pg_assert_true(strpos(ws_assist_checks_marks(array(), array()), 'no checklist') !== false);
+}
+
+function test_workspace_flow_assist_record_new_checks_row()
+{
+	$all = ws_assist_checks_row(array('met' => 3, 'of' => 3, 'missed' => ''));
+	$one = ws_assist_checks_row(array('met' => 2, 'of' => 3, 'missed' => 'No post to link to'));
+
+	pg_assert_same(array('label' => '3 / 3', 'tone' => 'teal'), $all['pill']);
+	pg_assert_true(strpos($all['line'], '3 / 3') !== false);
+	pg_assert_same(array('label' => '2 / 3', 'tone' => 'amber'), $one['pill']);
+	pg_assert_same('No post to link to', $one['line']);
+
+	// The card's rows: a change's row and a record's row by its title.
+	$job = array('log' => ws_assist_log_line(array('t' => 1, 'kind' => 'checks', 'values' => array('record_type' => 'form', 'record_id' => 7, 'request' => 3, 'met' => 2, 'of' => 3, 'missed' => 'No post to link to'), 'tokens' => 0, 'item' => 1))
+		. ws_assist_log_line(array('t' => 2, 'kind' => 'checks', 'values' => array('record_type' => 'page', 'record_id' => 4, 'request' => 3, 'met' => 3, 'of' => 3, 'missed' => ''), 'tokens' => 0, 'item' => 2)));
+	$card = array('rows' => array(
+		array('kind' => 'change', 'title' => 'Tomatoes', 'line' => 'Content', 'pill' => array('label' => 'Applied', 'tone' => 'teal'), 'change' => 11, 'buttons' => array()),
+		array('kind' => 'item', 'title' => 'Shipping 2026', 'line' => '', 'pill' => null, 'change' => 0, 'buttons' => array()),
+		array('kind' => 'item', 'title' => 'Other', 'line' => 'x', 'pill' => null, 'change' => 0, 'buttons' => array()),
+	));
+	$items = array(array('record_type' => 'form', 'record_id' => 7, 'title' => 'Tomatoes'), array('record_type' => 'page', 'record_id' => 4, 'title' => 'Shipping 2026'));
+	$out = ws_assist_checks_card($card, $job, $items, array(array('id' => 11, 'record_type' => 'form', 'record_id' => 7)));
+
+	pg_assert_same('2 / 3', $out['rows'][0]['pill']['label']);
+	pg_assert_same('Content · No post to link to', $out['rows'][0]['line']);
+	pg_assert_same('3 / 3', $out['rows'][1]['pill']['label']);
+	pg_assert_same(null, $out['rows'][2]['pill']);
+	pg_assert_same("Tomatoes: 2 / 3 · No post to link to\nShipping 2026: 3 / 3", ws_assist_checks_text($job, $items));
+}
+
+function test_workspace_flow_assist_record_new_checks_level_lowered()
+{
+	$checks = array('Title under 60 characters');
+	$marks = array(
+		'form:7'     => array('met' => 1, 'of' => 1, 'missed' => '', 'request' => 3),
+		'form:8'     => array('met' => 0, 'of' => 1, 'missed' => 'Too long', 'request' => 4),
+		'product:0'  => array('met' => 1, 'of' => 1, 'missed' => '', 'request' => 5),
+	);
+
+	// Every check met: applied as the area allows.
+	pg_assert_same(false, ws_assist_checks_held($checks, $marks, 'form:7', 3));
+	// A check not met, or a record not marked: proposed.
+	pg_assert_same(true, ws_assist_checks_held($checks, $marks, 'form:8', 4));
+	pg_assert_same(true, ws_assist_checks_held($checks, $marks, 'form:9', 4));
+	// A new record counts the marks given in its request.
+	pg_assert_same(false, ws_assist_checks_held($checks, $marks, 'record_new:0', 3));
+	pg_assert_same(true, ws_assist_checks_held($checks, $marks, 'record_new:0', 4));
+	// No checklist: nothing held.
+	pg_assert_same(false, ws_assist_checks_held(array(), array(), 'form:9', 4));
+
+	// The box keeps its checklist; a step saved before has none.
+	pg_assert_same($checks, ws_step_assist_normalize(array('instruction' => "Fix it.\n[ ] Title under 60 characters"))['checks']);
+	pg_assert_same(array(), ws_step_assist_normalize(array())['checks']);
+	pg_assert_true(in_array('checks', array_column(ws_step_assist_outputs(), 'key'), true));
+}
+
+function test_workspace_flow_assist_record_new_tool_args()
+{
+	pg_assert_same(array('error' => 'form: give the collection\'s form page id.'), ws_assist_rn_tool_args(array('type' => 'record_new', 'answers' => array('Title' => 'x'))));
+	pg_assert_same(array('error' => 'type: record_new or product_new.'), ws_assist_rn_tool_args(array('type' => 'form')));
+	pg_assert_true(strpos(ws_assist_rn_tool_args(array('type' => 'product_new', 'fields' => array('name' => 'TS-1', 'enabled' => '1')))['error'], 'never put on sale') !== false);
+
+	$calls = ws_assist_rn_tool_args(array('type' => 'product_new', 'fields' => array('title' => 'Tomato seeds', 'name' => 'TS-1'), 'reason' => 'Asked', 'rule' => 'Seeds'));
+
+	pg_assert_same(array('name', 'title'), array_column($calls, 'field'));
+	pg_assert_same(array('create', 'create'), array_column($calls, 'action'));
+	pg_assert_same(array('Seeds', ''), array_column($calls, 'rule'));
+
+	$calls = ws_assist_rn_tool_args(array('type' => 'record_new', 'form' => '12', 'answers' => array('Title' => 'Spring fair')));
+
+	pg_assert_same(array('form', 'answers'), array_column($calls, 'field'));
+	pg_assert_same(12, $calls[0]['value']);
+}
+
+function test_workspace_flow_assist_record_new_answers()
+{
+	$fields = array(
+		'Title' => array('id' => 1, 'control' => 'text', 'start' => ''),
+		'Body'  => array('id' => 2, 'control' => 'rich', 'start' => ''),
+		'Kind'  => array('id' => 3, 'control' => 'choice', 'start' => 'news'),
+	);
+
+	// Every fillable field in the form's order, its start value when not given.
+	pg_assert_same(array('Title' => 'Spring fair', 'Body' => "Line one\nLine two", 'Kind' => 'news'),
+		ws_assist_rn_answers($fields, array('Body' => "Line one\r\nLine two ", 'Title' => ' Spring fair ')));
+	pg_assert_true(strpos(ws_assist_rn_answers($fields, array('Picture' => 'x')), '"Picture" is not a field that can be filled') !== false);
+}
+
+function test_workspace_flow_assist_record_new_kinds()
+{
+	$types = ws_change_types();
+
+	// A new product has no "On sale": a job never puts one on sale; its price is tier 3.
+	pg_assert_true(isset($types['product_new']['fields']['price']));
+	pg_assert_true(!isset($types['product_new']['fields']['enabled']));
+	pg_assert_same(WS_TIER_IRREVERSIBLE, ws_assist_change_tier('product_new', 'create', array('name', 'price')));
+	pg_assert_same(WS_TIER_REVERSIBLE, ws_assist_change_tier('product_new', 'create', array('name', 'title')));
+	pg_assert_same(array('create', 'delete'), $types['record_new']['actions']);
+
+	// The areas that hold them.
+	pg_assert_same('records', ws_assist_area_of('record_new', 'create'));
+	pg_assert_same('products', ws_assist_area_of('product_new', 'create'));
+	pg_assert_same(array('create'), ws_assist_proposable(array('records' => 'propose', 'products' => 'propose'), 'apply')['product_new']);
+
+	// propose_record is offered only where a new record or product may be proposed.
+	pg_assert_same(null, ws_assist_rn_tool(array('form' => array('update'))));
+	pg_assert_same(array('record_new'), ws_assist_rn_tool(array('record_new' => array('create')))['function']['parameters']['properties']->type['enum']);
+	pg_assert_same('mark_checks', ws_assist_rn_tool(array('form' => array('update')), 'checks')['function']['name']);
+	pg_assert_same(null, ws_assist_rn_tool(array(), 'checks'), 'a job that only reads marks nothing');
+}

@@ -1009,3 +1009,193 @@ function ws_task_stage_fields($task)
         'stage_name' => ($stage !== null) ? (string) $stage['name'] : null,
     );
 }
+
+/**
+ * The name a task's column adds where a task shows outside its own column
+ * (My Tasks, the List view, a card grouped by person or date): the column's
+ * name, or '' when the channel made no column or the column is named as its
+ * status, so the status alone says it. The status's English name counts too:
+ * a column written by ws_channel_stages_ensure() in one language and read in
+ * another still reads as its status. Pure.
+ *
+ * @param array|null $stage        the task's column (ws_task_stage())
+ * @param string     $status_label the task's status as it reads
+ * @return string
+ */
+function ws_channel_stage_chip($stage, $status_label)
+{
+    if (!is_array($stage) || ((int) ($stage['id'] ?? 0) <= 0)) {
+        return '';
+    }
+
+    $name = trim((string) ($stage['name'] ?? ''));
+    $lower = function ($text) {
+        return function_exists('mb_strtolower') ? mb_strtolower($text, 'UTF-8') : strtolower($text);
+    };
+
+    $english = array('todo' => 'To do', 'doing' => 'In progress', 'waiting' => 'Waiting', 'done' => 'Done', 'cancelled' => 'Cancelled');
+    $same = array($lower(trim((string) $status_label)), $lower($english[(string) ($stage['status'] ?? '')] ?? ''));
+
+    if (($name === '') || in_array($lower($name), $same, true)) {
+        return '';
+    }
+
+    return $name;
+}
+
+/**
+ * What a task's brief adds about its column to the event fields: the
+ * column's tone and the name it shows outside its column
+ * (ws_channel_stage_chip()); '' for both when the channel made none.
+ *
+ * @param array $task
+ * @return array stage_id, stage_name, stage_tone, stage_chip
+ */
+function ws_task_stage_brief_fields($task)
+{
+    $stage = ws_task_stage($task);
+
+    return ws_task_stage_fields($task) + array(
+        'stage_tone' => ($stage !== null) ? (string) $stage['tone'] : '',
+        'stage_chip' => ws_channel_stage_chip($stage, ws_task_status_label((string) $task['status'])),
+    );
+}
+
+/**
+ * The task drawer's status menu over a channel's own columns: one group a
+ * status in the statuses' order, each with its columns in the board's
+ * order. Empty when the channel made no column, so the drawer offers the
+ * five statuses as before. Pure.
+ *
+ * @param array[] $stages   the channel's own columns (ws_channel_stages())
+ * @param array   $statuses status => label (ws_task_statuses())
+ * @return array[] status, label, tone, stages (id, name, tone)
+ */
+function ws_channel_stage_menu($stages, $statuses)
+{
+    $own = array_values(array_filter((array) $stages, function ($stage) {
+        return (int) ($stage['id'] ?? 0) > 0;
+    }));
+
+    if (empty($own)) {
+        return array();
+    }
+
+    $own = ws_channel_stages_sorted($own);
+    $groups = array();
+
+    foreach ((array) $statuses as $status => $label) {
+        $rows = array();
+
+        foreach ($own as $stage) {
+            if ((string) $stage['status'] === (string) $status) {
+                $rows[] = array('id' => (int) $stage['id'], 'name' => (string) $stage['name'], 'tone' => (string) $stage['tone']);
+            }
+        }
+
+        if (!empty($rows)) {
+            $groups[] = array('status' => (string) $status, 'label' => (string) $label, 'tone' => ws_channel_stage_status_tone($status), 'stages' => $rows);
+        }
+    }
+
+    return $groups;
+}
+
+/**
+ * The board columns of some channels as the flow canvas offers them, grouped
+ * by channel in the board's order: id, name, status. A channel that made
+ * no column of its own is left out. Pure.
+ *
+ * @param array[] $rows id, channel_id, name, status, position
+ * @return array channel id => [[id, name, status], ...]
+ */
+function ws_channel_stages_by_channel($rows)
+{
+    $by = array();
+
+    foreach ((array) $rows as $row) {
+        $by[(int) $row['channel_id']][] = $row;
+    }
+
+    $out = array();
+
+    foreach ($by as $channel_id => $stages) {
+        foreach (ws_channel_stages_sorted($stages) as $stage) {
+            $out[$channel_id][] = array((int) $stage['id'], (string) $stage['name'], (string) $stage['status']);
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * The board columns of the channels a flow's boxes may name (the column
+ * filter of "A task comes to a column", the column field of the task
+ * boxes), channel id => [[id, name, status], ...]; an object for JSON.
+ *
+ * @param int[] $channel_ids
+ * @return object
+ */
+function ws_events_channel_stages($channel_ids)
+{
+    $ids = array_values(array_unique(array_filter(array_map('intval', (array) $channel_ids))));
+
+    if (empty($ids) || !ws_channel_stages_ready()) {
+        return (object) array();
+    }
+
+    return (object) ws_channel_stages_by_channel(db_items("SELECT id, channel_id, name, status, position FROM ws_channel_stages
+        WHERE channel_id IN (" . implode(',', $ids) . ") ORDER BY channel_id, position, id"));
+}
+
+/**
+ * The column a flow's task box opens its task in: the column it names when
+ * that column is still on the channel's board and of an open status; null
+ * otherwise, and the task opens in the first "To do" column as any new
+ * task does. Pure.
+ *
+ * @param array[] $stages   the channel's own columns
+ * @param int     $stage_id the box's column, 0 for the first
+ * @return array|null
+ */
+function ws_channel_stage_for_new_task($stages, $stage_id)
+{
+    $stage = ((int) $stage_id > 0) ? ws_channel_stage_find($stages, (int) $stage_id) : null;
+
+    return (($stage !== null) && ws_task_is_open((string) $stage['status'])) ? $stage : null;
+}
+
+/**
+ * The fields a flow's task box adds to the new task for its column: the
+ * column's status, and its id to write once the task is made
+ * (ws_task_stage_place()). Empty when the box names none or the column is
+ * gone.
+ *
+ * @param int $channel_id the task's channel
+ * @param int $stage_id   the box's column
+ * @return array status, stage_id; or empty
+ */
+function ws_task_stage_new_fields($channel_id, $stage_id)
+{
+    if (((int) $channel_id <= 0) || ((int) $stage_id <= 0)) {
+        return array();
+    }
+
+    $stage = ws_channel_stage_for_new_task(ws_channel_stages((int) $channel_id), (int) $stage_id);
+
+    return ($stage !== null) ? array('status' => (string) $stage['status'], 'stage_id' => (int) $stage['id']) : array();
+}
+
+/**
+ * Writes the column of a task just made in it with its status: no event,
+ * as a template's task is placed (the task is new, it moved from nowhere).
+ *
+ * @param int   $task_id
+ * @param array $fields ws_task_stage_new_fields()
+ */
+function ws_task_stage_place($task_id, $fields)
+{
+    if (((int) $task_id > 0) && ((int) ($fields['stage_id'] ?? 0) > 0)) {
+        db_q("UPDATE ws_tasks SET stage_id = ? WHERE id = ? AND status = ?", array((int) $fields['stage_id'], (int) $task_id, (string) $fields['status']));
+    }
+}

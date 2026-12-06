@@ -284,3 +284,35 @@ function test_workspace_canvas_scenes_rows()
 		pg_assert_true(strpos(ws_canvas_edit_error_text($error), ' ') !== false, 'a sentence for ' . $error);
 	}
 }
+
+// A scene's name is never another scene's id: not the s1 a canvas of one
+// scene becomes, and no later scene takes an id a name already holds, so
+// the name always reaches its scene.
+function test_workspace_canvas_scenes_name_is_no_id()
+{
+	$doc = workspace_canvas_scenes_doc();
+
+	pg_assert_same('scene', workspace_canvas_scenes_apply($doc, array(array('op' => 'scene', 'action' => 'add', 'name' => 's1')))['error'], 'a canvas of one scene: s1 is its own content\'s id');
+	pg_assert_same('scene', workspace_canvas_scenes_apply($doc, array(array('op' => 'scene', 'action' => 'add', 'name' => 's2')))['error'], 'nor the new scene\'s own id');
+
+	$made = workspace_canvas_scenes_apply($doc, array(
+		array('op' => 'scene', 'action' => 'add', 'name' => 's3'),
+		array('op' => 'scene', 'action' => 'add'),
+		array('op' => 'scene', 'action' => 'choose', 'scene' => 's3'),
+	));
+	pg_assert_same('', $made['error'], 'a name shaped like a later id');
+	pg_assert_same(array('s1', 's2', 's4'), array_column($made['doc']['scenes'], 'id'), 'the next scene skips the id a name holds');
+	pg_assert_same('s2', $made['doc']['scene'], 'the name opens its scene');
+}
+
+// A data layer stands upright as the editor keeps it (M.UPRIGHT): a new
+// board moves it and leaves its rot as it was.
+function test_workspace_canvas_scenes_data_layer_upright()
+{
+	$doc = workspace_canvas_scenes_doc();
+	$doc['layers'] = array(array('id' => 'd0', 'type' => 'data', 'x' => 100, 'y' => 50, 'w' => 200, 'h' => 100, 'rot' => 270));
+	$made = workspace_canvas_scenes_apply($doc, array(array('op' => 'size', 'preset' => 'square')));
+
+	pg_assert_same('', $made['error'], 'the size applies');
+	pg_assert_same(array(340, 440, 270), array($made['doc']['layers'][0]['x'], $made['doc']['layers'][0]['y'], $made['doc']['layers'][0]['rot']), 'moved, its rot untouched');
+}

@@ -380,6 +380,15 @@ $gift_memberships = array(
 );
 // The days a tier's membership runs before it is renewed.
 $membership_days = 30;
+// The Friend tier as a subscription (with the shop): the shop charges the
+// card again every month until the supporter pauses or cancels it from My
+// Account, and each paid month renews the membership like a tier bought
+// again; 31 days, so a long month leaves no day between two charges.
+$monthly_support = array('sku' => 'PODCAST-SUPPORT-FRIEND-MONTHLY', 'icon' => 'bi-arrow-repeat',
+    'title' => lang('Friend of the Network, Renewed Monthly'),
+    'text'  => lang('The Friend tier charged to your card each month and renewed for you, so the bonus episodes never stop; pause or cancel it from your account.'),
+    'price' => $tiers['friend']['price'],
+    'days'  => 31);
 
 // The bonus episodes of the supporters' area: pages in the supporters'
 // folder, each with its own player.
@@ -674,6 +683,7 @@ $footer = function () use ($el, $para, $link, $icon, $span, $heading, $categorie
                         $link(lang('Latest Episodes'), '{{page:episodes}}', $plain),
                         $link(lang('How to Listen'), '{{page:listen}}', $plain),
                         $link(lang('Support Us'), '{{page:support}}', $plain),
+                        $link(lang('Support Monthly'), '{{page:support}}#pd-monthly', $plain),
                         $link(lang('Newsletter'), '{{page:newsletter}}', $plain),
                         $link(lang('FAQ'), '{{page:faq}}', $plain),
                         $link(lang('My Account'), '{{page:my_account}}', $plain),

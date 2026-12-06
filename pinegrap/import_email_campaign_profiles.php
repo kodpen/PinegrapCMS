@@ -167,8 +167,10 @@ if (!$_POST) {
     // writes ';').
     $separator = pg_csv_read_separator($handle);
 
-    // Get column names from first row of CSV file.
-    $row = fgetcsv($handle, 100000, $separator, '"', '\\');
+    // Get column names from first row of CSV file. No length cap here or
+    // below: with 100,000 an unquoted body cell longer than that was cut and
+    // the rest of its line read as a row of its own.
+    $row = fgetcsv($handle, 0, $separator, '"', '\\');
     
     // If the file is empty then add error and forward user back to previous screen.
     if (!$row) {
@@ -257,7 +259,7 @@ if (!$_POST) {
     $next_line = 2;
 
     // Loops through all rows of data in CSV file, in order to create or update campaign profiles.
-    while ($row = fgetcsv($handle, 100000, $separator, '"', '\\')) {
+    while ($row = fgetcsv($handle, 0, $separator, '"', '\\')) {
         // The file line the row starts on.
         $line = $next_line;
         $next_line += pg_csv_row_lines($row);
@@ -273,8 +275,13 @@ if (!$_POST) {
 
         $name = $row[$columns['name']['number']];
 
-        // If the name is blank, then skip this row.
+        // A blank line is passed over; a row with values but no name is
+        // named in the result instead of dropped without a word.
         if ($name == '') {
+            if (!pg_csv_row_blank($row)) {
+                $problems[] = array($line, lang(array('string' => '{var:1} is required', 'vars' => lang('Name'))));
+            }
+
             continue;
         }
 
@@ -367,7 +374,7 @@ if (!$_POST) {
             $follows_profile
             && (isset($columns['action']) || isset($columns['action_item_id']))
         ) {
-            $reason = pg_email_campaign_profile_follow_problem($existing_profile ? (int) $existing_profile['id'] : 0, $action_item_id, $follows, $profile_ids);
+            $reason = pg_email_campaign_profile_follow_problem($existing_profile ? (int) $existing_profile['id'] : 0, $action_item_id, $follows, $profile_ids, $converted);
 
             if ($reason !== '') {
                 $problems[] = array($line, $reason);
@@ -393,6 +400,12 @@ if (!$_POST) {
 
         // If an existing campaign profile has this name, then update campaign profile.
         if ($existing_profile) {
+            // The cell the export blanks for the other format keeps what is
+            // stored: an HTML profile's body, a plain text profile's page.
+            foreach (pg_email_campaign_profile_import_blanked_cells((string) $values['format'], $write) as $column_name) {
+                unset($write[$column_name]);
+            }
+
             $id = $existing_profile['id'];
             $sql_columns = '';
 

@@ -693,3 +693,31 @@ function test_widget_lists_row_formats()
 	}
 	pg_assert_same('C! ^^b^^ b ^^x^^%%upper%%', pg_sw_lists_fill_row('^^c^^%%upper%% ^^a^^ ^^b^^%%lower%% ^^x^^%%upper%%', $map), 'one pass, carriers whole');
 }
+
+// A record whose first element is a pg-hide-if-empty box filled by a list
+// alone: when the list comes out empty, the box goes in the pass's rerun
+// and the pencil lands on the next element; put in at once, it went with
+// the box. A list with rows keeps the box and the pencil in it.
+function test_widget_lists_edit_pencil_past_an_emptied_box()
+{
+	$tree = _widget_lists_root(array(array('type' => 'loop_area', 'props' => array(), 'children' => array(
+		_widget_lists_box('div', 'box pg-hide-if-empty', array(
+			_widget_lists_box('ul', 'chips', array(
+				_widget_lists_list('form_record.values', 'section', array(_widget_lists_text('__value_text', 'val', 'li'))),
+			)),
+		)),
+		_widget_lists_text('title', 'title', 'h3'),
+	))));
+	$pencil = function ($row, $id) { return pg_sw_add_edit_chip($row, '/edit?id=' . $id, 'Edit', 'forms'); };
+	foreach (array('form_list_view', 'form_item_view') as $kind) {
+		$out = _widget_lists_finished($tree, array(1 => 'One'), array(), $kind, $pencil);
+		pg_assert_same(false, strpos($out, 'class="box'), $kind . ': the emptied box went');
+		pg_assert_same(1, substr_count($out, 'class="pg-edit-chip'), $kind . ': one pencil');
+		pg_assert_contains('<h3 class="title pg-edit-host" data-pg-bind="text:title"><a class="pg-edit-chip', $out, $kind . ': on the element the record kept');
+		_widget_lists_no_markers($out, $kind);
+
+		$out = _widget_lists_finished($tree, array(1 => 'One'), array(_widget_lists_data(1, 1, 'section', 'Yemek')), $kind, $pencil);
+		pg_assert_contains('<div class="box pg-hide-if-empty pg-edit-host"><a class="pg-edit-chip', $out, $kind . ': a box with rows keeps it');
+		pg_assert_contains('>Yemek</li>', $out, $kind);
+	}
+}

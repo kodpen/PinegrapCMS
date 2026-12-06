@@ -201,7 +201,8 @@ function pg_audit_list_value_html(array $value, $name = '')
 }
 
 /**
- * The table of a line's changed fields, before and after.
+ * The table of a line's changed fields, before and after. A side cut to
+ * its names shows "Too large to keep" on that side only.
  *
  * @param array $changes pg_audit_view_changes()'s answer
  * @return string
@@ -215,8 +216,8 @@ function pg_audit_list_changes_html(array $changes)
 
         $rows .= '<tr>'
             . '<td class="text-nowrap"><code>' . h($change['field']) . '</code></td>'
-            . '<td>' . ($change['names_only'] ? $too_large : pg_audit_list_value_html($change['before'], lang(array('string' => '{var:1}, before', 'vars' => $change['field'])))) . '</td>'
-            . '<td>' . ($change['names_only'] ? $too_large : pg_audit_list_value_html($change['after'], lang(array('string' => '{var:1}, after', 'vars' => $change['field'])))) . '</td>'
+            . '<td>' . (!empty($change['before_names_only']) ? $too_large : pg_audit_list_value_html($change['before'], lang(array('string' => '{var:1}, before', 'vars' => $change['field'])))) . '</td>'
+            . '<td>' . (!empty($change['after_names_only']) ? $too_large : pg_audit_list_value_html($change['after'], lang(array('string' => '{var:1}, after', 'vars' => $change['field'])))) . '</td>'
             . '</tr>';
     }
 

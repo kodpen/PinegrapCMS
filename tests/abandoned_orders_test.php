@@ -37,6 +37,15 @@ function test_abandoned_order_lines_sql_leaves_saved_lines_out()
 	pg_assert_same(false, strpos($before, 'saved_for_later'), 'before the column exists, no filter');
 }
 
+// An unfinished counter sale (orders.type = 'local') is the till's cart and
+// carries the operator's own contact: it gets no abandoned-order mail, and a
+// mail already due for it is cancelled at send time.
+function test_abandoned_order_lines_sql_leaves_counter_carts_out()
+{
+	pg_assert_contains("(orders.type <> 'local')", pg_abandoned_order_lines_sql('', true), 'a counter cart is no left cart');
+	pg_assert_same(false, strpos(pg_abandoned_order_lines_sql('', false), 'orders.type'), 'before the type column, no type test');
+}
+
 // Both jobs read the cart through the helper with the active-line filter.
 function test_abandoned_order_jobs_read_active_lines()
 {

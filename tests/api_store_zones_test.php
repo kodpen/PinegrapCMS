@@ -155,3 +155,17 @@ function test_store_zone_screens_write_through_the_shared_functions()
 		pg_assert_false(strpos($source, 'INSERT INTO zones') !== false || strpos($source, 'INSERT INTO tax_zones') !== false, $file . ' writes no zone row itself');
 	}
 }
+
+// A country's code is any text up to 50 characters (POST /store/countries,
+// the countries screen); the zone writes took only two or three letters, so
+// a country the store holds (XK-KOS, GB-SCT) could not be put in a zone.
+function test_api_store_zone_country_code_takes_every_stored_code()
+{
+	pg_assert_same('TR', api_store_zone_country_code_clean(' tr '), 'an ISO code, in capitals');
+	pg_assert_same('GB-SCT', api_store_zone_country_code_clean('GB-SCT'), 'a longer code the countries screen allows');
+	pg_assert_same('XK1', api_store_zone_country_code_clean('XK1'), 'digits too');
+	pg_assert_same(null, api_store_zone_country_code_clean('   '), 'blank is refused');
+	pg_assert_same(null, api_store_zone_country_code_clean(array('TR')), 'a list is refused');
+	pg_assert_same(null, api_store_zone_country_code_clean(12), 'a number is refused');
+	pg_assert_same(null, api_store_zone_country_code_clean(str_repeat('A', 51)), 'longer than the column is refused');
+}

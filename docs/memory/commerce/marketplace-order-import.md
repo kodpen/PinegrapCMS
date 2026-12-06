@@ -4,7 +4,7 @@ description: Rules for importing marketplace orders (includes/api/outbound/order
 ---
 
 ## What is the unit of import?
-- The unit is the PACKAGE: `marketplace_order_map` is UNIQUE on `(account_id, remote_package_id)`. Keying on the order number would count a second package of the same order as a duplicate.
+- The unit is the PACKAGE: `marketplace_order_map` is UNIQUE on `(account_id, remote_package_id)`. Keyed on the order number, an order's second package would be a duplicate.
 
 ## In what order is the map row written?
 - The map row is written BEFORE the order. No transaction: on a retry it alone stops a second order.
@@ -22,12 +22,12 @@ description: Rules for importing marketplace orders (includes/api/outbound/order
 - A product matched without a mapping is mapped then under `code`, or its stock change never enters the queue. `INSERT IGNORE`: one already mapped under another code (a second barcode) keeps its row; a plain INSERT would end the job on the duplicate key (PR #1452).
 
 ## How do packages arrive?
-- By the job's pull and by `marketplace_webhook.php` (`marketplace-webhook-receiver.md`), both through `mp_import_order()`. The receiver accepts nothing; `mp_sync_approve_pending()` does on the next pull, so turning auto-accept on also accepts the last day's still-`Created` packages, n11's too (PR #1453).
+- By the job's pull and by `marketplace_webhook.php` (`marketplace-webhook-receiver.md`), both through `mp_import_order()`; an older copy is skipped (`marketplace-order-older-delivery.md`). The receiver accepts nothing; `mp_sync_approve_pending()` does on the next pull, so turning auto-accept on also accepts the last day's still-`Created` packages, n11's too (PR #1453).
 
 ## How is a refused package tried again?
 - A `failed` row with `order_id` 0 (refused before any order was written) is re-claimed when the feed hands the package back: one `UPDATE ... SET status='importing' WHERE status='failed' AND order_id=0`; only the pass that changed the row writes (`mp_import_claimed()`).
 - An `importing` row with `order_id` 0 is NOT retried: it may be a write in progress or a half-written order.
-- The package only comes back if its `lastModifiedDate` falls in the window, so the Imported orders card has "Try again" (`mp_action=retry_orders`, shown while such rows exist): it moves `last_order_pull` back to the oldest one's `remote_timestamp` (the fallback `imported_timestamp` minus 3 h), never forward. `remote_timestamp` is on the pull cursor's own scale; an extra margin would read packages no pull ever read and import them as new orders. Re-reading is safe: imported packages are skipped.
+- The package only comes back if its `lastModifiedDate` falls in the window, so the Imported orders card has "Try again" (`mp_action=retry_orders`, shown while such rows exist): it moves `last_order_pull` back to the oldest one's `remote_timestamp` (the fallback `imported_timestamp` minus 3 h), never forward. `remote_timestamp` is on the cursor's scale; a margin would import packages no pull read as new orders. Re-reading is safe.
 - The pull's cursor write is compare-and-set on the cursor it started from, so a Try again pressed during a pull survives (#1021).
 - Symptom before the fix (#1021): after matching the product the package stayed "Failed" for ever; the import answered `skipped` and the queue's "Try again" only reset `marketplace_sync_queue`.
 

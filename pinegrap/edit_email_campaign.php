@@ -125,9 +125,13 @@ if (!$_POST) {
         $output_heading = lang('Edit Campaign');
         $output_subheading = lang('Update this e-mail campaign\'s properties.');
         
+        // Return in a text field presses the form's first submit button; the
+        // content card's "Take the design again" and "Send a test" come
+        // before Save, so a hidden, nameless one that only saves goes first.
         $output_form_start =
             '<form name="form" action="edit_email_campaign.php" method="post">
                 ' . get_token_field() . '
+                <button type="submit" class="visually-hidden" tabindex="-1" aria-hidden="true"></button>
                 <input type="hidden" name="send_to" value="' . h(($_GET['send_to'] ?? '')) . '" />
                 <input type="hidden" name="id" value="' . h($_GET['id']) . '">';
         

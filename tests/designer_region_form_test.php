@@ -106,3 +106,39 @@ function test_designer_region_edit_screens_keep_the_stored_type()
 		pg_assert_contains('name="submit_delete" value="Delete" formnovalidate', (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file), $file . ': Delete works with a blank name');
 	}
 }
+
+// A save posted from a form opened while the region was a designer region,
+// after it became a common region (its type changed on the list or on its
+// own screen), is not written: the form posts the type it was opened with,
+// so the region went back to a designer region and the content its granted
+// content editors wrote meanwhile was overwritten. Nothing is written; the
+// common region screen opens with a message.
+function test_designer_region_save_refused_for_a_common_region()
+{
+	$source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_designer_region.php'));
+	$save = strpos($source, 'list($name, $content) = pg_designer_region_form_values($_POST);');
+	$guard = strpos($source, "if (db_value(\"SELECT cregion_designer_type FROM cregion WHERE cregion_id = '\" . \$id . \"'\") !== 'yes') {", (int) $save);
+
+	pg_assert_true($save !== false, 'save branch');
+	pg_assert_true($guard !== false, 'the stored type is read on save');
+	pg_assert_true($guard < strpos($source, 'UPDATE cregion'), 'before the UPDATE');
+	pg_assert_contains("\$liveform_common = new liveform('edit_common_region');", substr($source, (int) $guard, 800), 'the message waits on the common region screen');
+	pg_assert_contains("lang('This region was made a common region after the screen was opened, so your changes were not saved. It is edited here.')", $source, 'the message');
+	pg_assert_contains("/edit_common_region.php?id=' . \$id);", substr($source, (int) $guard, 800), 'which is opened');
+}
+
+// Duplicate Designer Region opened for a common region (a stale link, a type
+// changed meanwhile, a hand-typed id) made a designer region copy of it; of
+// a common region made a shared component, a copy of the content kept from
+// before the conversion. It hands the region to Duplicate Common Region,
+// which keeps the type and copies the component, before anything is written.
+function test_designer_region_duplicate_hands_a_common_region_on()
+{
+	$source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/duplicate_designer_region.php'));
+	$guard = strpos($source, "if (db_value(\"SELECT cregion_designer_type FROM cregion WHERE cregion_id = '\" . \$id . \"'\") !== 'yes') {");
+
+	pg_assert_true($guard !== false, 'the stored type is read');
+	pg_assert_true($guard > strpos($source, 'validate_token_field();'), 'after the token check');
+	pg_assert_true($guard < strpos($source, 'INSERT INTO cregion'), 'before the INSERT');
+	pg_assert_contains("/duplicate_common_region.php?id=' . \$id . '&token=' . urlencode((string) (\$_SESSION['software']['token'] ?? '')));", substr($source, (int) $guard, 600), 'Duplicate Common Region makes the copy');
+}

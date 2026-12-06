@@ -67,9 +67,9 @@ $vet_grid = function () use ($widget_root, $row, $loop, $vet_card) {
 // vet list with the filter set.
 $vet_filter_bar = function () use ($el, $link, $span, $query, $species_titles) {
     $children = array($span(lang('Pets'), 'small fw-semibold text-body-secondary me-1', lang('Label')));
-    $children[] = $link(lang('All'), '{{page:vets}}', 'btn btn-sm btn-outline-secondary rounded-pill');
+    $children[] = $link(lang('All'), '{{page:vets}}', 'btn btn-sm btn-outline-secondary');
     foreach ($species_titles as $v) {
-        $children[] = $link($v, '{{page:vets}}?' . $query(array('species' => $v)), 'btn btn-sm btn-outline-secondary rounded-pill');
+        $children[] = $link($v, '{{page:vets}}?' . $query(array('species' => $v)), 'btn btn-sm btn-outline-secondary');
     }
     return $el('nav', 'd-flex flex-wrap align-items-center gap-2 mb-4', lang('Filters'), $children);
 };
@@ -151,12 +151,12 @@ $vet_pages[] = array(
                         $el('div', 'p-4 rounded-4 bg-body-tertiary mb-4', lang('Appointment Request'), array(
                             $heading('h2', lang('Rather ask first?'), 'h5 fw-semibold mb-2'),
                             $para(lang('Tell us about your pet and the reception finds the right vet and time, usually the same day.'), 'small text-body-secondary mb-3'),
-                            $link(lang('Book an Appointment'), '{{page:appointment}}', 'btn btn-sm btn-outline-primary rounded-pill px-3'),
+                            $link(lang('Book an Appointment'), '{{page:appointment}}', 'btn btn-sm btn-outline-primary px-3'),
                         )),
-                        $el('div', 'p-4 rounded-4 bg-danger-subtle text-danger-emphasis mb-4', lang('Emergencies'), array(
+                        $el('div', 'p-4 rounded-4 bg-primary-subtle text-primary-emphasis mb-4', lang('Emergencies'), array(
                             $heading('h2', lang('An emergency?'), 'h5 fw-semibold mb-2'),
                             $para(lang('Do not wait for a free time: call the emergency line, day or night.'), 'small mb-3'),
-                            $link($practice['emergency'], 'tel:' . preg_replace('/[^0-9+]/', '', $practice['emergency']), 'btn btn-sm btn-danger rounded-pill px-3'),
+                            $link($practice['emergency'], 'tel:' . preg_replace('/[^0-9+]/', '', $practice['emergency']), 'btn btn-sm btn-danger px-3'),
                         )),
                         $el('div', 'p-4 rounded-4 border', lang('Opening hours'), array(
                             $heading('h2', lang('Opening hours'), 'h5 fw-semibold mb-3'),
@@ -317,7 +317,7 @@ $vet_widgets['vet_detail'] = array(
                 $icon('bi-person-x', 'display-5 text-body-tertiary'),
                 $heading('h2', lang('Vet not found'), 'h3 fw-semibold mt-3'),
                 $para(lang('This vet could not be found. They may have moved on, or the page was renamed.'), 'text-body-secondary mb-4', $bind('not_found')),
-                $link(lang('See the vets'), '{{page:vets}}', 'btn btn-primary rounded-pill px-4'),
+                $link(lang('See the vets'), '{{page:vets}}', 'btn btn-primary px-4'),
             ), $show_when('record_not_found')),
             $el('article', '', lang('Vet'), array(
                 $el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-2 mb-4', lang('Toolbar'), array(
@@ -361,8 +361,8 @@ $vet_widgets['vet_detail'] = array(
                             ), '6'),
                         ), '3', '', 'mb-4'),
                         $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
-                            $record_link(lang('Book with this vet'), 'appointment', 'vet', 'name', 'btn btn-primary rounded-pill px-4'),
-                            $link(lang('Pick a Free Time'), '{{page:book_online}}', 'btn btn-outline-primary rounded-pill px-4'),
+                            $record_link(lang('Book with this vet'), 'appointment', 'vet', 'name', 'btn btn-primary px-4'),
+                            $link(lang('Pick a Free Time'), '{{page:book_online}}', 'btn btn-outline-primary px-4'),
                             $record_link(lang('Pet Care Articles'), 'blog', 'species', 'species', 'btn btn-link'),
                         )),
                     ), '7', '8'),

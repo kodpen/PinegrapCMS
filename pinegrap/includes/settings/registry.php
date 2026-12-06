@@ -480,6 +480,7 @@ function pg_settings_categories()
             'sections' => array(
                 'pgset-channel'     => lang('Update channel'),
                 'pgset-maintenance' => lang('Maintenance mode'),
+                'pgset-development' => lang('Development mode'),
                 'pgset-cron'        => lang('Scheduled jobs'),
                 'pgset-backup'      => lang('Backups'),
                 'pgset-storage'     => lang('Storage'),
@@ -492,6 +493,7 @@ function pg_settings_categories()
             'keywords' => array(
                 'pgset-channel'     => pg_settings_keywords(lang('update, channel, beta, stable, version')),
                 'pgset-maintenance' => pg_settings_keywords(lang('maintenance, offline, closed, 503, coming soon, health, uptime, monitor')),
+                'pgset-development' => pg_settings_keywords(lang('development, environment, debug, source files, integrity, security alert')),
                 'pgset-cron'        => pg_settings_keywords(lang('cron, scheduled, task, job, schedule, automatic')),
                 'pgset-backup'      => pg_settings_keywords(lang('backup, zip, ftp, s3, retention, remote, archive')),
                 'pgset-storage'     => pg_settings_keywords(lang('storage, object storage, s3, bucket, endpoint, files, uploads')),
@@ -562,6 +564,7 @@ function pg_settings_categories()
                 'pgset-ws-mcp'               => lang('MCP servers'),
                 'pgset-ws-bulk'              => lang('Bulk changes by the assistants'),
                 'pgset-ws-canvas-templates'  => lang('Canvas templates'),
+                'pgset-ws-assist'            => lang('Assistant jobs in flows'),
             ),
             'keywords' => array(
                 'pgset-ws-claude'            => pg_settings_keywords(lang('workspace, claude, assistant, routine, key, secret, daily summary, connection')),
@@ -571,10 +574,14 @@ function pg_settings_categories()
                 'pgset-ws-bulk'              => pg_settings_keywords(lang('workspace, bulk changes, assistant, delete in bulk, claude, pinegrap ai')),
                 'pgset-ws-mcp'               => pg_settings_keywords(lang('workspace, mcp, mcp server, tools')),
                 'pgset-ws-canvas-templates'  => pg_settings_keywords(lang('workspace, canvas, template, design, agent, named layers')),
+                'pgset-ws-assist'            => pg_settings_keywords(lang('workspace, flows, assistant jobs, stop all, do not touch, token share, outside assistants')),
             ),
             'lists' => array(
                 'ws_agent' => 2,
                 'ws_mcp'   => 3,
+                // Assistant jobs in flows: its drawer's entries, its area checks.
+                'ws_assist_never' => 1,
+                'ws_assist_outside_areas' => 1,
             ),
         ),
 

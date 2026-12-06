@@ -50,6 +50,22 @@ function test_store_credit_staff_issue_last_day_runs_to_its_end()
 	pg_assert_same('date', pg_credit_staff_issue_input('5', '31.12.2026', 'x', $now)['error'], 'another format');
 }
 
+/**
+ * gift_cards.expires_at is INT UNSIGNED: a last day whose end it cannot hold
+ * (a year typed as 2206 for 2026) is refused as a date, not written clipped
+ * to 2106 or failed with "could not be written".
+ */
+function test_store_credit_staff_issue_last_day_fits_the_column()
+{
+	$now = mktime(12, 0, 0, 11, 4, 2026);
+
+	pg_assert_same('date', pg_credit_staff_issue_input('5', '2206-11-04', 'x', $now)['error'], 'past what expires_at holds');
+	pg_assert_same(-1, pg_credit_last_day_expires('9999-12-31', $now), 'the shared reader refuses it too');
+
+	$last = date('Y-m-d', 4294967295 - 86400);
+	pg_assert_same('', pg_credit_staff_issue_input('5', $last, 'x', $now)['error'], 'the last day the column can still end');
+}
+
 function test_store_credit_staff_issue_needs_a_reason()
 {
 	$now = mktime(12, 0, 0, 11, 4, 2026);
@@ -139,6 +155,24 @@ function test_store_credit_staff_gift_card_info()
  * and amounts show the character once, and a symbol typed as markup shows
  * as text.
  */
+/**
+ * The gift card screen's Store Credit card names the same last day as the
+ * customer's screen: a date staff set on the gift card screen ends the card
+ * too, so it is not "Never" there.
+ */
+function test_store_credit_staff_gift_card_info_last_day_reads_the_staff_date()
+{
+	$html = pg_credit_staff_gift_card_info_html(array('kind' => 'manual', 'reason' => '', 'expires_at' => 0, 'expiration_date' => '2026-12-15'), '#9');
+	pg_assert_contains('2026-12-15', $html, 'the date set on the gift card screen');
+	pg_assert_false(strpos($html, h(lang('Never'))) !== false, 'not never');
+
+	$earlier = pg_credit_staff_gift_card_info_html(array('kind' => 'manual', 'reason' => '', 'expires_at' => mktime(0, 0, 0, 12, 1, 2026), 'expiration_date' => '2026-11-20'), '#9');
+	pg_assert_contains('2026-11-20', $earlier, 'the earlier of the two ends');
+
+	$edit = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_gift_card.php');
+	pg_assert_contains("'expiration_date' => \$gift_card['expiration_date']", $edit, 'the gift card screen hands the date over');
+}
+
 function test_store_credit_staff_money_shows_the_symbol_once()
 {
 	pg_assert_same('₺' . pg_format_number(0, 2), pg_credit_staff_money(0, '&#8378;'), 'the lira sign, not &#8378;');
@@ -147,4 +181,62 @@ function test_store_credit_staff_money_shows_the_symbol_once()
 	pg_assert_same('$' . pg_format_number(12.5, 2), pg_credit_staff_money(1250, '$'), 'a plain symbol');
 	pg_assert_same('&lt;b&gt;TL&lt;/b&gt;' . pg_format_number(1, 2), pg_credit_staff_money(100, '<b>TL</b>'), 'markup shows as text');
 	pg_assert_same('&lt;i&gt;' . pg_format_number(1, 2), pg_credit_staff_money(100, '&lt;i&gt;'), 'an escaped tag stays text');
+}
+
+/**
+ * Every credit kind keeps its own name: a referral reward used to read
+ * "Gift card" on the customer's screen and on the gift card screen.
+ */
+function test_store_credit_staff_kind_label_names_every_credit_kind()
+{
+	pg_assert_same(lang('Referral'), pg_credit_staff_kind_label('referral'), 'referral reward');
+	pg_assert_same(lang('Reward points'), pg_credit_staff_kind_label('points'));
+	pg_assert_same(lang('Refund'), pg_credit_staff_kind_label('refund'));
+	pg_assert_same(lang('Issued by staff'), pg_credit_staff_kind_label('manual'));
+	pg_assert_same(lang('Gift card'), pg_credit_staff_kind_label('gift'));
+	pg_assert_same(lang('Gift card'), pg_credit_staff_kind_label(''), 'no kind');
+
+	$html = pg_credit_staff_gift_card_info_html(array('kind' => 'referral', 'reason' => '', 'expires_at' => 0), '#9');
+	pg_assert_contains(h(lang('Referral')), $html, 'the gift card screen names it too');
+}
+
+/**
+ * The customer's screen shows the day the card really stops: the checkout
+ * stops it at the earlier of expires_at and an expiration date staff set on
+ * the gift card screen; the column used to read "Never" (or a later day) for
+ * a card that date had already closed.
+ */
+function test_store_credit_staff_last_day_is_the_earlier_end()
+{
+	$end = mktime(0, 0, 0, 1, 1, 2027);
+
+	pg_assert_same('', pg_credit_staff_last_day(array('expires_at' => 0, 'expiration_date' => '0000-00-00')), 'never');
+	pg_assert_same('', pg_credit_staff_last_day(array('expires_at' => 0)), 'no date column');
+	pg_assert_same('2026-12-31', pg_credit_staff_last_day(array('expires_at' => $end, 'expiration_date' => '2026-12-31')), 'as issued');
+	pg_assert_same('2026-12-20', pg_credit_staff_last_day(array('expires_at' => 0, 'expiration_date' => '2026-12-20')), 'a date set on the gift card screen');
+	pg_assert_same('2026-12-20', pg_credit_staff_last_day(array('expires_at' => $end, 'expiration_date' => '2026-12-20')), 'moved earlier');
+	pg_assert_same('2026-12-31', pg_credit_staff_last_day(array('expires_at' => $end, 'expiration_date' => '2027-03-31')), 'a later date does not extend it');
+}
+
+/**
+ * A void line is recognised in every language the panel offers, whatever the
+ * panel speaks now: a card voided before the panel's language was changed
+ * used to read Used, without its reason.
+ */
+function test_store_credit_staff_void_lines_cover_every_panel_language()
+{
+	$lines = pg_credit_staff_void_lines();
+	$source = 'Store credit voided on {var:1}: {var:2}';
+
+	pg_assert_true(in_array($source, $lines, true), 'English');
+
+	foreach (array_keys(pg_software_languages()) as $code) {
+		$wording = lang(array('string' => $source, 'language' => $code, 'if_known' => true));
+
+		if (is_string($wording)) {
+			pg_assert_true(in_array($wording, $lines, true), 'the ' . $code . ' line');
+		}
+	}
+
+	pg_assert_same('Yanlış müşteri', pg_credit_staff_void_reason('Mağaza kredisi 2026-11-12 tarihinde iptal edildi: Yanlış müşteri', $lines), 'a Turkish void read under any panel language');
 }

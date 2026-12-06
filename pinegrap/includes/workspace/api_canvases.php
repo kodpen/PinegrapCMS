@@ -326,8 +326,29 @@ function ws_canvas_versions_merge($parts)
 }
 
 /**
+ * One bound table as the API gives it: its name and row count when the
+ * caller reaches it, else counted and nameless. Pure.
+ *
+ * @param array      $row   ws_canvas_tables() row
+ * @param array|null $table the table, null when the caller does not reach it
+ * @return array
+ */
+function ws_api_canvas_one_table_row($row, $table)
+{
+    return array(
+        'id'        => (int) $row['table_id'],
+        'name'      => $table ? (string) $table['name'] : '',
+        'access'    => (string) $row['access'],
+        'reached'   => (bool) $table,
+        'row_count' => $table ? (int) $table['row_count'] : null,
+    );
+}
+
+/**
  * The tables bound to the canvas as the API gives them: the name and the
- * row count of each the owner reaches, the rest counted and nameless.
+ * row count of each the caller reaches, the rest counted and nameless.
+ * Claude's key reaches only the tables of channels Claude may be asked in
+ * (ws_api_wtable_reachable()), as the table routes give them.
  *
  * @param array $viewer
  * @param int   $message_id
@@ -339,13 +360,12 @@ function ws_api_canvas_one_tables($viewer, $message_id)
 
     foreach (ws_canvas_tables($message_id) as $row) {
         $table = ws_wtable_for($viewer, $row['table_id'], 'view');
-        $out[] = array(
-            'id'        => (int) $row['table_id'],
-            'name'      => $table ? (string) $table['name'] : '',
-            'access'    => (string) $row['access'],
-            'reached'   => (bool) $table,
-            'row_count' => $table ? (int) $table['row_count'] : null,
-        );
+
+        if ($table && !ws_api_wtable_reachable($viewer, $table)) {
+            $table = null;
+        }
+
+        $out[] = ws_api_canvas_one_table_row($row, $table);
     }
 
     return $out;
@@ -434,8 +454,10 @@ function ws_api_canvas_one_or_404($viewer, $id)
 
 /**
  * The canvas a write names: the message, its channel and the canvas, with
- * the channel checked for a write. The parts' own writers check who may
- * write them (ws_api_canvas_agent()).
+ * the channel checked for a write; Claude's key writes only in the channel
+ * of a request it works on, a table bound or a version put back as much as
+ * a part drawn. The parts' own writers check who may write them
+ * (ws_api_canvas_agent()).
  *
  * @param array $viewer
  * @param int   $id
@@ -449,6 +471,8 @@ function ws_api_canvas_one_write_target($viewer, $id)
     if (!ws_can_post_channel($viewer, $channel)) {
         api_fail(403, 'forbidden', lang('You cannot post in that channel.'));
     }
+
+    ws_api_claude_write_hold($channel);
 
     return $found + array('channel' => $channel);
 }
@@ -473,13 +497,21 @@ function ws_api_canvases_tables_bind($params)
     $message = $found['message'];
     $table_id = (int) $params['table_id'];
     $access = (string) ($params['access'] ?? 'read');
+    $table = ws_wtable_for($viewer, $table_id, 'view');
+
+    // A table the key does not reach is not there for it, as GET
+    // /workspace/tables/{id} answers it.
+    if ($table && !ws_api_wtable_reachable($viewer, $table)) {
+        ws_api_canvas_table_fail('not_found');
+    }
+
     $code = ws_canvas_table_bind_check($viewer, $message, $table_id, $access);
 
     if ($code !== '') {
         ws_api_canvas_table_fail($code);
     }
 
-    api_dry_run_stop('updated', 'workspace_canvas_table', array(
+    api_dry_run_stop(ws_api_canvas_bind_would(ws_canvas_table_binding((int) $message['id'], $table_id)), 'workspace_canvas_table', array(
         'canvas_id' => (int) $message['id'],
         'table_id'  => $table_id,
         'access'    => $access,
@@ -528,6 +560,18 @@ function ws_api_canvases_tables_unbind($params)
     }
 
     api_ok(ws_api_canvas_one_present($viewer, ws_message($message['id'])));
+}
+
+/**
+ * What a bind would do, as its dry run says it: a table not bound yet is
+ * bound anew, a bound one has its access changed. Pure.
+ *
+ * @param array|null $bound ws_canvas_table_binding(), null when not bound
+ * @return string created | updated
+ */
+function ws_api_canvas_bind_would($bound)
+{
+    return $bound ? 'updated' : 'created';
 }
 
 /**

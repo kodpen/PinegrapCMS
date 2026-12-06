@@ -443,21 +443,6 @@ function pg_tr_sitemap($content)
 }
 
 /**
- * The robots.txt rules of the hidden pages, repeated under every language
- * directory (get_robots.txt.php).
- */
-function pg_tr_robots_rules($rules)
-{
-    if (!pg_tr_ready() || !pg_tr_languages()) {
-        return $rules;
-    }
-
-    pg_tr_load();
-
-    return pg_tr_robots_render($rules);
-}
-
-/**
  * After a page is saved in the Visual Page Editor: for every language set to
  * translate on save whose engine works without the Translations screen
  * (Pinegrap AI, Claude, Google), the page's pending texts become a job. The

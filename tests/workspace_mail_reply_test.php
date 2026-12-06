@@ -32,7 +32,10 @@ function test_workspace_mail_reply_subject()
 	pg_assert_same('RE: Order 15 [#T7]', ws_mail_reply_subject('RE: Order 15', 7), 'already an answer');
 	pg_assert_same('Ynt: Sipariş [#T7]', ws_mail_reply_subject('Ynt: Sipariş', 7), 'a Turkish mail program\'s answer');
 	pg_assert_same('Re: Order 15 [#T7]', ws_mail_reply_subject('Re: Order 15 [#T7]', 7), 'the tag is not added twice');
-	pg_assert_same('Re: Order [#T3] [#T7]', ws_mail_reply_subject('Order [#T3]', 7), 'another conversation\'s tag is not ours');
+	pg_assert_same('Re: Order [#T7]', ws_mail_reply_subject('Order [#T3]', 7), 'another conversation\'s tag is removed');
+	pg_assert_same('Re: Broken mug [#T9]', ws_mail_reply_subject('Re: [#T4] Broken mug', 9), 'a foreign tag in front gives way to ours');
+	pg_assert_same(9, ws_mail_subject_tag(ws_mail_reply_subject('Re: [#T4] Broken mug [#T9]', 9)), 'the first tag of an answer is the conversation\'s own');
+	pg_assert_same(1, preg_match_all('/\[#T[0-9]+\]/', ws_mail_reply_subject('Order [#T[#T3]4]', 7)), 'a tag nested in another leaves no tag behind');
 	pg_assert_same('Re: [#T7]', ws_mail_reply_subject('', 7), 'no subject');
 	pg_assert_true(mb_strlen(ws_mail_reply_subject(str_repeat('ş', 300), 7)) <= 255, 'fits the column');
 	pg_assert_same(7, ws_mail_subject_tag(ws_mail_reply_subject(str_repeat('ş', 255), 7)), 'a subject as long as the column keeps the tag');

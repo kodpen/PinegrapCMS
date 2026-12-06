@@ -43,6 +43,8 @@ function test_supplier_feed_drafts_category_names()
 	pg_assert_same(array('Ev/Mutfak', 'Mutfak'), pg_supplier_feed_category_names('Ev/Mutfak'), 'a slash path');
 	pg_assert_same(array('Mutfak'), pg_supplier_feed_category_names('Mutfak'), 'one name');
 	pg_assert_same(array(), pg_supplier_feed_category_names('  '), 'none');
+	pg_assert_same(array('Ev > Mutfak >', 'Mutfak'), pg_supplier_feed_category_names('Ev > Mutfak >'), 'a trailing separator: the last step that has a name');
+	pg_assert_same(array('/Mutfak/', 'Mutfak'), pg_supplier_feed_category_names('/Mutfak/'), 'separators around one name');
 }
 
 function test_supplier_feed_drafts_set_name()
@@ -111,4 +113,35 @@ function test_supplier_feed_drafts_record_values()
 	pg_assert_same('M1', $values['model'], 'the model code, trimmed');
 	pg_assert_same('<p>Kupa</p>', $values['description'], 'the description');
 	pg_assert_same(array('https://x.test/1.jpg', 'https://x.test/2.jpg'), $values['images'], 'the pictures');
+}
+
+function test_supplier_feed_drafts_found_since_apply()
+{
+	$group = array('model' => 'M1', 'new' => array(array('key' => 'A'), array('key' => 'b'), array('key' => 'C')), 'products' => array(4));
+
+	pg_assert_same(array(
+		'group'     => array('model' => 'M1', 'new' => array(array('key' => 'C')), 'products' => array(4, 9)),
+		'found'     => array('A' => 9),
+		'ambiguous' => array('b'),
+	), pg_supplier_feed_draft_found($group, array('a' => 9), array('b' => true)), 'a record a product took since the apply is no draft but joins the model; a code two products hold makes none');
+
+	pg_assert_same(array('group' => $group, 'found' => array(), 'ambiguous' => array()), pg_supplier_feed_draft_found($group, array(), array()), 'nothing found: the group as it was');
+}
+
+function test_supplier_feed_drafts_set_ids()
+{
+	pg_assert_same(array(5, 6), pg_supplier_feed_draft_set_ids(array('group_id' => 3, 'product_ids' => array(5, '6'), 'errors' => array()), 2), 'every variant made');
+	pg_assert_same(array(5, 0, 7), pg_supplier_feed_draft_set_ids(array('group_id' => 3, 'product_ids' => array(5, 0, 7), 'errors' => array()), 3), 'a variant not made is 0, the made ones are kept, so the next pull makes no second set');
+	pg_assert_same(array(5, 0), pg_supplier_feed_draft_set_ids(array('group_id' => 3, 'product_ids' => array(5), 'errors' => array()), 2), 'a short list is filled with 0');
+	pg_assert_same(null, pg_supplier_feed_draft_set_ids(array('group_id' => 0, 'product_ids' => array(), 'errors' => array(array('field' => 'name'))), 2), 'refused: nothing made');
+	pg_assert_same(null, pg_supplier_feed_draft_set_ids(array('group_id' => 3, 'product_ids' => array(0, 0), 'errors' => array()), 2), 'no variant made');
+}
+
+function test_supplier_feed_drafts_todo()
+{
+	$groups = array(array('model' => 'M1'), array('model' => 'M2'), array('model' => ''));
+
+	pg_assert_same($groups, pg_supplier_feed_draft_todo($groups, array()), 'a file worked first: every group');
+	pg_assert_same(array(array('model' => 'M2'), array('model' => '')), pg_supplier_feed_draft_todo($groups, array('bucket' => 3, 'left' => 1)), 'a file worked again after a cut: the groups that failed before it are not tried or counted again');
+	pg_assert_same(array(), pg_supplier_feed_draft_todo($groups, array('left' => 5)), 'more left than groups: none');
 }

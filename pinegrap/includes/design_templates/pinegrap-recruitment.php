@@ -123,6 +123,10 @@ $recruitment_css = implode("\n", array(
     // A figure of the agency and a salary band: figures of one width.
     '.prc-stat{font-family:var(--pg-font-heading);font-variant-numeric:tabular-nums;letter-spacing:-.02em}',
     '.prc-salary{font-variant-numeric:tabular-nums}',
+    // A consultant's and a quoted person's initials: a round badge of one
+    // size, whatever the letters.
+    '.prc-initials{width:3rem;height:3rem}',
+    '.prc-initials-lg{width:7.5rem;height:7.5rem}',
     // What a candidate or an employer says: a little larger, in the
     // heading face.
     '.prc-quote{font-family:var(--pg-font-heading);font-size:1.075rem;line-height:1.55}',
@@ -168,7 +172,7 @@ $recruitment_css = implode("\n", array(
 
 return array(
     'name'        => lang('Recruitment Agency'),
-    'version'     => '1.0.3',
+    'version'     => '2.0.0',
     'framework'   => 'bootstrap5',
     'order'       => 137,
     'icon'        => 'bi-person-workspace',
@@ -228,7 +232,7 @@ return array(
     // The template's own look: its prc- rules in one User Styles entry, and
     // its two fonts.
     'assets'      => array(
-        'css'   => pg_design_template_user_styles(array(), $recruitment_css),
+        'css'   => pg_design_template_user_styles(array('recruitment-search', 'recruitment-board', 'recruitment-salaries'), $recruitment_css),
         'fonts' => json_encode($recruitment_fonts),
     ),
 );

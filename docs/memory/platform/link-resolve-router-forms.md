@@ -1,6 +1,6 @@
 ---
 name: link-resolve-router-forms
-description: Address forms the link resolver answers as the router does (#13373): other URI schemes, old /pages/ addresses, a short link stored form, the bare panel directory; what it does not model
+description: Address forms the link resolver answers as the router does (#13373, #13374): other schemes, old /pages/ addresses, short link stored form, panel directory, language directory
 module: link_resolve
 ---
 
@@ -18,7 +18,11 @@ module: link_resolve
 ## Is the bare control panel directory the backend?
 - Yes: `/pinegrap` (no slash) is class `backend`; the web server opens it as the directory. `/pinegrapx` is still a site name.
 
+## How is a link under a language directory resolved?
+- `/en/about` is the page `about`: `pg_link_split_language()` cuts the first segment when it is a prefix the site has (`pg_tr_prefix_map()`, compared as written, as `router.php` does), and the rest is resolved as usual. `/en` is the home page; `/en/logo.png` is the file (the router sends it to `/logo.png`).
+- The SEO pass does it through `pg_link_resolve_site_item()` in `pg_seo_resolve_link()`; before #13374 it reported such a link as broken (`seo_link.type = 'unknown'`). The prototype viewer splits it itself, as it needs the language (`pg_proto_split_language()` delegates).
+- `pg_link_parse()` does not cut it: the prototype viewer reads the language from the item it returns.
+
 ## What does the resolver still not model?
-- A language directory (`/en/about`): the prototype viewer splits it itself; the SEO pass does not (bug #13374).
 - Router names with no page or file behind them: `mcp.php`, `.well-known/...`, `llms.txt`, the site icon names, `@handle`, a token short link (43 characters), a pattern short link (`*`). They answer `unknown`.
 - Recycled short links are in the maps, so a link to one counts as reaching it though the router answers 404.

@@ -154,6 +154,8 @@ function test_feedback_sends_reminder_and_period()
 	pg_assert_false(pg_feedback_reminder_due(array('reminded_at' => $now - 3600) + $sent, $now), 'one reminder only');
 	pg_assert_false(pg_feedback_reminder_due(array('answered_at' => $now - 3600) + $sent, $now), 'answered');
 	pg_assert_false(pg_feedback_reminder_due(array('status' => PG_FEEDBACK_ANSWERED) + $sent, $now), 'answered status');
+	pg_assert_false(pg_feedback_reminder_due(array('stopped' => 1) + $sent, $now), "\"Don't ask me again\" said on the survey");
+	pg_assert_true(pg_feedback_reminder_due(array('stopped' => 0) + $sent, $now), 'not stopped');
 	pg_assert_false(pg_feedback_reminder_due(array('sent_at' => $now - 30 * 86400) + $sent, $now), 'its link no longer holds');
 
 	$last = (int) (new DateTime('2026-05-20 10:00:00', new DateTimeZone('UTC')))->getTimestamp();
@@ -207,4 +209,36 @@ function test_feedback_sends_link_signed_at_the_send()
 	$sign = strpos($source, 'pg_feedback_set_due($row[\'id\'], (int) $now, pg_feedback_key());');
 	pg_assert_true(($claim !== false) && ($sign !== false) && ($sign > $claim), 'signed again once claimed');
 	pg_assert_contains("'due_at' => (int) \$now", $source, 'the sender signs at the send time');
+}
+
+// The reminder looks again at the person since the send: "Don't ask me
+// again" on any of their surveys, a bounced or complained address, or a
+// commercial survey's consent withdrawn holds it back.
+function test_feedback_sends_reminder_looks_again()
+{
+	$source = pg_test_function_source('pg_feedback_job_run');
+	$remind = strpos($source, 'call_user_func($sender, $row, $survey, true);');
+	$consent = strpos($source, 'pg_feedback_consent_refusal($survey[\'purpose\'], $row[\'channel\']');
+	$stopped = strpos($source, 'SELECT MAX(stopped) FROM feedback_responses WHERE person_hash');
+	pg_assert_true(($remind !== false) && ($consent !== false) && ($consent < $remind), 'consent and bounce looked at before the reminder');
+	pg_assert_true(($stopped !== false) && ($stopped < $remind), 'a stop on any of the person\'s surveys');
+	pg_assert_contains('(reminded_at = 0) AND (stopped = 0)', $source, 'a stopped row never fills the reminder page');
+}
+
+// A course survey's row keeps no member id: the send finds the member by the
+// row's address, or every course survey was cancelled as a record gone.
+function test_feedback_sends_course_found_at_the_send()
+{
+	pg_assert_contains("'email' => \$row['recipient']", pg_test_function_source('pg_feedback_send_due'), 'the send hands over the address');
+	pg_assert_contains("user_email = '\" . e((string) (\$data['email'] ?? ''))", pg_test_function_source('pg_feedback_record_facts'), 'the member by the address');
+}
+
+// A round started and finished in one page writes back the same stored
+// value; pg_config_text_claim() counts an unchanged value as not claimed, so
+// every round after the first of a site with one page of contacts queued
+// nothing. The round's own claim on last_periodic_at already holds it.
+function test_feedback_sends_periodic_one_page_round()
+{
+	$source = pg_test_function_source('pg_feedback_periodic_run');
+	pg_assert_contains("(\$next !== \$read) && !pg_config_text_claim('feedback_periodic', \$read, \$next)", $source, 'an unchanged place needs no claim');
 }

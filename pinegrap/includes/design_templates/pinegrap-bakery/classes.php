@@ -5,7 +5,9 @@
  * Design template "Bakery", its baking classes: the staff page that adds a
  * class (the Baking Classes form, a collection, with the sample classes
  * written in when it is made), the list of every class with its level
- * filter, the class's own page and the list the home page places.
+ * filter, the class's own page, the list the home page places, and the
+ * workshop calendar (the dates, events of the site's calendars) with a
+ * page per date.
  * Included after parts.php in the same scope; returns
  * array('pages' => ..., 'widgets' => ...).
  *
@@ -85,6 +87,13 @@ $class_filter_bar = function () use ($el, $link, $span, $query, $level_titles) {
     return $el('nav', 'd-flex flex-wrap align-items-center gap-2 mb-4', lang('Filters'), $children);
 };
 
+// The motion of the workshop pages, node interactions played by pg_fx (the
+// template carries no script; nothing moves under reduced motion): a part
+// fading in as it scrolls into view, and a list whose items rise one after
+// another.
+$class_fade = array('effect' => 'fade', 'trigger' => 'view', 'duration' => 800);
+$class_rise = array('effect' => 'slide-up', 'trigger' => 'view', 'stagger' => 120);
+
 // ── Pages ───────────────────────────────────────────────────────────────
 
 // Every class, narrowed by level from the address, with how a class day
@@ -110,6 +119,7 @@ $class_pages[] = array(
                             $step(2, lang('Come with an apron'), lang('Everything else is at the bench: flour, tools, recipes and coffee.')),
                             $step(3, lang('Take it all home'), lang('What you bake, the recipes and, after the sourdough class, a starter of your own.')),
                         )),
+                        $link(lang('See the dates in the workshop calendar'), '{{page:workshops}}', 'btn btn-outline-primary rounded-pill px-4'),
                     ), '', '6'),
                     $col(array(
                         $el('div', 'p-4 p-lg-5 rounded-4 bg-primary-subtle', lang('Text'), array(
@@ -134,6 +144,69 @@ $class_pages[] = array(
     'sitemap'          => false,
     'tree'             => $page(array(
         $widget('class_detail'),
+    )),
+);
+
+// The workshop calendar: the dates of the coming classes, kept as events
+// of the site's calendars (Calendars in the control panel), each opening
+// its own page; beside them how a place is asked for. The calendar comes
+// in as it scrolls into view and the steps rise one after another.
+$class_pages[] = array(
+    'key'              => 'workshops',
+    'name'             => lang('workshop-calendar'),
+    'folder'           => 'public',
+    'title'            => lang('Workshop Calendar'),
+    'meta_description' => lang('The dates of the coming baking workshops at the bakery: sourdough, croissants, cake decorating and classes for children.'),
+    'tree'             => $page(array(
+        $page_header(lang('Workshop Calendar'), lang('The dates of our coming workshops. Open one for the time and the place, then ask for your seat at the long table.')),
+        $el('section', 'py-5', lang('Workshop Dates'), array(
+            $container(array(
+                $row(array(
+                    $col(array(
+                        $el('div', '', lang('Calendar'), array($widget('workshop_calendar')), array('_fx' => $class_fade)),
+                    ), '', '8'),
+                    $col(array(
+                        $el('aside', 'p-4 rounded-4 bg-primary-subtle', lang('How to Join'), array(
+                            $heading('h2', lang('Found a date?'), 'pbk-display h4 mb-3'),
+                            $el('ol', 'list-unstyled mb-4', lang('Steps'), array(
+                                $step(1, lang('Choose the class'), lang('Every workshop is one of our baking classes; its page tells what you bake and take home.')),
+                                $step(2, lang('Ask for your place'), lang('Name the date in your request; we confirm your place within a day.')),
+                                $step(3, lang('Follow it from your account'), lang('Your requests and our answers wait under My Class Places.')),
+                            ), array('_fx' => $class_rise)),
+                            $link(lang('See the baking classes'), '{{page:classes}}', 'btn btn-primary rounded-pill w-100 mb-2'),
+                            $link(lang('Ask for a place'), '{{page:class_booking}}', 'btn btn-outline-primary rounded-pill w-100'),
+                        )),
+                    ), '', '4'),
+                ), '4', '', 'g-lg-5'),
+            )),
+        ), $searchable('bky-workshops', lang('workshop dates, class calendar, upcoming classes, when, schedule'))),
+    )),
+);
+
+// One workshop date: the calendar's event page, then the way to a place.
+$class_pages[] = array(
+    'key'              => 'workshop',
+    'name'             => lang('workshop'),
+    'folder'           => 'public',
+    'title'            => lang('Workshop'),
+    'meta_description' => lang('A baking workshop at the bakery: the date, the time, where it is held and how to ask for a place.'),
+    'sitemap'          => false,
+    'tree'             => $page(array(
+        $widget('workshop_event'),
+        $el('section', 'py-5 border-top bg-body-tertiary', lang('Ask for a Place'), array(
+            $container(array(
+                $el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-3', lang('Text'), array(
+                    $el('div', '', lang('Title'), array(
+                        $heading('h2', lang('Want a seat at this workshop?'), 'pbk-display h4 mb-1'),
+                        $para(lang('Ask for a place and name the date; we confirm it within a day.'), 'text-body-secondary mb-0'),
+                    )),
+                    $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
+                        $link(lang('Ask for a place'), '{{page:class_booking}}', 'btn btn-primary rounded-pill px-4'),
+                        $link(lang('Workshop Calendar'), '{{page:workshops}}', 'btn btn-outline-secondary rounded-pill px-4'),
+                    )),
+                )),
+            )),
+        ), array('_fx' => $class_fade)),
     )),
 );
 
@@ -260,6 +333,34 @@ $class_widgets = array(
     ),
 );
 
+// The workshop calendar: the coming dates of every calendar of the site,
+// in the editor's layout for the upcoming view; each date opens the
+// workshop page.
+$class_widgets['workshop_calendar'] = array(
+    'page'   => 'workshops',
+    'slug'   => lang('calendar'),
+    'config' => array(
+        'regionType'                => 'calendar_view',
+        'calendar_ids'              => array(),
+        'default_view'              => 'upcoming',
+        'number_of_upcoming_events' => 12,
+        'event_page_id'             => '{{tab:workshop}}',
+        'empty_message'             => lang('No workshop dates are set yet. See the baking classes and ask for a place: we tell you the next date.'),
+    ),
+    'tree'   => 'starter',
+);
+// One workshop date, in the editor's layout for an event.
+$class_widgets['workshop_event'] = array(
+    'page'   => 'workshop',
+    'slug'   => lang('calendar-event'),
+    'config' => array(
+        'regionType'        => 'calendar_event_view',
+        'calendar_ids'      => array(),
+        'not_found_message' => lang('This workshop date could not be found. It may have passed; see the workshop calendar for the coming ones.'),
+    ),
+    'tree'   => 'starter',
+);
+
 // One class: the photo, the level, the name, the facts, the words and the
 // buttons that ask for a place or show the classes of the same level.
 $class_sample = $baking_classes['sourdough'];
@@ -321,8 +422,9 @@ $class_widgets['class_detail'] = array(
                                 $link(lang('Ask for a place'), '#', 'btn btn-primary rounded-pill w-100 mb-2', array(),
                                     $bk_page_link('class_booking', array('class' => 'name'))),
                                 // Opens the list on this class's level (?level=).
-                                $link(lang('More classes at this level'), '#', 'btn btn-outline-secondary rounded-pill w-100', array(),
+                                $link(lang('More classes at this level'), '#', 'btn btn-outline-secondary rounded-pill w-100 mb-2', array(),
                                     $bk_page_link('classes', array('level' => 'level'))),
+                                $link(lang('See the workshop dates'), '{{page:workshops}}', 'btn btn-link w-100'),
                             )),
                         )),
                     ), '', '5'),

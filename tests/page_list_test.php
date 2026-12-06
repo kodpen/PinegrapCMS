@@ -119,3 +119,17 @@ function test_page_list_is_a_driver_list()
 	pg_assert_same('includes/fn/page_list.php', $definition['file']);
 	pg_assert_true(function_exists($definition['source']), 'the source function is in its file');
 }
+
+function test_page_list_inherited_style_follows_the_site()
+{
+	$styles = array('desktop' => array(3 => 7, 4 => 7), 'mobile' => array(3 => 0, 4 => 9));
+
+	// A page without a mobile style in a folder chain without one is shown
+	// on phones in its own desktop style before the folder's
+	// (get_activated_style()).
+	pg_assert_same(array('id' => 5, 'fallback' => true), pg_page_list_inherited_style(array('page_folder' => '3', 'page_style' => '5'), $styles, 'mobile'));
+	pg_assert_same(array('id' => 7, 'fallback' => true), pg_page_list_inherited_style(array('page_folder' => '3', 'page_style' => '0'), $styles, 'mobile'));
+	pg_assert_same(array('id' => 9, 'fallback' => false), pg_page_list_inherited_style(array('page_folder' => '4', 'page_style' => '5'), $styles, 'mobile'), 'the folder\'s mobile style wins');
+	pg_assert_same(array('id' => 7, 'fallback' => false), pg_page_list_inherited_style(array('page_folder' => '3', 'page_style' => '0'), $styles, 'desktop'));
+	pg_assert_same(array('id' => 0, 'fallback' => false), pg_page_list_inherited_style(array('page_folder' => '8', 'page_style' => '0'), $styles, 'desktop'), 'a folder without a style');
+}

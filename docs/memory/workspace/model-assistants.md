@@ -11,6 +11,7 @@ description: Model assistants (ws_agents kind 'model'): providers and their data
 - Pinegrap AI's loop, unchanged: `ws_model_kick()` (called at the top of `ws_ai_kick()`, so screens and the hourly job carry it, whether Pinegrap AI is on or not) runs each assistant under its own lock `pg_ws_model_run_<id>`, sets `ws_model_running($row)` and calls `ws_ai_claim()` / `ws_ai_step()`.
 - While it is set: `ws_ai_config()` returns the assistant's `app_id` and `model` (`ws_model_config_over()`), so the answer, reaction and proposals are written through its own application; `ws_ai_http('POST', '/chat/completions')` goes to `ws_model_http()`; `ws_ai_response_problem()` and `ws_ai_hold()` go to the assistant's row, never the licence or `config.ws_ai_hold_until`; the system prompt names it (`ws_ai_briefing_head()`). Other gateway paths (embeddings) still go to Pinegrap AI. Where it may be asked and how its failures read are its own too: `model-assistant-channel-rule.md`.
 - The body is made fit per API (`ws_model_payload()`): no `reasoning_effort`, `max_completion_tokens` for OpenAI and Azure. Azure gets the key as `api-key` and bearer; Anthropic: `model-assistants-anthropic.md`. Only `custom` may be plain http.
+- A 400 for `temperature` is sent again without it; a pass stops on a blocked row (#13654, `workflow/bug-hunt-areas-model-assistants.md`).
 - A failure holds the assistant for `ws_model_hold_seconds()` (1 min doubled, 1 h at most). Stale running requests fail, queued ones are cancelled after a day (`ws_model_watchdog()`).
 
 ## Who sets it up?
@@ -23,5 +24,5 @@ description: Model assistants (ws_agents kind 'model'): providers and their data
 - OpenAI no training by default, 30 days abuse log; Anthropic no training unless allowed, deleted in 30 days; Gemini free tier may train and be read by people, paid not; Mistral free Experiment plan may train; DeepSeek stores in the PRC; OpenRouter passes to the model's provider; Azure no training, the resource's region; custom unknown.
 
 ## What is not done yet?
-- Never tried live against a real provider. In a throwaway local install against a stand-in chat API (2026-11-10) a request was answered, and failed under its name, in a public and a private channel.
+- Never tried live against a real provider; a stand-in chat API (2026-11-10) answered, and failed under its name.
 - What still says "Pinegrap AI" for it: `model-assistant-channel-rule.md`.

@@ -35,10 +35,13 @@ function _test_thp_load()
 	$public_part = include PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-theatre/pages_public.php';
 	$ticket_texts = array();
 	foreach (array_keys($tickets) as $key) $ticket_texts[$key] = $ticket_price_text($key);
+	// The seat plan writes a level's figure apart from its "a seat".
+	$ticket_amounts = array();
+	foreach (array_keys($tickets) as $key) $ticket_amounts[$key] = $money($ticket_prices[$key]);
 	$tier_texts = array();
 	foreach (array_keys($tiers) as $key) $tier_texts[$key] = $tier_price_text($key);
 	$out = array('part' => $public_part, 'tickets' => $tickets, 'tiers' => $tiers, 'genres' => $genres, 'access_types' => $access_types,
-		'ticket_texts' => $ticket_texts, 'tier_texts' => $tier_texts, 'box_office_hours' => $box_office_hours);
+		'ticket_texts' => $ticket_texts, 'ticket_amounts' => $ticket_amounts, 'tier_texts' => $tier_texts, 'box_office_hours' => $box_office_hours);
 	return $out;
 }
 
@@ -122,7 +125,8 @@ function test_theatre_public_home_widgets()
 	pg_assert_same(array('home' => array('home_productions', 'home_performances', 'google_reviews', 'home_posts')), $widgets, 'only the home places widgets');
 }
 
-// The visit page lists every ticket band with the price the shop shows and
+// The visit page lists every ticket band with the price the shop shows (the
+// seat plan's levels as the figure beside "a seat") and
 // the box office hours day by day; the support page lists every friends
 // tier the same way.
 function test_theatre_public_prices_are_the_shops()
@@ -132,7 +136,7 @@ function test_theatre_public_prices_are_the_shops()
 	$visit = _test_thp_texts($pages['visit']['tree']);
 	foreach ($d['tickets'] as $key => $a) {
 		pg_assert_true(in_array($a['title'], $visit, true), "visit: the $key ticket");
-		pg_assert_true(in_array($d['ticket_texts'][$key], $visit, true), "visit: the $key price");
+		pg_assert_true(in_array($d['ticket_texts'][$key], $visit, true) || in_array($d['ticket_amounts'][$key], $visit, true), "visit: the $key price");
 	}
 	foreach ($d['box_office_hours'] as $h) pg_assert_true(in_array($h['days'], $visit, true), 'visit: the hours of ' . $h['days']);
 	$support = _test_thp_texts($pages['support']['tree']);
@@ -164,7 +168,7 @@ function test_theatre_public_filter_links()
 	};
 	$titles = array();
 	foreach ($d['genres'] as $g) $titles[] = $g['title'];
-	pg_assert_same($titles, $seen($pages['home']['tree'], 'season', 'genre'), 'a card per genre, filtering the season');
+	pg_assert_same($titles, $seen($pages['about']['tree'], 'season', 'genre'), 'a card per genre on the about page, filtering the season');
 	$titles = array();
 	foreach ($d['access_types'] as $a) $titles[] = $a['title'];
 	pg_assert_same($titles, $seen($pages['visit']['tree'], 'whats_on', 'access'), 'a card per access kind, filtering the performances');

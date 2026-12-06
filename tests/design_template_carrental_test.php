@@ -149,7 +149,7 @@ function _test_cr_page_keys()
 		'contact', 'inbox', 'conversation', 'newsletter', 'blog', 'blog_post', 'search', 'error',
 		'email_new_message', 'email_message_received', 'email_welcome',
 		'my_account', 'staff', 'blog_new', 'login', 'register', 'set_password', 'logout', 'profile',
-		'change_password', 'email_preferences', 'address_book', 'staff_directory', 'staff_entry', 'forgot_password',
+		'change_password', 'email_preferences', 'address_book', 'staff_directory', 'staff_entry', 'place_entry', 'forgot_password',
 	);
 }
 
@@ -318,6 +318,8 @@ function test_carrental_links_filter_the_fleet_list()
 	}
 	pg_assert_same(count($d['classes']), count($seen), 'a link per class');
 	foreach ($seen as $title => $n) pg_assert_same(2, $n, "class $title: a footer link and a tile");
+	// The last desk link leads to the map of all desks.
+	pg_assert_same('cr-desk-map', array_pop($desks), 'the footer links the map of the desks');
 	pg_assert_same(count($d['locations']), count($desks), 'a footer link per desk');
 	foreach ($desks as $anchor) {
 		pg_assert_true(isset($d['locations'][substr($anchor, strlen('cr-loc-'))]) && strpos($anchor, 'cr-loc-') === 0, "desk anchor $anchor: names a desk");

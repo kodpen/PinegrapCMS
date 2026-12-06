@@ -1138,7 +1138,8 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
                 $discount_cents,
                 date('Y-m-d'),
                 (defined('ECOMMERCE_CREDIT_DEBIT_CARD') && ECOMMERCE_CREDIT_DEBIT_CARD == true)
-                    && (defined('ECOMMERCE_PAYMENT_GATEWAY') && ECOMMERCE_PAYMENT_GATEWAY == 'ClearCommerce')
+                    && (defined('ECOMMERCE_PAYMENT_GATEWAY') && ECOMMERCE_PAYMENT_GATEWAY == 'ClearCommerce'),
+                pg_order_money_step((int) ($_SESSION['ecommerce']['order_id'] ?? 0))
             );
         }
 
@@ -2459,7 +2460,8 @@ function pg_express_order_live_totals($order_id, $lines, $needs_shipping)
         date('Y-m-d'),
         (defined('ECOMMERCE_CREDIT_DEBIT_CARD') && ECOMMERCE_CREDIT_DEBIT_CARD == true)
             && (defined('ECOMMERCE_PAYMENT_GATEWAY') && ECOMMERCE_PAYMENT_GATEWAY == 'ClearCommerce'),
-        pg_order_charges_settle_rates()
+        pg_order_charges_settle_rates(),
+        pg_order_money_step((int) $order_id)
     );
     $totals['shipping_drawn'] = $shipping_drawn;
     return $totals;
@@ -2556,9 +2558,10 @@ function pg_express_order_live_tax_answer($totals)
  * @param float|false $default_rate  get_default_tax_rate(): false when the default country is in no zone
  * @param string|null $today         Y-m-d; null for today
  * @param bool        $clearcommerce the gateway charges recurring lines itself
+ * @param int         $step          the cart currency's smallest unit in hundredths (pg_order_line_taxes())
  * @return array  key => ['tax' => int minor units, 'rate' => float|null], in the order given
  */
-function pg_cart_estimate_line_taxes($lines, $default_rate, $today = null, $clearcommerce = false)
+function pg_cart_estimate_line_taxes($lines, $default_rate, $today = null, $clearcommerce = false, $step = 1)
 {
     $estimate = array();
     $preview = array();
@@ -2597,12 +2600,12 @@ function pg_cart_estimate_line_taxes($lines, $default_rate, $today = null, $clea
     }
 
     foreach ($charged as $group) {
-        if ((int) array_sum(pg_order_line_taxes($group['lines'])) !== $group['stored']) $untaxed = true;
+        if ((int) array_sum(pg_order_line_taxes($group['lines'], $step)) !== $group['stored']) $untaxed = true;
     }
 
     if (!$untaxed) return $estimate;
 
-    $taxes = pg_order_line_taxes($preview);
+    $taxes = pg_order_line_taxes($preview, $step);
     foreach (array_keys($estimate) as $key) {
         $estimate[$key] = isset($preview[$key])
             ? array('tax' => (int) $taxes[$key], 'rate' => $preview[$key]['rate'])
@@ -2629,12 +2632,13 @@ function pg_cart_estimate_line_taxes($lines, $default_rate, $today = null, $clea
  * @param int         $order_discount  the cart's order discount ($_SESSION['ecommerce']['order_discount'])
  * @param string|null $today           Y-m-d; null for today
  * @param bool        $clearcommerce   the gateway charges recurring lines itself
+ * @param int         $step            the cart currency's smallest unit in hundredths
  * @return int minor units
  */
-function pg_cart_estimate_tax($lines, $default_rate, $order_discount = 0, $today = null, $clearcommerce = false)
+function pg_cart_estimate_tax($lines, $default_rate, $order_discount = 0, $today = null, $clearcommerce = false, $step = 1)
 {
     $today = ($today === null) ? date('Y-m-d') : (string) $today;
-    $estimate = pg_cart_estimate_line_taxes($lines, $default_rate, $today, $clearcommerce);
+    $estimate = pg_cart_estimate_line_taxes($lines, $default_rate, $today, $clearcommerce, $step);
     $order_lines = array();
 
     foreach ((array) $lines as $key => $line) {
@@ -2649,7 +2653,7 @@ function pg_cart_estimate_tax($lines, $default_rate, $order_discount = 0, $today
         );
     }
 
-    $charged = pg_order_charged_today_totals($order_lines, $order_discount, $today, $clearcommerce);
+    $charged = pg_order_charged_today_totals($order_lines, $order_discount, $today, $clearcommerce, $step);
 
     return $charged['tax'] + $charged['later_tax'];
 }
@@ -2670,11 +2674,12 @@ function pg_cart_estimate_tax($lines, $default_rate, $order_discount = 0, $today
  * @param int    $order_discount  the cart's order discount
  * @param string $today           Y-m-d
  * @param bool   $clearcommerce   the gateway charges recurring lines itself
+ * @param int    $step            the cart currency's smallest unit in hundredths (pg_order_charged_tax())
  * @return array subtotal, discount, tax (of the lines charged today), charged (those lines as
  *               pg_order_charged_tax() reads them, each with its gift_card flag), later_tax (the
  *               lines charged later, as given)
  */
-function pg_order_charged_today_totals($lines, $order_discount, $today, $clearcommerce)
+function pg_order_charged_today_totals($lines, $order_discount, $today, $clearcommerce, $step = 1)
 {
     $subtotal = 0;
     $tax = 0;
@@ -2702,7 +2707,7 @@ function pg_order_charged_today_totals($lines, $order_discount, $today, $clearco
     $discount = pg_order_charged_discount($order_discount, $subtotal);
 
     if ($discount && ($subtotal > 0)) {
-        $tax = pg_order_charged_tax($charged, $discount);
+        $tax = pg_order_charged_tax($charged, $discount, $step);
     }
 
     return array(
@@ -2767,19 +2772,26 @@ function pg_gift_card_lines_part($charged, $discount)
  * (pg_gift_card_lines_part()), so no applied card ever buys a new gift card;
  * credit is taken first, the plain cards then pay what is left of that part,
  * each at most its balance. Never below zero, never more than the total.
+ * In a currency without decimals each part is taken down to whole units
+ * ($step 100, pg_currency_minor_step()): the total stays whole and a card
+ * never pays more than it holds.
  *
  * @param int $total            the order's total before the cards: lines less discount, tax, shipping
  * @param int $gift_lines_part  pg_gift_card_lines_part()
  * @param int $credit_balance   the applied store credit rows' balance
  * @param int $card_balance     the applied plain gift cards' balance
+ * @param int $step             the order currency's smallest unit in hundredths
  * @return array  credit, cards (the part each pays), discount (their sum)
  */
-function pg_gift_card_applied_discount($total, $gift_lines_part, $credit_balance, $card_balance)
+function pg_gift_card_applied_discount($total, $gift_lines_part, $credit_balance, $card_balance, $step = 1)
 {
+    $step = max(1, (int) $step);
     $total = max(0, (int) $total);
     $room = max(0, $total - max(0, (int) $gift_lines_part));
     $credit = min(max(0, (int) $credit_balance), $room);
+    $credit -= $credit % $step;
     $cards = min(max(0, (int) $card_balance), $room - $credit);
+    $cards -= $cards % $step;
 
     return array('credit' => $credit, 'cards' => $cards, 'discount' => $credit + $cards);
 }
@@ -2878,9 +2890,12 @@ function pg_order_items_gift_card_lines_part($item_ids, $discount)
  * @param string       $today             Y-m-d
  * @param bool         $clearcommerce     the gateway charges recurring lines itself
  * @param bool         $settle_rates      keep each rate's total reachable (pg_order_charges_settle_rates())
+ * @param int          $step              the cart currency's smallest unit in hundredths (pg_market_cart_step()):
+ *                                        the tax, the cards and the surcharge in whole units of a currency
+ *                                        without decimals
  * @return array subtotal, discount, tax, shipping, gift_card_discount, total, surcharge, total_with_surcharge
  */
-function pg_express_order_charged_totals($lines, $order_discount, $shipping, $gift_card_balance, $surcharge_percent, $today, $clearcommerce, $settle_rates = false)
+function pg_express_order_charged_totals($lines, $order_discount, $shipping, $gift_card_balance, $surcharge_percent, $today, $clearcommerce, $settle_rates = false, $step = 1)
 {
     $only_gift_cards = true;
 
@@ -2891,7 +2906,7 @@ function pg_express_order_charged_totals($lines, $order_discount, $shipping, $gi
         }
     }
 
-    $today_totals = pg_order_charged_today_totals($lines, $order_discount, $today, $clearcommerce);
+    $today_totals = pg_order_charged_today_totals($lines, $order_discount, $today, $clearcommerce, $step);
     $subtotal = $today_totals['subtotal'];
     $discount = $today_totals['discount'];
     $tax = $today_totals['tax'];
@@ -2900,7 +2915,7 @@ function pg_express_order_charged_totals($lines, $order_discount, $shipping, $gi
     $shipping = (int) $shipping;
 
     if ($settle_rates && ($shipping > 0)) {
-        $shipping = pg_order_charges_reachable($charged, $discount, array('shipping' => $shipping))['shipping'];
+        $shipping = pg_order_charges_reachable($charged, $discount, array('shipping' => $shipping), $step)['shipping'];
     }
 
     $total = $subtotal - $discount + $tax + $shipping;
@@ -2911,14 +2926,14 @@ function pg_express_order_charged_totals($lines, $order_discount, $shipping, $gi
             ? $gift_card_balance + array('credit' => 0, 'cards' => 0)
             : array('credit' => $gift_card_balance, 'cards' => 0);
         $gift_card_discount = pg_gift_card_applied_discount($total, pg_gift_card_lines_part($charged, $discount),
-            $balances['credit'], $balances['cards'])['discount'];
+            $balances['credit'], $balances['cards'], $step)['discount'];
     }
 
     $total = max(0, $total - $gift_card_discount);
-    $surcharge = ((float) $surcharge_percent > 0) ? pg_percent_of($total, $surcharge_percent) : 0;
+    $surcharge = ((float) $surcharge_percent > 0) ? pg_round_to_step(pg_percent_of($total, $surcharge_percent), $step) : 0;
 
     if ($settle_rates && ($surcharge > 0)) {
-        $surcharge = pg_order_charges_reachable($charged, $discount, array('shipping' => $shipping, 'surcharge' => $surcharge))['surcharge'];
+        $surcharge = pg_order_charges_reachable($charged, $discount, array('shipping' => $shipping, 'surcharge' => $surcharge), $step)['surcharge'];
     }
 
     return array(
@@ -3935,6 +3950,10 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
                 'remove_tail' => '&send_to=' . urlencode(isset($_SERVER['REQUEST_URI']) ? (string)$_SERVER['REQUEST_URI'] : '/')
                                  . '&token=' . rawurlencode(isset($_SESSION['software']['token']) ? (string)$_SESSION['software']['token'] : ''),
                 'page_url'    => function ($page_id) use ($base_path) { return $base_path . get_page_name((int)$page_id); },
+                // The address the form shows, as the recipient loop reads it.
+                'field'       => $_eo_lf_rows ? function ($rid, $f) use ($_eo_lf_rows) {
+                    return $_eo_lf_rows->get_field_value('shipping_' . (int)$rid . '_' . $f);
+                } : null,
             )));
         }
 
@@ -5234,6 +5253,11 @@ function _render_system_widget_cart_link($tree_json, $widget_id, $cfg = array(),
                || (defined('UPDATE_SEARCH_INDEX') && UPDATE_SEARCH_INDEX === true);
     $order_id = (!$background && isset($_SESSION['ecommerce']['order_id'])) ? (int)$_SESSION['ecommerce']['order_id'] : 0;
 
+    // A cart in a market keeps its lines in the market's currency: its
+    // subtotal and its mini cart print as they are, as the cart widget's do
+    // (pg_market_cart_drawn()), never converted a second time.
+    $display = pg_order_display_begin($order_id);
+
     $count     = 0;
     $sub_cents = 0;
     if ($order_id > 0) {
@@ -5281,6 +5305,7 @@ function _render_system_widget_cart_link($tree_json, $widget_id, $cfg = array(),
             return pg_visitor_money((int)$cents / 100, $symbol);
         })));
     }
+    pg_order_display_end($display);
     // A header and an offcanvas menu may both carry it.
     $rendered = pg_sw_uniquify_row_ids($rendered, (int)$widget_id, ++$placement);
 

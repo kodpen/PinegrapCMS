@@ -34,7 +34,10 @@
 // every file anyone has ever exported.
 //
 // The four custom product fields appear only when the site has given them a
-// label, and the heading they get is that label rather than a fixed name.
+// label, and the heading they get is that label rather than a fixed name --
+// unless the label reads as a fixed heading (Brand, Notes, ...): then it is
+// custom_field_<n>, which the importer always reads as the custom field
+// (pg_products_export_custom_heading()).
 
 // One entry per column, in the order they are written.
 function pg_products_export_columns()
@@ -168,7 +171,7 @@ function pg_products_export_columns()
                 continue;
             }
 
-            $column['heading'] = $labels[$column['slot']];
+            $column['heading'] = pg_products_export_custom_heading($labels[$column['slot']], $column['slot']);
             $column['kind'] = 'text';
         }
 
@@ -176,6 +179,43 @@ function pg_products_export_columns()
     }
 
     return $out;
+}
+
+// The heading of custom product field $slot labelled $label. The importer
+// asks the fixed headings first, so a label that reads as one (through
+// pg_import_heading(): "Brand", " notes ", "custom_field_2") would bring the
+// custom field back into that fixed column; such a field is written under
+// custom_field_<n>. Every other label stays the heading, as in older files.
+// Pure.
+function pg_products_export_custom_heading($label, $slot)
+{
+    return (pg_products_import_fixed_column($label) !== false) ? 'custom_field_' . (int) $slot : (string) $label;
+}
+
+// A workbook cell's text: a value longer than the 32,767 characters Excel
+// holds in a cell, counted as pg_list_excel_text() counts them (after bytes
+// that are no UTF-8 are replaced), is cut so it ends with
+// PG_PRODUCTS_FILE_CUT_MARK and is 32,767 characters long. Excel repaired
+// the file otherwise; the mark keeps Import Products from storing the cut
+// value. The CSV is never cut. Pure.
+function pg_products_export_cell_cut($value)
+{
+    $value = (string) $value;
+
+    // Cheap test first: a value of at most 32,767 bytes has no more letters.
+    if (strlen($value) <= 32767) {
+        return $value;
+    }
+
+    if (preg_match('//u', $value) !== 1) {
+        $value = function_exists('mb_scrub') ? mb_scrub($value, 'UTF-8') : mb_convert_encoding($value, 'UTF-8', 'UTF-8'); // phpcs:ignore PHPCompatibility.FunctionUse.NewFunctions.mb_scrubFound -- guarded by function_exists()
+    }
+
+    if (mb_strlen($value, 'UTF-8') <= 32767) {
+        return $value;
+    }
+
+    return mb_substr($value, 0, 32767 - mb_strlen(PG_PRODUCTS_FILE_CUT_MARK, 'UTF-8'), 'UTF-8') . PG_PRODUCTS_FILE_CUT_MARK;
 }
 
 // The value of one column for one product, as it goes into the file.
@@ -225,6 +265,34 @@ function pg_products_export_where($ids, $group_ids, $live_sql)
     return 'WHERE (' . implode(' OR ', $parts) . ')' . $live_sql;
 }
 
+// The submit form columns, read from the product_submit_form_fields rows
+// joined to their form field names: the field names of each action in the
+// order first met, and product id => action => name => value. A value whose
+// form field was deleted has no name and no column: it made a nameless sfc_
+// heading the import passes over. Names are compared as strings, so "1" and
+// "01" stay two fields. Pure.
+function pg_products_export_submit_form_fields($rows)
+{
+    $out = array('create' => array(), 'update' => array(), 'by_product' => array());
+
+    foreach ((array) $rows as $field) {
+
+        $name = isset($field['name']) ? (string) $field['name'] : '';
+
+        if (($name === '') || !in_array($field['action'], array('create', 'update'), true)) {
+            continue;
+        }
+
+        if (!in_array($name, $out[$field['action']], true)) {
+            $out[$field['action']][] = $name;
+        }
+
+        $out['by_product'][(int) $field['product_id']][$field['action']][$name] = $field['value'];
+    }
+
+    return $out;
+}
+
 // The whole table: one heading row and one row per product.
 //
 // $where is a WHERE clause including the word WHERE, or an empty string, and
@@ -250,29 +318,10 @@ function pg_products_export_table($where = '', $order = 'name ASC')
             product_submit_form_fields.action,
             product_submit_form_fields.id");
 
-    $create_fields = array();
-    $update_fields = array();
-    $by_product = array();
-
-    foreach ($submit_form_fields as $field) {
-
-        switch ($field['action']) {
-
-            case 'create':
-                if (in_array($field['name'], $create_fields) == false) {
-                    $create_fields[] = $field['name'];
-                }
-                break;
-
-            case 'update':
-                if (in_array($field['name'], $update_fields) == false) {
-                    $update_fields[] = $field['name'];
-                }
-                break;
-        }
-
-        $by_product[$field['product_id']][$field['action']][$field['name']] = $field['value'];
-    }
+    $read = pg_products_export_submit_form_fields($submit_form_fields);
+    $create_fields = $read['create'];
+    $update_fields = $read['update'];
+    $by_product = $read['by_product'];
 
     $headings = array();
 
@@ -468,9 +517,18 @@ function pg_products_export_column_letter($index)
 // The control characters go first. A product description that has picked up a
 // stray 0x0B somewhere in twenty years of edits is legal in a CSV and illegal
 // in XML, and a single one of them makes the whole workbook refuse to open.
+// So do bytes that are no UTF-8 (an old Latin-1 row) and the two
+// noncharacters U+FFFE and U+FFFF: the first are replaced, the others dropped.
 function pg_products_export_xml($value)
 {
-    $value = preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F]/', '', (string) $value);
+    $value = (string) $value;
+
+    if (preg_match('//u', $value) !== 1) {
+        $value = function_exists('mb_scrub') ? mb_scrub($value, 'UTF-8') : mb_convert_encoding($value, 'UTF-8', 'UTF-8'); // phpcs:ignore PHPCompatibility.FunctionUse.NewFunctions.mb_scrubFound -- guarded by function_exists()
+    }
+
+    $value = str_replace(array("\xEF\xBF\xBE", "\xEF\xBF\xBF"), '', $value);
+    $value = preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F]/', '', $value);
 
     return str_replace(
         array('&', '<', '>'),
@@ -546,7 +604,7 @@ function pg_products_export_sheet($table, $path)
             }
 
             $line .= '<c r="' . $letters[$index] . $row_number . '" t="inlineStr"><is><t xml:space="preserve">' .
-                pg_products_export_xml($value) . '</t></is></c>';
+                pg_products_export_xml(pg_products_export_cell_cut($value)) . '</t></is></c>';
         }
 
         fwrite($handle, $line . '</row>');
@@ -612,34 +670,44 @@ function pg_products_export_parts($sheet_title)
             '</styleSheet>');
 }
 
+// Stops the workbook download before anything is sent: the temporary files
+// made so far are removed and the operator is told what failed.
+function pg_products_export_xlsx_fail($message, $paths)
+{
+    foreach ($paths as $path) {
+        if (($path !== false) && is_file($path)) {
+            unlink($path);
+        }
+    }
+
+    output_error($message . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
+}
+
 function pg_products_export_xlsx($table, $file_name = 'products.xlsx')
 {
     // Zipping is the one part not written here. ZipArchive is what every
     // workbook this software writes or reads needs; an installation without it
     // is told which extension to ask for rather than handed a broken file.
     if (!class_exists('ZipArchive')) {
-        output_error(lang('The file could not be read.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
+        pg_products_export_xlsx_fail(lang('This server cannot create zip archives (the zip extension is missing).'), array());
     }
 
+    $failed = lang('The export file could not be created. Please try again.');
     $sheet_path = tempnam(sys_get_temp_dir(), 'pg_sheet_');
     $book_path = tempnam(sys_get_temp_dir(), 'pg_book_');
 
     if (($sheet_path === false) || ($book_path === false)) {
-        output_error(lang('The file could not be read.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
+        pg_products_export_xlsx_fail($failed, array($sheet_path, $book_path));
     }
 
     if (pg_products_export_sheet($table, $sheet_path) == false) {
-        unlink($sheet_path);
-        unlink($book_path);
-        output_error(lang('The file could not be read.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
+        pg_products_export_xlsx_fail($failed, array($sheet_path, $book_path));
     }
 
     $zip = new ZipArchive();
 
     if ($zip->open($book_path, ZipArchive::CREATE | ZipArchive::OVERWRITE) !== true) {
-        unlink($sheet_path);
-        unlink($book_path);
-        output_error(lang('The file could not be read.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
+        pg_products_export_xlsx_fail($failed, array($sheet_path, $book_path));
     }
 
     foreach (pg_products_export_parts('Products') as $part_name => $part) {
@@ -648,8 +716,12 @@ function pg_products_export_xlsx($table, $file_name = 'products.xlsx')
 
     // From disk rather than from a string: the worksheet is the whole point of
     // writing it to a file first, and addFile() reads it when close() runs.
+    // close() is where the zip is written, so a full disk shows there.
     $zip->addFile($sheet_path, 'xl/worksheets/sheet1.xml');
-    $zip->close();
+
+    if ($zip->close() !== true) {
+        pg_products_export_xlsx_fail($failed, array($sheet_path, $book_path));
+    }
 
     unlink($sheet_path);
 

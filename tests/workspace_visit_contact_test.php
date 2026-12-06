@@ -167,9 +167,9 @@ function test_workspace_visit_contact_api_schema_and_would()
 	pg_assert_same('WorkspacePlanItemContact?', ws_api_plan_item_schema()['contact'] ?? null, 'the plan item lists contact');
 	pg_assert_same(array('id' => 'integer?', 'label' => 'string?', 'hidden' => 'boolean'), ws_api_plan_item_contact_schema());
 
-	$would = ws_api_plan_item_would(array('event_id' => 0, 'item' => array('kind' => 'visit', 'scope' => 'people', 'title' => 'Visit', 'starts_at' => 0, 'ends_at' => 0, 'all_day' => 0, 'people' => array(), 'contact_id' => 42)));
+	$would = ws_api_plan_item_would(array('event_id' => 0, 'item' => array('kind' => 'visit', 'scope' => 'people', 'title' => 'Visit', 'starts_at' => 0, 'ends_at' => 0, 'all_day' => 0, 'people' => array(), 'contact_id' => 42)), true, array());
 
-	pg_assert_same(42, $would['contact_id'] ?? null, 'a dry run echoes the customer');
+	pg_assert_same(42, $would['contact_id'] ?? null, 'a dry run echoes the customer sent');
 
 	$params = array();
 
@@ -185,6 +185,23 @@ function test_workspace_visit_contact_api_schema_and_would()
 
 	pg_assert_same('int', $field[0]['type'] ?? null, 'the route takes contact_id');
 	pg_assert_same(0, $field[0]['min'] ?? null, '0 clears it');
+}
+
+// A dry run of a change that leaves the customer out keeps it: the id is
+// told only where the key may name the contact, as on the item itself.
+function test_workspace_visit_contact_api_would_hides_a_kept_customer()
+{
+	$checked = array('event_id' => 77, 'item' => array('kind' => 'visit', 'scope' => 'people', 'title' => 'Visit', 'starts_at' => 0, 'ends_at' => 0, 'all_day' => 0, 'people' => array(), 'contact_id' => 42));
+
+	pg_assert_same(null, ws_api_plan_item_would($checked, false, array(42 => null))['contact_id'], 'kept and hidden: no id');
+	pg_assert_same(null, ws_api_plan_item_would($checked, false, array())['contact_id'], 'kept and not looked up or deleted: no id');
+	pg_assert_same(42, ws_api_plan_item_would($checked, false, array(42 => 'Ada Lovelace'))['contact_id'], 'kept and named: the id');
+	pg_assert_same(42, ws_api_plan_item_would($checked, true, array(42 => null))['contact_id'], 'sent in the request: echoed');
+	pg_assert_same(0, ws_api_plan_item_would(array('item' => array('contact_id' => 0) + $checked['item']) + $checked, false, array())['contact_id'], 'about nobody: 0');
+
+	foreach (array('ws_api_plan_items_create', 'ws_api_plan_items_update') as $function) {
+		pg_assert_true(strpos(workspace_visit_contact_test_source($function), 'ws_api_plan_item_would_contacts(') !== false, $function . ' looks the kept customer up');
+	}
 }
 
 function test_workspace_visit_contact_api_names_it_only_with_customers_read()

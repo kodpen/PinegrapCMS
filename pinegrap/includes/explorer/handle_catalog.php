@@ -504,10 +504,18 @@ function pg_explorer_handle_catalog_membership_remove($type, $request, $user)
         respond(array('status' => 'error', 'message' => lang('Invalid request.')));
     }
 
+    // The search pages covering the group offer the product's keywords; read
+    // before the listing goes and rebuilt after, as a paste does.
+    $tag_cloud_pages = pg_catalog_search_pages_for_groups(array($group_id));
+
     db(
         "DELETE FROM products_groups_xref
         WHERE (product = '" . e($product_id) . "')
             AND (product_group = '" . e($group_id) . "')");
+
+    if (mysqli_affected_rows(db::$con) > 0) {
+        pg_catalog_rebuild_search_tag_clouds($tag_cloud_pages);
+    }
 
     $remaining = (int) db_value(
         "SELECT COUNT(*)
@@ -583,6 +591,103 @@ function pg_explorer_catalog_recycle_message($message, $binned, $errors)
     return $message;
 }
 
+// Why a paste of these items under the target group must be refused, or ''
+// when it may go ahead. Every group is checked before anything is written: a
+// refusal met halfway through the loop left the groups before it moved, with
+// no Undo step and no search page rebuilt.
+//
+// A cut moves a group, so the root (what everything else hangs from) is
+// refused, and so is a target inside the group itself, which would close the
+// tree into a ring. A copy into itself would find its own fresh copy among
+// the children it copies and nest until the depth cap.
+function pg_explorer_catalog_paste_refusal($map, $items, $target_id, $mode)
+{
+    foreach ((array) $items as $item) {
+
+        if ((is_array($item) == false) || (isset($item['kind']) == false) || ($item['kind'] != 'group')) {
+            continue;
+        }
+
+        $item_id = (int) (isset($item['id']) ? $item['id'] : 0);
+
+        if (($item_id <= 0) || (isset($map[$item_id]) == false)) {
+            continue;
+        }
+
+        if (($mode == 'cut') && ((int) $map[$item_id]['parent_id'] == 0)) {
+            return lang('The root product group cannot be moved.');
+        }
+
+        if (pg_catalog_group_is_within($map, $target_id, $item_id)) {
+            return ($mode == 'cut')
+                ? lang('A product group cannot be moved into itself.')
+                : lang('A product group cannot be copied into itself.');
+        }
+    }
+
+    return '';
+}
+
+// The Undo steps of one product's paste, with the endpoints that already
+// exist. A cut out of a group is put back by a cut the other way, unless the
+// target listed the product before the paste: then the old group gets its
+// listing back by a copy, and the target keeps the listing it always had. A
+// listing the paste added with no group to take it from (a copy, or a cut
+// from All Products) is undone by un-listing it.
+function pg_explorer_catalog_product_paste_undo($mode, $product_id, $source_id, $target_id, $already_there)
+{
+    $product_id = (int) $product_id;
+    $source_id = (int) $source_id;
+    $target_id = (int) $target_id;
+
+    if (($mode == 'cut') && ($source_id > 0) && ($source_id != $target_id)) {
+        return array(array(
+            'type' => 'paste',
+            'mode' => $already_there ? 'copy' : 'cut',
+            'target_group_id' => $source_id,
+            'source_group_id' => $target_id,
+            'items' => array(array('kind' => 'product', 'id' => $product_id))));
+    }
+
+    if ($already_there) {
+        return array();
+    }
+
+    return array(array(
+        'type' => 'membership_remove',
+        'product_id' => $product_id,
+        'group_id' => $target_id));
+}
+
+// The groups whose search pages a paste changes: the target, every group
+// pasted and, for a cut of products, the group they were taken out of -- a
+// search page covering only that group still offered the moved product's
+// keywords.
+function pg_explorer_catalog_paste_cloud_groups($items, $target_id, $source_id, $mode)
+{
+    $groups = array((int) $target_id);
+    $has_product = false;
+
+    foreach ((array) $items as $item) {
+
+        if ((is_array($item) == false) || (isset($item['kind']) == false)) {
+            continue;
+        }
+
+        if ($item['kind'] == 'group') {
+            $groups[] = (int) (isset($item['id']) ? $item['id'] : 0);
+        } elseif ($item['kind'] == 'product') {
+            $has_product = true;
+        }
+    }
+
+    if (($mode == 'cut') && ($has_product) && ((int) $source_id > 0) && ((int) $source_id != (int) $target_id)) {
+        $groups[] = (int) $source_id;
+    }
+
+    return $groups;
+}
+
 // ── Cut / copy and paste ─────────────────────────────────────────
 //
 // The two kinds mean different things here, and the difference is the
@@ -617,18 +722,10 @@ function pg_explorer_handle_catalog_paste($type, $request, $user)
         respond(array('status' => 'error', 'message' => lang('Invalid request.')));
     }
 
-    // A group copied into itself or into one of its subgroups would find its
-    // own fresh copy among the children it copies and nest until the depth
-    // cap, so every group is checked before anything is copied.
-    if ($mode == 'copy') {
+    $refusal = pg_explorer_catalog_paste_refusal($map, $items, $target_id, $mode);
 
-        foreach ($items as $item) {
-
-            if ((isset($item['kind'])) && ($item['kind'] == 'group')
-                && (pg_catalog_group_is_within($map, $target_id, (int) (isset($item['id']) ? $item['id'] : 0)))) {
-                respond(array('status' => 'error', 'message' => lang('A product group cannot be copied into itself.')));
-            }
-        }
+    if ($refusal != '') {
+        respond(array('status' => 'error', 'message' => $refusal));
     }
 
     $moved = 0;
@@ -641,14 +738,7 @@ function pg_explorer_handle_catalog_paste($type, $request, $user)
     // Search pages that cover any group involved, read before the tree
     // moves. Read again afterwards, because the destination side only
     // becomes involved once the group is actually under it.
-    $tag_cloud_groups = array($target_id);
-
-    foreach ($items as $item) {
-
-        if ((isset($item['kind'])) && ($item['kind'] == 'group')) {
-            $tag_cloud_groups[] = (int) (isset($item['id']) ? $item['id'] : 0);
-        }
-    }
+    $tag_cloud_groups = pg_explorer_catalog_paste_cloud_groups($items, $target_id, $source_id, $mode);
 
     $tag_cloud_pages = pg_catalog_search_pages_for_groups($tag_cloud_groups);
 
@@ -669,17 +759,8 @@ function pg_explorer_handle_catalog_paste($type, $request, $user)
 
             if ($mode == 'cut') {
 
-                // A group cannot be put inside itself or inside one of
-                // its own descendants: the tree would close into a ring
-                // and every walk over it would run until its guard.
-                if (($item_id == $target_id) || (in_array($target_id, pg_catalog_subtree_ids($item_id)))) {
-                    respond(array('status' => 'error', 'message' => lang('A product group cannot be moved into itself.')));
-                }
-
-                if ((int) $map[$item_id]['parent_id'] == 0) {
-                    respond(array('status' => 'error', 'message' => lang('This product group could not be deleted because it is the root product group.')));
-                }
-
+                // The ring and the root were refused before the loop
+                // (pg_explorer_catalog_paste_refusal()).
                 $undo_steps[] = array(
                     'type' => 'paste',
                     'mode' => 'cut',
@@ -708,6 +789,14 @@ function pg_explorer_handle_catalog_paste($type, $request, $user)
 
         } elseif ($item_kind == 'product') {
 
+            // Only a product still in the shop: one deleted since it was cut
+            // or copied would leave a listing of no product, and one binned
+            // since would come back out of the bin listed in a group the
+            // operator never put it in.
+            if ((int) db_value("SELECT COUNT(*) FROM products WHERE id = '" . e($item_id) . "'" . pg_catalog_live_filter('products')) == 0) {
+                continue;
+            }
+
             // Already here: nothing to add, and a cut from the same
             // group would only remove and re-add the same row.
             $exists = db_value(
@@ -720,14 +809,9 @@ function pg_explorer_handle_catalog_paste($type, $request, $user)
                 db(
                     "DELETE FROM products_groups_xref
                     WHERE (product = '" . e($item_id) . "') AND (product_group = '" . e($source_id) . "')");
-
-                $undo_steps[] = array(
-                    'type' => 'paste',
-                    'mode' => 'cut',
-                    'target_group_id' => $source_id,
-                    'source_group_id' => $target_id,
-                    'items' => array(array('kind' => 'product', 'id' => $item_id)));
             }
+
+            $undo_steps = array_merge($undo_steps, pg_explorer_catalog_product_paste_undo($mode, $item_id, $source_id, $target_id, ($exists > 0)));
 
             if ($exists == 0) {
 
@@ -739,16 +823,6 @@ function pg_explorer_handle_catalog_paste($type, $request, $user)
                 db(
                     "INSERT INTO products_groups_xref (product, product_group, sort_order)
                     VALUES ('" . e($item_id) . "', '" . e($target_id) . "', '" . e($sort_order + 1) . "')");
-
-                // A product that was only listed here is undone by
-                // un-listing it; nothing was duplicated, so nothing has
-                // to be deleted.
-                if ($mode != 'cut') {
-                    $undo_steps[] = array(
-                        'type' => 'membership_remove',
-                        'product_id' => $item_id,
-                        'group_id' => $target_id);
-                }
             }
 
             $moved++;
@@ -953,10 +1027,13 @@ function pg_explorer_handle_catalog_restore($type, $request, $user)
                 }
             }
 
+            // The full refresh scored the groups while binning held them
+            // off; the enabled state that comes back needs a fresh score.
             db(
                 "UPDATE product_groups
                 SET recycled = '0',
-                    enabled = recycled_enabled
+                    enabled = recycled_enabled,
+                    seo_analysis_current = '0'
                 WHERE id IN (" . $sql_ids . ")");
 
             // The descendants carry no record of their own, but one may
@@ -1140,13 +1217,56 @@ function pg_explorer_handle_catalog_purge($type, $request, $user)
 
 // ── Publish or unpublish groups and products ─────────────────────
 //
-// 'enabled' is the gate the whole storefront already reads, so this is
-// the same switch the edit screens carry -- reachable from the grid and
-// the tree without opening a screen to flip one field.
+// 'enabled' is the gate the whole storefront already reads. A group goes
+// through update_product_group_status(), the Enabled switch of Edit Product
+// Group: its subgroups and products follow, with the SEO stale mark, the
+// tag cloud and the marketplace send, and the Recycle Bin stays out. A
+// product selected on its own keeps its own write.
 //
 // A row in the bin is left alone: binning switched it off and kept what
 // it was, and turning it back on here would put a deleted product on
 // sale while it still sits in the bin.
+
+// The selected groups that no other selected group holds, in the order they
+// were asked for: a group under a selected one is written by that one's
+// cascade, so it is written once. A group outside the live map (binned or
+// gone) is left out.
+function pg_explorer_catalog_enable_top_groups($group_ids, $map)
+{
+    $selected = array();
+
+    foreach ((array) $group_ids as $group_id) {
+
+        $group_id = (int) $group_id;
+
+        if (($group_id > 0) && isset($map[$group_id])) {
+            $selected[$group_id] = true;
+        }
+    }
+
+    $top = array();
+
+    foreach (array_keys($selected) as $group_id) {
+
+        $held = false;
+        $parent_id = (int) $map[$group_id]['parent_id'];
+
+        foreach (array_keys($selected) as $other_id) {
+
+            if (($other_id != $group_id) && ($parent_id > 0) && pg_catalog_group_is_within($map, $parent_id, $other_id)) {
+                $held = true;
+                break;
+            }
+        }
+
+        if ($held == false) {
+            $top[] = $group_id;
+        }
+    }
+
+    return $top;
+}
+
 function pg_explorer_handle_catalog_enable($type, $request, $user)
 {
     if (pg_catalog_access($user) == false) {
@@ -1163,6 +1283,52 @@ function pg_explorer_handle_catalog_enable($type, $request, $user)
     $changed = 0;
     $map = pg_catalog_group_map();
 
+    // Groups first, so a product the cascade already wrote is not written a
+    // second time below.
+    $group_ids = array();
+
+    foreach ($items as $item) {
+
+        if ((isset($item['kind']) ? (string) $item['kind'] : '') == 'group') {
+            $group_ids[] = (int) (isset($item['id']) ? $item['id'] : 0);
+        }
+    }
+
+    $written_products = array();
+    $top_groups = pg_explorer_catalog_enable_top_groups($group_ids, $map);
+
+    if ($top_groups) {
+
+        if (!function_exists('update_product_group_status')) {
+            require_once(PG_FUNCTIONS_DIR . '/update_product_group_status.php');
+        }
+
+        foreach ($top_groups as $group_id) {
+
+            // It logs its own activity line for the group and its items.
+            $written_items = update_product_group_status(array(
+                'id' => $group_id,
+                'status' => ($enabled == '1') ? 'enabled' : 'disabled',
+                'user' => (int) $user['id']));
+
+            foreach ((array) $written_items as $written) {
+
+                if ($written['type'] == 'product') {
+                    $written_products[(int) $written['id']] = true;
+                }
+            }
+        }
+    }
+
+    // A selected group under another selected one was written by its cascade
+    // and still counts as published or unpublished.
+    foreach ($group_ids as $group_id) {
+
+        if (($group_id > 0) && isset($map[$group_id])) {
+            $changed++;
+        }
+    }
+
     foreach ($items as $item) {
 
         $item_id = (int) (isset($item['id']) ? $item['id'] : 0);
@@ -1172,32 +1338,15 @@ function pg_explorer_handle_catalog_enable($type, $request, $user)
             continue;
         }
 
-        if ($item_kind == 'group') {
+        if ($item_kind == 'product') {
 
-            // The map holds live groups only, so a binned one is not in
-            // it and is skipped without a second query.
-            if (isset($map[$item_id]) == false) {
+            // Written by a selected group's cascade already.
+            if (isset($written_products[$item_id])) {
+                $changed++;
                 continue;
             }
 
-            db(
-                "UPDATE product_groups
-                SET enabled = '" . e($enabled) . "',
-                    seo_analysis_current = '0',
-                    timestamp = UNIX_TIMESTAMP(),
-                    user = '" . e($user['id']) . "'
-                WHERE id = '" . e($item_id) . "'" . pg_catalog_live_filter('product_groups'));
-
-            log_activity(($enabled == '1')
-                ? lang(array('string' => 'product group ({var:1}) was enabled', 'vars' => array($map[$item_id]['name'])))
-                : lang(array('string' => 'product group ({var:1}) was disabled', 'vars' => array($map[$item_id]['name']))),
-                $_SESSION['sessionusername']);
-
-            $changed++;
-
-        } elseif ($item_kind == 'product') {
-
-            $product = db_item("SELECT id, name, short_description FROM products WHERE (id = '" . e($item_id) . "')" . pg_catalog_live_filter('products'));
+            $product = db_item("SELECT id, name, short_description, enabled, keywords FROM products WHERE (id = '" . e($item_id) . "')" . pg_catalog_live_filter('products'));
 
             if (is_array($product) == false) {
                 continue;
@@ -1212,6 +1361,18 @@ function pg_explorer_handle_catalog_enable($type, $request, $user)
                     user = '" . e($user['id']) . "'
                 WHERE id = '" . e($item_id) . "'");
             pg_audit_record('update', 'products', $item_id, $audit_before);
+
+            // The tag cloud drops an unpublished product's keywords and takes
+            // them back when it is published, as the group switch does
+            // (update_product_group_status()).
+            if ((string) $product['enabled'] !== $enabled) {
+
+                if (!function_exists('pg_pb_sync_tag_cloud_keywords')) {
+                    require_once(PG_FUNCTIONS_DIR . '/product_builder.php');
+                }
+
+                pg_pb_sync_tag_cloud_keywords($item_id, $product['keywords'], ($enabled == '1'));
+            }
 
             // A disabled product is listed with quantity 0, so the
             // marketplaces hear of either change.
