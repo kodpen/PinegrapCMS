@@ -34,7 +34,9 @@
  * (Board), the open, closed or all tasks (List) or the scale "Week",
  * "Month", "Quarter" (Timeline), the search,
  * "Only mine", "Filter" (urgency, person, the cancelled ones) and the one
- * filled "New task". The view chosen is kept in the browser.
+ * filled "New task", then the board's menu "⋯" ("Share the board…", or
+ * the open link with "Stop sharing": boardMenuRows()). The view chosen is
+ * kept in the browser.
  *
  * Where the person may set the board's rules (the board's answer says so:
  * ws_board_rules_gate(), includes/workspace/channel_board_rules.php), the
@@ -295,6 +297,7 @@
                     self.stamp = data.stamp;
                     drawFigures(self, data.figures);
                     automations(self, data.automations);
+                    boardShare(self, data.share);
                 }
             }).catch(function (error) {
                 if (self === board) {
@@ -321,6 +324,7 @@
 
             if (!self.source) {
                 automations(self, data.automations);
+                boardShare(self, data.share);
             }
         }).catch(function (error) {
             if (self === board) {
@@ -599,7 +603,12 @@
         });
         bar.appendChild(add);
 
-        barRows(bar, [views.node, groups, scale.node, status, grow, search, mine, self.filter.slot, auto, add], [search, add], [views.node, groups, scale.node, status, mine, self.filter.slot, auto]);
+        // The board's menu "⋯" after "New task" (boardMenuRows()).
+        var more = boardMenuButton(self);
+
+        bar.appendChild(more);
+
+        barRows(bar, [views.node, groups, scale.node, status, grow, search, mine, self.filter.slot, auto, add, more], [search, add, more], [views.node, groups, scale.node, status, mine, self.filter.slot, auto]);
 
         return bar;
     }
@@ -1536,6 +1545,234 @@
             k.fail(error);
             load(self);
             throw error;
+        });
+    }
+
+    // ── The board's menu "⋯" ──
+
+    // The board's share facts from its read: the open link or null, and
+    // whether this reader may make one; the "⋯" shows while a row is there.
+    function boardShare(self, share) {
+        self.share = share || null;
+
+        if (self.moreNode) {
+            self.moreNode.hidden = !boardMenuRows(self).length;
+        }
+    }
+
+    // The rows of the board's menu, each { icon, label, press, tone } or a
+    // { info, line } entry that takes no press. A step that adds a row to
+    // the menu adds it here: "Share the board…" while no link is open, or
+    // the open link's two lines and "Stop sharing" under a hairline.
+    function boardMenuRows(self) {
+        var rows = [];
+        var share = self.share;
+
+        if (share && share.open) {
+            rows.push({ rule: true });
+            rows.push({ info: t('sl_until', share.open.until), line: share.open.opened, icon: 'bi-link-45deg' });
+
+            if (share.open.can_revoke) {
+                rows.push({ icon: 'bi-x-circle', label: t('sl_stop'), tone: 'bad', press: function () { boardShareStop(self); } });
+            }
+        } else if (share && share.can_make) {
+            rows.push({ icon: 'bi-link-45deg', label: t('cb_share_board'), press: function () { boardShareDialog(self); } });
+        }
+
+        // No hairline above the first row.
+        while (rows.length && rows[0].rule) {
+            rows.shift();
+        }
+
+        return rows;
+    }
+
+    function boardMenuButton(self) {
+        var k = kit();
+        var button = k.button('pg-icon-button pg-icon-button-sm ws-cb-more', '', 'bi-three-dots', t('cb_board_menu'));
+
+        button.setAttribute('aria-haspopup', 'menu');
+        button.setAttribute('aria-expanded', 'false');
+        button.hidden = !boardMenuRows(self).length;
+        button.addEventListener('click', function (event) {
+            event.stopPropagation();
+
+            if (self.stageMenu && (self.stageMenu.button === button)) {
+                stageMenuClose(self, true);
+                return;
+            }
+
+            boardMenuOpen(self, button);
+        });
+        self.moreNode = button;
+
+        return button;
+    }
+
+    // The menu hangs under "⋯", its right edge on the button's; a bottom
+    // sheet at phone width. It shares the column menu's layer and closing.
+    function boardMenuOpen(self, button) {
+        var k = kit();
+        var phone = window.matchMedia && window.matchMedia(PHONE).matches;
+        var layer = k.el('div', phone ? 'ws-cb-sheet-layer' : 'ws-cb-menu-layer');
+        var menu = k.el('div', 'ws-cb-menu ws-cb-board-menu' + (phone ? ' ws-cb-sheet' : ''));
+        var open = { button: button, layer: layer, changed: false };
+
+        stageMenuClose(self, false);
+        menu.setAttribute('role', 'menu');
+        menu.setAttribute('aria-label', t('cb_board_menu'));
+
+        if (phone) {
+            menu.appendChild(k.el('div', 'ws-cb-sheet-grab'));
+        }
+
+        boardMenuRows(self).forEach(function (entry) {
+            if (entry.rule) {
+                menu.appendChild(k.el('div', 'ws-cb-mi-rule'));
+                return;
+            }
+
+            if (entry.info) {
+                var info = k.el('div', 'ws-cb-mi ws-cb-mi-info');
+                var words = k.el('div', 'ws-cb-mi-words');
+
+                info.setAttribute('role', 'none');
+                info.appendChild(k.icon(entry.icon, ''));
+                words.appendChild(k.el('span', '', entry.info));
+                words.appendChild(k.el('small', '', entry.line));
+                info.appendChild(words);
+                menu.appendChild(info);
+                return;
+            }
+
+            var item = k.el('button', 'ws-cb-mi' + (entry.tone ? ' ws-cb-mi-' + entry.tone : ''));
+
+            item.type = 'button';
+            item.setAttribute('role', 'menuitem');
+            item.appendChild(k.icon(entry.icon, ''));
+            item.appendChild(k.el('span', '', entry.label));
+            item.addEventListener('click', function () {
+                stageMenuClose(self, false);
+                entry.press();
+            });
+            menu.appendChild(item);
+        });
+
+        layer.appendChild(menu);
+        document.body.appendChild(layer);
+
+        if (!phone) {
+            var box = button.getBoundingClientRect();
+
+            menu.style.top = Math.min(box.bottom + 4, window.innerHeight - menu.offsetHeight - 8) + 'px';
+            menu.style.left = Math.max(8, box.right - menu.offsetWidth) + 'px';
+        }
+
+        open.outside = function (event) {
+            if (!menu.contains(event.target) && (event.target !== button) && !button.contains(event.target)) {
+                stageMenuClose(self, false);
+            }
+        };
+        open.keys = function (event) {
+            if (event.key === 'Escape') {
+                event.preventDefault();
+                event.stopPropagation();
+                stageMenuClose(self, true);
+            }
+        };
+        document.addEventListener('mousedown', open.outside, true);
+        document.addEventListener('keydown', open.keys, true);
+
+        self.stageMenu = open;
+        button.setAttribute('aria-expanded', 'true');
+
+        var first = menu.querySelector('button');
+
+        if (first) {
+            first.focus({ preventScroll: true });
+        }
+    }
+
+    // "Share the board…": the share links' dialog (the end as three
+    // choices) with the switch "Show people's names", off; Create makes the
+    // link, then the same dialog shows its address once.
+    function boardShareDialog(self) {
+        var k = kit();
+        var choices = String(t('sl_day_choices')).split(',');
+        var days = String(t('sl_day_default'));
+        var seg = k.form.seg(t('sl_ends'), choices.map(function (day) {
+            return [day, (day === '1') ? t('sl_day') : t('sl_days', day)];
+        }), function (value) {
+            days = value;
+            press();
+        }, 'ws-cb-share-days');
+
+        function press() {
+            Object.keys(seg.items).forEach(function (key) {
+                seg.items[key].setAttribute('aria-pressed', (key === days) ? 'true' : 'false');
+            });
+        }
+
+        press();
+
+        var details = k.el('div', 'ws-cb-share');
+        var people = k.form.switchRow(t('cb_share_people'), false);
+        var help = k.el('small', 'ws-cb-share-help', t('cb_share_people_help'));
+
+        details.appendChild(k.el('p', 'ws-cb-share-text', t('cb_share_text')));
+        details.appendChild(k.form.group(t('sl_ends'), seg.node));
+        people.row.classList.add('ws-cb-share-switch');
+        people.row.appendChild(help);
+        details.appendChild(people.row);
+
+        k.ask(t('cb_share_title'), t('sl_create'), false, details).then(function (yes) {
+            if (!yes) {
+                return;
+            }
+
+            k.api('ws_share_link_board_make', { channel_id: self.channel.id, days: days, show_people: people.input.checked ? 1 : 0 }).then(function (data) {
+                boardShare(self, data.share);
+                k.askClosed().then(function () { boardShareShow(data.url, data.until); });
+            }).catch(k.fail);
+        });
+    }
+
+    // The address of the new link, this once, with Copy; Done closes it.
+    function boardShareShow(url, until) {
+        var k = kit();
+        var row = k.el('div', 'ws-share-address');
+        var field = k.form.input('text', url);
+        var copy = k.lookButton('pg-button pg-button-quiet pg-button-sm', t('sl_copy'), 'bi-clipboard');
+
+        field.readOnly = true;
+        field.setAttribute('aria-label', t('sl_address'));
+        field.addEventListener('focus', function () { field.select(); });
+        copy.addEventListener('click', function () { k.copyText(url); });
+        row.appendChild(field);
+        row.appendChild(copy);
+
+        k.ask(t('cb_share_shown_once', until), t('sl_done'), false, row, { info: true });
+    }
+
+    // "Stop sharing", asked once as the other share links ask; the address
+    // stops working at once.
+    function boardShareStop(self) {
+        var k = kit();
+        var open = self.share && self.share.open;
+
+        if (!open) {
+            return;
+        }
+
+        k.ask(t('sl_stop_ask'), t('sl_stop'), true).then(function (yes) {
+            if (!yes) {
+                return;
+            }
+
+            k.api('ws_share_link_revoke', { link_id: open.id }).then(function () {
+                boardShare(self, { open: null, can_make: true });
+                load(self);
+            }).catch(k.fail);
         });
     }
 

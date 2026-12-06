@@ -30984,6 +30984,64 @@ label.ws-cb-mi:hover {
     margin: 4px 6px;
     background: var(--pg-border-color);
 }
+/* The board's menu "⋯" after "New task" (workspace_board_channel.js,
+   boardMenuRows()): a round quiet button, gray while its menu is open; the
+   open share link as a two-line entry that takes no press. */
+.ws-cb-more {
+    flex: none;
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+}
+.ws-cb-more[aria-expanded="true"] {
+    background: color-mix(in srgb, var(--pg-tone-gray) 16%, transparent);
+}
+.ws-cb-mi-info {
+    align-items: flex-start;
+    padding-top: 8px;
+    padding-bottom: 8px;
+    font-weight: 400;
+}
+.ws-cb-mi-info > .bi {
+    margin-top: 2px;
+}
+.ws-cb-mi-words {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+.ws-cb-mi-words small {
+    color: var(--pg-fg-2);
+}
+/* The dialog "Share the board": the line of what it shows, "Ends after"
+   and the switch with its help line under the label. */
+.ws-cb-share-text {
+    margin: 0 0 14px;
+    color: var(--pg-fg-2);
+}
+.ws-cb-share-days {
+    display: flex;
+}
+.ws-cb-share-days > .pg-seg-item {
+    flex: 1 1 0;
+}
+.ws-cb-share-switch {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    column-gap: 10px;
+    align-items: center;
+    margin-top: 16px;
+}
+.ws-cb-share-help {
+    grid-column: 2;
+    color: var(--pg-fg-2);
+}
+@media (hover: none) {
+    .ws-cb-more {
+        width: 40px;
+        height: 40px;
+    }
+}
 .ws-cb-mi-wrap {
     flex-wrap: wrap;
     padding-top: 8px;

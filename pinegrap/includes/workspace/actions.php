@@ -3167,6 +3167,32 @@ function ws_handle_action($action, $request)
 
             return ws_action_ok(array('message' => $payload ? $payload[0] : null));
 
+        // Share the board: a read-only link of the channel's board
+        // (share_links_board.php). The address is answered this once; the
+        // board's menu comes back with the open link.
+        case 'ws_share_link_board_make':
+            $channel = ws_action_channel($viewer, $request);
+
+            if (!is_array($channel)) {
+                return ws_action_error($channel);
+            }
+
+            $maker = ws_share_link_maker((int) $viewer['id']);
+            $checked = ws_share_link_board_make_check($viewer, $channel, (string) ($request['days'] ?? ''), $maker);
+
+            if (!$checked['ok']) {
+                return ws_action_error($checked['error']);
+            }
+
+            $made = ws_share_link_board_make($checked, ws_share_link_board_flag($request['show_people'] ?? 0), $maker);
+
+            if (!$made['ok']) {
+                return ws_action_error($made['error']);
+            }
+
+            return ws_action_ok(array('url' => $made['url'], 'until' => date('d.m.Y H:i', (int) $checked['expires_at']),
+                'share' => ws_share_link_board_menu($viewer, $channel)));
+
         // What a delete for everyone would say before it is asked: the
         // tasks that keep the message's file (ws_message_delete_check()).
         case 'ws_delete_check':
@@ -5411,8 +5437,9 @@ function ws_handle_action($action, $request)
                 return ws_action_error(lang('This channel has no board.'));
             }
 
-            // Whether the toolbar offers "Automations" (channel_board_rules.php).
-            return ws_action_ok(array('automations' => ws_board_rules_gate($viewer, $channel)) + ws_channel_board($viewer, $channel, array(
+            // Whether the toolbar offers "Automations" (channel_board_rules.php)
+            // and the board's share link in its "⋯" menu (share_links_board.php).
+            return ws_action_ok(array('automations' => ws_board_rules_gate($viewer, $channel), 'share' => ws_share_link_board_menu($viewer, $channel)) + ws_channel_board($viewer, $channel, array(
                 'group_by'  => (string) ($request['group_by'] ?? 'status'),
                 'priority'  => (string) ($request['priority'] ?? ''),
                 'person'    => (int) ($request['person'] ?? 0),
