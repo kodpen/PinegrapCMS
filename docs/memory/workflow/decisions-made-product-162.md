@@ -23,4 +23,4 @@ description: Decisions made, product part 162 (2026-12-04): no year-long map; th
 - The architect writes no roadmap file and proposes no slowing of an open plan again without a new reason.
 - The three corrections were not decided on: they are the architect's reading, not a rule.
 
-Related: docs/memory/workflow/decisions-made-product-161.md, docs/memory/plans/workspace-board-depth.md, docs/memory/release/release-status.md
+Related: docs/memory/workflow/decisions-made-product-161.md, docs/memory/workspace/workspace-board-overview.md, docs/memory/release/release-status.md

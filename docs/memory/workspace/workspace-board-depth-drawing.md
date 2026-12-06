@@ -12,7 +12,7 @@ description: The drawing of plan workspace-board-depth (BD2 to BD8): one sheet o
 - Under each board stands a list: number, part, today, new, step. A red pin on the board names the line. A line whose "New" reads "Unchanged" is left as it is.
 - A step builds every line that names it and ticks each number in its PR's "Screen check" (`workflow/architect-draws-new-part.md`).
 - A line whose step reads "look plan" was built by the rounder look's RL6 (`workspace-board-rounder-look.md`): a BD step does not restyle an existing part, it draws its new parts (menu, form, chips, dashed button, sheet) rounder.
-- Where the sheet and `plans/workspace-board-depth-screens.md` differ the sheet wins. Sample tasks, names and counts are examples.
+- The plan's words it was drawn from are gone; what was built is in the topic files `workspace-board-overview.md` lists, and where they and the sheet differ the code decides. Sample tasks, names and counts are examples.
 
 ## Which board belongs to which step?
 - A, the Board tab as built: no step.
@@ -36,4 +36,4 @@ description: The drawing of plan workspace-board-depth (BD2 to BD8): one sheet o
 - Four agent questions on 2026-12-04, the pictures in the first three, all answered that day (`workflow/decisions-made-workspace-55.md`): columns as drawn, "Done" open to several columns (message 289); the team's and a channel's labels together, card and drawer as drawn (290); the import as drawn, archived cards off (288); the schema approved, built now (291).
 - After message 289 three lines of B and C changed: several "Done" columns, a "Done" column's menu, the form's status as a pill select of four. The picture in the channel still shows a Segmented control of three.
 
-Related: docs/memory/plans/workspace-board-depth.md, docs/memory/plans/workspace-board-depth-screens.md, docs/memory/workflow/architect-draws-new-part.md, docs/memory/workspace/workspace-channel-board-drawing.md
+Related: docs/memory/workspace/workspace-board-overview.md, docs/memory/workspace/workspace-board-places.md, docs/memory/workflow/architect-draws-new-part.md, docs/memory/workspace/workspace-channel-board-drawing.md

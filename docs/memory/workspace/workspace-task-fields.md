@@ -29,4 +29,4 @@ description: A channel's own task fields (BD10a): tables, limits, fixed type, va
 - Channel templates keep the definitions in `body.fields` (`ws_task_fields_template_clean()`, a field breaking a rule left out); applied only to a channel with no fields yet, on the terms of board columns. The template editor keeps them as they came.
 - Channel export: a task's line ends with "name: value" parts (`ws_channel_export_task_fields()`, `ws_task_field_value_text()`; a date as the site writes one since BD10b).
 
-Related: docs/memory/workspace/workspace-task-fields-screens.md, docs/memory/workspace/workspace-task-labels.md, docs/memory/workspace/workflow-tables.md, docs/memory/plans/workspace-board-depth-fields.md
+Related: docs/memory/workspace/workspace-task-fields-screens.md, docs/memory/workspace/workspace-task-labels.md, docs/memory/workspace/workflow-tables.md, docs/memory/workspace/workspace-task-fields-screens.md

@@ -27,4 +27,4 @@ description: Sub-tasks (BD8): "Make a task" on an item of a task's own checklist
 ## Tests?
 - `tests/workspace_subtasks_test.php`: pairing by words, ticks following, all closed, the tag and the followed item drawn.
 
-Related: docs/memory/workspace/workspace-checklist-to-task.md, docs/memory/plans/workspace-board-depth-card.md
+Related: docs/memory/workspace/workspace-checklist-to-task.md, docs/memory/workspace/workspace-board-places.md

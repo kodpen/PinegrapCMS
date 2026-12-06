@@ -4,7 +4,7 @@ description: A channel's own Board columns (code stage, ws_channel_stages, ws_ta
 ---
 
 ## What is a board column?
-- A named place of one channel's Board tab, tied to one of the five statuses of `ws_task_statuses()`. On screen "column" ("sütun"), in code `stage`; module `includes/workspace/channel_stages.php` (plan `plans/workspace-board-depth-stages.md`, step BD1, PR #13173).
+- A named place of one channel's Board tab, tied to one of the five statuses of `ws_task_statuses()`. On screen "column" ("sütun"), in code `stage`; module `includes/workspace/channel_stages.php` (step BD1, PR #13173; the rules every board part keeps: `workspace-board-design-rules.md`).
 - "To do", "In progress", "Waiting" and "Done" may each hold several columns; "Cancelled" keeps one, renamed and recoloured at most (`workflow/decisions-made-workspace-55.md`).
 - A channel that made none has no rows: `ws_channel_stages_view()` gives the five statuses as columns with id 0, and the first change (`ws_channel_stages_ensure()`) writes those five rows before itself. A channel without a board (`ws_channel_board_available()`: a discussion, a guest room) has no columns.
 
@@ -29,4 +29,4 @@ description: A channel's own Board columns (code stage, ws_channel_stages, ws_ta
 
 - Where a task shows its column outside the board (drawer, rows, cards): `workspace-board-columns-places.md`.
 
-Related: docs/memory/plans/workspace-board-depth-stages.md, docs/memory/workspace/workspace-channel-board-tab.md, docs/memory/workspace/workspace-flows-parity-test.md
+Related: docs/memory/workspace/workspace-board-design-rules.md, docs/memory/workspace/workspace-channel-board-tab.md, docs/memory/workspace/workspace-flows-parity-test.md

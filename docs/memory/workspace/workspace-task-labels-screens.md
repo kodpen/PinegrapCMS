@@ -34,4 +34,4 @@ description: Task labels on the task screens (BD5 first PR): the drawer's "Label
 ## Where is it tested?
 - `tests/workspace_label_screens_test.php`.
 
-Related: docs/memory/workspace/workspace-task-labels-actions.md, docs/memory/plans/workspace-board-depth-labels.md
+Related: docs/memory/workspace/workspace-task-labels-actions.md, docs/memory/workspace/workspace-board-places.md

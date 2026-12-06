@@ -28,4 +28,4 @@ module: ws_task_files
 ## What does the API give?
 - `GET /workspace/tasks/{id}` and the lists: `files` (file ids in tag order) and `cover` (`file_id` or null for a product's picture, `url`, `chosen`), null when nothing shows. The cover is read only for a task that tags a file or a product. Choosing a cover has no API route yet.
 
-Related: docs/memory/plans/workspace-board-depth-card.md, docs/memory/workspace/workspace-task-read-page.md, docs/memory/workspace/workspace-channel-board-look.md
+Related: docs/memory/workspace/workspace-board-places.md, docs/memory/workspace/workspace-task-read-page.md, docs/memory/workspace/workspace-channel-board-look.md

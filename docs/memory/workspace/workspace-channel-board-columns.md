@@ -26,4 +26,4 @@ description: The Board tab's own columns (BD2, #13184): "By status" draws a chan
 - `ws_channel_stage_add`, `_change` (only the fields sent), `_move`, `_delete`, taking `stage` = a column id or a status key; classed `manage` in `ws_direct_action_classes()`. `ws_task_stage` takes `task_id` and `stage`.
 - `ws_channel_stage_move_rules()` refuses a move past a column of another status (#13184).
 
-Related: docs/memory/plans/workspace-board-depth-stages.md, docs/memory/workspace/workspace-channel-board-tab.md
+Related: docs/memory/workspace/workspace-board-columns.md, docs/memory/workspace/workspace-channel-board-tab.md

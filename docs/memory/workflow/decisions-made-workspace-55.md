@@ -9,7 +9,7 @@ description: Decisions made, workspace part 55 (2026-12-04 on), plan workspace-b
 ## May a channel's "Done" hold several columns? (owner, 2026-12-04, agent channel poll 4, message 289)
 - Asked with the picture of boards B, C and H of `workspace/workspace-board-depth-drawing.md`. His answer: "B: Çizimdeki gibi, "Bitti" de bölünebilsin". Not chosen: "A: Çizimdeki gibi, "Bitti" ve "İptal" tek sütun".
 - A channel's own columns are built as drawn. "To do", "In progress", "Waiting" and "Done" may each hold several columns; "Cancelled" keeps one.
-- Architect (2026-12-04): a task dropped in any "Done" column is done, and a status set elsewhere puts the task in the status's first column. The figures and the flows read the status as today; each "Done" column keeps its own "n finished earlier" line (`plans/workspace-board-depth-stages.md`).
+- Architect (2026-12-04): a task dropped in any "Done" column is done, and a status set elsewhere puts the task in the status's first column. The figures and the flows read the status as today; each "Done" column keeps its own "n finished earlier" line (`workspace/workspace-board-columns.md`).
 
 ## Whose are task labels? (owner, 2026-12-04, agent channel poll 5, message 290)
 - Asked with the picture of boards D, E and F: the card, "By label", the task drawer. His answer: "A: Çizimdeki gibi, ekip ve kanal etiketleri birlikte". Not chosen: "B: Yalnız ekip etiketleri", "C: Yalnız kanalın kendi etiketleri".
@@ -22,9 +22,9 @@ description: Decisions made, workspace part 55 (2026-12-04 on), plan workspace-b
 
 ## Is the schema of plan workspace-board-depth approved, and when is it built? (owner, 2026-12-04, agent channel poll 6, message 291)
 - Asked: tables `ws_channel_stages`, `ws_labels`, `ws_task_labels`; columns `ws_tasks.stage_id`, `cover_file_id`, `parent_task_id`; additions only. His answer: "B: Onaylıyorum, hemen başlasın". Not chosen: "A: Onaylıyorum, 2026.11.0 yayınlandıktan sonra başlasın", "C: Şemayı önce konuşalım".
-- The schema is approved as `plans/workspace-board-depth-stages.md`, `-labels.md` and `-card.md` write it. Each step adds its own part as a step of 2026.11.0.
+- The schema is approved as built: `workspace/workspace-board-columns.md`, `workspace/workspace-task-labels.md`, `workspace/workspace-task-files-cover.md`, `workspace/workspace-subtasks.md`. Each step adds its own part as a step of 2026.11.0.
 - The steps start now. It replaces his first choice of 2026-12-03, to leave the plan until 2026.11.0 is released.
 - Not asked, each still on his word: a channel's own fields (BD10), "Timeline" (BD11), the board's share link (BD12).
-- Not built yet: the freed lines and their order stand in `plans/workspace-board-depth.md`.
+- Built in 2026.11.0, steps BD1 to BD14: `workspace/workspace-board-overview.md`.
 
-Related: docs/memory/workflow/decisions-made.md, docs/memory/plans/workspace-board-depth.md, docs/memory/plans/workspace-board-depth-rules.md, docs/memory/workspace/workspace-board-depth-drawing.md
+Related: docs/memory/workflow/decisions-made.md, docs/memory/workspace/workspace-board-overview.md, docs/memory/workspace/workspace-board-design-rules.md, docs/memory/workspace/workspace-board-depth-drawing.md

@@ -20,4 +20,4 @@ description: Hunt of Workspace board labels, Duplicate task, sub-tasks from a ta
 - Duplicate's description shows tags as raw tokens: already `bug` issue #13209 (`actions.php` and `workspace.js` are held by open PRs).
 - Two items with the same words: a sub-task made of the second ties to the first, as message checklists pair by words (`workspace-subtasks.md`); not changed.
 
-Related: docs/memory/workflow/bug-hunt.md, docs/memory/plans/workspace-board-depth-labels.md, docs/memory/workspace/workspace-subtasks.md
+Related: docs/memory/workflow/bug-hunt.md, docs/memory/workspace/workspace-task-labels-screens.md, docs/memory/workspace/workspace-subtasks.md
