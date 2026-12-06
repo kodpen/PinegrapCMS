@@ -1,0 +1,28 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * The form view directory (get_form_view_directory_screen_content.php) lists
+ * and counts only the records its form list views show: complete ones unless
+ * the list shows the viewer's own, no record by a blank e-mail address, and
+ * no list whose page sits in the Recycle Bin.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+function _form_view_directory_source()
+{
+	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_form_view_directory_screen_content.php');
+}
+
+function test_form_view_directory_starts_from_the_complete_filter()
+{
+	pg_assert_contains('$sql_viewer_filter = pg_form_list_view_complete_sql($viewer_filter == 1);', _form_view_directory_source(), 'incomplete records stay out as on the list');
+}

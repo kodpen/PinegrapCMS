@@ -107,7 +107,9 @@ function get_form_view_directory_screen_content($properties) {
             FROM form_fields
             WHERE page_id = '" . $custom_form_page_id . "'");
 
-        $sql_viewer_filter = "";
+        // Incomplete records stay out unless the list shows the viewer's own,
+        // as on the form list view itself.
+        $sql_viewer_filter = pg_form_list_view_complete_sql($viewer_filter == 1);
 
         // If viewer filter is enabled, then prepare SQL to filter results.
         if ($viewer_filter == 1) {
