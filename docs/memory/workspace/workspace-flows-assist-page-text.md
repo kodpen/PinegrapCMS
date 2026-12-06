@@ -1,7 +1,6 @@
 ---
 name: workspace-flows-assist-page-text
-description: Page text and review date areas of the assistant box: kinds page_text, review_date, record_review_date, tool propose_page_text and its refusals, words-only check, the drawer's "Page text" tab, note and "Review date" line, undo
-module: assist_page_text, assist_review
+description: Page text and review date areas of the assistant box: kinds page_text, review_date, record_review_date, tool propose_page_text and its refusals, the drawer's tab, note and date line, undo
 ---
 
 ## Where is it?
