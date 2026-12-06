@@ -25,6 +25,8 @@ function test_workspace_assist_areas_registry()
 	$rows = ws_assist_area_rows();
 
 	pg_assert_same(array('page_info', 'page_text', 'page_new', 'records', 'form_new', 'translations', 'comments', 'redirects', 'files', 'products', 'review_dates', 'workspace'), array_keys($rows), 'twelve areas in the tab\'s order');
+	// Creating forms is ready with its own module (workspace_flow_assist_form_new_test.php).
+	unset($rows['form_new']);
 
 	$ready = array_keys(array_filter($rows, function ($row) {
 		return $row['ready'];

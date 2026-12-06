@@ -26,4 +26,5 @@ description: How a built-in flow template is added and tested (flow_templates.ph
 - form_sort (Pinegrap AI picks sales, support or spam): `workspace-flows-template-form-sort.md`.
 - content_review_due (a task for the person the event names): `workspace-flows-task-event-person.md`.
 - post_digest (Digest of new posts, a list's new records to a contact group): `workspace-flows-template-post-digest.md`.
+- The eight with the box "Complete with an assistant" (`assist_*`, group "Ready flows with an assistant"): `workspace-flows-assist-ready.md`.
 - Saved on the site by people: `workspace-flows-template-saved.md`, `workspace-flows-template-table.md`; over the API: `workspace-flows-api-templates.md`.

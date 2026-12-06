@@ -127,6 +127,11 @@
 - storefront-api-routes-cart.md: Storefront API design note: the cart routes (create, read, add/update/remove line, coupon, shipping choice), their scopes and the cart code each one calls instead of copying it
 - storefront-api-routes-checkout.md: Storefront API design note: checkout routes (create from cart, totals, payment intent through the payment driver layer, confirm), the totals functions they call, guest checkout
 - storefront-api-routes-customer.md: Storefront API design note: customer routes (sign-in, sign-up, refresh, sign-out, password reset, profile, orders, addresses, returns) with scopes, limits and the website code each one calls
+- theme-picker-data.md: Plan theme-picker's lists: which look is in which of the four families, which palette in which of the five tones, the twelve ready pairs, a template's pairs in order
+- theme-picker-parts.md: Plan theme-picker's build: one script and one stylesheet drawing the picker from one catalogue in the installer, the New design window and the designer; what each host hands and gets
+- theme-picker-places.md: Plan theme-picker's three places in words, with the English labels: the installer's Design step, the New design window's Template tab, the designer's drawer and Settings › Theme
+- theme-picker-screens.md: Plan theme-picker's picker in words, with the English labels: its head, the ready themes, the fold with the looks and the palettes, a card, its states
+- theme-picker.md: Plan (owner 2026-12-06): one theme picker with ready themes for the installer's Design step, the New design window and the designer, as drawn; steps TP1-TP7
 - user-docs-2026-11-modules.md: Plan user-docs-2026-11: which 2026.11.0 feature goes on which module page of pinegrap.com (designer, SEO, commerce, ERP, Workspace, API, security), with the memory to write it from
 - user-docs-2026-11-new-pages.md: Plan user-docs-2026-11: the new pinegrap.com documentation pages (/templates, /visual-page-editor-cont, /artifact-canvas), what each holds, and where the other planned pages went instead
 - user-docs-2026-11-pages.md: Plan user-docs-2026-11: which 2026.11.0 feature goes on which existing pinegrap.com page, with the memory to write it from
@@ -148,4 +153,3 @@
 - workspace-board-depth-views.md: Plan workspace-board-depth: BD11 and BD14 the Board tab's "Timeline" view, BD12 a read-only share link of a channel's board, BD13 the close-out
 - workspace-board-depth.md: Plan (owner 2026-12-03): the channel Board against Trello: a channel's own columns over the five task statuses, labels, a Trello import, files, cover, sub-tasks, Timeline; steps BD1-BD14
 - workspace-document-note.md: Plan (owner 2026-12-04): a document written in a channel is a note; Insert's "Document" opens the note window with "Save as a note" or "Send as Word"; a note downloads as a Word file; steps DN1-DN3
-- workspace-rounder-look.md: Plan (owner 2026-12-04): the Workspace goes rounder and phone-first: pill buttons and tabs, round icon buttons, the phone writing box, the upright timeline, every list screen; steps RL1-RL13

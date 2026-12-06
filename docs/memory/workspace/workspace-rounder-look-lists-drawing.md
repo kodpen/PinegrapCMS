@@ -4,7 +4,7 @@ description: Drawing in words of the rounder look on the Workspace's list screen
 ---
 
 ## What is it?
-- The boards of steps RL8 to RL10 of plan `plans/workspace-rounder-look.md`, line by line. The owner's answer: agent channel message 365 (`workflow/decisions-made-workspace-56.md`).
+- The boards of steps RL8 to RL10 of the rounder look (`workspace-rounder-overview.md`), line by line. The owner's answer: agent channel message 365 (`workflow/decisions-made-workspace-56.md`).
 - Seen on a sandbox at 390 and 1440 px (2026-12-04): "New table" floated over the panel's foot line, twice on an empty Data list (#13222); My notes cut its search hint and left two icon buttons unnamed (#13225); the two screens put "new" in two places.
 
 ## Board L1: the bar of a list screen under 576 px
@@ -38,4 +38,4 @@ description: Drawing in words of the rounder look on the Workspace's list screen
 ## What is not drawn here?
 - The channel's Files tab and the remaining Workspace screens: boards T1 to T7 in `workspace-rounder-look-rest-drawing.md` and `-rest-drawing-2.md`.
 
-Related: docs/memory/plans/workspace-rounder-look.md, docs/memory/workspace/workflow-tables-data-list.md, docs/memory/workspace/workflow-tables-screen-bar.md
+Related: docs/memory/workspace/workspace-rounder-overview.md, docs/memory/workspace/workflow-tables-data-list.md, docs/memory/workspace/workflow-tables-screen-bar.md

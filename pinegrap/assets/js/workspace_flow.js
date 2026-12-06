@@ -12837,10 +12837,13 @@
             assistRecordsField(box, node);
         }
 
-        box.appendChild(valueField(node, t((config.mode === 'list') ? 'fl_assist_instruction_each' : 'fl_assist_instruction'), config.instruction || '', 4000, function (value) {
+        var instruction = valueField(node, t((config.mode === 'list') ? 'fl_assist_instruction_each' : 'fl_assist_instruction'), config.instruction || '', 4000, function (value) {
             config.instruction = value;
             refreshNode(node);
-        }, true, t('fl_assist_instruction_help')));
+        }, true, t('fl_assist_instruction_help'));
+
+        box.appendChild(instruction);
+        assistReady(instruction, node);
         assistMemoryField(box, node);
         assistOutside(box, node);
     }
@@ -12865,6 +12868,23 @@
     function assistSecond(box, node) {
         if (window.PGWsFlowAssistSecond && node.config.assistant) {
             window.PGWsFlowAssistSecond.jobFields(box, node, assistSecondHelpers(node));
+        }
+    }
+
+    // "Ready instructions" over the instruction
+    // (assets/js/workspace_flow_assist_ready.js) with the canvas's helpers.
+    function assistReady(wrap, node) {
+        if (window.PGWsFlowAssistReady) {
+            window.PGWsFlowAssistReady.attach(wrap, node, {
+                K: K,
+                items: (stepLists().assist || {}).ready || [],
+                edit: state.edit,
+                changed: function () { refreshNode(node); },
+                redraw: function (focus) {
+                    state.refocus = focus || '';
+                    redrawFields();
+                }
+            });
         }
     }
 

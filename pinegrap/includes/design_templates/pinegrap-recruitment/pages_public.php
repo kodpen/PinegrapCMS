@@ -128,6 +128,117 @@ foreach ($testimonials as $n => $t) {
 
 // ── Home ────────────────────────────────────────────────────────────────
 
+// The home's way in, the Recruitment: Job Search Hero block: the words rise
+// on load and the search fades in under them, a keyword and a city sent to
+// the job list (GET: its search reads 'query', its city filter 'city');
+// the sectors follow as pills into the list. Beside them the featured jobs
+// rise from the Jobs collection, newest first.
+$search_hero = function () use ($el, $heading, $para, $link, $span, $icon, $container, $row, $col, $attr, $fx, $widget, $searchable,
+    $agency, $sectors, $city_titles, $query) {
+    $option = function ($text, $value) use ($el) {
+        return $el('option', '', lang('Option'), array(), array('text' => $text, '_attrs' => array(array('name' => 'value', 'value' => $value))));
+    };
+    $options = array($option(lang('All cities'), ''));
+    foreach ($city_titles as $c) $options[] = $option($c, $c);
+    $pills = array();
+    foreach ($sectors as $s) {
+        $pills[] = $el('li', '', $s['title'], array(
+            $link($s['title'], '{{page:jobs}}?' . $query(array('sector' => $s['title'])), 'btn btn-sm btn-outline-primary rounded-pill'),
+        ));
+    }
+    $form = $el('form', 'pg-recruitment-search d-flex flex-column flex-md-row gap-2 p-2 mb-4 rounded-4 border bg-body shadow-sm', lang('Job Search'), array(
+        $el('label', 'visually-hidden', lang('Keyword Label'), array(), array('text' => lang('Job title or keyword'), '_attrs' => array($attr('for', 'rc-home-q')))),
+        $el('input', 'form-control form-control-lg border-0 flex-grow-1', lang('Keyword'), array(), array('id' => 'rc-home-q', '_attrs' => array(
+            $attr('type', 'search'), $attr('name', 'query'), $attr('placeholder', lang('Job title, skill or company')),
+        ))),
+        $el('label', 'visually-hidden', lang('City Label'), array(), array('text' => lang('City'), '_attrs' => array($attr('for', 'rc-home-city')))),
+        $el('select', 'form-select form-select-lg border-0', lang('City'), $options, array('id' => 'rc-home-city', '_attrs' => array($attr('name', 'city')))),
+        $el('button', 'btn btn-primary btn-lg d-inline-flex align-items-center justify-content-center gap-2 text-nowrap', lang('Search Button'), array(
+            $icon('bi-search'),
+            $span(lang('Search Jobs'), '', lang('Text')),
+        ), array('_attrs' => array($attr('type', 'submit')))),
+    ), array('_attrs' => array($attr('action', '{{page:jobs}}'), $attr('method', 'get'), $attr('role', 'search'))));
+    return $el('section', 'prc-hero py-5 overflow-hidden', lang('Recruitment Hero'), array(
+        $container(array(
+            $row(array(
+                $col(array(
+                    $fx($el('div', '', lang('Body'), array(
+                        $para(lang('Recruitment agency'), 'prc-eyebrow text-uppercase fw-semibold text-primary mb-3'),
+                        $heading('h1', lang('Your next job starts with a conversation'), 'prc-display display-4 mb-4'),
+                        $para($agency['tagline'] . '.', 'lead text-body-secondary mb-4'),
+                    )), array('effect' => 'slide-up', 'trigger' => 'load', 'duration' => 800)),
+                    $fx($form, array('effect' => 'fade', 'trigger' => 'load', 'duration' => 700, 'delay' => 400)),
+                    $el('div', 'd-flex flex-wrap align-items-center gap-2', lang('Popular Searches'), array(
+                        $span(lang('Jobs in'), 'small fw-semibold text-body-secondary me-1', lang('Label')),
+                        $fx($el('ul', 'list-unstyled d-flex flex-wrap gap-2 mb-0', lang('Searches'), $pills),
+                            array('effect' => 'fade', 'trigger' => 'load', 'duration' => 500, 'delay' => 700, 'stagger' => 60)),
+                    )),
+                ), '', '7'),
+                $col(array(
+                    $fx($el('div', 'p-3 p-lg-4 rounded-4 bg-body-tertiary', lang('Job Stack'), array(
+                        $heading('h2', lang('Featured now'), 'h6 fw-bold text-uppercase mb-3'),
+                        $widget('home_jobs'),
+                        $el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-2 mt-3', lang('Promise'), array(
+                            $el('span', 'd-inline-flex align-items-center gap-2 small text-body-secondary', lang('Text'), array(
+                                $icon('bi-shield-check', 'text-primary'),
+                                $span(lang('Free for candidates'), '', lang('Text')),
+                            )),
+                            $link(lang('All Jobs'), '{{page:jobs}}', 'small fw-semibold link-primary text-decoration-none'),
+                        )),
+                    )), array('effect' => 'slide-up', 'trigger' => 'load', 'duration' => 700, 'delay' => 500, 'distance' => 32)),
+                ), '', '5'),
+            ), '4', '', 'align-items-center g-lg-5'),
+        ), 'py-lg-4'),
+    ), $searchable('rc-home-hero', lang('jobs, vacancies, careers, recruitment agency, employment agency, headhunter')));
+};
+
+// The sectors as an index: the heading stays in view beside the list from
+// lg up, and each sector is a row with its mark, its page and its jobs,
+// the rows rising one after another.
+$sector_index = function () use ($el, $heading, $para, $link, $span, $icon, $container, $row, $col, $fx, $rise, $fade_in, $searchable,
+    $sectors, $query, $rc_block_icon) {
+    $items = array();
+    foreach ($sectors as $key => $s) {
+        $items[] = $el('li', 'd-flex flex-column flex-sm-row align-items-sm-center gap-3 py-3 border-bottom', $s['title'], array(
+            $rc_block_icon($s['icon']),
+            $el('div', 'flex-grow-1', lang('Text'), array(
+                $el('h3', 'prc-display h5 mb-1', lang('Sector Name'), array(
+                    $link($s['title'], '{{page:sector_' . $key . '}}', 'link-body-emphasis text-decoration-none'),
+                )),
+                $para($s['summary'], 'small text-body-secondary mb-0'),
+            )),
+            $el('a', 'd-inline-flex align-items-center gap-1 small fw-semibold link-primary text-decoration-none text-nowrap', lang('Link'), array(
+                $span(lang('See the Jobs'), '', lang('Link Text')),
+                $icon('bi-arrow-right'),
+            ), array('href' => '{{page:jobs}}?' . $query(array('sector' => $s['title'])))),
+        ));
+    }
+    return $el('section', 'py-5', lang('Sectors'), array(
+        $container(array(
+            $row(array(
+                $col(array(
+                    $fx($el('div', 'sticky-lg-top pt-lg-4', lang('Section Title'), array(
+                        $para(lang('Where we recruit'), 'prc-eyebrow text-uppercase fw-semibold text-primary mb-2'),
+                        $heading('h2', lang('Six sectors, each with its own consultant'), 'prc-display display-6 mb-3'),
+                        $para(lang('Each sector has a consultant who has worked in it and knows its employers.'), 'text-body-secondary mb-4'),
+                        $link(lang('All Sectors'), '{{page:sectors}}', 'btn btn-outline-primary px-4'),
+                    )), $fade_in),
+                ), '', '5'),
+                $col(array(
+                    $rise($el('ul', 'list-unstyled mb-0 border-top', lang('Sectors'), $items), 80),
+                ), '', '7'),
+            ), '4', '', 'g-lg-5'),
+        )),
+    ), $searchable('rc-home-sectors', lang('technology, finance, engineering, healthcare, sales, logistics')));
+};
+
+// The band of figures: each number counts up once seen.
+$figures_strip = function () use ($el, $container, $figure_row) {
+    return $el('section', 'py-4 border-top border-bottom', lang('Figures'), array(
+        $container(array($figure_row())),
+    ));
+};
+
 $public_pages[] = array(
     'key'              => 'home',
     'name'             => lang('home'),
@@ -135,90 +246,54 @@ $public_pages[] = array(
     'title'            => lang('Home Page'),
     'meta_description' => lang('A recruitment agency for six sectors in five cities: find a job for free, or receive a shortlist of checked candidates in five working days.'),
     'tree'             => $page(array(
-        // The way in: the agency in a sentence, the two ways on, the jobs
-        // by city and a photo of an interview.
-        $el('section', 'prc-hero py-5 overflow-hidden', lang('Hero'), array(
+        $search_hero(),
+        $figures_strip(),
+        $sector_index(),
+
+        // What the jobs pay: the salary guide on the sample jobs.
+        $salary_guide('rc-home-salaries', array(lang('Salary guide'), lang('What the jobs pay'),
+            lang('Monthly ranges from the offers our candidates accepted, so you know what to ask for before the interview.')),
+            lang('Ask a Consultant'), '{{page:contact}}'),
+
+        // The two sides, each with its own steps and its own way in; each
+        // card slides in from its own side.
+        $el('section', 'py-5 overflow-hidden', lang('How It Works'), array(
             $container(array(
                 $row(array(
                     $col(array(
-                        $para(lang('Recruitment agency'), 'prc-eyebrow text-uppercase fw-semibold text-primary mb-3'),
-                        $heading('h1', lang('Your next job starts with a conversation'), 'prc-display display-4 mb-3'),
-                        $para($agency['tagline'] . '.', 'lead text-body-secondary mb-4'),
-                        $el('div', 'd-flex flex-wrap gap-2 mb-4', lang('Buttons'), array(
-                            $link(lang('Find a Job'), '{{page:jobs}}', 'btn btn-primary btn-lg px-4'),
-                            $link(lang('Hire Staff'), '{{page:hire}}', 'btn btn-outline-secondary btn-lg px-4'),
-                        )),
-                        $filter_links(lang('Jobs in'), 'city', $city_titles),
-                    ), '', '6'),
-                    $col(array(
-                        $framed($photo('hero', 1400, 1050), lang('A consultant and a candidate talking across a table'), '4x3', false),
-                    ), '', '6'),
-                ), '4', '', 'g-lg-5 align-items-center'),
-            )),
-        ), $searchable('rc-home-hero', lang('jobs, vacancies, careers, recruitment agency, employment agency, headhunter'))),
-
-        $figures_band(),
-
-        $el('section', 'py-5', lang('Sectors'), array(
-            $container(array(
-                $section_header(lang('Where we recruit'), lang('Six sectors, each with its own consultant'), lang('All Sectors'), '{{page:sectors}}'),
-                $row($sector_cols, '4'),
-            )),
-        ), $searchable('rc-home-sectors', lang('technology, finance, engineering, healthcare, sales, logistics'))),
-
-        // The featured jobs, read from the Jobs collection.
-        $el('section', 'py-5 bg-body-tertiary', lang('Featured Jobs'), array(
-            $container(array(
-                $section_header(lang('Open now'), lang('Featured jobs'), lang('All Jobs'), '{{page:jobs}}'),
-                $widget('home_jobs'),
-            )),
-        )),
-
-        // The two sides, each with its own steps and its own way in.
-        $el('section', 'py-5', lang('How It Works'), array(
-            $container(array(
-                $row(array(
-                    $col(array(
-                        $el('div', 'h-100 p-4 p-lg-5 rounded-4 border', lang('For Candidates'), array(
+                        $fx($el('div', 'h-100 p-4 p-lg-5 rounded-4 border', lang('For Candidates'), array(
                             $para(lang('For candidates'), 'prc-eyebrow text-uppercase fw-semibold text-primary mb-2'),
                             $heading('h2', lang('Find your next job'), 'prc-display h3 mb-4'),
                             $steps_list($candidate_steps),
                             $link(lang('Send Your CV'), '{{page:apply}}', 'btn btn-primary px-4'),
-                        )),
+                        )), array('effect' => 'slide-right', 'trigger' => 'view', 'duration' => 700, 'distance' => 40)),
                     ), '', '6'),
                     $col(array(
-                        $el('div', 'h-100 p-4 p-lg-5 rounded-4 bg-body-tertiary', lang('For Employers'), array(
+                        $fx($el('div', 'h-100 p-4 p-lg-5 rounded-4 bg-primary-subtle', lang('For Employers'), array(
                             $para(lang('For employers'), 'prc-eyebrow text-uppercase fw-semibold text-primary mb-2'),
                             $heading('h2', lang('Find your next hire'), 'prc-display h3 mb-4'),
                             $steps_list($employer_steps),
                             $link(lang('Hire Staff'), '{{page:hire}}', 'btn btn-outline-primary px-4'),
-                        )),
+                        )), array('effect' => 'slide-left', 'trigger' => 'view', 'duration' => 700, 'distance' => 40)),
                     ), '', '6'),
                 ), '4'),
             )),
         ), $searchable('rc-home-how', lang('how it works, apply, interview, shortlist, placement'))),
 
-        $el('section', 'py-5 bg-body-tertiary', lang('Why Us'), array(
-            $container(array(
-                $section_header(lang('The way we work'), lang('Why people choose us'), lang('About Us'), '{{page:about}}'),
-                $row($why_tiles, '4'),
-            )),
-        ), $searchable('rc-home-why', lang('free, specialist, checked candidates, reply, reliable'))),
-
         // What people say: sample words for the agency to replace, and
         // beside them its own Google reviews, which show once Google Reviews
         // is set up under Site Settings.
-        $el('section', 'py-5', lang('Testimonials'), array(
+        $el('section', 'py-5 bg-body-tertiary', lang('Testimonials'), array(
             $container(array(
-                $section_header(lang('Candidates and employers'), lang('What people say')),
-                $row($testimonial_cols, '4'),
+                $header_in(lang('Candidates and employers'), lang('What people say')),
+                $rise($row($testimonial_cols, '4')),
                 $widget('google_reviews'),
             )),
         )),
 
-        $el('section', 'py-5 bg-body-tertiary', lang('Career Advice'), array(
+        $el('section', 'py-5', lang('Career Advice'), array(
             $container(array(
-                $section_header(lang('Career Advice'), lang('Guides for your job search'), lang('All Guides'), '{{page:blog}}'),
+                $header_in(lang('Career Advice'), lang('Guides for your job search'), lang('All Guides'), '{{page:blog}}'),
                 $widget('home_posts'),
             )),
         )),
@@ -387,6 +462,26 @@ $public_pages[] = array(
 
 // ── Employers ───────────────────────────────────────────────────────────
 
+// The employer's steps as numbered cards in a row (the Steps (Numbered)
+// block), each with its number and mark, rising one after another.
+$employer_step_cards = function () use ($el, $heading, $para, $span, $icon, $col, $row, $rise, $employer_steps) {
+    $marks = array('bi-telephone', 'bi-people', 'bi-chat-square-text', 'bi-person-check');
+    $cols = array();
+    foreach ($employer_steps as $n => $st) {
+        $cols[] = $col(array(
+            $el('div', 'h-100 p-4 rounded-4 border bg-body', lang('Step Card'), array(
+                $el('div', 'd-flex align-items-center gap-3 mb-3', lang('Step Head'), array(
+                    $span((string)($n + 1), 'badge rounded-pill text-bg-primary fs-6 px-3 py-2', lang('Step Number')),
+                    $icon($marks[$n], 'text-primary fs-4'),
+                )),
+                $heading('h3', $st['title'], 'h6 fw-bold mb-2'),
+                $para($st['text'], 'small text-body-secondary mb-0'),
+            )),
+        ), '6', '3');
+    }
+    return $rise($row($cols, '4'), 100);
+};
+
 $public_pages[] = array(
     'key'              => 'employers',
     'name'             => lang('employers'),
@@ -394,31 +489,40 @@ $public_pages[] = array(
     'title'            => lang('For Employers'),
     'meta_description' => lang('Permanent recruitment, temporary staff, executive search and volume hiring, with a shortlist in five working days.'),
     'tree'             => $page(array(
-        $page_header(lang('For Employers'), lang('Tell us who you need: a consultant who knows your sector sends you a shortlist of checked candidates.')),
+        $page_header(lang('For Employers'), lang('Tell us who you need: a consultant who knows your sector sends you a shortlist of checked candidates.'), array(
+            $el('div', 'd-flex flex-wrap gap-2 mt-4', lang('Buttons'), array(
+                $link(lang('Hire Staff'), '{{page:hire}}', 'btn btn-primary btn-lg px-4'),
+                $el('a', 'btn btn-outline-secondary btn-lg px-4 d-inline-flex align-items-center gap-2', lang('Phone Button'), array(
+                    $icon('bi-telephone'),
+                    $span($agency['phone'], 'text-nowrap', lang('Phone')),
+                ), array('href' => 'tel:' . preg_replace('/[^0-9+]/', '', $agency['phone']))),
+            )),
+        )),
         $el('section', 'py-5', lang('Our Services'), array(
             $container(array(
-                $section_header(lang('What we offer'), lang('Four ways we help you hire')),
-                $row($service_cols, '4'),
+                $header_in(lang('What we offer'), lang('Four ways we help you hire')),
+                $rise($row($service_cols, '4'), 100),
             )),
         ), $searchable('rc-employer-services', lang('permanent, temporary staff, executive search, headhunting, volume hiring, fees'))),
         $el('section', 'py-5 bg-body-tertiary', lang('How It Works'), array(
             $container(array(
-                $row(array(
-                    $col(array(
-                        $para(lang('Step by step'), 'prc-eyebrow text-uppercase fw-semibold text-primary mb-2'),
-                        $heading('h2', lang('From your call to your new colleague'), 'prc-display h2 mb-4'),
-                        $steps_list($employer_steps),
-                        $link(lang('Hire Staff'), '{{page:hire}}', 'btn btn-primary px-4'),
-                    ), '', '6'),
-                    $col(array($framed($photo('employers', 1200, 900), lang('A consultant presenting a shortlist to a hiring manager'))), '', '6'),
-                ), '4', '', 'g-lg-5 align-items-center'),
+                $header_in(lang('Step by step'), lang('From your call to your new colleague')),
+                $employer_step_cards(),
+                $el('div', 'd-flex flex-wrap align-items-center gap-3 mt-4', lang('Buttons'), array(
+                    $link(lang('Hire Staff'), '{{page:hire}}', 'btn btn-primary px-4'),
+                    $para(lang('If a permanent hire leaves within three months, we find a replacement free of charge.'), 'small text-body-secondary mb-0'),
+                )),
             )),
         ), $searchable('rc-employer-how', lang('shortlist, interview, placement, replacement, guarantee'))),
-        $figures_band(),
+        $figures_strip(),
+        // What the jobs pay, for an employer setting a salary.
+        $salary_guide('rc-employer-salaries', array(lang('Salary benchmarks'), lang('What candidates accept now'),
+            lang('The monthly ranges of the offers our candidates accepted, to set a salary that brings the right people.')),
+            lang('Ask a Consultant'), '{{page:contact}}'),
         $el('section', 'py-5', lang('Testimonials'), array(
             $container(array(
-                $section_header(lang('Employers'), lang('Companies that hire with us')),
-                $row($employer_testimonial_cols, '4'),
+                $header_in(lang('Employers'), lang('Companies that hire with us')),
+                $rise($row($employer_testimonial_cols, '4')),
             )),
         )),
         $ask_band(lang('A question about fees or terms?'), lang('Write to us and a consultant answers within a working day.')),

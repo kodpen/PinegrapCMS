@@ -4,7 +4,7 @@ description: A channel's Board tab in the rounder look (RL6, board R4): the .pg-
 ---
 
 ## What did RL6 change?
-- Board R4 of `workspace-rounder-look-drawing-2.md` (plan `plans/workspace-rounder-look.md`). Only corners and the order of the bar's rows; every label, action and right stays, and `workspace-board-depth-drawing.md` still draws the rest.
+- Board R4 of `workspace-rounder-look-drawing-2.md` (`workspace-rounder-overview.md`). Only corners and the order of the bar's rows; every label, action and right stays, and `workspace-board-depth-drawing.md` still draws the rest.
 - `mount()` in `workspace_board_channel.js` puts `.pg-round` on the tab's pane (`ws-pane ws-pane-board`): the toolbar's buttons, search and selects are pills, the view switch is the Segmented control as before, icon buttons (a column's "+" and "⋯") are 30 px circles (`ui/look-rounder-tokens.md`). `mountSource()` (a Data table's board, My Tasks' board) takes no `.pg-round`.
 
 ## Which corners does the Board read?

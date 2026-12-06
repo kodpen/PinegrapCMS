@@ -32,6 +32,12 @@ if (!defined('PG_VOLUNTEER_CHECK_OUT_LATE')) {
     define('PG_VOLUNTEER_CHECK_OUT_LATE', 240);
 }
 
+if (!defined('PG_VOLUNTEER_CHECK_OUT_AFTER_MINUTES')) {
+    // No check-out within these minutes of the check-in: a double tap on the
+    // scan page would otherwise check the volunteer out at once.
+    define('PG_VOLUNTEER_CHECK_OUT_AFTER_MINUTES', 5);
+}
+
 if (!defined('PG_VOLUNTEER_NO_SHOW_MINUTES')) {
     // Minutes after the start with no check-in that make "Did not come".
     define('PG_VOLUNTEER_NO_SHOW_MINUTES', 30);
@@ -96,13 +102,28 @@ function pg_volunteer_poster_code_valid($programme_id, $place, $code, $key)
 }
 
 /**
+ * Whether a check-out may be written now: a check-in at least
+ * PG_VOLUNTEER_CHECK_OUT_AFTER_MINUTES ago. Pure.
+ *
+ * @param mixed  $check_in 'YYYY-MM-DD HH:MM:SS', empty when not checked in
+ * @param string $now
+ * @return bool
+ */
+function pg_volunteer_check_out_open($check_in, $now)
+{
+    $from = pg_volunteer_time_add((string) $check_in, PG_VOLUNTEER_CHECK_OUT_AFTER_MINUTES);
+
+    return ($from !== '') && (strcmp((string) $now, $from) >= 0);
+}
+
+/**
  * What a scan of the poster does to one sign-up. Pure.
  *
  * @param array  $signup state, check_in, check_out, approved_at
  * @param array  $shift  start, end
  * @param string $now
- * @return string check_in, check_out, early (before the hour before the
- *                start), done (checked out, approved, or the check-out time passed),
+ * @return string check_in, check_out, checked_in (checked in, too soon to
+ *                check out), early (before the hour before the start), done (checked out, approved, or the check-out time passed),
  *                over (ended without a check-in), none (not signed)
  */
 function pg_volunteer_scan_step(array $signup, array $shift, $now)
@@ -120,7 +141,11 @@ function pg_volunteer_scan_step(array $signup, array $shift, $now)
     $end = (string) $shift['end'];
 
     if ((string) ($signup['check_in'] ?? '') !== '') {
-        return (strcmp((string) $now, pg_volunteer_time_add($end, PG_VOLUNTEER_CHECK_OUT_LATE)) <= 0) ? 'check_out' : 'done';
+        if (strcmp((string) $now, pg_volunteer_time_add($end, PG_VOLUNTEER_CHECK_OUT_LATE)) > 0) {
+            return 'done';
+        }
+
+        return pg_volunteer_check_out_open($signup['check_in'], $now) ? 'check_out' : 'checked_in';
     }
 
     if (strcmp((string) $now, pg_volunteer_time_add((string) $shift['start'], -PG_VOLUNTEER_CHECK_IN_EARLY)) < 0) {
@@ -132,7 +157,7 @@ function pg_volunteer_scan_step(array $signup, array $shift, $now)
 
 /**
  * The sign-up a scan acts on among a volunteer's rows at one place: an open
- * check-out first, then a check-in, then the next shift too early to start.
+ * check-out first (also one too soon to press), then a check-in, then the next shift too early to start.
  * Pure.
  *
  * @param array  $rows sign-ups, each with 'shift' (start, end)
@@ -142,7 +167,7 @@ function pg_volunteer_scan_step(array $signup, array $shift, $now)
 function pg_volunteer_scan_pick(array $rows, $now)
 {
     $best = null;
-    $rank = array('check_out' => 0, 'check_in' => 1, 'early' => 2, 'done' => 3);
+    $rank = array('check_out' => 0, 'checked_in' => 0, 'check_in' => 1, 'early' => 2, 'done' => 3);
 
     foreach ($rows as $row) {
         $step = pg_volunteer_scan_step($row, $row['shift'], $now);
@@ -329,7 +354,8 @@ function pg_volunteer_scan_rows(array $volunteer_ids, $programme_id, $place, $no
 
 /**
  * Writes a check-in or check-out once: a second press, or a second phone,
- * changes nothing. A check-in makes the outcome "came", also after "Did not
+ * changes nothing, and no check-out is written within
+ * PG_VOLUNTEER_CHECK_OUT_AFTER_MINUTES of the check-in. A check-in makes the outcome "came", also after "Did not
  * come".
  *
  * @param int    $signup_id
@@ -343,7 +369,16 @@ function pg_volunteer_check_write($signup_id, $step, $user_id, $now)
     if ($step === 'check_in') {
         $ok = db_q("UPDATE volunteer_signups SET check_in = ?, outcome = 'came', checked_by = ?, updated_at = UNIX_TIMESTAMP() WHERE id = ? AND state = 'signed' AND check_in IS NULL AND approved_at = 0", array((string) $now, (int) $user_id, (int) $signup_id));
     } elseif ($step === 'check_out') {
-        $ok = db_q("UPDATE volunteer_signups SET check_out = ?, updated_at = UNIX_TIMESTAMP() WHERE id = ? AND state = 'signed' AND check_in IS NOT NULL AND check_in < ? AND check_out IS NULL AND approved_at = 0", array((string) $now, (int) $signup_id, (string) $now));
+        // The same rule as pg_volunteer_check_out_open(), kept in the WHERE so
+        // that a check-out sent within the minutes after the check-in, by any
+        // page or phone, changes nothing.
+        $from = pg_volunteer_time_add((string) $now, -PG_VOLUNTEER_CHECK_OUT_AFTER_MINUTES);
+
+        if ($from === '') {
+            return false;
+        }
+
+        $ok = db_q("UPDATE volunteer_signups SET check_out = ?, updated_at = UNIX_TIMESTAMP() WHERE id = ? AND state = 'signed' AND check_in IS NOT NULL AND check_in <= ? AND check_out IS NULL AND approved_at = 0", array((string) $now, (int) $signup_id, $from));
     } else {
         return false;
     }

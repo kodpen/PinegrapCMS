@@ -896,6 +896,13 @@ function ws_assist_diff($viewer, $change_id)
         return array('ok' => false, 'error' => lang('This change is no longer on the card.'));
     }
 
+    // A new form draws a drawer of its own (assist_form_new.php).
+    $form = function_exists('ws_assist_fn_diff') ? ws_assist_fn_diff($data) : null;
+
+    if ($form !== null) {
+        return array('ok' => true, 'error' => '', 'job_id' => $data['job_id']) + $form;
+    }
+
     return array('ok' => true, 'error' => '', 'job_id' => $data['job_id']) + ws_assist_diff_html($data);
 }
 

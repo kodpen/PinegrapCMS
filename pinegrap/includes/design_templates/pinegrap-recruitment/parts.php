@@ -123,6 +123,19 @@ $photo = function ($seed, $width, $height) {
 };
 // A sample portrait: initials on the palette's colour. The initials follow
 // the name in the site's language.
+// The initials of a name, in the site's language.
+$initials_of = function ($name) {
+    $initials = '';
+    foreach (array_slice(preg_split('/\s+/u', trim($name)), 0, 2) as $w) $initials .= mb_strtoupper(mb_substr($w, 0, 1, 'UTF-8'), 'UTF-8');
+    return $initials !== '' ? $initials : 'R';
+};
+// A person's initials in a round badge of the palette's soft tint, which
+// follows every palette in both themes (a picture's colours would not). A
+// drawing: the name beside it says who it is.
+$initials_badge = function ($name, $size_class) use ($el, $attr, $initials_of) {
+    return $el('span', 'd-inline-flex align-items-center justify-content-center flex-shrink-0 rounded-circle bg-primary-subtle text-primary-emphasis fw-bold ' . $size_class,
+        lang('Initials'), array(), array('text' => $initials_of($name), '_attrs' => array($attr('aria-hidden', 'true'))));
+};
 $portrait = function ($name, $size = 480) {
     $initials = '';
     foreach (array_slice(preg_split('/\s+/u', trim($name)), 0, 2) as $w) $initials .= mb_strtoupper(mb_substr($w, 0, 1, 'UTF-8'), 'UTF-8');
@@ -229,61 +242,64 @@ $consultant_of = function ($sector) use ($consultants) {
 $jobs = array(
     'software_developer' => array('title' => lang('Senior Software Developer'), 'sector' => 'technology', 'city' => 'istanbul',
         'type' => 'permanent', 'mode' => 'hybrid', 'employer' => lang('A fast-growing online payments company'),
-        'salary' => $salary(array('USD' => 3500, 'EUR' => 3200, 'GBP' => 2800, 'TRY' => 120000), array('USD' => 5000, 'EUR' => 4600, 'GBP' => 4000, 'TRY' => 170000)),
+        'pay' => array(array('USD' => 3500, 'EUR' => 3200, 'GBP' => 2800, 'TRY' => 120000), array('USD' => 5000, 'EUR' => 4600, 'GBP' => 4000, 'TRY' => 170000)),
         'summary' => lang('Build and run the services behind a payments app used by a million people, in a team of eight developers.'),
         'duties'  => array(lang('Design, build and test new features'), lang('Review your colleagues\' code'), lang('Keep the services fast and secure'), lang('Help the junior developers grow')),
         'requirements' => array(lang('Five years of building web applications'), lang('Experience with a modern back-end language'), lang('Good knowledge of SQL databases'), lang('Written and spoken English')),
         'featured' => true),
     'data_analyst' => array('title' => lang('Data Analyst'), 'sector' => 'technology', 'city' => 'ankara',
         'type' => 'contract', 'mode' => 'remote', 'employer' => lang('A national retail chain'),
-        'salary' => $salary(array('USD' => 2200, 'EUR' => 2000, 'GBP' => 1750, 'TRY' => 75000), array('USD' => 3000, 'EUR' => 2750, 'GBP' => 2400, 'TRY' => 100000)),
+        'pay' => array(array('USD' => 2200, 'EUR' => 2000, 'GBP' => 1750, 'TRY' => 75000), array('USD' => 3000, 'EUR' => 2750, 'GBP' => 2400, 'TRY' => 100000)),
         'summary' => lang('Turn the sales and stock data of two hundred stores into reports the buyers use every week.'),
         'duties'  => array(lang('Build and keep the weekly sales reports'), lang('Answer the buyers\' questions with data'), lang('Clean and join data from several systems'), lang('Present what you find to the managers')),
         'requirements' => array(lang('Two years of work with data'), lang('Strong SQL and spreadsheet skills'), lang('A reporting tool such as Power BI or Tableau'), lang('Clear writing for people who are not analysts')),
         'featured' => false),
     'accountant' => array('title' => lang('Accountant'), 'sector' => 'finance', 'city' => 'izmir',
         'type' => 'permanent', 'mode' => 'on_site', 'employer' => lang('A family-owned food exporter'),
-        'salary' => $salary(array('USD' => 1800, 'EUR' => 1650, 'GBP' => 1450, 'TRY' => 60000), array('USD' => 2400, 'EUR' => 2200, 'GBP' => 1900, 'TRY' => 80000)),
+        'pay' => array(array('USD' => 1800, 'EUR' => 1650, 'GBP' => 1450, 'TRY' => 60000), array('USD' => 2400, 'EUR' => 2200, 'GBP' => 1900, 'TRY' => 80000)),
         'summary' => lang('Keep the books of a growing exporter and prepare the monthly accounts with the finance manager.'),
         'duties'  => array(lang('Post invoices, payments and bank entries'), lang('Prepare the monthly accounts'), lang('Work with the tax advisers on returns'), lang('Follow up the export payments')),
         'requirements' => array(lang('A degree in accounting or finance'), lang('Three years in an accounts team'), lang('Experience with an accounting system'), lang('Some knowledge of export paperwork')),
         'featured' => true),
     'mechanical_engineer' => array('title' => lang('Mechanical Engineer'), 'sector' => 'engineering', 'city' => 'bursa',
         'type' => 'permanent', 'mode' => 'on_site', 'employer' => lang('A supplier of parts to the car industry'),
-        'salary' => $salary(array('USD' => 2000, 'EUR' => 1850, 'GBP' => 1600, 'TRY' => 68000), array('USD' => 2800, 'EUR' => 2550, 'GBP' => 2250, 'TRY' => 95000)),
+        'pay' => array(array('USD' => 2000, 'EUR' => 1850, 'GBP' => 1600, 'TRY' => 68000), array('USD' => 2800, 'EUR' => 2550, 'GBP' => 2250, 'TRY' => 95000)),
         'summary' => lang('Improve the production lines of a parts plant and lead the projects that bring in new machines.'),
         'duties'  => array(lang('Plan and run improvement projects on the lines'), lang('Bring new machines into production'), lang('Solve breakdowns with the maintenance team'), lang('Keep the technical drawings up to date')),
         'requirements' => array(lang('A degree in mechanical engineering'), lang('Three years in a manufacturing plant'), lang('A CAD program'), lang('Willing to work with the shift teams')),
         'featured' => true),
     'staff_nurse' => array('title' => lang('Staff Nurse'), 'sector' => 'healthcare', 'city' => 'antalya',
         'type' => 'permanent', 'mode' => 'on_site', 'employer' => lang('A private hospital'),
-        'salary' => $salary(array('USD' => 1500, 'EUR' => 1400, 'GBP' => 1200, 'TRY' => 50000), array('USD' => 2000, 'EUR' => 1850, 'GBP' => 1600, 'TRY' => 68000)),
+        'pay' => array(array('USD' => 1500, 'EUR' => 1400, 'GBP' => 1200, 'TRY' => 50000), array('USD' => 2000, 'EUR' => 1850, 'GBP' => 1600, 'TRY' => 68000)),
         'summary' => lang('Care for the patients of a surgical ward in a modern private hospital with international patients.'),
         'duties'  => array(lang('Plan and give the care of your patients'), lang('Give medicines and keep the records'), lang('Work with the doctors on the ward rounds'), lang('Support the patients and their families')),
         'requirements' => array(lang('A nursing degree and a licence to practise'), lang('One year on a hospital ward'), lang('Willing to work shifts'), lang('English or another foreign language is a plus')),
         'featured' => false),
     'sales_executive' => array('title' => lang('Sales Executive'), 'sector' => 'sales', 'city' => 'istanbul',
         'type' => 'permanent', 'mode' => 'hybrid', 'employer' => lang('A business software company'),
-        'salary' => $salary(array('USD' => 1600, 'EUR' => 1500, 'GBP' => 1300, 'TRY' => 55000), array('USD' => 2600, 'EUR' => 2400, 'GBP' => 2100, 'TRY' => 88000)),
+        'pay' => array(array('USD' => 1600, 'EUR' => 1500, 'GBP' => 1300, 'TRY' => 55000), array('USD' => 2600, 'EUR' => 2400, 'GBP' => 2100, 'TRY' => 88000)),
         'summary' => lang('Win new business customers for a software company, with a base salary and a commission on every sale.'),
         'duties'  => array(lang('Find and call new business customers'), lang('Show the software to the customers'), lang('Prepare offers and close the sales'), lang('Keep the customer records up to date')),
         'requirements' => array(lang('Two years of selling to businesses'), lang('A record of meeting targets'), lang('A driving licence'), lang('Confident on the phone and in meetings')),
         'featured' => false),
     'warehouse_supervisor' => array('title' => lang('Warehouse Shift Supervisor'), 'sector' => 'logistics', 'city' => 'izmir',
         'type' => 'temporary', 'mode' => 'on_site', 'employer' => lang('An international logistics company'),
-        'salary' => $salary(array('USD' => 1200, 'EUR' => 1100, 'GBP' => 950, 'TRY' => 40000), array('USD' => 1500, 'EUR' => 1400, 'GBP' => 1200, 'TRY' => 50000)),
+        'pay' => array(array('USD' => 1200, 'EUR' => 1100, 'GBP' => 950, 'TRY' => 40000), array('USD' => 1500, 'EUR' => 1400, 'GBP' => 1200, 'TRY' => 50000)),
         'summary' => lang('Lead a shift of twenty people through the busy season in a large distribution centre.'),
         'duties'  => array(lang('Plan the shift and give out the work'), lang('Keep the team safe and on target'), lang('Check the goods in and out'), lang('Report the shift\'s results to the manager')),
         'requirements' => array(lang('Two years in a warehouse, one as a team leader'), lang('A forklift licence is a plus'), lang('Willing to work nights'), lang('Experience with a warehouse system')),
         'featured' => false),
     'marketing_assistant' => array('title' => lang('Marketing Assistant'), 'sector' => 'sales', 'city' => 'ankara',
         'type' => 'part_time', 'mode' => 'hybrid', 'employer' => lang('A chain of language schools'),
-        'salary' => $salary(array('USD' => 700, 'EUR' => 650, 'GBP' => 560, 'TRY' => 24000), array('USD' => 900, 'EUR' => 830, 'GBP' => 720, 'TRY' => 30000)),
+        'pay' => array(array('USD' => 700, 'EUR' => 650, 'GBP' => 560, 'TRY' => 24000), array('USD' => 900, 'EUR' => 830, 'GBP' => 720, 'TRY' => 30000)),
         'summary' => lang('Help the marketing team with social media, events and the newsletter, twenty hours a week.'),
         'duties'  => array(lang('Write and plan the social media posts'), lang('Help at open days and events'), lang('Prepare the monthly newsletter'), lang('Report the results of each campaign')),
         'requirements' => array(lang('A student or graduate of marketing or communication'), lang('Good writing skills'), lang('Some experience with social media for a business'), lang('Free for twenty hours a week')),
         'featured' => false),
 );
+// Each job's salary band in words, from its lowest and highest monthly pay
+// ('pay', the figures per currency the salary guide also draws).
+foreach ($jobs as $key => $j) $jobs[$key]['salary'] = $salary($j['pay'][0], $j['pay'][1]);
 // A job's duties and requirements as the value of its long-text fields:
 // one line per item.
 $duties_text = function ($key) use ($jobs) {
@@ -513,12 +529,124 @@ $figure_row = function ($class = '') use ($el, $span, $col, $row, $figures) {
     foreach ($figures as $f) {
         $cols[] = $col(array(
             $el('div', 'text-center', lang('Key Figure'), array(
-                $span($f['value'], 'prc-stat d-block display-5 fw-bold text-primary', lang('Value')),
+                // Counts up from zero once seen; the markup holds the figure.
+                $span($f['value'], 'prc-stat d-block display-5 fw-bold text-primary', lang('Value'), array('_fx' => array('effect' => 'count'))),
                 $span($f['label'], 'd-block small text-body-secondary', lang('Label')),
             )),
         ), '3', '', '', '6');
     }
     return $row($cols, '4', '', $class);
+};
+
+// ── The Recruitment blocks ──────────────────────────────────────────────
+// The home and the signature pages place the palette's Recruitment blocks
+// (style_designer_blocks_recruitment.js): the tree draws each block's
+// structure and pg-recruitment- classes, and their rules ship in the
+// template's User Styles (pg_design_template_user_styles()). Motion comes
+// from the nodes' interactions (props._fx), which honour reduced motion.
+
+// A node with an interaction.
+$fx = function ($node, $effect) {
+    $node['props']['_fx'] = $effect;
+    return $node;
+};
+// Items that rise one after another as they scroll into view.
+$rise = function ($node, $stagger = 90) use ($fx) {
+    return $fx($node, array('effect' => 'slide-up', 'trigger' => 'view', 'duration' => 600, 'stagger' => $stagger, 'distance' => 24));
+};
+// A section heading that fades in on view.
+$fade_in = array('effect' => 'fade', 'trigger' => 'view', 'duration' => 700);
+$header_in = function ($eyebrow, $title, $more_text = '', $more_href = '') use ($fx, $fade_in, $section_header) {
+    return $fx($section_header($eyebrow, $title, $more_text, $more_href), $fade_in);
+};
+
+// The sector's icon in the blocks' square.
+$rc_block_icon = function ($name) use ($el, $icon) {
+    return $el('div', 'pg-recruitment-icon rounded-3 bg-primary-subtle text-primary-emphasis', lang('Sector Icon'), array($icon($name, 'fs-4')));
+};
+
+// A monthly salary band as the blocks write it: the two figures in the
+// site's currency, each its own node, and the period apart.
+$rc_pay = function ($pay, $class) use ($el, $span, $money) {
+    return $el('div', 'pg-recruitment-figure ' . $class, lang('Salary'), array(
+        $span($money($pay[0]), '', lang('Lowest')),
+        $span(' – ', '', lang('Text')),
+        $span($money($pay[1]), '', lang('Highest')),
+        $span(lang('/mo'), 'fw-normal text-body-secondary', lang('Period')),
+    ));
+};
+
+// A salary band drawn as ten steps of USD 500 each (up to USD 5,000 a
+// month), the steps it covers in the primary colour (text-bg-primary, the
+// theme-driven primary surface). A drawing: the
+// figures above it say the range.
+$rc_scale = function ($pay) use ($el, $attr) {
+    $first = max(1, min(10, (int)ceil($pay[0]['USD'] / 500)));
+    $last = max($first, min(10, (int)ceil($pay[1]['USD'] / 500)));
+    $steps = array();
+    for ($i = 1; $i <= 10; $i++) {
+        $steps[] = $el('div', 'pg-recruitment-step ' . ($i >= $first && $i <= $last ? 'text-bg-primary' : 'bg-secondary-subtle'), lang('Step'));
+    }
+    return $el('div', 'pg-recruitment-scale', lang('Salary Bar'), $steps, array('_attrs' => array($attr('aria-hidden', 'true'))));
+};
+
+// The Recruitment: Salary Guide block, filled from the sample jobs: the
+// words and three notes beside a table of monthly ranges, its rows fading
+// in one after another; the table scrolls sideways inside its named,
+// focusable region on a narrow phone. $words is the eyebrow, the title and
+// the line, so the home speaks to candidates and the employers' page to
+// employers.
+$salary_guide_jobs = array('software_developer', 'data_analyst', 'mechanical_engineer', 'accountant', 'staff_nurse', 'warehouse_supervisor');
+$salary_guide = function ($id, $words, $button, $href) use ($el, $heading, $para, $link, $span, $icon, $container, $row, $col, $attr,
+    $fx, $fade_in, $searchable, $rc_pay, $rc_scale, $jobs, $sectors, $salary_guide_jobs) {
+    $cell = function ($tag, $children, $class = '', $scope = '') use ($el, $attr) {
+        $extra = $scope !== '' ? array('_attrs' => array($attr('scope', $scope))) : array();
+        return $el($tag, $class, $tag === 'th' ? lang('Header Cell') : lang('Cell'), $children, $extra);
+    };
+    $rows = array();
+    foreach ($salary_guide_jobs as $key) {
+        $j = $jobs[$key];
+        $rows[] = $el('tr', '', $j['title'], array(
+            $cell('th', array($span($j['title'], '', lang('Text'))), 'fw-semibold', 'row'),
+            $cell('td', array($span($sectors[$j['sector']]['title'], '', lang('Text'))), 'small text-body-secondary'),
+            $cell('td', array($rc_pay($j['pay'], 'fw-semibold text-body-emphasis'), $rc_scale($j['pay']))),
+        ));
+    }
+    $table = $el('table', 'table align-middle mb-0', lang('Salary Table'), array(
+        $el('caption', 'visually-hidden', lang('Table Caption'), array($span(lang('Monthly salary ranges per job'), '', lang('Text')))),
+        $el('thead', '', lang('Table Head'), array($el('tr', '', lang('Head Row'), array(
+            $cell('th', array($span(lang('Job title'), '', lang('Text'))), '', 'col'),
+            $cell('th', array($span(lang('Sector'), '', lang('Text'))), '', 'col'),
+            $cell('th', array($span(lang('Monthly salary'), '', lang('Text'))), 'text-nowrap', 'col'),
+        )))),
+        $fx($el('tbody', '', lang('Table Body'), $rows), array('effect' => 'fade', 'trigger' => 'view', 'duration' => 500, 'stagger' => 90)),
+    ));
+    $note = function ($icon_name, $text) use ($el, $icon, $span) {
+        return $el('li', 'd-inline-flex align-items-center gap-2', lang('Item'), array($icon($icon_name, 'text-primary'), $span($text, '', lang('Text'))));
+    };
+    return $el('section', 'py-5 bg-body-tertiary', lang('Recruitment Salary Guide'), array(
+        $container(array(
+            $row(array(
+                $col(array(
+                    $fx($el('div', '', lang('Body'), array(
+                        $para($words[0], 'prc-eyebrow text-uppercase fw-semibold text-body-secondary mb-2'),
+                        $heading('h2', $words[1], 'prc-display display-6 mb-3'),
+                        $para($words[2], 'lead text-body-secondary mb-4'),
+                    )), $fade_in),
+                    $el('ul', 'list-unstyled d-grid gap-2 mb-4', lang('Notes'), array(
+                        $note('bi-cash-coin', lang('Gross pay, before tax')),
+                        $note('bi-check2-circle', lang('From offers our candidates accepted')),
+                        $note('bi-plus-circle', lang('Bonuses and commission come on top')),
+                    )),
+                    $link($button, $href, 'btn btn-primary btn-lg px-4'),
+                ), '', '4'),
+                $col(array(
+                    $el('div', 'table-responsive position-relative rounded-4 border bg-body p-2 p-md-3', lang('Table Wrap'), array($table),
+                        array('_attrs' => array($attr('role', 'region'), $attr('aria-label', lang('Monthly salary ranges')), $attr('tabindex', '0')))),
+                ), '', '8'),
+            ), '4', '', 'align-items-center g-lg-5'),
+        ), 'py-lg-4'),
+    ), $searchable($id, lang('salary, pay, wages, how much, salary guide, benchmark')));
 };
 
 // ── The parts every page repeats ────────────────────────────────────────
@@ -726,36 +854,64 @@ $job_facts = function ($sample_key = 'software_developer', $class = 'd-flex flex
     ));
 };
 
-// A job's card of the lists (the home, the job list and a sector's page):
-// the sector, the title linking the job's page, the employer, the summary,
-// and on the side the city, the contract type, the work mode and the
-// salary. Every value is bound to the Jobs form's field of the same name;
-// the sample fills the canvas.
-$job_card = function ($sample_key = 'software_developer') use ($el, $para, $span, $link, $icon, $bind, $jobs, $sectors, $cities, $contract_types, $work_modes) {
+// A job's card of the lists, the Recruitment: Job Board block's card: the
+// mark, the sector over the title linking the job's page, the employer,
+// the summary, the city, contract and way of working, and the salary at
+// the end.
+// Every value is bound to the Jobs form's field of the same name; the
+// sample fills the canvas. The card's border takes the primary colour under
+// the pointer and with the keyboard on its link (pg-recruitment-job).
+$job_card = function ($sample_key = 'software_developer') use ($el, $para, $span, $link, $icon, $bind, $jobs, $sectors, $cities, $contract_types, $work_modes, $rc_block_icon) {
     $j = $jobs[$sample_key];
-    $fact = function ($icon_name, $text, $token, $name, $text_class = '') use ($el, $icon, $span, $bind) {
-        return $el('li', 'd-inline-flex align-items-center gap-1', $name, array(
+    $fact = function ($icon_name, $text, $token, $name) use ($el, $icon, $span, $bind) {
+        return $el('li', 'd-inline-flex align-items-center gap-2', $name, array(
             $icon($icon_name, 'text-primary'),
-            $span($text, $text_class, $name, $bind($token)),
+            $span($text, '', $name, $bind($token)),
         ));
     };
-    return $el('article', 'card border-0 shadow-sm rounded-4 mb-3 prc-lift', lang('Job Card'), array(
-        $el('div', 'card-body d-flex flex-column flex-md-row align-items-md-center gap-3 p-4', lang('Card Body'), array(
-            $el('div', 'flex-grow-1', lang('Job'), array(
-                $span($sectors[$j['sector']]['title'], 'prc-eyebrow small text-uppercase fw-semibold text-primary', lang('Sector'), $bind('sector')),
-                $el('h3', 'prc-display h5 position-static my-1', lang('Job Title'), array(
-                    $link($j['title'], '#', 'stretched-link link-body-emphasis text-decoration-none', array(),
-                        array('_bindings' => array('text' => 'title', 'href' => 'form_item_view'))),
-                )),
-                $para($j['employer'], 'small fw-semibold mb-1', $bind('employer')),
-                $para($j['summary'], 'small text-body-secondary mb-0', $bind('summary')),
+    return $el('article', 'pg-recruitment-job d-flex flex-column flex-md-row align-items-md-center gap-3 p-3 p-md-4 mb-3 rounded-4 bg-body', lang('Job'), array(
+        $rc_block_icon('bi-briefcase'),
+        $el('div', 'flex-grow-1', lang('Job Text'), array(
+            $span($sectors[$j['sector']]['title'], 'prc-eyebrow small text-uppercase fw-semibold text-primary', lang('Sector'), $bind('sector')),
+            $el('h3', 'prc-display h5 my-1', lang('Job Title'), array(
+                $link($j['title'], '#', 'stretched-link link-body-emphasis text-decoration-none', array(),
+                    array('_bindings' => array('text' => 'title', 'href' => 'form_item_view'))),
             )),
-            $el('ul', 'list-unstyled d-flex flex-wrap flex-md-column gap-2 gap-md-1 small mb-0 flex-shrink-0', lang('Job Facts'), array(
+            $para($j['employer'], 'small fw-semibold mb-1 pg-hide-if-empty', $bind('employer')),
+            $para($j['summary'], 'small text-body-secondary mb-2', $bind('summary')),
+            $el('ul', 'list-unstyled d-flex flex-wrap column-gap-3 row-gap-1 small mb-0', lang('Job Facts'), array(
                 $fact('bi-geo-alt', $cities[$j['city']]['title'], 'city', lang('City')),
-                $fact('bi-briefcase', $contract_types[$j['type']], 'contract_type', lang('Contract Type')),
+                $fact('bi-file-earmark-text', $contract_types[$j['type']], 'contract_type', lang('Contract Type')),
                 $fact('bi-laptop', $work_modes[$j['mode']], 'work_mode', lang('Work Mode')),
-                $fact('bi-cash-stack', $j['salary'], 'salary', lang('Salary'), 'prc-salary fw-semibold'),
             )),
+        )),
+        $span($j['salary'], 'prc-salary fw-bold text-body-emphasis text-md-end flex-shrink-0', lang('Salary'), $bind('salary')),
+    ));
+};
+
+// The newest featured jobs beside the home's search, the Job Search Hero's
+// compact card: the sector's mark, the title, the city, the way of working
+// and the salary, bound like the list's card.
+$hero_job_card = function ($sample_key = 'software_developer') use ($el, $span, $link, $icon, $bind, $jobs, $cities, $work_modes, $rc_block_icon) {
+    $j = $jobs[$sample_key];
+    $fact = function ($icon_name, $text, $token, $name) use ($el, $icon, $span, $bind) {
+        return $el('li', 'd-inline-flex align-items-center gap-2', $name, array(
+            $icon($icon_name, 'text-primary'),
+            $span($text, '', $name, $bind($token)),
+        ));
+    };
+    return $el('article', 'pg-recruitment-job d-flex align-items-center gap-3 p-3 mb-2 rounded-3 bg-body', lang('Job'), array(
+        $rc_block_icon('bi-briefcase'),
+        $el('div', 'flex-grow-1', lang('Job Text'), array(
+            $el('h3', 'h6 fw-bold mb-0', lang('Job Title'), array(
+                $link($j['title'], '#', 'stretched-link link-body-emphasis text-decoration-none', array(),
+                    array('_bindings' => array('text' => 'title', 'href' => 'form_item_view'))),
+            )),
+            $el('ul', 'list-unstyled d-flex flex-wrap column-gap-3 small text-body-secondary my-1', lang('Job Facts'), array(
+                $fact('bi-geo-alt', $cities[$j['city']]['title'], 'city', lang('City')),
+                $fact('bi-laptop', $work_modes[$j['mode']], 'work_mode', lang('Work Mode')),
+            )),
+            $span($j['salary'], 'prc-salary d-block small fw-semibold text-body-emphasis', lang('Salary'), $bind('salary')),
         )),
     ));
 };
@@ -814,11 +970,11 @@ $service_card = function ($key) use ($el, $heading, $para, $col, $icon_tile, $ch
 // A consultant (the team page, the about page and a sector's page): the
 // portrait, the name, the role, a sentence and the sector's open jobs.
 // $md and $lg size its column; a sector's page gives it the whole side.
-$consultant_card = function ($n, $md = '6', $lg = '4') use ($el, $heading, $para, $link, $image, $col, $attr, $portrait, $consultants, $sectors, $query) {
+$consultant_card = function ($n, $md = '6', $lg = '4') use ($el, $heading, $para, $link, $col, $initials_badge, $consultants, $sectors, $query) {
     $c = $consultants[$n];
     return $col(array(
         $el('article', 'card h-100 border-0 shadow-sm rounded-4 text-center p-4', lang('Consultant'), array(
-            $image($portrait($c['name'], 240), $c['name'], 'rounded-circle mx-auto mb-3', array('width' => '120', 'height' => '120', '_attrs' => array($attr('loading', 'lazy')))),
+            $initials_badge($c['name'], 'prc-initials-lg fs-2 mx-auto mb-3'),
             $heading('h3', $c['name'], 'prc-display h5 mb-1'),
             $para($c['role'], 'small fw-semibold text-primary mb-2'),
             $para($c['bio'], 'small text-body-secondary mb-3'),
@@ -830,7 +986,7 @@ $consultant_card = function ($n, $md = '6', $lg = '4') use ($el, $heading, $para
 
 // What a candidate or an employer says: the stars, the quote, the person
 // and which side they came from.
-$testimonial_card = function ($n) use ($el, $para, $span, $col, $image, $attr, $stars, $portrait, $testimonials, $testimonial_kinds) {
+$testimonial_card = function ($n) use ($el, $para, $span, $col, $initials_badge, $stars, $testimonials, $testimonial_kinds) {
     $t = $testimonials[$n];
     return $col(array(
         $el('figure', 'card h-100 border-0 shadow-sm rounded-4 p-4 mb-0', lang('Testimonial'), array(
@@ -840,7 +996,7 @@ $testimonial_card = function ($n) use ($el, $para, $span, $col, $image, $attr, $
             )),
             $el('blockquote', 'mb-4', lang('Quote'), array($para($t['quote'], 'prc-quote mb-0'))),
             $el('figcaption', 'd-flex align-items-center gap-3 mt-auto', lang('Person'), array(
-                $image($portrait($t['name'], 96), $t['name'], 'rounded-circle', array('width' => '48', 'height' => '48', '_attrs' => array($attr('loading', 'lazy')))),
+                $initials_badge($t['name'], 'prc-initials'),
                 $el('div', '', lang('Name and Role'), array(
                     $span($t['name'], 'd-block fw-semibold', lang('Name')),
                     $span($t['role'], 'd-block small text-body-secondary', lang('Role')),

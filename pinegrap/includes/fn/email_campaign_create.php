@@ -253,19 +253,23 @@ function pg_email_campaign_design_body($page_id)
 {
     $body = pg_email_campaign_page_body($page_id);
     $with_footer = true;
+    $own_footer = false;
 
     if (pg_email_design_tree_is(json_decode(pg_page_tree_json($page_id), true))) {
         // In the colours of the palette the design wears.
         $pass = pg_mail_pass($body, pg_email_palette_vars(pg_email_page_palette($page_id)));
         $body = $pass['html'];
-        $with_footer = !$pass['has_footer'];
+        $own_footer = $pass['has_footer'];
+        // A footer that lost its preferences and unsubscribe links keeps the
+        // fixed footer, which always carries them.
+        $with_footer = !$own_footer || !pg_mail_footer_has_unsubscribe($body);
     }
 
     $body = pg_email_campaign_prepare_html_body($body, get_page_name($page_id), $with_footer);
 
     // The design's own footer: its links and the sender's address, as the
     // fixed footer has them.
-    if (!$with_footer) {
+    if ($own_footer) {
         $body = pg_mail_footer_fill(
             $body,
             URL_SCHEME . HOSTNAME_SETTING . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_email_campaign.php?r=<reference_code></reference_code>',

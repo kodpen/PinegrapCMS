@@ -43,3 +43,12 @@ function test_duplicate_products_copies_everything()
 		&& strpos($body, '$is_bundle = !empty($row[\'bundle\']);') < strpos($body, 'while ($row = '),
 		'the bundle switch is read before the zone loop reuses $row');
 }
+
+// The bulk copy keeps the fixed market prices as duplicate_product() does.
+function test_duplicate_products_copies_market_prices()
+{
+	$body = product_duplicate_bulk_test_body();
+
+	pg_assert_contains("if (function_exists('pg_market_prices_save')) {", $body);
+	pg_assert_contains('pg_market_prices_save($new_product_id, pg_market_prices_for_product($id));', $body);
+}

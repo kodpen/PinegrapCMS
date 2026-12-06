@@ -456,6 +456,7 @@ function ws_assist_tools($types, $changes = null)
         ), array('type', 'id', 'question')),
         ws_assist_outside_tool(),
         ws_assist_notes_tool(),
+        function_exists('ws_assist_fn_tool') ? ws_assist_fn_tool($changes) : null,
     );
 
     return array_values(array_filter($tools));
@@ -1696,6 +1697,8 @@ function ws_assist_tool_run($row, &$state, $name, $args)
         case 'read_outside_source': return ws_assist_outside_run($job, $state, $args);
 
         case 'note_for_next_time': return ws_assist_notes_run($job, $args);
+
+        case 'propose_form': return ws_assist_fn_tool_run($row, $state, $args);
     }
 
     return array('error' => 'There is no tool named ' . $name . ' in this job.');

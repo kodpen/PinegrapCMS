@@ -532,21 +532,12 @@ function get_shipping_method_content($properties) {
                 // loop through all shipping methods in order to determine if shipping method will get products to recipient by requested arrival date
                 foreach ($shipping_methods as $key => $shipping_method_id) {
 
-                    // determine if there is a shipping cut-off for the arrival date and shipping method
-                    $query =
-                        "SELECT
-                            shipping_cutoffs.date_and_time
-                        FROM shipping_cutoffs
-                        LEFT JOIN arrival_dates ON shipping_cutoffs.arrival_date_id = arrival_dates.id
-                        WHERE
-                            (arrival_dates.arrival_date = ?)
-                            AND (shipping_cutoffs.shipping_method_id = ?)";
-                    $result = db_q($query, array((string) $arrival_date, (string) $shipping_method_id)) or output_error('Query failed.');
-                    
+                    // The shipping cut-off of an offered arrival date on that day and
+                    // this method (pg_arrival_date_cutoff()).
+                    $shipping_cutoff_date_and_time = pg_arrival_date_cutoff($arrival_date, $shipping_method_id);
+
                     // if there is a shipping cut-off, then determine if this shipping method is valid by looking at the cut-off date & time
-                    if (mysqli_num_rows($result) > 0) {
-                        $row = mysqli_fetch_assoc($result);
-                        $shipping_cutoff_date_and_time = $row['date_and_time'];
+                    if ($shipping_cutoff_date_and_time !== '') {
                         
                         // if the shipping cut-off date & time is less than or equal to the current date & time, then this shipping method is not valid, so remove it from shipping methods array
                         if ($shipping_cutoff_date_and_time <= date('Y-m-d H:i:s')) {
@@ -1253,21 +1244,12 @@ function get_shipping_method_content($properties) {
                 // loop through all shipping methods in order to determine if shipping method will get products to recipient by requested arrival date
                 foreach ($shipping_methods as $key => $shipping_method_id) {
 
-                    // determine if there is a shipping cut-off for the arrival date and shipping method
-                    $query =
-                        "SELECT
-                            shipping_cutoffs.date_and_time
-                        FROM shipping_cutoffs
-                        LEFT JOIN arrival_dates ON shipping_cutoffs.arrival_date_id = arrival_dates.id
-                        WHERE
-                            (arrival_dates.arrival_date = ?)
-                            AND (shipping_cutoffs.shipping_method_id = ?)";
-                    $result = db_q($query, array((string) $requested_arrival_date, (string) $shipping_method_id)) or output_error('Query failed.');
-                    
+                    // The shipping cut-off of an offered arrival date on that day and
+                    // this method (pg_arrival_date_cutoff()).
+                    $shipping_cutoff_date_and_time = pg_arrival_date_cutoff($requested_arrival_date, $shipping_method_id);
+
                     // if there is a shipping cut-off, then determine if this shipping method is valid by looking at the cut-off date & time
-                    if (mysqli_num_rows($result) > 0) {
-                        $row = mysqli_fetch_assoc($result);
-                        $shipping_cutoff_date_and_time = $row['date_and_time'];
+                    if ($shipping_cutoff_date_and_time !== '') {
                         
                         // if the shipping cut-off date & time is less than or equal to the current date & time, then this shipping method is not valid, so remove it from shipping methods array
                         if ($shipping_cutoff_date_and_time <= date('Y-m-d H:i:s')) {

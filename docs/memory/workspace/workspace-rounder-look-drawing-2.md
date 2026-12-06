@@ -4,7 +4,7 @@ description: Drawing in words of the Workspace's rounder look, part 2: board R2 
 ---
 
 ## What is it?
-- The drawings the owner chose (2026-12-04: canvas in agent channel message 277 for the wide screen, 282 and the poll answer in message 283 for the timeline; `workflow/decisions-made-workspace-54.md`), line by line. Part 1: `workspace-rounder-look-drawing.md`.
+- The drawings the owner chose (2026-12-04: canvas in agent channel message 277 for the wide screen, 282 and the poll answer in message 283 for the timeline; `workflow/decisions-made-workspace-54.md`), line by line. Built by RL2 to RL6 (`workspace-rounder-overview.md`). Part 1: `workspace-rounder-look-drawing.md`.
 
 ## Board R2: the channel conversation from 576 px
 Head and tabs (step RL2):
@@ -12,7 +12,7 @@ Head and tabs (step RL2):
 2. The tabs track of R0 stands at the head's start, as wide as its tabs, never the full width.
 
 Messages (step RL3):
-3. Lines 3 to 7 of R1 as they are; a bubble is at most 720 px wide.
+3. Lines 3 to 7 of R1 as they are; a message's box is `workspace-message-box-width.md`'s.
 4. An e-mail card's foot is one line: the two pill selects at its start, "Open", "Reply" and "Forward" as pills at its end.
 
 The side list (step RL2):
@@ -23,7 +23,7 @@ The writing box (step RL4):
 7. The field on top with 16 px corners, its hint "Write to #General"; under it one row of round icon buttons of 30 px (mention, command, format and the rest in today's order), Send as the round filled button at the row's end.
 
 ## Board R3: the upright timeline (step RL5)
-1. From 992 px the timeline is one rail, 28 px wide, at the conversation's right edge in the scrollbar's place; the conversation's own scrollbar is not drawn. Under 992 px it stays at the foot of Channel info, as today.
+1. From 992 px the timeline is one rail, 28 px wide, at the conversation's right edge in the scrollbar's place; the conversation's own scrollbar is not drawn. Under 992 px a thin rail stands there too since #13399 (`workspace-channel-timeline-rail.md`).
 2. The rail reads from top to bottom, oldest first: a day's name ("Yesterday", "Today") at the day's start, each writer's messages as bars in the writer's colour.
 3. The part of the conversation on screen is a rounded window on the rail; dragging it moves the conversation, a click on the rail jumps there.
 4. A count on the rail marks where unread messages and open replies stand.
@@ -37,4 +37,4 @@ The writing box (step RL4):
 2. A column has 20 px corners, its head inside it; a card 16 px; a label chip 14 px; the "add a card" line a quiet pill across the column.
 3. Everything else on the Board is drawn by `workspace/workspace-board-depth-drawing.md`.
 
-Related: docs/memory/plans/workspace-rounder-look.md, docs/memory/workspace/workspace-rounder-look-drawing.md, docs/memory/workspace/workspace-channel-timeline.md
+Related: docs/memory/workspace/workspace-rounder-overview.md, docs/memory/workspace/workspace-rounder-look-drawing.md, docs/memory/workspace/workspace-channel-timeline.md

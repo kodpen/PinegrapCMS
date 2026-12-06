@@ -4,7 +4,7 @@ description: Drawing in words of the rounder look on My tasks, the flows list, t
 ---
 
 ## What is it?
-- The boards of steps RL12 and RL13 of plan `plans/workspace-rounder-look.md`; the channel's tabs and Today are in `workspace-rounder-look-rest-drawing.md`. Every bar here is board L1 of `workspace-rounder-look-lists-drawing.md` under 576 px, built with `ws_bar_new_html()`, `ws_more_menu_html()` and `.ws-bar-list` (`ui/look-rounder-tokens.md`).
+- The boards of steps RL12 and RL13 of the rounder look (`workspace-rounder-overview.md`); the channel's tabs and Today are in `workspace-rounder-look-rest-drawing.md`. Every bar here is board L1 of `workspace-rounder-look-lists-drawing.md` under 576 px, built with `ws_bar_new_html()`, `ws_more_menu_html()` and `.ws-bar-list` (`ui/look-rounder-tokens.md`).
 - Seen on a sandbox at 390 and 1440 px (2026-12-06): on My tasks "Filter" lay over the search field; the Planning Board's bar broke into two lines; My calendar's "New plan" floated over the panel's foot line; the flows list showed "New flow" twice when empty. Buttons had 8 to 10 px corners, icon buttons 8 px.
 
 ## Board T4: My tasks
@@ -28,4 +28,4 @@ description: Drawing in words of the rounder look on My tasks, the flows list, t
 3. The month grid's card and the day's list under it keep their corners; today's cell keeps its accent frame.
 4. Each bar stays one row at 375 px: the month's name is cut with three dots before a control is.
 
-Related: docs/memory/plans/workspace-rounder-look.md, docs/memory/workspace/workspace-rounder-look-rest-drawing.md, docs/memory/workspace/workspace-rounder-look-lists-drawing.md
+Related: docs/memory/workspace/workspace-rounder-overview.md, docs/memory/workspace/workspace-rounder-look-rest-drawing.md, docs/memory/workspace/workspace-rounder-look-lists-drawing.md

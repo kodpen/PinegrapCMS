@@ -272,23 +272,27 @@ foreach ($dishes as $key => $d) {
     );
 }
 
-// The tasting menus: the courses in order, the price of the menu and of
-// the wine pairing per guest. The tasting page and the home show them;
+// The tasting menus: the courses in order, the wine of the pairing poured
+// with each (a wine of the list), the price of the menu and of the wine
+// pairing per guest. The tasting page and the home show them;
 // each opens the reservation request with the menu chosen (?tasting=).
 $tastings = array(
     'seasons' => array('title' => lang('Seasons Menu'), 'icon' => 'bi-tree', 'featured' => true,
         'text'    => lang('Seven courses that follow the week\'s market, served to the whole table.'),
         'courses' => array(lang('Oysters with Green Apple'), lang('Sea Bass Crudo'), lang('Wild Mushroom Broth'), lang('Catch of the Day'), lang('Slow-Roasted Lamb Shoulder'), lang('Cheese from the Valley'), lang('Dark Chocolate Tart')),
+        'wines'   => array(lang('Valley Brut'), lang('Hillside White'), lang('Stone Terrace'), lang('Summer Garden'), lang('Old Vines Red'), lang('River Bend'), lang('Late Harvest')),
         'price'   => array('USD' => 95, 'EUR' => 88, 'GBP' => 76, 'TRY' => 3200),
         'pairing' => array('USD' => 60, 'EUR' => 55, 'GBP' => 48, 'TRY' => 2000)),
     'garden'  => array('title' => lang('Garden Menu'), 'icon' => 'bi-flower2', 'featured' => false,
         'text'    => lang('Six vegetarian courses from our own garden and the farms around the town.'),
         'courses' => array(lang('Wood Oven Bread'), lang('Roasted Beetroot and Goat\'s Cheese'), lang('Wild Mushroom Broth'), lang('Pumpkin and Sage Risotto'), lang('Cheese from the Valley'), lang('Poached Pear and Almond')),
+        'wines'   => array(lang('Valley Brut'), lang('Summer Garden'), lang('Stone Terrace'), lang('Hillside White'), lang('River Bend'), lang('Late Harvest')),
         'price'   => array('USD' => 80, 'EUR' => 74, 'GBP' => 64, 'TRY' => 2700),
         'pairing' => array('USD' => 50, 'EUR' => 46, 'GBP' => 40, 'TRY' => 1700)),
     'lunch'   => array('title' => lang('Long Lunch'), 'icon' => 'bi-sun', 'featured' => false,
         'text'    => lang('Four courses at a slower pace, on Friday, Saturday and Sunday at lunch.'),
         'courses' => array(lang('Smoked Cheese Croquettes'), lang('Sea Bass Crudo'), lang('Catch of the Day'), lang('Dark Chocolate Tart')),
+        'wines'   => array(lang('Valley Brut'), lang('Hillside White'), lang('Summer Garden'), lang('Late Harvest')),
         'price'   => array('USD' => 55, 'EUR' => 50, 'GBP' => 44, 'TRY' => 1850),
         'pairing' => array('USD' => 35, 'EUR' => 32, 'GBP' => 28, 'TRY' => 1200)),
 );
@@ -1302,4 +1306,230 @@ $ai_summary = function () use ($el, $link, $icon, $span, $attr, $bind, $show_whe
         $el('div', 'small mt-3', lang('Summary Box'), array(), array_merge(
             array('text' => lang('The main points of the post, written by the visitor\'s browser.')), $bind('__ai_summary'))),
     ), $show_when('has_ai_links'));
+};
+
+// ── Motion ──────────────────────────────────────────────────────────────
+// An interaction on a node (props._fx), played by the platform script,
+// which keeps the node still under reduced motion; the operator changes or
+// removes it in the Interactions section. $rise brings a row's children in
+// one after another as the page scrolls; $fade_in is the way a section's
+// heading comes in.
+$fx = function ($node, $effect) {
+    $node['props']['_fx'] = $effect;
+    return $node;
+};
+$rise = function ($node, $stagger = 90) use ($fx) {
+    return $fx($node, array('effect' => 'slide-up', 'trigger' => 'view', 'stagger' => $stagger));
+};
+$fade_in = array('effect' => 'fade', 'trigger' => 'view', 'duration' => 700);
+
+// ── The Restaurant blocks ───────────────────────────────────────────────
+// The palette's Restaurant family (assets/js/style_designer_blocks_restaurant.js)
+// drawn with its own structure and classes, filled with the restaurant's
+// data; the block rules ship in the template's User Styles
+// (pg_design_template_user_styles() in pinegrap-restaurant.php). Each
+// section carries the block's label, so the operator finds it as the
+// palette names it.
+
+// The small spaced line above a block's title, in the body's second colour
+// (the theme's colour is under 4.5:1 for small text on a dark page).
+$rt_eyebrow = function ($text, $class = 'mb-2') use ($para) {
+    return $para($text, 'small text-uppercase fw-semibold text-body-secondary ' . $class);
+};
+// A block's second button: the body's text colour and a border, readable in
+// both modes, with its own focus ring (pg-restaurant-second).
+$rt_second = function ($text, $href, $size = '') use ($link) {
+    return $link($text, $href, 'btn ' . ($size !== '' ? $size . ' ' : '') . 'border px-4 link-body-emphasis pg-restaurant-second');
+};
+// A <time> with its machine-readable value.
+$rt_time = function ($hhmm) use ($el, $attr) {
+    return $el('time', '', lang('Time'), array(), array('text' => $hhmm, '_attrs' => array($attr('datetime', $hhmm))));
+};
+
+// Restaurant (Evening Hero): the home's way in on a dark band. The very
+// large line, the two ways on and tonight's slip (the dinner sitting's
+// first and last table and the kitchen's close, from $sittings), beside
+// the signature dish on its plate. The words rise on load, the slip and
+// the plate follow.
+$rt_hero = function () use ($el, $heading, $para, $link, $image, $container, $row, $col, $icon, $attr, $fx, $photo,
+    $rt_eyebrow, $rt_second, $rt_time, $restaurant, $sittings, $dishes) {
+    $dinner = $sittings['dinner'];
+    $line = function ($icon_name, $title, $note, $times, $last) use ($el, $para, $icon) {
+        return $el('li', 'd-flex align-items-center gap-3 py-3' . ($last ? '' : ' border-bottom'), $title, array(
+            $icon($icon_name, 'fs-5 text-primary-emphasis flex-shrink-0'),
+            $el('div', 'flex-grow-1', lang('Text'), array(
+                $para($title, 'fw-semibold text-body-emphasis mb-0'),
+                $para($note, 'small text-body-secondary mb-0'),
+            )),
+            $el('p', 'fs-5 fw-semibold text-body-emphasis text-nowrap mb-0', lang('Hours'), $times),
+        ));
+    };
+    $slip = $fx($el('div', 'pg-restaurant-slip mt-5 rounded-4 border bg-body-tertiary', lang('This evening'), array(
+        $el('div', 'pg-restaurant-tear d-flex align-items-center gap-2 px-4 py-3', lang('Title'), array(
+            $icon('bi-moon-stars', 'text-primary-emphasis'),
+            $heading('h2', lang('This evening'), 'h6 text-uppercase fw-bold mb-0'),
+        )),
+        $el('ul', 'list-unstyled px-4 mb-0', lang('Details'), array(
+            $line('bi-door-open', $dinner['title'], lang('First and last table'), array(
+                $rt_time($dinner['first']), $el('span', 'mx-1', lang('Text'), array(), array('text' => '–')), $rt_time($dinner['last']),
+            ), false),
+            $line('bi-fire', lang('Kitchen'), lang('Last plates leave the pass'), array($rt_time($dinner['close'])), false),
+            $el('li', 'd-flex align-items-center gap-3 py-3', lang('Walk-ins'), array(
+                $icon('bi-person-walking', 'fs-5 text-primary-emphasis flex-shrink-0'),
+                $para(lang('Two seats at the counter are kept for guests who walk in.'), 'small text-body-secondary mb-0'),
+            )),
+        )),
+    )), array('effect' => 'fade', 'trigger' => 'load', 'duration' => 800, 'delay' => 600));
+    $words = $fx($el('div', '', lang('Hero Text'), array(
+        $rt_eyebrow(lang('Neighbourhood restaurant'), 'mb-3'),
+        $heading('h1', lang('Cooked with the seasons'), 'pg-display-xl mb-4'),
+        $para($restaurant['tagline'] . '.', 'lead text-body-secondary mb-4'),
+        $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
+            $link(lang('Reserve a Table'), '{{page:reserve}}', 'btn btn-primary btn-lg px-4'),
+            $rt_second(lang('See the menu'), '{{page:menu}}', 'btn-lg'),
+        )),
+        $slip,
+    )), array('effect' => 'slide-up', 'trigger' => 'load', 'duration' => 800));
+    $lamb = $dishes['lamb'];
+    $dish = $fx($el('figure', 'm-0', lang('Signature Dish'), array(
+        $el('div', 'pg-restaurant-plate', lang('Dinner Plate'), array(
+            $image($photo('plate', 1000, 1000), lang('Slow-roasted lamb shoulder with smoked aubergine on a stoneware plate, seen from above'), '',
+                array('width' => '1000', 'height' => '1000')),
+        )),
+        $el('figcaption', 'mt-4 text-center text-lg-start', lang('Caption'), array(
+            $para($lamb['name'], 'fw-semibold text-body-emphasis mb-1'),
+            $para($lamb['text'], 'small text-body-secondary mb-0'),
+        )),
+    )), array('effect' => 'scale', 'trigger' => 'load', 'duration' => 1100, 'delay' => 150));
+    return $el('section', 'py-5 bg-body text-body overflow-hidden', lang('Restaurant (Evening Hero)'), array(
+        $container(array(
+            $row(array(
+                $col(array($words), '', '6'),
+                $col(array($dish), '', '6'),
+            ), '4', '', 'g-lg-5 align-items-center'),
+        ), 'py-lg-5'),
+    ), array('_attrs' => array($attr('data-bs-theme', 'dark'))));
+};
+
+// Restaurant (Tasting Menu): one tasting menu as the printed card a table
+// is handed, its courses in order with the wine poured with each, the
+// price per guest and of the pairing, between two pictures that drift as
+// the page scrolls. The card opens the reservation with the menu chosen.
+$rt_tasting = function ($key, $id, $topics, $class = 'py-5 bg-body-tertiary overflow-hidden')
+    use ($el, $heading, $para, $link, $image, $container, $row, $col, $attr, $fx, $photo, $searchable, $query,
+    $rt_eyebrow, $rt_second, $tastings, $money) {
+    $t = $tastings[$key];
+    $courses = array();
+    foreach ($t['courses'] as $n => $c) {
+        $courses[] = $el('li', '', $c, array(
+            $heading('h3', $c, 'h5 fw-semibold mb-1'),
+            $para($t['wines'][$n], 'small fst-italic text-body-secondary mb-0'),
+        ));
+    }
+    $price = function ($label, $amount) use ($el, $para) {
+        return $el('div', '', $label, array(
+            $para($label, 'small text-uppercase fw-semibold text-body-secondary mb-1'),
+            $el('p', 'mb-0', lang('Price'), array(
+                $el('span', 'pg-restaurant-price fs-2 fw-semibold text-body-emphasis', lang('Amount'), array(), array('text' => $amount)),
+                $el('span', 'small text-body-secondary ms-1', lang('Text'), array(), array('text' => lang('per guest'))),
+            )),
+        ));
+    };
+    $side = function ($seed, $alt) use ($image, $photo, $fx, $attr) {
+        return $fx($image($photo($seed, 600, 800), $alt, 'img-fluid w-100 rounded-4 shadow-sm',
+            array('width' => '600', 'height' => '800', '_attrs' => array($attr('loading', 'lazy')))), array('effect' => 'parallax', 'speed' => 12));
+    };
+    $card = $fx($el('div', 'pg-restaurant-menu bg-body border rounded-4 shadow-sm text-center px-4 py-5 p-lg-5', lang('Menu Card'), array(
+        $rt_eyebrow(lang('Tasting menu')),
+        $heading('h2', $t['title'], 'display-5 mb-3'),
+        $para($t['text'], 'text-body-secondary mb-0'),
+        $fx($el('ol', 'pg-restaurant-courses', lang('Course List'), $courses),
+            array('effect' => 'fade', 'trigger' => 'view', 'duration' => 700, 'delay' => 200, 'stagger' => 120)),
+        $el('div', 'd-flex flex-wrap justify-content-center gap-4 gap-lg-5 border-top pt-4 mt-5', lang('Prices'), array(
+            $price(lang('Menu'), $money($t['price'])),
+            $price(lang('Wine pairing'), $money($t['pairing'])),
+        )),
+        $para(lang('Every guest at the table takes the same menu. Tell us about allergies when you book.'), 'small text-body-secondary mt-4 mb-4'),
+        $el('div', 'd-flex flex-wrap justify-content-center gap-2', lang('Buttons'), array(
+            $link(lang('Reserve with the menu chosen'), '{{page:reserve}}?' . $query(array('tasting' => $t['title'])), 'btn btn-primary px-4'),
+            $rt_second(lang('Wine List'), '{{page:wine}}'),
+        )),
+    )), array('effect' => 'slide-up', 'trigger' => 'view', 'duration' => 800));
+    $quarter = function ($kids, $class) {
+        return array('type' => 'col', 'props' => array('xs' => '6', 'sm' => '', 'md' => '', 'lg' => '3', 'xl' => '', 'xxl' => '',
+            'offsetXs' => '', 'offsetMd' => '', 'order' => '', 'cssClass' => $class, '_label' => lang('Picture')), 'children' => $kids);
+    };
+    return $el('section', $class, lang('Restaurant (Tasting Menu)'), array(
+        $container(array(
+            $row(array(
+                $quarter(array($side('crudo', lang('Sea bass crudo with citrus and green chilli on a stone plate'))), 'order-2 order-lg-1 pt-lg-5'),
+                $col(array($card), '', '6', '', '12', 'order-1 order-lg-2'),
+                $quarter(array($side('pour', lang('The sommelier pouring a glass of red at the table'))), 'order-3 mt-lg-5 pt-lg-5'),
+            ), '4', '', 'g-lg-5 align-items-start'),
+        )),
+    ), $searchable($id, $topics));
+};
+
+// Restaurant (Chef's Counter): the six seats at the kitchen counter drawn
+// in front of the kitchen's stations, beside the evening there hour by
+// hour, the price of the Seasons Menu it is cooked from and the way to
+// book it ($book: the booking page, or the booking widget's anchor on that
+// page). The seats grow one by one as the drawing comes into view.
+$rt_counter = function ($id, $topics, $book, $class = 'py-5 overflow-hidden')
+    use ($el, $heading, $para, $link, $container, $row, $col, $icon, $attr, $fx, $searchable, $rt_eyebrow, $rt_second, $rt_time, $tastings, $money) {
+    $moment = function ($time, $text) use ($el, $para, $rt_time) {
+        return $el('li', '', $text, array($rt_time($time), $para($text, 'mb-0')));
+    };
+    $station = function ($icon_name, $text) use ($el, $icon) {
+        return $el('div', 'badge rounded-pill border bg-body text-body-emphasis text-wrap fw-semibold d-inline-flex align-items-center gap-2 px-3 py-2', $text, array(
+            $icon($icon_name),
+            $el('span', '', lang('Text'), array(), array('text' => $text)),
+        ));
+    };
+    $seats = array();
+    for ($n = 1; $n <= 6; $n++) $seats[] = $el('span', 'pg-restaurant-seat', lang('Seat'), array(), array('text' => (string)$n));
+    $words = $fx($el('div', '', lang('Text'), array(
+        $rt_eyebrow(lang('The Chef\'s Table')),
+        $heading('h2', lang('Six seats beside the fire'), 'display-6 fw-semibold mb-3'),
+        $para(lang('One sitting a night at the kitchen counter: the chef cooks in front of you, talks you through every plate and pours a glass to go with it. Pick a free evening online.'), 'lead text-body-secondary mb-4'),
+        $heading('h3', lang('The evening'), 'h6 text-uppercase fw-bold mb-2'),
+        $el('ol', 'pg-restaurant-evening mb-4', lang('Evening'), array(
+            $moment('19:00', lang('A glass at the counter while the fire settles')),
+            $moment('19:20', lang('The first plates, handed across by the chef')),
+            $moment('20:30', lang('The lamb carved in front of you')),
+            $moment('21:45', lang('Dessert and a sweet wine with the pastry chef')),
+        )),
+        $el('div', 'd-flex flex-wrap align-items-baseline gap-1 mb-4', lang('Price'), array(
+            $el('span', 'small text-body-secondary', lang('Text'), array(), array('text' => lang('Starting from'))),
+            $el('span', 'fs-3 fw-bold text-body-emphasis', lang('Amount'), array(), array('text' => $money($tastings['seasons']['price']))),
+            $el('span', 'small text-body-secondary', lang('Text'), array(), array('text' => lang('per guest'))),
+        )),
+        $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
+            $link(lang('Book the chef\'s table'), $book, 'btn btn-primary px-4'),
+            $rt_second(lang('See the tasting menus'), '{{page:tasting}}'),
+        )),
+    )), array('effect' => 'slide-up', 'trigger' => 'view', 'duration' => 700));
+    $drawing = $fx($el('div', 'pg-restaurant-counter', lang('Drawing'), array(
+        $el('div', 'pg-restaurant-kitchen', lang('Kitchen'), array(
+            $para(lang('The kitchen'), 'small text-uppercase fw-semibold text-body-emphasis text-center mb-3'),
+            $el('div', 'd-flex flex-wrap justify-content-center gap-2', lang('Stations'), array(
+                $station('bi-fire', lang('Wood oven')),
+                $station('bi-grid-3x3', lang('Grill')),
+                $station('bi-cake2', lang('Pastry')),
+                $station('bi-bell', lang('The pass')),
+            )),
+        )),
+        $el('div', 'pg-restaurant-bar', lang('Counter')),
+        $fx($el('div', 'pg-restaurant-seats', lang('Counter Seats'), $seats),
+            array('effect' => 'scale', 'trigger' => 'view', 'duration' => 500, 'delay' => 300, 'stagger' => 90)),
+        $para(lang('Every seat faces the fire.'), 'small text-body-secondary text-center mt-3 mb-0'),
+    ), array('_attrs' => array($attr('aria-hidden', 'true')))), array('effect' => 'fade', 'trigger' => 'view', 'duration' => 900, 'delay' => 150));
+    return $el('section', $class, lang('Restaurant (Chef\'s Counter)'), array(
+        $container(array(
+            $row(array(
+                $col(array($words), '', '5'),
+                $col(array($drawing), '', '7'),
+            ), '4', '', 'g-lg-5 align-items-center'),
+        )),
+    ), $searchable($id, $topics));
 };
