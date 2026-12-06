@@ -81,7 +81,7 @@ function pg_store_country_save($country_id, $values, $user_id)
 /**
  * Deletes a country with its states, and everything tied to them: their
  * places in shipping and tax zones and the verified shipping addresses of
- * its states.
+ * its states, and its place in a market.
  *
  * @param int $country_id
  * @return bool false when a query failed
@@ -111,6 +111,12 @@ function pg_store_country_delete($country_id)
         if (!db_q("DELETE FROM " . $table . " WHERE country_id = ?", array($country_id))) {
             return false;
         }
+    }
+
+    // A market's list of countries (2026.11.0) would otherwise keep the
+    // country: a market sold only to it would still look set up.
+    if (pg_schema_has('market_countries') && !db_q("DELETE FROM market_countries WHERE country_id = ?", array($country_id))) {
+        return false;
     }
 
     return (bool) db_q("DELETE FROM countries WHERE id = ?", array($country_id));
