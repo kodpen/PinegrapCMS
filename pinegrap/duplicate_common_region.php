@@ -31,6 +31,14 @@ if (($id < 1) || ((int) db_value("SELECT COUNT(*) FROM cregion WHERE cregion_id 
     output_error(lang('Record not found.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.', 404);
 }
 
+// A designer region (a stale link, a type changed meanwhile, a hand-typed id)
+// is copied by its own screen, which keeps the type; here it became a common
+// region holding the designer region's code, edited as page content.
+if (db_value("SELECT cregion_designer_type FROM cregion WHERE cregion_id = '" . $id . "'") === 'yes') {
+    header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/duplicate_designer_region.php?id=' . $id . '&token=' . urlencode((string) ($_SESSION['software']['token'] ?? '')));
+    exit();
+}
+
 $common_region = db_item(
     "SELECT
         cregion_name AS name,
