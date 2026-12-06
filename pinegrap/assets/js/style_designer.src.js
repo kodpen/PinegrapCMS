@@ -2902,6 +2902,13 @@ const StyleDesigner = (function () {
             html += row(_sdT('Options'), rankHtml +
                 _cfHint(esc(_sdT('Each option is a place. The answer is the options in the visitor\'s order, one per line.'))));
         }
+        // A picture choice (board N5): one answer or several. Its options
+        // and their pictures are edited in the Options panel.
+        if (fieldKind && fieldKind.is === 'picture') {
+            html += row(_sdT('Choose'), _cfSel('sd-cf-picture-choose', _cfInputType(ruleLead) === 'checkbox' ? 'several' : 'one',
+                [['one', _sdT('One')], ['several', _sdT('Several')]], null) +
+                _cfHint(esc(_sdT('The answer is the chosen option\'s text, which is also the picture\'s alternative text. Pick each picture in the Options panel.'))));
+        }
         // "Require this field if" and "Show this field if" (board C1): up to
         // three condition rows on the other fields of the form. On the site a
         // shown rule hides the field's row and the server drops its value.
@@ -2968,6 +2975,10 @@ const StyleDesigner = (function () {
             var rList = (_cfTagOf(lead) === 'select') ? _cfRankingOf(lead) : null;
             return rList ? { is: 'ranking', options: _cfRankingOptions(rList) } : null;
         }
+        if (k.is === 'picture') {
+            var pType = _cfInputType(lead);
+            return (pType === 'radio' || pType === 'checkbox') ? { is: 'picture' } : null;
+        }
         if (_cfInputType(lead) !== 'radio') return null;
         if (k.is === 'table') {
             var tid = _cfTableIdClean(k.table);
@@ -2991,6 +3002,69 @@ const StyleDesigner = (function () {
     function _cfScaleEndClean(v) {
         if (typeof v !== 'string') return '';
         return v.replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim().slice(0, 80);
+    }
+
+    // The row a picture choice's options stand in (class `pg-picture`):
+    // the control's option box (`pg-picture-opt`) stands in it. null for
+    // any other control.
+    function _cfPictureRowOf(node) {
+        var f1 = _sdAnyParent(node);
+        var opt = f1 && f1.parent;
+        var f2 = opt && _sdAnyParent(opt);
+        var p = f2 && f2.parent;
+        return (p && /(^|\s)pg-picture(\s|$)/.test(String((p.props && p.props.cssClass) || ''))) ? p : null;
+    }
+
+    // The first node under `n` (itself included) for which `test` holds.
+    function _cfFindUnder(n, test) {
+        if (!n) return null;
+        if (test(n)) return n;
+        var kids = n.children || [];
+        for (var i = 0; i < kids.length; i++) {
+            var hit = _cfFindUnder(kids[i], test);
+            if (hit) return hit;
+        }
+        return null;
+    }
+
+    // A picture choice's tile label: its picture (the first <img>) and the
+    // text under it (class `pg-picture-text`); null when it has none.
+    function _cfPictureImg(label) {
+        return _cfFindUnder(label, function (x) { return x !== label && _cfTagOf(x) === 'img'; });
+    }
+    function _cfPictureTextNode(label) {
+        return _cfFindUnder(label, function (x) {
+            return x !== label && /(^|\s)pg-picture-text(\s|$)/.test(String((x.props && x.props.cssClass) || ''));
+        });
+    }
+
+    // A picture option's text: plain, one line, at most 200 characters
+    // (pg_cf_picture_text_clean()).
+    function _cfPictureTextClean(v) {
+        return _cfTableRowClean(String(v == null ? '' : v));
+    }
+
+    /**
+     * One option of a picture choice (board N5): its box holding a hidden
+     * radio or check box (Bootstrap `.btn-check`) whose value is the
+     * option's text, and the tile label with the picture (4:3, empty until
+     * one is chosen in the Options panel) and the text under it.
+     */
+    /* @pg-site-output */
+    function _cfPictureBlock(name, oid, text, type) {
+        return createNode('semantic', { tag: 'div', cssClass: 'pg-picture-opt', customName: text }, [
+            createNode('semantic', { tag: 'input', cssClass: 'btn-check', id: oid,
+                _attrs: [{ name: 'type', value: type }, { name: 'name', value: name },
+                         { name: 'value', value: text }, { name: 'autocomplete', value: 'off' }] }),
+            createNode('semantic', { tag: 'label', cssClass: 'pg-picture-tile', customName: _sdT('Label'),
+                _attrs: [{ name: 'for', value: oid }] }, [
+                createNode('semantic', { tag: 'div', cssClass: 'pg-picture-frame ratio ratio-4x3', customName: _sdT('Picture') }, [
+                    createNode('semantic', { tag: 'img', src: '', alt: text, customName: _sdT('Image'),
+                        _attrs: [{ name: 'loading', value: 'lazy' }] })
+                ]),
+                createNode('semantic', { tag: 'span', cssClass: 'pg-picture-text', text: text, customName: _sdT('Text') })
+            ])
+        ]);
     }
 
     // The row a scale's radios stand in (class `pg-scale`), or null.
@@ -4194,6 +4268,25 @@ const StyleDesigner = (function () {
         });
         var rankAdd = host.querySelector('.sd-cf-rk-opt-add');
         if (rankAdd) rankAdd.addEventListener('click', function () { rankEdit('add', -1, ''); });
+        // A picture choice: "Several" turns every option into a check box,
+        // "One" into a radio with one default and `required` on every
+        // radio, as a radio group keeps it.
+        on('sd-cf-picture-choose', 'change', function (el) {
+            var fl = _cfFieldLeadOf(node, w.tree), pk = _cfKindOf(fl), pRow = _cfPictureRowOf(fl);
+            if (!pk || pk.is !== 'picture' || !pRow) return;
+            var toType = el.value === 'several' ? 'checkbox' : 'radio';
+            var req = _cfHasAttr(fl, 'required'), chosen = false;
+            (pRow.children || []).forEach(function (b) {
+                var inp = _sdBlockInput(b);
+                if (!inp) return;
+                _cfSetAttr(inp, 'type', toType);
+                if (toType === 'radio') {
+                    _cfSetAttr(inp, 'required', req ? '' : null);
+                    if (_cfHasAttr(inp, 'checked')) { if (chosen) _cfSetAttr(inp, 'checked', null); chosen = true; }
+                }
+            });
+            commit(true);
+        });
         _cfBindRuleRows(host, node, w, commit);
         on('sd-cf-folder', 'change', function (el) {
             _cfRec(lead).upload_folder_id = parseInt(el.value, 10) || 0;
@@ -4231,6 +4324,7 @@ const StyleDesigner = (function () {
         scale:      { label: _sdT('Scale question'),   control: 'scale',    type: 'radio',          icon: 'bi-speedometer2',             name: 'olcek' },
         table:      { label: _sdT('Table question'),   control: 'table',    type: 'radio',          icon: 'bi-table',                    name: 'tablo' },
         ranking:    { label: _sdT('Ranking'),          control: 'ranking',  type: 'select',         icon: 'bi-sort-numeric-down',        name: 'siralama' },
+        picture:    { label: _sdT('Picture choice'),   control: 'picture',  type: 'radio',          icon: 'bi-images',                   name: 'gorsel_secim' },
         toggle:     { label: _sdT('Switch'),          control: 'check',    type: 'checkbox',       icon: 'bi-toggle-on',                name: 'anahtar', cssExtra: 'form-switch' },
         date:       { label: _sdT('Date'),            control: 'input',    type: 'date',           icon: 'bi-calendar-date',            name: 'tarih' },
         time:       { label: _sdT('Time'),             control: 'input',    type: 'time',           icon: 'bi-clock',                    name: 'saat' },
@@ -4251,7 +4345,7 @@ const StyleDesigner = (function () {
 
     // The palette's Form category, from the table above, in this order.
     var CF_PALETTE_ORDER = ['text', 'email', 'tel', 'number', 'url', 'password', 'textarea', 'select', 'multi',
-                            'checkbox', 'checkgroup', 'radiogroup', 'rating', 'scale', 'table', 'ranking', 'toggle', 'date', 'time', 'datetime', 'file',
+                            'checkbox', 'checkgroup', 'radiogroup', 'rating', 'scale', 'table', 'ranking', 'picture', 'toggle', 'date', 'time', 'datetime', 'file',
                             'color', 'range', 'hidden', 'floating', 'label', 'group', 'step', 'submit', 'reset', 'captcha', 'form'];
 
     /**
@@ -4395,6 +4489,21 @@ const StyleDesigner = (function () {
                 return createNode('semantic', { tag: 'fieldset', cssClass: 'mb-3', customName: def.label }, [
                     createNode('semantic', { tag: 'legend', cssClass: 'form-label fs-6', text: def.label, customName: _sdT('Title') }),
                     rList
+                ]);
+            }
+            case 'picture': {
+                // A picture choice (board N5): tiles three a row, each an
+                // option's picture and text; the kind sits on the first
+                // radio. "Choose" in Form Field turns them into check boxes.
+                var pRow = createNode('semantic', { tag: 'div', cssClass: 'pg-picture', customName: def.label,
+                    _attrs: [{ name: 'data-pg-picture', value: '' }] },
+                    [1, 2, 3].map(function (n) {
+                        return _cfPictureBlock(def.name, n === 1 ? id : id + '_' + n, _sdT('Option {var}', n), 'radio');
+                    }));
+                _cfRec(_sdBlockInput(pRow.children[0])).rules = { kind: { is: 'picture' } };
+                return createNode('semantic', { tag: 'fieldset', cssClass: 'mb-3', customName: def.label }, [
+                    createNode('semantic', { tag: 'legend', cssClass: 'form-label fs-6', text: def.label, customName: _sdT('Title') }),
+                    pRow
                 ]);
             }
             case 'check': {
@@ -8645,6 +8754,12 @@ const StyleDesigner = (function () {
         '.pg-ranking{clear:left;padding:0;margin-bottom:0}.pg-ranking-row{display:flex;align-items:center;gap:.5rem;margin-bottom:.5rem}.pg-ranking-place{flex:0 0 2rem;min-height:44px;margin:0;display:flex;align-items:center;justify-content:center;font-weight:600}.pg-ranking-row select{flex:1 1 auto;width:auto;min-width:0;min-height:44px}',
         // On the canvas a row's number and pick list stand in wrappers.
         '.pg-ranking-row > .sd-wrap:has(> select) { flex:1 1 auto; min-width:0; } .pg-ranking-row > .sd-wrap > select { width:100%; } .pg-ranking-row > .sd-wrap:has(> .pg-ranking-place) { flex:0 0 2rem; }',
+        // A picture choice (board N5): the same text as the site's
+        // pg_cf_picture_css() (includes/fn/custom_form_kind.php).
+        '.pg-picture{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.75rem;clear:left}@media (max-width:575.98px){.pg-picture{grid-template-columns:repeat(2,minmax(0,1fr))}}.pg-picture-opt{position:relative;min-width:0}.pg-picture-tile{display:block;height:100%;min-height:44px;margin:0;padding:.375rem;cursor:pointer;border:1px solid var(--bs-border-color);border-radius:var(--bs-border-radius);background:var(--bs-body-bg);position:relative}.pg-picture-frame{border-radius:calc(var(--bs-border-radius) - 2px);overflow:hidden;background:var(--bs-secondary-bg)}.pg-picture-frame img{object-fit:cover}.pg-picture-frame img:not([src]),.pg-picture-frame img[src=""]{visibility:hidden}.pg-picture-text{display:block;padding:.375rem .125rem 0;text-align:center;overflow-wrap:anywhere}.btn-check:checked+.pg-picture-tile{border-color:var(--bs-primary);box-shadow:0 0 0 1px var(--bs-primary)}.btn-check:checked+.pg-picture-tile::after{content:"\\2713";position:absolute;top:.25rem;right:.25rem;width:1.5rem;height:1.5rem;border-radius:50%;background:var(--bs-primary);color:#fff;font-size:.875rem;line-height:1.5rem;text-align:center}.btn-check:focus-visible+.pg-picture-tile{outline:2px solid var(--bs-primary);outline-offset:2px}.btn-check:disabled+.pg-picture-tile{opacity:.65;cursor:default}',
+        // On the canvas an option's radio and label stand in wrappers: the
+        // radio's takes no room, and a default option shows its frame.
+        '.pg-picture-opt > .sd-wrap:has(> .btn-check) { position:absolute; } .pg-picture-opt > .sd-wrap:has(> .pg-picture-tile) { height:100%; } .pg-picture-frame > .sd-wrap { position:absolute; inset:0; } .pg-picture-frame > .sd-wrap > img { width:100%; height:100%; } .pg-picture-opt > .sd-wrap:has(> .btn-check:checked) + .sd-wrap > .pg-picture-tile { border-color:var(--bs-primary); box-shadow:0 0 0 1px var(--bs-primary); } .pg-picture-opt > .sd-wrap:has(> .btn-check:checked) + .sd-wrap > .pg-picture-tile::after { content:"\\2713"; position:absolute; top:.25rem; right:.25rem; width:1.5rem; height:1.5rem; border-radius:50%; background:var(--bs-primary); color:#fff; font-size:.875rem; line-height:1.5rem; text-align:center; }',
     ];
 
     // The canvas stylesheet for this design: everything for a Bootstrap design,
@@ -59075,9 +59190,13 @@ const StyleDesigner = (function () {
                 // twice keeps the LAST one, and the node silently replaced the
                 // text — the panel then printed "[object Object]" into a field
                 // the operator was about to save.
+                // A picture choice's tile carries the option's picture.
+                var pText = lbl ? _cfPictureTextNode(lbl) : null;
+                var pImg = pText ? _cfPictureImg(lbl) : null;
                 return { value: _sdAttr(inp, 'value') || '',
-                         label: _sdTextOf(lbl),
+                         label: _sdTextOf(pText || lbl),
                          selected: _sdAttr(inp, 'checked') !== null,
+                         picture: pText ? String((pImg && pImg.props.src) || '') : null,
                          node: b, input: inp, labelNode: lbl };
             });
         }
@@ -59092,9 +59211,30 @@ const StyleDesigner = (function () {
         // A ranking's options are edited in Form Field ("Options").
         if (kind === 'select' && _cfRankingOf(n)) return '';
         var list = _sdReadChoices(n);
+        // A picture choice (board N5): each option its "Picture" and its
+        // text, which is also its value (the stored answer).
+        var isPic = kind === 'check' && !!_cfPictureRowOf(n);
 
         var rows = '';
         list.forEach(function (c, i) {
+            if (isPic) {
+                var picLabel = c.picture ? _sdT('Picture') + ': ' + c.picture : _sdT('Choose a picture');
+                rows +=
+                    '<div class="sd-choice-row" data-i="' + i + '">' +
+                        '<button type="button" class="sd-choice-btn sd-choice-pic" title="' + esc(picLabel) + '" aria-label="' + esc(picLabel) + '">' +
+                            (c.picture
+                                ? '<img src="' + esc(c.picture) + '" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:2px">'
+                                : '<span class="bi bi-image"></span>') + '</button>' +
+                        '<input type="text" class="form-control form-control-sm sd-choice-lbl" maxlength="200" placeholder="' + esc(_sdT('label')) + '"' +
+                            ' aria-label="' + esc(_sdT('Option {var}', i + 1)) + '" value="' + esc(c.label) + '">' +
+                        '<button type="button" class="sd-choice-btn sd-choice-def' + (c.selected ? ' on' : '') + '"' +
+                            ' title="' + (c.selected ? _sdT('Selected by default') : _sdT('Make it the default')) + '">' +
+                            '<span class="bi bi-' + (c.selected ? 'star-fill' : 'star') + '"></span></button>' +
+                        '<button type="button" class="sd-choice-btn sd-choice-del" title="' + esc(_sdT('Remove')) + '">' +
+                            '<span class="bi bi-x-lg"></span></button>' +
+                    '</div>';
+                return;
+            }
             // The empty-valued FIRST row of a <select> is the "Please select"
             // prompt, and only that one. Treating every empty value as a
             // prompt — and disabling its value box — meant a row you had just
@@ -59137,8 +59277,9 @@ const StyleDesigner = (function () {
                         ? '<button type="button" class="btn btn-sm btn-outline theme-secondary" id="sd-choice-prompt" title="' + esc(_sdT('Add an empty &quot;Please choose&quot; row')) + '">' +
                           '<span class="bi bi-chevron-bar-down"></span></button>'
                         : '') +
+                    (isPic ? '' :
                     '<button type="button" class="btn btn-sm btn-outline theme-secondary" id="sd-choice-bulk-toggle" title="' + esc(_sdT('Bulk edit')) + '">' +
-                        '<span class="bi bi-textarea-t"></span></button>' +
+                        '<span class="bi bi-textarea-t"></span></button>') +
                 '</div>' +
                 '<div id="sd-choice-bulk" style="display:none;margin-top:6px">' +
                     '<textarea class="form-control form-control-sm" id="sd-choice-bulk-text" rows="5" spellcheck="false">' + esc(bulk) + '</textarea>' +
@@ -59211,6 +59352,18 @@ const StyleDesigner = (function () {
     function _sdApplyChoiceToBlock(block, choice, template, stem, index) {
         var inp = _sdBlockInput(block);
         if (!inp) return;
+        // A picture choice's tile: the option's text is its value, the text
+        // under the picture and the picture's alternative text.
+        var picLbl = _sdBlockLabel(block, inp);
+        var picText = (picLbl && block !== inp) ? _cfPictureTextNode(picLbl) : null;
+        if (picText) {
+            var picWord = _cfPictureTextClean(choice.label || choice.value);
+            choice = { value: picWord, label: picWord, selected: choice.selected, picture: choice.picture };
+            picText.props.text = picWord;
+            var picImg = _cfPictureImg(picLbl);
+            if (picImg) { picImg.props.src = String(choice.picture || ''); picImg.props.alt = picWord; }
+            block.props.customName = picWord;
+        }
         _sdSetAttrOn(inp, 'value', choice.value);
         _sdSetAttrOn(inp, 'checked', choice.selected ? '' : null);
         // Every control in the group answers to the same HTML name — that
@@ -59228,7 +59381,7 @@ const StyleDesigner = (function () {
         inp.props.id = id;
         var lbl = _sdBlockLabel(block, inp);
         if (lbl) {
-            lbl.props.text = choice.label || choice.value;
+            if (!picText) lbl.props.text = choice.label || choice.value;
             _sdSetAttrOn(lbl, 'for', id);
         }
     }
@@ -59267,7 +59420,8 @@ const StyleDesigner = (function () {
         };
 
         var read = function () { return _sdReadChoices(n).map(function (c) {
-            return { value: c.value, label: c.label, selected: c.selected }; }); };
+            return { value: c.value, label: c.label, selected: c.selected, picture: c.picture }; }); };
+        var isPic = _sdChoiceKind(n) === 'check' && !!_cfPictureRowOf(n);
 
         document.querySelectorAll('.sd-choice-row').forEach(function (rowEl) {
             var i = parseInt(rowEl.dataset.i, 10);
@@ -59277,7 +59431,23 @@ const StyleDesigner = (function () {
                 var l = read(); if (!l[i]) return; l[i].value = val.value.trim(); commit(l);
             });
             if (lbl) lbl.addEventListener('change', function () {
-                var l = read(); if (!l[i]) return; l[i].label = lbl.value.trim(); commit(l);
+                var l = read(); if (!l[i]) return; l[i].label = lbl.value.trim();
+                // A picture option's text is its value: a rule waiting for
+                // the old text follows it.
+                if (isPic) l[i].value = _cfPictureTextClean(l[i].label);
+                commit(l);
+            });
+            // "Picture": the site's media picker; the tile shows the image.
+            var pic = rowEl.querySelector('.sd-choice-pic');
+            if (pic) pic.addEventListener('click', function () {
+                if (!_sdPickerReady()) return;
+                var now = read()[i];
+                window.pgEditorPicker.image(now ? (now.picture || '') : '').then(function (url) {
+                    if (!url) return;
+                    var l = read(); if (!l[i]) return;
+                    l[i].picture = String(url).trim();
+                    commit(l);
+                });
             });
             var def = rowEl.querySelector('.sd-choice-def');
             if (def) def.addEventListener('click', function () {
@@ -59309,7 +59479,12 @@ const StyleDesigner = (function () {
             var seq = l.filter(function (c) { return c.value !== ''; }).length + 1;
             var base = 'secenek_' + seq;
             while (l.some(function (c) { return c.value === base; })) { seq++; base = 'secenek_' + seq; }
-            l.push({ value: base, label: _sdT('Option {var}', seq), selected: false });
+            var addLabel = _sdT('Option {var}', seq);
+            if (isPic) {
+                while (l.some(function (c) { return c.value === addLabel; })) { seq++; addLabel = _sdT('Option {var}', seq); }
+                base = addLabel;
+            }
+            l.push({ value: base, label: addLabel, selected: false, picture: isPic ? '' : null });
             _sdChoiceFocus = l.length - 1;
             commit(l);
         });

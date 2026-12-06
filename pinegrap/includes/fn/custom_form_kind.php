@@ -17,7 +17,9 @@
 // options are the numbers From to To with a text under each end, a
 // "Table question" row one radio group of a table whose columns are its
 // options, a "Ranking" one field drawn as a pick list a place whose
-// answer is its options in order. The kind is a key of form_fields.rules, so no column or type value is added, and a field
+// answer is its options in order, a "Picture choice" a radio or check box
+// group whose options carry a picture. The kind is a key of
+// form_fields.rules, so no column or type value is added, and a field
 // without one is exactly what its control says.
 if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
@@ -48,6 +50,8 @@ function pg_cf_rating_shapes()
  *         drawn, a pick list a place) or a text area (as stored); the
  *         options are plain, one line, at most 200 characters, each once, at
  *         most pg_cf_ranking_max() (pg_cf_ranking_options_clean()).
+ * picture: array('is' => 'picture'), on a radio group or check boxes; the
+ *         pictures are the options' markup, the answer the option's text.
  *
  * @param mixed  $kind the stored or posted `kind` value
  * @param string $type form_fields.type; '' when not known
@@ -85,6 +89,10 @@ function pg_cf_kind_clean($kind, $type = '')
         if ($type !== '' && $type !== 'pick list' && $type !== 'text area') return null;
         return array('is' => 'ranking',
             'options' => pg_cf_ranking_options_clean(isset($kind['options']) ? $kind['options'] : array()));
+    }
+    if ($kind['is'] === 'picture') {
+        if ($type !== '' && $type !== 'radio button' && $type !== 'check box') return null;
+        return array('is' => 'picture');
     }
     return null;
 }
@@ -458,6 +466,164 @@ function pg_cf_ranking_control($control)
 }
 
 /**
+ * A picture choice's options as stored: each option's value is its text
+ * (the label the save read from the markup), so the answer stored is the
+ * option's text whatever value the markup holds; an option without text and
+ * a second one with the same text are left out. The site draws the same
+ * values (pg_cf_picture_draw()). Pure.
+ *
+ * @param array $control one control of _pg_cf_controls()
+ * @return array
+ */
+function pg_cf_picture_options($control)
+{
+    $out = array();
+    $seen = array();
+    foreach ((isset($control['options']) && is_array($control['options'])) ? $control['options'] : array() as $o) {
+        $text = pg_cf_picture_text_clean(isset($o['label']) ? $o['label'] : '');
+        if ($text === '' || isset($seen[$text])) continue;
+        $seen[$text] = true;
+        $o['label'] = $text;
+        $o['value'] = $text;
+        $out[] = $o;
+    }
+    $control['options'] = $out;
+    return $control;
+}
+
+// A picture option's text: plain, one line, at most 200 characters.
+function pg_cf_picture_text_clean($text)
+{
+    return pg_cf_table_row_clean(is_scalar($text) ? (string)$text : '');
+}
+
+/**
+ * One option of a picture choice as its markup holds it: the option's box
+ * (`div.pg-picture-opt`) with its radio or check box and the tile label
+ * holding the picture and the text. Pure.
+ *
+ * @param array $block the option's box node
+ * @return array|null array('text' => option text, 'picture' => image
+ *                    address or '') or null when the box holds no option
+ */
+function pg_cf_picture_option($block)
+{
+    if (!is_array($block) || empty($block['children']) || !is_array($block['children'])) return null;
+    $has_input = false;
+    $label = null;
+    foreach ($block['children'] as $child) {
+        $tag = (is_array($child) && isset($child['props']['tag'])) ? strtolower((string)$child['props']['tag']) : '';
+        if ($tag === 'input') $has_input = true;
+        if ($tag === 'label' && $label === null) $label = $child;
+    }
+    if (!$has_input || $label === null) return null;
+    $picture = '';
+    $find = function ($n) use (&$find, &$picture) {
+        if (!is_array($n) || $picture !== '') return;
+        if (isset($n['props']['tag']) && strtolower((string)$n['props']['tag']) === 'img'
+            && isset($n['props']['src']) && is_string($n['props']['src'])) {
+            $picture = trim($n['props']['src']);
+            return;
+        }
+        if (!empty($n['children']) && is_array($n['children'])) foreach ($n['children'] as $c) $find($c);
+    };
+    $find($label);
+    return array('text' => pg_cf_picture_text_clean(_pg_cf_node_text($label)), 'picture' => $picture);
+}
+
+/**
+ * Draw a picture choice's row on the site (`.pg-picture`, board N5): each
+ * option's radio or check box takes the option's text as its value (what
+ * the save stored, pg_cf_picture_options()) and its picture the text as
+ * its alternative text. Rows of any other field are left alone. Called by
+ * pg_cf_apply_field_bindings() before the children are renamed. Pure.
+ *
+ * @param array $tree a tree node, changed in place
+ * @param array $map  pg_cf_field_map(): lower-cased name => form_fields row
+ */
+function pg_cf_picture_draw(&$tree, $map)
+{
+    if (!is_array($tree) || empty($tree['children']) || !is_array($tree['children'])) return;
+    $cls = (isset($tree['props']['cssClass']) && is_string($tree['props']['cssClass'])) ? $tree['props']['cssClass'] : '';
+    if (!in_array('pg-picture', preg_split('/\s+/', trim($cls)), true)) return;
+    foreach ($tree['children'] as &$block) {
+        $option = pg_cf_picture_option($block);
+        if ($option === null || $option['text'] === '') continue;
+        foreach ($block['children'] as &$child) {
+            if (!is_array($child) || !isset($child['props']['tag'])) continue;
+            $tag = strtolower((string)$child['props']['tag']);
+            if ($tag === 'input') {
+                $a = _pg_cf_node_attrs($child);
+                $key = mb_strtolower(pg_cf_clean_field_name(isset($a['name']) ? $a['name'] : ''), 'UTF-8');
+                if ($key === '' || !isset($map[$key]) || pg_cf_field_kind($map[$key])['is'] !== 'picture') continue 2;
+                $attrs = (isset($child['props']['_attrs']) && is_array($child['props']['_attrs'])) ? $child['props']['_attrs'] : array();
+                $attrs = array_values(array_filter($attrs, function ($x) {
+                    return !(is_array($x) && isset($x['name']) && $x['name'] === 'value');
+                }));
+                $attrs[] = array('name' => 'value', 'value' => $option['text']);
+                $child['props']['_attrs'] = $attrs;
+            } elseif ($tag === 'label') {
+                pg_cf_picture_alt($child, $option['text']);
+            }
+        }
+        unset($child);
+    }
+    unset($block);
+}
+
+// Give every picture under a node the alternative text $alt.
+function pg_cf_picture_alt(&$node, $alt)
+{
+    if (!is_array($node)) return;
+    if (isset($node['props']['tag']) && strtolower((string)$node['props']['tag']) === 'img') {
+        $node['props']['alt'] = $alt;
+    }
+    if (!empty($node['children']) && is_array($node['children'])) {
+        foreach ($node['children'] as &$c) pg_cf_picture_alt($c, $alt);
+        unset($c);
+    }
+}
+
+/**
+ * The stylesheet of a picture choice (`.pg-picture`, board N5): tiles three
+ * a row, two under 576 px, each its picture (4:3, cut to fill; a grey frame
+ * while it has none) with its text under it. The chosen tile has a 2 px
+ * primary frame and a tick at its corner; the radio or check box stays in
+ * the page (Bootstrap's `.btn-check`), so keyboard, required and sending
+ * need no script. The designer's canvas carries the same text in
+ * IFRAME_CSS.
+ *
+ * @return string
+ */
+function pg_cf_picture_css()
+{
+    return '.pg-picture{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.75rem;clear:left}'
+         . '@media (max-width:575.98px){.pg-picture{grid-template-columns:repeat(2,minmax(0,1fr))}}'
+         . '.pg-picture-opt{position:relative;min-width:0}'
+         . '.pg-picture-tile{display:block;height:100%;min-height:44px;margin:0;padding:.375rem;cursor:pointer;border:1px solid var(--bs-border-color);border-radius:var(--bs-border-radius);background:var(--bs-body-bg);position:relative}'
+         . '.pg-picture-frame{border-radius:calc(var(--bs-border-radius) - 2px);overflow:hidden;background:var(--bs-secondary-bg)}'
+         . '.pg-picture-frame img{object-fit:cover}.pg-picture-frame img:not([src]),.pg-picture-frame img[src=""]{visibility:hidden}'
+         . '.pg-picture-text{display:block;padding:.375rem .125rem 0;text-align:center;overflow-wrap:anywhere}'
+         . '.btn-check:checked+.pg-picture-tile{border-color:var(--bs-primary);box-shadow:0 0 0 1px var(--bs-primary)}'
+         . '.btn-check:checked+.pg-picture-tile::after{content:"\\2713";position:absolute;top:.25rem;right:.25rem;width:1.5rem;height:1.5rem;border-radius:50%;background:var(--bs-primary);color:#fff;font-size:.875rem;line-height:1.5rem;text-align:center}'
+         . '.btn-check:focus-visible+.pg-picture-tile{outline:2px solid var(--bs-primary);outline-offset:2px}'
+         . '.btn-check:disabled+.pg-picture-tile{opacity:.65;cursor:default}';
+}
+
+/**
+ * The picture choice's stylesheet, once per page. It needs no script.
+ *
+ * @return string
+ */
+function pg_cf_picture_assets()
+{
+    static $emitted = false;
+    if ($emitted) return '';
+    $emitted = true;
+    return '<style>' . pg_cf_picture_css() . '</style>';
+}
+
+/**
  * A rating's or a scale's options: its numbers (pg_cf_kind_numbers()), the
  * one the design marks chosen kept as the default. Any other field is
  * returned unchanged.
@@ -472,6 +638,7 @@ function pg_cf_kind_options($control)
     if ($kind['is'] === 'ranking' && isset($control['type']) && $control['type'] === 'pick list') {
         return pg_cf_ranking_control($control);
     }
+    if ($kind['is'] === 'picture') return pg_cf_picture_options($control);
     $numbers = pg_cf_kind_numbers($kind);
     if (!$numbers) return $control;
     $chosen = '';
