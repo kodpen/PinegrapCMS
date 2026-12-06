@@ -76,6 +76,9 @@ function test_imported_page_to_utf8()
 	$html = "<head><meta http-equiv=\"Content-Type\" content=\"text/html; charset=ISO-8859-9\"></head><p>\xE7</p>";
 	pg_assert_contains('<p>ç</p>', pg_imported_page_to_utf8($html), 'http-equiv charset');
 
+	$html = "<?xml version=\"1.0\" encoding=\"windows-1254\"?><p>\xFE</p>";
+	pg_assert_contains('<p>ş</p>', pg_imported_page_to_utf8($html), 'XML declaration encoding');
+
 	$html = "<p>caf\xE9</p>";
 	pg_assert_same('<p>café</p>', pg_imported_page_to_utf8($html), 'no charset: windows-1252, as a browser reads it');
 
@@ -120,4 +123,20 @@ function test_import_zip_reads_meta_with_helper()
 	$source = import_zip_hunt_source();
 	pg_assert_contains("pg_imported_page_take_meta(\$content, 'description')", $source, 'description');
 	pg_assert_contains("pg_imported_page_take_meta(\$content, 'keywords')", $source, 'keywords');
+}
+
+// An XHTML page starts with an XML declaration. Kept in the style code, its
+// "<?" reaches get_page_content.php's eval: with short_open_tag on, the page
+// stops with a parse error on every view.
+function test_imported_page_drop_xml_declaration()
+{
+	pg_assert_same('<!DOCTYPE html><html></html>', pg_imported_page_drop_xml_declaration("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE html><html></html>"), 'declaration taken out');
+	pg_assert_same('<!DOCTYPE html>', pg_imported_page_drop_xml_declaration("\xEF\xBB\xBF  <?XML version='1.0'?><!DOCTYPE html>"), 'after a byte order mark and spaces');
+	pg_assert_same('<p><?xml x?></p>', pg_imported_page_drop_xml_declaration('<p><?xml x?></p>'), 'only at the start of the file');
+	pg_assert_same('<html></html>', pg_imported_page_drop_xml_declaration('<html></html>'), 'a page without one is unchanged');
+}
+
+function test_import_zip_drops_the_xml_declaration()
+{
+	pg_assert_contains('$content = pg_imported_page_drop_xml_declaration($content);', import_zip_hunt_source(), 'called on each page');
 }

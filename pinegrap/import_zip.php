@@ -349,6 +349,10 @@ if (!$_POST) {
             // is replaced by utf-8.
             $content = pg_imported_page_to_utf8($content);
 
+            // An XML declaration would read as a PHP open tag in the style
+            // code.
+            $content = pg_imported_page_drop_xml_declaration($content);
+
             // Remove all meta charset tags from the HTML,
             // because we are going to add our own utf-8 charset tag,
             // so it is compatible with this system.

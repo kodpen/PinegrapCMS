@@ -92,7 +92,7 @@ function pg_imported_page_take_meta($content, $name)
  * (windows-1254, iso-8859-9) is converted first: kept as it was, its letters
  * came out broken and MySQL cut the stored style code at the first of them.
  * A file that already reads as UTF-8 is left alone; otherwise the charset its
- * meta tag declares is used, and windows-1252 when it declares none or one
+ * meta tag or XML declaration declares is used, and windows-1252 when it declares none or one
  * mbstring does not know, as a browser reads such a file. Pure.
  *
  * @param string $content
@@ -108,7 +108,7 @@ function pg_imported_page_to_utf8($content)
 
     $declared = '';
 
-    if (preg_match('/<meta\s[^>]*charset\s*=\s*["\']?\s*([a-zA-Z0-9_.:-]+)/i', $content, $match)) {
+    if (preg_match('/(?:<meta\s[^>]*charset|<\?xml\s[^>]*encoding)\s*=\s*["\']?\s*([a-zA-Z0-9_.:-]+)/i', $content, $match)) {
         $declared = strtolower($match[1]);
     }
 
@@ -146,6 +146,25 @@ function pg_imported_page_to_utf8($content)
 
     // Invalid bytes are replaced rather than left to cut the stored code.
     return mb_convert_encoding($content, 'UTF-8', 'UTF-8');
+}
+
+/**
+ * An imported HTML file without the XML declaration it starts with (an
+ * XHTML page, a page saved by an XML editor). The page becomes style code,
+ * which get_page_content.php runs through PHP when PHP_REGIONS is on: with
+ * short_open_tag on, "<?xml" is a PHP open tag and the page stopped with a
+ * parse error on every view. The page writes its own utf-8 charset tag, so
+ * the declaration says nothing it needs. Pure.
+ *
+ * @param string $content
+ * @return string
+ */
+function pg_imported_page_drop_xml_declaration($content)
+{
+    $content = (string) $content;
+    $result = preg_replace('/^(?:\xEF\xBB\xBF)?\s*<\?xml\b[^>]*\?>\s*/i', '', $content, 1);
+
+    return ($result === null) ? $content : $result;
 }
 
 /**
