@@ -81,3 +81,15 @@ function test_submitted_form_import_screen_passes_the_options()
 {
 	pg_assert_true(strpos(submitted_form_import_test_source(), "pg_submitted_form_option_values(\$field_id)") !== false, 'the field\'s option values are read');
 }
+
+function test_submitted_form_import_stores_a_number_as_the_add_screen_does()
+{
+	$number = array('type' => 'text box', 'multiple' => 0, 'kind' => 'number');
+
+	pg_assert_same(array('values' => array('12.5'), 'problem' => ''), pg_submitted_form_import_values('12,5', $number), 'a decimal comma');
+	pg_assert_same(array('values' => array('0.5'), 'problem' => ''), pg_submitted_form_import_values(' +.5 ', $number), 'a plus sign and a missing zero');
+	pg_assert_same(array('values' => array('-3'), 'problem' => ''), pg_submitted_form_import_values("'-3", $number), 'a guarded minus');
+	pg_assert_same(array('values' => array(''), 'problem' => ''), pg_submitted_form_import_values('', $number), 'an empty cell');
+	pg_assert_same(array('values' => array(), 'problem' => 'number'), pg_submitted_form_import_values('1.234,50', $number), 'a thousands separator');
+	pg_assert_same(array('values' => array(), 'problem' => 'number'), pg_submitted_form_import_values('about ten', $number), 'no number');
+}

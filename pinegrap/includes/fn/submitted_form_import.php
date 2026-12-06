@@ -19,7 +19,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 /**
  * The values one imported cell stores for a field (not a file upload), or
  * the reason it stores none. The export's formula guard is taken off; a
- * date, date and time or time is stored as the add screen stores it; a
+ * date, date and time or time and a collection's number are stored as the
+ * add screen stores them (pg_coll_number_value()); a
  * check box group or multiple pick list stores one value per item; a
  * reference, product or page field keeps only what $exists accepts. Pure
  * but for $exists.
@@ -28,7 +29,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  * @param array         $field  'type', 'multiple', 'kind' (pg_coll_field_kinds()' kind or ''),
  *                              'options' (the option values, pg_submitted_form_option_values())
  * @param callable|null $exists code => whether the field may name it; null for a field that names nothing
- * @return array 'values' => list of strings, 'problem' => '' | 'date' | 'choice'
+ * @return array 'values' => list of strings, 'problem' => '' | 'date' | 'number' | 'choice'
  */
 function pg_submitted_form_import_values($cell, $field, $exists = null)
 {
@@ -40,6 +41,16 @@ function pg_submitted_form_import_values($cell, $field, $exists = null)
         return array('values' => array(), 'problem' => 'date');
     }
     $data = $converted;
+
+    // A collection's number field sorts and filters by the stored text, so
+    // '12,5' must be stored as '12.5' (it sorted as 12).
+    if ((string) ($field['kind'] ?? '') === 'number') {
+        $number = pg_coll_number_value($data);
+        if ($number === null) {
+            return array('values' => array(), 'problem' => 'number');
+        }
+        $data = $number;
+    }
 
     $values = array($data);
 

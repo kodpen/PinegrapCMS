@@ -411,6 +411,8 @@ if (!$_POST) {
                         // empty and its line named.
                         if ($read['problem'] === 'date') {
                             $file_problems[] = array($line, lang(array('string' => 'The value "{var:1}" is not a date or time this site reads, so the {var:2} field was left empty.', 'vars' => array($shown, $field['name']))));
+                        } elseif ($read['problem'] === 'number') {
+                            $file_problems[] = array($line, lang(array('string' => 'The value "{var:1}" is not a number, so the {var:2} field was left empty.', 'vars' => array($shown, $field['name']))));
                         } elseif ($read['problem'] === 'choice') {
                             $file_problems[] = array($line, lang(array('string' => 'The value "{var:1}" names nothing the {var:2} field offers, so the field was left empty.', 'vars' => array($shown, $field['name']))));
                         } else {
