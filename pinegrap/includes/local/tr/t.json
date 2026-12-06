@@ -9983,6 +9983,7 @@
     "These cards have not moved here yet. Each opens on the Workspace Settings screen.": "Bu kartlar henüz buraya taşınmadı. Her biri Çalışma Alanı Ayarları ekranında açılır.",
     "These cells are shown as JSON: the table is not among those you may change, or they are not an object the form can show.": "Bu hücreler JSON olarak gösteriliyor: tablo değiştirebildikleriniz arasında değil ya da hücreler formun gösterebileceği bir nesne değil.",
     "These cells do not convert: {var:1}.": "Şu hücreler dönüşmüyor: {var:1}.",
+    "These cells were cut to the 32,767 characters an Excel cell holds when the workbook was exported, so they were not imported and each product keeps its stored value: {var:1}. Import the CSV export to bring them in whole.": "Bu hücreler çalışma kitabı dışa aktarılırken bir Excel hücresinin alabildiği 32.767 karaktere kısaltıldı; bu yüzden içe aktarılmadılar ve her ürün kayıtlı değerini korudu: {var:1}. Tam hâllerini almak için CSV dışa aktarımını içe aktarın.",
     "These cells were refused: {var:1}.": "Şu hücreler reddedildi: {var:1}.",
     "These columns fill a rows field and were left out, so no record takes over another record's rows: {var:1}": "Bu sütunlar bir satır alanını dolduruyor ve dışarıda bırakıldı; böylece hiçbir kayıt başka bir kaydın satırlarını almaz: {var:1}",
     "These columns fill the same field as an earlier column and were left out: {var:1}": "Bu sütunlar önceki bir sütunla aynı alanı dolduruyor, bu yüzden yok sayıldı: {var:1}",

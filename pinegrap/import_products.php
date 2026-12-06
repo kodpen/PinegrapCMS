@@ -426,6 +426,17 @@ if (!$_POST) {
     // Rows of products already on file, left as they are because Update
     // Existing Products is off.
     $rows_left_alone = array();
+    // Cells the products workbook cut to fit Excel (PG_PRODUCTS_FILE_CUT_MARK),
+    // each as its row and heading, for the products written.
+    $rows_cut = array();
+    // The positions a cut cell is looked for in: every products column but
+    // the name, which finds the product, and the submit form columns.
+    $cut_check_positions = array_values(array_diff(array_keys($column_names), array($name_key)));
+
+    foreach ($submit_form_fields as $field) {
+        $cut_check_positions[] = $field['column'];
+    }
+
     $row_number = 1;
 
     // loops through all rows of data in CSV file
@@ -571,6 +582,17 @@ if (!$_POST) {
             if ($row_bins === false) {
                 $rows_shelf_too_long[] = $row_label;
                 continue;
+            }
+
+            // A cell the workbook cut is never written: emptied here, it
+            // leaves that field of the product as stored, and empty on a new
+            // product. The result names the product and the column.
+            $row_cut_positions = pg_products_import_cut_positions($row, $cut_check_positions);
+            $row_cut_labels = array();
+
+            foreach ($row_cut_positions as $cut_position) {
+                $row[$cut_position] = '';
+                $row_cut_labels[] = $row_label . ': ' . h(trim((string) $columns[$cut_position]));
             }
 
             // get product information if it exists
@@ -871,10 +893,32 @@ if (!$_POST) {
                         // If a custom form is selected for this product,
                         // then continue to deal with submit form fields.
                         if ($submit_form_custom_form_page_id) {
+                            // A field whose cell the workbook cut keeps its
+                            // stored value: its row is not deleted, and its
+                            // emptied cell adds none below.
+                            $keep_sql = '';
+
+                            foreach ($submit_form_fields as $field) {
+                                if (!in_array($field['column'], $row_cut_positions, true)) {
+                                    continue;
+                                }
+
+                                $keep_field_id = (int) db_value(
+                                    "SELECT id
+                                    FROM form_fields
+                                    WHERE
+                                        (name = '" . e($field['name']) . "')
+                                        AND (page_id = '" . e($submit_form_custom_form_page_id) . "')");
+
+                                if ($keep_field_id) {
+                                    $keep_sql .= " AND NOT ((action = '" . $field['action'] . "') AND (form_field_id = '" . $keep_field_id . "'))";
+                                }
+                            }
+
                             // Delete existing submit form fields.
                             db(
                                 "DELETE FROM product_submit_form_fields
-                                WHERE (product_id = '$product_id')");
+                                WHERE (product_id = '$product_id')" . $keep_sql);
 
                             // Loop through the submit form fields in order to add values to the db.
                             foreach ($submit_form_fields as $field) {
@@ -913,6 +957,7 @@ if (!$_POST) {
                     }
 
                     $product_updated_count ++;
+                    $rows_cut = array_merge($rows_cut, $row_cut_labels);
 
                 // Otherwise the product is left as it is; say so, so the row
                 // is not taken for imported.
@@ -1174,6 +1219,7 @@ if (!$_POST) {
                 }
                 
                 $product_imported_count ++;
+                $rows_cut = array_merge($rows_cut, $row_cut_labels);
             }
         }
     }
@@ -1276,6 +1322,13 @@ if (!$_POST) {
         $liveform_view_products->add_error(lang(array('string' => 'These rows were not imported because their product is in the Recycle Bin: {var:1}.', 'vars' => array($rows_listed))));
     }
 
+    // Cells the workbook cut to the 32,767 characters an Excel cell holds,
+    // left as stored rather than written short.
+    if ($rows_cut) {
+        $rows_listed = implode(', ', array_slice($rows_cut, 0, 50)) . ((count($rows_cut) > 50) ? ', ...' : '');
+        $liveform_view_products->add_warning(lang(array('string' => 'These cells were cut to the 32,767 characters an Excel cell holds when the workbook was exported, so they were not imported and each product keeps its stored value: {var:1}. Import the CSV export to bring them in whole.', 'vars' => array($rows_listed))));
+    }
+
     if (pg_csv_headings_text($unknown_headings) !== '') {
         $liveform_view_products->add_warning(h(lang(array('string' => 'These columns were not recognised and were left out: {var:1}', 'vars' => array(pg_csv_headings_text($unknown_headings))))));
     }
@@ -1303,396 +1356,40 @@ if (!$_POST) {
 
 function convert_column_name($column_name)
 {
-    // If the first custom product field is active and that is the column, then return colum name.
-    if (
-        (ECOMMERCE_CUSTOM_PRODUCT_FIELD_1_LABEL != '')
-        && (mb_strtolower($column_name) == mb_strtolower(ECOMMERCE_CUSTOM_PRODUCT_FIELD_1_LABEL))
-    ) {
-        return 'custom_field_1';
-    }
+    // A fixed heading wins, matched whatever its case and spacing ("Price",
+    // "Short Description"), and custom_field_1 to custom_field_4 always mean
+    // the custom fields. A custom field labelled "Brand" no longer takes the
+    // brand column of an exported file, which holds both Brand and brand.
+    $column = pg_products_import_fixed_column($column_name);
 
-    // If the second custom product field is active and that is the column, then return colum name.
-    if (
-        (ECOMMERCE_CUSTOM_PRODUCT_FIELD_2_LABEL != '')
-        && (mb_strtolower($column_name) == mb_strtolower(ECOMMERCE_CUSTOM_PRODUCT_FIELD_2_LABEL))
-    ) {
-        return 'custom_field_2';
-    }
-
-    // If the third custom product field is active and that is the column, then return colum name.
-    if (
-        (ECOMMERCE_CUSTOM_PRODUCT_FIELD_3_LABEL != '')
-        && (mb_strtolower($column_name) == mb_strtolower(ECOMMERCE_CUSTOM_PRODUCT_FIELD_3_LABEL))
-    ) {
-        return 'custom_field_3';
-    }
-
-    // If the fourth custom product field is active and that is the column, then return colum name.
-    if (
-        (ECOMMERCE_CUSTOM_PRODUCT_FIELD_4_LABEL != '')
-        && (mb_strtolower($column_name) == mb_strtolower(ECOMMERCE_CUSTOM_PRODUCT_FIELD_4_LABEL))
-    ) {
-        return 'custom_field_4';
-    }
-
-    // The heading is matched whatever its case and spacing ("Price",
-    // "Short Description").
-    switch (pg_import_heading($column_name)) {
-        case 'name':
-            return('name');
-            break;
-
-        case 'enabled':
-            return('enabled');
-            break;
-
-        case 'short_description':
-            return('short_description');
-            break;
-            
-        case 'full_description':
-            return('full_description');
-            break;
-            
-        case 'details':
-            return('details');
-            break;
-            
-        case 'code':
-            return('code');
-            break;
-            
-        case 'keywords':
-            return('keywords');
-            break;
-            
-        case 'image_name':
-            return('image_name');
-            break;
-            
-        case 'price':
-            return('price');
-            break;
-            
-        case 'taxable':
-            return('taxable');
-            break;
-
-        case 'tax_rate':
-            return('tax_rate');
-            break;
-            
-        case 'selection_type':
-            return('selection_type');
-            break;
-            
-        case 'default_quantity':
-            return('default_quantity');
-            break;
-
-        case 'minimum_quantity':
-            return('minimum_quantity');
-            break;
-
-        case 'maximum_quantity':
-            return('maximum_quantity');
-            break;
-            
-        case 'address_name':
-            return('address_name');
-            break;
-        
-        case 'title':
-            return('title');
-            break;
-            
-        case 'meta_description':
-            return('meta_description');
-            break;
-            
-        case 'meta_keywords':
-            return('meta_keywords');
-            break;
-            
-        case 'inventory':
-            return('inventory');
-            break;
-            
-        case 'inventory_quantity':
-            return('inventory_quantity');
-            break;
-            
-        case 'backorder':
-            return('backorder');
-            break;
-            
-        case 'out_of_stock_message':
-            return('out_of_stock_message');
-            break;
-
-        case 'required_product_id':
-            return('required_product');
-            break;
-
-        case 'form':
-            return('form');
-            break;
-        
-        case 'form_name':
-            return('form_name');
-            break;
-        
-        case 'form_label_column_width':
-            return('form_label_column_width');
-            break;
-        
-        case 'form_quantity_type':
-            return('form_quantity_type');
-            break;
-            
-        case 'shippable':
-            return('shippable');
-            break;
-
-        case 'weight':
-            return('weight');
-            break;
-            
-        case 'primary_weight_points':
-            return('primary_weight_points');
-            break;
-            
-        case 'secondary_weight_points':
-            return('secondary_weight_points');
-            break;
-
-        case 'length':
-            return('length');
-            break;
-
-        case 'width':
-            return('width');
-            break;
-
-        case 'height':
-            return('height');
-            break;
-
-        case 'container_required':
-            return('container_required');
-            break;
-            
-        case 'preparation_time':
-            return('preparation_time');
-            break;
-            
-        case 'free_shipping':
-            return('free_shipping');
-            break;
-            
-        case 'extra_shipping_cost':
-            return('extra_shipping_cost');
-            break;
-            
-        case 'commissionable':
-            return('commissionable');
-            break;
-            
-        case 'commission_rate_limit':
-            return('commission_rate_limit');
-            break;
-            
-        case 'order_receipt_message':
-            return('order_receipt_message');
-            break;
-
-        case 'order_receipt_bcc_email_address':
-            return('order_receipt_bcc_email_address');
-            break;
-            
-        case 'email_page_id':
-            return('email_page');
-            break;
-
-        case 'email_bcc_email_address':
-            return('email_bcc');
-            break;
-            
-        case 'recurring':
-            return('recurring');
-            break;
-
-        case 'recurring_schedule_editable_by_customer':
-            return('recurring_schedule_editable_by_customer');
-            break;
-            
-        case 'recurring_days_before_start':
-            return('start');
-            break;
-            
-        case 'recurring_number_of_payments':
-            return('number_of_payments');
-            break;
-            
-        case 'recurring_payment_period':
-            return('payment_period');
-            break;
-
-        case 'recurring_profile_disabled_perform_actions':
-            return('recurring_profile_disabled_perform_actions');
-            break;
-        
-        case 'recurring_profile_disabled_expire_membership':
-            return('recurring_profile_disabled_expire_membership');
-            break;
-        
-        case 'recurring_profile_disabled_revoke_private_access':
-            return('recurring_profile_disabled_revoke_private_access');
-            break;
-        
-        case 'recurring_profile_disabled_email':
-            return('recurring_profile_disabled_email');
-            break;
-        
-        case 'recurring_profile_disabled_email_subject':
-            return('recurring_profile_disabled_email_subject');
-            break;
-        
-        case 'recurring_profile_disabled_email_page_id':
-            return('recurring_profile_disabled_email_page_id');
-            break;
-            
-        case 'recurring_sage_group_id':
-            return('sage_group_id');
-            break;
-
-        case 'contact_group_id':
-            return('contact_group_id');
-            break;
-            
-        case 'membership_renewal':
-            return('membership_renewal');
-            break;
-
-        case 'grant_private_access':
-            return('grant_private_access');
-            break;
-            
-        case 'private_folder_id':
-            return('private_folder');
-            break;
-
-        case 'private_days':
-            return('private_days');
-            break;
-
-        case 'start_page_id':
-            return('send_to_page');
-            break;
-            
-        case 'reward_points':
-            return('reward_points');
-            break;
-
-        case 'gift_card':
-            return('gift_card');
-            break;
-
-        case 'gift_card_email_subject':
-            return('gift_card_email_subject');
-            break;
-
-        case 'gift_card_email_format':
-            return('gift_card_email_format');
-            break;
-
-        case 'gift_card_email_body':
-            return('gift_card_email_body');
-            break;
-
-        case 'gift_card_email_page_id':
-            return('gift_card_email_page_id');
-            break;
-
-        case 'submit_form':
-            return('submit_form');
-            break;
-
-        case 'submit_form_custom_form_page_id':
-            return('submit_form_custom_form_page_id');
-            break;
-
-        case 'submit_form_create':
-            return('submit_form_create');
-            break;
-
-        case 'submit_form_update':
-            return('submit_form_update');
-            break;
-
-        case 'submit_form_update_where_field':
-            return('submit_form_update_where_field');
-            break;
-
-        case 'submit_form_update_where_value':
-            return('submit_form_update_where_value');
-            break;
-
-        case 'submit_form_quantity_type':
-            return('submit_form_quantity_type');
-            break;
-
-        case 'add_comment':
-            return('add_comment');
-            break;
-
-        case 'add_comment_page_id':
-            return('add_comment_page_id');
-            break;
-
-        case 'add_comment_message':
-            return('add_comment_message');
-            break;
-
-        case 'add_comment_name':
-            return('add_comment_name');
-            break;
-
-        case 'add_comment_only_for_submit_form_update':
-            return('add_comment_only_for_submit_form_update');
-            break;
-            
-        case 'notes':
-            return('notes');
-            break;
-
-        case 'google_product_category':
-            return('google_product_category');
-            break;
-        
-        case 'gtin':
-            return('gtin');
-            break;
-        
-        case 'brand':
-            return('brand');
-            break;
-        
-        case 'mpn':
-            return('mpn');
-            break;
-
+    if ($column !== false) {
         // Only where the column exists (2026.11.0): a statement naming a
         // missing column fails, and that stops the whole import.
-        case 'compare_at_price':
+        if ($column === 'compare_at_price') {
             return pg_compare_at_price_ready() ? 'compare_at_price' : false;
+        }
 
         // Customs data (2026.11.0), on the same condition.
-        case 'hs_code':
-        case 'origin_country':
-            return pg_product_customs_ready() ? $column_name : false;
+        if (($column === 'hs_code') || ($column === 'origin_country')) {
+            return pg_product_customs_ready() ? $column : false;
+        }
+
+        return $column;
     }
-    
+
+    // A custom field's label, when the heading is no fixed one.
+    $labels = array(
+        1 => ECOMMERCE_CUSTOM_PRODUCT_FIELD_1_LABEL,
+        2 => ECOMMERCE_CUSTOM_PRODUCT_FIELD_2_LABEL,
+        3 => ECOMMERCE_CUSTOM_PRODUCT_FIELD_3_LABEL,
+        4 => ECOMMERCE_CUSTOM_PRODUCT_FIELD_4_LABEL);
+
+    foreach ($labels as $slot => $label) {
+        if (($label != '') && (mb_strtolower($column_name) == mb_strtolower($label))) {
+            return 'custom_field_' . $slot;
+        }
+    }
+
     return false;
 }
 ?>
