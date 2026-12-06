@@ -161,6 +161,7 @@
 - bug-hunt-areas-create-screens.md: Bug hunt of the create screens after plans create-screens-first-use and contact-opt-in-default (2026-12-02): three faults fixed, what was opened on a sandbox and read clean, what was left
 - bug-hunt-areas-cross-sell.md: The cross-sell items bug hunt (2026-12-06, PR #13980): six faults fixed in the cards of products bought together and the public action, what read clean
 - bug-hunt-areas-csv-import-export.md: The bug hunt of the panel's CSV imports and exports (area 27, 2026-11-24): the four faults fixed, what was read clean, what was not run
+- bug-hunt-areas-custom-design-templates.md: Bug hunt of templates made from a design (includes/fn/design_templates_custom.php, 2026-12-06, #14017): four fixes, what read clean, what was left
 - bug-hunt-areas-custom-form-rules.md: Bug hunt of custom form rules and field kinds (2026-12-05): rule shape, condition rows, kind key, Star rating, form name, awaits_reply; what was fixed, read clean, left
 - bug-hunt-areas-customer-accounts-addresses.md: Bug hunt area 37, the shop customer's account (2026-11-24): address book, order history ownership, guest orders, erasure; what was fixed, the issue opened, what read clean [decision: decisions-made-product-109.md]
 - bug-hunt-areas-customer-rhythm.md: Bug hunt of customer rhythm (agent channel request 3034, PR #11767): what was read, the four faults fixed, what was found clean, what was asked and left
@@ -190,10 +191,14 @@
 - bug-hunt-areas-document-family-slides.md: Bug hunt of a .pptx drawn as slides in the preview (DF1 measure, DF2 Slides tab) on 2026-12-04: what it fixed, what read clean, what was left
 - bug-hunt-areas-document-head.md: Hunt of document-head (bug-hunt-areas-10, 2026-11-29, #12485): pg_doc_head.js and what each window passes it; what it fixed, what read clean
 - bug-hunt-areas-document-to-page.md: Bug hunt "Page from a document" (2026-11-26, PR #11769): seven faults fixed (file pick, pictures, words, how much was read), what read clean, the two faults left built in PR #11792
+- bug-hunt-areas-docx-format.md: Bug hunt of Word text formatting (2026-12-06, office_docx_format.php): fixed, read clean, left
 - bug-hunt-areas-docx-tables.md: Bug hunt of Word tables in the file window (2026-12-05): a table put in, rows and columns put in or deleted (office_docx_table.php); what was fixed, what read clean, what was left
+- bug-hunt-areas-duplicate-calendar-event.md: Bug hunt of Duplicate Calendar Event (duplicate_calendar_event.php, PR #14026): two faults fixed, what read clean
 - bug-hunt-areas-duplicate-folder.md: Bug hunt of the Duplicate Folder screen (duplicate_folder.php, duplicate_folder_f.php, 2026-12-06, PR #14002): the bin refused, folder and page names after Find & Replace fixed, what read clean
+- bug-hunt-areas-duplicate-menu.md: Bug hunt of Duplicate Menu (duplicate_menu.php, includes/fn/menu_duplicate.php), 2026-12-06, #14025: two faults fixed, what read clean, what was left
 - bug-hunt-areas-ebay-etsy.md: Bug hunt of the eBay and Etsy marketplace connectors (2026-12-01): what was read, the two faults fixed, issue #12742, the screens opened on a sandbox, what read clean and what was left open
 - bug-hunt-areas-ecommerce-settings-rows.md: Bug hunt of Site Settings › Ecommerce rows (2026-12-06, #13889): Payment methods line, Turkish group filter, gateway rows with the store off fixed; what read clean; #13893
+- bug-hunt-areas-edit-file.md: Bug hunt of the File Manager's Edit File screen (2026-12-06, PR #14019): rename, replace, folder, description, design flag, access, audit, links; six faults fixed, what read clean
 - bug-hunt-areas-email-a-friend.md: The bug hunt of Email a Friend (2026-12-06, PR #14015): five faults fixed in email_a_friend.php and its screen, what was read clean and what was left
 - bug-hunt-areas-email-designs.md: The bug hunt of e-mail designs (2026-12-06): includes/fn/email_designs.php read, two faults fixed (no unsubscribe link, a name the save refuses), what read clean
 - bug-hunt-areas-email-preferences-privacy-centre.md: Bug hunt of the e-mail preferences address proof (EP1) and the Privacy centre's first-use steps PC1-PC5 (2026-12-03): two faults fixed, one issue, what read clean
@@ -451,6 +456,7 @@
 - bug-hunt-areas-ship-date-adjustments.md: Bug hunt of the ship date adjustment screens, list quick edit and shared form (2026-12-06, #13953): the method compared as saved in the one-per-pair check; what read clean
 - bug-hunt-areas-shipment-labels.md: Bug hunt of shipment labels (2026-12-05, #13601): three faults fixed (sweep backlog, pickup of parcels handed over, Create Labels on shipped addresses), what read clean, what was left
 - bug-hunt-areas-shipping-carriers.md: The shipping carriers bug hunt (2026-12-01, #12700): UPS, FedEx and USPS in carrier_api.php, their callers in shipping.php and their settings screens; read clean, no fault fixed, screens not opened
+- bug-hunt-areas-shipping-containers.md: Bug hunt of the shipping containers (2026-12-06, #14024): Create/Edit Container, All Containers, delete, and the checkout packing that reads a container; what it fixed and what read clean
 - bug-hunt-areas-shipping-import.md: The bug hunt of Mark Shipped Selected and the Import Tracking Numbers CSV (area 89, 2026-12-04): what was fixed, the issue opened, what was read clean
 - bug-hunt-areas-shipping-rates.md: The bug hunt of shipping rates (area 34, 2026-11-24): zones, base rate bands, free shipping offers, a method for an address it does not serve; three faults fixed, what was read clean
 - bug-hunt-areas-shipping-screens.md: Bug hunt of the Shipping Methods and Zones screens after SM1 and SZ1 (2026-12-02): No zone and No country marks, fee help, lists, quick edit, delete confirmations
