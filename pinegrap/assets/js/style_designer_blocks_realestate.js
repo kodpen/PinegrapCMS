@@ -287,7 +287,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
         group: { title: _sdT('Real Estate Agency'), icon: 'bi-house-door' },
         items: [
             { label: _sdT('Real Estate: Search Hero'),        type: 'component', icon: 'bi-house-door', extra: { componentType: 'realestate-search' },
-              desc: _sdT('A headline and a search by deal, kind and neighbourhood, beside a picture with the newest listing and its price pinned over it.') },
+              desc: _sdT('Search by deal, kind and neighbourhood under a headline, beside a picture with the newest listing and its price pinned over it.') },
             { label: _sdT('Real Estate: Key Facts'),          type: 'component', icon: 'bi-card-list',  extra: { componentType: 'realestate-facts' },
               desc: _sdT('A home\'s facts as a grid with its energy rating from A to G, beside the asking price, the viewing buttons and the agent.') },
             { label: _sdT('Real Estate: Neighbourhood Guide'), type: 'component', icon: 'bi-geo-alt',    extra: { componentType: 'realestate-areas' },
