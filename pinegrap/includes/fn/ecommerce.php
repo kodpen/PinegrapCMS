@@ -11865,6 +11865,12 @@ function duplicate_product($id)
     // The copy starts a price history of its own at the original's price.
     pg_price_history_record($new_product_id, 'panel');
 
+    // The fixed prices in other markets go with the copy; without them it
+    // sold there at the base price converted.
+    if (function_exists('pg_market_prices_save')) {
+        pg_market_prices_save($new_product_id, pg_market_prices_for_product($id));
+    }
+
     // A bundle copy takes the same contents, then its stock and price are
     // derived from them like any bundle's instead of kept from the copied row.
     if ($is_bundle && pg_bundles_ready()) {

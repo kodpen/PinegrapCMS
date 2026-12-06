@@ -129,3 +129,14 @@ function test_product_copy_extra_sql_gives_tickets()
 	pg_assert_same("'0',", pg_product_copy_extra_sql(array('gives_tickets' => "1' OR '1"), false)['values'], 'only 1 is a mark');
 	pg_assert_same("'0',", pg_product_copy_extra_sql(array('gives_tickets' => '0'), false)['values'], 'no mark stays none');
 }
+
+// A copy keeps the original's fixed prices in other markets; without them
+// it sold there at the base price converted, and a Duplicate Product Group
+// copy of a variant set lost every variant's market price.
+function test_duplicate_product_copies_market_prices()
+{
+	$body = product_duplicate_test_body();
+
+	pg_assert_contains("if (function_exists('pg_market_prices_save')) {", $body);
+	pg_assert_contains('pg_market_prices_save($new_product_id, pg_market_prices_for_product($id));', $body);
+}
