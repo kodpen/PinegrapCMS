@@ -193,8 +193,9 @@ function pg_figma_node($n, $parent, $depth, $ctx)
     if (!empty($n['rotation']) && abs((float)$n['rotation']) > 0.001) pg_figma_report($n, 'rotation', $ctx);
 
     $id = pg_figma_new_id($ctx);
-    $place = pg_figma_place_style($n, $parent);
     $icon = $is_box && $parent !== null && pg_figma_is_icon($n);
+    if ($is_vector || $icon) $n = pg_figma_drawn_box($n);
+    $place = pg_figma_place_style($n, $parent);
 
     if ($type === 'TEXT') {
         $node = pg_figma_text_node($n, $place, $ctx);
@@ -229,6 +230,36 @@ function pg_figma_node($n, $parent, $depth, $ctx)
     }
     pg_figma_note_variables($n, $id, $ctx);
     return $node;
+}
+
+/**
+ * $n with a bounding box a picture can be drawn in. A straight line has no
+ * height (or width) in Figma's bounding box, so its picture would be drawn
+ * 0px thin and vanish: a side thinner than a pixel takes the drawn bounds
+ * (stroke included), else the stroke weight centred on the line.
+ */
+function pg_figma_drawn_box($n)
+{
+    if (!isset($n['absoluteBoundingBox']) || !is_array($n['absoluteBoundingBox'])) return $n;
+    $box = $n['absoluteBoundingBox'];
+    $w = isset($box['width']) ? (float)$box['width'] : 0;
+    $h = isset($box['height']) ? (float)$box['height'] : 0;
+    if ($w >= 1 && $h >= 1) return $n;
+    $render = isset($n['absoluteRenderBounds']) && is_array($n['absoluteRenderBounds']) ? $n['absoluteRenderBounds'] : array();
+    if (isset($render['x'], $render['y'], $render['width'], $render['height'])
+        && (float)$render['width'] >= 1 && (float)$render['height'] >= 1) {
+        $n['absoluteBoundingBox'] = $render;
+        return $n;
+    }
+    $stroke = max(1, isset($n['strokeWeight']) ? (float)$n['strokeWeight'] : 1);
+    foreach (array('width' => 'x', 'height' => 'y') as $dim => $axis) {
+        $size = isset($box[$dim]) ? (float)$box[$dim] : 0;
+        if ($size >= 1) continue;
+        $box[$axis] = (isset($box[$axis]) ? (float)$box[$axis] : 0) + $size / 2 - $stroke / 2;
+        $box[$dim] = $stroke;
+    }
+    $n['absoluteBoundingBox'] = $box;
+    return $n;
 }
 
 // A frame, group, component or instance, or a plain shape: a semantic

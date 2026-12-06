@@ -364,3 +364,26 @@ function test_figma_image_fill_on_a_box_is_a_background_picture()
 		array('figma' => '1:5', 'name' => 'Glow', 'code' => 'fill'),
 	), $r['report'], 'stacked fills and a radial gradient');
 }
+
+// A free frame at 0,0 holding $children, converted; its tree's frame node.
+function figma_test_free_frame($children, $mode = 'NONE')
+{
+	$frame = array('id' => '9:1', 'name' => 'F', 'type' => 'FRAME', 'layoutMode' => $mode,
+		'absoluteBoundingBox' => array('x' => 0, 'y' => 0, 'width' => 400, 'height' => 300), 'children' => $children);
+	return pg_figma_convert_frame($frame);
+}
+
+function test_figma_flat_line_keeps_its_stroke_as_height()
+{
+	$r = figma_test_free_frame(array(
+		array('id' => '9:2', 'name' => 'Divider', 'type' => 'LINE', 'strokeWeight' => 2,
+			'absoluteBoundingBox' => array('x' => 10, 'y' => 50, 'width' => 300, 'height' => 0),
+			'absoluteRenderBounds' => array('x' => 10, 'y' => 49, 'width' => 300, 'height' => 2)),
+		array('id' => '9:3', 'name' => 'Rule', 'type' => 'LINE', 'strokeWeight' => 4,
+			'absoluteBoundingBox' => array('x' => 20, 'y' => 80, 'width' => 0, 'height' => 100)),
+	));
+	$divider = figma_test_find($r['tree'], 'Divider');
+	pg_assert_contains('left:10px;top:49px;width:300px;height:2px', figma_test_style($divider), 'the drawn bounds of a flat line');
+	$rule = figma_test_find($r['tree'], 'Rule');
+	pg_assert_contains('left:18px;top:80px;width:4px;height:100px', figma_test_style($rule), 'the stroke weight without drawn bounds');
+}
