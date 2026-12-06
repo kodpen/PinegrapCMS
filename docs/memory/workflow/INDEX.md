@@ -429,6 +429,7 @@
 - bug-hunt-areas-prototype-view.md: Bug hunt of the Prototype view's site map (PF2), Status lens (PF3) and Flows tab (PF4) on 2026-12-02 (#12939): five faults fixed, what read clean, what was left
 - bug-hunt-areas-publish-check-server.md: Bug hunt of the designer's Publish check, server side (2026-11-26): three faults fixed in seo_check and the weight measure, what was read clean
 - bug-hunt-areas-publish-new-version.md: The publish-new-version bug hunt (2026-11-29, #12490): a live page's new version and the Publish check's Content group, what it fixed and what read clean
+- bug-hunt-areas-push-broker.md: Bug hunt of native push through the Kodpen push broker (2026-12-06): what was read, the three faults fixed (a refused forget, the cut answer, the broker address's spelling), what read clean
 - bug-hunt-areas-quickbooks-connection.md: Bug hunt of the QuickBooks connection and its Connections page (2026-12-06, PR #13892): the three faults fixed, what read clean
 - bug-hunt-areas-quiet-hours.md: The bug hunt of Workspace quiet hours (2026-12-06): three faults fixed, the banner leak on another wake left as issue #13837, what read clean
 - bug-hunt-areas-record-edit-in-place.md: Bug hunt of record edit in place ("Edit content here", "Edit this record's content", 2026-11-26): what was fixed, what read clean, what was left [decision: here]
@@ -504,6 +505,7 @@
 - bug-hunt-areas-stock-locations.md: The bug hunt of stock by location and the barcode stock screens (2026-11-20): the three faults fixed, the two issues opened, what was read clean [decision: decisions-made-product-19.md]
 - bug-hunt-areas-stock-planning.md: The second bug hunt of Stock Planning (2026-12-01, #12709): the screen, the API reader, the night job script and the record's unit count; four faults fixed, one issue opened, what was read clean
 - bug-hunt-areas-store-countries-states.md: Bug hunt of the country and state write path (includes/fn/store_regions.php) and its four screens: two faults fixed, what read clean
+- bug-hunt-areas-store-credit-mails.md: The bug hunt of store credit mails and expiry (2026-12-06): no expiring notice for a card its Expiration Date stopped, the expiry note's date; what was read clean, what was left
 - bug-hunt-areas-store-credit-staff.md: The bug hunt of staff store credit on Edit User (2026-12-06): the gift card screen's Last day, a last day past 2106; what was read clean, what was left
 - bug-hunt-areas-store-currencies.md: The store currencies bug hunt (2026-12-02, PR #12920): six faults fixed (rate refresh, visitor's pick, names, price sign, two screen faults), what read clean, what was left
 - bug-hunt-areas-store-lookups-offers-api.md: Bug hunt of the store lookup endpoints and the offer create API (2026-12-05): what was fixed, what read clean, what was left
