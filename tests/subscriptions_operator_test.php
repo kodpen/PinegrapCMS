@@ -304,6 +304,11 @@ function test_subscription_operator_order_cell_names_the_order_number()
 	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_subscriptions.php');
 	pg_assert_true(strpos($screen, "pg_subscription_operator_order_cell(\$event['order_id'], \$event['order_number'], (int) \$event['order_row'] > 0)") !== false, 'the history prints the helper');
 	pg_assert_same(false, strpos($screen, "'\">#' . (int) \$event['order_id']"), 'no internal id as the label');
+
+	// The first order fact: plain text once the order is gone, as in the
+	// history, never a link to a View Order page that answers not found.
+	pg_assert_true(strpos($source, "COALESCE(o.order_number, '') AS order_number,\n            COALESCE(o.id, 0) AS order_row,") !== false, 'the row reads whether its first order exists');
+	pg_assert_true(strpos($screen, "pg_subscription_operator_order_cell(\$row['order_id'], \$row['order_number'], (int) \$row['order_row'] > 0)") !== false, 'the first order prints the helper');
 }
 
 function test_subscription_operator_order_status_in_the_panel_language()
