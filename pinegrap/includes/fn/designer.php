@@ -5527,7 +5527,7 @@ function _render_tree_node($node, $indent = 0, $depth = 0)
             $class = (!empty($props['fluid'])) ? 'container-fluid' : 'container';
             if (!empty($props['cssClass'])) $class .= ' ' . $props['cssClass'];
             $html .= $pad . _pg_grid_open_tag($class, $props, $_sz) . "\n";
-            foreach ($children as $child) { $html .= _render_tree_node($child, $indent + 1, $depth); }
+            $html .= _pg_render_children_runs($children, $indent + 1, $depth);
             $html .= $pad . '</div>' . "\n";
             break;
 
@@ -5559,14 +5559,14 @@ function _render_tree_node($node, $indent = 0, $depth = 0)
             if ($_a !== '') $rc .= ' align-items-' . $_a;
             if (!empty($props['cssClass'])) $rc .= ' ' . $props['cssClass'];
             $html .= $pad . _pg_grid_open_tag($rc, $props, $_sz) . "\n";
-            foreach ($children as $child) { $html .= _render_tree_node($child, $indent + 1, $depth); }
+            $html .= _pg_render_children_runs($children, $indent + 1, $depth);
             $html .= $pad . '</div>' . "\n";
             break;
 
         case 'col':
             // _build_col_classes() already ends with props.cssClass.
             $html .= $pad . _pg_grid_open_tag(_build_col_classes($props), $props, $_sz) . "\n";
-            foreach ($children as $child) { $html .= _render_tree_node($child, $indent + 1, $depth); }
+            $html .= _pg_render_children_runs($children, $indent + 1, $depth);
             $html .= $pad . '</div>' . "\n";
             break;
 
@@ -5669,12 +5669,29 @@ function _render_tree_node($node, $indent = 0, $depth = 0)
                 $html .= $pad . '<' . $tag . $attrs . '>' . pg_sentence_html(isset($props['text']) ? $props['text'] : '', $children, $depth) . '</' . $tag . '>' . "\n";
             } else {
                 $inner_text = isset($props['text']) && $props['text'] !== '' ? h($props['text']) : '';
-                if (!$children) {
+                $label_last = $inner_text !== '' && ($tag_lc === 'a' || $tag_lc === 'button')
+                    && (!isset($props['textPosition']) || $props['textPosition'] !== 'start');
+                if ($children && _pg_tree_node_is_phrasing($node)) {
+                    // An inline element (<em><b>Sale</b>: with</em>, a link
+                    // around an icon and its label): on one line, its
+                    // children joined as _pg_render_children_runs() joins
+                    // them; whitespace at its edges would be a space inside it.
+                    $runs = _pg_render_children_runs($children, $indent + 1, $depth, true);
+                    $inner = $runs;
+                    if ($inner_text !== '' && $runs !== '') {
+                        $sep = "\n" . $pad . '    ';
+                        $inner = $label_last
+                            ? $runs . (_pg_inline_joins($runs, $inner_text) ? '' : $sep) . $inner_text
+                            : $inner_text . (_pg_inline_joins($inner_text, $runs) ? '' : $sep) . $runs;
+                    } elseif ($inner_text !== '') {
+                        $inner = $inner_text;
+                    }
+                    $html .= $pad . '<' . $tag . $attrs . '>' . $inner . '</' . $tag . '>' . "\n";
+                } elseif (!$children) {
                     // Closed on the same line: an element whose bound value
                     // came out empty is then truly empty, and :empty matches it.
                     $html .= $pad . '<' . $tag . $attrs . '>' . $inner_text . '</' . $tag . '>' . "\n";
-                } elseif ($inner_text !== '' && ($tag_lc === 'a' || $tag_lc === 'button')
-                    && (!isset($props['textPosition']) || $props['textPosition'] !== 'start')) {
+                } elseif ($label_last) {
                     // A link or button places its label beside what was
                     // dropped into it (an icon, a span): after the children
                     // by default ('end'), before them with textPosition
@@ -5682,12 +5699,12 @@ function _render_tree_node($node, $indent = 0, $depth = 0)
                     // same; written first here, a span put in front of the
                     // label on the canvas came out behind it on the page.
                     $html .= $pad . '<' . $tag . $attrs . '>' . "\n";
-                    foreach ($children as $child) { $html .= _render_tree_node($child, $indent + 1, $depth); }
+                    $html .= _pg_render_children_runs($children, $indent + 1, $depth);
                     $html .= $pad . '    ' . $inner_text . "\n";
                     $html .= $pad . '</' . $tag . '>' . "\n";
                 } else {
                     $html .= $pad . '<' . $tag . $attrs . '>' . $inner_text . "\n";
-                    foreach ($children as $child) { $html .= _render_tree_node($child, $indent + 1, $depth); }
+                    $html .= _pg_render_children_runs($children, $indent + 1, $depth);
                     $html .= $pad . '</' . $tag . '>' . "\n";
                 }
             }
@@ -5802,6 +5819,86 @@ function _pg_content_sizing($props, $ct)
 // _sdGridOpenTag() writes it: the classes once each and escaped once, the
 // style as on any other node (_compose_inline_style(), the sizing props in
 // it), then the id, the title or tooltip and the panel's other attributes.
+// Inline elements: their text runs on into the text beside them, so a
+// newline and indentation written between two of them is a space the
+// visitor sees. Twin of the editor's _sdPhrasingTags.
+function _pg_phrasing_tags()
+{
+    static $t = array('a' => 1, 'abbr' => 1, 'b' => 1, 'bdi' => 1, 'bdo' => 1, 'cite' => 1, 'code' => 1,
+                      'data' => 1, 'del' => 1, 'dfn' => 1, 'em' => 1, 'i' => 1, 'ins' => 1, 'kbd' => 1,
+                      'mark' => 1, 'q' => 1, 's' => 1, 'samp' => 1, 'small' => 1, 'span' => 1,
+                      'strong' => 1, 'sub' => 1, 'sup' => 1, 'time' => 1, 'u' => 1, 'var' => 1);
+    return $t;
+}
+
+// True for a node written as inline text: an inline element (semantic, of
+// a tag above) holding nothing but such nodes, or a span, text, icon or
+// childless link content element. A link wrapping a card's blocks is not
+// one, so its blocks keep their own lines. Twin of _sdIsPhrasing().
+function _pg_tree_node_is_phrasing($node)
+{
+    if (!is_array($node) || !isset($node['type'])) return false;
+    $props = isset($node['props']) && is_array($node['props']) ? $node['props'] : array();
+    $kids = isset($node['children']) && is_array($node['children']) ? $node['children'] : array();
+    if ($node['type'] === 'content') {
+        $ct = isset($props['contentType']) ? (string)$props['contentType'] : '';
+        if ($ct === 'link') return !$kids;
+        return in_array($ct, array('span', 'text', 'icon'), true);
+    }
+    if ($node['type'] !== 'semantic') return false;
+    $tags = _pg_phrasing_tags();
+    if (!isset($tags[strtolower(isset($props['tag']) ? (string)$props['tag'] : '')])) return false;
+    foreach ($kids as $kid) {
+        if (!_pg_tree_node_is_phrasing($kid)) return false;
+    }
+    return true;
+}
+
+// Whether two inline neighbours, as written, go on one line with nothing
+// between them: when the visible text of the second starts with a space or
+// closing punctuation, or that of the first ends with a space. An import
+// keeps the source's spaces in its text runs, so its
+// "<strong>Order</strong>: Order Number" reads as written;
+// elsewhere the line break stays, as the space a built tree draws between
+// two spans ("Express" and "(60,00)") is that line break. Twin of
+// _sdInlineJoins().
+function _pg_inline_joins($left, $right)
+{
+    $l = preg_replace('/<[^>]*>/', '', rtrim((string)$left, "\n"));
+    $r = preg_replace('/<[^>]*>/', '', (string)$right);
+    return (bool)preg_match('/\s$/u', $l) || (bool)preg_match('/^[\s.,:;!?)\]}%\x{2026}\x{00bb}\x{201d}\x{2019}]/u', $r);
+}
+
+// The children of an element, each on its own line, except that inline
+// neighbours are written one after the other where _pg_inline_joins() says
+// so. $tight (the inside of an inline element): no indentation before the
+// first child and no newline after the last. Twin of _sdEmitKidsRuns().
+function _pg_render_children_runs($children, $indent, $depth, $tight = false)
+{
+    $pad = str_repeat('    ', $indent);
+    $out = '';
+    $prev = null;
+    foreach ((array)$children as $child) {
+        if (!_pg_tree_node_is_phrasing($child)) {
+            $prev = null;
+            $out .= _render_tree_node($child, $indent, $depth);
+            continue;
+        }
+        $part = _render_tree_node($child, 0, $depth);
+        if ($part === '') continue;
+        // Every child's markup ends with its newline: a join takes it back,
+        // anything else indents the next line.
+        if ($prev !== null && substr($out, -1) === "\n" && _pg_inline_joins($prev, $part)) {
+            $out = substr($out, 0, -1);
+        } elseif (!($tight && $out === '')) {
+            $out .= $pad;
+        }
+        $out .= $part;
+        $prev = $part;
+    }
+    return $tight ? rtrim($out, "\n") : $out;
+}
+
 // The search section mark after the id is the page's alone.
 function _pg_grid_open_tag($classes, $props, $sz)
 {

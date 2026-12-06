@@ -80982,7 +80982,7 @@ const StyleDesigner = (function () {
             case 'container': {
                 var cc = (n.props.fluid ? 'container-fluid' : 'container') + (n.props.cssClass ? ' ' + n.props.cssClass : '');
                 h += pad + _sdGridOpenTag(n, cc) + '\n';
-                if (n.children) n.children.forEach(function (c) { h += _sdEmitNode(c, indent + 1, base + h.length, sink); });
+                if (n.children) h += _sdEmitKidsRuns(n.children, indent + 1, base + h.length, sink);
                 h += pad + '</div>\n';
                 break; }
             case 'semantic': {
@@ -81048,6 +81048,24 @@ const StyleDesigner = (function () {
                         _snInner += _snKept;
                     });
                     h += _snInner + '</' + stg + '>\n';
+                } else if (_sdIsPhrasing(n)) {
+                    // An inline element (<strong>Order</strong>, a link around
+                    // an icon and its label): on one line, its children
+                    // joined as _sdEmitKidsRuns() joins them. A link's label
+                    // honors textPosition.
+                    var _phFirst = _stgL === 'a' && n.props.textPosition === 'start';
+                    var _phText = P.text ? esc(P.text) : '';
+                    var _phKids = n.children || [];
+                    var _phInner = (_phFirst && _phText) ? _phText : '';
+                    if (_phKids.length) {
+                        var _phProbe = _sdEmitKidsRuns(_phKids, indent + 1, 0, sink ? { ranges: [], scope: sink.scope, full: sink.full } : null, true);
+                        if (_phInner && _phProbe && !_sdInlineJoins(_phInner, _phProbe)) _phInner += '\n' + pad + '    ';
+                        var _phRuns = sink ? _sdEmitKidsRuns(_phKids, indent + 1, base + h.length + _phInner.length, sink, true) : _phProbe;
+                        _phInner += _phRuns;
+                        if (_phText && !_phFirst && _phRuns && !_sdInlineJoins(_phRuns, _phText)) _phInner += '\n' + pad + '    ';
+                    }
+                    if (_phText && !_phFirst) _phInner += _phText;
+                    h += _phInner + '</' + stg + '>\n';
                 } else {
                     h += '\n';
                     // Button/a honor textPosition — matches canvas virtual-text placement.
@@ -81055,7 +81073,7 @@ const StyleDesigner = (function () {
                     var _isBtnL = (_stgLc === 'button' || _stgLc === 'a');
                     var _tp2 = n.props.textPosition || 'end';
                     if (_isBtnL && _tp2 === 'start' && P.text) h += pad + '    ' + esc(P.text) + '\n';
-                    if (n.children) n.children.forEach(function (c) { h += _sdEmitNode(c, indent + 1, base + h.length, sink); });
+                    if (n.children) h += _sdEmitKidsRuns(n.children, indent + 1, base + h.length, sink);
                     if (P.text && (!_isBtnL || _tp2 !== 'start')) h += pad + '    ' + esc(P.text) + '\n';
                     h += pad + '</' + stg + '>\n';
                 }
@@ -81067,12 +81085,12 @@ const StyleDesigner = (function () {
                 if (n.props.align) rc += ' align-items-' + n.props.align;
                 if (n.props.cssClass) rc += ' ' + n.props.cssClass;
                 h += pad + _sdGridOpenTag(n, rc) + '\n';
-                if (n.children) n.children.forEach(function (c) { h += _sdEmitNode(c, indent + 1, base + h.length, sink); });
+                if (n.children) h += _sdEmitKidsRuns(n.children, indent + 1, base + h.length, sink);
                 h += pad + '</div>\n';
                 break; }
             case 'col': {
                 h += pad + _sdGridOpenTag(n, buildColClasses(n.props)) + '\n';
-                if (n.children) n.children.forEach(function (c) { h += _sdEmitNode(c, indent + 1, base + h.length, sink); });
+                if (n.children) h += _sdEmitKidsRuns(n.children, indent + 1, base + h.length, sink);
                 h += pad + '</div>\n';
                 break; }
             case 'region':
@@ -81143,6 +81161,86 @@ const StyleDesigner = (function () {
         if (_sdPicMarkers && !sink && h) h = _sdPicMarkHtml(n, h);
         if (_sdRecEdit.emit && !sink && h) h = _sdRecEditMarkHtml(n, h);
         return h;
+    }
+
+    // Inline elements: their text runs on into the text beside them, so a
+    // newline and indentation written between two of them is a space the
+    // visitor sees. Twin of _pg_phrasing_tags().
+    var _sdPhrasingTags = ['a', 'abbr', 'b', 'bdi', 'bdo', 'cite', 'code', 'data', 'del', 'dfn', 'em', 'i', 'ins',
+        'kbd', 'mark', 'q', 's', 'samp', 'small', 'span', 'strong', 'sub', 'sup', 'time', 'u', 'var'];
+
+    // True for a node written as inline text: an inline element (semantic,
+    // of a tag above) holding nothing but such nodes, or a span, text, icon
+    // or childless link content element. A link wrapping a card's blocks is
+    // not one, so its blocks keep their own lines. Twin of
+    // _pg_tree_node_is_phrasing().
+    function _sdIsPhrasing(n) {
+        if (!n || !n.props) return false;
+        var kids = n.children || [];
+        if (n.type === 'content') {
+            var ct = n.props.contentType;
+            if (ct === 'link') return !kids.length;
+            return ct === 'span' || ct === 'text' || ct === 'icon';
+        }
+        if (n.type !== 'semantic') return false;
+        if (_sdPhrasingTags.indexOf(String(n.props.tag || '').toLowerCase()) === -1) return false;
+        for (var i = 0; i < kids.length; i++) if (!_sdIsPhrasing(kids[i])) return false;
+        return true;
+    }
+
+    // Whether two inline neighbours, as written, go on one line with nothing
+    // between them: when the visible text of the second starts with a space
+    // or closing punctuation, or that of the first ends with a space. An
+    // import keeps the source's spaces in its text runs, so its
+    // "<strong>Order</strong>: Order Number" reads as written; elsewhere the
+    // line break stays, as the space a hand-built tree draws between two
+    // spans ("Express" and "(₺60,00)") is that line break. Twin of
+    // _pg_inline_joins().
+    function _sdInlineJoins(left, right) {
+        var l = String(left).replace(/\n+$/, '').replace(/<[^>]*>/g, '');
+        var r = String(right).replace(/<[^>]*>/g, '');
+        return /\s$/.test(l) || /^[\s.,:;!?)\]}%\u2026\u00bb\u201d\u2019]/.test(r);
+    }
+
+    // The children of an element, each on its own line, except that inline
+    // neighbours are written one after the other where _sdInlineJoins()
+    // says so. `at` is the offset the result lands at. `tight` (the inside
+    // of an inline element): no indentation before the first child and no
+    // newline after the last. Twin of _pg_render_children_runs().
+    /* @pg-site-output */
+    function _sdEmitKidsRuns(kids, indent, at, sink, tight) {
+        var pad = '    '.repeat(indent);
+        var out = '';
+        var prev = null;
+        kids.forEach(function (c) {
+            if (!_sdIsPhrasing(c)) {
+                prev = null;
+                out += _sdEmitNode(c, indent, at + out.length, sink);
+                return;
+            }
+            // The child as written on its own, to read its first text; with
+            // a sink, written to a throwaway one so its records land once.
+            var alone = _sdEmitNode(c, 0, 0, sink ? { ranges: [], scope: sink.scope, full: sink.full } : null);
+            if (alone === '') return;
+            var join = !!prev && _sdInlineJoins(prev.part, alone);
+            // Every child's markup ends with its newline: a join takes it
+            // back, anything else indents the next line.
+            if (join && out.charAt(out.length - 1) === '\n') {
+                out = out.slice(0, -1);
+                if (prev.rec) prev.rec.to -= 1;
+            } else if (!(tight && out === '')) {
+                out += pad;
+            }
+            var mark = sink ? sink.ranges.length : 0;
+            var part = sink ? _sdEmitNode(c, 0, at + out.length, sink) : alone;
+            out += part;
+            prev = { part: part, rec: (sink && sink.ranges[mark] && sink.ranges[mark].node === c) ? sink.ranges[mark] : null };
+        });
+        if (tight && out.charAt(out.length - 1) === '\n') {
+            out = out.slice(0, -1);
+            if (prev && prev.rec) prev.rec.to -= 1;
+        }
+        return out;
     }
 
     // "Edit content here" in the Preview (part 'recordedit') finds the
