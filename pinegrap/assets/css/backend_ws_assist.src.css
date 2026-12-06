@@ -362,9 +362,12 @@
   }
 
   .wsf-assist-fallback > select {
-    flex: 1 1 10rem;
+    flex: 1 1 7rem;
+    width: auto;
     min-width: 0;
   }
+
+  .wsf-assist-fallback > select + select { flex: 0 1 auto; }
 
   .wsf-assist-limit + .wsf-assist-switch,
   .wsf-assist-switch + .wsf-assist-switch { margin-top: .5rem; }
