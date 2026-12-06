@@ -90,12 +90,38 @@ function pg_ai_quota_decode($text)
 }
 
 /**
+ * The counter this request kept last. pg_config_text() reads a row once a
+ * request and a write does not refresh it, so without this a figure kept
+ * after a call (ws_ai_quota_refresh()) would not be read back until the next
+ * request: a job refused for the day's limit would still see the old count.
+ *
+ * @param array|null $quota with an argument, the counter just kept
+ * @return array|null|false false while this request has kept none
+ */
+function pg_ai_quota_kept($quota = null)
+{
+    static $kept = false;
+
+    if (func_num_args() > 0) {
+        $kept = is_array($quota) ? $quota : null;
+    }
+
+    return $kept;
+}
+
+/**
  * The kept counter.
  *
  * @return array|null
  */
 function pg_ai_quota()
 {
+    $kept = pg_ai_quota_kept();
+
+    if ($kept !== false) {
+        return $kept;
+    }
+
     return pg_ai_quota_decode(pg_config_text('ws_ai_quota'));
 }
 
@@ -107,7 +133,15 @@ function pg_ai_quota()
  */
 function pg_ai_quota_save($quota)
 {
-    return pg_config_text_save('ws_ai_quota', json_encode($quota));
+    $text = json_encode($quota);
+
+    if (!pg_config_text_save('ws_ai_quota', $text)) {
+        return false;
+    }
+
+    pg_ai_quota_kept(pg_ai_quota_decode($text));
+
+    return true;
 }
 
 /**

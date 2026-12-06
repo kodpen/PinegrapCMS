@@ -135,3 +135,17 @@ function test_ai_quota_card_html()
 	pg_assert_false(strpos($unlimited, 'mt-1" style="font-size') !== false, 'no reset line when not known');
 	pg_assert_same('', pg_ai_quota_card_html(null), 'nothing to show');
 }
+
+function test_ai_quota_reads_back_what_this_request_kept()
+{
+	// config_text caches a row for the whole request; a figure kept after the
+	// gateway answered must be the one read next, or a job refused for the
+	// day's limit still sees the old count.
+	$kept = ai_quota_test_quota(array('used' => 5000));
+	pg_ai_quota_kept($kept);
+
+	pg_assert_same($kept, pg_ai_quota(), 'the figure kept in this request');
+
+	pg_ai_quota_kept(null);
+	pg_assert_same(null, pg_ai_quota(), 'no counter kept in this request');
+}
