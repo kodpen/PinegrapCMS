@@ -275,7 +275,8 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     $_POST['id'] = $id;
 
     $name_posted = is_scalar($_POST['name'] ?? null) ? trim((string) $_POST['name']) : '';
-    $name = prepare_file_name($name_posted);
+    // An unchanged name stays as stored (pg_design_file_form_name()).
+    $name = pg_design_file_form_name($name_posted, $stored_name);
     
     // if file was selected for delete
     if (!empty($_POST['delete']))

@@ -322,7 +322,7 @@ function pg_design_file_quick_update($id, $field, $value, array $user, array $qu
     $refusal = pg_design_file_form_refusal($post['name'], $stored_name, (int) $id);
 
     if ($refusal === '') {
-        $refusal = pg_design_file_form_save((int) $id, $stored_name, prepare_file_name($post['name']), $post, (int) $user['id']);
+        $refusal = pg_design_file_form_save((int) $id, $stored_name, pg_design_file_form_name($post['name'], $stored_name), $post, (int) $user['id']);
     }
 
     if ($refusal !== '') {

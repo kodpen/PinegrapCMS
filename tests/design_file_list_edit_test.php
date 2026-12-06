@@ -167,3 +167,29 @@ function test_design_file_list_screen_uses_the_shared_code()
 	pg_assert_contains('pg_design_file_form_refusal($name_posted, $stored_name, $id)', $screen, 'the screen checks with the shared code');
 	pg_assert_contains("pg_design_file_form_save(\$id, \$stored_name, \$name, \$_POST, (int) \$user['id'])", $screen, 'and saves with it');
 }
+
+// A name stored before today's file name rules ("theme__dark.css",
+// "_base.css", "my logo.png") is kept when only the folder or the
+// description changes: the cleaned name would rename the file on the disk
+// and break every link to it, or be refused as taken by another file.
+function test_design_file_form_name_keeps_an_unchanged_stored_name()
+{
+	pg_assert_same('theme__dark.css', pg_design_file_form_name('theme__dark.css', 'theme__dark.css'), 'a double underscore kept');
+	pg_assert_same('_base.css', pg_design_file_form_name('_base.css', '_base.css'), 'a leading underscore kept');
+	pg_assert_same('my logo.png', pg_design_file_form_name('my logo.png', 'my logo.png'), 'a space kept');
+	pg_assert_same('my_logo.png', pg_design_file_form_name('my logo.png', 'old.png'), 'a new name is cleaned');
+	pg_assert_same('new.css', pg_design_file_form_name('new.css', 'site.css'), 'a clean new name as typed');
+
+	$free = function ($name, $id) {
+		return $name !== 'theme_dark.css';
+	};
+
+	pg_assert_same('', pg_design_file_form_refusal('theme__dark.css', 'theme__dark.css', 21, $free), 'the unchanged name is not checked against the cleaned one');
+	pg_assert_contains('already exists', pg_design_file_form_refusal('theme dark.css', 'theme__dark.css', 21, $free), 'a new name is checked as it is stored');
+
+	$list = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/design_file_list_edit.php');
+	pg_assert_contains("pg_design_file_form_name(\$post['name'], \$stored_name)", $list, 'the quick edit saves under the kept name');
+
+	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_design_file.php');
+	pg_assert_contains('$name = pg_design_file_form_name($name_posted, $stored_name);', $screen, 'the screen saves under the kept name');
+}

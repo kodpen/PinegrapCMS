@@ -58,7 +58,7 @@ function test_edit_design_file_refuses_a_blank_name_in_the_save_branch()
 	// the availability check.
 	$form = file_rename_blank_source('includes/forms/design_file_form.php');
 	$blank = strpos($form, "if (\$name_posted === '') {\n        return lang('Please enter a name.');\n    }");
-	$prepare = strpos($form, '$name = prepare_file_name($name_posted);');
+	$prepare = strpos($form, '$name = pg_design_file_form_name($name_posted, $stored_name);');
 	$available = strpos($form, 'check_name_availability(array(');
 
 	pg_assert_true($blank !== false, 'a blank name is refused');

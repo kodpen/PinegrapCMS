@@ -183,6 +183,25 @@ function pg_design_file_form_summary_card($top, $rows)
 }
 
 /**
+ * The name a design file is saved under: the stored name when the posted
+ * one is that name unchanged, else the posted name cleaned by
+ * prepare_file_name(). A name stored before the current file name rules
+ * ("theme__dark.css", "_base.css") would otherwise be renamed on the disk
+ * by a save that changed only the folder or the description, breaking every
+ * link to it. Pure.
+ *
+ * @param string $name_posted The trimmed name as typed
+ * @param string $stored_name The file's stored name
+ * @return string
+ */
+function pg_design_file_form_name($name_posted, $stored_name)
+{
+    $name_posted = (string) $name_posted;
+
+    return ($name_posted === (string) $stored_name) ? $name_posted : prepare_file_name($name_posted);
+}
+
+/**
  * Why a design file cannot take this name, '' when it can: a name is
  * required (prepare_file_name() would turn a blank one into 'file' and
  * break every link to the stored file); a new name the server would run
@@ -216,7 +235,7 @@ function pg_design_file_form_refusal($name_posted, $stored_name, $id, $available
         return lang('Access denied');
     }
 
-    $name = prepare_file_name($name_posted);
+    $name = pg_design_file_form_name($name_posted, $stored_name);
 
     if ($name == '.htaccess') {
         return lang('File name is invalid') . '.';
@@ -247,7 +266,7 @@ function pg_design_file_form_refusal($name_posted, $stored_name, $id, $available
  *
  * @param int    $id
  * @param string $stored_name The file's stored name
- * @param string $name        prepare_file_name() of the trimmed name
+ * @param string $name        pg_design_file_form_name() of the trimmed name
  * @param array  $post        'folder', 'description', 'design', 'theme' as the screen posts them
  * @param int    $user_id
  * @return string '' when saved, else why not (plain text)
