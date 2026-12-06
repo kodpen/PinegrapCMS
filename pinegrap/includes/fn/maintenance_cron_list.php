@@ -151,6 +151,42 @@ function pg_maintenance_cron_schedule($job)
 }
 
 /**
+ * How often a task of a job's own should run it. The search index is the one
+ * job whose own task differs from the general job: run by the general job
+ * between full passes it only adds what changed, every hour, while a
+ * command-line run always reads the whole site, which once a day is enough.
+ *
+ * @param string $name a key of pg_cron_jobs()
+ * @param array  $job  its pg_cron_jobs() entry
+ * @return int seconds
+ */
+function pg_maintenance_cron_task_interval($name, $job)
+{
+    $interval = (int) ($job['interval'] ?? 0);
+
+    if ($name === 'update_search_index') {
+        return max(86400, $interval);
+    }
+
+    return $interval;
+}
+
+/**
+ * A job's schedule as its steps drawer says it: the schedule of a task of its
+ * own.
+ *
+ * @param string $name a key of pg_cron_jobs()
+ * @param array  $job  its pg_cron_jobs() entry
+ * @return string
+ */
+function pg_maintenance_cron_task_schedule($name, $job)
+{
+    $job['interval'] = pg_maintenance_cron_task_interval($name, $job);
+
+    return pg_maintenance_cron_schedule($job);
+}
+
+/**
  * The rows of the list: every job that can run with the general job, in the
  * catalogue's order.
  *
@@ -196,8 +232,8 @@ function pg_maintenance_cron_notes($name)
             ));
         case 'update_search_index':
             return array(array(
-                'title' => lang('Not more than once an hour'),
-                'text'  => lang('It reads the whole site and can slow it down while it runs; once a day is better.'),
+                'title' => lang('Not more than once a day'),
+                'text'  => lang('A task of its own reads the whole site and can slow it down; the general job runs it every hour and adds only what changed.'),
             ));
         case 'seo_analyze_job':
             return array(array(
@@ -269,7 +305,7 @@ function pg_maintenance_cron_steps($name, $job, $family, $command)
 
     $steps[] = array(
         'title' => lang('Set its schedule'),
-        'text'  => lang(array('string' => 'Run it {var:1}.', 'vars' => pg_cron_interval_label((int) $job['interval']))),
+        'text'  => lang(array('string' => 'Run it {var:1}.', 'vars' => pg_cron_interval_label(pg_maintenance_cron_task_interval($name, $job)))),
     );
 
     foreach (pg_maintenance_cron_notes($name) as $note) {
@@ -380,5 +416,5 @@ function pg_maintenance_cron_guide_drawer($name, $job, $family, $command, $in_di
     $top = ($warning !== '') ? '<div class="alert theme-warning py-3 small">' . h($warning) . '</div>' : '';
     $close = '<button type="button" class="pg-button pg-button-quiet pg-button-sm ms-auto" ' . ($in_dialog ? 'data-pgdrawer-close' : 'data-bs-dismiss="drawer"') . '>' . h(lang('Close')) . '</button>';
 
-    return pg_settings_drawer($id, h($job['label']), $top . '<ol class="stepper pg-stepper-cards mb-0">' . $items . '</ol>', $in_dialog, $close, h(pg_maintenance_cron_schedule($job)));
+    return pg_settings_drawer($id, h($job['label']), $top . '<ol class="stepper pg-stepper-cards mb-0">' . $items . '</ol>', $in_dialog, $close, h(pg_maintenance_cron_task_schedule($name, $job)));
 }

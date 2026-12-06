@@ -3868,6 +3868,7 @@
     "A task is completed": "Görev tamamlandı",
     "A task keeps this file.": "Bir görev bu dosyayı korur.",
     "A task needs a title.": "Görevin bir başlığı olmalı.",
+    "A task of its own reads the whole site and can slow it down; the general job runs it every hour and adds only what changed.": "Kendi görevi her çalışmada tüm siteyi okur ve onu yavaşlatabilir; genel iş onu saatte bir çalıştırır ve yalnızca değişenleri ekler.",
     "A task repeats every 1 to 99 days, weeks, months or years.": "Bir görev 1 ile 99 arasında gün, hafta, ay ya da yılda bir tekrarlanır.",
     "A task that comes here: it is written in the channel": "Buraya gelen görev: kanala yazılır",
     "A task that comes here: its approval is asked": "Buraya gelen görev: onayı istenir",

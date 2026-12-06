@@ -3291,6 +3291,7 @@
     "Not matched to a QuickBooks tax code on the Connections page: {var:1}": "Bağlantılar sayfasında bir QuickBooks vergi koduyla eşleştirilmedi: {var:1}",
     "Not matched to a Xero tax rate on the Connections page: {var:1}": "Bağlantılar sayfasında bir Xero vergi oranıyla eşleştirilmedi: {var:1}",
     "Not measured": "Ölçülmedi",
+    "Not more than once a day": "Günde birden fazla değil",
     "Not more than once an hour": "Saatte birden sık değil",
     "Not named": "Belirtilmedi",
     "Not now": "Şimdi değil",

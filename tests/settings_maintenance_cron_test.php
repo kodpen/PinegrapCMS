@@ -101,6 +101,29 @@ function test_settings_maintenance_cron_steps()
 	pg_assert_same('Usually not needed', $inline[0]['title'], 'an inline job first says it rarely needs a task');
 }
 
+function test_settings_maintenance_cron_search_index_task_once_a_day()
+{
+	// The general job runs the search index every hour, and between full
+	// passes such a run only adds what changed. A task of its own always does
+	// the full pass, so its drawer said "Run it every 1 hour" above a note
+	// that a full read of the site is better once a day.
+	$job = array('label' => 'Search index', 'interval' => 3600, 'dispatch' => true);
+	$steps = pg_maintenance_cron_steps('update_search_index', $job, 'Linux', 'x');
+	$schedule = '';
+
+	foreach ($steps as $step) {
+		if ($step['title'] === 'Set its schedule') {
+			$schedule = $step['text'];
+		}
+	}
+
+	pg_assert_same('Run it once a day.', $schedule, 'a task of its own runs the full pass once a day');
+	pg_assert_same(false, strpos(implode(' ', array_column($steps, 'title')), 'once an hour'), 'no note that allows an hourly full pass');
+	pg_assert_same('Recommended: once a day', pg_maintenance_cron_task_schedule('update_search_index', $job), 'the drawer\'s line says the same');
+	pg_assert_same('Recommended: once a week', pg_maintenance_cron_task_schedule('auto_backup', array('interval' => 604800)), 'another job keeps its interval');
+	pg_assert_same('With every run of the general job', pg_maintenance_cron_task_schedule('push_job', array('interval' => 60, 'inline' => true)), 'an inline job');
+}
+
 function test_settings_maintenance_cron_list_markup()
 {
 	$rows = array(
@@ -149,6 +172,9 @@ function test_settings_maintenance_cron_drawer()
 {
 	$job = array('label' => 'Auto backup', 'interval' => 604800, 'dispatch' => true);
 	$html = pg_maintenance_cron_guide_drawer('auto_backup', $job, 'Linux', '/usr/local/bin/php -q /x/auto_backup.php', true, 'Enable it.');
+	$search = pg_maintenance_cron_guide_drawer('update_search_index', array('label' => 'Search index', 'interval' => 3600, 'dispatch' => true), 'Linux', 'x', true);
+
+	pg_assert_contains('Recommended: once a day', $search, 'the search index drawer\'s line names the task\'s schedule');
 
 	pg_assert_contains('id="pgset-cron-auto-backup-guide"', $html, 'its id');
 	pg_assert_contains('stepper pg-stepper-cards', $html, 'the numbered steps');
