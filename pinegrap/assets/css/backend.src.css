@@ -21972,6 +21972,22 @@ button.ws-mt-done:focus-visible,
     display: none;
   }
 }
+/* My Tasks in the rounder look (board T4): the add line is a pill; under
+   576 px the bar is the list bar's one row (.ws-bar-list): the round New
+   task, the search, List or Board, "⋯" holding "Filter" and the views. */
+.pg-round .ws-mt-add-field {
+  border-radius: var(--pg-radius-round);
+}
+@media (max-width: 575.98px) {
+  .ws-bar-tasks > .ws-bar-views,
+  .ws-bar-tasks > .ws-bar-filter {
+    display: none;
+  }
+  .ws-bar-tasks > .ws-mt-layout {
+    order: 2;
+    flex: none;
+  }
+}
 /* A task opened to read in the task drawer (workspace_task_read.js): the
    number and the status control in the head, the title changed in place,
    value rows with a 132 px label column, each opening its picker under its
@@ -27969,6 +27985,7 @@ html[data-bs-theme="dark"] .ws-fd-tone-text-2 { --ws-fd-tone: #f0c060; }
   color: var(--ws-accent);
 }
 .ws-tl-card {
+  --bs-card-border-radius: var(--pg-radius-card);
   padding: .65rem .85rem;
   margin-bottom: .75rem;
 }
@@ -28057,6 +28074,26 @@ html[data-bs-theme="dark"] .ws-fd-tone-text-2 { --ws-fd-tone: #f0c060; }
   }
   .ws-tl-card {
     padding: .55rem .65rem;
+  }
+}
+/* The Decision Timeline in the rounder look (board T5): under 576 px the
+   search takes the free width (.ws-bar-list) and "Filter" follows it as a
+   round icon button of the touch size, a pill while it carries a count. */
+@media (max-width: 575.98px) {
+  .ws-bar-tl > .ws-bar-filter {
+    order: 2;
+    flex: none;
+  }
+  .pg-round .ws-bar-tl .ws-bar-filter-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: .3rem;
+    min-width: var(--pg-icon-button-touch);
+    height: var(--pg-icon-button-touch);
+    padding-block: 0;
+    padding-inline: .7rem;
+    border-radius: var(--pg-radius-round);
   }
 }
 /* The Workspace list in the main menu's Workspace panel (workspace_side.js,
@@ -31869,6 +31906,18 @@ button.ws-ack-count:hover {
 }
 .wsf-bar-break {
   display: none;
+}
+/* The flow list's bar under 576 px (board T5 of the rounder look): the
+   round filled New flow at its start, "⋯" with Quick setup at its end. */
+@media (max-width: 575.98px) {
+  .wsf-bar > .ws-more {
+    margin-inline-start: auto;
+  }
+}
+/* The list's chips wrap on a narrow screen: a track of two lines keeps a
+   card's corner round its pill segments, not a pill's. */
+.pg-round .wsf-flows-tools > .pg-seg-wrap {
+  border-radius: var(--pg-radius-card);
 }
 /* The view switch and the tools after it (barRows() in workspace_flow.js):
    from 768 px no box of its own, its children laid out by the bar. */
