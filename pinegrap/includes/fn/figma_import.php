@@ -383,8 +383,17 @@ function pg_figma_place_style($n, $parent)
     $h = isset($n['layoutSizingHorizontal']) ? $n['layoutSizingHorizontal'] : '';
     $v = isset($n['layoutSizingVertical']) ? $n['layoutSizingVertical'] : '';
     if ($pmode === 'GRID') {
-        if (!empty($n['gridColumnSpan']) && (int)$n['gridColumnSpan'] > 1) $style[] = 'grid-column:span ' . (int)$n['gridColumnSpan'];
-        if (!empty($n['gridRowSpan']) && (int)$n['gridRowSpan'] > 1) $style[] = 'grid-row:span ' . (int)$n['gridRowSpan'];
+        // Figma keeps each child at the cell it was put in, whatever the
+        // layer order; without the anchor CSS fills the cells in order.
+        foreach (array('grid-column' => 'Column', 'grid-row' => 'Row') as $prop => $axis) {
+            $span = isset($n['grid' . $axis . 'Span']) ? (int)$n['grid' . $axis . 'Span'] : 1;
+            $anchor = isset($n['grid' . $axis . 'AnchorIndex']) && is_numeric($n['grid' . $axis . 'AnchorIndex']) ? (int)$n['grid' . $axis . 'AnchorIndex'] : -1;
+            if ($anchor >= 0) {
+                $style[] = $prop . ':' . ($anchor + 1) . ($span > 1 ? ' / span ' . $span : '');
+            } elseif ($span > 1) {
+                $style[] = $prop . ':span ' . $span;
+            }
+        }
         $self = array('MIN' => 'start', 'CENTER' => 'center', 'MAX' => 'end');
         if (isset($n['gridChildHorizontalAlign'], $self[$n['gridChildHorizontalAlign']])) $style[] = 'justify-self:' . $self[$n['gridChildHorizontalAlign']];
         if (isset($n['gridChildVerticalAlign'], $self[$n['gridChildVerticalAlign']])) $style[] = 'align-self:' . $self[$n['gridChildVerticalAlign']];

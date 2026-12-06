@@ -410,3 +410,15 @@ function test_figma_one_sided_stroke_is_one_border()
 	pg_assert_contains('border-style:solid;border-color:#ff0000;border-width:0 0 1px 0', $style);
 	pg_assert_false(strpos($style, 'border:1px') !== false, 'no border on every side');
 }
+
+function test_figma_grid_child_keeps_its_cell()
+{
+	$r = figma_test_free_frame(array(
+		array('id' => '9:2', 'name' => 'Late', 'type' => 'RECTANGLE', 'gridRowAnchorIndex' => 1, 'gridColumnAnchorIndex' => 2,
+			'absoluteBoundingBox' => array('x' => 0, 'y' => 0, 'width' => 10, 'height' => 10)),
+		array('id' => '9:3', 'name' => 'First', 'type' => 'RECTANGLE', 'gridRowAnchorIndex' => 0, 'gridColumnAnchorIndex' => 0,
+			'gridColumnSpan' => 2, 'absoluteBoundingBox' => array('x' => 0, 'y' => 0, 'width' => 10, 'height' => 10)),
+	), 'GRID');
+	pg_assert_contains('grid-column:3;grid-row:2', figma_test_style(figma_test_find($r['tree'], 'Late')));
+	pg_assert_contains('grid-column:1 / span 2;grid-row:1', figma_test_style(figma_test_find($r['tree'], 'First')));
+}
