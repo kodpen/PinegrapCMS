@@ -1,0 +1,60 @@
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * The Page Design Studio's theme drawer (#sd-theme-drawer,
+ * pg_designer_theme_drawer() in includes/designer_screen.php): the top
+ * bar's "Theme" button, the drawer at the right over the right column with
+ * the theme picker (pg_theme_picker.src.css) on the chrome's dark tokens.
+ * The canvas beside it stays live: no backdrop.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2026 Erdal Güral. All rights reserved.
+ * @license     Proprietary, see license-editors.txt
+ */
+
+@layer custom {
+    /* The top bar's button: the Preview button's shape, a word beside the icon. */
+    #sd-theme-btn.sd-theme-btn {
+        width: auto;
+        padding: 0 .55rem;
+        gap: .35rem;
+        font-size: .78rem;
+        font-weight: 600;
+        white-space: nowrap;
+    }
+    #sd-theme-btn[aria-expanded="true"] { background: var(--sd-raised-bg); }
+    @media (max-width: 1024px) {
+        #sd-theme-btn.sd-theme-btn { padding: 0 .4rem; }
+        #sd-theme-btn .sd-theme-txt { display: none; }
+    }
+    @media (max-width: 767.98px) {
+        #sd-theme-btn.sd-theme-btn { width: 32px; padding: 0; }
+    }
+
+    /* The drawer: 380 px at the right of the studio's body, over the right
+       column: above its resize handle (20), the canvas's floating layers
+       and the bottom panel docked on a phone (51), under the docked sheet's
+       backdrop (55). */
+    .sd-theme-drawer {
+        position: absolute;
+        inset: 0 0 0 auto;
+        display: flex;
+        flex-direction: column;
+        z-index: 52;
+        width: 380px;
+        max-width: 100%;
+        background: var(--sd-panel-bg);
+        color: var(--sd-text);
+        border-left: 1px solid var(--sd-border-strong);
+        box-shadow: -6px 0 18px color-mix(in srgb, var(--sd-shadow) 35%, transparent);
+        /* The picker's frame colours (pg_theme_picker.src.css). */
+        --pgtp-surface: var(--sd-raised-bg);
+        --pgtp-line: var(--sd-panel-border);
+        --pgtp-text: var(--sd-text);
+        --pgtp-accent: var(--sd-accent);
+    }
+    .sd-theme-drawer[hidden] { display: none; }
+    .sd-theme-drawer .drawer-header { display: flex; align-items: center; }
+    .sd-theme-drawer .drawer-body { min-height: 0; }
+}
