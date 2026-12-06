@@ -1,17 +1,16 @@
 ---
 name: flows-assist-box-steps-11
-description: Plan flows-assist-box, the job tab arm: AB17, AB18, AB25, AB27, AB19 in their order beside the areas arm, the five terms it keeps in the shared files, and which lines wait for the architect
+description: Plan flows-assist-box, the job tab arm: AB17, AB18, AB25, AB27, AB19 in their order beside the areas arm, the five terms it keeps in the shared files, and when AB19 starts
 ---
 
 ## Which steps?
-- Done: AB17 #13812, AB18 #13850
-- AB25 (M) `free` once AB15 of the areas arm has landed: creating a form and its fields.
-- AB27 (M) `free` New records and products; a checklist in the instruction.
-- AB19 (M) "Try" for the box.
+- Done: AB17 #13812, AB18 #13850, AB25 #13903, AB27 #13954
+- AB19 (M) `free` once AB26 of the areas arm has landed: "Try" for the box.
 
 ## Who builds it, in which order?
 - One after the other, each waits for the one before it. This plan's holder marks lines `free`.
-- AB19 carries no mark: before it is given out the coordinator names the architect in the agent channel, who reads the hunks of the areas arm's open PR and says where the step goes; it changes the write path.
+- AB19 starts after AB26 has landed, never beside it (architect, 2026-12-06, agent channel message 851). It changes the write path where AB26 adds its own change kind: `case 'propose_change'` of `ws_assist_tool_run()`, `ws_change_apply_check()` in `changes.php`, the rows of `assist_diff.php`; and a trial has to hold AB26's `propose_page` and its publishing change too.
+- AB19 adds no schema step: `ws_assist_jobs.trial` is in the 2026.11.0 step. The trial mark is set in one place, `propose_change` of `ws_assist_tool_run()`, where every writing tool ends; a tool that sends counts and returns at its own `case`. Its test walks `ws_assist_tools()` and fails for a writing tool the trial does not hold. `ws_change_apply_check()` refuses a trial proposal on every path.
 - What each builds: `flows-assist-box-steps-7.md` (AB17 to AB19), `-steps-9.md` (AB25, AB27).
 
 ## What does the arm keep beside the areas arm?
