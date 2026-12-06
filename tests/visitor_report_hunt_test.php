@@ -49,3 +49,20 @@ function test_visitor_report_detail_page_read_after_count()
 	pg_assert_true($count !== false && $clamp !== false && $limit !== false, 'count, clamp and page read are there');
 	pg_assert_true($count < $clamp && $clamp < $limit, 'the page is clamped between the count and the read');
 }
+
+// A share is 0 over nothing: an empty report's Grand Total row read 100.00%
+// beside 0 visitors, 0 page views and a 0 order total.
+function test_visitor_report_share_over_nothing()
+{
+	pg_assert_same(0.0, pg_visitor_report_share(0, 0), 'nothing over nothing');
+	pg_assert_same(100.0, pg_visitor_report_share(40, 40), 'the whole');
+	pg_assert_same(25.0, pg_visitor_report_share(10, 40), 'a quarter');
+	pg_assert_same(0.0, pg_visitor_report_share(5, -1), 'a negative whole');
+
+	$source = visitor_report_hunt_source();
+	pg_assert_false(strpos($source, "pg_format_number(100, 2)") !== false, 'no fixed 100% in the Grand Total row');
+
+	foreach (array('$grand_count, $grand_count', '$grand_page_views, $grand_page_views', '$grand_order_total, $grand_order_total') as $pair) {
+		pg_assert_contains('pg_visitor_report_share(' . $pair . ')', $source, 'Grand Total share ' . $pair);
+	}
+}

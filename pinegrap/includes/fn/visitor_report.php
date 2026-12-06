@@ -318,3 +318,16 @@ function pg_visitor_report_detail_page($requested, $total, $size)
 
     return min(max(1, $page), $last);
 }
+
+/**
+ * A part's share of a whole in percent, 0 when the whole is not above 0, so
+ * an empty report's Grand Total row reads 0% rather than 100%. Pure.
+ *
+ * @param int|float $part
+ * @param int|float $whole
+ * @return float
+ */
+function pg_visitor_report_share($part, $whole)
+{
+    return ($whole > 0) ? (float) ($part / $whole * 100) : 0.0;
+}
