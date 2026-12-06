@@ -141,7 +141,7 @@ function db_q_contacts_forms_test_files()
 		'includes/forms/field_form.php' => 10,
 		'delete_fields.php' => 8,
 		'includes/fn/submitted_form_writes.php' => 7,
-		'import_submitted_forms.php' => 7,
+		'import_submitted_forms.php' => 6,
 		'edit_theme_file.php' => 4,
 		'includes/forms/theme_file_form.php' => 4,
 		'add_theme_file.php' => 5,
