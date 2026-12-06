@@ -158,6 +158,7 @@
 - bug-hunt-areas-course-certificate.md: Bug hunt of the course gate and certificate (2026-12-06, #13870): the completion owed after the last lesson left is removed; what read clean
 - bug-hunt-areas-courses-admin.md: Bug hunt of the Courses screen admin side (2026-12-05): a lesson's stored quiz kept on offer, a quiz no longer one named; what read clean, what is left
 - bug-hunt-areas-create-screens.md: Bug hunt of the create screens after plans create-screens-first-use and contact-opt-in-default (2026-12-02): three faults fixed, what was opened on a sandbox and read clean, what was left
+- bug-hunt-areas-cross-sell.md: The cross-sell items bug hunt (2026-12-06, PR #13980): six faults fixed in the cards of products bought together and the public action, what read clean
 - bug-hunt-areas-csv-import-export.md: The bug hunt of the panel's CSV imports and exports (area 27, 2026-11-24): the four faults fixed, what was read clean, what was not run
 - bug-hunt-areas-custom-form-rules.md: Bug hunt of custom form rules and field kinds (2026-12-05): rule shape, condition rows, kind key, Star rating, form name, awaits_reply; what was fixed, read clean, left
 - bug-hunt-areas-customer-accounts-addresses.md: Bug hunt area 37, the shop customer's account (2026-11-24): address book, order history ownership, guest orders, erasure; what was fixed, the issue opened, what read clean [decision: decisions-made-product-109.md]
@@ -225,6 +226,7 @@
 - bug-hunt-areas-file-manager-permissions.md: Bug hunt 53, File Manager permissions (2026-11-24, PR #11492): who sees, moves, renames and deletes a file or folder, the Recycle Bin, design files, path checks; three faults fixed
 - bug-hunt-areas-file-manager.md: Bug hunt of the File Manager screen (2026-12-01): toolbar and New menu, right-click menu and its New submenu, list and grid, selection, search, preview; three faults fixed, what read clean
 - bug-hunt-areas-file-object-storage.md: Bug hunt of file and object storage (file_storage.php, object_storage.php, the Storage card): what it read, fixed and left
+- bug-hunt-areas-find-and-replace.md: Bug hunt of the panel's Find & Replace screen (find_and_replace.php, 2026-12-06, PR #13975): five faults fixed, what was read clean, what was left
 - bug-hunt-areas-first-sign-in.md: Code hunt of a new site's first day (2026-11-29): the "Set up your site" sign-in request and the first-day module read clean; the one fault was #12421's
 - bug-hunt-areas-first-use-dead-ends.md: Bug hunt of first-use-dead-ends FU2, FU3 (2026-12-03, #13119): New menu, close question, single Delete in the panel dialog; two faults fixed, issue #13121
 - bug-hunt-areas-flow-loops-templates.md: Bug hunt of the flow loops, templates, saved templates and anchors (bug-hunt-areas-13.md, 2026-11-29): what was read, the two faults fixed, what was found clean
@@ -232,6 +234,7 @@
 - bug-hunt-areas-flows-assist-box.md: Bug hunt of the flow box "Complete with an assistant" (AB1-AB6), 2026-12-04: four faults fixed in its jobs and card; what read clean and what was left
 - bug-hunt-areas-flows-outside-doors.md: The bug hunt in Workspace flows reached from outside and by another hand (web address start, shares, a role-3 member's flows; architect 2026-11-26, request 3045): fixed, read clean, left [decision: here]
 - bug-hunt-areas-form-field-form.md: The bug hunt of the form field form shared by Create Field and Edit Field (2026-12-05): three faults fixed, what was read clean, what was left
+- bug-hunt-areas-form-item-view.md: Bug hunt of the classic form item view, its Edit Form Item View screen and the form view directory (2026-12-06): what was fixed, read clean and left
 - bug-hunt-areas-form-payment-step.md: The bug hunt in a designed form's payment step (area 2 of bug-hunt-areas-15, 2026-11-29): the gateway's cross-site return, a form sent twice, what was read clean, what is left
 - bug-hunt-areas-form-payments.md: Bug hunt of a designed form's fee (includes/fn/form_payments.php, 2026-12-06): the over-large typed amount fixed, what was read clean, what was left
 - bug-hunt-areas-form-record-view.md: Bug hunt of GET /forms/{id}/record-view (2026-12-05): the frame's page, design, parts, live_when and lists; what was fixed and what read clean
