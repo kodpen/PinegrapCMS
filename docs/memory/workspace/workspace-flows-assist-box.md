@@ -8,7 +8,7 @@ description: Flow box "Complete with an assistant" (kind assist): settings, chec
 - Its jobs: `workspace-flows-assist-jobs.md`; its work card: `workspace-flows-assist-card.md`; its record in the run view: `workspace-flows-assist-record.md`. Claude: `workspace-flows-assist-claude.md`.
 
 ## Is it offered?
-- Yes: in the palette and Pinegrap AI's catalogue while `ws_assist_ready()` (the tables exist); not in Quick setup's groups (`ws_flow_quick_kinds_left_out()`: its Job tab is set on the canvas). No flow template uses it.
+- Yes: in the palette and Pinegrap AI's catalogue while `ws_assist_ready()`; not in Quick setup's groups (`ws_flow_quick_kinds_left_out()`: its Job tab is set on the canvas). Templates: `workspace-flows-assist-ready.md`.
 
 ## Which settings? (`ws_step_assist_normalize()` reads them)
 - `assistant` `ai`, `claude` or `model:<id>` ('' none), `mode` single|list, `instruction` (4,000, values), `memory` {kind none|general|selected|one|tag, ids (20 at most, one for one), tag}, `channel_id` (report), `source` (a source key), `filters` ({kind, days}), `resume` true, `per_run` 20 (1-50), `skip_same` true, `closes_in` 24 (1-720), `notes` true. The list: `workspace-flows-assist-list.md`.

@@ -824,6 +824,7 @@
     "New on Date of {var:1}": "{var:1} için Yeni Tarihi",
     "New on our shelves": "Raflarımızdaki yenilikler",
     "New on our site this week": "Bu hafta sitemizde yeni",
+    "New on the blog: {{node.job.titles}}": "Blogda yeni: {{node.job.titles}}",
     "New on the map this month: {var:1}.": "Haritada bu ay yeni bir yer var: {var:1}.",
     "New opening hours": "Yeni çalışma saatleri",
     "New option for {var:1}": "{var:1} için yeni seçenek",
