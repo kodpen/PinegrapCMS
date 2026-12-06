@@ -44,7 +44,7 @@ function test_courses_template_offered()
 	pg_assert_true(isset($all['pinegrap-courses']), 'the template is offered');
 	pg_assert_true(!isset($all['parts']) && !isset($all['learn']), 'the parts folder is not read as a template');
 	$tpl = _test_courses_tpl();
-	pg_assert_true(version_compare($tpl['version'], '1.0.0', '>='), 'the version moved');
+	pg_assert_true(version_compare($tpl['version'], '1.2.1', '>='), 'the version moved');
 	pg_assert_same('bootstrap5', $tpl['framework']);
 	pg_assert_same('bi-mortarboard', $tpl['icon']);
 	pg_assert_true(!isset($tpl['requires']), 'the template opens without the shop');
