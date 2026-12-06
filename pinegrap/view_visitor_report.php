@@ -187,8 +187,9 @@ if (!$_POST) {
     $summarize_by_options[lang('Day')] = 'day';
     $summarize_by_options[lang('Site Search Terms')] = 'site_search_terms';
     
-    // if multi currency is enabled, prepare currency option
-    if (ECOMMERCE_MULTICURRENCY == true) {
+    // A currency option only with commerce on: the multi-currency setting
+    // stays stored when commerce is switched off.
+    if ((ECOMMERCE == true) && (ECOMMERCE_MULTICURRENCY == true)) {
         $summarize_by_options[lang('Currency')] = 'currency_code';
     }
 
@@ -348,8 +349,9 @@ if (!$_POST) {
     $field_options[] = array('name' => lang('Date'), 'value' => 'date', 'type' => 'date');
     $field_options[] = array('name' => lang('Site Search Terms'), 'value' => 'site_search_terms');
     
-    // if multi currency is enabled, prepare currency option
-    if (ECOMMERCE_MULTICURRENCY == true) {
+    // A currency option only with commerce on: the multi-currency setting
+    // stays stored when commerce is switched off.
+    if ((ECOMMERCE == true) && (ECOMMERCE_MULTICURRENCY == true)) {
         $currency_options = array();
         
         // get currencies in order to build currency options

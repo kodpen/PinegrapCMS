@@ -66,3 +66,14 @@ function test_visitor_report_share_over_nothing()
 		pg_assert_contains('pg_visitor_report_share(' . $pair . ')', $source, 'Grand Total share ' . $pair);
 	}
 }
+
+// With commerce off a kept multi-currency setting offered a Currency level
+// and a Currency filter on a site that sells nothing; Visit Details already
+// asks for both settings.
+function test_visitor_report_currency_needs_commerce()
+{
+	$source = visitor_report_hunt_source();
+
+	pg_assert_same(2, substr_count($source, 'if ((ECOMMERCE == true) && (ECOMMERCE_MULTICURRENCY == true)) {'), 'the level and the filter ask for commerce too');
+	pg_assert_false(strpos($source, 'if (ECOMMERCE_MULTICURRENCY == true) {') !== false, 'no currency option on the multi-currency setting alone');
+}
