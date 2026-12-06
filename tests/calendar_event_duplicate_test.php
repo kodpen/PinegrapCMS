@@ -42,3 +42,15 @@ function test_calendar_event_duplicate_starts_unpublished_with_its_locations()
 	pg_assert_true(strpos($source, "(\$user['role'] == 3) && (\$user['publish_calendar_events'] == FALSE)") === false, 'for every user, not only one without publish rights');
 	pg_assert_contains('INSERT INTO calendar_events_calendar_event_locations_xref', $source, 'its locations are copied');
 }
+
+function test_calendar_event_duplicate_reads_the_checked_id_only()
+{
+	$source = calendar_event_duplicate_test_source();
+	$line = strpos($source, '$id = is_scalar(');
+	$after = substr($source, strpos($source, "\n", $line));
+
+	// Every later read uses the integer that passed the "not found" check: the
+	// raw ?id=5.9 passed it as 5, then matched no row for an administrator
+	// and the copy was made from an empty row.
+	pg_assert_true(strpos($after, "\$_GET['id']") === false, 'the raw id is not read again after the check');
+}
