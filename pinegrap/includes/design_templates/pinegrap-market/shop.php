@@ -123,12 +123,12 @@ $shop_group_url = function ($key) {
 // search, the sorting and the price filter.
 $shop_chips = array();
 foreach ($categories as $key => $c) {
-    $shop_chips[] = $el('a', 'btn btn-sm btn-outline-secondary rounded-pill px-3 d-inline-flex align-items-center gap-2', $c['title'], array(
+    $shop_chips[] = $el('a', 'btn btn-sm btn-outline-secondary px-3 d-inline-flex align-items-center gap-2', $c['title'], array(
         $icon($c['icon']),
         $span($c['title'], '', lang('Link Text')),
     ), array('href' => $shop_group_url($key)));
 }
-$shop_chips[] = $el('a', 'btn btn-sm btn-outline-primary rounded-pill px-3 d-inline-flex align-items-center gap-2', lang('Shops'), array(
+$shop_chips[] = $el('a', 'btn btn-sm btn-outline-primary px-3 d-inline-flex align-items-center gap-2', lang('Shops'), array(
     $icon('bi-shop-window'),
     $span(lang('Shop by maker'), '', lang('Link Text')),
 ), array('href' => $shop_group_url('shops')));
@@ -194,8 +194,8 @@ $shop_pages[] = array_merge($shop_page('product', lang('product-detail'), lang('
         $container(array(
             $promise_row(),
             $el('div', 'd-flex flex-wrap gap-2 mt-4', lang('Buttons'), array(
-                $link(lang('Meet the makers'), '{{page:sellers}}', 'btn btn-outline-primary rounded-pill px-4'),
-                $link(lang('Help with an Order'), '{{page:help}}', 'btn btn-outline-secondary rounded-pill px-4'),
+                $link(lang('Meet the makers'), '{{page:sellers}}', 'btn btn-outline-primary px-4'),
+                $link(lang('Help with an Order'), '{{page:help}}', 'btn btn-outline-secondary px-4'),
             )),
         )),
     )),

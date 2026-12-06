@@ -106,9 +106,9 @@ $seller_grid = function () use ($widget_root, $row, $loop, $seller_list_card) {
 $seller_filter_bar = function () use ($el, $link, $span, $attr, $seller_category_titles, $seller_city_names) {
     $chips = function ($label, $param, $values) use ($el, $link, $span) {
         $children = array($span($label, 'small fw-semibold text-body-secondary me-1', lang('Label')));
-        $children[] = $link(lang('All'), '{{page:sellers}}', 'btn btn-sm btn-outline-secondary rounded-pill');
+        $children[] = $link(lang('All'), '{{page:sellers}}', 'btn btn-sm btn-outline-secondary');
         foreach ($values as $v) {
-            $children[] = $link($v, '{{page:sellers}}?' . $param . '=' . rawurlencode($v), 'btn btn-sm btn-outline-secondary rounded-pill');
+            $children[] = $link($v, '{{page:sellers}}?' . $param . '=' . rawurlencode($v), 'btn btn-sm btn-outline-secondary');
         }
         return $el('div', 'd-flex flex-wrap align-items-center gap-2 mb-2', $label, $children);
     };
@@ -214,7 +214,7 @@ $seller_pages[] = array(
 $seller_shop_button = function () use ($el, $span, $icon, $bind) {
     return $el('div', 'pg-hide-if-empty', lang('Shop Button'), array(
         $span(lang('Shop Address'), 'pg-field-value d-none', lang('Value'), $bind('shop_url')),
-        $el('a', 'btn btn-primary btn-lg rounded-pill d-inline-flex align-items-center gap-2 px-4', lang('Link'), array(
+        $el('a', 'btn btn-primary btn-lg d-inline-flex align-items-center gap-2 px-4', lang('Link'), array(
             $icon('bi-bag'),
             $span(lang('Shop the collection'), '', lang('Link Text')),
         ), array('href' => '#', '_bindings' => array('href' => 'shop_url'))),
@@ -302,7 +302,7 @@ $seller_widgets = array(
                     $icon('bi-shop', 'display-5 text-body-tertiary'),
                     $heading('h2', lang('Maker not found'), 'h3 fw-semibold mt-3'),
                     $para(lang('This maker could not be found. The shop may have closed.'), 'text-body-secondary mb-4', $bind('not_found')),
-                    $link(lang('See the makers'), '{{page:sellers}}', 'btn btn-primary rounded-pill px-4'),
+                    $link(lang('See the makers'), '{{page:sellers}}', 'btn btn-primary px-4'),
                 ), $show_when('record_not_found')),
                 $el('article', '', lang('Maker'), array(
                     $el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-2 mb-3', lang('Toolbar'), array(
