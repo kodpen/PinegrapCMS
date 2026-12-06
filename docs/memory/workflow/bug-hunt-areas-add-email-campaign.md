@@ -11,7 +11,7 @@ description: Bug hunt of New campaign › E-mail (add_email_campaign.php, 2026-1
 - A Plain text body left blank was stored and, once ready, mailed an empty message to every recipient; it is refused with "Type the e-mail body.", as an empty paste already was.
 
 ## What was left?
-- Edit Campaign writes the send time with no check, the same fault: issue #14108 (outside this hunt's file).
+- Edit Campaign wrote the send time with no check, the same fault: issue #14108, fixed there with the same helper (`ui/email-campaign-shared-form.md`).
 - "Also send message to the following e-mail address" is not trimmed on the screen (the API trims it), but the field's e-mail input mask keeps spaces out, so nobody meets it.
 - A contact group's count counts contacts, so two contacts sharing an address count twice while the campaign mails the address once; a count, not a send fault.
 - No screen passes values in the address but `page_id` (a page drawn chosen, refused silently when the user may not view it); there is no "custom form's submitters" recipient on this screen.
