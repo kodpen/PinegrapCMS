@@ -895,7 +895,7 @@
 - settings-maintenance-open-rows.md: Updates and maintenance, the rows but Scheduled jobs opened (SM3): pg-switch rows, channel and Sensitivity as pg-seg, group labels, thresholds two a row, Move files, radio ids
 - settings-maintenance-tools-after-job.md: After a job the Tools row is read again (pgSettingsModal.refresh()) and shows fresh facts; not with an unsaved change; a Fix that worked answers in the dialog's toast
 - settings-maintenance-tools.md: The maintenance tools as one list read by the old System Status widget, Site Settings' Tools row and the new dashboard card's Fix and Tools link; who may press what, the ids [decision: here]
-- settings-maintenance.md: Site Settings › Updates and maintenance as folded rows: the nine rows in order, each row's line of state and pill, the Sales watch card of its own, what stayed (ids, names, the save) [decision: here]
+- settings-maintenance.md: Site Settings › Updates and maintenance as folded rows: the rows in order, each row's line and pill, the Sales watch card of its own, what stayed (ids, names, the save) [decision: here]
 - settings-modal-architecture.md: Site Settings dialog: file map, the 20 categories under 5 headings, where moved cards went, moving a card, adding a category. [decision: decisions-made-product-14.md]
 - settings-modal-autofill-lock.md: Settings autofill prevention, dialog and settings_<key>.php pages: readonly latch of text fields in cards and drawers, the stamp over cards and $pg_settings_modals, no fake password field.
 - settings-modal-autofill-restore.md: Settings defence against password-manager fills, dialog and page screens: hold/sweep restore, the gesture rule pgSettingsFill.owns(), patrol polling, the notice naming fields (#13020).
