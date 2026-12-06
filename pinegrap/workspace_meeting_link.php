@@ -185,12 +185,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
    Reads
    --------------------------------------------------------------------------- */
 
-$bookable = pg_booking_link_bookable($member);
-$link_url = $bookable ? pg_booking_link_url($member) : '';
-$short_url = ($short && $link_url !== '') ? URL_SCHEME . HOSTNAME_SETTING . PATH . encode_url_path((string) $short['name']) : '';
-
 list($all_services) = pg_booking_widget_data();
 $services = pg_booking_link_screen_services($all_services, $member);
+
+$bookable = pg_booking_link_screen_bookable($member, $all_services);
+$link_url = $bookable ? pg_booking_link_url($member) : '';
+$short_url = ($short && $link_url !== '') ? URL_SCHEME . HOSTNAME_SETTING . PATH . encode_url_path((string) $short['name']) : '';
 
 if ($liveform->field_in_session('meeting_url') == false) {
     $liveform->assign_field_value('meeting_url', pg_booking_link_meeting_url($user_id));
@@ -224,7 +224,9 @@ if (!$bookable) {
         <div class="card mb-5">
             <div class="card-body">
                 <h2 class="h6 mb-3"><i class="bi bi-person-video3 me-3" aria-hidden="true"></i>' . h(lang('Your meeting link')) . '</h2>
-                <div class="alert theme-warning small mb-0">' . h(lang('You have no services to be booked for yet, so your link does not work. An administrator gives you services in Settings, Bookings.')) . '</div>
+                <div class="alert theme-warning small mb-0">' . h(($services !== array())
+                    ? lang('None of your services can be booked through your link: each takes a deposit or is switched off, so your link does not work. An administrator sets your services in Settings, Bookings.')
+                    : lang('You have no services to be booked for yet, so your link does not work. An administrator gives you services in Settings, Bookings.')) . '</div>
             </div>
         </div>';
 

@@ -38,7 +38,7 @@ function ws_meeting_link_api_routes()
             'returns'     => 'WorkspaceMeetingLink',
             'summary'     => 'The owner\'s own meeting link',
             'description' => 'What the screen My meeting link shows the owner when they are booking staff: bookable, link_url (the address a visitor books them through), short_url, meeting_url (their online meeting room) and services (each offered on the link or not; price in minor units). Read only: the short address and the meeting address are changed on the screen. The person only: an application key gets 403 forbidden. An owner who is not booking staff gets 404 not_found.',
-            'details'     => 'bookable: they have services to be booked for. link_url is null when not bookable or the site has no encryption key. short_url is the live short address of the site that points at the link, null when there is none. meeting_url is empty for none. A service not offered on the link because it takes a deposit has reason deposit.',
+            'details'     => 'bookable: the link offers at least one of their services (one without a deposit). link_url is null when not bookable or the site has no encryption key. short_url is the live short address of the site that points at the link, null when there is none. meeting_url is empty for none. A service not offered on the link because it takes a deposit has reason deposit.',
             'params'      => array(),
         ),
     );
@@ -58,7 +58,9 @@ function ws_api_meeting_link_get($params)
         api_fail_not_found(lang('Meeting link'));
     }
 
-    $bookable = pg_booking_link_bookable($member);
+    list($all_services) = pg_booking_widget_data();
+
+    $bookable = pg_booking_link_screen_bookable($member, $all_services);
     $link_url = $bookable ? (string) pg_booking_link_url($member) : '';
 
     // Both paths the screen looks for; the screen, not a read, puts an old
@@ -68,8 +70,6 @@ function ws_api_meeting_link_get($params)
         pg_booking_link_short_target($member, $key, PATH, SOFTWARE_DIRECTORY),
         pg_booking_link_short_target($member, $key, PATH, ''),
     ));
-
-    list($all_services) = pg_booking_widget_data();
 
     api_ok(ws_api_meeting_link_present(
         $bookable,
