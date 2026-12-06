@@ -653,6 +653,7 @@ function pg_figma_text_node($n, $parent, $place, $ctx)
     $style[] = 'margin:0';
     $style = array_merge($style, pg_figma_type_css($base, true));
     if ($base_fill !== '') $style[] = 'color:' . $base_fill;
+    $style = array_merge($style, pg_figma_text_effects($n, $ctx));
     if (isset($n['opacity']) && (float)$n['opacity'] < 1) $style[] = 'opacity:' . pg_figma_num($n['opacity']);
 
     if ($href !== '') {
@@ -670,6 +671,29 @@ function pg_figma_text_node($n, $parent, $place, $ctx)
     }
     $props['inlineStyle'] = implode(';', $style);
     return array('type' => 'content', 'props' => $props, 'children' => array());
+}
+
+// A text's drop shadows as text-shadow; a blur is reported as on a box.
+// Text has no inner shadow or spread in CSS, so those are left out.
+function pg_figma_text_effects($n, $ctx)
+{
+    $shadows = array();
+    $blur = false;
+    foreach (isset($n['effects']) && is_array($n['effects']) ? $n['effects'] : array() as $e) {
+        if (!is_array($e) || !pg_figma_visible($e)) continue;
+        $kind = isset($e['type']) ? $e['type'] : '';
+        if ($kind === 'DROP_SHADOW') {
+            $color = pg_figma_color(array('color' => isset($e['color']) ? $e['color'] : array()));
+            if ($color === '') continue;
+            $shadows[] = pg_figma_px(isset($e['offset']['x']) ? $e['offset']['x'] : 0) . ' '
+                . pg_figma_px(isset($e['offset']['y']) ? $e['offset']['y'] : 0) . ' '
+                . pg_figma_px(isset($e['radius']) ? $e['radius'] : 0) . ' ' . $color;
+        } elseif ($kind === 'LAYER_BLUR' || $kind === 'BACKGROUND_BLUR') {
+            $blur = true;
+        }
+    }
+    if ($blur) pg_figma_report($n, 'effect', $ctx);
+    return $shadows ? array('text-shadow:' . implode(',', $shadows)) : array();
 }
 
 function pg_figma_heading_level($n, $base, $text_style)

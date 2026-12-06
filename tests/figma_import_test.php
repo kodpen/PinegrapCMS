@@ -438,3 +438,17 @@ function test_figma_image_shape_keeps_opacity_stroke_and_shadow()
 	pg_assert_contains('box-shadow:0 4px 8px 0 rgba(0,0,0,0.25)', $style);
 	pg_assert_contains('opacity:0.5', $style);
 }
+
+function test_figma_text_shadow_carried_and_blur_reported()
+{
+	$r = figma_test_free_frame(array(
+		array('id' => '9:2', 'name' => 'Glow', 'type' => 'TEXT', 'characters' => 'Hi', 'style' => array('fontSize' => 16),
+			'effects' => array(
+				array('type' => 'DROP_SHADOW', 'color' => array('r' => 0, 'g' => 0, 'b' => 0, 'a' => 1), 'offset' => array('x' => 1, 'y' => 2), 'radius' => 3),
+				array('type' => 'LAYER_BLUR', 'radius' => 4),
+			),
+			'absoluteBoundingBox' => array('x' => 0, 'y' => 0, 'width' => 40, 'height' => 20)),
+	));
+	pg_assert_contains('text-shadow:1px 2px 3px #000000', figma_test_style(figma_test_find($r['tree'], 'Glow')));
+	pg_assert_same(array(array('figma' => '9:2', 'name' => 'Glow', 'code' => 'effect')), $r['report']);
+}
