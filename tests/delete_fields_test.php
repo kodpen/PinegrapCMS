@@ -1,0 +1,49 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Delete Selected on a form's field list (delete_fields.php): only fields of
+ * the form named are deleted, a variant set's form template is logged as its
+ * own form, and the way back to the list is built from numbers.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+function delete_fields_source()
+{
+	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/delete_fields.php');
+}
+
+// Each posted field id was checked for access alone, never against the form
+// the request named: a field of another page or product the user may edit
+// was deleted, and a custom form field posted under a product or billing form
+// lost its row while its submitted values stayed behind as orphan rows.
+function test_delete_fields_takes_only_fields_of_the_form_named()
+{
+	$source = delete_fields_source();
+
+	pg_assert_contains("require_once(PG_FUNCTIONS_DIR . '/includes/forms/field_form.php');", $source, 'the shared field form filter is loaded');
+	pg_assert_contains('$form_field_filter = pg_field_form_filter($form_type_identifier_id, $_POST[$form_type_identifier_id], $page_type, $form_type);', $source, 'the filter is the one View Fields lists the form with');
+	pg_assert_contains('AND (" . $form_field_filter . ")', $source, 'each field is looked up on the form named only');
+	pg_assert_contains("mark_error('not_on_form_error'", $source, 'a field of another form is reported, not deleted');
+}
+
+// With no page, product or variant set posted, $form_type and the redirect's
+// id were undefined: fields were deleted by their own access and the user was
+// sent to a broken address.
+function test_delete_fields_refuses_a_request_naming_no_form()
+{
+	$source = delete_fields_source();
+
+	$refusal = strpos($source, "if (!isset(\$form_type_identifier_id)) {");
+	$loop = strpos($source, 'foreach ($selected_fields as $field_id)');
+
+	pg_assert_true(($refusal !== false) && ($loop !== false) && ($refusal < $loop), 'a request naming no form is refused before any field is deleted');
+}

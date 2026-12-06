@@ -18,6 +18,7 @@
 
 include('init.php');
 include_once('product_builder.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/forms/field_form.php');
 
 $user = validate_user();
 
@@ -201,6 +202,16 @@ if ((isset($_POST['product_group_id'])) && ($_POST['product_group_id'] != '')) {
     }
 }
 
+// A request that names no page, product or variant set has no form whose
+// fields could be deleted.
+if (!isset($form_type_identifier_id)) {
+    output_error(lang('Record not found.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.', 404);
+}
+
+// The fields of the form named, as View Fields lists them: a field id posted
+// by hand that belongs to another page, product or form is not deleted here.
+$form_field_filter = pg_field_form_filter($form_type_identifier_id, $_POST[$form_type_identifier_id], $page_type, $form_type);
+
 $liveform = new liveform('view_fields');
 
 // Delete with no box ticked posts no list at all.
@@ -212,6 +223,7 @@ if ($selected_fields) {
 
     $access_error_exists = false;
     $designer_field_exists = false;
+    $not_on_form_exists = false;
 
     // loop through all fields that were selected for deletion
     foreach ($selected_fields as $field_id) {
@@ -223,10 +235,17 @@ if ($selected_fields) {
                      page.page_folder
                  FROM form_fields
                  LEFT JOIN page ON form_fields.page_id = page.page_id
-                 WHERE 
-                     form_fields.id = ?";
+                 WHERE
+                     (form_fields.id = ?)
+                     AND (" . $form_field_filter . ")";
         $result = db_q($query, array((string) $field_id)) or output_error('Query failed.');
         $row = mysqli_fetch_assoc($result);
+
+        if (!$row) {
+            $not_on_form_exists = true;
+            continue;
+        }
+
         $page_id = $row['page_id'];
         $product_id = $row['product_id'];
         $field_product_group_id = isset($row['product_group_id']) ? (int) $row['product_group_id'] : 0;
@@ -361,6 +380,10 @@ if ($selected_fields) {
     
     if ($access_error_exists == true) {
         $liveform->mark_error('access_error', lang('At least one field could not be deleted, because you do not have access to the field(s).'));
+    }
+
+    if ($not_on_form_exists == true) {
+        $liveform->mark_error('not_on_form_error', lang('At least one field could not be deleted, because it is not a field of this form.'));
     }
 
     if ($designer_field_exists == true) {
