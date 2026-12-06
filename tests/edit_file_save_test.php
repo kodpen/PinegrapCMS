@@ -118,3 +118,13 @@ function test_edit_file_delete_logs_the_stored_name()
 	pg_assert_contains("'file ({var:1}) was deleted','vars'=>\$row['name']", $branch, 'the stored name');
 	pg_assert_true(strpos($branch, '$name') === false, 'never the posted one');
 }
+
+// A name left as it was stays as it was: a file stored before today's name
+// rules (a space, a plus sign) was renamed on disk by a save of its
+// description alone, and every link to it broke.
+function test_edit_file_keeps_an_unchanged_stored_name()
+{
+	$source = edit_file_save_source();
+
+	pg_assert_contains("\$name = (trim((string) \$_POST['name']) === (string) \$row['name']) ? (string) \$row['name'] : prepare_file_name(\$_POST['name']);", $source, 'the stored name is kept');
+}

@@ -770,7 +770,10 @@ $liveform->remove_form('edit_file');
     $result = db_q("SELECT name, folder FROM files WHERE id = ?", array((string) ($_POST['id'] ?? ''))) or output_error('Query failed');
     $row = mysqli_fetch_array($result);
 
-    $name = prepare_file_name($_POST['name']);
+    // A name left as it was is kept as stored: a file named before today's
+    // rules (a space, a plus sign) would otherwise be renamed on disk by a
+    // save of its description alone, and every link to it would break.
+    $name = (trim((string) $_POST['name']) === (string) $row['name']) ? (string) $row['name'] : prepare_file_name($_POST['name']);
     // $file_path is the target of the final rename; the in-place image tools
     // below must read and write the file under its stored name, because the
     // posted name may differ and does not exist on disk until the rename.
