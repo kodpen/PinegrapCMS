@@ -243,7 +243,7 @@ function pg_maintenance_cron_notes($name)
         case 'recurring_payment_job':
             return array(array(
                 'title' => lang('Only for stopped payment profiles'),
-                'text'  => lang('Recurring products work without it: the payment gateway charges them. It needs PayPal Website Payments Pro.'),
+                'text'  => lang('Recurring products work without it: the payment gateway charges them. It needs the payment gateway PayPal Payments Pro.'),
             ));
         case 'membership_job':
             return array(array(

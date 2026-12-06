@@ -124,6 +124,16 @@ function test_settings_maintenance_cron_search_index_task_once_a_day()
 	pg_assert_same('With every run of the general job', pg_maintenance_cron_task_schedule('push_job', array('interval' => 60, 'inline' => true)), 'an inline job');
 }
 
+function test_settings_maintenance_cron_recurring_payment_note_names_the_gateway()
+{
+	// The job only works with the gateway Site Settings lists as PayPal
+	// Payments Pro; the note named a product the payment gateway list has not.
+	$text = implode(' ', array_column(pg_maintenance_cron_notes('recurring_payment_job'), 'text'));
+
+	pg_assert_contains('PayPal Payments Pro', $text, 'the gateway as Site Settings names it');
+	pg_assert_same(false, strpos($text, 'Website Payments Pro'), 'not a name the list lacks');
+}
+
 function test_settings_maintenance_cron_list_markup()
 {
 	$rows = array(
