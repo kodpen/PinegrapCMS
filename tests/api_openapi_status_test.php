@@ -377,7 +377,7 @@ function api_openapi_status_test_built_inserts()
 		'duplicate_style.php|page' => "if (\$col === 'page_name')",
 		// Only a row whose name cell is filled in is inserted, and a cell that
 		// is filled in is always one of the columns.
-		'import_products.php|products' => 'if ($row[$name_key]) {',
+		'import_products.php|products' => "if (\$row[\$name_key] !== '') {",
 		'includes/api/resources/files.php|files' => '$columns = "name, folder, description, type, size, user, attachment, timestamp";',
 	);
 }
