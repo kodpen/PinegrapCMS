@@ -6,7 +6,8 @@
  * the general job (job.php): the call to volunteers who fit a short shift
  * within the programme's call days, the reminder the day before to everyone
  * signed up, and the notices 30 and 7 days before a document's end to the
- * volunteer and the programme's coordinators. A call and a reminder go by
+ * volunteer and the programme's coordinators; and the waitlist pass of every
+ * coming shift with a free place and a waiting volunteer. A call and a reminder go by
  * e-mail, SMS or WhatsApp as the volunteer chose among the programme's
  * channels; they are service messages (SMS kind 'volunteer', the WhatsApp
  * events volunteer_call and volunteer_reminder), no marketing consent is
@@ -468,19 +469,58 @@ function pg_volunteer_document_notices_run($today)
 }
 
 /**
+ * The general job's waitlist pass: every coming shift with a waiting row
+ * (no swap) gets the pass for each role with a free place
+ * (pg_volunteer_waitlist_shift()), so a waiting volunteer passed over
+ * when the place was freed gets it once they fit (another shift given up,
+ * a document renewed). Any hour: only an e-mail goes to who moved up.
+ *
+ * @param string $now 'YYYY-MM-DD HH:MM:SS'
+ * @return int volunteers moved up
+ */
+function pg_volunteer_waitlist_run($now)
+{
+    $moved = 0;
+    $signed = array();
+    $programmes = array();
+
+    foreach ((array) db_items("SELECT DISTINCT volunteer_shifts.id, volunteer_shifts.programme_id, volunteer_shifts.start_time FROM volunteer_shifts
+        INNER JOIN volunteer_signups ON volunteer_signups.shift_id = volunteer_shifts.id
+        WHERE volunteer_signups.state = 'waiting' AND volunteer_signups.swap_from = 0 AND volunteer_shifts.start_time > '" . escape($now) . "'
+        ORDER BY volunteer_shifts.start_time, volunteer_shifts.id LIMIT " . (int) PG_VOLUNTEER_PASS_ROWS) as $row) {
+        $programme_id = (int) $row['programme_id'];
+
+        if (!array_key_exists($programme_id, $programmes)) {
+            $programmes[$programme_id] = pg_volunteer_programme_get($programme_id);
+        }
+
+        if ($programmes[$programme_id]) {
+            $moved += pg_volunteer_waitlist_shift($programmes[$programme_id], (int) $row['id'], $now, $signed);
+        }
+    }
+
+    foreach ($signed as $place) {
+        pg_volunteer_announce('shift.signed_up', $place[0], $place[1]);
+    }
+
+    return $moved;
+}
+
+/**
  * The general job's volunteer passes, in a few indexed reads when there is
  * nothing to do. Nothing on a site without the volunteer tables.
  *
  * @param string $now 'YYYY-MM-DD HH:MM:SS', site time
- * @return array asked, reminded, documents
+ * @return array moved, asked, reminded, documents
  */
 function pg_volunteer_job_run($now)
 {
     if (!pg_volunteer_ready()) {
-        return array('asked' => 0, 'reminded' => 0, 'documents' => 0);
+        return array('moved' => 0, 'asked' => 0, 'reminded' => 0, 'documents' => 0);
     }
 
     return array(
+        'moved'     => pg_volunteer_waitlist_run($now),
         'asked'     => pg_volunteer_calls_run($now),
         'reminded'  => pg_volunteer_reminders_run($now),
         'documents' => pg_volunteer_document_notices_run(substr($now, 0, 10)),

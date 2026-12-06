@@ -1262,7 +1262,8 @@ if (function_exists('pg_proto_answer_by_reminders_run')) {
 // includes/fn/volunteer_messages.php): between 09:00 and 20:00 site time the
 // call to volunteers who fit a short shift within its call days and the
 // day-before reminder, then the notices 30 and 7 days before a document's
-// end. Before the mail and SMS passes, so a message made now goes out in this
+// end; at any hour the waitlist pass of coming shifts with a free place.
+// Before the mail and SMS passes, so a message made now goes out in this
 // run. Nothing on a site without the volunteer tables.
 if (pg_volunteer_ready()) {
 
