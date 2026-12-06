@@ -4,7 +4,7 @@ description: The Law Firm block family (law- prefix, own palette group): counsel
 ---
 
 ## Where does it live?
-- `assets/js/style_designer_blocks_law.js`, one `StyleDesigner.registerBlockFamily()` call ([[designer-block-family-files]]); prefix `law-`, palette group "Law Firm" (`bi-bank`), rule classes `pg-law-*`. Built in the Law Firm template's polishing round (`plans/design-template-own-looks-order.md`, `law-1`, PR #14065); usable by any firm, notary or legal adviser. The template's pages place it from `law-2`.
+- `assets/js/style_designer_blocks_law.js`, one `StyleDesigner.registerBlockFamily()` call ([[designer-block-family-files]]); prefix `law-`, palette group "Law Firm" (`bi-bank`), rule classes `pg-law-*`. Built in the Law Firm template's polishing round (`plans/design-template-own-looks-order.md`, `law-1`, PR #14065); usable by any firm, notary or legal adviser. The template's pages place it since `law-2` (1.3.0, [[design-template-law-pages]]).
 
 ## Which blocks does it hold?
 - `law-counsel` (Law Firm: Counsel Hero): eyebrow, `h1`, lead, Book a Consultation (`btn-primary`) and Practice Areas (`btn-outline-secondary`), the not-legal-advice line; beside it the card `pg-law-brief` (`aside`, `h2` "Your first consultation"): free thirty minutes, a conflict check first, confidential from the first line, the fee in writing, and an urgent phone line. The card is ruled in the primary on its starting edge.

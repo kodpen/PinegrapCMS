@@ -55,8 +55,9 @@ $application_statuses = array(lang('Received'), lang('Invited to interview'), la
 
 // ── Pages ───────────────────────────────────────────────────────────────
 
-// The consultation request, with what happens next beside it. What is sent
-// opens the consultation's own page.
+// The consultation request, with what happens next beside it and, under
+// it, why the firm asks for the other party. What is sent opens the
+// consultation's own page.
 $consultation_pages[] = array(
     'key'              => 'consultation',
     'name'             => lang('book-a-consultation'),
@@ -114,6 +115,9 @@ $consultation_pages[] = array(
                 ), '4', '', 'g-lg-5'),
             )),
         )),
+        // Why the form asks for the other party: the Conflict Check block,
+        // without its button (the form is above it).
+        $conflict_check(''),
     ), false),
 );
 
@@ -269,7 +273,7 @@ $consultation_pages[] = array(
         $page_header(lang('Careers'), lang('A small firm where juniors work beside partners from the first day. See the open positions, or send an open application.')),
         $el('section', 'py-5', lang('Open Positions'), array(
             $container(array(
-                $row($position_cards, '4'),
+                $fade_row($row($position_cards, '4')),
                 $el('div', 'd-flex flex-wrap align-items-center gap-3 mt-4', lang('Open Application'), array(
                     $para(lang('No position for you here? We read every open application.'), 'text-body-secondary mb-0'),
                     $link(lang('Send an open application'), '{{page:application}}?' . $consultation_query(array('position' => lang('Open application'))), 'btn btn-primary px-4'),
