@@ -505,9 +505,32 @@ function pg_ad_conversion_meta_test_server_event($now, $currency, $source_url)
 }
 
 /**
+ * Why "Send a test event" cannot go, '' when it can: the refusals of
+ * pg_ad_conversion_meta_refusal(), or no test event code. Without the code
+ * Meta takes the test purchase as a real one and counts it in the figures.
+ * Pure.
+ *
+ * @param array $event pg_ad_conversion_meta_test_event()
+ * @param array $keys  pixel_id, token, test_event_code
+ * @param int   $now
+ * @return string
+ */
+function pg_ad_conversion_meta_test_refusal(array $event, array $keys, $now)
+{
+    $refusal = pg_ad_conversion_meta_refusal($event, $keys, $now);
+
+    if ($refusal !== '') {
+        return $refusal;
+    }
+
+    return ((string) ($keys['test_event_code'] ?? '') === '') ? 'Type the test event code from Events Manager › Test events first.' : '';
+}
+
+/**
  * "Send a test event": the test purchase with the stored test event code,
  * so it shows in Events Manager's Test events and is left out of the
- * figures. A refusal is shown with Meta's own words.
+ * figures. Never sent without the code. A refusal is shown with Meta's own
+ * words.
  *
  * @return array ok, status, error
  */
@@ -516,7 +539,7 @@ function pg_ad_conversion_meta_send_test()
     $keys = pg_ad_conversion_meta_keys();
     $now = time();
     $event = pg_ad_conversion_meta_test_event($now, defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : 'USD');
-    $refusal = pg_ad_conversion_meta_refusal($event, $keys, $now);
+    $refusal = pg_ad_conversion_meta_test_refusal($event, $keys, $now);
 
     if ($refusal !== '') {
         return array('ok' => false, 'status' => 400, 'error' => $refusal);
@@ -541,6 +564,8 @@ function pg_ad_conversion_meta_post_page($action, array $post, $liveform)
 {
     $name = 'Meta Conversions API';
     $stored = pg_ad_conversion_meta_stored(pg_config_text(PG_AD_CONVERSION_META_ROW));
+    // The code the test send reads: the stored one, or the one just saved.
+    $test_code = $stored['test_event_code'];
 
     if ($action === 'meta_capi_remove') {
         pg_config_text_save(PG_AD_CONVERSION_META_ROW, '');
@@ -613,9 +638,17 @@ function pg_ad_conversion_meta_post_page($action, array $post, $liveform)
             )), $_SESSION['sessionusername']);
         }
 
+        $test_code = $saved['test_event_code'];
+
         if (empty($post['submit_try'])) {
             return;
         }
+    }
+
+    if ($test_code === '') {
+        $liveform->add_error(lang('Type the test event code from Events Manager › Test events first.'));
+
+        return;
     }
 
     $try = pg_ad_conversion_meta_send_test();

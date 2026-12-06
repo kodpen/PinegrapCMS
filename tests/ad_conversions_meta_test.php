@@ -320,3 +320,23 @@ function test_ad_conversions_meta_test_event_user_data()
 	$end = strpos($module, "\n}\n", $start);
 	pg_assert_contains('pg_ad_conversion_meta_test_server_event(', substr($module, $start, $end - $start), 'the test send uses it');
 }
+
+// "Send a test event" never goes without the test event code: without it
+// Meta counts the 1.00 test purchase as a real one.
+function test_ad_conversions_meta_test_needs_code()
+{
+	$keys = array('pixel_id' => '1234567890', 'token' => 'EAAtoken', 'test_event_code' => 'TEST12345');
+	$now = 1763600000;
+	$event = pg_ad_conversion_meta_test_event($now, 'USD');
+
+	pg_assert_same('', pg_ad_conversion_meta_test_refusal($event, $keys, $now), 'with the code it goes');
+	pg_assert_same('Type the test event code from Events Manager › Test events first.', pg_ad_conversion_meta_test_refusal($event, array('test_event_code' => '') + $keys, $now), 'no code, no test');
+	pg_assert_same('Type the test event code from Events Manager › Test events first.', pg_ad_conversion_meta_test_refusal($event, array('pixel_id' => '1234567890', 'token' => 'EAAtoken'), $now), 'a code never stored');
+	pg_assert_same('The pixel ID or the access token is missing.', pg_ad_conversion_meta_test_refusal($event, array('token' => '') + $keys, $now), 'the keys first');
+
+	$source = ad_conversions_meta_test_source('includes/fn/ad_conversions_meta.php');
+	$start = strpos($source, 'function pg_ad_conversion_meta_send_test(');
+	$end = strpos($source, "\n}\n", $start);
+	pg_assert_contains('pg_ad_conversion_meta_test_refusal(', substr($source, $start, $end - $start), 'the test send reads it');
+	pg_assert_contains("lang('Type the test event code from Events Manager › Test events first.')", $source, 'the page says it translated');
+}
