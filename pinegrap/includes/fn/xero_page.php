@@ -52,6 +52,24 @@ function pg_xero_page_roles()
 }
 
 /**
+ * Whether a posted form of "Connection details" was drawn for the
+ * organisation kept now. Xero's tax types (OUTPUT2, TAX001) are the same
+ * words in every organisation, so a page opened before the organisation
+ * changed would otherwise save its matches against the new one. Pure.
+ *
+ * @param array $input the posted values (xero_tenant_form)
+ * @param array $state xero_state_parse()
+ * @return bool
+ */
+function pg_xero_page_form_tenant_matches($input, $state)
+{
+    $posted = (is_array($input) && isset($input['xero_tenant_form']) && is_string($input['xero_tenant_form'])) ? strtolower(trim($input['xero_tenant_form'])) : '';
+    $tenant = is_array($state) ? (string) ($state['tenant_id'] ?? '') : '';
+
+    return xero_uuid_valid($tenant) && ($posted === $tenant);
+}
+
+/**
  * Xero's page: the organisation under Status and, for who may open Site
  * Settings › Accounting, "Connection details".
  *
@@ -192,6 +210,7 @@ function pg_xero_page_accounts($state, $connection)
 				' . get_token_field() . '
 				<input type="hidden" name="connections_action" value="xero_accounts">
 				<input type="hidden" name="connections_return" value="xero">
+				<input type="hidden" name="xero_tenant_form" value="' . h($state['tenant_id']) . '">
 				' . $fields . '
 				<div class="d-flex flex-wrap align-items-center gap-3">
 					<button type="submit" class="pg-button pg-button-sm pg-button-fill">' . h(lang('Save')) . '</button>
@@ -261,6 +280,7 @@ function pg_xero_page_tax_rates($state, $connection)
 				' . get_token_field() . '
 				<input type="hidden" name="connections_action" value="xero_tax_rates">
 				<input type="hidden" name="connections_return" value="xero">
+				<input type="hidden" name="xero_tenant_form" value="' . h($state['tenant_id']) . '">
 				' . $fields . '
 				<div class="pg-field-help">' . h(lang('The rates of the tax zones, the products\' own rates, 0% for an untaxed sale and, with Rates by the buyer\'s country on, the EU standard rates.')) . '</div>
 				<div class="d-flex flex-wrap align-items-center gap-3">
@@ -396,6 +416,13 @@ function pg_xero_page_save($action, $input)
 
     if ($state['tenant_id'] === '') {
         $answer['messages'][] = array('error', lang('Choose the Xero organisation first.'));
+
+        return $answer;
+    }
+
+    // A page opened before another organisation was chosen.
+    if (!pg_xero_page_form_tenant_matches($input, $state)) {
+        $answer['messages'][] = array('error', lang('The Xero organisation was changed since this page was opened. Check the choices again and save.'));
 
         return $answer;
     }

@@ -2129,6 +2129,7 @@
     "The Xero accounts could not be read: {var:1}": "Xero hesapları okunamadı: {var:1}",
     "The Xero accounts were saved.": "Xero hesapları kaydedildi.",
     "The Xero application the site connects through, the organisation its sales go to and the accounts they are booked to.": "Sitenin bağlandığı Xero uygulaması, satışlarının gittiği kuruluş ve kaydedildikleri hesaplar.",
+    "The Xero organisation was changed since this page was opened. Check the choices again and save.": "Bu sayfa açıldıktan sonra Xero kuruluşu değiştirildi. Seçimleri yeniden kontrol edip kaydedin.",
     "The Xero settings could not be saved.": "Xero ayarları kaydedilemedi.",
     "The Xero tax rates could not be read: {var:1}": "Xero vergi oranları okunamadı: {var:1}",
     "The Xero tax rates were saved.": "Xero vergi oranları kaydedildi.",
