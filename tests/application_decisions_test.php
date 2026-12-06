@@ -171,3 +171,29 @@ function test_application_decisions_waitlist_call_runs_under_the_declined_entry_
 	pg_assert_contains('pg_application_waitlist_called(', $locked, 'the call is checked inside the lock');
 	pg_assert_true(strpos($locked, 'pg_application_waitlist_called(') < strpos($locked, 'pg_application_waitlist_next('), 'checked before the next is picked');
 }
+
+function test_application_decision_save_changes_only_what_the_screen_changed()
+{
+	pg_assert_true(function_exists('pg_application_decision_changes'), 'the row save compares with what the screen showed');
+
+	if (!function_exists('pg_application_decision_changes')) {
+		return;
+	}
+
+	// Entry 1: accepted by another manager after this screen showed none.
+	// Entry 2: changed on this screen from none to rejected.
+	// Entry 3: left as shown. Entry 4: not listed.
+	$listed = array(1 => array('decision' => 1), 2 => array('decision' => 0), 3 => array('decision' => 3));
+	$posted = array(1 => 'none', 2 => 'rejected', 3 => 'waitlisted', 4 => 'accepted');
+	$shown = array(1 => '0', 2 => '0', 3 => '3', 4 => '0');
+
+	pg_assert_same(array(2 => array(2)), pg_application_decision_changes($posted, $shown, $listed), 'a decision made meanwhile is not overwritten');
+	pg_assert_same(array(0 => array(1)), pg_application_decision_changes(array(1 => 'none'), array(1 => '1'), $listed), 'a change from what was shown is kept');
+	pg_assert_same(array(), pg_application_decision_changes(array(2 => 'accepted'), array(), $listed), 'a row without its shown decision changes nothing');
+	pg_assert_same(array(), pg_application_decision_changes(array(2 => 'bogus'), array(2 => '0'), $listed), 'an unknown word changes nothing');
+	pg_assert_same(array(), pg_application_decision_changes('x', null, $listed));
+
+	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_application_program.php');
+	pg_assert_contains('pg_application_decision_changes($_POST[\'decision\'] ?? null, $_POST[\'shown\'] ?? null, $ap_listed)', $screen, 'the screen saves through it');
+	pg_assert_contains('name="shown[\' . $ap_eid . \']"', $screen, 'each row posts the decision it showed');
+}

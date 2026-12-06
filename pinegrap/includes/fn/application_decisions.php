@@ -186,6 +186,42 @@ function pg_application_posted_ids($posted, array $allowed)
 }
 
 /**
+ * The changes of "Save the chosen decisions": each row's chosen decision
+ * where it differs from the one the screen showed, grouped by decision. A
+ * row whose stored decision is no longer the one shown was changed by
+ * someone else after the screen was drawn and is left as it is, so a save
+ * from an older screen never puts back the decision it showed.
+ *
+ * @param mixed $posted entry id => word ('none', 'accepted', ...)
+ * @param mixed $shown  entry id => the decision code the screen showed
+ * @param array $listed pg_application_decision_rows(), entry id => row
+ * @return array decision code => list of entry ids
+ */
+function pg_application_decision_changes($posted, $shown, array $listed)
+{
+    $changes = array();
+    $shown = is_array($shown) ? $shown : array();
+
+    foreach (is_array($posted) ? $posted : array() as $id => $word) {
+        $id = (int) $id;
+        $code = ($word === 'none') ? 0 : pg_application_decision_code($word);
+        $was = $shown[$id] ?? null;
+
+        if (!isset($listed[$id]) || (($code === 0) && ($word !== 'none')) || !is_string($was) || (preg_match('/^[0-4]$/', $was) !== 1)) {
+            continue;
+        }
+
+        if (($code === (int) $was) || ((int) $listed[$id]['decision'] !== (int) $was)) {
+            continue;
+        }
+
+        $changes[$code][] = $id;
+    }
+
+    return $changes;
+}
+
+/**
  * The entries the Decisions tab lists, best first: the current round's
  * shortlist, the current round, or every round; each with its reference
  * code, the score that ranks (times 100) and its decision.
