@@ -1256,8 +1256,12 @@ $liveform->remove_form('edit_file');
         $new_file_path = FILE_DIRECTORY_PATH . '/' . $new_file_name;
         $file_extension = strtolower(pathinfo($new_file_name, PATHINFO_EXTENSION));
 
-        // Always copy from filesystem, never from $_POST['code']
-        copy(FILE_DIRECTORY_PATH . '/' . $original_name, $new_file_path);
+        // Always copy from filesystem, never from $_POST['code']. A file
+        // missing from the disk gets no record of a copy that is not there.
+        if (@copy(FILE_DIRECTORY_PATH . '/' . $original_name, $new_file_path) == false) {
+            @unlink($new_file_path);
+            output_error(lang(array('string' => 'Sorry, {var:1} is recorded here but is not on the disk.', 'vars' => h($original_name))) . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
+        }
 
         // Fetch folder, description and the picture's optimisation state from DB
         $query = "SELECT folder, description, design, optimized, image_width, image_height, optimization_percent FROM files WHERE id = ?";

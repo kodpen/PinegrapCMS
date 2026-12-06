@@ -95,3 +95,26 @@ function test_edit_file_save_refusals_come_before_the_webp_copy()
 	pg_assert_true(($withheld !== false) && ($withheld < $copy), 'the signing key is refused before the copy');
 	pg_assert_same(1, substr_count($source, "check_name_availability(array('name' => \$name,"), 'asked once');
 }
+
+// Duplicate of a file that is not on the disk (or a copy the disk refuses)
+// stops before the record: it used to insert a copy with an empty size whose
+// address led nowhere.
+function test_edit_file_duplicate_stops_when_the_copy_fails()
+{
+	$source = edit_file_save_source();
+	$branch = substr($source, strpos($source, '// DUPLICATE'));
+
+	pg_assert_contains('@copy(FILE_DIRECTORY_PATH . \'/\' . $original_name, $new_file_path) == false', $branch, 'the copy is checked');
+	pg_assert_true(strpos($branch, '@copy(') < strpos($branch, 'INSERT INTO files'), 'before the record');
+}
+
+// Delete names the file it deleted in the Site Log, not whatever was typed in
+// the File Name field before Delete was pressed.
+function test_edit_file_delete_logs_the_stored_name()
+{
+	$source = edit_file_save_source();
+	$branch = substr($source, strpos($source, '// DELETE'), strpos($source, '// BINNED FILE') - strpos($source, '// DELETE'));
+
+	pg_assert_contains("'file ({var:1}) was deleted','vars'=>\$row['name']", $branch, 'the stored name');
+	pg_assert_true(strpos($branch, '$name') === false, 'never the posted one');
+}
