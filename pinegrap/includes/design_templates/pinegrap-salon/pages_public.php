@@ -19,10 +19,216 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 $public_pages = array();
 
+// ── Motion ──────────────────────────────────────────────────────────────
+// An interaction on a node (props._fx), played by the platform script,
+// which keeps the node still under reduced motion; the operator changes or
+// removes it in the Interactions section. $rise brings a row's children in
+// one after another as the page scrolls; $fade_in is the way a section's
+// heading comes in.
+$fx = function ($node, $effect) {
+    $node['props']['_fx'] = $effect;
+    return $node;
+};
+$rise = function ($node, $stagger = 120) use ($fx) {
+    return $fx($node, array('effect' => 'slide-up', 'trigger' => 'view', 'stagger' => $stagger));
+};
+$fade_in = array('effect' => 'fade', 'trigger' => 'view', 'duration' => 700);
+
+// ── The Salon blocks ────────────────────────────────────────────────────
+// The palette's Salon family (assets/js/style_designer_blocks_salon.js)
+// drawn with its own structure and classes, filled with the salon's data;
+// the block rules ship in the template's User Styles
+// (pg_design_template_user_styles() in pinegrap-salon.php). Each section
+// carries the block's label, so the operator finds it as the palette
+// names it.
+
+// Salon: In Today Hero — the home's way in. The words rise on load; beside
+// them a tall picture of the studio, and over its corner three of the team
+// with the next free time each, linked to the free times of Book Online.
+$salon_hero = function () use ($el, $heading, $para, $link, $span, $image, $icon, $container, $row, $col, $fx, $photo, $portrait, $team) {
+    $stylist = function ($t, $time) use ($el, $heading, $para, $link, $image, $portrait) {
+        return $el('li', 'd-flex align-items-center gap-3', $t['name'], array(
+            $image($portrait($t['name'], 120), $t['name'], 'pg-salon-avatar rounded-circle', array('width' => '48', 'height' => '48')),
+            $el('div', 'flex-grow-1', lang('Text'), array(
+                $heading('h3', $t['name'], 'h6 fw-bold mb-0'),
+                $para($t['role'], 'small text-body-secondary mb-0'),
+            )),
+            $link($time, '{{page:book_online}}', 'pg-salon-figure small link-primary fw-semibold'),
+        ));
+    };
+    $words = $fx($el('div', '', lang('Body'), array(
+        $para(lang('Hair · Nails · Skin · Make-up'), 'psl-eyebrow d-block mb-3 small fw-semibold text-uppercase text-primary'),
+        $heading('h1', lang('Feel like yourself, only more so'), 'display-4 fw-bold mb-4'),
+        $para(lang('A calm studio and a small team who listen first. Choose your service and stylist online; we confirm your time by e-mail.'), 'lead text-body-secondary mb-4'),
+        $el('div', 'd-flex flex-wrap gap-2 mb-4', lang('Buttons'), array(
+            $link(lang('Book a Chair'), '{{page:appointment}}', 'btn btn-primary btn-lg px-4'),
+            $link(lang('See the Treatments'), '{{page:services}}', 'btn btn-outline-secondary btn-lg px-4'),
+        )),
+        $el('div', 'd-flex align-items-center gap-2 small', lang('Rating'), array(
+            $icon('bi-star-fill', 'text-primary'),
+            $span(lang('4.9 from 320 client reviews'), 'text-body-secondary', lang('Text')),
+        )),
+    )), array('effect' => 'slide-up', 'trigger' => 'load', 'duration' => 800));
+    $today = $el('div', 'pg-salon-float p-3 rounded-4 bg-body shadow', lang('In Today'), array(
+        $el('div', 'd-flex align-items-center gap-2 mb-3', lang('Title'), array(
+            $icon('bi-scissors', 'text-primary'),
+            $heading('h2', lang('In the studio today'), 'h6 fw-bold mb-0'),
+        )),
+        $fx($el('ul', 'list-unstyled d-grid gap-3 mb-0', lang('Stylists'), array(
+            $stylist($team['selin'], lang('Free at 14:30')),
+            $stylist($team['deniz'], lang('Free at 16:00')),
+            $stylist($team['mira'], lang('Free at 17:15')),
+        )), array('effect' => 'fade', 'trigger' => 'load', 'duration' => 600, 'delay' => 500, 'stagger' => 120)),
+    ));
+    return $el('section', 'py-5 overflow-hidden', lang('Salon Hero'), array(
+        $container(array(
+            $row(array(
+                $col(array($words), '', '6'),
+                $col(array(
+                    $el('div', 'position-relative ms-lg-5', lang('Picture Stack'), array(
+                        $el('div', 'ratio pg-salon-tall rounded-4 overflow-hidden bg-body-tertiary shadow-sm', lang('Picture Frame'), array(
+                            $image($photo('hero', 800, 1000), lang('A stylist finishing a client\'s blow-dry by the window'), 'object-fit-cover', array('width' => '800', 'height' => '1000')),
+                        )),
+                        $today,
+                    )),
+                ), '', '6'),
+            ), '4', '', 'g-lg-5 align-items-center'),
+        ), 'py-lg-4'),
+    ));
+};
+
+// Salon: Treatment Timeline — the salon's signature treatment, balayage,
+// stage by stage. Each stage's column is as wide as its share of the three
+// hours from 992 px up (one column of twelve is fifteen minutes), two to a
+// row on a tablet, stacked on a phone; the longest stage's bar wears the
+// palette's primary. The words fade in, the stages rise one after another.
+$salon_ritual = function () use ($el, $heading, $para, $link, $span, $icon, $container, $row, $col, $fx, $fade_in, $services, $appointment_query) {
+    $s = $services['balayage'];
+    $stage = function ($cols, $minutes, $name, $text, $main = false) use ($el, $heading, $para, $col) {
+        return $col(array(
+            $el('div', 'h-100', lang('Stage'), array(
+                $el('div', 'pg-salon-seg rounded-pill mb-3 ' . ($main ? 'text-bg-primary' : 'bg-primary-subtle'), lang('Time Bar')),
+                $para($minutes, 'pg-salon-figure small fw-semibold text-body-secondary mb-1'),
+                $heading('h3', $name, 'h6 fw-bold mb-1'),
+                $para($text, 'small text-body-secondary mb-0'),
+            )),
+        ), '6', (string)$cols);
+    };
+    $fact = function ($icon_name, $text) use ($el, $icon, $span) {
+        return $el('li', 'd-flex align-items-start gap-2', lang('Item'), array($icon($icon_name, 'text-primary'), $span($text, '', lang('Text'))));
+    };
+    return $el('section', 'py-5 border-top', lang('Salon Treatment Timeline'), array(
+        $container(array(
+            $fx($el('div', 'mb-5', lang('Section Header'), array(
+                $row(array(
+                    $col(array(
+                        $para(lang('Signature treatment'), 'psl-eyebrow d-block mb-3 small fw-semibold text-uppercase text-primary'),
+                        $heading('h2', lang('Three hours in the chair, stage by stage'), 'display-6 fw-bold mb-3'),
+                        $para(lang('Balayage with a gloss and a finish, as it happens on the day. Nothing is rushed, and you see the colour before it goes on.'), 'lead text-body-secondary mb-0'),
+                    ), '', '7'),
+                    $col(array(
+                        $el('div', 'd-flex flex-wrap gap-3 small', lang('Facts'), array(
+                            $el('div', 'd-flex align-items-center gap-1', lang('Duration'), array($icon('bi-clock', 'text-primary'), $span($s['duration'], 'pg-salon-figure', lang('Text')))),
+                            $el('div', 'd-flex align-items-center gap-1', lang('Price'), array($icon('bi-tag', 'text-primary'), $span($s['price'], 'pg-salon-figure fw-semibold', lang('Text')))),
+                        )),
+                        $link(lang('Book this treatment'), '{{page:appointment}}?' . $appointment_query(array('service' => $s['title'])), 'btn btn-primary px-4'),
+                    ), '', '5', '', '12', 'd-flex flex-column align-items-lg-end gap-2'),
+                ), '4', '', 'align-items-end'),
+            )), $fade_in),
+            $fx($row(array(
+                $stage(2, lang('30 min'), lang('Consultation'), lang('Your hair, your photos and the shade, chosen together.')),
+                $stage(2, lang('30 min'), lang('Sectioning'), lang('Fine sections, painted where the sun would lighten them.')),
+                $stage(4, lang('60 min'), lang('Colour'), lang('The lightener develops while you rest, with tea and a magazine.'), true),
+                $stage(2, lang('30 min'), lang('Wash & gloss'), lang('A gloss evens the tone, then a head massage at the basin.')),
+                $stage(2, lang('30 min'), lang('Cut & finish'), lang('A tidy of the ends and a blow-dry to take home.')),
+            ), '4', '', 'g-lg-3'), array('effect' => 'slide-up', 'trigger' => 'view', 'duration' => 600, 'delay' => 200, 'stagger' => 120, 'distance' => 20)),
+            $el('ul', 'list-unstyled d-flex flex-wrap gap-3 gap-lg-4 small mt-5 mb-0 pt-4 border-top', lang('Good to Know'), array(
+                $fact('bi-droplet-half', lang('A patch test at least 48 hours before a first colour')),
+                $fact('bi-camera', lang('Bring photos of looks you like')),
+                $fact('bi-cup-hot', lang('Tea, coffee and fresh juice while you wait')),
+            )),
+        )),
+    ));
+};
+
+// Salon: Aftercare & Rebooking — how long five of the salon's services
+// last, when to come back and the one thing to do at home, beside the way
+// to book the next visit. The words fade in, the rows one after another.
+$salon_aftercare = function () use ($el, $heading, $para, $link, $span, $icon, $attr, $container, $row, $col, $fx, $fade_in, $services) {
+    $cell = function ($tag, $text, $class, $scope = '') use ($el, $span, $attr) {
+        $extra = $scope !== '' ? array('_attrs' => array($attr('scope', $scope))) : array();
+        return $el($tag, $class, $tag === 'th' ? lang('Header Cell') : lang('Cell'), array($span($text, '', lang('Text'))), $extra);
+    };
+    $care = function ($key, $lasts, $back, $home) use ($el, $cell, $services) {
+        $name = $services[$key]['title'];
+        return $el('tr', '', $name, array(
+            $cell('th', $name, 'fw-semibold text-nowrap', 'row'),
+            $cell('td', $lasts, 'pg-salon-figure'),
+            $cell('td', $back, 'pg-salon-figure fw-semibold text-body-emphasis'),
+            $cell('td', $home, 'small text-body-secondary'),
+        ));
+    };
+    $tick = function ($text) use ($el, $icon, $span) {
+        return $el('li', 'd-flex align-items-start gap-2', lang('Item'), array($icon('bi-check2'), $span($text, '', lang('Text'))));
+    };
+    $table = $el('table', 'table align-middle mb-0', lang('Aftercare Table'), array(
+        $el('caption', 'visually-hidden', lang('Table Caption'), array($span(lang('How long each treatment lasts and when to come back'), '', lang('Text')))),
+        $el('thead', '', lang('Table Head'), array(
+            $el('tr', '', lang('Head Row'), array(
+                $cell('th', lang('Treatment'), '', 'col'),
+                $cell('th', lang('Lasts'), 'text-nowrap', 'col'),
+                $cell('th', lang('Come back'), 'text-nowrap', 'col'),
+                $cell('th', lang('At home'), 'text-nowrap', 'col'),
+            )),
+        )),
+        $fx($el('tbody', '', lang('Table Body'), array(
+            $care('cut', lang('6–8 weeks'), lang('Every 6 weeks'), lang('A heat spray before every blow-dry.')),
+            $care('colour', lang('6–8 weeks'), lang('Every 6–8 weeks'), lang('Colour-safe shampoo and cool water.')),
+            $care('balayage', lang('3–4 months'), lang('A gloss every 8 weeks'), lang('A purple shampoo once a week.')),
+            $care('mani', lang('2–3 weeks'), lang('Every 3 weeks'), lang('Cuticle oil every evening.')),
+            $care('brows', lang('6–8 weeks'), lang('Every 8 weeks'), lang('No water or steam for the first day.')),
+        )), array('effect' => 'fade', 'trigger' => 'view', 'duration' => 500, 'stagger' => 90)),
+    ));
+    return $el('section', 'py-5 border-top', lang('Salon Aftercare'), array(
+        $container(array(
+            $fx($el('div', 'mb-4', lang('Section Header'), array(
+                $para(lang('Aftercare'), 'psl-eyebrow d-block mb-3 small fw-semibold text-uppercase text-primary'),
+                $heading('h2', lang('Keep the look for longer'), 'display-6 fw-bold mb-2'),
+                $para(lang('How long each treatment lasts, when it is time to come back, and the one thing to do at home.'), 'lead text-body-secondary mb-0'),
+            )), $fade_in),
+            $row(array(
+                $col(array(
+                    $el('div', 'table-responsive position-relative rounded-4 border bg-body p-2 p-md-3', lang('Table Wrap'), array($table), array('_attrs' => array(
+                        $attr('role', 'region'),
+                        $attr('aria-label', lang('How long each treatment lasts')),
+                        $attr('tabindex', '0'),
+                    ))),
+                ), '', '8'),
+                $col(array(
+                    $el('div', 'card h-100 border-0 rounded-4 bg-primary-subtle text-primary-emphasis', lang('Rebooking Card'), array(
+                        $el('div', 'card-body d-flex flex-column p-4', lang('Card Body'), array(
+                            $icon('bi-calendar2-heart', 'fs-2 mb-3'),
+                            $heading('h3', lang('Book your next visit before you leave'), 'h5 fw-bold mb-3'),
+                            $el('ul', 'list-unstyled d-grid gap-2 small mb-4', lang('Reasons'), array(
+                                $tick(lang('The same stylist and your favourite time')),
+                                $tick(lang('A reminder by e-mail a week before')),
+                                $tick(lang('Change it any time under your booking')),
+                            )),
+                            $el('div', 'mt-auto', lang('Button Wrap'), array(
+                                $link(lang('Book Your Next Visit'), '{{page:appointment}}', 'btn btn-primary px-4'),
+                            )),
+                        )),
+                    )),
+                ), '', '4'),
+            ), '4'),
+        )),
+    ));
+};
+
 // ── Home ────────────────────────────────────────────────────────────────
-// The way to book, the categories, the featured services, the team, how
-// booking works, a strip of the lookbook, what clients say and the newest
-// posts.
+// Who is in today and the way to book, the categories, the signature
+// treatment stage by stage, the team, a strip of the lookbook, what
+// clients say and the newest posts. Headings fade in, card rows rise.
 
 // A category card of the home page, linked to its section of the services
 // page.
@@ -52,7 +258,7 @@ foreach ($team as $key => $t) {
             $el('div', 'card-body p-3', lang('Card Body'), array(
                 $image($portrait($t['name'], 320), $t['name'], 'img-fluid rounded-circle object-fit-cover mb-3', array('width' => '144', 'height' => '144', '_attrs' => array($attr('loading', 'lazy')))),
                 $heading('h3', $t['name'], 'h6 fw-semibold mb-1'),
-                $para($t['role'], 'small text-primary mb-0'),
+                $para($t['role'], 'small text-body-secondary mb-0'),
             )),
         ), array('href' => '{{page:team}}#member-' . $key)),
     ), '', '3', '', '6');
@@ -82,19 +288,6 @@ $testimonial = function ($quote, $who, $what) use ($el, $para, $stars, $col) {
     ), '', '4');
 };
 
-// The featured services: one of each category, with its price.
-$featured = array();
-foreach (array('balayage', 'mani', 'facial', 'bridal') as $key) {
-    $s = $services[$key];
-    $featured[] = $el('li', 'list-group-item d-flex justify-content-between align-items-start gap-3 px-0 py-3 bg-transparent', $s['title'], array(
-        $el('div', '', lang('Text'), array(
-            $heading('h3', $s['title'], 'h6 fw-semibold mb-1'),
-            $para($s['duration'], 'small text-body-secondary mb-0'),
-        )),
-        $span($s['price'], 'fw-semibold text-nowrap', lang('Price')),
-    ));
-}
-
 $public_pages[] = array(
     'key'              => 'home',
     'name'             => lang('home'),
@@ -102,132 +295,58 @@ $public_pages[] = array(
     'title'            => lang('Home Page'),
     'meta_description' => lang('Hair, nails, skin and make-up by a small team. See the prices, choose your stylist and book online.'),
     'tree'             => $page(array(
-        // The way to book: the words and buttons on the left, a picture of
-        // the studio with the hours on the right.
-        $el('section', 'psl-hero py-5 overflow-hidden', lang('Hero'), array(
-            $container(array(
-                $row(array(
-                    $col(array(
-                        $para(lang('Hair · Nails · Skin · Make-up'), 'psl-eyebrow text-uppercase fw-semibold text-primary mb-3'),
-                        $heading('h1', lang('Feel like yourself, only more so'), 'display-4 fw-semibold mb-3'),
-                        $para(lang('A calm studio and a small team who listen first. Choose your service and stylist online; we confirm your time by e-mail.'), 'lead text-body-secondary mb-4'),
-                        $el('div', 'd-flex flex-wrap gap-2 mb-4', lang('Buttons'), array(
-                            $link(lang('Book Now'), '{{page:appointment}}', 'btn btn-primary btn-lg px-4'),
-                            $link(lang('Services & Prices'), '{{page:services}}', 'btn btn-outline-secondary btn-lg px-4'),
-                        )),
-                        $el('div', 'd-flex align-items-center gap-3', lang('Rating'), array(
-                            $stars(),
-                            $span(lang('4.9 from 320 client reviews'), 'small text-body-secondary', lang('Text')),
-                        )),
-                    ), '', '6'),
-                    $col(array(
-                        $el('div', 'position-relative', lang('Picture Area'), array(
-                            $el('div', 'ratio ratio-4x3 rounded-4 overflow-hidden shadow-sm', lang('Picture Frame'), array(
-                                $image($photo('hero', 1200, 900), lang('The studio, with two styling chairs by the window'), 'object-fit-cover'),
-                            )),
-                            $el('div', 'card border-0 shadow position-absolute bottom-0 start-0 m-3', lang('Hours Card'), array(
-                                $el('div', 'card-body py-3 px-4', lang('Card Body'), array(
-                                    $el('p', 'd-flex align-items-center gap-2 fw-semibold mb-2', lang('Title'), array(
-                                        $icon('bi-clock', 'text-primary'),
-                                        $span(lang('Opening hours'), '', lang('Text')),
-                                    )),
-                                    $hours(),
-                                )),
-                            )),
-                        )),
-                    ), '', '6'),
-                ), '4', '', 'g-lg-5 align-items-center'),
-            )),
-        )),
+        $salon_hero(),
 
         // The categories.
         $el('section', 'py-5 border-top', lang('Services'), array(
             $container(array(
-                $section_header(lang('What we do'), lang('Our services'), lang('All services and prices'), '{{page:services}}'),
-                $row($category_cards, '4'),
+                $fx($section_header(lang('What we do'), lang('Our services'), lang('All services and prices'), '{{page:services}}'), $fade_in),
+                $rise($row($category_cards, '4')),
             )),
         )),
 
-        // The featured services beside a picture.
-        $el('section', 'py-5 bg-body-tertiary', lang('Favourites'), array(
-            $container(array(
-                $row(array(
-                    $col(array(
-                        $el('div', 'ratio ratio-1x1 rounded-4 overflow-hidden', lang('Picture Frame'), array(
-                            $image($photo('favourites', 900, 900), lang('A colourist painting balayage onto long hair'), 'object-fit-cover', array('_attrs' => array($attr('loading', 'lazy')))),
-                        )),
-                    ), '', '5'),
-                    $col(array(
-                        $para(lang('Client favourites'), 'small text-uppercase fw-semibold text-primary mb-1'),
-                        $heading('h2', lang('What clients book most'), 'h3 fw-semibold mb-3'),
-                        $el('ul', 'list-group list-group-flush mb-4', lang('List'), $featured),
-                        $link(lang('Book a favourite'), '{{page:appointment}}', 'btn btn-primary px-4'),
-                    ), '', '7'),
-                ), '4', '', 'g-lg-5 align-items-center'),
-            )),
-        )),
+        $salon_ritual(),
 
         // The team.
-        $el('section', 'py-5', lang('Our Team'), array(
+        $el('section', 'py-5 bg-body-tertiary', lang('Our Team'), array(
             $container(array(
-                $section_header(lang('The team'), lang('Meet your stylists'), lang('The whole team'), '{{page:team}}'),
-                $row($member_cards, '4'),
-            )),
-        )),
-
-        // How booking works.
-        $el('section', 'py-5 border-top', lang('How It Works'), array(
-            $container(array(
-                $row(array(
-                    $col(array(
-                        $para(lang('Booking online'), 'small text-uppercase fw-semibold text-primary mb-1'),
-                        $heading('h2', lang('Booked in three steps'), 'h3 fw-semibold mb-3'),
-                        $para(lang('No account needed to begin: the form opens one for you, so you can follow your booking and write to us afterwards.'), 'text-body-secondary mb-4'),
-                        $link(lang('Book Now'), '{{page:appointment}}', 'btn btn-primary px-4'),
-                    ), '', '5'),
-                    $col(array(
-                        $el('ol', 'list-unstyled mb-0', lang('List'), array(
-                            $step(1, lang('Choose what you would like'), lang('The service, a stylist if you have one in mind, the day and a time of day.')),
-                            $step(2, lang('We confirm by e-mail'), lang('We check the diary and confirm your time, usually within the hour.')),
-                            $step(3, lang('Relax and enjoy'), lang('Arrive five minutes early. Need to change something? Write under your booking.')),
-                        )),
-                    ), '', '7'),
-                ), '4', '', 'g-lg-5 align-items-center'),
+                $fx($section_header(lang('The team'), lang('Meet your stylists'), lang('The whole team'), '{{page:team}}'), $fade_in),
+                $rise($row($member_cards, '4')),
             )),
         )),
 
         // A strip of the lookbook.
-        $el('section', 'py-5 bg-body-tertiary', lang('Lookbook'), array(
+        $el('section', 'py-5', lang('Lookbook'), array(
             $container(array(
-                $section_header(lang('Recent work'), lang('From the lookbook'), lang('See the lookbook'), '{{page:lookbook}}'),
-                $row(array(
+                $fx($section_header(lang('Recent work'), lang('From the lookbook'), lang('See the lookbook'), '{{page:lookbook}}'), $fade_in),
+                $rise($row(array(
                     $col(array($look('look-1', lang('Soft caramel balayage'))), '', '3', '', '6'),
                     $col(array($look('look-2', lang('Textured bob'))), '', '3', '', '6'),
                     $col(array($look('look-3', lang('Milky nude gel nails'))), '', '3', '', '6'),
                     $col(array($look('look-4', lang('Glowing bridal make-up'))), '', '3', '', '6'),
-                ), '4'),
+                ), '4'), 90),
             )),
         )),
 
         // What clients say: sample words for the salon to replace, and beside
         // them the salon's own Google reviews, which show once Google Reviews
         // is set up under Site Settings.
-        $el('section', 'py-5', lang('Testimonials'), array(
+        $el('section', 'py-5 bg-body-tertiary', lang('Testimonials'), array(
             $container(array(
-                $section_header(lang('Our clients'), lang('What clients say')),
-                $row(array(
+                $fx($section_header(lang('Our clients'), lang('What clients say')), $fade_in),
+                $rise($row(array(
                     $testimonial(lang('“Selin finally gave me the blonde I had been describing for years, and it grows out beautifully.”'), lang('Ece T.'), lang('Balayage & Highlights')),
                     $testimonial(lang('“My gel manicure lasted three full weeks. The studio is so calm I nearly fell asleep.”'), lang('Zeynep A.'), lang('Gel Manicure')),
                     $testimonial(lang('“Leyla did my wedding make-up. It looked perfect in every photo and lasted until the last dance.”'), lang('Burcu and Can Y.'), lang('Bridal Make-up')),
-                ), '4'),
+                ), '4')),
                 $widget('google_reviews'),
             )),
         )),
 
         // The blog's three newest posts.
-        $el('section', 'py-5 border-top', lang('From the Blog'), array(
+        $el('section', 'py-5', lang('From the Blog'), array(
             $container(array(
-                $section_header(lang('Beauty notes'), lang('From our blog'), lang('All posts'), '{{page:blog}}'),
+                $fx($section_header(lang('Beauty notes'), lang('From our blog'), lang('All posts'), '{{page:blog}}'), $fade_in),
                 $widget('home_posts'),
             )),
         )),
@@ -258,13 +377,15 @@ foreach ($categories as $key => $c) {
         $container(array(
             $row(array(
                 $col(array(
-                    $icon_tile($c['icon'], 'mb-3'),
-                    $heading('h2', $c['title'], 'h3 fw-semibold mb-2'),
-                    $para($c['text'], 'text-body-secondary mb-4'),
-                    $link(lang('Book this treatment'), '{{page:appointment}}', 'btn btn-outline-primary px-4'),
+                    $fx($el('div', '', lang('Category'), array(
+                        $icon_tile($c['icon'], 'mb-3'),
+                        $heading('h2', $c['title'], 'h3 fw-semibold mb-2'),
+                        $para($c['text'], 'text-body-secondary mb-4'),
+                        $link(lang('Book this treatment'), '{{page:appointment}}', 'btn btn-outline-primary px-4'),
+                    )), $fade_in),
                 ), '', '4'),
                 $col(array(
-                    $el('ul', 'list-group list-group-flush', lang('Price List'), $rows),
+                    $rise($el('ul', 'list-group list-group-flush', lang('Price List'), $rows), 80),
                 ), '', '8'),
             ), '4', '', 'g-lg-5'),
         )),
@@ -301,16 +422,18 @@ $public_pages[] = array(
         array($page_header(lang('Services & Prices'), lang('What each service includes, how long it takes and what it costs. Your stylist confirms the price before starting.'))),
         $category_sections,
         array(
-            $el('section', 'py-5 border-top', lang('Packages'), array(
+            // How long each lasts and when to come back, after the prices.
+            $salon_aftercare(),
+            $el('section', 'py-5 bg-body-tertiary', lang('Packages'), array(
                 $container(array(
-                    $section_header(lang('Treat yourself'), lang('Packages')),
-                    $row($package_cards, '4', '', 'align-items-stretch'),
+                    $fx($section_header(lang('Treat yourself'), lang('Packages')), $fade_in),
+                    $rise($row($package_cards, '4', '', 'align-items-stretch')),
                 )),
             ), $searchable('packages', lang('package, pamper day, bridal package, gift'))),
             // The gift cards on sale, with the shop (shop.php); without it
             // nothing stands here.
             $widget('gift_cards'),
-            $el('section', 'py-5 bg-body-tertiary', lang('FAQ'), array(
+            $el('section', 'py-5 border-top', lang('FAQ'), array(
                 $container(array(
                     $row(array(
                         $col(array(
@@ -378,11 +501,11 @@ $public_pages[] = array(
         $page_header(lang('Our Team'), lang('A small team who remember how you like it. Choose one, or let us find the first free time.')),
         $el('section', 'py-5', lang('Team'), array(
             $container(array(
-                $row($member_profiles, '4'),
-                $el('div', 'alert alert-primary d-flex gap-2 mt-4 mb-0', lang('Note'), array(
+                $rise($row($member_profiles, '4')),
+                $fx($el('div', 'alert alert-primary d-flex gap-2 mt-4 mb-0', lang('Note'), array(
                     $icon('bi-info-circle', 'mt-1'),
                     $span(lang('No preference? Choose "No preference" on the booking form and we book you with the first stylist free for the service.'), '', lang('Text')),
-                )),
+                )), $fade_in),
             )),
         )),
         $shared('booking_band'),
@@ -404,8 +527,8 @@ foreach ($looks as $key => $captions) {
         $cols[] = $col(array($look($key . '-' . ($i + 1), $caption)), '4', '3', '', '6');
     }
     $look_sections[] = $el('section', 'py-4', $categories[$key]['title'], array(
-        $heading('h2', $categories[$key]['title'], 'h4 fw-semibold mb-3'),
-        $row($cols, '3'),
+        $fx($heading('h2', $categories[$key]['title'], 'h4 fw-semibold mb-3'), $fade_in),
+        $rise($row($cols, '3'), 90),
     ), $searchable('looks-' . $key, $categories[$key]['topics']));
 }
 
@@ -447,9 +570,9 @@ $public_pages[] = array(
             $container(array(
                 $row(array(
                     $col(array(
-                        $el('div', 'ratio ratio-4x3 rounded-4 overflow-hidden', lang('Picture Frame'), array(
+                        $fx($el('div', 'ratio ratio-4x3 rounded-4 overflow-hidden', lang('Picture Frame'), array(
                             $image($photo('about', 1200, 900), lang('The salon\'s founder at work by the window'), 'object-fit-cover', array('_attrs' => array($attr('loading', 'lazy')))),
-                        )),
+                        )), $fade_in),
                     ), '', '6'),
                     $col(array(
                         $para(lang('Our story'), 'small text-uppercase fw-semibold text-primary mb-1'),
@@ -462,13 +585,13 @@ $public_pages[] = array(
         ), $searchable('our-story', lang('story, founder, history'))),
         $el('section', 'py-5 bg-body-tertiary', lang('Our Values'), array(
             $container(array(
-                $section_header(lang('What we care about'), lang('Our promise')),
-                $row(array(
+                $fx($section_header(lang('What we care about'), lang('Our promise')), $fade_in),
+                $rise($row(array(
                     $value('bi-ear', lang('We listen first'), lang('Every visit starts with a consultation, so you leave with the look you asked for.')),
                     $value('bi-flower1', lang('Kind products'), lang('Vegan, cruelty-free colour and care, without harsh smells.')),
                     $value('bi-shield-check', lang('Clean and safe'), lang('Tools sterilised after every client and single-use files for nails.')),
                     $value('bi-recycle', lang('Less waste'), lang('We recycle foils and colour tubes and refill our own bottles.')),
-                ), '4'),
+                ), '4')),
             )),
         ), $searchable('values', lang('vegan, cruelty-free, hygiene, sterilised, products'))),
         $shared('booking_band'),

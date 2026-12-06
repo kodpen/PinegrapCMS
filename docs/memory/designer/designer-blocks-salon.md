@@ -4,7 +4,7 @@ description: The Salon block family (salon- prefix): in today hero, treatment ti
 ---
 
 ## Where does it live?
-- `assets/js/style_designer_blocks_salon.js`, one `StyleDesigner.registerBlockFamily()` call ([[designer-block-family-files]]); prefix `salon-`, palette group "Salon" (`bi-scissors`). Built in step `salon-1` for the Beauty Salon template ([[design-template-salon]]); `salon-2` places it on the home and signature pages.
+- `assets/js/style_designer_blocks_salon.js`, one `StyleDesigner.registerBlockFamily()` call ([[designer-block-family-files]]); prefix `salon-`, palette group "Salon" (`bi-scissors`). Built in step `salon-1` for the Beauty Salon template ([[design-template-salon]]); `salon-2` placed the hero and timeline on the home and the aftercare on the services page ([[design-template-salon-pages]]).
 
 ## Which blocks does it hold?
 - `salon-hero` (Salon: In Today Hero): eyebrow, `h1`, lead, Book a Chair and See the Treatments, a star and the rating in words. Beside it a tall picture (`ratio pg-salon-tall`, 4:5) and over its corner "In the studio today" (`h2`): three stylists, each a round portrait (`pg-salon-avatar`), `h3` name, craft, and the next free time as a link. The card sits under the picture on a phone, over its lower left corner from 992 px (`pg-salon-float`). Words rise, stylists fade in (stagger 120), on load.

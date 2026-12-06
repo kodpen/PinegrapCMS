@@ -710,3 +710,110 @@ function test_salon_follows_the_theme()
 	pg_assert_same(0, strpos($json, 'fce7f3') !== false ? 1 : 0, 'no pink sample portrait');
 	pg_assert_true(strpos($json, 'f1f5f9\/334155') !== false, 'neutral sample portraits');
 }
+
+// 1.4.0 (salon-2): the home opens on the Salon family's In Today Hero and
+// shows the Treatment Timeline, the services page the Aftercare &
+// Rebooking table, each with the block's structure and rules; the home and
+// the signature pages move (each interaction kept as written by
+// pg_fx_normalize()), every pg-salon- class's rule ships in the User
+// Styles, the timeline's columns are its minutes and the links and widgets
+// the pages carried stay.
+function test_salon_pages_on_the_salon_blocks()
+{
+	$tpl = _pg_tpl_include(PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-salon.php');
+	pg_assert_true(version_compare($tpl['version'], '1.4.0', '>='), 'the version moved');
+	$styles = json_decode($tpl['assets']['css'], true);
+	$css = $styles[0]['content'];
+	$labels_on = array(
+		'home'     => array('Salon Hero', 'Services', 'Salon Treatment Timeline', 'Our Team', 'Lookbook', 'Testimonials', 'From the Blog'),
+		'services' => array('Salon Aftercare', 'Packages', 'FAQ'),
+		'team'     => array('Team'),
+		'lookbook' => array('Looks'),
+		'about'    => array('Our Story', 'Our Values'),
+	);
+	$pages = array();
+	foreach ($tpl['pages'] as $p) $pages[$p['key']] = $p;
+	foreach ($labels_on as $key => $want) {
+		$nodes = array();
+		_test_salon_nodes($pages[$key]['tree'], $nodes);
+		$labels = array();
+		$h1 = $effects = 0;
+		$classes = '';
+		foreach ($nodes as $n) {
+			$classes .= ' ' . (isset($n['props']['cssClass']) ? $n['props']['cssClass'] : '');
+			if (isset($n['props']['_label'])) $labels[] = $n['props']['_label'];
+			if ((isset($n['props']['tag']) ? $n['props']['tag'] : '') === 'h1') $h1++;
+			if (!isset($n['props']['_fx'])) continue;
+			$effects++;
+			$kept = pg_fx_normalize($n['props']['_fx']);
+			foreach ($n['props']['_fx'] as $field => $value) {
+				pg_assert_true(is_array($kept) && isset($kept[$field]) && $kept[$field] === $value, "$key: $field is kept as written");
+			}
+		}
+		pg_assert_same(1, $h1, "$key: one h1");
+		pg_assert_true($effects > 0, "$key: the page moves");
+		foreach ($want as $label) pg_assert_true(in_array(lang($label), $labels, true), "$key: places $label");
+		preg_match_all('/(?<![\w-])pg-salon-[a-z0-9-]+(?![\w-])/', $classes, $m);
+		foreach (array_unique($m[0]) as $c) pg_assert_contains('.' . $c, $css, "$key: the rule of $c ships");
+	}
+
+	$d = _test_salon_load();
+	$home = json_encode($pages['home']['tree'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+	pg_assert_true(strpos($home, '"text":"' . lang('Book a Chair') . '","href":"{{page:appointment}}"') !== false, 'the hero opens the booking form');
+	pg_assert_true(strpos($home, '"text":"' . lang('See the Treatments') . '","href":"{{page:services}}"') !== false, 'the hero opens the services');
+	foreach (array('home_posts', 'google_reviews') as $w) {
+		pg_assert_true(strpos($home, '"templateWidget":"' . $w . '"') !== false, "the home places $w");
+	}
+
+	$nodes = array();
+	_test_salon_nodes($pages['home']['tree'], $nodes);
+	$avatars = $free = $bars = $main = $minutes = $cols = 0;
+	foreach ($nodes as $n) {
+		$cls = ' ' . (isset($n['props']['cssClass']) ? $n['props']['cssClass'] : '') . ' ';
+		if (strpos($cls, ' pg-salon-avatar ') !== false) {
+			$avatars++;
+			pg_assert_contains('f1f5f9/334155', $n['props']['src'], 'a neutral portrait');
+		}
+		if (strpos($cls, ' pg-salon-figure ') !== false && isset($n['props']['href'])) {
+			$free++;
+			pg_assert_same('{{page:book_online}}', $n['props']['href'], 'a free time opens the free times');
+		}
+		if (strpos($cls, ' pg-salon-seg ') !== false) {
+			$bars++;
+			$main += strpos($cls, ' text-bg-primary ') !== false ? 1 : 0;
+		}
+		if (isset($n['props']['_label']) && $n['props']['_label'] === lang('Stage')) {
+			pg_assert_true((bool)preg_match('/^(\d+) min$/', $n['children'][1]['props']['text'], $m), 'a stage gives its minutes');
+			$minutes += (int)$m[1];
+		}
+		if ($n['type'] === 'col' && isset($n['children'][0]['props']['_label']) && $n['children'][0]['props']['_label'] === lang('Stage')) {
+			pg_assert_same('6', $n['props']['md'], 'two stages to a row on a tablet');
+			pg_assert_same((int)$n['props']['lg'] * 15, (int)preg_replace('/\D/', '', $n['children'][0]['children'][1]['props']['text']), 'a column is fifteen minutes');
+			$cols += (int)$n['props']['lg'];
+		}
+	}
+	pg_assert_same(3, $avatars, 'three stylists in today');
+	pg_assert_same(3, $free, 'each with a free time');
+	pg_assert_same(5, $bars, 'five stages');
+	pg_assert_same(1, $main, 'one stage in the primary');
+	pg_assert_same(12, $cols, 'the stages fill the row');
+	pg_assert_same((int)$d['services']['balayage']['duration'], $minutes, 'the stages add up to the treatment\'s time');
+
+	// The aftercare table: four head cells, a row head per service named
+	// as the services list them.
+	$nodes = array();
+	_test_salon_nodes($pages['services']['tree'], $nodes);
+	$col_heads = $row_heads = array();
+	foreach ($nodes as $n) {
+		if ((isset($n['props']['tag']) ? $n['props']['tag'] : '') !== 'th') continue;
+		$scope = '';
+		foreach ($n['props']['_attrs'] as $a) if ($a['name'] === 'scope') $scope = $a['value'];
+		if ($scope === 'col') $col_heads[] = $n['children'][0]['props']['text'];
+		if ($scope === 'row') $row_heads[] = $n['children'][0]['props']['text'];
+	}
+	pg_assert_same(array(lang('Treatment'), lang('Lasts'), lang('Come back'), lang('At home')), $col_heads);
+	pg_assert_same(5, count($row_heads), 'five treatments');
+	$titles = array();
+	foreach ($d['services'] as $s) $titles[] = $s['title'];
+	foreach ($row_heads as $h) pg_assert_true(in_array($h, $titles, true), "$h is a service");
+}
