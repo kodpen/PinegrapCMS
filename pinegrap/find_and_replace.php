@@ -39,6 +39,11 @@ $all_table_defs = [
         'name_column'  => 'style_name',
         'extra_select' => [],
         'extra_join'   => '',
+        // A visual design's code is drawn from its tree by every designer
+        // save (a replace here would be lost and differ from the tree until
+        // then) and its edit screen is the designer; its words are searched
+        // under Designer Pages and Shared Components.
+        'base_where'   => "COALESCE(style_layout, '') <> 'visual_designer'",
         'columns'      => ['style_code'],
         'column_labels' => ['style_code' => lang('Code')],
         'edit_url'     => 'edit_custom_style.php?id={style_id}',

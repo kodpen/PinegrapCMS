@@ -128,3 +128,18 @@ function test_find_replace_rules_screen_pins_results()
 	pg_assert_contains('pg_find_replace_merge_records(', $source, 'submitted form rows are counted per submission');
 	pg_assert_contains('$find_results_limit', $source, 'the results are capped per type');
 }
+
+// A visual design's code is drawn from its tree on every designer save and
+// its edit link (edit_custom_style.php) refuses a design: Page Styles reads
+// only the styles whose code is their own.
+function test_find_replace_rules_page_styles_leave_out_designs()
+{
+	$source = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/find_and_replace.php');
+	$start = strpos($source, "'style' => [");
+	$end = strpos($source, "'pregion' => [");
+	$def = substr($source, (int) $start, (int) $end - (int) $start);
+
+	pg_assert_true(($start !== false) && ($end !== false), 'the Page Styles definition is found');
+	pg_assert_contains("'base_where'", $def, 'Page Styles has a fixed condition');
+	pg_assert_contains("<> 'visual_designer'", $def, 'a visual design is not searched or replaced');
+}
