@@ -225,6 +225,7 @@
 - design-template-carrental-desks-map.md: Car Rental template 2.1.0 (TR25): the Map of places block over the Rental Desks list on the locations page, the Add a Desk form seeded with the three desks, its links, the features forms and maps
 - design-template-carrental-pages.md: Car Rental template 2.0.0: home and extras on the Car Rental blocks, motion on the other public pages: the builders, each page's composition, the cover data, what could not be done, the test
 - design-template-carrental.md: Car Rental template (pinegrap-carrental): the fleet as a collection, booking requests with extras and deals, business rentals, desks, extras, deals and terms as fixed content, pcr- look, tests.
+- design-template-charity-pages.md: Charity template 1.2.0 (charity-2): home and signature pages on the Charity block family, where each block sits, its links, motion, what stayed, tests
 - design-template-charity-theme.md: Charity template 1.1.1 (charity-1): what was fixed so its pages follow the palette and the look, what keeps a fixed colour and why, what was opened on a sandbox, the tests
 - design-template-charity-volunteer-shifts.md: Charity template 1.1.0 (TR7): the public Volunteer Shifts page linked from Get Involved, the offer's free-days field a volunteer programme reads, My Account's My Shifts, its features
 - design-template-charity.md: Charity template (pinegrap-charity): causes and campaigns with progress, gifts as donation products, pledges and volunteers followed from the account, events, reports, News, pch- look, tests.

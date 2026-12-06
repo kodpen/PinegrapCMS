@@ -107,6 +107,7 @@ description: Generated from the module field of the memory files: each includes/
 - `classic_style_design`: [[bug-hunt-areas-classic-style-design]], [[classic-style-design-files]], [[classic-style-design-save]], [[classic-style-folder-pages]], [[classic-style-to-design]], [[legacy-frame-split]]
 - `classic_style_door`: [[classic-style-editor-door]]
 - `cloud_file_picker`: [[bug-hunt-areas-cloud-file-picker]], [[cloud-file-picker]], [[cloud-file-picker-onedrive]]
+- `cloudflare_connection`: [[cloudflare-connection]]
 - `cloudflare_tools`: [[cloudflare-dns-dialog]], [[cloudflare-image-vary-rule]], [[cloudflare-image-vary-rule-plan]], [[cloudflare-tools-failed-reads]], [[cloudflare-tools-read-dates]], [[cloudflare-tools-token-refused]], [[panel-turkish-terms-2]]
 - `collection_pages`: [[collection-pages]], [[collection-pages-made]]
 - `collection_rows`: [[collection-rows]], [[collection-rows-delete-history]], [[collection-rows-list]], [[collection-rows-outside]], [[collection-rows-site-form]], [[collection-rows-writer]]
