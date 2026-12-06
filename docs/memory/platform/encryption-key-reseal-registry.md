@@ -25,8 +25,8 @@ module: reseal
 ## Is the save request enough for a big site?
 - Not measured yet (`seconds` gives it); the time limit is lifted. Moving the re-seal to the general job would be a decision question.
 
-## Why is a JSON value checked after opening?
-- `iv` and `connect` values are AES-256-CBC without a MAC: a wrong key passes the padding check about once in 256 tries. `connect` values and `json` entries must decode to an array. A non-JSON value not sealed with the old key can be re-sealed as garbage; it was unreadable already.
+## How is a value under the wrong key told apart?
+- `platform/encryption-key-reseal-wrong-key.md`.
 
 ## Which helpers take a key?
 - `encrypt_string_with_iv()`, `decode_ssl_keys()`, `pg_connect_seal()`, `pg_connect_unseal()`, `pg_connect_can_seal()`: a last `$key = null`, null is `ENCRYPTION_KEY`. `pg_ssl_keys_open()` answers `null` instead of `''` when a value does not open.
