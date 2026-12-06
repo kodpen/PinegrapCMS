@@ -215,7 +215,7 @@ function pg_form_summary_queries($filter, $page_ids, array $counted = array())
             'params' => $joined['params'],
         ),
         'latest' => array(
-            'sql' => 'SELECT forms.id AS form_id, forms.submitted_timestamp AS submitted, LEFT(form_data.data, '
+            'sql' => 'SELECT forms.id AS form_id, forms.submitted_timestamp AS submitted, form_data.type AS type, LEFT(form_data.data, '
                 . pg_form_summary_latest_length() . ') AS answer '
                 . $joined['sql'] . $field . " AND (TRIM(form_data.data) <> '')"
                 . ' ORDER BY forms.submitted_timestamp DESC, forms.id DESC LIMIT ' . pg_form_summary_latest_count(),
@@ -618,6 +618,28 @@ function pg_form_summary_tables($entries)
     return $out;
 }
 
+/**
+ * A text answer as the summary shows it: a rich-text text area's answer
+ * (stored as HTML, form_data.type 'html') as its words, the markup and a
+ * tag cut by the length limit taken off; any other answer as stored. Pure.
+ *
+ * @param string $answer the stored answer
+ * @param string $type   form_data.type
+ * @return string
+ */
+function pg_form_summary_answer_text($answer, $type)
+{
+    $answer = (string) $answer;
+
+    if ((string) $type !== 'html') {
+        return $answer;
+    }
+
+    $answer = preg_replace('/<(br|\/p|\/div|\/li|\/h[1-6])\b[^>]*>/i', '$0 ', $answer);
+
+    return trim(preg_replace('/[\s\x{00A0}]+/u', ' ', html_entity_decode(strip_tags($answer), ENT_QUOTES, 'UTF-8')));
+}
+
 // A LIKE pattern that matches $text at the start, with '!' as the escape.
 function pg_form_summary_like_start($text)
 {
@@ -812,7 +834,11 @@ function pg_form_summary($user, $page_ids, array $deps = array())
                 $rows = $run($query['sql'], $query['params']);
 
                 foreach ((is_array($rows) ? $rows : array()) as $row) {
-                    $entry['latest'][] = array('form_id' => (int) $row['form_id'], 'submitted' => (int) $row['submitted'], 'text' => (string) $row['answer']);
+                    $text = pg_form_summary_answer_text($row['answer'] ?? '', $row['type'] ?? '');
+
+                    if ($text !== '') {
+                        $entry['latest'][] = array('form_id' => (int) $row['form_id'], 'submitted' => (int) $row['submitted'], 'text' => $text);
+                    }
                 }
             }
         }

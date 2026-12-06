@@ -521,3 +521,28 @@ function test_form_summary_cards()
 	$xss = pg_form_summary_card_body(array('shape' => 'text', 'answers' => 1, 'latest' => array(array('text' => '<b>x</b>'))), 'u');
 	pg_assert_contains('&lt;b&gt;x&lt;/b&gt;', $xss);
 }
+
+function test_form_summary_rich_text_answer_is_plain()
+{
+	// A rich-text text area stores its answer as HTML (form_data.type
+	// 'html'): the summary shows its words, not its markup.
+	pg_assert_same('Hello & welcome back', pg_form_summary_answer_text("<p>Hello&nbsp;&amp; <b>welcome</b></p>\n<p>back</p>", 'html'));
+	pg_assert_same('Cut in a', pg_form_summary_answer_text('<p>Cut in a</p><a hre', 'html'), 'a tag cut by the length limit');
+	pg_assert_same('<b>typed</b>', pg_form_summary_answer_text('<b>typed</b>', 'standard'), 'a plain answer as typed');
+
+	$db = form_summary_test_db();
+	$db['ORDER BY forms.submitted_timestamp DESC'] = array(
+		array('form_id' => '9', 'submitted' => '1900', 'answer' => '<p>Lovely <em>food</em></p>', 'type' => 'html'),
+		array('form_id' => '8', 'submitted' => '1800', 'answer' => '<p></p>', 'type' => 'html'),
+		array('form_id' => '7', 'submitted' => '1700', 'answer' => 'a < b', 'type' => 'standard'),
+	);
+	$text = form_summary_test_entry(form_summary_test_summary($log, null, $db), 4);
+
+	pg_assert_same(array('Lovely food', 'a < b'), array_column($text['latest'], 'text'), 'an answer with no words left out');
+
+	foreach ($log as $query) {
+		if (strpos($query['sql'], 'ORDER BY forms.submitted_timestamp DESC') !== false) {
+			pg_assert_contains('form_data.type AS type', $query['sql']);
+		}
+	}
+}
