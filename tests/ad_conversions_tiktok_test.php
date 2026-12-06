@@ -253,3 +253,19 @@ function test_ad_conversions_tiktok_lead_and_counter_sale()
 	pg_assert_same(125.5, $web['properties']['value'], 'the amount goes');
 }
 
+
+// The order's reference behind each event id that names an order: the
+// purchase's own, begin checkout's checkout-<ref>, add to cart's
+// cart-<ref>-<n>; none for a Lead or a registration.
+function test_ad_conversions_tiktok_order_reference()
+{
+	pg_assert_same('R7K2Q9ABCD', pg_ad_conversion_tiktok_order_reference('purchase', 'R7K2Q9ABCD'), 'a purchase is the reference');
+	pg_assert_same('R7K2Q9ABCD', pg_ad_conversion_tiktok_order_reference('begin_checkout', 'checkout-R7K2Q9ABCD'), 'begin checkout');
+	pg_assert_same('R7K2Q9ABCD', pg_ad_conversion_tiktok_order_reference('add_to_cart', 'cart-R7K2Q9ABCD-3'), 'add to cart');
+	pg_assert_same('R7K2Q9ABCD', pg_ad_conversion_tiktok_order_reference('add_to_cart', 'cart-R7K2Q9ABCD-12'), 'a later add');
+	pg_assert_same('', pg_ad_conversion_tiktok_order_reference('add_to_cart', 'cart-R7K2Q9ABCD'), 'no add number');
+	pg_assert_same('', pg_ad_conversion_tiktok_order_reference('begin_checkout', 'R7K2Q9ABCD'), 'no prefix');
+	pg_assert_same('', pg_ad_conversion_tiktok_order_reference('lead', 'lead-F1'), 'a Lead has no order');
+	pg_assert_same('', pg_ad_conversion_tiktok_order_reference('complete_registration', 'reg-7'), 'a registration has no order');
+	pg_assert_same('', pg_ad_conversion_tiktok_order_reference('purchase', ''), 'no event id');
+}
