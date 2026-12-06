@@ -284,7 +284,7 @@ return array(
     // The template's own look: its pgl- rules in one User Styles entry, and
     // its two fonts.
     'assets'      => array(
-        'css'   => pg_design_template_user_styles(array('artgallery-wall', 'artgallery-invitation'), $gallery_css),
+        'css'   => pg_design_template_user_styles(array('artgallery-wall', 'artgallery-roster', 'artgallery-invitation'), $gallery_css),
         'fonts' => json_encode($gallery_fonts),
     ),
 );

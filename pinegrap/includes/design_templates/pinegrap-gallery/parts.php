@@ -519,6 +519,46 @@ $hang = function ($id, $eyebrow, $title, $lead, $hang, $more_text, $more_href, $
     ), $searchable($id, $topics));
 };
 
+// Artist Roster: the artists the gallery represents as a typographic
+// index beside a header column, each name a link over its whole line to
+// the works in the artist's medium, with the medium, where the studio is
+// and a work's picture shown beside the name under the pointer (from lg
+// up). The header fades and the names rise one after another on view.
+$roster = function ($id, $eyebrow, $title, $lead, $more_text, $more_href, $topics = '')
+    use ($el, $heading, $para, $link, $span, $image, $container, $row, $col, $attr, $fx, $searchable, $query, $photo, $artists, $mediums) {
+    $items = array();
+    foreach ($artists as $key => $a) {
+        $items[] = $el('li', 'pg-ag-artist position-relative', $a['name'], array(
+            $el('h3', 'display-6 mb-1 mb-lg-0', $a['name'], array(
+                $link($a['name'], '{{page:works}}?' . $query(array('medium' => $mediums[$a['medium']])), 'link-body-emphasis text-decoration-none stretched-link',
+                    array($attr('aria-label', sprintf(lang('Works by %s'), $a['name'])))),
+            )),
+            $el('div', 'small', lang('Details'), array(
+                $span($mediums[$a['medium']], 'd-block fw-semibold', lang('Medium')),
+                $span($a['based'], 'd-block text-body-secondary', lang('Studio')),
+            )),
+            // A decoration: the name says where the link goes.
+            $image($photo('roster-' . $key, 240, 240), '', 'pg-ag-peek', array(
+                'width' => '240', 'height' => '240', '_attrs' => array($attr('loading', 'lazy')),
+            )),
+        ));
+    }
+    return $el('section', 'py-5', $title, array(
+        $container(array(
+            $row(array(
+                $col(array($fx($el('div', '', lang('Section Header'), array(
+                    $span($eyebrow, 'd-block small fw-semibold text-uppercase text-body-secondary mb-2', lang('Eyebrow')),
+                    $heading('h2', $title, 'pgl-display display-6 mb-3'),
+                    $para($lead, 'text-body-secondary mb-4'),
+                    $link($more_text, $more_href, 'btn btn-outline-primary rounded-0 px-4'),
+                )), array('effect' => 'fade', 'trigger' => 'view', 'duration' => 700))), '4'),
+                $col(array($fx($el('ol', 'pg-ag-roster', lang('Artists'), $items),
+                    array('effect' => 'slide-up', 'trigger' => 'view', 'stagger' => 80))), '8'),
+            ), '4', '', 'g-lg-5'),
+        )),
+    ), $searchable($id, $topics));
+};
+
 // Private View Invitation: the printed card of an exhibition's opening
 // night on a tinted band: the exhibition, its artists, the evening, how
 // long it runs and where, a viewing request with the exhibition chosen and

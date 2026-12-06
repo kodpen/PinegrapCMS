@@ -63,7 +63,8 @@ $installation_view = function ($n, $sample_key) use ($col, $optional_image, $pho
 
 // ── Pages ───────────────────────────────────────────────────────────────
 
-// Every exhibition, narrowed by state from the address.
+// Every exhibition, narrowed by state from the address, then the next
+// opening night as an invitation and the works now on the walls.
 $exhibition_pages[] = array(
     'key'              => 'exhibitions',
     'name'             => lang('exhibitions'),
@@ -85,6 +86,24 @@ $exhibition_pages[] = array(
                 $widget('exhibitions_list'),
             )),
         ), $searchable('gl-exhibitions', lang('exhibitions, shows, now on, coming soon, past, opening night, private view'))),
+
+        // The next opening night as a printed invitation (the Art Gallery:
+        // Private View Invitation block).
+        $private_view('gl-exhibitions-opening', 'night_lines', lang('Thursday, 6 to 9 pm'),
+            lang('opening night, private view, invitation, preview, launch')),
+
+        // The works of the exhibitions now on, hung side by side with their
+        // wall labels (the Art Gallery: Hang block).
+        $hang('gl-exhibitions-hang', lang('Now On'), lang('In the exhibitions now'),
+            lang('The works of the exhibitions on the walls, each with its wall label and whether it is still available.'),
+            array(
+                'last_table'   => array('large', 1200, 960, lang('A large painting of a café table after closing time')),
+                'harbour_beam' => array('', 700, 1000, lang('A tall sculpture of a salvaged steel beam on a limestone base')),
+                'window_seat'  => array('', 800, 1000, lang('A painting of an empty chair turned to a window')),
+                'ash_vessel'   => array('small', 900, 900, lang('A wood-fired stoneware vessel with an ash glaze')),
+                'small_gate'   => array('', 600, 800, lang('A small forged steel sculpture shaped like a gate')),
+            ),
+            lang('Browse the Works'), '{{page:works}}', lang('works on show, wall label, available, reserved, sold')),
     )),
 );
 
