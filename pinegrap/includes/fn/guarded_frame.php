@@ -124,12 +124,16 @@ function pg_guarded_frame_is_page_name($name)
  * The Content-Security-Policy of the shell. The document inside inherits
  * it (srcdoc), so it is the document's policy too. Pure.
  *
- * @param string $mode     script, static or mail
- * @param string $nonce    the static shell's own script and style
- * @param bool   $pictures a mail's pictures from outside may load
+ * @param string   $mode     script, static or mail
+ * @param string   $nonce    the static shell's own script and style
+ * @param bool     $pictures a mail's pictures from outside may load
+ * @param string[] $stores   the mail mode only: origins that answer the
+ *                           mail's kept files for the site (the object
+ *                           store get_file.php redirects to); anything but
+ *                           a plain origin is left out
  * @return string
  */
-function pg_guarded_frame_policy($mode, $nonce, $pictures = false)
+function pg_guarded_frame_policy($mode, $nonce, $pictures = false, $stores = array())
 {
     $mode = pg_guarded_frame_kind($mode);
     $closed = array(
@@ -148,12 +152,20 @@ function pg_guarded_frame_policy($mode, $nonce, $pictures = false)
     // leaves the sandbox), the site's own pictures (the mail's kept files,
     // which the shell names) and, once asked for, pictures from outside.
     if ($mode === 'mail') {
+        $own = "'self' data:";
+
+        foreach ((array) $stores as $store) {
+            if (is_string($store) && ($store !== '') && (pg_guarded_frame_origin($store) === $store)) {
+                $own .= ' ' . $store;
+            }
+        }
+
         return implode('; ', array_merge(array(
             'sandbox allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox',
             "default-src 'none'",
             "script-src 'nonce-" . $nonce . "'",
             "style-src 'unsafe-inline'",
-            "img-src 'self' data:" . ($pictures ? ' https: http:' : ''),
+            'img-src ' . ($pictures ? "'self' data: https: http:" : $own),
             'font-src data:',
             "media-src 'none'",
         ), $closed));
@@ -185,18 +197,76 @@ function pg_guarded_frame_policy($mode, $nonce, $pictures = false)
 }
 
 /**
+ * The origin of an address, scheme://host[:port] in lower case, http or
+ * https only; '' for anything else. Pure.
+ *
+ * @param mixed $url
+ * @return string
+ */
+function pg_guarded_frame_origin($url)
+{
+    if (!is_string($url) || preg_match('/[\s;,\'"]/', $url)) {
+        return '';
+    }
+
+    $parts = @parse_url($url);
+
+    if (!is_array($parts) || empty($parts['scheme']) || empty($parts['host'])
+        || isset($parts['user']) || isset($parts['pass']) || isset($parts['query']) || isset($parts['fragment'])
+        || (isset($parts['path']) && ($parts['path'] !== '') && ($parts['path'] !== '/'))) {
+        return '';
+    }
+
+    $scheme = strtolower($parts['scheme']);
+    $host = strtolower($parts['host']);
+    $port = isset($parts['port']) ? (int) $parts['port'] : 0;
+
+    if (!in_array($scheme, array('http', 'https'), true) || !preg_match('/^([a-z0-9-]+(\.[a-z0-9-]+)*|\[[0-9a-f:.]+\])\z/', $host)
+        || ($port < 0) || ($port > 65535)) {
+        return '';
+    }
+
+    return $scheme . '://' . $host . (($port > 0) ? ':' . $port : '');
+}
+
+/**
+ * The origin of the object store the site's uploaded files may be
+ * redirected to (get_file.php answers a stored file with a presigned
+ * address there); '' when the site keeps its files on its own disk.
+ *
+ * @return string
+ */
+function pg_guarded_frame_store_origin()
+{
+    if (!function_exists('pg_file_storage_ready') || !function_exists('pg_os_settings') || !pg_file_storage_ready()) {
+        return '';
+    }
+
+    $config = pg_os_settings();
+
+    if (!pg_os_ready($config)) {
+        return '';
+    }
+
+    $target = pg_os_target($config, '');
+
+    return isset($target['url']) ? pg_guarded_frame_origin($target['scheme'] . '://' . $target['host']) : '';
+}
+
+/**
  * The headers of the shell's answer. Pure.
  *
- * @param string $mode
- * @param string $nonce
- * @param bool   $pictures
+ * @param string   $mode
+ * @param string   $nonce
+ * @param bool     $pictures
+ * @param string[] $stores   pg_guarded_frame_policy()
  * @return string[]
  */
-function pg_guarded_frame_headers($mode, $nonce, $pictures = false)
+function pg_guarded_frame_headers($mode, $nonce, $pictures = false, $stores = array())
 {
     return array(
         'Content-Type: text/html; charset=utf-8',
-        'Content-Security-Policy: ' . pg_guarded_frame_policy($mode, $nonce, $pictures),
+        'Content-Security-Policy: ' . pg_guarded_frame_policy($mode, $nonce, $pictures, $stores),
         'X-Content-Type-Options: nosniff',
         'X-Frame-Options: SAMEORIGIN',
         'Referrer-Policy: no-referrer',
@@ -461,7 +531,8 @@ function pg_guarded_frame_request_framed($server)
  * @param string $html
  * @param string $mode  script, static or mail
  * @param string $title
- * @param array  $mail  the mail mode's files and pictures
+ * @param array  $mail  the mail mode's files, pictures and stores (origins
+ *                      that answer its kept files, pg_guarded_frame_policy())
  */
 function pg_guarded_frame_send($html, $mode, $title, $mail = array())
 {
@@ -472,7 +543,10 @@ function pg_guarded_frame_send($html, $mode, $title, $mail = array())
         header_remove('Content-Security-Policy-Report-Only');
     }
 
-    foreach (pg_guarded_frame_headers($mode, $nonce, ($mode === 'mail') && !empty($mail['pictures'])) as $header) {
+    $mail_mode = ($mode === 'mail');
+    $stores = $mail_mode ? (array) ($mail['stores'] ?? array()) : array();
+
+    foreach (pg_guarded_frame_headers($mode, $nonce, $mail_mode && !empty($mail['pictures']), $stores) as $header) {
         header($header, true);
     }
 

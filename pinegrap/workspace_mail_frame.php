@@ -57,4 +57,7 @@ session_write_close();
 pg_guarded_frame_send(pg_mail_html_document($frame['html']), 'mail', lang('E-mail'), array(
     'files'    => $frame['files'],
     'pictures' => (($_GET['pictures'] ?? '') === '1'),
+    // get_file.php answers a kept file moved to the object store with a
+    // redirect there: the picture policy names the store's origin.
+    'stores'   => $frame['files'] ? array(pg_guarded_frame_store_origin()) : array(),
 ));

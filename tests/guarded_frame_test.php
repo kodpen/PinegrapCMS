@@ -238,6 +238,30 @@ function test_guarded_frame_mail_policy()
 	pg_assert_true(in_array('Content-Security-Policy: ' . pg_guarded_frame_policy('mail', 'abc', true), pg_guarded_frame_headers('mail', 'abc', true), true));
 }
 
+// A mail's own picture moved to the object store is answered by a redirect
+// to the store (get_file.php), which the picture policy must allow.
+function test_guarded_frame_mail_policy_names_the_file_store()
+{
+	$policy = guarded_frame_test_directives(pg_guarded_frame_policy('mail', 'n0nce', false, array('https://files.example.com')));
+
+	pg_assert_same("'self' data: https://files.example.com", $policy['img-src'], 'the store\'s answer to a redirected kept file');
+
+	$shown = guarded_frame_test_directives(pg_guarded_frame_policy('mail', 'n0nce', true, array('https://files.example.com')));
+
+	pg_assert_same("'self' data: https: http:", $shown['img-src'], 'pictures shown already cover the store');
+	pg_assert_same(pg_guarded_frame_policy('static', 'n0nce'), pg_guarded_frame_policy('static', 'n0nce', false, array('https://files.example.com')), 'only the mail mode names it');
+	pg_assert_same(pg_guarded_frame_policy('script', 'n0nce'), pg_guarded_frame_policy('script', 'n0nce', false, array('https://files.example.com')), 'never a live page');
+
+	foreach (array("https://a.example.com 'unsafe-inline'", "https://a.example.com; script-src *", '*', 'https:', 'javascript:alert(1)', 'https://a.example.com/path', '') as $bad) {
+		pg_assert_same("'self' data:", guarded_frame_test_directives(pg_guarded_frame_policy('mail', 'n0nce', false, array($bad)))['img-src'], 'not an origin: ' . $bad);
+	}
+
+	pg_assert_same('https://bucket.s3.example.com:9000', pg_guarded_frame_origin('https://Bucket.S3.example.com:9000'));
+	pg_assert_same('http://127.0.0.1:9000', pg_guarded_frame_origin('http://127.0.0.1:9000'));
+	pg_assert_same('', pg_guarded_frame_origin('ftp://files.example.com'));
+	pg_assert_true(in_array('Content-Security-Policy: ' . pg_guarded_frame_policy('mail', 'abc', false, array('https://files.example.com')), pg_guarded_frame_headers('mail', 'abc', false, array('https://files.example.com')), true), 'the header carries it');
+}
+
 function test_guarded_frame_mail_sandbox_attributes()
 {
 	pg_assert_same('allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox', pg_guarded_frame_panel_sandbox('mail'));

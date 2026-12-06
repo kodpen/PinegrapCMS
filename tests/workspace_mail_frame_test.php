@@ -201,6 +201,7 @@ function test_workspace_mail_frame_route()
 	pg_assert_contains("http_response_code(404);", $route);
 	pg_assert_contains("pg_guarded_frame_send(pg_mail_html_document(\$frame['html']), 'mail', lang('E-mail'), array(", $route, 'the mail mode');
 	pg_assert_contains("'pictures' => ((\$_GET['pictures'] ?? '') === '1'),", $route, 'pictures only when asked');
+	pg_assert_contains("'stores'   => \$frame['files'] ? array(pg_guarded_frame_store_origin()) : array(),", $route, 'a kept file moved to the object store is answered from there');
 	pg_assert_true(strpos($route, 'session_write_close();') < strpos($route, 'pg_guarded_frame_send('), 'the session is let go first');
 	pg_assert_same('script', pg_guarded_frame_mode('mail'), 'an address never asks for the mail mode itself');
 
