@@ -569,6 +569,13 @@ function ws_change_types()
         $types += ws_assist_tr_types(ws_assist_tr_languages());
     }
 
+    // A design page's words and the review dates of pages and records
+    // (assist_page_text.php, assist_review.php); review dates only where
+    // the site keeps them.
+    if (function_exists('ws_assist_pt_types')) {
+        $types += ws_assist_pt_types() + ws_assist_rd_types_offered();
+    }
+
     // Kinds of record the site does not run are not offered.
     if (!defined('ECOMMERCE') || (ECOMMERCE !== true)) {
         unset($types['product'], $types['stock'], $types['order'], $types['product_group'], $types['variant_set'], $types['offer']);
@@ -815,6 +822,10 @@ function ws_change_value($field, $value)
         case 'texts':
             // [at most, longest]: an object of string id => translation.
             return ws_assist_tr_value($field, $value);
+
+        case 'words':
+            // [at most, longest]: an object of "<node id>:<field>" => text.
+            return ws_assist_pt_value($field, $value);
 
         case 'answers':
             // [at most, longest]: an object of field name => answer.
@@ -1678,6 +1689,9 @@ function ws_change_current_value($field, $row)
         case 'texts':
             return ws_assist_tr_map($raw);
 
+        case 'words':
+            return ws_assist_pt_map($raw);
+
         // A sales quote's account: one id, as the field takes it.
         case 'ids':
             return ((int) $raw > 0) ? array((int) $raw) : array();
@@ -1820,6 +1834,11 @@ function ws_change_record($type, $id)
     // A page's or a record's texts and their translations.
     if (function_exists('ws_assist_tr_kinds') && isset(ws_assist_tr_kinds()[$type])) {
         $row = ws_assist_tr_record($type, $row);
+    }
+
+    // A design page's words, an item's review date.
+    if (function_exists('ws_assist_pt_record_of')) {
+        $row = ws_assist_pt_record_of($type, $row);
     }
 
     // A text file's words, for a change to them to be laid against.
@@ -2061,6 +2080,13 @@ function ws_change_allowed($viewer, $type, $record_id = 0)
         return ws_assist_tr_allowed($viewer, $type, $record_id);
     }
 
+    // A page's words: a full designer's; a review date: roles 0 to 2.
+    $assist = function_exists('ws_assist_pt_allowed') ? ws_assist_pt_allowed($viewer, $type) : null;
+
+    if ($assist !== null) {
+        return $assist;
+    }
+
     if ($type === 'channel') {
         $channel = ws_channel($record_id);
 
@@ -2150,6 +2176,15 @@ function ws_change_check($viewer, $type, $action, $record, $values)
         case 'translation':
         case 'record_translation':
             return is_array($record) ? ws_assist_tr_check($record, (array) $values) : '';
+
+        // A design page, its texts still there, only words changed.
+        case 'page_text':
+            return is_array($record) ? ws_assist_pt_check($record, (array) $values) : '';
+
+        // An item Content review keeps a date for.
+        case 'review_date':
+        case 'record_review_date':
+            return is_array($record) ? ws_assist_rd_check($type, $record, (array) $values) : '';
 
         // A product or a group in the Recycle Bin is only restored or deleted
         // for good from the panel; the product screens and the quick edit
@@ -2814,6 +2849,23 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
                     $to = $merged['to'];
                 }
 
+                // A page's words: only the texts that change, beside what
+                // the page holds now.
+                if ($field[0] === 'words') {
+                    $pair = ws_assist_pt_pair($from, $to);
+
+                    if (!empty($pair['unknown'])) {
+                        return $refuse(lang('A text of this change is no longer on the page. Ask the assistant again.'));
+                    }
+
+                    $from = $pair['from'];
+                    $to = $pair['to'];
+
+                    if (empty($to)) {
+                        continue;
+                    }
+                }
+
                 // What the record already holds is not a change.
                 if (($field[3] !== '') && ($from === $to)) {
                     continue;
@@ -3095,6 +3147,7 @@ function ws_change_show($type, $name, $value, $limit = 300)
 
             return empty($lines) ? lang('(empty)') : implode(', ', $lines);
 
+        case 'words':
         case 'texts':
             $count = count(array_filter((array) $value, 'strlen'));
 
@@ -3689,8 +3742,12 @@ function ws_change_apply_record_check($viewer, $change)
         // whichever of the two the stored proposal names.
         $was = (($field[0] === 'date') && ($item['from'] === '0000-00-00')) ? '' : $item['from'];
 
+        // A page's words are compared at the texts the change names.
+        $now = ($field[3] !== '') ? ws_change_current_value($field, $record) : null;
+        $now = ($field[0] === 'words') ? ws_assist_pt_now((array) $now, $was) : $now;
+
         $moved = (($action === 'update') || ($action === 'delete')) && ($field[3] !== '')
-            && (ws_change_current_value($field, $record) !== $was);
+            && ($now !== $was);
 
         // A record the change names (a product for a group, a parent group)
         // that is gone since.

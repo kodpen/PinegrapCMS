@@ -27,6 +27,10 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 // The translations area's kinds, tool and filter.
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_translation.php');
 
+// The page text and review date areas' kinds and tool.
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_page_text.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_review.php');
+
 /** Forms one area may be narrowed to, languages too. */
 define('WS_ASSIST_SCOPE_FORMS_MAX', 50);
 define('WS_ASSIST_SCOPE_LANGUAGES_MAX', 20);
@@ -86,7 +90,7 @@ function ws_assist_area_rows()
 
     return array(
         'page_info'    => $area(array('page' => array('update')), true, 'folder'),
-        'page_text'    => $area(array(), false, 'folder'),
+        'page_text'    => $area(array('page_text' => array('update')), true, 'folder'),
         'page_new'     => $area(array(), false, 'folder'),
         'records'      => $area(array('form' => array('update')), true, 'forms'),
         'form_new'     => $area(array(), false),
@@ -102,7 +106,7 @@ function ws_assist_area_rows()
             'variant_set'   => array(),
             'offer'         => array('update'),
         ), true),
-        'review_dates' => $area(array(), false),
+        'review_dates' => $area(array('review_date' => array('update'), 'record_review_date' => array('update')), true),
         'workspace'    => $area(array(
             'task'           => array('update'),
             'task_note'      => array('create'),
@@ -172,8 +176,8 @@ function ws_assist_area_of($type, $action)
 /**
  * The level of each area in a box saved before the Permissions tab: page
  * information and records proposed, as the first gate did, and
- * translations too, so such a box still reads as "Content editor" now that
- * translations are ready; the rest read. Pure.
+ * translations and page text too, so such a box still reads as "Content
+ * editor" now that they are ready; the rest read. Pure.
  *
  * @return array key => level
  */
@@ -182,7 +186,7 @@ function ws_assist_area_defaults()
     $out = array();
 
     foreach (array_keys(ws_assist_area_rows()) as $key) {
-        $out[$key] = in_array($key, array('page_info', 'records', 'translations'), true) ? 'propose' : 'read';
+        $out[$key] = in_array($key, array('page_info', 'page_text', 'records', 'translations'), true) ? 'propose' : 'read';
     }
 
     return $out;

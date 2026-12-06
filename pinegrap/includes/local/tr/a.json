@@ -3906,6 +3906,7 @@
     "A text message to +{var:1} was not sent: {var:2}": "+{var:1} numarasına giden kısa mesaj gönderilmedi: {var:2}",
     "A text message to the contacts of selected contact groups. Numbers without SMS consent, refused by İYS or without a sender identity are refused by the SMS checks.": "Seçilen rehber gruplarındaki kişilere kısa mesaj. SMS izni olmayan, İYS'nin reddettiği ya da gönderici kimliği olmayan numaraları SMS denetimleri reddeder.",
     "A text of the translation is not one of the record's texts.": "Çevirideki bir metin kaydın metinlerinden biri değil.",
+    "A text of this change is no longer on the page. Ask the assistant again.": "Bu değişikliğin bir metni artık sayfada yok. Asistana yeniden sorun.",
     "A text or a Word file": "Bir metin veya Word dosyası",
     "A text takes pins once its letters are outlines.": "Bir metne, harfleri dış hatlara dönüştürüldükten sonra pim konabilir.",
     "A text that does not fit can be moved and sized for that language alone with \"Correct by hand\"; the source picture stays as it is.": "Sığmayan bir metin \"Elle düzelt\" ile yalnızca o dil için taşınıp boyutlandırılabilir; kaynak görsel olduğu gibi kalır.",

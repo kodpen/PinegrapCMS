@@ -29,7 +29,7 @@ function test_workspace_assist_areas_registry()
 	$ready = array_keys(array_filter($rows, function ($row) {
 		return $row['ready'];
 	}));
-	pg_assert_same(array('page_info', 'records', 'translations', 'files', 'products', 'workspace'), $ready, 'the areas ready now');
+	pg_assert_same(array('page_info', 'page_text', 'records', 'translations', 'files', 'products', 'review_dates', 'workspace'), $ready, 'the areas ready now');
 
 	$types = ws_change_types();
 
@@ -54,9 +54,11 @@ function test_workspace_assist_areas_registry()
 function workspace_assist_areas_test_catalogue()
 {
 	// The translation kinds come from assist_translation.php, only on a site
-	// that translates into a language.
+	// that translates into a language; the review date kinds from
+	// assist_review.php, only on a site with the Content review table.
 	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/changes.php')
-		. (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/assist_translation.php');
+		. (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/assist_translation.php')
+		. (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/assist_review.php');
 }
 
 function test_workspace_assist_area_of_kind()
