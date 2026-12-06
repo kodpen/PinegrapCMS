@@ -1815,6 +1815,11 @@ function pg_short_link_page_renamed_messages($result, $base = '/')
  * and is skipped, as are empty lines. The apostrophe pg_short_link_csv() puts
  * before a formula character is taken off again.
  *
+ * Each line of the file is read on its own: no name or address may hold a
+ * line break, so a quote left open (or closed after a backslash) spoils only
+ * its own line instead of taking the lines after it into its cell, and a
+ * line's number is its line in the file.
+ *
  * @param string $bytes
  * @return array[] array('line' => int, 'from' => string, 'to' => string, 'code' => string)
  */
@@ -1822,10 +1827,6 @@ function pg_short_link_csv_rows($bytes)
 {
     $bytes = str_replace(array("\r\n", "\r"), "\n", pg_short_link_csv_text($bytes));
     $delimiter = pg_short_link_csv_separator($bytes);
-
-    $handle = fopen('php://temp', 'r+');
-    fwrite($handle, $bytes);
-    rewind($handle);
 
     $cell = function ($cells, $index) {
         $text = isset($cells[$index]) ? trim((string) $cells[$index]) : '';
@@ -1837,10 +1838,18 @@ function pg_short_link_csv_rows($bytes)
     $line = 0;
     $first = true;
 
-    while (($cells = fgetcsv($handle, 0, $delimiter, '"', '\\')) !== false) {
+    foreach (explode("\n", $bytes) as $text) {
         $line++;
 
-        if (!is_array($cells) || ((count($cells) === 1) && (trim((string) $cells[0]) === ''))) {
+        if (trim($text) === '') {
+            continue;
+        }
+
+        // The backslash escape is the one pg_sheet_import_csv_line() writes a
+        // workbook's sheet with.
+        $cells = str_getcsv($text, $delimiter, '"', '\\');
+
+        if ((count($cells) === 1) && (trim((string) $cells[0]) === '')) {
             continue;
         }
 
@@ -1856,8 +1865,6 @@ function pg_short_link_csv_rows($bytes)
 
         $rows[] = $row;
     }
-
-    fclose($handle);
 
     return $rows;
 }
