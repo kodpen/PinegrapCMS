@@ -256,7 +256,8 @@ function pg_verified_shipping_address_form_layout($cards, $buttons)
 }
 
 /**
- * Marks the required fields left empty: address 1, city, state, zip code.
+ * Marks the required fields left empty (address 1, city, state, zip code)
+ * and a state that does not exist.
  *
  * @param liveform $liveform
  * @return void
@@ -267,6 +268,41 @@ function pg_verified_shipping_address_form_validate($liveform)
     $liveform->validate_required_field('city', lang('City is required.'));
     $liveform->validate_required_field('state_id', lang('State is required.'));
     $liveform->validate_required_field('zip_code', lang('Zip Code is required.'));
+
+    // The pick list offers only existing states, but a state deleted while
+    // the form was open still arrives: saved, the address had no state and
+    // country, and the checkout's picker never offered it.
+    $state_id = (string) $liveform->get_field_value('state_id');
+
+    if (($state_id !== '') && !$liveform->check_field_error('state_id')) {
+        $state_ids = array();
+
+        foreach ((array) db_items("SELECT id FROM states") as $state) {
+            $state_ids[] = (string) $state['id'];
+        }
+
+        if (!pg_verified_shipping_address_form_state_known($state_id, $state_ids)) {
+            $liveform->mark_error('state_id', lang('The chosen state no longer exists. Choose another state.'));
+        }
+    }
+}
+
+/**
+ * Whether a posted state id names one of the site's states. Pure.
+ *
+ * @param mixed $state_id  The posted value
+ * @param array $state_ids states.id values
+ * @return bool
+ */
+function pg_verified_shipping_address_form_state_known($state_id, array $state_ids)
+{
+    $state_id = (string) $state_id;
+
+    if (preg_match('/^[1-9][0-9]{0,9}$/', $state_id) !== 1) {
+        return false;
+    }
+
+    return in_array($state_id, array_map('strval', $state_ids), true);
 }
 
 /**
