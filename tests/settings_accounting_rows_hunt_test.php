@@ -36,3 +36,13 @@ function test_settings_accounting_rows_walkin_kept_outside_list()
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/accounting.php');
 	pg_assert_contains('pg_accounting_walkin_option(', $source, 'the pane adds the kept account to the select');
 }
+
+// Reminders and notices holds both: with the overdue reminder off and a
+// notice switched on, the pill reads On, not Off.
+function test_settings_accounting_rows_notices_pill_follows_notices()
+{
+	pg_assert_same(array(lang('On'), 'pg-tone-teal'), pg_accounting_fold_notices(0, 'daily', 9, 2)['pill'], 'notices on, reminder off');
+	pg_assert_same(array(lang('Off'), 'pg-tone-gray'), pg_accounting_fold_notices(0, 'daily', 9, 0)['pill'], 'nothing on');
+	pg_assert_same(array(lang('Off'), 'pg-tone-gray'), pg_accounting_fold_notices(0, 'daily', 9, null)['pill'], 'nothing on, before the notices\' columns');
+	pg_assert_same(array(lang('On'), 'pg-tone-teal'), pg_accounting_fold_notices(7, 'daily', 9, 0)['pill'], 'reminder on');
+}

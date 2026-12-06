@@ -308,7 +308,8 @@ function pg_accounting_fold_notices($days, $frequency, $hour, $notices)
             : lang('no notice on'));
     }
 
-    return array('line' => $line, 'pill' => pg_accounting_fold_switch_pill($days > 0), 'attention' => false);
+    // The pill is On while anything in the row sends: the reminder or a notice.
+    return array('line' => $line, 'pill' => pg_accounting_fold_switch_pill(($days > 0) || ((int) $notices > 0)), 'attention' => false);
 }
 
 /**
