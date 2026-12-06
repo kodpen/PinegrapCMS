@@ -954,36 +954,20 @@ function get_shipping_realtime_rate($properties) {
 
             $container_items = array();
 
-            // Loop through each package item in order to determine if it fits in a container.
-            foreach ($package_items as $item) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/container_packing.php');
 
-                // Prepare the item dimensions in order from largest to smallest so we can compare
-                // it to the container dimensions.
-                $item_dimensions = array($item['length'], $item['width'], $item['height']);
-                rsort($item_dimensions);
+            // Loop through each package item in order to determine if it fits in a container.
+            // BoxPacker keeps items flat, so the item must fit with its height up
+            // (pg_container_item_fits()).
+            foreach ($package_items as $item) {
 
                 $fits = false;
 
-                // Loop through each container to see if this item will fit in a container.
                 foreach ($containers as $container) {
-
-                    // Prepare the container dimensions in order from largest to smallest so we can
-                    // compare it to the item dimensions.
-                    $container_dimensions = array(
-                        $container['length'], $container['width'], $container['height']);
-                    rsort($container_dimensions);
-
-                    // If this item fits in this container, then remember that and break out of
-                    // container loop.
-                    if (
-                        $item_dimensions[0] <= $container_dimensions[0]
-                        and $item_dimensions[1] <= $container_dimensions[1]
-                        and $item_dimensions[2] <= $container_dimensions[2]
-                    ) {
+                    if (pg_container_item_fits($item, $container)) {
                         $fits = true;
                         break;
                     }
-
                 }
 
                 // If this item fits in at least one container, then add it as a container item.
@@ -1016,38 +1000,12 @@ function get_shipping_realtime_rate($properties) {
 
                 // Add all containers to BoxPacker.
                 foreach ($containers as $key => $container) {
-                    $packer->addBox(new \DVDoug\BoxPacker\TestBox(
-                        $key,
-                        $container['width'],
-                        $container['length'],
-                        $container['height'],
-                        $container['weight'],
-                        $container['width'],
-                        $container['length'],
-                        $container['height'],
-
-                        // Use a large max weight, because we don't know the container's max weight.
-                        9999999));
+                    $packer->addBox(pg_container_packer_box($key, $container, $container_items));
                 }
 
-                // Add all container items to BoxPacker.
+                // Add all container items to BoxPacker, kept flat.
                 foreach ($container_items as $key => $item) {
-                    $packer->addItem(new \DVDoug\BoxPacker\TestItem(
-                        $key,
-                        $item['width'],
-                        $item['length'],
-                        $item['height'],
-                        $item['weight'],
-
-                        // Tell BoxPacker that the item must lay flat.  This is the default/normal.
-                        // This appears to mean that BoxPacker will only do "2D rotation",
-                        // where only the length and width are switched for rotation testing.
-                        // BoxPacker has a new feature called "3D rotation" (false)
-                        // where there are more orientations (e.g. item is flipped over?).
-                        // However, we found that "3D rotation" (false) had bugs, so we stopped
-                        // using it.  For example, it incorrectly said 2 items (24x12x18) could
-                        // fit in a 28x18x24 container.
-                        true));
+                    $packer->addItem(pg_container_packer_item($key, $item));
                 }
 
                 // Try to pack the items with BoxPacker.
