@@ -317,3 +317,25 @@ function pg_find_replace_record_ids(array $rows, $key)
 
     return $ids;
 }
+
+/**
+ * Where a pattern first matches a text, for the Find & Replace snippet:
+ * array(characters before the match, matched text), or null when it does
+ * not match. The place comes from the match itself; searching for the
+ * matched text again would mark an earlier copy of it that the pattern did
+ * not match (a lookbehind, a word boundary).
+ *
+ * @param string $pattern
+ * @param mixed  $text
+ * @return array|null
+ */
+function pg_find_replace_first_match($pattern, $text)
+{
+    $text = (string) $text;
+
+    if (!@preg_match($pattern, $text, $match, PREG_OFFSET_CAPTURE)) {
+        return null;
+    }
+
+    return array(mb_strlen(substr($text, 0, $match[0][1]), 'UTF-8'), $match[0][0]);
+}

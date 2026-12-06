@@ -196,3 +196,13 @@ function test_find_replace_rules_shared_component_audit()
 	pg_assert_true(($read !== false) && ($update !== false) && ($record !== false), 'read, update and record');
 	pg_assert_true(($read < $update) && ($update < $record), 'read before the update, record after it');
 }
+
+// The snippet marks the place the pattern matched, not the first place its
+// matched text occurs: "(?<=b)a" in "a ba" matches the last "a".
+function test_find_replace_rules_first_match_place()
+{
+	pg_assert_same(array(3, 'a'), pg_find_replace_first_match(pg_find_replace_regex('(?<=b)a', false), 'a ba'), 'the lookbehind match, not the first a');
+	pg_assert_same(array(6, 'Çay'), pg_find_replace_first_match(pg_find_replace_regex('ç\w+', false), 'şeker Çay'), 'characters, not bytes, before the match');
+	pg_assert_same(array(2, 'İstanbul'), pg_find_replace_first_match(pg_search_ci_pattern('istanbul'), 'a İstanbul'), 'the plain case-insensitive pattern');
+	pg_assert_same(null, pg_find_replace_first_match(pg_find_replace_regex('x+', false), 'abc'), 'no match');
+}

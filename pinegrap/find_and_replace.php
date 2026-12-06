@@ -271,20 +271,16 @@ if (pg_schema_has('shared_components', 'system_region_config')) {
 
 // ── Match context (context snippet) ──────────────────────────────────────────
 function find_match_context($text, $find, $case_sensitive, $is_regex, $context_len = 80) {
-    if ($is_regex) {
-        if (!@preg_match(pg_find_replace_regex($find, $case_sensitive), $text, $m)) return '';
-        $matched = $m[0];
-        $pos     = $case_sensitive ? mb_strpos($text, $matched) : mb_stripos($text, $matched);
-        if ($pos === false) return '';
-    } elseif ($case_sensitive) {
+    if ($case_sensitive && !$is_regex) {
         $pos = mb_strpos($text, $find);
         if ($pos === false) return '';
         $matched = $find;
     } else {
-        // The same matcher as the count and the replace (pg_search_ci_pattern()).
-        if (!@preg_match(pg_search_ci_pattern($find), $text, $m, PREG_OFFSET_CAPTURE)) return '';
-        $matched = $m[0][0];
-        $pos     = mb_strlen(substr($text, 0, $m[0][1]));
+        // The same matcher as the count and the replace, placed where it
+        // matched (pg_find_replace_regex(), pg_search_ci_pattern()).
+        $first = pg_find_replace_first_match($is_regex ? pg_find_replace_regex($find, $case_sensitive) : pg_search_ci_pattern($find), $text);
+        if ($first === null) return '';
+        list($pos, $matched) = $first;
     }
 
     $start     = max(0, $pos - $context_len);
