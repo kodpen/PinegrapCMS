@@ -15,7 +15,7 @@ priority: 6
 - Parts: columns `workspace-board-depth-stages.md`, labels `-labels.md`, the import `-import.md`, the card `-card.md`, views and close-out `-views.md`.
 
 ## Which steps are there?
-- Done: BD1 #13173, BD2 #13184, BD3 #13555, BD4 #13170, BD5 #13195, BD6 #13550, BD7 #13171, BD8 #13172, BD9 #13174
+- Done: BD1 #13173, BD2 #13184, BD3 #13555, BD4 #13170, BD5 #13195, BD6 #13550, BD7 #13171, BD8 #13172, BD9 #13174, BD10a #14055
 - They built: columns (BD1 to BD3), labels (BD4, BD5), the Trello import (BD6), files and cover (BD7), sub-tasks (BD8), "Duplicate" (BD9).
 
 - BD10a (M, `free`) A channel's own task fields: the schema step, the model, the API.
