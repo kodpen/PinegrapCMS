@@ -78,21 +78,21 @@ StyleDesigner.registerBlockFamily(function (kit) {
                               '.pg-theatre-plan .pg-theatre-edge { width: 70%; padding: .5rem 0 .9rem; border-radius: 0 0 50% 50% / 0 0 100% 100%; ' +
                               'background-color: var(--bs-secondary-bg); border: 1px solid var(--bs-border-color); border-top: 0; text-align: center; } ' +
                               '.pg-theatre-plan .pg-theatre-tier { display: flex; flex-direction: column; align-items: center; gap: .35rem; width: 100%; margin-top: .9rem; } ' +
-                              '.pg-theatre-plan .pg-theatre-seats { --pg-seat: var(--bs-primary); height: .9rem; max-width: 100%; ' +
-                              'background: radial-gradient(circle at 50% 55%, var(--pg-seat) 0 .32rem, transparent .36rem) 0 0 / .95rem .9rem repeat-x; } ' +
+                              '.pg-theatre-plan .pg-theatre-seats { height: .9rem; max-width: 100%; ' +
+                              'background: radial-gradient(circle at 50% 55%, var(--pg-seat, var(--bs-primary)) 0 .32rem, transparent .36rem) 0 0 / .95rem .9rem repeat-x; } ' +
                               '.pg-theatre-plan .pg-theatre-seats-w1 { width: 9.5rem; } .pg-theatre-plan .pg-theatre-seats-w2 { width: 11.4rem; } ' +
                               '.pg-theatre-plan .pg-theatre-seats-w3 { width: 13.3rem; } .pg-theatre-plan .pg-theatre-seats-w4 { width: 15.2rem; } ' +
                               '.pg-theatre-plan .pg-theatre-seats-w5 { width: 17.1rem; } .pg-theatre-plan .pg-theatre-seats-w6 { width: 19rem; }',
         // The price bands, shared by the plan's rows and the legend's
-        // swatches: the theme's colour, then two lighter mixes of it with
-        // the page's colour where the browser mixes colours (the subtle
-        // border and the second surface where it does not).
+        // swatches: the theme's colour, a mix of it with the body's second
+        // text colour (the subtle border where the browser cannot mix), and
+        // that second colour. A mix towards the page's colour vanished on a
+        // dark page.
         'pg-theatre-band':    '.pg-theatre-band, .pg-theatre-band-1 { --pg-seat: var(--bs-primary); } ' +
                               '.pg-theatre-band-2 { --pg-seat: var(--bs-primary-border-subtle); } ' +
                               '.pg-theatre-band-3 { --pg-seat: var(--bs-secondary-color); } ' +
-                              '@supports (color: color-mix(in srgb, red 50%, blue)) { .pg-theatre-band-2 { --pg-seat: color-mix(in srgb, var(--bs-primary) 60%, var(--bs-body-bg)); } ' +
-                              '.pg-theatre-band-3 { --pg-seat: color-mix(in srgb, var(--bs-primary) 32%, var(--bs-body-bg)); } } ' +
-                              '.pg-theatre-swatch { display: inline-block; flex-shrink: 0; width: 1rem; aspect-ratio: 1 / 1; border-radius: 50%; background-color: var(--pg-seat); ' +
+                              '@supports (color: color-mix(in srgb, red 50%, blue)) { .pg-theatre-band-2 { --pg-seat: color-mix(in srgb, var(--bs-primary) 50%, var(--bs-secondary-color)); } } ' +
+                              '.pg-theatre-swatch { display: inline-block; flex-shrink: 0; align-self: flex-start; width: 1rem; height: 1rem; border-radius: 50%; background-color: var(--pg-seat); ' +
                               'box-shadow: 0 0 0 1px var(--bs-border-color); }',
         // The cast and creatives: each part or role, then a dotted leader,
         // then the name, as on a printed programme.

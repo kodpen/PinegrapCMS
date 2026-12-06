@@ -20,7 +20,7 @@ description: The Theatre block family (theatre- prefix): curtain up with tonight
 
 ## How are the drawings made?
 - The drapes are the theme's colour folded by a repeating gradient of the page's colour (`color-mix()` behind `@supports`, the subtle border before); on load they slide outward (`slide-left`, `slide-right`) while the scene is revealed (`reveal`), from `props._fx`.
-- A row of seats is one node: a repeating radial gradient on a fixed width (`pg-theatre-seats-w1`…`w6`, `max-width: 100%`): a light layer tree. The bands (`pg-theatre-band`, `-1` to `-3`) set `--pg-seat`: the primary, then mixes of it with the page colour; the legend's swatches share them.
+- A row of seats is one node: a repeating radial gradient on a fixed width (`pg-theatre-seats-w1`…`w6`, `max-width: 100%`): a light layer tree. The bands (`pg-theatre-band`, `-1` to `-3`) set `--pg-seat`: the primary, its mix with `--bs-secondary-color`, that grey; the legend's swatches share them.
 - Small text: eyebrows `text-body-secondary`, times `--bs-emphasis-color`; second buttons `pg-theatre-second` (focus ring) ([[designer-block-theme-colours]]).
 - Class names are written whole (`bands`, `widths`): the family test reads a joined name as an unknown rule.
 
