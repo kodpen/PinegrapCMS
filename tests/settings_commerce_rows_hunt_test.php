@@ -74,3 +74,26 @@ function test_settings_commerce_rows_group_filter_turkish_letters()
 	$script = pg_commerce_settings_reveal_script();
 	pg_assert_contains('window.pgListTurkishMatch', $script, 'the panel\'s Turkish matcher');
 }
+
+function test_settings_commerce_rows_gateway_rows_drawn_while_store_off()
+{
+	// The rows' settings are kept and edited while the store is off: the
+	// chosen gateway's rows (Transaction type, Mode, Installment, 3D Secure)
+	// and Surcharge follow the Cards switch and the gateway alone. Before,
+	// prep.php drew them all hidden with the store off, and only a click on
+	// Cards showed them.
+	$prep = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/prep.php');
+	$start = strpos($prep, "\$ecommerce_surcharge_percentage_row_style = 'display: none';");
+	$end = strpos($prep, 'if ($forms == 1)', (int) $start);
+	$block = substr($prep, (int) $start, (int) $end - (int) $start);
+
+	pg_assert_true($block !== '', 'the gateway rows\' block is found');
+	pg_assert_false(strpos($block, '$ecommerce_on_or_off') !== false, 'the store\'s switch hides none of them');
+	pg_assert_contains('if ($ecommerce_credit_debit_card == 1)', $block, 'the Cards switch decides');
+
+	// The script shows Surcharge with Cards as prep.php draws it.
+	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
+	$start = strpos($js, 'function show_or_hide_ecommerce_payment_gateway()');
+	$function = substr($js, (int) $start, (int) strpos($js, "\n}\n", (int) $start) - (int) $start);
+	pg_assert_contains("getElementById('ecommerce_surcharge_percentage_row')", $function, 'Surcharge follows the Cards switch');
+}

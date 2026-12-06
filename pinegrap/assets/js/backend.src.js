@@ -6931,7 +6931,8 @@ function show_or_hide_ecommerce_payment_gateway() {
     document.getElementById('ecommerce_iyzipay_threeds_row').style.display = 'none';
     document.getElementById('ecommerce_iyzipay_protected_currency_row').style.display = 'none';
 
-
+    // Surcharge follows the Cards switch, as prep.php draws it.
+    document.getElementById('ecommerce_surcharge_percentage_row').style.display = (document.getElementById('ecommerce_credit_debit_card').checked == true) ? '' : 'none';
 
     // if credit/debit card is checked, the prepare to show fields
     if (document.getElementById('ecommerce_credit_debit_card').checked == true) {
