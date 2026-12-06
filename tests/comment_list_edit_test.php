@@ -195,3 +195,22 @@ function test_comment_quick_saved_carries_sort_values()
 	$published = pg_comment_quick_saved(pg_comment_list_cells(pg_test_comment_quick_row(), pg_comment_quick_edit_columns()), 'scheduled');
 	pg_assert_same('', $published['sort'] ?? null, 'an unscheduled comment sorts as no date');
 }
+
+// A product question and its answer carry no stars and count in no rating:
+// neither the list nor the comment screen offers them a rating, though their
+// product page rates its reviews.
+function test_comment_quick_no_rating_for_questions()
+{
+	$fields = pg_comment_quick_edit_columns();
+
+	foreach (array('question', 'answer') as $kind) {
+		pg_assert_false(isset(pg_comment_quick_row_fields(pg_test_comment_quick_row(array('kind' => $kind)), $fields)['rating']), $kind);
+		pg_assert_false(pg_comment_form_rates('1', $kind), $kind . ' on the screen');
+	}
+
+	pg_assert_true(isset(pg_comment_quick_row_fields(pg_test_comment_quick_row(), $fields)['rating']));
+	pg_assert_true(pg_comment_form_rates('1', 'comment'));
+	pg_assert_true(pg_comment_form_rates('1', null), 'a site before the kind column');
+	pg_assert_false(pg_comment_form_rates('0', 'comment'));
+	pg_assert_false(pg_comment_form_rates(null, 'comment'), 'a comment whose page is gone');
+}

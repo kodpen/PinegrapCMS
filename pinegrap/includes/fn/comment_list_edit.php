@@ -148,7 +148,8 @@ function pg_comment_list_sql($where, $id, $reviews_ready, $questions_ready)
 /**
  * The fields a comment's row offers: the cancel switch only while the
  * comment is scheduled (the screen shows it only then), the rating only
- * while its page rates comments (the screen draws the stars only then).
+ * while its page rates comments and the comment is no product question or
+ * answer (pg_comment_form_rates(), as the screen draws the stars).
  * Pure.
  *
  * @param array $comment    pg_comment_list_sql() row
@@ -161,7 +162,7 @@ function pg_comment_quick_row_fields(array $comment, array $quick_edit)
         unset($quick_edit['publish_cancel']);
     }
 
-    if (empty($comment['comments_rating'])) {
+    if (!pg_comment_form_rates($comment['comments_rating'] ?? null, $comment['kind'] ?? null)) {
         unset($quick_edit['rating']);
     }
 
@@ -420,7 +421,7 @@ function pg_comment_quick_update($id, $field, $value, array $user, array $quick_
         'featured' => (string) $form->get_field_value('featured'),
     ) + pg_comment_form_publish_columns($form);
 
-    if (!empty($comment['comments_rating'])) {
+    if (pg_comment_form_rates($comment['comments_rating'], $comment['kind'] ?? null)) {
         $columns['rating'] = (string) pg_comment_rating_value($form->get_field_value('rating'));
     }
 
