@@ -1,6 +1,6 @@
 ---
 name: mail-api-triage
-description: Mail over the API since GO1: priority, source, resolve-by and remind_at on the conversation, the priority change and filter, Remind me later, remind_days, "I am away"
+description: Mail over the API since GO1 (#14206): priority, source, resolve-by and remind_at on the conversation, the priority change and filter, Remind me later, remind_days, "I am away"
 ---
 
 ## What does WorkspaceMailConversation carry now?
