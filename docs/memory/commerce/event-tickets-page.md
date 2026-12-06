@@ -19,11 +19,11 @@ module: event_tickets_page, widgets_event_tickets
 - Print: `window.print()`; the buttons carry `pg-print-none` and a ticket is never split over two pages.
 
 ## What does My Account show?
-- Section `tickets` and flag `has_tickets` in `_pg_my_account_extras()` (shop sites, signed in): the member's orders holding tickets, newest first, 50 at most (`pg_event_tickets_account_rows()`), each linking to its signed page. Built whatever the switch says, once the table and the key exist, so tickets sold before the switch went off still open.
+- Section `tickets` and flag `has_tickets` in `_pg_my_account_extras()` (shop sites, signed in): the member's orders holding tickets, newest first, 50 at most (`pg_event_tickets_account_rows()`), each linking to its signed page, named by event, product or order line. Built whatever the switch says, once the table and the key exist, so tickets sold before the switch went off still open.
 - List `account.tickets` (key `account_id`): `__tickets_order_no`, `__tickets_order_date`, `__tickets_events`, `__tickets_count`, `__tickets_count_label`, `__tickets_valid`, `__tickets_state_label`, `__tickets_tone` (success or secondary), `__tickets_url`. Filed by `pg_sw_list_account_ticket_rows()`.
 - Designer twins: `_sdAccountTicketsHtml()` (the section's canvas sample), `_sdAccountTicketsList()` (a new list's starter, the badge's colour a condition on the tone). The section is in no starter; "Convert to design elements" does not offer it yet.
 - The account part is site output (Bootstrap 5.3.8) in `includes/fn/widgets_event_tickets.php`; the page's in `includes/fn/event_tickets_page.php`. Both are loaded where used, not by `functions.php`.
 
-Test: `tests/event_tickets_page_test.php`. Run on a sandbox site (one ticket, four, a void one, phone, print); not on a production database.
+Test: `tests/event_tickets_page_test.php`. Try it on a sandbox, never a production database.
 
 Related: docs/memory/commerce/event-tickets-model.md, docs/memory/commerce/event-tickets-key.md, docs/memory/core/qr-code-generator.md, docs/memory/commerce/booking-manage.md
