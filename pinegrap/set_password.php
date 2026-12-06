@@ -103,6 +103,9 @@ if (($form->get('password_hint') != '') && ($form->get('new_password') != '')) {
 
 // if an error exists, then send user back to previous screen
 if ($form->check_form_errors()) {
+    // The classic screen would print the password back into the page.
+    pg_password_fields_clear($form, array('new_password'));
+
     // The legacy page reads the token from its own address, so it goes back
     // with it; without it the visitor met "the token is missing" instead of
     // the reason the password was refused.

@@ -52,3 +52,32 @@ function test_set_password_spends_the_token_once()
 	pg_assert_true($write !== false && $check !== false && $check > $write, 'the write is checked');
 	pg_assert_true($revoke !== false && $check < $revoke, 'before anything else runs');
 }
+
+// A refused post goes back to the form with its fields in the session, and
+// the classic screens' prepare() writes a password field's value back into
+// the page: a refused hint printed the new password into the HTML, a
+// mismatched new password printed the current one. Every way back empties
+// the password fields first (the widgets never fill them).
+function test_refused_password_posts_print_no_password_back()
+{
+	$form = new liveform('pg_test_password_back');
+	$form->assign_field_value('current_password', 'old secret');
+	$form->assign_field_value('new_password', 'new secret');
+	$form->assign_field_value('email_address', 'jane@example.com');
+	pg_password_fields_clear($form, array('current_password', 'new_password'));
+	pg_assert_same('', (string) $form->get_field_value('current_password'));
+	pg_assert_same('', (string) $form->get_field_value('new_password'));
+	pg_assert_same('jane@example.com', (string) $form->get_field_value('email_address'), 'other fields stay');
+	$form->remove();
+
+	$set = (string) file_get_contents(PG_FUNCTIONS_DIR . '/set_password.php');
+	$at = strpos($set, 'if ($form->check_form_errors()) {');
+	$clear = strpos($set, "pg_password_fields_clear(\$form, array('new_password'));", (int) $at);
+	$back = strpos($set, 'go(($pg_return_to !== \'\')', (int) $at);
+	pg_assert_true($at !== false && $clear !== false && $back !== false && $clear < $back, 'set password empties the password before going back');
+
+	$change = (string) file_get_contents(PG_FUNCTIONS_DIR . '/change_password.php');
+	$clear = "pg_password_fields_clear(\$liveform, array('current_password', 'new_password', 'new_password_verify'));\n";
+	pg_assert_same(substr_count($change, 'go($pg_error_url);'), substr_count($change, $clear . '    go($pg_error_url);') + substr_count($change, $clear . '        go($pg_error_url);'), 'every way back empties the three fields first');
+	pg_assert_same(2, substr_count($change, 'go($pg_error_url);'), 'the throttle refusal and the field errors');
+}

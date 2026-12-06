@@ -5765,6 +5765,23 @@ function pg_password_reset_link($set_password_url, $token, $send_to)
 }
 
 /**
+ * Empty the password fields of a liveform a refused post goes back to. The
+ * classic screens' prepare() writes a field's session value into its tag,
+ * so a password left there was printed into the page's HTML (and stayed in
+ * the session) until the form was drawn.
+ *
+ * @param  liveform $form
+ * @param  array    $fields The password fields' names
+ * @return void
+ */
+function pg_password_fields_clear($form, array $fields)
+{
+    foreach ($fields as $field) {
+        $form->assign_field_value($field, '');
+    }
+}
+
+/**
  * @param  string $email Address the reset was requested for
  * @return void          Denies and exits when either ceiling is passed
  */
