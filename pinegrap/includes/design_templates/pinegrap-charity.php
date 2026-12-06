@@ -162,7 +162,7 @@ $charity_css = implode("\n", array(
 
 return array(
     'name'        => lang('Charity'),
-    'version'     => '1.1.1',
+    'version'     => '1.2.0',
     'framework'   => 'bootstrap5',
     'order'       => 81,
     'icon'        => 'bi-heart',
@@ -223,10 +223,10 @@ return array(
         'email_footer' => array('name' => lang('Charity E-mail Footer'), 'tree' => $email_footer_tree()),
     ),
 
-    // The template's own look: its pch- rules in one User Styles entry, and
-    // its two fonts.
+    // The template's own look: the rules of the Charity blocks its pages
+    // place and its pch- rules in one User Styles entry, and its two fonts.
     'assets'      => array(
-        'css'   => pg_design_template_user_styles(array(), $charity_css),
+        'css'   => pg_design_template_user_styles(array('charity-appeal', 'charity-campaigns', 'charity-gifts'), $charity_css),
         'fonts' => json_encode($charity_fonts),
     ),
 );

@@ -101,11 +101,9 @@ $charity_strip = function ($title, $text, $button, $href, $class = 'py-5') use (
     ));
 };
 
-// The cause tiles, in the order of the menu, and the gift cards.
+// The cause tiles, in the order of the menu.
 $cause_tiles = array();
 foreach (array_keys($causes) as $key) $cause_tiles[] = $cause_tile($key);
-$gift_cards = array();
-foreach (array_keys($gift_amounts) as $n) $gift_cards[] = $gift_card($n);
 
 // How a gift becomes a well or a classroom, in the order the home page and
 // the impact page tell it.
@@ -124,70 +122,44 @@ $public_pages[] = array(
     'title'            => lang('Home Page'),
     'meta_description' => lang('A charity for clean water, schooling, food, health and emergency relief: our campaigns, how to give, volunteer and see where every gift goes.'),
     'tree'             => $page(array(
-        // The mission in one line and the two ways to help.
-        $el('section', 'py-5 bg-body-tertiary overflow-hidden pch-hero', lang('Hero'), array(
-            $container(array(
-                $row(array(
-                    $col(array(
-                        $para(lang('Our mission'), 'pch-eyebrow text-uppercase fw-semibold text-primary mb-2'),
-                        $heading('h1', lang('Water, school and a fair start for every family'), 'display-4 fw-semibold mb-3'),
-                        $para(lang('We work with villages and towns on what they need most, and we show you what every gift built.'), 'lead text-body-secondary mb-4'),
-                        $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
-                            $link(lang('Donate'), '{{page:donate}}', 'btn btn-primary btn-lg px-4'),
-                            $link(lang('See our campaigns'), '{{page:campaigns}}', 'btn btn-outline-primary btn-lg px-4'),
-                        )),
-                    ), '', '6'),
-                    $col(array(
-                        $el('div', 'ratio ratio-4x3 rounded-4 overflow-hidden bg-body-tertiary', lang('Picture Frame'), array(
-                            $image($photo('hero', 1200, 900), lang('Children filling cans with water at a new village well'), 'object-fit-cover'),
-                        )),
-                    ), '', '6'),
-                ), '4', '', 'g-lg-5 align-items-center'),
-            )),
-        )),
+        // The campaign the charity puts first, with a way to give to it.
+        $appeal_hero('wells', 318),
 
-        // What the charity has done, in four figures.
+        // What the charity has done, in four figures, coming in one after
+        // another.
         $el('section', 'py-5 border-bottom', lang('Impact'), array(
-            $container(array($impact_row())),
+            $container(array($rise($impact_row()))),
         )),
 
-        // The campaigns the home page puts first: the Campaigns list.
-        $el('section', 'py-5', lang('Campaigns'), array(
-            $container(array(
-                $section_header(lang('Give where it counts'), lang('Our campaigns'), lang('See our campaigns'), '{{page:campaigns}}'),
-                $widget('home_campaigns'),
-            )),
-        )),
+        // The campaigns the home page puts first: the Campaigns list in the
+        // Campaign Cards block.
+        $campaign_cards_band(lang('Campaigns'), lang('Campaigns that need you now'),
+            $el('div', '', lang('Campaigns'), array($widget('home_campaigns')), array('_fx' => $fade_in))),
+
+        // What a gift pays for.
+        $gift_amounts_block('{{page:donate}}'),
 
         // The causes, each opening its part of the our-work page.
         $el('section', 'py-5 bg-body-tertiary', lang('Our Work'), array(
             $container(array(
                 $section_header(lang('What we do'), lang('Five ways we help'), lang('Our Work'), '{{page:our_work}}'),
-                $row($cause_tiles, '3'),
-            )),
-        )),
-
-        // What a gift pays for.
-        $el('section', 'py-5', lang('Gift Amounts'), array(
-            $container(array(
-                $section_header(lang('Your gift'), lang('What your gift can do'), lang('Donate'), '{{page:donate}}'),
-                $row($gift_cards, '4'),
+                $rise($row($cause_tiles, '3'), 80),
             )),
         )),
 
         // How a gift becomes something built, beside a picture.
-        $el('section', 'py-5 bg-body-tertiary', lang('How it works'), array(
+        $el('section', 'py-5', lang('How it works'), array(
             $container(array(
                 $row(array(
                     $col(array(
-                        $el('div', 'ratio ratio-4x3 rounded-4 overflow-hidden bg-body-tertiary', lang('Picture Frame'), array(
+                        $fx($el('div', 'ratio ratio-4x3 rounded-4 overflow-hidden bg-body-tertiary', lang('Picture Frame'), array(
                             $image($photo('build', 1200, 900), lang('Villagers and a builder lining a well with stone'), 'object-fit-cover', $lazy),
-                        )),
+                        )), $fade_in),
                     ), '', '6'),
                     $col(array(
                         $para(lang('How it works'), 'pch-eyebrow text-uppercase fw-semibold text-primary mb-2'),
                         $heading('h2', lang('From your gift to the field'), 'h2 fw-semibold mb-4'),
-                        $charity_step_list($gift_steps),
+                        $rise($charity_step_list($gift_steps)),
                         $link(lang('Where the money goes'), '{{page:transparency}}', 'btn btn-outline-primary px-4 mt-4'),
                     ), '', '6'),
                 ), '4', '', 'g-lg-5 align-items-center'),
@@ -195,15 +167,15 @@ $public_pages[] = array(
         )),
 
         // What every donor can count on.
-        $el('section', 'py-5 border-bottom', lang('Promises'), array(
-            $container(array($promise_row())),
+        $el('section', 'py-5 border-top border-bottom', lang('Promises'), array(
+            $container(array($rise($promise_row()))),
         )),
 
         // The next events: the Events list.
         $el('section', 'py-5', lang('Events'), array(
             $container(array(
                 $section_header(lang('Join us'), lang('Coming up'), lang('All events'), '{{page:events}}'),
-                $widget('home_events'),
+                $el('div', '', lang('Events'), array($widget('home_events')), array('_fx' => $fade_in)),
             )),
         )),
 
@@ -256,7 +228,7 @@ $public_pages[] = array(
         $el('section', 'py-5 bg-body-tertiary', lang('Our Values'), array(
             $container(array(
                 $section_header(lang('What we stand for'), lang('How we work'), lang('Transparency'), '{{page:transparency}}'),
-                $charity_tiles($about_values),
+                $rise($charity_tiles($about_values)),
             )),
         ), $searchable('values', lang('values, principles, local, sustainable'))),
         $charity_band('team', lang('Our people'), lang('A small office, a large team in the field'),
@@ -298,7 +270,7 @@ foreach ($causes as $key => $c) {
                     $link(lang('See the campaigns'), $campaigns_in($key), 'btn btn-outline-primary px-4'),
                 ), '', '8'),
             ), '4', '', 'g-lg-5 align-items-center mb-4'),
-            $row($cause_cards, '4'),
+            $rise($row($cause_cards, '4')),
         )),
     ), $searchable('cause-' . $key, $c['topics']));
     $band_n++;
@@ -331,7 +303,7 @@ $public_pages[] = array(
     'tree'             => $page(array(
         $page_header(lang('Our Impact'), lang('What our donors and volunteers have built, in figures and in the words of the people who use it.')),
         $el('section', 'py-5', lang('Impact'), array(
-            $container(array($impact_row())),
+            $container(array($rise($impact_row()))),
         ), $searchable('figures', lang('results, figures, numbers, achievements'))),
         $el('section', 'py-5 bg-body-tertiary', lang('How it works'), array(
             $container(array(

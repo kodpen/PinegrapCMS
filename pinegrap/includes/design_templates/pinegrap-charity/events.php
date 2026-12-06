@@ -186,7 +186,9 @@ $event_pages[] = array(
     'tree'             => $page(array(
         $page_header(lang('Events'), lang('Runs, open evenings, collection days and talks. Every event is free to join; signing up tells us how many to expect.')),
         $el('section', 'py-5', lang('Coming Events'), array(
-            $container(array($widget('events_list'))),
+            $container(array(
+                $el('div', '', lang('Events'), array($widget('events_list')), array('_fx' => $fade_in)),
+            )),
         ), $searchable('coming-events', lang('events, run, open evening, collection, talk'))),
         $el('section', 'py-5 bg-body-tertiary', lang('Sign Up'), array(
             $container(array(

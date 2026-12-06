@@ -97,7 +97,7 @@ $volunteer_pages[] = array(
         $el('section', 'py-5 bg-body-tertiary', lang('Ways to Help'), array(
             $container(array(
                 $section_header(lang('Ways to help'), lang('Where your time goes')),
-                $row($volunteer_way_cards, '4'),
+                $rise($row($volunteer_way_cards, '4')),
             )),
         ), $searchable('ways-to-help', lang('volunteer, help, field trip, events, skills'))),
         $el('section', 'py-5', lang('Offer'), array(

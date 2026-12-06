@@ -257,9 +257,8 @@ function test_charity_assembly_turkish_words()
 
 // The theme pass of 1.1.1: no button draws its own pill corner (the look
 // gives it, so Modern Soft and Pill differ), the sample portraits are
-// neutral grey instead of the Emerald palette's green, the breadcrumb takes
-// the body's emphasis colour, and the family's rules stay in the block
-// stylesheet.
+// neutral grey instead of the Emerald palette's green, and the breadcrumb
+// takes the body's emphasis colour.
 function test_charity_assembly_follows_the_theme()
 {
 	$tpl = _test_ch_asm_tpl();
@@ -294,5 +293,115 @@ function test_charity_assembly_follows_the_theme()
 	}
 	pg_assert_true(strpos($about, 'link-body-emphasis text-decoration-none') !== false, 'the breadcrumb\'s link is the body\'s emphasis colour');
 	pg_assert_same(false, strpos($about, 'link-secondary text-decoration-none'), 'no second-colour breadcrumb link');
-	pg_assert_same(false, strpos($tpl['assets']['css'], 'pg-charity-'), 'the family\'s rules are not copied into the template\'s own styles');
+}
+
+// The home and the signature pages place the Charity blocks
+// (style_designer_blocks_charity.js): the Appeal Hero opens the home on the
+// featured campaign, the Campaign Cards band holds the featured list, the
+// Gift Amounts block sits on the home and the donate page, and the
+// campaign page's card is the Appeal Hero's gift card filled from the
+// record. Every page moves with interactions kept as pg_fx_normalize()
+// writes them, and every pg-charity- class has its rule in User Styles.
+function test_charity_assembly_pages_on_the_charity_blocks()
+{
+	$tpl = _test_ch_asm_tpl();
+	pg_assert_same('1.2.0', $tpl['version'], 'the version moved for the pages on the blocks');
+	$css = json_decode($tpl['assets']['css'], true)[0]['content'];
+	$pages = array();
+	foreach ($tpl['pages'] as $p) $pages[$p['key']] = $p;
+
+	$want = array(
+		'home'     => array('Charity Appeal', 'Charity (Campaigns)', 'Charity (Gift Amounts)'),
+		'donate'   => array('Charity (Gift Amounts)'),
+		'campaigns' => array(),
+		'our_work' => array(),
+		'about'    => array(),
+		'impact'   => array(),
+		'events'   => array(),
+		'volunteer' => array(),
+	);
+	$classes = '';
+	foreach ($want as $key => $labels_wanted) {
+		$nodes = array();
+		_test_ch_asm_nodes($pages[$key]['tree'], $nodes);
+		$labels = array();
+		$h1 = $effects = 0;
+		foreach ($nodes as $n) {
+			$classes .= ' ' . (isset($n['props']['cssClass']) ? $n['props']['cssClass'] : '');
+			if (isset($n['props']['_label'])) $labels[] = $n['props']['_label'];
+			if ((isset($n['props']['tag']) ? $n['props']['tag'] : '') === 'h1') $h1++;
+			if (!isset($n['props']['_fx'])) continue;
+			$effects++;
+			$kept = pg_fx_normalize($n['props']['_fx']);
+			foreach ($n['props']['_fx'] as $field => $value) {
+				pg_assert_true(is_array($kept) && isset($kept[$field]) && $kept[$field] === $value, "$key: $field is kept as written");
+			}
+		}
+		pg_assert_true($h1 <= 1, "$key: one h1 at most");
+		pg_assert_true($effects > 0, "$key: the page moves");
+		foreach ($labels_wanted as $label) pg_assert_true(in_array(lang($label), $labels, true), "$key: places $label");
+	}
+	foreach (array('campaigns_list', 'home_campaigns', 'campaign_detail') as $w) {
+		$nodes = array();
+		_test_ch_asm_nodes($tpl['widgets'][$w]['tree'], $nodes);
+		foreach ($nodes as $n) $classes .= ' ' . (isset($n['props']['cssClass']) ? $n['props']['cssClass'] : '');
+	}
+	preg_match_all('/(?<![\w-])pg-charity-[a-z0-9-]+(?![\w-])/', $classes, $m);
+	$used = array_unique($m[0]);
+	foreach (array('pg-charity-progress', 'pg-charity-figure', 'pg-charity-amounts', 'pg-charity-tag') as $c) {
+		pg_assert_true(in_array($c, $used, true), "$c is placed");
+	}
+	foreach ($used as $c) pg_assert_contains('.' . $c, $css, "the rule of $c ships");
+
+	// The Appeal Hero: the featured campaign's title is the home's h1, one
+	// bar at its percent, four amounts and Donate, all on that campaign.
+	$home = json_encode($pages['home']['tree'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+	$main = null;
+	foreach ($pages['home']['tree']['children'] as $c) if (($c['props']['tag'] ?? '') === 'main') $main = $c;
+	$hero = $main['children'][0];
+	pg_assert_same(lang('Charity Appeal'), $hero['props']['_label'], 'the home opens on the Appeal Hero');
+	$nodes = array();
+	_test_ch_asm_nodes($hero, $nodes);
+	$give = '{{page:donate}}?campaign=' . rawurlencode(lang('Ten Wells for the Dry Valley'));
+	$bars = $gives = 0;
+	foreach ($nodes as $n) {
+		$tag = $n['props']['tag'] ?? '';
+		if ($tag === 'h1') pg_assert_same(lang('Ten Wells for the Dry Valley'), $n['props']['text'], 'the campaign is the h1');
+		if ($tag === 'progress') {
+			$bars++;
+			$attrs = array();
+			foreach ($n['props']['_attrs'] as $a) $attrs[$a['name']] = $a['value'];
+			pg_assert_same('72', $attrs['value'], 'the bar is the campaign\'s percent');
+			pg_assert_same('pg-charity-progress', $n['props']['cssClass']);
+		}
+		if (($n['props']['href'] ?? '') === $give) $gives++;
+	}
+	pg_assert_same(1, $bars, 'one bar in the appeal');
+	pg_assert_same(5, $gives, 'four amounts and Donate open the donate page on the campaign');
+	pg_assert_contains('"templateWidget":"home_campaigns"', $home, 'the Campaign Cards band holds the featured list');
+
+	// Gift Amounts: four cards, one marked; on the donate page they open
+	// its list of gifts, which keeps its search anchor.
+	foreach (array('home' => '{{page:donate}}', 'donate' => '#give-online') as $key => $href) {
+		$nodes = array();
+		_test_ch_asm_nodes($pages[$key]['tree'], $nodes);
+		$cards = $marked = $links = 0;
+		foreach ($nodes as $n) {
+			if (($n['props']['_label'] ?? '') === lang('Gift Amount')) $cards++;
+			if (($n['props']['text'] ?? '') === lang('Most given')) $marked++;
+			if (($n['props']['href'] ?? '') === $href && strpos($n['props']['cssClass'] ?? '', 'btn') !== false) $links++;
+		}
+		pg_assert_same(4, $cards, "$key: four gift amounts");
+		pg_assert_same(1, $marked, "$key: one marked as most given");
+		pg_assert_true($links >= 5, "$key: every amount and Give another amount lead to giving");
+	}
+	pg_assert_contains('"id":"gift-amounts"', json_encode($pages['donate']['tree']), 'the donate page keeps the amounts\' search anchor');
+
+	// The campaign page's gift card and the list cards read the record.
+	$detail = json_encode($tpl['widgets']['campaign_detail']['tree']);
+	pg_assert_contains('pg-charity-amounts', $detail, 'the campaign page offers the gift amounts');
+	pg_assert_same(5, substr_count($detail, '"page_id":"{{tab:donate}}","params":[{"name":"campaign","token":"title"}]'), 'four amounts and Donate name the campaign');
+	$card = json_encode($tpl['widgets']['campaigns_list']['tree']);
+	pg_assert_contains('"page_id":"{{tab:donate}}","params":[{"name":"campaign","token":"title"}]', $card, 'a list card gives to its campaign');
+	pg_assert_contains('{{percent}}', $card, 'a list card\'s bar reads the record');
 }

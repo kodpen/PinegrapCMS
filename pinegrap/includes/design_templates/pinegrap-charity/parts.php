@@ -413,8 +413,10 @@ $donate_band = function () use ($el, $heading, $para, $link, $container, $row, $
 // figure (a sample card) or '{{percent}}' (a record of the Campaigns form,
 // filled as the page is drawn); the words beside it say the same for a
 // screen reader.
-$progress = function ($value, $label) use ($el, $attr) {
-    return $el('progress', 'w-100 pch-progress', lang('Progress Bar'), array(), array('text' => $value . '%', '_attrs' => array(
+// $class is the bar's look: the template's own (pch-progress) for the
+// spending split, the Charity blocks' (pg-charity-progress) on a campaign.
+$progress = function ($value, $label, $class = 'w-100 pch-progress') use ($el, $attr) {
+    return $el('progress', $class, lang('Progress Bar'), array(), array('text' => $value . '%', '_attrs' => array(
         $attr('value', (string)$value), $attr('max', '100'), $attr('aria-label', $label),
     )));
 };
@@ -445,50 +447,193 @@ $cause_tile = function ($key) use ($el, $para, $link, $image, $icon, $col, $caus
     ), '4', '', '6', '6');
 };
 
-// A campaign as a card: its picture, cause, title, line, progress and what
-// is raised of its goal. The card is the sample shown before the campaign
-// list's own records; it opens the campaigns of its cause, which stand
-// without the shop.
-$campaign_card = function ($key) use ($el, $para, $link, $image, $span, $col, $campaigns, $causes, $photo, $money, $raised, $progress, $campaigns_in) {
+// ── The Charity blocks ──────────────────────────────────────────────────
+// The palette's Charity family (assets/js/style_designer_blocks_charity.js)
+// drawn with its own structure and classes, filled with the charity's
+// figures; the block rules ship in the template's User Styles
+// (pg_design_template_user_styles() in pinegrap-charity.php). Each section
+// carries the block's name, so the operator finds it as the palette names
+// it.
+
+// An interaction on a node (props._fx), played by the platform script,
+// which keeps the node still under reduced motion; the operator changes or
+// removes it in the Interactions section. $rise brings a row's children in
+// one after another as the page scrolls; $fade_in is the way a section's
+// words come in.
+$fx = function ($node, $effect) {
+    $node['props']['_fx'] = $effect;
+    return $node;
+};
+$rise = function ($node, $stagger = 120) use ($fx) {
+    return $fx($node, array('effect' => 'slide-up', 'trigger' => 'view', 'stagger' => $stagger));
+};
+$fade_in = array('effect' => 'fade', 'trigger' => 'view', 'duration' => 700);
+
+// The small line over a block's title. Small primary text keeps its
+// contrast on the page background only; on a grey band it takes the body's
+// second text colour.
+$charity_eyebrow = function ($text, $class = 'text-primary') use ($para) {
+    return $para($text, 'pch-eyebrow small text-uppercase fw-semibold mb-2 ' . $class);
+};
+
+// A campaign's bar in the blocks' look.
+$charity_bar = function ($value, $label) use ($progress) {
+    return $progress($value, $label, 'pg-charity-progress');
+};
+
+// The donate page with a campaign named: its pledge form opens on that
+// campaign (the form's campaign list reads ?campaign=).
+$donate_for = function ($title) {
+    return '{{page:donate}}?campaign=' . rawurlencode($title);
+};
+
+// Charity: Appeal Hero — one campaign's cause and place, title, line and
+// story, beside a gift card (what is raised of the goal on its bar, the
+// donors, the four gift amounts and Donate, each opening the donate page
+// on this campaign), and its picture tagged with the cause and place. The
+// words rise on load, the card after them, the picture fades in.
+$appeal_hero = function ($key, $donors) use ($el, $heading, $para, $link, $span, $image, $icon, $container, $row, $col, $fx,
+    $charity_eyebrow, $charity_bar, $donate_for, $campaigns, $causes, $gift_amounts, $photo, $money, $raised) {
+    $c = $campaigns[$key];
+    $cause = $causes[$c['cause']]['title'];
+    $give = $donate_for($c['title']);
+    $amounts = array();
+    foreach ($gift_amounts as $g) $amounts[] = $link($money($g['price']), $give, 'btn btn-outline-primary pg-charity-figure');
+    $card = $fx($el('aside', 'card border shadow-sm p-4', lang('Give to This Campaign'), array(
+        $heading('h2', lang('Give to This Campaign'), 'h5 fw-semibold mb-3'),
+        $el('div', 'd-flex flex-wrap align-items-baseline column-gap-2 mb-2', lang('Figures'), array(
+            $span($money($raised($c['goal'], $c['percent'])), 'h3 fw-bold text-body-emphasis mb-0 pg-charity-figure', lang('Raised')),
+            $span(lang('of a goal of'), 'text-body-secondary', lang('Text')),
+            $span($money($c['goal']), 'fw-semibold pg-charity-figure', lang('Goal')),
+        )),
+        $charity_bar($c['percent'], $c['title']),
+        $el('div', 'd-flex justify-content-between small text-body-secondary mt-2 mb-4', lang('Figures'), array(
+            $span(str_replace('{var}', (string)$c['percent'], lang('{var}% of the goal')), 'pg-charity-figure', lang('Percent')),
+            $span(str_replace('{var}', (string)$donors, lang('{var} donors')), 'pg-charity-figure', lang('Donor')),
+        )),
+        $para(lang('Choose Your Gift'), 'small fw-semibold text-body-secondary mb-2'),
+        $el('div', 'pg-charity-amounts mb-3', lang('Amounts'), $amounts),
+        $link(lang('Donate'), $give, 'btn btn-primary btn-lg w-100 mb-3'),
+        $el('p', 'small text-body-secondary d-flex align-items-center gap-2 mb-0', lang('Note'), array(
+            $icon('bi-shield-check', 'text-primary'),
+            $span(lang('Your gift is paid through the site\'s secure checkout.'), '', lang('Text')),
+        )),
+    )), array('effect' => 'slide-up', 'trigger' => 'load', 'duration' => 700, 'delay' => 200));
+    return $el('section', 'py-5 overflow-hidden pch-hero', lang('Charity Appeal'), array(
+        $container(array(
+            $row(array(
+                $col(array(
+                    $fx($el('div', '', lang('Body'), array(
+                        $charity_eyebrow($cause . ' · ' . $c['place']),
+                        $heading('h1', $c['title'], 'display-5 fw-bold mb-3'),
+                        $para($c['summary'], 'lead text-body-emphasis mb-3'),
+                        $para($c['story'], 'text-body-secondary mb-4'),
+                    )), array('effect' => 'slide-up', 'trigger' => 'load', 'duration' => 800)),
+                    $card,
+                ), '', '6'),
+                $col(array(
+                    $fx($el('figure', 'position-relative m-0 overflow-hidden rounded-4 bg-body-tertiary', lang('Picture'), array(
+                        $el('div', 'ratio ratio-1x1', lang('Picture Frame'), array(
+                            $image($photo('appeal-' . $key, 1000, 1000), lang('Children carrying water home along the dry river bed'), 'object-fit-cover',
+                                array('width' => '1000', 'height' => '1000')),
+                        )),
+                        $el('figcaption', 'pg-charity-tag', lang('Cause'), array(
+                            $span($cause, 'd-block fw-semibold text-body-emphasis', lang('Cause')),
+                            $span($c['place'], 'd-block text-body-secondary', lang('Place')),
+                        )),
+                    )), array('effect' => 'fade', 'trigger' => 'load', 'duration' => 900, 'delay' => 300)),
+                ), '', '6'),
+            ), '4', '', 'g-lg-5 align-items-center'),
+        ), 'py-lg-4'),
+    ));
+};
+
+// Charity: Campaign Cards — on the grey band, the title with All Campaigns
+// beside it, then the cards ($cards: a row, or the list widget that draws
+// them from the Campaigns records).
+$campaign_cards_band = function ($eyebrow, $title, $cards) use ($el, $heading, $link, $container, $charity_eyebrow) {
+    return $el('section', 'py-5 bg-body-tertiary', lang('Charity (Campaigns)'), array(
+        $container(array(
+            $el('div', 'd-flex flex-wrap align-items-end justify-content-between gap-3 mb-4', lang('Section Header'), array(
+                $el('div', '', lang('Section Title'), array(
+                    $charity_eyebrow($eyebrow, 'text-body-secondary'),
+                    $heading('h2', $title, 'h2 fw-bold mb-0'),
+                )),
+                $link(lang('All Campaigns'), '{{page:campaigns}}', 'btn btn-secondary px-4'),
+            )),
+            $cards,
+        )),
+    ));
+};
+
+// A campaign as a card of the Campaign Cards block: its picture, cause and
+// place, title, line, bar, what is raised of its goal and a way to give.
+// The card is the sample of the our-work page; its title opens the
+// campaigns of its cause and its button the donate page on the campaign,
+// both of which stand without the shop.
+$campaign_card = function ($key) use ($el, $heading, $para, $link, $image, $span, $col, $campaigns, $causes, $photo, $money, $raised, $charity_bar, $campaigns_in, $donate_for) {
     $c = $campaigns[$key];
     return $col(array(
-        $el('article', 'card h-100 border-0 shadow-sm rounded-4 overflow-hidden position-relative pch-lift', $c['title'], array(
+        $el('article', 'card h-100 border-0 shadow-sm overflow-hidden pch-lift', $c['title'], array(
             $el('div', 'ratio ratio-16x9 bg-body-tertiary', lang('Picture Frame'), array(
                 $image($photo('campaign-' . $key, 800, 450), $c['title'], 'object-fit-cover'),
             )),
             $el('div', 'card-body d-flex flex-column p-4', lang('Card Body'), array(
-                $span($causes[$c['cause']]['title'] . ' · ' . $c['place'], 'small text-body-secondary mb-1', lang('Cause')),
-                $el('h3', 'h5 fw-bold mb-2 position-static', lang('Title'), array(
-                    $link($c['title'], $campaigns_in($c['cause']), 'stretched-link link-body-emphasis text-decoration-none'),
+                $para($causes[$c['cause']]['title'] . ' · ' . $c['place'], 'small text-body-secondary mb-1'),
+                $el('h3', 'h5 fw-bold mb-2', lang('Title'), array(
+                    $link($c['title'], $campaigns_in($c['cause']), 'link-body-emphasis text-decoration-none'),
                 )),
-                $para($c['summary'], 'small text-body-secondary mb-3'),
+                $para($c['summary'], 'small text-body-secondary mb-4'),
                 $el('div', 'mt-auto', lang('Progress'), array(
-                    $progress($c['percent'], $c['title']),
-                    $el('p', 'd-flex justify-content-between small mt-2 mb-0', lang('Figures'), array(
-                        $span($money($raised($c['goal'], $c['percent'])), 'fw-bold pch-figure', lang('Raised')),
-                        $span($money($c['goal']), 'text-body-secondary pch-figure', lang('Goal')),
+                    $charity_bar($c['percent'], $c['title']),
+                    $el('div', 'd-flex flex-wrap justify-content-between column-gap-2 small mt-2 mb-3', lang('Figures'), array(
+                        $span($money($raised($c['goal'], $c['percent'])), 'fw-bold text-body-emphasis pg-charity-figure', lang('Raised')),
+                        $span(str_replace('{var}', (string)$c['percent'], lang('{var}% of the goal')), 'text-body-secondary pg-charity-figure', lang('Percent')),
                     )),
+                    $para(lang('of a goal of') . ' ' . $money($c['goal']), 'small text-body-secondary pg-charity-figure mb-3'),
+                    $link(lang('Give to This Campaign'), $donate_for($c['title']), 'btn btn-outline-primary w-100'),
                 )),
             )),
         )),
     ), '6', '4');
 };
 
-// A suggested gift: its amount and what it pays for, opening the donate
-// page (which stands without the shop).
-$gift_card = function ($n) use ($el, $para, $link, $icon, $col, $gift_amounts, $money) {
-    $g = $gift_amounts[$n];
-    return $col(array(
-        $el('article', 'card h-100 border-0 bg-body-tertiary rounded-4 position-relative pch-lift', lang('Gift Amount'), array(
-            $el('div', 'card-body p-4', lang('Card Body'), array(
-                $icon($g['icon'], 'fs-3 text-primary d-block mb-2'),
-                $el('h3', 'h4 fw-bold mb-2 position-static', lang('Amount'), array(
-                    $link($money($g['price']), '{{page:donate}}', 'stretched-link link-body-emphasis text-decoration-none pch-figure'),
-                )),
-                $para($g['text'], 'small text-body-secondary mb-0'),
+// Charity: Gift Amounts — the words with Give another amount beside the
+// four amounts, each with what it pays for and a link to give it; the
+// second, the amount every gift's cart opens on, is marked as the most
+// given. $href is where the links go: the donate page, or on the donate
+// page itself its list of gifts.
+$gift_amounts_block = function ($href, $searchable_extra = array()) use ($el, $heading, $para, $link, $span, $icon, $container, $row, $col, $fx, $rise, $fade_in,
+    $charity_eyebrow, $gift_amounts, $money) {
+    $cards = array();
+    foreach ($gift_amounts as $n => $g) {
+        $amount = $money($g['price']);
+        $head = array($icon($g['icon'], 'fs-3 text-primary'));
+        if ($n === 1) $head[] = $span(lang('Most given'), 'badge text-bg-primary', lang('Badge'));
+        $cards[] = $col(array(
+            $el('article', 'card h-100 border p-4 d-flex flex-column', lang('Gift Amount'), array(
+                $el('div', 'd-flex align-items-start justify-content-between gap-2 mb-3', lang('Card Head'), $head),
+                $heading('h3', $amount, 'display-6 fw-bold mb-2 pg-charity-figure'),
+                $para($g['text'], 'text-body-secondary mb-4'),
+                $link(str_replace('{var}', $amount, lang('Give {var}')), $href, 'btn btn-outline-primary mt-auto align-self-start'),
             )),
+        ), '6');
+    }
+    return $el('section', 'py-5', lang('Charity (Gift Amounts)'), array(
+        $container(array(
+            $row(array(
+                $col(array(
+                    $fx($el('div', '', lang('Body'), array(
+                        $charity_eyebrow(lang('Choose Your Gift')),
+                        $heading('h2', lang('What your gift does'), 'h2 fw-bold mb-3'),
+                        $para(lang('Every amount is put to work in the field. These are a few of the things a gift pays for.'), 'lead text-body-secondary mb-4'),
+                        $link(lang('Give another amount'), $href, 'btn btn-primary px-4'),
+                    )), $fade_in),
+                ), '', '4'),
+                $col(array($rise($row($cards, '4'), 100)), '', '8'),
+            ), '4', '', 'g-lg-5'),
         )),
-    ), '6', '3', '', '6');
+    ), $searchable_extra);
 };
 
 // The impact figures as a row of four.
