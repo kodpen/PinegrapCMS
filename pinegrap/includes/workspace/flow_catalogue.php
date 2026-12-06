@@ -220,6 +220,8 @@ function ws_flow_setting_shapes()
 
     return array(
         '*.tell'          => 'when a run\'s end tells the flow\'s owner: every run, failures (only a run that failed) or never',
+        'task.timeout'    => 'the hours, 1-' . (defined('WS_FLOW_TIMEOUT_MAX') ? WS_FLOW_TIMEOUT_MAX : 720) . ', after which a task still open leaves the box on its timeout outcome; empty for none',
+        'task.stage_id'   => 'the board column of the channel the task opens in, 0 for the first',
         'change.fields'   => 'an object of field => new value for the kind of record in record, as workspace.changes.propose takes fields (money in minor units, dates YYYY-MM-DD), values allowed, such as {"status":"complete","notes":"{{node.ID.answer}}"}; none with action delete',
         'report.metrics'  => 'up to 20 counts, each {"key":"stock_low","param":5}: key a count the flow\'s owner may read (the same key as {{count:KEY}} in a text), param the number it takes (the stock level of stock_low), else 0',
         'web.fields'      => 'up to ' . WS_FLOW_WEB_FIELDS_MAX . ' fields of the posted body, each {"key":"order_no","type":"text"}: key lower case letters, digits and _, not starting with a digit, once; type text or number; read as {{trigger.KEY}}',

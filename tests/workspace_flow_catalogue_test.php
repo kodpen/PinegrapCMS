@@ -170,7 +170,7 @@ function test_workspace_flow_catalogue_hints_give_shapes()
 		return null;
 	};
 
-	foreach (array('condition.rule', 'split.arms', 'change.fields', 'report.metrics', 'web.fields', 'post.hours', 'assist.areas', 'assist.scope', 'assist.never', 'assist.memory', 'assist.filters', 'assist.tokens', 'assist.deciders', 'assist.fallback', 'assist.second', 'assist.hours', 'assist.checks', 'manual.tell', 'web.tell') as $name) {
+	foreach (array('condition.rule', 'split.arms', 'change.fields', 'report.metrics', 'web.fields', 'post.hours', 'assist.areas', 'assist.scope', 'assist.never', 'assist.memory', 'assist.filters', 'assist.tokens', 'assist.deciders', 'assist.fallback', 'assist.second', 'assist.hours', 'assist.checks', 'manual.tell', 'web.tell', 'task.timeout') as $name) {
 		list($kind, $key) = explode('.', $name, 2);
 
 		pg_assert_true((string) $hint($kind, $key) !== '', $name . ' has a shape');

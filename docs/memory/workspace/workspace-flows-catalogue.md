@@ -15,8 +15,8 @@ description: The box catalogue GET /workspace/flow-kinds (settings read from the
 
 ## What does a setting's hint say?
 - The route answers `ws_flow_kind_catalogue_hinted()`: Pinegrap AI's hints (`ws_flow_ai_catalogue_hints()`) with `ws_flow_setting_shapes()` over them; `hint` on a kind (what it does) and on a setting (its shape, with an example), null where the type says it. English only, like route texts.
-- Shapes added for the API: `change.fields`, `report.metrics`, `web.fields`, the assist box's areas, scope, never, web, checks, fallback, second, tokens, deciders, hours, and `*.tell` for every start box. The assist box's `hours` is when changes may be applied, not sending hours: Pinegrap AI reads that shape too.
-- Detail per kind stays out of the write tools (at their 4,096 bytes): the `nodes` parameter now only points at this route.
+- Shapes added for the API: `task.timeout`, `task.stage_id`, `change.fields`, `report.metrics`, `web.fields`, the assist box's areas, scope, never, web, checks, fallback, second, tokens, deciders, hours, and `*.tell` for every start box. The assist box's `hours` is when changes may be applied, not sending hours: Pinegrap AI reads that shape too.
+- Detail per kind stays out of the write tools (at their 4,096 bytes): new guidance goes here, not into `nodes` of POST /workspace/flows, whose kind list in `api.php` still names 17 kinds.
 
 ## What does validate do?
 - `ws_flow_draft_checks($viewer, $flow, $draft)`: the canvas's problems (graph, Workspace off, a role-3 owner's own refused boxes) and `warnings`; `ws_flow_detail()`, GET /workspace/flows/{id} (`problems`, `warnings`) and validate all read it (GF1; before, the API answered the graph's problems only).
