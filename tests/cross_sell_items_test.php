@@ -154,3 +154,17 @@ function test_cross_sell_items_link_without_detail_page()
 	$run = cross_sell_items_run(array('products' => array(array('id' => 3)), 'catalog_detail_page' => array('id' => 5)), cross_sell_items_db('shop'));
 	pg_assert_same('/shop/mug', $run['response']['items'][0]['url'], 'the page and the address');
 }
+
+// The products ordered with the sources are read with a limit: each one
+// read costs a walk of the group tree and an item query, so a popular
+// product no longer reads every product ever ordered with it.
+function test_cross_sell_items_together_read_has_a_limit()
+{
+	$run = cross_sell_items_run(array('products' => array(array('id' => 3)), 'catalog_detail_page' => array('id' => 5)), cross_sell_items_db());
+	if ($run === null) return;
+	$together = '';
+	foreach ($run['queries'] as $sql) {
+		if (strpos($sql, 'order_items_2.product_id AS id') !== false) $together = $sql;
+	}
+	pg_assert_true(preg_match('/ORDER BY number DESC\s+LIMIT 100\s*$/', $together) === 1, 'LIMIT 100 on the ordered-together read');
+}

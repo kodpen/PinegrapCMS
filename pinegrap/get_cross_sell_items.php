@@ -167,6 +167,8 @@ function get_cross_sell_items($request) {
         $sql_timestamp = "AND orders.order_date > '" . e($timestamp) . "'";
     }
 
+    // At most 100: each product read below costs a walk of the group tree
+    // and an item query, and only number_of_items of them are answered.
     $ordered_together_products = db_items(
         "SELECT
             order_items_2.product_id AS id,
@@ -185,7 +187,8 @@ function get_cross_sell_items($request) {
             $exclusion
             AND products.enabled = '1'
         GROUP BY order_items_2.product_id
-        ORDER BY number DESC");
+        ORDER BY number DESC
+        LIMIT 100");
 
     if (!$ordered_together_products) {
         return error_response('Sorry, we could not find any cross-sell items. This might happen if no items have been ordered with the source products yet, or if the number of days is too low.');
