@@ -83,3 +83,29 @@ function test_order_form_hunt_dropdown_donation_in_cart_currency()
 	pg_assert_contains('$donation_amount = pg_market_cart_price($product[\'price\'], $liveform->get_field_value(\'product_id\')) * $actual_quantity;', $branch, 'priced in the cart currency');
 	pg_assert_false(strpos($branch, '$donation_amount = $product[\'price\'] * $actual_quantity;') !== false, 'not the base price');
 }
+
+// A quantity past the stock of a product that tracks it and takes no back
+// orders is refused with the product page's words (pg_cart_add_stock_refusal(),
+// catalog_detail.php, add_to_cart.php): the list layout's quantity box and
+// check box (the default quantity), and the drop-down layout's quantity.
+function test_order_form_hunt_stock_cap()
+{
+	$list = _order_form_hunt_branch('list');
+	pg_assert_same(2, substr_count($list, 'pg_cart_add_stock_refusal('), 'the list layout checks the check box and the quantity box');
+	pg_assert_contains("'Not enough stock. Available: {var:1}'", $list, 'the list layout says how many are left');
+	$dropdown = _order_form_hunt_branch('drop-down selection');
+	pg_assert_same(1, substr_count($dropdown, 'pg_cart_add_stock_refusal('), 'the drop-down layout checks its quantity');
+	pg_assert_contains("'Not enough stock. Available: {var:1}'", $dropdown, 'the drop-down layout says how many are left');
+}
+
+// The rule the handler applies: a tracked product with no back orders and
+// fewer left than asked is short; a donation, an untracked or a backordered
+// product never is.
+function test_order_form_hunt_stock_rule()
+{
+	$tracked = array('selection_type' => 'quantity', 'inventory' => '1', 'inventory_quantity' => '2', 'backorder' => '0');
+	pg_assert_same('', pg_cart_add_stock_refusal($tracked, 2), 'two of two');
+	pg_assert_same('short', pg_cart_add_stock_refusal($tracked, 3), 'three of two');
+	pg_assert_same('', pg_cart_add_stock_refusal(array('backorder' => '1') + $tracked, 9), 'backordered');
+	pg_assert_same('', pg_cart_add_stock_refusal(array('inventory' => '0') + $tracked, 9), 'not tracked');
+}

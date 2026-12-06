@@ -156,8 +156,13 @@ if (($liveform->field_in_session('submit_add') == true) || ($liveform->field_in_
                     case 'checkbox':
                         // if product was checked, then determine if we should add product to order
                         if ($liveform->get_field_value('product_' . $product['id'])) {
+                            // A check box adds the default quantity: refused, as on the product
+                            // page, when the product tracks stock with fewer left and no back orders.
+                            if (($available == TRUE) && (pg_cart_add_stock_refusal($product, pg_product_default_quantity($product['default_quantity'])) === 'short')) {
+                                $liveform->mark_error('product_' . $product['id'], lang(array('string' => 'Not enough stock. Available: {var:1}', 'vars' => array((int) $product['inventory_quantity']))));
+
                             // if the product is available, then add product
-                            if ($available == TRUE) {
+                            } elseif ($available == TRUE) {
                                 $selected = true;
                                 
                                 $selected_products[] = array(
@@ -191,8 +196,13 @@ if (($liveform->field_in_session('submit_add') == true) || ($liveform->field_in_
 
                         // if quantity entered is valid and greater than zero, then determine if we should add quantity to product in order
                         if ((preg_match("/^\d+$/", $liveform->get_field_value('product_' . $product['id'])) == true) && ($liveform->get_field_value('product_' . $product['id']) > 0)) {
+                            // A quantity past the stock of a product that tracks it and takes no
+                            // back orders is refused, as on the product page.
+                            if (($available == TRUE) && (pg_cart_add_stock_refusal($product, (int) $liveform->get_field_value('product_' . $product['id'])) === 'short')) {
+                                $liveform->mark_error('product_' . $product['id'], lang(array('string' => 'Not enough stock. Available: {var:1}', 'vars' => array((int) $product['inventory_quantity']))));
+
                             // if the product is available, then add quantity
-                            if ($available == TRUE) {
+                            } elseif ($available == TRUE) {
                                 $selected = true;
                                 
                                 $selected_products[] = array(
@@ -572,6 +582,14 @@ if (($liveform->field_in_session('submit_add') == true) || ($liveform->field_in_
 
                     $quantity = $liveform->get_field_value('quantity');
                     $donation_amount = 0;
+
+                    // A quantity past the stock of a product that tracks it and takes no
+                    // back orders is refused, as on the product page.
+                    if (pg_cart_add_stock_refusal($product, (int) $quantity) === 'short') {
+                        $liveform->mark_error('quantity', lang(array('string' => 'Not enough stock. Available: {var:1}', 'vars' => array((int) $product['inventory_quantity']))));
+                        header('Location: ' . URL_SCHEME . HOSTNAME . PATH . encode_url_path(get_page_name($liveform->get_field_value('page_id'))));
+                        exit();
+                    }
                 }
                 
                 add_order_item($liveform->get_field_value('product_id'), $quantity, $donation_amount, $liveform->get_field_value('ship_to'), $liveform->get_field_value('add_name'));
