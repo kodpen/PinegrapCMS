@@ -520,8 +520,7 @@ function pg_cf_picture_option($block)
     $picture = '';
     $find = function ($n) use (&$find, &$picture) {
         if (!is_array($n) || $picture !== '') return;
-        if (isset($n['props']['tag']) && strtolower((string)$n['props']['tag']) === 'img'
-            && isset($n['props']['src']) && is_string($n['props']['src'])) {
+        if (pg_cf_picture_is_image($n) && isset($n['props']['src']) && is_string($n['props']['src'])) {
             $picture = trim($n['props']['src']);
             return;
         }
@@ -571,11 +570,21 @@ function pg_cf_picture_draw(&$tree, $map)
     unset($block);
 }
 
+// Whether a node is a picture: the designer's Image element or an <img>.
+function pg_cf_picture_is_image($node)
+{
+    if (!is_array($node) || !isset($node['props']) || !is_array($node['props'])) return false;
+    if (isset($node['type']) && $node['type'] === 'content') {
+        return isset($node['props']['contentType']) && $node['props']['contentType'] === 'image';
+    }
+    return isset($node['props']['tag']) && strtolower((string)$node['props']['tag']) === 'img';
+}
+
 // Give every picture under a node the alternative text $alt.
 function pg_cf_picture_alt(&$node, $alt)
 {
     if (!is_array($node)) return;
-    if (isset($node['props']['tag']) && strtolower((string)$node['props']['tag']) === 'img') {
+    if (pg_cf_picture_is_image($node)) {
         $node['props']['alt'] = $alt;
     }
     if (!empty($node['children']) && is_array($node['children'])) {
@@ -586,8 +595,8 @@ function pg_cf_picture_alt(&$node, $alt)
 
 /**
  * The stylesheet of a picture choice (`.pg-picture`, board N5): tiles three
- * a row, two under 576 px, each its picture (4:3, cut to fill; a grey frame
- * while it has none) with its text under it. The chosen tile has a 2 px
+ * a row, two under 576 px, each its picture (the Image element at 4:3, cut
+ * to fill) with its text under it. The chosen tile has a 2 px
  * primary frame and a tick at its corner; the radio or check box stays in
  * the page (Bootstrap's `.btn-check`), so keyboard, required and sending
  * need no script. The designer's canvas carries the same text in
@@ -602,7 +611,7 @@ function pg_cf_picture_css()
          . '.pg-picture-opt{position:relative;min-width:0}'
          . '.pg-picture-tile{display:block;height:100%;min-height:44px;margin:0;padding:.375rem;cursor:pointer;border:1px solid var(--bs-border-color);border-radius:var(--bs-border-radius);background:var(--bs-body-bg);position:relative}'
          . '.pg-picture-frame{border-radius:calc(var(--bs-border-radius) - 2px);overflow:hidden;background:var(--bs-secondary-bg)}'
-         . '.pg-picture-frame img{object-fit:cover}.pg-picture-frame img:not([src]),.pg-picture-frame img[src=""]{visibility:hidden}'
+         . '.pg-picture-frame img{object-fit:cover}'
          . '.pg-picture-text{display:block;padding:.375rem .125rem 0;text-align:center;overflow-wrap:anywhere}'
          . '.btn-check:checked+.pg-picture-tile{border-color:var(--bs-primary);box-shadow:0 0 0 1px var(--bs-primary)}'
          . '.btn-check:checked+.pg-picture-tile::after{content:"\\2713";position:absolute;top:.25rem;right:.25rem;width:1.5rem;height:1.5rem;border-radius:50%;background:var(--bs-primary);color:#fff;font-size:.875rem;line-height:1.5rem;text-align:center}'

@@ -36,8 +36,8 @@ function _test_cf_picture_block($name, $id, $text, $value, $src = '', $type = 'r
 	return $node('div', array('cssClass' => 'pg-picture-opt'), array(
 		$node('input', $props),
 		$node('label', array('cssClass' => 'pg-picture-tile', '_attrs' => array(array('name' => 'for', 'value' => $id))), array(
-			$node('div', array('cssClass' => 'pg-picture-frame ratio ratio-4x3'), array(
-				$node('img', array('src' => $src, 'alt' => 'old')),
+			$node('div', array('cssClass' => 'pg-picture-frame'), array(
+				array('type' => 'content', 'props' => array('contentType' => 'image', 'src' => $src, 'alt' => 'old', 'aspectRatio' => '4x3'), 'children' => array()),
 			)),
 			$node('span', array('cssClass' => 'pg-picture-text', 'text' => $text)),
 		)),
@@ -75,6 +75,9 @@ function test_custom_form_picture_option()
 		pg_cf_picture_option(_test_cf_picture_block('oda', 'oda', 'Sea view', 'x', ' /files/sea.jpg ')), 'the text and the picture');
 	pg_assert_same(array('text' => 'Garden', 'picture' => ''),
 		pg_cf_picture_option(_test_cf_picture_block('oda', 'oda', " Gar<b>den</b>\n", 'x')), 'no picture yet; the text plain');
+	$img = _test_cf_picture_block('oda', 'oda', 'Pool', 'x');
+	$img['children'][1]['children'][0]['children'][0] = array('type' => 'semantic', 'props' => array('tag' => 'img', 'src' => '/files/pool.jpg'), 'children' => array());
+	pg_assert_same(array('text' => 'Pool', 'picture' => '/files/pool.jpg'), pg_cf_picture_option($img), 'an <img> in place of the Image element');
 	pg_assert_same(null, pg_cf_picture_option(array('type' => 'semantic', 'props' => array('tag' => 'div'), 'children' => array())), 'an empty box');
 	pg_assert_same(null, pg_cf_picture_option('x'), 'not a node');
 }

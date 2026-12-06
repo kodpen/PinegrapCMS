@@ -3027,10 +3027,13 @@ const StyleDesigner = (function () {
         return null;
     }
 
-    // A picture choice's tile label: its picture (the first <img>) and the
-    // text under it (class `pg-picture-text`); null when it has none.
+    // A picture choice's tile label: its picture (the first Image element,
+    // or an <img>) and the text under it (class `pg-picture-text`); null
+    // when it has none.
     function _cfPictureImg(label) {
-        return _cfFindUnder(label, function (x) { return x !== label && _cfTagOf(x) === 'img'; });
+        return _cfFindUnder(label, function (x) {
+            return x !== label && ((x.type === 'content' && x.props && x.props.contentType === 'image') || _cfTagOf(x) === 'img');
+        });
     }
     function _cfPictureTextNode(label) {
         return _cfFindUnder(label, function (x) {
@@ -3047,8 +3050,9 @@ const StyleDesigner = (function () {
     /**
      * One option of a picture choice (board N5): its box holding a hidden
      * radio or check box (Bootstrap `.btn-check`) whose value is the
-     * option's text, and the tile label with the picture (4:3, empty until
-     * one is chosen in the Options panel) and the text under it.
+     * option's text, and the tile label with the picture (the designer's
+     * Image element at 4:3, empty until one is chosen in the Options panel)
+     * and the text under it.
      */
     /* @pg-site-output */
     function _cfPictureBlock(name, oid, text, type) {
@@ -3058,9 +3062,9 @@ const StyleDesigner = (function () {
                          { name: 'value', value: text }, { name: 'autocomplete', value: 'off' }] }),
             createNode('semantic', { tag: 'label', cssClass: 'pg-picture-tile', customName: _sdT('Label'),
                 _attrs: [{ name: 'for', value: oid }] }, [
-                createNode('semantic', { tag: 'div', cssClass: 'pg-picture-frame ratio ratio-4x3', customName: _sdT('Picture') }, [
-                    createNode('semantic', { tag: 'img', src: '', alt: text, customName: _sdT('Image'),
-                        _attrs: [{ name: 'loading', value: 'lazy' }] })
+                createNode('semantic', { tag: 'div', cssClass: 'pg-picture-frame', customName: _sdT('Picture') }, [
+                    createNode('content', { contentType: 'image', src: '', alt: text, width: '', height: '', fluid: false, rounded: false,
+                        objectPosition: '', aspectRatio: '4x3', cssClass: 'w-100 h-100' })
                 ]),
                 createNode('semantic', { tag: 'span', cssClass: 'pg-picture-text', text: text, customName: _sdT('Text') })
             ])
@@ -8756,10 +8760,10 @@ const StyleDesigner = (function () {
         '.pg-ranking-row > .sd-wrap:has(> select) { flex:1 1 auto; min-width:0; } .pg-ranking-row > .sd-wrap > select { width:100%; } .pg-ranking-row > .sd-wrap:has(> .pg-ranking-place) { flex:0 0 2rem; }',
         // A picture choice (board N5): the same text as the site's
         // pg_cf_picture_css() (includes/fn/custom_form_kind.php).
-        '.pg-picture{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.75rem;clear:left}@media (max-width:575.98px){.pg-picture{grid-template-columns:repeat(2,minmax(0,1fr))}}.pg-picture-opt{position:relative;min-width:0}.pg-picture-tile{display:block;height:100%;min-height:44px;margin:0;padding:.375rem;cursor:pointer;border:1px solid var(--bs-border-color);border-radius:var(--bs-border-radius);background:var(--bs-body-bg);position:relative}.pg-picture-frame{border-radius:calc(var(--bs-border-radius) - 2px);overflow:hidden;background:var(--bs-secondary-bg)}.pg-picture-frame img{object-fit:cover}.pg-picture-frame img:not([src]),.pg-picture-frame img[src=""]{visibility:hidden}.pg-picture-text{display:block;padding:.375rem .125rem 0;text-align:center;overflow-wrap:anywhere}.btn-check:checked+.pg-picture-tile{border-color:var(--bs-primary);box-shadow:0 0 0 1px var(--bs-primary)}.btn-check:checked+.pg-picture-tile::after{content:"\\2713";position:absolute;top:.25rem;right:.25rem;width:1.5rem;height:1.5rem;border-radius:50%;background:var(--bs-primary);color:#fff;font-size:.875rem;line-height:1.5rem;text-align:center}.btn-check:focus-visible+.pg-picture-tile{outline:2px solid var(--bs-primary);outline-offset:2px}.btn-check:disabled+.pg-picture-tile{opacity:.65;cursor:default}',
+        '.pg-picture{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.75rem;clear:left}@media (max-width:575.98px){.pg-picture{grid-template-columns:repeat(2,minmax(0,1fr))}}.pg-picture-opt{position:relative;min-width:0}.pg-picture-tile{display:block;height:100%;min-height:44px;margin:0;padding:.375rem;cursor:pointer;border:1px solid var(--bs-border-color);border-radius:var(--bs-border-radius);background:var(--bs-body-bg);position:relative}.pg-picture-frame{border-radius:calc(var(--bs-border-radius) - 2px);overflow:hidden;background:var(--bs-secondary-bg)}.pg-picture-frame img{object-fit:cover}.pg-picture-text{display:block;padding:.375rem .125rem 0;text-align:center;overflow-wrap:anywhere}.btn-check:checked+.pg-picture-tile{border-color:var(--bs-primary);box-shadow:0 0 0 1px var(--bs-primary)}.btn-check:checked+.pg-picture-tile::after{content:"\\2713";position:absolute;top:.25rem;right:.25rem;width:1.5rem;height:1.5rem;border-radius:50%;background:var(--bs-primary);color:#fff;font-size:.875rem;line-height:1.5rem;text-align:center}.btn-check:focus-visible+.pg-picture-tile{outline:2px solid var(--bs-primary);outline-offset:2px}.btn-check:disabled+.pg-picture-tile{opacity:.65;cursor:default}',
         // On the canvas an option's radio and label stand in wrappers: the
         // radio's takes no room, and a default option shows its frame.
-        '.pg-picture-opt > .sd-wrap:has(> .btn-check) { position:absolute; } .pg-picture-opt > .sd-wrap:has(> .pg-picture-tile) { height:100%; } .pg-picture-frame > .sd-wrap { position:absolute; inset:0; } .pg-picture-frame > .sd-wrap > img { width:100%; height:100%; } .pg-picture-opt > .sd-wrap:has(> .btn-check:checked) + .sd-wrap > .pg-picture-tile { border-color:var(--bs-primary); box-shadow:0 0 0 1px var(--bs-primary); } .pg-picture-opt > .sd-wrap:has(> .btn-check:checked) + .sd-wrap > .pg-picture-tile::after { content:"\\2713"; position:absolute; top:.25rem; right:.25rem; width:1.5rem; height:1.5rem; border-radius:50%; background:var(--bs-primary); color:#fff; font-size:.875rem; line-height:1.5rem; text-align:center; }',
+        '.pg-picture-opt > .sd-wrap:has(> .btn-check) { position:absolute; } .pg-picture-opt > .sd-wrap:has(> .pg-picture-tile) { height:100%; } .pg-picture-opt > .sd-wrap:has(> .btn-check:checked) + .sd-wrap > .pg-picture-tile { border-color:var(--bs-primary); box-shadow:0 0 0 1px var(--bs-primary); } .pg-picture-opt > .sd-wrap:has(> .btn-check:checked) + .sd-wrap > .pg-picture-tile::after { content:"\\2713"; position:absolute; top:.25rem; right:.25rem; width:1.5rem; height:1.5rem; border-radius:50%; background:var(--bs-primary); color:#fff; font-size:.875rem; line-height:1.5rem; text-align:center; }',
     ];
 
     // The canvas stylesheet for this design: everything for a Bootstrap design,
@@ -59223,7 +59227,7 @@ const StyleDesigner = (function () {
                     '<div class="sd-choice-row" data-i="' + i + '">' +
                         '<button type="button" class="sd-choice-btn sd-choice-pic" title="' + esc(picLabel) + '" aria-label="' + esc(picLabel) + '">' +
                             (c.picture
-                                ? '<img src="' + esc(c.picture) + '" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:2px">'
+                                ? '<img src="' + esc(c.picture) + '" alt="" width="20" height="20" style="object-fit:cover;border-radius:2px">'
                                 : '<span class="bi bi-image"></span>') + '</button>' +
                         '<input type="text" class="form-control form-control-sm sd-choice-lbl" maxlength="200" placeholder="' + esc(_sdT('label')) + '"' +
                             ' aria-label="' + esc(_sdT('Option {var}', i + 1)) + '" value="' + esc(c.label) + '">' +
