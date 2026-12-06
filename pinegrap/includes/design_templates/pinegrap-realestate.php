@@ -163,9 +163,6 @@ $realestate_css = implode("\n", array(
     // A listing's price: the body font with figures of one width, so the
     // prices of a list line up.
     '.pre-price{font-family:var(--pg-font-body);font-variant-numeric:tabular-nums;letter-spacing:-.01em}',
-    // The home page's first section: a soft wash of the palette's colour.
-    '.pre-hero{background-color:var(--bs-tertiary-bg)}',
-    '@supports (background-color:color-mix(in srgb,red 8%,blue)){.pre-hero{background-image:linear-gradient(165deg,color-mix(in srgb,var(--bs-primary) 10%,var(--bs-body-bg)) 0%,var(--bs-body-bg) 70%);background-color:var(--bs-body-bg)}}',
     // Cards that lead somewhere rise a little under the pointer.
     '.pre-lift{transition:transform .2s ease,box-shadow .2s ease}',
     '.pre-lift:hover,.pre-lift:focus-visible,.pre-lift:focus-within{transform:translateY(-3px);box-shadow:var(--bs-box-shadow)}',
@@ -204,7 +201,7 @@ $realestate_css = implode("\n", array(
 
 return array(
     'name'        => lang('Real Estate Agency'),
-    'version'     => '1.1.1',
+    'version'     => '1.2.0',
     // Switched on at the first Publish where they are off: the forms the
     // requests, the listings and the contact page are, and the contact
     // page's map.
@@ -284,10 +281,13 @@ return array(
     ),
 
     // The template's own look: its pre- rules in one User Styles entry, and
-    // its two fonts. The Map of places block's rules (the cards' grid, the
-    // picture) come from the block's own family.
+    // its two fonts. The rules of the blocks the pages place come from the
+    // blocks' own families: the Map of places (the cards' grid, the
+    // picture) and the Real Estate blocks (the search hero's pinned
+    // listing, the key facts and their price card, the neighbourhood
+    // guide's cards).
     'assets'      => array(
-        'css'   => pg_design_template_user_styles(array('locations-map'), $realestate_css),
+        'css'   => pg_design_template_user_styles(array('locations-map', 'realestate-search', 'realestate-facts', 'realestate-areas'), $realestate_css),
         'fonts' => json_encode($realestate_fonts),
     ),
 );

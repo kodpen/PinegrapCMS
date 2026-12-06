@@ -83,29 +83,10 @@ $card_grid = function () use ($widget_root, $row, $loop, $listing_card) {
     return $widget_root(array($row(array($loop(array($listing_card()))), '4')));
 };
 
-// The links above a list that narrow it: one per type and one per
-// neighbourhood, each opening the list page named with the filter set.
-$filter_bar = function ($page_key) use ($el, $link, $span, $query, $property_types, $areas) {
-    $chips = function ($label, $param, $values) use ($el, $link, $span, $query, $page_key) {
-        $children = array($span($label, 'small fw-semibold text-body-secondary me-1', lang('Label')));
-        $children[] = $link(lang('All'), '{{page:' . $page_key . '}}', 'btn btn-sm btn-outline-secondary');
-        foreach ($values as $v) {
-            $children[] = $link($v, '{{page:' . $page_key . '}}?' . $query(array($param => $v)), 'btn btn-sm btn-outline-secondary');
-        }
-        return $el('div', 'd-flex flex-wrap align-items-center gap-2 mb-2', $label, $children);
-    };
-    $types = array();
-    foreach ($property_types as $t) $types[] = $t['title'];
-    $places = array();
-    foreach ($areas as $a) $places[] = $a['title'];
-    return $el('nav', 'mb-4', lang('Filters'), array(
-        $chips(lang('Type'), 'type', $types),
-        $chips(lang('Neighbourhood'), 'area', $places),
-    ));
-};
-
-// A list page: the header, the filter links, the list and the band.
-$list_page = function ($key, $name, $title, $lead, $description, $widget_key) use ($page, $page_header, $el, $container, $widget, $shared, $filter_bar) {
+// A list page: the header, the search panel of the Real Estate: Search
+// Hero (its type and neighbourhood links narrow this page's own list), the
+// list and the band.
+$list_page = function ($key, $name, $title, $lead, $description, $widget_key) use ($page, $page_header, $el, $container, $widget, $shared, $search_panel, $fx) {
     return array(
         'key'              => $key,
         'name'             => $name,
@@ -115,7 +96,10 @@ $list_page = function ($key, $name, $title, $lead, $description, $widget_key) us
         'tree'             => $page(array(
             $page_header($title, $lead),
             $el('section', 'py-5', lang('Listings'), array(
-                $container(array($filter_bar($key), $widget($widget_key))),
+                $container(array(
+                    $fx($el('nav', 'mb-4', lang('Filters'), array($search_panel($key, true))), array('effect' => 'fade', 'trigger' => 'load', 'duration' => 600)),
+                    $widget($widget_key),
+                )),
             )),
             $shared('valuation_band'),
         )),
@@ -222,22 +206,38 @@ $listing_photo = function ($field, $seed, $frame) use ($optional_image, $photo) 
     return $optional_image($field, 'title', 'rounded-3 object-fit-cover', 'ratio ratio-4x3 ' . $frame, $photo($seed, 1200, 900), lang('Photo'));
 };
 
-// The listing's agent beside the facts: the name the record names, and the
-// ways to reach the office about this home.
-$listing_agent = function () use ($el, $heading, $para, $link, $span, $icon, $bind, $page_link) {
-    return $el('aside', 'card border-0 shadow-sm rounded-3', lang('Agent Card'), array(
-        $el('div', 'card-body p-4', lang('Card Body'), array(
-            $para(lang('Your agent for this home'), 'small text-uppercase fw-semibold text-body-secondary mb-2'),
-            $heading('h2', lang('Deniz Aydın'), 'h5 fw-semibold mb-3', $bind('agent')),
+// The price card of the Real Estate: Key Facts beside the facts, sticky
+// from 992 px: the price as the record shows it, the two ways to see the
+// home, the office's phone and the agent the record names.
+$listing_aside = function ($sample) use ($el, $heading, $para, $link, $span, $icon, $bind, $page_link) {
+    return $el('aside', 'pg-realestate-aside card border shadow-sm p-4', lang('Price Card'), array(
+        $para(lang('Price'), 'small text-uppercase fw-semibold text-body-secondary mb-1'),
+        $heading('h2', $sample['price_label'], 'pg-realestate-price display-6 fw-bold mb-4', $bind('price_label')),
+        $el('div', 'd-grid gap-2 mb-4', lang('Buttons'), array(
             // Opens the viewing form with this home named (?listing=).
-            $link(lang('Ask for a viewing'), '#', 'btn btn-primary w-100 mb-2', array(),
-                $page_link('viewing', array('listing' => 'title'))),
-            $link(lang('Call the office'), 'tel:+905550000000', 'btn btn-outline-primary w-100 mb-3'),
+            $link(lang('Ask for a viewing'), '#', 'btn btn-primary', array(), $page_link('viewing', array('listing' => 'title'))),
+            $link(lang('Book a Viewing Online'), '{{page:book_online}}', 'btn btn-secondary'),
+            $link(lang('Call the office'), 'tel:+905550000000', 'btn btn-outline-secondary'),
+        )),
+        $el('div', 'pt-3 border-top', lang('Agent'), array(
+            $para(lang('Your agent for this home'), 'small text-uppercase fw-semibold text-body-secondary mb-1'),
+            $span(lang('Deniz Aydın'), 'd-block fw-semibold mb-3', lang('Agent'), $bind('agent')),
             $el('p', 'd-flex gap-2 small text-body-secondary mb-0', lang('Note'), array(
                 $icon('bi-info-circle', 'mt-1'),
                 $span(lang('Viewings are free and always with an agent. We confirm the time within a working day.'), '', lang('Text')),
             )),
         )),
+    ));
+};
+
+// A fact of the listing's Key Facts grid: its name over the value the
+// record gives ($token), with a unit after it where it has one.
+$listing_fact = function ($name, $value, $token, $unit = '') use ($el, $span, $bind) {
+    $value_nodes = array($span((string)$value, '', lang('Value'), $bind($token)));
+    if ($unit !== '') $value_nodes[] = $span(' ' . $unit, '', lang('Unit'));
+    return $el('div', 'pg-realestate-fact pg-hide-if-empty', $name, array(
+        $el('dt', '', lang('Term'), array($span($name, '', lang('Text')))),
+        $el('dd', '', lang('Value'), $value_nodes),
     ));
 };
 
@@ -376,18 +376,13 @@ $listing_widgets['listing_detail'] = array(
                     ), array('href' => '{{page:listings}}')),
                     $edit_button(),
                 )),
-                $el('div', 'd-flex flex-wrap gap-2 mb-2', lang('Badges'), array(
-                    $span($deals[$sample['deal']], 'badge text-bg-primary', lang('Deal'), $bind('deal')),
-                    $span($listing_statuses[$sample['status']], 'badge bg-body text-body-emphasis border', lang('Status'), $bind('status')),
-                    $span($property_types[$sample['type']]['title'], 'badge bg-primary-subtle text-primary-emphasis', lang('Type'), $bind('type')),
-                )),
                 $heading('h1', $sample['title'], 'display-6 fw-semibold mb-2', $bind('title')),
                 $el('p', 'd-flex align-items-center gap-1 text-body-secondary mb-4', lang('Neighbourhood'), array(
                     $icon('bi-geo-alt'),
                     $span($areas[$sample['area']]['title'], '', lang('Value'), $bind('area')),
                 )),
                 // The photos: the cover large, the other two beside it.
-                $row(array(
+                $fx($row(array(
                     $col(array($listing_photo('cover', 'seaview', '')), '', '8'),
                     $col(array(
                         $el('div', 'd-flex flex-column gap-3 h-100', lang('Photos'), array(
@@ -395,28 +390,39 @@ $listing_widgets['listing_detail'] = array(
                             $listing_photo('photo_3', 'seaview-3', ''),
                         )),
                     ), '', '4'),
-                ), '3', '', 'mb-4'),
-                $row(array(
-                    $col(array(
-                        $el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-3 pb-3 mb-4 border-bottom', lang('Price and Facts'), array(
-                            $para($sample['price_label'], 'pre-price h2 fw-bold text-primary mb-0', $bind('price_label')),
-                            $listing_facts($sample),
-                        )),
-                        $el('div', 'pg-hide-if-empty mb-4', lang('Description'), array(
-                            $heading('h2', lang('About this home'), 'h5 fw-semibold mb-2'),
-                            $el('div', 'pg-field-value lh-lg', lang('Value'), array(), array_merge(array('text' => $sample['text']), $bind('description'))),
-                        )),
-                        $el('div', 'pg-hide-if-empty p-4 rounded-3 bg-body-tertiary mb-4', lang('Features'), array(
-                            $heading('h2', lang('Features'), 'h5 fw-semibold mb-2'),
-                            $el('div', 'pg-field-value lh-lg', lang('Value'), array(), array_merge(array('text' => implode("\n", $sample['features'])), $bind('features'))),
-                        )),
-                        $el('div', 'alert alert-secondary d-flex gap-2 small mb-0', lang('Note'), array(
-                            $icon('bi-info-circle', 'mt-1'),
-                            $span(lang('Details are given in good faith; ask us to confirm what matters to you before an offer.'), '', lang('Text')),
-                        )),
-                    ), '', '8'),
-                    $col(array($listing_agent()), '', '4'),
-                ), '4', '', 'g-lg-5'),
+                ), '3', '', 'mb-4'), array('effect' => 'fade', 'trigger' => 'load', 'duration' => 600)),
+                // The Real Estate: Key Facts: the facts as a grid, beside the
+                // price card. The Listings form has no energy rating, so the
+                // block's A to G scale is left out.
+                $el('section', '', lang('Real Estate (Key Facts)'), array(
+                    $row(array(
+                        $col(array(
+                            $rise($el('dl', 'pg-realestate-facts mb-4', lang('Key Facts'), array(
+                                $listing_fact(lang('Deal'), $deals[$sample['deal']], 'deal'),
+                                $listing_fact(lang('Type'), $property_types[$sample['type']]['title'], 'type'),
+                                $listing_fact(lang('Status'), $listing_statuses[$sample['status']], 'status'),
+                                $listing_fact(lang('Neighbourhood'), $areas[$sample['area']]['title'], 'area'),
+                                $listing_fact(lang('Bedrooms'), $sample['bedrooms'], 'bedrooms'),
+                                $listing_fact(lang('Bathrooms'), $sample['bathrooms'], 'bathrooms'),
+                                $listing_fact(lang('Floor Area'), $sample['size'], 'size', lang('m²')),
+                                $listing_fact(lang('Agent'), $agents[$sample['agent']]['name'], 'agent'),
+                            )), 60),
+                            $el('div', 'pg-hide-if-empty mb-4', lang('Description'), array(
+                                $heading('h2', lang('About this home'), 'h5 fw-semibold mb-2'),
+                                $el('div', 'pg-field-value lh-lg', lang('Value'), array(), array_merge(array('text' => $sample['text']), $bind('description'))),
+                            )),
+                            $el('div', 'pg-hide-if-empty p-4 rounded-3 bg-body-tertiary mb-4', lang('Features'), array(
+                                $heading('h2', lang('Features'), 'h5 fw-semibold mb-2'),
+                                $el('div', 'pg-field-value lh-lg', lang('Value'), array(), array_merge(array('text' => implode("\n", $sample['features'])), $bind('features'))),
+                            )),
+                            $el('div', 'alert alert-secondary d-flex gap-2 small mb-0', lang('Note'), array(
+                                $icon('bi-info-circle', 'mt-1'),
+                                $span(lang('Details are given in good faith; ask us to confirm what matters to you before an offer.'), '', lang('Text')),
+                            )),
+                        ), '', '8'),
+                        $col(array($listing_aside($sample)), '', '4'),
+                    ), '4', '', 'g-lg-5'),
+                )),
             ), $show_when('record_found')),
         ), 'py-5'),
     )),

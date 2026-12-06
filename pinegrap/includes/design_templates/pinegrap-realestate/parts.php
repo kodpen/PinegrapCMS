@@ -111,6 +111,21 @@ $lang_switcher = function ($class = '', $variant = 'secondary') {
     ), 'children' => array());
 };
 
+// ── Motion ──────────────────────────────────────────────────────────────
+// An interaction on a node (props._fx), played by the platform script,
+// which keeps the node still under reduced motion; the operator changes or
+// removes it in the Interactions section. $rise brings a row's children in
+// one after another as the page scrolls; $fade_in is the way a section's
+// heading comes in.
+$fx = function ($node, $effect) {
+    $node['props']['_fx'] = $effect;
+    return $node;
+};
+$rise = function ($node, $stagger = 120) use ($fx) {
+    return $fx($node, array('effect' => 'slide-up', 'trigger' => 'view', 'stagger' => $stagger));
+};
+$fade_in = array('effect' => 'fade', 'trigger' => 'view', 'duration' => 700);
+
 // A sample photo with a fixed seed, so the same picture comes back on every
 // opening until the agency puts its own in its place.
 $photo = function ($seed, $width, $height) {
@@ -129,37 +144,53 @@ $portrait = function ($name, $size = 480) {
 // The neighbourhoods the agency works in, in the order the pages list them.
 // Each has its own page (area_<key>), what living there is like, a typical
 // price, the agent who knows it best and the words a visitor may search for.
+// The neighbourhood guide (the Real Estate: Neighbourhood Guide block) adds
+// the price a square metre to buy, the rent of a flat a month and the
+// minutes on foot to what is close ('walks': an icon and its words).
+$walk = function ($icon_name, $words, $minutes) {
+    return array($icon_name, str_replace('{var}', (string)$minutes, $words));
+};
 $areas = array(
     'seafront'  => array('icon' => 'bi-water', 'title' => lang('Seafront'), 'agent' => 'deniz',
         'text'       => lang('Flats with a sea view, a promenade for the evening walk and the ferry a few minutes away.'),
         'highlights' => array(lang('Ferry and tram within walking distance'), lang('Cafés and restaurants on the promenade'),
                               lang('Mostly flats, many with a balcony to the sea')),
         'price'      => lang('Flats from $320,000; rents from $1,400 a month'),
-        'topics'     => lang('sea view, seaside, promenade, ferry, coast')),
+        'topics'     => lang('sea view, seaside, promenade, ferry, coast'),
+        'buy_m2'     => lang('$4,050'), 'rent_from' => lang('from $1,400'),
+        'walks'      => array($walk('bi-water', lang('Sea {var} min'), 3), $walk('bi-train-front', lang('Metro {var} min'), 9), $walk('bi-backpack', lang('School {var} min'), 7))),
     'oldtown'   => array('icon' => 'bi-buildings', 'title' => lang('Old Town'), 'agent' => 'selin',
         'text'       => lang('Restored stone houses on quiet lanes, with the markets, museums and the old harbour on foot.'),
         'highlights' => array(lang('Listed buildings, restored with care'), lang('Markets, museums and the old harbour'),
                               lang('Lively in the day, quiet at night')),
         'price'      => lang('Houses from $450,000; rents from $1,600 a month'),
-        'topics'     => lang('historic, stone house, centre, old harbour, character')),
+        'topics'     => lang('historic, stone house, centre, old harbour, character'),
+        'buy_m2'     => lang('$3,600'), 'rent_from' => lang('from $1,600'),
+        'walks'      => array($walk('bi-shop', lang('Market {var} min'), 2), $walk('bi-train-front', lang('Metro {var} min'), 12), $walk('bi-backpack', lang('School {var} min'), 5))),
     'parkside'  => array('icon' => 'bi-tree', 'title' => lang('Parkside'), 'agent' => 'emre',
         'text'       => lang('A green district for families: good schools, the city park and new buildings with a garden.'),
         'highlights' => array(lang('Three primary schools and a high school'), lang('The city park and its playgrounds'),
                               lang('New buildings with parking and a garden')),
         'price'      => lang('Family flats from $280,000; rents from $1,200 a month'),
-        'topics'     => lang('family, schools, park, garden, quiet')),
+        'topics'     => lang('family, schools, park, garden, quiet'),
+        'buy_m2'     => lang('$2,900'), 'rent_from' => lang('from $1,200'),
+        'walks'      => array($walk('bi-tree', lang('Park {var} min'), 1), $walk('bi-train-front', lang('Metro {var} min'), 6), $walk('bi-backpack', lang('School {var} min'), 3))),
     'hillside'  => array('icon' => 'bi-sun', 'title' => lang('Hillside'), 'agent' => 'deniz',
         'text'       => lang('Detached houses and villas on the slope, with a garden, a pool and the whole bay in view.'),
         'highlights' => array(lang('Detached houses and villas with a garden'), lang('Views over the bay'),
                               lang('Ten minutes by car to the centre')),
         'price'      => lang('Villas from $750,000; rents from $3,000 a month'),
-        'topics'     => lang('villa, detached house, pool, garden, view')),
+        'topics'     => lang('villa, detached house, pool, garden, view'),
+        'buy_m2'     => lang('$3,700'), 'rent_from' => lang('from $3,000'),
+        'walks'      => array($walk('bi-water', lang('Sea {var} min'), 15), $walk('bi-shop', lang('Market {var} min'), 12), $walk('bi-backpack', lang('School {var} min'), 10))),
     'business'  => array('icon' => 'bi-briefcase', 'title' => lang('Business District'), 'agent' => 'emre',
         'text'       => lang('Offices, shops and city flats beside the metro, for working and living close to work.'),
         'highlights' => array(lang('Metro, buses and the airport line'), lang('Offices and shops on the main avenue'),
                               lang('Compact flats that let quickly')),
         'price'      => lang('Offices from $2,500 a month; flats from $240,000'),
-        'topics'     => lang('office, shop, commercial, metro, investment')),
+        'topics'     => lang('office, shop, commercial, metro, investment'),
+        'buy_m2'     => lang('$3,100'), 'rent_from' => lang('from $1,100'),
+        'walks'      => array($walk('bi-train-front', lang('Metro {var} min'), 2), $walk('bi-shop', lang('Market {var} min'), 4), $walk('bi-tree', lang('Park {var} min'), 8))),
 );
 
 // The deals, property types and states of a listing: the answers of the

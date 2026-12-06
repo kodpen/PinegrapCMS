@@ -4,7 +4,7 @@ description: Real Estate block family (realestate-, own group): search hero with
 ---
 
 ## Where does it live?
-- `assets/js/style_designer_blocks_realestate.js`, one `StyleDesigner.registerBlockFamily()` call ([[designer-block-family-files]]); prefix `realestate-`, rule classes `pg-realestate-`, palette group "Real Estate Agency" (`bi-house-door`). Built in the Real Estate template's polishing round (`plans/design-template-own-looks-order.md`, `realestate-1`, PR #14087); the template's pages place the blocks in `realestate-2`.
+- `assets/js/style_designer_blocks_realestate.js`, one `StyleDesigner.registerBlockFamily()` call ([[designer-block-family-files]]); prefix `realestate-`, rule classes `pg-realestate-`, palette group "Real Estate Agency" (`bi-house-door`). Built in `realestate-1` (PR #14087); the template's pages place them since `realestate-2` ([[design-template-realestate-pages]]).
 
 ## Which blocks does it hold?
 - `realestate-search` (Real Estate: Search Hero): `h1`, lead, a search card (Homes to Buy `btn-primary`, Homes to Rent `btn-secondary`, All Listings, five kinds of home as small `btn-outline-secondary` links, four neighbourhoods).
