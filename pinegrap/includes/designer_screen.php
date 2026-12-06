@@ -710,6 +710,11 @@ function pg_designer_screen_render($ctx)
                             <button type="button" id="sd-main-redo" class="sd-icon-btn sd-history-btn" onclick="StyleDesigner.redo()" title="' . h(lang('Redo')) . ' (Ctrl+Y)" aria-label="' . h(lang('Redo')) . '" disabled><span class="bi bi-arrow-clockwise" aria-hidden="true"></span></button>
                             <span class="sd-bar-line" aria-hidden="true"></span>
                             ' . (!empty($sd_ai['enabled']) ? '<button type="button" id="sd-ai-btn" class="sd-icon-btn sd-ai-btn" title="' . h(lang('Ask the assistant')) . '" aria-expanded="false"><span class="bi bi-stars" aria-hidden="true"></span><span class="sd-ai-btn-txt">' . h(lang('Assistant')) . '</span><span class="sd-ai-btn-dot" aria-hidden="true"></span></button>' : '') . '
+                            <!-- Theme: opens the theme drawer (#sd-theme-drawer). Shown
+                                 by _sdThemeDrawerSync() for a design built on
+                                 Bootstrap, whose components a look and a
+                                 palette dress. -->
+                            <button type="button" id="sd-theme-btn" class="sd-icon-btn sd-theme-btn" aria-haspopup="dialog" aria-expanded="false" aria-controls="sd-theme-drawer" title="' . h(lang('Theme')) . '" hidden><span class="bi bi-palette2" aria-hidden="true"></span><span class="sd-theme-txt">' . h(lang('Theme')) . '</span></button>
                             <!-- The Preview menu: the page outside the editor (a new
                                  window, the site as saved, the prototype). Its rows
                                  are drawn by _sdPreviewMenuBuild(). -->
@@ -732,6 +737,7 @@ function pg_designer_screen_render($ctx)
                         <div class="sd-canvas-wrapper">
                             <div class="sd-canvas" id="sd-canvas"></div>
                         </div>
+                        ' . pg_designer_theme_drawer() . '
                         <div class="sd-panel-right" id="sd-panel-right">
                             <div id="sd-properties"></div>
                         </div>
@@ -4249,4 +4255,33 @@ function pg_designer_screen_post($ctx)
         header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/view_system_styles.php');
     }
     exit();
+}
+
+
+/**
+ * The theme drawer of the Page Design Studio: the top bar's "Theme" button
+ * opens it at the right, 380 px over the right column, the canvas neither
+ * dimmed nor locked. Its head names the worn pair and switches the cards
+ * between light and dark; its body is the theme picker
+ * (assets/js/pg_theme_picker.js, width drawer), mounted by
+ * _sdThemeDrawerMount() on the first opening; its foot has "Undo" (back to
+ * the pair worn when the drawer opened) and "Done". The parts are the
+ * Design examples screen's "Drawer", on the editor's dark chrome tokens.
+ *
+ * @return string the drawer's markup, hidden
+ */
+function pg_designer_theme_drawer()
+{
+    return '<aside class="sd-theme-drawer sd-chrome-dialog" id="sd-theme-drawer" role="dialog" aria-modal="false" aria-labelledby="sd-theme-drawer-title" data-bs-theme="dark" hidden>'
+        . '<div class="drawer-header p-5 gap-3"><div class="flex-grow-1 min-w-0"><h5 class="drawer-title mb-0" id="sd-theme-drawer-title">' . h(lang('Theme')) . '</h5>'
+        . '<p class="small fg-2 mb-0 mt-1 text-truncate" id="sd-theme-drawer-worn"></p></div>'
+        . '<span class="pg-seg" role="group" aria-label="' . h(lang('Light') . ' / ' . lang('Dark')) . '">'
+        . '<button type="button" class="pg-seg-item" aria-pressed="true" data-sd-theme-mode="light"><span class="bi bi-sun" aria-hidden="true"></span>' . h(lang('Light')) . '</button>'
+        . '<button type="button" class="pg-seg-item" aria-pressed="false" data-sd-theme-mode="dark"><span class="bi bi-moon" aria-hidden="true"></span>' . h(lang('Dark')) . '</button></span>'
+        . '<button type="button" class="btn-close" id="sd-theme-drawer-close" aria-label="' . h(lang('Close')) . '"></button></div>'
+        . '<div class="drawer-body p-5 flex-grow-1 overflow-auto border-top" id="sd-theme-drawer-body"></div>'
+        . '<div class="drawer-footer border-top p-5 d-flex align-items-center gap-3">'
+        . '<button type="button" class="pg-button pg-button-ghost" id="sd-theme-drawer-undo" disabled>' . h(lang('Undo')) . '</button><span class="flex-grow-1"></span>'
+        . '<button type="button" class="pg-button pg-button-fill" id="sd-theme-drawer-done">' . h(lang('Done')) . '</button></div>'
+        . '</aside>';
 }

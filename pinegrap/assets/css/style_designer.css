@@ -4918,7 +4918,7 @@ body.sd-resizing * { cursor: col-resize !important; }
    these grounds, lines and texts are the chrome's own. Bootstrap's
    derived tokens (input ground, translucent line) are set again here, as
    they are worked out where :root declares them. */
-.dialog.sd-chrome-dialog {
+:is(.dialog, .sd-theme-drawer).sd-chrome-dialog {
     --bs-bg-body: var(--sd-panel-bg);
     --bs-bg-1: var(--sd-raised-bg);
     --bs-bg-2: var(--sd-raised-bg-2);

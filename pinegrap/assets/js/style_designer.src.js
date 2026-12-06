@@ -9211,6 +9211,8 @@ const StyleDesigner = (function () {
 
         // The Preview menu beside Publish, and the Shortcuts button
         _sdPreviewMenuBuild();
+        // The Theme button before it, and its drawer
+        _sdThemeDrawerInit();
         var _shortcutsBtn = document.getElementById('sd-vb-shortcuts');
         var _protoBtn = document.getElementById('sd-vb-proto');
         // The mode switch's Prototype side opens the view; its Design side
@@ -81663,6 +81665,7 @@ const StyleDesigner = (function () {
     // choice and after applyAssetsToIframe(), which re-adds the links.
     function _sdThemeApply(doc) {
         doc = doc || canvasDoc;
+        _sdThemeDrawerSync();
         if (!doc || !doc.head) return;
         var want = _sdThemeAssets();
         var sig = want.map(function (a) { return a.id + '|' + (a.url || ('css:' + a.css.length + ':' + a.css.slice(-80))); }).join(';');
@@ -81743,6 +81746,183 @@ const StyleDesigner = (function () {
             throw err;
         });
         return _sdThemePickerLoading;
+    }
+
+    // ── Theme drawer ──
+    // The top bar's "Theme" button opens a drawer at the right, over the
+    // right column, with the theme picker (PGThemePicker.mount(), width
+    // drawer, the fold open). The canvas stays live: each press wears the
+    // look and the palette there at once through the two hidden inputs, so
+    // the next Save or Publish keeps them. "Undo" goes back to the pair worn
+    // when the drawer opened; "Done" and the close button only close it.
+    var _sdThemeDrawer = { picker: null, start: null, mode: 'light' };
+
+    function _sdThemeDrawerEl() { return document.getElementById('sd-theme-drawer'); }
+
+    // The worn pair's name: the palette's, a middle dot, the look's.
+    function _sdThemeDrawerName(look, pal) {
+        var th = _sdThemes();
+        if (!th || !window.PGThemePicker) return '';
+        return window.PGThemePicker.pure.pairName(th, look, pal, _sdThemeDrawerTexts());
+    }
+
+    function _sdThemeDrawerTexts() {
+        return {
+            theme: _sdT('Theme'), light: _sdT('Light'), dark: _sdT('Dark'),
+            madeFor: _sdT('Made for this template'), otherReady: _sdT('Other ready themes'),
+            showAll: _sdT('Show all {var:1}', ['{n}']),
+            fold: _sdT('Choose the look and the colours one by one'),
+            foldCount: _sdT('{var:1} looks, {var:2} palettes', ['{looks}', '{palettes}']),
+            look: _sdT('Look'), lookHint: _sdT('corners, shadows, lines and type'),
+            palette: _sdT('Colour palette'), all: _sdT('All'), yours: _sdT('Yours'),
+            search: _sdT('Search palettes'), noMatch: _sdT('No palette matches'), clearSearch: _sdT('Clear the search'),
+            noLook: _sdT('No theme'), noLookDescription: _sdT('Plain Bootstrap, as it comes.'), noPalette: _sdT('Bootstrap'),
+            newLook: _sdT('Make your own look'), newPalette: _sdT('Your own colours'),
+            families: _sdT('Look families'), tones: _sdT('Palette tones')
+        };
+    }
+
+    // The button shows for a design built on Bootstrap only: looks and
+    // palettes dress its components. A design without one closes the drawer.
+    function _sdThemeDrawerSync() {
+        var btn = document.getElementById('sd-theme-btn');
+        if (!btn) return;
+        var on = !!_sdThemes() && _sdUsesBootstrap();
+        btn.hidden = !on;
+        if (!on) _sdThemeDrawerClose();
+    }
+
+    // The head's line, the picker's ring and "Undo", after any change of
+    // the two inputs (a press here, or the Theme pane in Settings).
+    function _sdThemeDrawerRefresh() {
+        var el = _sdThemeDrawerEl();
+        if (!el || el.hidden) return;
+        var look = _sdThemeValue('look'), pal = _sdThemeValue('palette');
+        var worn = document.getElementById('sd-theme-drawer-worn');
+        if (worn) worn.textContent = _sdThemeDrawerName(look, pal);
+        var undo = document.getElementById('sd-theme-drawer-undo');
+        var st = _sdThemeDrawer.start;
+        if (undo) undo.disabled = !st || (st.look === look && st.palette === pal);
+        el.querySelectorAll('[data-sd-theme-mode]').forEach(function (b) {
+            b.setAttribute('aria-pressed', b.getAttribute('data-sd-theme-mode') === _sdThemeDrawer.mode ? 'true' : 'false');
+        });
+    }
+
+    // Wears a look and a palette together: both inputs, then the canvas
+    // and the Theme pane once.
+    function _sdThemeWear(look, pal) {
+        var l = _sdThemeInput('look'), p = _sdThemeInput('palette');
+        if (!l || !p) return;
+        l.value = look || '';
+        p.value = pal || '';
+        _sdThemeTry.look = '';
+        _sdThemeTry.palette = '';
+        _sdThemeApply();
+        _sdThemeRender();
+        document.dispatchEvent(new CustomEvent('pg-design-theme-change'));
+    }
+
+    // The template's pairs come with its suggestions (designer/template_theme).
+    function _sdThemeDrawerPairs() {
+        var sug = _sdThemeSuggestions();
+        return (sug && Array.isArray(sug.pairs)) ? sug.pairs : [];
+    }
+
+    function _sdThemeDrawerMount() {
+        var host = document.getElementById('sd-theme-drawer-body');
+        var th = _sdThemes();
+        if (!host || !th || !window.PGThemePicker) return;
+        var opts = {
+            catalog: th,
+            templatePairs: _sdThemeDrawerPairs(),
+            look: _sdThemeValue('look'),
+            palette: _sdThemeValue('palette'),
+            width: 'drawer',
+            open: true,
+            own: false,
+            head: false,
+            mode: _sdThemeDrawer.mode,
+            texts: _sdThemeDrawerTexts()
+        };
+        if (_sdThemeDrawer.picker) { _sdThemeDrawer.picker.update(opts); return; }
+        host.innerHTML = '';
+        _sdThemeDrawer.picker = window.PGThemePicker.mount(host, opts);
+    }
+
+    function _sdThemeDrawerOpen() {
+        var el = _sdThemeDrawerEl();
+        if (!el || !_sdThemes() || !_sdUsesBootstrap()) return;
+        _sdThemeDrawer.start = { look: _sdThemeValue('look'), palette: _sdThemeValue('palette') };
+        if (el.hidden) _sdThemeDrawer.mode = _sdColorModeDark() ? 'dark' : 'light';
+        el.hidden = false;
+        var btn = document.getElementById('sd-theme-btn');
+        if (btn) btn.setAttribute('aria-expanded', 'true');
+        var body = document.getElementById('sd-theme-drawer-body');
+        if (!window.PGThemePicker && body) body.innerHTML = '<p class="small fg-2 mb-0">' + esc(_sdT('Loading…')) + '</p>';
+        _sdThemePickerLoad().then(function () {
+            if (el.hidden) return;
+            _sdThemeDrawerMount();
+            _sdThemeDrawerRefresh();
+        }, function () {
+            if (body) body.innerHTML = '<p class="small fg-2 mb-0">' + esc(_sdT('The themes could not be loaded. Try again.')) + '</p>';
+        });
+        _sdThemeDrawerRefresh();
+        var close = document.getElementById('sd-theme-drawer-close');
+        if (close) close.focus();
+    }
+
+    function _sdThemeDrawerClose() {
+        var el = _sdThemeDrawerEl();
+        if (!el || el.hidden) return;
+        var hadFocus = el.contains(document.activeElement);
+        el.hidden = true;
+        _sdThemeDrawer.start = null;
+        var btn = document.getElementById('sd-theme-btn');
+        if (btn) {
+            btn.setAttribute('aria-expanded', 'false');
+            if (hadFocus && !btn.hidden) btn.focus();
+        }
+    }
+
+    function _sdThemeDrawerInit() {
+        var el = _sdThemeDrawerEl(), btn = document.getElementById('sd-theme-btn');
+        if (!el || !btn) return;
+        btn.addEventListener('click', function () {
+            if (el.hidden) _sdThemeDrawerOpen(); else _sdThemeDrawerClose();
+        });
+        document.getElementById('sd-theme-drawer-close').addEventListener('click', _sdThemeDrawerClose);
+        document.getElementById('sd-theme-drawer-done').addEventListener('click', _sdThemeDrawerClose);
+        document.getElementById('sd-theme-drawer-undo').addEventListener('click', function () {
+            var st = _sdThemeDrawer.start;
+            if (!st) return;
+            _sdThemeWear(st.look, st.palette);
+            if (_sdThemeDrawer.picker) _sdThemeDrawer.picker.set(st.look, st.palette);
+            _sdThemeDrawerRefresh();
+            document.getElementById('sd-theme-drawer-done').focus();
+        });
+        // The switch redraws the cards only, never the canvas.
+        el.querySelectorAll('[data-sd-theme-mode]').forEach(function (b) {
+            b.addEventListener('click', function () {
+                _sdThemeDrawer.mode = b.getAttribute('data-sd-theme-mode') === 'dark' ? 'dark' : 'light';
+                if (_sdThemeDrawer.picker) _sdThemeDrawer.picker.mode(_sdThemeDrawer.mode);
+                _sdThemeDrawerRefresh();
+            });
+        });
+        el.addEventListener('pg-theme-picker-pick', function (e) {
+            var d = e.detail || {};
+            _sdThemeWear(String(d.look || ''), String(d.palette || ''));
+            _sdThemeDrawerRefresh();
+        });
+        el.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape' && !e.defaultPrevented) { e.preventDefault(); _sdThemeDrawerClose(); }
+        });
+        // A change made elsewhere (Settings › Theme) moves the ring here.
+        document.addEventListener('pg-design-theme-change', function () {
+            if (el.hidden) return;
+            if (_sdThemeDrawer.picker) _sdThemeDrawer.picker.set(_sdThemeValue('look'), _sdThemeValue('palette'));
+            _sdThemeDrawerRefresh();
+        });
+        _sdThemeDrawerSync();
     }
 
     // The `preview` row of "Plain Bootstrap" (twin of
@@ -81834,14 +82014,16 @@ const StyleDesigner = (function () {
         var id = _sdLgTemplateId();
         if (!id) return null;
         if (_sdThemeSuggest && _sdThemeSuggest.id === id) return _sdThemeSuggest.loading ? null : _sdThemeSuggest;
-        var entry = _sdThemeSuggest = { id: id, loading: true, palettes: [], looks: [] };
+        var entry = _sdThemeSuggest = { id: id, loading: true, palettes: [], looks: [], pairs: [] };
         var keys = function (v) { return Array.isArray(v) ? v.filter(function (k) { return typeof k === 'string' && k; }) : []; };
         _pgApiPost('template_theme', { template: id }).then(function (res) {
             entry.loading = false;
             if (_sdThemeSuggest !== entry || !res || res.status !== 'success') return;
             entry.palettes = keys(res.palettes);
             entry.looks = keys(res.looks);
+            entry.pairs = Array.isArray(res.pairs) ? res.pairs.filter(function (p) { return p && typeof p.look === 'string' && typeof p.palette === 'string'; }) : [];
             if (entry.palettes.length || entry.looks.length) _sdThemeRender();
+            if (entry.pairs.length && _sdThemeDrawer.picker) _sdThemeDrawerMount();
         }, function () { entry.loading = false; });
         return null;
     }
