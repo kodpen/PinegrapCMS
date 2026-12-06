@@ -184,7 +184,7 @@ function test_mail_reputation_alert_is_registered()
 	pg_assert_same(array('Bounces 6 % (limit 5 %)'), pg_mail_reputation_alert_parts(pg_mail_reputation_rates(1000, 60, 0)));
 }
 
-// email_campaigns.start_time is a DATETIME: the 30-day window is compared as
+// email_campaigns.start_time is a DATETIME: the window is compared as
 // one, never as a bare Unix timestamp, which MySQL 8 refuses and which made
 // the SMTP Settings screen stop at "Query failed".
 function test_mail_reputation_counts_compare_campaign_start_as_datetime()
@@ -334,4 +334,28 @@ function test_mail_domain_card_without_a_domain_names_no_record()
 	pg_assert_true(strpos($card, '<code>_dmarc.</code>') === false, 'no bare _dmarc.');
 	pg_assert_true(strpos($card, '<code>pinegrap._domainkey.</code>') === false, 'no bare selector name');
 	pg_assert_true(strpos($card, '<code></code>') === false, 'no empty name');
+}
+
+// Sends, bounces and complaints are counted over one window: the queue keeps
+// its sent rows seven days, so a 30-day window counted a month of bounces
+// against a week of queue sends and read up to four times the real rate.
+function test_mail_reputation_window_is_the_queue_week()
+{
+	pg_assert_same(604800, PG_MAIL_REPUTATION_WINDOW);
+
+	$line = pg_mail_dns_line('unknown', 'no_domain');
+	$health = array(
+		'domain' => '', 'selector' => 'pinegrap', 'transport' => 'smtp',
+		'spf' => $line, 'dkim' => $line, 'dmarc' => $line,
+		'rates' => pg_mail_reputation_rates(1000, 10, 0),
+	);
+	$card = pg_mail_domain_health_card($health, false);
+	pg_assert_contains('Last 7 days: 1000 sent', $card);
+	pg_assert_same(false, strpos($card, '30 days'), 'the card names no 30-day window');
+
+	$health['rates'] = pg_mail_reputation_rates(10, 0, 0);
+	pg_assert_contains('sent in the last 7 days: too few to judge', pg_mail_domain_health_card($health, false));
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/ops_alerts.php');
+	pg_assert_contains("'Last 7 days, {var:1} e-mail(s) sent: {var:2}.", $source);
 }

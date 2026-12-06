@@ -128,6 +128,8 @@
     "Last 30 days: {var:1} sent, bounces {var:2} (limit {var:3}), complaints {var:4} (limit {var:5}).": "Letzte 30 Tage: {var:1} gesendet, Bounces {var:2} (Grenze {var:3}), Beschwerden {var:4} (Grenze {var:5}).",
     "Last 7 Days": "Letzte 7 Tage",
     "Last 7 days": "Letzte 7 Tage",
+    "Last 7 days, {var:1} e-mail(s) sent: {var:2}. Mailbox providers may send the site's mail to spam.": "In den letzten 7 Tagen {var:1} E-Mail(s) gesendet: {var:2}. Mailbox-Anbieter könnten die E-Mails der Website als Spam einstufen.",
+    "Last 7 days: {var:1} sent, bounces {var:2} (limit {var:3}), complaints {var:4} (limit {var:5}).": "Letzte 7 Tage: {var:1} gesendet, Bounces {var:2} (Grenze {var:3}), Beschwerden {var:4} (Grenze {var:5}).",
     "Last 90 days": "Letzte 90 Tage",
     "Last Backup": "Letzte Sicherung",
     "Last Day": "Letzter Tag",
