@@ -105,6 +105,7 @@
 - catalog-search-term.md: Which search term a legacy catalog page uses (Clear button, page query, general ?query=, custom layouts) and why its RSS link asks the same helper
 - catalog-stock-quantity-input.md: How the Catalog Manager stock edits and the product list's Modify Selected read a typed quantity: grouped the panel's way (1.200), whole counts only, else refused
 - catalog-variant-set-writer.md: pg_catalog_variant_set_create(): input array, shared check, prices in minor units, callers (product screen, POST /product-groups/variant-sets), what it skips
+- checkout-arrival-date-offered.md: Which arrival dates the checkout offers (pg_arrival_dates_offered_sql()): status, Start and End Date, the arrival day itself; who reads it; which shipping cut-off counts
 - checkout-contact-card-update.md: What a checkout writes on the contact card: the "Update my contact info" box, tax fields only when on the form, a typed tax number filling an empty card [decision: here]
 - checkout-driver-keys-required.md: The checkout offers a redirect payment driver (PayTR, PayPal Checkout) only while it is switched on with every required key stored; Disconnect takes it off the checkout (#13893)
 - checkout-form-fields-form-type.md: The custom billing and shipping form readers take only the form_fields rows of their own form_type, so a page type change cannot turn a custom form's fields into checkout fields (#13895). [decision: decisions-made-product-173.md]
@@ -195,6 +196,7 @@
 - express-order-tick-boxes.md: When the express order widget fills its billing tick boxes (opt_in, opt_in_sms, tax_exempt, update_contact), and the refused-submit fault it fixed.
 - express-order-widget-totals.md: Express order widget totals (designer pages) as submit_order() charges them: today's lines, order discount and its tax, gift cards, surcharge, shipping a kurus lower (pg_express_order_charged_totals)
 - featured-and-new-items-screen.md: How Edit Featured & New Items checks the featured order, what it shows after a save, and its layout
+- featured-new-items-catalog-and-save.md: Which featured and new items a catalog page shows (enabled groups only, each product once before the cut) and which items an Edit Featured & New Items save changes
 - form-fields-zero-id-query-trap.md: Product-form reads must pin form_type = 'product' (template rows have page_id and product_id 0); the deleted-product receipt bug and the empty-id rule.
 - gateway-masked-keys.md: Legacy gateway keys kept plain, never drawn back on their Connections pages; a blank box keeps them; the Givex password kept only for its saved hostnames
 - gift-card-balance-edit.md: The gift card screen (edit_gift_card.php) writes the balance only when it was changed there, and only over the balance it opened with; why, and what a stale save sees

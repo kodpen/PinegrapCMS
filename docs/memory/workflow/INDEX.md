@@ -216,6 +216,7 @@
 - bug-hunt-areas-event-tickets.md: Second bug hunt of event tickets (2026-12-02, #12927): the switch, tickets on payment, mail, key, the door, an event's tickets, the API; five faults fixed, what read clean
 - bug-hunt-areas-excel-export.md: Bug hunt of the Excel export (2026-12-04, PR #13277): xlsx writer, lists' Export to Excel, Paraşüt sheets, ERP export, report workbooks; three faults fixed, what read clean
 - bug-hunt-areas-express-order-widget.md: Bug hunt of the express order widget (2026-12-02, #12844): quantities on Complete Order, surcharge by method, market cart's Amount charged row; what read clean
+- bug-hunt-areas-featured-new-items.md: Bug hunt of Edit Featured & New Items and the catalog page's featured and new items (2026-12-06): the three faults it fixed and what read clean
 - bug-hunt-areas-fediverse.md: Bug hunt of the Fediverse (ActivityPub) feature (2026-12-02): inbox, signatures, blocks, Undo, outbox, replies; what was fixed, what read clean, what was left
 - bug-hunt-areas-feedback-followup.md: Bug hunt of what follows a survey answer (includes/fn/feedback_followup.php, 2026-12-06): faults fixed, what was read clean, what was left
 - bug-hunt-areas-feedback-report.md: Bug hunt of the survey results report (includes/fn/feedback_report.php, 2026-12-05, #13816): the fault fixed, what was read clean, what was left
@@ -232,6 +233,7 @@
 - bug-hunt-areas-flows-outside-doors.md: The bug hunt in Workspace flows reached from outside and by another hand (web address start, shares, a role-3 member's flows; architect 2026-11-26, request 3045): fixed, read clean, left [decision: here]
 - bug-hunt-areas-form-field-form.md: The bug hunt of the form field form shared by Create Field and Edit Field (2026-12-05): three faults fixed, what was read clean, what was left
 - bug-hunt-areas-form-payment-step.md: The bug hunt in a designed form's payment step (area 2 of bug-hunt-areas-15, 2026-11-29): the gateway's cross-site return, a form sent twice, what was read clean, what is left
+- bug-hunt-areas-form-payments.md: Bug hunt of a designed form's fee (includes/fn/form_payments.php, 2026-12-06): the over-large typed amount fixed, what was read clean, what was left
 - bug-hunt-areas-form-record-view.md: Bug hunt of GET /forms/{id}/record-view (2026-12-05): the frame's page, design, parts, live_when and lists; what was fixed and what read clean
 - bug-hunt-areas-form-reply.md: Bug hunt of replying to a submitted form (2026-12-04): the Reply card, the Answered pill and Not answered filter, the Next up card's Reply row; what was fixed, what read clean, what was left
 - bug-hunt-areas-form-submissions-2.md: The second bug hunt of forms and form submissions (2026-12-01): the form item view edit gate fixed, what was read clean, what was left [decision: here]
@@ -369,6 +371,7 @@
 - bug-hunt-areas-product-bundles.md: Second bug hunt of product bundles (2026-12-02): bundle card, stock from components, holds and pickup, checkout, Workspace and API writes; what was read and fixed
 - bug-hunt-areas-product-customs.md: Bug hunt of product customs data (2026-12-06, #13867): what was read, the charged-currency fault fixed in carrier label customs, what read clean
 - bug-hunt-areas-product-editing.md: The bug hunt of product editing in the panel (2026-12-01): four faults fixed, what was read clean, what earlier hunts had read
+- bug-hunt-areas-product-export.md: Bug hunt of the product export (export_products_f.php, 2026-12-06): three faults fixed in the workbook and the submit form columns, two bug issues, what read clean
 - bug-hunt-areas-product-feeds.md: Bug hunt of the product feeds (2026-11-29): restricted GTINs and stopped builds' work files fixed, what was read clean, what is left (VAT, variant attributes)
 - bug-hunt-areas-product-form-uploads.md: The bug hunt of product form file uploads (#10782, 2026-11-20): the two faults fixed, the issue opened, what was read clean [decision: here]
 - bug-hunt-areas-product-groups.md: Bug hunt of the product group screens (2026-12-06, PR #13919): add, edit, duplicate, status switch, list, get_product_group_for_product; four faults fixed, what read clean
@@ -493,6 +496,7 @@
 - bug-hunt-areas-visitor-notifications.md: Bug hunt of visitor notifications (2026-12-01): the site worker, the Notify me block, the order button, the door and Send a notification; what was fixed, what read clean, the issue left
 - bug-hunt-areas-visitor-partitions.md: Bug hunt of the visitors table monthly partitions (2026-12-05): bounds, names, plan, SQL, layout, month turns; two faults fixed (#13803), one issue (#13810) [decision: decisions-made-product-171.md]
 - bug-hunt-areas-visitor-push.md: Bug hunt of visitor push notifications (2026-12-05, #13752): sign-up, renewal, the sender, read limits, the panel screen; four fixes, what read clean, what is left
+- bug-hunt-areas-visitor-report.md: Visitor report screen hunt (#13966): what was read, the four faults fixed (detail page, empty shares, Currency with commerce off, export links), what was left
 - bug-hunt-areas-visitor-retention.md: The bug hunt of visitor row retention (2026-12-05): the retention boundary, the daily summary's day, the pruning run and the rows it keeps; three faults fixed, one left for a bug issue
 - bug-hunt-areas-visitor-statistics.md: The bug hunt of visitor statistics (2026-12-01): recording a visit, sessions and sources, the Visitors screens, their date ranges, totals and charts; the three faults fixed and what was read clean
 - bug-hunt-areas-volunteer-hours.md: Bug hunt of volunteer check-in and hours (2026-12-06, PR #13879): what it fixed in volunteer_hours.php, the issues it opened, what read clean [decision: decisions-made-product-172.md]
@@ -539,6 +543,7 @@
 - bug-hunt-areas-ws-api-day.md: Bug hunt of the Workspace API's plan items, search and owner's day (includes/workspace/api_day.php, #13599): three faults fixed, what read clean
 - bug-hunt-areas-ws-highlights.md: Bug hunt of Workspace message highlights, 2026-12-05, #13581: five faults fixed (scope change, card note, My highlights counts and chips, selection bar), what read clean, what was left
 - bug-hunt-areas-xlsx-cell-edit.md: Bug hunt of xlsx cells edited in the file window's sheet editor and saved back (2026-12-01): what was fixed, what read clean, what was left
+- bug-hunt-areas-zip-import.md: Bug hunt of Import ZIP File (import_zip.php, update_imported_items.php), 2026-12-06, #13962: eight faults fixed, what read clean, what was left
 - bug-hunt-areas.md: The areas given to a bug hunt on 2026-11-15 and 2026-11-16, the issues each ended with and what it read and found clean; the hunts from 2026-11-17 on are in bug-hunt-areas-2.md
 - bug-hunt-back-in-stock-notices.md: Bug hunt of back-in-stock notices and the event waiting list (PR #10712): three faults fixed, one issue opened (#10713), what was read clean [decision: here]
 - bug-hunt-cart-recovery-figures.md: Bug hunt of the Recovered carts counting side (2026-11-20): the two faults fixed, the three decision issues opened, what was read clean [decision: here]
