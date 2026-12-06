@@ -59,6 +59,14 @@ function get_form_view_directory_screen_content($properties) {
         $viewer_filter_watcher = $form_list_view['viewer_filter_watcher'];
         $viewer_filter_editor = $form_list_view['viewer_filter_editor'];
 
+        // A list whose page was deleted or sits in the Recycle Bin is offline:
+        // the bin reads as private, so it sent every signed-out visitor of the
+        // directory to sign in.
+        if (($form_list_view['folder_id'] === null) || pg_folder_binned($form_list_view['folder_id'])) {
+            unset($form_list_views[$key]);
+            continue;
+        }
+
         // If the visitor is not logged in or the user just has a user role,
         // then we need to verify that this visitor has view access to the form list view.
         if ((USER_LOGGED_IN == false) || (USER_ROLE == 3)) {

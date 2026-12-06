@@ -34,3 +34,12 @@ function test_form_view_directory_matches_no_record_by_a_blank_email_address()
 	pg_assert_contains("if (\$submitter_field_id && (USER_EMAIL_ADDRESS != ''))", $source, 'the contact e-mail clause needs an address');
 	pg_assert_contains("OR ((watchers.email_address = '\" . escape(USER_EMAIL_ADDRESS) . \"') AND (watchers.email_address != ''))", $source, 'a watcher added by user id has a blank address');
 }
+
+function test_form_view_directory_leaves_out_a_binned_or_deleted_list()
+{
+	$source = _form_view_directory_source();
+	$skip = "if ((\$form_list_view['folder_id'] === null) || pg_folder_binned(\$form_list_view['folder_id'])) {";
+
+	pg_assert_contains($skip, $source, 'a list page in the Recycle Bin or gone is left out');
+	pg_assert_true(strpos($source, $skip) < strpos($source, 'registration_entrance.php'), 'before a signed-out visitor is sent to sign in for it');
+}
