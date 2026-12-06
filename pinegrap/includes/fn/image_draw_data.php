@@ -213,7 +213,8 @@ function pg_image_draw_data_js_length($s)
  */
 function pg_image_draw_data_column_id($v)
 {
-    return (is_string($v) || is_int($v) || is_float($v)) && (bool) preg_match('/^[A-Za-z0-9_-]{1,40}$/', is_string($v) ? $v : pg_image_draw_data_js_number($v));
+    // D: $ is the end of the string, as in JavaScript, not before a final "\n".
+    return (is_string($v) || is_int($v) || is_float($v)) && (bool) preg_match('/^[A-Za-z0-9_-]{1,40}$/D', is_string($v) ? $v : pg_image_draw_data_js_number($v));
 }
 
 /**
@@ -329,7 +330,8 @@ function pg_image_draw_data_check($d)
     }
 
     foreach ($colours as $c) {
-        if (!is_string($c) || !preg_match('/^#[0-9a-fA-F]{6}$/', $c)) {
+        // D: a final "\n" is refused, as the browser refuses it.
+        if (!is_string($c) || !preg_match('/^#[0-9a-fA-F]{6}$/D', $c)) {
             return $fail('data_colours');
         }
     }

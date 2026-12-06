@@ -151,6 +151,18 @@ function test_image_draw_data_numbers_as_the_browser()
 	pg_assert_same($out, array_map('pg_image_draw_data_text', $in));
 }
 
+// A colour or a column id ending in a line break is refused, as the
+// browser's $ refuses it (PCRE's $ alone lets one final "\n" through).
+function test_image_draw_data_check_refuses_a_final_line_break()
+{
+	$base = array('table' => 1, 'label' => 'a', 'values' => array('b'));
+
+	pg_assert_same('data_colours', pg_image_draw_data_check(array('colours' => array("#aabbcc\n")) + $base)['error'] ?? 'passed', 'a colour');
+	pg_assert_same('data_columns', pg_image_draw_data_check(array('label' => "a\n") + $base)['error'] ?? 'passed', 'a label column');
+	pg_assert_same('data_columns', pg_image_draw_data_check(array('values' => array("b\n")) + $base)['error'] ?? 'passed', 'a value column');
+	pg_assert_false(pg_image_draw_data_column_id("a\n"));
+}
+
 // Rows grouped, averaged, sorted and cut as the model's (the same cases as its test).
 function test_image_draw_data_series()
 {
