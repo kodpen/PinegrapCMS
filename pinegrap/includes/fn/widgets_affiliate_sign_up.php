@@ -165,16 +165,86 @@ function pg_aff_kept_code($posted, $stored, $approved)
 /**
  * The widget's visibility flags.
  *
- * @param bool $terms the page names a terms page
+ * @param bool $terms     the page names a terms page
+ * @param bool $signed_in the visitor is signed in
  * @return array
  */
-function pg_aff_flags($terms)
+function pg_aff_flags($terms, $signed_in = true)
 {
     $aff_flags = array(
-        'has_terms' => (bool)$terms,
-        'no_terms'  => !$terms,
+        'has_terms'     => (bool)$terms,
+        'no_terms'      => !$terms,
+        'is_signed_in'  => (bool)$signed_in,
+        'is_signed_out' => !$signed_in,
     );
     return $aff_flags;
+}
+
+/**
+ * A tree designed before the widget had a signed-out part gets one, so a
+ * signed-out visitor sees the message and the sign-in link instead of the
+ * form's bare labels. The children of the node holding the submit button
+ * go, after its leading headings, into a group shown to a signed-in
+ * visitor, and the signed-out part follows it (the starter's shape). With
+ * no submit button the part is added at the end of the tree. A tree that
+ * already has a node shown to a signed-out visitor is returned as it is.
+ * Pure.
+ *
+ * @param array $tree the widget's tree
+ * @return array
+ */
+function pg_aff_fit_signed_out($tree)
+{
+    if (!is_array($tree)) return $tree;
+    if (_pg_aff_tree_has_flag($tree, 'is_signed_out')) return $tree;
+    $signed_out = array('type' => 'semantic', 'props' => array('tag' => 'div', 'cssClass' => 'text-center', 'customName' => 'Signed Out',
+        '_bindings' => array('eo_visible_if' => 'is_signed_out')), 'children' => array(
+        array('type' => 'content', 'props' => array('contentType' => 'paragraph', 'text' => lang('You must be logged in to view this page.'),
+            'cssClass' => 'text-muted mb-3', '_bindings' => array('text' => '__not_logged_in')), 'children' => array()),
+        array('type' => 'content', 'props' => array('contentType' => 'link', 'text' => lang('Log In'), 'href' => '#',
+            'cssClass' => 'btn btn-primary', '_bindings' => array('href' => '__login_url')), 'children' => array()),
+    ));
+    if (!_pg_aff_fit_submit_parent($tree, $signed_out)) {
+        if (!isset($tree['children']) || !is_array($tree['children'])) $tree['children'] = array();
+        $tree['children'][] = $signed_out;
+    }
+    return $tree;
+}
+
+// Whether a node of the tree is shown only under the flag $flag.
+function _pg_aff_tree_has_flag($node, $flag)
+{
+    if (!is_array($node)) return false;
+    if (isset($node['props']['_bindings']['eo_visible_if']) && $node['props']['_bindings']['eo_visible_if'] === $flag) return true;
+    if (empty($node['children']) || !is_array($node['children'])) return false;
+    foreach ($node['children'] as $child) {
+        if (_pg_aff_tree_has_flag($child, $flag)) return true;
+    }
+    return false;
+}
+
+// Find the node whose direct child is the submit button and split its
+// children as pg_aff_fit_signed_out() describes; false when there is none.
+function _pg_aff_fit_submit_parent(&$node, $signed_out)
+{
+    if (!is_array($node) || empty($node['children']) || !is_array($node['children'])) return false;
+    foreach ($node['children'] as $child) {
+        if (_pg_member_control_name($child) !== 'submit') continue;
+        $lead = array();
+        $rest = $node['children'];
+        while ($rest && is_array($rest[0]) && isset($rest[0]['props']['contentType']) && $rest[0]['props']['contentType'] === 'heading') {
+            $lead[] = array_shift($rest);
+        }
+        $form = array('type' => 'semantic', 'props' => array('tag' => 'div', 'cssClass' => '', 'customName' => 'Affiliate Form',
+            '_bindings' => array('eo_visible_if' => 'is_signed_in')), 'children' => $rest);
+        $node['children'] = array_merge($lead, array($form, $signed_out));
+        return true;
+    }
+    foreach ($node['children'] as &$c) {
+        if (_pg_aff_fit_submit_parent($c, $signed_out)) return true;
+    }
+    unset($c);
+    return false;
 }
 
 // The page's affiliate_sign_up_form_pages row, made when missing and
@@ -219,10 +289,13 @@ function _pg_aff_page_settings($page_id, $cfg, $write)
 // affiliate_website, affiliate_code, terms_and_conditions (dropped without
 // a terms page) and the submit button.
 // Tokens: ^^__submit_button_label^^, ^^__terms_url^^.
+// For a visitor who is not signed in: ^^__login_url^^ (back to this page
+// once signed in), ^^__not_logged_in^^; the controls go.
 // Flags: pg_aff_flags(). Errors: liveform 'affiliate_sign_up_form'.
 // cfg: terms_page_id, submit_button_label, next_page_id, confirmation_message
 // (shown on this page once the application is sent, when no next page is
-// set; the handler reads it through pg_widget_id).
+// set; the handler reads it through pg_widget_id), login_page_id,
+// not_logged_in_message.
 function _render_system_widget_affiliate_sign_up_form($tree_json, $widget_id, $cfg = array(), $mode = 'preview')
 {
     $widget_id = (int)$widget_id;
@@ -240,6 +313,17 @@ function _render_system_widget_affiliate_sign_up_form($tree_json, $widget_id, $c
     $terms_url = ($terms_name !== '') ? (defined('OUTPUT_PATH') ? OUTPUT_PATH : '/') . encode_url_path($terms_name) : '';
     $label = trim((string)($settings['submit_button_label'] ?? ''));
     if ($label === '') $label = lang('Sign Up');
+
+    // A tree designed before the signed-out part gets it.
+    $tree = pg_aff_fit_signed_out($tree);
+    // A signed-out visitor is asked to sign in before the form is shown, as
+    // on a page of the classic type, and comes back here: a form filled in
+    // first would be lost at sign-in, as affiliate_sign_up_form.php sends a
+    // signed-out post to sign in and then to the classic screen.
+    if ($mode !== 'edit' && !_pg_acct_signed_in()) {
+        return _pg_acct_render_signed_out($tree, $cfg, pg_aff_flags(false, false), array('__terms_url', '__submit_button_label'),
+            'affiliate_sign_up_form', function_exists('get_request_uri') ? (string)get_request_uri() : '');
+    }
 
     $lf = new liveform('affiliate_sign_up_form');
     // The Preview's case "Error": as after a submission with a required

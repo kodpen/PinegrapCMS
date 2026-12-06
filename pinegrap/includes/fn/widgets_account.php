@@ -416,12 +416,31 @@ function _pg_acct_password_rules()
         ? '<div class="pg-password-rules small text-muted">' . get_strong_password_requirements() . '</div>' : '';
 }
 
+/**
+ * A sign-in address that brings the visitor back to $page_url once signed
+ * in: the sign-in widget and the classic sign-in page both read ?send_to=.
+ * Pure.
+ *
+ * @param string $login_url the sign-in page's address
+ * @param string $page_url  the page to come back to, '' for none
+ * @return string
+ */
+function pg_acct_login_url_send_to($login_url, $page_url)
+{
+    $login_url = (string)$login_url;
+    $page_url  = (string)$page_url;
+    if ($page_url === '') return $login_url;
+    return $login_url . (strpos($login_url, '?') === false ? '?' : '&') . 'send_to=' . urlencode($page_url);
+}
+
 // A widget for signed-in members, seen by a visitor who is not: the controls
-// go, the words and the sign-in link stay.
-function _pg_acct_render_signed_out($tree, $cfg, $flags, $tokens, $form_name)
+// go, the words and the sign-in link stay. With $send_to the sign-in link
+// brings the visitor back to that page.
+function _pg_acct_render_signed_out($tree, $cfg, $flags, $tokens, $form_name, $send_to = '')
 {
     $login_url = _pg_acct_page_url(isset($cfg['login_page_id']) ? $cfg['login_page_id'] : 0, 'login');
     if ($login_url === '') $login_url = _pg_acct_software_path() . '/';
+    $login_url = pg_acct_login_url_send_to($login_url, $send_to);
     $message = (isset($cfg['not_logged_in_message']) && is_string($cfg['not_logged_in_message']) && $cfg['not_logged_in_message'] !== '')
         ? $cfg['not_logged_in_message'] : lang('You must be logged in to view this page.');
 

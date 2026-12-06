@@ -105,8 +105,52 @@ function test_affiliate_sign_up_second_mail()
 
 function test_affiliate_sign_up_widget_flags()
 {
-	pg_assert_same(array('has_terms' => true, 'no_terms' => false), pg_aff_flags(true), 'a terms page');
-	pg_assert_same(array('has_terms' => false, 'no_terms' => true), pg_aff_flags(false), 'none');
+	pg_assert_same(array('has_terms' => true, 'no_terms' => false, 'is_signed_in' => true, 'is_signed_out' => false), pg_aff_flags(true), 'a terms page');
+	pg_assert_same(array('has_terms' => false, 'no_terms' => true, 'is_signed_in' => true, 'is_signed_out' => false), pg_aff_flags(false), 'none');
+	pg_assert_same(array('has_terms' => false, 'no_terms' => true, 'is_signed_in' => false, 'is_signed_out' => true), pg_aff_flags(false, false), 'a signed-out visitor');
+}
+
+// A signed-out visitor is asked to sign in before the form is shown, as on a
+// page of the classic type: the sign-in link brings them back to this page,
+// so nothing they typed is lost at sign-in (#14132).
+function test_affiliate_sign_up_widget_signed_out()
+{
+	pg_assert_same('/login?send_to=%2Fapply%3Fa%3D1', pg_acct_login_url_send_to('/login', '/apply?a=1'), 'back to the page');
+	pg_assert_same('/s/registration_entrance.php?x=1&send_to=%2Fapply', pg_acct_login_url_send_to('/s/registration_entrance.php?x=1', '/apply'), 'a query already there');
+	pg_assert_same('/login', pg_acct_login_url_send_to('/login', ''), 'no page address');
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_affiliate_sign_up.php');
+	pg_assert_contains('_pg_acct_render_signed_out(', $source, 'the signed-out view of the account widgets');
+	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	pg_assert_contains("_regionType === 'affiliate_sign_up_form'", $js, 'the sign-in page and message rows');
+	pg_assert_contains("customName: _sdT('Affiliate Form'),", $js, 'the starter keeps the form for a signed-in visitor');
+}
+
+// A tree designed before the signed-out part: the form goes into a group
+// shown to a signed-in visitor and the signed-out part follows it, so a
+// signed-out visitor gets the heading, the message and the sign-in link.
+function test_affiliate_sign_up_widget_fit_signed_out()
+{
+	$ctl = function ($tag, $name) {
+		return array('type' => 'semantic', 'props' => array('tag' => $tag, '_attrs' => array(array('name' => 'name', 'value' => $name))), 'children' => array());
+	};
+	$heading = array('type' => 'content', 'props' => array('contentType' => 'heading', 'text' => 'Become an Affiliate'), 'children' => array());
+	$field = array('type' => 'semantic', 'props' => array('tag' => 'div'), 'children' => array($ctl('input', 'first_name')));
+	$body = array('type' => 'semantic', 'props' => array('tag' => 'div', 'cssClass' => 'card-body'), 'children' => array($heading, $field, $ctl('button', 'submit')));
+	$tree = array('type' => 'root', 'props' => array(), 'children' => array(array('type' => 'container', 'props' => array(), 'children' => array($body))));
+	$fit = pg_aff_fit_signed_out($tree);
+	$kids = $fit['children'][0]['children'][0]['children'];
+	pg_assert_same(3, count($kids), 'heading, form, signed-out part');
+	pg_assert_same($heading, $kids[0], 'the heading stays for both');
+	pg_assert_same('is_signed_in', $kids[1]['props']['_bindings']['eo_visible_if'], 'the form for a signed-in visitor');
+	pg_assert_same(array($field, $ctl('button', 'submit')), $kids[1]['children'], 'the form as designed');
+	pg_assert_same('is_signed_out', $kids[2]['props']['_bindings']['eo_visible_if'], 'the signed-out part');
+	pg_assert_contains('__login_url', json_encode($kids[2]), 'its sign-in link');
+	pg_assert_contains('__not_logged_in', json_encode($kids[2]), 'its message');
+	pg_assert_same($fit, pg_aff_fit_signed_out($fit), 'a tree with a signed-out part is kept');
+	$bare = array('type' => 'root', 'props' => array(), 'children' => array($heading));
+	$fit_bare = pg_aff_fit_signed_out($bare);
+	pg_assert_same(2, count($fit_bare['children']), 'no submit button: the part goes at the end');
+	pg_assert_same('is_signed_out', $fit_bare['children'][1]['props']['_bindings']['eo_visible_if'], 'still shown');
 }
 
 function test_affiliate_sign_up_widget_registered()
