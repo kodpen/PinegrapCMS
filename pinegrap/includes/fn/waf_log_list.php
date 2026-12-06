@@ -58,6 +58,9 @@ function pg_waf_log_list_categories()
         'iplist'   => lang('IP List'),
         'country'  => lang('Country Restriction'),
         'ban'      => lang('Bans'),
+        // The ActivityPub inbox's refusals and the database outage line.
+        'activitypub' => lang('ActivityPub Inbox'),
+        'system'   => lang('System'),
     );
 }
 

@@ -58,6 +58,19 @@ function test_waf_log_list_filters_keep_utf8()
 
 // The screen's own address with the filters that differ from the defaults, so
 // a Release, Allow or Clear post lands back on the view it was sent from.
+// Every category the firewall writes can be chosen: the ActivityPub inbox's
+// refusals (includes/fn/activitypub_inbox.php) and the database outage line
+// (includes/db_guard.php) were listed only under All categories.
+function test_waf_log_list_categories_cover_written()
+{
+	$categories = pg_waf_log_list_categories();
+
+	foreach (array('sqli', 'xss', 'lfi', 'rce', 'protocol', 'bot', 'tool', 'rate', 'login', 'iplist', 'country', 'ban', 'activitypub', 'system') as $category) {
+		pg_assert_true(isset($categories[$category]), 'the category ' . $category . ' can be chosen');
+		pg_assert_same($category, pg_waf_log_list_filters(array('category' => $category))['category']);
+	}
+}
+
 function test_waf_log_list_url()
 {
 	pg_assert_same('view_waf_log.php', pg_waf_log_list_url(pg_waf_log_list_filters(array())), 'the default view has no query');
