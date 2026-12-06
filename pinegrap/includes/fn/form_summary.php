@@ -209,23 +209,28 @@ function pg_form_summary_queries($filter, $page_ids, array $counted = array())
             'params' => array_merge($joined['params'], array_map(function ($id) { return (string) (int) $id; }, array_values($counted))),
         ) : null,
         'values' => array(
-            'sql' => 'SELECT LEFT(form_data.data, 255) AS answer, COUNT(DISTINCT forms.id) AS answers '
+            // Grouped by the exact text: the column's collation folds case,
+            // accents and trailing spaces, so an option renamed from "yes"
+            // to "Yes" would share one group with its old answers under
+            // either spelling, and the option's bar could read 0.
+            'sql' => 'SELECT CAST(LEFT(form_data.data, 255) AS BINARY) AS answer, COUNT(DISTINCT forms.id) AS answers '
                 . $joined['sql'] . $field . " AND (form_data.data <> '')"
                 . ' GROUP BY answer',
             'params' => $joined['params'],
         ),
         'latest' => array(
-            'sql' => 'SELECT forms.id AS form_id, forms.submitted_timestamp AS submitted, LEFT(form_data.data, '
+            'sql' => 'SELECT forms.id AS form_id, forms.submitted_timestamp AS submitted, form_data.type AS type, LEFT(form_data.data, '
                 . pg_form_summary_latest_length() . ') AS answer '
                 . $joined['sql'] . $field . " AND (TRIM(form_data.data) <> '')"
                 . ' ORDER BY forms.submitted_timestamp DESC, forms.id DESC LIMIT ' . pg_form_summary_latest_count(),
             'params' => $joined['params'],
         ),
-        // A ranking's answer is its options one a line: each order once.
+        // A ranking's answer is its options one a line: each order once,
+        // by its exact text as the values are.
         'ranks' => array(
-            'sql' => 'SELECT form_data.data AS answer, COUNT(DISTINCT forms.id) AS answers '
+            'sql' => 'SELECT CAST(form_data.data AS BINARY) AS answer, COUNT(DISTINCT forms.id) AS answers '
                 . $joined['sql'] . $field . " AND (form_data.data <> '')"
-                . ' GROUP BY form_data.data',
+                . ' GROUP BY answer',
             'params' => $joined['params'],
         ),
         // An "Other" answer with a text is "<label>: <text>"; the LIKE
@@ -503,8 +508,9 @@ function pg_form_summary_ranking($options, $rows)
 
 /**
  * A table question's title from a row's label ("Table · Row",
- * pg_cf_table_row_label()): the part before the row's statement; '' when
- * the label holds no title. Pure.
+ * pg_cf_table_row_label()): the part before the row's statement, or before
+ * its start when the stored label was cut; '' when the label holds no
+ * title. Pure.
  *
  * @param string $label the row field's label
  * @param string $row   the row's statement
@@ -513,13 +519,36 @@ function pg_form_summary_ranking($options, $rows)
 function pg_form_summary_table_title($label, $row)
 {
     $label = trim((string) $label);
-    $tail = ' · ' . trim((string) $row);
+    $row = trim((string) $row);
+    $mark = ' · ';
 
-    if (($row !== '') && (strlen($label) > strlen($tail)) && (substr($label, -strlen($tail)) === $tail)) {
-        return trim(substr($label, 0, -strlen($tail)));
+    if ($row === '') {
+        return '';
+    }
+
+    // The label is cut at form_fields.label's 255 characters, so the part
+    // after the last mark is the row's statement or the start of it.
+    $at = strrpos($label, $mark);
+
+    while ($at !== false) {
+        $tail = rtrim(substr($label, $at + strlen($mark)));
+
+        if (($tail !== '') && ($at > 0) && (strpos($row, $tail) === 0)) {
+            return trim(substr($label, 0, $at));
+        }
+
+        $at = ($at > 0) ? strrpos(substr($label, 0, $at), $mark) : false;
     }
 
     return '';
+}
+
+// A text cut at $limit characters with "…", as the cards cut a label.
+function pg_form_summary_cut($text, $limit)
+{
+    $text = (string) $text;
+
+    return (mb_strlen($text, 'UTF-8') > $limit) ? rtrim(mb_substr($text, 0, $limit - 1, 'UTF-8')) . '…' : $text;
 }
 
 /**
@@ -551,7 +580,7 @@ function pg_form_summary_tables($entries)
             $out[] = array(
                 'id' => $entry['id'],
                 'name' => $entry['name'],
-                'label' => ($entry['table_title'] !== '') ? $entry['table_title'] : $entry['label'],
+                'label' => ($entry['table_title'] !== '') ? pg_form_summary_cut($entry['table_title'], 120) : $entry['label'],
                 'title' => ($entry['table_title'] !== '') ? $entry['table_title'] : $entry['title'],
                 'kind' => 'table',
                 'shape' => 'table',
@@ -616,6 +645,28 @@ function pg_form_summary_tables($entries)
     }
 
     return $out;
+}
+
+/**
+ * A text answer as the summary shows it: a rich-text text area's answer
+ * (stored as HTML, form_data.type 'html') as its words, the markup and a
+ * tag cut by the length limit taken off; any other answer as stored. Pure.
+ *
+ * @param string $answer the stored answer
+ * @param string $type   form_data.type
+ * @return string
+ */
+function pg_form_summary_answer_text($answer, $type)
+{
+    $answer = (string) $answer;
+
+    if ((string) $type !== 'html') {
+        return $answer;
+    }
+
+    $answer = preg_replace('/<(br|\/p|\/div|\/li|\/h[1-6])\b[^>]*>/i', '$0 ', $answer);
+
+    return trim(preg_replace('/[\s\x{00A0}]+/u', ' ', html_entity_decode(strip_tags($answer), ENT_QUOTES, 'UTF-8')));
 }
 
 // A LIKE pattern that matches $text at the start, with '!' as the escape.
@@ -812,7 +863,11 @@ function pg_form_summary($user, $page_ids, array $deps = array())
                 $rows = $run($query['sql'], $query['params']);
 
                 foreach ((is_array($rows) ? $rows : array()) as $row) {
-                    $entry['latest'][] = array('form_id' => (int) $row['form_id'], 'submitted' => (int) $row['submitted'], 'text' => (string) $row['answer']);
+                    $text = pg_form_summary_answer_text($row['answer'] ?? '', $row['type'] ?? '');
+
+                    if ($text !== '') {
+                        $entry['latest'][] = array('form_id' => (int) $row['form_id'], 'submitted' => (int) $row['submitted'], 'text' => $text);
+                    }
                 }
             }
         }

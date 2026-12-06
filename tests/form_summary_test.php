@@ -417,7 +417,8 @@ function test_form_summary_ranking_by_average_place()
 		array('id' => '21', 'name' => 'rank', 'label' => 'Rank them', 'type' => 'text area', 'office_use_only' => '0',
 			'rules' => '{"kind":{"is":"ranking","options":["Price","Speed"]}}'),
 	);
-	$db['GROUP BY form_data.data'] = array(array('answer' => "Speed\nPrice", 'answers' => '2'));
+	// Asked before the values' pattern, which the query holds too.
+	$db = array('CAST(form_data.data AS BINARY)' => array(array('answer' => "Speed\nPrice", 'answers' => '2'))) + $db;
 	$entry = form_summary_test_summary($log, null, $db)['fields'][0];
 
 	pg_assert_same('ranking', $entry['shape']);
@@ -520,4 +521,69 @@ function test_form_summary_cards()
 
 	$xss = pg_form_summary_card_body(array('shape' => 'text', 'answers' => 1, 'latest' => array(array('text' => '<b>x</b>'))), 'u');
 	pg_assert_contains('&lt;b&gt;x&lt;/b&gt;', $xss);
+}
+
+function test_form_summary_rich_text_answer_is_plain()
+{
+	// A rich-text text area stores its answer as HTML (form_data.type
+	// 'html'): the summary shows its words, not its markup.
+	pg_assert_same('Hello & welcome back', pg_form_summary_answer_text("<p>Hello&nbsp;&amp; <b>welcome</b></p>\n<p>back</p>", 'html'));
+	pg_assert_same('Cut in a', pg_form_summary_answer_text('<p>Cut in a</p><a hre', 'html'), 'a tag cut by the length limit');
+	pg_assert_same('<b>typed</b>', pg_form_summary_answer_text('<b>typed</b>', 'standard'), 'a plain answer as typed');
+
+	$db = form_summary_test_db();
+	$db['ORDER BY forms.submitted_timestamp DESC'] = array(
+		array('form_id' => '9', 'submitted' => '1900', 'answer' => '<p>Lovely <em>food</em></p>', 'type' => 'html'),
+		array('form_id' => '8', 'submitted' => '1800', 'answer' => '<p></p>', 'type' => 'html'),
+		array('form_id' => '7', 'submitted' => '1700', 'answer' => 'a < b', 'type' => 'standard'),
+	);
+	$text = form_summary_test_entry(form_summary_test_summary($log, null, $db), 4);
+
+	pg_assert_same(array('Lovely food', 'a < b'), array_column($text['latest'], 'text'), 'an answer with no words left out');
+
+	foreach ($log as $query) {
+		if (strpos($query['sql'], 'ORDER BY forms.submitted_timestamp DESC') !== false) {
+			pg_assert_contains('form_data.type AS type', $query['sql']);
+		}
+	}
+}
+
+function test_form_summary_values_grouped_by_exact_text()
+{
+	// The answers column's collation folds case, accents and trailing
+	// spaces: an option renamed from "yes" to "Yes" would fold its old and
+	// new answers into one group under either spelling, and the option's
+	// bar could read 0. The values are grouped by their exact bytes.
+	$queries = pg_form_summary_queries(form_summary_test_filter(), 44);
+
+	pg_assert_contains('CAST(LEFT(form_data.data, 255) AS BINARY) AS answer', $queries['values']['sql']);
+	pg_assert_contains('GROUP BY answer', $queries['values']['sql']);
+	pg_assert_contains('SELECT CAST(form_data.data AS BINARY) AS answer', $queries['ranks']['sql']);
+	pg_assert_contains('GROUP BY answer', $queries['ranks']['sql']);
+}
+
+function test_form_summary_table_title_of_a_cut_label()
+{
+	// form_fields.label holds 255 characters: "Legend · Row" with a long row
+	// statement is stored cut, and its title is still the legend.
+	$row = str_repeat('The delivery was quick and the parcel arrived whole ', 4);
+	$row = trim(mb_substr($row, 0, 200, 'UTF-8'));
+	$label = mb_substr('How did we do with your last order? · ' . $row, 0, 255, 'UTF-8');
+
+	pg_assert_same('How did we do with your last order?', pg_form_summary_table_title($label, $row));
+	pg_assert_same('', pg_form_summary_table_title('Service · Other', 'Speed'), 'a tail that is not the row');
+	pg_assert_same('', pg_form_summary_table_title('Service · ', 'Speed'), 'an empty tail');
+
+	// A long legend is cut on the card as any label, the whole in its title.
+	$legend = str_repeat('Tell us about our service ', 8);
+	$legend = trim($legend);
+	$entries = pg_form_summary_tables(array(array(
+		'id' => 11, 'ids' => array(11), 'name' => 'speed', 'label' => 'x', 'title' => 'x', 'shape' => 'table',
+		'answers' => 1, 'table' => 't', 'row' => 'Speed', 'table_title' => $legend, 'order' => array('a' => 'A'),
+		'options' => array(array('value' => 'a', 'label' => 'A', 'count' => 1, 'option' => true)),
+	)));
+
+	pg_assert_same(120, mb_strlen($entries[0]['label'], 'UTF-8'));
+	pg_assert_same('…', mb_substr($entries[0]['label'], -1, 1, 'UTF-8'));
+	pg_assert_same($legend, $entries[0]['title']);
 }
