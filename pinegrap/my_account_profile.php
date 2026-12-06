@@ -88,9 +88,13 @@ if (!$_POST) {
     
     // if an error does not exist
     if ($liveform->check_form_errors() == false) {
-        // get user information
-        $query = "SELECT user_id, user_contact FROM user WHERE user_username = ?";
-        $result = db_q($query, array((string) $_SESSION['sessionusername'])) or output_error('Query failed');
+        // The account is the session's user id, the one pg_session_signed_in()
+        // checked above. The username in the session is the one of the sign-in
+        // and goes stale when the address (and with it the username) changes on
+        // another device; it may then name no account, or the one that took
+        // the old username since.
+        $query = "SELECT user_id, user_contact FROM user WHERE user_id = ?";
+        $result = db_q($query, array((string) (int) $_SESSION['sessionuserid'])) or output_error('Query failed');
         $row = mysqli_fetch_assoc($result);
         $user_id = $row['user_id'];
         $contact_id = $row['user_contact'];
