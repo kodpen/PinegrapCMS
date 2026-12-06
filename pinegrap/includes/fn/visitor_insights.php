@@ -119,7 +119,8 @@ function pg_vitals_metric_labels()
 
 /**
  * A figure as text: LCP in seconds from one second up, else milliseconds;
- * INP in milliseconds; CLS as the unitless score (stored × 1000). '-' when
+ * INP in milliseconds; CLS as the unitless score (stored × 1000), with a
+ * place more where rounding would carry it across a threshold. '-' when
  * there is no value. Pure.
  *
  * @param string   $metric 'lcp', 'inp' or 'cls'
@@ -134,15 +135,22 @@ function pg_vitals_display($metric, $value)
 
     $value = (int) $value;
 
-    if ($metric === 'cls') {
-        return pg_format_number($value / 1000, 2);
+    if (($metric !== 'cls') && (($metric !== 'lcp') || ($value < 1000))) {
+        return pg_format_number($value, 0) . ' ms';
     }
 
-    if (($metric === 'lcp') && ($value >= 1000)) {
-        return pg_format_number($value / 1000, 1) . ' s';
+    // A figure rounded onto a threshold would read as that limit in the
+    // colour of the other side (2549 ms as "2.5 s" in needs-work yellow, when
+    // up to 2.5 s is good): one more place is shown until the text keeps the
+    // figure's rating. Three places are the stored value itself.
+    $places = ($metric === 'cls') ? 2 : 1;
+    $bucket = pg_vitals_bucket($metric, $value);
+
+    while (($places < 3) && (pg_vitals_bucket($metric, (int) round(round($value / 1000, $places) * 1000)) !== $bucket)) {
+        $places++;
     }
 
-    return pg_format_number($value, 0) . ' ms';
+    return pg_format_number($value / 1000, $places) . (($metric === 'lcp') ? ' s' : '');
 }
 
 /**

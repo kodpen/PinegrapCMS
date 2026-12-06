@@ -157,3 +157,20 @@ function test_dashboard_perf_vitals_tile()
 	pg_assert_same(pg_vitals_tone('lcp', pg_vitals_p75('lcp', 6, 3, 1, 25000)), $tile['tone']);
 	pg_assert_true(strpos($tile['note'], pg_visitor_insight_percent(0.6)) === 0, 'the good share leads the note: ' . $tile['note']);
 }
+
+// A figure rounded onto a threshold read as that limit while its colour said
+// otherwise: an LCP p75 of 2549 ms showed "2.5 s" in needs-work yellow,
+// although Google calls up to 2.5 s good. One more place is shown until the
+// text keeps the figure's rating.
+function test_vitals_display_never_rounds_onto_the_other_side_of_a_threshold()
+{
+	pg_assert_same(pg_format_number(2.55, 2) . ' s', pg_vitals_display('lcp', 2549));
+	pg_assert_same(pg_format_number(2.501, 3) . ' s', pg_vitals_display('lcp', 2501));
+	pg_assert_same(pg_format_number(2.5, 1) . ' s', pg_vitals_display('lcp', 2500), 'on the limit is good');
+	pg_assert_same(pg_format_number(2.5, 1) . ' s', pg_vitals_display('lcp', 2460), 'rounding up onto a good limit stays good');
+	pg_assert_same(pg_format_number(4.0, 1) . ' s', pg_vitals_display('lcp', 3960), 'needs work up to 4 s');
+	pg_assert_same(pg_format_number(4.05, 2) . ' s', pg_vitals_display('lcp', 4049));
+	pg_assert_same(pg_format_number(0.104, 3), pg_vitals_display('cls', 104));
+	pg_assert_same(pg_format_number(0.25, 2), pg_vitals_display('cls', 250));
+	pg_assert_same(pg_format_number(0.251, 3), pg_vitals_display('cls', 251));
+}
