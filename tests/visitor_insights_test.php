@@ -119,7 +119,7 @@ function test_visitor_ai_bot_state_follows_the_firewall_mode()
 	$unverified = array('bot' => 'unverified', 'kind' => 'unverified', 'fetches' => 0, 'firewall_allowed' => false);
 
 	pg_assert_contains(h(lang('Allowed')), pg_visitor_ai_bot_state($allowed, 'block'));
-	pg_assert_contains(h(lang('Blocked by the firewall')), pg_visitor_ai_bot_state($blocked, 'monitor'));
+	pg_assert_contains(h(lang('Blocked by the firewall')), pg_visitor_ai_bot_state($blocked, 'block'));
 	pg_assert_contains(h(lang('Counted only')), pg_visitor_ai_bot_state($unverified, 'block'));
 
 	foreach (array($allowed, $blocked, $unverified) as $bot) {
@@ -188,4 +188,18 @@ function test_visitor_insight_percent_keeps_all_and_none_for_all_and_none()
 	pg_assert_same($percent(1), pg_visitor_insight_percent(0.003));
 	pg_assert_same($percent(0), pg_visitor_insight_percent(0));
 	pg_assert_same($percent(50), pg_visitor_insight_percent(0.5));
+}
+
+// Monitor mode only records what it would refuse: a bot whose switch is off
+// is served and its fetches counted, so the table no longer calls it
+// "Blocked by the firewall" beside the fetches it made.
+function test_visitor_ai_bot_state_in_monitor_mode_blocks_nothing()
+{
+	$blocked = array('bot' => 'OAI-SearchBot', 'kind' => 'search', 'fetches' => 12, 'firewall_allowed' => false);
+	$allowed = array('bot' => 'ChatGPT-User', 'kind' => 'agent', 'fetches' => 3, 'firewall_allowed' => true);
+	$state = pg_visitor_ai_bot_state($blocked, 'monitor');
+
+	pg_assert_true(strpos($state, h(lang('Blocked by the firewall'))) === false, 'monitor mode blocks nothing: ' . $state);
+	pg_assert_contains(h(lang('Would be blocked (Monitor mode)')), $state);
+	pg_assert_contains(h(lang('Allowed')), pg_visitor_ai_bot_state($allowed, 'monitor'));
 }

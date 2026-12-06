@@ -632,7 +632,8 @@ function pg_visitor_ai_section(array $window, array $user)
 
 /**
  * The Firewall cell of a bot in the AI bots table. With the firewall off no
- * bot is turned away and none is counted, whatever its switch says. Pure.
+ * bot is turned away and none is counted, whatever its switch says; in
+ * Monitor mode a bot whose switch is off is served and counted. Pure.
  *
  * @param array  $bot      a pg_ai_fetch_bot_totals() row
  * @param string $waf_mode waf_mode(): 'off', 'monitor' or 'block'
@@ -650,6 +651,12 @@ function pg_visitor_ai_bot_state(array $bot, $waf_mode)
 
     if ($bot['firewall_allowed']) {
         return '<span class="fg-success">' . h(lang('Allowed')) . '</span>';
+    }
+
+    // Monitor mode only records what it would refuse: the bot is served and
+    // its fetches are counted.
+    if ($waf_mode !== 'block') {
+        return '<span class="fg-warning">' . h(lang('Would be blocked (Monitor mode)')) . '</span>';
     }
 
     return '<span class="fg-danger">' . h(lang('Blocked by the firewall')) . '</span>';
