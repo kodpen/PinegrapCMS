@@ -357,7 +357,7 @@ if (!$_POST) {
             'filters[' . $count . '] = new Array();
             filters[' . $count . ']["field"] = "' . $field . '";
             filters[' . $count . ']["operator"] = "' . $filter['operator'] . '";
-            filters[' . $count . ']["value"] = "' . escape_javascript(prepare_form_data_for_output($filter['value'], $field_type, $prepare_for_html = false)) . '";
+            filters[' . $count . ']["value"] = "' . escape_javascript(pg_form_list_view_filter_value_for_screen($filter['value'], $field_type)) . '";
             filters[' . $count . ']["dynamic_value"] = "' . $filter['dynamic_value'] . '";
             filters[' . $count . ']["dynamic_value_attribute"] = "' . $filter['dynamic_value_attribute'] . '";' . "\n";
 
@@ -1178,7 +1178,7 @@ if (!$_POST) {
                     ?,
                     ?,
                     ?)";
-            $result = db_q($query, array((string) ($_POST['page_id'] ?? ''), (string) $standard_field_value, (string) $form_field_id, (string) $_POST['filter_' . $i . '_operator'], (string) prepare_form_data_for_input($_POST['filter_' . $i . '_value'], $field_type), (string) $dynamic_value, (string) $dynamic_value_attribute)) or output_error('Query failed.');
+            $result = db_q($query, array((string) ($_POST['page_id'] ?? ''), (string) $standard_field_value, (string) $form_field_id, (string) $_POST['filter_' . $i . '_operator'], (string) pg_form_list_view_filter_value_for_storage($_POST['filter_' . $i . '_value'] ?? '', $field_type), (string) $dynamic_value, (string) $dynamic_value_attribute)) or output_error('Query failed.');
         }
     }
 
