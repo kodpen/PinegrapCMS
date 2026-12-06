@@ -357,18 +357,7 @@ function pg_seo_record_audit($id, array $record, array $speed = array())
 
     $page = $pages[$page_id];
 
-    // The audit time is written before the render, so a render that ends the
-    // process leaves the record audited without a structure score rather
-    // than first in the queue for ever. seo_checked_at is the score's own
-    // time: a record whose page never rendered for it keeps 0, no score.
-    db(
-        "INSERT INTO seo_record (submitted_form_id, page_id, seo_struct_score, seo_struct_current, seo_struct_checked_at)
-        VALUES ('" . $id . "', '" . $page_id . "', NULL, 1, UNIX_TIMESTAMP())
-        ON DUPLICATE KEY UPDATE
-            page_id = VALUES(page_id),
-            seo_struct_score = NULL,
-            seo_struct_current = 1,
-            seo_struct_checked_at = VALUES(seo_struct_checked_at)");
+    db(pg_seo_record_audit_start_sql($id, $page_id));
 
     // A record page that shows each record only to its submitter is not
     // rendered for anyone else (pg_seo_render_context()).
@@ -469,6 +458,34 @@ function pg_seo_record_audit($id, array $record, array $speed = array())
         WHERE submitted_form_id = '" . $id . "'");
 
     return true;
+}
+
+/**
+ * The statement that opens a record's audit, before its render. The audit
+ * time is written first, so a render that ends the process leaves the record
+ * audited rather than first in the queue for ever. The score goes with the
+ * structure score until the render gives a new one: seo_checked_at is the
+ * score's own time, 0 while the record page has not rendered the record, and
+ * a record whose render now fails (an error, an empty page, its record page
+ * gone or showing records only to their submitters) would otherwise go on
+ * showing the score of an earlier render beside its render_failed finding.
+ * Pure.
+ *
+ * @param int $id  submitted form id
+ * @param int $page_id  its record page
+ * @return string
+ */
+function pg_seo_record_audit_start_sql($id, $page_id)
+{
+    return
+        "INSERT INTO seo_record (submitted_form_id, page_id, seo_struct_score, seo_struct_current, seo_struct_checked_at, seo_checked_at)
+        VALUES ('" . (int) $id . "', '" . (int) $page_id . "', NULL, 1, UNIX_TIMESTAMP(), 0)
+        ON DUPLICATE KEY UPDATE
+            page_id = VALUES(page_id),
+            seo_struct_score = NULL,
+            seo_struct_current = 1,
+            seo_struct_checked_at = VALUES(seo_struct_checked_at),
+            seo_checked_at = 0";
 }
 
 /**
