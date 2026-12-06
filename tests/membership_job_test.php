@@ -55,3 +55,18 @@ function test_membership_warning_log_counts_mails_sent()
 	pg_assert_true(strpos($source, "'vars' => array(\$sent_count)") !== false, 'the activity log counts the warnings sent');
 	pg_assert_true(strpos($source, 'if ($sent_count > 0) {') !== false, 'nothing is logged when no warning left');
 }
+
+function test_membership_warning_once_per_address_and_date()
+{
+	$source = _membership_job_source();
+
+	// Two member contacts of one address with the same expiration date (a
+	// duplicate contact) get the same body and subject: one mail, both marked.
+	$key = strpos($source, "\$warned_key = mb_strtolower(trim(\$contact['email_address'])) . '|' . \$contact['expiration_date'];");
+	$skip = strpos($source, 'if (!isset($warned[$warned_key])) {');
+	$send = strpos($source, '$sent = email(array(');
+
+	pg_assert_true($key !== false, 'the address and the date make the key');
+	pg_assert_true(($skip !== false) && ($key < $skip) && ($skip < $send), 'a key already mailed in this run is not mailed again');
+	pg_assert_true(strpos($source, '$warned[$warned_key] = true;') !== false, 'a mailed key is remembered');
+}
