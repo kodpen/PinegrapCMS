@@ -43,6 +43,10 @@ function test_classic_style_refusal()
 	pg_assert_true(pg_classic_style_refusal(array_merge($ok, array('style_type' => 'system', 'style_layout' => 'one_column'))) !== '', 'an older system style');
 	pg_assert_true(pg_classic_style_refusal(array_merge($ok, array('style_code' => "  \n"))) !== '', 'no code');
 	pg_assert_true(pg_classic_style_refusal(null) !== '', 'no row');
+	// Before the update gives pages a tree column, the editor's save writes
+	// the first tab's code over style_code: the classic code would be lost.
+	pg_assert_true(pg_classic_style_refusal($ok, false) !== '', 'database not updated');
+	pg_assert_same('', pg_classic_style_refusal($ok, true));
 }
 
 function test_classic_style_frame_regions_and_root()

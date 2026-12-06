@@ -38,11 +38,19 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/legacy_design_theme.php');
  * of its own. A visual design is already one; an older system style is
  * drawn from its cells, not from code.
  *
- * @param array $row  style_type, style_layout, style_code
+ * Before the update that gives pages a tree of their own
+ * (pg_multi_page_design_ready()) the editor's save writes the first tab's
+ * code over style_code, so the classic code would be lost: refused.
+ *
+ * @param array $row         style_type, style_layout, style_code
+ * @param bool  $tree_ready  pg_multi_page_design_ready()
  */
-function pg_classic_style_refusal($row)
+function pg_classic_style_refusal($row, $tree_ready = true)
 {
     if (!is_array($row)) return lang('Record not found.');
+    if (!$tree_ready) {
+        return lang('Opening a classic style in the Page Design Studio waits for a database update. Run the update, then try again.');
+    }
     if ((string)($row['style_layout'] ?? '') === 'visual_designer') {
         return lang('This style is already a design.');
     }
@@ -421,7 +429,7 @@ function pg_classic_style_design_open($style_id, $user)
         return $out;
     }
     $row = db_item("SELECT style_id, style_name, style_type, style_layout, style_code FROM style WHERE style_id = '$style_id' LIMIT 1");
-    $refusal = pg_classic_style_refusal($row);
+    $refusal = pg_classic_style_refusal($row, pg_multi_page_design_ready());
     if ($refusal !== '') {
         $out['error'] = $refusal;
         return $out;
