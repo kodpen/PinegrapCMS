@@ -313,11 +313,23 @@ function _pg_st_comment_stars($class)
     return _pg_st_el('div', $class, lang('Stars'), pg_sw_part_comment_stars(), array('_bindings' => array('eo_visible_if' => 'comment_has_rating')));
 }
 
+// "Your comment is awaiting approval" or "Not Published", on a comment the
+// list shows before it is published (the visitor's own, or staff's list of
+// those awaiting approval); as the default layout draws it.
+function _pg_st_comment_status($class)
+{
+    return _pg_st_el('div', $class . ' pg-hide-if-empty', lang('Comment Status'), array(), array(
+        'text' => lang('Awaiting approval'),
+        '_bindings' => array('text' => '__comment_status', 'eo_visible_if' => 'comment_is_pending'),
+    ));
+}
+
 function _pg_st_comments_recent()
 {
     $card = _pg_st_el('div', 'col-12 col-md-6', lang('Comment'), array(
         _pg_st_el('div', 'card h-100', lang('Card'), array(
             _pg_st_el('div', 'card-body d-flex flex-column gap-2', lang('Card Body'), array(
+                _pg_st_comment_status('small text-danger'),
                 _pg_st_comment_stars('text-warning small'),
                 _pg_st_comment_excerpt('p', 'card-text mb-0'),
                 _pg_st_el('div', 'd-flex flex-wrap align-items-center gap-2 small text-body-secondary mt-auto', lang('Name Line'), array(
@@ -330,6 +342,7 @@ function _pg_st_comments_recent()
     ));
 
     $quote = _pg_st_el('figure', 'mb-0', lang('Comment'), array(
+        _pg_st_comment_status('small text-danger mb-1'),
         _pg_st_el('blockquote', 'blockquote fs-6 mb-2', lang('Quote'), array(
             _pg_st_comment_excerpt('p', 'mb-0'),
         )),
@@ -362,11 +375,14 @@ function _pg_st_heading($tag, $class, $text)
 
 // ── Product detail ──────────────────────────────────────────────────────
 
-// Name, brand, rating and price at the head of the buying column.
+// Name, brand, rating and price at the head of the buying column. The
+// brand, the stock note and the pre-order note carry no condition on their
+// value: on a select group's page the variant script writes the variant's
+// value into them, and an empty one hides itself ([data-pg-bind]:empty).
 function _pg_st_product_head($title_class)
 {
     return array(
-        _pg_st_value('p', 'small text-uppercase text-body-secondary mb-1', lang('Brand'), lang('Brand'), '__brand', true),
+        _pg_st_value('p', 'small text-uppercase text-body-secondary mb-1', lang('Brand'), lang('Brand'), '__brand'),
         _pg_st_text('h1', $title_class, lang('Product Name'), lang('Product name'), array('text' => '__short_description')),
         _pg_st_el('div', 'd-flex align-items-center gap-1 small mb-3', lang('Rating'), array(
             _pg_st_el('i', 'bi bi-star-fill text-warning', lang('Icon'), array(), array('_attrs' => array(array('name' => 'aria-hidden', 'value' => 'true')))),
@@ -383,8 +399,8 @@ function _pg_st_product_head($title_class)
 function _pg_st_product_buy()
 {
     return array(
-        _pg_st_value('p', 'text-danger fw-semibold mb-3', lang('Out of Stock Message'), lang('Sorry, this product is not available right now.'), '__out_of_stock_message', true),
-        _pg_st_value('p', 'text-info fw-semibold mb-3', lang('Pre-order Note'), lang('Pre-order'), '__preorder_label', true),
+        _pg_st_value('p', 'text-danger fw-semibold mb-3', lang('Out of Stock Message'), lang('Sorry, this product is not available right now.'), '__out_of_stock_message'),
+        _pg_st_value('p', 'text-info fw-semibold mb-3', lang('Pre-order Note'), lang('Pre-order'), '__preorder_label'),
         _pg_st_keep('content:variant_attr'),
         _pg_st_keep('section:recipient_picker'),
         _pg_st_el('div', 'row g-2 align-items-center', lang('Add-to-Cart Group'), array(
@@ -583,9 +599,11 @@ function _pg_st_cart_summary($class)
         _pg_st_value('div', 'mb-3', lang('Offline Payment Confirmation'), '', '__offline_payment_checkbox', true),
         _pg_st_keep('eo_visible_if:has_recurring_items'),
         _pg_st_keep('text:__currency_selector'),
+        // Update first: both submit the cart form, and Enter in a quantity
+        // box presses the first, which must update the cart, not leave it.
         _pg_st_el('div', 'd-grid gap-2', lang('Action Buttons'), array(
-            _pg_st_button(lang('Proceed to Checkout'), 'primary', 'cart_checkout', 'w-100', lang('Checkout Button')),
             _pg_st_button(lang('Update'), 'outline-secondary', 'cart_update', 'w-100', lang('Update Button')),
+            _pg_st_button(lang('Proceed to Checkout'), 'primary', 'cart_checkout', 'w-100', lang('Checkout Button')),
         )),
     ));
 }
@@ -817,13 +835,21 @@ function _pg_st_form_not_found()
     return _pg_st_op_note('text-body-secondary', lang('No Record'), lang('There is no record to show.'), 'record_not_found');
 }
 
+// The record's frame is shown only with a record: with none, the renderer
+// keeps the layout around the record as it is (pg_sw_prune_record_layout())
+// and an empty card or line would stand under the note.
+function _pg_st_record_found()
+{
+    return array('_bindings' => array('eo_visible_if' => 'record_found'));
+}
+
 function _pg_st_form_item_view()
 {
     $plain = _pg_st_container(array(
         _pg_st_el('div', 'row justify-content-center', lang('Record'), array(
             _pg_st_el('div', 'col-12 col-lg-10', lang('Column'), array(
                 _pg_st_form_not_found(),
-                _pg_st_el('article', 'border-start border-4 border-primary ps-4', lang('Record'), array(_pg_st_keep('loop'))),
+                _pg_st_el('article', 'border-start border-4 border-primary ps-4', lang('Record'), array(_pg_st_keep('loop')), _pg_st_record_found()),
             )),
         )),
     ));
@@ -837,7 +863,7 @@ function _pg_st_form_item_view()
                         _pg_st_heading('h1', 'h5 mb-0', lang('Record details')),
                     )),
                     _pg_st_el('div', 'card-body p-4', lang('Card Body'), array(_pg_st_keep('loop'))),
-                )),
+                ), _pg_st_record_found()),
             )),
         )),
     ));
