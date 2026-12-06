@@ -233,7 +233,8 @@ function ws_flow_condition_sized($op)
  */
 function ws_flow_condition_number_missing($rule)
 {
-    return ws_flow_condition_sized($rule['op'] ?? '') && (ws_flow_typed_number($rule['value'] ?? '') === null);
+    // A task field's value is checked as its column's (ws_flow_condition_field_fault()).
+    return ws_flow_condition_sized($rule['op'] ?? '') && (ws_flow_task_field_ref($rule['ref'] ?? '') === 0) && (ws_flow_typed_number($rule['value'] ?? '') === null);
 }
 
 /**
@@ -322,12 +323,16 @@ function ws_flow_condition_run($run, $step, $node, $owner)
  * not give) is ''. A comparison of size holds only between two numbers, so
  * an empty value is never "less than 5". Pure.
  *
- * @param array $rule   ws_flow_condition_normalize() value rule
- * @param array $values ws_step_node_values(), the trigger's under WS_STEP_TRIGGER
- * @param array $graph  the graph the run follows, which names the value
+ * A task field is compared as a workflow table column of its type
+ * (ws_flow_condition_field_holds()); a field deleted since reads as empty.
+ *
+ * @param array            $rule   ws_flow_condition_normalize() value rule
+ * @param array            $values ws_step_node_values(), the trigger's under WS_STEP_TRIGGER
+ * @param array            $graph  the graph the run follows, which names the value
+ * @param array|null|false $field  the task field the rule names; false: read it by the graph
  * @return array holds, text
  */
-function ws_flow_condition_value_holds($rule, $values, $graph = array())
+function ws_flow_condition_value_holds($rule, $values, $graph = array(), $field = false)
 {
     $current = '';
 
@@ -338,8 +343,16 @@ function ws_flow_condition_value_holds($rule, $values, $graph = array())
     $op = (string) $rule['op'];
     $value = (string) $rule['value'];
     $shown = in_array($op, array('empty', 'not_empty'), true) ? '' : $value;
+    $field = ($field === false) ? ws_flow_condition_task_field((string) $rule['ref'], $graph) : $field;
 
-    if (ws_flow_condition_sized($op)) {
+    if (is_array($field)) {
+        $holds = ws_flow_condition_field_holds($field, $current, $op, $value);
+        $current = ws_flow_condition_field_text($field, $current);
+        $shown = ($shown === '') ? '' : ws_flow_condition_field_text($field, $value);
+    } elseif (ws_flow_task_field_ref((string) $rule['ref']) > 0) {
+        // A field deleted since: an empty value, compared as a text.
+        $holds = ws_scheduled_compare('', $op, $value, 'text');
+    } elseif (ws_flow_condition_sized($op)) {
         // The run's value is mostly a machine number (1500); the typed one
         // is read as the site writes it (1.000,50).
         $a = is_numeric(trim($current)) ? (float) trim($current) : ws_flow_typed_number($current);
@@ -455,4 +468,115 @@ function ws_flow_condition_field_label($node, $field, $kinds)
     }
 
     return '';
+}
+
+/**
+ * The channel an event start narrowed to a task's event names, whose task
+ * fields a condition may compare; 0 for none. Pure.
+ *
+ * @param array $graph
+ * @return int
+ */
+function ws_flow_condition_task_channel($graph)
+{
+    foreach ((array) ($graph['nodes'] ?? array()) as $node) {
+        if ((string) ($node['kind'] ?? '') === 'event') {
+            $config = (array) ($node['config'] ?? array());
+
+            return ws_flow_task_field_channel((string) ($config['event'] ?? ''), (int) ($config['channel_id'] ?? 0));
+        }
+    }
+
+    return 0;
+}
+
+/**
+ * The task field a value rule names, of the channel the flow's start names;
+ * null when it names none or the field was deleted.
+ *
+ * @param string $ref
+ * @param array  $graph
+ * @return array|null
+ */
+function ws_flow_condition_task_field($ref, $graph)
+{
+    $field_id = ws_flow_task_field_ref($ref);
+    $channel_id = ($field_id > 0) ? ws_flow_condition_task_channel($graph) : 0;
+
+    return (($channel_id > 0) && function_exists('ws_task_field')) ? ws_task_field($channel_id, $field_id) : null;
+}
+
+/**
+ * Whether a task field's value holds against a value rule's comparison, as
+ * a condition on a workflow table column of the field's type
+ * (ws_wtable_where_holds()): the value as ws_step_task_field_values() gives
+ * it, the rule's value as the canvas keeps it (money in minor units, a
+ * number as a machine figure, a status by its key, a checkbox 1 or 0).
+ * Pure.
+ *
+ * @param array  $field   ws_task_fields() row
+ * @param string $current
+ * @param string $op
+ * @param string $value
+ * @return bool
+ */
+function ws_flow_condition_field_holds($field, $current, $op, $value)
+{
+    return ws_wtable_where_holds(ws_task_field_column($field), ($current === '') ? null : $current, $op, $value);
+}
+
+/**
+ * What is wrong with a value rule on a task field, in a sentence; '' when
+ * it fits: a comparison its type does not take, or a value that does not
+ * fit it (ws_wtable_where_value_fault()). Pure but for lang().
+ *
+ * @param array $field ws_task_fields() row
+ * @param array $rule  ws_flow_condition_normalize() value rule
+ * @return string
+ */
+function ws_flow_condition_field_fault($field, $rule)
+{
+    $column = ws_task_field_column($field);
+    $fault = ws_wtable_where_value_fault($column, (string) $rule['op'], (string) $rule['value']);
+
+    return ($fault === '') ? '' : ws_wtable_where_fault_text($column + array('name' => (string) $field['name']), $fault, (string) $rule['value']);
+}
+
+/**
+ * What is wrong with a condition box's rule on a task field, '' when it
+ * fits or names none. A field deleted since is the reference check's
+ * (ws_flow_reference_problems()).
+ *
+ * @param array $config the box's settings
+ * @param array $graph  the flow's graph, whose start names the channel
+ * @return string
+ */
+function ws_flow_condition_task_field_fault($config, $graph)
+{
+    $rule = ws_flow_condition_normalize($config)['rule'];
+    $field = ($rule['type'] === 'value') ? ws_flow_condition_task_field($rule['ref'], $graph) : null;
+
+    return is_array($field) ? ws_flow_condition_field_fault($field, $rule) : '';
+}
+
+/**
+ * A task field's value as a condition's sentence shows it
+ * (ws_task_field_value_text()): money with its currency, a status by its
+ * label; a value it cannot read as it is. Pure but for lang().
+ *
+ * @param array  $field
+ * @param string $value as ws_step_task_field_values() gives it
+ * @return string
+ */
+function ws_flow_condition_field_text($field, $value)
+{
+    $type = (string) $field['type'];
+
+    if (($value === '') || (in_array($type, array('number', 'money'), true) && !is_numeric($value))) {
+        return $value;
+    }
+
+    $text = ws_task_field_value_text($field, ($type === 'checkbox') ? ($value === '1') : $value);
+
+    return (($text === '') && ($type !== 'checkbox')) ? $value : $text;
 }

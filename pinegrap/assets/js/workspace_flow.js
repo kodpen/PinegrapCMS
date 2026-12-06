@@ -716,6 +716,7 @@
             repeats: steps.repeats || {},
             events: steps.events || null,
             tables: steps.tables || [],
+            task_fields: steps.task_fields || {},
             where: steps.where || { operators: {}, types: {}, most: 10, limit: 50 },
             reads: steps.reads || [],
             groups: steps.groups || [],
@@ -4576,8 +4577,8 @@
         if (key === 'rule') {
             node.config.rule.ref = token;
 
-            if (VALUE_OPS[(source.value.type === 'number') ? 'number' : 'text'].indexOf(node.config.rule.op) === -1) {
-                node.config.rule.op = 'eq';
+            if (valueOps(source.value).indexOf(node.config.rule.op) === -1) {
+                node.config.rule.op = valueOps(source.value)[0];
             }
         } else {
             var text = ((node.kind === 'webhook') && (key === 'url')) ? urlWithValue(target.text, token)
@@ -6532,7 +6533,7 @@
         var add = function (token, item) {
             if (!keys[item.key]) {
                 keys[item.key] = true;
-                list.push({ token: '{{' + token + item.key + '}}', key: item.key, label: item.label, type: item.type || 'text', list: !!item.list });
+                list.push({ token: '{{' + token + item.key + '}}', key: item.key, label: item.label, type: item.type || 'text', list: !!item.list, column: item.column || null });
             }
         };
 
@@ -6560,6 +6561,7 @@
 
             if (node.kind === 'event') {
                 ((outputs.events || {})[node.config.event] || []).forEach(function (item) { add('trigger.', item); });
+                taskFieldValues(node.config).forEach(function (item) { add('trigger.', item); });
             }
 
             if (node.kind === 'row') {
@@ -13602,42 +13604,133 @@
     // The comparisons a value takes by its type (ws_flow_condition_value_operators()).
     var VALUE_OPS = { number: ['eq', 'neq', 'gt', 'gte', 'lt', 'lte', 'empty', 'not_empty'], text: ['eq', 'neq', 'contains', 'empty', 'not_empty'] };
 
+    // The comparisons a value takes: a task field those of a workflow table
+    // column of its type (ws_wtable_where_type_operators()) a value rule
+    // keeps, any other value its type's.
+    function valueOps(value) {
+        if (value && value.column) {
+            var all = VALUE_OPS.number.concat(['contains']);
+
+            return (stepLists().where.types[value.column.type] || ['eq']).filter(function (op) { return all.indexOf(op) !== -1; });
+        }
+
+        return VALUE_OPS[(value && (value.type === 'number')) ? 'number' : 'text'];
+    }
+
+    // A task's event narrowed to one channel gives that channel's own task
+    // fields, in the order of its "Task fields" window
+    // (ws_flow_task_field_outputs()).
+    function taskFieldValues(config) {
+        var named = /^workspace\.task\./.test(config.event || '') && ((parseInt(config.channel_id, 10) || 0) > 0);
+
+        return (named ? (stepLists().task_fields[config.channel_id] || []) : []).map(function (one) {
+            return { key: 'task_field_' + one.id, label: one.name, type: ((one.type === 'number') || (one.type === 'money')) ? 'number' : 'text', column: one };
+        });
+    }
+
+    // Whether the flow starts on a task's event, whose channel's task
+    // fields a condition may compare.
+    function startsOnTask() {
+        return state.graph.nodes.some(function (one) { return (one.kind === 'event') && /^workspace\.task\./.test(one.config.event || ''); });
+    }
+
+    // The value a task field is compared with, kept as a workflow table
+    // condition keeps it: a status and a checkbox chosen from what they
+    // hold (whereValueField()), money typed the site's way in minor units, a
+    // number as a machine figure (whereKept()).
+    function conditionFieldValue(box, node, rule, column) {
+        if ((column.type === 'status') || (column.type === 'checkbox')) {
+            box.appendChild(whereValueField(node, column, rule, function () { refreshNode(node); }));
+            return;
+        }
+
+        var input = textInput(whereShown(column, String(rule.value || '')), 500, function (typed) {
+            rule.value = whereKept(column, typed);
+            refreshNode(node);
+        });
+        var help = { money: t('fl_rows_money_help'), date: t(((column.options || {}).time) ? 'fl_rows_time_help' : 'fl_rows_date_help') }[column.type] || '';
+
+        box.appendChild(field(t('fl_cond_value'), input, help));
+    }
+
     // A value of the run compared: what started it or a box before this one
     // (the values "Add value" offers), the comparison its type takes, and
     // what it is compared with; a number's a number.
     function conditionValueRule(box, node, rule) {
         var options = [['', t('fl_cond_value_ref_pick')]];
-        var types = {};
+        var values = {};
+        var fields = [];
 
         valueGroups(node).forEach(function (group) {
             group.values.forEach(function (value) {
-                types[value.token] = value.type;
+                values[value.token] = value;
+
+                // A task field is listed under "Task fields", by its name.
+                if (value.column) {
+                    fields.push([value.token, value.label]);
+                    return;
+                }
+
                 options.push([value.token, nameOf(group.node) + ' › ' + value.label + (group.skipped ? ' (' + t('fl_values_skipped') + ')' : '')]);
             });
         });
 
-        if (rule.ref && !types[rule.ref]) {
+        if (rule.ref && !values[rule.ref]) {
             options.push([rule.ref, rule.ref.slice(2, -2)]);
         }
 
         var pick = K.select(options, rule.ref || '');
-        var type = (types[rule.ref] === 'number') ? 'number' : 'text';
+        var picked = values[rule.ref] || null;
+        var ops = valueOps(picked);
+
+        if (fields.length) {
+            var group = el('optgroup');
+
+            group.label = t('fl_cond_task_fields');
+            fields.forEach(function (one) {
+                var item = el('option', '', one[1]);
+
+                item.value = one[0];
+                item.selected = (one[0] === rule.ref);
+                group.appendChild(item);
+            });
+            pick.appendChild(group);
+        }
 
         pick.addEventListener('change', function () {
             rule.ref = pick.value;
 
-            if (VALUE_OPS[(types[rule.ref] === 'number') ? 'number' : 'text'].indexOf(rule.op) === -1) {
-                rule.op = 'eq';
+            if (valueOps(values[rule.ref]).indexOf(rule.op) === -1) {
+                rule.op = valueOps(values[rule.ref])[0];
+            }
+
+            // A task field's value is kept as its column keeps it; a checkbox
+            // is compared with ticked until it is chosen otherwise.
+            if (values[rule.ref] && values[rule.ref].column) {
+                rule.value = (values[rule.ref].column.type === 'checkbox') ? '1' : '';
             }
 
             refreshNode(node);
             drawSettings();
         });
-        box.appendChild(field(t('fl_cond_value_ref'), pick, (options.length > 1) ? '' : t('fl_values_none')));
+        // The note says where the task fields come from while the start waits for a task's event.
+        box.appendChild(field(t('fl_cond_value_ref'), pick, (options.length + fields.length > 1) ? (startsOnTask() ? t('fl_cond_task_fields_note') : '') : t('fl_values_none')));
 
         var operators = stepLists().operators;
+        var words = stepLists().where.operators;
+        var choices = ops.map(function (key) { return [key, operators[key] || words[key] || key]; });
 
-        conditionCompare(box, node, rule, VALUE_OPS[type].map(function (key) { return [key, operators[key] || key]; }), (type === 'number') ? { kind: 'number' } : null);
+        if (picked && picked.column) {
+            conditionCompare(box, node, rule, choices, { kind: 'field' });
+
+            if ((rule.op !== 'empty') && (rule.op !== 'not_empty')) {
+                conditionFieldValue(box, node, rule, picked.column);
+            }
+
+            return;
+        }
+
+        conditionCompare(box, node, rule, choices, (picked && (picked.type === 'number')) ? { kind: 'number' } : null);
     }
 
     // A count compared with a number; a count of a channel's tasks reads one
@@ -13764,7 +13857,8 @@
         });
         box.appendChild(field(t('fl_cond_op'), op));
 
-        if ((rule.op === 'empty') || (rule.op === 'not_empty') || (rule.op === 'overdue')) {
+        // A task field draws its own value (conditionFieldValue()).
+        if ((rule.op === 'empty') || (rule.op === 'not_empty') || (rule.op === 'overdue') || (meta && (meta.kind === 'field'))) {
             return;
         }
 
