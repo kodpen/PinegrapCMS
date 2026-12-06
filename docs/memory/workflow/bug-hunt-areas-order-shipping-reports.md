@@ -17,4 +17,4 @@ module: order_report
 
 ## What was left?
 - The report has no refunded or returned column: `orders.total` is what was charged. Adding one is a product question, not a fault.
-- The shipping report's heading links bound "Before" at 2000 and "After"/"Total" at 2030 in the order list's ship-date range.
+- The shipping report's heading links bound "Before" at 2000 and "After"/"Total" at 2030: fixed by #13909 (`bug-hunt-areas-advanced-filters.md`).
