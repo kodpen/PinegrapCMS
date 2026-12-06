@@ -13,7 +13,8 @@ module: volunteer_board, volunteer_board_view
 - Not a grid: the seven days Monday to Sunday as cards, each with its count and "No shifts." when empty; a shift a row: time, place, note, "Weekly" for a series, "N waiting", one pill a role "Driver 3 of 5".
 - Colours (`pg_volunteer_role_tone()`): teal when full, rose when short and the shift starts within the programme's call days (default 3, `pg_volunteer_call_due()`), else amber. A started shift is never rose.
 - A week with no shifts shows one card "No shifts this week"; with no roles it points to Set-up and Add shift is off.
-- Toolbar: Add shift (fill), Copy last week, the programme's Pause/Open, the week with arrows, the place filter (a segmented control, shown with two places or more), the tabs.
+- Toolbar: Add shift (fill), Copy last week, the programme's Pause/Open, the week with arrows, the place filter (a segmented control, shown with two places or more; a chosen place stays in it, #14146), the tabs.
+- Times are the stored wall-clock times as written (`pg_volunteer_shift_clock()`), never a timestamp round trip, so a clock change moves none (#14146).
 
 ## What does Add shift take?
 - Place, day, start and end (an end at or before the start clock is the next day; the same clock is refused), places per role 0-99 (`PG_VOLUNTEER_ROLE_MAX`, at least one), a note, Repeat weekly with Weeks up to 26 (`PG_VOLUNTEER_SERIES_WEEKS`).

@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/volunteer_board.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/volunteer_board_view.php');
 
 function _volunteer_board_test_roles()
 {
@@ -157,4 +158,41 @@ function test_volunteer_shift_call_asks_nobody_for_a_paused_programme()
 
 	pg_assert_same(array(), pg_volunteer_shift_call_ids($programme, $shift, $people, '2026-12-01 10:00:00'), 'nobody is called while the programme is paused');
 	pg_assert_same(array(1), pg_volunteer_shift_call_ids(array('state' => 'open') + $programme, $shift, $people, '2026-12-01 10:00:00'), 'an open programme calls who fits');
+}
+
+function test_volunteer_board_place_filter_stays_while_chosen()
+{
+	$programme = array('id' => 4);
+
+	pg_assert_same('', pg_volunteer_board_places_html($programme, array('Depot'), '2026-12-07', ''), 'one place and no filter: no control');
+
+	// A place chosen in a week with two places, then a week where only the
+	// other place has shifts: the board hides every shift, so the control
+	// stays with All places and the chosen place to leave the filter.
+	$html = pg_volunteer_board_places_html($programme, array('Depot'), '2026-12-14', 'Kitchen');
+	pg_assert_true(strpos($html, 'week=2026-12-14"') !== false, 'All places links to the week without a place');
+	pg_assert_true(strpos($html, 'place=Kitchen') !== false, 'the chosen place stays in the control');
+	pg_assert_true(strpos($html, 'place=Depot') !== false, 'the week\'s own place is offered');
+}
+
+function test_volunteer_shift_times_keep_their_wall_clock()
+{
+	// 01:30 does not exist in London on 2026-03-29: a round trip through a
+	// timestamp read it as 02:30. The stored wall-clock time is shown as is.
+	$zone = date_default_timezone_get();
+	date_default_timezone_set('Europe/London');
+	$shift = array('start' => '2026-03-29 01:30:00', 'end' => '2026-03-29 05:00:00', 'place' => 'Depot');
+	$when = pg_volunteer_shift_when($shift);
+	$clock = pg_volunteer_shift_clock($shift);
+	date_default_timezone_set($zone);
+
+	pg_assert_same('01:30–05:00', $clock);
+	pg_assert_true(strpos($when, '01:30–05:00 · Depot') !== false, $when);
+	pg_assert_same('22:00–06:00', pg_volunteer_shift_clock(array('start' => '2026-12-07 22:00:00', 'end' => '2026-12-08 06:00:00')), 'a shift crossing midnight');
+}
+
+function test_volunteer_call_hint_names_a_paused_programme()
+{
+	pg_assert_same(lang('The programme is paused: it takes no sign-ups, so nobody is called.'), pg_volunteer_call_hint(0, true, true, true));
+	pg_assert_same(lang('Calls are off: choose a channel under Set-up, Calls and reminders.'), pg_volunteer_call_hint(0, false, true, true), 'no channel is said first');
 }

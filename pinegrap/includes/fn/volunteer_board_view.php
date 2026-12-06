@@ -82,7 +82,7 @@ function pg_volunteer_board_html(array $programme, array $shifts, $monday, $plac
 
             $waiting = array_sum($shift['waiting']);
             $rows .= '<div class="pg-card-inner-row flex-wrap">'
-                . '<div class="flex-grow-1 min-w-0"><a class="pg-list-row-title d-block" href="' . $base . '&amp;shift=' . $shift['id'] . '"><span class="pg-tabular">' . h(date('H:i', strtotime($shift['start'])) . '–' . date('H:i', strtotime($shift['end']))) . '</span> · ' . h($shift['place']) . '</a>'
+                . '<div class="flex-grow-1 min-w-0"><a class="pg-list-row-title d-block" href="' . $base . '&amp;shift=' . $shift['id'] . '"><span class="pg-tabular">' . h(pg_volunteer_shift_clock($shift)) . '</span> · ' . h($shift['place']) . '</a>'
                 . (($shift['note'] !== '' || $waiting > 0 || $shift['series_id'] > 0) ? '<div class="pg-text-meta">' . h(implode(' · ', array_filter(array(($shift['series_id'] > 0) ? lang('Weekly') : '', ($waiting > 0) ? lang(array('string' => '{var:1} waiting', 'vars' => array($waiting))) : '', $shift['note'])))) . '</div>' : '')
                 . '</div><span class="d-flex flex-wrap gap-2">' . $pills . '</span></div>';
         }
@@ -119,7 +119,9 @@ function pg_volunteer_board_week_html(array $programme, $monday, $place)
 }
 
 /**
- * The place filter as a segmented control; '' with fewer than two places.
+ * The place filter as a segmented control; '' with fewer than two places
+ * and no place chosen. A chosen place the week has no shift at stays in it,
+ * so the filter can be left in a week whose shifts it hides.
  *
  * @param array  $programme
  * @param array  $places
@@ -129,6 +131,11 @@ function pg_volunteer_board_week_html(array $programme, $monday, $place)
  */
 function pg_volunteer_board_places_html(array $programme, array $places, $monday, $place)
 {
+    if (($place !== '') && !in_array($place, $places, true)) {
+        $places[] = $place;
+        sort($places);
+    }
+
     if (count($places) < 2) {
         return '';
     }
@@ -207,12 +214,17 @@ function pg_volunteer_shift_add_html(array $programme, $monday, array $post, $op
  * @param int  $to_call  volunteers it would ask
  * @param bool $channels whether the programme has a call channel
  * @param bool $in_hours whether now is inside the sending hours
+ * @param bool $paused   whether the programme is paused (it calls nobody)
  * @return string
  */
-function pg_volunteer_call_hint($to_call, $channels, $in_hours)
+function pg_volunteer_call_hint($to_call, $channels, $in_hours, $paused = false)
 {
     if (!$channels) {
         return lang('Calls are off: choose a channel under Set-up, Calls and reminders.');
+    }
+
+    if ($paused) {
+        return lang('The programme is paused: it takes no sign-ups, so nobody is called.');
     }
 
     if ((int) $to_call <= 0) {
@@ -272,7 +284,7 @@ function pg_volunteer_shift_drawer_html(array $programme, array $shift, $to_call
         $kept = $kept || ($signup['check_in'] !== null) || ((int) $signup['approved_at'] > 0);
     }
 
-    $call_hint = pg_volunteer_call_hint($to_call, (bool) $programme['call_channels'], $in_hours);
+    $call_hint = pg_volunteer_call_hint($to_call, (bool) $programme['call_channels'], $in_hours, ($programme['state'] ?? 'open') !== 'open');
     $to_call = ($programme['call_channels'] && $in_hours) ? $to_call : 0;
 
     return '
