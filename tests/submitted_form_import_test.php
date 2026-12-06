@@ -1,0 +1,55 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Import Submitted Forms: how a CSV cell becomes a field's values
+ * (pg_submitted_form_import_values()) and how the screen reads the file.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_list.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_import.php');
+
+function submitted_form_import_test_source()
+{
+	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/import_submitted_forms.php');
+}
+
+function test_submitted_form_import_reference_names_only_existing_records()
+{
+	$codes = array('AB12' => true, 'CD34' => true);
+	$exists = function ($code) use ($codes) {
+		return isset($codes[$code]);
+	};
+	$reference = array('type' => 'text box', 'multiple' => 0, 'kind' => 'reference');
+
+	pg_assert_same(array('values' => array('AB12'), 'problem' => ''), pg_submitted_form_import_values('AB12', $reference, $exists), 'a stored record');
+	pg_assert_same(array('values' => array('AB12, CD34'), 'problem' => ''), pg_submitted_form_import_values('AB12, CD34', $reference, $exists), 'codes of a text box stay one value');
+	pg_assert_same(array('values' => array(), 'problem' => 'choice'), pg_submitted_form_import_values('ZZ99', $reference, $exists), 'a code of no record');
+	pg_assert_same(array('values' => array(), 'problem' => 'choice'), pg_submitted_form_import_values('AB12,ZZ99', $reference, $exists), 'one unknown code refuses the cell');
+	pg_assert_same(array('values' => array(''), 'problem' => ''), pg_submitted_form_import_values('', $reference, $exists), 'an empty cell');
+
+	$group = array('type' => 'check box', 'multiple' => 0, 'kind' => 'product');
+	pg_assert_same(array('values' => array('AB12', 'CD34'), 'problem' => ''), pg_submitted_form_import_values('AB12, CD34', $group, $exists), 'a check box group of products');
+	pg_assert_same(array('values' => array(), 'problem' => 'choice'), pg_submitted_form_import_values('7', array('type' => 'pick list', 'multiple' => 0, 'kind' => 'page'), $exists), 'a page that is not offered');
+
+	pg_assert_same(array('values' => array('ZZ99'), 'problem' => ''), pg_submitted_form_import_values('ZZ99', array('type' => 'text box', 'multiple' => 0, 'kind' => ''), $exists), 'a field of no kind is not checked');
+	pg_assert_same(array('values' => array("=1+1"), 'problem' => ''), pg_submitted_form_import_values("'=1+1", array('type' => 'text box'), null), 'the formula guard is taken off');
+	pg_assert_same(array('values' => array(), 'problem' => 'date'), pg_submitted_form_import_values('not a date', array('type' => 'date'), null), 'a date that cannot be read');
+}
+
+function test_submitted_form_import_screen_checks_collection_choices()
+{
+	$source = submitted_form_import_test_source();
+
+	pg_assert_true(strpos($source, 'pg_submitted_form_import_values(') !== false, 'the screen reads cells through pg_submitted_form_import_values()');
+	pg_assert_true(strpos($source, 'pg_submitted_form_import_choice_exists(') !== false, 'a reference, product or page is looked up');
+}

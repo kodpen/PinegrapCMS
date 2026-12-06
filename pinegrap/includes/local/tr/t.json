@@ -9159,6 +9159,7 @@
     "The valley around us": "Çevremizdeki vadi",
     "The valuation request could not be found.": "Değerleme talebi bulunamadı.",
     "The value \"{var:1}\" is not a date or time this site reads, so the {var:2} field was left empty.": "\"{var:1}\" değeri bu sitenin okuyabildiği bir tarih ya da saat değil, bu yüzden {var:2} alanı boş bırakıldı.",
+    "The value \"{var:1}\" names nothing the {var:2} field offers, so the field was left empty.": "\"{var:1}\" değeri {var:2} alanının sunduğu hiçbir şeyi göstermiyor, bu yüzden alan boş bırakıldı.",
     "The value becomes an element inside the words, styled on its own; the words stay one translatable sentence.": "Değer, sözcüklerin içinde kendi biçimi olan bir öğe olur; sözcükler tek bir çevrilebilir cümle olarak kalır.",
     "The value could not be read.": "Değer okunamadı.",
     "The value could not be saved.": "Değer kaydedilemedi.",

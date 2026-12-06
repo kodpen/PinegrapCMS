@@ -34,6 +34,8 @@ include_once('liveform.class.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/field_form.php');
 // The custom form picker's labels and the import's column and cell rules.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_list.php');
+// How a cell becomes a field's values.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_import.php');
 $liveform = new liveform('import_submitted_forms');
 
 if (!$_POST) {
@@ -340,7 +342,7 @@ if (!$_POST) {
                     $key = $field['key'];
                     
                     $file_id = 0;
-                    $data = '';
+                    $data_values = array('');
                     
                     // assume that data should not be added for this field until we find out otherwise
                     $add_data = FALSE;
@@ -369,7 +371,6 @@ if (!$_POST) {
                             if (check_edit_access($file['folder_id']) == true) {
                                 $add_data = TRUE;
                                 $file_id = $file['id'];
-                                $data = '';
                                 
                                 // mark file as an attachment
                                 $query = "UPDATE files SET attachment = '1' WHERE id = ?";
@@ -385,19 +386,24 @@ if (!$_POST) {
 
                     // else this is not a file upload field, so add data
                     } else {
-                        $add_data = TRUE;
-                        // The export guards a leading = + - @ with an apostrophe; take it off.
-                        $data = isset($row[$key]) ? pg_csv_formula_unguard($row[$key]) : '';
+                        $kind = $rows_kinds[(int) $field['id']] ?? array();
+                        $read = pg_submitted_form_import_values(
+                            $row[$key] ?? '',
+                            array('type' => $field['type'], 'multiple' => $field['multiple'], 'kind' => (string) ($kind['kind'] ?? '')),
+                            function ($code) use ($kind) {
+                                return pg_submitted_form_import_choice_exists($kind, $code);
+                            });
+                        $shown = trim(pg_csv_formula_unguard((string) ($row[$key] ?? '')));
 
-                        // A date, date and time or time is stored as the add
-                        // screen stores it; one that cannot be read is left
+                        // A cell that cannot be stored leaves the field
                         // empty and its line named.
-                        $converted = pg_submitted_form_import_value($data, $field['type']);
-                        if ($converted === null) {
-                            $file_problems[] = array($line, lang(array('string' => 'The value "{var:1}" is not a date or time this site reads, so the {var:2} field was left empty.', 'vars' => array(trim($data), $field['name']))));
-                            $add_data = FALSE;
+                        if ($read['problem'] === 'date') {
+                            $file_problems[] = array($line, lang(array('string' => 'The value "{var:1}" is not a date or time this site reads, so the {var:2} field was left empty.', 'vars' => array($shown, $field['name']))));
+                        } elseif ($read['problem'] === 'choice') {
+                            $file_problems[] = array($line, lang(array('string' => 'The value "{var:1}" names nothing the {var:2} field offers, so the field was left empty.', 'vars' => array($shown, $field['name']))));
                         } else {
-                            $data = $converted;
+                            $add_data = TRUE;
+                            $data_values = $read['values'];
                         }
                     }
                     
@@ -419,43 +425,9 @@ if (!$_POST) {
                             $form_data_type = 'html';
                         }
 
-                        // If this field is a pick list and allow multiple selection is enabled,
-                        // or if this field is a check box, and a separator exists in the data,
-                        // then this data contains multiple values, so add multiple data records.
-                        if (
-                            (
-                                (
-                                    ($field['type'] == 'pick list')
-                                    && ($field['multiple'] == 1)
-                                )
-                                || ($field['type'] == 'check box')
-                            )
-                            && (mb_strpos($data, ',') !== false)
-                        ) {
-                            $data_values = explode(',', $data);
-                            
-                            // Loop through all data values for this field in order to add database record for each one.
-                            foreach ($data_values as $data_value) {
-                                $query =
-                                    "INSERT INTO form_data (
-                                        form_id,
-                                        form_field_id,
-                                        file_id,
-                                        data,
-                                        name,
-                                        type)
-                                    VALUES (
-                                        ?,
-                                        ?,
-                                        ?,
-                                        ?,
-                                        ?,
-                                        ?)";
-                                $result = db_q($query, array((string) $submitted_form_id, (string) $field['id'], (string) $file_id, (string) trim($data_value), (string) $field['name'], (string) $form_data_type)) or output_error('Query failed.');
-                            }
-
-                        // Otherwise the data has only one value so add a single record in the database for it.
-                        } else {
+                        // One row per value: a check box group or multiple
+                        // pick list holds one per item.
+                        foreach ($data_values as $data_value) {
                             $query =
                                 "INSERT INTO form_data (
                                     form_id,
@@ -471,7 +443,7 @@ if (!$_POST) {
                                     ?,
                                     ?,
                                     ?)";
-                            $result = db_q($query, array((string) $submitted_form_id, (string) $field['id'], (string) $file_id, (string) $data, (string) $field['name'], (string) $form_data_type)) or output_error('Query failed.');
+                            $result = db_q($query, array((string) $submitted_form_id, (string) $field['id'], (string) $file_id, (string) $data_value, (string) $field['name'], (string) $form_data_type)) or output_error('Query failed.');
                         }
                     }
                 }
