@@ -250,6 +250,11 @@ function pg_sw_list_checkout_redeem($rows, $discount)
 //                 description, upsell_action_page_id, upsell_action_button_label)
 //   'gift_cards'  pg_sw_list_checkout_gift_cards()
 //   'recipients'  the ship_tos rows the widget read
+//   'field_value' optional: the form's value of a recipient's field,
+//                 function ($rid, $field) (shipping_<rid>_<field>); the
+//                 address tokens and the name fallback read it first and the
+//                 stored ship-to value when it is empty, as the express
+//                 order's recipient loop does (_eo_compute_recipient_tokens())
 //   'items'       the cart's lines (ship_to_id), for the item counts
 //   'fmt'         formats minor units as the widget writes money
 //                 (pg_visitor_money(): the sign as stored, &#8378;)
@@ -303,11 +308,18 @@ function pg_sw_list_checkout_rows($data)
         $st = isset($it['ship_to_id']) ? (int)$it['ship_to_id'] : 0;
         $counts[$st] = (isset($counts[$st]) ? $counts[$st] : 0) + 1;
     }
-    $recipients = $get('recipients');
+    $recipients  = $get('recipients');
+    $field_value = (isset($data['field_value']) && is_callable($data['field_value'])) ? $data['field_value'] : null;
     foreach (array_values($recipients) as $i => $r) {
         $rid = isset($r['id']) ? (int)$r['id'] : 0;
-        $v   = function ($k) use ($r) { return isset($r[$k]) ? (string)$r[$k] : ''; };
-        $name = $v('ship_to_name');
+        $v   = function ($k) use ($r, $rid, $field_value) {
+            if ($field_value !== null && $rid > 0) {
+                $f = (string)call_user_func($field_value, $rid, $k);
+                if ($f !== '') return $f;
+            }
+            return isset($r[$k]) ? (string)$r[$k] : '';
+        };
+        $name = isset($r['ship_to_name']) ? (string)$r['ship_to_name'] : '';
         if ($name === '') $name = trim($v('first_name') . ' ' . $v('last_name'));
         if ($name === '') $name = lang('Recipient') . ' ' . ($i + 1);
         $out['checkout.recipients'][0][] = array(

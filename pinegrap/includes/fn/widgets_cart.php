@@ -3944,6 +3944,12 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
                 'suggestions' => isset($_eo_offers['upsell_offers']) ? $_eo_offers['upsell_offers'] : array(),
                 'gift_cards'  => ($_eo_gc_on && isset($_eo_checkout['checkout.gift_cards'])) ? pg_sw_list_checkout_gift_cards($order_id, $gc_disc_cents) : array(),
                 'recipients'  => $recipients,
+                // The address the form shows, as the recipient loop reads it.
+                'field_value' => function ($rid, $field) use ($_eo_lf_rows) {
+                    if (!$_eo_lf_rows) return '';
+                    $fv = $_eo_lf_rows->get_field_value('shipping_' . (int)$rid . '_' . $field);
+                    return ($fv === null) ? '' : (string)$fv;
+                },
                 'items'       => $items,
                 'fmt'         => $_eo_fmt,
                 'remove_base' => $base_path . $sw_dir . '/remove_gift_card_from_order.php?applied_gift_card_id=',

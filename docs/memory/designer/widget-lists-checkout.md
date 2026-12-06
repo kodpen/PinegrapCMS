@@ -12,11 +12,16 @@ module: widgets_lists_checkout
   - `checkout.gift_cards`: `__gift_card_code` (masked as the classic page masks it, Givex too), `__gift_card_amount`, `__gift_card_balance` (left after this order), `__gift_card_remove_url` (`remove_gift_card_from_order.php`, CSRF token). Redemption: `pg_sw_list_checkout_redeem()`, each card up to its balance in the order applied, as `submit_order()` takes them. Nothing while gift cards are off.
   - `checkout.recipients`: the express order's recipient loop names (`__recipient_name`, `__recipient_address_*`, `__recipient_index`), `__ship_to_key` (the id), `__ship_to_item_count`.
 
+## Which address does the recipients list show?
+- The one the form shows, as the recipient loop's own tokens: each `__recipient_address_*` token reads the form's `shipping_<rid>_<field>` first and the stored `ship_tos` value when it is empty; the name is `ship_to_name`, else the typed first and last name, else "Recipient N" (#14113).
+- Why: the express order prefills the address into the liveform (`_eo_prefill_shipping_fields()`, address book first) and writes `ship_tos` only on submit, so the list read from `ship_tos` alone showed empty or old values, also after a refused Complete Order.
+- How: `pg_sw_list_checkout_rows()` takes an optional `'field_value'` getter `($rid, $field)`; step 4c passes one over `$_eo_lf_rows`, the liveform copy the recipient loop reads. A caller without it keeps the stored values.
+
 ## Which key?
 - `__ship_to_key`: the renderer fills it `0` after the loops; the recipient loop (`_eo_compute_recipient_tokens()`) fills it with the recipient's id. Checkout rows are under 0 only, so the editor marks a checkout list inside a recipients list as drawing nothing; a cart list there lists that recipient's lines.
 
 ## Where are the rows read?
-- `_render_system_widget_express_order()` step 4c, only for the families its tree drew (`pg_sw_list_wanted()`): the cart lines from its own `$items` (`pg_sw_list_checkout_cart_items()`), the offers and gift cards with one query each, the recipients it already read. Raw values; the pass escapes them once.
+- `_render_system_widget_express_order()` step 4c, only for the families its tree drew (`pg_sw_list_wanted()`): the cart lines from its own `$items` (`pg_sw_list_checkout_cart_items()`), the offers and gift cards with one query each, the recipients it already read with the form's address over them. Raw values; the pass escapes them once.
 
 ## What does the editor give?
 - Palette "Lists in a record": four entries; `_sdCheckoutListStarter()`: a success alert list, info alerts, a gift card list group with Remove, recipient cards holding the cart starter. A list in the item loop is marked as drawing nothing, as in the cart.
