@@ -117,3 +117,26 @@ function test_registration_entrance_refused_submit_keeps_no_password()
 	pg_assert_contains('name="first_name" id="first_name" value="Ada"', $html, 'the other fields are kept');
 	pg_assert_contains('value="ada@example.org"', $html, 'the address is kept');
 }
+
+// The login form takes an email address or a username (validate_login()),
+// but the default screen drew its account field as type="email" labelled
+// Email: the browser refused a username before it was sent. The same fault
+// the login page and the login region had (login_identifier_field_test.php).
+function test_registration_entrance_login_field_takes_a_username()
+{
+	$html = registration_entrance_test_draw(array());
+
+	if ($html === null) {
+		return;
+	}
+
+	pg_assert_true((bool) preg_match('/<input type="text" name="email" id="login_email"[^>]*autocomplete="username"/', $html), 'a text field password managers fill with the account name');
+	pg_assert_contains('<label for="login_email">Email or username:</label>', $html, 'the label names both');
+	pg_assert_true((bool) preg_match('/<input type="email" name="email" id="register_email"[^>]*autocomplete="email"/', $html), 'the register form still asks for an address');
+
+	$template = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/templates/registration_entrance.php');
+	$login = substr($template, 0, (int) strpos($template, '<?=$login_system?>'));
+	pg_assert_false(strpos($login, 'type="email"') !== false, 'the generated layout: the login field takes a username');
+	pg_assert_contains("h(lang('Email or username'))", $login, 'the generated layout: the label names both');
+	pg_assert_contains('autocomplete="username"', $login, 'the generated layout: filled with the account name');
+}

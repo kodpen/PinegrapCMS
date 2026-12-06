@@ -213,15 +213,15 @@ function get_registration_entrance($properties = array()) {
                         <input type="hidden" name="require_cookies" value="true" />
                         <table style="margin-bottom: 1em">
                             <tr>
-                                <td><label for="login_email">' . lang('Email') . ':</label></td>
+                                <td><label for="login_email">' . lang('Email or username') . ':</label></td>
                                 <td>' .
                                     $login_form->field(array(
-                                        'type' => 'email',
+                                        'type' => 'text',
                                         'id' => 'login_email',
                                         'name' => 'email',
                                         'class' => 'software_input_text',
                                         'required' => 'true',
-                                        'autocomplete' => 'email',
+                                        'autocomplete' => 'username',
                                         'spellcheck' => 'false')) . '
                                 </td>
                             </tr>
@@ -378,15 +378,15 @@ function get_registration_entrance($properties = array()) {
                                 <input type="hidden" name="require_cookies" value="true" />
                                 <table style="margin-bottom: 1em">
                                     <tr>
-                                        <td><label for="login_email">' . lang('Email') . ':</label></td>
+                                        <td><label for="login_email">' . lang('Email or username') . ':</label></td>
                                         <td>' .
                                             $login_form->field(array(
-                                                'type' => 'email',
+                                                'type' => 'text',
                                                 'id' => 'login_email',
                                                 'name' => 'email',
                                                 'class' => 'software_input_text',
                                                 'required' => 'true',
-                                                'autocomplete' => 'email',
+                                                'autocomplete' => 'username',
                                                 'spellcheck' => 'false')) . '
                                         </td>
                                     </tr>
