@@ -144,3 +144,24 @@ function test_seo_link_router_parity_binned_file_is_broken()
 	$live = pg_link_seo_verdict(pg_link_resolve_item('logo.png', $maps), 'logo.png', $maps);
 	pg_assert_same(array('file', 10), array($live['type'], $live['id']), 'a file in a folder');
 }
+
+// get_page.php reads a path after a page's name only for a catalog, a
+// catalog detail page, a form list view and a page of the system layout;
+// any other page is looked up by the whole name, slash included, and
+// answers 404 (/events/2026 on a calendar view of a custom layout, or
+// /contact/ with only a slash).
+function test_seo_link_router_parity_path_after_a_custom_page_is_broken()
+{
+	$maps = seo_link_router_parity_maps();
+	$maps['pages']['events'] = array('id' => 6, 'type' => 'calendar view', 'layout_type' => 'custom', 'folder' => 1);
+	$maps['pages']['contact'] = array('id' => 7, 'type' => 'standard', 'layout_type' => 'custom', 'folder' => 1);
+	$maps['pages']['blog'] = array('id' => 8, 'type' => 'form list view', 'layout_type' => 'custom', 'folder' => 1);
+
+	pg_assert_same('unknown', pg_link_resolve_item('events/2026', $maps)['type'], 'a path after a custom calendar view');
+	pg_assert_same('unknown', pg_link_resolve_item('contact/', $maps)['type'], 'a slash after a custom page');
+	pg_assert_same(array('page', 7), array_values(array_slice(pg_link_resolve_item('contact', $maps), 0, 2)), 'the custom page itself');
+	pg_assert_same(array('page', 2), array_values(array_slice(pg_link_resolve_item('about/', $maps), 0, 2)), 'a slash after a system-layout page');
+	pg_assert_same(array('page', 2), array_values(array_slice(pg_link_resolve_item('about/anything', $maps), 0, 2)), 'a path after a system-layout page');
+	pg_assert_same(array('page', 3), array_values(array_slice(pg_link_resolve_item('shop/', $maps), 0, 2)), 'a slash after a custom catalog');
+	pg_assert_same(array('page', 8), array_values(array_slice(pg_link_resolve_item('blog/', $maps), 0, 2)), 'a slash after a custom form list view');
+}

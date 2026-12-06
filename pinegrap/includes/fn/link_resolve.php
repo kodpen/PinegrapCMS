@@ -285,8 +285,8 @@ function pg_link_short_link_answers($row, $now)
  * Looks one item name up in the router's own order: the home page, files,
  * short links, pages, then a pretty address (a page name, a slash, an item
  * that page shows). 'unknown' is the only answer that counts as broken, and
- * it is given reluctantly: a page type whose path segment cannot be checked
- * from the database is reported as reaching that page.
+ * it is given reluctantly: a page of the system layout, whose widgets read a
+ * path segment this cannot check, is reported as reaching that page.
  *
  * @param string         $item_name  pg_link_parse() item
  * @param array          $maps       pages (name => id, type, layout_type,
@@ -351,6 +351,13 @@ function pg_link_resolve_item($item_name, $maps, $form_names = array())
     $page = $pages[$prefix];
     $reaches_page = array('type' => 'page', 'id' => (int) $page['id'], 'class' => 'page');
 
+    // get_page.php reads what follows the slash only for these; any other
+    // page is looked up by the whole name, slash included, and answers 404
+    // (a calendar view of a custom layout, or /contact/ with only a slash).
+    if (!in_array($page['type'], array('catalog', 'catalog detail', 'form list view'), true) && ($page['layout_type'] !== 'system')) {
+        return $unknown;
+    }
+
     // A trailing slash with nothing after it is the page itself.
     if ($slug === '') {
         return $reaches_page;
@@ -389,10 +396,7 @@ function pg_link_resolve_item($item_name, $maps, $form_names = array())
         return (pg_link_map_key(array('form_names' => (array) $form_names), 'form_names', $slug) !== null) ? $reaches_page : $unknown;
     }
 
-    // Some other page type carrying a path segment - a calendar view, a
-    // custom layout reading its own parameter: what the page does with the
-    // rest cannot be checked from the database.
-    return $reaches_page;
+    return $unknown;
 }
 
 /**
