@@ -105,11 +105,9 @@ if (!$_POST) {
         $liveform->validate_required_field('address_type', lang(array('string' => '{var:1} is required.', 'vars' => array(lang('Address Type')))));
     }
 
-    // get user id
-    $query = "SELECT user_id FROM user WHERE user_username = ?";
-    $result = db_q($query, array((string) $_SESSION['sessionusername'])) or output_error('Query failed.');
-    $row = mysqli_fetch_assoc($result);
-    $user_id = (int) $row['user_id'];
+    // The signed-in account, by the session's id: the session's username
+    // goes stale when the account is renamed in another browser.
+    $user_id = pg_session_user_id($_SESSION);
 
     // check to see if ship to name is already in use
     $query = "SELECT id FROM address_book WHERE (user = ?) AND (id != ?) AND (ship_to_name = ?)";

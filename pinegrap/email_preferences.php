@@ -180,8 +180,13 @@ if (!$_POST) {
     // screen was drawn without one, so it showed no closed list.
     $contact_created = false;
 
+    // The signed-in account, by the session's id: the session's username is a
+    // copy taken at sign-in that goes stale when the account is renamed in
+    // another browser, and a later account can take the old name.
+    $signed_in_user_id = (pg_session_signed_in() == true) ? pg_session_user_id($_SESSION) : 0;
+
     // if user is logged in
-    if (!empty($_SESSION['sessionusername'])) {
+    if ($signed_in_user_id > 0) {
         // check to see if e-mail address is already in use
         $query =
             "SELECT user_id
@@ -191,11 +196,11 @@ if (!$_POST) {
                     (user_username = ?)
                     OR (user_email = ?)
                 )
-                AND (user_username != ?)";
+                AND (user_id != ?)";
         $result = db_q($query, array(
             (string) $liveform->get_field_value('email_address'),
             (string) $liveform->get_field_value('email_address'),
-            (string) $_SESSION['sessionusername'])) or output_error('Query failed.');
+            (string) $signed_in_user_id)) or output_error('Query failed.');
         
         // if e-mail address is already in use by another user
         if (mysqli_num_rows($result) > 0) {
@@ -211,14 +216,16 @@ if (!$_POST) {
         $query =
             "SELECT
                 user_id,
+                user_username,
                 user_contact,
                 user_email
             FROM user
-            WHERE user_username = ?";
-        $result = db_q($query, array((string) $_SESSION['sessionusername'])) or output_error('Query failed.');
+            WHERE user_id = ?";
+        $result = db_q($query, array((string) $signed_in_user_id)) or output_error('Query failed.');
         $row = mysqli_fetch_assoc($result);
         
         $user_id = $row['user_id'];
+        $current_username = $row['user_username'];
         $contact_id = $row['user_contact'];
         $current_email_address = $row['user_email'];
 
@@ -253,7 +260,7 @@ if (!$_POST) {
         }
         
         // if e-mail address has changed and user's current e-mail address is the same as the user's current username,
-        if (($liveform->get_field_value('email_address') != $current_email_address) && ($current_email_address == $_SESSION['sessionusername'])) {
+        if (($liveform->get_field_value('email_address') != $current_email_address) && ($current_email_address == $current_username)) {
             // prepare sql to update user's username
             $sql_update_username = "user_username = ?, ";
             $sql_update_username_values = array((string) $liveform->get_field_value('email_address'));
@@ -546,7 +553,7 @@ if (!$_POST) {
             'contact_id' => $contact_id,
             'previous_email' => $current_email_address),
         $consent_answers,
-        !empty($_SESSION['sessionusername']) ? 'account' : 'unsubscribe');
+        ($signed_in_user_id > 0) ? 'account' : 'unsubscribe');
 
     $liveform->add_notice(lang('Your email preferences have been updated.'));
 

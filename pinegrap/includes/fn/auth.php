@@ -2544,6 +2544,29 @@ function pg_session_signed_in()
 }
 
 /**
+ * The signed-in account's id held by a session, the key a member screen finds
+ * the account by.
+ *
+ * The session's username is only a copy taken at sign-in: an e-mail change in
+ * another browser renames the account and leaves that copy stale, and a later
+ * account can take the old name. The id never changes, and it is what
+ * pg_session_signed_in() checks.
+ *
+ * @param array|null $session the session ($_SESSION)
+ * @return int the user id, 0 when the session holds none
+ */
+function pg_session_user_id($session)
+{
+    $id = (is_array($session) && isset($session['sessionuserid'])) ? $session['sessionuserid'] : null;
+
+    if (!is_int($id) && !(is_string($id) && ctype_digit($id))) {
+        return 0;
+    }
+
+    return max(0, (int) $id);
+}
+
+/**
  * Where the sign-out that ends a "log in as" session (login_as_user.php)
  * sends the operator, when it hands them back their own account.
  *

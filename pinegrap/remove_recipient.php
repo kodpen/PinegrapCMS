@@ -42,11 +42,10 @@ if (mysqli_num_rows($result) == 0) {
     output_error('The recipient could not be removed because it does not exist. <a href="javascript:history.go(-1)">Go back</a>.');
 }
 
-// get user id in order to see if user has access to remove recipient
-$query = "SELECT user_id FROM user WHERE user_username = ?";
-$result = db_q($query, array((string) $_SESSION['sessionusername'])) or output_error('Query failed.');
-$row = mysqli_fetch_assoc($result);
-$user_id = $row['user_id'];
+// The signed-in account, by the session's id, in order to see if it has
+// access to remove the recipient (the session's username goes stale on a
+// rename in another browser)
+$user_id = pg_session_user_id($_SESSION);
 
 // check to see if user has access to remove this recipient; $user_id is a
 // database id and stays inline as it was
