@@ -40,6 +40,9 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_upkeep.php');
 // New records and products, and the instruction's checklist.
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_record_new.php');
 
+// The new page area's kinds, tool and drawer.
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_page_new.php');
+
 /** Forms one area may be narrowed to, languages too. */
 define('WS_ASSIST_SCOPE_FORMS_MAX', 50);
 define('WS_ASSIST_SCOPE_LANGUAGES_MAX', 20);
@@ -100,7 +103,7 @@ function ws_assist_area_rows()
     return array(
         'page_info'    => $area(array('page' => array('update')), true, 'folder'),
         'page_text'    => $area(array('page_text' => array('update')), true, 'folder'),
-        'page_new'     => $area(array(), false, 'folder'),
+        'page_new'     => $area(array('page_new' => array('create'), 'page_publish' => array('update')), true, 'folder'),
         'records'      => $area(array('form' => array('update'), 'record_new' => array('create')), true, 'forms'),
         'form_new'     => $area(array('form_new' => array('create')), true),
         'translations' => $area(array('translation' => array('update'), 'record_translation' => array('update')), true, 'languages'),
@@ -185,8 +188,9 @@ function ws_assist_area_of($type, $action)
 /**
  * The level of each area in a box saved before the Permissions tab: page
  * information and records proposed, as the first gate did, and
- * translations, page text and comments too, so such a box still reads as
- * "Content editor" now that they are ready; the rest read. Pure.
+ * translations, page text, comments and a new page too, so such a box
+ * still reads as "Content editor" now that they are ready; the rest read.
+ * A new page is made only once its template page is chosen. Pure.
  *
  * @return array key => level
  */
@@ -195,7 +199,7 @@ function ws_assist_area_defaults()
     $out = array();
 
     foreach (array_keys(ws_assist_area_rows()) as $key) {
-        $out[$key] = in_array($key, array('page_info', 'page_text', 'records', 'translations', 'comments'), true) ? 'propose' : 'read';
+        $out[$key] = in_array($key, array('page_info', 'page_text', 'page_new', 'records', 'translations', 'comments'), true) ? 'propose' : 'read';
     }
 
     return $out;
@@ -455,13 +459,14 @@ function ws_assist_never_has($never, $type, $id)
  * 6. A change of tier 3 (a deletion, a money field, an order's status) is
  *    read only unless the box's "Changes that cannot be undone" is on, and
  *    proposed unless the site's is on too.
+ * 7. Publishing is proposed at most unless the box's "May publish" is on.
  * 8. Outside "Hours changes may be applied": proposed at most.
  *
  * @param array $facts may_read, may_change, never (bool), kind_level,
  *                     action_level, inside (bool), ceiling, action, tier
  *                     (int; not given: 3 for a deletion, else 2),
  *                     tier3_box, tier3_site, hours_open (bool; not given:
- *                     open)
+ *                     open), publishes, may_publish (bool)
  * @return string off | read | propose | apply
  */
 function ws_assist_gate_answer($facts)
@@ -493,6 +498,11 @@ function ws_assist_gate_answer($facts)
 
     if ($tier >= WS_TIER_IRREVERSIBLE) {
         $level = ws_assist_level_min($level, empty($facts['tier3_box']) ? 'read' : (empty($facts['tier3_site']) ? 'propose' : 'apply'));
+    }
+
+    // Line seven: publishing waits for a person unless "May publish" is on.
+    if (!empty($facts['publishes']) && empty($facts['may_publish'])) {
+        $level = ws_assist_level_min($level, 'propose');
     }
 
     // Line eight: outside the box's hours a change waits as a proposal.
@@ -700,6 +710,8 @@ function ws_assist_areas_offer($viewer)
         'folders'  => ws_assist_folders_offered($viewer),
         // The languages translations may be narrowed to.
         'languages' => ws_assist_tr_languages_offered(),
+        // The new page area's template pages and "May publish" (assist_page_new.php).
+        'page_new'  => function_exists('ws_assist_pn_offer') ? ws_assist_pn_offer($viewer) : null,
     );
 }
 

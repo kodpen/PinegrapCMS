@@ -235,6 +235,10 @@ function ws_step_assist_normalize($config)
         // The instruction's checklist, its lines starting with "[ ]"
         // (assist_record_new.php).
         'checks'      => function_exists('ws_assist_checklist') ? ws_assist_checklist($config['instruction'] ?? '') : array(),
+        // "May publish" and the New page row's template page
+        // (assist_page_new.php): off, and none, unless chosen.
+        'publish'     => $flag($config['publish'] ?? null, false),
+        'template'    => $number($config['template'] ?? 0),
     );
 }
 

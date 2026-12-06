@@ -300,6 +300,16 @@
 
   .wsf-assist-tier3 > .pg-pill { flex: none; }
 
+  /* The New page row's template page under its help line, and "May
+     publish" above "Changes that cannot be undone"
+     (assets/js/workspace_flow_assist_perm.js). */
+  .wsf-assist-template {
+    margin-top: .5rem;
+    max-width: 20rem;
+  }
+
+  .wsf-assist-publish > .ws-plan-switch { min-width: 0; }
+
   /* A chip's second word ("site", a record's kind) in the meta tone. */
   .wsf-assist-chip-meta {
     margin-inline-start: .375rem;

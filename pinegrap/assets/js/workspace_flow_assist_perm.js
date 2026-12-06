@@ -3,7 +3,8 @@
  *
  * Workspace - the Permissions tab of the flow box "Complete with an
  * assistant" (includes/workspace/assist_areas.php): the preset, a row for
- * each ready area with its level, "Changes that cannot be undone", "Scope"
+ * each ready area with its level (the New page row with its template
+ * page), "May publish", "Changes that cannot be undone", "Scope"
  * (what an area is narrowed to, opened with Narrow) and "Do not touch" (the box's own records with ×, an
  * add row that searches pages, forms and records by name, and the site's
  * entries, which cannot be removed here).
@@ -110,6 +111,7 @@
 
         drawPreset(box, node, h);
         drawAreas(box, node, h);
+        drawPublish(box, node, h);
         drawTier3(box, node, h);
         drawScope(box, node, h);
         drawNever(box, node, h);
@@ -165,6 +167,11 @@
                 words.appendChild(K.el('div', 'wsf-assist-area-help', area.help));
             }
 
+            // The New page row's template page, while the area is not off.
+            if ((area.key === 'page_new') && h.offer.page_new && (node.config.areas[area.key] !== 'off')) {
+                words.appendChild(drawTemplate(node, h));
+            }
+
             seg.setAttribute('role', 'group');
             seg.setAttribute('aria-labelledby', name.id);
             h.offer.levels.forEach(function (level) {
@@ -186,6 +193,59 @@
             list.appendChild(row);
         });
         box.appendChild(list);
+    }
+
+    // "Template page" of the New page row (assist_page_new.php): the page a
+    // new page is a copy of; the area proposes nothing while none is chosen.
+    function drawTemplate(node, h) {
+        var K = h.K;
+        var words = h.offer.page_new.words;
+        var wrap = K.el('div', 'wsf-assist-template');
+        var label = K.el('label', 'pg-field-label', words.template);
+        var options = [['', words.template_none]].concat((h.offer.page_new.templates || []).map(function (page) { return [String(page.id), page.label]; }));
+        var pick = K.select(options, node.config.template ? String(node.config.template) : '');
+
+        pick.className = 'pg-input pg-input-sm';
+        pick.id = 'wsf-assist-template-' + node.id;
+        pick.disabled = !h.edit;
+        pick.title = words.template_help;
+        label.htmlFor = pick.id;
+        pick.setAttribute('data-refocus', pick.id);
+        pick.addEventListener('change', function () {
+            node.config.template = parseInt(pick.value, 10) || 0;
+            h.changed();
+            h.redraw(pick.id);
+        });
+        wrap.appendChild(label);
+        wrap.appendChild(pick);
+
+        return wrap;
+    }
+
+    // "May publish": the job may put its draft page on the site, as a
+    // second change after the draft; off unless chosen.
+    function drawPublish(box, node, h) {
+        var K = h.K;
+
+        if (!h.offer.page_new) {
+            return;
+        }
+
+        var row = K.el('div', 'wsf-assist-publish mb-3');
+        var on = K.form.switchRow('', node.config.publish === true);
+        var words = K.el('span', 'wsf-assist-tier3-words', h.offer.page_new.words.publish);
+
+        words.appendChild(K.el('span', 'pg-text-meta', ' · ' + h.offer.page_new.words.publish_help));
+        on.row.classList.add('wsf-assist-switch');
+        on.row.appendChild(words);
+        on.input.disabled = !h.edit;
+        on.input.setAttribute('data-refocus', 'assist-publish-' + node.id);
+        on.input.addEventListener('change', function () {
+            node.config.publish = on.input.checked;
+            h.changed();
+        });
+        row.appendChild(on.row);
+        box.appendChild(row);
     }
 
     // "Changes that cannot be undone": a deletion, a price, an order's

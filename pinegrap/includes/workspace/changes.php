@@ -656,6 +656,11 @@ function ws_change_types()
         $types += ws_assist_rn_kinds($types);
     }
 
+    // A new page made as a draft, and the draft published (assist_page_new.php).
+    if (function_exists('ws_assist_pn_kinds')) {
+        $types += ws_assist_pn_kinds();
+    }
+
     return $types;
 }
 
@@ -1886,6 +1891,11 @@ function ws_change_record($type, $id)
         $row = ws_assist_rn_record_of($type, $row);
     }
 
+    // A new page's draft state.
+    if (function_exists('ws_assist_pn_record_of')) {
+        $row = ws_assist_pn_record_of($type, $row);
+    }
+
     return $row;
 }
 
@@ -2214,6 +2224,13 @@ function ws_change_allowed($viewer, $type, $record_id = 0)
         return $record;
     }
 
+    // A new page and its publishing: a full designer's (assist_page_new.php).
+    $page = function_exists('ws_assist_pn_allowed') ? ws_assist_pn_allowed($viewer, $type, $record_id) : null;
+
+    if ($page !== null) {
+        return $page;
+    }
+
     return true;
 }
 
@@ -2533,6 +2550,11 @@ function ws_change_check($viewer, $type, $action, $record, $values)
         case 'record_new':
         case 'product_new':
             return function_exists('ws_assist_rn_check') ? ws_assist_rn_check($viewer, $type, $action, $record, (array) $values) : '';
+
+        // A new page from its template, a draft published (assist_page_new.php).
+        case 'page_new':
+        case 'page_publish':
+            return function_exists('ws_assist_pn_check') ? ws_assist_pn_check($viewer, $type, $action, $record, (array) $values) : '';
     }
 
     return '';

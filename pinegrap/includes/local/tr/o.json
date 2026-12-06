@@ -3239,6 +3239,7 @@
     "opening times, open today, closed, holidays, address, location, map": "çalışma saatleri, bugün açık mı, kapalı, tatil, adres, konum, harita",
     "opening times, open today, closed, sunday, late night": "açılış saatleri, bugün açık, kapalı, pazar, gece geç saat",
     "opening, private view, vernissage, event, invitation": "açılış, özel gösterim, vernisaj, etkinlik, davet",
+    "opens as a draft": "taslak açılır",
     "operation is one of {var:1}.": "operation şunlardan biridir: {var:1}.",
     "opinion": "gorus",
     "optional": "isteğe bağlı",

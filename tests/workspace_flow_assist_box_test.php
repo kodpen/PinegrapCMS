@@ -144,7 +144,12 @@ function test_workspace_flow_assist_box_settings()
 		'web_search'    => false,
 		'notes'         => true,
 		'checks'        => array(),
+		'publish'       => false,
+		'template'      => 0,
 	), ws_step_assist_normalize(array()), 'an empty box');
+	pg_assert_true(ws_step_assist_normalize(array('publish' => true))['publish'], '"May publish" kept');
+	pg_assert_false(ws_step_assist_normalize(array('publish' => 'yes'))['publish'], 'only a true value lets it publish');
+	pg_assert_same(0, ws_step_assist_normalize(array('template' => 'home'))['template'], 'a template page is a page id');
 	pg_assert_true(ws_step_assist_normalize(array('tier3' => true))['tier3'], '"Changes that cannot be undone" kept');
 	pg_assert_false(ws_step_assist_normalize(array('tier3' => 'yes'))['tier3'], 'only a true value turns it on');
 	pg_assert_same(ws_step_assist_normalize(array()), ws_step_config_normalize('assist', 'nothing'), 'read through its normalizer');

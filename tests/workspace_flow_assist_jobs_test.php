@@ -137,12 +137,12 @@ function test_workspace_flow_assist_jobs_tools()
 		return $tool['function']['name'];
 	}, ws_assist_tools(array('form'), array()));
 
-	pg_assert_same(array('answer', 'fail', 'search_records', 'read_record', 'propose_change', 'propose_page_text', 'ask_question', 'read_outside_source', 'note_for_next_time', 'propose_record', 'mark_checks'), $names, 'no channel, task, flow or page design tool; outside sources through one tool; working notes, then the checklist\'s marks');
+	pg_assert_same(array('answer', 'fail', 'search_records', 'read_record', 'propose_change', 'propose_page_text', 'ask_question', 'read_outside_source', 'note_for_next_time', 'propose_record', 'mark_checks', 'propose_page'), $names, 'no channel, task, flow or page design tool; outside sources through one tool; working notes, the checklist\'s marks, then a new page');
 
 	pg_assert_false(in_array('propose_change', $reads, true), 'a box that only reads gets no proposing tool');
 
 	$tools = ws_assist_tools(array('form'));
-	pg_assert_same(array('page', 'form', 'record_new', 'comment'), $tools[4]['function']['parameters']['properties']->type['enum'], 'a box saved before its areas proposes its kinds, new records and comments too');
+	pg_assert_same(array('page', 'page_new', 'page_publish', 'form', 'record_new', 'comment'), $tools[4]['function']['parameters']['properties']->type['enum'], 'a box saved before its areas proposes its kinds, new pages, new records and comments too');
 	pg_assert_same(array('update', 'create'), $tools[4]['function']['parameters']['properties']->action['enum']);
 
 	$tools = ws_assist_tools(array('form'), array('product' => array('update'), 'file' => array('update', 'create')));
