@@ -16,7 +16,7 @@ module: office_docx_link
 
 ## What does a save send and the server write?
 - A `format` stretch `set: {link: address | false}` (`office-docx-format.md`). Allowed (`pg_office_docx_link_value()`): http or https with a host, `mailto:` with an @, `tel:`, or `#` and a bookmark name (only carried over from the file); at most 2048 characters, no white space or control character; anything else is the `none` refusal.
-- `pg_office_docx_paragraph_link()`: the stretch is first taken out of every link it reaches: the part of a link before it and after it stay links (a copy of the same hyperlink), its runs leave with `rStyle` Hyperlink or FollowedHyperlink taken off.
+- `pg_office_docx_paragraph_link()`: the stretch is first taken out of every link it reaches: the part of a link before it and after it stay links (a copy of the same hyperlink), on Remove link its runs lose `rStyle` Hyperlink or FollowedHyperlink (a new address keeps it; a localized id such as `Kpr` stays: #14063).
 - Then, with an address, the runs from the first to the last (bookmarks between too) go into a new `w:hyperlink`: `r:id` of a new external relationship in `word/_rels/document.xml.rels` (next free `rIdN`, one per address a save) and `w:history="1"`, or `w:anchor` for a bookmark. A changed link is a new hyperlink; old relationships stay.
 - The rels part is read only when a save holds a link and is written as one more part of the package; a rels part that cannot be read refuses the save as `unusual`. Added paragraphs take links too.
 
