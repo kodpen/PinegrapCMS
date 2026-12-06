@@ -48,6 +48,28 @@ function duplicate_page_tree_find_replace($json, $keywords) {
     return json_encode($tree, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 }
 
+/**
+ * A page name after Duplicate Folder's Find & Replace, cleaned by the rules
+ * the page screens apply (pg_page_form_clean_name()): trimmed, a space, &, ?,
+ * % or + made _, a / made _ on a catalog or catalog detail page, and cut to
+ * the column (pg_name_max_length()) before get_unique_name() looks for a free
+ * one; 'no-name' when nothing is left. A replacement could otherwise give the
+ * copy an address that breaks, or a name the column cuts back into the name
+ * of another page. Pure.
+ */
+function pg_duplicate_page_replaced_name($name, $page_type) {
+
+    $name = str_replace(array(' ', '&', '?', '%', '+'), '_', trim((string) $name));
+
+    if (($page_type === 'catalog') || ($page_type === 'catalog detail')) {
+        $name = str_replace('/', '_', $name);
+    }
+
+    $name = mb_substr($name, 0, pg_name_max_length());
+
+    return ($name === '') ? 'no-name' : $name;
+}
+
 function duplicate_page($request) {
 
     $user = validate_user();
@@ -175,13 +197,9 @@ function duplicate_page($request) {
 
         require_once(dirname(__FILE__) . '/find_replace.php');
 
-        $page_name = find_replace(array(
+        $page_name = pg_duplicate_page_replaced_name(find_replace(array(
             'content' => $page_name,
-            'keywords' => $request['find_replace_keywords']));
-
-        if ($page_name == '') {
-            $page_name = 'no-name';
-        }
+            'keywords' => $request['find_replace_keywords'])), $page_type);
 
         $page_title = find_replace(array(
             'content' => $page_title,
