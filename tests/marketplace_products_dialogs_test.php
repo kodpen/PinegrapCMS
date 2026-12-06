@@ -60,3 +60,17 @@ function test_marketplace_products_category_dialog_tells_a_refused_choice()
 	pg_assert_contains("categories.status.textContent = answer.error || label('failed');", $body,
 		'a refused choice is told in the category dialog');
 }
+
+// One article filed under a category that asks for something goes on to its
+// answers. The attributes dialog was shown while the category dialog was
+// still closing, when a Bootstrap 6 dialog keeps the page inert; it now opens
+// once that dialog has closed.
+function test_marketplace_products_attributes_open_after_the_category_dialog_closed()
+{
+	$body = marketplace_products_dialogs_test_function('chooseCategory');
+
+	pg_assert_contains('Promise.resolve(pgUI.dialog.hide(categories.root)).then(function () {', $body,
+		'the category dialog is closed first');
+	pg_assert_true(preg_match('/hide\(categories\.root\)\)\.then\(function \(\) \{\s*if \(answer\.ask\) \{\s*openForm\(ids\[0\]\);/', $body) === 1,
+		'the answers open once it has closed');
+}

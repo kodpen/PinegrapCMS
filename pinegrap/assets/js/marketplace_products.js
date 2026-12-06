@@ -1033,17 +1033,18 @@
             button.disabled = false;
 
             if (answer.rows && Object.keys(answer.rows).length) {
-                pgUI.dialog.hide(categories.root);
+                // One article whose category asks for something goes on to
+                // its answers, once this dialog has closed: until then a
+                // Bootstrap 6 dialog keeps the page inert.
+                Promise.resolve(pgUI.dialog.hide(categories.root)).then(function () {
+                    if (answer.ask) {
+                        openForm(ids[0]);
+                    }
+                });
             } else if (!answer.ok) {
                 // Nothing was filed and the dialog stays open over the page's
                 // message area, so the reason is told in the dialog.
                 categories.status.textContent = answer.error || label('failed');
-            }
-
-            // One article whose category asks for something goes on to its
-            // answers.
-            if (answer.ask) {
-                openForm(ids[0]);
             }
         });
     }
