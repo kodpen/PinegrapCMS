@@ -398,6 +398,32 @@ function pg_common_regions_from_rows(array $names, array $rows)
 }
 
 /**
+ * The error status an inline region save of the edit mode
+ * (save_region_content.php with inline=true) is refused with before
+ * validate_user() and validate_token_field() run: 403 when nobody is signed
+ * in or the posted token is not the session's, else 0. Those two answer 200
+ * (a redirect to the login screen, an error page), which the inline editor
+ * took for a save. Pure.
+ *
+ * @param mixed $session_user_id  $_SESSION['sessionuserid']
+ * @param mixed $session_token    $_SESSION['software']['token']
+ * @param mixed $posted_token     $_POST['token']
+ * @return int
+ */
+function pg_region_content_inline_refusal($session_user_id, $session_token, $posted_token)
+{
+    if (((string) $session_user_id === '') || !is_string($session_token) || ($session_token === '')) {
+        return 403;
+    }
+
+    if (!is_string($posted_token) || !hash_equals($session_token, $posted_token)) {
+        return 403;
+    }
+
+    return 0;
+}
+
+/**
  * The shared component category that marks a component made from a common
  * region (pg_common_region_component()); the classic <cregion> tag of that
  * region draws the component from then on.
