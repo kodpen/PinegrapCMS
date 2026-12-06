@@ -20,6 +20,5 @@ description: Bug hunt of Import ZIP File (import_zip.php, update_imported_items.
 - Over-size upload (`pg_upload_refuse_discarded_body()`, `pg_upload_file_refusal()`), entry ceilings and raw names (`pg_zip_import_open()`, `pg_zip_entry_contents()`, `pg_zip_entry_path()`), blocked types, a failed write moving a backup back, the send-once form, `send_to`.
 
 ## What was left, and why?
-- Import My Site (`import_design.php` lines 578, 593) reads meta values the same broken way. It is outside this hunt's files and opening a `bug` issue was refused in the session: a later hunt or coordinator should file it (fix: `pg_imported_page_take_meta()`).
 - The other reference crawls (img, link, script, url()) still repeat their lookup inline; they already drop the bookmark and query, so only the script crawl was changed.
 - Archive names not written in UTF-8 (old Windows zip tools, CP437/CP857) are kept raw as keys; their page and file names are not decoded. Needs a decision on guessing an encoding, so left alone.
