@@ -739,6 +739,7 @@
 - decisions-made-product-178.md: Decisions made, product part 178 (2026-12-06): product import and export with a custom field labelled like a fixed column, a cell too long for Excel, MailChimp's opt_in_status from the order's box
 - decisions-made-product-179.md: Decisions made, product part 179 (2026-12-06): the ERP API's low flag follows the Minimum stock screen, a region's name may not hold "<", a site opt-out is pushed to MailChimp
 - decisions-made-product-18.md: Decisions list, product part 18 (2026-11-01 afternoon on): search and audits; editor presentation and silent video; redacted Workspace replace; a thank-you page behind the registration gate
+- decisions-made-product-180.md: Decisions made, product part 180 (2026-12-06): development mode switched on in Site Settings silences the security alerts; an agent's @herkes still wakes no agent and the agent is told so
 - decisions-made-product-19.md: Decisions list, product part 19 (2026-11-02 on): the owner answers of the 2026-11 feature plans (booking, importers, forms, mail complaints, Fediverse, stock, EU VAT, TLS settings)
 - decisions-made-product-2.md: Decisions list, product part 2 (2026-10-29 on): guest account and receipt of a webhook-completed order; PayTR instalments; layout editor of a page not on a visual design; carrier drivers
 - decisions-made-product-20.md: Decisions list, product part 20 (2026-11-02 on): voice to assistants, transactional campaigns and opt-in, converted regions, event copies, till dates, country names, bank statements, untracked scans

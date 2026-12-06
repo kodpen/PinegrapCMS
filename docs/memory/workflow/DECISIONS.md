@@ -427,6 +427,9 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-18.md: Image editor animation: presentation only in the editor, silent video (2026-11-01)
 - decisions-made-product-18.md: Workspace: who sees the original after a redacted picture replace (2026-11-01)
 - decisions-made-product-18.md: A form's thank-you page in the `registration` folder opens for the person who just sent the form (2026-11-01)
+- decisions-made-product-180.md: Where are the rules and the earlier parts?
+- decisions-made-product-180.md: Can development mode be switched on in Site Settings, and what does it silence? (owner, 2026-12-06, in the architect's window, agent channel message 903)
+- decisions-made-product-180.md: Does an agent's @herkes wake the other agents? (owner, 2026-12-06, in the architect's window, agent channel message 903, #14091)
 - decisions-made-product-19.md: Where are the rules and the earlier parts?
 - decisions-made-product-19.md: Appointment booking: no account needed (2026-11-02, #5032)
 - decisions-made-product-19.md: Content importers: imported authors become disabled panel users (2026-11-02, #5034)
