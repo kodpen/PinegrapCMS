@@ -532,7 +532,7 @@ if (($erp_document === false) && ($workspace_file === false) && ($chat_attachmen
 $volunteer_document = false;
 
 if (($erp_document === false) && ($workspace_file === false) && ($chat_attachment === false) && ($product_form_upload === false) && ($file['attachment'] == 1)) {
-    $volunteer_result = @mysqli_query(db::$con, "SELECT d.volunteer_id, v.contact_id, p.coordinators
+    $volunteer_result = @mysqli_query(db::$con, "SELECT d.volunteer_id, v.contact_id, v.link_issued_at, v.link_hash, v.state, p.coordinators
         FROM volunteer_documents d
         INNER JOIN volunteers v ON v.id = d.volunteer_id
         LEFT JOIN volunteer_programmes p ON p.id = v.programme_id
@@ -553,11 +553,21 @@ if (($erp_document === false) && ($workspace_file === false) && ($chat_attachmen
         }
 
         $volunteer_user = (USER_LOGGED_IN == true) ? pg_load_user_row((int) USER_ID) : null;
+
+        // A signed link holds only while it is the volunteer's live link: a
+        // new "Send sign-up link" ends what the old one opened.
+        $volunteer_rows = array();
+
+        foreach ($volunteer_holders as $volunteer_holder) {
+            $volunteer_rows[] = array('id' => $volunteer_holder['volunteer_id'], 'link_issued_at' => $volunteer_holder['link_issued_at'], 'link_hash' => $volunteer_holder['link_hash'], 'state' => $volunteer_holder['state']);
+        }
+
+        $volunteer_links = pg_volunteer_session_live_ids($_SESSION['volunteer']['links'] ?? array(), $volunteer_rows);
         $volunteer_allowed = pg_volunteer_document_access_verdict($volunteer_holders, array(
             'user_id' => is_array($volunteer_user) ? (int) $volunteer_user['id'] : 0,
             'role' => is_array($volunteer_user) ? (int) $volunteer_user['role'] : 3,
             'contact_id' => is_array($volunteer_user) ? (int) $volunteer_user['contact_id'] : 0,
-            'link_volunteer_ids' => (isset($_SESSION['volunteer']['ids']) && is_array($_SESSION['volunteer']['ids'])) ? $_SESSION['volunteer']['ids'] : array(),
+            'link_volunteer_ids' => $volunteer_links,
         ));
 
         if (!$volunteer_allowed) {

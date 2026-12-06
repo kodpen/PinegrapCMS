@@ -81,7 +81,7 @@ if ($vc_programme === null) {
 
 // Whose shifts: the signed links opened in this browser, and the profiles
 // of the member signed in.
-$vc_ids = array_map('intval', (array) ($_SESSION['volunteer']['ids'] ?? array()));
+$vc_ids = pg_volunteer_session_ids();
 
 if (defined('USER_LOGGED_IN') && USER_LOGGED_IN && defined('USER_CONTACT_ID')) {
     $vc_ids = array_merge($vc_ids, pg_volunteer_account_ids((int) USER_CONTACT_ID));

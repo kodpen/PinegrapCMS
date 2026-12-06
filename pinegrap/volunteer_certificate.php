@@ -55,7 +55,7 @@ if ($vf_throttled) {
     // signed-in member's own.
     $vf_id = is_string($_GET['p']) ? (int) $_GET['p'] : 0;
     $vf_member = (defined('USER_LOGGED_IN') && USER_LOGGED_IN && defined('USER_CONTACT_ID')) ? pg_volunteer_account_ids((int) USER_CONTACT_ID) : array();
-    $vf_holds = in_array($vf_id, array_map('intval', (array) ($_SESSION['volunteer']['ids'] ?? array())), true) || in_array($vf_id, $vf_member, true);
+    $vf_holds = in_array($vf_id, pg_volunteer_session_ids(), true) || in_array($vf_id, $vf_member, true);
     $vf_person = $vf_holds ? pg_volunteer_certificate_person($vf_id) : null;
 
     if (($vf_person === null) || ($vf_person['state'] === 'left')) {
