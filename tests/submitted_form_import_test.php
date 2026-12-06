@@ -131,3 +131,13 @@ function test_submitted_form_import_heading_never_fills_an_information_block()
 	pg_assert_same(null, pg_submitted_form_import_field(array(), 'city'), 'no field of that name');
 	pg_assert_true(strpos(submitted_form_import_test_source(), 'pg_submitted_form_import_field($matches, $field_name)') !== false, 'the screen picks the field through pg_submitted_form_import_field()');
 }
+
+function test_submitted_form_import_heading_with_spaces_names_its_field()
+{
+	$city = array('id' => '5', 'name' => 'city', 'type' => 'text box');
+	$other = array('id' => '6', 'name' => 'City', 'type' => 'text box');
+
+	pg_assert_same($city, pg_submitted_form_import_field(array($other, $city), ' city'), 'a space after the comma of "name, city"');
+	pg_assert_same($city, pg_submitted_form_import_field(array($other, $city), "city \t"), 'spaces after it');
+	pg_assert_true(strpos(submitted_form_import_test_source(), '$field_name = trim((string) $field_name);') !== false, 'the screen looks the field up by the trimmed heading');
+}

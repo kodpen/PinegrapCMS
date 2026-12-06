@@ -248,6 +248,10 @@ if (!$_POST) {
                 continue;
             }
 
+            // A space after the separator ("name, city") is no part of the
+            // field's name: the column was left out.
+            $field_name = trim((string) $field_name);
+
             // get field id from field name if a field exists
             $query =
                 "SELECT
