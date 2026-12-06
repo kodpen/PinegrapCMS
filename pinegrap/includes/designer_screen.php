@@ -3789,6 +3789,16 @@ function pg_designer_screen_post($ctx)
     if ($converting && !$can_write_design) {
         $fail(array(lang('Only a designer can open a classic style in the Page Design Studio.')));
     }
+    // The conversion is the move's alone: the editor must have opened this
+    // style with ?classic=1 in this session. Any other open of a classic
+    // row (the designer home, the design chooser) goes to the dry run.
+    if ($converting) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/classic_style_door.php');
+        $convert_refusal = pg_classic_style_convert_refusal(true, pg_classic_style_opened($style_id));
+        if ($convert_refusal !== '') {
+            $fail(array($convert_refusal));
+        }
+    }
 
     $style_data = array(
         'style_id'                          => $style_id,
@@ -3857,13 +3867,13 @@ function pg_designer_screen_post($ctx)
         if ($sd_vars_saved !== true) $warnings[] = $sd_vars_saved;
         // An update never changes a design's framework; a converted style
         // is always 'legacy' (no framework files, the activated theme its
-        // classic head printed stays). The posted key is not read: a classic
-        // style opened from the designer home (no ?classic=1) posts its
-        // row's key, Bootstrap 5, which would drop the theme and load
-        // Bootstrap 5 over the pages still drawing the style's code.
+        // classic head printed stays). The posted key is not read: it could
+        // carry the row's key, Bootstrap 5, which would drop the theme and
+        // load Bootstrap 5 over the pages still drawing the style's code.
         if ($converting) {
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/classic_style_design.php');
             pg_classic_style_mark_design($style_id, 'legacy', $_SESSION['sessionusername']);
+            pg_classic_style_opened_clear($style_id);
         }
     }
 
