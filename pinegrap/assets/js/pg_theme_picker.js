@@ -20,6 +20,8 @@
  *   head           false leaves the head out (a host drawing its own)
  *   mode           'light' or 'dark', the cards' colours at the start
  *   templateLimit  how many of the template's pairs show (6 wide, 4 else)
+ *   cardsOnly      true draws the template's cards alone: no group line,
+ *                  no other ready themes, no fold (the installer's block)
  *   texts          the words, already translated by the host
  * It answers with events on host, and writes nothing of the host's:
  *   pg-theme-picker-pick  detail {look, palette, kind: 'theme'|'look'|'palette'}
@@ -451,10 +453,10 @@
             var limit = typeof o.templateLimit === 'number' ? o.templateLimit : (o.width === 'wide' ? 6 : 4);
             var mine = templatePairs(cat, o.templatePairs, limit);
             if (mine.length) {
-                h += '<div class="pgtp-group"><span class="bi bi-stars" aria-hidden="true"></span>' + esc(t.madeFor) + '</div>' +
+                h += (o.cardsOnly ? '' : '<div class="pgtp-group"><span class="bi bi-stars" aria-hidden="true"></span>' + esc(t.madeFor) + '</div>') +
                      group('pgtp-grid-tpl', t.madeFor, mine.map(function (pr) { return pairCard(pr, false); }).join(''));
             }
-            var others = otherPairs(cat, mine);
+            var others = o.cardsOnly ? [] : otherPairs(cat, mine);
             if (others.length) {
                 var shown = st.more ? others : others.slice(0, 6);
                 h += '<div class="pgtp-group">' + esc(t.otherReady) +
@@ -463,13 +465,13 @@
                      group('pgtp-grid-ready', t.otherReady, shown.map(function (pr) { return pairCard(pr, true); }).join(''));
             }
 
-            h += '<button type="button" class="pgtp-fold" aria-expanded="' + st.open + '" aria-controls="' + id + '-fold">' +
+            if (!o.cardsOnly) h += '<button type="button" class="pgtp-fold" aria-expanded="' + st.open + '" aria-controls="' + id + '-fold">' +
                      '<span class="bi bi-chevron-right pgtp-chev" aria-hidden="true"></span>' +
                      '<span class="pgtp-fold-text">' + esc(t.fold) + '</span>' +
                      '<span class="pgtp-quiet">' + esc(fill(t.foldCount, { looks: list(cat.looks).length, palettes: list(cat.palettes).length })) + '</span>' +
                  '</button>';
-            h += '<div class="pgtp-fold-body" id="' + id + '-fold"' + (st.open ? '' : ' hidden') + '>';
-            if (st.open) {
+            if (!o.cardsOnly) h += '<div class="pgtp-fold-body" id="' + id + '-fold"' + (st.open ? '' : ' hidden') + '>';
+            if (st.open && !o.cardsOnly) {
                 // Look
                 var looks = looksOf(cat, st.family, !!o.own);
                 var worn = findLook(cat, st.look);
@@ -495,7 +497,7 @@
                          pals.map(paletteCard).join('') + (o.own && !found ? newTile('palette') : '') + '</div>';
                 }
             }
-            h += '</div>';
+            if (!o.cardsOnly) h += '</div>';
             el.innerHTML = h;
             el.className = 'pgtp pgtp-w-' + o.width + (st.mode === 'dark' ? ' pgtp-cards-dark' : '');
             // One card of each radio group takes the Tab key: the worn one,

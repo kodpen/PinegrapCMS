@@ -213,3 +213,29 @@ function test_theme_picker_js_bundle_and_stylesheet()
 		pg_assert_contains('var(' . $name . ',', $src, $name . ' is read with a fallback');
 	}
 }
+
+// cardsOnly (the installer's block) draws the template's cards alone: no
+// group line, no other ready themes, no fold.
+function test_theme_picker_js_cards_only()
+{
+	$out = theme_picker_js_test_run(
+		"var fake = function () { return { innerHTML: '', className: '', addEventListener: function () {}, querySelectorAll: function () { return []; }, appendChild: function () {} }; };\n"
+		. "var doc = { createElement: fake };\n"
+		. "var host = fake(); host.ownerDocument = doc;\n"
+		. "var draw = function (only) { var p = window.PGThemePicker.mount(host, { catalog: C, templatePairs: R, look: 'elegant', palette: 'terracotta', width: 'column', head: false, templateLimit: 4, cardsOnly: only }); return p.element.innerHTML; };\n"
+		. "var whole = draw(false), only = draw(true);\n"
+		. "var count = function (h, s) { return h.split(s).length - 1; };\n"
+		. "return { wholeFold: count(whole, 'pgtp-fold'), wholeReady: count(whole, 'pgtp-grid-ready'), onlyCards: count(only, 'class=\"pgtp-card'), onlyGroup: count(only, 'pgtp-group'), onlyReady: count(only, 'pgtp-grid-ready'), onlyFold: count(only, 'pgtp-fold'), onlyOn: count(only, 'aria-checked=\"true\"') };"
+	);
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_true($out['wholeFold'] > 0 && $out['wholeReady'] === 1, 'without it the other ready themes and the fold are drawn');
+	pg_assert_same(4, $out['onlyCards'], 'four of the template\'s cards');
+	pg_assert_same(0, $out['onlyGroup'], 'no group line');
+	pg_assert_same(0, $out['onlyReady'], 'no other ready themes');
+	pg_assert_same(0, $out['onlyFold'], 'no fold');
+	pg_assert_same(1, $out['onlyOn'], 'the worn card is marked');
+}
