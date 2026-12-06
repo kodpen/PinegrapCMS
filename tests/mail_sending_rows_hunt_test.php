@@ -57,3 +57,23 @@ function test_mail_sending_rows_hunt_job_define_rewritten_from_any_form()
 		}
 	}
 }
+
+// Choosing an account in the ways sheet kept the service switched on even
+// when it could not send; its save then marked the service's missing key in
+// the hidden "A sending service" pane and refused the account. A service
+// that sends is kept for campaigns; one that cannot is switched off.
+function test_mail_sending_rows_hunt_account_way_drops_a_service_that_cannot_send()
+{
+	pg_assert_same('brevo', pg_mail_way_kept_service('brevo', 'brevo'), 'a service that sends is kept');
+	pg_assert_same('', pg_mail_way_kept_service('brevo', 'smtp'), 'an incomplete one is not');
+	pg_assert_same('', pg_mail_way_kept_service('', 'smtp'), 'none stays none');
+
+	$post = array('system_mail_way' => 'google', 'system_mail_connection' => '7', 'mail_transport' => 'brevo');
+	$way = pg_mail_way_post($post, pg_mail_way_kept_service('brevo', 'smtp'), array(7 => 'google'));
+
+	pg_assert_same(null, $way['mark'], 'the account is taken');
+	pg_assert_same('smtp', $way['post']['mail_transport'], 'the service that cannot send goes off, so its hidden key is not asked for');
+
+	$save = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/mail_sending.save.php');
+	pg_assert_true(strpos($save, 'pg_mail_way_kept_service(pg_mail_way_enabled_service(), pg_mail_transport())') !== false, 'the save passes the service that sends');
+}
