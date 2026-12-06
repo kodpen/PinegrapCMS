@@ -29,7 +29,7 @@ function test_workspace_assist_areas_registry()
 	$ready = array_keys(array_filter($rows, function ($row) {
 		return $row['ready'];
 	}));
-	pg_assert_same(array('page_info', 'page_text', 'records', 'translations', 'files', 'products', 'review_dates', 'workspace'), $ready, 'the areas ready now');
+	pg_assert_same(array('page_info', 'page_text', 'records', 'form_new', 'translations', 'files', 'products', 'review_dates', 'workspace'), $ready, 'the areas ready now');
 
 	$types = ws_change_types();
 

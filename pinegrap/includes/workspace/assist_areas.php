@@ -24,6 +24,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+// The form creating area's kind and tool.
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_form_new.php');
+
 // The translations area's kinds, tool and filter.
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_translation.php');
 
@@ -93,7 +96,7 @@ function ws_assist_area_rows()
         'page_text'    => $area(array('page_text' => array('update')), true, 'folder'),
         'page_new'     => $area(array(), false, 'folder'),
         'records'      => $area(array('form' => array('update')), true, 'forms'),
-        'form_new'     => $area(array(), false),
+        'form_new'     => $area(array('form_new' => array('create')), true),
         'translations' => $area(array('translation' => array('update'), 'record_translation' => array('update')), true, 'languages'),
         'comments'     => $area(array(), false),
         'redirects'    => $area(array(), false),

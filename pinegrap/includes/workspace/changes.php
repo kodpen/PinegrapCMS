@@ -640,6 +640,11 @@ function ws_change_types()
         unset($types['order']['fields']['notes']);
     }
 
+    // A new form, made as a draft page holding it (assist_form_new.php).
+    if (function_exists('ws_assist_fn_kinds')) {
+        $types += ws_assist_fn_kinds();
+    }
+
     return $types;
 }
 
@@ -944,6 +949,10 @@ function ws_change_value($field, $value)
             }
 
             return array_values($ids);
+
+        // A new form's fields (assist_form_new.php).
+        case 'form_fields':
+            return function_exists('ws_assist_fn_value') ? ws_assist_fn_value($field, $value) : null;
     }
 
     return null;
@@ -1707,6 +1716,10 @@ function ws_change_current_value($field, $row)
 
             return (strpos($raw, '0000-00-00') === 0) ? '' : $raw;
 
+        // A new form's fields, as read back from the form.
+        case 'form_fields':
+            return is_array($raw) ? $raw : array();
+
         default:
             return trim((string) $raw);
     }
@@ -1845,6 +1858,11 @@ function ws_change_record($type, $id)
     if ($type === 'file') {
         $text = (function_exists('ws_file_is_text') && ws_file_is_text($row['name'])) ? ws_file_text_read($row['id'], true) : null;
         $row['content'] = is_string($text) ? $text : '';
+    }
+
+    // A new form's page, with its form as made.
+    if (function_exists('ws_assist_fn_record_of')) {
+        $row = ws_assist_fn_record_of($type, $row);
     }
 
     return $row;
@@ -2153,6 +2171,13 @@ function ws_change_allowed($viewer, $type, $record_id = 0)
         return false;
     }
 
+    // A new form: a full designer's (assist_form_new.php).
+    $form = function_exists('ws_assist_fn_allowed') ? ws_assist_fn_allowed($viewer, $type, $record_id) : null;
+
+    if ($form !== null) {
+        return $form;
+    }
+
     return true;
 }
 
@@ -2458,6 +2483,10 @@ function ws_change_check($viewer, $type, $action, $record, $values)
             }
 
             return '';
+
+        // A new form: its fields, a free name, a design; taken back unsent.
+        case 'form_new':
+            return function_exists('ws_assist_fn_check') ? ws_assist_fn_check($action, $record, (array) $values) : '';
     }
 
     return '';
@@ -3186,6 +3215,10 @@ function ws_change_show($type, $name, $value, $limit = 300)
 
         case 'enum':
             return ws_change_enum_label($type, $value);
+
+        // A new form's fields: how many and their labels.
+        case 'form_fields':
+            return function_exists('ws_assist_fn_show') ? ws_assist_fn_show($value, $limit) : '';
     }
 
     // Descriptions may carry markup: the card shows the words.

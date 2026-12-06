@@ -111,6 +111,7 @@
     "E-mail summary": "E-posta özeti",
     "E-mail the page {var:1} to {var:2}": "{var:1} sayfasını {var:2} adresine e-postala",
     "E-mail the tasks of {var:1} ({var:2}) to {var:3}": "{var:1} kanalının görevlerini ({var:2}) {var:3} kişisine e-postayla gönder",
+    "E-mail to notify": "Bildirim gidecek e-posta",
     "E-mail to the customer": "Müşteriye e-posta",
     "E-mail to the supplier": "Tedarikçiye e-posta",
     "E-mail to {var:1} is allowed again.": "{var:1} adresine e-posta gönderimine yeniden izin verildi.",

@@ -568,4 +568,53 @@
       flex-wrap: wrap;
     }
   }
+
+  /* A new form's drawer (includes/workspace/assist_form_new.php): the
+     fields to make as a table, label, type and a mark when required; a
+     field's choices under its label. */
+  .ws-fn-fields {
+    padding: 16px;
+  }
+  .ws-fn-table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+  .ws-fn-table th {
+    padding: 0 0 8px;
+    border-bottom: 1px solid var(--pg-border-color);
+    color: var(--pg-fg-3);
+    font-size: var(--pg-text-meta);
+    font-weight: var(--pg-weight-strong);
+    text-align: left;
+  }
+  .ws-fn-table td {
+    padding: 10px 0;
+    border-bottom: 1px solid var(--pg-border-color);
+    overflow-wrap: anywhere;
+    vertical-align: middle;
+  }
+  .ws-fn-choices {
+    display: block;
+  }
+  .ws-fn-table tr:last-child td {
+    border-bottom: 0;
+  }
+  .ws-fn-table .ws-fn-type {
+    width: 9rem;
+    padding-inline: 12px;
+    text-align: center;
+  }
+  .ws-fn-table .ws-fn-required {
+    width: 6rem;
+    text-align: center;
+  }
+  @container ws-diff (max-width: 28rem) {
+    .ws-fn-table .ws-fn-type {
+      width: 6.5rem;
+      padding-inline: 8px;
+    }
+    .ws-fn-table .ws-fn-required {
+      width: 4.5rem;
+    }
+  }
 }
