@@ -4,7 +4,8 @@
  * The Page Design Studio's Console tab in the bottom panel: the tabs
  * "Styles", "Console" in the third part's head, the filter, Clear and the
  * rows of the canvas page's messages (_sdConsoleDraw() in
- * style_designer.src.js).
+ * style_designer.src.js); the count of errors on the shut strip and in the
+ * status bar, the Console in the docked Styles sheet.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -16,7 +17,7 @@
 @layer custom {
     /* The Console tab (_sdConsoleDraw()): open, it takes the Styles' place in
        the third part. With three parts the head shows the tabs "Styles",
-       "Console"; shut or docked it keeps its name and the Console is not shown. */
+       "Console"; shut it keeps its name; the docked Styles sheet has the tabs (below). */
     .sd-panel-bottom:not(.collapsed):not(.sd-docked) .sd-bp-quad-tr .sd-bp-quad-name { display: none; }
     .sd-panel-bottom:not(.collapsed):not(.sd-docked) .sd-bp-tabs { display: inline-flex; }
     .sd-panel-bottom:not(.sd-bp-n1):not(.sd-bp-n2) .sd-bp-tab[data-bp-tab="html"],
@@ -121,6 +122,43 @@
     }
     .sd-console-ask-btn:hover { background: #333944; }
     .sd-console-ask-btn:focus-visible { outline: 0; box-shadow: var(--sd-focus-ring); }
+    /* The count outside the tab. Shut, and on the docked strip under 992 px
+       of window, "Console" is the fourth word, its count in red beside it
+       (_sdConsoleCountsOut()); with the panel open it is not drawn. */
+    .sd-bp-shut-console { display: none; }
+    .sd-panel-bottom.collapsed:not(.sd-docked) .sd-bp-shut-console,
+    .sd-panel-bottom.sd-docked:not(.sd-dock-open) .sd-bp-shut-console {
+        display: inline-flex; align-items: center; gap: .3rem;
+        padding: 0 .4rem; font-size: 12px; color: var(--sd-label); cursor: pointer;
+    }
+    .sd-panel-bottom.collapsed:not(.sd-docked) .sd-bp-shut-console:hover,
+    .sd-panel-bottom.sd-docked:not(.sd-dock-open) .sd-bp-shut-console:hover { color: var(--sd-text); }
+    .sd-bp-shut-console::before { content: '\00b7'; margin-right: .1rem; color: var(--sd-text-muted); font-weight: 700; }
+    .sd-panel-bottom .sd-bp-shut-console .sd-bp-count {
+        padding: 0 4px; min-width: 14px;
+        border-radius: 7px; background: var(--sd-danger, #ff6b6b); color: #1a0606;
+        font-style: normal; font-size: 10px; font-weight: 750; line-height: 14px;
+        text-align: center;
+    }
+    .sd-panel-bottom .sd-bp-shut-console .sd-bp-count[hidden] { display: none; }
+    /* The docked form: the Styles sheet carries the tabs "Styles", "Console"
+       and shows the open tab's tools row, list and line. */
+    .sd-panel-bottom.sd-docked .sd-bp-quad-tr.sd-dock-open .sd-bp-quad-name { display: none; }
+    .sd-panel-bottom.sd-docked .sd-bp-quad-tr.sd-dock-open .sd-bp-tabs { display: inline-flex; }
+    .sd-panel-bottom.sd-docked[data-bp-tab="console"] .sd-bp-quad-tr.sd-dock-open #sd-styles-tools,
+    .sd-panel-bottom.sd-docked[data-bp-tab="console"] .sd-bp-quad-tr.sd-dock-open #sd-bp-styles { display: none; }
+    .sd-panel-bottom.sd-docked[data-bp-tab="console"] .sd-bp-quad-tr.sd-dock-open #sd-console-tools { display: flex; }
+    .sd-panel-bottom.sd-docked[data-bp-tab="console"] .sd-bp-quad-tr.sd-dock-open #sd-bp-console { display: block; }
+    .sd-panel-bottom.sd-docked[data-bp-tab="console"] .sd-bp-quad-tr.sd-dock-open #sd-console-line:not([hidden]),
+    .sd-panel-bottom.sd-docked[data-bp-tab="console"] .sd-bp-quad-tr.sd-dock-open #sd-console-ask:not([hidden]) { display: flex; }
+    /* "2 errors" in the status bar before Help, in red; none, nothing. */
+    .sd-status-btn.sd-status-console { color: var(--sd-danger, #ff6b6b); }
+    .sd-status-btn.sd-status-console:hover { color: var(--sd-danger, #ff6b6b); background: rgba(255, 107, 107, .1); }
+    .sd-status-btn.sd-status-console[hidden] { display: none; }
+    /* On a phone it is its icon like Help, the words in its tip. */
+    @media (max-width: 575.98px) {
+        #sd-status-console .sd-status-txt { display: none; }
+    }
     .sd-console-reload {
         justify-content: center; padding: 2px .6rem;
         background: #15171b; color: var(--sd-text-muted);

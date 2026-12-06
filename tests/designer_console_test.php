@@ -8,7 +8,7 @@
  * count and the 500 rows' cut, the counts after "Page loaded again", the
  * filter, an inline script's name, the hook caught in a stand-in window,
  * and the line: who has it, its history, a value's row and the variables
- * it keeps. The functions are cut out of the source and run under Node; on a
+ * it keeps; the count of errors outside the tab. The functions are cut out of the source and run under Node; on a
  * machine without Node those cases are skipped.
  *
  * @author      Erdal Güral (Kodpen)
@@ -46,7 +46,8 @@ function designer_console_test_run($code)
 		'_sdConsoleArgText', '_sdConsoleStackFrame', '_sdConsolePlace', '_sdConsoleAdd',
 		'_sdConsoleCounts', '_sdConsoleShown', '_sdConsoleSourceName', '_sdConsoleHook',
 		'_sdConsoleLineAllowed', '_sdConsoleHistoryPush', '_sdConsoleHistoryWalk',
-		'_sdConsoleValueText', '_sdConsoleTopDecl',
+		'_sdConsoleValueText', '_sdConsoleTopDecl', '_sdConsoleCountText',
+		'_sdConsoleErrorsText',
 	);
 
 	foreach ($names as $name) {
@@ -490,4 +491,33 @@ JS
 	}
 
 	pg_assert_same(array(array('later'), 1), $answer);
+}
+
+// The count of errors on the shut strip and the status bar's words: errors
+// only, never warnings; nothing for none.
+function test_designer_console_count_outside()
+{
+	$answer = designer_console_test_run(<<<'JS'
+function _sdT(s, v) { return s.replace('{var:1}', v); }
+out = [
+	_sdConsoleErrorsText({ all: 0, error: 0, warn: 0 }),
+	_sdConsoleErrorsText({ all: 3, error: 0, warn: 3 }),
+	_sdConsoleErrorsText({ all: 1, error: 1, warn: 0 }),
+	_sdConsoleErrorsText({ all: 9, error: 2, warn: 7 }),
+	_sdConsoleErrorsText({ all: 140, error: 140, warn: 0 }),
+	_sdConsoleErrorsText(null),
+	_sdConsoleCountText(0),
+	_sdConsoleCountText(1),
+	_sdConsoleCountText(99),
+	_sdConsoleCountText(100),
+	_sdConsoleCountText(-2)
+];
+JS
+	);
+
+	if ($answer === null) {
+		return;
+	}
+
+	pg_assert_same(array('', '', '1 error', '2 errors', '140 errors', '', '', '1', '99', '99+', ''), $answer);
 }

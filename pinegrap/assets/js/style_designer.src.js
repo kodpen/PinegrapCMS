@@ -31149,6 +31149,12 @@ const StyleDesigner = (function () {
                                 '<em class="sd-bp-count" id="sd-console-count" hidden></em>' +
                             '</button>' +
                         '</div>' +
+                        // Shut (and on the docked strip) the Console is the
+                        // fourth word, with the count of errors in red; a
+                        // press on it opens the panel on the Console tab.
+                        '<span class="sd-bp-shut-console" data-bp-open="console">' + esc(_sdT('Console')) +
+                            '<em class="sd-bp-count" id="sd-bp-shut-count" hidden></em>' +
+                        '</span>' +
                         '<span class="sd-bp-quad-spacer"></span>' +
                         // The one way to shut the panel, at its right end;
                         // the shut strip shows it in the same place.
@@ -31244,8 +31250,10 @@ const StyleDesigner = (function () {
         p.addEventListener('click', function (e) {
             if (!p.classList.contains('collapsed') || p.classList.contains('sd-docked')) return;
             if (e.target.closest && e.target.closest('#sd-bp-vresize, #sd-bp-collapse')) return;
+            if (e.target.closest && e.target.closest('[data-bp-open="console"]')) _sdBpTabWrite('console');
             _toggleBpCollapse();
         });
+        _sdBpExpand = function () { if (p.classList.contains('collapsed')) _toggleBpCollapse(); };
 
         // ── Vertical resize (snap-to-collapse) ──
         var _BP_SNAP_THRESHOLD = 60;
@@ -31377,7 +31385,7 @@ const StyleDesigner = (function () {
             var t = e.target.closest ? e.target.closest('.sd-bp-tab') : null;
             if (!t) return;
             e.stopPropagation();
-            try { localStorage.setItem(_SD_BP_TAB_KEY, t.getAttribute('data-bp-tab')); } catch (err) {}
+            _sdBpTabWrite(t.getAttribute('data-bp-tab'));
             _sdBpLayout();
             _sdPanelsFlush();
         });
@@ -31407,6 +31415,30 @@ const StyleDesigner = (function () {
     // The open tab of the third part, kept per browser ('html', 'attrs',
     // 'styles'); selecting an element never changes it.
     var _SD_BP_TAB_KEY = 'pinegrap_designer_bp_tab';
+
+    // Opens the shut panel (set by initBottomPanel()).
+    var _sdBpExpand = null;
+
+    function _sdBpTabWrite(tab) {
+        try { localStorage.setItem(_SD_BP_TAB_KEY, tab); } catch (e) {}
+    }
+
+    // Opens the panel on the Console tab: the shut strip's "Console" and
+    // the status bar's count. Docked (under 992 px of window) the Console is
+    // a tab of the Styles sheet, which opens.
+    function _sdBpOpenConsole() {
+        var p = document.getElementById('sd-bottom-panel');
+        if (!p) return;
+        _sdBpTabWrite('console');
+        if (p.classList.contains('sd-docked')) {
+            var q = document.getElementById('sd-bp-quad-tr');
+            if (q && !q.classList.contains('sd-dock-open')) _sdBpSheet(q);
+        } else if (p.classList.contains('collapsed') && _sdBpExpand) {
+            _sdBpExpand();
+        }
+        _sdBpLayout();
+        _sdPanelsFlush();
+    }
 
     // The width the panel's form follows: 0 while it is shut or docked,
     // which keeps the three parts (the strips name all three).
@@ -31748,12 +31780,7 @@ const StyleDesigner = (function () {
     function _sdConsoleDraw() {
         _sdConsoleLineSync();
         var c = _sdConsoleCounts(_sdConsoleRows);
-        var badge = document.getElementById('sd-console-count');
-        if (badge) {
-            badge.textContent = c.error > 99 ? '99+' : String(c.error);
-            badge.hidden = !c.error;
-            badge.title = _sdT('{var:1} errors', c.error);
-        }
+        _sdConsoleCountsOut(c);
         var filter = document.getElementById('sd-console-filter');
         if (filter) {
             filter.querySelectorAll('[data-console-filter]').forEach(function (b) {
@@ -31766,6 +31793,42 @@ const StyleDesigner = (function () {
             });
         }
         _sdConsoleDrawList();
+    }
+
+    // The number of errors a red count shows: '' for none, "99+" past 99.
+    function _sdConsoleCountText(n) {
+        n = Math.max(0, parseInt(n, 10) || 0);
+        return !n ? '' : n > 99 ? '99+' : String(n);
+    }
+
+    // The status bar's words for the counts `c` (_sdConsoleCounts()):
+    // errors only, never warnings; '' while there is none.
+    function _sdConsoleErrorsText(c) {
+        var n = Math.max(0, parseInt(c && c.error, 10) || 0);
+        if (!n) return '';
+        return n === 1 ? _sdT('1 error') : _sdT('{var:1} errors', n);
+    }
+
+    // The count of errors outside the list: on the tab, on the shut strip
+    // beside "Console" and in the status bar before Help.
+    function _sdConsoleCountsOut(c) {
+        var num = _sdConsoleCountText(c.error);
+        var words = _sdConsoleErrorsText(c);
+        ['sd-console-count', 'sd-bp-shut-count'].forEach(function (id) {
+            var el = document.getElementById(id);
+            if (!el) return;
+            el.textContent = num;
+            el.hidden = !num;
+            el.title = words;
+        });
+        var st = document.getElementById('sd-status-console');
+        if (st) {
+            st.hidden = !words;
+            var txt = st.querySelector('.sd-status-txt');
+            if (txt) txt.textContent = words;
+            st.title = words;
+            st.setAttribute('aria-label', words);
+        }
     }
 
     // The list, drawn only while it can be seen (_sdPanelDefer()).
@@ -65183,6 +65246,11 @@ const StyleDesigner = (function () {
             actions.id = 'sd-status-actions';
             actions.className = 'sd-status-actions';
             actions.innerHTML =
+                // The canvas page's errors, shown only while there are some
+                // (_sdConsoleCountsOut()); a press opens the Console.
+                '<button type="button" class="sd-status-btn sd-status-console" id="sd-status-console" hidden>' +
+                    '<span class="bi bi-x-circle" aria-hidden="true"></span><span class="sd-status-txt"></span>' +
+                '</button>' +
                 '<button type="button" class="sd-status-btn" id="sd-status-shortcuts" title="' + esc(_sdT('Help (?)')) + '" aria-haspopup="dialog">' +
                     '<span class="bi bi-question-circle" aria-hidden="true"></span><span class="sd-status-txt">' + esc(_sdT('Help')) + '</span>' +
                 '</button>' +
@@ -65190,6 +65258,8 @@ const StyleDesigner = (function () {
                     '<span class="bi bi-check-circle" id="sd-status-validate-icon" aria-hidden="true"></span><span class="sd-status-txt" id="sd-status-validate-count">' + esc(_sdT('Validate')) + '</span>' +
                 '</button>';
             bar.appendChild(actions);
+            document.getElementById('sd-status-console').addEventListener('click', _sdBpOpenConsole);
+            _sdConsoleCountsOut(_sdConsoleCounts(_sdConsoleRows));
             // Wire shortcuts button to modal opener
             document.getElementById('sd-status-shortcuts').addEventListener('click', function() {
                 openShortcutsModal('how');
@@ -67581,6 +67651,7 @@ const StyleDesigner = (function () {
                 var hdr = e.target.closest('.sd-bp-quad-hdr');
                 if (!hdr) return;
                 if (e.target.closest('button, input, select, textarea, a')) return;
+                if (e.target.closest('[data-bp-open="console"]')) { _sdBpOpenConsole(); return; }
                 var quad = hdr.parentElement;
                 _sdBpSheet(quad.classList.contains('sd-dock-open') ? null : quad);
             });
