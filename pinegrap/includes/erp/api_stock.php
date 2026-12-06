@@ -752,7 +752,9 @@ function erp_api_stock_minimums_save($params)
     // stock without a word; the caller is told instead.
     $products = array();
 
-    foreach ((array) db_items("SELECT id, name, short_description, inventory FROM products WHERE id IN (" . implode(',', array_keys($values)) . ")") as $row) {
+    // A product in the catalogue's Recycle Bin is answered as a missing one,
+    // as the Minimum stock screen's quick edit does.
+    foreach ((array) db_items("SELECT id, name, short_description, inventory FROM products WHERE id IN (" . implode(',', array_keys($values)) . ")" . pg_catalog_bin_live_sql('products')) as $row) {
         $products[(int) $row['id']] = $row;
     }
 
@@ -788,7 +790,7 @@ function erp_api_stock_minimums_save($params)
             p.inventory_quantity, p.enabled, COALESCE(m.min_quantity, 0) AS min_quantity
         FROM products p
         LEFT JOIN erp_stock_minimums m ON m.product_id = p.id
-        WHERE p.id IN (" . implode(',', array_keys($values)) . ")
+        WHERE p.id IN (" . implode(',', array_keys($values)) . ")" . pg_catalog_bin_live_sql('p') . "
         ORDER BY p.id ASC") as $row) {
         $levels[] = erp_api_stock_level_present($row);
     }

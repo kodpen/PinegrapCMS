@@ -1636,9 +1636,9 @@ function erp_api_routes()
             'handler' => 'erp_api_stock_levels',
             'returns' => array('list' => 'ErpStockLevel'),
             'summary' => 'Stock levels against their minimum',
-            'description' => 'The products that track stock, with the count the store sells from and the minimum set for each in the ERP. low is true when a minimum is set and the count is at or below it. A product without a minimum has minimum 0 and is never low. Cursor paged by product id.',
+            'description' => 'The products that track stock, outside the catalogue\'s Recycle Bin, with the count the store sells from and the minimum set for each in the ERP. low is true when the product is on sale, a minimum is set and the count is at or below it, as on the panel\'s minimum stock screen. A product off sale is listed with enabled false and is never low. A product without a minimum has minimum 0 and is never low. Cursor paged by product id.',
             'params' => array_merge(array(
-                array('name' => 'low', 'in' => 'query', 'type' => 'bool', 'description' => 'Only products at or below their minimum.'),
+                array('name' => 'low', 'in' => 'query', 'type' => 'bool', 'description' => 'Only products on sale at or below their minimum.'),
                 array('name' => 'search', 'in' => 'query', 'type' => 'string', 'max_length' => 190, 'description' => 'Matches the product code or its name.'),
             ), $paging),
         ),
