@@ -4,8 +4,8 @@
  *
  * The repository part of a channel's Activity tab (channel_activity.php):
  * today's pull requests opened, merged and closed, checks green and red,
- * and the newest lines, counted from the lines the GitHub application wrote
- * into the channel since local midnight. Only that application's messages
+ * and the newest lines of every linked repository, counted from the lines
+ * the GitHub application wrote into the channel since local midnight. Only that application's messages
  * count, by its id, so a typed look-alike counts nothing; GitHub itself is
  * not asked. The lines are read back by pg_github_line_read()
  * (includes/fn/github_links.php).
@@ -28,20 +28,81 @@ define('WS_CHANNEL_ACTIVITY_REPO_LINES', 5);
 define('WS_CHANNEL_ACTIVITY_REPO_SCAN', 5000);
 
 /**
- * The repository's numbers of today in a channel, for a reader who may see
- * its link (ws_channel_activity_link_name()); null when there is none.
+ * Every repository linked to a channel, owner/name in the order linked,
+ * when the reader may see the links: in a private channel only its
+ * members do (ws_channel_activity_link_name()). Empty for none.
+ *
+ * @param array $viewer
+ * @param array $channel
+ * @return string[]
+ */
+function ws_channel_activity_link_names($viewer, $channel)
+{
+    if (ws_channel_activity_link_name($viewer, $channel) === '') {
+        return array();
+    }
+
+    $rows = db_items("SELECT repository FROM ws_channel_links
+        WHERE channel_id = '" . (int) $channel['id'] . "' AND provider = 'github'
+        ORDER BY id");
+
+    return array_values(array_filter(array_map(function ($row) {
+        return (string) ($row['repository'] ?? '');
+    }, is_array($rows) ? $rows : array()), 'strlen'));
+}
+
+/**
+ * The repository block from the linked repositories and today's lines.
+ * With one link the block names it and a line without its own address
+ * links to that repository's pull request. With more, a written line does
+ * not say which repository it came from, so the block names every linked
+ * repository, says the counts cover all of them (combined) and links no
+ * such line to a pull request. Pure.
+ *
+ * @param string[] $repositories owner/name, in the order linked
+ * @param array[]  $rows         id, body, created_at; newest first
+ * @param int      $shown        the newest lines kept
+ * @return array|null name, url, combined, repositories (name, url),
+ *                    pull_requests, checks, lines (pg_github_day_counts())
+ */
+function ws_channel_activity_repo_block($repositories, $rows, $shown)
+{
+    $repositories = array_values(array_unique(array_map('strval', (array) $repositories)));
+
+    if (!$repositories) {
+        return null;
+    }
+
+    $combined = count($repositories) > 1;
+    $listed = array();
+
+    foreach ($repositories as $name) {
+        $listed[] = array('name' => $name, 'url' => 'https://github.com/' . $name);
+    }
+
+    return array(
+        'name'         => implode(', ', $repositories),
+        'url'          => $combined ? '' : $listed[0]['url'],
+        'combined'     => $combined,
+        'repositories' => $listed,
+    ) + pg_github_day_counts((array) $rows, $combined ? '' : $repositories[0], $shown);
+}
+
+/**
+ * The repositories' numbers of today in a channel, for a reader who may
+ * see its links (ws_channel_activity_link_names()); null when there is
+ * none.
  *
  * @param array $viewer
  * @param array $channel
  * @param int   $now
- * @return array|null name, url, pull_requests (opened, merged, closed),
- *                    checks (green, red), lines (pg_github_day_counts())
+ * @return array|null ws_channel_activity_repo_block()
  */
 function ws_channel_activity_repo($viewer, $channel, $now)
 {
-    $repository = ws_channel_activity_link_name($viewer, $channel);
+    $repositories = ws_channel_activity_link_names($viewer, $channel);
 
-    if ($repository === '') {
+    if (!$repositories) {
         return null;
     }
 
@@ -61,8 +122,5 @@ function ws_channel_activity_repo($viewer, $channel, $now)
             ORDER BY id DESC");
     }
 
-    return array(
-        'name' => $repository,
-        'url'  => 'https://github.com/' . $repository,
-    ) + pg_github_day_counts(is_array($rows) ? $rows : array(), $repository, WS_CHANNEL_ACTIVITY_REPO_LINES);
+    return ws_channel_activity_repo_block($repositories, is_array($rows) ? $rows : array(), WS_CHANNEL_ACTIVITY_REPO_LINES);
 }

@@ -23,6 +23,7 @@ description: The Activity tab of Channel info (#10751, #10813, #10810, #10803, #
 ## How are the repository numbers counted?
 - Architect (2026-11-20): from the `[pr]` and `[ci]` lines the GitHub application wrote into the channel since local midnight, by its application id (`github_channel_app`): no call to GitHub, no store; a typed look-alike counts nothing (`ws_channel_activity_repo()`, `pg_github_line_read()`, `pg_github_day_counts()`). The channel's newest 5,000 messages are looked through.
 - A private channel's link and numbers only for its members.
+- With more than one repository link: `channel-activity-repositories.md` (#13820).
 
 ## When does the screen read it?
 - `assets/js/workspace_channel_activity.js` (bundled in `workspace.min.js`), mounted from `drawInfo()`: while the panel is open in a channel with a registry agent, on either tab (for the agents block); else when Activity opens. Again on the channel's sync when a message, a vote or an answer changed (at most once in 15 seconds) and every 60 seconds.

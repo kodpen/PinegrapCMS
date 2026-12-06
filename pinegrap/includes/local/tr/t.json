@@ -6287,6 +6287,7 @@
     "The number the table shows in its # column: it stays with the row and is never given to another row, whatever is deleted. A value may give it.": "Tablonun # sütununda gösterdiği numara: satırla birlikte kalır, ne silinirse silinsin başka bir satıra verilmez. Bir değer de verebilir.",
     "The number typed here": "Buraya yazılan numara",
     "The number without its sign.": "Sayının işaretsiz hâli.",
+    "The numbers and lines cover all {var:1} linked repositories.": "Sayılar ve satırlar bağlı {var:1} deponun tümünü kapsar.",
     "The numbers now served and their desks, for a TV in the waiting room. Numbers only, never a name.": "Şu an hizmet verilen numaralar ve masaları, bekleme salonundaki bir TV için. Yalnızca numaralar, asla bir ad değil.",
     "The numbers on the map match the signs at each habitat.": "Haritadaki numaralar her yaşam alanındaki tabelalarla aynıdır.",
     "The numbers on the photo match the list.": "Fotoğraftaki numaralar listedekilerle eşleşir.",

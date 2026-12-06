@@ -332,12 +332,41 @@ function test_github_day_counts()
 	pg_assert_same(array(), $empty['lines'], 'no lines');
 }
 
+function test_channel_activity_repo_block_with_one_or_more_links()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/channel_activity_repo.php');
+	$rows = array(
+		array('id' => 2, 'created_at' => 120, 'body' => '[ready] #3 fix 1234567 Fix it'),
+		array('id' => 1, 'created_at' => 100, 'body' => '[pr] opened #3 fix 1234567 https://github.com/o/b/pull/3 Fix it'),
+	);
+
+	$one = ws_channel_activity_repo_block(array('o/a'), $rows, 5);
+
+	pg_assert_same('o/a', $one['name'], 'one link: its name');
+	pg_assert_same('https://github.com/o/a', $one['url'], 'one link: its page');
+	pg_assert_same(false, $one['combined'], 'one link: not combined');
+	pg_assert_same(array(array('name' => 'o/a', 'url' => 'https://github.com/o/a')), $one['repositories'], 'one link listed');
+	pg_assert_same('https://github.com/o/a/pull/3', $one['lines'][0]['url'], 'one link: a label line links to its pull request');
+
+	$two = ws_channel_activity_repo_block(array('o/a', 'o/b'), $rows, 5);
+
+	pg_assert_same(true, $two['combined'], 'two links: the counts cover both');
+	pg_assert_same(array('o/a', 'o/b'), array_map(function ($repo) { return $repo['name']; }, $two['repositories']), 'every linked repository is named');
+	pg_assert_same('o/a, o/b', $two['name'], 'the name lists them all');
+	pg_assert_same('', $two['url'], 'no one page for two repositories');
+	pg_assert_same('', $two['lines'][0]['url'], 'two links: a label line links to no pull request');
+	pg_assert_same('https://github.com/o/b/pull/3', $two['lines'][1]['url'], 'a line with its own address keeps it');
+	pg_assert_same(1, $two['pull_requests']['opened'], 'counted');
+
+	pg_assert_same(null, ws_channel_activity_repo_block(array(), $rows, 5), 'no link, no block');
+}
+
 function test_channel_activity_repo_counts_only_the_application_lines_of_today()
 {
 	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/channel_activity_repo.php');
 	$source = pg_test_function_source('ws_channel_activity_repo');
 
-	pg_assert_true(strpos($source, 'ws_channel_activity_link_name($viewer, $channel)') !== false, 'only a link the reader may see');
+	pg_assert_true(strpos($source, 'ws_channel_activity_link_names($viewer, $channel)') !== false, 'only links the reader may see');
 	pg_assert_true(strpos($source, "pg_connect_service_get('github_channel_app')") !== false, 'the application is read');
 	pg_assert_true(strpos($source, "sender_kind = 'app' AND sender_id = '\" . \$app_id . \"'") !== false, 'by the application\'s id');
 	pg_assert_true(strpos($source, "strtotime('today'") !== false, 'since local midnight');
