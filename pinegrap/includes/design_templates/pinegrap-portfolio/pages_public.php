@@ -40,23 +40,22 @@ $service_card = function ($key, $lg = '4', $points = true) use ($el, $heading, $
     ), '6', $lg);
 };
 
-// The designer's figures in a row.
-$figure_row = function () use ($el, $para, $row, $col, $figures) {
+// The designer's figures (the general Stats: Counter block): each number
+// counts up once it is seen; the markup holds the real figure.
+$figure_row = function () use ($el, $para, $heading, $row, $col, $fx, $count, $figures) {
     $cols = array();
-    foreach ($figures as $f) {
+    foreach (array_values($figures) as $n => $f) {
         $cols[] = $col(array(
-            $el('div', 'text-center', $f['label'], array(
-                $para($f['value'], 'pdp-display display-6 fw-bold text-primary mb-1'),
-                $para($f['label'], 'small text-body-secondary mb-0'),
-            )),
+            $fx($heading('div', $f['value'], 'pdp-display display-4 fw-bold text-primary mb-2'), $count),
+            $para($f['label'], 'text-body-secondary fw-medium mb-0'),
         ), '3', '', '', '6');
     }
-    return $el('div', '', lang('Figures'), array($row($cols, '4')));
+    return $row($cols, '4', '', 'text-center');
 };
 
 // The way of working as numbered cards: the icon, the week, the step and
 // what happens in it.
-$process_cards = function () use ($el, $heading, $para, $span, $icon_tile, $row, $col, $process) {
+$process_cards = function () use ($el, $heading, $para, $span, $icon_tile, $row, $col, $rise, $process) {
     $cols = array();
     foreach (array_values($process) as $n => $p) {
         $cols[] = $col(array(
@@ -71,25 +70,26 @@ $process_cards = function () use ($el, $heading, $para, $span, $icon_tile, $row,
             )),
         ), '6', '3');
     }
-    return $row($cols, '4');
+    return $rise($row($cols, '4'));
 };
 
-// The packages side by side.
-$package_row = function () use ($row, $package_card, $packages) {
+// The packages side by side (the general Pricing: Tiers block), rising one
+// after another.
+$package_row = function () use ($row, $rise, $package_card, $packages) {
     $cards = array();
     foreach (array_keys($packages) as $key) $cards[] = $package_card($key);
-    return $row($cards, '4', '', 'align-items-stretch');
+    return $rise($row($cards, '4', '', 'align-items-stretch'));
 };
 
 // What clients say: the sample quotes, then the designer's own Google
 // reviews, which show once Google Reviews is set up under Site Settings.
-$quotes_section = function ($class) use ($el, $container, $row, $section_header, $testimonial_card, $testimonials, $widget) {
+$quotes_section = function ($class) use ($el, $container, $row, $fx, $rise, $fade_in, $section_header, $testimonial_card, $testimonials, $widget) {
     $cards = array();
     foreach (array_keys($testimonials) as $n) $cards[] = $testimonial_card($n);
     return $el('section', $class, lang('Client Quotes'), array(
         $container(array(
-            $section_header(lang('Kind words'), lang('What clients say')),
-            $row($cards, '4'),
+            $fx($section_header(lang('Kind words'), lang('What clients say')), $fade_in),
+            $rise($row($cards, '4')),
             $widget('google_reviews'),
         )),
     ));
@@ -100,6 +100,122 @@ $badges = function ($items, $name, $class) use ($el, $span) {
     $children = array();
     foreach ($items as $text) $children[] = $span($text, 'badge rounded-pill fw-normal fs-6 px-3 py-2 ' . $class, lang('Badge'));
     return $el('div', 'd-flex flex-wrap gap-2', $name, $children);
+};
+
+// ── The Portfolio blocks ────────────────────────────────────────────────
+// The palette's Portfolio family (assets/js/style_designer_blocks_portfolio.js)
+// drawn with its own structure and classes, filled with the designer's
+// data; the block rules ship in the template's User Styles
+// (pg_design_template_user_styles() in pinegrap-portfolio.php). Each
+// section carries the block's label, so the operator finds it as the
+// palette names it.
+
+// Portfolio: Studio Hero — the home's way in. The words rise on load;
+// beside them the latest site in a browser window, the same site on a
+// phone over its corner, and the card saying when the next project can
+// start, each coming in after the one before. The card stands on the
+// page's own body colours, so it follows the palette and dark mode.
+$studio_hero = function () use ($el, $heading, $para, $link, $span, $image, $icon, $container, $row, $col, $fx, $browser, $photo, $designer, $categories) {
+    $made = array();
+    foreach (array('website' => lang('Company sites'), 'shop' => lang('Online shops'), 'brand' => lang('Brand identities')) as $key => $text) {
+        $made[] = $el('li', 'd-flex align-items-center gap-2', lang('List Item'), array(
+            $icon($categories[$key]['icon'], 'text-primary'),
+            $span($text, '', lang('Text')),
+        ));
+    }
+    $words = $fx($el('div', '', lang('Body'), array(
+        $para($designer['role'], 'pdp-eyebrow small text-uppercase fw-semibold text-primary mb-2'),
+        $heading('h1', lang('Websites that look as good as your work'), 'pdp-display display-3 fw-bold mb-4'),
+        $para($designer['bio'], 'lead text-body-secondary mb-4'),
+        $el('div', 'd-flex flex-wrap gap-2 mb-4', lang('Buttons'), array(
+            $link(lang('See my work'), '{{page:work}}', 'btn btn-primary btn-lg rounded-pill px-4'),
+            $link(lang('Start a Project'), '{{page:brief}}', 'btn btn-outline-secondary btn-lg rounded-pill px-4'),
+        )),
+        $el('ul', 'list-unstyled d-flex flex-wrap column-gap-4 row-gap-2 small mb-0', lang('What I Make'), $made),
+    )), array('effect' => 'slide-up', 'trigger' => 'load', 'duration' => 800));
+
+    $slot = $fx($el('div', 'pg-portfolio-slot p-3 bg-body text-body border shadow', lang('Next Opening'), array(
+        $el('div', 'd-flex align-items-center gap-2 mb-1', lang('Title'), array(
+            $icon('bi-calendar-check', 'text-primary'),
+            $heading('h2', lang('Next opening'), 'h6 fw-bold mb-0'),
+        )),
+        $para(lang('A new project can start in three weeks.'), 'small mb-1'),
+        $para($designer['available'], 'small text-body-secondary mb-0'),
+    )), array('effect' => 'fade', 'trigger' => 'load', 'duration' => 600, 'delay' => 600));
+
+    return $el('section', 'pdp-hero py-5 overflow-hidden', lang('Portfolio Hero'), array(
+        $container(array(
+            $row(array(
+                $col(array($words), '', '6', '', '12', ''),
+                $col(array(
+                    $el('div', 'pg-portfolio-stage ms-lg-4', lang('Picture Stack'), array(
+                        $fx($browser($photo('harbour', 1280, 720), 'harbour-roasters.com', lang('The home page of a coffee roaster\'s online shop in a browser window')),
+                            array('effect' => 'fade', 'trigger' => 'load', 'duration' => 700, 'delay' => 200)),
+                        $fx($el('div', 'pg-portfolio-phone ratio', lang('Phone'), array(
+                            $image($photo('harbour-phone', 360, 640), lang('The same website on a phone'), 'object-fit-cover', array('width' => '360', 'height' => '640')),
+                        )), array('effect' => 'slide-up', 'trigger' => 'load', 'duration' => 700, 'delay' => 400)),
+                        $slot,
+                    )),
+                ), '', '6'),
+            ), '4', '', 'g-lg-5 align-items-center'),
+        ), 'py-lg-4'),
+    ));
+};
+
+// Portfolio: Case Study — one sample project told in three numbered parts
+// (the list numbers them), the figures it moved and what was delivered,
+// beside the site in a browser window. The header fades in, the browser
+// and the story rise as the page scrolls.
+$case_study = function ($key) use ($el, $heading, $para, $link, $span, $container, $row, $col, $fx, $rise, $fade_in, $browser, $photo, $projects, $categories, $query) {
+    $p = $projects[$key];
+    $phase = function ($name, $text) use ($el, $heading, $para) {
+        return $el('li', '', $name, array(
+            $heading('h3', $name, 'h6 fw-bold mb-1'),
+            $para($text, 'small text-body-secondary mb-0'),
+        ));
+    };
+    $result = function ($value, $name) use ($el) {
+        return $el('div', '', $name, array(
+            $el('dt', '', lang('Term'), array(), array('text' => $name)),
+            $el('dd', '', lang('Value'), array(), array('text' => $value)),
+        ));
+    };
+    $delivered = array();
+    foreach (array(lang('Web design'), lang('Website build'), lang('Online shops'), lang('Photography direction')) as $text) {
+        $delivered[] = $span($text, 'badge bg-body text-body border fw-normal', lang('Badge'));
+    }
+    return $el('section', 'py-5 bg-body-tertiary', lang('Portfolio (Case Study)'), array(
+        $container(array(
+            $fx($el('div', 'col-lg-8 mb-5', lang('Section Header'), array(
+                $para(lang('Case study') . ' · ' . $p['client'], 'small text-uppercase fw-semibold text-body-secondary mb-2'),
+                $heading('h2', $p['title'], 'pdp-display h2 fw-bold mb-2'),
+                $para($p['summary'], 'lead text-body-secondary mb-0'),
+            )), $fade_in),
+            $row(array(
+                $col(array(
+                    $fx($browser($photo($key, 1280, 720), 'harbour-roasters.com/shop', $p['title']),
+                        array('effect' => 'slide-up', 'trigger' => 'view', 'duration' => 800)),
+                    $el('div', 'd-flex flex-wrap gap-2 mt-3', lang('Deliverables'), $delivered),
+                ), '', '7'),
+                $col(array(
+                    $rise($el('ol', 'pg-portfolio-phases mb-4', lang('Story'), array(
+                        $phase(lang('Challenge'), $p['challenge']),
+                        $phase(lang('The approach'), $p['approach']),
+                        $phase(lang('Result'), $p['results']),
+                    ))),
+                    $el('dl', 'pg-portfolio-results mb-4', lang('Results'), array(
+                        $result('2×', lang('Online orders')),
+                        $result('50%', lang('Subscriptions')),
+                        $result(lang('0.9 s'), lang('Page load time')),
+                    )),
+                    $el('div', 'd-flex flex-wrap align-items-center gap-3', lang('Links'), array(
+                        $link(lang('Start a project like this'), '{{page:brief}}?' . $query(array('type' => $categories[$p['category']]['title'])), 'btn btn-primary rounded-pill px-4'),
+                        $link(lang('All Work'), '{{page:work}}', 'link-body-emphasis fw-semibold'),
+                    )),
+                ), '', '5'),
+            ), '4', '', 'g-lg-5 align-items-center'),
+        )),
+    ));
 };
 
 // ── Home ────────────────────────────────────────────────────────────────
@@ -117,67 +233,45 @@ $public_pages[] = array(
     'title'            => lang('Home Page'),
     'meta_description' => lang('An independent web designer: websites, online shops and brand identities for small companies, with case studies, packages and a way to start a project.'),
     'tree'             => $page(array(
-        // The way in: who the designer is, what they make and the two ways
-        // on, beside a picture of their work.
-        $el('section', 'pdp-hero position-relative py-5 overflow-hidden', lang('Hero'), array(
-            $container(array(
-                $row(array(
-                    $col(array(
-                        $el('p', 'd-inline-flex align-items-center gap-2 small fw-semibold rounded-pill bg-success-subtle text-success-emphasis px-3 py-1 mb-4', lang('Availability'), array(
-                            $icon('bi-circle-fill', 'small'),
-                            $span($designer['available'], '', lang('Text')),
-                        )),
-                        $heading('h1', lang('Websites that look as good as your work'), 'pdp-display display-3 fw-bold mb-3'),
-                        $para($designer['bio'], 'lead text-body-secondary mb-4'),
-                        $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
-                            $link(lang('See my work'), '{{page:work}}', 'btn btn-primary btn-lg rounded-pill px-4'),
-                            $link(lang('Start a Project'), '{{page:brief}}', 'btn btn-outline-secondary btn-lg rounded-pill px-4'),
-                        )),
-                    ), '', '6'),
-                    $col(array(
-                        $el('div', 'ratio ratio-4x3 rounded-4 overflow-hidden shadow', lang('Picture Frame'), array(
-                            $image($photo('hero', 1200, 900), lang('A website design shown on a laptop and a phone'), 'object-fit-cover'),
-                        )),
-                    ), '', '6'),
-                ), '4', '', 'g-lg-5 align-items-center'),
-            )),
-        )),
+        $studio_hero(),
 
         $el('section', 'py-4 border-top border-bottom', lang('Clients'), array(
             $container(array(
                 $para(lang('Trusted by small companies in nine countries'), 'small text-uppercase fw-semibold text-body-secondary text-center mb-3'),
-                $el('div', 'd-flex flex-wrap justify-content-center column-gap-5 row-gap-2', lang('Client Names'), $client_names),
+                $fx($el('div', 'd-flex flex-wrap justify-content-center column-gap-5 row-gap-2', lang('Client Names'), $client_names), $fade_in),
             )),
         )),
 
+        $case_study('harbour'),
+
         $el('section', 'py-5', lang('Selected Work'), array(
             $container(array(
-                $section_header(lang('Selected work'), lang('Recent case studies'), lang('All Work'), '{{page:work}}'),
+                $fx($section_header(lang('Selected work'), lang('Recent case studies'), lang('All Work'), '{{page:work}}'), $fade_in),
                 $widget('home_projects'),
             )),
         )),
 
         $el('section', 'py-5 bg-body-tertiary', lang('Services'), array(
             $container(array(
-                $section_header(lang('What I do'), lang('Design, build and look after'), lang('All services'), '{{page:services}}'),
-                $row($home_services, '4'),
+                $fx($section_header(lang('What I do'), lang('Design, build and look after'), lang('All services'), '{{page:services}}'), $fade_in),
+                $rise($row($home_services, '4')),
             )),
         )),
 
         $el('section', 'py-5', lang('How I Work'), array(
             $container(array(
-                $section_header(lang('How I Work'), lang('From the first call to the launch in six weeks'), lang('The whole process'), '{{page:process}}'),
+                $fx($section_header(lang('How I Work'), lang('From the first call to the launch in six weeks'), lang('The whole process'), '{{page:process}}'), $fade_in),
                 $process_cards(),
             )),
         )),
 
-        $el('section', 'py-4 border-top border-bottom', lang('Figures'), array(
+        $el('section', 'py-5 border-top border-bottom', lang('Stats (Counter)'), array(
             $container(array($figure_row())),
         )),
 
         $el('section', 'py-5', lang('Packages'), array(
             $container(array(
-                $section_header(lang('Packages'), lang('A fixed price before the work begins'), lang('Compare the packages'), '{{page:services}}#packages'),
+                $fx($section_header(lang('Packages'), lang('A fixed price before the work begins'), lang('Compare the packages'), '{{page:services}}#packages'), $fade_in),
                 $package_row(),
             )),
         )),
@@ -186,7 +280,7 @@ $public_pages[] = array(
 
         $el('section', 'py-5', lang('Journal'), array(
             $container(array(
-                $section_header(lang('Journal'), lang('Notes on design and the web'), lang('All articles'), '{{page:blog}}'),
+                $fx($section_header(lang('Journal'), lang('Notes on design and the web'), lang('All articles'), '{{page:blog}}'), $fade_in),
                 $widget('home_posts'),
             )),
         )),
@@ -209,11 +303,11 @@ $public_pages[] = array(
     'tree'             => $page(array(
         $page_header(lang('Services'), lang('Design, build and care for websites and shops, and the brand around them. Every project starts with a fixed price.')),
         $el('section', 'py-5', lang('Services'), array(
-            $container(array($row($service_cards, '4'))),
+            $container(array($rise($row($service_cards, '4')))),
         )),
         $el('section', 'py-5 bg-body-tertiary', lang('Packages'), array(
             $container(array(
-                $section_header(lang('Packages'), lang('Three ways to start')),
+                $fx($section_header(lang('Packages'), lang('Three ways to start')), $fade_in),
                 $package_row(),
                 $el('div', 'alert bg-body text-body border d-flex gap-2 mt-4 mb-0', lang('Note'), array(
                     $icon('bi-info-circle', 'mt-1'),
@@ -223,7 +317,7 @@ $public_pages[] = array(
         ), $searchable('packages', lang('package, price, cost, quote, budget'))),
         $el('section', 'py-5', lang('Good to Know'), array(
             $container(array(
-                $row(array(
+                $rise($row(array(
                     $col(array(
                         $para(lang('In every project'), 'pdp-eyebrow text-uppercase fw-semibold text-primary mb-1'),
                         $heading('h2', lang('What every package includes'), 'h3 fw-bold mb-3'),
@@ -245,7 +339,7 @@ $public_pages[] = array(
                             lang('The care plan is paid monthly and can be stopped at any time'),
                         )),
                     ), '', '6'),
-                ), '4', '', 'g-lg-5'),
+                ), '4', '', 'g-lg-5'), 200),
             )),
         ), $searchable('included', lang('included, payment, deposit, invoice, ownership'))),
         $shared('brief_band'),
@@ -267,7 +361,7 @@ $public_pages[] = array(
         ), $searchable('steps', lang('process, timeline, weeks, steps'))),
         $el('section', 'py-5 bg-body-tertiary', lang('Good to Know'), array(
             $container(array(
-                $row(array(
+                $rise($row(array(
                     $col(array(
                         $para(lang('Before we start'), 'pdp-eyebrow text-uppercase fw-semibold text-primary mb-1'),
                         $heading('h2', lang('What I need from you'), 'h3 fw-bold mb-3'),
@@ -288,14 +382,14 @@ $public_pages[] = array(
                             lang('A month of free changes, then a care plan if you want one'),
                         )),
                     ), '', '6'),
-                ), '4', '', 'g-lg-5'),
+                ), '4', '', 'g-lg-5'), 200),
             )),
         ), $searchable('needs', lang('content, logo, training, handover'))),
         $el('section', 'py-5', lang('Following a Brief'), array(
             $container(array(
                 $row(array(
                     $col(array(
-                        $icon_tile('bi-chat-square-text', 'mb-3'),
+                        $fx($icon_tile('bi-chat-square-text', 'mb-3'), array('effect' => 'scale', 'trigger' => 'view', 'duration' => 600)),
                         $heading('h2', lang('Follow your project from your account'), 'h3 fw-bold mb-3'),
                         $para(lang('The brief opens an account for you. Its page shows where the project stands, and we write to each other there: every message also comes by e-mail.'), 'text-body-secondary mb-4'),
                         $el('div', 'd-flex flex-wrap justify-content-center gap-2', lang('Buttons'), array(
@@ -335,9 +429,9 @@ $public_pages[] = array(
             $container(array(
                 $row(array(
                     $col(array(
-                        $el('div', 'ratio ratio-1x1 rounded-4 overflow-hidden bg-body-tertiary', lang('Picture Frame'), array(
+                        $fx($el('div', 'ratio ratio-1x1 rounded-4 overflow-hidden bg-body-tertiary', lang('Picture Frame'), array(
                             $image($portrait($designer['name'], 800), $designer['name'], 'object-fit-cover', array('_attrs' => array($attr('loading', 'lazy')))),
-                        )),
+                        )), $fade_in),
                     ), '', '5'),
                     $col(array(
                         $para(lang('Hello, I am'), 'pdp-eyebrow text-uppercase fw-semibold text-primary mb-1'),
@@ -353,12 +447,12 @@ $public_pages[] = array(
                 ), '4', '', 'g-lg-5 align-items-center'),
             )),
         ), $searchable('story', lang('designer, story, freelance, studio'))),
-        $el('section', 'py-4 border-top border-bottom', lang('Figures'), array(
+        $el('section', 'py-5 border-top border-bottom', lang('Stats (Counter)'), array(
             $container(array($figure_row())),
         )),
         $el('section', 'py-5 bg-body-tertiary', lang('Skills and Tools'), array(
             $container(array(
-                $row(array(
+                $rise($row(array(
                     $col(array(
                         $heading('h2', lang('Skills'), 'h4 fw-bold mb-3'),
                         $badges($skills, lang('Skills'), 'text-bg-primary'),
@@ -369,7 +463,7 @@ $public_pages[] = array(
                         $heading('h2', lang('Experience'), 'h4 fw-bold mb-2'),
                         $el('ol', 'list-unstyled mb-0', lang('Experience'), $experience_items),
                     ), '', '6'),
-                ), '4', '', 'g-lg-5'),
+                ), '4', '', 'g-lg-5'), 200),
             )),
         ), $searchable('skills', lang('skills, tools, experience, Figma, CV'))),
         $quotes_section('py-5'),

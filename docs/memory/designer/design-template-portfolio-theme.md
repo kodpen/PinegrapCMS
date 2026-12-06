@@ -8,7 +8,7 @@ description: Portfolio template 1.0.4 (portfolio-1): what was fixed so its pages
 - The services page's packages note was `alert alert-light border`: Bootstrap's light tone, whatever the palette. Now `alert bg-body text-body border`.
 
 ## What keeps a fixed colour, and why?
-- The home hero's availability pill (`bg-success-subtle text-success-emphasis`) and the account bar's green dot: green means "taking projects". The rating stars keep `text-warning`, with the rating in words; a comment's status `text-danger-emphasis`. The e-mail pages keep their inline zinc greys: a mail client reads no theme.
+- The account bar's green dot: green means "taking projects". The home hero's green availability pill left in 1.0.5: the hero's Next opening card (`bg-body text-body border`) says it. The rating stars keep `text-warning`, with the rating in words; a comment's status `text-danger-emphasis`. The e-mail pages keep their inline zinc greys: a mail client reads no theme.
 - The buttons' `rounded-pill` stays: a shape, not a colour; both looks (bold, layered) were drawn with it and nothing failed.
 
 ## What was opened?

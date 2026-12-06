@@ -4,7 +4,7 @@ description: The Portfolio block family (portfolio- prefix, own palette group): 
 ---
 
 ## Where does it live?
-- `assets/js/style_designer_blocks_portfolio.js`, one `StyleDesigner.registerBlockFamily()` call ([[designer-block-family-files]]); prefix `portfolio-`, palette group "Portfolio" (`bi-vector-pen`). Built in the Portfolio template's polishing round (`plans/design-template-own-looks-order.md`, `portfolio-1`, PR #14086). The template's pages place them from `portfolio-2`.
+- `assets/js/style_designer_blocks_portfolio.js`, one `StyleDesigner.registerBlockFamily()` call ([[designer-block-family-files]]); prefix `portfolio-`, palette group "Portfolio" (`bi-vector-pen`). Built in `portfolio-1` (#14086). The template's pages place them since `portfolio-2` (#14125, [[design-template-portfolio-pages]]).
 
 ## Which blocks does it hold?
 - `portfolio-studio` (Portfolio: Studio Hero): eyebrow, `h1`, lead, See my work (`btn-primary`) and Start a Project (`btn-outline-secondary`), three kinds of work; beside it a site in a browser window (`pg-portfolio-browser`), the same site on a phone over its lower right corner (`pg-portfolio-phone`) and the card "Next opening" (`h2`, `pg-portfolio-slot`, `bg-body text-body border`). Text, browser, phone and card enter on load, one after another.
