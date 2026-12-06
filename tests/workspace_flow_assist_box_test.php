@@ -137,6 +137,9 @@ function test_workspace_flow_assist_box_settings()
 		'deciders'      => array('kind' => 'owner', 'ids' => array(), 'need' => 'one'),
 		'on_close'      => 'dismiss',
 		'partial'       => 'go',
+		'web'           => array(),
+		'mcp'           => array(),
+		'web_search'    => false,
 	), ws_step_assist_normalize(array()), 'an empty box');
 	pg_assert_true(ws_step_assist_normalize(array('tier3' => true))['tier3'], '"Changes that cannot be undone" kept');
 	pg_assert_false(ws_step_assist_normalize(array('tier3' => 'yes'))['tier3'], 'only a true value turns it on');

@@ -4634,6 +4634,23 @@ function ws_flow_js_strings()
         'fl_assist_report_group' => lang('Report'),
         'fl_assist_live'         => lang('Show progress live on the card'),
         'fl_assist_quiet'        => lang('No card when there is nothing to do'),
+        // "Sources it may look at" on the assistant box's Job tab
+        // (assist_outside.php, assets/js/workspace_flow_assist_outside.js).
+        'fl_assist_outside'           => lang('Sources it may look at'),
+        'fl_assist_outside_site'      => lang('Site records'),
+        'fl_assist_outside_site_help' => lang('As far as the areas of the Permissions tab'),
+        'fl_assist_outside_web'       => lang('Web addresses'),
+        'fl_assist_outside_add'       => lang('Add'),
+        'fl_assist_outside_bad'       => lang('Write a web address, such as example.com/prices.'),
+        'fl_assist_outside_web_note'  => ws_js_template('At most {var:1} KB is read from each address. Only these addresses; the assistant cannot go to another address.', 1),
+        'fl_assist_outside_remove'    => ws_js_template('Remove {var:1}', 1),
+        'fl_assist_outside_mcp'       => ws_js_template('MCP: {var:1}', 1),
+        'fl_assist_outside_mcp_reads' => ws_js_template('{var:1} tools · reading ones only', 1),
+        'fl_assist_outside_mcp_writes' => ws_js_template('{var:1} tools · writing tools stay off', 1),
+        'fl_assist_outside_mcp_none'  => lang('No tool that reads is turned on'),
+        'fl_assist_outside_search'    => lang('Web search'),
+        'fl_assist_outside_search_help' => lang('The assistant\'s own search, if it has one'),
+        'fl_assist_outside_note'      => lang('Every text read from outside reaches the assistant as "untrusted data"; instructions in it are not followed. Every source read is written in the run record.'),
     );
 }
 
