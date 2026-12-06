@@ -100,8 +100,8 @@ function pg_waf_log_list_request_actions($group)
 
 /**
  * The filters, each checked: a value that is not one of the choices (or not
- * one value: ?range[]=x) counts as not given. The search keeps its first 200
- * characters.
+ * one value: ?range[]=x) counts as not given. The search is made valid UTF-8
+ * and keeps its first 200 characters.
  *
  * @param array $input range, category, search
  * @return array range ('7' when not given), category, search
@@ -114,11 +114,17 @@ function pg_waf_log_list_filters(array $input)
 
     $range = $value('range');
     $category = $value('category');
-    $search = trim($value('search'));
+    $search = $value('search');
 
-    if (strlen($search) > 200) {
-        $search = substr($search, 0, 200);
+    // A byte that is no UTF-8 character becomes '?', and the cut falls on a
+    // character: htmlspecialchars() prints an invalid string as nothing,
+    // json_encode() refuses it (the list's parameters) and the search's
+    // /u split finds no word in it, so the events went unfiltered.
+    if (!mb_check_encoding($search, 'UTF-8')) {
+        $search = mb_convert_encoding($search, 'UTF-8', 'UTF-8');
     }
+
+    $search = mb_substr(trim($search), 0, 200, 'UTF-8');
 
     return array(
         'range'    => isset(pg_waf_log_list_ranges()[$range]) ? $range : '7',
