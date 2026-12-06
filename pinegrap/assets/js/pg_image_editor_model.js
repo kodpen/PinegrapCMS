@@ -11491,11 +11491,23 @@
         return s;
     }
 
+    // Whether clip l's sound is already one of sounds: the same file, cut
+    // and place on the timeline from offset (the open scene's start), as
+    // Detach sound leaves it. A copy moved or cut since does not count.
+    function clipDetached(l, sounds, offset) {
+        var s = clipSound(l, offset);
+
+        return (sounds || []).some(function (o) {
+            return !!o && (String(o.src || '') === s.src) && (Number(o.from) === s.from) && (Number(o.to) === s.to) && (Number(o.start) === s.start);
+        });
+    }
+
     // Why Detach sound is refused for clip l in a document holding count
-    // sounds: 'locked', 'sound' (no sound track), 'speed' (off 1×, its
-    // sound would not match the pictures), 'full' (SOUND_MAX sounds); ''
-    // when it may be detached.
-    function clipDetachWhy(l, count) {
+    // sounds (the list sounds when given, from offset): 'locked', 'sound'
+    // (no sound track), 'speed' (off 1×, its sound would not match the
+    // pictures), 'detached' (its sound is already a row, clipDetached()),
+    // 'full' (SOUND_MAX sounds); '' when it may be detached.
+    function clipDetachWhy(l, count, sounds, offset) {
         var c = clipLayer(l);
 
         if (l.locked) {
@@ -11510,13 +11522,18 @@
             return 'speed';
         }
 
+        if (clipDetached(l, sounds, offset)) {
+            return 'detached';
+        }
+
         return ((Number(count) || 0) >= SOUND_MAX) ? 'full' : '';
     }
 
     // The clips whose sound Detach from a video offers: unlocked ones with
-    // a sound track, in the stack's order from the top.
-    function clipDetachList(layers) {
-        return (layers || []).filter(function (l) { return (l.type === 'video') && !l.locked && clipLayer(l).sound; }).reverse();
+    // a sound track not yet among sounds (clipDetached()), in the stack's
+    // order from the top.
+    function clipDetachList(layers, sounds, offset) {
+        return (layers || []).filter(function (l) { return (l.type === 'video') && !l.locked && clipLayer(l).sound && !clipDetached(l, sounds, offset); }).reverse();
     }
 
     // A file name's video type, lower case, or '' for another type.
@@ -12100,7 +12117,7 @@
 
     var CLIP = {
         CLIP_SPEEDS: CLIP_SPEEDS, CLIP_TYPES: CLIP_TYPES, CLIP_MIN: CLIP_MIN, clipLayer: clipLayer, clipSpan: clipSpan, clipAt: clipAt,
-        clipFit: clipFit, clipCanvas: clipCanvas, clipNew: clipNew, clipReplace: clipReplace, clipEnd: clipEnd, clipSound: clipSound, clipDetach: clipDetach, clipDetachWhy: clipDetachWhy, clipDetachList: clipDetachList, clipType: clipType, importKind: importKind, pasteChoice: pasteChoice,
+        clipFit: clipFit, clipCanvas: clipCanvas, clipNew: clipNew, clipReplace: clipReplace, clipEnd: clipEnd, clipSound: clipSound, clipDetach: clipDetach, clipDetached: clipDetached, clipDetachWhy: clipDetachWhy, clipDetachList: clipDetachList, clipType: clipType, importKind: importKind, pasteChoice: pasteChoice,
         clipRowKey: clipRowKey, clipRow: clipRow, clipRipple: clipRipple, clipTrim: clipTrim, clipMove: clipMove, clipSplit: clipSplit, clipSplitPick: clipSplitPick, clipLength: clipLength,
         clipApply: clipApply, clipPart: clipPart, clipJoins: clipJoins, clipMotionNeed: clipMotionNeed, CLIP_STRIP_MAX: CLIP_STRIP_MAX, clipStripTimes: clipStripTimes,
         clipFramesAt: clipFramesAt, CLIP_FX: CLIP_FX, clipFx: clipFx, clipFxOn: clipFxOn, clipFxColor: clipFxColor, clipFxBlur: clipFxBlur,
