@@ -12,7 +12,7 @@ module: page_type_pane
 
 ## What became an issue?
 - #13895: a custom form's `form_fields` stay on a type change, and a Billing Information page with its custom form on shows them (the reader takes no `form_type`). Dropping them deletes the operator's form: a decision.
-- #13896: a pane save after the type changed elsewhere writes the posted fields as the new type and empties its settings; the fix posts the loaded type, in `style_designer.src.js`, held by another PR during the hunt.
+- #13896: a pane save after the type changed elsewhere wrote the posted fields as the new type and emptied its settings; fixed after the hunt: the pane posts the loaded type and the endpoint refuses another (`designer/page-type-pane-in-designer.md`).
 
 ## What read clean?
 - The endpoint's order: token (`hash_equals`), folder edit access, the type right, fields, page lock, then the custom form, number, WhatsApp and support checks before any write; it writes only the stored page's own type row (`page_id` from the server, never the post).
