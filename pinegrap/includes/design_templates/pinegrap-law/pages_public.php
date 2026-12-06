@@ -72,7 +72,7 @@ $result_card = function ($r, $md = '6', $lg = '') use ($el, $heading, $para, $sp
 
 // The line every page with results carries: a result is no promise.
 $results_note = function () use ($el, $icon, $span) {
-    return $el('div', 'alert alert-light border d-flex gap-2 small mt-4 mb-0', lang('Note'), array(
+    return $el('div', 'alert bg-body-tertiary border d-flex gap-2 small mt-4 mb-0', lang('Note'), array(
         $icon('bi-info-circle', 'mt-1'),
         $span(lang('Every matter is different; past results do not promise the outcome of another case.'), '', lang('Text')),
     ));
@@ -369,7 +369,7 @@ $public_pages[] = array(
         $el('section', 'py-5', lang('Lawyers'), array(
             $container(array(
                 $row($lawyer_profiles, '4'),
-                $el('div', 'alert alert-light border d-flex gap-2 mt-4 mb-0', lang('Note'), array(
+                $el('div', 'alert bg-body-tertiary border d-flex gap-2 mt-4 mb-0', lang('Note'), array(
                     $icon('bi-info-circle', 'mt-1'),
                     $span(lang('No preference? Choose "No preference" on the form and the lawyer of the practice area takes your matter.'), '', lang('Text')),
                 )),

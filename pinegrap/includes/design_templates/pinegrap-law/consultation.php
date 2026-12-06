@@ -89,7 +89,7 @@ $consultation_pages[] = array(
                         $el('div', 'p-4 rounded-3 border border-primary-subtle mb-4', lang('Book a Free Time'), array(
                             $heading('h2', lang('Pick a free time now'), 'h5 fw-semibold mb-2'),
                             $para(lang('Choose the kind of meeting, the lawyer and one of the free times; the time is yours at once.'), 'small text-body-secondary mb-3'),
-                            $link(lang('Book Online'), '{{page:book_online}}', 'btn btn-sm btn-outline-primary rounded-pill px-3'),
+                            $link(lang('Book Online'), '{{page:book_online}}', 'btn btn-sm btn-outline-primary px-3'),
                         )),
                         $el('div', 'p-4 rounded-3 bg-body-tertiary mb-4', lang('How It Works'), array(
                             $heading('h2', lang('What happens next'), 'h5 fw-semibold mb-3'),
@@ -141,7 +141,7 @@ $consultation_pages[] = array(
                         $el('div', 'p-4 rounded-3 bg-body-tertiary mb-4', lang('New Matter'), array(
                             $heading('h2', lang('A new matter?'), 'h5 fw-semibold mb-2'),
                             $para(lang('Tell us about it first: we check for a conflict of interest before the first meeting, and a time booked here may be moved if one shows.'), 'small text-body-secondary mb-3'),
-                            $link(lang('Book a Consultation'), '{{page:consultation}}', 'btn btn-sm btn-outline-primary rounded-pill px-3'),
+                            $link(lang('Book a Consultation'), '{{page:consultation}}', 'btn btn-sm btn-outline-primary px-3'),
                         )),
                         $el('div', 'p-4 rounded-3 border', lang('Office hours'), array(
                             $heading('h2', lang('Office hours'), 'h5 fw-semibold mb-3'),
