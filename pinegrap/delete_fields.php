@@ -326,56 +326,21 @@ if ($selected_fields) {
         }
     }
     
-    // if this is a product form then update last modified info for product and log activity
-    if ($form_type == 'product') {
-        // if more than 0 fields were deleted, then log activity
-        if ($number_of_fields > 0) {
-            // update last modified for product
-            $query = "UPDATE products
-                     SET
-                        user = ?,
-                        timestamp = UNIX_TIMESTAMP()
-                     WHERE id = ?";
-            $result = db_q($query, array((string) $user['id'], (string) ($_POST['product_id'] ?? ''))) or output_error('Query failed.');
-            
+    if ($number_of_fields > 0) {
+        // Last modified of the product or page; a variant set has none.
+        pg_field_form_touch_owner($form_type, $user['id'], $_POST['product_id'] ?? '', $_POST['page_id'] ?? '');
+
+        // A variant set's form template is a product form too: it has no page.
+        if (($form_type == 'product') || ($form_type == 'product_group')) {
             log_activity(lang(array('string'=>'{var:1} field(s) were deleted from {var:2} ({var:3})','vars'=>array($number_of_fields,$form_type_name,$form_name) )), $_SESSION['sessionusername'] );
+        } else {
+            // A page with a modified custom layout may need its layout edited.
+            pg_field_form_layout_warning($liveform, $page_type, $_POST['page_id'] ?? '');
 
-            $liveform->add_notice( lang(array('string'=>'{var:1} field(s) have been deleted.','vars'=>$number_of_fields)) );
-
-        }
-        
-    // else, this is a form for a page, so update last modified info for page and log activity
-    } else {
-        // if more than 0 fields were deleted, then log activity
-        if ($number_of_fields > 0) {
-            // update last modified for page
-            $query = "UPDATE page
-                     SET
-                        page_timestamp = UNIX_TIMESTAMP(),
-                        page_user = ?
-                     WHERE page_id = ?";
-            $result = db_q($query, array((string) $user['id'], (string) ($_POST['page_id'] ?? ''))) or output_error('Query failed.');
-
-            // If this page type supports a custom layout, then check if this page
-            // has a modified custom layout in order to determine if we should show a warning.
-            if (check_if_page_type_supports_layout($page_type)) {
-                $page = db_item(
-                    "SELECT
-                        layout_type,
-                        layout_modified
-                    FROM page
-                    WHERE page_id = '" . e($_POST['page_id'] ?? '') . "'");
-
-                if (($page['layout_type'] == 'custom') && $page['layout_modified']) {
-                    $liveform->add_warning(lang('You might need to edit the custom layout now, because you have made changes to fields on the custom form.'));
-                }
-            }
-                        
             log_activity(lang(array('string'=>'{var:1} field(s) were deleted from page ({var:2}), form ({var:3})','vars'=>array($number_of_fields,$page_name,$form_name) )), $_SESSION['sessionusername'] );
-
-            $liveform->add_notice( lang(array('string'=>'{var:1} field(s) have been deleted.','vars'=>$number_of_fields)) );
         }
-        
+
+        $liveform->add_notice( lang(array('string'=>'{var:1} field(s) have been deleted.','vars'=>$number_of_fields)) );
     }
     
     if ($access_error_exists == true) {

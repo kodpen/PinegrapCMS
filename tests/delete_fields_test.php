@@ -47,3 +47,13 @@ function test_delete_fields_refuses_a_request_naming_no_form()
 
 	pg_assert_true(($refusal !== false) && ($loop !== false) && ($refusal < $loop), 'a request naming no form is refused before any field is deleted');
 }
+
+// A variant set's form template fell into the page branch: the log said the
+// fields were deleted "from page ()" and an UPDATE ran on page_id ''.
+function test_delete_fields_logs_a_variant_set_template_as_a_product_form()
+{
+	$source = delete_fields_source();
+
+	pg_assert_contains("if ((\$form_type == 'product') || (\$form_type == 'product_group')) {", $source, 'a product form and a variant set template share the product log');
+	pg_assert_contains('pg_field_form_touch_owner($form_type, $user[\'id\'], $_POST[\'product_id\'] ?? \'\', $_POST[\'page_id\'] ?? \'\');', $source, 'the owner is touched by the shared helper, which leaves a variant set alone');
+}
