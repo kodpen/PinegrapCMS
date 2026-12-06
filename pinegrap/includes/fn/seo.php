@@ -6938,6 +6938,34 @@ function pg_sitemap_canonical_elsewhere($stored, $base, $own)
 }
 
 /**
+ * Where sitemap.xml lists an item a Catalog widget reaches: a browse product
+ * group under the widget's own page ('listing'), a select product group or a
+ * product under the page of its Catalog Detail widget ('detail'), nothing
+ * ('') for an item with no address name. The home page shows a group only
+ * through ?cat=, so a Catalog widget there lists no group of its own; its
+ * products still open on the detail page, which is their address. Pure.
+ *
+ * @param array $item         a get_catalog_items_for_sitemap() item
+ * @param bool  $host_is_home whether the widget sits on the home page
+ * @return string 'listing', 'detail' or ''
+ */
+function pg_sitemap_widget_catalog_item_target($item, $host_is_home)
+{
+    if (!isset($item['address_name']) || ((string) $item['address_name'] === '')) {
+        return '';
+    }
+
+    $browse = isset($item['type'], $item['display_type'])
+        && ($item['type'] == 'product_group') && ($item['display_type'] == 'browse');
+
+    if ($browse) {
+        return $host_is_home ? '' : 'listing';
+    }
+
+    return 'detail';
+}
+
+/**
  * The system widgets that make a page built in the visual editor one of the
  * page types sitemap.xml leaves out, so that page is not listed either: the
  * widget standing in for each such legacy type ($page_type_widgets, from

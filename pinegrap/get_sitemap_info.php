@@ -711,13 +711,14 @@ function get_sitemap_info(&$records = null) {
         // Several pages can carry a Catalog widget over the same groups (a
         // shop page, a lookbook, the home page). A group is listed once,
         // under the oldest page that reaches it; the home page, which shows a
-        // group only through ?cat=, lists none.
+        // group only through ?cat=, lists none, but the products and select
+        // groups it opens on its detail page are listed there.
         $listing_hosts = array();
 
         foreach (pg_sw_widget_pages('catalog_listing') as $host) {
             $host_id = (int) $host['page_id'];
 
-            if (isset($listed_standard_pages[$host_id]) && ($listed_standard_pages[$host_id]['home'] != 'yes')) {
+            if (isset($listed_standard_pages[$host_id])) {
                 $listing_hosts[$host_id] = $host;
             }
         }
@@ -775,12 +776,21 @@ function get_sitemap_info(&$records = null) {
             $output_listing_path = h(PATH . encode_url_path($host['page_name']) . '/');
             $output_detail_path = $detail ? h(PATH . encode_url_path($detail_page_name) . '/') : '';
 
+            $host_is_home = ($listed_standard_pages[$host_id]['home'] == 'yes');
+
+            // A home page Catalog widget without a detail page lists nothing.
+            if ($host_is_home && !$detail) {
+                continue;
+            }
+
             foreach (get_catalog_items_for_sitemap($product_group_id, ($detail != null)) as $catalog_item) {
-                if ((string) $catalog_item['address_name'] === '') {
+                $target = pg_sitemap_widget_catalog_item_target($catalog_item, $host_is_home);
+
+                if ($target === '') {
                     continue;
                 }
 
-                if (($catalog_item['type'] == 'product_group') && ($catalog_item['display_type'] == 'browse')) {
+                if ($target === 'listing') {
                     $group_key = mb_strtolower((string) $catalog_item['address_name'], 'UTF-8');
 
                     if (isset($listed_groups[$group_key])) {
