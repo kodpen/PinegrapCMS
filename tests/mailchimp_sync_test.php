@@ -74,3 +74,15 @@ function test_mailchimp_sync_products_and_variants_carry_a_title()
 	pg_assert_same(0, preg_match("/\\['title'\\] = \\\$product\\['short_description'\\]/", $products), 'no title is the bare short description');
 	pg_assert_same(3, substr_count($products, "pg_mailchimp_title(\$product['short_description'], \$product['name'])"), 'the group variant, the variant and the standalone product take a title');
 }
+
+function test_mailchimp_sync_order_without_lines_is_marked()
+{
+	$orders = mailchimp_sync_test_source('function mailchimp_sync_orders()', 'function mailchimp_request(');
+	$start = strpos($orders, 'if (!$items) {');
+	$block = (string) substr($orders, (int) $start, 400);
+
+	pg_assert_true($start !== false, 'the order without lines is found');
+	$mark = strpos($block, "UPDATE orders SET mailchimp_sync_timestamp = '\" . e(\$timestamp) . \"'");
+
+	pg_assert_true(($mark !== false) && ($mark < strpos($block, 'continue;')), 'it is marked before the next order, so it does not come back in every batch');
+}

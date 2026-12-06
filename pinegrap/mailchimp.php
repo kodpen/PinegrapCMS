@@ -812,9 +812,13 @@ function mailchimp_sync_orders() {
             GROUP BY order_items.product_id
             ORDER BY order_items.id ASC");
 
-        // If there are no order items for this order, then skip to the next order.  This should not
-        // happen unless the db is corrupted.  This just prevents an error from MailChimp.
+        // An order with no line to send (only recurring items that start after the order date,
+        // or a damaged order) is not posted, because MailChimp refuses an order without lines.
+        // It is marked as synced: left unmarked it was read again by every run and, with Limit
+        // Sync, such orders took the places of the orders after them in every batch.
         if (!$items) {
+            db("UPDATE orders SET mailchimp_sync_timestamp = '" . e($timestamp) . "'
+                WHERE id = '" . e($order['id']) . "'");
             continue;
         }
 
