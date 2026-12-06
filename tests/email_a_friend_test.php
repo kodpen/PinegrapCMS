@@ -109,3 +109,13 @@ function test_eaf_screen_and_handler_share_the_link_rule()
 	pg_assert_true(strpos(pg_test_eaf_handler_source(), 'pg_eaf_link_url(') !== false);
 	pg_assert_same(false, strpos($screen, 'URL_SCHEME . HOSTNAME . PATH'));
 }
+
+// A signed-out visitor has no session username: every log line reads it
+// with ?? '', or each refused or sent link logged "Undefined array key".
+function test_eaf_handler_log_lines_read_the_username_guarded()
+{
+	$page = pg_test_eaf_handler_source();
+
+	pg_assert_same(0, preg_match('/\$_SESSION\[\'sessionusername\'\]\);/', $page));
+	pg_assert_true(substr_count($page, "\$_SESSION['sessionusername'] ?? ''") >= 3);
+}
