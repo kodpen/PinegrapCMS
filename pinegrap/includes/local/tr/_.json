@@ -831,6 +831,7 @@
     "{var:1} address(es), {var:2} request(s), {var:3} of them from search engines.": "{var:1} adres, {var:2} istek; bunların {var:3} tanesi arama motorlarından.",
     "{var:1} addresses banned now": "Şu an {var:1} adres yasaklı",
     "{var:1} addresses blocked": "{var:1} adres engellendi",
+    "{var:1} addresses opted out on the site were set to unsubscribed in MailChimp.": "Sitede ileti izni kaldırılan {var:1} adres MailChimp'te abonelikten çıkarıldı.",
     "{var:1} addresses, {var:2} units match": "{var:1} adres, {var:2} adet uyuyor",
     "{var:1} address{suffix:1}": "{var:1} adres",
     "{var:1} after the message before": "Önceki mesajdan {var:1} sonra",

@@ -27,6 +27,7 @@ if (!defined('PG_INIT_LOADED')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/mailchimp_sync.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/mailchimp_opt_out.php');
 
 // Get MailChimp settings from the DB and create global constants that various functions will use.
 
@@ -80,25 +81,92 @@ function mailchimp_sync() {
 
     $response = mailchimp_sync_products();
 
-    if ($response['status'] == 'error') {
-
-        db("UPDATE config SET mailchimp_sync_running = '0'");
-
-        return $response;
+    if ($response['status'] != 'error') {
+        $response = mailchimp_sync_orders();
     }
 
-    $response = mailchimp_sync_orders();
-
-    if ($response['status'] == 'error') {
-
-        db("UPDATE config SET mailchimp_sync_running = '0'");
-
-        return $response;
-    }
+    // Site opt-outs are sent whatever the products and orders did: an order
+    // MailChimp keeps refusing never holds back an unsubscribe.
+    mailchimp_sync_opt_outs();
 
     db("UPDATE config SET mailchimp_sync_running = '0'");
 
+    if ($response['status'] == 'error') {
+        return $response;
+    }
+
     return array('status' => 'success');
+}
+
+// Set to unsubscribed in the audience every member whose address is opted out on the site (all
+// its contacts), once per opt-out: the addresses sent are recorded in config_text rows
+// (pg_mailchimp_opt_out_sent_rows()), and an address that opts in again leaves the record. An
+// address that is no member is not added. A refusal leaves the address for the next run; three
+// stop the step for this run, so a MailChimp outage is not logged and mailed once per address.
+
+function mailchimp_sync_opt_outs() {
+
+    if (!pg_schema_has('config_text')) {
+        return;
+    }
+
+    $rows = db_items(pg_mailchimp_opt_out_query());
+
+    if ($rows === false) {
+        return;
+    }
+
+    $stored = array();
+
+    foreach ((array) db_items("SELECT name, value FROM config_text WHERE name LIKE '" . e(escape_like(PG_MAILCHIMP_OPT_OUT_ROW)) . "%'") as $row) {
+        $stored[$row['name']] = $row['value'];
+    }
+
+    $plan = pg_mailchimp_opt_out_plan(
+        pg_mailchimp_opt_out_addresses($rows),
+        pg_mailchimp_opt_out_sent_keys($stored),
+        pg_mailchimp_opt_out_batch(MAILCHIMP_SYNC_LIMIT));
+
+    $kept = $plan['kept'];
+    $unsubscribed = 0;
+    $refused = 0;
+
+    foreach ($plan['push'] as $address) {
+
+        $response = mailchimp_request(pg_mailchimp_opt_out_status_request(MAILCHIMP_LIST_ID, $address));
+
+        if (($response['status'] == 'success') && pg_mailchimp_opt_out_should_patch(isset($response['mailchimp_response']['status']) ? $response['mailchimp_response']['status'] : '')) {
+            $response = mailchimp_request(pg_mailchimp_opt_out_request(MAILCHIMP_LIST_ID, $address));
+
+            if ($response['status'] == 'success') {
+                $unsubscribed++;
+            }
+        }
+
+        // Sent, no member, or a member that takes no mail already: recorded.
+        if (($response['status'] == 'success') || pg_mailchimp_answer_missing($response)) {
+            $kept[pg_mailchimp_opt_out_key($address)] = true;
+            continue;
+        }
+
+        $refused++;
+
+        if ($refused >= 3) {
+            break;
+        }
+    }
+
+    foreach (pg_mailchimp_opt_out_sent_rows($kept, array_keys($stored)) as $name => $value) {
+        if (!isset($stored[$name]) || ($stored[$name] !== $value)) {
+            pg_config_text_save($name, $value);
+        }
+    }
+
+    $message = pg_mailchimp_opt_out_log_message($unsubscribed);
+
+    if ($message !== '') {
+        log_activity($message);
+    }
 }
 
 // Sync product groups and products with MailChimp.

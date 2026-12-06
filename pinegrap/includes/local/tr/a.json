@@ -6744,6 +6744,7 @@
     "An address of this site; empty opens the home page.": "Bu sitenin bir adresi; boş bırakılırsa ana sayfa açılır.",
     "An address that has a tracking number already gets no label from Create Labels. Create it from its order if the parcel is to be sent again.": "Takip numarası olan bir adres Etiketleri Oluştur ile etiket almaz. Paket yeniden gönderilecekse etiketini siparişinden oluşturun.",
     "An address where anyone can book a time with you.": "Herkesin sizden randevu alabileceği bir adres.",
+    "An address whose e-mail consent is removed on the site is set to unsubscribed in MailChimp.": "Sitede ileti izni kaldırılan bir adres MailChimp'te abonelikten çıkarılır.",
     "An address without https needs \"Allow an address without https\" ticked.": "https olmayan bir adres için \"https olmayan bir adrese izin ver\" işaretli olmalıdır.",
     "An address without https takes only a key in the address.": "https olmayan bir adres yalnızca adreste anahtar ile kullanılabilir.",
     "An administrator adds the other services' MCP servers under Site Settings › Assistants and agents › MCP servers. They appear here once they are on.": "Diğer hizmetlerin MCP sunucularını bir yönetici Site Ayarları › Asistanlar ve ajanlar › MCP sunucuları altında ekler. Açıldıklarında burada görünürler.",
