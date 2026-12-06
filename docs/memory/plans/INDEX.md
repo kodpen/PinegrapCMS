@@ -59,7 +59,7 @@
 - flows-assist-box-run.md: Plan flows-assist-box: how a job of the "Complete with an assistant" box runs: start, the brief, the assistant's tools, waiting for decisions, the six outcomes, the outputs
 - flows-assist-box-screens.md: Plan flows-assist-box: Phase 1's screens in words with their English labels: the box on the canvas, its Job and Outputs tabs (boards A and B of the drawing)
 - flows-assist-box-steps-10.md: Plan flows-assist-box, the assistants arm: AB22 (Claude), AB23 (app agents, MCP agents), AB24 (second assistant) in their order, beside the two other arms, and what the arm may touch
-- flows-assist-box-steps-11.md: Plan flows-assist-box, the job tab arm: AB17, AB18, AB25, AB27, AB19 in their order beside the areas arm, the five terms it keeps in the shared files, and which lines wait for the architect
+- flows-assist-box-steps-11.md: Plan flows-assist-box, the job tab arm: AB17, AB18, AB25, AB27, AB19 in their order beside the areas arm, the five terms it keeps in the shared files, and when AB19 starts
 - flows-assist-box-steps-2.md: Plan flows-assist-box: what the steps AB4-AB6 of the "Complete with an assistant" box change (over a list, the work card, the run record)
 - flows-assist-box-steps-3.md: Plan flows-assist-box, steps AB7 (schema and the site settings' reader) and AB8 (Permissions tab: areas, presets, narrowing, "Do not touch", the gate fed from it)
 - flows-assist-box-steps-4.md: Plan flows-assist-box, steps AB9 (level "Applies": written at once, Undo on the card, undo of a run, tier 3) and AB10 (Limits tab: who decides, closing, limits, hours, report)
