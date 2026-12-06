@@ -198,7 +198,7 @@ function pg_figma_node($n, $parent, $depth, $ctx)
     $place = pg_figma_place_style($n, $parent);
 
     if ($type === 'TEXT') {
-        $node = pg_figma_text_node($n, $place, $ctx);
+        $node = pg_figma_text_node($n, $parent, $place, $ctx);
     } elseif ($is_vector || $icon || (($type === 'RECTANGLE' || $type === 'ELLIPSE') && pg_figma_image_fill($n) !== null)) {
         $fill = $is_vector || $icon ? null : pg_figma_image_fill($n);
         $own = array_merge($place, pg_figma_fixed_size($n, $parent, true));
@@ -605,7 +605,7 @@ function pg_figma_note_variables($n, $id, $ctx)
  * to an address, a paragraph otherwise. Styled runs become spans, linked
  * runs links, inside the rich text.
  */
-function pg_figma_text_node($n, $place, $ctx)
+function pg_figma_text_node($n, $parent, $place, $ctx)
 {
     $base = (isset($n['style']) && is_array($n['style'])) ? $n['style'] : array();
     $base_fill = pg_figma_text_fill($n);
@@ -616,7 +616,7 @@ function pg_figma_text_node($n, $place, $ctx)
     $href = pg_figma_link_url($base);
     $html = pg_figma_rich_text($n, $href === '', $ctx);
 
-    $style = array_merge($place, pg_figma_fixed_size($n, null, false));
+    $style = array_merge($place, pg_figma_fixed_size($n, $parent, false));
     $style[] = 'margin:0';
     $style = array_merge($style, pg_figma_type_css($base, true));
     if ($base_fill !== '') $style[] = 'color:' . $base_fill;

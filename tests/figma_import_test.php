@@ -387,3 +387,13 @@ function test_figma_flat_line_keeps_its_stroke_as_height()
 	$rule = figma_test_find($r['tree'], 'Rule');
 	pg_assert_contains('left:18px;top:80px;width:4px;height:100px', figma_test_style($rule), 'the stroke weight without drawn bounds');
 }
+
+function test_figma_fixed_text_in_a_row_does_not_shrink()
+{
+	$r = figma_test_free_frame(array(
+		array('id' => '9:2', 'name' => 'Label', 'type' => 'TEXT', 'characters' => 'Price',
+			'layoutSizingHorizontal' => 'FIXED', 'layoutSizingVertical' => 'HUG', 'style' => array('fontSize' => 16),
+			'absoluteBoundingBox' => array('x' => 0, 'y' => 0, 'width' => 200, 'height' => 20)),
+	), 'HORIZONTAL');
+	pg_assert_contains('width:200px;flex-shrink:0', figma_test_style(figma_test_find($r['tree'], 'Label')));
+}
