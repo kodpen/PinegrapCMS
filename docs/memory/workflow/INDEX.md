@@ -256,6 +256,7 @@
 - bug-hunt-areas-health-gauge.md: Bug hunt of the dashboard's System Status gauge and check chips (2026-12-05): score band, readout, one chip per check and where it links; what was fixed and what read clean
 - bug-hunt-areas-help-centre.md: Bug hunt of the help centre (HC1–HC9, architect 2026-11-28): faults fixed, what was read clean, what was left [decision: here]
 - bug-hunt-areas-image-pipeline.md: The bug hunt of the image pipeline (2026-11-24, #11449): the two faults fixed, the finding left for a decision, what was read clean
+- bug-hunt-areas-image-vary-check.md: Bug hunt of the WebP-through-a-CDN self-test (2026-12-06): the private address on a confirmed site, Age 0 as a hit, the Check through Cloudflare message; what read clean, what was left
 - bug-hunt-areas-incoming-mail-parse.md: Bug hunt of incoming mail parsing (2026-12-01): pg_mail_parse() and the socket IMAP client pg_imap_*(); what was fixed, what read clean
 - bug-hunt-areas-install-run-continues.md: Bug hunt of a new installation continued across requests (IR1-IR3, #12603, #12632, #12672), 2026-12-04: the cut request, the owed last steps, a restore; what was fixed and what read clean
 - bug-hunt-areas-installer-continued-run.md: Bug hunt of the installer's continued run (2026-12-01): an installation stopped half-way and opened again, its owed last steps and result screen; four faults fixed, what read clean
@@ -324,6 +325,7 @@
 - bug-hunt-areas-oauth-connected-accounts.md: The bug hunt of OAuth and connected accounts (2026-11-24, area 42): the two faults fixed, what was read clean
 - bug-hunt-areas-offer-screens.md: Bug hunt of the offer screens (2026-12-06): All Offers, the offer editor, duplicate; days left across a clock change and the tier ladder on the wrong order discount fixed
 - bug-hunt-areas-office-docx-edit.md: Bug hunt of Word documents edited in place, server side (DA1-DA7, 2026-11-28): what was fixed, what read clean, what was left [decision: here]
+- bug-hunt-areas-office-docx-picture.md: Bug hunt of a picture put into a Word document (2026-12-06): media part, relationship, content type, drawn size, ids (office_docx_picture.php); what was fixed, what read clean, what was left
 - bug-hunt-areas-ops-alerts-once.md: The bug hunt of staff alerts told once (2026-11-24, #11358): pg_ops_alert() and the bell lines on it; the five faults fixed, what was read clean, what was not there yet [decision: here]
 - bug-hunt-areas-order-account-lists.md: Bug hunt of the order view and My Account lists (widgets_lists_order.php and the rows they publish), 2026-12-02, #12872: three faults fixed, what read clean, what was left
 - bug-hunt-areas-order-emails.md: The bug hunt of the e-mails an order sends its customer (2026-12-02, PR #12964): eight faults fixed, the e-mails rendered on a sandbox at 600 and 390 px, what read clean, what was left
