@@ -3542,6 +3542,7 @@
     "The common region \"{var:1}\" is now a shared component.": "\"{var:1}\" ortak bölgesi artık paylaşılan bir bileşen.",
     "The common region \"{var}\" is now a shared component; every page draws it, and its content editors edit it in the designer.": "\"{var}\" ortak bölgesi artık bir paylaşılan bileşen; her sayfa onu çizer ve içerik düzenleyicileri onu tasarımcıda düzenler.",
     "The common region is now the shared component \"{var:1}\".": "Ortak bölge artık \"{var:1}\" paylaşılan bileşeni.",
+    "The common region was not duplicated: its shared component could not be copied.": "Ortak bölge çoğaltılmadı: paylaşılan bileşeni kopyalanamadı.",
     "The community team": "Topluluk ekibi",
     "The community team and the front desk, what each of them looks after and how to reach them.": "Topluluk ekibi ve resepsiyon: her birinin neyle ilgilendiği ve onlara nasıl ulaşacağınız.",
     "The community's moderators: people, not a program. They read every report and hide a post that breaks the guidelines.": "Topluluğun moderatörleri: bir program değil, insanlar. Her şikâyeti okur ve kurallara aykırı bir gönderiyi gizlerler.",
