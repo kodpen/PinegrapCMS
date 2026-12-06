@@ -294,3 +294,22 @@ function test_push_broker_forget_goes_on_after_a_refusal()
 	pg_assert_same(1, count($asked), 'a busy broker is not asked again in the request');
 	pg_push_broker_unanswered(false);
 }
+
+// The broker's answer is read whole up to 16 KB: a refusal whose JSON escapes
+// a Turkish message, or a register answer with more fields than the two, is
+// longer than the outbound client's default 1000 bytes and was cut unreadable.
+function test_push_broker_request_keeps_the_whole_answer()
+{
+	$register = pg_push_broker_request_options('register', 'BODY', array('H: 1'));
+	$forget = pg_push_broker_request_options('forget', 'BODY', array('H: 1'));
+
+	pg_assert_same(array('BODY', array('H: 1'), 10, 'push', true), array($register['body'], $register['headers'], $register['timeout'], $register['agent'], $register['response_headers']));
+	pg_assert_same(5, $forget['timeout'], 'a forget runs inside a sign-out');
+	pg_assert_same(16384, $register['max_body']);
+
+	$message = str_repeat('ş', 200);
+	$body = json_encode(array('type' => 'about:blank', 'title' => 'Quota', 'detail' => $message));
+	pg_assert_true(strlen($body) > 1000, 'escaped Turkish text is longer than 1000 bytes');
+	pg_assert_true(strlen($body) <= $register['max_body']);
+	pg_assert_same($message, pg_push_broker_answer('register', array('status' => 403, 'body' => $body))['detail']);
+}

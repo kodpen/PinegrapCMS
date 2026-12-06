@@ -257,6 +257,29 @@ function pg_push_broker_answer($action, $result, $now = null)
 }
 
 /**
+ * The outbound client's options for a broker call. The answer is kept up to
+ * 16 KB: the client's default of 1000 bytes cuts a problem+json refusal whose
+ * JSON escapes non-ASCII text, and a cut answer cannot be decoded. Pure.
+ *
+ * @param string $action  register or forget
+ * @param string $body
+ * @param string[] $headers
+ * @return array
+ */
+function pg_push_broker_request_options($action, $body, $headers)
+{
+    return array(
+        'body'             => $body,
+        'headers'          => $headers,
+        // A forget runs inside a sign-out; it does not hold it long.
+        'timeout'          => ($action === 'forget') ? 5 : 10,
+        'agent'            => 'push',
+        'response_headers' => true,
+        'max_body'         => 16384,
+    );
+}
+
+/**
  * The one call to the broker. register sends provider, token and bundle_id
  * to POST {broker}/v1/endpoints; forget sends endpoint to
  * POST {broker}/v1/endpoints/delete. Signed with the site's VAPID key for the
@@ -286,14 +309,7 @@ function pg_push_broker_call($action, array $payload, $send = null)
         $send = function ($url, $body, $headers) use ($action) {
             include_once(PG_FUNCTIONS_DIR . '/includes/api/outbound/http.php');
 
-            return api_http_request('POST', $url, array(
-                'body'             => $body,
-                'headers'          => $headers,
-                // A forget runs inside a sign-out; it does not hold it long.
-                'timeout'          => ($action === 'forget') ? 5 : 10,
-                'agent'            => 'push',
-                'response_headers' => true,
-            ));
+            return api_http_request('POST', $url, pg_push_broker_request_options($action, $body, $headers));
         };
     }
 
