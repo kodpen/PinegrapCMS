@@ -402,3 +402,21 @@ function test_parasut_inbox_vkn_box_value_is_escaped_once()
 	pg_assert_same(1, substr_count($source, "\$vkn_input_val = (string) (\$_POST['vkn'] ?? '');"), 'the value as typed');
 	pg_assert_true(strpos($source, "'value' => \$vkn_input_val") !== false, 'given to output_field()');
 }
+
+// The Invoice No column shows the number as GİB and the ERP's driver read
+// it, the series followed by the number (erp_edoc_parasut reading of
+// invoice_series + invoice_id): "PGF2026000000001", not "PGF/2026000000001",
+// and "12" for an invoice without a series, not "/12". A record without the
+// keys shows nothing and raises no warning.
+function test_parasut_inbox_invoice_number_is_series_and_number()
+{
+	$number = parasut_inbox_test_screen_function('_parasut_invoice_no');
+
+	pg_assert_same('PGF2026000000001', $number(array('invoice_series' => 'PGF', 'invoice_id' => 2026000000001)));
+	pg_assert_same('12', $number(array('invoice_series' => null, 'invoice_id' => 12)));
+	pg_assert_same('A', $number(array('invoice_series' => 'A ', 'invoice_id' => null)));
+	pg_assert_same('', $number(array()));
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_parasut_inbox.php');
+	pg_assert_true(strpos($source, '$invoice_no  = _parasut_invoice_no($attr);') !== false, 'the outgoing list uses it');
+}

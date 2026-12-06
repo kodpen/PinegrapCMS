@@ -292,6 +292,16 @@ function _parasut_total_notes($totals, $currency) {
 }
 
 // ------------------------------------------------------------------
+// Invoice number helper
+// ------------------------------------------------------------------
+// A sales invoice's number as GİB and the ERP's Paraşüt driver read it: the
+// series followed by the number Paraşüt gave it, either of them possibly
+// missing.
+function _parasut_invoice_no($attr) {
+    return trim((string) ($attr['invoice_series'] ?? '')) . trim((string) ($attr['invoice_id'] ?? ''));
+}
+
+// ------------------------------------------------------------------
 // Amount helper
 // ------------------------------------------------------------------
 // An amount of a Paraşüt record in the site's number format, plain text.
@@ -413,7 +423,7 @@ if ($tab === 'outgoing') {
 
             $issue_date  = prepare_form_data_for_output((string) ($attr['issue_date'] ?? ''), 'date', false);
             $due_date    = prepare_form_data_for_output((string) ($attr['due_date'] ?? ''), 'date', false);
-            $invoice_no  = ($attr['invoice_series'] ?? '') . ($attr['invoice_id'] ? '/' . $attr['invoice_id'] : '');
+            $invoice_no  = _parasut_invoice_no($attr);
             $totals      = parasut_inbox_totals($attr);
             $currency   = (string) ($attr['currency'] ?? '');
             $before_vat  = _parasut_amount($totals['before_vat'], $currency);
