@@ -195,3 +195,17 @@ function test_minimum_order_market_cart_own_currency()
 	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/minimum_order.php');
 	pg_assert_contains('pg_minimum_order_judge_in_cart($minimum, $amount, $state)', $source, 'the check judges a market cart in its own currency');
 }
+
+// A deleted group takes its minimum with it, on the edit screen and through
+// the API: a server that hands the freed id to the next group (InnoDB before
+// MySQL 8 sets AUTO_INCREMENT from the highest id at start) must not give
+// that new group the old group's minimum.
+function test_minimum_order_removed_with_the_group()
+{
+	foreach (array('edit_contact_group.php', 'includes/api/resources/contact_groups.php') as $file) {
+		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		$delete = strpos($source, 'DELETE FROM contact_groups WHERE id');
+		$removed = strpos($source, 'pg_minimum_order_save($id, 0)');
+		pg_assert_true(($delete !== false) && ($removed !== false) && ($removed > $delete), $file . ' removes the minimum when it deletes the group');
+	}
+}
