@@ -5772,3 +5772,19 @@ function pg_form_list_view_shows_results($search, $browse_enabled, $show_results
     }
     return (int) $show_results_by_default === 1 || (bool) $visitor_filtered;
 }
+
+// Returns an SQL condition that is true when $column_sql holds the viewer's
+// e-mail address. A blank address never matches: a viewer without a stored
+// address gets a condition that is always false, and a blank column value
+// (a record without a contact e-mail, a watcher row stored by user id) is
+// never taken as the viewer's address.
+function pg_viewer_email_match_sql($column_sql, $email_address)
+{
+    $email_address = trim((string) $email_address);
+
+    if ($email_address === '') {
+        return '(TRUE = FALSE)';
+    }
+
+    return "(($column_sql = '" . escape($email_address) . "') AND ($column_sql != ''))";
+}
