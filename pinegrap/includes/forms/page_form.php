@@ -3841,8 +3841,9 @@ function pg_page_form_save_type_links($page_type, $page_id, $user)
 /**
  * The name a page is saved under, as both screens clean it: spaces,
  * ampersands, question marks, percent signs and plus signs become
- * underscores, and leading slashes or backslashes are dropped (a name of
- * nothing else is refused as blank). The name is the page's address: IIS decodes the path before
+ * underscores, leading slashes or backslashes are dropped (a name of
+ * nothing else is refused as blank) and a "." or ".." path part, which a
+ * browser resolves away, becomes underscores. The name is the page's address: IIS decodes the path before
  * PHP reads it, so a "?" (sent as %3F) cut the name at the router as the
  * start of the query string, and IIS request filtering (allowDoubleEscaping
  * off, its default) answers a path holding "+" or a "%" followed by two hex
@@ -3867,6 +3868,13 @@ function pg_page_form_clean_name($name, $page_type)
     // A leading "/" or "\" makes the address "//name", which a browser reads
     // as another host, so every link to the page would leave the site.
     $cleaned = ltrim($name, '/\\');
+
+    // A browser resolves "." and ".." path parts before it asks for the
+    // address ("a/../b" is requested as "/b"), so such a part becomes
+    // underscores.
+    $cleaned = implode('/', array_map(function ($part) {
+        return (($part === '.') || ($part === '..')) ? str_repeat('_', strlen($part)) : $part;
+    }, explode('/', $cleaned)));
 
     if ((($page_type == 'catalog') || ($page_type == 'catalog detail')) && (mb_strpos($name, '/') !== false)) {
         $error = lang('The page name for catalog and catalog detail pages cannot contain forward slashes. Please type in a new name for the page.');

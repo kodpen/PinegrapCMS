@@ -285,3 +285,16 @@ function test_page_form_clean_name_leading_slash()
 	pg_assert_true(pg_page_form_clean_name('//', 'standard')['error'] !== '', 'slashes alone leave no name');
 	pg_assert_same('shop', pg_page_form_clean_name('shop', 'catalog')['name']);
 }
+
+// A browser resolves "." and ".." path parts before it asks for the address:
+// "a/../b" is requested as "/b" and "x/." as "/x/", so the page saved under
+// such a name never opened. Such a part becomes underscores.
+function test_page_form_clean_name_dot_segments()
+{
+	pg_assert_same('a/__/b', pg_page_form_clean_name('a/../b', 'standard')['name']);
+	pg_assert_same('x/_', pg_page_form_clean_name('x/.', 'standard')['name']);
+	pg_assert_same('__/x', pg_page_form_clean_name('../x', 'standard')['name']);
+	pg_assert_same('_', pg_page_form_clean_name('.', 'standard')['name']);
+	pg_assert_same('__', pg_page_form_clean_name('..', 'standard')['name']);
+	pg_assert_same('.../x/.htaccess-notes/v1.2', pg_page_form_clean_name('.../x/.htaccess-notes/v1.2', 'standard')['name'], 'dots inside a part are kept');
+}
