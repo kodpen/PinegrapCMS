@@ -144,9 +144,6 @@ $salon_css = implode("\n", array(
     '.psl-eyebrow{letter-spacing:.14em;font-size:.75rem}',
     // The salon's name in the header, in the heading serif.
     '.psl-brand{font-family:var(--pg-font-heading);letter-spacing:.02em}',
-    // The home page's first section: a soft wash of the palette's colour.
-    '.psl-hero{background-color:var(--bs-tertiary-bg)}',
-    '@supports (background-color:color-mix(in srgb,red 8%,blue)){.psl-hero{background-image:linear-gradient(160deg,color-mix(in srgb,var(--bs-primary) 10%,var(--bs-body-bg)) 0%,var(--bs-body-bg) 70%);background-color:var(--bs-body-bg)}}',
     // Cards that lead somewhere rise a little under the pointer.
     '.psl-lift{transition:transform .2s ease,box-shadow .2s ease}',
     '.psl-lift:hover,.psl-lift:focus-visible{transform:translateY(-3px);box-shadow:var(--bs-box-shadow)}',
@@ -266,8 +263,8 @@ return array(
     // its two fonts.
     'assets'      => array(
         // The Map of places block's rules (the cards' grid, the picture)
-        // come from the block's own family.
-        'css'   => pg_design_template_user_styles(array('locations-map'), $salon_css),
+        // and the Salon blocks' rules come from their own families.
+        'css'   => pg_design_template_user_styles(array('locations-map', 'salon-hero', 'salon-ritual', 'salon-aftercare'), $salon_css),
         'fonts' => json_encode($salon_fonts),
     ),
 );

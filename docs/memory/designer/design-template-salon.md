@@ -5,7 +5,8 @@ description: Beauty Salon template (pinegrap-salon): its parts folder, the booki
 
 ## What does it ship?
 - 41 pages, 46 with the shop (1.3.0: [[design-template-salon-shop-map]]): home, services (prices, durations, packages), team, lookbook, about; booking (`appointment`, `book_online`, `appointment_view`, `my_appointments`, `privacy`); contact, inbox, conversation, newsletter, blog, blog post, help-center search, error; sign-in and My Account pages; `staff_directory`; `staff`, `blog_new` (four sample posts), `staff_entry`, `place_entry` in `private`; 8 e-mail pages.
-- Shared: account_bar, notice, header, footer, staff_bar, booking_band, email_header/footer. Order 55, icon `bi-flower2`, look `elegant`, palette `burgundy`, no gallery drawing of its own (the generic one). Contact group `newsletter` (Salon Newsletter). Built in #4470, #4508, #4524, #4570 and #4583; 1.1.0 (#4871) moved the threads to the Comments widget and added Google Reviews beside the testimonials. Polishing: [[designer-blocks-salon]], [[design-template-salon-theme]].
+- Shared: account_bar, notice, header, footer, staff_bar, booking_band, email_header/footer. Order 55, icon `bi-flower2`, look `elegant`, palette `burgundy`, no gallery drawing of its own (the generic one). Contact group `newsletter` (Salon Newsletter). Built in #4470, #4508, #4524, #4570 and #4583; 1.1.0 (#4871) moved the threads to the Comments widget and added Google Reviews beside the testimonials.
+- Polishing: [[designer-blocks-salon]], [[design-template-salon-theme]], 1.4.0 pages [[design-template-salon-pages]].
 
 ## Why is it a main file plus a folder?
 - `pg_design_templates()` offers every `includes/design_templates/*.php`; the subfolder is not read as a template. `pinegrap-salon.php` includes `pinegrap-salon/parts.php` (builders, the salon's data, shared parts), `mail.php`, then `pages_public.php`, `booking.php`, `standard.php`, `account.php` in one scope; each page file returns its pages (and widgets) and uses the variables the files before it set. A change to a page goes in its part; the main file holds only the order, the search map, the look and the template keys.
@@ -23,7 +24,7 @@ description: Beauty Salon template (pinegrap-salon): its parts folder, the booki
 - Since 1.2.0 the `book_online` page books a free time at once with the booking widget, beside the request form ([[booking-templates]]). Calendar event reservations need the shop and one event per slot, so they are not used.
 
 ## Why psl- and not ps-?
-- Bootstrap owns `ps-*` (padding-start utilities, `ps-3` is used in the parts). The template's own classes are `psl-brand`, `psl-eyebrow`, `psl-hero`, `psl-lift`, with their rules and two fonts (Cormorant Garamond, Jost) in `assets`.
+- Bootstrap owns `ps-*` (padding-start utilities, `ps-3` is used in the parts). The template's own classes are `psl-brand`, `psl-eyebrow`, `psl-lift`, with their rules and two fonts (Cormorant Garamond, Jost) in `assets`.
 
 ## Which tests cover it?
 - `tests/design_template_salon_test.php` loads the parts and the assembled file: data, page folders, every `{{page:}}`/`{{tab:}}` names a page, every placed widget defined once, search anchors, the booking form, the staff area, `psl-` classes equal their rules, and the threads, e-mail card and Google Reviews through `tests/helpers/template_threads.php`. It is also in the shared lists of the collection-form, account-e-mail, submitter-name, form-rules and consent-privacy tests.
