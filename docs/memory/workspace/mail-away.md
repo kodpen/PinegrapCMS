@@ -10,7 +10,7 @@ description: "I am away" in My e-mail settings (IB12): ws_profiles.mail_away (11
 ## Where is it set?
 - The "I am away" part of the "My e-mail settings" drawer (`awayPart()` in `workspace_mail.js`, under the signature): First day, Last day, Answer (at most `WS_MAIL_AUTO_REPLY_MAX`, 5,000 characters), Stand-in (Nobody or a team member, never the person), Clear. Drawn only once the column is there (`away_ready`).
 - Same actions as the signature: `ws_mail_my_settings` returns `away` (`ws_mail_away_offer()`: null once the range is over), `people`, `away_max`; `ws_mail_my_settings_save` checks the signature first, then keeps the away fields (`away_start`, `away_end`, `away_text`, `away_stand_in`; error field `away_<field>`).
-- No first day switches it off. A range at most 366 days (`WS_MAIL_AWAY_DAYS`), its last day not past. No API route or MCP tool.
+- No first day switches it off. A range at most 366 days (`WS_MAIL_AWAY_DAYS`), its last day not past. Over the API: `GET` and `POST /workspace/mail/away`, the write the team devices session's only (`mail-api-triage.md`).
 
 ## When does a sender get the text?
 - `ws_mail_ingest()` calls `ws_mail_away_reply()` for a mail in an ongoing conversation (the box's own automatic answer stays for a new one), after the loop gate, the block list and the hourly hold let it in.

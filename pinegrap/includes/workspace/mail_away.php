@@ -399,8 +399,31 @@ function ws_mail_away_people($viewer)
  */
 function ws_mail_away_save($viewer, $data)
 {
+    $checked = ws_mail_away_save_check($viewer, $data);
+
+    if (!$checked['ok']) {
+        return array('ok' => false, 'error' => $checked['error'], 'field' => $checked['field']);
+    }
+
+    ws_mail_away_write($viewer, $checked['away'], $checked['today']);
+
+    return array('ok' => true, 'error' => '', 'field' => '');
+}
+
+/**
+ * Checks the viewer's range, text and stand-in before anything is kept:
+ * the column is there, the fields pass ws_mail_away_input() in the
+ * person's today, and a stand-in is another team member. Shared by the
+ * drawer and the API, so a dry run meets every refusal.
+ *
+ * @param array $viewer
+ * @param array $data away_start, away_end, away_text, away_stand_in
+ * @return array ok, error, field, away (null clears), today
+ */
+function ws_mail_away_save_check($viewer, $data)
+{
     if (!ws_mail_away_ready()) {
-        return array('ok' => false, 'error' => lang('The database has not been upgraded yet.'), 'field' => '');
+        return array('ok' => false, 'error' => lang('The database has not been upgraded yet.'), 'field' => '', 'away' => null, 'today' => '');
     }
 
     $user_id = (int) $viewer['id'];
@@ -413,15 +436,28 @@ function ws_mail_away_save($viewer, $data)
     ), $today);
 
     if (!$input['ok']) {
-        return $input;
+        return array_merge($input, array('today' => $today));
     }
 
     $away = $input['away'];
 
     if ($away && ($away['stand_in'] > 0) && (($away['stand_in'] === $user_id) || !in_array($away['stand_in'], ws_team_ids(), true))) {
-        return array('ok' => false, 'error' => lang('Choose a team member.'), 'field' => 'stand_in');
+        return array('ok' => false, 'error' => lang('Choose a team member.'), 'field' => 'stand_in', 'away' => null, 'today' => $today);
     }
 
+    return array('ok' => true, 'error' => '', 'field' => '', 'away' => $away, 'today' => $today);
+}
+
+/**
+ * Keeps a checked range with its all-day "Away" plan, or clears both.
+ *
+ * @param array      $viewer
+ * @param array|null $away  ws_mail_away_save_check()'s away; null clears
+ * @param string     $today the person's today, Y-m-d
+ */
+function ws_mail_away_write($viewer, $away, $today)
+{
+    $user_id = (int) $viewer['id'];
     $old = ws_mail_away($user_id);
     $old_plan = $old ? (int) $old['plan_id'] : 0;
     $plans = function_exists('ws_personal_plans_ready') && ws_personal_plans_ready();
@@ -435,7 +471,7 @@ function ws_mail_away_save($viewer, $data)
         db_q("INSERT INTO ws_profiles (user_id, mail_away, updated_at) VALUES (?, NULL, ?)
             ON DUPLICATE KEY UPDATE mail_away = NULL", array($user_id, time()));
 
-        return array('ok' => true, 'error' => '', 'field' => '');
+        return;
     }
 
     $plan_id = 0;
@@ -457,8 +493,6 @@ function ws_mail_away_save($viewer, $data)
 
     db_q("INSERT INTO ws_profiles (user_id, mail_away, updated_at) VALUES (?, ?, ?)
         ON DUPLICATE KEY UPDATE mail_away = VALUES(mail_away)", array($user_id, $json, time()));
-
-    return array('ok' => true, 'error' => '', 'field' => '');
 }
 
 /**

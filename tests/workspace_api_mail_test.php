@@ -63,6 +63,11 @@ function test_ws_api_mail_routes()
 		'workspace.mail_conversations.reply'  => array('POST', '/workspace/mail/conversations/{id}/reply', 'workspace:mail_send'),
 		'workspace.mail_conversations.read'   => array('POST', '/workspace/mail/conversations/{id}/read', 'workspace:write'),
 		'workspace.mail_messages.send'        => array('POST', '/workspace/mail/messages', 'workspace:mail_send'),
+		'workspace.mail_conversations.remind' => array('POST', '/workspace/mail/conversations/{id}/remind', 'workspace:write'),
+		'workspace.mail_conversations.remind_cancel' => array('DELETE', '/workspace/mail/conversations/{id}/remind', 'workspace:write'),
+		'workspace.mail_conversations.remind_cancel_post' => array('POST', '/workspace/mail/conversations/{id}/remind/delete', 'workspace:write'),
+		'workspace.mail_away.get'             => array('GET', '/workspace/mail/away', 'workspace:read'),
+		'workspace.mail_away.set'             => array('POST', '/workspace/mail/away', 'workspace:write'),
 	);
 
 	pg_assert_same(array_keys($expected), array_keys($routes), 'the routes, in order');
@@ -84,7 +89,7 @@ function test_ws_api_mail_routes()
 		$send[$param['name']] = $param;
 	}
 
-	pg_assert_same(array('box_id', 'channel_id', 'to', 'cc', 'bcc', 'subject', 'text', 'html', 'file_ids', 'send_anyway'), array_keys($send), 'the New e-mail form\'s fields, HTML, files by Files id and Send anyway');
+	pg_assert_same(array('box_id', 'channel_id', 'to', 'cc', 'bcc', 'subject', 'text', 'html', 'file_ids', 'send_anyway', 'remind_days'), array_keys($send), 'the New e-mail form\'s fields, HTML, files by Files id and Send anyway');
 	pg_assert_same(WS_MAIL_REPLY_MAX, $send['text']['max_length'], 'the panel\'s limit');
 	pg_assert_true(!empty($send['box_id']['required']) && !empty($send['to']['required']) && empty($send['channel_id']['required']), 'a box and To; the channel may be left out');
 
@@ -108,8 +113,11 @@ function test_ws_api_mail_mcp_tools()
 {
 	$routes = ws_api_mail_test_routes();
 
+	// The delete twin, and the away text sent later in the person's name.
+	$no_tools = array('workspace.mail_conversations.remind_cancel_post', 'workspace.mail_away.set');
+
 	foreach ($routes as $id => $route) {
-		pg_assert_true(pg_mcp_route_is_offered($route), $id . ' is a tool');
+		pg_assert_same(!in_array($id, $no_tools, true), pg_mcp_route_is_offered($route), $id . ' is a tool, but for the delete twin and the person\'s own away text');
 		$sends = in_array($id, array('workspace.mail_conversations.reply', 'workspace.mail_messages.send'), true);
 		pg_assert_same($sends, $route['scope'] === 'workspace:mail_send', $id . ': only a send carries the mail scope');
 	}
@@ -169,6 +177,80 @@ function test_ws_api_mail_conversation_changes()
 	pg_assert_same(array('status' => '', 'assign' => '9'), ws_api_mail_conversation_changes(array('assignee_id' => 9), 7));
 	pg_assert_same(array('status' => '', 'assign' => 'none'), ws_api_mail_conversation_changes(array('assignee_id' => ''), 7), 'null reaches the handler as empty');
 	pg_assert_same(array('status' => '', 'assign' => 'none'), ws_api_mail_conversation_changes(array('assignee_id' => 0), 7));
+	pg_assert_same(array('status' => '', 'assign' => '', 'priority' => '4'), ws_api_mail_conversation_changes(array('priority' => 4), 7), 'the reading pane\'s Priority');
+	pg_assert_false(array_key_exists('priority', ws_api_mail_conversation_changes(array('status' => 'open'), 7)), 'not sent, not changed');
+}
+
+// The panel's own checks before the rehearsal, the person's own gates.
+function test_ws_api_mail_person_writes()
+{
+	$remind = ws_api_mail_test_source('ws_api_mail_remind_apply');
+	$gate = strpos($remind, 'ws_api_person_only(');
+	$check = strpos($remind, 'ws_mail_remind_check(');
+	$stop = strpos($remind, 'api_dry_run_stop(');
+	$write = strpos($remind, 'ws_mail_remind_write(');
+	pg_assert_true(($gate !== false) && ($gate < $check) && ($check < $stop) && ($stop < $write), 'remind: the person, check, rehearsal, write');
+	pg_assert_contains('ws_mail_remind_check($viewer, $conversation_id, $choice, $value, ws_mail_remind_zone(), $now)', ws_api_mail_test_source('ws_mail_remind_set'), 'the pane runs the same check');
+
+	$away = ws_api_mail_test_source('ws_api_mail_away_set');
+	$gate = strpos($away, 'ws_api_own_words_only(');
+	$check = strpos($away, 'ws_mail_away_save_check(');
+	$stop = strpos($away, 'api_dry_run_stop(');
+	$write = strpos($away, 'ws_mail_away_write(');
+	pg_assert_true(($gate !== false) && ($gate < $check) && ($check < $stop) && ($stop < $write), 'away: the team devices session, check, rehearsal, write');
+	pg_assert_contains('team devices session (POST /auth/login)', $away, 'the refusal names the session');
+	pg_assert_contains('ws_mail_away_save_check($viewer, $data)', ws_api_mail_test_source('ws_mail_away_save'), 'the drawer runs the same check');
+
+	// Remind me if no answer comes: refused before anything is sent, set
+	// after the mail is stored, on every way an answer or a new mail leaves.
+	foreach (array('ws_api_mail_conversations_reply', 'ws_api_mail_messages_send') as $handler) {
+		$source = ws_api_mail_test_source($handler);
+		pg_assert_true(strpos($source, 'ws_api_mail_remind_days_or_fail(') < strpos($source, 'ws_api_mail_send_checked(') || strpos($source, 'ws_api_mail_send_checked(') === false, $handler . ': days checked first');
+		pg_assert_true(strpos($source, 'ws_api_mail_remind_days_or_fail(') < strpos($source, 'api_dry_run_stop(') || strpos($source, 'api_dry_run_stop(') === false, $handler . ': before the rehearsal');
+	}
+
+	foreach (array('ws_api_mail_conversations_reply', 'ws_api_mail_reply_queued', 'ws_api_mail_phone_reply', 'ws_api_mail_messages_send') as $handler) {
+		pg_assert_contains('ws_api_mail_no_answer(', ws_api_mail_test_source($handler), $handler . ' keeps the reminder');
+	}
+}
+
+function test_ws_api_mail_remind_days()
+{
+	pg_assert_same(0, ws_api_mail_remind_days(null), 'not sent');
+	pg_assert_same(0, ws_api_mail_remind_days(0));
+	pg_assert_same(0, ws_api_mail_remind_days(''));
+
+	foreach (array(1, 3, 7) as $days) {
+		pg_assert_same($days, ws_api_mail_remind_days($days), 'the form\'s ' . $days . ' days');
+	}
+
+	foreach (array(2, 5, 6) as $days) {
+		pg_assert_same(false, ws_api_mail_remind_days($days), $days . ' is no choice of the form');
+	}
+}
+
+function test_ws_api_mail_remind_refusal()
+{
+	pg_assert_same(503, ws_api_mail_remind_refusal('ready')['status']);
+	pg_assert_same(404, ws_api_mail_remind_refusal('access')['status'], 'a channel no longer read');
+	pg_assert_same('when', ws_api_mail_remind_refusal('choice')['field']);
+
+	foreach (array('missing', 'format', 'past', 'too_far') as $error) {
+		pg_assert_same(array('status' => 422, 'code' => 'validation_failed', 'field' => 'at'), ws_api_mail_remind_refusal($error), $error);
+	}
+}
+
+function test_ws_api_mail_away_present()
+{
+	$none = ws_api_mail_away_present(null, '2026-12-06');
+	pg_assert_same(array_keys(ws_api_mail_away_schema()), array_keys($none), 'the schema names every field');
+	pg_assert_same(array(null, null, null, null, false), array_values($none), 'nothing set');
+
+	$away = array('start' => '2026-12-05', 'end' => '2026-12-09', 'text' => 'Back on Thursday.', 'stand_in' => 0);
+	$present = ws_api_mail_away_present($away, '2026-12-06');
+	pg_assert_same(array('2026-12-05', '2026-12-09', 'Back on Thursday.', null, true), array_values($present), 'away today, nobody standing in');
+	pg_assert_same(4, ws_api_mail_away_present(array_merge($away, array('stand_in' => 4)), '2026-12-06')['stand_in_id']);
+	pg_assert_false(ws_api_mail_away_present($away, '2026-12-04')['away_today'], 'the range starts later');
 }
 
 function test_ws_api_mail_reply_refusal()
@@ -226,6 +308,18 @@ function test_ws_api_mail_present()
 	pg_assert_same(true, ws_api_mail_conversation_present($conversation, 0, 5000, null, true)['unread']);
 	pg_assert_same(false, ws_api_mail_conversation_present($conversation, 0, 5000, null, false)['unread']);
 
+	// Before step 11.0.288 a row has no priority or source column.
+	pg_assert_same(array(null, null, null), array($present['priority'], $present['source'], $present['source_id']), 'no column: null');
+	$form = ws_api_mail_conversation_present(array_merge($conversation, array('priority' => 4, 'source' => 'form', 'source_id' => 12)), 0, 5000);
+	pg_assert_same(array(4, 'form', 12), array($form['priority'], $form['source'], $form['source_id']), 'a form\'s urgent request names its record');
+	$plain = ws_api_mail_conversation_present(array_merge($conversation, array('priority' => 0, 'source' => 'mail', 'source_id' => 0)), 0, 5000);
+	pg_assert_same(array(2, 'mail', null), array($plain['priority'], $plain['source'], $plain['source_id']), 'an unknown priority reads as Normal');
+
+	pg_assert_same(array(null, false, null), array($present['resolve_by_at'], $present['resolve_overdue'], $present['remind_at']), 'no resolve target, no reminder');
+	$resolve = ws_api_mail_conversation_present($conversation, 0, 1000 + 7201, null, null, array(), 0, 2, 9000);
+	pg_assert_same(array(api_time(1000 + 7200), true, api_time(9000)), array($resolve['resolve_by_at'], $resolve['resolve_overdue'], $resolve['remind_at']), 'resolve within 2 hours, passed; the owner\'s reminder');
+	pg_assert_same(null, ws_api_mail_conversation_present(array_merge($conversation, array('status' => 'closed')), 0, 5000, null, null, array(), 0, 2)['resolve_by_at'], 'a closed conversation is due nothing');
+
 	pg_assert_same(array(1, 5, 9), array_column(ws_api_mail_items_order(array(array('id' => 9), array('id' => 1), array('id' => 5))), 'id'));
 }
 
@@ -259,6 +353,8 @@ function test_ws_api_mail_list_filters()
 {
 	$none = ws_api_mail_list_filters(array());
 	pg_assert_same(array('all', 'all', 'all', 0, '', false), array($none['view'], $none['status'], $none['holder'], $none['box'], $none['q'], $none['unread']), 'nothing asked');
+
+	pg_assert_same(0, $none['priority'], 'every priority');
 
 	$asked = ws_api_mail_list_filters(array('view' => 'sent', 'box_id' => 3, 'q' => '  Teklif ', 'unread' => true, 'status' => 'waiting'));
 	pg_assert_same(array('sent', 'waiting', 3, 'Teklif', true), array($asked['view'], $asked['status'], $asked['box'], $asked['q'], $asked['unread']));

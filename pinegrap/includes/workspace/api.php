@@ -429,6 +429,7 @@ function ws_openapi_objects()
         'WorkspaceMailFile'         => 'ws_api_mail_file_schema',
         'WorkspaceFileContent'      => 'ws_api_file_content_schema',
         'WorkspaceMailDraft'        => 'ws_api_mail_draft_schema',
+        'WorkspaceMailAway'         => 'ws_api_mail_away_schema',
     );
 }
 
