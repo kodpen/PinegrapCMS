@@ -601,6 +601,7 @@
     "Deleting records in bulk is switched off under Site Settings › Assistants and agents › Bulk changes. Say so in the answer; an administrator can allow it.": "Kayıtları toplu silme Site Ayarları › Asistanlar ve ajanlar › Toplu değişiklikler altında kapalı. Bunu yanıtta söyleyin; bir yönetici izin verebilir.",
     "Deletion, price, order, invoice": "Silme, fiyat, sipariş, fatura",
     "Deliver to my home": "Evime teslim edilsin",
+    "Deliverables": "Teslim Edilenler",
     "Delivered": "Teslim edildi",
     "Delivered (estimated)": "Teslim (tahmini)",
     "Delivered at the time you set": "Belirlediğiniz saatte teslim",
