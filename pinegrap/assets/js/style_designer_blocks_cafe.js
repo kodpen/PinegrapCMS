@@ -167,7 +167,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
     var buildBrew = function () {
         var cards = [
             method('bi-cup-hot', _sdT('Espresso'), _sdT('Short and thick, the base of every milk drink at the bar.'),
-                [_sdT('18 g'), _sdT('36 g'), _sdT('28 s'), _sdT('Fine grind')], 5, _sdT('Body: 5 of 5')),
+                [_sdT('18 g'), _sdT('36 g'), _sdT('28 s'), _sdT('Finely ground')], 5, _sdT('Body: 5 of 5')),
             method('bi-funnel', _sdT('Pour-over'), _sdT('Poured by hand through a paper filter: clear, light and fruity.'),
                 [_sdT('15 g'), _sdT('250 ml'), _sdT('3 min'), _sdT('Medium grind')], 2, _sdT('Body: 2 of 5')),
             method('bi-filter-circle', _sdT('AeroPress'), _sdT('Pressed through a small filter: round, sweet and quick.'),

@@ -18,7 +18,7 @@ description: The Cafe block family (cafe- prefix, own palette group): counter he
 - Menu: `menu-tabs` / `menu-list` / `menu-board`; diet key `menu-legend`; this season's coffee `menu-origins`; catering `catering-packages`; stamp card `loyalty-stamps`; events `events-cards` / `events-list`; cafés `locations-cards`, map `locations-map`; hours `hours-card`; guests' words `testimonial-ratings`; questions `faq-accordion`; call band `booking-cta`. None was extended.
 
 ## What do its texts follow?
-- "Fine" reads "Yeterli" in the shared keys, so the grinds are "Fine grind" … "Coarse grind" (İnce, Orta, Orta ince, Kalın); "Time" reads "Zaman", so the fact is "Brew time" (Demleme süresi); "Scale" reads "Büyüme", so the layer is "Body Scale".
+- "Fine" reads "Yeterli" in the shared keys, so the grinds are "Finely ground", "Medium grind" … "Coarse grind" (İnce, Orta, Orta ince, Kalın); "Time" reads "Zaman", so the fact is "Brew time" (Demleme süresi); "Scale" reads "Büyüme", so the layer is "Body Scale".
 
 ## How is it tested?
 - `tests/designer_blocks_test.php` checks the file like every family file; `tests/designer_blocks_cafe_test.php` runs it through `tests/helpers/designer_family_run.php`: own group, one `h2` a block, no fixed colour, status yellow, `rounded-pill` or `cf-` class, `{var}` filled, no year or month, entrances kept by `_sdFxNormalize()`.
