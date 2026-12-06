@@ -368,6 +368,21 @@ function pg_mail_footer_fill($html, $web_url, $preferences_url, $address)
 }
 
 /**
+ * Whether a body gives its reader a way out: a link to the preferences page
+ * or to unsubscribe (#pgmail-preferences, #pgmail-unsubscribe), the links
+ * pg_mail_footer_fill() points at the preferences page. A design whose own
+ * footer lost both keeps the fixed campaign footer, so no campaign goes out
+ * without an unsubscribe link.
+ *
+ * @param string $html
+ * @return bool
+ */
+function pg_mail_footer_has_unsubscribe($html)
+{
+    return (bool) preg_match('/href=(["\'])[^"\']*#pgmail-(preferences|unsubscribe)(?![A-Za-z0-9_-])[^"\']*\1/i', (string) $html);
+}
+
+/**
  * The colours of a palette as the mail pass writes them: the custom
  * properties its stylesheet sets on a light page for the primary and the
  * secondary colour (pg_design_palette_css()), hex values only. Empty for
