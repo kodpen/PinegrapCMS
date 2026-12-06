@@ -184,6 +184,25 @@ function pg_menu_quick_same(array $menu, $field, $value)
 }
 
 /**
+ * Which of the menu screen's checks a change made on the list runs: the
+ * name's (pg_menu_form_validate_name()) for the name, the classes' length
+ * (pg_menu_form_validate_classes()) for a classes list. The other values
+ * are saved with the stored name as it is, so a name kept from before the
+ * rule (one with brackets, such as "main[1]") never refuses a new effect. Pure.
+ *
+ * @param string $field
+ * @return array 'name', 'classes'
+ */
+function pg_menu_quick_checks($field)
+{
+    if ($field === 'name') {
+        return array('name');
+    }
+
+    return in_array($field, array('class', 'active_item_class'), true) ? array('classes') : array();
+}
+
+/**
  * A menu's cells on the list, with their quick edit attributes.
  *
  * @param array $menu pg_menu_list_sql() row
@@ -267,10 +286,10 @@ function pg_menu_quick_saved(array $cells, $field)
 
 /**
  * Writes one value changed on the list through the menu screen's own check
- * and save: the name required, at most 100 characters, the tag name rule
- * (underscores only for a name that already has one) and not used by
- * another menu; each classes list at most 255 characters. The same value
- * again writes nothing.
+ * and save: a changed name required, at most 100 characters, the tag name
+ * rule (underscores only for a name that already has one) and not used by
+ * another menu; a changed classes list at most 255 characters. The same
+ * value again writes nothing.
  *
  * @param int    $id
  * @param string $field a pg_menu_quick_edit_columns() field
@@ -305,8 +324,15 @@ function pg_menu_quick_update($id, $field, $value, array $user, array $quick_edi
         $form->assign_field_value($form_field, $form_value);
     }
 
-    pg_menu_form_validate_name($form, (string) (int) $id);
-    pg_menu_form_validate_classes($form);
+    $checks = pg_menu_quick_checks($field);
+
+    if (in_array('name', $checks, true)) {
+        pg_menu_form_validate_name($form, (string) (int) $id);
+    }
+
+    if (in_array('classes', $checks, true)) {
+        pg_menu_form_validate_classes($form);
+    }
 
     if ($form->check_form_errors()) {
         $messages = array_values(array_filter($form->field_error_texts(), 'strlen'));

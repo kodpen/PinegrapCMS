@@ -180,3 +180,17 @@ function test_menu_quick_same_value_is_no_change()
 	pg_assert_false(pg_menu_quick_same($row, 'created', 'x'), 'not a field');
 }
 
+// The name's rule and uniqueness are checked when the name is changed, the
+// classes' length when a classes list is: a menu kept from before the rule
+// (a name with brackets, "main[1]") still takes a new effect, position or
+// classes instead of answering with a name error in that cell.
+function test_menu_quick_checks_only_the_edited_value()
+{
+	pg_assert_same(array('name'), pg_menu_quick_checks('name'));
+	pg_assert_same(array('classes'), pg_menu_quick_checks('class'));
+	pg_assert_same(array('classes'), pg_menu_quick_checks('active_item_class'));
+
+	foreach (array('effect', 'first_level_popup_position', 'second_level_popup_position') as $field) {
+		pg_assert_same(array(), pg_menu_quick_checks($field), $field . ' leaves the name alone');
+	}
+}
