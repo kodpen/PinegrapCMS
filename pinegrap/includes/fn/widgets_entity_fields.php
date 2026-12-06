@@ -205,8 +205,9 @@ function pg_sw_entity_select($entity, $alias)
     $table = isset($tables[$entity]) ? $tables[$entity] : '';
     if ($table === '') return '';
 
-    // The event of an order line is read by pg_sw_entity_order_line_event().
-    $columns = ($entity === 'order_line') ? array('calendar_event_id' => true, 'recurrence_number' => true) : array();
+    // The event and the order's currency of an order line are read by
+    // pg_sw_entity_order_line_event().
+    $columns = ($entity === 'order_line') ? array('order_id' => true, 'calendar_event_id' => true, 'recurrence_number' => true) : array();
     foreach (pg_sw_entity_fields($entity) as $spec) {
         if (isset($spec[2]['from'])) continue;
         $columns[$spec[0]] = true;
@@ -317,6 +318,8 @@ function pg_sw_entity_value($spec, $row, $ctx = array())
             return ($value === null || $value === '') ? '' : (string)max(0, (int)$value);
         case 'money':
             if ((int)$value <= 0) return '';
+            // An order kept in another currency: its own amounts, never converted.
+            if (pg_sw_entity_money_in_order($row)) return pg_order_money($row, (int)$value);
             $symbol = array_key_exists('currency_symbol', $ctx) ? $ctx['currency_symbol'] : null;
             $suffix = defined('VISITOR_CURRENCY_CODE_FOR_OUTPUT') ? (string)VISITOR_CURRENCY_CODE_FOR_OUTPUT : '';
             return pg_money_text(pg_visitor_price((int)$value / 100), $symbol, $suffix);
@@ -345,6 +348,18 @@ function pg_sw_entity_value($spec, $row, $ctx = array())
     }
 
     return '';
+}
+
+// Whether $row (an order, or an order line pg_sw_entity_order_line_event()
+// gave its order's charged_currency) is kept in another currency than the
+// base: its amounts are then that currency's minor units, printed as they
+// are (pg_order_money()). An order in base, and any catalog row, keeps the
+// visitor's currency. Pure.
+function pg_sw_entity_money_in_order($row)
+{
+    if (!is_array($row) || !isset($row['charged_currency']) || !function_exists('pg_order_display_for')) return false;
+
+    return pg_order_display_for($row, defined('BASE_CURRENCY_CODE') ? (string)BASE_CURRENCY_CODE : '', array()) !== null;
 }
 
 // Every allow-listed value of an entity's $row: token => plain text, not
@@ -491,6 +506,9 @@ function pg_sw_entity_order_read($id)
         $columns[$spec[0]] = true;
     }
 
+    // The currency the order's amounts are kept in (pg_sw_entity_money_in_order()).
+    $columns['charged_currency'] = true;
+
     $select = array();
     foreach (array_keys($columns) as $column) {
         $select[] = pg_schema_has('orders', $column) ? $column : 'NULL AS ' . $column;
@@ -531,10 +549,20 @@ function pg_sw_entity_order_read($id)
 }
 
 // $row (an order_items row) with the name and the date range of the event
-// the line reserved, as the classic receipt prints them; '' each when it
-// reserved none or calendars are off.
+// the line reserved, as the classic receipt prints them ('' each when it
+// reserved none or calendars are off), and its order's charged_currency
+// (read once a request per order) for the line's amounts.
 function pg_sw_entity_order_line_event($row)
 {
+    static $charged = array();
+    $order_id = isset($row['order_id']) ? (int)$row['order_id'] : 0;
+    if ($order_id > 0 && function_exists('pg_order_charged_ready') && pg_order_charged_ready()) {
+        if (!isset($charged[$order_id])) {
+            $charged[$order_id] = (string)db_value("SELECT charged_currency FROM orders WHERE id = '" . $order_id . "' LIMIT 1");
+        }
+        $row['charged_currency'] = $charged[$order_id];
+    }
+
     $row['event_name'] = '';
     $row['event_date'] = '';
     if (empty($row['calendar_event_id']) || !(defined('CALENDARS') && CALENDARS) || !function_exists('get_calendar_event')) return $row;

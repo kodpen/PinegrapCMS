@@ -544,3 +544,20 @@ function test_widget_entity_fields_field_values()
 	}
 	pg_assert_same(array(), pg_sw_entity_field_values(null, array()));
 }
+
+// An order kept in another currency than the base prints its amounts in that
+// currency, never converted as if they were base amounts (pg_order_money(),
+// which reads the currencies table), like the order view's own totals; an
+// order in base keeps the visitor's currency.
+function test_widget_entity_fields_order_own_currency()
+{
+	$base = defined('BASE_CURRENCY_CODE') ? (string)BASE_CURRENCY_CODE : '';
+	pg_assert_true(pg_sw_entity_money_in_order(array('charged_currency' => 'ZZZ')), 'an order in another currency');
+	pg_assert_false(pg_sw_entity_money_in_order(array('charged_currency' => '')), 'an order in base');
+	pg_assert_false(pg_sw_entity_money_in_order(array('charged_currency' => $base)), 'the base code');
+	pg_assert_false(pg_sw_entity_money_in_order(_wef_product()), 'a catalog row');
+
+	$v = pg_sw_entity_values('order', _wef_order(array('charged_currency' => '')), array('currency_symbol' => '$'));
+	pg_assert_contains('$', $v['__order_gift_card_discount'], 'an order in base keeps the visitor\'s symbol');
+	pg_assert_true(strpos(pg_sw_entity_select('order_line', 'oi'), 'oi.order_id') !== false, 'a line reads its order');
+}
