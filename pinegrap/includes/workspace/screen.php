@@ -723,6 +723,8 @@ function ws_js_strings()
         'new_line_one'           => lang('New · 1 message'),
         'new_line'               => ws_js_template('New · {var:1} messages', 1),
         'catchup_mention'        => lang('Go to where you were mentioned'),
+        'catchup_mention_one'    => lang('a mention'),
+        'catchup_mentions'       => ws_js_template('{var:1} mentions', 1),
         'catchup_tasks'          => lang('Overdue tasks'),
         'brief_recap_wait'       => lang('Pinegrap AI is reading…'),
         'brief_recap_by'         => lang('Summed up by Pinegrap AI'),

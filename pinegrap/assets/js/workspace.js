@@ -6612,6 +6612,49 @@
         return sender.app_id;
     }
 
+    // What the channel's catch-up line (ws_channel_catchup()) still shows
+    // against what the reader already went to or closed: seen.upto, the
+    // newest message handled, and seen.day, the day a line of late tasks
+    // alone was closed. A line is remembered by the newest message it
+    // stands for, so a mention that comes later brings it back; the
+    // mentions already gone to drop out of its count. Null when nothing is
+    // left to show, else { go, mention, mentions (how many are left),
+    // tasks }. Pure.
+    function catchupShown(line, seen, today) {
+        var upto = (seen && seen.upto) || 0;
+
+        if (!line) {
+            return null;
+        }
+
+        if (!line.newest) {
+            return (line.tasks && !(seen && seen.day === today)) ? { go: 0, mention: false, mentions: 0, tasks: true } : null;
+        }
+
+        if (line.newest <= upto) {
+            return null;
+        }
+
+        var left = (line.mentions || []).filter(function (id) { return id > upto; });
+
+        if (left.length) {
+            return { go: left[0], mention: true, mentions: left.length, tasks: !!line.tasks };
+        }
+
+        return { go: (line.unread > upto) ? line.unread : line.newest, mention: false, mentions: 0, tasks: !!line.tasks };
+    }
+
+    // The mark after "Go to …" was pressed on what catchupShown() gave: the
+    // mention gone to while another waits after it, else the whole line.
+    // Pure.
+    function catchupSeenAfterGo(line, shown, seen) {
+        var next = { upto: (seen && seen.upto) || 0, day: (seen && seen.day) || '' };
+
+        next.upto = Math.max(next.upto, (shown.mention && (shown.mentions > 1)) ? shown.go : line.newest);
+
+        return next;
+    }
+
     // The runs of plain application lines in a conversation, oldest first:
     // lines in a row from one application on one day (dayOf(), optional).
     // A deleted message leaves no trace and breaks nothing; any other
@@ -14121,12 +14164,24 @@
                 if (active && (tabs.scrollWidth > tabs.clientWidth)) {
                     tabs.scrollLeft = Math.max(0, active.offsetLeft - 16);
                 }
+
+                self.placeCatchup();
             });
 
             // The catch-up line and the pinned message, one above the other;
             // on a phone they share one thin row.
             if (self.tab === 'messages') {
                 var strip = el('div', 'ws-strip');
+
+                self.catchupBox = null;
+                self.stripNode = strip;
+
+                // A wider or narrower window places the line again.
+                if (!self.catchupOnResize) {
+                    self.catchupOnResize = true;
+                    window.addEventListener('resize', function () { self.placeCatchup(); });
+                }
+
                 var brief = self.catchupNode();
 
                 if (brief) {
@@ -16838,25 +16893,23 @@
 
         // While the reader was away (ws_channel_catchup()): one line with what
         // came, the way to it and to the tasks past their date, and Pinegrap
-        // AI's summary of it on request. Shown only when there is something;
-        // closed, it stays closed for the rest of the day in this channel.
-        // The greeting itself lives on the overview and in the morning mail.
+        // AI's summary of it on request. Shown only when there is something
+        // left (catchupShown()): "Go to …" takes the reader to the first
+        // mention waiting and the line counts the rest, or takes the line
+        // away after the last one; Close takes it away until a newer message
+        // comes. The greeting itself lives on the overview and in the
+        // morning mail.
         catchupNode: function () {
             var self = this;
             var brief = self.briefing;
             var line = brief ? brief.catchup : null;
-            var storeKey = 'ws-brief-closed';
+            var channelId = self.channel.id;
+            var day = brief ? String(brief.key || '').split(':').pop() : '';
+            var seen = self.catchupSeen(channelId);
+            var shown = catchupShown(line, seen, day);
 
-            if (!line) {
+            if (!shown) {
                 return null;
-            }
-
-            try {
-                if (window.localStorage.getItem(storeKey + ':' + brief.key)) {
-                    return null;
-                }
-            } catch (error) {
-                // No storage: the line simply shows.
             }
 
             // A quiet pill in the rounder scope: its buttons are the look's
@@ -16864,11 +16917,21 @@
             var box = el('div', 'ws-catchup pg-round');
             var row = el('div', 'ws-catchup-row');
             var text = el('span', 'ws-catchup-text');
+            var parts = line.parts.slice();
+
+            // The mentions already gone to drop out of the count.
+            if ((line.mention_part >= 0) && (shown.mentions !== (line.mentions || []).length)) {
+                if (shown.mentions > 0) {
+                    parts[line.mention_part] = (shown.mentions === 1) ? t('catchup_mention_one') : t('catchup_mentions', shown.mentions);
+                } else {
+                    parts.splice(line.mention_part, 1);
+                }
+            }
 
             box.setAttribute('role', 'status');
             row.appendChild(icon('bi-clock-history', 'ws-catchup-icon'));
             text.appendChild(el('strong', '', line.lead));
-            text.appendChild(document.createTextNode(' ' + line.parts.join(' · ')));
+            text.appendChild(document.createTextNode(' ' + parts.join(' · ')));
             row.appendChild(text);
 
             // A labelled button that keeps only its icon on a phone.
@@ -16882,21 +16945,40 @@
                 return node;
             }
 
-            if (line.go) {
-                action(t(line.mention ? 'catchup_mention' : 'catchup_go'), line.mention ? 'bi-at' : 'bi-arrow-down-circle', function () {
-                    var fresh = (!line.mention && self.pane) ? self.pane.querySelector('.ws-new-line') : null;
+            // The line as it stands once the mark moved: the next mention,
+            // or none, in the same place.
+            function redraw() {
+                var next = self.catchupNode();
+
+                if (next) {
+                    box.replaceWith(next);
+                } else {
+                    box.remove();
+                }
+
+                self.placeCatchup();
+            }
+
+            if (shown.go) {
+                action(t(shown.mention ? 'catchup_mention' : 'catchup_go'), shown.mention ? 'bi-at' : 'bi-arrow-down-circle', function () {
+                    var fresh = (!shown.mention && self.pane) ? self.pane.querySelector('.ws-new-line') : null;
+
+                    // Remembered before the jump: a message not loaded opens
+                    // the channel again, which draws the line anew.
+                    self.catchupSeen(channelId, catchupSeenAfterGo(line, shown, seen));
+                    redraw();
 
                     // Go to new messages: to the "New" line when it is drawn.
                     if (fresh) {
                         self.leaveEnd();
                         fresh.scrollIntoView({ block: 'start', behavior: 'smooth' });
                     } else {
-                        self.jumpTo(line.go, true);
+                        self.jumpTo(shown.go, true);
                     }
                 });
             }
 
-            if (line.tasks) {
+            if (shown.tasks) {
                 action(t('catchup_tasks'), 'bi-alarm', function () {
                     self.tab = 'tasks';
                     self.drawCenter();
@@ -16917,7 +16999,6 @@
                 if (brief.recap.text) {
                     showRecap();
                 } else {
-                    var channelId = self.channel.id;
                     var ask = action(t('brief_recap'), 'bi-stars', function () {
                         ask.disabled = true;
                         recapBox.appendChild(el('div', 'ws-catchup-recap-by', t('brief_recap_wait')));
@@ -16942,17 +17023,80 @@
 
             var close = button('pg-icon-button ws-catchup-close', '', 'bi-x-lg', t('close'));
             close.addEventListener('click', function () {
-                try {
-                    window.localStorage.setItem(storeKey + ':' + brief.key, '1');
-                } catch (error) {
-                    // Nothing to remember it in; it closes for now.
-                }
-
+                self.catchupSeen(channelId, {
+                    upto: Math.max((seen && seen.upto) || 0, line.newest || 0),
+                    day: day
+                });
                 box.remove();
+                self.placeCatchup();
             });
             row.appendChild(close);
+            self.catchupBox = box;
 
             return box;
+        },
+
+        // What the reader went to or closed of a channel's catch-up line
+        // ({ upto, day }, catchupShown()), kept per channel in this browser;
+        // with a value given, it is remembered. Without storage it lasts
+        // while the page is open.
+        catchupSeen: function (channelId, value) {
+            var storeKey = 'ws-catchup-seen:' + channelId;
+
+            this.catchupMarks = this.catchupMarks || {};
+
+            if (value) {
+                this.catchupMarks[channelId] = value;
+
+                try {
+                    window.localStorage.setItem(storeKey, JSON.stringify(value));
+                } catch (error) {
+                    // Nothing to remember it in; it holds for now.
+                }
+
+                return value;
+            }
+
+            if (!this.catchupMarks[channelId]) {
+                try {
+                    var kept = JSON.parse(window.localStorage.getItem(storeKey) || 'null');
+
+                    if (kept && (typeof kept === 'object')) {
+                        this.catchupMarks[channelId] = { upto: parseInt(kept.upto, 10) || 0, day: String(kept.day || '') };
+                    }
+                } catch (error) {
+                    // No storage or nothing readable: nothing was seen.
+                }
+            }
+
+            return this.catchupMarks[channelId] || null;
+        },
+
+        // Where the catch-up line stands: on a wide screen in the tabs row,
+        // in the room right of the tabs, as wide as its words and buttons,
+        // when it fits there whole; otherwise, and under 768 px, over the
+        // conversation in the strip as before.
+        placeCatchup: function () {
+            var box = this.catchupBox;
+            var strip = this.stripNode;
+            var tabs = this.tabsNode;
+
+            if (!box || !box.isConnected || !strip || !strip.isConnected || !tabs || !tabs.isConnected) {
+                return;
+            }
+
+            var wide = window.matchMedia && window.matchMedia('(min-width: 768px)').matches;
+
+            if (wide && (box.parentNode !== tabs.parentNode)) {
+                tabs.parentNode.insertBefore(box, tabs.nextSibling);
+            }
+
+            var text = box.querySelector('.ws-catchup-text');
+            var fits = wide && text && (text.scrollWidth <= text.clientWidth + 1);
+
+            if (!fits && (box.parentNode !== strip)) {
+                strip.insertBefore(box, strip.firstChild);
+            }
         },
 
         // A file as it is shown in the conversation: a picture to open in the
