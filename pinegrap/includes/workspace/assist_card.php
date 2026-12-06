@@ -800,7 +800,10 @@ function ws_assist_cards_map($viewer, $ids, $changes)
         $items[(int) $item['job_id']][] = $item;
     }
 
-    foreach ((array) db_items("SELECT id, assist_job_id, record_type, record_id, status, error FROM ws_ai_changes WHERE assist_job_id IN (" . implode(',', $job_ids) . ") ORDER BY id") as $change) {
+    // A translation's row names its languages, so only its fields are read.
+    foreach ((array) db_items("SELECT id, assist_job_id, record_type, record_id, status, error,
+        IF(record_type IN ('translation', 'record_translation'), fields, '') AS fields
+        FROM ws_ai_changes WHERE assist_job_id IN (" . implode(',', $job_ids) . ") ORDER BY id") as $change) {
         $proposed[(int) $change['assist_job_id']][] = $change;
     }
 
