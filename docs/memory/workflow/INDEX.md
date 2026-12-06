@@ -471,12 +471,14 @@
 - bug-hunt-areas-volunteer-shifts.md: The bug hunt of volunteer shifts (VS1 to VS8, 2026-11-24): sign-up, waitlist, swaps, calls and reminders, organiser screens, erasure and export, the signed page; what it fixed and what read clean
 - bug-hunt-areas-volunteers.md: The second bug hunt of volunteer programmes, sign-up and shifts (2026-12-05, PR #13795): three faults fixed, two issues, what read clean [decision: decisions-made-product-170.md]
 - bug-hunt-areas-waf-rate-limits.md: The bug hunt in the WAF and rate limits (2026-12-01, PR #12691): the two faults fixed, what was read clean and what was seen and left
+- bug-hunt-areas-walk-in-desk-report.md: Bug hunt of the walk-in queue desk at work and the queue's report, 2026-12-06: one fault fixed (Call next at a desk closed meanwhile), what was left and why, what read clean
 - bug-hunt-areas-walk-in-queue.md: Bug hunt of the walk-in queue (WQ1-WQ9, area 6 named by the architect, 2026-11-24): six faults fixed in #11352, one decision question, what was read clean [decision: here]
 - bug-hunt-areas-walk-in-tickets.md: Bug hunt of walk-in queue tickets (taking a number, the notices, the number page), 2026-12-05: three faults fixed in #13705, issue #13709 for a decision, what read clean
 - bug-hunt-areas-webhook-payloads.md: The bug hunt in outgoing webhook bodies (webhook_payloads.php and what announces each event): what was fixed, what was read clean, what is left
 - bug-hunt-areas-webhooks-out.md: The bug hunt in outgoing webhooks and announcements (area 41, PR #11441): what was fixed, what was read clean, what is left
 - bug-hunt-areas-whatsapp-designer.md: The bug hunt in the WhatsApp template designer (area 102, 2026-12-05): what was fixed, what was read clean, what is left
 - bug-hunt-areas-whatsapp.md: The bug hunt in WhatsApp messages (WA1–WA10, architect request 3055, 2026-11-26): what was fixed, what was read clean, what is left [decision: decisions-made-workspace-23.md]
+- bug-hunt-areas-widget-entity-fields.md: Bug hunt of the record values a system widget shows beyond its tokens (includes/fn/widgets_entity_fields.php), 2026-12-06, PR #13887: three faults fixed, what read clean, what was left
 - bug-hunt-areas-widget-parts.md: Bug hunt of system widget default parts (includes/fn/widgets_parts.php), 2026-12-05, #13612: no fault found; what read clean and what was looked at and left
 - bug-hunt-areas-widgets-starters.md: Bug hunt of the designer widget starters (#13815): the layout gallery's Starters of seven widget kinds, four faults fixed, one bug issue, what read clean
 - bug-hunt-areas-wishlist-2.md: Second wishlist (Favourites) bug hunt, 2026-12-01 (PR #12762): the parts the first left and the Favourites page on a sandbox; what it fixed and read clean
