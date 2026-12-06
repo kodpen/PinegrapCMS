@@ -375,6 +375,7 @@
 - design-template-sportsclub-pages.md: Sports Club template 2.0.0: home, fixtures, results and teams on its palette blocks (match day, league table, squad by position), blocks.php, motion, tests
 - design-template-sportsclub-refresh.md: Sports Club 2.1.0 (TR44, #13502): trial session booking page, club calendar and event page with tickets, product reviews with stars, features and booking key
 - design-template-sportsclub.md: Sports Club template (pinegrap-sportsclub): teams as data, players, matches and events as collections, academy and trial requests, kit, tickets and memberships, psp- look, tests.
+- design-template-store-pages.md: Online Store template 1.4.0 (store-2): home on the Online Store family (campaign hero, Home & Living as a pinned look), shop category links, motion, what stays still, tests
 - design-template-store-reviews-affiliate.md: Store template 1.3.0 (TR8): Google Reviews on the home page, the affiliate sign-up page and its links, why the programme stays off; 1.3.1 theme pass
 - design-template-store-theme.md: Online Store template 1.3.1 (store-1): what was fixed so its pages follow the palette and the look, what keeps a fixed colour and why, what was opened on a sandbox, the tests
 - design-template-suggested-theme.md: A template's `palettes` (up to three) and `looks` (up to two) (TF5, #13274): the first pair worn at Publish, designer/template_theme, the test
