@@ -4196,6 +4196,105 @@ function pg_form_list_view_field_allowed($value, array $standard_fields, array $
     return false;
 }
 
+// A result limit of a form list view (Maximum Number of Results, Maximum
+// Number of Results Per Page): a whole number up to the unsigned INT column's
+// top, 0 for empty (no limit), null for any other text. The column clipped
+// "-5" to 0, no limit, and rounded "12.5" without a word. Pure.
+function pg_form_list_view_result_limit($value)
+{
+    if (!is_string($value) && !is_int($value)) {
+        return null;
+    }
+
+    $value = trim((string) $value);
+
+    if ($value === '') {
+        return 0;
+    }
+
+    if (!ctype_digit($value) || (strlen(ltrim($value, '0')) > 10) || ((float) $value > 4294967295)) {
+        return null;
+    }
+
+    return (int) $value;
+}
+
+// The browse field a form list view expands by default: the posted field id
+// when it is one of the view's ticked browse fields, else 0 (none). The list
+// expands only a browse field, so an unticked one showed the browse pick
+// list with nothing chosen while the screen still named it. Pure.
+function pg_form_list_view_browse_default($field_id, array $browse_field_ids)
+{
+    if ((!is_string($field_id) && !is_int($field_id)) || !ctype_digit((string) $field_id) || ((int) $field_id === 0)) {
+        return 0;
+    }
+
+    foreach ($browse_field_ids as $browse_field_id) {
+        if ((string) $browse_field_id === (string) $field_id) {
+            return (int) $field_id;
+        }
+    }
+
+    return 0;
+}
+
+// The text a form list view filter stores for the value typed on its edit
+// screen. A whole date, date and time or time is stored the way form data
+// is (a date alone on a date and time field as that day); any other text,
+// such as "2026" or "2026-11" for "contains", is kept as typed: split as a
+// date it was stored as "0000-00-2026" and the filter matched nothing. Pure.
+function pg_form_list_view_filter_value_for_storage($value, $type)
+{
+    $value = (string) $value;
+
+    if ($value === '') {
+        return '';
+    }
+
+    switch ($type) {
+        case 'date':
+            return validate_date($value) ? (string) prepare_form_data_for_input($value, 'date') : $value;
+
+        case 'date and time':
+            if (validate_date_and_time($value)) {
+                return (string) prepare_form_data_for_input($value, 'date and time');
+            }
+
+            return validate_date($value) ? (string) prepare_form_data_for_input($value, 'date') : $value;
+
+        case 'time':
+            return validate_time($value) ? (string) prepare_form_data_for_input($value, 'time') : $value;
+    }
+
+    return (string) prepare_form_data_for_input($value, $type);
+}
+
+// The text the edit screen shows for a stored filter value: a stored date,
+// date and time or time in the panel's format, any other text as it is
+// (formatted as a date, "2026" showed as "//2026"). Not escaped. Pure.
+function pg_form_list_view_filter_value_for_screen($value, $type)
+{
+    $value = (string) $value;
+
+    if (($type === 'date') || ($type === 'date and time')) {
+        if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $value)) {
+            return (string) prepare_form_data_for_output($value, 'date', false);
+        }
+
+        if (($type === 'date and time') && preg_match('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}(:\d{2})?$/', $value)) {
+            return (string) prepare_form_data_for_output($value, 'date and time', false);
+        }
+
+        return $value;
+    }
+
+    if ($type === 'time') {
+        return preg_match('/^\d{2}:\d{2}(:\d{2})?$/', $value) ? (string) prepare_form_data_for_output($value, 'time', false) : $value;
+    }
+
+    return (string) prepare_form_data_for_output($value, $type, false);
+}
+
 // This function is used by form list view to create sql for filters.
 function prepare_sql_operation($operator, $operand_1, $operand_2)
 {
