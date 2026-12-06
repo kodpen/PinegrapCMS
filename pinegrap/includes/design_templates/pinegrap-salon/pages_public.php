@@ -112,8 +112,8 @@ $public_pages[] = array(
                         $heading('h1', lang('Feel like yourself, only more so'), 'display-4 fw-semibold mb-3'),
                         $para(lang('A calm studio and a small team who listen first. Choose your service and stylist online; we confirm your time by e-mail.'), 'lead text-body-secondary mb-4'),
                         $el('div', 'd-flex flex-wrap gap-2 mb-4', lang('Buttons'), array(
-                            $link(lang('Book Now'), '{{page:appointment}}', 'btn btn-primary btn-lg rounded-pill px-4'),
-                            $link(lang('Services & Prices'), '{{page:services}}', 'btn btn-outline-secondary btn-lg rounded-pill px-4'),
+                            $link(lang('Book Now'), '{{page:appointment}}', 'btn btn-primary btn-lg px-4'),
+                            $link(lang('Services & Prices'), '{{page:services}}', 'btn btn-outline-secondary btn-lg px-4'),
                         )),
                         $el('div', 'd-flex align-items-center gap-3', lang('Rating'), array(
                             $stars(),
@@ -161,7 +161,7 @@ $public_pages[] = array(
                         $para(lang('Client favourites'), 'small text-uppercase fw-semibold text-primary mb-1'),
                         $heading('h2', lang('What clients book most'), 'h3 fw-semibold mb-3'),
                         $el('ul', 'list-group list-group-flush mb-4', lang('List'), $featured),
-                        $link(lang('Book a favourite'), '{{page:appointment}}', 'btn btn-primary rounded-pill px-4'),
+                        $link(lang('Book a favourite'), '{{page:appointment}}', 'btn btn-primary px-4'),
                     ), '', '7'),
                 ), '4', '', 'g-lg-5 align-items-center'),
             )),
@@ -183,7 +183,7 @@ $public_pages[] = array(
                         $para(lang('Booking online'), 'small text-uppercase fw-semibold text-primary mb-1'),
                         $heading('h2', lang('Booked in three steps'), 'h3 fw-semibold mb-3'),
                         $para(lang('No account needed to begin: the form opens one for you, so you can follow your booking and write to us afterwards.'), 'text-body-secondary mb-4'),
-                        $link(lang('Book Now'), '{{page:appointment}}', 'btn btn-primary rounded-pill px-4'),
+                        $link(lang('Book Now'), '{{page:appointment}}', 'btn btn-primary px-4'),
                     ), '', '5'),
                     $col(array(
                         $el('ol', 'list-unstyled mb-0', lang('List'), array(
@@ -261,7 +261,7 @@ foreach ($categories as $key => $c) {
                     $icon_tile($c['icon'], 'mb-3'),
                     $heading('h2', $c['title'], 'h3 fw-semibold mb-2'),
                     $para($c['text'], 'text-body-secondary mb-4'),
-                    $link(lang('Book this treatment'), '{{page:appointment}}', 'btn btn-outline-primary rounded-pill px-4'),
+                    $link(lang('Book this treatment'), '{{page:appointment}}', 'btn btn-outline-primary px-4'),
                 ), '', '4'),
                 $col(array(
                     $el('ul', 'list-group list-group-flush', lang('Price List'), $rows),
@@ -285,7 +285,7 @@ foreach ($packages as $p) {
                 $check_list($p['items'], 'list-unstyled small mb-4'),
                 // The package goes into the form's notes: the form has no
                 // package field, and its services are single treatments.
-                $link(lang('Book this package'), '{{page:appointment}}?' . $appointment_query(array('notes' => $p['title'])), 'btn rounded-pill ' . ($is_featured ? 'btn-primary' : 'btn-outline-primary') . ' mt-auto'),
+                $link(lang('Book this package'), '{{page:appointment}}?' . $appointment_query(array('notes' => $p['title'])), 'btn ' . ($is_featured ? 'btn-primary' : 'btn-outline-primary') . ' mt-auto'),
             )))
         )),
     ), '', '4');
@@ -317,7 +317,7 @@ $public_pages[] = array(
                             $para(lang('Good to know'), 'small text-uppercase fw-semibold text-primary mb-1'),
                             $heading('h2', lang('Before your visit'), 'h3 fw-semibold mb-3'),
                             $para(lang('Anything else? Write to us and the answer comes to your inbox.'), 'text-body-secondary mb-3'),
-                            $link(lang('Contact us'), '{{page:contact}}', 'btn btn-outline-primary rounded-pill px-4'),
+                            $link(lang('Contact us'), '{{page:contact}}', 'btn btn-outline-primary px-4'),
                         ), '', '4'),
                         $col(array(
                             $el('div', 'accordion', lang('Questions'), array(
@@ -357,7 +357,7 @@ foreach ($team as $key => $t) {
                         $para($t['role'], 'small text-primary mb-2'),
                         $para($t['bio'], 'small text-body-secondary mb-3'),
                         $el('p', 'd-flex align-items-start gap-2 small mb-3', lang('Days'), array($icon('bi-calendar-week', 'text-primary'), $span($t['days'], '', lang('Text')))),
-                        $el('a', 'btn btn-sm btn-outline-primary rounded-pill align-self-start mt-auto', lang('Link'), array(
+                        $el('a', 'btn btn-sm btn-outline-primary align-self-start mt-auto', lang('Link'), array(
                             $span(lang('Book with me'), '', lang('Link Text')),
                             $span($t['name'], 'visually-hidden', lang('Name')),
                         ), array('href' => '{{page:appointment}}?' . $appointment_query(array('stylist' => $t['name'] . ' · ' . $t['role'])))),
@@ -379,7 +379,7 @@ $public_pages[] = array(
         $el('section', 'py-5', lang('Team'), array(
             $container(array(
                 $row($member_profiles, '4'),
-                $el('div', 'alert alert-light border d-flex gap-2 mt-4 mb-0', lang('Note'), array(
+                $el('div', 'alert alert-primary d-flex gap-2 mt-4 mb-0', lang('Note'), array(
                     $icon('bi-info-circle', 'mt-1'),
                     $span(lang('No preference? Choose "No preference" on the booking form and we book you with the first stylist free for the service.'), '', lang('Text')),
                 )),

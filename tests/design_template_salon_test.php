@@ -682,3 +682,31 @@ function test_salon_places_map()
 	pg_assert_contains('.pg-map-list', $styles[0]['content'], 'the cards\' grid rule');
 	pg_assert_contains('.pg-map-picture', $styles[0]['content'], 'the picture rule');
 }
+
+// The pages follow the palette and the look (1.3.1): no button carries a
+// pill corner no look changes (an e-mail's keeps its inline look), the team note wears the palette's tint
+// instead of a fixed light grey, and the sample portraits are neutral.
+function test_salon_follows_the_theme()
+{
+	$tpl = _pg_tpl_include(PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-salon.php');
+	pg_assert_true(version_compare($tpl['version'], '1.3.1', '>='), 'the version moved');
+	$nodes = array();
+	foreach (array($tpl['pages'], $tpl['widgets'], $tpl['shared']) as $list) {
+		foreach ($list as $item) {
+			if (isset($item['tree'])) _test_salon_nodes($item['tree'], $nodes);
+		}
+	}
+	$pill_buttons = array();
+	foreach ($nodes as $n) {
+		$cls = ' ' . (isset($n['props']['cssClass']) ? $n['props']['cssClass'] : '') . ' ';
+		// An e-mail's button keeps its inline look: a mail client reads no theme.
+		$inline = false;
+		foreach (isset($n['props']['_attrs']) ? $n['props']['_attrs'] : array() as $a) if ($a['name'] === 'style') $inline = true;
+		if (!$inline && strpos($cls, ' btn ') !== false && strpos($cls, ' rounded-pill ') !== false) $pill_buttons[] = trim($cls);
+	}
+	pg_assert_same(array(), $pill_buttons, 'no button with rounded-pill: the look gives the corner');
+	$json = json_encode(array($tpl['pages'], $tpl['widgets'], $tpl['shared']));
+	pg_assert_same(0, preg_match('/\balert-light\b/', $json), 'no fixed light alert');
+	pg_assert_same(0, strpos($json, 'fce7f3') !== false ? 1 : 0, 'no pink sample portrait');
+	pg_assert_true(strpos($json, 'f1f5f9\/334155') !== false, 'neutral sample portraits');
+}

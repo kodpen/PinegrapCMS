@@ -117,8 +117,8 @@ $account_pages[] = array(
                         $heading('h1', lang('Welcome to the staff area'), 'display-6 fw-semibold mb-3'),
                         $para(lang('The coming bookings, the conversations with clients and the blog are kept here. To confirm or cancel a booking, open it and press Change Status; what you write under it reaches the client by e-mail.'), 'lead text-body-secondary mb-4'),
                         $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
-                            $link(lang('Open the control panel'), $panel_url, 'btn btn-primary rounded-pill px-4'),
-                            $link(lang('All Bookings'), '{{page:my_appointments}}', 'btn btn-outline-primary rounded-pill px-4'),
+                            $link(lang('Open the control panel'), $panel_url, 'btn btn-primary px-4'),
+                            $link(lang('All Bookings'), '{{page:my_appointments}}', 'btn btn-outline-primary px-4'),
                         )),
                     ), '', '8'),
                 )),
@@ -354,7 +354,7 @@ $account_widgets = array(
         'tree'   => $widget_root(array(
             $el('div', 'd-flex align-items-center gap-1 gap-sm-2', lang('Signed Out'), array(
                 $link(lang('Log In'), '#', 'btn btn-sm btn-link link-body-emphasis text-decoration-none text-nowrap', array(), array('_bindings' => array('href' => '__login_url'))),
-                $link(lang('Sign Up'), '#', 'btn btn-sm btn-outline-primary rounded-pill text-nowrap', array(), array('_bindings' => array('href' => '__register_url'))),
+                $link(lang('Sign Up'), '#', 'btn btn-sm btn-outline-primary text-nowrap', array(), array('_bindings' => array('href' => '__register_url'))),
             ), $show_when('is_signed_out')),
             $el('div', 'dropdown', lang('Signed In'), array(
                 $el('button', 'btn btn-link d-flex align-items-center gap-2 p-0 border-0 link-body-emphasis text-decoration-none text-nowrap dropdown-toggle', lang('Account Button'), array(
@@ -405,7 +405,7 @@ $account_widgets = array(
                             $para(lang('Welcome back'), 'small text-body-secondary mb-1'),
                             $heading('h1', lang('Jane Cooper'), 'h4 fw-semibold mb-1', $bind('__display_name')),
                             $para(lang('jane.cooper@example.com'), 'small text-body-secondary mb-3', $bind('email_address')),
-                            $link(lang('Log out'), '#', 'btn btn-sm btn-outline-secondary rounded-pill', array(), array('_bindings' => array('href' => '__logout_url'))),
+                            $link(lang('Log out'), '#', 'btn btn-sm btn-outline-secondary', array(), array('_bindings' => array('href' => '__logout_url'))),
                         )),
                         $el('nav', 'list-group', lang('Account Menu'), $account_links, array('_attrs' => array($attr('aria-label', lang('My Account'))))),
                     ), '', '4'),
@@ -420,8 +420,8 @@ $account_widgets = array(
                                     )),
                                 )),
                                 $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
-                                    $link(lang('My Appointments'), '{{page:my_appointments}}', 'btn btn-primary rounded-pill px-4'),
-                                    $link(lang('Book an Appointment'), '{{page:appointment}}', 'btn btn-outline-primary rounded-pill px-4'),
+                                    $link(lang('My Appointments'), '{{page:my_appointments}}', 'btn btn-primary px-4'),
+                                    $link(lang('Book an Appointment'), '{{page:appointment}}', 'btn btn-outline-primary px-4'),
                                 )),
                             )),
                         )),

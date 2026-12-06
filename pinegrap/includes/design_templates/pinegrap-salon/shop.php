@@ -141,7 +141,7 @@ $shop_card = function ($p) use ($el, $link, $span, $col, $bind, $icon_tile, $sho
                 )),
                 $el('div', 'd-flex align-items-center justify-content-between gap-3 mt-auto pt-3', lang('Buy Line'), array(
                     $span($shop_money($p['price']), 'fw-semibold fs-5', lang('Price'), $bind('__price_formatted')),
-                    $shop_button(lang('Add to cart'), 'position-relative z-2 text-nowrap rounded-pill'),
+                    $shop_button(lang('Add to cart'), 'position-relative z-2 text-nowrap'),
                 )),
             )),
         )),

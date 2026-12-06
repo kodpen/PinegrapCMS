@@ -71,7 +71,7 @@ $booking_pages[] = array(
                         $el('div', 'p-4 rounded-4 border border-primary-subtle mb-4', lang('Book a Free Time'), array(
                             $heading('h2', lang('Pick a free time now'), 'h5 fw-semibold mb-2'),
                             $para(lang('Choose the service, the stylist and one of the free times; the time is yours at once.'), 'small text-body-secondary mb-3'),
-                            $link(lang('Book Online'), '{{page:book_online}}', 'btn btn-sm btn-outline-primary rounded-pill px-3'),
+                            $link(lang('Book Online'), '{{page:book_online}}', 'btn btn-sm btn-outline-primary px-3'),
                         )),
                         $el('div', 'p-4 rounded-4 bg-body-tertiary mb-4', lang('How It Works'), array(
                             $heading('h2', lang('What happens next'), 'h5 fw-semibold mb-3'),
@@ -124,7 +124,7 @@ $booking_pages[] = array(
                         $el('div', 'p-4 rounded-4 bg-body-tertiary mb-4', lang('Ask First'), array(
                             $heading('h2', lang('Rather ask first?'), 'h5 fw-semibold mb-2'),
                             $para(lang('For a first colour, a bridal look or a package, send us a request and we will find the right time together.'), 'small text-body-secondary mb-3'),
-                            $link(lang('Request Booking'), '{{page:appointment}}', 'btn btn-sm btn-outline-primary rounded-pill px-3'),
+                            $link(lang('Request Booking'), '{{page:appointment}}', 'btn btn-sm btn-outline-primary px-3'),
                         )),
                         $el('div', 'p-4 rounded-4 border', lang('Opening hours'), array(
                             $heading('h2', lang('Opening hours'), 'h5 fw-semibold mb-3'),
@@ -176,7 +176,7 @@ $booking_pages[] = array(
                                 $span(lang('Time for the next visit?'), '', lang('Text')),
                             )),
                             $para(lang('Book again in two minutes; the details you gave last time are filled in for you.'), 'small text-body-secondary mb-3'),
-                            $link(lang('Book Now'), '{{page:appointment}}', 'btn btn-sm btn-primary rounded-pill px-3'),
+                            $link(lang('Book Now'), '{{page:appointment}}', 'btn btn-sm btn-primary px-3'),
                         )),
                         $el('div', 'p-4 rounded-4 border', lang('Change or Cancel'), array(
                             $heading('h2', lang('Need to change or cancel?'), 'h6 fw-bold mb-2'),
@@ -336,7 +336,7 @@ $booking_widgets = array(
             $agree('sl-book-consent', 'consent', lang('I agree that the salon keeps these details to arrange my visits, as its privacy notice explains.'), true),
             $captcha(),
             $el('div', 'd-flex flex-wrap align-items-center gap-3', lang('Send Area'), array(
-                $submit(lang('Request Booking'), 'btn btn-primary btn-lg rounded-pill px-4'),
+                $submit(lang('Request Booking'), 'btn btn-primary btn-lg px-4'),
                 $para(lang('We confirm by e-mail, usually within the hour.'), 'small text-body-secondary mb-0'),
             )),
             $loop(array()),
@@ -372,7 +372,7 @@ $booking_widgets = array(
                             $icon('bi-calendar-x', 'display-5 text-body-tertiary'),
                             $heading('h2', lang('Appointment not found'), 'h3 fw-semibold mt-3'),
                             $para(lang('This appointment could not be found, or it is not yours to see.'), 'text-body-secondary mb-4', $bind('not_found')),
-                            $link(lang('My Appointments'), '{{page:my_appointments}}', 'btn btn-primary rounded-pill px-4'),
+                            $link(lang('My Appointments'), '{{page:my_appointments}}', 'btn btn-primary px-4'),
                         ), $show_when('record_not_found')),
                         $el('div', '', lang('Booking'), array(
                             $el('div', 'alert alert-success d-flex gap-2', lang('Sent Notice'), array(
@@ -387,7 +387,7 @@ $booking_widgets = array(
                                 )),
                                 // The single-use set password link, for the person who sent the form
                                 // while it is live; the sentence below covers a used or expired link.
-                                $link(lang('Set your password'), '#', 'btn btn-sm btn-primary rounded-pill', array(),
+                                $link(lang('Set your password'), '#', 'btn btn-sm btn-primary', array(),
                                     array('_bindings' => array('href' => '__new_account_set_password_url', 'eo_visible_if' => 'has_set_password_link'))),
                                 $para(lang('You can set a password with "Forgot password" on the sign-in page.'), 'small mt-2 mb-0'),
                             ), $show_when('has_new_account')),
