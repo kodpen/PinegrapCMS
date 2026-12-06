@@ -233,3 +233,23 @@ function test_google_reviews_state_merge()
 	$moved = array('key' => 'AIzaOld', 'place_id' => 'ChIJOtherPlace_000000', 'cache' => array());
 	pg_assert_same(null, pg_grev_state_merge($moved, 'AIzaOld', 'ChIJN1t_tDeuEmsRUsoyG83frY4', 'en', $entry, $now), 'another place saved meanwhile: the old answer is dropped');
 }
+
+// The job reads again only a language a page asked for within the ceiling:
+// its own reads renewed fetched_at, so a language once drawn (a bot on a
+// language prefix, a language taken off the site) was read, and billed by
+// Google, every hour for good. A page renews its ask at most hourly.
+function test_google_reviews_job_reads_asked_languages()
+{
+	$now = 1800000000;
+	$stale = array('fetched_at' => $now - PG_GREV_FRESH - 1, 'tried_at' => $now - PG_GREV_FRESH - 1, 'place' => array('name' => 'x'));
+
+	pg_assert_true(pg_grev_job_due($stale + array('asked_at' => $now - 60), $now), 'asked lately and stale: read');
+	pg_assert_false(pg_grev_job_due($stale + array('asked_at' => $now - PG_GREV_KEEP - 1), $now), 'no page asked within the ceiling: not read');
+	pg_assert_false(pg_grev_job_due($stale, $now), 'never asked: not read');
+	pg_assert_false(pg_grev_job_due(array('fetched_at' => $now - 60, 'tried_at' => $now - 60, 'asked_at' => $now), $now), 'fresh: not read');
+
+	pg_assert_true(pg_grev_ask_stale(array('asked_at' => $now - PG_GREV_FRESH - 1), $now), 'an ask older than an hour is renewed');
+	pg_assert_false(pg_grev_ask_stale(array('asked_at' => $now - 60), $now), 'a recent ask is not written again');
+	pg_assert_true(pg_grev_ask_stale(array('fetched_at' => $now), $now), 'no ask kept yet');
+	pg_assert_false(pg_grev_ask_stale(null, $now), 'nothing kept: the page reads, which counts as its ask');
+}
