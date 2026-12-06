@@ -144,6 +144,16 @@ function test_feedback_followup_escalation_due()
 	pg_assert_false(pg_feedback_escalation_due(array('task_id' => 0) + $row, 'todo', $opened, 11, $now), 'no task');
 }
 
+function test_feedback_followup_escalation_only_to_a_usable_user()
+{
+	$sql = pg_feedback_escalation_query(1800000000, ' AND u.user_disabled_at = 0');
+
+	pg_assert_contains('JOIN user u ON u.user_id = s.escalation_user_id', $sql, 'a deleted escalation user is never added');
+	pg_assert_contains('AND u.user_disabled_at = 0', $sql, 'nor a disabled one; the answer waits for an enabled one');
+	pg_assert_contains("(r.answered_at > '" . (1800000000 - 90 * 86400) . "')", $sql, 'answers of the last 90 days');
+	pg_assert_contains('LIMIT 200', $sql);
+}
+
 function test_feedback_followup_outcomes()
 {
 	pg_assert_same(array(1, 2, 3), array_keys(pg_feedback_outcomes()), 'called, solved, not reached');
