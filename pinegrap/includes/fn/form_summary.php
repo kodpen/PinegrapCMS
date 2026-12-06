@@ -209,7 +209,11 @@ function pg_form_summary_queries($filter, $page_ids, array $counted = array())
             'params' => array_merge($joined['params'], array_map(function ($id) { return (string) (int) $id; }, array_values($counted))),
         ) : null,
         'values' => array(
-            'sql' => 'SELECT LEFT(form_data.data, 255) AS answer, COUNT(DISTINCT forms.id) AS answers '
+            // Grouped by the exact text: the column's collation folds case,
+            // accents and trailing spaces, so an option renamed from "yes"
+            // to "Yes" would share one group with its old answers under
+            // either spelling, and the option's bar could read 0.
+            'sql' => 'SELECT CAST(LEFT(form_data.data, 255) AS BINARY) AS answer, COUNT(DISTINCT forms.id) AS answers '
                 . $joined['sql'] . $field . " AND (form_data.data <> '')"
                 . ' GROUP BY answer',
             'params' => $joined['params'],
@@ -221,11 +225,12 @@ function pg_form_summary_queries($filter, $page_ids, array $counted = array())
                 . ' ORDER BY forms.submitted_timestamp DESC, forms.id DESC LIMIT ' . pg_form_summary_latest_count(),
             'params' => $joined['params'],
         ),
-        // A ranking's answer is its options one a line: each order once.
+        // A ranking's answer is its options one a line: each order once,
+        // by its exact text as the values are.
         'ranks' => array(
-            'sql' => 'SELECT form_data.data AS answer, COUNT(DISTINCT forms.id) AS answers '
+            'sql' => 'SELECT CAST(form_data.data AS BINARY) AS answer, COUNT(DISTINCT forms.id) AS answers '
                 . $joined['sql'] . $field . " AND (form_data.data <> '')"
-                . ' GROUP BY form_data.data',
+                . ' GROUP BY answer',
             'params' => $joined['params'],
         ),
         // An "Other" answer with a text is "<label>: <text>"; the LIKE

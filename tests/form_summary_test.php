@@ -417,7 +417,8 @@ function test_form_summary_ranking_by_average_place()
 		array('id' => '21', 'name' => 'rank', 'label' => 'Rank them', 'type' => 'text area', 'office_use_only' => '0',
 			'rules' => '{"kind":{"is":"ranking","options":["Price","Speed"]}}'),
 	);
-	$db['GROUP BY form_data.data'] = array(array('answer' => "Speed\nPrice", 'answers' => '2'));
+	// Asked before the values' pattern, which the query holds too.
+	$db = array('CAST(form_data.data AS BINARY)' => array(array('answer' => "Speed\nPrice", 'answers' => '2'))) + $db;
 	$entry = form_summary_test_summary($log, null, $db)['fields'][0];
 
 	pg_assert_same('ranking', $entry['shape']);
@@ -545,4 +546,18 @@ function test_form_summary_rich_text_answer_is_plain()
 			pg_assert_contains('form_data.type AS type', $query['sql']);
 		}
 	}
+}
+
+function test_form_summary_values_grouped_by_exact_text()
+{
+	// The answers column's collation folds case, accents and trailing
+	// spaces: an option renamed from "yes" to "Yes" would fold its old and
+	// new answers into one group under either spelling, and the option's
+	// bar could read 0. The values are grouped by their exact bytes.
+	$queries = pg_form_summary_queries(form_summary_test_filter(), 44);
+
+	pg_assert_contains('CAST(LEFT(form_data.data, 255) AS BINARY) AS answer', $queries['values']['sql']);
+	pg_assert_contains('GROUP BY answer', $queries['values']['sql']);
+	pg_assert_contains('SELECT CAST(form_data.data AS BINARY) AS answer', $queries['ranks']['sql']);
+	pg_assert_contains('GROUP BY answer', $queries['ranks']['sql']);
 }
