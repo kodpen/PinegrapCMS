@@ -193,3 +193,22 @@ function test_design_file_form_name_keeps_an_unchanged_stored_name()
 	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_design_file.php');
 	pg_assert_contains('$name = pg_design_file_form_name($name_posted, $stored_name);', $screen, 'the screen saves under the kept name');
 }
+
+// A cell left with the value it opened with writes nothing: no new Last
+// Modified, no Site Log line, no audit row. A description stored with the
+// line breaks a form posts (CRLF) is the same text the cell sends back (LF).
+function test_design_file_quick_same_value_writes_nothing()
+{
+	$file = pg_test_design_file_quick_row(array('description' => "Main\r\nstyles"));
+
+	pg_assert_true(pg_design_file_quick_same($file, 'name', ' site.css '), 'the stored name, typed with spaces around it');
+	pg_assert_true(pg_design_file_quick_same($file, 'folder', '3'), 'the stored folder');
+	pg_assert_true(pg_design_file_quick_same($file, 'description', "Main\nstyles"), 'the stored description, its line breaks as the cell sends them');
+	pg_assert_false(pg_design_file_quick_same($file, 'name', 'Site.css'), 'another case is a rename');
+	pg_assert_false(pg_design_file_quick_same($file, 'folder', '4'), 'another folder');
+	pg_assert_false(pg_design_file_quick_same($file, 'description', 'Main styles'), 'another description');
+
+	$list = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/design_file_list_edit.php');
+	$same = strpos($list, 'pg_design_file_quick_same($file, $field, $value)');
+	pg_assert_true(($same !== false) && ($same < strpos($list, 'pg_design_file_form_save((int) $id')), 'checked before the save');
+}

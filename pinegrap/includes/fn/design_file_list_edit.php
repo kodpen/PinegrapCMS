@@ -172,6 +172,28 @@ function pg_design_file_quick_post(array $file, $field, $value)
 }
 
 /**
+ * Whether a change made on the list leaves the file as it is stored: the
+ * name typed again (trimmed), the same folder, the same description. Line
+ * breaks are compared as the cell sends them (LF), since the edit screen's
+ * form stores CRLF. Pure.
+ *
+ * @param array  $file  pg_design_file_list_sql() row
+ * @param string $field
+ * @param mixed  $value pg_list_edit_request()'s value
+ * @return bool
+ */
+function pg_design_file_quick_same(array $file, $field, $value)
+{
+    $lines = function (array $post) {
+        $post['description'] = str_replace("\r\n", "\n", $post['description']);
+
+        return $post;
+    };
+
+    return $lines(pg_design_file_quick_post($file, '', '')) === $lines(pg_design_file_quick_post($file, $field, $value));
+}
+
+/**
  * A design file's cells on the list, with their quick edit attributes, and
  * whether it is an image the image editor opens.
  *
@@ -314,6 +336,14 @@ function pg_design_file_quick_update($id, $field, $value, array $user, array $qu
 
     if (!$file) {
         return $refuse(lang('Record not found.'));
+    }
+
+    // The value the cell opened with writes nothing (no new Last
+    // Modified, Site Log line or audit row); the row is drawn as stored.
+    if (pg_design_file_quick_same($file, $field, $value)) {
+        $built = pg_design_file_list_cells($file, $quick_edit, false, PATH . SOFTWARE_DIRECTORY . '/view_design_files.php');
+
+        return pg_design_file_quick_saved($built['cells'], $field);
     }
 
     $post = pg_design_file_quick_post($file, $field, $value);
