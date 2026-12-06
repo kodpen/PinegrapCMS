@@ -78,3 +78,49 @@ function test_billing_information_query_value_and_custom_field_errors()
 	pg_assert_contains("lang(array('string' => '{var:1} is required.', 'vars' => h(\$custom_field_1_label)))", $handler, 'custom field 1');
 	pg_assert_contains("lang(array('string' => '{var:1} is required.', 'vars' => h(\$custom_field_2_label)))", $handler, 'custom field 2');
 }
+
+// The starter tree draws the tax number box with maxlength 11 (a Turkish
+// id). A store outside Turkey takes an EU VAT id with its prefix
+// (NL123456789B01 is 14 characters), as the classic page and the express
+// order widget do.
+function test_billing_information_widget_tax_number_box_fits_vat_id()
+{
+	$tree = array('type' => 'semantic', 'props' => array('tag' => 'div'), 'children' => array(
+		array('type' => 'semantic', 'props' => array('tag' => 'input', '_attrs' => array(
+			array('name' => 'type', 'value' => 'text'), array('name' => 'name', 'value' => 'tax_number'), array('name' => 'maxlength', 'value' => '11'))), 'children' => array()),
+		array('type' => 'semantic', 'props' => array('tag' => 'input', '_attrs' => array(
+			array('name' => 'name', 'value' => 'tax_office'), array('name' => 'maxlength', 'value' => '100'))), 'children' => array()),
+	));
+	$tr = $tree;
+	pg_bi_fit_tax_number($tr, 'TR');
+	pg_assert_same($tree, $tr, 'a Turkish store keeps the box');
+	pg_bi_fit_tax_number($tree, 'DE');
+	pg_assert_same(array('name' => 'maxlength', 'value' => '20'), $tree['children'][0]['props']['_attrs'][2], 'widened to the column');
+	pg_assert_same(array('name' => 'maxlength', 'value' => '100'), $tree['children'][1]['props']['_attrs'][1], 'the tax office box is left alone');
+}
+
+// A guest's tax number lives only on the order's contact: coming back to the
+// billing step from the order preview showed the box empty, and the next
+// submit wrote that empty value over the contact's number.
+function test_billing_information_widget_guest_tax_number()
+{
+	$order = array('billing_first_name' => 'Ada');
+	$v = pg_bi_start_values($order, array(), false, array('tax_number' => 'DE123456789', 'tax_office' => 'Berlin'));
+	pg_assert_same('DE123456789', $v['tax_number'], 'from the order\'s contact');
+	pg_assert_same('Berlin', $v['tax_office'], 'tax office too');
+	$v = pg_bi_start_values($order, array('tax_number' => '123'), false, array('tax_number' => 'DE123456789'));
+	pg_assert_same('123', $v['tax_number'], 'a member\'s own card wins');
+	pg_assert_same('', pg_bi_start_values($order, array(), false)['tax_number'], 'no card, no number');
+}
+
+// opt_in_displayed=true tells the handler the visitor answered the e-mail
+// box, and a consent row is written. A tree without the box (deleted, or in
+// a dropped block) posted it too, and an untouched checkout was logged as a
+// refusal.
+function test_billing_information_widget_opt_in_displayed()
+{
+	pg_assert_same('true', pg_bi_opt_in_displayed(true, true), 'offered and drawn');
+	pg_assert_same('', pg_bi_opt_in_displayed(true, false), 'offered but not drawn: no answer');
+	pg_assert_same('false', pg_bi_opt_in_displayed(false, false), 'a contact already opted in keeps the opt-in');
+	pg_assert_same('false', pg_bi_opt_in_displayed(false, true), 'not offered');
+}
