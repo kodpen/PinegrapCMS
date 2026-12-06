@@ -164,7 +164,7 @@
             part.appendChild(note(K, trial.cost));
 
             if (trial.list) {
-                list.appendChild(step(K, 'skip', labels.found, trial.found_line).item);
+                list.appendChild(step(K, 'ok', labels.found, trial.found_line).item);
                 part.appendChild(list);
             }
 
@@ -286,10 +286,14 @@
         (data.lines || []).forEach(function (line) {
             var item = K.el('li', 'mb-1');
 
+            if (line.time) {
+                item.appendChild(K.el('span', 'pg-text-meta me-2', line.time));
+            }
+
             item.appendChild(K.el('span', 'fw-semibold', line.text || ''));
 
-            if ((line.detail || []).length) {
-                item.appendChild(K.el('span', 'pg-text-meta ms-2', line.detail.join(' · ')));
+            if (line.detail) {
+                item.appendChild(K.el('span', 'pg-text-meta', ' · ' + line.detail));
             }
 
             lines.appendChild(item);

@@ -110,11 +110,13 @@ function test_workspace_flow_assist_trial_writes_nothing()
 		}
 	}
 
-	// A proposal is kept with the state trial, never pending.
-	pg_assert_contains("'trial'", workspace_flow_assist_trial_test_source('ws_assist_trial_keep'), 'kept as a trial proposal');
+	// A proposal is kept under the trial's job, never pending.
+	$keep = workspace_flow_assist_trial_test_source('ws_assist_trial_keep');
+	pg_assert_contains("'stale'", $keep, 'kept in a state no decision takes');
+	pg_assert_false(strpos($keep, "'pending'") !== false, 'never pending');
 
 	// A trial proposal is never waited for, applied at once or counted applied.
-	$counts = ws_assist_counts(array(array('status' => 'proposed')), array(array('status' => 'trial')));
+	$counts = ws_assist_counts(array(array('status' => 'proposed')), array(array('status' => 'stale')));
 	pg_assert_same(0, $counts['pending'], 'the job does not wait for a trial proposal');
 	pg_assert_same(0, $counts['applied'], 'nothing applied');
 	pg_assert_contains("'pending'", workspace_flow_assist_trial_test_source('ws_assist_apply_at_once'), 'only a pending change is applied at once');
@@ -128,8 +130,14 @@ function test_workspace_flow_assist_trial_writes_nothing()
 
 function test_workspace_flow_assist_trial_refused_on_every_path()
 {
-	pg_assert_true(ws_assist_trial_refusal(array('status' => 'trial')) !== '', 'a trial proposal is refused');
-	pg_assert_same('', ws_assist_trial_refusal(array('status' => 'pending')), 'a proposal of a real run is not');
+	pg_assert_true(ws_assist_trial_refusal(array('assist_job_id' => 4), array('id' => 4, 'trial' => 1)) !== '', 'a trial proposal is refused');
+	pg_assert_same('', ws_assist_trial_refusal(array('assist_job_id' => 5), array('id' => 5, 'trial' => 0)), 'a proposal of a real run is not');
+	pg_assert_same('', ws_assist_trial_refusal(array('assist_job_id' => 0), array('trial' => 1)), 'nor one of no job');
+
+	// The drawer shows it as a trial's, with no button to decide it.
+	$context = workspace_flow_assist_trial_test_source('ws_assist_diff_context');
+	pg_assert_contains('ws_assist_trial_is($job)', $context, 'the drawer knows a trial');
+	pg_assert_contains("\$change['status'] = 'trial'", $context, 'and says so');
 
 	// The check refuses it before anything else is read of it.
 	$check = workspace_flow_assist_trial_test_source('ws_change_apply_check');
@@ -215,10 +223,11 @@ function test_workspace_flow_assist_trial_rows()
 		array('id' => 3, 'position' => 3, 'record_type' => 'page', 'record_id' => 7, 'title' => 'Summer sale', 'status' => 'nothing', 'note' => ''),
 		array('id' => 4, 'position' => 4, 'record_type' => 'page', 'record_id' => 8, 'title' => 'Old', 'status' => 'skipped', 'note' => ''),
 		array('id' => 5, 'position' => 5, 'record_type' => 'page', 'record_id' => 9, 'title' => 'Broken', 'status' => 'failed', 'note' => 'No answer.'),
+		array('id' => 6, 'position' => 6, 'record_type' => 'page', 'record_id' => 10, 'title' => 'Late', 'status' => 'left', 'note' => ''),
 	);
 	$changes = array(
-		array('id' => 40, 'record_type' => 'page', 'record_id' => 5, 'status' => 'trial'),
-		array('id' => 41, 'record_type' => 'page_tr', 'record_id' => 5, 'status' => 'trial'),
+		array('id' => 40, 'record_type' => 'page', 'record_id' => 5, 'status' => 'stale'),
+		array('id' => 41, 'record_type' => 'page_tr', 'record_id' => 5, 'status' => 'stale'),
 	);
 	$lines = array(
 		array('kind' => 'question', 'item' => 3, 'values' => array('text' => 'The sale is over; take it out of search?')),
@@ -228,7 +237,8 @@ function test_workspace_flow_assist_trial_rows()
 		return ($type === 'page_tr') ? 'page' : $type;
 	});
 
-	pg_assert_same(array('ok', 'skip', 'question', 'skip', 'failed'), array_column($rows, 'state'), 'each record\'s state');
+	pg_assert_same(array('ok', 'skip', 'question', 'skip', 'failed', 'skip'), array_column($rows, 'state'), 'each record\'s state');
+	pg_assert_true($rows[5]['text'] !== $rows[1]['text'], 'a record not reached is not said to be up to date');
 	pg_assert_same(40, $rows[0]['change'], 'See the difference opens its first proposal');
 	pg_assert_contains('2', $rows[0]['text'], 'two proposals');
 	pg_assert_contains('take it out of search', $rows[2]['text'], 'the question it would ask');
