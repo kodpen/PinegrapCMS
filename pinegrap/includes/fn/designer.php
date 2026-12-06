@@ -1416,6 +1416,47 @@ function _sc_unique_name($desired)
 }
 
 /**
+ * Inserts a shared component row, its name made free first
+ * (_sc_unique_name()): the panel's create, which the Page Design Studio's
+ * new widgets and component copies post to, and the component copy a
+ * duplicated converted common region gets
+ * (pg_common_region_duplicate_component()).
+ *
+ * @param array $row      name, tree_json; optional description,
+ *                        system_region_config (null for none), category,
+ *                        content_editable (written only when given: the
+ *                        column needs pg_shared_component_content_ready())
+ * @param int   $user_id  created_by
+ * @return array|null  array('id' => int, 'name' => string), null when the insert failed
+ */
+function pg_shared_component_insert(array $row, $user_id)
+{
+    $name = _sc_unique_name((string) $row['name']);
+    $now = time();
+    $cols = array(
+        'name' => $name,
+        'description' => isset($row['description']) ? (string) $row['description'] : '',
+        'tree_json' => (string) $row['tree_json'],
+        'system_region_config' => isset($row['system_region_config']) ? (string) $row['system_region_config'] : null,
+        'category' => isset($row['category']) ? (string) $row['category'] : '',
+        'created_by' => (int) $user_id,
+        'created_at' => $now,
+        'updated_at' => $now,
+    );
+    if (array_key_exists('content_editable', $row)) {
+        $cols['content_editable'] = $row['content_editable'] ? 1 : 0;
+    }
+    // db_q(): a failed insert answers false instead of ending the request,
+    // so a caller can undo what it wrote before.
+    if (!db_q("INSERT INTO shared_components (" . implode(', ', array_keys($cols)) . ")
+            VALUES (" . implode(', ', array_fill(0, count($cols), '?')) . ")", array_values($cols))) {
+        return null;
+    }
+    $sid = (int) mysqli_insert_id(db::$con);
+    return ($sid > 0) ? array('id' => $sid, 'name' => $name) : null;
+}
+
+/**
  * The HTML of a shared component drawn where a classic <cregion> tag of a
  * converted common region stands. The page's own passes for components,
  * widgets and custom PHP have run by the time the common regions are

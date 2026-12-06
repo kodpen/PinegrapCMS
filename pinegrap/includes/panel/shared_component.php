@@ -153,22 +153,25 @@ function pg_panel_shared_component($request, $action)
             if ($sc_src_cfg !== null && ($sc_src_cfg === '' || json_decode($sc_src_cfg) === null)) {
                 respond(array('status' => 'error', 'message' => lang('Invalid system region config.')));
             }
-            // Auto-suffix if name taken: "Hero [1]", "Hero [2]", ...
-            $sc_name = _sc_unique_name($sc_name);
-            $sc_now  = time();
-            $sc_cfg_sql = ($sc_src_cfg !== null) ? "'" . e($sc_src_cfg) . "'" : 'NULL';
             // Only the import's marker is taken ("import:<project>"): it
             // lets a design that is never published discard the rows its
             // import made (pg_design_template_discard()).
             $sc_cat = isset($request['category']) && is_string($request['category']) ? trim($request['category']) : '';
             if (strpos($sc_cat, 'import:') !== 0) $sc_cat = '';
             $sc_cat = mb_substr($sc_cat, 0, 100);
-            db("INSERT INTO shared_components (name, description, tree_json, system_region_config, category, created_by, created_at, updated_at)
-                    VALUES ('" . e($sc_name) . "', '" . e($sc_desc) . "', '" . e($sc_tree) . "',
-                            $sc_cfg_sql, '" . e($sc_cat) . "', '" . (int)$user['id'] . "', '$sc_now', '$sc_now')");
-            $sc_new_id = mysqli_insert_id(db::$con);
-            pg_audit_record('create', 'shared_components', $sc_new_id);
-            respond(array('status' => 'success', 'id' => $sc_new_id, 'name' => $sc_name));
+            // The name gets a suffix when taken: "Hero [1]", "Hero [2]", ...
+            $sc_made = pg_shared_component_insert(array(
+                'name' => $sc_name,
+                'description' => $sc_desc,
+                'tree_json' => $sc_tree,
+                'system_region_config' => $sc_src_cfg,
+                'category' => $sc_cat,
+            ), (int)$user['id']);
+            if ($sc_made === null) {
+                respond(array('status' => 'error', 'message' => lang('The operation failed.')));
+            }
+            pg_audit_record('create', 'shared_components', $sc_made['id']);
+            respond(array('status' => 'success', 'id' => $sc_made['id'], 'name' => $sc_made['name']));
             break;
 
         // ── UPDATE (tree_json) ────────────────────────────────────────────
