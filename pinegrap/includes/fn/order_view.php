@@ -175,15 +175,17 @@ function pg_order_view_line_meta_part($label_html, $value_html)
 /**
  * The "Taken from stock: a of b" part of a line row's grey line, for a line
  * whose sale took fewer units than its quantity (stock_taken recorded and
- * below it; a back order line too); '' otherwise.
+ * below it; a back order line too) while its product tracks stock; ''
+ * otherwise.
  *
  * @param mixed $taken    order_items.stock_taken, null for not recorded
  * @param int   $quantity the line's quantity
+ * @param mixed $tracked  products.inventory (1 tracks stock)
  * @return string
  */
-function pg_order_view_stock_taken_fact($taken, $quantity)
+function pg_order_view_stock_taken_fact($taken, $quantity, $tracked = true)
 {
-    if (!pg_stock_taken_short($taken, $quantity)) {
+    if (!pg_stock_taken_short($taken, $quantity, $tracked)) {
         return '';
     }
 

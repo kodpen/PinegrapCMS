@@ -1369,6 +1369,7 @@ if (!$_POST) {
                         order_items.show_shipped_quantity,
                         order_items.shipped_quantity,
                         " . $stock_taken_column . "
+                        products.inventory AS stock_tracked,
                         products.id as product_id,
                         products.image_name as image_name,
                         products.short_description,
@@ -1622,7 +1623,7 @@ if (!$_POST) {
                     'name_html' => $output_product_name,
                     'image_html' => $output_image,
                     'meta' => array_merge($output_line_meta, array(
-                        ($status == 'cancelled') ? '' : pg_order_view_stock_taken_fact($order_item['stock_taken'], $quantity),
+                        ($status == 'cancelled') ? '' : pg_order_view_stock_taken_fact($order_item['stock_taken'], $quantity, $order_item['stock_tracked']),
                         $output_recurring_payment_period,
                         $output_recurring_number_of_payments,
                         $output_recurring_start_date,
@@ -1698,6 +1699,7 @@ if (!$_POST) {
                     order_items.calendar_event_id,
                     order_items.recurrence_number,
                     " . $stock_taken_column . "
+                    products.inventory AS stock_tracked,
                     products.id as product_id,
                     products.image_name as image_name,
                     products.short_description,
@@ -1909,7 +1911,7 @@ if (!$_POST) {
                 'name_html' => $output_product_name,
                 'image_html' => $output_image,
                 'meta' => array_merge($output_line_meta, array(
-                    ($status == 'cancelled') ? '' : pg_order_view_stock_taken_fact($order_item['stock_taken'], $quantity),
+                    ($status == 'cancelled') ? '' : pg_order_view_stock_taken_fact($order_item['stock_taken'], $quantity, $order_item['stock_tracked']),
                     $output_recurring_payment_period,
                     $output_recurring_number_of_payments,
                     $output_recurring_start_date,

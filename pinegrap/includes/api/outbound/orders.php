@@ -1309,7 +1309,11 @@ function mp_order_take_stock($matched, $order_ref = '') {
 
 		}
 
+		// An untracked product took nothing: the line records 0, so a cancel
+		// after tracking is switched on puts nothing back.
 		if (empty($product['inventory'])) {
+
+			pg_stock_taken_record('order_items', (int) ($entry['order_item_id'] ?? 0), 0);
 
 			continue;
 

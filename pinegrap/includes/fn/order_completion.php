@@ -1904,12 +1904,15 @@ function pg_order_complete_line_stock(array $line, array &$stock_left, $actor, $
         }
     }
 
+    // The line keeps what its sale took (stock_taken), so a cancel puts back
+    // only that. An untracked product took nothing and records 0, so a
+    // cancel after tracking is switched on puts nothing back; NULL is left
+    // for lines from before the column.
     if ($inventory != 1) {
+        pg_stock_taken_record('order_items', (int) ($line['order_item_id'] ?? 0), 0);
         return;
     }
 
-    // The line keeps what its sale took (stock_taken), so a cancel puts back
-    // only that; an untracked product's line keeps NULL.
     $order_item_id = (int) ($line['order_item_id'] ?? 0);
 
     if ($inventory_quantity <= 0) {
