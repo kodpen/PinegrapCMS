@@ -617,7 +617,14 @@ if (!$_POST) {
     $liveform->remove_form();
 
     $liveform_view_pages = new liveform('view_pages');
-    $liveform_view_pages->add_notice(lang('Items in ZIP file have been imported.') . ' ');
+
+    // Every entry may have been left out (blocked, unreadable, not written):
+    // the warnings below say why, and no success is claimed.
+    if (empty($imported_items)) {
+        $liveform_view_pages->add_warning(lang('Nothing in the ZIP file was imported.'));
+    } else {
+        $liveform_view_pages->add_notice(lang('Items in ZIP file have been imported.') . ' ');
+    }
 
     if ($skipped_blocked > 0) {
         $liveform_view_pages->add_warning(lang(array('string' => '{var:1} file(s) in the ZIP were left out because files of that type cannot be uploaded here.', 'vars' => $skipped_blocked)));

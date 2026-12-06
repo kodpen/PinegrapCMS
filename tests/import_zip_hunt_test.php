@@ -159,3 +159,12 @@ function test_script_references_use_the_lookup()
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/update_imported_items.php');
 	pg_assert_contains('$item_name = pg_imported_item_name($imported_items, $item_url);', $source, 'the script crawl drops the query string');
 }
+
+// An archive whose every entry was left out (blocked types, unreadable,
+// not written) imported nothing: the screen said it had.
+function test_import_zip_says_when_nothing_was_imported()
+{
+	$source = import_zip_hunt_source();
+	pg_assert_contains('if (empty($imported_items)) {', $source, 'nothing imported is told apart');
+	pg_assert_contains("lang('Nothing in the ZIP file was imported.')", $source, 'and said');
+}
