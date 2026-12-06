@@ -13,4 +13,4 @@ description: GET /forms and GET /forms/{id} carry form_name, form_page_ids and f
 ## Tests?
 - `tests/forms_by_name_test.php`.
 
-Related: docs/memory/ui/dashboard-v2-forms-card.md, docs/memory/plans/forms-counted-right.md
+Related: docs/memory/ui/dashboard-v2-forms-card.md, docs/memory/designer/custom-form-shared-name.md
