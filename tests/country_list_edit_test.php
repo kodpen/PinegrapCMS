@@ -121,3 +121,27 @@ function test_country_quick_saved_answer()
 	pg_assert_same('2', $answer['cells']['transit_adjustment']['value']);
 	pg_assert_same('0', $answer['rows']['3']['default']['value'], 'the old default loses its switch');
 }
+
+// A rename or a code change can change how other countries are labelled:
+// the country that shared the old name drops its code, the one that shares
+// the new name gains it. Those rows are redrawn beside the old default.
+function test_country_quick_redrawn_rows()
+{
+	$before = array(
+		array('id' => 1, 'label' => 'Georgia (GE)'),
+		array('id' => 2, 'label' => 'Georgia (US)'),
+		array('id' => 3, 'label' => 'France'),
+		array('id' => 4, 'label' => 'Spain'),
+	);
+	$after = array(
+		array('id' => 1, 'label' => 'Sakartvelo'),
+		array('id' => 2, 'label' => 'Georgia'),
+		array('id' => 3, 'label' => 'France'),
+		array('id' => 4, 'label' => 'Spain'),
+	);
+
+	pg_assert_same(array(2), pg_country_quick_redrawn($before, $after, 1, array()), 'the country that shared the old name');
+	pg_assert_same(array(2, 4), pg_country_quick_redrawn($before, $after, 1, array('4')), 'with the old default');
+	pg_assert_same(array(), pg_country_quick_redrawn($before, $before, 1, array()), 'nothing relabelled');
+	pg_assert_same(array(3), pg_country_quick_redrawn(array(), $after, 1, array(3)), 'labels not read before');
+}

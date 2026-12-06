@@ -177,14 +177,22 @@ function pg_state_list_sql($id = 0)
 
 /**
  * A row with its country in the panel's language as 'country_label' ('' for
- * a state whose country is gone).
+ * a state whose country is gone): the picker's label when it offers the
+ * country, so two countries of one name carry their code here too.
  *
- * @param array $row a row of pg_state_list_sql()
+ * @param array $row       a row of pg_state_list_sql()
+ * @param array $countries pg_state_quick_countries()
  * @return array
  */
-function pg_state_list_labelled($row)
+function pg_state_list_labelled($row, array $countries = array())
 {
-    $row['country_label'] = (($row['country_name'] ?? null) !== null) ? pg_geo_country_label($row['country_name'], $row['country_code']) : '';
+    $choice = (string) (int) ($row['country_id'] ?? 0);
+
+    if ((($row['country_name'] ?? null) !== null) && isset($countries[$choice])) {
+        $row['country_label'] = (string) $countries[$choice];
+    } else {
+        $row['country_label'] = (($row['country_name'] ?? null) !== null) ? pg_geo_country_label($row['country_name'], $row['country_code']) : '';
+    }
 
     return $row;
 }
@@ -304,7 +312,7 @@ function pg_state_quick_update($state_id, $field, $value, $user_id, array $quick
         $state = db_item(pg_state_list_sql($state_id));
     }
 
-    $answer = pg_state_quick_saved(pg_state_list_cells(pg_state_list_labelled($state), $quick_edit), $field);
+    $answer = pg_state_quick_saved(pg_state_list_cells(pg_state_list_labelled($state, (array) ($quick_edit['country']['options'] ?? array())), $quick_edit), $field);
 
     // The list shows it as a toast: which zones lost the state and which
     // dropped the country it left.
