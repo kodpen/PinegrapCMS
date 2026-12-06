@@ -1546,7 +1546,7 @@ function submit_order($type) {
     }
 
     // A signed-in customer's contact groups may set a minimum order value
-    // (includes/fn/minimum_order.php): the goods in base-currency minor units.
+    // (includes/fn/minimum_order.php): the goods in the cart's minor units.
     // A payment's return is not refused here: the cart was checked when it
     // was sent to the payment and the payment may already be taken.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/minimum_order.php');

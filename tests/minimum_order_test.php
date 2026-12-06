@@ -165,3 +165,33 @@ function test_minimum_order_shown_missing_rounded_up()
 	pg_assert_same(0, pg_minimum_order_shown_missing(0, 0.03), 'nothing missing');
 	pg_assert_same(500, pg_minimum_order_shown_missing(500, 0), 'a rate of zero counts as the base');
 }
+
+// A market cart's lines are priced in its own currency: the minimum (base)
+// is converted at the cart's rate, as an offer's threshold is, and compared
+// with the goods as charged; never the cart's figures taken as base.
+function test_minimum_order_market_cart_own_currency()
+{
+	// EUR cart, 0.03 EUR for one base unit: a 3,000.00 base minimum is 90.00 EUR.
+	$eur = pg_market_cart_state_for(2, 'EUR', '0.03', '', 'TRY');
+	$judged = pg_minimum_order_judge_in_cart(300000, 9500, $eur);
+	pg_assert_true($judged['ok'], '95.00 EUR of goods reach a 3,000.00 base minimum');
+	pg_assert_same(300000, $judged['minimum'], 'the minimum stays in base for the log');
+	pg_assert_same(9000, $judged['cart_minimum']);
+
+	$judged = pg_minimum_order_judge_in_cart(300000, 8950, $eur);
+	pg_assert_false($judged['ok']);
+	pg_assert_same(50, $judged['missing'], 'the missing amount in the cart currency');
+
+	// A currency without decimals: the converted minimum is whole units.
+	$jpy = pg_market_cart_state_for(3, 'JPY', '4.567', '', 'TRY');
+	$judged = pg_minimum_order_judge_in_cart(100000, 456000, $jpy);
+	pg_assert_same(456700, $judged['cart_minimum']);
+	pg_assert_same(700, $judged['missing']);
+
+	// A market in the base currency and no market at all: as before.
+	pg_assert_same(pg_minimum_order_judge(150000, 149999) + array('cart_minimum' => 150000), pg_minimum_order_judge_in_cart(150000, 149999, pg_market_cart_state_for(1, 'TRY', '1', '', 'TRY')));
+	pg_assert_same(pg_minimum_order_judge(150000, 150000) + array('cart_minimum' => 150000), pg_minimum_order_judge_in_cart(150000, 150000, null));
+
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/minimum_order.php');
+	pg_assert_contains('pg_minimum_order_judge_in_cart($minimum, $amount, $state)', $source, 'the check judges a market cart in its own currency');
+}
