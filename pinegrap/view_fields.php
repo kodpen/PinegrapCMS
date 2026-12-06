@@ -249,7 +249,8 @@ if ((isset($_GET['page_id'])) && ($_GET['page_id'] != '')) {
     }
     
     // setup form designer heading, content heading and subheading
-    $output_form_designer_subnav_heading = h($short_description);
+    // A product with no short description is headed by its name.
+    $output_form_designer_subnav_heading = h(($short_description != '') ? $short_description : $product_name);
     $output_form_designer_subnav_subheading = '
     <span class="small fg-secondary me-3">' . lang('Product ID / SKU') . ': ' . h($product_name) . '</span>
     <span class="small fg-secondary me-3">' . lang('Form Name') . ': ' . h($form_name) . '</span>';
