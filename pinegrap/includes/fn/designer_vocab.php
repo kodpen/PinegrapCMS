@@ -767,7 +767,20 @@ function pg_designer_vocab_js_parse($source)
 		pg_designer_vocab_js_attr($info['attrs'], 'data-bs-target', '');
 	}
 
+	// Options the component deletes from its data attributes (Tooltip's
+	// sanitize, allowList, sanitizeFn) are set from script only.
+	$disallowed = array();
+
+	if (preg_match('/^const DISALLOWED_ATTRIBUTES = new Set\(\[([^\]]*)\]\)/m', $source, $set)) {
+		preg_match_all("/'(\\w+)'/", $set[1], $names);
+		$disallowed = $names[1];
+	}
+
 	foreach ($info['types'] as $option => $unused) {
+		if (in_array($option, $disallowed, true)) {
+			continue;
+		}
+
 		$kebab = strtolower(preg_replace('/([A-Z])/', '-$1', $option));
 		pg_designer_vocab_js_attr($info['attrs'], 'data-bs-' . $kebab, '');
 	}

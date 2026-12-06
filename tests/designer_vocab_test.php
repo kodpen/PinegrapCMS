@@ -196,3 +196,26 @@ function test_designer_vocab_js_object_skips_comments()
 	pg_assert_same(array('string', "'0px 0px -25%'"), $js['scrollspy']['options']['rootMargin']);
 	pg_assert_true(isset($js['scrollspy']['attrs']['data-bs-root-margin']), 'scrollspy data-bs-root-margin');
 }
+
+// Tooltip drops sanitize, allowList and sanitizeFn from its data attributes
+// (DISALLOWED_ATTRIBUTES): they are options only, never data-bs-* attributes.
+function test_designer_vocab_js_disallowed_data_attributes()
+{
+	$source = "const NAME = 'tip'\nconst DISALLOWED_ATTRIBUTES = new Set(['sanitize', 'allowList'])\n"
+		. "const DefaultType = {\n  allowList: 'object',\n  sanitize: 'boolean',\n  title: 'string'\n}\n";
+	$info = pg_designer_vocab_js_parse($source);
+
+	pg_assert_same(array('data-bs-title' => array()), $info['attrs']);
+	pg_assert_same(array('allowList' => 'object', 'sanitize' => 'boolean', 'title' => 'string'), $info['types']);
+
+	$js = designer_vocab_test_built()['js'];
+
+	foreach (array('tooltip', 'popover') as $component) {
+		foreach (array('data-bs-sanitize', 'data-bs-allow-list', 'data-bs-sanitize-fn') as $attr) {
+			pg_assert_false(isset($js[$component]['attrs'][$attr]), $component . ' ' . $attr);
+		}
+
+		pg_assert_true(isset($js[$component]['options']['sanitize']), $component . ' sanitize option');
+		pg_assert_true(isset($js[$component]['attrs']['data-bs-title']), $component . ' data-bs-title');
+	}
+}
