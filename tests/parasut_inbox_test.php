@@ -222,7 +222,7 @@ function test_parasut_inbox_screen_prints_totals_and_refusal()
 	pg_assert_false(strpos($source, "['gross_total']"), 'gross_total read directly');
 	pg_assert_same(3, substr_count($source, "lang('Total before VAT')"), 'two headers and the detail');
 	pg_assert_same(3, substr_count($source, "lang('Grand total (incl. VAT)')"), 'two headers and the detail');
-	pg_assert_same(2, substr_count($source, '$total . _parasut_total_notes($totals)'), 'both lists note what was withheld');
+	pg_assert_same(2, substr_count($source, 'h($total) . _parasut_total_notes($totals, $currency)'), 'both lists note what was withheld');
 	pg_assert_same(2, substr_count($source, "lang('Withholding tax')"), 'the note and the detail');
 	pg_assert_same(2, substr_count($source, 'data-withholding-tax="'), 'both detail buttons');
 	pg_assert_true(strpos($source, "\$vkn_result['refused']") !== false, 'a refused number');
@@ -315,4 +315,45 @@ function test_parasut_inbox_description_is_escaped_once()
 	pg_assert_same(2, substr_count($source, "\$description = (string) (\$attr['description'] ?? '');"), 'both lists read it raw');
 	pg_assert_same(2, substr_count($source, 'data-desc="\' . h($description) . \'"'), 'both detail buttons escape it');
 	pg_assert_true(strpos($source, 'getElementById("modal-desc").textContent') !== false, 'shown as text');
+}
+
+/**
+ * Loads a helper function of view_parasut_inbox.php under another name and
+ * returns that name: the screen cannot be loaded, so the function is read
+ * out of its source.
+ *
+ * @param string $function
+ * @return string
+ */
+function parasut_inbox_test_screen_function($function)
+{
+	$name = 'parasut_inbox_test_fn' . $function;
+
+	if (!function_exists($name)) {
+		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_parasut_inbox.php');
+		pg_assert_same(1, preg_match('/^function ' . $function . '\(.*?^\}/ms', $source, $match), $function . ' in the screen');
+		eval(str_replace('function ' . $function . '(', 'function ' . $name . '(', $match[0]));
+	}
+
+	return $name;
+}
+
+// An invoice or bill in US dollars, euros or pounds shows its currency after
+// each amount; the lira (Paraşüt's TRL), the currency of every other amount
+// on the panel, shows none. A USD bill of 1,000 read as 1,000 lira.
+function test_parasut_inbox_amount_names_a_foreign_currency()
+{
+	$amount = parasut_inbox_test_screen_function('_parasut_amount');
+	$plain = pg_format_number(1000, 2);
+
+	pg_assert_same($plain . ' USD', $amount(1000, 'USD'));
+	pg_assert_same($plain . ' EUR', $amount(1000, 'eur'));
+	pg_assert_same($plain, $amount(1000, 'TRL'));
+	pg_assert_same($plain, $amount(1000, ''));
+	pg_assert_same($plain, $amount(1000, null));
+	pg_assert_same($plain, $amount(1000, '<b>'), 'not a currency code');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_parasut_inbox.php');
+	pg_assert_same(2, substr_count($source, "(string) (\$attr['currency'] ?? '');"), 'both lists read the currency');
+	pg_assert_same(0, substr_count($source, "pg_format_number(\$totals["), 'no amount printed without it');
 }

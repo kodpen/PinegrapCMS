@@ -261,7 +261,7 @@ function _parasut_type_badge($type) {
 // What Paraşüt took off the grand total (net_total): the VAT withheld and
 // the income tax withheld (stopaj), one muted line each under the figure,
 // so a total below the amount before VAT plus the VAT reads right.
-function _parasut_total_notes($totals) {
+function _parasut_total_notes($totals, $currency) {
     $notes = [
         'withheld'        => lang('VAT withholding'),
         'withholding_tax' => lang('Withholding tax'),
@@ -269,10 +269,26 @@ function _parasut_total_notes($totals) {
     $out = '';
     foreach ($notes as $key => $label) {
         if ($totals[$key] > 0) {
-            $out .= '<div class="small fg-secondary">' . h($label) . ' ' . pg_format_number($totals[$key], 2) . '</div>';
+            $out .= '<div class="small fg-secondary">' . h($label) . ' ' . h(_parasut_amount($totals[$key], $currency)) . '</div>';
         }
     }
     return $out;
+}
+
+// ------------------------------------------------------------------
+// Amount helper
+// ------------------------------------------------------------------
+// An amount of a Paraşüt record in the site's number format, plain text.
+// A record in US dollars, euros or pounds names its currency code after the
+// figure; the lira (Paraşüt's TRL), what the panel's other amounts are in,
+// names none. A value that is not a three-letter code is not printed.
+function _parasut_amount($amount, $currency) {
+    $code = strtoupper(trim((string) $currency));
+    $text = pg_format_number($amount, 2);
+    if (!preg_match('/^[A-Z]{3}$/', $code) || in_array($code, ['TRL', 'TRY'], true)) {
+        return $text;
+    }
+    return $text . ' ' . $code;
 }
 
 // ------------------------------------------------------------------
@@ -294,11 +310,12 @@ if ($tab === 'incoming') {
             $issue_date = prepare_form_data_for_output((string) ($attr['issue_date'] ?? ''), 'date', false);
             $due_date   = prepare_form_data_for_output((string) ($attr['due_date'] ?? ''), 'date', false);
             $totals     = parasut_inbox_totals($attr);
-            $before_vat = pg_format_number($totals['before_vat'], 2);
-            $vat        = pg_format_number($totals['vat'], 2);
-            $withheld   = ($totals['withheld'] > 0) ? pg_format_number($totals['withheld'], 2) : '';
-            $withholding_tax = ($totals['withholding_tax'] > 0) ? pg_format_number($totals['withholding_tax'], 2) : '';
-            $total      = pg_format_number($totals['total'], 2);
+            $currency   = (string) ($attr['currency'] ?? '');
+            $before_vat = _parasut_amount($totals['before_vat'], $currency);
+            $vat        = _parasut_amount($totals['vat'], $currency);
+            $withheld   = ($totals['withheld'] > 0) ? _parasut_amount($totals['withheld'], $currency) : '';
+            $withholding_tax = ($totals['withholding_tax'] > 0) ? _parasut_amount($totals['withholding_tax'], $currency) : '';
+            $total      = _parasut_amount($totals['total'], $currency);
             $item_type  = $attr['item_type']  ?? '';
             $status     = $attr['payment_status'] ?? ($attr['status'] ?? '');
             $description = (string) ($attr['description'] ?? '');
@@ -310,8 +327,8 @@ if ($tab === 'incoming') {
                 <td class="align-middle">' . h($issue_date) . '</td>
                 <td class="align-middle">' . h($contact_name) . '</td>
                 <td class="align-middle">' . _parasut_type_badge($item_type) . '</td>
-                <td class="align-middle text-end">' . $before_vat . '</td>
-                <td class="align-middle text-end">' . $total . _parasut_total_notes($totals) . '</td>
+                <td class="align-middle text-end">' . h($before_vat) . '</td>
+                <td class="align-middle text-end">' . h($total) . _parasut_total_notes($totals, $currency) . '</td>
                 <td class="align-middle">' . _parasut_status_badge($status) . '</td>
                 <td class="align-middle text-end">
                     <button type="button" class="btn btn-sm btn-outline theme-secondary"
@@ -325,11 +342,11 @@ if ($tab === 'incoming') {
                         data-type-label="' . h(_parasut_type_info($item_type)[1]) . '"
                         data-status="' . h($status) . '"
                         data-status-label="' . h(_parasut_status_info($status)[1]) . '"
-                        data-before-vat="' . $before_vat . '"
-                        data-vat="' . $vat . '"
-                        data-withheld="' . $withheld . '"
-                        data-withholding-tax="' . $withholding_tax . '"
-                        data-total="' . $total . '"
+                        data-before-vat="' . h($before_vat) . '"
+                        data-vat="' . h($vat) . '"
+                        data-withheld="' . h($withheld) . '"
+                        data-withholding-tax="' . h($withholding_tax) . '"
+                        data-total="' . h($total) . '"
                         data-desc="' . h($description) . '">
                         <i class="bi bi-eye"></i>
                     </button>
@@ -382,11 +399,12 @@ if ($tab === 'outgoing') {
             $due_date    = prepare_form_data_for_output((string) ($attr['due_date'] ?? ''), 'date', false);
             $invoice_no  = ($attr['invoice_series'] ?? '') . ($attr['invoice_id'] ? '/' . $attr['invoice_id'] : '');
             $totals      = parasut_inbox_totals($attr);
-            $before_vat  = pg_format_number($totals['before_vat'], 2);
-            $vat         = pg_format_number($totals['vat'], 2);
-            $withheld    = ($totals['withheld'] > 0) ? pg_format_number($totals['withheld'], 2) : '';
-            $withholding_tax = ($totals['withholding_tax'] > 0) ? pg_format_number($totals['withholding_tax'], 2) : '';
-            $total       = pg_format_number($totals['total'], 2);
+            $currency   = (string) ($attr['currency'] ?? '');
+            $before_vat  = _parasut_amount($totals['before_vat'], $currency);
+            $vat         = _parasut_amount($totals['vat'], $currency);
+            $withheld    = ($totals['withheld'] > 0) ? _parasut_amount($totals['withheld'], $currency) : '';
+            $withholding_tax = ($totals['withholding_tax'] > 0) ? _parasut_amount($totals['withholding_tax'], $currency) : '';
+            $total       = _parasut_amount($totals['total'], $currency);
             $item_type   = $attr['item_type']   ?? '';
             $status      = $attr['payment_status'] ?? ($attr['status'] ?? '');
             $description = (string) ($attr['description'] ?? '');
@@ -397,8 +415,8 @@ if ($tab === 'outgoing') {
                 <td class="align-middle">' . h($invoice_no) . '</td>
                 <td class="align-middle">' . h($contact_name) . '</td>
                 <td class="align-middle">' . _parasut_type_badge($item_type) . '</td>
-                <td class="align-middle text-end">' . $before_vat . '</td>
-                <td class="align-middle text-end">' . $total . _parasut_total_notes($totals) . '</td>
+                <td class="align-middle text-end">' . h($before_vat) . '</td>
+                <td class="align-middle text-end">' . h($total) . _parasut_total_notes($totals, $currency) . '</td>
                 <td class="align-middle">' . _parasut_status_badge($status) . '</td>
                 <td class="align-middle text-end">
                     <button type="button" class="btn btn-sm btn-outline theme-secondary"
@@ -412,11 +430,11 @@ if ($tab === 'outgoing') {
                         data-type-label="' . h(_parasut_type_info($item_type)[1]) . '"
                         data-status="' . h($status) . '"
                         data-status-label="' . h(_parasut_status_info($status)[1]) . '"
-                        data-before-vat="' . $before_vat . '"
-                        data-vat="' . $vat . '"
-                        data-withheld="' . $withheld . '"
-                        data-withholding-tax="' . $withholding_tax . '"
-                        data-total="' . $total . '"
+                        data-before-vat="' . h($before_vat) . '"
+                        data-vat="' . h($vat) . '"
+                        data-withheld="' . h($withheld) . '"
+                        data-withholding-tax="' . h($withholding_tax) . '"
+                        data-total="' . h($total) . '"
                         data-desc="' . h($description) . '">
                         <i class="bi bi-eye"></i>
                     </button>
