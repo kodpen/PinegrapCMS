@@ -4,7 +4,7 @@ description: Every block family of the designer's Blocks palette by its palette 
 ---
 
 ## Which families have their own palette group?
-- A to F: App Studio (`appstudio-`), Architecture, Art Gallery (`artgallery-`, file `designer-blocks-gallery.md`), Bakery, Bike Shop, Brewery, Campsite, Car Dealership (`dealership-`), Car Rental, Charity (`charity-`), City Hall, Clinic, Conference (`conference-`), Construction, Courses (`course-`), Coworking, Driving School, Ferry, Film Studio (`filmstudio-`), Florist.
+- A to F: App Studio (`appstudio-`), Architecture, Art Gallery (`artgallery-`, file `designer-blocks-gallery.md`), Bakery, Bike Shop, Boutique (`boutique-`), Brewery, Campsite, Car Dealership (`dealership-`), Car Rental, Charity (`charity-`), City Hall, Clinic, Conference (`conference-`), Construction, Courses (`course-`), Coworking, Driving School, Ferry, Film Studio (`filmstudio-`), Florist.
 - G to M: Gym, Home Services (`homeservices-`), Hotel, Library, Listen (read aloud), Product Launch (`launch-`), Marina, Marketplace (`market-`), Museum, Music.
 - O to Z: Online Store (`store-`, file `designer-blocks-store.md`), Pharmacy, Photo, Planetarium, Podcast, Pop-ups (`popup-`), Real Estate Agency (`realestate-`), Recruitment, Restaurant, School, Ski Resort, Sports Club, Theatre, Travel, Veterinary, Wedding, Zoo.
 - File `designer-blocks-<prefix>.md`, the prefix without spaces (`drivingschool-`, `skiresort-`, `sportsclub-`, `cityhall-`, `bikeshop-`, `carrental-`); an exception names its file above.

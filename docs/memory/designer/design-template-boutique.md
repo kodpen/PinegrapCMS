@@ -1,6 +1,6 @@
 ---
 name: design-template-boutique
-description: Boutique template 1.3.0 (TR9): gift cards in the shop (Gift Cards group, the gift guide's fourth tab, the footer link), the home page's Google reviews in a section the widget owns, its features
+description: Boutique template 1.3.1: gift cards in the shop (Gift Cards group, gift guide tab, footer link, 1.3.0), the home page's Google reviews, its features, the theme pass and its block family (1.3.1)
 ---
 
 ## What did 1.3.0 add?
@@ -18,5 +18,11 @@ description: Boutique template 1.3.0 (TR9): gift cards in the shop (Gift Cards g
 ## What happens to sites made from an older version?
 - Nothing: an installed design is never changed. Opening the template again makes the Gift Cards group, as it is not there yet.
 
+## What did 1.3.1 change (boutique-1)?
+- Its block family `boutique-` ([[designer-blocks-boutique]]); the pages place it in `boutique-2`, so they are unchanged here.
+- Theme: the conversation page's "We opened an account for you" note went from `alert-light border` (a fixed light grey) to `alert-secondary`, as Store's. No button carried `rounded-pill`, so Elegant and Pill already differ.
+- Kept on purpose: the stars' `text-warning` (rating in words beside them), the sent notice's `alert-success` and a held comment's `text-danger-emphasis` (status), the story band's `data-bs-theme="dark"` on `bg-body text-body`, the e-mails' inline colours (a mail client reads no theme).
+- Opened on the sandbox (`design_preview.php?template=pinegrap-boutique&page=<key>&look=&palette=&still=1`, dark by `data-bs-theme` on `<html>`): home, lookbook, gift_guide, about, contact, newsletter, blog, search in rosewood, plum, burgundy × elegant, pill × light, dark at 1440 and 390 px; `pg_contrast.js` found no text under its minimum, no sideways scroll, no PHP message. The other pages answer 404 there.
+
 ## Which tests cover it?
-- `tests/design_template_boutique_test.php`: the group and its gift card columns, the tab and the footer link, the Google Reviews widget through `tests/helpers/template_threads.php`, the features and the version.
+- `tests/design_template_boutique_test.php`: the group and its gift card columns, the tab and the footer link, the Google Reviews widget through `tests/helpers/template_threads.php`, the features and the version; `test_boutique_follows_the_theme` (no fixed-colour note, surface or pill button; no family rule in the User Styles).
