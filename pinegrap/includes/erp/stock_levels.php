@@ -171,14 +171,17 @@ function erp_stock_minimum_edit_columns()
  * badge at or below a minimum, the minimum or a dash for none. 'sort' is
  * what the browser sorts the column by (data-sort).
  *
- * @param array $row inventory_quantity and min_quantity of a product
+ * @param array $row inventory_quantity, min_quantity and enabled of a product
  * @return array 'stock' and 'min_quantity' => array('html', 'class', 'sort')
  */
 function erp_stock_minimum_cells($row)
 {
     $quantity = (int) $row['inventory_quantity'];
     $minimum = (int) $row['min_quantity'];
-    $low = ($minimum > 0) && ($quantity <= $minimum);
+    // A product off sale is not bought again, so it is not low: the Low
+    // filter and erp_stock_low_count() leave it out, and the badge follows.
+    $on_sale = !isset($row['enabled']) || ((string) $row['enabled'] === '1');
+    $low = $on_sale && ($minimum > 0) && ($quantity <= $minimum);
 
     return array(
         'stock' => array(
@@ -209,7 +212,7 @@ function erp_stock_minimum_quick_save($product_id, $value, $user_id)
     $product_id = (int) $product_id;
 
     $read = function () use ($product_id) {
-        return db_item("SELECT p.id, p.name, p.short_description, p.inventory, p.inventory_quantity, COALESCE(m.min_quantity, 0) AS min_quantity
+        return db_item("SELECT p.id, p.name, p.short_description, p.inventory, p.inventory_quantity, p.enabled, COALESCE(m.min_quantity, 0) AS min_quantity
             FROM products p
             LEFT JOIN erp_stock_minimums m ON m.product_id = p.id
             WHERE p.id = '" . $product_id . "'" . pg_catalog_bin_live_sql('p'));
