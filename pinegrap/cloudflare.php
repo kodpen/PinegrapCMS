@@ -512,18 +512,12 @@ if (defined('CLOUDFLARE_ACCOUNT_ID') && !empty(CLOUDFLARE_ACCOUNT_ID)) {
     }
 }
 
-if (!empty($CF_ACCOUNT_ID)) {
-    $audit_since  = date('Y-m-d', strtotime('-7 days'));
-    $audit_before = date('Y-m-d');
+// The Zone Logs range: the dates chosen, else the last seven UTC days.
+$log_range = pg_cloudflare_log_range($_REQUEST['log_start'] ?? null, $_REQUEST['log_end'] ?? null, time());
 
-    if (isset($_REQUEST['log_start'], $_REQUEST['log_end']) && is_string($_REQUEST['log_start']) && is_string($_REQUEST['log_end'])) {
-        $log_start = trim($_REQUEST['log_start']);
-        $log_end   = trim($_REQUEST['log_end']);
-        if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $log_start) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $log_end)) {
-            $audit_since  = $log_start;
-            $audit_before = $log_end;
-        }
-    }
+if (!empty($CF_ACCOUNT_ID)) {
+    $audit_since  = $log_range['start'];
+    $audit_before = $log_range['end'];
 
     $audit_url = "accounts/{$CF_ACCOUNT_ID}/logs/audit?since={$audit_since}&before=" . pg_cloudflare_audit_before($audit_before) . "&per_page=50";
     $resp_audit = cf_request('GET', $audit_url, null, $CF_API_BASE, $CF_API_TOKEN);
@@ -537,17 +531,8 @@ if (!empty($CF_ACCOUNT_ID)) {
 }
 
 // -------------------- FIREWALL EVENTS FETCH (GraphQL) --------------------
-$fw_start = date('Y-m-d', strtotime('-7 days'));
-$fw_end   = date('Y-m-d');
-
-if (isset($_REQUEST['log_start'], $_REQUEST['log_end']) && is_string($_REQUEST['log_start']) && is_string($_REQUEST['log_end'])) {
-    $log_start = trim($_REQUEST['log_start']);
-    $log_end   = trim($_REQUEST['log_end']);
-    if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $log_start) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $log_end)) {
-        $fw_start = $log_start;
-        $fw_end   = $log_end;
-    }
-}
+$fw_start = $log_range['start'];
+$fw_end   = $log_range['end'];
 
 $fw_query = [
     'query' => 'query {
@@ -681,8 +666,9 @@ if (!empty($firewall_events)) {
 
 
 // Log date range values for form
-$log_start_val = (isset($_REQUEST['log_start']) && is_string($_REQUEST['log_start'])) ? h($_REQUEST['log_start']) : date('Y-m-d', strtotime('-7 days'));
-$log_end_val   = (isset($_REQUEST['log_end']) && is_string($_REQUEST['log_end']))     ? h($_REQUEST['log_end'])   : date('Y-m-d');
+// The dates the tables were read for, so the form shows what was asked.
+$log_start_val = h($log_range['start']);
+$log_end_val   = h($log_range['end']);
 
 
 // -------------------- ANALYTICS --------------------

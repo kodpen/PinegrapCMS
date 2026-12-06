@@ -56,9 +56,29 @@ function test_cloudflare_page_reads_dates_as_text_only()
 {
 	$source = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/cloudflare.php');
 
-	pg_assert_same(2, substr_count($source, "is_string(\$_REQUEST['log_start']) && is_string(\$_REQUEST['log_end'])) {"), 'log_start checked before both trims');
+	pg_assert_same(1, substr_count($source, "pg_cloudflare_log_range(\$_REQUEST['log_start'] ?? null, \$_REQUEST['log_end'] ?? null, time())"), 'the log dates are read once, through the helper that takes strings only');
 	pg_assert_true(strpos($source, "htmlspecialchars(\$_REQUEST['log_start']") === false, 'log_start not printed unchecked');
 	pg_assert_true(strpos($source, "(string)isset(\$_REQUEST['start_date'])") === false, 'start_date not printed unchecked');
 	pg_assert_contains('pg_cloudflare_analytics_range(', $source, 'the page uses the range helper');
 	pg_assert_true(strpos($source, "limit: '.\$days") === false, 'no read limited to the day count');
+}
+
+function test_cloudflare_log_range_uses_utc_dates()
+{
+	// 2026-03-10 02:00 UTC is still 2026-03-09 in New York: the default
+	// range must end on the UTC date, or the last hours' events are lost.
+	$now = gmmktime(2, 0, 0, 3, 10, 2026);
+	$previous = date_default_timezone_get();
+	date_default_timezone_set('America/New_York');
+	$range = pg_cloudflare_log_range(null, null, $now);
+	date_default_timezone_set($previous);
+
+	pg_assert_true($range === array('start' => '2026-03-03', 'end' => '2026-03-10'), 'the default range is seven UTC days up to today');
+	pg_assert_true(pg_cloudflare_log_range('2026-01-01', '2026-01-31', $now) === array('start' => '2026-01-01', 'end' => '2026-01-31'), 'a chosen range is kept');
+	pg_assert_true(pg_cloudflare_log_range('2026-01-01', 'x', $now)['start'] === '2026-03-03', 'a range with a bad date falls back to the default');
+	pg_assert_true(pg_cloudflare_log_range(array('2026-01-01'), '2026-01-31', $now)['end'] === '2026-03-10', 'an array is not a date');
+	pg_assert_true(pg_cloudflare_log_range(' 2026-01-01 ', '2026-01-31', $now)['start'] === '2026-01-01', 'spaces around a date are trimmed');
+
+	$source = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/cloudflare.php');
+	pg_assert_true(substr_count($source, "date('Y-m-d'") === 0, 'no log date is taken in the site time zone');
 }

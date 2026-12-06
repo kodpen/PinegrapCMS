@@ -392,6 +392,34 @@ function pg_cloudflare_analytics_range($days, $start_date, $end_date, $now)
 }
 
 /**
+ * The date range of the Zone Logs card (audit log and firewall events): the
+ * dates chosen when both are Y-m-d strings, else the last seven days up to
+ * today. The default dates are UTC dates, as Cloudflare counts them: in the
+ * site's time zone a site west of UTC lost the events after UTC midnight
+ * each evening. Pure.
+ *
+ * @param mixed $start the requested start date
+ * @param mixed $end   the requested end date
+ * @param int   $now   the current time
+ * @return array start, end (Y-m-d)
+ */
+function pg_cloudflare_log_range($start, $end, $now)
+{
+    if (is_string($start) && is_string($end)) {
+        $start = trim($start);
+        $end = trim($end);
+
+        if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $start) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $end)) {
+            return array('start' => $start, 'end' => $end);
+        }
+    }
+
+    return array(
+        'start' => gmdate('Y-m-d', (int) $now - (7 * 86400)),
+        'end'   => gmdate('Y-m-d', (int) $now));
+}
+
+/**
  * The "before" date of an audit log read that ends on $end: the Audit Logs
  * API returns logs older than "before", so the end date itself is asked as
  * the next day. Counted on UTC midnights. Pure.
