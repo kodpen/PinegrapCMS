@@ -652,7 +652,7 @@ description: Generated from the module field of the memory files: each includes/
 - `widgets_lists`: [[widget-list-flags]], [[widget-lists]]
 - `widgets_lists_calendar`: [[widget-lists-calendar]]
 - `widgets_lists_cart`: [[bug-hunt-areas-widgets-lists-cart]], [[widget-currency-symbol-once]], [[widget-lists-cart]]
-- `widgets_lists_checkout`: [[widget-currency-symbol-once]], [[widget-lists-checkout]]
+- `widgets_lists_checkout`: [[bug-hunt-areas-widgets-lists-checkout]], [[widget-currency-symbol-once]], [[widget-lists-checkout]]
 - `widgets_lists_menu`: [[menu-widget]]
 - `widgets_lists_order`: [[bug-hunt-areas-order-account-lists]], [[order-documents-address]], [[widget-lists-order]]
 - `widgets_lists_paging`: [[widget-lists-paging]]

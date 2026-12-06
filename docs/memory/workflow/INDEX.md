@@ -566,6 +566,7 @@
 - bug-hunt-areas-widget-parts.md: Bug hunt of system widget default parts (includes/fn/widgets_parts.php), 2026-12-05, #13612: no fault found; what read clean and what was looked at and left
 - bug-hunt-areas-widgets-billing-information.md: Bug hunt of the Billing Information system widget (2026-12-06): tax number box width, a guest's tax number on a return visit, the opt-in mark; three faults fixed, what read clean
 - bug-hunt-areas-widgets-lists-cart.md: Bug hunt of the cart list widget (widgets_lists_cart.php, 2026-12-06): the cart link's subtotal and mini cart converted twice in a market cart, fixed; what read clean and what was left
+- bug-hunt-areas-widgets-lists-checkout.md: Bug hunt of the express order's designer lists (widgets_lists_checkout.php, 2026-12-06): no fix in its file, the recipients list's stored-address fault opened as #14113, what read clean
 - bug-hunt-areas-widgets-starters.md: Bug hunt of the designer widget starters (#13815): the layout gallery's Starters of seven widget kinds, four faults fixed, one bug issue, what read clean
 - bug-hunt-areas-wishlist-2.md: Second wishlist (Favourites) bug hunt, 2026-12-01 (PR #12762): the parts the first left and the Favourites page on a sandbox; what it fixed and read clean
 - bug-hunt-areas-workload-plan.md: Bug hunt of the Workspace workload plan (includes/workspace/schedule.php, 2026-12-05, #13637): four faults fixed, what read clean
