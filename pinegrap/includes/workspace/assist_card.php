@@ -911,7 +911,7 @@ function ws_assist_card_post($job, $channel, $config)
  *
  * @param array  $job
  * @param array  $channel
- * @param string $assistant the job's assistant (ai, claude, model:<id>)
+ * @param string $assistant the job's assistant (ai, claude, model:<id>, agent:<id>, mcp:<id>)
  * @return array|null writer, app_id
  */
 function ws_assist_card_writer($job, $channel, $assistant)
@@ -919,6 +919,12 @@ function ws_assist_card_writer($job, $channel, $assistant)
     // Claude writes through its own application (assist_claude.php).
     if ((string) $assistant === 'claude') {
         return ws_assist_claude_card_writer($job, $channel);
+    }
+
+    // An app agent through its application, an MCP agent in the actor's
+    // name (assist_agents.php).
+    if (function_exists('ws_assist_agents_kind') && (ws_assist_agents_kind((string) $assistant) !== '')) {
+        return ws_assist_agents_card_writer($job, $channel);
     }
 
     $model = (strpos($assistant, 'model:') === 0) ? ws_model_agent_row(ws_model_agent_id_of($assistant)) : null;

@@ -12742,6 +12742,19 @@
             }
         });
 
+        // App agents and MCP agents each under their group's name.
+        var groups = {};
+
+        lists.assistants.forEach(function (item) {
+            var option = item.group ? pick.querySelector('option[value="' + item.key + '"]') : null;
+
+            if (option) {
+                groups[item.group] = groups[item.group] || pick.appendChild(el('optgroup'));
+                groups[item.group].label = item.group;
+                groups[item.group].appendChild(option);
+            }
+        });
+
         pick.setAttribute('data-refocus', 'assist-who-' + node.id);
         pick.disabled = !state.edit || (options.length < 2);
         pick.addEventListener('change', function () {
@@ -12755,6 +12768,11 @@
         // With none to choose, why, in a line under the select.
         if (!lists.assistants.length) {
             whoField.appendChild(el('div', 'pg-field-help', t('fl_assist_none')));
+        }
+
+        // An app agent that is asleep: why, and that the job waits for it.
+        if (who && who.why) {
+            whoField.appendChild(el('div', 'pg-field-help', who.why));
         }
 
         // The counter at the right of the chosen assistant, as a select with

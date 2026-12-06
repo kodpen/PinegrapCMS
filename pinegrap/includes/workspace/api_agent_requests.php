@@ -377,6 +377,17 @@ function ws_api_agent_request_brief($params)
     $agent = ws_api_agent_caller();
     $row = ws_api_agent_request_or_404($agent, $params['id']);
 
+    // A flow job's hand-over (assist_agents.php).
+    if ((int) ($row['assist_job_id'] ?? 0) > 0) {
+        $briefing = ws_assist_agent_brief($agent, $row);
+
+        if (!$briefing['ok']) {
+            api_fail(409, 'closed', $briefing['error']);
+        }
+
+        api_ok(array('request_id' => (int) $row['id'], 'text' => $briefing['text']));
+    }
+
     api_ok(array('request_id' => (int) $row['id'], 'text' => ws_agent_brief($agent, $row, api_current_scopes())));
 }
 
@@ -572,6 +583,13 @@ function ws_api_agent_request_claim($params)
         api_fail(409, $said['code'], $said['error']);
     }
 
+    // A flow job that ended meanwhile is no work any more.
+    $job = ((int) ($row['assist_job_id'] ?? 0) > 0);
+
+    if ($job && !ws_assist_claude_job($row)) {
+        api_fail(409, 'closed', lang('The job is no longer open.'));
+    }
+
     api_dry_run_stop('claimed', 'workspace_agent_request', array('id' => (int) $row['id']));
 
     db("UPDATE ws_ai_requests SET status = 'running', claimed_at = '" . time() . "', error = ''
@@ -582,6 +600,10 @@ function ws_api_agent_request_claim($params)
     }
 
     ws_agent_react((int) $agent['app_id'], (int) $row['message_id'], '👀', true);
+
+    if ($job) {
+        ws_assist_claude_claimed($row);
+    }
 
     api_ok(ws_api_claude_request_present($viewer, ws_api_agent_request_or_404($agent, $row['id'])));
 }
@@ -650,6 +672,12 @@ function ws_api_agent_request_answer($params)
     // A task handed to the agent: the answer is the run's note on the task.
     if ((int) ($row['task_id'] ?? 0) > 0) {
         ws_api_agent_task_answer($agent, $viewer, $row, $params, $model, $context);
+        return;
+    }
+
+    // A flow job: words only, the job moves on (assist_agents.php).
+    if ((int) ($row['assist_job_id'] ?? 0) > 0) {
+        ws_assist_agent_api_answer($agent, $viewer, $row, $params);
         return;
     }
 
@@ -908,6 +936,13 @@ function ws_api_agent_request_fail($params)
     }
 
     $reason = trim(mb_substr(preg_replace('/\s+/u', ' ', (string) $params['reason']), 0, 250));
+
+    // A flow job shows its failure on its work card, not in the channel.
+    if ((int) ($row['assist_job_id'] ?? 0) > 0) {
+        ws_assist_agent_api_fail($agent, $viewer, $row, $reason);
+        return;
+    }
+
     // A message in an earlier version of the conversation is kept as it
     // was: the failure is recorded, nothing is written under it.
     $kept = function_exists('ws_agent_request_in_past') && ws_agent_request_in_past($row);
