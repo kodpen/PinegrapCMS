@@ -475,7 +475,7 @@ function pg_figma_paint_style($n, $id, $ctx)
     if ($stroke && $weight > 0 && isset($stroke['type']) && $stroke['type'] === 'SOLID') {
         $color = pg_figma_color($stroke);
         if ($color !== '') {
-            $style[] = 'border:' . pg_figma_px($weight) . ' solid ' . $color;
+            $style[] = pg_figma_border_css($n, $weight, $color);
             pg_figma_note_color($color, pg_figma_style_name($n, 'stroke', $ctx), $ctx);
         }
     }
@@ -500,6 +500,20 @@ function pg_figma_paint_style($n, $id, $ctx)
     if ($shadows) $style[] = 'box-shadow:' . implode(',', $shadows);
     if ($blur) pg_figma_report($n, 'effect', $ctx);
     return $style;
+}
+
+// The border of a solid stroke; Figma's per-side weights (a line under a
+// row, say) give each side its own width instead of one all round.
+function pg_figma_border_css($n, $weight, $color)
+{
+    $sides = isset($n['individualStrokeWeights']) && is_array($n['individualStrokeWeights']) ? $n['individualStrokeWeights'] : null;
+    if ($sides === null) return 'border:' . pg_figma_px($weight) . ' solid ' . $color;
+    $widths = array();
+    foreach (array('top', 'right', 'bottom', 'left') as $side) {
+        $widths[] = pg_figma_px(isset($sides[$side]) ? max(0, (float)$sides[$side]) : 0);
+    }
+    if (count(array_unique($widths)) === 1) return 'border:' . $widths[0] . ' solid ' . $color;
+    return 'border-style:solid;border-color:' . $color . ';border-width:' . implode(' ', $widths);
 }
 
 function pg_figma_radius_style($n)

@@ -397,3 +397,16 @@ function test_figma_fixed_text_in_a_row_does_not_shrink()
 	), 'HORIZONTAL');
 	pg_assert_contains('width:200px;flex-shrink:0', figma_test_style(figma_test_find($r['tree'], 'Label')));
 }
+
+function test_figma_one_sided_stroke_is_one_border()
+{
+	$r = figma_test_free_frame(array(
+		array('id' => '9:2', 'name' => 'Row', 'type' => 'FRAME', 'layoutMode' => 'HORIZONTAL', 'strokeWeight' => 1,
+			'individualStrokeWeights' => array('top' => 0, 'right' => 0, 'bottom' => 1, 'left' => 0),
+			'strokes' => array(array('type' => 'SOLID', 'color' => array('r' => 1, 'g' => 0, 'b' => 0, 'a' => 1))),
+			'absoluteBoundingBox' => array('x' => 0, 'y' => 0, 'width' => 400, 'height' => 40)),
+	));
+	$style = figma_test_style(figma_test_find($r['tree'], 'Row'));
+	pg_assert_contains('border-style:solid;border-color:#ff0000;border-width:0 0 1px 0', $style);
+	pg_assert_false(strpos($style, 'border:1px') !== false, 'no border on every side');
+}
