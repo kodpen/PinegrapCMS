@@ -46,3 +46,33 @@ function test_short_link_import_reader_numbers_the_lines_of_the_file()
 
 	pg_assert_same(3, end($rows)['line'], 'the third line of the file');
 }
+
+// A stored url link as the import finds it under a line's name.
+function short_link_import_test_stored($url, $code = 301, $type = 'url')
+{
+	return array('id' => 4, 'name' => 'eski', 'destination_type' => $type, 'url' => $url, 'redirect_code' => (string) $code);
+}
+
+function test_short_link_import_line_checks_name_address_and_code()
+{
+	$row = array('line' => 2, 'from' => '/eski', 'to' => '/yeni', 'code' => '');
+
+	pg_assert_same(array('action' => 'add', 'name' => 'eski', 'url' => '/yeni', 'code' => 301, 'message' => ''), pg_short_link_import_line($row, null, 0, false), 'an empty code is 301');
+	pg_assert_same('error', pg_short_link_import_line(array('to' => 'javascript:alert(1)') + $row, null, 0, false)['action'], 'another scheme');
+	pg_assert_same('error', pg_short_link_import_line(array('code' => '307') + $row, null, 0, false)['action'], 'a code no link answers with');
+	pg_assert_same('error', pg_short_link_import_line(array('from' => '/<x>') + $row, null, 0, false)['action'], 'the name rule');
+}
+
+// Two lines of one file with the same name: the second overwrote the first
+// with Replace and was counted as a link that had the name already without.
+function test_short_link_import_line_refuses_a_name_an_earlier_line_used()
+{
+	$row = array('line' => 7, 'from' => '/urun.php?id=2', 'to' => '/canta', 'code' => '301');
+
+	$with = pg_short_link_import_line($row, short_link_import_test_stored('/kalem'), 3, true);
+	pg_assert_same('error', $with['action'], 'not saved over line 3 with Replace');
+	pg_assert_true(strpos($with['message'], '3') !== false, 'the message names line 3');
+
+	pg_assert_same('error', pg_short_link_import_line($row, short_link_import_test_stored('/kalem'), 3, false)['action'], 'not counted as skipped without Replace');
+	pg_assert_same('update', pg_short_link_import_line($row, short_link_import_test_stored('/kalem'), 0, true)['action'], 'no earlier line: the stored link changes');
+}
