@@ -34,6 +34,25 @@ function pg_test_menu_duplicate_item($id, $parent_id, $sort_order, $name)
 	);
 }
 
+function test_menu_duplicate_order_prints_ties_by_id_parents_first()
+{
+	// Rows come in any order: two top items share sort order 1 and are
+	// printed by id (pg_menu_tree()), so 3 before 7.
+	$rows = array(
+		pg_test_menu_duplicate_item(9, 7, 1, 'Child of 7'),
+		pg_test_menu_duplicate_item(7, 0, 1, 'Second'),
+		pg_test_menu_duplicate_item(3, 0, 1, 'First'),
+		pg_test_menu_duplicate_item(5, 0, 0, 'Zero'),
+	);
+
+	$ids = array();
+	foreach (pg_menu_duplicate_order($rows) as $row) {
+		$ids[] = (int) $row['id'];
+	}
+
+	pg_assert_same(array(5, 3, 7, 9), $ids, 'sort order, then id; a parent before its child');
+}
+
 function test_menu_duplicate_order_leaves_out_items_the_menu_never_prints()
 {
 	$rows = array(

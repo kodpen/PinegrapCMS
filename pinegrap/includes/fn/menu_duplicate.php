@@ -21,7 +21,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 /**
  * A menu's items in the order they are copied: the order the site prints
- * them (sort_order), depth first, so a
+ * them (sort_order, then id, as pg_menu_tree() reads them), depth first, so a
  * parent always comes before its children. An item the menu never prints (its
  * parent is gone, or a parent loop) is left out. Pure.
  *
@@ -31,7 +31,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 function pg_menu_duplicate_order(array $rows)
 {
     usort($rows, function ($a, $b) {
-        return (int) $a['sort_order'] - (int) $b['sort_order'];
+        $order = (int) $a['sort_order'] - (int) $b['sort_order'];
+
+        return ($order !== 0) ? $order : ((int) $a['id'] - (int) $b['id']);
     });
 
     $list = array();
