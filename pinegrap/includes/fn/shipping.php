@@ -2339,6 +2339,43 @@ function pg_shipping_report_period($given_start, $given_end, $stored_start, $sto
 }
 
 /**
+ * The first and last day the shipping report's "Before", "After" and "Total"
+ * heading links open in the orders list: the earliest and latest ship date
+ * the report counted, and at least the day before the period and the day
+ * after it, so each link's range runs forward. Bound at fixed years (2000 and
+ * 2030), a line shipping later was counted under "After" and "Total" while
+ * the list the heading opened left its order out. Pure.
+ *
+ * @param array  $order_items rows with 'ship_date' (YYYY-MM-DD)
+ * @param string $start_date  the period's first day, YYYY-MM-DD
+ * @param string $end_date    the period's last day, YYYY-MM-DD
+ * @return string[] array(first, last), YYYY-MM-DD
+ */
+function pg_shipping_report_link_bounds(array $order_items, $start_date, $end_date)
+{
+    $first = gmdate('Y-m-d', strtotime($start_date . ' 00:00:00 UTC') - 86400);
+    $last = gmdate('Y-m-d', strtotime($end_date . ' 00:00:00 UTC') + 86400);
+
+    foreach ($order_items as $order_item) {
+        $date = (string) ($order_item['ship_date'] ?? '');
+
+        if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) !== 1 || ($date === '0000-00-00')) {
+            continue;
+        }
+
+        if ($date < $first) {
+            $first = $date;
+        }
+
+        if ($date > $last) {
+            $last = $date;
+        }
+    }
+
+    return array($first, $last);
+}
+
+/**
  * Whether a recipient's address typed on a shipping step may be copied into
  * the signed-in customer's address book: the fields the address book screen
  * requires (update_address_book.php) are all filled, the state and the zip

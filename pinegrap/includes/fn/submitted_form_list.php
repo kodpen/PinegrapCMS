@@ -755,6 +755,35 @@ function pg_submitted_form_list_defaults($custom_forms, array $request = array()
 }
 
 /**
+ * The list's session filters after the advanced filters' toggle link
+ * (?advanced_filters=true|false): turned on from off, the forms ticked the
+ * last time are dropped, so pg_submitted_form_list_defaults() ticks them again
+ * from the form picked meanwhile. Kept, a form picked while the filters were
+ * off was lost the moment they opened and the list changed to the old boxes.
+ * Pure.
+ *
+ * @param array $state the list's session filters
+ * @param mixed $value the request's advanced_filters, null when not sent
+ * @return array
+ */
+function pg_submitted_form_list_advanced_toggle(array $state, $value)
+{
+    if ($value === null) {
+        return $state;
+    }
+
+    $on = ($value === 'true');
+
+    if ($on && empty($state['advanced_filters'])) {
+        unset($state['custom_forms']);
+    }
+
+    $state['advanced_filters'] = $on;
+
+    return $state;
+}
+
+/**
  * The folder rule as SQL: '' for a manager or above, else the folders the
  * user may edit (check_edit_access(), which also walks the parents), read
  * once instead of once per form.
