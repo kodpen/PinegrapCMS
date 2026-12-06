@@ -32,6 +32,18 @@ function test_shipment_lookup_order_number_normalised()
 	pg_assert_same('', pg_shipment_lookup_order_number(array('1042')));
 }
 
+// A number copied from an e-mail or a chat may carry marks nobody sees (a
+// zero-width space, a direction mark, a byte-order mark): they are dropped,
+// as spaces are, rather than turning the right number into "not found".
+function test_shipment_lookup_order_number_drops_invisible_marks()
+{
+	pg_assert_same('1042', pg_shipment_lookup_order_number("1042\u{200B}"));
+	pg_assert_same('1042', pg_shipment_lookup_order_number("\u{200E}#1042\u{200F}"));
+	pg_assert_same('1042', pg_shipment_lookup_order_number("\u{FEFF}1042"));
+	pg_assert_same('1042', pg_shipment_lookup_order_number("10\u{00A0}42"));
+	pg_assert_same('', pg_shipment_lookup_order_number("10\u{200B}4x2"));
+}
+
 // An e-mail is trimmed and lower-cased; anything that is not one is ''.
 function test_shipment_lookup_email_normalised()
 {
