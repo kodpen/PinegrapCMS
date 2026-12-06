@@ -7,7 +7,7 @@ module: store_regions
 ## Where is a country or state written?
 - `includes/fn/store_regions.php`: `pg_store_country_save()`, `pg_store_country_delete()`, `pg_store_state_save()`, `pg_store_state_delete()`, `pg_store_state_unlink()`. `add_country.php`, `edit_country.php`, `add_state.php`, `edit_state.php` and the API handlers call them. They return 0/false on a failed query; the screens answer `output_error('Query failed.')`, the API 500. The callers check the values first (`includes/forms/country_form.php`, `state_form.php`).
 - A country saved as default takes `default_selected` off every other country.
-- A country delete takes its states (their zone places and verified shipping addresses through `pg_store_state_unlink()`), then its own zone places, then the row. A state delete the same for one state. Orders keep the codes they were written with.
+- A country delete takes its states (their zone places and verified shipping addresses through `pg_store_state_unlink()`), then its own zone places, its `market_countries` row (where the table exists), then the row. A state delete the same for one state. Orders keep the codes they were written with.
 
 ## What does the API take?
 - Routes (`store.countries.*`, `store.states.*`): GET one (`orders:read`), create (201), update (POST, PATCH also accepted), DELETE and its `POST …/delete` twin (`store:write`); handlers in `includes/api/resources/store_regions.php`. A country answers `StoreCountry` (as `GET /store/countries`), a state `StoreCountryState` (id, country_id, country_code, code, name).
