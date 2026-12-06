@@ -1,10 +1,14 @@
 ---
 name: designer-bottom-panel-heads
-description: Page Design Studio bottom panel: parts by its own width, widths and floors, heads with tabs and one chevron, the tools row, the size badge; the status bar, Help and Validate
+description: Page Design Studio bottom panel: stays at the bottom (no side docking), parts by its own width, widths and floors, heads with tabs and one chevron, the tools row, the size badge
 ---
 
+## Why does the panel stay at the bottom?
+- Owner (2026-12-05): "Yana sabitleme olmasın": the panel keeps its place under the canvas and is drawn anew so no head runs out of it; it shows side by side the parts its own width holds, the rest are tabs, and it gets a Console tab with a line (`workflow/decisions-made-product-166.md`, drawing `designer-bottom-panel-drawing.md`). A panel docked at the left or right is not built.
+- Nothing of it is stored on the server: no table, column or setting. A browser keeps the open tab (`pinegrap_designer_bp_tab`), the shut state and height (`designer-right-column.md`) and the Console's paste answer (`designer-console-line.md`).
+
 ## How are the parts laid out?
-- By the panel's own width (`_sdBpForm()`, a ResizeObserver on `#sd-bottom-panel`), so a side column opened or folded changes it at once: three parts from 860 px (HTML, Attributes, the third part), two from 520 px (classes `sd-bp-n2`: HTML, and one part with the tabs "Styles", "Attributes", "Console"), one under it (`sd-bp-n1`: the tabs "HTML", "Attributes", "Styles", "Console"). Shut or docked the panel keeps three. Plan designer-bottom-panel, step BP1 (#13771); fixes #13607.
+- By the panel's own width (`_sdBpForm()`, a ResizeObserver on `#sd-bottom-panel`), so a side column opened or folded changes it at once: three parts from 860 px (HTML, Attributes, the third part), two from 520 px (classes `sd-bp-n2`: HTML, and one part with the tabs "Styles", "Attributes", "Console"), one under it (`sd-bp-n1`: the tabs "HTML", "Attributes", "Styles", "Console"). Shut or docked the panel keeps three. Since #13771; fixes #13607.
 - Three parts: `1fr 5px 240px 5px 1.25fr`, floors HTML 200, Attributes 200, the third part 300 px. The splitters write `--sd-bp-col-w-1` / `-2`; the first keeps the sum of HTML and Attributes, the second keeps HTML (`_sdBpDragCols()`). Widths that no longer fit are fitted and written back, HTML giving way first (`_sdBpFitCols()`). They are not stored across visits.
 - A part that became a tab lies over the third part under its head (absolute in its grid area). The open tab is `data-bp-tab` on the panel, kept per browser in `pinegrap_designer_bp_tab` (`_sdBpTab()`): a tab that is a part of its own again gives "Styles". Selecting an element never changes it.
 - Why: with both side columns open each third was 146 to 285 px and the Styles head, the chevron first, was cut (#13607).
@@ -21,9 +25,7 @@ description: Page Design Studio bottom panel: parts by its own width, widths and
 ## Where does the size badge stand?
 - `_positionSizeBadge()` clamps its left to the canvas wrapper and its top above the bottom panel's top edge: an element running under the panel keeps its badge on the canvas (#13607).
 
-## What does the status bar show?
-- 24 px: the selection's path; "Saved 19 hours ago by admin" (`lang('Saved {var:1} by {var:2}')` in `designer_screen.php`; after an AJAX save the date and the user with the same words); Help with its word (`#sd-status-shortcuts`, the first tour's last stop); Validate. While the canvas page has errors "2 errors" stands in red before Help (`designer-console-count.md`).
-- Validate shows its result in its place: "Validate" until the first check has run, then "Valid", "1 problem" or "N problems" (`updateValidationChip(ran)`; `scheduleValidation()` passes `true`).
-- The design Settings summary shows the saved line as it stands, no longer behind "Last saved:".
+## Where is the status bar?
+- Under the panel, in its own file: `designer-status-bar.md`.
 
 Related: docs/memory/designer/designer-right-column.md, docs/memory/designer/designer-frame-tidy-drawing.md
