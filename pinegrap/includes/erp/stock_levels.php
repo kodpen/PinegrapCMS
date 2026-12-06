@@ -54,7 +54,9 @@ function erp_stock_minimum_rows($filters = array())
         return array();
     }
 
-    $where = array("p.inventory = '1'");
+    // A product in the catalogue's Recycle Bin was deleted by the operator:
+    // it is not offered here, as no other catalogue list offers it.
+    $where = array("p.inventory = '1'" . pg_catalog_bin_live_sql('p'));
     $search = trim((string) ($filters['search'] ?? ''));
 
     if ($search !== '') {
@@ -210,11 +212,13 @@ function erp_stock_minimum_quick_save($product_id, $value, $user_id)
         return db_item("SELECT p.id, p.name, p.short_description, p.inventory, p.inventory_quantity, COALESCE(m.min_quantity, 0) AS min_quantity
             FROM products p
             LEFT JOIN erp_stock_minimums m ON m.product_id = p.id
-            WHERE p.id = '" . $product_id . "'");
+            WHERE p.id = '" . $product_id . "'" . pg_catalog_bin_live_sql('p'));
     };
 
     $before = $read();
 
+    // A product in the Recycle Bin is not on the list, so a request naming
+    // one is answered like a missing product.
     if (!$before) {
         return array('ok' => false, 'code' => 'not_found', 'message' => lang('Product not found.'));
     }
