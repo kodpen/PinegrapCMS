@@ -166,6 +166,30 @@ function pg_ai_quota_due($quota, $now)
 }
 
 /**
+ * Whether a call to Pinegrap AI that the gateway answered should ask it for
+ * the count again. An answer: when the figure is due (pg_ai_quota_due()) and
+ * this request has not asked within PG_AI_QUOTA_TTL. A refusal for the day's
+ * limit (429): whenever the kept figure is not already at the limit, so the
+ * counter and a job's check of it see the limit at once. Pure.
+ *
+ * @param array|null $quota       pg_ai_quota()
+ * @param int        $now
+ * @param int        $since_asked seconds since this request last asked
+ * @param bool       $refused     the call was answered 429
+ * @return bool
+ */
+function pg_ai_quota_ask($quota, $now, $since_asked, $refused)
+{
+    if ($refused) {
+        $view = pg_ai_quota_view($quota, $now);
+
+        return !is_array($view) || ((int) $view['limit'] <= 0) || ((int) $view['used'] < (int) $view['limit']);
+    }
+
+    return ((int) $since_asked >= PG_AI_QUOTA_TTL) && pg_ai_quota_due($quota, $now);
+}
+
+/**
  * What the counter shows at a time. A figure from a day that has ended counts
  * 0 until the gateway is asked again, and its reset moves on by days. Pure.
  *

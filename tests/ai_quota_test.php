@@ -149,3 +149,20 @@ function test_ai_quota_reads_back_what_this_request_kept()
 	pg_ai_quota_kept(null);
 	pg_assert_same(null, pg_ai_quota(), 'no counter kept in this request');
 }
+
+function test_ai_quota_ask_after_a_call()
+{
+	$quota = ai_quota_test_quota();
+	$checked = $quota['checked'];
+
+	pg_assert_true(pg_ai_quota_ask(null, $checked, PG_AI_QUOTA_TTL, false), 'nothing kept');
+	pg_assert_false(pg_ai_quota_ask($quota, $checked + 10, PG_AI_QUOTA_TTL, false), 'an answer with a fresh figure');
+	pg_assert_true(pg_ai_quota_ask($quota, $checked + PG_AI_QUOTA_TTL, PG_AI_QUOTA_TTL, false), 'an answer with an old figure');
+	pg_assert_false(pg_ai_quota_ask($quota, $checked + PG_AI_QUOTA_TTL, 5, false), 'asked a moment ago in this request');
+
+	// The gateway refused for the day's limit while the kept figure, fresh
+	// or not, is under it: the counter would stay green until it grows old.
+	pg_assert_true(pg_ai_quota_ask($quota, $checked + 10, 5, true), 'refused under a fresh figure');
+	pg_assert_false(pg_ai_quota_ask(ai_quota_test_quota(array('used' => 5000)), $checked + 10, 5, true), 'refused, the figure already at the limit');
+	pg_assert_true(pg_ai_quota_ask(ai_quota_test_quota(array('used' => 5000)), ai_quota_test_reset() + 10, 5, true), 'refused, at the limit of a day that ended');
+}
