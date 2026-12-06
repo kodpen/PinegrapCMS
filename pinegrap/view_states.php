@@ -77,8 +77,9 @@ $result = mysqli_query(db::$con, pg_state_list_sql() . " ORDER BY $order_by") or
 $state_rows = array();
 
 while ($row = mysqli_fetch_assoc($result)) {
-    // The country in the panel's language.
-    $state_rows[] = pg_state_list_labelled($row);
+    // The country in the panel's language, named as the Country picker
+    // names it.
+    $state_rows[] = pg_state_list_labelled($row, $quick_edit['country']['options']);
 }
 
 // Sorted by country first: by the country name on screen in the panel
