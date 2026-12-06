@@ -310,3 +310,23 @@ function test_marketplace_orders_date_is_the_order_creation_time()
 	pg_assert_same($now, mp_order_date(array('ordered_at' => $now + 3600), $now),
 		'a creation time in the future is not believed');
 }
+
+// A delivery retried after a newer one was applied (a webhook retried while
+// the pull or another delivery moved the package on) changes nothing; equal
+// times and a feed or row without a time keep being applied.
+function test_marketplace_orders_older_delivery_is_not_applied()
+{
+	pg_assert_true(mp_order_delivery_is_older(array('placed_at' => 1790000000), 1790000600),
+		'a Created delivery older than the applied cancellation is older');
+	pg_assert_false(mp_order_delivery_is_older(array('placed_at' => 1790000600), 1790000600),
+		'the same moment is applied again, as an in-order pass does');
+	pg_assert_false(mp_order_delivery_is_older(array('placed_at' => 1790000900), 1790000600),
+		'a newer delivery is applied');
+	pg_assert_false(mp_order_delivery_is_older(array('placed_at' => 0), 1790000600),
+		'a package without a modification time is applied as before');
+	pg_assert_false(mp_order_delivery_is_older(array(), 1790000600));
+	pg_assert_false(mp_order_delivery_is_older(array('placed_at' => 1790000000), 0),
+		'a row without a time is applied as before');
+	pg_assert_true(mp_order_delivery_is_older(array('placed_at' => '1790000000'), '1790000600'),
+		'database strings compare as numbers');
+}

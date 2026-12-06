@@ -11,7 +11,7 @@ description: Bug hunt of the marketplace webhook receiver (marketplace_webhook.p
 - No rate limit of its own: in the firewall's monitor mode nothing slowed a flood, which read and decrypted the account on every post. Now 300 a minute per address, 429 before the account is read (`mp_webhook_throttled()`, as the carrier and mail receivers).
 
 ## What became an issue?
-- #14011: a retried older delivery writes a package back to an earlier status (Cancelled → Created) in the shared `mp_import_order()`; the job may then try to accept a cancelled package.
+- #14011: a retried older delivery wrote a package back to an earlier status (Cancelled → Created) in the shared `mp_import_order()`; fixed by skipping a copy older than the row's `remote_timestamp` (`commerce/marketplace-order-older-delivery.md`).
 
 ## What read clean?
 - Key check: `hash_equals`, an empty stored or presented key never matches, the key is the account's own, x-api-key before Basic, `PHP_AUTH_PW` and the Authorization header.
