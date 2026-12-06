@@ -424,6 +424,47 @@ function pg_region_content_inline_refusal($session_user_id, $session_token, $pos
 }
 
 /**
+ * The stored page region at a place of a page (its order and collection),
+ * 0 for none: the edit mode sends a region it opened empty with no id, and
+ * the inline editor keeps none after the first save, so a later save of the
+ * same region updates this row instead of inserting a second one, which
+ * pushed every later region of the page one place down.
+ *
+ * @param mixed         $page_id
+ * @param mixed         $order       1 for the first region
+ * @param mixed         $collection  'a' published, 'b' draft
+ * @param callable|null $lookup      function ($sql, $values) returning the
+ *                                   first column of the first row (tests)
+ * @return int
+ */
+function pg_pregion_slot_id($page_id, $order, $collection, $lookup = null)
+{
+    if (((int) $page_id < 1) || ((int) $order < 1)) {
+        return 0;
+    }
+
+    if ($lookup === null) {
+        $lookup = function ($sql, $values) {
+            $result = db_q($sql, $values);
+            $row = $result ? mysqli_fetch_row($result) : null;
+
+            return $row ? $row[0] : null;
+        };
+    }
+
+    return (int) call_user_func($lookup,
+        "SELECT pregion_id
+        FROM pregion
+        WHERE
+            (pregion_page = ?)
+            AND (pregion_order = ?)
+            AND (collection = ?)
+        ORDER BY pregion_id
+        LIMIT 1",
+        array((string) $page_id, (string) $order, (string) $collection));
+}
+
+/**
  * The shared component category that marks a component made from a common
  * region (pg_common_region_component()); the classic <cregion> tag of that
  * region draws the component from then on.

@@ -66,6 +66,18 @@ $seo_page_markup_changed = FALSE;
 // replace path references with a placeholder, so the path is not stored in the database
 $liveform->assign_field_value('region_content', prepare_rich_text_editor_content_for_input($liveform->get_field_value('region_content')));
 
+// A page region opened empty comes with no id, and the inline editor keeps
+// none after its first save: a later save of it updates the row that save
+// made. A second row of the same order moved every later region of the page
+// one place down, since the page fills its regions by position.
+if (($liveform->get_field_value('region_type') == 'pregion') && !$liveform->get_field_value('region_id')) {
+    $stored_region_id = pg_pregion_slot_id($page_id, $liveform->get_field_value('region_order'), $liveform->get_field_value('collection'));
+
+    if ($stored_region_id) {
+        $liveform->assign_field_value('region_id', $stored_region_id);
+    }
+}
+
 switch ($liveform->get_field_value('region_type')) {
     // if type is pregion
     case 'pregion':
