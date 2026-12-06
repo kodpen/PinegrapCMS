@@ -171,7 +171,7 @@ $portrait = function ($name, $size = 480) {
     $words = preg_split('/\s+/u', trim($name));
     $initials = '';
     foreach (array_slice($words, 0, 2) as $w) $initials .= mb_strtoupper(mb_substr($w, 0, 1, 'UTF-8'), 'UTF-8');
-    return 'https://placehold.co/' . $size . 'x' . $size . '/f1e6dc/6f4e37?text=' . rawurlencode($initials !== '' ? $initials : 'C');
+    return 'https://placehold.co/' . $size . 'x' . $size . '/f1f5f9/334155?text=' . rawurlencode($initials !== '' ? $initials : 'C');
 };
 // A sample photo, the same for a seed on every site.
 $photo = function ($seed, $w, $h) {
@@ -634,7 +634,7 @@ $page_header = function ($title, $lead, $more = array()) use ($el, $heading, $pa
         $container(array_merge(array(
             $el('nav', '', lang('Breadcrumb'), array(
                 $el('ol', 'breadcrumb small mb-2', lang('Breadcrumb List'), array(
-                    $el('li', 'breadcrumb-item', lang('Breadcrumb Item'), array($link(lang('Homepage'), '{{page:home}}', 'link-secondary text-decoration-none'))),
+                    $el('li', 'breadcrumb-item', lang('Breadcrumb Item'), array($link(lang('Homepage'), '{{page:home}}', 'link-body-emphasis text-decoration-none'))),
                     $el('li', 'breadcrumb-item active', lang('Breadcrumb Item'), array(), array('text' => $title, '_attrs' => array($attr('aria-current', 'page')))),
                 )),
             ), array('_attrs' => array($attr('aria-label', lang('Breadcrumb'))))),
@@ -979,7 +979,7 @@ $dish_line = function () use ($el, $span, $para, $icon, $col, $optional_image, $
                 )),
                 $para(lang('Espresso with a thin layer of silky milk.'), 'small text-body-secondary mt-1 mb-2', $bind('description')),
                 $el('div', 'd-flex flex-wrap gap-1', lang('Tags'), array(
-                    $span(lang('New'), 'pg-hide-if-empty badge text-bg-warning', lang('Badge'), $bind('badge')),
+                    $span(lang('New'), 'pg-hide-if-empty badge text-bg-secondary', lang('Badge'), $bind('badge')),
                     $el('span', 'pg-hide-if-empty badge rounded-pill bg-success-subtle text-success-emphasis', lang('Diet'), array(
                         $icon('bi-leaf', 'me-1'),
                         $span(lang('Vegetarian'), 'pg-field-value', lang('Value'), $bind('diet')),
@@ -1000,7 +1000,7 @@ $dish_card = function () use ($el, $span, $para, $col, $image, $bind, $attr) {
                     $image('https://picsum.photos/seed/pinegrap-cafe-dish-flat-white/600/600', lang('Flat White'), 'object-fit-cover',
                         array('_bindings' => array('src' => 'photo', 'alt' => 'name'), '_attrs' => array($attr('loading', 'lazy')))),
                 )),
-                $span(lang('New'), 'pg-hide-if-empty badge text-bg-warning position-absolute top-0 start-0 m-3', lang('Badge'), $bind('badge')),
+                $span(lang('New'), 'pg-hide-if-empty badge text-bg-secondary position-absolute top-0 start-0 m-3', lang('Badge'), $bind('badge')),
             )),
             $el('div', 'card-body', lang('Card Body'), array(
                 $el('div', 'd-flex justify-content-between align-items-baseline gap-2 mb-1', lang('Dish Head'), array(
@@ -1094,7 +1094,7 @@ $edit_button = function ($text = '') use ($link) {
 // anybody may open.
 $ai_summary = function () use ($el, $link, $icon, $span, $attr, $bind, $show_when) {
     $assistant = function ($text, $token) use ($link, $attr) {
-        return $link($text, '#', 'btn btn-sm btn-outline-primary rounded-pill', array($attr('rel', 'noopener nofollow')),
+        return $link($text, '#', 'btn btn-sm btn-outline-primary', array($attr('rel', 'noopener nofollow')),
             array('target' => '_blank', '_bindings' => array('href' => $token)));
     };
     return $el('aside', 'p-3 rounded-4 bg-body-tertiary mb-4', lang('AI Summary'), array(
@@ -1105,7 +1105,7 @@ $ai_summary = function () use ($el, $link, $icon, $span, $attr, $bind, $show_whe
             $assistant('Claude', '__ai_claude_url'),
             $assistant('Perplexity', '__ai_perplexity_url'),
             $assistant('Google AI', '__ai_google_url'),
-            $el('button', 'btn btn-sm btn-primary rounded-pill', lang('Summarize Here Button'), array(), array(
+            $el('button', 'btn btn-sm btn-primary', lang('Summarize Here Button'), array(), array(
                 'text' => lang('Summarize here'), '_bindings' => array('action' => 'ai_summarize'))),
         )),
         $el('div', 'small mt-3', lang('Summary Box'), array(), array_merge(
@@ -1237,7 +1237,7 @@ $comment_thread = function ($w) use ($el, $heading, $para, $link, $span, $attr, 
     ));
 
     $small_button = function ($text, $action) use ($el, $attr) {
-        return $el('button', 'btn btn-sm btn-outline-secondary rounded-pill', lang('Send Button'), array(), array('text' => $text, '_attrs' => array($attr('type', 'submit')), '_bindings' => array('action' => $action)));
+        return $el('button', 'btn btn-sm btn-outline-secondary', lang('Send Button'), array(), array('text' => $text, '_attrs' => array($attr('type', 'submit')), '_bindings' => array('action' => $action)));
     };
 
     $children = array(
@@ -1381,7 +1381,7 @@ $stamp_card = function () use ($el, $heading, $para, $icon, $span, $attr) {
     $stamps = array();
     for ($i = 1; $i <= 10; $i++) {
         if ($i === 10) {
-            $class = 'bg-warning-subtle text-warning-emphasis border border-2 border-warning';
+            $class = 'bg-primary-subtle text-primary-emphasis border border-2 border-primary';
             $name  = 'bi-gift';
         } elseif ($i <= 7) {
             $class = 'text-bg-primary';
@@ -1438,7 +1438,7 @@ $pages[] = array(
                         $para(lang('Coffee we roast every Monday, breakfast and lunch from our own kitchen and three cafés in the city. Come in, book a table, or let us bring it all to your office.'), 'lead text-body-secondary mb-4'),
                         $el('div', 'd-flex flex-wrap gap-2 mb-4', lang('Buttons'), array(
                             $link(lang('See the Menu'), '{{page:menu}}', 'btn btn-primary btn-lg px-4'),
-                            $link(lang('Book a Table'), '{{page:reservation}}', 'btn btn-outline-primary btn-lg px-4'),
+                            $link(lang('Book a Table'), '{{page:reservation}}', 'btn btn-secondary btn-lg px-4'),
                         )),
                         $el('ul', 'list-unstyled d-flex flex-wrap column-gap-4 row-gap-2 small mb-0', lang('Benefits'), array(
                             $el('li', 'd-flex align-items-center gap-2', lang('List Item'), array($icon('bi-egg-fried', 'text-primary'), $span(lang('Breakfast until noon'), '', lang('Text')))),
@@ -1824,7 +1824,7 @@ $pages[] = array(
         $page_header(lang('Corporate & Catering'), lang('From a coffee break for ten to lunch for two hundred: cooked in our kitchen the same morning and brought at the time you set.'), array(
             $el('div', 'd-flex flex-wrap gap-2 mt-4', lang('Buttons'), array(
                 $link(lang('Request a Quote'), '#quote', 'btn btn-primary px-4'),
-                $link(lang('See the packages'), '#catering-packages', 'btn btn-outline-primary'),
+                $link(lang('See the packages'), '#catering-packages', 'btn btn-secondary'),
             )),
         )),
         $el('section', 'py-5', lang('What We Do'), array(
@@ -2122,7 +2122,7 @@ $pages[] = array(
         $page_header(lang('Careers'), lang('Good coffee is made by people who enjoy making it. Come and make it with us.'), array(
             $el('div', 'd-flex flex-wrap gap-2 mt-4', lang('Buttons'), array(
                 $link(lang('Open positions'), '#cf-open-positions', 'btn btn-primary px-4'),
-                $link(lang('Apply now'), '#apply', 'btn btn-outline-primary'),
+                $link(lang('Apply now'), '#apply', 'btn btn-secondary'),
             )),
         )),
         $el('section', 'py-5', lang('Working Here'), array(
@@ -3409,7 +3409,7 @@ $widgets = array(
             ), $show_when('is_signed_out')),
             $el('div', 'dropdown', lang('Signed In'), array(
                 $el('button', 'btn btn-link d-flex align-items-center gap-2 p-0 border-0 link-body-emphasis text-decoration-none dropdown-toggle', lang('Account Button'), array(
-                    $image('https://placehold.co/64x64/6f4e37/ffffff?text=JC', lang('Jane Cooper'), 'rounded-circle object-fit-cover',
+                    $image('https://placehold.co/64x64/f1f5f9/334155?text=JC', lang('Jane Cooper'), 'rounded-circle object-fit-cover',
                         array('width' => '24', 'height' => '24', '_bindings' => array('src' => '__user_avatar_url', 'alt' => '__user_name'))),
                     $span(lang('Jane'), 'fw-semibold', lang('First Name'), $bind('__user_first_name')),
                 ), array('_attrs' => array(
@@ -4263,7 +4263,7 @@ $widgets = array(
                 $col(array(
                     $el('div', 'd-flex align-items-start gap-3 h-100 p-4 rounded-4 bg-body-tertiary', lang('Person Card'), array(
                         $optional_image('photo', 'full_name', 'rounded-circle object-fit-cover', 'flex-shrink-0',
-                            'https://placehold.co/128x128/f1e6dc/6f4e37?text=JC', lang('Photo'), array('width' => '64', 'height' => '64')),
+                            'https://placehold.co/128x128/f1f5f9/334155?text=JC', lang('Photo'), array('width' => '64', 'height' => '64')),
                         $el('div', 'min-w-0', lang('Details'), array(
                             $heading('h2', lang('Jane Cooper'), 'h6 fw-bold mb-0', $bind('full_name')),
                             $para(lang('Founder'), 'small text-primary fw-semibold mb-2', $bind('job_title')),
@@ -4847,7 +4847,7 @@ foreach ($pages as $i => $p) {
 
 return array(
     'name'        => lang('Café'),
-    'version'     => '1.3.0',
+    'version'     => '1.3.1',
     // Switched on at the first Publish where they are off: the forms the
     // booking, catering and contact pages are, and the contact page's map.
     'features'    => array('forms', 'maps'),
