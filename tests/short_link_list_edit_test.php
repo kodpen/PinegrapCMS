@@ -233,3 +233,51 @@ function test_short_link_list_cells_show_names_as_text()
 	$escaped = pg_short_link_list_cells(array_merge($link, array('destination_type' => 'page', 'page_name' => 'a<b>"c')), array());
 	pg_assert_same('a&lt;b&gt;&quot;c', $escaped['page']['html'] ?? '', 'still escaped for HTML');
 }
+
+// A link keeps 0 in the target columns its type does not use. Changed to a
+// type that needs one, the screen's own "… is required" must refuse it, as
+// the edit screen's pickers post '' for 0, not "The product does not exist."
+function test_short_link_quick_type_change_has_no_zero_target()
+{
+	$page = pg_test_short_link_quick_link(array('destination_type' => 'page', 'product_id' => '0', 'file_id' => '0'));
+
+	$values = pg_short_link_quick_form_values($page, 'destination_type', 'product', array());
+	pg_assert_same('', $values['product_id'], 'no product: Product is required');
+
+	$values = pg_short_link_quick_form_values($page, 'destination_type', 'product_group', array());
+	pg_assert_same('', $values['product_group_id'], 'no product group: Product Group is required');
+
+	$values = pg_short_link_quick_form_values($page, 'destination_type', 'file', array());
+	pg_assert_same('', $values['file'], 'no file: File is required');
+
+	$url = pg_test_short_link_quick_link(array('destination_type' => 'url', 'page_id' => '0', 'url' => 'https://example.com/'));
+	$values = pg_short_link_quick_form_values($url, 'destination_type', 'page', array());
+	pg_assert_same('', $values['page_id'], 'no page: Page is required');
+}
+
+// The same value again writes nothing: no new Last Modified, no Site Log
+// line, and no refusal of a stored value an older rule let in.
+function test_short_link_quick_same_value_is_no_change()
+{
+	$types = array('11' => 'catalog', '12' => 'catalog detail');
+	$link = pg_test_short_link_quick_link();
+
+	pg_assert_true(pg_short_link_quick_same($link, 'name', 'promo', $types));
+	pg_assert_true(pg_short_link_quick_same($link, 'name', 'https://example.com/promo?x=1', $types), 'a pasted address of the same name');
+	pg_assert_false(pg_short_link_quick_same($link, 'name', 'Promo', $types), 'a case change is a change');
+	pg_assert_true(pg_short_link_quick_same($link, 'destination_type', 'product', $types));
+	pg_assert_false(pg_short_link_quick_same($link, 'destination_type', 'page', $types));
+	pg_assert_true(pg_short_link_quick_same($link, 'product_page_id', '12', $types));
+	pg_assert_true(pg_short_link_quick_same($link, 'product_id', '30', $types));
+	pg_assert_false(pg_short_link_quick_same($link, 'product_id', '31', $types));
+	pg_assert_true(pg_short_link_quick_same($link, 'tracking_code', 'mail', $types));
+	pg_assert_true(pg_short_link_quick_same($link, 'redirect_code', '0', $types));
+	pg_assert_false(pg_short_link_quick_same($link, 'redirect_code', '301', $types));
+
+	$group = pg_test_short_link_quick_link(array('destination_type' => 'product_group', 'product_group_id' => '4', 'page_id' => '11', 'page_type' => 'catalog'));
+	pg_assert_true(pg_short_link_quick_same($group, 'group_page_id', '11', $types));
+	pg_assert_false(pg_short_link_quick_same($group, 'group_page_id', '12', $types));
+
+	$url = pg_test_short_link_quick_link(array('destination_type' => 'url', 'page_id' => '0', 'url' => 'https://example.com/a b'));
+	pg_assert_true(pg_short_link_quick_same($url, 'url', 'https://example.com/a b', $types), 'a stored URL a later rule refuses');
+}
