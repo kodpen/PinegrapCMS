@@ -59,3 +59,72 @@ function test_seo_link_router_parity_short_link_answers_as_the_router()
 	pg_assert_same('', pg_link_short_link_answers(seo_link_router_parity_row(array('name' => 'blog/*', 'is_pattern' => '1', 'expires_at' => (string) ($now - 60))), $now), 'an expired pattern');
 	pg_assert_same('', pg_link_short_link_answers(seo_link_router_parity_row(array('name' => 'g/*', 'is_pattern' => '1', 'destination_type' => 'workspace_guest')), $now), 'a pattern to the workspace guest door');
 }
+
+// Name maps with a page in an archived folder (id 5) and two patterns.
+function seo_link_router_parity_maps()
+{
+	return array(
+		'pages' => array(
+			'home' => array('id' => 1, 'type' => 'standard', 'layout_type' => 'system', 'folder' => 1),
+			'about' => array('id' => 2, 'type' => 'standard', 'layout_type' => 'system', 'folder' => 1),
+			'shop' => array('id' => 3, 'type' => 'catalog', 'layout_type' => 'custom', 'folder' => 1),
+			'old' => array('id' => 5, 'type' => 'standard', 'layout_type' => 'system', 'folder' => 9),
+		),
+		'files' => array(),
+		'short_links' => array(),
+		'products' => array('red-shirt' => 20),
+		'product_groups' => array(),
+		'home_page_id' => 1,
+		'gone_pages' => array(5 => true),
+		'short_link_patterns' => array('blog/*', 'News_*/archive'),
+	);
+}
+
+function seo_link_router_parity_resolve($href)
+{
+	$maps = seo_link_router_parity_maps();
+	$env = array('host' => 'example.com', 'path' => '/', 'software_directory' => 'pinegrap');
+	$parsed = pg_link_parse($href, $env);
+
+	if ($parsed['result'] !== null) {
+		return array($parsed['result']['type'], $parsed['result']['id']);
+	}
+
+	$result = pg_link_seo_verdict(pg_link_resolve_item($parsed['item'], $maps), $parsed['item'], $maps);
+
+	return array($result['type'], $result['id']);
+}
+
+// An address no name answers but a * pattern does is redirected at the 404,
+// so it works; patterns compare without letter case and in a short link's
+// stored form, as pg_short_link_match_in() does.
+function test_seo_link_router_parity_address_a_pattern_answers_works()
+{
+	pg_assert_same(array('short_link', 0), seo_link_router_parity_resolve('/blog/2019/hello'), 'a pattern answers');
+	pg_assert_same(array('short_link', 0), seo_link_router_parity_resolve('/BLOG/x'), 'without letter case');
+	pg_assert_same(array('short_link', 0), seo_link_router_parity_resolve('/news%20old/archive/'), 'in the stored form');
+	pg_assert_same(array('unknown', 0), seo_link_router_parity_resolve('/nothing'), 'no pattern answers');
+	pg_assert_same(array('unknown', 0), seo_link_router_parity_resolve('/shop/nothing'), 'an unknown catalog item no pattern answers');
+	pg_assert_same(array('page', 2), seo_link_router_parity_resolve('/about'), 'a page wins over a pattern');
+	pg_assert_same(array('product', 20), seo_link_router_parity_resolve('/shop/red-shirt'), 'a product is untouched');
+}
+
+// A page in an archived folder or in the Recycle Bin answers 410 to every
+// visitor who cannot edit it: a link to it leads nowhere, and no pattern is
+// tried for it (that is only at a 404).
+function test_seo_link_router_parity_archived_or_binned_page_is_broken()
+{
+	pg_assert_same(array('unknown', 0), seo_link_router_parity_resolve('/old'), 'a page gone from visitors');
+	pg_assert_same(array('unknown', 0), seo_link_router_parity_resolve('/OLD/'), 'by any spelling');
+	pg_assert_same(array('page', 1), seo_link_router_parity_resolve('/'), 'the home page is live');
+
+	$maps = seo_link_router_parity_maps();
+	$maps['short_link_patterns'] = array('*');
+	$result = pg_link_seo_verdict(pg_link_resolve_item('old', $maps), 'old', $maps);
+	pg_assert_same('unknown', $result['type'], 'no pattern for a page gone');
+	pg_assert_same('gone', $result['class'], 'told apart from a name nothing answers');
+
+	// Maps without the keys (the prototype viewer's) change nothing.
+	unset($maps['gone_pages'], $maps['short_link_patterns']);
+	pg_assert_same(array('type' => 'page', 'id' => 5, 'class' => 'page'), pg_link_seo_verdict(pg_link_resolve_item('old', $maps), 'old', $maps), 'no gone pages known');
+}

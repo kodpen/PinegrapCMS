@@ -72,9 +72,18 @@ function pg_seo_resolve_link($href)
 {
     $parsed = pg_link_parse($href, pg_link_resolve_env());
 
-    $result = ($parsed['result'] !== null)
-        ? $parsed['result']
-        : pg_link_resolve_site_item($parsed['item'], pg_seo_link_maps(), pg_tr_prefix_map(), 'pg_seo_form_address_names');
+    if ($parsed['result'] !== null) {
+        $result = $parsed['result'];
+    } else {
+        // What the name lookup cannot see: a page gone from visitors, and a
+        // * pattern short link that answers a name nothing else does.
+        $maps = pg_seo_link_maps();
+        $languages = pg_tr_prefix_map();
+        $result = pg_link_seo_verdict(
+            pg_link_resolve_site_item($parsed['item'], $maps, $languages, 'pg_seo_form_address_names'),
+            pg_link_split_language($parsed['item'], $languages)['item'],
+            $maps);
+    }
 
     return array('type' => $result['type'], 'id' => $result['id']);
 }

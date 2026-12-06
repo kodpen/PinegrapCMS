@@ -396,6 +396,59 @@ function pg_link_resolve_item($item_name, $maps, $form_names = array())
 }
 
 /**
+ * What a visitor meets beyond the name lookup, for the SEO pass, from two
+ * keys only pg_seo_link_maps() fills: a page in gone_pages (an archived
+ * folder or the Recycle Bin, get_page.php answers 410) leads nowhere, and a
+ * name nothing answers is redirected when one of short_link_patterns matches
+ * it, as pg_short_link_not_found() does at the 404: the name as it came and
+ * in a short link's stored form, without letter case. The pattern rule of
+ * pg_short_link_pattern_regex(), kept here as the resolver does not load the
+ * short link module.
+ *
+ * @param array  $result pg_link_resolve_item() of the item
+ * @param string $item   the item name without its language directory
+ * @param array  $maps   see pg_link_resolve_item(), with gone_pages (page id
+ *                       => true) and short_link_patterns (names)
+ * @return array type, id, class
+ */
+function pg_link_seo_verdict($result, $item, $maps)
+{
+    if (($result['type'] === 'page') && isset($maps['gone_pages'][(int) $result['id']])) {
+        return array('type' => 'unknown', 'id' => 0, 'class' => 'gone');
+    }
+
+    if (($result['type'] !== 'unknown') || ($result['class'] !== 'unknown') || empty($maps['short_link_patterns'])) {
+        return $result;
+    }
+
+    $name = trim(pg_link_old_address_name($item), '/');
+
+    if ($name === '') {
+        return $result;
+    }
+
+    $forms = array_unique(array($name, pg_link_short_link_stored_name($name)));
+
+    foreach ($maps['short_link_patterns'] as $pattern) {
+        $quoted = array();
+
+        foreach (explode('*', (string) $pattern) as $part) {
+            $quoted[] = preg_quote($part, '#');
+        }
+
+        $regex = '#^' . implode('(.*?)', $quoted) . '$#iu';
+
+        foreach ($forms as $form) {
+            if (@preg_match($regex, $form) === 1) {
+                return array('type' => 'short_link', 'id' => 0, 'class' => 'short_link');
+            }
+        }
+    }
+
+    return $result;
+}
+
+/**
  * Cuts the language directory off an item name (/de/about is the page
  * "about" in German): only a prefix the site has, compared as written, the
  * way router.php compares it.
@@ -584,9 +637,15 @@ function pg_seo_link_maps()
         'products' => array(),
         'product_groups' => array(),
         'home_page_id' => 0,
+        'gone_pages' => array(),
+        'short_link_patterns' => array(),
     );
 
-    foreach (db_items("SELECT page_id, page_name, page_type, layout_type, page_home, page_folder FROM page") as $row) {
+    foreach (db_items(
+        "SELECT page.page_id, page.page_name, page.page_type, page.layout_type, page.page_home, page.page_folder, folder.folder_archived
+        FROM page
+        LEFT JOIN folder ON page.page_folder = folder.folder_id") as $row
+    ) {
         $maps['pages'][(string) $row['page_name']] = array(
             'id' => (int) $row['page_id'],
             'type' => (string) $row['page_type'],
@@ -596,6 +655,14 @@ function pg_seo_link_maps()
 
         if (((string) $row['page_home']) === 'yes') {
             $maps['home_page_id'] = (int) $row['page_id'];
+        }
+
+        // Archived or in the Recycle Bin: get_page.php answers 410 to a
+        // visitor (pg_link_seo_verdict()).
+        if ((((string) $row['folder_archived']) === '1')
+            || (function_exists('pg_folder_binned') && pg_folder_binned((int) $row['page_folder']))
+        ) {
+            $maps['gone_pages'][(int) $row['page_id']] = true;
         }
     }
 
@@ -609,10 +676,17 @@ function pg_seo_link_maps()
         "SELECT short_links.*, page.page_name, files.name AS file_name
         FROM short_links
         LEFT JOIN page ON short_links.page_id = page.page_id
-        LEFT JOIN files ON short_links.file_id = files.id") as $row
+        LEFT JOIN files ON short_links.file_id = files.id
+        ORDER BY short_links.id") as $row
     ) {
-        if (pg_link_short_link_answers($row, time()) === 'exact') {
+        $answers = pg_link_short_link_answers($row, time());
+
+        if ($answers === 'exact') {
             $maps['short_links'][(string) $row['name']] = true;
+        } elseif (($answers === 'pattern') && (count($maps['short_link_patterns']) < 5000)) {
+            // As many as the router tries (PG_SHORT_LINK_PATTERN_LIMIT), in
+            // its id order.
+            $maps['short_link_patterns'][] = (string) $row['name'];
         }
     }
 
