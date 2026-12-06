@@ -4555,6 +4555,10 @@ function pg_office_docx_save_parts($zip, $wanted, $fail, $spool, $added = array(
         if ($links === null) {
             return $fail('unusual');
         }
+
+        // Remove link finds the link character styles by their built-in
+        // name, as their ids are written in the document's language.
+        $links['styles'] = pg_office_docx_link_style_ids(pg_office_xml($zip, 'word/styles.xml', $styles_status));
     }
 
     // Every paragraph is checked before any is written.
