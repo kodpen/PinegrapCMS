@@ -181,3 +181,18 @@ function test_find_replace_rules_items_count_submissions()
 	pg_assert_contains('$number_of_items += count($submission_before);', $source, 'submissions are counted once each');
 	pg_assert_contains("if (\$def['table'] !== 'form_data') {\n                \$number_of_items++;", $source, 'a field row is not an item');
 }
+
+// A shared component the replace rewrites is traced as the designer's own
+// saves trace it: the row read before the update, the line written after.
+function test_find_replace_rules_shared_component_audit()
+{
+	$source = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/includes/fn/tree_search.php');
+	$start = strpos($source, 'function pg_tree_search_save_component(');
+	$body = substr($source, (int) $start, (int) strpos($source, 'function pg_tree_search_components(') - (int) $start);
+	$read = strpos($body, "pg_audit_fetch('shared_components', \$component_id)");
+	$update = strpos($body, 'UPDATE shared_components SET tree_json');
+	$record = strpos($body, "pg_audit_record('update', 'shared_components', \$component_id, \$before)");
+
+	pg_assert_true(($read !== false) && ($update !== false) && ($record !== false), 'read, update and record');
+	pg_assert_true(($read < $update) && ($update < $record), 'read before the update, record after it');
+}
