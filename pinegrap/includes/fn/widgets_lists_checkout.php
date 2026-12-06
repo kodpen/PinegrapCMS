@@ -256,6 +256,10 @@ function pg_sw_list_checkout_redeem($rows, $discount)
 //   'remove_base' the remove_gift_card_from_order.php address up to its id
 //   'remove_tail' what follows the id (send_to, token)
 //   'page_url'    maps a page id to its address
+//   'field'       the form's value of a recipient's field, ($rid, $field) =>
+//                 shipping_<rid>_<field> ('' = the stored value): on the
+//                 express order the address is prefilled into the form and
+//                 reaches ship_tos only on submit (_eo_compute_recipient_tokens())
 // Raw values: the pass escapes them once, so an amount is decoded to text
 // here; the entity escaped would show as "&#8378;30,00".
 function pg_sw_list_checkout_rows($data)
@@ -304,10 +308,17 @@ function pg_sw_list_checkout_rows($data)
         $counts[$st] = (isset($counts[$st]) ? $counts[$st] : 0) + 1;
     }
     $recipients = $get('recipients');
+    $field = (isset($data['field']) && is_callable($data['field'])) ? $data['field'] : null;
     foreach (array_values($recipients) as $i => $r) {
         $rid = isset($r['id']) ? (int)$r['id'] : 0;
-        $v   = function ($k) use ($r) { return isset($r[$k]) ? (string)$r[$k] : ''; };
-        $name = $v('ship_to_name');
+        $v   = function ($k) use ($r, $rid, $field) {
+            if ($field && $rid > 0) {
+                $f = call_user_func($field, $rid, $k);
+                if ($f !== '' && $f !== null) return (string)$f;
+            }
+            return isset($r[$k]) ? (string)$r[$k] : '';
+        };
+        $name = isset($r['ship_to_name']) ? (string)$r['ship_to_name'] : '';
         if ($name === '') $name = trim($v('first_name') . ' ' . $v('last_name'));
         if ($name === '') $name = lang('Recipient') . ' ' . ($i + 1);
         $out['checkout.recipients'][0][] = array(
