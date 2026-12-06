@@ -235,6 +235,53 @@ function pg_link_short_link_stored_name($name)
 }
 
 /**
+ * How router.php answers a stored short link: 'exact' when a request for its
+ * name is answered by it, 'pattern' when it is a * pattern tried at a 404
+ * (pg_short_link_not_found()), '' when the router passes it over. The router
+ * skips a link with no name (a token link), in the Recycle Bin, or whose
+ * page, catalog page or file is gone (pg_short_link_destination_gone()); one
+ * expired or a one-time link already used sends the visitor to the page that
+ * says the link is gone. A pattern to the workspace guest door is never
+ * tried. A column a later step adds is read as its default when missing.
+ *
+ * @param array $row   short_links.* with page_name and file_name joined
+ * @param int   $now
+ * @return string exact, pattern or ''
+ */
+function pg_link_short_link_answers($row, $now)
+{
+    if (((string) ($row['name'] ?? '')) === '' || !empty($row['recycled'])) {
+        return '';
+    }
+
+    $expires = (int) ($row['expires_at'] ?? 0);
+
+    if (($expires > 0) && ($expires <= (int) $now)) {
+        return '';
+    }
+
+    $destination = (string) ($row['destination_type'] ?? '');
+
+    if (!empty($row['is_pattern'])) {
+        return ($destination === 'workspace_guest') ? '' : 'pattern';
+    }
+
+    if ((((string) ($row['link_mode'] ?? 'permanent')) === 'once') && ((int) ($row['used_at'] ?? 0) > 0)) {
+        return '';
+    }
+
+    if (in_array($destination, array('page', 'product_group', 'product'), true) && (((string) ($row['page_name'] ?? '')) === '')) {
+        return '';
+    }
+
+    if (($destination === 'file') && (((string) ($row['file_name'] ?? '')) === '')) {
+        return '';
+    }
+
+    return 'exact';
+}
+
+/**
  * Looks one item name up in the router's own order: the home page, files,
  * short links, pages, then a pretty address (a page name, a slash, an item
  * that page shows). 'unknown' is the only answer that counts as broken, and
@@ -556,8 +603,17 @@ function pg_seo_link_maps()
         $maps['files'][(string) $row['name']] = (int) $row['id'];
     }
 
-    foreach (db_items("SELECT name FROM short_links") as $row) {
-        $maps['short_links'][(string) $row['name']] = true;
+    // Only the links the router answers by name (pg_link_short_link_answers()).
+    // short_links.* so a column a later step adds is read where it exists.
+    foreach (db_items(
+        "SELECT short_links.*, page.page_name, files.name AS file_name
+        FROM short_links
+        LEFT JOIN page ON short_links.page_id = page.page_id
+        LEFT JOIN files ON short_links.file_id = files.id") as $row
+    ) {
+        if (pg_link_short_link_answers($row, time()) === 'exact') {
+            $maps['short_links'][(string) $row['name']] = true;
+        }
     }
 
     // Item namespaces reachable through a slash in a pretty URL. Only these
