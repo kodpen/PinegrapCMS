@@ -167,6 +167,8 @@ function get_cross_sell_items($request) {
         $sql_timestamp = "AND orders.order_date > '" . e($timestamp) . "'";
     }
 
+    // At most 100: each product read below costs a walk of the group tree
+    // and an item query, and only number_of_items of them are answered.
     $ordered_together_products = db_items(
         "SELECT
             order_items_2.product_id AS id,
@@ -185,7 +187,8 @@ function get_cross_sell_items($request) {
             $exclusion
             AND products.enabled = '1'
         GROUP BY order_items_2.product_id
-        ORDER BY number DESC");
+        ORDER BY number DESC
+        LIMIT 100");
 
     if (!$ordered_together_products) {
         return error_response('Sorry, we could not find any cross-sell items. This might happen if no items have been ordered with the source products yet, or if the number of days is too low.');
@@ -253,7 +256,10 @@ function get_cross_sell_items($request) {
 
     $added_product_groups = array();
 
-    $url = PATH . encode_url_path(get_page_name($request['catalog_detail_page']['id'] ?? '')) . '/';
+    // Without a detail page an item links nowhere: PATH . '' . '/' would make
+    // '//address', a link a browser opens as another host.
+    $detail_page_name = (string) get_page_name($request['catalog_detail_page']['id'] ?? '');
+    $url = ($detail_page_name !== '') ? PATH . encode_url_path($detail_page_name) . '/' : '';
 
     require_once(dirname(__FILE__) . '/get_catalog_item.php');
 
@@ -323,6 +329,10 @@ function get_cross_sell_items($request) {
         // If we could not find info for item, then skip to next product.
         if (!$response['item']) {
             continue;
+        }
+
+        if ($url === '') {
+            $response['item']['url'] = '#';
         }
 
         $items[] = $response['item'];
