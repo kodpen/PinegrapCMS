@@ -15,7 +15,7 @@ module: volunteer_hours, volunteer_hours_view, widgets_volunteer_hours
 
 ## Who is checked in?
 - Only the volunteers this browser holds: `$_SESSION['volunteer']['ids']` (a signed link opened, `core/volunteer-signup.md`) and the signed-in member's profiles (`pg_volunteer_account_ids()`). Neither: a card asks to open the coordinator's link once. Active volunteers only.
-- `pg_volunteer_scan_pick()` takes their signed places at that place: an open check-out first, then a check-in, then the next shift too early. One button: "Check in" from 60 minutes before the start until the end, "Check out" after a check-in until 4 hours after the end; then the time.
+- `pg_volunteer_scan_pick()` takes their signed places at that place: an open check-out first, then a check-in, then the next shift too early. One button: "Check in" from 60 minutes before the start until the end, "Check out" after a check-in until 4 hours after the end, never on hours already approved; then the time.
 - Writes are conditional (`pg_volunteer_check_write()`): a second press or phone changes nothing; a check-in sets `outcome` `came`, also after "Did not come". `checked_by` is the coordinator's id, 0 for a scan.
 
 ## When is it "Did not come"?
@@ -27,6 +27,7 @@ module: volunteer_hours, volunteer_hours_view, widgets_volunteer_hours
 - "QR posters": a button a place.
 
 ## How are hours outside a shift entered?
-- On the volunteer's page (signed link and My Account), active volunteers: "Add hours outside a shift" with a day in the last 90 days, hours 0.25-24 (comma or point), a note (`pg_volunteer_outside_input()`), drawn by `includes/fn/widgets_volunteer_hours.php` (a site file, so its native date field is allowed). Posts `action=hours` to `volunteer.php`, which `pg_volunteer_self_act()` hands to `pg_volunteer_outside_add()`; a row with `shift_id` NULL waits for approval.
+- On the volunteer's page (signed link and My Account), active volunteers: "Add hours outside a shift" with a day in the last 90 days, hours 0.25-24 (comma or point), a note, drawn by `includes/fn/widgets_volunteer_hours.php` (a site file, so its native date field is allowed). Posts `action=hours` to `volunteer.php`, which `pg_volunteer_self_act()` hands to `pg_volunteer_outside_add()`; a row with `shift_id` NULL waits for approval.
+- The same hours sent again within 10 minutes add no row (#13879).
 
 Related: docs/memory/core/volunteer-signup.md, docs/memory/core/volunteer-board.md, docs/memory/core/volunteer-shift-rules.md, docs/memory/core/volunteer-shifts-decisions.md
