@@ -56,3 +56,28 @@ function test_product_export_sheet_is_xml_whatever_the_text()
 
 	pg_assert_true($xml !== false, 'the worksheet parses');
 }
+
+function test_product_export_submit_form_fields_leave_out_a_deleted_field()
+{
+	// The value of a form field that was deleted has no name left (the LEFT
+	// JOIN gives NULL): it made a nameless sfc_ column the import ignores.
+	$fields = pg_products_export_submit_form_fields(array(
+		array('product_id' => '1', 'action' => 'create', 'value' => 'a', 'name' => 'email'),
+		array('product_id' => '1', 'action' => 'create', 'value' => 'b', 'name' => null),
+		array('product_id' => '2', 'action' => 'update', 'value' => 'c', 'name' => ''),
+		array('product_id' => '2', 'action' => 'update', 'value' => 'd', 'name' => 'city')));
+
+	pg_assert_same(array('email'), $fields['create']);
+	pg_assert_same(array('city'), $fields['update']);
+	pg_assert_same(array(1 => array('create' => array('email' => 'a')), 2 => array('update' => array('city' => 'd'))), $fields['by_product']);
+}
+
+function test_product_export_submit_form_fields_keep_names_numbers_would_merge()
+{
+	// "1" and "01" are two fields; a loose in_array() took them for one.
+	$fields = pg_products_export_submit_form_fields(array(
+		array('product_id' => '1', 'action' => 'create', 'value' => 'a', 'name' => '1'),
+		array('product_id' => '2', 'action' => 'create', 'value' => 'b', 'name' => '01')));
+
+	pg_assert_same(array('1', '01'), $fields['create']);
+}

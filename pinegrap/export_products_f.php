@@ -225,6 +225,34 @@ function pg_products_export_where($ids, $group_ids, $live_sql)
     return 'WHERE (' . implode(' OR ', $parts) . ')' . $live_sql;
 }
 
+// The submit form columns, read from the product_submit_form_fields rows
+// joined to their form field names: the field names of each action in the
+// order first met, and product id => action => name => value. A value whose
+// form field was deleted has no name and no column: it made a nameless sfc_
+// heading the import passes over. Names are compared as strings, so "1" and
+// "01" stay two fields. Pure.
+function pg_products_export_submit_form_fields($rows)
+{
+    $out = array('create' => array(), 'update' => array(), 'by_product' => array());
+
+    foreach ((array) $rows as $field) {
+
+        $name = isset($field['name']) ? (string) $field['name'] : '';
+
+        if (($name === '') || !in_array($field['action'], array('create', 'update'), true)) {
+            continue;
+        }
+
+        if (!in_array($name, $out[$field['action']], true)) {
+            $out[$field['action']][] = $name;
+        }
+
+        $out['by_product'][(int) $field['product_id']][$field['action']][$name] = $field['value'];
+    }
+
+    return $out;
+}
+
 // The whole table: one heading row and one row per product.
 //
 // $where is a WHERE clause including the word WHERE, or an empty string, and
@@ -250,29 +278,10 @@ function pg_products_export_table($where = '', $order = 'name ASC')
             product_submit_form_fields.action,
             product_submit_form_fields.id");
 
-    $create_fields = array();
-    $update_fields = array();
-    $by_product = array();
-
-    foreach ($submit_form_fields as $field) {
-
-        switch ($field['action']) {
-
-            case 'create':
-                if (in_array($field['name'], $create_fields) == false) {
-                    $create_fields[] = $field['name'];
-                }
-                break;
-
-            case 'update':
-                if (in_array($field['name'], $update_fields) == false) {
-                    $update_fields[] = $field['name'];
-                }
-                break;
-        }
-
-        $by_product[$field['product_id']][$field['action']][$field['name']] = $field['value'];
-    }
+    $read = pg_products_export_submit_form_fields($submit_form_fields);
+    $create_fields = $read['create'];
+    $update_fields = $read['update'];
+    $by_product = $read['by_product'];
 
     $headings = array();
 
