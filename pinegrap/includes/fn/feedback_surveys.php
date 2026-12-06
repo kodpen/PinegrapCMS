@@ -660,7 +660,9 @@ function pg_feedback_survey_choices()
         'fields'   => array(),
         'boxes'    => pg_schema_has('ws_mail_boxes') ? $pairs("SELECT id, IF(name = '', address, name) AS name FROM ws_mail_boxes ORDER BY name") : array(),
         'places'   => (function_exists('pg_waiting_ready') && pg_waiting_ready()) ? $pairs("SELECT id, name FROM waiting_places ORDER BY name") : array(),
-        'users'    => $pairs("SELECT user_id AS id, user_username AS name FROM user WHERE user_role <= 3 ORDER BY user_username LIMIT 1000"),
+        // A disabled account takes no low score (pg_feedback_followup_owner_pick()),
+        // so it is not offered, and a stored one reads as none on the next save.
+        'users'    => $pairs("SELECT user_id AS id, user_username AS name FROM user WHERE user_role <= 3" . pg_user_enabled_sql() . " ORDER BY user_username LIMIT 1000"),
         'channels' => array(),
     );
 
