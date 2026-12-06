@@ -122,13 +122,13 @@ if (!$_POST || $errors) {
         // shipping addresses; a zone left with no state of the country
         // drops the country too.
         pg_store_state_delete($id, $zone_changes) or output_error('Query failed.');
-        log_activity(lang(array('string'=>'{var:1} ({var:2}) was deleted','vars'=>array(lang('state'), $_POST['name']) )), $_SESSION['sessionusername']);
+        log_activity(lang(array('string'=>'{var:1} ({var:2}) was deleted','vars'=>array(lang('state'), $row['name']) )), $_SESSION['sessionusername']);
 
     // else state was not selected for delete
     } else {
         // A move to another country takes the state out of its zones.
         pg_store_state_save($id, $values, (int) $user['id'], $zone_changes) or output_error('Query failed.');
-        log_activity(lang(array('string'=>'{var:1} ({var:2}) was modified','vars'=>array(lang('state'), $_POST['name']) )), $_SESSION['sessionusername']);
+        log_activity(lang(array('string'=>'{var:1} ({var:2}) was modified','vars'=>array(lang('state'), $values['name']) )), $_SESSION['sessionusername']);
 
     }
 

@@ -97,7 +97,7 @@ if (!$_POST || $errors) {
         // The country, its states and everything tied to them.
         pg_store_country_delete($id) or output_error('Query failed.');
 
-        log_activity(lang(array('string' => 'country ({var:1}) was deleted', 'vars' => array($values['name']))), $_SESSION['sessionusername']);
+        log_activity(lang(array('string' => 'country ({var:1}) was deleted', 'vars' => array($row['name']))), $_SESSION['sessionusername']);
 
     } else {
         pg_store_country_save($id, array_merge($values, array(
