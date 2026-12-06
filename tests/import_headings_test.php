@@ -57,7 +57,8 @@ function test_import_row_is_blank()
 function test_import_screens_use_heading_and_blank_row_helpers()
 {
 	$products = file_get_contents(PG_FUNCTIONS_DIR . '/import_products.php');
-	pg_assert_true(strpos($products, 'switch (pg_import_heading($column_name))') !== false, 'products heading switch');
+	pg_assert_true(strpos($products, 'pg_products_import_fixed_column($column_name)') !== false, 'products fixed headings');
+	pg_assert_true(strpos((string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/ecommerce.php'), '$heading = pg_import_heading($heading);') !== false, 'fixed headings read with pg_import_heading()');
 	pg_assert_true(strpos($products, "in_array('name', \$column_names, true)") !== false, 'products name column check');
 
 	$profiles = file_get_contents(PG_FUNCTIONS_DIR . '/import_email_campaign_profiles.php');
