@@ -256,7 +256,7 @@ function pg_country_quick_cell_view(array $cell)
  * The quick edit answer from a country read again: the edited cell, every
  * other cell of the row (Last Modified follows every change) and, under
  * 'rows', the other countries the change redrew (the one that lost the
- * default switch).
+ * default switch, those whose label a rename or a code change changed).
  *
  * @param array  $cells  pg_country_list_cells()
  * @param string $field  the edited cell's column
@@ -282,6 +282,41 @@ function pg_country_quick_saved(array $cells, $field, array $others = array())
     }
 
     return $answer;
+}
+
+/**
+ * The other countries a quick edit redraws: the ones that lost the default
+ * switch and the ones whose label on screen changed, as a rename or a code
+ * change adds or drops the code that tells two countries of one name apart.
+ *
+ * @param array $before       rows of pg_country_list_labelled() read before the save
+ * @param array $after        rows of pg_country_list_labelled() read after it
+ * @param int   $country_id   the edited country (its own row is drawn anyway)
+ * @param array $old_defaults ids of the countries that lost the default switch
+ * @return array ids, ascending
+ */
+function pg_country_quick_redrawn(array $before, array $after, $country_id, array $old_defaults)
+{
+    $labels = array();
+
+    foreach ($before as $row) {
+        $labels[(int) $row['id']] = (string) $row['label'];
+    }
+
+    $ids = array_map('intval', $old_defaults);
+
+    foreach ($after as $row) {
+        $id = (int) $row['id'];
+
+        if (isset($labels[$id]) && ($labels[$id] !== (string) $row['label'])) {
+            $ids[] = $id;
+        }
+    }
+
+    $ids = array_values(array_unique(array_diff($ids, array((int) $country_id))));
+    sort($ids);
+
+    return $ids;
 }
 
 /**
@@ -326,6 +361,12 @@ function pg_country_quick_update($country_id, $field, $value, $user_id, array $q
         ? db_values("SELECT id FROM countries WHERE (default_selected = 1) AND (id != '" . $country_id . "')")
         : array();
 
+    // The labels before a rename or a code change, to redraw the countries
+    // whose label it changes.
+    $labelled_before = ($changed && in_array($field, array('name', 'code'), true))
+        ? pg_country_list_labelled((array) db_items(pg_country_list_sql()))
+        : array();
+
     if ($changed) {
         if (pg_store_country_save($country_id, $values, (int) $user_id) <= 0) {
             return array('ok' => false, 'code' => 'invalid', 'message' => lang('The value could not be saved.'));
@@ -338,9 +379,10 @@ function pg_country_quick_update($country_id, $field, $value, $user_id, array $q
     // carries its code as on the list.
     $cells = array();
     $others = array();
-    $redraw = array_map('intval', (array) $old_defaults);
+    $labelled = pg_country_list_labelled((array) db_items(pg_country_list_sql()));
+    $redraw = pg_country_quick_redrawn($labelled_before, $labelled, $country_id, (array) $old_defaults);
 
-    foreach (pg_country_list_labelled((array) db_items(pg_country_list_sql())) as $row) {
+    foreach ($labelled as $row) {
         if ((int) $row['id'] === $country_id) {
             $cells = pg_country_list_cells($row, $quick_edit);
         } elseif (in_array((int) $row['id'], $redraw, true)) {

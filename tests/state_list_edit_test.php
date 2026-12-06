@@ -127,3 +127,16 @@ function test_state_quick_saved_answer()
 	pg_assert_same('9', $answer['cells']['country']['value']);
 	pg_assert_false(isset($answer['cells']['last_modified']['value']), 'Last Modified is no field');
 }
+
+// The Country cell names the country as the picker does: two countries of
+// one name carry their code, so the cell tells them apart and reads what
+// was picked. A country the picker does not offer keeps its own label.
+function test_state_list_labelled_follows_the_picker()
+{
+	$choices = array('7' => 'Georgia (GE)', '8' => 'Georgia (US)');
+	$row = pg_test_state_quick_row(array('country_id' => '8', 'country_name' => 'Georgia', 'country_code' => 'US'));
+
+	pg_assert_same('Georgia (US)', pg_state_list_labelled($row, $choices)['country_label']);
+	pg_assert_same('Georgia (US)', pg_state_list_cells(pg_state_list_labelled($row, $choices), pg_state_edit_columns($choices))['country']['html']);
+	pg_assert_same('', pg_state_list_labelled(pg_test_state_quick_row(array('country_id' => '4', 'country_name' => null, 'country_code' => null)), $choices)['country_label'], 'a country that is gone');
+}
