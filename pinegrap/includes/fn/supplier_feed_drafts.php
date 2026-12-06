@@ -219,6 +219,41 @@ function pg_supplier_feed_draft_groups($rows, $items)
 }
 
 /**
+ * A group's records split by what matching finds now: one a product took
+ * since the apply (another feed's draft, a product made by hand) points at
+ * it and joins the model's products, one whose code two products hold makes
+ * nothing, the rest stay new. Pure.
+ *
+ * @param array $group     pg_supplier_feed_draft_groups()
+ * @param array $found     lower key => product id (pg_supplier_feed_match())
+ * @param array $ambiguous lower key => true
+ * @return array group (the rest), found (key => product id), ambiguous (keys)
+ */
+function pg_supplier_feed_draft_found($group, $found, $ambiguous)
+{
+    $out = array('group' => $group, 'found' => array(), 'ambiguous' => array());
+    $out['group']['new'] = array();
+
+    foreach ($group['new'] as $value) {
+        $lower = pg_supplier_feed_lower((string) $value['key']);
+
+        if (isset($found[$lower])) {
+            $out['found'][(string) $value['key']] = (int) $found[$lower];
+
+            if (!in_array((int) $found[$lower], $out['group']['products'], true)) {
+                $out['group']['products'][] = (int) $found[$lower];
+            }
+        } elseif (isset($ambiguous[$lower])) {
+            $out['ambiguous'][] = (string) $value['key'];
+        } else {
+            $out['group']['new'][] = $value;
+        }
+    }
+
+    return $out;
+}
+
+/**
  * A spool file of a feed's running pull.
  *
  * @param int $feed_id
@@ -390,6 +425,35 @@ function pg_supplier_feed_draft_make($feed, &$state, $context, $mapping, $group,
 {
     $user_id = (int) $feed['created_by'];
     $set_id = 0;
+
+    $ambiguous = array();
+
+    // Matched again: between the apply and this phase another feed's pull
+    // may have drafted the same code or barcode, or a person made it; a
+    // draft now would be a second product of it.
+    $values = array();
+
+    foreach ($group['new'] as $value) {
+        $values[pg_supplier_feed_lower((string) $value['key'])] = $value;
+    }
+
+    $split = pg_supplier_feed_draft_found($group, pg_supplier_feed_match($values, $ambiguous), $ambiguous);
+    $group = $split['group'];
+
+    foreach ($split['found'] as $key => $product_id) {
+        // Not followed yet: the next pull's choice between feeds decides.
+        db("UPDATE supplier_feed_items SET product_id = '" . (int) $product_id . "', active = 0, changed_at = '" . time() . "'
+            WHERE feed_id = '" . (int) $feed['id'] . "' AND supplier_key = '" . escape($key) . "' AND product_id = 0");
+    }
+
+    foreach ($split['ambiguous'] as $key) {
+        $state['count']['failed']++;
+        $lines[] = array('line' => $key, 'reason' => lang('Two products have this code'));
+    }
+
+    if ($group['new'] === array()) {
+        return;
+    }
 
     if ($group['products'] !== array()) {
         $set_id = (int) db_value("SELECT product_groups.id FROM products_groups_xref

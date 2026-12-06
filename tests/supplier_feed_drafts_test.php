@@ -112,3 +112,16 @@ function test_supplier_feed_drafts_record_values()
 	pg_assert_same('<p>Kupa</p>', $values['description'], 'the description');
 	pg_assert_same(array('https://x.test/1.jpg', 'https://x.test/2.jpg'), $values['images'], 'the pictures');
 }
+
+function test_supplier_feed_drafts_found_since_apply()
+{
+	$group = array('model' => 'M1', 'new' => array(array('key' => 'A'), array('key' => 'b'), array('key' => 'C')), 'products' => array(4));
+
+	pg_assert_same(array(
+		'group'     => array('model' => 'M1', 'new' => array(array('key' => 'C')), 'products' => array(4, 9)),
+		'found'     => array('A' => 9),
+		'ambiguous' => array('b'),
+	), pg_supplier_feed_draft_found($group, array('a' => 9), array('b' => true)), 'a record a product took since the apply is no draft but joins the model; a code two products hold makes none');
+
+	pg_assert_same(array('group' => $group, 'found' => array(), 'ambiguous' => array()), pg_supplier_feed_draft_found($group, array(), array()), 'nothing found: the group as it was');
+}
