@@ -132,7 +132,7 @@ function db_q_shipping_import_test_files()
 		'edit_shipping_method.php' => 2,
 		'includes/forms/shipping_method_form.php' => 3,
 		'shipping_method.php' => 7,
-		'shipping.php' => 6,
+		'shipping.php' => 5,
 		'edit_zone.php' => 1,
 		'includes/forms/zone_form.php' => 2,
 		'edit_arrival_date.php' => 0,

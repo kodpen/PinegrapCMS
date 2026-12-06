@@ -126,3 +126,26 @@ function test_express_order_widget_offers_the_same_arrival_window()
 	pg_assert_same(2, substr_count($source, 'FROM arrival_dates WHERE " . pg_arrival_dates_offered_sql(ECOMMERCE_END_OF_DAY_TIME)'), 'the list and the default choice read the offered window');
 	pg_assert_false(strpos($source, "end_date >= '\$today_sql'") !== false, 'no window that ends at midnight');
 }
+
+// A shipping cut-off was looked up by the arrival date's day alone: the
+// cut-off of a disabled or ended arrival date on the same day (last year's
+// copy, a duplicate switched off) took the method off the checkout, and
+// with two rows the first one MySQL returned won. Only an arrival date the
+// checkout offers counts now; of two offered ones the later cut-off.
+function test_arrival_date_cutoff_sql_reads_only_offered_arrival_dates()
+{
+	$sql = pg_arrival_date_cutoff_sql('2026-12-24', '7', '17:00');
+
+	pg_assert_true(strpos($sql, 'SELECT MAX(shipping_cutoffs.date_and_time)') === 0, 'the latest cut-off of the day');
+	pg_assert_true(strpos($sql, "(arrival_dates.arrival_date = '2026-12-24')") !== false, 'the day');
+	pg_assert_true(strpos($sql, "(shipping_cutoffs.shipping_method_id = '7')") !== false, 'the method');
+	pg_assert_true(strpos($sql, pg_arrival_dates_offered_sql('17:00')) !== false, 'only an offered arrival date');
+	pg_assert_same('', pg_arrival_date_cutoff_sql("2026-12-24') OR ('1", '7', '17:00'), 'no query for a value that is not a day');
+	pg_assert_same('', pg_arrival_date_cutoff_sql('0000-00-00', '7', '17:00'), 'no query for At once');
+
+	foreach (array('shipping.php', 'get_shipping_method.php') as $file) {
+		$source = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/' . $file);
+
+		pg_assert_false(strpos($source, 'LEFT JOIN arrival_dates ON shipping_cutoffs.arrival_date_id') !== false, $file . ': no lookup by the day alone');
+	}
+}
