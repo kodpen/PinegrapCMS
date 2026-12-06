@@ -307,6 +307,70 @@ function erp_expense_categories_blank_row($rows, $known_ids)
 }
 
 /**
+ * A category name as it is stored: runs of spaces, tabs and no-break spaces
+ * become one space and the ends are trimmed, so a name of spaces only is ''.
+ *
+ * @param string $name
+ * @return string
+ */
+function erp_expense_category_name_clean($name)
+{
+    return trim((string) preg_replace('/[\s\x{00A0}]+/u', ' ', (string) $name));
+}
+
+/**
+ * The row whose name another category already carries after the save, or 0
+ * when every name is its own. Names are compared without case and spacing,
+ * as the table's collation compares them. A row the save leaves as it was
+ * never clashes, so two stored rows of one name do not block every later
+ * save; a row renamed onto a used name does, and so does a new category
+ * (-1). Rows of ids the list does not know are skipped, as the save skips
+ * them.
+ *
+ * @param array  $stored    id => stored name
+ * @param array  $rows      id => ['name', ...] as posted
+ * @param string $new_name  The new category's name, '' for none
+ * @return int
+ */
+function erp_expense_categories_name_clash($stored, $rows, $new_name)
+{
+    $key = function ($name) {
+        return mb_strtolower(erp_expense_category_name_clean($name), 'UTF-8');
+    };
+
+    $taken = array();
+    $changed = array();
+
+    foreach ((array) $stored as $id => $name) {
+        $id = (int) $id;
+        $before = $key($name);
+        $after = (isset($rows[$id]) && is_array($rows[$id])) ? $key($rows[$id]['name'] ?? '') : $before;
+
+        if ($after === $before) {
+            $taken[$after] = true;
+        } else {
+            $changed[$id] = $after;
+        }
+    }
+
+    foreach ($changed as $id => $after) {
+        if (($after !== '') && isset($taken[$after])) {
+            return $id;
+        }
+
+        $taken[$after] = true;
+    }
+
+    $new_key = $key($new_name);
+
+    if (($new_key !== '') && isset($taken[$new_key])) {
+        return -1;
+    }
+
+    return 0;
+}
+
+/**
  * Save the category list: the rows shown, and at most one new one. Every
  * row is checked first and the writes go in one transaction, so a refusal
  * leaves the list as it was.
@@ -342,6 +406,23 @@ function erp_expense_categories_save($rows, $new = array())
         return array('success' => false, 'error' => erp_db_error(), 'added' => 0);
     }
 
+    // The names are compared on the rows as they stand, locked, so a save
+    // sent at the same moment cannot add or rename onto the same name. Two
+    // categories of one name read alike in the expense form's list (where
+    // the second hid the first) and in the reports.
+    $stored = array();
+    foreach ((array) db_items("SELECT id, name FROM erp_expense_categories ORDER BY id FOR UPDATE") as $category) {
+        $stored[(int) $category['id']] = (string) $category['name'];
+    }
+
+    $clash = erp_expense_categories_name_clash($stored, $rows, (string) ($new['name'] ?? ''));
+
+    if ($clash !== 0) {
+        erp_tx_rollback();
+
+        return array('success' => false, 'error' => lang('Another category already has this name.'), 'added' => 0, 'id' => $clash);
+    }
+
     foreach ((array) $rows as $id => $row) {
         $id = (int) $id;
 
@@ -349,7 +430,7 @@ function erp_expense_categories_save($rows, $new = array())
             continue;
         }
 
-        $name = trim((string) ($row['name'] ?? ''));
+        $name = erp_expense_category_name_clean($row['name'] ?? '');
 
         $updated = db("UPDATE erp_expense_categories SET
                 name = '" . escape(mb_substr($name, 0, 100)) . "',
@@ -370,7 +451,7 @@ function erp_expense_categories_save($rows, $new = array())
     }
 
     $added = 0;
-    $new_name = trim((string) ($new['name'] ?? ''));
+    $new_name = erp_expense_category_name_clean($new['name'] ?? '');
 
     if ($new_name !== '') {
         $order = (int) db_value("SELECT COALESCE(MAX(sort_order), 0) FROM erp_expense_categories") + 10;
