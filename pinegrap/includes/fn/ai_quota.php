@@ -90,12 +90,38 @@ function pg_ai_quota_decode($text)
 }
 
 /**
+ * The counter this request kept last. pg_config_text() reads a row once a
+ * request and a write does not refresh it, so without this a figure kept
+ * after a call (ws_ai_quota_refresh()) would not be read back until the next
+ * request: a job refused for the day's limit would still see the old count.
+ *
+ * @param array|null $quota with an argument, the counter just kept
+ * @return array|null|false false while this request has kept none
+ */
+function pg_ai_quota_kept($quota = null)
+{
+    static $kept = false;
+
+    if (func_num_args() > 0) {
+        $kept = is_array($quota) ? $quota : null;
+    }
+
+    return $kept;
+}
+
+/**
  * The kept counter.
  *
  * @return array|null
  */
 function pg_ai_quota()
 {
+    $kept = pg_ai_quota_kept();
+
+    if ($kept !== false) {
+        return $kept;
+    }
+
     return pg_ai_quota_decode(pg_config_text('ws_ai_quota'));
 }
 
@@ -107,7 +133,28 @@ function pg_ai_quota()
  */
 function pg_ai_quota_save($quota)
 {
-    return pg_config_text_save('ws_ai_quota', json_encode($quota));
+    $text = json_encode($quota);
+
+    if (!pg_config_text_save('ws_ai_quota', $text)) {
+        return false;
+    }
+
+    pg_ai_quota_kept(pg_ai_quota_decode($text));
+
+    return true;
+}
+
+/**
+ * Forgets the kept counter: a replaced subscription key is another licence,
+ * whose count the gateway gives at its first answer.
+ *
+ * @return bool
+ */
+function pg_ai_quota_forget()
+{
+    pg_ai_quota_kept(null);
+
+    return pg_config_text_save('ws_ai_quota', '');
 }
 
 /**
@@ -129,6 +176,30 @@ function pg_ai_quota_due($quota, $now)
     }
 
     return ((int) $quota['resets_at'] > 0) && ($now >= (int) $quota['resets_at']);
+}
+
+/**
+ * Whether a call to Pinegrap AI that the gateway answered should ask it for
+ * the count again. An answer: when the figure is due (pg_ai_quota_due()) and
+ * this request has not asked within PG_AI_QUOTA_TTL. A refusal for the day's
+ * limit (429): whenever the kept figure is not already at the limit, so the
+ * counter and a job's check of it see the limit at once. Pure.
+ *
+ * @param array|null $quota       pg_ai_quota()
+ * @param int        $now
+ * @param int        $since_asked seconds since this request last asked
+ * @param bool       $refused     the call was answered 429
+ * @return bool
+ */
+function pg_ai_quota_ask($quota, $now, $since_asked, $refused)
+{
+    if ($refused) {
+        $view = pg_ai_quota_view($quota, $now);
+
+        return !is_array($view) || ((int) $view['limit'] <= 0) || ((int) $view['used'] < (int) $view['limit']);
+    }
+
+    return ((int) $since_asked >= PG_AI_QUOTA_TTL) && pg_ai_quota_due($quota, $now);
 }
 
 /**

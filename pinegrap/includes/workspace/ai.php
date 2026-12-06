@@ -402,7 +402,7 @@ function ws_ai_http($method, $path, $payload = null, $timeout = 15)
         // An answer, or the day's limit reached: the licence's count of the
         // day has moved, so the figure under the licence card follows it.
         if (in_array((int) $out['http'], array(200, 429), true)) {
-            ws_ai_quota_refresh();
+            ws_ai_quota_refresh(false, (int) $out['http'] === 429);
         }
     }
 
@@ -628,17 +628,19 @@ function ws_ai_quota_keep($response, $now)
 /**
  * Asks the gateway for the licence's count of the day when the kept figure
  * is older than PG_AI_QUOTA_TTL or from a day that has ended, at most once a
- * PG_AI_QUOTA_TTL in one request (a long run reads config_text once).
+ * PG_AI_QUOTA_TTL in one request; after a refusal for the day's limit,
+ * whenever the kept figure is not at the limit yet (pg_ai_quota_ask()).
  *
- * @param bool $force ask now
+ * @param bool $force   ask now
+ * @param bool $refused the call before was answered 429
  */
-function ws_ai_quota_refresh($force = false)
+function ws_ai_quota_refresh($force = false, $refused = false)
 {
     static $asked = 0;
 
     $now = time();
 
-    if (!$force && ((($now - $asked) < PG_AI_QUOTA_TTL) || !pg_ai_quota_due(pg_ai_quota(), $now))) {
+    if (!$force && !pg_ai_quota_ask(pg_ai_quota(), $now, $now - $asked, $refused)) {
         return;
     }
 
