@@ -13,7 +13,7 @@ description: Bug hunt of Workspace note group shares (includes/workspace/note_gr
 - The owner dropping a member's note in no group got ok and nothing changed. `ws_note_place()` with no group now takes it out through `ws_note_group_take_out()` when `ws_note_group_kept_by_member()` finds it in an own group.
 
 ## What became an issue?
-- #13631: the owner moving a member's note into another own group writes an own place there and leaves it in the shared group for everyone else; refuse or take out is a decision.
+- #13631: the owner moving a member's note into another own group left it in the shared group for everyone else; fixed by refusing the move (`member_kept`).
 
 ## What read clean?
 - `ws_note_group_share_wanted()` / `_diff()`, the locks (`ws_note_group_shares_note_changed()`, `ws_note_group_shares_forget()`), leaving and taking back (`ws_note_group_unshare()`, `_drop()`), group deletion, the channel card map and the place gate.

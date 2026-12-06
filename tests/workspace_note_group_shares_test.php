@@ -115,6 +115,10 @@ function test_workspace_note_group_place_refusal()
 	pg_assert_same('not_yours', ws_note_group_place_refusal('edit', true, false, 1, 2), 'a member never moves the owner\'s note');
 	pg_assert_same('no_group', ws_note_group_place_refusal('view', true, true, 0, 3), 'a reader puts nothing in');
 	pg_assert_same('no_group', ws_note_group_place_refusal('', false, true, 0, 3), 'nor does a stranger');
+	// last: the own group a member keeps the note in for the owner (0 none)
+	pg_assert_same('member_kept', ws_note_group_place_refusal('owner', false, false, 0, 1, 7), 'a member\'s note stays in the owner\'s shared group');
+	pg_assert_same('', ws_note_group_place_refusal('owner', true, false, 2, 1, 7), 'moved along inside that group');
+	pg_assert_same('', ws_note_group_place_refusal('owner', false, false, 0, 1, 0), 'a note shared with the owner alone still goes in');
 }
 
 function test_workspace_note_group_owner_sees_members_notes_in_the_folder()
