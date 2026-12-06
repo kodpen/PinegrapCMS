@@ -510,10 +510,34 @@ function pg_application_fix_save(array $fix, array $fields, array $answers, arra
     $answers_now = pg_application_entry_answers(_pg_application_rows("SELECT name, data, file_id FROM form_data WHERE form_id = ? ORDER BY id", array($form_id)));
     $check = pg_application_eligibility($fix['program']['eligibility'], $answers_now);
     $note = $check['eligible'] ? null : json_encode(array('reasons' => $check['reasons']), JSON_UNESCAPED_UNICODE);
-    db_q("UPDATE application_entries SET eligible = ?, eligibility_note = ?, updated_at = UNIX_TIMESTAMP() WHERE id = ? AND eligible = 2", array($check['eligible'] ? 1 : 2, $note, (int) $fix['entry']['id']));
+
+    // The entry's category is read from its answer when it is recorded; a
+    // corrected category answer moves the entry to the pool it now names.
+    $category = (string) $fix['entry']['category'];
+
+    if ((int) $fix['program']['category_field_id'] > 0) {
+        $category = pg_application_fix_category($answers_now, (string) db_value("SELECT name FROM form_fields WHERE id = '" . (int) $fix['program']['category_field_id'] . "'"));
+    }
+
+    db_q("UPDATE application_entries SET eligible = ?, eligibility_note = ?, category = ?, updated_at = UNIX_TIMESTAMP() WHERE id = ? AND eligible = 2", array($check['eligible'] ? 1 : 2, $note, $category, (int) $fix['entry']['id']));
     pg_audit('fix', 'application_entry', (int) $fix['entry']['id'], array('eligible' => 2), array('eligible' => $check['eligible'] ? 1 : 2));
 
     return array('ok' => true, 'eligible' => $check['eligible'], 'error' => '');
+}
+
+/**
+ * An entry's category from its answers, as the entry is recorded with it:
+ * the first value of the category field's answer, at most 100 characters.
+ *
+ * @param array  $answers       pg_application_entry_answers()
+ * @param string $category_name the category field's name
+ * @return string '' when it is not answered
+ */
+function pg_application_fix_category(array $answers, $category_name)
+{
+    $values = pg_application_answer_values($answers[(string) $category_name] ?? null);
+
+    return $values ? mb_substr($values[0], 0, 100) : '';
 }
 
 /**
