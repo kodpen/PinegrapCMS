@@ -1,6 +1,6 @@
 ---
 name: workspace-api-catch-up-board
-description: Plan workspace-api-catch-up, the board chain GB1 to GB6: the board read's card and column, checklist items, task events, list filters, cover and files, Duplicate
+description: Plan workspace-api-catch-up, the board chain GB1 to GB7: the board read's card and column, checklist items, task events, list filters, cover and files, Duplicate, the Trello import
 ---
 
 ## GB1: the board read
@@ -23,6 +23,10 @@ description: Plan workspace-api-catch-up, the board chain GB1 to GB6: the board 
 
 ## GB6: the small ones
 - Timer start and stop; a task note changed and deleted; `task_id` on the approvals list and a waiting approval named on the task; the update calls `ws_recurrence_moved()` when a repeating task moves.
+
+## GB7: the Trello import
+- The panel's import runs over several requests (stage, begin, batch, finish in `workspace_board_import.php`), which kept it off the API (`api/api-panel-coverage.md`). 
+- Two routes over the same functions: `POST /workspace/board-imports` takes the board's JSON export and answers the preview and an import id; `POST /workspace/board-imports/{id}/run` does one batch a call and answers what is left, until done. `'mcp' => false`: the export is too large for a tool call. The members are matched in the first call's body.
 
 ## What is already there?
 - Columns with their work limit, labels, task fields and their values, sub-tasks, dates and dependencies, the board's share link: routes and MCP tools, checked in the code.
