@@ -174,3 +174,18 @@ function test_vitals_display_never_rounds_onto_the_other_side_of_a_threshold()
 	pg_assert_same(pg_format_number(0.25, 2), pg_vitals_display('cls', 250));
 	pg_assert_same(pg_format_number(0.251, 3), pg_vitals_display('cls', 251));
 }
+
+// A share rounded to a whole percent said "100% good" with a poor view among
+// them, and "0%" with some good ones: only all or none reads 100% or 0%.
+function test_visitor_insight_percent_keeps_all_and_none_for_all_and_none()
+{
+	$percent = function ($n) {
+		return lang(array('string' => '{var:1}%', 'vars' => array(pg_format_number($n, 0))));
+	};
+
+	pg_assert_same($percent(99), pg_visitor_insight_percent(0.9967));
+	pg_assert_same($percent(100), pg_visitor_insight_percent(1));
+	pg_assert_same($percent(1), pg_visitor_insight_percent(0.003));
+	pg_assert_same($percent(0), pg_visitor_insight_percent(0));
+	pg_assert_same($percent(50), pg_visitor_insight_percent(0.5));
+}

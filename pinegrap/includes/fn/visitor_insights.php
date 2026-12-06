@@ -188,14 +188,28 @@ function pg_visitor_insight_tone_class($tone)
 
 /**
  * A share (0-1) as a whole percent through the '{var:1}%' key (Turkish
- * "%83"), '-' for none. Pure.
+ * "%83"), '-' for none. Only all reads 100% and only none 0%: rounding
+ * stops at 99 and 1, so one poor view among many is not "100% good". Pure.
  *
  * @param float|null $share
  * @return string
  */
 function pg_visitor_insight_percent($share)
 {
-    return ($share === null) ? '-' : lang(array('string' => '{var:1}%', 'vars' => array(pg_format_number(round((float) $share * 100), 0))));
+    if ($share === null) {
+        return '-';
+    }
+
+    $share = (float) $share;
+    $percent = round($share * 100);
+
+    if (($percent >= 100) && ($share < 1)) {
+        $percent = 99;
+    } elseif (($percent <= 0) && ($share > 0)) {
+        $percent = 1;
+    }
+
+    return lang(array('string' => '{var:1}%', 'vars' => array(pg_format_number($percent, 0))));
 }
 
 /**
