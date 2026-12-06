@@ -133,6 +133,21 @@ $widget = function ($key) {
 $shared = function ($key) {
     return array('type' => 'shared_ref', 'props' => array('templateShared' => $key), 'children' => array());
 };
+// Motion: a node's interaction (props._fx, played by pg_fx.src.js, which
+// honours reduced motion). $rise lets the items of a row slide up one after
+// another as they scroll in; $list_in fades a widget's list in on a plain
+// wrapper, as a widget's own tree is the widget's.
+$fx = function ($node, $effect) {
+    $node['props']['_fx'] = $effect;
+    return $node;
+};
+$rise = function ($node, $stagger = 90) use ($fx) {
+    return $fx($node, array('effect' => 'slide-up', 'trigger' => 'view', 'stagger' => $stagger));
+};
+$list_in = function ($widget_node, $trigger = 'view') use ($fx) {
+    return $fx(array('type' => 'semantic', 'props' => array('tag' => 'div', 'cssClass' => '', '_label' => lang('News Stories')), 'children' => array($widget_node)),
+        array('effect' => 'fade', 'trigger' => $trigger, 'duration' => 600));
+};
 $bind = function ($token) {
     return array('_bindings' => array('text' => $token));
 };
@@ -1680,11 +1695,24 @@ $writer_card = function ($key, $href, $with_line = false) use ($el, $image, $lin
 // blocks beside the most read, the columnists, the newsletter, a tile for
 // each other section and the newest articles. Its RSS feed is the lead
 // stories' (the first list on the page); the full feed is linked below.
+// The other sections as News: Category Columns (news-category-columns):
+// each column's head is the section's name and a See all link to its page,
+// over the section's newest story with its picture and two more headlines.
+$column_head = function ($title, $href) use ($el, $link, $span, $icon, $sr_only) {
+    return $el('div', 'd-flex align-items-end justify-content-between gap-3 mb-3 border-bottom', lang('Column Header'), array(
+        $el('h2', 'pn-sec-title h5', lang('Title'), array($link($title, $href, ''))),
+        $el('a', 'd-inline-flex align-items-center gap-1 pb-2 small fw-bold link-body-emphasis text-decoration-none text-nowrap', lang('See All Link'), array(
+            $span(lang('See all'), '', lang('Link Text')),
+            $sr_only($title),
+            $icon('bi-arrow-right'),
+        ), array('href' => $href)),
+    ));
+};
 $grid_tiles = array();
 foreach ($sections as $key => $s) {
     if (in_array($key, array('us', 'world', 'opinion'), true)) continue;
     $grid_tiles[] = $col(array(
-        $sec_link_head($s[0], '{{page:' . $key . '}}'),
+        $column_head($s[0], '{{page:' . $key . '}}'),
         $widget('home_' . $key),
     ), '', '3', '6', '12', 'pn-sec-' . $key);
 }
@@ -1695,6 +1723,31 @@ $grid_tiles[] = $col(array(
         $link(lang('Send a tip'), '{{page:tips}}', 'btn btn-sm btn-primary'),
     )),
 ), '', '3', '6');
+// News: Trending Topics (news-trending): the Trending label and the
+// stories readers follow this week, each a search of the site for it. The
+// topics are the template's own pills (an outlined button's words are too
+// faint in a dark scheme) in its sideways strip, a named region a keyboard
+// can scroll. The topics are the newsroom's to change.
+$trending_topics = array(lang('City budget'), lang('School year'), lang('Housing'), lang('Elections'), lang('Public transport'), lang('Heat wave'), lang('Arts festival'), lang('Playoffs'));
+$trending = function () use ($el, $link, $span, $icon, $attr, $container, $trending_topics) {
+    $pills = array();
+    foreach ($trending_topics as $topic) {
+        $pills[] = $link($topic, '{{page:search}}?query=' . rawurlencode($topic), 'pn-pill', array(), array('_label' => lang('Topic Link')));
+    }
+    return $el('section', 'bg-body border-bottom', lang('News (Trending Topics)'), array(
+        $container(array(
+            $el('div', 'd-flex align-items-center gap-3 py-2', lang('Trending'), array(
+                $el('div', 'd-flex align-items-center gap-1 flex-shrink-0 small fw-bold text-primary-emphasis', lang('Trending Label'), array(
+                    $icon('bi-hash'),
+                    $span(lang('Trending'), '', lang('Text')),
+                )),
+                $el('div', 'pn-strip flex-grow-1 py-1', lang('Topics'), $pills, array('_attrs' => array(
+                    $attr('role', 'region'), $attr('aria-label', lang('Trending topics')), $attr('tabindex', '0'),
+                ))),
+            )),
+        )),
+    ));
+};
 $pages[] = array(
     'key'              => 'home',
     'name'             => lang('home'),
@@ -1705,24 +1758,27 @@ $pages[] = array(
     // one has no bottom padding.
     'tree'             => $page(array(
         $heading('h1', '{{site_name}}', 'visually-hidden'),
+        $trending(),
+        // The lead stories fade in with the page; every block below rises
+        // or fades in as it scrolls into view.
         $band(lang('Top Stories'), array(
             $heading('h2', lang('Top stories'), 'visually-hidden'),
-            $widget('home_lead'),
+            $list_in($widget('home_lead'), 'load'),
         ), 'pt-3 pt-lg-4'),
         $band(lang('Featured'), array(
             $sec_head(lang('Featured')),
-            $widget('home_featured'),
+            $list_in($widget('home_featured')),
         ), 'pt-4 pt-lg-5'),
         $band(lang('U.S. and World'), array(
             $row(array(
                 $col(array(
                     $el('div', 'pn-sec-us mb-5', lang('U.S.'), array(
                         $sec_link_head($sections['us'][0], '{{page:us}}'),
-                        $widget('home_us'),
+                        $list_in($widget('home_us')),
                     )),
                     $el('div', 'pn-sec-world', lang('World'), array(
                         $sec_link_head($sections['world'][0], '{{page:world}}'),
-                        $widget('home_world'),
+                        $list_in($widget('home_world')),
                     )),
                 ), '', '8'),
                 $col(array($widget('most_read')), '', '4'),
@@ -1731,18 +1787,18 @@ $pages[] = array(
         $band(lang('Columnists'), array(
             $el('div', 'pn-sec-opinion', lang('Opinion'), array(
                 $sec_head(lang('Opinion'), lang('All opinion'), '{{page:opinion}}'),
-                $widget('home_opinion'),
+                $list_in($widget('home_opinion')),
             )),
         ), 'py-4 py-lg-5 bg-body-tertiary'),
         $widget('newsletter_band'),
-        $band(lang('Sections'), array(
-            $row($grid_tiles, '4', '', 'g-lg-5'),
+        $band(lang('News (Category Columns)'), array(
+            $rise($row($grid_tiles, '4', '', 'g-lg-5'), 80),
         ), 'pt-4 pt-lg-5'),
         $band(lang('Latest news'), array(
             $row(array(
                 $col(array(
                     $sec_head(lang('Latest news'), lang('All the latest news'), '{{page:blog}}'),
-                    $widget('home_posts'),
+                    $list_in($widget('home_posts')),
                 ), '', '8'),
                 $col(array(
                     $side_card(lang('Follow Us'), lang('Follow us'), array(
@@ -1774,7 +1830,7 @@ foreach ($sections as $key => $s) {
             $page_header($s[0], $s[1], array(), 'pn-sec-' . $key, 'pn-sec-title display-6 mb-3'),
             $band(lang('News Stories'), array(
                 $row(array(
-                    $col(array($widget('section_' . $key)), '', '8', '', '12', 'pn-sec-' . $key),
+                    $col(array($list_in($widget('section_' . $key), 'load')), '', '8', '', '12', 'pn-sec-' . $key),
                     $col(array($widget('most_read'), $widget('newsletter_box')), '', '4'),
                 ), '4', '', 'g-lg-5'),
             ), 'py-3 py-lg-4'),
@@ -1796,13 +1852,13 @@ $pages[] = array(
         $page_header($sections['opinion'][0], $sections['opinion'][1], array(), 'pn-sec-opinion', 'pn-sec-title display-6 mb-3'),
         $band(lang('Our columnists'), array(
             $heading('h2', lang('Our columnists'), 'h4 mb-3'),
-            $row($columnist_cards, '3'),
+            $rise($row($columnist_cards, '3'), 100),
         ), 'py-4 bg-body-tertiary', array('id' => 'columnists')),
         $band(lang('Latest columns'), array(
             $row(array(
                 $col(array(
                     $heading('h2', lang('Latest columns'), 'h4 mb-3'),
-                    $widget('opinion_list'),
+                    $list_in($widget('opinion_list')),
                 ), '', '8', '', '12', 'pn-sec-opinion'),
                 $col(array($widget('most_read'), $widget('newsletter_box')), '', '4'),
             ), '4', '', 'g-lg-5'),
@@ -1859,7 +1915,7 @@ $pages[] = array(
         )),
         $band(lang('Latest news'), array(
             $sec_head(lang('Latest news'), lang('All the latest news'), '{{page:blog}}'),
-            $widget('article_more'),
+            $list_in($widget('article_more')),
         ), 'py-5 border-top'),
     )),
 );
@@ -1883,7 +1939,7 @@ $pages[] = array(
                     $widget('author_list'),
                     $el('section', '', lang('All Our Writers'), array(
                         $heading('h2', lang('All our writers'), 'h4 mb-3'),
-                        $row($writer_cards, '3'),
+                        $rise($row($writer_cards, '3'), 80),
                     ), array('id' => 'writers')),
                 ), '', '8'),
                 $col(array($widget('most_read')), '', '4'),
@@ -4395,7 +4451,7 @@ foreach ($pages as $i => $p) {
 
 return array(
     'name'        => lang('News Portal'),
-    'version'     => '1.3.0',
+    'version'     => '1.4.0',
     'framework'   => 'bootstrap5',
     'order'       => 70,
     'icon'        => 'bi-newspaper',
