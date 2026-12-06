@@ -201,6 +201,37 @@ function pg_list_search_fold($text)
 }
 
 /**
+ * Text with its marks stripped for a list search's label match: Ş is S, é
+ * is e, İ is I (ı has no mark and stays). The columns are searched under the
+ * connection's accent-insensitive collation and a list printed whole strips
+ * the marks too (pgListTurkishMatch()), so a shown label is matched the same
+ * way. Case is left alone.
+ *
+ * @param string $text
+ * @return string
+ */
+function pg_list_search_bare($text)
+{
+    $text = (string) $text;
+
+    if (class_exists('Normalizer', false)) {
+        $decomposed = Normalizer::normalize($text, Normalizer::FORM_D);
+
+        if (is_string($decomposed)) {
+            return (string) preg_replace('/\p{Mn}+/u', '', $decomposed);
+        }
+    }
+
+    return strtr($text, array(
+        'Ş' => 'S', 'ş' => 's', 'Ç' => 'C', 'ç' => 'c', 'Ğ' => 'G', 'ğ' => 'g', 'Ö' => 'O', 'ö' => 'o',
+        'Ü' => 'U', 'ü' => 'u', 'İ' => 'I', 'Â' => 'A', 'â' => 'a', 'Î' => 'I', 'î' => 'i', 'Û' => 'U',
+        'û' => 'u', 'É' => 'E', 'é' => 'e', 'È' => 'E', 'è' => 'e', 'Ê' => 'E', 'ê' => 'e', 'Ë' => 'E',
+        'ë' => 'e', 'Á' => 'A', 'á' => 'a', 'À' => 'A', 'à' => 'a', 'Ä' => 'A', 'ä' => 'a', 'Í' => 'I',
+        'í' => 'i', 'Ó' => 'O', 'ó' => 'o', 'Ú' => 'U', 'ú' => 'u', 'Ñ' => 'N', 'ñ' => 'n',
+    ));
+}
+
+/**
  * The search condition of a list: every word must be found in one of the
  * columns, or name one of the labels a column shows for a stored value (a
  * role number shown as "Manager"). Answers '' and no values when there is
@@ -276,12 +307,19 @@ function pg_list_search_where($terms, $columns, $labels = array(), $turkish = nu
             }
         }
 
+        // A label is found as the word is, or both without their marks
+        // ("yonetici" finds "Yönetici"), or both folded on a Turkish panel.
+        $bare_term = pg_list_search_bare($term);
+
         foreach ($labels as $label_column) {
             $values = array();
 
             foreach ($label_column['labels'] as $value => $label) {
+                $bare_label = pg_list_search_bare($label);
+
                 if ((mb_stripos((string) $label, $term, 0, 'UTF-8') !== false)
-                    || (($turkish !== '') && (mb_strpos(pg_list_search_fold($label), pg_list_search_fold($term), 0, 'UTF-8') !== false))) {
+                    || (($bare_term !== '') && (mb_stripos($bare_label, $bare_term, 0, 'UTF-8') !== false))
+                    || (($turkish !== '') && ($bare_term !== '') && (mb_strpos(pg_list_search_fold($bare_label), pg_list_search_fold($bare_term), 0, 'UTF-8') !== false))) {
                     $values[] = (string) $value;
                 }
             }
