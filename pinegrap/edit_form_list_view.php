@@ -1039,7 +1039,11 @@ if (!$_POST) {
         }
     }
 
-    for ($i = 1; $i <= (int) ($_POST['last_filter_number'] ?? 0); $i++) {
+    // One filter count for the check and the write: compared raw in the write
+    // loop, "3x" ran as text on PHP 8 (10 <= "3x") and wrote rows never checked.
+    $last_filter_number = (int) ($_POST['last_filter_number'] ?? 0);
+
+    for ($i = 1; $i <= $last_filter_number; $i++) {
         if ((($_POST['filter_' . $i . '_operator'] ?? '') != '')
             && !pg_form_list_view_field_allowed($_POST['filter_' . $i . '_field'] ?? '', $standard_fields, $form_field_ids)) {
             $field_error = lang('A filter field is not one this view can filter by. Please choose another field.');
@@ -1168,7 +1172,7 @@ if (!$_POST) {
     }
 
     // loop through all filters in order to insert filters into database
-    for ($i = 1; $i <= $_POST['last_filter_number']; $i++) {
+    for ($i = 1; $i <= $last_filter_number; $i++) {
         // if filter exists and an operator was selected for this filter, then insert filter
         if (($_POST['filter_' . $i . '_operator'] ?? '') != '') {
             // if field value is not numeric, then a standard field was selected
