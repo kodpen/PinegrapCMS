@@ -834,6 +834,16 @@
             rowStep(row, 'accept', { product_id: product.id }).then(function (answer) {
                 button.disabled = false;
 
+                // Every answer draws the row again, a refusal too: the picker
+                // follows the fresh row, or the next pick would go to a row
+                // no longer on the page.
+                picker.row = (list && list.querySelector('[data-mp-row="' + id + '"]')) || row;
+
+                // The page's message area lies behind the open dialog.
+                if (!answer.ok) {
+                    picker.caption.textContent = answer.error || label('failed');
+                }
+
                 if (answer.ok) {
                     // The opener row was redrawn, so the dialog has nothing to
                     // give the focus back to: the fresh row takes it.

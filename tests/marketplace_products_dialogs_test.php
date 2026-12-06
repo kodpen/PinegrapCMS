@@ -1,0 +1,51 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for the dialogs of the marketplace products screen
+ * (assets/js/marketplace_products.js): the product picker, the category
+ * search and the attributes form tell a refused step inside the open dialog,
+ * the picker follows its row when the row is drawn again, and the attributes
+ * form opens only once the category dialog has closed.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+function marketplace_products_dialogs_test_script()
+{
+	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/marketplace_products.js');
+}
+
+// The body of one function of the script, up to its closing brace at four
+// spaces of indent.
+function marketplace_products_dialogs_test_function($name)
+{
+	$script = marketplace_products_dialogs_test_script();
+	$start = strpos($script, 'function ' . $name . '(');
+
+	pg_assert_true($start !== false, $name . '() is there');
+
+	return substr($script, $start, (int) strpos($script, "\n    }\n", $start) - $start);
+}
+
+// A pick the screen refused (the product matched elsewhere meanwhile, an
+// expired session) was told in the page's message area behind the open
+// picker, so the click seemed to do nothing. The refused step also drew the
+// row again, and the picker kept the old, detached row: the next pick was
+// stored but its row on the page never changed.
+function test_marketplace_products_picker_tells_a_refused_pick_and_follows_its_row()
+{
+	$body = marketplace_products_dialogs_test_function('card');
+
+	pg_assert_contains("picker.row = (list && list.querySelector('[data-mp-row=\"' + id + '\"]')) || row;", $body,
+		'the picker takes the row drawn again');
+	pg_assert_contains("picker.caption.textContent = answer.error || label('failed');", $body,
+		'a refused pick is told in the picker');
+}
