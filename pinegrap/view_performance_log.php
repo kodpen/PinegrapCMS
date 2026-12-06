@@ -379,7 +379,7 @@ if ($slowest_result && mysqli_num_rows($slowest_result) > 0) {
         $slowest_rows .= '
             <tr>
                 <td>' . pmon_area_badge($r['area']) . '</td>
-                <td><code>' . h($r['label']) . '</code></td>
+                <td><code>' . h(pg_perf_label_display($r['label'])) . '</code></td>
                 <td class="text-end">' . pg_format_number((int) $r['hits'], 0) . '</td>
                 <td class="text-end ' . pmon_duration_class((int) $r['avg_ms']) . '">' . pg_format_number((int) $r['avg_ms'], 0) . ' ms</td>
                 <td class="text-end ' . pmon_duration_class((int) $r['max_ms']) . '">' . pg_format_number((int) $r['max_ms'], 0) . ' ms</td>
@@ -404,7 +404,7 @@ if ($memory_result && mysqli_num_rows($memory_result) > 0) {
         $memory_rows .= '
             <tr>
                 <td>' . pmon_area_badge($r['area']) . '</td>
-                <td><code>' . h($r['label']) . '</code></td>
+                <td><code>' . h(pg_perf_label_display($r['label'])) . '</code></td>
                 <td class="text-end">' . pg_format_number((int) $r['hits'], 0) . '</td>
                 <td class="text-end fw-bold">' . pmon_format_kb($r['max_kb']) . '</td>
                 <td class="text-end">' . pmon_format_kb($r['avg_kb']) . '</td>

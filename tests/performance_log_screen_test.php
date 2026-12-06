@@ -34,3 +34,14 @@ function test_performance_log_clear_notice_is_shown_once()
 	$removed = strpos($source, "\$liveform->remove_form();");
 	pg_assert_true($removed !== false && $removed > $printed, 'the form is removed after the notice is printed');
 }
+
+// perf_monitor_shutdown() groups every request answering 400 or above under
+// "[<status>]". Both page tables printed that key as if it were a page named
+// "[410]"; the dashboard names it "Error responses (410)".
+function test_performance_log_status_buckets_are_named()
+{
+	$source = performance_log_screen_test_source();
+
+	pg_assert_same(2, substr_count($source, "<td><code>' . h(pg_perf_label_display(\$r['label'])) . '</code></td>"), 'both page tables name a status bucket');
+	pg_assert_false(strpos($source, "h(\$r['label'])") !== false, 'no raw bucket key printed');
+}
