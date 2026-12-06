@@ -269,6 +269,7 @@
 - email-campaign-create-refusals.md: New campaign (add_email_campaign.php): a refusal stays on the form with what was written (#10086, PR #10096); Create stores the campaign paused and opens Edit Campaign (#10085, PR #10109) [decision: here]
 - email-campaign-profile-follow-ring.md: A campaign profile may not follow itself or a profile that follows it, on the edit screen and in the import
 - email-campaign-profile-gone-trigger.md: A campaign profile whose trigger item is deleted is marked "(deleted)" in the list and CSV, noted on its edit screen; Delete names its followers
+- email-campaign-profile-import-rows.md: Import Campaign Profiles: rows read with no length cap, a row without a name named, the cells the export blanks kept on an update
 - email-campaign-profile-row-rules.md: How campaign profile values are checked on the form and the CSV import, midnight, length, required pickers
 - email-campaign-profile-shared-form.md: The campaign profile create and edit screens share includes/forms/email_campaign_profile_form.php
 - email-campaign-recipients-by-purpose.md: Create Campaign picks recipients by purpose; transactional skips opt-in, the group list shows both counts [decision: decisions-made-product-136.md, decisions-made-product-20.md]

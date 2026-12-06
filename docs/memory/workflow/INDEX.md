@@ -112,6 +112,7 @@
 - bug-hunt-areas-calendar-events.md: Bug hunt 29 of calendar events, repeats and the calendar feeds (.ics, Workspace subscription): four faults fixed, what was read clean, what was left
 - bug-hunt-areas-calendar-sync.md: Bug hunt of calendar sync (2026-12-01): tasks and plans written to a person's Google or Outlook calendar; three faults fixed, what was read clean, what was left
 - bug-hunt-areas-campaign-profile-flows.md: Bug hunt of e-mail campaign profiles switched to flows (campaign_profile_switch.php, campaign_profile_flow.php, PR #13762): three faults fixed, what read clean
+- bug-hunt-areas-campaign-profiles-import.md: Bug hunt of Import Campaign Profiles (import_email_campaign_profiles.php, 2026-12-06): three faults fixed, #14067 opened, what read clean
 - bug-hunt-areas-campaign-test-send.md: The bug hunt of Edit Campaign's "Send a test to me" (2026-12-06, #13849): one fault fixed (Return pressed Send a test or Take the design again), what read clean
 - bug-hunt-areas-cancel-stock-put-back.md: Bug hunt of a cancel's stock put-back and a restore's take again (2026-12-03): no code fault found, what read clean, the untracked-then-tracked line sent as an issue, what is left
 - bug-hunt-areas-canvas-board.md: The bug hunt of the Workspace canvas board and scenes (canvas_board.php, #13689): two faults fixed, one issue opened, what read clean
@@ -289,6 +290,7 @@
 - bug-hunt-areas-legacy-bootstrap.md: The bug hunt in the Bootstrap 3 to 5.3.8 converter of a Legacy design (2026-12-05): what was fixed, what was read clean, what is left
 - bug-hunt-areas-legacy-to-designer.md: The bug hunts in the move to the visual designer (2026-11-27, with Back to classic; 2026-12-05, #13817, planning and run): what was fixed, what was read clean, what is left [decision: decisions-made-product-171.md]
 - bug-hunt-areas-link-resolver.md: The bug hunt of the link resolver (2026-12-04, area 88): the four faults fixed in #13373, the two bug issues opened, what was read clean
+- bug-hunt-areas-list-paging.md: Bug hunt of the panel lists' shared helpers (list_paging, 2026-12-06): smart quotes, labels without marks, "56 years ago" fixed; issue #14072 for !word
 - bug-hunt-areas-list-table-quick-edit.md: Bug hunt of the list table driver and the Pages list quick edit (area 60, 2026-12-04, PR #13305): the three faults fixed and what was read clean
 - bug-hunt-areas-listen-block.md: The bug hunt of the Listen block (LS1-LS3: pg_listen.js, includes/fn/listen.php, the block family), 2026-12-04, #13144: six faults fixed; what read clean and what was left
 - bug-hunt-areas-local-order-screen.md: Bug hunt of the counter sale screen (Create Order, add_order.php, includes/local_sale.php, local_order.php): five faults fixed in #12615, what was read clean
@@ -470,6 +472,7 @@
 - bug-hunt-areas-shipping-rates.md: The bug hunt of shipping rates (area 34, 2026-11-24): zones, base rate bands, free shipping offers, a method for an address it does not serve; three faults fixed, what was read clean
 - bug-hunt-areas-shipping-screens.md: Bug hunt of the Shipping Methods and Zones screens after SM1 and SZ1 (2026-12-02): No zone and No country marks, fee help, lists, quick edit, delete confirmations
 - bug-hunt-areas-shippo-driver.md: Bug hunt of the Shippo label driver (2026-12-05, #13665): four faults fixed (rate currency, asked service, ZPL reprint, refusal lists), what was read clean, what was left
+- bug-hunt-areas-short-link-quick-edit.md: The bug hunt of the Short Links list quick edit (2026-12-06, #14068): the two faults fixed, what was read clean, what was left open
 - bug-hunt-areas-short-links.md: The bug hunt of short links (2026-12-02, #12919): the four faults fixed, what was read and opened on a sandbox and found clean, what was left open
 - bug-hunt-areas-signature-fields.md: The bug hunt in signature fields (signature-fields, 2026-12-01, #12726): five faults fixed, one issue (#12728), what was read clean, what is left
 - bug-hunt-areas-site-forms-builder.md: The bug hunt of building a form in the panel (area 44, 2026-11-24, #11453): the five faults fixed, what was read clean, what was not run
@@ -523,6 +526,7 @@
 - bug-hunt-areas-users.md: Bug hunt of the Users list, Create User and Edit User after NU1 and FU3 (2026-12-02): four faults fixed, roles and rights read clean, two open faults fixed later [decision: here]
 - bug-hunt-areas-vat-number-checkout.md: Bug hunt of the EU VAT number at checkout (2026-12-04): VIES check, reverse charge, billing and express forms, the order's VAT columns; three faults fixed, one issue, what read clean
 - bug-hunt-areas-verified-shipping-addresses.md: Bug hunt of the verified shipping addresses (2026-12-06, #13927): what was read, the one fault fixed (a deleted state saved from Create/Edit), what read clean
+- bug-hunt-areas-view-fields.md: The bug hunt of the View Fields screen (view_fields.php, 2026-12-06): a posted page_id past the folder check, Edit Layout's lost page style, the empty product heading; what read clean, what was left
 - bug-hunt-areas-visitor-chat.md: Bug hunt of the site visitor chat (2026-12-01): the bubble and the panel's chat page with two browsers on a sandbox; the five faults fixed, what was read clean, what was left
 - bug-hunt-areas-visitor-figures.md: The bug hunt of the visitor figures module (2026-12-05): day windows, the day split, the days moved to the rows, around midnight clock changes and range edges; one fault fixed (#13633)
 - bug-hunt-areas-visitor-insights.md: Bug hunt of the Visitors Speed and AI Visibility sections' markup (visitor_insights.php) on 2026-12-06: three faults fixed, what read clean, what was left
@@ -946,6 +950,7 @@
 - decisions-made-workspace-60.md: Decisions made, workspace part 60 (2026-12-05): a browser in one guest room that opens another room's link is asked; the person opens the new one or stays, no link spent unasked
 - decisions-made-workspace-61.md: Decisions made, workspace part 61 (2026-12-06): the Board tab gets its third view "Timeline" as drawn, in two steps, the view first and moving a bar second; no schema change
 - decisions-made-workspace-62.md: Decisions made, workspace part 62 (2026-12-06): a channel's own task fields (BD10) and a read-only share link of a channel's board (BD12) are built in 2026.11.0 as drawn, with their schema
+- decisions-made-workspace-63.md: Decisions made, workspace part 63 (2026-12-03 to 12-05): the "Complete with an assistant" flow box proposes by default, writes as far as its permission goes; its schema and pictures
 - decisions-made-workspace-7.md: Decisions list, workspace part 7 (2026-11-06 on): the agent channel: an agent's own messages, how far an unattended flow goes, decision marks, the loop-guard text, agents woken from the channel
 - decisions-made-workspace-8.md: Decisions list, workspace part 8 (2026-11-07 on): note groups and tabs, PIN locks, note media; agents as people in agent channels; the owner's own account answers an agent's question
 - decisions-made-workspace-9.md: Decisions list, workspace part 9 (2026-11-08 on): agent channels by slash command, decisions apart; markable agent messages; memory by title; GitHub OAuth; SVG canvases; model assistant vs ai_access
