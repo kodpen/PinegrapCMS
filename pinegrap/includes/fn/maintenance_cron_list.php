@@ -347,7 +347,9 @@ function pg_maintenance_cron_off_note($name)
  * The list of jobs, one row a job. Each switch keeps the name and id the
  * save reads and is only hidden, never disabled, while the master is off: the
  * selection stays posted, so switching the master off and saving does not
- * clear what was chosen.
+ * clear what was chosen. The name labels the switch through aria-labelledby,
+ * not for=: a label's click still toggles a hidden checkbox, and the name
+ * would change a selection nobody can see while the master is off.
  *
  * @param array $rows      pg_maintenance_cron_rows()
  * @param bool  $master_on Run the jobs with the general job
@@ -365,7 +367,7 @@ function pg_maintenance_cron_list_html($rows, $master_on)
         $items .= '
                 <li class="d-flex flex-wrap align-items-center gap-3 py-3 border-bottom">
                     <div class="flex-grow-1 min-w-0">
-                        <div class="d-flex flex-wrap align-items-baseline column-gap-3"><label class="pg-field-label mb-0" for="' . h($id) . '" id="' . h($id . '_name') . '">' . h($row['name']) . '</label>' . $off . '</div>' . (($row['line'] !== '') ? '
+                        <div class="d-flex flex-wrap align-items-baseline column-gap-3"><label class="pg-field-label mb-0" id="' . h($id . '_name') . '">' . h($row['name']) . '</label>' . $off . '</div>' . (($row['line'] !== '') ? '
                         <div class="pg-text-2 fg-secondary">' . h($row['line']) . '</div>' : '') . '
                         <div class="pg-text-meta">' . h($row['schedule']) . '</div>
                     </div>

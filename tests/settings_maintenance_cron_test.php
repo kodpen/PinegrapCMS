@@ -165,7 +165,20 @@ function test_settings_maintenance_cron_job_names_are_searched()
 	$labels = pg_settings_card_labels($html, array('pgset-cron'));
 
 	pg_assert_same(array('SEO scores', 'Email campaigns'), $labels['pgset-cron'], 'every job\'s name, without the config.php note');
-	pg_assert_contains('<label class="pg-field-label mb-0" for="job_dispatch_job_seo_score_job" id="job_dispatch_job_seo_score_job_name">SEO scores</label>', $html, 'the name labels its switch');
+	pg_assert_contains('<label class="pg-field-label mb-0" id="job_dispatch_job_seo_score_job_name">SEO scores</label>', $html, 'the name is a label');
+	pg_assert_contains('aria-labelledby="job_dispatch_job_seo_score_job_name"', $html, 'and names its switch');
+}
+
+function test_settings_maintenance_cron_name_does_not_toggle_hidden_switch()
+{
+	// While Run the jobs with the general job is off a job's switch is
+	// hidden; a label tied to it by for= still toggled it on a click on the
+	// job's name, and Save stored a selection nobody saw change.
+	$rows = array(
+		'seo_score_job' => array('name' => 'SEO scores', 'line' => 'Line.', 'schedule' => 'Recommended: once a day', 'on' => true, 'active' => true),
+	);
+
+	pg_assert_same(false, strpos(pg_maintenance_cron_list_html($rows, false), ' for="job_dispatch_job_'), 'the name is not tied to the hidden switch');
 }
 
 function test_settings_maintenance_cron_drawer()
