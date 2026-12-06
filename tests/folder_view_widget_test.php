@@ -121,3 +121,27 @@ function test_folder_view_widget_files_sql_leaves_out_form_uploads()
 	pg_assert_true(strpos($sql, '(attachment = 0)') !== false, 'no form upload');
 	pg_assert_true(strpos(pg_fv_files_sql('7 OR 1'), "(folder = '7')") !== false, 'the id is an integer');
 }
+
+// The Recycle Bin and the Drafts folder are offline: what they hold is a
+// deleted page (refused as archived) or a page not on the site yet, so
+// neither they nor anything below them is listed, even to a viewer who may
+// open them.
+function test_folder_view_widget_leaves_out_offline_folders()
+{
+	$data = _folder_view_test_data();
+	$data['folders'][1][] = array('id' => 7, 'name' => 'Recycle Bin', 'archived' => 0, 'access' => 'private');
+	$data['folders'][1][] = array('id' => 8, 'name' => 'Drafts', 'archived' => 0, 'access' => 'private');
+	$data['folders'][7] = array(array('id' => 9, 'name' => 'Deleted folder', 'archived' => 0, 'access' => 'private'));
+	$data['pages'][7] = array(array('id' => 20, 'name' => 'deleted', 'title' => '', 'meta_description' => ''));
+	$data['pages'][8] = array(array('id' => 21, 'name' => 'draft', 'title' => '', 'meta_description' => ''));
+	$data['files'][9] = array(array('name' => 'old.pdf', 'description' => '', 'design' => 0));
+	$data['view'] += array(7 => true, 8 => true, 9 => true);
+	$data['offline'] = array(7 => true, 8 => true, 9 => true);
+	$rows = pg_sw_list_folder_view_rows(1, $data, 11, '/');
+	$names = array_map(function ($r) { return $r['__folder_item_name']; }, $rows[1]);
+	pg_assert_same(array('Guides', 'Members', 'About & us', 'logo.png'), $names, 'neither the bin nor the drafts folder');
+	pg_assert_false(isset($rows[7]) || isset($rows[8]) || isset($rows[9]), 'nothing of what they hold');
+	pg_assert_same(array(), pg_sw_list_folder_view_rows(8, $data, 0, '/'), 'a page in the drafts folder lists nothing');
+	pg_assert_same(array(7, 8, 9), pg_fv_offline_folder_ids(array(7, 9), 8), 'the bin\'s folders and the drafts folder');
+	pg_assert_same(array(7), pg_fv_offline_folder_ids(array(7), 0), 'no drafts folder');
+}

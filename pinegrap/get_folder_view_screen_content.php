@@ -104,8 +104,17 @@ function get_folder_view_tree($folder_id, $include_pages, $include_files, $exclu
 {
     $output = '';
 
+    // The Recycle Bin, its folders and the Drafts folder are offline like an
+    // archived folder (pg_fv_offline_folder_ids()).
+    static $offline = null;
+    if ($offline === null) {
+        $offline = array_fill_keys(pg_fv_offline_folder_ids(
+            function_exists('pg_recycle_bin_folder_ids') ? pg_recycle_bin_folder_ids() : array(),
+            function_exists('pg_page_draft_folder_id') ? pg_page_draft_folder_id(false) : 0), true);
+    }
+
     // If this folder is not archived, then continue to get folder contents.
-    if (db_value("SELECT folder_archived FROM folder WHERE folder_id = '$folder_id'") == 0) {
+    if (!isset($offline[(int)$folder_id]) && (db_value("SELECT folder_archived FROM folder WHERE folder_id = '$folder_id'") == 0)) {
         // Get folders in this folder.
         $folders = db_items(
             "SELECT

@@ -101,14 +101,17 @@ function pg_fv_settings($row, $cfg)
  * something to show (shown even when the visitor may not view the folder
  * itself, so the levels stay), then, when the visitor may view the folder,
  * its pages and its files. An archived folder shows nothing; the page
- * shown is left out at every level. A folder row's key is its id, a page's
+ * shown is left out at every level. A folder offline (the Recycle Bin, a
+ * folder in it, the Drafts folder) shows nothing either, like an archived
+ * one. A folder row's key is its id, a page's
  * and a file's is empty, so a list in their row lists nothing.
  *
  * @param int   $root_id the page's folder
  * @param array $data    as _pg_fv_read() reads it: 'folders' (parent id =>
  *                       rows of id, name, archived, access), 'pages' and
  *                       'files' (folder id => rows), 'view' (folder id =>
- *                       true when the visitor may view it)
+ *                       true when the visitor may view it), 'offline'
+ *                       (folder id => true, pg_fv_offline_folder_ids())
  * @param int   $excluded_page_id
  * @param string $base   the site's path before a page or file name
  * @return array folder id => rows (raw values)
@@ -123,6 +126,7 @@ function pg_sw_list_folder_view_rows($root_id, $data, $excluded_page_id, $base =
     $pages   = $part('pages');
     $files   = $part('files');
     $view    = $part('view');
+    $offline = $part('offline');
     $out  = array();
     $seen = array();
     $row = function ($kind, $name, $url, $description, $key = '', $design = false, $access = '') {
@@ -139,8 +143,8 @@ function pg_sw_list_folder_view_rows($root_id, $data, $excluded_page_id, $base =
         );
     };
     // Whether $id holds anything to show; its rows go to $out[$id].
-    $walk = function ($id) use (&$walk, &$out, &$seen, $folders, $pages, $files, $view, $row, $excluded_page_id, $base) {
-        if (isset($seen[$id])) return false;
+    $walk = function ($id) use (&$walk, &$out, &$seen, $folders, $pages, $files, $view, $offline, $row, $excluded_page_id, $base) {
+        if (isset($seen[$id]) || !empty($offline[$id])) return false;
         $seen[$id] = true;
         $rows = array();
         foreach (isset($folders[$id]) ? (array)$folders[$id] : array() as $f) {
@@ -188,6 +192,24 @@ function pg_fv_flags($settings, $top, $start)
     return $fv_flags;
 }
 
+/**
+ * The folders whose content is not on the site: the Recycle Bin and every
+ * folder in it (get_page.php refuses their pages as archived to anybody who
+ * may not edit them) and the Drafts folder (pages not published yet).
+ *
+ * @param int[] $bin_ids  pg_recycle_bin_folder_ids()
+ * @param int   $draft_id pg_page_draft_folder_id(), 0 for none
+ * @return int[]
+ */
+function pg_fv_offline_folder_ids($bin_ids, $draft_id)
+{
+    $ids = array_map('intval', (array)$bin_ids);
+    if ((int)$draft_id > 0) $ids[] = (int)$draft_id;
+    $ids = array_values(array_unique($ids));
+    sort($ids);
+    return $ids;
+}
+
 // The files a folder view lists in folder $folder_id (the classic page and
 // the widget). A submitted form's upload (attachment) is left out: it may be
 // a CV or an identity scan in the public upload folder, get_file.php refuses
@@ -205,7 +227,12 @@ function pg_fv_files_sql($folder_id)
 // once, whatever its parents say.
 function _pg_fv_read($root_id, $include_pages, $include_files)
 {
-    $data = array('folders' => array(), 'pages' => array(), 'files' => array(), 'view' => array());
+    $data = array('folders' => array(), 'pages' => array(), 'files' => array(), 'view' => array(), 'offline' => array());
+    $offline = pg_fv_offline_folder_ids(
+        function_exists('pg_recycle_bin_folder_ids') ? pg_recycle_bin_folder_ids() : array(),
+        function_exists('pg_page_draft_folder_id') ? pg_page_draft_folder_id(false) : 0);
+    $data['offline'] = array_fill_keys($offline, true);
+    if (isset($data['offline'][(int)$root_id])) return $data;
     $hidden = "'" . implode("', '", array_map('e', pg_fv_hidden_page_types())) . "'";
     $queue = array((int)$root_id);
     $read = array();
@@ -222,7 +249,7 @@ function _pg_fv_read($root_id, $include_pages, $include_files)
             ORDER BY folder_order ASC, folder_name ASC");
         foreach ($folders as $i => $f) {
             $folders[$i]['access'] = get_access_control_type($f['id']);
-            if (empty($f['archived'])) $queue[] = (int)$f['id'];
+            if (empty($f['archived']) && !isset($data['offline'][(int)$f['id']])) $queue[] = (int)$f['id'];
         }
         $data['folders'][$id] = $folders;
         $data['view'][$id] = (pg_preview_as_view_access($id, true) == true);
