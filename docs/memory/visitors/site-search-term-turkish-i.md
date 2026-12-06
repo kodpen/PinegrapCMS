@@ -9,7 +9,7 @@ module: site_search_stats
 - The page's language is `pg_site_search_language()`: the visitor's language on a page served in another language, else the site's source language (`pg_tr_mail_language()`).
 
 ## Who passes the language?
-- `pg_site_search_count()` (the counted search), `pg_site_search_click_script_for()` (the signed term a result click reports) and `pg_search_tuning_apply()` (the query matched against synonyms and promoted lines) fold with the page's language, so `IŞIK` typed on a Turkish page is counted, signed and promoted as `ışık`.
+- `pg_site_search_count()` (the counted search), `pg_site_search_click_script_for()` (the signed term a result click reports) and `pg_search_tuning_apply()` (the query matched against synonyms and promoted lines, through the `$language` of `pg_search_expand()` and `pg_search_promoted_for()`) fold with the page's language, so `IŞIK` typed on a Turkish page is counted, signed and promoted as `ışık`.
 - `pg_site_search_click()` folds the signed term without a language: it holds no capital letter, so it does not change.
 - The settings boxes (synonyms, promoted results) and the promote button fold without a language; the promote line is made from a stored term, already in lower case.
 

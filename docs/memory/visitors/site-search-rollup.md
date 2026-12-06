@@ -6,7 +6,7 @@ module: site_search_stats
 
 ## What does the table hold?
 - `site_search_daily` (`upgrade_2026_11_0_site_search_daily()`, decision #5047): `id` CHAR(40) = `sha1("Y-m-d|term")`, `day`, `term` VARCHAR(191), `searches`, `zero_results`, `clicks`; `idx_day (day, searches)` for the report's top terms. One `INSERT … ON DUPLICATE KEY UPDATE` per count (`pg_site_search_upsert_sql()`), by `visitors/high-volume-counter-rules.md`. Listed in `get_tables()`.
-- The term is `pg_site_search_term()`: lower case (İ → i, ı stays), whitespace folded, at most 100 characters, '' without a letter or digit. Days are PHP `date('Y-m-d')`, the site's time zone.
+- The term is `pg_site_search_term()`: lower case by page language (`site-search-term-turkish-i.md`), spaces folded, ≤ 100 characters, '' without a letter or digit. Days are PHP `date('Y-m-d')`, the site's time zone.
 
 ## Who counts a search?
 - The search results widget (`_render_system_widget_search_results()`, first results page only, with the shown total after `offset`) and the legacy `get_search_results.php` (featured + catalog + pages, `pg_search_legacy_result_count()`), both through `pg_site_search_count($query, $results)`; 0 results raises `zero_results` too.
