@@ -8,7 +8,7 @@ description: The Permissions tab of the assistant box: areas and levels, presets
 
 ## Which areas, which levels?
 - `ws_assist_area_rows()`: twelve areas in the tab's order, each with kinds of `ws_change_types()` and the actions a job may propose, `ready`, `narrow` (`forms`, `folder`, `languages`, ''). Ready: `page_info` (page update), `records` (form update), `files` (file update, create), `products` (product, stock, offer update; product_group update/add/remove; variant_set read only), `workspace` (task update, task_note and note create, calendar_event update/create). No new product yet.
-- Also ready: `translations` (`workspace-flows-assist-translations.md`), `page_text` and `review_dates` (`workspace-flows-assist-page-text.md`), `comments` and `redirects` (`workspace-flows-assist-upkeep.md`).
+- Also ready: `translations` (`workspace-flows-assist-translations.md`), `page_text` and `review_dates` (`workspace-flows-assist-page-text.md`), `comments` and `redirects` (`workspace-flows-assist-upkeep.md`), `form_new` (`workspace-flows-assist-form-new.md`).
 - A deletion only with the box's `tier3` on, where the catalogue has one.
 - Levels `off`, `read`, `propose`, `apply`; the tab offers all four, Off, Reads, Proposes, Applies (`ws_assist_levels_offered()`). Applying and tier 3: `workspace-flows-assist-applies.md`.
 - `ws_assist_area_of($type, $action)`: for `read` the area holding the kind, else the area listing that action; '' for none.
@@ -25,9 +25,7 @@ description: The Permissions tab of the assistant box: areas and levels, presets
 ## In which order does the gate decide?
 - `ws_assist_gate_answer($facts)`, pure, each line only lowers: 1 actor cannot read: off, cannot change: read; 2 in "Do not touch" (site's or box's; a stock change is its product's): read; 3 the kind's area off: off, the action's area level (a kind or action in no ready area: read).
 - Then: 4 outside the narrowing (`ws_assist_scope_reaches()`: a record's form, a page's folder or one below it, every language a translation writes): read; 5 the site's `ceiling`; 6 tier 3: read unless the box's `tier3`, propose unless the site's too; 8 outside the box's hours: propose (`workspace-flows-assist-limits.md`).
-- `ws_assist_gate_table()` and `ws_assist_gate_level()` are gone.
 
 ## What else does it change?
 - Tools: `ws_assist_job_tools()` gives `propose_change` the kinds and actions of `ws_assist_proposable()` (none: no proposing tool) and leaves off-area kinds out of read and search; the shared search filters by `ws_assist_job_readable()`.
 - `ws_step_assist_check()` refuses a list whose source's area is off: "The records it goes through are in an area turned off on the Permissions tab."
-- Ready too: `form_new` (`workspace-flows-assist-form-new.md`).
