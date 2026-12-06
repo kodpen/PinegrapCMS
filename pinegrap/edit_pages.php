@@ -71,10 +71,11 @@ if (!$_POST) {
                     }
 
                     // Only a folder the move picker offers: one that exists,
-                    // outside the Recycle Bin and the Workspace.
+                    // outside the Recycle Bin and the Workspace, and not the
+                    // Drafts folder.
                     $folder_tree = pg_folder_access_tree();
 
-                    if (!pg_page_bulk_folder_ok($move_to_folder, $folder_tree['rows'], pg_workspace_folder_id(), $folder_tree['bin'])) {
+                    if (!pg_page_bulk_folder_ok($move_to_folder, $folder_tree['rows'], pg_workspace_folder_id(), $folder_tree['bin'], pg_page_draft_folder_id(false))) {
                         output_error(lang('Pages cannot be moved to the folder that you selected.') . ' <a href="javascript:history.go(-1);">' . lang('Go back') . '</a>.');
                     }
 
@@ -110,7 +111,9 @@ if (!$_POST) {
 
                 // loop through each page and process actions
                 foreach ($page_ids as $page_id) {
-                    $page = pg_page_bulk_fetch($page_id);
+                    // With the styles stored where they are written, so a
+                    // style the page already has is no change.
+                    $page = pg_page_bulk_fetch($page_id, $previewing ? (int) $_SESSION['software']['preview_theme_id'] : 0);
 
                     if (!$page) {
                         continue;
@@ -206,6 +209,12 @@ if (!$_POST) {
                 // Said rather than left to be noticed: a change that did
                 // nothing on part of the selection would look like a bug.
                 $left_alone = array();
+
+                if ($tally['folder_draft'] > 0) {
+                    $left_alone[] = lang(array(
+                        'string' => 'The folder was left alone on {var:1} of them, because a draft leaves the Drafts folder only when it is published in the Page Design Studio.',
+                        'vars' => $tally['folder_draft']));
+                }
 
                 if ($tally['style_skipped'] > 0) {
                     $left_alone[] = lang(array(

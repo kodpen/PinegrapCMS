@@ -332,3 +332,44 @@ function test_field_form_wide_layout()
 	pg_assert_contains("lang('Last Modified')", $edit, 'edit shows Last Modified');
 	pg_assert_contains('theme-danger" formnovalidate', $edit, 'an emptied box does not block Delete');
 }
+
+// liveform::output_field() escapes the value it is given, so the Name box
+// gets the stored name raw: an escaped one showed as "Customer&#039;s" and a
+// save stored the entities.
+function test_field_form_name_attributes_raw_value()
+{
+	$attributes = pg_field_form_name_attributes(array('id' => '12', 'name' => 'Customer\'s "VIP" note'));
+	pg_assert_same('Customer\'s "VIP" note', $attributes['value'], 'stored name given raw');
+	pg_assert_true(!isset($attributes['required']), 'a stored name is not marked required');
+
+	$attributes = pg_field_form_name_attributes(array('id' => '', 'name' => ''));
+	pg_assert_true(!isset($attributes['value']), 'a new field takes its sent-back name from the liveform');
+	pg_assert_same('required', $attributes['required'], 'a new field name is required');
+
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/field_form.php');
+	pg_assert_true(strpos($source, "\$name_attributes['value'] = h(") === false, 'the cards do not escape the name before output_field()');
+}
+
+// A value that equals its label only as a number ("1" and "01") is written
+// on its own line part, or the next save turns the value into the label.
+function test_field_form_option_line_numeric_value_kept()
+{
+	$option = array('label' => '01', 'value' => '1', 'default_selected' => 0, 'upload_folder_id' => 0, 'email_address' => '');
+	pg_assert_same('01|1', pg_field_form_option_line($option, array()), 'numeric twin kept');
+	pg_assert_same('1', pg_field_form_parse_option_line(pg_field_form_option_line($option, array()))['value'], 'round trip keeps the value');
+
+	$option = array('label' => '1.50', 'value' => '1.5', 'default_selected' => 0, 'upload_folder_id' => 0, 'email_address' => '');
+	pg_assert_same('1.50|1.5', pg_field_form_option_line($option, array()), 'decimal twin kept');
+
+	$option = array('label' => '10', 'value' => '10', 'default_selected' => 0, 'upload_folder_id' => 0, 'email_address' => '');
+	pg_assert_same('10', pg_field_form_option_line($option, array()), 'equal value left out');
+}
+
+// A position that is no longer one of the form's fields (deleted meanwhile)
+// puts the field last instead of leaving it out of the new order.
+function test_field_form_sorted_ids_unknown_position()
+{
+	pg_assert_same(array('1', '2', '9'), pg_field_form_sorted_ids(array('1', '2'), '9', '5'), 'gone position: last');
+	pg_assert_same(array('1', '2', '9'), pg_field_form_sorted_ids(array('1', '2'), '9', ''), 'no position: last');
+	pg_assert_same(array('1', '2', '9'), pg_field_form_sorted_ids(array('1', '2'), '9', '9'), 'its own id: last');
+}

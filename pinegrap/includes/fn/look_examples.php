@@ -1645,6 +1645,14 @@ function pg_look_examples_assist_card_pattern($p)
             array('id' => $record, 'type_label' => lang('Page'), 'reason' => lang('Shorter meta description'), 'can_apply' => $can, 'can_dismiss' => $can, 'decided_by' => $by),
         );
     };
+    // A change the job applied itself, Undo open; or undone by a person.
+    $applied = function ($record, $status) {
+        return array(
+            array('id' => $record, 'record_type' => 'page', 'record_id' => $record, 'status' => $status, 'error' => ''),
+            array('id' => $record, 'type_label' => lang('Page'), 'reason' => lang('Shorter meta description'), 'by_agent' => true, 'can_undo' => ($status === 'applied'),
+                'decided_by' => 'Ayşe', 'undone_by' => ($status === 'undone') ? 'Erdal' : '', 'undone' => ($status === 'undone') ? '09:41' : ''),
+        );
+    };
     $card = function ($row, $statuses, $pairs) use ($items, $now) {
         $changes = array();
         $entries = array();
@@ -1667,8 +1675,10 @@ function pg_look_examples_assist_card_pattern($p)
         'classes' => array('.pg-card-inner', '.ws-assist-card', '.ws-assist-head', '.ws-assist-mark', '.ws-assist-title', '.ws-assist-pill', '.ws-assist-progress', '.ws-assist-line', '.ws-assist-rows', '.ws-assist-row', '.ws-assist-row-text', '.ws-assist-row-title', '.ws-assist-row-side', '.ws-assist-question', '.ws-assist-question-head', '.ws-assist-question-text', '.ws-assist-choices', '.ws-assist-stats', '.ws-assist-foot', '.ws-assist-note', '.ws-assist-time', '.pg-pill', '.pg-icon-tile', '.pg-icon-button'),
         'html'    => '<div class="d-flex flex-column gap-3">' . $card($job(1, 'running', ''), array(array('applied'), array('proposed'), array('nothing'), array('running'), array('queued'), array('queued')), array($change(1, 'applied', true, 'Erdal'), $change(2, 'pending', true)))
             . $card($job(2, 'waiting', '', array('decide_until' => $now + 23 * 3600)), array_merge(array(array('proposed'), array('proposed'), array('nothing'), array('question', $question), array('skipped')), $long), array($change(1, 'pending', true), $change(2, 'pending', true)))
-            . $card($job(3, 'done', 'changed', array('finished_at' => $now, 'tokens_in' => 18000, 'tokens_out' => 200)), array_merge(array(array('applied'), array('rejected')), $long), array($change(1, 'applied', false, 'Erdal'), $change(2, 'dismissed', false))) . '</div>'
-            . '<p class="pg-text-meta">' . h(lang('From a flow\'s report channel: the one message of an assistant\'s job, kept up to date while it works. Working shows the bar and the record in hand; Waiting a row a proposal with View change, Approve and Dismiss, the questions and Approve all; Done what was applied and the run\'s figures. A reader sees only the buttons of what they may decide.')) . '</p>',
+            . $card($job(3, 'done', 'changed', array('finished_at' => $now, 'tokens_in' => 18000, 'tokens_out' => 200)), array_merge(array(array('applied'), array('rejected'), array('applied'), array('applied')), $long),
+                array($change(1, 'applied', false, 'Erdal'), $change(2, 'dismissed', false), $applied(3, 'applied'), $applied(4, 'undone'))) . '</div>'
+            . '<p class="pg-text-meta">' . h(lang('From a flow\'s report channel: the one message of an assistant\'s job, kept up to date while it works. Working shows the bar and the record in hand; Waiting a row a proposal with See the difference, Approve and Dismiss, the questions and Approve all; Done what was applied and the run\'s figures. A reader sees only the buttons of what they may decide.')) . '</p>'
+            . '<p class="pg-text-meta">' . h(lang('A change the job applied itself where its area is at Applies has Undo for 7 days, then reads Undone with who and when; Undo this run puts back every change of the run still open.')) . '</p>',
     );
 }
 
@@ -1702,11 +1712,12 @@ function pg_look_examples_assist_record_pattern()
         . $line(80, 'record_read', $page(4), 4) . $line(96, 'proposed', $page(4) + array('change' => 5122), 4)
         . $line(104, 'refused', array('tool' => 'propose_change', 'record_type' => 'product', 'action' => 'update', 'record_id' => 8))
         . $line(130, 'record_read', $page(5), 5) . $line(150, 'question', $page(5), 5) . $line(254, 'waiting', array('pending' => 2))
-        . $line(2463, 'decided', array('change' => 5121, 'status' => 'applied')) . $line(2470, 'decided', array('change' => 5122, 'status' => 'dismissed')) . $line(2471, 'ended', array('outcome' => 'changed'));
+        . $line(2463, 'decided', array('change' => 5121, 'status' => 'applied'))
+        . $line(2465, 'not_applied', $page(4) + array('change' => 5122, 'error' => lang(array('string' => 'The record changed after {var:1} proposed this, so it was not applied. Ask {var:1} again.', 'vars' => 'Pinegrap AI'))), 4) . $line(2470, 'decided', array('change' => 5122, 'status' => 'dismissed')) . $line(2471, 'ended', array('outcome' => 'changed'));
     $job = array('id' => 1, 'mode' => 'list', 'status' => 'done', 'outcome' => 'changed', 'error' => '', 'log' => $log, 'started_at' => $start, 'finished_at' => $start + 252,
         'tokens_in' => 18000, 'tokens_out' => 200);
     $changes = array(array('id' => 5121, 'record_type' => 'page', 'record_id' => 1, 'status' => 'applied'), array('id' => 5122, 'record_type' => 'page', 'record_id' => 4, 'status' => 'dismissed'));
-    $reader = array('sees' => array('page' => true), 'assistant' => 'Pinegrap AI', 'memory' => array(lang('Blog writing rules'), lang('Brand voice')), 'names' => array(), 'errors' => true, 'card_url' => '#');
+    $reader = array('sees' => array('page' => true), 'assistant' => 'Pinegrap AI', 'memory' => array(lang('Blog writing rules'), lang('Brand voice')), 'names' => array(), 'errors' => true, 'card_url' => '#', 'undo_run' => 1);
     $kicker = lang(array('string' => 'Job record · {var:1} · version {var:2}', 'vars' => array(date('d.m.Y H:i', $start), 4)));
     $never = ws_assist_record_data(array('id' => 2, 'mode' => 'list', 'status' => 'failed', 'outcome' => 'failed', 'error' => lang('The assistant cannot write in the report channel.'), 'log' => '',
         'started_at' => $start, 'finished_at' => $start), array(), array(), array('card_url' => '') + $reader, $start);
@@ -1830,12 +1841,27 @@ function pg_look_examples_canvas_tools_pattern()
             . '<span class="wsf-palette-name">' . h($name) . '</span></button>';
     };
     $divider = '<span class="wsf-strip-divider" aria-hidden="true"></span>';
+    $map = '<div class="wsf-map" role="img" aria-label="' . h(lang('Map of the flow')) . '"><div class="wsf-map-boxes">'
+        . '<span class="wsf-map-box" style="left: 10px; top: 40px; width: 18px; height: 7px"></span>'
+        . '<span class="wsf-map-box" style="left: 40px; top: 40px; width: 18px; height: 7px"></span>'
+        . '<span class="wsf-map-box" style="left: 70px; top: 30px; width: 18px; height: 7px"></span>'
+        . '<span class="wsf-map-box" style="left: 70px; top: 52px; width: 18px; height: 7px"></span>'
+        . '<span class="wsf-map-box" style="left: 100px; top: 30px; width: 18px; height: 7px"></span>'
+        . '<span class="wsf-map-box" style="left: 130px; top: 52px; width: 18px; height: 7px"></span>'
+        . '</div><div class="wsf-map-view" style="left: 6px; top: 20px; width: 90px; height: 54px"></div></div>';
+    // A row of the narrow strip's More menu; a checked row carries its tick.
+    $more_row = function ($icon, $label, $checked = null) {
+        return '<li role="none"><button type="button" class="menu-item pg-link-body-emphasis' . ($checked ? ' selected' : '') . '" role="' . (($checked === null) ? 'menuitem' : 'menuitemcheckbox') . '"'
+            . (($checked === null) ? '' : ' aria-checked="' . ($checked ? 'true' : 'false') . '"') . '>'
+            . '<i class="bi ' . $icon . ' me-1" aria-hidden="true"></i>' . h($label)
+            . (($checked === null) ? '' : '<i class="bi bi-check-lg menu-item-check" aria-hidden="true"></i>') . '</button></li>';
+    };
 
     return array(
         'id'      => 'pattern-canvas-tools',
         'title'   => lang('Canvas tools'),
-        'classes' => array('.wsf-palette', '.wsf-palette-rail', '.wsf-palette-rail-open', '.wsf-palette-rail-group', '.wsf-palette-panel', '.wsf-palette-top', '.wsf-palette-search', '.wsf-palette-groups', '.wsf-palette-head', '.wsf-palette-item', '.wsf-palette-tip', '.wsf-strip', '.wsf-strip-divider', '.wsf-zoom-label', '.wsf-map', '.wsf-map-boxes', '.wsf-map-box', '.wsf-map-view', '.pg-button-fill', '.pg-icon-button'),
-        'html'    => '<div class="pgc-stage pg-look-tools">'
+        'classes' => array('.wsf-palette', '.wsf-palette-rail', '.wsf-palette-rail-open', '.wsf-palette-rail-group', '.wsf-palette-panel', '.wsf-palette-top', '.wsf-palette-search', '.wsf-palette-groups', '.wsf-palette-head', '.wsf-palette-item', '.wsf-palette-tip', '.wsf-strip', '.wsf-strip-row', '.wsf-strip-narrow', '.wsf-strip-more', '.wsf-strip-divider', '.wsf-zoom-label', '.wsf-map', '.wsf-map-boxes', '.wsf-map-box', '.wsf-map-view', '.pg-button-fill', '.pg-icon-button'),
+        'html'    => '<div class="pg-look-tools-pair"><div class="pgc-stage pg-look-tools">'
             . '<div class="wsf-palette"><div class="wsf-palette-rail" role="group" aria-label="' . h(lang('Add a box')) . '">'
             . $icon('bi-plus-lg', lang('Add a box'), 'pg-button pg-button-fill wsf-palette-rail-open')
             . $group('message', 'bi-chat-left-text', lang('Message'))
@@ -1856,25 +1882,35 @@ function pg_look_examples_canvas_tools_pattern()
             . '</div></div>'
             . '<p class="wsf-palette-tip pg-text-meta"><i class="bi bi-hand-index me-1" aria-hidden="true"></i>' . h(lang('Click or drag onto the canvas')) . '</p>'
             . '</div></div>'
-            . '<div class="wsf-strip" role="group" aria-label="' . h(lang('Canvas tools')) . '">'
+            . '<div class="wsf-strip" role="group" aria-label="' . h(lang('Canvas tools')) . '"><div class="wsf-strip-row">'
             . $icon('bi-arrow-counterclockwise', lang('Undo')) . $icon('bi-arrow-clockwise', lang('Redo change')) . $divider
             . $icon('bi-dash-lg', lang('Zoom out')) . '<span class="wsf-zoom-label">100%</span>' . $icon('bi-plus-lg', lang('Zoom in')) . $icon('bi-arrows-fullscreen', lang('Fit to the screen')) . $divider
             . '<button type="button" class="pg-button pg-button-ghost pg-button-sm wsf-tidy" title="' . h(lang('Place the boxes in columns by the order of their steps; with several boxes chosen, only those')) . '"><i class="bi bi-magic" aria-hidden="true"></i>' . h(lang('Tidy')) . '</button>'
             . str_replace('<button type="button"', '<button type="button" aria-pressed="true"', $icon('bi-bezier2', lang('Data threads')))
             . $icon('bi-sticky', lang('Note'))
             . str_replace('<button type="button"', '<button type="button" aria-pressed="true"', $icon('bi-map', lang('Map of the flow')))
+            . '</div></div>'
+            . $map
             . '</div>'
-            . '<div class="wsf-map" role="img" aria-label="' . h(lang('Map of the flow')) . '"><div class="wsf-map-boxes">'
-            . '<span class="wsf-map-box" style="left: 10px; top: 40px; width: 18px; height: 7px"></span>'
-            . '<span class="wsf-map-box" style="left: 40px; top: 40px; width: 18px; height: 7px"></span>'
-            . '<span class="wsf-map-box" style="left: 70px; top: 30px; width: 18px; height: 7px"></span>'
-            . '<span class="wsf-map-box" style="left: 70px; top: 52px; width: 18px; height: 7px"></span>'
-            . '<span class="wsf-map-box" style="left: 100px; top: 30px; width: 18px; height: 7px"></span>'
-            . '<span class="wsf-map-box" style="left: 130px; top: 52px; width: 18px; height: 7px"></span>'
-            . '</div><div class="wsf-map-view" style="left: 6px; top: 20px; width: 90px; height: 54px"></div></div>'
-            . '</div>'
+            // The narrow shape, on a canvas under 480 px: More open over it,
+            // the map above the strip.
+            . '<div class="pgc-stage pg-look-tools pg-look-tools-narrow">'
+            . '<div class="wsf-strip wsf-strip-narrow" role="group" aria-label="' . h(lang('Canvas tools')) . '"><div class="wsf-strip-row">'
+            . $icon('bi-arrow-counterclockwise', lang('Undo')) . $icon('bi-arrow-clockwise', lang('Redo change')) . $divider
+            . '<span class="wsf-zoom-label">100%</span>' . $icon('bi-arrows-fullscreen', lang('Fit to the screen')) . $divider
+            . $icon('bi-magic', lang('Tidy'), 'pg-icon-button pg-icon-button-sm wsf-tidy')
+            . '</div><div class="pg-menu-wrap wsf-strip-more show">'
+            . str_replace('<button type="button"', '<button type="button" aria-expanded="true"', $icon('bi-three-dots', lang('More canvas tools')))
+            . '<ul class="menu pg-menu-end show pg-look-strip-menu" role="menu" aria-label="' . h(lang('More canvas tools')) . '">'
+            . $more_row('bi-plus-lg', lang('Zoom in')) . $more_row('bi-dash-lg', lang('Zoom out'))
+            . $more_row('bi-bezier2', lang('Data threads'), true) . $more_row('bi-sticky', lang('Add a note'))
+            . $more_row('bi-map', lang('Map of the flow'), true)
+            . '</ul></div></div>'
+            . $map
+            . '</div></div>'
             . '<p class="pg-text-meta">' . h(lang('From the Flows canvas: the add rail floats at the canvas\'s top left, a filled "+" and an icon for each group with its name as tooltip; "+" opens the list as a card beside the rail, a group\'s icon opens it at that group. Esc, a box added or a click on the canvas closes it. The bottom strip, centred over the canvas, holds Undo, Redo, the zoom, Fit and the data threads; a pressed tool shows the quiet fill.')) . '</p>'
-            . '<p class="pg-text-meta">' . h(lang('Tidy on the strip places the boxes again in columns by the order of their steps, frames round their boxes. The map at the bottom left shows the whole flow small with the part on screen framed; a drag on it moves the canvas. It shows by itself from 12 boxes, or when Map is pressed.')) . '</p>',
+            . '<p class="pg-text-meta">' . h(lang('Tidy on the strip places the boxes again in columns by the order of their steps, frames round their boxes. The map at the bottom left shows the whole flow small with the part on screen framed; a drag on it moves the canvas. It shows by itself from 12 boxes, or when Map is pressed.')) . '</p>'
+            . '<p class="pg-text-meta">' . h(lang('On a canvas under 480 px the strip keeps Undo, Redo, the percent, Fit and Tidy as an icon; Zoom in, Zoom out, Data threads, Add a note and Map go under More, which opens upwards. The map then stands above the strip. At every width the strip stays 8 px inside the canvas and scrolls sideways if a long word still does not fit.')) . '</p>',
     );
 }
 

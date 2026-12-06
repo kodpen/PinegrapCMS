@@ -21,7 +21,7 @@ description: The one list of what an agent makes in a channel (ws_channel_tools(
 
 ## How is Claude held to its request?
 - `ws_api_claude_write_hold($channel, $parent_id, $field)` (api_claude.php), only for Claude's own key (`ws_api_is_claude()`): a `running` request with `message_id > 0` in that channel or discussion, not one an asker's own session holds (`claimed_device_id = 0`); else 403 forbidden. When the write answers a message it must be one of those requests' (422 on `parent_id` / `reply_to`). Pure rule: `ws_claude_write_hold_rule()`.
-- Called from `ws_api_canvas_agent()` (every canvas and live page route of Claude, channel only), `ws_api_canvases_create()` and `ws_api_pages_create()` (with `parent_id`), `ws_api_messages_voice()` (with `reply_to`), and `ws_api_polls_create()`, `_withdraw()`, `_again()` (channel only), before the dry-run stop.
+- Called from `ws_api_canvas_agent()` (every canvas and live page route of Claude, channel only), `ws_api_canvas_one_write_target()` (every write of `/workspace/canvases/{id}`, a table bound or a version put back too, #13656), `ws_api_canvases_create()` and `ws_api_pages_create()` (with `parent_id`), `ws_api_messages_voice()` (with `reply_to`), and `ws_api_polls_create()`, `_withdraw()`, `_again()` (channel only), before the dry-run stop.
 - The daily summary (message 0) holds nothing: it is answered with text only.
 
 ## Tests?

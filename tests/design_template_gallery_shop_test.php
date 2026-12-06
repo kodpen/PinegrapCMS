@@ -201,9 +201,78 @@ function test_gallery_shop_ids_and_classes()
 			pg_assert_false(strpos($c, 'opacity-') === 0, "no faded text ($c)");
 		}
 		$id = (string)($n['props']['id'] ?? '');
-		// A search section's id is its node id, so this covers them too.
+		// A search section's id is its node id, so this covers them too. The
+		// review form's fields keep the Comments widget's own ids.
+		if ($id === '' || strpos($id, 'comment_') === 0) continue;
 		if ($id !== '') pg_assert_true(strpos($id, 'gl-') === 0, "id $id is the template's");
 	}
+}
+
+// A product's reviews: stars, signed in, published at once, the gallery
+// told; the thread right under the product, in a section that fades in.
+function test_gallery_shop_product_reviews()
+{
+	$d = _test_gls_load();
+	$product = null;
+	foreach ($d['shop']['pages'] as $p) {
+		if ($p['key'] === 'product') $product = $p;
+	}
+	$c = $product['comments'];
+	pg_assert_same(lang('Review'), $c['label'], 'labelled Review');
+	pg_assert_true($c['rating'] && $c['login'] && $c['allow_new'] && $c['auto_publish'], 'stars, signed in, open, published at once');
+	pg_assert_false(isset($c['email_page']), 'no comment e-mail page: a product page shows a product');
+	pg_assert_same('{{site_email}}', $c['notify_email'], 'the gallery is told');
+
+	$order = array();
+	$section = null;
+	foreach ($product['tree']['children'] as $top) {
+		if (($top['props']['tag'] ?? '') !== 'main') continue;
+		foreach ($top['children'] as $n) {
+			$nodes = array();
+			_test_gls_nodes($n, $nodes);
+			foreach ($nodes as $m) {
+				if (isset($m['props']['templateWidget'])) $order[] = $m['props']['templateWidget'];
+				if (($m['props']['templateWidget'] ?? '') === 'product_reviews') $section = $n;
+			}
+		}
+	}
+	pg_assert_same(array('product_detail', 'product_reviews'), $order, 'the reviews right under the product');
+	pg_assert_same('gl-reviews', $section['props']['id'], 'their section is #gl-reviews');
+	pg_assert_same('fade', $section['props']['_fx']['effect'], 'and fades in');
+
+	$w = $d['shop']['widgets']['product_reviews'];
+	pg_assert_same('product', $w['page']);
+	pg_assert_same('ecommerce', $w['requires']);
+	pg_assert_same(array('order' => 'newest', 'featured' => 'none', 'layout' => 'threaded', 'max_depth' => 1, 'per_page' => 10),
+		pg_comments_widget_options($w['config']), 'newest first, one answer deep');
+	$json = json_encode($w['tree'], JSON_UNESCAPED_UNICODE);
+	foreach (array('Customer reviews', 'Review this product', 'Submit review', 'Stop new reviews') as $words) {
+		pg_assert_contains(json_encode(lang($words), JSON_UNESCAPED_UNICODE), $json, "says '$words'");
+	}
+	pg_assert_contains('"comment_rating_input"', $json, 'the stars to give');
+	pg_assert_contains('"comment_has_rating"', $json, 'and the stars given');
+}
+
+// Favourites: its own page, out of the search, with the wishlist widget
+// that sends a guest to sign in and an empty list to the shop.
+function test_gallery_shop_favourites()
+{
+	$d = _test_gls_load();
+	$page = null;
+	foreach ($d['shop']['pages'] as $p) {
+		if ($p['key'] === 'favourites') $page = $p;
+	}
+	pg_assert_same('public', $page['folder'], 'every visitor opens it');
+	pg_assert_same('ecommerce', $page['requires'], 'a shop page');
+	pg_assert_true($page['noindex'] && !$page['search'] && !$page['sitemap'], 'out of the search and the sitemap');
+	pg_assert_contains('"templateWidget":"wishlist"', json_encode($page['tree']), 'it places the list');
+	pg_assert_contains('"_fx":{"effect":"fade"', json_encode($page['tree']), 'in a section that fades in');
+	$w = $d['shop']['widgets']['wishlist'];
+	pg_assert_same('wishlist', pg_sw_widget_kind($w['config']), 'the Favourites widget');
+	pg_assert_same('favourites', $w['page']);
+	pg_assert_same('{{tab:login}}', $w['config']['login_page_id']);
+	pg_assert_same('{{tab:shop}}', $w['config']['shop_page_id']);
+	pg_assert_same('starter', $w['tree'], 'the editor\'s layout, hearts and all');
 }
 
 // Every literal has its Turkish; an artist reads "sanatçı", an exhibition

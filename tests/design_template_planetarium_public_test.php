@@ -114,14 +114,14 @@ function test_planetarium_public_links_name_template_pages()
 
 function test_planetarium_public_home_widgets()
 {
-	pg_assert_same(array(), _test_plp_load()['part']['widgets'], 'no widget of its own');
+	pg_assert_same(array('google_reviews'), array_keys(_test_plp_load()['part']['widgets']), 'only the home\'s Google reviews of its own');
 	$widgets = array();
 	foreach (_test_plp_pages() as $key => $p) {
 		foreach (_test_plp_nodes($p['tree']) as $n) {
 			if (isset($n['props']['templateWidget'])) $widgets[$key][] = $n['props']['templateWidget'];
 		}
 	}
-	pg_assert_same(array('home' => array('home_shows', 'home_nights', 'home_posts')), $widgets, 'only the home places widgets');
+	pg_assert_same(array('home' => array('home_shows', 'home_nights', 'google_reviews', 'home_posts')), $widgets, 'only the home places widgets');
 }
 
 // The home opens on tonight's sky on the night ground (the telescope
@@ -136,7 +136,7 @@ function test_planetarium_public_home_order()
 	pg_assert_true($main !== null, 'the home has a main');
 	$ids = array();
 	foreach ($main['children'] as $section) $ids[] = $section['props']['id'] ?? '';
-	pg_assert_same(array('plm-home-tonight', 'plm-home-shows', 'plm-home-nights', 'plm-home-moon', ''), $ids, 'the home\'s order');
+	pg_assert_same(array('plm-home-tonight', 'plm-home-shows', 'plm-home-nights', 'plm-home-moon', '', ''), $ids, 'the home\'s order');
 	pg_assert_same('dark', _test_planetarium_attr($main['children'][0], 'data-bs-theme'), 'tonight is on the night ground');
 	pg_assert_same('dark', _test_planetarium_attr($main['children'][3], 'data-bs-theme'), 'the moon is on the night ground');
 	$first_heading = null;

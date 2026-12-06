@@ -65,11 +65,12 @@
 - browser-prepared-submit.md: A form that prepares data in the browser before posting it (Artifact Canvas, Edit File's SVG to raster conversion) sends once, through requestSubmit(), and only when the data is ready.
 - button-busy-state.md: Buttons never change their label or lock for a fixed time while a request runs; the window-level guard against double submits and double clicks (3 s); how an Ajax button disables itself.
 - calendar-event-duplicate.md: A duplicated calendar event starts unpublished, named "… (copy)", with its calendars, cancelled repeats and locations copied; the location check asks on its first save [decision: decisions-made-product-20.md]
-- calendar-event-edit-screen.md: Edit calendar event screen (edit_calendar_event.php): which recurring instance it edits (recurrence_number) and how a missing or array value is read
+- calendar-event-edit-screen.md: Edit calendar event screen (edit_calendar_event.php): which recurring instance it edits (recurrence_number) and how a missing or array value is read [decision: decisions-made-product-168.md]
 - calendar-event-exception-endpoint.md: update_calendar_event_exception.php (Remove / Unremove a repeating event's instance): parameter check, instance range, no second row; the panel month box that holds the hidden "Removed:" label
 - calendar-event-form-checks.md: Calendar event form checks: whole numbers, repeat types, text lengths, the all day switch keeping times, the location check time window, the time suffix ids, the reservations row
 - calendar-event-form-day-and-dates.md: The calendar event form's day from the grid (?date), its default times, the required calendar list and its error, the width of the date cards, the notes label
 - calendar-event-location-shared-form.md: The calendar event location create and edit screens share includes/forms/calendar_event_location_form.php: what it holds, what stays in the screens
+- calendar-event-max-repeats.md: A calendar event repeats at most 999 times ("Up To"); a larger count is refused, stored ones stay; the repeating room check reads each location once (#13619) [decision: here]
 - calendar-event-shared-form.md: add_calendar_event.php and edit_calendar_event.php draw and check the event form through includes/forms/calendar_event_form.php; what differs between the two calls
 - calendar-grid-day-link.md: The panel's calendar (calendars.php, get_calendar()): a day starts Create Event on that day, the unpublished star is named and explained under the grid, the filter row's widths and its two phone rows
 - calendar-location-availability.md: How check_calendar_event_location_availability() finds a room already booked, including recurring, overnight and multi-day events
@@ -102,6 +103,7 @@
 - commerce-delete-confirm.md: Edit State, Country, Shipping Method, Zone and Product Attribute name and count, in their Delete confirmation, the records the delete removes or unlinks
 - commerce-form-group-names.md: Commerce forms names: State Country label, ship date Adjustment pair, shipping day sets, rate tiers and rate boxes, product group Display Type and gift card Format legends
 - commission-list-paging.md: The commission lists searched on the server, on the list table driver since #6380; issue #2038 (search found only the page PHP printed); what the screens keep
+- common-region-edit-save-guards.md: Edit Common Region's Save and Delete: a region made a designer region after the screen opened is not saved, and the delete log names the stored region
 - common-region-shared-form.md: The common region create and edit screens share includes/forms/common_region_form.php: what it holds, the label fixes, what stays in the screens
 - confirm-button-panel-dialog.md: A control's data-confirm-content question asked in the panel's dialog via pgConfirmClick(): the three handlers, the button's label and look, the click resent after a yes, the fallback
 - connections-accounting-page.md: Paraşüt and Logo İşbaşı on Connections (CX11h): Connect, Save, Save and try, Disconnect on their pages; the E-Invoice card picks only a connected provider
@@ -142,6 +144,7 @@
 - contact-form-refused-save.md: Create Contact / Edit Contact: an empty contact is refused, every refusal comes back on the form with what was typed, Create opens with "Opt-In Status" off, Edit's title without a hanging colon
 - contact-group-rules.md: Rule editor of a contact group filled by rules (Edit Contact Group, pg_audience_editor.js): switch, rows, pickers, live count, Refresh now, the save, list columns, contact card chips
 - contact-group-shared-form.md: The contact group create and edit screens share includes/forms/contact_group_form.php: what it holds, what stays in the screens, one required message, the list sorted on shown values
+- contact-list-duplicates-view.md: Contacts list, All Duplicate Contacts: addresses found and ordered without case, the user's copy first, and the view refused to the user role by the screen and the list source alike
 - contact-list-filters.md: Contacts list (contact_list.php): offered groups only, [None] from [All], range to today and never 1970, the empty table's doors, box search, typed date, period links, export guard
 - contact-list-names.md: Contacts list (view_contacts.php): one Website filter, labels on their own field, group counts in the panel's number format, the editor link and Opt-In mark names, silent icon words
 - contact-orders-list.md: All Orders for Contact (view_orders_for_contact.php): open carts left out, a Status column with the orders list's status pills, paid_at probed
@@ -168,6 +171,7 @@
 - dark-theme-panel-css.md: backend.src.css swept for fixed light fills and dark text after Bootstrap 6: .pg-table-light on tokens (black head text in dark), tone rows' band under the card fill, what stays fixed
 - dark-theme-text-colour.md: Panel text on the page background is fg-body, never fg-black (black in both themes); a menu inside a scrolling table gets data-bs-strategy="fixed"
 - dashboard-activity-card-counts.md: Dashboard Activity card (widget_7.php): each tile's "N today" count and bars read the same condition as its list; a contributor's Forms and Contacts scope, Recycle Bin comments left out
+- dashboard-brief-health-advice.md: The brief's low system health advice (score under 70) names and links the worst System Status check the reader may open, or is not offered (#13622) [decision: here]
 - dashboard-card-drag.md: Dashboard card drag: the grip pinned to the right of the header is the only handle, mouse drags at once, touch keeps a short hold, keyboard unchanged
 - dashboard-card-figures.md: Dashboard card figures: rows counted like their lists, the brief's "this week", visitor "Last 12 Months", open-ended offers, currency rates, Activity job rows, job summaries kept out of the site log
 - dashboard-card-parts-drawing.md: The drawing of the new dashboard's card parts (2026-11-29): boards P1 to P3: Users on Online Engagement, Stock on Ecommerce Summary, the "Parts" group of a card's settings; where the sheet is
@@ -201,7 +205,7 @@
 - dashboard-v2-engagement-card.md: New dashboard's Online Engagement card (engagement): what it shows when nobody is on the site (Last visits), the time used, the bounded read, when it sends empty, where the Users part is [decision: decisions-made-panel-5.md]
 - dashboard-v2-engagement-users.md: The Users part of the new dashboard's Online Engagement card: who is listed, the one read once a minute, the rows and the count, the Start Chat button [decision: here]
 - dashboard-v2-flows-card.md: New dashboard Flows card (cards/flows.php, renderer in pg_dash_cards_work.js): tiles, the run going on now as a path of boxes, last runs with Approve and Try again through the Workspace actions
-- dashboard-v2-forms-card.md: New dashboard Form submissions card (DG7): the gate, a user's folders only, the count with its change, five forms as bars (content forms last, tagged Content), the foot
+- dashboard-v2-forms-card.md: New dashboard Form submissions card (DG7): the gate, a user's folders only, the count with its change, five forms by form name as bars (content forms last, tagged Content), the foot
 - dashboard-v2-looks.md: The new dashboard's looks: eight card styles (four only its own: Paper, Outline, Tinted, Sunset), Auto backdrops, the Card style grid of faces, compact density, lights off [decision: decisions-made-panel-7.md]
 - dashboard-v2-mail-card.md: New dashboard Incoming e-mail card (cards/mail.php): who is offered it, the unread head and tab link, the eight newest Incoming conversations as the screen lists them, refresh [decision: decisions-made-product-78.md]
 - dashboard-v2-markets-card.md: New dashboard Marketplaces card (DG8): screen gate, none without an account, queue waiting and failed, account rows with state and orders today, reads shared with marketplace_settings.php
@@ -216,7 +220,7 @@
 - dashboard-v2-queue-card.md: The new dashboard's Next up card (queue): its sources and gates, where each count is read (Operations Desk helpers, ERP aging, the drafts folder), the row order, the actions
 - dashboard-v2-salesmap-world.md: The Sales map card's world map when the home country has no region map: countries that sold shaded in four steps, tips, links, unknown countries [decision: here]
 - dashboard-v2-security-team-cards.md: New dashboard Security and Team cards (firewall, team, mytasks, waiting, week, calendars): data sources, failed sign-ins, the task tick, the Overloaded part, the firewall turn-on link
-- dashboard-v2-seo-card.md: New dashboard SEO health card (DG7): staff only, the average score of the scored pages with its bar, a row per Pages filter with a count, the Pages screen's shared read
+- dashboard-v2-seo-card.md: New dashboard SEO health card (DG7): staff only, the average score of the scored pages and records with its bar, a row per Pages filter with a count, a Records row, the Pages screen's shared read
 - dashboard-v2-share.md: New dashboard role defaults and lock (#4975, removal #6393): Share with the team, dashboard_role_default and its remove, which layout a person sees, why the lock skips roles 0-1
 - dashboard-v2-shop-cards.md: The new dashboard's shop cards (shop, salesmap, ops, orders, offers, fx): where each reads its data, the widget queries they share, money as plain text, the map drawing
 - dashboard-v2-shop-stock-part.md: The Stock part of the new dashboard's Ecommerce Summary card (DP2): the one query it shares with widget 3, the three tiles, the out of stock link and its gate, the narrow layout
@@ -295,7 +299,7 @@
 - explorer-menu-tree.md: The File Manager's and the Catalog Manager's tree in their main menu panels: moved in on the explorer's own screen, links elsewhere (explorer_side.js, the explorer_side action), gates, per-area keys [decision: decisions-made-files.md, decisions-made-panel.md, decisions-made-workspace-6.md]
 - explorer-narrow-screens.md: File Manager and Catalogue Manager below 1024 px: the details sheet, no keyboard hint on touch, breadcrumb folding under "...", the toolbar's two phone rows, the Files view's one-row bar from 768 px
 - explorer-new-file-name.md: File Manager New File, Document, Spreadsheet, Image, Presentation ask the name in a small window first (#12606, #12793): the window, the explorer_new_name check, a taken name refused [decision: here]
-- explorer-new-menu.md: File Manager New menu rows named one way (New File, New Page, New Page (Legacy)), New File asking its name, the "Created as {name}." notice (#12793)
+- explorer-new-menu.md: File Manager New menu rows named one way (New File, New Page, New Page (Legacy)), New File asking its name and refusing a non-text ending, the "Created as {name}." notice (#12793, #13520) [decision: here]
 - explorer-page-type-name.md: The File Manager writes a page's type in the panel language ("Page · Custom Form"), from the payload's type_name, and sorts the Type column by it
 - explorer-picker-state.md: File and Catalog Manager pickers and menu ticks expose their state (aria-pressed, aria-current); transfer and channel picks keep focus; empty lists announced
 - explorer-preview-pane-office.md: File Manager side preview pane draws Word, Excel, .ods, .xls, .pptx and .csv files with the Quick Look view (PR #12601, issue #12592); its Details table sits under its heading
@@ -340,11 +344,13 @@
 - form-mail-link-variables.md: ^^email_preferences_url^^ and ^^confirm_subscription_url^^ in form e-mails: who gets a link, where and in which order they are filled in, why they are not standard fields (PR #1385)
 - form-names-distinct.md: A form field name is unique within its form as the database compares it (no case, no diacritics); every custom form picker tells same-named forms apart and marks binned ones
 - form-option-values.md: Option fields of forms: the site refuses a value outside the list, Edit Submitted Form keeps a stored one, check box group hidden field before the fieldset
+- form-record-choice-fields.md: Add / Edit Submitted Form's pick lists, radio and check box groups: the hidden field before a group, every option of a shared label, the default radio button
 - form-record-upload-field.md: How Add and Edit Submitted Form draw an upload field and a signature: parts stacked in a frame inside the grid column, never a wrapping input group
-- form-screen-names-escaping.md: Form panel screens escape form names, field labels and pick list choice labels; liveform select option labels are printed raw, option values stay raw
+- form-screen-names-escaping.md: Form panel screens escape form names, field labels and pick list choice labels; liveform select option labels are printed raw, option values are passed raw and escaped by liveform
 - form-summary-drawing.md: Drawing of a form's answers summary in words, board S1: the "Summary" tab of Submitted Forms narrowed to a form, one card per question by the field's kind [decision: decisions-made-product-161.md]
 - form-time-24-hour.md: Form time values: validate_time() and prepare_form_data_for_input() read 12- and 24-hour time (PR #1698); prepare_form_data_for_output() and the time help follow the site clock
 - form-view-newest-comment-cut.md: ^^newest_comment^^ in classic form item / list views and content variables is cut to 100 characters before escaping, never after
+- forms-list-by-name.md: Submitted Forms by form name: one chooser entry per name, a link naming one page, the Page column and filter, field filters and export columns matched by field name
 - forms-screen-create-menu.md: The Forms screen's Create menu (New form, Add a submission), the list's "No form yet." place, and why Add a submission never offers or takes a form whose page is in the Recycle Bin
 - generate-layout-screen.md: Generate Layout (generate_layout.php, includes/templates/generate_layout.php) in the edit screen pattern: the read-only code, the Summary, Copy the code and Edit Layout in the save bar
 - gift-card-shared-form.md: add_gift_card.php and edit_gift_card.php draw the Gift Card Options card and check its amount and date through includes/forms/gift_card_form.php; what each screen keeps
@@ -483,7 +489,7 @@
 - lazy-picture-failure.md: Panel lazy pictures (img.lazy, jQuery Lazy) that fail to load show a still picture mark instead of the endlessly spinning loading.gif; reduced motion gets a still square while loading
 - link-rights.md: Names, orders and products link to their edit screen only when it admits the viewer (pg_can_open_user(), pg_can_open_contact(), USER_MANAGE_ECOMMERCE); Sessions rows drop refused actions
 - list-and-table-screens.md: Panel list and table rules: lists on the list table driver, which lists must stay plain tables, no form inside a table row, card-prefixed variables in long screen files, unclosed divs. [decision: here]
-- list-bars-shared-toolbar.md: Forms, Contacts, Users, Accessibility report and Database engine draw their list bar with pg_screen_toolbar() (#13285): which control is in which slot, the phone rows they give
+- list-bars-shared-toolbar.md: Forms, Contacts, Users, Accessibility report, Database engine (#13285) and Subscriptions (#13397) draw their list bar with pg_screen_toolbar(): which control is in which slot, the phone rows they give
 - list-label-sort.md: List columns that show a label for a stored code sort by that label (pg_list_label_order(), FIELD()); the link picker sorts in PHP with pg_list_sort_items()
 - list-page-number.md: How a panel list screen reads its ?screen= page number (pg_list_page_number()), and why 1e400 no longer breaks the offset
 - list-period-navigator-and-clock.md: List screens: the month arrows step from the last shown month, the range heading follows the date order (list_period.php), pickers and times follow the 24-hour setting (#2039, #2040, #2058)

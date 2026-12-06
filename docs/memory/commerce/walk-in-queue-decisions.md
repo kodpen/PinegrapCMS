@@ -14,7 +14,7 @@ description: Walk-in queue decisions: owner polls 201 and 207, the architect's t
 - "Call next" and every move of a number is one conditional UPDATE on its state: two desks never call the same person (`walk-in-queue-desk.md`).
 - The person's page and the lobby show the number, never a name; the signed link opens that number only; `queue.php` is in `waf_sensitive_scripts()`.
 - A booking keeps its rows and moves: an arrival is a queue row naming the booking (`walk-in-queue-arrivals.md`).
-- A notice goes only for the number's own moves, at most three, to the phone given for it (`walk-in-queue-notices.md`).
+- A notice goes only for the number's own moves, to the phone given for it: taken and ahead once, one called message for each call (owner, 2026-12-05, #13709; `walk-in-queue-notices.md`).
 - The estimate reads "about" and shows from 20 handled (`walk-in-queue-rules.md`); priority groups are the place's setting, the reason seen at the desk.
 - Times unix UTC, days in the site's zone, hours in the bookings' shape (`pg_booking_hours_clean()`).
 

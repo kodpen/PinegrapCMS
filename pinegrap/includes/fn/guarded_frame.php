@@ -354,7 +354,10 @@ function pg_guarded_frame_bridge_script()
  * address; once pictures are asked for, an outside address set aside by
  * the cleaner (data-pg-src, data-pg-background, includes/fn/mail_html.php)
  * is put back, unless it is http(s) on the site's own host, which a mail
- * never reaches with the reader's cookies. Pure.
+ * never reaches with the reader's cookies. A background goes back as the
+ * background attribute on a table part, the only elements that draw it,
+ * and as a CSS background-image elsewhere (the div that carries the mail
+ * body's look), the address escaped inside the CSS string. Pure.
  *
  * @param array $mail files (id => address), pictures (bool)
  * @return string JavaScript
@@ -383,7 +386,9 @@ function pg_guarded_frame_mail_script($mail)
         . 'if(Object.prototype.hasOwnProperty.call(cfg.files,k)){i.setAttribute("src",cfg.files[k]);}});'
         . 'if(!cfg.pictures){return;}'
         . 'each(doc,"img[data-pg-src]",function(i){var u=outside(i.getAttribute("data-pg-src"));if(u){i.setAttribute("src",u);}});'
-        . 'each(doc,"[data-pg-background]",function(e){var u=outside(e.getAttribute("data-pg-background"));if(u){e.setAttribute("background",u);}});}';
+        . 'each(doc,"[data-pg-background]",function(e){var u=outside(e.getAttribute("data-pg-background"));if(!u){return;}'
+        . 'if(/^(TABLE|THEAD|TBODY|TFOOT|TR|TD|TH)$/i.test(e.tagName||"")){e.setAttribute("background",u);return;}'
+        . 'e.style.backgroundImage="url(\""+u.replace(/[\\\\"\n\r\f]/g,function(c){return "\\\\"+c.charCodeAt(0).toString(16)+" ";})+"\")";});}';
 }
 
 /**

@@ -119,7 +119,7 @@ function _test_cw_page_keys()
 		'spaces', 'space', 'space_new', 'book_online',
 		'tour', 'tour_view', 'my_tours', 'staff_tours', 'privacy', 'email_reply',
 		'office_enquiry', 'enquiry_view', 'staff_enquiries',
-		'events', 'event', 'event_new', 'event_signup', 'signup_view', 'my_signups', 'staff_signups',
+		'events', 'event_calendar', 'calendar_event', 'event', 'event_new', 'event_signup', 'signup_view', 'my_signups', 'staff_signups',
 		'members', 'house_guide',
 		'contact', 'inbox', 'conversation', 'newsletter', 'blog', 'blog_post', 'search', 'error',
 		'my_account', 'staff', 'blog_new', 'login', 'register', 'set_password', 'logout', 'profile',

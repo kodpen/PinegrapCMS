@@ -299,6 +299,10 @@ function test_podcast_collections_record_pages()
 	$d = _test_ppdc_load();
 	$c = $d['pages']['episode']['comments'];
 	pg_assert_true($c['allow_new'], 'listeners may write');
+	pg_assert_true($c['rating'], 'listeners rate an episode with one to five stars');
+	$thread = json_encode($d['widgets']['episode_comments']['tree']);
+	pg_assert_contains('"section":"comment_rating_input"', $thread, 'the form asks for the stars');
+	pg_assert_contains('"eo_visible_if":"comment_has_rating"', $thread, 'each comment shows its stars');
 	pg_assert_same('{{tab:email_reply}}', $c['email_page'], 'the network is told by e-mail');
 	pg_assert_same('comments', $d['widgets']['episode_comments']['config']['regionType']);
 	foreach (array('podcast_detail', 'episode_detail') as $key) {

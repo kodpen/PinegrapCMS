@@ -140,8 +140,10 @@ function pg_messages_tabs_for_user($user, $mail = null)
 
 /**
  * Whether the signed-in person may open Incoming e-mail: mail is on at the
- * site (ws_mail_on(), whatever the Workspace's switch), they are on the team
- * and a mailbox writes where they read (ws_mail_list_visible()). Asked once a
+ * site (ws_mail_on(), whatever the Workspace's switch), the unread marks'
+ * table is there (ws_mail_reads_ready(), without which the screen refuses),
+ * they are on the team and a mailbox writes where they read
+ * (ws_mail_list_visible()). Asked once a
  * request; the Workspace's frame file (includes/workspace/frame.php, not the
  * whole module) loads only once the mail tables are there.
  *
@@ -161,7 +163,10 @@ function pg_messages_mail_visible($user)
     if (!isset($seen[$id])) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/frame.php');
 
-        $seen[$id] = ws_ready() && ws_mail_list_visible(ws_viewer($user));
+        // messages_mail.php refuses while the unread marks' table is
+        // missing (an update not yet run to its end), so the tab, the menu
+        // row and the pinned row are left out then.
+        $seen[$id] = ws_ready() && ws_mail_reads_ready() && ws_mail_list_visible(ws_viewer($user));
     }
 
     return $seen[$id];

@@ -123,7 +123,7 @@ function test_walk_in_queue_arrivals_wiring()
 
 	pg_assert_contains('priority, booking_id, booking_at', $tickets, 'the number names its priority and booking');
 	pg_assert_contains('pg_waiting_booking_find(', $tickets);
-	pg_assert_contains("called_at = '\" . \$now . \"'\") ? 'moved_back'", $desk, 'the move time is kept');
+	pg_assert_contains("called_at = '\" . \$now . \"', \" . pg_waiting_notices_wait_again_sql()) ? 'moved_back'", $desk, 'the move time is kept');
 	pg_assert_contains("\$qu_action === 'on_way'", $page);
 	pg_assert_contains('pg_waiting_join_input($_POST, $qu_place, false, $qu_bookings)', $page, 'the public page asks no priority');
 	pg_assert_contains('submit_priority', $screen);

@@ -396,8 +396,6 @@ $engine_buttons = ($engine_capability['ok'] && ($engine_running === null));
 
 $engine_tools = ($engine_running === null);
 
-$engine_repairable = array('myisam', 'aria', 'mrg_myisam', 'isam');
-
 // The catalog keeps engine names in lower case; printed the way the server
 // itself writes them.
 $engine_name = function ($engine) {
@@ -503,11 +501,13 @@ if (count($engine_findings) == 0) {
 
             $finding_actions = $engine_optimize_button($finding['table'], $engine_tools);
 
-        } elseif (($finding['kind'] === 'health') && isset($engine_catalog[$finding['table']])) {
+        } elseif (in_array($finding['kind'], array('health', 'unreadable'), true) && isset($engine_catalog[$finding['table']])) {
 
+            // An unreadable table is checked too: CHECK TABLE says why the
+            // server cannot open it. One marked as crashed is repaired.
             $finding_actions = $engine_button('check', $finding['table'], lang('Check'), 'bi-clipboard-check', 'btn-outline theme-secondary', $engine_confirm_check, $engine_tools);
 
-            if (in_array($engine_catalog[$finding['table']]['engine'], $engine_repairable, true)) {
+            if (pg_db_table_repairable($engine_catalog[$finding['table']])) {
                 $finding_actions .= ' ' . $engine_button('repair', $finding['table'], lang('Repair'), 'bi-wrench-adjustable', 'btn-outline theme-warning', $engine_confirm_repair, $engine_tools);
             }
         }
@@ -516,7 +516,7 @@ if (count($engine_findings) == 0) {
                         <li class="list-group-item d-flex gap-3 align-items-start">
                             <i class="bi ' . $findings_icons[$finding['level']] . ' mt-1" aria-hidden="true"></i>
                             <div class="flex-grow-1">' . h($finding['text']) . '</div>' . (($finding_actions !== '') ? '
-                            <div class="d-flex gap-1 flex-shrink-0">' . $finding_actions . '</div>' : '') . '
+                            <div class="d-flex flex-wrap justify-content-end gap-1">' . $finding_actions . '</div>' : '') . '
                         </li>';
     }
 
@@ -1056,7 +1056,7 @@ if (count($engine_health['issues']) == 0) {
 
             $health_actions = $engine_button('check', $health_table, lang('Check'), 'bi-clipboard-check', 'btn-outline theme-secondary', $engine_confirm_check, $engine_tools);
 
-            if (in_array($health_engine, $engine_repairable, true)) {
+            if (pg_db_table_repairable($engine_catalog[$health_table])) {
                 $health_actions .= ' ' . $engine_button('repair', $health_table, lang('Repair'), 'bi-wrench-adjustable', 'btn-outline theme-warning', $engine_confirm_repair, $engine_tools);
             }
         }

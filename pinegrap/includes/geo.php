@@ -440,6 +440,15 @@ function pg_geo_db_search($file, $key)
         return '';
     }
 
+    // A file shorter than its count (a build cut off by a full disk) would
+    // answer every address past the cut with the last record it could read.
+    $stat = fstat($handle);
+
+    if (!is_array($stat) || ((int) $stat['size'] < PG_GEO_HEADER_BYTES + ($count * $record_bytes))) {
+        fclose($handle);
+        return '';
+    }
+
     $low = 0;
     $high = $count - 1;
     $found = -1;
@@ -473,4 +482,32 @@ function pg_geo_db_search($file, $key)
     fclose($handle);
 
     return $code;
+}
+
+/**
+ * Whether a database file holds every record its header counts. A build
+ * checks its files with it before it makes them current.
+ *
+ * @param string $file
+ * @return bool
+ */
+function pg_geo_db_file_complete($file)
+{
+    $handle = @fopen($file, 'rb');
+
+    if (!$handle) {
+        return false;
+    }
+
+    $header = fread($handle, PG_GEO_HEADER_BYTES);
+    $stat = fstat($handle);
+    fclose($handle);
+
+    if (!is_string($header) || (strlen($header) !== PG_GEO_HEADER_BYTES) || (substr($header, 0, 6) !== PG_GEO_MAGIC) || !is_array($stat)) {
+        return false;
+    }
+
+    $count = unpack('N', substr($header, 8, 4));
+
+    return ((int) $stat['size'] === PG_GEO_HEADER_BYTES + ((int) $count[1] * (ord($header[7]) + 2)));
 }

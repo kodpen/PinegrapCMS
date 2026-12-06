@@ -63,21 +63,21 @@ $episode_pages[] = array(
     )),
 );
 
-// One episode: the episode and under it the listeners' comments, which
-// the network is told about.
+// One episode: the episode and under it the listeners' comments, each
+// with its stars (one to five), which the network is told about.
 $episode_pages[] = array(
     'key'              => 'episode',
     'name'             => lang('episode'),
     'folder'           => 'public',
     'title'            => lang('Episode Details'),
-    'meta_description' => lang('An episode of the network: the way to listen, the chapters, the guests, the notes and what listeners say.'),
+    'meta_description' => lang('An episode of the network: the way to listen, the chapters, the guests, the notes and how listeners rate it.'),
     'sitemap'          => false,
-    'comments'         => array('label' => lang('Comment'), 'allow_new' => true, 'auto_publish' => true, 'show_date' => true, 'login' => true,
+    'comments'         => array('label' => lang('Comment'), 'allow_new' => true, 'rating' => true, 'auto_publish' => true, 'show_date' => true, 'login' => true,
                                 'email_page' => '{{tab:email_reply}}', 'email_subject' => lang('A listener wrote about an episode'),
                                 'notify_email' => '{{site_email}}'),
     'tree'             => $page(array(
         $widget('episode_detail'),
-        $comments_section(lang('Comments'), 'episode_comments'),
+        $comments_section(lang('Ratings and Comments'), 'episode_comments'),
     )),
 );
 
@@ -217,8 +217,8 @@ $episode_widgets = array(
         'tree'   => $episode_list(),
     ),
 
-    // The listeners' words under an episode, newest first, one level of
-    // answers so the host can reply.
+    // The listeners' stars and words under an episode, newest first, one
+    // level of answers so the host can reply.
     'episode_comments' => array(
         'page'   => 'episode',
         'slug'   => lang('comments'),
@@ -232,8 +232,8 @@ $episode_widgets = array(
         ),
         'tree'   => $comment_thread(array(
             'title'     => lang('What listeners say'),
-            'empty'     => lang('Nobody has written about this episode yet. Tell the host what you thought.'),
-            'heading'   => lang('Write about this episode'),
+            'empty'     => lang('Nobody has rated this episode yet. Give it stars and tell the host what you thought.'),
+            'heading'   => lang('Rate this episode'),
             'label'     => lang('Your comment'),
             'sign_in'   => lang('Sign in to write a comment.'),
             'submit'    => lang('Send comment'),

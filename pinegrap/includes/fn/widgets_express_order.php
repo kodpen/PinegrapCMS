@@ -4521,6 +4521,9 @@ function _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients
     $_eo_surcharge_units = (defined('ECOMMERCE_SURCHARGE_PERCENTAGE') && (float)ECOMMERCE_SURCHARGE_PERCENTAGE > 0)
         ? (int)pg_decimal_units(ECOMMERCE_SURCHARGE_PERCENTAGE, 3)
         : 0;
+    // The cart currency's smallest unit in hundredths: the surcharge is taken
+    // in whole units of a currency without decimals, as submit_order() takes it.
+    $_eo_money_step = function_exists('pg_market_cart_step') ? max(1, (int) pg_market_cart_step()) : 1;
 
     // Inline script. Idempotent — multiple express_order widgets on the
     // same page register only one global init via window.__pgEoInit.
@@ -4535,6 +4538,7 @@ function _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients
     var SHIP_CHARGED = {$_eo_ship_charged};
     var TOTAL_SHOWN  = {$_eo_total_shown};
     var SURCHARGE_UNITS = {$_eo_surcharge_units};
+    var MONEY_STEP = {$_eo_money_step};
     var form = document.getElementById(FORM_ID);
     if (!form) return;
     // The posted total without the card surcharge, as drawn: read before
@@ -5060,7 +5064,7 @@ function _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients
             base = Math.max(0, POSTED_TOTAL + shipCents - SHIP_CHARGED);
             cents = base;
             if (SURCHARGE_UNITS > 0 && TOTAL_SHOWN > POSTED_TOTAL) {
-                cents += Math.round(base * SURCHARGE_UNITS / 100000);
+                cents += Math.round(base * SURCHARGE_UNITS / 100000 / MONEY_STEP) * MONEY_STEP;
             }
         }
         totalSpan.textContent = formatCost(cents / 100 * moneyRate());

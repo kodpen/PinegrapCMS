@@ -5,13 +5,14 @@
  * Design template "Florist", its shop: the catalog (the Flower Shop group
  * with a group per occasion holding its bouquets of $bouquets, the prepaid
  * subscription bundles of $plans, and the vases, extras and gift cards of
- * $extras), the shop page, the product, cart, checkout and order pages and
+ * $extras, the gift card a gift card product), the shop page, the product
+ * page with its reviews, the cart, checkout, order and Favourites pages and
  * the order receipt e-mail. Included after parts.php and mail.php in the
  * same scope; returns array('pages' => ..., 'widgets' => ..., 'catalog' => ...).
  *
- * Every page and widget here needs the shop: the shared parts and the
- * record pages never link them, so a site without the shop has none of
- * them and no dead link.
+ * Every page and widget here needs the shop: the record pages never link
+ * them, and the footer and the account menu link Favourites only while the
+ * shop is on, so a site without the shop has none of them and no dead link.
  *
  * The prices are parts.php's own ($bouquet_prices, $plan_total, $extras):
  * the cards write them with $money(), the products are made from the same
@@ -89,9 +90,23 @@ $shop_groups['fl_subscriptions'] = array(
     'description' => lang('Three months of fresh flowers paid at once: for your home, or as a gift that keeps arriving.'),
     'products'    => $subscription_products,
 );
+// The gift card is a gift card product ('gift_card'): the recipient gets an
+// e-mail with its code when the order completes. ^^amount^^ is the bare
+// figure, so the e-mail writes the currency sign itself, as a character, not
+// the entity the setting may hold (&#8378;): the e-mail is plain text.
+$card_symbol = html_entity_decode(defined('BASE_CURRENCY_SYMBOL') ? (string)BASE_CURRENCY_SYMBOL : '$', ENT_QUOTES, 'UTF-8');
+$card_email = array(
+    'subject' => sprintf(lang('Your %s gift card for the florist'), $card_symbol . '^^amount^^'),
+    'body'    => implode("\n\n", array(
+        sprintf(lang('Someone thought of you: a %s gift card for the florist.'), $card_symbol . '^^amount^^'),
+        lang('From') . ': ^^from_name^^' . "\n" . lang('Message') . ': ^^message^^',
+        lang('Your code') . ': ^^code^^',
+        lang('Enter the code at the checkout of our online shop for any bouquet or subscription, or show it in the shop.'),
+    )),
+);
 $extra_products = array();
 foreach ($extras as $x) {
-    $extra_products[] = array(
+    $extra_product = array(
         'sku'         => $x['sku'],
         'title'       => $x['title'],
         'description' => $x['text'],
@@ -100,6 +115,8 @@ foreach ($extras as $x) {
         'featured'    => false,
         'keywords'    => lang('vase, chocolates, gift card, extras, gift'),
     );
+    if (!empty($x['gift_card'])) $extra_product['gift_card'] = $card_email;
+    $extra_products[] = $extra_product;
 }
 $shop_groups['fl_extras'] = array(
     'parent'      => 'florist_shop',
@@ -177,11 +194,40 @@ $shop_page = function ($key, $name, $title, $widget_key) use ($page, $widget) {
         'tree'     => $page(array($widget($widget_key)), false),
     );
 };
-$shop_pages[] = array_merge($shop_page('product', lang('product-detail'), lang('Product'), 'product_detail'),
-    array('search' => true, 'sitemap' => true, 'noindex' => false, 'meta_description' => lang('Product details, options and price.')));
+// A product: its page, then its reviews. Only a customer who bought the
+// product writes a review (includes/fn/reviews.php), with stars; the florist
+// is told of each one and answers under it.
+$shop_pages[] = array_merge($shop_page('product', lang('product-detail'), lang('Product'), 'product_detail'), array(
+    'search'           => true,
+    'sitemap'          => true,
+    'noindex'          => false,
+    'meta_description' => lang('Product details, options, price and reviews.'),
+    'tree'             => $page(array(
+        $widget('product_detail'),
+        $el('section', 'py-5 border-top', lang('Reviews'), array(
+            $container(array(
+                $row(array(
+                    $col(array($widget('product_reviews')), '', '8'),
+                ), '', 'center'),
+            )),
+        ), array('id' => 'reviews', '_fx' => $fade_in)),
+    ), false),
+    'comments'         => array('label' => lang('Review'), 'allow_new' => true, 'rating' => true, 'auto_publish' => true, 'show_date' => true, 'login' => true,
+                                'notify_email' => '{{site_email}}'),
+));
 $shop_pages[] = $shop_page('cart', lang('cart'), lang('Shopping Cart'), 'cart');
 $shop_pages[] = $shop_page('checkout', lang('checkout'), lang('Checkout'), 'checkout');
 $shop_pages[] = $shop_page('order', lang('order-summary'), lang('Order Summary'), 'order_view');
+
+// Favourites: the bouquets saved with the hearts of the shop and the product
+// page. Every visitor can open it: one who is not signed in keeps a list in
+// this browser until they sign in, and the footer's link is their way in.
+$shop_pages[] = array_merge($shop_page('favourites', lang('favourites'), lang('Favourites'), 'wishlist'), array(
+    'tree' => $page(array(
+        $page_header(lang('Favourites'), lang('The flowers you saved with the heart, ready for the day you need them.')),
+        $el('section', 'py-5', lang('Favourites'), array($container(array($widget('wishlist')))), array('_fx' => $fade_in)),
+    )),
+));
 
 // The order receipt, sent to the billing address when an order is placed.
 $shop_pages[] = array_merge($mail_settings, array(
@@ -252,6 +298,50 @@ $shop_widgets = array(
             'catalog_listing_page_id' => '{{tab:shop}}',
             'catalog_root_label'      => lang('Flower Shop'),
             'not_found_message'       => lang('Product not found.'),
+        ),
+        'tree'     => 'starter',
+    ),
+    // A product's reviews (the comments widget reads the product in the
+    // address): newest first, with stars; the florist's answer sits under
+    // the review it answers.
+    'product_reviews' => array(
+        'page'     => 'product',
+        'requires' => 'ecommerce',
+        'slug'     => lang('reviews'),
+        'config'   => array(
+            'regionType' => 'comments',
+            'order'      => 'newest',
+            'featured'   => 'none',
+            'layout'     => 'threaded',
+            'max_depth'  => 1,
+            'per_page'   => 10,
+        ),
+        'tree'     => $comment_thread(array(
+            'title'     => lang('Customer reviews'),
+            'empty'     => lang('No reviews yet. Had these flowers? Tell others what you think.'),
+            'heading'   => lang('Review this product'),
+            'label'     => lang('Your review'),
+            'sign_in'   => lang('Sign in to write a review.'),
+            'submit'    => lang('Submit review'),
+            'watch_box' => lang('Notify me when a new review is added.'),
+            'follow'    => lang('Notify me of new reviews'),
+            'unfollow'  => lang('Stop notifying me'),
+            'close'     => lang('Stop new reviews'),
+            'reopen'    => lang('Allow new reviews'),
+            'reply'     => true,
+            'watch'     => true,
+        )),
+    ),
+    // The visitor's saved flowers, on the Favourites page.
+    'wishlist' => array(
+        'page'     => 'favourites',
+        'requires' => 'ecommerce',
+        'slug'     => lang('favourites'),
+        'config'   => array(
+            'regionType'    => 'wishlist',
+            'max_results'   => 100,
+            'login_page_id' => '{{tab:login}}',
+            'shop_page_id'  => '{{tab:shop}}',
         ),
         'tree'     => 'starter',
     ),

@@ -18,6 +18,6 @@ description: Where Office files stand in the product (owner 2026-11-28): the own
 - A file written for the family from that day on carries the owner's licence, not MIT (`core/artifacts-family-licence.md`).
 
 ## What is still open?
-- Before the launch (owner 2026-12-04, `workflow/decisions-made-workspace-56.md`): a Note saved as a Word file (landed: My notes' and the channel card's "Download as Word", "Send as Word" from the note window and the card, `workspace/channel-note-send-as-word.md`), and in a channel's writing box the Insert menu's "Table" and "Document" open the own types, the paperclip holding files only (plan `plans/workspace-one-table.md`).
+- Before the launch (owner 2026-12-04, `workflow/decisions-made-workspace-56.md`): a Note saved as a Word file (landed: My notes' and the channel card's "Download as Word", "Send as Word" from the note window and the card, `workspace/channel-note-send-as-word.md`), and in a channel's writing box the Insert menu's "Table" and "Document" open the own types, the paperclip holding files only (landed: `workspace/channel-table-window.md`, `workspace/workspace-channel-composer.md`).
 - After the launch (aimed at 1 January 2027), each by a plan of its own: a Word file opened as a Note, a canvas saved as a .pptx, and one "New" menu (Document, Table, Canvas, Presentation) under the family's name.
 - What the preview's drawing does not count yet (master and layout text styles, a theme font replaced without being named): `office-pptx-slides-preview.md`.

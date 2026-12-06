@@ -4,7 +4,7 @@ description: Drawing in words of a table added to a channel from one place: boar
 ---
 
 ## What is it?
-- The drawing the owner chose (2026-12-04, agent channel message 363, `workflow/decisions-made-workspace-56.md`), line by line. Built by plan `plans/workspace-one-table.md`.
+- The drawing the owner chose (2026-12-04, agent channel message 363, `workflow/decisions-made-workspace-56.md`), line by line. Built in PRs #13583 (OT1) to OT4; what was built: `channel-table-card.md`, `channel-table-card-look.md`, `channel-table-window.md`.
 
 ## Board T1: the "Table" window
 1. The writing box's Insert menu keeps one item "Table", where it stands today. A click opens the window "Add a table" (a bottom sheet under 576 px) in place of the size picker.
@@ -39,4 +39,4 @@ description: Drawing in words of a table added to a channel from one place: boar
 ## What else shows a channel's table?
 - The Data list and the table's own screen, as today. A channel's table made in Data has no card until its "⋯" menu's "Show in the channel" posts one; a table has one card, the newest.
 
-Related: docs/memory/plans/workspace-one-table.md, docs/memory/workspace/workflow-table-channel.md, docs/memory/workspace/channel-note-card.md
+Related: docs/memory/workspace/channel-table-card.md, docs/memory/workspace/workflow-table-channel.md, docs/memory/workspace/channel-note-card.md

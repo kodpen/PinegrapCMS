@@ -251,6 +251,8 @@ function pg_panel_actions()
         // admits whoever the item's edit screen lets save it.
         'record_edit_read' => array('file' => 'record_edit.php', 'handler' => 'pg_panel_record_edit_read', 'exempt' => false, 'any_role' => true, 'token' => true, 'write' => false),
         'record_edit_save' => array('file' => 'record_edit.php', 'handler' => 'pg_panel_record_edit_save', 'exempt' => false, 'any_role' => true, 'token' => true, 'write' => true),
+        'record_edit_publish' => array('file' => 'record_edit.php', 'handler' => 'pg_panel_record_edit_publish', 'exempt' => false, 'any_role' => true, 'token' => true, 'write' => true),
+        'record_edit_warnings' => array('file' => 'record_edit.php', 'handler' => 'pg_panel_record_edit_warnings', 'exempt' => false, 'any_role' => true, 'token' => true, 'write' => false),
         'shared_component' => array('file' => 'shared_component.php', 'handler' => 'pg_panel_shared_component', 'exempt' => true, 'token' => true, 'write' => true),
 
         'file_explorer' => array('file' => 'explorer.php', 'handler' => 'pg_panel_file_explorer', 'exempt' => true, 'token' => true, 'write' => true),
@@ -324,7 +326,7 @@ function pg_panel_actions()
         'ws_scheduled_status', 'ws_scheduled_run_now',
         'ws_scheduled_message_save', 'ws_scheduled_messages',
         'ws_scheduled_message_delete', 'ws_scheduled_message_send',
-        'ws_sync', 'ws_call_start', 'ws_call_join', 'ws_call_leave', 'ws_call_end', 'ws_call_signal', 'ws_call_decline', 'ws_call_sync', 'ws_calls_test_ice', 'ws_messages_before', 'ws_send', 'ws_command_suggest', 'ws_edit', 'ws_edit_hold', 'ws_delete',
+        'ws_sync', 'ws_call_start', 'ws_call_join', 'ws_call_leave', 'ws_call_end', 'ws_call_signal', 'ws_call_decline', 'ws_call_sync', 'ws_calls_test_ice', 'ws_messages_before', 'ws_send', 'ws_command_suggest', 'ws_edit', 'ws_edit_hold', 'ws_delete', 'ws_delete_check',
         'ws_mark', 'ws_attach', 'ws_library_channels',
         'ws_library_attach', 'ws_channel_create', 'ws_templates',
         'ws_template_apply', 'ws_template_from_channel',
@@ -373,7 +375,7 @@ function pg_panel_actions()
         'ws_task_tick', 'ws_task_item_add', 'ws_task_item_task', 'ws_task_note_add',
         'ws_task_note_edit', 'ws_task_note_delete',
         'ws_task_recurrence_end', 'ws_channel_claude', 'ws_ai_draft_accept',
-        'ws_ai_draft_dismiss', 'ws_ai_change_apply', 'ws_ai_change_dismiss', 'ws_assist_decide_all', 'ws_assist_stop', 'ws_agent_change_undo', 'ws_agent_card', 'ws_channel_activity',
+        'ws_ai_draft_dismiss', 'ws_ai_change_apply', 'ws_ai_change_dismiss', 'ws_assist_decide_all', 'ws_assist_diff', 'ws_assist_change_edit', 'ws_assist_stop', 'ws_assist_answer', 'ws_assist_undo_run', 'ws_agent_change_undo', 'ws_agent_card', 'ws_channel_activity',
         'ws_ai_bulk_step', 'ws_ai_design_apply', 'ws_ai_design_revert',
         'ws_ai_design_dismiss', 'ws_claude_kick', 'ws_ai_kick', 'ws_mcp_agent_kick',
         'ws_mcp_agent_cancel', 'ws_agent_feedback', 'ws_channel_ai', 'ws_channel_voice', 'ws_voice_kick',

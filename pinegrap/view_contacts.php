@@ -62,9 +62,10 @@ if (($user['role'] == 3) && (($_GET['filter'] ?? '') == 'all_duplicate_contacts'
 
 // store all values collected in request to session; the six date range
 // parts are left to pg_contact_list_prepare(), which tells a picked range
-// from the default one the forms send back
+// from the default one the forms send back, and the advanced filters'
+// toggle to pg_contact_list_advanced_toggle(), which needs the value before
 foreach ($_REQUEST as $key => $value) {
-    if (in_array($key, array('start_month', 'start_day', 'start_year', 'stop_month', 'stop_day', 'stop_year'), true)) {
+    if (in_array($key, array('start_month', 'start_day', 'start_year', 'stop_month', 'stop_day', 'stop_year', 'advanced_filters'), true)) {
         continue;
     }
 
@@ -240,11 +241,13 @@ if ($filter != 'all_duplicate_contacts') {
 </script>';
 }
 
-// if advanced filters value was passed in the query string, turn them on or
-// off before the session filters are brought into shape below
-if (isset($_REQUEST['advanced_filters']) == true) {
-    $_SESSION['software']['view_contacts']['advanced_filters'] = ($_REQUEST['advanced_filters'] == 'true');
-}
+// The advanced filters turned on or off from the query string, before the
+// session filters are brought into shape below; turned on, they tick the
+// picked group again (pg_contact_list_advanced_toggle()).
+$_SESSION['software']['view_contacts'] = pg_contact_list_advanced_toggle(
+    (array) ($_SESSION['software']['view_contacts'] ?? array()),
+    (isset($_GET['advanced_filters']) && is_string($_GET['advanced_filters'])) ? $_GET['advanced_filters'] : null
+);
 
 // The list's filters and rows are shared with the action that pages it
 // (includes/fn/contact_list.php).

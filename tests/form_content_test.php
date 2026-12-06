@@ -71,3 +71,17 @@ function test_form_content_narrowed_forms()
 	pg_assert_same(array(), pg_submitted_form_list_narrowed_forms(array('advanced_filters' => true)), 'none checked');
 	pg_assert_same(false, pg_submitted_form_list_content_only(array('custom_form' => '[All]')), 'every form is not content only');
 }
+
+// The Not answered filter and its "Last 24 hours" chip go together: on a
+// list narrowed to content forms neither is shown, so neither is applied,
+// or the list would keep only the last day with no chip to take it off.
+function test_form_content_reply_conditions_follow_the_shown_buttons()
+{
+	$context = array('blog_page_id' => 7, 'collections' => false);
+	$state = array('answered' => 'no', 'recent' => '1');
+
+	pg_assert_same(2, count(pg_submitted_form_list_reply_conditions($state, false, 1000000, $context)), 'both on a form that waits');
+	pg_assert_same(array(), pg_submitted_form_list_reply_conditions($state, true, 1000000, $context), 'neither on content forms only');
+	pg_assert_same(array(pg_submitted_form_list_recent_sql(1000000)), pg_submitted_form_list_reply_conditions(array('recent' => '1'), false, 1000000, $context), 'the chip alone');
+	pg_assert_same(array(), pg_submitted_form_list_reply_conditions(array(), false, 1000000, $context), 'nothing chosen');
+}

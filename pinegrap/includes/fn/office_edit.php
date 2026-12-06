@@ -4639,7 +4639,7 @@ function pg_office_docx_save_parts($zip, $wanted, $fail, $spool, $added = array(
             }
         }
 
-        $result = pg_office_docx_paragraphs_add($paragraphs, $added, $kinds, $links, $pictures);
+        $result = pg_office_docx_paragraphs_add($paragraphs, $added, $kinds, $links, $pictures, $deletes);
 
         if (!$result['ok']) {
             return $fail($result['code'], $result['paragraph']);

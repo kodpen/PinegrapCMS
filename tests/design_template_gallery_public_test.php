@@ -99,10 +99,11 @@ function test_gallery_public_links_name_template_pages()
 }
 
 // The home places the exhibitions, the artists and the articles, the
-// widgets the later parts define; this part defines none.
+// widgets the later parts define, and the gallery's Google reviews, the
+// one widget of this part.
 function test_gallery_public_home_widgets()
 {
-	pg_assert_same(array(), _test_glp_load()['part']['widgets'], 'no widget of its own');
+	pg_assert_same(array('google_reviews'), array_keys(_test_glp_load()['part']['widgets']), 'its one widget: the Google reviews');
 	$widgets = array();
 	foreach (_test_glp_pages() as $key => $p) {
 		$nodes = array();
@@ -111,7 +112,7 @@ function test_gallery_public_home_widgets()
 			if (isset($n['props']['templateWidget'])) $widgets[$key][] = $n['props']['templateWidget'];
 		}
 	}
-	pg_assert_same(array('home' => array('home_exhibitions', 'home_artists', 'home_posts')), $widgets, 'only the home places widgets');
+	pg_assert_same(array('home' => array('home_exhibitions', 'home_artists', 'google_reviews', 'home_posts')), $widgets, 'only the home places widgets');
 }
 
 // Filter and form links use the lists' own answers: the artists by a

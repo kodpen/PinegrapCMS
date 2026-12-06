@@ -14,13 +14,45 @@
 // profile form (includes/forms/email_campaign_profile_form.php) and the write
 // path the screens call (includes/fn/email_campaign_profiles.php). An account
 // with the e-mail right but the user role reaches only the profiles it
-// created, as on the profile screens. No events.
+// created, as on the profile screens. A profile a flow was made of
+// (includes/fn/campaign_profile_switch.php) is neither written over nor
+// deleted, and no profile may follow one, as on the screens. No events.
 
 if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL')) {
 	exit;
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/email_campaign_profile_form.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_profile_switch.php');
+
+// Why a stored profile may not be written over or deleted, '' when it may: a
+// flow was made of it, and the flow sends its mail now. Pure.
+function api_campaign_profile_converted_problem($id, $converted) {
+
+	if (((int)$id > 0) && isset($converted[(int)$id])) {
+
+		return lang('This profile became a flow; change the flow instead.');
+
+	}
+
+	return '';
+
+}
+
+// Stops with 409 campaign_profile_became_flow when a flow was made of the
+// profile: enabling or changing it would send the mail twice, once by the
+// profile and once by its flow.
+function api_campaign_profile_converted_fail($id) {
+
+	$problem = api_campaign_profile_converted_problem($id, pg_profile_flow_converted());
+
+	if ($problem !== '') {
+
+		api_fail(409, 'campaign_profile_became_flow', $problem);
+
+	}
+
+}
 
 // The condition that keeps a query to the profiles an owner may reach: all of
 // them from the manager role up, its own below that. Pure.
@@ -373,9 +405,11 @@ function api_campaign_profiles_get($params) {
 }
 
 // The checked profile of a create or an update, before anything is written:
+// a stored profile no flow was made of (409 campaign_profile_became_flow),
 // the form's rules (pg_email_campaign_profile_values_problem()), the owner's
-// access to the item and the page, the ring rule of a "campaign sent"
-// trigger, and a name no other profile has (409 campaign_profile_name_taken).
+// access to the item and the page, the followed profile of a "campaign sent"
+// trigger as the form checks it (no flow made of it, no ring), and a name no
+// other profile has (409 campaign_profile_name_taken).
 function api_campaign_profile_prepare($params, $row) {
 
 	$app = api_current_app();
@@ -383,6 +417,8 @@ function api_campaign_profile_prepare($params, $row) {
 	$owner = $app['owner'];
 
 	$id = ($row === null) ? 0 : (int)$row['id'];
+
+	api_campaign_profile_converted_fail($id);
 
 	$values = api_campaign_profile_values($row, $params);
 
@@ -432,9 +468,10 @@ function api_campaign_profile_prepare($params, $row) {
 
 	}
 
-	if (($problem === '') && ($values['action'] === 'email_campaign_sent') && pg_email_campaign_profile_closes_ring($id, $values['action_item_id'], pg_email_campaign_profile_follow_map())) {
+	if (($problem === '') && ($values['action'] === 'email_campaign_sent')) {
 
-		$problem = lang('A campaign profile cannot follow itself or a profile that follows it.');
+		$problem = pg_email_campaign_profile_follow_problem($id, $values['action_item_id'], pg_email_campaign_profile_follow_map(),
+			array_flip(array_map('intval', db_values("SELECT id FROM email_campaign_profiles"))), pg_profile_flow_converted());
 
 	}
 
@@ -500,6 +537,8 @@ function api_campaign_profiles_update($params) {
 function api_campaign_profiles_delete($params) {
 
 	$row = api_campaign_profile_load_or_fail($params['id']);
+
+	api_campaign_profile_converted_fail((int)$row['id']);
 
 	api_dry_run_stop('deleted', 'campaign_profile', array('id' => (int)$row['id'], 'name' => (string)$row['name']));
 

@@ -116,3 +116,64 @@ function test_workspace_note_group_place_refusal()
 	pg_assert_same('no_group', ws_note_group_place_refusal('view', true, true, 0, 3), 'a reader puts nothing in');
 	pg_assert_same('no_group', ws_note_group_place_refusal('', false, true, 0, 3), 'nor does a stranger');
 }
+
+function test_workspace_note_group_owner_sees_members_notes_in_the_folder()
+{
+	// A member's note in the viewer's own group 10: the viewer keeps no place
+	// of it, the group's place row is the member's.
+	$notes = array(array('id' => 8, 'group_id' => 0, 'group_sort' => 0));
+	$places = array(array('note_id' => 8, 'group_id' => 10, 'sort' => 3));
+
+	$out = ws_note_groups_shared_assign($notes, array(10), $places);
+
+	pg_assert_same(array(10, 3), array($out[0]['group_id'], $out[0]['group_sort']), 'drawn in the owner\'s own folder, in the group\'s order');
+	pg_assert_same(0, $out[0]['shared_group'], 'an own folder is not a shared one');
+}
+
+// The source of a function of note_group_shares.php, for the order of the
+// steps a database-bound function takes.
+function workspace_note_group_shares_test_source($name)
+{
+	$function = new ReflectionFunction($name);
+	$lines = file($function->getFileName());
+
+	return implode('', array_slice($lines, $function->getStartLine() - 1, $function->getEndLine() - $function->getStartLine() + 1));
+}
+
+function test_workspace_note_group_move_shares_the_new_group_first()
+{
+	// A note moved between two groups shared with the same person: the group
+	// it goes into writes its rows before the one it left deletes its own, so
+	// the person never stands without a share of it, and keeps the place they
+	// gave it and its bell lines.
+	$source = workspace_note_group_shares_test_source('ws_note_group_shares_after_place');
+	$to = strpos($source, 'ws_note_group_share_sync((int) $to');
+	$from = strpos($source, 'ws_note_group_share_sync((int) $from');
+
+	pg_assert_true(($to !== false) && ($from !== false), 'both groups are synced');
+	pg_assert_true(($to !== false) && ($from !== false) && ($to < $from), 'the new group first');
+}
+
+function test_workspace_note_group_shares_shown()
+{
+	$shares = array(
+		array('id' => 1, 'user_id' => 2, 'channel_id' => 0),
+		array('id' => 2, 'user_id' => 0, 'channel_id' => 40),
+		array('id' => 3, 'user_id' => 0, 'channel_id' => 41),
+	);
+
+	pg_assert_same(array(1, 2, 3), array_column(ws_note_group_shares_shown($shares, true, array()), 'id'), 'the owner sees every share, to stop any of them');
+	pg_assert_same(array(1, 2), array_column(ws_note_group_shares_shown($shares, false, array(40)), 'id'), 'another person never learns of a channel they do not read');
+	pg_assert_same(array(1), array_column(ws_note_group_shares_shown($shares, false, array()), 'id'), 'nor its name');
+}
+
+function test_workspace_note_group_owner_drops_a_members_note_out()
+{
+	// The owner keeps no place of a member's note in their group: dropped in
+	// no group, the note is taken out of the group, not left where it was.
+	$source = workspace_note_group_shares_test_source('ws_note_place');
+
+	pg_assert_contains('ws_note_group_kept_by_member(', $source);
+	pg_assert_contains('ws_note_group_take_out(', $source);
+	pg_assert_true(function_exists('ws_note_group_kept_by_member'), 'the helper is in note_group_shares.php');
+}

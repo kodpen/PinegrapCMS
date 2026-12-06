@@ -2357,6 +2357,8 @@ function mp_trendyol_package($entry) {
 		// the package's timestamp, and "Try again" moves the pull cursor back to
 		// it, so it has to be on the scale the feed is asked on.
 		'placed_at'         => isset($entry['lastModifiedDate']) ? mp_trendyol_seconds($entry['lastModifiedDate']) : 0,
+		// When the buyer placed it: the order is dated by this.
+		'ordered_at'        => isset($entry['orderDate']) ? mp_trendyol_seconds($entry['orderDate']) : 0,
 		'currency'          => ($currency !== '') ? $currency : 'TRY',
 		'customer' => array(
 			'first_name' => $first,

@@ -3417,9 +3417,10 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
         $pending = ($row['status'] === 'pending');
         $record_html = '';
 
-        // Applied at once within the tier the channel allows the agent
-        // (agent_tiers.php): a member who may change the record may undo it.
-        $by_agent = ((string) ($row['applied_by_kind'] ?? 'user') === 'app');
+        // Applied at once within the tier the channel allows the agent, or
+        // by an assistant's job (agent_tiers.php): a member who may change
+        // the record may undo it.
+        $by_agent = in_array((string) ($row['applied_by_kind'] ?? 'user'), ws_agent_undo_kinds(), true);
         $can_undo = $by_agent && !empty($can_post[$place]) && $sees && ws_agent_undo_open($row, time())
             && (ws_agent_undo_reverse($row, $types) !== null) && ws_change_allowed($viewer, $type, (int) $row['record_id']);
 
@@ -3511,6 +3512,13 @@ function ws_change_apply_check($viewer, $change_id)
 
     if ($change['status'] !== 'pending') {
         return $fail(lang('Somebody has already decided about this proposal.'));
+    }
+
+    // An assistant's job whose box names who decides (assist_deciders.php).
+    $assist = function_exists('ws_assist_decide_check') ? ws_assist_decide_check($viewer, $change, 'apply') : null;
+
+    if (is_array($assist)) {
+        return $assist;
     }
 
     // Proposed by Claude, by Pinegrap AI (ai.php) or by an application
@@ -3689,16 +3697,28 @@ function ws_change_apply_record_check($viewer, $change)
  *
  * @param array $viewer
  * @param int   $change_id
- * @param bool  $by_app   applied at once within the tier the channel allows
- *                        the agent that proposed it (agent_tiers.php): kept
- *                        as applied by the agent, so a member may undo it
+ * @param bool|string $by_app applied at once, kept so a member may undo it:
+ *                            true (or 'app') within the tier the channel
+ *                            allows the agent that proposed it
+ *                            (agent_tiers.php), 'assist' by an assistant's
+ *                            job as its box allows (assist_jobs.php)
  * @return array ok, error, stale, decision_id
  */
 function ws_change_apply($viewer, $change_id, $by_app = false)
 {
+    $by_kind = ($by_app === 'assist') ? 'assist' : ($by_app ? 'app' : '');
+
     $fail = function ($error, $stale = false) {
         return array('ok' => false, 'error' => $error, 'stale' => $stale, 'decision_id' => 0);
     };
+
+    // A person's approval of an assistant's job whose box names who decides
+    // (assist_deciders.php): counted there, written once it is complete.
+    $assist = (($by_kind === '') && function_exists('ws_assist_decide')) ? ws_assist_decide($viewer, $change_id, 'apply') : null;
+
+    if (is_array($assist)) {
+        return $assist;
+    }
 
     $check = ws_change_apply_check($viewer, $change_id);
 
@@ -3793,10 +3813,16 @@ function ws_change_apply($viewer, $change_id, $by_app = false)
 
     // Undo is offered only for what it can put back (a saved canvas is not:
     // the file is binned in Files instead).
-    if ($by_app) {
-        $body .= ' ' . ((ws_agent_undo_reverse(array_merge($change, array('record_id' => $record_id)), $types) !== null)
+    $undoable = ($by_kind !== '') && (ws_agent_undo_reverse(array_merge($change, array('record_id' => $record_id)), $types) !== null);
+
+    if ($by_kind === 'app') {
+        $body .= ' ' . ($undoable
             ? lang(array('string' => 'Applied at once within the tier this channel allows {var:1}; a member may undo it for 7 days.', 'vars' => ws_change_proposer($change)))
             : lang(array('string' => 'Applied at once within the tier this channel allows {var:1}.', 'vars' => ws_change_proposer($change))));
+    } elseif ($by_kind === 'assist') {
+        $body .= ' ' . ($undoable
+            ? lang('Applied at once as the job\'s permissions allow; it may be undone on the work card for 7 days.')
+            : lang('Applied at once as the job\'s permissions allow.'));
     }
 
     $sent = ws_message_send($viewer, $channel, mb_substr($body, 0, WS_MESSAGE_MAX), array('kind' => 'decision', 'parent_id' => (int) $change['message_id']));
@@ -3812,7 +3838,7 @@ function ws_change_apply($viewer, $change_id, $by_app = false)
     }
 
     db("UPDATE ws_ai_changes SET status = 'applied', error = '', record_id = '" . $record_id . "', decision_message_id = '" . $decision_id . "',
-            decided_by = '" . (int) $viewer['id'] . "', decided_at = '" . time() . "'" . ($by_app ? ", applied_by_kind = 'app'" : '') . "
+            decided_by = '" . (int) $viewer['id'] . "', decided_at = '" . time() . "'" . (($by_kind !== '') ? ", applied_by_kind = '" . $by_kind . "'" : '') . "
         WHERE id = '" . (int) $change['id'] . "'");
 
     ws_message_touch($change['message_id']);
@@ -4210,6 +4236,13 @@ function ws_change_dismiss_check($viewer, $change_id)
         return $fail(lang('Somebody has already decided about this proposal.'));
     }
 
+    // An assistant's job whose box names who decides (assist_deciders.php).
+    $assist = function_exists('ws_assist_decide_check') ? ws_assist_decide_check($viewer, $change, 'dismiss') : null;
+
+    if (is_array($assist)) {
+        return array('ok' => $assist['ok'], 'error' => $assist['error'], 'change' => $assist['ok'] ? $change : null);
+    }
+
     if (((int) $change['requested_by'] !== (int) $viewer['id']) && ((int) $viewer['role'] >= 3)) {
         $proposer = function_exists('ws_change_proposer') ? ws_change_proposer($change) : '';
 
@@ -4244,6 +4277,13 @@ function ws_change_dismiss_check($viewer, $change_id)
  */
 function ws_change_dismiss($viewer, $change_id)
 {
+    // A refusal on an assistant's job whose box names who decides.
+    $assist = function_exists('ws_assist_decide') ? ws_assist_decide($viewer, $change_id, 'dismiss') : null;
+
+    if (is_array($assist)) {
+        return array('ok' => $assist['ok'], 'error' => $assist['error']);
+    }
+
     $check = ws_change_dismiss_check($viewer, $change_id);
 
     if (!$check['ok']) {

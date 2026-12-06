@@ -533,3 +533,54 @@ function test_workspace_model_log_line_is_used()
 	pg_assert_contains($words, workspace_model_agents_test_source('ws_model_log_answered'));
 	pg_assert_contains($words, workspace_model_agents_test_source('ws_api_agent_request_answer'), 'the words of an application agent\'s answer');
 }
+
+// OpenAI's reasoning models (o-series, gpt-5) refuse temperature with HTTP
+// 400; the call is made again without it, so they answer like the Try button,
+// which sends none.
+function test_workspace_model_sampling_refused()
+{
+	$o3 = array('http' => 400, 'json' => array('error' => array('message' => "Unsupported parameter: 'temperature' is not supported with this model.", 'param' => 'temperature', 'code' => 'unsupported_parameter')), 'body' => '');
+	$gpt5 = array('http' => 400, 'json' => array('error' => array('message' => "Unsupported value: 'temperature' does not support 0.2 with this model. Only the default (1) value is supported.", 'param' => 'temperature', 'code' => 'unsupported_value')), 'body' => '');
+	$other = array('http' => 400, 'json' => array('error' => array('message' => 'The model `x` does not exist.')), 'body' => '');
+	$fine = array('http' => 200, 'json' => array('choices' => array()), 'body' => '');
+
+	pg_assert_true(ws_model_sampling_refused($o3), 'an unsupported parameter');
+	pg_assert_true(ws_model_sampling_refused($gpt5), 'an unsupported value');
+	pg_assert_false(ws_model_sampling_refused($other), 'another refusal');
+	pg_assert_false(ws_model_sampling_refused($fine), 'an answer');
+
+	$source = workspace_model_agents_test_source('ws_model_http');
+	pg_assert_true(strpos($source, 'ws_model_sampling_refused(') !== false, 'the call is made again');
+	pg_assert_true(strpos($source, "unset(\$payload['temperature']") !== false, 'without temperature');
+}
+
+// An Azure address copied with its api-version keeps the query after the path.
+function test_workspace_model_endpoint_keeps_the_query()
+{
+	pg_assert_same('https://r.openai.azure.com/openai/deployments/d/chat/completions?api-version=2024-10-21', ws_model_endpoint('azure', 'https://r.openai.azure.com/openai/deployments/d/chat/completions?api-version=2024-10-21'), 'a full address with its query');
+	pg_assert_same('https://r.openai.azure.com/openai/deployments/d/chat/completions?api-version=2024-10-21', ws_model_endpoint('azure', 'https://r.openai.azure.com/openai/deployments/d/?api-version=2024-10-21'), 'a base with its query');
+	pg_assert_same('https://r.openai.azure.com/openai/deployments/d/models?api-version=2024-10-21', ws_model_endpoint('azure', 'https://r.openai.azure.com/openai/deployments/d/chat/completions?api-version=2024-10-21', '/models'));
+}
+
+// An assistant paused, deleted or left without its key while its pass runs
+// takes no next request in that pass: the row read again after each step is
+// asked whether it may still answer.
+function test_workspace_model_run_stops_when_blocked()
+{
+	$source = workspace_model_agents_test_source('ws_model_agent_run');
+	$reread = strpos($source, 'ws_model_agent_row((int) $agent[\'id\'])');
+	$asked = strpos($source, 'ws_model_agent_blocked(', (int) $reread);
+
+	pg_assert_true(($reread !== false) && ($asked !== false), 'the row read again is asked');
+	pg_assert_true(strpos($source, '?: $agent') === false, 'a deleted assistant is not run on its old row');
+}
+
+// Gemini's OpenAI-compatible API answers an error as a list of one error
+// object; its reason is told like any other API's.
+function test_workspace_model_http_error_reads_a_listed_error()
+{
+	$agent = workspace_model_agents_test_running();
+	$listed = array('http' => 400, 'json' => array(array('error' => array('code' => 400, 'message' => 'API key not valid. Please pass a valid API key.', 'status' => 'INVALID_ARGUMENT'))), 'body' => '', 'headers' => '', 'errno' => 0, 'error' => '');
+
+	pg_assert_true(strpos(ws_model_http_error($agent, $listed), 'API key not valid') !== false, 'the reason is told');
+}

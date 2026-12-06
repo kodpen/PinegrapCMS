@@ -10,12 +10,13 @@ module: office_docx_table
 - `cells`: a new table's rows of cells; a new row's cells by column; a new column's cells by row (the table as it stands then). A cell is a text or a list of paragraph entries `{text, format, align, kind}` as an added paragraph takes them; a cell not given stays one empty paragraph.
 
 ## In what order does a save write them?
-- Texts, formats, alignments, then added paragraphs and tables (a paragraph is put after each new table that a paragraph does not already follow: a cell and the body end with one, and two tables side by side read as one), then table changes in the order listed (rows and columns put in first, then rows, columns and tables deleted), then paragraph deletes (one already gone with its row is passed over), then kinds.
+- Texts, formats, alignments, then added paragraphs and tables (a paragraph is put after each new table that a paragraph does not already follow: a cell and the body end with one, and two tables side by side read as one; a paragraph the save deletes does not count, #13693), then table changes in the order listed (rows and columns put in first, then rows, columns and tables deleted), then paragraph deletes (one already gone with its row is passed over), then kinds.
 - Several `row_after` from one cell read in the order listed; so do `column_after`. A table left with no row or no column is deleted whole.
 
 ## What does a new table look like?
 - The document's "Table Grid" table style (found by its name in styles.xml) when it has one, else the style of the document's first styled table (never the default "Normal Table"), with Word's look (header row, first column, banded rows); with no such style, thin single borders (`sz` 4, `auto`) of its own. Strict documents get `start`/`end` borders.
-- `tblW` auto; the columns share the text's width: the section's page width less its side margins and gutter (9026 twips when not written), in a cell the cell's width less 216. Each cell `tcW` in twips and one plain empty paragraph.
+- `tblW` auto; the columns share the text's width (`office-docx-text-width.md`). Each cell `tcW` in twips and one plain empty paragraph.
+- A cell's further paragraphs copy its paragraph as made, not the one before's alignment (#13693).
 
 ## How do a new row and column look?
 - A row copies the row it is put beside: its row properties less the header mark and `cnfStyle`, each cell's properties and its first paragraph's kind (`pg_office_docx_paragraph_new()`).
@@ -28,6 +29,6 @@ module: office_docx_table
 - `table_wide`: past Word's 63 columns. A table after a paragraph where none may be added: `add_locked`.
 
 ## What was checked?
-- `tests/office_docx_table_test.php`: the entries, the new table's XML, widths, style choice, refusals, saves read back by `pg_office_read()` with the rest of the file byte for byte and the parts untouched, each refusal leaving the file as it was. Not opened in Word or LibreOffice. The bar's Table button, its grid and the row and column buttons: `office-docx-table-bar.md`.
+- `tests/office_docx_table_test.php`: entries, XML, widths, style, refusals, saves read back with the rest byte for byte, each refusal leaving the file as it was. Not opened in Word or LibreOffice. The bar's Table button, its grid and the row and column buttons: `office-docx-table-bar.md`.
 
-Related: docs/memory/platform/office-docx-add-delete.md, docs/memory/platform/office-docx-page.md
+Related: docs/memory/platform/office-docx-text-width.md, docs/memory/platform/office-docx-add-delete.md, docs/memory/platform/office-docx-page.md

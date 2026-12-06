@@ -20,6 +20,11 @@
  * (_pg_tpl_contact_groups()). There is no catalog: the practice sells
  * nothing online.
  *
+ * The contact page shows the practice's places (the Practice Places
+ * collection) as cards with a search box, on a map once the Maps feature is
+ * on. Publish switches on what the template needs ('features'): the forms
+ * and the map.
+ *
  * An appointment request is a record of the Appointments form. A visitor
  * without an account gets one (auto-registration), so the request's page
  * and My Appointments show it at once. Its Status is an office-use-only
@@ -394,6 +399,7 @@ $footer = function () use ($el, $para, $link, $icon, $span, $heading, $hours, $s
                     $contact_line('bi-geo-alt', $span(lang('Sample Street 1, 34000 Istanbul, Türkiye'), '', lang('Text')), lang('Address')),
                     $contact_line('bi-telephone', $link('+90 555 000 00 00', 'tel:+905550000000', $plain), lang('Phone')),
                     $contact_line('bi-envelope', $link('hello@example.com', 'mailto:hello@example.com', $plain . ' text-break'), lang('Email')),
+                    $contact_line('bi-signpost', $link(lang('How to get here'), '{{page:contact}}#getting-here', $plain), lang('Directions')),
                     $hours('row small mt-3 mb-0'),
                 )),
             )),
@@ -459,6 +465,7 @@ $staff_bar = function () use ($el, $link, $span) {
                 $item('my_appointments', lang('All Appointments')),
                 $item('blog_new', lang('New Blog Post')),
                 $item('staff_entry', lang('Add to the Staff Directory')),
+                $item('place_entry', lang('Add a Practice Place')),
                 $item('inbox', lang('Inbox')),
             ), array('smartActive' => true)),
         )),
@@ -531,10 +538,11 @@ $field = function ($id, $label, $control, $class = 'mb-3') use ($el, $attr) {
         $control,
     ));
 };
-$input = function ($id, $type, $name, $autocomplete = '', $required = true, $cf = array()) use ($el, $attr) {
+$input = function ($id, $type, $name, $autocomplete = '', $required = true, $cf = array(), $more = array()) use ($el, $attr) {
     $attrs = array($attr('type', $type), $attr('name', $name));
     if ($required) $attrs[] = $attr('required', '');
     if ($autocomplete !== '') $attrs[] = $attr('autocomplete', $autocomplete);
+    foreach ($more as $a) $attrs[] = $a;
     $props = array('id' => $id, '_attrs' => $attrs);
     if ($cf) $props['_cf'] = $cf;
     return $el('input', 'form-control', lang('Field'), array(), $props);
@@ -1607,6 +1615,55 @@ $pages[] = array(
     )),
 );
 
+// The map of the practice's places on the contact page: the "Map of
+// places" block of the palette (Locations: Map of Places) drawn with its
+// own structure, classes and data attributes. assets/js/pg_map.js fills it
+// on the site from the page's form list (the Practice Places collection,
+// practice_places below): a card per place with its address, hours, phone
+// and directions, and a map once Site Settings › Features › Maps is on;
+// until then the still picture leaves and the cards take the row. The
+// sample card is the canvas's only; the page drops it.
+$map_picture = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 260" fill="none" aria-hidden="true">'
+    . '<rect width="400" height="260" rx="16" fill="currentColor" fill-opacity=".05"/>'
+    . '<path d="M0 190C80 170 120 215 200 200S330 150 400 170V260H0Z" fill="currentColor" fill-opacity=".1"/>'
+    . '<rect x="250" y="30" width="90" height="60" rx="10" fill="currentColor" fill-opacity=".08"/>'
+    . '<path d="M0 70H400M0 140H400M90 0V260M210 0V260M320 0V260M30 0L180 260" stroke="currentColor" stroke-opacity=".18" stroke-width="6"/>'
+    . '<g fill="currentColor"><path d="M210 112c-11 0-20 9-20 20 0 15 20 36 20 36s20-21 20-36c0-11-9-20-20-20Z"/></g>'
+    . '<g fill="var(--bs-body-bg, #fff)"><circle cx="210" cy="132" r="7"/></g></svg>';
+$map_block = function () use ($el, $heading, $para, $link, $span, $row, $col, $attr, $map_picture) {
+    $sample = $el('li', 'pg-map-card', lang('Place'), array(
+        $heading('h3', lang('Main Practice'), 'h6 mb-1'),
+        $para(lang('Sample Street 1, 34000 Istanbul, Türkiye'), 'mb-1'),
+        $para(lang('Mon–Fri 08:00–18:00, Sat 09:00–13:00'), 'mb-1 text-body-secondary small'),
+        $link('+90 555 000 00 00', '#', 'd-inline-block mb-2', array(), array('_label' => lang('Phone'))),
+        $el('div', 'd-flex flex-wrap gap-2', lang('Links'), array(
+            $link(lang('Directions'), '#', 'btn btn-sm btn-outline-primary', array(), array('_label' => lang('Directions'))),
+        )),
+    ), array('_attrs' => array($attr('data-pg-map-sample', ''))));
+    return $el('div', '', lang('Map of Places'), array(
+        $el('div', 'mb-4', lang('Search'), array(
+            $el('label', 'form-label', lang('Search Label'), array($span(lang('Search by town, postcode or name'), '', lang('Text'))),
+                array('_attrs' => array($attr('for', 'cl-map-q')))),
+            $el('input', 'form-control', lang('Search Box'), array(), array('_attrs' => array(
+                $attr('type', 'search'), $attr('id', 'cl-map-q'), $attr('data-pg-map-search', ''), $attr('autocomplete', 'off'),
+            ))),
+        )),
+        $row(array(
+            $col(array(
+                $el('div', 'pg-map-picture text-primary', lang('Map Picture'), array(
+                    array('type' => 'content', 'props' => array('contentType' => 'svg', 'html' => $map_picture, 'cssClass' => ''), 'children' => array()),
+                ), array('_attrs' => array($attr('data-pg-map-picture', '')))),
+            ), '', '7'),
+            $col(array(
+                $el('p', 'small text-body-secondary mb-2', lang('Status'), array(), array('_attrs' => array(
+                    $attr('data-pg-map-status', ''), $attr('role', 'status'), $attr('aria-live', 'polite'),
+                ))),
+                $el('ul', 'pg-map-list', lang('Places'), array($sample), array('_attrs' => array($attr('data-pg-map-list', '')))),
+            ), '', '5'),
+        ), '4'),
+    ), array('_attrs' => array($attr('data-pg-map', '')), '_fx' => array('effect' => 'fade', 'trigger' => 'view')));
+};
+
 // Contact: a message to the practice; the staff are told, the sender gets
 // a reply. Repeat prescriptions are asked for here too.
 $pages[] = array(
@@ -1657,9 +1714,13 @@ $pages[] = array(
                                 $icon('bi-envelope', 'text-primary'),
                                 $link('hello@example.com', 'mailto:hello@example.com', 'link-body-emphasis text-decoration-none'),
                             )),
-                            $el('p', 'd-flex align-items-start gap-2 mb-4', lang('Getting Here'), array(
+                            $el('p', 'd-flex align-items-start gap-2 mb-2', lang('Parking'), array(
                                 $icon('bi-p-circle', 'text-primary'),
                                 $span(lang('Free parking behind the building; the bus stop is two minutes away.'), '', lang('Text')),
+                            )),
+                            $el('p', 'd-flex align-items-center gap-2 mb-4', lang('Directions'), array(
+                                $icon('bi-signpost', 'text-primary'),
+                                $link(lang('How to get here'), '#getting-here', 'link-body-emphasis'),
                             )),
                             $heading('h3', lang('Opening hours'), 'h6 fw-bold mb-2'),
                             $hours(),
@@ -1674,6 +1735,15 @@ $pages[] = array(
                         )),
                     ), '', '5'),
                 ), '4', '', 'g-lg-5'),
+            )),
+        )),
+        // Where the practice is: its places on the map with the way there
+        // (the search marks this section 'Getting Here').
+        $el('section', 'py-5 border-top', lang('Getting Here'), array(
+            $container(array(
+                $section_header(lang('Find us'), lang('Our practice on the map')),
+                $map_block(),
+                $widget('practice_places'),
             )),
         )),
     )),
@@ -1900,6 +1970,7 @@ $pages[] = array(
                     $staff_shortcut('bi-chat-left-text', lang('All Conversations'), lang('Every message from the contact page. Answer below each one.'), '{{page:inbox}}'),
                     $staff_shortcut('bi-journal-plus', lang('New Blog Post'), lang('Write a post; it appears on the blog as soon as you send it.'), '{{page:blog_new}}'),
                     $staff_shortcut('bi-person-plus', lang('Add to the Staff Directory'), lang('Add a colleague to the directory patients see.'), '{{page:staff_entry}}'),
+                    $staff_shortcut('bi-geo-alt', lang('Add a Practice Place'), lang('Each place is a card on the contact page, and a marker once the map is on.'), '{{page:place_entry}}'),
                 ), '4'),
                 $el('div', 'alert alert-secondary d-flex gap-2 mt-4 mb-0', lang('Access Note'), array(
                     $icon('bi-info-circle', 'mt-1'),
@@ -2006,6 +2077,28 @@ $pages[] = $staff_form_page('staff_entry', lang('add-to-staff-directory'), lang(
         'schema_type'          => 'ItemPage',
         'confirmation_message' => lang('The person is in the staff directory.'),
         'confirmation_page_id' => '{{tab:staff_directory}}',
+    ));
+// The practice's places, the contact page's map (its Practice Places list):
+// the coordinates come from the two number fields, the rest from the
+// fields' names (name, address, hours, phone). The practice itself is
+// written in when the form is made, so the map does not open empty.
+$pages[] = $staff_form_page('place_entry', lang('add-a-practice-place'), lang('Add a Practice Place'),
+    lang('Each place is a card on the contact page, and a marker once the map is on.'), 'place_form',
+    array(
+        'form_name'            => lang('Practice Places'),
+        'collection'           => 1,
+        'schema_type'          => 'ItemPage',
+        'confirmation_message' => lang('The place is on the contact page.'),
+        'confirmation_page_id' => '{{tab:contact}}',
+        'sample_records'       => array(array(
+            'name'         => lang('Main Practice'),
+            'address'      => lang('Sample Street 1, 34000 Istanbul, Türkiye'),
+            'hours'        => lang('Mon–Fri 08:00–18:00, Sat 09:00–13:00'),
+            'phone'        => '+90 555 000 00 00',
+            'latitude'     => '41.0082',
+            'longitude'    => '28.9784',
+            'getting_here' => lang('Free parking behind the building; the bus stop is two minutes away. The practice is on the ground floor, with step-free access.'),
+        )),
     ));
 
 // The help center: a search over the whole site - pages and the parts of
@@ -2941,6 +3034,61 @@ $widgets = array(
         )),
     ),
 
+    // A place of the practice: its name, address, hours and phone as the
+    // map's cards show them, its latitude and longitude for the marker, and
+    // the way there.
+    'place_form' => array(
+        'page'   => 'place_entry',
+        'slug'   => 'form',
+        'config' => array('regionType' => 'custom_form', 'form_source' => 'page'),
+        'tree'   => $widget_root(array(
+            $row(array(
+                $col(array($field('cl-place-name', lang('Name'), $input('cl-place-name', 'text', 'name', 'off'))), '6'),
+                $col(array($field('cl-place-phone', lang('Phone'), $input('cl-place-phone', 'tel', 'phone', 'off', false))), '6'),
+                $col(array($field('cl-place-address', lang('Address'), $input('cl-place-address', 'text', 'address', 'off'))), '12'),
+                $col(array($field('cl-place-hours', lang('Opening hours'), $input('cl-place-hours', 'text', 'hours', 'off', false))), '12'),
+                $col(array($field('cl-place-lat', lang('Latitude'), $input('cl-place-lat', 'number', 'latitude', 'off', false, array('kind' => 'number'),
+                    array($attr('step', 'any'), $attr('min', '-90'), $attr('max', '90'))))), '6'),
+                $col(array($field('cl-place-lng', lang('Longitude'), $input('cl-place-lng', 'number', 'longitude', 'off', false, array('kind' => 'number'),
+                    array($attr('step', 'any'), $attr('min', '-180'), $attr('max', '180'))))), '6'),
+            ), '3'),
+            $field('cl-place-way', lang('How to get here'), $textarea('cl-place-way', 'getting_here', 2, false)),
+            $submit(lang('Add')),
+            $loop(array()),
+        )),
+    ),
+
+    // The practice's places under the map, with the way to each: the form
+    // list the map block reads its places from (places.php takes the page's
+    // first form list), public, every place on one page.
+    'practice_places' => array(
+        'page'   => 'contact',
+        'slug'   => lang('form-list'),
+        'config' => array(
+            'regionType'          => 'form_list_view',
+            'custom_form_page_id' => '{{tab:place_entry}}',
+            'items_per_page'      => 50,
+            'order_by_field'      => 'name',
+            'order_by_direction'  => 'ASC',
+            'empty_message'       => lang('No places yet.'),
+        ),
+        'tree'   => $widget_root(array(
+            $row(array($loop(array(
+                $col(array(
+                    $el('div', 'd-flex align-items-start gap-3 h-100 p-4 rounded-4 bg-body-tertiary', lang('Place Card'), array(
+                        $icon('bi-signpost-split', 'fs-4 text-primary'),
+                        $el('div', 'min-w-0', lang('Details'), array(
+                            $heading('h3', lang('Main Practice'), 'h6 fw-bold mb-1', $bind('name')),
+                            $el('p', 'pg-hide-if-empty small text-body-secondary mb-0', lang('Getting Here'), array(
+                                $span(lang('Free parking behind the building; the bus stop is two minutes away. The practice is on the ground floor, with step-free access.'), 'pg-field-value', lang('Value'), $bind('getting_here')),
+                            )),
+                        )),
+                    )),
+                ), '6'),
+            ))), '4', '', 'mt-4'),
+        )),
+    ),
+
     // The directory members see.
     'staff_directory' => array(
         'page'   => 'staff_directory',
@@ -3516,6 +3664,7 @@ $search_sections = array(
     ),
     'contact' => array(
         lang('Contact Details') => array('contact-details', lang('address, phone, e-mail, opening hours, parking, location')),
+        lang('Getting Here')    => array('getting-here', lang('map, directions, parking, how to find us')),
     ),
 );
 $searchable_tree = function ($node, $marks, &$used) use (&$searchable_tree) {
@@ -3549,7 +3698,11 @@ foreach ($pages as $i => $p) {
 
 return array(
     'name'        => lang('Clinic'),
-    'version'     => '1.3.2',
+    'version'     => '1.4.0',
+    // Switched on at the first Publish where they are off: the forms the
+    // appointment, contact and staff pages are, and the map of the
+    // contact page.
+    'features'    => array('forms', 'maps'),
     // Sample bookings Publish makes while Settings › Bookings has no
     // service (includes/fn/design_template_booking.php): prices in
     // minor units, the weekly hours of the staff member.
@@ -3573,7 +3726,7 @@ return array(
     // The picture on the template's card and beside the designs made from
     // it: a practice's home page (pg_design_thumb_svg()).
     'thumb'       => 'clinic',
-    'description' => lang('A local doctors\' practice: services with fees, doctors, check-up packages, online appointment requests the patient follows from their account, a patient guide, a blog, an inbox, a staff area with the coming appointments and a help center that searches the whole site.'),
+    'description' => lang('A local doctors\' practice: services with fees, doctors, check-up packages, online appointment requests the patient follows from their account, a patient guide, the practice on a map, a blog, an inbox, a staff area with the coming appointments and a help center that searches the whole site.'),
 
     // The theme the template is made for; the operator can pick another
     // before opening it, and change it later in the editor.
@@ -3589,6 +3742,7 @@ return array(
         lang('Services with their fees, the doctors with their days, and three check-up packages.'),
         lang('A staff area with the coming appointments, the conversations with patients and the blog\'s form.'),
         lang('A patient guide and a help center that search the whole site, and a health letter for e-mail campaigns.'),
+        lang('The practice on a map on the contact page, with its hours and the way there.'),
     ),
 
     // Made (or found again) when the template is opened; see _pg_tpl_folders().
@@ -3610,6 +3764,12 @@ return array(
     'pages'       => $pages,
 
     'widgets'     => $widgets,
+
+    // The Map of places block's rules (the cards' grid, the picture) come
+    // from the block's own family.
+    'assets'      => array(
+        'css' => pg_design_template_user_styles(array('locations-map')),
+    ),
 
     'shared'      => array(
         'account_bar'  => array('name' => lang('Clinic Account Bar'), 'tree' => $account_bar_tree()),

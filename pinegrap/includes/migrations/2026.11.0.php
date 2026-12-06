@@ -300,6 +300,9 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_form_awaits_reply();       // 11.0.312
 	upgrade_2026_11_0_order_item_preorder();     // 11.0.313
 	upgrade_2026_11_0_ws_wtable_card();          // 11.0.314
+	upgrade_2026_11_0_ws_assist_applied_kind(); // 11.0.315
+	upgrade_2026_11_0_erp_rate_decimals();       // 11.0.316
+	upgrade_2026_11_0_erp_stock_count_scan_stock(); // 11.0.66
 
 }
 
@@ -1301,6 +1304,19 @@ function upgrade_2026_11_0_erp_invoice_public_link() {
 	install_add_column('erp_invoices', 'public_token_hash', "CHAR(64) NOT NULL DEFAULT ''");
 
 	install_note('ERP: an issued invoice can have a public address for its PDF, which marketplace orders (Trendyol, n11) receive on their own when Site Settings, Ecommerce, ERP invoices marketplace orders. Nothing changes while that switch is off.');
+
+}
+
+// The store's stock at each stock count line's last scan or correction
+// (includes/erp/stock_counts.php): applying a count keeps the sales and
+// purchases booked after the scan instead of undoing them. NULL, not 0, on
+// the lines already stored: a stock of 0 at the scan differs from none kept,
+// and a line with none kept sets the counted figure as before.
+function upgrade_2026_11_0_erp_stock_count_scan_stock() {
+
+	install_add_column('erp_stock_count_items', 'scan_stock', "INT NULL DEFAULT NULL");
+
+	install_note('ERP: applying a stock count keeps the sales and purchases made after each product was counted; lines counted before this update still set the counted figure.');
 
 }
 
@@ -10585,5 +10601,87 @@ function upgrade_2026_11_0_ws_wtable_card() {
 	install_add_column('ws_wtables', 'card_message_id', "INT UNSIGNED NOT NULL DEFAULT 0");
 
 	install_note('Workspace: a channel\'s data table can show a card in the conversation. Existing tables keep working as they do.');
+
+}
+
+// 11.0.315 - A change an assistant's job writes itself
+// (includes/workspace/assist_jobs.php, assist_site.php).
+// ws_ai_changes.applied_by_kind gains 'assist' beside 'user' and 'app'. The
+// enum is widened from what is there, never narrowed, so a value a later
+// release added is kept; existing rows keep their value.
+function upgrade_2026_11_0_ws_assist_applied_kind() {
+
+	$kind = install_column_info('ws_ai_changes', 'applied_by_kind');
+
+	if (!is_array($kind)) {
+
+		install_skipped('ws_ai_changes.applied_by_kind does not exist, skipped');
+
+	} elseif (stripos((string) $kind['Type'], "'assist'") === false) {
+
+		preg_match_all("/'((?:[^'\\\\]|\\\\.)*)'/", (string) $kind['Type'], $matches);
+		$values = array();
+
+		foreach ($matches[1] as $value) {
+			$values[] = "'" . $value . "'";
+		}
+
+		$values[] = "'assist'";
+
+		$default = ((string) $kind['Default'] !== '') ? (string) $kind['Default'] : 'user';
+
+		install_modify_column('ws_ai_changes', 'applied_by_kind', "ENUM(" . implode(',', $values) . ") NOT NULL DEFAULT '" . $default . "'");
+
+	}
+
+	install_note('Workspace: the journal of record changes can tell a change an assistant\'s job in a flow wrote. Existing changes keep their value.');
+
+}
+
+// 11.0.316 - ERP exchange rates keep eight decimals (includes/erp/money.php,
+// erp_rate_text()). The exchange_rate column of the six tables that carry a
+// document's or a ledger row's rate goes from DECIMAL(15,6) to DECIMAL(18,8),
+// the scale of currency_rates.rate and orders.charged_rate, so a weak currency
+// against a strong home currency (IDR in USD, 0.00006130) is no longer cut to
+// 0.000061. Stored rows keep the six decimals they were saved with; nothing
+// is rewritten. A column that is already DECIMAL(18,8) is skipped, so a rerun
+// copies no table. A precision change copies the table where the server
+// cannot change it in place, so the step pauses before a table once the
+// pass's budget is spent.
+function upgrade_2026_11_0_erp_rate_decimals() {
+
+	$tables = array('erp_invoices', 'erp_quotes', 'erp_purchase_orders', 'erp_expenses', 'erp_account_transactions', 'erp_cash_transactions');
+
+	foreach ($tables as $table) {
+
+		$column = install_column_info($table, 'exchange_rate');
+
+		if (!is_array($column)) {
+
+			install_skipped($table . '.exchange_rate does not exist, skipped');
+
+			continue;
+
+		}
+
+		if (strtolower(str_replace(' ', '', (string) $column['Type'])) === 'decimal(18,8)') {
+
+			install_skipped($table . '.exchange_rate already keeps eight decimals');
+
+			continue;
+
+		}
+
+		if (install_pass_spent()) {
+
+			install_pause(lang(array('string' => 'ERP: exchange rates are being widened; {var:1} follows in the next pass', 'vars' => $table)));
+
+		}
+
+		install_modify_column($table, 'exchange_rate', "DECIMAL(18,8) NOT NULL DEFAULT 1.00000000");
+
+	}
+
+	install_note('ERP: exchange rates keep eight decimals. Rates saved before keep the six decimals they were saved with.');
 
 }

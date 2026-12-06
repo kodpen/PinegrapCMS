@@ -617,7 +617,7 @@ if (!$_POST) {
                     <div class="switch"><input class="" type="checkbox" id="noindex" name="noindex" value="1"' . $noindex_checked . '></div>
                     <label class="" for="noindex">' . lang('Close to Search Engines (noindex)') . '</label>
                 </div>
-                <div class="form-text">' . lang('The page is served with a noindex robots tag, is blocked in robots.txt and is left out of the site map.') . '</div>
+                <div class="form-text">' . lang('The page is served with a noindex robots tag and is left out of the site map.') . '</div>
                 <div class="form-field mt-5 ms-7">
                     <div class="switch"><input class="" type="checkbox" id="nofollow" name="nofollow" value="1"' . $nofollow_checked . $nofollow_disabled . '></div>
                     <label class="" for="nofollow">' . lang('Do Not Follow Links on This Page (nofollow)') . '</label>
@@ -1637,7 +1637,10 @@ if (!$_POST) {
                     create_or_update_page_type_record($_POST['type'], $properties);
                 }
                 
-                $sql_page_type = " page_type = '" . escape($_POST['type'] ?? '') . "',";
+                // A layout edited for the old type is not drawn for the new one.
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/layouts.php');
+                $sql_page_type = " page_type = '" . escape($_POST['type'] ?? '') . "',"
+                    . pg_layout_type_change_sql($current_page_type, $_POST['type'] ?? '');
                 
             // else we cannot update the page type, so don't allow page type to be updated
             } else {

@@ -9,7 +9,10 @@
  * something the template defines, the contact page's parts are search
  * sections, the pdl- classes equal their rules, the comment threads run on
  * the Comments widget with the reply e-mail's card, and the sample
- * vehicles survive the assembly.
+ * vehicles survive the assembly. Since 2.1.0 a test drive or a service
+ * visit is booked at a free time on its own page beside the test drive
+ * request, the contact page carries the Map of places block over the
+ * Showroom Places list, and Publish switches on the forms and the map.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -22,6 +25,7 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(__DIR__ . '/helpers/template_threads.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/place_list.php');
 
 function _test_dl_asm_tpl()
 {
@@ -52,7 +56,7 @@ function test_dealership_assembly_template_offered()
 	pg_assert_same(75, $tpl['order']);
 	pg_assert_true(!isset($tpl['requires']), 'the template opens without the shop');
 	pg_assert_true(!isset($tpl['catalog']), 'no catalog: a car is sold in the showroom');
-	pg_assert_same(4, count($tpl['highlights']));
+	pg_assert_same(5, count($tpl['highlights']));
 	pg_assert_same(array('root', 'public', 'registration', 'private'), array_keys($tpl['folders']));
 	pg_assert_same('corporate', $tpl['look']);
 	pg_assert_same('cobalt', $tpl['palette'], 'the palette the e-mails\' blue is made for');
@@ -271,4 +275,78 @@ function test_dealership_assembly_home_on_dealership_blocks()
 		pg_assert_contains('"href":"' . $href . '"', $json, 'the home links ' . $href);
 	}
 	pg_assert_false(strpos($classes, 'btn-light') !== false, 'no fixed light button on the home');
+}
+
+function _test_dl_asm_page($key)
+{
+	foreach (_test_dl_asm_tpl()['pages'] as $p) {
+		if ($p['key'] === $key) return $p;
+	}
+	return null;
+}
+
+// The booking page (2.1.0): public, the booking widget's starter on its
+// own page with motion, the test drive request, the service page and the
+// booking page linking each other, the sample services within the showroom
+// hours, the footer's link and the search section.
+function test_dealership_assembly_booking()
+{
+	$tpl = _test_dl_asm_tpl();
+	$page = _test_dl_asm_page('book_online');
+	pg_assert_same('public', $page['folder'], 'anyone may book');
+	pg_assert_same(array('regionType' => 'booking'), $tpl['widgets']['booking_slots']['config']);
+	pg_assert_same('book_online', $tpl['widgets']['booking_slots']['page']);
+	pg_assert_same('starter', $tpl['widgets']['booking_slots']['tree']);
+	$json = json_encode($page['tree']);
+	pg_assert_contains('{{page:test_drive}}', $json, 'the booking page offers the request');
+	pg_assert_contains('"_fx":{"effect":"fade","trigger":"view"}', $json, 'the booking page moves');
+	pg_assert_contains('"searchSection":true', $json, 'the booking page is a search section');
+	pg_assert_contains('{{page:book_online}}', json_encode(_test_dl_asm_page('test_drive')['tree']), 'the request offers the booking page');
+	pg_assert_contains('{{page:book_online}}', json_encode(_test_dl_asm_page('service')['tree']), 'Book a Service opens the booking page');
+	pg_assert_contains('{{page:book_online}}', json_encode($tpl['shared']['footer']['tree']), 'the footer links the booking page');
+
+	$booking = pg_design_template_booking($tpl);
+	pg_assert_same(4, count($booking['services']), 'a test drive and three workshop visits');
+	pg_assert_same(0, $booking['services'][0]['price'], 'a test drive is free');
+	pg_assert_same(array(1, 2, 3, 4, 5, 6), array_keys($booking['hours']), 'Monday to Saturday, as the workshop');
+	pg_assert_same(array(array('10:00', '16:00')), $booking['hours'][6], 'Saturday as the showroom hours');
+	pg_assert_same(array('forms', 'maps'), pg_design_template_features($tpl), 'Publish switches on the forms and the map');
+	pg_assert_true(version_compare($tpl['version'], '2.1.0', '>='), 'the version moved');
+}
+
+// The map (2.1.0): the contact page carries the Map of places block with
+// the data attributes pg_map.js reads, its first form list is the public
+// Showroom Places list, whose form has the two number fields and the
+// dealer's showroom; the block's rules are in User Styles; the staff reach
+// the form.
+function test_dealership_assembly_showrooms_map()
+{
+	$tpl = _test_dl_asm_tpl();
+	$json = json_encode(_test_dl_asm_page('contact')['tree']);
+	foreach (array('data-pg-map', 'data-pg-map-search', 'data-pg-map-picture', 'data-pg-map-status', 'data-pg-map-list', 'data-pg-map-sample') as $a) {
+		pg_assert_true(strpos($json, '"' . $a . '"') !== false, "the block carries $a");
+	}
+	pg_assert_true(pg_place_list_tree_holds_block($json, function () { return ''; }), 'places.php finds the block on the page');
+	pg_assert_true(strpos($json, '"templateWidget":"showroom_places"') !== false, 'the page places the showrooms list');
+	pg_assert_true(strpos($json, '"templateWidget":"contact_form"') < strpos($json, '"templateWidget":"showroom_places"'), 'the form comes first, the map after it');
+	pg_assert_contains('"id":"getting-here"', $json, 'the map\'s section is a search section');
+	pg_assert_contains('#getting-here', $json, 'the contact details lead to the map');
+
+	$w = $tpl['widgets']['showroom_places'];
+	pg_assert_same('form_list_view', $w['config']['regionType']);
+	pg_assert_same('contact', $w['page']);
+	pg_assert_same('{{tab:place_entry}}', $w['config']['custom_form_page_id']);
+	pg_assert_true(pg_sw_form_widget_public($w['config']), 'the list is public');
+
+	$entry = _test_dl_asm_page('place_entry');
+	pg_assert_same('private', $entry['folder'], 'the staff add a showroom');
+	pg_assert_same(1, $entry['form']['collection']);
+	$sample = $entry['form']['sample_records'][0];
+	pg_assert_true(is_numeric($sample['latitude']) && is_numeric($sample['longitude']), 'the showroom has coordinates');
+	$form = json_encode($tpl['widgets']['place_form']['tree']);
+	foreach (array('name', 'address', 'hours', 'phone', 'latitude', 'longitude', 'getting_here') as $name) {
+		pg_assert_contains('"value":"' . $name . '"', $form, "the form asks for $name");
+	}
+	pg_assert_contains('{{page:place_entry}}', json_encode($tpl['shared']['staff_bar']['tree']), 'the staff bar links the form');
+	pg_assert_contains('.pg-map-list', $tpl['assets']['css'], 'the block\'s rules ship');
 }

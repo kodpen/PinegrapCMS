@@ -147,6 +147,28 @@ function test_design_leftovers_only_the_folders_that_held_the_design()
 	pg_assert_same(array(), $f['all'], 'a template without folders');
 }
 
+function test_design_leftovers_a_draft_counts_in_the_folder_it_returns_to()
+{
+	// Folder 20 holds the drafts; page_drafts says where each goes back.
+	$rows = array(
+		array('page_style' => 3, 'page_folder' => 6, 'draft_target' => null),
+		array('page_style' => 3, 'page_folder' => 20, 'draft_target' => 7),
+		array('page_style' => 4, 'page_folder' => 20, 'draft_target' => 8),
+		array('page_style' => 0, 'page_folder' => 11, 'draft_target' => null),
+	);
+	$p = pg_design_leftover_page_folders($rows, 3, 20);
+	pg_assert_same(array(6, 7), $p['design'], 'the design\'s draft is in the template folder it returns to');
+	pg_assert_same(array(8 => true, 11 => true), $p['occupied'], 'another design\'s draft keeps its folder');
+
+	$f = pg_design_leftover_folders(_dl_defs(), _dl_folders(), 1, $p['design'], $p['occupied']);
+	pg_assert_same(array(6, 7), $f['all'], 'the folder that held only the design\'s drafts goes; the one another draft returns to stays');
+
+	$p = pg_design_leftover_page_folders(array(array('page_style' => 3, 'page_folder' => 20, 'draft_target' => 0)), 3, 20);
+	pg_assert_same(array(20), $p['design'], 'a draft moved there by hand has no folder to return to');
+	$p = pg_design_leftover_page_folders(array(array('page_style' => 3, 'page_folder' => 6, 'draft_target' => 9)), 3, 0);
+	pg_assert_same(array(6), $p['design'], 'no drafts folder: the page\'s own folder');
+}
+
 function test_design_leftovers_remap_changes_whole_ids_only()
 {
 	$map = array(12 => 40);

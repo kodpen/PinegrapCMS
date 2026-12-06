@@ -42,7 +42,7 @@ function _test_lbm_load()
 	foreach ($part['pages'] as $p) $pages[$p['key']] = $p;
 	$names = array();
 	foreach (array($public, $catalogue, $events_part) as $other) foreach ($other['pages'] as $p) $names[$p['name']] = true;
-	$out = array('part' => $part, 'pages' => $pages, 'widgets' => $part['widgets'], 'other_names' => $names,
+	$out = array('part' => $part, 'public' => $public, 'pages' => $pages, 'widgets' => $part['widgets'], 'other_names' => $names,
 		'catalogue' => $catalogue, 'branches' => $branch_titles, 'card_kinds' => $card_kinds,
 		'membership_statuses' => $membership_statuses, 'reservation_statuses' => $reservation_statuses);
 	return $out;
@@ -93,16 +93,18 @@ function _test_lbm_requests()
 function test_library_membership_pages_and_widgets()
 {
 	$d = _test_lbm_load();
-	pg_assert_same(array('pages', 'widgets'), array_keys($d['part']), 'the part returns pages and widgets');
+	pg_assert_same(array('pages', 'widgets', 'catalog'), array_keys($d['part']), 'the part returns pages, widgets and the catalog');
 	pg_assert_same(array('join', 'membership_view', 'my_memberships', 'staff_memberships', 'reserve', 'reservation_view', 'my_reservations', 'staff_reservations',
-		'email_membership_new', 'email_membership_received', 'email_reservation_new', 'email_reservation_received'), array_keys($d['pages']));
+		'email_membership_new', 'email_membership_received', 'email_reservation_new', 'email_reservation_received',
+		'friends', 'product', 'cart', 'checkout', 'order', 'email_order'), array_keys($d['pages']));
+	$shop = array_flip(array('friends', 'product', 'cart', 'checkout', 'order', 'email_order'));
 	$folders = array('join' => 'public', 'reserve' => 'public', 'membership_view' => 'registration', 'my_memberships' => 'registration',
 		'reservation_view' => 'registration', 'my_reservations' => 'registration', 'staff_memberships' => 'private', 'staff_reservations' => 'private',
 		'email_membership_new' => 'private', 'email_membership_received' => 'private', 'email_reservation_new' => 'private', 'email_reservation_received' => 'private');
 	foreach ($folders as $key => $folder) pg_assert_same($folder, $d['pages'][$key]['folder'], "$key is $folder");
 	$names = $d['other_names'];
 	foreach ($d['pages'] as $key => $p) {
-		pg_assert_false(isset($p['requires']), "$key stands without the shop");
+		pg_assert_same(isset($shop[$key]), isset($p['requires']), "$key needs the shop only if it is a Friends page");
 		pg_assert_same('root', $p['tree']['type'], "$key: a page tree");
 		pg_assert_true(mb_strlen((string)($p['meta_description'] ?? ''), 'UTF-8') <= 160, "$key: meta description fits a result line");
 		pg_assert_true((bool)preg_match('/^[a-z0-9-]+$/', $p['name']), "$key: the address is a slug");
@@ -110,10 +112,37 @@ function test_library_membership_pages_and_widgets()
 		$names[$p['name']] = true;
 		if (strpos($key, 'email_') === 0) pg_assert_true(!empty($p['noindex']), "$key is not indexed");
 	}
+	$about = null;
+	foreach ($d['public']['pages'] as $p) if ($p['key'] === 'about') $about = $p;
 	foreach ($d['widgets'] as $key => $w) {
-		pg_assert_true(isset($d['pages'][$w['page']]), "$key sits on a page of this part");
-		pg_assert_contains('"templateWidget":"' . $key . '"', json_encode($d['pages'][$w['page']]['tree']), "$key is placed on its page");
+		$tree = $w['page'] === 'about' ? $about['tree'] : (isset($d['pages'][$w['page']]) ? $d['pages'][$w['page']]['tree'] : null);
+		pg_assert_true($tree !== null, "$key sits on a page of this part or the about page");
+		pg_assert_contains('"templateWidget":"' . $key . '"', json_encode($tree), "$key is placed on its page");
+		pg_assert_same(isset($shop[$w['page']]) || $key === 'friends_band', isset($w['requires']), "$key needs the shop only with the Friends");
 	}
+}
+
+// The Friends of the Library: a year's membership per product, never
+// shipped, sold from the Friends group the listing and the band read.
+function test_library_membership_friends_catalog()
+{
+	$d = _test_lbm_load();
+	$catalog = $d['part']['catalog'];
+	pg_assert_same(array('friends'), array_keys($catalog['groups']));
+	$skus = array();
+	foreach ($catalog['groups']['friends']['products'] as $p) {
+		$skus[] = $p['sku'];
+		pg_assert_same(365, $p['membership_days'], $p['sku'] . ': a year');
+		pg_assert_false($p['shippable'], $p['sku'] . ': not shipped');
+		pg_assert_true($p['price']['USD'] > 0, $p['sku'] . ': a price');
+	}
+	pg_assert_same(array('LIB-FRIEND', 'LIB-FRIEND-FAMILY'), $skus);
+	foreach (array('friends_catalog', 'friends_band') as $key) {
+		pg_assert_same('catalog_listing', $d['widgets'][$key]['config']['regionType'], "$key lists products");
+		pg_assert_same('{{product_group:friends}}', $d['widgets'][$key]['config']['product_group_id'], "$key reads the Friends group");
+	}
+	pg_assert_contains('{{page:friends}}', json_encode($d['widgets']['friends_band']['tree']), 'the band opens the Friends page');
+	pg_assert_contains('"templateWidget":"friends_band"', json_encode($d['public']), 'the about page places the band');
 }
 
 // Each request form: an office-only status starting at the first state, a
@@ -218,12 +247,20 @@ function test_library_membership_links_ids_and_classes()
 	$d = _test_lbm_load();
 	$known = array_flip(_test_lb_page_keys());
 	$trees = array();
-	foreach ($d['pages'] as $p) $trees[] = $p;
-	foreach ($d['widgets'] as $w) $trees[] = array($w['config'], $w['tree']);
-	$json = json_encode($trees);
-	preg_match_all('/\{\{(?:page|tab):([a-z0-9_]+)\}\}/', $json, $m);
+	$all = array();
+	foreach ($d['pages'] as $p) {
+		$all[] = $p;
+		if (!isset($p['requires'])) $trees[] = $p;
+	}
+	foreach ($d['widgets'] as $w) {
+		$all[] = array($w['config'], $w['tree']);
+		if (!isset($w['requires'])) $trees[] = array($w['config'], $w['tree']);
+	}
+	preg_match_all('/\{\{(?:page|tab):([a-z0-9_]+)\}\}/', json_encode($all), $m);
 	foreach (array_unique($m[1]) as $key) pg_assert_true(isset($known[$key]), "page link {{page:$key}} names a template page");
-	foreach (array('product', 'cart', 'checkout', 'order') as $key) {
+	// What stands without the shop never links a shop page.
+	$json = json_encode($trees);
+	foreach (array('friends', 'product', 'cart', 'checkout', 'order') as $key) {
 		pg_assert_false(strpos($json, '{{page:' . $key . '}}') !== false, "no tree links to $key");
 	}
 	$nodes = array();

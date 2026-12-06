@@ -400,9 +400,22 @@ function pg_lbs_data_attribute($name)
 function pg_lbs_html($html)
 {
     $acc = array('converted' => array(), 'kept' => array(), 'by_hand' => array());
-    $out = preg_replace_callback('/<[a-zA-Z][^<>]*>/', function ($tag) use (&$acc) {
-        $t = preg_replace_callback('/(\sclass\s*=\s*)(["\'])(.*?)\2/s', function ($m) use (&$acc) {
-            $c = pg_lbs_classes($m[3]);
+    // The class names the text's own scripts select or change: a state name
+    // stays alone, or a removeClass('hidden') would leave d-none behind; any
+    // other is written beside its 5.3.8 names.
+    $scripted = pg_lbs_layout_script_names((string)$html);
+    $scripted = $scripted ? $scripted['classes'] : array();
+    // A quoted value may hold ">"; a quote that never closes leaves its tag.
+    $out = preg_replace_callback('/<([a-zA-Z][a-zA-Z0-9-]*)(?:"[^"]*"|\'[^\']*\'|[^<>"\'])*+>/', function ($tag) use (&$acc, $scripted) {
+        // An element hidden at one width is shown again as its tag's display.
+        $display = pg_lbs_layout_display(strtolower($tag[1]));
+        $t = preg_replace_callback('/(\sclass\s*=\s*)(["\'])(.*?)\2/s', function ($m) use (&$acc, $display, $scripted) {
+            $rules = array('display' => $display, 'keep' => array(), 'beside' => array());
+            foreach ($scripted ? preg_split('/\s+/', $m[3], -1, PREG_SPLIT_NO_EMPTY) : array() as $name) {
+                if (!isset($scripted[$name])) continue;
+                if ($name === 'in' || pg_lbs_is_visibility($name)) $rules['keep'][] = $name; else $rules['beside'][] = $name;
+            }
+            $c = pg_lbs_classes($m[3], $rules);
             pg_lbs_add_counts($acc, $c);
             return $m[1] . $m[2] . $c['class'] . $m[2];
         }, $tag[0]);
@@ -441,16 +454,20 @@ function pg_lbs_tree($tree)
     $walk = function ($node) use (&$walk, &$acc) {
         if (!is_array($node) || ($node['type'] ?? '') === 'shared_ref') return $node;
         if (isset($node['props']) && is_array($node['props'])) {
+            // An element hidden at one width is shown again as its tag's
+            // display: a table cell made a block leaves its row.
+            $tag = is_string($node['props']['tag'] ?? null) ? strtolower($node['props']['tag']) : '';
+            $display = array('display' => pg_lbs_layout_display($tag));
             foreach ($node['props'] as $k => $v) {
                 if ($k === 'cssClass' && is_string($v)) {
-                    $c = pg_lbs_classes($v);
+                    $c = pg_lbs_classes($v, $display);
                     pg_lbs_add_counts($acc, $c);
                     $node['props'][$k] = $c['class'];
                 } elseif ($k === '_attrs' && is_array($v)) {
                     foreach ($v as $i => $a) {
                         if (!is_array($a) || !isset($a['name'])) continue;
                         if ($a['name'] === 'class' && is_string($a['value'] ?? null)) {
-                            $c = pg_lbs_classes($a['value']);
+                            $c = pg_lbs_classes($a['value'], $display);
                             pg_lbs_add_counts($acc, $c);
                             $node['props'][$k][$i]['value'] = $c['class'];
                             continue;

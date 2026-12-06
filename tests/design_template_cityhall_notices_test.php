@@ -98,8 +98,8 @@ function test_cityhall_notices_pages_and_widgets()
 {
 	$d = _test_cyn_load();
 	pg_assert_same(array('pages', 'widgets'), array_keys($d['part']), 'the part returns pages and widgets');
-	pg_assert_same(array('notices', 'notice', 'notice_new', 'events', 'event', 'event_new'), array_keys($d['pages']));
-	pg_assert_same(array('notice_form', 'notices_list', 'home_notices', 'event_form', 'events_list', 'home_events', 'notice_detail', 'event_detail'), array_keys($d['widgets']));
+	pg_assert_same(array('notices', 'notice', 'notice_new', 'events', 'event', 'calendar', 'calendar_event', 'event_new'), array_keys($d['pages']));
+	pg_assert_same(array('notice_form', 'notices_list', 'home_notices', 'event_form', 'events_list', 'home_events', 'notice_detail', 'event_detail', 'city_calendar', 'city_calendar_event'), array_keys($d['widgets']));
 	foreach (array('notices', 'notice', 'events', 'event') as $key) pg_assert_same('public', $d['pages'][$key]['folder'], "$key is public");
 	foreach (array('notice_new', 'event_new') as $key) {
 		pg_assert_same('private', $d['pages'][$key]['folder'], "only the staff use $key");

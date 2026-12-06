@@ -5,7 +5,7 @@ module: visitor_record_landing
 ---
 
 ## What name does a visit to a record land on?
-- The record's own address, the one its canonical link prints, under the site root and decoded: `blog/my-post` with pretty URLs, `blog-post?r=AB12` without. Owner decision: `workflow/decisions-made-product-158.md`; plan `plans/record-pages-measured.md`, step RP2.
+- The record's own address, the one its canonical link prints, under the site root and decoded: `blog/my-post` with pretty URLs, `blog-post?r=AB12` without. Owner decision: `workflow/decisions-made-product-158.md`; the whole of it in `record-pages-measured-today.md`.
 - `pg_visitor_record_landing_name()` builds it (pure), `pg_visitor_record_landing()` finds the canonical address of the record the request showed (`includes/fn/visitor_record_landing.php`, loaded by `get_page.php` only).
 - At the site root the name is the home page's own name with the code (`home?r=AB12`). A designed home page's record view prints the root as its canonical link (`pg_sw_page_item()` gives no record there), so it lands on the home page.
 - Cut to 100 characters (`visitors.landing_page_name` is varchar 100, `visitor_content_hourly.page_name` is cut alike).
@@ -27,4 +27,4 @@ module: visitor_record_landing
 - Nothing stored is rewritten: earlier visits keep the drawing page as their landing page.
 - Labels and links of a record in the lists: `visitor-record-rows.md`.
 
-Related: docs/memory/visitors/record-pages-measured-today.md, docs/memory/visitors/visitors-pages.md, docs/memory/plans/record-pages-measured-steps.md
+Related: docs/memory/visitors/record-pages-measured-today.md, docs/memory/visitors/visitors-pages.md

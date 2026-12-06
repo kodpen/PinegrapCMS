@@ -88,6 +88,80 @@ function pg_submitted_form_keep_stored_options($options, $stored, $field_id)
 }
 
 /**
+ * A pick list's options as liveform's select takes them. Each option is
+ * keyed by its place and carries its label, so two options with the same
+ * label (two records or products of one name) are both offered: keyed by the
+ * label, the later one replaced the earlier. liveform prints a label as it
+ * is, so it is escaped here. Pure.
+ *
+ * @param array $options  Rows: label, value, default_selected
+ * @return array
+ */
+function pg_submitted_form_pick_list_options($options)
+{
+    $pick_list_options = array();
+
+    foreach (array_values((array) $options) as $index => $option) {
+        $pick_list_options['option_' . $index] = array(
+            'label' => h((string) $option['label']),
+            'value' => $option['value'],
+            'default_selected' => $option['default_selected'],
+        );
+    }
+
+    return $pick_list_options;
+}
+
+/**
+ * Whether a radio button of a new submitted form starts checked: the option
+ * holding the field's start value, else, when the field has none, the option
+ * marked as the default (a designed form stores its checked radio button so,
+ * and the site checks it). Only one option of a group is ever chosen. Pure.
+ *
+ * @param array $option  value, default_selected
+ * @param string $start  pg_submitted_form_start_value()
+ * @return string  'checked' or ''
+ */
+function pg_submitted_form_radio_checked($option, $start)
+{
+    if ((string) $start !== '') {
+        return ((string) $option['value'] === (string) $start) ? 'checked' : '';
+    }
+
+    return ((int) ($option['default_selected'] ?? 0) === 1) ? 'checked' : '';
+}
+
+/**
+ * The hidden field printed before a choice group that posts nothing when
+ * left empty, so the group is in the post either way. It goes first: a
+ * checked box or chosen option of the same name comes after it and replaces
+ * its empty value. A new submitted form needs it on a check box group, a
+ * radio group and a multiple pick list: sent back with an error elsewhere,
+ * a group missing from the post had no liveform entry and drew its default
+ * again, so an unticked default box came back ticked and was saved so. An
+ * existing one keeps it on check box groups only, as its save replaces only
+ * the fields found in the post and its required checks read the same. Pure.
+ *
+ * @param array $field  form_fields row: id, type, multiple
+ * @param bool $existing  The submitted form is saved already
+ * @return string  HTML, '' for none
+ */
+function pg_submitted_form_group_hidden_field($field, $existing)
+{
+    $type = (string) $field['type'];
+
+    if (
+        ($type === 'check box')
+        || (!$existing && ($type === 'radio button'))
+        || (!$existing && ($type === 'pick list') && ((int) ($field['multiple'] ?? 0) === 1))
+    ) {
+        return '<input type="hidden" name="' . h($field['id']) . '" />';
+    }
+
+    return '';
+}
+
+/**
  * The attributes an e-mail address field's box takes on the add and edit
  * screens: the browser checks the format and a phone opens its e-mail
  * keyboard without spelling fixes or a capital first letter. The server
@@ -353,20 +427,12 @@ function pg_submitted_form_fields_markup($liveform, $user, $page_id, $office_use
                     $multiple = '';
                 }
 
-                $pick_list_options = array();
-
-                foreach ($options as $option) {
-                    $pick_list_options[h($option['label'])] =
-                        array(
-                            'value' => $option['value'],
-                            'default_selected' => $option['default_selected']
-                        );
-                }
+                $pick_list_options = pg_submitted_form_pick_list_options($options);
 
                 $output_fields .=
                     '<div class="col-12 md:col-6 lg:col-4 my-3 ' . $row_class . '">
                         <label class="form-label" for="' . h($field['id']) . '">' . h($field['label']) . '</label>
-                        ' . $liveform->output_field(array('type'=>'select', 'name'=>$name, 'id'=>$field['id'], 'value'=>$start_value, 'options'=>$pick_list_options, 'class'=>'form-control', 'size'=>$field['size'], 'multiple'=>$multiple)) . '
+                        ' . pg_submitted_form_group_hidden_field($field, $existing) . $liveform->output_field(array('type'=>'select', 'name'=>$name, 'id'=>$field['id'], 'value'=>$start_value, 'options'=>$pick_list_options, 'class'=>'form-control', 'size'=>$field['size'], 'multiple'=>$multiple)) . '
                         ' . $field_required . '
                     </div>';
 
@@ -376,12 +442,7 @@ function pg_submitted_form_fields_markup($liveform, $user, $page_id, $office_use
                 $output_options = '';
 
                 foreach ($options as $option) {
-                    // if this radio button should be selected by default, prepare to select by default
-                    if ($option['value'] == $start_value) {
-                        $checked = 'checked';
-                    } else {
-                        $checked = '';
-                    }
+                    $checked = pg_submitted_form_radio_checked($option, $start_value);
 
                     $output_options .= '
                     <div class="form-field">
@@ -392,6 +453,7 @@ function pg_submitted_form_fields_markup($liveform, $user, $page_id, $office_use
 
                 $output_fields .=
                     '<div class="col-12 my-3 ' . $row_class . '">
+                        ' . pg_submitted_form_group_hidden_field($field, $existing) . '
                         <fieldset>
                             <legend class="form-label fs-md">' . h($field['label']) . '</legend>
                             ' . $output_options . '
@@ -440,16 +502,10 @@ function pg_submitted_form_fields_markup($liveform, $user, $page_id, $office_use
                 // It goes before the fieldset, not right after the legend: Bootstrap
                 // floats the legend and clears only the element that follows it, so a
                 // hidden input there left the first option squeezed beside the legend.
-                // A new submitted form has no data to replace, so it needs none.
-                $output_hidden = '';
-
-                if ($existing) {
-                    $output_hidden = '<input type="hidden" name="' . $field['id'] . '" />';
-                }
-
+                // A new submitted form needs it too (pg_submitted_form_group_hidden_field()).
                 $output_fields .=
                     '<div class="col-12 my-3 ' . $row_class . '">
-                        ' . $output_hidden . '
+                        ' . pg_submitted_form_group_hidden_field($field, $existing) . '
                         <fieldset>
                             <legend class="form-label fs-md">' . h($field['label']) . '</legend>
                             ' . $output_options . '
@@ -585,7 +641,7 @@ function pg_submitted_form_fields_markup($liveform, $user, $page_id, $office_use
                 $picker_kinds['date'] = true;
                 $output_fields .=
                     '<div class="col-12 md:col-6 lg:col-4 my-3 ' . $row_class . '">
-                        <label class="form-label">' . h($field['label']) . '</label>
+                        <label class="form-label" for="' . h($field['id']) . '">' . h($field['label']) . '</label>
                         ' . $liveform->output_field(array('type'=>'text', 'id' => $field['id'], 'name'=>$field['id'], 'value'=>$field['default_value'], 'size'=>$field['size'], 'class'=>'form-control', 'maxlength'=>'10', 'data-pg-date' => '')) . '
                         ' . $field_required . '
                     </div>';
@@ -595,7 +651,7 @@ function pg_submitted_form_fields_markup($liveform, $user, $page_id, $office_use
                 $picker_kinds['date and time'] = true;
                 $output_fields .=
                     '<div class="col-12 md:col-6 lg:col-4 my-3 ' . $row_class . '">
-                        <label class="form-label">' . h($field['label']) . '</label>
+                        <label class="form-label" for="' . h($field['id']) . '">' . h($field['label']) . '</label>
                         ' . $liveform->output_field(array('type'=>'text', 'id' => $field['id'], 'name'=>$field['id'], 'value'=>$field['default_value'], 'size'=>$field['size'], 'class'=>'form-control', 'maxlength'=>'22', 'data-pg-datetime' => '')) . '
                         ' . $field_required . '
                     </div>';
@@ -610,7 +666,7 @@ function pg_submitted_form_fields_markup($liveform, $user, $page_id, $office_use
                 $picker_kinds['time'] = true;
                 $output_fields .=
                     '<div class="col-12 md:col-6 lg:col-4 my-3 ' . $row_class . '">
-                        <label class="form-label">' . h($field['label']) . '</label>
+                        <label class="form-label" for="' . h($field['id']) . '">' . h($field['label']) . '</label>
                         ' . $liveform->output_field(array('type'=>'text', 'id' => $field['id'], 'name'=>$field['id'], 'value'=>$field['default_value'], 'size'=>$field['size'], 'class'=>'form-control', 'maxlength'=>'11', 'data-pg-time' => '')) . '
                         ' . $field_required . '
                         <div class="form-text text-end">' . lang(array('string' => 'Format: {var:1}', 'vars' => array(pg_time_format_help()))) . '</div>

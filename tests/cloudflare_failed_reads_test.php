@@ -100,6 +100,16 @@ function test_cloudflare_page_reports_failures()
 	pg_assert_contains("\$audit_error .= ': ' . h(", $source, 'the audit log reason is escaped');
 }
 
+// The Audit Logs API returns logs older than "before": the end date itself
+// is asked as the next day, so today's changes are in the default list.
+function test_cloudflare_audit_log_includes_its_end_date()
+{
+	pg_assert_same('2026-12-06', pg_cloudflare_audit_before('2026-12-05'), 'the day after');
+	pg_assert_same('2027-01-01', pg_cloudflare_audit_before('2026-12-31'), 'over a year end');
+	pg_assert_same('2026-03-30', pg_cloudflare_audit_before('2026-03-29'), 'over a clock change');
+	pg_assert_contains('&before=" . pg_cloudflare_audit_before($audit_before)', cloudflare_failed_reads_source(), 'the audit read asks the day after');
+}
+
 // Bandwidth and cached bandwidth sit side by side in MB: the same bytes read
 // the same, so the cached share never looks larger or smaller than it is.
 function test_cloudflare_analytics_cards_use_one_megabyte()
@@ -163,6 +173,11 @@ function test_cloudflare_token_rejected_stops_the_reads()
 	pg_assert_true(pg_cloudflare_token_rejected(array('status' => 200, 'json' => array('errors' => array(array('message' => 'Invalid access token'))))), 'a GraphQL error has no code');
 	pg_assert_false(pg_cloudflare_token_rejected($answer(403, 10000, 'Authentication error')), 'a missing permission still lets the other reads run');
 	pg_assert_false(pg_cloudflare_token_rejected($answer(429, 971, 'Rate limited')), 'a rate limit');
+	// 9109 is also Cloudflare's code for a valid token without one permission
+	// (an audit log read with a zone-only token): it must not stop the reads.
+	pg_assert_true(pg_cloudflare_token_rejected($answer(403, 9109, 'Invalid access token')), '9109 for an unknown token');
+	pg_assert_false(pg_cloudflare_token_rejected($answer(403, 9109, 'Unauthorized to access requested resource')), '9109 for a missing permission');
+	pg_assert_same('Cloudflare refused the API token: it has no permission for this, or it was revoked.', pg_cloudflare_known_reason(9109, 'Unauthorized to access requested resource', 403), 'said as a missing permission');
 	pg_assert_false(pg_cloudflare_token_rejected(array('status' => 0, 'json' => null)), 'no answer');
 	pg_assert_false(pg_cloudflare_token_rejected(array('status' => 200, 'json' => array('success' => true))), 'a good answer');
 

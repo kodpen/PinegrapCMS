@@ -1338,6 +1338,7 @@ $staff_bar = function () use ($el, $link, $span) {
                 $item('staff_enquiries', lang('Group Enquiries')),
                 $item('unit_new', lang('New Pitch or Cabin')),
                 $item('blog_new', lang('New Article')),
+                $item('place_entry', lang('Add a Place to the Map')),
                 $item('inbox', lang('Inbox')),
             ), array('smartActive' => true)),
         )),

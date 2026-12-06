@@ -27,7 +27,7 @@ function test_form_screen_pick_list_choice_labels_escaped()
 	$source = pg_test_form_screen_source('includes/forms/submitted_form_form.php');
 
 	pg_assert_same(0, preg_match('/\$pick_list_options\[\$option\[\'label\'\]\]/', $source), 'pick list choice label used raw as option label');
-	pg_assert_same(1, preg_match('/\$pick_list_options\[h\(\$option\[\'label\'\]\)\]/', $source), 'pick list choice label through h()');
+	pg_assert_contains("'label' => h((string) \$option['label'])", $source, 'pick list choice label through h()');
 	// The option value stays raw: liveform compares it with the stored value.
 	pg_assert_same(1, preg_match('/\'value\' => \$option\[\'value\'\],/', $source), 'pick list option value stays raw');
 }

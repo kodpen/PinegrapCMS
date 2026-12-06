@@ -25,11 +25,11 @@ function test_market_cart_state()
 	pg_assert_same(null, pg_market_cart_state_for(2, 'EUR', 'x', 'none', 'TRY'), 'a rate that is not a number');
 
 	$state = pg_market_cart_state_for(2, 'eur', '0.03', 'end99', 'TRY');
-	pg_assert_same(array('market_id' => 2, 'code' => 'EUR', 'rate' => 0.03, 'rounding' => 'end99'), $state);
+	pg_assert_same(array('market_id' => 2, 'code' => 'EUR', 'rate' => 0.03, 'rounding' => 'end99', 'step' => 1), $state);
 
 	// A market in the base currency rounds at rate 1, whatever the row says.
 	$base = pg_market_cart_state_for(3, 'TRY', 0, 'whole', 'TRY');
-	pg_assert_same(array('market_id' => 3, 'code' => '', 'rate' => 1.0, 'rounding' => 'whole'), $base);
+	pg_assert_same(array('market_id' => 3, 'code' => '', 'rate' => 1.0, 'rounding' => 'whole', 'step' => 1), $base);
 	pg_assert_same(3, pg_market_cart_state_for(3, '', 0, 'bogus', 'TRY')['market_id'], 'no code is base');
 	pg_assert_same('none', pg_market_cart_state_for(3, '', 0, 'bogus', 'TRY')['rounding'], 'an unknown rule is none');
 }

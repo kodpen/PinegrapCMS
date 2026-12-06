@@ -278,3 +278,116 @@ function test_problem_report_card_html()
 	pg_assert_true(preg_match('/href="data:application\/json;charset=utf-8,([^"]*)"/', $html, $match) === 1, 'a data: link');
 	pg_assert_same(pg_problem_report_json($report), rawurldecode(html_entity_decode($match[1], ENT_QUOTES)));
 }
+
+// A query string goes whole, after a path or after a bare script name, and the
+// scrub catches one another source left in.
+function test_problem_report_fold_query_strings()
+{
+	$roots = array('/var/www/site/pinegrap');
+
+	pg_assert_same('Page not found <path>?<query>', pg_problem_report_fold_message('Page not found /shop/cart.php?email=ada&user=john', $roots));
+	pg_assert_same('GET view_log.php?<query> failed', pg_problem_report_fold_message('GET view_log.php?search=john+smith failed', $roots));
+	pg_assert_same(array('query'), pg_problem_report_leaks('edit_user.php?user=john', $roots));
+	pg_assert_same(array(), pg_problem_report_leaks('Is it ready? Yes', $roots));
+}
+
+// A token of letters and digits and a licence key go; a class name stays.
+function test_problem_report_fold_tokens_and_licence_keys()
+{
+	pg_assert_same('Invalid token X given', pg_problem_report_fold_message('Invalid token aZ9kQ2mN7pL4xR8tY1uW3vB6 given'));
+	pg_assert_same('Bearer X.X.abc refused', pg_problem_report_fold_message('Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0In0.abc refused'));
+	pg_assert_same('Licence <key> refused', pg_problem_report_fold_message('Licence ABCD-EFGH-JKMN-PQRS refused'));
+	pg_assert_same('Licence <key> refused', pg_problem_report_fold_message('Licence ABCDEFGHJKMNPQRS refused'));
+	pg_assert_same('Class PinegrapVendorApiClient not found', pg_problem_report_fold_message('Class PinegrapVendorApiClient not found'));
+}
+
+// A path with a non-ASCII folder name goes whole, not up to its first letter
+// outside ASCII; the leak check sees it.
+function test_problem_report_fold_non_ascii_path()
+{
+	pg_assert_same('fopen(<path>): failed', pg_problem_report_fold_message('fopen(/home/kullanıcı/public_html/x.csv): failed'));
+	pg_assert_same(array('path'), pg_problem_report_leaks('in /home/çağrı/x.csv'));
+}
+
+// The MySQL error number is the one before the colon, never a step file's line
+// or a year; a step that failed without MySQL gives 0.
+function test_problem_report_upgrade_mysql_error_number()
+{
+	$failed = pg_problem_report_upgrade(array('version' => '2026.11.0', 'message' => 'Call to undefined function x() (step.php:1234)', 'time' => 1));
+	pg_assert_same(0, $failed['mysql_error'], 'a line number is no MySQL error');
+
+	$failed = pg_problem_report_upgrade(array('version' => '2026.11.0', 'message' => 'Table holds rows from 2025, cannot convert', 'time' => 1));
+	pg_assert_same(0, $failed['mysql_error'], 'a year is no MySQL error');
+
+	$failed = pg_problem_report_upgrade(array('version' => '2026.11.0', 'message' => "MySQL hatası 1146: Table 'x' doesn't exist", 'time' => 1));
+	pg_assert_same(1146, $failed['mysql_error'], 'translated message');
+}
+
+// A class and method of hexadecimal letters is no IPv6 address.
+function test_problem_report_fold_static_call_is_no_ip()
+{
+	pg_assert_same('Call to undefined method Feed::add()', pg_problem_report_fold_message('Call to undefined method Feed::add()'));
+	pg_assert_same('Connect to <ip> refused', pg_problem_report_fold_message('Connect to fe80::1 refused'));
+	pg_assert_same('Connect to <ip> refused', pg_problem_report_fold_message('Connect to ::1 refused'));
+}
+
+// An e-mail address with letters outside ASCII, in its name or its domain,
+// goes whole; the leak check sees it.
+function test_problem_report_fold_non_ascii_email()
+{
+	pg_assert_same('Mail to <email> failed', pg_problem_report_fold_message('Mail to ayşe.yılmaz@example.com failed'));
+	pg_assert_same('Mail to <email> failed', pg_problem_report_fold_message('Mail to ali@çiçek.com failed'));
+	pg_assert_same(array('email'), pg_problem_report_leaks('to ali@çiçek.com'));
+}
+
+// A colon-separated list of paths (open_basedir, include_path) loses every path, not only the first.
+function test_problem_report_fold_path_lists()
+{
+	$roots = array('/var/www/site/pinegrap');
+
+	pg_assert_same('is_readable(): open_basedir restriction in effect. File(<path>) is not within the allowed path(s): (<path>:<path>:<path>)', pg_problem_report_fold_message('is_readable(): open_basedir restriction in effect. File(/home/ada/x) is not within the allowed path(s): (/var/www/site:/tmp:/home/ada/lib)', $roots));
+	pg_assert_same('include_path=.:<path>:<path>', pg_problem_report_fold_message('include_path=.:/usr/share/php:/home/ada/lib', $roots));
+	pg_assert_same(array('path'), pg_problem_report_leaks('allowed path(s): (<path>:/home/ada/lib/)', $roots));
+}
+
+// The last check finds an IPv6 address in its compressed form too.
+function test_problem_report_leaks_compressed_ipv6()
+{
+	pg_assert_same(array('ip'), pg_problem_report_leaks('connect to fe80::1 failed'));
+	pg_assert_same(array('ip'), pg_problem_report_leaks('from 2001:db8::7334'));
+	pg_assert_same(array('ip'), pg_problem_report_leaks('server ::1 refused'));
+	pg_assert_same(array(), pg_problem_report_leaks('Feed::add() failed'));
+	pg_assert_same(array(), pg_problem_report_leaks('2026-12-05T10:00:00Z'));
+	pg_assert_same('connect to <ip> failed', pg_problem_report_scrub(array('m' => 'connect to fe80::1 failed'), array())['m']);
+}
+
+// An IPv6 address that ends in "::" goes whole, not number by number.
+function test_problem_report_fold_ipv6_ending_in_colons()
+{
+	pg_assert_same('allow <ip> denied', pg_problem_report_fold_message('allow 2a02:4780:12:: denied'));
+	pg_assert_same('route <ip>/N', pg_problem_report_fold_message('route 2001:db8::/32'));
+	pg_assert_same('Feed:: is abstract', pg_problem_report_fold_message('Feed:: is abstract'));
+	pg_assert_same(array('ip'), pg_problem_report_leaks('allow 2a02:4780:12:: denied'));
+}
+
+// A step that stopped without a MySQL error (a timeout, a fatal error) is not told as "MySQL error 0".
+function test_problem_report_card_upgrade_without_mysql_error()
+{
+	$failed = pg_problem_report_upgrade(array('version' => '2026.11.0', 'message' => 'The upgrade stopped before it finished.'));
+	$lines = array();
+
+	foreach (pg_problem_report_rows(array('upgrade' => array('failed' => $failed))) as $row) {
+		$lines[$row['name']] = $row['line'];
+	}
+
+	pg_assert_same('2026.11.0 stopped', $lines['Database upgrade']);
+
+	$failed = pg_problem_report_upgrade(array('version' => '2026.11.0', 'message' => 'MySQL error 1062: Duplicate entry'));
+	$lines = array();
+
+	foreach (pg_problem_report_rows(array('upgrade' => array('failed' => $failed))) as $row) {
+		$lines[$row['name']] = $row['line'];
+	}
+
+	pg_assert_same('2026.11.0 stopped with MySQL error 1062', $lines['Database upgrade']);
+}

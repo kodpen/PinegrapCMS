@@ -503,7 +503,7 @@ if ($preset_refusal !== '') {
 
             if ($typed > 0) {
                 $exchange_rate = $typed;
-                $rate_source = (is_array($recorded) && (abs($recorded['rate'] - $typed) < 0.0000005)) ? $recorded['source'] : 'manual';
+                $rate_source = (is_array($recorded) && erp_rate_same($recorded['rate'], $typed)) ? $recorded['source'] : 'manual';
                 $rate_date = ($rate_source === 'manual') ? $doc_date_sql : $recorded['rate_date'];
             } elseif (is_array($recorded)) {
                 $exchange_rate = $recorded['rate'];

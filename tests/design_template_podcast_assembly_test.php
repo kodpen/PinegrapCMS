@@ -55,7 +55,10 @@ function test_podcast_assembly_template_offered()
 	pg_assert_same(141, $tpl['order']);
 	pg_assert_true(!isset($tpl['requires']), 'the template opens without the shop');
 	pg_assert_true(!empty($tpl['catalog']), 'the supporters\' catalog');
-	pg_assert_same(4, count($tpl['highlights']));
+	pg_assert_same(5, count($tpl['highlights']));
+	pg_assert_true(version_compare($tpl['version'], '2.1.0', '>='), 'the subscription and the ratings raised the version');
+	pg_assert_same(array('commerce', 'forms'), $tpl['features'], 'Publish switches on the shop and the designed forms');
+	pg_assert_same(array(), pg_design_template_features_unknown($tpl), 'every feature is a known switch');
 	pg_assert_same(array('root', 'public', 'registration', 'private', 'episodes', 'supporters'), array_keys($tpl['folders']));
 	pg_assert_same('private', $tpl['folders']['private']['access'], 'attachments stay private');
 	pg_assert_same('public', $tpl['folders']['episodes']['access'], 'the recordings play for everyone');

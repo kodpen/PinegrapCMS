@@ -161,7 +161,7 @@ function ws_canvas_chart_tone($channel, $palette)
  */
 function ws_canvas_chart_op_text()
 {
-    return 'chart (kind bar, stacked_bar, line, area, donut, sparkline or figure_tile; theme dark or light, light when left out; board card (the default), slide, square, portrait or story; title, subtitle and note; labels and values for one series, or series of up to five {name, values}, a value of 0 or more per label; highlight, the label whose value is written, the highest when left out; format en or tr for the numbers; a sparkline or a figure tile takes label, value and values, a tile also delta such as +12% and vs): the whole canvas drawn anew by the drawing guide, every text a text layer and every mark its own layer. A chart of one series takes the channel\'s colour at a tone that reads on its board; send it again with changed data to redraw it.';
+    return 'chart (kind bar, stacked_bar, line, area, donut, sparkline or figure_tile; theme dark or light, light when left out; board card (the default), slide, square, portrait or story; title, subtitle and note; labels and values for one series, or series of up to five {name, values}, a value of 0 or more per label; highlight, the label (its text, or its place from 0) whose value is written, the highest when left out; format en or tr for the numbers; a sparkline or a figure tile takes label, value and values, a tile also delta such as +12% and vs): the whole canvas drawn anew by the drawing guide (on a canvas of two scenes or more the open scene alone, fitted to the board it keeps and centred), every text a text layer and every mark its own layer. A chart of one series takes the channel\'s colour at a tone that reads on its board; send it again with changed data to redraw it.';
 }
 
 /**
@@ -306,6 +306,12 @@ function ws_canvas_chart_check($op)
 
     $highlight = $op['highlight'] ?? null;
 
+    // A highlight is the label's place, or the label itself as the operation describes it.
+    if (is_string($highlight)) {
+        $found = array_search(trim($highlight), $labels, true);
+        $highlight = ($found === false) ? -1 : $found;
+    }
+
     if (($highlight !== null) && (!is_int($highlight) || ($highlight < 0) || ($highlight >= count($labels)))) {
         return $fail('chart_data');
     }
@@ -318,24 +324,60 @@ function ws_canvas_chart_check($op)
 }
 
 /**
- * A number as the chart writes it: whole below 10,000, else in thousands
- * with one decimal and K (en) or B (tr). Pure.
+ * A number as the chart writes it: whole below 10,000, else with one
+ * suffix per step of a thousand (en K, M, B, T; tr B, Mn, Mr, Tn) and one
+ * decimal; below one with two significant figures. An axis gives the
+ * decimals of its step, so every label below 10,000 is written exactly;
+ * above it an axis label keeps up to two decimals, so it stays on its
+ * gridline. Pure.
  *
- * @param float  $n
- * @param string $format en or tr
+ * @param float    $n
+ * @param string   $format   en or tr
+ * @param int|null $decimals the axis step's decimals, null for a value
  * @return string
  */
-function ws_canvas_chart_number($n, $format)
+function ws_canvas_chart_number($n, $format, $decimals = null)
 {
     $tr = ($format === 'tr');
 
-    if ($n >= 10000) {
-        $k = round($n / 1000, 1);
-
-        return number_format($k, (floor($k) == $k) ? 0 : 1, $tr ? ',' : '.', $tr ? '.' : ',') . ($tr ? ' B' : 'K');
+    if (($decimals !== null) && ($n < 10000)) {
+        return ($n == 0) ? '0' : number_format($n, $decimals, $tr ? ',' : '.', $tr ? '.' : ',');
     }
 
-    $decimals = (floor($n) == $n) ? 0 : 1;
+    // Below one, two significant figures, so a rate such as 0.012 is not written 0.0.
+    if (($n > 0) && ($n < 1) && (round($n, 1 - (int) floor(log10($n))) < 1)) {
+        $n = round($n, 1 - (int) floor(log10($n)));
+        $decimals = 1;
+
+        while (($decimals < 15) && (abs(round($n, $decimals) - $n) > 1e-12)) {
+            $decimals++;
+        }
+
+        return number_format($n, $decimals, $tr ? ',' : '.', $tr ? '.' : ',');
+    }
+
+    if (round($n, 1) >= 10000) {
+        // One suffix per step of a thousand; a value that rounds to 1,000 of a step is written in the next.
+        $suffixes = $tr ? array(' B', ' Mn', ' Mr', ' Tn') : array('K', 'M', 'B', 'T');
+        $most = ($decimals === null) ? 1 : 2;
+        $step = 0;
+        $v = round($n / 1000, $most);
+
+        while (($v >= 1000) && ($step < 3)) {
+            $step++;
+            $v = round($n / pow(1000, $step + 1), $most);
+        }
+
+        $places = 0;
+
+        while (($places < $most) && (abs(round($v, $places) - $v) > 1e-9)) {
+            $places++;
+        }
+
+        return number_format($v, $places, $tr ? ',' : '.', $tr ? '.' : ',') . $suffixes[$step];
+    }
+
+    $decimals = (floor(round($n, 1)) == round($n, 1)) ? 0 : 1;
 
     return number_format($n, $decimals, $tr ? ',' : '.', $tr ? '.' : ',');
 }
@@ -433,10 +475,10 @@ class WsCanvasChartDraw
         return (string) round($x, 2);
     }
 
-    public function text($name, $x, $y, $words, $role, $colour = null, $anchor = '')
+    public function text($name, $x, $y, $words, $role, $colour = null, $anchor = '', $size = null)
     {
         $t = $this->v['type'][$role];
-        $this->parts[] = '<text id="' . $this->id($name) . '" x="' . $this->n($x) . '" y="' . $this->n($y) . '" font-family="Inter" font-size="' . $t['size'] . '" font-weight="' . $t['weight'] . '" fill="' . ($colour ?: $this->p[$t['ink']]) . '"'
+        $this->parts[] = '<text id="' . $this->id($name) . '" x="' . $this->n($x) . '" y="' . $this->n($y) . '" font-family="Inter" font-size="' . ($size ?: $t['size']) . '" font-weight="' . $t['weight'] . '" fill="' . ($colour ?: $this->p[$t['ink']]) . '"'
             . (($anchor !== '') ? ' text-anchor="' . $anchor . '"' : '') . '>' . htmlspecialchars($words, ENT_QUOTES | ENT_XML1, 'UTF-8') . '</text>';
     }
 
@@ -491,9 +533,17 @@ class WsCanvasChartDraw
             $x = $m;
 
             foreach ($legend as $i => $entry) {
+                $width = 24 + mb_strlen($entry[0]) * $t['label']['size'] * 0.56;
+
+                // An entry that would reach past the board starts the next row.
+                if (($x > $m) && ($x + $width > $w - $m)) {
+                    $x = $m;
+                    $y += $t['label']['size'] + $s['steps'][1];
+                }
+
                 $this->rect('legend-key', $x, $y - 15, 16, 16, $entry[1]);
                 $this->text('legend', $x + 24, $y, $entry[0], 'label');
-                $x += 24 + mb_strlen($entry[0]) * $t['label']['size'] * 0.56 + $g['gutter'];
+                $x += $width + $g['gutter'];
             }
         }
 
@@ -512,12 +562,27 @@ class WsCanvasChartDraw
         return $h - $m - $this->v['type']['axis']['size'] - 14 - (($chart['note'] !== '') ? $this->v['type']['note']['size'] + $this->v['spacing']['plot_note'] : 0);
     }
 
+    // Whether the label at $i is written: every so many, by the widest label and the room between two, and always the last.
+    private function shown($labels, $i, $room, $least = 1)
+    {
+        $n = count($labels);
+        $widest = max(array_map('mb_strlen', $labels)) * $this->v['type']['axis']['size'] * 0.56;
+        $every = max($least, (int) ceil(($widest + 12) / max($room, 1e-9)));
+
+        return ($i === $n - 1) || (($i % $every === 0) && ($n - 1 - $i >= $every));
+    }
+
     // Gridlines and value labels; returns the top value of the axis.
     private function axis($x0, $x1, $top, $bot, $max)
     {
         $m = $this->v['marks'];
         $step = ws_canvas_chart_step($max, $m['ticks_max']);
         $n = max(1, (int) ceil($max / $step - 1e-9));
+        $decimals = 0;
+
+        while (($decimals < 6) && (abs($step * pow(10, $decimals) - round($step * pow(10, $decimals))) > 1e-6)) {
+            $decimals++;
+        }
 
         // The largest value carries its label above it: leave a step free when it would end near the top gridline.
         if ($max > $step * ($n - 0.25)) {
@@ -527,7 +592,7 @@ class WsCanvasChartDraw
         for ($i = 0; $i <= $n; $i++) {
             $y = $bot - ($bot - $top) * $i / $n;
             $this->rect($i ? 'grid' : 'baseline', $x0, $i ? $y : $y - $m['baseline'] / 2, $x1 - $x0, $i ? $m['grid'] : $m['baseline'], $i ? $this->p['grid'] : $this->p['baseline']);
-            $this->text('axis', $x0 - 14, $y + 6, ws_canvas_chart_number($step * $i, $this->format), 'axis', null, 'end');
+            $this->text('axis', $x0 - 14, $y + 6, ws_canvas_chart_number($step * $i, $this->format, $decimals), 'axis', null, 'end');
         }
 
         return $step * $n;
@@ -596,7 +661,9 @@ class WsCanvasChartDraw
                 }
             }
 
-            $this->text('label', $cx, $bot + 32, $chart['labels'][$i], 'axis', null, 'middle');
+            if ($this->shown($chart['labels'], $i, $band)) {
+                $this->text('label', $cx, $bot + 32, $chart['labels'][$i], 'axis', null, 'middle');
+            }
 
             if ($i === $mark) {
                 $this->text('value', $cx, $y($totals[$i]) - 14, ws_canvas_chart_number($totals[$i], $this->format), 'label', $this->p['ink'], 'middle');
@@ -636,7 +703,7 @@ class WsCanvasChartDraw
         $every = max(1, (int) ceil($n / 12));
 
         for ($i = 0; $i < $n; $i++) {
-            if (($i % $every === 0) || ($i === $n - 1)) {
+            if ($this->shown($chart['labels'], $i, $X(1) - $X(0), $every)) {
                 $this->text('label', $X($i), $bot + 32, $chart['labels'][$i], 'axis', null, 'middle');
             }
         }
@@ -662,13 +729,38 @@ class WsCanvasChartDraw
     public function donut($chart, $w, $h)
     {
         $mk = $this->v['marks'];
+        $g = $this->v['grid'];
         $top = $this->head($chart, $w, $h, array());
         $values = $chart['series'][0]['values'];
         $total = array_sum($values);
         $wide = ($w >= 1000);
         $R = $mk['donut_outer'];
         $r = $mk['donut_inner'];
-        $cx = $wide ? $this->v['grid']['margin'] + $R + 90 : $w / 2;
+        $figure = null;
+        $columns = 1;
+        $pitch = 64;
+        $rows = count($values);
+
+        // Under the donut on a narrow board: two legend columns, then a smaller donut, when one column runs past the plot.
+        if (!$wide) {
+            $room = $this->bottom($chart, $h) + $this->v['type']['axis']['size'] + 14 - $top;
+
+            if (2 * $R + 64 + ($rows - 1) * $pitch > $room) {
+                $columns = 2;
+                $pitch = 56;
+                $rows = (int) ceil($rows / 2);
+            }
+
+            $fit = ($room - 64 - ($rows - 1) * $pitch) / 2;
+
+            if ($fit < $R) {
+                $r = round($r * $fit / $R, 2);
+                $figure = (int) round($this->v['type']['figure']['size'] * $fit / $R);
+                $R = round($fit, 2);
+            }
+        }
+
+        $cx = $wide ? $g['margin'] + $R + 90 : $w / 2;
         $cy = $wide ? max($top + $R, ($top + $h) / 2) : $top + $R;
         $a = -M_PI / 2;
         $colour = function ($i) {
@@ -684,30 +776,35 @@ class WsCanvasChartDraw
             }
 
             $b = $a + 2 * M_PI * $value / $total;
-            $gap = (count(array_filter($values)) > 1) ? 0.012 : 0;
-            $large = (($b - $a) > M_PI) ? 1 : 0;
 
             if ($b - $a >= 2 * M_PI - 1e-6) {
                 $b = $a + 2 * M_PI - 0.0001;
             }
 
-            $this->path('slice', 'M' . $point($R, $a + $gap) . 'A' . $R . ' ' . $R . ' 0 ' . $large . ' 1 ' . $point($R, $b - $gap)
-                . 'L' . $point($r, $b - $gap * $R / $r) . 'A' . $r . ' ' . $r . ' 0 ' . $large . ' 0 ' . $point($r, $a + $gap * $R / $r) . 'Z', $colour($i));
+            // The gap between slices, never more than a quarter of a thin slice's inner arc so its arcs keep running forward.
+            $gap = (count(array_filter($values)) > 1) ? min(0.012, ($b - $a) * $r / $R / 4) : 0;
+            $inner = $gap * $R / $r;
+
+            // Each arc's large flag by the turn it draws once the gap is taken off.
+            $this->path('slice', 'M' . $point($R, $a + $gap) . 'A' . $R . ' ' . $R . ' 0 ' . ((($b - $a - 2 * $gap) > M_PI) ? 1 : 0) . ' 1 ' . $point($R, $b - $gap)
+                . 'L' . $point($r, $b - $inner) . 'A' . $r . ' ' . $r . ' 0 ' . ((($b - $a - 2 * $inner) > M_PI) ? 1 : 0) . ' 0 ' . $point($r, $a + $inner) . 'Z', $colour($i));
             $a = $b;
         }
 
-        $this->text('total', $cx, $cy + 20, ws_canvas_chart_number($total, $this->format), 'figure', null, 'middle');
+        $this->text('total', $cx, $cy + 20 * (($figure ?: $this->v['type']['figure']['size']) / $this->v['type']['figure']['size']), ws_canvas_chart_number($total, $this->format), 'figure', null, 'middle', $figure);
 
-        $lx = $wide ? $cx + $R + 110 : $this->v['grid']['margin'];
-        $rx = $w - $this->v['grid']['margin'];
+        $span = ($w - 2 * $g['margin'] - ($columns - 1) * $g['gutter']) / $columns;
         $ly = $wide ? $cy - (count($values) - 1) * 32 : $cy + $R + 64;
 
         foreach ($values as $i => $value) {
-            $y = $ly + $i * 64;
+            $column = (int) floor($i / $rows);
+            $lx = $wide ? $cx + $R + 110 : $g['margin'] + $column * ($span + $g['gutter']);
+            $rx = $wide ? $w - $g['margin'] : $lx + $span;
+            $y = $ly + ($i % $rows) * $pitch;
             $this->rect('legend-key', $lx, $y - 16, 18, 18, $colour($i));
             $this->text('legend', $lx + 32, $y, $chart['labels'][$i], 'label', $this->p['ink']);
             $this->text('legend-share', $rx, $y, round($value / $total * 100) . ' %', 'label', $this->p['ink'], 'end');
-            $this->text('legend-count', $rx - 100, $y, ws_canvas_chart_number($value, $this->format), 'axis', null, 'end');
+            $this->text('legend-count', $rx - (($columns > 1) ? 80 : 100), $y, ws_canvas_chart_number($value, $this->format), 'axis', null, 'end');
         }
     }
 
@@ -739,7 +836,8 @@ class WsCanvasChartDraw
         $this->text('figure', 40, 158, $chart['value'], 'figure');
 
         if ($chart['delta'] !== '') {
-            $up = (substr($chart['delta'], 0, 1) !== '-');
+            // A hyphen, the minus sign or an en dash marks a fall.
+            $up = !preg_match('/^[-\x{2212}\x{2013}]/u', $chart['delta']);
             $c = $up ? $this->p['up'] : $this->p['down'];
             $this->path('delta-arrow', $up ? 'M40 206L49 194L58 206Z' : 'M40 194L49 206L58 194Z', $c);
             $this->text('delta', 66, 207, $chart['delta'], 'label', $c);

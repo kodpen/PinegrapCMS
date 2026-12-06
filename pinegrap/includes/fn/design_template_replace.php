@@ -93,6 +93,44 @@ function pg_design_template_clashes($names, $site)
 }
 
 /**
+ * The clashes the open tabs answer: a page of the same name meets a template
+ * page only while that page's tab is open, as nothing else of its name is
+ * written; one whose tab the operator closed stays on the site. The home
+ * page is kept as it is. Pure.
+ *
+ * @param array      $clashes pg_design_template_clashes()
+ * @param array|null $tabs    the never-saved tabs (pg_design_template_replace_tabs()),
+ *                            null when the editor did not send them
+ * @return array pg_design_template_clashes()
+ */
+function pg_design_template_clashes_for_tabs($clashes, $tabs)
+{
+    if ($tabs === null || !is_array($clashes)) {
+        return $clashes;
+    }
+
+    $open = array();
+
+    foreach ((array) $tabs as $t) {
+        if (is_array($t) && isset($t['key'])) {
+            $open[(string) $t['key']] = true;
+        }
+    }
+
+    $pages = array();
+
+    foreach (isset($clashes['pages']) ? (array) $clashes['pages'] : array() as $row) {
+        if (isset($row['key']) && isset($open[(string) $row['key']])) {
+            $pages[] = $row;
+        }
+    }
+
+    $clashes['pages'] = $pages;
+
+    return $clashes;
+}
+
+/**
  * Whether Publish asks: the site has a home page or a page of a name the
  * template brings. Pure.
  *
@@ -233,18 +271,20 @@ function pg_design_template_site_clashes($names)
  * with neither a home page nor a page of the same name, or for a user who
  * may not set the site up.
  *
- * @param array $tpl
- * @param array $user
+ * @param array      $tpl
+ * @param array      $user
+ * @param array|null $tabs the never-saved tabs, null when not sent: a page
+ *                         whose template tab is closed is no clash
  * @return array ask (bool), and with it heading, legend, choices
  *               (value, icon, title, text), pages (names), home (name), line
  */
-function pg_design_template_replace_preview($tpl, $user)
+function pg_design_template_replace_preview($tpl, $user, $tabs = null)
 {
     if (!is_array($tpl) || !pg_design_template_publish_may($user)) {
         return array('ask' => false);
     }
 
-    $clashes = pg_design_template_site_clashes(pg_design_template_page_names($tpl));
+    $clashes = pg_design_template_clashes_for_tabs(pg_design_template_site_clashes(pg_design_template_page_names($tpl)), $tabs);
 
     if (!pg_design_template_clash_asks($clashes)) {
         return array('ask' => false);
@@ -374,8 +414,11 @@ function pg_design_template_replace_run($tpl, $user, $tabs, $row_ids)
     }
 
     require_once(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php');
+    $refused = array();
     $names = pg_design_template_page_names($tpl);
-    $clashes = pg_design_template_site_clashes($names);
+    // A page whose template tab the operator closed is replaced by nothing:
+    // it stays on the site.
+    $clashes = pg_design_template_clashes_for_tabs(pg_design_template_site_clashes($names), $tabs);
 
     foreach ($clashes['pages'] as $row) {
         $r = pg_recycle_page((int) $row['page_id'], $user);
@@ -384,6 +427,7 @@ function pg_design_template_replace_run($tpl, $user, $tabs, $row_ids)
             $out['binned'][] = (string) $row['page_name'];
         } elseif ($r['message'] !== '') {
             $out['kept'][] = (string) $r['message'];
+            $refused[] = array('name' => (string) $row['page_name'], 'message' => (string) $r['message']);
         }
     }
 
@@ -403,10 +447,7 @@ function pg_design_template_replace_run($tpl, $user, $tabs, $row_ids)
     $out['map'] = $plan['map'];
     pg_design_template_replace_relink_rows($tpl, $row_ids, $plan['map']);
 
-    foreach ($out['binned'] as $name) {
-        $out['items'][] = array('setup' => 'replace', 'key' => 'bin:' . $name, 'icon' => 'bi-trash',
-            'label' => $name, 'line' => lang('Moved to the Recycle Bin'));
-    }
+    $out['items'] = pg_design_template_replace_items($out['binned'], $refused);
 
     if ($out['binned']) {
         log_activity(lang(array(
@@ -416,6 +457,32 @@ function pg_design_template_replace_run($tpl, $user, $tabs, $row_ids)
     }
 
     return $out;
+}
+
+/**
+ * The result lines of "Make this the site's design": one a page moved to the
+ * Recycle Bin, then one a page that could not be moved, with the reason (its
+ * tab keeps the numbered name), drawn as a warning. Pure but for lang().
+ *
+ * @param string[] $binned  the names moved
+ * @param array    $refused list of array('name', 'message')
+ * @return array items as pg_design_template_publish_preview()
+ */
+function pg_design_template_replace_items($binned, $refused)
+{
+    $items = array();
+
+    foreach ((array) $binned as $name) {
+        $items[] = array('setup' => 'replace', 'key' => 'bin:' . $name, 'icon' => 'bi-trash',
+            'label' => (string) $name, 'line' => lang('Moved to the Recycle Bin'));
+    }
+
+    foreach ((array) $refused as $r) {
+        $items[] = array('setup' => 'replace', 'key' => 'kept:' . $r['name'], 'icon' => 'bi-exclamation-triangle',
+            'label' => (string) $r['name'], 'line' => (string) $r['message'], 'tone' => 'warning');
+    }
+
+    return $items;
 }
 
 /**

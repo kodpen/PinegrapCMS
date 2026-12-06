@@ -130,10 +130,37 @@ function pg_mail_connect_button($form, $label, $icon = 'bi-plus-lg')
  */
 function pg_mail_account_sending_kinds($account_id)
 {
+    return pg_mail_account_kinds_of(
+        $account_id,
+        defined('SYSTEM_MAIL_CONNECTION') ? (int) SYSTEM_MAIL_CONNECTION : 0,
+        defined('CAMPAIGN_MAIL_CONNECTION') ? (int) CAMPAIGN_MAIL_CONNECTION : 0,
+        function_exists('pg_mail_campaign_way') ? pg_mail_campaign_way() : ''
+    );
+}
+
+/**
+ * The kinds of mail sent through an account, from the accounts chosen per
+ * kind and the way campaigns leave. Campaigns set to leave the same way as
+ * system e-mail go through system e-mail's account (pg_mail_kind_route()),
+ * whatever account campaigns had before. Pure.
+ *
+ * @param int    $account_id
+ * @param int    $system_id    SYSTEM_MAIL_CONNECTION
+ * @param int    $campaign_id  CAMPAIGN_MAIL_CONNECTION
+ * @param string $campaign_way pg_mail_campaign_way()
+ * @return string[] system, campaign
+ */
+function pg_mail_account_kinds_of($account_id, $system_id, $campaign_id, $campaign_way)
+{
+    $account_id = (int) $account_id;
+    $chosen = array(
+        'system'   => (int) $system_id,
+        'campaign' => ($campaign_way === 'system') ? (int) $system_id : (int) $campaign_id,
+    );
     $kinds = array();
 
-    foreach (array('system' => 'SYSTEM_MAIL_CONNECTION', 'campaign' => 'CAMPAIGN_MAIL_CONNECTION') as $kind => $constant) {
-        if (((int) $account_id > 0) && defined($constant) && ((int) constant($constant) === (int) $account_id)) {
+    foreach ($chosen as $kind => $id) {
+        if (($account_id > 0) && ($id === $account_id)) {
             $kinds[] = $kind;
         }
     }

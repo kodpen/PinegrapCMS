@@ -386,6 +386,7 @@ function ws_direct_action_classes()
         'ws_edit'              => 'message',
         'ws_edit_hold'         => 'message',
         'ws_delete'            => 'message',
+        'ws_delete_check'      => 'message',
         'ws_react'             => 'message',
         'ws_forward'           => 'message',
         'ws_message_seen'      => 'message',

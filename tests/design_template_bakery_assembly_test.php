@@ -208,7 +208,7 @@ function test_bakery_assembly_comment_threads()
 	$tpl = _tpl_threads_tpl('pinegrap-bakery');
 	_tpl_threads_check_no_fixed_block('pinegrap-bakery', array(
 		'booking_messages' => 'comments', 'cake_order_messages' => 'comments', 'conversation_replies' => 'comments',
-		'email_comment' => 'comments', 'enquiry_messages' => 'comments', 'post_comments' => 'comments',
+		'email_comment' => 'comments', 'enquiry_messages' => 'comments', 'post_comments' => 'comments', 'product_reviews' => 'comments',
 	));
 	$labels = array('blog_post' => lang('Comment'), 'cake_order_view' => lang('Message'), 'booking_view' => lang('Message'),
 		'enquiry_view' => lang('Message'), 'conversation' => lang('reply'));
@@ -217,6 +217,11 @@ function test_bakery_assembly_comment_threads()
 		pg_assert_same($label, $c['label'], $key . ': its label');
 		pg_assert_true($c['login'] && $c['auto_publish'], $key . ': signed in, published at once');
 	}
+	// A product's reviews need the shop, as their page does, so they are
+	// checked here for their page's settings (the shop test draws them).
+	$c = _tpl_threads_page($tpl, 'product')['comments'];
+	pg_assert_same(lang('Review'), $c['label'], 'product: its label');
+	pg_assert_true($c['login'] && $c['auto_publish'] && !empty($c['rating']), 'a product\'s reviews carry stars, signed in, published at once');
 	foreach ($threads as $key => $t) {
 		_tpl_threads_check_thread('pinegrap-bakery', $key, $t);
 		_tpl_threads_check_draws('pinegrap-bakery', $key, $t);

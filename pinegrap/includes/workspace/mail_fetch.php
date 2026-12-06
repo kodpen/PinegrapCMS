@@ -43,7 +43,10 @@ define('WS_MAIL_FETCH_MAX_BYTES', 26214400);
  * renumbered (UIDVALIDITY changed), reads by date from the day before it was
  * added (or before its last good read), so years of old mail are not brought
  * in; otherwise every mail past the last UID, read or not, so mail somebody
- * opened in a mail program still reaches the channel.
+ * opened in a mail program still reaches the channel. Mail marked \Deleted
+ * and not yet expunged is never read: a person deleted it in a mail program,
+ * or a move without UID MOVE and UIDPLUS left the original behind, which a
+ * renumbered folder's date search would bring in and move a second time.
  *
  * @param array $box      uidvalidity, last_uid, created_at, ok_at
  * @param array $selected pg_imap_select(): uidvalidity
@@ -56,10 +59,10 @@ function ws_mail_fetch_plan($box, $selected)
     if (($known === 0) || ($known !== (int) $selected['uidvalidity'])) {
         $from = (($known !== 0) && ((int) $box['ok_at'] > 0)) ? (int) $box['ok_at'] : (int) $box['created_at'];
 
-        return array('reset' => true, 'criteria' => 'SINCE ' . pg_imap_search_date(max(0, $from - 86400)));
+        return array('reset' => true, 'criteria' => 'UNDELETED SINCE ' . pg_imap_search_date(max(0, $from - 86400)));
     }
 
-    return array('reset' => false, 'criteria' => 'UID ' . ((int) $box['last_uid'] + 1) . ':*');
+    return array('reset' => false, 'criteria' => 'UNDELETED UID ' . ((int) $box['last_uid'] + 1) . ':*');
 }
 
 /**
@@ -128,6 +131,61 @@ function ws_mail_fetch_message_id($headers)
     $parsed = pg_mail_parse(rtrim((string) $headers, "\r\n") . "\r\n\r\n");
 
     return (string) $parsed['message_id'];
+}
+
+/**
+ * The Message-ID and the sender a header block names, as ws_mail_ingest()
+ * reads them: the ID without brackets, the address in lower case; '' for
+ * none.
+ *
+ * @param string $headers
+ * @return array message_id, from
+ */
+function ws_mail_fetch_head($headers)
+{
+    $parsed = pg_mail_parse(rtrim((string) $headers, "\r\n") . "\r\n\r\n");
+
+    return array(
+        'message_id' => (string) $parsed['message_id'],
+        'from'       => mb_substr(strtolower(trim((string) ($parsed['from']['email'] ?? ''))), 0, 255),
+    );
+}
+
+/**
+ * What a read does with one candidate, from its headers: gone (between the
+ * search and the fetch), known (already in the box: marked or moved, not
+ * downloaded), large (over the limit, left in the box), held (its sender
+ * is over the hourly limit in this run already: left as it is without a
+ * download, so one sender's flood does not spend every download of the run
+ * and keep the mail behind it waiting), end (the run's downloads are spent)
+ * or download. Pure.
+ *
+ * @param array|null $head          the header FETCH item, null when gone
+ * @param bool       $known
+ * @param string     $sender        ws_mail_fetch_head()'s from
+ * @param array      $held_senders  address => true, held in this run
+ * @param int        $downloads     done in this run
+ * @return string gone | known | large | held | end | download
+ */
+function ws_mail_fetch_step($head, $known, $sender, $held_senders, $downloads)
+{
+    if (!is_array($head)) {
+        return 'gone';
+    }
+
+    if ($known) {
+        return 'known';
+    }
+
+    if ((int) ($head['RFC822.SIZE'] ?? 0) > WS_MAIL_FETCH_MAX_BYTES) {
+        return 'large';
+    }
+
+    if (((string) $sender !== '') && isset($held_senders[(string) $sender])) {
+        return 'held';
+    }
+
+    return ((int) $downloads >= WS_MAIL_FETCH_MAX) ? 'end' : 'download';
 }
 
 /**
@@ -254,7 +312,7 @@ function ws_mail_fetch_box($box, $out)
     $stop = null;
 
     if ($candidates) {
-        $heads = pg_imap_uid_fetch($session, $candidates, '(UID RFC822.SIZE BODY.PEEK[HEADER.FIELDS (MESSAGE-ID)])');
+        $heads = pg_imap_uid_fetch($session, $candidates, '(UID RFC822.SIZE BODY.PEEK[HEADER.FIELDS (MESSAGE-ID FROM)])');
 
         if ($heads === null) {
             return $failed();
@@ -262,12 +320,14 @@ function ws_mail_fetch_box($box, $out)
 
         // Mails already in the box, by Message-ID, are not downloaded again.
         $hashes = array();
+        $senders = array();
 
         foreach ($heads as $uid => $head) {
-            $message_id = ws_mail_fetch_message_id((string) pg_imap_fetch_section($head, 'BODY[HEADER'));
+            $parsed = ws_mail_fetch_head((string) pg_imap_fetch_section($head, 'BODY[HEADER'));
+            $senders[$uid] = $parsed['from'];
 
-            if ($message_id !== '') {
-                $hashes[$uid] = ws_mail_hash($message_id, '');
+            if ($parsed['message_id'] !== '') {
+                $hashes[$uid] = ws_mail_hash($parsed['message_id'], '');
             }
         }
 
@@ -281,28 +341,30 @@ function ws_mail_fetch_box($box, $out)
         }
 
         $downloads = 0;
+        $held_senders = array();
 
         foreach ($candidates as $uid) {
-            if (!isset($heads[$uid])) {
-                // Gone between the search and the fetch (moved or expunged).
-                $outcomes[$uid] = 'done';
-                continue;
-            }
+            $step = ws_mail_fetch_step($heads[$uid] ?? null, isset($hashes[$uid], $known[$hashes[$uid]]), $senders[$uid] ?? '', $held_senders, $downloads);
 
-            if (isset($hashes[$uid], $known[$hashes[$uid]])) {
-                $outcomes[$uid] = 'done';
-                $taken[] = $uid;
-                continue;
-            }
-
-            if ((int) ($heads[$uid]['RFC822.SIZE'] ?? 0) > WS_MAIL_FETCH_MAX_BYTES) {
-                $outcomes[$uid] = 'done';
-                $out['skipped']++;
-                continue;
-            }
-
-            if ($downloads >= WS_MAIL_FETCH_MAX) {
+            if ($step === 'end') {
                 break;
+            }
+
+            if ($step === 'held') {
+                $outcomes[$uid] = 'held';
+                continue;
+            }
+
+            if ($step !== 'download') {
+                $outcomes[$uid] = 'done';
+
+                if ($step === 'known') {
+                    $taken[] = $uid;
+                } elseif ($step === 'large') {
+                    $out['skipped']++;
+                }
+
+                continue;
             }
 
             $body = pg_imap_uid_fetch($session, array($uid), '(UID BODY.PEEK[])');
@@ -334,6 +396,11 @@ function ws_mail_fetch_box($box, $out)
 
             if ($outcome === 'held') {
                 $outcomes[$uid] = 'held';
+
+                if (($senders[$uid] ?? '') !== '') {
+                    $held_senders[$senders[$uid]] = true;
+                }
+
                 continue;
             }
 
@@ -346,13 +413,7 @@ function ws_mail_fetch_box($box, $out)
         }
     }
 
-    if ($taken && ($session['error'] === '')) {
-        if ((string) $box['after_fetch'] === 'move') {
-            pg_imap_uid_move($session, $taken, (string) ($settings['move_folder'] ?? ''));
-        } else {
-            pg_imap_uid_mark_seen($session, $taken);
-        }
-    }
+    $after = ($session['error'] === '') ? ws_mail_fetch_after($session, (string) $box['after_fetch'], (string) ($settings['move_folder'] ?? ''), $taken) : '';
 
     $out['uidvalidity'] = $selected['uidvalidity'];
     $out['last_uid'] = ws_mail_fetch_cursor((int) $box['last_uid'], $plan['reset'], $selected['uidnext'], $outcomes);
@@ -377,7 +438,38 @@ function ws_mail_fetch_box($box, $out)
         return array_merge($out, array('error' => $stop));
     }
 
+    if ($after !== '') {
+        return array_merge($out, array('error' => $after));
+    }
+
     return array_merge($out, array('ok' => true));
+}
+
+/**
+ * Marks the mail a read took as read, or moves it to the box's folder for
+ * read mail. A move the server refuses (the folder is not there) leaves the
+ * mail where it was and is the run's error, so the box's state says so;
+ * the session stays usable for the Sent folder after it.
+ *
+ * @param array  $session
+ * @param string $after_fetch seen | move
+ * @param string $move_folder
+ * @param int[]  $taken
+ * @return string '' when done, else move_folder
+ */
+function ws_mail_fetch_after(&$session, $after_fetch, $move_folder, $taken)
+{
+    if (!$taken) {
+        return '';
+    }
+
+    if ((string) $after_fetch === 'move') {
+        return pg_imap_uid_move($session, $taken, (string) $move_folder) ? '' : 'move_folder';
+    }
+
+    pg_imap_uid_mark_seen($session, $taken);
+
+    return '';
 }
 
 /**
@@ -398,7 +490,34 @@ function ws_mail_fetch_records_bounce($box, $raw)
         return false;
     }
 
-    return pg_mail_bounce_record_dsn(pg_mail_parse_dsn($raw));
+    $dsn = pg_mail_parse_dsn($raw);
+    $match = pg_mail_bounce_dsn_match($dsn, pg_mail_bounce_key());
+
+    // The same report read again (a held mail before it keeps the position,
+    // or a renumbered folder's date search finds it) is taken without a
+    // second record: each soft one counted again blocked the address.
+    if (($match !== null) && ws_mail_fetch_bounce_known(pg_mail_bounce_row($match['address']), $dsn)) {
+        return true;
+    }
+
+    return pg_mail_bounce_record_dsn($dsn);
+}
+
+/**
+ * Whether a bounce report is the one the address's record already holds:
+ * the same returned message and the same kind. Pure.
+ *
+ * @param array|null $row mail_bounces row (kind, message_id), null for none
+ * @param array      $dsn pg_mail_parse_dsn() (kind, original_id)
+ * @return bool
+ */
+function ws_mail_fetch_bounce_known($row, $dsn)
+{
+    // Kept cut to its column (pg_mail_bounce_record()).
+    $original = substr(trim((string) ($dsn['original_id'] ?? '')), 0, 255);
+
+    return is_array($row) && ($original !== '') && ((string) ($row['message_id'] ?? '') === $original)
+        && ((string) ($row['kind'] ?? '') === (string) ($dsn['kind'] ?? ''));
 }
 
 /**

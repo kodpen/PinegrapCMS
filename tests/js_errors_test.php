@@ -221,3 +221,27 @@ function test_js_errors_store_and_read()
 
 	pg_assert_same(array(), pg_js_error_read($file), 'no file');
 }
+
+// A query string without a scheme or a leading slash goes too.
+function test_js_errors_fold_query_strings()
+{
+	pg_assert_same('Error: GET view_log.php?<query> failed', pg_js_error_fold_message('Error: GET view_log.php?search=john+smith failed'));
+	pg_assert_same('Error: Is it ready? Yes', pg_js_error_fold_message('Error: Is it ready? Yes'));
+}
+
+// A token of letters and digits and a licence key go; a name stays.
+function test_js_errors_fold_tokens_and_licence_keys()
+{
+	pg_assert_same('Error: Invalid token X given', pg_js_error_fold_message('Error: Invalid token aZ9kQ2mN7pL4xR8tY1uW3vB6 given'));
+	pg_assert_same('Error: Invalid token X given', pg_js_error_fold_message('Error: Invalid token 7f3a9b2c1d4e5f60718293a4b5c6d7e8 given'));
+	pg_assert_same('Error: Licence <key> refused', pg_js_error_fold_message('Error: Licence abcd-efgh-jkmn-pqrs refused'));
+	pg_assert_same('TypeError: pgLicenseKeyMask is not a function', pg_js_error_fold_message('TypeError: pgLicenseKeyMask is not a function'));
+}
+
+// A name pair of hexadecimal letters is no IPv6 address.
+function test_js_errors_fold_static_call_is_no_ip()
+{
+	pg_assert_same('TypeError: Feed::add is not a function', pg_js_error_fold_message('TypeError: Feed::add is not a function'));
+	pg_assert_same('Error: connect <ip> refused', pg_js_error_fold_message('Error: connect fe80::1 refused'));
+	pg_assert_same('Error: connect <ip> refused', pg_js_error_fold_message('Error: connect ::1 refused'));
+}

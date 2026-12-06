@@ -417,6 +417,21 @@ function pg_oauth_token_from_code($client) {
 
 	pg_oauth_check_resource($row['resource']);
 
+	// A resource named only on the token request narrows the tokens to it,
+	// stored in the site's own spelling like one named on the authorization
+	// request; pg_oauth_check_resource() has already refused an unknown one.
+	$asked_resource = '';
+
+	if (pg_oauth_form_value('resource') !== '') {
+
+		$resources = pg_oauth_resources();
+
+		$asked_resource = rtrim($resources[pg_oauth_resource_key(pg_oauth_form_value('resource'))], '/');
+
+	}
+
+	$resource = pg_oauth_issued_resource((string)$row['resource'], $asked_resource);
+
 	// Claimed before anything is issued, and only by the request whose update
 	// changed the row: two requests racing with the same code cannot both
 	// get tokens.
@@ -441,7 +456,7 @@ function pg_oauth_token_from_code($client) {
 		(string)$client['software_version'], array(
 			'client_id' => (int)$client['id'],
 			'scopes'    => $consented,
-			'resource'  => (string)$row['resource']
+			'resource'  => $resource
 		));
 
 	db("UPDATE oauth_codes SET device_id = '" . (int)$issued['device_id'] . "'

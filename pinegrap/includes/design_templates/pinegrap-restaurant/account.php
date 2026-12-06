@@ -137,6 +137,7 @@ $account_pages[] = array(
                     $staff_shortcut('bi-journal-text', lang('New Article'), lang('Write for the Kitchen Journal; the article appears there as soon as you send it.'), '{{page:blog_new}}'),
                     $staff_shortcut('bi-chat-dots', lang('All Conversations'), lang('Every message from the contact page. Answer below each one.'), '{{page:inbox}}'),
                     $staff_shortcut('bi-person-plus', lang('Add to the Staff Directory'), lang('Add a colleague to the directory customers see.'), '{{page:staff_entry}}'),
+                    $staff_shortcut('bi-geo-alt', lang('Add a Place'), lang('Add the restaurant\'s address with its hours and the way there; it appears on the getting-here page\'s map.'), '{{page:place_entry}}'),
                 ), '4'),
                 $el('div', 'alert alert-secondary d-flex gap-2 mt-4 mb-0', lang('Access Note'), array(
                     $icon('bi-info-circle', 'mt-1'),
@@ -244,6 +245,30 @@ $account_pages[] = $staff_form_page('staff_entry', lang('add-to-staff-directory'
         'schema_type'          => 'ItemPage',
         'confirmation_message' => lang('The person is in the staff directory.'),
         'confirmation_page_id' => '{{tab:staff_directory}}',
+    ));
+
+// The restaurant's places, the getting-here page's map (its Restaurant
+// Places list): the coordinates come from the two number fields, the rest
+// from the fields' names (name, address, hours, phone). The restaurant
+// itself is written in when the form is made, so the map does not open
+// empty.
+$account_pages[] = $staff_form_page('place_entry', lang('add-a-place'), lang('Add a Place'),
+    lang('Each place is a card on the getting-here page, and a marker once the map is on.'), 'place_form',
+    array(
+        'form_name'            => lang('Restaurant Places'),
+        'collection'           => 1,
+        'schema_type'          => 'ItemPage',
+        'confirmation_message' => lang('The place is on the getting-here page.'),
+        'confirmation_page_id' => '{{tab:location}}',
+        'sample_records'       => array(array(
+            'name'         => lang('The Restaurant'),
+            'address'      => $restaurant['address'],
+            'hours'        => $hours_line,
+            'phone'        => $restaurant['phone'],
+            'latitude'     => '41.0256',
+            'longitude'    => '28.9744',
+            'getting_here' => lang('From the market square take Market Lane past the fountain; we are on the left with the green door.'),
+        )),
     ));
 
 // ── Account e-mails ─────────────────────────────────────────────────────
@@ -574,6 +599,30 @@ $account_widgets = array(
                 $col(array($field('rt-staff-phone', lang('Phone'), $input('rt-staff-phone', 'tel', 'phone', 'off', false))), '6'),
             ), '3'),
             $field('rt-staff-bio', lang('A few words'), $textarea('rt-staff-bio', 'bio', 3, false)),
+            $submit(lang('Add')),
+            $loop(array()),
+        )),
+    ),
+
+    // A place of the restaurant: its name, address, hours and phone as the
+    // map's cards show them, its latitude and longitude for the marker, and
+    // the way there.
+    'place_form' => array(
+        'page'   => 'place_entry',
+        'slug'   => 'form',
+        'config' => array('regionType' => 'custom_form', 'form_source' => 'page'),
+        'tree'   => $widget_root(array(
+            $row(array(
+                $col(array($field('rt-place-name', lang('Name'), $input('rt-place-name', 'text', 'name', 'off'))), '6'),
+                $col(array($field('rt-place-phone', lang('Phone'), $input('rt-place-phone', 'tel', 'phone', 'off', false))), '6'),
+                $col(array($field('rt-place-address', lang('Address'), $input('rt-place-address', 'text', 'address', 'off'))), '12'),
+                $col(array($field('rt-place-hours', lang('Opening hours'), $input('rt-place-hours', 'text', 'hours', 'off', false))), '12'),
+                $col(array($field('rt-place-lat', lang('Latitude'), $input('rt-place-lat', 'number', 'latitude', 'off', false, array('kind' => 'number'),
+                    array($attr('step', 'any'), $attr('min', '-90'), $attr('max', '90'))))), '6'),
+                $col(array($field('rt-place-lng', lang('Longitude'), $input('rt-place-lng', 'number', 'longitude', 'off', false, array('kind' => 'number'),
+                    array($attr('step', 'any'), $attr('min', '-180'), $attr('max', '180'))))), '6'),
+            ), '3'),
+            $field('rt-place-way', lang('How to get here'), $textarea('rt-place-way', 'getting_here', 2, false)),
             $submit(lang('Add')),
             $loop(array()),
         )),

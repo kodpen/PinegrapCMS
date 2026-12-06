@@ -18,7 +18,8 @@ description: Home Services template (pinegrap-homeservices): services and team a
 - Team: a collection (name, role, years, summary, photo), no link to site users.
 - A visit booking and an estimate request are requests, never a confirmed slot: service and area by `_cf.url_param`, the visit day with `min_date` today and a time window pick list, consent linking `privacy`, office-only status, messages on the record page's Comments widget (the estimate itself is a staff message), `submitter_only` view, the account's and staff's lists. Estimate photos go to the `private` folder.
 - Areas, visit days, call-out notes, the price guide, why-us and how-it-works are page content from parts.php's data.
-- Not built: live slot availability, a technician calendar, a postcode checker, price calculators, paying a visit online, recurring visits.
+- 2.1.0: a free-time visit page ([[design-template-homeservices-booking]]).
+- Not built: a technician calendar on the request form, a postcode checker, price calculators, paying a visit online, recurring visits.
 
 ## What is the phs- look?
 - `phs-brand`, `phs-display`, `phs-eyebrow`, `phs-lift`, `phs-price` (tabular figures), `phs-quote`; Manrope headings, Source Sans 3 body. Field and section ids `hs-`. No fixed date in the sample (visit days are words); no `opacity-*` on text.

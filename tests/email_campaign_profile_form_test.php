@@ -370,6 +370,29 @@ function test_email_campaign_profile_follow_problem()
 	pg_assert_same('', pg_email_campaign_profile_follow_problem(0, 12, $follows, $ids), 'a new profile');
 }
 
+// A profile a flow was made of makes no more campaigns once its chain is a
+// flow: a profile set to follow it would join that chain, vanish from My
+// Campaign Profiles and open the flow, which never sends it. Before, the
+// form and the import saved such a trigger.
+function test_email_campaign_profile_follow_converted()
+{
+	$follows = array(2 => 1);
+	$ids = array_flip(array(1, 2, 5));
+	$converted = array(1 => 70, 2 => 70);
+	$flow = lang('The profile it is to follow became a flow; add the e-mail to the flow instead.');
+
+	pg_assert_same($flow, pg_email_campaign_profile_follow_problem(0, 1, $follows, $ids, $converted), 'a converted head');
+	pg_assert_same($flow, pg_email_campaign_profile_follow_problem(5, 2, $follows, $ids, $converted), 'a converted follower');
+	pg_assert_same('', pg_email_campaign_profile_follow_problem(0, 5, $follows, $ids, $converted), 'a profile left');
+	pg_assert_same('', pg_email_campaign_profile_follow_problem(0, 1, $follows, $ids), 'no conversion');
+
+	$form = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/email_campaign_profile_form.php');
+	$import = (string) file_get_contents(PG_FUNCTIONS_DIR . '/import_email_campaign_profiles.php');
+
+	pg_assert_contains('pg_email_campaign_profile_follow_problem($profile_id, $liveform->get_field_value(\'email_campaign_profile_id\')', $form, 'the form runs the shared check');
+	pg_assert_contains('$follows, $profile_ids, $converted)', $import, 'the import passes the converted profiles');
+}
+
 // The import writes no row the shared check refuses and keeps its map current.
 function test_email_campaign_profile_import_checks_rings()
 {

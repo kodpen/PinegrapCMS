@@ -56,7 +56,9 @@ function test_florist_assembly_template_offered()
 	pg_assert_same(121, $tpl['order']);
 	pg_assert_true(!isset($tpl['requires']), 'the template opens without the shop');
 	pg_assert_true(!empty($tpl['catalog']), 'the bouquets, bundles, extras and gift cards\' catalog');
-	pg_assert_same(4, count($tpl['highlights']));
+	pg_assert_same(5, count($tpl['highlights']));
+	pg_assert_same('2.1.0', $tpl['version'], 'gift card, reviews and Favourites');
+	pg_assert_same(array('forms', 'commerce'), $tpl['features'], 'Publish switches on the forms and the shop');
 	pg_assert_same(array('root', 'public', 'registration', 'private'), array_keys($tpl['folders']));
 	pg_assert_same('organic', $tpl['look']);
 	pg_assert_same('coral', $tpl['palette'], 'the palette the e-mails\' rose is made for');
@@ -182,15 +184,16 @@ function test_florist_assembly_comment_threads()
 	_tpl_threads_check_no_fixed_block('pinegrap-florist', array(
 		'conversation_replies' => 'comments', 'email_comment' => 'comments',
 		'request_messages' => 'comments', 'event_messages' => 'comments',
-		'subscription_messages' => 'comments', 'post_comments' => 'comments',
+		'subscription_messages' => 'comments', 'post_comments' => 'comments', 'product_reviews' => 'comments',
 	));
-	$labels = array('blog_post' => lang('Comment'), 'request_view' => lang('Message'),
+	$labels = array('blog_post' => lang('Comment'), 'product' => lang('Review'), 'request_view' => lang('Message'),
 		'event_enquiry_view' => lang('Message'), 'subscription_view' => lang('Message'), 'conversation' => lang('reply'));
 	foreach ($labels as $key => $label) {
 		$c = _tpl_threads_page($tpl, $key)['comments'];
 		pg_assert_same($label, $c['label'], $key . ': its label');
 		pg_assert_true($c['login'] && $c['auto_publish'], $key . ': signed in, published at once');
 	}
+	pg_assert_true(!empty(_tpl_threads_page($tpl, 'product')['comments']['rating']), 'a product\'s reviews carry stars');
 	foreach (_test_fl_asm_threads() as $key => $t) {
 		_tpl_threads_check_thread('pinegrap-florist', $key, $t);
 		_tpl_threads_check_draws('pinegrap-florist', $key, $t);

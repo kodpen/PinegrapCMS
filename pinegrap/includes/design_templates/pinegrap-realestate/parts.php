@@ -415,6 +415,7 @@ $footer = function () use ($el, $para, $link, $icon, $span, $heading, $hours, $a
                     $list(array(
                         $link(lang('All Listings'), '{{page:listings}}', $plain),
                         $link(lang('Free Valuation'), '{{page:valuation}}', $plain),
+                        $link(lang('Book a Viewing Online'), '{{page:book_online}}', $plain),
                         $link(lang('My Viewings'), '{{page:my_viewings}}', $plain),
                         $link(lang('My Valuations'), '{{page:my_valuations}}', $plain),
                         $link(lang('My Account'), '{{page:my_account}}', $plain),
@@ -925,6 +926,7 @@ $staff_bar = function () use ($el, $link, $span) {
                 $item('staff_valuations', lang('All Valuations')),
                 $item('blog_new', lang('New Article')),
                 $item('staff_entry', lang('Add to the Staff Directory')),
+                $item('place_entry', lang('Add an Office to the Map')),
                 $item('inbox', lang('Inbox')),
             ), array('smartActive' => true)),
         )),

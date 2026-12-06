@@ -239,3 +239,73 @@ function test_erp_quote_template_lines_drop_deleted_products()
 	pg_assert_same(150000, $kept[1]['unit_price'], 'its price stays');
 	pg_assert_same(1, $known['dropped'], 'one line lost its product');
 }
+
+// A template keeps the currency its prices are in beside its lines; one kept
+// before carries none.
+function test_erp_quote_template_keeps_its_currency()
+{
+	$line = erp_quote_templates_test_line();
+
+	$json = erp_quote_template_encode(array($line), 'try');
+	pg_assert_same(array('lines', 'currency'), array_keys(json_decode($json, true)), 'lines and the currency');
+	pg_assert_same('TRY', erp_quote_template_currency($json), 'the code comes back upper case');
+	pg_assert_same(array($line), erp_quote_template_lines($json), 'the lines are unchanged');
+
+	pg_assert_same('', erp_quote_template_currency(erp_quote_template_encode(array($line))), 'no currency given, none kept');
+	pg_assert_same('', erp_quote_template_currency(json_encode(array('lines' => array($line)))), 'an old template names none');
+	pg_assert_same('', erp_quote_template_currency(json_encode(array('lines' => array(), 'currency' => 'TRYX'))), 'not a currency code');
+	pg_assert_same('', erp_quote_template_currency(json_encode(array('lines' => array(), 'currency' => array('TRY')))), 'not text');
+	pg_assert_same('', erp_quote_template_currency('not json'), 'broken data names none');
+}
+
+// Into the template's own currency the prices fill; into another one they
+// come empty; a template naming none fills them and asks for a check on a
+// quote outside the main currency.
+function test_erp_quote_template_fill_prices_by_currency()
+{
+	$lines = array(
+		erp_quote_templates_test_line(),
+		erp_quote_templates_test_line(array('product_id' => 0, 'description' => 'Labour', 'unit_price' => 0)),
+		erp_quote_templates_test_line(array('product_id' => 14, 'unit_price' => 2500)),
+	);
+
+	$same = erp_quote_template_fill_prices($lines, 'TRY', 'try', 'TRY');
+	pg_assert_same($lines, $same['lines'], 'same currency: the lines fill as kept');
+	pg_assert_false($same['empty_prices'], 'no price is emptied');
+	pg_assert_same(0, $same['emptied'], 'none counted');
+	pg_assert_false($same['check'], 'no check asked');
+
+	$other = erp_quote_template_fill_prices($lines, 'TRY', 'USD', 'TRY');
+	pg_assert_true($other['empty_prices'], 'another currency: the prices come empty');
+	pg_assert_same(array(0, 0, 0), array_column($other['lines'], 'unit_price'), 'no price is filled');
+	pg_assert_same(2, $other['emptied'], 'the prices that were kept are counted');
+	pg_assert_false($other['check'], 'the warning counts them instead');
+	foreach (array('product_id', 'description', 'quantity', 'unit_code', 'discount_rate', 'tax_rate', 'tax2_rate', 'withholding_code', 'withholding_rate') as $key) {
+		pg_assert_same(array_column($lines, $key), array_column($other['lines'], $key), $key . ' fills as kept');
+	}
+
+	$foreign = erp_quote_template_fill_prices($lines, 'USD', 'TRY', 'TRY');
+	pg_assert_true($foreign['empty_prices'], 'a USD template into a main-currency quote: empty too');
+
+	$old_main = erp_quote_template_fill_prices($lines, '', 'TRY', 'TRY');
+	pg_assert_same($lines, $old_main['lines'], 'no currency recorded: the prices fill as they are');
+	pg_assert_false($old_main['empty_prices'], 'nothing emptied');
+	pg_assert_false($old_main['check'], 'a main-currency quote asks no check');
+
+	$old_other = erp_quote_template_fill_prices($lines, '', 'USD', 'TRY');
+	pg_assert_same($lines, $old_other['lines'], 'no currency recorded: filled on another-currency quote too');
+	pg_assert_true($old_other['check'], 'and the prices are to be checked');
+
+	$unset = erp_quote_template_fill_prices($lines, '', '', 'TRY');
+	pg_assert_false($unset['check'], 'a quote with no currency yet is in the main one');
+}
+
+// The screen keeps the quote's currency with "Save as template" and fills
+// through the currency rule.
+function test_erp_quote_screen_reads_the_template_currency()
+{
+	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/add_erp_quote.php');
+
+	pg_assert_contains('erp_quote_template_fill_prices(', $screen, 'the fill compares the currencies');
+	pg_assert_contains("\$read['data']['currency']", $screen, 'the save passes the quote\'s currency');
+}

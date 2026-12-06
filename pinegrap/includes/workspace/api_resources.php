@@ -5706,6 +5706,9 @@ function ws_api_task_present($viewer, $task, $warnings = array(), $known = null)
         'waiting_changes'   => (int) ($waiting[$id] ?? 0),
         // The labels it carries, the team's first (labels.php).
         'labels'            => isset($known['labels'][$id]) ? $known['labels'][$id] : (ws_task_labels_map(array($id))[$id] ?? array()),
+        // The column of its channel's board it stands in, null when the
+        // channel made no column of its own (channel_stages.php).
+        'stage'             => ws_api_task_stage_present(ws_task_stage($task)),
         // The task whose checklist item it was made of (subtasks.php).
         'parent'            => ((int) ($task['parent_task_id'] ?? 0) > 0) ? (int) $task['parent_task_id'] : null,
         'created_at'        => api_time($task['created_at']),
@@ -5751,6 +5754,7 @@ function ws_api_task_schema()
         'assistant_working' => 'string?',
         'waiting_changes'   => 'integer',
         'labels'            => array(array('id' => 'integer', 'name' => 'string', 'tone' => 'string', 'scope' => 'string', 'channel_id' => 'integer?', 'archived' => 'boolean')),
+        'stage'             => 'object?',
         'parent'            => 'integer?',
         'created_at'        => 'datetime',
         'updated_at'        => 'datetime',
@@ -6246,7 +6250,8 @@ function ws_api_task_notes_list($params)
     $out = array();
 
     if (ws_task_work_ready()) {
-        foreach ((array) db_items("SELECT * FROM ws_task_notes WHERE task_id = '" . (int) $task['id'] . "' AND deleted_at = 0 ORDER BY created_at, id LIMIT 500") as $row) {
+        // The newest 500, oldest first, as the drawer lists them (ws_task_notes()).
+        foreach (array_reverse((array) db_items("SELECT * FROM ws_task_notes WHERE task_id = '" . (int) $task['id'] . "' AND deleted_at = 0 ORDER BY created_at DESC, id DESC LIMIT 500")) as $row) {
             $out[] = ws_api_task_note_present($viewer, $row);
         }
     }

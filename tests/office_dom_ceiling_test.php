@@ -326,8 +326,9 @@ function test_office_dom_reader_text_matches_read_string()
 	foreach ($snippets as $snippet) {
 		$xml = '<sst>' . $snippet . '<si><t>sonraki</t></si></sst>';
 
+		// A phonetic run (rPh) is not part of the text Excel shows.
 		$reference = new XMLReader();
-		$reference->XML($xml);
+		$reference->XML(preg_replace('~<rPh\b[^>]*>.*?</rPh>~s', '', $xml));
 
 		while ($reference->read() && ($reference->name !== 'si')) {
 		}

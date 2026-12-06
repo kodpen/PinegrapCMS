@@ -104,7 +104,7 @@ function test_planetarium_shop_widgets_point_at_each_other()
 {
 	$d = _test_plshop_load();
 	$w = $d['shop']['widgets'];
-	pg_assert_same(array('ticket_catalog', 'membership_catalog', 'cart_link', 'product_detail', 'cart', 'checkout', 'order_view', 'email_order'), array_keys($w));
+	pg_assert_same(array('ticket_catalog', 'membership_catalog', 'cart_link', 'product_detail', 'product_reviews', 'cart', 'checkout', 'order_view', 'email_order'), array_keys($w));
 	$placed = array();
 	foreach ($d['pages'] as $p) {
 		preg_match_all('/"templateWidget":"([a-z_]+)"/', json_encode($p['tree']), $m);
@@ -170,6 +170,8 @@ function test_planetarium_shop_links_ids_and_classes()
 			}
 			$id = (string)($n['props']['id'] ?? '');
 			if ($id === '') continue;
+			// The review form's fields keep the Comments widget's own ids.
+			if ($key === 'widget product_reviews' && strpos($id, 'comment_') === 0) continue;
 			pg_assert_true(strpos($id, 'plm-') === 0, "$key: id $id is the template's");
 			pg_assert_false(isset($ids[$id]), "id $id once");
 			$ids[$id] = true;
@@ -186,7 +188,10 @@ function test_planetarium_shop_links_ids_and_classes()
 	pg_assert_same(range(1, max($set)), $set, 'buy_tickets: no heading level skipped');
 	// No year or month in the pages' words (an old page a year later); the
 	// catalog's prices are figures, not years.
+	// The review stars' SVG namespace (http://www.w3.org/2000/svg) is markup,
+	// not words.
 	$json = json_encode(array($d['pages'], $d['shop']['widgets']), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+	$json = str_replace('http://www.w3.org/2000/svg', '', $json);
 	pg_assert_false((bool)preg_match('/\b(19|20)[0-9]{2}\b/', $json), 'no year in the shop');
 	pg_assert_false((bool)preg_match('/\b(January|February|March|April|June|July|August|September|October|November|December)\b/', $json), 'no month in the shop');
 }

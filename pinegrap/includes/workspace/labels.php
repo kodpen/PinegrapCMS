@@ -632,6 +632,30 @@ function ws_task_labels_pick($asked, $labels, $current, $channel_id)
 }
 
 /**
+ * The labels a task keeps when it moves to another channel: the team's and
+ * the new channel's own; another channel's label is offered only there, so
+ * it leaves with the move. Pure.
+ *
+ * @param array[] $labels     the task's labels: id, channel_id (0 or null the team's)
+ * @param int     $channel_id the channel the task moves to (0 none)
+ * @return int[] label ids, in the order given
+ */
+function ws_task_labels_kept_in($labels, $channel_id)
+{
+    $ids = array();
+
+    foreach ((array) $labels as $label) {
+        $own = (int) ($label['channel_id'] ?? 0);
+
+        if (($own === 0) || ($own === (int) $channel_id)) {
+            $ids[] = (int) $label['id'];
+        }
+    }
+
+    return $ids;
+}
+
+/**
  * The sentence for refused task labels.
  *
  * @param string $error ws_task_labels_pick()'s
@@ -653,6 +677,35 @@ function ws_task_labels_error_text($error)
         default:
             return lang('The labels must be a list of label ids.');
     }
+}
+
+/**
+ * The labels asked for that a person may name on a task: a channel's label
+ * of a channel they cannot read counts as missing, unless the task carries
+ * it already (who may change a task without reading its channel, as one of
+ * its people, keeps the labels on it). Pure but for the callback.
+ *
+ * @param array[]  $rows     ws_labels rows asked for
+ * @param int[]    $current  the task's label ids now
+ * @param callable $can_read channel id => bool
+ * @return array id => row
+ */
+function ws_task_labels_known($rows, $current, $can_read)
+{
+    $current = array_map('intval', (array) $current);
+    $out = array();
+
+    foreach ((array) $rows as $row) {
+        $id = (int) $row['id'];
+
+        if (((int) $row['channel_id'] > 0) && !in_array($id, $current, true) && !$can_read((int) $row['channel_id'])) {
+            continue;
+        }
+
+        $out[$id] = $row;
+    }
+
+    return $out;
 }
 
 /**
@@ -679,19 +732,15 @@ function ws_task_labels_check($viewer, $task, $asked)
     }
 
     $labels = array();
+    $current = ws_task_label_ids($task['id']);
 
     if (!empty($wanted)) {
-        foreach ((array) db_items("SELECT * FROM ws_labels WHERE id IN (" . implode(',', array_unique($wanted)) . ")") as $row) {
-            // A channel's label the person cannot read counts as missing.
-            if (((int) $row['channel_id'] > 0) && !ws_label_can_read($viewer, (int) $row['channel_id'])) {
-                continue;
-            }
-
-            $labels[(int) $row['id']] = $row;
-        }
+        $labels = ws_task_labels_known((array) db_items("SELECT * FROM ws_labels WHERE id IN (" . implode(',', array_unique($wanted)) . ")"), $current, function ($channel_id) use ($viewer) {
+            return ws_label_can_read($viewer, $channel_id);
+        });
     }
 
-    $pick = ws_task_labels_pick($asked, $labels, ws_task_label_ids($task['id']), (int) $task['channel_id']);
+    $pick = ws_task_labels_pick($asked, $labels, $current, (int) $task['channel_id']);
 
     return array('ok' => $pick['ok'], 'error' => $pick['ok'] ? '' : ws_task_labels_error_text($pick['error']), 'code' => $pick['error'], 'ids' => $pick['ids']);
 }

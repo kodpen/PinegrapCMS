@@ -316,6 +316,16 @@ function test_prototype_link_outside_the_site_opens_normally()
 	pg_assert_same('mailto:info@example.com', pg_proto_link_target('mailto:info@example.com', prototype_viewer_test_ctx())['href']);
 }
 
+function test_prototype_link_with_an_app_scheme_opens_outside_the_site()
+{
+	foreach (array('whatsapp://send?phone=905550000000', 'skype:someone?call', 'geo:41.0,29.0', 'callto:+903120000000') as $href) {
+		$target = pg_proto_link_target($href, prototype_viewer_test_ctx());
+
+		pg_assert_same('external', $target['kind'], $href);
+		pg_assert_same($href, $target['href'], $href);
+	}
+}
+
 function test_prototype_link_anchors_and_scripts_are_left_alone()
 {
 	pg_assert_same('', pg_proto_link_target('#features', prototype_viewer_test_ctx())['kind']);

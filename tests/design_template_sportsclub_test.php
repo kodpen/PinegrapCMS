@@ -133,7 +133,7 @@ function _test_sp_page_keys()
 		'squad', 'player', 'player_new', 'fixtures', 'results', 'match', 'match_new',
 		'academy_register', 'registration_view', 'my_registrations', 'staff_registrations',
 		'trial', 'trial_view', 'staff_trials', 'privacy', 'email_reply',
-		'events', 'event', 'event_new', 'sponsor_enquiry', 'staff_sponsors', 'members',
+		'book_online', 'events', 'event', 'calendar', 'calendar_event', 'event_new', 'sponsor_enquiry', 'staff_sponsors', 'members',
 		'contact', 'inbox', 'conversation', 'newsletter', 'blog', 'blog_post', 'search', 'error',
 		'my_account', 'staff', 'blog_new', 'login', 'register', 'set_password', 'logout', 'profile',
 		'change_password', 'email_preferences', 'address_book', 'staff_directory', 'staff_entry', 'forgot_password',
@@ -297,6 +297,9 @@ function test_sportsclub_shared_parts_stand_without_the_shop()
 	}
 	$d = _test_sp_load();
 	pg_assert_contains('{{page:trial}}', json_encode($d['header']), 'the header asks for a trial');
+	foreach (array('calendar', 'book_online') as $key) {
+		pg_assert_contains('{{page:' . $key . '}}', json_encode($d['footer']), "the footer links $key");
+	}
 	$nodes = array();
 	_test_sp_nodes($d['header'], $nodes);
 	$menu = null;

@@ -37,6 +37,13 @@ function _test_booking_tpl_list()
 		'pinegrap-veterinary' => array('appointment', 'book_online'),
 		'pinegrap-brewery' => array('tour_booking', 'book_online'),
 		'pinegrap-cafe'   => array('reservation', 'book_online'),
+		'pinegrap-realestate' => array('viewing', 'book_online'),
+		'pinegrap-dealership' => array('test_drive', 'book_online'),
+		'pinegrap-architecture' => array('consultation', 'book_online'),
+		'pinegrap-cityhall' => array('meet', 'book_online'),
+		'pinegrap-construction' => array('quote', 'book_online'),
+		'pinegrap-homeservices' => array('book', 'book_online'),
+		'pinegrap-sportsclub' => array('trial', 'book_online'),
 	);
 }
 

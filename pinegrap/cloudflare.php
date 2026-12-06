@@ -498,7 +498,7 @@ if (!empty($CF_ACCOUNT_ID)) {
         }
     }
 
-    $audit_url = "accounts/{$CF_ACCOUNT_ID}/logs/audit?since={$audit_since}&before={$audit_before}&per_page=50";
+    $audit_url = "accounts/{$CF_ACCOUNT_ID}/logs/audit?since={$audit_since}&before=" . pg_cloudflare_audit_before($audit_before) . "&per_page=50";
     $resp_audit = cf_request('GET', $audit_url, null, $CF_API_BASE, $CF_API_TOKEN);
 
     if ($resp_audit['status'] === 200 && !empty($resp_audit['json']['success'])) {

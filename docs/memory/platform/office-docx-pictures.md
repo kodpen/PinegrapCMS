@@ -21,7 +21,7 @@ module: office_docx_picture
 - `docPr` id: one past the highest in the main part; name `Picture N`, `descr` the description.
 
 ## What size is it drawn at?
-- Its pixels at 96 per inch (9525 EMU a pixel); wider than the text, it is made as wide as the text keeping its shape. The text's width is the table step's (`pg_office_docx_table_text_width()`): the section's page less its margins and gutter, in a cell the cell's width less 216 twips.
+- Its pixels at 96 per inch (9525 EMU a pixel); wider than the text, it is made as wide as the text keeping its shape. The text's width is the table step's (`office-docx-text-width.md`).
 
 ## Which picture paragraphs can be deleted?
 - A paragraph whose drawings are all plain pictures (`w:drawing` in a run, one `pic:pic` in its graphic, no text box) is deleted like a paragraph of text, if nothing else keeps it (a field, a comment, the last of a cell, a section break...). Its part and relationship stay in the package.

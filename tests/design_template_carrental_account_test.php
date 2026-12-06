@@ -66,11 +66,11 @@ function test_carrental_account_pages_load()
 	}
 	pg_assert_same(array('login', 'register', 'forgot_password', 'set_password', 'logout',
 		'my_account', 'profile', 'change_password', 'email_preferences', 'address_book', 'staff_directory',
-		'staff', 'blog_new', 'staff_entry', 'email_account_welcome', 'email_password_reset'), array_keys($d['pages']));
+		'staff', 'blog_new', 'staff_entry', 'place_entry', 'email_account_welcome', 'email_password_reset'), array_keys($d['pages']));
 	foreach (array('my_account', 'profile', 'change_password', 'email_preferences', 'address_book', 'staff_directory') as $key) {
 		pg_assert_same('registration', $d['pages'][$key]['folder'], "$key: signed in");
 	}
-	foreach (array('staff', 'blog_new', 'staff_entry', 'email_account_welcome', 'email_password_reset') as $key) {
+	foreach (array('staff', 'blog_new', 'staff_entry', 'place_entry', 'email_account_welcome', 'email_password_reset') as $key) {
 		pg_assert_same('private', $d['pages'][$key]['folder'], "$key: private");
 		pg_assert_same(true, $d['pages'][$key]['noindex'], "$key: noindex");
 	}
@@ -126,7 +126,7 @@ function test_carrental_account_emails_and_menus()
 
 	// The staff area leads to the two request lists and the staff's forms.
 	$staff = json_encode(_test_cra_load()['pages']['staff']['tree']);
-	foreach (array('staff_bookings', 'staff_enquiries', 'car_new', 'blog_new', 'staff_entry', 'inbox') as $key) {
+	foreach (array('staff_bookings', 'staff_enquiries', 'car_new', 'blog_new', 'staff_entry', 'place_entry', 'inbox') as $key) {
 		pg_assert_contains('{{page:' . $key . '}}', $staff, "staff area: $key");
 	}
 	pg_assert_contains('"templateShared":"staff_bar"', $staff, 'staff area carries the staff bar');

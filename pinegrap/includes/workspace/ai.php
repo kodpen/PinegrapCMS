@@ -4317,7 +4317,7 @@ function ws_ai_tools($row)
     // A flow's assistant job: its own tools, each behind its gate
     // (assist_jobs.php).
     if (((int) ($row['assist_job_id'] ?? 0) > 0) && function_exists('ws_assist_tools')) {
-        return ws_assist_tools($types);
+        return ws_assist_job_tools($row, $types);
     }
 
     $tools = array(
@@ -4532,6 +4532,11 @@ function ws_ai_tool_run($row, &$state, $name, $args)
     $readable = ws_ai_readable_types($asker);
     $note = ((int) ($row['note_id'] ?? 0) > 0);
     $task = ((int) ($row['task_id'] ?? 0) > 0);
+
+    // A job's search leaves out the kinds of an area its box turns off.
+    if (((int) ($row['assist_job_id'] ?? 0) > 0) && function_exists('ws_assist_job_readable')) {
+        $readable = ws_assist_job_readable($row, $readable);
+    }
 
     switch ($name) {
         case 'read_channel':

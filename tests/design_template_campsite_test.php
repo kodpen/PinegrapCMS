@@ -135,7 +135,7 @@ function _test_cp_page_keys()
 		'contact', 'inbox', 'conversation', 'newsletter', 'blog', 'blog_post', 'search', 'error',
 		'email_new_message', 'email_message_received', 'email_welcome',
 		'my_account', 'staff', 'blog_new', 'login', 'register', 'set_password', 'logout', 'profile',
-		'change_password', 'email_preferences', 'address_book', 'staff_directory', 'staff_entry', 'forgot_password',
+		'change_password', 'email_preferences', 'address_book', 'staff_directory', 'staff_entry', 'forgot_password', 'place_entry',
 	);
 	foreach (array('tent', 'touring', 'glamping', 'cabin') as $key) $keys[] = 'stay_' . $key;
 	return $keys;

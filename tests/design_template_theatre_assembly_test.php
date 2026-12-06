@@ -5,7 +5,7 @@
  * Tests for the assembled Theatre design template
  * (includes/design_templates/pinegrap-theatre.php): it is offered as a
  * template that opens without the shop and carries the tickets', the
- * friends' and the gift vouchers' catalog, every part's pages in order and
+ * friends', the gift cards' and the gifts' catalog, every part's pages in order and
  * each widget once, only the shop pages and the address book need the
  * shop, every placed widget, shared part and page placeholder names
  * something the template defines, the contact page's parts are search
@@ -51,13 +51,15 @@ function test_theatre_assembly_template_offered()
 	pg_assert_true(isset($all['pinegrap-theatre']), 'the template is offered');
 	pg_assert_true(!isset($all['parts']) && !isset($all['productions']) && !isset($all['hire']), 'the parts folder is not read as a template');
 	$tpl = _test_th_asm_tpl();
-	pg_assert_true(version_compare($tpl['version'], '1.0.0', '>='), 'a version');
+	pg_assert_true(version_compare($tpl['version'], '1.1.0', '>='), 'the version is raised for the calendar, tickets, gift cards, gifts and reviews');
+	pg_assert_same(array('forms', 'commerce', 'calendars', 'tickets'), pg_design_template_features($tpl), 'Publish switches on the forms, the shop, Calendars and Tickets');
+	pg_assert_same(array(), pg_design_template_features_unknown($tpl), 'every name known');
 	pg_assert_same('bootstrap5', $tpl['framework']);
 	pg_assert_same('bi-ticket-perforated', $tpl['icon']);
 	pg_assert_same(107, $tpl['order']);
 	pg_assert_true(!isset($tpl['requires']), 'the template opens without the shop');
-	pg_assert_same(array('tickets', 'friends', 'vouchers'), array_keys($tpl['catalog']['groups']), 'the tickets\', the friends\' and the vouchers\' catalog');
-	pg_assert_same(4, count($tpl['highlights']));
+	pg_assert_same(array('tickets', 'friends', 'gift_cards', 'gifts'), array_keys($tpl['catalog']['groups']), 'the tickets\', the friends\', the gift cards\' and the gifts\' catalog');
+	pg_assert_same(5, count($tpl['highlights']));
 	pg_assert_same(array('root', 'public', 'registration', 'private'), array_keys($tpl['folders']));
 	pg_assert_same('luxe', $tpl['look']);
 	pg_assert_same('crimson', $tpl['palette'], 'the palette the e-mails\' crimson is made for');
@@ -188,9 +190,11 @@ function test_theatre_assembly_comment_threads()
 	$tpl = _tpl_threads_tpl('pinegrap-theatre');
 	_tpl_threads_check_no_fixed_block('pinegrap-theatre', array(
 		'conversation_replies' => 'comments', 'email_comment' => 'comments', 'hire_messages' => 'comments',
-		'post_comments' => 'comments', 'production_comments' => 'comments', 'school_group_messages' => 'comments',
+		'post_comments' => 'comments', 'product_reviews' => 'comments', 'production_comments' => 'comments', 'school_group_messages' => 'comments',
 		'youth_place_messages' => 'comments',
 	));
+	pg_assert_same(lang('Review'), _tpl_threads_page($tpl, 'product')['comments']['label'], 'product: its label');
+	pg_assert_true(!empty(_tpl_threads_page($tpl, 'product')['comments']['rating']), 'a product\'s reviews carry stars');
 	$labels = array('blog_post' => lang('Comment'), 'production' => lang('Comment'), 'hire_view' => lang('Message'),
 		'school_group_view' => lang('Message'), 'youth_place_view' => lang('Message'), 'conversation' => lang('reply'));
 	foreach ($labels as $key => $label) {

@@ -99,6 +99,7 @@ function test_tiktok_shop_order_packages_from_the_detail()
 	pg_assert_same('1152321127278713123', $package['remote_package_id']);
 	pg_assert_same('AWAITING_SHIPMENT', $package['remote_status']);
 	pg_assert_same(1764600000, $package['placed_at']);
+	pg_assert_same(1764590000, $package['ordered_at'], 'the creation time dates the order');
 	pg_assert_same('GBP', $package['currency']);
 	pg_assert_false(isset($package['notice']));
 	pg_assert_false(isset($package['tracking']));

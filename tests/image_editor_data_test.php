@@ -138,13 +138,38 @@ function test_image_editor_data_series()
 	pg_assert_same(array(12.5, null, null, null, -3), $r['numbers']);
 }
 
+// Sorted by label, one order whatever the rows' order: numbers first, then words (the fixture's label_sort, as the server's twin).
+function test_image_editor_data_label_sort()
+{
+	$f = json_decode((string) file_get_contents(dirname(__FILE__) . '/fixtures/canvas_data/layers.json'), true);
+	$r = image_editor_data_node(
+		'function s(labels, dir) { var rows = labels.map(function (l) { return { cells: { "11": l, "12": 1 } }; });'
+		. ' return M.dataSeries(M.dataCheck({ table: 7, label: "11", values: ["12"], sort: "label", dir: dir }).data, F.columns, rows, F.words).labels; }'
+		. 'console.log(JSON.stringify(F.label_sort.orders.map(function (o) { return { asc: s(o.labels, "asc"), desc: s(o.labels, "desc") }; })));'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'ran');
+
+	foreach ($f['label_sort']['orders'] as $i => $o) {
+		$name = implode(', ', array_map('strval', $o['labels']));
+		pg_assert_same($o['asc'], $r[$i]['asc'], $name . ' ascending');
+		pg_assert_same($o['desc'], $r[$i]['desc'], $name . ' descending');
+	}
+}
+
 // Numbers and axis steps as the chart operation writes them; the guide's values are the Workspace guide's.
 function test_image_editor_data_matches_the_chart_guide()
 {
-	$numbers = array(0, 7, 12.5, 999, 1234, 9999, 10000, 12345, 15250, 250000, 1234567);
+	$numbers = array(0, 7, 12.5, 999, 1234, 9999, 10000, 12345, 15250, 250000, 1234567, 999949, 999960, 1500000, 1200000000, 999500000000, 999960000000, 3400000000000, 1e15);
+	$axes = array(0.25, 12500, 250000, 1250000, 2750000000, 1e15);
 	$maxes = array(0.5, 1, 7, 42, 99, 1500, 15250, 87654);
 	$r = image_editor_data_node('console.log(JSON.stringify({ en: ' . json_encode($numbers) . '.map(function (n) { return M.dataFormat(n, "en"); }),'
 		. ' tr: ' . json_encode($numbers) . '.map(function (n) { return M.dataFormat(n, "tr"); }),'
+		. ' axis: ' . json_encode($axes) . '.map(function (n) { return [M.dataFormat(n, "en", false, true), M.dataFormat(n, "tr", false, true)]; }),'
 		. ' steps: ' . json_encode($maxes) . '.map(function (n) { return M.dataStep(n, 5); }), guide: M.DATA_GUIDE }));');
 
 	if ($r === null) {
@@ -156,6 +181,10 @@ function test_image_editor_data_matches_the_chart_guide()
 	foreach ($numbers as $i => $n) {
 		pg_assert_same(ws_canvas_chart_number($n, 'en'), $r['en'][$i], 'en ' . $n);
 		pg_assert_same(ws_canvas_chart_number($n, 'tr'), $r['tr'][$i], 'tr ' . $n);
+	}
+
+	foreach ($axes as $i => $n) {
+		pg_assert_same(array(pg_image_draw_data_format($n, 'en', false, true), pg_image_draw_data_format($n, 'tr', false, true)), $r['axis'][$i], 'axis ' . $n);
 	}
 
 	foreach ($maxes as $i => $n) {

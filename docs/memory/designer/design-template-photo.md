@@ -15,7 +15,7 @@ description: Photography Studio template (pinegrap-photo): galleries collection,
 - A gallery is a record of the Galleries collection: category pick list, location, story, `cover` and `photo_1`-`photo_6` image kinds, office field `featured`.
 - A booking is a request, never a reservation: office-only status, messages on the record page's Comments widget, `submitter_only` views, a staff list.
 - Proofing: a client's gallery is a page in a `private` folder; the studio duplicates the sample folder per client and gives that client the folder. The client sends frame numbers with the Proof Selections form.
-- Shop: a deposit per package and gift vouchers, `shippable => false`. Only shop pages and `address_book` carry `requires => ecommerce`.
+- Shop: a deposit per package and gift vouchers (gift card products since 2.1.0, [[design-template-photo-gift-cards-reviews]]), `shippable => false`, star reviews on the product page. Only shop pages and `address_book` carry `requires => ecommerce`; the footer links the vouchers only with the shop on.
 - Not built (new behaviour): favourites by clicking a photo, watermarks, per-client gallery lists without the folder, print ordering, live availability on location, a balance invoice.
 
 ## What is the pph- look?

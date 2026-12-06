@@ -138,7 +138,7 @@ function _test_mn_page_keys()
 		'contact', 'inbox', 'conversation', 'newsletter', 'blog', 'blog_post', 'search', 'error',
 		'email_new_message', 'email_message_received', 'email_welcome',
 		'my_account', 'staff', 'blog_new', 'login', 'register', 'set_password', 'logout', 'profile',
-		'change_password', 'email_preferences', 'address_book', 'staff_directory', 'staff_entry', 'forgot_password',
+		'change_password', 'email_preferences', 'address_book', 'staff_directory', 'staff_entry', 'place_entry', 'forgot_password',
 	);
 	foreach (array('visitor', 'seasonal', 'annual', 'mooring', 'drystack') as $key) $keys[] = 'berth_' . $key;
 	return $keys;

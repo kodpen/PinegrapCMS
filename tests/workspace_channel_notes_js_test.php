@@ -283,8 +283,7 @@ function test_workspace_channel_notes_js_hooks()
 	pg_assert_true(in_array('assets/js/workspace_channel_notes.js', $output, true), 'the script is in the workspace bundle (pg_js_bundles())');
 	pg_assert_true(array_search('assets/js/workspace_channel_notes.js', $output, true) < array_search('assets/js/workspace.js', $output, true), 'and printed before workspace.js');
 	pg_assert_contains('window.PGWsChannelNotes.card(window.PGWsKit, card, Object.assign(self.noteHooks(), {', $workspace, 'noteCardNode() draws the card through the script');
-	pg_assert_contains("label: t('cn_write')", $workspace, 'the attach menu offers Write a note');
-	pg_assert_contains('!self.isThread && !self.era && !!self.channel && !!self.channel.can_post', $workspace, 'only to who may post in the channel, not in a thread');
+	pg_assert_contains('!self.isThread && !self.era && !!self.channel && !!self.channel.can_post', $workspace, 'the note window only to who may post in the channel, not in a thread');
 	pg_assert_contains("versions: 1 }", $script, 'the Versions drawer reads the list the notes screen reads');
 	pg_assert_contains("'ws_note_channel_write'", $script, 'Send writes the note and its card in one move');
 	pg_assert_contains("'drawer drawer-end ws-cn-versions'", $script, 'Versions is a drawer from the end');
@@ -434,7 +433,7 @@ function test_workspace_channel_notes_js_send_as_word()
 	pg_assert_contains("label: t('cn_document'), action: function () {\n                        window.PGWsChannelNotes.write(", $workspace, 'Insert\'s Document opens the note window');
 	pg_assert_true(strpos($workspace, "label: t('cn_document')") > strpos($workspace, "label: t('insert_table')"), 'right after Table');
 	pg_assert_contains('noteHere ? { icon: \'bi-journal-plus\', label: t(\'cn_document\')', $workspace, 'where Write a note is offered');
-	pg_assert_contains("label: t('cn_write')", $workspace, 'the paperclip keeps Write a note');
+	pg_assert_true(strpos($workspace, "label: t('cn_write')") === false, 'the paperclip no longer offers Write a note: Insert\'s Document does');
 
 	foreach (array('cn_document', 'cn_save_note', 'cn_send_word', 'cn_send_choices', 'cn_title_needed', 'cn_text_needed') as $key) {
 		pg_assert_contains("'" . $key . "'", $notes, 'the string ' . $key . ' is sent to the screen');

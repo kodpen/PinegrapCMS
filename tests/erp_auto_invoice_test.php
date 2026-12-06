@@ -433,7 +433,8 @@ function test_erp_auto_invoice_marketplace_hooks()
 	$call = strpos($body, "pg_erp_auto_invoice((int)\$order_id, 'order_shipped', true);");
 	pg_assert_true($call !== false, 'the tracking invoices a shipped order');
 	pg_assert_true($call > strpos($body, 'pg_shipment_record('), 'after the tracking is written');
-	pg_assert_true($call > strpos($body, "if (!\$recorded['created']) {"), 'once per number');
+	$guard = strpos($body, "if (!mp_order_tracking_announced(\$stage, !empty(\$recorded['created']), \$ship_date)) {");
+	pg_assert_true(($guard !== false) && ($call > $guard), 'once per number, once the package shipped');
 
 	$start = strpos($orders, 'function mp_import_claimed(');
 	$end = strpos($orders, "\nfunction ", $start + 10);

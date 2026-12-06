@@ -180,11 +180,14 @@ $public_pages[] = array(
             )),
         )),
 
-        // What collectors say: sample words for the gallery to replace.
+        // What collectors say: sample words for the gallery to replace, and
+        // after them the gallery's own Google reviews, which show once
+        // Google Reviews is set up.
         $el('section', 'py-5', lang('Collector Stories'), array(
             $container(array(
                 $section_header(lang('Collectors'), lang('What collectors say')),
                 $row($testimonial_cols, '4'),
+                $widget('google_reviews'),
             )),
         )),
 
@@ -378,8 +381,68 @@ $public_pages[] = array(
 
 // The home page's lists: its exhibitions (home_exhibitions) come with the
 // exhibitions, its artists (home_artists) with the artists and its
-// articles (home_posts) with the standard pages; this part places no
-// widget of its own.
-$public_widgets = array();
+// articles (home_posts) with the standard pages. This part places only the
+// gallery's Google reviews.
+$public_widgets = array(
+
+    // The gallery's Google rating and its newest reviews, under the
+    // collectors' words on the home page. The widget draws nothing until a
+    // Places key and the gallery's Place ID are saved, and this layout shows
+    // only while Google returns reviews. Google asks for each review's
+    // author and its link, and for "Google Maps" beside what is shown
+    // without a map.
+    'google_reviews' => array(
+        'page'   => 'home',
+        'slug'   => lang('google-reviews'),
+        'config' => array('regionType' => 'google_reviews'),
+        'tree'   => $widget_root(array(
+            $el('div', 'mt-5 pt-5 border-top', lang('Google Reviews'), array(
+                $el('div', 'd-flex flex-wrap align-items-end justify-content-between gap-3 mb-4', lang('Section Header'), array(
+                    $el('div', '', lang('Title'), array(
+                        $para(lang('Visitors on Google'), 'pgl-eyebrow text-uppercase fw-semibold text-body-secondary mb-2'),
+                        $heading('h2', lang('Reviews on Google'), 'pgl-display h3 mb-0'),
+                    )),
+                    $el('p', 'd-flex flex-wrap align-items-center gap-2 mb-0', lang('Rating'), array(
+                        $icon('bi-star-fill', 'text-warning'),
+                        $span('4.8', 'fs-5 fw-bold pgl-price', lang('Average Rating'), $bind('__place_rating')),
+                        $el('span', 'small text-body-secondary', lang('Number of ratings'), array(
+                            $span('120', '', lang('Number'), $bind('__place_review_count')),
+                            $span(' ' . lang('ratings'), '', lang('Label')),
+                        )),
+                    )),
+                )),
+                $row(array($loop(array($col(array(
+                    $el('article', 'h-100 p-4 border bg-body d-flex flex-column', lang('Review'), array(
+                        $el('div', 'd-flex align-items-center gap-3 mb-3', lang('Author'), array(
+                            $image('', '', 'rounded-circle flex-shrink-0 object-fit-cover', array('width' => '44', 'height' => '44',
+                                '_attrs' => array($attr('referrerpolicy', 'no-referrer'), $attr('loading', 'lazy')),
+                                '_bindings' => array('src' => '__review_author_photo', 'eo_visible_if' => 'review_has_photo'))),
+                            $el('div', '', lang('Name and time'), array(
+                                $link(lang('Author name'), '#', 'd-block fw-semibold link-body-emphasis text-decoration-none', array(),
+                                    array('target' => '_blank', 'rel' => 'noopener', '_bindings' => array('href' => '__review_author_url', 'text' => '__review_author_name'))),
+                                $span(lang('2 weeks ago'), 'small text-body-secondary', lang('When'), $bind('__review_relative_time')),
+                            )),
+                        )),
+                        $el('p', 'small mb-2', lang('Review rating'), array(
+                            $icon('bi-star-fill', 'text-warning'),
+                            $span('5', 'ms-1 fw-semibold', lang('Rating'), $bind('__review_rating')),
+                            $span('/5', 'text-body-secondary', lang('Out of')),
+                        )),
+                        $el('p', 'pgl-quote fs-6 mb-4 flex-grow-1', lang('Review text'), array(), array('text' => lang('Review text'),
+                            '_bindings' => array('text' => '__review_text', 'eo_visible_if' => 'review_has_text'))),
+                        $link(lang('Read on Google Maps'), '#', 'small link-body-emphasis', array(),
+                            array('target' => '_blank', 'rel' => 'noopener', '_bindings' => array('href' => '__review_url'))),
+                    ), array('_fx' => array('effect' => 'fade', 'trigger' => 'view'))),
+                ), '6', '4')))), '4'),
+                $el('div', 'd-flex flex-wrap justify-content-between align-items-center gap-2 mt-4 small', lang('Attribution'), array(
+                    $link(lang('See all reviews on Google Maps'), '#', 'link-body-emphasis', array(),
+                        array('target' => '_blank', 'rel' => 'noopener', '_bindings' => array('href' => '__place_maps_url'))),
+                    $span('Google Maps', 'text-body-secondary notranslate', lang('Google attribution'),
+                        array('_attrs' => array($attr('translate', 'no')), '_bindings' => array('text' => '__google_attribution'))),
+                )),
+            ), $show_when('has_reviews')),
+        )),
+    ),
+);
 
 return array('pages' => $public_pages, 'widgets' => $public_widgets);

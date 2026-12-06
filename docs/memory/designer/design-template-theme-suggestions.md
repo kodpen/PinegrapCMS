@@ -8,7 +8,7 @@ description: The palettes and looks each shipped design template suggests (TF5, 
 - The first two palettes are new ones (`design-theme-new-palettes-drawing.md`); the third is the one the template suggested until now.
 - The first look is the one the template's blocks were drawn for; the second is `pill`, `layered` or `paper`.
 - No two templates lead with the same palette and look. A new template takes a pair no line here has.
-- Architect (2026-12-04), on the owner's "renk opsiyonlarını sen genişlet" (`workflow/decisions-made-product-154.md`). Every line below is in its template file since TF5; a changed line is changed in both.
+- Architect (2026-12-04), on the owner's "renk opsiyonlarını sen genişlet" (`workflow/decisions-made-product-154.md`). Every line is in its template file; a change goes to both (a test compares).
 - `hello-pinegrap` names no look and no palette and gets no lists.
 
 ## Which lists? (appstudio to law)
@@ -70,4 +70,4 @@ description: The palettes and looks each shipped design template suggests (TF5, 
 - wedding: rosewood, olive, sage; luxe, paper
 - zoo: olive, pine, forest; organic, pill
 
-Related: docs/memory/designer/design-theme-new-palettes-drawing.md, docs/memory/plans/template-refresh-steps-3.md
+Related: docs/memory/designer/design-theme-new-palettes-drawing.md, docs/memory/designer/design-template-refresh-rules.md

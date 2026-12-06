@@ -4462,8 +4462,9 @@ function get_system_status_checks()
 
     // 🧾 e-Fatura threshold (includes/erp/efatura_threshold.php)
     //
-    // A tile only once this year's sales passed four fifths of a threshold
-    // the store keeps, and only where the Turkish features are in use: a
+    // A tile only once this year's sales (without VAT) passed four fifths of
+    // a threshold the store keeps, or last year's reached one before its
+    // 1 July deadline, and only where the Turkish features are in use: a
     // seller below both has nothing to do, and the rule is Turkish. Yellow
     // while near, red once reached, with the day the move to e-Fatura falls
     // due. Reported, not scored: a legal deadline, not a fault of the site.
@@ -4485,26 +4486,60 @@ function get_system_status_checks()
                     : pg_settings_link('accounting', 'pgset-efatura-threshold'));
                 $efatura_detail = array();
                 $efatura_deadline = '';
+                $efatura_deadline_year = 0;
+
+                // Rows of two years (a threshold reached last year stays until
+                // its 1 July) name their year; a row of last year names its
+                // deadline too.
+                $efatura_years = array_unique(array_column($efatura['rows'], 'year'));
 
                 foreach ($efatura['rows'] as $efatura_row) {
-                    $efatura_detail[] = array(
-                        'label' => lang(array(
+                    $efatura_vars = array(
+                        pg_format_number($efatura_row['sales'] / 100, 0),
+                        pg_format_number($efatura_row['limit'] / 100, 0) . ' ' . BASE_CURRENCY_CODE,
+                    );
+
+                    if ($efatura_row['year'] < $efatura['year']) {
+                        $efatura_label = lang(array(
+                            'string' => ($efatura_row['key'] === 'web') ? 'Sales over the internet in {var:3}: {var:1} of {var:2}, e-Fatura from {var:4}' : 'All sales in {var:3}: {var:1} of {var:2}, e-Fatura from {var:4}',
+                            'vars'   => array_merge($efatura_vars, array($efatura_row['year'], date(get_date_format_code() . '/Y', strtotime($efatura_row['deadline'])))),
+                        ));
+                    } elseif (count($efatura_years) > 1) {
+                        $efatura_label = lang(array(
+                            'string' => ($efatura_row['key'] === 'web') ? 'Sales over the internet in {var:3}: {var:1} of {var:2}' : 'All sales in {var:3}: {var:1} of {var:2}',
+                            'vars'   => array_merge($efatura_vars, array($efatura_row['year'])),
+                        ));
+                    } else {
+                        $efatura_label = lang(array(
                             'string' => ($efatura_row['key'] === 'web') ? 'Sales over the internet: {var:1} of {var:2}' : 'All sales: {var:1} of {var:2}',
-                            'vars'   => array(
-                                pg_format_number($efatura_row['sales'] / 100, 0),
-                                pg_format_number($efatura_row['limit'] / 100, 0) . ' ' . BASE_CURRENCY_CODE,
-                            ),
-                        )),
+                            'vars'   => $efatura_vars,
+                        ));
+                    }
+
+                    $efatura_detail[] = array(
+                        'label' => $efatura_label,
                         'state' => ($efatura_row['state'] === 'reached') ? 'fail' : (($efatura_row['state'] === 'near') ? 'warn' : 'ok'),
                         'when'  => lang(array('string' => '{var:1}%', 'vars' => array($efatura_row['share']))),
                     );
 
-                    if ($efatura_row['state'] === 'reached') {
+                    // The tile names the first deadline: last year's comes first.
+                    if (($efatura_row['state'] === 'reached') && ($efatura_deadline === '')) {
                         $efatura_deadline = $efatura_row['deadline'];
+                        $efatura_deadline_year = (int) $efatura_row['year'];
                     }
                 }
 
-                if ($efatura['worst'] === 'reached') {
+                if (($efatura['worst'] === 'reached') && ($efatura_deadline_year < $efatura['year'])) {
+                    $output .= $makeIcon(
+                        'bi-receipt-cutoff',
+                        'fg-danger',
+                        'e-Fatura Threshold',
+                        'Last year\'s sales reached an e-Fatura threshold: the store must issue e-Fatura from the date shown. Ask your accountant and set up an e-document provider.',
+                        lang(array('string' => 'From {var:1}', 'vars' => array(date(get_date_format_code() . '/Y', strtotime($efatura_deadline))))),
+                        $efatura_href,
+                        $efatura_detail
+                    );
+                } elseif ($efatura['worst'] === 'reached') {
                     $output .= $makeIcon(
                         'bi-receipt-cutoff',
                         'fg-danger',

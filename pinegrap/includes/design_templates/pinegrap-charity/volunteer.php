@@ -46,6 +46,10 @@ $volunteer_times = array(
     array(lang('A few weeks a year'), lang('A few weeks a year')),
 );
 $volunteer_statuses = array(lang('Received'), lang('We called you'), lang('Training'), lang('Active'), lang('Closed'));
+// The days of the week, the answers of the offer's free-days boxes: a
+// volunteer programme's Set-up can name this field as its free days, and
+// the day names are read in the site's language.
+$volunteer_days = array(lang('Monday'), lang('Tuesday'), lang('Wednesday'), lang('Thursday'), lang('Friday'), lang('Saturday'), lang('Sunday'));
 $sample_volunteer = lang('I am a nurse and speak French; I could join a health trip for two weeks in the summer.');
 $volunteer_missing = lang('This offer could not be found, or it is not yours to see.');
 
@@ -87,7 +91,9 @@ $volunteer_pages[] = array(
         'confirm_page_id'      => '{{tab:email_volunteer_received}}',
     ),
     'tree'             => $page(array(
-        $page_header(lang('Volunteer'), lang('Give your time where it helps most. Tell us how you would like to help; we answer everyone within a week.')),
+        $page_header(lang('Volunteer'), lang('Give your time where it helps most. Tell us how you would like to help; we answer everyone within a week.'), array(
+            $link(lang('How volunteer shifts work'), '{{page:volunteer_shifts}}', 'd-inline-block fw-semibold link-primary mt-3'),
+        )),
         $el('section', 'py-5 bg-body-tertiary', lang('Ways to Help'), array(
             $container(array(
                 $section_header(lang('Ways to help'), lang('Where your time goes')),
@@ -114,6 +120,76 @@ $volunteer_pages[] = array(
                 ), '4', '', 'g-lg-5'),
             )),
         ), $searchable('offer-your-time', lang('volunteer form, sign up, apply'))),
+    )),
+);
+
+// Volunteer shifts: how an approved volunteer picks shifts from the
+// account (the volunteer programmes of Contacts › Volunteers). The four
+// steps rise in one after another; the shift list's choices sit beside
+// the way to My Account, where the volunteer's shifts are drawn.
+$shift_steps = array(
+    array('bi-pencil-square', lang('Send your application'), lang('Send the volunteer form with the days you are usually free. It becomes your application.')),
+    array('bi-person-check', lang('Get approved'), lang('A coordinator reads it, calls you if needed and approves you. A welcome e-mail follows.')),
+    array('bi-calendar-check', lang('Pick your shifts'), lang('Sign in to My Account and sign up for the shifts that fit your skills and days.')),
+    array('bi-qr-code-scan', lang('Check in on the day'), lang('Scan the QR code at the place when you arrive. Your hours are counted once a coordinator approves them.')),
+);
+$shift_step_cards = array();
+foreach ($shift_steps as $n => $s) {
+    $shift_step_cards[] = $col(array(
+        $el('div', 'h-100 p-4 rounded-4 border bg-body', lang('Shift Step'), array(
+            $el('div', 'd-flex align-items-center justify-content-between mb-3', lang('Step Top'), array(
+                $icon_tile($s[0]),
+                $span(sprintf('%02d', $n + 1), 'pch-figure fs-4 fw-bold text-body-tertiary', lang('Step Number')),
+            )),
+            $heading('h3', $s[1], 'h5 fw-semibold mb-2'),
+            $para($s[2], 'small text-body-secondary mb-0'),
+        )),
+    ), '6', '3');
+}
+$shift_step_row = $row($shift_step_cards, '4');
+$shift_step_row['props']['_fx'] = array('effect' => 'slide-up', 'trigger' => 'view', 'stagger' => 120);
+$volunteer_pages[] = array(
+    'key'              => 'volunteer_shifts',
+    'name'             => lang('volunteer-shifts'),
+    'folder'           => 'public',
+    'title'            => lang('Volunteer Shifts'),
+    'meta_description' => lang('How our volunteers pick their shifts: apply, get approved, sign up from your account and check in on the day.'),
+    'tree'             => $page(array(
+        $page_header(lang('Volunteer Shifts'), lang('Once you are approved, you choose when you help: sign up for shifts from your account, swap when life gets in the way and see your hours add up.')),
+        $el('section', 'py-5', lang('How Shifts Work'), array(
+            $container(array(
+                $section_header(lang('Step by step'), lang('How shifts work')),
+                $shift_step_row,
+            )),
+        ), $searchable('how-shifts-work', lang('volunteer shifts, apply, approved, check in, QR code, hours'))),
+        $el('section', 'py-5 bg-body-tertiary', lang('Your Shift List'), array(
+            $container(array(
+                $row(array(
+                    $col(array(
+                        $heading('h2', lang('What you can do on your shift list'), 'h4 fw-semibold mb-4'),
+                        $check_list(array(
+                            lang('Sign up for a shift with a free place in a role you fit.'),
+                            lang('Join the waitlist when a shift is full: a place that frees up comes to you by e-mail.'),
+                            lang('Cancel until the time the programme allows; after it, offer your place to another volunteer.'),
+                            lang('Upload the documents a role asks for, such as a certificate, under My documents.'),
+                            lang('Pause or leave the programme yourself whenever you need to.'),
+                        )),
+                    ), '', '7'),
+                    $col(array(
+                        $el('div', 'p-4 rounded-4 bg-body shadow-sm', lang('Account Box'), array(
+                            $icon_tile('bi-person-circle', 'mb-3'),
+                            $heading('h2', lang('Your shifts are in your account'), 'h5 fw-semibold mb-2'),
+                            $para(lang('Sign in with the address you applied from: My Account lists your coming shifts and the ones open to you. No account? We can also e-mail you a sign-up link.'), 'small text-body-secondary mb-3'),
+                            $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
+                                $link(lang('My Account'), '{{page:my_account}}', 'btn btn-primary rounded-pill px-4'),
+                                $link(lang('Apply to volunteer'), '{{page:volunteer}}', 'btn btn-outline-primary rounded-pill px-4'),
+                            )),
+                        ), array('_fx' => array('effect' => 'fade', 'trigger' => 'view'))),
+                        $para(lang('We never ask for a health report. Calls for a short-handed shift come only between 09:00 and 20:00, and only for shifts that fit you.'), 'small text-body-secondary mt-3 mb-0'),
+                    ), '', '5'),
+                ), '4', '', 'g-lg-5 align-items-center'),
+            )),
+        ), $searchable('shift-list', lang('sign up, waitlist, cancel, offer my place, documents, pause, leave'))),
     )),
 );
 
@@ -214,6 +290,22 @@ $volunteer_pages[] = array_merge($mail_settings, array(
     )),
 ));
 
+// A group of boxes that may all be ticked, side by side under its legend:
+// the legend names the field and each answer is its own words.
+$volunteer_checkboxes = function ($id, $name, $legend, $options) use ($el, $attr) {
+    $children = array($el('legend', 'form-label fs-6 mb-2', lang('Label'), array(), array('text' => $legend)));
+    foreach (array_values($options) as $n => $o) {
+        $rid = $id . '-' . ($n + 1);
+        $children[] = $el('div', 'form-check form-check-inline', lang('Option'), array(
+            $el('input', 'form-check-input', lang('Field'), array(), array('id' => $rid, '_attrs' => array(
+                $attr('type', 'checkbox'), $attr('name', $name), $attr('value', $o),
+            ))),
+            $el('label', 'form-check-label', lang('Label'), array(), array('text' => $o, '_attrs' => array($attr('for', $rid)))),
+        ));
+    }
+    return $el('fieldset', 'mb-3', $legend, $children);
+};
+
 // ── Widgets ─────────────────────────────────────────────────────────────
 
 // An offer in a list.
@@ -251,6 +343,7 @@ $volunteer_widgets = array(
                 $col(array($field('ch-vo-cause', lang('Cause'), $select('ch-vo-cause', 'cause', '', $volunteer_causes, true, $volunteer_causes[0], array('url_param' => 'cause')))), '6'),
             ), '3'),
             $radios('ch-vo-time', 'availability', lang('Time I can give'), $volunteer_times, $volunteer_times[0][0]),
+            $volunteer_checkboxes('ch-vo-days', 'free_days', lang('Days I am usually free'), $volunteer_days),
             $field('ch-vo-city', lang('City'), $input('ch-vo-city', 'text', 'city', 'address-level2', false)),
             $field('ch-vo-skills', lang('Your skills and experience'), $textarea('ch-vo-skills', 'skills', 4, false), 'mb-3',
                 lang('Your profession, the languages you speak, what you have done before.')),

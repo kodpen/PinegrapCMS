@@ -273,6 +273,8 @@ function pg_sales_map_country_aliases()
         'CZ' => array('Czechia'),
         'FM' => array('Micronesia'),
         'GB' => array('UK', 'Great Britain'),
+        // EL is Greece's code in EU VAT and customs data.
+        'GR' => array('EL'),
         'KG' => array('Kyrgyzstan'),
         'KP' => array('North Korea'),
         'KR' => array('South Korea'),

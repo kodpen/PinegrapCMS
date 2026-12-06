@@ -2469,6 +2469,29 @@ function ws_note_word_fields($title, $body)
 }
 
 /**
+ * The name a Word file of "Send as Word" is posted under: the download's
+ * (pg_note_docx_name()), but with the title's dots made underscores when
+ * the channel would refuse that name: a title that reads like another kind
+ * of file ("config.php", "index.html") would make "config.php.docx", which
+ * the upload checks refuse by its parts (ws_upload_refused()).
+ *
+ * @param string $title
+ * @param int    $id the note's id, 0 for a text not kept as a note
+ * @return string
+ */
+function ws_note_word_send_name($title, $id)
+{
+    $taken = array();
+    $name = pg_note_docx_name($title, (int) $id, $taken);
+
+    if (!function_exists('ws_upload_refused') || !ws_upload_refused($name)) {
+        return $name;
+    }
+
+    return str_replace('.', '_', substr($name, 0, -5)) . '.docx';
+}
+
+/**
  * "Send as Word" of a channel's note window: the title and text written as
  * a Word file (includes/fn/note_docx.php) and posted as the person's file
  * message, with the upload checks of any file. No note is kept. The text is
@@ -2500,8 +2523,7 @@ function ws_note_channel_word($viewer, $channel, $data)
         return array('ok' => false, 'error' => lang('The Word file could not be made.'), 'field' => '', 'message_id' => 0);
     }
 
-    $taken = array();
-    $sent = ws_message_send_file_bytes($viewer, $channel, '', pg_note_docx_name($fields['title'], 0, $taken), $bytes);
+    $sent = ws_message_send_file_bytes($viewer, $channel, '', ws_note_word_send_name($fields['title'], 0), $bytes);
 
     return array('ok' => !empty($sent['ok']), 'error' => (string) ($sent['error'] ?? ''), 'field' => '', 'message_id' => (int) ($sent['message_id'] ?? 0));
 }
@@ -2536,9 +2558,7 @@ function ws_note_card_word($viewer, $channel, $note_id)
         return array('ok' => false, 'error' => lang('The Word file could not be made.'), 'message_id' => 0);
     }
 
-    $taken = array();
-    $name = pg_note_docx_name(ws_note_title($viewer, $note), (int) $note['id'], $taken);
-    $sent = ws_message_send_file_bytes($viewer, $channel, '', $name, $bytes);
+    $sent = ws_message_send_file_bytes($viewer, $channel, '', ws_note_word_send_name(ws_note_title($viewer, $note), (int) $note['id']), $bytes);
 
     return array('ok' => !empty($sent['ok']), 'error' => (string) ($sent['error'] ?? ''), 'message_id' => (int) ($sent['message_id'] ?? 0));
 }

@@ -23,6 +23,7 @@ if (!defined('PG_TEST_RUNNER')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/refs.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/approvals.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/approval_guests.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/messages.php');
 
 function test_approval_guests_clean_keeps_name_and_lower_cased_address()
 {
@@ -130,6 +131,18 @@ function test_approval_guest_note_clean_takes_tags_and_markup_out()
 	pg_assert_same('', ws_approval_guest_note_clean("\n\t "));
 }
 
+function test_approval_guest_note_clean_mentions_nobody()
+{
+	// The note is quoted in the asker's name in the channel, where a typed
+	// @name becomes a mention and @herkes rings the whole channel.
+	$note = ws_approval_guest_note_clean('Ask @ahmet, @herkes and @everyone (me: ayse@example.com)');
+
+	pg_assert_same(false, ws_message_everyone($note));
+	pg_assert_same(0, preg_match('/(?<![\p{L}\p{N}@.<-])@\w/u', $note));
+	pg_assert_true(strpos($note, 'ayse@example.com') !== false);
+	pg_assert_true(mb_strpos($note, 'ahmet') !== false);
+}
+
 function test_approval_guest_note_clean_cuts_at_the_most()
 {
 	pg_assert_same(WS_APPROVAL_GUEST_NOTE_MAX, mb_strlen(ws_approval_guest_note_clean(str_repeat('ğ', WS_APPROVAL_GUEST_NOTE_MAX + 50))));
@@ -171,6 +184,20 @@ function test_approval_guest_channel_frozen()
 	pg_assert_true(ws_approval_guest_channel_frozen(array('kind' => 'private', 'archived_at' => 0), null, true));
 	pg_assert_false(ws_approval_guest_channel_frozen(array('kind' => 'private', 'archived_at' => 0), null, false));
 	pg_assert_false(ws_approval_guest_channel_frozen(array('kind' => 'thread', 'archived_at' => 0), array('archived_at' => 0), false));
+}
+
+function test_approval_guest_resend_closed_refuses_a_request_no_link_opens()
+{
+	$now = 5000;
+	$open = array('closed_at' => 0, 'closes_at' => 0);
+
+	pg_assert_same(false, ws_approval_guest_resend_closed($open, $now, false));
+	pg_assert_same(false, ws_approval_guest_resend_closed(array('closed_at' => 0, 'closes_at' => $now + 60), $now, false));
+	pg_assert_true(ws_approval_guest_resend_closed(array('closed_at' => 10, 'closes_at' => 0), $now, false));
+	// The deadline passed but the clock has not settled it yet.
+	pg_assert_true(ws_approval_guest_resend_closed(array('closed_at' => 0, 'closes_at' => $now), $now, false));
+	// The request's message is gone or in an earlier version of the conversation.
+	pg_assert_true(ws_approval_guest_resend_closed($open, $now, true));
 }
 
 function test_approval_guest_token_shape()

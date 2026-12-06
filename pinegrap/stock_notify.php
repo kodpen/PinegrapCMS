@@ -14,7 +14,8 @@
  * optional: that device is then told too (pg_stock_notify_push_watch()).
  * withdraw=1 takes a waiting request back instead: the product's, or with
  * calendar_event_id and recurrence_number an event date's (product_id 0);
- * the signed-in account's request, else the request of email_address. The
+ * the request of email_address (signed in with none typed, the account's
+ * address) and the signed-in account's own requests. The
  * answer is "withdrawn" whether a request was there or not.
  * A POST sent with X-Requested-With: XMLHttpRequest is answered in JSON, {"status": <code>, "ok": bool, "message": <sentence>};
  * an added or already answer carries "withdraw": {"label", "name", "value"},

@@ -61,7 +61,7 @@ function _test_ma_rel_page_keys()
 		'home', 'services', 'process', 'about', 'faq', 'press',
 		'app_new', 'apps', 'app',
 		'release_new', 'releases', 'beta', 'beta_view', 'staff_beta',
-		'support', 'support_view', 'my_tickets', 'staff_tickets', 'privacy', 'email_reply',
+		'support', 'support_email', 'support_view', 'my_tickets', 'staff_tickets', 'privacy', 'email_reply',
 		'hire', 'project_view', 'my_projects', 'staff_projects',
 		'contact', 'inbox', 'conversation', 'newsletter', 'blog', 'blog_post', 'search', 'error',
 		'my_account', 'staff', 'blog_new', 'login', 'register', 'set_password', 'logout', 'profile',

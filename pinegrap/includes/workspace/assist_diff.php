@@ -1,0 +1,923 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Workspace - the difference drawer of an assistant's proposal: "See the
+ * difference" on a proposal row of the work card (assist_card.php). The
+ * drawer is drawn on the server for the reader, from the change, the job's
+ * log and the record: its head (the record, its kind, address and last
+ * edit, the proposal's place among the card's proposals), a tab for each
+ * changed field, the value on the site now beside the proposed one with
+ * the changed words marked, the reason, where the assistant looked and the
+ * rule it followed, and the foot (Approve and apply, Edit, Dismiss, Open
+ * the record).
+ *
+ * Edit lets a person who may approve the proposal change a proposed value
+ * while it waits: the value is checked as the proposal was and kept on the
+ * change, and the job's log gets an edited line, so the card's row says
+ * the change was edited once it is approved.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_FUNCTIONS_DIR')) {
+    exit;
+}
+
+// The words one side may hold before the middle of a long text is laid
+// against the other as one block: the comparison grows with the product of
+// the two sides' word counts.
+define('WS_ASSIST_DIFF_CELLS', 4000000);
+
+/**
+ * A text cut into words and the spaces between them, each a token of its
+ * own, so the marks fall on words and the spaces keep their place. Pure.
+ *
+ * @param string $text
+ * @return string[]
+ */
+function ws_assist_diff_tokens($text)
+{
+    $tokens = preg_split('/(\s+)/u', (string) $text, -1, PREG_SPLIT_DELIM_CAPTURE | PREG_SPLIT_NO_EMPTY);
+
+    return is_array($tokens) ? $tokens : array((string) $text);
+}
+
+/**
+ * Adds a token to a side's segments, joining it to the segment before when
+ * both are of the same kind. Pure.
+ *
+ * @param array[] $segments
+ * @param string  $kind  same | del | ins
+ * @param string  $text
+ * @return array[]
+ */
+function ws_assist_diff_push($segments, $kind, $text)
+{
+    $last = count($segments) - 1;
+
+    if (($last >= 0) && ($segments[$last]['kind'] === $kind)) {
+        $segments[$last]['text'] .= $text;
+    } else {
+        $segments[] = array('kind' => $kind, 'text' => $text);
+    }
+
+    return $segments;
+}
+
+/**
+ * The words that changed between the value on the site and the proposed
+ * one: each side as segments (kind same, del on the site's side, ins on
+ * the proposal's), and how many changed places there are. Spaces only
+ * between two changed words are marked with them. A long text keeps the
+ * words both ends share and lays its middle against the other side's as
+ * one block when it is too long to compare word by word. Pure.
+ *
+ * @param string $from
+ * @param string $to
+ * @return array from (segments), to (segments), count
+ */
+function ws_assist_diff_words($from, $to)
+{
+    $a = ws_assist_diff_tokens($from);
+    $b = ws_assist_diff_tokens($to);
+    $head = 0;
+
+    while (($head < count($a)) && ($head < count($b)) && ($a[$head] === $b[$head])) {
+        $head++;
+    }
+
+    $tail = 0;
+
+    while (($tail < count($a) - $head) && ($tail < count($b) - $head) && ($a[count($a) - 1 - $tail] === $b[count($b) - 1 - $tail])) {
+        $tail++;
+    }
+
+    $mid_a = array_slice($a, $head, count($a) - $head - $tail);
+    $mid_b = array_slice($b, $head, count($b) - $head - $tail);
+    $ops = array();
+
+    if (count($mid_a) * count($mid_b) > WS_ASSIST_DIFF_CELLS) {
+        foreach ($mid_a as $token) {
+            $ops[] = array('del', $token);
+        }
+
+        foreach ($mid_b as $token) {
+            $ops[] = array('ins', $token);
+        }
+    } else {
+        $ops = ws_assist_diff_ops($mid_a, $mid_b);
+    }
+
+    $all = array();
+
+    foreach (array_slice($a, 0, $head) as $token) {
+        $all[] = array('same', $token);
+    }
+
+    $all = array_merge($all, $ops);
+
+    foreach (array_slice($a, count($a) - $tail) as $token) {
+        $all[] = array('same', $token);
+    }
+
+    $all = ws_assist_diff_spaces($all);
+    $out = array('from' => array(), 'to' => array(), 'count' => 0);
+    $open = false;
+
+    foreach ($all as $op) {
+        if ($op[0] !== 'ins') {
+            $out['from'] = ws_assist_diff_push($out['from'], $op[0], $op[1]);
+        }
+
+        if ($op[0] !== 'del') {
+            $out['to'] = ws_assist_diff_push($out['to'], $op[0], $op[1]);
+        }
+
+        // A changed place is a run of changed words, whatever its side.
+        if (($op[0] !== 'same') && !$open) {
+            $out['count']++;
+        }
+
+        $open = ($op[0] !== 'same');
+    }
+
+    return $out;
+}
+
+/**
+ * The steps from one list of tokens to the other by their longest common
+ * part: same, del and ins in reading order, a removal before the insertion
+ * that takes its place. Pure.
+ *
+ * @param string[] $a
+ * @param string[] $b
+ * @return array[] each array(kind, token)
+ */
+function ws_assist_diff_ops($a, $b)
+{
+    $n = count($a);
+    $m = count($b);
+    $length = array_fill(0, $n + 1, array_fill(0, $m + 1, 0));
+
+    for ($i = $n - 1; $i >= 0; $i--) {
+        for ($j = $m - 1; $j >= 0; $j--) {
+            $length[$i][$j] = ($a[$i] === $b[$j]) ? $length[$i + 1][$j + 1] + 1 : max($length[$i + 1][$j], $length[$i][$j + 1]);
+        }
+    }
+
+    $ops = array();
+    $i = 0;
+    $j = 0;
+
+    while (($i < $n) || ($j < $m)) {
+        if (($i < $n) && ($j < $m) && ($a[$i] === $b[$j])) {
+            $ops[] = array('same', $a[$i]);
+            $i++;
+            $j++;
+        } elseif (($i < $n) && (($j >= $m) || ($length[$i + 1][$j] >= $length[$i][$j + 1]))) {
+            $ops[] = array('del', $a[$i]);
+            $i++;
+        } else {
+            $ops[] = array('ins', $b[$j]);
+            $j++;
+        }
+    }
+
+    return $ops;
+}
+
+/**
+ * A space kept by both sides between two changed words joins their marks,
+ * so "89,90 TL" changed to "104,90 TL" is one place, not two; the removed
+ * words come before the inserted ones of a place. Pure.
+ *
+ * @param array[] $ops
+ * @return array[]
+ */
+function ws_assist_diff_spaces($ops)
+{
+    $count = count($ops);
+
+    for ($i = 1; $i < $count - 1; $i++) {
+        if (($ops[$i][0] === 'same') && (trim($ops[$i][1]) === '') && ($ops[$i - 1][0] !== 'same') && ($ops[$i + 1][0] !== 'same')) {
+            $ops[$i] = array('both', $ops[$i][1]);
+        }
+    }
+
+    // Each run of changed tokens: its removed words, then its inserted ones.
+    $out = array();
+    $run = array('del' => array(), 'ins' => array());
+    $flush = function () use (&$out, &$run) {
+        foreach ($run['del'] as $token) {
+            $out[] = array('del', $token);
+        }
+
+        foreach ($run['ins'] as $token) {
+            $out[] = array('ins', $token);
+        }
+
+        $run = array('del' => array(), 'ins' => array());
+    };
+
+    foreach ($ops as $op) {
+        if ($op[0] === 'same') {
+            $flush();
+            $out[] = $op;
+            continue;
+        }
+
+        if ($op[0] === 'both') {
+            $run['del'][] = $op[1];
+            $run['ins'][] = $op[1];
+            continue;
+        }
+
+        $run[$op[0]][] = $op[1];
+    }
+
+    $flush();
+
+    return $out;
+}
+
+/**
+ * A value as the drawer lays it out: a text keeps its paragraphs (a break,
+ * a closed paragraph or a line ends one, a blank line between them), markup
+ * and runs of spaces go; any
+ * other kind is shown as the card shows it, uncut. Pure but for lang().
+ *
+ * @param string $type
+ * @param string $name
+ * @param array  $field ws_change_field()
+ * @param mixed  $value
+ * @return string
+ */
+function ws_assist_diff_text($type, $name, $field, $value)
+{
+    if (!in_array($field[0], array('text', 'long', 'email'), true) || is_array($value)) {
+        return ws_change_show($type, $name, $value, 60000);
+    }
+
+    $text = preg_replace('~<\s*br\s*/?\s*>|</\s*(p|div|li|h[1-6])\s*>~i', "\n", (string) $value);
+    $text = html_entity_decode(strip_tags((string) $text), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+    $lines = array();
+
+    foreach (preg_split('/\R/u', $text) as $line) {
+        $line = trim((string) preg_replace('/[^\S\n]+/u', ' ', $line));
+
+        if ($line !== '') {
+            $lines[] = $line;
+        }
+    }
+
+    // A blank line between paragraphs, as the site shows them apart.
+    return implode("\n\n", $lines);
+}
+
+/**
+ * Whether a field's proposed value may be typed again in the drawer: the
+ * kinds a single box holds. Pure.
+ *
+ * @param array $field
+ * @return bool
+ */
+function ws_assist_diff_editable($field)
+{
+    return in_array($field[0], array('text', 'long', 'email', 'int', 'decimal'), true);
+}
+
+/**
+ * The tabs of a change, one a changed field: its label, the value on the
+ * site now (the record's, the proposal's own "from" where the record
+ * cannot be read) and the proposed one, the words marked, how many places
+ * changed, and whether it may be typed again. Pure but for lang().
+ *
+ * @param string     $type
+ * @param string     $action
+ * @param array[]    $fields ws_ai_changes.fields (name, from, to)
+ * @param array|null $record ws_change_record(), null when gone or new
+ * @return array[]
+ */
+function ws_assist_diff_tabs($type, $action, $fields, $record)
+{
+    $types = ws_change_types();
+    $tabs = array();
+
+    if (!isset($types[$type])) {
+        return $tabs;
+    }
+
+    foreach ((array) $fields as $item) {
+        $name = (string) ($item['name'] ?? '');
+        $field = ws_change_field($types[$type], $name);
+
+        if ($field === null) {
+            continue;
+        }
+
+        $now = $item['from'] ?? '';
+
+        if (is_array($record) && ($action === 'update') && ($field[3] !== '')) {
+            $now = ws_change_current_value($field, $record);
+        }
+
+        $from = in_array($action, array('update', 'delete'), true) ? ws_assist_diff_text($type, $name, $field, $now) : '';
+        $to = ($action === 'delete') ? '' : ws_assist_diff_text($type, $name, $field, $item['to'] ?? '');
+        $diff = ws_assist_diff_words($from, $to);
+
+        $tabs[] = array(
+            'name'     => $name,
+            'label'    => (string) $field[2],
+            'diff'     => $diff,
+            'count'    => max(1, (int) $diff['count']),
+            'editable' => ($action !== 'delete') && ws_assist_diff_editable($field),
+            'raw'      => is_array($item['to'] ?? null) ? '' : (string) ($item['to'] ?? ''),
+            'long'     => ($field[0] === 'long'),
+        );
+    }
+
+    return $tabs;
+}
+
+/**
+ * Where the assistant looked for a record: the titles of the records read
+ * in its item's turn, then the memory entries the job read that the reader
+ * may read, each once. Pure.
+ *
+ * @param array[]  $lines  ws_assist_log_lines()
+ * @param int      $item   the record's item
+ * @param string[] $memory the readable memory entries' titles
+ * @return string[]
+ */
+function ws_assist_diff_looked($lines, $item, $memory)
+{
+    $out = array();
+
+    foreach ((array) $lines as $line) {
+        $title = trim((string) ($line['values']['title'] ?? ''));
+
+        if (((string) ($line['kind'] ?? '') === 'record_read') && ((int) $item > 0) && ((int) ($line['item'] ?? 0) === (int) $item) && ($title !== '')) {
+            $out[$title] = $title;
+        }
+    }
+
+    foreach ((array) $memory as $title) {
+        $title = trim((string) $title);
+
+        if ($title !== '') {
+            $out[$title] = $title;
+        }
+    }
+
+    return array_values($out);
+}
+
+/**
+ * The rule the assistant followed for a record: the last rule line its
+ * proposals gave (propose_change's rule), '' for none. A product's stock
+ * is proposed on the product's tag. Pure.
+ *
+ * @param array[] $lines ws_assist_log_lines()
+ * @param string  $type  the change's kind
+ * @param string  $tag   the kind's tag
+ * @param int     $id
+ * @return string
+ */
+function ws_assist_diff_rule($lines, $type, $tag, $id)
+{
+    $rule = '';
+
+    foreach ((array) $lines as $line) {
+        $values = (array) ($line['values'] ?? array());
+
+        if (((string) ($line['kind'] ?? '') === 'rule') && ((int) ($values['record_id'] ?? 0) === (int) $id)
+            && in_array((string) ($values['record_type'] ?? ''), array((string) $type, (string) $tag), true)) {
+            $rule = trim((string) ($values['rule'] ?? ''));
+        }
+    }
+
+    return $rule;
+}
+
+/**
+ * The changes of a job a person typed again before deciding. Pure.
+ *
+ * @param array[] $lines ws_assist_log_lines()
+ * @return int[] change id => change id
+ */
+function ws_assist_diff_edited_ids($lines)
+{
+    $out = array();
+
+    foreach ((array) $lines as $line) {
+        $change = (int) ($line['values']['change'] ?? 0);
+
+        if (((string) ($line['kind'] ?? '') === 'edited') && ($change > 0)) {
+            $out[$change] = $change;
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * A change's place among the card's proposals: its number, how many there
+ * are, and the ones before and after it (0 at either end). Pure.
+ *
+ * @param int[] $ids the proposals in the card's order
+ * @param int   $id
+ * @return array index (from 1), total, prev, next
+ */
+function ws_assist_diff_place($ids, $id)
+{
+    $ids = array_values(array_map('intval', (array) $ids));
+    $at = array_search((int) $id, $ids, true);
+
+    if ($at === false) {
+        return array('index' => 0, 'total' => count($ids), 'prev' => 0, 'next' => 0);
+    }
+
+    return array(
+        'index' => $at + 1,
+        'total' => count($ids),
+        'prev'  => ($at > 0) ? $ids[$at - 1] : 0,
+        'next'  => ($at < count($ids) - 1) ? $ids[$at + 1] : 0,
+    );
+}
+
+/**
+ * When a record was last edited and by whom, from the columns the site's
+ * tables keep it in; 0 where it keeps none. Pure.
+ *
+ * @param array|null $record
+ * @return array time, user (id)
+ */
+function ws_assist_diff_last_edit($record)
+{
+    $record = (array) $record;
+    $time = 0;
+    $user = 0;
+
+    foreach (array('page_timestamp', 'last_modified_timestamp', 'timestamp', 'updated_at') as $column) {
+        if ((int) ($record[$column] ?? 0) > 0) {
+            $time = (int) $record[$column];
+            break;
+        }
+    }
+
+    foreach (array('page_user', 'last_modified_user_id', 'user', 'updated_by') as $column) {
+        if ((int) ($record[$column] ?? 0) > 0) {
+            $user = (int) $record[$column];
+            break;
+        }
+    }
+
+    return array('time' => $time, 'user' => $user);
+}
+
+/**
+ * The record's address on the site: the path of its link where the link
+ * goes to the site, not to the panel; '' otherwise. Pure.
+ *
+ * @param string $url
+ * @param string $panel the panel's path (OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY)
+ * @return string
+ */
+function ws_assist_diff_address($url, $panel)
+{
+    $url = (string) $url;
+
+    if (($url === '') || (($panel !== '') && (strpos($url, (string) $panel) === 0))) {
+        return '';
+    }
+
+    $path = parse_url($url, PHP_URL_PATH);
+
+    return is_string($path) ? rawurldecode($path) : '';
+}
+
+/**
+ * Why a person may not type a proposed value again, '' when they may: the
+ * change still waits, the person may approve it (a decider of the box, or
+ * the person who asked where the box names none), nobody has approved it
+ * yet, and the field is one of the change's that a box can hold. Pure but
+ * for lang().
+ *
+ * @param array  $change    ws_ai_changes (status, action, record_type, fields)
+ * @param array  $entry     its ws_changes_map() entry for the person, deciders applied
+ * @param string $name      the field
+ * @param int    $approvals approvals already given
+ * @return string
+ */
+function ws_assist_diff_edit_refusal($change, $entry, $name, $approvals)
+{
+    if ((string) ($change['status'] ?? '') !== 'pending') {
+        return lang('Somebody has already decided about this proposal.');
+    }
+
+    if (empty($entry['can_apply']) || !empty($entry['hidden'])) {
+        return lang('Only a person who may approve this proposal can edit it.');
+    }
+
+    if ((int) $approvals > 0) {
+        return lang('This proposal already has an approval: approve or dismiss it as it is.');
+    }
+
+    $types = ws_change_types();
+    $type = (string) ($change['record_type'] ?? '');
+    $field = isset($types[$type]) ? ws_change_field($types[$type], (string) $name) : null;
+    $listed = false;
+
+    foreach ((array) json_decode((string) ($change['fields'] ?? ''), true) as $item) {
+        $listed = $listed || ((string) ($item['name'] ?? '') === (string) $name);
+    }
+
+    if (!$field || !$listed || ((string) ($change['action'] ?? '') === 'delete') || !ws_assist_diff_editable($field)) {
+        return lang('This field cannot be edited here.');
+    }
+
+    return '';
+}
+
+/**
+ * A change's fields with one proposed value replaced, the value on the
+ * site kept. Pure.
+ *
+ * @param array[] $fields ws_ai_changes.fields
+ * @param string  $name
+ * @param mixed   $to
+ * @return array[]
+ */
+function ws_assist_diff_fields_with($fields, $name, $to)
+{
+    $out = array();
+
+    foreach ((array) $fields as $item) {
+        if ((string) ($item['name'] ?? '') === (string) $name) {
+            $item['to'] = $to;
+        }
+
+        $out[] = $item;
+    }
+
+    return $out;
+}
+
+/**
+ * A change of an assistant's job, with the job and the reader's entry for
+ * it, when the reader reads the job's report channel; null otherwise.
+ *
+ * @param array $viewer
+ * @param int   $change_id
+ * @return array|null change, job, entry
+ */
+function ws_assist_diff_context($viewer, $change_id)
+{
+    if (!ws_changes_ready() || !function_exists('ws_assist_ready') || !ws_assist_ready()) {
+        return null;
+    }
+
+    $change = db_item("SELECT * FROM ws_ai_changes WHERE id = '" . (int) $change_id . "' AND assist_job_id > 0");
+    $job = is_array($change) ? ws_assist_job((int) $change['assist_job_id']) : null;
+    $channel = $job ? ws_channel((int) $job['channel_id']) : null;
+
+    if (!$job || !$channel || !ws_can_read_channel($viewer, $channel)) {
+        return null;
+    }
+
+    $entries = array();
+
+    foreach ((array) (ws_changes_map($viewer, array((int) $change['message_id']))[(int) $change['message_id']] ?? array()) as $entry) {
+        $entries[(int) $entry['id']] = $entry;
+    }
+
+    $entries = ws_assist_decide_entries($viewer, $job, $entries);
+
+    if (!isset($entries[(int) $change['id']])) {
+        return null;
+    }
+
+    return array('change' => $change, 'job' => $job, 'entry' => $entries[(int) $change['id']]);
+}
+
+/**
+ * Everything the drawer of one proposal draws for the reader. A kind the
+ * reader may not read shows no values.
+ *
+ * @param array $viewer
+ * @param int   $change_id
+ * @return array|null
+ */
+function ws_assist_diff_data($viewer, $change_id)
+{
+    $context = ws_assist_diff_context($viewer, $change_id);
+
+    if ($context === null) {
+        return null;
+    }
+
+    $change = $context['change'];
+    $job = $context['job'];
+    $entry = $context['entry'];
+    $types = ws_change_types();
+    $type = (string) $change['record_type'];
+    $tag = (string) ($types[$type]['tag'] ?? '');
+    $hidden = !empty($entry['hidden']);
+    $record = (!$hidden && ((int) $change['record_id'] > 0)) ? ws_change_record($type, (int) $change['record_id']) : null;
+    $ref = (!$hidden && ($tag !== '') && ((int) $change['record_id'] > 0)) ? (ws_refs_resolve($viewer, array(array('type' => $tag, 'id' => (int) $change['record_id'])))[$tag . ':' . (int) $change['record_id']] ?? null) : null;
+    $known = is_array($ref) && !empty($ref['known']);
+    $lines = ws_assist_log_lines((string) $job['log']);
+    $item = (int) db_value("SELECT id FROM ws_assist_items WHERE job_id = '" . (int) $job['id'] . "' AND record_id = '" . (int) $change['record_id'] . "' AND record_type IN ('" . e($type) . "', '" . e($tag) . "') LIMIT 1");
+    $memory = $hidden ? array() : (array) (ws_assist_record_reader($viewer, $job, false)['memory'] ?? array());
+    $ids = array_map('intval', (array) db_values("SELECT id FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "' AND status IN ('pending', 'applying') ORDER BY id"));
+
+    // A decided proposal opened from its row still has its own place.
+    if (!in_array((int) $change['id'], $ids, true)) {
+        $ids = array_map('intval', (array) db_values("SELECT id FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "' ORDER BY id"));
+    }
+
+    $last = ws_assist_diff_last_edit($record);
+    $title = $known ? (string) $ref['label'] : (((string) ($entry['record_label'] ?? '') !== '') ? (string) $entry['record_label'] : lang('A record'));
+    $approvals = function_exists('ws_assist_approvals_of') ? count(ws_assist_approvals_of($lines, (int) $change['id'])) : 0;
+
+    return array(
+        'change_id' => (int) $change['id'],
+        'job_id'    => (int) $job['id'],
+        'title'     => $title,
+        'kind'      => (string) ($entry['type_label'] ?? ''),
+        'action'    => (string) ($entry['action_label'] ?? ''),
+        'address'   => $known ? ws_assist_diff_address((string) $ref['url'], OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY) : '',
+        'edited'    => ($last['time'] > 0) ? trim(ws_time_label($last['time']) . (($last['user'] > 0) ? ', ' . ws_person_name($last['user']) : '')) : '',
+        'url'       => $known ? (string) $ref['url'] : '',
+        'icon'      => $known ? (string) $ref['icon'] : 'bi-journal-text',
+        'place'     => ws_assist_diff_place($ids, (int) $change['id']),
+        'tabs'      => $hidden ? array() : ws_assist_diff_tabs($type, (string) $change['action'], (array) json_decode((string) $change['fields'], true), $record),
+        'hidden'    => $hidden,
+        'reason'    => (string) ($entry['reason'] ?? ''),
+        'looked'    => $hidden ? array() : ws_assist_diff_looked($lines, $item, $memory),
+        'rule'      => $hidden ? '' : ws_assist_diff_rule($lines, $type, $tag, (int) $change['record_id']),
+        'status'    => (string) $change['status'],
+        'warning'   => (string) ($entry['warning'] ?? ''),
+        'approvals' => (string) ($entry['approvals'] ?? ''),
+        'may_apply' => !empty($entry['can_apply']) && ((string) $change['status'] === 'pending'),
+        'may_dismiss' => !empty($entry['can_dismiss']) && ((string) $change['status'] === 'pending'),
+        'may_edit'  => !$hidden && !empty($entry['can_apply']) && ((string) $change['status'] === 'pending') && ($approvals === 0),
+        // A decider's reply under the card corrects it (assist_answers.php).
+        'may_correct' => !$hidden && ((string) $change['status'] === 'pending') && ((string) $job['status'] === 'waiting') && ws_assist_reply_may($viewer, $job),
+    );
+}
+
+/**
+ * One side of a field as marked markup: the changed words in <del> on the
+ * site's side and <ins> on the proposal's, every word escaped; "(empty)"
+ * for a side with no value. Pure but for lang().
+ *
+ * @param array[] $segments ws_assist_diff_words() from or to
+ * @return string
+ */
+function ws_assist_diff_side_html($segments)
+{
+    // A side with no value says so rather than standing blank.
+    if (empty($segments)) {
+        return '<span class="pg-text-meta">' . h(lang('(empty)')) . '</span>';
+    }
+
+    $html = '';
+
+    foreach ((array) $segments as $segment) {
+        $text = h((string) $segment['text']);
+        $html .= ($segment['kind'] === 'del') ? '<del>' . $text . '</del>' : (($segment['kind'] === 'ins') ? '<ins>' . $text . '</ins>' : $text);
+    }
+
+    return $html;
+}
+
+/**
+ * The drawer's markup from ws_assist_diff_data(): head, body and foot, the
+ * screen binding its buttons by their data-ws-diff attribute. Pure but for
+ * lang().
+ *
+ * @param array $data
+ * @return array head, body, foot (markup)
+ */
+function ws_assist_diff_html($data)
+{
+    $place = $data['place'];
+    $meta = array_values(array_filter(array(
+        trim($data['kind'] . (($data['action'] !== '') ? ' · ' . $data['action'] : '')),
+        $data['address'],
+        ($data['edited'] !== '') ? lang(array('string' => 'last edit {var:1}', 'vars' => $data['edited'])) : '',
+    ), 'strlen'));
+    $nav = function ($what, $id, $icon, $label) {
+        return '<button type="button" class="pg-icon-button pg-icon-button-sm" data-ws-diff="go" data-change="' . (int) $id . '"' . (($id > 0) ? '' : ' disabled')
+            . ' title="' . h($label) . '" aria-label="' . h($label) . '" data-ws-diff-nav="' . h($what) . '"><i class="bi ' . h($icon) . '" aria-hidden="true"></i></button>';
+    };
+
+    $head = '<div class="ws-diff-head">'
+        . '<span class="pg-icon-tile pg-tone-blue" aria-hidden="true"><i class="bi ' . h(($data['icon'] !== '') ? $data['icon'] : 'bi-journal-text') . '"></i></span>'
+        . '<div class="ws-diff-head-text"><h5 class="drawer-title ws-diff-title" title="' . h($data['title']) . '">' . h($data['title']) . '</h5>'
+        . (!empty($meta) ? '<p class="pg-text-meta ws-diff-meta">' . h(implode(' · ', $meta)) . '</p>' : '') . '</div>'
+        . '<div class="ws-diff-head-side">'
+        . (($place['total'] > 0) ? '<span class="pg-pill pg-tone-amber">' . h(lang(array('string' => 'Proposal {var:1} / {var:2}', 'vars' => array($place['index'], $place['total'])))) . '</span>' : '')
+        . $nav('prev', $place['prev'], 'bi-chevron-left', lang('Previous proposal'))
+        . $nav('next', $place['next'], 'bi-chevron-right', lang('Next proposal'))
+        . '</div></div>';
+
+    $body = '';
+
+    if ($data['hidden']) {
+        $body .= '<p class="pg-text-2 ws-diff-empty">' . h(lang('You may not read records of this kind, so the values are not shown.')) . '</p>';
+    } elseif (empty($data['tabs'])) {
+        $body .= '<p class="pg-text-2 ws-diff-empty">' . h(lang('This proposal changes no field that can be shown side by side.')) . '</p>';
+    } else {
+        $tabs = '';
+        $panes = '';
+
+        foreach ($data['tabs'] as $index => $tab) {
+            $id = 'ws-diff-pane-' . (int) $data['change_id'] . '-' . $index;
+            $tabs .= '<button type="button" class="pg-seg-item" role="tab" data-ws-diff="tab" aria-controls="' . h($id) . '" aria-selected="' . ($index ? 'false' : 'true') . '"' . ($index ? ' tabindex="-1"' : '') . '>'
+                . h($tab['label']) . ' <span class="pg-seg-count">' . (int) $tab['count'] . '</span></button>';
+            $panes .= '<div class="ws-diff-pane" role="tabpanel" id="' . h($id) . '" data-field="' . h($tab['name']) . '"' . ($index ? ' hidden' : '') . '>'
+                . '<div class="ws-diff-cols">'
+                . '<section class="ws-diff-col"><h6 class="pg-field-label">' . h(lang('On the site now')) . '</h6><div class="ws-diff-text">' . ws_assist_diff_side_html($tab['diff']['from']) . '</div></section>'
+                . '<section class="ws-diff-col"><h6 class="pg-field-label">' . h(lang('The assistant\'s proposal')) . '</h6><div class="ws-diff-text" data-ws-diff-shown>' . ws_assist_diff_side_html($tab['diff']['to']) . '</div>'
+                . (($data['may_edit'] && $tab['editable'])
+                    ? '<textarea class="pg-input ws-diff-input" rows="' . ($tab['long'] ? 8 : 3) . '" aria-label="' . h(lang(array('string' => 'New value of {var:1}', 'vars' => $tab['label']))) . '" hidden>' . h($tab['raw']) . '</textarea>'
+                    : '')
+                . '</section></div></div>';
+        }
+
+        $body .= '<div class="ws-diff-tabs"><span class="pg-seg" role="tablist" aria-label="' . h(lang('Changed fields')) . '">' . $tabs . '</span></div>' . $panes;
+    }
+
+    $notes = '';
+
+    foreach (array(array(lang('Why:'), $data['reason']), array(lang('Where it looked:'), implode(' · ', $data['looked'])), array(lang('Rule followed:'), ($data['rule'] !== '') ? '"' . $data['rule'] . '"' : '')) as $note) {
+        if (trim((string) $note[1]) !== '') {
+            $notes .= '<p class="ws-diff-note"><strong>' . h($note[0]) . '</strong> ' . h($note[1]) . '</p>';
+        }
+    }
+
+    if ($data['warning'] !== '') {
+        $notes .= '<p class="pg-text-meta ws-diff-note">' . h($data['warning']) . '</p>';
+    }
+
+    if ($data['approvals'] !== '') {
+        $notes .= '<p class="pg-text-meta ws-diff-note">' . h($data['approvals']) . '</p>';
+    }
+
+    $body .= ($notes !== '') ? '<div class="ws-diff-notes">' . $notes . '</div>' : '';
+
+    $foot = '';
+
+    if ($data['may_apply']) {
+        $foot .= '<button type="button" class="pg-button pg-button-fill" data-ws-diff="apply"><i class="bi bi-check2" aria-hidden="true"></i>' . h(lang('Approve and apply')) . '</button>';
+    }
+
+    if ($data['may_edit'] && !empty(array_filter(array_column($data['tabs'], 'editable')))) {
+        $foot .= '<button type="button" class="pg-button pg-button-quiet" data-ws-diff="edit"><i class="bi bi-pencil" aria-hidden="true"></i>' . h(lang('Edit')) . '</button>'
+            . '<button type="button" class="pg-button pg-button-fill" data-ws-diff="save" hidden>' . h(lang('Save')) . '</button>'
+            . '<button type="button" class="pg-button pg-button-quiet" data-ws-diff="cancel" hidden>' . h(lang('Cancel')) . '</button>';
+    }
+
+    $foot .= ws_assist_diff_correct_html($data);
+
+    if (!$data['may_apply'] && ($data['status'] !== 'pending')) {
+        $foot .= '<span class="pg-text-meta">' . h(ws_assist_diff_status_text($data['status'])) . '</span>';
+    }
+
+    $foot .= '<span class="flex-grow-1"></span>';
+
+    if ($data['may_dismiss']) {
+        $foot .= '<button type="button" class="pg-button pg-button-ghost" data-ws-diff="dismiss">' . h(lang('Dismiss')) . '</button>';
+    }
+
+    if ($data['url'] !== '') {
+        $foot .= '<a class="pg-button pg-button-ghost" href="' . h($data['url']) . '" target="_blank" rel="noopener" data-ws-diff="open">' . h(lang('Open the record')) . '</a>';
+    }
+
+    return array('head' => $head, 'body' => $body, 'foot' => $foot);
+}
+
+/**
+ * "Have the assistant correct it": opens the reply field under the card
+ * with the record named, for a decider while the job waits. Pure but for
+ * lang().
+ *
+ * @param array $data ws_assist_diff_data() (title, may_correct)
+ * @return string
+ */
+function ws_assist_diff_correct_html($data)
+{
+    if (empty($data['may_correct'])) {
+        return '';
+    }
+
+    return '<button type="button" class="pg-button pg-button-quiet" data-ws-diff="correct" data-title="' . h((string) $data['title']) . '"><i class="bi bi-chat-left-text" aria-hidden="true"></i>'
+        . h(lang('Have the assistant correct it')) . '</button>';
+}
+
+/**
+ * A decided proposal's state in the drawer's foot. Pure but for lang().
+ *
+ * @param string $status
+ * @return string
+ */
+function ws_assist_diff_status_text($status)
+{
+    switch ((string) $status) {
+        case 'applied':
+            return lang('Applied');
+
+        case 'undone':
+            return lang('Undone');
+
+        case 'dismissed':
+        case 'rejected':
+            return lang('Dismissed');
+
+        case 'applying':
+            return lang('Being applied');
+    }
+
+    return lang('Not applied');
+}
+
+/**
+ * The drawer of one proposal for the reader.
+ *
+ * @param array $viewer
+ * @param int   $change_id
+ * @return array ok, error, head, body, foot, job_id
+ */
+function ws_assist_diff($viewer, $change_id)
+{
+    $data = ws_assist_diff_data($viewer, $change_id);
+
+    if ($data === null) {
+        return array('ok' => false, 'error' => lang('This change is no longer on the card.'));
+    }
+
+    return array('ok' => true, 'error' => '', 'job_id' => $data['job_id']) + ws_assist_diff_html($data);
+}
+
+/**
+ * Edit in the drawer: a person who may approve a waiting proposal types a
+ * field's value again. The value is checked as a proposed one is, kept on
+ * the change in place of the assistant's, and the job's log gets an edited
+ * line naming the person, so the card redraws and its row says the change
+ * was edited once it is approved.
+ *
+ * @param array  $viewer
+ * @param int    $change_id
+ * @param string $name  the field
+ * @param mixed  $value
+ * @return array ok, error
+ */
+function ws_assist_change_edit($viewer, $change_id, $name, $value)
+{
+    $context = ws_assist_diff_context($viewer, $change_id);
+
+    if ($context === null) {
+        return array('ok' => false, 'error' => lang('This change is no longer on the card.'));
+    }
+
+    $change = $context['change'];
+    $lines = ws_assist_log_lines((string) $context['job']['log']);
+    $refusal = ws_assist_diff_edit_refusal($change, $context['entry'], (string) $name, count(ws_assist_approvals_of($lines, (int) $change['id'])));
+
+    if ($refusal !== '') {
+        return array('ok' => false, 'error' => $refusal);
+    }
+
+    $types = ws_change_types();
+    $field = ws_change_field($types[(string) $change['record_type']], (string) $name);
+    $to = ws_change_value($field, $value);
+
+    if ($to === null) {
+        return array('ok' => false, 'error' => ws_change_value_refusal($field, $value, (string) $field[2]));
+    }
+
+    if (($field[0] === 'email') && ($to !== '') && function_exists('validate_email_address') && !validate_email_address($to)) {
+        return array('ok' => false, 'error' => lang('That is not an e-mail address.'));
+    }
+
+    $fields = ws_assist_diff_fields_with((array) json_decode((string) $change['fields'], true), (string) $name, $to);
+
+    // Only while it still waits: a decision taken meanwhile keeps its value.
+    db_q("UPDATE ws_ai_changes SET fields = ? WHERE id = ? AND status = 'pending'",
+        array((string) json_encode($fields, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), (int) $change['id']));
+
+    if (mysqli_affected_rows(db::$con) < 1) {
+        return array('ok' => false, 'error' => lang('Somebody has already decided about this proposal.'));
+    }
+
+    ws_assist_log((int) $change['assist_job_id'], 'edited', array('change' => (int) $change['id'], 'field' => (string) $name, 'by' => (int) $viewer['id'],
+        'record_type' => (string) $change['record_type'], 'record_id' => (int) $change['record_id']));
+
+    return array('ok' => true, 'error' => '');
+}

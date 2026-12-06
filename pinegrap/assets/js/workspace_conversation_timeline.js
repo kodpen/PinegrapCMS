@@ -3,8 +3,8 @@
  *
  * Workspace - the conversation timeline: the channel's current conversation
  * as one upright rail at the conversation's right edge, in its scrollbar's
- * place, from 992 px, or as a quiet well at the foot of Channel info where
- * the screen is narrower. On the rail the conversation reads from top to
+ * place (a thin one under 992 px), or as a quiet well at the foot of
+ * Channel info on the other tabs. On the rail the conversation reads from top to
  * bottom, oldest first; in the well from left to right. The layout is the
  * same along either axis (a turn's left and width are its top and height
  * on the rail). Each day is a column with its short date
@@ -76,6 +76,9 @@
     var SCALE_TOP = 48;
     var SCALE_LEAST = 0.05;
 
+    // The most a strip that fills the rail is stretched.
+    var SCALE_FIT_MOST = 100000;
+
     // A day's date needs this much column, its day number this much; the
     // date of a day cut at the left edge stands this far in, until this
     // much of the day is left.
@@ -84,9 +87,8 @@
     var STICKY_PX = 22;
     var STICKY_END_PX = 40;
 
-    // A rail measured at less than this width is not drawn (the screen is
-    // under 992 px, or the tab is not the conversation): the timeline then
-    // stands in Channel info.
+    // A rail measured at less than this width is not drawn (the tab is not
+    // the conversation): the timeline then stands in Channel info.
     var RAIL_PX = 8;
 
     // How long the card stays after the pointer left the turn and the
@@ -254,6 +256,36 @@
         }
 
         return { low: low, top: SCALE_TOP };
+    }
+
+    // The scale at which the strip runs the well's whole length: the
+    // largest whose layout still fits in length pixels, above the top
+    // where it must (a conversation whole on the screen fills the rail).
+    // Pure.
+    function timelineFitScale(runs, length) {
+        var low = SCALE_LEAST;
+        var high = SCALE_TOP;
+
+        if (!(length > 0) || !runs.length || (timelineLayout(runs, low).width > length)) {
+            return SCALE_LEAST;
+        }
+
+        while ((timelineLayout(runs, high).width <= length) && (high < SCALE_FIT_MOST)) {
+            low = high;
+            high = high * 2;
+        }
+
+        for (var step = 0; step < 30; step++) {
+            var middle = (low + high) / 2;
+
+            if (timelineLayout(runs, middle).width > length) {
+                high = middle;
+            } else {
+                low = middle;
+            }
+        }
+
+        return low;
     }
 
     // The message under a point of the strip: in the turn the point is on
@@ -742,7 +774,7 @@
 
         scale = Math.max(view.low, Math.min(view.top, scale));
 
-        if (!view.layout || !(width > 0) || (Math.abs(scale - view.scale) < 0.0005)) {
+        if (view.whole || !view.layout || !(width > 0) || (Math.abs(scale - view.scale) < 0.0005)) {
             return;
         }
 
@@ -800,6 +832,14 @@
         });
     }
 
+    // A rail beside a conversation that has nothing to scroll: the whole
+    // conversation is on the screen.
+    function wholeOnScreen(view) {
+        var pane = (view.up && view.hooks.pane) ? view.hooks.pane() : null;
+
+        return !!pane && (pane.clientHeight > 0) && (pane.scrollHeight <= pane.clientHeight + 1);
+    }
+
     function draw(view) {
         var h = window.PGWsKit;
         var data = (cache.channelId === view.channelId) ? cache.data : null;
@@ -825,6 +865,8 @@
         view.layout = null;
         view.cursor = null;
         view.here = null;
+        view.whole = false;
+        view.holder.classList.remove('is-whole');
         view.holder.removeAttribute('data-ws-ctl-state');
         placeDates(view);
 
@@ -853,13 +895,23 @@
         view.top = range.top;
         view.scale = Math.max(view.low, Math.min(view.top, (view.scale === null) ? SCALE_OPEN : view.scale));
 
-        var layout = timelineLayout(runs, view.scale);
+        // With the whole conversation on the screen the strip fills the
+        // rail, the window is not drawn and the zoom rests; the kept zoom
+        // is left as it is for when the conversation grows.
+        view.whole = wholeOnScreen(view);
+        view.holder.classList.toggle('is-whole', view.whole);
+
+        var layout = timelineLayout(runs, view.whole ? timelineFitScale(runs, width) : view.scale);
 
         view.layout = layout;
         view.full = layout.width;
         view.track.style[view.up ? 'height' : 'width'] = layout.width + 'px';
-        view.zoomOut.disabled = !(view.scale > view.low * 1.001);
-        view.zoomIn.disabled = !(view.scale < view.top / 1.001);
+        view.zoomOut.disabled = view.whole || !(view.scale > view.low * 1.001);
+        view.zoomIn.disabled = view.whole || !(view.scale < view.top / 1.001);
+
+        if (view.whole) {
+            view.anchor = null;
+        }
 
         // A day: the hairline before it, its date over its column.
         layout.days.forEach(function (day) {
@@ -889,7 +941,7 @@
                 setAlong(view, block, turn.left, turn.width);
 
                 for (var i = turn.from; i <= turn.to; i++) {
-                    if ((data.items[i].mark === 'decision') && (view.scale >= OUT_SCALE)) {
+                    if ((data.items[i].mark === 'decision') && (layout.scale >= OUT_SCALE)) {
                         block.setAttribute('data-mark', 'decision');
                     }
 
@@ -972,6 +1024,13 @@
         var range = (view.hooks.visible && view.layout && view.here && data && (cache.channelId === view.channelId)) ? view.hooks.visible() : null;
 
         if (!view.here) {
+            return;
+        }
+
+        // Messages came, went or the screen changed size: the rail leaves
+        // or takes the whole-conversation state.
+        if (view.up && (wholeOnScreen(view) !== view.whole)) {
+            draw(view);
             return;
         }
 
@@ -1458,7 +1517,7 @@
             holder: holder, bar: bar, port: port, track: track, zoomOut: zoomOut, zoomIn: zoomIn, channelId: channel.id, place: place,
             hooks: hooks || {}, layout: null, at: null, showing: false, width: -1, scale: savedZoom(channel.id), low: SCALE_OPEN,
             top: SCALE_TOP, full: 0, anchor: null, queued: false, wanted: null, cursor: null, here: null, legend: null, up: up,
-            marks: null, marksKey: '', dragging: false
+            marks: null, marksKey: '', dragging: false, whole: false
         };
 
         holder.classList.add('ws-ctl');
@@ -1785,7 +1844,7 @@
         });
 
         // The strip is laid out again when its length changes; a rail that
-        // is not drawn (under 992 px) hands it to Channel info. The holder's
+        // is not drawn hands it to Channel info. The holder's
         // own box is measured, never the well's, so the switch cannot swing.
         if (window.ResizeObserver) {
             view.observer = new window.ResizeObserver(function (entries) {

@@ -4,8 +4,8 @@ description: A channel's document as Word: Insert's "Document", the note window'
 ---
 
 ## Where is a document written in a channel?
-- The writing box's Insert menu: "Document" right after "Table", the note icon, offered where the paperclip's "Write a note" is (`noteHere`: who may post, not a thread, an earlier era or a direct message). Both open the same window, `PGWsChannelNotes.write()` in `workspace_channel_notes.js` (board B1, `channel-document-drawing.md`).
-- The paperclip's "Write a note" stays until OT4 of plan `plans/workspace-one-table.md` takes it away.
+- The writing box's Insert menu: "Document" right after "Table", the note icon, for who may post, not in a thread, an earlier era or a direct message (`noteHere`). It opens the note window, `PGWsChannelNotes.write()` in `workspace_channel_notes.js` (board B1, `channel-document-drawing.md`).
+- The paperclip's "Write a note" went (OT4 of plan workspace-one-table): the paperclip holds files only.
 
 ## What does the window's foot hold?
 - "Cancel", then the look's split button (`.pg-button-split`): the main part does the chosen thing, the chevron (`pg-button-split-more`, aria-label "Other ways to send") opens the screen's menu above it (`hooks.menu(…, above)`) with "Save as a note" and "Send as Word", the chosen one ticked (`sendChoices()`).
@@ -18,11 +18,11 @@ description: A channel's document as Word: Insert's "Document", the note window'
 ## What does Send as Word do on the server?
 - `ws_note_channel_word()` (notes.php), action `ws_note_channel_word` (channel_id, title, body), needs the right to post (`ws_action_channel(…, 'post')`); an item in a direct message (`direct.php`).
 - `ws_note_word_fields()` (pure): the title cleaned and cut to 200 as a note's is; both needed; a text over `WS_NOTE_MAX` refused, never cut.
-- The text's tags are written out for the writer (`ws_note_export_tokens()`), the file made by `pg_note_docx_document()` (DN1, `workspace-note-word-file.md`) with no pictures (a note not yet written has no files: a picture stands as its name), named by `pg_note_docx_name($title, 0)`.
-- Posted as the person's file message by `ws_message_send_file_bytes()`: the upload checks of any file. No note is kept. The file opens in the preview as any Word file.
+- The text's tags are written out for the writer (`ws_note_export_tokens()`), the file made by `pg_note_docx_document()` (DN1, `workspace-note-word-file.md`) with no pictures (a note not yet written has no files: a picture stands as its name), named by `ws_note_word_send_name($title, 0)` (a refused name's dots become `_`, PR #13457).
+- Posted as the person's file message by `ws_message_send_file_bytes()`: the upload checks of any file. No note is kept; the file opens in the preview.
 
 ## What does a note card's menu offer?
-- "Send as Word" right after Edit, for who may post in the channel, not in an earlier era (`hooks.canPost`): action `ws_note_card_word` (channel_id, note_id), the right to post (`ws_action_channel(…, 'post')`), the note by `ws_note_for(…, 'view')`, the file by DN1's `pg_note_docx_bytes()` read for the sender (its own pictures in; empty behind the notes lock), named by `pg_note_docx_name()`, posted by `ws_message_send_file_bytes()`. The note is only read. An item in a direct message.
+- "Send as Word" right after Edit, for who may post in the channel, not in an earlier era (`hooks.canPost`): action `ws_note_card_word` (channel_id, note_id), the right to post (`ws_action_channel(…, 'post')`), the note by `ws_note_for(…, 'view')`, the file by DN1's `pg_note_docx_bytes()` read for the sender (its own pictures in; empty behind the notes lock), named by `ws_note_word_send_name()`, posted by `ws_message_send_file_bytes()`. The note is only read. An item in a direct message.
 - "Download as Word" next, for any reader: DN1's route `workspace_notes_export.php?note=N&docx=1` through `PGWsChannelNotes.downloadWord()`, the one fetch My notes uses too.
 - Both lines are `wait: true` (busy, menu open while the file is made); a failure is a toast. Board B2, PR #13384 (DN3).
 

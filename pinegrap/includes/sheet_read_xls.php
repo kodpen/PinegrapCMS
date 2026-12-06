@@ -19,7 +19,7 @@
  *   number format read from the file in full (the library cannot decode a
  *   format stored as UTF-16, as Excel and other writers store them).
  * - A boolean, an error and the result of a formula are told apart, and a
- *   LABEL or a formula's text is decoded from the workbook's code page.
+ *   LABEL, RSTRING or a formula's text is decoded from the workbook's code page.
  *
  * Loaded by pg_sheet_xls_load() after excel_reader2.php.
  *
@@ -292,6 +292,18 @@ class Pg_Sheet_Xls_Reader extends Spreadsheet_Excel_Reader
     public $pg_cells = array();
 
     /**
+     * The columns of a BIFF5 or BIFF8 sheet, A to IV: a cell past them is a
+     * damaged file, not a row to pad out to 65,536 cells.
+     */
+    const PG_MAX_COLUMNS = 256;
+
+    /**
+     * The RSTRING record, a cell of styled text (Excel 5 and 95, and other
+     * writers), which the library does not know.
+     */
+    const PG_RSTRING = 0xD6;
+
+    /**
      * @param int $wanted which worksheet to read, 0 for the first
      */
     public function __construct($wanted = 0)
@@ -551,6 +563,15 @@ class Pg_Sheet_Xls_Reader extends Spreadsheet_Excel_Reader
                 break;
             }
 
+            // Column widths, links and merged ranges are not read, and the
+            // library walks every column, cell or range they name (a COLINFO
+            // over 65,536 columns, a link over the whole sheet): the record
+            // is passed over as one the library does not know.
+            if (($code === SPREADSHEET_EXCEL_READER_TYPE_COLINFO) || ($code === SPREADSHEET_EXCEL_READER_TYPE_HYPER) || ($code === SPREADSHEET_EXCEL_READER_TYPE_MERGEDCELLS)) {
+                $this->data[$pos] = "\xFF";
+                $this->data[$pos + 1] = "\xFF";
+            }
+
             $record = substr($data, $pos + 4, $size);
             $pos += 4 + $size;
 
@@ -560,6 +581,13 @@ class Pg_Sheet_Xls_Reader extends Spreadsheet_Excel_Reader
 
             $row = ord($record[0]) | (ord($record[1]) << 8);
             $column = ord($record[2]) | (ord($record[3]) << 8);
+
+            if (!$this->pg_cell_columns_ok($code, $record, $column)) {
+                $this->pg_broken = true;
+                $this->pg_cells = array();
+
+                return -1;
+            }
 
             switch ($code) {
                 case SPREADSHEET_EXCEL_READER_TYPE_BOOLERR:
@@ -600,6 +628,9 @@ class Pg_Sheet_Xls_Reader extends Spreadsheet_Excel_Reader
                     break;
 
                 case SPREADSHEET_EXCEL_READER_TYPE_LABEL:
+                case self::PG_RSTRING:
+                    // A rich text cell (RSTRING) starts as a LABEL does; its
+                    // formatting runs after the text are not read.
                     $this->pg_cells[$row][$column] = 's' . ($biff8 ? $this->pg_unicode($record, 6, false) : $this->pg_bytes(substr($record, 8, ord($record[6]) | (ord($record[7]) << 8))));
                     break;
             }
@@ -619,6 +650,35 @@ class Pg_Sheet_Xls_Reader extends Spreadsheet_Excel_Reader
         $this->pg_found = $this->sn;
 
         return parent::_parsesheet($spos);
+    }
+
+    /**
+     * Does a cell record stay inside columns A to IV? A MULRK record's last
+     * column must also be the one its length holds: the library reads as
+     * many cells as the last column says, out of the bytes after the record
+     * when it holds fewer. Other records are not cells and pass.
+     *
+     * @param int    $code   the record's type
+     * @param string $record its data
+     * @param int    $column its first column
+     * @return bool
+     */
+    public function pg_cell_columns_ok($code, $record, $column)
+    {
+        if ($code === SPREADSHEET_EXCEL_READER_TYPE_MULRK) {
+            $size = strlen($record);
+            $last = ord($record[$size - 2]) | (ord($record[$size - 1]) << 8);
+
+            return ($last < self::PG_MAX_COLUMNS) && ($last >= $column) && (($size - 6) === ($last - $column + 1) * 6);
+        }
+
+        $cells = array(
+            SPREADSHEET_EXCEL_READER_TYPE_NUMBER, SPREADSHEET_EXCEL_READER_TYPE_RK, SPREADSHEET_EXCEL_READER_TYPE_RK2,
+            SPREADSHEET_EXCEL_READER_TYPE_LABELSST, SPREADSHEET_EXCEL_READER_TYPE_LABEL, self::PG_RSTRING, SPREADSHEET_EXCEL_READER_TYPE_BOOLERR,
+            SPREADSHEET_EXCEL_READER_TYPE_FORMULA, SPREADSHEET_EXCEL_READER_TYPE_FORMULA2,
+        );
+
+        return !in_array($code, $cells, true) || ($column < self::PG_MAX_COLUMNS);
     }
 
     /**
@@ -816,12 +876,15 @@ class Pg_Sheet_Xls_Reader extends Spreadsheet_Excel_Reader
             $xf = isset($details['xfIndex']) ? (int) $details['xfIndex'] : -1;
 
             if (($xf >= 0) && $this->pg_xf_is_date($xf)) {
-                return array('t' => 'd', 'v' => pg_sheet_float_text($this->nineteenFour ? $number + 1462 : $number));
+                // A time alone (under one day) stays a fraction of a day.
+                return array('t' => 'd', 'v' => ($this->nineteenFour && ($number >= 1)) ? pg_sheet_float_text($number + 1462) : pg_sheet_excel_serial(pg_sheet_float_text($number)));
             }
 
-            // As the importers always took it: the float as PHP writes it;
-            // a whole number under a format of zeros as the sheet shows it.
-            $cell = array('t' => 'n', 'v' => (string) $number);
+            // The float to Excel's 15 significant digits, written as PHP
+            // writes a float otherwise ((string) keeps only 14, which cut a
+            // 15-digit whole number to 1.2345678901234E+14); a whole number
+            // under a format of zeros as the sheet shows it.
+            $cell = array('t' => 'n', 'v' => sprintf('%.15G', $number));
             $digits = ($xf >= 0) ? $this->pg_xf_zero_digits($xf) : 0;
 
             return ($digits > 0) ? pg_sheet_zero_pad($cell, $digits) : $cell;

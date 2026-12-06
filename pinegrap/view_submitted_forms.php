@@ -186,11 +186,13 @@ $output_date_range_time = h(pg_list_period_heading($_SESSION['software']['forms'
 
 // if user requested to export forms, export forms
 if ((($_GET['submit_data'] ?? '') == 'Export Forms') || pg_list_excel_asked()) {
-    if (($_SESSION['software']['forms']['view_submitted_forms']['advanced_filters'] ?? '') == true) {
-        $custom_form_page_id = ($_SESSION['software']['forms']['view_submitted_forms']['custom_forms'][0] ?? '');
-    } else {
-        $custom_form_page_id = ($_SESSION['software']['forms']['view_submitted_forms']['custom_form'] ?? '');
-    }
+    // The pages the list holds: one form, or the pages of a form name (the
+    // Page filter narrows them to one), whose fields are matched by name.
+    $export_state = $_SESSION['software']['forms']['view_submitted_forms'] ?? array();
+    $export_page_ids = (pg_submitted_form_list_page_pick($export_state) !== '')
+        ? array(pg_submitted_form_list_page_pick($export_state))
+        : (array) pg_submitted_form_list_narrowed_forms($export_state);
+    $custom_form_page_id = (string) ($export_page_ids[0] ?? '');
 
     pg_list_excel_capture(array('submitted' => 'date', 'last_modified' => 'date', 'quiz_score' => 'number'), lang('Forms'));
     pg_csv_download_start('forms.csv');
@@ -217,7 +219,7 @@ if ((($_GET['submit_data'] ?? '') == 'Export Forms') || pg_list_excel_asked()) {
     // in this order, so a value can never land under another field's heading
     // (fields of equal sort order, such as a signature row a designer save
     // keeps beside the renumbered fields, came back in another order).
-    $export_fields = pg_submitted_form_export_fields($custom_form_page_id);
+    $export_fields = pg_submitted_form_export_fields($export_page_ids);
 
     foreach ($export_fields as $export_field) {
         // replace quotation mark with two quotation marks
@@ -400,21 +402,41 @@ if ((($_GET['submit_data'] ?? '') == 'Export Forms') || pg_list_excel_asked()) {
 
     $output_custom_form_options = '';
 
+    // One entry per form name (pg_submitted_form_list_groups()): the page
+    // forms of one name are one entry holding all their pages.
+    $form_groups = pg_submitted_form_list_groups($custom_forms);
+
     // create custom form selection list
-    foreach ($custom_forms as $custom_form) {
-        // if the custom form is equal to selected custom form
-        if ($custom_form['id'] == ($_SESSION['software']['forms']['view_submitted_forms']['custom_form'] ?? '')) {
-            $selected = ' selected="selected"';
-        } else {
-            $selected = '';
+    if (($_SESSION['software']['forms']['view_submitted_forms']['advanced_filters'] ?? '') == false) {
+        foreach (pg_submitted_form_list_chooser($form_groups, $custom_forms, (string) ($_SESSION['software']['forms']['view_submitted_forms']['custom_form'] ?? '')) as $form_group) {
+            $selected = $form_group['selected'] ? ' selected="selected"' : '';
+            $output_custom_form_options .= '<option value="' . h($form_group['id']) . '"' . $selected . '>' . h($form_group['name']) . ' (' . pg_submitted_form_list_group_total($form_group, $form_counts) . ')</option>';
+        }
+    }
+
+    // The Page filter: shown while the list holds several pages (a form
+    // name on several pages); it narrows the list to one of them.
+    $list_state = $_SESSION['software']['forms']['view_submitted_forms'] ?? array();
+    $narrowed_page_ids = pg_submitted_form_list_narrowed_forms($list_state);
+    $output_page_selection = '';
+
+    if ($narrowed_page_ids && (count($narrowed_page_ids) > 1)) {
+        $page_pick = pg_submitted_form_list_page_pick($list_state);
+        $page_names = array();
+
+        foreach ($custom_forms as $custom_form) {
+            $page_names[(string) $custom_form['id']] = (($custom_form['page_name'] ?? '') !== '') ? $custom_form['page_name'] : $custom_form['name'];
         }
 
-        $number_of_forms = $form_counts[(string) $custom_form['id']] ?? 0;
+        $output_page_options = '<option value="">[' . h(lang('All pages')) . ']</option>';
 
-        // if the advanced filters are not on, then prepare custom form picklist
-        if (($_SESSION['software']['forms']['view_submitted_forms']['advanced_filters'] ?? '') == false) {
-            $output_custom_form_options .= '<option value="' . h($custom_form['id']) . '"' . $selected . '>' . h($custom_form['name']) . ' (' . $number_of_forms . ')</option>';
+        foreach ($narrowed_page_ids as $page_id) {
+            $output_page_options .= '<option value="' . h($page_id) . '"' . (($page_id === $page_pick) ? ' selected="selected"' : '') . '>' . h($page_names[$page_id] ?? $page_id) . ' (' . ($form_counts[$page_id] ?? 0) . ')</option>';
         }
+
+        $output_page_selection = '
+            <label class="input-group-text" for="form_page" title="' . h(lang('Page')) . '"><i class="bi bi-file-earmark" aria-hidden="true"></i></label>
+            <select id="form_page" aria-label="' . h(lang('Page')) . '" name="form_page" class="form-control" title="' . h(lang('Page')) . '" onchange="submit_form(\'advanced_filters_form\')">' . $output_page_options . '</select>';
     }
 
     // if the advanced filters are not on, then prepare custom form picklist
@@ -488,7 +510,7 @@ if ((($_GET['submit_data'] ?? '') == 'Export Forms') || pg_list_excel_asked()) {
         
         $output_custom_form_selection = '
             <label class="input-group-text material-icons" title="' . lang('Custom Form') . '" for="custom_form">format_list_bulleted</label>
-            <select id="custom_form" aria-label="' . h(lang('Custom Form')) . '" name="custom_form" class="form-control" title="' . lang('Custom Form') . '" onchange="submit_form(\'advanced_filters_form\')">' . $output_custom_form_options . '</select>';
+            <select id="custom_form" aria-label="' . h(lang('Custom Form')) . '" name="custom_form" class="form-control" title="' . lang('Custom Form') . '" onchange="if (this.form.form_page) { this.form.form_page.value = \'\'; } submit_form(\'advanced_filters_form\')">' . $output_custom_form_options . '</select>';
         $output_advanced_filters_value = 'true';
         $output_advanced_filters_label = lang('Add Advanced Filters');
         $output_advanced_filters = '';
@@ -530,38 +552,34 @@ if ((($_GET['submit_data'] ?? '') == 'Export Forms') || pg_list_excel_asked()) {
         $output_form_fields = '';
         $output_custom_forms = '';
 
-        foreach ($custom_forms as $custom_form) {
-            $number_of_forms = $form_counts[(string) $custom_form['id']] ?? 0;
+        // One box per form name; a name's box is checked while one of its
+        // pages is (pg_submitted_form_list_defaults() keeps the pages).
+        $checked_page_ids = (array) pg_submitted_form_list_narrowed_forms($list_state);
+        $group_labels = array();
 
-            // if this custom form should be checked
-            if ((is_array(($_SESSION['software']['forms']['view_submitted_forms']['custom_forms'] ?? array())) == true) && (in_array($custom_form['id'], ($_SESSION['software']['forms']['view_submitted_forms']['custom_forms'] ?? array())) == true)) {
-                $checked = ' checked="checked"';
+        foreach ($form_groups as $form_group) {
+            $checked = array_intersect($form_group['page_ids'], $checked_page_ids) ? ' checked="checked"' : '';
+            $box_id = 'custom_form_' . str_replace(',', '_', $form_group['id']);
 
-                // get fields for custom form, so user can enter a filter for fields
-                $query = "SELECT
-                            form_fields.id,
-                            form_fields.name,
-                            form_fields.label
-                         FROM form_fields
-                         WHERE (form_fields.page_id = ?) AND (form_fields.type != 'information') AND (form_fields.type != 'file upload')
-                         ORDER BY form_fields.sort_order";
-                $result = db_q($query, array((string) $custom_form['id'])) or output_error('Query failed.');
-
-                while ($row = mysqli_fetch_assoc($result)) {
-                    $field_id = $row['id'];
-                    $field_label = pg_submitted_form_list_field_label($row['label'], $row['name']);
-
-                    $output_form_fields .=
-                    '<div class="col-12 sm:col-6 md:col-12 my-1">
-                        <label for="form_field_' . $field_id . '" class="form-label" title="' . h($field_label['title']) . '">' . h($custom_form['name']) . ' :: ' . h($field_label['text']) . '</label>
-                        <input type="text" id="form_field_' . $field_id . '" name="form_field_' . $field_id . '" class="form-control" value="' . h($_SESSION['software']['forms']['view_submitted_forms']['form_field_' . $field_id] ?? '') . '" />
-                    </div>';
-                }
-            } else {
-                $checked = '';
+            foreach ($form_group['page_ids'] as $page_id) {
+                $group_labels[$page_id] = $form_group['name'];
             }
 
-            $output_custom_forms .= '<div class="form-field"><input type="checkbox" name="custom_forms[]" id="custom_form_' . $custom_form['id'] . '" value="' . $custom_form['id'] . '"' . $checked . ' class="check multiselect-checkbox" /><label class="" for="custom_form_' . $custom_form['id'] . '">' . h($custom_form['name']) . ' (' . $number_of_forms . ')</label></div>';
+            $output_custom_forms .= '<div class="form-field"><input type="checkbox" name="custom_forms[]" id="' . h($box_id) . '" value="' . h($form_group['id']) . '"' . $checked . ' class="check multiselect-checkbox" /><label class="" for="' . h($box_id) . '">' . h($form_group['name']) . ' (' . pg_submitted_form_list_group_total($form_group, $form_counts) . ')</label></div>';
+        }
+
+        // The checked forms' fields, one box per field name of a form name
+        // (pg_submitted_form_list_field_boxes()), so the user can enter a
+        // filter for fields.
+        foreach (pg_submitted_form_list_field_boxes($checked_page_ids, pg_submitted_form_list_field_rows($checked_page_ids)) as $box) {
+            $field_id = $box['id'];
+            $field_label = pg_submitted_form_list_field_label($box['label'], $box['name']);
+
+            $output_form_fields .=
+            '<div class="col-12 sm:col-6 md:col-12 my-1">
+                <label for="form_field_' . h($field_id) . '" class="form-label" title="' . h($field_label['title']) . '">' . h($group_labels[$box['page_id']] ?? '') . ' :: ' . h($field_label['text']) . '</label>
+                <input type="text" id="form_field_' . h($field_id) . '" name="form_field_' . h($field_id) . '" class="form-control" value="' . h($_SESSION['software']['forms']['view_submitted_forms']['form_field_' . $field_id] ?? '') . '" />
+            </div>';
         }
 
         $output_advanced_filters =
@@ -666,21 +684,14 @@ if ((($_GET['submit_data'] ?? '') == 'Export Forms') || pg_list_excel_asked()) {
 
     $selected_custom_form_page_id = '';
 
-    // If advanced filters are on, then the custom form selection lives in custom_forms.
-    if (($_SESSION['software']['forms']['view_submitted_forms']['advanced_filters'] ?? '') == true) {
-        // Only pass the custom form along if exactly one custom form is selected.
-        if (
-            (is_array(($_SESSION['software']['forms']['view_submitted_forms']['custom_forms'] ?? array())) == true)
-            && (count(($_SESSION['software']['forms']['view_submitted_forms']['custom_forms'] ?? array())) == 1)
-        ) {
-            $selected_custom_form_page_id = $_SESSION['software']['forms']['view_submitted_forms']['custom_forms'][0];
-        }
+    // Only when the list holds one page: one form, or the Page filter's pick
+    // inside a form name on several pages.
+    $create_page_ids = (pg_submitted_form_list_page_pick($list_state) !== '')
+        ? array(pg_submitted_form_list_page_pick($list_state))
+        : (array) pg_submitted_form_list_narrowed_forms($list_state);
 
-    // Otherwise the custom form selection lives in custom_form.
-    } else {
-        if (($_SESSION['software']['forms']['view_submitted_forms']['custom_form'] ?? '') != '[All]') {
-            $selected_custom_form_page_id = ($_SESSION['software']['forms']['view_submitted_forms']['custom_form'] ?? '');
-        }
+    if (count($create_page_ids) == 1) {
+        $selected_custom_form_page_id = (string) $create_page_ids[0];
     }
 
     // A form whose page is gone, holds no form any more or is in the Recycle
@@ -807,6 +818,7 @@ if ((($_GET['submit_data'] ?? '') == 'Export Forms') || pg_list_excel_asked()) {
                             <div class="input-group input-group-sm w-auto">
                                 ' . $output_custom_form_selection . '
                             </div>
+                            ' . (($output_page_selection !== '') ? '<div class="input-group input-group-sm w-auto">' . $output_page_selection . '</div>' : '') . '
                         </form>',
                         $output_unread_filter,
                         $output_answered_filter,
@@ -826,6 +838,7 @@ if ((($_GET['submit_data'] ?? '') == 'Export Forms') || pg_list_excel_asked()) {
                     <input type="hidden" name="selection" />
                     ' . pg_list_table_html($list_source, $list_page, lang('Submitted Forms'), $output_bulk_buttons) . '
                 </form>
+                ' . (isset($list_source['columns']['seo']) ? pg_seo_render_run_script() : '') . '
             </div>
         </div>
 </main>

@@ -9,7 +9,7 @@ module: office
 
 ## Why?
 - `ZipArchive::open()` without flags takes a 0-byte file for an empty archive (PHP 8 also warns "Using empty file as ZipArchive is deprecated"), and libzip deletes an archive with no entries when it is closed. The preview's `close()` after the missing `[Content_Types].xml` removed the file.
-- Symptom (#13119): File Manager › New › New File named `Rapor.docx` made a 0-byte file; its preview deleted it and the file window said "The file is recorded here but not on disk." An uploaded empty office file went the same way. What New File should do with a binary ending is issue #13121.
+- Symptom (#13119): File Manager › New › New File named `Rapor.docx` made a 0-byte file; its preview deleted it and the file window said "The file is recorded here but not on disk." An uploaded empty office file went the same way. New File now refuses such an ending in its name window (#13520, `ui/explorer-new-menu.md`).
 - The same 22-byte guard stands in the zip extraction (`includes/fn/files.php`, "not a valid zip file").
 
 ## How is it tested?

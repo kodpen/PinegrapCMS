@@ -1,0 +1,52 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for the stock a count's line keeps at its last scan
+ * (erp_stock_count_items.scan_stock, includes/erp/stock_counts.php): the
+ * apply keeps the sales and purchases booked after the scan, and a line with
+ * no stock kept sets the counted figure.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+if (!defined('PG_ERP_ENTRY')) {
+	define('PG_ERP_ENTRY', true);
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/money.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/stock_counts.php');
+
+// counted + (stock now - stock at the scan); NULL kept sets the count.
+function test_erp_stock_count_target()
+{
+	pg_assert_same(10, erp_stock_count_target(10, 10, 10), 'no movement');
+	pg_assert_same(12, erp_stock_count_target(12, 10, 10), 'shelf difference only');
+	pg_assert_same(7, erp_stock_count_target(10, 10, 7), 'three sold after the scan');
+	pg_assert_same(10, erp_stock_count_target(12, 10, 8), 'shelf difference and a sale');
+	pg_assert_same(15, erp_stock_count_target(10, 10, 15), 'five received after the scan');
+	pg_assert_same(10, erp_stock_count_target(10, null, 7), 'nothing kept sets the count');
+	pg_assert_same(4, erp_stock_count_target(4, 0, 0), 'stock of 0 at the scan is kept, not unknown');
+	pg_assert_same(6, erp_stock_count_target(4, 0, 2), 'received on a stock of 0');
+	pg_assert_same(0, erp_stock_count_target(1, 5, 2), 'below zero stops at 0, as a sale does');
+}
+
+// The line's note says what the apply will do when the stock moved, and
+// that a line with nothing kept sets the counted figure.
+function test_erp_stock_count_line_note()
+{
+	pg_assert_same('', erp_stock_count_line_note(10, 10, 10), 'no movement, no note');
+	pg_assert_same('', erp_stock_count_line_note(12, 10, 10), 'a shelf difference alone has no note');
+	pg_assert_true(strpos(erp_stock_count_line_note(12, 10, 8), '2') !== false, 'names the two that went out');
+	pg_assert_true(strpos(erp_stock_count_line_note(12, 10, 8), '10') !== false, 'names the stock it becomes');
+	pg_assert_true(strpos(erp_stock_count_line_note(10, 10, 15), '15') !== false, 'a purchase names the stock it becomes');
+	pg_assert_true(erp_stock_count_line_note(10, null, 7) !== '', 'nothing kept is said');
+	pg_assert_true(erp_stock_count_line_note(10, 10, 13) !== erp_stock_count_line_note(10, 10, 7), 'in and out read differently');
+}

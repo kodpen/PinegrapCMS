@@ -158,6 +158,81 @@ function test_workspace_canvas_chart_numbers_and_steps()
 	pg_assert_same(2.5, ws_canvas_chart_step(12, 5));
 }
 
+// One suffix per step of a thousand, the carry into the next step and the operation's limit.
+function test_workspace_canvas_chart_numbers_past_thousands()
+{
+	$table = array(
+		array(31200, '31.2K', '31,2 B'),
+		array(1500000, '1.5M', '1,5 Mn'),
+		array(1200000000, '1.2B', '1,2 Mr'),
+		array(3400000000000, '3.4T', '3,4 Tn'),
+		array(9999, '9,999', '9.999'),
+		array(10000, '10K', '10 B'),
+		array(999949, '999.9K', '999,9 B'),
+		array(999960, '1M', '1 Mn'),
+		array(999500000000, '999.5B', '999,5 Mr'),
+		array(999960000000, '1T', '1 Tn'),
+		array(1e15, '1,000T', '1.000 Tn'),
+		array(1234567, '1.2M', '1,2 Mn'),
+	);
+
+	foreach ($table as $row) {
+		pg_assert_same($row[1], ws_canvas_chart_number($row[0], 'en'), 'en ' . $row[0]);
+		pg_assert_same($row[2], ws_canvas_chart_number($row[0], 'tr'), 'tr ' . $row[0]);
+	}
+
+	// An axis label keeps the decimals its step needs, two at most, without trailing noughts.
+	pg_assert_same(array('250K', '500K', '750K', '1M', '1.25M', '1.5M'), array_map(function ($n) {
+		return ws_canvas_chart_number($n, 'en', 0);
+	}, array(250000, 500000, 750000, 1000000, 1250000, 1500000)));
+	pg_assert_same('1,25 Mn', ws_canvas_chart_number(1250000, 'tr', 0));
+	pg_assert_same('12.5K', ws_canvas_chart_number(12500, 'en', 0));
+	pg_assert_same('0.25', ws_canvas_chart_number(0.25, 'en', 2), 'below 10,000 the step\'s decimals');
+}
+
+// The axis texts of a drawn chart: [x, words], in the board's base units.
+function workspace_canvas_chart_axis_texts($svg)
+{
+	preg_match_all('/<text id="axis[^"]*" x="([0-9.\-]+)"[^>]*>([^<]*)<\/text>/', $svg, $m, PREG_SET_ORDER);
+
+	return array_map(function ($one) {
+		return array((float) $one[1], html_entity_decode($one[2], ENT_QUOTES | ENT_XML1, 'UTF-8'));
+	}, $m);
+}
+
+function test_workspace_canvas_chart_big_values_stay_on_the_board()
+{
+	$v = ws_canvas_guide_values();
+	$x0 = $v['grid']['margin'] + $v['grid']['axis_gutter'];
+	$em = $v['type']['axis']['size'] * 0.6;
+
+	$chart = ws_canvas_chart_check(array('op' => 'chart', 'kind' => 'bar', 'title' => 'Turnover', 'labels' => array('2024', '2025'), 'values' => array(1000000, 1200000)))['chart'];
+	$words = array_column(workspace_canvas_chart_axis_texts(ws_canvas_chart_svg($chart)['svg']), 1);
+
+	pg_assert_contains('1.25M', $words, 'a step of 250K keeps two decimals');
+	pg_assert_same(array('0', '250K', '500K', '750K', '1M', '1.25M', '1.5M'), $words, 'an axis up to 1.5 million');
+
+	foreach (array('en', 'tr') as $format) {
+		foreach (array(array(1e15, 999500000000), array(1200000000, 1500000000)) as $values) {
+			$chart = ws_canvas_chart_check(array('op' => 'chart', 'kind' => 'bar', 'title' => 'Turnover', 'labels' => array('2024', '2025'), 'values' => $values, 'format' => $format))['chart'];
+			$svg = ws_canvas_chart_svg($chart)['svg'];
+			$texts = workspace_canvas_chart_axis_texts($svg);
+
+			pg_assert_true(count($texts) >= 3, $format . ': axis labels drawn');
+
+			foreach ($texts as $text) {
+				pg_assert_true($text[0] < $x0, $format . ': ' . $text[1] . ' left of the plot');
+				pg_assert_true($text[0] - mb_strlen($text[1]) * $em >= 0, $format . ': ' . $text[1] . ' inside the board');
+			}
+		}
+
+		pg_assert_true(strpos($svg, ($format === 'tr') ? '>1,5 Mr<' : '>1.5B<') !== false, $format . ': the highest bar\'s value');
+	}
+
+	pg_assert_same('1,000T', ws_canvas_chart_number(1e15, 'en'), 'the longest en label');
+	pg_assert_same('999,5 Mr', ws_canvas_chart_number(999500000000, 'tr'), 'a long tr label');
+}
+
 function test_workspace_canvas_chart_each_kind_is_drawn()
 {
 	$v = ws_canvas_guide_values();
@@ -310,4 +385,192 @@ function test_workspace_canvas_chart_line_widths()
 	pg_assert_contains('stroke-width="' . $v['marks']['line'] . '"', $line, 'a line on a card board');
 	pg_assert_contains('stroke-width="' . $v['marks']['trend_line'] . '"', $tile, 'a tile\'s trend on its own board');
 	pg_assert_true($v['marks']['line'] === 2 * $v['marks']['trend_line'], 'a card shown at half size reads as wide as the tile\'s trend');
+}
+
+// The texts of a drawing that reach past its viewBox, by the guide's rough width of a character.
+function workspace_canvas_chart_texts_outside($svg)
+{
+	preg_match('/viewBox="0 0 ([\d.]+) ([\d.]+)"/', $svg, $box);
+	preg_match_all('/<text id="([^"]+)" x="([-\d.]+)" y="([-\d.]+)"[^>]*font-size="(\d+)"[^>]*?(?: text-anchor="(\w+)")?>([^<]*)</', $svg, $found, PREG_SET_ORDER);
+	$out = array();
+
+	foreach ($found as $t) {
+		$width = mb_strlen(html_entity_decode($t[6], ENT_QUOTES | ENT_XML1, 'UTF-8')) * $t[4] * 0.56;
+		$anchor = $t[5] ?? '';
+		$left = ($anchor === 'end') ? $t[2] - $width : (($anchor === 'middle') ? $t[2] - $width / 2 : (float) $t[2]);
+
+		if (($left < 0) || ($left + $width > $box[1]) || ($t[3] > $box[2]) || ($t[3] - $t[4] < 0)) {
+			$out[] = $t[1];
+		}
+	}
+
+	return $out;
+}
+
+function test_workspace_canvas_chart_donut_legend_stays_on_the_board()
+{
+	foreach (array('card', 'slide', 'square', 'portrait', 'story') as $board) {
+		foreach (array(array(), array('subtitle' => 'Last 30 days', 'note' => 'Source: orders')) as $words) {
+			$op = array_merge(array('kind' => 'donut', 'board' => $board, 'title' => 'Payment methods', 'labels' => array('Card', 'Transfer', 'Cash', 'Wallet', 'Gift', 'Other'), 'values' => array(612, 214, 98, 41, 20, 12)), $words);
+			$svg = ws_canvas_chart_svg(ws_canvas_chart_check($op)['chart'])['svg'];
+
+			pg_assert_same(array(), workspace_canvas_chart_texts_outside($svg), $board . (($words !== array()) ? ' with a subtitle and a note' : '') . ': every word on the board');
+		}
+	}
+}
+
+function test_workspace_canvas_chart_series_legend_wraps_on_the_board()
+{
+	$series = array();
+
+	foreach (array('Online store', 'Marketplace', 'Retail shops', 'Wholesale', 'Phone orders') as $name) {
+		$series[] = array('name' => $name, 'values' => array(12, 18, 15));
+	}
+
+	foreach (array('line', 'bar', 'stacked_bar') as $kind) {
+		foreach (array('card', 'square', 'story') as $board) {
+			$op = array('kind' => $kind, 'board' => $board, 'title' => 'Orders by channel', 'labels' => array('Jan', 'Feb', 'Mar'), 'series' => $series);
+			$svg = ws_canvas_chart_svg(ws_canvas_chart_check($op)['chart'])['svg'];
+
+			pg_assert_same(array(), workspace_canvas_chart_texts_outside($svg), $kind . ' on ' . $board . ': every legend entry on the board');
+			preg_match_all('/<text id="legend(?:-\d+)?" x="[\d.]+" y="([\d.]+)"/', $svg, $legend);
+			pg_assert_true(max(array_map('floatval', $legend[1])) + 20 < workspace_canvas_chart_plot_top($svg), $kind . ' on ' . $board . ': the plot starts under the legend');
+		}
+	}
+}
+
+// The top gridline of a drawing.
+function workspace_canvas_chart_plot_top($svg)
+{
+	preg_match_all('/<rect id="grid(?:-\d+)?" x="[\d.]+" y="([\d.]+)"/', $svg, $grid);
+
+	return min(array_map('floatval', $grid[1]));
+}
+
+// The two angles (from the donut's centre) an SVG arc between two points sweeps through, by its flags.
+function workspace_canvas_chart_slice_arcs($d)
+{
+	preg_match_all('/A([\d.]+) [\d.]+ 0 (\d) (\d) ([-\d.]+) ([-\d.]+)/', $d, $arcs, PREG_SET_ORDER);
+
+	return array_map(function ($a) {
+		return array('large' => (int) $a[2], 'sweep' => (int) $a[3]);
+	}, $arcs);
+}
+
+function test_workspace_canvas_chart_donut_slices_keep_their_shape()
+{
+	$v = ws_canvas_guide_values();
+
+	foreach (array(array(1000, 1), array(502, 498), array(498, 502), array(1, 1, 1000)) as $values) {
+		$labels = array_slice(array('A', 'B', 'C'), 0, count($values));
+		$svg = ws_canvas_chart_svg(ws_canvas_chart_check(array('kind' => 'donut', 'title' => 'Share', 'labels' => $labels, 'values' => $values))['chart'])['svg'];
+		preg_match_all('/<path id="slice(?:-\d+)?" d="M([-\d.]+) ([-\d.]+)A[^L]* ([-\d.]+) ([-\d.]+)L([-\d.]+) ([-\d.]+)A[^Z]* ([-\d.]+) ([-\d.]+)Z/', $svg, $slices, PREG_SET_ORDER);
+		preg_match('/<text id="total" x="([\d.]+)" y="([\d.]+)"/', $svg, $total);
+		$cx = (float) $total[1];
+		$cy = (float) $total[2] - 20;
+		pg_assert_same(count($values), count($slices), implode('/', $values) . ': one slice each');
+
+		foreach ($slices as $k => $slice) {
+			$share = $values[$k] / array_sum($values);
+			$turn = function ($x1, $y1, $x2, $y2) use ($cx, $cy) {
+				$t = atan2($y2 - $cy, $x2 - $cx) - atan2($y1 - $cy, $x1 - $cx);
+
+				return ($t < 0) ? $t + 2 * M_PI : $t;
+			};
+			$outer = $turn($slice[1], $slice[2], $slice[3], $slice[4]);
+			$inner = $turn($slice[7], $slice[8], $slice[5], $slice[6]);
+			$arcs = workspace_canvas_chart_slice_arcs($slice[0]);
+
+			pg_assert_true(abs($outer - 2 * M_PI * $share) < 0.05, implode('/', $values) . ' slice ' . $k . ': the outer arc runs forward through its share');
+			pg_assert_true(abs($inner - 2 * M_PI * $share) < 0.08, implode('/', $values) . ' slice ' . $k . ': the inner arc runs back through its share');
+			pg_assert_same(array((int) ($outer > M_PI), (int) ($inner > M_PI)), array($arcs[0]['large'], $arcs[1]['large']), implode('/', $values) . ' slice ' . $k . ': each arc\'s large flag fits its turn');
+		}
+	}
+}
+
+// The axis labels of a drawing, bottom up.
+function workspace_canvas_chart_axis_words($svg)
+{
+	preg_match_all('/<text id="axis(?:-\d+)?"[^>]*>([^<]*)</', $svg, $found);
+
+	return $found[1];
+}
+
+function test_workspace_canvas_chart_axis_writes_its_steps_exactly()
+{
+	$svg = ws_canvas_chart_svg(ws_canvas_chart_check(array('kind' => 'bar', 'title' => 'Rate', 'labels' => array('A', 'B'), 'values' => array(1.2, 0.5)))['chart'])['svg'];
+	pg_assert_same(array('0', '0.25', '0.50', '0.75', '1.00', '1.25', '1.50'), workspace_canvas_chart_axis_words($svg), 'steps of a quarter keep two decimals');
+
+	$svg = ws_canvas_chart_svg(ws_canvas_chart_check(array('kind' => 'line', 'title' => 'Rate', 'format' => 'tr', 'labels' => array('A', 'B'), 'values' => array(0.04, 0.03)))['chart'])['svg'];
+	pg_assert_same(array('0', '0,01', '0,02', '0,03', '0,04', '0,05'), workspace_canvas_chart_axis_words($svg), 'small steps in the tr format');
+
+	$svg = ws_canvas_chart_svg(ws_canvas_chart_check(workspace_canvas_chart_ops()['bar'])['chart'])['svg'];
+	pg_assert_same(array('0', '10K', '20K', '30K', '40K'), workspace_canvas_chart_axis_words($svg), 'whole steps as before');
+}
+
+function test_workspace_canvas_chart_small_values_keep_their_figures()
+{
+	pg_assert_same('0.012', ws_canvas_chart_number(0.012, 'en'), 'a rate below one keeps two figures');
+	pg_assert_same('0,05', ws_canvas_chart_number(0.05, 'tr'));
+	pg_assert_same('0.25', ws_canvas_chart_number(0.25, 'en'));
+	pg_assert_same('0.33', ws_canvas_chart_number(1 / 3, 'en'));
+	pg_assert_same('2.5', ws_canvas_chart_number(2.5, 'en'), 'one decimal from one up, as before');
+	pg_assert_same('0', ws_canvas_chart_number(0, 'en'));
+	pg_assert_same('1', ws_canvas_chart_number(0.999, 'en'), 'a value that rounds to a whole number has no decimal');
+	pg_assert_same('10K', ws_canvas_chart_number(9999.96, 'en'), 'a value that rounds to 10,000 is written in thousands');
+
+	$svg = ws_canvas_chart_svg(ws_canvas_chart_check(array('kind' => 'bar', 'title' => 'Conversion', 'labels' => array('Mon', 'Tue'), 'values' => array(0.012, 0.034)))['chart'])['svg'];
+	pg_assert_contains('>0.034</text>', $svg, 'the highest bar\'s value is written as given');
+}
+
+function test_workspace_canvas_chart_tile_reads_every_minus_as_a_fall()
+{
+	$p = ws_canvas_guide_values()['palettes']['dark'];
+
+	foreach (array('-4%' => 'down', "\u{2212}4%" => 'down', "\u{2013}4%" => 'down', ' -4%' => 'down', '+4%' => 'up', '4%' => 'up') as $delta => $way) {
+		$op = array_merge(workspace_canvas_chart_ops()['figure_tile'], array('delta' => $delta));
+		$svg = ws_canvas_chart_svg(ws_canvas_chart_check($op)['chart'])['svg'];
+
+		pg_assert_contains('<path id="delta-arrow" d="M40 ' . (($way === 'down') ? '194' : '206') . 'L', $svg, json_encode($delta) . ': the arrow points ' . $way);
+		pg_assert_true(preg_match('/<text id="delta"[^>]*fill="' . $p[$way] . '"/', $svg) === 1, json_encode($delta) . ': written in the ' . $way . ' colour');
+	}
+}
+
+function test_workspace_canvas_chart_axis_labels_never_overlap()
+{
+	$labels = array();
+	$values = array();
+
+	for ($i = 1; $i <= 30; $i++) {
+		$labels[] = 'Day ' . $i;
+		$values[] = 100 + $i;
+	}
+
+	foreach (array('bar', 'line') as $kind) {
+		foreach (array('card', 'square') as $board) {
+			$svg = ws_canvas_chart_svg(ws_canvas_chart_check(array('kind' => $kind, 'board' => $board, 'title' => 'Orders', 'labels' => $labels, 'values' => $values))['chart'])['svg'];
+			preg_match_all('/<text id="label(?:-\d+)?" x="([\d.]+)"[^>]*font-size="(\d+)"[^>]*>([^<]*)</', $svg, $found, PREG_SET_ORDER);
+			$right = -1;
+
+			pg_assert_true(count($found) >= 2, $kind . ' on ' . $board . ': labels are written');
+
+			foreach ($found as $t) {
+				$half = mb_strlen($t[3]) * $t[2] * 0.56 / 2;
+				pg_assert_true($t[1] - $half > $right, $kind . ' on ' . $board . ': ' . $t[3] . ' clear of the label before it');
+				$right = $t[1] + $half;
+			}
+		}
+	}
+}
+
+function test_workspace_canvas_chart_highlight_by_its_label()
+{
+	$op = workspace_canvas_chart_ops()['bar'];
+	$checked = ws_canvas_chart_check(array_merge($op, array('highlight' => 'Wed')));
+
+	pg_assert_same('', $checked['error'], 'a highlight named by its label');
+	pg_assert_same(2, $checked['chart']['highlight'], 'the label\'s place');
+	pg_assert_contains('>19.8K</text>', ws_canvas_chart_svg($checked['chart'])['svg'], 'its value is written');
+	pg_assert_same('chart_data', ws_canvas_chart_check(array_merge($op, array('highlight' => 'Holiday')))['error'], 'a label the chart does not have');
+	pg_assert_same(4, ws_canvas_chart_check(array_merge($op, array('highlight' => 4)))['chart']['highlight'], 'a place as before');
 }

@@ -1123,8 +1123,8 @@ function test_ws_api_inbox_list_takes_changed_since()
 }
 
 // The inbox's listing says beside the page whether the app must read it
-// again (reload), and the document describes that field next to data and
-// page; a listing that names nothing beside 'list' stays as it was.
+// again (reload) and where the next read of the changes starts
+// (next_since_id), and the document describes both next to data and page; a listing that names nothing beside 'list' stays as it was.
 function test_ws_api_inbox_list_declares_reload()
 {
 	require_once(PG_FUNCTIONS_DIR . '/includes/api/openapi.php');
@@ -1137,12 +1137,19 @@ function test_ws_api_inbox_list_declares_reload()
 		}
 	}
 
-	pg_assert_same(array('list' => 'WorkspaceInboxItem', 'reload' => 'boolean'), $list['returns']);
+	pg_assert_same(array('list' => 'WorkspaceInboxItem', 'reload' => 'boolean', 'next_since_id' => 'integer'), $list['returns']);
 
 	$schema = api_openapi_success_schema($list);
 
-	pg_assert_same(array('data', 'page', 'reload'), array_keys($schema['properties']));
+	pg_assert_same(array('data', 'page', 'reload', 'next_since_id'), array_keys($schema['properties']));
 	pg_assert_same('boolean', $schema['properties']['reload']['type']);
+	pg_assert_same('integer', $schema['properties']['next_since_id']['type']);
+
+	// The route and its tool tell the client to follow next_since_id, not
+	// to read a page of limit lines as the only sign that more follows.
+	pg_assert_contains('next_since_id', $list['description'], 'the tool says the rule');
+	pg_assert_contains('while next_since_id is over 0', $list['details'], 'the details say the rule');
+	pg_assert_false(strpos($list['details'], 'when as many lines as limit come back') !== false, 'the old sentence is gone');
 
 	$plain = api_openapi_success_schema(array('returns' => array('list' => 'WorkspaceInboxItem')));
 
@@ -1258,6 +1265,29 @@ function test_ws_api_inbox_deleted_present()
 	pg_assert_same(null, $line['channel_id']);
 	pg_assert_same('2023-11-14T22:13:20Z', $line['created_at']);
 	pg_assert_same('boolean', ws_api_inbox_schema()['deleted']);
+}
+
+// The application Claude works through hears that a line is gone even when
+// what it was about went with it: a discussion purged takes its channel
+// row, and a line Claude held about it would otherwise never be dropped. A
+// live line about a channel that is no more is never shown.
+function test_ws_api_inbox_claude_hears()
+{
+	pg_assert_same(true, ws_api_inbox_claude_hears(0, null, false), 'a line about no channel');
+	pg_assert_same(true, ws_api_inbox_claude_hears(5, null, true), 'gone, its channel gone too');
+	pg_assert_same(false, ws_api_inbox_claude_hears(5, null, false), 'a live line about no channel left');
+	pg_assert_same(false, ws_api_inbox_claude_hears(5, array('id' => 5, 'kind' => 'guest'), true), 'a guest room stays closed to Claude');
+}
+
+// Claude's rule judges a scheduled action's notice by the channel the action
+// was written in, whether or not the person may still read it: the notice
+// says the action's own words, and a person out of the channel must not
+// open it to the application.
+function test_ws_api_inbox_claude_channel_id()
+{
+	pg_assert_same(7, ws_api_inbox_claude_channel_id(array('kind' => 'scheduled_notice', 'channel_id' => 0), array('channel_id' => '7', 'message_id' => '9')));
+	pg_assert_same(0, ws_api_inbox_claude_channel_id(array('kind' => 'scheduled_notice', 'channel_id' => 0), null), 'a notice of no action');
+	pg_assert_same(3, ws_api_inbox_claude_channel_id(array('kind' => 'mention', 'channel_id' => '3'), null));
 }
 
 // The inbox's addresses start at the site's root; an app gets them whole,

@@ -367,7 +367,7 @@ if (!$_POST) {
             $follows_profile
             && (isset($columns['action']) || isset($columns['action_item_id']))
         ) {
-            $reason = pg_email_campaign_profile_follow_problem($existing_profile ? (int) $existing_profile['id'] : 0, $action_item_id, $follows, $profile_ids);
+            $reason = pg_email_campaign_profile_follow_problem($existing_profile ? (int) $existing_profile['id'] : 0, $action_item_id, $follows, $profile_ids, $converted);
 
             if ($reason !== '') {
                 $problems[] = array($line, $reason);

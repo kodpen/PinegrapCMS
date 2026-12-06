@@ -66,14 +66,15 @@ function pg_seo_link_severities()
 // The resolution itself is pure and lives in includes/fn/link_resolve.php
 // with its name maps (pg_seo_link_maps(), pg_seo_form_address_names()). The
 // maps are read only once an href turns out to be an address of this site,
-// and the form names only for a form list address, as before.
+// and the form names only for a form list address, as before. A language
+// directory (/en/about) is cut off first, as router.php does.
 function pg_seo_resolve_link($href)
 {
     $parsed = pg_link_parse($href, pg_link_resolve_env());
 
     $result = ($parsed['result'] !== null)
         ? $parsed['result']
-        : pg_link_resolve_item($parsed['item'], pg_seo_link_maps(), 'pg_seo_form_address_names');
+        : pg_link_resolve_site_item($parsed['item'], pg_seo_link_maps(), pg_tr_prefix_map(), 'pg_seo_form_address_names');
 
     return array('type' => $result['type'], 'id' => $result['id']);
 }

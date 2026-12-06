@@ -80,7 +80,7 @@ function test_content_proposals_compare_script_escaped()
 	$was = 'Hello';
 	$now = 'Hello<script>alert(1)</script>';
 
-	// The words differ (strip_tags keeps the script's text): the plain line.
+	// Only a script was added: no raw script on the line.
 	$line = pg_content_proposals_compare_line('Text', $was, $now);
 	pg_assert_false(stripos($line, '<script') !== false, 'plain line: no raw script');
 
@@ -161,4 +161,44 @@ function test_content_proposals_compare_different_values_never_print_the_same()
 		list($site, $proposed) = _content_proposals_compare_test_sides(pg_content_proposals_compare_line('Text', $pair[0], $pair[1]));
 		pg_assert_true($site !== $proposed, 'pair ' . $i);
 	}
+}
+
+// An entity in the HTML is shown as the character it stands for, not as its code.
+function test_content_proposals_compare_entities_read_as_characters()
+{
+	$line = pg_content_proposals_compare_line('Text', 'G&ouml;r&uuml;&#351; &amp; &ccedil;ay', 'Tea');
+	list($site, $proposed) = _content_proposals_compare_test_sides($line);
+
+	pg_assert_contains('<span class="text-break">Görüş &amp; çay</span>', $site);
+	pg_assert_false(strpos($site, '&amp;ouml;') !== false, 'no entity code is shown');
+
+	// The same words written once with entities, once without: the HTML differs.
+	pg_assert_same('markup', pg_content_proposals_compare_kind('Fish &amp; chips', 'Fish & chips'));
+}
+
+// A line break or a block between two words keeps them apart, as the page shows them.
+function test_content_proposals_compare_blocks_keep_words_apart()
+{
+	pg_assert_same('One Two', pg_content_proposals_compare_words('<p>One</p><p>Two</p>'));
+	pg_assert_same('Line two', pg_content_proposals_compare_words('Line<br>two'));
+	pg_assert_same('a b c', pg_content_proposals_compare_words("<ul><li>a</li><li>b</li></ul><div>c</div>"));
+	pg_assert_same('Bold word', pg_content_proposals_compare_words('<b>Bold</b> word'), 'an inline tag adds no space');
+	pg_assert_same('Bolded', pg_content_proposals_compare_words('<b>Bold</b>ed'), 'an inline tag splits no word');
+
+	// Two words joined by a line break and by a space: the HTML differs.
+	pg_assert_same('markup', pg_content_proposals_compare_kind('Line<br>two', 'Line two'));
+}
+
+// A script's or a style's text is no word of the page.
+function test_content_proposals_compare_script_and_style_text_not_words()
+{
+	pg_assert_same('Hi there', pg_content_proposals_compare_words('Hi<style>p{color:red}</style> there'));
+	pg_assert_same('Hi', pg_content_proposals_compare_words('Hi<SCRIPT type="text/javascript">alert(1)</SCRIPT>'));
+	pg_assert_same('Hi', pg_content_proposals_compare_words('Hi<script>alert(1)'), 'a script left open');
+
+	// Only a script was added: the HTML is shown, escaped.
+	$line = pg_content_proposals_compare_line('Text', 'Hello', 'Hello<script>alert(1)</script>');
+	pg_assert_contains('Only the markup changed', $line);
+	pg_assert_contains('&lt;script&gt;alert(1)&lt;/script&gt;', $line);
+	pg_assert_false(stripos($line, '<script') !== false, 'no raw script');
 }

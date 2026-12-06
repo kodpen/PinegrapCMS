@@ -1,6 +1,6 @@
 ---
 name: workspace-channel-timeline
-description: Conversation timeline as an upright rail beside the conversation from 992 px (Channel info under it): days, runs as bars, writer colours, the window, the counts, the read, live updates
+description: Conversation timeline as an upright rail beside the conversation, with a switch (Channel info on the other tabs): days, runs as bars, writer colours, the window, the counts, the read, live updates
 ---
 
 ## What is it, and why?
@@ -9,7 +9,7 @@ description: Conversation timeline as an upright rail beside the conversation fr
 - The well and a still card are the "Conversation timeline" pattern of the Design examples screen (`pg_look_examples_timeline_pattern()`): a change starts there.
 
 ## Where does it stand?
-- Owner (2026-12-04): from 992 px an upright rail at the conversation's right edge (RL5); under 992 px, and on other tabs, the well at the foot of Channel info. No strip in the tabs row. `workspace-channel-timeline-rail.md`.
+- An upright rail at the conversation's right edge (RL5), plainer and on a phone too since #13399 (owner 2026-12-05, `workflow/decisions-made-workspace-57.md`): 34 px from 992 px, a thin 20 px rail under it. Switch: #13438. On the other tabs the well at the foot of Channel info. No strip in the tabs row. `workspace-channel-timeline-rail.md`.
 
 ## How is the well drawn? (Channel info)
 - One well 34 px high across Channel info, `--pg-surface-inset` with a hairline (`--ws-ctl-line`), no shadow; the zoom buttons inside it after a hairline. No scrollbar; a cut end fades over 22 px.

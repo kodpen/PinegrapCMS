@@ -111,16 +111,27 @@ $refs = ws_refs_resolve($viewer, ws_tokens((string) $note['body']));
 $title = ws_note_title($viewer, $note);
 
 // The note as a Word file (includes/fn/note_docx.php), read as the Markdown
-// file is: for this reader, with the tags written out.
+// file is: for this reader, with the tags written out. Written to the disk
+// and streamed from there, so a note's large pictures are never held in
+// memory.
 if (!empty($_GET['docx'])) {
     $taken = array();
-    $bytes = pg_note_docx_bytes($viewer, $note, $refs);
+    $reserved = tempnam(sys_get_temp_dir(), 'pg_note_docx_');
+    // Beside the reserved name, which goes once the file is there: on
+    // Windows tempnam() can hand out a name just deleted (office_new.php).
+    $docx_path = ($reserved !== false) ? $reserved . '.docx' : '';
+    $written = ($docx_path !== '') && pg_note_docx_file($viewer, $note, $refs, $docx_path);
 
-    if ($bytes === '') {
+    if ($reserved !== false) {
+        @unlink($reserved);
+    }
+
+    if (!$written) {
+        @unlink($docx_path);
         output_error(lang('The Word file could not be made.'), 500);
     }
 
-    ws_notes_export_send(pg_note_docx_name($title, (int) $note['id'], $taken), 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', $bytes);
+    ws_notes_export_send(pg_note_docx_name($title, (int) $note['id'], $taken), 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', '', $docx_path);
 }
 
 if (empty($_GET['print'])) {

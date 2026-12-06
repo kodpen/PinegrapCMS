@@ -351,6 +351,8 @@
     // itself, and where its choice is kept.
     var MAP = { w: 172, h: 104, pad: 6, boxes: 12 };
     var MAP_KEY = 'pg_wsf_map';
+    // Under this canvas width the strip has its narrow shape (drawStrip()).
+    var STRIP_NARROW = 480;
     // How long the pointer rests on an arrow before its "+" shows (ms).
     var PLUS_REST = 250;
 
@@ -867,8 +869,10 @@
         if (node.kind === 'event') {
             var events = stepLists().events;
             var happening = (events && events.list[config.event]) ? events.list[config.event].label : config.event;
+            var column = (events && events.list[config.event] && events.list[config.event].per_channel && config.status)
+                ? channelStages(config.channel_id).filter(function (stage) { return String(stage[0]) === String(config.status); })[0] : null;
 
-            return happening || t('fl_when_none');
+            return happening ? happening + (column ? ' · ' + column[1] : '') : t('fl_when_none');
         }
 
         if (node.kind === 'lead') {
@@ -1491,61 +1495,197 @@
         ui.map.addEventListener('pointermove', mapMove);
         ui.stage.appendChild(ui.map);
         drawStrip();
+
+        // The strip takes its narrow shape by the canvas's own width, not
+        // the window's: drawn again when the stage crosses STRIP_NARROW.
+        if (window.ResizeObserver) {
+            new window.ResizeObserver(function () {
+                if (stripNarrow() !== !!ui.stripNarrow) {
+                    drawStrip();
+                } else {
+                    stripLift();
+                }
+            }).observe(ui.stage);
+        }
+    }
+
+    // Whether the canvas is narrower than the strip's whole shape: under
+    // STRIP_NARROW px, a stage not laid out (0 px) counted wide.
+    function stripNarrow() {
+        var width = ui.stage ? ui.stage.clientWidth : 0;
+
+        return !state.embed && (width > 0) && (width < STRIP_NARROW);
+    }
+
+    // The map stands above the strip when the strip reaches under it (the
+    // narrow shape always; the whole strip on a canvas of a tablet or
+    // beside the side card): the map's 16 px inset, its width and 8 px.
+    function stripLift() {
+        if (!ui.strip || !ui.stage || !ui.strip.getBoundingClientRect) {
+            return;
+        }
+
+        var stage = ui.stage.getBoundingClientRect();
+        var strip = ui.strip.getBoundingClientRect();
+
+        ui.strip.classList.toggle('wsf-strip-lift', (strip.width > 0) && (strip.left - stage.left < 16 + MAP.w + 8));
     }
 
     // The strip centred over the canvas's bottom: Undo and Redo while the
-    // draft is edited; zoom out, the percent, zoom in and Fit; the data
-    // threads on the screen. An embedded drawing has the zoom and Fit
+    // draft is edited; zoom out, the percent, zoom in and Fit; Tidy, the
+    // data threads, Note and Map. An embedded drawing has the zoom and Fit
     // alone. Icon buttons with their names as tooltips, a pressed one by
-    // its quiet fill.
+    // its quiet fill. On a canvas under STRIP_NARROW px the tools used less
+    // go under More (stripMore()): Undo, Redo, the percent, Fit and Tidy
+    // as an icon stay. The tools sit in a row that scrolls sideways
+    // (.wsf-strip-row); More stands after it, so its menu is not clipped.
     function drawStrip() {
+        var narrow = stripNarrow();
+        var row = el('div', 'wsf-strip-row');
+        var more = [];
+
         K.clear(ui.strip);
+        ui.stripNarrow = narrow;
+        ui.strip.classList.toggle('wsf-strip-narrow', narrow);
+        ui.strip.appendChild(row);
         ui.undo = null;
         ui.redo = null;
 
         if (state.edit && !state.embed) {
             ui.undo = stripButton('fl_undo', 'bi-arrow-counterclockwise', function () { undo(true); });
             ui.undo.setAttribute('data-refocus', 'undo redo');
-            ui.strip.appendChild(ui.undo);
+            row.appendChild(ui.undo);
             ui.redo = stripButton('fl_redo', 'bi-arrow-clockwise', function () { undo(false); });
             ui.redo.setAttribute('data-refocus', 'redo undo');
-            ui.strip.appendChild(ui.redo);
-            ui.strip.appendChild(stripDivider());
+            row.appendChild(ui.redo);
+            row.appendChild(stripDivider());
         }
 
-        ui.strip.appendChild(stripButton('fl_zoom_out', 'bi-dash-lg', function () { zoomBy(1 / 1.2); }));
-        ui.strip.appendChild(ui.zoomLabel);
-        ui.strip.appendChild(stripButton('fl_zoom_in', 'bi-plus-lg', function () { zoomBy(1.2); }));
-        ui.strip.appendChild(stripButton('fl_fit', 'bi-arrows-fullscreen', function () { fit(); }));
+        var zoomOut = function () { zoomBy(1 / 1.2); };
+        var zoomIn = function () { zoomBy(1.2); };
+
+        if (narrow) {
+            more.push(['fl_zoom_in', 'bi-plus-lg', zoomIn], ['fl_zoom_out', 'bi-dash-lg', zoomOut]);
+        } else {
+            row.appendChild(stripButton('fl_zoom_out', 'bi-dash-lg', zoomOut));
+        }
+
+        row.appendChild(ui.zoomLabel);
+
+        if (!narrow) {
+            row.appendChild(stripButton('fl_zoom_in', 'bi-plus-lg', zoomIn));
+        }
+
+        row.appendChild(stripButton('fl_fit', 'bi-arrows-fullscreen', function () { fit(); }));
 
         ui.tidy = null;
         ui.mapButton = null;
+        ui.threadsButton = null;
 
         // The threads are drawn on the canvas only; the list says in words
         // what each box reads.
         if (!state.embed && state.flow) {
-            ui.strip.appendChild(stripDivider());
+            if (!narrow || addable()) {
+                row.appendChild(stripDivider());
+            }
 
             if (addable()) {
-                ui.tidy = K.lookButton('pg-button pg-button-ghost pg-button-sm wsf-tidy', t('fl_tidy'), 'bi-magic');
-                ui.tidy.title = t('fl_tidy_hint');
+                if (narrow) {
+                    ui.tidy = stripButton('fl_tidy', 'bi-magic', tidy);
+                    ui.tidy.classList.add('wsf-tidy');
+                } else {
+                    ui.tidy = K.lookButton('pg-button pg-button-ghost pg-button-sm wsf-tidy', t('fl_tidy'), 'bi-magic');
+                    ui.tidy.title = t('fl_tidy_hint');
+                    ui.tidy.addEventListener('click', tidy);
+                }
+
                 ui.tidy.setAttribute('data-refocus', 'tidy');
-                ui.tidy.addEventListener('click', tidy);
-                ui.strip.appendChild(ui.tidy);
+                row.appendChild(ui.tidy);
             }
 
-            ui.strip.appendChild(threadsButton());
+            if (narrow) {
+                more.push(['fl_threads', 'bi-bezier2', threadsToggle, 'threads']);
 
-            if (addable()) {
-                ui.strip.appendChild(stripButton('fl_note_add', 'bi-sticky', addNote));
+                if (addable()) {
+                    more.push(['fl_note_add_row', 'bi-sticky', addNote]);
+                }
+
+                more.push(['fl_map', 'bi-map', mapToggle, 'map']);
+            } else {
+                row.appendChild(threadsButton());
+
+                if (addable()) {
+                    row.appendChild(stripButton('fl_note_add', 'bi-sticky', addNote));
+                }
+
+                ui.mapButton = stripButton('fl_map', 'bi-map', mapToggle);
+                ui.mapButton.setAttribute('data-refocus', 'map');
+                row.appendChild(ui.mapButton);
             }
-
-            ui.mapButton = stripButton('fl_map', 'bi-map', mapToggle);
-            ui.mapButton.setAttribute('data-refocus', 'map');
-            ui.strip.appendChild(ui.mapButton);
         }
 
+        if (more.length) {
+            ui.strip.appendChild(stripMore(more));
+        }
+
+        stripLift();
         drawMap();
+    }
+
+    // More on the narrow strip: the look's menu opening upwards over the
+    // strip, one row a tool ([key, icon, action, checked-row name]); the
+    // data threads and the map are checked rows. Esc closes it and gives
+    // the focus back to More (the menu's own keys).
+    function stripMore(rows) {
+        var wrap = el('div', 'pg-menu-wrap wsf-strip-more');
+        var button = stripButton('fl_strip_more', 'bi-three-dots');
+        var menu = el('ul', 'menu pg-menu-end');
+
+        button.setAttribute('data-bs-toggle', 'menu');
+        button.setAttribute('data-bs-placement', 'top-end');
+        button.setAttribute('aria-expanded', 'false');
+        button.setAttribute('data-refocus', 'strip-more');
+        menu.setAttribute('role', 'menu');
+        menu.setAttribute('aria-label', t('fl_strip_more'));
+        rows.forEach(function (row) {
+            var item = K.button('menu-item pg-link-body-emphasis', t(row[0]), row[1]);
+            var line = el('li');
+
+            line.setAttribute('role', 'none');
+            item.setAttribute('role', 'menuitem');
+            item.setAttribute('data-strip-tool', row[0]);
+
+            if (row[3]) {
+                item.appendChild(K.icon('bi-check-lg', 'menu-item-check'));
+                item.setAttribute('role', 'menuitemcheckbox');
+
+                if (row[3] === 'threads') {
+                    ui.threadsButton = item;
+                    stripPressed(item, state.threads);
+                } else {
+                    ui.mapButton = item;
+                }
+            }
+
+            item.addEventListener('click', row[2]);
+            line.appendChild(item);
+            menu.appendChild(line);
+        });
+        wrap.appendChild(button);
+        wrap.appendChild(menu);
+
+        return wrap;
+    }
+
+    // A strip tool pressed or not: a button by aria-pressed (its quiet
+    // fill), a checked row of More by aria-checked and its tick.
+    function stripPressed(button, on) {
+        if (button.getAttribute('role') === 'menuitemcheckbox') {
+            button.setAttribute('aria-checked', on ? 'true' : 'false');
+            button.classList.toggle('selected', !!on);
+        } else {
+            button.setAttribute('aria-pressed', on ? 'true' : 'false');
+        }
     }
 
     function stripButton(key, iconName, action) {
@@ -5103,23 +5243,31 @@
     }
 
     function threadsButton() {
-        var button = stripButton('fl_threads', 'bi-bezier2');
+        var button = stripButton('fl_threads', 'bi-bezier2', threadsToggle);
 
-        button.setAttribute('aria-pressed', state.threads ? 'true' : 'false');
+        ui.threadsButton = button;
+        stripPressed(button, state.threads);
         button.setAttribute('data-refocus', 'threads');
-        button.addEventListener('click', function () {
-            state.threads = !state.threads;
-            button.setAttribute('aria-pressed', state.threads ? 'true' : 'false');
-            drawData();
-
-            try {
-                window.localStorage.setItem('pg_wsf_threads', state.threads ? 'all' : 'focus');
-            } catch (error) {
-                // Not kept: not pressed again next time.
-            }
-        });
 
         return button;
+    }
+
+    // Data threads on the strip or in its More menu: shown or not, the
+    // choice kept.
+    function threadsToggle() {
+        state.threads = !state.threads;
+
+        if (ui.threadsButton) {
+            stripPressed(ui.threadsButton, state.threads);
+        }
+
+        drawData();
+
+        try {
+            window.localStorage.setItem('pg_wsf_threads', state.threads ? 'all' : 'focus');
+        } catch (error) {
+            // Not kept: not pressed again next time.
+        }
     }
 
     // What each box reads, in words under its heading in the outline: the
@@ -7405,7 +7553,7 @@
     // The tabs a chosen box's panel shows: Settings and Connections, and
     // Try for the flow's owner editing it (ws_flow_box_try with their rights).
     function sideTabs(canTry, kind) {
-        var tabs = (kind === 'assist') ? ['settings', 'outputs', 'links'] : ['settings', 'links'];
+        var tabs = (kind === 'assist') ? ['settings', 'perm', 'limits', 'outputs', 'links'] : ['settings', 'links'];
 
         return canTry ? tabs.concat(['try']) : tabs;
     }
@@ -7733,7 +7881,8 @@
 
         ui.side.appendChild(sideHead(sideTile(node.kind), t(kindOf(node).name), nameText(node), items));
 
-        var list = el('div', 'pg-seg wsf-side-tabs');
+        // Four or five tabs wrap in a narrow panel rather than running past it.
+        var list = el('div', 'pg-seg pg-seg-wrap wsf-side-tabs');
         var panel = el('div', 'wsf-side-panel');
 
         list.setAttribute('role', 'tablist');
@@ -7742,8 +7891,9 @@
         panel.setAttribute('role', 'tabpanel');
         panel.setAttribute('aria-labelledby', 'wsf-side-tab-' + shown);
         tabs.forEach(function (tab) {
-            // An assistant's job box names its settings Job and adds Outputs.
-            var button = el('button', 'pg-seg-item', t({ settings: (node.kind === 'assist') ? 'fl_assist_tab_job' : 'fl_side_tab_settings', outputs: 'fl_assist_tab_outputs', links: 'fl_side_tab_links', try: 'fl_side_tab_try' }[tab]));
+            // An assistant's job box names its settings Job and adds
+            // Permissions, Limits and approval, and Outputs.
+            var button = el('button', 'pg-seg-item', t({ settings: (node.kind === 'assist') ? 'fl_assist_tab_job' : 'fl_side_tab_settings', perm: 'fl_assist_tab_perm', limits: 'fl_assist_tab_limits', outputs: 'fl_assist_tab_outputs', links: 'fl_side_tab_links', try: 'fl_side_tab_try' }[tab]));
             var on = tab === shown;
 
             button.type = 'button';
@@ -7777,6 +7927,10 @@
             tryField(panel, node);
         } else if (shown === 'outputs') {
             panel.appendChild(assistOutputs());
+        } else if (shown === 'perm') {
+            assistPermissions(panel, node);
+        } else if (shown === 'limits') {
+            assistLimits(panel, node);
         } else {
             panel.appendChild(nodeForm(node, true));
         }
@@ -8430,7 +8584,7 @@
         ui.map.classList.toggle('d-none', !shown);
 
         if (ui.mapButton) {
-            ui.mapButton.setAttribute('aria-pressed', shown ? 'true' : 'false');
+            stripPressed(ui.mapButton, shown);
         }
 
         if (!shown) {
@@ -9113,6 +9267,8 @@
             assistFields(box, node);
 
             if (!settingsOnly) {
+                assistPermissions(box, node);
+                assistLimits(box, node);
                 box.appendChild(assistOutputs());
             }
         }
@@ -9408,10 +9564,49 @@
         });
         box.appendChild(field(t('fl_priority'), priority));
 
+        // The home channel's board: the column the task opens in.
+        stageField(box, node, (state.flow && state.flow.channel_id) || 0);
+
         box.appendChild(valueField(node, t('fl_description'), config.description, 8000, function (value) {
             config.description = value;
             refreshNode(node);
         }, true, t('fl_description_help')));
+    }
+
+    // The columns of a channel's own board (ws_events_channel_stages()), as
+    // [id, name, status] rows in the board's order; none for a board that
+    // made none or a channel not chosen.
+    function channelStages(channelId) {
+        var events = stepLists().events;
+        var stages = (events && events.stages) || {};
+
+        return ((channelId > 0) && stages[channelId]) ? stages[channelId] : [];
+    }
+
+    // The column a task box opens its task in, of the open columns of the
+    // channel's own board (ws_channel_stage_for_new_task()), 0 for the first
+    // "To do"; drawn only for a board with columns of its own.
+    function stageField(box, node, channelId) {
+        var config = node.config;
+        var stages = channelStages(channelId).filter(function (stage) { return (stage[2] !== 'done') && (stage[2] !== 'cancelled'); });
+
+        if (!stages.length) {
+            return;
+        }
+
+        var options = [[0, t('fl_board_col_first')]].concat(stages.map(function (stage) { return [stage[0], stage[1]]; }));
+
+        if (config.stage_id && !stages.some(function (stage) { return stage[0] === config.stage_id; })) {
+            options.push([config.stage_id, t('fl_board_col_gone')]);
+        }
+
+        var pick = K.select(options, config.stage_id || 0);
+
+        pick.addEventListener('change', function () {
+            config.stage_id = parseInt(pick.value, 10) || 0;
+            refreshNode(node);
+        });
+        box.appendChild(field(t('fl_board_col'), pick, t('fl_board_col_help')));
     }
 
     // A post box: the channel the owner writes in and the message. The store
@@ -9739,9 +9934,12 @@
 
         pick.addEventListener('change', function () {
             config.channel_id = parseInt(pick.value, 10) || 0;
+            config.stage_id = 0;
             refreshNode(node);
+            drawSettings();
         });
         box.appendChild(field(t('fl_task_channel'), pick));
+        stageField(box, node, config.channel_id || 0);
 
         var due = el('input', 'pg-input pg-input-sm wsf-number');
 
@@ -10941,6 +11139,13 @@
             box.appendChild(field(t('fl_event_form'), form));
         }
 
+        // A board's columns are a channel's: the channel first, then its
+        // own columns (ws_events_channel_stages()).
+        if (info.per_channel) {
+            stageFilterFields(box, node, info);
+            return;
+        }
+
         if ((info.filter === 'status') || info.options) {
             var values = (info.filter === 'status') ? (events.statuses || []) : info.options;
             var status = K.select([['', info.any || t('fl_event_any_status')]].concat(values), config.status || '');
@@ -10955,6 +11160,42 @@
         if (info.channel) {
             channelField(box, node, t('fl_event_channel'), t('fl_event_any_channel'));
         }
+    }
+
+    // The channel of "A task comes to a column" and the column, of the
+    // columns its board made; changing the channel clears the column.
+    function stageFilterFields(box, node, info) {
+        var config = node.config;
+        var place = channelPick(config, t('fl_event_any_channel'));
+
+        place.addEventListener('change', function () {
+            config.channel_id = parseInt(place.value, 10) || 0;
+            config.status = '';
+            refreshNode(node);
+            drawSettings();
+        });
+        box.appendChild(field(t('fl_event_channel'), place));
+
+        var columns = channelStages(config.channel_id);
+
+        if (!config.channel_id || !columns.length) {
+            box.appendChild(el('div', 'pg-field-help', t(config.channel_id ? 'fl_event_col_none' : 'fl_event_col_channel_first')));
+            return;
+        }
+
+        var options = [['', info.any || t('fl_event_any_status')]].concat(columns.map(function (stage) { return [String(stage[0]), stage[1]]; }));
+
+        if (config.status && !columns.some(function (stage) { return String(stage[0]) === String(config.status); })) {
+            options.push([String(config.status), t('fl_board_col_gone')]);
+        }
+
+        var column = K.select(options, config.status ? String(config.status) : '');
+
+        column.addEventListener('change', function () {
+            config.status = column.value;
+            refreshNode(node);
+        });
+        box.appendChild(field(info.filter_label || t('fl_event_status'), column));
     }
 
     // What happens to a row that starts a row box's flow (ws_flow_row_whats()).
@@ -12386,7 +12627,8 @@
             memory: assist.memory || [],
             sources: assist.sources || [],
             filters: assist.filters || [],
-            days: assist.look_days || 30
+            days: assist.look_days || 30,
+            permissions: assist.permissions || null
         };
     }
 
@@ -12394,13 +12636,73 @@
         return assistLists().assistants.filter(function (item) { return item.key === config.assistant; })[0] || null;
     }
 
-    // "<assistant> · One job · Proposes", or the records a run looks at.
+    // The Permissions tab (assets/js/workspace_flow_assist_perm.js) with the
+    // canvas's helpers; the forms a records area narrows to are the list's
+    // form sources.
+    function assistPermissions(panel, node) {
+        if (!window.PGWsFlowAssistPerm) {
+            return;
+        }
+
+        window.PGWsFlowAssistPerm.draw(panel, node, {
+            K: K,
+            offer: assistLists().permissions,
+            forms: assistLists().sources.filter(function (item) { return /^form:\d+$/.test(item.key); }).map(function (item) {
+                return { id: parseInt(item.key.slice(5), 10), label: item.label };
+            }),
+            edit: state.edit,
+            changed: function () { refreshNode(node); },
+            redraw: function (focus) {
+                state.refocus = focus || '';
+                redrawFields();
+            }
+        });
+    }
+
+    // The Limits and approval tab
+    // (assets/js/workspace_flow_assist_limits.js) with the canvas's helpers.
+    function assistLimits(panel, node) {
+        if (!window.PGWsFlowAssistLimits) {
+            return;
+        }
+
+        var assist = stepLists().assist || {};
+
+        window.PGWsFlowAssistLimits.draw(panel, node, {
+            K: K,
+            bounds: assist.limits || { changes_max: 200, time_min: 1, time_max: 120, steps_max: 12, tokens_max: 10000000, closes_max: 720 },
+            records_max: assist.records_max || 50,
+            edit: state.edit,
+            channelPick: function (config) { return channelPick(config, t('fl_post_pick')); },
+            // The people list writing a holder's key (the deciders' ids).
+            peoplePick: function (holder, key, max, label) {
+                return peopleList({ kind: 'assist', config: holder }, el('div', 'wsf-people'), key, max, label, function () { refreshNode(node); });
+            },
+            changed: function () { refreshNode(node); },
+            redraw: function (focus) {
+                state.refocus = focus || '';
+                redrawFields();
+            }
+        });
+    }
+
+    // "<assistant> · One job · <preset>", or the records a run looks at.
     function assistMeta(node) {
         var config = node.config;
         var who = assistOf(config);
 
         if (!config.assistant) {
             return t('fl_assist_pick');
+        }
+
+        var offer = assistLists().permissions;
+
+        // The preset of the Permissions tab in place of the level.
+        if (offer && window.PGWsFlowAssistPerm) {
+            var preset = window.PGWsFlowAssistPerm.presetName(config, offer, t);
+
+            return (config.mode === 'list') ? t('fl_assist_meta_list_preset', who ? who.name : config.assistant, config.per_run || 20, preset)
+                : t('fl_assist_meta_preset', who ? who.name : config.assistant, preset);
         }
 
         return t((config.mode === 'list') ? 'fl_assist_meta_list' : 'fl_assist_meta', who ? who.name : config.assistant, config.per_run || 20);
@@ -12467,15 +12769,6 @@
             refreshNode(node);
         }, true, t('fl_assist_instruction_help')));
         assistMemoryField(box, node);
-
-        var report = channelPick(config, t('fl_post_pick'));
-
-        report.setAttribute('data-refocus', 'assist-report-' + node.id);
-        report.addEventListener('change', function () {
-            config.channel_id = parseInt(report.value, 10) || 0;
-            refreshNode(node);
-        });
-        box.appendChild(field(t('fl_assist_report'), report, t('fl_assist_report_help')));
     }
 
     // "Kind of job": one job, or over a list of records.
@@ -12698,10 +12991,10 @@
             part.appendChild(group);
         }
 
-        // "Continue where it left off" with "At most [20] a run" on its row.
+        // "Continue where it left off"; the records a run takes are set on
+        // the Limits and approval tab.
         var resume = K.form.switchRow(t('fl_assist_resume'), config.resume !== false);
-        var most = el('label', 'wsf-assist-most small');
-        var number = K.form.input('number', config.per_run || 20, true);
+        var row = el('div', 'wsf-assist-row');
 
         resume.row.classList.add('wsf-assist-switch', 'small');
         resume.input.disabled = !state.edit;
@@ -12710,28 +13003,7 @@
             config.resume = resume.input.checked;
             refreshNode(node);
         });
-        number.min = 1;
-        number.max = (stepLists().assist || {}).records_max || 50;
-        number.disabled = !state.edit;
-        number.setAttribute('data-refocus', 'assist-most-' + node.id);
-        number.addEventListener('change', function () {
-            var value = Math.max(1, Math.min(Number(number.max), parseInt(number.value, 10) || 20));
-
-            number.value = value;
-            config.per_run = value;
-            refreshNode(node);
-        });
-        // The number stands where the sentence's language puts it.
-        var words = t('fl_assist_most', '\u0001').split('\u0001');
-
-        number.setAttribute('aria-label', t('fl_assist_most', '').replace(/\s+/g, ' ').trim());
-        most.appendChild(document.createTextNode(words[0]));
-        most.appendChild(number);
-        most.appendChild(document.createTextNode(words.slice(1).join('')));
-        var row = el('div', 'wsf-assist-row');
-
         row.appendChild(resume.row);
-        row.appendChild(most);
         part.appendChild(row);
 
         var skip = K.form.switchRow(t('fl_assist_skip'), config.skip_same !== false);
@@ -13307,7 +13579,10 @@
         } else if ((dot !== -1) || (comma !== -1)) {
             var mark = (dot !== -1) ? '.' : ',';
             var parts = digits.split(mark);
-            var grouped = parts.slice(1).every(function (part) { return part.length === 3; });
+            // The first group holds one to three digits and no leading
+            // nought, as on the server: 0.125 and 1234.567 group no
+            // thousands.
+            var grouped = /^[1-9][0-9]{0,2}$/.test(parts[0]) && parts.slice(1).every(function (part) { return part.length === 3; });
 
             decimal = (grouped && ((parts.length > 2) || (mark !== siteDecimal()))) ? ((mark === '.') ? ',' : '.') : mark;
 
@@ -13545,7 +13820,7 @@
     // The team as ticks, with a filter once it is long, drawn into wrap: the
     // ids go into the box's settings under key (assignees by default), at
     // most max of them.
-    function peopleList(node, wrap, key, max, label) {
+    function peopleList(node, wrap, key, max, label, saved) {
         var config = node.config;
         var list = el('div', 'wsf-people-list');
 
@@ -13596,7 +13871,7 @@
                 if ((node.kind === 'task') && (key === 'assignees')) {
                     config.assign = '';
                 }
-                refreshNode(node);
+                (saved || refreshNode)(node);
             });
             row.appendChild(check);
 
@@ -14109,7 +14384,7 @@
         var config = {};
 
         if (kind === 'task') {
-            config = { title: '', description: '', assignees: [], assign: 'creator', due_in: '', priority: 'normal', timeout: '' };
+            config = { title: '', description: '', assignees: [], assign: 'creator', due_in: '', priority: 'normal', timeout: '', stage_id: 0 };
         } else if (kind === 'manual') {
             config = { subject: '' };
         } else if (kind === 'post') {
@@ -14123,7 +14398,7 @@
         } else if (kind === 'notify') {
             config = { user_ids: [], text: '' };
         } else if (kind === 'task_open') {
-            config = { title: '', description: '', assignees: [], channel_id: 0, due_in: '', priority: 'normal' };
+            config = { title: '', description: '', assignees: [], channel_id: 0, due_in: '', priority: 'normal', stage_id: 0 };
         } else if (kind === 'webhook') {
             config = { url: '', format: 'generic', text: '' };
         } else if (kind === 'web_check') {
@@ -16495,17 +16770,66 @@
             wrap.appendChild(log);
         }
 
+        var foot = el('div', 'wsf-assist-record-foot');
+        var footed = false;
+
+        // Undo this run: every change the job applied that the reader may
+        // still undo, newest first (assist_card.php).
+        if ((record.undo_run > 0) && (FL.workspace !== false)) {
+            var undo = el('button', 'pg-button pg-button-quiet pg-button-sm');
+
+            undo.type = 'button';
+            undo.appendChild(K.icon('bi-arrow-counterclockwise'));
+            undo.appendChild(document.createTextNode(t('fl_assist_undo_run')));
+            undo.setAttribute('data-refocus', 'assist-undo-' + node.id);
+            undo.addEventListener('click', function () {
+                assistUndoRun(undo, record);
+            });
+            foot.appendChild(undo);
+            foot.appendChild(el('span', 'pg-text-meta', t('fl_assist_undo_within')));
+            footed = true;
+        }
+
         if (record.card_url && (FL.workspace !== false)) {
-            var foot = el('div', 'wsf-assist-record-foot');
             var link = el('a', 'pg-button pg-button-ghost pg-button-sm', t('fl_assist_record_card'));
 
             link.href = record.card_url;
             link.setAttribute('data-refocus', 'assist-card-' + node.id);
             foot.appendChild(link);
+            footed = true;
+        }
+
+        if (footed) {
             wrap.appendChild(foot);
         }
 
         return wrap;
+    }
+
+    // Undo this run, asked first; the run is read again after, so the
+    // record and the figures show what was put back.
+    function assistUndoRun(button, record) {
+        var run = state.run;
+
+        K.ask(t('fl_assist_undo_ask', record.undo_run), t('fl_assist_undo_run'), true).then(function (yes) {
+            if (!yes || !run) {
+                return;
+            }
+
+            button.disabled = true;
+            K.api('ws_assist_undo_run', { job_id: record.job_id }).then(function (answer) {
+                K.toast(answer.text, answer.failed ? 'warning' : 'success');
+
+                return K.api('ws_flow_run_get', { run_id: run.id });
+            }).then(function (data) {
+                if (data && state.run && (state.run.id === run.id)) {
+                    applyRun(data.run);
+                }
+            }).catch(function (error) {
+                button.disabled = false;
+                K.fail(error);
+            });
+        });
     }
 
     // Back from the run to the draft on the failed box, its "When empty,

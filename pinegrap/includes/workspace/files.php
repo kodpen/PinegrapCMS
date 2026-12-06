@@ -1080,12 +1080,15 @@ function ws_file_usage($viewer, $file_id, $limit = 40)
 
     $messages = array();
     $channels = array();
+    $wheres = array();
 
-    $rows = (array) db_items("SELECT id, channel_id, sender_id, body, kind, file_name
+    $rows = (array) db_items("SELECT id, channel_id, sender_kind, sender_id, body, kind, file_name
         FROM ws_messages
         WHERE file_id = '" . $file_id . "' AND deleted_at = 0
         ORDER BY id DESC
         LIMIT 200");
+
+    $senders = ws_record_ref_senders($rows);
 
     foreach ($rows as $row) {
         $channel_id = (int) $row['channel_id'];
@@ -1098,11 +1101,18 @@ function ws_file_usage($viewer, $file_id, $limit = 40)
             continue;
         }
 
+        // A direct message's row has no name: it reads as the other person,
+        // as the record's Workspace drawer names it; read once per channel.
+        if (!array_key_exists($channel_id, $wheres)) {
+            $direct = ((string) ($channels[$channel_id]['kind'] ?? '') === 'direct') ? ws_direct_other_id($channels[$channel_id], (int) $viewer['id']) : 0;
+            $wheres[$channel_id] = ws_record_ref_where($channels[$channel_id], ($direct > 0) ? ws_person_name($direct) : '');
+        }
+
         $messages[(int) $row['id']] = array(
             'id'         => (int) $row['id'],
             'channel_id' => $channel_id,
-            'channel'    => (string) $channels[$channel_id]['name'],
-            'sender'     => ws_person_name($row['sender_id']),
+            'channel'    => $wheres[$channel_id]['name'],
+            'sender'     => ws_record_ref_sender($row, $senders),
             'kind'       => (string) $row['kind'],
             'excerpt'    => ws_plain_excerpt($viewer, $row['body'], 140),
             'file_name'  => (string) $row['file_name'],

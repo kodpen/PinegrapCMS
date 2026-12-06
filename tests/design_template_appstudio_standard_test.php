@@ -92,7 +92,7 @@ function _test_ma_std_page_keys()
 		'home', 'services', 'process', 'about', 'faq', 'press',
 		'app_new', 'apps', 'app',
 		'release_new', 'releases', 'beta', 'beta_view', 'staff_beta',
-		'support', 'support_view', 'my_tickets', 'staff_tickets', 'privacy', 'email_reply',
+		'support', 'support_email', 'support_view', 'my_tickets', 'staff_tickets', 'privacy', 'email_reply',
 		'hire', 'project_view', 'my_projects', 'staff_projects',
 		'contact', 'inbox', 'conversation', 'newsletter', 'blog', 'blog_post', 'search', 'error',
 		'email_new_message', 'email_message_received', 'email_welcome',

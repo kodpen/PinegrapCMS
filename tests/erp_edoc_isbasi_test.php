@@ -197,3 +197,24 @@ function test_erp_edoc_isbasi_poll_list_read()
 	pg_assert_true($read['success'], 'the record was read: its answer stands');
 	pg_assert_same('created', $read['status'], 'a draft stays a draft');
 }
+
+// An e-Archive invoice İşbaşı has processed and now reports isCancellable
+// false is past the cancellation window: the press answers with the way out
+// (the consumer's signed return section) instead of sending the operator
+// back to İşbaşı's screen, which no longer cancels it. A missing flag, an
+// invoice not yet processed, an e-Invoice or a cancelled one is no such answer.
+function test_erp_edoc_isbasi_earchive_window_closed()
+{
+	$base = array('isCancelled' => false, 'isCancellable' => false, 'eGovernmentInvoice' => array('invoiceTypeForEinvoice' => 2, 'eStatus' => 10, 'isSended' => true));
+
+	pg_assert_true(erp_edoc_isbasi_earchive_window_closed($base), 'processed e-Archive, not cancellable: closed');
+	pg_assert_true(erp_edoc_isbasi_earchive_window_closed(array('isCancellable' => 'false') + $base), 'flag as text');
+	pg_assert_true(erp_edoc_isbasi_earchive_window_closed(array('eGovernmentInvoice' => array('invoiceTypeForEinvoice' => 3, 'eStatus' => 10)) + $base), 'internet sale e-Archive');
+	pg_assert_false(erp_edoc_isbasi_earchive_window_closed(array('isCancellable' => true) + $base), 'still cancellable');
+	$no_flag = $base;
+	unset($no_flag['isCancellable']);
+	pg_assert_false(erp_edoc_isbasi_earchive_window_closed($no_flag), 'no flag: nothing is known');
+	pg_assert_false(erp_edoc_isbasi_earchive_window_closed(array('eGovernmentInvoice' => array('invoiceTypeForEinvoice' => 2, 'eStatus' => 4)) + $base), 'not processed yet');
+	pg_assert_false(erp_edoc_isbasi_earchive_window_closed(array('eGovernmentInvoice' => array('invoiceTypeForEinvoice' => 1, 'eStatus' => 10)) + $base), 'an e-Invoice');
+	pg_assert_false(erp_edoc_isbasi_earchive_window_closed(array('isCancelled' => true) + $base), 'cancelled already');
+}

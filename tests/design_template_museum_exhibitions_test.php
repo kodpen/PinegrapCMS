@@ -96,7 +96,7 @@ function test_museum_exhibitions_pages_and_widgets()
 	$d = _test_mzx_load();
 	pg_assert_same(array('pages', 'widgets'), array_keys($d['part']), 'the part returns pages and widgets');
 	pg_assert_same(array('exhibitions', 'exhibition', 'exhibition_new'), array_keys($d['pages']));
-	pg_assert_same(array('exhibition_form', 'exhibitions_list', 'home_exhibitions', 'exhibition_detail'), array_keys($d['widgets']));
+	pg_assert_same(array('exhibition_form', 'exhibitions_list', 'home_exhibitions', 'exhibition_detail', 'exhibition_reviews'), array_keys($d['widgets']));
 	foreach (array('exhibitions', 'exhibition') as $key) pg_assert_same('public', $d['pages'][$key]['folder'], "$key is public");
 	pg_assert_same('private', $d['pages']['exhibition_new']['folder'], 'only the staff add an exhibition');
 	pg_assert_true(!empty($d['pages']['exhibition_new']['noindex']), 'the staff page is not indexed');
@@ -213,7 +213,7 @@ function test_museum_exhibitions_links_ids_and_classes()
 	$json = json_encode($trees);
 	preg_match_all('/\{\{(?:page|tab):([a-z0-9_]+)\}\}/', $json, $m);
 	foreach (array_unique($m[1]) as $key) pg_assert_true(isset($known[$key]), "page link {{page:$key}} names a template page");
-	foreach (array('tickets', 'membership', 'product', 'cart', 'checkout', 'order') as $key) {
+	foreach (array('tickets', 'membership', 'donate', 'product', 'cart', 'checkout', 'order') as $key) {
 		pg_assert_false(strpos($json, '{{page:' . $key . '}}') !== false, "no tree links to $key");
 	}
 	$nodes = array();

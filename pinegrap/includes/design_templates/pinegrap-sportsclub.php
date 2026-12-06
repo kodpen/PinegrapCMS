@@ -10,9 +10,12 @@
  * player; the fixtures from today on and the results before today, each
  * filtered by team, with a page per match and its report; academy
  * registrations and trial requests the family or the player follows from
- * their account, with the status and the coaches' answers; club events
+ * their account, with the status and the coaches' answers, and a trial
+ * session booked online at a free time; club events, the club calendar by
+ * the month with an event page to book a place (a ticket with its code),
  * and a sponsorship enquiry; kit, season tickets and memberships sold in
- * the shop when the shop is on, a membership opening the members' area;
+ * the shop when the shop is on, a membership opening the members' area,
+ * with reviews and stars on each product's page;
  * a contact page whose messages become conversations, Club News (the
  * blog) with its post page, a newsletter, the sign-in and account pages, a
  * staff area (the request lists, the match, player, event, article and
@@ -39,7 +42,10 @@
  * Season Tickets and Memberships groups and a product per item ('catalog',
  * _pg_tpl_catalog()); a membership renews the buyer's membership, which
  * opens the members folder. Only the shop pages need the shop, and the
- * shared parts never link them.
+ * shared parts never link them. Publish switches on what the template
+ * needs ('features'): the forms, the shop, Calendars and Tickets; and while
+ * Bookings has no service it makes the trial sessions and gives the
+ * publisher the coaches' hours ('booking').
  *
  * Teams are fixed data (they change once a season). A player, a match and
  * a club event are records of collections the staff add from the staff
@@ -215,11 +221,31 @@ $sportsclub_css = implode("\n", array(
 
 return array(
     'name'        => lang('Sports Club'),
-    'version'     => '2.0.3',
+    'version'     => '2.1.0',
     'framework'   => 'bootstrap5',
     'order'       => 113,
     'icon'        => 'bi-trophy',
-    'description' => lang('An amateur football and multi-sport club: teams with a page each, squads and player pages, fixtures and results with match reports, the youth academy with registrations and trial requests followed from the account, club events and sponsorship enquiries, kit, season tickets and memberships sold in the shop with a members\' area, Club News, a newsletter, an inbox, a staff area and a club help that searches the whole site.'),
+    // Turned on by Publish when they are off (pg_design_template_features()).
+    'features'    => array('forms', 'commerce', 'calendars', 'tickets'),
+    'description' => lang('An amateur football and multi-sport club: teams with a page each, squads and player pages, fixtures and results with match reports, the youth academy with registrations and trial requests followed from the account, trial sessions booked online, club events and a club calendar with places to book, sponsorship enquiries, kit, season tickets and memberships sold in the shop with a members\' area and product reviews, Club News, a newsletter, an inbox, a staff area and a club help that searches the whole site.'),
+
+    // The trial sessions Publish makes while Bookings has no service, free
+    // of charge, and the coaches' hours given to the publisher: the
+    // weekday evenings the teams train and Saturday morning.
+    'booking'     => array(
+        'services' => array(
+            array('name' => lang('Trial training session'), 'minutes' => 90, 'price' => 0),
+            array('name' => lang('Youth taster session'), 'minutes' => 60, 'price' => 0),
+        ),
+        'staff'    => array('hours' => array(
+            1 => array(array('17:00', '21:30')),
+            2 => array(array('17:00', '21:30')),
+            3 => array(array('17:00', '21:30')),
+            4 => array(array('17:00', '21:30')),
+            5 => array(array('17:00', '20:30')),
+            6 => array(array('09:00', '12:00')),
+        )),
+    ),
 
     // The theme the template is made for; the operator can pick another
     // before opening it, and change it later in the editor. The e-mails'
@@ -238,6 +264,7 @@ return array(
         lang('Fixtures from today on and results before today, filtered by team, with a page per match and its report.'),
         lang('Academy registrations and trial requests followed from the account with the status and the coaches\' answers; club events and sponsorship enquiries.'),
         lang('With the shop on, kit, season tickets and memberships that open a members\' area; Club News, a newsletter, an inbox, a staff area and a club help.'),
+        lang('A trial session booked online at a free time, a club calendar whose places come as tickets with a code, and product reviews with stars.'),
     ),
 
     // Made (or found again) when the template is opened; see _pg_tpl_folders().

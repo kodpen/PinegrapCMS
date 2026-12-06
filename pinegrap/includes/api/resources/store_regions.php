@@ -46,6 +46,18 @@ function api_store_country_state_schema() {
 
 }
 
+// What a state's delete or move did to the zones that listed it: for
+// shipping and tax zones, those that lost the state and those that dropped
+// the country it left (pg_store_state_zone_changes_present()).
+function api_store_state_zone_changes_schema() {
+
+	$zones = array(array('id' => 'integer', 'name' => 'string'));
+	$kind = array('removed_from' => $zones, 'country_dropped_from' => $zones);
+
+	return array('shipping' => $kind, 'tax' => $kind);
+
+}
+
 // A country after a create or an update: the stored row (or the screen's
 // empty form) with the fields sent laid over it, in the form helpers' shape.
 // Pure.
@@ -348,8 +360,19 @@ function api_store_state_prepare($params, $row) {
 
 	$id = ($row === null) ? 0 : (int)$row['id'];
 
+	// An update that sends no country keeps the stored one, which may be
+	// gone: the screen and the list's quick edit refuse that save too.
+	$errors = pg_state_form_required_errors($values);
+	$country_error = pg_state_form_country_error($values['country_id']);
+
+	if ($country_error !== '') {
+
+		$errors['country_id'] = $country_error;
+
+	}
+
 	api_store_region_refuse(
-		pg_state_form_required_errors($values),
+		$errors,
 		pg_state_form_code_error($values, ($row === null) ? null : array('code' => (string)$row['code'], 'country_id' => (int)$row['country_id']), ($row === null) ? null : $id)
 	);
 
@@ -358,11 +381,12 @@ function api_store_state_prepare($params, $row) {
 }
 
 // Writes what api_store_state_prepare() checked; the state's id.
-function api_store_state_commit($prepared) {
+// $zone_changes is set to what a move to another country did to the zones.
+function api_store_state_commit($prepared, &$zone_changes = null) {
 
 	$app = api_current_app();
 
-	$saved = pg_store_state_save($prepared['id'], $prepared['values'], (int)$app['owner']['id']);
+	$saved = pg_store_state_save($prepared['id'], $prepared['values'], (int)$app['owner']['id'], $zone_changes);
 
 	if ($saved <= 0) {
 
@@ -392,11 +416,26 @@ function api_store_states_create($params) {
 // POST /store/states/{id}
 function api_store_states_update($params) {
 
-	$prepared = api_store_state_prepare($params, api_store_state_load_or_fail($params['id']));
+	$row = api_store_state_load_or_fail($params['id']);
+	$prepared = api_store_state_prepare($params, $row);
 
-	api_dry_run_stop('updated', 'state', array('id' => $prepared['id'], 'name' => $prepared['values']['name'], 'code' => $prepared['values']['code'], 'country_id' => $prepared['values']['country_id']));
+	// A move to another country takes the state out of its zones; a zone
+	// left with no state of the old country drops that country too.
+	$moved = ((int)$row['country_id'] !== (int)$prepared['values']['country_id']);
+	$effect = $moved ? pg_store_state_zone_effect($prepared['id'], (int)$row['country_id']) : pg_store_state_zone_effect(0, 0);
 
-	api_store_state_answer(api_store_state_commit($prepared));
+	if ($effect === null) {
+
+		api_fail_server();
+
+	}
+
+	api_dry_run_stop('updated', 'state', array('id' => $prepared['id'], 'name' => $prepared['values']['name'], 'code' => $prepared['values']['code'], 'country_id' => $prepared['values']['country_id'], 'zone_changes' => pg_store_state_zone_changes_present($effect)));
+
+	$zone_changes = null;
+	$id = api_store_state_commit($prepared, $zone_changes);
+
+	api_ok(api_store_country_state_present(api_store_state_load_or_fail($id)) + array('zone_changes' => pg_store_state_zone_changes_present($zone_changes)));
 
 }
 
@@ -404,10 +443,19 @@ function api_store_states_update($params) {
 function api_store_states_delete($params) {
 
 	$row = api_store_state_load_or_fail($params['id']);
+	$effect = pg_store_state_zone_effect((int)$row['id'], (int)$row['country_id']);
 
-	api_dry_run_stop('deleted', 'state', array('id' => (int)$row['id'], 'name' => (string)$row['name']));
+	if ($effect === null) {
 
-	if (!pg_store_state_delete((int)$row['id'])) {
+		api_fail_server();
+
+	}
+
+	api_dry_run_stop('deleted', 'state', array('id' => (int)$row['id'], 'name' => (string)$row['name'], 'zone_changes' => pg_store_state_zone_changes_present($effect)));
+
+	$zone_changes = null;
+
+	if (!pg_store_state_delete((int)$row['id'], $zone_changes)) {
 
 		api_fail_server();
 
@@ -415,6 +463,6 @@ function api_store_states_delete($params) {
 
 	api_store_region_log('State ({var:1}) was deleted through the API by the application {var:2} (key {var:3}).', (string)$row['name']);
 
-	api_ok(array('id' => (int)$row['id'], 'deleted' => true));
+	api_ok(array('id' => (int)$row['id'], 'deleted' => true, 'zone_changes' => pg_store_state_zone_changes_present($zone_changes)));
 
 }

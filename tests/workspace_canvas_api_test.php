@@ -216,3 +216,62 @@ function test_workspace_canvas_one_version_zero_adds()
 		pg_assert_true(strpos($route['description'], 'part_missing') === false, $id . ' no longer refuses a missing part');
 	}
 }
+
+// A part of the source, from a function's name to its closing brace.
+function ws_test_canvas_one_body($name)
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/api_canvases.php');
+	$from = strpos($source, 'function ' . $name . '(');
+
+	pg_assert_true($from !== false, $name . ' is there');
+
+	return substr($source, $from, strpos($source, "\n}\n", $from) - $from);
+}
+
+// A bound table the caller does not reach is counted with no name.
+function test_workspace_canvas_one_table_row()
+{
+	$row = array('table_id' => '7', 'access' => 'write');
+
+	pg_assert_same(
+		array('id' => 7, 'name' => 'Leads', 'access' => 'write', 'reached' => true, 'row_count' => 12),
+		ws_api_canvas_one_table_row($row, array('name' => 'Leads', 'row_count' => '12')),
+		'a reached table with its name and rows'
+	);
+	pg_assert_same(
+		array('id' => 7, 'name' => '', 'access' => 'write', 'reached' => false, 'row_count' => null),
+		ws_api_canvas_one_table_row($row, null),
+		'an unreached table nameless'
+	);
+}
+
+// Claude's key reaches fewer tables than its owner: the canvas's line of
+// tables and a binding keep to what the key reaches, as the table routes do.
+function test_workspace_canvas_one_tables_keep_to_the_key()
+{
+	pg_assert_contains('ws_api_wtable_reachable($viewer, $table)', ws_test_canvas_one_body('ws_api_canvas_one_tables'), 'the canvas names only reached tables');
+
+	$bind = ws_test_canvas_one_body('ws_api_canvases_tables_bind');
+	$reach = strpos($bind, 'ws_api_wtable_reachable(');
+	pg_assert_true(($reach !== false) && ($reach < strpos($bind, 'api_dry_run_stop(')), 'a table the key does not reach is not bound, in a dry run too');
+}
+
+// Claude's key changes a canvas only in the channel of a request it works on,
+// whichever part it changes (ws_api_claude_write_hold()).
+function test_workspace_canvas_one_writes_hold_claude()
+{
+	pg_assert_contains('ws_api_claude_write_hold($channel)', ws_test_canvas_one_body('ws_api_canvas_one_write_target'), 'every write of the canvas holds Claude to its request');
+
+	foreach (array('ws_api_canvases_tables_bind', 'ws_api_canvases_tables_unbind', 'ws_api_canvases_version_restore', 'ws_api_canvases_page_put', 'ws_api_canvases_drawing_put') as $name) {
+		pg_assert_contains('ws_api_canvas_one_write_target(', ws_test_canvas_one_body($name), $name . ' goes through the write target');
+	}
+}
+
+// A dry run says what the bind would do: a new binding is created, a bound
+// table's access updated.
+function test_workspace_canvas_one_bind_dry_run_word()
+{
+	pg_assert_same('created', ws_api_canvas_bind_would(null));
+	pg_assert_same('updated', ws_api_canvas_bind_would(array('access' => 'read')));
+	pg_assert_contains('api_dry_run_stop(ws_api_canvas_bind_would(', ws_test_canvas_one_body('ws_api_canvases_tables_bind'), 'the bind route says it');
+}

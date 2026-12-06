@@ -13468,23 +13468,35 @@
     }
 
     // A number as the chart writes it (ws_canvas_chart_number()): whole
-    // below 10,000 with a decimal when it has one, else in thousands with
-    // one decimal and K (en) or B (tr); a minus kept. Full: a plain
-    // table's cell, every digit with up to two decimals.
-    function dataFormat(n, format, full) {
-        var tr = (format === 'tr'), minus = (n < 0) ? '-' : '', a = Math.abs(n), short = !full && (a >= 10000), places, parts;
+    // below 10,000 with a decimal when it has one, else with one suffix
+    // per step of a thousand (en K, M, B, T; tr B, Mn, Mr, Tn) and one
+    // decimal; a minus kept. Full: a plain table's cell, every digit with
+    // up to two decimals. Axis: up to two decimals, so a label stays on
+    // its gridline.
+    function dataFormat(n, format, full, axis) {
+        var tr = (format === 'tr'), minus = (n < 0) ? '-' : '', a = Math.abs(n), short = !full && (a >= 10000), step = 0, most, v, places, parts;
 
-        if (full) {
+        if (short) {
+            // A value that rounds to 1,000 of a step is written in the next; the divisors stay whole numbers.
+            most = axis ? 100 : 10;
+            v = Math.round(a / (1000 / most)) / most;
+
+            while ((v >= 1000) && (step < 3)) {
+                step++;
+                v = Math.round(a / (Math.pow(1000, step + 1) / most)) / most;
+            }
+
+            a = v;
+        } else if (full || axis) {
             a = Math.round(a * 100) / 100;
-            places = (Math.floor(a) === a) ? 0 : ((Math.round(a * 10) / 10 === a) ? 1 : 2);
         } else {
-            a = short ? Math.round(a / 100) / 10 : Math.round(a * 10) / 10;
-            places = (Math.floor(a) === a) ? 0 : 1;
+            a = Math.round(a * 10) / 10;
         }
 
+        places = (Math.floor(a) === a) ? 0 : ((Math.round(a * 10) / 10 === a) ? 1 : 2);
         parts = a.toFixed(places).split('.');
 
-        return minus + parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, tr ? '.' : ',') + (parts[1] ? (tr ? ',' : '.') + parts[1] : '') + (short ? (tr ? ' B' : 'K') : '');
+        return minus + parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, tr ? '.' : ',') + (parts[1] ? (tr ? ',' : '.') + parts[1] : '') + (short ? (tr ? [' B', ' Mn', ' Mr', ' Tn'] : ['K', 'M', 'B', 'T'])[step] : '');
     }
 
     // The step of a value axis (ws_canvas_chart_step()).
@@ -13506,11 +13518,18 @@
         return unit * 10;
     }
 
+    // Two labels as a sort orders them: numbers first in numeric order, then
+    // the rest as words without case. A number never meets a word as words,
+    // so the order is transitive and one whatever the rows' order.
     function dataCompare(a, b) {
         var x = dataNumber(a), y = dataNumber(b);
 
         if ((x !== null) && (y !== null)) {
             return x - y;
+        }
+
+        if ((x !== null) || (y !== null)) {
+            return (x !== null) ? -1 : 1;
         }
 
         x = String(a).toLowerCase();
@@ -13727,7 +13746,7 @@
                     rect(x0, y - mk.baseline / 2, x1 - x0, mk.baseline, p.baseline);
                 }
 
-                text(x0 - 14, y + 6, dataFormat(step * i, d.format), 'axis', null, 'end');
+                text(x0 - 14, y + 6, dataFormat(step * i, d.format, false, true), 'axis', null, 'end');
             }
 
             return step * k;

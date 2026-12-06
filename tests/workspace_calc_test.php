@@ -103,7 +103,7 @@ function test_workspace_calc_group_error_is_its_total()
 	$values = ws_calc_test_values(array('G:', 'a = 5', 'b = 1 / 0', '', 'c = G + 1'));
 
 	pg_assert_same('div0', $values['G'], 'a member error');
-	pg_assert_same('ref', $values['c'], 'a line using it cannot be worked out');
+	pg_assert_same('div0', $values['c'], 'a line using it shows the same error');
 }
 
 function test_workspace_calc_hidden_lines_count_but_are_not_shown()
@@ -339,4 +339,66 @@ function test_workspace_calc_plain_leaves_code_blocks_as_written()
 	pg_assert_same($code, ws_calc_plain($code), 'a code block');
 	pg_assert_same("```php\n\$a = 1 + 2 =\n```\n1 + 2 = 3", ws_calc_plain("```php\n\$a = 1 + 2 =\n```\n1 + 2 ="), 'the line after the block is worked out');
 	pg_assert_same("```\n2 + 2 =", ws_calc_plain("```\n2 + 2 ="), 'an unclosed fence runs to the end');
+}
+
+// An = inside brackets is a comparison, never the line's "Name =": a bare
+// IF(a = b; …) line was split into the name "IF(a" and a syntax error.
+function test_workspace_calc_assignment_not_inside_brackets()
+{
+	pg_assert_same(false, ws_calc_assignment_at('IF(2 = 1; 5; 6)'), 'a bare line with a comparison');
+	pg_assert_same(9, ws_calc_assignment_at('Net (TL) = 5'), 'a name with brackets still splits');
+	pg_assert_same(7, ws_calc_assignment_at('Result = IF(a = 1; 2; 3)'), 'the first = outside brackets');
+
+	$values = array();
+
+	foreach (ws_calc_block(array('IF(2 = 1; 5; 6)')) as $line) {
+		$values[] = array($line['label'], $line['error'], $line['value']);
+	}
+
+	pg_assert_same(array(array('', '', 6.0)), $values, 'worked out as one expression');
+}
+
+// A line that uses a name whose line failed shows that line's error, as a
+// table cell does: B = A + 1 under A = 1/0 read #REF! ("a name that is not
+// there"). The blocks and tables after it hear the same error.
+function test_workspace_calc_block_passes_a_name_error_on()
+{
+	$values = ws_calc_test_values(array('A = 1/0', 'B = A + 1', 'Costs:', 'Rent = 1/0', '', 'C = Costs * 2', 'D = IFERROR(A; 7)'), array(), $scope);
+
+	pg_assert_same('div0', $values['B'], 'the error of A');
+	pg_assert_same('div0', $values['Costs'], 'a group of a failed line');
+	pg_assert_same('div0', $values['C'], 'the error of the group');
+	pg_assert_same(7.0, $values['D'], 'IFERROR still steps around it');
+
+	$after = ws_calc_test_values(array('E = B * 2'), $scope);
+	pg_assert_same('div0', $after['E'], 'the next block hears it');
+
+	$grid = ws_calc_grid(array(array('x'), array('=A*2')), $scope);
+	pg_assert_same('div0', $grid[1][0]['error'], 'a table hears it');
+
+	$unknown = ws_calc_test_values(array('F = Nobody + 1'));
+	pg_assert_same('ref', $unknown['F'], 'a name nobody gave stays #REF!');
+}
+
+// A range of more than one cell is no single number, however many of its
+// cells hold one: =A2:A3*2 gave 2 when A3 held words, #VALUE! when it held
+// a figure. A function still reads the range's numbers.
+function test_workspace_calc_range_of_cells_is_no_number()
+{
+	$grid = ws_calc_grid(array(
+		array('a', 'b'),
+		array('1', '=A2:A3*2'),
+		array('x', '=SUM(A2:A3)*2'),
+		array('', '=A2:A2*3'),
+		array('', '=-A2:A3'),
+		array('', '=IF(1; A2:A3; 0)'),
+		array('', '=COUNT(A2:A3)'),
+	));
+
+	pg_assert_same('value', $grid[1][1]['error'], 'a range with one number among words');
+	pg_assert_same(2.0, $grid[2][1]['value'], 'a function reads its numbers');
+	pg_assert_same(3.0, $grid[3][1]['value'], 'a range of one cell is that cell');
+	pg_assert_same('value', $grid[4][1]['error'], 'a sign before a range');
+	pg_assert_same('value', $grid[5][1]['error'], 'IF answering a range');
+	pg_assert_same(1.0, $grid[6][1]['value'], 'COUNT counts its numbers');
 }

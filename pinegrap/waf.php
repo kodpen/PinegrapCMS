@@ -6415,13 +6415,23 @@ function waf_ai_fetch_bot($class, $token, $verdict)
  * anything else (a file, a feed, robots.txt). An unverified claim is a count
  * only and never names a page, so a forged user agent writes no page list.
  *
- * @param string $bot     waf_ai_fetch_bot() answer
- * @param mixed  $page_id
+ * get_page.php names the page before it checks the folder, so a page the
+ * bot was refused (410 for an archived page, a redirect to the sign-in
+ * screen, a 404) is filed under page 0 by the answer's status: the bot read
+ * none of it. A 304 is the page the bot already holds.
+ *
+ * @param string    $bot     waf_ai_fetch_bot() answer
+ * @param mixed     $page_id
+ * @param int|false $status  http_response_code() at the end, false outside a web request
  * @return int
  */
-function waf_ai_fetch_page_for($bot, $page_id)
+function waf_ai_fetch_page_for($bot, $page_id, $status = 200)
 {
     if (($bot === '') || ($bot === 'unverified')) {
+        return 0;
+    }
+
+    if (($status !== false) && ((int) $status !== 304) && (((int) $status < 200) || ((int) $status > 299))) {
         return 0;
     }
 
@@ -6499,7 +6509,7 @@ function waf_ai_fetch_flush()
         return;
     }
 
-    $page_id = waf_ai_fetch_page_for($state['bot'], $state['page']);
+    $page_id = waf_ai_fetch_page_for($state['bot'], $state['page'], http_response_code());
     $day = date('Y-m-d');
 
     try {

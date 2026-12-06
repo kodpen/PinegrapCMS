@@ -56,7 +56,10 @@ function pg_oauth_forbidden_redirect_schemes() {
 // keeps the code safe either way is PKCE: another program that claimed the
 // same scheme did not start the request and does not hold the verifier. No
 // fragment (RFC 6749 3.1.2) and no user name in front of the host, which is
-// how https://site.com@evil.com/ reads as the site at a glance.
+// how https://site.com@evil.com/ reads as the site at a glance. No backslash
+// either: it is no URI character (RFC 3986), and a browser reads it as a slash
+// in an http(s) address, so https://evil.com\.site.com/ goes to evil.com while
+// the consent screen would name the whole string as its host.
 function pg_oauth_redirect_uri_is_acceptable($uri) {
 
 	if (!is_string($uri) || ($uri === '') || (strlen($uri) > 1000)) {
@@ -65,7 +68,7 @@ function pg_oauth_redirect_uri_is_acceptable($uri) {
 
 	}
 
-	if (preg_match('/[\x00-\x20\x7F]/', $uri) === 1) {
+	if (preg_match('/[\x00-\x20\x7F\\\\]/', $uri) === 1) {
 
 		return false;
 
@@ -550,6 +553,18 @@ function pg_oauth_resource_normalise($resource) {
 	}
 
 	return rtrim($resource, '/');
+
+}
+
+// The resource a code's tokens are issued for (RFC 8707 2.2): the one the
+// authorization request named ($stored), or, when it named none, the one the
+// token request names ($asked, already checked and in the site's own
+// spelling). Empty when neither did: the token is good on every resource.
+function pg_oauth_issued_resource($stored, $asked) {
+
+	$stored = is_string($stored) ? $stored : '';
+
+	return ($stored !== '') ? $stored : (is_string($asked) ? $asked : '');
 
 }
 

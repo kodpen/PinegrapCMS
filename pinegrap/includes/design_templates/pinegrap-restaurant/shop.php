@@ -3,13 +3,15 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Design template "Restaurant", its shop: the catalog (the Gift Vouchers
- * group, a product for each voucher of $vouchers), the vouchers page, the
- * product, cart, checkout and order pages and the order receipt e-mail.
+ * group, a product for each voucher of $vouchers, the two amounts gift
+ * cards), the vouchers page, the product page with its reviews, the cart,
+ * checkout and order pages and the order receipt e-mail.
  * Included after parts.php and mail.php in the same scope; returns
  * array('pages' => ..., 'widgets' => ..., 'catalog' => ...).
  *
- * Every page and widget here needs the shop: the shared parts never link
- * them, so a site without the shop has none of them and no dead link.
+ * Every page and widget here needs the shop: the shared parts link the
+ * vouchers page only while the shop is on, so a site without the shop has
+ * none of them and no dead link.
  *
  * The prices are $vouchers' own (parts.php): the cards write them with
  * $money(), the products are made from the same figures, so the page and
@@ -32,23 +34,40 @@ $shop_pages = array();
 // Made once when the template is first opened (_pg_tpl_catalog()): the
 // Gift Vouchers group under the site's top group, each product found again
 // by its SKU.
+// A gift card ('gift_card') sends the recipient an e-mail with its code
+// when the order completes (_pg_tpl_gift_card_columns()); ^^amount^^ is the
+// bare figure, so the e-mail writes the currency sign itself, as a
+// character, not the entity the setting may hold (&#8378;): the e-mail is
+// plain text.
+$card_symbol = html_entity_decode(defined('BASE_CURRENCY_SYMBOL') ? (string)BASE_CURRENCY_SYMBOL : '$', ENT_QUOTES, 'UTF-8');
+$card_email = array(
+    'subject' => sprintf(lang('Your %s gift card for our restaurant'), $card_symbol . '^^amount^^'),
+    'body'    => implode("\n\n", array(
+        sprintf(lang('Someone would like to see you at our table: a %s gift card for our restaurant.'), $card_symbol . '^^amount^^'),
+        lang('From') . ': ^^from_name^^' . "\n" . lang('Message') . ': ^^message^^',
+        lang('Your code') . ': ^^code^^',
+        lang('Name the code in your reservation request or give it to your waiter when you pay.'),
+    )),
+);
 $voucher_products = array();
 foreach ($vouchers as $key => $v) {
-    $voucher_products[] = array(
+    $product = array(
         'sku'         => $v['sku'],
         'title'       => $v['title'],
         'description' => $v['text'],
         'price'       => $v['price'],
         'shippable'   => false,
         'featured'    => $key === 'gift100',
-        'keywords'    => lang('gift voucher, gift, dinner, tasting menu, cooking class'),
+        'keywords'    => lang('gift voucher, gift card, gift, dinner, tasting menu, cooking class'),
     );
+    if (!empty($v['gift_card'])) $product['gift_card'] = $card_email;
+    $voucher_products[] = $product;
 }
 $catalog = array(
     'folder'  => 'pinegrap_restaurant_catalog',
     // The Details tab of every product's page.
     'details' => array(
-        lang('Sent by e-mail within one working day of the order, with its code.'),
+        lang('Sent by e-mail with its code: a gift card as soon as the order completes, a menu or class voucher within one working day.'),
         lang('Valid for a year; name the code in your reservation request or give it to your waiter.'),
         lang('A sample product of the template: change its name and price in the catalog, or remove it.'),
     ),
@@ -68,7 +87,7 @@ $catalog = array(
 $voucher_steps = array(
     $step(1, lang('Choose a voucher'), lang('An amount to spend as they like, or a tasting menu or the cooking class already chosen.')),
     $step(2, lang('Order it online'), lang('Pay at the checkout as for any order; the receipt comes by e-mail at once.')),
-    $step(3, lang('We send it by e-mail'), lang('Within one working day, with its code, ready to print or to forward.')),
+    $step(3, lang('We send it by e-mail'), lang('A gift card\'s code as soon as the order completes, a menu or class voucher within one working day, ready to print or to forward.')),
 );
 
 $shop_pages[] = array(
@@ -118,8 +137,27 @@ $shop_page = function ($key, $name, $title, $widget_key) use ($page, $widget) {
         'tree'     => $page(array($widget($widget_key)), false),
     );
 };
-$shop_pages[] = array_merge($shop_page('product', lang('product-detail'), lang('Product'), 'product_detail'),
-    array('search' => true, 'sitemap' => true, 'noindex' => false, 'meta_description' => lang('Product details, options and price.')));
+// A voucher's page, then its reviews: only a guest who bought it writes one
+// (includes/fn/reviews.php), with stars; the restaurant is told of each.
+// The reviews fade in as they come into view.
+$shop_pages[] = array_merge($shop_page('product', lang('product-detail'), lang('Product'), 'product_detail'), array(
+    'tree'             => $page(array(
+        $widget('product_detail'),
+        $el('section', 'py-5 border-top', lang('Reviews'), array(
+            $container(array(
+                $row(array(
+                    $col(array($widget('product_reviews')), '', '8'),
+                ), '', 'center'),
+            )),
+        ), array('id' => 'rt-reviews', '_fx' => array('effect' => 'fade', 'trigger' => 'view'))),
+    ), false),
+    'search'           => true,
+    'sitemap'          => true,
+    'noindex'          => false,
+    'meta_description' => lang('Product details, options, price and reviews.'),
+    'comments'         => array('label' => lang('Review'), 'allow_new' => true, 'rating' => true, 'auto_publish' => true, 'show_date' => true,
+                                'login' => true, 'notify_email' => '{{site_email}}'),
+));
 $shop_pages[] = $shop_page('cart', lang('cart'), lang('Shopping Cart'), 'cart');
 $shop_pages[] = $shop_page('checkout', lang('checkout'), lang('Checkout'), 'checkout');
 $shop_pages[] = $shop_page('order', lang('order-summary'), lang('Order Summary'), 'order_view');
@@ -222,6 +260,37 @@ $shop_widgets = array(
             'not_found_message'       => lang('Product not found.'),
         ),
         'tree'     => 'starter',
+    ),
+    // A voucher's reviews (the comments widget reads the product in the
+    // address): newest first, with stars; the restaurant's answer sits under
+    // the review it answers.
+    'product_reviews' => array(
+        'page'     => 'product',
+        'requires' => 'ecommerce',
+        'slug'     => lang('reviews'),
+        'config'   => array(
+            'regionType' => 'comments',
+            'order'      => 'newest',
+            'featured'   => 'none',
+            'layout'     => 'threaded',
+            'max_depth'  => 1,
+            'per_page'   => 10,
+        ),
+        'tree'     => $comment_thread(array(
+            'title'     => lang('Guest reviews'),
+            'empty'     => lang('No reviews yet. Given or received this one? Tell other guests what you think.'),
+            'heading'   => lang('Review this voucher'),
+            'label'     => lang('Your review'),
+            'sign_in'   => lang('Sign in to write a review.'),
+            'submit'    => lang('Submit review'),
+            'watch_box' => lang('Notify me when a new review is added.'),
+            'follow'    => lang('Notify me of new reviews'),
+            'unfollow'  => lang('Stop notifying me'),
+            'close'     => lang('Stop new reviews'),
+            'reopen'    => lang('Allow new reviews'),
+            'reply'     => true,
+            'watch'     => true,
+        )),
     ),
     'cart' => array(
         'page'     => 'cart',

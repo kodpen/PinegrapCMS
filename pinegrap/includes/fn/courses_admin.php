@@ -160,10 +160,13 @@ function pg_course_lesson_row_html(array $lesson, $page_options, $quiz_options)
  * @param string $folder_access the folder's access type, '' for a folder that is gone
  * @param array  $lessons      the course's lessons (id, page_id)
  * @param array  $page_folders page_id => its folder id, for the lessons' and the classroom's pages
+ * @param array|null $quizzes  page_id => name of the quiz forms (pg_course_quiz_pages()),
+ *                             null when they were not read
  * @return array list of code ('folder_gone', 'folder_not_private', 'no_lessons',
- *               'no_classroom', 'classroom_outside', 'lesson_outside') and page_id
+ *               'no_classroom', 'classroom_outside', 'lesson_outside',
+ *               'quiz_gone') and page_id
  */
-function pg_course_problems(array $course, $folder_access, array $lessons, array $page_folders)
+function pg_course_problems(array $course, $folder_access, array $lessons, array $page_folders, $quizzes = null)
 {
     $folder_id = (int) ($course['folder_id'] ?? 0);
     $problems = array();
@@ -191,6 +194,14 @@ function pg_course_problems(array $course, $folder_access, array $lessons, array
 
         if (!pg_course_lesson_in_folder($page_folders[$page_id] ?? 0, $folder_id)) {
             $problems[] = array('code' => 'lesson_outside', 'page_id' => $page_id);
+        }
+
+        // A quiz page whose form is no longer a quiz, or that was deleted,
+        // never gives a score, so the lesson can never be done.
+        $quiz_page_id = (int) ($lesson['quiz_page_id'] ?? 0);
+
+        if (is_array($quizzes) && ($quiz_page_id > 0) && !isset($quizzes[$quiz_page_id])) {
+            $problems[] = array('code' => 'quiz_gone', 'page_id' => $page_id);
         }
     }
 
@@ -221,6 +232,8 @@ function pg_course_problem_text(array $problem, $page_name)
             return lang(array('string' => 'The classroom page "{var:1}" is not in the course\'s folder.', 'vars' => array($page_name)));
         case 'lesson_outside':
             return lang(array('string' => 'The lesson "{var:1}" left the course\'s folder: it is not closed.', 'vars' => array($page_name)));
+        case 'quiz_gone':
+            return lang(array('string' => 'The quiz of the lesson "{var:1}" is no longer a quiz form: no member can complete the lesson.', 'vars' => array($page_name)));
     }
 
     return '';
@@ -333,6 +346,56 @@ function pg_course_quiz_pages()
 }
 
 /**
+ * The quizzes a lesson's select offers: the quiz forms, then each quiz the
+ * course's lessons already ask that is not one of them any more (its form's
+ * quiz was switched off, or its page deleted), so the select shows the
+ * stored quiz instead of "No quiz" and a save does not drop it unseen.
+ * Pure but for lang().
+ *
+ * @param array $quizzes  pg_course_quiz_pages()
+ * @param array $pages    page_id => page name of the kept pages that still exist
+ * @param array $keep_ids the quiz pages the lessons ask
+ * @return array page_id => name
+ */
+function pg_course_quiz_choices(array $quizzes, array $pages, array $keep_ids)
+{
+    $out = $quizzes;
+
+    foreach ($keep_ids as $page_id) {
+        $page_id = (int) $page_id;
+
+        if (($page_id > 0) && !isset($out[$page_id])) {
+            $out[$page_id] = isset($pages[$page_id]) ? (string) $pages[$page_id] : lang('a deleted page');
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * The names of pages, for the quizzes kept on offer.
+ *
+ * @param array $page_ids
+ * @return array page_id => page name (a missing page is left out)
+ */
+function pg_course_page_names(array $page_ids)
+{
+    $page_ids = array_values(array_unique(array_filter(array_map('intval', $page_ids))));
+
+    if (!$page_ids) {
+        return array();
+    }
+
+    $out = array();
+
+    foreach ((array) db_items("SELECT page_id, page_name FROM page WHERE page_id IN (" . implode(',', $page_ids) . ")") as $row) {
+        $out[(int) $row['page_id']] = (string) $row['page_name'];
+    }
+
+    return $out;
+}
+
+/**
  * The folder each page sits in.
  *
  * @param array $page_ids
@@ -368,8 +431,15 @@ function pg_course_read_problems(array $course, array $lessons)
     $exists = ($folder_id > 0) && (bool) db_value("SELECT COUNT(*) FROM folder WHERE folder_id = '" . $folder_id . "'");
     $page_ids = array_column($lessons, 'page_id');
     $page_ids[] = (int) $course['classroom_page_id'];
+    // The quiz forms, read once for the whole Courses list; not read on a
+    // site whose forms have no quiz column (no lesson can ask a quiz there).
+    static $quizzes = false;
 
-    return pg_course_problems($course, $exists ? (string) get_access_control_type($folder_id) : '', $lessons, pg_course_page_folders($page_ids));
+    if ($quizzes === false) {
+        $quizzes = pg_schema_has('custom_form_pages', 'quiz') ? pg_course_quiz_pages() : null;
+    }
+
+    return pg_course_problems($course, $exists ? (string) get_access_control_type($folder_id) : '', $lessons, pg_course_page_folders($page_ids), $quizzes);
 }
 
 /**

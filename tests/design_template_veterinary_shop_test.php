@@ -129,7 +129,7 @@ function test_veterinary_shop_widgets_point_at_each_other()
 {
 	$d = _test_vts_load();
 	$w = $d['shop']['widgets'];
-	pg_assert_same(array('plan_catalog', 'care_catalog', 'cart_link', 'product_detail', 'cart', 'checkout', 'order_view', 'email_order'), array_keys($w));
+	pg_assert_same(array('plan_catalog', 'care_catalog', 'cart_link', 'product_detail', 'product_reviews', 'cart', 'checkout', 'order_view', 'email_order'), array_keys($w));
 	$placed = array();
 	foreach ($d['pages'] as $p) {
 		preg_match_all('/"templateWidget":"([a-z_]+)"/', json_encode($p['tree']), $m);
@@ -192,13 +192,44 @@ function test_veterinary_shop_links_ids_and_classes()
 			pg_assert_false((bool)preg_match('/^(text-)?opacity-/', $c), "no faded text ($c)");
 		}
 		$id = (string)($n['props']['id'] ?? '');
-		if ($id !== '') pg_assert_true(strpos($id, 'vt-') === 0, "id $id is the template's");
+		// The Comments widget's form fields keep the ids its script reads.
+		if ($id !== '' && strpos($id, 'comment_') !== 0) pg_assert_true(strpos($id, 'vt-') === 0, "id $id is the template's");
 	}
 	// The health plans page already uses vt-plans: the shop's own ids differ.
 	$json = json_encode(array($d['pages'], $d['shop']['widgets']), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 	pg_assert_false(strpos($json, '"vt-plans"') !== false, 'vt-plans stays the health plans page\'s');
-	// No year in the pages' words (an old page a year later).
+	// No year in the pages' words (an old page a year later); the stars'
+	// SVG namespace is no year.
+	$json = str_replace('http://www.w3.org/2000/svg', '', $json);
 	pg_assert_false((bool)preg_match('/\b(1[5-9]|20)[0-9]{2}\b/', $json), 'no year in the shop');
+}
+
+// A product's page carries its reviews: comments with stars, signed in,
+// published at once and told to the practice, the Comments widget in a
+// section under the product that fades in.
+function test_veterinary_shop_product_reviews()
+{
+	$d = _test_vts_load();
+	$c = $d['pages']['product']['comments'] ?? array();
+	pg_assert_same(lang('Review'), $c['label'] ?? '', 'the comments are reviews');
+	pg_assert_true(!empty($c['rating']), 'with stars');
+	pg_assert_true(!empty($c['login']) && !empty($c['auto_publish']) && !empty($c['allow_new']), 'signed in, published at once');
+	pg_assert_same('{{site_email}}', $c['notify_email'] ?? '', 'the practice is told');
+	pg_assert_false(isset($d['pages']['product']['email_page']), 'no comment e-mail page on a product page');
+	$w = $d['shop']['widgets']['product_reviews'];
+	pg_assert_same('product', $w['page']);
+	pg_assert_same('comments', $w['config']['regionType']);
+	pg_assert_same('newest', $w['config']['order']);
+	pg_assert_same(1, $w['config']['max_depth'], 'the practice answers under a review');
+	$json = json_encode($d['pages']['product']['tree']);
+	pg_assert_true(strpos($json, '"templateWidget":"product_detail"') < strpos($json, '"templateWidget":"product_reviews"'), 'the reviews follow the product');
+	$section = null;
+	$nodes = array();
+	_test_vts_nodes($d['pages']['product']['tree'], $nodes);
+	foreach ($nodes as $n) if (($n['props']['id'] ?? '') === 'vt-reviews') $section = $n;
+	pg_assert_true($section !== null, 'the reviews section');
+	pg_assert_same('fade', $section['props']['_fx']['effect'] ?? '', 'it fades in');
+	pg_assert_contains('rating_on', json_encode($w['tree']), 'the form asks for stars while the page does');
 }
 
 // Every literal has its Turkish; a plan reads "plan", a pet "evcil hayvan",

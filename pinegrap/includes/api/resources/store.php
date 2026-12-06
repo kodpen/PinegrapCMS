@@ -220,6 +220,10 @@ function api_store_shipping_method_present($row, $zone_ids = array(), $excluded_
 		'end_of_day'        => api_store_cutoff($row['end_of_day']),
 		'carrier_title'     => isset($row['carrier_title']) ? (string)$row['carrier_title'] : '',
 		'carrier_tax_number' => isset($row['carrier_vkn']) ? (string)$row['carrier_vkn'] : '',
+		// A pickup at this stock location: no rate is charged and any
+		// address takes it (commerce/stock-locations-pickup.md); null ships
+		// to the address.
+		'pickup_location_id' => (isset($row['stock_location_id']) && ((int)$row['stock_location_id'] > 0)) ? (int)$row['stock_location_id'] : null,
 		'zone_ids'          => $zone_ids,
 		// Days nothing is in transit (holidays), Y-m-d.
 		'excluded_transit_dates' => $excluded_dates,
@@ -265,6 +269,7 @@ function api_store_shipping_method_schema() {
 		'end_of_day'        => 'string?',
 		'carrier_title'     => 'string',
 		'carrier_tax_number' => 'string',
+		'pickup_location_id' => 'integer?',
 		'zone_ids'          => 'integer[]',
 		'excluded_transit_dates' => 'string[]',
 		'updated_at'        => 'datetime?'
@@ -581,6 +586,10 @@ function api_store_currency_present($row) {
 		// How much of this currency one unit of the base currency buys.
 		'exchange_rate' => (float)$row['exchange_rate'],
 		'base'          => ((int)$row['base'] === 1),
+		// Whether a visitor can see prices in it: the base always, another
+		// currency only with a rate above zero (a 0 rate hides it from the
+		// pickers, pg_visitor_currency_row()).
+		'offered'       => (((int)$row['base'] === 1) || (is_numeric($row['exchange_rate']) && ((float)$row['exchange_rate'] > 0))),
 		'updated_at'    => api_time($row['last_modified_timestamp'])
 	);
 
@@ -595,6 +604,7 @@ function api_store_currency_schema() {
 		'symbol'        => 'string',
 		'exchange_rate' => 'number',
 		'base'          => 'boolean',
+		'offered'       => 'boolean',
 		'updated_at'    => 'datetime?'
 	);
 
@@ -708,25 +718,44 @@ function api_store_feeds_list($params) {
 
 /* ----- Zone and tax zone writes -------------------------------------------- */
 
-// The country ids of ISO codes, in the order sent; an unknown code is 422
-// naming the field.
+// A country code as sent, trimmed and in capitals, or null when it cannot
+// be one. A country's code is any text up to its 50-character column (the
+// countries screen, POST /store/countries), not only an ISO code.
+function api_store_zone_country_code_clean($code) {
+
+	if (!is_string($code)) {
+
+		return null;
+
+	}
+
+	$code = strtoupper(trim($code));
+
+	return (($code === '') || (mb_strlen($code) > 50)) ? null : $code;
+
+}
+
+// The country ids of country codes, in the order sent; an unknown code is
+// 422 naming the field.
 function api_store_zone_country_ids($codes, $field) {
 
 	$ids = array();
 
 	foreach ((array)$codes as $code) {
 
-		if (!is_string($code) || !preg_match('/^[A-Za-z]{2,3}$/', trim($code))) {
+		$code = api_store_zone_country_code_clean($code);
+
+		if ($code === null) {
 
 			api_fail_validation(lang(array('string' => '{var:1} must be a list of country codes.', 'vars' => $field)), $field);
 
 		}
 
-		$id = (int)api_value("SELECT id FROM countries WHERE code = '" . escape(strtoupper(trim($code))) . "' LIMIT 1");
+		$id = (int)api_value("SELECT id FROM countries WHERE code = '" . escape($code) . "' ORDER BY id ASC LIMIT 1");
 
 		if ($id <= 0) {
 
-			api_fail_validation(lang(array('string' => '{var:1}: there is no country with the code {var:2}.', 'vars' => array($field, strtoupper(trim($code))))), $field);
+			api_fail_validation(lang(array('string' => '{var:1}: there is no country with the code {var:2}.', 'vars' => array($field, $code))), $field);
 
 		}
 
@@ -1243,9 +1272,17 @@ function api_store_shipping_method_columns($row, $params) {
 
 		foreach ((array)$params['base_rates'] as $tier) {
 
-			if (!is_array($tier) || !isset($tier['from_subtotal'], $tier['rate']) || !is_int($tier['from_subtotal']) || !is_int($tier['rate']) || ($tier['from_subtotal'] < 0) || ($tier['rate'] < 0)) {
+			// The same ceiling as the other money fields: the unsigned
+			// columns would cut a larger amount in silence.
+			if (!is_array($tier) || !isset($tier['from_subtotal'], $tier['rate']) || !is_int($tier['from_subtotal']) || !is_int($tier['rate']) || ($tier['from_subtotal'] < 0) || ($tier['rate'] < 0) || ($tier['from_subtotal'] > 2147483647) || ($tier['rate'] > 2147483647)) {
 
 				return $fail('base_rates', lang('base_rates must be a list of objects with from_subtotal and rate, whole minor units of 0 or more.'));
+
+			}
+
+			if (isset($tiers[$tier['from_subtotal']])) {
+
+				return $fail('base_rates', lang('base_rates holds two tiers from the same from_subtotal.'));
 
 			}
 
@@ -1398,6 +1435,17 @@ function api_store_shipping_method_columns($row, $params) {
 			$columns['available_on_' . $long . '_cutoff_time'] = isset($offered[$short]) ? $offered[$short] : '00:00:00';
 
 		}
+
+	}
+
+	// A pickup method (a stock location chosen on the screen) is never
+	// charged or hidden by the address: the screen's pickup columns are laid
+	// over whatever rates, live rate or address limits were sent.
+	$location_id = isset($row['stock_location_id']) ? (int)$row['stock_location_id'] : 0;
+
+	if ($location_id > 0) {
+
+		$columns = array_merge($columns, pg_stock_pickup_columns(array('stock_location_id' => $location_id), array(array('id' => $location_id))));
 
 	}
 

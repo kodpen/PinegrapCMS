@@ -435,7 +435,8 @@ function pg_waiting_call_next_locked($place, $desk, $user_id, $now)
 /**
  * "Call again": the number at the desk is called anew; its call time moves
  * to now, so Not here counts from the last call and the lobby screen sees
- * a new call. No second message: a number gets at most three.
+ * a new call. No message: the called notice goes once for each call, and
+ * this is the same call repeated.
  *
  * @param array    $ticket the number at the desk
  * @param int|null $now
@@ -488,8 +489,9 @@ function pg_waiting_not_here($ticket, $place, $now = null)
 
     if (pg_waiting_not_here_outcome((int) $ticket['moved_back'], (int) $place['settings']['move_back']) === 'moved_back') {
         // called_at keeps the moment of the move: the order rule stands the
-        // number there (pg_waiting_order_time()).
-        return pg_waiting_ticket_move($ticket, "state = 'waiting', moved_back = 1, desk_id = 0, staff_user_id = 0, called_at = '" . $now . "'") ? 'moved_back' : '';
+        // number there (pg_waiting_order_time()). The called bit is cleared
+        // so the next call is told.
+        return pg_waiting_ticket_move($ticket, "state = 'waiting', moved_back = 1, desk_id = 0, staff_user_id = 0, called_at = '" . $now . "', " . pg_waiting_notices_wait_again_sql()) ? 'moved_back' : '';
     }
 
     if (!pg_waiting_ticket_move($ticket, "state = 'no_show', done_at = '" . $now . "'")) {
@@ -509,6 +511,7 @@ function pg_waiting_not_here($ticket, $place, $now = null)
  * "Send to another service": the number waits again in that service and
  * keeps its time joined, so it stands where its arrival puts it. It takes
  * the service's letter and next count of the day, as a new number would.
+ * The called bit is cleared, so the call there tells the new number.
  *
  * @param array  $ticket the number at the desk
  * @param array  $place
@@ -531,7 +534,7 @@ function pg_waiting_transfer($ticket, $place, $service)
 
     for ($try = 0; $try < PG_WAITING_CALL_TRIES; $try++) {
         $count = pg_waiting_next_count(db_value("SELECT MAX(number) FROM waiting_tickets WHERE place_id = '" . (int) $place['id'] . "' AND day = '" . (int) $ticket['day'] . "' AND service = '" . e($target['key']) . "'"));
-        $moved = db_q("UPDATE waiting_tickets SET state = 'waiting', service = ?, letter = ?, number = ?, desk_id = 0, staff_user_id = 0, called_at = 0 WHERE id = ? AND desk_id = ? AND state = 'called'",
+        $moved = db_q("UPDATE waiting_tickets SET state = 'waiting', service = ?, letter = ?, number = ?, desk_id = 0, staff_user_id = 0, called_at = 0, " . pg_waiting_notices_wait_again_sql() . " WHERE id = ? AND desk_id = ? AND state = 'called'",
             array($target['key'], $target['letter'], $count, (int) $ticket['id'], (int) $ticket['desk_id']));
 
         // A clash on the day's count with a number taken at that moment

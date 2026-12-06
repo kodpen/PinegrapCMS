@@ -565,7 +565,9 @@ class liveform {
                                 $selected = '';
                             }
                         
-                            $output .= "<option value=\"$option_value\"$selected>$option_name</option>";
+                            // The value is escaped here, as every field type's value is; the
+                            // label is printed as it is, so callers escape a stored name.
+                            $output .= '<option value="' . h($option_value) . '"' . $selected . '>' . $option_name . '</option>';
                         }
                     }
                 }

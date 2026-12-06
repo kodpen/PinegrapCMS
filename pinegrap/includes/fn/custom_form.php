@@ -555,6 +555,23 @@ function pg_cf_form_is_orphaned($page_id)
 }
 
 /**
+ * The tables whose rows of a form are keyed by its page and move with it
+ * when an orphaned form is adopted by another page. A renamed record's old
+ * address names (form_old_address) are looked up by page and joined to
+ * forms on page_id, so they move too, or the old addresses stop answering.
+ * Pure.
+ *
+ * @param bool $old_address_ready whether form_old_address exists yet
+ * @return string[]
+ */
+function pg_cf_adopt_tables($old_address_ready)
+{
+    $tables = array('custom_form_pages', 'form_fields', 'form_field_options', 'target_options', 'forms');
+    if ($old_address_ready) $tables[] = 'form_old_address';
+    return $tables;
+}
+
+/**
  * Move an orphaned form onto a page that now renders it.
  *
  * Everything moves together - the settings row, the fields, their options and
@@ -585,11 +602,10 @@ function pg_cf_adopt_form($from_page_id, $to_page_id, $user)
     if (db_value("SELECT COUNT(*) FROM custom_form_pages WHERE page_id = '$to'") > 0) {
         db("DELETE FROM custom_form_pages WHERE page_id = '$to'");
     }
-    db("UPDATE custom_form_pages   SET page_id = '$to' WHERE page_id = '$from'");
-    db("UPDATE form_fields         SET page_id = '$to' WHERE page_id = '$from'");
-    db("UPDATE form_field_options  SET page_id = '$to' WHERE page_id = '$from'");
-    db("UPDATE target_options      SET page_id = '$to' WHERE page_id = '$from'");
-    db("UPDATE forms               SET page_id = '$to' WHERE page_id = '$from'");
+    $old_address = function_exists('pg_record_old_address_ready') && pg_record_old_address_ready();
+    foreach (pg_cf_adopt_tables($old_address) as $table) {
+        db("UPDATE $table SET page_id = '$to' WHERE page_id = '$from'");
+    }
     pg_cf_ensure_form_page($to, $name);
 
     log_activity(lang(array(
@@ -631,6 +647,84 @@ function pg_cf_insert_copied_row($table, $row)
     }
     db("INSERT INTO `" . $table . "` (" . implode(', ', $cols) . ") VALUES (" . implode(', ', $vals) . ")");
     return (int)mysqli_insert_id(db::$con);
+}
+
+/**
+ * A form_field_options row as its copy: every column, $over on top, the
+ * field moved to the copy's field and a pick list target to the copy's field
+ * of that target (0 when the target is not copied). Pure.
+ *
+ * @param array $option    a SELECT * row
+ * @param array $field_map original field id => the copy's field id
+ * @param array $over      column => value (page_id or product_id)
+ * @return array
+ */
+function pg_cf_copied_option_row($option, $field_map, $over)
+{
+    $over = (array)$over;
+    $over['form_field_id'] = isset($field_map[(int)$option['form_field_id']]) ? $field_map[(int)$option['form_field_id']] : 0;
+    if (array_key_exists('target_form_field_id', (array)$option)) {
+        $target = (int)$option['target_form_field_id'];
+        $over['target_form_field_id'] = isset($field_map[$target]) ? $field_map[$target] : 0;
+    }
+    return pg_cf_copy_row($option, $over);
+}
+
+/**
+ * A target_options row (an option that shows another field) as its copy,
+ * pointing at the copy's field and option; array() when either is not
+ * copied, so the copy never reacts to a row of the original. Pure.
+ *
+ * @param array $trigger    a SELECT * row
+ * @param array $field_map  original field id => the copy's field id
+ * @param array $option_map original option id => the copy's option id
+ * @param array $over       column => value
+ * @return array
+ */
+function pg_cf_copied_trigger_row($trigger, $field_map, $option_map, $over)
+{
+    $field  = (int)$trigger['trigger_form_field_id'];
+    $option = (int)$trigger['trigger_option_id'];
+    if (!isset($field_map[$field]) || !isset($option_map[$option])) return array();
+    $over = (array)$over;
+    $over['trigger_form_field_id'] = $field_map[$field];
+    $over['trigger_option_id']     = $option_map[$option];
+    return pg_cf_copy_row($trigger, $over);
+}
+
+/**
+ * Copy the choices and show/hide triggers of copied form fields. The rows
+ * point at each other by id and every id changes in the copy, so the
+ * fields are copied first (by the caller, which builds $field_map), then
+ * the options, then the triggers through the option map. Used by a page
+ * copy, a variant set's form template and both product copies.
+ *
+ * @param int[] $copied_ids original ids of the fields whose choices are copied
+ * @param array $field_map  original field id => the copy's field id (may hold
+ *                          more fields than $copied_ids, for pick list targets)
+ * @param array $over       columns written on every copied row
+ * @return array original option id => the copy's option id
+ */
+function pg_cf_copy_field_choices($copied_ids, $field_map, $over)
+{
+    $ids = array();
+    foreach ((array)$copied_ids as $id) {
+        if (isset($field_map[(int)$id])) $ids[] = (int)$id;
+    }
+    $option_map = array();
+    if (!$ids) return $option_map;
+    $in = implode(',', $ids);
+
+    foreach ((array)db_items("SELECT * FROM form_field_options WHERE form_field_id IN ($in) ORDER BY form_field_id, sort_order, id") as $option) {
+        $id = pg_cf_insert_copied_row('form_field_options', pg_cf_copied_option_row($option, $field_map, $over));
+        if ($id > 0) $option_map[(int)$option['id']] = $id;
+    }
+
+    foreach ((array)db_items("SELECT * FROM target_options WHERE trigger_form_field_id IN ($in) ORDER BY id") as $trigger) {
+        pg_cf_insert_copied_row('target_options', pg_cf_copied_trigger_row($trigger, $field_map, $option_map, $over));
+    }
+
+    return $option_map;
 }
 
 /**
@@ -678,30 +772,7 @@ function pg_cf_copy_page_fields($from_page_id, $to_page_id, $user_id)
         $copied[] = (int)$row['id'];
     }
 
-    $option_map = array();
-    foreach ($copied as $old_id) {
-        foreach ((array)db_items("SELECT * FROM form_field_options WHERE form_field_id = '$old_id' ORDER BY sort_order, id") as $option) {
-            $over = array('page_id' => $to, 'form_field_id' => $field_map[$old_id]);
-            if (array_key_exists('target_form_field_id', $option)) {
-                $target = (int)$option['target_form_field_id'];
-                $over['target_form_field_id'] = isset($field_map[$target]) ? $field_map[$target] : 0;
-            }
-            $id = pg_cf_insert_copied_row('form_field_options', pg_cf_copy_row($option, $over));
-            if ($id > 0) $option_map[(int)$option['id']] = $id;
-        }
-    }
-
-    if ($copied) {
-        foreach ((array)db_items("SELECT * FROM target_options
-                                  WHERE trigger_form_field_id IN (" . implode(',', $copied) . ")") as $target) {
-            $option_id = (int)$target['trigger_option_id'];
-            if (!isset($option_map[$option_id])) continue;
-            pg_cf_insert_copied_row('target_options', pg_cf_copy_row($target, array(
-                'page_id'               => $to,
-                'trigger_form_field_id' => $field_map[(int)$target['trigger_form_field_id']],
-                'trigger_option_id'     => $option_map[$option_id])));
-        }
-    }
+    pg_cf_copy_field_choices($copied, $field_map, array('page_id' => $to));
 
     return count($copied);
 }
@@ -2584,6 +2655,19 @@ function pg_cf_apply_field_bindings(&$tree, $map, $lf = null, $cf_folder_id = 0,
         }
     }
 
+    // A field group or a step break with "Show this group if": its rule for
+    // pg_cf_validation_script(), which hides the whole group or step (the
+    // step's fieldset takes it over, pg_cf_step_groups()). The server drops
+    // the values of its fields (`shown_with`, pg_cf_shown_when_hidden()).
+    $cf_group_rule = ($tag_lc !== '') ? pg_cf_node_group_rule($tree) : null;
+    if ($cf_group_rule !== null) {
+        $cf_group_attrs = (isset($tree['props']['_attrs']) && is_array($tree['props']['_attrs'])) ? $tree['props']['_attrs'] : array();
+        foreach (pg_cf_rule_attrs($cf_group_rule, $map, 'data-pg-group') as $cf_attr => $cf_val) {
+            $cf_group_attrs[] = array('name' => $cf_attr, 'value' => $cf_val);
+        }
+        $tree['props']['_attrs'] = $cf_group_attrs;
+    }
+
     if (isset($tree['children']) && is_array($tree['children'])) {
         $tree['children'] = pg_cf_reference_choice_nodes($tree['children'], $map);
 
@@ -2976,13 +3060,25 @@ function pg_cf_validation_script()
          . 'if(Array.prototype.some.call(p.querySelectorAll("input,select,textarea"),function(o){return o.name&&o.name!==c.name;}))break;'
          . 'row=p;p=p.parentElement;}'
          . 'if(r.rows.indexOf(row)===-1)r.rows.push(row);});'
-         . 'if(names.length){var syncShown=function(){var off={},more=true,skip=function(o){return !!off[o.name];};'
+         // A field group or a step with "Show this group if"
+         // (data-pg-group-rule): while its rule does not hold the whole box
+         // is hidden (data-pg-rule-off) and every field in it is off as
+         // above. A step of a stepped form is shown again by the steps
+         // script, which reads data-pg-rule-off, never here.
+         . 'var groups=[];Array.prototype.forEach.call(form.querySelectorAll("[data-pg-group-rule]"),function(g){'
+         . 'var r=ruleOf(g,"data-pg-group");if(r)groups.push({el:g,rule:r,step:g.hasAttribute("data-pg-step")});});'
+         . 'if(names.length||groups.length){var syncShown=function(){var off={},goff=[],more=true,skip=function(o){return !!off[o.name];};'
          . 'while(more){more=false;names.forEach(function(n){var r=shown[n].rule;'
-         . 'if(!off[n]&&R.ruleHolds(r,answersOf(r,skip))===false){off[n]=true;more=true;}});}'
-         . 'names.forEach(function(n){var h=!!off[n];shown[n].rows.forEach(function(row){row.hidden=h;});'
-         . 'Array.prototype.forEach.call(form.elements,function(o){if(o.name!==n)return;'
-         . 'if(h){if(!o.disabled){o.disabled=true;o.setAttribute("data-pg-shown-off","");}}'
-         . 'else if(o.hasAttribute("data-pg-shown-off")){o.disabled=false;o.removeAttribute("data-pg-shown-off");}});});};'
+         . 'if(!off[n]&&R.ruleHolds(r,answersOf(r,skip))===false){off[n]=true;more=true;}});'
+         . 'groups.forEach(function(g,i){if(goff[i]||R.ruleHolds(g.rule,answersOf(g.rule,skip))!==false)return;goff[i]=true;more=true;'
+         . 'Array.prototype.forEach.call(g.el.querySelectorAll("input,select,textarea"),function(o){if(o.name)off[o.name]=true;});});}'
+         . 'names.forEach(function(n){var h=!!off[n];shown[n].rows.forEach(function(row){row.hidden=h;});});'
+         . 'groups.forEach(function(g,i){if(goff[i]){g.el.setAttribute("data-pg-rule-off","");g.el.hidden=true;}'
+         . 'else if(g.el.hasAttribute("data-pg-rule-off")){g.el.removeAttribute("data-pg-rule-off");'
+         . 'if(!g.step||!form.hasAttribute("data-pg-stepped"))g.el.hidden=false;}});'
+         . 'Array.prototype.forEach.call(form.elements,function(o){if(!o.name)return;'
+         . 'if(off[o.name]){if(!o.disabled){o.disabled=true;o.setAttribute("data-pg-shown-off","");}}'
+         . 'else if(o.hasAttribute("data-pg-shown-off")){o.disabled=false;o.removeAttribute("data-pg-shown-off");}});};'
          . 'form.addEventListener("change",syncShown);form.addEventListener("input",syncShown);syncShown();}'
          // A field required only while its rule holds. A disabled control
          // (hidden by the switch above) is no answer.
@@ -3076,12 +3172,62 @@ function pg_cf_rules_clean($rules, $type = '')
         $rule = pg_cf_rule_clean($rules[$kind]);
         if ($rule !== null) $out[$kind] = $rule;
     }
+    // The rules of the field groups and the step the field stands in,
+    // written by the design save (_pg_cf_controls()), every one to hold.
+    if (isset($rules['shown_with']) && is_array($rules['shown_with'])) {
+        $with = pg_cf_shown_with_clean($rules['shown_with']);
+        if (!empty($with)) $out['shown_with'] = $with;
+    }
     // What the control stands for (pg_cf_kind_clean()): a star rating.
     if (isset($rules['kind'])) {
         $field_kind = pg_cf_kind_clean($rules['kind'], $type);
         if ($field_kind !== null) $out['kind'] = $field_kind;
     }
     return $out;
+}
+
+/**
+ * A field's `shown_with`: the "Show this group if" / "Show this step if"
+ * rules of the field groups and the step around it, in the shape of
+ * conditions, each cleaned by pg_cf_rule_clean(); at most
+ * pg_cf_shown_with_max(), the outermost first. Pure.
+ *
+ * @param array $list
+ * @return array
+ */
+function pg_cf_shown_with_clean($list)
+{
+    $out = array();
+    foreach (array_values((array)$list) as $r) {
+        if (count($out) >= pg_cf_shown_with_max()) break;
+        $r = is_array($r) ? pg_cf_rule_clean($r) : null;
+        if ($r !== null) $out[] = pg_cf_rule_conds($r);
+    }
+    return $out;
+}
+
+// The most group and step rules one field carries.
+function pg_cf_shown_with_max()
+{
+    return 8;
+}
+
+/**
+ * The "Show this group if" rule a field group or a step break of a design
+ * tree carries (`_cf.rules.shown_when` on a node that is no control),
+ * cleaned, in the shape of conditions; null when it has none.
+ *
+ * @param array $node
+ * @return array|null
+ */
+function pg_cf_node_group_rule($node)
+{
+    if (!is_array($node) || !isset($node['props']['_cf']['rules']['shown_when'])) return null;
+    $tag = isset($node['props']['tag']) ? strtolower((string)$node['props']['tag']) : '';
+    if (in_array($tag, array('input', 'select', 'textarea'), true)) return null;
+    $rule = $node['props']['_cf']['rules']['shown_when'];
+    $rule = is_array($rule) ? pg_cf_rule_clean($rule) : null;
+    return ($rule === null) ? null : pg_cf_rule_conds($rule);
 }
 
 // The tests a rule's condition may make: the other field's answer is one of
@@ -3187,18 +3333,20 @@ function pg_cf_rule_texts($value)
     return $out;
 }
 
-// -1, 0 or 1 for two numbers (a decimal comma too) or two ISO dates (with a
-// time or without), null for anything else.
+// -1, 0 or 1 for two numbers (a decimal comma too), two ISO dates (with a
+// time or without) or two times of day (HH:MM, seconds optional, as a time
+// control posts them), null for anything else.
 function pg_cf_rule_compare($a, $b)
 {
-    $num = '/^[+-]?(?:\d+(?:[.,]\d*)?|[.,]\d+)$/';
-    $day = '/^\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2})?)?$/';
+    $num  = '/^[+-]?(?:\d+(?:[.,]\d*)?|[.,]\d+)$/';
+    $day  = '/^\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2})?)?$/';
+    $time = '/^\d{2}:\d{2}(?::\d{2})?$/';
     if (preg_match($num, $a) && preg_match($num, $b)) {
         $x = (float)str_replace(',', '.', $a);
         $y = (float)str_replace(',', '.', $b);
         return ($x < $y) ? -1 : (($x > $y) ? 1 : 0);
     }
-    if (preg_match($day, $a) && preg_match($day, $b)) {
+    if ((preg_match($day, $a) && preg_match($day, $b)) || (preg_match($time, $a) && preg_match($time, $b))) {
         $c = strcmp(str_replace('T', ' ', $a), str_replace('T', ' ', $b));
         return ($c < 0) ? -1 : (($c > 0) ? 1 : 0);
     }
@@ -3483,7 +3631,9 @@ function pg_cf_rule_verdict_holds($rule, $given)
  * are there (a gone field, or the field itself, asks nothing); a hidden
  * field answers nothing, so a field shown by it is hidden as well. Worked
  * out from "all shown" and only ever hiding more, so two fields that show
- * each other cannot flip back and forth. Pure.
+ * each other cannot flip back and forth. A field in a field group or a
+ * step whose rule does not hold (`shown_with`) is hidden the same way.
+ * Pure.
  */
 function pg_cf_shown_when_hidden($fields, $values)
 {
@@ -3491,7 +3641,7 @@ function pg_cf_shown_when_hidden($fields, $values)
     $rules  = array();
     foreach ($fields as $i => $f) {
         $r = pg_cf_rules_clean(isset($f['rules']) ? $f['rules'] : '', isset($f['type']) ? (string)$f['type'] : '');
-        if (isset($r['shown_when'])) $rules[$i] = $r;
+        if (isset($r['shown_when']) || isset($r['shown_with'])) $rules[$i] = $r;
     }
 
     $hidden = array();
@@ -3506,8 +3656,20 @@ function pg_cf_shown_when_hidden($fields, $values)
             if (isset($hidden[$id])) continue;
             // A condition that names its own field is not drawn in the
             // browser (pg_cf_rule_attrs()), so it asks nothing here either.
-            $shown = pg_cf_rule_answers($r['shown_when'], $fields, $value_of, $id);
-            if (pg_cf_rule_verdict($r, '', null, '', false, $shown) === 'hidden') {
+            $off = false;
+            if (isset($r['shown_when'])) {
+                $shown = pg_cf_rule_answers($r['shown_when'], $fields, $value_of, $id);
+                $off = (pg_cf_rule_verdict($r, '', null, '', false, $shown) === 'hidden');
+            }
+            // A group or a step hides every field in it. Its rule may name
+            // a field of its own: the browser reads that one too.
+            if (!$off && isset($r['shown_with'])) {
+                foreach ($r['shown_with'] as $with) {
+                    $given = pg_cf_rule_answers($with, $fields, $value_of);
+                    if ($given !== null && pg_cf_rule_holds($with, $given['by_field']) === false) { $off = true; break; }
+                }
+            }
+            if ($off) {
                 $hidden[$id] = true;
                 $changed = true;
             }
@@ -3967,6 +4129,16 @@ function _pg_cf_type_by_input()
     );
 }
 
+// A control's `_cf.rules` with `shown_with` set to the rules of the groups
+// and the step around it ($with), never to what the control itself carries.
+function _pg_cf_rules_with($rules, $with)
+{
+    $rules = is_array($rules) ? $rules : array();
+    unset($rules['shown_with']);
+    if (!empty($with)) $rules['shown_with'] = array_values($with);
+    return $rules;
+}
+
 // The `_cf` record a control carries, with every key present. `wysiwyg` and
 // `translate` are three-state: null when the control does not say (the field
 // row keeps the flag it has), otherwise true or false. `url_param` is kept as
@@ -4048,7 +4220,11 @@ function _pg_cf_controls($widget_tree, $page_id = 0)
 
     $out = array();
     $roles_taken = array();
-    $walk = function ($n, $legend) use (&$walk, &$out, &$roles_taken, $labels, $by_input, $skip, $tag_of, $page_id) {
+    // $with: the rules of the field groups and the step around the node,
+    // outermost first. Only the first container holding step breaks is
+    // stepped, as pg_cf_apply_steps() draws it.
+    $stepped = false;
+    $walk = function ($n, $legend, $with) use (&$walk, &$out, &$roles_taken, &$stepped, $labels, $by_input, $skip, $tag_of, $page_id) {
         if (!is_array($n)) return;
         $tag = $tag_of($n);
 
@@ -4074,9 +4250,13 @@ function _pg_cf_controls($widget_tree, $page_id = 0)
 
                 $label = '';
                 if ($check) {
-                    if ($legend !== '')                         $label = $legend;
-                    elseif ($cf['label'] !== '')                $label = $cf['label'];
-                    elseif ($id !== '' && isset($labels[$id]))  $label = $labels[$id];
+                    // A table question's row is "Table · Row" (pg_cf_table_row_label()).
+                    $label = pg_cf_table_row_label($legend, $cf['rules']);
+                    if ($label === '') {
+                        if ($legend !== '')                         $label = $legend;
+                        elseif ($cf['label'] !== '')                $label = $cf['label'];
+                        elseif ($id !== '' && isset($labels[$id]))  $label = $labels[$id];
+                    }
                 } else {
                     if ($id !== '' && isset($labels[$id]))      $label = $labels[$id];
                     elseif ($cf['label'] !== '')                $label = $cf['label'];
@@ -4149,7 +4329,7 @@ function _pg_cf_controls($widget_tree, $page_id = 0)
                         'regex_message'   => $cf['validation_message'],
                         // "Not before today" is for a day picker, not a
                         // month or week control that is stored as a date.
-                        'rules'           => pg_cf_rules_clean($cf['rules'], ($type === 'date' && $it !== 'date') ? 'month' : $type),
+                        'rules'           => pg_cf_rules_clean(_pg_cf_rules_with($cf['rules'], $with), ($type === 'date' && $it !== 'date') ? 'month' : $type),
                         'options'         => array(),
                     );
                     // A <select> carries its answers as <option> children.
@@ -4183,9 +4363,26 @@ function _pg_cf_controls($widget_tree, $page_id = 0)
                 }
             }
         }
-        if (!empty($n['children']) && is_array($n['children'])) foreach ($n['children'] as $c) $walk($c, $legend);
+        if (!empty($n['children']) && is_array($n['children'])) {
+            $own = pg_cf_node_group_rule($n);
+            if ($own !== null) $with[] = $own;
+            $steps = false;
+            if (!$stepped && function_exists('pg_cf_step_groups')) {
+                $groups = pg_cf_step_groups($n['children']);
+                $steps = ($groups !== null && !empty($groups['steps']));
+                if ($steps) $stepped = true;
+            }
+            $step_rule = null;
+            foreach ($n['children'] as $c) {
+                if ($steps && pg_cf_is_step_break($c)) {
+                    $step_rule = pg_cf_node_group_rule($c);
+                    continue;
+                }
+                $walk($c, $legend, ($step_rule !== null) ? array_merge($with, array($step_rule)) : $with);
+            }
+        }
     };
-    $walk($widget_tree, '');
+    $walk($widget_tree, '', array());
     // A star rating's answers are its numbers, whatever the markup holds.
     foreach ($out as $key => $control) {
         $out[$key] = pg_cf_kind_options($control);

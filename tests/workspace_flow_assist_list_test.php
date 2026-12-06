@@ -390,7 +390,9 @@ function test_workspace_flow_assist_list_empty()
 	pg_assert_same(0, $calls, 'not even a listing');
 
 	$start = workspace_flow_assist_list_test_source('ws_assist_job_start');
-	pg_assert_true(strpos($start, "\$begun === 'empty'") < strpos($start, 'ws_assist_request_add('), 'settled before any request');
+	$begin = workspace_flow_assist_list_test_source('ws_assist_job_begin');
+	pg_assert_true(strpos($begin, "\$begun === 'empty'") < strpos($begin, 'ws_assist_request_add('), 'settled before any request');
+	pg_assert_contains("\$begun['state'] === 'empty'", $start);
 	pg_assert_contains("'done', 'nothing'", $start);
 	pg_assert_contains("return 'empty';", workspace_flow_assist_list_test_source('ws_assist_list_start'));
 }
@@ -463,7 +465,7 @@ function test_workspace_flow_assist_list_turn()
 
 	pg_assert_contains('one record of a list', workspace_flow_assist_list_test_source('ws_assist_system_prompt'));
 	pg_assert_contains('(bool) $item)', workspace_flow_assist_list_test_source('ws_assist_start'), 'a list\'s turn is told so');
-	pg_assert_contains("\$list ? WS_ASSIST_STEPS_RECORD : WS_ASSIST_STEPS_SINGLE", workspace_flow_assist_list_test_source('ws_assist_job_start'));
+	pg_assert_contains("(\$mode === 'list') ? WS_ASSIST_STEPS_RECORD : WS_ASSIST_STEPS_SINGLE", workspace_flow_assist_list_test_source('ws_step_assist_normalize'));
 	pg_assert_contains("'record_type' => \$type, 'action' => 'other'", workspace_flow_assist_list_test_source('ws_assist_tool_run'), 'another record is not proposed for');
 	pg_assert_contains("\$verdict = 'time';", workspace_flow_assist_list_test_source('ws_assist_recheck'));
 	pg_assert_contains('SUM(tokens_in)', workspace_flow_assist_list_test_source('ws_assist_job_settle'), 'every request\'s tokens');

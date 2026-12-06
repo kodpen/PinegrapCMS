@@ -171,21 +171,32 @@ function pg_problem_report_fold_message($message, array $roots = array())
     $rules = array(
         // Addresses with a scheme: a query string or a visitor's page.
         '#\b[a-z][a-z0-9+.\-]*://[^\s\'"<>]+#i' => '<url>',
+        // A query string without a scheme: after a path or a bare script name.
+        '#\?[^\s\'"<>()]*=[^\s\'"<>()]*#' => '?<query>',
         // Quoted values: SQL values, array keys a visitor chose, file names.
         '#\'[^\']*\'#' => '\'?\'',
         '#"[^"]*"#' => '"?"',
         '#“[^”]*”#u' => '"?"',
-        '#[A-Z0-9._%+\-]+@[A-Z0-9.\-]+\.[A-Z]{2,}#i' => '<email>',
-        // Windows and UNC paths, then Unix paths not part of a word.
+        // An address's name and domain may hold letters outside ASCII.
+        '#[A-Z0-9._%+\-\x80-\xFF]+@[A-Z0-9.\-\x80-\xFF]+\.[A-Z]{2,}#i' => '<email>',
+        // Windows and UNC paths, then Unix paths not part of a word; a
+        // folder's name may hold letters outside ASCII (bytes 0x80-0xFF).
         '#\b[A-Z]:[\\\\/][^\s\'"<>(),;]*#i' => '<path>',
         '#\\\\\\\\[^\s\'"<>(),;]+#' => '<path>',
-        '#(?<![\w.:/<>-])/[\w.~@+\-]+(?:/[\w.~@+\-]*)*#' => '<path>',
-        // IPv4, then IPv6 in full or compressed form.
+        '#(?<![\w./<>-])(?<!::)/[\w.~@+\-\x80-\xFF]+(?:/[\w.~@+\-\x80-\xFF]*)*#' => '<path>',
+        // IPv4, then IPv6 in full or compressed form, holding a digit, so
+        // a static call such as Feed::add() stays.
         '#(?<![\w.])\d{1,3}(?:\.\d{1,3}){3}(?![\w.])#' => '<ip>',
-        '#(?<![\w:])(?:[0-9a-f]{1,4}:){2,7}[0-9a-f]{1,4}(?![\w:])#i' => '<ip>',
-        '#(?<![\w:])(?:[0-9a-f]{1,4}:)*:(?::?[0-9a-f]{1,4})+(?![\w:])#i' => '<ip>',
+        '#(?<![\w:])(?=[0-9a-f:]*\d)(?:[0-9a-f]{1,4}:){2,7}[0-9a-f]{1,4}(?![\w:])#i' => '<ip>',
+        '#(?<![\w:])(?=[0-9a-f:]*\d)(?:[0-9a-f]{1,4}:)*:(?::?[0-9a-f]{1,4})+(?![\w:])#i' => '<ip>',
+        '#(?<![\w:])(?=[0-9a-f:]*\d)(?:[0-9a-f]{1,4}:)+:(?![\w:])#i' => '<ip>',
+        // A licence key, with its dashes or as saved without them.
+        '#\b[0-9A-HJKMNP-TV-Z]{4}(?:-[0-9A-HJKMNP-TV-Z]{4}){3}\b#i' => '<key>',
+        '#\b[0-9A-HJKMNP-TV-Z]{16}\b#' => '<key>',
         // Long hexadecimal runs (tokens, hashes) holding a digit.
         '#\b(?=[0-9a-f]*\d)[0-9a-f]{12,}\b#i' => 'X',
+        // Other tokens: a run of 16 or more letters and digits holding both.
+        '#\b(?=[A-Za-z0-9]*\d)(?=[A-Za-z0-9]*[A-Za-z])[A-Za-z0-9]{16,}\b#' => 'X',
         '#\b\d+(?:[.,]\d+)*\b#' => 'N',
     );
 
@@ -549,8 +560,10 @@ function pg_problem_report_upgrade($marker = null, array $roots = array())
 
     return array(
         'version' => preg_match('/^[\d.]{1,20}$/', (string) $marker['version']) ? (string) $marker['version'] : '',
-        // "MySQL error 1062: ...", in any language.
-        'mysql_error' => preg_match('/\b([1-9]\d{3})\b/', $message, $match) ? (int) $match[1] : 0,
+        // "MySQL error 1062: ...", in any language: the number the colon
+        // follows, so a step file's line ("step.php:1234") or a year is not
+        // taken for it.
+        'mysql_error' => preg_match('/(?<![\d.:])\b([1-9]\d{3}): /', $message, $match) ? (int) $match[1] : 0,
         'message' => pg_problem_report_fold_message($message, $roots),
         'at' => !empty($marker['time']) ? gmdate('Y-m-d\TH:i:s\Z', (int) $marker['time']) : '',
     );
@@ -624,28 +637,31 @@ function pg_problem_report_source_integrity($since, $now)
 
 /**
  * What in a text could still name a person or the server: e-mail
- * addresses, IP addresses, the software directory, a full path. Pure.
+ * addresses, IP addresses, the software directory, a full path, a query
+ * string. Pure.
  *
  * @param string   $text
  * @param string[] $roots
- * @return string[] the kinds found: email, ip, path
+ * @return string[] the kinds found: email, ip, path, query
  */
 function pg_problem_report_leaks($text, array $roots = array())
 {
     $text = (string) $text;
     $found = array();
 
-    if (preg_match('#[A-Z0-9._%+\-]+@[A-Z0-9.\-]+\.[A-Z]{2,}#i', $text)) {
+    if (preg_match('#[A-Z0-9._%+\-\x80-\xFF]+@[A-Z0-9.\-\x80-\xFF]+\.[A-Z]{2,}#i', $text)) {
         $found[] = 'email';
     }
 
     if (preg_match('#(?<![\w.])\d{1,3}(?:\.\d{1,3}){3}(?![\w.])#', $text)
-        || preg_match('#(?<![\w:])(?:[0-9a-f]{1,4}:){2,7}[0-9a-f]{1,4}(?![\w:])#i', $text)) {
+        || preg_match('#(?<![\w:])(?:[0-9a-f]{1,4}:){2,7}[0-9a-f]{1,4}(?![\w:])#i', $text)
+        || preg_match('#(?<![\w:])(?=[0-9a-f:]*\d)(?:[0-9a-f]{1,4}:)*:(?::?[0-9a-f]{1,4})+(?![\w:])#i', $text)
+        || preg_match('#(?<![\w:])(?=[0-9a-f:]*\d)(?:[0-9a-f]{1,4}:)+:(?![\w:])#i', $text)) {
         $found[] = 'ip';
     }
 
     $path = preg_match('#\b[A-Z]:[\\\\/]#i', $text)
-        || preg_match('#(?<![\w.:/<>-])/(?:[\w.~@+\-]+/)+#', $text);
+        || preg_match('#(?<![\w./<>-])(?<!::)/(?:[\w.~@+\-\x80-\xFF]+/)+#', $text);
 
     foreach ($roots as $root) {
         if (((string) $root !== '') && (stripos($text, (string) $root) !== false)) {
@@ -655,6 +671,10 @@ function pg_problem_report_leaks($text, array $roots = array())
 
     if ($path) {
         $found[] = 'path';
+    }
+
+    if (preg_match('#\?[^\s\'"<>()]*=#', $text)) {
+        $found[] = 'query';
     }
 
     return $found;
@@ -738,6 +758,9 @@ function pg_problem_report_rows(array $report)
         $line = $unreadable;
     } elseif (empty($upgrade['failed'])) {
         $line = lang('No step failed');
+    } elseif (empty($upgrade['failed']['mysql_error'])) {
+        // A timeout, a fatal error or a server the schema cannot be built on.
+        $line = lang(array('string' => '{var:1} stopped', 'vars' => array($upgrade['failed']['version'])));
     } else {
         $line = lang(array('string' => '{var:1} stopped with MySQL error {var:2}', 'vars' => array($upgrade['failed']['version'], $upgrade['failed']['mysql_error'])));
     }

@@ -64,7 +64,7 @@ function test_restaurant_account_pages_are_the_plans()
 	$pages = _test_rta_pages();
 	pg_assert_same(array('login', 'register', 'forgot_password', 'set_password', 'logout',
 		'my_account', 'profile', 'change_password', 'email_preferences', 'address_book', 'staff_directory',
-		'staff', 'blog_new', 'staff_entry', 'email_account_welcome', 'email_password_reset'), array_keys($pages), 'the account pages');
+		'staff', 'blog_new', 'staff_entry', 'place_entry', 'email_account_welcome', 'email_password_reset'), array_keys($pages), 'the account pages');
 	foreach ($pages as $key => $p) {
 		pg_assert_same('root', $p['tree']['type'], "$key: root tree");
 		pg_assert_same(false, $p['sitemap'], "$key: out of the sitemap");
@@ -73,7 +73,7 @@ function test_restaurant_account_pages_are_the_plans()
 	foreach (array('my_account', 'profile', 'change_password', 'email_preferences', 'address_book', 'staff_directory') as $key) {
 		pg_assert_same('registration', $pages[$key]['folder'], "$key: signed in");
 	}
-	foreach (array('staff', 'blog_new', 'staff_entry', 'email_account_welcome', 'email_password_reset') as $key) {
+	foreach (array('staff', 'blog_new', 'staff_entry', 'place_entry', 'email_account_welcome', 'email_password_reset') as $key) {
 		pg_assert_same('private', $pages[$key]['folder'], "$key: private");
 		pg_assert_true($pages[$key]['noindex'], "$key: noindex");
 	}

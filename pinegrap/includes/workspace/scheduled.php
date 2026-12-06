@@ -1371,6 +1371,22 @@ function ws_scheduled_rule_input($viewer, $rule)
                 $out['channel_id'] = $event_channel;
             }
 
+            // The column a task comes to, by its id: one of the board's own
+            // columns of the channel chosen above; empty for any.
+            if ($info['filter'] === 'stage') {
+                $stage = (string) ($rule['status'] ?? '');
+
+                if ($stage !== '') {
+                    $stages = ((int) ($out['channel_id'] ?? 0) > 0) ? ws_channel_stages((int) $out['channel_id']) : array();
+
+                    if (!ctype_digit($stage) || (ws_channel_stage_find($stages, (int) $stage) === null)) {
+                        return $fail(lang('That column is not on the board of the channel chosen.'));
+                    }
+                }
+
+                $out['status'] = ($stage === '') ? '' : (string) (int) $stage;
+            }
+
             return array('ok' => true, 'error' => '', 'rule' => $out + ws_scheduled_event_switch($rule));
 
         case 'workday':
@@ -1743,6 +1759,9 @@ function ws_scheduled_action_input($viewer, $action, $channel_id = 0, $self_id =
                 'assignees'   => $assignees,
                 'channel_id'  => $task_channel,
                 'due_in'      => ($due === '') ? '' : max(0, min(3650, (int) $due)),
+                // A column of the channel's board (a flow's box); a column
+                // gone since opens the task in the first "To do" one.
+                'stage_id'    => ($task_channel > 0) ? max(0, (int) ($action['stage_id'] ?? 0)) : 0,
             ));
 
         // Each person their tasks by e-mail (a weekly list, say): their own
@@ -2416,6 +2435,11 @@ function ws_scheduled_rule_text($viewer, $rule)
 
                     case 'rhythm_stage':
                         $text = lang(array('string' => '{var:1}: {var:2}', 'vars' => array($text, ws_events_rhythm_stages()[$status] ?? $status)));
+                        break;
+
+                    case 'stage':
+                        $stage = ((int) ($rule['channel_id'] ?? 0) > 0) ? ws_channel_stage_find(ws_channel_stages((int) $rule['channel_id']), (int) $status) : null;
+                        $text = lang(array('string' => 'When a task comes to the column “{var:1}”', 'vars' => ($stage !== null) ? (string) $stage['name'] : lang('a column that is gone')));
                         break;
 
                     case 'group':
@@ -4752,10 +4776,20 @@ function ws_scheduled_task($viewer, $row, $action, $context)
         $data['due_date'] = date('Y-m-d', strtotime('+' . max(0, (int) $action['due_in']) . ' days'));
     }
 
+    $stage = function_exists('ws_task_stage_new_fields') ? ws_task_stage_new_fields((int) ($action['channel_id'] ?? 0), (int) ($action['stage_id'] ?? 0)) : array();
+
+    if (!empty($stage)) {
+        $data['status'] = $stage['status'];
+    }
+
     $made = ws_task_create($viewer, $data);
 
     if (!$made['ok']) {
         return array('ok' => false, 'text' => lang(array('string' => 'The task could not be opened: {var:1}', 'vars' => $made['error'])), 'message_id' => 0);
+    }
+
+    if (!empty($stage)) {
+        ws_task_stage_place((int) $made['task_id'], $stage);
     }
 
     return array('ok' => true, 'text' => lang(array('string' => 'task {var:1} “{var:2}” opened', 'vars' => array(ws_task_number($made['task_id']), $data['title']))), 'message_id' => 0, 'task_id' => (int) $made['task_id']);

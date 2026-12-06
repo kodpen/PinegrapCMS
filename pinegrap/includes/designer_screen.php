@@ -339,6 +339,10 @@ function pg_designer_screen_render($ctx)
         // ?layout=1 (the toolbar's Ctrl+G button, pg_layout_tab_param()):
         // the page whose layout tab opens once the editor is up, or 0.
         'openLayout'    => pg_layout_open_page_id(isset($_GET['layout']) ? $_GET['layout'] : '', $active_page_id, $layout_pages),
+        // ?record=<id> (a record page's "Edit record" on the site,
+        // pg_rec_site_designer_url()): the record the active page opens in
+        // the Preview with "Edit content here" on, or null.
+        'openRecord'    => $sd_component ? null : pg_rec_site_open_record_read($user, $active_page_id, isset($_GET['record']) ? $_GET['record'] : ''),
         // A classic page's type fields: read and saved by edit_page.php in
         // JSON (?properties=1), with the rights of that screen.
         'pageTypeUrl'   => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/edit_page.php',
@@ -839,8 +843,7 @@ function pg_designer_screen_render($ctx)
                         bindPageIndexingSwitches({
                             noindex:  "pg_page_noindex",
                             nofollow: "pg_page_nofollow",
-                            sitemap:  "pg_page_sitemap",
-                            hint:     "pg_noindex_hint"
+                            sitemap:  "pg_page_sitemap"
                         });
                     }
                 });
@@ -3001,8 +3004,7 @@ function pg_designer_settings_modal($ctx)
     if (pg_page_noindex_ready() == TRUE) {
         $noindex_rows =
             pg_designer_setting(lang('Close to Search Engines (noindex)'),
-                lang('The page is served with a noindex robots tag, is blocked in robots.txt and is left out of the site map.')
-                . '<span class="sd-set-warn" id="pg_noindex_hint" style="display:none">' . lang('A page blocked in robots.txt is not crawled, so the noindex tag on it is never read. Use this before a page reaches the results; a page that is already listed can take a while to drop out.') . '</span>',
+                lang('The page is served with a noindex robots tag and is left out of the site map.'),
                 '<input type="hidden" name="page_noindex" value="0">
                 <div class="form-field"><div class="switch"><input class="sd-page-field" type="checkbox" role="switch" name="page_noindex" id="pg_page_noindex" value="1" data-page-key="page_noindex"></div></div>',
                 array('for' => 'pg_page_noindex', 'switch' => true)) .

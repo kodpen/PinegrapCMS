@@ -201,3 +201,44 @@ function test_design_template_replace_js_publish_waits_for_the_choice()
 	pg_assert_same(array(false, true, false, false, true, false, false), $js,
 		'no template, the server not answered yet, no ask, no ask, asked and not chosen, chosen, already run');
 }
+
+function test_design_template_replace_bins_only_pages_a_tab_replaces()
+{
+	$names = array('home' => 'anasayfa', 'about' => 'hakkimizda', 'contact' => 'iletisim');
+	$site = array(
+		array('page_id' => 1, 'page_name' => 'anasayfa', 'page_home' => 'yes'),
+		array('page_id' => 2, 'page_name' => 'hakkimizda', 'page_home' => 'no'),
+		array('page_id' => 3, 'page_name' => 'iletisim', 'page_home' => 'no'),
+	);
+	$c = pg_design_template_clashes($names, $site);
+	// The operator closed the About tab before Publish: nothing of that name
+	// is written, so the site's own About page is no clash.
+	$tabs = array(
+		array('tab' => 't_home', 'key' => 'home', 'name' => 'anasayfa-2'),
+		array('tab' => 't_contact', 'key' => 'contact', 'name' => 'iletisim-2'),
+	);
+	$kept = pg_design_template_clashes_for_tabs($c, $tabs);
+
+	pg_assert_same(array(1, 3), array_map(function ($r) { return $r['page_id']; }, $kept['pages']), 'a page whose template tab is gone stays on the site');
+	pg_assert_same(1, $kept['home']['page_id'], 'the home page is still named');
+	pg_assert_same($c, pg_design_template_clashes_for_tabs($c, null), 'no tabs given: every page of the same name');
+
+	$none = pg_design_template_clashes_for_tabs(pg_design_template_clashes($names, array($site[1])), array());
+	pg_assert_same(array(), $none['pages'], 'no tab, no page of the same name');
+	pg_assert_true(!pg_design_template_clash_asks($none), 'and nothing to ask');
+}
+
+function test_design_template_replace_items_name_the_pages_not_moved()
+{
+	$items = pg_design_template_replace_items(array('anasayfa'),
+		array(array('name' => 'iletisim', 'message' => 'Access denied for iletisim.')));
+
+	pg_assert_same(2, count($items), 'one line a page moved, one a page not moved');
+	pg_assert_same('bin:anasayfa', $items[0]['key'], 'the page moved');
+	pg_assert_same('bi-trash', $items[0]['icon'], 'its icon');
+	pg_assert_same('kept:iletisim', $items[1]['key'], 'the page that stayed is listed too');
+	pg_assert_same('iletisim', $items[1]['label'], 'by its name');
+	pg_assert_same('Access denied for iletisim.', $items[1]['line'], 'with the reason it stayed');
+	pg_assert_same('warning', $items[1]['tone'], 'drawn as a warning');
+	pg_assert_same(array(), pg_design_template_replace_items(array(), array()), 'nothing moved, nothing refused');
+}

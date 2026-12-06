@@ -265,6 +265,13 @@ if (!$_POST) {
             ' . $liveform->output_errors() . '
             ' . $liveform->get_warnings() . '
             ' . $liveform->output_notices() . '
+            <!--
+                Return presses the first submit button of the form in tree
+                order, buttons joined by form="..." included. The drawers
+                below hold such buttons (a mailbox\'s "Remove mailbox"), so
+                this nameless one stands before them and Return saves.
+            -->
+            <button type="submit" form="pg_settings_page_form" class="visually-hidden" tabindex="-1" aria-hidden="true"></button>
             ' . $pg_settings_modals_html . '
 
             <div class="pg-toolbar d-flex flex-wrap align-items-center gap-3 mb-5">

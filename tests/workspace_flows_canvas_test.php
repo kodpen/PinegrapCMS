@@ -461,7 +461,7 @@ function test_workspace_flows_canvas_add_rail_and_strip()
 	pg_assert_false(strpos($source, 'pg_wsf_palette') !== false, 'the palette\'s fold is no longer kept in the browser');
 	pg_assert_false(strpos($source, 'ui.bar.appendChild(threadsButton())') !== false, 'the data threads leave the bar');
 	pg_assert_false(strpos($source, 'ui.bar.appendChild(ui.undo)') !== false, 'Undo leaves the bar');
-	pg_assert_true(strpos($source, 'ui.strip.appendChild(ui.undo)') !== false, 'Undo is on the strip');
+	pg_assert_true(strpos(ws_flows_canvas_test_function('drawStrip'), 'row.appendChild(ui.undo)') !== false, 'Undo is on the strip');
 	pg_assert_true(strpos($source, 'ui.main.appendChild(ui.palette)') !== false, 'the rail floats over the canvas, not in a column');
 
 	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
@@ -497,6 +497,124 @@ JS
 	pg_assert_same(array(true, false, false, true, false), $result['unfolded'], 'the group opened from the rail unfolds, the others as at first');
 	pg_assert_same(array(false, true, true), $result['kept'], 'a group the person folded stays folded');
 	pg_assert_same(true, $result['same'], 'the first folds are not changed');
+}
+
+// The strip by the canvas's own width (#13685): under 480 px the tools used
+// less go under More, so the strip fits a 320 px phone; on a wide canvas it
+// is drawn whole as before. A reader has no edit tools in either shape; an
+// embedded drawing keeps the zoom and Fit alone.
+function test_workspace_flows_canvas_strip_narrow_shape()
+{
+	$result = ws_flows_canvas_test_node(
+		array('drawStrip', 'stripNarrow', 'stripLift', 'stripMore', 'stripPressed', 'stripButton', 'stripDivider', 'threadsButton', 'threadsToggle'),
+		"var STRIP_NARROW = 480;\n" . <<<'JS'
+K.button = function (className, label, icon, title) {
+    var node = new FakeNode('button', className, label);
+    if (icon) { node.appendChild(new FakeNode('i', 'bi ' + icon)); }
+    if (title) { node.title = title; node.setAttribute('aria-label', title); }
+    return node;
+};
+var edit = true, mapOn = false;
+function addable() { return edit; }
+function mapShown() { return mapOn; }
+function drawMap() { if (ui.mapButton) { stripPressed(ui.mapButton, mapShown()); } }
+function drawData() {}
+function undo() {} function zoomBy() {} function fit() {} function tidy() {} function addNote() {} function mapToggle() {}
+ui.zoomLabel = el('span', 'wsf-zoom-label', '100%');
+// A tool of the strip by its name: an icon button by its label, the
+// percent, a divider, Tidy with its word, More.
+function shape(node) {
+    if (node.className.indexOf('wsf-strip-divider') !== -1) { return '|'; }
+    if (node.className.indexOf('wsf-zoom-label') !== -1) { return '%'; }
+    if (node.className.indexOf('wsf-strip-more') !== -1) { return 'more:' + node.children[0].getAttribute('aria-label'); }
+    if (node.className.indexOf('pg-button-ghost') !== -1) { return 'word:' + node.textContent; }
+    return node.getAttribute('aria-label');
+}
+function draw(width, flags) {
+    ui.stage = { clientWidth: width };
+    ui.strip = el('div', 'wsf-strip');
+    state = { edit: flags.edit, embed: !!flags.embed, flow: flags.embed ? null : { id: 1 }, threads: !!flags.threads };
+    edit = flags.edit;
+    mapOn = !!flags.map;
+    drawStrip();
+    var row = ui.strip.children[0];
+    var out = { cls: ui.strip.className, row: row.className, tools: row.children.map(shape).concat(ui.strip.children.slice(1).map(shape)), menu: [], checked: [] };
+    var more = ui.strip.children[1];
+    if (more) {
+        var menu = more.children[1];
+        out.toggle = [more.children[0].getAttribute('data-bs-toggle'), more.children[0].getAttribute('data-bs-placement'), more.children[0].getAttribute('aria-expanded')];
+        out.menuRole = menu.getAttribute('role');
+        menu.children.forEach(function (line) {
+            var item = line.children[0];
+            out.menu.push(item.textContent);
+            out.checked.push(item.getAttribute('role') === 'menuitemcheckbox' ? item.getAttribute('aria-checked') : null);
+        });
+    }
+    return out;
+}
+var out = {
+    wideEditor: draw(900, { edit: true }),
+    narrowEditor: draw(336, { edit: true, threads: true }),
+    narrowReader: draw(336, { edit: false, map: true }),
+    wideReader: draw(900, { edit: false }),
+    notLaidOut: draw(0, { edit: true }),
+    edge: [draw(479, { edit: true }).cls, draw(480, { edit: true }).cls],
+    embed: draw(336, { edit: false, embed: true })
+};
+// The checked rows follow a press from the menu.
+draw(336, { edit: true });
+ui.threadsButton.click();
+out.threadsPressed = [state.threads, ui.threadsButton.getAttribute('aria-checked'), ui.threadsButton.className];
+mapOn = true;
+drawMap();
+out.mapPressed = ui.mapButton.getAttribute('aria-checked');
+console.log(JSON.stringify(out));
+JS
+	);
+
+	if (!is_array($result)) {
+		return;
+	}
+
+	pg_assert_same(array('fl_undo', 'fl_redo', '|', 'fl_zoom_out', '%', 'fl_zoom_in', 'fl_fit', '|', 'word:fl_tidy', 'fl_threads', 'fl_note_add', 'fl_map'), $result['wideEditor']['tools'], 'a wide canvas: the strip as before');
+	pg_assert_same('wsf-strip', $result['wideEditor']['cls'], 'the wide shape is not marked narrow');
+	pg_assert_same('wsf-strip-row', $result['wideEditor']['row'], 'the tools sit in the scrolling row');
+	pg_assert_same(array(), $result['wideEditor']['menu'], 'no More on a wide canvas');
+
+	pg_assert_same(array('fl_undo', 'fl_redo', '|', '%', 'fl_fit', '|', 'fl_tidy', 'more:fl_strip_more'), $result['narrowEditor']['tools'], 'a narrow canvas: Undo, Redo, the percent, Fit, Tidy as an icon, More');
+	pg_assert_same('wsf-strip wsf-strip-narrow', $result['narrowEditor']['cls'], 'the narrow shape is marked');
+	pg_assert_same(array('fl_zoom_in', 'fl_zoom_out', 'fl_threads', 'fl_note_add_row', 'fl_map'), $result['narrowEditor']['menu'], 'More: Zoom in, Zoom out, Data threads, Add a note, Map');
+	pg_assert_same(array(null, null, 'true', null, 'false'), $result['narrowEditor']['checked'], 'the data threads and the map are checked rows');
+	pg_assert_same(array('menu', 'top-end', 'false'), $result['narrowEditor']['toggle'], 'More opens the look\'s menu upwards');
+	pg_assert_same('menu', $result['narrowEditor']['menuRole']);
+
+	pg_assert_same(array('%', 'fl_fit', 'more:fl_strip_more'), $result['narrowReader']['tools'], 'a reader on a narrow canvas: the percent, Fit, More');
+	pg_assert_same(array('fl_zoom_in', 'fl_zoom_out', 'fl_threads', 'fl_map'), $result['narrowReader']['menu'], 'a reader\'s More: no note');
+	pg_assert_same(array(null, null, 'false', 'true'), $result['narrowReader']['checked'], 'the map shown is a checked row');
+	pg_assert_same(array('fl_zoom_out', '%', 'fl_zoom_in', 'fl_fit', '|', 'fl_threads', 'fl_map'), $result['wideReader']['tools'], 'a reader on a wide canvas: as before');
+
+	pg_assert_same('wsf-strip', $result['notLaidOut']['cls'], 'a stage not laid out yet is counted wide');
+	pg_assert_same(array('wsf-strip wsf-strip-narrow', 'wsf-strip'), $result['edge'], 'narrow under 480 px');
+	pg_assert_same(array('fl_zoom_out', '%', 'fl_zoom_in', 'fl_fit'), $result['embed']['tools'], 'an embedded drawing keeps the zoom and Fit alone at any width');
+
+	pg_assert_same(array(true, 'true', 'menu-item pg-link-body-emphasis selected'), $result['threadsPressed'], 'Data threads from More: shown, the row checked');
+	pg_assert_same('true', $result['mapPressed'], 'the map shown checks its row');
+}
+
+// The strip is never wider than the canvas less 8 px a side; what still does
+// not fit scrolls sideways on one line with no scrollbar; on the narrow shape
+// the map stands above the strip (#13685).
+function test_workspace_flows_canvas_strip_width_limit_css()
+{
+	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
+
+	pg_assert_true((bool) preg_match('/\n\.wsf-strip \{[^}]*\n  right: 8px;[^}]*\n  left: 8px;[^}]*\n  width: fit-content;\n  max-width: calc\(100% - 16px\);[^}]*\n  margin-inline: auto;/', $css), 'the strip is centred and 8 px inside the canvas');
+	pg_assert_false((bool) preg_match('/\n\.wsf-strip \{[^}]*transform:/', $css), 'no translate: a strip too wide can no longer hang out on both sides');
+	pg_assert_true((bool) preg_match('/\n\.wsf-strip-row \{[^}]*\n  min-width: 0;\n  overflow-x: auto;\n  overflow-y: hidden;\n  scrollbar-width: none;\n  white-space: nowrap;\n\}/', $css), 'the tools scroll sideways on one line, no scrollbar');
+	pg_assert_true((bool) preg_match('/\n\.wsf-strip-row::-webkit-scrollbar \{\n  display: none;\n\}/', $css), 'no scrollbar in WebKit either');
+	pg_assert_true((bool) preg_match('/\n\.wsf-strip-narrow ~ \.wsf-map,\n\.wsf-strip-lift ~ \.wsf-map \{\n  bottom: 68px;\n\}/', $css), 'the map above the narrow strip: 16 + 44 + 8 px');
+	pg_assert_true((bool) preg_match('/\n\.wsf-strip:has\(> \.wsf-strip-more\.show\) \{\n  z-index: 6;\n\}/', $css), 'More open lies over the map');
+	pg_assert_true((bool) preg_match('/\n\.wsf-empty \{[^}]*\n  width: max-content;\n  max-width: min\(26rem, calc\(100% - 32px\)\);/', $css), 'the empty canvas\'s hint takes the canvas\'s width, not half of it');
 }
 
 // The chosen box's panel is a card over the canvas, open only while
@@ -952,6 +1070,10 @@ function test_workspace_flows_canvas_every_text_is_read()
 	$channels .= (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow_flag.js');
 	// The quick setup's dialog.
 	$channels .= (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow_quick.js');
+	// The assistant box's Permissions tab.
+	$channels .= (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow_assist_perm.js');
+	// Its Limits and approval tab.
+	$channels .= (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow_assist_limits.js');
 
 	preg_match_all("/'(fl_[a-z_]+)'\\s*=>/", ws_flows_canvas_test_strings_source(), $handed);
 
@@ -3372,6 +3494,30 @@ function test_workspace_flows_canvas_typed_numbers_read_the_site_way()
 	foreach (array('conditionValue', 'cellKept') as $name) {
 		pg_assert_true(strpos(ws_flows_canvas_test_script_function($source, $name), 'siteNumber(') !== false, $name . '() reads by siteNumber()');
 	}
+}
+
+// A lone mark groups thousands only after a first group of one to three
+// digits without a leading nought, as ws_calc_number() and
+// ws_flow_typed_number() read it: 0.125 on a Turkish site was read as 125
+// while the server ran the flow with 0.125.
+function test_workspace_flows_canvas_site_number_leading_nought()
+{
+	$result = ws_flows_canvas_test_node(array('siteDecimal', 'siteNumber'), <<<'JS'
+var FL = { decimal: ',' };
+var out = {};
+out.turkish = ['0.125', '1234.567', '012.345', '1.234', '1.234.567', '-0.125', '0,125', '1,500'].map(siteNumber);
+FL.decimal = '.';
+out.english = ['0,125', '1234,567', '1,234', '1,234,567', '0.125', '0,125,000'].map(siteNumber);
+console.log(JSON.stringify(out));
+JS
+	);
+
+	if (!is_array($result)) {
+		return;
+	}
+
+	pg_assert_same(array('0.125', '1234.567', '012.345', '1234', '1234567', '-0.125', '0.125', '1.5'), $result['turkish'], 'Turkish: no thousands grouped after a leading nought or four digits');
+	pg_assert_same(array('0.125', '1234.567', '1234', '1234567', '0.125', null), $result['english'], 'English: the same first-group test');
 }
 
 // Every start box shows the tell choice; every run is kept as no key, as

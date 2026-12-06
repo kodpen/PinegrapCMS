@@ -294,6 +294,26 @@ function ws_subtask_status_changed($viewer, $task, $previous)
 }
 
 /**
+ * The parent whose count is worked out again after a change of a sub-task:
+ * new words in its description untie it from its item, which then counts by
+ * its own tick. Pure.
+ *
+ * @param array $task  the sub-task before the change: id, parent_task_id, description
+ * @param array $clean the fields the change writes
+ * @return int the parent's id, 0 for none
+ */
+function ws_subtask_parent_to_count($task, $clean)
+{
+    $parent_id = (int) ($task['parent_task_id'] ?? 0);
+
+    if (($parent_id <= 0) || !array_key_exists('description', (array) $clean)) {
+        return 0;
+    }
+
+    return (trim((string) $clean['description']) !== trim((string) ($task['description'] ?? ''))) ? $parent_id : 0;
+}
+
+/**
  * Whether none of a task's sub-tasks is open any more. Pure.
  *
  * @param string[] $statuses the sub-tasks' statuses

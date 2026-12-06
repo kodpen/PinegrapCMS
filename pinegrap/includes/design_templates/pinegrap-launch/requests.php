@@ -4,9 +4,10 @@
  *
  * Design template "Phone Launch Site", its requests: the trade-in quote
  * request, the quote's own page with its messages, My Trade-ins and the
- * staff's list; the support request, its page, My Support Requests and the
- * staff's list; the privacy page the consent boxes link, the e-mails of
- * both forms and the new message e-mail, and the widgets that draw them.
+ * staff's list; the support request, Support by E-mail, its page, My
+ * Support Requests and the staff's list; the privacy page the consent
+ * boxes link, the e-mails of both forms and the new message e-mail, and
+ * the widgets that draw them.
  * Included after parts.php and mail.php in the same scope; returns
  * array('pages' => ..., 'widgets' => ...).
  *
@@ -240,6 +241,71 @@ $request_pages[] = array(
             lang('Repairs under the two-year warranty cost nothing, collection included.'),
             lang('Back up your phone before a repair: we may need to reset it.'),
         ), lang('Find a quick answer in the FAQ'), '{{page:faq}}')),
+);
+
+// Support by e-mail: a mail to a support box of the Workspace (Workspace ›
+// Mail) becomes a request with a number, followed on the platform's signed
+// request page and under My Account's "My e-mail requests". The address is
+// a sample the maker replaces with its support box. The steps rise in one
+// after another beside what the request page shows; the way back to the
+// account and to the form fades in under them.
+$support_email_steps = array(
+    array(lang('Write from your mail app'), lang('Send what happens, the model and, if you can, a photo or a screen recording to our support address.')),
+    array(lang('Get your request number'), lang('An automatic answer comes back with your request\'s number and a link to its own page.')),
+    array(lang('Follow it and answer'), lang('The link shows every mail about the request; answer there or simply reply from your mail app.')),
+);
+$support_email_items = array();
+foreach ($support_email_steps as $n => $s) $support_email_items[] = $step($n + 1, $s[0], $s[1]);
+$request_pages[] = array(
+    'key'              => 'support_email',
+    'name'             => lang('support-by-email'),
+    'folder'           => 'public',
+    'title'            => lang('Support by E-mail'),
+    'meta_description' => lang('Write to our support address from your own mail app: your mail becomes a support request with a number and a page of its own you can follow and answer.'),
+    'tree'             => $page(array(
+        $page_header(lang('Support by E-mail'),
+            lang('Rather write from your own mail app? Your mail becomes a support request with a number, and you follow it on a page of its own.'), array(
+                $link('support@example.com', 'mailto:support@example.com', 'd-inline-block fw-semibold link-primary text-break mt-3'),
+            )),
+        $el('section', 'py-5', lang('How It Works'), array(
+            $container(array(
+                $row(array(
+                    $col(array(
+                        $section_header(lang('By e-mail'), lang('How an e-mail request works')),
+                        $el('ol', 'list-unstyled mb-0', lang('Steps'), $support_email_items,
+                            array('_fx' => array('effect' => 'slide-up', 'trigger' => 'view', 'duration' => 700, 'stagger' => 120))),
+                    ), '', '7'),
+                    $col(array(
+                        $el('div', 'p-4 rounded-4 border h-100', lang('Request Page'), array(
+                            $icon_tile('bi-hash', 'mb-3'),
+                            $heading('h2', lang('What your request\'s page shows'), 'h5 fw-semibold mb-3'),
+                            $check_list(array(
+                                lang('Its number, its state (open, waiting for your answer or closed) and the date of the last answer.'),
+                                lang('Every mail you sent about it and every answer we sent you, oldest first.'),
+                                lang('A box to answer: your answer reaches us as a mail and opens a closed request again.'),
+                                lang('Only you have the link; nobody else\'s mail and none of our notes show on it.'),
+                            ), 'list-unstyled small mb-0'),
+                        ), array_merge($searchable('request-page', lang('request page, state, answer, my requests, signed link')),
+                            array('_fx' => array('effect' => 'fade', 'trigger' => 'view', 'duration' => 700)))),
+                    ), '', '5'),
+                ), '4', '', 'g-lg-5'),
+            )),
+        ), $searchable('email-request', lang('e-mail, mail, request number, support address, repair, answer, follow'))),
+        $el('section', 'py-5 bg-body-tertiary', lang('Account Box'), array(
+            $container(array(
+                $el('div', 'd-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3', lang('Account Row'), array(
+                    $el('div', '', lang('Text'), array(
+                        $heading('h2', lang('All your requests in one place'), 'h4 fw-semibold mb-2'),
+                        $para(lang('Write from the address of your account: My Account lists your e-mail requests with their state, beside the ones you sent with the form.'), 'text-body-secondary mb-0'),
+                    )),
+                    $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
+                        $link(lang('My Account'), '{{page:my_account}}', 'btn btn-primary rounded-pill px-4'),
+                        $link(lang('Use the form instead'), '{{page:support}}', 'btn btn-outline-primary rounded-pill px-4'),
+                    )),
+                ), array('_fx' => array('effect' => 'fade', 'trigger' => 'view', 'duration' => 700))),
+            )),
+        )),
+    ), false),
 );
 
 // One support request: the request, its status and the messages under it.

@@ -74,3 +74,32 @@ function test_workspace_channel_task_counts_leave_an_empty_due_date_out()
 	pg_assert_same(1, $counts['waiting']);
 	pg_assert_same(2, $counts['mine']);
 }
+
+// The line's look: a quiet pill in the rounder scope that never scrolls; only
+// its summary does, and on a phone nothing in it is taller than its row.
+function test_workspace_channel_catchup_is_a_quiet_pill_that_never_scrolls()
+{
+	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+
+	pg_assert_contains("var box = el('div', 'ws-catchup pg-round');", $js, 'the line is the rounder scope');
+	pg_assert_contains("var close = button('pg-icon-button ws-catchup-close', '', 'bi-x-lg', t('close'));", $js, 'Close is the look\'s icon button');
+	pg_assert_false(strpos($js, 'btn-close ws-catchup-close') !== false, 'not Bootstrap\'s close mark');
+
+	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
+
+	preg_match('/\n\.ws-catchup \{([^}]*)\}/', $css, $box);
+	pg_assert_contains('background: var(--pg-quiet);', $box[1] ?? '', 'a quiet fill');
+	pg_assert_contains('border-radius: var(--pg-radius-round);', $box[1] ?? '', 'a pill');
+	pg_assert_false(strpos($box[1] ?? '', 'ws-accent') !== false, 'no violet');
+
+	preg_match('/\n\.ws-strip > \.ws-catchup \{([^}]*)\}/', $css, $strip);
+	pg_assert_false(strpos($strip[1] ?? '', 'overflow') !== false, 'the line itself never scrolls');
+
+	preg_match('/\n\.ws-catchup-recap \{([^}]*)\}/', $css, $recap);
+	pg_assert_contains('overflow-y: auto;', $recap[1] ?? '', 'only the summary scrolls');
+	pg_assert_contains('max-height: 40vh;', $recap[1] ?? '');
+
+	preg_match_all('/\n  \.ws-catchup-(?:action|close|row) \{([^}]*)\}/', $css, $phone);
+	pg_assert_false(strpos(implode('', $phone[1]), 'margin-block: -') !== false, 'no negative margin lets a button stand taller than the row');
+	pg_assert_false(strpos(implode('', $phone[1]), 'min-height: 2.5rem') !== false, 'no touch minimum past the look\'s button');
+}

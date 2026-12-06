@@ -11,7 +11,8 @@
  * the comment threads keep their page settings and the requests' messages
  * are as private as the requests; the Google reviews sit under the
  * renters' words; the sample cars are seeded; the home and the extras
- * page are drawn on the Car Rental blocks.
+ * page are drawn on the Car Rental blocks; the locations page shows the
+ * desks on the Map of places block.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -24,6 +25,7 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(__DIR__ . '/helpers/template_threads.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/place_list.php');
 
 function _test_cr_asm_tpl()
 {
@@ -57,7 +59,9 @@ function test_carrental_assembly_template_offered()
 	}
 	pg_assert_true(!isset($tpl['requires']), 'the template opens without the shop');
 	pg_assert_true(empty($tpl['catalog']), 'no catalog: the rental is paid at the desk');
-	pg_assert_same(4, count($tpl['highlights']));
+	pg_assert_same(5, count($tpl['highlights']));
+	pg_assert_same(array('forms', 'maps'), $tpl['features'], 'Publish switches on the forms and the map');
+	pg_assert_same(array(), pg_design_template_features_unknown($tpl), 'every feature name is known');
 	pg_assert_same(array('root', 'public', 'registration', 'private'), array_keys($tpl['folders']));
 	pg_assert_same('modern-soft', $tpl['look']);
 	pg_assert_same('amber', $tpl['palette']);
@@ -377,4 +381,50 @@ function test_carrental_assembly_pages_on_carrental_blocks()
 		pg_assert_contains($figure, $words, 'the receipt shows ' . $figure);
 	}
 	pg_assert_contains($money($times($classes['compact']['deposit'], $covers['full']['deposit'])), $words, 'the receipt names the smaller deposit');
+}
+
+// The locations page's Map of places block over the Desks list, the form
+// that fills it with number coordinates, every desk as a sample record, and
+// the block's rules in the look.
+function test_carrental_assembly_desks_map()
+{
+	$tpl = _test_cr_asm_tpl();
+	$pages = array();
+	foreach ($tpl['pages'] as $p) $pages[$p['key']] = $p;
+	$json = json_encode($pages['locations']['tree']);
+	foreach (array('data-pg-map', 'data-pg-map-search', 'data-pg-map-picture', 'data-pg-map-status', 'data-pg-map-list', 'data-pg-map-sample') as $a) {
+		pg_assert_true(strpos($json, '"' . $a . '"') !== false, "the block carries $a");
+	}
+	pg_assert_true(pg_place_list_tree_holds_block($json, function () { return ''; }), 'places.php finds the block on the page');
+	pg_assert_true(strpos($json, '"templateWidget":"desk_places"') !== false, 'the page places the desks list');
+	pg_assert_contains('"id":"cr-desk-map"', $json, 'the map section is the anchor the links name');
+	pg_assert_contains('#cr-desk-map', $json, 'the page header links the map');
+
+	$w = $tpl['widgets']['desk_places'];
+	pg_assert_same('form_list_view', $w['config']['regionType']);
+	pg_assert_same('locations', $w['page']);
+	pg_assert_same('{{tab:place_entry}}', $w['config']['custom_form_page_id']);
+	pg_assert_true(pg_sw_form_widget_public($w['config']), 'the list is public');
+
+	$entry = $pages['place_entry'];
+	pg_assert_same('private', $entry['folder'], 'the form is the staff\'s');
+	pg_assert_same(1, $entry['form']['collection']);
+	$form = json_encode($tpl['widgets']['place_form']['tree']);
+	foreach (array('name', 'address', 'hours', 'phone', 'latitude', 'longitude', 'getting_here') as $name) {
+		pg_assert_true(strpos($form, '{"name":"name","value":"' . $name . '"}') !== false, "the form has $name");
+	}
+	pg_assert_same(2, substr_count($form, '"kind":"number"'), 'the coordinates are number fields');
+	pg_assert_same(3, count($entry['form']['sample_records']), 'every desk is a sample record');
+	foreach ($entry['form']['sample_records'] as $sample) {
+		pg_assert_true($sample['latitude'] >= -90 && $sample['latitude'] <= 90 && $sample['longitude'] >= -180 && $sample['longitude'] <= 180,
+			$sample['name'] . ': coordinates');
+		pg_assert_true($sample['address'] !== '' && $sample['hours'] !== '' && $sample['getting_here'] !== '', $sample['name'] . ': address, hours, the way there');
+	}
+
+	pg_assert_contains('{{page:locations}}#cr-desk-map', json_encode($tpl['shared']['footer']['tree']), 'the footer links the map');
+	pg_assert_contains('{{page:place_entry}}', json_encode($tpl['shared']['staff_bar']['tree']), 'the staff bar links the form');
+
+	$styles = json_decode($tpl['assets']['css'], true);
+	pg_assert_contains('.pg-map-list', $styles[0]['content'], 'the cards\' grid rule');
+	pg_assert_contains('.pg-map-picture', $styles[0]['content'], 'the picture rule');
 }

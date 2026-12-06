@@ -5,7 +5,7 @@ description: Decisions made, workspace part 57 (2026-12-05): the channel screen:
 
 ## Where are the rules and the earlier parts?
 - `decisions-made.md`; the generated `DECISIONS.md` lists every part's entries. The part before: `decisions-made-workspace-56.md`.
-- All of this part is one drawing: `workspace/workspace-channel-drawing.md`. Owner (2026-12-05, in the architect's window, on its 1920 px pictures): "Kesinleşsin". Not built yet: issue #13399.
+- All of this part is one drawing: `workspace/workspace-channel-drawing.md`. Owner (2026-12-05, in the architect's window, on its 1920 px pictures): "Kesinleşsin". Built by #13399.
 
 ## How do the channel's head, tabs and side row look? (owner, 2026-12-05, agent channel poll 40)
 - Owner, on the first rounder build: "kanal başlık alanları iyice rezil olmuş gri tonlu seçici filan ... düğme dizilimleride farklı".
@@ -27,7 +27,7 @@ description: Decisions made, workspace part 57 (2026-12-05): the channel screen:
 ## How does the timeline stand? (owner, 2026-12-05, agent channel poll 39)
 - Owner: "timeline dikeyde iyi durmuyor onu güncelleyelim ve mobilde de menü içine gizlenmek yerine yerinde olsun".
 - Asked with two designs. His answer: "Tasarım 1: dik kalsın, sadeleşsin". Not chosen: design 2, the timeline lying in the head.
-- Decided: the rail stays upright and loses its tube. On a phone it stands at the conversation's right edge as a thin rail; Channel info holds the timeline on the other tabs only.
+- Decided: the rail stays upright and loses its tube. On a phone it stands at the conversation's right edge as a thin rail, hidden there until the person shows it (`decisions-made-workspace-59.md`); Channel info holds the timeline on the other tabs only.
 
 ## How does the catch-up line look? (owner, 2026-12-05)
 - Owner, with a phone picture: "şu bar da da birkaç sorun var onu da modernleştir mobilde dikey scrollbar çıkıyordu ... muhtemel sebep içindeki düğme card dan daha uzun kalıyor".

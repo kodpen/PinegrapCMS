@@ -311,7 +311,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $vp_courses = pg_course_ready() ? array_map('intval', (array) db_values("SELECT id FROM course")) : array();
         $vp_posted_users = array_map('intval', array_filter((array) ($_POST['coordinators'] ?? array()), 'is_numeric'));
         $vp_users = $vp_posted_users ? array_map('intval', (array) db_values("SELECT user_id FROM user WHERE user_id IN (" . implode(', ', $vp_posted_users) . ")")) : array();
-        $vp_input = pg_volunteer_programme_input($_POST, array_keys($vp_forms), $vp_fields, $vp_courses, $vp_users);
+        $vp_input = pg_volunteer_programme_input($_POST, array_keys($vp_forms), $vp_fields, $vp_courses, $vp_users, pg_volunteer_role_keys_used($vp));
 
         if (!$vp_input['errors']) {
             pg_volunteer_programme_save($vp_id, $vp_input['programme']);

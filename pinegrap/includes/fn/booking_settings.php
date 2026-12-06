@@ -51,6 +51,38 @@ function pg_booking_settings_int($value, $min, $max)
 }
 
 /**
+ * A typed text as plain text on one line, at most $length characters. Tags
+ * are taken out, but a "<" that opens no tag (followed by no letter, "/",
+ * "!" or "?") is text: strip_tags() alone took "<3 you" or "<12" and
+ * everything after it. Such a "<" opens no tag in HTML either. Pure.
+ *
+ * @param mixed $value
+ * @param int   $length
+ * @return string
+ */
+function pg_booking_settings_plain($value, $length)
+{
+    $value = str_replace("\x01", '', is_scalar($value) ? (string) $value : '');
+
+    // Again until nothing changes: taking "<b>" out of "<<b>i>" leaves "<i>".
+    for ($pass = 0; $pass < 10; $pass++) {
+        $kept = str_replace("\x01", '<', strip_tags((string) preg_replace('/<(?![a-zA-Z\/!?])/', "\x01", $value)));
+
+        if ($kept === $value) {
+            break;
+        }
+
+        $value = $kept;
+    }
+
+    if ($pass === 10) {
+        $value = strip_tags($value);
+    }
+
+    return mb_substr(trim((string) preg_replace('/\s+/u', ' ', $value)), 0, (int) $length, 'UTF-8');
+}
+
+/**
  * The policies cleaned, every missing key at its default.
  *
  *   lead_minutes    how soon a slot may start, from now (0-43200)
@@ -154,6 +186,36 @@ function pg_booking_settings_policy_numbers($posted, $stored)
 }
 
 /**
+ * Whether the Reminders box as posted is refused: a figure that is no whole
+ * number from 1 to 168, or more than three different ones. The reader drops
+ * such a figure (pg_booking_settings_policy_clean()), so a typo saved fewer
+ * reminders, or none, without a word. Empty sends none and is no mistake.
+ * Pure.
+ *
+ * @param mixed $text
+ * @return bool
+ */
+function pg_booking_settings_reminders_bad($text)
+{
+    if (!is_scalar($text)) {
+        return true;
+    }
+
+    $hours = array();
+
+    foreach (preg_split('/[\s,;]+/', (string) $text, -1, PREG_SPLIT_NO_EMPTY) as $figure) {
+
+        if ((preg_match('/^\d{1,3}$/', $figure) !== 1) || ((int) $figure < 1) || ((int) $figure > 168)) {
+            return true;
+        }
+
+        $hours[(int) $figure] = true;
+    }
+
+    return count($hours) > 3;
+}
+
+/**
  * The policies from their stored JSON text.
  *
  * @param string $json
@@ -210,8 +272,7 @@ function pg_booking_settings_texts_clean($input)
             continue;
         }
 
-        $text = trim((string) preg_replace('/\s+/u', ' ', strip_tags((string) $input[$key])));
-        $text = mb_substr($text, 0, $field[1], 'UTF-8');
+        $text = pg_booking_settings_plain($input[$key], $field[1]);
 
         if ($text !== '') {
             $clean[$key] = $text;
@@ -282,19 +343,54 @@ function pg_booking_settings_price_text($cents, $separators)
 /**
  * The products a service's deposit may name, as the deposit picker lists
  * them: id => name, the first 2000 by name (the designed form's fee product
- * list, list_fee_products).
+ * list, list_fee_products), and every product a service's deposit already
+ * names, so a picker never loses its stored product.
  *
  * @return array
  */
 function pg_booking_settings_deposit_products()
 {
-    $products = array();
+    $read = function ($sql) {
+        $products = array();
 
-    foreach ((array) db_items("SELECT id, name FROM products ORDER BY name ASC, id ASC LIMIT 2000") as $row) {
-        $products[(int) $row['id']] = (string) $row['name'];
+        foreach ((array) db_items($sql) as $row) {
+            $products[(int) $row['id']] = (string) $row['name'];
+        }
+
+        return $products;
+    };
+
+    return pg_booking_settings_deposit_merge(
+        $read("SELECT id, name FROM products ORDER BY name ASC, id ASC LIMIT 2000"),
+        $read("SELECT products.id, products.name FROM products
+            INNER JOIN booking_services ON booking_services.deposit_product_id = products.id
+            GROUP BY products.id, products.name"));
+}
+
+/**
+ * The deposit picker's products: the listed ones and the ones a deposit
+ * names, once each, by name (any case), then by id. Pure.
+ *
+ * @param array $listed id => name
+ * @param array $named  id => name
+ * @return array id => name
+ */
+function pg_booking_settings_deposit_merge($listed, $named)
+{
+    $products = (array) $listed + (array) $named;
+    $ids = array_keys($products);
+
+    usort($ids, function ($a, $b) use ($products) {
+        return strcasecmp($products[$a], $products[$b]) ?: ($a - $b);
+    });
+
+    $sorted = array();
+
+    foreach ($ids as $id) {
+        $sorted[$id] = $products[$id];
     }
 
-    return $products;
+    return $sorted;
 }
 
 /**
@@ -325,8 +421,7 @@ function pg_booking_settings_service_clean($row)
     $row = is_array($row) ? $row : array();
 
     $text = function ($key, $length) use ($row) {
-        $value = (isset($row[$key]) && is_scalar($row[$key])) ? (string) $row[$key] : '';
-        return mb_substr(trim((string) preg_replace('/\s+/u', ' ', strip_tags($value))), 0, $length, 'UTF-8');
+        return pg_booking_settings_plain(isset($row[$key]) ? $row[$key] : '', $length);
     };
 
     $length = isset($row['length']) ? $row['length'] : '';

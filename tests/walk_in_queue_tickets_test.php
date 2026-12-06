@@ -99,7 +99,7 @@ function test_walk_in_queue_tickets_notice_texts_fill_their_places()
 	pg_assert_contains('Desk 2', pg_waiting_notice_text('called', '', $values), 'the call names the desk');
 }
 
-function test_walk_in_queue_tickets_notice_bits_allow_three_messages()
+function test_walk_in_queue_tickets_notice_bits()
 {
 	pg_assert_same(array(1, 2, 4), array(pg_waiting_notice_bit('taken'), pg_waiting_notice_bit('ahead'), pg_waiting_notice_bit('called')));
 	pg_assert_same(0, pg_waiting_notice_bit('other'));
@@ -282,4 +282,40 @@ function test_walk_in_queue_tickets_people_ahead_of_a_new_number_follow_the_call
 	pg_assert_same(2, pg_waiting_join_ahead($waiting, 's1', '', $now + 3600, $now, 600), 'a booking of its own stands at its time');
 	pg_assert_same(1, pg_waiting_join_ahead($waiting, 's2', '', 0, $now, 600));
 	pg_assert_same(0, pg_waiting_join_ahead(array(), 's1', '', 0, $now, 600));
+}
+
+function test_walk_in_queue_tickets_an_early_booking_keeps_its_ahead_notice()
+{
+	// A number taken with a booking before its time stands at the booked
+	// time: walk-ins taken until then stand before it, so the few ahead at
+	// the take are no reason to drop its "almost your turn" message.
+	$now = 1764000000;
+
+	pg_assert_same(2, pg_waiting_take_notices(1, 3, 0, $now, 600), 'a walk-in with few ahead: the taken notice says it');
+	pg_assert_same(0, pg_waiting_take_notices(5, 3, 0, $now, 600), 'more ahead than the setting');
+	pg_assert_same(0, pg_waiting_take_notices(0, 3, $now + 3600, $now, 600), 'an early booking is told later');
+	pg_assert_same(2, pg_waiting_take_notices(0, 3, $now - 120, $now, 600), 'a booking whose time has come stands now');
+	pg_assert_same(2, pg_waiting_take_notices(0, 3, $now - 3600, $now, 600), 'a late booking stands at its arrival');
+}
+
+function test_walk_in_queue_tickets_page_opened_while_called_still_has_leave_and_on_way()
+{
+	// A page opened while the number was called drew neither form, so after
+	// Not here moved the number back (or it was sent to another service) the
+	// 15-second read had no Leave the queue or I'm on my way to show.
+	$page = (string) file_get_contents(PG_FUNCTIONS_DIR . '/queue.php');
+
+	pg_assert_contains('data-pg-queue-leave="\' . h(lang(\'Leave the queue? Your number is given up.\')) . \'"\' . (($qu_status[\'state\'] === \'waiting\') ? \'\' : \' hidden\')', $page, 'Leave the queue is drawn hidden while the number is not waiting');
+	pg_assert_contains('data-pg-queue-on-way\' . ($qu_status[\'on_way\'] ? \'\' : \' hidden\')', $page, 'I\'m on my way is drawn hidden while not offered');
+}
+
+function test_walk_in_queue_tickets_moved_back_note_not_after_a_transfer()
+{
+	// Not here moves a number back with its call time kept as the moment of
+	// the move; Send to another service clears the call time. The note read
+	// "You were not here when called" after a transfer too.
+	pg_assert_true(pg_waiting_ticket_note('waiting', array('moved_back' => 1, 'called_at' => 1764000000)) !== '', 'moved back by Not here');
+	pg_assert_same('', pg_waiting_ticket_note('waiting', array('moved_back' => 1, 'called_at' => 0)), 'sent to another service afterwards');
+	pg_assert_same('', pg_waiting_ticket_note('called', array('moved_back' => 1, 'called_at' => 1764000000)), 'called again');
+	pg_assert_same('', pg_waiting_ticket_note('waiting', array('moved_back' => 0, 'called_at' => 0)));
 }

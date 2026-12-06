@@ -11,7 +11,7 @@ module: form_reply
 ## What is a content form?
 - The blog form (`pg_blog_form_page_id()`) or a form with the collection flag (`custom_form_pages.collection`, read only when `pg_coll_ready()`): `pg_form_is_content()` and its SQL twin `pg_form_content_sql()` in `includes/fn/form_reply.php`. Owner (2026-12-04): a content form waits for no reply (`workflow/decisions-made-product-158.md`), built by RP1.
 - Its records are in no count of submissions waiting: the Next up card's Reply row, the Form submissions card's foot, the Not answered filter, all through the one condition. Its submissions still count everywhere else; the menu's unread count stays.
-- Narrowed to content forms only (the Custom Form pick, or every checked form with the advanced filters, `pg_submitted_form_list_content_only()`), the list does not offer "Not answered" or its "Last 24 hours" chip, and a kept `answered=no` is not applied, or it would hide every row with no button to take it off.
+- Narrowed to content forms only (the Custom Form pick, or every checked form with the advanced filters, `pg_submitted_form_list_content_only()`), the list does not offer "Not answered" or its "Last 24 hours" chip, and a kept `answered=no` or `recent=1` is not applied (`pg_submitted_form_list_reply_conditions()`), or it would hide rows with no button to take it off. Before #13473 `recent` stayed applied with its chip hidden.
 - Session key `recent` `1`: submitted within 86400 s of now (`pg_submitted_form_list_recent_sql()`), since the date range is whole days. Set only by the dashboard link; shown while on as the active chip "Last 24 hours", which takes it off (`recent=0`).
 
 ## How does the dashboard open it?

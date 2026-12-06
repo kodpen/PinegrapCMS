@@ -589,3 +589,215 @@ function pg_seo_record_recompose()
 
     return $done;
 }
+
+/**
+ * A seo_record row shaped for the shared SEO checklist
+ * (pg_seo_render_checklist()): the score, its time, and an analysis whose
+ * groups are the stored group scores. The meta half's checks are not stored
+ * (they are known only while the record page renders), so its lines are the
+ * meta problems the flags hold, each a 'record_flag' check without points,
+ * or one passing line when none is set. Pure.
+ *
+ * @param array $row  seo_score, seo_flags, seo_checked_at, seo_meta_score,
+ *                    seo_struct_score, seo_link_score, seo_speed_score
+ * @return array  seo_score, seo_flags, seo_checked_at, seo_analysis (JSON)
+ */
+function pg_seo_record_analysis(array $row)
+{
+    $defs = pg_seo_flag_defs();
+    $flags = (int) ($row['seo_flags'] ?? 0);
+
+    // The meta half's problems, worst first; a missing text fails, the rest
+    // warn, as the meta evaluator rates them.
+    $meta = array(
+        'title_missing' => 'fail',
+        'desc_missing' => 'fail',
+        'url_non_ascii' => 'warn',
+        'title_long' => 'warn',
+        'desc_long' => 'warn',
+        'title_short' => 'warn',
+        'desc_short' => 'warn',
+        'title_filler' => 'warn',
+    );
+    $checks = array();
+
+    foreach ($meta as $code => $status) {
+        if ($flags & $defs[$code]) {
+            $checks[] = array('c' => 'record_flag', 's' => $status, 'd' => array('flag' => $defs[$code]));
+        }
+    }
+
+    if (!$checks) {
+        $checks[] = array('c' => 'record_flag', 's' => 'ok', 'd' => array('flag' => 0));
+    }
+
+    $groups = array('meta' => (int) ($row['seo_meta_score'] ?? $row['seo_score'] ?? 0));
+
+    foreach (array('structure' => 'seo_struct_score', 'links' => 'seo_link_score', 'speed' => 'seo_speed_score') as $group => $column) {
+        if (isset($row[$column]) && ($row[$column] !== '')) {
+            $groups[$group] = (int) $row[$column];
+        }
+    }
+
+    return array(
+        'seo_score' => (int) ($row['seo_score'] ?? 0),
+        'seo_flags' => $flags,
+        'seo_checked_at' => (string) ($row['seo_checked_at'] ?? '0'),
+        'seo_analysis' => json_encode(array('checks' => $checks, 'groups' => $groups)),
+    );
+}
+
+/**
+ * The Submitted Forms list narrowed to the given forms (the dashboard's
+ * Records row): their page ids, joined with commas, as the form picklist
+ * keeps a pick of several pages. Pure.
+ *
+ * @param array $page_ids  form page ids
+ * @return string  address relative to the panel folder
+ */
+function pg_seo_record_list_url(array $page_ids)
+{
+    $ids = array_values(array_unique(array_filter(array_map('intval', $page_ids), function ($id) {
+        return $id > 0;
+    })));
+    sort($ids, SORT_NUMERIC);
+
+    if (!$ids) {
+        return 'view_submitted_forms.php';
+    }
+
+    return 'view_submitted_forms.php?advanced_filters=false&custom_form=' . rawurlencode(implode(',', $ids));
+}
+
+/**
+ * The stored audit of one record, or null when it has none (never audited,
+ * not public, or before the upgrade step).
+ *
+ * @param int $id  submitted form id
+ * @return array|null  the seo_record row
+ */
+function pg_seo_record_row($id)
+{
+    if (!pg_schema_has('seo_record') || ((int) $id <= 0)) {
+        return null;
+    }
+
+    $row = db_item(
+        "SELECT submitted_form_id, page_id, seo_score, seo_flags, seo_checked_at, seo_meta_score,
+            seo_struct_score, seo_link_score, seo_speed_score
+        FROM seo_record
+        WHERE submitted_form_id = '" . (int) $id . "'");
+
+    return $row ? $row : null;
+}
+
+/**
+ * The scores of the given records that have one (seo_checked_at > 0), read
+ * in one query.
+ *
+ * @param array $ids  submitted form ids
+ * @return array  id => score
+ */
+function pg_seo_record_scores(array $ids)
+{
+    $ids = array_values(array_unique(array_filter(array_map('intval', $ids), function ($id) {
+        return $id > 0;
+    })));
+
+    if (!$ids || !pg_schema_has('seo_record')) {
+        return array();
+    }
+
+    $scores = array();
+
+    foreach (array_chunk($ids, 500) as $chunk) {
+        foreach ((array) db_items(
+            "SELECT submitted_form_id, seo_score
+            FROM seo_record
+            WHERE (submitted_form_id IN (" . implode(',', $chunk) . ")) AND (seo_checked_at > 0)") as $row) {
+            $scores[(int) $row['submitted_form_id']] = (int) $row['seo_score'];
+        }
+    }
+
+    return $scores;
+}
+
+/**
+ * The scored records the dashboard's SEO health card counts in its average,
+ * and the forms they were made on, in one query. The pass keeps rows of
+ * public records only (pg_seo_record_clean()).
+ *
+ * @return array  'rows' => seo_score, seo_checked_at each; 'forms' => page ids
+ */
+function pg_seo_record_summary()
+{
+    if (!pg_schema_has('seo_record')) {
+        return array('rows' => array(), 'forms' => array());
+    }
+
+    $rows = (array) db_items(
+        "SELECT seo_record.seo_score, seo_record.seo_checked_at, forms.page_id
+        FROM seo_record
+        INNER JOIN forms ON forms.id = seo_record.submitted_form_id
+        WHERE seo_record.seo_checked_at > 0");
+
+    $forms = array();
+
+    foreach ($rows as $row) {
+        $forms[(int) $row['page_id']] = (int) $row['page_id'];
+    }
+
+    return array('rows' => $rows, 'forms' => array_values($forms));
+}
+
+/**
+ * Audits one record now (the panel's Analyze HTML), if the site map lists
+ * it: the same audit as the pass's, with its record page's speed. Needs
+ * seo.php, seo_structure.php and seo_links.php loaded.
+ *
+ * @param int $id  submitted form id
+ * @return bool  false when the record is not public or could not be rendered
+ */
+function pg_seo_record_run($id)
+{
+    $id = (int) $id;
+
+    if (($id <= 0) || !pg_schema_has('seo_record')) {
+        return false;
+    }
+
+    $public = pg_seo_record_public();
+
+    if (!isset($public[$id])) {
+        return false;
+    }
+
+    $page_id = (int) $public[$id]['page_id'];
+
+    return pg_seo_record_audit($id, $public[$id], pg_seo_speed_map('page', array($page_id)));
+}
+
+/**
+ * The record's SEO panel, as a page's edit screen draws it: the checklist of
+ * the stored audit with its run button, or, while there is no score, a line
+ * that says when there will be one, with the same button. Needs seo.php.
+ *
+ * @param int $id  submitted form id
+ * @return string  HTML (one .pg_seo_panel_wrap, which the button replaces)
+ */
+function pg_seo_record_panel($id)
+{
+    $row = pg_seo_record_row($id);
+
+    if ($row && pg_seo_row_scored($row)) {
+        return pg_seo_render_checklist(pg_seo_record_analysis($row), 'record', (int) $id);
+    }
+
+    return
+        '<div class="mt-3 pg_seo_panel_wrap">
+            <div class="form-text mb-0">
+                <span class="bi bi-hourglass-split me-1"></span>' . lang('A record gets its SEO score once it is public on its record page and listed in the site map.') . '
+            </div>
+            ' . pg_seo_render_run_buttons('record', (int) $id) . '
+        </div>';
+}

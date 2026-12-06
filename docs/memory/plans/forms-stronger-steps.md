@@ -19,12 +19,12 @@ description: Steps FS1 to FS4 of plan forms-stronger, the conditions: the rule's
   - Renaming the other field, or an option's text, moves the rule with it (`_cfRenameField()` and the Options panel).
   - Screen check: one row, three rows with "any of these", a gone field, a phone.
 
-- FS3 (M) A rule on a field group and on a step: board C2, lines 1 to 3. After FS2.
+- FS3 (M, `free`) A rule on a field group and on a step: board C2, lines 1 to 3. After FS2.
   - The group's and the step's rule is kept on its node; the design save writes it into each of its fields' rules (key `shown_with`), so `custom_form.php` needs no tree to drop a hidden field.
   - The site hides the whole group or step; the steps script leaves a hidden step out of the count, the titles and Back / Next (`designer/custom-form-steps.md`); a draft restored into a hidden step opens the first shown one.
   - Test: a field hidden by its group, by its step and by both; the step count.
 
-- FS4 (M) "Try the form" on the canvas: board C3, lines 1 to 6. After FS3.
+- FS4 (M, `free`) "Try the form" on the canvas: board C3, lines 1 to 6. After FS3.
   - The switch runs the twin of FS1 on the canvas form: rules, required marks, steps. Nothing is posted, nothing typed reaches the tree or the save.
   - Off: the 55 % draw and the chip for every node with a rule, groups and steps included.
   - Screen check: off, on with an answer that opens a field, a stepped form, a phone.

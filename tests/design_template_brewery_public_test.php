@@ -100,7 +100,7 @@ function test_brewery_public_links_name_template_pages()
 // defines none.
 function test_brewery_public_home_widgets()
 {
-	pg_assert_same(array(), _test_bwp_load()['part']['widgets'], 'no widget of its own');
+	pg_assert_same(array('google_reviews'), array_keys(_test_bwp_load()['part']['widgets']), 'its own widget: the Google reviews');
 	$widgets = array();
 	foreach (_test_bwp_pages() as $key => $p) {
 		$nodes = array();
@@ -109,7 +109,7 @@ function test_brewery_public_home_widgets()
 			if (isset($n['props']['templateWidget'])) $widgets[$key][] = $n['props']['templateWidget'];
 		}
 	}
-	pg_assert_same(array('home' => array('home_beers', 'home_events', 'home_posts')), $widgets, 'only the home places widgets');
+	pg_assert_same(array('home' => array('home_beers', 'home_events', 'google_reviews', 'home_posts')), $widgets, 'only the home places widgets');
 }
 
 // The home has one h1 and shows every tour and every review; the taproom

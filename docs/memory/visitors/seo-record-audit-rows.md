@@ -11,7 +11,7 @@ module: seo_record
 - Migration `upgrade_2026_11_0_seo_record()`, label 11.0.311: widens each enum from the shape it reads, then makes the table. A second run finds all five in place.
 
 ## Who writes and reads it?
-- The structure job's pass writes it (`seo-record-pass.md`); the screens read it from RP6 of `plans/record-pages-measured-steps-2.md`.
+- The structure job's pass writes it (`seo-record-pass.md`); the screens and the API read it (`seo-record-screens.md`).
 - `seo_struct_checked_at` is the audit's time (the queue's), `seo_checked_at` the score's: 0 while the record page has not rendered the record, so no score shows.
 
 ## What clears it?
@@ -22,4 +22,4 @@ module: seo_record
 ## What do backup and reinstall do with it?
 - The backup dumps it with its rows, as `seo_issue` and `seo_link` (`pg_backup_rowless_tables()` comment); `get_tables()` lists it, so a reinstall or restore drops it.
 
-Related: docs/memory/plans/record-pages-measured-steps-2.md, docs/memory/visitors/record-pages-measured-today.md
+Related: docs/memory/visitors/seo-record-screens.md, docs/memory/visitors/record-pages-measured-today.md

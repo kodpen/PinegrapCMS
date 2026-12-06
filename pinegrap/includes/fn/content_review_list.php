@@ -372,22 +372,64 @@ function pg_content_review_list_action_allowed($action, $role)
 }
 
 /**
- * The panel users who may be chosen as a person: enabled accounts of the
- * panel roles, by name. Whether one may edit a given item is checked when
- * it is written (pg_content_review_save()).
+ * The statement of the people offered, pure: enabled accounts of roles 0 to
+ * 2, and users (role 3) with edit rights to at least one folder. A site
+ * member is a role-3 account too, but one without folder rights can be the
+ * person of no item, and thousands of them pushed the panel users past the
+ * list's limit.
+ *
+ * @param bool $has_disabled whether user.user_disabled_at exists
+ * @return string
+ */
+function pg_content_review_list_people_sql($has_disabled)
+{
+    return "SELECT user_id, user_username FROM user
+        WHERE ((user_role < 3) OR ((user_role = 3) AND EXISTS (SELECT 1 FROM aclfolder
+            WHERE (aclfolder_user = user.user_id) AND (aclfolder_rights = '2'))))"
+        . ($has_disabled ? ' AND (user_disabled_at IS NULL OR user_disabled_at = 0)' : '')
+        . ' ORDER BY user_username LIMIT 1000';
+}
+
+/**
+ * The panel users who may be chosen as a person: enabled accounts that may
+ * edit pages or records (pg_content_review_list_people_sql()), by name.
+ * Whether one may edit a given item is checked when it is written
+ * (pg_content_review_save()).
  *
  * @return array user_id => name
  */
 function pg_content_review_list_people()
 {
-    $disabled = pg_user_has_disabled_at() ? ' AND (user_disabled_at IS NULL OR user_disabled_at = 0)' : '';
     $people = array();
 
-    foreach ((array) db_items('SELECT user_id, user_username FROM user WHERE user_role <= 3' . $disabled . ' ORDER BY user_username LIMIT 1000') as $row) {
+    foreach ((array) db_items(pg_content_review_list_people_sql(pg_user_has_disabled_at())) as $row) {
         $people[(int) $row['user_id']] = (string) $row['user_username'];
     }
 
     return $people;
+}
+
+/**
+ * The statement of the accessibility cell, pure: the checks with findings
+ * on each page. A check is counted once: the nightly pass and a save in the
+ * visual editor each keep their own row of the same check (by their
+ * source), and counting rows showed such a page one check too many.
+ *
+ * @param int[] $page_ids
+ * @return string '' without a page
+ */
+function pg_content_review_list_a11y_sql(array $page_ids)
+{
+    $ids = array_values(array_filter(array_map('intval', $page_ids), function ($id) {
+        return $id > 0;
+    }));
+
+    if (!$ids) {
+        return '';
+    }
+
+    return "SELECT entity_id, COUNT(DISTINCT code) AS found FROM seo_issue WHERE (entity_type = 'page') AND (LEFT(code, 5) = 'a11y_')"
+        . ' AND entity_id IN (' . implode(', ', $ids) . ') GROUP BY entity_id';
 }
 
 /**
@@ -442,7 +484,7 @@ function pg_content_review_list_facts(array $records)
             }
         }
 
-        foreach ((array) db_items("SELECT entity_id, COUNT(*) AS found FROM seo_issue WHERE (entity_type = 'page') AND (LEFT(code, 5) = 'a11y_') AND entity_id IN (" . $in . ') GROUP BY entity_id') as $row) {
+        foreach ((array) db_items(pg_content_review_list_a11y_sql(array_keys($page_ids))) as $row) {
             $facts['findings'][(int) $row['entity_id']] = (int) $row['found'];
         }
     }

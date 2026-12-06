@@ -17,6 +17,7 @@ module: auth
 - `forgot_password.php` (same neutral reply), the reset token in `set_password.php` and `get_set_password.php`, `shipworks.php`.
 - Provider sign-in: `pg_signin_match_user()` and `pg_signin_address_user()` skip it; `pg_signin_reaches_disabled()` makes `signin.php` refuse an identity or address of a disabled account (no link, no second user).
 - Passkey lookup (`includes/fn/passkeys.php`), `pg_mfa_screen_complete()` (`mfa.php`), `login_as_user.php`, `includes/api/auth.php` (key owner, `api_load_owner()`), `includes/api/devices.php` (bearer and OAuth tokens).
+- Manager tools that sign nobody in read the session's account again: `pg_user_row_runs_manager_tools($row)` (pure, `includes/fn/auth.php`) on `pg_session_manager_row($id)`. Asked by `audit_run.php` (the audit buttons), `update_search_index.php` and the Search and audits JSON gate (`pg_search_audits_gate_allows()`). Before #13429 the first two checked the role only, so a session open when its account was disabled still ran them. Tests: `tests/user_manager_tools_test.php`.
 - The Workspace calendar subscription address (`workspace_ical.php`, `ws_calendar_feed_holder_state()` in `includes/workspace/calendar_feed.php`): a disabled holder gets the same 404 as an unknown token; its `ws_calendar_feeds` row is kept, so turning the account back on brings the address back. Before this a disabled person's tasks, plan items and approval deadlines kept being read by their calendar service (#7214).
 
 ## What does the user screen do?

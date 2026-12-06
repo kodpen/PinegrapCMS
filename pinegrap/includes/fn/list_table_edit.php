@@ -385,10 +385,12 @@ function pg_page_quick_cell_editable($field, $page, $visual, $columns = array())
  * bulk edit's rules (pg_page_bulk_decide()), or why it cannot be made: the
  * site map switch goes on only for a page type the page screen offers it
  * to, and never on a page closed to search engines; a page the visual
- * editor opens keeps its style. Said rather than skipped, since the cell
+ * editor opens keeps its style; a draft keeps its folder (it leaves the
+ * Drafts folder only through Publish). Said rather than skipped, since the cell
  * would otherwise show the old value without a reason.
  *
- * @param array  $page   pg_page_bulk_fetch()
+ * @param array  $page   pg_page_bulk_fetch(), with is_draft (1 for a page in
+ *                       the Drafts folder)
  * @param string $field  folder, style, searchable, comments or sitemap
  * @param string $value  as pg_list_edit_parse() read it
  * @param int    $role   the operator's role
@@ -407,6 +409,13 @@ function pg_page_quick_decide($page, $field, $value, $role, $device = 'desktop')
 
     if (!isset($keys[$field])) {
         return array('ok' => false, 'decision' => null, 'message' => lang('This column cannot be changed here.'));
+    }
+
+    // A draft leaves the Drafts folder only through Publish in the Page
+    // Design Studio, past its approval, experiment and bundle holds; a move
+    // from the list is refused before anything is written or logged.
+    if (($field === 'folder') && !empty($page['is_draft'])) {
+        return array('ok' => false, 'decision' => null, 'message' => lang('A draft leaves the Drafts folder only when it is published in the Page Design Studio.'));
     }
 
     if (in_array($field, array('searchable', 'comments', 'sitemap'), true)) {
@@ -565,6 +574,11 @@ function pg_page_quick_update($user, $page_id, $field, $value, $filter = '')
 
     if (!$page) {
         return array('ok' => false, 'code' => 'not_found', 'message' => lang('Page not found.'));
+    }
+
+    // Whether the page is a draft, for pg_page_quick_decide()'s folder check.
+    if (!isset($page['is_draft'])) {
+        $page['is_draft'] = (function_exists('pg_page_is_draft') && pg_page_is_draft($page['page_folder'])) ? 1 : 0;
     }
 
     if (check_edit_access($page['page_folder']) == false) {
@@ -763,10 +777,14 @@ function pg_page_quick_type_write($user, $page, $type)
         create_or_update_page_type_record($type, $properties);
     }
 
+    // A layout edited for the old type is not drawn for the new one.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/layouts.php');
+
     $updated = db_q(
         "UPDATE page
         SET
             page_type = ?,
+            " . pg_layout_type_change_sql($current, $type) . "
             sitemap = IF(?, sitemap, 0),
             seo_analysis_current = '0',
             page_timestamp = UNIX_TIMESTAMP(),

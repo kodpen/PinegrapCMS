@@ -61,14 +61,18 @@ function pg_market_round_minor($minor, $rule)
 
 /**
  * A base price in a market's currency: at the rate, rounded half away from
- * zero to minor units (never cut), then by the market's rule. Pure.
+ * zero to minor units (never cut), then by the market's rule, then to the
+ * currency's smallest unit (pg_currency_minor_step(): whole units of a
+ * currency without decimals, so 107.50 JPY is 108 and a .99 ending goes up
+ * to the next whole unit). Pure.
  *
  * @param int|string   $base_minor Minor units of the base currency
  * @param float|string $rate       Market units for one base unit
  * @param string       $rule
+ * @param int          $step       the market currency's smallest unit in hundredths
  * @return int  Minor units of the market's currency
  */
-function pg_market_price_minor($base_minor, $rate, $rule)
+function pg_market_price_minor($base_minor, $rate, $rule, $step = 1)
 {
     $rate = is_numeric($rate) ? (float) $rate : 0.0;
     $base_minor = is_numeric($base_minor) ? (float) $base_minor : 0.0;
@@ -77,7 +81,7 @@ function pg_market_price_minor($base_minor, $rate, $rule)
         return 0;
     }
 
-    return pg_market_round_minor((int) round($base_minor * $rate), $rule);
+    return pg_round_to_step(pg_market_round_minor((int) round($base_minor * $rate), $rule), $step);
 }
 
 /**
@@ -287,6 +291,24 @@ function pg_market_cache_note()
 }
 
 /**
+ * The smallest unit of the visitor's market currency in hundredths
+ * (pg_currency_minor_step()), 1 for a market in the base currency, whose
+ * prices are kept as typed, as the cart does (pg_market_cart_state_for()).
+ *
+ * @return int
+ */
+function pg_market_visitor_step()
+{
+    $code = pg_order_currency_code(defined('VISITOR_CURRENCY_CODE') ? VISITOR_CURRENCY_CODE : '');
+
+    if (($code === '') || ($code === pg_order_currency_code(defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : ''))) {
+        return 1;
+    }
+
+    return pg_currency_minor_step($code);
+}
+
+/**
  * A base-currency price shown to the visitor (major units): in a market,
  * converted and rounded by its rule; otherwise pg_visitor_amount(). Never
  * for an amount that is read back (a typed donation): use
@@ -303,7 +325,7 @@ function pg_visitor_price($base_amount)
     if (($display === null) && pg_market_pricing()) {
         $base_minor = round((is_numeric($base_amount) ? (float) $base_amount : 0.0) * 100);
 
-        return pg_market_price_minor($base_minor, VISITOR_CURRENCY_EXCHANGE_RATE, VISITOR_MARKET_ROUNDING) / 100;
+        return pg_market_price_minor($base_minor, VISITOR_CURRENCY_EXCHANGE_RATE, VISITOR_MARKET_ROUNDING, pg_market_visitor_step()) / 100;
     }
 
     return pg_visitor_amount($base_amount);
@@ -339,9 +361,9 @@ function pg_market_js_prices(array $prices, $field = '')
 
     foreach ($prices as $key => $value) {
         if ($field === '') {
-            $prices[$key] = pg_market_price_minor($value, VISITOR_CURRENCY_EXCHANGE_RATE, VISITOR_MARKET_ROUNDING);
+            $prices[$key] = pg_market_price_minor($value, VISITOR_CURRENCY_EXCHANGE_RATE, VISITOR_MARKET_ROUNDING, pg_market_visitor_step());
         } elseif (is_array($value) && isset($value[$field])) {
-            $prices[$key][$field] = pg_market_price_minor($value[$field], VISITOR_CURRENCY_EXCHANGE_RATE, VISITOR_MARKET_ROUNDING);
+            $prices[$key][$field] = pg_market_price_minor($value[$field], VISITOR_CURRENCY_EXCHANGE_RATE, VISITOR_MARKET_ROUNDING, pg_market_visitor_step());
         }
     }
 

@@ -349,6 +349,46 @@ function pg_link_resolve_item($item_name, $maps, $form_names = array())
 }
 
 /**
+ * Cuts the language directory off an item name (/de/about is the page
+ * "about" in German): only a prefix the site has, compared as written, the
+ * way router.php compares it.
+ *
+ * @param string $item      pg_link_parse() item
+ * @param array  $languages prefix => language code (pg_tr_prefix_map())
+ * @return array language (the prefix, '' for none), item (the rest)
+ */
+function pg_link_split_language($item, $languages)
+{
+    $item = (string) $item;
+    $slash = strpos($item, '/');
+    $first = ($slash === false) ? $item : substr($item, 0, $slash);
+
+    if (($first === '') || !is_array($languages) || !array_key_exists($first, $languages)) {
+        return array('language' => '', 'item' => $item);
+    }
+
+    return array('language' => $first, 'item' => ($slash === false) ? '' : ltrim((string) substr($item, $slash + 1), '/'));
+}
+
+/**
+ * One item name of this site resolved as the router does: the language
+ * directory cut off first (router.php routes the rest as an address without
+ * one), then pg_link_resolve_item().
+ *
+ * @param string         $item       pg_link_parse() item
+ * @param array          $maps       see pg_link_resolve_item()
+ * @param array          $languages  prefix => language code (pg_tr_prefix_map())
+ * @param array|callable $form_names see pg_link_resolve_item()
+ * @return array type, id, class (see pg_link_resolve_item())
+ */
+function pg_link_resolve_site_item($item, $maps, $languages, $form_names = array())
+{
+    $split = pg_link_split_language($item, $languages);
+
+    return pg_link_resolve_item($split['item'], $maps, $form_names);
+}
+
+/**
  * One href resolved: pg_link_parse(), then pg_link_resolve_item().
  *
  * @param mixed          $href

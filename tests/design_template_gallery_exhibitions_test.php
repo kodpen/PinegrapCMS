@@ -56,12 +56,40 @@ function _test_glx_load()
 	return $out;
 }
 
+// The calendar: every calendar of the site by month, its events opening on
+// the event page; the month slides in, and the exhibitions list and the
+// footer lead to it.
+function test_gallery_exhibitions_calendar()
+{
+	$d = _test_glx_load();
+	$cal = $d['widgets']['exhibition_calendar'];
+	pg_assert_same('calendar_view', pg_sw_widget_kind($cal['config']), 'a Calendar View widget');
+	pg_assert_same('calendar', $cal['page']);
+	pg_assert_same(array(), $cal['config']['calendar_ids'], 'every calendar of the site');
+	pg_assert_same('monthly', $cal['config']['default_view'], 'a month, the week a choice');
+	pg_assert_same('{{tab:event}}', $cal['config']['event_page_id'], 'its events open the event page');
+	pg_assert_same('starter', $cal['tree'], 'the editor\'s layout');
+	$ev = $d['widgets']['exhibition_event'];
+	pg_assert_same('calendar_event_view', pg_sw_widget_kind($ev['config']), 'a Calendar Event widget');
+	pg_assert_same('event', $ev['page']);
+	pg_assert_same('starter', $ev['tree']);
+	pg_assert_false(isset($cal['requires']) || isset($ev['requires']), 'both stand without the shop');
+	pg_assert_true(isset($d['pages']['event']['sitemap']) && $d['pages']['event']['sitemap'] === false, 'the event page is out of the sitemap');
+
+	$json = json_encode($d['pages']['calendar']['tree']);
+	pg_assert_contains('"effect":"slide-up"', $json, 'the month slides in');
+	pg_assert_contains('"effect":"fade"', $json, 'the visit note fades in');
+	pg_assert_contains('"searchSection":true', $json, 'a search section');
+	pg_assert_contains('{{page:calendar}}', json_encode($d['pages']['exhibitions']['tree']), 'the exhibitions list leads to it');
+	pg_assert_contains('{{page:calendar}}', json_encode($d['footer']), 'and the footer');
+}
+
 function test_gallery_exhibitions_pages_and_widgets()
 {
 	$d = _test_glx_load();
 	pg_assert_same(array('pages', 'widgets'), array_keys($d['part']), 'the part returns pages and widgets');
-	pg_assert_same(array('exhibitions', 'exhibition', 'exhibition_new'), array_keys($d['pages']));
-	pg_assert_same(array('exhibition_form', 'exhibitions_list', 'home_exhibitions', 'exhibition_works', 'exhibition_detail'), array_keys($d['widgets']));
+	pg_assert_same(array('exhibitions', 'exhibition', 'calendar', 'event', 'exhibition_new'), array_keys($d['pages']));
+	pg_assert_same(array('exhibition_form', 'exhibitions_list', 'exhibition_calendar', 'exhibition_event', 'home_exhibitions', 'exhibition_works', 'exhibition_detail'), array_keys($d['widgets']));
 	$known = array_flip(_test_gl_page_keys());
 	foreach ($d['pages'] as $key => $p) {
 		pg_assert_true(isset($known[$key]), "$key is a planned page");

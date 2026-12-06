@@ -55,7 +55,7 @@ function test_restaurant_assembly_template_offered()
 	pg_assert_same(109, $tpl['order']);
 	pg_assert_true(!isset($tpl['requires']), 'the template opens without the shop');
 	pg_assert_true(!empty($tpl['catalog']), 'the gift vouchers\' catalog');
-	pg_assert_same(4, count($tpl['highlights']));
+	pg_assert_same(5, count($tpl['highlights']));
 	pg_assert_same(array('root', 'public', 'registration', 'private'), array_keys($tpl['folders']));
 	pg_assert_same('elegant', $tpl['look']);
 	pg_assert_same('burgundy', $tpl['palette'], 'the palette the e-mails\' burgundy is made for');
@@ -184,7 +184,7 @@ function test_restaurant_assembly_comment_threads()
 	$tpl = _tpl_threads_tpl('pinegrap-restaurant');
 	_tpl_threads_check_no_fixed_block('pinegrap-restaurant', array(
 		'conversation_replies' => 'comments', 'email_comment' => 'comments', 'enquiry_messages' => 'comments',
-		'post_comments' => 'comments', 'reservation_messages' => 'comments',
+		'post_comments' => 'comments', 'product_reviews' => 'comments', 'reservation_messages' => 'comments',
 	));
 	$labels = array('blog_post' => lang('Comment'), 'reservation_view' => lang('Message'), 'enquiry_view' => lang('Message'),
 		'conversation' => lang('reply'));

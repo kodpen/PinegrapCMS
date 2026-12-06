@@ -441,6 +441,10 @@ function ws_channel_board_task_card($brief, $today, $priorities, $extra = array(
         // The channel's column it stands in, 0 when the channel made none
         // (channel_stages.php).
         'stage_id'       => (int) ($brief['stage_id'] ?? 0),
+        // Where the card stands outside its own column: the column's name
+        // and tone as a quiet chip ('' when named as its status).
+        'stage_chip'     => (string) ($brief['stage_chip'] ?? ''),
+        'stage_tone'     => (string) ($brief['stage_tone'] ?? ''),
         'priority'       => (string) $brief['priority'],
         'priority_label' => (string) ($priorities[$brief['priority']] ?? ''),
         'open'           => (bool) $brief['open'],

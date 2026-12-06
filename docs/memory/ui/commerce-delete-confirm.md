@@ -4,8 +4,7 @@ description: Edit State, Country, Shipping Method, Zone and Product Attribute na
 ---
 
 ## What does each Delete confirmation name?
-- Edit State: the verified shipping addresses of the state (deleted with it, rows of `view_verified_shipping_addresses.php`), then the shipping and tax zones it leaves (#4078); a state delete keeps every country, so it leaves no zone without one.
-- Edit State then names the zones it widens: a zone that lists the country and names this state and no other of it covers the whole country once the state is gone (`pg_zone_form_state_widened_counts()`, `commerce/zone-whole-country.md`); added by the tax zones hunt (2026-12).
+- Edit State: the verified shipping addresses of the state (deleted with it, rows of `view_verified_shipping_addresses.php`), then by name the shipping and tax zones it leaves and those that drop its country (`pg_store_state_zone_sentences()`, #13535); the rule: `commerce/zone-whole-country.md`.
 - Edit Country: its fixed sentence (states and addresses), then the same zone sentences for the country and its states (#4078).
 - Zone sentences: `pg_zone_form_member_delete_counts('state'|'country', $id)` and `pg_zone_form_member_delete_sentences()` in `zone_form.php`.
 - The delete removes the `zones_*_xref` and `tax_zones_*_xref` rows; a zone that loses its last country matches no address, whatever states it keeps, as checkout and tax match states only inside the zone's countries: its methods are never offered, a tax zone charges no tax. Counted "no state or country left" before the shipping screens hunt (#12937), which missed a zone keeping states. Zones are not deleted or refused: the confirmation only says so.

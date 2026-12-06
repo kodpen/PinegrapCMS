@@ -1745,6 +1745,8 @@ function pg_amazon_order_package($order, $currency, $no_address)
         // The update time, on the scale the pull is asked on: "Try again"
         // moves the pull cursor back to it.
         'placed_at'         => pg_amazon_unix_time(isset($order['lastUpdatedTime']) ? $order['lastUpdatedTime'] : ''),
+        // When the buyer placed it: the order is dated by this.
+        'ordered_at'        => pg_amazon_unix_time(isset($order['createdTime']) ? $order['createdTime'] : ''),
         'currency'          => strtoupper($order_currency),
         'customer'          => array(
             'first_name' => ($space === false) ? $name : trim(substr($name, 0, $space)),

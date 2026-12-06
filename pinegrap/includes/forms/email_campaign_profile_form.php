@@ -795,22 +795,28 @@ function pg_email_campaign_profile_closes_ring($profile_id, $pick, $follows)
 }
 
 /**
- * Why an imported "campaign sent" trigger cannot be saved, the rule the edit
- * screen applies: the followed profile must exist and must not close a ring
- * (pg_email_campaign_profile_closes_ring()).
+ * Why a "campaign sent" trigger cannot be saved, on the form and the import:
+ * the followed profile must exist, must not have become a flow and must not
+ * close a ring (pg_email_campaign_profile_closes_ring()).
  *
  * @param int        $profile_id   The profile written, 0 for a new one
  * @param int|string $pick         The profile it is to follow
  * @param array      $follows      pg_email_campaign_profile_follow_map()
  * @param array      $profile_ids  Every profile id, as keys
+ * @param int[]      $converted    The profiles a flow was made of
+ *                                 (pg_profile_flow_converted()), as keys
  * @return string  Plain text reason, '' when the trigger may be saved
  */
-function pg_email_campaign_profile_follow_problem($profile_id, $pick, $follows, $profile_ids)
+function pg_email_campaign_profile_follow_problem($profile_id, $pick, $follows, $profile_ids, $converted = array())
 {
     $pick = (is_scalar($pick) && preg_match('/^\s*\d+\s*$/', (string) $pick)) ? (int) $pick : 0;
 
     if (!$pick || !isset($profile_ids[$pick])) {
         return lang('The campaign profile it is to follow does not exist.');
+    }
+
+    if (isset($converted[$pick])) {
+        return lang('The profile it is to follow became a flow; add the e-mail to the flow instead.');
     }
 
     if (pg_email_campaign_profile_closes_ring($profile_id, $pick, $follows)) {
@@ -1288,12 +1294,18 @@ function pg_email_campaign_profile_form_validate($liveform, $profile_id = 0)
 
                 // Each profile has one action, so a profile that follows itself or a
                 // profile downstream of it has nothing that ever starts it, and
-                // queued campaigns of it would send again after every run.
-                if (
-                    ($liveform->check_field_error('email_campaign_profile_id') == false)
-                    && pg_email_campaign_profile_closes_ring($profile_id, $liveform->get_field_value('email_campaign_profile_id'), pg_email_campaign_profile_follow_map())
-                ) {
-                    $liveform->mark_error('email_campaign_profile_id', lang('A campaign profile cannot follow itself or a profile that follows it.'));
+                // queued campaigns of it would send again after every run. A
+                // profile a flow was made of makes no more campaigns: one set to
+                // follow it would join its chain and open the flow instead.
+                if ($liveform->check_field_error('email_campaign_profile_id') == false) {
+                    require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_profile_switch.php');
+
+                    $follow_problem = pg_email_campaign_profile_follow_problem($profile_id, $liveform->get_field_value('email_campaign_profile_id'), pg_email_campaign_profile_follow_map(),
+                        array_flip(array_map('intval', db_values("SELECT id FROM email_campaign_profiles"))), pg_profile_flow_converted());
+
+                    if ($follow_problem !== '') {
+                        $liveform->mark_error('email_campaign_profile_id', $follow_problem);
+                    }
                 }
 
                 break;

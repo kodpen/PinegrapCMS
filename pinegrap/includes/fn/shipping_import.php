@@ -256,19 +256,64 @@ function pg_shipping_import_entries($existing, $rows)
  */
 function pg_shipping_bulk_mark_recipient($recipient, $items, $today)
 {
-    $request = array(
+    return array(
         'id'            => (int) $recipient['id'],
         'shipped'       => true,
         'ship_date'     => (string) $today,
         'delivery_date' => (string) $recipient['delivery_date'],
-        'items'         => array(),
+        'items'         => pg_shipping_full_items($items),
     );
+}
+
+/**
+ * The items part of an update_order() recipient that ships every line in
+ * full: each line's shipped quantity is its quantity.
+ *
+ * @param  array $items order_items rows: id, quantity
+ * @return array
+ */
+function pg_shipping_full_items($items)
+{
+    $out = array();
 
     foreach ((array) $items as $item) {
-        $request['items'][] = array(
+        $out[] = array(
             'id'               => (int) $item['id'],
             'shipped_quantity' => (int) $item['quantity'],
         );
+    }
+
+    return $out;
+}
+
+/**
+ * The update_order() recipient an import sends for an address it adds a
+ * number to: the address's whole list (pg_shipping_import_entries()), the
+ * e-mail switch, and every line shipped in full, as "Mark as shipped" and
+ * "Mark Shipped Selected" do, so the Unshipped filter, the shipping report
+ * and the dashboard read the order as shipped. An address without a ship
+ * date gets today's, with its delivery date sent back as it is, because
+ * update_order() writes the two together; one with a ship date keeps it.
+ *
+ * @param  array  $recipient ship_tos row: id, ship_date, delivery_date
+ * @param  array  $entries   the tracking_numbers list
+ * @param  array  $items     the address's order_items rows: id, quantity
+ * @param  bool   $notify    whether the customer gets the shipping e-mail
+ * @param  string $today     Y-m-d
+ * @return array
+ */
+function pg_shipping_import_request($recipient, $entries, $items, $notify, $today)
+{
+    $request = array(
+        'id'               => (int) $recipient['id'],
+        'shipped'          => (bool) $notify,
+        'tracking_numbers' => $entries,
+        'items'            => pg_shipping_full_items($items),
+    );
+
+    if (in_array((string) $recipient['ship_date'], array('', '0000-00-00'), true)) {
+        $request['ship_date'] = (string) $today;
+        $request['delivery_date'] = (string) $recipient['delivery_date'];
     }
 
     return $request;
@@ -567,19 +612,11 @@ function pg_shipping_import_order($order_number, $rows, $notify)
         return $out;
     }
 
-    $request = array(
-        'id'               => (int) $recipient['id'],
-        'shipped'          => (bool) $notify,
-        'tracking_numbers' => $entries['entries'],
-        'items'            => array(),
-    );
+    $items = db_items(
+        "SELECT id, quantity FROM order_items
+        WHERE ship_to_id = '" . (int) $recipient['id'] . "' AND order_id = '" . (int) $order['id'] . "'");
 
-    // An address without a ship date gets today's; the delivery date goes
-    // back as it is, because update_order() writes the two together.
-    if (in_array((string) $recipient['ship_date'], array('', '0000-00-00'), true)) {
-        $request['ship_date'] = date('Y-m-d');
-        $request['delivery_date'] = (string) $recipient['delivery_date'];
-    }
+    $request = pg_shipping_import_request($recipient, $entries['entries'], $items, $notify, date('Y-m-d'));
 
     $outcome = update_order(array('source' => 'csv', 'order' => array(
         'id'         => (int) $order['id'],
