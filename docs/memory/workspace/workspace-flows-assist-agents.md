@@ -23,15 +23,12 @@ description: App agents (agent:<id>) and agent-mode MCP servers (mcp:<server id>
 - The request is written with `agent = 'agent:<id>'`, so it is in the agent's queue. `ws_ai_kick()` calls `ws_assist_agents_kick()`: a push door is knocked once per new job request (`sent_at` marks it); failed knocks are retried by `ws_agent_knocks_retry()`.
 - `GET /workspace/agent-requests/{id}/brief` answers `ws_assist_agent_brief()`: `ws_assist_claude_brief($row, $as)` with the agent's application (token, reads) and its own routes.
 - Claim refuses 409 `closed` for an ended job and logs the reads (`ws_assist_claude_claimed()`); answer (`ws_assist_agent_api_answer()`) takes words only; fail (`ws_assist_agent_api_fail()`) shows the reason on the card, nothing in the channel.
-- Its card is written through the agent's application via its owner, else the actor (`ws_assist_agents_card_writer()`).
+- Card: the agent's application via its owner, else the actor (`ws_assist_agents_card_writer()`); the record names it by `ws_assist_agents_name()`.
 
 ## How does an MCP agent get the job?
-- `ws_assist_agents_kick()` claims one queued `mcp:` job request a call; `ws_assist_mcp_run()` sends the preamble (`ws_ai_agent_preamble()`) around `ws_assist_mcp_handover_text()` to the server's agent tool, logged in `ws_mcp_calls`.
-- A tool whose calls wait for approval, an answer given as a task, or an error fails the request.
-- The answer is read by `ws_assist_mcp_answer_split()`: its words, and the changes of a closing ```json {"changes": [...]} block. `ws_assist_mcp_store()` checks them as proposals, leaves out those the gate refuses (a `refused` log line) and holds the job's limit; `ws_assist_claude_answer($row, $text, false)` then logs, items and applies them.
-- Its card is written in the actor's name with no application, as the MCP agent's answers are.
+- `workspace-flows-assist-agents-mcp.md`.
 
-## What was not tried?
-- No sandbox run of a live app agent or MCP server taking a job in AB23 (no screen beside the box's select).
+## What was tried?
+- Sandbox (AB23): a stub app agent (poll, tier 2) with its own key: list, claim, brief, a page read and a change with the token, answer; one `proposed` line, the job waiting. `ws_assist_gate()` on that job with the page area at Applies: `apply` at tier 2, `propose` at tier 1. No live MCP agent ran a job.
 
 Related: docs/memory/workspace/workspace-flows-assist-claude.md, docs/memory/workspace/agent-registry.md
