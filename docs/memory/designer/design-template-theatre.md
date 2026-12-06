@@ -18,9 +18,9 @@ description: Theatre template (pinegrap-theatre): productions and performances a
 - Not built: seating, a dated performance ticket, capacity, member pricing, Gift Aid.
 
 ## What is the pth- look?
-- `pth-brand`, `pth-display`, `pth-eyebrow`, `pth-hero`, `pth-lift` (off under reduced motion), `pth-stat`, `pth-price`, `pth-date` (a fixed column in the performance rows), `pth-quote`; Playfair Display headings, Karla body. Field ids `th-`. No fixed date or year in the sample; no `opacity-*` on text.
+- `pth-brand`, `pth-display`, `pth-eyebrow`, `pth-lift` (off under reduced motion), `pth-stat`, `pth-price`, `pth-date` (a fixed column in the performance rows), `pth-quote`; Playfair Display headings, Karla body. Field ids `th-`. No fixed date or year in the sample; no `opacity-*` on text.
 - Turkish: "yapım", "temsil", "sezon", "Tiyatro Dostları", "salon kiralama", "gençlik tiyatrosu"; it says "The Season", "Theatre Stage", "Run Dates", "The Production" because the bare keys mean other things.
-- Block family: [[designer-blocks-theatre]] (`theatre-1`); pages rebuilt on it: `theatre-2`.
+- Block family: [[designer-blocks-theatre]] (`theatre-1`); pages on it in 2.0.0: [[design-template-theatre-pages]].
 
 ## Which tests cover it?
 - `design_template_theatre_test.php` (data, shared parts, `_test_th_page_keys()`), one `…_<part>_test.php` per part; `…_assembly_test.php`: page order, widgets placed once, placeholders, `requires`, search sections, `pth-` rules, six comment threads and the reply card, samples, Google reviews.
