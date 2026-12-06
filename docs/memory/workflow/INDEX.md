@@ -931,7 +931,7 @@
 - decisions-made-workspace-6.md: Decisions list, workspace part 6 (2026-11-01 on): calendar move writes a due date back; the pinned My Notes row opens the Workspace list; the list's top and the tour's place; flow draft card read-only
 - decisions-made-workspace-60.md: Decisions made, workspace part 60 (2026-12-05): a browser in one guest room that opens another room's link is asked; the person opens the new one or stays, no link spent unasked
 - decisions-made-workspace-61.md: Decisions made, workspace part 61 (2026-12-06): the Board tab gets its third view "Timeline" as drawn, in two steps, the view first and moving a bar second; no schema change
-- decisions-made-workspace-62.md: Decisions made, workspace part 62 (2026-12-06): a channel's own task fields (BD10) and a read-only share link of a channel's board (BD12) are built in 2026.11.0, with their schema
+- decisions-made-workspace-62.md: Decisions made, workspace part 62 (2026-12-06): a channel's own task fields (BD10) and a read-only share link of a channel's board (BD12) are built in 2026.11.0 as drawn, with their schema
 - decisions-made-workspace-7.md: Decisions list, workspace part 7 (2026-11-06 on): the agent channel: an agent's own messages, how far an unattended flow goes, decision marks, the loop-guard text, agents woken from the channel
 - decisions-made-workspace-8.md: Decisions list, workspace part 8 (2026-11-07 on): note groups and tabs, PIN locks, note media; agents as people in agent channels; the owner's own account answers an agent's question
 - decisions-made-workspace-9.md: Decisions list, workspace part 9 (2026-11-08 on): agent channels by slash command, decisions apart; markable agent messages; memory by title; GitHub OAuth; SVG canvases; model assistant vs ai_access

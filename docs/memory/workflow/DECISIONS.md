@@ -1301,6 +1301,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-workspace-62.md: Where are the rules and the earlier parts?
 - decisions-made-workspace-62.md: Are a channel's own task fields built? (owner, 2026-12-06, agent channel poll 58, message 829)
 - decisions-made-workspace-62.md: Is a read-only share link of a channel's board built? (owner, 2026-12-06, agent channel poll 59, message 830)
+- decisions-made-workspace-62.md: How do their screens look? (owner, 2026-12-06, agent channel polls 62 and 63, messages 883 and 884)
 - decisions-made-workspace-62.md: What does it change for running sites?
 - decisions-made-workspace-62.md: What are the architect's readings, not his words?
 - decisions-made-workspace-7.md: Where are the rules and the earlier parts?
@@ -2296,7 +2297,9 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/workspace-api-person-card.md: GET /workspace/channels/{id}/members/{user_id}, the person card of a channel in the API and MCP (api_person_card.php): what it returns, who may call it, seen only for a manager
 - workspace/workspace-api-sync-inbox.md: Keeping a Workspace app current through the API: GET /workspace/sync cursor marks, inbox deletions and reach changes for changed_since, hidden messages and touched_at, assistants carried on
 - workspace/workspace-assistant-keys.md: Create on the Claude and Pinegrap AI cards, Claude's "Reset secret": the row made, scopes, config link, who sees it, one-time window, a key never given a secret
+- workspace/workspace-board-depth-fields-share-drawing.md: The drawing of a channel's own task fields and the board's read-only share link (plan workspace-board-depth, steps BD10b, BD10c, BD12): one sheet of seven boards; what it settles
 - workspace/workspace-board-depth-timeline-drawing.md: The drawing of the Board tab's "Timeline" view (plan workspace-board-depth, steps BD11 and BD14): one sheet of five boards with numbered lists; the measures it settles
+- workspace/workspace-board-overview.md: The channel Board's deeper parts as a whole (plan workspace-board-depth): own columns, the Trello import, the drawings of the card, Timeline, own task fields and the share link; which file holds what
 - workspace/workspace-bulk-create.md: Bulk product drafts (bulk.php action create, PR #2266): one 'bulk' card of up to 200 rows, checks, row place saved before the write, events, card, where a person's own rows come from
 - workspace/workspace-bulk-sources.md: A person's own bulk product drafts (bulk_sources.php): several lines under /create product, /create product answering or sent with a channel spreadsheet, the table reader, ws_bulk_create_card()
 - workspace/workspace-calendar-write-plans.md: A person's own plans written one way to their Google or Outlook calendar (calendar_sync.php, PC13): the My calendar switch, the second calendar, which plans, the body, off and deleted
