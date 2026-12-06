@@ -291,6 +291,7 @@
 - volunteer-document-upload.md: "Upload a new one" under My documents (VS4c): who uploads, the kind, number and date checks, PDF or picture by first bytes, 10 MB cap, 20 documents, the stored row and the Open links
 - volunteer-events.md: Volunteer shift events (VS8): applied, approved, shift signed up and unfilled, checked in, hours approved; where each is announced, after the shift lock; the catalogues
 - volunteer-hours.md: Volunteer check-in and hours (VS6): a place's QR poster, volunteer_check_in.php, the Hours tab's list of the day, "Did not come" after 30 minutes, hours approval, hours outside a shift [decision: decisions-made-product-172.md]
+- volunteer-link-session.md: What a volunteer's signed link opened in a browser lets that session do, and how a new "Send sign-up link" ends it (#13882)
 - volunteer-messages.md: Volunteer passes of the general job (VS5): unfilled-shift call, day-before reminder, document notices; channels, 09-20 hours, SMS kind volunteer, Shift calls switch
 - volunteer-overview.md: Start file of the volunteer cluster: what volunteer shifts are, which decisions bind them, which memory file holds each part, how a new part is added
 - volunteer-programmes.md: Contacts › Volunteers (VS2): the programmes list, a programme's Set-up rows, applications from its form with Approve, the Volunteers tab and the profile drawer; who sees what

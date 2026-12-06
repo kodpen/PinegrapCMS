@@ -182,6 +182,7 @@
 - bug-hunt-areas-document-to-page.md: Bug hunt "Page from a document" (2026-11-26, PR #11769): seven faults fixed (file pick, pictures, words, how much was read), what read clean, the two faults left built in PR #11792
 - bug-hunt-areas-docx-tables.md: Bug hunt of Word tables in the file window (2026-12-05): a table put in, rows and columns put in or deleted (office_docx_table.php); what was fixed, what read clean, what was left
 - bug-hunt-areas-ebay-etsy.md: Bug hunt of the eBay and Etsy marketplace connectors (2026-12-01): what was read, the two faults fixed, issue #12742, the screens opened on a sandbox, what read clean and what was left open
+- bug-hunt-areas-ecommerce-settings-rows.md: Bug hunt of Site Settings › Ecommerce rows (2026-12-06, #13889): Payment methods line, Turkish group filter, gateway rows with the store off fixed; what read clean; #13893
 - bug-hunt-areas-email-preferences-privacy-centre.md: Bug hunt of the e-mail preferences address proof (EP1) and the Privacy centre's first-use steps PC1-PC5 (2026-12-03): two faults fixed, one issue, what read clean
 - bug-hunt-areas-erp-account-prices-quote-templates.md: The bug hunt in an ERP account's own prices and the quote templates (2026-12-04): three faults fixed, one issue opened (#13176), what was read clean [decision: decisions-made-product-9.md]
 - bug-hunt-areas-erp-accounts-import-forms.md: The bug hunt of the ERP account forms, quick add, the accounts list, the accounts CSV import and the tax number lookup (2026-12-04): what it fixed, what it read clean
@@ -263,6 +264,7 @@
 - bug-hunt-areas-mail-domain-health.md: Bug hunt of the e-mail sending domain health card (2026-12-05, #13796): the SPF, DKIM and DMARC checks of Site Settings › E-mail sending › Sending domain; five fixes, what read clean, what is left
 - bug-hunt-areas-mail-imap.md: Bug hunt of Workspace mail reading and answering (IMAP client, fetch, reply, settings), 2026-12-05, #13744: four faults fixed; what read clean, what was left
 - bug-hunt-areas-mail-phone.md: Bug hunt of Workspace phone conversations (mail_phone.php, 2026-12-05, PR #13626): three ingest faults fixed (answer window time, twin delivery, archived channel), what read clean, issue #13630
+- bug-hunt-areas-mail-sending-rows.md: Bug hunt of Site Settings › E-mail sending's folded rows (PR #13888): the campaign job switch read as the job reads it, an account way beside a service that cannot send, what read clean
 - bug-hunt-areas-mailbox-add.md: Bug hunt of Site Settings › E-mail › Mailboxes › Add a mailbox, the three-step sheet (2026-12-05, #13655): five faults fixed, what read clean
 - bug-hunt-areas-main-menu-counts.md: The bug hunt of the main menu's counts (MB1-MB4), night of 2026-11-29: the Forms count kept for one person, the Workspace row's hover after a repaint, what read clean
 - bug-hunt-areas-main-menu-redraw.md: The bug hunt of the main menu after its redraw (MI1-MI3, MZ1), 2026-11-24: the rail's row names for a screen reader, the phone drawer's focus, what read clean
@@ -315,6 +317,7 @@
 - bug-hunt-areas-page-experiments.md: The bug hunt of page experiments (2026-12-01, page-experiments of bug-hunt-areas-15): the five faults fixed in #12745, what was read clean, the screens on a sandbox
 - bug-hunt-areas-page-facts.md: Bug hunt of page facts (area 106, 2026-12-05): elements shown by the visit's facts and the page's record; nothing to fix in page_facts.php, one issue (#13420), what was read clean
 - bug-hunt-areas-page-revisions.md: The bug hunt of page revisions (2026-12-05, PR #13798): three History faults fixed, the page id reuse left as issue #13808 (fixed on the create side), what was read clean [decision: decisions-made-product-171.md]
+- bug-hunt-areas-page-type-pane.md: Bug hunt of the designer's Page Type pane (includes/fn/page_type_pane.php, edit_page.php?properties=1, #13890): the type change leftovers it fixed, the issues it opened, what read clean [decision: decisions-made-product-173.md]
 - bug-hunt-areas-page-versions-publish.md: The bug hunt of page drafts, scheduled publishing and revisions (2026-11-24, hunt 35): the three faults fixed, the finding left as an issue, what was read clean
 - bug-hunt-areas-page-vitals.md: Bug hunt of real-user page speed (page_vitals.php, pg_vitals.src.js, Speed section, reports/vitals) on 2026-12-05: two faults fixed, what read clean
 - bug-hunt-areas-pages-list.md: Bug hunt of the Pages list (view_pages.php, includes/fn/page_list.php, edit_pages.php, 2026-12-05, PR #13765): the mobile Style column fault fixed and what was read clean
@@ -362,6 +365,7 @@
 - bug-hunt-areas-prototype-view.md: Bug hunt of the Prototype view's site map (PF2), Status lens (PF3) and Flows tab (PF4) on 2026-12-02 (#12939): five faults fixed, what read clean, what was left
 - bug-hunt-areas-publish-check-server.md: Bug hunt of the designer's Publish check, server side (2026-11-26): three faults fixed in seo_check and the weight measure, what was read clean
 - bug-hunt-areas-publish-new-version.md: The publish-new-version bug hunt (2026-11-29, #12490): a live page's new version and the Publish check's Content group, what it fixed and what read clean
+- bug-hunt-areas-quickbooks-connection.md: Bug hunt of the QuickBooks connection and its Connections page (2026-12-06, PR #13892): the three faults fixed, what read clean
 - bug-hunt-areas-quiet-hours.md: The bug hunt of Workspace quiet hours (2026-12-06): three faults fixed, the banner leak on another wake left as issue #13837, what read clean
 - bug-hunt-areas-record-edit-in-place.md: Bug hunt of record edit in place ("Edit content here", "Edit this record's content", 2026-11-26): what was fixed, what read clean, what was left [decision: here]
 - bug-hunt-areas-record-files-designed.md: Bug hunt of record uploads on designed pages (includes/record_files.php, 2026-12-05, PR #13648): the four faults fixed, what read clean, what was left and why
