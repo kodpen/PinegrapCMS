@@ -3950,6 +3950,10 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
                 'remove_tail' => '&send_to=' . urlencode(isset($_SERVER['REQUEST_URI']) ? (string)$_SERVER['REQUEST_URI'] : '/')
                                  . '&token=' . rawurlencode(isset($_SESSION['software']['token']) ? (string)$_SESSION['software']['token'] : ''),
                 'page_url'    => function ($page_id) use ($base_path) { return $base_path . get_page_name((int)$page_id); },
+                // The address the form shows, as the recipient loop reads it.
+                'field'       => $_eo_lf_rows ? function ($rid, $f) use ($_eo_lf_rows) {
+                    return $_eo_lf_rows->get_field_value('shipping_' . (int)$rid . '_' . $f);
+                } : null,
             )));
         }
 
