@@ -15,10 +15,10 @@ module: store_credit_mails
 
 ## How does the notice go once without a column?
 - No `notified` column: like booking reminders (`booking-messages.md`), the pass keeps its last time in `config_text` `credit_mails_at`, claimed before sending (`platform/job-pass-time-claim.md`; a pass that dies loses notices, never doubles them); a first pass looks back 15 min, a pass after a long stop at most two days (`pg_credit_mail_window_start()`).
-- `pg_credit_expiring_due()` (pure): the moment (end − 14 days) fell in (last, now], the card has not ended, has a balance and was written before the moment (a card given with less than 14 days left gets no notice; its issued mail names the last day).
+- `pg_credit_expiring_due()` (pure): the moment (end − 14 days) fell in (last, now], the card can still pay (`pg_credit_card_open()`: not ended, a balance, no staff-set `expiration_date` gone by) and was written before the moment (a card given with less than 14 days left gets no notice; its issued mail names the last day).
 
 ## What does the expiry pass do?
-- Same job call, after the notices: cards with `user_id` > 0, balance > 0 and `expires_at` ≤ now (200 a pass) are closed by `pg_credit_expire_card()`: balance 0 over the one read (an order spending it meanwhile wins), note line "Store credit expired on <date> with <amount> unused.", audit `revoke` with `void_reason` `expired`, one activity line per pass.
+- Same job call, after the notices: cards with `user_id` > 0, balance > 0 and `expires_at` ≤ now (200 a pass) are closed by `pg_credit_expire_card()`: balance 0 over the one read (an order spending it meanwhile wins), note line "Store credit expired on <date> with <amount> unused." (the day `expires_at` fell on, `pg_credit_expired_on()`, not the pass day), audit `revoke` with `void_reason` `expired`, one activity line per pass.
 - Only `expires_at` ends a card here; a staff-set earlier `expiration_date` already stops it at checkout and is not closed by the job.
 - `pg_credit_staff_card_state()` reads a card past `expires_at` as expired whatever is left, so a closed card shows Expired, not Used (staff screen and My Account).
 
