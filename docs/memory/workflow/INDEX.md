@@ -271,6 +271,7 @@
 - bug-hunt-areas-messages-area.md: The bug hunt of the Communication area's tabs and gates (2026-12-05): the Incoming e-mail tab left out while its screen would refuse, what was read clean
 - bug-hunt-areas-messages-sends.md: The bug hunt of Communication › Sends, its list and its figures (2026-12-05): four faults fixed, the Run now question left as #13748, what was read clean
 - bug-hunt-areas-migration-steps-11.md: Bug hunt of the 2026.11.0 migration steps (area 13, #11376): no fault; run twice, cut off at 57 points, paused, upgraded from a real 2026.4.10 install, tables of schema-46 to -49 matched
+- bug-hunt-areas-minimum-order.md: Bug hunt of a contact group's minimum order (2026-12-06, #13836): what was read, the two faults fixed (market cart currency, deleted group), what was left and why
 - bug-hunt-areas-model-assistants.md: Bug hunt of Workspace model assistants (2026-12-05, #13654): model_agents.php, its calls to OpenAI-compatible and Anthropic APIs, settings and replies; four fixes, what read clean, what is left
 - bug-hunt-areas-multi-language-pages.md: Bug hunt 32, multi-language pages (#11423): the language lost on a payment's return and in the form sender's subject, what was read clean, what needs an order language column
 - bug-hunt-areas-my-library.md: Bug hunt of the designer's My library (2026-11-26): an item saved, inserted as a copy, managed, exported and imported as a file; what was fixed, what read clean, what was left [decision: here]

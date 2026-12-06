@@ -142,7 +142,7 @@ description: Generated from the module field of the memory files: each includes/
 - `currency_list_edit`: [[list-table-quick-edit-currencies]]
 - `currency_rates`: [[exchange-rates-update]], [[visitor-currency-zero-rate]]
 - `custom_form`: [[bug-hunt-areas-form-submissions]], [[bug-hunt-areas-form-submissions-2]], [[bug-hunt-areas-newsletter]], [[bug-hunt-areas-site-forms-builder]], [[collection-template-refs]], [[custom-form-awaits-reply]], [[custom-form-condition-rows]], [[custom-form-field-rules]], [[custom-form-group-rule]], [[custom-form-max-length]], [[custom-form-page-copy]], [[custom-form-private-access-expiry]], [[custom-form-rule-conditions]], [[custom-form-shown-when]], [[custom-form-upload-placement]], [[form-field-errors]], [[form-field-errors-before-sending]], [[registration-gate-form-submitter]], [[sms-consent-custom-form]]
-- `custom_form_kind`: [[custom-form-kind]], [[custom-form-scale]], [[custom-form-table]]
+- `custom_form_kind`: [[custom-form-kind]], [[custom-form-ranking]], [[custom-form-scale]], [[custom-form-table]]
 - `custom_form_steps`: [[bug-hunt-areas-form-submissions-2]], [[custom-form-open-slots]], [[custom-form-steps]], [[form-field-errors-before-sending]]
 - `customer_rhythm`: [[bug-hunt-areas-customer-rhythm]], [[customer-rhythm]], [[customer-rhythm-rules]]
 - `customer_rhythm_link`: [[customer-rhythm-reorder-link]]
