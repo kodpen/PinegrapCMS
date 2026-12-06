@@ -45,6 +45,23 @@ function pg_duplicate_folder_keywords($fields) {
     return $keywords;
 }
 
+// Why a folder may not be duplicated: 'root' for the root folder, 'bin' for
+// the Recycle Bin and every folder inside it (a copy of the bin would be an
+// ordinary folder that puts its binned pages back on the site), else ''.
+// $bin_ids is pg_recycle_bin_folder_ids(). Pure.
+function pg_duplicate_folder_refusal($folder, $bin_ids) {
+
+    if ((int) ($folder['parent'] ?? 0) === 0) {
+        return 'root';
+    }
+
+    if (in_array((int) ($folder['id'] ?? 0), array_map('intval', (array) $bin_ids), true)) {
+        return 'bin';
+    }
+
+    return '';
+}
+
 function duplicate_folder($request) {
 
     $folder = db_item(
@@ -65,8 +82,14 @@ function duplicate_folder($request) {
         return error_response(lang('Sorry, the folder could not be found.'));
     }
 
-    if (!$folder['parent']) {
+    $refusal = pg_duplicate_folder_refusal($folder, pg_recycle_bin_folder_ids());
+
+    if ($refusal === 'root') {
         return error_response(lang('Sorry, you may not duplicate the root folder.'));
+    }
+
+    if ($refusal === 'bin') {
+        return error_response(lang('Sorry, the folder could not be found.'));
     }
 
     $new_folder = $folder;
