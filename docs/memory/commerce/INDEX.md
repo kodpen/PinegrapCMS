@@ -315,7 +315,7 @@
 - order-legal-documents.md: Legal documents (pre-information form, distance sales contract): settings, templates, order_documents, kept copy for customer and staff, receipt attachments, panel card [decision: decisions-made-product-83.md]
 - order-list-product-filter.md: All Orders' exact product filter (product_id=) beside the Product Name search; what Edit Product's Performance card links open (#13145)
 - order-mark-shipped.md: "Mark as shipped" on View Order's shipment card (DW1, #12335): what it writes, where it is drawn, the line about the shipping e-mail, the bulk confirmation's text, pg_order_shipped_mail_status() [decision: here]
-- order-oversold-warning.md: Oversold warning (#10682): a sale line short of stock with back orders off raises one oversold bell line per order; the order screen notes "Taken from stock: a of b"
+- order-oversold-warning.md: Oversold warning (#10682): a sale line short of stock with back orders off raises one oversold bell line per order; the order screen notes "Taken from stock: a of b" [decision: decisions-made-product-181.md]
 - order-page-stored-figures.md: Order view (My Account) and receipt page/e-mail show a placed order's own orders.discount, tax and total (pg_order_page_figures), never the session cart's order_discount; what an unplaced order shows
 - order-payment-method-normalization.md: submit_order.php payment_method normalization to the four constants, the Pay With Iyzico ENUM addition (4.48) and the old Turkish layout cause.
 - order-preview-later-recipient-shipping.md: The classic Order Preview shows and counts the shipping of a recipient whose lines all start later, as submit_order.php charges it
@@ -352,7 +352,7 @@
 - order-screen-side-panel.md: View Order's side panel (Customer, Billing, Order Information) and Payment card with the totals (OS2, #11139): address block, "Same as the shipping address", the contact's order count, no sticking
 - order-screen-toolbar.md: The order screen's toolbar (view_order.php): which buttons stay on the bar, which are rows of the three-dots menu, why menu rows lost their colours
 - order-status-moves.md: pg_order_status_move(), the one order status rule the API and the Workspace follow; cancel only through process_order_cancellation(), restore only through its helper; full refund cancels (PR #1500)
-- order-stock-taken.md: order_items.stock_taken and stock_returned (steps 11.0.268, 11.0.299): what a sale took, who writes it, the put-back that gives only that and records it, the take again on restore [decision: decisions-made-product-141.md, decisions-made-schema-62.md]
+- order-stock-taken.md: order_items.stock_taken and stock_returned (steps 11.0.268, 11.0.299): what a sale took, who writes it, the put-back that gives only that and records it, the take again on restore [decision: decisions-made-product-141.md, decisions-made-product-181.md, decisions-made-schema-62.md]
 - order-template-installment-row.md: The built-in order receipt and order view layouts (includes/templates/order_receipt.php, view_order.php) print the instalment rows, so their rows add up to the Total
 - order-totals-overview.md: Order totals (a coupon's 1 kurus gap) across checkout, order pages and the ERP invoice: who works them out, who reads the header, rounding, where a kurus may differ and what is decided [decision: here]
 - order-view-legal-documents.md: Order view links to the legal documents and KVKK copy kept with the order: __legal_*_url tokens, has_legal_* flags, starter card, cards added after older layouts, none in the e-mail
@@ -577,7 +577,8 @@
 - tiktok-shop-categories.md: TikTok Shop categories and attributes on the Listings view: a shop's tree under tiktok:<region>, v2 or v1 by market, unusable leaves left out, sales attributes as variant rows
 - tiktok-shop-connection.md: TikTok Shop marketplace accounts: the tiktok_shop connect provider (service ID, own authorize page and token address), the signed call, shop and warehouse selects
 - tiktok-shop-listings.md: TikTok Shop listings: refusals before any call, pictures as files, one product with a SKU a product, price in the shop's currency, weight in kg, audit read back as listing status
-- tiktok-shop-orders.md: TikTok Shop orders by the scheduled pull (Get Order List by update time, details 50 a call) into mp_import_order(), one package a TikTok package, UNPAID and ON_HOLD left waiting [decision: decisions-made-product-181.md]
+- tiktok-shop-orders.md: TikTok Shop orders by the scheduled pull (Get Order List by update time, details 50 a call) into mp_import_order(), one package a TikTok package, UNPAID and ON_HOLD left waiting
+- tiktok-shop-package-change.md: A TikTok Shop package whose id changes after import (a package given later, a split) comes back from the pull cancelled and its order is cancelled; a combine is a known gap (#13096) [decision: decisions-made-product-181.md]
 - tiktok-shop-privacy-rule.md: Privacy centre rule "TikTok Shop orders" (tiktok_shop_orders, off, 30 days at most) built on Amazon's; a revoked authorization starts nothing [decision: here]
 - tiktok-shop-search-products.md: How the TikTok Shop connector reads Search Products by seller SKU: every page by next_page_token up to ten, why (a deleted product keeps its SKUs), who uses it
 - tiktok-shop-shipment.md: TikTok Shop parcel reported with Ship Package (self_shipment): the package's delivery option, its shipping provider matched from the parcel's carrier, the refusals and their reasons

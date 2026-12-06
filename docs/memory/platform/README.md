@@ -30,7 +30,7 @@ Server config, router, redirects, updates and TLS, system status, images and upl
 
 ## Clusters
 
-- `messages-area-*`: 7 files.
+- `messages-area-*`: 8 files.
 - `object-storage-*`: 7 files.
 - `office-docx-*`: 18 files; start at `office-docx-overview.md`.
 - `office-formula-*`: 6 files.
