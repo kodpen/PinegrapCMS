@@ -58,6 +58,16 @@ function pg_products_import_read_row($handle, $separator)
     return fgetcsv($handle, 0, $separator, '"', '\\');
 }
 
+// Write one row of a converted spreadsheet for pg_products_import_read_row():
+// a cell ending in a backslash keeps its closing quote
+// (pg_sheet_import_csv_line(), includes/fn/sheet_import.php). fputcsv() left
+// it to be read as escaped, and the next cell was swallowed into the cell, so
+// the row's columns moved one place.
+function pg_products_import_write_row($handle, $row)
+{
+    return fwrite($handle, pg_sheet_import_csv_line($row, ','));
+}
+
 // Turn an uploaded spreadsheet into a CSV file and return its path.
 //
 // $sheet is the worksheet to read, 0 for the first: a workbook with more
@@ -164,7 +174,7 @@ function pg_products_import_sheet_to_csv($source_path, $kind, &$error, $sheet = 
             $row[] = '';
         }
 
-        fputcsv($handle, $row, ',', '"', '\\');
+        pg_products_import_write_row($handle, $row);
     }
 
     fclose($handle);
@@ -579,7 +589,7 @@ function pg_products_import_xlsx_to_csv($source_path, &$error, $sheet = 0)
 
         ksort($row);
 
-        fputcsv($handle, $row, ',', '"', '\\');
+        pg_products_import_write_row($handle, $row);
         $written++;
     }
 

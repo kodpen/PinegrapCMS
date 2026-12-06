@@ -53,3 +53,26 @@ function test_products_import_reads_a_long_row_whole()
 	pg_assert_same(0, substr_count($source, 'fgetcsv($handle, 100000'), 'no line limit in the importer');
 	pg_assert_same(2, substr_count($source, 'pg_products_import_read_row($handle, $separator)'), 'heading and rows read through the helper');
 }
+
+// A spreadsheet cell ending in a backslash (a Windows path, an escaped text)
+// keeps its row's columns in place once converted: written with fputcsv()
+// its closing quote was taken as escaped, and the next cell (the price)
+// was swallowed into it.
+function test_products_import_converted_cell_ending_in_a_backslash()
+{
+	$path = tempnam(sys_get_temp_dir(), 'pgimp');
+	$handle = fopen($path, 'w');
+	pg_products_import_write_row($handle, array('name', 'details', 'price'));
+	pg_products_import_write_row($handle, array('A1', 'files in C:\\temp\\', '12,50'));
+	pg_products_import_write_row($handle, array('B2', 'say \\"hi\\"', '3'));
+	fclose($handle);
+
+	$rows = import_products_hunt_test_rows((string) file_get_contents($path));
+	unlink($path);
+
+	pg_assert_same(array('A1', 'files in C:\\temp\\', '12,50'), $rows[1], 'trailing backslash');
+	pg_assert_same(array('B2', 'say \\"hi\\"', '3'), $rows[2], 'backslash before a quote');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/import_products_f.php');
+	pg_assert_same(0, substr_count($source, 'fputcsv($handle'), 'both converters write through the helper');
+}
