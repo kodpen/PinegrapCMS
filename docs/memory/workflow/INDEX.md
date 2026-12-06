@@ -56,6 +56,7 @@
 - bug-hunt-areas-address-autocomplete.md: Bug hunt of address autocomplete (2026-12-02): what was read, the four faults fixed (state match, stale state, İl in the İlçe box, stale list), what read clean, issue #12866
 - bug-hunt-areas-ads-ad-regions.md: The bug hunt in Ads and ad regions (2026-12-04): what was fixed, what was read clean, the issue it opened, what is left
 - bug-hunt-areas-advanced-filters.md: Bug hunt of the list screens' Advanced Filters (2026-12-06, #13909): Submitted Forms reopened on stale forms and the shipping report's 2000/2030 links fixed, what read clean
+- bug-hunt-areas-affiliate-sign-up-widget.md: Bug hunt of the Affiliate Sign Up Form system widget (2026-12-06): the two faults fixed, the signed-out visitor issue, what read clean
 - bug-hunt-areas-affiliates-points.md: Bug hunt of affiliates and reward points (2026-12-01): faults fixed, the recurring-commission issue, what read clean
 - bug-hunt-areas-agent-activity.md: Bug hunt of the Workspace Agents card activity (2026-12-05, #13598): four fixes to Ask again, Cancel and the counts, what read clean, what is left
 - bug-hunt-areas-agent-channel-tools.md: The bug hunt in the agent channel's tools (plan agents-channel-tools CT1-CT4), 2026-12-01: the fault fixed, the screen check, what was read clean
@@ -148,6 +149,7 @@
 - bug-hunt-areas-code-view.md: The bug hunt of the visual designer's Code view (style_designer_code.js, 2026-11-26, #12006): the five faults fixed, what was read clean, what was not run
 - bug-hunt-areas-collection-pages.md: Bug hunt of "New collection with pages" (2026-12-01, #12750) on a sandbox at 1,440 and 390 px; a card's second link and the phone sheet fixed, issue #12751 for the folder name
 - bug-hunt-areas-collection-rows.md: Bug hunt of collection rows (2026-12-05): the Record rows list, writer, site form, delete and History, outside writes; three fixes, what read clean, what is left
+- bug-hunt-areas-comment-list-edit.md: Bug hunt of the Comments list and its quick edit (2026-12-06, PR #14139): two faults fixed (sort values after a save, stars on product questions), what read clean, what was left
 - bug-hunt-areas-comments-recent.md: Bug hunt of the Comments widget's recent mode, kind comments_recent (2026-12-05): no fault found; the gates, statements, merge, links and renderer that read clean
 - bug-hunt-areas-comments-reviews.md: Bug hunt 23, page comments and product reviews (2026-11-24): links in a comment's text, a deleted page's comment notifications, the deleted product finding, what read clean
 - bug-hunt-areas-common-dynamic-regions.md: Bug hunt of the common and dynamic regions (2026-12-06, PR #13918): the inline region save's refusals, status codes and repeated page region saves fixed; one issue (#13924); what read clean [decision: decisions-made-product-175.md]
@@ -268,6 +270,7 @@
 - bug-hunt-areas-forms-api-mcp.md: Bug hunt of the forms API and the MCP form tools (2026-12-02): five faults fixed (kind choices, update checks, removed, consent line), what read clean, the screens opened, what was left
 - bug-hunt-areas-geliver-driver.md: The Geliver label driver bug hunt (2026-12-05, #13699): four faults fixed, what was read clean against the public reference, what was left
 - bug-hunt-areas-german-panel.md: Bug hunt of the German panel (2026-12-01, PR #12766): what it fixed, issues #12772 (date pattern) and #12773 (sheet decimal comma), what read clean
+- bug-hunt-areas-gift-card-list-edit.md: Bug hunt of the All Gift Cards list quick edit (2026-12-06): the Site Log code, the notes guard, the balance typed again; what was read clean
 - bug-hunt-areas-gift-cards-store-credit.md: The bug hunt of gift cards and store credit (area 52, 2026-11-24): partial redemption, the cancelled credit refund's gift card part, the cancel refund line; what was read clean
 - bug-hunt-areas-github-links.md: Bug hunt of 2026-12-05 in the Workspace's GitHub repository links (#13814): three faults fixed, one bug issue (#13820), what read clean
 - bug-hunt-areas-google-analytics-card.md: The bug hunt in the Google Analytics card (2026-12-05, #13785): a failed reading now shown beside the kept figures, source shares of every session, a reading kept off a property chosen meanwhile
@@ -440,6 +443,7 @@
 - bug-hunt-areas-record-write-on-page.md: Bug hunt of writing a record on its page (the Content tab, New post, Fields not on this page, 2026-12-05): what was fixed, what read clean, what was left
 - bug-hunt-areas-redirects-urls.md: The bug hunt of redirects and URL handling (2026-11-24, hunt 22): the three faults fixed, the findings left for a decision, what was read clean
 - bug-hunt-areas-referral-programme.md: Bug hunt of the referral programme (2026-12-02): My Account part, link and arrival, take-back, referral sources and their routes; what was fixed, what read clean
+- bug-hunt-areas-referral-report.md: Bug hunt of the Referrals Report (2026-12-06): months, rewards, money, top referrers, time zone, access; top referrers named and linked by contact rights, one issue opened
 - bug-hunt-areas-referral-rewards.md: Bug hunt of the referral rewards (2026-12-05): the signed code, pg_referral_check(), the reward at completion, its take-back and restore; one fault fixed (#13786), what read clean
 - bug-hunt-areas-registration-entrance.md: Bug hunt of the Registration Entrance (2026-12-06, #14095): send_to as a list, passwords printed back, a login field refusing usernames, the KVKK box of a custom layout
 - bug-hunt-areas-release-bundle.md: Bug hunt of publishing and taking back a release bundle (agent channel message 10241, area a, #10614): five faults fixed, what was read clean [decision: here]
@@ -505,6 +509,7 @@
 - bug-hunt-areas-stock-locations.md: The bug hunt of stock by location and the barcode stock screens (2026-11-20): the three faults fixed, the two issues opened, what was read clean [decision: decisions-made-product-19.md]
 - bug-hunt-areas-stock-planning.md: The second bug hunt of Stock Planning (2026-12-01, #12709): the screen, the API reader, the night job script and the record's unit count; four faults fixed, one issue opened, what was read clean
 - bug-hunt-areas-store-countries-states.md: Bug hunt of the country and state write path (includes/fn/store_regions.php) and its four screens: two faults fixed, what read clean
+- bug-hunt-areas-store-credit-account.md: The bug hunt of store credit on My Account (2026-12-06): a voided card's state, what was read clean, what was left
 - bug-hunt-areas-store-credit-mails.md: The bug hunt of store credit mails and expiry (2026-12-06): no expiring notice for a card its Expiration Date stopped, the expiry note's date; what was read clean, what was left
 - bug-hunt-areas-store-credit-staff.md: The bug hunt of staff store credit on Edit User (2026-12-06): the gift card screen's Last day, a last day past 2106; what was read clean, what was left
 - bug-hunt-areas-store-currencies.md: The store currencies bug hunt (2026-12-02, PR #12920): six faults fixed (rate refresh, visitor's pick, names, price sign, two screen faults), what read clean, what was left
@@ -519,6 +524,7 @@
 - bug-hunt-areas-svg-sanitize.md: The bug hunt of the SVG allowlist sanitizer (pg_svg_sanitize, its callers, the editor's SVG part), 2026-12-06, #13860: what it fixed, the issue it opened, what read clean
 - bug-hunt-areas-table-shares.md: Bug hunt of Workspace table shares (wtable_shares.php, 2026-12-05): what was fixed, what read clean, what was left
 - bug-hunt-areas-table-where.md: Bug hunt of the conditions over a workflow table's rows (wtable_where.php, 2026-12-05, PR #13682): what was fixed, what read clean, what was left
+- bug-hunt-areas-tag-cloud-widget.md: Bug hunt of the Tag Cloud system widget (2026-12-06): keyword carets cutting the row, a search page in Drafts or the Recycle Bin still linked; what read clean, issue #14127
 - bug-hunt-areas-task-delegation.md: Hunt of the area task-delegation (bug-hunt-areas-13, 2026-11-29, PR #12500): includes/workspace/delegation.php and its API doors; what it fixed, what read clean
 - bug-hunt-areas-task-read.md: The task-read bug hunt (2026-11-29, #12491): workspace_task_read.js and workspace_my_tasks_board.js; what it fixed, opened and read clean
 - bug-hunt-areas-task-reminders.md: Bug hunt of Workspace task reminders (reminders.php, PR #13614): the three faults it fixed and what read clean
@@ -529,6 +535,7 @@
 - bug-hunt-areas-template-publish.md: Bug hunt of design template Publish (2026-12-05, #13475): set-ups, a site with pages, palettes, a deleted design; four fixes, one issue, what read clean
 - bug-hunt-areas-theme-css.md: The bug hunt of Edit CSS (edit_theme_css.php, 2026-12-06, PR #14044): the stale-save refusal, the list-valued link fields, the unreadable file, what read clean
 - bug-hunt-areas-threads.md: Bug hunt of Workspace message discussions (includes/workspace/threads.php, PR #13611): four faults fixed, what read clean
+- bug-hunt-areas-tiktok-events.md: The bug hunt in the TikTok Events API sender (2026-12-06): what was read, the two faults fixed, what was left and why
 - bug-hunt-areas-tiktok-shop-connector.md: Second bug hunt of the TikTok Shop connector, TT1 to TT5b (2026-12-03, PR #13094): orders, shipment and the privacy rule read; two faults fixed, issue #13096 opened, what read clean
 - bug-hunt-areas-tiktok-shop.md: Bug hunt of the TikTok Shop connector as landed in TT1 to TT4 (2026-12-02): what was read, the two faults fixed, the screens opened on a sandbox, what read clean, what was left open
 - bug-hunt-areas-toolbar-side-menu.md: Bug hunt of the panel's top bar and main menu (2026-12-01): menus opening by themselves, the phone at 390 px; the drawer's scroll and cut-off panel entries fixed, what read clean
