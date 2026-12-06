@@ -4534,7 +4534,9 @@ function _civ_normalize_xsell_item($it, $url_prefix, $disc_prices)
     } else {
         $orig_cents = 0;
     }
-    $eff_cents = isset($disc_prices[$pid]) ? (int)$disc_prices[$pid] : $orig_cents;
+    // round(), not (int): a percentage offer leaves half a minor unit, and
+    // the product page and the listing round it.
+    $eff_cents = isset($disc_prices[$pid]) ? (int)round($disc_prices[$pid]) : $orig_cents;
     $has_d     = ($eff_cents < $orig_cents) ? 1 : 0;
 
     $image_name = isset($it['image_name']) ? (string)$it['image_name'] : '';
