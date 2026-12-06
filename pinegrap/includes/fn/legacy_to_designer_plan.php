@@ -735,7 +735,8 @@ function pg_ltd_plan_facts($s, $converted)
     $facts['types'] = array();
     if ($own_system) {
         $hosted = pg_hosted();
-        foreach (pg_classic_type_facts(array_keys($own_system)) as $page_id => $t) {
+        // Drawn by this style's layout type override until the move.
+        foreach (pg_classic_type_facts(array_keys($own_system), (string)($s['layout_type'] ?? '')) as $page_id => $t) {
             if (!empty($t['modified']) && !$hosted) $t['dropped'] = pg_ltd_type_file_dropped($page_id, $t);
             $facts['types'][] = pg_ltd_type_target($own_system[$page_id], $t, $hosted);
         }

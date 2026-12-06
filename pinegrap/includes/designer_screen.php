@@ -279,7 +279,10 @@ function pg_designer_screen_render($ctx)
     foreach ($js_pages as $jp) {
         if ($jp['page_id'] > 0) $tab_page_ids[] = $jp['page_id'];
     }
-    $layout_pages = ((int)$user['role'] <= 1) ? pg_layout_custom_page_ids($tab_page_ids) : array();
+    // The design's layout type override decides, for every page it draws,
+    // whether the page's own layout file is drawn (render_layout()).
+    $sd_layout_override = pg_layout_style_override($style_id);
+    $layout_pages = ((int)$user['role'] <= 1) ? pg_layout_custom_page_ids($tab_page_ids, $sd_layout_override) : array();
     $active_page_id = 0;
     foreach ($js_pages as $jp) { if ($jp['key'] === $active_key) { $active_page_id = (int)$jp['page_id']; break; } }
     $tab_layout = pg_designer_tab_layout_normalize(isset($style['tab_layout']) ? $style['tab_layout'] : '', $tab_page_ids);
@@ -331,7 +334,7 @@ function pg_designer_screen_render($ctx)
         // Every page of the design whose classic type has a system widget,
         // custom layout or not, in the same shape: "Convert to design
         // elements" on its own system region puts that widget in its place.
-        'classicWidgets' => ((int)$user['role'] <= 1) ? pg_classic_widget_offers($tab_page_ids) : array(),
+        'classicWidgets' => ((int)$user['role'] <= 1) ? pg_classic_widget_offers($tab_page_ids, $sd_layout_override) : array(),
         // Of those, the pages whose classic type has no widget: a muted line
         // in the System region's panel instead of a converter.
         'classicNoWidget' => ((int)$user['role'] <= 1) ? pg_classic_no_widget_page_ids($tab_page_ids) : array(),
