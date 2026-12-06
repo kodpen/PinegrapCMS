@@ -12,7 +12,7 @@ module: seo_record
 
 ## Who writes and reads it?
 - The structure job's pass writes it (`seo-record-pass.md`); the screens and the API read it (`seo-record-screens.md`).
-- `seo_struct_checked_at` is the audit's time (the queue's), `seo_checked_at` the score's: 0 while the record page has not rendered the record, so no score shows.
+- `seo_struct_checked_at` is the audit's time (the queue's), `seo_checked_at` the score's: 0 while the record page has not rendered the record, so no score shows. Each audit sets it to 0 before the render (`pg_seo_record_audit_start_sql()`, pure), so a record whose render now fails shows no score rather than an earlier one (#13847).
 
 ## What clears it?
 - `pg_seo_record_delete($form_ids)` (`includes/fn/seo_record.php`) deletes the `seo_record` row, the record's `seo_issue` rows and its `seo_link` rows in both directions; every statement names the kind, so a page or product with the same id keeps its rows. Statements from the pure `pg_seo_record_delete_sql()` (`tests/seo_record_test.php`).

@@ -225,6 +225,8 @@ function ws_step_assist_normalize($config)
         'web'         => ws_assist_outside_web_normalize($config['web'] ?? null),
         'mcp'         => ws_assist_outside_mcp_normalize($config['mcp'] ?? null),
         'web_search'  => $flag($config['web_search'] ?? null, false),
+        // "Keep working notes" (assist_notes.php).
+        'notes'       => $flag($config['notes'] ?? null, true),
     );
 }
 

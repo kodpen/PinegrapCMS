@@ -58,6 +58,7 @@
 - bug-hunt-areas-agent-report.md: Bug hunt of the Workspace application agent's report about itself (includes/workspace/agent_report.php, #13681): the two faults fixed and what read clean
 - bug-hunt-areas-agent-requests.md: The bug hunt in the agents' request queue and wakes (architect, 2026-11-26, request 3016): what was fixed, what was read clean, what is asked and left [decision: here]
 - bug-hunt-areas-ai-connections.md: The bug hunt in the AI provider connections (agent channel message 10241, area b, #10616): the faults fixed, the issues opened and what was read clean
+- bug-hunt-areas-ai-token-counter.md: Bug hunt of Pinegrap AI's daily token counter (includes/fn/ai_quota.php, ws_ai_quota_refresh(), the licence card and the settings row): the three faults fixed in PR #13848 and what read clean
 - bug-hunt-areas-ai-visibility-crawlers.md: Bug hunt of AI visibility and AI crawlers (2026-12-05): AI fetch figures, unfetched pages, the AI section of robots.txt, llms.txt; what was fixed and what read clean
 - bug-hunt-areas-ai-writing.md: The bug hunt of "Write with AI" (product descriptions, browser title and description), 2026-12-01: the area, what it fixed, what read clean [decision: here]
 - bug-hunt-areas-amazon-connector.md: Bug hunt of the Amazon marketplace connector (2026-12-01, PR #12695): what was read, the three faults fixed, the two issues opened, what read clean
@@ -90,6 +91,7 @@
 - bug-hunt-areas-backend-sweep-3.md: Third pass of the owner's whole-backend sweep of 2026-11-22: scheduled jobs, site pages, dark theme, API answers, untranslated texts; what it fixed or reported, what read clean [decision: decisions-made-product-99.md]
 - bug-hunt-areas-backend-sweep-4.md: Fourth whole-backend sweep (2026-11-22): SQL error log while crawling, static scans, array and unknown-id probes, root files; fixed checkout recipient id, Visitors grouping, System Informations
 - bug-hunt-areas-backend-sweep.md: The owner's whole-backend sweep of 2026-11-22: how every panel screen was loaded and read, what it found and fixed (#11051), what read clean [decision: here]
+- bug-hunt-areas-background-render.md: Bug hunt in the background page renderer (2026-12-06, #13847): pg_background_render() and its passes (structure, records, accessibility, search index); what was fixed and what read clean
 - bug-hunt-areas-backup-restore-2.md: Second bug hunt of backup and restore (2026-12-01): the cloud destinations, the Backups card's save and test, the schedule, the restore's load and extract steps; two faults fixed, what read clean
 - bug-hunt-areas-backup-restore.md: Bug hunt 24, making, listing, downloading and restoring a backup: two faults fixed (newer-version restore, unfinished folder listed as good), what was read clean
 - bug-hunt-areas-basitkargo-driver.md: The Basit Kargo label driver bug hunt (2026-12-05, #13700): create, SVG label, rate limit, cancel, track; five faults fixed against the public reference, what was read clean and what was left
