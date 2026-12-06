@@ -74,3 +74,16 @@ function test_performance_log_sort_breaks_ties()
 	pg_assert_contains("\$memory_order = \$mem_sort_columns[\$mem_sort] . ' ' . strtoupper(\$mem_dir) . ', max_kb DESC, label ASC, area ASC';", $source, 'the memory pages break ties');
 	pg_assert_contains("ORDER BY duration_ms DESC, id DESC", $source, 'the slow requests break ties');
 }
+
+// An average comes out of SUM / hits as a fraction. Cast with (int) it was
+// cut down: 1.9 ms showed as 1 ms, 1999.6 ms as 1999 ms in the "under 2000"
+// colour. Averages are rounded.
+function test_performance_log_averages_are_rounded()
+{
+	$source = performance_log_screen_test_source();
+
+	pg_assert_false((bool) preg_match('/\(int\) \$(r|summary)\[\'avg_/', $source), 'no average is cut with (int)');
+	pg_assert_same(2, substr_count($source, "pg_format_number(round((float) \$r['avg_ms']), 0)"), 'both page tables round the average time');
+	pg_assert_contains("pg_format_number(round((float) \$summary['avg_duration']), 0)", $source, 'the summary rounds the average time');
+	pg_assert_same(2.0, round((float) '1.9'), 'round() takes 1.9 to 2');
+}

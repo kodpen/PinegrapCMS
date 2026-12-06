@@ -384,11 +384,11 @@ if ($slowest_result && mysqli_num_rows($slowest_result) > 0) {
                 <td>' . pmon_area_badge($r['area']) . '</td>
                 <td><code>' . h(pg_perf_label_display($r['label'])) . '</code></td>
                 <td class="text-end">' . pg_format_number((int) $r['hits'], 0) . '</td>
-                <td class="text-end ' . pmon_duration_class((int) $r['avg_ms']) . '">' . pg_format_number((int) $r['avg_ms'], 0) . ' ms</td>
+                <td class="text-end ' . pmon_duration_class(round((float) $r['avg_ms'])) . '">' . pg_format_number(round((float) $r['avg_ms']), 0) . ' ms</td>
                 <td class="text-end ' . pmon_duration_class((int) $r['max_ms']) . '">' . pg_format_number((int) $r['max_ms'], 0) . ' ms</td>
                 <td class="text-end">' . pmon_format_kb($r['avg_kb']) . '</td>
                 <td class="text-end">' . pmon_format_kb($r['max_kb']) . '</td>
-                <td class="text-end">' . pg_format_number((int) $r['avg_cpu'], 0) . ' ms</td>'
+                <td class="text-end">' . pg_format_number(round((float) $r['avg_cpu']), 0) . ' ms</td>'
                 . ($has_query_stats
                     ? '<td class="text-end">' . pg_format_number((float) $r['avg_queries'], 0) . '</td>
                 <td class="text-end">' . pg_format_number((int) $r['max_queries'], 0) . '</td>'
@@ -411,7 +411,7 @@ if ($memory_result && mysqli_num_rows($memory_result) > 0) {
                 <td class="text-end">' . pg_format_number((int) $r['hits'], 0) . '</td>
                 <td class="text-end fw-bold">' . pmon_format_kb($r['max_kb']) . '</td>
                 <td class="text-end">' . pmon_format_kb($r['avg_kb']) . '</td>
-                <td class="text-end ' . pmon_duration_class((int) $r['avg_ms']) . '">' . pg_format_number((int) $r['avg_ms'], 0) . ' ms</td>
+                <td class="text-end ' . pmon_duration_class(round((float) $r['avg_ms'])) . '">' . pg_format_number(round((float) $r['avg_ms']), 0) . ' ms</td>
             </tr>';
     }
 } else {
@@ -583,7 +583,7 @@ echo '
                     <div class="card h-100">
                         <div class="card-body py-5">
                             <div class="small fg-secondary">' . lang('Average Duration') . '</div>
-                            <div class="h4 mb-0 pg-fg-emphasis">' . pg_format_number((int) $summary['avg_duration'], 0) . ' <small>ms</small></div>
+                            <div class="h4 mb-0 pg-fg-emphasis">' . pg_format_number(round((float) $summary['avg_duration']), 0) . ' <small>ms</small></div>
                             <div class="small fg-secondary">' . lang(array(
                                 'string' => '{var:1} slow request{suffix:1}',
                                 'vars'   => pg_format_number($slow_total, 0),
@@ -605,7 +605,7 @@ echo '
                     <div class="card h-100">
                         <div class="card-body py-5">
                             <div class="small fg-secondary">' . lang('Average CPU Time') . '</div>
-                            <div class="h4 mb-0 pg-fg-emphasis">' . pg_format_number((int) $summary['avg_cpu'], 0) . ' <small>ms</small></div>
+                            <div class="h4 mb-0 pg-fg-emphasis">' . pg_format_number(round((float) $summary['avg_cpu']), 0) . ' <small>ms</small></div>
                             <div class="small fg-secondary">' . lang('User + system') . '</div>
                         </div>
                     </div>
