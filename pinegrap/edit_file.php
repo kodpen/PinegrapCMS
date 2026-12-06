@@ -848,6 +848,19 @@ $liveform->remove_form('edit_file');
         exit();
     }
 
+    // BINNED FILE
+    //
+    // A file in the Recycle Bin waits under a parked name beside its restore
+    // record, and the File Manager refuses to rename, move, copy or save it.
+    // The folder list leaves the bin out, so a Save here moved the file out
+    // of the bin to the list's first folder without that record. Delete above
+    // still removes it for good.
+    require_once(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php');
+
+    if (pg_recycle_is_inside((int) $row['folder'])) {
+        output_error(h(pg_recycle_binned_message($row['name'], (int) $file_id)) . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
+    }
+
     // INVALID NAME
     //
     // Renaming "photo.jpg" to "photo.php" is uploading a PHP file with an
@@ -870,13 +883,17 @@ $liveform->remove_form('edit_file');
     // DESTINATION FOLDER
     //
     // The check at the top of the file covers the folder the file is in now.
-    // Every write below that stores $_POST['folder'] -- the WebP copy, the
+    // Every write below that stores the folder -- the WebP copy, the
     // raster copy and the save itself -- would otherwise land the file in a
     // folder the user has no edit rights to.
+    // The bin is only fed by Delete, so a restore record exists for what sits
+    // in it; a folder of 0 leaves the file in no folder at all. A request
+    // without the field keeps the stored folder instead of writing 0.
+    $folder_id = isset($_POST['folder']) ? (int) $_POST['folder'] : (int) $row['folder'];
+
     if (
-        isset($_POST['folder'])
-        && ((int) $_POST['folder'] != (int) $row['folder'])
-        && (check_edit_access($_POST['folder']) == false)
+        ($folder_id != (int) $row['folder'])
+        && (($folder_id <= 0) || (check_edit_access($folder_id) == false) || pg_recycle_is_inside($folder_id))
     ) {
         log_activity(lang('access denied because user does not have access to modify folder'), $_SESSION['sessionusername']);
         output_error(lang('Access denied') . '. <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
@@ -1007,7 +1024,7 @@ $liveform->remove_form('edit_file');
             name, folder, description, type, size, image_width, image_height, optimized, optimization_percent, " . $sql_design_1 . " user, timestamp
         ) VALUES (
             '" . escape($webpname) . "',
-            '" . escape($_POST['folder'] ?? '') . "',
+            '" . $folder_id . "',
             '" . escape($_POST['description'] ?? '') . "',
             'webp',
             '" . (int) strlen($webp_report['data']) . "',
@@ -1061,7 +1078,7 @@ $liveform->remove_form('edit_file');
             db("INSERT INTO files (name, folder, description, type, size, " . $sql_design_1 . " user, timestamp)
                 VALUES (
                     '" . escape($new_name) . "',
-                    '" . escape($_POST['folder'] ?? '') . "',
+                    '" . $folder_id . "',
                     '" . escape($_POST['description'] ?? '') . "',
                     '" . escape($target_ext) . "',
                     '" . escape($new_size) . "',
@@ -1168,7 +1185,7 @@ $liveform->remove_form('edit_file');
 
         $query = "UPDATE files SET
             name = '" . escape($name) . "',
-            folder = '" . escape($_POST['folder'] ?? '') . "',
+            folder = '" . $folder_id . "',
             description = '" . escape($_POST['description'] ?? '') . "',
             type = '" . escape($file_extension) . "',
             " . $sql_design . "
