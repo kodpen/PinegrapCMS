@@ -239,6 +239,34 @@ function pg_imported_tag_set_attribute($html_tag, $attribute, $value)
     return ($result === null) ? $html_tag : $result;
 }
 
+/**
+ * The new name of the imported item an address points to: the address
+ * itself, then without its bookmark, then without its query string as well
+ * (a cache buster such as "app.js?v=2"). '' when nothing was imported there
+ * or the address did not resolve. Pure.
+ *
+ * @param array        $imported_items  keyed by address
+ * @param string|false $item_url
+ * @return string
+ */
+function pg_imported_item_name($imported_items, $item_url)
+{
+    if (!is_string($item_url) || ($item_url === '')) {
+        return '';
+    }
+
+    $without_bookmark = explode('#', $item_url, 2)[0];
+    $without_query = explode('?', $without_bookmark, 2)[0];
+
+    foreach (array($item_url, $without_bookmark, $without_query) as $address) {
+        if (isset($imported_items[$address]['name']) && ((string) $imported_items[$address]['name'] !== '')) {
+            return (string) $imported_items[$address]['name'];
+        }
+    }
+
+    return '';
+}
+
 // Helper: resolve a relative URL against a base URL.
 // Uses resolve_url_for_scan() if available (import_design.php), otherwise falls back to url_to_absolute().
 function resolve_url_for_update($base, $relative)
@@ -663,7 +691,7 @@ function update_imported_items($imported_items)
                     // We just want to deal with files in js content.
                     if (mb_strpos($old_url, '{path}') === false) {
                         $item_url = resolve_url_for_update($base_url, $old_url);
-                        $item_name = $imported_items[$item_url]['name'] ?? '';
+                        $item_name = pg_imported_item_name($imported_items, $item_url);
                         
                         // If an item name was found, or the old URL starts with "http://"
                         // then change the URL in the content.

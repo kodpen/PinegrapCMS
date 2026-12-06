@@ -140,3 +140,22 @@ function test_import_zip_drops_the_xml_declaration()
 {
 	pg_assert_contains('$content = pg_imported_page_drop_xml_declaration($content);', import_zip_hunt_source(), 'called on each page');
 }
+
+// A quoted file in a script ("img/a.png?v=2") is matched with its query
+// string, but was looked up with it, so it was never found and kept its old
+// address.
+function test_imported_item_name_lookup()
+{
+	$items = array('http://example.com/img/a.png' => array('name' => 'a-tag.png'));
+	pg_assert_same('a-tag.png', pg_imported_item_name($items, 'http://example.com/img/a.png'), 'the address itself');
+	pg_assert_same('a-tag.png', pg_imported_item_name($items, 'http://example.com/img/a.png?v=2'), 'without the query string');
+	pg_assert_same('a-tag.png', pg_imported_item_name($items, 'http://example.com/img/a.png#x'), 'without the bookmark');
+	pg_assert_same('', pg_imported_item_name($items, 'http://example.com/img/b.png?v=2'), 'not imported');
+	pg_assert_same('', pg_imported_item_name($items, false), 'an address that did not resolve');
+}
+
+function test_script_references_use_the_lookup()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/update_imported_items.php');
+	pg_assert_contains('$item_name = pg_imported_item_name($imported_items, $item_url);', $source, 'the script crawl drops the query string');
+}
