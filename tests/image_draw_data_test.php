@@ -151,6 +151,39 @@ function test_image_draw_data_numbers_as_the_browser()
 	pg_assert_same($out, array_map('pg_image_draw_data_text', $in));
 }
 
+// A colour or a column id ending in a line break is refused, as the
+// browser's $ refuses it (PCRE's $ alone lets one final "\n" through).
+function test_image_draw_data_check_refuses_a_final_line_break()
+{
+	$base = array('table' => 1, 'label' => 'a', 'values' => array('b'));
+
+	pg_assert_same('data_colours', pg_image_draw_data_check(array('colours' => array("#aabbcc\n")) + $base)['error'] ?? 'passed', 'a colour');
+	pg_assert_same('data_columns', pg_image_draw_data_check(array('label' => "a\n") + $base)['error'] ?? 'passed', 'a label column');
+	pg_assert_same('data_columns', pg_image_draw_data_check(array('values' => array("b\n")) + $base)['error'] ?? 'passed', 'a value column');
+	pg_assert_false(pg_image_draw_data_column_id("a\n"));
+}
+
+// Only ASCII digits make a number, as JavaScript's \d: Arabic-Indic or
+// other digits are words (PCRE's \d under /u takes them, and (float)
+// read them as 0).
+function test_image_draw_data_number_takes_ascii_digits_only()
+{
+	pg_assert_same(array(null, null, 12.0), array(pg_image_draw_data_number("\u{0661}\u{0662}"), pg_image_draw_data_number("\u{06F5}"), pg_image_draw_data_number('12')));
+
+	$d = pg_image_draw_data_check(array('table' => 1, 'show' => 'table', 'label' => 'a', 'values' => array('b')))['data'];
+	$read = pg_image_draw_data_series($d, array(), array(array('cells' => array('a' => 'x', 'b' => "\u{0661}\u{0662}"))), array());
+	pg_assert_same("\u{0661}\u{0662}", $read['series'][0]['texts'][0], 'a plain table shows the cell as written');
+}
+
+// Rounded as Math.round(): the largest double under a half goes down, and
+// a whole number above 2^52 stays itself (floor(n + 0.5) rounds the sum).
+function test_image_draw_data_js_round_as_the_browser()
+{
+	pg_assert_same(array(0.0, 4503599627370497.0, -2.0, 3.0, -3.0), array(pg_image_draw_data_js_round(0.49999999999999994), pg_image_draw_data_js_round(4503599627370497.0),
+		pg_image_draw_data_js_round(-2.5), pg_image_draw_data_js_round(2.5), pg_image_draw_data_js_round(-2.6)));
+	pg_assert_same('45,035,996,273,704.97', pg_image_draw_data_format(45035996273704.97, 'en', true), 'a plain table cell keeps its cents');
+}
+
 // Rows grouped, averaged, sorted and cut as the model's (the same cases as its test).
 function test_image_draw_data_series()
 {

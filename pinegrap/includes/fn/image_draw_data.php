@@ -80,7 +80,11 @@ function pg_image_draw_data_guide()
  */
 function pg_image_draw_data_js_round($n)
 {
-    return floor($n + 0.5);
+    // The fraction is exact; floor($n + 0.5) rounds the sum itself, so the
+    // largest double under a half and odd numbers above 2^52 went up.
+    $whole = floor($n);
+
+    return ($n - $whole >= 0.5) ? $whole + 1 : $whole;
 }
 
 /**
@@ -213,7 +217,8 @@ function pg_image_draw_data_js_length($s)
  */
 function pg_image_draw_data_column_id($v)
 {
-    return (is_string($v) || is_int($v) || is_float($v)) && (bool) preg_match('/^[A-Za-z0-9_-]{1,40}$/', is_string($v) ? $v : pg_image_draw_data_js_number($v));
+    // D: $ is the end of the string, as in JavaScript, not before a final "\n".
+    return (is_string($v) || is_int($v) || is_float($v)) && (bool) preg_match('/^[A-Za-z0-9_-]{1,40}$/D', is_string($v) ? $v : pg_image_draw_data_js_number($v));
 }
 
 /**
@@ -329,7 +334,8 @@ function pg_image_draw_data_check($d)
     }
 
     foreach ($colours as $c) {
-        if (!is_string($c) || !preg_match('/^#[0-9a-fA-F]{6}$/', $c)) {
+        // D: a final "\n" is refused, as the browser refuses it.
+        if (!is_string($c) || !preg_match('/^#[0-9a-fA-F]{6}$/D', $c)) {
             return $fail('data_colours');
         }
     }
@@ -388,7 +394,8 @@ function pg_image_draw_data_number($v)
 
     $sp = pg_image_draw_data_js_space();
 
-    if (is_string($v) && preg_match('/^' . $sp . '*-?(\d+\.?\d*|\.\d+)' . $sp . '*$/u', $v)) {
+    // [0-9], not \d: under /u PCRE's \d takes every script's digits, JavaScript's only ASCII.
+    if (is_string($v) && preg_match('/^' . $sp . '*-?([0-9]+\.?[0-9]*|\.[0-9]+)' . $sp . '*$/u', $v)) {
         return (float) pg_image_draw_data_js_trim($v);
     }
 
