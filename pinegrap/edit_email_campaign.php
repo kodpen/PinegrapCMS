@@ -521,6 +521,20 @@ if (!$_POST) {
         $field_errors['purpose'] = lang('Select a purpose.');
     }
 
+    // The send time field is drawn only while the campaign job is on; without
+    // it the stored start time is kept. A text that is not a date and time
+    // was stored as the zero date, which the campaign job reads as due at
+    // once, so it is refused with the other fields.
+    $start_time_check = null;
+
+    if (isset($_POST['start_time']) && is_string($_POST['start_time'])) {
+        $start_time_check = pg_email_campaign_start_time($_POST['start_time']);
+
+        if ($start_time_check['error'] !== '') {
+            $field_errors['start_time'] = $start_time_check['error'];
+        }
+    }
+
     if ($field_errors) {
         output_error(pg_email_campaign_field_errors_html($field_errors));
     }
@@ -580,12 +594,11 @@ if (!$_POST) {
         $sql_bcc_email_address = "bcc_email_address = '" . escape(trim((string) ($_POST['bcc_email_address'] ?? ''))) . "',";
     }
     
-    // The send time field is drawn only while the campaign job is on; without
-    // it the stored start time is kept.
+    // Only a checked send time is written ('' for as soon as possible).
     $sql_start_time = '';
 
-    if (isset($_POST['start_time']) && is_string($_POST['start_time'])) {
-        $sql_start_time = "start_time = '" . escape(prepare_form_data_for_input($_POST['start_time'], 'date and time')) . "',";
+    if ($start_time_check !== null) {
+        $sql_start_time = "start_time = '" . escape($start_time_check['value']) . "',";
     }
 
     $query =

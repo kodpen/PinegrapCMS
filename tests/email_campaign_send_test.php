@@ -116,7 +116,8 @@ function test_email_campaign_save_reads_start_time_only_when_posted()
 	$edit = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_email_campaign.php');
 
 	pg_assert_false(strpos($add, "prepare_form_data_for_input(\$_POST['start_time'],") !== false, 'create reads no missing start_time');
-	pg_assert_true((bool) preg_match('/if \(isset\(\$_POST\[\'start_time\'\]\)[^{]*\{\s*\$sql_start_time = /', $edit), 'edit reads start_time only when it is posted');
+	pg_assert_true((bool) preg_match('/if \(isset\(\$_POST\[\'start_time\'\]\)[^{]*\{\s*\$start_time_check = /', $edit), 'edit reads start_time only when it is posted');
+	pg_assert_true((bool) preg_match('/if \(\$start_time_check !== null\) \{\s*\$sql_start_time = /', $edit), 'edit writes start_time only when it was posted and checked');
 	pg_assert_contains("isset(\$_POST['start_time'])", $edit, 'edit keeps the stored start time when the field is not posted');
 }
 
