@@ -204,11 +204,12 @@ function test_form_protection_sweep_keeps_day_counters()
 	$queries = waf_rate_sweep_queries(100000, 3600);
 
 	pg_assert_same(array(
-		"DELETE FROM waf_rate WHERE window_start < 96400 AND bucket_key NOT LIKE '%|cfr' AND bucket_key NOT LIKE '%|eaf' AND bucket_key NOT LIKE '%|epo' AND bucket_key NOT LIKE '%|epn' LIMIT 5000",
+		"DELETE FROM waf_rate WHERE window_start < 96400 AND bucket_key NOT LIKE '%|cfr' AND bucket_key NOT LIKE '%|eaf' AND bucket_key NOT LIKE '%|epo' AND bucket_key NOT LIKE '%|epn' AND bucket_key NOT LIKE '%|shipmail' LIMIT 5000",
 		"DELETE FROM waf_rate WHERE window_start < 13600 AND bucket_key LIKE '%|cfr' LIMIT 5000",
 		"DELETE FROM waf_rate WHERE window_start < 13600 AND bucket_key LIKE '%|eaf' LIMIT 5000",
 		"DELETE FROM waf_rate WHERE window_start < 13600 AND bucket_key LIKE '%|epo' LIMIT 5000",
 		"DELETE FROM waf_rate WHERE window_start < 13600 AND bucket_key LIKE '%|epn' LIMIT 5000",
+		"DELETE FROM waf_rate WHERE window_start < 13600 AND bucket_key LIKE '%|shipmail' LIMIT 5000",
 	), $queries, 'hour retention');
 
 	// A sign-in lockout longer than a day already covers them.
@@ -231,10 +232,11 @@ function test_form_protection_retention_covers_sign_in_throttle()
 
 // The day counters: the custom form's per-address limit, E-mail a Friend's
 // ten e-mails a day per visitor address, and the e-mail preferences page's
-// address confirmation mail per old and per new address.
+// address confirmation mail per old and per new address, and the guest
+// parcel lookup's failed lookups per e-mail address.
 function test_form_protection_long_scopes()
 {
-	pg_assert_same(array('cfr' => 86400, 'eaf' => 86400, 'epo' => 86400, 'epn' => 86400), waf_rate_long_scopes());
+	pg_assert_same(array('cfr' => 86400, 'eaf' => 86400, 'epo' => 86400, 'epn' => 86400, 'shipmail' => 86400), waf_rate_long_scopes());
 }
 
 // A "+tag" reaches the same inbox, and Gmail ignores dots in the name, so

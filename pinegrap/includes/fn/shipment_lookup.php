@@ -13,7 +13,10 @@
  * tells nobody which orders exist. Every lookup sent with the session's
  * token is counted per visitor address (waf_rate, scope 'shiplookup'):
  * PG_SHIPMENT_LOOKUP_LIMIT an hour, the eleventh refused, which keeps the
- * two fields from being guessed.
+ * two fields from being guessed. Failed lookups are also counted per e-mail
+ * address (scope 'shipmail'): past PG_SHIPMENT_LOOKUP_EMAIL_LIMIT in a day
+ * every lookup naming that address is refused, so guesses spread over many
+ * visitor addresses gain nothing.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -31,6 +34,16 @@ if (!defined('PG_SHIPMENT_LOOKUP_LIMIT')) {
 
 if (!defined('PG_SHIPMENT_LOOKUP_WINDOW')) {
     define('PG_SHIPMENT_LOOKUP_WINDOW', 3600);
+}
+
+if (!defined('PG_SHIPMENT_LOOKUP_EMAIL_LIMIT')) {
+    define('PG_SHIPMENT_LOOKUP_EMAIL_LIMIT', 10);
+}
+
+// Must match the 'shipmail' entry of waf_rate_long_scopes(), or the sweep
+// forgets the counter before its window ends.
+if (!defined('PG_SHIPMENT_LOOKUP_EMAIL_WINDOW')) {
+    define('PG_SHIPMENT_LOOKUP_EMAIL_WINDOW', 86400);
 }
 
 /**
@@ -240,6 +253,98 @@ function pg_shipment_lookup_throttled()
     }
 
     return true;
+}
+
+/**
+ * The rate subject of an e-mail address for the failed-lookup counter.
+ *
+ * @param  string $email pg_shipment_lookup_email()
+ * @return string '' when there is no address to count
+ */
+function pg_shipment_lookup_email_subject($email)
+{
+    $email = (string) $email;
+
+    return ($email === '') ? '' : 'e|' . $email;
+}
+
+/**
+ * Whether an address's failed lookups have reached the daily limit, after
+ * which every lookup naming it is refused.
+ *
+ * @param  int  $failures failed lookups counted in the window in progress
+ * @return bool
+ */
+function pg_shipment_lookup_email_over_limit($failures)
+{
+    return ((int) $failures >= PG_SHIPMENT_LOOKUP_EMAIL_LIMIT);
+}
+
+/**
+ * Seconds until the address's window ends, for Retry-After.
+ *
+ * @param  int $window_start when the counter's window started (0: unknown)
+ * @param  int $now
+ * @return int at least 1
+ */
+function pg_shipment_lookup_email_retry_after($window_start, $now)
+{
+    if ((int) $window_start <= 0) {
+        return PG_SHIPMENT_LOOKUP_EMAIL_WINDOW;
+    }
+
+    return max(1, (int) $window_start + PG_SHIPMENT_LOOKUP_EMAIL_WINDOW - (int) $now);
+}
+
+/**
+ * Whether the e-mail address's failed lookups refuse this lookup. Reads the
+ * counter without counting; a failed read gives zero and never refuses.
+ * Logged like the per-address limit; no offence registered.
+ *
+ * @param  string $email pg_shipment_lookup_email()
+ * @return int    0 to go on, else the seconds for Retry-After
+ */
+function pg_shipment_lookup_email_locked($email)
+{
+    $subject = pg_shipment_lookup_email_subject($email);
+
+    if (($subject === '') || !function_exists('waf_rate_state') || !isset(db::$con) || !db::$con) {
+        return 0;
+    }
+
+    $state = waf_rate_state($subject, 'shipmail', PG_SHIPMENT_LOOKUP_EMAIL_WINDOW);
+
+    if (!pg_shipment_lookup_email_over_limit($state['hits'])) {
+        return 0;
+    }
+
+    if (function_exists('waf_log_event')) {
+        waf_log_event('rate', 'rate-shipment-lookup-email', 'rate', 5, 'track_shipment.php', PG_SHIPMENT_LOOKUP_EMAIL_LIMIT . '/24h');
+    }
+
+    if (function_exists('waf_text_log') && function_exists('waf_client_ip')) {
+        waf_text_log('DENY', (string) waf_client_ip(), array('status' => 429, 'rule' => 'rate-shipment-lookup-email'));
+    }
+
+    return pg_shipment_lookup_email_retry_after($state['window_start'], time());
+}
+
+/**
+ * Counts one failed lookup of the e-mail address. A success clears nothing.
+ * A counter that cannot be written is left as it is.
+ *
+ * @param  string $email pg_shipment_lookup_email()
+ * @return void
+ */
+function pg_shipment_lookup_email_failed($email)
+{
+    $subject = pg_shipment_lookup_email_subject($email);
+
+    if (($subject === '') || !function_exists('waf_rate_record') || !isset(db::$con) || !db::$con) {
+        return;
+    }
+
+    waf_rate_record($subject, 'shipmail', PG_SHIPMENT_LOOKUP_EMAIL_WINDOW);
 }
 
 /**
