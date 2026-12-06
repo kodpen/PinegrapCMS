@@ -12,7 +12,7 @@ description: W8 order and order line values in the order view and its receipt e-
 - Dates go through the widget's own formatter (`format_stamp` in the context), so the long-month format gives translated month names.
 
 ## Where do the custom field labels come from?
-- The billing information page this session passed (`$_SESSION['ecommerce']['billing_information_page_id']`), else the site's first billing information page; a label is empty when its value is. The order does not store which page it came through. The labels are page settings, not in the site translation: a designer who wants them translated types the label as node text.
+- The billing information page this session passed (`$_SESSION['ecommerce']['billing_information_page_id']`), else the site's first billing information page; a label is empty when its value is blank (an answer `0` keeps it, #13887). The order does not store which page it came through. The labels are page settings, not in the site translation: a designer who wants them translated types the label as node text.
 
 ## What does the refund status say?
 - `refunded`: "Refunded"; `pending`, `failed`, `manual_required`: "Refund in progress", as the cancellation e-mail tells the customer (a failed refund is the shop's to fix). `__order_refunded_amount` also counts what returns gave back.
