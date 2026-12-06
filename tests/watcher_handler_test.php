@@ -58,3 +58,16 @@ function test_watcher_lookups_by_address_skip_blank_addresses()
 	pg_assert_contains("OR ((email_address = '\" . escape(USER_EMAIL_ADDRESS) . \"') AND (email_address != ''))", $source, 'the view access lookup skips blank addresses');
 	pg_assert_same(3, substr_count($source, "|| ((email_address = ?) && (email_address != ''))\n                )\n                AND (page_id = ?)"), 'both self lookups and the self delete skip blank addresses');
 }
+
+// A manager's add with the box left empty looked up "user_username = ''
+// OR user_email = ''" and made the first account without a stored address a
+// watcher of the thread, so its comment mail (and on a record page with
+// submitter security, the record) reached an account nobody named.
+function test_watcher_manager_add_refuses_an_empty_box()
+{
+	$source = pg_test_watcher_handler_source();
+	$blank = strpos($source, "if (trim((string) \$username_or_email_address) === '') {");
+	pg_assert_true($blank !== false, 'an empty box is refused');
+	pg_assert_true($blank < strpos($source, 'OR (user_email = ?)'), 'before the account lookup');
+}
+

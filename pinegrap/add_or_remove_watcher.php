@@ -221,6 +221,14 @@ if ($management == TRUE) {
 
     // If the manager requested to add a watcher, then do that
     if ($action == 'add') {
+        // An empty box names nobody: the lookup below would match an account
+        // without a stored address.
+        if (trim((string) $username_or_email_address) === '') {
+            $liveform->mark_error('username_or_email_address', lang('Sorry, the username or e-mail address that you entered is not valid.'));
+            header('Location: ' . URL_SCHEME . HOSTNAME . pg_safe_redirect_path($send_to) . '#software_watcher');
+            exit();
+        }
+
         // Try to find a user for the username or e-mail address that the manager entered.
         $query = 
             "SELECT user_id
