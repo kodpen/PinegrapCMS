@@ -49,3 +49,14 @@ function test_marketplace_products_picker_tells_a_refused_pick_and_follows_its_r
 	pg_assert_contains("picker.caption.textContent = answer.error || label('failed');", $body,
 		'a refused pick is told in the picker');
 }
+
+// Choosing a category the screen refused (one gone since the list was
+// fetched again, an expired session) left the category dialog open with no
+// word in it: the message went to the page behind the dialog.
+function test_marketplace_products_category_dialog_tells_a_refused_choice()
+{
+	$body = marketplace_products_dialogs_test_function('chooseCategory');
+
+	pg_assert_contains("categories.status.textContent = answer.error || label('failed');", $body,
+		'a refused choice is told in the category dialog');
+}

@@ -1034,6 +1034,10 @@
 
             if (answer.rows && Object.keys(answer.rows).length) {
                 pgUI.dialog.hide(categories.root);
+            } else if (!answer.ok) {
+                // Nothing was filed and the dialog stays open over the page's
+                // message area, so the reason is told in the dialog.
+                categories.status.textContent = answer.error || label('failed');
             }
 
             // One article whose category asks for something goes on to its
