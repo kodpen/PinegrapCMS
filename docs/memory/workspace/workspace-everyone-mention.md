@@ -16,7 +16,7 @@ description: The @herkes tag (AE5 #9571, AE5b #9578, DE1): who gets a mention li
 - Owner (2026-11-14): only a person's `@herkes` wakes agents; the roll call checklist still wakes nobody (`agent-checklist-questions.md`). In the agent channel it wakes every session's agent (`workflow/agent-channel-wake.md`).
 - A person's `@herkes` wakes every active application agent of the room under any wake rule (`ws_agent_wake_matches()`, its `$by_person`), within the usual brakes (`ws_agent_brake()`).
 - Left out: model agents, Claude, Pinegrap AI, the MCP aliases, a paused agent, and in a discussion an agent reached only through its channel (asked by name only).
-- An application's or an agent's `@herkes` wakes no agent. A person's edit that adds it, and a tag outside a message's body that may wake (`agent-words-wake.md`), wake as a mention does.
+- An application's or an agent's `@herkes` wakes no agent; how the agent is told so: `workspace-everyone-agent-notice.md`. A person's edit that adds it, and a tag outside a message's body that may wake (`agent-words-wake.md`), wake as a mention does.
 
 ## What says why a discussion's @herkes woke nobody?
 - After a person's message, or an edit that adds the tag, in a discussion: when the tag woke no own application agent and the channel has application agents asked there by name, one system line goes under it naming them (`@herkes woke no agent here. The channel's agents (@a, @b) answer in a discussion only when named: …`), translated, with no tag in it (`ws_everyone_hint_after()`, `includes/workspace/everyone_hint.php`, DE1).

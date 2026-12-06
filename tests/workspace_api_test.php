@@ -1674,7 +1674,8 @@ function test_ws_api_poll_create_update_close_routes()
 		pg_assert_same('POST', $routes[$id]['method'], $id . ' is a POST');
 		pg_assert_same($path, $routes[$id]['path'], $id . ' path');
 		pg_assert_same('workspace:write', $routes[$id]['scope'], $id . ' scope');
-		pg_assert_same('WorkspaceMessage', $routes[$id]['returns'], $id . ' answers with the poll\'s message');
+		// Its create also carries the notice of an application's @herkes.
+		pg_assert_same(($id === 'workspace.polls.create') ? 'WorkspaceMessageWritten' : 'WorkspaceMessage', $routes[$id]['returns'], $id . ' answers with the poll\'s message');
 		pg_assert_true(!empty($routes[$id]['dry_run']), $id . ' rehearses');
 		// An agent asks the people with a poll of its own: the question is a
 		// tool; changing and closing stay off MCP.
