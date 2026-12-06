@@ -22,6 +22,7 @@ description: The e-mail campaign create and edit screens share includes/forms/em
 
 ## What does a save check?
 - `pg_email_campaign_field_errors()`: Subject and From address required, From/Reply-to/BCC valid when given (BCC only when posted). `pg_email_campaign_allowed_value()`: status ready/paused/cancelled (`complete` only by sending), format, purpose. Create and edit refuse with `pg_email_campaign_field_errors_html()`; inputs carry `required` (#5415).
+- `pg_email_campaign_start_time()`: a posted send time that is not a date and time is refused ("The send time is not a date and time. Pick it with the calendar or leave it blank."); blank is as soon as possible. Create added it in #14104 and draws the form again with the typed text; Edit Campaign lists it with its other refusals on the error page with Go back (#14108). Before, both stored the zero date, which the campaign job sends at its next run.
 - Edit's Save bar and `</form>` sit after the `.row`, as on create: inside it they overflowed 4 px at 375 px.
 
 ## What stays in the screens?

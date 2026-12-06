@@ -205,6 +205,24 @@ function test_email_campaign_start_time_is_checked()
 	pg_assert_contains("'start_time'          => \$start_time['value'],", $add, 'only a checked send time is stored');
 }
 
+// Edit Campaign wrote the posted send time with no check, so a text that is
+// not a date and time was stored as the zero date and the campaign job sent
+// the campaign at its next run (#14108). It is refused with the other fields
+// now, and only the checked value is written.
+function test_edit_email_campaign_start_time_is_checked()
+{
+	$edit = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_email_campaign.php');
+
+	pg_assert_contains("\$start_time_check = pg_email_campaign_start_time(\$_POST['start_time']);", $edit, 'Edit Campaign checks the posted send time');
+	pg_assert_contains("\$field_errors['start_time'] = \$start_time_check['error'];", $edit, 'a send time that is not one is refused with the other fields');
+	pg_assert_contains("\$sql_start_time = \"start_time = '\" . escape(\$start_time_check['value']) . \"',\";", $edit, 'only the checked send time is written');
+	pg_assert_true(strpos($edit, "prepare_form_data_for_input(\$_POST['start_time']") === false, 'the raw posted text is never written');
+
+	$check = strpos($edit, "\$field_errors['start_time']");
+	$refuse = strpos($edit, 'output_error(pg_email_campaign_field_errors_html($field_errors));');
+	pg_assert_true(($check !== false) && ($refuse !== false) && ($check < $refuse), 'the send time is checked before the refusal');
+}
+
 // A plain text campaign whose body was blank was stored and, once ready,
 // mailed every recipient an empty message; an empty paste is refused, so is
 // an empty plain text body now.
