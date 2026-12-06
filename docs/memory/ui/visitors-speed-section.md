@@ -16,7 +16,8 @@ module: visitor_insights
 - Tiles: the site p75 of LCP, INP, CLS (`pg_vitals_site()`), coloured by `pg_vitals_tone()` (Google's thresholds via `pg_vitals_bucket()`), the note "N% good of M measured"; measured views.
 - Trend (`pg_visitor_speed_trend()`): the days of `pg_vitals_trend()` (a day without beacons left out) as `pg_visitors_chart()`: the LCP p75 in s over Google's good limit dashed, each day's INP, CLS and measured views in the tooltip; nothing under two days. It was an inline SVG line over a table of every day.
 - Slowest pages: 25 from `pg_vitals_pages()`, 5 shown at first, names and links through `pg_visitor_label_content_rows()`, a deleted page as "Deleted page", figures in their tone (`pg_visitor_insight_figure_cell()`), the good LCP share.
-- Text form: `pg_vitals_display()` (LCP in s from 1 s, INP in ms, CLS score with two places).
+- Text form: `pg_vitals_display()` (LCP in s from 1 s, INP in ms, CLS score with two places). A figure that rounding would carry onto a threshold gets a place more, up to three: 2549 ms reads "2.55 s" in needs-work yellow, not "2.5 s", since up to 2.5 s is good (bug hunt 2026-12-06).
+- Shares (`pg_visitor_insight_percent()`): whole percent, but only all reads 100% and only none 0%; 99.7% good reads 99% (bug hunt 2026-12-06). The figures keep shares to 4 places, so 1 poor in more than 20,000 still reads 100%.
 - No beacons in the window: one line saying staff, Preview and the designer are not measured.
 
 ## What does the dashboard perf card add?
