@@ -421,7 +421,9 @@ function pg_shipment_label_parcel($items)
  * The create() shipment of an address, from its rows; its parcel is
  * pg_shipment_label_parcel()'s. Pure.
  *
- * @param array $order   order_number, billing_email_address, currency
+ * @param array $order   order_number, billing_email_address, currency (the
+ *                       base one), charged_currency (orders.charged_currency,
+ *                       the currency the line prices are in when not '')
  * @param array $ship_to the ship_tos row (first_name, last_name, company,
  *                       address_1, address_2, city, state, zip_code,
  *                       country, phone_number) and total (minor units)
@@ -487,10 +489,24 @@ function pg_shipment_label_shipment($order, $ship_to, $items, $state_code = '', 
         'items'        => $lines,
         'goods'        => $goods,
         'total'        => (int) $text($ship_to, 'total'),
-        'currency'     => strtoupper($text($order, 'currency')),
+        // The lines are stored in the currency the order was charged in.
+        'currency'     => (pg_order_currency_code($text($order, 'charged_currency')) !== '')
+            ? pg_order_currency_code($text($order, 'charged_currency'))
+            : strtoupper($text($order, 'currency')),
         'service'      => '',
         'return'       => (bool) $return,
     );
+}
+
+/**
+ * orders.charged_currency for the label's order query, '' on a site that
+ * has not run the upgrade that adds it.
+ *
+ * @return string
+ */
+function pg_shipment_label_order_currency_column()
+{
+    return pg_order_charged_ready() ? ', charged_currency' : '';
 }
 
 /**
@@ -755,7 +771,7 @@ function pg_shipment_label_create_check($ship_to_id, $return = false, $chosen = 
             WHERE ship_tos.id = '" . (int) $ship_to_id . "'");
 
         $order = $ship_to ? db_item(
-            "SELECT id, order_number, status, billing_email_address
+            "SELECT id, order_number, status, billing_email_address" . pg_shipment_label_order_currency_column() . "
             FROM orders
             WHERE id = '" . (int) $ship_to['order_id'] . "'") : null;
     }
@@ -1221,7 +1237,7 @@ function pg_shipment_label_return_open($return, $user_id)
 
     $ship_to = db_item("SELECT * FROM ship_tos WHERE id = '" . $ship_to_id . "'");
     $order = $ship_to ? db_item(
-        "SELECT id, order_number, status, billing_email_address
+        "SELECT id, order_number, status, billing_email_address" . pg_shipment_label_order_currency_column() . "
         FROM orders
         WHERE id = '" . (int) $ship_to['order_id'] . "'") : null;
 
