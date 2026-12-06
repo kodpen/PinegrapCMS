@@ -34,7 +34,10 @@
 // every file anyone has ever exported.
 //
 // The four custom product fields appear only when the site has given them a
-// label, and the heading they get is that label rather than a fixed name.
+// label, and the heading they get is that label rather than a fixed name --
+// unless the label reads as a fixed heading (Brand, Notes, ...): then it is
+// custom_field_<n>, which the importer always reads as the custom field
+// (pg_products_export_custom_heading()).
 
 // One entry per column, in the order they are written.
 function pg_products_export_columns()
@@ -168,7 +171,7 @@ function pg_products_export_columns()
                 continue;
             }
 
-            $column['heading'] = $labels[$column['slot']];
+            $column['heading'] = pg_products_export_custom_heading($labels[$column['slot']], $column['slot']);
             $column['kind'] = 'text';
         }
 
@@ -176,6 +179,43 @@ function pg_products_export_columns()
     }
 
     return $out;
+}
+
+// The heading of custom product field $slot labelled $label. The importer
+// asks the fixed headings first, so a label that reads as one (through
+// pg_import_heading(): "Brand", " notes ", "custom_field_2") would bring the
+// custom field back into that fixed column; such a field is written under
+// custom_field_<n>. Every other label stays the heading, as in older files.
+// Pure.
+function pg_products_export_custom_heading($label, $slot)
+{
+    return (pg_products_import_fixed_column($label) !== false) ? 'custom_field_' . (int) $slot : (string) $label;
+}
+
+// A workbook cell's text: a value longer than the 32,767 characters Excel
+// holds in a cell, counted as pg_list_excel_text() counts them (after bytes
+// that are no UTF-8 are replaced), is cut so it ends with
+// PG_PRODUCTS_FILE_CUT_MARK and is 32,767 characters long. Excel repaired
+// the file otherwise; the mark keeps Import Products from storing the cut
+// value. The CSV is never cut. Pure.
+function pg_products_export_cell_cut($value)
+{
+    $value = (string) $value;
+
+    // Cheap test first: a value of at most 32,767 bytes has no more letters.
+    if (strlen($value) <= 32767) {
+        return $value;
+    }
+
+    if (preg_match('//u', $value) !== 1) {
+        $value = function_exists('mb_scrub') ? mb_scrub($value, 'UTF-8') : mb_convert_encoding($value, 'UTF-8', 'UTF-8'); // phpcs:ignore PHPCompatibility.FunctionUse.NewFunctions.mb_scrubFound -- guarded by function_exists()
+    }
+
+    if (mb_strlen($value, 'UTF-8') <= 32767) {
+        return $value;
+    }
+
+    return mb_substr($value, 0, 32767 - mb_strlen(PG_PRODUCTS_FILE_CUT_MARK, 'UTF-8'), 'UTF-8') . PG_PRODUCTS_FILE_CUT_MARK;
 }
 
 // The value of one column for one product, as it goes into the file.
@@ -564,7 +604,7 @@ function pg_products_export_sheet($table, $path)
             }
 
             $line .= '<c r="' . $letters[$index] . $row_number . '" t="inlineStr"><is><t xml:space="preserve">' .
-                pg_products_export_xml($value) . '</t></is></c>';
+                pg_products_export_xml(pg_products_export_cell_cut($value)) . '</t></is></c>';
         }
 
         fwrite($handle, $line . '</row>');

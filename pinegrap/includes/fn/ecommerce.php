@@ -14795,6 +14795,140 @@ function pg_import_heading($heading)
     return (string) preg_replace('/[\s\-]+/u', '_', $heading);
 }
 
+// The products column a fixed heading of a products file stands for, read
+// with pg_import_heading(), or false when the heading is no fixed one. The
+// headings custom_field_1 to custom_field_4 always mean the custom fields,
+// whatever the site labels them. compare_at_price, hs_code and
+// origin_country are listed whether or not the table has them yet; the
+// importer leaves them out until it does. A custom field's label is matched
+// only when the heading is none of these (convert_column_name()), and the
+// export writes a custom field whose label is one of them under
+// custom_field_<n> (pg_products_export_custom_heading()), so an exported
+// file comes back whole. Pure.
+function pg_products_import_fixed_column($heading)
+{
+    static $map = array(
+        'name' => 'name',
+        'enabled' => 'enabled',
+        'short_description' => 'short_description',
+        'full_description' => 'full_description',
+        'details' => 'details',
+        'code' => 'code',
+        'keywords' => 'keywords',
+        'image_name' => 'image_name',
+        'price' => 'price',
+        'taxable' => 'taxable',
+        'tax_rate' => 'tax_rate',
+        'selection_type' => 'selection_type',
+        'default_quantity' => 'default_quantity',
+        'minimum_quantity' => 'minimum_quantity',
+        'maximum_quantity' => 'maximum_quantity',
+        'address_name' => 'address_name',
+        'title' => 'title',
+        'meta_description' => 'meta_description',
+        'meta_keywords' => 'meta_keywords',
+        'inventory' => 'inventory',
+        'inventory_quantity' => 'inventory_quantity',
+        'backorder' => 'backorder',
+        'out_of_stock_message' => 'out_of_stock_message',
+        'required_product_id' => 'required_product',
+        'form' => 'form',
+        'form_name' => 'form_name',
+        'form_label_column_width' => 'form_label_column_width',
+        'form_quantity_type' => 'form_quantity_type',
+        'shippable' => 'shippable',
+        'weight' => 'weight',
+        'primary_weight_points' => 'primary_weight_points',
+        'secondary_weight_points' => 'secondary_weight_points',
+        'length' => 'length',
+        'width' => 'width',
+        'height' => 'height',
+        'container_required' => 'container_required',
+        'preparation_time' => 'preparation_time',
+        'free_shipping' => 'free_shipping',
+        'extra_shipping_cost' => 'extra_shipping_cost',
+        'commissionable' => 'commissionable',
+        'commission_rate_limit' => 'commission_rate_limit',
+        'order_receipt_message' => 'order_receipt_message',
+        'order_receipt_bcc_email_address' => 'order_receipt_bcc_email_address',
+        'email_page_id' => 'email_page',
+        'email_bcc_email_address' => 'email_bcc',
+        'recurring' => 'recurring',
+        'recurring_schedule_editable_by_customer' => 'recurring_schedule_editable_by_customer',
+        'recurring_days_before_start' => 'start',
+        'recurring_number_of_payments' => 'number_of_payments',
+        'recurring_payment_period' => 'payment_period',
+        'recurring_profile_disabled_perform_actions' => 'recurring_profile_disabled_perform_actions',
+        'recurring_profile_disabled_expire_membership' => 'recurring_profile_disabled_expire_membership',
+        'recurring_profile_disabled_revoke_private_access' => 'recurring_profile_disabled_revoke_private_access',
+        'recurring_profile_disabled_email' => 'recurring_profile_disabled_email',
+        'recurring_profile_disabled_email_subject' => 'recurring_profile_disabled_email_subject',
+        'recurring_profile_disabled_email_page_id' => 'recurring_profile_disabled_email_page_id',
+        'recurring_sage_group_id' => 'sage_group_id',
+        'contact_group_id' => 'contact_group_id',
+        'membership_renewal' => 'membership_renewal',
+        'grant_private_access' => 'grant_private_access',
+        'private_folder_id' => 'private_folder',
+        'private_days' => 'private_days',
+        'start_page_id' => 'send_to_page',
+        'reward_points' => 'reward_points',
+        'gift_card' => 'gift_card',
+        'gift_card_email_subject' => 'gift_card_email_subject',
+        'gift_card_email_format' => 'gift_card_email_format',
+        'gift_card_email_body' => 'gift_card_email_body',
+        'gift_card_email_page_id' => 'gift_card_email_page_id',
+        'submit_form' => 'submit_form',
+        'submit_form_custom_form_page_id' => 'submit_form_custom_form_page_id',
+        'submit_form_create' => 'submit_form_create',
+        'submit_form_update' => 'submit_form_update',
+        'submit_form_update_where_field' => 'submit_form_update_where_field',
+        'submit_form_update_where_value' => 'submit_form_update_where_value',
+        'submit_form_quantity_type' => 'submit_form_quantity_type',
+        'add_comment' => 'add_comment',
+        'add_comment_page_id' => 'add_comment_page_id',
+        'add_comment_message' => 'add_comment_message',
+        'add_comment_name' => 'add_comment_name',
+        'add_comment_only_for_submit_form_update' => 'add_comment_only_for_submit_form_update',
+        'notes' => 'notes',
+        'google_product_category' => 'google_product_category',
+        'gtin' => 'gtin',
+        'brand' => 'brand',
+        'compare_at_price' => 'compare_at_price',
+        'hs_code' => 'hs_code',
+        'origin_country' => 'origin_country',
+        'custom_field_1' => 'custom_field_1',
+        'custom_field_2' => 'custom_field_2',
+        'custom_field_3' => 'custom_field_3',
+        'custom_field_4' => 'custom_field_4',
+    );
+
+    $heading = pg_import_heading($heading);
+
+    return isset($map[$heading]) ? $map[$heading] : false;
+}
+
+// The mark a products workbook ends a cut cell with. Excel holds at most
+// 32,767 characters in a cell, so the Catalog Manager's .xlsx cuts a longer
+// value and ends it with this; Import Products never writes a value that
+// carries it. Fixed and never translated: a file exported in one language
+// is imported in another.
+define('PG_PRODUCTS_FILE_CUT_MARK', '[Pinegrap: cut at 32767 characters]');
+
+// The positions among $positions whose cell carries PG_PRODUCTS_FILE_CUT_MARK.
+// Pure.
+function pg_products_import_cut_positions($row, $positions)
+{
+    $cut = array();
+
+    foreach ((array) $positions as $position) {
+        if (isset($row[$position]) && (strpos((string) $row[$position], PG_PRODUCTS_FILE_CUT_MARK) !== false)) {
+            $cut[] = $position;
+        }
+    }
+
+    return $cut;
+}
+
 /**
  * The heading row of a product import, read into the three lists the import
  * loop uses. column_names is indexed by the file's column position, so
