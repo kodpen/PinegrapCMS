@@ -324,8 +324,10 @@ function pg_cloudflare_check_token($token)
 
     $verify = pg_cloudflare_api_get($token, 'user/tokens/verify');
 
+    // A token Cloudflare does not know is said so here, where it was typed;
+    // the general sentence sends the reader to this very page.
     if (pg_cloudflare_answer_failed($verify)) {
-        $result['reason'] = pg_cloudflare_answer_reason($verify);
+        $result['reason'] = pg_cloudflare_token_rejected($verify) ? lang('Cloudflare does not know this token.') : pg_cloudflare_answer_reason($verify);
         return $result;
     }
 

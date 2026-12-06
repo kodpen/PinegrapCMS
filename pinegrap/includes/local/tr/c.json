@@ -3010,6 +3010,7 @@
     "Cloudflare does not know the API token. Check CLOUDFLARE_API_TOKEN in the site's config file (data/config.php).": "Cloudflare API token'ını tanımıyor. Sitenin yapılandırma dosyasında (data/config.php) CLOUDFLARE_API_TOKEN değerini kontrol edin.",
     "Cloudflare does not know the API token. Check the token saved in Site Settings.": "Cloudflare API token'ını tanımıyor. Site Ayarları'nda kayıtlı token'ı kontrol edin.",
     "Cloudflare does not know the API token. Save a new one on Connections › Cloudflare.": "Cloudflare API token'ını tanımıyor. Bağlantılar › Cloudflare sayfasında yenisini kaydedin.",
+    "Cloudflare does not know this token.": "Cloudflare bu token'ı tanımıyor.",
     "Cloudflare does not know this zone or account ID. Check CLOUDFLARE_ZONE_ID and CLOUDFLARE_ACCOUNT_ID in the site's config file (data/config.php).": "Cloudflare bu bölge ya da hesap ID'sini tanımıyor. Sitenin yapılandırma dosyasında (data/config.php) CLOUDFLARE_ZONE_ID ve CLOUDFLARE_ACCOUNT_ID değerlerini kontrol edin.",
     "Cloudflare does not know this zone or account ID. Check the IDs saved in Site Settings.": "Cloudflare bu bölge ya da hesap ID'sini tanımıyor. Site Ayarları'nda kayıtlı ID'leri kontrol edin.",
     "Cloudflare does not know this zone or account. Choose the zone again on Connections › Cloudflare.": "Cloudflare bu bölgeyi ya da hesabı tanımıyor. Bölgeyi Bağlantılar › Cloudflare sayfasında yeniden seçin.",

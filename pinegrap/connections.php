@@ -2764,7 +2764,7 @@ function connections_cloudflare_page($page, $may_manage, $liveform) {
 				<input type="hidden" name="cloudflare_checked" value="' . h($checked) . '">
 				<div>
 					<span class="pg-field-label">' . h(lang('API token')) . '</span>
-					<input type="password" class="pg-input font-monospace" value="••••••••••••••••••••••••••••••••" disabled aria-label="' . h(lang('API token')) . '">
+					<input type="password" class="pg-input" value="••••••••••••••••••••••••••••••••" disabled aria-label="' . h(lang('API token')) . '">
 				</div>
 				<div class="pg-result" role="status"><span class="pg-icon-tile pg-tone-teal" aria-hidden="true"><i class="bi bi-check-lg"></i></span>
 					<div><span class="pg-result-title">' . h(lang('Cloudflare knows this token.')) . '</span></div></div>
@@ -2788,7 +2788,7 @@ function connections_cloudflare_page($page, $may_manage, $liveform) {
 				<input type="hidden" name="connections_return" value="cloudflare">
 				<div>
 					<label class="pg-field-label" for="cloudflare_token">' . h(lang('API token')) . '</label>
-					<input type="password" class="pg-input font-monospace' . ($invalid ? ' is-invalid' : '') . '" id="cloudflare_token" name="cloudflare_token" value="" maxlength="200" autocomplete="new-password" spellcheck="false"
+					<input type="password" class="pg-input' . ($invalid ? ' is-invalid' : '') . '" id="cloudflare_token" name="cloudflare_token" value="" maxlength="200" autocomplete="new-password" spellcheck="false"
 						' . ($connection ? 'placeholder="' . h(lang('Leave empty to keep the saved token')) . '" ' : '') . 'aria-describedby="cloudflare_token-help' . ($invalid ? ' cloudflare_token-error' : '') . '">
 					' . $liveform->field_feedback('cloudflare_token', 'cloudflare_token-error') . $help . '
 				</div>
