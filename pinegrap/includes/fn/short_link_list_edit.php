@@ -317,6 +317,30 @@ function pg_short_link_quick_form_values(array $link, $field, $value, array $pag
 }
 
 /**
+ * Whether a value changed on the list leaves the link as it is: the form
+ * the screen would check holds what the stored link opens with. A name is
+ * compared as the screen stores it (a pasted address keeps its path). Pure
+ * but for the site's base path.
+ *
+ * @param array  $link       short_links row with page_type
+ * @param string $field      a quick edit field
+ * @param mixed  $value      the value read
+ * @param array  $page_types page id => page type (pg_short_link_quick_choices())
+ * @return bool
+ */
+function pg_short_link_quick_same(array $link, $field, $value, array $page_types)
+{
+    if ($field === 'name') {
+        $value = pg_short_link_name_from_address($value);
+    }
+
+    $stored = array_map('strval', pg_short_link_quick_form_values($link, '', '', $page_types));
+    $changed = array_map('strval', pg_short_link_quick_form_values($link, $field, $value, $page_types));
+
+    return ($stored === $changed);
+}
+
+/**
  * The list's query, without its ORDER BY: the links but a workspace guest's
  * way in and those in the Recycle Bin.
  *
@@ -522,7 +546,8 @@ function pg_short_link_quick_column($field)
  * own checks and save: the rewrite file must be writable, the name is read
  * as a pasted address and must be free, the destination must exist and not
  * be in the Recycle Bin (unless the link already points at it), and how it
- * answers is checked with the name and the destination.
+ * answers is checked with the name and the destination. The same value
+ * again writes nothing.
  *
  * @param int    $id
  * @param string $field a pg_short_link_quick_edit_columns() field
@@ -552,6 +577,14 @@ function pg_short_link_quick_update($id, $field, $value, array $user, array $qui
         return $refuse(lang('The short link has changed since the list was loaded. Reload the list to change this value.'));
     }
 
+    $choices = pg_short_link_quick_choices();
+
+    // The same value again writes nothing and logs nothing; the row is
+    // answered as it is stored.
+    if (pg_short_link_quick_same($link, $field, $value, $choices['page_types'])) {
+        return pg_short_link_quick_saved(pg_short_link_list_cells($link, $quick_edit), $column);
+    }
+
     $handle = @fopen(HTACCESS_FILE_PATH, 'a');
 
     if ($handle === false) {
@@ -559,8 +592,6 @@ function pg_short_link_quick_update($id, $field, $value, array $user, array $qui
     }
 
     @fclose($handle);
-
-    $choices = pg_short_link_quick_choices();
     $form = new liveform('short_link_quick_edit');
     $form->remove_form();
 
