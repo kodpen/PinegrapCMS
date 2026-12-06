@@ -510,7 +510,7 @@
 
   /* "Make your dismissal a rule?" on the done card (assist_notes.php): an
      amber box, the lightbulb, the question over the rule, the button at
-     the end; under 26rem the button goes under the text. */
+     the end; under 26rem the button goes under the lightbulb and text. */
   .ws-assist-rule {
     display: flex;
     align-items: center;
@@ -527,9 +527,9 @@
   }
   .ws-assist-rule-text {
     display: flex;
-    flex: 1 1 auto;
+    flex: 1 1 0;
     flex-direction: column;
-    min-width: 0;
+    min-width: 10rem;
     overflow-wrap: break-word;
   }
   .ws-assist-rule > .pg-button,
