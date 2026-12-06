@@ -15,4 +15,4 @@ description: Bug hunt of the arrival dates (2026-12-06, PR #13926): screens, lis
 - The form's checks and values (blank date as soon as possible, real dates, end not before start, sort order), the cut-off rows' numbering and window, the quick edit (row id from the request, one field changed on the stored row, cut-off guard), delete with its cut-offs, the default switch, the custom latest date checked on the server, the database time zone set to the site's (`init.php`).
 
 ## What was left?
-- A fixed arrival date stays offered after its day has passed, until its End Date (#13933): the fix belongs in `pg_arrival_dates_offered_sql()`, held by another open PR.
+- A fixed arrival date stayed offered after its day had passed, until its End Date (#13933); fixed afterwards in `pg_arrival_dates_offered_sql()` (`commerce/checkout-arrival-date-offered.md`).
