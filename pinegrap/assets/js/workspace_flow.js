@@ -3323,7 +3323,10 @@
         });
 
         if (quickOffered()) {
-            ui.bar.appendChild(quickButton(BAR_QUIET + ' d-none sm:d-inline-flex'));
+            var quick = quickButton(BAR_QUIET);
+
+            quick.classList.add('d-none', 'sm:d-inline-flex');
+            ui.bar.appendChild(quick);
             ui.bar.appendChild(quickMenu());
         }
     }

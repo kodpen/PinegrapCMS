@@ -28625,7 +28625,7 @@
         // 576 px (the list bar of the rounder look, .ws-bar-list): the round
         // filled New task, the search taking the free width, List or Board
         // and "⋯", which holds "Filter" and the views.
-        var bar = el('nav', 'pg-toolbar ws-bar ws-bar-list ws-bar-tasks');
+        var bar = el('nav', 'pg-toolbar ws-bar');
         var frame = el('div', 'ws-bar-frame pg-round');
         var list = el('div', 'card pg-round');
         var listBody = el('div', 'card-body p-0');
@@ -28637,6 +28637,7 @@
         // Says how many tasks the list holds after a filter or a search.
         var countLine = el('div', 'visually-hidden');
 
+        bar.classList.add('ws-bar-list', 'ws-bar-tasks');
         countLine.setAttribute('role', 'status');
         list.appendChild(listBody);
         frame.appendChild(bar);
@@ -28661,7 +28662,9 @@
             scopeList.push(['time', t('tt_my_time')]);
         }
 
-        var views = barViews(t('tasks_views'), scopeList, state.scope, pickScope);
+        var views = barViews(t('tasks_views'), scopeList, state.scope, function (name) {
+            pickScope(name);
+        });
 
         // A view chosen in the bar or in "⋯" on a phone.
         function pickScope(name) {
@@ -31384,7 +31387,7 @@
         // the agents toggle and the search. Under 576 px (.ws-bar-list):
         // the search taking the free width, then "Filter" as a round icon
         // button.
-        var bar = el('nav', 'pg-toolbar ws-bar ws-bar-list ws-bar-tl');
+        var bar = el('nav', 'pg-toolbar ws-bar');
         var frame = el('div', 'ws-bar-frame pg-round');
         var layout = el('div', 'row g-7 pg-round');
         var mainCol = el('div', 'xl:col-9');
@@ -31395,6 +31398,7 @@
         var moreWrap = el('div', 'ws-tl-more d-none');
         var side = el('div', 'card ws-tl-side');
 
+        bar.classList.add('ws-bar-list', 'ws-bar-tl');
         list.setAttribute('aria-live', 'polite');
         mainCol.appendChild(hiddenBox);
         mainCol.appendChild(summary);

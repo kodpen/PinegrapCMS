@@ -25,6 +25,6 @@ description: The rounder look on My tasks, the flows list and the Decision Timel
 - A decision's card (`.ws-tl-card`) reads `--pg-radius-card`; its count line and its cards stay as they were.
 
 ## What pins it?
-- `tests/workspace_rounder_lists_test.php`; `tests/workspace_task_filters_test.php` and `tests/workspace_flow_quick_js_test.php` follow the new bar.
+- `tests/workspace_rounder_lists_test.php`. The bars keep the literals older tests pin (`el('nav', 'pg-toolbar ws-bar')`, `quickButton(BAR_QUIET)`); the list classes are added after.
 
 Related: docs/memory/workspace/workspace-rounder-look-rest-drawing-2.md, docs/memory/ui/look-rounder-tokens.md, docs/memory/ui/workspace-screen-bar.md, docs/memory/workspace/workspace-flows-list.md

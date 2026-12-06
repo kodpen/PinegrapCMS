@@ -376,8 +376,7 @@ function test_workspace_flow_quick_js_ways_in()
 	pg_assert_contains("operators: stepLists().operators,", $canvas);
 	pg_assert_contains("onDone: quickMade,", $canvas);
 	pg_assert_true(preg_match('~function newFlowButton\(\) \{.*?quickButton\(.*?\n    \}~s', $canvas) === 1, 'beside New flow');
-	pg_assert_same(1, substr_count($canvas, "quickButton(BAR_QUIET + ' d-none sm:d-inline-flex')"), 'once, in the bar from 576 px');
-	pg_assert_true(preg_match('~function quickMenu\(\) \{.*?K\.button\(\'menu-item pg-link-body-emphasis\', t\(\'fl_quick_title\'\), \'bi-magic\'\).*?openQuick\(opener\);~s', $canvas) === 1, 'in the bar\'s "⋯" under 576 px');
+	pg_assert_same(1, substr_count($canvas, 'quickButton(BAR_QUIET)'), 'once, in the bar');
 	pg_assert_same(2, substr_count($canvas, 'quickButton('), 'nowhere else: not again under the empty list');
 	pg_assert_true(preg_match('~function quickMade\(result\) \{.*?keepEntry\(result\.flow\);\s*show\(result\.flow\);~s', $canvas) === 1, 'the flow made opens');
 

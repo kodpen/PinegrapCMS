@@ -38,6 +38,10 @@ function test_workspace_rounder_lists_my_tasks_bar()
 
 	pg_assert_contains("var frame = el('div', 'ws-bar-frame pg-round');", $body);
 	pg_assert_contains("var list = el('div', 'card pg-round');", $body);
+	pg_assert_contains("bar.classList.add('ws-bar-list', 'ws-bar-tasks');", $body);
+	pg_assert_contains("barViews(t('tasks_views'), scopeList, state.scope, function (name) {\n            pickScope(name);", $body);
+	// Under 576 px the views are chosen in the bar's "⋯".
+	pg_assert_contains("items.push({ label: scope[1], checked: state.scope === scope[0], action: function () {\n                        views.set(scope[0]);\n                        pickScope(scope[0]);", $body);
 	// The worded pill from 576 px, the round filled icon button under it.
 	pg_assert_contains("lookButton('pg-button pg-button-fill ws-bar-new-word d-none sm:d-inline-flex', t('new_task'), 'bi-plus-lg')", $body);
 	pg_assert_contains("button('pg-icon-button pg-icon-button-fill ws-bar-new sm:d-none', '', 'bi-plus-lg', t('new_task'))", $body);
@@ -56,7 +60,14 @@ function test_workspace_rounder_lists_flow_list_bar()
 
 	pg_assert_contains("K.lookButton(BAR_FILL + ' wsf-bar-new d-none sm:d-inline-flex', t('fl_new'), 'bi-plus-lg')", $new);
 	pg_assert_contains("K.button('pg-icon-button pg-icon-button-fill wsf-bar-new sm:d-none', '', 'bi-plus-lg', t('fl_new'))", $new);
+	pg_assert_contains("quick.classList.add('d-none', 'sm:d-inline-flex');", $new);
 	pg_assert_contains('ui.bar.appendChild(quickMenu());', $new);
+
+	$menu = workspace_rounder_lists_body('js/workspace_flow.js', 'function quickMenu() {');
+
+	pg_assert_contains("el('span', 'pg-menu-wrap ws-more sm:d-none')", $menu);
+	pg_assert_contains("K.button('menu-item pg-link-body-emphasis', t('fl_quick_title'), 'bi-magic')", $menu);
+	pg_assert_contains('openQuick(opener);', $menu);
 
 	// An empty list: the bar has no New flow, the card's filled one is the
 	// screen's only one.
@@ -78,6 +89,7 @@ function test_workspace_rounder_lists_timeline_bar()
 
 	pg_assert_contains("var frame = el('div', 'ws-bar-frame pg-round');", $body);
 	pg_assert_contains("var layout = el('div', 'row g-7 pg-round');", $body);
+	pg_assert_contains("bar.classList.add('ws-bar-list', 'ws-bar-tl');", $body);
 }
 
 // The stylesheet's rules of the three screens: the phone row's order, and
