@@ -419,8 +419,10 @@ function pg_guarded_frame_bridge_script()
 
 /**
  * The mail mode's part of the shell script: dress(doc), run once the inert
- * document has loaded. A link opens a new tab (an anchor of the mail stays
- * in it); a picture of the mail's own (data-pg-file) gets its kept file's
+ * document has loaded. A link opens a new tab; an anchor of the mail stays
+ * in it, written as about:srcdoc#name because a srcdoc document resolves
+ * "#name" against the shell's address, whose load frame-src 'none' blocks
+ * into an error page in place of the mail; a picture of the mail's own (data-pg-file) gets its kept file's
  * address; once pictures are asked for, an outside address set aside by
  * the cleaner (data-pg-src, data-pg-background, includes/fn/mail_html.php)
  * is put back, unless it is http(s) on the site's own host, which a mail
@@ -450,7 +452,7 @@ function pg_guarded_frame_mail_script($mail)
         . 'function outside(v){var u=null;try{u=new URL(String(v||""));}catch(x){return "";}'
         . 'if((u.protocol!=="https:"&&u.protocol!=="http:")||u.hostname===location.hostname){return "";}return u.href;}'
         . 'function dress(doc){'
-        . 'each(doc,"a[href]",function(a){if((a.getAttribute("href")||"").charAt(0)==="#"){a.setAttribute("target","_self");return;}'
+        . 'each(doc,"a[href]",function(a){var h=a.getAttribute("href")||"";if(h.charAt(0)==="#"){a.setAttribute("href","about:srcdoc"+h);a.setAttribute("target","_self");return;}'
         . 'a.setAttribute("target","_blank");a.setAttribute("rel","noopener noreferrer");});'
         . 'each(doc,"img[data-pg-file]",function(i){var k=i.getAttribute("data-pg-file");'
         . 'if(Object.prototype.hasOwnProperty.call(cfg.files,k)){i.setAttribute("src",cfg.files[k]);}});'

@@ -308,3 +308,40 @@ function test_workspace_mail_frame_background_pictures()
 	pg_assert_same(array(null, null), $answer[4], 'never the site\'s own host');
 	pg_assert_same(array(null, null), $answer[5], 'never another scheme');
 }
+
+// A link opens a tab of its own; an anchor of the mail stays in it. A
+// srcdoc document resolves "#x" against the shell's address, so the anchor
+// is written as about:srcdoc#x: a jump inside the mail, not a load of the
+// shell's address that frame-src 'none' blocks into an error page. Under
+// Node.
+function test_workspace_mail_frame_links()
+{
+	$out = array();
+	$code = 1;
+	@exec('node --version 2>&1', $out, $code);
+
+	if ($code !== 0) {
+		return;
+	}
+
+	$script = "'use strict';\nvar location = {hostname: 'site.test'};\n"
+		. "function el(href) { var a = {href: href}; return {"
+		. " getAttribute: function (k) { return Object.prototype.hasOwnProperty.call(a, k) ? a[k] : null; },"
+		. " setAttribute: function (k, v) { a[k] = String(v); }, all: a }; }\n"
+		. "var list = [el('https://example.com/a'), el('#end'), el('#'), el('mailto:a@example.com')];\n"
+		. "var doc = {querySelectorAll: function (s) { return s === 'a[href]' ? list : []; }};\n"
+		. pg_guarded_frame_mail_script(array()) . "\ndress(doc);\n"
+		. "console.log(JSON.stringify(list.map(function (e) { return e.all; })));\n";
+	$file = tempnam(sys_get_temp_dir(), 'pgwsmaillinks');
+	file_put_contents($file, $script);
+	$out = array();
+	exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $code);
+	unlink($file);
+	$answer = json_decode(implode("\n", $out), true);
+
+	pg_assert_true(is_array($answer), 'Node printed JSON: ' . implode("\n", $out));
+	pg_assert_same(array('href' => 'https://example.com/a', 'target' => '_blank', 'rel' => 'noopener noreferrer'), $answer[0], 'a new tab');
+	pg_assert_same(array('href' => 'about:srcdoc#end', 'target' => '_self'), $answer[1], 'an anchor stays in the mail');
+	pg_assert_same(array('href' => 'about:srcdoc#', 'target' => '_self'), $answer[2], 'back to the top');
+	pg_assert_same('_blank', $answer[3]['target']);
+}
