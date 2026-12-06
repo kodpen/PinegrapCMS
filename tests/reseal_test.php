@@ -577,3 +577,14 @@ function test_reseal_run_keeps_running_to_the_end()
 	pg_assert_true(($keep !== false) && ($keep < strpos($run, 'foreach ($registry')), 'kept running before the first read');
 	pg_assert_false(strpos($run, 'db_items(') !== false, 'a failed read does not end the request');
 }
+
+// The save's notice names each area by its label: an area without one was
+// shown by its code name ("event_tickets: 1"), untranslated.
+function test_reseal_every_area_has_a_label()
+{
+	$labels = pg_encryption_key_reset_labels();
+
+	foreach (pg_encryption_key_reset_carried_areas(pg_reseal_registry()) as $area) {
+		pg_assert_true(isset($labels[$area]), $area);
+	}
+}

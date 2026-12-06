@@ -4843,6 +4843,7 @@
     "Ad areas on pages, filled from the Ads screen. Switching it off deletes nothing.": "Sayfalarda Reklamlar ekranından doldurulan reklam alanları. Kapatmak hiçbir şeyi silmez.",
     "Ad caption (HTML)": "Reklam alt yazısı (HTML)",
     "Ad content (HTML)": "Reklam içeriği (HTML)",
+    "Ad conversion access tokens": "Reklam dönüşümü erişim anahtarları",
     "Ad label": "Reklam etiketi",
     "Ad name": "Reklam adı",
     "Ad region ({var:1}) was changed through the API by the application {var:2} (key {var:3}).": "Reklam alanı ({var:1}) API üzerinden {var:2} uygulaması (anahtar {var:3}) tarafından değiştirildi.",
