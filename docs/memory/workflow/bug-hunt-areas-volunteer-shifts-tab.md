@@ -1,6 +1,6 @@
 ---
 name: bug-hunt-areas-volunteer-shifts-tab
-description: Bug hunt of a volunteer programme's Shifts tab (2026-12-06, PR #14146): the board, the place filter, Add shift, a shift's drawer; three faults fixed, what read clean
+description: Bug hunt of a volunteer programme's Shifts tab (2026-12-06, PR #14146): the board, the place filter, Add shift, a shift's drawer; four faults fixed, what read clean
 module: volunteer_board_view
 ---
 
@@ -11,6 +11,7 @@ module: volunteer_board_view
 ## What did it fix? (PR #14146)
 - The place filter disappeared in a week where the chosen place had no shift and only one other place had: every day read "No shifts." with no way back to All places. `pg_volunteer_board_places_html()` keeps a chosen place in the control.
 - A shift starting at a time a spring clock change skips (01:30 in London) read an hour later on the board, in its drawer and in every message using `pg_volunteer_shift_when()`. The stored wall-clock time is now shown as is (`pg_volunteer_shift_clock()`).
+- At 390 px the toolbar's three buttons (Add shift, Copy last week, Pause/Open) stood in the primary slot, whose phone row never wraps, and pushed the page sideways. Copy last week and Pause/Open are now the secondary slot (`edit_volunteer_programme.php`).
 - A paused programme's shift drawer said "Nobody to ask: every role is full…"; `pg_volunteer_call_hint()` now says the programme is paused.
 
 ## What read clean?
