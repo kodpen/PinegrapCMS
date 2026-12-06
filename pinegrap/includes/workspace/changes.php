@@ -2514,7 +2514,7 @@ function ws_change_check($viewer, $type, $action, $record, $values)
                 return lang('You may not publish calendar events.');
             }
 
-            return '';
+            return ws_change_calendar_event_room_refusal($record, $values);
 
         case 'task':
             if (!ws_can_edit_task($viewer, $record)) {
@@ -6038,6 +6038,70 @@ function ws_change_write_offer($viewer, $action, $record, $values)
     pg_announce('offer.updated', array('id' => $id, 'code' => (string) $record['code'], 'enabled' => ($enabled === 'enabled')));
 
     return array('ok' => true, 'error' => '', 'id' => $id);
+}
+
+/**
+ * The times a change gives a stored calendar event, or null when it leaves
+ * them as they are (a new event, no time sent, the same times sent).
+ *
+ * @return array|null start, end as Y-m-d H:i:s
+ */
+function ws_change_calendar_event_move($record, $values)
+{
+    if (!is_array($record) || (!isset($values['start_time']) && !isset($values['end_time']))) {
+        return null;
+    }
+
+    $stored_start = date('Y-m-d H:i:s', strtotime((string) $record['start_time']));
+    $stored_end = date('Y-m-d H:i:s', strtotime((string) $record['end_time']));
+    $start = isset($values['start_time']) ? date('Y-m-d H:i:s', strtotime((string) $values['start_time'])) : $stored_start;
+    $end = isset($values['end_time']) ? date('Y-m-d H:i:s', strtotime((string) $values['end_time'])) : $stored_end;
+
+    if (($start === $stored_start) && ($end === $stored_end)) {
+        return null;
+    }
+
+    return array($start, $end);
+}
+
+/**
+ * Why a change may not move a calendar event, as the event screen and the
+ * external API (api_calendar_event_rooms_or_fail()) refuse it: a room the
+ * event books is held by another event at the new times, or the event
+ * repeats and books a room, which only its own screen checks repeat by
+ * repeat. Empty when the move is allowed or nothing moves.
+ *
+ * @return string
+ */
+function ws_change_calendar_event_room_refusal($record, $values)
+{
+    $move = ws_change_calendar_event_move($record, $values);
+
+    if ($move === null) {
+        return '';
+    }
+
+    $rooms = (array) db_items("SELECT calendar_event_locations.id, calendar_event_locations.name
+        FROM calendar_events_calendar_event_locations_xref
+        INNER JOIN calendar_event_locations
+            ON calendar_event_locations.id = calendar_events_calendar_event_locations_xref.calendar_event_location_id
+        WHERE calendar_events_calendar_event_locations_xref.calendar_event_id = '" . (int) $record['id'] . "'");
+
+    if (empty($rooms)) {
+        return '';
+    }
+
+    if ((int) ($record['recurrence'] ?? 0) === 1) {
+        return lang('This repeating event books a room. Move it on its own screen, which checks every repeat against the room\'s other bookings.');
+    }
+
+    foreach ($rooms as $room) {
+        if (check_calendar_event_location_availability($room['id'], $move[0], $move[1], (string) (int) $record['id']) !== 'available') {
+            return lang(array('string' => 'The room {var:1} is booked by another event at that time.', 'vars' => (string) $room['name']));
+        }
+    }
+
+    return '';
 }
 
 /**

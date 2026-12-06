@@ -5,7 +5,7 @@ module: calendar
 ---
 
 ## Where is a location's availability checked?
-- `check_calendar_event_location_availability($location_id, $start, $end, $event_id)` in `includes/fn/calendar.php`. Callers: the event form (`includes/forms/calendar_event_form.php`), `update_calendar_event_exception.php` (unremoving an occurrence) and the API calendars resource. It answers `'available'` or the id of the clashing event.
+- `check_calendar_event_location_availability($location_id, $start, $end, $event_id)` in `includes/fn/calendar.php`. Callers: the event form (`includes/forms/calendar_event_form.php`), `update_calendar_event_exception.php` (unremoving an occurrence), the API calendars resource and a Workspace change that moves an event (`ws_change_calendar_event_room_refusal()`, below). It answers `'available'` or the id of the clashing event.
 - Every event on the location is read (the edited one left out); a recurring event is expanded occurrence by occurrence (exceptions skipped) until an occurrence starts after the asked end.
 
 ## How long does one occurrence of a recurring event last?
@@ -19,3 +19,7 @@ module: calendar
 - In PHP: `pg_calendar_single_event_conflicts($start, $end, $new_start, $new_end)` runs `strtotime()` on the stored DATETIME, like the new booking's times, and keeps the three overlap cases (back to back is free).
 - Before the fix the query read `UNIX_TIMESTAMP(start_time)`. The MySQL session sits at the request day's fixed offset (`init.php`, `date('P')`), so in a daylight saving zone an event of the other season was an hour off: booked in winter, a summer 10:00-11:00 event blocked 11:00-12:00 and let 10:30 through.
 - Tests: `tests/calendar_location_conflict_test.php`.
+
+## Does a Workspace change check the rooms?
+- Yes, since #13960: `ws_change_check()` (`includes/workspace/changes.php`, at proposal and at Apply) calls `ws_change_calendar_event_room_refusal()` when `ws_change_calendar_event_move()` says `start_time`/`end_time` change. As the API: a repeating event that books a room is refused (move it on its own screen); a one-off one is refused when a room it books is held at the new times.
+- Before, a change moved an event onto a room another event held and both kept it. Tests: `tests/workspace_change_calendar_room_test.php`.
