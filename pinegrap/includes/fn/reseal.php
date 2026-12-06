@@ -526,6 +526,24 @@ function pg_reseal_row(array $entry, array $row, $old_key, $new_key, $write, $re
 }
 
 /**
+ * Keeps the request running to the end of the re-seal: the new key is on
+ * disk already, so a value the run does not reach stays under a key that is
+ * gone. A host may disable either function; then the run goes on as it can.
+ *
+ * @return void
+ */
+function pg_reseal_keep_running()
+{
+    if (function_exists('ignore_user_abort')) {
+        @ignore_user_abort(true);
+    }
+
+    if (function_exists('set_time_limit')) {
+        @set_time_limit(0);
+    }
+}
+
+/**
  * Seals every registry value again: opened with $old_key, sealed with
  * $new_key, written back only where the column still holds the value read.
  *
@@ -546,6 +564,8 @@ function pg_reseal_run($old_key, $new_key, $registry = null)
     $registry = is_array($registry) ? $registry : pg_reseal_registry();
     $counts = pg_reseal_empty_counts($registry);
 
+    pg_reseal_keep_running();
+
     foreach ($registry as $entry) {
         $area = (string) $entry['area'];
         $table = (string) $entry['table'];
@@ -556,7 +576,7 @@ function pg_reseal_run($old_key, $new_key, $registry = null)
             continue;
         }
 
-        // db_q(), not db_items(): a failed read must not end the request
+        // db_q() answers false on a failed read instead of ending the request
         // with the areas after it still under the old key.
         $rows = db_q(pg_reseal_select_sql($entry));
 

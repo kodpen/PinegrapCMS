@@ -562,3 +562,18 @@ function test_reseal_row_write_outcomes()
 	pg_assert_same(array('failed' => 1), pg_reseal_row($entry, $row, 'old-key', 'new-key', $failed, $unused));
 	pg_assert_same(array('skipped' => 1), pg_reseal_row($entry, array('reseal_key' => '7', 'reseal_value' => $cipher_new . ':' . $iv_new), 'old-key', 'new-key', $failed, $unused));
 }
+
+// The new key is on disk before the run starts: a run cut by the time limit
+// or a closed tab would leave every value it had not reached under a key
+// that is gone. The run lifts both before its first read, and a failed read
+// is not the fatal db_items() one.
+function test_reseal_run_keeps_running_to_the_end()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/reseal.php');
+	$run = substr($source, (int) strpos($source, 'function pg_reseal_run('));
+
+	pg_assert_true(function_exists('pg_reseal_keep_running'));
+	$keep = strpos($run, 'pg_reseal_keep_running();');
+	pg_assert_true(($keep !== false) && ($keep < strpos($run, 'foreach ($registry')), 'kept running before the first read');
+	pg_assert_false(strpos($run, 'db_items(') !== false, 'a failed read does not end the request');
+}
