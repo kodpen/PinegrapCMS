@@ -30,3 +30,4 @@ description: The Permissions tab of the assistant box: areas and levels, presets
 ## What else does it change?
 - Tools: `ws_assist_job_tools()` gives `propose_change` the kinds and actions of `ws_assist_proposable()` (none: no proposing tool) and leaves off-area kinds out of read and search; the shared search filters by `ws_assist_job_readable()`.
 - `ws_step_assist_check()` refuses a list whose source's area is off: "The records it goes through are in an area turned off on the Permissions tab."
+- Ready too: `form_new` (`workspace-flows-assist-form-new.md`).
