@@ -499,6 +499,8 @@
     "@ someone · # a record · / a command · Shift+Enter for a new line": "@ kişi · # kayıt · / komut · yeni satır için Shift+Enter",
     "@agent": "@ajan",
     "@herkes woke no agent here. The channel's agents ({var:1}) answer in a discussion only when named: write their name, or add them under Agents in this discussion in the people panel and write the tag again.": "@herkes burada hiçbir ajanı uyandırmadı. Kanalın ajanları ({var:1}) bir tartışmada yalnızca adları yazılınca yanıtlar: adlarını yazın ya da kişiler panelinde Bu tartışmadaki ajanlar altında ekleyip etiketi yeniden yazın.",
+    "@herkes woke no agent: an application's @herkes or @everyone rings the people of the room only, and it rang 1 person.": "@herkes hiçbir ajanı uyandırmadı: bir uygulamanın @herkes ya da @everyone etiketi yalnızca odadaki kişileri anar; 1 kişiyi andı.",
+    "@herkes woke no agent: an application's @herkes or @everyone rings the people of the room only, and it rang {var:1} people.": "@herkes hiçbir ajanı uyandırmadı: bir uygulamanın @herkes ya da @everyone etiketi yalnızca odadaki kişileri anar; {var:1} kişiyi andı.",
     "@people": "@kişiler",
     "@person": "@kişi",
     "@{var:1} answered": "@{var:1} yanıtladı",

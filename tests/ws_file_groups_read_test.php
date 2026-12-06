@@ -90,7 +90,7 @@ function test_ws_file_group_rules_are_wired()
 
 	pg_assert_same(3, substr_count($messages, 'return ws_file_group_whole('), 'the page, around and since are read whole');
 	pg_assert_true(strpos($messages, "'file_group'  => (int) (\$row['file_group'] ?? 0)") !== false, 'the payload carries file_group');
-	pg_assert_true(strpos($messages, 'if ($group === 0) {' . "\n" . '        ws_message_notify_mentions(') !== false, 'a member sends no mention notice');
+	pg_assert_true(strpos($messages, 'if ($group === 0) {' . "\n" . '        $everyone_rung = ws_message_notify_mentions(') !== false, 'a member sends no mention notice');
 	pg_assert_true(strpos($messages, 'ws_file_group_message_deleted($message);') !== false, 'a deleted head takes its files');
 	pg_assert_true(strpos($read('files.php'), "'file_group' => \$group_head,") !== false, 'the member is written into its group');
 	pg_assert_true(strpos($read('channels.php'), "ws_file_group_counted_sql('msg')") !== false, 'channel unread counts a group once');
