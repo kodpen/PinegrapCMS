@@ -258,6 +258,12 @@
         });
 
         part.appendChild(heading(h, t('fl_assist_decisions')));
+
+        // "Second pair of eyes" first, as drawn (workspace_flow_assist_second.js).
+        if (h.second) {
+            grid.appendChild(h.second('assist-second-' + node.id));
+        }
+
         grid.appendChild(field(h, 'assist-closes-' + node.id, t('fl_assist_closes_in'), hours));
         grid.appendChild(field(h, 'assist-on-close-' + node.id, t('fl_assist_on_close'), onClose));
         var partialField = field(h, 'assist-partial-' + node.id, t('fl_assist_partial'), partial);

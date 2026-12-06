@@ -843,6 +843,8 @@ function ws_assist_cards_map($viewer, $ids, $changes)
             }
         }
         $card = ws_assist_card_data($job, $items[(int) $job['id']] ?? array(), $proposed[(int) $job['id']] ?? array(), $entries, $reader, $now);
+        // The hand-over and the second pair of eyes (assist_second.php).
+        $card = ws_assist_second_card($card, $job);
         $card['rule'] = ws_assist_notes_card_rule($viewer, $job, $card['state']);
         $config = json_decode((string) $job['config'], true);
 
@@ -1025,6 +1027,11 @@ function ws_assist_decide_all($viewer, $job_id, $decision)
 
     $apply = ($decision === 'apply');
     $ids = array_map('intval', (array) db_values("SELECT id FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "' AND status = 'pending' ORDER BY id"));
+    $config = json_decode((string) $job['config'], true);
+
+    // Approve all leaves a row the second pair of eyes set aside to be
+    // decided on its own (assist_second.php).
+    $ids = $apply ? array_values(array_diff($ids, ws_assist_second_aside_ids(is_array($config) ? $config : array()))) : $ids;
     $counts = ws_assist_decide_each($ids, function ($id) use ($viewer, $apply) {
         return $apply ? ws_change_apply_check($viewer, $id)['ok'] : ws_change_dismiss_check($viewer, $id)['ok'];
     }, function ($id) use ($viewer, $apply) {

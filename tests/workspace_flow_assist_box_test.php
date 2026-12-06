@@ -112,6 +112,8 @@ function test_workspace_flow_assist_box_settings()
 {
 	pg_assert_same(array(
 		'assistant'   => '',
+		'fallback'    => array('assistant' => '', 'after' => 15),
+		'second'      => array('assistant' => ''),
 		'mode'        => 'single',
 		'instruction' => '',
 		'memory'      => array('kind' => 'none', 'ids' => array(), 'tag' => ''),

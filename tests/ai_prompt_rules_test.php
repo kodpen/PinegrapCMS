@@ -53,6 +53,7 @@ function ai_prompt_rules_test_builders()
 		'includes/workspace/ai.php'              => array('ws_ai_system_prompt', 'assistant'),
 		'includes/workspace/assist_jobs.php'     => array('ws_assist_system_prompt', 'assistant'),
 		'includes/workspace/assist_notes.php'    => array('ws_assist_notes_rule_messages', 'writer'),
+		'includes/workspace/assist_second.php'   => array('ws_assist_second_system_prompt', 'assistant'),
 		'includes/workspace/mcp_ask.php'         => array('ws_mcp_ask_system_prompt', 'assistant'),
 		'includes/designer_ai.php'               => array('pg_design_ai_system_prompt', 'assistant'),
 		'includes/workspace/briefing.php'        => array('ws_recap_ask', 'writer'),

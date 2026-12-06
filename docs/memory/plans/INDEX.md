@@ -40,9 +40,6 @@
 - design-template-bikeshop.md: Plan: the Bike Shop design template (pinegrap-bikeshop): bikes and parts catalog, repair and service requests, bike fitting, group rides calendar, news; small steps
 - design-template-own-looks-order.md: Order of the polishing round after Launch: every shipped template's family and pages steps, in which order, and where each template stands
 - design-template-own-looks.md: Plan (owner 2026-11-07): block families in their own source files (B0), Launch as an Apple-like product page (L1-L3), then a polishing round for every template
-- designer-bottom-panel-console.md: Plan designer-bottom-panel, steps BP2 and BP3 in words: the Console tab's hook, rows, filter, Clear and count; the line that runs JavaScript on the canvas page, its paste question and who has it
-- designer-bottom-panel-parts.md: Plan designer-bottom-panel, steps BP1 and BP4 in words: the bottom panel's widths, floors, forms by its own width, tab head, tools row; the shut strip, the status bar's count, the docked form
-- designer-bottom-panel.md: Plan (owner 2026-12-05): the Page Design Studio's bottom panel drawn anew: parts by its own width, heads never cut, a Console tab with the canvas page's errors and a line; steps BP1-BP5
 - designer-use-round.md: Plan (owner 2026-11-26): the Page Design Studio's features of 2026-11 used in a browser as a first-time person, their faults fixed, their look brought to the chrome's rules; steps UR1 to UR8
 - erp-edocument-leftovers.md: Open ERP work (e-document phase 3): Paraşüt send path, queue worker, İşbaşı live key, code lists, e-waybill, accountant sign-off; owner works on it locally
 - erp-parasut-open-work.md: Paraşüt work left after the staging round of 2026-11-27 and its six fixes: what staging could not try, the decisions #2440-#2442, the queue worker, incoming e-invoices; where to start

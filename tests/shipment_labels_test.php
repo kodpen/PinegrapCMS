@@ -149,6 +149,23 @@ function test_shipment_label_shipment_shape()
 	pg_assert_same(array('length' => 10.0, 'width' => 10.0, 'height' => 10.0, 'weight' => 1.0), $empty['parcel'], 'floor values');
 }
 
+// An order kept in the currency it was charged in (orders.charged_currency,
+// a marketplace order abroad) has its line prices in that currency: the
+// customs value and the total are declared in it, not in the base one.
+function test_shipment_label_shipment_charged_currency()
+{
+	$items = array(array('product_name' => 'Mug', 'quantity' => 1, 'price' => '2500', 'weight' => '1'));
+
+	$charged = pg_shipment_label_shipment(array('currency' => 'TRY', 'charged_currency' => 'usd'), array(), $items);
+	pg_assert_same('USD', $charged['currency'], 'the charged currency');
+
+	$base = pg_shipment_label_shipment(array('currency' => 'TRY', 'charged_currency' => ''), array(), $items);
+	pg_assert_same('TRY', $base['currency'], 'an order in the base currency');
+
+	$bad = pg_shipment_label_shipment(array('currency' => 'TRY', 'charged_currency' => 'X1'), array(), $items);
+	pg_assert_same('TRY', $bad['currency'], 'a code that is not one');
+}
+
 // The stub's create() through the one door becomes a row of the decided
 // columns: the number cleaned, the barcode cut to its column, the service's
 // own fields gone.
