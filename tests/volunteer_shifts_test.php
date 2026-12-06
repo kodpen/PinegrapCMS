@@ -268,3 +268,23 @@ function test_volunteer_link_token()
 	pg_assert_false(pg_volunteer_link_token_valid($token, ''), 'withdrawn');
 	pg_assert_false(pg_volunteer_link_token_valid(array(), $stored));
 }
+
+function test_volunteer_session_live_ids()
+{
+	$rows = array(
+		array('id' => 5, 'link_issued_at' => 1764000000, 'link_hash' => str_repeat('a', 64), 'state' => 'active'),
+		array('id' => 6, 'link_issued_at' => 1764009999, 'link_hash' => str_repeat('b', 64), 'state' => 'paused'),
+		array('id' => 7, 'link_issued_at' => 1764000000, 'link_hash' => '', 'state' => 'active'),
+		array('id' => 8, 'link_issued_at' => 1764000000, 'link_hash' => str_repeat('c', 64), 'state' => 'left'),
+	);
+
+	pg_assert_same(array(5), pg_volunteer_session_live_ids(array(5 => 1764000000), $rows), 'the link still live');
+	pg_assert_same(array(), pg_volunteer_session_live_ids(array(6 => 1764000000), $rows), 'a new link was sent since: the old browser holds nothing');
+	pg_assert_same(array(6, 5), pg_volunteer_session_live_ids(array(6 => '1764009999', 5 => 1764000000), $rows), 'the session order kept');
+	pg_assert_same(array(), pg_volunteer_session_live_ids(array(7 => 1764000000), $rows), 'withdrawn link');
+	pg_assert_same(array(), pg_volunteer_session_live_ids(array(8 => 1764000000), $rows), 'left');
+	pg_assert_same(array(), pg_volunteer_session_live_ids(array(9 => 1764000000), $rows), 'erased volunteer');
+	pg_assert_same(array(), pg_volunteer_session_live_ids(array(5, 6), $rows), 'an old id list without stamps holds nothing');
+	pg_assert_same(array(), pg_volunteer_session_live_ids('5', $rows));
+	pg_assert_same(array(), pg_volunteer_session_live_ids(array(5 => 1764000000), null));
+}
