@@ -143,6 +143,42 @@ function test_booking_link_meeting_address_clean()
 	pg_assert_same(false, pg_booking_link_meeting_url_clean('https://' . str_repeat('a', 500) . '.com'));
 }
 
+function test_booking_link_meeting_address_is_a_public_host()
+{
+	// The address goes to customers in the confirmation, the reminders and
+	// the .ics: one inside a network, or one whose real host hides behind a
+	// user part, is never sent.
+	foreach (array(
+		'http://localhost/room',
+		'http://admin.localhost/',
+		'http://127.0.0.1/',
+		'http://127.1/',
+		'http://0x7f.1/',
+		'http://10.0.0.5/admin',
+		'http://192.168.1.1/',
+		'http://169.254.169.254/latest/',
+		'http://[::1]/',
+		'http://[fd00::1]/',
+		'http://intranet/',
+		'http://printer.local/',
+		'http://db.internal/',
+		'https://meet.google.com@evil.example.com/abc',
+		'https://user:secret@zoom.us/j/1',
+	) as $url) {
+		pg_assert_same(false, pg_booking_link_meeting_url_clean($url), $url);
+	}
+
+	foreach (array(
+		'https://us02web.zoom.us/j/123?pwd=abc',
+		'https://meet.google.com/abc-defg-hij',
+		'https://teams.microsoft.com/l/meetup-join/19%3a@thread.v2/0',
+		'https://xn--mnchen-3ya.example.de/room',
+		'http://8.8.8.8/room',
+	) as $url) {
+		pg_assert_same($url, pg_booking_link_meeting_url_clean($url), $url);
+	}
+}
+
 function test_booking_link_meeting_address_of_a_booking()
 {
 	pg_assert_same('https://meet.example.com/a', pg_booking_link_booking_meeting_url(array('source' => 'link'), 'https://meet.example.com/a'));
