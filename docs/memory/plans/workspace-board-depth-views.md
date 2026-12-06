@@ -20,6 +20,6 @@ description: Plan workspace-board-depth: BD11 and BD14 the Board tab's "Timeline
 - A security step of its own before the ready label, named in the PR: what the page answers to a guessed token, an ended link, a link taken back, an archived channel, a private channel; that with the switch off no name, face or user id stands in the page's source, and that no file address or record id beyond a task's number does.
 
 ## What does BD13 do (close-out)?
-- Moves the lasting rules into `docs/memory/workspace/` under the prefix `workspace-board-` with an overview file, corrects the files this plan made stale (`workspace-channel-board-tab.md`, `-look.md`, `workspace-task-read-page.md`, `workspace-my-tasks-board.md`), and deletes the plan files. The drawing stays.
+- Moves the lasting rules into `docs/memory/workspace/` under the prefix `workspace-board-`, brings their start file `workspace-board-overview.md` up to date (it names this plan and its files), corrects the files this plan made stale (`workspace-channel-board-tab.md`, `-look.md`, `workspace-task-read-page.md`, `workspace-my-tasks-board.md`), and deletes the plan files. The drawing stays.
 - Names the `[NEW]` changelog line and the user documentation pages to write (`workflow/user-docs-pages.md`).
-- Tells the owner the migration story is true from then on: a Trello board imported with its columns, labels and cards (`workspace-board-depth-trello.md`).
+- Its PR body says what a Trello board keeps when imported (columns, labels, cards, `workspace-board-depth-trello.md`) and what it does not; the architect tells the owner from it.
