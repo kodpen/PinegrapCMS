@@ -5739,6 +5739,32 @@ function pg_set_password_token($value)
 }
 
 /**
+ * The reset link a forgot password request mails: the set password page with
+ * the token, and the form's send_to when it names a same-site page other than
+ * the home page (the default, which would only override where a staff
+ * account lands). get_set_password.php and the set password widget read
+ * send_to from their own address and post it back to set_password.php.
+ *
+ * @param  string $set_password_url Absolute address of the set password page
+ * @param  string $token            The plain token
+ * @param  mixed  $send_to          The forgot password form's send_to
+ * @return string
+ */
+function pg_password_reset_link($set_password_url, $token, $send_to)
+{
+    $link = (string) $set_password_url . '?k=' . $token;
+
+    $path = pg_safe_redirect_path($send_to, '/__none__');
+    $home = defined('PATH') ? PATH : '/';
+
+    if (($path !== '/__none__') && ($path !== $home)) {
+        $link .= '&send_to=' . rawurlencode($path);
+    }
+
+    return $link;
+}
+
+/**
  * @param  string $email Address the reset was requested for
  * @return void          Denies and exits when either ceiling is passed
  */

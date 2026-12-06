@@ -202,7 +202,9 @@ db(
 // when its page shows the link; otherwise, and for a visitor kept to the
 // panel (whose link opens the panel's own screen), the built-in text.
 
-$reset_link = URL_SCHEME . HOSTNAME_SETTING . $set_password_url . '?k=' . $token['token'];
+// The page the visitor came from (send_to) rides along, so setting the
+// password leads back there (see pg_password_reset_link()).
+$reset_link = pg_password_reset_link(URL_SCHEME . HOSTNAME_SETTING . $set_password_url, $token['token'], $send_to);
 
 if (
     $pg_kept_to_panel
