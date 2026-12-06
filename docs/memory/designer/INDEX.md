@@ -14,6 +14,7 @@
 - ad-region-interval-default.md: A blank autoplay Interval (stored 0) turns every five seconds on the classic <ad> region and the Ad Region widget alike, through pg_ad_region_interval_seconds() (#13199)
 - ad-region-widget.md: Ad Region widget (ad_region, #1836): the classic <ad> region in the designer; which ads show and in which order, the carousel and its rotation, raw ad markup, edit chips, what is left out.
 - address-labels-in-editor.md: City and state labels in the visual editor follow the store's default country (İlçe and İl for Turkey): the starters write its words, the canvas swaps default words; twin of the site render stamp
+- affiliate-sign-up-widget-signed-out.md: The Affiliate Sign Up Form widget for a visitor who is not signed in: sign in first and come back, the starter's signed-out part, old trees fitted per request, its settings (#14132)
 - affiliate-sign-up-widget.md: The Affiliate Sign Up Form widget (classic "affiliate sign up form" page type): handler and page row, controls by name, prefill, terms, confirmation, what is left out.
 - ai-answer-cut.md: An AI answer cut at its length: pg_ai_chat()'s cut key; what "Describe it", the Sketch tool, "Sort it for me" and a flow say instead of "could not be made"
 - attrs-panel-undo.md: Undo steps of the designer's Attributes panel text fields (id, prop-bound attributes, custom attribute name and value) and when its style row is written
@@ -253,6 +254,7 @@
 - design-template-events-refresh.md: Events template 2.1.0 (TR29): the Events Calendar and its event page, passes that give tickets with a code, the footer link, its features
 - design-template-events-words.md: Events template wording: "Events" is Etkinlikler (1.0.3, #4810), bilet, oturum dizisi, own keys for registration pages (1.0.1, #4825), ticket breadcrumb Biletler (1.0.4), heading order (1.0.2, #4824).
 - design-template-events.md: Events and Conferences template (pinegrap-events): its parts folder, events and registrations as form records, tickets as shop products, what is not built, the pev- classes, tests.
+- design-template-feature-requirements.md: A template part whose `requires` its own `features` switch on opens with the template for a role 0 to 2 user (shop pages on a shop-off site) [decision: decisions-made-product-181.md]
 - design-template-features.md: A template's `features` list (TF1): the switch names, Publish switching on those off and its sheet listing them first, how a second set-up joins, the test [decision: decisions-made-product-154.md]
 - design-template-ferry-pages.md: Ferry template 2.0.0: home, routes, route pages, timetables and fares on the Ferry blocks: the builders, each page's composition, motion, what left, the test
 - design-template-ferry.md: Ferry template (pinegrap-ferry, 2.0.0): routes with a page each, ports, timetables and fares as words, Travel Notices collection, booking requests, group enquiries, no shop, pfy- look, tests.
@@ -1130,6 +1132,7 @@
 - shipping-method-widget.md: The Shipping Method widget (second step of the classic multi-step checkout): handler, next page, methods from get_shipping_methods(), the chosen method, items section, what is left out.
 - shop-starters-narrow-widths.md: Shop starters at tablet width: catalog card buttons wrap, Add to Cart no longer sticks out (#9089); the cart link count badge sits inside the bag button (#9101)
 - signature-document-readings.md: Signed form document hash: office-use-only fields are outside it, and the three readings that keep older records (hashed with them) unchanged. [decision: here]
+- signature-field-delete-lock.md: A signed Signature field, and an Information field of the signed document, is not deleted from a classic custom form (#14099): the count, both delete paths, the message [decision: here]
 - signature-field-evidence.md: Signature form field (form_fields.type 'signature'): legal status, seal vs document hash, and the immutable capture and storage rules.
 - signature-receipt-and-output.md: Signature evidence receipt, the ^^field^^ token output, the h() ampersand pitfall, and why 'signature' was added to the form_fields.type enum.
 - signature-record-outside-text.md: A sealed signature record cleans its outside text (browser string, authority) before the seal; stamp nonce is minimal DER; stamp time read only from a real GeneralizedTime
