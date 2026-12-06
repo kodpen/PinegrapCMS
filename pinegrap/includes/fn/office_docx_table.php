@@ -49,9 +49,10 @@ function pg_office_docx_table_actions()
  * @param mixed $cells list of cells
  * @param int   $count how many cells there are
  * @param int   $total paragraphs counted so far, against the save's limit
+ * @param bool  $empty whether a cell left empty counts as its one paragraph
  * @return array|string list of $count cells, each a list of paragraph items (empty: the cell left empty); or the refusal's code
  */
-function pg_office_docx_table_cells_request($cells, $count, &$total)
+function pg_office_docx_table_cells_request($cells, $count, &$total, $empty = false)
 {
     if ($cells === null) {
         $cells = array();
@@ -72,6 +73,10 @@ function pg_office_docx_table_cells_request($cells, $count, &$total)
 
         if (!is_array($cell) || (array_values($cell) !== $cell)) {
             return 'none';
+        }
+
+        if ($empty && empty($cell) && (++$total > PG_OFFICE_EDIT_MAX_PARAGRAPHS)) {
+            return 'many';
         }
 
         $items = array();
@@ -105,9 +110,11 @@ function pg_office_docx_table_cells_request($cells, $count, &$total)
  * being rows of cells (pg_office_docx_table_cells_request()).
  *
  * @param mixed $table
+ * @param int   $total paragraphs the save counts so far, against its limit:
+ *                     each cell's paragraphs are added, an empty cell as one
  * @return array|string rows, columns, cells ([row][column] => items); or the refusal's code
  */
-function pg_office_docx_table_request($table)
+function pg_office_docx_table_request($table, &$total = 0)
 {
     if (!is_array($table) || !isset($table['rows'], $table['columns']) || !is_scalar($table['rows']) || !is_scalar($table['columns'])
         || !ctype_digit((string) $table['rows']) || !ctype_digit((string) $table['columns'])) {
@@ -128,10 +135,9 @@ function pg_office_docx_table_request($table)
     }
 
     $cells = array();
-    $total = 0;
 
     for ($row = 0; $row < $rows; $row++) {
-        $line = pg_office_docx_table_cells_request(isset($given[$row]) ? $given[$row] : array(), $columns, $total);
+        $line = pg_office_docx_table_cells_request(isset($given[$row]) ? $given[$row] : array(), $columns, $total, true);
 
         if (is_string($line)) {
             return $line;
@@ -149,9 +155,11 @@ function pg_office_docx_table_request($table)
  * new column's by row}.
  *
  * @param array $change
+ * @param int   $total  paragraphs the save counts so far, against its limit:
+ *                      the new cells' paragraphs are added
  * @return array|string cell, action, cells (null when the action puts nothing in); or the refusal's code
  */
-function pg_office_docx_table_change_request($change)
+function pg_office_docx_table_change_request($change, &$total = 0)
 {
     if (!is_scalar($change['cell']) || !ctype_digit((string) $change['cell']) || !is_string($change['table'])
         || !in_array($change['table'], pg_office_docx_table_actions(), true)) {
@@ -162,7 +170,6 @@ function pg_office_docx_table_change_request($change)
 
     if (in_array($change['table'], array('row_before', 'row_after', 'column_before', 'column_after'), true)) {
         $given = isset($change['cells']) ? $change['cells'] : array();
-        $total = 0;
         $cells = pg_office_docx_table_cells_request($given, is_array($given) ? count($given) : 0, $total);
 
         if (is_string($cells)) {
@@ -276,8 +283,9 @@ function pg_office_docx_table_style($zip, $document)
 /**
  * How wide the text is where a table goes after a paragraph, in twips:
  * the cell's own width inside a table cell, else the page's width less its
- * side margins in the section the paragraph is in, one column's width when
- * that section sets its text in columns.
+ * side margins in the section what follows the paragraph is in (the next
+ * one after a paragraph ending a section), one column's width when that
+ * section sets its text in columns.
  *
  * @param DOMElement $paragraph
  * @return int
@@ -300,14 +308,19 @@ function pg_office_docx_table_text_width($paragraph)
         return 4000;
     }
 
-    // The section a paragraph is in ends at the next paragraph holding a
-    // section break, or with the body's own.
+    // What goes after a paragraph is in the section that ends at the next
+    // paragraph holding a section break, or with the body's own. The
+    // paragraph's own break is passed over: what follows the last
+    // paragraph of a section is in the next one.
     $section = null;
     $paragraphs = $paragraph->ownerDocument->getElementsByTagNameNS((string) $paragraph->namespaceURI, 'p');
     $past = false;
 
     foreach ($paragraphs as $node) {
-        $past = $past || $node->isSameNode($paragraph);
+        if ($node->isSameNode($paragraph)) {
+            $past = true;
+            continue;
+        }
 
         if ($past && (($properties = pg_office_docx_child($node, 'pPr')) !== null) && (($found = pg_office_docx_child($properties, 'sectPr')) !== null)) {
             $section = $found;
@@ -372,24 +385,31 @@ function pg_office_docx_table_text_width($paragraph)
 
 /**
  * A new, empty table: its columns sharing the width, each cell one empty
- * paragraph, the style given or else thin single borders.
+ * paragraph, the style given or else thin single borders. Right to left,
+ * its columns run from the right and its cells' paragraphs right to left,
+ * as Word makes a table after a right-to-left paragraph.
  *
  * @param DOMElement $near    an element of the main part
  * @param int        $rows
  * @param int        $columns
  * @param string     $style   a table style's id, or ''
  * @param int        $width   the width the columns share, in twips
+ * @param bool       $bidi    right to left
  * @return DOMElement not yet placed
  */
-function pg_office_docx_table_new($near, $rows, $columns, $style, $width)
+function pg_office_docx_table_new($near, $rows, $columns, $style, $width, $bidi = false)
 {
     $strict = ((string) $near->namespaceURI === 'http://purl.oclc.org/ooxml/wordprocessingml/main');
     $table = pg_office_docx_table_element($near, 'tbl');
     $properties = $table->appendChild(pg_office_docx_table_element($near, 'tblPr'));
 
-    // In CT_TblPr order: style, width, borders, look.
+    // In CT_TblPr order: style, right to left, width, borders, look.
     if ($style !== '') {
         $properties->appendChild(pg_office_docx_table_element($near, 'tblStyle', array('val' => $style)));
+    }
+
+    if ($bidi) {
+        $properties->appendChild(pg_office_docx_table_element($near, 'bidiVisual'));
     }
 
     $properties->appendChild(pg_office_docx_table_element($near, 'tblW', array('w' => 0, 'type' => 'auto')));
@@ -421,7 +441,11 @@ function pg_office_docx_table_new($near, $rows, $columns, $style, $width)
             $cell = $line->appendChild(pg_office_docx_table_element($near, 'tc'));
             $cell_properties = $cell->appendChild(pg_office_docx_table_element($near, 'tcPr'));
             $cell_properties->appendChild(pg_office_docx_table_element($near, 'tcW', array('w' => $column, 'type' => 'dxa')));
-            $cell->appendChild(pg_office_docx_table_element($near, 'p'));
+            $paragraph = $cell->appendChild(pg_office_docx_table_element($near, 'p'));
+
+            if ($bidi) {
+                $paragraph->appendChild(pg_office_docx_table_element($near, 'pPr'))->appendChild(pg_office_docx_table_element($near, 'bidi'));
+            }
         }
     }
 
@@ -511,7 +535,12 @@ function pg_office_docx_table_cell_fill($cell, $items, &$kinds, &$links)
  */
 function pg_office_docx_table_add($anchor, $after, $table, $style, &$kinds, &$links)
 {
-    $element = pg_office_docx_table_new($anchor, $table['rows'], $table['columns'], $style, pg_office_docx_table_text_width($anchor));
+    // After a right-to-left paragraph the table reads right to left.
+    $properties = pg_office_docx_child($anchor, 'pPr');
+    $bidi = ($properties !== null) ? pg_office_docx_child($properties, 'bidi') : null;
+    $bidi = ($bidi !== null) && !in_array(strtolower(pg_office_attr($bidi, 'val')), array('0', 'false', 'off'), true);
+
+    $element = pg_office_docx_table_new($anchor, $table['rows'], $table['columns'], $style, pg_office_docx_table_text_width($anchor), $bidi);
     $after->parentNode->insertBefore($element, $after->nextSibling);
 
     foreach (pg_office_docx_table_children($element, 'tr') as $row => $line) {
@@ -762,6 +791,75 @@ function pg_office_docx_table_cell_width($cell)
 }
 
 /**
+ * The bookmarks and editing permissions of a table that cover some of its
+ * columns (colFirst, colLast): those of the table itself, not of a table
+ * inside one of its cells.
+ *
+ * @param DOMElement $table
+ * @return DOMElement[]
+ */
+function pg_office_docx_table_column_marks($table)
+{
+    $out = array();
+
+    foreach (array('bookmarkStart', 'permStart') as $local) {
+        foreach ($table->getElementsByTagNameNS('*', $local) as $mark) {
+            if ((pg_office_attr($mark, 'colFirst') === '') && (pg_office_attr($mark, 'colLast') === '')) {
+                continue;
+            }
+
+            $owner = $mark->parentNode;
+
+            while (($owner instanceof DOMElement) && ($owner->localName !== 'tbl')) {
+                $owner = $owner->parentNode;
+            }
+
+            if (($owner !== null) && $owner->isSameNode($table)) {
+                $out[] = $mark;
+            }
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * Moves the columns a table's bookmarks and editing permissions cover as
+ * a column is put in or deleted, so they keep covering the same cells.
+ *
+ * @param DOMElement $table
+ * @param int        $index the column put in (at that place) or deleted
+ * @param bool       $put   whether it is put in
+ * @return bool false when a deleted column is all a range covers
+ */
+function pg_office_docx_table_column_marks_move($table, $index, $put)
+{
+    foreach (pg_office_docx_table_column_marks($table) as $mark) {
+        $first = (pg_office_attr($mark, 'colFirst') !== '') ? (int) pg_office_attr($mark, 'colFirst') : null;
+        $last = (pg_office_attr($mark, 'colLast') !== '') ? (int) pg_office_attr($mark, 'colLast') : null;
+
+        if (!$put && ($first !== null) && ($last !== null) && ($first === $index) && ($last === $index)) {
+            return false;
+        }
+
+        $namespace = (string) $mark->namespaceURI;
+        $prefix = ((string) $mark->prefix !== '') ? $mark->prefix . ':' : '';
+
+        // A column put in at the range's first column goes before it; one
+        // put in inside the range or deleted from it widens or narrows it.
+        if (($first !== null) && ($put ? ($first >= $index) : ($first > $index))) {
+            $mark->setAttributeNS($namespace, $prefix . 'colFirst', (string) ($put ? $first + 1 : $first - 1));
+        }
+
+        if (($last !== null) && ($last >= $index) && ($put || ($last > 0))) {
+            $mark->setAttributeNS($namespace, $prefix . 'colLast', (string) ($put ? $last + 1 : $last - 1));
+        }
+    }
+
+    return true;
+}
+
+/**
  * Puts a new column into a table beside a column, the two sharing that
  * column's width; each new cell a copy of the cell of its row it is put
  * beside.
@@ -783,6 +881,7 @@ function pg_office_docx_table_column_insert($table, $source, $at)
     }
 
     $grid->insertBefore($column, isset($columns[$at]) ? $columns[$at] : null);
+    pg_office_docx_table_column_marks_move($table, $at, true);
     $made = array();
 
     foreach (pg_office_docx_table_children($table, 'tr') as $row) {
@@ -809,6 +908,8 @@ function pg_office_docx_table_column_insert($table, $source, $at)
  *
  * @param DOMElement $table
  * @param int[]      $indexes columns counted from 0
+ * @return bool false when a column is all a bookmark or editing permission
+ *              covers (pg_office_docx_table_column_marks_move())
  */
 function pg_office_docx_table_columns_delete($table, $indexes)
 {
@@ -840,7 +941,13 @@ function pg_office_docx_table_columns_delete($table, $indexes)
 
             $row->removeChild($cells[$index]);
         }
+
+        if (!pg_office_docx_table_column_marks_move($table, $index, false)) {
+            return false;
+        }
     }
+
+    return true;
 }
 
 /**
@@ -1083,8 +1190,9 @@ function pg_office_docx_tables_change($paragraphs, $changes, &$kinds, &$links)
             }
         }
 
-        if (!empty($entry['columns'])) {
-            pg_office_docx_table_columns_delete($table, $entry['columns']);
+        // The cells a range covers may go, never the whole range.
+        if (!empty($entry['columns']) && !pg_office_docx_table_columns_delete($table, $entry['columns'])) {
+            return $fail('table_delete', $deletes[0][4]);
         }
     }
 

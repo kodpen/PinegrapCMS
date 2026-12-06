@@ -4363,11 +4363,15 @@ function pg_office_docx_save($path, $changes, $version, $directory = '')
     $tables = array();
     $picture_bytes = 0;
 
+    // Every entry is a paragraph against the limit, and so is each
+    // paragraph a table entry puts in a cell.
+    $paragraph_count = count($changes);
+
     foreach ($changes as $change) {
         // A row or column put in or deleted, or a table deleted, in the
         // table a paragraph is in (includes/fn/office_docx_table.php).
         if (is_array($change) && !isset($change['p']) && !isset($change['after']) && isset($change['cell'], $change['table'])) {
-            $item = pg_office_docx_table_change_request($change);
+            $item = pg_office_docx_table_change_request($change, $paragraph_count);
 
             if (is_string($item)) {
                 return $fail($item);
@@ -4405,7 +4409,7 @@ function pg_office_docx_save($path, $changes, $version, $directory = '')
             }
 
             if (isset($change['table'])) {
-                $table = pg_office_docx_table_request($change['table']);
+                $table = pg_office_docx_table_request($change['table'], $paragraph_count);
 
                 if (is_string($table)) {
                     return $fail($table);

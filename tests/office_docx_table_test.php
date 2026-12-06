@@ -499,3 +499,152 @@ function test_office_docx_table_refusals()
 
 	office_docx_table_test_done($path);
 }
+
+// A table put after the paragraph that ends a section goes into the next
+// section, so it takes the next section's width: after a landscape page
+// it is not drawn at the landscape width on a portrait one.
+function test_office_docx_table_width_after_section_break()
+{
+	$w = office_docx_table_test_w();
+	$document = new DOMDocument();
+	$document->loadXML('<w:document xmlns:w="' . $w . '"><w:body><w:p/>'
+		. '<w:p><w:pPr><w:sectPr><w:pgSz w:w="16838" w:h="11906" w:orient="landscape"/><w:pgMar w:left="1440" w:right="1440"/></w:sectPr></w:pPr></w:p>'
+		. '<w:p/><w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:left="1440" w:right="1440"/></w:sectPr></w:body></w:document>');
+	$paragraphs = pg_office_docx_paragraphs($document);
+
+	pg_assert_same(13958, pg_office_docx_table_text_width($paragraphs[0]), 'a paragraph inside the landscape section');
+	pg_assert_same(9026, pg_office_docx_table_text_width($paragraphs[1]), 'after the landscape section\'s last paragraph: the portrait section\'s width');
+	pg_assert_same(9026, pg_office_docx_table_text_width($paragraphs[2]), 'a paragraph of the portrait section');
+}
+
+// The paragraphs of table cells count against the save's limit of
+// paragraphs, shared by every entry: each entry used to start its own
+// count, so many tables full of paragraphs passed it many times over.
+function test_office_docx_table_paragraph_limit()
+{
+	$cells = array_fill(0, 10, array_fill(0, 100, array('text' => 'x')));
+	$total = 0;
+	pg_assert_true(is_array(pg_office_docx_table_request(array('rows' => 2, 'columns' => 10, 'cells' => array($cells)), $total)), 'a table of 1,000 paragraphs and 10 empty cells');
+	pg_assert_same(1010, $total, 'each paragraph counted, an empty cell as its one paragraph');
+	pg_assert_same('many', pg_office_docx_table_request(array('rows' => 1, 'columns' => 10, 'cells' => array($cells)), $total), 'a second such table passes the save\'s limit');
+
+	$total = PG_OFFICE_EDIT_MAX_PARAGRAPHS - 1;
+	pg_assert_same('many', pg_office_docx_table_change_request(array('cell' => 1, 'table' => 'row_after', 'cells' => array('a', 'b')), $total), 'a new row\'s paragraphs count with the rest');
+
+	$total = 0;
+	pg_assert_true(is_array(pg_office_docx_table_request(array('rows' => 1, 'columns' => 1))), 'the count may be left out');
+
+	if (!pg_office_ready()) {
+		return;
+	}
+
+	list($path) = office_docx_table_test_file(office_docx_table_test_body());
+	$read = pg_office_read($path, 'tablo.docx', true);
+	$before = sha1_file($path);
+	$changes = array();
+
+	for ($index = 0; $index < 3; $index++) {
+		$changes[] = array('after' => 0, 'table' => array('rows' => 1, 'columns' => 10, 'cells' => array($cells)));
+	}
+
+	$saved = pg_office_docx_save($path, $changes, $read['version'], sys_get_temp_dir());
+	pg_assert_same('many', $saved['code'], 'three tables of 1,000 paragraphs each are refused as too many');
+	pg_assert_same($before, sha1_file($path), 'the file as it was');
+
+	office_docx_table_test_done($path);
+}
+
+// A table put after a right-to-left paragraph reads right to left, as
+// Word makes one there: its columns from the right and its cells'
+// paragraphs right to left.
+function test_office_docx_table_right_to_left()
+{
+	$w = office_docx_table_test_w();
+	$document = new DOMDocument();
+	$document->loadXML('<w:document xmlns:w="' . $w . '"><w:body><w:p/></w:body></w:document>');
+	$near = $document->getElementsByTagNameNS($w, 'p')->item(0);
+	$xml = $document->saveXML(pg_office_docx_table_new($near, 1, 1, 'TableGrid', 9026, true));
+
+	pg_assert_contains('<w:tblPr><w:tblStyle w:val="TableGrid"/><w:bidiVisual/><w:tblW ', $xml, 'the columns run from the right, in CT_TblPr order');
+	pg_assert_contains('<w:p><w:pPr><w:bidi/></w:pPr></w:p>', $xml, 'a cell\'s paragraph reads right to left');
+	pg_assert_same(false, strpos($document->saveXML(pg_office_docx_table_new($near, 1, 1, '', 9026)), 'bidi'), 'left to right as before');
+
+	if (!pg_office_ready()) {
+		return;
+	}
+
+	list($path) = office_docx_table_test_file(array('<w:p><w:pPr><w:bidi/></w:pPr><w:r><w:t>שלום</w:t></w:r></w:p>', '<w:p><w:pPr><w:bidi w:val="0"/></w:pPr></w:p>'));
+	$read = pg_office_read($path, 'tablo.docx', true);
+	$saved = pg_office_docx_save($path, array(
+		array('after' => 0, 'table' => array('rows' => 1, 'columns' => 2, 'cells' => array(array(array(array('text' => 'א'), array('text' => 'ב')))))),
+		array('after' => 1, 'table' => array('rows' => 1, 'columns' => 1)),
+	), $read['version'], sys_get_temp_dir());
+
+	pg_assert_true($saved['ok'], 'saved: ' . $saved['error']);
+
+	$xml = office_docx_table_test_part($path, 'word/document.xml');
+	pg_assert_same(1, substr_count($xml, '<w:bidiVisual/>'), 'only the table after the right-to-left paragraph');
+	pg_assert_contains('<w:p><w:pPr><w:bidi/></w:pPr><w:r><w:t>א</w:t></w:r></w:p><w:p><w:pPr><w:bidi/></w:pPr><w:r><w:t>ב</w:t></w:r></w:p>', $xml, 'a cell\'s paragraphs right to left');
+
+	office_docx_table_test_done($path);
+}
+
+// A bookmark or an editing permission over some columns of a table (a
+// protected document's editable column) keeps covering the same columns
+// when a column is put in or deleted before it.
+function test_office_docx_table_column_ranges()
+{
+	if (!pg_office_ready()) {
+		pg_assert_true(true, 'no zip extension here: the save is not run');
+		return;
+	}
+
+	$cell = function ($text) {
+		return '<w:tc><w:tcPr><w:tcW w:w="3000" w:type="dxa"/></w:tcPr><w:p><w:r><w:t>' . $text . '</w:t></w:r></w:p></w:tc>';
+	};
+	$table = '<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w="3000"/><w:gridCol w:w="3000"/><w:gridCol w:w="3000"/></w:tblGrid>'
+		. '<w:tr><w:permStart w:id="1" w:edGrp="everyone" w:colFirst="2" w:colLast="2"/><w:bookmarkStart w:id="2" w:name="b" w:colFirst="1" w:colLast="2"/>'
+		. $cell('a') . $cell('b') . $cell('c') . '</w:tr>'
+		. '<w:tr>' . $cell('d') . $cell('e') . $cell('f') . '<w:permEnd w:id="1"/><w:bookmarkEnd w:id="2"/></w:tr></w:tbl>';
+	$body = array('<w:p/>', $table, '<w:p/>');
+
+	list($path) = office_docx_table_test_file($body);
+	$read = pg_office_read($path, 'tablo.docx', true);
+	$saved = pg_office_docx_save($path, array(array('cell' => 1, 'table' => 'column_after')), $read['version'], sys_get_temp_dir());
+	pg_assert_true($saved['ok'], 'a column put in: ' . $saved['error']);
+	$xml = office_docx_table_test_part($path, 'word/document.xml');
+	pg_assert_contains('w:colFirst="3" w:colLast="3"/>', $xml, 'the editable column moves on with its cells');
+	pg_assert_contains('w:name="b" w:colFirst="2" w:colLast="3"/>', $xml, 'the bookmark\'s columns too');
+	office_docx_table_test_done($path);
+
+	list($path) = office_docx_table_test_file($body);
+	$read = pg_office_read($path, 'tablo.docx', true);
+	$saved = pg_office_docx_save($path, array(array('cell' => 3, 'table' => 'column_after')), $read['version'], sys_get_temp_dir());
+	pg_assert_true($saved['ok'], 'a column put in after the last: ' . $saved['error']);
+	pg_assert_contains('w:edGrp="everyone" w:colFirst="2" w:colLast="2"/>', office_docx_table_test_part($path, 'word/document.xml'), 'a column after the range leaves it');
+	office_docx_table_test_done($path);
+
+	list($path) = office_docx_table_test_file($body);
+	$read = pg_office_read($path, 'tablo.docx', true);
+	$saved = pg_office_docx_save($path, array(array('cell' => 1, 'table' => 'column_delete')), $read['version'], sys_get_temp_dir());
+	pg_assert_true($saved['ok'], 'a column deleted: ' . $saved['error']);
+	$xml = office_docx_table_test_part($path, 'word/document.xml');
+	pg_assert_contains('w:edGrp="everyone" w:colFirst="1" w:colLast="1"/>', $xml, 'the editable column moves back with its cells');
+	pg_assert_contains('w:name="b" w:colFirst="0" w:colLast="1"/>', $xml, 'the bookmark\'s columns too');
+	office_docx_table_test_done($path);
+
+	list($path) = office_docx_table_test_file($body);
+	$read = pg_office_read($path, 'tablo.docx', true);
+	$saved = pg_office_docx_save($path, array(array('cell' => 2, 'table' => 'column_delete')), $read['version'], sys_get_temp_dir());
+	pg_assert_true($saved['ok'], 'a column inside the bookmark deleted: ' . $saved['error']);
+	pg_assert_contains('w:name="b" w:colFirst="1" w:colLast="1"/>', office_docx_table_test_part($path, 'word/document.xml'), 'the bookmark one column narrower');
+	office_docx_table_test_done($path);
+
+	list($path) = office_docx_table_test_file($body);
+	$read = pg_office_read($path, 'tablo.docx', true);
+	$before = sha1_file($path);
+	$saved = pg_office_docx_save($path, array(array('cell' => 3, 'table' => 'column_delete')), $read['version'], sys_get_temp_dir());
+	pg_assert_same('table_delete', $saved['code'], 'the only editable column of a protected table may not go');
+	pg_assert_same($before, sha1_file($path), 'the file as it was');
+	office_docx_table_test_done($path);
+}
