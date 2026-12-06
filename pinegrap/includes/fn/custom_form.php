@@ -4250,9 +4250,13 @@ function _pg_cf_controls($widget_tree, $page_id = 0)
 
                 $label = '';
                 if ($check) {
-                    if ($legend !== '')                         $label = $legend;
-                    elseif ($cf['label'] !== '')                $label = $cf['label'];
-                    elseif ($id !== '' && isset($labels[$id]))  $label = $labels[$id];
+                    // A table question's row is "Table · Row" (pg_cf_table_row_label()).
+                    $label = pg_cf_table_row_label($legend, $cf['rules']);
+                    if ($label === '') {
+                        if ($legend !== '')                         $label = $legend;
+                        elseif ($cf['label'] !== '')                $label = $cf['label'];
+                        elseif ($id !== '' && isset($labels[$id]))  $label = $labels[$id];
+                    }
                 } else {
                     if ($id !== '' && isset($labels[$id]))      $label = $labels[$id];
                     elseif ($cf['label'] !== '')                $label = $cf['label'];
