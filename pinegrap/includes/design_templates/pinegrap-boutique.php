@@ -2641,7 +2641,7 @@ $widgets = array(
                                 $icon('bi-check-circle', 'mt-1'),
                                 $span(lang('Thank you, your message has reached us. Our answers appear on this page and in your inbox, and you can write back below.'), '', lang('Text')),
                             ), array_merge(array('_attrs' => array($attr('role', 'status'))), $show_when('submitted_this_session'))),
-                            $el('div', 'alert alert-light border rounded-0', lang('New Account'), array(
+                            $el('div', 'alert alert-secondary rounded-0', lang('New Account'), array(
                                 $el('p', 'fw-semibold mb-2', lang('Title'), array(), array('text' => lang('We opened an account for you'))),
                                 $el('p', 'mb-1', lang('Sign-in Email'), array(
                                     $span(lang('Email') . ': ', '', lang('Label')),
@@ -3297,7 +3297,7 @@ $boutique_css = implode("\n", array(
 
 return array(
     'name'        => lang('Boutique'),
-    'version'     => '1.3.0',
+    'version'     => '1.3.1',
     'framework'   => 'bootstrap5',
     'order'       => 30,
     'icon'        => 'bi-gem',

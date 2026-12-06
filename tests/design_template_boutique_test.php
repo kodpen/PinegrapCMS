@@ -6,7 +6,8 @@
  * pinegrap-boutique.php) since 1.3.0: the gift cards sold in the shop (a
  * Gift Cards group of gift card products, the gift guide's last tab, the
  * footer's link), the boutique's Google reviews on the home page and the
- * features Publish switches on. Its comment threads are tested in
+ * features Publish switches on, and since 1.3.1 its pages following the
+ * theme. Its comment threads are tested in
  * design_template_shop_comments_test.php.
  *
  * @author      Erdal Güral (Kodpen)
@@ -75,4 +76,17 @@ function test_boutique_features_and_version()
 	$tpl = _tpl_threads_tpl('pinegrap-boutique');
 	pg_assert_same(array('forms', 'commerce'), pg_design_template_features($tpl), 'Publish switches on the forms and the shop');
 	pg_assert_true(version_compare($tpl['version'], '1.3.0', '>='), 'the version is raised');
+}
+
+// 1.3.1: every note, button and colour of the pages follows the palette and
+// the look; the family's rules come from the palette, not the template.
+function test_boutique_follows_the_theme()
+{
+	$tpl = _tpl_threads_tpl('pinegrap-boutique');
+	pg_assert_true(version_compare($tpl['version'], '1.3.1', '>='), 'the version moved for the theme pass');
+	$json = json_encode(array($tpl['pages'], $tpl['widgets'], $tpl['shared']));
+	pg_assert_same(0, preg_match('/"cssClass":"[^"]*\\b(alert-info|alert-light|alert-warning|alert-dark)\\b/', $json), 'no fixed-colour note');
+	pg_assert_same(0, preg_match('/"cssClass":"[^"]*\\b(bg-light|bg-dark|bg-white|text-white|text-dark|btn-light|btn-dark)\\b/', $json), 'no fixed-colour surface or text');
+	pg_assert_same(0, preg_match('/"cssClass":"[^"]*\\bbtn\\b[^"]*\\brounded-pill\\b/', $json), 'no button with rounded-pill: the look gives the corner');
+	pg_assert_same(false, strpos($tpl['assets']['css'], 'pg-boutique-'), 'the family\'s rules are not copied into the template\'s own styles');
 }
