@@ -369,7 +369,7 @@
 - design-template-sportsclub-refresh.md: Sports Club 2.1.0 (TR44, #13502): trial session booking page, club calendar and event page with tickets, product reviews with stars, features and booking key
 - design-template-sportsclub.md: Sports Club template (pinegrap-sportsclub): teams as data, players, matches and events as collections, academy and trial requests, kit, tickets and memberships, psp- look, tests.
 - design-template-store-reviews-affiliate.md: Store template 1.3.0 (TR8): Google Reviews as a home page section inside the widget, the affiliate sign-up page and its links, why the affiliate programme stays off
-- design-template-suggested-theme.md: A template's `palettes` (up to three) and `looks` (up to two) (TF5, #13274): the first pair worn at Publish, the Theme pane's "Suggested for this template", designer/template_theme, the test
+- design-template-suggested-theme.md: A template's `palettes` (up to three) and `looks` (up to two) (TF5, #13274): the first pair worn at Publish, designer/template_theme, the test
 - design-template-text-contrast.md: Text colours and names in the hello-pinegrap and pinegrap-playground templates: no faded text, no primary text on grey sections, one owner name, Parola wording.
 - design-template-theatre-pages.md: Theatre 2.0.0 (theatre-2): home, season, a production's page, visit and hire on the Theatre blocks and Spaces to Hire; builders, data, motion, what the preview cannot draw, tests
 - design-template-theatre-refresh.md: Theatre template 1.1.0 (TR13): the Theatre Calendar and its event page, ticket products that give tickets, gift cards, gifts to the theatre, product reviews with stars, footer links, its features
@@ -1181,6 +1181,7 @@
 - theme-picker-install.md: The installer's Design step wears the theme picker: "Theme" with the pair's name, four ready-theme cards (cardsOnly), "All themes" opening the whole picker in a dialog; what it posts is unchanged
 - theme-picker-new-design.md: The New design window's Template tab wears the theme picker (TP4, #14053): the "Theme" row, "Change", the first card "Each template in its own theme", what a pick redraws
 - theme-picker-script.md: Theme picker script and stylesheet (pg_theme_picker.js, PGThemePicker.mount): options, events, keys, a card's small page, the host's colours, the pattern "Theme picker"
+- theme-picker-settings-row.md: Settings › Theme's "Theme" row that opens the theme drawer, the Themes tab's head row, and "Make your own look" / "Your own colours" opened inside the drawer (TP6)
 - token-dictionary.md: System widget token namespaces (bare vs __ prefix), shared cart vocabulary, where token names may appear, old names kept as aliases, raw-HTML key escaping, row id uniquify, check_bindings.php.
 - tree-search.md: Site search (simple mode) and Find & Replace read designer page trees and shared component trees: which texts, how a replace writes a tree, what is left out
 - unread-segment-404.md: A path segment after the page name that no widget reads (/about/xyz) answers 404 into the 404 log; which widgets mark it read and where the check runs (#4826)
