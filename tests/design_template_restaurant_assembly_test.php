@@ -239,3 +239,103 @@ function test_restaurant_assembly_google_reviews()
 		pg_assert_true(strpos($home, '"templateWidget":"' . $key . '"') !== false, 'the home places ' . $key);
 	}
 }
+
+// Version 2.0.0: the home, the tasting menus, the reservation request and
+// the chef's table place the Restaurant blocks; every pg-restaurant- class
+// a page names has its rule in the User Styles; the interactions are kept
+// as written; each page has one h1 and moves; the menu card lists each
+// course with a wine of the list; the counter's drawing is hidden from
+// screen readers with its six seats; the hero's slip and the reservation's
+// sittings read $sittings.
+function test_restaurant_assembly_pages_on_restaurant_blocks()
+{
+	$tpl = _test_rt_asm_tpl();
+	pg_assert_true(version_compare($tpl['version'], '2.0.0', '>='), 'version 2.0.0');
+	$styles = json_decode($tpl['assets']['css'], true);
+	$css = $styles[0]['content'];
+	include PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-restaurant/parts.php';
+	$trees = array();
+	foreach ($tpl['pages'] as $p) $trees[$p['key']] = $p['tree'];
+	$blocks = array(
+		'home'        => array(lang('Restaurant (Evening Hero)'), lang('Restaurant (Tasting Menu)'), lang('Restaurant (Chef\'s Counter)')),
+		'tasting'     => array(lang('Restaurant (Tasting Menu)')),
+		'book_online' => array(lang('Restaurant (Chef\'s Counter)')),
+		'reserve'     => array(),
+	);
+	$wine_names = array();
+	foreach ($wines as $w) $wine_names[] = $w['name'];
+	foreach (array_keys($blocks) as $key) {
+		$nodes = array();
+		_test_rt_asm_tpl_nodes($trees[$key], $nodes);
+		$classes = '';
+		$labels = array();
+		$effects = 0;
+		$h1 = 0;
+		foreach ($nodes as $n) {
+			$classes .= ' ' . (isset($n['props']['cssClass']) ? $n['props']['cssClass'] : '');
+			if (isset($n['props']['_label'])) $labels[] = $n['props']['_label'];
+			if ((isset($n['props']['tag']) ? $n['props']['tag'] : '') === 'h1') $h1++;
+			if (!isset($n['props']['_fx'])) continue;
+			$effects++;
+			$kept = pg_fx_normalize($n['props']['_fx']);
+			foreach ($n['props']['_fx'] as $field => $value) {
+				pg_assert_true(is_array($kept) && isset($kept[$field]) && $kept[$field] === $value, $key . ': ' . $field . ' is kept as written');
+			}
+		}
+		preg_match_all('/(?<![\w-])pg-restaurant-[a-z0-9-]+(?![\w-])/', $classes, $m);
+		pg_assert_true(count($m[0]) > 0, $key . ': places a Restaurant block\'s classes');
+		foreach (array_unique($m[0]) as $class) pg_assert_contains('.' . $class, $css, $key . ': the rule of ' . $class . ' ships');
+		foreach ($blocks[$key] as $label) pg_assert_true(in_array($label, $labels, true), $key . ': the ' . $label . ' block');
+		pg_assert_same(1, $h1, $key . ': one h1');
+		pg_assert_true($effects >= 1, $key . ': something moves');
+		if ($key === 'home') pg_assert_true($effects >= 8, 'home: opens and scrolls in motion');
+	}
+	pg_assert_contains('pg-display-xl', $css, 'the hero\'s very large type ships');
+
+	// The home opens on the dark hero, on load; the figures row left it.
+	$home = json_encode($trees['home'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+	pg_assert_contains('"trigger":"load"', $home, 'the hero comes in on load');
+	pg_assert_contains('{"name":"data-bs-theme","value":"dark"}', $home, 'the hero is a dark band');
+	pg_assert_false(strpos($home, '"_label":"' . lang('Figures') . '"') !== false, 'no figures row on the home');
+	foreach (array('rt-home-menu', 'rt-home-tasting', 'rt-home-chefs-table', 'rt-home-private') as $id) {
+		pg_assert_contains('"id":"' . $id . '"', $home, 'the home\'s search section ' . $id);
+	}
+	foreach (array($sittings['dinner']['first'], $sittings['dinner']['last'], $sittings['dinner']['close']) as $t) {
+		pg_assert_contains('{"name":"datetime","value":"' . $t . '"}', $home, 'the slip gives ' . $t . ' as a time');
+	}
+
+	// The menu card: each course of the Seasons Menu once, with a wine of
+	// the list under it; every tasting menu has a wine per course.
+	foreach ($tastings as $tkey => $t) {
+		pg_assert_same(count($t['courses']), count($t['wines']), $tkey . ': a wine per course');
+		foreach ($t['wines'] as $w) pg_assert_true(in_array($w, $wine_names, true), $tkey . ': ' . $w . ' is on the wine list');
+	}
+	foreach (array('home', 'tasting') as $key) {
+		$json = json_encode($trees[$key], JSON_UNESCAPED_UNICODE);
+		foreach ($tastings['seasons']['wines'] as $w) pg_assert_contains(json_encode($w, JSON_UNESCAPED_UNICODE), $json, $key . ': the card names ' . $w);
+	}
+
+	// The counter's drawing: hidden from screen readers, six seats.
+	foreach (array('home', 'book_online') as $key) {
+		$nodes = array();
+		_test_rt_asm_tpl_nodes($trees[$key], $nodes);
+		$seats = 0;
+		foreach ($nodes as $n) {
+			$c = isset($n['props']['cssClass']) ? $n['props']['cssClass'] : '';
+			if ($c === 'pg-restaurant-seat') $seats++;
+			if ($c === 'pg-restaurant-counter') {
+				pg_assert_contains('{"name":"aria-hidden","value":"true"}', json_encode($n['props']['_attrs']), $key . ': the drawing is hidden');
+			}
+		}
+		pg_assert_same(6, $seats, $key . ': six seats at the counter');
+	}
+	pg_assert_contains('#rt-chefs-table', json_encode($trees['book_online']), 'the counter goes down to the booking');
+
+	// The reservation's sittings slip: each sitting's first and last table.
+	$reserve = json_encode($trees['reserve'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+	foreach ($sittings as $s) {
+		foreach (array($s['first'], $s['last'], $s['close']) as $t) {
+			pg_assert_contains('{"name":"datetime","value":"' . $t . '"}', $reserve, 'reserve: the sittings give ' . $t);
+		}
+	}
+}

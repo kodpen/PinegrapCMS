@@ -170,9 +170,6 @@ $restaurant_css = implode("\n", array(
     '.prt-eyebrow{letter-spacing:.18em;font-size:.75rem}',
     // The restaurant's name in the header and the footer, in the serif.
     '.prt-brand{font-family:var(--pg-font-heading);font-weight:700;letter-spacing:.02em}',
-    // The home page's opening band: a warm wash of the palette's colour
-    // from the top corner.
-    '.prt-hero{background-image:radial-gradient(ellipse at 0 0,rgba(var(--bs-primary-rgb),.1),transparent 60%)}',
     // A price on the menu or the wine list: figures of one width, so the
     // prices of a column line up.
     '.prt-price{font-variant-numeric:tabular-nums;white-space:nowrap}',
@@ -217,7 +214,7 @@ $restaurant_css = implode("\n", array(
 
 return array(
     'name'        => lang('Restaurant'),
-    'version'     => '1.1.0',
+    'version'     => '2.0.0',
     // Switched on at the first Publish where they are off: the forms the
     // reservation, private dining and contact pages are, the shop the gift
     // cards are sold in, and the map of the getting-here page.
@@ -297,11 +294,13 @@ return array(
         'email_footer' => array('name' => lang('Restaurant E-mail Footer'), 'tree' => $email_footer_tree()),
     ),
 
-    // The template's own look: its prt- rules in one User Styles entry, and
-    // its two fonts. The Map of places block's rules (the cards' grid, the
-    // picture) come from the block's own family.
+    // The template's own look: the rules of the Restaurant blocks its home,
+    // tasting, reservation and chef's table pages place (the evening hero,
+    // the tasting menu card, the chef's counter) and of the Map of places
+    // block (the cards' grid, the picture), each from its block family,
+    // then its prt- rules in the same User Styles entry, and its two fonts.
     'assets'      => array(
-        'css'   => pg_design_template_user_styles(array('locations-map'), $restaurant_css),
+        'css'   => pg_design_template_user_styles(array('restaurant-hero', 'restaurant-tasting', 'restaurant-counter', 'locations-map'), $restaurant_css),
         'fonts' => json_encode($restaurant_fonts),
     ),
 );
