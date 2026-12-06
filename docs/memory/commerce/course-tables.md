@@ -15,7 +15,8 @@ module: courses
 ## How is a row written once?
 - Every writer goes through `pg_course_write_row()`: `INSERT IGNORE` on the key, so a second press or a race writes nothing and returns false. Done stays done; there is no unmark.
 - The first-open row only for a signed-in member who has the folder (`pg_course_first_open_row()`); the caller passes whether they have it.
-- `pg_course_mark_done()` writes the done row, then the completion row once every lesson is done (`pg_course_completion_row()`); a course without lessons is never complete. A completion row is never rewritten, not even when lessons are added later: the certificate's day and code hang on it.
+- `pg_course_mark_done()` writes the done row, then `pg_course_complete()` writes the completion row once every counted lesson is done (`pg_course_completion_row()`); a course without lessons is never complete.
+- The member's view (`pg_course_member_view()`) also calls `pg_course_complete()` when it shows every lesson done without the row, for a member whose last lesson left was removed or left the folder (#13870). A completion row is never rewritten, not even when lessons are added later: the certificate's day and code hang on it.
 - A lesson removed on the Courses screen takes its done rows (`pg_course_lesson_delete()`); a completion stays. A lesson whose page left the folder counts for nobody (`course-student-hunt.md`).
 
 ## When is a lesson open?
