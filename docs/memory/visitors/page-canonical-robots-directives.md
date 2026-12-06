@@ -30,6 +30,6 @@ description: A page's own canonical address and noarchive / max-snippet (page.ca
 
 ## What is not covered yet?
 - The file manager's page window, the external API and MCP do not show the fields.
-- sitemap.xml still lists a page whose canonical names another address; no SEO check reports it.
+- sitemap.xml leaves out a page whose canonical names another address (#13907); no SEO check reports it.
 
 Tests: `tests/seo_page_canonical_robots_test.php`.
