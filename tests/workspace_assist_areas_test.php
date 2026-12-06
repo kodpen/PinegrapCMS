@@ -31,7 +31,7 @@ function test_workspace_assist_areas_registry()
 	$ready = array_keys(array_filter($rows, function ($row) {
 		return $row['ready'];
 	}));
-	pg_assert_same(array('page_info', 'page_text', 'records', 'translations', 'comments', 'redirects', 'files', 'products', 'review_dates', 'workspace'), $ready, 'the areas ready now');
+	pg_assert_same(array('page_info', 'page_text', 'page_new', 'records', 'translations', 'comments', 'redirects', 'files', 'products', 'review_dates', 'workspace'), $ready, 'the areas ready now');
 
 	$types = ws_change_types();
 
@@ -118,9 +118,10 @@ function test_workspace_assist_presets()
 	$custom['files'] = 'off';
 	pg_assert_same('custom', ws_assist_preset_of($custom, 'apply'));
 
+	// Every area is ready now: a new page turned off is a box of its own.
 	$hidden = $editor;
 	$hidden['page_new'] = 'off';
-	pg_assert_same('editor', ws_assist_preset_of($hidden, 'apply'), 'areas not ready do not count');
+	pg_assert_same('custom', ws_assist_preset_of($hidden, 'apply'), 'a ready area counts');
 	pg_assert_same('Custom', ws_assist_preset_label('custom'));
 }
 

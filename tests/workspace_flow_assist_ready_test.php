@@ -92,13 +92,13 @@ function ws_flow_assist_ready_test_box($template)
 	return null;
 }
 
-// The eight templates, in the gallery's group of their own.
+// The nine templates, in the gallery's group of their own.
 function test_workspace_flow_assist_ready_templates_offered()
 {
 	$keys = array_column(ws_flow_assist_ready_test_templates(), 'key');
 
 	pg_assert_same(array('assist_blog_upkeep', 'assist_translations', 'assist_translate_announce', 'assist_seo_weekly',
-		'assist_comment_replies', 'assist_not_found', 'assist_product_texts', 'assist_page_review'), $keys);
+		'assist_comment_replies', 'assist_not_found', 'assist_event_page', 'assist_product_texts', 'assist_page_review'), $keys);
 	pg_assert_true(isset(ws_flow_template_categories()['assist']), 'its group');
 	pg_assert_same(array(), ws_flow_assist_ready_test_templates(null), 'none without the box');
 	pg_assert_same(array(), ws_flow_assist_ready_test_templates(array('assistant' => '')), 'none without an assistant to do it');
@@ -135,6 +135,7 @@ function test_workspace_flow_assist_ready_templates_propose()
 		'assist_seo_weekly'         => array('page_info'),
 		'assist_comment_replies'    => array('comments'),
 		'assist_not_found'          => array('redirects'),
+		'assist_event_page'         => array('page_new', 'form_new'),
 		'assist_product_texts'      => array('products'),
 		'assist_page_review'        => array('page_text', 'review_dates'),
 	);
@@ -169,6 +170,8 @@ function test_workspace_flow_assist_ready_templates_sources()
 	pg_assert_same(array('single', '', array()), $source('assist_product_texts'));
 	pg_assert_same(array('single', '', array()), $source('assist_page_review'));
 	pg_assert_same('event', $by_key['assist_page_review']['start']);
+	pg_assert_same(array('single', '', array()), $source('assist_event_page'));
+	pg_assert_same('manual', $by_key['assist_event_page']['start']);
 }
 
 // A template whose area or records are not there on the site is not
@@ -192,6 +195,7 @@ function test_workspace_flow_assist_ready_templates_need_their_area()
 	pg_assert_false(in_array('assist_comment_replies', $keys(array('sources' => $without('comments'))), true), 'no comments');
 	pg_assert_false(in_array('assist_product_texts', $keys(array('products' => false)), true), 'no products');
 	pg_assert_false(in_array('assist_page_review', $keys(array(), array('events' => array())), true), 'no review event');
+	pg_assert_false(in_array('assist_event_page', $keys(array('areas' => array_values(array_diff($all['areas'], array('page_new'))))), true), 'new pages not ready');
 
 	$no_blog = $keys(array('sources' => $without('form:12')));
 	pg_assert_false(in_array('assist_blog_upkeep', $no_blog, true), 'no collection with review dates');

@@ -145,6 +145,9 @@ function ws_assist_gate($job, $record_type, $action, $record_id, $fields = array
         'tier3_box'    => !empty($config['tier3']),
         'tier3_site'   => !empty($site['tier3']),
         'hours_open'   => !$change || ws_step_assist_hours_open($config['hours'], time()),
+        // Line seven: publishing and "May publish" (assist_page_new.php).
+        'publishes'    => $change && function_exists('ws_assist_pn_publishes') && ws_assist_pn_publishes($type),
+        'may_publish'  => !empty($config['publish']),
     );
 
     // An app agent's job: no more than the lower of its tier and this.
@@ -459,6 +462,7 @@ function ws_assist_tools($types, $changes = null)
         function_exists('ws_assist_fn_tool') ? ws_assist_fn_tool($changes) : null,
         function_exists('ws_assist_rn_tool') ? ws_assist_rn_tool($changes) : null,
         function_exists('ws_assist_rn_tool') ? ws_assist_rn_tool($changes, 'checks') : null,
+        function_exists('ws_assist_pn_tool') ? ws_assist_pn_tool($changes) : null,
     );
 
     return array_values(array_filter($tools));
@@ -1705,6 +1709,8 @@ function ws_assist_tool_run($row, &$state, $name, $args)
         case 'propose_form': return ws_assist_fn_tool_run($row, $state, $args);
 
         case 'propose_record': case 'mark_checks': return ws_assist_rn_tool_run($row, $state, $name, $args);
+
+        case 'propose_page': return ws_assist_pn_tool_run($row, $state, $args);
     }
 
     return array('error' => 'There is no tool named ' . $name . ' in this job.');

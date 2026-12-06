@@ -4,7 +4,7 @@
  *
  * Workspace - the ready instructions of the flow box "Complete with an
  * assistant" (the menu "Ready instructions" over its instruction) and the
- * eight flow templates built on the box, the gallery's group "Ready flows
+ * nine flow templates built on the box, the gallery's group "Ready flows
  * with an assistant". Each template hands one job to the assistant the
  * person may use, at "Proposes" in the areas the job needs and "Reads" in
  * the rest, and reports to the channel the setup asks for.
@@ -227,6 +227,21 @@ function ws_flow_templates_assist($fill, $days)
             'boxes' => array(
                 'start' => $start($days['monday'], '11:00', 'weekly', array(1)),
                 'job'   => $box($text['redirect'], array('redirects'), 'not_found', array(array('kind' => 'asked'))),
+            ),
+            'edges' => array(array('start', 'job', 'next')));
+    }
+
+    // Started by hand with an event's details in the instruction: a
+    // registration form, then a draft page from the box's template page
+    // showing it (assist_page_new.php).
+    if ($areas_ready(array('form_new', 'page_new'))) {
+        $out[] = array('key' => 'assist_event_page', 'category' => 'assist', 'icon' => 'bi-ui-checks',
+            'title' => lang('Event form and page'),
+            'help' => lang('Prepares a form and a draft page from the information given.'),
+            'boxes' => array(
+                'start' => array('kind' => 'manual', 'config' => array('subject' => '')),
+                'job'   => $box(lang('The event: write its name, date, place and programme here before you start the flow. Propose a registration form for it with the fields it needs, and a new page from the template page with the event\'s words in its text places. Where the event\'s form is made already, the page shows it.'),
+                    array('form_new', 'page_new')),
             ),
             'edges' => array(array('start', 'job', 'next')));
     }

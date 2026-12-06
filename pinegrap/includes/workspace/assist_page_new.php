@@ -5,8 +5,12 @@
  * Workspace - the "New page" area of an assistant's job (the "Complete
  * with an assistant" flow box): the change kinds page_new and
  * page_publish, the tool propose_page and the difference drawer of a new
- * page. A new page is a copy of the box's template page, made as a draft
- * and out of search; publishing it is a second change.
+ * page. A new page is a copy of the page the box names as its template
+ * ("Template page" on the Permissions tab's row): the assistant writes
+ * words into the template's text places and never its layout. The page is
+ * always made as a draft, which keeps it out of the site, its site map and
+ * search; with the box's "May publish" on, publishing it is a second
+ * change after the draft (page_publish).
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -16,4 +20,1008 @@
 
 if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
+}
+
+/** Template pages the Permissions tab offers at most. */
+define('WS_ASSIST_PN_TEMPLATES_MAX', 200);
+
+/** Texts of the page's content the drawer shows before "and N more". */
+define('WS_ASSIST_PN_SHOWN', 6);
+
+/**
+ * Loads the designer's functions this module calls.
+ */
+function ws_assist_pn_load()
+{
+    ws_assist_pt_load();
+
+    if (!function_exists('_pg_cf_page_form_widgets')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/custom_form.php');
+    }
+
+    if (!function_exists('pg_coll_pages_page_fields')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/collection_pages.php');
+    }
+}
+
+/**
+ * The text places of a template page: the words a visitor reads, by
+ * "<node id>:<field>", as the page text area reads them
+ * (ws_assist_pt_words()). Pure.
+ *
+ * @param array $tree pg_design_ai_tree()
+ * @return array key => text
+ */
+function ws_assist_pn_places($tree)
+{
+    return ws_assist_pt_words($tree);
+}
+
+/**
+ * The texts a job gives for a template's places, checked: every key one
+ * of the places, a text not empty, and only the words changed (the tags,
+ * links and values of the place stay, ws_assist_pt_keeps()). A place given
+ * nothing keeps the template's words. The sentence for the assistant when
+ * one is wrong. Pure.
+ *
+ * @param array $places ws_assist_pn_places()
+ * @param mixed $texts  key => text
+ * @return array|string key => text
+ */
+function ws_assist_pn_texts($places, $texts)
+{
+    if (!is_array($texts) || empty($texts)) {
+        return 'texts: give the words for at least one of the template\'s text places.';
+    }
+
+    if (count($texts) > WS_ASSIST_PT_TEXTS_MAX) {
+        return 'texts: at most ' . WS_ASSIST_PT_TEXTS_MAX . ' places.';
+    }
+
+    $out = array();
+
+    foreach ($texts as $key => $text) {
+        $key = (string) $key;
+
+        if (!array_key_exists($key, (array) $places)) {
+            return 'texts: "' . $key . '" is not a text place of the template. Use the keys it gave.';
+        }
+
+        $text = is_scalar($text) ? trim((string) $text) : '';
+
+        if ($text === '') {
+            return 'texts["' . $key . '"]: give the words, or leave the place out to keep the template\'s.';
+        }
+
+        if (mb_strlen($text) > WS_ASSIST_PT_TEXT_MAX) {
+            return 'texts["' . $key . '"]: at most ' . WS_ASSIST_PT_TEXT_MAX . ' characters.';
+        }
+
+        if (!ws_assist_pt_keeps(array($key => (string) $places[$key]), array($key => $text))) {
+            return 'texts["' . $key . '"]: write words only; keep the tags, links and {var:N} values the place has.';
+        }
+
+        $out[$key] = $text;
+    }
+
+    ksort($out);
+
+    return $out;
+}
+
+/**
+ * The template's tree with a form placed: every Custom Form block of the
+ * template (a reference to one of $form_sids) shows the form instead,
+ * where it stood; a template without one gets the form at its end. Pure.
+ *
+ * @param array $tree      the template's tree
+ * @param int[] $form_sids the shared components of the tree that are Custom Form blocks
+ * @param int   $sid       the block that shows the form
+ * @param string $sname    its name
+ * @return array the tree
+ */
+function ws_assist_pn_place_form($tree, $form_sids, $sid, $sname)
+{
+    $placed = false;
+    $swap = function (&$node) use (&$swap, &$placed, $form_sids, $sid, $sname) {
+        if (((string) ($node['type'] ?? '') === 'shared_ref') && in_array((int) ($node['props']['sharedId'] ?? 0), array_map('intval', (array) $form_sids), true)) {
+            $node['props']['sharedId'] = (int) $sid;
+            $node['props']['sharedName'] = (string) $sname;
+            $placed = true;
+
+            return;
+        }
+
+        foreach ((!empty($node['children']) && is_array($node['children'])) ? array_keys($node['children']) : array() as $n) {
+            $swap($node['children'][$n]);
+        }
+    };
+
+    $swap($tree);
+
+    if (!$placed) {
+        $tree['children'] = isset($tree['children']) && is_array($tree['children']) ? $tree['children'] : array();
+        $tree['children'][] = array('_id' => 'sd_pn_form', 'type' => 'shared_ref', 'props' => array('sharedId' => (int) $sid, 'sharedName' => (string) $sname), 'children' => array());
+    }
+
+    return $tree;
+}
+
+/**
+ * The fields the design save takes for the new page: always a draft and
+ * never the home page, as "Add Page" makes one; a draft is kept off the
+ * site, its site map and search, and returns to $folder when published.
+ * Pure.
+ *
+ * @param array $values name (the address), title, description, folder
+ * @param array $tree
+ * @return array
+ */
+function ws_assist_pn_draft_fields($values, $tree)
+{
+    $fields = pg_coll_pages_page_fields((string) ($values['name'] ?? ''), (string) ($values['title'] ?? ''), (int) ($values['folder'] ?? 0), $tree, true);
+    $fields['page_meta_description'] = (string) ($values['description'] ?? '');
+
+    return $fields;
+}
+
+/**
+ * Why a job may not publish the page it makes, '' when it may: only with
+ * the box's "May publish" on, as a second change after the draft. Pure but
+ * for the words.
+ *
+ * @param array $config ws_step_assist_normalize()
+ * @param bool  $publish asked for
+ * @return string
+ */
+function ws_assist_pn_publish_refusal($config, $publish)
+{
+    if (!$publish || !empty($config['publish'])) {
+        return '';
+    }
+
+    return 'publish: "May publish" is off in this job, so the page opens as a draft and a person publishes it. Propose it without publish.';
+}
+
+/**
+ * Whether a kind publishes, for the gate's line seven. Pure.
+ *
+ * @param string $type
+ * @return bool
+ */
+function ws_assist_pn_publishes($type)
+{
+    return (string) $type === 'page_publish';
+}
+
+/**
+ * The kinds of this area: a new page, made as a draft from the template,
+ * and the draft put on the site. Neither field of a new page is read back
+ * from the page (it is edited as any page once made); undo takes a draft
+ * back to the Recycle Bin, and a published page back to the drafts. Pure
+ * but for the words.
+ *
+ * @return array type => kind
+ */
+function ws_assist_pn_kinds()
+{
+    $max = array(0, 4294967295);
+
+    return array(
+        'page_new' => array(
+            'label'    => lang('New page'),
+            'right'    => '',
+            'tag'      => 'page',
+            'table'    => 'page',
+            'key'      => 'page_id',
+            'actions'  => array('create', 'delete'),
+            'required' => array('title'),
+            'names'    => array('page_title', 'page_name'),
+            'fields'   => array(
+                'title'       => array('text', 255, lang('Title'), ''),
+                'name'        => array('text', 100, lang('Page name'), ''),
+                'description' => array('long', 1000, lang('Meta description'), ''),
+                'folder'      => array('int', $max, lang('Folder'), ''),
+                'template'    => array('int', $max, lang('Template page'), ''),
+                'form'        => array('int', $max, lang('Form'), ''),
+                'words'       => array('words', array(WS_ASSIST_PT_TEXTS_MAX, WS_ASSIST_PT_TEXT_MAX), lang('The page\'s content'), ''),
+                'publish'     => array('bool', 0, lang('Publish after the draft'), ''),
+            ),
+            // The page goes to the Recycle Bin like any page.
+            'create_reversible' => true,
+        ),
+        'page_publish' => array(
+            'label'   => lang('Publish a draft'),
+            'right'   => '',
+            'tag'     => 'page',
+            'table'   => 'page',
+            'key'     => 'page_id',
+            'actions' => array('update'),
+            'names'   => array('page_title', 'page_name'),
+            'fields'  => array(
+                'published' => array('bool', 0, lang('On the site'), '__pn_live'),
+            ),
+        ),
+    );
+}
+
+/**
+ * A page read for these kinds: whether it is on the site, not a draft.
+ *
+ * @param string $type
+ * @param array  $row the page row
+ * @return array
+ */
+function ws_assist_pn_record_of($type, $row)
+{
+    if (!in_array($type, array('page_new', 'page_publish'), true)) {
+        return $row;
+    }
+
+    ws_assist_pn_load();
+    $folder = db_value("SELECT page_folder FROM page WHERE page_id = '" . (int) $row['id'] . "'");
+    $row['__pn_live'] = ($folder !== null) && ($folder !== false) && !pg_page_is_draft((int) $folder);
+
+    return $row;
+}
+
+/**
+ * Who may make, publish or take back a new page: a full designer
+ * (administrator or designer), as for a page's words and a new form; a
+ * made page's folder must be theirs to edit. Null for another kind.
+ *
+ * @param array  $viewer
+ * @param string $type
+ * @param int    $record_id
+ * @return bool|null
+ */
+function ws_assist_pn_allowed($viewer, $type, $record_id)
+{
+    if (!in_array($type, array('page_new', 'page_publish'), true)) {
+        return null;
+    }
+
+    if (!function_exists('pg_designer_is_full')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/designer_access.php');
+    }
+
+    if (!pg_designer_is_full($viewer)) {
+        return false;
+    }
+
+    if ((int) $record_id <= 0) {
+        return true;
+    }
+
+    $folder = db_value("SELECT page_folder FROM page WHERE page_id = '" . (int) $record_id . "'");
+
+    return ($folder !== null) && ($folder !== false) && pg_folder_edit_access($folder, $viewer['id'], $viewer['role']);
+}
+
+/**
+ * The Custom Form blocks a tree references: shared components whose
+ * region is a custom form.
+ *
+ * @param array $tree
+ * @return int[]
+ */
+function ws_assist_pn_form_sids($tree)
+{
+    $sids = array();
+    $walk = function ($node) use (&$walk, &$sids) {
+        if ((string) ($node['type'] ?? '') === 'shared_ref') {
+            $sids[] = (int) ($node['props']['sharedId'] ?? 0);
+        }
+
+        foreach ((!empty($node['children']) && is_array($node['children'])) ? $node['children'] : array() as $child) {
+            $walk($child);
+        }
+    };
+
+    $walk($tree);
+    $sids = array_values(array_unique(array_filter($sids)));
+    $out = array();
+
+    foreach ($sids ? (array) db_items("SELECT id, system_region_config FROM shared_components WHERE id IN (" . implode(',', $sids) . ")") : array() as $row) {
+        $config = json_decode((string) $row['system_region_config'], true);
+
+        if (is_array($config) && ((string) ($config['regionType'] ?? '') === 'custom_form')) {
+            $out[] = (int) $row['id'];
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * The template page, '' when it may be one, else why not: a page of a
+ * visual design, outside the Recycle Bin.
+ *
+ * @param int $page_id
+ * @return array|string pg_design_ai_page() or the refusal
+ */
+function ws_assist_pn_template($page_id)
+{
+    ws_assist_pn_load();
+
+    if ((int) $page_id <= 0) {
+        return lang('The job names no template page: choose one on the New page row of its Permissions tab.');
+    }
+
+    $page = pg_design_ai_page((int) $page_id);
+
+    return is_array($page) ? $page : lang('The template page is no page of a visual design any more: choose another on the Permissions tab.');
+}
+
+/**
+ * A form a new page may show: a page holding a form of its own. Its name,
+ * '' for none.
+ *
+ * @param int $page_id the form's page
+ * @return string
+ */
+function ws_assist_pn_form_name($page_id)
+{
+    return ((int) $page_id > 0) ? (string) db_value("SELECT form_name FROM custom_form_pages WHERE page_id = '" . (int) $page_id . "' LIMIT 1") : '';
+}
+
+/**
+ * Why a new page cannot be made, published or taken back, '' when it can.
+ * Made: a template, its places, a folder the person edits, a form that is
+ * there. Published: a draft. Taken back: still a draft.
+ *
+ * @param array      $viewer
+ * @param string     $type
+ * @param string     $action
+ * @param array|null $record
+ * @param array      $values
+ * @return string
+ */
+function ws_assist_pn_check($viewer, $type, $action, $record, $values)
+{
+    if ($type === 'page_publish') {
+        return (!empty($values['published']) && !empty($record['__pn_live'])) ? lang('This page is on the site already.') : '';
+    }
+
+    if ($action === 'delete') {
+        return !empty($record['__pn_live']) ? lang('This page is on the site now, so it is not taken back from here.') : '';
+    }
+
+    $template = ws_assist_pn_template((int) ($values['template'] ?? 0));
+
+    if (!is_array($template)) {
+        return $template;
+    }
+
+    $texts = ws_assist_pn_texts(ws_assist_pn_places(pg_design_ai_tree($template['tree_json'])), (array) ($values['words'] ?? array()));
+
+    if (is_string($texts)) {
+        return lang('A text of this change is no longer on the template page. Ask the assistant again.');
+    }
+
+    if (!pg_folder_edit_access((int) ($values['folder'] ?? 0), $viewer['id'], $viewer['role'])) {
+        return lang('You may not add pages to this folder.');
+    }
+
+    $form = (int) ($values['form'] ?? 0);
+
+    if (($form > 0) && (ws_assist_pn_form_name($form) === '')) {
+        return lang('The form this page shows is no longer there.');
+    }
+
+    // A template whose block holds a form of its own would give the copy
+    // that form's fields as a form of its own: such a block shows a form
+    // named here instead.
+    if (($form <= 0) && !empty(_pg_cf_page_form_widgets((int) $template['page_id']))) {
+        return lang('The template page holds a form of its own: name the form the new page shows.');
+    }
+
+    return '';
+}
+
+/**
+ * The block that shows a form on another page: a copy of the form's own
+ * Custom Form block with its source set to that form
+ * (designer/custom-form-model.md, form_source existing), so its fields and
+ * records stay the form's. Null when the form has no block.
+ *
+ * @param int $form_page the form's page
+ * @param int $user_id
+ * @return array|null id, name
+ */
+function ws_assist_pn_form_block($form_page, $user_id)
+{
+    $widgets = _pg_cf_page_form_widgets((int) $form_page);
+
+    if (empty($widgets)) {
+        return null;
+    }
+
+    $name = (string) db_value("SELECT page_name FROM page WHERE page_id = '" . (int) $form_page . "'");
+
+    return pg_shared_component_insert(array(
+        'name'                 => (($name !== '') ? $name : 'form') . '-form-widget',
+        'tree_json'            => (string) $widgets[0]['tree_json'],
+        'system_region_config' => json_encode(array('regionType' => 'custom_form', 'form_source' => 'existing', 'form_id' => (int) $form_page, 'custom_form_page_id' => (int) $form_page)),
+    ), (int) $user_id);
+}
+
+/**
+ * Makes the draft, or takes it back. Made: the template's tree with the
+ * texts written into its places (the page text area's way) and the form's
+ * block placed, saved by the design save (pg_designer_save_page()) as a
+ * new draft page of the template's design, at the next free address. With
+ * publish asked, the second change follows (ws_assist_pn_publish_after()).
+ * Taken back: the draft goes to the Recycle Bin (pg_recycle_page()).
+ *
+ * @param array      $viewer
+ * @param string     $action create or delete
+ * @param array|null $record
+ * @param array      $values
+ * @return array ok, error, id (the page), binned
+ */
+function ws_change_write_page_new($viewer, $action, $record, $values)
+{
+    $fail = function ($error) use ($record) {
+        return array('ok' => false, 'error' => $error, 'id' => is_array($record) ? (int) $record['id'] : 0);
+    };
+
+    if ($action === 'delete') {
+        $refusal = !empty($record['__pn_live']) ? lang('This page is on the site now, so it is not taken back from here.') : '';
+
+        if (($refusal === '') && !ws_change_recycle_ready()) {
+            $refusal = lang('This site has no recycle bin, so a page is not deleted from here.');
+        }
+
+        $binned = ($refusal === '') ? pg_recycle_page((int) $record['id'], $viewer) : array('status' => 'error', 'message' => $refusal);
+
+        return ($binned['status'] === 'binned') ? array('ok' => true, 'error' => '', 'id' => (int) $record['id'], 'binned' => true) : $fail((string) $binned['message']);
+    }
+
+    $template = ws_assist_pn_template((int) ($values['template'] ?? 0));
+
+    if (!is_array($template)) {
+        return $fail($template);
+    }
+
+    // A job's page is a copy of the template its box names, whichever tool proposed it.
+    $change = function_exists('ws_assist_up_in_hand') ? ws_assist_up_in_hand() : array();
+    $job = (((int) ($change['assist_job_id'] ?? 0) > 0) && function_exists('ws_assist_job')) ? ws_assist_job((int) $change['assist_job_id']) : null;
+
+    if ($job && ((int) ws_assist_job_settings($job)['template'] !== (int) $template['page_id'])) {
+        return $fail(lang('The template page is not the one the job\'s box names.'));
+    }
+
+    $tree = pg_design_ai_tree($template['tree_json']);
+    $index = pg_design_ai_index($tree);
+
+    foreach ((array) ($values['words'] ?? array()) as $key => $text) {
+        list($node, $name) = array_pad(explode(':', (string) $key, 2), 2, '');
+
+        if (!isset($index[$node]) || ($name === '')) {
+            return $fail(lang('A text of this change is no longer on the template page. Ask the assistant again.'));
+        }
+
+        $slot = &_pg_dai_at($tree, $index[$node]);
+        pg_tr_field_set($slot['props'], $name, (string) $text);
+        unset($slot);
+    }
+
+    $block = null;
+
+    if ((int) ($values['form'] ?? 0) > 0) {
+        $block = ws_assist_pn_form_block((int) $values['form'], (int) $viewer['id']);
+
+        if ($block === null) {
+            return $fail(lang('The form this page shows is no longer there.'));
+        }
+
+        $tree = ws_assist_pn_place_form($tree, ws_assist_pn_form_sids($tree), $block['id'], $block['name']);
+    }
+
+    $check = _validate_and_clean_tree_json(pg_designer_tree_encode($tree));
+    $clean = empty($check['ok']) ? null : json_decode($check['cleaned_json'], true);
+
+    if (!is_array($clean)) {
+        return $fail(lang('The page could not be read.'));
+    }
+
+    // Another page or address holding the name moves it on to the next free one.
+    $base = ws_assist_fn_address(((string) ($values['name'] ?? '') !== '') ? (string) $values['name'] : (string) ($values['title'] ?? ''));
+    $address = $base;
+
+    for ($n = 2; pg_coll_pages_taken(array($address)) && ($n < 50); $n++) {
+        $address = $base . '-' . $n;
+    }
+
+    // The save's Site Log line names who made the page; a job applying at
+    // once runs with no one signed in, so the applying person lends a name.
+    if (!isset($_SESSION) || !is_array($_SESSION)) {
+        $_SESSION = array();
+    }
+
+    $lent = !isset($_SESSION['sessionusername']);
+
+    if ($lent) {
+        $_SESSION['sessionusername'] = (string) db_value("SELECT user_username FROM user WHERE user_id = '" . (int) $viewer['id'] . "'");
+    }
+
+    $saved = pg_designer_save_page((int) $template['style_id'], ws_assist_pn_draft_fields(array('name' => $address) + $values, pg_design_ai_tree($clean)), $viewer);
+
+    if ($lent) {
+        unset($_SESSION['sessionusername']);
+    }
+
+    if (empty($saved['ok']) || ((int) $saved['page_id'] <= 0)) {
+        return $fail(implode(' ', (array) ($saved['errors'] ?? array())));
+    }
+
+    $page_id = (int) $saved['page_id'];
+    ws_change_log(lang(array('string' => 'Page ({var:1}) was made as a draft in the Workspace, on an assistant\'s proposal.', 'vars' => $address)));
+
+    if (!empty($values['publish'])) {
+        ws_assist_pn_publish_after($page_id);
+    }
+
+    return array('ok' => true, 'error' => '', 'id' => $page_id);
+}
+
+/**
+ * The second change after the draft, when the proposal asked to publish
+ * it: page_publish of the new page, kept beside the draft's own proposal
+ * (the same request and card), checked as any proposal. The job's gate
+ * then decides whether it is applied at once or waits for a person.
+ *
+ * @param int $page_id
+ */
+function ws_assist_pn_publish_after($page_id)
+{
+    $change = function_exists('ws_assist_up_in_hand') ? ws_assist_up_in_hand() : array();
+    $request = ((int) ($change['request_id'] ?? 0) > 0) ? db_item("SELECT * FROM ws_ai_requests WHERE id = '" . (int) $change['request_id'] . "' LIMIT 1") : null;
+
+    if (!is_array($request)) {
+        return;
+    }
+
+    $checked = ws_changes_input(array(array('type' => 'page_publish', 'action' => 'update', 'id' => (int) $page_id,
+        'fields' => array('published' => true), 'reason' => lang('The draft made just before is put on the site.'))), (int) $request['requested_by'], (int) $request['channel_id']);
+
+    if (empty($checked['ok']) || empty($checked['rows'])) {
+        return;
+    }
+
+    ws_changes_store($request, (int) $change['message_id'], $checked['rows']);
+
+    // Applied at once where the job's permissions allow it.
+    $job = function_exists('ws_assist_job') ? ws_assist_job((int) ($request['assist_job_id'] ?? 0)) : null;
+    $row = $job ? db_item("SELECT * FROM ws_ai_changes WHERE request_id = '" . (int) $request['id'] . "' AND record_type = 'page_publish' AND record_id = '" . (int) $page_id . "' AND status = 'pending' ORDER BY id DESC LIMIT 1") : null;
+
+    if (is_array($row)) {
+        $was = ws_assist_applying();
+        ws_assist_apply_at_once($job, ws_ai_viewer((int) $job['actor_id']), $row, 0);
+        ws_assist_applying($was);
+    }
+}
+
+/**
+ * Puts a draft on the site, or takes it back off: the move the designs
+ * list makes for a page (pg_page_draft_move()), to the folder the draft
+ * returns to.
+ *
+ * @param array  $viewer
+ * @param string $action update
+ * @param array  $record
+ * @param array  $values published
+ * @return array ok, error, id
+ */
+function ws_change_write_page_publish($viewer, $action, $record, $values)
+{
+    ws_assist_pn_load();
+    $id = (int) $record['id'];
+    $on = !empty($values['published']);
+    $folder = (int) db_value("SELECT page_folder FROM page WHERE page_id = '" . $id . "'");
+
+    if (!pg_page_draft_move($id, !$on, $folder, (int) $viewer['id'])) {
+        return array('ok' => false, 'error' => $on ? lang('The draft could not be published.') : lang('The page could not be taken off the site.'), 'id' => $id);
+    }
+
+    if (function_exists('pg_page_cache_mark_dirty')) {
+        pg_page_cache_mark_dirty();
+    }
+
+    ws_change_log(lang(array('string' => $on ? 'Page ({var:1}) was published in the Workspace, on an assistant\'s proposal.' : 'Page ({var:1}) was taken back to the drafts in the Workspace.',
+        'vars' => (string) db_value("SELECT page_name FROM page WHERE page_id = '" . $id . "'"))));
+
+    return array('ok' => true, 'error' => '', 'id' => $id);
+}
+
+/**
+ * The template pages the Permissions tab offers: pages of a visual design
+ * outside the Recycle Bin and the drafts, in a folder the person edits, by
+ * title.
+ *
+ * @param array $viewer
+ * @return array[] id, label
+ */
+function ws_assist_pn_templates_offered($viewer)
+{
+    if (!function_exists('pg_multi_page_design_ready') || !pg_multi_page_design_ready()) {
+        return array();
+    }
+
+    $off = array_map('intval', function_exists('pg_page_off_site_folder_ids') ? pg_page_off_site_folder_ids() : array());
+    $rows = db_items("SELECT page.page_id, page.page_name, page.page_title, page.page_folder FROM page
+        INNER JOIN style ON style.style_id = page.page_style AND style.style_layout = 'visual_designer'
+        WHERE page.page_tree_json <> ''" . ($off ? " AND page.page_folder NOT IN (" . implode(',', $off) . ")" : '') . "
+        ORDER BY page.page_title, page.page_name LIMIT " . (WS_ASSIST_PN_TEMPLATES_MAX * 2));
+    $out = array();
+
+    foreach ((array) $rows as $row) {
+        if ((count($out) < WS_ASSIST_PN_TEMPLATES_MAX) && ws_viewer_folder_open($viewer, (int) $row['page_folder'])) {
+            $out[] = array('id' => (int) $row['page_id'], 'label' => ((string) $row['page_title'] !== '') ? (string) $row['page_title'] : (string) $row['page_name']);
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * What the Permissions tab needs for this area: the template pages and
+ * the words of the template's chooser and the "May publish" switch.
+ *
+ * @param array $viewer
+ * @return array templates, words
+ */
+function ws_assist_pn_offer($viewer)
+{
+    return array(
+        'templates' => ws_assist_pn_templates_offered($viewer),
+        'words'     => array(
+            'template'      => lang('Template page'),
+            'template_none' => lang('Choose a page'),
+            'template_help' => lang('The new page is a copy of this page; the assistant writes only its words.'),
+            'publish'       => lang('May publish'),
+            'publish_help'  => lang('puts the draft on the site'),
+        ),
+    );
+}
+
+/**
+ * propose_page for a job (assist_jobs.php), offered while the job may
+ * propose a new page.
+ *
+ * @param array $changes type => actions the job may propose
+ * @return array|null the tool, in the chat API's function format
+ */
+function ws_assist_pn_tool($changes)
+{
+    if (!in_array('create', (array) ($changes['page_new'] ?? array()), true)) {
+        return null;
+    }
+
+    return array('type' => 'function', 'function' => array(
+        'name'        => 'propose_page',
+        'description' => 'Propose a new page, a copy of the job\'s template page with your words in its text places; its layout stays the template\'s. It is always made as a draft. Call it first without texts: the answer gives the template\'s text places, key => the template\'s words; then call it again with texts for those keys.',
+        'parameters'  => array('type' => 'object', 'properties' => (object) array(
+            'title'       => array('type' => 'string', 'description' => 'The page\'s title.'),
+            'address'     => array('type' => 'string', 'description' => 'The page\'s address, plain letters and hyphens; the title\'s when left out.'),
+            'description' => array('type' => 'string', 'description' => 'The meta description, at most 160 characters.'),
+            'folder'      => array('type' => 'integer', 'description' => 'The folder id the page is published to; the template\'s when left out.'),
+            'texts'       => array('type' => 'object', 'description' => 'Text place key => the words for it. A place left out keeps the template\'s words.'),
+            'form'        => array('type' => 'integer', 'description' => 'The page id of a form the page shows, such as one proposed with propose_form and made.'),
+            'publish'     => array('type' => 'boolean', 'description' => 'Publish the page after the draft, only where the job may publish.'),
+            'reason'      => array('type' => 'string', 'description' => 'One line on why.'),
+            'rule'        => array('type' => 'string', 'description' => 'The title of the memory entry whose rule this follows, when one does.'),
+        ), 'required' => array('title')),
+    ));
+}
+
+/**
+ * The arguments of propose_page as propose_change calls of page_new, a
+ * field each, in order; or the template's places when no texts are given
+ * ('places'); or an error for the assistant. Pure but for nothing: the
+ * template's places, the job's settings and the folder's are given.
+ *
+ * @param array $args     title, address, description, folder, texts, form, publish, reason, rule
+ * @param array $config   ws_step_assist_normalize()
+ * @param array $places   ws_assist_pn_places() of the template
+ * @param int   $folder   the template's folder, for a page that names none
+ * @param int[] $reach    the folders the area reaches, empty for any
+ * @return array list of propose_change arguments, places, or error
+ */
+function ws_assist_pn_tool_args($args, $config, $places, $folder, $reach)
+{
+    $title = trim((string) preg_replace('/\s+/u', ' ', is_scalar($args['title'] ?? null) ? (string) $args['title'] : ''));
+
+    if ($title === '') {
+        return array('error' => 'title: give the page a title.');
+    }
+
+    if (mb_strlen($title) > 255) {
+        return array('error' => 'title: at most 255 characters.');
+    }
+
+    $publish = ($args['publish'] ?? false) === true;
+    $refusal = ws_assist_pn_publish_refusal($config, $publish);
+
+    if ($refusal !== '') {
+        return array('error' => $refusal);
+    }
+
+    if (empty($args['texts'])) {
+        return array('places' => $places, 'note' => 'These are the template\'s text places. Call propose_page again with texts: {key: words} for the places this page needs.');
+    }
+
+    $texts = ws_assist_pn_texts($places, $args['texts']);
+
+    if (is_string($texts)) {
+        return array('error' => $texts);
+    }
+
+    $folder = (isset($args['folder']) && is_numeric($args['folder'])) ? (int) $args['folder'] : (int) $folder;
+
+    if (!empty($reach) && !in_array($folder, array_map('intval', $reach), true)) {
+        return array('error' => 'folder: this job makes pages only in its folder ' . (int) $reach[0] . ' and the folders under it.');
+    }
+
+    $values = array('title' => $title);
+    $address = is_scalar($args['address'] ?? null) ? trim((string) $args['address']) : '';
+
+    if ($address !== '') {
+        $values['name'] = ws_assist_fn_address($address);
+    }
+
+    $description = is_scalar($args['description'] ?? null) ? trim((string) $args['description']) : '';
+
+    if ($description !== '') {
+        $values['description'] = $description;
+    }
+
+    $values += array('folder' => $folder, 'template' => (int) $config['template'], 'words' => $texts);
+
+    if ((int) ($args['form'] ?? 0) > 0) {
+        $values['form'] = (int) $args['form'];
+    }
+
+    if ($publish) {
+        $values['publish'] = true;
+    }
+
+    $out = array();
+
+    // The rule followed is logged once, with the first field.
+    foreach ($values as $field => $value) {
+        $out[] = array('type' => 'page_new', 'action' => 'create', 'id' => 0, 'field' => $field, 'value' => $value,
+            'reason' => (string) ($args['reason'] ?? ''), 'rule' => empty($out) ? (string) ($args['rule'] ?? '') : '');
+    }
+
+    return $out;
+}
+
+/**
+ * Runs propose_page: the template read, the page checked, then each field
+ * proposed as propose_change of the kind through the job's own runner, so
+ * the gate, the limit and the log are the job's.
+ *
+ * @param array $row   the request
+ * @param array $state the conversation, by reference
+ * @param array $args
+ * @return array what the assistant is told
+ */
+function ws_assist_pn_tool_run($row, &$state, $args)
+{
+    $job = ws_assist_job((int) $row['assist_job_id']);
+
+    if (!$job) {
+        return array('error' => 'The job is no longer open.');
+    }
+
+    $config = ws_assist_job_settings($job);
+    $template = ws_assist_pn_template((int) $config['template']);
+
+    if (!is_array($template)) {
+        return array('error' => $template . ' Say so in the answer.');
+    }
+
+    $narrowed = $config['scope']['page_new']['folder'] ?? 0;
+    $reach = ((int) $narrowed > 0) ? ws_assist_folder_tree((int) $narrowed) : array();
+    $start = in_array((int) $template['page_folder'], $reach, true) || empty($reach) ? (int) $template['page_folder'] : (int) $narrowed;
+    $calls = ws_assist_pn_tool_args((array) $args, $config, ws_assist_pn_places(pg_design_ai_tree($template['tree_json'])), $start, $reach);
+
+    if (isset($calls['error']) || isset($calls['places'])) {
+        return $calls;
+    }
+
+    $form = (int) ($args['form'] ?? 0);
+
+    if (($form > 0) && (ws_assist_pn_form_name($form) === '')) {
+        return array('error' => 'form: page ' . $form . ' holds no form. Give the page id of a form that is made.');
+    }
+
+    // A turn of a list works on its record in hand; the new page is the
+    // turn's own while it is proposed.
+    $record = $state['record'] ?? null;
+    $out = null;
+
+    foreach ($calls as $call) {
+        if ($record !== null) {
+            $state['record'] = 'page_new:0';
+        }
+
+        $out = ws_assist_tool_run($row, $state, 'propose_change', $call);
+
+        if ($record !== null) {
+            $state['record'] = $record;
+        }
+
+        if (!empty($out['error'])) {
+            return $out;
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * The drawer of a new page, in place of the side by side one: its title,
+ * "New page · <address> · opens as a draft" and the pill "New"; "The
+ * page's content" (the texts written, the form it shows) beside "Page
+ * information" (template, title, description, "In search: off (draft)");
+ * "Publishing:", why, where it looked and the rule; the foot "Approve and
+ * open the draft", "Edit" (the title and the description), "Dismiss" and,
+ * once made, the draft's link. Pure but for the words.
+ *
+ * @param array  $data   ws_assist_diff_data()
+ * @param array  $change ws_ai_changes (record_id, status, fields)
+ * @param array  $names  template, form (their names), address (the page made)
+ * @param string $url    the made page in the editor, '' before
+ * @return array head, body, foot (markup)
+ */
+function ws_assist_pn_diff_html($data, $change, $names, $url)
+{
+    $values = array();
+
+    foreach ((array) json_decode((string) $change['fields'], true) as $item) {
+        $values[(string) ($item['name'] ?? '')] = $item['to'] ?? '';
+    }
+
+    $title = trim((string) ($values['title'] ?? ''));
+    $description = trim((string) ($values['description'] ?? ''));
+    $address = '/' . (((string) ($names['address'] ?? '') !== '') ? (string) $names['address'] : ws_assist_fn_address(((string) ($values['name'] ?? '') !== '') ? (string) $values['name'] : $title));
+    $made = ((int) $change['record_id'] > 0) && in_array((string) $change['status'], array('applied', 'undone'), true);
+    $state = $made ? lang('made as a draft') : (((string) $change['status'] === 'pending') ? lang('opens as a draft') : ws_assist_diff_status_text((string) $change['status']));
+    $edit = !empty($data['may_edit']);
+    $box = function ($label, $value, $long) use ($edit) {
+        $named = ' aria-label="' . h(lang(array('string' => 'New value of {var:1}', 'vars' => $label))) . '" hidden';
+
+        if (!$edit) {
+            return '';
+        }
+
+        return $long ? '<textarea class="pg-input ws-diff-input" rows="3"' . $named . '>' . h($value) . '</textarea>'
+            : '<input type="text" class="pg-input ws-diff-input" value="' . h($value) . '"' . $named . '>';
+    };
+
+    $head = '<div class="ws-diff-head">'
+        . '<span class="pg-icon-tile pg-tone-blue" aria-hidden="true"><i class="bi bi-file-earmark-plus"></i></span>'
+        . '<div class="ws-diff-head-text ws-diff-pane" data-field="title"><h5 class="drawer-title ws-diff-title" title="' . h($title) . '" data-ws-diff-shown>' . h(($title !== '') ? $title : lang('New page')) . '</h5>'
+        . $box(lang('Title'), $title, false)
+        . '<p class="pg-text-meta ws-diff-meta">' . h(lang('New page') . ' · ' . $address . ' · ' . $state) . '</p></div>'
+        . '<div class="ws-diff-head-side"><span class="pg-pill pg-tone-violet">' . h(lang('New')) . '</span></div></div>';
+
+    if (!empty($data['hidden'])) {
+        $body = '<p class="pg-text-2 ws-diff-empty">' . h(lang('You may not read records of this kind, so the values are not shown.')) . '</p>';
+    } else {
+        $texts = array_values(array_filter(array_map(function ($text) {
+            return trim(html_entity_decode(strip_tags((string) $text), ENT_QUOTES, 'UTF-8'));
+        }, (array) ($values['words'] ?? array())), 'strlen'));
+        $content = '';
+
+        foreach (array_slice($texts, 0, WS_ASSIST_PN_SHOWN) as $n => $text) {
+            $content .= ($n === 0) ? '<p class="ws-diff-line"><strong>' . h($text) . '</strong></p>' : '<p class="ws-diff-line">' . h(mb_strimwidth($text, 0, 160, '…')) . '</p>';
+        }
+
+        if (count($texts) > WS_ASSIST_PN_SHOWN) {
+            $content .= '<p class="ws-diff-line pg-text-meta">' . h(lang(array('string' => 'and {var:1} more texts', 'vars' => count($texts) - WS_ASSIST_PN_SHOWN))) . '</p>';
+        }
+
+        if ((string) ($names['form'] ?? '') !== '') {
+            $content .= '<p class="ws-diff-line">' . h(lang('Form') . ' · ' . $names['form']) . '</p>';
+        }
+
+        $info = '<p class="ws-diff-line">' . h(lang('Template:')) . ' <strong>' . h((string) ($names['template'] ?? '')) . '</strong> <span class="pg-text-meta">' . h(lang('(copied from the chosen template)')) . '</span></p>'
+            . '<p class="ws-diff-line">' . h(lang('Title:') . ' ' . $title) . '</p>'
+            . '<div class="ws-diff-pane" data-field="description"><p class="ws-diff-line" data-ws-diff-shown>' . h(lang('Meta description:') . ' ' . (($description === '') ? lang('(empty)') : lang(array('string' => '{var:1} characters', 'vars' => mb_strlen($description))))) . '</p>'
+            . $box(lang('Meta description'), $description, true) . '</div>'
+            . '<p class="ws-diff-line">' . h(lang('In search: off (draft)')) . '</p>';
+
+        $body = '<div class="ws-diff-cols">'
+            . '<section class="ws-diff-col"><h6 class="pg-field-label">' . h(lang('The page\'s content')) . '</h6><div class="ws-diff-text">' . $content . '</div></section>'
+            . '<section class="ws-diff-col"><h6 class="pg-field-label">' . h(lang('Page information')) . '</h6><div class="ws-diff-text">' . $info . '</div></section></div>';
+
+        $publish = !empty($values['publish'])
+            ? lang('"May publish" is on. Approved, the page opens as a draft; publishing it is a second change after it.')
+            : lang('"May publish" is off. Approved, the page opens as a draft; a person publishes it.');
+        $notes = '';
+
+        foreach (array(array(lang('Publishing:'), $publish), array(lang('Why:'), (string) $data['reason']), array(lang('Where it looked:'), implode(' · ', (array) $data['looked'])),
+            array(lang('Rule followed:'), ((string) $data['rule'] !== '') ? '"' . $data['rule'] . '"' : '')) as $line) {
+            if (trim($line[1]) !== '') {
+                $notes .= '<p class="ws-diff-note"><strong>' . h($line[0]) . '</strong> ' . h($line[1]) . '</p>';
+            }
+        }
+
+        foreach (array('warning', 'approvals') as $key) {
+            $notes .= ((string) $data[$key] !== '') ? '<p class="pg-text-meta ws-diff-note">' . h($data[$key]) . '</p>' : '';
+        }
+
+        $body .= '<div class="ws-diff-notes">' . $notes . '</div>';
+    }
+
+    $foot = '';
+
+    if (!empty($data['may_apply'])) {
+        $foot .= '<button type="button" class="pg-button pg-button-fill" data-ws-diff="apply"><i class="bi bi-check2" aria-hidden="true"></i>' . h(lang('Approve and open the draft')) . '</button>';
+    }
+
+    if ($edit) {
+        $foot .= '<button type="button" class="pg-button pg-button-quiet" data-ws-diff="edit"><i class="bi bi-pencil" aria-hidden="true"></i>' . h(lang('Edit')) . '</button>'
+            . '<button type="button" class="pg-button pg-button-fill" data-ws-diff="save" hidden>' . h(lang('Save')) . '</button>'
+            . '<button type="button" class="pg-button pg-button-quiet" data-ws-diff="cancel" hidden>' . h(lang('Cancel')) . '</button>';
+    }
+
+    $foot .= ws_assist_diff_correct_html($data);
+
+    if (empty($data['may_apply']) && ((string) $change['status'] !== 'pending') && !$made) {
+        $foot .= '<span class="pg-text-meta">' . h(ws_assist_diff_status_text((string) $change['status'])) . '</span>';
+    }
+
+    $foot .= '<span class="flex-grow-1"></span>';
+
+    if (!empty($data['may_dismiss'])) {
+        $foot .= '<button type="button" class="pg-button pg-button-ghost" data-ws-diff="dismiss">' . h(lang('Dismiss')) . '</button>';
+    }
+
+    if ($made && ($url !== '')) {
+        $foot .= '<a class="pg-button pg-button-ghost" href="' . h($url) . '" target="_blank" rel="noopener" data-ws-diff="open">' . h((string) $data['open']) . '</a>';
+    }
+
+    return array('head' => $head, 'body' => $body, 'foot' => $foot);
+}
+
+/**
+ * The drawer of a proposal when it is a new page (ws_assist_diff()), null
+ * for any other.
+ *
+ * @param array $data ws_assist_diff_data()
+ * @return array|null head, body, foot
+ */
+function ws_assist_pn_diff($data)
+{
+    $change = db_item("SELECT record_type, record_id, status, fields FROM ws_ai_changes WHERE id = '" . (int) $data['change_id'] . "' LIMIT 1");
+
+    if (!is_array($change) || ((string) $change['record_type'] !== 'page_new')) {
+        return null;
+    }
+
+    if (!function_exists('pg_page_edit_url')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer.php');
+    }
+
+    $values = array();
+
+    foreach ((array) json_decode((string) $change['fields'], true) as $item) {
+        $values[(string) ($item['name'] ?? '')] = $item['to'] ?? '';
+    }
+
+    $template = (int) ($values['template'] ?? 0);
+    $page = ((int) $change['record_id'] > 0) ? pg_page_edit_row((int) $change['record_id']) : false;
+    $names = array(
+        'template' => ($template > 0) ? (string) db_value("SELECT page_title FROM page WHERE page_id = '" . $template . "'") : '',
+        'form'     => ws_assist_pn_form_name((int) ($values['form'] ?? 0)),
+        'address'  => is_array($page) ? (string) db_value("SELECT page_name FROM page WHERE page_id = '" . (int) $change['record_id'] . "'") : '',
+    );
+    $url = is_array($page) ? OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/' . pg_page_edit_url($page) : '';
+
+    return ws_assist_pn_diff_html($data, $change, $names, $url);
 }

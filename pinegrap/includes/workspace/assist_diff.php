@@ -910,6 +910,13 @@ function ws_assist_diff($viewer, $change_id)
         return array('ok' => true, 'error' => '', 'job_id' => $data['job_id']) + $made;
     }
 
+    // And a new page (assist_page_new.php).
+    $page = function_exists('ws_assist_pn_diff') ? ws_assist_pn_diff($data) : null;
+
+    if ($page !== null) {
+        return array('ok' => true, 'error' => '', 'job_id' => $data['job_id']) + $page;
+    }
+
     return array('ok' => true, 'error' => '', 'job_id' => $data['job_id']) + ws_assist_diff_html($data);
 }
 

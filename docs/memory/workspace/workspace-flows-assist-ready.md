@@ -1,6 +1,6 @@
 ---
 name: workspace-flows-assist-ready
-description: "Ready instructions" over the assist box's instruction and the eight flow templates with the box (gallery group "Ready flows with an assistant"): what each does, when one is offered (AB20, #13942)
+description: "Ready instructions" over the assist box's instruction and the nine flow templates with the box (gallery group "Ready flows with an assistant"): what each does, when one is offered (AB20, #13942)
 ---
 
 ## Where is it?
@@ -20,6 +20,7 @@ description: "Ready instructions" over the assist box's instruction and the eigh
 - `assist_seo_weekly` Weekly SEO correction: Mondays 10:00, Pages with SEO problems, Page information.
 - `assist_comment_replies` Reply drafts for comments: hourly, Comments "Unanswered".
 - `assist_not_found` Addresses not found: Mondays 11:00, "Asked for at least N times", Redirects.
+- `assist_event_page` Event form and page (AB26, #13993): started by hand, one job, the event's details typed into its instruction; Creating forms and fields and New page propose (the page needs the box's template page, chosen after).
 - `assist_product_texts` Refresh product descriptions: monthly, one job, Products and stock; offered while the person reads products.
 - `assist_page_review` Page review day: the event `content.review_due`, one job, Page text and Review dates.
 - A template is left out while an area it proposes in is not ready (`ws_assist_area_rows()`) or its source is not among the person's `ws_assist_sources()` (a source now carries `collection`).
