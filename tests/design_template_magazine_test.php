@@ -1371,7 +1371,7 @@ function test_magazine_css()
 				$outlined = true;
 			}
 			if (in_array($c, $block_classes, true)) {
-				pg_assert_true(in_array($c, array('pg-snap', 'pg-snap-item', 'pg-circle-60', 'pg-circle-160', 'pg-listen'), true), 'only the shipped block rules: ' . $c);
+				pg_assert_true(in_array($c, array('pg-snap', 'pg-snap-item', 'pg-circle-60', 'pg-circle-160', 'pg-listen', 'pg-marquee'), true), 'only the shipped block rules: ' . $c);
 			}
 		}
 		if ($outlined) {

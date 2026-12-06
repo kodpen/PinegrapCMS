@@ -5,11 +5,11 @@ description: Long-Read Magazine template (pinegrap-magazine): what it ships, the
 
 ## What does it ship?
 - 53 pages: home, 6 sections, `blog`, `blog_post` (the story), `issues` (`?issue=`), `author` (`?author=`), search, about, write for us, contact, newsletter, subscribe, privacy, terms, accessibility, error; 12 account pages; the author desk (`blog_new`, `my_articles`, `submission`) in `contributors`; `staff`, `staff_directory`, `staff_entry` in `private`; 10 e-mails; the shop's 4 ([[design-template-magazine-refresh]]).
-- Shared: masthead (drawer inside: not sticky), footer, staff_bar, email_header/footer. Order 80, look `editorial`, palette `sage`, thumbnail `_pg_design_thumb_magazine()`. Tests: `tests/design_template_magazine_test.php`. Shapes: [[design-template-magazine-layout]]; issues: [[design-template-magazine-issues]]; publishing: [[design-template-magazine-publishing]]; access: [[design-template-magazine-a11y]].
+- Shared: masthead (drawer inside: not sticky), footer, staff_bar, email_header/footer. Order 80, look `editorial`, palette `sage`, thumbnail `_pg_design_thumb_magazine()`. Tests: `tests/design_template_magazine_test.php`. Shapes: [[design-template-magazine-layout]]; issues: [[design-template-magazine-issues]]; publishing: [[design-template-magazine-publishing]]; access: [[design-template-magazine-a11y]]; motion: [[design-template-magazine-motion]].
 
 ## Which contract does it share with the news template?
 - The page keys of the desk and the story, widget `home_posts`, folders (`contributors` a private child of `private`), the e-mail keys `email_article_new` / `_received` / `email_desk_message`, the six statuses in order, the three-row live rule and the form's field names, kinds and office flags ([[design-template-news]]).
-- `test_magazine_shares_the_news_contract` compares both files and names the only differences: `issue` and `pull_quote` are the magazine's, `dateline` and `breaking` the news template's. The shipped news file wins on every shared name.
+- `test_magazine_shares_the_news_contract` compares both files and names the only differences: `issue` and `pull_quote` are the magazine's, `dateline` and `breaking` the news template's. The news file wins on a shared name.
 
 ## What does it add or drop?
 - Adds: the office pick list `issue` and the author's `pull_quote`; placements Cover story, Editor's letter, Editors' pick; a desk list With the writer (`Changes requested`; Being edited is `In review` only); Last activity on every desk row (`newest_activity_date_and_time`, relative).
