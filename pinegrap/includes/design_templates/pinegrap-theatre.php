@@ -225,7 +225,7 @@ $theatre_css = implode("\n", array(
 
 return array(
     'name'        => lang('Theatre'),
-    'version'     => '1.1.0',
+    'version'     => '2.0.0',
     'framework'   => 'bootstrap5',
     'order'       => 107,
     'icon'        => 'bi-ticket-perforated',
@@ -286,10 +286,12 @@ return array(
         'email_footer'    => array('name' => lang('Theatre E-mail Footer'), 'tree' => $email_footer_tree()),
     ),
 
-    // The template's own look: its pth- rules in one User Styles entry, and
-    // its two fonts.
+    // The template's own look: the rules of the Theatre blocks its pages
+    // place (curtain up, the season playbill, the seat plan, the cast and
+    // creatives), from their block family, then its pth- rules in the same
+    // User Styles entry, and its two fonts.
     'assets'      => array(
-        'css'   => pg_design_template_user_styles(array(), $theatre_css),
+        'css'   => pg_design_template_user_styles(array('theatre-curtain', 'theatre-season', 'theatre-seats', 'theatre-cast'), $theatre_css),
         'fonts' => json_encode($theatre_fonts),
     ),
 );
