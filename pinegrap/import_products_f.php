@@ -524,6 +524,7 @@ function pg_products_import_xlsx_to_csv($source_path, &$error, $sheet = 0)
 
     $written = 0;
     $width = 0;
+    $too_wide = false;
 
     // A sheet cut at its declared size ends in a parser error; it is answered
     // below, not printed as a warning.
@@ -539,6 +540,7 @@ function pg_products_import_xlsx_to_csv($source_path, &$error, $sheet = 0)
         $filled = false;
         $depth = $reader->depth;
         $has_cells = !$reader->isEmptyElement;
+        $next_column = 0;
 
         // The row's own cells, each read node by node
         // (pg_office_xlsx_cell_parts()). A row is never built as a tree:
@@ -553,7 +555,19 @@ function pg_products_import_xlsx_to_csv($source_path, &$error, $sheet = 0)
                 continue;
             }
 
-            $column = pg_products_import_xlsx_column((string) $reader->getAttribute('r'));
+            // The reference is optional (ECMA-376): a cell without one is the
+            // column after the last, as the sheet reader reads it. A column
+            // past the reader's last refuses the file: the gap before it
+            // would be filled with empty cells, millions for a doctored one.
+            $reference = (string) $reader->getAttribute('r');
+            $column = ($reference !== '') ? pg_products_import_xlsx_column($reference) : $next_column;
+            $next_column = $column + 1;
+
+            if ($column >= PG_SHEET_MAX_COLUMNS) {
+                $too_wide = true;
+                break 2;
+            }
+
             $type = (string) $reader->getAttribute('t');
             $style = (int) $reader->getAttribute('s');
             $cell = pg_office_xlsx_cell_parts($reader);
@@ -638,7 +652,7 @@ function pg_products_import_xlsx_to_csv($source_path, &$error, $sheet = 0)
 
     // A sheet that unpacks past its declared size is a damaged or doctored
     // file; what was read of it is not imported.
-    if (pg_zip_entry_overran()) {
+    if ($too_wide || pg_zip_entry_overran()) {
         unlink($path);
         $error = lang('The file could not be read.');
         return '';

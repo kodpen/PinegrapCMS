@@ -132,3 +132,64 @@ function test_products_import_names_a_row_without_a_code()
 	pg_assert_contains('} elseif (pg_products_import_row_has_text($row)) {', $source, 'the loop asks');
 	pg_assert_contains('because their name (the product ID / SKU) is empty: {var:1}.', $source, 'the rows are named');
 }
+
+// A .xlsx in $dir whose sheet holds $rows_xml (the <row> elements).
+function import_products_hunt_test_xlsx($dir, $rows_xml)
+{
+	$path = $dir . '/products.xlsx';
+	$main = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+	$zip = new ZipArchive();
+	$zip->open($path, ZipArchive::CREATE);
+	$zip->addFromString('xl/workbook.xml', '<?xml version="1.0" encoding="UTF-8"?><workbook xmlns="' . $main . '" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Products" sheetId="1" r:id="rId1"/></sheets></workbook>');
+	$zip->addFromString('xl/_rels/workbook.xml.rels', '<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>');
+	$zip->addFromString('xl/worksheets/sheet1.xml', '<?xml version="1.0" encoding="UTF-8"?><worksheet xmlns="' . $main . '"><sheetData>' . $rows_xml . '</sheetData></worksheet>');
+	$zip->close();
+
+	return $path;
+}
+
+// A .xlsx written without cell references (the attribute is optional, and
+// some tools leave it out) reads each cell in the column after the last:
+// before, every cell was put in the first column, so the heading row came
+// out as one heading and the file was refused for having no name column.
+// A reference past the sheet reader's last column refuses the file rather
+// than filling a row of millions of cells.
+function test_products_import_xlsx_cells_without_references()
+{
+	if (!class_exists('ZipArchive') || !class_exists('XMLReader')) {
+		return;
+	}
+
+	$dir = sys_get_temp_dir() . '/pg_products_import_hunt_' . bin2hex(random_bytes(4));
+	mkdir($dir);
+
+	$path = import_products_hunt_test_xlsx($dir,
+		'<row><c t="inlineStr"><is><t>name</t></is></c><c t="inlineStr"><is><t>price</t></is></c><c t="inlineStr"><is><t>code</t></is></c></row>'
+		. '<row><c t="inlineStr"><is><t>A1</t></is></c><c><v>12.5</v></c><c r="C2" t="inlineStr"><is><t>X</t></is></c></row>'
+		. '<row><c r="B3"><v>3</v></c><c t="inlineStr"><is><t>Y</t></is></c></row>');
+
+	$error = '';
+	$csv_path = pg_products_import_to_csv($path, 'products.xlsx', $error);
+	$rows = ($csv_path !== '') ? import_products_hunt_test_rows((string) file_get_contents($csv_path)) : array();
+
+	if ($csv_path !== '') {
+		unlink($csv_path);
+	}
+
+	unlink($path);
+
+	pg_assert_same('', $error, 'read');
+	pg_assert_same(array(
+		array('name', 'price', 'code'),
+		array('A1', '12.5', 'X'),
+		array('', '3', 'Y'),
+	), $rows, 'each cell in its column');
+
+	$path = import_products_hunt_test_xlsx($dir, '<row><c r="ZZZZZZ1" t="inlineStr"><is><t>name</t></is></c></row>');
+	$csv_path = pg_products_import_to_csv($path, 'products.xlsx', $error);
+	unlink($path);
+	rmdir($dir);
+
+	pg_assert_same('', $csv_path, 'a column past the last refuses the file');
+	pg_assert_same(lang('The file could not be read.'), $error, 'with the reader text');
+}
