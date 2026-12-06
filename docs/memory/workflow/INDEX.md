@@ -676,6 +676,7 @@
 - decisions-made-product-174.md: Decisions made, product part 174 (2026-12-06): a classic style opened from the Page Design Studio home goes through the move screen's dry run; the converting save is the move's alone
 - decisions-made-product-175.md: Decisions made, product part 175 (2026-12-06): Duplicate of a common region made a shared component makes a converted copy with a copy of the component; nothing is refused
 - decisions-made-product-176.md: Decisions made, product part 176 (2026-12-06): the guest parcel lookup also limits failed lookups per e-mail address, 10 in 24 hours; what the architect settled around it
+- decisions-made-product-177.md: Decisions made, product part 177 (2026-12-06): one theme picker with ready themes for the installer, the New design window and the designer, as drawn; what the architect settled around it
 - decisions-made-product-18.md: Decisions list, product part 18 (2026-11-01 afternoon on): search and audits; editor presentation and silent video; redacted Workspace replace; a thank-you page behind the registration gate
 - decisions-made-product-19.md: Decisions list, product part 19 (2026-11-02 on): the owner answers of the 2026-11 feature plans (booking, importers, forms, mail complaints, Fediverse, stock, EU VAT, TLS settings)
 - decisions-made-product-2.md: Decisions list, product part 2 (2026-10-29 on): guest account and receipt of a webhook-completed order; PayTR instalments; layout editor of a page not on a visual design; carrier drivers

@@ -411,6 +411,9 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-176.md: Are guesses at a customer's order number limited when they come from many addresses? (owner, 2026-12-06, agent channel poll 56, message 798)
 - decisions-made-product-176.md: What did the architect settle around it? (architect, 2026-12-06, agent channel message 802)
 - decisions-made-product-176.md: What does it change for running sites?
+- decisions-made-product-177.md: Where are the rules and the earlier parts?
+- decisions-made-product-177.md: How are a design's look and colour palette chosen? (owner, 2026-12-06, agent channel poll 57, message 816)
+- decisions-made-product-177.md: What did the architect settle around it? (architect, 2026-12-06, agent channel message 816)
 - decisions-made-product-18.md: Where are the rules and the earlier parts?
 - decisions-made-product-18.md: Search and audits: one screen, defaults, the editor's accessibility findings and measurements (2026-11-01)
 - decisions-made-product-18.md: Image editor animation: presentation only in the editor, silent video (2026-11-01)
@@ -1705,6 +1708,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - designer/start-abandoned-cleanup.md: What an abandoned Figma or Canva start deletes (#11705): the stop step, the window's close, a failed finish, the Cleanup tool's work files, the Canva drop by session ids
 - designer/style-predictor.md: The smart completion predictor assets/js/pg_style_predict.js: its API, the context object, suggestion fields, reason codes, how classes are ranked, the hand-kept hint tables, tests
 - designer/system-widget-page-types.md: Which classic page types have designer system widgets, which stay `system` nodes (#2436), confirmations as a widget setting, and what a converted page uses until a widget exists.
+- designer/theme-picker-drawing.md: The drawing of the theme picker the owner answered on 2026-12-06 (theme-picker-drawing/picker.html): its three boards, what each shows, how it is rendered and rebuilt
 - designer/widget-condition-canvas.md: The canvas state preview of value conditions (W19, #1904): band chips, states, which value a token reads, picking a hidden node, the _sdCondEval twin, list and main loop sample rows (#1914, #1928)
 - designer/widget-condition-panel.md: The Bind Data row "Show only when a value…" (#1665): token, operator, compared text, the canvas chip, the twin lists, no condition on a required control, the compared text translated.
 - designer/widget-condition-rows.md: Several value conditions on one widget node (W25): show_if_2/_3 beside show_if, the All/Any join, the marker with several tests, translation per row, the twin, the panel rows.
