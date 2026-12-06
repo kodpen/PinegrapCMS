@@ -245,6 +245,22 @@ function pg_credit_mail_issued($card_id)
 }
 
 /**
+ * The day an expired card's note line names (pure): the day its end fell
+ * on, so a pass after a stopped job or a full batch does not date the
+ * expiry on its own day; the pass day when no end is known.
+ *
+ * @param int $expires_at
+ * @param int $now
+ * @return string  Y-m-d
+ */
+function pg_credit_expired_on($expires_at, $now)
+{
+    $expires_at = (int) $expires_at;
+
+    return date('Y-m-d', (($expires_at > 0) && ($expires_at <= (int) $now)) ? $expires_at : (int) $now);
+}
+
+/**
  * Close a customer's card whose end has come: its balance becomes 0 over
  * the one read (an order spending it meanwhile wins), a note line keeps what
  * was left, and the audit trail gets a revoke line.
@@ -263,7 +279,7 @@ function pg_credit_expire_card(array $card, $now)
     }
 
     $line = lang(array('string' => 'Store credit expired on {var:1} with {var:2} unused.', 'vars' => array(
-        date('Y-m-d', (int) $now),
+        pg_credit_expired_on((int) ($card['expires_at'] ?? 0), (int) $now),
         html_entity_decode(pg_format_money($left / 100, BASE_CURRENCY_SYMBOL), ENT_QUOTES, 'UTF-8'),
     )));
     $notes = trim((string) $card['notes']);

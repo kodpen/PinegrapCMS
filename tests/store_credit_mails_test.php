@@ -229,3 +229,12 @@ function test_store_credit_mails_no_notice_for_a_card_its_expiration_date_stoppe
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/store_credit_mails.php');
 	pg_assert_contains('SELECT id, balance, expires_at, expiration_date, created_timestamp FROM gift_cards', $source, 'the notice pass reads the expiration date');
 }
+
+function test_store_credit_mails_expired_note_names_the_day_the_card_ended()
+{
+	$ended = mktime(0, 0, 0, 12, 1, 2026);
+
+	pg_assert_same('2026-12-01', pg_credit_expired_on($ended, $ended + 3 * 86400), 'a pass after a long stop names the end, not its own day');
+	pg_assert_same('2026-12-01', pg_credit_expired_on($ended, $ended + 600), 'the pass right after the end');
+	pg_assert_same('2026-12-04', pg_credit_expired_on(0, $ended + 3 * 86400), 'no end read: the pass day');
+}
