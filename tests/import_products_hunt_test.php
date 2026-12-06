@@ -76,3 +76,29 @@ function test_products_import_converted_cell_ending_in_a_backslash()
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/import_products_f.php');
 	pg_assert_same(0, substr_count($source, 'fputcsv($handle'), 'both converters write through the helper');
 }
+
+// A user of the User role who manages commerce imports a product into a
+// contact group only when they can reach it, as Edit Product allows
+// (pg_pb_validate_product_post()): before, the file's contact_group_id was
+// written whatever group it named, and buyers went into that group.
+function test_products_import_refuses_a_contact_group_out_of_reach()
+{
+	$asked = array();
+	$may = function ($group_id) use (&$asked) {
+		$asked[] = $group_id;
+		return $group_id === '7';
+	};
+
+	pg_assert_same(true, pg_products_import_contact_group_refused(3, '9', '', $may), 'a group out of reach');
+	pg_assert_same(true, pg_products_import_contact_group_refused(3, ' 9 ', '7', $may), 'moved to a group out of reach');
+	pg_assert_same(false, pg_products_import_contact_group_refused(3, '7', '', $may), 'a group in reach');
+	pg_assert_same(false, pg_products_import_contact_group_refused(3, '9', '9', $may), 'the group it already has');
+	pg_assert_same(false, pg_products_import_contact_group_refused(3, '', '9', $may), 'an empty cell leaves it as stored');
+	pg_assert_same(false, pg_products_import_contact_group_refused(3, '0', '9', $may), 'none takes it off');
+	pg_assert_same(false, pg_products_import_contact_group_refused(2, '9', '', $may), 'a Manager reaches every group');
+	pg_assert_same(array('9', '9', '7'), $asked, 'asked only when it matters');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/import_products.php');
+	pg_assert_same(2, substr_count($source, 'pg_products_import_contact_group_refused($user[\'role\']'), 'checked before an update and an insert');
+	pg_assert_contains('because they name a contact group you have no access to: {var:1}.', $source, 'the rows are named');
+}

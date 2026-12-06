@@ -68,6 +68,23 @@ function pg_products_import_write_row($handle, $row)
     return fwrite($handle, pg_sheet_import_csv_line($row, ','));
 }
 
+// Whether a row's contact_group_id cell names a group the importing user may
+// not file a product under, as Edit Product refuses it
+// (pg_pb_validate_product_post()): a user of the User role (3) reaches only
+// the groups $may (validate_contact_group_access()) allows. An empty cell
+// leaves the group as stored, 0 takes it off, and the group the product
+// already has stays. $current is the product's stored group, '' for a new one.
+function pg_products_import_contact_group_refused($role, $cell, $current, $may)
+{
+    $cell = trim((string) $cell);
+
+    if (((int) $role < 3) || ($cell === '') || ($cell === '0') || ($cell === trim((string) $current))) {
+        return false;
+    }
+
+    return !call_user_func($may, $cell);
+}
+
 // Turn an uploaded spreadsheet into a CSV file and return its path.
 //
 // $sheet is the worksheet to read, 0 for the first: a workbook with more
