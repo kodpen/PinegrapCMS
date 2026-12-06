@@ -212,3 +212,30 @@ function test_portfolio_assembly_google_reviews()
 	$widget = strpos($home, '"templateWidget":"google_reviews"');
 	pg_assert_true($sample !== false && $widget !== false && $sample < $widget, 'the sample words stay, the widget after them');
 }
+
+// The theme check of the polishing round: the second colour's links on a
+// grey section are readable in both themes (Warm Mono's read 4.22:1 on the
+// page header's breadcrumb in the light theme), and no page note keeps
+// Bootstrap's fixed light alert.
+function test_portfolio_assembly_follows_the_theme()
+{
+	$tpl = _test_pd_asm_tpl();
+	pg_assert_true(version_compare($tpl['version'], '1.0.4', '>='), 'the version is raised with the theme fixes');
+	$styles = json_decode($tpl['assets']['css'], true);
+	$css = $styles[0]['content'];
+	pg_assert_true(strpos($css, "\n.bg-body-tertiary .link-secondary{color:var(--bs-secondary-color)!important}") !== false, 'the grey section\'s second-colour links in both themes');
+
+	$classes = array();
+	foreach (array($tpl['pages'], $tpl['widgets'], $tpl['shared']) as $set) {
+		foreach ($set as $item) {
+			$nodes = array();
+			_test_pd_asm_tpl_nodes($item['tree'], $nodes);
+			foreach ($nodes as $n) {
+				if (isset($n['props']['cssClass']) && is_string($n['props']['cssClass'])) {
+					$classes = array_merge($classes, preg_split('/\s+/', $n['props']['cssClass']));
+				}
+			}
+		}
+	}
+	pg_assert_same(array(), array_values(array_intersect(array('alert-light', 'alert-dark', 'text-warning-emphasis', 'bg-warning-subtle'), $classes)), 'no fixed light, dark or yellow surface');
+}

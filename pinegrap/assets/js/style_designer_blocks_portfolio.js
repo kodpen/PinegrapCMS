@@ -32,7 +32,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
         // under the pictures; from 992 px it hangs over the left edge.
         'pg-portfolio-stage':   '.pg-portfolio-stage { position: relative; padding-bottom: 2.5rem; } ' +
                                 '.pg-portfolio-stage .pg-portfolio-phone { --bs-aspect-ratio: 177.78%; position: absolute; right: -.25rem; bottom: 0; width: 30%; max-width: 11rem; overflow: hidden; border: .4rem solid var(--bs-emphasis-color); border-radius: 1.5rem; background: var(--bs-body-bg); box-shadow: var(--bs-box-shadow-lg); } ' +
-                                '.pg-portfolio-stage .pg-portfolio-slot { position: relative; margin-top: 1rem; max-width: 17rem; border-radius: var(--bs-border-radius-lg); } ' +
+                                '.pg-portfolio-stage .pg-portfolio-slot { position: relative; margin-top: 1rem; max-width: min(17rem, 64%); border-radius: var(--bs-border-radius-lg); } ' +
                                 '@media (min-width: 992px) { .pg-portfolio-stage .pg-portfolio-slot { position: absolute; left: -2.5rem; bottom: 1rem; margin-top: 0; } }',
         // The case study's three parts, numbered by the list itself, and
         // the figures the project moved, in tabular numbers.
@@ -188,9 +188,9 @@ StyleDesigner.registerBlockFamily(function (kit) {
         group: { title: _sdT('Portfolio'), icon: 'bi-vector-pen' },
         items: [
             { label: _sdT('Portfolio: Studio Hero'), type: 'component', icon: 'bi-window-stack', extra: { componentType: 'portfolio-studio' },
-              desc: _sdT('A large headline and two buttons beside a website shown in a browser window and on a phone, with a card saying when the next project can start.') },
+              desc: _sdT('A large headline and two buttons beside a website in a browser window and on a phone, with a card for the next opening.') },
             { label: _sdT('Portfolio: Case Study'),  type: 'component', icon: 'bi-journal-richtext', extra: { componentType: 'portfolio-case' },
-              desc: _sdT('One project beside its website in a browser window: the challenge, the approach and the result as numbered steps, the figures it moved and what was delivered.') }
+              desc: _sdT('One project beside its website in a browser window: challenge, approach and result, the figures it moved and what was delivered.') }
         ],
         build: function (ctype) {
             if (ctype === 'portfolio-studio') return buildStudio();
