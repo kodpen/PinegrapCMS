@@ -43,8 +43,9 @@ function pg_push_broker_providers()
 
 /**
  * The broker's base address: an https URL with a host and an optional path,
- * no user, query or fragment, without the trailing slash; '' for anything
- * else, so a mistyped value calls nothing. Pure.
+ * no user, query or fragment, without the trailing slash, scheme and host in
+ * lower case and without port 443; '' for anything else, so a mistyped value
+ * calls nothing. Pure.
  *
  * @param string $value
  * @return string
@@ -64,7 +65,11 @@ function pg_push_broker_base($value)
         return '';
     }
 
-    return rtrim($value, '/');
+    // Written as the broker compares the token's audience with its origin:
+    // scheme and host in lower case, no default port.
+    $port = isset($parts['port']) ? (int) $parts['port'] : 443;
+
+    return 'https://' . strtolower((string) $parts['host']) . (($port !== 443) ? ':' . $port : '') . rtrim((string) ($parts['path'] ?? ''), '/');
 }
 
 /**

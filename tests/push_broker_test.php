@@ -313,3 +313,13 @@ function test_push_broker_request_keeps_the_whole_answer()
 	pg_assert_true(strlen($body) <= $register['max_body']);
 	pg_assert_same($message, pg_push_broker_answer('register', array('status' => 403, 'body' => $body))['detail']);
 }
+
+// The VAPID token is signed for the broker's origin as written in the
+// address; the broker compares it with its own origin, lower case and without
+// the default port. Another spelling of the same origin is written as that one.
+function test_push_broker_base_writes_the_origin_as_the_broker_compares_it()
+{
+	pg_assert_same('https://push.pinegrap.com', pg_push_broker_base('HTTPS://Push.Pinegrap.com'));
+	pg_assert_same('https://push.pinegrap.com/Broker', pg_push_broker_base('https://PUSH.pinegrap.com:443/Broker/'));
+	pg_assert_same('https://push.pinegrap.com:8443/v', pg_push_broker_base('Https://push.pinegrap.com:8443/v'));
+}
