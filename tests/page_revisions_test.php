@@ -455,3 +455,46 @@ function test_page_revisions_history_names_every_source()
 		pg_assert_true(preg_match("/[{,]\\s*'?" . preg_quote($label, '/') . "'?:\\s*_sdT\\(/", $map) === 1, $label . ' has a name');
 	}
 }
+
+// A page id handed out again (MySQL 5.7 resets AUTO_INCREMENT to MAX+1 at
+// server start) must not inherit the revisions of the page deleted under it:
+// every path that inserts a page row drops that id's revisions right after
+// reading the new id, before anything records a revision for it.
+function test_page_revisions_new_page_forgets_reused_id()
+{
+	$paths = array(
+		'add_page.php'               => '$page_id = mysqli_insert_id(db::$con);',
+		'migration.php'              => '$new_page_id = mysqli_insert_id(db::$con);',
+		'duplicate_style.php'        => '$new_page_id = (int)mysqli_insert_id(db::$con);',
+		'import_zip.php'             => '$page_id = mysqli_insert_id(db::$con);',
+		'import_design.php'          => '$page_id = mysqli_insert_id(db::$con);',
+		'duplicate_page_f.php'       => '$new_page[\'id\'] = mysqli_insert_id(db::$con);',
+		'includes/fn/designer.php'   => '$page_id = (int)mysqli_insert_id(db::$con);',
+	);
+
+	foreach ($paths as $file => $insert_id) {
+		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		$inserts = preg_match_all('/INSERT\s+INTO\s+page\s*\(/', $source);
+		$at = strpos($source, $insert_id);
+		pg_assert_true($at !== false, $file . ' reads the new page id');
+		pg_assert_same(1, $inserts, $file . ' has one page INSERT');
+		$next = substr($source, $at + strlen($insert_id), 400);
+		pg_assert_true(strpos($next, 'pg_page_revisions_forget(') !== false, $file . ' drops the reused id\'s revisions');
+	}
+
+	// No other file inserts a page row without being listed above.
+	$found = array();
+	$it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator(PG_FUNCTIONS_DIR, FilesystemIterator::SKIP_DOTS));
+	foreach ($it as $f) {
+		if (substr($f->getFilename(), -4) !== '.php') {
+			continue;
+		}
+		if (preg_match('/INSERT\s+INTO\s+`?page`?\s*\(/', (string) file_get_contents($f->getPathname()))) {
+			$found[] = str_replace('\\', '/', substr($f->getPathname(), strlen(PG_FUNCTIONS_DIR) + 1));
+		}
+	}
+	sort($found);
+	$listed = array_keys($paths);
+	sort($listed);
+	pg_assert_same($listed, $found, 'every page INSERT is covered');
+}

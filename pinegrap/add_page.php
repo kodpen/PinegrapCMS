@@ -455,6 +455,8 @@ if (!$_POST) {
         $sql_seo_extras['params']
     )) or output_error('Query failed.');
     $page_id = mysqli_insert_id(db::$con);
+    // A reused id (MySQL 5.7) starts with no revisions of the page deleted under it.
+    pg_page_revisions_forget($page_id);
 
     // A page that did not exist before this request. Announced here and
     // not in the duplicate or import paths: those create pages in bulk and

@@ -4268,6 +4268,8 @@ function pg_designer_save_page($style_id, $page, $user, $dry_run = false)
                 $sql_c_extra_vals
                 '$c_on', '" . e($c_label) . "', '$c_allow', '$c_rating')");
         $page_id = (int)mysqli_insert_id(db::$con);
+        // A reused id (MySQL 5.7) starts with no revisions of the page deleted under it.
+        pg_page_revisions_forget($page_id);
         $page_created = true;
         update_tag_cloud_keywords_for_page($page_id, $search, $keywords, 0, '');
         log_activity(lang(array('string' => 'page ({var:1}) was created', 'vars' => array($name))), $_SESSION['sessionusername']);
