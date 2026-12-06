@@ -51,3 +51,26 @@ function test_settings_commerce_rows_payments_line_reads_every_method_keys()
 	pg_assert_contains("\$commerce_iyzico_definitions['iyzico']", $part, 'Pay with iyzico reads iyzico\'s keys');
 	pg_assert_contains('pg_commerce_fold_unconnected($commerce_methods)', $pane, 'the line names the first method to connect');
 }
+
+function test_settings_commerce_rows_group_filter_turkish_letters()
+{
+	// The filter over Product feeds' groups finds a Turkish name whatever
+	// way I, İ, ı and i are typed: the list's own text goes to the panel's
+	// Turkish matcher (pgListTurkishMatch()), never a lower-cased copy, in
+	// which "İçecekler" became "i̇çecekler" and "içecek" found nothing.
+	$groups = array();
+
+	for ($id = 1; $id <= 9; $id++) {
+		$groups[$id] = 'Grup ' . $id;
+	}
+
+	$groups[10] = 'İçecekler';
+	$groups[11] = 'IŞIK';
+	$html = pg_commerce_settings_group_ticks('product_feed_excluded_groups', 'Leave out', $groups, array(), '', 'Filter groups');
+
+	pg_assert_contains('data-pg-filter-text="İçecekler"', $html, 'a name kept as written');
+	pg_assert_contains('data-pg-filter-text="IŞIK"', $html, 'capitals kept');
+
+	$script = pg_commerce_settings_reveal_script();
+	pg_assert_contains('window.pgListTurkishMatch', $script, 'the panel\'s Turkish matcher');
+}

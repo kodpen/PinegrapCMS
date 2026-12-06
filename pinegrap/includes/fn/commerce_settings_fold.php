@@ -545,9 +545,10 @@ function pg_commerce_settings_group_ticks($name, $legend, $groups, $chosen, $hel
 
     foreach ($groups as $id => $path) {
         $id = (int) $id;
-        $words = function_exists('mb_strtolower') ? mb_strtolower((string) $path, 'UTF-8') : strtolower((string) $path);
+        // The name as written: the filter folds case and the Turkish I
+        // itself (pg_commerce_settings_reveal_script()).
         $ticks .= '
-                                <label class="d-flex align-items-center gap-2 pg-text-2" for="' . h($name . '_' . $id) . '" data-pg-filter-text="' . h($words) . '"><input type="checkbox" class="pg-checkbox" value="' . $id . '" id="' . h($name . '_' . $id) . '" name="' . h($name) . '[]"' . (in_array($id, array_map('intval', $chosen), true) ? ' checked="checked"' : '') . '/>' . h($path) . '</label>';
+                                <label class="d-flex align-items-center gap-2 pg-text-2" for="' . h($name . '_' . $id) . '" data-pg-filter-text="' . h((string) $path) . '"><input type="checkbox" class="pg-checkbox" value="' . $id . '" id="' . h($name . '_' . $id) . '" name="' . h($name) . '[]"' . (in_array($id, array_map('intval', $chosen), true) ? ' checked="checked"' : '') . '/>' . h($path) . '</label>';
     }
 
     return '
@@ -606,7 +607,7 @@ function pg_commerce_settings_reveal_script()
 
             window.pgCommerceRevealBound = true;
 
-            // The filter over a ticked list hides the ticks whose words do
+            // The filter over a ticked list hides the ticks whose name does
             // not hold what is typed; a hidden tick keeps its state.
             document.addEventListener("input", function (event) {
                 var field = event.target;
@@ -616,11 +617,22 @@ function pg_commerce_settings_reveal_script()
                     return;
                 }
 
-                var words = field.value.trim().toLowerCase();
+                var words = field.value.trim();
+
+                // The Turkish matcher of backend.src.js: I, İ, ı and
+                // i are one letter, so "içecek" finds "İçecekler"; a plain
+                // case-blind match where it is missing.
+                var found = function (text) {
+                    if (typeof window.pgListTurkishMatch === "function") {
+                        return window.pgListTurkishMatch(words, text);
+                    }
+
+                    return text.toLowerCase().indexOf(words.toLowerCase()) !== -1;
+                };
 
                 list.querySelectorAll("[data-pg-filter-text]").forEach(function (tick) {
                     // An inline display: the d-flex of a tick would outweigh d-none.
-                    tick.style.display = ((words !== "") && (tick.getAttribute("data-pg-filter-text").indexOf(words) === -1)) ? "none" : "";
+                    tick.style.display = ((words !== "") && !found(tick.getAttribute("data-pg-filter-text"))) ? "none" : "";
                 });
             });
 
