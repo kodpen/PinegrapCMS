@@ -390,7 +390,8 @@ function pg_image_draw_data_number($v)
 
     $sp = pg_image_draw_data_js_space();
 
-    if (is_string($v) && preg_match('/^' . $sp . '*-?(\d+\.?\d*|\.\d+)' . $sp . '*$/u', $v)) {
+    // [0-9], not \d: under /u PCRE's \d takes every script's digits, JavaScript's only ASCII.
+    if (is_string($v) && preg_match('/^' . $sp . '*-?([0-9]+\.?[0-9]*|\.[0-9]+)' . $sp . '*$/u', $v)) {
         return (float) pg_image_draw_data_js_trim($v);
     }
 

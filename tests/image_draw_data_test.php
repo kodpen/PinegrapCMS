@@ -163,6 +163,18 @@ function test_image_draw_data_check_refuses_a_final_line_break()
 	pg_assert_false(pg_image_draw_data_column_id("a\n"));
 }
 
+// Only ASCII digits make a number, as JavaScript's \d: Arabic-Indic or
+// other digits are words (PCRE's \d under /u takes them, and (float)
+// read them as 0).
+function test_image_draw_data_number_takes_ascii_digits_only()
+{
+	pg_assert_same(array(null, null, 12.0), array(pg_image_draw_data_number("\u{0661}\u{0662}"), pg_image_draw_data_number("\u{06F5}"), pg_image_draw_data_number('12')));
+
+	$d = pg_image_draw_data_check(array('table' => 1, 'show' => 'table', 'label' => 'a', 'values' => array('b')))['data'];
+	$read = pg_image_draw_data_series($d, array(), array(array('cells' => array('a' => 'x', 'b' => "\u{0661}\u{0662}"))), array());
+	pg_assert_same("\u{0661}\u{0662}", $read['series'][0]['texts'][0], 'a plain table shows the cell as written');
+}
+
 // Rows grouped, averaged, sorted and cut as the model's (the same cases as its test).
 function test_image_draw_data_series()
 {
