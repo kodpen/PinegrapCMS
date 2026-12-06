@@ -538,6 +538,7 @@
 - workspace-flows-assist-list.md: Jobs of the flow box "Complete with an assistant" over a list: the source registry, the three filters, the cursor, skip by hash, one request a record, limits, Preview
 - workspace-flows-assist-notes.md: Working notes of the assistant job box: the report channel's entry, note_for_next_time and its cap, how jobs read it, a dismissal offered as a rule, "Add to memory"
 - workspace-flows-assist-outside.md: Outside sources of the assistant job box: web addresses of a list, reading tools of chosen MCP servers, web search; the tool read_outside_source, its refusals, the line "Source read"
+- workspace-flows-assist-page-text.md: Page text and review date areas of the assistant box: kinds page_text, review_date, record_review_date, tool propose_page_text and its refusals, the drawer's tab, note and date line, undo
 - workspace-flows-assist-queue.md: "If the job before is still running" of the assistant box: Skip this time, or Queue this run (a queued job, ws_assist_queue_next(), the job's start split in begin, wait and go)
 - workspace-flows-assist-record.md: Job record of the flow box "Complete with an assistant" in the run view: six figures, the log as sentences, folding, tokens of each record, the empty record, who sees what
 - workspace-flows-assist-site-card.md: Site Settings card "Assistant jobs in flows" (AB11): its rows and posted names, the save, the "Do not touch" drawer and its search, "Stop all", the outside filter of a job's reads, ai_share

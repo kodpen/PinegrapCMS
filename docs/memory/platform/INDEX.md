@@ -99,6 +99,7 @@
 - get-file-byte-ranges.md: Range/206 in get_file.php and the external API from one copy (includes/http_range.php): what is answered 206, 416 or 200, If-Range by Last-Modified, which send paths take no range
 - get-file-served-types.md: Which content type get_file.php sends a stored file with, inline or as a download; .json and .webmanifest are shown in place since #13082
 - get-file-user-once.md: get_file.php's initialize_user() returns when the visitor is already read; a private channel's file reached it twice and the PHP warnings broke its picture (#7724)
+- guarded-frame-anchors-store.md: The guarded frame's mail pictures in the object store (the store origin in img-src) and anchor links (#name written as about:srcdoc#name), both #13872
 - guarded-frame.md: The guarded frame (#8802): how a stored page or a mail's HTML is shown in the panel: the shell, srcdoc, the three modes and their policies, the messages, live_page.php, the browser proofs [decision: decisions-made-workspace-16.md, decisions-made-workspace-17.md]
 - home-page-website-jsonld.md: What JSON-LD the home page writes (2026.11.0): Organization with @id and an ImageObject logo, and a WebSite block beside it naming the site and its language.
 - hostname-in-mail-links.md: HOSTNAME (request Host header) for redirects back to the visitor, HOSTNAME_SETTING for links that leave the request (e-mails, documents); the mails that used the request host [decision: decisions-made-product-39.md]
