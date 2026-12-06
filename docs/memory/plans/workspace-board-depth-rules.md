@@ -22,7 +22,8 @@ description: Plan workspace-board-depth: the rules every step keeps (one card, s
 - Owner (2026-12-04, `workflow/decisions-made-workspace-55.md`): team-wide labels and a channel's own labels together. Why: My Tasks and the Planning Board mix channels, and a filter there needs labels all channels share.
 - Owner (2026-12-04): the schema of BD1, BD4, BD7 and BD8 (`workspace-board-depth-stages.md`, `-labels.md`, `-card.md`) is approved and built in 2026.11.0. A table or column they do not name is asked anew (CLAUDE.md, Fixed rules 5).
 - Owner (2026-12-04): "Done" may hold several columns, "Cancelled" one. The figures and the flows read the status; "n finished earlier" is a column's.
-- Still his: BD10 (own fields), BD11 (Timeline), BD12 (share link), each on his word. Proposed: BD10 waits for a customer's request, since workflow tables already hold free fields; BD12 after the release, as every surface opened outward wants its own security review.
+- Owner (2026-12-06, `workflow/decisions-made-workspace-61.md`): "Timeline" is built as drawn, in steps BD11 and BD14.
+- Still his: BD10 (own fields), BD12 (share link), each on his word. Proposed: BD10 waits for a customer's request, since workflow tables already hold free fields; BD12 after the release, as every surface opened outward wants its own security review.
 
 ## What is never built here?
 - A card shown in two channels: a task has one channel, and "Post the card in" already shows it elsewhere.
