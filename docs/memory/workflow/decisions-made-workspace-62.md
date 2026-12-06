@@ -1,6 +1,6 @@
 ---
 name: decisions-made-workspace-62
-description: Decisions made, workspace part 62 (2026-12-06): a channel's own task fields (BD10) and a read-only share link of a channel's board (BD12) are built in 2026.11.0, with their schema
+description: Decisions made, workspace part 62 (2026-12-06): a channel's own task fields (BD10) and a read-only share link of a channel's board (BD12) are built in 2026.11.0 as drawn, with their schema
 ---
 
 ## Where are the rules and the earlier parts?
@@ -17,14 +17,19 @@ description: Decisions made, workspace part 62 (2026-12-06): a channel's own tas
 - Asked with three ways. Owner: "Şimdi, 2026.11.0'da".
 - Not chosen: "Sürümden sonra" (proposed: every surface opened outward wants its own security review); "Yapılmasın".
 - Schema approved with the answer: the value `board` in `ws_share_links.kind`. The step keeps a security step of its own before the ready label.
-- Still asked: the column that keeps the switch (agent channel poll 61, message 873).
+- The switch's column, asked apart (agent channel poll 61, message 873). Owner: "Evet, sütun eklensin": `ws_share_links.show_people`, 0 or 1, 0 by itself. Not chosen: "Düğme olmasın".
+
+## How do their screens look? (owner, 2026-12-06, agent channel polls 62 and 63, messages 883 and 884)
+- Asked with the sheet `workspace/workspace-board-depth-drawing/fields-share.html`: boards A to C for the fields, E and F for the share link. Owner, to both: "Çizildiği gibi".
+- Not chosen: "Kartta alan gösterilmesin"; "Kartta daha az bilgi" (the shared card with its title and column only).
+- What the sheet settles: `workspace/workspace-board-depth-fields-share-drawing.md`.
 
 ## What does it change for running sites?
 - Nothing until used: a channel without fields and a board without a link read as today. Today's share links keep their kinds, ends and addresses.
 
 ## What are the architect's readings, not his words?
 - BD10 is cut in three steps, each one PR: BD10a the schema, model and API, BD10b the screens, BD10c the Flows condition (`plans/workspace-board-depth-fields.md`). "On the card" is kept in a field's `options`, not in a column.
-- Owner (2026-12-03): no step of this plan starts without its drawing. So BD10b, BD10c and BD12 wait for the architect's drawing and the owner's answer to it; BD10a draws no screen and starts.
+- Owner (2026-12-03): no step of this plan starts without its drawing. BD10a draws no screen and started first; BD10b, BD10c and BD12 were freed with the answers above.
 - A board link is made by who may post in an agent channel, as its other links are, and in any other channel by who manages the channel.
 
 Related: docs/memory/workflow/decisions-made.md, docs/memory/plans/workspace-board-depth.md, docs/memory/plans/workspace-board-depth-fields.md, docs/memory/workspace/share-links.md

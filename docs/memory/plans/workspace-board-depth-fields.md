@@ -28,4 +28,4 @@ description: Plan workspace-board-depth, a channel's own task fields: BD10a (sch
 - A condition on a task field where a flow's start names a channel: the field picker lists that channel's fields under "Task fields", compared as a workflow table column of the type is.
 
 ## In which order?
-- BD10a first; it draws no screen. BD10b and BD10c after it and after their drawing (owner 2026-12-03: no step without its drawing), side by side: BD10b is the board's and the drawer's scripts, BD10c the flow canvas's.
+- BD10a first; it draws no screen. BD10b and BD10c after it, side by side, as drawn (owner 2026-12-06, boards A to D): BD10b is the board's and the drawer's scripts, BD10c the flow canvas's.
