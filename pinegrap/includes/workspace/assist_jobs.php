@@ -1554,20 +1554,6 @@ function ws_assist_tool_run($row, &$state, $name, $args)
 
             return $present;
 
-        case 'write_translation':
-            $tr = ws_assist_tr_tool_args($args, ws_assist_tr_languages());
-
-            if (isset($tr['error'])) {
-                return array('error' => $tr['error']);
-            }
-
-            // Texts of the same language given in several calls add up.
-            $before = $state['proposals']['changes'][$tr['type'] . ':update:' . $id]['fields'][$tr['field']] ?? null;
-            $tr['value'] = is_array($before) ? array_replace($before, (array) $tr['value']) : $tr['value'];
-            $args = $tr;
-            $type = $tr['type'];
-            // Then as propose_change.
-
         case 'propose_change':
             $action = strtolower(trim((string) ($args['action'] ?? 'update')));
 
@@ -1595,6 +1581,33 @@ function ws_assist_tool_run($row, &$state, $name, $args)
             // The rule it followed is shown in the proposal's drawer (assist_diff.php).
             if (!empty($proposed['ok']) && ($rule !== '')) {
                 ws_assist_log((int) $job['id'], 'rule', array('record_type' => $type, 'record_id' => $id, 'rule' => $rule), isset($state['item']) ? (int) $state['item'] : 0);
+            }
+
+            return $proposed;
+
+        case 'write_translation':
+            $tr = ws_assist_tr_tool_args($args, ws_assist_tr_languages());
+
+            if (isset($tr['error'])) {
+                return array('error' => $tr['error']);
+            }
+
+            // Texts of the same language given in several calls add up.
+            $before = $state['proposals']['changes'][$tr['type'] . ':update:' . $id]['fields'][$tr['field']] ?? null;
+            $tr['value'] = is_array($before) ? array_replace($before, (array) $tr['value']) : $tr['value'];
+
+            // Then as propose_change of the translation kind; the turn's
+            // record (its page or record) was checked above.
+            $record = $state['record'] ?? null;
+
+            if ($record !== null) {
+                $state['record'] = $tr['type'] . ':' . $id;
+            }
+
+            $proposed = ws_assist_tool_run($row, $state, 'propose_change', $tr);
+
+            if ($record !== null) {
+                $state['record'] = $record;
             }
 
             return $proposed;
