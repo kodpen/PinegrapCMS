@@ -377,9 +377,11 @@ function pg_vendor_api_canonical_site($name, $idn = null)
 
 /**
  * Whether a canonical name is one only this machine or its network knows:
- * localhost, a name under .test or .local, or an address in 10/8,
- * 172.16/12, 192.168/16 or 127/8. Such a name still takes a site right of
- * its own, which the licence key field warns about.
+ * localhost or a name under it (RFC 6761: browsers resolve *.localhost to
+ * this machine), a name under .test or .local, or an address in 0/8 (a
+ * server bound to 0.0.0.0), 10/8, 172.16/12, 192.168/16 or 127/8. Such a
+ * name still takes a site right of its own, which the licence key field
+ * warns about.
  *
  * @param mixed $canonical pg_vendor_api_canonical_site()
  * @return bool
@@ -388,7 +390,8 @@ function pg_vendor_api_site_local($canonical)
 {
     $canonical = is_string($canonical) ? $canonical : '';
 
-    if (($canonical === 'localhost') || (substr($canonical, -5) === '.test') || (substr($canonical, -6) === '.local')) {
+    if (($canonical === 'localhost') || (substr($canonical, -10) === '.localhost')
+        || (substr($canonical, -5) === '.test') || (substr($canonical, -6) === '.local')) {
         return true;
     }
 
@@ -398,7 +401,7 @@ function pg_vendor_api_site_local($canonical)
 
     $octets = array_map('intval', explode('.', $canonical));
 
-    return ($octets[0] === 10) || ($octets[0] === 127)
+    return ($octets[0] === 0) || ($octets[0] === 10) || ($octets[0] === 127)
         || (($octets[0] === 192) && ($octets[1] === 168))
         || (($octets[0] === 172) && ($octets[1] >= 16) && ($octets[1] <= 31));
 }
