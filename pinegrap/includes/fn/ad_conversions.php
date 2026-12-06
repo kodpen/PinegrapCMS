@@ -535,21 +535,141 @@ function pg_ad_conversion_hash_email($email)
 }
 
 /**
- * A phone number as its digits with the country code (a leading + or 00
- * dropped), hashed with SHA-256; '' for fewer than 7 digits. Pure.
+ * The calling code of each country by its ISO code, with the trunk prefixes
+ * a number typed the local way starts with when they are not a single 0:
+ * "code" or "code/trunk|trunk", longest trunk first; "code/" for a country
+ * whose numbers keep their leading 0 (Italy). Pure.
  *
- * @param mixed $phone
+ * @return array ISO code => "code[/trunk|trunk]"
+ */
+function pg_ad_conversion_calling_codes()
+{
+    static $codes = null;
+
+    if ($codes !== null) {
+        return $codes;
+    }
+
+    $codes = array();
+
+    // Groups of "ISO:code[/trunk]" separated by spaces; North America shares
+    // code 1 with trunk 1.
+    $table = 'AD:376 AE:971 AF:93 AL:355 AM:374 AO:244 AR:54 AT:43 AU:61 AW:297 AX:358 AZ:994 '
+        . 'BA:387 BD:880 BE:32 BF:226 BG:359 BH:973 BI:257 BJ:229 BL:590 BN:673 BO:591 BQ:599 BR:55 BT:975 BW:267 BY:375/80|8 BZ:501 '
+        . 'CC:61 CD:243 CF:236 CG:242 CH:41 CI:225/ CK:682 CL:56 CM:237 CN:86 CO:57 CR:506 CU:53 CV:238 CW:599 CX:61 CY:357 CZ:420 '
+        . 'DE:49 DJ:253 DK:45 DZ:213 EC:593 EE:372 EG:20 EH:212 ER:291 ES:34 ET:251 FI:358 FJ:679 FK:500 FM:691 FO:298 FR:33 '
+        . 'GA:241 GB:44 GE:995 GF:594 GG:44 GH:233 GI:350 GL:299 GM:220 GN:224 GP:590 GQ:240 GR:30 GT:502 GW:245 GY:592 '
+        . 'HK:852 HN:504 HR:385 HT:509 HU:36/06 ID:62 IE:353 IL:972 IM:44 IN:91 IO:246 IQ:964 IR:98 IS:354 IT:39/ '
+        . 'JE:44 JO:962 JP:81 KE:254 KG:996 KH:855 KI:686 KM:269 KP:850 KR:82 KW:965 KZ:7/8 '
+        . 'LA:856 LB:961 LI:423 LK:94 LR:231 LS:266 LT:370/0|8 LU:352 LV:371 LY:218 '
+        . 'MA:212 MC:377 MD:373 ME:382 MF:590 MG:261 MH:692 MK:389 ML:223 MM:95 MN:976 MO:853 MQ:596 MR:222 MT:356 MU:230 MV:960 MW:265 MX:52 MY:60 MZ:258 '
+        . 'NA:264 NC:687 NE:227 NF:672 NG:234 NI:505 NL:31 NO:47 NP:977 NR:674 NU:683 NZ:64 OM:968 '
+        . 'PA:507 PE:51 PF:689 PG:675 PH:63 PK:92 PL:48 PM:508 PS:970 PT:351 PW:680 PY:595 QA:974 RE:262 RO:40 RS:381 RU:7/8 RW:250 '
+        . 'SA:966 SB:677 SC:248 SD:249 SE:46 SG:65 SH:290 SI:386 SJ:47 SK:421 SL:232 SM:378/ SN:221 SO:252 SR:597 SS:211 ST:239 SV:503 SY:963 SZ:268 '
+        . 'TD:235 TG:228 TH:66 TJ:992 TK:690 TL:670 TM:993/8 TN:216 TO:676 TR:90 TV:688 TW:886 TZ:255 '
+        . 'UA:380 UG:256 UY:598 UZ:998 VA:39/ VE:58 VN:84 VU:678 WF:681 WS:685 XK:383 YE:967 YT:262 ZA:27 ZM:260 ZW:263';
+
+    foreach (explode(' ', $table) as $pair) {
+        list($iso, $code) = explode(':', $pair, 2);
+        $codes[$iso] = $code;
+    }
+
+    foreach (explode(' ', 'US CA AG AI AS BB BM BS DM DO GD GU JM KN KY LC MP MS PR SX TC TT VC VG VI') as $iso) {
+        $codes[$iso] = '1/1';
+    }
+
+    return $codes;
+}
+
+/**
+ * A phone number as its digits with the country code, as Meta and TikTok
+ * match it; '' for fewer than 7 digits. A number written with + or 00 keeps
+ * its own code. A number typed the local way gets the calling code of
+ * $country (an ISO code; the billing country): its trunk prefix (0 for most
+ * countries) is dropped, and a number that already starts with the code is
+ * kept. Without a known country the digits stay as typed. Pure.
+ *
+ * @param mixed  $phone
+ * @param string $country ISO 3166-1 alpha-2 code, '' for unknown
  * @return string
  */
-function pg_ad_conversion_hash_phone($phone)
+function pg_ad_conversion_phone_digits($phone, $country = '')
 {
-    $digits = preg_replace('/\D+/', '', (string) $phone);
+    $phone = trim((string) $phone);
+    $digits = preg_replace('/\D+/', '', $phone);
+    $international = (strpos(ltrim($phone, '( '), '+') === 0);
 
     if (strpos($digits, '00') === 0) {
         $digits = substr($digits, 2);
+        $international = true;
     }
 
-    return (strlen($digits) >= 7) ? hash('sha256', $digits) : '';
+    $codes = pg_ad_conversion_calling_codes();
+    $country = strtoupper(trim((string) $country));
+    $entry = isset($codes[$country]) ? explode('/', $codes[$country], 2) : null;
+
+    if ($entry !== null) {
+        $code = $entry[0];
+        $trunks = isset($entry[1]) ? (($entry[1] === '') ? array() : explode('|', $entry[1])) : array('0');
+
+        if ($international) {
+            // "+90 (0532) ..." : a trunk 0 written after the country's own code.
+            if (in_array('0', $trunks, true) && (strpos($digits, $code . '0') === 0)) {
+                $digits = $code . substr($digits, strlen($code) + 1);
+            }
+        } else {
+            $local = null;
+
+            foreach ($trunks as $trunk) {
+                if (strpos($digits, $trunk) === 0) {
+                    $local = substr($digits, strlen($trunk));
+                    break;
+                }
+            }
+
+            if ($local !== null) {
+                $digits = $code . $local;
+            } elseif (strpos($digits, $code) !== 0) {
+                $digits = $code . $digits;
+            }
+        }
+    }
+
+    return (strlen($digits) >= 7) ? $digits : '';
+}
+
+/**
+ * A phone number as Meta asks it: the digits with the country code
+ * (pg_ad_conversion_phone_digits()), hashed with SHA-256; '' for fewer than
+ * 7 digits. Pure.
+ *
+ * @param mixed  $phone
+ * @param string $country ISO code of the billing country, '' for unknown
+ * @return string
+ */
+function pg_ad_conversion_hash_phone($phone, $country = '')
+{
+    $digits = pg_ad_conversion_phone_digits($phone, $country);
+
+    return ($digits !== '') ? hash('sha256', $digits) : '';
+}
+
+/**
+ * The billing country as stored (a code, or a name on an imported order) as
+ * its ISO code, '' when it cannot be told.
+ *
+ * @param string $country
+ * @return string
+ */
+function pg_ad_conversion_country_code($country)
+{
+    if (trim((string) $country) === '') {
+        return '';
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/sales_map.php');
+
+    return (string) pg_sales_map_country_code($country);
 }
 
 /**
@@ -558,7 +678,8 @@ function pg_ad_conversion_hash_phone($phone)
  * the ids only when the row carries the person. Pure.
  *
  * @param array $row   event, event_id, person, ids, detail
- * @param array $order billing_email_address, billing_phone_number
+ * @param array $order billing_email_address, billing_phone_number,
+ *                     billing_country (ISO code)
  * @return array event, event_id, time, value, currency, order_number,
  *               contents (id, quantity, price), user, counter_sale (bool)
  */
@@ -586,7 +707,7 @@ function pg_ad_conversion_event(array $row, array $order)
 
         $user = array_filter(array(
             'email_sha256' => pg_ad_conversion_hash_email($order['billing_email_address'] ?? ''),
-            'phone_sha256' => pg_ad_conversion_hash_phone($order['billing_phone_number'] ?? ''),
+            'phone_sha256' => pg_ad_conversion_hash_phone($order['billing_phone_number'] ?? '', (string) ($order['billing_country'] ?? '')),
         ), 'strlen') + (is_array($ids) ? $ids : array());
     }
 
@@ -717,19 +838,27 @@ function pg_ad_conversion_after_attempt(array $row, array $outcome, $now)
 }
 
 /**
- * The order's type and reference, null for no order.
+ * The order's type, reference, e-mail, phone and billing country (as its
+ * ISO code), null for no order.
  *
  * @param int $order_id
  * @return array|null
  */
 function pg_ad_conversion_order_row($order_id)
 {
-    $result = db_q("SELECT reference_code" . (pg_schema_has('orders', 'type') ? ", type" : "") . ", billing_email_address, billing_phone_number
+    $result = db_q("SELECT reference_code" . (pg_schema_has('orders', 'type') ? ", type" : "") . ", billing_email_address, billing_phone_number, billing_country
         FROM orders WHERE id = ?", array((int) $order_id));
 
     $row = $result ? mysqli_fetch_assoc($result) : null;
 
-    return is_array($row) ? $row : null;
+    if (!is_array($row)) {
+        return null;
+    }
+
+    // The phone is hashed with the country's calling code, read by its ISO code.
+    $row['billing_country'] = (trim((string) $row['billing_phone_number']) !== '') ? pg_ad_conversion_country_code($row['billing_country']) : '';
+
+    return $row;
 }
 
 /**
