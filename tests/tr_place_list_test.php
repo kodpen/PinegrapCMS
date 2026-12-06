@@ -239,3 +239,36 @@ function test_place_packs_form_marks()
 	pg_assert_contains('pg_places_suggest_script()', $read('includes/erp/waybill_form.php'));
 	pg_assert_contains("pg_places_input_attrs('TR', 'state_id')", $read('includes/forms/verified_shipping_address_form.php'));
 }
+
+// The province a state box names, in the suggester: a pick list's option
+// value is a states row's code or id, never a plate number, so an id equal
+// to a plate (Delaware's 10, Ankara's 76) names no other province; a typed
+// plate number in a text box still does. Run under Node.
+function test_place_packs_province_box_value_is_no_plate()
+{
+	$out = array();
+	$code = 1;
+	@exec('node --version 2>&1', $out, $code);
+
+	if ($code !== 0) {
+		pg_assert_true(true, 'Node is not installed: the run is skipped');
+		return;
+	}
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/places.php');
+	$fold = preg_match('/^function fold\(.*$/m', $source, $m1) ? $m1[0] : '';
+	$prov = preg_match('/^function prov\(.*?\n.*?return "";\}/ms', $source, $m2) ? $m2[0] : '';
+	pg_assert_true(($fold !== '') && ($prov !== ''), 'the suggester holds fold() and prov()');
+
+	$script = $fold . "\n" . $prov . "\n"
+		. 'var L={"06":{n:"Ankara",c:"Ankara",s:"Ankara",d:""},"10":{n:"Balıkesir",c:"Balıkesir",s:"Balıkesir",d:""},"76":{n:"Iğdır",c:"Iğdır",s:"Iğdır",d:""}};'
+		. 'function sel(v,t){return {tagName:"SELECT",value:v,selectedIndex:0,options:[{text:t,value:v}]};}'
+		. 'console.log(JSON.stringify([prov(L,sel("10","Delaware")),prov(L,sel("76","Ankara")),prov(L,sel("Ankara","Ankara")),prov(L,{tagName:"INPUT",value:"10"}),prov(L,{tagName:"INPUT",value:"ankara"})]));';
+	$file = tempnam(sys_get_temp_dir(), 'pgplace');
+	file_put_contents($file, $script);
+	$lines = array();
+	exec('node ' . escapeshellarg($file) . ' 2>&1', $lines, $code);
+	unlink($file);
+
+	pg_assert_same(array('', '06', '06', '10', '06'), json_decode(implode("\n", $lines), true), implode("\n", $lines));
+}
