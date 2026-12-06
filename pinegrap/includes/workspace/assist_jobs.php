@@ -1604,6 +1604,11 @@ function ws_assist_tool_run($row, &$state, $name, $args)
                 return $refused($action);
             }
 
+            // A trial keeps it as a trial proposal, never applied (assist_trial.php).
+            if (!empty($job['trial'])) {
+                return function_exists('ws_assist_trial_propose') ? ws_assist_trial_propose($row, $state, $job, $args) : array('error' => 'Nothing is written in a trial.');
+            }
+
             $over = ws_assist_change_refusal((array) ($state['proposals']['changes'] ?? array()), $type . ':' . $action . ':' . $id, (int) ($state['changes_max'] ?? WS_ASSIST_CHANGES_DEFAULT));
 
             if ($over !== '') {
@@ -1684,6 +1689,11 @@ function ws_assist_tool_run($row, &$state, $name, $args)
             return $proposed;
 
         case 'ask_question':
+            // A trial counts its question and asks nobody (assist_trial.php).
+            if (!empty($job['trial'])) {
+                return function_exists('ws_assist_trial_held') ? ws_assist_trial_held($job, $name, $args) : array('error' => 'Nothing is sent in a trial.');
+            }
+
             if (ws_assist_gate($job, $type, 'read', $id) === 'off') {
                 return $refused('read');
             }
@@ -1704,7 +1714,7 @@ function ws_assist_tool_run($row, &$state, $name, $args)
 
         case 'read_outside_source': return ws_assist_outside_run($job, $state, $args);
 
-        case 'note_for_next_time': return ws_assist_notes_run($job, $args);
+        case 'note_for_next_time': return empty($job['trial']) ? ws_assist_notes_run($job, $args) : ws_assist_trial_held($job, $name, $args);
 
         case 'propose_form': return ws_assist_fn_tool_run($row, $state, $args);
 

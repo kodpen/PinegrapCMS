@@ -149,6 +149,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_record.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_claude.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_agents.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_second.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_trial.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_mail_person.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_mail_campaign.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_sms_box.php');

@@ -3721,6 +3721,13 @@ function ws_change_apply_check($viewer, $change_id)
         return $fail(lang('That proposal could not be found.'));
     }
 
+    // A trial's proposal is never written, on any path (assist_trial.php).
+    $trial = function_exists('ws_assist_trial_refusal') ? ws_assist_trial_refusal($change) : '';
+
+    if ($trial !== '') {
+        return $fail($trial);
+    }
+
     if ($change['status'] !== 'pending') {
         return $fail(lang('Somebody has already decided about this proposal.'));
     }

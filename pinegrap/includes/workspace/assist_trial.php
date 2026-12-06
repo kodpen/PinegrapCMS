@@ -1,0 +1,863 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Workspace - the trial of the flow box "Complete with an assistant" (kind
+ * assist): Try on the box's panel runs its job on the first three records
+ * of its list (a one-record job once), every tool as in a real run, and
+ * writes and sends nothing.
+ *
+ * A trial is a job of its own (ws_assist_jobs.trial = 1) that belongs to no
+ * run and no box: its flow_id is 0 and its node_id is "~<job id>"
+ * (ws_assist_trial_node()), so the box's cursor, its last looks, its queue
+ * and its working notes never read it; the flow and the box it tries are
+ * kept in its config (trial_flow, trial_node). It posts no work card.
+ *
+ * What is held: every proposal ends in propose_change of
+ * ws_assist_tool_run(), which hands a trial's to ws_assist_trial_propose():
+ * checked as a real one, it is kept with the state "trial" (never pending),
+ * so nothing waits for it, nothing applies it at once and
+ * ws_change_apply_check() refuses it on every path
+ * (ws_assist_trial_refusal()). A tool that sends or writes on its own (a
+ * question to a person, a working note) is answered by
+ * ws_assist_trial_held() at its own case: counted in the log, not sent.
+ * ws_assist_trial_tool_kinds() names every tool, and the test walks
+ * ws_assist_tools() against it, so a later tool cannot slip past.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_FUNCTIONS_DIR')) {
+    exit;
+}
+
+// Records a trial goes through.
+define('WS_ASSIST_TRIAL_RECORDS', 3);
+
+// Tokens a record is guessed to cost before the box has run a job.
+define('WS_ASSIST_TRIAL_TOKENS_RECORD', 1000);
+
+/**
+ * What each tool of a job does, for the trial: read (looks only), end (the
+ * answer or giving up), propose (ends in propose_change, kept as a trial
+ * proposal) or send (sends or writes on its own: held at its own case).
+ * Pure.
+ *
+ * @return array name => read|end|propose|send
+ */
+function ws_assist_trial_tool_kinds()
+{
+    return array(
+        'answer'              => 'end',
+        'fail'                => 'end',
+        'search_records'      => 'read',
+        'read_record'         => 'read',
+        'read_outside_source' => 'read',
+        'propose_change'      => 'propose',
+        'write_translation'   => 'propose',
+        'propose_page_text'   => 'propose',
+        'propose_form'        => 'propose',
+        'propose_record'      => 'propose',
+        'mark_checks'         => 'propose',
+        'propose_page'        => 'propose',
+        'ask_question'        => 'send',
+        'note_for_next_time'  => 'send',
+    );
+}
+
+/**
+ * The tools the trial does not know, so cannot hold. Pure.
+ *
+ * @param string[] $names
+ * @return string[]
+ */
+function ws_assist_trial_unheld($names)
+{
+    return array_values(array_diff(array_unique(array_map('strval', (array) $names)), array_keys(ws_assist_trial_tool_kinds())));
+}
+
+/**
+ * The node a trial's job keeps in place of its box's: one of its own, so
+ * no query of the box finds it. Pure.
+ *
+ * @param int $job_id
+ * @return string
+ */
+function ws_assist_trial_node($job_id)
+{
+    return '~' . (int) $job_id;
+}
+
+/**
+ * Why a proposal cannot be applied, '' when it may be: a trial's never is.
+ * Pure but for lang().
+ *
+ * @param array $change ws_ai_changes (status)
+ * @return string
+ */
+function ws_assist_trial_refusal($change)
+{
+    return ((string) ($change['status'] ?? '') === 'trial') ? lang('This proposal comes from a trial: nothing of a trial is written. Run the flow to propose it.') : '';
+}
+
+/**
+ * The records a trial takes: three after the cursor (0 for the first),
+ * from the start again past the end, with how many the filters match and
+ * where the next three start. Pure but for the source's closures.
+ *
+ * @param array $source     count(conditions, after), ids(conditions, after, limit)
+ * @param array $conditions
+ * @param int   $after
+ * @return array ids, count, from (the first's place in the list), next, again, left_over
+ */
+function ws_assist_trial_pick($source, $conditions, $after)
+{
+    $pick = ws_assist_list_pick($source, $conditions, $after, WS_ASSIST_TRIAL_RECORDS);
+    $ids = array_values(array_map('intval', $pick['ids']));
+    $count = (int) $source['count']($conditions, 0);
+    $from = empty($ids) ? 0 : $count - (int) $source['count']($conditions, $ids[0] - 1) + 1;
+
+    return array(
+        'ids'       => $ids,
+        'count'     => $count,
+        'from'      => $from,
+        'next'      => empty($ids) ? (int) $pick['after'] : (int) end($ids),
+        'again'     => (bool) $pick['again'],
+        'left_over' => (int) $pick['left_over'],
+    );
+}
+
+/**
+ * About how many tokens a trial spends: what a record cost the box's last
+ * jobs, else WS_ASSIST_TRIAL_TOKENS_RECORD a record; rounded up to a
+ * hundred. Pure.
+ *
+ * @param array[] $jobs    tokens, looked
+ * @param int     $records
+ * @return int
+ */
+function ws_assist_trial_estimate($jobs, $records)
+{
+    $tokens = 0;
+    $looked = 0;
+
+    foreach ((array) $jobs as $job) {
+        if ((int) $job['looked'] > 0) {
+            $tokens += (int) $job['tokens'];
+            $looked += (int) $job['looked'];
+        }
+    }
+
+    $each = ($looked > 0) ? $tokens / $looked : WS_ASSIST_TRIAL_TOKENS_RECORD;
+
+    return (int) (ceil(max(1, (int) $records) * $each / 100) * 100);
+}
+
+/**
+ * The arrow a real run would leave by after the trial: its proposals once
+ * approved make changes. Pure.
+ *
+ * @param array $counts  proposed, questions
+ * @param bool  $failed
+ * @param bool  $stopped a limit stopped it
+ * @return string changed|question|partial|failed|nothing
+ */
+function ws_assist_trial_leaves($counts, $failed, $stopped)
+{
+    if ($failed) {
+        return 'failed';
+    }
+
+    if ((int) ($counts['proposed'] ?? 0) > 0) {
+        return 'changed';
+    }
+
+    if ((int) ($counts['questions'] ?? 0) > 0) {
+        return 'question';
+    }
+
+    return $stopped ? 'partial' : 'nothing';
+}
+
+/**
+ * The boxes after the arrow it would leave by (and its "always" arrow)
+ * that send a message, each once, in the order they are reached: counted,
+ * never sent. Pure but for the box kinds' list.
+ *
+ * @param array  $graph   nodes (id, kind, label), edges (from, to, on)
+ * @param string $node_id the box tried
+ * @param string $outcome
+ * @return array[] id, kind, label
+ */
+function ws_assist_trial_sends($graph, $node_id, $outcome)
+{
+    $groups = function_exists('ws_flow_quick_groups') ? ws_flow_quick_groups() : array();
+    $sending = (array) ($groups['message']['kinds'] ?? array('email', 'sms', 'whatsapp', 'notify', 'post', 'report'));
+    $nodes = array();
+
+    foreach ((array) ($graph['nodes'] ?? array()) as $node) {
+        $nodes[(string) $node['id']] = $node;
+    }
+
+    $edges = (array) ($graph['edges'] ?? array());
+    $line = array();
+
+    foreach ($edges as $edge) {
+        if (((string) $edge['from'] === (string) $node_id) && in_array((string) $edge['on'], array((string) $outcome, 'always'), true)) {
+            $line[] = (string) $edge['to'];
+        }
+    }
+
+    $seen = array((string) $node_id => true);
+    $out = array();
+
+    while (!empty($line)) {
+        $id = array_shift($line);
+
+        if (isset($seen[$id]) || !isset($nodes[$id])) {
+            continue;
+        }
+
+        $seen[$id] = true;
+
+        if (in_array((string) $nodes[$id]['kind'], $sending, true)) {
+            $out[] = array('id' => $id, 'kind' => (string) $nodes[$id]['kind'], 'label' => (string) ($nodes[$id]['label'] ?? ''));
+        }
+
+        foreach ($edges as $edge) {
+            if ((string) $edge['from'] === $id) {
+                $line[] = (string) $edge['to'];
+            }
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * Lines of the log where the job wanted what its permissions refuse. Pure.
+ *
+ * @param array[] $lines
+ * @return int
+ */
+function ws_assist_trial_refused($lines)
+{
+    return count(array_filter((array) $lines, function ($line) {
+        return (string) ($line['kind'] ?? '') === 'refused';
+    }));
+}
+
+/**
+ * A row for each record of the trial, in order: what it would do. ok (it
+ * would propose; change is the first proposal's id), question, failed,
+ * skip (nothing to do, or not changed since the last look), working.
+ * Pure but for lang().
+ *
+ * @param array[]  $items     ws_assist_items (id, position, record_type, record_id, title, status, note)
+ * @param array[]  $changes   ws_ai_changes (id, record_type, record_id)
+ * @param array[]  $lines     the log's lines (kind, item, values)
+ * @param callable $item_type a change's kind => its item's kind
+ * @return array[] title, state, text, change
+ */
+function ws_assist_trial_rows($items, $changes, $lines, $item_type)
+{
+    $by_record = array();
+    $asked = array();
+
+    foreach ((array) $changes as $change) {
+        $by_record[call_user_func($item_type, (string) $change['record_type']) . ':' . (int) $change['record_id']][] = (int) $change['id'];
+    }
+
+    foreach ((array) $lines as $line) {
+        if (((string) ($line['kind'] ?? '') === 'question') && ((int) ($line['item'] ?? 0) > 0)) {
+            $asked[(int) $line['item']] = (string) ($line['values']['text'] ?? '');
+        }
+    }
+
+    $rows = array();
+
+    foreach ((array) $items as $item) {
+        $proposals = $by_record[(string) $item['record_type'] . ':' . (int) $item['record_id']] ?? array();
+        $status = (string) $item['status'];
+        $note = trim((string) ($item['note'] ?? ''));
+        $row = array('title' => (string) $item['title'], 'state' => 'skip', 'text' => '', 'change' => 0);
+
+        if (!empty($proposals)) {
+            $count = count($proposals);
+            $row = array('state' => 'ok', 'change' => $proposals[0],
+                'text' => lang(array('string' => 'It would propose {var:1} change{suffix:1}.', 'vars' => $count, 'suffix' => ($count === 1) ? '' : 's'))) + $row;
+        } elseif (isset($asked[(int) $item['id']])) {
+            $row = array('state' => 'question', 'text' => lang(array('string' => 'It would ask: "{var:1}"', 'vars' => $asked[(int) $item['id']]))) + $row;
+        } elseif ($status === 'failed') {
+            $row = array('state' => 'failed', 'text' => trim(lang('It would fail.') . ' ' . $note)) + $row;
+        } elseif ($status === 'skipped') {
+            $row['text'] = lang('Not changed since the box last looked at it: it would skip it.');
+        } elseif (in_array($status, array('queued', 'running'), true)) {
+            $row = array('state' => 'working', 'text' => ($status === 'running') ? lang('Working…') : lang('In line')) + $row;
+        } else {
+            $row['text'] = trim(lang('Up to date: it would leave it.') . ' ' . $note);
+        }
+
+        $rows[] = $row;
+    }
+
+    return $rows;
+}
+
+/**
+ * propose_change of a trial's job (from ws_assist_tool_run(), past the
+ * gate): checked and limited as a real proposal is, but kept in the
+ * conversation's own trial list, so the answer stores nothing, and written
+ * as a trial proposal (ws_assist_trial_keep()) the drawer can show.
+ *
+ * @param array $row   the request
+ * @param array $state the conversation, by reference
+ * @param array $job
+ * @param array $args
+ * @return array what the model is told
+ */
+function ws_assist_trial_propose($row, &$state, $job, $args)
+{
+    $type = strtolower(trim((string) ($args['type'] ?? '')));
+    $action = strtolower(trim((string) ($args['action'] ?? 'update')));
+    $trial = (array) ($state['trial_changes'] ?? array());
+    $over = ws_assist_change_refusal($trial, $type . ':' . $action . ':' . (int) ($args['id'] ?? 0), (int) ($state['changes_max'] ?? WS_ASSIST_CHANGES_DEFAULT));
+
+    if ($over !== '') {
+        if (empty($state['limit_logged'])) {
+            $state['limit_logged'] = 1;
+            ws_assist_log((int) $job['id'], 'stopped', array('why' => 'changes'));
+        }
+
+        return array('error' => $over);
+    }
+
+    // The trial's list stands in for the answer's while it is checked.
+    $real = (array) ($state['proposals']['changes'] ?? array());
+    $state['proposals']['changes'] = $trial;
+    $proposed = ws_ai_propose_change($row, $state, $args);
+    $after = (array) $state['proposals']['changes'];
+    $state['proposals']['changes'] = $real;
+    $state['trial_changes'] = $after;
+
+    if (empty($proposed['ok'])) {
+        return $proposed;
+    }
+
+    foreach ($after as $key => $change) {
+        if (!isset($trial[$key]) || ($trial[$key] !== $change)) {
+            ws_assist_trial_keep($row, $job, $change);
+        }
+    }
+
+    $rule = trim(mb_substr((string) ($args['rule'] ?? ''), 0, WS_ASSIST_RULE_MAX));
+
+    if ($rule !== '') {
+        ws_assist_log((int) $job['id'], 'rule', array('record_type' => $type, 'record_id' => (int) ($args['id'] ?? 0), 'rule' => $rule), isset($state['item']) ? (int) $state['item'] : 0);
+    }
+
+    return array('ok' => true, 'note' => 'Proposed in a trial: kept to be looked at, never applied. Go on as in a real run, then call answer.');
+}
+
+/**
+ * Writes a trial proposal, or its fields again once more of them are
+ * given: the state "trial", under the job and its request, with no card.
+ * A new record still missing fields waits for them.
+ *
+ * @param array $row    the request
+ * @param array $job
+ * @param array $change the proposal as the conversation keeps it
+ */
+function ws_assist_trial_keep($row, $job, $change)
+{
+    $checked = ws_changes_input(array(ws_ai_change_out($change)), (int) $row['requested_by'], (int) $row['channel_id']);
+
+    if (empty($checked['ok']) || empty($checked['rows'])) {
+        return;
+    }
+
+    $one = $checked['rows'][0];
+    $fields = (string) json_encode($one['fields'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    $snapshot = ($one['snapshot'] !== null) ? json_encode($one['snapshot'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PARTIAL_OUTPUT_ON_ERROR) : null;
+    $kept = (int) db_value("SELECT id FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "' AND request_id = '" . (int) $row['id'] . "'
+        AND record_type = '" . e((string) $one['type']) . "' AND action = '" . e((string) $one['action']) . "' AND record_id = '" . (int) $one['record_id'] . "' AND status = 'trial' LIMIT 1");
+
+    if ($kept > 0) {
+        db_q("UPDATE ws_ai_changes SET fields = ?, reason = ?, snapshot = ? WHERE id = ? AND status = 'trial'", array($fields, (string) $one['reason'], $snapshot, $kept));
+        return;
+    }
+
+    db_q("INSERT INTO ws_ai_changes (request_id, channel_id, message_id, requested_by, record_type, action, record_id, fields, reason, snapshot, status, created_at, assist_job_id)
+        VALUES (?, ?, 0, ?, ?, ?, ?, ?, ?, ?, 'trial', ?, ?)",
+        array((int) $row['id'], (int) $row['channel_id'], (int) $row['requested_by'], (string) $one['type'], (string) $one['action'], (int) $one['record_id'],
+            $fields, (string) $one['reason'], $snapshot, time(), (int) $job['id']));
+}
+
+/**
+ * A tool that sends or writes on its own, in a trial's job (from its case
+ * of ws_assist_tool_run()): a question is checked and counted in the log
+ * as asked, but no person is asked and the job does not wait; a working
+ * note is not kept.
+ *
+ * @param array  $job
+ * @param string $name ask_question | note_for_next_time
+ * @param array  $args
+ * @return array what the model is told
+ */
+function ws_assist_trial_held($job, $name, $args)
+{
+    if ($name !== 'ask_question') {
+        return array('ok' => true, 'note' => 'This is a trial: nothing is kept. Go on.');
+    }
+
+    $type = strtolower(trim((string) ($args['type'] ?? '')));
+    $id = (int) ($args['id'] ?? 0);
+
+    if (ws_assist_gate($job, $type, 'read', $id) === 'off') {
+        ws_assist_log((int) $job['id'], 'refused', array('tool' => $name, 'record_type' => $type, 'action' => 'read', 'record_id' => $id));
+
+        return array('error' => 'Outside the job\'s permission: this record cannot be read in this job. Leave it and go on.');
+    }
+
+    $ref = ws_assist_record_ref(ws_ai_viewer((int) $job['actor_id']), $type, $id);
+    $question = ws_assist_question_input($args['question'] ?? '', $args['choices'] ?? array());
+
+    if (!$ref || ($question['text'] === '')) {
+        return array('error' => $ref ? 'Write the question.' : 'There is no such record.');
+    }
+
+    $item = ws_assist_item($job, $type, $id, (string) $ref['label']);
+    ws_assist_log((int) $job['id'], 'question', array('record_type' => $type, 'record_id' => $id, 'text' => mb_substr($question['text'], 0, 300)), $item);
+
+    return array('ok' => true, 'note' => 'Asked; a person answers it later. Propose nothing for this record; go on with the others, then call answer.');
+}
+
+/**
+ * The drawer's entry of a trial proposal (from ws_assist_diff_context()):
+ * read by its request, as it has no card, with no button to decide it.
+ * Any other proposal's entries are handed back as they are.
+ *
+ * @param array $viewer
+ * @param array $change  ws_ai_changes
+ * @param array $entries id => entry
+ * @return array id => entry
+ */
+function ws_assist_trial_entries($viewer, $change, $entries)
+{
+    if ((string) $change['status'] !== 'trial') {
+        return $entries;
+    }
+
+    foreach ((array) (ws_changes_map($viewer, array((int) $change['request_id']), 'request_id')[(int) $change['request_id']] ?? array()) as $entry) {
+        if ((int) $entry['id'] === (int) $change['id']) {
+            return array((int) $entry['id'] => array('can_apply' => false, 'can_dismiss' => false) + $entry);
+        }
+    }
+
+    return array();
+}
+
+/**
+ * The box a trial tries, checked as a run checks it: the flow's owner
+ * alone, an assistant's job box of the draft, the site's jobs on, the box's
+ * settings as its check passes them (values of a run left empty).
+ *
+ * @param array  $viewer
+ * @param array  $flow    ws_flow_for(), edit
+ * @param string $node_id
+ * @return array ok, error, graph, node, owner, action
+ */
+function ws_assist_trial_box($viewer, $flow, $node_id)
+{
+    $fail = function ($error) {
+        return array('ok' => false, 'error' => $error);
+    };
+
+    if (!ws_assist_ready()) {
+        return $fail(lang('This site cannot run assistant jobs yet: its database has to be upgraded.'));
+    }
+
+    if (((string) ($flow['access'] ?? '') !== 'edit') || !ws_flow_share_manager($viewer, $flow)) {
+        return $fail(lang('Only the owner of a flow can try it.'));
+    }
+
+    $graph = ws_flow_graph_of($flow);
+    $node = null;
+
+    foreach ((array) $graph['nodes'] as $one) {
+        if (((string) $one['id'] === (string) $node_id) && ((string) $one['kind'] === 'assist')) {
+            $node = $one;
+        }
+    }
+
+    if (!$node) {
+        return $fail(lang('There is no such assistant box in the flow.'));
+    }
+
+    $owner = ws_change_viewer_for_id((int) $flow['owner_id']);
+
+    if (!is_array($owner) || !ws_flow_builder($owner)) {
+        return $fail(lang('The owner of the flow is no longer on the staff, so the box did not run.'));
+    }
+
+    if (!ws_assist_site_settings()['on']) {
+        return $fail(lang('Assistant jobs are turned off in Site Settings'));
+    }
+
+    $check = ws_step_assist_check($owner, (array) ($node['config'] ?? array()));
+
+    if (!$check['ok']) {
+        return $fail($check['error']);
+    }
+
+    return array('ok' => true, 'error' => '', 'graph' => $graph, 'node' => $node, 'owner' => $owner, 'action' => ws_step_fill_action('assist', $check['action'], array()));
+}
+
+/**
+ * The records a list's trial takes after the cursor, read as a run reads
+ * them.
+ *
+ * @param array $owner
+ * @param array $config ws_step_assist_normalize()
+ * @param int   $flow_id
+ * @param array $node
+ * @param int   $after
+ * @return array ok, error, source, pick
+ */
+function ws_assist_trial_records($owner, $config, $flow_id, $node, $after)
+{
+    $sources = ws_assist_sources($owner);
+    $refusal = ws_assist_list_refusal($config, $sources);
+
+    if ($refusal !== '') {
+        return array('ok' => false, 'error' => $refusal);
+    }
+
+    $source = $sources[$config['source']];
+    $conditions = ws_assist_filter_conditions($source, $config['filters'], array(
+        'flow_id' => (int) $flow_id,
+        'node_id' => (string) $node['id'],
+        'now'     => time(),
+        'today'   => function_exists('pg_content_review_today') ? pg_content_review_today() : date('Y-m-d'),
+    ));
+
+    return array('ok' => true, 'error' => '', 'source' => $source, 'pick' => ws_assist_trial_pick($source, $conditions, $after));
+}
+
+/**
+ * Before the start: how many records the filters match, how many the trial
+ * takes and about how many tokens it spends. No assistant is asked.
+ *
+ * @param array  $viewer
+ * @param array  $flow
+ * @param string $node_id
+ * @return array ok, error, trial
+ */
+function ws_assist_trial_look($viewer, $flow, $node_id)
+{
+    $box = ws_assist_trial_box($viewer, $flow, $node_id);
+
+    if (!$box['ok']) {
+        return $box;
+    }
+
+    $config = ws_step_assist_normalize($box['action']);
+    $list = ($config['mode'] === 'list');
+    $found = 0;
+
+    if ($list) {
+        $records = ws_assist_trial_records($box['owner'], $config, (int) $flow['id'], $box['node'], 0);
+
+        if (!$records['ok']) {
+            return $records;
+        }
+
+        $found = (int) $records['pick']['count'];
+    }
+
+    $jobs = (array) db_items("SELECT (tokens_in + tokens_out) AS tokens, looked FROM ws_assist_jobs WHERE flow_id = '" . (int) $flow['id'] . "'
+        AND node_id = '" . e((string) $node_id) . "' AND trial = 0 AND finished_at > 0 ORDER BY id DESC LIMIT 5");
+    $taken = $list ? min(WS_ASSIST_TRIAL_RECORDS, $found) : 1;
+
+    return array('ok' => true, 'error' => '', 'trial' => array(
+        'title'    => ws_assist_trial_title($box['node']),
+        'list'     => $list,
+        'found'    => $found,
+        'taken'    => $taken,
+        'tokens'   => ws_assist_trial_estimate($jobs, max(1, $taken)),
+        'cost'     => ws_assist_trial_cost_line($list, $taken, ws_assist_trial_estimate($jobs, max(1, $taken))),
+        'found_line' => $list ? lang(array('string' => '{var:1} records match the filters.', 'vars' => ws_assist_card_number($found))) : '',
+    ));
+}
+
+/**
+ * The box's name as the panel heads it. Pure but for lang().
+ *
+ * @param array $node
+ * @return string
+ */
+function ws_assist_trial_title($node)
+{
+    $label = trim((string) ($node['label'] ?? ''));
+
+    return ($label !== '') ? $label : lang('Complete with an assistant');
+}
+
+/**
+ * The cost line before the start. Pure but for lang().
+ *
+ * @param bool $list
+ * @param int  $taken
+ * @param int  $tokens
+ * @return string
+ */
+function ws_assist_trial_cost_line($list, $taken, $tokens)
+{
+    if (!$list) {
+        return lang(array('string' => 'The trial runs the job once and spends tokens (about {var:1}).', 'vars' => ws_assist_card_number($tokens)));
+    }
+
+    return lang(array('string' => 'The trial runs with the first {var:1} records and spends tokens (about {var:2}).', 'vars' => array($taken, ws_assist_card_number($tokens))));
+}
+
+/**
+ * Starts a trial: its job, written as a run writes one but for no run and
+ * no box, then its records (a list's next three after the cursor) handed
+ * over as a run hands them, with no card.
+ *
+ * @param array  $viewer
+ * @param array  $flow
+ * @param string $node_id
+ * @param int    $after   the last record of the trial before, 0 for the first
+ * @return array ok, error, trial (ws_assist_trial_read())
+ */
+function ws_assist_trial_start($viewer, $flow, $node_id, $after)
+{
+    $box = ws_assist_trial_box($viewer, $flow, $node_id);
+
+    if (!$box['ok']) {
+        return $box;
+    }
+
+    $config = ws_step_assist_normalize($box['action']);
+    $list = ($config['mode'] === 'list');
+
+    if (($config['assistant'] === 'ai') && ws_assist_site_ai_spent()) {
+        return array('ok' => false, 'error' => lang('The flows have used their share of Pinegrap AI\'s tokens for today.'));
+    }
+
+    $records = $list ? ws_assist_trial_records($box['owner'], $config, (int) $flow['id'], $box['node'], (int) $after) : null;
+
+    if ($records && !$records['ok']) {
+        return $records;
+    }
+
+    $config['per_run'] = WS_ASSIST_TRIAL_RECORDS;
+    $config += array(
+        'token_budget' => ws_step_assist_tokens_budget($config['tokens'], $config['assistant'], function_exists('pg_ai_quota') ? pg_ai_quota() : null),
+        'memory_max'   => WS_ASSIST_MEMORY_MAX,
+        'box_title'    => mb_substr(ws_assist_trial_title($box['node']), 0, 160),
+        'flow_name'    => mb_substr((string) $flow['name'], 0, 160),
+        'trial_flow'   => (int) $flow['id'],
+        'trial_node'   => (string) $box['node']['id'],
+        'trial_found'  => $records ? (int) $records['pick']['count'] : 0,
+        'trial_from'   => $records ? (int) $records['pick']['from'] : 0,
+        'trial_next'   => $records ? (int) $records['pick']['next'] : 0,
+    );
+    $now = time();
+
+    db_q("INSERT INTO ws_assist_jobs (flow_id, run_id, step_id, node_id, channel_id, actor_id, assistant, mode, status, trial, config, log, created_at, started_at, updated_at)
+        VALUES (0, 0, 0, '', ?, ?, ?, ?, 'running', 1, ?, '', ?, ?, ?)",
+        array((int) $config['channel_id'], (int) $box['owner']['id'], (string) $config['assistant'], $config['mode'],
+            (string) json_encode($config, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), $now, $now, $now));
+    $job_id = (int) mysqli_insert_id(db::$con);
+
+    if ($job_id <= 0) {
+        return array('ok' => false, 'error' => lang('The job could not be started.'));
+    }
+
+    db("UPDATE ws_assist_jobs SET node_id = '" . e(ws_assist_trial_node($job_id)) . "' WHERE id = '" . $job_id . "'");
+    $job = ws_assist_job($job_id);
+    $preset = ws_assist_preset_of($config['areas'], (string) ws_assist_site_settings()['ceiling']);
+
+    if (!$list) {
+        ws_assist_log($job_id, 'started', array('assistant' => $config['assistant'], 'mode' => 'single', 'preset' => $preset));
+
+        if (ws_assist_request_add($job, $config) <= 0) {
+            db("UPDATE ws_assist_jobs SET status = 'failed', outcome = 'failed', error = '" . e(lang('The job could not be started.')) . "', finished_at = '" . time() . "' WHERE id = '" . $job_id . "'");
+        } else {
+            ws_assist_job_go($job_id, false);
+        }
+
+        return ws_assist_trial_read($viewer, $flow, $job_id);
+    }
+
+    $source = $records['source'];
+    $pick = $records['pick'];
+    $position = 0;
+
+    ws_assist_log($job_id, 'started', array('assistant' => (string) $config['assistant'], 'mode' => 'list', 'source' => (string) $source['key'],
+        'taken' => count($pick['ids']), 'left_over' => (int) $pick['left_over'], 'again' => $pick['again'], 'preset' => $preset));
+
+    // Each record as a run takes it: one not changed since the box's last
+    // real look is skipped.
+    foreach ($pick['ids'] as $id) {
+        $fields = $source['fields']($box['owner'], $id);
+
+        if ($fields === null) {
+            continue;
+        }
+
+        $hash = ws_assist_content_hash($fields);
+        $skip = ws_assist_skip_verdict($config['skip_same'], $hash, ws_assist_last_look((int) $flow['id'], (string) $box['node']['id'], (string) $source['type'], $id, PHP_INT_MAX));
+        $title = $source['title']($box['owner'], $id);
+
+        db_q("INSERT INTO ws_assist_items (job_id, flow_id, node_id, position, record_type, record_id, title, status, content_hash, started_at, finished_at)
+            VALUES (?, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            array($job_id, (string) $job['node_id'], ++$position, (string) $source['type'], (int) $id, mb_substr((string) $title, 0, 255),
+                $skip ? 'skipped' : 'queued', $hash, $now, $skip ? $now : 0));
+
+        if ($skip) {
+            ws_assist_log($job_id, 'skipped', array('record_type' => (string) $source['type'], 'record_id' => (int) $id, 'title' => (string) $title), (int) mysqli_insert_id(db::$con));
+        }
+    }
+
+    if (!in_array('queued', array_column((array) db_items("SELECT status FROM ws_assist_items WHERE job_id = '" . $job_id . "'"), 'status'), true)) {
+        db_q("UPDATE ws_assist_jobs SET status = 'done', outcome = 'nothing', finished_at = ?, updated_at = ? WHERE id = ?", array($now, $now, $job_id));
+        ws_assist_log($job_id, 'ended', array('outcome' => 'nothing', 'empty' => ($position === 0)));
+    } else {
+        ws_assist_job_go($job_id, true);
+    }
+
+    return ws_assist_trial_read($viewer, $flow, $job_id);
+}
+
+/**
+ * A trial as the panel draws it: its state, the records found and tried,
+ * a row for each record, the arrow it would leave by and the boxes after
+ * it that would send, what it wanted outside its permission, its tokens
+ * and time, and its job record marked "Trial".
+ *
+ * @param array $viewer
+ * @param array $flow
+ * @param int   $job_id
+ * @return array ok, error, trial
+ */
+function ws_assist_trial_read($viewer, $flow, $job_id)
+{
+    $job = ws_assist_job((int) $job_id);
+    $config = $job ? json_decode((string) $job['config'], true) : null;
+
+    if (!$job || empty($job['trial']) || !is_array($config) || ((int) ($config['trial_flow'] ?? 0) !== (int) $flow['id'])
+        || ((string) ($flow['access'] ?? '') !== 'edit') || !ws_flow_share_manager($viewer, $flow)) {
+        return array('ok' => false, 'error' => lang('That trial could not be found.'));
+    }
+
+    $items = (array) db_items("SELECT * FROM ws_assist_items WHERE job_id = '" . (int) $job['id'] . "' ORDER BY position");
+    $changes = (array) db_items("SELECT id, record_type, record_id, status FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "' ORDER BY id");
+    $lines = ws_assist_log_lines((string) $job['log']);
+    $open = in_array((string) $job['status'], array('queued', 'running'), true);
+    $item_type = function_exists('ws_assist_item_type') ? 'ws_assist_item_type' : 'strval';
+    $rows = ws_assist_trial_rows($items, $changes, $lines, $item_type);
+    $questions = count(array_filter($rows, function ($row) {
+        return $row['state'] === 'question';
+    }));
+    $stopped = in_array('stopped', array_column($lines, 'kind'), true);
+    $leaves = ws_assist_trial_leaves(array('proposed' => count($changes), 'questions' => $questions), (string) $job['status'] === 'failed', $stopped);
+    $node = (string) ($config['trial_node'] ?? '');
+    $sends = array();
+    $kinds = ws_flow_kinds();
+
+    foreach (ws_assist_trial_sends(ws_flow_graph_of($flow), $node, $leaves) as $send) {
+        $kind = (string) ($kinds[$send['kind']]['label'] ?? $send['kind']);
+        $sends[] = ($send['label'] !== '') ? $kind . ' “' . $send['label'] . '”' : $kind;
+    }
+
+    $record = ws_assist_record_data($job, $items, $changes, ws_assist_record_reader($viewer, $job, true), time());
+    $started = (int) $job['started_at'];
+    $ended = ((int) $job['finished_at'] > 0) ? (int) $job['finished_at'] : time();
+    $taken = count($items);
+    $found = (int) ($config['trial_found'] ?? 0);
+    $from = (int) ($config['trial_from'] ?? 0);
+
+    return array('ok' => true, 'error' => '', 'trial' => array(
+        'job_id'   => (int) $job['id'],
+        'state'    => $open ? 'working' : (((string) $job['status'] === 'failed') ? 'failed' : 'done'),
+        'error'    => ((string) $job['status'] === 'failed') ? (string) $job['error'] : '',
+        'title'    => (string) ($config['box_title'] ?? ''),
+        'list'     => ((string) $job['mode'] === 'list'),
+        'found'    => ((string) $job['mode'] === 'list') ? (($taken > 0)
+            ? lang(array('string' => '{var:1} records match the filters; records {var:2}–{var:3} were tried.', 'vars' => array(ws_assist_card_number($found), $from, $from + $taken - 1)))
+            : lang(array('string' => '{var:1} records match the filters; none was tried.', 'vars' => ws_assist_card_number($found)))) : '',
+        'rows'     => $rows,
+        'leaves'   => $open ? '' : $leaves,
+        'arrow'    => $open ? '' : lang(array('string' => 'Arrow: {var:1}', 'vars' => ws_assist_record_outcome_label($leaves))),
+        'sends'    => $open ? '' : (empty($sends) ? lang('No box after it sends anything.')
+            : lang(array('string' => 'It would go on to {var:1}; nothing is sent in a trial.', 'vars' => implode(', ', $sends)))),
+        'refused'  => lang(array('string' => 'Outside its permission in the trial: {var:1}', 'vars' => ws_assist_trial_refused($lines))),
+        'tokens'   => lang(array('string' => '{var:1} tokens', 'vars' => ws_assist_card_number((int) $job['tokens_in'] + (int) $job['tokens_out']))),
+        'time'     => ($started > 0) ? ws_assist_record_duration($ended - $started) : '',
+        'next'     => (!$open && ((string) $job['mode'] === 'list') && ($found > 0)) ? (int) ($config['trial_next'] ?? 0) : -1,
+        'record'   => array('trial' => true, 'trial_label' => lang('Trial')) + $record,
+    ));
+}
+
+/**
+ * The words the trial's panel draws before any answer. Pure but for
+ * lang().
+ *
+ * @return array key => text
+ */
+function ws_assist_trial_labels()
+{
+    return array(
+        'kicker'  => lang('Trial · nothing is written'),
+        'start'   => lang('Start the trial'),
+        'found'   => lang('Records found'),
+        'working' => lang('The assistant is working on the trial…'),
+        'see'     => lang('See the difference'),
+        'correct' => lang('Correct the instruction'),
+        'next'    => lang('Next 3 records'),
+        'again'   => lang('Try again'),
+        'record'  => lang('Job record'),
+        'gone'    => lang('This change is no longer on the card.'),
+        'close'   => lang('Close'),
+    );
+}
+
+/**
+ * The panel action ws_flow_assist_trial: do=look (the cost, before the
+ * start), start (a trial after the cursor `after`) or read (`job_id`).
+ *
+ * @param array $viewer
+ * @param array $request flow_id, node_id, do, after, job_id
+ * @return array ok, error, trial
+ */
+function ws_assist_trial_action($viewer, $request)
+{
+    $flow = ws_flow_for($viewer, (int) ($request['flow_id'] ?? 0), 'edit');
+
+    if (!$flow) {
+        return array('ok' => false, 'error' => lang('Only the owner of a flow can change it.'));
+    }
+
+    $node_id = ws_flow_line($request['node_id'] ?? '', 32);
+    $do = (string) ($request['do'] ?? 'look');
+
+    if ($do === 'start') {
+        $result = ws_assist_trial_start($viewer, $flow, $node_id, max(0, (int) ($request['after'] ?? 0)));
+    } elseif ($do === 'read') {
+        $result = ws_assist_trial_read($viewer, $flow, (int) ($request['job_id'] ?? 0));
+    } else {
+        $result = ws_assist_trial_look($viewer, $flow, $node_id);
+    }
+
+    if ($result['ok']) {
+        $result['trial']['labels'] = ws_assist_trial_labels();
+    }
+
+    return $result;
+}
