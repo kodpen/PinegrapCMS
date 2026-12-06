@@ -75,3 +75,19 @@ function test_shipping_packs_with_the_container_packing_helpers()
 	pg_assert_contains('pg_container_packer_item($key, $item)', $source, 'the item');
 	pg_assert_same(false, strpos($source, 'new \\DVDoug\\BoxPacker\\Test'), 'no box or item of its own');
 }
+
+function test_container_weight_never_stops_packing()
+{
+	// The form takes a container weight up to 99999999.9999 lb; the box's
+	// maximum weight was a fixed 9999999 lb, below such a container's own
+	// weight, so nothing fitted and checkout got no real-time rate.
+	$heavy = array('length' => '40', 'width' => '40', 'height' => '20', 'weight' => '99999999.9999');
+	$items = array(
+		array('length' => '5', 'width' => '5', 'height' => '5', 'weight' => '9999999'),
+		array('length' => '5', 'width' => '5', 'height' => '5', 'weight' => '9999999'),
+	);
+	pg_assert_same(1, pg_test_container_pack(array($heavy), $items), 'a heavy container takes the items');
+
+	$box = pg_container_packer_box(0, $heavy, $items);
+	pg_assert_true($box->getMaxWeight() - $box->getEmptyWeight() >= 2 * 9999999, 'room for every item');
+}

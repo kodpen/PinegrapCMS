@@ -61,8 +61,16 @@ function pg_container_packer_box($reference, array $container, array $items = ar
     $length = (float) $container['length'];
     $height = (float) $container['height'];
 
-    // A large maximum weight: a container has no weight limit of its own.
-    return new \DVDoug\BoxPacker\TestBox($reference, $width, $length, $height, (float) $container['weight'], $width, $length, $height, 9999999);
+    // A container has no weight limit of its own, so the box takes its own
+    // weight and every item. A fixed limit (9999999) sat below the weight
+    // of a container the form takes, and then nothing was packed.
+    $empty = (float) $container['weight'];
+    $load = 0.0;
+    foreach ($items as $item) {
+        $load += max(0.0, (float) ($item['weight'] ?? 0));
+    }
+
+    return new \DVDoug\BoxPacker\TestBox($reference, $width, $length, $height, $empty, $width, $length, $height, $empty + $load + 1);
 }
 
 /**
