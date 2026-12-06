@@ -1044,6 +1044,15 @@ if (!$_POST) {
             && !pg_form_list_view_field_allowed($_POST['filter_' . $i . '_field'] ?? '', $standard_fields, $form_field_ids)) {
             $field_error = lang('A filter field is not one this view can filter by. Please choose another field.');
         }
+
+        // The day count of "Day(s) Ago" is stored only for a filter without a
+        // typed value, as the save below does.
+        if ((($_POST['filter_' . $i . '_operator'] ?? '') != '')
+            && (($_POST['filter_' . $i . '_value'] ?? '') == '')
+            && (($_POST['filter_' . $i . '_dynamic_value'] ?? '') == 'days ago')
+            && (pg_form_list_view_days_ago($_POST['filter_' . $i . '_dynamic_value_attribute'] ?? '') === null)) {
+            $field_error = lang('The number of days ago must be a whole number of 0 or more.');
+        }
     }
 
     // The two result limits are whole numbers from 0, empty for no limit.
@@ -1204,7 +1213,7 @@ if (!$_POST) {
 
                 // if days ago was selected for dynamic value, then set dynamic value attribute
                 if ($dynamic_value == 'days ago') {
-                    $dynamic_value_attribute = $_POST['filter_' . $i . '_dynamic_value_attribute'];
+                    $dynamic_value_attribute = pg_form_list_view_days_ago($_POST['filter_' . $i . '_dynamic_value_attribute'] ?? '');
                 } else {
                     $dynamic_value_attribute = '';
                 }

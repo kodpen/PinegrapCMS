@@ -6257,6 +6257,7 @@
     "The number is too large.": "Sayı çok büyük.",
     "The number leaves the queue as not here.": "Numara gelmedi olarak sıradan çıkar.",
     "The number of boxes has to be a whole number of at least one.": "Koli sayısı en az bir olan bir tam sayı olmalıdır.",
+    "The number of days ago must be a whole number of 0 or more.": "Gün sayısı 0 veya daha büyük bir tam sayı olmalıdır.",
     "The number of days is multiplied by the ordered quantity.": "Gün sayısı sipariş adediyle çarpılır.",
     "The number of days is required.": "Gün sayısı gereklidir.",
     "The number of days must be a whole number of 0 or more.": "Gün sayısı 0 ya da daha büyük bir tam sayı olmalıdır.",
