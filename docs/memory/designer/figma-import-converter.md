@@ -11,14 +11,17 @@ module: figma_import
 
 ## How is the layout carried?
 - The frame is a `section` at `width:100%;max-width:<frame width>;margin:0 auto`; inner frames, groups and instances are `div` semantic nodes; all look is `inlineStyle`, the Figma layer name `customName`.
-- Auto layout HORIZONTAL/VERTICAL is flex (gap, wrap with the counter-axis gap, padding, justify/align); GRID is CSS grid (`repeat(n,minmax(0,1fr))` unless Figma gives track text), with column/row spans.
-- A child's FILL is `flex:1 1 0` along the parent and `align-self:stretch` across; FIXED writes px and `flex-shrink:0`; HUG writes nothing.
+- Auto layout HORIZONTAL/VERTICAL is flex (gap, wrap with the counter-axis gap, padding, justify/align); GRID is CSS grid (`repeat(n,minmax(0,1fr))` unless Figma gives track text), with column/row spans; a child's `gridColumnAnchorIndex`/`gridRowAnchorIndex` keeps its cell (`grid-column:3 / span 2`), whatever the layer order.
+- A child's FILL is `flex:1 1 0` along the parent and `align-self:stretch` across; FIXED writes px and `flex-shrink:0` (text too); HUG writes nothing.
+- A vector or icon thinner than a pixel (a straight LINE) is drawn in its `absoluteRenderBounds`, else at its stroke weight, never 0px.
 - A frame without auto layout and a group place their children with `position:absolute` offsets from the bounding boxes; so does an ABSOLUTE child of an auto layout frame.
-- Top visible fill only: solid, linear gradient, or an image (listed as a `background` picture); shadows become `box-shadow`, strokes a solid `border`.
+- Top visible fill only: solid, linear gradient (angle in pixels of the box, stops moved to where the handles fall), or an image (listed as a `background` picture); shadows become `box-shadow`, strokes a solid `border`, per side when `individualStrokeWeights` is given.
+- A rectangle or ellipse filled by an image keeps its stroke, shadows and opacity on the image tag (the image is fetched bare).
 
 ## How is text carried?
 - Heading when the text style or layer is named H1-H6 / "Heading n", else by size (40px h1, 30px h2, 24px h3), else paragraph; a whole-text link to http(s)/mailto/tel is a link node. Other link kinds are dropped.
 - Family in `fontFamily` (cleaned to letters, digits, space, `._-`); size, weight, line height, spacing, align, case, decoration and colour in `inlineStyle` with `margin:0`.
+- Drop shadows become `text-shadow`; a blur is reported `effect`; an inner shadow is left out.
 - Characters are escaped, line breaks `<br>`; style-override runs become `<span style>` or `<a href>`. Override positions count UTF-16 units, as Figma does.
 
 ## What is left for ST5?

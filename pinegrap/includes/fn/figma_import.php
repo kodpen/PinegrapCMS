@@ -193,11 +193,12 @@ function pg_figma_node($n, $parent, $depth, $ctx)
     if (!empty($n['rotation']) && abs((float)$n['rotation']) > 0.001) pg_figma_report($n, 'rotation', $ctx);
 
     $id = pg_figma_new_id($ctx);
-    $place = pg_figma_place_style($n, $parent);
     $icon = $is_box && $parent !== null && pg_figma_is_icon($n);
+    if ($is_vector || $icon) $n = pg_figma_drawn_box($n);
+    $place = pg_figma_place_style($n, $parent);
 
     if ($type === 'TEXT') {
-        $node = pg_figma_text_node($n, $place, $ctx);
+        $node = pg_figma_text_node($n, $parent, $place, $ctx);
     } elseif ($is_vector || $icon || (($type === 'RECTANGLE' || $type === 'ELLIPSE') && pg_figma_image_fill($n) !== null)) {
         $fill = $is_vector || $icon ? null : pg_figma_image_fill($n);
         $own = array_merge($place, pg_figma_fixed_size($n, $parent, true));
@@ -205,6 +206,9 @@ function pg_figma_node($n, $parent, $depth, $ctx)
             $own[] = 'object-fit:' . ((isset($fill['scaleMode']) && $fill['scaleMode'] === 'FIT') ? 'contain' : 'cover');
             $own = array_merge($own, pg_figma_radius_style($n));
             if ($type === 'ELLIPSE') $own[] = 'border-radius:50%';
+            // The image is fetched bare, so its layer's look goes on the tag.
+            $own = array_merge($own, pg_figma_edge_style($n, $ctx));
+            if (isset($n['opacity']) && (float)$n['opacity'] < 1) $own[] = 'opacity:' . pg_figma_num($n['opacity']);
         }
         $ctx->pictures[] = array('node' => $id, 'figma' => isset($n['id']) ? (string)$n['id'] : '',
             'kind' => $fill !== null ? 'image' : 'vector',
@@ -229,6 +233,36 @@ function pg_figma_node($n, $parent, $depth, $ctx)
     }
     pg_figma_note_variables($n, $id, $ctx);
     return $node;
+}
+
+/**
+ * $n with a bounding box a picture can be drawn in. A straight line has no
+ * height (or width) in Figma's bounding box, so its picture would be drawn
+ * 0px thin and vanish: a side thinner than a pixel takes the drawn bounds
+ * (stroke included), else the stroke weight centred on the line.
+ */
+function pg_figma_drawn_box($n)
+{
+    if (!isset($n['absoluteBoundingBox']) || !is_array($n['absoluteBoundingBox'])) return $n;
+    $box = $n['absoluteBoundingBox'];
+    $w = isset($box['width']) ? (float)$box['width'] : 0;
+    $h = isset($box['height']) ? (float)$box['height'] : 0;
+    if ($w >= 1 && $h >= 1) return $n;
+    $render = isset($n['absoluteRenderBounds']) && is_array($n['absoluteRenderBounds']) ? $n['absoluteRenderBounds'] : array();
+    if (isset($render['x'], $render['y'], $render['width'], $render['height'])
+        && (float)$render['width'] >= 1 && (float)$render['height'] >= 1) {
+        $n['absoluteBoundingBox'] = $render;
+        return $n;
+    }
+    $stroke = max(1, isset($n['strokeWeight']) ? (float)$n['strokeWeight'] : 1);
+    foreach (array('width' => 'x', 'height' => 'y') as $dim => $axis) {
+        $size = isset($box[$dim]) ? (float)$box[$dim] : 0;
+        if ($size >= 1) continue;
+        $box[$axis] = (isset($box[$axis]) ? (float)$box[$axis] : 0) + $size / 2 - $stroke / 2;
+        $box[$dim] = $stroke;
+    }
+    $n['absoluteBoundingBox'] = $box;
+    return $n;
 }
 
 // A frame, group, component or instance, or a plain shape: a semantic
@@ -352,8 +386,17 @@ function pg_figma_place_style($n, $parent)
     $h = isset($n['layoutSizingHorizontal']) ? $n['layoutSizingHorizontal'] : '';
     $v = isset($n['layoutSizingVertical']) ? $n['layoutSizingVertical'] : '';
     if ($pmode === 'GRID') {
-        if (!empty($n['gridColumnSpan']) && (int)$n['gridColumnSpan'] > 1) $style[] = 'grid-column:span ' . (int)$n['gridColumnSpan'];
-        if (!empty($n['gridRowSpan']) && (int)$n['gridRowSpan'] > 1) $style[] = 'grid-row:span ' . (int)$n['gridRowSpan'];
+        // Figma keeps each child at the cell it was put in, whatever the
+        // layer order; without the anchor CSS fills the cells in order.
+        foreach (array('grid-column' => 'Column', 'grid-row' => 'Row') as $prop => $axis) {
+            $span = isset($n['grid' . $axis . 'Span']) ? (int)$n['grid' . $axis . 'Span'] : 1;
+            $anchor = isset($n['grid' . $axis . 'AnchorIndex']) && is_numeric($n['grid' . $axis . 'AnchorIndex']) ? (int)$n['grid' . $axis . 'AnchorIndex'] : -1;
+            if ($anchor >= 0) {
+                $style[] = $prop . ':' . ($anchor + 1) . ($span > 1 ? ' / span ' . $span : '');
+            } elseif ($span > 1) {
+                $style[] = $prop . ':span ' . $span;
+            }
+        }
         $self = array('MIN' => 'start', 'CENTER' => 'center', 'MAX' => 'end');
         if (isset($n['gridChildHorizontalAlign'], $self[$n['gridChildHorizontalAlign']])) $style[] = 'justify-self:' . $self[$n['gridChildHorizontalAlign']];
         if (isset($n['gridChildVerticalAlign'], $self[$n['gridChildVerticalAlign']])) $style[] = 'align-self:' . $self[$n['gridChildVerticalAlign']];
@@ -427,7 +470,7 @@ function pg_figma_paint_style($n, $id, $ctx)
                 pg_figma_note_color($color, pg_figma_style_name($n, 'fill', $ctx), $ctx);
             }
         } elseif ($kind === 'GRADIENT_LINEAR') {
-            $g = pg_figma_linear_gradient($top);
+            $g = pg_figma_linear_gradient($top, isset($n['absoluteBoundingBox']) ? $n['absoluteBoundingBox'] : array());
             if ($g !== '') $style[] = 'background-image:' . $g;
         } elseif ($kind === 'IMAGE') {
             $style[] = 'background-size:' . ((isset($top['scaleMode']) && $top['scaleMode'] === 'FIT') ? 'contain' : 'cover') . ';background-position:center';
@@ -438,13 +481,20 @@ function pg_figma_paint_style($n, $id, $ctx)
         }
     }
 
+    return array_merge($style, pg_figma_edge_style($n, $ctx));
+}
+
+// The border and shadows of a box or of a picture filled from an image.
+function pg_figma_edge_style($n, $ctx)
+{
+    $style = array();
     $strokes = pg_figma_visible_paints(isset($n['strokes']) ? $n['strokes'] : array());
     $stroke = end($strokes);
     $weight = isset($n['strokeWeight']) ? (float)$n['strokeWeight'] : 0;
     if ($stroke && $weight > 0 && isset($stroke['type']) && $stroke['type'] === 'SOLID') {
         $color = pg_figma_color($stroke);
         if ($color !== '') {
-            $style[] = 'border:' . pg_figma_px($weight) . ' solid ' . $color;
+            $style[] = pg_figma_border_css($n, $weight, $color);
             pg_figma_note_color($color, pg_figma_style_name($n, 'stroke', $ctx), $ctx);
         }
     }
@@ -471,6 +521,20 @@ function pg_figma_paint_style($n, $id, $ctx)
     return $style;
 }
 
+// The border of a solid stroke; Figma's per-side weights (a line under a
+// row, say) give each side its own width instead of one all round.
+function pg_figma_border_css($n, $weight, $color)
+{
+    $sides = isset($n['individualStrokeWeights']) && is_array($n['individualStrokeWeights']) ? $n['individualStrokeWeights'] : null;
+    if ($sides === null) return 'border:' . pg_figma_px($weight) . ' solid ' . $color;
+    $widths = array();
+    foreach (array('top', 'right', 'bottom', 'left') as $side) {
+        $widths[] = pg_figma_px(isset($sides[$side]) ? max(0, (float)$sides[$side]) : 0);
+    }
+    if (count(array_unique($widths)) === 1) return 'border:' . $widths[0] . ' solid ' . $color;
+    return 'border-style:solid;border-color:' . $color . ';border-width:' . implode(' ', $widths);
+}
+
 function pg_figma_radius_style($n)
 {
     if (isset($n['rectangleCornerRadii']) && is_array($n['rectangleCornerRadii']) && count($n['rectangleCornerRadii']) === 4) {
@@ -483,22 +547,42 @@ function pg_figma_radius_style($n)
     return array();
 }
 
-// A CSS linear-gradient from Figma's handle positions (box fractions, y down).
-function pg_figma_linear_gradient($paint)
+/**
+ * A CSS linear-gradient from Figma's handle positions (box fractions, y
+ * down) on a box of $box's size. The angle is taken in pixels, as a wide
+ * box draws it, and each stop is moved to where its handle falls on the CSS
+ * gradient line, which runs corner to corner through the box's centre.
+ */
+function pg_figma_linear_gradient($paint, $box = array())
 {
     if (empty($paint['gradientStops']) || !is_array($paint['gradientStops'])) return '';
+    $w = (isset($box['width']) && (float)$box['width'] > 0) ? (float)$box['width'] : 1;
+    $h = (isset($box['height']) && (float)$box['height'] > 0) ? (float)$box['height'] : 1;
     $angle = 180;
-    $h = isset($paint['gradientHandlePositions']) ? $paint['gradientHandlePositions'] : array();
-    if (isset($h[0]['x'], $h[0]['y'], $h[1]['x'], $h[1]['y'])) {
-        $angle = rad2deg(atan2((float)$h[1]['x'] - (float)$h[0]['x'], -((float)$h[1]['y'] - (float)$h[0]['y'])));
-        if ($angle < 0) $angle += 360;
+    $from = 0;
+    $span = 1;
+    $hp = isset($paint['gradientHandlePositions']) ? $paint['gradientHandlePositions'] : array();
+    if (isset($hp[0]['x'], $hp[0]['y'], $hp[1]['x'], $hp[1]['y'])) {
+        $x0 = (float)$hp[0]['x'] * $w;
+        $y0 = (float)$hp[0]['y'] * $h;
+        $dx = (float)$hp[1]['x'] * $w - $x0;
+        $dy = (float)$hp[1]['y'] * $h - $y0;
+        $len = sqrt($dx * $dx + $dy * $dy);
+        if ($len > 0) {
+            $rad = atan2($dx, -$dy);
+            $angle = rad2deg($rad);
+            if ($angle < 0) $angle += 360;
+            $line = abs($w * sin($rad)) + abs($h * cos($rad));
+            $from = (($x0 - $w / 2) * $dx + ($y0 - $h / 2) * $dy) / $len / $line + 0.5;
+            $span = $len / $line;
+        }
     }
     $stops = array();
     $opacity = isset($paint['opacity']) ? $paint['opacity'] : 1;
     foreach ($paint['gradientStops'] as $s) {
         $color = pg_figma_color(array('color' => isset($s['color']) ? $s['color'] : array(), 'opacity' => $opacity));
         if ($color === '') return '';
-        $stops[] = $color . ' ' . pg_figma_num((isset($s['position']) ? (float)$s['position'] : 0) * 100) . '%';
+        $stops[] = $color . ' ' . pg_figma_num(($from + (isset($s['position']) ? (float)$s['position'] : 0) * $span) * 100) . '%';
     }
     return 'linear-gradient(' . pg_figma_num($angle) . 'deg,' . implode(',', $stops) . ')';
 }
@@ -574,7 +658,7 @@ function pg_figma_note_variables($n, $id, $ctx)
  * to an address, a paragraph otherwise. Styled runs become spans, linked
  * runs links, inside the rich text.
  */
-function pg_figma_text_node($n, $place, $ctx)
+function pg_figma_text_node($n, $parent, $place, $ctx)
 {
     $base = (isset($n['style']) && is_array($n['style'])) ? $n['style'] : array();
     $base_fill = pg_figma_text_fill($n);
@@ -585,10 +669,11 @@ function pg_figma_text_node($n, $place, $ctx)
     $href = pg_figma_link_url($base);
     $html = pg_figma_rich_text($n, $href === '', $ctx);
 
-    $style = array_merge($place, pg_figma_fixed_size($n, null, false));
+    $style = array_merge($place, pg_figma_fixed_size($n, $parent, false));
     $style[] = 'margin:0';
     $style = array_merge($style, pg_figma_type_css($base, true));
     if ($base_fill !== '') $style[] = 'color:' . $base_fill;
+    $style = array_merge($style, pg_figma_text_effects($n, $ctx));
     if (isset($n['opacity']) && (float)$n['opacity'] < 1) $style[] = 'opacity:' . pg_figma_num($n['opacity']);
 
     if ($href !== '') {
@@ -606,6 +691,29 @@ function pg_figma_text_node($n, $place, $ctx)
     }
     $props['inlineStyle'] = implode(';', $style);
     return array('type' => 'content', 'props' => $props, 'children' => array());
+}
+
+// A text's drop shadows as text-shadow; a blur is reported as on a box.
+// Text has no inner shadow or spread in CSS, so those are left out.
+function pg_figma_text_effects($n, $ctx)
+{
+    $shadows = array();
+    $blur = false;
+    foreach (isset($n['effects']) && is_array($n['effects']) ? $n['effects'] : array() as $e) {
+        if (!is_array($e) || !pg_figma_visible($e)) continue;
+        $kind = isset($e['type']) ? $e['type'] : '';
+        if ($kind === 'DROP_SHADOW') {
+            $color = pg_figma_color(array('color' => isset($e['color']) ? $e['color'] : array()));
+            if ($color === '') continue;
+            $shadows[] = pg_figma_px(isset($e['offset']['x']) ? $e['offset']['x'] : 0) . ' '
+                . pg_figma_px(isset($e['offset']['y']) ? $e['offset']['y'] : 0) . ' '
+                . pg_figma_px(isset($e['radius']) ? $e['radius'] : 0) . ' ' . $color;
+        } elseif ($kind === 'LAYER_BLUR' || $kind === 'BACKGROUND_BLUR') {
+            $blur = true;
+        }
+    }
+    if ($blur) pg_figma_report($n, 'effect', $ctx);
+    return $shadows ? array('text-shadow:' . implode(',', $shadows)) : array();
 }
 
 function pg_figma_heading_level($n, $base, $text_style)
