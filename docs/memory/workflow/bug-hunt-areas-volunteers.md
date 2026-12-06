@@ -13,7 +13,7 @@ description: The second bug hunt of volunteer programmes, sign-up and shifts (20
 - "Call volunteers" and the job asked volunteers of a paused programme for a place their page never offers. `pg_volunteer_shift_call_ids()` gives nobody while the programme is paused.
 
 ## What became an issue?
-- #13805: the coordinator's Pause keeps the volunteer's coming places (reminded, but no check-in for a paused volunteer).
+- #13805: the coordinator's Pause kept the volunteer's coming places (reminded, but no check-in for a paused volunteer); fixed in #13840, it gives them up as Mark as left does.
 - #13806: a waiting volunteer who comes to fit after the waitlist pass skipped them never gets the free place; others sign up ahead.
 
 ## What read clean?
