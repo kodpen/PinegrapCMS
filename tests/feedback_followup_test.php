@@ -117,6 +117,17 @@ function test_feedback_followup_line()
 	pg_assert_false(strpos(pg_feedback_followup_line(feedback_followup_test_row(array('contact_id' => 0)), feedback_followup_test_survey(), 0), '<#') !== false, 'no task, no contact: no tag');
 }
 
+function test_feedback_followup_owner_still_usable()
+{
+	$facts = array('staff_user_id' => 5, 'form_editor_user_id' => 0, 'assignee_user_id' => 0);
+
+	pg_assert_same(5, pg_feedback_followup_owner_pick('booking', $facts, 9, array(5, 9)), 'the booking\'s staff user');
+	pg_assert_same(9, pg_feedback_followup_owner_pick('booking', $facts, 9, array(9)), 'a staff user disabled or deleted: the fallback user');
+	pg_assert_same(0, pg_feedback_followup_owner_pick('booking', $facts, 9, array()), 'nobody left: no owner');
+	pg_assert_same(0, pg_feedback_followup_owner_pick('order', $facts, 9, array(5)), 'a fallback user disabled: no owner');
+	pg_assert_same(7, pg_feedback_followup_owner_pick('form', array('form_editor_user_id' => 7) + $facts, 9, array(7, 9)), 'the form\'s Form Editor');
+}
+
 function test_feedback_followup_escalation_due()
 {
 	$row = feedback_followup_test_row(array('owner_user_id' => 5, 'task_id' => 300));
