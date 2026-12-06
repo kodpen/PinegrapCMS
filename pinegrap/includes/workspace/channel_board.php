@@ -448,6 +448,8 @@ function ws_channel_board_task_card($brief, $today, $priorities, $extra = array(
         'priority'       => (string) $brief['priority'],
         'priority_label' => (string) ($priorities[$brief['priority']] ?? ''),
         'open'           => (bool) $brief['open'],
+        // The Timeline view's bar runs from the start to the due date.
+        'start_date'     => $brief['start_date'] ?? null,
         'due_date'       => $brief['due_date'] ?? null,
         'due_label'      => (string) ($brief['due_label'] ?? ''),
         'overdue'        => !empty($brief['overdue']),
@@ -779,6 +781,12 @@ function ws_channel_board($viewer, $channel, $options = array())
             break;
     }
 
+    // "By status" also feeds the Timeline view: each card names the tasks
+    // on the board it waits for (task_links.php), its arrows.
+    if ($group_by === 'status') {
+        $columns = ws_channel_board_with_links($columns, ws_task_links_map(array_map(function ($task) { return (int) $task['id']; }, $tasks)));
+    }
+
     $counts = array('tasks' => count($open), 'done_hidden' => $done_hidden);
 
     foreach ($columns as $entry) {
@@ -798,6 +806,35 @@ function ws_channel_board($viewer, $channel, $options = array())
         'stages'   => ($group_by === 'status') ? ws_channel_board_stage_options($can_manage, !empty($own_stages) ? count($own_stages) : count(ws_task_statuses())) : null,
         'stamp'    => ws_channel_board_stamp($channel),
     );
+}
+
+/**
+ * Puts on each card of the columns the tasks it waits for, keeping only
+ * those on the board, so the Timeline view draws an arrow for each. Pure.
+ *
+ * @param array[] $columns ws_channel_board() columns
+ * @param array   $links   ws_task_links_map(): task id => blocked_by, blocks
+ * @return array[] the columns, each card with blocked_by (int[])
+ */
+function ws_channel_board_with_links($columns, $links)
+{
+    $shown = array();
+
+    foreach ($columns as $column) {
+        foreach ((array) $column['items'] as $item) {
+            $shown[(int) $item['id']] = true;
+        }
+    }
+
+    foreach ($columns as $c => $column) {
+        foreach ((array) $column['items'] as $i => $item) {
+            $columns[$c]['items'][$i]['blocked_by'] = array_values(array_filter(array_map('intval', (array) ($links[(int) $item['id']]['blocked_by'] ?? array())), function ($id) use ($shown) {
+                return isset($shown[$id]);
+            }));
+        }
+    }
+
+    return $columns;
 }
 
 /**
