@@ -1,0 +1,765 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Workspace: a channel's own task fields and the board's share link</title>
+<link rel="stylesheet" href="../../../../pinegrap/assets/fonts/bootstrap-icons/bootstrap-icons.min.css">
+<style>
+@font-face { font-family: "Inter"; src: url("../../../../pinegrap/assets/fonts/inter/InterVariable.woff2") format("woff2"); font-weight: 100 900; }
+:root {
+  --bg: #ffffff; --surface: rgb(245,245,245); --card: #ffffff; --ink: #1a1c1e; --ink2: #5a656c; --ink3: #8a949a;
+  --rule: rgba(128,128,128,.18); --tint: rgba(128,128,128,.10); --tint2: rgba(128,128,128,.16);
+  --primary: #64b5f6; --primary-ink: #1565c0; --primary-subtle: #e3f2fd; --primary-line: #bbdefb; --on-accent: #1a1c1e;
+  --ok-ink: #2e7d32; --ok-subtle: #e8f5e9; --bad-ink: #c62828; --bad-subtle: #ffebee; --bad: #e57373;
+  --warn-ink: #8a6d00; --warn-subtle: #fff8e1; --info-ink: #006064; --info-subtle: #e0f7fa;
+  --violet-ink: #5e35b1; --violet-subtle: #ede7f6; --orange-ink: #b34a00; --orange-subtle: #fff1e2;
+  --shadow: 0 1px 2px rgba(0,0,0,.05), 0 1px 1px rgba(0,0,0,.03);
+  --lift: 0 14px 34px rgba(0,0,0,.18), 0 2px 6px rgba(0,0,0,.08);
+  --sheet: #eef0f2;
+  --r-btn: 999px; --r-col: 20px; --r-card: 16px; --r-field: 14px;
+}
+[data-theme="dark"] {
+  --bg: #16181b; --surface: #1e2125; --card: #272b30; --ink: #e8eaec; --ink2: #b3bcc2; --ink3: #808a91;
+  --rule: rgba(160,160,160,.20); --tint: rgba(160,160,160,.12); --tint2: rgba(160,160,160,.20);
+  --primary-ink: #90caf9; --primary-subtle: #10243a; --primary-line: #1e4976;
+  --ok-ink: #a5d6a7; --ok-subtle: #12261a; --bad-ink: #ef9a9a; --bad-subtle: #2e1719;
+  --warn-ink: #ffe082; --warn-subtle: #2c2511; --info-ink: #80deea; --info-subtle: #0d2a2e;
+  --violet-ink: #b39ddb; --violet-subtle: #211a35; --orange-ink: #ffb77d; --orange-subtle: #2d1c0e;
+  --shadow: 0 1px 2px rgba(0,0,0,.35);
+  --lift: 0 16px 38px rgba(0,0,0,.6);
+  --sheet: #0d0e10;
+}
+/* Board A keeps today's corners, for the difference. */
+.old { --r-btn: 11px; --r-col: 16px; --r-card: 13px; --r-field: 11px; }
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { font-family: "Inter", system-ui, sans-serif; font-size: 13.5px; line-height: 1.4; color: var(--ink); background: var(--sheet); padding: 28px; width: 1416px; -webkit-font-smoothing: antialiased; }
+.sheet-title { font-size: 24px; font-weight: 700; letter-spacing: -.02em; margin: 0 4px 6px; }
+.sheet-sub { color: var(--ink2); margin: 0 4px 28px; max-width: 1080px; }
+.frame-wrap { margin-bottom: 38px; }
+.frame-head { display: flex; align-items: baseline; gap: 12px; margin: 0 4px 12px; }
+.frame-letter { width: 30px; height: 30px; border-radius: 9px; background: var(--ink); color: var(--bg); font-weight: 700; display: inline-flex; align-items: center; justify-content: center; font-size: 15px; flex: none; align-self: center; }
+.frame-title { font-size: 19px; font-weight: 680; letter-spacing: -.01em; }
+.frame-sub { color: var(--ink2); font-size: 13.5px; }
+.frame { background: var(--bg); border: 1px solid var(--rule); border-radius: 22px; overflow: hidden; position: relative; }
+.pin { width: 18px; height: 18px; border-radius: 50%; background: #d81b60; color: #fff; font-size: 10.5px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; flex: none; font-style: normal; letter-spacing: 0; text-transform: none; }
+.grow { flex: 1; }
+
+/* the numbered list of changes under a board */
+.chg { margin: 14px 4px 0; border: 1px solid var(--rule); border-radius: 16px; overflow: hidden; background: var(--bg); font-size: 12.6px; }
+.chg-row { display: grid; grid-template-columns: 34px 170px 1fr 2.1fr 70px; gap: 12px; padding: 8px 12px; border-top: 1px solid var(--rule); align-items: start; }
+.chg-row:first-child { border-top: 0; font-weight: 680; color: var(--ink2); font-size: 11.5px; text-transform: uppercase; letter-spacing: .05em; background: var(--tint); }
+.chg-row b { font-weight: 640; }
+.chg-row .was { color: var(--ink2); }
+.chg-row .st { color: var(--violet-ink); font-weight: 640; }
+
+/* channel head, tabs, figures, toolbar */
+.ch-head { display: flex; align-items: center; gap: 12px; padding: 16px 22px 0; }
+.ch-name { font-size: 17px; font-weight: 680; letter-spacing: -.01em; }
+.ch-desc { color: var(--ink2); }
+.ch-faces { margin-left: auto; display: flex; align-items: center; gap: 10px; color: var(--ink2); font-size: 12.5px; }
+.tabs { display: inline-flex; gap: 2px; margin: 14px 22px 0; padding: 4px; background: var(--tint); border-radius: 999px; }
+.tab { padding: 7px 14px; border-radius: 999px; color: var(--ink2); font-weight: 540; display: flex; align-items: center; gap: 7px; position: relative; white-space: nowrap; }
+.tab.on { color: var(--ink); font-weight: 640; background: var(--bg); box-shadow: var(--shadow); }
+.tab .n { font-size: 11.5px; padding: 1px 7px; border-radius: 20px; background: var(--tint); color: var(--ink2); font-weight: 600; }
+.old .tabs { display: flex; gap: 4px; margin: 0; padding: 12px 16px 0; background: none; border-radius: 0; border-bottom: 1px solid var(--rule); }
+.old .tab { padding: 8px 12px 11px; border-radius: 0; background: none; box-shadow: none; }
+.old .tab.on::after { content: ""; position: absolute; left: 10px; right: 10px; bottom: -1px; height: 2.5px; border-radius: 2px; background: var(--primary); }
+.counts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; padding: 18px 22px 4px; }
+.count { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid var(--rule); border-radius: var(--r-card); background: var(--bg); }
+.tile { width: 36px; height: 36px; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center; font-size: 17px; flex: none; }
+.tile.sm { width: 28px; height: 28px; border-radius: 10px; font-size: 14px; }
+.t-blue { background: var(--primary-subtle); color: var(--primary-ink); }
+.t-amber { background: var(--warn-subtle); color: var(--warn-ink); }
+.t-rose { background: var(--bad-subtle); color: var(--bad-ink); }
+.t-green { background: var(--ok-subtle); color: var(--ok-ink); }
+.t-teal { background: var(--info-subtle); color: var(--info-ink); }
+.t-violet { background: var(--violet-subtle); color: var(--violet-ink); }
+.t-orange { background: var(--orange-subtle); color: var(--orange-ink); }
+.t-gray { background: var(--tint); color: var(--ink2); }
+.count .num { font-size: 21px; font-weight: 700; line-height: 1.05; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+.count .lbl { color: var(--ink2); font-size: 12.5px; }
+.bar { display: flex; align-items: center; gap: 8px; padding: 14px 22px; }
+.bar > .chip, .bar > .btn, .bar > .seg { flex: none; }
+.seg { display: inline-flex; background: var(--tint); border-radius: var(--r-btn); padding: 3px; }
+.seg span { padding: 6px 13px; border-radius: var(--r-btn); color: var(--ink2); font-weight: 560; display: inline-flex; gap: 7px; align-items: center; white-space: nowrap; }
+.seg span.on { background: var(--bg); color: var(--ink); box-shadow: var(--shadow); font-weight: 640; }
+.seg.full { display: flex; } .seg.full span { flex: 1; justify-content: center; padding: 6px 4px; }
+.chip { padding: 6px 12px; border-radius: 20px; border: 1px solid var(--rule); color: var(--ink2); font-weight: 540; white-space: nowrap; display: inline-flex; gap: 6px; align-items: center; background: var(--bg); }
+.chip.on { background: var(--primary-subtle); border-color: var(--primary-line); color: var(--primary-ink); font-weight: 640; }
+.sep { width: 1px; height: 22px; background: var(--rule); margin: 0 2px; }
+.search { display: inline-flex; align-items: center; gap: 8px; padding: 7px 13px; border-radius: var(--r-btn); background: var(--tint); color: var(--ink3); flex: 0 1 180px; min-width: 96px; white-space: nowrap; overflow: hidden; }
+.btn { padding: 7px 14px; border-radius: var(--r-btn); border: 1px solid var(--rule); font-weight: 600; display: inline-flex; gap: 7px; align-items: center; justify-content: center; white-space: nowrap; background: var(--bg); color: var(--ink); }
+.btn.primary { background: var(--primary); border-color: var(--primary); color: var(--on-accent); }
+.btn.danger { background: var(--bad); border-color: var(--bad); color: #1a1c1e; }
+.btn.quiet { border-color: transparent; color: var(--ink2); }
+.btn.sm { padding: 5px 12px; font-size: 12.5px; }
+.btn.flow i { color: var(--violet-ink); }
+.btn .n { font-size: 11.5px; padding: 0 7px; border-radius: 20px; background: var(--violet-subtle); color: var(--violet-ink); font-weight: 700; }
+.ib { width: 30px; height: 30px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; color: var(--ink2); flex: none; }
+.ib.on, .ib.fill { background: var(--tint2); color: var(--ink); }
+.ib.lg { width: 40px; height: 40px; font-size: 16px; }
+.inp { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 11px; border-radius: var(--r-field); border: 1px solid var(--rule); background: var(--bg); font-weight: 560; }
+.inp.focus { border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-subtle); }
+.inp.wide { display: flex; }
+.inp.num { width: 56px; height: 28px; justify-content: center; margin-left: auto; font-variant-numeric: tabular-nums; }
+.inp mark { background: var(--primary-subtle); color: var(--ink); border-radius: 3px; padding: 0 1px; }
+.sel-box { padding: 6px 12px; border-radius: var(--r-btn); border: 1px solid var(--rule); display: inline-flex; gap: 8px; align-items: center; font-weight: 560; white-space: nowrap; }
+.sel-box .bi-chevron-down { font-size: 11px; color: var(--ink3); }
+
+/* columns and cards */
+.cols { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; padding: 0 22px 22px; align-items: start; }
+.cols.own { grid-template-columns: repeat(4, minmax(0, 1fr)) 150px minmax(0, 1fr); gap: 12px; }
+.col { background: var(--surface); border-radius: var(--r-col); padding: 10px; min-height: 120px; position: relative; }
+.col-head { display: flex; align-items: center; gap: 8px; padding: 4px 4px 10px 6px; min-height: 40px; }
+.dot { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+.d-gray, .d-todo { background: #90a4ae; } .d-blue, .d-doing { background: #64b5f6; } .d-amber, .d-waiting { background: #ffd54f; } .d-green, .d-done { background: #81c784; }
+.d-teal { background: #4dd0e1; } .d-orange { background: #ffb74d; } .d-rose, .d-cancelled { background: #e57373; } .d-violet { background: #9575cd; }
+.col-name { font-weight: 660; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.col-count { font-size: 12px; color: var(--ink2); background: var(--tint2); padding: 1px 8px; border-radius: 20px; font-weight: 640; font-variant-numeric: tabular-nums; }
+.col-count.over { background: var(--warn-subtle); color: var(--warn-ink); }
+.col-tools { margin-left: auto; display: flex; gap: 4px; align-items: center; }
+.col-flow { display: flex; align-items: center; gap: 7px; margin: 0 2px 10px; padding: 6px 10px; border-radius: 12px; background: var(--violet-subtle); color: var(--violet-ink); font-size: 12px; font-weight: 560; }
+.hint { color: var(--ink3); font-size: 11.5px; margin: -4px 6px 10px; }
+.list { display: flex; flex-direction: column; gap: 9px; }
+.card { background: var(--card); border: 1px solid var(--rule); border-radius: var(--r-card); padding: 11px 12px 10px; box-shadow: var(--shadow); overflow: hidden; }
+.cover { margin: -11px -12px 10px; aspect-ratio: 16 / 9; position: relative; overflow: hidden; }
+.cv-a { background: linear-gradient(160deg, #b3e5fc 0%, #81d4fa 45%, #4fc3f7 100%); }
+.cv-b { background: linear-gradient(200deg, #ffe0b2 0%, #ffcc80 50%, #ffab91 100%); }
+.cover::before { content: ""; position: absolute; left: -10%; right: 30%; bottom: -55%; height: 100%; border-radius: 50%; background: rgba(255,255,255,.35); }
+.cover::after { content: ""; position: absolute; right: 12%; top: 16%; width: 15%; aspect-ratio: 1; border-radius: 50%; background: rgba(255,255,255,.75); }
+.card-top { display: flex; align-items: center; gap: 7px; margin-bottom: 5px; color: var(--ink3); font-size: 11.5px; }
+.num-id { font-variant-numeric: tabular-nums; font-weight: 600; letter-spacing: .01em; }
+.prio { margin-left: auto; font-size: 11px; font-weight: 680; padding: 1px 8px; border-radius: 20px; display: inline-flex; gap: 5px; align-items: center; }
+.prio.urgent { background: var(--bad-subtle); color: var(--bad-ink); }
+.prio.high { background: var(--warn-subtle); color: var(--warn-ink); }
+.title { font-weight: 620; font-size: 13.8px; line-height: 1.32; letter-spacing: -.005em; }
+.tags { display: flex; gap: 5px; margin-top: 8px; flex-wrap: wrap; }
+.tag { font-size: 11.2px; padding: 1.5px 8px; border-radius: 7px; background: var(--tint); color: var(--ink2); font-weight: 560; }
+.lab { font-size: 11.2px; line-height: 17px; height: 20px; padding: 1.5px 9px; border-radius: 999px; font-weight: 580; white-space: nowrap; display: inline-flex; align-items: center; gap: 5px; }
+.lab.more { background: var(--tint); color: var(--ink2); }
+.colchip { font-size: 11.2px; height: 20px; padding: 1.5px 9px 1.5px 7px; border-radius: 999px; background: var(--tint); color: var(--ink2); font-weight: 580; display: inline-flex; align-items: center; gap: 6px; }
+.colchip .dot { width: 7px; height: 7px; }
+.meta { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 9px; margin-top: 10px; color: var(--ink2); font-size: 12px; }
+.meta > span { white-space: nowrap; flex: none; display: inline-flex; gap: 4px; align-items: center; }
+.due { display: inline-flex; gap: 5px; align-items: center; padding: 2px 8px; border-radius: 8px; background: var(--tint); font-weight: 580; white-space: nowrap; }
+.due.soon { background: var(--warn-subtle); color: var(--warn-ink); }
+.due.late { background: var(--bad-subtle); color: var(--bad-ink); }
+.due.fin { background: var(--ok-subtle); color: var(--ok-ink); }
+.steps { display: inline-flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; }
+.steps .track { width: 30px; height: 4px; border-radius: 3px; background: var(--tint2); overflow: hidden; display: inline-block; }
+.steps .track b { display: block; height: 100%; background: var(--primary); border-radius: 3px; }
+.faces { margin-left: auto; display: inline-flex; }
+.face { width: 22px; height: 22px; border-radius: 50%; font-size: 10.5px; font-weight: 700; color: #1a1c1e; display: inline-flex; align-items: center; justify-content: center; border: 2px solid var(--card); margin-left: -6px; flex: none; }
+.face:first-child { margin-left: 0; }
+.f-E { background: #90caf9; } .f-A { background: #f48fb1; } .f-M { background: #a5d6a7; } .f-S { background: #ffcc80; } .f-more { background: var(--tint2); color: var(--ink2); }
+.ch-faces .face { border-color: var(--bg); width: 24px; height: 24px; }
+.card.done .title { color: var(--ink2); font-weight: 560; }
+.card.drag { box-shadow: var(--lift); transform: rotate(-2.2deg) translate(10px, -4px); border-color: var(--primary-line); position: relative; z-index: 3; }
+.slot { border: 1.5px dashed var(--primary); background: var(--primary-subtle); border-radius: var(--r-card); min-height: 54px; padding: 8px; display: flex; align-items: center; justify-content: center; text-align: center; color: var(--primary-ink); font-size: 12px; font-weight: 600; gap: 7px; }
+.add { display: flex; align-items: center; gap: 7px; padding: 8px 8px 4px; color: var(--ink3); font-weight: 560; font-size: 12.5px; }
+.more { padding: 8px 8px 2px; color: var(--primary-ink); font-weight: 600; font-size: 12.5px; }
+.addcol { border: 1.5px dashed var(--tint2); border-radius: var(--r-col); min-height: 120px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; color: var(--ink2); font-weight: 600; text-align: center; padding: 10px; }
+.addcol i { font-size: 18px; color: var(--ink3); }
+
+/* menus, pickers, small forms */
+.menu { background: var(--bg); border: 1px solid var(--rule); border-radius: 16px; box-shadow: var(--lift); padding: 6px; width: 248px; }
+.menu.float { position: absolute; top: 46px; right: 8px; z-index: 4; }
+.mi { display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 0 10px; border-radius: 10px; font-weight: 540; }
+.mi > i { width: 16px; text-align: center; color: var(--ink2); }
+.mi.hov { background: var(--tint); }
+.mi.bad, .mi.bad > i { color: var(--bad-ink); }
+.mi.off { opacity: .45; }
+.mi .tick { margin-left: auto; color: var(--primary-ink); }
+.mi.wrap { flex-wrap: wrap; padding-top: 8px; padding-bottom: 9px; }
+.tones { flex-basis: 100%; display: flex; gap: 8px; padding-left: 26px; }
+.tones b { width: 18px; height: 18px; border-radius: 50%; display: block; }
+.tones b.cur { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--ink2); }
+.mdiv { height: 1px; background: var(--rule); margin: 5px 4px; }
+.mg { font-size: 11.5px; font-weight: 680; color: var(--ink3); text-transform: uppercase; letter-spacing: .05em; padding: 9px 10px 4px; display: flex; gap: 6px; align-items: center; }
+.box { width: 16px; height: 16px; border-radius: 5px; border: 1.5px solid var(--ink3); flex: none; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; }
+.box.on { background: var(--primary); border-color: var(--primary); color: #1a1c1e; }
+.box.lock { background: var(--ok-subtle); border-color: var(--ok-ink); color: var(--ok-ink); }
+.addform { background: var(--bg); border: 1px solid var(--primary-line); border-radius: var(--r-col); padding: 14px; display: flex; flex-direction: column; gap: 8px; box-shadow: var(--shadow); }
+.fl { font-size: 12px; color: var(--ink2); font-weight: 580; margin-top: 2px; }
+.fact { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; }
+.states { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; padding: 22px; align-items: start; }
+.cap { display: flex; gap: 8px; align-items: center; font-weight: 640; margin-bottom: 10px; }
+.cap small { font-weight: 480; color: var(--ink2); font-size: 12.5px; }
+.dlg { background: var(--bg); border: 1px solid var(--rule); border-radius: 20px; box-shadow: var(--lift); padding: 20px; }
+.dlg-title { font-size: 16px; font-weight: 680; letter-spacing: -.01em; }
+.dlg-text { color: var(--ink2); margin: 6px 0 14px; }
+.dlg-foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+
+/* board D */
+.cards-row { display: grid; grid-template-columns: repeat(4, 262px); gap: 22px; padding: 22px 22px 6px; align-items: start; }
+.big-row { display: flex; gap: 34px; padding: 16px 22px 26px; align-items: flex-start; }
+.big { zoom: 1.8; width: 262px; flex: none; }
+.measures { display: grid; grid-template-columns: 1fr 1fr; gap: 9px 26px; font-size: 12.8px; color: var(--ink2); padding-top: 4px; }
+.measures b { color: var(--ink); font-weight: 620; }
+.measures div { padding-left: 12px; border-left: 2px solid var(--tint2); }
+
+/* board F: the task drawer in slices */
+.slices { display: grid; grid-template-columns: 330px 1fr 1fr; gap: 18px; padding: 22px; align-items: start; }
+.drw { border: 1px solid var(--rule); border-radius: 20px; padding: 14px 20px 18px; background: var(--bg); position: relative; }
+.drw-head { display: flex; align-items: center; gap: 8px; min-height: 40px; color: var(--ink2); }
+.stc { height: 28px; padding: 0 11px 0 10px; border-radius: 14px; display: inline-flex; align-items: center; gap: 7px; font-weight: 640; font-size: 12.8px; }
+.stc .bi-chevron-down { font-size: 10px; }
+.drw-title { font-size: 20px; line-height: 26px; font-weight: 650; letter-spacing: -.015em; margin: 8px 0 2px; }
+.partof { color: var(--ink2); font-size: 12.5px; margin-bottom: 8px; }
+.partof a { color: var(--primary-ink); font-weight: 600; }
+.vr { display: flex; align-items: center; min-height: 44px; border-top: 1px solid var(--rule); gap: 12px; }
+.vr > label { width: 132px; flex: none; color: var(--ink2); }
+.vr .val { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; padding: 8px 0; }
+.vr.open { background: var(--tint); margin: 0 -10px; padding: 0 10px; border-radius: 12px; border-top-color: transparent; }
+.quiet { color: var(--ink3); }
+.picker { margin: 4px 0 10px 144px; width: 280px; }
+.picker .inp { height: 34px; }
+.sect { font-size: 11.5px; font-weight: 680; color: var(--ink3); text-transform: uppercase; letter-spacing: .05em; margin: 14px 0 8px; }
+.ck { display: flex; align-items: center; gap: 10px; min-height: 36px; }
+.ck .t { flex: 1; }
+.ck.done .t { color: var(--ink3); text-decoration: line-through; }
+.subtag { display: inline-flex; align-items: center; gap: 7px; height: 26px; padding: 0 9px 0 8px; border-radius: 999px; border: 1px solid var(--rule); font-size: 12px; font-weight: 580; }
+.subtag .face { width: 18px; height: 18px; font-size: 9.5px; border: 0; margin: 0; }
+.fold { display: flex; align-items: center; gap: 10px; min-height: 48px; border-top: 1px solid var(--rule); font-weight: 640; }
+.fold .n { font-size: 11.5px; padding: 1px 7px; border-radius: 20px; background: var(--tint); color: var(--ink2); font-weight: 600; }
+.fold .bi-chevron-right, .fold .bi-chevron-down { margin-left: auto; color: var(--ink3); font-size: 12px; }
+.files { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding-bottom: 12px; position: relative; }
+.fcard { display: flex; align-items: center; gap: 9px; padding: 7px 4px 7px 7px; border: 1px solid var(--rule); border-radius: 14px; min-width: 0; }
+.fcard .th { width: 44px; height: 44px; border-radius: 10px; flex: none; display: flex; align-items: center; justify-content: center; font-size: 18px; }
+.fcard .nm { font-weight: 600; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fcard .sz { color: var(--ink3); font-size: 11.5px; display: flex; gap: 5px; align-items: center; }
+.fcard > div { min-width: 0; flex: 1; }
+.addfile { border: 1.5px dashed var(--tint2); border-radius: 14px; display: flex; align-items: center; justify-content: center; gap: 7px; color: var(--ink2); font-weight: 600; min-height: 60px; }
+.files .menu { position: absolute; right: 0; top: 52px; width: 200px; z-index: 3; }
+
+/* board G: the import window */
+.imp { display: grid; grid-template-columns: 290px 1fr 1.25fr 1fr; gap: 18px; padding: 22px; align-items: start; }
+.trow { display: flex; align-items: center; gap: 11px; padding: 9px 10px; border-radius: 14px; border: 1px solid var(--rule); margin-top: 8px; font-weight: 600; }
+.trow small { display: block; font-weight: 480; color: var(--ink2); font-size: 12px; }
+.trow.sel { border-color: var(--primary-line); background: var(--primary-subtle); }
+.trow > .bi-chevron-right { margin-left: auto; color: var(--ink3); font-size: 12px; }
+.drop { border: 1.5px dashed var(--tint2); border-radius: 16px; padding: 26px 14px; text-align: center; color: var(--ink2); }
+.drop i { font-size: 26px; color: var(--ink3); display: block; margin-bottom: 8px; }
+.drop b { color: var(--ink); font-weight: 640; display: block; }
+.how { color: var(--ink2); font-size: 12.5px; margin-top: 12px; }
+.sumline { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 4px; }
+.sumline span { padding: 3px 10px; border-radius: 999px; background: var(--tint); font-weight: 600; font-size: 12.3px; }
+.maprow { display: flex; align-items: center; gap: 10px; min-height: 42px; border-top: 1px solid var(--rule); }
+.maprow .nm { flex: 1; font-weight: 560; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.maprow .nm small { color: var(--ink3); font-weight: 480; }
+.swrow { display: flex; align-items: center; gap: 10px; min-height: 44px; border-top: 1px solid var(--rule); }
+.sw { margin-left: auto; width: 36px; height: 21px; border-radius: 20px; background: var(--tint2); position: relative; flex: none; }
+.sw::after { content: ""; position: absolute; top: 2.5px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--bg); box-shadow: 0 1px 2px rgba(0,0,0,.25); }
+.sw.on { background: var(--primary); } .sw.on::after { left: 17px; background: #fff; }
+.prog { height: 8px; border-radius: 6px; background: var(--tint2); overflow: hidden; margin: 14px 0 8px; }
+.prog b { display: block; height: 100%; width: 62%; background: var(--primary); border-radius: 6px; }
+.okline { display: flex; gap: 10px; align-items: center; font-weight: 640; }
+.okline i { color: var(--ok-ink); font-size: 20px; }
+
+/* board H: phone width */
+.phones { display: flex; gap: 26px; padding: 4px 0 0; align-items: flex-start; }
+.phone { width: 390px; height: 800px; flex: none; border-radius: 34px; position: relative; }
+.phone .ch-head { padding: 14px 14px 0; gap: 10px; }
+.phone .tabs { margin: 12px 14px 0; display: flex; }
+.phone .tab { padding: 9px 11px; flex: 1; justify-content: center; }
+.phone .counts { display: flex; overflow: hidden; padding: 14px 14px 2px; gap: 10px; }
+.phone .count { flex: none; width: 168px; }
+.phone .bar { flex-wrap: wrap; padding: 12px 14px; gap: 8px; }
+.phone .bar .line { display: flex; gap: 8px; width: 100%; align-items: center; overflow: hidden; }
+.phone .search { flex: 1; width: auto; height: 40px; }
+.phone .btn { min-height: 40px; }
+.phone .seg span { padding: 9px 14px; }
+.phone .chip { padding: 9px 13px; }
+.phone .cols { display: flex; overflow: hidden; padding: 0 14px 16px; gap: 10px; }
+.phone .col { flex: none; width: 292px; }
+.dimmed { opacity: .38; filter: saturate(.7); }
+.bsheet { position: absolute; left: 0; right: 0; bottom: 0; background: var(--bg); border-radius: 26px 26px 0 0; box-shadow: var(--lift); border-top: 1px solid var(--rule); padding: 8px 12px 22px; }
+.grab { width: 40px; height: 4px; border-radius: 3px; background: var(--tint2); margin: 2px auto 10px; }
+.bs-title { display: flex; align-items: center; gap: 8px; font-weight: 680; font-size: 15px; padding: 2px 10px 8px; }
+.bsheet .mi { min-height: 48px; font-size: 14.5px; border-radius: 14px; }
+.bsheet .tones b { width: 30px; height: 30px; } .bsheet .tones { gap: 10px; padding: 4px 0 0 26px; }
+.bsheet .inp.num { height: 40px; width: 72px; }
+.phone .drw { border: 0; border-radius: 0; padding: 10px 16px; }
+.phone .vr > label { width: 104px; }
+.side-notes { display: flex; flex-direction: column; gap: 12px; color: var(--ink2); font-size: 13px; padding-top: 6px; }
+
+/* this sheet's own parts, from the tokens above */
+.slices.three { grid-template-columns: 1.15fr 1fr .92fr; }
+.who { display: inline-flex; align-items: center; gap: 6px; margin-right: 6px; }
+.who .face { border: 0; margin: 0; }
+.vr.end .val { margin-left: auto; }
+.vr.edit .val { flex: 1; }
+.fig { font-variant-numeric: tabular-nums; font-weight: 620; }
+.lab .dot, .fline .dot { width: 7px; height: 7px; }
+.drw-foot { display: flex; align-items: center; gap: 8px; border-top: 1px solid var(--rule); padding-top: 13px; }
+.qlink { display: inline-flex; align-items: center; gap: 7px; color: var(--ink2); font-weight: 580; font-size: 12.5px; }
+.fline { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; margin-top: 8px; font-size: 12px; color: var(--ink3); }
+.fline > span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.fline b { color: var(--ink); font-weight: 560; font-variant-numeric: tabular-nums; }
+.fline .bi { color: var(--ink); }
+.ftypes { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 22px; padding: 0 22px 20px; }
+.ftypes .cap { margin: 0; }
+.ftypes .fline { margin: 0; }
+.dlg.win { position: relative; }
+.dlg-head { display: flex; align-items: center; gap: 10px; }
+.fhead { display: flex; align-items: center; gap: 11px; padding: 12px 0 6px; font-size: 11.5px; font-weight: 680; color: var(--ink3); text-transform: uppercase; letter-spacing: .05em; }
+.fhead .sp { width: 30px; flex: none; }
+.frow { display: flex; align-items: center; gap: 11px; min-height: 52px; border-top: 1px solid var(--rule); position: relative; }
+.frow .nm { font-weight: 600; min-width: 0; }
+.frow .nm small { display: block; font-weight: 480; color: var(--ink2); font-size: 12px; }
+.frow .menu { position: absolute; top: 44px; right: 0; z-index: 4; width: 216px; }
+.ffoot { display: flex; align-items: center; gap: 12px; border-top: 1px solid var(--rule); padding-top: 14px; }
+.ffoot small { color: var(--ink3); font-size: 12.5px; }
+.two { display: grid; grid-template-columns: minmax(0, 1fr) 200px; gap: 12px; align-items: start; }
+.two > div { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.ta { border: 1px solid var(--rule); border-radius: var(--r-field); padding: 8px 11px; font-weight: 560; line-height: 1.6; min-height: 82px; background: var(--bg); }
+.sel-box.wide { display: flex; }
+.sel-box.wide .bi-chevron-down { margin-left: auto; }
+.sel-box.focus { border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-subtle); }
+.sel-box > .bi:first-child { color: var(--ink2); }
+.flowrow { display: grid; grid-template-columns: 340px 1fr; gap: 34px; padding: 22px; align-items: start; }
+.node { border: 1px solid var(--rule); border-radius: var(--r-col); padding: 14px; background: var(--bg); box-shadow: var(--shadow); }
+.node + .node { margin-top: 14px; }
+.node-head { display: flex; align-items: center; gap: 10px; font-weight: 660; margin-bottom: 12px; }
+.node .menu { width: auto; margin-top: 8px; }
+.cond { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.note { display: flex; gap: 8px; align-items: center; color: var(--ink3); font-size: 12.5px; margin-top: 12px; }
+.btn.quiet.hov { background: var(--tint); color: var(--ink); }
+.bar .btn.quiet { position: relative; padding-left: 9px; padding-right: 9px; }
+.pin.over { position: absolute; top: -8px; right: -6px; }
+.bar .search { min-width: 72px; }
+.bar.end { border-bottom: 1px solid var(--rule); padding-top: 18px; padding-bottom: 18px; }
+.bar.end .cap { margin: 0; white-space: nowrap; }
+.bar.end .search { flex-basis: 180px; }
+.btn.quiet.bad { color: var(--bad-ink); }
+.pair { display: flex; justify-content: center; gap: 34px; padding: 22px 22px 30px; align-items: flex-start; }
+.pair > div { width: 440px; flex: none; }
+.swrow small, .dlg small.help { display: block; color: var(--ink3); font-size: 12.5px; font-weight: 480; }
+.inp.ro { display: flex; background: var(--tint); color: var(--ink2); font-size: 12.5px; white-space: nowrap; overflow: hidden; height: 36px; }
+.pg-head { display: flex; align-items: center; gap: 12px; padding: 14px 22px; }
+.pg-head .ch-name { white-space: nowrap; }
+.pg-end { margin-left: auto; color: var(--ink2); font-size: 12.5px; white-space: nowrap; }
+.cols.pg { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
+.cols.pg3 { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.pg .col, .pg3 .col { min-height: 0; padding-bottom: 12px; }
+.under { display: grid; grid-template-columns: 1.9fr 1fr; gap: 18px; margin-top: 20px; align-items: stretch; }
+.under.one { grid-template-columns: 1fr; margin-top: 0; }
+.under > div { display: flex; flex-direction: column; }
+.under .cap { margin: 0 4px 10px; }
+.under .frame { flex: 1; }
+.pg-msg { display: flex; align-items: center; justify-content: center; height: 100%; min-height: 220px; padding: 22px; color: var(--ink2); font-size: 15px; font-weight: 560; text-align: center; }
+.phone .pg-head { padding: 14px; gap: 10px; }
+.phone .pick { margin: 0 14px 12px; }
+.phone .pick .sel-box { padding: 10px 14px; }
+.phone .onecol { padding: 0 14px 16px; }
+.bsheet .fhead .sp { width: 40px; }
+.bsheet .frow { min-height: 58px; }
+.bsheet .frow, .bsheet .fhead, .bsheet .ffoot { margin: 0 10px; }
+.bsheet .ffoot { flex-direction: column; align-items: stretch; text-align: center; gap: 10px; }
+.phone .onecol .col { width: auto; padding-bottom: 10px; min-height: 0; }
+</style>
+</head>
+<body>
+<p class="sheet-title">The channel Board: a channel's own task fields and the board's share link</p>
+<p class="sheet-sub">The screens of plan <b>workspace-board-depth</b>, steps BD10b (the fields in the task drawer, the window “Task fields”, the card), BD10c (a Flows condition on a field) and BD12 (the share link and its page). Every board has a numbered list of its changes; a red pin on a board names the line. The sample channel “winter-campaign” has six fields; “Budget” and “Stage” are on the card. Tasks, names, figures and dates are examples. <b>?theme=dark</b> gives the dark look, <b>?f=B</b> one board, <b>?lang=tr</b> Turkish labels, <b>?notes=0</b> the boards without the lists.</p>
+<div id="root"></div>
+<script>
+var q = new URLSearchParams(location.search);
+if (q.get('theme') === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
+var only = q.get('f'), TRL = q.get('lang') === 'tr', NONOTES = q.get('notes') === '0';
+var TR = {
+  'Messages': 'Mesajlar', 'Board': 'Pano', 'Decisions': 'Kararlar', 'Files': 'Dosyalar', 'Summary': 'Özet', 'Memory': 'Bellek', 'List': 'Liste',
+  'winter-campaign': 'kis-kampanyasi', 'Getting the winter campaign ready': 'Kış kampanyası hazırlığı', '8 people': '8 kişi',
+  'Open tasks': 'Açık görevler', 'Due this week': 'Bu hafta bitecek', 'Overdue': 'Gecikmiş', 'Done in the last 7 days': 'Son 7 günde biten',
+  'By status': 'Duruma göre', 'By person': 'Kişiye göre', 'By date': 'Tarihe göre', 'By label': 'Etikete göre',
+  'Search the cards': 'Kartlarda ara', 'Only mine': 'Benimkiler', 'Filter': 'Süz', 'Automations': 'Otomasyonlar', 'New task': 'Yeni görev',
+  'To do': 'Yapılacak', 'In progress': 'Yapılıyor', 'Waiting': 'Bekliyor', 'Done': 'Bitti', 'Cancelled': 'İptal',
+  'Ideas': 'Fikirler', 'Design': 'Tasarım', 'Copy': 'Metin', 'Approval': 'Onay', 'Review': 'İnceleme',
+  'New task in this column': 'Bu sütuna yeni görev', '12 finished earlier': '12 görev daha önce bitti', 'Add a column': 'Sütun ekle',
+  'A task that comes here: write to the channel': 'Buraya gelen görev: kanala yaz',
+  'Drop here: status becomes': 'Buraya bırak: durum şu olur:', 'Drop here: goes to': 'Buraya bırak: şuraya gider:', 'Drop here: gets the label': 'Buraya bırak: şu etiketi alır:',
+  'Urgent': 'Acil', 'High': 'Yüksek', 'Normal': 'Normal',
+  'Winter campaign landing page copy': 'Kış kampanyası açılış sayfası metni', 'Reshoot the product photos': 'Ürün fotoğraflarını yeniden çek', 'Clean the newsletter list': 'Bülten listesini temizle',
+  'Set up the discount codes': 'İndirim kodlarını kur', 'Home page banner design': 'Ana sayfa afiş tasarımı', 'Ad pictures (3 sizes)': 'Reklam görselleri (3 boyut)',
+  'Update the shipping texts': 'Kargo metinlerini güncelle', 'Product page texts': 'Ürün sayfası metinleri', 'Campaign budget approval': 'Kampanya bütçe onayı',
+  'Price list from the supplier': 'Tedarikçiden fiyat listesi', 'Campaign calendar': 'Kampanya takvimi', 'Colour palette choice': 'Renk paleti seçimi',
+  'Campaign': 'Kampanya', 'Pictures': 'Görseller', 'E-mail': 'E-posta', 'Store': 'Mağaza', 'Home page': 'Ana sayfa', 'Print': 'Baskı', 'Client waiting': 'Müşteri bekliyor', 'No label': 'Etiketsiz', 'Launch': 'Lansman',
+  'Tomorrow': 'Yarın', 'Today': 'Bugün', '2 days late': '2 gün gecikti', '1 day late': '1 gün gecikti', 'Done yesterday': 'Dün bitti', '28 Nov': '28 Kas', '2 Dec': '2 Ara', '30 Nov': '30 Kas', '27 Nov': '27 Kas', '29 Nov': '29 Kas', '22 Nov': '22 Kas',
+  'Rename': 'Yeniden adlandır', 'Colour': 'Renk', 'Work limit': 'İş sınırı', 'Move left': 'Sola taşı', 'Move right': 'Sağa taşı', 'Delete the column': 'Sütunu sil',
+  'Enter saves · Esc gives up': 'Enter kaydeder · Esc vazgeçer', 'Column name': 'Sütun adı', 'Status': 'Durum', 'Cancel': 'Vazgeç', 'Add': 'Ekle', 'Delete': 'Sil',
+  'Delete the column “Copy”?': '“Metin” sütunu silinsin mi?', 'Its 4 tasks go to “Design”.': 'İçindeki 4 görev “Tasarım” sütununa geçer.',
+  'The menu, open': 'Menü açık', 'Rename, in place': 'Yerinde yeniden adlandırma', '“Add a column”, open': '“Sütun ekle” açık', '“Delete the column” asks': '“Sütunu sil” sorar',
+  'At rest, with a cover': 'Kapaklı kart', 'Without a cover': 'Kapaksız kart', 'In My Tasks’ Board': 'Görevlerim panosunda', 'Lifted': 'Sürüklenirken',
+  'Responsible people': 'Sorumlular', 'Due': 'Bitiş', 'Task priority': 'Görev önceliği', 'Labels': 'Etiketler', 'Channel': 'Kanal', 'None': 'Yok',
+  'Part of': 'Şunun parçası:', 'Search or make a label': 'Etiket ara ya da oluştur', 'Team': 'Ekip', 'This channel': 'Bu kanal', 'Make a label “Launch”': '“Lansman” etiketini oluştur',
+  'Make': 'Oluştur', 'Name': 'Ad', 'Description': 'Açıklama', 'Make a task': 'Görev yap', 'Tagged records': 'Etiketlenen kayıtlar', 'Notes': 'Notlar',
+  'Collect the carrier’s new prices': 'Kargo firmasının yeni fiyatlarını topla', 'Rewrite the delivery times': 'Teslim sürelerini yeniden yaz', 'Translate the texts': 'Metinleri çevir', 'Check the returns text': 'İade metnini denetle',
+  'Use as cover': 'Kapak yap', 'Open': 'Aç', 'Download': 'İndir', 'Add a file': 'Dosya ekle', 'Cover': 'Kapak',
+  'New channel': 'Yeni kanal', 'Empty channel': 'Boş kanal', 'Campaign channel': 'Kampanya kanalı', 'Customer project': 'Müşteri projesi', 'From a Trello board': 'Trello panosundan',
+  'Start with nothing': 'Hiçbir şey olmadan başla', '4 columns, 6 tasks': '4 sütun, 6 görev', '5 columns, 9 tasks': '5 sütun, 9 görev', 'Bring its lists, cards and labels': 'Listelerini, kartlarını ve etiketlerini getir',
+  'Import a Trello board': 'Trello panosu içe aktar', 'Drop the board’s JSON file here': 'Panonun JSON dosyasını buraya bırakın', 'or choose a file': 'ya da dosya seçin',
+  'In Trello: the board’s menu, “Print, export and share”, “Export as JSON”. One board a file, 20 MB at most.': 'Trello’da: pano menüsü, “Yazdır, dışa aktar ve paylaş”, “JSON olarak dışa aktar”. Dosya başına bir pano, en çok 20 MB.',
+  '6 lists': '6 liste', '84 cards': '84 kart', '9 labels': '9 etiket', '5 people': '5 kişi', 'Lists': 'Listeler', 'People': 'Kişiler', '3 more': '3 tane daha', '2 more': '2 tane daha',
+  'Nobody': 'Kimse', 'Bring archived cards as cancelled': 'Arşivlenmiş kartları iptal olarak getir', '3 warnings': '3 uyarı', 'Import': 'İçe aktar', 'Importing': 'İçe aktarılıyor',
+  '52 of 84 cards': '84 kartın 52’si', '84 tasks in 6 columns': '6 sütunda 84 görev', 'Open the channel': 'Kanalı aç', 'Choose the file': 'Dosyayı seç', 'Check': 'Denetle', 'Where it starts': 'Başladığı yer',
+  'The board today': 'Pano bugün', 'For the difference: five fixed columns, gray tags, today’s corners': 'Fark için: beş sabit sütun, gri etiketler, bugünkü köşeler',
+  'A board with its own columns': 'Kendi sütunları olan pano', '“By status” draws the channel’s columns (BD2); the cards carry labels and covers (BD5, BD7)': '“Duruma göre” kanalın kendi sütunlarını çizer; kartlarda etiket ve kapak var',
+  'A column’s menu': 'Sütun menüsü', 'Opened from “⋯”; rename in place; add; delete': '“⋯” ile açılır; yerinde yeniden adlandırma; ekleme; silme',
+  'The card': 'Kart', 'One card everywhere: cover, labels, the column’s name outside its column, files': 'Her yerde tek kart: kapak, etiketler, sütunu dışında sütun adı, dosyalar',
+  'Grouped “By label”': '“Etikete göre” gruplama', 'The fourth grouping of the Board tab': 'Pano sekmesinin dördüncü gruplaması',
+  'The task drawer': 'Görev çekmecesi', 'The status control with columns; “Labels” and its picker; a checklist item’s sub-task; “Files”': 'Sütunlu durum denetimi; “Etiketler” ve seçicisi; yapılacak maddesinin alt görevi; “Dosyalar”',
+  'Import of a Trello board': 'Trello panosunu içe aktarma', 'Where a channel is made; one dialog in three states': 'Kanalın oluşturulduğu yerde; üç durumlu tek pencere',
+  'Phone width': 'Telefon genişliği', 'B, C and F at 390 px': 'B, C ve F, 390 px',
+  'Backlog': 'Bekleyen işler', 'This week': 'Bu hafta', 'cards': 'kart', 'Move to': 'Şuraya taşı'
+};
+/* the labels of this sheet's own parts */
+var TR_OWN = {
+  'Fields': 'Alanlar', 'Task fields': 'Görev alanları', 'On the card': 'Kartta', 'Share': 'Paylaş',
+  'Budget': 'Bütçe', 'Stage': 'Aşama', 'Client': 'Müşteri', 'Print deadline': 'Baskı teslim tarihi', 'Approved by': 'Onaylayan', 'Invoice sent': 'Fatura gönderildi',
+  'Draft': 'Taslak', 'Approved': 'Onaylandı', '5 Dec': '5 Ara',
+  'Text': 'Metin', 'Number': 'Sayı', 'Money': 'Para', 'Date': 'Tarih', 'Person (team member)': 'Kişi (ekip üyesi)', 'Checkbox': 'Onay kutusu',
+  '6 of 10': '10 alanın 6’sı', '5 of 10': '10 alanın 5’i', 'Add a field': 'Alan ekle', 'Two fields can be on the card.': 'Kartta iki alan gösterilebilir.',
+  'Choices': 'Seçenekler', 'Move up': 'Yukarı taşı', 'Move down': 'Aşağı taşı', 'Delete the field': 'Alanı sil',
+  'Delete “Client”?': '“Müşteri” silinsin mi?', '14 tasks hold a value; the values go with it.': '14 görevde değeri var; değerler de onunla birlikte silinir.',
+  'Type': 'Tür', 'Choices, one a line': 'Seçenekler, her satıra bir tane', 'The type is chosen once.': 'Tür bir kez seçilir.',
+  'Only if': 'Yalnızca şu durumda', 'Choose a value': 'Bir değer seçin', 'Task': 'Görev', 'Title': 'Başlık', 'Column': 'Sütun', 'Due date': 'Bitiş tarihi', 'Person': 'Kişi',
+  'is': 'eşittir', 'is greater than': 'daha büyüktür', 'Listed when the flow’s start names a channel.': 'Akışın başlangıcı bir kanalı belirtiyorsa listelenir.',
+  'Share the board': 'Panoyu paylaş', 'Anyone with the link reads this board’s columns and cards. Descriptions, notes and files are never shown.': 'Bağlantıya sahip herkes bu panonun sütunlarını ve kartlarını okur. Açıklamalar, notlar ve dosyalar hiçbir zaman gösterilmez.',
+  'The link ends after': 'Bağlantının süresi', '1 day': '1 gün', '7 days': '7 gün', '30 days': '30 gün',
+  'Show people’s names': 'Kişilerin adlarını göster', 'Off: cards show no faces and no names.': 'Kapalıyken kartlarda yüz de ad da görünmez.', 'Create the link': 'Bağlantıyı oluştur',
+  'The link is shown once. Copy it now.': 'Bağlantı yalnızca bir kez gösterilir. Şimdi kopyalayın.', 'Ends on 13 Dec · opened 0 times': '13 Ara’da sona erer · 0 kez açıldı', 'Take the link back': 'Bağlantıyı geri çek',
+  'Read only': 'Salt okunur', 'Ends on 13 Dec': '13 Ara’da sona erer', 'This link is not valid.': 'Bu bağlantı geçerli değil.',
+  'The drawer of a task': 'Bir görevin çekmecesi', 'Editing in place': 'Yerinde düzenleme', 'A task with empty fields': 'Alanları boş bir görev',
+  'The list': 'Liste', 'A row’s menu, open': 'Satırın menüsü açık', '“Delete the field” asks': '“Alanı sil” sorar', '“Add a field”, open': '“Alan ekle” açık',
+  'The line, by type': 'Türe göre satır', 'The value picker, open': 'Değer seçici açık', 'The finished condition': 'Tamamlanmış koşul',
+  'The dialog': 'Pencere', 'The Board tab’s toolbar, its end': 'Pano sekmesinin araç çubuğu, sonu', 'The made link': 'Oluşturulan bağlantı',
+  'The page, names off': 'Sayfa, adlar kapalı', 'With “Show people’s names” on': '“Kişilerin adlarını göster” açıkken', 'A link that is not valid': 'Geçerli olmayan bağlantı',
+  'The “Task fields” window': '“Görev alanları” penceresi', 'The shared board': 'Paylaşılan pano',
+  'The task drawer: a row a field': 'Görev çekmecesi: her alana bir satır', 'The channel’s fields as value rows after “Labels”; a value is edited in its row (BD10b)': 'Kanalın alanları “Etiketler”den sonra değer satırları olarak; değer kendi satırında düzenlenir',
+  'The window “Task fields”': '“Görev alanları” penceresi', 'One window in three states: the list, a row’s menu, “Add a field” (BD10b)': 'Üç durumlu tek pencere: liste, satırın menüsü, “Alan ekle”',
+  'The board: the fields on the card, and the toolbar': 'Pano: karttaki alanlar ve araç çubuğu', 'One quiet line a card for the fields marked “On the card”; “Fields” before “Filter” (BD10b)': '“Kartta” işaretli alanlar için kartta tek sade satır; “Süz”den önce “Alanlar”',
+  'Flows: a condition on a task field': 'Akışlar: görev alanına bağlı koşul', 'The condition box’s value picker lists the channel’s fields (BD10c)': 'Koşul kutusunun değer seçicisi kanalın alanlarını listeler',
+  'Sharing the board': 'Panoyu paylaşma', 'A read-only link of the board, made from the Board tab (BD12)': 'Panonun salt okunur bağlantısı, Pano sekmesinden oluşturulur',
+  'The shared board’s page, read only': 'Paylaşılan panonun sayfası, salt okunur', 'What the link opens: columns and cards, nothing to press (BD12)': 'Bağlantının açtığı sayfa: sütunlar ve kartlar, basılacak bir şey yok',
+  'A, B and F at 390 px': 'A, B ve F, 390 px'
+};
+Object.keys(TR_OWN).forEach(function (k) { TR[k] = TR_OWN[k]; });
+function L(s) { return TRL && TR[s] ? TR[s] : s; }
+if (TRL) document.querySelectorAll('.sheet-title, .sheet-sub').forEach(function (e) { e.style.display = 'none'; });
+function I(n, c) { return '<i class="bi bi-' + n + (c ? ' ' + c : '') + '"></i>'; }
+function pin(n) { return '<span class="pin">' + n + '</span>'; }
+function nm(s) { return '“' + L(s) + '”'; }
+/* a word that reads differently here than in the list above */
+function L2(en, tr) { return TRL ? tr : en; }
+
+var T = {
+  142: { t: 'Winter campaign landing page copy', labs: [['Campaign', 'blue'], ['Copy', 'violet']], due: '28 Nov', prio: 'high', steps: [0, 4], who: ['E', 'A'] },
+  145: { t: 'Reshoot the product photos', labs: [['Pictures', 'teal']], due: '2 Dec', who: ['M'], cover: 'a', files: 3 },
+  147: { t: 'Clean the newsletter list', labs: [['E-mail', 'green']], rep: 1, who: ['A'] },
+  150: { t: 'Set up the discount codes', tags: ['Store'], due: '30 Nov', who: ['S'] },
+  138: { t: 'Home page banner design', labs: [['Campaign', 'blue'], ['Pictures', 'teal'], ['Home page', 'orange'], ['Print', 'amber'], ['Client waiting', 'rose']], due: 'Tomorrow', dueKind: 'soon', prio: 'urgent', steps: [3, 5], notes: 4, files: 2, who: ['M', 'E'], cover: 'b' },
+  141: { t: 'Ad pictures (3 sizes)', labs: [['Pictures', 'teal'], ['Print', 'amber']], due: '27 Nov', steps: [1, 3], who: ['M'] },
+  139: { t: 'Update the shipping texts', labs: [['Copy', 'violet']], tags: ['Store'], due: '2 days late', dueKind: 'late', who: ['S'] },
+  143: { t: 'Product page texts', labs: [['Copy', 'violet'], ['Campaign', 'blue']], due: '29 Nov', who: ['A'] },
+  133: { t: 'Campaign budget approval', labs: [['Client waiting', 'rose']], due: 'Today', dueKind: 'soon', notes: 2, who: ['E'] },
+  136: { t: 'Price list from the supplier', tags: ['Store'], due: '1 day late', dueKind: 'late', who: ['S'] },
+  128: { t: 'Campaign calendar', due: 'Done yesterday', dueKind: 'fin', who: ['E'], done: 1 },
+  130: { t: 'Colour palette choice', due: '22 Nov', dueKind: 'fin', who: ['M'], done: 1 }
+};
+function faces(list) { return '<span class="faces">' + list.map(function (f) { return '<span class="face f-' + f + '">' + f + '</span>'; }).join('') + '</span>'; }
+function prio(c) {
+  if (c.prio === 'urgent') return '<span class="prio urgent">' + I('flag-fill') + L('Urgent') + '</span>';
+  if (c.prio === 'high') return '<span class="prio high">' + I('flag-fill') + L('High') + '</span>';
+  return '';
+}
+function lab(l) { return '<span class="lab t-' + l[1] + '">' + L(l[0]) + '</span>'; }
+function labs(list, max) {
+  var h = list.slice(0, max || 99).map(lab).join('');
+  if (max && list.length > max) h += '<span class="lab more">+' + (list.length - max) + '</span>';
+  return h;
+}
+function colchip(name, tone) { return '<span class="colchip"><span class="dot d-' + tone + '"></span>' + L(name) + '</span>'; }
+function stepsLine(c) { return c.steps ? '<span class="steps"><span class="track"><b style="width:' + Math.round(100 * c.steps[0] / c.steps[1]) + '%"></b></span>' + c.steps[0] + '/' + c.steps[1] + '</span>' : ''; }
+
+/* the sample fields of the channel and their values on the tasks */
+var FIELDS = [
+  { n: 'Budget', type: 'Money', icon: 'cash-coin', card: 1 },
+  { n: 'Stage', type: 'Status', icon: 'record-circle', card: 1 },
+  { n: 'Client', type: 'Text', icon: 'fonts' },
+  { n: 'Print deadline', type: 'Date', icon: 'calendar3' },
+  { n: 'Approved by', type: 'Person (team member)', icon: 'person' },
+  { n: 'Invoice sent', type: 'Checkbox', icon: 'check2-square' }
+];
+var TYPES = [['Text', 'fonts'], ['Number', '123'], ['Money', 'cash-coin'], ['Date', 'calendar3'], ['Person (team member)', 'person'], ['Status', 'record-circle'], ['Checkbox', 'check2-square']];
+var STAGE = { Draft: 'gray', Review: 'amber', Approved: 'green' };
+var FV = { 138: ['12.000', 'Review'], 141: ['4.500', 'Draft'], 142: ['', 'Draft'], 145: ['8.000', 'Draft'], 147: ['', ''], 139: ['', 'Review'], 143: ['2.000', 'Approved'], 133: ['40.000', 'Review'] };
+function stage(s) { return '<span class="lab t-' + STAGE[s] + '"><span class="dot d-' + STAGE[s] + '"></span>' + L(s) + '</span>'; }
+function money(v) { return '<span class="fig">' + v + ' ₺</span>'; }
+function person(f, name) { return '<span class="who"><span class="face f-' + f + '">' + f + '</span>' + name + '</span>'; }
+function none() { return '<span class="quiet">' + L('None') + '</span>'; }
+function tick(on) { return '<span class="box' + (on ? ' on' : '') + '">' + (on ? I('check2') : '') + '</span>'; }
+function dateChip(d) { return '<span class="due">' + I('calendar3') + L(d) + '</span>'; }
+function fpart(name, val) { return '<span><span>' + L(name) + '</span>' + val + '</span>'; }
+function fline(id, p) {
+  var v = FV[id], parts = [];
+  if (!v) return '';
+  if (v[0]) parts.push(fpart('Budget', '<b>' + v[0] + ' ₺</b>'));
+  if (v[1]) parts.push(fpart('Stage', '<span class="dot d-' + STAGE[v[1]] + '"></span><b>' + L(v[1]) + '</b>'));
+  return parts.length ? '<div class="fline">' + parts.join('<span>·</span>') + (p || '') + '</div>' : '';
+}
+
+/* the card: o.fields adds the fields' line, o.share draws the shared page's card (2: with faces) */
+function card(id, o) {
+  o = o || {};
+  var c = T[id], chips = '', meta = '';
+  var h = '<div class="card' + (c.done ? ' done' : '') + '">';
+  if (c.cover && !o.share) h += '<div class="cover cv-' + c.cover + '"></div>';
+  h += '<div class="card-top"><span class="num-id">#' + id + '</span>' + (o.tpin || '');
+  if (!o.share) h += (c.rep ? I('arrow-repeat') : '') + (c.done ? '<i class="bi bi-check-circle-fill" style="color:var(--ok-ink)"></i>' : '') + prio(c);
+  h += '</div><div class="title">' + L(c.t) + '</div>';
+  if (c.labs) chips += labs(c.labs, 3);
+  if (!o.share) (c.tags || []).forEach(function (t) { chips += '<span class="tag">' + L(t) + '</span>'; });
+  if (chips) h += '<div class="tags">' + chips + '</div>';
+  if (o.fields) h += fline(id, o.fpin);
+  if (c.due) meta += '<span class="due ' + (c.dueKind || '') + '">' + I(c.dueKind === 'fin' ? 'check2' : 'calendar3') + L(c.due) + '</span>';
+  meta += stepsLine(c);
+  if (!o.share) {
+    if (c.notes) meta += '<span>' + I('chat-left-text') + ' ' + c.notes + '</span>';
+    if (c.files) meta += '<span>' + I('paperclip') + ' ' + c.files + '</span>';
+  }
+  if (!o.share || o.share === 2) meta += faces(c.who);
+  if (meta) h += '<div class="meta">' + meta + '</div>';
+  return h + '</div>';
+}
+/* a column: o.card gives a card's options, o.plain leaves out everything that can be pressed */
+function col(name, tone, ids, o) {
+  o = o || {};
+  var count = o.count != null ? o.count : ids.length;
+  var h = '<div class="col"' + (o.style ? ' style="' + o.style + '"' : '') + '><div class="col-head"><span class="dot d-' + tone + '"></span><span class="col-name">' + L(name) + '</span>';
+  h += '<span class="col-count' + (o.limit && count > o.limit ? ' over' : '') + '">' + (o.limit ? count + '/' + o.limit : count) + '</span>' + (o.pin || '') + '</div>';
+  h += '<div class="list">' + ids.map(function (id) { return card(id, o.card ? o.card(id) : null); }).join('') + '</div>';
+  if (!o.plain) h += o.done ? '<div class="more">' + L('12 finished earlier') + '</div>' : '<div class="add">' + I('plus-lg') + L('New task in this column') + '</div>';
+  return h + '</div>';
+}
+var TABS = [['Messages', 0, 'chat-dots'], ['Board', 1, 'kanban', 9], ['Decisions', 0, 'patch-check', 6], ['Files', 0, 'folder2', 14], ['Summary', 0, 'card-text'], ['Memory', 0, 'lightbulb']];
+function head(phone) {
+  var h = '<div class="ch-head">' + (phone ? '<span class="ib lg fill">' + I('chevron-left') + '</span>' : '') + '<span class="tile t-blue">' + I('hash') + '</span><div><div class="ch-name">' + L('winter-campaign') + '</div><div class="ch-desc">' + L('Getting the winter campaign ready') + '</div></div>';
+  if (!phone) h += '<div class="ch-faces">' + faces(['E', 'A', 'M', 'S']).replace('</span></span>', '</span><span class="face f-more">+4</span></span>') + L('8 people') + '</div>';
+  h += '</div><div class="tabs">';
+  TABS.slice(0, phone ? 4 : 6).forEach(function (t) { h += '<span class="tab' + (t[1] ? ' on' : '') + '">' + (phone ? '' : I(t[2])) + L(t[0]) + (t[3] && !phone ? '<span class="n">' + t[3] + '</span>' : '') + '</span>'; });
+  return h + '</div>';
+}
+function counts() {
+  var c = [['t-blue', 'list-check', 9, 'Open tasks'], ['t-amber', 'calendar-week', 4, 'Due this week'], ['t-rose', 'exclamation-circle', 2, 'Overdue'], ['t-green', 'check2-circle', 3, 'Done in the last 7 days']];
+  return '<div class="counts">' + c.map(function (x) { return '<div class="count"><span class="tile ' + x[0] + '">' + I(x[1]) + '</span><div><div class="num">' + x[2] + '</div><div class="lbl">' + L(x[3]) + '</div></div></div>'; }).join('') + '</div>';
+}
+function seg(view) { return '<span class="seg"><span class="' + (view === 'board' ? 'on' : '') + '">' + I('kanban') + L('Board') + '</span><span class="' + (view === 'list' ? 'on' : '') + '">' + I('list-ul') + L('List') + '</span></span>'; }
+function group(on, withLabel, p) {
+  var g = ['By status', 'By person', 'By date'];
+  if (withLabel) g.push('By label');
+  return g.map(function (x) { return '<span class="chip' + (x === on ? ' on' : '') + '">' + L(x) + '</span>'; }).join('') + (p || '');
+}
+/* the Board tab's toolbar: "Fields" before "Filter"; o.share adds "Share" at its end */
+function barEnd(o) {
+  return '<span class="search">' + I('search') + L('Search the cards') + '</span><span class="chip">' + I('person') + L('Only mine') + '</span>' +
+    '<span class="btn quiet">' + I('sliders') + L('Fields') + (o.pf || '') + '</span><span class="btn">' + I('funnel') + L('Filter') + '</span><span class="btn flow">' + I('lightning-charge-fill') + L('Automations') + '<span class="n">2</span></span><span class="btn primary">' + I('plus-lg') + L('New task') + '</span>' +
+    (o.share ? '<span class="btn quiet hov">' + I('link-45deg') + L('Share') + (o.ps || '') + '</span>' : '');
+}
+function bar(mid, o) { return '<div class="bar">' + seg('board') + '<span class="sep"></span>' + mid + '<span class="grow"></span>' + barEnd(o || {}) + '</div>'; }
+function pinOver(n) { return '<span class="pin over">' + n + '</span>'; }
+function frame(inner, cls) { return '<div class="frame' + (cls ? ' ' + cls : '') + '">' + inner + '</div>'; }
+function changes(rows) {
+  if (NONOTES) return '';
+  return '<div class="chg"><div class="chg-row"><span>#</span><span>Part</span><span>Today</span><span>New</span><span>Step</span></div>' + rows.map(function (r, i) {
+    return '<div class="chg-row">' + pin(i + 1) + '<b>' + r[0] + '</b><span class="was">' + r[1] + '</span><span>' + r[2] + '</span><span class="st">' + r[3] + '</span></div>';
+  }).join('') + '</div>';
+}
+function wrap(letter, title, sub, body, rows) {
+  return '<div class="frame-wrap" id="f' + letter + '"><div class="frame-head"><span class="frame-letter">' + letter + '</span><span class="frame-title">' + L(title) + '</span><span class="frame-sub">' + L(sub) + '</span></div>' + body + (rows ? changes(rows) : '') + '</div>';
+}
+var TONES = ['gray', 'blue', 'teal', 'green', 'amber', 'orange', 'rose', 'violet'];
+function tones(cur) { return '<span class="tones">' + TONES.map(function (t) { return '<b class="d-' + t + (t === cur ? ' cur' : '') + '"></b>'; }).join('') + '</span>'; }
+function mi(icon, text, cls, tail) { return '<div class="mi' + (cls ? ' ' + cls : '') + '">' + (icon ? I(icon) : '') + '<span>' + L(text) + '</span>' + (tail || '') + '</div>'; }
+function vr(label, val, cls) { return '<div class="vr' + (cls ? ' ' + cls : '') + '"><label>' + L(label) + '</label><div class="val">' + val + '</div></div>'; }
+function cap(p, t) { return '<div class="cap">' + (p || '') + L(t) + '</div>'; }
+function selbox(icon, text, cls, tone) { return '<span class="sel-box' + (cls ? ' ' + cls : '') + '">' + (icon ? I(icon) : '') + (tone ? '<span class="dot d-' + tone + '"></span>' : '') + '<span>' + text + '</span>' + I('chevron-down') + '</span>'; }
+function dlgHead(title, count, p) { return '<div class="dlg-head"><span class="dlg-title">' + L(title) + '</span>' + (count ? '<span class="quiet">' + L(count) + '</span>' : '') + (p || '') + '<span class="grow"></span><span class="ib">' + I('x-lg') + '</span></div>'; }
+
+/* A: the task drawer */
+var VAL = { 'Budget': money('12.000'), 'Stage': stage('Review'), 'Client': 'Northwind', 'Print deadline': dateChip('5 Dec'), 'Approved by': person('E', 'Elif'), 'Invoice sent': tick(1) };
+function fieldRows(vals, o) {
+  o = o || {};
+  return FIELDS.map(function (f) {
+    var v = vals[f.n], cls = (f.type === 'Money' && v && !o.edit ? ' end' : '') + (o.open === f.n ? ' open' : '') + (o.edit === f.n ? ' edit' : '');
+    return '<div class="vr' + cls + '"><label>' + L(f.n) + ((o.lpins && o.lpins[f.n]) || '') + '</label><div class="val">' + (v || none()) + ((o.pins && o.pins[f.n]) || '') + '</div></div>' + ((o.after && o.after[f.n]) || '');
+  }).join('');
+}
+function fieldsLink(p) { return '<div class="drw-foot"><span class="qlink">' + I('sliders') + L('Fields') + '</span>' + (p || '') + '</div>'; }
+function drwHead(phone) {
+  return '<div class="drw-head">' + (phone ? '<span class="ib lg fill">' + I('arrow-left') + '</span>' : '') + '<span class="stc t-blue"' + (phone ? ' style="height:36px;border-radius:18px"' : '') + '><span class="dot d-blue"></span>' + L('Design') + I('chevron-down') + '</span><span class="grow"></span>T-138<span class="ib' + (phone ? ' lg' : '') + '">' + I('three-dots') + '</span>' + (phone ? '' : '<span class="ib">' + I('x-lg') + '</span>') + '</div>';
+}
+function ownRows(labMax) {
+  return vr('Responsible people', person('M', 'Mert') + person('E', 'Elif')) + vr('Due', '<span class="due soon">' + I('calendar3') + L('Tomorrow') + '</span>') +
+    vr('Task priority', '<span class="prio urgent" style="margin:0">' + I('flag-fill') + L('Urgent') + '</span>') + vr('Labels', labs(T[138].labs, labMax));
+}
+function drawer(phone, o) {
+  return '<div class="drw">' + drwHead(phone) + '<div class="drw-title">' + L(T[138].t) + '</div>' + ownRows(phone ? 3 : 0) + fieldRows(VAL, o) + fieldsLink(o && o.plink) + '</div>';
+}
+function stageMenu(cur, hov) {
+  return '<div class="picker menu" style="width:220px">' + ['Draft', 'Review', 'Approved'].map(function (s) {
+    return '<div class="mi' + (s === hov ? ' hov' : '') + '"><span class="dot d-' + STAGE[s] + '"></span><span>' + L(s) + '</span>' + (s === cur ? I('check2', 'tick') : '') + '</div>';
+  }).join('') + '</div>';
+}
+var A1 = drawer(0, { lpins: { 'Budget': ' ' + pin(1) }, pins: { 'Stage': pin(2) }, plink: pin(5) });
+var A2 = '<div class="drw">' + vr('Labels', labs(T[138].labs)) +
+  '<div class="vr edit"><label>' + L('Budget') + '</label><div class="val"><span class="inp wide focus" style="flex:1;justify-content:flex-end"><mark>12.000</mark><span class="quiet">₺</span></span></div></div>' +
+  '<div class="vr open"><label>' + L('Stage') + '</label><div class="val">' + stage('Review') + '</div></div>' + stageMenu('Review', 'Approved') +
+  vr('Client', 'Northwind') + vr('Print deadline', dateChip('5 Dec')) + '</div>';
+var A3 = '<div class="drw">' + vr('Labels', labs(T[147].labs)) + fieldRows({ 'Stage': stage('Draft'), 'Invoice sent': tick(0) }, { pins: { 'Budget': pin(4) } }) + fieldsLink() + '</div>';
+var A = frame('<div class="slices three">' +
+  '<div>' + cap('', 'The drawer of a task') + A1 + '</div>' +
+  '<div>' + cap(pin(3), 'Editing in place') + A2 + '</div>' +
+  '<div>' + cap('', 'A task with empty fields') + A3 + '</div></div>');
+
+/* B: the window "Task fields" */
+function fieldList(fields, o) {
+  o = o || {};
+  return '<div class="fhead"><span class="grow"></span>' + (o.pcard || '') + '<span>' + L('On the card') + '</span><span class="sp"></span></div>' + fields.map(function (f, i) {
+    var open = o.open === f.n;
+    return '<div class="frow"><span class="tile sm t-gray">' + I(f.icon) + '</span><div class="nm">' + L(f.n) + '<small>' + L(f.type) + '</small></div>' + (i === 0 && o.prow ? o.prow : '') +
+      '<span class="sw' + (f.card ? ' on' : '') + '"></span><span class="ib' + (open ? ' on' : '') + (o.lg ? ' lg fill' : '') + '">' + I('three-dots') + '</span>' + (open ? o.menu : '') + '</div>';
+  }).join('');
+}
+function fieldFoot(p) { return '<div class="ffoot"><span class="btn">' + I('plus-lg') + L('Add a field') + '</span>' + (p || '') + '<small>' + L('Two fields can be on the card.') + '</small></div>'; }
+var rowMenu = '<div class="menu">' + mi('pencil', 'Rename', '', pin(4)) + mi('list-ul', 'Choices', 'hov', pin(5)) + mi('arrow-up', 'Move up') + mi('arrow-down', 'Move down') + '<div class="mdiv"></div>' + mi('trash3', 'Delete the field', 'bad', pin(6)) + '</div>';
+var addField = '<div class="addform" style="margin-top:14px"><div class="two"><div><div class="fl">' + L('Name') + '</div><span class="inp wide focus">' + L('Stage') + '</span>' +
+  '<div class="fl">' + L('Choices, one a line') + '</div><div class="ta">' + L('Draft') + '<br>' + L('Review') + '<br>' + L('Approved') + '</div><div class="quiet" style="font-size:12.5px">' + L('The type is chosen once.') + '</div></div>' +
+  '<div><div class="fl">' + L('Type') + ' ' + pin(8) + '</div>' + selbox('record-circle', L('Status'), 'wide focus') +
+  '<div class="menu" style="width:auto">' + TYPES.map(function (t) { return mi(t[1], t[0], t[0] === 'Status' ? 'hov' : '', t[0] === 'Status' ? I('check2', 'tick') : ''); }).join('') + '</div></div></div>' +
+  '<div class="fact"><span class="btn quiet sm">' + L('Cancel') + '</span><span class="btn primary sm">' + L('Add') + '</span></div></div>';
+var B = frame('<div class="states" style="grid-template-columns:repeat(3,minmax(0,1fr))">' +
+  '<div>' + cap(pin(1), 'The list') + '<div class="dlg win">' + dlgHead('Task fields', '6 of 10') + fieldList(FIELDS, { pcard: pin(3), prow: pin(2) }) + fieldFoot() + '</div></div>' +
+  '<div>' + cap('', 'A row’s menu, open') + '<div class="dlg win">' + dlgHead('Task fields', '6 of 10') + fieldList(FIELDS, { open: 'Stage', menu: rowMenu }) + fieldFoot() + '</div>' +
+  '<div style="height:18px"></div>' + cap(pin(6), '“Delete the field” asks') + '<div class="dlg"><div class="dlg-title">' + L('Delete “Client”?') + '</div><div class="dlg-text">' + L('14 tasks hold a value; the values go with it.') + '</div><div class="dlg-foot"><span class="btn quiet">' + L('Cancel') + '</span><span class="btn danger">' + L('Delete') + '</span></div></div></div>' +
+  '<div>' + cap(pin(7), '“Add a field”, open') + '<div class="dlg win">' + dlgHead('Task fields', '5 of 10') + fieldList(FIELDS.filter(function (f) { return f.n !== 'Stage'; })) + addField + '</div></div>' +
+  '</div>');
+
+/* C: the board with the fields' line on its cards */
+function withLine(pins) { return function (id) { return { fields: 1, fpin: pins[id] && pins[id].f, tpin: pins[id] && pins[id].t }; }; }
+var cPins = { 138: { f: pin(1) + pin(2) }, 142: { f: pin(3) }, 147: { t: pin(3) } };
+var typeLine = '<div class="ftypes">' + cap(pin(4), 'The line, by type') + [
+  fpart('Budget', '<b>12.000 ₺</b>'), fpart('Stage', '<span class="dot d-amber"></span><b>' + L('Review') + '</b>'), fpart('Client', '<b>Northwind</b>'),
+  fpart('Print deadline', '<b>' + L('5 Dec') + '</b>'), fpart('Approved by', '<b>Elif</b>'), fpart('Invoice sent', I('check2'))
+].map(function (x) { return '<div class="fline">' + x + '</div>'; }).join('') + '</div>';
+var C = frame(head() + bar(group('By status', 1), { pf: pinOver(6) }) + '<div class="cols">' +
+  col('Ideas', 'gray', [142, 145, 147], { count: 4, card: withLine(cPins) }) + col('Design', 'blue', [138, 141], { card: withLine(cPins) }) +
+  col('Copy', 'violet', [139, 143], { count: 4, limit: 3, card: withLine(cPins) }) + col('Approval', 'amber', [133], { count: 2, card: withLine(cPins) }) + '</div>' + typeLine);
+
+/* D: a Flows condition on a task field */
+function nodeHead() { return '<div class="node-head"><span class="tile sm t-violet">' + I('signpost-split') + '</span>' + L('Only if') + '</div>'; }
+var OWN = [['Title', 'fonts'], ['Status', 'record-circle'], ['Column', 'kanban'], ['Labels', 'tag'], ['Due date', 'calendar3'], ['Person', 'person']];
+var picker = '<div class="menu"><div class="mg">' + L('Task') + '</div>' + OWN.map(function (x) { return mi(x[1], x[0]); }).join('') +
+  '<div class="mg">' + L('Task fields') + ' ' + pin(1) + '</div>' + FIELDS.map(function (f) { return mi(f.icon, f.n, f.n === 'Stage' ? 'hov' : '', f.n === 'Stage' ? pin(2) : ''); }).join('') + '</div>';
+var D = frame('<div class="flowrow">' +
+  '<div>' + cap('', 'The value picker, open') + '<div class="node">' + nodeHead() + selbox('', '<span class="quiet">' + L('Choose a value') + '</span>', 'wide focus') + picker +
+  '<div class="note">' + I('info-circle') + L('Listed when the flow’s start names a channel.') + pin(4) + '</div></div></div>' +
+  '<div>' + cap(pin(3), 'The finished condition') +
+  '<div class="node" style="max-width:520px">' + nodeHead() + '<div class="cond">' + selbox('record-circle', L('Stage')) + selbox('', L('is')) + selbox('', L('Approved'), '', 'green') + '</div></div>' +
+  '<div class="node" style="max-width:520px">' + nodeHead() + '<div class="cond">' + selbox('cash-coin', L('Budget')) + selbox('', L('is greater than')) + '<span class="sel-box fig">10.000</span></div></div>' +
+  '</div></div>');
+
+/* E: sharing the board */
+var shareAsk = '<div class="dlg">' + dlgHead('Share the board') + '<div class="dlg-text">' + L('Anyone with the link reads this board’s columns and cards. Descriptions, notes and files are never shown.') + '</div>' +
+  '<div class="fl" style="margin-bottom:8px">' + L('The link ends after') + ' ' + pin(3) + '</div><span class="seg full"><span>' + L('1 day') + '</span><span class="on">' + L('7 days') + '</span><span>' + L('30 days') + '</span></span>' +
+  '<div class="swrow" style="margin-top:16px;padding:10px 0 2px"><div>' + L('Show people’s names') + ' ' + pin(4) + '<small>' + L('Off: cards show no faces and no names.') + '</small></div><span class="sw"></span></div>' +
+  '<div class="dlg-foot"><span class="btn quiet">' + L('Cancel') + '</span><span class="btn primary">' + L('Create the link') + '</span></div></div>';
+var shareMade = '<div class="dlg">' + dlgHead('Share the board') + '<div class="dlg-text" style="color:var(--ink);font-weight:600">' + L('The link is shown once. Copy it now.') + '</div>' +
+  '<span class="inp ro">https://example.com/pinegrap/workspace_share.php?t=…</span>' +
+  '<div class="quiet" style="font-size:12.5px;margin-top:10px">' + L('Ends on 13 Dec · opened 0 times') + ' ' + pin(6) + '</div>' +
+  '<div class="dlg-foot" style="justify-content:space-between"><span class="btn quiet bad" style="margin-left:-14px">' + I('x-circle') + L('Take the link back') + '</span><span class="btn primary">' + I('copy') + L2('Copy', 'Kopyala') + '</span></div></div>';
+var E = frame('<div class="bar end">' + cap('', 'The Board tab’s toolbar, its end') + '<span class="grow"></span>' + barEnd({ share: 1, ps: pinOver(1) }) + '</div>' +
+  '<div class="pair"><div>' + cap(pin(2), 'The dialog') + shareAsk + '</div><div>' + cap(pin(5), 'The made link') + shareMade + '</div></div>');
+
+/* F: the shared board's page */
+function pageHead(p, phone) {
+  return '<div class="pg-head"><span class="tile' + (phone ? '' : ' sm') + ' t-blue">' + I('hash') + '</span><div><div class="ch-name">' + L('winter-campaign') + '</div>' + (phone ? '<div class="ch-desc">' + L('Ends on 13 Dec') + '</div>' : '') + '</div>' +
+    '<span class="chip"' + (phone ? ' style="margin-left:auto"' : '') + '>' + I('eye') + L('Read only') + '</span>' + (p || '') + (phone ? '' : '<span class="pg-end">' + L('Ends on 13 Dec') + '</span>') + '</div>';
+}
+function shared(n, pins) { return function (id) { return { share: n, tpin: pins && pins[id] && pins[id].t }; }; }
+var fp = { 138: { t: pin(2) + pin(3) } };
+var F1 = frame(pageHead(pin(1)) + '<div class="cols pg">' +
+  col('Ideas', 'gray', [142, 145, 147], { plain: 1, card: shared(1) }) + col('Design', 'blue', [138, 141], { plain: 1, card: shared(1, fp), pin: pin(5) }) +
+  col('Copy', 'violet', [139, 143], { plain: 1, card: shared(1) }) + col('Approval', 'amber', [133], { plain: 1, card: shared(1) }) + col('Done', 'done', [128, 130], { plain: 1, card: shared(1) }) + '</div>');
+var F2 = frame(pageHead() + '<div class="cols pg3">' +
+  col('Ideas', 'gray', [142, 145, 147], { plain: 1, card: shared(2) }) + col('Design', 'blue', [138, 141], { plain: 1, card: shared(2) }) + col('Copy', 'violet', [139, 143], { plain: 1, card: shared(2) }) + '</div>');
+var F3 = frame('<div class="pg-msg">' + L('This link is not valid.') + '</div>');
+var Fn = '<div class="under one"><div>' + cap('', 'The page, names off') + F1 + '</div></div>' + '<div class="under"><div>' + cap(pin(4), 'With “Show people’s names” on') + F2 + '</div><div>' + cap(pin(6), 'A link that is not valid') + F3 + '</div></div>';
+
+/* G: phone width */
+var G1 = frame(drawer(1), 'phone');
+var G2 = frame('<div class="dimmed">' + drawer(1) + '</div><div class="bsheet"><div class="grab"></div><div class="bs-title">' + L('Task fields') + '<span class="quiet" style="font-weight:480;font-size:13.5px">' + L('6 of 10') + '</span></div>' +
+  fieldList(FIELDS, { lg: 1 }) + '<div class="ffoot"><span class="btn">' + I('plus-lg') + L('Add a field') + '</span><small>' + L('Two fields can be on the card.') + '</small></div></div>', 'phone');
+var G3 = frame(pageHead('', 1) + '<div class="pick">' + '<span class="sel-box wide"><span class="dot d-gray"></span><span style="font-weight:640">' + L('Ideas') + '</span><span class="col-count">3</span>' + I('chevron-down') + '</span></div>' +
+  '<div class="onecol"><div class="col"><div class="list">' + [142, 145, 147].map(function (id) { return card(id, { share: 1 }); }).join('') + '</div></div></div>', 'phone');
+function ph(n, t, f) { return '<div><div class="cap">' + n + L(t) + '</div>' + f + '</div>'; }
+var Gn = '<div class="phones">' + ph(pin(1), 'The task drawer', G1) + ph(pin(2), 'The “Task fields” window', G2) + ph(pin(3), 'The shared board', G3) + '</div>';
+
+var frames = {
+  A: wrap('A', 'The task drawer: a row a field', 'The channel’s fields as value rows after “Labels”; a value is edited in its row (BD10b)', A, [
+    ['The field rows', 'None. The drawer’s own value rows end with “Labels”.', 'After “Labels”, one value row a field of the task’s channel: the field’s name as the row’s label, its value at the right of the label. The rows stand in the order of the “Task fields” window (board B) and are 44 px high like the rows above them. A channel without a field shows none.', 'BD10b'],
+    ['A value, by its type', '-', 'Money and number: a figure with even digits at the row’s right edge, written the site’s way. Status: a pill in the choice’s tone with its dot. Text: plain words. Date: the gray date chip. Person: the face and the name. Checkbox: the 16 px tick box.', 'BD10b'],
+    ['Editing in place', '-', 'A press on a row opens the workflow tables’ cell editor of the type inside the row, nothing of it rebuilt: a number field with the focus and the figure selected for money and number; a 220 px menu of the choices with a tick on the current one for a status; a text field, the date picker, the people picker; a checkbox turns on the press. Enter and leaving the field save, Esc gives up. Only for who may change the task.', 'BD10b'],
+    ['“None”', '-', 'An empty field reads “None” in quiet ink at the left, as the drawer’s other empty value rows do. An empty checkbox is its empty box, not “None”.', 'BD10b'],
+    ['The link “Fields”', '-', 'Under the last field row, a quiet link with the sliders icon: opens the window “Task fields”. Only for who may change the channel’s settings; others see no link.', 'BD10b']
+  ]),
+  B: wrap('B', 'The window “Task fields”', 'One window in three states: the list, a row’s menu, “Add a field” (BD10b)', B, [
+    ['The window', 'None.', 'A dialog 520 px wide (drawn narrower here, three side by side), corner 20 px. Head: the title, the count “6 of 10” in quiet ink, the round close button. Opened by “Fields” in the task drawer and on the Board’s toolbar.', 'BD10b'],
+    ['A field’s row', '-', '52 px: a gray tile with the type’s icon, the field’s name, under it the type’s label in quiet ink, the switch, a round “⋯” button 30 px. The rows’ order is the drawer’s order.', 'BD10b'],
+    ['“On the card”', '-', 'A switch a row under the column head “On the card”; a turn saves at once. Two fields at most: with two on, a third is refused with the foot’s line “Two fields can be on the card.”', 'BD10b'],
+    ['The row’s menu', '-', 'Floating menu under “⋯”, 216 px, rows 36 px: “Rename” (the name becomes a field in place, as a column’s), “Move up”, “Move down” (dimmed at the list’s end). Closes on a choice, a press outside and Esc.', 'BD10b'],
+    ['“Choices”', '-', 'Shown only on a status field: opens that field’s choices in the box “Choices, one a line” of the form.', 'BD10b'],
+    ['“Delete the field”', '-', 'Rose words under a hairline. It asks in a small dialog: “Delete “name”?”, the line “n tasks hold a value; the values go with it.”, quiet “Cancel”, filled rose “Delete”.', 'BD10b'],
+    ['“Add a field”', '-', 'A button with a plus at the foot; a press puts the form in the foot’s place: “Name” with the focus, “Type”, what the type asks, the hint, quiet “Cancel”, filled “Add”. Enter adds, Esc gives up. Not offered at 10 fields.', 'BD10b'],
+    ['“Type”', '-', 'A pill select of the seven types, each with its icon: Text, Number, Money, Date, Person (team member), Status, Checkbox. A status asks for its choices, one a line. The hint says “The type is chosen once.”: a field’s type is not changed later.', 'BD10b']
+  ]),
+  C: wrap('C', 'The board: the fields on the card, and the toolbar', 'One quiet line a card for the fields marked “On the card”; “Fields” before “Filter” (BD10b)', C, [
+    ['The fields’ line', 'None.', 'One line at 12 px for the fields marked “On the card”, two at most: the field’s name in quiet ink, its value in the card’s ink, a middle dot between two fields. A status value carries its tone’s 7 px dot. The line wraps in a narrow column.', 'BD10b'],
+    ['Its place', '-', 'Under the labels’ line, 8 px over it; above the card’s last line (due chip, steps, counts, faces).', 'BD10b'],
+    ['Empty values', '-', 'A field without a value is not drawn: a card with one value shows that one alone; a card with none shows no line and keeps today’s height.', 'BD10b'],
+    ['The line, by type', '-', 'A figure the site’s way; a choice with its dot; the text; the date; the person’s name without a face. A ticked checkbox is drawn as its name with a tick, an empty one is not drawn.', 'BD10b'],
+    ['List, Timeline, My Tasks', 'As built.', 'Unchanged: no line and no column for a field there.', '-'],
+    ['“Fields” on the toolbar', 'None.', 'A quiet pill button with the sliders icon before “Filter”: opens the window “Task fields”. Only for who may change the channel’s settings. Every other part of the toolbar stays where it is.', 'BD10b']
+  ]),
+  D: wrap('D', 'Flows: a condition on a task field', 'The condition box’s value picker lists the channel’s fields (BD10c)', D, [
+    ['The group “Task fields”', 'The picker’s group “Task”: Title, Status, Column, Labels, Due date, Person.', 'A second group “Task fields” under it with the fields of the channel the flow’s start names, in the order of the “Task fields” window.', 'BD10c'],
+    ['A field’s row', '-', 'The type’s icon and the field’s name, 36 px like the rows above it.', 'BD10c'],
+    ['The finished condition', 'Three pill selects: the value, the comparison, what it is compared with.', 'The same three for a field. The comparisons follow the field’s type as the picker’s other values do: a status offers its choices, a number and money “is greater than” and “is less than” with a typed figure read the site’s way.', 'BD10c'],
+    ['The note', '-', 'One quiet line under the picker: “Listed when the flow’s start names a channel.” A flow whose start names no channel has no group “Task fields”.', 'BD10c']
+  ]),
+  E: wrap('E', 'Sharing the board', 'A read-only link of the board, made from the Board tab (BD12)', E, [
+    ['“Share” on the toolbar', 'None. The toolbar has no “⋯” menu.', 'A quiet pill button with the link icon at the toolbar’s end, after “New task” (the strip shows the toolbar from the search on); the gray fill on hover and while its dialog is open. Only for who may share in the channel.', 'BD12'],
+    ['The dialog “Share the board”', 'None.', '440 px, corner 20 px. One line says what the link opens and what it never shows. Nothing is made before “Create the link”; quiet “Cancel”.', 'BD12'],
+    ['“The link ends after”', '-', 'A Segmented control across the dialog: “1 day”, “7 days”, “30 days”; “7 days” is chosen at first.', 'BD12'],
+    ['“Show people’s names”', '-', 'A switch, off at first, with its help line under the label. On: the page’s cards carry the faces of the responsible people.', 'BD12'],
+    ['The made link', '-', 'The same dialog: “The link is shown once. Copy it now.”, the address in a read-only field with the gray fill, the filled button “Copy”. The address is not shown a second time.', 'BD12'],
+    ['Its state, “Take the link back”', '-', 'A quiet line with the day the link ends and the count of its opens; a quiet rose button “Take the link back”.', 'BD12']
+  ]),
+  F: wrap('F', 'The shared board’s page, read only', 'What the link opens: columns and cards, nothing to press (BD12)', Fn, [
+    ['The page', 'None.', 'A page of its own: no Workspace frame, no tabs, no toolbar, no figures. A slim head: the channel’s tile and name, a quiet pill “Read only” with the eye icon, at the right “Ends on” with the day. Under it the board’s columns in the board’s order.', 'BD12'],
+    ['What a card shows', '-', 'The task’s number, the title, the labels (three, then “+n”), the due chip, the steps bar with its count.', 'BD12'],
+    ['What a card never shows', '-', 'No description, no notes or their count, no files or their count, no cover, no fields’ line, no priority chip, no gray tags, no tagged records.', 'BD12'],
+    ['People’s names', '-', 'Only with the link’s switch “Show people’s names”: the faces at the end of the card’s last line, as on the board. Off: no face and no name anywhere on the page.', 'BD12'],
+    ['Nothing to press', '-', 'A column’s head is its dot, name and count: no “⋯”, no “New task in this column”, no “Add a column”. A card is not a link and does not lift; nothing is dragged, nothing opens.', 'BD12'],
+    ['A link that is not valid', '-', 'One centred line “This link is not valid.” and nothing else, the same for every fault: an address never made, an ended link, a link taken back.', 'BD12']
+  ]),
+  G: wrap('G', 'Phone width', 'A, B and F at 390 px', Gn, [
+    ['Task drawer', 'As built: a Back arrow, rows 44 px, pickers as bottom sheets.', 'The field rows follow “Labels” as the same rows; a row’s editor opens as a bottom sheet. “Fields” stays the last line.', 'BD10b'],
+    ['“Task fields”', 'None.', 'A bottom sheet (top corners 26 px, the grab line) titled “Task fields” with the count: rows 58 px, the “⋯” 40 px round, “Add a field” a button across the sheet over the line “Two fields can be on the card.”', 'BD10b'],
+    ['The shared board', 'None.', 'One column at a time: a pill across the page names the column with its dot and count and lists the columns; under it that column’s cards at the page’s width. “Ends on” moves under the channel’s name.', 'BD12']
+  ])
+};
+document.getElementById('root').innerHTML = Object.keys(frames).filter(function (k) { return !only || only.indexOf(k) > -1; }).map(function (k) { return frames[k]; }).join('');
+</script>
+</body>
+</html>
