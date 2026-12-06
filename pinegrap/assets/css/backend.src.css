@@ -24337,6 +24337,76 @@ button.ws-file-name {
 .ws-file-group .ws-file-row:hover {
   background: var(--pg-bg-2);
 }
+/* The Files tab in the rounder look (.pg-round on the pane, drawCenter()):
+   group cards and picture tiles take the card corner, a document's type
+   tile the chip corner. From 576 px a document's row ends with Preview and
+   Download as pills and Show in the conversation as a round icon button;
+   under it the row is two lines, the name cut on the first and who and when
+   whole on the second, its actions in one round "⋯" (ws-file-row-more). */
+.ws-pane-files.pg-round .ws-file-group {
+  border-radius: var(--pg-radius-card);
+}
+.ws-pane-files.pg-round .ws-gallery-tile {
+  border-radius: var(--pg-radius-card);
+}
+.ws-pane-files.pg-round .ws-file-row .ws-file-ext {
+  border-radius: var(--pg-radius-chip);
+}
+@media (max-width: 575.98px) {
+  .ws-pane-files.pg-round .ws-gallery {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ws-pane-files.pg-round .ws-file-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: center;
+    column-gap: .6rem;
+    row-gap: .1rem;
+  }
+  .ws-pane-files.pg-round .ws-file-row > * {
+    grid-row: 1 / span 2;
+  }
+  .ws-pane-files.pg-round .ws-file-row > .ws-file-link {
+    grid-column: 1;
+    grid-row: 1;
+    max-width: none;
+  }
+  .ws-pane-files.pg-round .ws-file-row > .ws-file-meta {
+    grid-column: 1;
+    grid-row: 2;
+    padding-inline-start: calc(2.4rem + .5rem);
+    white-space: normal;
+    overflow: visible;
+  }
+  .ws-pane-files.pg-round .ws-file-row > audio {
+    grid-column: 1;
+    grid-row: 3;
+    max-width: 100%;
+  }
+}
+/* The Summary and Decisions tabs in the rounder look: their cards and the
+   empty card take the card corner, the Time spent card's figures the chip
+   corner. */
+.ws-pane.pg-round:is(.ws-pane-files, .ws-pane-decisions, .ws-pane-summary) .ws-empty {
+  border-radius: var(--pg-radius-card);
+}
+.ws-pane-decisions.pg-round > .ws-msg {
+  border-radius: var(--pg-radius-card);
+}
+.ws-pane-summary.pg-round .ws-summary-layout .card {
+  border-radius: var(--pg-radius-card);
+}
+.ws-pane-summary.pg-round .ws-task-time-stat {
+  border-radius: var(--pg-radius-chip);
+}
+/* Today's head is a .pg-round scope (showHome()): on a phone its Density
+   is a touch-size circle, past the head's 30 px circle. */
+@media (max-width: 575.98px) {
+  .ws-head.pg-round .ws-head-actions .pg-icon-button {
+    width: var(--pg-icon-button-touch);
+    height: var(--pg-icon-button-touch);
+  }
+}
 .ws-preview-modal .dialog-body {
   background: #111;
   min-height: 60vh;

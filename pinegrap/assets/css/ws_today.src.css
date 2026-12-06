@@ -29,6 +29,28 @@
     margin-bottom: 0;
   }
 
+  /* ── Rounder look ─────────────────────────────────────────────────────────
+     Today is a .pg-round view (showHome()): the greeting card's buttons are
+     pills there, while the dashboard outside the Workspace keeps its
+     corners. On a phone they stand one under the other at the card's
+     width, the filled one first, each a tap high. */
+
+  .ws-home.pg-round .pg-dash .pg-dash-btn {
+    border-radius: var(--pg-radius-round);
+  }
+
+  @media (max-width: 575.98px) {
+    .ws-home.pg-round .ws-today-start {
+      flex-direction: column;
+      align-items: stretch;
+    }
+
+    .ws-home.pg-round .ws-today-start > .pg-dash-btn {
+      justify-content: center;
+      min-height: var(--pg-tap);
+    }
+  }
+
   /* ── Card frame ───────────────────────────────────────────────────────────
      The link to the whole list closes the head; the count badge is the
      dashboard's "new" pill, in the accent for what waits for an answer. */

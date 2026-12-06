@@ -3724,6 +3724,11 @@
     // The pictures the Files tab's gallery draws at a time (drawFiles()).
     var FILE_PAGE = 60;
 
+    // The channel's tabs drawn in the rounder look (.pg-round on the pane):
+    // the Files, Summary and Decisions tabs. The Board tab sets it itself
+    // (workspace_board_channel.js).
+    var ROUND_PANES = { files: true, summary: true, decisions: true };
+
     function draftHelper() {
         return window.PGWsDraft || null;
     }
@@ -12454,7 +12459,9 @@
             screenHeading('home');
 
             var center = clear(self.center);
-            var head = el('div', 'ws-head');
+            // Today and its head are in the rounder look: Density is a
+            // round icon button.
+            var head = el('div', 'ws-head pg-round');
             head.appendChild(channelsToggle());
 
             // The name alone: the day stands over the greeting below.
@@ -12470,7 +12477,7 @@
             head.appendChild(actions);
             center.appendChild(head);
 
-            var body = el('div', 'ws-home');
+            var body = el('div', 'ws-home pg-round');
             body.appendChild(skeleton(3));
             center.appendChild(body);
 
@@ -14108,7 +14115,7 @@
                 self.drawOpenItems();
             }
 
-            var pane = el('div', 'ws-pane ws-pane-' + self.tab);
+            var pane = el('div', 'ws-pane ws-pane-' + self.tab + (ROUND_PANES[self.tab] ? ' pg-round' : ''));
             pane.id = paneId;
             pane.setAttribute('role', 'tabpanel');
             pane.setAttribute('aria-labelledby', paneId + '-' + self.tab);
@@ -26321,17 +26328,38 @@
                             row.appendChild(play);
                         }
 
+                        var jumpTo = function () { self.open(self.channel.id, message.id); };
+
+                        // From 576 px Preview, Download and Show in the
+                        // conversation stand at the row's end; under it one
+                        // round "⋯" holds the three, so the name keeps room.
                         if (way) {
                             var look = fileAction(t('preview'), 'bi-eye');
+                            look.classList.add('d-none', 'sm:d-inline-flex');
                             look.addEventListener('click', show);
                             row.appendChild(look);
                         }
 
-                        row.appendChild(fileAction(t('download'), 'bi-download', message.file));
+                        var save = fileAction(t('download'), 'bi-download', message.file);
+                        save.classList.add('d-none', 'sm:d-inline-flex');
+                        row.appendChild(save);
 
-                        var jump = button('pg-icon-button pg-icon-button-sm', '', 'bi-chat-left-text', t('show_in_conversation'));
-                        jump.addEventListener('click', function () { self.open(self.channel.id, message.id); });
+                        var jump = button('pg-icon-button d-none sm:d-inline-flex', '', 'bi-chat-left-text', t('show_in_conversation'));
+                        jump.addEventListener('click', jumpTo);
                         row.appendChild(jump);
+
+                        var more = menuButton(button('pg-icon-button ws-file-row-more sm:d-none', '', 'bi-three-dots', t('more')));
+                        more.addEventListener('click', function (event) {
+                            var box = more.getBoundingClientRect();
+
+                            event.stopPropagation();
+                            ctxMenu(Math.max(8, box.right - 240), box.bottom + 4, [
+                                way ? { icon: 'bi-eye', label: t('preview'), action: show } : null,
+                                { icon: 'bi-download', label: t('download'), action: function () { save.click(); } },
+                                { icon: 'bi-chat-left-text', label: t('show_in_conversation'), action: jumpTo }
+                            ]);
+                        });
+                        row.appendChild(more);
 
                         onContext(row, function () { return fileMenu(message, 0); });
                         list.appendChild(row);
