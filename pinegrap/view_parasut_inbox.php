@@ -66,6 +66,12 @@ if ($tab === 'vkn' && isset($_POST['vkn_query'])) {
 $per_page = 25;
 $page     = max(1, (int)($_GET['pg'] ?? 1));
 
+// The date filter and page of a list, which Refresh keeps.
+$list_params = [];
+if ($tab !== 'vkn') {
+    $list_params = ['start_date' => $_GET['start_date'] ?? '', 'end_date' => $_GET['end_date'] ?? '', 'pg' => ($page > 1) ? $page : ''];
+}
+
 // ------------------------------------------------------------------
 // Tab: Incoming purchase bills
 // ------------------------------------------------------------------
@@ -166,12 +172,19 @@ if (in_array($tab, ['incoming', 'outgoing'])) {
 // ------------------------------------------------------------------
 // Build pagination links
 // ------------------------------------------------------------------
+// The address of the inbox on a tab, relative to the panel's directory,
+// with the given query values; an empty value is left out.
+function _parasut_inbox_url($tab, $params = []) {
+    $url = 'view_parasut_inbox.php?tab=' . urlencode((string) $tab);
+    foreach ($params as $k => $v) {
+        if ((string) $v !== '') $url .= '&' . urlencode($k) . '=' . urlencode((string) $v);
+    }
+    return $url;
+}
+
 function _parasut_pagination($current, $total, $tab, $extra_params = []) {
     if ($total <= 1) return '';
-    $base = OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_parasut_inbox.php?tab=' . h($tab);
-    foreach ($extra_params as $k => $v) {
-        if ($v !== '') $base .= '&' . urlencode($k) . '=' . urlencode($v);
-    }
+    $base = h(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/' . _parasut_inbox_url($tab, $extra_params));
     // A disabled arrow and the current page are no links, so Tab skips them;
     // a span carries no aria-label, so the disabled arrow says its name in
     // visually-hidden text.
@@ -180,7 +193,7 @@ function _parasut_pagination($current, $total, $tab, $extra_params = []) {
         if (!$enabled) {
             return '<li class="page-item disabled"><span class="page-link">' . $inner . '<span class="visually-hidden">' . h($label) . '</span></span></li>';
         }
-        return '<li class="page-item"><a class="page-link" href="' . $base . '&pg=' . $page . '" aria-label="' . h($label) . '">' . $inner . '</a></li>';
+        return '<li class="page-item"><a class="page-link" href="' . $base . '&amp;pg=' . $page . '" aria-label="' . h($label) . '">' . $inner . '</a></li>';
     };
     $out = '<nav aria-label="' . h(lang('Pagination')) . '"><ul class="pagination pagination-sm justify-content-center mt-5">';
     $out .= $arrow($current - 1, $current > 1, lang('Previous page'), '&laquo;');
@@ -191,7 +204,7 @@ function _parasut_pagination($current, $total, $tab, $extra_params = []) {
         if ($i === $current) {
             $out .= '<li class="page-item active" aria-current="page"><span class="page-link">' . $i . '</span></li>';
         } else {
-            $out .= '<li class="page-item"><a class="page-link" href="' . $base . '&pg=' . $i . '">' . $i . '</a></li>';
+            $out .= '<li class="page-item"><a class="page-link" href="' . $base . '&amp;pg=' . $i . '">' . $i . '</a></li>';
         }
     }
     if ($end < $total) $out .= '<li class="page-item disabled"><span class="page-link">…</span></li>';
@@ -615,7 +628,7 @@ echo pg_page_shell([
             ' . $liveform->output_notices() . '
 
             ' . pg_screen_toolbar(array(
-                'secondary' => array('label' => lang('Refresh'), 'url' => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_parasut_inbox.php?tab=' . $tab, 'icon' => 'bi-arrow-clockwise'),
+                'secondary' => array('label' => lang('Refresh'), 'url' => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/' . _parasut_inbox_url($tab, $list_params), 'icon' => 'bi-arrow-clockwise'),
             )) . '
 
             ' . $output_tab_nav . '

@@ -371,3 +371,21 @@ function test_parasut_inbox_off_leaves_its_message_on_the_landing_page()
 	pg_assert_false(strpos($match[0], '$liveform->mark_error('), 'not the inbox form');
 	pg_assert_true(strpos($match[0], "pg_settings_return_url('accounting', 'pgset-invoice')") !== false, 'still sent to Settings');
 }
+
+// Refresh reads the list the user is on again: the tab, the date filter and
+// the page stay in its address (it dropped all but the tab). The pages of
+// the list keep the filter through the same helper; an empty value is left
+// out.
+function test_parasut_inbox_refresh_keeps_the_filter_and_page()
+{
+	$url = parasut_inbox_test_screen_function('_parasut_inbox_url');
+
+	pg_assert_same('view_parasut_inbox.php?tab=incoming', $url('incoming'));
+	pg_assert_same('view_parasut_inbox.php?tab=outgoing&start_date=2026-01-01&end_date=2026-01-31&pg=3',
+		$url('outgoing', array('start_date' => '2026-01-01', 'end_date' => '2026-01-31', 'pg' => 3)));
+	pg_assert_same('view_parasut_inbox.php?tab=incoming&end_date=a%26b', $url('incoming', array('start_date' => '', 'end_date' => 'a&b')));
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_parasut_inbox.php');
+	pg_assert_same(1, preg_match("/'secondary' => array\\('label' => lang\\('Refresh'\\), 'url' => (.*)\\n/", $source, $match), 'the Refresh button');
+	pg_assert_true(strpos($match[1], '_parasut_inbox_url($tab, $list_params)') !== false, 'Refresh keeps the filter and page: ' . $match[1]);
+}
