@@ -3840,7 +3840,8 @@ function pg_page_form_save_type_links($page_type, $page_id, $user)
 
 /**
  * The name a page is saved under, as both screens clean it: spaces,
- * ampersands, question marks, percent signs and plus signs become
+ * ampersands, question marks, percent signs, plus signs and control
+ * characters become
  * underscores, leading slashes or backslashes are dropped (a name of
  * nothing else is refused as blank) and a "." or ".." path part, which a
  * browser resolves away, becomes underscores. The name is the page's address: IIS decodes the path before
@@ -3886,7 +3887,8 @@ function pg_page_form_clean_name($name, $page_type)
     }
 
     return array(
-        'name' => str_replace(array(' ', '&', '?', '%', '+'), '_', $cleaned),
+        // Control characters as well: the address cannot carry them.
+        'name' => preg_replace('/[\x00-\x1F\x7F]/', '_', str_replace(array(' ', '&', '?', '%', '+'), '_', $cleaned)),
         'error' => $error,
         'too_long' => $too_long,
     );

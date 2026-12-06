@@ -298,3 +298,15 @@ function test_page_form_clean_name_dot_segments()
 	pg_assert_same('__', pg_page_form_clean_name('..', 'standard')['name']);
 	pg_assert_same('.../x/.htaccess-notes/v1.2', pg_page_form_clean_name('.../x/.htaccess-notes/v1.2', 'standard')['name'], 'dots inside a part are kept');
 }
+
+// A tab or line break inside a hand-posted name (trim() takes only the ends)
+// was saved into the address; the page never opened at a typed link and the
+// Page Design Studio refuses such a name. It becomes an underscore.
+function test_page_form_clean_name_control_characters()
+{
+	pg_assert_same('a_b', pg_page_form_clean_name("a\tb", 'standard')['name']);
+	pg_assert_same('a__b', pg_page_form_clean_name("a\r\nb", 'standard')['name']);
+	pg_assert_same('a_b', pg_page_form_clean_name("a\x00b", 'standard')['name']);
+	pg_assert_same('a_b', pg_page_form_clean_name("a\x7fb", 'standard')['name']);
+	pg_assert_same('çay', pg_page_form_clean_name('çay', 'standard')['name'], 'letters outside ASCII are kept');
+}
