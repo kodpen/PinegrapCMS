@@ -233,8 +233,15 @@ function email_campaign_job_enabled()
         return false;
     }
 
-    $value = EMAIL_CAMPAIGN_JOB;
+    return email_campaign_job_value_enabled(EMAIL_CAMPAIGN_JOB);
+}
 
+// Whether a value of the EMAIL_CAMPAIGN_JOB define switches the job on: true,
+// a number other than 0, or the string 'true' or '1' in any case. Pure; E-mail
+// sending's switch reads the define through email_campaign_job_enabled() too,
+// so it never shows off while the job runs.
+function email_campaign_job_value_enabled($value)
+{
     if (is_string($value) == true) {
         $value = strtolower(trim($value));
         return (($value === 'true') || ($value === '1'));
