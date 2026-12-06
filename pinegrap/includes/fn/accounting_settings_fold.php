@@ -140,6 +140,34 @@ function pg_accounting_fold_sales($till_prices, $stock_documents, $walkin)
 }
 
 /**
+ * The walk-in sales account kept as the select's picked option when it is
+ * no longer in the list (made inactive, or no longer a customer): without it
+ * the select falls back to None and a save of any other field wipes the
+ * account. Pure.
+ *
+ * @param array       $accounts the listed accounts, each id and title
+ * @param int         $id       the stored walk-in account's id
+ * @param string|null $title    its title, null when the account is gone
+ * @return string HTML, '' when nothing is to be added
+ */
+function pg_accounting_walkin_option($accounts, $id, $title)
+{
+    $id = (int) $id;
+
+    if (($id <= 0) || ($title === null)) {
+        return '';
+    }
+
+    foreach ((array) $accounts as $account) {
+        if ((int) $account['id'] === $id) {
+            return '';
+        }
+    }
+
+    return '<option value="' . $id . '" selected>' . h((string) $title) . '</option>';
+}
+
+/**
  * Web orders' line: when a web order's invoice is issued, then whether it
  * is e-mailed. Before the upgrade added either, how shipping is taxed.
  *

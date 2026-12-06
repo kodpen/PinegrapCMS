@@ -107,6 +107,15 @@ foreach ($erp_walkin_accounts as $accounting_walkin) {
     }
 }
 
+// The stored account no longer listed (inactive, or not a customer) stays
+// picked, so the next save keeps it rather than posting None.
+if (($accounting_walkin_name === '') && ($erp_walkin_account_id > 0)) {
+    $accounting_walkin_title = db_value("SELECT title FROM erp_accounts WHERE id = '" . $erp_walkin_account_id . "'");
+    $accounting_walkin_title = ($accounting_walkin_title === null) ? null : (string) $accounting_walkin_title;
+    $erp_walkin_options .= pg_accounting_walkin_option($erp_walkin_accounts, $erp_walkin_account_id, $accounting_walkin_title);
+    $accounting_walkin_name = (string) $accounting_walkin_title;
+}
+
 $accounting_parts['erp-sales'] = array('html' => '
     <div id="pgset-erp-sales" class="pg-set-card">
         <div class="card">
