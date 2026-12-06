@@ -484,6 +484,15 @@ function pg_my_account_profile_tax_columns($controls, $posted, $values)
     return $out;
 }
 
+// The opt-in of the contact a profile save creates for a member without one.
+// The profile asks no consent, so the new contact takes the status the
+// address already has on its other contacts (every writer keeps one status
+// an address), and none when the address has no other contact.
+function pg_my_account_profile_new_contact_opt_in($address_status)
+{
+    return ((string) $address_status === '1') ? '1' : '0';
+}
+
 // The page a widget post names in return_to, as a same-site path, or ''.
 function pg_sw_return_to($value = null)
 {

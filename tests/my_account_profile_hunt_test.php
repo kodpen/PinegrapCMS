@@ -37,3 +37,30 @@ function test_my_account_profile_reads_the_account_by_user_id()
 		pg_assert_contains("\$_SESSION['sessionuserid']", $source, $file . ': reads the session user id');
 	}
 }
+
+// A member without a contact (an administrator made the account) gets one on
+// the first save. It carried no e-mail address, so the contact list, the
+// campaigns and the address's other records never met it, and it was not
+// announced as customer.created as every other door's new contact is.
+function test_my_account_profile_new_contact_has_the_account_address()
+{
+	$source = my_account_profile_hunt_test_source('my_account_profile.php');
+	$insert = substr($source, strpos($source, 'INSERT INTO contacts'));
+	$insert = substr($insert, 0, strpos($insert, 'pg_audience_door_join'));
+
+	pg_assert_contains('email_address = ?', $insert, 'the account address is written');
+	pg_assert_contains('opt_in = ?', $insert, 'the opt-in is written, not left to the column default 1');
+	pg_assert_contains('pg_announce_contact_created(', $insert, 'the new contact is announced');
+	pg_assert_contains('user_email', substr($source, 0, strpos($source, 'INSERT INTO contacts')), 'the account address is read');
+}
+
+// The profile asks no consent: the new contact takes the status the address
+// already has on its other contacts (one status an address), else none.
+function test_my_account_profile_new_contact_opt_in()
+{
+	pg_assert_same('0', pg_my_account_profile_new_contact_opt_in(null), 'no other contact: not opted in');
+	pg_assert_same('0', pg_my_account_profile_new_contact_opt_in(false), 'no row: not opted in');
+	pg_assert_same('0', pg_my_account_profile_new_contact_opt_in('0'), 'the address opted out');
+	pg_assert_same('1', pg_my_account_profile_new_contact_opt_in('1'), 'the address opted in');
+	pg_assert_same('1', pg_my_account_profile_new_contact_opt_in(1), 'an integer status');
+}
