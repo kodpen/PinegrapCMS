@@ -418,6 +418,7 @@ function ws_flow_actions_without_workspace()
         'ws_flow_run_start', 'ws_flow_run_now', 'ws_flow_runs_list', 'ws_flow_run_get',
         'ws_flow_run_cancel', 'ws_flow_step_mend', 'ws_flow_box_try', 'ws_flow_trial', 'ws_flow_assist_preview', 'ws_flow_counts', 'ws_flow_tidy', 'ws_flow_web_address',
         'ws_flow_shares', 'ws_flow_share_set', 'ws_flow_share_remove', 'ws_assist_undo_run',
+        'ws_flow_assist_trial',
     );
 }
 
@@ -1408,6 +1409,14 @@ function ws_handle_action($action, $request)
             }
 
             return ws_action_ok(array('count' => $preview['count'], 'titles' => $preview['titles']));
+
+        // The trial of an assistant's job box (assist_trial.php): its cost
+        // before the start, a job on the first three records with nothing
+        // written or sent, and its result.
+        case 'ws_flow_assist_trial':
+            $result = ws_assist_trial_action($viewer, $request);
+
+            return $result['ok'] ? ws_action_ok(array('trial' => $result['trial'])) : ws_action_error($result['error']);
 
         // The whole draft tried from its start (flow_trial.php): the record
         // and the outcomes chosen so far in, every step out; nothing sent or

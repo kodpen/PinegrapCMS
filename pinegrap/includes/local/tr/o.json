@@ -3010,6 +3010,7 @@
     "Outside borders": "Dış kenarlıklar",
     "Outside its hours ({var:1} – {var:2}).": "Çalışma saatlerinin dışında ({var:1} – {var:2}).",
     "Outside its permission": "Yetki dışı",
+    "Outside its permission in the trial: {var:1}": "Yetki dışı deneme: {var:1}",
     "Outside its sending hours, so nothing was sent.": "Gönderim saatleri dışında olduğu için hiçbir şey gönderilmedi.",
     "Outside its sending hours: sends at {var:1}.": "Gönderim saatleri dışında: {var:1} tarihinde gönderir.",
     "Outside juror": "Dış jüri üyesi",

@@ -7961,6 +7961,9 @@
 
         if (shown === 'links') {
             panel.appendChild(linksTab(node, links));
+        } else if ((shown === 'try') && (node.kind === 'assist') && window.PGWsFlowAssistTrial) {
+            // An assistant's job is tried on its first records (workspace_flow_assist_trial.js).
+            window.PGWsFlowAssistTrial.draw(panel, node, { K: K, flow: state.flow, flush: flush, toJob: function () { showSideTab('settings'); } });
         } else if (shown === 'try') {
             tryField(panel, node);
         } else if (shown === 'outputs') {
@@ -9384,8 +9387,11 @@
         }
 
         if (state.edit && !settingsOnly) {
-            // Only the owner: the box is looked at with their rights.
-            if (state.flow && state.flow.manage) {
+            // Only the owner: the box is looked at with their rights; an
+            // assistant's job is tried on its first records (workspace_flow_assist_trial.js).
+            if (state.flow && state.flow.manage && (node.kind === 'assist') && window.PGWsFlowAssistTrial) {
+                window.PGWsFlowAssistTrial.draw(box, node, { K: K, flow: state.flow, flush: flush, toJob: function () { box.scrollIntoView({ block: 'start' }); } });
+            } else if (state.flow && state.flow.manage) {
                 tryField(box, node);
             }
 
