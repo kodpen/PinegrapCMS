@@ -70,7 +70,7 @@ function test_report_screens_grand_total_percent_follows_number_format()
 		pg_assert_false(strpos($source, '100.00%') !== false, $screen . ': no hard-coded 100.00%');
 	}
 
-	pg_assert_contains("'vars' => pg_format_number(100, 2)", report_screens_bs6_source('view_visitor_report.php'), 'view_visitor_report.php: 100 % is formatted');
+	pg_assert_contains("'vars' => pg_format_number(pg_visitor_report_share(\$grand_count, \$grand_count), 2)", report_screens_bs6_source('view_visitor_report.php'), 'view_visitor_report.php: 100 % is formatted');
 
 	// The order report's shares, its Grand Total included, are formatted by
 	// pg_order_report_share_text(), which prints a dash for a zero whole.
