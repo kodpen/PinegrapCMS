@@ -322,15 +322,31 @@ function _pg_dtc_tokenize_props($props, $ctx, $depth = 0)
 }
 
 /**
+ * The props of a placing shared_ref node that belong to the place, not to
+ * the row it places: a widget's narrowed content (props.placement,
+ * includes/fn/widgets_placement.php), a component's per-place values
+ * (props._place) and its variant (props._variant,
+ * includes/fn/component_overrides.php). A template keeps them beside its
+ * reference and _pg_tpl_link_widgets() beside the row it points at.
+ *
+ * @return string[]
+ */
+function pg_dtc_place_prop_keys()
+{
+    return array('placement', '_place', '_variant');
+}
+
+/**
  * A page, widget or shared component tree made portable.
  *
  * The editor's own state on a node (_id, _expanded, _sharedDirty) and the
  * team's notes on it (props._notes, _notes_by, _notes_at) are dropped; the editor gives the nodes their ids again when the template is
  * opened. A shared_ref is pointed at the template's entry for the row it
  * places: props.templateWidget ($ctx['widgets_by_sid'], row id => key) or
- * props.templateShared ($ctx['shared_by_sid']); one placing a row that is
- * in neither (deleted since) is left out and counted in $dropped. Every
- * other string goes through pg_dtc_tokenize_string().
+ * props.templateShared ($ctx['shared_by_sid']), keeping what the place sets
+ * (pg_dtc_place_prop_keys()); one placing a row that is in neither (deleted
+ * since) is left out and counted in $dropped. Every other string goes
+ * through pg_dtc_tokenize_string().
  *
  * Returns the tree, or null for a node that is left out.
  */
@@ -341,10 +357,15 @@ function pg_dtc_tokenize_tree($node, $ctx, &$dropped = 0, $depth = 0)
 
     if (isset($node['type']) && $node['type'] === 'shared_ref') {
         $sid = isset($node['props']['sharedId']) ? (int)$node['props']['sharedId'] : 0;
+        $place = array();
+        foreach (pg_dtc_place_prop_keys() as $pk) {
+            if (isset($node['props'][$pk]) && $node['props'][$pk] !== '' && $node['props'][$pk] !== array()) $place[$pk] = $node['props'][$pk];
+        }
+        $place = _pg_dtc_tokenize_props($place, $ctx);
         if ($sid > 0 && isset($ctx['widgets_by_sid'][$sid])) {
-            $node['props'] = array('templateWidget' => (string)$ctx['widgets_by_sid'][$sid]);
+            $node['props'] = array('templateWidget' => (string)$ctx['widgets_by_sid'][$sid]) + $place;
         } elseif ($sid > 0 && isset($ctx['shared_by_sid'][$sid])) {
-            $node['props'] = array('templateShared' => (string)$ctx['shared_by_sid'][$sid]);
+            $node['props'] = array('templateShared' => (string)$ctx['shared_by_sid'][$sid]) + $place;
         } else {
             $dropped++;
             return null;

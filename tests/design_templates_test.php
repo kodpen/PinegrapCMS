@@ -82,6 +82,33 @@ function test_design_templates_tokenize_tree_shared_refs()
 	pg_assert_false(isset($out['_id']), 'root id gone');
 }
 
+// What a place sets on a placed widget or component travels with it: a
+// widget's narrowed content (props.placement), a component's own values
+// ("Can change per place", props._place) and its variant. A link among the
+// values names a page of the design by its placeholder.
+function test_design_templates_tokenize_tree_place_values()
+{
+	$tree = array('type' => 'root', 'props' => array(), 'children' => array(
+		array('type' => 'shared_ref', 'props' => array('sharedId' => 7, 'sharedName' => 'login',
+			'placement' => array('max_results' => 3, 'order_by_direction' => 'DESC')), 'children' => array()),
+		array('type' => 'shared_ref', 'props' => array('sharedId' => 8, 'sharedName' => 'Site Header',
+			'_place' => array('of_abc12345' => 'Acme', 'of_link0001' => '/blog'), '_variant' => 'dark', 'other' => 'x'), 'children' => array()),
+	));
+	$out = pg_dtc_tokenize_tree($tree, _test_dtc_ctx());
+	pg_assert_same(array('templateWidget' => 'login-widget', 'placement' => array('max_results' => 3, 'order_by_direction' => 'DESC')),
+		$out['children'][0]['props'], 'widget placement kept');
+	pg_assert_same(array('templateShared' => 'site-header', '_place' => array('of_abc12345' => '{{site_name}}', 'of_link0001' => '{{page:blog}}'), '_variant' => 'dark'),
+		$out['children'][1]['props'], 'place values and variant kept, other props dropped');
+
+	// Opening the template points the place at its row and keeps the values.
+	$linked = _pg_tpl_link_widgets($out, array('login-widget' => array('id' => 42, 'name' => 'login-widget')),
+		array('site-header' => array('id' => 43, 'name' => 'Site Header')));
+	pg_assert_same(array('sharedId' => 42, 'sharedName' => 'login-widget', 'placement' => array('max_results' => 3, 'order_by_direction' => 'DESC')),
+		$linked['children'][0]['props']);
+	pg_assert_same(array('sharedId' => 43, 'sharedName' => 'Site Header', '_place' => array('of_abc12345' => '{{site_name}}', 'of_link0001' => '{{page:blog}}'), '_variant' => 'dark'),
+		$linked['children'][1]['props']);
+}
+
 // The editor's state on the nodes goes.
 function test_design_templates_tokenize_tree_drops_editor_state()
 {
