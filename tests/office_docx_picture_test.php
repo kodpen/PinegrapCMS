@@ -321,3 +321,33 @@ function test_office_docx_picture_refusals()
 
 	office_docx_picture_test_done($path);
 }
+
+// A header's logo, as Word writes one, with drawing id 7.
+function office_docx_picture_test_header()
+{
+	return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' . "\n" . '<w:hdr xmlns:w="' . office_docx_picture_test_w() . '"><w:p>'
+		. str_replace('id="5" name="Eski"', 'id="7" name="Logo"', office_docx_picture_test_drawing()) . '</w:p></w:hdr>';
+}
+
+function test_office_docx_picture_id_past_headers()
+{
+	if (!pg_office_ready()) {
+		pg_assert_true(true, 'no zip extension here: the save is not run');
+		return;
+	}
+
+	// A drawing's id is unique in the whole document: a header's or a
+	// note's picture shares it with the body's, so Word reports a
+	// clash as unreadable content.
+	list($path) = office_docx_picture_test_file(array('<w:p><w:r><w:t>Mektup</w:t></w:r></w:p>'), '', '', array(
+		'word/header1.xml' => office_docx_picture_test_header(),
+		'word/footnotes.xml' => str_replace(array('w:hdr', 'id="7"'), array('w:footnotes', 'id="3"'), office_docx_picture_test_header()),
+	));
+	$read = pg_office_read($path, 'antet.docx', true);
+	$saved = pg_office_docx_save($path, array(array('after' => 0, 'picture' => array('data' => base64_encode(office_docx_picture_test_gif())))), $read['version'], sys_get_temp_dir());
+
+	pg_assert_true($saved['ok'], 'saved: ' . $saved['error']);
+	pg_assert_contains('<wp:docPr id="8" name="Picture 8"/>', office_docx_picture_test_part($path, 'word/document.xml'), 'an id past the header\'s');
+
+	office_docx_picture_test_done($path);
+}

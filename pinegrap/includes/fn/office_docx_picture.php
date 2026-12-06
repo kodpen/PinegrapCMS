@@ -156,6 +156,7 @@ function pg_office_docx_picture_context($zip, $document)
     $names = array();
     $size = 0;
     $media = array('png', 'jpg', 'jpeg', 'gif', 'bmp', 'webp');
+    $stories = array();
 
     for ($index = 0; $index < $zip->numFiles; $index++) {
         $stat = $zip->statIndex($index);
@@ -167,17 +168,31 @@ function pg_office_docx_picture_context($zip, $document)
         $name = strtolower((string) $stat['name']);
         $names[$name] = true;
 
+        // Headers, footers, notes and comments draw in the same id space.
+        if (preg_match('#^word/(header\d*|footer\d*|footnotes|endnotes|comments)\.xml$#', $name)) {
+            $stories[] = (string) $stat['name'];
+        }
+
         // The pictures the preview shows count against its limit together.
         if ((strpos($name, 'word/media/') === 0) && in_array(pathinfo($name, PATHINFO_EXTENSION), $media, true)) {
             $size += (int) $stat['size'];
         }
     }
 
-    // A drawing's id is unique in the document.
+    // A drawing's id is unique in the whole document, its headers, footers,
+    // notes and comments too: Word reports a clash as unreadable content.
     $id = 0;
 
     foreach ($document->getElementsByTagNameNS('*', 'docPr') as $properties) {
         $id = max($id, (int) $properties->getAttribute('id'));
+    }
+
+    foreach ($stories as $story) {
+        $xml = pg_zip_entry_contents($zip, $story, PG_OFFICE_EDIT_MAX_DOCUMENT, $unread);
+
+        if (is_string($xml) && preg_match_all('#<(?:[A-Za-z_][\w.-]*:)?docPr\b[^>]*?\sid\s*=\s*["\'](\d+)["\']#', $xml, $found)) {
+            $id = max($id, (int) max(array_map('intval', $found[1])));
+        }
     }
 
     return array(
