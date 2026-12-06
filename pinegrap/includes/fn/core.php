@@ -4050,6 +4050,32 @@ function check_if_pretty_urls_are_enabled($custom_form_page_id)
         return false;
     }
 }
+/**
+ * Whether router.php answers an address itself before it looks for a file,
+ * short link or page of that name: sitemap.xml, robots.txt, the MCP server
+ * (mcp.php, mcp_compact.php), the old address forms under pages/ and files/
+ * (sent on to the name after them) and the OAuth and device discovery
+ * documents under .well-known/. A page or file given such a name saves and
+ * never opens. Compared without case, as the router does. Pure.
+ *
+ * @param string $name
+ * @return bool
+ */
+function pg_page_name_router_reserved($name)
+{
+    $name = mb_strtolower((string) $name, 'UTF-8');
+
+    if (in_array($name, array('sitemap.xml', 'robots.txt', 'mcp.php', 'mcp_compact.php', '.well-known/pinegrap.json'), true)) {
+        return true;
+    }
+
+    if ((substr($name, 0, 6) === 'pages/') || (substr($name, 0, 6) === 'files/')) {
+        return true;
+    }
+
+    return preg_match('#^\.well-known/(oauth-authorization-server|openid-configuration|oauth-protected-resource(?:/.*)?)$#', $name) === 1;
+}
+
 // Create a function that is used in order to check if a page, file, short link,
 // or physical file or directory is already using a name, so that multiple items
 // won't have the same name and conflict with each other.  This function returns true
@@ -4083,9 +4109,10 @@ function check_name_availability($properties)
 
     $name = mb_strtolower($name);
 
-    // Don't allow sitemap.xml or robots.txt for name,
-    // because we generate our own dynamic content for those names.
-    if (($name == 'sitemap.xml') || ($name == 'robots.txt')) {
+    // An address the router answers itself (sitemap.xml, robots.txt, the
+    // MCP server, the old /pages/ and /files/ addresses, OAuth discovery)
+    // would never reach the item.
+    if (pg_page_name_router_reserved($name)) {
         return false;
     }
     // A language directory (/en/...) would shadow an item of the same name.
