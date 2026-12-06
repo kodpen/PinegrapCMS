@@ -423,3 +423,28 @@ function test_office_docx_picture_exact_line_spacing()
 		office_docx_picture_test_done($path);
 	}
 }
+
+function test_office_docx_picture_twice_counted_twice()
+{
+	if (!pg_office_ready()) {
+		pg_assert_true(true, 'no zip extension here: the save is not run');
+		return;
+	}
+
+	// The preview counts a picture each time it is drawn, as the bar
+	// counts each one put in: the same picture twice is one part but takes
+	// its room twice.
+	$gif = office_docx_picture_test_gif();
+	list($path) = office_docx_picture_test_file(array('<w:p><w:r><w:t>Bir</w:t></w:r></w:p>'), '', '', array('word/media/image1.jpeg' => str_repeat('x', PG_OFFICE_MAX_IMAGES - (int) (strlen($gif) * 1.5))));
+	$read = pg_office_read($path, 'dolu.docx', true);
+	$entry = array('after' => 0, 'picture' => array('data' => base64_encode($gif)));
+	$saved = pg_office_docx_save($path, array($entry, $entry), $read['version'], sys_get_temp_dir());
+
+	pg_assert_same('picture_room', $saved['code'], 'twice over the room');
+
+	$saved = pg_office_docx_save($path, array($entry), $read['version'], sys_get_temp_dir());
+
+	pg_assert_true($saved['ok'], 'once fits: ' . $saved['error']);
+
+	office_docx_picture_test_done($path);
+}

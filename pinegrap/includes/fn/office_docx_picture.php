@@ -417,14 +417,13 @@ function pg_office_docx_picture_paragraph($near, $align, $rel_id, $id, $extent, 
  */
 function pg_office_docx_picture_add($anchor, $after, $picture, &$context, &$links)
 {
-    // The same picture again is the same part: it adds nothing.
-    if (!isset($context['shared'][sha1($picture['bytes'])])) {
-        if ($context['size'] + strlen($picture['bytes']) > PG_OFFICE_MAX_IMAGES) {
-            return 'picture_room';
-        }
-
-        $context['size'] += strlen($picture['bytes']);
+    // The preview counts a picture each time it is drawn: the same picture
+    // again is the same part but takes its room again.
+    if ($context['size'] + strlen($picture['bytes']) > PG_OFFICE_MAX_IMAGES) {
+        return 'picture_room';
     }
+
+    $context['size'] += strlen($picture['bytes']);
 
     $rel_id = pg_office_docx_picture_rel($context, $links, $picture);
     $context['id']++;
