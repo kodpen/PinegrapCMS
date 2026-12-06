@@ -51,6 +51,7 @@
 - bug-hunt-areas-ad-conversions.md: The bug hunt in the ad conversions (agent channel request 3045, 2026-11-26): what was fixed, what was read clean against the consent rule, what is left
 - bug-hunt-areas-address-autocomplete.md: Bug hunt of address autocomplete (2026-12-02): what was read, the four faults fixed (state match, stale state, İl in the İlçe box, stale list), what read clean, issue #12866
 - bug-hunt-areas-ads-ad-regions.md: The bug hunt in Ads and ad regions (2026-12-04): what was fixed, what was read clean, the issue it opened, what is left
+- bug-hunt-areas-advanced-filters.md: Bug hunt of the list screens' Advanced Filters (2026-12-06, #13909): Submitted Forms reopened on stale forms and the shipping report's 2000/2030 links fixed, what read clean
 - bug-hunt-areas-affiliates-points.md: Bug hunt of affiliates and reward points (2026-12-01): faults fixed, the recurring-commission issue, what read clean
 - bug-hunt-areas-agent-activity.md: Bug hunt of the Workspace Agents card activity (2026-12-05, #13598): four fixes to Ask again, Cancel and the counts, what read clean, what is left
 - bug-hunt-areas-agent-channel-tools.md: The bug hunt in the agent channel's tools (plan agents-channel-tools CT1-CT4), 2026-12-01: the fault fixed, the screen check, what was read clean
@@ -212,6 +213,7 @@
 - bug-hunt-areas-excel-export.md: Bug hunt of the Excel export (2026-12-04, PR #13277): xlsx writer, lists' Export to Excel, Paraşüt sheets, ERP export, report workbooks; three faults fixed, what read clean
 - bug-hunt-areas-express-order-widget.md: Bug hunt of the express order widget (2026-12-02, #12844): quantities on Complete Order, surcharge by method, market cart's Amount charged row; what read clean
 - bug-hunt-areas-fediverse.md: Bug hunt of the Fediverse (ActivityPub) feature (2026-12-02): inbox, signatures, blocks, Undo, outbox, replies; what was fixed, what read clean, what was left
+- bug-hunt-areas-feedback-followup.md: Bug hunt of what follows a survey answer (includes/fn/feedback_followup.php, 2026-12-06): faults fixed, what was read clean, what was left
 - bug-hunt-areas-feedback-report.md: Bug hunt of the survey results report (includes/fn/feedback_report.php, 2026-12-05, #13816): the fault fixed, what was read clean, what was left
 - bug-hunt-areas-feedback-sends.md: Bug hunt of the satisfaction survey sends (includes/fn/feedback_sends.php, 2026-12-05, #13692): faults fixed, what was read clean
 - bug-hunt-areas-figma-canva-starts.md: The bug hunt of the Figma and Canva starts of the New design window (hunt 57, 2026-11-25): what was given, what was found and fixed, what read clean, issues opened
@@ -262,12 +264,14 @@
 - bug-hunt-areas-list-table-quick-edit.md: Bug hunt of the list table driver and the Pages list quick edit (area 60, 2026-12-04, PR #13305): the three faults fixed and what was read clean
 - bug-hunt-areas-listen-block.md: The bug hunt of the Listen block (LS1-LS3: pg_listen.js, includes/fn/listen.php, the block family), 2026-12-04, #13144: six faults fixed; what read clean and what was left
 - bug-hunt-areas-local-order-screen.md: Bug hunt of the counter sale screen (Create Order, add_order.php, includes/local_sale.php, local_order.php): five faults fixed in #12615, what was read clean
+- bug-hunt-areas-login-regions.md: Bug hunt of login regions and Log in as (2026-12-06, #13908): the log-in-as mark after a later sign-in, the account field that refused a username, the delete log; what read clean
 - bug-hunt-areas-mail-api-reading.md: Bug hunt of Workspace e-mail read and drafted over the API and MCP (MT1-MT6, #11367): the three faults fixed, what was read clean, what was left as it is
 - bug-hunt-areas-mail-campaigns.md: Bug hunt of bulk e-mail campaigns and their lists (area 25) (#11402): the three faults fixed, what was read clean, what was left as a decision question
 - bug-hunt-areas-mail-domain-health.md: Bug hunt of the e-mail sending domain health card (2026-12-05, #13796): the SPF, DKIM and DMARC checks of Site Settings › E-mail sending › Sending domain; five fixes, what read clean, what is left
 - bug-hunt-areas-mail-imap.md: Bug hunt of Workspace mail reading and answering (IMAP client, fetch, reply, settings), 2026-12-05, #13744: four faults fixed; what read clean, what was left
 - bug-hunt-areas-mail-phone.md: Bug hunt of Workspace phone conversations (mail_phone.php, 2026-12-05, PR #13626): three ingest faults fixed (answer window time, twin delivery, archived channel), what read clean, issue #13630
 - bug-hunt-areas-mail-sending-rows.md: Bug hunt of Site Settings › E-mail sending's folded rows (PR #13888): the campaign job switch read as the job reads it, an account way beside a service that cannot send, what read clean
+- bug-hunt-areas-mail-transport-webhooks.md: Bug hunt of the mail transport webhooks (2026-12-06, #13910): mail_webhook.php, its key and signature checks, the five readers; four faults fixed, what read clean, what was left
 - bug-hunt-areas-mailbox-add.md: Bug hunt of Site Settings › E-mail › Mailboxes › Add a mailbox, the three-step sheet (2026-12-05, #13655): five faults fixed, what read clean
 - bug-hunt-areas-main-menu-counts.md: The bug hunt of the main menu's counts (MB1-MB4), night of 2026-11-29: the Forms count kept for one person, the Workspace row's hover after a repaint, what read clean
 - bug-hunt-areas-main-menu-redraw.md: The bug hunt of the main menu after its redraw (MI1-MI3, MZ1), 2026-11-24: the rail's row names for a screen reader, the phone drawer's focus, what read clean
@@ -330,10 +334,12 @@
 - bug-hunt-areas-panel-phone.md: Bug hunt of the list screens on a 390 px phone (2026-12-01): iOS zoom, popovers left by a tap, the selection bar jump, the cut order status select; what read clean
 - bug-hunt-areas-parasut-devhub-connect.md: The bug hunt in Paraşüt through a Developer Portal client (agent channel request 3016, 2026-11-26, #11741): the faults fixed, what was read clean and what was left
 - bug-hunt-areas-passkeys.md: Bug hunt area passkeys (2026-11-29, PR #12571): includes/fn/passkeys.php read for the challenge, the origin, the counter and whose key it is; one fault fixed, the rest read clean
+- bug-hunt-areas-password-pages.md: Bug hunt of the visitor password pages (2026-12-06, #13906): forgot, reset, set and change password; four fixes, what read clean, what is left
 - bug-hunt-areas-payment-gateways-callbacks.md: Bug hunt of the payment gateways' return and notify endpoints (area 49, 2026-11-24): repeated messages, a message before the return, amounts; what it fixed and read clean
 - bug-hunt-areas-payment-local-methods.md: Bug hunt of the Stripe local payment methods (LP1 to LP3, 2026-11-29, PR #12364): two refusal sentences fixed, one issue opened, what was read clean
 - bug-hunt-areas-payment-order-currency.md: Bug hunt of the payment drivers charging and refunding in the order's currency (area 49, 2026-12-04, PR #13262): three faults fixed, one issue, what read clean
 - bug-hunt-areas-paypal-driver.md: Bug hunt of the PayPal Checkout driver (2026-12-05): two faults fixed (refund answer read as unclear, ORDER_ALREADY_CAPTURED), one issue (#13660), what read clean
+- bug-hunt-areas-pdf-merge.md: Bug hunt of the PDF merger behind Print Labels (2026-12-06): three faults fixed (nested keys read as a dictionary's own, /Kids as a reference, tree nodes without /Type), what read clean, what was left
 - bug-hunt-areas-personal-ical.md: Bug hunt of the Workspace personal iCal feed (includes/workspace/personal_ical.php, workspace_calendar_feed.php), PR #13576: what it fixed and what read clean
 - bug-hunt-areas-personal-plan-repeat.md: The bug hunt of Workspace repeating personal plans (2026-12-05, PR #13673): three faults fixed around clock changes and empty series, what read clean
 - bug-hunt-areas-phone-dark-new-screens.md: Bug hunt 15 (2026-11-24): the 2026.11.0 screens at 390 px and in the dark theme on a sandbox; the five faults fixed in #11382, what read clean, what was not reached
@@ -430,12 +436,14 @@
 - bug-hunt-areas-site-search.md: Bug hunt of the visitor site search (area 20, 2026-11-24): four faults fixed in the hunt's PR, what was read clean, and the noindex question left as it is
 - bug-hunt-areas-site-themes-and-style-switch.md: The bug hunt in site themes and the style switch (area 51, #11474): activating a theme, copying and deleting a style, what a page keeps when its style goes; what was fixed, read clean and left
 - bug-hunt-areas-site-units.md: Bug hunt of 2026-12-02 on the site's Units choice (UN1, UN2): what it fixed (the product lists' Weight and Dim cells and quick edit) and what read clean
+- bug-hunt-areas-sitemap-robots.md: Bug hunt of sitemap.xml, robots.txt and the sitemap builder (2026-12-06, #13907): three sitemap faults fixed, what read clean
 - bug-hunt-areas-sms-codes.md: The bug hunt in the SMS one-time codes (2026-12-04, PR #13348): cash-on-delivery code and sign-in code, what was fixed and what was read clean
 - bug-hunt-areas-sms.md: The bug hunt in SMS sending (2026-12-01): the SMS layer, the Netgsm, İleti Merkezi and Twilio drivers, what was fixed, what was read clean, what is left
 - bug-hunt-areas-smtp-tls-mail-html.md: Bug hunt of the SMTP TLS layer (includes/fn/smtp_tls.php, 2026-12-05, PR #13580): the three faults fixed and what was read clean
 - bug-hunt-areas-social-signin-device-pairing.md: Code hunt of social sign-in (Google, Microsoft, Apple) and device pairing (2026-12-04, #13210): three faults fixed, what read clean, the pairing screen on a sandbox
 - bug-hunt-areas-stock-locations.md: The bug hunt of stock by location and the barcode stock screens (2026-11-20): the three faults fixed, the two issues opened, what was read clean [decision: decisions-made-product-19.md]
 - bug-hunt-areas-stock-planning.md: The second bug hunt of Stock Planning (2026-12-01, #12709): the screen, the API reader, the night job script and the record's unit count; four faults fixed, one issue opened, what was read clean
+- bug-hunt-areas-store-countries-states.md: Bug hunt of the country and state write path (includes/fn/store_regions.php) and its four screens: two faults fixed, what read clean
 - bug-hunt-areas-store-credit-staff.md: The bug hunt of staff store credit on Edit User (2026-12-06): the gift card screen's Last day, a last day past 2106; what was read clean, what was left
 - bug-hunt-areas-store-currencies.md: The store currencies bug hunt (2026-12-02, PR #12920): six faults fixed (rate refresh, visitor's pick, names, price sign, two screen faults), what read clean, what was left
 - bug-hunt-areas-store-lookups-offers-api.md: Bug hunt of the store lookup endpoints and the offer create API (2026-12-05): what was fixed, what read clean, what was left
