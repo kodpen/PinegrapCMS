@@ -28,6 +28,15 @@ function test_shipping_method_widget_address_lines()
 	pg_assert_same(array(), pg_sm_address_lines(null), 'no recipient');
 }
 
+function test_shipping_method_widget_address_lines_district()
+{
+	$r = array('address_1' => 'Moda Cd. 5', 'zip_code' => '34710', 'district' => 'Kadıköy',
+		'city' => 'İstanbul', 'state' => 'İstanbul', 'country' => 'TR');
+	pg_assert_same(array('Moda Cd. 5', '34710 Kadıköy İstanbul', 'Türkiye'), pg_sm_address_lines($r, 'Türkiye'), 'the district before the city');
+	$r['district'] = 'istanbul';
+	pg_assert_same(array('Moda Cd. 5', '34710 İstanbul', 'Türkiye'), pg_sm_address_lines($r, 'Türkiye'), 'a district repeating the city is left out');
+}
+
 function test_shipping_method_widget_chosen_method()
 {
 	pg_assert_same('7', pg_sm_chosen_method(array(5, 7), '7', '5'), 'the posted method first');

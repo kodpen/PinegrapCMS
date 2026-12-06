@@ -25,8 +25,10 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 /**
- * A recipient's address as lines: company, address lines, "zip city
- * state", country, the empty ones left out.
+ * A recipient's address as lines: company, address lines, "zip district
+ * city state", country, the empty ones left out. The district and the
+ * state go when they repeat the city, as the order documents print them
+ * (_pg_sw_list_order_city_line()).
  *
  * @param array  $recipient    ship_tos columns
  * @param string $country_name the country's name ('' to print its code)
@@ -36,12 +38,11 @@ function pg_sm_address_lines($recipient, $country_name = '')
 {
     $r = is_array($recipient) ? $recipient : array();
     $get = function ($k) use ($r) { return isset($r[$k]) ? trim((string)$r[$k]) : ''; };
-    $state = ($get('state') !== $get('city')) ? $get('state') : '';
     return array_values(array_filter(array(
         $get('company'),
         $get('address_1'),
         $get('address_2'),
-        trim(implode(' ', array_filter(array($get('zip_code'), $get('city'), $state), 'strlen'))),
+        _pg_sw_list_order_city_line($get('zip_code'), $get('city'), $get('state'), $get('district')),
         $country_name !== '' ? $country_name : $get('country'),
     ), 'strlen'));
 }
