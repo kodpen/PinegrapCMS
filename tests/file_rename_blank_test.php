@@ -71,9 +71,9 @@ function test_file_window_refuses_a_blank_name_before_preparing_it()
 
 	$blank = strpos($source, "if (\$requested_name === '') {\n        respond(array('status' => 'error', 'message' => lang('Please enter a name.')));\n    }");
 	$blocked = strpos($source, 'pg_upload_name_blocked($requested_name)');
-	$prepare = strpos($source, '$name = prepare_file_name($requested_name);');
+	$prepare = strpos($source, '$name = pg_file_save_name($requested_name, $file[\'name\']);');
 
 	pg_assert_true($blank !== false, 'a blank name is refused');
-	pg_assert_true(($blank < $blocked) && ($blank < $prepare), 'the refusal runs before the blocked-name check and prepare_file_name()');
+	pg_assert_true(($blank < $blocked) && ($blank < $prepare), 'the refusal runs before the blocked-name check and the name's preparation');
 	pg_assert_false(strpos($source, "if (\$name == '') {") !== false, 'the unreachable check after prepare_file_name() is gone');
 }
