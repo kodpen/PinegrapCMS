@@ -314,7 +314,7 @@ function ws_share_link_board_html($site, $name, $columns, $until_at)
 function ws_share_link_board_card_html($card)
 {
     $html = '<article class="pg-sb-card' . ($card['done'] ? ' is-done' : '') . '">'
-        . '<div class="pg-sb-num">#' . h($card['number']) . '</div>'
+        . '<div class="pg-sb-num">' . h($card['number']) . '</div>'
         . '<div class="pg-sb-title">' . h($card['title']) . '</div>';
 
     if ($card['labels']) {

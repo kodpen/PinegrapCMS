@@ -155,7 +155,7 @@ function test_share_link_board_page_without_names_holds_no_person_id_or_file()
 	$html = ws_share_link_board_html('Kodpen', 'winter-campaign', $columns, 5000);
 
 	pg_assert_contains('Poster for the window', $html);
-	pg_assert_contains('#T-138', $html);
+	pg_assert_contains('>T-138<', $html);
 	pg_assert_contains('9 Dec', $html);
 	pg_assert_contains('2/5', $html);
 
