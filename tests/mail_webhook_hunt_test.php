@@ -70,3 +70,20 @@ function test_mail_webhook_hunt_resend_bounce_of_many_recipients()
 	$read = pg_mail_resend_webhook('{"type":"email.bounced","data":{"email_id":"x","to":["a@example.com"],"bounce":{"type":"Permanent"}}}', array('svix-id' => 'msg_6'));
 	pg_assert_same('hard', $read[0]['kind'], 'one recipient is placed');
 }
+
+function test_mail_webhook_hunt_ses_raw_message_delivery()
+{
+	// With "raw message delivery" on the subscription, SNS posts the SES
+	// notification itself and names the message in its headers.
+	$bounce = json_encode(array('notificationType' => 'Bounce', 'bounce' => array('bounceType' => 'Permanent', 'bouncedRecipients' => array(array('emailAddress' => 'jane@example.com'))), 'mail' => array('messageId' => 'm1')));
+	$headers = array('x-amz-sns-message-type' => 'Notification', 'x-amz-sns-message-id' => 'sns-1');
+
+	pg_assert_same(array(array('id' => 'ses:sns-1:jane@example.com', 'kind' => 'hard', 'address' => 'jane@example.com', 'message_id' => 'm1')), pg_mail_ses_webhook($bounce, $headers));
+
+	$delivery = json_encode(array('eventType' => 'Delivery', 'delivery' => array('recipients' => array('a@example.com')), 'mail' => array('messageId' => 'm2')));
+	$read = pg_mail_ses_webhook($delivery, $headers);
+	pg_assert_same('delivered', $read[0]['kind']);
+
+	pg_assert_same(false, pg_mail_ses_webhook('{"foo":1}', $headers), 'a body that is no SES notification is still refused');
+	pg_assert_same(false, pg_mail_ses_webhook($bounce, array()), 'and so is a bare notification SNS did not name');
+}
