@@ -245,6 +245,7 @@ function pg_mailchimp_settings_fields(array $app)
                     <div>
                         <label class="fw-semibold" for="mailchimp">' . h(lang('MailChimp Sync')) . '</label>
                         <div class="pg-field-help mt-0">' . h(lang('Auto-export customers, orders, & products to MailChimp regularly. Requires cron job (job.php).')) . '</div>
+                        <div class="pg-field-help">' . h(lang('An address whose e-mail consent is removed on the site is set to unsubscribed in MailChimp.')) . '</div>
                     </div>
                 </div>
                 <div>
