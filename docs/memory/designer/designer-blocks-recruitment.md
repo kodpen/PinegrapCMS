@@ -4,7 +4,7 @@ description: The Recruitment block family (recruitment- prefix): job search hero
 ---
 
 ## Where does it live?
-- `assets/js/style_designer_blocks_recruitment.js`, one `StyleDesigner.registerBlockFamily()` call ([[designer-block-family-files]]); prefix `recruitment-`, palette group "Recruitment" (`bi-person-workspace`). Built in step `recruitment-1` for the Recruitment Agency template ([[design-template-recruitment]]); `recruitment-2` places it.
+- `assets/js/style_designer_blocks_recruitment.js`, one `StyleDesigner.registerBlockFamily()` call ([[designer-block-family-files]]); prefix `recruitment-`, palette group "Recruitment" (`bi-person-workspace`). Built in step `recruitment-1` for the Recruitment Agency template ([[design-template-recruitment]]); placed by `recruitment-2` ([[design-template-recruitment-pages]]).
 
 ## Which blocks does it hold?
 - `recruitment-search` (Recruitment: Job Search Hero): eyebrow, `h1`, a line; a search form (`role="search"`, GET, no `action` until wired): a labelled keyword field (`q`), a labelled city `select` (`city`), a `<button type="submit">`. Popular searches as four pill links. Beside it `h2` "Just added" and three job cards (`h3` title link, city, way of working, salary). Words rise, the bar fades in, the jobs rise one by one, on load.
@@ -27,4 +27,4 @@ description: The Recruitment block family (recruitment- prefix): job search hero
 - `tests/designer_blocks_recruitment_test.php` (Node run): headings, no fixed colour or `prc-`/`rc-` class, no year or month, interactions kept; the search's fields and cities; jobs with links and salaries; one current filter; an icon-and-word badge; six rows of ten steps.
 - Read from the file: the GET search form, the labels, the submit, the named nav, the hidden bars, the caption and region. The rules are checked through `_pg_designer_block_css_parse()`.
 
-Related: [[design-template-own-look]], [[designer-blocks-overview]]
+Related: [[designer-blocks-overview]]

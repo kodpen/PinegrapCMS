@@ -371,6 +371,19 @@ function test_product_insights_script_keeps_the_default_failure_line()
 	pg_assert_true(strpos($js, 'failed(answer && answer.message') !== false, 'the server message goes to this failure only');
 }
 
+// A failed read stands in the grid's place with the card's own padding
+// (the figure grid's empty recipe): a bare paragraph sat against the card's
+// left edge, with no room above or below.
+function test_product_insights_script_failure_uses_the_empty_recipe()
+{
+	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/product_insights.js');
+	$start = strpos($js, 'function failed(');
+	$body = ($start === false) ? '' : substr($js, $start, strpos($js, 'function load(') - $start);
+
+	pg_assert_contains('pg-figure-grid-empty', $body, 'the failure line takes the empty recipe');
+	pg_assert_true(strpos($body, "createElement('p')") === false, 'no bare paragraph');
+}
+
 function test_product_insights_head_pills()
 {
 	$pills = pg_product_insights_head_pills(array('enabled' => '1', 'inventory' => '1', 'inventory_quantity' => '14', 'backorder' => '0'));
@@ -398,8 +411,9 @@ function test_product_insights_bucket_name()
 {
 	$start = mktime(0, 0, 0, 11, 5, 2026);
 	pg_assert_same('2026', pg_product_insights_bucket_name($start, 'year'));
-	pg_assert_same(lang('Nov') . ' 2026', pg_product_insights_bucket_name($start, 'month'));
-	pg_assert_same('5 ' . lang('Nov'), pg_product_insights_bucket_name($start, 'day'));
+	pg_assert_same(pg_short_month_names()['Nov'] . ' 2026', pg_product_insights_bucket_name($start, 'month'));
+	pg_assert_contains('5', pg_product_insights_bucket_name($start, 'day'));
+	pg_assert_contains(pg_short_month_names()['Nov'], pg_product_insights_bucket_name($start, 'day'));
 }
 
 // A month of figures as pg_product_insights_figures() answers them.
@@ -424,15 +438,16 @@ function product_insights_test_card_data($overrides = array())
 function test_product_insights_card_html()
 {
 	$now = mktime(12, 0, 0, 11, 22, 2026);
-	$html = pg_product_insights_card_html(product_insights_test_card_data(), 'A&B 1', '&#8378;', $now);
+	$html = pg_product_insights_card_html(product_insights_test_card_data(), 42, '&#8378;', $now);
 
 	pg_assert_same(7, substr_count($html, 'class="pg-figure-grid-cell"'), 'no margin key: seven cells');
 	pg_assert_contains('&#8378;' . pg_format_number(34540.24, 2), $html, 'revenue in major units with the symbol as stored');
 	pg_assert_same(2, substr_count($html, ' style="height:'), 'one bar a month');
 	pg_assert_contains('class="is-zero"', $html, 'an empty month is a faint bar');
 	pg_assert_contains('style="height:100%"', $html, 'the highest bar fills the chart');
-	pg_assert_contains('href="view_orders.php?reset=true&amp;product_name=A%26B%201&amp;status=incomplete"', $html, 'View carts');
-	pg_assert_contains('href="view_orders.php?reset=true&amp;product_name=A%26B%201"', $html, 'Orders of this product');
+	pg_assert_contains('href="view_orders.php?reset=true&amp;product_id=42&amp;status=incomplete"', $html, 'View carts: the product by id, not a search');
+	pg_assert_contains('href="view_orders.php?reset=true&amp;product_id=42"', $html, 'Orders of this product: the product by id, not a search');
+	pg_assert_true(strpos($html, 'product_name=') === false, 'no text search, which matches other SKUs and names (#13145)');
 	pg_assert_contains(lang('Favourites'), $html);
 	pg_assert_true(strpos($html, lang('Waiting for stock')) === false, 'a feature that is off has no row');
 	pg_assert_true(strpos($html, lang('Saved for later')) === false, 'saved lines off: no row');
@@ -447,7 +462,7 @@ function test_product_insights_card_html_left_out_figures()
 	$data['figures']['returns'] = null;
 	$data['figures']['margin'] = null;
 	$data['figures']['last_sale'] = 0;
-	$html = pg_product_insights_card_html($data, 'X', '$', $now);
+	$html = pg_product_insights_card_html($data, 7, '$', $now);
 
 	pg_assert_same(4, substr_count($html, 'class="pg-figure-grid-cell"'), 'units, revenue, orders, last sale');
 	pg_assert_contains(lang('Never sold'), $html);
@@ -456,7 +471,7 @@ function test_product_insights_card_html_left_out_figures()
 	$data['figures']['conversion'] = null;
 	$data['figures']['margin'] = 38.0;
 	$data['figures']['margin_state'] = 'estimate';
-	$html = pg_product_insights_card_html($data, 'X', '$', $now);
+	$html = pg_product_insights_card_html($data, 7, '$', $now);
 	pg_assert_same(8, substr_count($html, 'class="pg-figure-grid-cell"'), 'views known: conversion keeps its cell; margin shown');
 	pg_assert_contains(lang(array('string' => 'Shown from {var:1} views', 'vars' => array(20))), $html);
 	pg_assert_contains(lang('Estimate: some costs are estimated'), $html);
@@ -466,7 +481,7 @@ function test_product_insights_card_html_no_sales()
 {
 	$data = product_insights_test_card_data(array('no_sales' => true));
 	$data['figures']['views'] = 312;
-	$html = pg_product_insights_card_html($data, 'X', '$', mktime(12, 0, 0, 11, 22, 2026));
+	$html = pg_product_insights_card_html($data, 7, '$', mktime(12, 0, 0, 11, 22, 2026));
 
 	pg_assert_contains(lang('No sales in this period'), $html);
 	pg_assert_same(0, substr_count($html, 'pg-figure-grid-cell'), 'no figure grid');
@@ -495,4 +510,103 @@ function test_product_insights_count_phrases_translated()
     foreach ($phrases as $phrase) {
         pg_assert_true(isset($tr[$phrase]) && $tr[$phrase] !== '', 'Turkish for ' . $phrase);
     }
+}
+
+// Draws the card's dates in a fresh PHP with the given panel language and
+// date order: the chart's day and month names and the Last sale cell of a
+// sale on Monday 17 May 2021, 15:00 in Istanbul.
+function product_insights_test_dates_run($language, $date_format)
+{
+	if (!function_exists('exec') || !defined('PHP_BINARY') || (PHP_BINARY === '')) {
+		return null;
+	}
+
+	$file = @tempnam(sys_get_temp_dir(), 'pgpidates');
+
+	if ($file === false) {
+		return null;
+	}
+
+	$script = <<<'PHP'
+define('TIME_FORMAT', 'twenty_four_hours');
+date_default_timezone_set('Europe/Istanbul');
+require $pg_dir . '/functions.php';
+require_once $pg_dir . '/includes/fn/product_insights.php';
+
+$may = 1621252800;
+$data = array('figures' => array('units' => 1, 'revenue' => 100, 'orders' => 1, 'views' => null,
+	'returns' => null, 'last_sale' => $may, 'change' => array()));
+
+echo json_encode(array(
+	'day' => pg_product_insights_bucket_name($may, 'day'),
+	'month' => pg_product_insights_bucket_name($may, 'month'),
+	'cells' => pg_product_insights_figure_cells($data, '$', time()),
+	'cells_nov' => pg_product_insights_figure_cells(array_replace_recursive($data, array('figures' => array('last_sale' => 1604577600))), '$', time()),
+));
+PHP;
+
+	file_put_contents($file, '<?php' . "\n"
+		. '$pg_dir = ' . var_export(PG_FUNCTIONS_DIR, true) . ";\n"
+		. 'define(\'SOFTWARE_LANGUAGE\', ' . var_export((string) $language, true) . ");\n"
+		. 'define(\'DATE_FORMAT\', ' . var_export((string) $date_format, true) . ");\n"
+		. $script . "\n");
+
+	$lines = array();
+	$code = 1;
+	@exec(escapeshellarg(PHP_BINARY) . ' -d display_errors=stderr -d error_reporting=-1 ' . escapeshellarg($file) . ' 2>&1', $lines, $code);
+	@unlink($file);
+
+	$result = json_decode(implode("\n", $lines), true);
+
+	if (($code !== 0) || !is_array($result) || !isset($result['day'], $result['cells'])) {
+		return array('error' => implode("\n", $lines));
+	}
+
+	return $result;
+}
+
+// The chart's axis and the Last sale cell write May's short name, as every
+// other short date does ("17 May" beside "5 Kas"), not the long "Mayıs".
+function test_product_insights_dates_short_may_in_turkish()
+{
+	$result = product_insights_test_dates_run('tr', 'day_month');
+
+	if ($result === null) {
+		pg_assert_true(true, 'PHP cannot be started again');
+		return;
+	}
+
+	pg_assert_false(isset($result['error']), $result['error'] ?? '');
+
+	if (isset($result['error'])) {
+		return;
+	}
+
+	pg_assert_same('17 May', $result['day'], 'a day bucket');
+	pg_assert_same('May 2021', $result['month'], 'a month bucket');
+	pg_assert_true(strpos($result['cells'], 'Mayıs') === false, 'no long month name in the cells');
+	pg_assert_same(1, substr_count($result['cells_nov'], '5 Kas 2020'), 'the date of an old sale once, not as value and note');
+}
+
+// The card's dates follow the site's date order, as the Last sale value
+// (get_relative_time()) does; a sale past a month shows its date once, not
+// as the value and again as the note.
+function test_product_insights_dates_follow_the_date_order()
+{
+	$result = product_insights_test_dates_run('en', 'month_day');
+
+	if ($result === null) {
+		pg_assert_true(true, 'PHP cannot be started again');
+		return;
+	}
+
+	pg_assert_false(isset($result['error']), $result['error'] ?? '');
+
+	if (isset($result['error'])) {
+		return;
+	}
+
+	pg_assert_same('May 17', $result['day'], 'a day bucket, month first');
+	pg_assert_same(1, substr_count($result['cells'], 'May 17 2021'), 'the date of an old sale once');
+	pg_assert_true(strpos($result['cells'], '17 May') === false, 'no day-first date beside it');
 }

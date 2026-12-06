@@ -159,7 +159,7 @@ $output_limit = (count($rows) >= PG_RETURN_PANEL_LIMIT) ? '
 // The customers' side is switched off: staff are reminded that only the
 // requests they record or that came through the API will show up.
 $output_customer_switch = (pg_returns_customer_enabled() || !$ready) ? '' : '
-                <div class="alert theme-info small" role="status"><i class="bi bi-info-circle me-3" aria-hidden="true"></i>' . h(lang('Customers cannot ask for returns from their account yet. The switch is ECOMMERCE_ORDER_RETURNS_ALLOWED in the site\'s configuration file.')) . '</div>';
+                <div class="alert theme-info small text-break" role="status"><i class="bi bi-info-circle me-3" aria-hidden="true"></i>' . h(lang('Customers cannot ask for returns from their account yet. The switch is ECOMMERCE_ORDER_RETURNS_ALLOWED in the site\'s configuration file.')) . '</div>';
 
 echo
     pg_page_shell(array(
@@ -181,12 +181,13 @@ echo
             ' . $liveform->output_notices() . '
             ' . $output_not_ready . '
             ' . $output_customer_switch . '
-            <nav id="button_bar" class="pg-toolbar navigation" aria-label="' . h(lang('Button Bar')) . '">
-                ' . ($ready ? '<a class="pg-button pg-button-fill" href="add_return.php"><i class="bi bi-plus-lg" aria-hidden="true"></i>' . h(lang('Record a Return')) . '</a>' : '') . '
-                <div class="pg-toolbar-grow"></div>
-                ' . pg_list_table_search_box('view_returns') . '
-                ' . pg_filter_select('status', pg_return_filter_options(pg_return_status_counts()), $filter, array('label' => lang('Status'), 'action' => 'view_returns.php', 'id' => 'status')) . '
-            </nav>
+            ' . pg_screen_toolbar(array(
+                'primary' => $ready ? array('label' => lang('Record a Return'), 'url' => 'add_return.php', 'icon' => 'bi-plus-lg') : '',
+                'search'  => array(
+                    pg_list_table_search_box('view_returns'),
+                    pg_filter_select('status', pg_return_filter_options(pg_return_status_counts()), $filter, array('label' => lang('Status'), 'action' => 'view_returns.php', 'id' => 'status')),
+                ),
+            )) . '
             ' . $output_limit . '
             <form name="form" action="view_returns.php" method="post">
                 ' . get_token_field() . '

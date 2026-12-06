@@ -11,6 +11,7 @@ description: Workflow table shares (wtable_shares.php, T1c, #2820): owner-only, 
 ## Who may share, and with whom?
 - Whoever manages it (`ws_wtable_may(…, 'manage')`): the owner, or a channel's table's managers (`workflow-table-channel.md`). Not reached → `not_found` 404, view/edit → `forbidden` 403. An administrator gets nothing, as for a note (#2424).
 - A person: a team member other than the owner (`target_is_owner`; a channel's table may be shared with its maker), `target_not_member`, at view or edit. A channel: public or private, read by the owner (`channel_unreadable`), at view only (`channel_level`). Input errors `target_type_invalid`, `target_id_invalid`, `level_invalid` (422 with field). The pure rule is `ws_wtable_share_set_refusal()`.
+- Never a channel's table's own channel (`channel_is_home`, 422, PR #13674): such a share gave nothing and outlived a move of the table out of the channel.
 - Whoever reaches the table sees the list; a channel they do not read is left out, shown nameless to the owner. A person who left the team `gives` ''.
 
 ## Who is told?

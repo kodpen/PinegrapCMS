@@ -217,7 +217,10 @@ if ($course_view === 'learners') {
 // option naming its folder; the script shows only the chosen folder's.
 $course_folders = pg_course_folder_options();
 $course_pages = pg_course_folder_pages(array_keys($course_folders), array_merge(array_column($course_lessons, 'page_id'), array($course_values['classroom_page_id'])));
-$course_quizzes = pg_course_quiz_pages();
+// A quiz a lesson already asks stays on offer even when its form is no
+// longer a quiz or its page was deleted (the summary names it).
+$course_quiz_ids = array_column($course_lessons, 'quiz_page_id');
+$course_quizzes = pg_course_quiz_choices(pg_course_quiz_pages(), pg_course_page_names($course_quiz_ids), $course_quiz_ids);
 $course_folder_id = (int) $course_values['folder_id'];
 
 $course_folder_options = '<option value="0">' . h(lang('Choose a folder')) . '</option>';

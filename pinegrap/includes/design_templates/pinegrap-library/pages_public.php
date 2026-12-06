@@ -72,7 +72,7 @@ $feature_tile = function ($icon_name, $title, $text, $lg = '4', $more = array())
 };
 
 // A band that sends a question to the contact page.
-$ask_band = function ($title, $text) use ($el, $heading, $para, $link, $container) {
+$ask_band = function ($title, $text, $button = '', $href = '{{page:contact}}') use ($el, $heading, $para, $link, $container) {
     return $el('section', 'py-5', lang('Write to Us'), array(
         $container(array(
             $el('div', 'd-flex flex-column flex-lg-row align-items-lg-center justify-content-between gap-3', lang('Text'), array(
@@ -80,7 +80,7 @@ $ask_band = function ($title, $text) use ($el, $heading, $para, $link, $containe
                     $heading('h2', $title, 'plb-display h4 mb-1'),
                     $para($text, 'text-body-secondary mb-0'),
                 )),
-                $link(lang('Contact Us'), '{{page:contact}}', 'btn btn-primary px-4 text-nowrap'),
+                $link($button !== '' ? $button : lang('Contact Us'), $href, 'btn btn-primary px-4 text-nowrap'),
             )),
         )),
     ));
@@ -706,7 +706,9 @@ $public_pages[] = array(
                 $rise($row($staff_cols, '4')),
             )),
         ), $searchable('lib-about-staff', lang('staff, librarian, team, head of libraries'))),
-        $ask_band(lang('Would you like to help?'), lang('Volunteers read with children, run digital help and bring books to readers at home. Write to us.')),
+        $ask_band(lang('Would you like to help?'), lang('Volunteers read with children, run digital help and bring books to readers at home.'),
+            lang('Volunteer with Us'), '{{page:volunteer}}'),
+        $widget('friends_band'),
     )),
 );
 

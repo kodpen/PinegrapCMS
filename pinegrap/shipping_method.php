@@ -301,7 +301,7 @@ if ($liveform->check_form_errors() == false) {
             $original_shipping_cost = $shipping_cost;
             
             // update shipping cost to contain discount
-            $shipping_cost = pg_percent_off($shipping_cost, $offer['discount_shipping_percentage']);
+            $shipping_cost = pg_market_cart_round(pg_percent_off($shipping_cost, $offer['discount_shipping_percentage']));
         }
     }
     

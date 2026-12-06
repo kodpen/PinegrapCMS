@@ -27,15 +27,12 @@ $pass = (isset($_REQUEST['pass']) && ($_REQUEST['pass'] === 'a11y')) ? 'a11y' : 
 
 validate_token_field();
 
-// Managers and up, as the screens the buttons sit on. The session's user id
-// is read here because this request signs nobody in.
+// Managers and up, as the screens the buttons sit on, and never a disabled
+// account. The session's account is read again here because this request
+// signs nobody in and the session outlives an account disabled meanwhile.
 $username = (string) ($_SESSION['sessionusername'] ?? '');
 
-$user_id = db_value(
-    "SELECT user_id FROM user
-    WHERE (user_id = '" . (int) ($_SESSION['sessionuserid'] ?? 0) . "') AND (user_role < '3')");
-
-if ($user_id == '') {
+if (!pg_user_row_runs_manager_tools(pg_session_manager_row($_SESSION['sessionuserid'] ?? 0))) {
     log_activity(lang('access denied to run a page audit'), $username);
     output_error(lang('Access denied') . '. <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
 }

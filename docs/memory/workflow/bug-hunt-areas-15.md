@@ -4,7 +4,7 @@ description: Bug-hunt areas of 2026-11-29, fourth part (k1, request 3774): twelv
 ---
 
 ## Why a fourth part?
-- Coordinator 1 (2026-11-29, request 3774): two places free and no plan step to give: every free step waited on a landing, on the owner or on another repository, and the areas of `bug-hunt-areas-13.md` were used up but for those held by a running step or an open PR.
+- A coordinator (2026-11-29, request 3774): two places free and no plan step to give: every free step waited on a landing, on the owner or on another repository, and the areas of `bug-hunt-areas-13.md` were used up but for those held by a running step or an open PR.
 - Chosen: modules of the open version that no hunt's file names, searched by file name and by topic; the ones where a fault costs money or opens a door come first.
 - Order: what is still free in `bug-hunt-areas-11.md` to `-14.md`, then these from the top; the coordinator picks what no open PR and no running plan step holds. They count in the round of 30 (`bug-hunt-areas-10.md`).
 

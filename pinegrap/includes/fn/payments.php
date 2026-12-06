@@ -451,7 +451,9 @@ function pg_payment_input_name($key, $field)
  * the active one), options (select: value => label), default, max_length
  * (text and secret, 1-1000, 255 when not given), group (a heading drawn
  * before the field), unavailable (switch: why it cannot be turned on now; it
- * is drawn off and stored off).
+ * is drawn off and stored off), pattern (text and secret: a regular
+ * expression a newly typed value must match, so a key typed into another
+ * key's box is refused).
  *
  * @param mixed $fields what pg_payment_<key>_fields() returned
  * @return array list
@@ -520,6 +522,7 @@ function pg_payment_fields_normalize($fields)
             'max_length' => min(1000, max(1, $max_length)),
             'group'      => (isset($field['group']) && is_string($field['group'])) ? trim($field['group']) : '',
             'unavailable' => (($type === 'switch') && isset($field['unavailable']) && is_string($field['unavailable'])) ? trim($field['unavailable']) : '',
+            'pattern'     => (in_array($type, array('text', 'secret'), true) && isset($field['pattern']) && is_string($field['pattern']) && (@preg_match($field['pattern'], '') !== false)) ? $field['pattern'] : '',
         );
 
         $names[$name] = true;
@@ -679,6 +682,8 @@ function pg_payment_settings_decide($definition, $fields, $post, $stored, $selec
                 if ($typed !== '') {
                     if (mb_strlen($typed) > $field['max_length']) {
                         $marks[$input] = lang(array('string' => '{var:1} is too long.', 'vars' => array($label)));
+                    } elseif (($field['pattern'] ?? '') !== '' && (preg_match($field['pattern'], $typed) !== 1)) {
+                        $marks[$input] = lang(array('string' => '{var:1} is not in the expected form.', 'vars' => array($label)));
                     }
 
                     if (!isset($stored['secrets'][$name]) || ($stored['secrets'][$name] !== $typed)) {
@@ -712,6 +717,10 @@ function pg_payment_settings_decide($definition, $fields, $post, $stored, $selec
 
                 if (mb_strlen($value) > $field['max_length']) {
                     $marks[$input] = lang(array('string' => '{var:1} is too long.', 'vars' => array($label)));
+                } elseif (($value !== '') && (($field['pattern'] ?? '') !== '') && (preg_match($field['pattern'], $value) !== 1)
+                    && (!isset($stored['values'][$name]) || ((string) $stored['values'][$name] !== $value))) {
+                    // Only a value typed now: one saved before stays savable.
+                    $marks[$input] = lang(array('string' => '{var:1} is not in the expected form.', 'vars' => array($label)));
                 } elseif ($field['required'] && $active && ($value === '')) {
                     $marks[$input] = lang(array('string' => '{var:1} is required.', 'vars' => array($label)));
                 }
@@ -1172,6 +1181,40 @@ function pg_payment_driver_methods($enabled_only = false)
 }
 
 /**
+ * Whether a redirect driver's method is offered at the checkout: switched on
+ * with every required key stored. Disconnect on its page of Connections
+ * removes the keys and keeps the switch, and a driver without its keys would
+ * only fail at the provider. Pure.
+ *
+ * @param array $fields   pg_payment_fields()
+ * @param array $settings pg_payment_settings()
+ * @return bool
+ */
+function pg_payment_driver_offered($fields, $settings)
+{
+    return !empty($settings['enabled']) && pg_payment_driver_keys_complete($fields, $settings);
+}
+
+/**
+ * The payment methods of the redirect drivers the checkout offers: switched
+ * on with their keys stored (pg_payment_driver_offered()).
+ *
+ * @return array method => driver key
+ */
+function pg_payment_checkout_driver_keys()
+{
+    $methods = array();
+
+    foreach (pg_payment_driver_methods(true) as $method => $key) {
+        if (pg_payment_driver_offered(pg_payment_fields($key), pg_payment_settings($key))) {
+            $methods[$method] = $key;
+        }
+    }
+
+    return $methods;
+}
+
+/**
  * Every value orders.payment_method can carry from a checkout: the built-in
  * methods, then the redirect drivers' methods, switched on or not.
  *
@@ -1238,7 +1281,7 @@ function pg_order_paid_with_method($payment_method, $card_type)
  * allow it, or the page always allows it).
  *
  * @param array $switches        built-in method => bool (its config switch)
- * @param array $driver_methods  the methods of the redirect drivers switched on
+ * @param array $driver_methods  the methods of the redirect drivers offered (switched on, keys stored)
  * @param bool  $recurring       the order has a recurring line
  * @param bool  $offline_allowed the order may be paid offline
  * @return array methods
@@ -1352,7 +1395,8 @@ function pg_payment_builtin_switches($card_brands = false)
 
 /**
  * The payment methods an order is offered, from the store's config and the
- * redirect drivers switched on (pg_payment_checkout_methods_decide()).
+ * redirect drivers offered: switched on with their keys stored
+ * (pg_payment_checkout_methods_decide(), pg_payment_driver_offered()).
  *
  * @param array $order recurring (bool, default false), offline_allowed (bool,
  *                     default true), card_brands (bool, default false: see
@@ -1363,7 +1407,7 @@ function pg_payment_checkout_methods($order = array())
 {
     return pg_payment_order_currency_methods(pg_payment_checkout_methods_decide(
         pg_payment_builtin_switches(!empty($order['card_brands'])),
-        array_keys(pg_payment_driver_methods(true)),
+        array_keys(pg_payment_checkout_driver_keys()),
         !empty($order['recurring']),
         !array_key_exists('offline_allowed', $order) || !empty($order['offline_allowed'])
     ));
@@ -1476,7 +1520,7 @@ function pg_payment_checkout_driver_methods($recurring)
 {
     $methods = array();
 
-    foreach (pg_payment_order_currency_methods(pg_payment_checkout_methods_decide(array(), array_keys(pg_payment_driver_methods(true)), (bool) $recurring, false)) as $method) {
+    foreach (pg_payment_order_currency_methods(pg_payment_checkout_methods_decide(array(), array_keys(pg_payment_checkout_driver_keys()), (bool) $recurring, false)) as $method) {
         $methods[$method] = pg_payment_method_label($method);
     }
 

@@ -48,7 +48,7 @@ if (!is_dir($dir) && !$check && !mkdir($dir, 0755, true)) {
 
 $stale = 0;
 foreach (pg_design_palettes() as $key => $p) {
-	$css  = pg_design_palette_css($p['primary'], $p['secondary'], $p['name']);
+	$css  = pg_design_palette_css($p['primary'], $p['secondary'], $p['name'], isset($p['paper']) ? $p['paper'] : '', isset($p['accent']) ? $p['accent'] : '');
 	$file = $dir . '/' . $key . '.css';
 	$have = is_file($file) ? file_get_contents($file) : null;
 	if ($have === $css) continue;

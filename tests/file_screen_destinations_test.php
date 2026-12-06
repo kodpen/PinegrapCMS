@@ -39,7 +39,7 @@ function test_edit_file_reloads_keep_send_to()
 	$source = file_screen_destinations_source('edit_file.php');
 
 	pg_assert_same(0, preg_match("~/edit_file\\.php\\?id=' \\. (urlencode\\(\\\$_POST\\['id'\\]\\)|urlencode\\(\\\$new_id\\)|\\\$new_file_id)\\);~", $source), 'every reload of Edit File carries send_to');
-	pg_assert_same(5, substr_count($source, "'&send_to=' . urlencode(pg_send_to_url(''))"), 'Save, rotate, convert (twice) and duplicate keep send_to');
+	pg_assert_same(4, substr_count($source, "'&send_to=' . urlencode(pg_send_to_url(''))"), 'Save, rotate, the converted copy and duplicate keep send_to');
 	pg_assert_true(strpos($source, "'&send_to=' . urlencode(\$_POST['send_to'])") === false, 'Save reads send_to through pg_send_to_url()');
 
 	$start = strpos($source, 'id="edit_file_rotate"');

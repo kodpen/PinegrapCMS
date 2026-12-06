@@ -99,22 +99,75 @@ function pg_cloudflare_known_reason($code, $message, $status)
         return lang('Cloudflare is limiting requests from this site for now. Wait a few minutes, then open the screen again.');
     }
 
-    // 1000, 6003, 6111 and 9109: the token is not one Cloudflare knows.
-    if (in_array($code, array(1000, 6003, 6111, 9109), true) || (strpos($message, 'invalid access token') !== false) || (strpos($message, 'invalid api token') !== false)) {
-        return lang('Cloudflare does not know the API token. Check the token saved in Site Settings.');
+    // 1000, 6003, 6111 and 9109: the token is not one Cloudflare knows. A
+    // 401 says the same whatever its code: a made-up token gets 10000 there.
+    if (pg_cloudflare_token_unknown($code, $message) || ((int) $status === 401)) {
+        return lang('Cloudflare does not know the API token. Check CLOUDFLARE_API_TOKEN in the site\'s config file (data/config.php).');
     }
 
-    // 10000: the token was read but may not do this, or was revoked.
-    if (($code === 10000) || ($message === 'authentication error')) {
+    // 10000, and 9109 when it is not the token unknown: the token was read
+    // but may not do this, or was revoked.
+    if (($code === 10000) || ($code === 9109) || ($message === 'authentication error')) {
         return lang('Cloudflare refused the API token: it has no permission for this, or it was revoked.');
     }
 
     // 7003: the zone or account ID in the path is not one the token sees.
     if (($code === 7003) || (strpos($message, 'perhaps your object identifier is invalid') !== false)) {
-        return lang('Cloudflare does not know this zone or account ID. Check the IDs saved in Site Settings.');
+        return lang('Cloudflare does not know this zone or account ID. Check CLOUDFLARE_ZONE_ID and CLOUDFLARE_ACCOUNT_ID in the site\'s config file (data/config.php).');
     }
 
     return '';
+}
+
+/**
+ * Whether Cloudflare refused the API token itself (HTTP 401, or one of the
+ * "token unknown" codes), so every later call on the page would be refused
+ * the same way. A 403 is not one: a valid token without one permission is
+ * still answered elsewhere. Pure.
+ *
+ * @param array $answer a cf_request() / cf_graphql() answer
+ * @return bool
+ */
+function pg_cloudflare_token_rejected($answer)
+{
+    if (!is_array($answer)) {
+        return false;
+    }
+
+    if ((int) ($answer['status'] ?? 0) === 401) {
+        return true;
+    }
+
+    $error = $answer['json']['errors'][0] ?? null;
+    $code = is_array($error) && is_numeric($error['code'] ?? null) ? (int) $error['code'] : 0;
+
+    return pg_cloudflare_token_unknown($code, is_array($error) && is_string($error['message'] ?? null) ? $error['message'] : '');
+}
+
+/**
+ * Whether an error code or message says Cloudflare does not know the token:
+ * codes 1000, 6003, 6111 and 9109 (unless its message names a missing
+ * permission), or "Invalid access token" / "Invalid API Token" (a GraphQL
+ * error has no code). Pure.
+ *
+ * @param int    $code
+ * @param string $message
+ * @return bool
+ */
+function pg_cloudflare_token_unknown($code, $message)
+{
+    $message = strtolower((string) $message);
+    $invalid = (strpos($message, 'invalid access token') !== false)
+        || (strpos($message, 'invalid api token') !== false);
+
+    // 9109 also comes with "Unauthorized to access requested resource" for
+    // a valid token without one permission: only its invalid-token message
+    // (or none) means the token itself.
+    if ((int) $code === 9109) {
+        return $invalid || ($message === '');
+    }
+
+    return in_array((int) $code, array(1000, 6003, 6111), true) || $invalid;
 }
 
 /**
@@ -150,6 +203,62 @@ function pg_cloudflare_setting_value_label($value)
     }
 
     return $value;
+}
+
+/**
+ * The page of the DNS record list to read after this answer, 0 when it was
+ * the last one, failed or carried no page count. Cloudflare sends at most
+ * per_page records a page; the read stops at 50 pages (5,000 records at 100
+ * a page) so one view sends a bounded number of calls. Pure.
+ *
+ * @param array $answer a cf_request() answer of zones/<id>/dns_records
+ * @return int
+ */
+function pg_cloudflare_dns_next_page($answer)
+{
+    if (pg_cloudflare_answer_failed($answer)) {
+        return 0;
+    }
+
+    $info = $answer['json']['result_info'] ?? null;
+    $page = is_array($info) ? (int) ($info['page'] ?? 0) : 0;
+    $total = is_array($info) ? (int) ($info['total_pages'] ?? 0) : 0;
+
+    return (($page >= 1) && ($page < $total) && ($page < 50)) ? $page + 1 : 0;
+}
+
+/**
+ * The record payload of Edit Record with what the dialog does not show taken
+ * from the record Cloudflare holds: its comment, its tags and, while the type
+ * stays the same, its settings (flatten_cname, ipv4_only, ...). Cloudflare's
+ * PUT overwrites the whole record, so a field left out is cleared. Pure.
+ *
+ * @param array      $payload  the fields posted by the dialog
+ * @param array|null $existing the record as Cloudflare returned it, or null
+ * @return array
+ */
+function pg_cloudflare_record_kept_fields($payload, $existing)
+{
+    if (!is_array($existing)) {
+        return $payload;
+    }
+
+    if (is_string($existing['comment'] ?? null) && ($existing['comment'] !== '')) {
+        $payload['comment'] = $existing['comment'];
+    }
+
+    if (is_array($existing['tags'] ?? null) && ($existing['tags'] !== array())) {
+        $payload['tags'] = array_values($existing['tags']);
+    }
+
+    // A setting belongs to its type: a CNAME's flatten_cname is refused on an
+    // A record, so a changed type starts without settings.
+    if (is_array($existing['settings'] ?? null) && ($existing['settings'] !== array())
+        && (($existing['type'] ?? null) === ($payload['type'] ?? null))) {
+        $payload['settings'] = $existing['settings'];
+    }
+
+    return $payload;
 }
 
 /**
@@ -252,7 +361,8 @@ function pg_cloudflare_analytics_card($totals, $area)
  * The dates and group limit of an analytics day read. A preset period runs
  * from N days ago to today, which is N + 1 dates; the limit counts them all,
  * so Cloudflare does not leave one date out (it returns the groups in no set
- * order). A custom range keeps its own dates.
+ * order). The dates are UTC dates, as Cloudflare counts its days. A
+ * custom range keeps its own dates.
  *
  * @param int         $days       the preset period's length
  * @param string|null $start_date Y-m-d of a custom range, or null
@@ -266,8 +376,10 @@ function pg_cloudflare_analytics_range($days, $start_date, $end_date, $now)
         $start = $start_date;
         $end   = $end_date;
     } else {
-        $start = date('Y-m-d', strtotime('-' . (int) $days . ' days', (int) $now));
-        $end   = date('Y-m-d', (int) $now);
+        // Cloudflare's day groups are UTC dates; the site's time zone would
+        // end the range on yesterday's UTC date for hours each evening.
+        $start = gmdate('Y-m-d', (int) $now - ((int) $days * 86400));
+        $end   = gmdate('Y-m-d', (int) $now);
     }
 
     // Counted on UTC midnights, so a clock change in the range does not
@@ -277,6 +389,49 @@ function pg_cloudflare_analytics_range($days, $start_date, $end_date, $now)
     $limit = (($from !== false) && ($to !== false)) ? (int) round(($to - $from) / 86400) + 1 : 1;
 
     return array('start' => $start, 'end' => $end, 'limit' => max(1, $limit));
+}
+
+/**
+ * The date range of the Zone Logs card (audit log and firewall events): the
+ * dates chosen when both are Y-m-d strings, else the last seven days up to
+ * today. The default dates are UTC dates, as Cloudflare counts them: in the
+ * site's time zone a site west of UTC lost the events after UTC midnight
+ * each evening. Pure.
+ *
+ * @param mixed $start the requested start date
+ * @param mixed $end   the requested end date
+ * @param int   $now   the current time
+ * @return array start, end (Y-m-d)
+ */
+function pg_cloudflare_log_range($start, $end, $now)
+{
+    if (is_string($start) && is_string($end)) {
+        $start = trim($start);
+        $end = trim($end);
+
+        if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $start) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $end)) {
+            return array('start' => $start, 'end' => $end);
+        }
+    }
+
+    return array(
+        'start' => gmdate('Y-m-d', (int) $now - (7 * 86400)),
+        'end'   => gmdate('Y-m-d', (int) $now));
+}
+
+/**
+ * The "before" date of an audit log read that ends on $end: the Audit Logs
+ * API returns logs older than "before", so the end date itself is asked as
+ * the next day. Counted on UTC midnights. Pure.
+ *
+ * @param string $end Y-m-d
+ * @return string Y-m-d
+ */
+function pg_cloudflare_audit_before($end)
+{
+    $time = strtotime((string) $end . ' 00:00:00 UTC');
+
+    return ($time === false) ? (string) $end : gmdate('Y-m-d', $time + 86400);
 }
 
 /**
@@ -318,7 +473,8 @@ function pg_cloudflare_image_vary_rule()
 
 /**
  * Whether a rule Cloudflare holds does what pg_cloudflare_image_vary_rule()
- * asks: same expression and action, enabled, Accept normalised with
+ * asks: same expression and action, enabled, eligible for cache (a rule
+ * switched to Bypass cache keeps no copy), Accept normalised with
  * image/webp among its media types.
  *
  * @param mixed $rule a rule of the entrypoint ruleset
@@ -331,7 +487,8 @@ function pg_cloudflare_image_vary_rule_current($rule)
     if (!is_array($rule)
         || (($rule['expression'] ?? '') !== $wanted['expression'])
         || (($rule['action'] ?? '') !== $wanted['action'])
-        || (isset($rule['enabled']) && ($rule['enabled'] !== true))) {
+        || (isset($rule['enabled']) && ($rule['enabled'] !== true))
+        || (($rule['action_parameters']['cache'] ?? null) !== true)) {
         return false;
     }
 
@@ -348,7 +505,8 @@ function pg_cloudflare_image_vary_rule_current($rule)
  * http_request_cache_settings entrypoint ({status, json} of cf_request()):
  * create (no entrypoint yet, HTTP 404: PUT it with the rule), add (POST the
  * rule to the ruleset), update (PATCH the rule found by its ref), none (it is
- * in place) or failed (the read failed: no permission, no answer).
+ * in place, written here or by hand with the same expression and action) or
+ * failed (the read failed: no permission, no answer).
  *
  * @param array $answer
  * @return array do, ruleset_id, rule_id
@@ -377,10 +535,18 @@ function pg_cloudflare_image_vary_plan($answer)
 
     $plan['ruleset_id'] = $ruleset_id;
     $plan['do'] = 'add';
+    $by_hand = false;
 
     foreach ((is_array($ruleset['rules'] ?? null) ? $ruleset['rules'] : array()) as $rule) {
 
-        if (!is_array($rule) || (($rule['ref'] ?? '') !== pg_cloudflare_image_vary_ref())) {
+        if (!is_array($rule)) {
+            continue;
+        }
+
+        // A rule made with the card's "Add the rule by hand" steps carries
+        // the ref the dashboard gave it; one that does the same is in place.
+        if (($rule['ref'] ?? '') !== pg_cloudflare_image_vary_ref()) {
+            $by_hand = $by_hand || pg_cloudflare_image_vary_rule_current($rule);
             continue;
         }
 
@@ -397,6 +563,10 @@ function pg_cloudflare_image_vary_plan($answer)
         }
 
         return $plan;
+    }
+
+    if ($by_hand) {
+        $plan['do'] = 'none';
     }
 
     return $plan;

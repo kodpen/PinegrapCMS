@@ -37,6 +37,13 @@
         return (type === 'tif') ? 'TIFF' : type.toUpperCase();
     }
 
+    // The kinds the server's image engine optimizes and scales down
+    // (pg_optimizable_image_types()) and turns (pg_file_rotatable_types()).
+    var ENGINE_TYPES = {
+        optimize: ['jpg', 'jpeg', 'png', 'gif', 'bmp', 'tiff', 'webp'],
+        rotate: ['jpg', 'jpeg', 'png', 'gif', 'bmp', 'tiff', 'tif', 'webp']
+    };
+
     // The menu's entries, '-' a line between groups, '~' before a key
     // drawn greyed. The cover has no Make cover; a deleted file nothing to
     // view; only a file in the File Manager is shown there. The file
@@ -70,13 +77,19 @@
         if (state === 'address') {
             out.push('~edit', '-', '~optimize', '~rotate_left', '~rotate_right');
         } else if (state === 'file' && facts.edit) {
-            out.push('edit', '-', facts.optimized ? '~optimized' : 'optimize');
+            // A kind the image engine cannot take (an SVG) is refused by the
+            // server; an unknown kind is left to it.
+            var type = String(facts.type || '').toLowerCase();
+            var optimizable = !type || ENGINE_TYPES.optimize.indexOf(type) !== -1;
+            var turnable = !type || ENGINE_TYPES.rotate.indexOf(type) !== -1;
 
-            if (ceiling > 0 && Math.max(facts.width || 0, facts.height || 0) > ceiling) {
+            out.push('edit', '-', facts.optimized ? '~optimized' : (optimizable ? 'optimize' : '~optimize'));
+
+            if (optimizable && ceiling > 0 && Math.max(facts.width || 0, facts.height || 0) > ceiling) {
                 out.push('scale');
             }
 
-            out.push('rotate_left', 'rotate_right');
+            out.push(turnable ? 'rotate_left' : '~rotate_left', turnable ? 'rotate_right' : '~rotate_right');
         }
 
         out.push('-', 'replace');
@@ -232,7 +245,7 @@
     }
 
     var pure = {
-        kindLabel: kindLabel, entries: entries, factsLine: factsLine, said: said, uploadProfile: uploadProfile,
+        kindLabel: kindLabel, entries: entries, engineTypes: ENGINE_TYPES, factsLine: factsLine, said: said, uploadProfile: uploadProfile,
         variantMove: variantMove, variantToggle: variantToggle, variantBring: variantBring, variantSheet: variantSheet
     };
     var doc = root.document;

@@ -524,15 +524,9 @@ function pg_cart_recovery_weak_untouched_ids($from, $to, $now)
         $queries[] = array(
             "SELECT orders.id FROM orders
             WHERE
-                (orders.status = 'incomplete')
-                AND (orders.order_date >= ?)
+                (orders.order_date >= ?)
                 AND (orders.order_date < ?)
-                AND NOT EXISTS (
-                    SELECT 1 FROM cart_recovery_touch
-                    WHERE cart_recovery_touch.order_id = orders.id)
-                AND EXISTS (
-                    SELECT 1 FROM order_items
-                    WHERE (order_items.order_id = orders.id)" . pg_order_item_active_sql('order_items') . ")",
+                AND " . pg_cart_recovery_open_untouched_sql(pg_schema_has('orders', 'type')),
             array((string) (int) $from, (string) $until),
         );
     }

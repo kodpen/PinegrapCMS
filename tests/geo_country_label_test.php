@@ -81,13 +81,16 @@ function test_geo_country_label_used_by_the_country_lists()
 		'get_billing_information.php',
 		'get_express_order.php',
 		'includes/forms/zone_form.php',
-		'includes/forms/tax_zone_form.php',
 		'includes/fn/forms.php',
 	) as $file) {
 		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
 		pg_assert_true(strpos($source, 'pg_geo_country_label(') !== false, $file . ' names the country');
 		pg_assert_true(strpos($source, 'pg_geo_sort_by_label(') !== false, $file . ' orders by the label');
 	}
+
+	// The tax zone form names and orders its pickers through the shipping
+	// zone form's pg_zone_form_labels().
+	pg_assert_true(strpos((string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/tax_zone_form.php'), 'pg_zone_form_labels(') !== false, 'the tax zone form names the country as the zone form does');
 
 	// The states list labels its rows in its module and orders them on the screen.
 	pg_assert_true(strpos((string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/state_list_edit.php'), 'pg_geo_country_label(') !== false, 'the states list names the country');

@@ -6,6 +6,7 @@ description: Profile screens after the switch to flows (MA9f): only profiles lef
 ## Which profiles do the screens show?
 - Only the profiles left: `pg_profile_flow_converted()` (includes/fn/campaign_profile_switch.php) is every profile of a chain a flow was made of, head and followers (`pg_profile_flow_members()`), with its flow; `pg_profile_flow_left_sql()` leaves them out of My Campaign Profiles, its Export, and the Automatic sends tab's count "N campaign profile(s) still send as before" (`pg_messages_profiles_running()`).
 - Import Campaign Profiles does not write over a converted profile: its row is listed "This profile became a flow; change the flow instead."
+- No profile may follow a converted one (Auto Campaign Sent): the profile form and Import Campaign Profiles refuse it, "The profile it is to follow became a flow; add the e-mail to the flow instead." (`pg_email_campaign_profile_follow_problem()`). Before (bug hunt 125) it was saved, joined the converted chain, left My Campaign Profiles and its address opened the flow, which never sends it.
 
 ## Where does a profile's address lead?
 - `pg_profile_flow_screen_go()` at the top of `view_`, `add_`, `edit_`, `duplicate_email_campaign_profile(s).php` and `import_email_campaign_profiles.php` (`pg_profile_flow_screen_door()`, pure):

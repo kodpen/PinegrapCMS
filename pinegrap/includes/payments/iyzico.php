@@ -393,15 +393,31 @@ function pg_payment_iyzico_basket($lines, $amount, $today = '')
     foreach ($kept as $index => $pair) {
         list($line, $quantity) = $pair;
         $line_cents = $totals[$index];
-        $description = isset($line['short_description']) ? $line['short_description'] : '';
 
         if ($line_cents <= 0) {
             continue;
         }
 
+        // iyzico refuses an item without an id, a name or a category. A short
+        // description may be empty and a deleted product's line has neither
+        // it nor the product's id: the line's SKU, then its order item, stand in.
+        $first = function ($names) use ($line) {
+            foreach ($names as $name) {
+                $value = (isset($line[$name]) && is_scalar($line[$name])) ? trim((string) $line[$name]) : '';
+
+                if ($value !== '') {
+                    return $value;
+                }
+            }
+
+            return '';
+        };
+
+        $description = $first(array('short_description', 'product_name', 'order_item_id'));
+
         $item = new \Iyzipay\Model\BasketItem();
         // The product's id when the line has one.
-        $item->setId((string) (isset($line['id']) ? $line['id'] : (isset($line['product_name']) ? $line['product_name'] : '')));
+        $item->setId($first(array('id', 'product_name', 'order_item_id')));
         $item->setName(($quantity > 1 ? $quantity . ' Qty/Adet - ' : '') . $description);
         $item->setPrice(sprintf('%01.2lf', $line_cents / 100));
         $item->setItemType(!empty($line['shippable']) ? \Iyzipay\Model\BasketItemType::PHYSICAL : \Iyzipay\Model\BasketItemType::VIRTUAL);
@@ -671,6 +687,18 @@ function pg_payment_iyzico_authorize_with($order, $amount, $payment, $settings, 
     $card_number = isset($payment['card_number']) ? (string) $payment['card_number'] : '';
     $threeds = !empty($payment['threeds']) || $settings['threeds'];
     $conversation_id = pg_payment_iyzico_conversation_id();
+
+    // Without a rate every amount would convert to 0.00 and iyzico would be
+    // asked for a free payment, which it refuses in words that do not name
+    // the cause. The renewals refuse it the same way.
+    if (($settings['protected_currency'] !== '') && !((float) $settings['protected_rate'] > 0)) {
+        $log[] = pg_log_lang(array(
+            'string' => 'Iyzipay payment for order #{var:1} was not started: the protected currency {var:2} has no exchange rate. Check it under Currencies.',
+            'vars'   => array((int) pg_payment_iyzico_order_value($order, 'id'), (string) $settings['protected_currency']),
+        ));
+
+        return pg_payment_failure_logged(lang('Payment could not be initiated. Please try again.'), $log);
+    }
 
     // Instalments: the visitor's choice up to the store's limit, at the price
     // iyzico quotes for this card's BIN; the difference is the instalment charge.
@@ -1359,6 +1387,35 @@ function pg_payment_pay_with_iyzico_complete_with($order, $amount, $return, $sta
     $installment = (int) $retrieved->getInstallment();
     $paid_cents = (int) round((float) $retrieved->getPaidPrice() * 100);
     $payment_id = (string) $retrieved->getPaymentId();
+    $payment_status = $retrieved->getPaymentStatus();
+    $fraud_status = $retrieved->getFraudStatus();
+
+    // The status above is the request's; the payment's own result is
+    // paymentStatus. A card refused on iyzico's page (FAILURE) or a 3-D
+    // Secure the buyer never finished (INIT_THREEDS) still answers with a
+    // payment id and the price, but no money was taken. An answer without
+    // the field is read as before.
+    if (($payment_status !== null) && (strtoupper(trim((string) $payment_status)) !== 'SUCCESS')) {
+        $log[] = pg_log_lang(array('string' => 'Pay with iyzico payment {var:1} for order #{var:2} was not completed: payment status {var:3}, code {var:4}, message {var:5}.', 'vars' => array(
+            ($payment_id !== '') ? $payment_id : '-',
+            $order_id,
+            mb_substr((string) $payment_status, 0, 40),
+            (string) $error_code,
+            (string) $error_message,
+        )));
+
+        return pg_payment_failure_logged(lang('Payment could not be verified. Please try again.'), $log);
+    }
+
+    if ($fraud_status === -1) {
+        $log[] = pg_log_lang(array('string' => 'Iyzipay rejected payment {var:1} as fraud.', 'vars' => array($payment_id)));
+
+        return pg_payment_failure_logged(lang('Payment was found to be risky and rejected.'), $log);
+    }
+
+    if ($fraud_status === 0) {
+        $log[] = pg_log_lang(array('string' => 'Iyzipay holds payment {var:1} for a fraud review.', 'vars' => array($payment_id)));
+    }
 
     // The order must still total what the payment was started for, and iyzico
     // must have taken at least that (more only as an instalment charge).
@@ -2128,7 +2185,11 @@ function pg_payment_iyzico_installment_table($amount, $settings, &$cache)
     }
 
     $steps = pg_payment_iyzico_installment_steps($limit);
-    $symbol = defined('BASE_CURRENCY_SYMBOL') ? BASE_CURRENCY_SYMBOL : null;
+    // The amount is the cart's: a market's cart is drawn in its own currency
+    // (pg_order_display()), any other in the base one.
+    $display = function_exists('pg_order_display') ? pg_order_display() : null;
+    $symbol = is_array($display) ? (string) $display['symbol'] : (defined('BASE_CURRENCY_SYMBOL') ? BASE_CURRENCY_SYMBOL : null);
+    $suffix = is_array($display) ? h((string) $display['suffix']) : '';
 
     $options = null;
     $table = array();
@@ -2152,7 +2213,7 @@ function pg_payment_iyzico_installment_table($amount, $settings, &$cache)
         $cells = array();
         foreach ($steps as $n) {
             $price = $detail['prices'][$n] ?? array(null, null);
-            $cells[$n] = $price[0] ? array(pg_format_money($price[0], $symbol), pg_format_money($price[1], $symbol)) : null;
+            $cells[$n] = $price[0] ? array(pg_format_money($price[0], $symbol, $suffix), pg_format_money($price[1], $symbol, $suffix)) : null;
         }
         $table[] = array('family' => (string)$detail['family'], 'cells' => $cells);
     }

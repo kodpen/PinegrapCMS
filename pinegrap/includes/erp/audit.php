@@ -273,6 +273,12 @@ function erp_audit_object_types()
         'quote' => array(lang('Quotes'), 'edit_erp_quote.php?id='),
         'purchase_order' => array(lang('Purchase orders'), 'edit_erp_purchase_order.php?id='),
         'stock_count' => array(lang('Stock counts'), 'erp_stock_count.php?id='),
+        // Announced too (erp.edoc.received, erp.quote_template.*): without a
+        // row the Record filter could not pick them and the CSV's Record
+        // column read the bare "edoc" and "quote_template". A quote template
+        // has no screen of its own, so its name is not a link.
+        'edoc' => array(lang('Incoming e-invoices'), 'erp_inbox_document.php?id='),
+        'quote_template' => array(lang('Quote templates'), ''),
     );
 }
 
@@ -341,6 +347,30 @@ function erp_audit_event_text($row)
 }
 
 /**
+ * The moments a day range covers, in the site's time zone: the start of the
+ * first day and the start of the day after the last. Worked out here and not
+ * with MySQL's UNIX_TIMESTAMP(): the connection's time_zone is the offset of
+ * the moment of the request, so across a daylight saving change the range
+ * was an hour off and dropped or took in the lines of its first hour.
+ *
+ * @param string $from  Y-m-d or ''
+ * @param string $to    Y-m-d or ''
+ * @return array ['from' => int, 'to' => int]  0 for a side not given
+ */
+function erp_audit_day_bounds($from, $to)
+{
+    $day = function ($ymd, $shift) {
+        if (!preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', (string) $ymd, $part) || !checkdate((int) $part[2], (int) $part[3], (int) $part[1])) {
+            return 0;
+        }
+
+        return (int) mktime(0, 0, 0, (int) $part[2], (int) $part[3] + $shift, (int) $part[1]);
+    };
+
+    return array('from' => $day($from, 0), 'to' => $day($to, 1));
+}
+
+/**
  * The WHERE clause for the screen's filters.
  *
  * @param array $filters  from, to (Y-m-d), user, type, id, search
@@ -350,12 +380,14 @@ function erp_audit_where($filters)
 {
     $where = array('1 = 1');
 
-    if (preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) ($filters['from'] ?? ''))) {
-        $where[] = "created_at >= UNIX_TIMESTAMP('" . escape($filters['from']) . " 00:00:00')";
+    $bounds = erp_audit_day_bounds((string) ($filters['from'] ?? ''), (string) ($filters['to'] ?? ''));
+
+    if ($bounds['from'] > 0) {
+        $where[] = "created_at >= '" . (int) $bounds['from'] . "'";
     }
 
-    if (preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) ($filters['to'] ?? ''))) {
-        $where[] = "created_at < UNIX_TIMESTAMP(DATE_ADD('" . escape($filters['to']) . "', INTERVAL 1 DAY))";
+    if ($bounds['to'] > 0) {
+        $where[] = "created_at < '" . (int) $bounds['to'] . "'";
     }
 
     if ((string) ($filters['user'] ?? '') !== '') {
@@ -484,7 +516,7 @@ function erp_audit_csv($filters)
     fputcsv($out, array(
         lang('Date'), lang('Source'), lang('User'), lang('IP address'), lang('Action'),
         lang('Record'), lang('Record ID'), lang('Number or name'), lang('Amount'), lang('Currency'), lang('Details'),
-    ), $delimiter, '"', '\\');
+    ), $delimiter, '"', pg_csv_escape_char());
 
     $sources = erp_audit_sources();
     $types = erp_audit_object_types();
@@ -516,7 +548,7 @@ function erp_audit_csv($filters)
                 $is_log ? '' : number_format(((int) $row['amount']) / 100, 2, '.', ''),
                 (string) $row['currency'],
                 $is_log ? '' : pg_csv_formula_guard((string) $row['detail']),
-            ), $delimiter, '"', '\\');
+            ), $delimiter, '"', pg_csv_escape_char());
             $last = (int) $row['id'];
             $written++;
         }

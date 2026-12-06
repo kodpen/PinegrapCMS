@@ -1578,6 +1578,14 @@
         if (folders > 0) {
             message += ' ' + say('delFolders').replace('{var:1}', folders);
         }
+        // What its template made goes to the bin with it.
+        var tplComponents = num(card.dataset.tplComponents);
+        var tplFolders = num(card.dataset.tplFolders);
+        if (tplFolders > 0) {
+            message += ' ' + say('delParts').replace('{var:1}', tplComponents).replace('{var:2}', tplFolders);
+        } else if (tplComponents > 0) {
+            message += ' ' + say('delComponents').replace('{var:1}', tplComponents);
+        }
 
         ask({ title: say('deleteTitle'), message: message, confirmText: say('deleteYes'), cancelText: say('no'), variant: 'danger' })
             .then(function (ok) {

@@ -115,11 +115,13 @@ function pg_site_push_channel_card(array $facts)
 
 /**
  * Search index rows as the picker's items: pages and records of this site,
- * never a file or an address elsewhere; the description cut to the text's
- * 200 characters. The index keeps an address relative to the site's root
+ * never a file, an address elsewhere or an item of a folder site search
+ * hides from a visitor (a private folder: its title and text would go to
+ * every subscriber); the description cut to the text's 200 characters. The index keeps an address relative to the site's root
  * ("spring", "shoes?r=7"), so the base path goes in front. Pure.
  *
- * @param array[]  $rows   url, title, description, page_id, page_name
+ * @param array[]  $rows   url, title, description, page_id, page_name, access
+ *                         (the folder's access control type)
  * @param string[] $hosts  the site's own host names
  * @param string   $base   the site's base path (OUTPUT_PATH), ending in /
  * @return array[]  title, body, url, kind (page or record)
@@ -132,6 +134,10 @@ function pg_site_push_pick_items(array $rows, array $hosts, $base = '/')
         $kind = function_exists('pg_search_item_type') ? pg_search_item_type($row) : ((int) $row['page_id'] > 0 ? 'page' : 'file');
 
         if (!in_array($kind, array('page', 'record'), true)) {
+            continue;
+        }
+
+        if (isset($row['access']) && !pg_sw_search_index_folder_open($row['access'])) {
             continue;
         }
 
@@ -178,7 +184,7 @@ function pg_site_push_pick($term)
 
     $like = '%' . escape_like($term) . '%';
     $binned = function_exists('pg_recycle_bin_folder_ids') ? pg_recycle_bin_folder_ids() : array();
-    $result = db_q("SELECT search_items.url, search_items.title, search_items.description, search_items.page_id, sp.page_name
+    $result = db_q("SELECT search_items.url, search_items.title, search_items.description, search_items.page_id, search_items.folder_id, sp.page_name
         FROM search_items LEFT JOIN page AS sp ON sp.page_id = search_items.page_id
         WHERE (search_items.title LIKE ? OR search_items.url LIKE ?)" . pg_search_items_live_sql($binned) . "
         ORDER BY search_items.title
@@ -186,6 +192,9 @@ function pg_site_push_pick($term)
     $rows = array();
 
     while ($result && ($row = mysqli_fetch_assoc($result))) {
+        // The index keeps pages of every folder, private ones included; site
+        // search filters by the folder, and so does the picker.
+        $row['access'] = get_access_control_type((int) $row['folder_id']);
         $rows[] = $row;
     }
 

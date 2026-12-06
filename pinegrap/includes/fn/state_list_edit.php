@@ -275,6 +275,8 @@ function pg_state_quick_update($state_id, $field, $value, $user_id, array $quick
         return array('ok' => false, 'code' => 'not_found', 'message' => lang('Record not found.'));
     }
 
+    $old_country_id = (int) $state['country_id'];
+
     $change = pg_state_quick_change($state, $field, $value);
 
     if (!$change['ok']) {
@@ -283,6 +285,7 @@ function pg_state_quick_update($state_id, $field, $value, $user_id, array $quick
 
     $values = $change['values'];
     $changed = false;
+    $zone_changes = null;
 
     foreach ($values as $column => $new) {
         if ((string) $state[$column] !== (string) $new) {
@@ -291,7 +294,8 @@ function pg_state_quick_update($state_id, $field, $value, $user_id, array $quick
     }
 
     if ($changed) {
-        if (pg_store_state_save($state_id, $values, (int) $user_id) <= 0) {
+        // A move to another country takes the state out of its zones.
+        if (pg_store_state_save($state_id, $values, (int) $user_id, $zone_changes) <= 0) {
             return array('ok' => false, 'code' => 'invalid', 'message' => lang('The value could not be saved.'));
         }
 
@@ -300,5 +304,13 @@ function pg_state_quick_update($state_id, $field, $value, $user_id, array $quick
         $state = db_item(pg_state_list_sql($state_id));
     }
 
-    return pg_state_quick_saved(pg_state_list_cells(pg_state_list_labelled($state), $quick_edit), $field);
+    $answer = pg_state_quick_saved(pg_state_list_cells(pg_state_list_labelled($state), $quick_edit), $field);
+
+    // The list shows it as a toast: which zones lost the state and which
+    // dropped the country it left.
+    if (pg_store_state_zone_effect_any($zone_changes)) {
+        $answer['notice'] = implode(' ', array_map('lang', pg_store_state_zone_sentences($zone_changes, pg_store_country_name($old_country_id))));
+    }
+
+    return $answer;
 }

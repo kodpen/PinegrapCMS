@@ -433,11 +433,12 @@ if (pg_install_owed_settled_by_template(pg_restore_state_read())) {
     pg_restore_state_clear();
 }
 
-// The template's purpose, if the set-up journey knows it, is picked when
-// the dashboard first asks what the site is for.
-if (function_exists('pg_launch_journey_template_noted')) {
-    pg_launch_journey_template_noted((string)$idt_template['id']);
-}
+// What Publish sets up for the template (its features, its sample
+// bookings) is set up here too, as the administrator the design is written
+// as; the run also notes the template for the set-up journey (its purpose,
+// its booking hours step).
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/design_template_publish.php');
+pg_design_template_publish_run($idt_template, $idt_user);
 
 $idt_start_page = isset($idt_result['pages']['staff']) ? (int)$idt_result['pages']['staff'] : 0;
 $idt_removed = pg_idt_remove_starter($idt_page_ids, $idt_style_ids, (int)$idt_result['style_id'], $idt_start_page);

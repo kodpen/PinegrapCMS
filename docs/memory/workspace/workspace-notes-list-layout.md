@@ -8,7 +8,7 @@ description: My Notes list: a card beside the note card (widths, sticky, own scr
 
 ## How is the list card built?
 - `section.pg-card.ws-nb-list-card`: the head `.ws-nb-list-head` (46 px, as the note card's head, so their lines meet) holds "Notes" (`notes_list_head`), the count of the notes listed, New group (`PGWsNoteGroups.addButton()`, only with groups) and the order's icon button (the same items as the bar's ⋯), then the body `.ws-nb-list`.
-- From 1024 px the card is sticky and its body scrolls by itself; `keepListPlace()` keeps the scroll over a redraw and shows a note opened from elsewhere.
+- From 1024 px the card is sticky, its body scrolling; `keepListPlace()` keeps the scroll over a redraw.
 - The note card is the look's card too (`workspace-note-page.md`).
 
 ## How is a note's row drawn?
@@ -18,12 +18,12 @@ description: My Notes list: a card beside the note card (widths, sticky, own scr
 - Under it the two-line excerpt (`.pg-list-row-text`) and `.ws-nb-item-meta`: the time first (kept off the head so the title has it, #5194), then the faces or owner, the channel and the Claude tag. A read note is not dimmed; an unread one has the dot and a heavier title (`--pg-weight-title`), never a tint.
 
 ## How does the open note look in the list?
-- It is the chosen row, `.is-chosen`: an accent tint of `--pg-tint-select` (7% light, 10% dark) and a 3 px accent edge, `inset 3px 0 0 var(--pg-accent)` (mirrored in RTL). No filled box or border.
+- It is the chosen row, `.is-chosen` (RL10, board L4): set in 6 px with `--pg-radius-chip` corners, the raised fill (`--pg-thumb`, `--pg-thumb-shadow`) and a 3 px accent line (`inset 3px 0 0 var(--pg-accent)`, mirrored in RTL) following the corner. Its text stays put (padding less 6 px). The screen is `.pg-round`.
 
 ## How do the sections and folders fold?
 - My notes and Shared with me each stand under a band across the card (34 px, a line under it) holding the group label (#12109): `PGWsNoteList.section()` in `assets/js/workspace_note_list.js` draws an `h2` holding a `button.pg-group-label.ws-nb-fold` (chevron, name, `.pg-group-label-count`) over `.ws-nb-section-body`.
-- A click or Enter folds the section (`aria-expanded`). Folded sections are kept in `localStorage` `pg_ws_notes_folded`, in try/catch; a search shows every section open.
-- New group sits in the list card's head. The count is every note under the section: loose ones plus each folder's.
+- A click or Enter folds the section (`aria-expanded`), kept in `localStorage` `pg_ws_notes_folded` (try/catch); a search shows all open.
+- The count is every note under the section, folders' included.
 - Folders (`workspace_note_groups.js`, `workspace_note_group_shares.js`) use the same button and count on a band set in under the section's; their notes are set in by 14 px.
 
 ## How is the list ordered?

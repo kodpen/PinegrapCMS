@@ -162,7 +162,9 @@ if (isset($software_update_check['decision'])) {
 }
 
 $new_version = is_array($response) ? trim((string) $response['version']) : '';
-$old_version = VERSION;
+// The installed beta build is named too: the stable release of the same
+// version would otherwise read as the same number on both sides.
+$old_version = pg_update_version_label(VERSION, pg_update_build_read()['build']);
 
 if($software_update_available == 0){
 	$liveform->remove_form();

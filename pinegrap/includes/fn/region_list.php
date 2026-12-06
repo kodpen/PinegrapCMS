@@ -633,7 +633,7 @@ function pg_content_region_list_cells($kind, array $row, array $quick_edit)
 /**
  * Writes the name or type of a dynamic, designer or common region changed
  * on the list, refused as the edit screen refuses it
- * (pg_region_form_name_refusal()); a shared component's region keeps its
+ * (pg_region_name_refusal()); a shared component's region keeps its
  * type.
  *
  * @param string $kind
@@ -656,7 +656,7 @@ function pg_content_region_quick_update($kind, $id, $field, $value, $user_id)
     $dynamic = ($kind === 'dynamic');
 
     if ($field === 'name') {
-        $error = pg_region_form_name_refusal($value, $dynamic ? pg_dregion_name_taken($value, $id) : pg_cregion_name_taken($value, $id));
+        $error = pg_region_name_refusal($value, $dynamic ? pg_dregion_name_taken($value, $id) : pg_cregion_name_taken($value, $id), (string) $row['name']);
 
         if ($error !== '') {
             return pg_region_list_refusal($error);

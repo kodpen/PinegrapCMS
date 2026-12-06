@@ -125,12 +125,47 @@ function test_api_store_arrival_date_cutoff_rule()
 	pg_assert_same(null, pg_arrival_date_form_cutoff(array('2'), '2026-12-10T09:00', $start, $end, array()), 'a list as the method');
 }
 
+// A cut-off's method id is a whole number: "5.0" passed as a second method
+// beside 5 and both were stored, "5abc" was read as 5.
+function test_api_store_arrival_date_cutoff_method_id()
+{
+	pg_assert_same(5, api_store_arrival_date_cutoff_method_id(5));
+	pg_assert_same(5, api_store_arrival_date_cutoff_method_id('5'));
+	pg_assert_same(5, api_store_arrival_date_cutoff_method_id(' 5 '));
+	foreach (array('5.0', '5abc', 5.5, '', '0', 0, -3, array(5), null, true) as $bad) {
+		pg_assert_same(null, api_store_arrival_date_cutoff_method_id($bad), 'refused: ' . json_encode($bad));
+	}
+}
+
+// A cut-off's moment is sent as YYYY-MM-DDTHH:MM: the form helper also
+// reads the site's own order, where 05-12-2026 is 5 December on one site
+// and 12 May on another.
+function test_api_store_arrival_date_cutoff_moment_form()
+{
+	foreach (array('2026-12-20T17:30', '2026-12-20 17:30', ' 2026-12-20T09:05 ') as $good) {
+		pg_assert_true(api_store_arrival_date_cutoff_moment_is_iso($good), 'kept: ' . $good);
+	}
+	foreach (array('20-12-2026 17:30', '12/20/2026 17:30', '2026-12-20 5:30 PM', '2026-12-20', '2026-12-20T17:30:00Z', 20261220, null, array('2026-12-20T17:30')) as $bad) {
+		pg_assert_true(!api_store_arrival_date_cutoff_moment_is_iso($bad), 'refused: ' . json_encode($bad));
+	}
+}
+
 function test_api_store_referral_source_values()
 {
 	$source = api_store_referral_source_values(array('name' => 'Radio', 'code' => 'RAD', 'sort_order' => '3'), array('code' => ' FM '));
 	pg_assert_same(array('name' => 'Radio', 'code' => 'FM', 'sort_order' => '3'), $source, 'only the code changes');
 	pg_assert_same('', pg_referral_source_form_error($source, array()), 'the screen accepts it');
 	pg_assert_true(pg_referral_source_form_error(api_store_referral_source_values(null, array('name' => 'X')), array()) !== '', 'a new source needs a code');
+}
+
+// A 409 names the field that clashes: a client reads the field to know
+// which box to change.
+function test_api_store_referral_source_taken_field()
+{
+	$others = array(array('name' => 'Radio', 'code' => 'RAD'), array('name' => 'Print', 'code' => 'PRT'));
+	pg_assert_same('name', api_store_referral_source_taken_field(array('name' => 'radio', 'code' => 'NEW'), $others), 'the name is taken');
+	pg_assert_same('code', api_store_referral_source_taken_field(array('name' => 'New', 'code' => 'prt'), $others), 'the code is taken');
+	pg_assert_same('code', api_store_referral_source_taken_field(array('name' => 'Print', 'code' => 'RAD'), $others), 'the code of the first clash, as the message names it');
 }
 
 function test_api_store_arrival_date_post()

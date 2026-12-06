@@ -69,6 +69,33 @@ function test_connections_screen_search()
 	pg_assert_same(6, count(pg_connections_screen_search($rows, '   ')), 'an empty query keeps every row');
 }
 
+// The panel is also German, French or Spanish: a letter with an accent
+// folds like the Turkish ones, so a query typed without it still finds it.
+function test_connections_screen_search_folds_accents_beyond_turkish()
+{
+	pg_assert_same('marktplatze und feeds', pg_connections_screen_fold('Marktplätze und Feeds'), 'a German umlaut folds');
+	pg_assert_same('strasse', pg_connections_screen_fold('Straße'), 'ß folds to ss');
+	pg_assert_same('envio ecole tresor', pg_connections_screen_fold('Envío École Trésor'), 'Spanish and French accents fold');
+	pg_assert_same('parasut', pg_connections_screen_fold("Paras\u{0327}u\u{0308}t"), 'a letter typed as a base and a combining mark folds too');
+	pg_assert_same('iys arsiv', pg_connections_screen_fold('İYS ARŞİV'), 'the Turkish capitals still fold');
+
+	$rows = array('m' => array('search' => array('Marktplätze und Feeds')));
+
+	pg_assert_same(array('m'), array_keys(pg_connections_screen_search($rows, 'marktplatze')), 'marktplatze finds Marktplätze');
+}
+
+// An empty list names its cause: a search nothing matches, or a state
+// filter that leaves none of the search's matches.
+function test_connections_screen_an_empty_list_names_its_cause()
+{
+	$rows = connections_screen_test_rows();
+	$found = pg_connections_screen_counts(pg_connections_screen_search($rows, 'stripe'));
+
+	pg_assert_same('no_state', pg_connections_screen_empty_cause('stripe', $found), 'Stripe is found, only not in this state');
+	pg_assert_same('no_match', pg_connections_screen_empty_cause('zapier', pg_connections_screen_counts(pg_connections_screen_search($rows, 'zapier'))), 'nothing matches the search');
+	pg_assert_same('no_state', pg_connections_screen_empty_cause('', pg_connections_screen_counts($rows)), 'no search: the filter is the cause');
+}
+
 function test_connections_screen_hides_a_row_whose_place_the_user_may_not_open()
 {
 	$categories = array('commerce' => true);
@@ -119,6 +146,30 @@ function test_connections_screen_state_from_facts()
 	pg_assert_same('connected', pg_connections_screen_provider_state(array(array('status' => 'active')), 'ready'), 'a provider with an account');
 	pg_assert_same('off', pg_connections_screen_provider_state(array(), 'off'), 'a provider whose application is off');
 	pg_assert_same('not_connected', pg_connections_screen_provider_state(array(), 'not_set_up'), 'a provider with nothing');
+}
+
+// A marketplace whose accounts are all paused (or stopped on an error)
+// syncs nothing: its row is off, not connected; one active account makes
+// it connected.
+function test_connections_screen_a_marketplace_reads_its_accounts_status()
+{
+	$facts = array('marketplaces' => pg_connections_screen_marketplace_facts(array(
+		array('provider' => 'ebay', 'status' => 'paused'),
+		array('provider' => 'ebay', 'status' => 'active'),
+		array('provider' => 'etsy', 'status' => 'paused'),
+		array('provider' => 'amazon', 'status' => 'error'),
+	)));
+
+	pg_assert_same(array('ebay' => true, 'etsy' => false, 'amazon' => false), $facts['marketplaces'], 'true only for a provider with an active account');
+
+	$state = function ($key) use ($facts) {
+		return pg_connections_screen_state(array('state' => array('kind' => 'marketplace', 'key' => $key)), $facts);
+	};
+
+	pg_assert_same('connected', $state('ebay'), 'an active account connects the marketplace');
+	pg_assert_same('off', $state('etsy'), 'only a paused account: off, counted as not connected');
+	pg_assert_same('off', $state('amazon'), 'only an account stopped on an error: off');
+	pg_assert_same('not_connected', $state('n11'), 'no account');
 }
 
 function test_connections_screen_every_registry_row_reads_a_state()

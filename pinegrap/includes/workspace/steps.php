@@ -182,6 +182,11 @@ function ws_step_kinds()
         'agent'     => array('label' => lang('Ask an agent'), 'type' => 'agent', 'texts' => array('prompt'), 'lines' => array(),
             'outputs' => array($text('answer', lang('Answer')), $number('message_id', lang('Message'))),
             'outcomes' => array('done', 'failed')),
+        // An assistant's job over site records (flow_assist_box.php): it
+        // waits for the job and leaves on how the job ended.
+        'assist'    => array('label' => lang('Complete with an assistant'), 'type' => 'assist', 'texts' => array('instruction'), 'lines' => array(),
+            'outputs' => function_exists('ws_step_assist_outputs') ? ws_step_assist_outputs() : array(),
+            'outcomes' => function_exists('ws_step_assist_outcomes') ? ws_step_assist_outcomes() : array('done', 'failed')),
     );
 }
 
@@ -199,7 +204,7 @@ function ws_step_kinds()
 function ws_step_outputs_held()
 {
     return array('change' => array('*'), 'start_flow' => array('*'), 'webhook' => array('body'), 'mcp' => array('result'),
-        'row_add' => array('*'), 'row_set' => array('*'), 'row_get' => array('*'), 'rows_get' => array('*'), 'record_get' => array('*'), 'contact_group' => array('*'), 'ai' => array('*'), 'agent' => array('*'), 'for_each' => array('items'), 'for_each_end' => array('list'));
+        'row_add' => array('*'), 'row_set' => array('*'), 'row_get' => array('*'), 'rows_get' => array('*'), 'record_get' => array('*'), 'contact_group' => array('*'), 'ai' => array('*'), 'agent' => array('*'), 'assist' => array('*'), 'for_each' => array('items'), 'for_each_end' => array('list'));
 }
 
 /**
@@ -379,7 +384,8 @@ function ws_step_outcomes()
  *            page_id (a page sent instead of the body, 0 for none)
  * notify:    user_ids (up to 50), text
  * task_open: title, description, assignees (up to 20), channel_id (0 for
- *            none), due_in ('' or 0-3650 days), priority
+ *            none), due_in ('' or 0-3650 days), priority, stage_id (a
+ *            column of the channel's board, 0 for the first "To do")
  * webhook:   url, format (ws_scheduled_webhook_formats()), text
  * web_check: url, mode (status, ssl), redirect, contains, max_ms, days
  * task_digest: mode (mine, channel), channel_id, user_ids (up to 50), only
@@ -495,6 +501,8 @@ function ws_step_config_normalize($kind, $config)
                 'channel_id'  => $number($config['channel_id'] ?? 0),
                 'due_in'      => (is_bool($due_in) || !is_numeric($due_in)) ? '' : max(0, min(3650, (int) $due_in)),
                 'priority'    => in_array($priority, array('low', 'normal', 'high', 'urgent'), true) ? $priority : 'normal',
+                // A column of the channel's board, 0 for its first "To do".
+                'stage_id'    => $number($config['stage_id'] ?? 0),
             );
 
         case 'webhook':
@@ -683,6 +691,9 @@ function ws_step_config_normalize($kind, $config)
 
         case 'agent':
             return ws_step_agent_normalize($config);
+
+        case 'assist':
+            return ws_step_assist_normalize($config);
     }
 
     return array();
@@ -929,6 +940,10 @@ function ws_step_config_problems($kind, $config, $name, $joined = false)
         case 'agent':
             $problems = ws_step_agent_problems($config, $name);
             break;
+
+        case 'assist':
+            $problems = ws_step_assist_problems($config, $name);
+            break;
     }
 
     return $problems;
@@ -1043,6 +1058,11 @@ function ws_step_check($viewer, $kind, $config, $joined = false)
     // Nor is an agent box: it writes to the agent itself (flow_agent_box.php).
     if ($kind === 'agent') {
         return ws_step_agent_check($viewer, $config);
+    }
+
+    // Nor is an assistant's job (flow_assist_box.php).
+    if ($kind === 'assist') {
+        return ws_step_assist_check($viewer, $config);
     }
 
     // An e-mail to a contact group is made a campaign: the owner and the
@@ -1185,6 +1205,37 @@ function ws_step_trigger_values($context, $sees, $names = array())
         $out[$output['key']] = (is_scalar($value) && !is_bool($value)) ? (string) $value : '';
     }
 
+    // A task's own field values, read where the owner may see the task.
+    if (($kind === 'event') && $sees) {
+        $out += ws_step_task_field_values((array) ($names['task_fields'] ?? array()));
+    }
+
+    return $out;
+}
+
+/**
+ * A task's field values as values of the run ({{trigger.task_field_<id>}}),
+ * each as a workflow table condition reads a cell of its type: money in
+ * minor units, a number as a machine figure, a ticked checkbox 1, a status
+ * by its key, a person by their number. Pure.
+ *
+ * @param array $values ws_task_field_values(): field id => value
+ * @return array field => text
+ */
+function ws_step_task_field_values($values)
+{
+    $out = array();
+
+    foreach ($values as $id => $value) {
+        if (is_bool($value)) {
+            $value = $value ? '1' : '0';
+        }
+
+        if (((int) $id > 0) && is_scalar($value)) {
+            $out['task_field_' . (int) $id] = (string) $value;
+        }
+    }
+
     return $out;
 }
 
@@ -1232,6 +1283,15 @@ function ws_step_trigger_values_for($owner, $context)
     if (($kind === 'no_order') && function_exists('ws_flow_no_order_refusal')) {
         $contact_id = (int) ($context['customer']['contact_id'] ?? 0);
         $sees = ($contact_id > 0) && (ws_flow_no_order_refusal($owner) === '') && !empty(ws_viewer_contacts_open($owner, array($contact_id)));
+    }
+
+    // A task's event: the task's field values as they count now, those of
+    // the channel it stands in (a moved task's old values and a deleted
+    // field's read as empty).
+    if (($kind === 'event') && $sees && function_exists('ws_task_field_values')) {
+        $record = ws_events_record_of((string) ($context['event'] ?? ''), is_array($context['event_payload'] ?? null) ? $context['event_payload'] : array());
+        $task = (($record[0] === 'task') && ($record[1] > 0)) ? ws_task($record[1]) : null;
+        $names['task_fields'] = is_array($task) ? ws_task_field_values($task) : array();
     }
 
     if ($kind === 'join') {
@@ -1881,8 +1941,13 @@ function ws_step_idempotency_key($run_id, $node_id, $pass)
  */
 function ws_step_result_shown($kind, $outcome, $text, $edit)
 {
-    if ($edit || !in_array((string) $kind, array('change', 'condition', 'start_flow', 'row_add', 'row_set', 'row_get', 'rows_get', 'record_get', 'contact_group', 'ai', 'agent'), true) || ((string) $text === '')) {
+    if ($edit || !in_array((string) $kind, array('change', 'condition', 'start_flow', 'row_add', 'row_set', 'row_get', 'rows_get', 'record_get', 'contact_group', 'ai', 'agent', 'assist'), true) || ((string) $text === '')) {
         return (string) $text;
+    }
+
+    // So may an assistant's job and why it failed.
+    if ((string) $kind === 'assist') {
+        return in_array((string) $outcome, array('', 'failed'), true) ? lang('The assistant\'s job gave no result.') : lang('The assistant\'s job ended.');
     }
 
     // What the model read and said may name a record the reader does not
@@ -2221,6 +2286,13 @@ function ws_step_run($run, $step, $node, $graph, $owner)
         }
 
         ws_step_agent_ask($step, $owner, $action, $routed);
+        return;
+    }
+
+    // An assistant's job is written and handed over, and the box waits for
+    // it (assist_jobs.php).
+    if ($kind === 'assist') {
+        ws_assist_job_start($run, $step, $node, $owner, $action, $routed);
         return;
     }
 
@@ -2604,6 +2676,8 @@ function ws_flow_box_try($viewer, $flow, $data)
             $said = ws_step_ai_text($action);
         } elseif ($kind === 'agent') {
             $said = ws_step_agent_text($action);
+        } elseif ($kind === 'assist') {
+            $said = ws_step_assist_text($action);
         } else {
             $said = ws_scheduled_action_text($owner, $action);
         }

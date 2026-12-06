@@ -17,9 +17,11 @@
  * The prices are parts.php's own ($ticket_prices, $membership_prices): the
  * cards write them with $money(), the products are made from the same
  * figures, so the page and the cart show one amount. A ticket is shown at
- * the door from the receipt and a membership starts when the box office
- * adds the name on it: nothing is shipped, so the checkout asks for no
- * delivery address.
+ * the door from the receipt; it carries a ticket with its code where the
+ * catalog writes the product's 'gives_tickets' mark and Tickets is on. A
+ * membership renews the buyer's membership for a year once the order is
+ * paid ('membership_days'). Nothing is shipped, so the checkout asks for no
+ * delivery address. A product's page carries its reviews with stars.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -48,6 +50,9 @@ foreach ($tickets as $key => $t) {
         'description' => $t['who'] . '.',
         'price'       => $ticket_prices[$key],
         'shippable'   => false,
+        // A ticket with its code, where the catalog writes the mark
+        // (products.gives_tickets) and Tickets is on.
+        'gives_tickets' => true,
         'featured'    => $key === 'dome_adult',
         'keywords'    => $key === 'night'
             ? lang('telescope night, ticket, observatory, stargazing')
@@ -63,6 +68,9 @@ foreach ($memberships as $key => $m) {
         'price'       => $membership_prices[$key],
         'shippable'   => false,
         'featured'    => $key === 'family',
+        // Paid, the order renews the buyer's membership for a year
+        // (_pg_tpl_product_access()).
+        'membership_days' => 365,
         'keywords'    => lang('membership, a year, free dome shows, telescope nights'),
     );
 }
@@ -71,7 +79,7 @@ $catalog = array(
     // The Details tab of every product's page.
     'details' => array(
         lang('Your receipt is your ticket: show it at the door of the dome or the observatory on your phone or on paper.'),
-        lang('A membership starts on the day the box office adds your name from the receipt and runs for twelve months.'),
+        lang('A membership bought online starts when the order is paid and runs for twelve months: give your name at the box office for a free seat in the dome.'),
         lang('A sample product of the template: change its name and price in the catalog, or remove it.'),
     ),
     'groups'  => array(
@@ -161,8 +169,25 @@ $shop_page = function ($key, $name, $title, $widget_key) use ($page, $widget) {
         'tree'     => $page(array($widget($widget_key))),
     );
 };
-$shop_pages[] = array_merge($shop_page('product', lang('product-detail'), lang('Product'), 'product_detail'),
-    array('search' => true, 'sitemap' => true, 'noindex' => false, 'meta_description' => lang('Product details, options and price.')));
+// A product's page: the product, then its reviews. Only a customer who
+// bought the product writes a review (includes/fn/reviews.php), with
+// stars; the planetarium is told of each one. The reviews fade in as they
+// come into view.
+$shop_pages[] = array_merge($shop_page('product', lang('product-detail'), lang('Product'), 'product_detail'), array(
+    'search'   => true, 'sitemap' => true, 'noindex' => false, 'meta_description' => lang('Product details, options, price and reviews.'),
+    'tree'     => $page(array(
+        $widget('product_detail'),
+        $fade_in($el('section', 'py-5 border-top', lang('Reviews'), array(
+            $container(array(
+                $row(array(
+                    $col(array($widget('product_reviews')), '', '8'),
+                ), '', 'center'),
+            )),
+        ), array('id' => 'plm-reviews'))),
+    )),
+    'comments' => array('label' => lang('Review'), 'allow_new' => true, 'rating' => true, 'auto_publish' => true, 'show_date' => true, 'login' => true,
+                        'notify_email' => '{{site_email}}'),
+));
 $shop_pages[] = $shop_page('cart', lang('cart'), lang('Shopping Cart'), 'cart');
 $shop_pages[] = $shop_page('checkout', lang('checkout'), lang('Checkout'), 'checkout');
 $shop_pages[] = $shop_page('order', lang('order-summary'), lang('Order Summary'), 'order_view');
@@ -273,6 +298,37 @@ $shop_widgets = array(
             'not_found_message'       => lang('Product not found.'),
         ),
         'tree'     => 'starter',
+    ),
+    // A product's reviews (the comments widget reads the product in the
+    // address): newest first, with stars; the planetarium's answer sits
+    // under the review it answers.
+    'product_reviews' => array(
+        'page'     => 'product',
+        'requires' => 'ecommerce',
+        'slug'     => lang('reviews'),
+        'config'   => array(
+            'regionType' => 'comments',
+            'order'      => 'newest',
+            'featured'   => 'none',
+            'layout'     => 'threaded',
+            'max_depth'  => 1,
+            'per_page'   => 10,
+        ),
+        'tree'     => $comment_thread(array(
+            'title'     => lang('Visitor reviews'),
+            'empty'     => lang('No reviews yet. Been under the dome with this? Tell others what you think.'),
+            'heading'   => lang('Review this product'),
+            'label'     => lang('Your review'),
+            'sign_in'   => lang('Sign in to write a review.'),
+            'submit'    => lang('Submit review'),
+            'watch_box' => lang('Notify me when a new review is added.'),
+            'follow'    => lang('Notify me of new reviews'),
+            'unfollow'  => lang('Stop notifying me'),
+            'close'     => lang('Stop new reviews'),
+            'reopen'    => lang('Allow new reviews'),
+            'reply'     => true,
+            'watch'     => true,
+        )),
     ),
     'cart' => array(
         'page'     => 'cart',

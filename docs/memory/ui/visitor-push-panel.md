@@ -17,6 +17,7 @@ module: site_push_panel
 
 ## Where does Pick a page or record read?
 - `?pick=<term>` (JSON, read only) searches `search_items` by title or address, live rows only (`pg_search_items_live_sql()`), at most 10. `pg_site_push_pick_items()` drops files and other hosts and puts `OUTPUT_PATH` before the index's relative address. A site whose search index never ran finds nothing.
+- The index keeps pages of every folder, private ones included; the picker leaves out an item whose folder site search hides from a visitor (`get_access_control_type()` of `search_items.folder_id`, `pg_sw_search_index_folder_open()`: public, registration, guest are offered). Before #13752 a private page's title and text could fill the form for every subscriber.
 
 ## How does Send a test to this device work?
 - `assets/js/pg_site_push_panel.js` asks the browser for the site worker's registration at `OUTPUT_PATH` and its push subscription; with one, the endpoint goes with the form and the button turns on. The server finds the subscription by `endpoint_hash` (`pg_site_push_subscription_by_endpoint()`) and writes kind 1 to it alone.

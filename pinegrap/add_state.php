@@ -73,7 +73,7 @@ if (!$_POST || $errors) {
 } else {
     // create state
     pg_store_state_save(0, $values, (int) $user['id']) or output_error('Query failed.');
-    log_activity(lang(array('string'=>'{var:1} ({var:2}) was created','vars'=>array(lang('state'),$_POST['name']))), $_SESSION['sessionusername']);
+    log_activity(lang(array('string'=>'{var:1} ({var:2}) was created','vars'=>array(lang('state'), $values['name']))), $_SESSION['sessionusername']);
 
     // forward user to view states page
     header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/view_states.php');

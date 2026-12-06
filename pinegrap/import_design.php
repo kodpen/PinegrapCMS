@@ -568,35 +568,10 @@ if ($action != 'import') {
             // and remove the title elements, which the page draws itself.
             list($title, $content) = pg_imported_page_take_title($content);
 
-            // Get the meta description for the page so we can update the page property later.
-            preg_match('/<meta\s+[^>]*name\s*=\s*["\']\s*description\s*["\'].*?>/i', $content, $matches);
-
-            $meta_description = '';
-
-            // If a meta description was found, then remember it and remove meta description tags.
-            if (($matches[0] ?? '') != '') {
-                preg_match('/content\s*=\s*["\'](.*?)["\']/i', $matches[0], $matches);
-
-                $meta_description = unhtmlspecialchars(trim($matches[1] ?? ''));
-
-                // Remove all meta description tags from the HTML.
-                $content = preg_replace('/<meta\s+[^>]*name\s*=\s*["\']\s*description\s*["\'].*?>/i', '', $content);
-            }
-
-            // Get the meta keywords for the page so we can update the page property later.
-            preg_match('/<meta\s+[^>]*name\s*=\s*["\']\s*keywords\s*["\'].*?>/i', $content, $matches);
-
-            $meta_keywords = '';
-
-            // If a meta keywords was found, then remember it and remove meta keywords tags.
-            if (($matches[0] ?? '') != '') {
-                preg_match('/content\s*=\s*["\'](.*?)["\']/i', $matches[0], $matches);
-
-                $meta_keywords = unhtmlspecialchars(trim($matches[1] ?? ''));
-
-                // Remove all meta keywords tags from the HTML.
-                $content = preg_replace('/<meta\s+[^>]*name\s*=\s*["\']\s*keywords\s*["\'].*?>/i', '', $content);
-            }
+            // The meta description and keywords go to the page's own
+            // fields; their tags are taken out, as the page draws them.
+            list($meta_description, $content) = pg_imported_page_take_meta($content, 'description');
+            list($meta_keywords, $content) = pg_imported_page_take_meta($content, 'keywords');
 
             // Now that we have removed all necessary title and meta tags,
             // let's add our own head content.
@@ -670,6 +645,8 @@ if ($action != 'import') {
                     'We\'re sorry. New comments are no longer being accepted.')");
 
             $page_id = mysqli_insert_id(db::$con);
+            // A reused id (MySQL 5.7) starts with no revisions of the page deleted under it.
+            pg_page_revisions_forget($page_id);
 
             $imported_items[$url] = array(
                 'url' => $url,

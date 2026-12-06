@@ -292,9 +292,10 @@ function free_work_step_done($line)
 // $titles is number => title. Returns the number or 0.
 function free_work_holder($plan, $id, array $titles)
 {
-	// "[plan:x]", "[plan:x-steps]" and "[plan:x-steps-2]" all name plan x.
+	// "[plan:x]", "[plan:x-steps]" and "[plan:x-steps-2]" all name plan x,
+	// with or without the file's ".md".
 	$base = preg_replace('/-steps(-\d+)?$/', '', (string) $plan);
-	$tag = '/\[plan:' . preg_quote($base, '/') . '(?:-steps(?:-\d+)?)?\]/';
+	$tag = '/\[plan:' . preg_quote($base, '/') . '(?:-steps(?:-\d+)?)?(?:\.md)?\]/';
 	$pattern = '/(?<![A-Za-z0-9.])' . preg_quote((string) $id, '/') . '(?![A-Za-z0-9])/';
 
 	foreach ($titles as $number => $title) {
@@ -326,7 +327,7 @@ function free_work_landed(array $subjects)
 	$landed = array();
 
 	foreach ($subjects as $subject) {
-		if (preg_match('/^(\[plan:[a-z0-9-]+\].*?)\s*\(#(\d+)\)\s*$/', (string) $subject, $match)) {
+		if (preg_match('/^(\[plan:[a-z0-9-]+(?:\.md)?\].*?)\s*\(#(\d+)\)\s*$/', (string) $subject, $match)) {
 			$landed[(int) $match[2]] = $match[1];
 		}
 	}

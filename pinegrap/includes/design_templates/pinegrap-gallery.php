@@ -7,10 +7,13 @@
  * Journal and what collectors say; the artists with a page each and their
  * works, the exhibitions (now on, coming soon, past) with a page each, its
  * works and its opening night, the works with a page each and their wall
- * label; an enquiry about a work and a private viewing request the visitor
+ * label; the exhibitions calendar (opening nights, talks and tours) with
+ * its event page; an enquiry about a work and a private viewing request the visitor
  * follows from their account, with the status and the gallery's answers;
  * art advisory, the visit, the gallery, the questions; signed editions,
- * small works and exhibition catalogues in the shop when the shop is on; a
+ * small works and exhibition catalogues in the shop when the shop is on,
+ * with reviews and stars under every product and a Favourites page; the
+ * gallery's Google reviews on the home page; a
  * contact page whose messages become conversations, the Journal (the blog,
  * filtered by topic) with its post page, a newsletter, the sign-in and
  * account pages, a staff area (the new artist, exhibition and work forms,
@@ -214,7 +217,7 @@ $gallery_css = implode("\n", array(
 
 return array(
     'name'        => lang('Art Gallery'),
-    'version'     => '1.0.3',
+    'version'     => '1.3.0',
     'framework'   => 'bootstrap5',
     'order'       => 133,
     'icon'        => 'bi-easel2',
@@ -226,6 +229,14 @@ return array(
     // look and palette.
     'look'        => 'minimal',
     'palette'     => 'graphite',
+    'palettes'    => array('terracotta', 'warm-mono', 'graphite'),
+    'looks'       => array('minimal', 'paper'),
+
+    // What Publish switches on when it is off: the calendars (the
+    // exhibitions calendar and its event page), the shop (its pages, the
+    // product reviews and Favourites) and the designed forms (the artists,
+    // works, exhibitions, enquiries and viewings).
+    'features'    => array('calendars', 'commerce', 'forms'),
 
     // What the installer lists on the template's card, after the points
     // every template shares.
@@ -234,6 +245,7 @@ return array(
         lang('Exhibitions now on, coming soon and past, each with its works, its opening night and a private viewing request.'),
         lang('Enquiries about a work and private viewing requests with their own page, status and the gallery\'s answers, and art advisory.'),
         lang('Signed editions, small works and catalogues with the shop on, the Journal by topic, a newsletter, an inbox, a staff area and a help page.'),
+        lang('An exhibitions calendar of opening nights, talks and tours, reviews with stars under every product, a Favourites page with the shop on, and the gallery\'s Google reviews on the home page once Google Reviews is set up.'),
     ),
 
     // Made (or found again) when the template is opened; see _pg_tpl_folders().
@@ -272,7 +284,7 @@ return array(
     // The template's own look: its pgl- rules in one User Styles entry, and
     // its two fonts.
     'assets'      => array(
-        'css'   => pg_design_template_user_styles(array(), $gallery_css),
+        'css'   => pg_design_template_user_styles(array('artgallery-wall', 'artgallery-roster', 'artgallery-invitation'), $gallery_css),
         'fonts' => json_encode($gallery_fonts),
     ),
 );

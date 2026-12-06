@@ -69,7 +69,8 @@ $mail_kept = h(lang('Leave blank to keep the saved secret'));
 $mail_system_kept = (defined('SYSTEM_SMTP_PASSWORD') && ((string) SYSTEM_SMTP_PASSWORD !== '')) ? ' placeholder="' . $mail_kept . '"' : '';
 $mail_campaign_kept = (defined('CAMPAIGN_SMTP_PASSWORD') && ((string) CAMPAIGN_SMTP_PASSWORD !== '')) ? ' placeholder="' . $mail_kept . '"' : '';
 $mail_campaign_stored = pg_mail_campaign_way();
-$mail_campaign_on = (defined('EMAIL_CAMPAIGN_JOB') && ((EMAIL_CAMPAIGN_JOB === true) || (EMAIL_CAMPAIGN_JOB === 'true')));
+// The job's own test: a define of 1 or 'TRUE' runs the job and shows on.
+$mail_campaign_on = email_campaign_job_enabled();
 
 $mail_form = !empty($pg_settings_in_dialog) ? 'pg_settings_modal_form' : 'pg_settings_page_form';
 $mail_parts = array();

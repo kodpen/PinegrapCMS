@@ -250,6 +250,28 @@ function pg_features_fold_images($formats, $library)
 }
 
 /**
+ * The modern formats pictures are offered in: each one chosen in the stored
+ * bits (1 WebP, 2 AVIF; pg_image_settings() gives the defaults before their
+ * columns exist) that this server can write.
+ *
+ * @param int    $bits    derivative_formats
+ * @param bool[] $written format => whether the server writes it
+ * @return string[] WebP, AVIF
+ */
+function pg_features_fold_images_offered($bits, $written)
+{
+    $offered = array();
+
+    foreach (array('webp' => array(1, 'WebP'), 'avif' => array(2, 'AVIF')) as $format => $row) {
+        if ((((int) $bits & $row[0]) === $row[0]) && !empty($written[$format])) {
+            $offered[] = $row[1];
+        }
+    }
+
+    return $offered;
+}
+
+/**
  * Page revisions' line.
  *
  * @param int $keep the newest kept per page or item

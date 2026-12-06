@@ -202,11 +202,36 @@ function api_offer_lookups($state) {
 
 	}
 
+	$bin = pg_schema_has('products', 'recycled') && pg_schema_has('product_groups', 'recycled');
+
 	return array(
-		'products' => api_offer_rows_by_id("SELECT id, name, short_description FROM products", $product_ids),
-		'groups'   => api_offer_rows_by_id("SELECT id, name FROM product_groups", $group_ids),
-		'methods'  => api_offer_rows_by_id("SELECT id, name, code FROM shipping_methods", $method_ids)
+		'products' => api_offer_rows_by_id(api_offer_lookup_select('products', $bin), $product_ids),
+		'groups'   => api_offer_rows_by_id(api_offer_lookup_select('groups', $bin), $group_ids),
+		'methods'  => api_offer_rows_by_id(api_offer_lookup_select('methods', $bin), $method_ids)
 	);
+
+}
+
+// The SELECT each lookup runs. A product or group in the catalogue's Recycle
+// Bin is still a row, so its bin column is read too; a site whose catalogue
+// has no bin yet reads every row as outside it.
+function api_offer_lookup_select($table, $bin) {
+
+	$recycled = $bin ? 'recycled' : "'0' AS recycled";
+
+	switch ($table) {
+
+		case 'products':
+
+			return "SELECT id, name, short_description, " . $recycled . " FROM products";
+
+		case 'groups':
+
+			return "SELECT id, name, " . $recycled . " FROM product_groups";
+
+	}
+
+	return "SELECT id, name, code FROM shipping_methods";
 
 }
 
@@ -237,7 +262,9 @@ function api_offer_rows_by_id($select, $ids) {
 // the products endpoint reports it; "title" is the text shown to shoppers. A
 // product that has since been deleted is still listed by its id with the
 // names null, because the offer still refers to it and hiding the reference
-// would misreport what the offer does.
+// would misreport what the offer does. One in the Recycle Bin keeps its names
+// and says recycled: it is off the shop, so the offer cannot give it or count
+// it until it is restored, which the offer editor flags as well.
 function api_offer_product_ref($id, $lookups) {
 
 	$id = (int)$id;
@@ -245,9 +272,10 @@ function api_offer_product_ref($id, $lookups) {
 	$row = isset($lookups['products'][$id]) ? $lookups['products'][$id] : null;
 
 	return array(
-		'id'    => $id,
-		'name'  => ($row === null) ? null : (string)$row['name'],
-		'title' => ($row === null) ? null : (string)$row['short_description']
+		'id'       => $id,
+		'name'     => ($row === null) ? null : (string)$row['name'],
+		'title'    => ($row === null) ? null : (string)$row['short_description'],
+		'recycled' => api_offer_row_recycled($row)
 	);
 
 }
@@ -259,9 +287,16 @@ function api_offer_group_ref($id, $lookups) {
 	$row = isset($lookups['groups'][$id]) ? $lookups['groups'][$id] : null;
 
 	return array(
-		'id'   => $id,
-		'name' => ($row === null) ? null : (string)$row['name']
+		'id'       => $id,
+		'name'     => ($row === null) ? null : (string)$row['name'],
+		'recycled' => api_offer_row_recycled($row)
 	);
+
+}
+
+function api_offer_row_recycled($row) {
+
+	return ($row !== null) && isset($row['recycled']) && ((int)$row['recycled'] === 1);
 
 }
 

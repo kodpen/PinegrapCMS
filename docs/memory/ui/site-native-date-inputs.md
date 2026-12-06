@@ -17,10 +17,10 @@ description: Native date, datetime-local and time inputs on site pages get the d
 - The editor writes no hook into trees: the site hooks every native input by type, stored trees included, so `style_designer.js` (palette, `f:date`, starters) needed no change. Magazine and news templates' `publish_date` (`datetime-local`) post through the S4a server path.
 
 ## What must a site script do around them?
-- Write a value or toggle `disabled` on such an input, then call `pgFields.refresh(el)` (guard on `window.pgFields`): the box shows the input's state only when told. The express order's custom arrival date does this when its choice is picked.
+- Write a value or toggle `disabled` or `readOnly` on such an input, then call `pgFields.refresh(el)` (guard on `window.pgFields`): the box shows the input's state only when told. The express order's custom arrival date does this when its choice is picked.
 - Never write site text into a native input: the browser drops it. The express order's submit used to rewrite every `input[type=date]` to `26/10/2026`, so the date posted empty; it now posts ISO. Its shipping methods request still sends the custom arrival date in the site's order (`isoToServerDate()`).
 
 ## Where is it tested?
 - `tests/site_datetime_test.php` (`test_site_datetime_native_inputs`, `test_site_datetime_express_order_posts_iso`), `tests/pg_fields_test.php` (`dp_native`), `tests/forms_test.php` (`test_forms_date_and_time_iso`, `test_forms_native_date_value`), `tests/custom_form_url_prefill_test.php`, `tests/layout_form_convert_test.php`.
 
-Related: docs/memory/ui/site-datetime-loader.md, docs/memory/ui/pg-date-stores.md, docs/memory/ui/datetime-control-history.md
+Related: docs/memory/ui/date-field-read-only.md, docs/memory/ui/site-datetime-loader.md, docs/memory/ui/pg-date-stores.md, docs/memory/ui/datetime-control-history.md

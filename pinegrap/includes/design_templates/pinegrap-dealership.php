@@ -31,6 +31,13 @@
  * (_pg_tpl_contact_groups()); the dealer sends the newsletter to it by
  * hand. There is no shop: a car is sold in the showroom.
  *
+ * A test drive or a service visit can also be taken at a free time on the
+ * booking page (the booking widget), beside the test drive request. The
+ * contact page shows the dealer's showrooms (the Showroom Places
+ * collection) as cards with a search box, on a map once the Maps feature
+ * is on. Publish switches on what the template needs ('features') and
+ * makes the booking page's sample services and hours ('booking').
+ *
  * A vehicle is a record of the Vehicles form, a collection: the staff add
  * one on the new vehicle page and the lists show it at once, filtered by
  * the address (?make=, ?body=, ?fuel=, ?condition=). A test drive, a
@@ -98,6 +105,10 @@ $search_sections = array(
     'contact' => array(
         lang('Contact Details') => array('contact-details', lang('address, phone, e-mail, opening hours, showroom')),
         lang('Inbox Note')      => array('inbox-note', lang('answer, reply, conversation, inbox')),
+        lang('Getting Here')    => array('getting-here', lang('map, directions, how to get here, parking, showroom, workshop')),
+    ),
+    'book_online' => array(
+        '#book-online' => array('book-online', lang('book a test drive, book a service, free time, workshop visit, book now')),
     ),
 );
 $searchable_tree = function ($node, $marks, &$used) use (&$searchable_tree) {
@@ -186,11 +197,35 @@ $dealership_css = implode("\n", array(
 
 return array(
     'name'        => lang('Car Dealership'),
-    'version'     => '2.0.4',
+    'version'     => '2.2.0',
+    // Switched on at the first Publish where they are off: the forms the
+    // requests, the stock and the contact page are, and the contact page's
+    // map.
+    'features'    => array('forms', 'maps'),
+    // Sample services Publish makes while Settings › Bookings has no
+    // service (includes/fn/design_template_booking.php): a free test drive
+    // and the workshop's usual visits, the weekly hours of the staff member
+    // within the showroom hours (Sunday is the showroom's only).
+    'booking'     => array(
+        'services' => array(
+            array('name' => lang('Test drive'), 'minutes' => 30, 'price' => 0),
+            array('name' => lang('Yearly service'), 'minutes' => 120, 'price' => 450000),
+            array('name' => lang('Tyre change'), 'minutes' => 45, 'price' => 80000),
+            array('name' => lang('Brake check'), 'minutes' => 30, 'price' => 0),
+        ),
+        'staff'    => array('hours' => array(
+            1 => array(array('09:00', '19:00')),
+            2 => array(array('09:00', '19:00')),
+            3 => array(array('09:00', '19:00')),
+            4 => array(array('09:00', '19:00')),
+            5 => array(array('09:00', '19:00')),
+            6 => array(array('10:00', '16:00')),
+        )),
+    ),
     'framework'   => 'bootstrap5',
     'order'       => 75,
     'icon'        => 'bi-car-front',
-    'description' => lang('A car dealer: the stock with a page per vehicle and filters by make, body style, fuel and condition, new and used cars, test drive, trade-in and finance requests the customer follows from their account, the service centre, the ways to pay, a newsletter, Showroom News, an inbox, a staff area and a help center that searches the whole site.'),
+    'description' => lang('A car dealer: the stock with a page per vehicle and filters by make, body style, fuel and condition, new and used cars, test drive, trade-in and finance requests the customer follows from their account, test drives and service visits booked online at a free time, the service centre, the showroom on a map, the ways to pay, a newsletter, Showroom News, an inbox, a staff area and a help center that searches the whole site.'),
 
     // The theme the template is made for; the operator can pick another
     // before opening it, and change it later in the editor. The e-mails'
@@ -199,6 +234,8 @@ return array(
     // palette.
     'look'        => 'corporate',
     'palette'     => 'cobalt',
+    'palettes'    => array('royal', 'warm-mono', 'cobalt'),
+    'looks'       => array('corporate', 'layered'),
 
     // What the installer lists on the template's card, after the points
     // every template shares.
@@ -206,6 +243,7 @@ return array(
         lang('The stock with a page per vehicle, filters by make, body style, fuel and condition, and sample cars the staff replace from a form.'),
         lang('Test drive and trade-in requests with their own page, status and the dealer\'s answers.'),
         lang('Finance requests by plan, deposit and term, followed from the account, without an ID or bank number.'),
+        lang('Test drives and service visits booked online at a free time, and the showroom on a map on the contact page.'),
         lang('The service centre, Showroom News, a newsletter, an inbox, a staff area with the requests and a help center.'),
     ),
 
@@ -240,11 +278,13 @@ return array(
         'email_footer'    => array('name' => lang('Dealership E-mail Footer'), 'tree' => $email_footer_tree()),
     ),
 
-    // The template's own look: the rules of the palette blocks the home is
-    // built on (the Car Dealership family and CTA: Sticky Bar), then its
-    // pdl- rules, in one User Styles entry; and its two fonts.
+    // The template's own look: the rules of the palette blocks the home and
+    // the signature pages are built on (the Car Dealership family, CTA:
+    // Sticky Bar and the service page's Hero: Image Background) and of the
+    // contact page's Map of places, then its pdl- rules, in one User Styles
+    // entry; and its two fonts.
     'assets'      => array(
-        'css'   => pg_design_template_user_styles(array('dealership-showroom', 'dealership-finder', 'dealership-ways', 'cta-sticky'), $dealership_css),
+        'css'   => pg_design_template_user_styles(array('dealership-showroom', 'dealership-finder', 'dealership-ways', 'cta-sticky', 'hero-image-bg', 'locations-map'), $dealership_css),
         'fonts' => json_encode($dealership_fonts),
     ),
 );

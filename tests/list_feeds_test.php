@@ -95,3 +95,21 @@ function test_list_feed_pick_unknown_id()
 	pg_assert_same(null, pg_sw_list_feed_pick($lists, array('12')), 'an array');
 	pg_assert_same(null, pg_sw_list_feed_pick($lists, ''), 'empty');
 }
+
+// A record page announces the list page's feed of its own records: the page's
+// ?rss=true only when that answers from the list linking here.
+function test_record_list_feed_query()
+{
+	$news   = array('id' => 21, 'cfg' => array('regionType' => 'form_list_view', 'detail_page_id' => 7));
+	$events = array('id' => 22, 'cfg' => array('regionType' => 'blog_list', 'detail_page_id' => 8));
+	$widgets = array($news, $events);
+	$feeds = array(
+		array('id' => 21, 'kind' => 'form', 'feed' => array('widget' => $news)),
+		array('id' => 22, 'kind' => 'form', 'feed' => array('widget' => $events)),
+	);
+	pg_assert_same('', pg_sw_record_list_feed_query($widgets, $feeds, 21, 7), 'the first list: ?rss=true');
+	pg_assert_same('list=22', pg_sw_record_list_feed_query($widgets, $feeds, 21, 8), 'a further list: its own feed');
+	pg_assert_same('list=21', pg_sw_record_list_feed_query($widgets, $feeds, 0, 7), 'the page feeds a record view first');
+	pg_assert_same(null, pg_sw_record_list_feed_query($widgets, array($feeds[0]), 21, 8), 'a list linking here that is not fed');
+	pg_assert_same('', pg_sw_record_list_feed_query(array(), array(), 0, 8), 'a classic list page');
+}

@@ -1724,7 +1724,8 @@ function pg_tiktok_shop_package_lines($items)
  *
  * Amounts are in the order's currency, in hundredths. The shipping is the
  * order's shipping fee before discounts less the seller's own shipping
- * discounts, on the order's first package only. A parcel TikTok's carrier
+ * discounts, on the order's first package not cancelled (the first of all
+ * when every one is). A parcel TikTok's carrier
  * took (shipping type TIKTOK) comes with its tracking number; the shop's own
  * parcels are reported to TikTok, never read back as TikTok's. An order
  * without a street is imported with $no_address as its notice. Only what
@@ -1801,6 +1802,8 @@ function pg_tiktok_shop_order_packages($order, $currency, $no_address)
             // The update time, on the scale the pull is asked on: "Try again"
             // moves the pull cursor back to it.
             'placed_at'         => isset($order['update_time']) ? (int) $order['update_time'] : 0,
+            // When the buyer placed it: the order is dated by this.
+            'ordered_at'        => isset($order['create_time']) ? (int) $order['create_time'] : 0,
             'currency'          => $order_currency,
             'customer'          => array(
                 'first_name' => $first_name,
@@ -1811,7 +1814,7 @@ function pg_tiktok_shop_order_packages($order, $currency, $no_address)
             ),
             'billing'           => $billing,
             'shipping_address'  => $address,
-            'shipping_cost'     => $packages ? 0 : $shipping,
+            'shipping_cost'     => 0,
             'lines'             => $lines,
         );
 
@@ -1832,6 +1835,19 @@ function pg_tiktok_shop_order_packages($order, $currency, $no_address)
         }
 
         $packages[] = $package;
+    }
+
+    // The shipping goes on the first package that is not cancelled: no order
+    // is written for a cancelled one, so on it the shipping would be lost.
+    foreach ($packages as $index => $package) {
+        if ($package['remote_status'] !== 'CANCELLED') {
+            $packages[$index]['shipping_cost'] = $shipping;
+            return $packages;
+        }
+    }
+
+    if ($packages) {
+        $packages[0]['shipping_cost'] = $shipping;
     }
 
     return $packages;
@@ -1928,6 +1944,25 @@ function pg_tiktok_shop_provider_names($providers)
     }
 
     return $names;
+}
+
+/**
+ * The tracking number a package Get Package Detail shows past TO_FULFILL
+ * was shipped with ('' when it names none), or null for a package still to
+ * be shipped. Pure.
+ *
+ * @param mixed $data Get Package Detail's data
+ * @return string|null
+ */
+function pg_tiktok_shop_package_shipped($data)
+{
+    $status = strtoupper(pg_tiktok_shop_text($data, 'package_status'));
+
+    if (!in_array($status, array('PROCESSING', 'FULFILLING', 'COMPLETED'), true)) {
+        return null;
+    }
+
+    return pg_tiktok_shop_text($data, 'tracking_number');
 }
 
 /**

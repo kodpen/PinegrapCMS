@@ -44,8 +44,10 @@ if (!$page) {
     output_error(lang('Record not found.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.', 404);
 }
 
-// Only a page that draws a custom layout has one to edit.
-if (($page['layout_type'] !== 'custom') || !check_if_page_type_supports_layout($page['type'])) {
+// Only a page that draws a custom layout has one to edit: its layout type
+// custom, or its style's override (pg_layout_drawn_pages()).
+$drawn = pg_layout_drawn_pages(array((int) $page['id']));
+if (!isset($drawn[(int) $page['id']]) || !pg_layout_drawn_custom($drawn[(int) $page['id']]['drawn'])) {
     output_error(lang('This page does not use a custom layout.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.', 404);
 }
 

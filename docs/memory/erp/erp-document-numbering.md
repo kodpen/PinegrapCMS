@@ -5,6 +5,7 @@ description: ERP document numbers: erp_next_number() inside the transaction, the
 
 ## How is a document number taken?
 - Only through `erp_next_number($series, $doc_kind, $year)` (`includes/erp/numbering.php`), inside the transaction that writes the document: the `erp_document_series` row is read `FOR UPDATE`, so two operators saving at once never get the same number, and a rollback hands it back. A number taken when a form opens would leave a hole every time someone walks away.
+- The first number of a series and year opens its `erp_document_series` row with `INSERT … ON DUPLICATE KEY UPDATE id = id`: two documents saved at once both find no row, and a plain INSERT refused the second save with a duplicate key on `uniq_series`. An ENUM value the column does not know still errors.
 - Refusals run before it (period lock, the order totals check, account fields the e-document provider needs, credit limit, missing rate), so a refused attempt spends no number.
 - Kinds in use: `sales_invoice`, `purchase_invoice`, `sales_return` (returns of both directions), `waybill`, `proforma` (quotes), `purchase_order`.
 - `erp_document_series.doc_kind` is an ENUM: a new kind needs a migration step that widens it, never narrows it. A value the ENUM does not know is stored as nothing, the series row never opens and the number is refused (fixed for returns in 4.46, for purchase orders in 10.58).
@@ -20,6 +21,7 @@ description: ERP document numbers: erp_next_number() inside the transaction, the
 
 ## Which series does each document use?
 - Sales invoice: `ERP_DEFAULT_SERIES` (`config.erp_default_series`, default `PGF`).
+- The invoice series takes 1 to 8 Latin capitals or digits (`erp_series_input_valid()`, `ERP_SERIES_MAX_LENGTH`; the Accounting pane refuses more): the other series add up to two letters (PGFAI) and every `series` column is VARCHAR(10). Up to 10 was taken before, and then purchase invoices, returns, delivery notes and quotes failed.
 - The others take an optional constant a site may define in `config.php`, else the invoice series plus a letter: purchase invoice `ERP_PURCHASE_INVOICE_SERIES` / `A` (`erp_invoice_series('purchase')`), return `ERP_RETURN_SERIES` / the parent's series + `I` (PGFI, PGFAI), waybill `ERP_WAYBILL_SERIES` / `S`, quote `ERP_QUOTE_SERIES` / `T`, purchase order `ERP_PURCHASE_ORDER_SERIES` / `P`.
 - A draft takes no number: fake series `_D` (`ERP_DRAFT_SERIES`), `issue_year = 0`, `number = id`, `full_number = ''`; no real series may be `_D` (erp-manual-invoice-draft-issue).
 

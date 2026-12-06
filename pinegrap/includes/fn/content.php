@@ -398,6 +398,73 @@ function pg_common_regions_from_rows(array $names, array $rows)
 }
 
 /**
+ * The error status an inline region save of the edit mode
+ * (save_region_content.php with inline=true) is refused with before
+ * validate_user() and validate_token_field() run: 403 when nobody is signed
+ * in or the posted token is not the session's, else 0. Those two answer 200
+ * (a redirect to the login screen, an error page), which the inline editor
+ * took for a save. Pure.
+ *
+ * @param mixed $session_user_id  $_SESSION['sessionuserid']
+ * @param mixed $session_token    $_SESSION['software']['token']
+ * @param mixed $posted_token     $_POST['token']
+ * @return int
+ */
+function pg_region_content_inline_refusal($session_user_id, $session_token, $posted_token)
+{
+    if (((string) $session_user_id === '') || !is_string($session_token) || ($session_token === '')) {
+        return 403;
+    }
+
+    if (!is_string($posted_token) || !hash_equals($session_token, $posted_token)) {
+        return 403;
+    }
+
+    return 0;
+}
+
+/**
+ * The stored page region at a place of a page (its order and collection),
+ * 0 for none: the edit mode sends a region it opened empty with no id, and
+ * the inline editor keeps none after the first save, so a later save of the
+ * same region updates this row instead of inserting a second one, which
+ * pushed every later region of the page one place down.
+ *
+ * @param mixed         $page_id
+ * @param mixed         $order       1 for the first region
+ * @param mixed         $collection  'a' published, 'b' draft
+ * @param callable|null $lookup      function ($sql, $values) returning the
+ *                                   first column of the first row (tests)
+ * @return int
+ */
+function pg_pregion_slot_id($page_id, $order, $collection, $lookup = null)
+{
+    if (((int) $page_id < 1) || ((int) $order < 1)) {
+        return 0;
+    }
+
+    if ($lookup === null) {
+        $lookup = function ($sql, $values) {
+            $result = db_q($sql, $values);
+            $row = $result ? mysqli_fetch_row($result) : null;
+
+            return $row ? $row[0] : null;
+        };
+    }
+
+    return (int) call_user_func($lookup,
+        "SELECT pregion_id
+        FROM pregion
+        WHERE
+            (pregion_page = ?)
+            AND (pregion_order = ?)
+            AND (collection = ?)
+        ORDER BY pregion_id
+        LIMIT 1",
+        array((string) $page_id, (string) $order, (string) $collection));
+}
+
+/**
  * The shared component category that marks a component made from a common
  * region (pg_common_region_component()); the classic <cregion> tag of that
  * region draws the component from then on.
@@ -1100,6 +1167,13 @@ function get_form_info($page_id, $product_id, $order_item_id, $quantity_number, 
     } else {
         $form_type = 'product';
     }
+    // A billing or shipping form reads only the rows of its own form_type: a
+    // page type change keeps the page's earlier form rows (e.g. 'custom').
+    $sql_page_form_type = '';
+    if ($form_type != 'product') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/forms/field_form.php');
+        $sql_page_form_type = pg_field_form_page_type_filter($page_type, $express_order_form_type);
+    }
     $connect_to_contact = '';
     // if there is a connect to contact passed in the URL string then prepare and save it
     // (only a string can be one; an array from connect_to_contact[]= counts as not passed)
@@ -1132,10 +1206,7 @@ function get_form_info($page_id, $product_id, $order_item_id, $quantity_number, 
             $sql_where = "(product_id = '" . e($product_id) . "') AND (form_fields.form_type = 'product')";
             // else this is a form for a page, so prepare SQL in a different way
         } else {
-            $sql_where = "(page_id = '" . e($page_id) . "')";
-            if ($page_type == 'express order') {
-                $sql_where .= " AND (form_type = '" . e($form_type) . "')";
-            }
+            $sql_where = "(page_id = '" . e($page_id) . "')" . $sql_page_form_type;
         }
         $office_use_only_fields = db_items("SELECT
 
@@ -1204,10 +1275,7 @@ function get_form_info($page_id, $product_id, $order_item_id, $quantity_number, 
         $sql_where = "product_id = '" . e($product_id) . "' AND form_type = 'product'";
         // else this is a form for a page, so prepare SQL in a different way
     } else {
-        $sql_where = "(page_id = '" . e($page_id) . "')";
-        if ($page_type == 'express order') {
-            $sql_where .= " AND (form_type = '" . e($form_type) . "')";
-        }
+        $sql_where = "(page_id = '" . e($page_id) . "')" . $sql_page_form_type;
         // if this is a custom form, then prepare other SQL
         if ($form_type == 'custom') {
             $sql_custom_form_fields = ",
@@ -2146,15 +2214,11 @@ function get_submitted_form_content_with_form_fields($properties)
     }
     $form_name = $page['form_name'];
     $label_column_width = $page['form_label_column_width'];
-    if ($page_type == 'express order') {
-        if ($type == 'custom_shipping_form') {
-            $sql_field_where = "(page_id = '" . e($page['id']) . "') AND (form_type = 'shipping')";
-        } else {
-            $sql_field_where = "(page_id = '" . e($page['id']) . "') AND (form_type = 'billing')";
-        }
-    } else {
-        $sql_field_where = "page_id = '" . e($page['id']) . "'";
-    }
+    // Only the rows of the form's own form_type (a page type change keeps
+    // the page's earlier form rows).
+    require_once(PG_FUNCTIONS_DIR . '/includes/forms/field_form.php');
+    $sql_field_where = "(form_fields.page_id = '" . e($page['id']) . "')"
+        . pg_field_form_page_type_filter($page_type, ($type == 'custom_shipping_form') ? 'shipping' : 'billing');
     // Get all fields for this form.
     $fields = db_items("SELECT
 
@@ -2407,15 +2471,11 @@ function get_form_review_info($properties)
                 return false;
             }
             $title = $page['form_name'];
-            if ($page_type == 'express order') {
-                if ($type == 'custom_shipping_form') {
-                    $sql_field_where = "(page_id = '" . e($page['id']) . "') AND (form_type = 'shipping')";
-                } else {
-                    $sql_field_where = "(page_id = '" . e($page['id']) . "') AND (form_type = 'billing')";
-                }
-            } else {
-                $sql_field_where = "page_id = '" . e($page['id']) . "'";
-            }
+            // Only the rows of the form's own form_type (a page type change keeps
+            // the page's earlier form rows).
+            require_once(PG_FUNCTIONS_DIR . '/includes/forms/field_form.php');
+            $sql_field_where = "(form_fields.page_id = '" . e($page['id']) . "')"
+                . pg_field_form_page_type_filter($page_type, ($type == 'custom_shipping_form') ? 'shipping' : 'billing');
             break;
         case 'product_form':
             $sql_field_where = "product_id = '" . e($product_id) . "' AND form_type = 'product'";
@@ -4064,6 +4124,7 @@ function get_variable_submitted_form_data_for_content($current_page_id, $submitt
                 form_fields.type,
 
                 form_fields.office_use_only as office_use_only,
+                " . (pg_schema_has('form_fields', 'rules') ? "form_fields.rules," : "NULL AS rules,") . "
 
                 files.name as file_name
 
@@ -4116,7 +4177,8 @@ function get_variable_submitted_form_data_for_content($current_page_id, $submitt
                     $data = $field['file_name'];
                     // else there is not a file name, so just use data
                 } else {
-                    $data = $field['data'];
+                    // A star rating's number reads "4 / 5" (pg_cf_kind_answer_text()).
+                    $data = pg_cf_kind_answer_text($field, $field['data']);
                 }
             }
             $submitted_form['field_' . $field['form_field_id']] = $data;
@@ -4410,9 +4472,12 @@ function render_layout($properties)
     } else {
         require_once(PG_FUNCTIONS_DIR . '/generate_layout_content.php');
         // A modified layout is a PHP file written from the control panel and
-        // included as it stands. A hosted site keeps to the generated layout.
-        if ($page['layout_modified'] && !pg_hosted()) {
-            include(LAYOUT_DIRECTORY_PATH . '/' . $page_id . '.php');
+        // included as it stands. A hosted site keeps to the generated layout,
+        // and so does a page marked modified whose file is missing
+        // (pg_layout_own_file()).
+        $pg_own_layout = pg_layout_own_file(LAYOUT_DIRECTORY_PATH, $page_id, $page['layout_modified'] ?? 0, pg_hosted());
+        if ($pg_own_layout !== '') {
+            include($pg_own_layout);
         } else {
             $template_name = str_replace(' ', '_', $page['type']) . '.php';
             include(PG_FUNCTIONS_DIR . '/includes/templates/' . $template_name);

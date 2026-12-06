@@ -11,7 +11,8 @@
  * a photo), listed category by category in tabs and kept by the staff; the
  * cafés with their hours; a corporate page with the catering packages and a
  * quote request the company follows from its account; the coming events,
- * kept like the menu; a table booking the guest follows from their account;
+ * kept like the menu; a table booking the guest follows from their account,
+ * and a booking page that takes a free time at once (the booking widget);
  * careers with the open positions and an application form that takes a
  * CV; the about page, a blog with its post page, a contact page whose
  * messages become conversations (the inbox and the conversation page), the
@@ -25,6 +26,11 @@
  * ('contact_groups'), made once and found again by its name the next time
  * (_pg_tpl_contact_groups()). There is no catalog: the café sells at its
  * counters, not online.
+ *
+ * The contact page shows the cafés (the Café Places collection) as cards
+ * with a search box, on a map once the Maps feature is on. Publish
+ * switches on what the template needs ('features') and makes the booking
+ * page's sample tables and hours ('booking').
  *
  * A table booking is a record of the Reservations form, a quote request one
  * of the Catering Requests form. A visitor without an account gets one
@@ -165,7 +171,7 @@ $portrait = function ($name, $size = 480) {
     $words = preg_split('/\s+/u', trim($name));
     $initials = '';
     foreach (array_slice($words, 0, 2) as $w) $initials .= mb_strtoupper(mb_substr($w, 0, 1, 'UTF-8'), 'UTF-8');
-    return 'https://placehold.co/' . $size . 'x' . $size . '/f1e6dc/6f4e37?text=' . rawurlencode($initials !== '' ? $initials : 'C');
+    return 'https://placehold.co/' . $size . 'x' . $size . '/f1f5f9/334155?text=' . rawurlencode($initials !== '' ? $initials : 'C');
 };
 // A sample photo, the same for a seed on every site.
 $photo = function ($seed, $w, $h) {
@@ -176,7 +182,8 @@ $photo = function ($seed, $w, $h) {
 
 // The cafés, in the order the pages list them. Each has its section on the
 // cafés page (#cafe-<key>), the words a visitor may search for, its hours
-// (Monday to Friday, Saturday, Sunday) and what it offers.
+// (Monday to Friday, Saturday, Sunday), what it offers, and where it is
+// for the contact page's map: its latitude, longitude and the way there.
 $cafes = array(
     'old_town' => array(
         'name'     => lang('Old Town'),
@@ -188,6 +195,9 @@ $cafes = array(
         'week'     => array('07:30–22:00', '07:30–22:00', '07:30–22:00'),
         'features' => array(array('bi-fire', lang('Roastery on site')), array('bi-sun', lang('Terrace')), array('bi-wifi', lang('Free Wi-Fi'))),
         'seed'     => 'old-town',
+        'lat'      => '41.0086',
+        'lng'      => '28.9802',
+        'way'      => lang('The tram stops on the market square; the car parks are on the streets around it.'),
         'topics'   => lang('old town, market square, terrace, roastery, first café'),
     ),
     'riverside' => array(
@@ -200,6 +210,9 @@ $cafes = array(
         'week'     => array('08:00–23:00', '08:00–23:00', '08:00–23:00'),
         'features' => array(array('bi-water', lang('Sea view')), array('bi-music-note-beamed', lang('Live music on Fridays')), array('bi-people', lang('Room for private events'))),
         'seed'     => 'riverside',
+        'lat'      => '41.0225',
+        'lng'      => '28.9770',
+        'way'      => lang('Five minutes on foot from the ferry pier, along the harbour walk.'),
         'topics'   => lang('riverside, harbour, sea view, live music, private events, late opening'),
     ),
     'business' => array(
@@ -212,6 +225,9 @@ $cafes = array(
         'week'     => array('07:00–19:00', lang('Closed'), lang('Closed')),
         'features' => array(array('bi-briefcase', lang('Meeting tables')), array('bi-plug', lang('Power at every table')), array('bi-bag-heart', lang('Order ahead for pick-up'))),
         'seed'     => 'business',
+        'lat'      => '41.0815',
+        'lng'      => '29.0110',
+        'way'      => lang('The metro exit is in front of the tower; enter from the street side.'),
         'topics'   => lang('business district, office, meeting, pick-up, weekdays'),
     ),
 );
@@ -503,6 +519,7 @@ $footer = function () use ($el, $para, $link, $icon, $span, $heading, $cafes, $a
                     $list(array(
                         $link(lang('Menu'), '{{page:menu}}', $plain),
                         $link(lang('Book a Table'), '{{page:reservation}}', $plain),
+                        $link(lang('Book a Table Online'), '{{page:book_online}}', $plain),
                         $link(lang('My Reservations'), '{{page:my_reservations}}', $plain),
                         $link(lang('Events & Workshops'), '{{page:events}}', $plain),
                         $link(lang('Blog'), '{{page:blog}}', $plain),
@@ -592,6 +609,7 @@ $staff_bar = function () use ($el, $link, $span) {
                 $item('event_new', lang('New Event')),
                 $item('blog_new', lang('New Blog Post')),
                 $item('staff_entry', lang('Add to the Staff Directory')),
+                $item('place_entry', lang('Add a Café to the Map')),
                 $item('inbox', lang('Inbox')),
             ), array('smartActive' => true)),
         )),
@@ -616,7 +634,7 @@ $page_header = function ($title, $lead, $more = array()) use ($el, $heading, $pa
         $container(array_merge(array(
             $el('nav', '', lang('Breadcrumb'), array(
                 $el('ol', 'breadcrumb small mb-2', lang('Breadcrumb List'), array(
-                    $el('li', 'breadcrumb-item', lang('Breadcrumb Item'), array($link(lang('Homepage'), '{{page:home}}', 'link-secondary text-decoration-none'))),
+                    $el('li', 'breadcrumb-item', lang('Breadcrumb Item'), array($link(lang('Homepage'), '{{page:home}}', 'link-body-emphasis text-decoration-none'))),
                     $el('li', 'breadcrumb-item active', lang('Breadcrumb Item'), array(), array('text' => $title, '_attrs' => array($attr('aria-current', 'page')))),
                 )),
             ), array('_attrs' => array($attr('aria-label', lang('Breadcrumb'))))),
@@ -961,7 +979,7 @@ $dish_line = function () use ($el, $span, $para, $icon, $col, $optional_image, $
                 )),
                 $para(lang('Espresso with a thin layer of silky milk.'), 'small text-body-secondary mt-1 mb-2', $bind('description')),
                 $el('div', 'd-flex flex-wrap gap-1', lang('Tags'), array(
-                    $span(lang('New'), 'pg-hide-if-empty badge text-bg-warning', lang('Badge'), $bind('badge')),
+                    $span(lang('New'), 'pg-hide-if-empty badge text-bg-secondary', lang('Badge'), $bind('badge')),
                     $el('span', 'pg-hide-if-empty badge rounded-pill bg-success-subtle text-success-emphasis', lang('Diet'), array(
                         $icon('bi-leaf', 'me-1'),
                         $span(lang('Vegetarian'), 'pg-field-value', lang('Value'), $bind('diet')),
@@ -982,7 +1000,7 @@ $dish_card = function () use ($el, $span, $para, $col, $image, $bind, $attr) {
                     $image('https://picsum.photos/seed/pinegrap-cafe-dish-flat-white/600/600', lang('Flat White'), 'object-fit-cover',
                         array('_bindings' => array('src' => 'photo', 'alt' => 'name'), '_attrs' => array($attr('loading', 'lazy')))),
                 )),
-                $span(lang('New'), 'pg-hide-if-empty badge text-bg-warning position-absolute top-0 start-0 m-3', lang('Badge'), $bind('badge')),
+                $span(lang('New'), 'pg-hide-if-empty badge text-bg-secondary position-absolute top-0 start-0 m-3', lang('Badge'), $bind('badge')),
             )),
             $el('div', 'card-body', lang('Card Body'), array(
                 $el('div', 'd-flex justify-content-between align-items-baseline gap-2 mb-1', lang('Dish Head'), array(
@@ -1076,7 +1094,7 @@ $edit_button = function ($text = '') use ($link) {
 // anybody may open.
 $ai_summary = function () use ($el, $link, $icon, $span, $attr, $bind, $show_when) {
     $assistant = function ($text, $token) use ($link, $attr) {
-        return $link($text, '#', 'btn btn-sm btn-outline-primary rounded-pill', array($attr('rel', 'noopener nofollow')),
+        return $link($text, '#', 'btn btn-sm btn-outline-primary', array($attr('rel', 'noopener nofollow')),
             array('target' => '_blank', '_bindings' => array('href' => $token)));
     };
     return $el('aside', 'p-3 rounded-4 bg-body-tertiary mb-4', lang('AI Summary'), array(
@@ -1087,7 +1105,7 @@ $ai_summary = function () use ($el, $link, $icon, $span, $attr, $bind, $show_whe
             $assistant('Claude', '__ai_claude_url'),
             $assistant('Perplexity', '__ai_perplexity_url'),
             $assistant('Google AI', '__ai_google_url'),
-            $el('button', 'btn btn-sm btn-primary rounded-pill', lang('Summarize Here Button'), array(), array(
+            $el('button', 'btn btn-sm btn-primary', lang('Summarize Here Button'), array(), array(
                 'text' => lang('Summarize here'), '_bindings' => array('action' => 'ai_summarize'))),
         )),
         $el('div', 'small mt-3', lang('Summary Box'), array(), array_merge(
@@ -1219,7 +1237,7 @@ $comment_thread = function ($w) use ($el, $heading, $para, $link, $span, $attr, 
     ));
 
     $small_button = function ($text, $action) use ($el, $attr) {
-        return $el('button', 'btn btn-sm btn-outline-secondary rounded-pill', lang('Send Button'), array(), array('text' => $text, '_attrs' => array($attr('type', 'submit')), '_bindings' => array('action' => $action)));
+        return $el('button', 'btn btn-sm btn-outline-secondary', lang('Send Button'), array(), array('text' => $text, '_attrs' => array($attr('type', 'submit')), '_bindings' => array('action' => $action)));
     };
 
     $children = array(
@@ -1321,31 +1339,6 @@ $person_name = function () use ($span, $bind) {
 
 $pages = array();
 
-// The four ways in under the hero.
-$quick_action = function ($icon_name, $title, $text, $href) use ($el, $heading, $para, $icon_tile, $col) {
-    return $col(array(
-        $el('a', 'card h-100 border-0 shadow-sm text-decoration-none link-body-emphasis', $title, array(
-            $el('div', 'card-body d-flex align-items-start gap-3 p-4', lang('Card Body'), array(
-                $icon_tile($icon_name, 'flex-shrink-0'),
-                $el('div', '', lang('Text'), array(
-                    $heading('h2', $title, 'h6 fw-bold mb-1'),
-                    $para($text, 'small text-body-secondary mb-0'),
-                )),
-            )),
-        ), array('href' => $href)),
-    ), '6', '3');
-};
-
-// The numbers band.
-$fact = function ($number, $text) use ($el, $para, $col) {
-    return $col(array(
-        $el('div', 'text-center', lang('Number'), array(
-            $para($number, 'display-6 fw-bold mb-1'),
-            $para($text, 'small mb-0'),
-        )),
-    ), '', '3', '', '6');
-};
-
 // A point the company stands for: an icon, a title and a sentence.
 $value = function ($icon_name, $title, $text, $md = '', $lg = '4') use ($el, $icon_tile, $heading, $para, $col) {
     return $col(array(
@@ -1363,7 +1356,7 @@ $stamp_card = function () use ($el, $heading, $para, $icon, $span, $attr) {
     $stamps = array();
     for ($i = 1; $i <= 10; $i++) {
         if ($i === 10) {
-            $class = 'bg-warning-subtle text-warning-emphasis border border-2 border-warning';
+            $class = 'bg-primary-subtle text-primary-emphasis border border-2 border-primary';
             $name  = 'bi-gift';
         } elseif ($i <= 7) {
             $class = 'text-bg-primary';
@@ -1396,9 +1389,160 @@ $stamp_card = function () use ($el, $heading, $para, $icon, $span, $attr) {
     ));
 };
 
-// Home: the way in to the menu and a table, the favourites of the menu,
-// this season's coffee, the cafés, the coffee club, the catering offer,
-// the coming events, what guests say and the newest posts.
+// ── Motion ──────────────────────────────────────────────────────────────
+// An interaction on a node (props._fx), played by the platform script,
+// which keeps the node still under reduced motion; the operator changes or
+// removes it in the Interactions section. $rise brings a row's children in
+// one after another as the page scrolls; $fade_in is the way a section's
+// heading comes in.
+$fx = function ($node, $effect) {
+    $node['props']['_fx'] = $effect;
+    return $node;
+};
+$rise = function ($node, $stagger = 120) use ($fx) {
+    return $fx($node, array('effect' => 'slide-up', 'trigger' => 'view', 'stagger' => $stagger));
+};
+$fade_in = array('effect' => 'fade', 'trigger' => 'view', 'duration' => 700);
+
+// ── The Cafe blocks ─────────────────────────────────────────────────────
+// The palette's Cafe family (assets/js/style_designer_blocks_cafe.js)
+// drawn with its own structure and classes, filled with the café's data;
+// the block rules ship in the template's User Styles
+// (pg_design_template_user_styles() at the end of this file). Each section
+// carries the block's label, so the operator finds it as the palette
+// names it.
+
+// Cafe: Counter Hero — the home's way in. The words rise on load; beside
+// them a tall picture of the counter, and today's board fading in over its
+// corner: the filter, the soup and the cake of the day with their prices,
+// and the first café's hours. The board takes the palette's own dark
+// colours (data-bs-theme="dark"), never a fixed black.
+$counter_hero = function () use ($el, $heading, $para, $link, $span, $image, $icon, $attr, $container, $row, $col, $fx, $photo, $cafes) {
+    $today = function ($icon_name, $kind, $name, $price) use ($el, $span, $icon) {
+        return $el('li', 'd-flex align-items-center gap-3 py-2', $name, array(
+            $icon($icon_name, 'fs-5 flex-shrink-0'),
+            $el('div', 'flex-grow-1', lang('Text'), array(
+                $span($kind, 'd-block small text-body-secondary', lang('Kind')),
+                $span($name, 'd-block fw-semibold', lang('Name')),
+            )),
+            $span($price, 'pg-cafe-figure fw-bold', lang('Price')),
+        ));
+    };
+    $board = $fx($el('div', 'pg-cafe-board p-4 bg-body text-body border shadow', lang('Today\'s Board'), array(
+        $el('div', 'd-flex align-items-center gap-2 mb-2', lang('Title'), array(
+            $icon('bi-cup-hot', 'text-primary'),
+            $heading('h2', lang('Today at the counter'), 'h6 fw-bold mb-0'),
+        )),
+        $el('ul', 'list-unstyled mb-3', lang('Today\'s Choices'), array(
+            $today('bi-cup-straw', lang('Filter of the day'), lang('Ethiopia Guji, washed'), lang('$4.20')),
+            $today('bi-egg-fried', lang('Soup of the day'), lang('Roasted tomato and basil'), lang('$7.50')),
+            $today('bi-cake2', lang('Cake of the day'), lang('Carrot cake with walnuts'), lang('$5.80')),
+        )),
+        $el('div', 'd-flex align-items-center gap-2 small', lang('Hours'), array(
+            $icon('bi-clock'),
+            $span($cafes['old_town']['name'], 'fw-semibold text-nowrap', lang('Café')),
+            $span($cafes['old_town']['hours'], 'pg-cafe-figure ms-auto', lang('Text')),
+        )),
+    ), array('_attrs' => array($attr('data-bs-theme', 'dark')))), array('effect' => 'fade', 'trigger' => 'load', 'duration' => 600, 'delay' => 400));
+
+    $words = $fx($el('div', '', lang('Body'), array(
+        $para(lang('Roasted in our own roastery'), 'small text-uppercase fw-semibold text-primary mb-2'),
+        $heading('h1', lang('Good coffee, slow mornings and a table for everyone'), 'display-4 fw-bold mb-4'),
+        $para(lang('Coffee we roast every Monday, breakfast and lunch from our own kitchen and three cafés in the city. Come in, book a table, or let us bring it all to your office.'), 'lead text-body-secondary mb-4'),
+        $el('div', 'd-flex flex-wrap gap-2 mb-4', lang('Buttons'), array(
+            $link(lang('See the Menu'), '{{page:menu}}', 'btn btn-primary btn-lg px-4'),
+            $link(lang('Book a Table'), '{{page:reservation}}', 'btn btn-outline-secondary btn-lg px-4'),
+        )),
+        $el('ul', 'list-unstyled d-flex flex-wrap column-gap-4 row-gap-2 small mb-0', lang('Benefits'), array(
+            $el('li', 'd-flex align-items-center gap-2', lang('List Item'), array($icon('bi-egg-fried', 'text-primary'), $span(lang('Breakfast until noon'), '', lang('Text')))),
+            $el('li', 'd-flex align-items-center gap-2', lang('List Item'), array($icon('bi-leaf', 'text-primary'), $span(lang('Vegan choices every day'), '', lang('Text')))),
+            $el('li', 'd-flex align-items-center gap-2', lang('List Item'), array($icon('bi-truck', 'text-primary'), $span(lang('Catering for offices'), '', lang('Text')))),
+        )),
+    )), array('effect' => 'slide-up', 'trigger' => 'load', 'duration' => 800));
+
+    return $el('section', 'py-5 overflow-hidden', lang('Cafe Hero'), array(
+        $container(array(
+            $row(array(
+                $col(array($words), '', '6'),
+                $col(array(
+                    $el('div', 'position-relative ms-lg-5', lang('Picture Stack'), array(
+                        $el('div', 'ratio pg-cafe-tall rounded-4 overflow-hidden bg-body-tertiary shadow-sm', lang('Picture Frame'), array(
+                            $image($photo('hero', 800, 960), lang('Coffee being poured at the counter of the café'), 'object-fit-cover',
+                                array('width' => '800', 'height' => '960')),
+                        )),
+                        $board,
+                    )),
+                ), '', '6'),
+            ), '4', '', 'g-lg-5 align-items-center'),
+        ), 'py-lg-4'),
+    ));
+};
+
+// Cafe: Brew Guide — the four ways the bar brews: each card a recipe of
+// four measured facts and the body of the cup as five dots read out as
+// words. The heading fades in, the cards rise one after another.
+$brew_guide = function () use ($el, $heading, $para, $link, $span, $icon, $attr, $container, $row, $col, $fx, $rise, $fade_in) {
+    $fact = function ($name, $value) use ($el, $span) {
+        return $el('div', '', $name, array(
+            $el('dt', '', lang('Term'), array(), array('text' => $name)),
+            $el('dd', '', lang('Value'), array(), array('text' => $value)),
+        ));
+    };
+    $method = function ($icon_name, $name, $lead, $facts, $level, $words) use ($el, $heading, $para, $span, $icon, $attr, $col, $fact) {
+        $dots = array();
+        for ($i = 1; $i <= 5; $i++) {
+            $dots[] = $el('span', 'pg-cafe-dot' . ($i <= $level ? ' pg-cafe-on' : ''), lang('Dot'));
+        }
+        return $col(array(
+            $el('div', 'pg-cafe-brew d-flex flex-column p-4', $name, array(
+                $el('span', 'pg-cafe-method mb-3', lang('Icon'), array($icon($icon_name))),
+                $heading('h3', $name, 'h5 fw-bold mb-2'),
+                $para($lead, 'text-body-secondary mb-3'),
+                $el('dl', 'pg-cafe-recipe mt-auto', lang('Recipe'), array(
+                    $fact(lang('Dose'), $facts[0]),
+                    $fact(lang('Water'), $facts[1]),
+                    $fact(lang('Brew time'), $facts[2]),
+                    $fact(lang('Grind'), $facts[3]),
+                )),
+                $el('div', 'd-flex align-items-center justify-content-between gap-2 small mt-3', lang('Body'), array(
+                    $span(lang('Body'), 'text-body-secondary', lang('Text')),
+                    $el('span', 'pg-cafe-body', lang('Body Scale'), $dots, array('_attrs' => array(
+                        $attr('role', 'img'),
+                        $attr('aria-label', $words),
+                    ))),
+                )),
+            )),
+        ), '6', '3');
+    };
+    return $el('section', 'py-5 bg-body-tertiary', lang('Cafe (Brew Guide)'), array(
+        $container(array(
+            $fx($el('div', 'text-center col-lg-8 mx-auto mb-5', lang('Section Header'), array(
+                $para(lang('At the bar'), 'small text-uppercase fw-semibold text-body-secondary mb-2'),
+                $heading('h2', lang('Four ways we brew your coffee'), 'h2 fw-bold mb-2'),
+                $para(lang('The same beans taste different in every one. Here is how the bar makes each, so you can choose, or try it at home.'), 'lead text-body-secondary mb-0'),
+            )), $fade_in),
+            $rise($row(array(
+                $method('bi-cup-hot', lang('Espresso'), lang('Short and thick, the base of every milk drink at the bar.'),
+                    array(lang('18 g'), lang('36 g'), lang('28 s'), lang('Finely ground')), 5, lang('Body: 5 of 5')),
+                $method('bi-funnel', lang('Pour-over'), lang('Poured by hand through a paper filter: clear, light and fruity.'),
+                    array(lang('15 g'), lang('250 ml'), lang('3 min'), lang('Medium grind')), 2, lang('Body: 2 of 5')),
+                $method('bi-filter-circle', lang('AeroPress'), lang('Pressed through a small filter: round, sweet and quick.'),
+                    array(lang('17 g'), lang('220 ml'), lang('2 min'), lang('Medium-fine grind')), 3, lang('Body: 3 of 5')),
+                $method('bi-snow', lang('Cold Brew'), lang('Steeped overnight in cold water: smooth, low in acid, served over ice.'),
+                    array(lang('100 g'), lang('1 l'), lang('16 h'), lang('Coarse grind')), 4, lang('Body: 4 of 5')),
+            ), '4')),
+            $el('div', 'd-flex flex-wrap align-items-center justify-content-center gap-3 mt-4', lang('Note'), array(
+                $para(lang('Every coffee on the menu can be brewed any of these ways.'), 'small text-body-secondary mb-0'),
+                $link(lang('See the coffee menu'), '{{page:menu}}', 'btn btn-primary px-4'),
+            )),
+        )),
+    ));
+};
+
+// Home: the counter hero (today's board beside the welcome), the guests'
+// favourites, the brew guide, the cafés, the two offers side by side (the
+// coffee club's stamp card and catering for companies), the coming events,
+// what guests say and the newest posts. Headings fade in, card rows rise.
 $pages[] = array(
     'key'              => 'home',
     'name'             => lang('home'),
@@ -1406,150 +1550,72 @@ $pages[] = array(
     'title'            => lang('Home Page'),
     'meta_description' => lang('Coffee we roast ourselves, breakfast and lunch from our own kitchen, three cafés in the city and catering for companies. See the menu and book a table online.'),
     'tree'             => $page(array(
-        // The welcome: the words and buttons on the left, a picture of the
-        // café with the hours of each on the right.
-        $el('section', 'py-5 bg-primary-subtle', lang('Hero'), array(
-            $container(array(
-                $row(array(
-                    $col(array(
-                        $el('span', 'badge rounded-pill bg-body text-primary-emphasis d-inline-flex align-items-center gap-1 mb-3', lang('Badge'), array(
-                            $icon('bi-fire'),
-                            $span(lang('Roasted in our own roastery'), '', lang('Text')),
-                        )),
-                        $heading('h1', lang('Good coffee, slow mornings and a table for everyone'), 'display-5 fw-bold mb-3'),
-                        $para(lang('Coffee we roast every Monday, breakfast and lunch from our own kitchen and three cafés in the city. Come in, book a table, or let us bring it all to your office.'), 'lead text-body-secondary mb-4'),
-                        $el('div', 'd-flex flex-wrap gap-2 mb-4', lang('Buttons'), array(
-                            $link(lang('See the Menu'), '{{page:menu}}', 'btn btn-primary btn-lg px-4'),
-                            $link(lang('Book a Table'), '{{page:reservation}}', 'btn btn-outline-primary btn-lg px-4'),
-                        )),
-                        $el('ul', 'list-unstyled d-flex flex-wrap column-gap-4 row-gap-2 small mb-0', lang('Benefits'), array(
-                            $el('li', 'd-flex align-items-center gap-2', lang('List Item'), array($icon('bi-egg-fried', 'text-primary'), $span(lang('Breakfast until noon'), '', lang('Text')))),
-                            $el('li', 'd-flex align-items-center gap-2', lang('List Item'), array($icon('bi-leaf', 'text-primary'), $span(lang('Vegan choices every day'), '', lang('Text')))),
-                            $el('li', 'd-flex align-items-center gap-2', lang('List Item'), array($icon('bi-truck', 'text-primary'), $span(lang('Catering for offices'), '', lang('Text')))),
-                        )),
-                    ), '', '6'),
-                    $col(array(
-                        $el('div', 'position-relative', lang('Picture Area'), array(
-                            $el('div', 'ratio ratio-4x3 rounded-4 overflow-hidden shadow', lang('Picture Frame'), array(
-                                $image($photo('hero', 1200, 900), lang('Coffee being poured at the counter of the café'), 'object-fit-cover'),
-                            )),
-                            $el('div', 'card border-0 shadow position-absolute bottom-0 start-0 m-3', lang('Hours Card'), array(
-                                $el('div', 'card-body py-3 px-4', lang('Card Body'), array(
-                                    $el('p', 'd-flex align-items-center gap-2 fw-semibold mb-2', lang('Title'), array(
-                                        $icon('bi-clock', 'text-primary'),
-                                        $span(lang('Opening hours'), '', lang('Text')),
-                                    )),
-                                    $hours('row small mb-0', true),
-                                )),
-                            )),
-                        )),
-                    ), '', '6'),
-                ), '4', '', 'g-lg-5 align-items-center'),
-            )),
-        )),
-
-        // The four ways in.
-        $el('section', 'py-5', lang('Quick Actions'), array(
-            $container(array(
-                $row(array(
-                    $quick_action('bi-journal-text', lang('Menu'), lang('Coffee, breakfast, lunch and the bakery, with prices.'), '{{page:menu}}'),
-                    $quick_action('bi-calendar2-check', lang('Book a Table'), lang('Choose the café, the day and the time; we confirm by e-mail.'), '{{page:reservation}}'),
-                    $quick_action('bi-briefcase', lang('Corporate Orders'), lang('Coffee breaks, breakfasts and lunch boxes for your team.'), '{{page:corporate}}'),
-                    $quick_action('bi-geo-alt', lang('Find a Café'), lang('Three cafés, their hours and the way to each.'), '{{page:locations}}'),
-                ), '4'),
-            )),
-        )),
+        $counter_hero(),
 
         // The favourites: the dishes marked for the home page.
-        $el('section', 'py-5 bg-body-tertiary', lang('Favourites'), array(
+        $el('section', 'py-5', lang('Favourites'), array(
             $container(array(
-                $section_header(lang('From the menu'), lang('Our guests\' favourites'), lang('See the whole menu'), '{{page:menu}}'),
+                $fx($section_header(lang('From the menu'), lang('Our guests\' favourites'), lang('See the whole menu'), '{{page:menu}}'), $fade_in),
                 $widget('home_favourites'),
             )),
         )),
 
-        // This season's coffee.
-        $el('section', 'py-5', lang('This Season\'s Coffee'), array(
-            $container(array(
-                $section_header(lang('From our roastery'), lang('This season\'s coffee'), lang('About the roastery'), '{{page:about}}#roastery'),
-                $row($origin_cards(), '4'),
-            )),
-        )),
-
-        // The numbers.
-        $el('section', 'py-5 text-bg-primary', lang('Numbers'), array(
-            $container(array(
-                $row(array(
-                    $fact('2009', lang('the year our first café opened')),
-                    $fact('3', lang('cafés in the city')),
-                    $fact('6', lang('farms we buy our beans from')),
-                    $fact('120+', lang('companies we cater for')),
-                ), '4'),
-            )),
-        )),
+        $brew_guide(),
 
         // The cafés.
         $el('section', 'py-5', lang('Our Cafés'), array(
             $container(array(
-                $section_header(lang('Visit us'), lang('Three cafés, one roastery'), lang('Hours and directions'), '{{page:locations}}'),
-                $row($cafe_cards(), '4'),
+                $fx($section_header(lang('Visit us'), lang('Three cafés, one roastery'), lang('Hours and directions'), '{{page:locations}}'), $fade_in),
+                $rise($row($cafe_cards(), '4')),
             )),
         )),
 
-        // The coffee club: the stamp card and the café's letter.
-        $el('section', 'py-5 bg-body-tertiary', lang('Coffee Club'), array(
+        // Two offers side by side: the coffee club for the regulars, with
+        // its stamp card, and catering for the companies around us.
+        $el('section', 'py-5 bg-body-tertiary', lang('Coffee Club and Catering'), array(
             $container(array(
-                $row(array(
+                $rise($row(array(
                     $col(array(
-                        $para(lang('Coffee Club'), 'small text-uppercase fw-semibold text-primary mb-1'),
-                        $heading('h2', lang('Every tenth coffee is on us'), 'h3 fw-bold mb-3'),
-                        $para(lang('Ask for a stamp card at the counter: a stamp for every hot drink, in any of our cafés, and the tenth is free. The café\'s letter tells you first about new beans, tastings and workshops.'), 'text-body-secondary mb-4'),
-                        $check_list(array(
-                            lang('A stamp for every hot drink'),
-                            lang('The tenth coffee free, in any café'),
-                            lang('Invitations to tastings and workshops'),
-                        ), 'list-unstyled mb-4'),
-                        $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
-                            $link(lang('Get the café\'s letter'), '{{page:newsletter}}', 'btn btn-primary px-4'),
-                            $link(lang('Events & Workshops'), '{{page:events}}', 'btn btn-outline-primary'),
-                        )),
-                    ), '', '6'),
-                    $col(array($stamp_card()), '', '5', '', '12', 'offset-lg-1'),
-                ), '4', '', 'g-lg-5 align-items-center'),
-            )),
-        )),
-
-        // The catering offer for companies.
-        $el('section', 'py-5', lang('Corporate Catering'), array(
-            $container(array(
-                $row(array(
-                    $col(array(
-                        $el('div', 'ratio ratio-4x3 rounded-4 overflow-hidden bg-body-tertiary shadow-sm', lang('Picture Frame'), array(
-                            $image($photo('catering', 1200, 900), lang('A breakfast spread laid out for a meeting'), 'object-fit-cover', array('_attrs' => array($attr('loading', 'lazy')))),
+                        $el('div', 'h-100 d-flex flex-column p-4 p-lg-5 rounded-4 bg-body shadow-sm', lang('Coffee Club'), array(
+                            $para(lang('Coffee Club'), 'small text-uppercase fw-semibold text-primary mb-1'),
+                            $heading('h2', lang('Every tenth coffee is on us'), 'h3 fw-bold mb-3'),
+                            $para(lang('Ask for a stamp card at the counter: a stamp for every hot drink, in any of our cafés, and the tenth is free. The café\'s letter tells you first about new beans, tastings and workshops.'), 'text-body-secondary mb-4'),
+                            $el('div', 'mb-4', lang('Stamp Card Frame'), array($stamp_card())),
+                            $el('div', 'd-flex flex-wrap gap-2 mt-auto', lang('Buttons'), array(
+                                $link(lang('Get the café\'s letter'), '{{page:newsletter}}', 'btn btn-primary px-4'),
+                                $link(lang('Events & Workshops'), '{{page:events}}', 'btn btn-outline-primary'),
+                            )),
                         )),
                     ), '', '6'),
                     $col(array(
-                        $para(lang('For companies'), 'small text-uppercase fw-semibold text-primary mb-1'),
-                        $heading('h2', lang('Coffee breaks, breakfasts and lunch boxes for your team'), 'h3 fw-bold mb-3'),
-                        $para(lang('From a coffee break for ten to lunch for two hundred: our kitchen cooks it the same morning and our team brings it at the time you set.'), 'text-body-secondary mb-4'),
-                        $check_list(array(
-                            lang('Coffee Break from $9 a person'),
-                            lang('Office Breakfast from $16 a person'),
-                            lang('Lunch Boxes from $22 a person'),
-                        ), 'list-unstyled mb-4'),
-                        $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
-                            $link(lang('Catering Packages'), '{{page:corporate}}', 'btn btn-primary px-4'),
-                            $link(lang('Request a Quote'), '{{page:corporate}}#quote', 'btn btn-outline-primary'),
+                        $el('div', 'h-100 d-flex flex-column rounded-4 bg-body shadow-sm overflow-hidden', lang('Corporate Catering'), array(
+                            $el('div', 'ratio ratio-16x9 bg-body-tertiary', lang('Picture Frame'), array(
+                                $image($photo('catering', 1200, 675), lang('A breakfast spread laid out for a meeting'), 'object-fit-cover', array('_attrs' => array($attr('loading', 'lazy')))),
+                            )),
+                            $el('div', 'd-flex flex-column flex-grow-1 p-4 p-lg-5', lang('Text'), array(
+                                $para(lang('For companies'), 'small text-uppercase fw-semibold text-primary mb-1'),
+                                $heading('h2', lang('Coffee breaks, breakfasts and lunch boxes for your team'), 'h3 fw-bold mb-3'),
+                                $para(lang('From a coffee break for ten to lunch for two hundred: our kitchen cooks it the same morning and our team brings it at the time you set.'), 'text-body-secondary mb-4'),
+                                $check_list(array(
+                                    lang('Coffee Break from $9 a person'),
+                                    lang('Office Breakfast from $16 a person'),
+                                    lang('Lunch Boxes from $22 a person'),
+                                ), 'list-unstyled mb-4'),
+                                $el('div', 'd-flex flex-wrap gap-2 mt-auto', lang('Buttons'), array(
+                                    $link(lang('Catering Packages'), '{{page:corporate}}', 'btn btn-primary px-4'),
+                                    $link(lang('Request a Quote'), '{{page:corporate}}#quote', 'btn btn-outline-primary'),
+                                )),
+                            )),
                         )),
                     ), '', '6'),
-                ), '4', '', 'g-lg-5 align-items-center'),
+                ), '4', '', 'g-lg-5'), 160),
             )),
         )),
 
         // The coming events.
-        $el('section', 'py-5 bg-body-tertiary', lang('Coming Events'), array(
+        $el('section', 'py-5', lang('Coming Events'), array(
             $container(array(
-                $section_header(lang('At our cafés'), lang('Coming events and workshops'), lang('All events'), '{{page:events}}'),
+                $fx($section_header(lang('At our cafés'), lang('Coming events and workshops'), lang('All events'), '{{page:events}}'), $fade_in),
                 $widget('home_events'),
             )),
         )),
@@ -1557,11 +1623,11 @@ $pages[] = array(
         // What guests say, under the average of the reviews: sample words for
         // the café to replace, and beside them the café's own Google reviews,
         // which show once Google Reviews is set up under Site Settings.
-        $el('section', 'py-5', lang('Testimonials'), array(
+        $el('section', 'py-5 bg-body-tertiary', lang('Testimonials'), array(
             $container(array(
-                $el('div', 'd-flex flex-wrap align-items-end justify-content-between gap-3 pb-3 mb-4 border-bottom', lang('Section Header'), array(
+                $fx($el('div', 'd-flex flex-wrap align-items-end justify-content-between gap-3 pb-3 mb-4 border-bottom', lang('Section Header'), array(
                     $el('div', '', lang('Section Title'), array(
-                        $para(lang('Our guests'), 'small text-uppercase fw-semibold text-primary mb-1'),
+                        $para(lang('Our guests'), 'small text-uppercase fw-semibold text-body-secondary mb-1'),
                         $heading('h2', lang('What guests say'), 'h3 fw-bold mb-0'),
                     )),
                     $el('div', 'd-flex align-items-center gap-3', lang('Rating Summary'), array(
@@ -1571,20 +1637,20 @@ $pages[] = array(
                             $para(lang('from more than 1,200 reviews'), 'small text-body-secondary mb-0'),
                         )),
                     )),
-                )),
-                $row(array(
+                )), $fade_in),
+                $rise($row(array(
                     $testimonial(lang('“The best flat white in town, and the croissants are still warm at eight.”'), lang('Selin A.'), lang('Old Town')),
                     $testimonial(lang('“We order the office breakfast every Monday. Always on time, and there is always a vegan choice.”'), lang('Kerem T.'), lang('Office Breakfast')),
                     $testimonial(lang('“Friday evenings at Riverside: live music, a cold brew and the sea. Hard to beat.”'), lang('Deniz Y.'), lang('Riverside')),
-                ), '4'),
+                ), '4')),
                 $widget('google_reviews'),
             )),
         )),
 
         // The blog's three newest posts.
-        $el('section', 'py-5 bg-body-tertiary', lang('From the Blog'), array(
+        $el('section', 'py-5', lang('From the Blog'), array(
             $container(array(
-                $section_header(lang('Stories from the café'), lang('From our blog'), lang('All posts'), '{{page:blog}}'),
+                $fx($section_header(lang('Stories from the café'), lang('From our blog'), lang('All posts'), '{{page:blog}}'), $fade_in),
                 $widget('home_posts'),
             )),
         )),
@@ -1648,17 +1714,17 @@ $pages[] = array(
         )),
         $el('section', 'py-5 bg-body-tertiary', lang('This Season\'s Coffee'), array(
             $container(array(
-                $section_header(lang('From our roastery'), lang('This season\'s coffee')),
-                $row($origin_cards(), '4'),
+                $fx($section_header(lang('From our roastery'), lang('This season\'s coffee')), $fade_in),
+                $rise($row($origin_cards(), '4')),
             )),
         )),
         $el('section', 'py-5', lang('Before You Order'), array(
             $container(array(
-                $row(array(
+                $rise($row(array(
                     $value('bi-bag', lang('Take it with you'), lang('Everything on the menu comes in a box or a cup to take away. Bring your own cup and the coffee costs less.')),
                     $value('bi-telephone', lang('Order ahead'), lang('Call the café and pick up on your way; at the Business District café the order waits on the counter.')),
                     $value('bi-heart', lang('Ask about allergens'), lang('Our team knows what is in every dish and tells you what suits your diet.')),
-                ), '4'),
+                ), '4')),
             )),
         )),
         $shared('table_band'),
@@ -1679,9 +1745,9 @@ foreach ($cafes as $key => $c) {
         $container(array(
             $row(array(
                 $col(array(
-                    $el('div', 'ratio ratio-4x3 rounded-4 overflow-hidden bg-body-tertiary shadow-sm', lang('Picture Frame'), array(
+                    $fx($el('div', 'ratio ratio-4x3 rounded-4 overflow-hidden bg-body-tertiary shadow-sm', lang('Picture Frame'), array(
                         $image($photo('cafe-' . $c['seed'], 1200, 900), $c['name'], 'object-fit-cover', array('_attrs' => array($attr('loading', 'lazy')))),
-                    )),
+                    )), $fade_in),
                 ), '', '6', '', '12', $n % 2 ? 'order-lg-2' : ''),
                 $col(array(
                     $span($c['badge'], 'badge rounded-pill bg-primary-subtle text-primary-emphasis mb-2', lang('Badge')),
@@ -1806,19 +1872,19 @@ $pages[] = array(
         $page_header(lang('Corporate & Catering'), lang('From a coffee break for ten to lunch for two hundred: cooked in our kitchen the same morning and brought at the time you set.'), array(
             $el('div', 'd-flex flex-wrap gap-2 mt-4', lang('Buttons'), array(
                 $link(lang('Request a Quote'), '#quote', 'btn btn-primary px-4'),
-                $link(lang('See the packages'), '#catering-packages', 'btn btn-outline-primary'),
+                $link(lang('See the packages'), '#catering-packages', 'btn btn-secondary'),
             )),
         )),
         $el('section', 'py-5', lang('What We Do'), array(
             $container(array(
-                $section_header(lang('Catering'), lang('What we bring to your office')),
-                $row($catering_cards, '4'),
+                $fx($section_header(lang('Catering'), lang('What we bring to your office')), $fade_in),
+                $rise($row($catering_cards, '4')),
             )),
         )),
         $el('section', 'py-5 bg-body-tertiary', lang('Catering Packages'), array(
             $container(array(
-                $section_header(lang('Packages'), lang('Three packages, priced per person')),
-                $row($package_cards, '4', '', 'align-items-stretch'),
+                $fx($section_header(lang('Packages'), lang('Three packages, priced per person')), $fade_in),
+                $rise($row($package_cards, '4', '', 'align-items-stretch'), 150),
                 $para(lang('Prices before VAT, delivery in the city included from 20 people. Something else in mind? Ask us; most menus can be changed.'), 'small text-body-secondary text-center mt-4 mb-0'),
             )),
         ), array('id' => 'catering-packages')),
@@ -1831,11 +1897,11 @@ $pages[] = array(
                         $para(lang('Send the request below; it opens a page of its own, where you follow the quote and write to our catering team.'), 'text-body-secondary mb-0'),
                     ), '', '5'),
                     $col(array(
-                        $el('ol', 'list-unstyled mb-0', lang('List'), array(
+                        $rise($el('ol', 'list-unstyled mb-0', lang('List'), array(
                             $step(1, lang('Tell us what you need'), lang('The day, the number of guests and the package; a line about diets and allergies helps.')),
                             $step(2, lang('We send a quote'), lang('Within one working day, with the menu and the price per person.')),
                             $step(3, lang('We cook and deliver'), lang('The same morning, at the time you set, with everything needed to serve.')),
-                        )),
+                        ))),
                     ), '', '7'),
                 ), '4', '', 'g-lg-5 align-items-center'),
             )),
@@ -1918,9 +1984,9 @@ $pages[] = array(
             $container(array(
                 $row(array(
                     $col(array(
-                        $el('div', 'ratio ratio-4x3 rounded-4 overflow-hidden bg-body-tertiary shadow-sm', lang('Picture Frame'), array(
+                        $fx($el('div', 'ratio ratio-4x3 rounded-4 overflow-hidden bg-body-tertiary shadow-sm', lang('Picture Frame'), array(
                             $image($photo('private-event', 1200, 900), lang('A long table laid for a private event in the café'), 'object-fit-cover', array('_attrs' => array($attr('loading', 'lazy')))),
-                        )),
+                        )), $fade_in),
                     ), '', '6'),
                     $col(array(
                         $para(lang('Private events'), 'small text-uppercase fw-semibold text-primary mb-1'),
@@ -2104,7 +2170,7 @@ $pages[] = array(
         $page_header(lang('Careers'), lang('Good coffee is made by people who enjoy making it. Come and make it with us.'), array(
             $el('div', 'd-flex flex-wrap gap-2 mt-4', lang('Buttons'), array(
                 $link(lang('Open positions'), '#cf-open-positions', 'btn btn-primary px-4'),
-                $link(lang('Apply now'), '#apply', 'btn btn-outline-primary'),
+                $link(lang('Apply now'), '#apply', 'btn btn-secondary'),
             )),
         )),
         $el('section', 'py-5', lang('Working Here'), array(
@@ -2146,6 +2212,58 @@ $pages[] = array(
         ), array('id' => 'apply')),
     )),
 );
+
+// The map of the cafés on the contact page: the "Map of places" block of
+// the palette (Locations: Map of Places) drawn with its own structure,
+// classes and data attributes. assets/js/pg_map.js fills it on the site
+// from the page's form list (the Café Places collection, cafe_places
+// below): a card per café with its address, hours, phone and directions,
+// and a map once Site Settings › Features › Maps is on; until then the
+// still picture leaves and the cards take the row. The sample card is the
+// canvas's only; the page drops it.
+$map_picture = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 260" fill="none" aria-hidden="true">'
+    . '<rect width="400" height="260" rx="16" fill="currentColor" fill-opacity=".05"/>'
+    . '<path d="M0 190C80 170 120 215 200 200S330 150 400 170V260H0Z" fill="currentColor" fill-opacity=".1"/>'
+    . '<rect x="250" y="30" width="90" height="60" rx="10" fill="currentColor" fill-opacity=".08"/>'
+    . '<path d="M0 70H400M0 140H400M90 0V260M210 0V260M320 0V260M30 0L180 260" stroke="currentColor" stroke-opacity=".18" stroke-width="6"/>'
+    . '<g fill="currentColor"><path d="M120 52c-11 0-20 9-20 20 0 15 20 36 20 36s20-21 20-36c0-11-9-20-20-20Z"/>'
+    . '<path d="M210 112c-11 0-20 9-20 20 0 15 20 36 20 36s20-21 20-36c0-11-9-20-20-20Z"/>'
+    . '<path d="M300 162c-11 0-20 9-20 20 0 15 20 36 20 36s20-21 20-36c0-11-9-20-20-20Z"/></g>'
+    . '<g fill="var(--bs-body-bg, #fff)"><circle cx="120" cy="72" r="7"/><circle cx="210" cy="132" r="7"/><circle cx="300" cy="182" r="7"/></g></svg>';
+$map_block = function () use ($el, $heading, $para, $link, $span, $row, $col, $attr, $map_picture, $cafes) {
+    $c = $cafes['old_town'];
+    $sample = $el('li', 'pg-map-card', lang('Place'), array(
+        $heading('h3', $c['name'], 'h6 mb-1'),
+        $para($c['address'], 'mb-1'),
+        $para($c['hours'], 'mb-1 text-body-secondary small'),
+        $link($c['phone'], '#', 'd-inline-block mb-2', array(), array('_label' => lang('Phone'))),
+        $el('div', 'd-flex flex-wrap gap-2', lang('Links'), array(
+            $link(lang('Directions'), '#', 'btn btn-sm btn-outline-primary', array(), array('_label' => lang('Directions'))),
+        )),
+    ), array('_attrs' => array($attr('data-pg-map-sample', ''))));
+    return $el('div', '', lang('Map of Places'), array(
+        $el('div', 'mb-4', lang('Search'), array(
+            $el('label', 'form-label', lang('Search Label'), array($span(lang('Search by town, postcode or name'), '', lang('Text'))),
+                array('_attrs' => array($attr('for', 'cf-map-q')))),
+            $el('input', 'form-control', lang('Search Box'), array(), array('_attrs' => array(
+                $attr('type', 'search'), $attr('id', 'cf-map-q'), $attr('data-pg-map-search', ''), $attr('autocomplete', 'off'),
+            ))),
+        )),
+        $row(array(
+            $col(array(
+                $el('div', 'pg-map-picture text-primary', lang('Map Picture'), array(
+                    array('type' => 'content', 'props' => array('contentType' => 'svg', 'html' => $map_picture, 'cssClass' => ''), 'children' => array()),
+                ), array('_attrs' => array($attr('data-pg-map-picture', '')))),
+            ), '', '7'),
+            $col(array(
+                $el('p', 'small text-body-secondary mb-2', lang('Status'), array(), array('_attrs' => array(
+                    $attr('data-pg-map-status', ''), $attr('role', 'status'), $attr('aria-live', 'polite'),
+                ))),
+                $el('ul', 'pg-map-list', lang('Places'), array($sample), array('_attrs' => array($attr('data-pg-map-list', '')))),
+            ), '', '5'),
+        ), '4'),
+    ), array('_attrs' => array($attr('data-pg-map', '')), '_fx' => array('effect' => 'fade', 'trigger' => 'view')));
+};
 
 // Contact: a message to the café; the staff are told, the sender gets a
 // reply. Private events and lost property are asked about here too.
@@ -2193,7 +2311,10 @@ $pages[] = array(
                             )),
                             $heading('h3', lang('Opening hours'), 'h6 fw-bold mb-2'),
                             $hours('row small mb-3', true),
-                            $link(lang('All our cafés'), '{{page:locations}}', 'small fw-semibold link-primary text-decoration-none'),
+                            $el('div', 'd-flex flex-wrap column-gap-3 row-gap-1', lang('Links'), array(
+                                $link(lang('All our cafés'), '{{page:locations}}', 'small fw-semibold link-primary text-decoration-none'),
+                                $link(lang('How to get here'), '#getting-here', 'small fw-semibold link-primary text-decoration-none'),
+                            )),
                         )),
                         $el('div', 'p-4 rounded-4 border mt-4', lang('Inbox Note'), array(
                             $el('p', 'd-flex align-items-center gap-2 fw-semibold mb-2', lang('Title'), array(
@@ -2205,6 +2326,15 @@ $pages[] = array(
                         )),
                     ), '', '5'),
                 ), '4', '', 'g-lg-5'),
+            )),
+        )),
+        // Where the cafés are: on the map, with the way to each (the search
+        // marks this section 'Getting Here').
+        $el('section', 'py-5 border-top', lang('Getting Here'), array(
+            $container(array(
+                $section_header(lang('Find us'), lang('How to get here')),
+                $map_block(),
+                $widget('cafe_places'),
             )),
         )),
     )),
@@ -2331,6 +2461,14 @@ $pages[] = array(
                                 lang('Need to change or cancel? Write under your booking.'),
                             ), 'list-unstyled small mb-0'),
                         )),
+                        $el('div', 'p-4 rounded-4 border mb-4', lang('Book a Table Online'), array(
+                            $el('p', 'd-flex align-items-center gap-2 fw-semibold mb-2', lang('Title'), array(
+                                $icon('bi-lightning-charge', 'text-primary'),
+                                $span(lang('Pick a free time now'), '', lang('Text')),
+                            )),
+                            $para(lang('A table for two or four, or a meeting table: choose a free time and it is yours as soon as you confirm.'), 'small text-body-secondary mb-3'),
+                            $link(lang('Book a Table Online'), '{{page:book_online}}', 'btn btn-sm btn-outline-primary px-3'),
+                        )),
                         $el('div', 'p-4 rounded-4 border', lang('Opening hours'), array(
                             $heading('h2', lang('Opening hours'), 'h5 fw-bold mb-3'),
                             $hours('row small mb-0', true),
@@ -2339,6 +2477,45 @@ $pages[] = array(
                 ), '4', '', 'g-lg-5'),
             )),
         )),
+    ), false),
+);
+
+// Book online: the booking widget's starter (the table, the day, the free
+// time, the guest's details) beside the way to ask for a table instead,
+// for a café, a seat or a group the widget cannot choose.
+$pages[] = array(
+    'key'              => 'book_online',
+    'name'             => lang('book-a-table-online'),
+    'folder'           => 'public',
+    'title'            => lang('Book a Table Online'),
+    'meta_description' => lang('Book a table online: pick a free time for two, for four or at a meeting table, and it is yours as soon as you confirm.'),
+    'tree'             => $page(array(
+        $page_header(lang('Book a Table Online'), lang('Pick a table and a free time; it is yours as soon as you confirm, and the confirmation comes by e-mail.')),
+        $el('section', 'py-5', lang('Content'), array(
+            $container(array(
+                $row(array(
+                    $col(array(
+                        $el('div', 'card border-0 shadow-sm', lang('Booking Card'), array(
+                            $el('div', 'card-body p-4 p-lg-5', lang('Card Body'), array($widget('booking_slots'))),
+                        )),
+                    ), '', '8'),
+                    $col(array(
+                        $el('div', 'p-4 rounded-4 bg-body-tertiary mb-4', lang('Request'), array(
+                            $el('p', 'd-flex align-items-center gap-2 fw-semibold mb-2', lang('Title'), array(
+                                $icon('bi-chat-square-text', 'text-primary'),
+                                $span(lang('Rather ask first?'), '', lang('Text')),
+                            )),
+                            $para(lang('A particular café, a terrace table or nine or more of you: send a booking request and we confirm it by e-mail.'), 'small text-body-secondary mb-3'),
+                            $link(lang('Book a Table'), '{{page:reservation}}', 'btn btn-sm btn-outline-primary px-3'),
+                        )),
+                        $el('div', 'p-4 rounded-4 border', lang('Opening hours'), array(
+                            $heading('h2', lang('Opening hours'), 'h5 fw-bold mb-3'),
+                            $hours('row small mb-0', true),
+                        )),
+                    ), '', '4'),
+                ), '4', '', 'g-lg-5'),
+            )),
+        ), array('id' => 'book-online', '_fx' => array('effect' => 'fade', 'trigger' => 'view'))),
     ), false),
 );
 
@@ -2764,6 +2941,32 @@ $pages[] = $staff_form_page('staff_entry', lang('add-to-staff-directory'), lang(
         'schema_type'          => 'ItemPage',
         'confirmation_message' => lang('The person is in the staff directory.'),
         'confirmation_page_id' => '{{tab:staff_directory}}',
+    ));
+// The cafés on the contact page's map (its Café Places list): the
+// coordinates come from the two number fields, the rest from the fields'
+// names (name, address, hours, phone). The three cafés are written in when
+// the form is made, so the map does not open empty.
+$place_records = array();
+foreach ($cafes as $c) {
+    $place_records[] = array(
+        'name'         => $c['name'],
+        'address'      => $c['address'],
+        'hours'        => $c['hours'],
+        'phone'        => $c['phone'],
+        'latitude'     => $c['lat'],
+        'longitude'    => $c['lng'],
+        'getting_here' => $c['way'],
+    );
+}
+$pages[] = $staff_form_page('place_entry', lang('add-a-cafe-to-the-map'), lang('Add a Café to the Map'),
+    lang('Each café is a card on the contact page, and a marker once the map is on.'), 'place_form',
+    array(
+        'form_name'            => lang('Café Places'),
+        'collection'           => 1,
+        'schema_type'          => 'ItemPage',
+        'confirmation_message' => lang('The café is on the contact page.'),
+        'confirmation_page_id' => '{{tab:contact}}',
+        'sample_records'       => $place_records,
     ));
 
 // The help center: a search over the whole site - pages and the parts of
@@ -3254,7 +3457,7 @@ $widgets = array(
             ), $show_when('is_signed_out')),
             $el('div', 'dropdown', lang('Signed In'), array(
                 $el('button', 'btn btn-link d-flex align-items-center gap-2 p-0 border-0 link-body-emphasis text-decoration-none dropdown-toggle', lang('Account Button'), array(
-                    $image('https://placehold.co/64x64/6f4e37/ffffff?text=JC', lang('Jane Cooper'), 'rounded-circle object-fit-cover',
+                    $image('https://placehold.co/64x64/f1f5f9/334155?text=JC', lang('Jane Cooper'), 'rounded-circle object-fit-cover',
                         array('width' => '24', 'height' => '24', '_bindings' => array('src' => '__user_avatar_url', 'alt' => '__user_name'))),
                     $span(lang('Jane'), 'fw-semibold', lang('First Name'), $bind('__user_first_name')),
                 ), array('_attrs' => array(
@@ -3502,6 +3705,14 @@ $widgets = array(
             )),
             $loop(array()),
         )),
+    ),
+
+    // A table at a free time: the booking widget's own starter layout.
+    'booking_slots' => array(
+        'page'   => 'book_online',
+        'slug'   => lang('booking'),
+        'config' => array('regionType' => 'booking'),
+        'tree'   => 'starter',
     ),
 
     // One booking: its details and status; the messages follow as
@@ -3839,6 +4050,37 @@ $widgets = array(
         )),
     ),
 
+    // The cafés under the map, with the way to each: the form list the map
+    // block reads its places from (places.php takes the page's first form
+    // list), public, every café on one page.
+    'cafe_places' => array(
+        'page'   => 'contact',
+        'slug'   => lang('form-list'),
+        'config' => array(
+            'regionType'          => 'form_list_view',
+            'custom_form_page_id' => '{{tab:place_entry}}',
+            'items_per_page'      => 50,
+            'order_by_field'      => 'name',
+            'order_by_direction'  => 'ASC',
+            'empty_message'       => lang('No places yet.'),
+        ),
+        'tree'   => $widget_root(array(
+            $row(array($loop(array(
+                $col(array(
+                    $el('div', 'd-flex align-items-start gap-3 h-100 p-4 rounded-4 bg-body-tertiary', lang('Place Card'), array(
+                        $icon('bi-signpost-split', 'fs-4 text-primary'),
+                        $el('div', 'min-w-0', lang('Details'), array(
+                            $heading('h3', $cafes['old_town']['name'], 'h6 fw-bold mb-1', $bind('name')),
+                            $el('p', 'pg-hide-if-empty small text-body-secondary mb-0', lang('Getting Here'), array(
+                                $span($cafes['old_town']['way'], 'pg-field-value', lang('Value'), $bind('getting_here')),
+                            )),
+                        )),
+                    )),
+                ), '6', '4'),
+            ))), '4', '', 'mt-4'),
+        )),
+    ),
+
     // The blog: every post, newest first, with a search over the posts.
     'blog_list' => array(
         'page'   => 'blog',
@@ -4024,6 +4266,30 @@ $widgets = array(
         )),
     ),
 
+    // A café on the map: its name, address, hours and phone as the map's
+    // cards show them, its latitude and longitude for the marker, and the
+    // way there.
+    'place_form' => array(
+        'page'   => 'place_entry',
+        'slug'   => 'form',
+        'config' => array('regionType' => 'custom_form', 'form_source' => 'page'),
+        'tree'   => $widget_root(array(
+            $row(array(
+                $col(array($field('cf-place-name', lang('Name'), $input('cf-place-name', 'text', 'name', 'off'))), '6'),
+                $col(array($field('cf-place-phone', lang('Phone'), $input('cf-place-phone', 'tel', 'phone', 'off', false))), '6'),
+                $col(array($field('cf-place-address', lang('Address'), $input('cf-place-address', 'text', 'address', 'off'))), '12'),
+                $col(array($field('cf-place-hours', lang('Opening hours'), $input('cf-place-hours', 'text', 'hours', 'off', false))), '12'),
+                $col(array($field('cf-place-lat', lang('Latitude'), $input('cf-place-lat', 'number', 'latitude', 'off', false, array('kind' => 'number'),
+                    array('step' => 'any', 'min' => '-90', 'max' => '90')))), '6'),
+                $col(array($field('cf-place-lng', lang('Longitude'), $input('cf-place-lng', 'number', 'longitude', 'off', false, array('kind' => 'number'),
+                    array('step' => 'any', 'min' => '-180', 'max' => '180')))), '6'),
+            ), '3'),
+            $field('cf-place-way', lang('How to get here'), $textarea('cf-place-way', 'getting_here', 2, false)),
+            $submit(lang('Add')),
+            $loop(array()),
+        )),
+    ),
+
     // The directory members see.
     'staff_directory' => array(
         'page'   => 'staff_directory',
@@ -4045,7 +4311,7 @@ $widgets = array(
                 $col(array(
                     $el('div', 'd-flex align-items-start gap-3 h-100 p-4 rounded-4 bg-body-tertiary', lang('Person Card'), array(
                         $optional_image('photo', 'full_name', 'rounded-circle object-fit-cover', 'flex-shrink-0',
-                            'https://placehold.co/128x128/f1e6dc/6f4e37?text=JC', lang('Photo'), array('width' => '64', 'height' => '64')),
+                            'https://placehold.co/128x128/f1f5f9/334155?text=JC', lang('Photo'), array('width' => '64', 'height' => '64')),
                         $el('div', 'min-w-0', lang('Details'), array(
                             $heading('h2', lang('Jane Cooper'), 'h6 fw-bold mb-0', $bind('full_name')),
                             $para(lang('Founder'), 'small text-primary fw-semibold mb-2', $bind('job_title')),
@@ -4590,8 +4856,12 @@ $search_sections = array(
     'privacy' => array(
         '#your-data' => array('your-data', lang('privacy, personal data, consent, delete my data')),
     ),
+    'book_online' => array(
+        '#book-online' => array('book-online', lang('book a table, free time, table for two, table for four, meeting table, book now')),
+    ),
     'contact' => array(
         lang('Contact Details') => array('contact-details', lang('address, phone, e-mail, head office, opening hours')),
+        lang('Getting Here')    => array('getting-here', lang('map, directions, how to get here, parking, metro, tram, ferry')),
     ),
 );
 $searchable_tree = function ($node, $marks, &$used) use (&$searchable_tree) {
@@ -4625,25 +4895,51 @@ foreach ($pages as $i => $p) {
 
 return array(
     'name'        => lang('Café'),
-    'version'     => '1.2.2',
+    'version'     => '1.4.0',
+    // Switched on at the first Publish where they are off: the forms the
+    // booking, catering and contact pages are, and the contact page's map.
+    'features'    => array('forms', 'maps'),
+    // Sample bookings Publish makes while Settings › Bookings has no
+    // service (includes/fn/design_template_booking.php): prices in
+    // minor units, the weekly hours of the staff member, within the hours
+    // of the cafés.
+    'booking'     => array(
+        'services' => array(
+            array('name' => lang('Table for two'), 'minutes' => 60, 'price' => 0),
+            array('name' => lang('Table for four'), 'minutes' => 90, 'price' => 0),
+            array('name' => lang('Meeting table'), 'minutes' => 60, 'price' => 0),
+        ),
+        'staff'    => array('hours' => array(
+            1 => array(array('08:00', '21:00')),
+            2 => array(array('08:00', '21:00')),
+            3 => array(array('08:00', '21:00')),
+            4 => array(array('08:00', '21:00')),
+            5 => array(array('08:00', '21:00')),
+            6 => array(array('08:00', '21:00')),
+            7 => array(array('08:00', '21:00')),
+        )),
+    ),
     'framework'   => 'bootstrap5',
     'order'       => 60,
     'icon'        => 'bi-cup-hot',
     // The picture on the template's card and beside the designs made from
     // it: a café's home page (pg_design_thumb_svg()).
     'thumb'       => 'cafe',
-    'description' => lang('A coffee company with several cafés: a menu the staff keep dish by dish, in tabs with prices and diet tags, the cafés and their hours, catering packages with a quote request the company follows from its account, table bookings, events and workshops, careers with an application form, a blog, an inbox, a staff area and a help center that searches the whole site.'),
+    'description' => lang('A coffee company with several cafés: a menu the staff keep dish by dish, in tabs with prices and diet tags, the cafés and their hours on a map, catering packages with a quote request the company follows from its account, table bookings by request or at a free time online, events and workshops, careers with an application form, a blog, an inbox, a staff area and a help center that searches the whole site.'),
 
     // The theme the template is made for; the operator can pick another
     // before opening it, and change it later in the editor.
     'look'        => 'organic',
     'palette'     => 'cocoa',
+    'palettes'    => array('clay-sky', 'terracotta', 'cocoa'),
+    'looks'       => array('organic', 'pill'),
 
     // What the installer lists on the template's card, after the points
     // every template shares.
     'highlights'  => array(
         lang('A menu kept as records: each dish in its category\'s tab with its price, diet tags, badge and photo, and the favourites on the home page.'),
         lang('Table bookings and catering quotes: each request gets its own page with a status and messages, listed in the guest\'s account.'),
+        lang('Online booking at a free time for a table or a meeting table, and the cafés on a map on the contact page.'),
         lang('The cafés with their hours, events and workshops the staff keep, and careers with an application form that takes a CV.'),
         lang('A staff area with the coming bookings and the newest catering requests, a help center that searches the whole site and the café\'s letter for e-mail campaigns.'),
     ),
@@ -4680,6 +4976,14 @@ return array(
     'pages'       => $pages,
 
     'widgets'     => $widgets,
+
+    // The rules of the blocks the pages place, in the User Styles, each
+    // from its block family: the Map of places (the cards' grid, the
+    // picture) on the contact page, the Cafe family's counter hero (the
+    // tall picture, today's board, its figures) and brew guide on the home.
+    'assets'      => array(
+        'css' => pg_design_template_user_styles(array('locations-map', 'cafe-counter', 'cafe-brew')),
+    ),
 
     'shared'      => array(
         'account_bar'  => array('name' => lang('Café Account Bar'), 'tree' => $account_bar_tree()),

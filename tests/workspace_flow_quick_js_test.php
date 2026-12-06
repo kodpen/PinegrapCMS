@@ -439,6 +439,36 @@ function test_workspace_flow_quick_js_marks()
 	pg_assert_same('', $out['empty']);
 }
 
+// A loop with no step inside is refused by the save and by the dry check,
+// so the Summary marks it itself: its line says so and the lead no longer
+// says the flow is ready. Before, it read "Your flow is ready" and "Start
+// the flow" refused only once pressed.
+function test_workspace_flow_quick_js_empty_loop_marked()
+{
+	$out = workspace_flow_quick_js_test_run('
+		var name = function (step) { return step.kind + " needs a step"; };
+		var steps = [
+			{ id: "tell", kind: "notify", config: {}, steps: [] },
+			{ id: "each", kind: "for_each", config: {}, steps: [] }
+		];
+		var full = [{ id: "each", kind: "for_each", config: {}, steps: [{ id: "post", kind: "post", config: {}, steps: [] }] }];
+
+		return { held: Q.heldMarks(steps, name), none: Q.heldMarks(full, name) };
+	');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array('steps' => array('each' => array('for_each needs a step')), 'start' => array(), 'draft' => false, 'held' => true), $out['held'], 'the empty loop is marked');
+	pg_assert_same(null, $out['none'], 'a loop with a step is not');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow_quick.js');
+
+	pg_assert_contains('heldMarks(state.chosen.steps,', $source, 'the Summary marks an empty loop');
+	pg_assert_contains("t(found.held ? 'fl_quick_held' : 'fl_quick_draft')", $source, 'and its lead says the flow cannot be saved yet');
+}
+
 // The Summary asks the dry check and draws what it says: the lead and the
 // main button speak of a draft, a late answer is dropped, and a drafted
 // flow is not sent to be published.
@@ -449,7 +479,7 @@ function test_workspace_flow_quick_js_summary_check()
 	pg_assert_contains("K.api('ws_flow_quick_check',", $source);
 	pg_assert_contains("(checkKey(state.quick, state.chosen) !== key)", $source);
 	pg_assert_contains("draft ? t('fl_quick_save_draft')", $source);
-	pg_assert_contains("lead.textContent = t('fl_quick_draft');", $source);
+	pg_assert_contains("lead.textContent = t(found.held ? 'fl_quick_held' : 'fl_quick_draft');", $source);
 	pg_assert_contains("publish: !open && state.chosen.publish && !drafted(state)", $source);
 }
 
@@ -457,7 +487,7 @@ function test_workspace_flow_quick_js_summary_check()
 // it asks for is one of the flow strings.
 function test_workspace_flow_quick_js_wiring()
 {
-	pg_assert_same(array('assets/js/pg_var_chips.js', 'assets/js/workspace_flow.js', 'assets/js/workspace_flow_quick.js'), pg_js_bundles()['assets/js/workspace_flow.min.js'] ?? null);
+	pg_assert_same(array('assets/js/pg_var_chips.js', 'assets/js/workspace_flow.js', 'assets/js/workspace_flow_assist_perm.js', 'assets/js/workspace_flow_assist_limits.js', 'assets/js/workspace_flow_assist_outside.js', 'assets/js/workspace_flow_assist_second.js', 'assets/js/workspace_flow_assist_ready.js', 'assets/js/workspace_flow_assist_trial.js', 'assets/js/workspace_flow_quick.js'), pg_js_bundles()['assets/js/workspace_flow.min.js'] ?? null);
 
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow_quick.js');
 	$strings = ws_flow_js_strings();

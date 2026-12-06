@@ -108,6 +108,20 @@ function erp_invoice_recurring_day($issue_date, $first_date)
 }
 
 /**
+ * Whether the state of the invoice a recurrence repeats stops it: a
+ * cancelled invoice cannot be started repeating, and one cancelled while it
+ * repeated must not go on being copied. A source no longer there (null)
+ * leaves the recurrence running on its own copy of the lines.
+ *
+ * @param string|null $status  erp_invoices.status of the source, null when gone
+ * @return bool
+ */
+function erp_invoice_recurring_source_stops($status)
+{
+    return ($status !== null) && ((string) $status === 'cancelled');
+}
+
+/**
  * The recurrence started from an invoice that is still running, or null.
  *
  * @param int $invoice_id
@@ -387,10 +401,21 @@ function erp_invoice_recurring_run($today = null, $limit = 50)
 
     $today = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $today) ? (string) $today : date('Y-m-d');
 
-    foreach ((array) db_items("SELECT * FROM erp_invoice_recurrences
-        WHERE status = 'active' AND next_date > '0000-00-00' AND next_date <= '" . escape($today) . "'
-        ORDER BY next_date ASC, id ASC
+    foreach ((array) db_items("SELECT r.*, s.status AS source_status FROM erp_invoice_recurrences r
+        LEFT JOIN erp_invoices s ON s.id = r.source_invoice_id
+        WHERE r.status = 'active' AND r.next_date > '0000-00-00' AND r.next_date <= '" . escape($today) . "'
+        ORDER BY r.next_date ASC, r.id ASC
         LIMIT " . max(1, (int) $limit)) as $recurrence) {
+
+        // The invoice it repeats was cancelled since: stopped, and said so
+        // on the invoice and the repeats screen, instead of copying it on.
+        if (erp_invoice_recurring_source_stops($recurrence['source_status'] ?? null)) {
+            db("UPDATE erp_invoice_recurrences SET status = 'stopped', stopped_at = UNIX_TIMESTAMP(), updated_at = UNIX_TIMESTAMP(),
+                    last_error = '" . escape(mb_substr(lang('Stopped: the invoice it repeats was cancelled.'), 0, 255)) . "'
+                WHERE id = '" . (int) $recurrence['id'] . "' AND status = 'active'");
+            $result['skipped']++;
+            continue;
+        }
 
         for ($round = 0; ($round < 12) && ((string) $recurrence['next_date'] <= $today); $round++) {
             $date = (string) $recurrence['next_date'];

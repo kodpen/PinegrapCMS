@@ -172,3 +172,14 @@ function test_record_old_address_wiring()
 	$install = file_get_contents(PG_FUNCTIONS_DIR . '/install/index.php');
 	pg_assert_true(strpos($install, "'form_old_address',") !== false, 'get_tables() names the table');
 }
+
+// The 301's address: the visitor's query string kept beside an address that
+// carries its own (?r=<code> when the record has no name today), never a
+// second '?', and the address's own parameters win.
+function test_record_old_address_redirect_location()
+{
+	pg_assert_same('/post/journeys', pg_record_address_redirect_location('/post/journeys', array('page' => 'blog/travel')), 'no query: the address alone');
+	pg_assert_same('/post/journeys?utm_source=x', pg_record_address_redirect_location('/post/journeys', array('page' => 'blog/travel', 'utm_source' => 'x')), 'the visitor\'s query kept');
+	pg_assert_same('/post?r=ABC&utm_source=x', pg_record_address_redirect_location('/post?r=ABC', array('page' => 'blog/travel', 'utm_source' => 'x')), 'beside a code address: joined with &');
+	pg_assert_same('/post?r=ABC', pg_record_address_redirect_location('/post?r=ABC', array('page' => 'blog/travel', 'r' => 'XYZ')), 'the address\'s own code wins');
+}

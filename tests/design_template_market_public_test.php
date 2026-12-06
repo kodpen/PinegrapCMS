@@ -50,7 +50,7 @@ function _test_market_public_nodes($node, &$out)
 function test_market_public_pages_are_the_plans()
 {
 	$d = _test_market_public_load();
-	pg_assert_same(array(), $d['part']['widgets'], 'no widget of its own');
+	pg_assert_same(array('google_reviews'), array_keys($d['part']['widgets']), 'one widget of its own: the Google reviews');
 	$keys = array();
 	foreach ($d['part']['pages'] as $p) {
 		$keys[] = $p['key'];

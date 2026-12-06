@@ -53,15 +53,16 @@ foreach (erp_settings_cards_refusals($_POST, $erp_settings_cards) as $erp_settin
 
 // The invoice series starts every document number: Latin capitals and
 // digits only (the tax authority refuses anything else on an e-document),
-// stored upper-cased. Empty is refused while the module is on, as issuing
-// would then stop at "No invoice series is set."
+// stored upper-cased, at most eight, as the other series add up to two
+// letters to it (erp_series_input_valid()). Empty is refused while the
+// module is on, as issuing would then stop at "No invoice series is set."
 $erp_default_series_value = strtoupper(trim((string) post_value('erp_default_series')));
 
 if (
     (post_value('erp_default_series') !== null)
-    && (!preg_match('/^[A-Z0-9]{0,10}$/', $erp_default_series_value) || (($erp_default_series_value === '') && (post_value('erp_enabled') == 1)))
+    && (!erp_series_input_valid($erp_default_series_value) || (($erp_default_series_value === '') && (post_value('erp_enabled') == 1)))
 ) {
-    $liveform->mark_error('erp_default_series', lang('Enter the invoice series in 1 to 10 Latin letters or digits, for example PGF.'));
+    $liveform->mark_error('erp_default_series', lang('Enter the invoice series in 1 to 8 Latin letters or digits, for example PGF. The other documents add up to two letters to it.'));
 }
 
 // The overdue reminder recipients: every address is checked, and a wrong one

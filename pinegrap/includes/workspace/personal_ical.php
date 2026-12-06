@@ -481,27 +481,43 @@ function ws_personal_ical_touches($event, $day_start, $day_end)
 }
 
 /**
- * Keeps as many events as fit the sealed column, the nearest first.
+ * Keeps as many events as fit the sealed column, the nearest to now first:
+ * those going on or to come before the past ones, so a busy calendar loses
+ * its oldest past days and its farthest coming ones, never today. What is
+ * kept is given back sorted by start.
  *
- * @param array[] $events sorted by start
+ * @param array[]  $events sorted by start
+ * @param int|null $now    the moment the distance is taken from, time() when null
  * @return array[]
  */
-function ws_personal_ical_trim($events)
+function ws_personal_ical_trim($events, $now = null)
 {
+    $now = ($now === null) ? time() : (int) $now;
+    $distance = array();
+
+    foreach ($events as $key => $event) {
+        // An event going on is at distance 0; a past one counts from its end.
+        $distance[$key] = ((int) $event['ends_at'] >= $now) ? max(0, (int) $event['starts_at'] - $now) : ($now - (int) $event['ends_at']);
+    }
+
+    asort($distance);
+
     $kept = array();
     $size = 2;
 
-    foreach ($events as $event) {
-        $size += strlen((string) json_encode($event)) + 1;
+    foreach (array_keys($distance) as $key) {
+        $size += strlen((string) json_encode($events[$key])) + 1;
 
         if ($size > WS_PERSONAL_ICAL_PAYLOAD_MAX) {
             break;
         }
 
-        $kept[] = $event;
+        $kept[$key] = $events[$key];
     }
 
-    return $kept;
+    ksort($kept);
+
+    return array_values($kept);
 }
 
 /**
@@ -538,10 +554,13 @@ function ws_personal_ical_moment($property)
 /**
  * The events of a person's calendar between two moments, timed and all-day,
  * a repeating event given as its occurrences: FREQ DAILY, WEEKLY (with
- * BYDAY), MONTHLY and YEARLY with INTERVAL, COUNT and UNTIL; EXDATE leaves an
- * occurrence out and an event with a RECURRENCE-ID takes its place. A rule
- * this reader does not follow (BYDAY on a month, BYSETPOS…) gives its first
- * occurrence only. Cancelled events are left out.
+ * BYDAY), MONTHLY (also on the nth weekday: BYDAY=2TU, -1FR, or one weekday
+ * with BYSETPOS) and YEARLY with INTERVAL, COUNT and UNTIL; a BYMONTHDAY or
+ * BYMONTH that only repeats the start's own day or month (as Outlook writes
+ * them) is read as the plain rule. EXDATE leaves an occurrence out and an
+ * event with a RECURRENCE-ID takes its place. A rule this reader does not
+ * follow (other days of the month, several weekdays of a month…) gives its
+ * first occurrence only. Cancelled events are left out.
  *
  * @param string $text
  * @param int    $from
@@ -616,9 +635,37 @@ function ws_personal_ical_events($text, $from, $to)
         $frequency = isset($event['RECURRENCE-ID']) ? '' : ($rule['FREQ'] ?? '');
         $steps = array('DAILY' => 'day', 'WEEKLY' => 'week', 'MONTHLY' => 'month', 'YEARLY' => 'year');
 
+        // Outlook names the start's own day and month in a monthly or yearly
+        // rule (BYMONTHDAY=15, BYMONTH=11): the same as the plain rule.
+        if (in_array($frequency, array('MONTHLY', 'YEARLY'), true) && isset($rule['BYMONTHDAY'])
+            && ((string) $rule['BYMONTHDAY'] === (string) (int) $start->format('j'))) {
+            unset($rule['BYMONTHDAY']);
+        }
+
+        if (($frequency === 'YEARLY') && isset($rule['BYMONTH']) && ((string) $rule['BYMONTH'] === (string) (int) $start->format('n'))) {
+            unset($rule['BYMONTH']);
+        }
+
+        // A monthly rule on the nth weekday: BYDAY=2TU, -1FR, or one weekday
+        // with BYSETPOS=2 (Outlook).
+        $nth = 0;
+        $nth_day = 0;
+
+        if (($frequency === 'MONTHLY') && isset($rule['BYDAY']) && !isset($rule['BYMONTHDAY'])
+            && preg_match('/^([+-]?[1-5])?(MO|TU|WE|TH|FR|SA|SU)$/', $rule['BYDAY'], $by)) {
+            $position = (($by[1] ?? '') !== '') ? $by[1] : ($rule['BYSETPOS'] ?? '');
+
+            if (preg_match('/^[+-]?[1-5]$/', (string) $position) && (($by[1] ?? '') === '' || !isset($rule['BYSETPOS']))) {
+                $nth = (int) $position;
+                $nth_day = $weekdays[$by[2]];
+                unset($rule['BYDAY'], $rule['BYSETPOS']);
+            }
+        }
+
         if (!isset($steps[$frequency]) || isset($rule['BYSETPOS']) || isset($rule['BYMONTHDAY']) || isset($rule['BYYEARDAY'])
-            || (isset($rule['BYDAY']) && ($frequency !== 'WEEKLY'))) {
+            || isset($rule['BYMONTH']) || (isset($rule['BYDAY']) && ($frequency !== 'WEEKLY'))) {
             $frequency = '';
+            $nth = 0;
         }
 
         $interval = max(1, (int) ($rule['INTERVAL'] ?? 1));
@@ -652,19 +699,30 @@ function ws_personal_ical_events($text, $from, $to)
         $given = 0;
         $kept = 0;
 
-        for ($period = $first; ($period < $first + WS_PERSONAL_ICAL_REPEAT_MAX) && ($kept < WS_PERSONAL_ICAL_REPEAT_MAX); $period++) {
+        // A rule with COUNT walks from its first occurrence, so its periods
+        // before the window are walked too: up to COUNT of them (bounded) on
+        // top of the window's own.
+        $periods = WS_PERSONAL_ICAL_REPEAT_MAX + ($count ? min($count, 100000) : 0);
+
+        for ($period = $first; ($period < $first + $periods) && ($kept < WS_PERSONAL_ICAL_REPEAT_MAX); $period++) {
             $base = clone $start;
 
-            if ($period > 0) {
-                if ($frequency === '') {
-                    break;
-                }
+            if (($period > 0) && ($frequency === '')) {
+                break;
+            }
 
+            if ($nth !== 0) {
+                // The month's nth weekday, counted from its first day so the
+                // step never runs over into the next month.
+                $base->modify('first day of this month');
+                $base->modify('+' . ($period * $interval) . ' month');
+                $base = ws_personal_ical_nth_weekday($base, $nth, $nth_day);
+            } elseif ($period > 0) {
                 $base->modify('+' . ($period * $interval) . ' ' . $steps[$frequency]);
             }
 
             // A week with BYDAY gives each of its days, from its Monday.
-            $candidates = array($base);
+            $candidates = ($base && ($base >= $start)) ? array($base) : array();
 
             if (!empty($days)) {
                 $candidates = array();
@@ -689,7 +747,7 @@ function ws_personal_ical_events($text, $from, $to)
                 }
 
                 // A month without the day (the 31st, 29 February) has no occurrence.
-                if ((($frequency === 'MONTHLY') || ($frequency === 'YEARLY')) && ($moment->format('d') !== $start->format('d'))) {
+                if (!$nth && (($frequency === 'MONTHLY') || ($frequency === 'YEARLY')) && ($moment->format('d') !== $start->format('d'))) {
                     continue;
                 }
 
@@ -719,6 +777,31 @@ function ws_personal_ical_events($text, $from, $to)
     });
 
     return $out;
+}
+
+/**
+ * The nth weekday of a month at the given moment's time of day: 2 and 2
+ * (Tuesday) the second Tuesday, -1 and 5 the last Friday. Pure.
+ *
+ * @param DateTime $day     any day of the month, its time kept
+ * @param int      $nth     1 to 5, or -1 to -5 from the month's end
+ * @param int      $weekday 1 (Monday) to 7 (Sunday)
+ * @return DateTime|null null when the month has no such day (a fifth Thursday)
+ */
+function ws_personal_ical_nth_weekday($day, $nth, $weekday)
+{
+    $moment = clone $day;
+    $month = $moment->format('Y-m');
+
+    if ($nth > 0) {
+        $moment->modify('first day of this month');
+        $moment->modify('+' . ((($weekday - (int) $moment->format('N')) + 7) % 7 + ($nth - 1) * 7) . ' days');
+    } else {
+        $moment->modify('last day of this month');
+        $moment->modify('-' . ((((int) $moment->format('N') - $weekday) + 7) % 7 + (-$nth - 1) * 7) . ' days');
+    }
+
+    return ($moment->format('Y-m') === $month) ? $moment : null;
 }
 
 // ── The card on the calendar subscription screen ──────────────────────

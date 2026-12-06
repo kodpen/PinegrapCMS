@@ -143,36 +143,25 @@ function test_tax_zone_form_wide_layout()
 	}
 }
 
-// The States or Provinces list printed the stored English country name and
-// ordered by it ("Turkey: Adana") while the shipping zone form says
-// "Türkiye: Adana": states now go under the country's shown name, ordered by
-// it, the state name order kept within each country.
-function test_tax_zone_form_state_items()
+// The pickers name countries and states as the shipping zone form, the
+// overlap box and All Tax Zones do (pg_zone_form_labels()): in the panel's
+// language, ordered by that name, and two rows of one name told apart.
+// Before, the tax form wrote two "Vatikan" rows alike.
+function test_tax_zone_form_pickers_tell_twins_apart()
 {
-	$rows = array(
-		array('id' => '7', 'name' => 'Alabama', 'country_name' => 'Zed Land', 'country_code' => ''),
-		array('id' => '3', 'name' => 'Bavaria', 'country_name' => 'Alpha Land', 'country_code' => ''),
-		array('id' => '9', 'name' => 'Ohio', 'country_name' => 'Zed Land', 'country_code' => ''),
-		array('id' => '5', 'name' => 'Saxony', 'country_name' => 'Alpha Land', 'country_code' => ''),
-		array('id' => '8', 'name' => 'Nowhere', 'country_name' => null, 'country_code' => null),
-	);
-
-	$labels = array();
-
-	foreach (pg_tax_zone_form_state_items($rows) as $item) {
-		$labels[$item['id']] = $item['label'];
-	}
-
-	pg_assert_same(array('8' => ': Nowhere', '3' => 'Alpha Land: Bavaria', '5' => 'Alpha Land: Saxony', '7' => 'Zed Land: Alabama', '9' => 'Zed Land: Ohio'), $labels, 'by country, then by the given state order');
-
-	if (class_exists('Locale')) {
-		$items = pg_tax_zone_form_state_items(array(array('id' => '1', 'name' => 'Bayern', 'country_name' => '', 'country_code' => 'DE')));
-		pg_assert_same(pg_geo_country_label('', 'DE') . ': Bayern', $items[0]['label'], 'the country is named through pg_geo_country_label()');
-	}
-
 	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/tax_zone_form.php');
-	pg_assert_contains('$states = pg_tax_zone_form_state_items(', $source, 'the form lists its states through it');
+	$choices = substr($source, strpos($source, 'function pg_tax_zone_form_choices('));
+	$choices = substr($choices, 0, strpos($choices, "\n}\n"));
+
+	pg_assert_contains('pg_zone_form_labels(', $choices, 'the pickers are named through pg_zone_form_labels()');
 	pg_assert_same(0, substr_count($source, 'ORDER BY countries.name'), 'not ordered by the stored country name');
+
+	$labels = pg_zone_form_labels(
+		array(array('id' => '1', 'name' => 'Vatikan', 'code' => 'XA'), array('id' => '2', 'name' => 'Vatikan', 'code' => 'XV')),
+		array(array('id' => '10', 'name' => 'Roma', 'code' => 'RM', 'country_id' => '1'))
+	);
+	$countries = array_column($labels['countries'], 'label', 'id');
+	pg_assert_true($countries['1'] !== $countries['2'], 'two countries of one name read apart');
 }
 
 function test_tax_zone_form_rate_label()

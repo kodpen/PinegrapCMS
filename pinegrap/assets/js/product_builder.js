@@ -336,6 +336,12 @@
             var count = $container.children('.item').length;
 
             footReset();
+
+            /* The patched software_image_picker() sends a pick to the
+               variant strip that last opened the picker; this one belongs
+               to the card. */
+            pickerTarget = null;
+
             window.software_image_picker({
                 'return': true,
                 image_name: pick.url ? pick.url : encodeURIComponent(pick.name),

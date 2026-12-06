@@ -1,6 +1,6 @@
 ---
 name: plan-board-grid
-description: Planning Board (workspace_board.php) Turkish name, grid columns and why .ws-board's min-width equals the grid minimum (#3815)
+description: Planning Board (workspace_board.php) Turkish name, grid columns, why .ws-board's min-width equals the grid minimum (#3815), its toolbar wrapping on a phone
 ---
 
 # Plan board grid
@@ -33,3 +33,7 @@ min-width = person minimum + 7 × day minimum, and that it fits 1000 px.
 The phone block in `backend.src.css` sets `min-width: 0`,
 `--ws-board-person: 7.25rem` and `--ws-board-day: 6.25rem`. The `min(11rem, …)`
 keeps the person column at 7.25rem there instead of forcing 11rem.
+
+## How does the board's toolbar fit a phone?
+- Its bar (`startBoard()`, `assets/js/workspace.js`) has no search to give way: at 390 px "Filter" once stood 16 px past the screen (#13122), then the bar wrapped to two lines (`ws-bar-wraps`).
+- Since RL13 it is one row under 576 px: the round "Add to the plan", the week's steps and "⋯" with New task, Clashes and "Filter" (`workspace-calendars-rounder-look.md`). `ws-bar-wraps` is gone; pinned by `tests/list_table_phone_label_test.php`.

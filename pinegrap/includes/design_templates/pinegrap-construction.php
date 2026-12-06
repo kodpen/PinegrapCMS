@@ -9,7 +9,8 @@
  * portfolio with filters by sector and service and a page per project with
  * its photos, facts, scope and the client's words; a quote request the
  * client follows from their account, with the status, the site visit and
- * the firm's answers; careers with job openings and job applications; a
+ * the firm's answers, and a free site visit booked online at a free time
+ * beside it; careers with job openings and job applications; a
  * contact page whose messages become conversations, News (the blog) with
  * its post page, a newsletter, the sign-in and account pages, a staff area
  * (the new project and job opening forms, the quote requests, the job
@@ -30,7 +31,9 @@
  * ('contact_groups'), made once and found again by its name the next time
  * (_pg_tpl_contact_groups()); the firm sends the newsletter to it by hand.
  * There is no catalog: a contractor sells nothing online, and only the
- * address book needs the shop.
+ * address book needs the shop. Publish switches on what the template needs
+ * ('features') and makes the booking page's sample site visits and hours
+ * ('booking').
  *
  * A project and a job opening are records of their forms, collections: the
  * staff add one on the new project or new job opening page and the lists
@@ -98,6 +101,9 @@ foreach ($construction_parts as $part) {
 // The services, the process, safety, the team, the questions and the
 // privacy notice are marked where they are built.
 $search_sections = array(
+    'book_online' => array(
+        '#cn-book-online' => array('cn-book-online', lang('site visit, free time, engineer, survey, book now')),
+    ),
     'contact' => array(
         lang('Contact Details') => array('contact-details', lang('address, phone, e-mail, office, opening hours')),
         lang('Inbox Note')      => array('inbox-note', lang('answer, reply, conversation, inbox')),
@@ -189,11 +195,32 @@ $construction_css = implode("\n", array(
 
 return array(
     'name'        => lang('Construction Firm'),
-    'version'     => '2.0.4',
+    'version'     => '2.1.0',
     'framework'   => 'bootstrap5',
     'order'       => 89,
     'icon'        => 'bi-bricks',
-    'description' => lang('A building contractor: services with a page each, a projects portfolio with filters by sector and service and a page per project, quote requests the client follows from their account with the site visit and the firm\'s answers, careers with job openings and job applications, the process, safety and the team, News, a newsletter, an inbox, a staff area and a help center that searches the whole site.'),
+    // Switched on at the first Publish where they are off: the quote,
+    // job application and contact pages are forms.
+    'features'    => array('forms'),
+    // Sample site visits Publish makes while Settings › Bookings has no
+    // service (includes/fn/design_template_booking.php): free, as the
+    // quote page promises, and the engineer's weekly hours within the
+    // office's.
+    'booking'     => array(
+        'services' => array(
+            array('name' => lang('Site visit for a renovation'), 'minutes' => 60, 'price' => 0),
+            array('name' => lang('Site visit for a new building'), 'minutes' => 90, 'price' => 0),
+            array('name' => lang('Site visit for a repair'), 'minutes' => 45, 'price' => 0),
+        ),
+        'staff'    => array('hours' => array(
+            1 => array(array('09:00', '17:00')),
+            2 => array(array('09:00', '17:00')),
+            3 => array(array('09:00', '17:00')),
+            4 => array(array('09:00', '17:00')),
+            5 => array(array('09:00', '17:00')),
+        )),
+    ),
+    'description' => lang('A building contractor: services with a page each, a projects portfolio with filters by sector and service and a page per project, quote requests the client follows from their account with the site visit and the firm\'s answers, a free site visit booked online, careers with job openings and job applications, the process, safety and the team, News, a newsletter, an inbox, a staff area and a help center that searches the whole site.'),
 
     // The theme the template is made for; the operator can pick another
     // before opening it, and change it later in the editor. The e-mails'
@@ -202,6 +229,8 @@ return array(
     // Styles ('assets'), so it holds under any look and palette.
     'look'        => 'bold',
     'palette'     => 'amber',
+    'palettes'    => array('ink-sand', 'terracotta', 'amber'),
+    'looks'       => array('bold', 'layered'),
 
     // What the installer lists on the template's card, after the points
     // every template shares.

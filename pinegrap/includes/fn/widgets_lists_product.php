@@ -124,13 +124,25 @@ function pg_sw_list_product_image_rows($main, $extra)
 }
 
 // The rows of an attributes list from the product's attribute rows (name,
-// label, option_label, no_value), in the order given: the attribute's
-// label (its name without one) and the option the product has. An option
-// marked as no value, and an empty one, give no row.
+// label, option_label, no_value, sort_order): the attribute's label (its
+// name without one) and the option the product has, in the order the
+// product's attributes were given (products_attributes_xref.sort_order, as
+// the product builder, the feeds and the API keep it), rows of the same
+// order as given. An option marked as no value, and an empty one, give no
+// row.
 function pg_sw_list_product_attr_rows($rows)
 {
+    $rows = array_values(is_array($rows) ? $rows : array());
+    $keys = array_keys($rows);
+    // A stable sort: usort() keeps no order between equal rows before PHP 8.
+    usort($keys, function ($a, $b) use ($rows) {
+        $sa = (is_array($rows[$a]) && isset($rows[$a]['sort_order'])) ? (int)$rows[$a]['sort_order'] : 0;
+        $sb = (is_array($rows[$b]) && isset($rows[$b]['sort_order'])) ? (int)$rows[$b]['sort_order'] : 0;
+        return ($sa !== $sb) ? ($sa < $sb ? -1 : 1) : ($a < $b ? -1 : ($a > $b ? 1 : 0));
+    });
     $out = array();
-    foreach (is_array($rows) ? $rows : array() as $row) {
+    foreach ($keys as $key) {
+        $row = $rows[$key];
         if (!is_array($row) || !empty($row['no_value'])) continue;
         $value = isset($row['option_label']) ? trim((string)$row['option_label']) : '';
         if ($value === '') continue;
@@ -252,12 +264,12 @@ function pg_sw_list_product_read($products, $sources, $detail_page_id = 0, $bund
     if (isset($sources['product.attributes'])) {
         $by = array();
         $rows = db_items(
-            "SELECT pax.product_id, pa.name, pa.label, pao.label AS option_label, pao.no_value
+            "SELECT pax.product_id, pax.sort_order, pa.name, pa.label, pao.label AS option_label, pao.no_value
              FROM products_attributes_xref pax
              INNER JOIN product_attributes pa ON pa.id = pax.attribute_id
              INNER JOIN product_attribute_options pao ON pao.id = pax.option_id
              WHERE pax.product_id IN ($ids)
-             ORDER BY pax.product_id ASC, pa.id ASC, pao.sort_order ASC"
+             ORDER BY pax.product_id ASC, pax.sort_order ASC, pa.id ASC, pao.sort_order ASC"
         );
         foreach (is_array($rows) ? $rows : array() as $row) $by[(int)$row['product_id']][] = $row;
         foreach (array_keys($main) as $pid) {

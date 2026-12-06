@@ -108,7 +108,8 @@ function pg_mail_brevo_send($message, $settings)
 }
 
 /**
- * A Brevo transactional webhook message: one event a message. "spam" is
+ * A Brevo transactional webhook message: one event a message, or a list
+ * of them when the webhook is batched. "spam" is
  * the recipient's complaint; "blocked", "deferred" and the rest are read as
  * '' (Brevo's own block list, a delay, an open). Pure.
  *
@@ -121,6 +122,18 @@ function pg_mail_brevo_send($message, $settings)
 function pg_mail_brevo_webhook($raw, $headers)
 {
     $data = json_decode((string) $raw, true);
+
+    // A webhook made with "batched" posts a JSON list of the same events.
+    if (is_array($data) && ($data === array_values($data))) {
+        $events = array();
+
+        foreach ($data as $one) {
+            $read = is_array($one) ? pg_mail_brevo_webhook(json_encode($one), $headers) : false;
+            $events = array_merge($events, is_array($read) ? $read : array());
+        }
+
+        return $events;
+    }
 
     if (!is_array($data) || !isset($data['event']) || !is_string($data['event'])) {
         return false;

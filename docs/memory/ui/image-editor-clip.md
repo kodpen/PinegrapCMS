@@ -18,7 +18,7 @@ module: image_editor
 - A still save paints the source in at the file's own size (`ready()` decodes it first). An animation's export paints the clip's own frame of each moment (`image-editor-clip-export.md`); its sound is mixed in (`image-editor-mix.md`).
 
 ## How does its sound play?
-- The sound part plays `this.sounds()` plus `this.soundsMore()`: the clips' own sound as sound entries (`M.clipSound()`, offset by the scene's start). Silent when muted, hidden, without a sound track, or off 1× (it would not match); the file is fetched again for `decodeAudioData()`.
+- The sound part plays `this.sounds()` plus `this.soundsMore()`: every scene's clips' own sound (`M.clipSound()`, from its scene's start). Silent when muted, hidden, without a sound track, or off 1× (it would not match); the file is fetched again for `decodeAudioData()`.
 - Detach sound (`M.clipDetach()`, at 1× with a sound track): a `doc.sounds` entry on the same file and times, the clip muted (`image-editor-detach-sound.md`).
 
 ## How is a video added?

@@ -313,6 +313,22 @@ function pg_mail_way_post($post, $enabled, $accounts)
 }
 
 /**
+ * The sending service an account way keeps switched on: the one switched on,
+ * but only while it is the one that sends (complete, its key readable).
+ * Campaigns without an account may use a service that sends; one that cannot
+ * send takes no mail, and keeping it would ask the save for its missing
+ * fields, which sit in the hidden "A sending service" pane. Pure.
+ *
+ * @param string $enabled pg_mail_way_enabled_service()
+ * @param string $sends   pg_mail_transport(): the service that sends, or smtp
+ * @return string the service to keep, '' for none
+ */
+function pg_mail_way_kept_service($enabled, $sends)
+{
+    return (((string) $enabled !== '') && ((string) $enabled === (string) $sends)) ? (string) $enabled : '';
+}
+
+/**
  * The way the ways sheet of campaigns starts on: the same way as system
  * e-mail when chosen, else the provider of the campaigns' account, else the
  * mail server when chosen, else a sending service when one is switched on

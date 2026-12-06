@@ -62,7 +62,7 @@ function test_design_canvas_icon_reaches_its_places()
 	pg_assert_contains("'canvas_icon'  => pg_design_canvas_icon_one_colour(),", $screen, 'Workspace gets the one-colour form');
 
 	$workspace = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
-	pg_assert_same(2, preg_match_all("/'pg-design-canvas', (label: )?t\\('canvas_new'\\)/", $workspace), 'both New canvas entries use it');
+	pg_assert_same(3, preg_match_all("/'pg-design-canvas', (label: )?t\\('canvas_new'\\)/", $workspace), 'every New canvas entry uses it: Insert, the phone\'s tools sheet, a note\'s files row');
 	pg_assert_false(strpos($workspace, "'bi-easel', t('canvas_new')") !== false, 'no easel glyph left on New canvas');
 }
 

@@ -167,6 +167,7 @@ function test_marketplace_trendyol_orders_package_has_the_importers_shape()
 	pg_assert_same('3330111111', $package['remote_package_id'], 'the package id is a string');
 	pg_assert_same('Created', $package['remote_status']);
 	pg_assert_same(1792700000, $package['placed_at'], 'the modification time in seconds, not the order date');
+	pg_assert_same(1792695600, $package['ordered_at'], 'the order date in seconds dates the order');
 	pg_assert_same('TRY', $package['currency']);
 	pg_assert_same(0, $package['shipping_cost']);
 

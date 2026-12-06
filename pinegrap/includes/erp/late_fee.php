@@ -17,8 +17,9 @@
  * earns its fee as surely as one still open. An issued fee invoice carries
  * the last day it charged (erp_invoices.late_fee_through); the next fee for
  * the account starts the day after, so a day is never charged twice. Fee
- * invoices themselves earn no fee. Figures are the base-currency ones the
- * ledger holds.
+ * invoices themselves earn no fee. What is owed is measured in each
+ * invoice's own currency and the fee turned into the base currency at the
+ * invoice's booked rate.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -221,6 +222,40 @@ function erp_late_fee_for_invoice($total, $due_date, $reductions, $after, $as_of
 }
 
 /**
+ * The fee one invoice has run up, in the base currency, worked out in the
+ * invoice's own currency. Payments and returns of a foreign-currency invoice
+ * are booked at their own day's rate, so in base figures a fully paid invoice
+ * can still read as owing (paid at a lower rate) and a part-paid one as
+ * settled (paid at a higher rate). Measured in the invoice's currency, what
+ * is owed is what the customer owes; the fee and the average are turned into
+ * the base currency at the invoice's booked rate (its base total over its
+ * total). A base-currency invoice gives the plain erp_late_fee_for_invoice().
+ *
+ * @param int    $total       What the invoice claims, in its own currency
+ * @param int    $total_base  The same in the base currency, as booked
+ * @param string $due_date    Y-m-d
+ * @param array  $reductions  Payments and returns in the invoice's currency: [['date' => Y-m-d, 'amount' => minor units], ...]
+ * @param string $after       Y-m-d, the last day already charged, or ''
+ * @param string $as_of       Y-m-d
+ * @param float  $rate        Percent a month
+ * @return array ['fee' => base minor units, 'days' => int, 'average' => base minor units]
+ */
+function erp_late_fee_for_document($total, $total_base, $due_date, $reductions, $after, $as_of, $rate)
+{
+    $fee = erp_late_fee_for_invoice((int) $total, $due_date, $reductions, $after, $as_of, $rate);
+
+    if (((int) $total === (int) $total_base) || ((int) $total <= 0) || ($fee['days'] <= 0)) {
+        return $fee;
+    }
+
+    return array(
+        'fee' => (int) erp_multiply_units($fee['fee'], (int) $total_base, (int) $total),
+        'days' => $fee['days'],
+        'average' => (int) erp_multiply_units($fee['average'], (int) $total_base, (int) $total),
+    );
+}
+
+/**
  * The last day a late fee has been charged for the account: the latest
  * late_fee_through among its fee invoices that were issued and not
  * cancelled. A draft charges nothing until it is issued.
@@ -291,6 +326,13 @@ function erp_late_fee_account($account_id, $from = '', $as_of = '')
 {
     $settings = erp_late_fee_settings();
     $as_of = erp_aging_as_of($as_of);
+
+    // A day not yet come earns nothing: a hand-made post with a later date
+    // wrote a draft charging days ahead and marked them charged once issued.
+    if ($as_of > date('Y-m-d')) {
+        $as_of = date('Y-m-d');
+    }
+
     $from = (preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $from) === 1) ? (string) $from : erp_late_fee_default_from($as_of);
 
     // The day before the period: what the per-invoice sum calls "already charged".
@@ -319,7 +361,7 @@ function erp_late_fee_account($account_id, $from = '', $as_of = '')
 
     // Still open, or something came off it after the period started: the
     // rest earned no fee in the period whatever their history.
-    $invoices = (array) db_items("SELECT i.id, i.full_number, i.grand_total_base, " . $due . " AS effective_due
+    $invoices = (array) db_items("SELECT i.id, i.full_number, i.grand_total, i.grand_total_base, " . $due . " AS effective_due
         FROM erp_invoices i
         WHERE i.account_id = '" . (int) $account_id . "' AND i.direction = 'sales' AND i.doc_type = 'invoice'
           AND i.status IN ('issued', 'partially_paid', 'paid') AND i.late_fee_through IS NULL
@@ -338,19 +380,21 @@ function erp_late_fee_account($account_id, $from = '', $as_of = '')
         return (int) $row['id'];
     }, $invoices));
 
+    // In each invoice's own currency, as erp_invoice_open_amount() measures
+    // it; erp_late_fee_for_document() turns the fee into the base currency.
     $reductions = array();
 
-    foreach ((array) db_items("SELECT invoice_id, doc_date, amount_base FROM erp_settlements WHERE invoice_id IN (" . $ids . ")") as $row) {
-        $reductions[(int) $row['invoice_id']][] = array('date' => (string) $row['doc_date'], 'amount' => (int) $row['amount_base']);
+    foreach ((array) db_items("SELECT invoice_id, doc_date, amount FROM erp_settlements WHERE invoice_id IN (" . $ids . ")") as $row) {
+        $reductions[(int) $row['invoice_id']][] = array('date' => (string) $row['doc_date'], 'amount' => (int) $row['amount']);
     }
 
-    foreach ((array) db_items("SELECT parent_invoice_id, issue_date, grand_total_base FROM erp_invoices
+    foreach ((array) db_items("SELECT parent_invoice_id, issue_date, grand_total FROM erp_invoices
         WHERE parent_invoice_id IN (" . $ids . ") AND doc_type = 'return' AND status <> 'cancelled'") as $row) {
-        $reductions[(int) $row['parent_invoice_id']][] = array('date' => (string) $row['issue_date'], 'amount' => (int) $row['grand_total_base']);
+        $reductions[(int) $row['parent_invoice_id']][] = array('date' => (string) $row['issue_date'], 'amount' => (int) $row['grand_total']);
     }
 
     foreach ($invoices as $invoice) {
-        $fee = erp_late_fee_for_invoice((int) $invoice['grand_total_base'], (string) $invoice['effective_due'],
+        $fee = erp_late_fee_for_document((int) $invoice['grand_total'], (int) $invoice['grand_total_base'], (string) $invoice['effective_due'],
             $reductions[(int) $invoice['id']] ?? array(), $after, $as_of, $result['rate']);
 
         if ($fee['fee'] <= 0) {

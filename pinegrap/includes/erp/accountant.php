@@ -920,7 +920,8 @@ function erp_accountant_cell($reference, $value, $type)
     }
 
     if ((($type === 'number') || ($type === 'int')) && is_numeric($value)) {
-        $number = is_float($value) ? rtrim(rtrim(number_format($value, 6, '.', ''), '0'), '.') : (string) $value;
+        // A float cell is a rate or a quantity: as many decimals as a rate keeps.
+        $number = is_float($value) ? rtrim(rtrim(number_format($value, ERP_RATE_DECIMALS, '.', ''), '0'), '.') : (string) $value;
 
         return '<c r="' . $reference . '" s="' . $styles[$type] . '"><v>' . erp_export_xml($number) . '</v></c>';
     }

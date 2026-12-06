@@ -63,6 +63,68 @@ $lesson_nav = function ($course_key, $current = '') use ($courses, $el, $heading
     return $el('nav', '', lang('Lessons'), $groups, array('_attrs' => array(array('name' => 'aria-label', 'value' => lang('Lessons')))));
 };
 
+// ── The course blocks ───────────────────────────────────────────────────
+// The palette's Courses blocks (Course: Progress, Lessons, My Courses, Mark
+// as Done) drawn with their own structure, classes and data attributes.
+// Each root is hidden: assets/js/pg_course.js, added while Site Settings ›
+// Features › Courses is on, asks course_action.php for the member's view of
+// the page's course (set up on the Courses screen) and shows the blocks it
+// has something for. With the switch off, no course on the page or a
+// visitor, they stay hidden and the static lesson list stands alone. The
+// words are the editor's sample: the script writes the page's language.
+$course_mark = function ($name = '', $value = '') use ($attr) {
+    return $attr('data-pg-course' . ($name !== '' ? '-' . $name : ''), $value);
+};
+$course_root = function ($kind, $class, $name, $children, $extra = array()) use ($el, $attr, $course_mark) {
+    return $el('section', $class, $name, $children, array_merge(array('_attrs' => array($course_mark('', $kind), $attr('hidden', ''))), $extra));
+};
+// A list whose first item is the row the script copies per lesson or
+// course: the name as a link and the state badge. The script hides that
+// first item, so it carries no display utility (a d-* class is !important
+// and would beat [hidden]); its inner line lays the row out.
+$course_list = function ($tag, $row_name) use ($el, $link, $span, $course_mark) {
+    return $el($tag, 'list-group mb-3', lang('List'), array(
+        $el('li', 'list-group-item', lang('Row'), array(
+            $el('div', 'd-flex flex-wrap justify-content-between align-items-center column-gap-3 row-gap-1', lang('Line'), array(
+                $link($row_name, '#', 'link-body-emphasis', array($course_mark('link')), array('_label' => lang('Name'))),
+                $span(lang('Open'), 'badge text-bg-primary', lang('State'), array('_attrs' => array($course_mark('state')))),
+            )),
+        ), array('_attrs' => array($course_mark('item')))),
+    ), array('_attrs' => array($course_mark('list'))));
+};
+// The bar and "n of m lessons done"; the heading is the page's own, so the
+// course's name is not repeated under it.
+$course_progress = function ($title, $class, $title_class) use ($el, $heading, $para, $attr, $course_root, $course_mark) {
+    return $course_root('progress', $class, lang('Course Progress'), array(
+        $heading('h2', $title, $title_class),
+        $el('div', 'progress mb-2', lang('Bar'), array(
+            $el('div', 'progress-bar', lang('Fill'), array(), array('_attrs' => array($course_mark('fill')))),
+        ), array('_attrs' => array(
+            $attr('role', 'progressbar'), $attr('aria-label', lang('Course progress')),
+            $attr('aria-valuemin', '0'), $attr('aria-valuemax', '100'), $attr('aria-valuenow', '0'), $course_mark('bar'),
+        ))),
+        $para(lang('0 of 0 lessons done'), 'small text-body-secondary mb-0', array('_attrs' => array($course_mark('count')))),
+    ));
+};
+// Each lesson with its state (done, open, opening on a day, locked) and
+// Continue to the first open lesson not done.
+$course_lessons_block = function () use ($heading, $link, $attr, $course_root, $course_mark, $course_list) {
+    return $course_root('lessons', 'p-4 rounded-4 border mb-4', lang('Course Lessons'), array(
+        $heading('h2', lang('Your lessons'), 'h5 fw-bold mb-3'),
+        $course_list('ol', lang('Lesson name')),
+        $link(lang('Continue'), '#', 'btn btn-primary px-4', array($course_mark('next'), $attr('hidden', '')), array('_label' => lang('Continue'))),
+    ));
+};
+// "Mark as done" under a lesson, and the line a press brings.
+$course_done = function () use ($el, $para, $attr, $course_root, $course_mark) {
+    return $course_root('done', 'mb-4', lang('Mark as Done'), array(
+        $el('button', 'btn btn-success px-4', lang('Mark as done'), array(), array('text' => lang('Mark as done'), '_attrs' => array(
+            $attr('type', 'button'), $course_mark('press'), $attr('aria-pressed', 'false'),
+        ))),
+        $para(lang('Lesson done.'), 'small text-body-secondary mt-2 mb-0', array('_attrs' => array($course_mark('status'), $attr('role', 'status'), $attr('hidden', '')))),
+    ));
+};
+
 // The questions under a lesson: the lesson page's own thread. Newest
 // first, answers under the question, the instructor's answer pinned on
 // top; students may follow the thread.
@@ -124,6 +186,11 @@ foreach ($courses as $key => $c) {
                             $lesson_nav($key),
                         ), '', '7'),
                         $col(array(
+                            // The member's place in the course, once it is
+                            // set up on the Courses screen: the bar, then
+                            // each lesson's state and Continue.
+                            $course_progress(lang('Your progress'), 'p-4 rounded-4 bg-primary-subtle mb-4', 'h5 fw-bold mb-3'),
+                            $course_lessons_block(),
                             $el('div', 'card border-0 bg-body-tertiary rounded-4 mb-4', lang('Assignment'), array(
                                 $el('div', 'card-body p-4', lang('Card Body'), array(
                                     $heading('h2', lang('Your project'), 'h5 fw-bold mb-2'),
@@ -175,6 +242,13 @@ foreach ($courses as $key => $c) {
                 $link(lang('See the course'), '{{page:course_' . $key . '}}', 'btn btn-primary text-nowrap'),
             ))
             : $link(lang('Back to the classroom'), '{{page:learn_' . $key . '}}', 'd-inline-block small mt-4');
+        // "Mark as done" and the bar on the course's own lessons; the free
+        // preview sits outside the course's folder, so it is no lesson of
+        // the course and gets neither.
+        $member_done = $is_preview ? array() : array($course_done());
+        $member_progress = $is_preview ? array() : array(
+            $course_progress(lang('Your progress'), 'p-3 rounded-4 bg-body-tertiary mb-3', 'h6 small fw-bold text-uppercase text-body-secondary mb-2'),
+        );
 
         $learn_pages[] = array(
             'key'              => $page_key,
@@ -191,7 +265,7 @@ foreach ($courses as $key => $c) {
                 $el('section', 'py-4 py-lg-5', lang('Lesson'), array(
                     $container(array(
                         $row(array(
-                            $col(array(
+                            $col(array_merge(array(
                                 $el('nav', '', lang('Breadcrumb'), array(
                                     $el('ol', 'breadcrumb small mb-2', lang('Breadcrumb List'), array(
                                         $el('li', 'breadcrumb-item', lang('Breadcrumb Item'), array($link($c['title'], '{{page:course_' . $key . '}}', 'link-secondary text-decoration-none'))),
@@ -199,7 +273,7 @@ foreach ($courses as $key => $c) {
                                     )),
                                 ), array('_attrs' => array($attr('aria-label', lang('Breadcrumb'))))),
                                 $el('div', 'd-flex flex-wrap align-items-center gap-2 mb-2', lang('Badges'), $is_preview
-                                    ? array($span(lang('Free preview'), 'badge rounded-pill text-bg-success', lang('Preview')), $span(sprintf(lang('%d min'), $l['minutes']), 'small text-body-secondary', lang('Length')))
+                                    ? array($span(lang('Free preview'), 'badge rounded-pill bg-primary-subtle text-primary-emphasis', lang('Preview')), $span(sprintf(lang('%d min'), $l['minutes']), 'small text-body-secondary', lang('Length')))
                                     : array($span(sprintf(lang('Lesson %d of %d'), $n + 1, count($lessons)), 'small fw-semibold text-primary', lang('Lesson Number')), $span(sprintf(lang('%d min'), $l['minutes']), 'small text-body-secondary', lang('Length')))),
                                 $heading('h1', $l['title'], 'h2 fw-bold mb-4'),
                                 $lesson_video('lesson-' . $l['key'], $l['title']),
@@ -207,13 +281,15 @@ foreach ($courses as $key => $c) {
                                     $para($l['text'], 'lead'),
                                     $para(lang('Watch the video first, then try it yourself before you read on. Every lesson ends with a small task: do it, and ask below if something does not work.'), 'text-body-secondary'),
                                 ), $is_preview ? $searchable('lesson-text', $subjects[$c['subject']]['topics']) : array()),
+                            ), $member_done, array(
                                 $el('div', 'd-flex flex-wrap gap-2', lang('Lesson Steps'), $steps),
                                 $aside,
-                            ), '', '8'),
+                            )), '', '8'),
                             $col(array(
-                                $el('div', 'position-sticky top-0 pt-lg-2', lang('Course Lessons'), array(
-                                    $heading('h2', $c['title'], 'h6 fw-bold mb-3'),
-                                    $lesson_nav($key, $l['key']),
+                                $el('div', 'position-sticky top-0 pt-lg-2', lang('Course Lessons'), array_merge(
+                                    array($heading('h2', $c['title'], 'h6 fw-bold mb-3')),
+                                    $member_progress,
+                                    array($lesson_nav($key, $l['key']))
                                 )),
                             ), '', '4'),
                         ), '4', '', 'g-lg-5'),
@@ -239,7 +315,7 @@ foreach ($courses as $key => $c) {
             )),
             $el('div', 'card-body d-flex flex-column p-4', lang('Card Body'), array(
                 $el('div', 'd-flex flex-wrap gap-2 mb-2', lang('Badges'), array($subject_badge($c['subject']), $level_badge($c['level']))),
-                $heading('h2', $c['title'], 'h5 fw-bold mb-3'),
+                $heading('h3', $c['title'], 'h5 fw-bold mb-3'),
                 $el('div', 'd-grid gap-2 mt-auto', lang('Buttons'), array(
                     $link(lang('Open the classroom'), '{{page:learn_' . $key . '}}', 'btn btn-primary'),
                     $link(lang('About the course'), '{{page:course_' . $key . '}}', 'btn btn-link btn-sm'),
@@ -261,6 +337,15 @@ $learn_pages[] = array(
         $page_header(lang('My Courses'), lang('Open the classroom of a course you are enrolled in, or see a course\'s page to enrol.')),
         $el('section', 'py-5', lang('Courses'), array(
             $container(array(
+                // The member's own courses with their progress, once they
+                // are set up on the Courses screen; every course's classroom
+                // below.
+                $course_root('mine', 'p-4 rounded-4 bg-primary-subtle mb-5', lang('My Courses'), array(
+                    $heading('h2', lang('Your courses'), 'h4 fw-bold mb-3'),
+                    $course_list('ul', lang('Course name')),
+                    $para(lang('You have no courses yet.'), 'text-body-secondary mb-0', array('_attrs' => array($course_mark('empty'), $attr('hidden', '')))),
+                )),
+                $heading('h2', lang('All courses'), 'h4 fw-bold mb-4'),
                 $row($my_course_cards, '4'),
                 $el('div', 'd-flex flex-wrap gap-3 mt-5 pt-4 border-top small', lang('More'), array(
                     $link(lang('My Assignments'), '{{page:my_assignments}}', 'fw-semibold'),

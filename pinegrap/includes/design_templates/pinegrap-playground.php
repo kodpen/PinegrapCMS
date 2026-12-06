@@ -2619,6 +2619,8 @@ return array(
     // before opening it, and change it later in the editor.
     'look'        => 'playful',
     'palette'     => 'fuchsia',
+    'palettes'    => array('berry', 'clay-sky', 'fuchsia'),
+    'looks'       => array('playful', 'pill'),
 
     // What the installer lists on the template's card, after the points
     // every template shares.

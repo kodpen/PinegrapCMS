@@ -115,6 +115,38 @@ JS
 	pg_assert_same('bag', $selection['search']);
 }
 
+// Select all is a moment on the server's clock: rows created after it are
+// left out (created <= as_of), so a computer whose clock runs behind would
+// leave out the newest rows the list shows. The driver keeps the offset of
+// the list's printed time (data-pg-list-now) from the browser's clock.
+function test_list_table_js_select_all_moment_on_server_clock()
+{
+	$result = list_table_js_test_node(<<<'JS'
+var out = {};
+out.behind = T.clockOffset(1700000600, 1700000000.4);
+out.ahead = T.clockOffset(1700000000, 1700000090);
+out.missing = [T.clockOffset(NaN, 1700000000), T.clockOffset(0, 1700000000), T.clockOffset(undefined, 5)];
+var s = new T.Selection();
+s.selectAll(1700000000.4 + out.behind);
+out.payload = s.payload({ search: '', params: {} });
+console.log(JSON.stringify(out));
+JS
+	);
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_same(599.6, round($result['behind'], 1), 'a clock 10 minutes behind');
+	pg_assert_same(-90, $result['ahead'], 'a clock ahead');
+	pg_assert_same(array(0, 0, 0), $result['missing'], 'no printed time: the browser clock');
+	pg_assert_same(1700000600, $result['payload']['as_of'], 'the moment on the server clock');
+
+	$html = pg_list_table_html(pg_list_table_source(array('list' => 'items', 'id' => 'item.id', 'from' => 'item')), array('rows' => array(), 'next' => null, 'total' => 0), 'Items');
+	pg_assert_true((bool) preg_match('/ data-pg-list-now="(\d+)"/', $html, $match), 'the list carries the server time');
+	pg_assert_true(abs((int) $match[1] - time()) <= 5, 'the server time now');
+}
+
 function test_list_table_js_undo_of_replaced_selection()
 {
 	$result = list_table_js_test_node(<<<'JS'
@@ -502,6 +534,51 @@ JS
 	pg_assert_same('1731px', $result['heldOpen'], 'an open details panel is not part of the kept width');
 }
 
+// A list printed whole sorts in the browser by what its cells show. In quick
+// edit mode a cell holds its field: an input's text is not in textContent and
+// a select's textContent is every option it offers, so a click on an editable
+// column's heading left the rows where they were. A cell reads as the value
+// its field holds, as the search reads it.
+function test_list_table_js_sort_value_of_a_field()
+{
+	$result = list_table_js_test_node(<<<'JS'
+function el(tag, attrs, kids, extra) {
+    var node = { nodeType: 1, tagName: tag, childNodes: kids || [],
+        getAttribute: function (name) { return (attrs && (name in attrs)) ? attrs[name] : null; },
+        hasAttribute: function (name) { return !!attrs && (name in attrs); } };
+    for (var key in (extra || {})) { node[key] = extra[key]; }
+    return node;
+}
+function txt(value) { return { nodeType: 3, nodeValue: value }; }
+function select(chosen) {
+    var names = ['Ana', 'Bahçe', 'Çatı'];
+    return el('SELECT', {}, [], { options: names.map(function (name) { return { selected: name === chosen, textContent: name }; }),
+        textContent: names.join('') });
+}
+var out = {};
+out.select = T.sortCellValue(el('TD', {}, [select('Bahçe')]));
+out.input = T.sortCellValue(el('TD', {}, [el('INPUT', { type: 'text' }, [], { value: ' 42 ' })]));
+out.text = T.sortCellValue(el('TD', {}, [txt('  Kırmızı   kalem ')]));
+out.sortValue = T.sortCellValue(el('TD', { 'data-pg-sort-value': '1700000000' }, [txt('dün')]));
+var rows = ['Çatı', 'Ana', 'Bahçe'].map(function (name, i) {
+    return { id: String(i + 1), values: { folder: T.sortCellValue(el('TD', {}, [select(name)])) } };
+});
+out.sorted = T.sortRows(rows, [{ sort: 'folder', order: 'asc' }], new Intl.Collator('tr', { numeric: true, sensitivity: 'base' }));
+console.log(JSON.stringify(out));
+JS
+	);
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_same('Bahçe', $result['select'], 'a select reads as its choice');
+	pg_assert_same('42', $result['input'], 'a text box reads as its value');
+	pg_assert_same('Kırmızı kalem', $result['text']);
+	pg_assert_same('1700000000', $result['sortValue'], 'a sort value the server gave wins');
+	pg_assert_same(array('2', '3', '1'), $result['sorted'], 'the rows sort by their fields\' choices');
+}
+
 // Below 768 px a card shows the name, the first four shown columns in the
 // user's order (a picture and the SEO score count) and the row's buttons;
 // while quick edit is on, every shown column. Which ones depends only on
@@ -565,4 +642,28 @@ JS
 	}
 
 	pg_assert_same(array('allOnCard' => false, 'fifth' => true, 'hiddenValue' => true, 'emptyOff' => false, 'quick' => false), $result, 'Details only for a value the card leaves out');
+}
+
+// Closing the details sheet a card's "Details" opened gives focus back to
+// that button while it is on the page, else to the bar's Details switch.
+function test_list_table_js_details_return()
+{
+	$result = list_table_js_test_node(<<<'JS'
+var T = window.PGListTable;
+var button = { name: 'card', isConnected: true };
+var gone = { name: 'gone', isConnected: false };
+var bar = { name: 'switch' };
+console.log(JSON.stringify({
+    card: T.detailsReturn(button, bar).name,
+    removed: T.detailsReturn(gone, bar).name,
+    none: T.detailsReturn(null, bar).name
+}));
+JS
+	);
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_same(array('card' => 'card', 'removed' => 'switch', 'none' => 'switch'), $result, 'focus goes back to the card button that opened the sheet');
 }

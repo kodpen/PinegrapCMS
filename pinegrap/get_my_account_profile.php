@@ -30,8 +30,12 @@ function get_my_account_profile($properties = array()) {
     // page shown in a system region can be reached without signing in. There
     // is then no user and no contact, so every field starts blank, as it
     // always did.
-    $query = "SELECT user_contact, timezone FROM user WHERE user_username = ?";
-    $result = db_q($query, array((string) ($_SESSION['sessionusername'] ?? ''))) or output_error('Query failed');
+    //
+    // The account is the session's user id, which pg_session_signed_in()
+    // checks; the session's username is the one of the sign-in and goes stale
+    // when the address (and with it the username) changes on another device.
+    $query = "SELECT user_contact, timezone FROM user WHERE user_id = ?";
+    $result = db_q($query, array((string) (int) ($_SESSION['sessionuserid'] ?? 0))) or output_error('Query failed');
     $row = mysqli_fetch_assoc($result);
 
     if (is_array($row) == false) {

@@ -1575,14 +1575,16 @@ function pg_restore_step(array &$state, $heartbeat = null)
 
 
 /**
- * Takes the restore's lock for this database, without waiting.
+ * Takes the restore's lock for this database, waiting for it up to $wait
+ * seconds (0: not at all).
  *
  * @param string $database
+ * @param int    $wait
  * @return bool
  */
-function pg_restore_lock($database)
+function pg_restore_lock($database, $wait = 0)
 {
-    $result = db_q("SELECT GET_LOCK(?, 0)", array('pg_restore_' . md5($database)));
+    $result = db_q("SELECT GET_LOCK(?, ?)", array('pg_restore_' . md5($database), (string) max(0, (int) $wait)));
 
     if (!$result) {
         return false;
@@ -1682,4 +1684,63 @@ function pg_restore_swap(array &$state, array $system_tables)
     $answer['tables'] = isset($state['swapped_tables']) ? count($state['swapped_tables']) : 0;
 
     return $answer;
+}
+
+
+/**
+ * How long a request that continues an installation waits for the restore's
+ * lock, in seconds: the request before it, cut off for the browser by the
+ * web server, may still be at work (PHP goes on with it), and the wait stays
+ * well inside the time a web server gives a request.
+ *
+ * @return int
+ */
+function pg_restore_continuation_wait()
+{
+    return 20;
+}
+
+
+/**
+ * What an installation request does once it has asked for the restore's
+ * lock. Pure.
+ *
+ * @param bool $continued   it was posted to continue the recorded installation
+ * @param bool $locked      it holds the lock
+ * @param bool $matches_now the state read again under the lock is still that
+ *                          installation's
+ * @return string 'go'; 'busy' (another window restores into this database);
+ *                'again' (a continuation found the request before it still at
+ *                work: the screen posts once more); 'ended' (that request
+ *                ended the installation while this one waited: no new
+ *                installation is started over it)
+ */
+function pg_restore_continuation_step($continued, $locked, $matches_now)
+{
+    if (!$locked) {
+        return $continued ? 'again' : 'busy';
+    }
+
+    return ($continued && !$matches_now) ? 'ended' : 'go';
+}
+
+
+/**
+ * Whether the installer's lock turned away a post that continues an
+ * installation (the form with the id of an installation or restore, no other
+ * action of the screen): the session that held the id is gone, or the window
+ * is over. That post runs in the screen's hidden frame, where the lock
+ * screen would be read as a cut request and posted again. Pure.
+ *
+ * @param array $post
+ * @param bool  $locked the installer's lock holds for this request
+ * @return bool
+ */
+function pg_restore_continuation_refused(array $post, $locked)
+{
+    if (!$locked || !isset($post['submit'], $post['restore_id']) || isset($post['install_action'])) {
+        return false;
+    }
+
+    return is_string($post['restore_id']) && (preg_match('/^[a-f0-9]{16}$/', $post['restore_id']) === 1);
 }

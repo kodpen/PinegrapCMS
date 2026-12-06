@@ -4,7 +4,8 @@ description: Charity template (pinegrap-charity): causes and campaigns with prog
 ---
 
 ## What does it ship?
-- Home (places `home_campaigns`, `home_events`, `home_posts`), `about`, `our_work` (`#cause-<key>`), `impact`, `transparency` (spending bars, `reports`), `faq`; `donate` (amounts, bank transfer, pledge form), `pledge_view`; shop pages `product`, `cart`, `checkout`, `order`, `email_order`; `campaigns`, `campaign`, `campaign_new`; `volunteer`, `volunteer_view`, `my_volunteering`, `staff_volunteers`, `privacy`, `email_reply`; `events`, `event_view`, `event_new`, `report_new`; standard pages with the blog called News ([[design-templates-standard-pages]]); account and staff pages with `my_pledges`, `staff_pledges`.
+- Home (places `home_campaigns`, `home_events`, `home_posts`), `about`, `our_work` (`#cause-<key>`), `impact`, `transparency` (spending bars, `reports`), `faq`; `donate` (amounts, bank transfer, pledge form), `pledge_view`; shop pages `product`, `cart`, `checkout`, `order`, `email_order`.
+- Also `campaigns`, `campaign`, `campaign_new`; `volunteer`, `volunteer_shifts` ([[design-template-charity-volunteer-shifts]]), `volunteer_view`, `my_volunteering`, `staff_volunteers`, `privacy`, `email_reply`; `events`, `event_view`, `event_new`, `report_new`; standard pages with the blog called News ([[design-templates-standard-pages]]); account and staff pages with `my_pledges`, `staff_pledges`.
 - Shared: account_bar, notice, header, footer, staff_bar, donate_band, email_header/footer. Order 81, icon `bi-heart`, look `modern-soft`, palette `emerald` (e-mail green `#047857`). Folders root, public, registration, private and a public `reports`. Contact group `newsletter`. Built in #7468, #7483, #7497, #7531, #7550, #7581, #7631, #7686, #7711.
 
 ## Why a main file plus a folder?

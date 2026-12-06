@@ -340,6 +340,22 @@ function test_booking_messages_each_reminder_has_its_own_sms_reference()
 	pg_assert_contains("pg_booking_message_send(\$row, 'reminder', \$due)", $source, 'the pass sends with the due hours');
 }
 
+// A booking moved back to a time it had before is told again: the text of
+// each move has its own reference, while a repeated call for one move keeps
+// it (sms_outbox.reference is unique, so a repeat start under the same
+// reference was taken for the earlier text and never queued).
+function test_booking_messages_each_move_has_its_own_sms_reference()
+{
+	$first = booking_messages_test_row(array('start_at' => 1793350800, 'end_at' => 1793353500, 'updated_at' => 1793100000));
+	$back = booking_messages_test_row(array('updated_at' => 1793200000));
+	$again = booking_messages_test_row(array('start_at' => 1793350800, 'end_at' => 1793353500, 'updated_at' => 1793300000));
+
+	pg_assert_true(pg_booking_sms_reference($first, 'rescheduled') !== pg_booking_sms_reference($again, 'rescheduled'), 'a second move to the same time is a new text');
+	pg_assert_same(pg_booking_sms_reference($back, 'rescheduled'), pg_booking_sms_reference($back, 'rescheduled'), 'a repeated call for one move is the same text');
+	pg_assert_true(strlen(pg_booking_sms_reference(booking_messages_test_row(array('id' => 4294967295, 'start_at' => 4294967295, 'updated_at' => 4294967295)), 'rescheduled')) <= 64, 'fits sms_outbox.reference VARCHAR(64)');
+	pg_assert_same('booking:42:cancelled:1793343600', pg_booking_sms_reference($back, 'cancelled'), 'other events keep their reference');
+}
+
 // The four SMS events: kind booking (not commercial), offered only once the
 // booking tables exist, with the fields their texts use.
 function test_booking_messages_sms_events()

@@ -377,6 +377,43 @@ function pg_payment_decimal($hundredths)
 }
 
 /**
+ * Whether a refund asks for everything the order has not had back yet:
+ * orders.total less orders.refunded_amount, in the same hundredths. A service
+ * that counts the order's currency in whole units refunds that rest without
+ * an amount, so a fraction the total carries is not rounded. Pure.
+ *
+ * @param array     $order  orders row (total, refunded_amount)
+ * @param int|float $amount hundredths asked back
+ * @return bool false when the row has no total
+ */
+function pg_payment_refund_is_rest($order, $amount)
+{
+    if (!is_array($order) || !isset($order['total']) || !is_numeric($order['total'])) {
+        return false;
+    }
+
+    $refunded = (isset($order['refunded_amount']) && is_numeric($order['refunded_amount'])) ? (int) round((float) $order['refunded_amount']) : 0;
+
+    return ((int) round((float) $amount) === (int) round((float) $order['total']) - $refunded);
+}
+
+/**
+ * The refusal of a part refund with a fraction in a currency a service
+ * counts in whole units (the yen): rounded, the service would give back
+ * another amount than the order records.
+ *
+ * @param string $currency ISO code
+ * @return array an answer
+ */
+function pg_payment_refund_whole_units_failure($currency)
+{
+    return pg_payment_failure(lang(array(
+        'string' => '{var:1} has no decimals: refund a whole amount, or everything that is left of the payment.',
+        'vars'   => array(strtoupper((string) $currency)),
+    )));
+}
+
+/**
  * A decimal amount from a service's answer as whole hundredths: "123.45" ->
  * 12345. Rounded, never cut: 19.99 is 1998.9999... as a float.
  *

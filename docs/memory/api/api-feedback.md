@@ -12,7 +12,7 @@ description: GET /feedback/responses and GET /feedback/summary (FD7, customers:r
 ## What does GET /feedback/summary answer?
 - `api_feedback_summary()`, route `feedback.summary`, type `FeedbackSummary` (`api_feedback_summary_present()`, pure; nested lists defeat the checker's key scan, so `tests/api_feedback_test.php` checks its keys).
 - Read with the Results screen's helpers (`platform/feedback-report.md`): `month` (YYYY-MM, else 422) and `period` month or year, one `kind` (default nps) or a `survey_id` with its own kind (unknown: 404), `touchpoint`, `group` (touchpoint default, service, staff, course, event, form, month).
-- Answer: `total` and `rows` with sent, answered, rate, low, score, average (CSAT, effort), and promoters, passives, detractors for NPS; `open_followups`; `words` (top 20, `pg_feedback_words()`); `staff_min`. Month rows are named by their key (YYYY-MM).
+- Answer: `total` (every send of the report, whatever `group`) and `rows` with sent, answered, rate, low, score, average (CSAT, effort), and promoters, passives, detractors for NPS; `open_followups`; `words` (top 20, `pg_feedback_words()`); `staff_min`. Month rows are named by their key (YYYY-MM).
 
 ## Who sees what?
 - `customers:read`, as the Results screen opens for role <= 2 or role 3 with the contacts right.

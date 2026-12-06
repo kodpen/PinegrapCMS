@@ -10,12 +10,13 @@ module: booking_link_screen
 
 ## What does it show?
 - The link (`pg_booking_link_url()`) shown whole and wrapping (never cut off in a field), with Copy beside it (under it on a phone), its QR code (`pg_qr_svg()`, white box so it reads in the dark theme), Open the page and Download the QR code (an SVG data URI). The QR always carries the link itself: a short address can be renamed or removed, and a printed code must keep working (architect, agent channel message 7881).
-- A member with no services: a warning and no address (the link would answer 404). A site with no key: a warning that it cannot make links.
+- A member with no services, or whose services all take a deposit or are switched off (`pg_booking_link_screen_bookable()`): a warning and no address, as `book_with.php` answers 404 when the link offers none. The API route's `bookable` reads it the same way (bug hunt #13981; before, the link and QR were shown as working). A site with no key: a warning that it cannot make links.
 - Services on your link: the member's services from `pg_booking_widget_data()`, each "On your link" or "Not on the link: it takes a deposit" (`pg_booking_link_screen_services()`, pure).
 - Copy is the calendar subscription screen's inline pattern (clipboard API, `execCommand` fallback, a polite status line); `assets/js/workspace.js` is not touched.
 
 ## How is the short address kept?
-- One `short_links` row with `destination_type = 'url'` and `url` the site path `PATH . SOFTWARE_DIRECTORY . '/book_with.php?c=<code>'` (`pg_booking_link_short_target()`): a path, so a new host name keeps it. `pg_booking_link_short_link()` finds it (live, not one-time, oldest first).
+- One `short_links` row with `destination_type = 'url'` and `url` the site path `PATH . SOFTWARE_DIRECTORY . '/book_with.php?c=<code>'` (`pg_booking_link_short_target()`): a path, so a new host name keeps it.
+- `pg_booking_link_short_link()` finds it, oldest first, only when it works: not in the Recycle Bin, not one-time, not expired, no token address (`pg_booking_link_short_link_query()`, pure). The bin is read from the column, not through the file manager's helpers, which the API route does not load (#13981: the route gave a removed short address).
 - The first version (#10147) saved `PATH . 'book_with.php?c=<code>'`, a root path the router answers with a 404. The screen also finds a row of that shape and writes the right path into it when the member opens it (bug hunt PR).
 - The site address stands on its own line above the name field at every width: a real host is long and would squeeze the field (architect, agent channel message 7881).
 - Saved through the short links' own checks: `pg_short_link_form_validate_name()` (name rule, pasted address, free name, binned name) and `pg_short_link_redirect_columns()` (loops). Save renames the row; Remove moves it to the Recycle Bin (`pg_short_link_to_bin()`) after a question. The link itself stays.

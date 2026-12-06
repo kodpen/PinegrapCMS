@@ -13,6 +13,6 @@ description: The link resolver's browser twin (assets/js/pg_link_resolve.js, win
 
 ## What does it not mirror?
 - A `%`-escape that is no UTF-8: PHP keeps raw bytes, the twin keeps the escape as written; both answer unknown.
-- `parse_url()` is mirrored only as far as the resolver reads it (host, path; an authority with no host is `invalid`).
+- `parse_url()` is mirrored only as far as the resolver reads it (scheme, host, path; an authority with no host is `invalid`, so `file:///x` is `invalid` in the twin and `scheme` in PHP, both not broken in the SEO sense of a site page).
 - Host comparison lower-cases with Unicode rules (PHP `strcasecmp()` is ASCII); hosts are ASCII in practice.
 - Object key order: JavaScript lists integer-like keys first; only the folded index's "first of two names differing in case" could depend on it, and digits have no case.

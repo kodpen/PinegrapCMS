@@ -111,8 +111,8 @@ $work_medium = function ($key) use ($works, $artists, $mediums) {
 
 // ── Pages ───────────────────────────────────────────────────────────────
 
-// The artists, in the order of their names, narrowed by medium from the
-// address.
+// The artists: the roster of names, then the collection in the order of
+// their names, narrowed by medium from the address.
 $artist_pages[] = array(
     'key'              => 'artists',
     'name'             => lang('artists'),
@@ -121,8 +121,17 @@ $artist_pages[] = array(
     'meta_description' => lang('The artists the gallery represents: painters, sculptors, photographers and makers, with their works and exhibitions.'),
     'tree'             => $page(array(
         $page_header(lang('Artists'), lang('The artists we represent and follow from one studio to the next. Choose a medium to narrow the list.')),
-        $el('section', 'py-5', lang('Artists'), array(
+
+        // The roster as an index of names, each opening the works in the
+        // artist's medium (the Art Gallery: Artist Roster block).
+        $roster('gl-artists-roster', lang('The artists'), lang('The artists we represent'),
+            lang('The artists we work with for years, not for one season: each with a page of their own and their works.'),
+            lang('Browse the Works'), '{{page:works}}', lang('represented, roster, studio, based, lives and works')),
+
+        // Every artist, read from the Artists collection.
+        $el('section', 'py-5 border-top', lang('Artists'), array(
             $container(array(
+                $section_header(lang('Their pages'), lang('Every artist')),
                 $gl_filter_bar('artists', lang('Art Form'), 'medium', $medium_titles),
                 $widget('artists_list'),
             )),

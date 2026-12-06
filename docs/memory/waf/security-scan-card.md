@@ -13,6 +13,7 @@ module: security_scan_section
 - The line is drawn with `textContent`: the relative time goes in as plain text (`get_relative_time()` with `'format' => 'plain_text'`). With the default `<time>` element the card read "Last scan <time datetime=…>" (#12590).
 - One pill per severity with open findings, worst first (`pg_security_card_pills()`, the section's tones); "Nothing open" only after a finished scan.
 - Counts come from a `GROUP BY severity` (`pg_security_open_counts()`), not the section's list, which stops at 300.
+- In development mode, with open findings, a quiet line "Development mode is on: no alert is sent for these findings." (`quiet` of the part; the Firewall list says it over its findings too, `platform/development-mode.md`).
 - Buttons: "Scan now" and "See the findings" (`settings_firewall.php#pgset-scan`), both quiet and small.
 
 ## How does Scan now run from the card?
@@ -21,6 +22,7 @@ module: security_scan_section
 
 ## When is the operations alert sent?
 - Code `security_finding` (error, opens `settings_firewall.php#pgset-scan`), checked by `pg_ops_alerts_check_security()` in the ops pass.
+- Not sent in development mode (`pg_ops_alert_silenced()`).
 - Sent while an open finding of critical or high severity exists (`pg_security_alert_text()`; medium and low never alert), once per 24 h by the code's usual rule; it repeats daily until the finding is quarantined, ignored or no longer seen.
 
 Tests: `tests/security_scan_section_test.php`. Related: `security-scan-section.md`, `platform/ops-alerts.md`.

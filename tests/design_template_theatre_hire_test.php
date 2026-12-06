@@ -38,16 +38,15 @@ function _test_thh_load()
 	$part = include $dir . '/hire.php';
 	$pages = array();
 	foreach ($part['pages'] as $p) $pages[$p['key']] = $p;
+	// Each space card of the hire page opens the enquiry with its space.
 	$space_titles_sent = array();
-	foreach (array_keys($spaces) as $key) {
-		$nodes = array();
-		_test_thx_nodes($space_card($key), $nodes);
-		foreach ($nodes as $n) {
-			$href = (string)($n['props']['href'] ?? '');
-			if (strpos($href, '{{page:hire}}?') !== 0) continue;
-			parse_str((string)parse_url(substr($href, strlen('{{page:hire}}')), PHP_URL_QUERY), $q);
-			$space_titles_sent[] = $q['space'] ?? '';
-		}
+	$nodes = array();
+	_test_thx_nodes($pages['hire']['tree'], $nodes);
+	foreach ($nodes as $n) {
+		$href = (string)($n['props']['href'] ?? '');
+		if (strpos($href, '{{page:hire}}?') !== 0) continue;
+		parse_str((string)parse_url(substr($href, strlen('{{page:hire}}')), PHP_URL_QUERY), $q);
+		$space_titles_sent[] = $q['space'] ?? '';
 	}
 	$out = array('part' => $part, 'pages' => $pages, 'widgets' => $part['widgets'], 'space_choices' => $space_choices,
 		'space_titles' => $space_titles, 'sent' => $space_titles_sent, 'hire_kinds' => $hire_kinds, 'guest_counts' => $guest_counts,

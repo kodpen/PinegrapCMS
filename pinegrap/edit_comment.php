@@ -309,7 +309,7 @@ if (!$_POST) {
 
     $output_rating_field = '';
                        
-    if($comments_rating != false){
+    if (pg_comment_form_rates($comments_rating, $comment_kind)) {
         $output_rating_field = '
         <style>@layer custom {
             /* The star is a mask painted with the text colour, so it follows
@@ -636,10 +636,11 @@ if (!$_POST) {
             $columns['seller_reply_at'] = (string) pg_review_reply_time($seller_reply, $new_seller_reply, $seller_reply_at, time());
         }
 
-        // The stars are drawn only while the page has its rating on; with it
-        // off the stored rating stays, since the missing radios would write 0.
+        // The stars are drawn only while the page has its rating on and the
+        // comment is no product question or answer; otherwise the stored
+        // rating stays, since the missing radios would write 0.
         // The value is one to five, or none (0), as the comment form stores it.
-        if ($comments_rating != false) {
+        if (pg_comment_form_rates($comments_rating, $comment_kind)) {
             $columns['rating'] = (string) pg_comment_rating_value($liveform->get_field_value('rating'));
         }
 

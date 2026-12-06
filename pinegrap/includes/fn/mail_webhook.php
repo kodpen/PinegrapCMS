@@ -329,6 +329,18 @@ function pg_mail_webhook_decide($event)
 }
 
 /**
+ * The answer to a subscription confirmation after the visit to its
+ * address: 200 when the service took it, else 502. Pure.
+ *
+ * @param mixed $visit pg_curl_run()'s answer
+ * @return int
+ */
+function pg_mail_webhook_confirm_answer($visit)
+{
+    return (is_array($visit) && !empty($visit['ok'])) ? 200 : 502;
+}
+
+/**
  * Sends the answer and ends the request.
  *
  * @param int   $http
@@ -395,8 +407,8 @@ function pg_mail_webhook_throttled()
  * 405 not POST; 404 no such transport or one without webhooks; 429 over the
  * allowance; 503 the bounce record not upgraded; 403 no key stored; 401 a
  * wrong key or a refused signature (offences for the firewall); 413 too
- * large; 400 not a report; else 200, replays and unknown addresses
- * included.
+ * large; 400 not a report; 502 a subscription confirmation whose visit
+ * failed; else 200, replays and unknown addresses included.
  *
  * @return void
  */
@@ -474,12 +486,20 @@ function pg_mail_webhook_receive()
 
         if (($decided['action'] === 'ignored') || ($decided['action'] === 'delivered')) {
             $counts[$decided['action']]++;
-        } elseif (pg_mail_webhook_seen((string) $event['id'])) {
-            $counts['replay']++;
         } elseif ($decided['action'] === 'confirm') {
             // SNS waits for a visit to its address before it posts reports.
-            pg_curl_run('GET', (string) $event['url'], array('timeout' => 15));
+            // A visit that failed is answered with an error, so SNS sends the
+            // confirmation again; a second visit confirms nothing twice, so
+            // the replay list is not asked.
+            $http = pg_mail_webhook_confirm_answer(pg_curl_run('GET', (string) $event['url'], array('timeout' => 15)));
+
+            if ($http !== 200) {
+                pg_mail_webhook_answer($http, array('status' => 'confirm_failed'));
+            }
+
             $counts['ignored']++;
+        } elseif (pg_mail_webhook_seen((string) $event['id'])) {
+            $counts['replay']++;
         } else {
             pg_mail_bounce_record($decided['address'], $decided['kind'], $key, array('message_id' => isset($event['message_id']) ? $event['message_id'] : ''));
             $counts['recorded']++;

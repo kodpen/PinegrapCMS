@@ -33,6 +33,8 @@ $ticket_pages = array();
 // again by its SKU. Prices in the base currency, USD's figure for any
 // currency not listed. A pass is not shipped: the cart goes to checkout without a
 // shipping step. The prices are $pass_prices (parts.php), the cards' too.
+// Each pass gives tickets ('gives_tickets'): while Tickets is on, every pass
+// sold comes as a ticket with its code, checked in at the door.
 $pass_products = array();
 foreach ($passes as $key => $p) {
     $pass_products[] = array(
@@ -42,13 +44,14 @@ foreach ($passes as $key => $p) {
         'price'       => $pass_prices[$key],
         'shippable'   => false,
         'featured'    => !empty($p['featured']),
+        'gives_tickets' => true,
     );
 }
 $catalog = array(
     'folder'  => 'pinegrap_events_catalog',
     // The Details tab of every pass's page.
     'details' => array(
-        lang('Your pass is sent by e-mail with the order receipt; bring it on your phone.'),
+        lang('Your pass comes as a ticket with its code in the order receipt; show it on your phone at the door.'),
         lang('Register each attendee on the registration form with the e-mail the pass was bought with.'),
         lang('A sample product of the template: change its name and price in the catalog, or remove it.'),
     ),

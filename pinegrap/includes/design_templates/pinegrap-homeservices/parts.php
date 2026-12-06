@@ -645,6 +645,7 @@ $footer = function () use ($el, $para, $link, $icon, $span, $heading, $categorie
                     $heading('h2', lang('For Customers'), 'h6 text-uppercase small fw-bold mb-3'),
                     $list(array(
                         $link(lang('Book a Visit'), '{{page:book}}', $plain),
+                        $link(lang('Book a Visit Online'), '{{page:book_online}}', $plain),
                         $link(lang('My Visits'), '{{page:my_visits}}', $plain),
                         $link(lang('Get an Estimate'), '{{page:estimate}}', $plain),
                         $link(lang('My Estimates'), '{{page:my_estimates}}', $plain),

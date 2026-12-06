@@ -220,6 +220,8 @@ return array(
     // palette.
     'look'        => 'modern-soft',
     'palette'     => 'sky',
+    'palettes'    => array('terracotta', 'deep-teal', 'sky'),
+    'looks'       => array('modern-soft', 'pill'),
 
     // What the installer lists on the template's card, after the points
     // every template shares.

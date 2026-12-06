@@ -190,10 +190,85 @@ function ws_wtable_screen_bar($bar)
     $options['newRow'] = ($new_row !== '');
     $json = json_encode($options, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
 
-    return '<div class="ws-bar-frame ws-wt-bar-frame"><div class="ws-wt-head" data-ws-wt-head="' . h((string) $json) . '">'
+    return '<div class="ws-bar-frame ws-wt-bar-frame"><div class="ws-wt-head pg-round" data-ws-wt-head="' . h((string) $json) . '">'
         . '<span class="pg-doc-head-slot-items ws-wt-head-slot">' . $slot . '</span>'
         . (string) ($bar['menu'] ?? '') . $new_row . '</div>'
         . (string) ($bar['tags'] ?? '') . '</div>';
+}
+
+/**
+ * The head's own rules under 576 px (board L3 of the rounder look),
+ * printed with the head on a table's page only: the tile and the row count
+ * stay, New row is the round filled plus (its name in the label and the
+ * tooltip), Table / Board and "Filter" stand as pills on a line of their own
+ * under the head (pg_wtable_head.js moves them there), one row that scrolls
+ * sideways, and the filter box opens under the whole line. The page's name
+ * line "Data" is not drawn: the trail and the head say it.
+ *
+ * @return string HTML
+ */
+function ws_wtable_screen_head_style()
+{
+    return '<style>
+@layer custom {
+    .ws-wt-head-line[hidden],
+    .pg-doc-head-menu-slot:has(> .ws-wt-head-holder:empty) {
+      display: none;
+    }
+    @media (max-width: 575.98px) {
+      .ws-wt-table-page .pg-phone-name {
+        display: none;
+      }
+      .ws-wt-head .pg-doc-head-tile {
+        display: grid;
+      }
+      .ws-wt-head .pg-doc-head-meta {
+        display: inline;
+      }
+      .ws-wt-head .pg-doc-head-main {
+        justify-content: center;
+        width: var(--pg-icon-button-touch);
+        height: var(--pg-icon-button-touch);
+        padding: 0;
+        border-radius: var(--pg-radius-round);
+      }
+      .ws-wt-head .pg-doc-head-main > .pg-btn-label {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+      }
+      .ws-wt-head-line {
+        position: relative;
+        padding: 8px 12px;
+        border-bottom: 1px solid var(--pg-border-color-translucent);
+      }
+      .ws-wt-head-line > .ws-wt-head-slot {
+        flex-wrap: nowrap;
+        gap: 8px;
+        overflow-x: auto;
+        scrollbar-width: none;
+      }
+      .ws-wt-head-line > .ws-wt-head-slot::-webkit-scrollbar {
+        display: none;
+      }
+      .ws-wt-head-line > .ws-wt-head-slot > * {
+        flex: none;
+      }
+      .ws-wt-head-line .ws-wt-filter {
+        position: static;
+      }
+      .ws-wt-head-line .ws-wt-filter-box {
+        left: 12px;
+        right: 12px;
+        width: auto;
+        max-width: none;
+      }
+    }
+}
+</style>';
 }
 
 /**

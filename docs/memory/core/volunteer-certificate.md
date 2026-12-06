@@ -9,7 +9,7 @@ module: volunteer_certificate
 - Drawn in `certificate.php`'s look (`assets/css/certificate.css`, one A4 landscape page, "Print or save as PDF"); no PDF is made on the server (`commerce/course-certificate.md`).
 
 ## Who opens a certificate?
-- `?p=<volunteer>&from=&to=`: only a profile this browser holds: `$_SESSION['volunteer']['ids']` (a signed link opened) or the signed-in member's own (`pg_volunteer_account_ids()`); a left volunteer gets the "link cannot be used" card.
+- `?p=<volunteer>&from=&to=`: only a profile this browser holds: a signed link opened here and still live (`pg_volunteer_session_ids()`, `core/volunteer-link-session.md`) or the signed-in member's own (`pg_volunteer_account_ids()`); a left volunteer gets the "link cannot be used" card.
 - The volunteer's page (signed link and My Account) shows "Approved hours this year" with "Get my certificate" in its Hours part (`pg_volunteer_page_hours_html()`).
 - Period: from the first of this year to today by default; a day after today becomes today; a start after the end or more than ten years is refused (`pg_volunteer_certificate_period()`). No approved hours: a note, no certificate.
 

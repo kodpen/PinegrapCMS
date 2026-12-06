@@ -2,8 +2,12 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Workspace - the conversation timeline: the channel's current conversation
- * in one quiet well at the end of the tabs row, or at the foot of Channel
- * info where the row has no room. Each day is a column with its short date
+ * as one upright rail at the conversation's right edge, in its scrollbar's
+ * place (a thin one under 992 px), or as a quiet well at the foot of
+ * Channel info on the other tabs. On the rail the conversation reads from top to
+ * bottom, oldest first; in the well from left to right. The layout is the
+ * same along either axis (a turn's left and width are its top and height
+ * on the rail). Each day is a column with its short date
  * over it; one writer's messages close together are a turn, turns with no
  * long wait between them stand side by side as one bar (a run), and the
  * space between two bars grows with the wait. A decision is the only mark
@@ -72,6 +76,9 @@
     var SCALE_TOP = 48;
     var SCALE_LEAST = 0.05;
 
+    // The most a strip that fills the rail is stretched.
+    var SCALE_FIT_MOST = 100000;
+
     // A day's date needs this much column, its day number this much; the
     // date of a day cut at the left edge stands this far in, until this
     // much of the day is left.
@@ -80,8 +87,9 @@
     var STICKY_PX = 22;
     var STICKY_END_PX = 40;
 
-    // The least width the tabs row must leave the well, in pixels.
-    var NARROW_PX = 220;
+    // A rail measured at less than this width is not drawn (the tab is not
+    // the conversation): the timeline then stands in Channel info.
+    var RAIL_PX = 8;
 
     // How long the card stays after the pointer left the turn and the
     // card, in milliseconds; the shortcut rows a card shows at most.
@@ -248,6 +256,36 @@
         }
 
         return { low: low, top: SCALE_TOP };
+    }
+
+    // The scale at which the strip runs the well's whole length: the
+    // largest whose layout still fits in length pixels, above the top
+    // where it must (a conversation whole on the screen fills the rail).
+    // Pure.
+    function timelineFitScale(runs, length) {
+        var low = SCALE_LEAST;
+        var high = SCALE_TOP;
+
+        if (!(length > 0) || !runs.length || (timelineLayout(runs, low).width > length)) {
+            return SCALE_LEAST;
+        }
+
+        while ((timelineLayout(runs, high).width <= length) && (high < SCALE_FIT_MOST)) {
+            low = high;
+            high = high * 2;
+        }
+
+        for (var step = 0; step < 30; step++) {
+            var middle = (low + high) / 2;
+
+            if (timelineLayout(runs, middle).width > length) {
+                high = middle;
+            } else {
+                low = middle;
+            }
+        }
+
+        return low;
     }
 
     // The message under a point of the strip: in the turn the point is on
@@ -687,28 +725,62 @@
         }
     }
 
+    // ── The axis: across in the well, down on the rail ──
+
+    // The port's length along the strip, and how far it is scrolled.
+    function lengthOf(view) {
+        return view.up ? view.port.clientHeight : view.port.clientWidth;
+    }
+
+    function scrollOf(view) {
+        return view.up ? view.port.scrollTop : view.port.scrollLeft;
+    }
+
+    // Places a node along the strip: its start and, when given, its size.
+    function setAlong(view, node, start, size) {
+        node.style[view.up ? 'top' : 'left'] = start + 'px';
+
+        if (size !== undefined) {
+            node.style[view.up ? 'height' : 'width'] = size + 'px';
+        }
+    }
+
+    // A pointer's place along the strip, and a box's start along it.
+    function pointAlong(view, event) {
+        return view.up ? event.clientY : event.clientX;
+    }
+
+    function startAlong(view, box) {
+        return view.up ? box.top : box.left;
+    }
+
     // Moves the strip in its well; the fades at a cut end and the dates
     // follow (the port's scroll event).
     function scrollTo(view, left) {
-        var most = Math.max(0, view.full - view.port.clientWidth);
+        var most = Math.max(0, view.full - lengthOf(view));
+        var to = Math.round(Math.max(0, Math.min(most, left)));
 
-        view.port.scrollLeft = Math.round(Math.max(0, Math.min(most, left)));
+        if (view.up) {
+            view.port.scrollTop = to;
+        } else {
+            view.port.scrollLeft = to;
+        }
     }
 
     // Zooms the strip, keeping the message anchor pixels into the well
     // (the middle by default) where it was.
     function zoomTo(view, scale, anchor) {
-        var width = view.port.clientWidth;
+        var width = lengthOf(view);
 
         scale = Math.max(view.low, Math.min(view.top, scale));
 
-        if (!view.layout || !(width > 0) || (Math.abs(scale - view.scale) < 0.0005)) {
+        if (view.whole || !view.layout || !(width > 0) || (Math.abs(scale - view.scale) < 0.0005)) {
             return;
         }
 
         var at = (anchor === undefined) ? width / 2 : anchor;
 
-        view.anchor = timelineAnchor(view.layout, view.port.scrollLeft + at);
+        view.anchor = timelineAnchor(view.layout, scrollOf(view) + at);
 
         if (view.anchor) {
             view.anchor.at = at;
@@ -744,10 +816,10 @@
     // well.
     function placeDates(view) {
         var layout = view.layout;
-        var scroll = view.port.scrollLeft;
+        var scroll = scrollOf(view);
 
         view.port.classList.toggle('is-cut-l', !!layout && (scroll > 0));
-        view.port.classList.toggle('is-cut-r', !!layout && (scroll + view.port.clientWidth < layout.width - 1));
+        view.port.classList.toggle('is-cut-r', !!layout && (scroll + lengthOf(view) < layout.width - 1));
 
         if (!layout) {
             return;
@@ -755,16 +827,24 @@
 
         layout.days.forEach(function (day) {
             if (day.node && !day.node.hidden) {
-                day.node.style.left = Math.round(timelineDayLeft(day, scroll)) + 'px';
+                setAlong(view, day.node, Math.round(timelineDayLeft(day, scroll)));
             }
         });
+    }
+
+    // A rail beside a conversation that has nothing to scroll: the whole
+    // conversation is on the screen.
+    function wholeOnScreen(view) {
+        var pane = (view.up && view.hooks.pane) ? view.hooks.pane() : null;
+
+        return !!pane && (pane.clientHeight > 0) && (pane.scrollHeight <= pane.clientHeight + 1);
     }
 
     function draw(view) {
         var h = window.PGWsKit;
         var data = (cache.channelId === view.channelId) ? cache.data : null;
-        var width = view.port.clientWidth;
-        var oldScroll = view.port.scrollLeft;
+        var width = lengthOf(view);
+        var oldScroll = scrollOf(view);
         var oldFull = view.full;
         var atEnd = !oldFull || ((oldScroll + width) >= (oldFull - 2));
 
@@ -772,7 +852,10 @@
         view.zoomOut.disabled = true;
         view.zoomIn.disabled = true;
         view.track.style.width = '';
+        view.track.style.height = '';
         view.full = 0;
+        view.marks = null;
+        view.marksKey = '';
 
         if (view.legend) {
             view.legend.remove();
@@ -782,6 +865,8 @@
         view.layout = null;
         view.cursor = null;
         view.here = null;
+        view.whole = false;
+        view.holder.classList.remove('is-whole');
         view.holder.removeAttribute('data-ws-ctl-state');
         placeDates(view);
 
@@ -810,13 +895,23 @@
         view.top = range.top;
         view.scale = Math.max(view.low, Math.min(view.top, (view.scale === null) ? SCALE_OPEN : view.scale));
 
-        var layout = timelineLayout(runs, view.scale);
+        // With the whole conversation on the screen the strip fills the
+        // rail, the window is not drawn and the zoom rests; the kept zoom
+        // is left as it is for when the conversation grows.
+        view.whole = wholeOnScreen(view);
+        view.holder.classList.toggle('is-whole', view.whole);
+
+        var layout = timelineLayout(runs, view.whole ? timelineFitScale(runs, width) : view.scale);
 
         view.layout = layout;
         view.full = layout.width;
-        view.track.style.width = layout.width + 'px';
-        view.zoomOut.disabled = !(view.scale > view.low * 1.001);
-        view.zoomIn.disabled = !(view.scale < view.top / 1.001);
+        view.track.style[view.up ? 'height' : 'width'] = layout.width + 'px';
+        view.zoomOut.disabled = view.whole || !(view.scale > view.low * 1.001);
+        view.zoomIn.disabled = view.whole || !(view.scale < view.top / 1.001);
+
+        if (view.whole) {
+            view.anchor = null;
+        }
 
         // A day: the hairline before it, its date over its column.
         layout.days.forEach(function (day) {
@@ -826,7 +921,7 @@
             if (day.line !== null) {
                 var line = h.el('div', 'ws-ctl-day');
 
-                line.style.left = day.line + 'px';
+                setAlong(view, line, day.line);
                 view.track.appendChild(line);
             }
 
@@ -843,11 +938,10 @@
                 var block = h.el('div', 'ws-ctl-turn' + (turn.first ? ' is-first' : '') + (turn.last ? ' is-last' : ''));
 
                 block.setAttribute('data-tone', toneOf(data, turn.s));
-                block.style.left = turn.left + 'px';
-                block.style.width = turn.width + 'px';
+                setAlong(view, block, turn.left, turn.width);
 
                 for (var i = turn.from; i <= turn.to; i++) {
-                    if ((data.items[i].mark === 'decision') && (view.scale >= OUT_SCALE)) {
+                    if ((data.items[i].mark === 'decision') && (layout.scale >= OUT_SCALE)) {
                         block.setAttribute('data-mark', 'decision');
                     }
 
@@ -863,7 +957,7 @@
         });
 
         // In Channel info the writers stand under the well as pills in
-        // their colours; in the tabs row the card names them.
+        // their colours; on the rail the card names them.
         if (view.place === 'info') {
             var names = h.el('div', 'ws-ctl-legend');
 
@@ -933,6 +1027,15 @@
             return;
         }
 
+        // Messages came, went or the screen changed size: the rail leaves
+        // or takes the whole-conversation state.
+        if (view.up && (wholeOnScreen(view) !== view.whole)) {
+            draw(view);
+            return;
+        }
+
+        marks(view);
+
         if (!range) {
             view.here.hidden = true;
             return;
@@ -956,12 +1059,50 @@
         }
 
         view.here.hidden = false;
-        view.here.style.left = Math.round(span.left) + 'px';
-        view.here.style.width = Math.max(4, Math.round(span.right - span.left)) + 'px';
+        setAlong(view, view.here, Math.round(span.left), Math.max(view.up ? 12 : 4, Math.round(span.right - span.left)));
 
-        if (follow && (view.full > view.port.clientWidth)) {
-            scrollTo(view, timelineFollow(view.port.scrollLeft, view.port.clientWidth, span.left - 4, span.right + 4));
+        if (follow && !view.dragging && (view.full > lengthOf(view))) {
+            scrollTo(view, timelineFollow(scrollOf(view), lengthOf(view), span.left - 4, span.right + 4));
         }
+    }
+
+    // The counts on the rail: where the unread messages begin and where a
+    // discussion has replies the reader has not seen, each a round badge
+    // at its message (hooks.marks(): [{id, count, kind: 'unread' or
+    // 'replies'}], the loaded messages only). Drawn anew only when they
+    // change.
+    function marks(view) {
+        var h = window.PGWsKit;
+        var data = cache.data;
+        var list = (view.hooks.marks && view.layout && data) ? (view.hooks.marks() || []) : [];
+        var key = list.map(function (mark) { return mark.kind + mark.id + ':' + mark.count; }).join(',');
+
+        if (key === view.marksKey) {
+            return;
+        }
+
+        (view.marks || []).forEach(function (node) { node.remove(); });
+        view.marks = [];
+        view.marksKey = key;
+
+        list.forEach(function (mark) {
+            var index = timelineIndexOf(data.items, mark.id);
+            var place = (index >= 0) && (data.items[index].id === mark.id) ? timelinePlace(view.layout, index) : null;
+
+            if (!place || !(mark.count > 0)) {
+                return;
+            }
+
+            var words = h.t((mark.kind === 'replies') ? 'ctl_new_replies' : 'ctl_unread', mark.count);
+            var badge = h.el('span', 'ws-ctl-count is-' + ((mark.kind === 'replies') ? 'replies' : 'unread'), (mark.count > 99) ? '99+' : String(mark.count));
+
+            badge.setAttribute('role', 'img');
+            badge.setAttribute('aria-label', words);
+            badge.title = words;
+            setAlong(view, badge, Math.round(place.x));
+            view.track.appendChild(badge);
+            view.marks.push(badge);
+        });
     }
 
     // ── The card ──
@@ -1112,8 +1253,8 @@
 
         window.clearTimeout(node.timer);
 
-        if (reveal && place && (view.full > view.port.clientWidth)) {
-            scrollTo(view, timelineFollow(view.port.scrollLeft, view.port.clientWidth, place.x - 24, place.x + 24));
+        if (reveal && place && (view.full > lengthOf(view))) {
+            scrollTo(view, timelineFollow(scrollOf(view), lengthOf(view), place.x - 24, place.x + 24));
         }
 
         if (!view.showing || (node.view !== view) || (node.key !== key) || again || node.hidden) {
@@ -1136,19 +1277,30 @@
 
         if (view.cursor && place) {
             view.cursor.hidden = (place.turn.to === place.turn.from);
-            view.cursor.style.left = Math.round(place.x) + 'px';
+            setAlong(view, view.cursor, Math.round(place.x));
         }
 
         view.track.setAttribute('aria-valuenow', String(index + 1));
         view.track.setAttribute('aria-valuetext', spoken(data, index, h));
 
         node.hidden = false;
+        node.classList.toggle('is-upright', view.up);
 
         var well = view.bar.getBoundingClientRect();
         var track = view.track.getBoundingClientRect();
         var x = track.left + (place ? place.x : track.width / 2);
         var wide = node.offsetWidth;
         var tall = node.offsetHeight;
+
+        // On the rail the card stands to its left, level with the message.
+        if (view.up) {
+            var y = track.top + (place ? place.x : track.height / 2);
+
+            node.style.left = Math.round(Math.max(8, well.left - 10 - wide)) + 'px';
+            node.style.top = Math.round(Math.max(8, Math.min(window.innerHeight - tall - 8, y - tall / 2))) + 'px';
+            return;
+        }
+
         var left = Math.max(8, Math.min(window.innerWidth - wide - 8, x - wide / 2));
         var below = (well.bottom + 8 + tall) <= (window.innerHeight - 8);
 
@@ -1181,6 +1333,19 @@
         head.appendChild(h.el('span', 'ws-ctl-card-time pg-tabular', when(item.at, h)));
         node.appendChild(head);
         node.appendChild(h.el('p', 'ws-ctl-card-text' + (item.text ? '' : ' is-empty'), item.text || h.t('ctl_no_text')));
+
+        // What the screen knows of the message beside the read: its
+        // discussion and how many replies it has (hooks.chips()).
+        var chips = view.hooks.chips ? (view.hooks.chips(item.id) || []) : [];
+
+        if (chips.length) {
+            var chipRow = h.el('div', 'ws-ctl-card-chips');
+
+            chips.forEach(function (text) {
+                chipRow.appendChild(h.el('span', 'pg-pill', text));
+            });
+            node.appendChild(chipRow);
+        }
 
         // A decision or a note mark is a plain line: the message is the
         // decision.
@@ -1285,7 +1450,7 @@
         }
 
         var box = view.track.getBoundingClientRect();
-        var found = timelinePick(view.layout, event.clientX - box.left);
+        var found = timelinePick(view.layout, pointAlong(view, event) - startAlong(view, box));
 
         return (found && (found.away <= 16)) ? found.index : null;
     }
@@ -1311,7 +1476,7 @@
 
         hide(view);
 
-        if ((place === 'head') && view.hooks.root) {
+        if ((place === 'rail') && view.hooks.root) {
             view.hooks.root.classList.remove('ws-ctl-narrow');
         }
     }
@@ -1321,13 +1486,16 @@
      *
      * @param {HTMLElement} holder  where the strip goes
      * @param {object}      channel the channel as the screen holds it
-     * @param {string}      place   'head' (the tabs row) or 'info' (Channel info)
+     * @param {string}      place   'rail' (upright, beside the conversation) or
+     *                              'info' (Channel info)
      * @param {object}      hooks   go(messageId); open(go, row, messageId) for a
      *                              card's shortcut row; visible() ([first, last]
-     *                              message id on the screen, or null); for 'head'
-     *                              root (the .ws-app, marked ws-ctl-narrow while
-     *                              the row has no room) and pane() (whose scroll
-     *                              the line under the screen's part follows)
+     *                              message id on the screen, or null); chips(messageId)
+     *                              (words for the card, or []); for 'rail' root (the
+     *                              .ws-app, marked ws-ctl-narrow while the rail is not
+     *                              drawn), pane() (whose scroll the window follows),
+     *                              reach(messageId) (scrolls the conversation to a
+     *                              message without opening it) and marks() (the counts)
      */
     function mount(holder, channel, place, hooks) {
         var h = window.PGWsKit;
@@ -1344,22 +1512,26 @@
         var zoomBox = h.el('div', 'ws-ctl-zoom');
         var zoomOut = h.el('button', 'pg-icon-button pg-icon-button-sm');
         var zoomIn = h.el('button', 'pg-icon-button pg-icon-button-sm');
+        var up = (place === 'rail');
         var view = {
             holder: holder, bar: bar, port: port, track: track, zoomOut: zoomOut, zoomIn: zoomIn, channelId: channel.id, place: place,
             hooks: hooks || {}, layout: null, at: null, showing: false, width: -1, scale: savedZoom(channel.id), low: SCALE_OPEN,
-            top: SCALE_TOP, full: 0, anchor: null, queued: false, wanted: null, cursor: null, here: null, legend: null
+            top: SCALE_TOP, full: 0, anchor: null, queued: false, wanted: null, cursor: null, here: null, legend: null, up: up,
+            marks: null, marksKey: '', dragging: false, whole: false
         };
 
         holder.classList.add('ws-ctl');
+        holder.classList.toggle('ws-ctl-rail', up);
         holder.setAttribute('data-place', place);
         track.tabIndex = 0;
         track.setAttribute('role', 'slider');
         track.setAttribute('aria-label', h.t('ctl_label'));
-        track.setAttribute('aria-orientation', 'horizontal');
+        track.setAttribute('aria-orientation', up ? 'vertical' : 'horizontal');
         port.appendChild(track);
         bar.appendChild(port);
 
-        // Zoom out and in, inside the well after a hairline.
+        // Zoom out and in, inside the well after a hairline; at the rail's
+        // foot.
         [[zoomOut, 'bi-zoom-out', 'ctl_zoom_out', -1], [zoomIn, 'bi-zoom-in', 'ctl_zoom_in', 1]].forEach(function (one) {
             one[0].type = 'button';
             one[0].disabled = true;
@@ -1394,7 +1566,7 @@
 
             return {
                 distance: Math.max(1, Math.abs(list[0].x - list[1].x)),
-                middle: ((list[0].x + list[1].x) / 2) - port.getBoundingClientRect().left
+                middle: ((list[0].x + list[1].x) / 2) - startAlong(view, port.getBoundingClientRect())
             };
         }
 
@@ -1406,12 +1578,30 @@
             }
         }
 
+        // On the rail the window over the part on the screen is dragged:
+        // the conversation follows it, to the message at its top.
+        var hold = null;
+
+        function holdMove(event) {
+            var data = cache.data;
+            var found = (data && view.layout) ? timelinePick(view.layout, hold.start + pointAlong(view, event) - hold.from) : null;
+
+            if (found && view.hooks.reach && data.items[found.index]) {
+                view.hooks.reach(data.items[found.index].id);
+            }
+        }
+
         // A mouse shows the card of the turn under it; a drag moves a strip
-        // wider than its well along and opens nothing.
+        // longer than its well along and opens nothing.
         port.addEventListener('pointermove', function (event) {
+            if (hold) {
+                holdMove(event);
+                return;
+            }
+
             if (event.pointerType === 'touch') {
                 if (touches[event.pointerId]) {
-                    touches[event.pointerId].x = event.clientX;
+                    touches[event.pointerId].x = pointAlong(view, event);
                 }
 
                 // Two fingers zoom around the point between them.
@@ -1424,7 +1614,7 @@
             }
 
             if (drag) {
-                var moved = event.clientX - drag.x;
+                var moved = pointAlong(view, event) - drag.x;
 
                 if (drag.moved || (Math.abs(moved) > ((event.pointerType === 'touch') ? 6 : 4))) {
                     drag.moved = true;
@@ -1455,8 +1645,23 @@
         });
 
         port.addEventListener('pointerdown', function (event) {
+            // A press anywhere inside the window holds it, also on a bar
+            // drawn over it while pointed at.
+            var windowBox = (up && view.here && !view.here.hidden) ? view.here.getBoundingClientRect() : null;
+            var inWindow = !!windowBox && (event.clientY >= windowBox.top) && (event.clientY <= windowBox.bottom);
+
+            if (inWindow && ((event.pointerType === 'touch') || (event.button === 0))) {
+                event.preventDefault();
+                hide(view);
+                hold = { from: pointAlong(view, event), start: parseFloat(view.here.style.top) || 0 };
+                view.dragging = true;
+                view.here.classList.add('is-held');
+                capture(event);
+                return;
+            }
+
             if (event.pointerType === 'touch') {
-                touches[event.pointerId] = { x: event.clientX };
+                touches[event.pointerId] = { x: pointAlong(view, event) };
 
                 if (touchList().length === 2) {
                     drag = null;
@@ -1469,13 +1674,27 @@
                 return;
             }
 
-            drag = { x: event.clientX, scroll: port.scrollLeft, moved: false };
+            drag = { x: pointAlong(view, event), scroll: scrollOf(view), moved: false };
             capture(event);
         });
+
+        function letGo() {
+            hold = null;
+            view.dragging = false;
+
+            if (view.here) {
+                view.here.classList.remove('is-held');
+            }
+        }
 
         // A click opens the message clicked; a tap shows its card, and a tap
         // on the card's row or its "Open the message" opens.
         port.addEventListener('pointerup', function (event) {
+            if (hold) {
+                letGo();
+                return;
+            }
+
             var dragged = drag && drag.moved;
             var index = pick(view, event);
 
@@ -1501,6 +1720,7 @@
         });
 
         port.addEventListener('pointercancel', function () {
+            letGo();
             drag = null;
             pinch = null;
             pinched = false;
@@ -1509,10 +1729,12 @@
         });
 
         // Ctrl or Cmd with the wheel (a pinch on a touchpad) zooms around
-        // the pointer; Shift with the wheel, or a sideways swipe, moves
-        // along. The plain wheel is left to the page.
+        // the pointer; Shift with the wheel, or a swipe along the strip,
+        // moves along. In the well the plain wheel is left to the page; on
+        // the rail, which stands in the conversation's scrollbar's place, a
+        // wheel the rail does not take scrolls the conversation.
         bar.addEventListener('wheel', function (event) {
-            var unit = (event.deltaMode === 1) ? 16 : ((event.deltaMode === 2) ? port.clientWidth : 1);
+            var unit = (event.deltaMode === 1) ? 16 : ((event.deltaMode === 2) ? lengthOf(view) : 1);
             var down = event.deltaY * unit;
             var side = event.deltaX * unit;
 
@@ -1520,18 +1742,28 @@
                 event.preventDefault();
 
                 if (view.layout) {
-                    zoomSoon(view, timelineZoomWheel(view.wanted ? view.wanted.scale : view.scale, down, view.low, view.top), event.clientX - port.getBoundingClientRect().left);
+                    zoomSoon(view, timelineZoomWheel(view.wanted ? view.wanted.scale : view.scale, down, view.low, view.top), pointAlong(view, event) - startAlong(view, port.getBoundingClientRect()));
                 }
 
                 return;
             }
 
-            var along = event.shiftKey ? (down || side) : ((Math.abs(side) > Math.abs(down)) ? side : 0);
+            var along = event.shiftKey ? (down || side) : (up ? down : ((Math.abs(side) > Math.abs(down)) ? side : 0));
+            var most = view.full - lengthOf(view);
+            var moves = (along < 0) ? (scrollOf(view) > 0) : (scrollOf(view) < most);
 
-            if (along && (view.full > port.clientWidth)) {
+            if (along && (most > 0) && moves) {
                 event.preventDefault();
-                scrollTo(view, port.scrollLeft + along);
+                scrollTo(view, scrollOf(view) + along);
                 hide(view);
+                return;
+            }
+
+            var pane = (up && view.hooks.pane) ? view.hooks.pane() : null;
+
+            if (pane && down && !event.shiftKey) {
+                event.preventDefault();
+                pane.scrollTop += down;
             }
         }, { passive: false });
 
@@ -1554,7 +1786,7 @@
 
             if (plain && ((event.key === '+') || (event.key === '=') || (event.key === '-') || (event.key === '0'))) {
                 event.preventDefault();
-                zoomTo(view, (event.key === '0') ? view.low : timelineZoomStep(view.scale, (event.key === '-') ? -1 : 1, view.low, view.top), shown ? shown.x - port.scrollLeft : undefined);
+                zoomTo(view, (event.key === '0') ? view.low : timelineZoomStep(view.scale, (event.key === '-') ? -1 : 1, view.low, view.top), shown ? shown.x - scrollOf(view) : undefined);
                 return;
             }
 
@@ -1569,9 +1801,10 @@
                 return;
             }
 
-            if ((event.key === 'ArrowLeft') || (event.key === 'ArrowDown')) {
+            // On the rail the oldest message is at the top: Down goes on.
+            if ((event.key === 'ArrowLeft') || (event.key === (up ? 'ArrowUp' : 'ArrowDown'))) {
                 to = event.shiftKey ? timelineJump(view.layout, at, 'run', -1) : Math.max(0, at - 1);
-            } else if ((event.key === 'ArrowRight') || (event.key === 'ArrowUp')) {
+            } else if ((event.key === 'ArrowRight') || (event.key === (up ? 'ArrowDown' : 'ArrowUp'))) {
                 to = event.shiftKey ? timelineJump(view.layout, at, 'run', 1) : Math.min(last, at + 1);
             } else if ((event.key === 'PageUp') || (event.key === 'PageDown')) {
                 to = timelineJump(view.layout, at, 'day', (event.key === 'PageUp') ? -1 : 1);
@@ -1610,12 +1843,17 @@
             }
         });
 
-        // The strip is laid out again when its width changes; in the tabs
-        // row too little width hands it to Channel info. The holder's own
-        // width is measured, never the well's, so the switch cannot swing.
+        // The strip is laid out again when its length changes; a rail that
+        // is not drawn hands it to Channel info. The holder's
+        // own box is measured, never the well's, so the switch cannot swing.
         if (window.ResizeObserver) {
             view.observer = new window.ResizeObserver(function (entries) {
-                var width = Math.round(entries[0].contentRect.width);
+                var box = entries[0].contentRect;
+                var width = Math.round(up ? box.height : box.width);
+
+                if (up) {
+                    width = (box.width < RAIL_PX) ? 0 : width;
+                }
 
                 if (width === view.width) {
                     return;
@@ -1623,8 +1861,8 @@
 
                 view.width = width;
 
-                if ((place === 'head') && view.hooks.root) {
-                    view.hooks.root.classList.toggle('ws-ctl-narrow', width < NARROW_PX);
+                if (up && view.hooks.root) {
+                    view.hooks.root.classList.toggle('ws-ctl-narrow', !width);
                 }
 
                 draw(view);
@@ -1635,7 +1873,7 @@
         // The line under the screen's part follows the conversation as it
         // scrolls, on every strip, and a strip wider than its well follows
         // the line.
-        var pane = (place === 'head' && view.hooks.pane) ? view.hooks.pane() : null;
+        var pane = (up && view.hooks.pane) ? view.hooks.pane() : null;
 
         if (pane) {
             var queued = false;

@@ -150,7 +150,7 @@ function test_local_order_screen_hands_over_its_cart()
 	$number = strpos($order, '$order_number = local_sale_next_order_number();');
 	pg_assert_true(($check !== false) && ($claim !== false) && ($check < $claim), 'checked, then claimed');
 	pg_assert_true(($number !== false) && ($claim < $number), 'claimed, then numbered');
-	pg_assert_contains("pg_announce('order.created', array('id' => \$order_id, 'order_number' => (int) \$order_number));", $order, 'order.created');
+	pg_assert_contains("pg_announce('order.created', array('id' => \$order_id, 'order_number' => (string) \$order_number));", $order, 'order.created');
 }
 
 // A gift card line (one a cart held before the counter refused them) is

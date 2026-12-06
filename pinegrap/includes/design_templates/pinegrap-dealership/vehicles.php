@@ -84,28 +84,28 @@ $vehicle_grid = function () use ($widget_root, $row, $loop, $vehicle_card) {
     return $widget_root(array($row(array($loop(array($vehicle_card()))), '4')));
 };
 
-// The links above a list that narrow it: one per make, body style and fuel
-// (and condition on the stock list), each opening the list page named with
-// the filter set.
-$vehicle_filter_bar = function ($page_key, $with_condition) use ($el, $link, $span, $query, $make_titles, $body_titles, $fuel_titles, $condition_titles) {
+// The links above a list that narrow it further than the finder's body
+// styles and makes: one per fuel (and condition on the stock list), each
+// opening the list page named with the filter set.
+$vehicle_filter_bar = function ($page_key, $with_condition) use ($el, $link, $span, $query, $fuel_titles, $condition_titles) {
     $chips = function ($label, $param, $values) use ($el, $link, $span, $query, $page_key) {
         $children = array($span($label, 'small fw-semibold text-body-secondary me-1', lang('Label')));
         $children[] = $link(lang('All'), '{{page:' . $page_key . '}}', 'btn btn-sm btn-outline-secondary rounded-pill');
         foreach ($values as $v) {
             $children[] = $link($v, '{{page:' . $page_key . '}}?' . $query(array($param => $v)), 'btn btn-sm btn-outline-secondary rounded-pill');
         }
-        return $el('div', 'd-flex flex-wrap align-items-center gap-2 mb-2', $label, $children);
+        return $el('div', 'd-flex flex-wrap align-items-center justify-content-center gap-2', $label, $children);
     };
     $rows = array();
     if ($with_condition) $rows[] = $chips(lang('Vehicle Condition'), 'condition', $condition_titles);
-    $rows[] = $chips(lang('Make'), 'make', $make_titles);
-    $rows[] = $chips(lang('Body Style'), 'body', $body_titles);
     $rows[] = $chips(lang('Fuel'), 'fuel', $fuel_titles);
-    return $el('nav', 'mb-4', lang('Filters'), $rows);
+    return $el('nav', 'd-flex flex-column gap-2 mb-5', lang('Filters'), $rows);
 };
 
-// A list page: the header, the filter links, the list and the band.
-$vehicle_list_page = function ($key, $name, $title, $lead, $description, $widget_key, $with_condition) use ($page, $page_header, $el, $container, $widget, $shared, $vehicle_filter_bar) {
+// A list page: the Stock Finder as its head (the title is the h1, the body
+// styles and makes filter this page), the fuel links, the list fading in
+// and the band.
+$vehicle_list_page = function ($key, $name, $title, $kicker, $lead, $description, $widget_key, $with_condition) use ($page, $el, $container, $widget, $shared, $fx, $stock_finder, $vehicle_filter_bar) {
     return array(
         'key'              => $key,
         'name'             => $name,
@@ -113,9 +113,13 @@ $vehicle_list_page = function ($key, $name, $title, $lead, $description, $widget
         'title'            => $title,
         'meta_description' => $description,
         'tree'             => $page(array(
-            $page_header($title, $lead),
-            $el('section', 'py-5', lang('Vehicles'), array(
-                $container(array($vehicle_filter_bar($key, $with_condition), $widget($widget_key))),
+            $stock_finder(array('page' => $key, 'kicker' => $kicker, 'title' => $title, 'lead' => $lead,
+                'search' => array('finder', lang('new cars, used cars, body style, make, filter')))),
+            $el('section', 'pb-5', lang('Vehicles'), array(
+                $container(array(
+                    $vehicle_filter_bar($key, $with_condition),
+                    $fx($el('div', '', lang('List'), array($widget($widget_key))), array('effect' => 'fade', 'trigger' => 'view', 'duration' => 700)),
+                )),
             )),
             $shared('test_drive_band'),
         )),
@@ -124,15 +128,15 @@ $vehicle_list_page = function ($key, $name, $title, $lead, $description, $widget
 
 // ── Pages ───────────────────────────────────────────────────────────────
 
-$vehicle_pages[] = $vehicle_list_page('vehicles', lang('cars'), lang('All Cars'),
+$vehicle_pages[] = $vehicle_list_page('vehicles', lang('cars'), lang('All Cars'), lang('The stock'),
     lang('Every car in our showroom, new, used and ex-demonstrator. Choose a make, a body style or a fuel to narrow the list.'),
     lang('New, used and ex-demonstrator cars in stock, with photos, prices, mileage and the way to book a test drive.'),
     'vehicles_list', true);
-$vehicle_pages[] = $vehicle_list_page('new_cars', lang('new-cars'), lang('New Cars'),
+$vehicle_pages[] = $vehicle_list_page('new_cars', lang('new-cars'), lang('New Cars'), lang('In the showroom'),
     lang('New cars from Aster, Norda, Velo and Kestrel, with the full warranty and five years of servicing.'),
     lang('New cars in stock and to order, lowest price first, with the warranty and the servicing plan.'),
     'new_cars_list', false);
-$vehicle_pages[] = $vehicle_list_page('used_cars', lang('used-cars'), lang('Used Cars'),
+$vehicle_pages[] = $vehicle_list_page('used_cars', lang('used-cars'), lang('Used Cars'), lang('Checked and ready'),
     lang('Used and ex-demonstrator cars, each checked on 120 points and sold with a warranty.'),
     lang('Used and ex-demonstrator cars checked on 120 points, newest models first, each with a warranty.'),
     'used_cars_list', false);
@@ -225,9 +229,29 @@ $vehicle_number = function ($id, $name, $min = '0', $max = '') use ($input, $att
 };
 
 // A photo of the vehicle page, in a frame that leaves when the record has
-// none.
-$vehicle_photo = function ($field, $seed) use ($optional_image, $photo) {
-    return $optional_image($field, 'title', 'rounded-3 object-fit-cover', 'ratio ratio-4x3', $photo($seed, 1200, 900), lang('Photo'));
+// none: the first one wide, the others in the 4:3 frame.
+$vehicle_photo = function ($field, $seed, $frame = 'ratio ratio-4x3', $class = 'rounded-3 object-fit-cover') use ($optional_image, $photo) {
+    return $optional_image($field, 'title', $class, $frame, $photo($seed, 1200, 900), lang('Photo'));
+};
+
+// The vehicle's three figures under its photo, drawn as the Showroom
+// Panel's figures (dl.pg-dl-figures: the label, the number and its unit),
+// read from the record; a figure the record lacks leaves.
+$vehicle_figures = function ($key) use ($el, $heading, $bind, $vehicles) {
+    $s = $vehicles[$key];
+    $figure = function ($label, $value, $token, $unit) use ($el, $heading, $bind) {
+        $value_children = array($heading('span', $value, '', $bind($token)));
+        if ($unit !== '') $value_children[] = $heading('span', ' ' . $unit, 'fs-6 fw-normal');
+        return $el('div', 'pg-dl-figure pg-hide-if-empty', $label, array(
+            $heading('dt', $label, ''),
+            $el('dd', '', lang('Value'), $value_children),
+        ));
+    };
+    return $el('dl', 'pg-dl-figures col-lg-8 mx-auto', lang('Figures'), array(
+        $figure(lang('Model year'), (string)$s['year'], 'year', ''),
+        $figure(lang('Mileage'), number_format($s['mileage']), 'mileage', lang('km')),
+        $figure(lang('Power'), (string)$s['power'], 'power', lang('hp')),
+    ));
 };
 
 // The vehicle's specification: a row per value, each leaving when the
@@ -244,7 +268,7 @@ $vehicle_spec = function ($key) use ($el, $span, $heading, $bind, $vehicles, $ma
     };
     return $el('div', 'mb-4', lang('Specification'), array(
         $heading('h2', lang('Specification'), 'h5 fw-semibold mb-2'),
-        $el('div', 'row row-cols-1 row-cols-md-2 gx-5', lang('Specification List'), array(
+        $el('div', 'row row-cols-1 row-cols-md-2 gx-lg-5', lang('Specification List'), array(
             $el('div', 'col', lang('Column'), array(
                 $line(lang('Make'), $makes[$s['make']]['title'], 'make'),
                 $line(lang('Model'), $s['model'], 'model'),
@@ -261,20 +285,19 @@ $vehicle_spec = function ($key) use ($el, $span, $heading, $bind, $vehicles, $ma
     ));
 };
 
-// Beside the vehicle's words: the price and the ways to try the car, to
-// trade in the one the visitor drives and to pay.
-$vehicle_aside = function ($key) use ($el, $para, $link, $span, $icon, $bind, $vehicle_page_link, $vehicles, $dealer) {
+// Beside the vehicle's words, staying in view while they scroll: the
+// price again, the trade-in valuation with this car named, the showroom's
+// phone and how a test drive goes. The test drive and the finance request
+// are the head's two buttons.
+$vehicle_aside = function ($key) use ($el, $para, $link, $span, $icon, $bind, $fx, $vehicle_page_link, $vehicles, $dealer) {
     $s = $vehicles[$key];
-    return $el('aside', 'card border-0 shadow-sm rounded-3', lang('Vehicle Actions'), array(
+    return $fx($el('aside', 'card border-0 shadow-sm rounded-3', lang('Vehicle Actions'), array(
         $el('div', 'card-body p-4', lang('Card Body'), array(
-            $para(lang('Price'), 'small text-uppercase fw-semibold text-body-secondary mb-1'),
-            $para($s['price_label'], 'pdl-price h2 fw-bold text-primary mb-3', $bind('price_label')),
-            // Each button opens its request with this car named (?vehicle=).
-            $link(lang('Book a Test Drive'), '#', 'btn btn-primary w-100 mb-2', array(),
-                $vehicle_page_link('test_drive', array('vehicle' => 'title'))),
-            $link(lang('Apply for Finance'), '#', 'btn btn-outline-primary w-100 mb-2', array(),
-                $vehicle_page_link('finance_apply', array('vehicle' => 'title'))),
-            $link(lang('Value My Car'), '#', 'btn btn-outline-secondary w-100 mb-2', array(),
+            $para(lang('Cash price'), 'pg-dl-kicker small text-uppercase fw-semibold text-body-secondary mb-1'),
+            $para($s['price_label'], 'pdl-price pg-dl-type display-6 mb-3', $bind('price_label')),
+            $para(lang('Bring the car you drive now; the offer comes in writing.'), 'small text-body-secondary mb-3'),
+            // The valuation opens with this car named (?vehicle=).
+            $link(lang('Value My Car'), '#', 'btn btn-outline-primary w-100 mb-2', array(),
                 $vehicle_page_link('tradein', array('vehicle' => 'title'))),
             $link(lang('Call the showroom'), 'tel:' . preg_replace('/[^0-9+]/', '', $dealer['phone']), 'btn btn-link link-secondary w-100 mb-3'),
             $el('p', 'd-flex gap-2 small text-body-secondary mb-0', lang('Note'), array(
@@ -282,7 +305,7 @@ $vehicle_aside = function ($key) use ($el, $para, $link, $span, $icon, $bind, $v
                 $span(lang('Test drives are free and last about 30 minutes. We confirm the time within one working day.'), '', lang('Text')),
             )),
         )),
-    ));
+    )), array('effect' => 'sticky'));
 };
 
 $vehicle_widgets = array(
@@ -410,9 +433,11 @@ $vehicle_widgets = array(
     ),
 );
 
-// One vehicle: the photos, the condition, status and body style, the title
-// and summary, the facts, the description, the features, the specification
-// and the price with the ways to try it and to pay.
+// One vehicle, as a showroom: the status, the condition and body style, the
+// name, summary, cash price and the test drive and finance requests; the
+// first photo wide with the year, mileage and power under it, the other
+// photos; then the description, the facts, the features and the
+// specification beside the sticky price card with the trade-in.
 $vehicle_sample_key = 'aster-city';
 $vehicle_sample = $vehicles[$vehicle_sample_key];
 $vehicle_widgets['vehicle_detail'] = array(
@@ -433,43 +458,68 @@ $vehicle_widgets['vehicle_detail'] = array(
                 $link(lang('See all cars'), '{{page:vehicles}}', 'btn btn-primary px-4'),
             ), $show_when('record_not_found')),
             $el('article', '', lang('Vehicle'), array(
-                $el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-2 mb-3', lang('Toolbar'), array(
+                $el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-2 mb-4', lang('Toolbar'), array(
                     $el('a', 'd-inline-flex align-items-center gap-1 small fw-semibold link-primary text-decoration-none', lang('Link'), array(
                         $icon('bi-arrow-left'),
                         $span(lang('All Cars'), '', lang('Link Text')),
                     ), array('href' => '{{page:vehicles}}')),
-                    $edit_button(),
+                    $el('div', 'd-flex align-items-center gap-2', lang('Status'), array(
+                        $span($vehicle_statuses[$vehicle_sample['status']], 'badge bg-body text-body-emphasis border', lang('Status'), $bind('status')),
+                        $edit_button(),
+                    )),
                 )),
-                $el('div', 'd-flex flex-wrap gap-2 mb-2', lang('Badges'), array(
-                    $span($conditions[$vehicle_sample['condition']], 'badge text-bg-primary', lang('Vehicle Condition'), $bind('condition')),
-                    $span($vehicle_statuses[$vehicle_sample['status']], 'badge bg-body text-body-emphasis border', lang('Status'), $bind('status')),
-                    $span($bodies[$vehicle_sample['body']]['title'], 'badge bg-primary-subtle text-primary-emphasis', lang('Body Style'), $bind('body')),
-                )),
-                $heading('h1', $vehicle_title($vehicle_sample_key), 'display-6 fw-semibold mb-2', $bind('title')),
-                $para($vehicle_sample['summary'], 'lead text-body-secondary mb-3 pg-hide-if-empty', $bind('summary')),
-                $el('div', 'mb-4', lang('Facts'), array($vehicle_facts($vehicle_sample_key))),
-                // The photos: the first large, the other three under it.
-                $row(array(
-                    $col(array($vehicle_photo('photo_1', $vehicle_sample_key))),
+                // The head, as a showroom: condition and body style, the name
+                // in the thin type, the summary, the cash price and the two
+                // requests with this car named. It fades in on load.
+                $fx($el('div', 'text-center col-lg-9 mx-auto mb-4', lang('Vehicle Head'), array(
+                    $el('p', 'pg-dl-kicker small text-uppercase fw-semibold text-primary mb-2', lang('Vehicle Condition'), array(
+                        $span($conditions[$vehicle_sample['condition']], '', lang('Vehicle Condition'), $bind('condition')),
+                        $span(' · ', '', lang('Separator')),
+                        $span($bodies[$vehicle_sample['body']]['title'], '', lang('Body Style'), $bind('body')),
+                    )),
+                    $heading('h1', $vehicle_title($vehicle_sample_key), 'pg-dl-type display-4 mb-3', $bind('title')),
+                    $para($vehicle_sample['summary'], 'lead text-body-secondary mb-3 pg-hide-if-empty', $bind('summary')),
+                    $el('p', 'lead mb-4', lang('Price'), array(
+                        $span(lang('Cash price'), 'text-body-secondary me-2', lang('Label')),
+                        $span($vehicle_sample['price_label'], 'pdl-price fw-semibold', lang('Price'), $bind('price_label')),
+                    )),
+                    // Each button opens its request with this car named (?vehicle=).
+                    $el('div', 'd-flex flex-wrap justify-content-center gap-2', lang('Buttons'), array(
+                        $link(lang('Book a Test Drive'), '#', 'btn btn-primary btn-lg px-5', array(),
+                            $vehicle_page_link('test_drive', array('vehicle' => 'title'))),
+                        $link(lang('Apply for Finance'), '#', 'btn btn-secondary btn-lg px-5', array(),
+                            $vehicle_page_link('finance_apply', array('vehicle' => 'title'))),
+                    )),
+                )), array('effect' => 'fade', 'trigger' => 'load', 'duration' => 900)),
+                // The first photo wide, the figures under it, then the other
+                // three photos rising one after another.
+                $fx($el('div', 'mb-5', lang('Main Photo'), array(
+                    $vehicle_photo('photo_1', $vehicle_sample_key, 'ratio ratio-16x9', 'rounded-4 object-fit-cover'),
+                )), array('effect' => 'zoom-out', 'trigger' => 'load', 'duration' => 1200)),
+                $fx($vehicle_figures($vehicle_sample_key), array('effect' => 'slide-up', 'trigger' => 'view', 'stagger' => 120)),
+                $fx($row(array(
                     $col(array($vehicle_photo('photo_2', $vehicle_sample_key . '-2')), '', '', '', '4'),
                     $col(array($vehicle_photo('photo_3', $vehicle_sample_key . '-3')), '', '', '', '4'),
                     $col(array($vehicle_photo('photo_4', $vehicle_sample_key . '-4')), '', '', '', '4'),
-                ), '3', '', 'mb-4'),
+                ), '3', '', 'my-5'), array('effect' => 'slide-up', 'trigger' => 'view', 'stagger' => 100)),
                 $row(array(
                     $col(array(
-                        $el('div', 'pg-hide-if-empty mb-4', lang('Description'), array(
-                            $heading('h2', lang('About this car'), 'h5 fw-semibold mb-2'),
-                            $el('div', 'pg-field-value lh-lg', lang('Value'), array(), array_merge(array('text' => $vehicle_sample['description']), $bind('description'))),
-                        )),
-                        $el('div', 'pg-hide-if-empty p-4 rounded-3 bg-body-tertiary mb-4', lang('Features'), array(
-                            $heading('h2', lang('Features'), 'h5 fw-semibold mb-2'),
-                            $el('div', 'pg-field-value lh-lg', lang('Value'), array(), array_merge(array('text' => implode("\n", $vehicle_sample['features'])), $bind('features'))),
-                        )),
-                        $vehicle_spec($vehicle_sample_key),
-                        $el('div', 'alert alert-light border d-flex gap-2 small mb-0', lang('Note'), array(
-                            $icon('bi-info-circle', 'mt-1'),
-                            $span(lang('Prices, mileage and equipment are given in good faith; please confirm them with us before you buy.'), '', lang('Text')),
-                        )),
+                        $fx($el('div', '', lang('Details'), array(
+                            $el('div', 'pg-hide-if-empty mb-4', lang('Description'), array(
+                                $heading('h2', lang('About this car'), 'pg-dl-type h3 mb-3'),
+                                $el('div', 'pg-field-value lh-lg', lang('Value'), array(), array_merge(array('text' => $vehicle_sample['description']), $bind('description'))),
+                            )),
+                            $el('div', 'mb-4', lang('Facts'), array($vehicle_facts($vehicle_sample_key))),
+                            $el('div', 'pg-hide-if-empty p-4 rounded-3 bg-body-tertiary mb-4', lang('Features'), array(
+                                $heading('h2', lang('Features'), 'h5 fw-semibold mb-2'),
+                                $el('div', 'pg-field-value lh-lg', lang('Value'), array(), array_merge(array('text' => implode("\n", $vehicle_sample['features'])), $bind('features'))),
+                            )),
+                            $vehicle_spec($vehicle_sample_key),
+                            $el('div', 'd-flex gap-2 small text-body-secondary border rounded-3 p-3 mb-0', lang('Note'), array(
+                                $icon('bi-info-circle', 'mt-1'),
+                                $span(lang('Prices, mileage and equipment are given in good faith; please confirm them with us before you buy.'), '', lang('Text')),
+                            )),
+                        )), array('effect' => 'fade', 'trigger' => 'view', 'duration' => 700)),
                     ), '', '8'),
                     $col(array($vehicle_aside($vehicle_sample_key)), '', '4'),
                 ), '4', '', 'g-lg-5'),

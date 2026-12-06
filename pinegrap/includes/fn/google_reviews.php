@@ -172,6 +172,36 @@ function pg_grev_due($entry, $now)
 }
 
 /**
+ * Whether the job reads a language again: due, and asked for by a page
+ * within PG_GREV_KEEP. The job's own reads renew fetched_at, so without the
+ * ask a language once drawn (a bot on a language prefix, a language taken
+ * off the site) would be read, and billed by Google, every hour for good.
+ *
+ * @param array|null $entry fetched_at, tried_at, asked_at
+ * @param int        $now
+ * @return bool
+ */
+function pg_grev_job_due($entry, $now)
+{
+    return is_array($entry) && isset($entry['asked_at']) && ($now - (int) $entry['asked_at'] <= PG_GREV_KEEP)
+        && pg_grev_due($entry, $now);
+}
+
+/**
+ * Whether a page drawing a kept language writes its ask again: at most once
+ * per PG_GREV_FRESH, so pages do not write on every view.
+ *
+ * @param array|null $entry asked_at
+ * @param int        $now
+ * @return bool false when nothing is kept (the page reads, and that read
+ *              is its ask)
+ */
+function pg_grev_ask_stale($entry, $now)
+{
+    return is_array($entry) && ($now - (isset($entry['asked_at']) ? (int) $entry['asked_at'] : 0) > PG_GREV_FRESH);
+}
+
+/**
  * Whether a kept answer may be shown.
  *
  * @param array|null $entry fetched_at, place
@@ -188,16 +218,17 @@ function pg_grev_usable($entry, $now)
  * The stored settings and cache, read once per request.
  *
  * @param array|null $replace the state just written, kept as the request's copy
+ * @param bool       $reload  read the stored entry again
  * @return array key, place_id, cache (language => fetched_at, tried_at,
  *               logged, place)
  */
-function pg_grev_state($replace = null)
+function pg_grev_state($replace = null, $reload = false)
 {
     static $state = null;
 
     if (is_array($replace)) {
         $state = $replace;
-    } elseif ($state === null) {
+    } elseif (($state === null) || $reload) {
         $stored = function_exists('pg_connect_service_get') ? pg_connect_service_get('google_reviews') : array();
         $state = array(
             'key'      => isset($stored['key']) ? (string) $stored['key'] : '',
@@ -207,6 +238,36 @@ function pg_grev_state($replace = null)
     }
 
     return $state;
+}
+
+/**
+ * What a read writes back: its language's entry merged into the state as
+ * stored now, not into the copy the request began with. A read takes up to
+ * ten seconds and the job reads one language after another, so the stored
+ * entry may have changed meanwhile: a Disconnect or another key or place
+ * saved then is never undone (the old place's answer is dropped), and
+ * another language's answer written then stays. Pure.
+ *
+ * @param array  $latest   pg_grev_state() read again
+ * @param string $key      the key the read used
+ * @param string $place_id the Place ID the read used
+ * @param string $language
+ * @param array  $entry    the language's new entry
+ * @param int    $now
+ * @return array|null the state to write; null when nothing is written
+ */
+function pg_grev_state_merge($latest, $key, $place_id, $language, $entry, $now)
+{
+    if (!is_array($latest) || !isset($latest['key'], $latest['place_id']) || ((string) $key === '')
+        || ($latest['key'] !== (string) $key) || ($latest['place_id'] !== (string) $place_id)) {
+        return null;
+    }
+
+    $cache = (isset($latest['cache']) && is_array($latest['cache'])) ? $latest['cache'] : array();
+    $cache[$language] = $entry;
+    $latest['cache'] = pg_grev_cache_prune($cache, $language, $now);
+
+    return $latest;
 }
 
 /**
@@ -314,11 +375,14 @@ function pg_grev_cache_prune(array $cache, $language, $now)
  * copy and is logged once until a read works again.
  *
  * @param string $language
+ * @param bool   $asked    a page asks for it (pg_grev_job_due())
  * @return bool
  */
-function pg_grev_refresh($language)
+function pg_grev_refresh($language, $asked = false)
 {
-    $state = pg_grev_state();
+    // The stored entry, not the request's copy: it may be minutes old in the
+    // job, and writing it back would undo what was saved since.
+    $state = pg_grev_state(null, true);
 
     if (!pg_grev_configured()) {
         return false;
@@ -326,15 +390,17 @@ function pg_grev_refresh($language)
 
     $now = time();
     $entry = isset($state['cache'][$language]) && is_array($state['cache'][$language]) ? $state['cache'][$language] : array();
+    $asked_at = $asked ? $now : (isset($entry['asked_at']) ? (int) $entry['asked_at'] : 0);
     // Marked first, so that requests arriving meanwhile do not ask as well.
     $entry['tried_at'] = $now;
+    $entry['asked_at'] = $asked_at;
     $state['cache'][$language] = $entry;
     pg_grev_state_put($state);
 
     $result = pg_grev_fetch($state['key'], $state['place_id'], $language);
 
     if ($result['ok']) {
-        $entry = array('fetched_at' => $now, 'tried_at' => $now, 'logged' => false, 'place' => $result['place']);
+        $entry = array('fetched_at' => $now, 'tried_at' => $now, 'asked_at' => $asked_at, 'logged' => false, 'place' => $result['place']);
     } else {
         if (empty($entry['logged']) && function_exists('log_activity')) {
             log_activity(lang(array('string' => 'Google reviews could not be read: {var:1}', 'vars' => array($result['error']))), 'SYSTEM');
@@ -347,10 +413,13 @@ function pg_grev_refresh($language)
         }
     }
 
-    $state['cache'][$language] = $entry;
-    $state['cache'] = pg_grev_cache_prune($state['cache'], $language, $now);
+    $merged = pg_grev_state_merge(pg_grev_state(null, true), $state['key'], $state['place_id'], $language, $entry, $now);
 
-    pg_grev_state_put($state);
+    if ($merged === null) {
+        return false;
+    }
+
+    pg_grev_state_put($merged);
 
     return $result['ok'];
 }
@@ -373,16 +442,42 @@ function pg_grev_place()
     $now = time();
 
     if (!pg_grev_usable($entry, $now) && pg_grev_due($entry, $now)) {
-        pg_grev_refresh($language);
+        pg_grev_refresh($language, true);
         $state = pg_grev_state();
         $entry = isset($state['cache'][$language]) ? $state['cache'][$language] : null;
+    } elseif (pg_grev_ask_stale($entry, $now)) {
+        pg_grev_mark_asked($language, $now);
     }
 
     return pg_grev_usable($entry, $now) ? $entry['place'] : null;
 }
 
 /**
- * The general job's pass: every kept language that is due.
+ * Notes that a page asked for a kept language, so the job keeps it fresh.
+ *
+ * @param string $language
+ * @param int    $now
+ */
+function pg_grev_mark_asked($language, $now)
+{
+    $latest = pg_grev_state(null, true);
+
+    if (!pg_grev_configured() || !isset($latest['cache'][$language]) || !is_array($latest['cache'][$language])) {
+        return;
+    }
+
+    $entry = $latest['cache'][$language];
+    $entry['asked_at'] = $now;
+    $merged = pg_grev_state_merge($latest, $latest['key'], $latest['place_id'], $language, $entry, $now);
+
+    if ($merged !== null) {
+        pg_grev_state_put($merged);
+    }
+}
+
+/**
+ * The general job's pass: every kept language that is due and that a page
+ * asked for within PG_GREV_KEEP.
  */
 function pg_grev_job_run()
 {
@@ -394,7 +489,7 @@ function pg_grev_job_run()
     $now = time();
 
     foreach ($state['cache'] as $language => $entry) {
-        if (pg_grev_due($entry, $now)) {
+        if (pg_grev_job_due($entry, $now)) {
             pg_grev_refresh((string) $language);
         }
     }

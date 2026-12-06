@@ -23,6 +23,55 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 $standard_pages = array();
 
+// The map of the firm's offices on the contact page: the "Map of places"
+// block of the palette (Locations: Map of Places) drawn with its own
+// structure, classes and data attributes. assets/js/pg_map.js fills it on
+// the site from the page's form list (the Offices collection, firm_offices
+// below): a card per office with its address, hours, phone and directions,
+// and a map once Site Settings › Features › Maps is on; until then the
+// still picture leaves and the cards take the row. The sample card is the
+// canvas's only; the page drops it.
+$map_picture = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 260" fill="none" aria-hidden="true">'
+    . '<rect width="400" height="260" rx="16" fill="currentColor" fill-opacity=".05"/>'
+    . '<path d="M0 190C80 170 120 215 200 200S330 150 400 170V260H0Z" fill="currentColor" fill-opacity=".1"/>'
+    . '<rect x="250" y="30" width="90" height="60" rx="10" fill="currentColor" fill-opacity=".08"/>'
+    . '<path d="M0 70H400M0 140H400M90 0V260M210 0V260M320 0V260M30 0L180 260" stroke="currentColor" stroke-opacity=".18" stroke-width="6"/>'
+    . '<g fill="currentColor"><path d="M210 112c-11 0-20 9-20 20 0 15 20 36 20 36s20-21 20-36c0-11-9-20-20-20Z"/></g>'
+    . '<g fill="var(--bs-body-bg, #fff)"><circle cx="210" cy="132" r="7"/></g></svg>';
+$map_block = function () use ($el, $heading, $para, $link, $span, $row, $col, $attr, $map_picture) {
+    $sample = $el('li', 'pg-map-card', lang('Place'), array(
+        $heading('h3', lang('Head Office'), 'h6 mb-1'),
+        $para(lang('Sample Street 1, 34000 Istanbul, Türkiye'), 'mb-1'),
+        $para(lang('Mon–Fri 09:00–18:00, Sat by appointment'), 'mb-1 text-body-secondary small'),
+        $link('+90 555 000 00 00', '#', 'd-inline-block mb-2', array(), array('_label' => lang('Phone'))),
+        $el('div', 'd-flex flex-wrap gap-2', lang('Links'), array(
+            $link(lang('Directions'), '#', 'btn btn-sm btn-outline-primary', array(), array('_label' => lang('Directions'))),
+        )),
+    ), array('_attrs' => array($attr('data-pg-map-sample', ''))));
+    return $el('div', '', lang('Map of Places'), array(
+        $el('div', 'mb-4', lang('Search'), array(
+            $el('label', 'form-label', lang('Search Label'), array($span(lang('Search by town, postcode or name'), '', lang('Text'))),
+                array('_attrs' => array($attr('for', 'lw-map-q')))),
+            $el('input', 'form-control', lang('Search Box'), array(), array('_attrs' => array(
+                $attr('type', 'search'), $attr('id', 'lw-map-q'), $attr('data-pg-map-search', ''), $attr('autocomplete', 'off'),
+            ))),
+        )),
+        $row(array(
+            $col(array(
+                $el('div', 'pg-map-picture text-primary', lang('Map Picture'), array(
+                    array('type' => 'content', 'props' => array('contentType' => 'svg', 'html' => $map_picture, 'cssClass' => ''), 'children' => array()),
+                ), array('_attrs' => array($attr('data-pg-map-picture', '')))),
+            ), '', '7'),
+            $col(array(
+                $el('p', 'small text-body-secondary mb-2', lang('Status'), array(), array('_attrs' => array(
+                    $attr('data-pg-map-status', ''), $attr('role', 'status'), $attr('aria-live', 'polite'),
+                ))),
+                $el('ul', 'pg-map-list', lang('Places'), array($sample), array('_attrs' => array($attr('data-pg-map-list', '')))),
+            ), '', '5'),
+        ), '4'),
+    ), array('_attrs' => array($attr('data-pg-map', '')), '_fx' => array('effect' => 'fade', 'trigger' => 'view')));
+};
+
 // Contact: a message to the firm; the staff are told, the sender gets a
 // reply. A legal matter goes to the consultation form instead, which asks
 // what the conflict check needs.
@@ -73,9 +122,13 @@ $standard_pages[] = array(
                                 $icon('bi-telephone', 'text-primary'),
                                 $link('+90 555 000 00 00', 'tel:+905550000000', 'link-body-emphasis text-decoration-none'),
                             )),
-                            $el('p', 'd-flex align-items-center gap-2 mb-4', lang('Email'), array(
+                            $el('p', 'd-flex align-items-center gap-2 mb-2', lang('Email'), array(
                                 $icon('bi-envelope', 'text-primary'),
                                 $link('office@example.com', 'mailto:office@example.com', 'link-body-emphasis text-decoration-none'),
+                            )),
+                            $el('p', 'd-flex align-items-center gap-2 mb-4', lang('Directions'), array(
+                                $icon('bi-signpost', 'text-primary'),
+                                $link(lang('How to get here'), '#getting-here', 'link-body-emphasis'),
                             )),
                             $heading('h3', lang('Office hours'), 'h6 fw-semibold mb-2'),
                             $hours(),
@@ -90,6 +143,15 @@ $standard_pages[] = array(
                         )),
                     ), '', '5'),
                 ), '4', '', 'g-lg-5'),
+            )),
+        )),
+        // Where the firm is: its offices on the map with the way there (the
+        // search marks this section 'Getting Here').
+        $el('section', 'py-5 border-top', lang('Getting Here'), array(
+            $container(array(
+                $section_header(lang('Find us'), lang('Our offices')),
+                $map_block(),
+                $widget('firm_offices'),
             )),
         )),
     )),
@@ -326,6 +388,37 @@ $standard_pages[] = array_merge($mail_settings, array(
 // ── Widgets ─────────────────────────────────────────────────────────────
 
 $standard_widgets = array(
+
+    // The firm's offices under the map, with the way to each: the form list
+    // the map block reads its places from (places.php takes the page's
+    // first form list), public, every office on one page.
+    'firm_offices' => array(
+        'page'   => 'contact',
+        'slug'   => lang('form-list'),
+        'config' => array(
+            'regionType'          => 'form_list_view',
+            'custom_form_page_id' => '{{tab:place_entry}}',
+            'items_per_page'      => 50,
+            'order_by_field'      => 'name',
+            'order_by_direction'  => 'ASC',
+            'empty_message'       => lang('No offices yet.'),
+        ),
+        'tree'   => $widget_root(array(
+            $row(array($loop(array(
+                $col(array(
+                    $el('div', 'd-flex align-items-start gap-3 h-100 p-4 rounded-3 bg-body-tertiary', lang('Office Card'), array(
+                        $icon('bi-signpost-split', 'fs-4 text-primary'),
+                        $el('div', 'min-w-0', lang('Details'), array(
+                            $heading('h3', lang('Head Office'), 'h6 fw-semibold mb-1', $bind('name')),
+                            $el('p', 'pg-hide-if-empty small text-body-secondary mb-0', lang('Getting Here'), array(
+                                $span(lang('Visitor parking in the building\'s garage; the metro station is five minutes away. Ask at reception for the firm.'), 'pg-field-value', lang('Value'), $bind('getting_here')),
+                            )),
+                        )),
+                    )),
+                ), '6'),
+            ))), '4', '', 'mt-4'),
+        )),
+    ),
 
     // The newsletter's own form, on its page: the address and the consent.
     'newsletter_form' => array(

@@ -268,3 +268,50 @@ function test_picture_menu_facts_line()
 	pg_assert_same('File is gone', $out[3]);
 	pg_assert_same('Address · images.example.com', $out[4]);
 }
+
+// Replace on the card hands its pick to software_image_picker(), which the
+// product screen patches to send a pick to the variant strip that last
+// opened the picker (pickerTarget). Replace clears that target first, or
+// after a variant strip's "Choose from Files" the new picture went into
+// that strip and the card's tile was not replaced.
+function test_picture_replace_goes_to_the_card_after_a_variant_strip_pick()
+{
+	$script = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/product_builder.js');
+	$start = strpos($script, 'function replacePicture(');
+	pg_assert_true($start !== false, 'product_builder.js has replacePicture()');
+
+	$end = strpos($script, "\n    }\n", $start);
+	$body = substr($script, $start, $end - $start);
+	$clear = strpos($body, 'pickerTarget = null;');
+	$hand = strpos($body, 'window.software_image_picker(');
+
+	pg_assert_true($hand !== false, 'Replace hands its pick to software_image_picker()');
+	pg_assert_true($clear !== false && $clear < $hand, 'Replace clears the variant strip target before handing its pick on');
+}
+
+// A kind the image engine cannot take (an SVG, an AVIF) has Optimize and
+// the turns greyed and no Scale down: the server refuses each of them on
+// such a file (pg_optimizable_image_types(), pg_file_rotatable_types()).
+// A kind the tile does not know is left to the server.
+function test_picture_menu_greys_the_file_actions_on_a_kind_the_engine_cannot_take()
+{
+	$out = picture_menu_js_run('return [
+		P.entries({ state: "file", edit: true, type: "svg", width: 4000, height: 3000 }, { index: 1, total: 3 }, false, 2400),
+		P.entries({ state: "file", edit: true, type: "tif", width: 4000, height: 3000 }, { index: 1, total: 3 }, false, 2400),
+		P.entries({ state: "file", edit: true, type: "JPG", width: 4000, height: 3000 }, { index: 1, total: 3 }, false, 2400),
+		P.engineTypes
+	];');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array('cover', 'view', 'edit', '-', '~optimize', '~rotate_left', '~rotate_right', '-', 'replace', 'files', '-', 'remove'), $out[0], 'an SVG: Optimize and the turns greyed, no Scale down');
+	pg_assert_same(array('cover', 'view', 'edit', '-', '~optimize', 'rotate_left', 'rotate_right', '-', 'replace', 'files', '-', 'remove'), $out[1], 'a .tif turns but is not optimized');
+	pg_assert_same(array('cover', 'view', 'edit', '-', 'optimize', 'scale', 'rotate_left', 'rotate_right', '-', 'replace', 'files', '-', 'remove'), $out[2], 'the kind is read in any case');
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_file_actions.php');
+
+	pg_assert_same(pg_optimizable_image_types(), $out[3]['optimize'], 'the menu\'s optimizable kinds are the server\'s');
+	pg_assert_same(pg_file_rotatable_types(), $out[3]['rotate'], 'the menu\'s turnable kinds are the server\'s');
+}

@@ -137,14 +137,18 @@ if (($_GET['export'] ?? '') === 'xlsx') {
 }
 
 // ------------------------------------------------------------------ display
+// The figures count every send of the report; the table's Total row only
+// the sends its grouping keeps (a service grouping keeps the bookings).
+$whole = pg_feedback_report_total($kind, $report);
+$whole_score = pg_feedback_report_score_text($kind, $whole['sum']);
+$figures = pg_report_figures_html(array(
+    pg_report_view_figure(($kind === PG_FEEDBACK_NPS) ? lang('NPS') : lang(array('string' => '{var:1} mean', 'vars' => array(lang($kinds[$kind])))), ($whole_score !== '') ? $whole_score : '–', 'bi-emoji-smile', 'blue'),
+    pg_report_view_figure(lang('Answers'), pg_format_number($whole['answered'], 0), 'bi-chat-left-text', 'teal', lang(array('string' => '{var:1} sent', 'vars' => array(pg_format_number($whole['sent'], 0))))),
+    pg_report_view_figure(lang('Answer rate'), ($whole['rate'] !== null) ? lang(array('string' => '{var:1}%', 'vars' => array($whole['rate']))) : '–', 'bi-percent', 'violet'),
+    pg_report_view_figure(lang('Open follow-ups'), pg_format_number($report['open'], 0), 'bi-flag', 'amber', lang(array('string' => '{var:1} low scores', 'vars' => array(pg_format_number($whole['low'], 0))))),
+));
 $total = $fold['total'];
 $score_text = pg_feedback_report_score_text($kind, $total['sum']);
-$figures = pg_report_figures_html(array(
-    pg_report_view_figure(($kind === PG_FEEDBACK_NPS) ? lang('NPS') : lang(array('string' => '{var:1} mean', 'vars' => array(lang($kinds[$kind])))), ($score_text !== '') ? $score_text : '–', 'bi-emoji-smile', 'blue'),
-    pg_report_view_figure(lang('Answers'), pg_format_number($total['answered'], 0), 'bi-chat-left-text', 'teal', lang(array('string' => '{var:1} sent', 'vars' => array(pg_format_number($total['sent'], 0))))),
-    pg_report_view_figure(lang('Answer rate'), ($total['rate'] !== null) ? lang(array('string' => '{var:1}%', 'vars' => array($total['rate']))) : '–', 'bi-percent', 'violet'),
-    pg_report_view_figure(lang('Open follow-ups'), pg_format_number($report['open'], 0), 'bi-flag', 'amber', lang(array('string' => '{var:1} low scores', 'vars' => array(pg_format_number($total['low'], 0))))),
-));
 
 $output_rows = '';
 

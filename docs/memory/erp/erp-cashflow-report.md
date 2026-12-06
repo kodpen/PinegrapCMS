@@ -6,6 +6,8 @@ description: ERP cash flow report: transfers excluded in all-till view, opening 
 ## What are the cash flow report's rules? (phase 5, no schema change)
 Files `includes/erp/cashflow.php`, `erp_cashflow.php` (gate `'cash'`); entry from the ERP menu (`USER_MANAGE_ERP_CASH` block) and the `erp_cash.php` toolbar.
 - Transfers are not flow: in the all-tills view `doc_type = 'transfer'` is excluded (`erp_cashflow_scope_sql()`); in a single till and in the by-till table it is included. The sum of till closings = period closing; if that equality breaks, the rule was violated somewhere.
+- The period's length is calendar days (`date_diff`), never seconds / 86400: that came up a day short across a daylight saving change.
+- By till hides a passive till only when it neither moved in the period nor holds anything (`erp_cashflow_till_listed()`): one holding money is in the opening, so the closings add up.
 - Opening = `opening_balance` of the home-currency tills + the sum of `amount_base` before the period; a foreign-currency till's opening column is NOT added (the `erp_aging_cash_total()` rule). The `balance` cache is not used.
 - Slice keys must be identical on both sides: day `doc_date` ↔ `Y-m-d`; week `YEARWEEK(doc_date, 3)` ↔ `date('oW')` (ISO, Monday); month `DATE_FORMAT '%Y-%m'` ↔ `date('Y-m')`. PHP walks the period day by day so empty slices exist too. Week start via `strtotime('YYYYWwwD')`.
 - Payment method labels are the same five members as in `erp_receipt.php` (cheque included, 4.54); if the `erp_cash_payment_methods()` list changes, change both.

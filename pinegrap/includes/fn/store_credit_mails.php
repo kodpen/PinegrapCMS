@@ -118,11 +118,12 @@ function pg_credit_expiring_moment($expires_at)
 
 /**
  * Whether a card's expiring notice is due in this pass (pure): its moment
- * fell in (last, now], the card has not ended, has something left and was
+ * fell in (last, now], the card can still pay (not ended, something left,
+ * no expiration_date staff set on the gift card screen gone by) and was
  * written before the moment (a card given with less than the notice period
  * left is told nothing more: the issued mail named its last day).
  *
- * @param array $card  balance, expires_at, created_timestamp
+ * @param array $card  balance, expires_at, expiration_date, created_timestamp
  * @param int   $last  the previous pass
  * @param int   $now
  * @return bool
@@ -135,8 +136,7 @@ function pg_credit_expiring_due(array $card, $last, $now)
     return ($moment > 0)
         && ($moment > (int) $last)
         && ($moment <= (int) $now)
-        && ($expires > (int) $now)
-        && ((int) ($card['balance'] ?? 0) > 0)
+        && pg_credit_card_open($card, (int) $now)
         && ((int) ($card['created_timestamp'] ?? 0) <= $moment);
 }
 
@@ -245,6 +245,22 @@ function pg_credit_mail_issued($card_id)
 }
 
 /**
+ * The day an expired card's note line names (pure): the day its end fell
+ * on, so a pass after a stopped job or a full batch does not date the
+ * expiry on its own day; the pass day when no end is known.
+ *
+ * @param int $expires_at
+ * @param int $now
+ * @return string  Y-m-d
+ */
+function pg_credit_expired_on($expires_at, $now)
+{
+    $expires_at = (int) $expires_at;
+
+    return date('Y-m-d', (($expires_at > 0) && ($expires_at <= (int) $now)) ? $expires_at : (int) $now);
+}
+
+/**
  * Close a customer's card whose end has come: its balance becomes 0 over
  * the one read (an order spending it meanwhile wins), a note line keeps what
  * was left, and the audit trail gets a revoke line.
@@ -263,7 +279,7 @@ function pg_credit_expire_card(array $card, $now)
     }
 
     $line = lang(array('string' => 'Store credit expired on {var:1} with {var:2} unused.', 'vars' => array(
-        date('Y-m-d', (int) $now),
+        pg_credit_expired_on((int) ($card['expires_at'] ?? 0), (int) $now),
         html_entity_decode(pg_format_money($left / 100, BASE_CURRENCY_SYMBOL), ENT_QUOTES, 'UTF-8'),
     )));
     $notes = trim((string) $card['notes']);
@@ -317,7 +333,7 @@ function pg_credit_mails_run($now)
     if (pg_config_text_claim('credit_mails_at', $stored, (string) $now)) {
         $days = PG_CREDIT_EXPIRING_DAYS * 86400;
         $rows = db_items(
-            "SELECT id, balance, expires_at, created_timestamp FROM gift_cards
+            "SELECT id, balance, expires_at, expiration_date, created_timestamp FROM gift_cards
             WHERE
                 user_id > 0
                 AND balance > 0

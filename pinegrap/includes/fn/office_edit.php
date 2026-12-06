@@ -4363,11 +4363,15 @@ function pg_office_docx_save($path, $changes, $version, $directory = '')
     $tables = array();
     $picture_bytes = 0;
 
+    // Every entry is a paragraph against the limit, and so is each
+    // paragraph a table entry puts in a cell.
+    $paragraph_count = count($changes);
+
     foreach ($changes as $change) {
         // A row or column put in or deleted, or a table deleted, in the
         // table a paragraph is in (includes/fn/office_docx_table.php).
         if (is_array($change) && !isset($change['p']) && !isset($change['after']) && isset($change['cell'], $change['table'])) {
-            $item = pg_office_docx_table_change_request($change);
+            $item = pg_office_docx_table_change_request($change, $paragraph_count);
 
             if (is_string($item)) {
                 return $fail($item);
@@ -4405,7 +4409,7 @@ function pg_office_docx_save($path, $changes, $version, $directory = '')
             }
 
             if (isset($change['table'])) {
-                $table = pg_office_docx_table_request($change['table']);
+                $table = pg_office_docx_table_request($change['table'], $paragraph_count);
 
                 if (is_string($table)) {
                     return $fail($table);
@@ -4551,6 +4555,10 @@ function pg_office_docx_save_parts($zip, $wanted, $fail, $spool, $added = array(
         if ($links === null) {
             return $fail('unusual');
         }
+
+        // Remove link finds the link character styles by their built-in
+        // name, as their ids are written in the document's language.
+        $links['styles'] = pg_office_docx_link_style_ids(pg_office_xml($zip, 'word/styles.xml', $styles_status));
     }
 
     // Every paragraph is checked before any is written.
@@ -4639,7 +4647,7 @@ function pg_office_docx_save_parts($zip, $wanted, $fail, $spool, $added = array(
             }
         }
 
-        $result = pg_office_docx_paragraphs_add($paragraphs, $added, $kinds, $links, $pictures);
+        $result = pg_office_docx_paragraphs_add($paragraphs, $added, $kinds, $links, $pictures, $deletes);
 
         if (!$result['ok']) {
             return $fail($result['code'], $result['paragraph']);

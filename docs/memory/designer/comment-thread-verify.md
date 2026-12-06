@@ -16,6 +16,9 @@ module: comments
   - calendar event: exists, published, in a calendar of this view (`calendar_event_views_calendars_xref`); for any other one the screen ends in `output_error()` before the comments.
 - Refused although the legacy block draws a form: an address naming nothing (a 404 page), a catalog address naming a product (the block posts `product_group` with the product's id), a crafted `?id=...&from=control_panel` on an event view page.
 
+## Who else asks it?
+- `add_or_remove_watcher.php` (PR #14062), after its page gates, on every add: a refusal is answered with the handler's own sentences; a manager may also add to a record of the widget's form it hides from them. A remove is never refused there. Before, a designed record page took `Submitted_Form` (stored by the enum as `submitted_form`) past the record's access check.
+
 ## What were the symptoms?
 - Designed record page: `item_type=''` (or `product`) landed on the page's own thread, never drawn there, yet sent to moderation and the admin e-mail. The old check asked the widget only for a posted `submitted_form`.
 - Classic pages took any product, group or event id as posted, on any page type: a `product` posted to a standard page was stored and listed there.
@@ -28,7 +31,6 @@ module: comments
 
 ## What is not checked yet?
 - The page's own thread: `''` with any id is taken as posted.
-- `add_or_remove_watcher.php` asks the widget only for a posted `submitted_form` and takes product and event ids as posted.
 
 ## Where is it tested?
 - `tests/comments_test.php`: the table page type x widget x item type, the record and item rules, `pg_comment_classic_item_types()`, no query without a page, the `add_comment.php` wiring.

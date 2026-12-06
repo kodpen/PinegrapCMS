@@ -42,12 +42,16 @@ const PG_REC_EDIT_MAX_FIELDS = 100;
 const PG_REC_EDIT_MAX_LENGTH = 200000;
 
 /**
- * The control a field is edited with in place, '' when it is not edited in
- * place: 'text' (a text box, an e-mail address, a plain text area, a slug),
- * 'rich' (a formatted text area), 'number' (a number kind), 'date' (a date),
- * 'picture' (an image kind of a file upload). Choices, references, rows,
- * files other than pictures, times, signatures and information fields stay
- * on the item's own screen. Pure.
+ * The control a field is edited with, '' when it is not edited from the
+ * Preview: 'text' (a text box, an e-mail address, a plain text area),
+ * 'rich' (a formatted text area), 'number' (a number kind), 'date' (a
+ * date), 'picture' (an image kind of a file upload), 'address' (a slug
+ * kind, the text the record's address is made from), 'choice' (a single
+ * pick list or radio buttons), 'check' (check boxes or a pick list of
+ * several values) and 'reference' (a reference kind, the codes of another
+ * collection's records). Products, pages, rows, files other than pictures,
+ * times, signatures and information fields stay on the item's own screen.
+ * Pure.
  *
  * @param array  $field  form_fields row: type, wysiwyg, multiple
  * @param string $kind   pg_coll_field_kinds() kind of the field, '' for none
@@ -62,12 +66,20 @@ function pg_rec_edit_control($field, $kind = '')
         return ($type === 'file upload') ? 'picture' : '';
     }
 
-    if (in_array($kind, array('reference', 'product', 'page', 'rows'), true)) {
+    if ($kind === 'reference') {
+        return in_array($type, array('text box', 'pick list', 'radio button', 'check box'), true) ? 'reference' : '';
+    }
+
+    if (in_array($kind, array('product', 'page', 'rows'), true)) {
         return '';
     }
 
     if ($kind === 'number') {
         return ($type === 'text box') ? 'number' : '';
+    }
+
+    if ($kind === 'slug') {
+        return ($type === 'text box') ? 'address' : '';
     }
 
     switch ($type) {
@@ -78,9 +90,57 @@ function pg_rec_edit_control($field, $kind = '')
             return !empty($field['wysiwyg']) ? 'rich' : 'text';
         case 'date':
             return 'date';
+        case 'pick list':
+            return !empty($field['multiple']) ? 'check' : 'choice';
+        case 'radio button':
+            return 'choice';
+        case 'check box':
+            return 'check';
     }
 
     return '';
+}
+
+/**
+ * How a field holding several values joins them into the one string the
+ * Preview reads, compares and sends: "\n" between the rows of check boxes
+ * or of a pick list of several values, ',' for a reference text box (one
+ * row holding the codes), '' for a field of one value. Pure.
+ *
+ * @param array  $field    form_fields row: type, multiple
+ * @param string $control  pg_rec_edit_control()
+ * @return string
+ */
+function pg_rec_edit_separator($field, $control)
+{
+    $type = (string) ($field['type'] ?? '');
+
+    if (!in_array($control, array('check', 'reference'), true)) {
+        return '';
+    }
+
+    if (($type === 'check box') || (($type === 'pick list') && !empty($field['multiple']))) {
+        return "\n";
+    }
+
+    return (($control === 'reference') && ($type === 'text box')) ? ',' : '';
+}
+
+/**
+ * A value as the field's form_data rows take it: a list of the non-empty
+ * parts for a field of rows ("\n"), else the string. Pure.
+ *
+ * @param string $value
+ * @param string $separator  pg_rec_edit_separator()
+ * @return string|array
+ */
+function pg_rec_edit_value_rows($value, $separator)
+{
+    if ($separator !== "\n") {
+        return (string) $value;
+    }
+
+    return array_values(array_filter(array_map('trim', explode("\n", (string) $value)), 'strlen'));
 }
 
 /**
@@ -189,17 +249,25 @@ function pg_rec_edit_plan($changes, $current)
 
 /**
  * A field's stored value as the in-place save compares and writes it: a
- * picture as its file id ('' for none), any other control as the data of
- * its first form_data row. Pure.
+ * picture as its file id ('' for none), a field of rows as its rows' data
+ * joined by "\n" in id order, any other control as the data of its first
+ * form_data row. Pure.
  *
- * @param string $control  pg_rec_edit_control()
- * @param array  $rows     the field's form_data rows in id order: data, file_id
+ * @param string $control    pg_rec_edit_control()
+ * @param array  $rows       the field's form_data rows in id order: data, file_id
+ * @param string $separator  pg_rec_edit_separator()
  * @return string
  */
-function pg_rec_edit_stored($control, $rows)
+function pg_rec_edit_stored($control, $rows, $separator = '')
 {
     if (!$rows) {
         return '';
+    }
+
+    if ($separator === "\n") {
+        return implode("\n", array_values(array_filter(array_map(function ($row) {
+            return trim((string) ($row['data'] ?? ''));
+        }, $rows), 'strlen')));
     }
 
     $row = reset($rows);
@@ -234,6 +302,7 @@ function pg_rec_edit_record($form_id)
             forms.reference_code,
             forms.address_name,
             forms.complete,
+            forms.contact_id,
             page.page_folder AS folder_id,
             custom_form_pages.form_name
         FROM forms
@@ -275,6 +344,9 @@ function pg_rec_edit_fields($record)
 
         if ($control !== '') {
             $field['control'] = $control;
+            $field['separator'] = pg_rec_edit_separator($field, $control);
+            $field['options'] = array();
+            $field['reference_page_id'] = (int) ($kinds[(int) $field['id']]['reference_page_id'] ?? 0);
             $field['value'] = '';
             $field['file_name'] = '';
             $fields[(int) $field['id']] = $field;
@@ -284,6 +356,8 @@ function pg_rec_edit_fields($record)
     if (!$fields) {
         return array();
     }
+
+    $fields = pg_rec_edit_with_options($page_id, $fields);
 
     $rows = array();
 
@@ -299,7 +373,7 @@ function pg_rec_edit_fields($record)
     }
 
     foreach ($fields as $id => $field) {
-        $fields[$id]['value'] = pg_rec_edit_stored($field['control'], $rows[$id] ?? array());
+        $fields[$id]['value'] = pg_rec_edit_stored($field['control'], $rows[$id] ?? array(), $field['separator']);
 
         if ($field['control'] === 'rich') {
             $fields[$id]['value'] = pg_rec_edit_rich_out($fields[$id]['value'], PATH);
@@ -311,6 +385,68 @@ function pg_rec_edit_fields($record)
     }
 
     return $fields;
+}
+
+/**
+ * The fields of choices with their options, as value => label in the
+ * form's order: a choice or check box field its option rows, a reference
+ * field the records of the collection it points into
+ * (pg_coll_reference_options()). A choice or check box field with no
+ * option rows (a lone box) has nothing to choose and is left out.
+ *
+ * @param int   $page_id  the form's page
+ * @param array $fields   field id => row with control
+ * @return array
+ */
+function pg_rec_edit_with_options($page_id, $fields)
+{
+    $ids = array();
+
+    foreach ($fields as $id => $field) {
+        if (in_array($field['control'], array('choice', 'check'), true)) {
+            $ids[] = (int) $id;
+        }
+    }
+
+    if ($ids) {
+        foreach ((array) db_items(
+            "SELECT form_field_id, label, value
+            FROM form_field_options
+            WHERE page_id = '" . (int) $page_id . "' AND form_field_id IN (" . implode(',', $ids) . ")
+            ORDER BY sort_order ASC, id ASC") as $option
+        ) {
+            $value = (string) $option['value'];
+            $fields[(int) $option['form_field_id']]['options'][$value] = ((string) $option['label'] !== '') ? (string) $option['label'] : $value;
+        }
+    }
+
+    foreach ($fields as $id => $field) {
+        if ($field['control'] === 'reference') {
+            $fields[$id]['options'] = ($field['reference_page_id'] > 0) ? pg_coll_reference_options($field['reference_page_id']) : array();
+        } elseif (in_array($field['control'], array('choice', 'check'), true) && !$field['options']) {
+            unset($fields[$id]);
+        }
+    }
+
+    return $fields;
+}
+
+/**
+ * A field's options as the Preview reads them: a list of {value, label},
+ * since a code of digits would lose its order as an object key. Pure.
+ *
+ * @param array $options  value => label
+ * @return array
+ */
+function pg_rec_edit_options_out($options)
+{
+    $out = array();
+
+    foreach ((array) $options as $value => $label) {
+        $out[] = array('value' => (string) $value, 'label' => (string) $label);
+    }
+
+    return $out;
 }
 
 /**
@@ -336,6 +472,8 @@ function pg_rec_edit_fields_out($fields)
             'value' => $field['value'],
             'file_name' => $field['file_name'],
             'multiline' => (($field['type'] ?? '') === 'text area') && ($field['control'] === 'text'),
+            'separator' => (string) ($field['separator'] ?? ''),
+            'options' => pg_rec_edit_options_out($field['options'] ?? array()),
         );
     }
 
@@ -391,7 +529,7 @@ function pg_rec_edit_value_refusal($field, $value)
     $length = function_exists('mb_strlen') ? mb_strlen($value, 'UTF-8') : strlen($value);
     $limit = (int) ($field['maxlength'] ?? 0);
 
-    if (($limit <= 0) || !in_array($control, array('text', 'number'), true) || ($limit > PG_REC_EDIT_MAX_LENGTH)) {
+    if (($limit <= 0) || !in_array($control, array('text', 'number', 'address'), true) || ($limit > PG_REC_EDIT_MAX_LENGTH)) {
         $limit = PG_REC_EDIT_MAX_LENGTH;
     }
 
@@ -485,6 +623,7 @@ function pg_rec_edit_record_out($record, $fields)
         'address_name' => (string) $record['address_name'],
         'title' => pg_rec_edit_title($record, $fields),
         'form_name' => (string) $record['form_name'],
+        'complete' => !empty($record['complete']),
     );
 }
 
@@ -575,6 +714,14 @@ function pg_rec_edit_check($record, $fields, $write)
         }
 
         pg_submitted_form_check_field($liveform, $field, $record['page_id'], $pretty_urls, (string) $record['id']);
+
+        if (in_array($field['control'], array('choice', 'check'), true) && !$liveform->check_field_error($id)) {
+            $error = pg_rec_edit_option_refusal($field, $value);
+
+            if ($error !== '') {
+                $liveform->mark_error($id, $error);
+            }
+        }
     }
 
     foreach ($liveform->field_error_texts() as $id => $text) {
@@ -582,6 +729,39 @@ function pg_rec_edit_check($record, $fields, $write)
     }
 
     return array('errors' => $errors, 'liveform' => $liveform);
+}
+
+/**
+ * Why a choice or check box value cannot be kept, '' when it can: each of
+ * its values must be one of the field's options or a value the record
+ * holds now, so an option the list has since lost may stay (as
+ * pg_submitted_form_check_site_rules() lets it on the site). Pure.
+ *
+ * @param array  $field  label, type, separator, options (value => label),
+ *                       value (the stored one)
+ * @param string $value
+ * @return string  HTML, as a liveform message
+ */
+function pg_rec_edit_option_refusal($field, $value)
+{
+    $separator = (string) ($field['separator'] ?? '');
+    $kept = (array) pg_rec_edit_value_rows((string) ($field['value'] ?? ''), "\n");
+    $allowed = array_merge(array_map('strval', array_keys((array) ($field['options'] ?? array()))), $kept);
+    $values = ($separator === "\n") ? pg_rec_edit_value_rows($value, $separator) : array((string) $value);
+
+    foreach ($values as $one) {
+        if (($one !== '') && !in_array($one, $allowed, true)) {
+            $label = (string) ($field['label'] ?? '');
+
+            if (function_exists('pg_tr_label')) {
+                $label = pg_tr_label($label);
+            }
+
+            return lang(array('string' => 'Please choose a valid option for {var:1}', 'vars' => h($label)));
+        }
+    }
+
+    return '';
 }
 
 /**
@@ -600,7 +780,7 @@ function pg_rec_edit_liveform($fields, $write)
 
     foreach ($fields as $id => $field) {
         if ($field['control'] !== 'picture') {
-            $liveform->assign_field_value($id, array_key_exists($id, $write) ? $write[$id] : $field['value']);
+            $liveform->assign_field_value($id, pg_rec_edit_value_rows(array_key_exists($id, $write) ? $write[$id] : $field['value'], $field['separator'] ?? ''));
         }
     }
 
@@ -810,6 +990,213 @@ function pg_rec_edit_write($user, $record, $fields, $write, $liveform)
     if (!empty($record['complete']) && function_exists('pg_tr_records_saved')) {
         pg_tr_records_saved($record['page_id'], $user_id);
     }
+}
+
+/**
+ * Publishes an item saved for later from the Preview's foot bar: marks it
+ * complete by the rule of its own screen's Convert Complete and the list's
+ * Status (pg_submitted_form_complete(): every required field filled, its
+ * revision, the custom form's e-mails and programme entry), with the
+ * designer as the revision's source. Under the item's lock, so a save and
+ * a publish of one item run one after the other.
+ *
+ * @param array $user
+ * @param int   $form_id
+ * @return array status (published, unchanged, approval, denied, missing,
+ *               invalid, refused); message; record and fields when the
+ *               item is read
+ */
+function pg_rec_edit_publish($user, $form_id)
+{
+    $form_id = (int) $form_id;
+
+    if ($form_id <= 0) {
+        return array('status' => 'missing', 'message' => lang('This item could not be found.'));
+    }
+
+    $lock = pg_rec_edit_lock_name($form_id);
+
+    if ((int) db_value("SELECT GET_LOCK('" . e($lock) . "', 10)") !== 1) {
+        return array('status' => 'refused', 'message' => lang('Someone else is saving this item. Please try again.'));
+    }
+
+    $answer = pg_rec_edit_publish_locked($user, $form_id);
+
+    db("SELECT RELEASE_LOCK('" . e($lock) . "')");
+
+    return $answer;
+}
+
+/**
+ * pg_rec_edit_publish() inside the item's lock.
+ *
+ * @param array $user
+ * @param int   $form_id
+ * @return array
+ */
+function pg_rec_edit_publish_locked($user, $form_id)
+{
+    $record = pg_rec_edit_record($form_id);
+
+    if (!$record) {
+        return array('status' => 'missing', 'message' => lang('This item could not be found.'));
+    }
+
+    $rights = pg_rec_edit_rights($user, $record);
+
+    if (!$rights['may']) {
+        return array('status' => 'denied', 'message' => lang('Access denied.'));
+    }
+
+    if ($rights['waits']) {
+        return array('status' => 'approval', 'message' => lang('Content changes wait for approval on this site, so this item is not changed from the Preview.'));
+    }
+
+    if (!empty($record['complete'])) {
+        $fields = pg_rec_edit_fields($record);
+
+        return array('status' => 'unchanged', 'message' => '', 'record' => pg_rec_edit_record_out($record, $fields), 'fields' => pg_rec_edit_fields_out($fields));
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_list_edit.php');
+
+    $refusal = pg_submitted_form_complete($record, (int) $user['id'], 'designer');
+
+    if ($refusal !== '') {
+        return array('status' => 'invalid', 'message' => $refusal);
+    }
+
+    log_activity(lang(array(
+        'string' => 'submitted form (form name: {var:1}, reference code: {var:2}) was completed in the Page Design Studio',
+        'vars' => array((string) $record['form_name'], (string) $record['reference_code']),
+    )), (string) ($user['username'] ?? ''));
+
+    if (function_exists('pg_tr_records_saved')) {
+        pg_tr_records_saved($record['page_id'], (int) $user['id']);
+    }
+
+    $record = pg_rec_edit_record($record['id']) ?: $record;
+    $fields = pg_rec_edit_fields($record);
+
+    return array(
+        'status' => 'published',
+        'message' => '',
+        'record' => pg_rec_edit_record_out($record, $fields),
+        'fields' => pg_rec_edit_fields_out($fields),
+    );
+}
+
+/**
+ * The fields with the unsaved values the Preview holds in place of the
+ * stored ones; a value sent for a field not edited in place is left out.
+ * Pure.
+ *
+ * @param array $fields   pg_rec_edit_fields()
+ * @param array $changes  pg_rec_edit_changes()
+ * @return array
+ */
+function pg_rec_edit_draft_fields($fields, $changes)
+{
+    foreach ((array) $changes as $id => $change) {
+        if (isset($fields[$id])) {
+            $fields[$id]['value'] = (string) $change['value'];
+        }
+    }
+
+    return $fields;
+}
+
+/**
+ * The text the first field of an RSS role gives the record's head (the
+ * description is the meta description), as plain text; null when the form
+ * has no field of that role. Pure.
+ *
+ * @param array  $fields  pg_rec_edit_fields()
+ * @param string $role    'title', 'description'
+ * @return string|null
+ */
+function pg_rec_edit_rss_text($fields, $role)
+{
+    foreach ((array) $fields as $field) {
+        if ((string) ($field['rss_field'] ?? '') === (string) $role) {
+            $text = html_entity_decode(strip_tags((string) $field['value']), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+
+            return trim(preg_replace('~\s+~u', ' ', $text));
+        }
+    }
+
+    return null;
+}
+
+/**
+ * "Warnings for this post": the record's SEO issues checked on the record
+ * as the Preview holds it, its unsaved values in place
+ * (pg_seo_record_draft_check()). The body is the Preview's own markup, the
+ * framed edits in it; the head's title and description are those of the
+ * Preview with the record's unsaved title and description put in, since the
+ * head is drawn from the stored values (and a draft's head carries no
+ * description at all). Nothing is written.
+ *
+ * @param array $user
+ * @param int   $form_id
+ * @param array $request  body (the Preview's body markup), head_title,
+ *                        head_description, changes (field_id, value, base)
+ * @return array status (ok, missing, denied, invalid), warnings
+ */
+function pg_rec_edit_warnings($user, $form_id, $request)
+{
+    $record = pg_rec_edit_record($form_id);
+
+    if (!$record) {
+        return array('status' => 'missing', 'message' => lang('This item could not be found.'));
+    }
+
+    if (!pg_rec_edit_rights($user, $record)['may']) {
+        return array('status' => 'denied', 'message' => lang('Access denied.'));
+    }
+
+    $changes = array();
+
+    if (!empty($request['changes'])) {
+        $changes = pg_rec_edit_changes($request['changes']);
+
+        if (!is_array($changes)) {
+            return array('status' => 'invalid', 'message' => $changes);
+        }
+    }
+
+    $text = function ($key, $limit) use ($request) {
+        $value = (isset($request[$key]) && is_string($request[$key])) ? $request[$key] : '';
+
+        return (strlen($value) > $limit) ? substr($value, 0, $limit) : $value;
+    };
+
+    $fields = pg_rec_edit_fields($record);
+    $draft = pg_rec_edit_draft_fields($fields, $changes);
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/seo_draft.php');
+
+    $title = pg_seo_record_draft_title($text('head_title', 2000), pg_rec_edit_title($record, $fields), pg_rec_edit_title($record, $draft));
+    $description = pg_rec_edit_rss_text($draft, 'description');
+    // A record without an address name is reached by its reference code.
+    $address = ((string) $record['address_name'] !== '') ? (string) $record['address_name'] : (string) $record['reference_code'];
+
+    foreach ($draft as $field) {
+        if ($field['control'] === 'address') {
+            $address = (string) $field['value'];
+            break;
+        }
+    }
+
+    return array(
+        'status' => 'ok',
+        'warnings' => pg_seo_record_draft_check(
+            (int) $record['id'],
+            $text('body', 2000000),
+            $title,
+            ($description === null) ? $text('head_description', 2000) : $description,
+            $address),
+    );
 }
 
 /**

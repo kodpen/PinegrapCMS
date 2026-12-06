@@ -13,7 +13,7 @@ description: Dashboard sales map widget 1 data side: files, map assets, adding a
 ## Where are the map files, and how is a region named and matched?
 - Maps in `assets/maps/`: `world-countries.svg` (path id = ISO 3166-1 alpha-2), `tr-regions.svg` (ISO 3166-2). Source Natural Earth (public domain). Natural Earth's own region names are NOT used (spellings like "Zinguldak", "Kinkkale", "K. Maras"); only geometry and ISO code are taken.
 - Region name from three sources, in this order: the country's map table -> the store's `states` table ("TX" -> "Texas") -> the raw order value.
-- Country name goes through `lang()`; **the value sent to the filter is the raw stored name**.
+- Country name goes through `lang()`; the Country field gets the raw stored name, and the link adds its code (`billing_country_code`) for the exact match (`commerce/orders-list-exact-country.md`).
 - Matching via `pg_sales_map_normalize()`: strips accents, case, whitespace, punctuation. Transliterate **first**, `mb_strtolower` **after** (the `pg_transliterate_to_ascii` rule). Field spellings live in `pg_sales_map_aliases()` (Afyon, İçel, Urfa, Maraş...).
 
 ## Which view opens first?
@@ -23,7 +23,7 @@ description: Dashboard sales map widget 1 data side: files, map assets, adding a
 
 ## Where do the numbers come from?
 - Same definition as the Sales Report "Billing State" summary: `orders.billing_country` / `billing_state`, `status IN ('complete','exported')`, no type filter. Links go to `view_orders.php` with `type=any`.
-- **The country filter gets the name, not the code**: that filter also searches the name with LIKE, so `US` would also bring Belarus orders.
+- **The Country field gets the name, never the code alone**: its free text matches part of a name, so `US` would also bring Belarus orders. The link sends the code in `billing_country_code` beside it, which makes the list match that one country (#13388).
 - Colour steps are quantile (`pg_sales_map_steps()`, same function for country and region). Sales are skewed; equal-width ranges would drop everything but the dominant place into the palest step.
 - All six combinations (2 views x 3 periods) are produced from a single query and embedded; the switches make no new request. The right list's rows are also built in PHP, since the only definition of a dashboard row is `pg_widget_row()`. Map files are downloaded on demand and kept as a layer.
 

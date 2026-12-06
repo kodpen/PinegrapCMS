@@ -22,7 +22,7 @@ function test_erp_stock_low_filter_matches_the_counter()
 	$start = strpos($source, 'function erp_stock_minimum_rows(');
 	$body = substr($source, $start, strpos($source, "\n}", $start) - $start);
 
-	pg_assert_contains("\$where[] = \"m.min_quantity > 0 AND p.enabled = '1' AND p.inventory_quantity <= m.min_quantity\";", $body, 'low filter keeps to products on sale');
+	pg_assert_contains('$where[] = erp_stock_low_sql();', $body, 'low filter keeps to products on sale');
 }
 
 function test_erp_stock_movements_title_without_a_cost()

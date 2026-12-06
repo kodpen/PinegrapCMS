@@ -150,6 +150,21 @@ function pg_shipment_date($value)
 }
 
 /**
+ * The ship_date an order.shipped event carries: the day, or null for none.
+ * A date cleared on the order screen arrives as '' and an empty DATE column
+ * reads back as '0000-00-00'; the event's field list promises null for both.
+ *
+ * @param  mixed $value
+ * @return string|null
+ */
+function pg_shipment_event_ship_date($value)
+{
+    $day = pg_shipment_date($value);
+
+    return ($day !== '') ? $day : null;
+}
+
+/**
  * The moment written for something that happened on a calendar day.
  *
  * Today is now. An earlier day is its noon: the row keeps a unix time, the
@@ -226,9 +241,13 @@ function pg_arrival_date_passed($date, $today)
 
 /**
  * SQL condition for the arrival dates a visitor is offered: enabled, started
- * today or earlier and not past the end of their last day. Both the list the
- * shipping step shows and the check of a posted id use it, so an id the list
- * never showed (disabled, not yet started, ended) is refused.
+ * today or earlier, not past the end of their last day, and with a fixed
+ * arrival day not before today (no shipping method can meet a passed day; a
+ * custom arrival date and an As soon as possible one, 0000-00-00, have no
+ * fixed day). CURRENT_DATE() is the site's date: init.php sets the database
+ * time zone to the site's. Every checkout list and the check of a posted id
+ * use it, so an id the list never showed (disabled, not yet started, ended,
+ * its day passed) is refused.
  *
  * @param  string $end_of_day_time ECOMMERCE_END_OF_DAY_TIME (H:i or H:i:s)
  * @return string
@@ -241,7 +260,8 @@ function pg_arrival_dates_offered_sql($end_of_day_time)
         $end_of_day_time = '23:59:59';
     }
 
-    return "(status = 'enabled') AND (start_date <= CURRENT_DATE()) AND (concat(end_date, ' " . $end_of_day_time . "') > NOW())";
+    return "(status = 'enabled') AND (start_date <= CURRENT_DATE()) AND (concat(end_date, ' " . $end_of_day_time . "') > NOW())"
+        . " AND ((custom = 1) OR (arrival_date = '0000-00-00') OR (arrival_date >= CURRENT_DATE()))";
 }
 
 /**
@@ -1215,8 +1235,8 @@ function pg_shipment_status_class($status)
  * Labels are escaped here, because the select prints them as they are.
  *
  * A carrier the row keeps as typed (one the store does not know) is offered
- * too, so saving the screen keeps it; its value is escaped like its label,
- * because the select prints values as they are as well.
+ * too, so saving the screen keeps it; its value stays raw, because the
+ * select escapes values itself.
  *
  * @param  string $automatic the carrier name "Automatic" resolves to, or ''
  * @param  string $typed     the row's carrier when it is no key, or ''
@@ -1238,7 +1258,7 @@ function pg_shipment_carrier_options($automatic, $typed = '')
     }
 
     if (($typed !== '') && !isset($carriers[$typed])) {
-        $options[h($typed)] = h($typed);
+        $options[h($typed)] = $typed;
     }
 
     return $options;
@@ -2321,6 +2341,43 @@ function pg_shipping_report_period($given_start, $given_end, $stored_start, $sto
     }
 
     return array($today, gmdate('Y-m-d', strtotime($today . ' 00:00:00 UTC') + 13 * 86400));
+}
+
+/**
+ * The first and last day the shipping report's "Before", "After" and "Total"
+ * heading links open in the orders list: the earliest and latest ship date
+ * the report counted, and at least the day before the period and the day
+ * after it, so each link's range runs forward. Bound at fixed years (2000 and
+ * 2030), a line shipping later was counted under "After" and "Total" while
+ * the list the heading opened left its order out. Pure.
+ *
+ * @param array  $order_items rows with 'ship_date' (YYYY-MM-DD)
+ * @param string $start_date  the period's first day, YYYY-MM-DD
+ * @param string $end_date    the period's last day, YYYY-MM-DD
+ * @return string[] array(first, last), YYYY-MM-DD
+ */
+function pg_shipping_report_link_bounds(array $order_items, $start_date, $end_date)
+{
+    $first = gmdate('Y-m-d', strtotime($start_date . ' 00:00:00 UTC') - 86400);
+    $last = gmdate('Y-m-d', strtotime($end_date . ' 00:00:00 UTC') + 86400);
+
+    foreach ($order_items as $order_item) {
+        $date = (string) ($order_item['ship_date'] ?? '');
+
+        if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) !== 1 || ($date === '0000-00-00')) {
+            continue;
+        }
+
+        if ($date < $first) {
+            $first = $date;
+        }
+
+        if ($date > $last) {
+            $last = $date;
+        }
+    }
+
+    return array($first, $last);
 }
 
 /**

@@ -66,8 +66,10 @@ function pg_chat_request_from_customer($message, $initiator_user_id)
 }
 
 /**
- * The request's subject (pure): the customer's first words on one line, cut
- * at a word, or "Live chat #<id>" when the customer wrote none.
+ * The request's subject (pure): the customer's first words on one line
+ * without conversation tags, cut at a word, or "Live chat #<id>" when the
+ * customer wrote none. A typed [#T<n>] is dropped because the intake would
+ * join the mail to that conversation by the guest's unverified address.
  *
  * @param string $first_text the customer's first message
  * @param int    $chat_id
@@ -76,7 +78,7 @@ function pg_chat_request_from_customer($message, $initiator_user_id)
  */
 function pg_chat_request_subject($first_text, $chat_id, $fallback)
 {
-    $text = trim(preg_replace('/\s+/u', ' ', (string) $first_text));
+    $text = trim(preg_replace('/\s+/u', ' ', pg_support_form_subject_untagged($first_text)));
 
     if ($text === '') {
         return (string) $fallback;

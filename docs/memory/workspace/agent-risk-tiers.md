@@ -16,6 +16,7 @@ description: Agent risk tiers (agent_tiers.php, A7): the tier of a change, when 
 ## How is it undone?
 - Journal: the `ws_ai_changes` row itself (decision #8243, `workflow/decisions-made-schema-13.md`): `status` gains `undone`, `applied_by_kind`, `undone_by`, `undone_at` (`upgrade_2026_11_0_ws_agent_undo()`, enum widened from what is there). No new table: the before values are already in `fields`.
 - `ws_agent_change_undo()` (panel action `ws_agent_change_undo`, the card's Undo button): a member who may post in the channel and `ws_change_allowed()` the kind, within 7 days of `decided_at` (`WS_AGENT_UNDO_SECONDS`, `ws_agent_undo_open()`). `ws_agent_undo_reverse()`: an update is written back from `from`, checked against `to`; a create is deleted (only kinds with `delete`); a tier 3 change or a field with no column cannot be undone. The swapped row goes through `ws_change_apply_record_check()`, so a record changed since refuses ("The record changed after this change..."). Claimed by a conditional UPDATE to `undone`, given back to `applied` when the write fails; a locked decision under the answer says it was undone.
+- Also an assistant job's change (`assist`, `ws_agent_undo_kinds()`): `workspace-flows-assist-applies.md`.
 - Not an API route or MCP tool: undoing is a person's act on the card. `GET /workspace/changes` shows status `undone`.
 
 ## Does a share link need a card?

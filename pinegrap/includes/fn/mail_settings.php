@@ -152,7 +152,7 @@ function pg_mail_settings_connect_buttons(array $providers, $key, $has_accounts)
 /**
  * The TXT record the DKIM row of Sending domain offers: the generated key under the selector
  * and domain mail is signed with now (email() falls back to "pinegrap" and the
- * domain of the site's address). The stored record keeps the names the key
+ * domain of the site's address, also for the default config's example.com). The stored record keeps the names the key
  * was generated with, and a selector changed since would send the operator to
  * publish it where no signature points.
  *
@@ -171,8 +171,7 @@ function pg_mail_settings_dkim_shown_record($stored, $selector, $domain, $email_
     }
 
     $selector = ((string) $selector !== '') ? (string) $selector : 'pinegrap';
-    $at = strrchr((string) $email_address, '@');
-    $domain = ((string) $domain !== '') ? (string) $domain : (($at !== false) ? substr($at, 1) : '');
+    $domain = pg_mail_sending_domain($domain, $email_address);
 
     return pg_dkim_txt_record($selector, $domain, $key);
 }
@@ -231,6 +230,31 @@ function pg_mail_settings_mailchimp_reason($message, $key)
     }
 
     return trim($reason);
+}
+
+/**
+ * config.php with the campaign job switch as one real boolean define. The
+ * quoted forms ('true', 'false', '1') written by older versions or by hand are
+ * removed first, because the string 'false' is truthy and could never switch
+ * the job off; an unquoted true, false or number is replaced in place, since a
+ * second define beside it would be ignored by PHP and the switch would never
+ * take. Pure.
+ *
+ * @param string $content config.php
+ * @param bool   $on
+ * @return string
+ */
+function pg_mail_settings_job_define($content, $on)
+{
+    $line = "define('EMAIL_CAMPAIGN_JOB', " . ($on ? 'true' : 'false') . ');';
+    $content = preg_replace("/[ \t]*define\s*\(\s*'EMAIL_CAMPAIGN_JOB'\s*,\s*'[^']*'\s*\);\r?\n?/i", '', (string) $content);
+    $unquoted = "/define\s*\(\s*'EMAIL_CAMPAIGN_JOB'\s*,\s*(?:true|false|[0-9]+)\s*\);/i";
+
+    if (preg_match($unquoted, $content)) {
+        return preg_replace($unquoted, $line, $content, 1);
+    }
+
+    return pg_config_insert_line($content, $line);
 }
 
 /**
@@ -347,7 +371,7 @@ function pg_mail_settings_save(array $post, $liveform)
         $was = defined($key) ? (string) constant($key) : '';
 
         if ($key === 'EMAIL_CAMPAIGN_JOB') {
-            $was = (defined($key) && ((constant($key) === true) || (constant($key) === 'true'))) ? 'true' : 'false';
+            $was = email_campaign_job_enabled() ? 'true' : 'false';
         }
 
         $audit_before[$field] = $was;
@@ -360,18 +384,8 @@ function pg_mail_settings_save(array $post, $liveform)
             $audit_after[$field] = $value;
         }
 
-        // The job switch is stored as a real boolean. The quoted forms 'true'
-        // and 'false' written by older versions are removed first, because the
-        // string 'false' is truthy and could never switch the job off.
         if ($key === 'EMAIL_CAMPAIGN_JOB') {
-            $value = ($value === 'true') ? 'true' : 'false';
-            $config_file_content = preg_replace("/[ \t]*define\s*\(\s*'$key'\s*,\s*'[^']*'\s*\);\r?\n?/i", '', $config_file_content);
-
-            if (preg_match("/define\s*\(\s*'$key'\s*,\s*(?:true|false)\s*\);/i", $config_file_content)) {
-                $config_file_content = preg_replace("/define\s*\(\s*'$key'\s*,\s*(?:true|false)\s*\);/i", "define('$key', $value);", $config_file_content);
-            } else {
-                $config_file_content = pg_config_insert_line($config_file_content, "define('$key', $value);");
-            }
+            $config_file_content = pg_mail_settings_job_define($config_file_content, $value === 'true');
 
             continue;
         }

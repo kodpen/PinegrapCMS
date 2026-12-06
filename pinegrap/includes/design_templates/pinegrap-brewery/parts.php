@@ -644,6 +644,7 @@ $footer = function () use ($el, $para, $link, $icon, $span, $heading, $styles, $
                     $list(array(
                         $link(lang('Taproom'), '{{page:taproom}}', $plain),
                         $link(lang('Events'), '{{page:events}}', $plain),
+                        $link(lang('Calendar'), '{{page:calendar}}', $plain),
                         $link(lang('Brewery Tours'), '{{page:tours}}', $plain),
                         $link(lang('Private Tastings'), '{{page:book_online}}', $plain),
                         $link(lang('My Tour Bookings'), '{{page:my_bookings}}', $plain),

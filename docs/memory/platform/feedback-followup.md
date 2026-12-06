@@ -12,6 +12,7 @@ module: feedback_followup
 ## When does a low score get a follow-up?
 - `pg_feedback_followup_due()`: band low now, not low before (first answer, or changed from a higher score), and the row has no `owner_user_id` and no `task_id`. Low, high, then low again opens no second task.
 - Owner: `pg_feedback_followup_owner()` reads the form's `form_editor_user_id` or the conversation's `assignee_id`, then `pg_feedback_owner()` (booking staff, else the survey's fallback user).
+- A deleted or disabled user counts as none (`pg_feedback_followup_owner_pick()`): the fallback user, else nobody.
 - The owner is claimed on the row by a conditional UPDATE; with no owner only the transition guards a repeat.
 
 ## What does the follow-up make?
@@ -22,8 +23,7 @@ module: feedback_followup
 - Then `feedback.detractor` (`pg_feedback_detractor_payload()`: the received fields without `first`, plus `owner_id`, `task_id`). Its `comment` may be empty when the score came first; the next `feedback.received` carries it.
 
 ## And the 48-hour escalation?
-- `pg_feedback_job_run()` calls `pg_feedback_escalation_run()` every run, before the sending-hours check: tasks still todo, doing or waiting 48 hours after their `created_at`, `escalated_at` 0, the survey's `escalation_user_id` set (`pg_feedback_escalation_due()`), answers of the last 90 days read by the (`survey_id`, `answered_at`) key, 200 a run.
-- `escalated_at` is claimed first, then the user is added by `ws_task_set_assignees()` as the task's creator: the "assigned" notice tells them.
+- `platform/feedback-escalation.md`.
 
 ## How is the outcome kept?
 - `outcome`: 1 Called back, 2 Solved, 3 Not reached (`pg_feedback_outcomes()`).
@@ -36,4 +36,4 @@ module: feedback_followup
 
 Test: `tests/feedback_followup_test.php`.
 
-Related: docs/memory/platform/feedback-answer.md, docs/memory/workspace/workspace-followups.md, docs/memory/api/api-webhook-events.md, docs/memory/platform/feedback-loop.md
+Related: docs/memory/platform/feedback-escalation.md, docs/memory/platform/feedback-answer.md, docs/memory/workspace/workspace-followups.md, docs/memory/api/api-webhook-events.md, docs/memory/platform/feedback-loop.md

@@ -88,6 +88,50 @@ function test_place_list_records_query()
 	pg_assert_same(500, PG_PLACE_LIST_MAX);
 }
 
+// The answer's order is the list's: a record statistic read for its detail
+// page and its second order, so a capped list gives the records it shows.
+function test_place_list_order_follows_the_list()
+{
+	$lookup = function ($name) {
+		return ($name === 'city') ? array('id' => 31, 'type' => 'text box', 'multiple' => 0, 'collection_kind' => '') : null;
+	};
+
+	$views = pg_place_list_order(42, array('order_by_field' => 'number_of_views', 'detail_page_id' => 9), $lookup, false);
+	pg_assert_contains('number_of_views', $views['sql'], 'the most viewed first, as the list');
+	pg_assert_contains("page_id = '9'", $views['sql']);
+
+	$two = pg_place_list_order(42, array('order_by_field' => 'submitted_form_id', 'order_by_direction' => 'ASC', 'order_by_2_field' => 'city', 'order_by_2_direction' => 'DESC'), $lookup, false);
+	pg_assert_same(0, strpos($two['sql'], 'forms.id ASC, '), 'the first order first');
+	pg_assert_contains('sort_data2', $two['join'], 'the second order joins its own field');
+
+	$none = pg_place_list_order(42, array('order_by_field' => 'number_of_views'), $lookup, false);
+	pg_assert_same('forms.submitted_timestamp DESC, forms.id DESC', $none['sql'], 'without a detail page the list keeps its date order');
+
+	$gone = pg_place_list_order(42, array('order_by_field' => 'nope', 'order_by_direction' => 'ASC'), $lookup, false);
+	pg_assert_same('forms.submitted_timestamp ASC, forms.id ASC', $gone['sql']);
+}
+
+// The records a list shows: its "one per submitter", its offset and its
+// "at most" setting hold the answer to the same records.
+function test_place_list_records_query_follows_the_list_window()
+{
+	$clause = array('join' => '', 'where' => '');
+	$order = array('sql' => 'forms.id DESC', 'join' => '');
+
+	$plain = pg_place_list_records_sql(42, $clause, $order, array());
+	pg_assert_contains('LIMIT ' . (PG_PLACE_LIST_MAX + 1) . ' OFFSET 0', $plain);
+	pg_assert_true(strpos($plain, 'newer_form') === false);
+
+	$one = pg_place_list_records_sql(42, $clause, $order, array('one_per_submitter' => true));
+	pg_assert_contains('newer_form.user_id = forms.user_id', $one, 'each submitter\'s newest record only, as the list');
+
+	$capped = pg_place_list_records_sql(42, $clause, $order, array('max_results' => 3, 'offset' => 2));
+	pg_assert_contains('LIMIT 3 OFFSET 2', $capped, 'a list showing three records after two gives those three');
+
+	$big = pg_place_list_records_sql(42, $clause, $order, array('max_results' => 2000, 'offset' => '-4'));
+	pg_assert_contains('LIMIT ' . (PG_PLACE_LIST_MAX + 1) . ' OFFSET 0', $big, 'a cap above the bound keeps the bound and its cut');
+}
+
 function test_place_list_item_and_cut_note()
 {
 	$roles = pg_place_list_field_roles(place_list_test_fields());

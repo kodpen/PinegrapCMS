@@ -114,3 +114,87 @@ function test_orders_list_country_codes_by_label()
 	pg_assert_contains("pg_order_country_filter_sql('orders.billing_country'", $source, 'billing filter');
 	pg_assert_contains("pg_order_country_filter_sql('ship_tos.country'", $source, 'shipping filter');
 }
+
+// Stored country text => ISO code by the shipped names alone, as
+// pg_sales_map_country_code() resolves a name with no countries table.
+function pg_test_order_country_resolve($text)
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/sales_map.php');
+
+	$countries = pg_sales_map_iso_countries();
+	$upper = strtoupper(trim((string) $text));
+
+	if (isset($countries[$upper])) {
+		return $upper;
+	}
+
+	foreach ($countries as $code => $name) {
+		if (strtoupper($name) === $upper) {
+			return $code;
+		}
+	}
+
+	return '';
+}
+
+// A sales map link opens one country exactly: Niger's values never take
+// Nigeria's, for every country whose name is part of another's.
+function test_orders_list_country_exact_match()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/sales_map.php');
+
+	$resolve = 'pg_test_order_country_resolve';
+	$stored = array('NE', 'Niger', 'NG', 'Nigeria', 'niger', '');
+
+	pg_assert_same(array('NE', 'Niger', 'niger'), pg_order_country_spellings('NE', $stored, $resolve), 'Niger without Nigeria');
+	pg_assert_same(array('NG', 'Nigeria'), pg_order_country_spellings('ng', $stored, $resolve), 'Nigeria alone');
+
+	pg_assert_same('NE', pg_order_country_exact_code('NE', 'Niger', $resolve), 'the link keeps its country');
+	pg_assert_same('NE', pg_order_country_exact_code('ne', ' niger ', $resolve), 'the same name in other case');
+	pg_assert_same('', pg_order_country_exact_code('NE', 'Nige', $resolve), 'an edited field is free text again');
+	pg_assert_same('', pg_order_country_exact_code('NE', '', $resolve), 'a cleared field drops it');
+	pg_assert_same('', pg_order_country_exact_code('', 'Niger', $resolve), 'no code, no exact country');
+
+	$countries = pg_sales_map_iso_countries();
+	$pairs = 0;
+
+	foreach ($countries as $code => $name) {
+		foreach ($countries as $other_code => $other_name) {
+			if (($code === $other_code) || (stripos($other_name, $name) === false)) {
+				continue;
+			}
+
+			$pairs++;
+			$spellings = pg_order_country_spellings($code, array($name, $other_name, $other_code), $resolve);
+
+			pg_assert_same(array($code, $name), $spellings, $name . ' without ' . $other_name);
+			pg_assert_same($code, pg_order_country_exact_code($code, $name, $resolve), $name . ' stays exact');
+		}
+	}
+
+	pg_assert_true($pairs >= 8, 'the names inside others are checked (Niger, Guinea, Dominica, Oman, Mali, Sudan, Congo)');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_orders.php');
+	pg_assert_contains("pg_order_billing_country_exact_sql(", $source, 'the list uses the exact filter');
+}
+
+// An order with no country whose state is a province of a country with a
+// region map is that country's on the Sales map (pg_sales_map_country_code()),
+// so the country's exact link lists it too: by its state, never every order
+// without a country.
+function test_orders_list_country_exact_takes_orders_without_a_country()
+{
+	$resolve = function ($country, $state = '') {
+		if (trim((string) $country) === '') {
+			return in_array((string) $state, array('Istanbul', 'Ankara'), true) ? 'TR' : '';
+		}
+
+		return pg_test_order_country_resolve($country);
+	};
+
+	pg_assert_same(array('Istanbul', 'Ankara'), pg_order_country_empty_states('tr', array('Istanbul', 'Berlin', '', 'Ankara'), $resolve), 'the provinces of that country');
+	pg_assert_same(array(), pg_order_country_empty_states('DE', array('Istanbul', 'Berlin'), $resolve), 'none for a country without them');
+
+	pg_assert_same(" AND (orders.billing_country IN ('TR', 'Turkey'))", pg_order_billing_country_exact_where(array('TR', 'Turkey'), array()));
+	pg_assert_same(" AND ((orders.billing_country IN ('TR')) OR ((orders.billing_country = '') AND (orders.billing_state IN ('Istanbul', 'O\\'Hare'))))", pg_order_billing_country_exact_where(array('TR'), array('Istanbul', "O'Hare")));
+}

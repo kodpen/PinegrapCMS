@@ -107,16 +107,17 @@ function pg_explorer_handle_office_preview($type, $request, $user)
     }
 
     // A presentation's Slides tab asks for one slide's pictures at a time
-    // (slide): read with the same view rights, never kept as files.
+    // (slide): read with the same view rights, never kept as files; with
+    // the stamp of the read that drew it, a file changed since says so.
     if (isset($request['slide']) && (pg_office_preview_kind($office_file['name']) === 'pptx')) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/office_pptx_slides.php');
-        $pictures = pg_office_pptx_slide_pictures(pg_file_reader_path($office_file['name']), $request['slide']);
+        $pictures = pg_office_pptx_slide_pictures(pg_file_reader_path($office_file['name']), $request['slide'], $request['stamp'] ?? null);
 
         if (!$pictures['ok']) {
             respond(array('status' => 'error', 'message' => $pictures['error']));
         }
 
-        respond(array('status' => 'success', 'request' => $type, 'pictures' => (object) $pictures['pictures'], 'lost' => $pictures['lost']));
+        respond(array('status' => 'success', 'request' => $type, 'pictures' => (object) $pictures['pictures'], 'lost' => $pictures['lost'], 'changed' => $pictures['changed']));
     }
 
     $office_edit = !empty($request['edit']) && !$office_erp && pg_explorer_file_editable_by($office_file, $user);

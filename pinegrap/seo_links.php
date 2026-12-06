@@ -66,14 +66,24 @@ function pg_seo_link_severities()
 // The resolution itself is pure and lives in includes/fn/link_resolve.php
 // with its name maps (pg_seo_link_maps(), pg_seo_form_address_names()). The
 // maps are read only once an href turns out to be an address of this site,
-// and the form names only for a form list address, as before.
+// and the form names only for a form list address, as before. A language
+// directory (/en/about) is cut off first, as router.php does.
 function pg_seo_resolve_link($href)
 {
     $parsed = pg_link_parse($href, pg_link_resolve_env());
 
-    $result = ($parsed['result'] !== null)
-        ? $parsed['result']
-        : pg_link_resolve_item($parsed['item'], pg_seo_link_maps(), 'pg_seo_form_address_names');
+    if ($parsed['result'] !== null) {
+        $result = $parsed['result'];
+    } else {
+        // What the name lookup cannot see: a page gone from visitors, and a
+        // * pattern short link that answers a name nothing else does.
+        $maps = pg_seo_link_maps();
+        $languages = pg_tr_prefix_map();
+        $result = pg_link_seo_verdict(
+            pg_link_resolve_site_item($parsed['item'], $maps, $languages, 'pg_seo_form_address_names'),
+            pg_link_split_language($parsed['item'], $languages)['item'],
+            $maps);
+    }
 
     return array('type' => $result['type'], 'id' => $result['id']);
 }
@@ -219,9 +229,30 @@ function pg_seo_build_link_graph()
 
     // Adjacency, page to page only; self links count neither way
     // (pg_seo_link_graph_edges()).
-    $edges = pg_seo_link_graph_edges(db_items("SELECT from_type, from_id, to_id FROM seo_link WHERE to_type = 'page' AND to_id > 0"));
+    //
+    // Both reads below compare CONCAT(type) rather than the column, so that
+    // they scan the table in order instead of following idx_to or idx_from:
+    // most rows match, and a lookup per row took 43 seconds where the scan
+    // took half a second (1.4 million rows, 10,000 records).
+    $edges = pg_seo_link_graph_edges(db_items(
+        "SELECT from_type, from_id, to_id
+        FROM seo_link
+        WHERE (CONCAT(to_type) = 'page') AND (to_id > 0) AND (CONCAT(from_type) <> 'record')"));
     $outgoing = $edges['outgoing'];
     $incoming = $edges['incoming'];
+
+    // A record's links are incoming links of the pages they reach and never a
+    // step of the click path (a record is reached through its list), as a
+    // product's. Counted in SQL: every record repeats its page's menu, so
+    // its rows run to a hundred times the records and would not fit in memory.
+    foreach (db_items(
+        "SELECT to_id, COUNT(*) AS links
+        FROM seo_link
+        WHERE (CONCAT(from_type) = 'record') AND (CONCAT(to_type) = 'page') AND (to_id > 0)
+        GROUP BY to_id") as $row
+    ) {
+        $incoming[(int) $row['to_id']] = (isset($incoming[(int) $row['to_id']]) ? $incoming[(int) $row['to_id']] : 0) + (int) $row['links'];
+    }
 
     // Breadth-first from the home page. Anything the walk never reaches has
     // no click path at all, which is a stronger statement than being deep.
@@ -250,29 +281,8 @@ function pg_seo_build_link_graph()
     $processed = 0;
 
     foreach (array_keys($candidates) as $page_id) {
-        $findings = array();
-
-        if (empty($incoming[$page_id])) {
-            $findings['orphan_page'] = array(
-                'code' => 'orphan_page',
-                'severity' => $severities['orphan_page'],
-                'occurrences' => 1,
-                'source' => 'generated',
-                'detail' => '',
-            );
-        }
-
+        $findings = pg_seo_link_graph_findings($page_id, $incoming, $depth, $maps['home_page_id'], $severities);
         $page_depth = isset($depth[$page_id]) ? $depth[$page_id] : null;
-
-        if (($page_depth !== null) && ($page_depth > 3)) {
-            $findings['depth_too_deep'] = array(
-                'code' => 'depth_too_deep',
-                'severity' => $severities['depth_too_deep'],
-                'occurrences' => 1,
-                'source' => 'generated',
-                'detail' => (string) $page_depth,
-            );
-        }
 
         pg_seo_store_issues('page', $page_id, $findings, 'graph');
 

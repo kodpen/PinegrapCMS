@@ -692,9 +692,12 @@ if ($_POST) {
 
 			$name = mp_provider_name($account['provider']);
 
-			$problem = '';
+			// The number is checked before anything goes out: a refused number
+			// must not leave the package accepted (a commitment to ship) on the
+			// marketplace.
+			$problem = mp_invoiced_number_problem($account['provider'], $invoice_number);
 
-			if (($package['remote_status'] === 'Created') && empty($map['approved']) && mp_can($account['provider'], 'approve_lines')) {
+			if (($problem === '') && ($package['remote_status'] === 'Created') && empty($map['approved']) && mp_can($account['provider'], 'approve_lines')) {
 
 				$line_ids = array();
 
@@ -928,9 +931,9 @@ if ($_POST) {
 			if ($result['ok']) {
 
 				// The key goes with the id; a later registration makes a new one.
-				$credentials = (array)$account['credentials'];
-
-				unset($credentials['webhook_id'], $credentials['webhook_key']);
+				// The old key is remembered, so a webhook still alive over there
+				// is refused as removed rather than counted as a wrong key.
+				$credentials = mp_webhook_dropped((array)$account['credentials']);
 
 				db("UPDATE marketplace_accounts
 					SET credentials = '" . e(mp_credentials_encode($credentials)) . "', updated_timestamp = UNIX_TIMESTAMP()
@@ -2625,6 +2628,8 @@ if ($selected) {
 
 				$invoice = isset($order_invoices[(int)$row['order_id']]) ? $order_invoices[(int)$row['order_id']] : null;
 
+				$stage = mp_order_stage($selected, $row);
+
 				echo '
 			<div class="mp-row mp-grid-orders">
 				<span>
@@ -2642,7 +2647,7 @@ if ($selected) {
 					. (!empty($row['invoice_sent'])
 						? ' <span class="pg-pill pg-tone-teal" title="' . h(mp_settings_ago((int)$row['invoice_sent'])) . '">'
 							. lang('Invoice sent') . '</span>' : '')
-					. (mp_invoice_push_pending($push_on, $row, $invoice, $can_invoice)
+					. (mp_invoice_push_pending($push_on, $row, $invoice, $can_invoice, $stage)
 						? ' <span class="pg-pill pg-tone-rose" title="' . h(lang('The invoice was issued but its link has not reached the marketplace. The reason is in the activity log; send it again with Send invoice link.')) . '">'
 							. lang('Invoice link not sent') . '</span>' : '') . '
 					' . ($row['last_error'] !== ''
@@ -2653,9 +2658,9 @@ if ($selected) {
 						. lang('View Order') . '"><i class="bi bi-box-arrow-up-right"></i></a>'
 					: '') . '</span>'
 				. (($can_invoice && ($row['status'] === 'imported') && $row['order_id'] && empty($row['invoice_sent'])
-					&& (mp_order_stage($selected, $row) !== 'cancelled'))
+					&& ($stage !== 'cancelled'))
 					? mp_settings_invoice_form($selected_id, $row, $invoice) : '')
-				. (($can_mark_invoiced && mp_invoiced_offer($row, mp_order_stage($selected, $row)))
+				. (($can_mark_invoiced && mp_invoiced_offer($row, $stage))
 					? mp_settings_invoiced_form($selected_id, $row, $invoice) : '')
 				. (isset($order_labels[(int)$row['order_id']])
 					? mp_settings_label_line($selected_id, $row, $order_labels[(int)$row['order_id']], mp_provider_name($selected['provider'])) : '') . '

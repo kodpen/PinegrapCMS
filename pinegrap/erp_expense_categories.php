@@ -81,6 +81,7 @@ if ($_POST) {
             'new' => $new,
             'id' => (int) ($saved['id'] ?? 0),
         );
+        // id is the refused row: a category's id, or -1 for the new one.
         $liveform->mark_error('_error', h($saved['error']));
         go($self);
     }
@@ -203,7 +204,7 @@ pg_page_shell([
                             <tbody>' . $output_rows . '
                                 <tr class="pg-table-light">
                                     <td class="fg-secondary small">' . lang('New') . '</td>
-                                    <td><input type="text" class="form-control form-control-sm" name="new_name" value="' . h((string) ($sent_new['name'] ?? '')) . '" maxlength="100" placeholder="' . h(lang('A new category')) . '" aria-label="' . h(lang('A new category')) . '" /></td>
+                                    <td><input type="text" class="form-control form-control-sm' . (($refused_id === -1) ? ' is-invalid' : '') . '" name="new_name" value="' . h((string) ($sent_new['name'] ?? '')) . '" maxlength="100" placeholder="' . h(lang('A new category')) . '" aria-label="' . h(lang('A new category')) . '"' . (($refused_id === -1) ? ' aria-invalid="true" autofocus' : '') . ' /></td>
                                     <td class="erp-category-cell-code"><input type="text" class="form-control form-control-sm font-monospace" name="new_code" value="' . h((string) ($sent_new['code'] ?? '')) . '" maxlength="32" aria-label="' . h(lang('Account code')) . '" /></td>
                                     <td></td>
                                     ' . ($with_deductible ? '<td>

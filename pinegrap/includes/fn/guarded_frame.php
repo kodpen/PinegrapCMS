@@ -124,12 +124,16 @@ function pg_guarded_frame_is_page_name($name)
  * The Content-Security-Policy of the shell. The document inside inherits
  * it (srcdoc), so it is the document's policy too. Pure.
  *
- * @param string $mode     script, static or mail
- * @param string $nonce    the static shell's own script and style
- * @param bool   $pictures a mail's pictures from outside may load
+ * @param string   $mode     script, static or mail
+ * @param string   $nonce    the static shell's own script and style
+ * @param bool     $pictures a mail's pictures from outside may load
+ * @param string[] $stores   the mail mode only: origins that answer the
+ *                           mail's kept files for the site (the object
+ *                           store get_file.php redirects to); anything but
+ *                           a plain origin is left out
  * @return string
  */
-function pg_guarded_frame_policy($mode, $nonce, $pictures = false)
+function pg_guarded_frame_policy($mode, $nonce, $pictures = false, $stores = array())
 {
     $mode = pg_guarded_frame_kind($mode);
     $closed = array(
@@ -148,12 +152,20 @@ function pg_guarded_frame_policy($mode, $nonce, $pictures = false)
     // leaves the sandbox), the site's own pictures (the mail's kept files,
     // which the shell names) and, once asked for, pictures from outside.
     if ($mode === 'mail') {
+        $own = "'self' data:";
+
+        foreach ((array) $stores as $store) {
+            if (is_string($store) && ($store !== '') && (pg_guarded_frame_origin($store) === $store)) {
+                $own .= ' ' . $store;
+            }
+        }
+
         return implode('; ', array_merge(array(
             'sandbox allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox',
             "default-src 'none'",
             "script-src 'nonce-" . $nonce . "'",
             "style-src 'unsafe-inline'",
-            "img-src 'self' data:" . ($pictures ? ' https: http:' : ''),
+            'img-src ' . ($pictures ? "'self' data: https: http:" : $own),
             'font-src data:',
             "media-src 'none'",
         ), $closed));
@@ -185,18 +197,76 @@ function pg_guarded_frame_policy($mode, $nonce, $pictures = false)
 }
 
 /**
+ * The origin of an address, scheme://host[:port] in lower case, http or
+ * https only; '' for anything else. Pure.
+ *
+ * @param mixed $url
+ * @return string
+ */
+function pg_guarded_frame_origin($url)
+{
+    if (!is_string($url) || preg_match('/[\s;,\'"]/', $url)) {
+        return '';
+    }
+
+    $parts = @parse_url($url);
+
+    if (!is_array($parts) || empty($parts['scheme']) || empty($parts['host'])
+        || isset($parts['user']) || isset($parts['pass']) || isset($parts['query']) || isset($parts['fragment'])
+        || (isset($parts['path']) && ($parts['path'] !== '') && ($parts['path'] !== '/'))) {
+        return '';
+    }
+
+    $scheme = strtolower($parts['scheme']);
+    $host = strtolower($parts['host']);
+    $port = isset($parts['port']) ? (int) $parts['port'] : 0;
+
+    if (!in_array($scheme, array('http', 'https'), true) || !preg_match('/^([a-z0-9-]+(\.[a-z0-9-]+)*|\[[0-9a-f:.]+\])\z/', $host)
+        || ($port < 0) || ($port > 65535)) {
+        return '';
+    }
+
+    return $scheme . '://' . $host . (($port > 0) ? ':' . $port : '');
+}
+
+/**
+ * The origin of the object store the site's uploaded files may be
+ * redirected to (get_file.php answers a stored file with a presigned
+ * address there); '' when the site keeps its files on its own disk.
+ *
+ * @return string
+ */
+function pg_guarded_frame_store_origin()
+{
+    if (!function_exists('pg_file_storage_ready') || !function_exists('pg_os_settings') || !pg_file_storage_ready()) {
+        return '';
+    }
+
+    $config = pg_os_settings();
+
+    if (!pg_os_ready($config)) {
+        return '';
+    }
+
+    $target = pg_os_target($config, '');
+
+    return isset($target['url']) ? pg_guarded_frame_origin($target['scheme'] . '://' . $target['host']) : '';
+}
+
+/**
  * The headers of the shell's answer. Pure.
  *
- * @param string $mode
- * @param string $nonce
- * @param bool   $pictures
+ * @param string   $mode
+ * @param string   $nonce
+ * @param bool     $pictures
+ * @param string[] $stores   pg_guarded_frame_policy()
  * @return string[]
  */
-function pg_guarded_frame_headers($mode, $nonce, $pictures = false)
+function pg_guarded_frame_headers($mode, $nonce, $pictures = false, $stores = array())
 {
     return array(
         'Content-Type: text/html; charset=utf-8',
-        'Content-Security-Policy: ' . pg_guarded_frame_policy($mode, $nonce, $pictures),
+        'Content-Security-Policy: ' . pg_guarded_frame_policy($mode, $nonce, $pictures, $stores),
         'X-Content-Type-Options: nosniff',
         'X-Frame-Options: SAMEORIGIN',
         'Referrer-Policy: no-referrer',
@@ -244,7 +314,11 @@ function pg_guarded_frame_inner_sandbox($mode)
 /**
  * The lines the site appends to a live page: its height, posted to the
  * shell whenever it changes. A page may silence or fake them; the shell
- * takes a number and nothing else. Pure.
+ * takes a number and nothing else. They also keep an anchor link of the
+ * page in it: a srcdoc document resolves "#name" against the shell's
+ * address, whose load frame-src 'none' blocks into an error page in place
+ * of the page, so a click on one the page left alone goes to
+ * about:srcdoc#name, a jump within the page. Pure.
  *
  * @return string
  */
@@ -254,7 +328,11 @@ function pg_guarded_frame_reporter()
         . 'var h=e?Math.ceil(e.getBoundingClientRect().height):0;if(h!==l){l=h;'
         . 'window.parent.postMessage({pg:"guarded-frame",height:h},"*");}}'
         . 'if(window.ResizeObserver&&document.documentElement){new ResizeObserver(s).observe(document.documentElement);}'
-        . 'window.addEventListener("load",s);s();})();</script>';
+        . 'window.addEventListener("load",s);s();'
+        . 'window.addEventListener("click",function(e){if(e.defaultPrevented||!e.target||!e.target.closest){return;}'
+        . 'var a=e.target.closest("a[href]"),h=a?(a.getAttribute("href")||""):"";'
+        . 'if(h.charAt(0)!=="#"||((a.getAttribute("target")||"_self").toLowerCase()!=="_self")){return;}'
+        . 'e.preventDefault();location.href="about:srcdoc"+h;});})();</script>';
 }
 
 /**
@@ -349,12 +427,17 @@ function pg_guarded_frame_bridge_script()
 
 /**
  * The mail mode's part of the shell script: dress(doc), run once the inert
- * document has loaded. A link opens a new tab (an anchor of the mail stays
- * in it); a picture of the mail's own (data-pg-file) gets its kept file's
+ * document has loaded. A link opens a new tab; an anchor of the mail stays
+ * in it, written as about:srcdoc#name because a srcdoc document resolves
+ * "#name" against the shell's address, whose load frame-src 'none' blocks
+ * into an error page in place of the mail; a picture of the mail's own (data-pg-file) gets its kept file's
  * address; once pictures are asked for, an outside address set aside by
  * the cleaner (data-pg-src, data-pg-background, includes/fn/mail_html.php)
  * is put back, unless it is http(s) on the site's own host, which a mail
- * never reaches with the reader's cookies. Pure.
+ * never reaches with the reader's cookies. A background goes back as the
+ * background attribute on a table part, the only elements that draw it,
+ * and as a CSS background-image elsewhere (the div that carries the mail
+ * body's look), the address escaped inside the CSS string. Pure.
  *
  * @param array $mail files (id => address), pictures (bool)
  * @return string JavaScript
@@ -377,13 +460,15 @@ function pg_guarded_frame_mail_script($mail)
         . 'function outside(v){var u=null;try{u=new URL(String(v||""));}catch(x){return "";}'
         . 'if((u.protocol!=="https:"&&u.protocol!=="http:")||u.hostname===location.hostname){return "";}return u.href;}'
         . 'function dress(doc){'
-        . 'each(doc,"a[href]",function(a){if((a.getAttribute("href")||"").charAt(0)==="#"){a.setAttribute("target","_self");return;}'
+        . 'each(doc,"a[href]",function(a){var h=a.getAttribute("href")||"";if(h.charAt(0)==="#"){a.setAttribute("href","about:srcdoc"+h);a.setAttribute("target","_self");return;}'
         . 'a.setAttribute("target","_blank");a.setAttribute("rel","noopener noreferrer");});'
         . 'each(doc,"img[data-pg-file]",function(i){var k=i.getAttribute("data-pg-file");'
         . 'if(Object.prototype.hasOwnProperty.call(cfg.files,k)){i.setAttribute("src",cfg.files[k]);}});'
         . 'if(!cfg.pictures){return;}'
         . 'each(doc,"img[data-pg-src]",function(i){var u=outside(i.getAttribute("data-pg-src"));if(u){i.setAttribute("src",u);}});'
-        . 'each(doc,"[data-pg-background]",function(e){var u=outside(e.getAttribute("data-pg-background"));if(u){e.setAttribute("background",u);}});}';
+        . 'each(doc,"[data-pg-background]",function(e){var u=outside(e.getAttribute("data-pg-background"));if(!u){return;}'
+        . 'if(/^(TABLE|THEAD|TBODY|TFOOT|TR|TD|TH)$/i.test(e.tagName||"")){e.setAttribute("background",u);return;}'
+        . 'e.style.backgroundImage="url(\""+u.replace(/[\\\\"\n\r\f]/g,function(c){return "\\\\"+c.charCodeAt(0).toString(16)+" ";})+"\")";});}';
 }
 
 /**
@@ -456,7 +541,8 @@ function pg_guarded_frame_request_framed($server)
  * @param string $html
  * @param string $mode  script, static or mail
  * @param string $title
- * @param array  $mail  the mail mode's files and pictures
+ * @param array  $mail  the mail mode's files, pictures and stores (origins
+ *                      that answer its kept files, pg_guarded_frame_policy())
  */
 function pg_guarded_frame_send($html, $mode, $title, $mail = array())
 {
@@ -467,7 +553,10 @@ function pg_guarded_frame_send($html, $mode, $title, $mail = array())
         header_remove('Content-Security-Policy-Report-Only');
     }
 
-    foreach (pg_guarded_frame_headers($mode, $nonce, ($mode === 'mail') && !empty($mail['pictures'])) as $header) {
+    $mail_mode = ($mode === 'mail');
+    $stores = $mail_mode ? (array) ($mail['stores'] ?? array()) : array();
+
+    foreach (pg_guarded_frame_headers($mode, $nonce, $mail_mode && !empty($mail['pictures']), $stores) as $header) {
         header($header, true);
     }
 

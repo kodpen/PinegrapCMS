@@ -353,7 +353,7 @@ function ws_share_link_item_mark($link, $can_revoke)
  */
 function ws_share_link_kind_icon($kind)
 {
-    $icons = array('file' => 'bi-file-earmark', 'note' => 'bi-journal-text', 'table' => 'bi-table', 'list' => 'bi-list-check');
+    $icons = array('file' => 'bi-file-earmark', 'note' => 'bi-journal-text', 'table' => 'bi-table', 'list' => 'bi-list-check', 'board' => 'bi-kanban');
 
     return $icons[(string) $kind] ?? 'bi-link-45deg';
 }
@@ -455,7 +455,8 @@ function ws_share_link_file_headers($name)
 
 /**
  * The words of the item's mark, its menu and the dialog
- * (assets/js/workspace.js).
+ * (assets/js/workspace.js), and of the board's share link in the Board
+ * tab's menu (assets/js/workspace_board_channel.js).
  *
  * @return array key => text
  */
@@ -484,6 +485,14 @@ function ws_share_link_js_strings()
         'sl_not_outside'  => lang('Not shared outside'),
         'sl_by_link'      => lang('Shared by link'),
         'sl_nothing'      => lang('Nothing is shared outside this channel.'),
+        // The Board tab's menu "⋯" and its dialog (share_links_board.php).
+        'cb_board_menu'        => lang('More board actions'),
+        'cb_share_board'       => lang('Share the board…'),
+        'cb_share_title'       => lang('Share the board'),
+        'cb_share_text'        => lang('Anyone with the link reads this board’s columns and cards. Descriptions, notes and files are never shown.'),
+        'cb_share_people'      => lang('Show people’s names'),
+        'cb_share_people_help' => lang('Off: cards show no faces and no names.'),
+        'cb_share_shown_once'  => ws_js_template('Shown once. Anyone with this address can read this board until {var:1}.', 1),
         'sl_day_choices'  => WS_SHARE_LINK_DAYS,
         'sl_day_default'  => (string) WS_SHARE_LINK_DEFAULT_DAYS,
     );
@@ -645,6 +654,10 @@ function ws_share_link_item_name($message, $kind, $item_row)
  */
 function ws_share_link_read($link, $now = null)
 {
+    if ((string) $link['kind'] === 'board') {
+        return ws_share_link_board_read($link, $now);
+    }
+
     $now = ($now === null) ? time() : (int) $now;
     $message = ws_message((int) $link['message_id']);
     $message = is_array($message) ? $message : null;
@@ -936,7 +949,10 @@ function ws_share_link_revoke($link, $now = null, $by = null)
         if (is_array($read)) {
             $line = ws_share_link_revoke_line($read['state'], ws_share_link_who($by, (int) $link['channel_id']), (string) $read['name'], (int) $link['expires_at']);
 
-            if ($line !== '') {
+            if (($line !== '') && !is_array($read['message'])) {
+                // A board's link: its line goes to the channel itself.
+                ws_message_system((int) $link['channel_id'], $line);
+            } elseif ($line !== '') {
                 ws_message_system((int) $read['message']['channel_id'], $line);
 
                 if (function_exists('ws_message_touch')) {
@@ -1201,6 +1217,18 @@ function ws_channel_share_links($viewer, $channel)
     $out = array();
 
     foreach ($links as $link) {
+        $key = (string) $link['created_by_kind'] . ':' . (int) $link['created_by_id'];
+
+        // The channel's board (share_links_board.php).
+        if ((string) $link['kind'] === 'board') {
+            if (ws_share_link_board_state($link, $now, $channel, ws_channel_board_available($channel)) === 'open') {
+                $names[$key] = $names[$key] ?? ws_share_link_maker_name($link, (int) $channel['id']);
+                $out[] = ws_share_link_row($link, ws_share_link_board_name($channel), $names[$key], ws_share_link_can_revoke($viewer, $link, $channel, $maker));
+            }
+
+            continue;
+        }
+
         $message = $messages[(int) $link['message_id']] ?? null;
 
         if (!$message) {
@@ -1231,8 +1259,6 @@ function ws_channel_share_links($viewer, $channel)
         if (ws_share_link_state($link, $now, $own, $parent, $message, $in_past, $present) !== 'open') {
             continue;
         }
-
-        $key = (string) $link['created_by_kind'] . ':' . (int) $link['created_by_id'];
 
         if (!isset($names[$key])) {
             $names[$key] = ws_share_link_maker_name($link, (int) $channel['id']);
@@ -1326,6 +1352,11 @@ function ws_share_link_answer($token)
 
     $link = $found['link'];
     $message = $found['message'];
+
+    // A channel's board (share_links_board.php).
+    if ((string) $link['kind'] === 'board') {
+        return (($found['state'] === 'open') && is_array($found['channel'])) ? ws_share_link_board_answer($link, $found['channel']) : null;
+    }
 
     if (($found['state'] !== 'open') || !is_array($message)) {
         return null;

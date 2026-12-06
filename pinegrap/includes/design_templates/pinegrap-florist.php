@@ -14,7 +14,9 @@
  * event enquiries and subscription requests the customer follows from
  * their account, with the status and the florist's answers; a first
  * consultation booked at a free time; bouquets, subscription bundles,
- * vases, extras and gift cards in the shop when the shop is on; a contact
+ * vases, extras and a gift card sent by e-mail with its code in the shop
+ * when the shop is on, reviews with stars under every product and a
+ * Favourites page for the flowers saved with the hearts; a contact
  * page whose messages become conversations, the Flower Journal (the blog)
  * with its post page, a newsletter, the sign-in and account pages, a staff
  * area (the Our Work form, the order and event lists, the blog and staff
@@ -35,9 +37,11 @@
  * ('contact_groups'), made once and found again by its name the next time
  * (_pg_tpl_contact_groups()); the florist sends the newsletter to it by
  * hand. With the shop on it also gets the bouquets by occasion, the
- * prepaid subscription bundles, the vases and extras and the gift cards
+ * prepaid subscription bundles, the vases and extras and the gift card
  * ('catalog', _pg_tpl_catalog()); only the shop pages need the shop, and
- * the shared parts never link them. A shop order's delivery date is the
+ * the shared parts link only Favourites, and only while the shop is on.
+ * Publish switches on what the template needs ('features'): the forms and
+ * the shop. A shop order's delivery date is the
  * checkout's requested arrival date, which the store sets up in its
  * shipping settings.
  *
@@ -205,7 +209,29 @@ $florist_css = implode("\n", array(
 
 return array(
     'name'        => lang('Florist'),
-    'version'     => '2.0.3',
+    'version'     => '2.1.0',
+    // What Publish switches on when it is off (Settings › Features and the
+    // shop): the request forms and the shop with its gift card, reviews and
+    // Favourites.
+    'features'    => array('forms', 'commerce'),
+    // Sample bookings Publish makes while Settings › Bookings has no
+    // service (includes/fn/design_template_booking.php): prices in
+    // minor units, the weekly hours of the staff member.
+    'booking'     => array(
+        'services' => array(
+            array('name' => lang('Wedding flowers consultation'), 'minutes' => 45, 'price' => 0),
+            array('name' => lang('Floristry workshop'), 'minutes' => 120, 'price' => 5500),
+        ),
+        'staff'    => array('hours' => array(
+            1 => array(array('08:00', '19:00')),
+            2 => array(array('08:00', '19:00')),
+            3 => array(array('08:00', '19:00')),
+            4 => array(array('08:00', '19:00')),
+            5 => array(array('08:00', '19:00')),
+            6 => array(array('08:00', '19:00')),
+            7 => array(array('10:00', '14:00')),
+        )),
+    ),
     'framework'   => 'bootstrap5',
     'order'       => 121,
     'icon'        => 'bi-flower1',
@@ -218,6 +244,8 @@ return array(
     // and palette.
     'look'        => 'organic',
     'palette'     => 'coral',
+    'palettes'    => array('rosewood', 'olive', 'coral'),
+    'looks'       => array('organic', 'pill'),
 
     // What the installer lists on the template's card, after the points
     // every template shares.
@@ -226,6 +254,7 @@ return array(
         lang('Order requests with a delivery date and card message, their own page, status and the florist\'s answers.'),
         lang('Wedding and event flowers with enquiries, consultations booked at a free time, and Our Work with sample work the staff replace from a form.'),
         lang('Bouquets, subscription bundles, vases and gift cards with the shop on, the Flower Journal, a newsletter, an inbox, a staff area and a help.'),
+        lang('With the shop on, a gift card sent by e-mail with its code, reviews with stars under every product and a Favourites page for the flowers saved with the hearts.'),
     ),
 
     // Made (or found again) when the template is opened; see _pg_tpl_folders().

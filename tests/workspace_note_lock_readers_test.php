@@ -56,6 +56,7 @@ function workspace_note_lock_readers()
 		'includes/workspace/notice_places.php'      => 'none: a note id joined to count its notification lines; reads no note',
 		'includes/workspace/changes.php'            => 'none: names the table for a new note',
 		'includes/fn/image.php'                     => 'none: folder ids for image cleanup, no text',
+		'includes/fn/note_docx.php'                 => 'ws_note_lock_closed(',
 		'includes/panel/actions.php'                => 'none: action names',
 	);
 }

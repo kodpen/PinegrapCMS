@@ -249,14 +249,16 @@ function pg_import_shopify_money($row)
 
 /**
  * The stock of a variant row: a count when Shopify tracks it, null when it
- * does not. Orders taken past zero make it 0. Pure.
+ * does not or the file carries no count (a shop with more than one location
+ * exports no Variant Inventory Qty column). Orders taken past zero make it
+ * 0. Pure.
  *
  * @param array $row
  * @return int|null
  */
 function pg_import_shopify_stock($row)
 {
-    if ((string) ($row['variant inventory tracker'] ?? '') === '') {
+    if (((string) ($row['variant inventory tracker'] ?? '') === '') || !array_key_exists('variant inventory qty', $row)) {
         return null;
     }
 

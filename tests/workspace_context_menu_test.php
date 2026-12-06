@@ -96,10 +96,20 @@ function test_workspace_ctx_menu_says_which_choice_is_on()
 {
 	$menu = workspace_context_menu_function(workspace_context_menu_source(), 'function ctxMenu(x, y, items, above) {');
 
-	pg_assert_contains("entry.setAttribute('role', ('checked' in item) ? 'menuitemradio' : 'menuitem');", $menu);
+	pg_assert_contains("entry.setAttribute('role', ('checked' in item) ? (item.tickEnd ? 'menuitemcheckbox' : 'menuitemradio') : 'menuitem');", $menu);
 	pg_assert_contains("entry.setAttribute('aria-checked', item.checked ? 'true' : 'false');", $menu);
 	pg_assert_contains("header.setAttribute('role', 'none');", $menu);
 	pg_assert_contains("menu.setAttribute('aria-label', item.header);", $menu);
+}
+
+// An on/off entry ("Use as cover") keeps its icon and wears the tick at the
+// right; one of a set of choices wears it in the icon's place.
+function test_workspace_ctx_menu_on_off_entry_ticks_at_the_right()
+{
+	$menu = workspace_context_menu_function(workspace_context_menu_source(), 'function ctxMenu(x, y, items, above) {');
+
+	pg_assert_contains("entry.appendChild(icon((item.checked && !item.tickEnd) ? 'bi-check2' : (item.icon || 'bi-dot'), 'me-3'));", $menu);
+	pg_assert_contains("entry.appendChild(icon('bi-check2', 'ws-ctx-tick'));", $menu);
 }
 
 // Button openers announce their menu.
@@ -111,10 +121,14 @@ function test_workspace_menu_openers_announce_the_menu()
 	pg_assert_true(substr_count($source, 'menuButton(') >= 10, 'every button opener of a context menu');
 }
 
-// Insert table opens with focus on its first cell.
+// The size picker stands in Insert's "Add a table" window, which puts the
+// focus on its name or its chosen card once it is shown.
 function test_workspace_table_picker_takes_focus()
 {
-	$source = workspace_context_menu_source();
+	$file = PG_FUNCTIONS_DIR . '/assets/js/workspace_table_window.js';
+	$source = is_file($file) ? (string) file_get_contents($file) : '';
 
-	pg_assert_contains("floatBox(x, y, content, 'ws-table-picker', true);\n            cells[0].focus({ preventScroll: true });", $source);
+	pg_assert_true(strpos(workspace_context_menu_source(), "'ws-table-picker'") === false, 'no floating size picker above the composer');
+	pg_assert_contains("pgUI[win.kind].on(win.node, 'shown', function () {", $source);
+	pg_assert_contains("name.focus({ preventScroll: true });", $source);
 }

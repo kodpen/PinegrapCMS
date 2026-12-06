@@ -28,6 +28,10 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 // The config_text row the group => amount map is kept in (JSON).
 define('PG_MINIMUM_ORDER_SETTING', 'contact_group_minimum_order');
 
+// The largest minimum in minor units: far below where a float stops holding
+// whole minor units and where (int) wraps around.
+define('PG_MINIMUM_ORDER_MAX', 100000000000000);
+
 /**
  * The map as stored, read without the database: positive group ids to
  * positive whole amounts; anything else is dropped. Pure.
@@ -162,8 +166,54 @@ function pg_minimum_order_judge($minimum, $amount)
 }
 
 /**
+ * Whether the goods of a market's cart reach a minimum, judged in the cart's
+ * own currency: its lines are priced in it, so the minimum (base) is
+ * converted at the cart's rate, as an offer's threshold is
+ * (pg_market_cart_amount_for()), and the missing amount is in the cart's
+ * currency. Without a market (null) the goods are taken as base. Pure.
+ *
+ * @param int        $minimum minor units of the base currency, 0 for none
+ * @param int        $amount  the goods, minor units of the cart's currency
+ * @param array|null $state   pg_market_cart_state_for()
+ * @return array ok, minimum (base), amount, missing, cart_minimum (cart's currency)
+ */
+function pg_minimum_order_judge_in_cart($minimum, $amount, $state)
+{
+    $minimum = max(0, (int) $minimum);
+    $cart_minimum = ($minimum > 0) ? pg_market_cart_amount_for($state, $minimum) : 0;
+    $judged = pg_minimum_order_judge($cart_minimum, $amount);
+    $judged['minimum'] = $minimum;
+    $judged['cart_minimum'] = $cart_minimum;
+
+    return $judged;
+}
+
+/**
+ * A missing amount in the visitor's currency: at the rate, rounded up to a
+ * whole minor unit, so a refused order never shows 0.00 and adding what is
+ * shown reaches the minimum. A rate of zero or less counts as the base. Pure.
+ *
+ * @param int   $missing minor units of the base currency
+ * @param float $rate    visitor units per base unit
+ * @return int minor units of the visitor's currency
+ */
+function pg_minimum_order_shown_missing($missing, $rate)
+{
+    $rate = ((float) $rate > 0) ? (float) $rate : 1.0;
+
+    if ((int) $missing <= 0) {
+        return 0;
+    }
+
+    // Rounded to 6 places first, so float noise (3.0000000001) adds no unit.
+    return max(1, (int) ceil(round((int) $missing * $rate, 6)));
+}
+
+/**
  * An amount typed in the money box (major units) in whole minor units; 0 for
- * an empty box, null for a negative amount. Pure.
+ * an empty box or zero, null for an amount the setting cannot hold: negative,
+ * above zero but below one minor unit (it would round to no minimum), or
+ * above PG_MINIMUM_ORDER_MAX (it would wrap around in (int)). Pure.
  *
  * @param mixed $value
  * @return int|null
@@ -176,7 +226,17 @@ function pg_minimum_order_posted($value)
 
     $amount = pg_parse_amount($value);
 
-    return ($amount < 0) ? null : (int) round($amount * 100);
+    if ($amount < 0) {
+        return null;
+    }
+
+    $minor = round($amount * 100);
+
+    if ((($minor == 0) && ($amount > 0)) || ($minor > PG_MINIMUM_ORDER_MAX)) {
+        return null;
+    }
+
+    return (int) $minor;
 }
 
 /**
@@ -224,11 +284,13 @@ function pg_minimum_order_customer()
 /**
  * Whether the customer's order reaches the minimum of their groups, with the
  * sentence to show when it does not: the refusal when the order is sent, or
- * the cart's warning before it. Amounts are shown in the visitor's currency.
+ * the cart's warning before it. Amounts are shown in the visitor's currency,
+ * or in the cart's own while the session's cart is in a market.
  *
  * @param int       $contact_id the customer's contact, 0 for a guest
  * @param int|float $amount     the goods, minor units of the order's currency
- * @param float     $rate       the order currency's rate (1 for the base)
+ * @param float     $rate       the order currency's rate (1 for the base);
+ *                              a market cart's own rate is read from its row
  * @param string    $context    submit | cart
  * @return array ok, minimum, amount, missing, message ('' when ok)
  */
@@ -244,17 +306,47 @@ function pg_minimum_order_check($contact_id, $amount, $rate = 1.0, $context = 's
         }
     }
 
-    $judged = pg_minimum_order_judge($minimum, pg_minimum_order_base_amount($amount, $rate));
+    // A cart in a market is priced in the market's currency: judged and
+    // shown in it, never its figures taken as base.
+    $state = function_exists('pg_market_cart') ? pg_market_cart() : null;
+    $judged = ($state !== null)
+        ? pg_minimum_order_judge_in_cart($minimum, $amount, $state)
+        : pg_minimum_order_judge($minimum, pg_minimum_order_base_amount($amount, $rate));
     $judged['message'] = '';
 
+    if (!$judged['ok'] && ($state !== null)) {
+        // The cart's own currency, as its pages print it.
+        $display = pg_order_display_begin((int) ($_SESSION['ecommerce']['order_id'] ?? 0));
+        $parts = pg_visitor_currency_parts();
+        pg_order_display_end($display);
+        $vars = array(pg_format_money($judged['cart_minimum'] / 100, $parts['symbol'], h($parts['suffix'])), pg_format_money($judged['missing'] / 100, $parts['symbol'], h($parts['suffix'])));
+    } elseif (!$judged['ok']) {
+        // The missing amount at the visitor's rate, rounded up: a price's
+        // rounding would show 0.00, or less than must still be added.
+        $parts = pg_visitor_currency_parts();
+        $missing = pg_minimum_order_shown_missing($judged['missing'], pg_visitor_amount(1));
+        $vars = array(pg_visitor_money($judged['minimum'] / 100), pg_format_money($missing / 100, $parts['symbol'], h($parts['suffix'])));
+    }
+
     if (!$judged['ok']) {
-        $vars = array(pg_visitor_money($judged['minimum'] / 100), pg_visitor_money($judged['missing'] / 100));
         $judged['message'] = ($context === 'cart')
             ? lang(array('string' => 'Orders from your account start at {var:1}. Add {var:2} more to place your order.', 'vars' => $vars))
             : lang(array('string' => 'Sorry, the order was not accepted: orders from your account start at {var:1}, and {var:2} is still missing.', 'vars' => $vars));
     }
 
     return $judged;
+}
+
+/**
+ * The statement that removes the settings row only while it still holds the
+ * value read. Pure.
+ *
+ * @param string $read
+ * @return array array(sql, params)
+ */
+function pg_minimum_order_clear_query($read)
+{
+    return array("DELETE FROM config_text WHERE (name = ?) AND (value = ?)", array(PG_MINIMUM_ORDER_SETTING, (string) $read));
 }
 
 /**
@@ -278,7 +370,19 @@ function pg_minimum_order_save($group_id, $amount)
         }
 
         if ($value === '') {
-            return pg_config_text_save(PG_MINIMUM_ORDER_SETTING, '');
+            // The last group taken out removes the row, but only while it
+            // still holds what was read: a group set meanwhile stays.
+            list($sql, $params) = pg_minimum_order_clear_query($read);
+
+            if (db_q($sql, $params) === false) {
+                return false;
+            }
+
+            if (mysqli_affected_rows(db::$con) === 1) {
+                return true;
+            }
+
+            continue;
         }
 
         if (pg_config_text_claim(PG_MINIMUM_ORDER_SETTING, $read, $value)) {

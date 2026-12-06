@@ -1,28 +1,32 @@
 ---
 name: workspace-channel-composer
-description: The channel's writing box in one row (C5 of workspace-channel-screen.md): no hint line, marks behind Aa; on a phone the field on top and the tools with Send under it, the keyboard rules
+description: The channel's writing box in the rounder look (RL4): round tools and Send; under 576 px "+", the pill field and Send, the tools in a bottom sheet; Aa, the paperclip, the keyboard rules
 ---
 
 ## What is the row on a wide screen?
-- `composer()` (workspace.js): the field, then one row of attach, @, #, emoji, insert, /, Aa (and Pinegrap AI's rewrite), an empty `.ws-composer-hint` that grows, the count, Send (with the scheduled-send clock) or the microphone.
-- The hint line ("@ someone · # a record …") is gone; the span stays empty and the expanded box writes its "Ctrl+Enter to send" there (`workspace_editor.js` `expanded()`).
-- Bold, italic, lists and undo (`.ws-composer-format`) show only in the expanded box ("Aa"); the bar over a selection still formats everywhere. The container queries that hid them by width are gone.
+- `composer()` (workspace.js): the box `.ws-composer.pg-round` (corners `--pg-radius-card`), the field on top, then one row of attach, @, #, emoji, insert, /, Aa (and Pinegrap AI's rewrite), an empty `.ws-composer-hint` that grows, the count, Send (with the scheduled-send clock) or the microphone (RL4, R2 line 7).
+- From 576 px the row's icon buttons are 30 px circles (`--pg-icon-button-size-sm` set to `--pg-icon-button-round`). Send (`.ws-send`) is the round filled button, its word only its `title`/`aria-label`; with Send later the pair is one pill (`.pg-button-split`).
+- The hint span stays empty; the expanded box writes its "Ctrl+Enter to send" there (`workspace_editor.js` `expanded()`). Bold, italic, lists and undo (`.ws-composer-format`) show only in the expanded box ("Aa"); the bar over a selection still formats everywhere.
 
-## What is it on a phone?
-- Below 768px the box is laid out as on a wide screen (#10495): the field takes the full width on top (16px, at least 2.5rem), the row of tools with Send (or the microphone) under it. No switch hides the tools; the plus switch (`.ws-composer-more`, `.is-tools-open`) of the earlier one-row phone box is gone.
-- Send is never cut at 375 px or in the narrow discussion panel (#3941): `.ws-composer-tools` wraps everywhere, and on a phone the tools' pads narrow to .4rem and Send's `px-5` to .6rem, so the inserts, Send and Send later share one line at 375 px. Test: `tests/workspace_composer_phone_test.php`.
-- The row's buttons (tools, Aa, the expanded box's marks, microphone, Send, Send later) are at least 2.75rem (44 px) high on a phone; before (#10550, PR #10592) 29 × 33 px. The height costs no width, so the row keeps one line.
-- On a phone `bindFit()` sizes the fixed `.ws-app` by the visual viewport (`--ws-fit-top`, `--ws-fit-h`); the phone block sets that height on `.ws-app:not(:has(.ws-home))` too, because the channel view's full-window rule (`100dvh`, which the keyboard does not shorten) is the more specific selector. Without it the box stayed under the keyboard in a phone browser (#11320). Test: `tests/workspace_composer_phone_test.php`.
-- While the keyboard is up (`body.ws-keyboard`, `bindFit()`), the catch-up and pinned strip and the tabs hide too: the conversation keeps the height between the header and the box.
-- With the keyboard up the expanded box (Aa) is capped to 2.5–6rem and its Ctrl+Enter hint hides: its `min(24rem, 50vh)` read the layout viewport and pushed the tools and Send under the keyboard, in a channel and a discussion panel (#10549, PR #10592).
+## What do the paperclip and Insert hold?
+- The paperclip holds files only: "From this device", "From the file manager"; without the file manager (`CFG.library`) a click picks a file. Owner (2026-12-04, `workflow/decisions-made-workspace-56.md`); OT4 took the note, sheet and document makers out. Test `tests/workspace_table_window_js_test.php`.
+- A note or a Word file: Insert's "Document" (`channel-note-send-as-word.md`); a table or an Excel file: Insert's "Table" (`channel-table-window.md`).
+
+## What is it under 576 px?
+- One row (R1 lines 10-12, owner 2026-12-04, `workflow/decisions-made-workspace-54.md`): a round "+" (`.ws-composer-plus`, 40 px), the pill field with its hint (corner `calc(var(--pg-icon-button-touch) / 2)`), then the microphone, or Send (with its clock) once there is text. A grid; the tools row is `display: contents` and shows only Send, the microphone and the count.
+- "+" opens `toolsSheet()`: a `drawer drawer-bottom` (`.ws-tools-sheet`, top corners `--pg-radius-bottom-sheet`) of worded lines: Attach a file, Mention someone, Tag a record, Insert an emoji, Insert, New canvas, Slash commands, Format (Aa), Rewrite with AI when shown. A line runs its tool after the sheet has closed; a tool's menu stands by "+" (`shownTool()`).
+- With Aa on (`.ws-composer.is-expanded`) the box is the 576-768 px layout: field on top, every tool and the marks under it, the icon buttons 30 px so the row fits 375 px.
+- Test: `tests/workspace_composer_round_test.php`.
+
+## What is it from 576 to 768 px?
+- The wide layout (#10495): the field full width on top (16px, at least 2.5rem), the tools with Send under it. `.ws-composer-tools` wraps, pads narrow to .4rem and the gap to .1rem, so Send is never cut in the narrow discussion panel (#3941, #13263). Worded buttons are 44 px high (#10550); icon buttons keep their round size. Test: `tests/workspace_composer_phone_test.php`.
+- Aa on (#13263): the inserts, Aa and Send, then the marks on a line of their own (`.ws-composer-tools.is-expanded::after`); the field starts at 4.5rem.
+
+## How does it ride on the keyboard?
+- On a phone `bindFit()` sizes the fixed `.ws-app` by the visual viewport (`--ws-fit-top`, `--ws-fit-h`), also on `.ws-app:not(:has(.ws-home))` (#11320). While the keyboard is up (`body.ws-keyboard`) the catch-up strip and the tabs hide; the expanded box is capped to 2.5-6rem and its hint hides (#10549).
+- A touch screen shows no "Ctrl+Enter to send": it sends with the button (`enterSends()`, #13263).
 
 ## Why?
-- Owner (2026-11-20, `workflow/decisions-made-product-80.md`): on a phone the field on top and the tools row with Send under it, as on a wide screen, replacing the one row with the tools switch.
-- Owner (2026-10-31, `workflow/decisions-made-workspace-5.md`): on a phone the box has to ride on the keyboard and the messages keep the screen; this stays.
+- Owner (2026-10-31, `workflow/decisions-made-workspace-5.md`): on a phone the box rides on the keyboard and the messages keep the screen.
 
-## Why does a menu of the box stay open when the phone's keyboard goes down?
-- A tool of the box (attach, emoji, insert and its table picker, send later) calls `ctxFollow(button)` before `ctxMenu()` / `floatBox()`; the menu then stands at the same offset from that button. Opening it takes the focus from the field, the keyboard goes down and the window grows (#10256; the owner met it on a phone, 2026-11-17: the menu flashed and closed).
-- A resize that keeps the width, a visual viewport change or a scroll re-places such a menu (`ctxAfterChange()` says place or close, `ctxPlace()` reads the button's new place a moment later, after `bindFit()`); a new width (a turn of the phone) closes it. A choice, a tap outside or Esc closes it, and the focus goes back as before.
-- Every other menu (a message's row, a header) still closes on a resize or a scroll of its list. Test: `tests/workspace_composer_menu_test.php`.
-
-Related: docs/memory/workspace/workspace-composer-touch.md (16px fields and touch sizes of the box's menus)
+Related: docs/memory/workspace/workspace-composer-touch.md, docs/memory/workspace/workspace-composer-menu-follow.md, docs/memory/ui/look-rounder-tokens.md

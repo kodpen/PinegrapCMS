@@ -22,6 +22,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_table.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtables.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_list.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_tables.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/screen.php');
 
 foreach (array('PATH' => '/', 'OUTPUT_PATH' => '/', 'OUTPUT_SOFTWARE_DIRECTORY' => 'pinegrap', 'DATE_FORMAT' => 'day_month', 'TIME_FORMAT' => 'twenty_four_hours') as $ws_wtable_list_test_name => $ws_wtable_list_test_value) {
 	if (!defined($ws_wtable_list_test_name)) {
@@ -154,9 +155,16 @@ function test_ws_wtable_list_bar()
 	);
 	$html = ws_wtable_list_bar('ws_wtables', $scopes, array('url' => 'w.php?view=deleted', 'current' => false, 'count' => 2));
 
-	pg_assert_true(strpos($html, '<div class="ws-bar-frame"><nav class="pg-toolbar ws-bar"') === 0, 'one bar line in its frame, without the #button_bar rules');
-	pg_assert_same(1, substr_count($html, 'pg-button-fill'), 'one filled button: New table');
-	pg_assert_contains('data-bs-target="#ws_wt_import_new"', $html, 'Import from file stays');
+	pg_assert_true(strpos($html, '<div class="ws-bar-frame pg-round"><nav class="pg-toolbar ws-bar ws-bar-list"') === 0, 'one bar line in its frame, in the rounder look, without the #button_bar rules');
+	pg_assert_same(1, substr_count($html, 'class="pg-button pg-button-fill'), 'one filled worded button: New table');
+	pg_assert_contains('<button type="button" class="pg-button pg-button-fill d-none sm:d-inline-flex" data-bs-toggle="dialog" data-bs-target="#ws_wt_new">', $html, 'New table in words from 576 px');
+	pg_assert_contains('<button type="button" class="pg-icon-button pg-icon-button-fill ws-bar-new sm:d-none" data-bs-toggle="dialog" data-bs-target="#ws_wt_new" title="New table" aria-label="New table"><i class="bi bi-plus-lg"', $html, 'the round filled New table under 576 px, named');
+	pg_assert_contains('<button type="button" class="pg-button pg-button-quiet d-none sm:d-inline-flex" data-bs-toggle="dialog" data-bs-target="#ws_wt_import_new">', $html, 'Import from file in the bar from 576 px');
+	pg_assert_contains('<span class="pg-menu-wrap ws-more sm:d-none">', $html, '"⋯" under 576 px');
+	pg_assert_contains('<li><button type="button" class="menu-item" data-bs-toggle="dialog" data-bs-target="#ws_wt_import_new"><i class="bi bi-upload me-3" aria-hidden="true"></i>Import from file</button></li>', $html, 'Import from file in "⋯" with its icon and word');
+	pg_assert_contains('<li><a class="menu-item" href="w.php?view=deleted"><i class="bi bi-trash3 me-3" aria-hidden="true"></i>Deleted tables (2)</a></li>', $html, 'Deleted tables in "⋯" with its count');
+	pg_assert_contains('class="pg-icon-button ws-bar-icon d-none sm:d-inline-grid"', $html, 'the bin icon button from 576 px');
+	ws_wtable_list_test_lacks('ws-wt-fab', $html, 'nothing floats over the page');
 	pg_assert_contains('<span class="pg-seg ws-bar-views-seg" role="group" aria-label="Show">', $html, 'the scopes as the views, without icons');
 	pg_assert_contains('<a class="pg-seg-item is-active" href="w.php" aria-current="page">All <span class="pg-seg-count">12</span></a>', $html, 'the chosen scope with its count');
 	pg_assert_contains('<option value="w.php?scope=mine">Mine (7)</option>', $html, 'the narrow select goes to the same addresses');
@@ -167,11 +175,58 @@ function test_ws_wtable_list_bar()
 
 	$deleted = ws_wtable_list_bar('ws_wtables_deleted', array(array('label' => 'All', 'url' => 'w.php', 'current' => false, 'count' => 12)), array('url' => 'w.php', 'current' => true, 'count' => 0));
 
-	pg_assert_contains('<a class="pg-icon-button ws-bar-icon is-active" href="w.php" title="Deleted tables" aria-label="Deleted tables" aria-current="page">', $deleted, 'pressed in the deleted view, it goes back');
+	pg_assert_contains('<a class="pg-icon-button ws-bar-icon d-none sm:d-inline-grid is-active" href="w.php" title="Deleted tables" aria-label="Deleted tables" aria-current="page">', $deleted, 'pressed in the deleted view, it goes back');
+	pg_assert_contains('<a class="menu-item active" href="w.php" aria-current="page"><i class="bi bi-trash3 me-3" aria-hidden="true"></i>Deleted tables</a>', $deleted, 'and marked in "⋯"');
 	pg_assert_contains('<option value="w.php" selected>Deleted tables</option>', $deleted, 'the select names the deleted view');
 	pg_assert_same(0, substr_count($deleted, 'is-active" href="w.php" aria-current'), 'no scope pressed in the deleted view');
 
 	pg_assert_true(strpos(ws_wtable_list_bar('l', $scopes, null), 'bi-trash3') === false, 'no Deleted tables without the bin');
+	pg_assert_contains('Import from file</button></li></ul></span>', ws_wtable_list_bar('l', $scopes, null), '"⋯" still holds Import from file');
+
+	// An empty list: the empty screen's own button is the one "new" (L1 line 7).
+	$empty = ws_wtable_list_bar('l', $scopes, null, true);
+
+	ws_wtable_list_test_lacks('#ws_wt_new"', $empty, 'no New table in the bar of an empty list');
+	pg_assert_contains('data-bs-target="#ws_wt_import_new"', $empty, 'Import from file stays');
+}
+
+function test_ws_bar_new_and_more_menu()
+{
+	pg_assert_same('<button type="button" class="pg-icon-button pg-icon-button-fill ws-bar-new sm:d-none" data-x="1" title="New &lt;note&gt;" aria-label="New &lt;note&gt;"><i class="bi bi-plus-lg" aria-hidden="true"></i></button>',
+		ws_bar_new_html('New <note>', ' data-x="1"'), 'the round filled "new", named and escaped');
+
+	pg_assert_same('', ws_more_menu_html(array()), 'no items, no menu');
+
+	$menu = ws_more_menu_html(array(
+		array('label' => 'Delete', 'icon' => 'bi-trash', 'danger' => true, 'attrs' => ' data-a="1"'),
+		array('label' => 'Open <it>', 'icon' => 'bi-box', 'url' => 'a.php?x=1&y=2', 'current' => true),
+	), 'sm:d-none');
+
+	pg_assert_true(strpos($menu, '<span class="pg-menu-wrap ws-more sm:d-none"><button type="button" class="pg-icon-button" data-bs-toggle="menu" data-bs-strategy="fixed" aria-haspopup="menu" aria-expanded="false" title="More actions" aria-label="More actions">') === 0, 'a named "⋯" icon button');
+	pg_assert_contains('<li><button type="button" class="menu-item fg-emphasis-danger" data-a="1"><i class="bi bi-trash me-3" aria-hidden="true"></i>Delete</button></li>', $menu, 'a danger item');
+	ws_wtable_list_test_lacks('menu-divider', $menu, 'no divider before a first item');
+	pg_assert_contains('<a class="menu-item active" href="a.php?x=1&amp;y=2" aria-current="page"><i class="bi bi-box me-3" aria-hidden="true"></i>Open &lt;it&gt;</a>', $menu, 'a link, escaped, marked as the page shown');
+
+	$later = ws_more_menu_html(array(
+		array('label' => 'A', 'icon' => 'bi-a'),
+		array('label' => 'B', 'icon' => 'bi-b', 'danger' => true),
+	), '', 'Row', true);
+
+	pg_assert_contains('title="Row" aria-label="Row"', $later, 'its own name');
+	pg_assert_contains('<template><ul class="menu pg-menu-end">', $later, 'the menu waits in a template');
+	pg_assert_contains('</li><li><hr class="menu-divider"></li><li><button type="button" class="menu-item fg-emphasis-danger">', $later, 'a danger item after others stands under a divider');
+}
+
+function test_ws_wtable_list_card_meta()
+{
+	pg_assert_same('2 rows · 8 columns · Mine', ws_wtable_list_card_meta(2, 8, 'Mine'));
+	pg_assert_same('1 row · 1 column · #sales', ws_wtable_list_card_meta('1', 1, '#sales'));
+	pg_assert_same('0 rows · 0 columns', ws_wtable_list_card_meta(0, 0, ''), 'no place, no third part');
+
+	pg_assert_same('Mine', ws_wtable_list_where_text(array('access' => 'owner'), ws_wtable_list_test_person()));
+	pg_assert_same('#sales <eu>', ws_wtable_list_where_text(array('access' => 'owner'), null, array('name' => 'sales <eu>')), 'a channel\'s table, plain text');
+	pg_assert_same('Ayşe <Y>', ws_wtable_list_where_text(array('access' => 'view'), ws_wtable_list_test_person()), 'a shared table names its owner');
+	pg_assert_same('Former member', ws_wtable_list_where_text(array('access' => 'edit'), null));
 }
 
 function test_ws_wtable_list_columns()
@@ -200,8 +255,9 @@ function test_ws_wtable_list_cells_of_an_own_table()
 	pg_assert_same(array_keys(ws_wtable_list_columns()), array_keys($cells), 'one cell per column');
 
 	pg_assert_contains('<a href="workspace_wtables.php?id=7" data-pg-open>Leads &lt;2026&gt;</a>', $cells['name']['html'], 'the escaped name opens the table');
-	pg_assert_contains('· Fair &amp; web</span>', $cells['name']['html'], 'the escaped description follows in the second text');
-	pg_assert_true(strpos($cells['name']['html'], '<span><span class="pg-icon-tile') === 0, 'one wrapper holds the tile, the name and the description');
+	pg_assert_contains('<span class="pg-text-2 fg-secondary ws-wt-description"><span class="ws-wt-dot">· </span>Fair &amp; web</span>', $cells['name']['html'], 'the escaped description follows in the second text');
+	pg_assert_true(strpos($cells['name']['html'], '<span class="ws-wt-name"><span class="pg-icon-tile') === 0, 'one wrapper holds the tile, the name and the description');
+	pg_assert_contains('<span class="pg-text-meta ws-wt-card-meta">24 rows · 5 columns · Mine</span></span>', $cells['name']['html'], 'the phone card\'s meta line, last');
 	pg_assert_contains('pg-tone-teal', $cells['name']['html'], 'a live table wears the teal tile');
 	pg_assert_same('Leads <2026>', $cells['name']['attributes']['data-pg-sort-value'], 'the name sorts by itself, not by its markup');
 
@@ -217,7 +273,15 @@ function test_ws_wtable_list_cells_of_an_own_table()
 	pg_assert_contains('href="workspace_wtables.php?id=7&amp;download=xlsx" download', $cells['actions']['html'], 'the row downloads the table');
 	pg_assert_contains('class="pg-icon-button pg-icon-button-sm ws-wt-action" data-action="table_delete" data-table="7"', $cells['actions']['html'], 'the owner deletes it from the row');
 	pg_assert_contains('data-confirm="Delete &quot;Leads&quot;?"', $cells['actions']['html'], 'the question is escaped into the button');
-	pg_assert_same(2, substr_count($cells['actions']['html'], 'aria-label="'), 'each icon button is named');
+	pg_assert_same(3, substr_count($cells['actions']['html'], 'aria-label="'), 'each icon button is named, the card\'s "⋯" too');
+
+	// The phone card's "⋯": the same actions and Details, kept out of the
+	// row's search text until it opens.
+	pg_assert_contains('<span class="ws-wt-row-tools"><a class="pg-icon-button', $cells['actions']['html'], 'the wide row\'s icon buttons in one span');
+	pg_assert_contains('<span class="pg-menu-wrap ws-more ws-wt-card-menu"><button type="button" class="pg-icon-button" data-bs-toggle="menu"', $cells['actions']['html'], 'the card\'s "⋯"');
+	pg_assert_contains('<template><ul class="menu pg-menu-end"><li><a class="menu-item" href="workspace_wtables.php?id=7&amp;download=xlsx" download>', $cells['actions']['html'], 'Download as Excel first, in a template');
+	pg_assert_contains('<button type="button" class="menu-item" data-ws-wt-details>', $cells['actions']['html'], 'Details');
+	pg_assert_contains('<li><hr class="menu-divider"></li><li><button type="button" class="menu-item fg-emphasis-danger ws-wt-action" data-action="table_delete" data-table="7" data-confirm="Delete &quot;Leads&quot;?">', $cells['actions']['html'], 'Delete table last, under a divider, asking first');
 }
 
 function test_ws_wtable_list_cells_of_a_shared_table()
@@ -303,6 +367,8 @@ function test_ws_wtable_list_count_text()
 {
 	pg_assert_contains('12', ws_wtable_list_count_text(12));
 	pg_assert_contains('0', ws_wtable_list_count_text('junk'), 'anything else counts as none');
+	pg_assert_same('12 tables', ws_wtable_list_count_text(12));
+	pg_assert_same('1 table', ws_wtable_list_count_text(1), 'one table is no plural');
 }
 
 // The screen without ?id= draws the list on the driver, under the name Data.
@@ -321,8 +387,13 @@ function test_ws_wtable_list_screen_is_wired()
 	pg_assert_contains('pg_list_table_printed(', $screen, 'the list is printed whole');
 	pg_assert_contains('pg_list_table_html($list[\'source\'], $list[\'page\'], lang(\'Data\'), $bulk_delete)', $screen, 'the list is named for readers');
 	pg_assert_contains("pg_js_bundle_tags('assets/js/pg_list_table.min.js')", $screen, 'the list\'s script is served');
-	pg_assert_contains("(\$table ? '' : ' pg-measure-list')", $screen, 'only the list wears the list measure');
-	pg_assert_contains('$toolbar = ws_wtable_list_bar($list_name, $scope_items, $deleted_link);', $screen, 'the list\'s one-line bar');
+	pg_assert_contains('($table ? \' ws-wt-table-page\' : \' pg-measure-list\')', $screen, 'only the list wears the list measure; a table\'s page its own class');
+	pg_assert_contains('$toolbar = ws_wtable_list_bar($list_name, $scope_items, $deleted_link, $empty_list);', $screen, 'the list\'s one-line bar, without New table beside an empty list\'s');
+	pg_assert_contains("\$body = \$import_card . '<div class=\"pg-round ws-wt-list\">' . \$list_html . '</div>' . \$windows;", $screen, 'the list in the rounder look, the windows outside it');
+	pg_assert_contains('<button type="button" class="pg-button pg-button-fill pg-button-sm" data-bs-toggle="dialog" data-bs-target="#ws_wt_new">', $screen, 'the empty screen\'s New table is the filled pill');
+	pg_assert_contains('.ws-wt-card-menu > [data-bs-toggle]', $screen, 'the card\'s menu is put in at the first press');
+	pg_assert_contains('td[data-pg-card-more] > button', $screen, 'Details opens the driver\'s details sheet');
+	ws_wtable_list_test_lacks('ws-wt-fab', $screen, 'no floating New table');
 	pg_assert_contains('select[data-ws-bar-go]', $screen, 'the narrow select goes to the chosen address');
 
 	pg_assert_contains('data-bs-toggle="dialog" data-bs-target="#ws_wt_new"', $screen, 'New table opens its window');

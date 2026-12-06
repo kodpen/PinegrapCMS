@@ -46,6 +46,11 @@ function test_search_expand_whole_query_and_single_words()
 
 	// A phrase in a group matches the whole query.
 	pg_assert_same(array('iade süresi', 'cayma hakkı'), pg_search_expand('İade  süresi', array(array('iade süresi', 'cayma hakkı'))));
+
+	// A capital I is lowered by the page's language.
+	$light = array(array('ışık', 'lamba'));
+	pg_assert_same(array('ışık', 'lamba'), pg_search_expand('IŞIK', $light, PG_SEARCH_EXPAND_MAX, 'tr'), 'IŞIK is ışık on a Turkish page');
+	pg_assert_same(array('işik'), pg_search_expand('IŞIK', $light), 'without a language I is i');
 }
 
 function test_search_promoted_parse_keeps_paths_on_this_site()
@@ -96,6 +101,10 @@ function test_search_promoted_for_matches_a_whole_term()
 	pg_assert_same(array('iade', 'sss'), array_column(pg_search_promoted_for(' İADE ', $entries), 'url'), 'each address once, in order');
 	pg_assert_same(array(), pg_search_promoted_for('iade kosullari', $entries), 'a longer search is no match');
 	pg_assert_same(array(), pg_search_promoted_for('', $entries));
+
+	$light = array(array('terms' => array('ışık'), 'url' => 'lamba', 'title' => ''));
+	pg_assert_same(array('lamba'), array_column(pg_search_promoted_for('IŞIK', $light, 'tr'), 'url'), 'IŞIK on a Turkish page meets the ışık line');
+	pg_assert_same(array(), pg_search_promoted_for('IŞIK', $light, 'en'), 'elsewhere IŞIK is işik');
 }
 
 function site_search_tuning_test_row($url)

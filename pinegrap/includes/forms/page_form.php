@@ -2016,6 +2016,7 @@ function pg_page_form_type_fields($page_type, $layout_type, $properties, $user, 
                     <div class="switch"><input type="checkbox" class="" id="custom_form_enabled" name="custom_form_enabled" value="1"' . $custom_form_enabled_checked . ' /></div>
                     <label for="custom_form_enabled">' . lang('Enable Form') . '</label> 
                 </div>
+                ' . pg_page_form_awaits_reply_row($custom_form_properties, ($page_type == 'custom form') ? $page_id : 0) . '
             </div>
             <div class="col-12 my-3' . $custom_form_quiz_row_style . '" id="custom_form_quiz_row">
                 <div class="form-field">
@@ -3023,6 +3024,65 @@ function pg_page_form_share_image_row($stored, $page_id)
 }
 
 /**
+ * The "Waits for a reply" switch of a custom form's settings, under Enable
+ * Form: on when the form waits (pg_form_awaits_reply()), which before a
+ * choice is the rule's answer by its fields. Not drawn on a content form
+ * (the blog form, a collection), which waits for no reply, nor before the
+ * 11.0.312 column is there. A hidden marker tells the save it was drawn.
+ *
+ * @param array $properties the form's custom_form_pages row
+ * @param int   $page_id    the form's page, 0 for a new page
+ * @return string HTML
+ */
+function pg_page_form_awaits_reply_row($properties, $page_id)
+{
+    if (!function_exists('pg_cf_awaits_reply_ready') || !pg_cf_awaits_reply_ready()) {
+        return '';
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_reply.php');
+
+    $page_id = (int) $page_id;
+    $facts = ($page_id > 0) ? (pg_form_awaits_reply_facts(array($page_id))[$page_id] ?? null) : null;
+
+    if ($facts === null) {
+        $stored = pg_form_awaits_reply_stored($properties['awaits_reply'] ?? null);
+        $facts = array('stored' => $stored, 'content' => false, 'waits' => pg_form_awaits_reply($stored, false, false));
+    }
+
+    if ($facts['content']) {
+        return '';
+    }
+
+    return '
+                <input type="hidden" name="custom_form_awaits_reply_shown" value="1" />
+                <div class="form-field mt-3">
+                    <div class="switch"><input type="checkbox" role="switch" id="custom_form_awaits_reply" name="custom_form_awaits_reply" value="1"' . ($facts['waits'] ? ' checked="checked"' : '') . ' aria-describedby="custom_form_awaits_reply_help" /></div>
+                    <label for="custom_form_awaits_reply">' . h(lang('Waits for a reply')) . '</label>
+                </div>
+                <div class="form-text" id="custom_form_awaits_reply_help">' . h(lang('Submissions count as not answered until someone replies.')) . '</div>';
+}
+
+/**
+ * The awaits_reply a posted "Waits for a reply" switch stores
+ * (pg_form_awaits_reply_choice()): a form that never chose, saved with the
+ * switch where its fields put it, stays not chosen.
+ *
+ * @param mixed $posted  the switch as posted ('1' on, else off)
+ * @param int   $page_id
+ * @return int 0, 1 or 2
+ */
+function pg_page_form_awaits_reply_value($posted, $page_id)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_reply.php');
+
+    $page_id = (int) $page_id;
+    $facts = ($page_id > 0) ? (pg_form_awaits_reply_facts(array($page_id))[$page_id] ?? null) : null;
+
+    return pg_form_awaits_reply_choice($facts ? $facts['stored'] : 2, (string) $posted === '1', $facts ? $facts['text_area'] : false);
+}
+
+/**
  * The share_image_field_id a posted choice stores: the id of a file field of
  * the form on $page_id, 0 for anything else (the RSS media field).
  *
@@ -3262,6 +3322,12 @@ function pg_page_form_type_properties_from_post($page_type, $page_id, $source = 
             // becomes a column of the save query.
             if (pg_fs_ready()) {
                 $properties['double_opt_in'] = $field('custom_form_double_opt_in', 0) ? 1 : 0;
+            }
+
+            // Written only once the 11.0.312 column is there, and only from a
+            // screen that drew the switch (not on a content form).
+            if (($field('custom_form_awaits_reply_shown', '') === '1') && function_exists('pg_cf_awaits_reply_ready') && pg_cf_awaits_reply_ready()) {
+                $properties['awaits_reply'] = pg_page_form_awaits_reply_value($field('custom_form_awaits_reply', 0), $page_id);
             }
 
             break;
@@ -3774,8 +3840,11 @@ function pg_page_form_save_type_links($page_type, $page_id, $user)
 
 /**
  * The name a page is saved under, as both screens clean it: spaces,
- * ampersands, question marks, percent signs and plus signs become
- * underscores. The name is the page's address: IIS decodes the path before
+ * ampersands, question marks, percent signs, plus signs and control
+ * characters become
+ * underscores, leading slashes or backslashes are dropped (a name of
+ * nothing else is refused as blank) and a "." or ".." path part, which a
+ * browser resolves away, becomes underscores. The name is the page's address: IIS decodes the path before
  * PHP reads it, so a "?" (sent as %3F) cut the name at the router as the
  * start of the query string, and IIS request filtering (allowDoubleEscaping
  * off, its default) answers a path holding "+" or a "%" followed by two hex
@@ -3795,16 +3864,31 @@ function pg_page_form_clean_name($name, $page_type)
 {
     $error = '';
     $too_long = false;
+    $name = (string) $name;
+
+    // A leading "/" or "\" makes the address "//name", which a browser reads
+    // as another host, so every link to the page would leave the site.
+    $cleaned = ltrim($name, '/\\');
+
+    // A browser resolves "." and ".." path parts before it asks for the
+    // address ("a/../b" is requested as "/b"), so such a part becomes
+    // underscores.
+    $cleaned = implode('/', array_map(function ($part) {
+        return (($part === '.') || ($part === '..')) ? str_repeat('_', strlen($part)) : $part;
+    }, explode('/', $cleaned)));
 
     if ((($page_type == 'catalog') || ($page_type == 'catalog detail')) && (mb_strpos($name, '/') !== false)) {
         $error = lang('The page name for catalog and catalog detail pages cannot contain forward slashes. Please type in a new name for the page.');
     } elseif (mb_strlen((string) $name, 'UTF-8') > 100) {
         $too_long = true;
         $error = lang(array('string' => 'The page name can be at most {var:1} characters long.', 'vars' => array(100)));
+    } elseif ($cleaned === '') {
+        $error = lang('The page must have a name. Please type in a name for the page.');
     }
 
     return array(
-        'name' => str_replace(array(' ', '&', '?', '%', '+'), '_', $name),
+        // Control characters as well: the address cannot carry them.
+        'name' => preg_replace('/[\x00-\x1F\x7F]/', '_', str_replace(array(' ', '&', '?', '%', '+'), '_', $cleaned)),
         'error' => $error,
         'too_long' => $too_long,
     );

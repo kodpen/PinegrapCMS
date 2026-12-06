@@ -42,7 +42,7 @@ define('WS_BOARD_RULE_RUNS', 5);
  */
 function ws_board_rule_events()
 {
-    return array('workspace.task.completed', 'workspace.task.status_changed', 'workspace.task.overdue');
+    return array('workspace.task.completed', 'workspace.task.status_changed', 'workspace.task.overdue', 'workspace.task.column_changed');
 }
 
 /**
@@ -219,7 +219,8 @@ function ws_board_rule_graph($key, $channel_id, $answer = null)
  * @param array $graph      ws_flow_graph_normalize()
  * @param int   $channel_id
  * @param int   $home_id    the flow's home channel
- * @return array|null id (the start box), event, status
+ * @return array|null id (the start box), event, status, stage (the column
+ *                    a task comes to, 0 for any or another event)
  */
 function ws_board_rule_start($graph, $channel_id, $home_id)
 {
@@ -244,6 +245,7 @@ function ws_board_rule_start($graph, $channel_id, $home_id)
             'id'     => (string) $node['id'],
             'event'  => $event,
             'status' => ($event === 'workspace.task.status_changed') ? (string) ($config['status'] ?? '') : '',
+            'stage'  => ($event === 'workspace.task.column_changed') ? (int) ($config['status'] ?? 0) : 0,
         );
     }
 
@@ -273,16 +275,21 @@ function ws_board_rule_key_of($start)
 
 /**
  * The column of the board a rule belongs to, for the column's rule line: a
- * completed task's "Done", a status a task moves to; none for an overdue
- * task or a move to any status. Pure.
+ * completed task's "Done", a status a task moves to (its first column on a
+ * board with its own), the own column a task comes to; none for an overdue
+ * task or a move to any status or column. Pure.
  *
  * @param array $start ws_board_rule_start()
- * @return string a ws_task_statuses() key, or ''
+ * @return string a ws_task_statuses() key, 'stage:<id>' for an own column, or ''
  */
 function ws_board_rule_column($start)
 {
     if ((string) ($start['event'] ?? '') === 'workspace.task.completed') {
         return 'done';
+    }
+
+    if ((string) ($start['event'] ?? '') === 'workspace.task.column_changed') {
+        return ((int) ($start['stage'] ?? 0) > 0) ? 'stage:' . (int) $start['stage'] : '';
     }
 
     return ((string) ($start['event'] ?? '') === 'workspace.task.status_changed') ? (string) ($start['status'] ?? '') : '';
@@ -291,11 +298,12 @@ function ws_board_rule_column($start)
 /**
  * The "when" line of a flow that starts on a task event. Pure.
  *
- * @param array $start    ws_board_rule_start()
- * @param array $statuses ws_task_statuses()
+ * @param array   $start    ws_board_rule_start()
+ * @param array   $statuses ws_task_statuses()
+ * @param array[] $stages   the board's own columns
  * @return string
  */
-function ws_board_rule_when($start, $statuses)
+function ws_board_rule_when($start, $statuses, $stages = array())
 {
     switch ((string) ($start['event'] ?? '')) {
         case 'workspace.task.completed':
@@ -303,6 +311,15 @@ function ws_board_rule_when($start, $statuses)
 
         case 'workspace.task.overdue':
             return lang('When a task is overdue');
+
+        case 'workspace.task.column_changed':
+            $stage = ((int) ($start['stage'] ?? 0) > 0) ? ws_channel_stage_find($stages, (int) $start['stage']) : null;
+
+            if ((int) ($start['stage'] ?? 0) <= 0) {
+                return lang('When a task is put in another column');
+            }
+
+            return lang(array('string' => 'When a task comes to the column “{var:1}”', 'vars' => ($stage !== null) ? (string) $stage['name'] : lang('a column that is gone')));
     }
 
     $status = (string) ($start['status'] ?? '');
@@ -327,9 +344,10 @@ function ws_board_rule_when($start, $statuses)
  *                        (ws_flow_graph_normalize(): the live version's, or
  *                        the draft of a flow never published)
  * @param array $statuses ws_task_statuses()
+ * @param array $stages   the board's own columns, for a column's name
  * @return array ready (rules), flows (rules), on (how many are on)
  */
-function ws_board_rules($channel_id, $flows, $statuses)
+function ws_board_rules($channel_id, $flows, $statuses, $stages = array())
 {
     $templates = ws_board_rule_templates();
     $made = array();
@@ -366,7 +384,7 @@ function ws_board_rules($channel_id, $flows, $statuses)
             'on'      => ((string) $flow['status'] === 'live'),
             'owner'   => (int) $flow['owner_id'],
             'edit'    => ((string) ($flow['access'] ?? '') === 'edit'),
-            'when'    => ws_board_rule_when($start, $statuses),
+            'when'    => ws_board_rule_when($start, $statuses, $stages),
             'column'  => ws_board_rule_column($start),
         );
 
@@ -478,7 +496,7 @@ function ws_board_rules_for($viewer, $channel, $runs = false)
     }
 
     $flows = ws_board_rule_flows($viewer, $channel);
-    $rules = ws_board_rules((int) $channel['id'], $flows, ws_task_statuses());
+    $rules = ws_board_rules((int) $channel['id'], $flows, ws_task_statuses(), ws_channel_stages((int) $channel['id']));
     $rules['lines'] = ws_board_rule_lines($rules);
 
     if ($runs) {
@@ -626,10 +644,11 @@ function ws_board_rule_line($key, $name)
 /**
  * The rule lines of the board's columns: for each status column, the lines
  * of the rules that are on and are tied to it (an overdue task's rule has
- * no column). Pure.
+ * no column), and for each own column the lines of the flows that wait for
+ * a task to come to it. Pure.
  *
  * @param array $rules ws_board_rules()
- * @return array status => string[]
+ * @return array status or 'stage:<id>' => string[]
  */
 function ws_board_rule_lines($rules)
 {

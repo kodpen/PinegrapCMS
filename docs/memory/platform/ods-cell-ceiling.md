@@ -20,7 +20,8 @@ module: sheet_read
 - Refused: more than 131,072 value cells (8 MB of `content.xml` holding mostly repeated values; LibreOffice writes 90–150 bytes a cell), or a used range past 1,048,576 cells (a stray value in column 350 of a 3,000-line sheet).
 
 ## What about .xlsx and .xls?
-- Not limited here. A .xlsx cell past column ZZZ refuses the file (`sheet-reader.md`); a BIFF8 sheet stops at 256 × 65,536.
+- No cell count or used range. A .xlsx cell past column ZZZ (`PG_SHEET_MAX_COLUMNS`) or a row numbered below 1 or past 16,777,216 (`PG_SHEET_MAX_ROWS`, #13688) refuses the file with `read`: an importer wrote an empty CSV line for every row of the gap.
+- An .xls cell past column IV, or a MULRK whose last column disagrees with its length, refuses the file (`read`, #13688): a 23 KB file had filled 1 GB. A BIFF sheet's rows stop at 65,536 by the record format.
 
 ## Where are the tests?
 - `tests/ods_cell_ceiling_test.php` (both importers on honest and expanding files), `tests/sheet_read_test.php` (the reader's own ceilings), `tests/zip_entry_contents_test.php` (the part ceiling).

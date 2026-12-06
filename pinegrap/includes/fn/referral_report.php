@@ -257,10 +257,11 @@ function pg_referral_report_rows($start)
     }
 
     $refunded = pg_schema_has('orders', 'refunded_amount') ? 'COALESCE(o.refunded_amount, 0)' : '0';
+    $refund_status = pg_schema_has('orders', 'refund_status') ? "COALESCE(o.refund_status, '')" : "''";
     $rows = db_items(
         "SELECT c.affiliate_code, c.status, c.amount, c.created_timestamp, c.order_id,
             COALESCE(o.total, 0) AS total, COALESCE(o.gift_card_discount, 0) AS gift_card_discount, COALESCE(o.surcharge, 0) AS surcharge,
-            " . $refunded . " AS refunded_amount
+            " . $refunded . " AS refunded_amount, " . $refund_status . " AS refund_status
         FROM commissions AS c
         LEFT JOIN orders AS o ON o.id = c.order_id
         WHERE (c.created_timestamp >= '" . (int) $start . "') AND " . pg_referral_row_sql('c.affiliate_code'));
@@ -280,9 +281,9 @@ function pg_referral_report_rows($start)
     }
 
     foreach ($rows as $i => $row) {
-        // As pg_referral_refunded_total(): the larger of the refund rows and
-        // the payment total the order keeps.
-        $refund = max((int) $row['refunded_amount'], $refunds[(int) $row['order_id']] ?? 0);
+        // As pg_referral_refunded_total(): the refund rows, the payment
+        // total the order keeps and a cancellation's refund that went through.
+        $refund = pg_referral_refunded_amount($refunds[(int) $row['order_id']] ?? 0, $row);
         $rows[$i]['value'] = pg_referral_order_value($row, $refund);
     }
 
@@ -312,4 +313,31 @@ function pg_referral_report_names(array $contact_ids)
     }
 
     return $names;
+}
+
+/**
+ * A top referrer's name cell for a reader who may read contacts: the name
+ * linked to the contact only when the reader may open it
+ * (pg_can_open_contact()) and the contact is still there; otherwise "Name
+ * not shown" without a link, so a role-3 reader sees no name from outside
+ * their contact groups and no link ends on "Access denied" or "Record not
+ * found". Pure.
+ *
+ * @param int   $contact_id
+ * @param array $names    pg_referral_report_names()
+ * @param bool  $may_open pg_can_open_contact() for this contact
+ * @return string
+ */
+function pg_referral_report_name_cell($contact_id, array $names, $may_open)
+{
+    $contact_id = (int) $contact_id;
+    $hidden = '<span class="fg-secondary">' . h(lang('Name not shown')) . '</span>';
+
+    if (!$may_open || !isset($names[$contact_id])) {
+        return '<th scope="row" class="fw-normal">' . $hidden . '</th>';
+    }
+
+    $name = ((string) $names[$contact_id] !== '') ? h($names[$contact_id]) : $hidden;
+
+    return '<th scope="row" class="fw-normal"><a href="' . h('edit_contact.php?id=' . $contact_id) . '">' . $name . '</a></th>';
 }

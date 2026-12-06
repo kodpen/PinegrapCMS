@@ -7,6 +7,7 @@ module: image_editor
 ## What does a canvas of several scenes show outside the editor?
 - From two scenes on (`doc.scenes`), the file window, Quick Look and a channel's Preview draw it as the .pptx preview's Slides view (`office-pptx-slides-preview.md`): thumbs, the chosen scene, "1 / 5", keys; no Text tab, no notes. One scene: its picture, as before.
 - The head holds "Present" for every reader and, where the reader may edit, "Edit in Artifact Canvas", opened through the editor's own open (`openImageEditorFor()`, a channel's `editImage()`), never from the preview's answer.
+- In Quick Look from 576 px the stage pads its sides past the folder arrows for the Slides view (`view_folders.php`, #13108): the previous-file arrow lay over the thumbnails, and a press there left the file.
 - A channel's canvas card, once in view, shows the first scene drawn in the browser, the pill "5 scenes" (`pg-pill`) and Present under it; a click on the picture opens the Slides view. A joined card (`workspace/canvas-card.md`) puts them on its Drawing part.
 
 ## How are the scenes drawn?

@@ -33,11 +33,10 @@ description: Button recipes, menu colour rule, shared toolbar CSS classes, card 
 - Never put a second heading with the same name as the card inside it.
 
 ## How does the toolbar behave on narrow screens?
-- Below 768 px `.pg-toolbar-grow` and `.pg-toolbar-search` take a full line each (`flex: 1 1 100%`) at their markup position, with no `order`, so Tab follows the rows as drawn (WCAG 2.4.3). An empty grow (a spacer) is hidden there (`:empty`), else it would split the bar.
-- `order` drew them lower but Tab reached them first; removed in #3513 (`tests/toolbar_narrow_order_test.php`).
+- Below 768 px a bar of `pg_screen_toolbar()` is two rows that never wrap, a head and a scrolling tools row, with no `order`: `screen-toolbar-phone-rows.md` (#13283).
 - A card header's right-hand button cluster (`ms-auto d-flex`) carries `flex-wrap justify-content-end`: `.btn` is nowrap, and four of them pushed `marketplace_settings.php` sideways.
 
 ## Which screens keep their own phone toolbar rules?
 - The prototype viewer bar (`includes/fn/prototype.php`, `.pg-proto-bar`) skips the shared classes; its page navigation also takes a full line with no `order` (PR #3483, `tests/toolbar_local_order_test.php`).
 
-Related: docs/memory/ui/admin-screen-toolbar.md
+Related: docs/memory/ui/admin-screen-toolbar.md, docs/memory/ui/screen-toolbar-phone-rows.md

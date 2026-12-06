@@ -23,7 +23,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/erp/returns.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_refund.php');
 
 // The dialog of an order without an invoice: two lines, 84.00 on the card.
-function erp_order_refund_money_dialog()
+function erp_order_refund_money_dialog($currency_code = '')
 {
 	if (!defined('BASE_CURRENCY_SYMBOL')) {
 		define('BASE_CURRENCY_SYMBOL', '$');
@@ -49,7 +49,7 @@ function erp_order_refund_money_dialog()
 	$source = array('source' => 'order', 'invoice_id' => 0, 'invoice_number' => '',
 		'lines' => erp_order_refund_order_lines($built['lines'], $items));
 
-	return erp_order_refund_dialog($source, 7, 0, 123456);
+	return erp_order_refund_dialog($source, 7, 0, 123456, $currency_code);
 }
 
 // The figures the server writes: the cap and the starting total through
@@ -83,7 +83,7 @@ function test_erp_order_refund_money_script_uses_the_panel_separators()
 		return;
 	}
 
-	$script = 'var symbol = "₺"; var separators = {"decimal":",","thousands":"."};' . "\n" . $match[0] . "\n"
+	$script = 'var marks = {"symbol":"₺","suffix":""}; var separators = {"decimal":",","thousands":"."};' . "\n" . $match[0] . "\n"
 		. 'console.log(JSON.stringify([money(123450), money(0), money(-1500), money(12345678901)]));';
 	$file = tempnam(sys_get_temp_dir(), 'pgref') . '.js';
 	file_put_contents($file, $script);
@@ -103,4 +103,42 @@ function test_erp_order_refund_money_quantity_boxes_are_named_per_line()
 	pg_assert_contains('aria-label="' . h(lang(array('string' => 'Quantity to refund: {var:1}', 'vars' => 'Blue mug'))) . '"', $html);
 	pg_assert_contains('aria-label="' . h(lang(array('string' => 'Quantity to refund: {var:1}', 'vars' => 'Red plate'))) . '"', $html);
 	pg_assert_true(strpos($html, 'aria-label="' . h(lang('Quantity to refund')) . '"') === false, 'no box with the bare name');
+}
+
+// An order charged in another currency: its lines, its invoice and the card
+// are in that currency, and so are the dialog's figures and its script's.
+// Every figure carried the home symbol, so a refund of an order charged in
+// euros read as the same figure in the home currency. The currency's marks
+// come from the currencies table, so here the home one stands in for it.
+function test_erp_order_refund_money_in_the_order_currency()
+{
+	$code = defined('BASE_CURRENCY_CODE') ? (string) BASE_CURRENCY_CODE : '';
+	$html = erp_order_refund_money_dialog($code);
+
+	pg_assert_contains('var marks = ' . json_encode(erp_currency_marks($code), JSON_HEX_TAG | JSON_HEX_AMP) . ';', $html);
+	pg_assert_true(strpos($html, 'var symbol = ') === false, 'no home symbol given to the script');
+	pg_assert_contains('separators.decimal + parts[1] + marks.suffix;', $html);
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/order_refund.php');
+	pg_assert_true(strpos($source, 'h(erp_money_out(') === false, 'every figure in the order currency');
+
+	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_order.php');
+	pg_assert_contains('$refunded_amount_cents, $refund_remaining_cents, $charged_code);', $screen);
+}
+
+// The script runs inside the dialog's body, before its footer: the Refund
+// button it looked up at load was never there, so it was never held, not
+// with nothing chosen nor on a choice the server refused. It is looked up
+// when it is held, and a refusal prints its reason in place of the
+// card-cap note.
+function test_erp_order_refund_money_holds_the_button_and_says_why()
+{
+	$html = erp_order_refund_money_dialog();
+
+	pg_assert_same(1, substr_count($html, 'var submit = '), 'the button looked up in one place');
+	pg_assert_true((bool) preg_match('/var hold = function \(held\) \{\s*var submit = document\.querySelector/', $html), 'looked up when held');
+	pg_assert_contains('document.addEventListener("DOMContentLoaded", refresh);', $html);
+	pg_assert_contains('hold(total <= 0);', $html);
+	pg_assert_contains('id="payment_refund_refused" role="alert"', $html);
+	pg_assert_true((bool) preg_match('/answer\.status === "error".*?refused\.textContent = answer\.message;.*?payment_refund_capped"\)\.classList\.add\("d-none"\);.*?hold\(true\);/s', $html), 'a refusal says why and holds the button');
 }

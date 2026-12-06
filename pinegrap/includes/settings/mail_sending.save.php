@@ -37,7 +37,9 @@ foreach (pg_mail_sending_accounts() as $mail_way_account) {
 }
 
 if (isset($_POST['system_mail_way'])) {
-    $mail_way = pg_mail_way_post($_POST, pg_mail_way_enabled_service(), $mail_way_accounts);
+    // An account way keeps a sending service only while it sends: one that
+    // cannot would have its hidden fields asked for (pg_mail_way_kept_service()).
+    $mail_way = pg_mail_way_post($_POST, pg_mail_way_kept_service(pg_mail_way_enabled_service(), pg_mail_transport()), $mail_way_accounts);
 
     if ($mail_way['mark']) {
         $liveform->mark_error($mail_way['mark'][0], h($mail_way['mark'][1]));

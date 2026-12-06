@@ -319,6 +319,27 @@ function test_list_table_selection_where_search_in_english_panel()
 	pg_assert_same(array('%bag%', 9), $where['params']);
 }
 
+function test_list_table_search_where_leaves_out_bang_words()
+{
+	// A !word leaves out the rows holding it, as the browser search does
+	// (pgListTurkishMatch()); a NULL column keeps the row (COALESCE).
+	$source = pg_test_list_table_source(array(), array('search' => array('columns' => array(array('expr' => 'item.name', 'term' => 'strval')), 'labels' => array())));
+
+	$only = pg_list_table_search_where($source, array('!draft'));
+	pg_assert_same('NOT COALESCE((item.name LIKE ?), 0)', $only['sql']);
+	pg_assert_same(array('%draft%'), $only['params']);
+
+	$mixed = pg_list_table_search_where($source, array('bag', '!"red'));
+	pg_assert_same('(item.name LIKE ?) AND NOT COALESCE((item.name LIKE ?), 0)', $mixed['sql'], 'a stray quote is dropped');
+	pg_assert_same(array('%bag%', '%red%'), $mixed['params']);
+
+	// A lone ! or a one-letter !word is skipped, as in the browser.
+	pg_assert_same(array('sql' => '', 'params' => array()), pg_list_table_search_where($source, array('!', '!a')));
+
+	$where = pg_list_table_selection_where($source, array('mode' => 'condition', 'search' => '!home', 'params' => array(), 'except' => array(), 'as_of' => 9));
+	pg_assert_same('NOT COALESCE((item.name LIKE ?), 0) AND (item.created <= ?)', $where['sql'], 'Select all takes the same rows');
+}
+
 function test_list_table_definitions_lookup()
 {
 	pg_assert_same(null, pg_list_table_definition('no_such_list'));

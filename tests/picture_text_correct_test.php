@@ -302,6 +302,41 @@ function test_picture_correct_fitted_twins()
 	}
 }
 
+// A hidden text is not drawn, so its correction past the picture's edge
+// does not mark the language "Look by hand"; shown, it does.
+function test_picture_correct_hidden_not_marked()
+{
+	if (!function_exists('pg_picture_tr_language_fitted')) {
+		pg_assert_true(false, 'pg_picture_tr_language_fitted() is missing');
+
+		return;
+	}
+
+	$doc = array('artboard' => array('width' => 400, 'height' => 300), 'layers' => array(
+		array('id' => 'a', 'type' => 'text', 'x' => 100, 'y' => 100, 'w' => 100, 'h' => 25, 'size' => 20, 'text' => 'Sale', 'hidden' => true,
+			'corrections' => array('de' => array('x' => 380, 'y' => 100, 'w' => 200, 'size' => 20))),
+	));
+	$texts = array(array('id' => 'a', 'field' => 'text', 'text' => 'Verkauf'));
+	$fitted = pg_picture_tr_language_fitted(pg_picture_tr_language_doc($doc, $texts, 'de'), 'picture_correct_layout');
+
+	pg_assert_same(0, $fitted['fit'], 'PHP: a hidden text past the edge is not marked');
+
+	$shown = $doc;
+	unset($shown['layers'][0]['hidden']);
+	$fitted = pg_picture_tr_language_fitted(pg_picture_tr_language_doc($shown, $texts, 'de'), 'picture_correct_layout');
+
+	pg_assert_same(1, $fitted['fit'], 'PHP: shown, it is marked');
+
+	$r = picture_correct_node('var doc = ' . json_encode($doc) . ', texts = ' . json_encode($texts) . ', shown = JSON.parse(JSON.stringify(doc));'
+		. ' delete shown.layers[0].hidden;'
+		. ' console.log(JSON.stringify([M.languageFitted(M.languageDoc(doc, texts, "de"), layout, board(doc)).fit,'
+		. ' M.languageFitted(M.languageDoc(shown, texts, "de"), layout, board(shown)).fit]));');
+
+	if ($r !== null) {
+		pg_assert_same(array(0, 1), $r, 'the script marks alike');
+	}
+}
+
 // The editor sets a language's correction on a text layer and takes it off;
 // the last one off takes the field with it.
 function test_picture_correct_set()

@@ -162,6 +162,26 @@ function test_payment_stripe_refund_is_in_the_order_currency()
 	pg_assert_same(1200, $answer['amount'], 'Stripe\'s yen read back as the order\'s hundredths');
 }
 
+// A fraction of a yen cannot go back: refused rather than rounded, so the
+// order records what Stripe gave. What is left of the payment goes back
+// whole, without an amount, as Stripe counts it.
+function test_payment_stripe_refund_of_a_fraction_in_a_zero_decimal_currency()
+{
+	$settings = payment_stripe_order_currency_test_settings();
+	$order = payment_stripe_order_currency_test_order(array('charged_currency' => 'JPY', 'total' => '123450', 'refunded_amount' => '50000'));
+
+	$part = pg_payment_answer('refund', pg_payment_stripe_refund_with($order, 12345, $settings, payment_stripe_order_currency_test_http()));
+	pg_assert_false($part['success'], 'a part with a fraction of a yen is refused');
+	pg_assert_contains('JPY', $part['error'], 'the sentence names the currency');
+	pg_assert_same(array(), payment_stripe_order_currency_test_calls(), 'Stripe was not asked');
+
+	$rest = pg_payment_answer('refund', pg_payment_stripe_refund_with($order, 73450, $settings, payment_stripe_order_currency_test_http(array(
+		'POST /v1/refunds' => array(200, array('id' => 're_8', 'object' => 'refund', 'status' => 'succeeded', 'amount' => 735)),
+	))));
+	pg_assert_true($rest['success'], $rest['error']);
+	pg_assert_false(isset(payment_stripe_order_currency_test_calls()[0]['params']['amount']), 'the rest goes back as Stripe counts it');
+}
+
 /* ---------------------------------------------------------------------------
    The switches and the checkout's methods
    --------------------------------------------------------------------------- */

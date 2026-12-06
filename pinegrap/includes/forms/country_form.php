@@ -97,6 +97,16 @@ function pg_country_form_required_errors($values)
         $errors['code'] = lang('Enter a code.');
     }
 
+    // Both columns are varchar(50) and the session runs without strict
+    // mode: a longer value would be cut without a word, and a cut code could
+    // equal one the taken check never saw. The fields' maxlength is only the
+    // browser's; the API and the list's quick edit refuse the same length.
+    foreach (array('name' => lang('Name'), 'code' => lang('Code')) as $field => $label) {
+        if (!isset($errors[$field]) && (mb_strlen(trim((string) ($values[$field] ?? '')), 'UTF-8') > 50)) {
+            $errors[$field] = lang(array('string' => '{var:1} can be at most {var:2} characters long.', 'vars' => array($label, 50)));
+        }
+    }
+
     $transit_error = pg_country_form_transit_days_error($values['transit_adjustment_days'] ?? '');
 
     if ($transit_error !== '') {

@@ -30,56 +30,21 @@ if (($id < 1) || ((int) db_value("SELECT COUNT(*) FROM menus WHERE id = '" . $id
     output_error(lang('Record not found.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.', 404);
 }
 
-$menu = db_item(
-    "SELECT
-        name,
-        effect,
-        first_level_popup_position,
-        second_level_popup_position,
-        class,
-        active_item_class
-    FROM menus
-    WHERE id = '" . e($_GET['id']) . "'");
+$old_name = (string) db_value("SELECT name FROM menus WHERE id = '" . $id . "'");
 
-if (!$menu) {
-    output_error(lang('Sorry, that menu could not be found.'));
-}
-
-$old_name = $menu['name'];
-
-$menu['name'] = get_unique_name(array(
-    'name' => $menu['name'],
+$new_name = get_unique_name(array(
+    'name' => $old_name,
     'type' => 'menu'));
 
-db(
-    "INSERT INTO menus (
-        name,
-        effect,
-        first_level_popup_position,
-        second_level_popup_position,
-        class,
-        active_item_class,
-        created_user_id,
-        created_timestamp,
-        last_modified_user_id,
-        last_modified_timestamp)
-    VALUES (
-        '" . e($menu['name']) . "',
-        '" . e($menu['effect']) . "',
-        '" . e($menu['first_level_popup_position']) . "',
-        '" . e($menu['second_level_popup_position']) . "',
-        '" . e((string) $menu['class']) . "',
-        '" . e((string) $menu['active_item_class']) . "',
-        '" . USER_ID . "',
-        UNIX_TIMESTAMP(),
-        '" . USER_ID . "',
-        UNIX_TIMESTAMP())");
+// The menu and every item it prints, each under the copy of its parent; a
+// failed insert takes the half-made copy back (includes/fn/menu_duplicate.php).
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/menu_duplicate.php');
 
-$menu['id'] = mysqli_insert_id(db::$con);
+$menu = array('id' => pg_menu_duplicate($id, $new_name, USER_ID), 'name' => $new_name);
 
-duplicate_menu_items(array(
-    'new_menu_id' => $menu['id'],
-    'old_menu_id' => $_GET['id']));
+if ($menu['id'] < 1) {
+    output_error(lang('The operation failed.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
+}
 
 log_activity(lang(array('string'=>'menu was duplicated ({var:1} -> {var:2})','vars'=>array($old_name,$menu['name']))) );
 
@@ -87,73 +52,3 @@ $form = new liveform('edit_menu', $menu['id']);
 $form->add_notice(lang('The menu and all of its items have been duplicated. You are now editing the duplicate.'));
 
 go(PATH . SOFTWARE_DIRECTORY . '/edit_menu.php?id=' . $menu['id'] . '&from=' . urlencode(($_GET['from'] ?? '')) . '&send_to=' . urlencode(($_GET['send_to'] ?? '')));
-
-// Use recursion to duplicate all menu items in a menu
-
-function duplicate_menu_items($properties) {
-
-    $new_menu_id = $properties['new_menu_id'];
-    $old_menu_id = $properties['old_menu_id'];
-    // The first call copies the top level, which has no parent.
-    $new_parent_id = $properties['new_parent_id'] ?? 0;
-    $old_parent_id = $properties['old_parent_id'] ?? 0;
-
-    // Get the old menu items for this level of the menu
-    $menu_items = db_items(
-        "SELECT
-            id,
-            name,
-            sort_order,
-            link_page_id,
-            link_url,
-            link_target,
-            security,
-            class
-        FROM menu_items
-        WHERE
-            menu_id = '" . e($old_menu_id) . "'
-            AND parent_id = '" . e($old_parent_id) . "'
-        ORDER BY sort_order");
-
-    // Loop through the menu items at this level, in order to duplicate them
-    foreach ($menu_items as $menu_item) {
-
-        // Create new menu item that is a duplicate of the old one
-        db(
-            "INSERT INTO menu_items (
-                menu_id,
-                parent_id,
-                name,
-                sort_order,
-                link_page_id,
-                link_url,
-                link_target,
-                security,
-                class,
-                created_user_id,
-                created_timestamp,
-                last_modified_user_id,
-                last_modified_timestamp)
-            VALUES (
-                '" . e($new_menu_id) . "',
-                '" . e($new_parent_id) . "',
-                '" . e($menu_item['name']) . "',
-                '" . e($menu_item['sort_order']) . "',
-                '" . e($menu_item['link_page_id']) . "',
-                '" . e($menu_item['link_url']) . "',
-                '" . e($menu_item['link_target']) . "',
-                '" . e($menu_item['security']) . "',
-                '" . e((string) $menu_item['class']) . "',
-                '" . USER_ID . "',
-                UNIX_TIMESTAMP(),
-                '" . USER_ID . "',
-                UNIX_TIMESTAMP())");
-
-        // Use recursion to duplicate all the menu items under this parent item
-        duplicate_menu_items(array(
-            'new_menu_id' => $new_menu_id,
-            'old_menu_id' => $old_menu_id,
-            'new_parent_id' => mysqli_insert_id(db::$con),
-            'old_parent_id' => $menu_item['id']));
-    }
-}

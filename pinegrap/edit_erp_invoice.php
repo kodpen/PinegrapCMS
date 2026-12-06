@@ -431,8 +431,10 @@ $provider_cancellable = $can_cancel ? erp_edoc_invoice_cancellable($invoice) : a
 $can_cancel = $can_cancel && !empty($provider_cancellable['ok']);
 
 // The reason is printed under the buttons: a title on a disabled button is a
-// hover popover that keyboard and touch users never see.
-$cancel_note = ($cancel_locked !== '') ? $cancel_locked : ($can_cancel ? (string) $provider_cancellable['reason'] : '');
+// hover popover that keyboard and touch users never see. A provider's
+// refusal (an e-Invoice that has gone, a send in flight) is printed too,
+// beside the disabled button: it says what takes the document back instead.
+$cancel_note = ($cancel_locked !== '') ? $cancel_locked : (string) $provider_cancellable['reason'];
 
 // The cancel button's ask names the document and what happens at the
 // provider: a document the provider has is taken back there first
@@ -972,7 +974,7 @@ if (((string) $invoice['direction'] === 'sales')
 
     // Only while the document is still a draft there: once it has gone, the
     // button goes with it, so nothing is handed over twice.
-    if (!$erp_readonly && ($edoc_status === 'created') && ($edoc_provider !== '') && ((string) $invoice['edoc_external_id'] !== '') && erp_edoc_supports('submit_invoice', $edoc_provider)) {
+    if (!$erp_readonly && ($edoc_status === 'created') && (erp_edoc_invoice_submit_refusal($invoice) === '') && erp_edoc_supports('submit_invoice', $edoc_provider)) {
         $output_edoc_buttons .= '<form method="post" action="' . $self_action . '" class="d-inline">
                         ' . get_token_field() . '
                         <input type="hidden" name="id" value="' . $invoice_id . '" />
@@ -1712,7 +1714,7 @@ pg_page_shell([
                         ' . ($is_foreign
                             ? '<dl class="pg-kv pg-kv-rule">
                             <dt>' . lang('Currency') . '</dt><dd>' . h($currency) . '</dd>
-                            <dt>' . lang('Exchange Rate') . '</dt><dd>' . h(erp_fx_rate_text((float) $invoice['exchange_rate'])) . ' <span class="pg-kv-note">' . h(erp_base_currency()) . ((trim((string) $invoice['exchange_rate_source']) !== '') ? ' · ' . h($invoice['exchange_rate_source']) : '') . '</span></dd>
+                            <dt>' . lang('Exchange Rate') . '</dt><dd>' . h(erp_fx_rate_text((float) $invoice['exchange_rate'])) . ' <span class="pg-kv-note">' . h(erp_base_currency()) . ((erp_fx_rate_source_label($invoice['exchange_rate_source']) !== '') ? ' · ' . h(erp_fx_rate_source_label($invoice['exchange_rate_source'])) : '') . '</span></dd>
                             <dt>' . lang('Exchange Rate Date') . '</dt><dd>' . h(prepare_form_data_for_output($invoice['exchange_rate_date'], 'date')) . '</dd>
                             <dt>' . h(lang(array('string' => 'Total in {var:1}', 'vars' => erp_base_currency()))) . '</dt><dd>' . h(erp_money_out((int) $invoice['grand_total_base'])) . '</dd>
                         </dl>'
@@ -1723,14 +1725,14 @@ pg_page_shell([
             </div>
         </div>
 
-        ' . (($can_return || $can_cancel || ($cancel_locked !== ''))
+        ' . (($can_return || $can_cancel || ($cancel_note !== ''))
             // The form is the save bar's column, so the bar stands straight
             // in it as on every edit screen.
             ? '<form name="form" action="' . $self_action . '" method="post" class="disable_shortcut col-12 order-3 position-sticky" style="bottom:0; z-index:3;">
             ' . get_token_field() . '
             <input type="hidden" name="id" value="' . $invoice_id . '" />
             <input type="hidden" name="erp_action" value="cancel" />
-            <nav class="buttons navigation text-center ' . (($cancel_note !== '') ? 'mb-3' : 'mb-7') . '" aria-label="' . h(lang('data edit buttons')) . '">
+            <nav class="buttons navigation text-center mb-7" aria-label="' . h(lang('data edit buttons')) . '">
                 <div class="container">
                     <div class="btn-group flex-wrap justify-content-center">
                         ' . ($can_return
@@ -1739,13 +1741,13 @@ pg_page_shell([
                         ' . ($can_cancel
                             ? '<button type="submit" name="submit_cancel" value="Cancel" class="btn my-1 btn-outline theme-danger" data-confirm-content="' . h($cancel_confirm) . '"' . (($cancel_note !== '') ? ' aria-describedby="erp_cancel_note"' : '') . '><i class="bi bi-x-circle me-3" aria-hidden="true"></i><span class="pg-btn-label">' . (!empty($provider_cancellable['manual']) ? lang('Cancelled there: cancel it here too') : lang('Cancel the Document')) . '</span></button>'
                             : '') . '
-                        ' . (($cancel_locked !== '')
+                        ' . ((!$can_cancel && ($cancel_note !== ''))
                             ? '<button type="button" class="btn my-1 btn-outline theme-danger" disabled aria-describedby="erp_cancel_note"><i class="bi bi-x-circle me-3" aria-hidden="true"></i><span class="pg-btn-label">' . lang('Cancel the Document') . '</span></button>'
                             : '') . '
                     </div>
+                    ' . (($cancel_note !== '') ? '<p class="small fg-secondary text-center mx-auto mt-2 mb-0" style="max-width:40rem" id="erp_cancel_note">' . h($cancel_note) . '</p>' : '') . '
                 </div>
             </nav>
-            ' . (($cancel_note !== '') ? '<p class="small fg-secondary text-center mx-auto mb-7" style="max-width:40rem" id="erp_cancel_note">' . h($cancel_note) . '</p>' : '') . '
         </form>'
             : '') . '
     </div>

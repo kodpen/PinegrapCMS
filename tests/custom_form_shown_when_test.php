@@ -183,9 +183,9 @@ function test_custom_form_shown_when_submission()
 function test_custom_form_shown_when_designer()
 {
 	$js = _test_cf_shown_source('assets/js/style_designer.src.js');
-	pg_assert_contains("_sdT('Shown when')", $js, 'the Form Field row');
-	pg_assert_contains("on('sd-cf-shown-field'", $js, 'the field pick writes the rule');
-	pg_assert_contains("on('sd-cf-shown-answers'", $js, 'and the answers');
+	pg_assert_contains("_sdT('Show this field if')", $js, 'the Form Field row');
+	pg_assert_contains("_cfRuleRowsHtml('shown_when'", $js, 'drawn as condition rows');
+	pg_assert_contains('_cfBindRuleRows(host, node, w, commit)', $js, 'which write the rule');
 	pg_assert_contains('sd-cf-shown-chip', $js, 'a chip on the canvas control');
 }
 
@@ -209,5 +209,5 @@ function test_custom_form_rename_moves_rules()
 	$start = strpos($js, 'function _cfRenameField(');
 	$body = substr($js, $start, strpos($js, "\n    }\n", $start) - $start);
 	pg_assert_contains("['required_when', 'shown_when']", $body, 'both rule kinds follow the rename');
-	pg_assert_contains('rule.field = name', $body);
+	pg_assert_contains('_cfRuleRenameField(rules[kind], was, name)', $body, 'in either shape (tests/custom_form_condition_rows_test.php)');
 }

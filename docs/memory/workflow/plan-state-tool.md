@@ -5,6 +5,7 @@ description: tools/plan_state.php <plan> [--tasks]: step states from PRs (draft 
 
 ## What does it print?
 - `php tools/plan_state.php <plan file or name>` reads the PRs titled `[plan:<plan>] <steps> — <topic>` (`.md` or not) through `gh api`: every open PR, and the merged ones the issue search finds by the plan's name (3 pages of 100).
+- The search goes as `gh api -X GET search/issues -f q='repo:kodpen/pinegrapcms is:pr is:merged in:title "plan:<plan>"' -F per_page=100 -F page=<n>`: gh encodes the query itself. An encoded `?q=%…` address broke on Windows, where shell quoting turned each `%` into a space (#13254). On Windows `gh` starts without cmd.exe, its arguments quoted as `check_pr_windows_arg()` quotes them.
 - One line a step: `<step> <state> #<n> <PR address>`. A draft is `held`, an open PR `ready`, a merged one `done`; a PR closed without a merge counts for nothing. A step the plan file lists (`- <step> (` or `- <step>:`) with no PR prints `<step> todo`.
 - Of several PRs of one step, done wins over ready over held, then the newest number.
 - Steps are read from the title before the dash: `PS1, PS2`, `PS1 and PS2`, `PS1-PS3` (a range of one prefix), `A4b2`. The topic after the dash is not read.

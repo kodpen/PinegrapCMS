@@ -358,6 +358,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $back .= '#ws-wt-home';
             break;
 
+        case 'card_post':
+            // A channel's table that has no card posts one in its channel
+            // (wtable_card.php); the screen stays on the table.
+            $result = ws_wtable_card_post($viewer, $table);
+            $result['ok']
+                ? $liveform->add_notice(h(lang('The table\'s card was posted in its channel.')))
+                : $liveform->add_error(h(ws_wtable_card_refusal_text($result)));
+            break;
+
         case 'import_read':
             // A file read and kept, its columns shown for confirmation. With
             // message, the sheet of a channel's file its preview window
@@ -893,6 +902,7 @@ if (!$table) {
     $deleted_view = ws_wtable_bin_ready() && (($_GET['view'] ?? '') === 'deleted');
 
     $bulk_delete = '';
+    $empty_list = false;
 
     if ($deleted_view) {
         $list_name = WS_WTABLE_LIST_DELETED;
@@ -953,11 +963,13 @@ if (!$table) {
         ));
 
         // Before the first table the list says what a table is for, with
-        // New table; a search that finds nothing is the driver's own line.
-        $list_html = empty($tables)
+        // New table, filled: the bar leaves its own out, so the screen has
+        // one "new". A search that finds nothing is the driver's own line.
+        $empty_list = empty($tables);
+        $list_html = $empty_list
             ? ws_empty_screen_html('amber', 'bi-table', ($scope === 'shared') ? lang('Nothing is shared with you yet') : lang('No table yet'),
                 lang('A table keeps rows of your own columns: text, numbers, money, dates, people, statuses and formulas. Share it with a colleague or a channel.'),
-                '<button type="button" class="pg-button pg-button-quiet pg-button-sm" data-bs-toggle="dialog" data-bs-target="#ws_wt_new"><i class="bi bi-plus-lg" aria-hidden="true"></i>' . h(lang('New table')) . '</button>')
+                '<button type="button" class="pg-button pg-button-fill pg-button-sm" data-bs-toggle="dialog" data-bs-target="#ws_wt_new"><i class="bi bi-plus-lg" aria-hidden="true"></i>' . h(lang('New table')) . '</button>')
             : pg_list_table_html($list['source'], $list['page'], lang('Data'), $bulk_delete);
     }
 
@@ -1052,13 +1064,11 @@ if (!$table) {
     </dialog>';
     }
 
-    // On a phone New table floats at the bottom right of the screen, in
-    // place of the toolbar's button.
-    $fab = '<button type="button" class="pg-button pg-button-fill ws-wt-fab sm:d-none" data-bs-toggle="dialog" data-bs-target="#ws_wt_new"><i class="bi bi-plus-lg" aria-hidden="true"></i>' . h(lang('New table')) . '</button>';
+    // The list in the rounder look: its card's buttons are pills, its icon
+    // buttons circles; the windows keep their own corners.
+    $body = $import_card . '<div class="pg-round ws-wt-list">' . $list_html . '</div>' . $windows;
 
-    $body = $import_card . $list_html . $windows . $fab;
-
-    $toolbar = ws_wtable_list_bar($list_name, $scope_items, $deleted_link);
+    $toolbar = ws_wtable_list_bar($list_name, $scope_items, $deleted_link, $empty_list);
 
     // Workflow tables are the Workspace's Data: the place takes that name,
     // one of them stays a table.
@@ -1221,19 +1231,17 @@ if (!$table) {
         $totals = ws_wtable_rows_totals($columns, $totals_all ? (array) $query_rows : $page['rows']);
         $names = array('sum' => lang('Sum'), 'avg' => lang('Average'), 'min' => lang('Smallest'), 'max' => lang('Largest'));
 
-        foreach ($names as $key => $label) {
-            $cells = '';
+        $texts = array();
 
-            foreach ($columns as $column_id => $column) {
-                $cells .= isset($totals[(string) $column_id])
-                    ? '<td class="text-end text-nowrap">' . h(ws_wtable_query_total_text($column, $totals[(string) $column_id][$key])) . '</td>'
-                    : '<td></td>';
+        foreach ($columns as $column_id => $column) {
+            foreach ($names as $key => $label) {
+                if (isset($totals[(string) $column_id])) {
+                    $texts[(string) $column_id][$key] = ws_wtable_query_total_text($column, $totals[(string) $column_id][$key]);
+                }
             }
-
-            $totals_foot .= '<tr class="small"><th scope="row" class="fw-normal fg-secondary text-end text-nowrap">' . h($label) . '</th>' . $cells . ($can_write ? '<td></td><td></td>' : '') . '</tr>';
         }
 
-        $totals_foot = '<tfoot class="ws-wt-totals">' . $totals_foot . '</tfoot>';
+        $totals_foot = ws_wtable_grid_totals_foot(array_keys($columns), $texts, $names, $can_write ? 2 : 0);
         $totals_switch = '<div class="pg-seg" role="group" aria-label="' . h(lang('Totals over')) . '">';
 
         foreach (array('page' => lang('Rows shown'), 'all' => $query_on ? lang('All matching rows') : lang('All rows')) as $key => $label) {
@@ -1273,7 +1281,7 @@ if (!$table) {
         }
 
         $lines .= '<tr id="ws-wt-row-' . (int) $row['id'] . '"' . ($can_write ? ' data-ws-wt-open="' . h($open) . '" data-ws-wt-row="' . (int) $row['id'] . '" data-ws-wt-revision="' . (int) $row['revision'] . '"'
-            . ($order_free ? ' data-ws-wt-position="' . (int) $row['position'] . '"' : '') : '') . '><td class="small fg-secondary text-end">' . $number . '</td>' . $line
+            . ($order_free ? ' data-ws-wt-position="' . (int) $row['position'] . '"' : '') : '') . '><td class="ws-wt-num small fg-secondary">' . $number . '</td>' . $line
             . ($can_write ? '<td></td><td class="text-end text-nowrap">' . $tools . '</td>' : '') . '</tr>';
     }
 
@@ -1287,6 +1295,8 @@ if (!$table) {
         $pager .= '<a class="pg-button pg-button-ghost pg-button-sm ms-auto" href="' . h($table_url . $query_qs . ($query_on ? '&from=' . (int) $page['next'] : ws_wtable_screen_after_qs((int) $page['next'], (int) ($page['next_id'] ?? 0)))) . '#ws-wt-rows">' . h(lang('Next page')) . '<i class="bi bi-chevron-right" aria-hidden="true"></i></a>';
     }
 
+    $rows_grid = false;
+
     if (empty($columns)) {
         $rows_body = ws_wtable_screen_rows_empty('columns', $can_write);
     } elseif (($lines === '') && $query_on) {
@@ -1295,9 +1305,11 @@ if (!$table) {
         $rows_body = ws_wtable_screen_rows_empty('rows', $can_write);
     } else {
         $rows_body = ws_wtable_grid_style() . '<div class="ws-wt-grid" role="region" tabindex="0" aria-label="' . h(lang('Rows')) . '"><table class="table table-sm table-hover align-middle mb-0">
-            <thead><tr><th scope="col" class="text-end">#</th>' . $head . $add_head . ($can_write ? '<th scope="col" aria-label="' . h(lang('Actions')) . '"></th>' : '') . '</tr></thead>
+            <thead><tr><th scope="col" class="ws-wt-num">#</th>' . $head . $add_head . ($can_write ? '<th scope="col" aria-label="' . h(lang('Actions')) . '"></th>' : '') . '</tr></thead>
             <tbody>' . $lines . '</tbody>' . $totals_foot . '
-        </table></div>' . ((($pager !== '') || ($totals_switch !== '')) ? '<div class="d-flex flex-wrap align-items-center gap-3 mt-3">' . $totals_switch . $pager . '</div>' : '');
+        </table></div>' . ((($pager !== '') || ($totals_switch !== '')) ? '<div class="pg-round d-flex flex-wrap align-items-center gap-3 p-4 border-top">' . $totals_switch . $pager . '</div>' : '');
+        // The grid fills the card: the card's line is its only frame.
+        $rows_grid = true;
 
         // A writer changes a cell in the grid: the script of this screen
         // alone, with the columns it turns into fields.
@@ -1982,7 +1994,7 @@ if (!$table) {
                 . h($query_on && !empty($query['where'])
                     ? lang(array('string' => '{var:1} of {var:2} rows', 'vars' => array(count((array) $query_rows), (int) $table['row_count'])))
                     : lang(array('string' => '{var:1} rows', 'vars' => (int) $table['row_count']))) . '</h2></div>
-            <div class="card-body">' . $rows_body . '</div>
+            <div class="card-body' . (empty($rows_grid) ? '' : ' p-0') . '">' . $rows_body . '</div>
         </div>
         ' . $row_form;
 
@@ -2087,6 +2099,12 @@ if (!$table) {
         $menu[] = array('label' => lang('Belongs to'), 'icon' => 'bi-house', 'drawer' => 'ws-wt-home');
     }
 
+    // A channel's table made in Data has no card in its conversation until
+    // this posts one; offered to who may post it, while it has none.
+    if (ws_wtable_card_post_check($viewer, $table)['ok']) {
+        $menu[] = array('label' => lang('Show in the channel'), 'icon' => 'bi-chat-square-text', 'action' => 'card_post');
+    }
+
     if ($details_card !== '') {
         $menu[] = array('label' => lang('Name and description'), 'icon' => 'bi-card-text', 'drawer' => 'ws-wt-details');
     }
@@ -2114,7 +2132,7 @@ if (!$table) {
         // A query that does not fit the table is told under the bar; the
         // rows show unfiltered.
         . ((!$on_board && ($query_refusal !== '')) ? '<div class="alert theme-warning small py-3 mb-5" role="alert">' . h($query_refusal) . ' ' . h(lang('The rows show unfiltered.')) . '</div>' : '')
-        . $flow_window . $show_assets . pg_doc_head_includes()
+        . $flow_window . $show_assets . pg_doc_head_includes() . ws_wtable_screen_head_style()
         . '<script src="' . h(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/js/pg_wtable_head.js?v=' . @filemtime(PG_FUNCTIONS_DIR . '/assets/js/pg_wtable_head.js')) . '"></script>';
 
     $title = (string) $table['name'];
@@ -2134,7 +2152,7 @@ $shell = pg_page_shell(array(
     // The shell prints the title and heading as markup: a table's name is text.
     'title'               => h($title),
     // The list takes the list page width; a table keeps the whole window.
-    'extra classes'       => 'workspace workspace_wtables' . ($table ? '' : ' pg-measure-list'),
+    'extra classes'       => 'workspace workspace_wtables' . ($table ? ' ws-wt-table-page' : ' pg-measure-list'),
     'icon'                => 'workspace',
     // A table's page names the table in its head; the top bar says Data.
     'heading'             => $table ? h(lang('Data')) : h($title),
@@ -2357,6 +2375,27 @@ $shell . '
     document.addEventListener("submit", function (e) {
         var form = e.target.closest("form[data-ws-confirm]");
         if (form && !window.confirm(form.dataset.wsConfirm)) { e.preventDefault(); }
+    });
+
+    // The "⋯" of a phone card keeps its menu in a <template>, so the search
+    // of the list never reads its words: the first press puts it in before
+    // the menu toggle looks for it.
+    document.addEventListener("click", function (e) {
+        var button = e.target.closest(".ws-wt-card-menu > [data-bs-toggle]");
+        var later = button ? button.parentNode.querySelector(":scope > template") : null;
+        if (later) {
+            button.after(later.content.cloneNode(true));
+            later.remove();
+        }
+    }, true);
+
+    // Details in the "⋯" of a phone card opens the details sheet of its row,
+    // as the Details line of the list driver does.
+    document.addEventListener("click", function (e) {
+        var item = e.target.closest("[data-ws-wt-details]");
+        var row = item ? item.closest("tr") : null;
+        var more = row ? row.querySelector("td[data-pg-card-more] > button") : null;
+        if (more) { more.click(); }
     });
 
     // Deletes and restores post through one form outside the cards and the

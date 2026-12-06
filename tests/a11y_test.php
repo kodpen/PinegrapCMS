@@ -388,6 +388,55 @@ function test_a11y_report_html_pages_rows_and_check_heading()
 	$html = pg_a11y_report_html(array(), array(), 31, 0, 'example.com', 29, 2300);
 
 	pg_assert_contains('29 of 31 published pages checked', $html, 'the pages the last pass checked');
-	pg_assert_contains('<th>Automatic check</th>', $html, 'the column names the check, not the verb');
+	pg_assert_contains('>Automatic check</th>', $html, 'the column names the check, not the verb');
 	pg_assert_false(strpos($html, 'Choose a check'), 'no cut note without findings shown');
+}
+
+function test_a11y_report_html_keeps_long_names_in_their_column()
+{
+	// An automatic table layout let a long page name or image address push
+	// the findings table past the page edge, cutting off its last columns.
+	$html = pg_a11y_report_html(array(), array(), 1, time(), 'example.com');
+
+	pg_assert_contains('table-layout:fixed', $html, 'fixed table layout');
+	pg_assert_contains('word-wrap:break-word', $html, 'long words break');
+}
+
+function test_a11y_popup_template_headings_keep_their_own_order()
+{
+	// A designed pop-up is printed in a <template> after the page; its
+	// headings start an outline of their own, not the page's next level.
+	pg_assert_same(array(), a11y_test_codes(a11y_test_page('<h1>A</h1><h2>B</h2><template id="pg-popup-1"><div><h4>Pop</h4></div></template>'
+		. '<template id="pg-popup-2"><h2>Pop</h2><h3>Sub</h3></template>')));
+	// The page's order is still read across a pop-up between its headings.
+	pg_assert_same(array('a11y_heading_order'), a11y_test_codes(a11y_test_page('<h2>A</h2><template><h3>Pop</h3></template><h4>B</h4>')));
+	// A skip inside the pop-up is still one.
+	pg_assert_same(array('a11y_heading_order'), a11y_test_codes(a11y_test_page('<h1>A</h1><template><h2>Pop</h2><h4>Sub</h4></template>')));
+}
+
+function test_a11y_noscript_fallback_is_not_read()
+{
+	// With scripts on, a browser shows nothing of <noscript>: a tracking
+	// pixel or a fallback button there is in nobody's way.
+	pg_assert_same(array(), a11y_test_codes(a11y_test_page('<h1>A</h1><noscript><img src="https://px.example/t.gif" height="1" width="1"><button></button></noscript>')));
+}
+
+function test_a11y_contrast_reads_rem_sizes()
+{
+	// 1.5rem is 24px: large text, measured against 3:1.
+	pg_assert_same(array(), a11y_test_codes(a11y_test_page('<h1>A</h1><p style="background:#fff;color:#888;font-size:1.5rem">Big</p>')));
+	pg_assert_same(array('a11y_contrast'), a11y_test_codes(a11y_test_page('<h1>A</h1><p style="background:#fff;color:#888;font-size:1rem">Small</p>')));
+}
+
+function test_a11y_target_size_reads_min_sizes()
+{
+	// A min-width or min-height larger than the size wins in the browser.
+	pg_assert_same(array(), a11y_test_codes(a11y_test_page('<h1>A</h1><a href="/x" style="width:16px;height:16px;min-width:44px;min-height:44px">x</a>')));
+	pg_assert_same(array('a11y_target_size'), a11y_test_codes(a11y_test_page('<h1>A</h1><a href="/x" style="width:16px;height:16px;min-width:44px">x</a>')));
+}
+
+function test_a11y_page_scope_sql()
+{
+	pg_assert_same('(seo_issue.entity_id IN (3,7))', pg_a11y_page_scope_sql('seo_issue.entity_id', array(7, 3, '3', 0, -2)));
+	pg_assert_same('(1 = 0)', pg_a11y_page_scope_sql('entity_id', array()), 'no page covered: nothing to show');
 }

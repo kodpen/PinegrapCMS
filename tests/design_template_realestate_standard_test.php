@@ -71,7 +71,7 @@ function _test_re_std_page_keys()
 	$d = _test_re_std_load();
 	$keys = array(
 		'my_account', 'staff', 'blog_new', 'login', 'register', 'set_password', 'logout', 'profile',
-		'change_password', 'email_preferences', 'address_book', 'staff_directory', 'staff_entry', 'forgot_password',
+		'change_password', 'email_preferences', 'address_book', 'staff_directory', 'staff_entry', 'place_entry', 'forgot_password',
 	);
 	foreach (array('public', 'listings', 'requests', 'standard') as $part) {
 		foreach ($d[$part]['pages'] as $p) $keys[] = $p['key'];

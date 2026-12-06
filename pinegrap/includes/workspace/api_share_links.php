@@ -4,7 +4,8 @@
  *
  * Workspace - share links in the external API and MCP
  * (includes/workspace/share_links.php): make a link to one item of a message
- * of an agent channel (POST /workspace/messages/{id}/share-links), list a
+ * of an agent channel (POST /workspace/messages/{id}/share-links) or to a
+ * channel's board (POST /workspace/channels/{id}/share-links), list a
  * channel's links (GET /workspace/channels/{id}/share-links, never the
  * address) and take one back (POST /workspace/share-links/{id}/revoke). Each
  * runs the panel's own check, so a dry run meets the same refusals. An
@@ -61,6 +62,26 @@ function ws_share_link_api_routes()
         ),
 
         array(
+            'id'          => 'workspace.share_links.board',
+            'method'      => 'POST',
+            'path'        => '/workspace/channels/{id}/share-links',
+            'scope'       => 'workspace:write',
+            'handler'     => 'ws_api_share_links_board',
+            'dry_run'     => true,
+            'idempotency_redact' => array('url'),
+            'returns'     => 'WorkspaceShareLinkMade',
+            'status'      => 201,
+            'summary'     => 'Share a channel\'s board by link',
+            'description' => 'Makes a read-only link to a channel\'s board. Anyone with the address reads its columns and cards without signing in: number, title, labels, due date and steps, people\'s names only with show_people. It lasts 1, 7 or 30 days (7 unless given) or until taken back or the channel is archived. The address is given here once: only its hash is kept. One open link a board. Needs no proposal.',
+            'details'     => 'The link is kind board, message_id 0, item_id the channel\'s id. A card never shows a description, notes, files, cover, priority, field values or tagged records. It counts against the channel\'s 200 open links. In an agent channel the owner must be able to post in it, and an application key needs an allowed agent row in it; in any other channel the owner must manage the channel. A room without a board (a guest room, a discussion, a direct message) has none to share. Taken back with POST /workspace/share-links/{id}/revoke and listed with GET /workspace/channels/{id}/share-links.' . $who . ' Refusals: a channel without a board, a board with an open link (the message names its end), days not 1, 7 or 30, or a channel at its limit 422 validation_failed; a channel the owner may not share the board of, or an application the agent channel does not allow, 403 forbidden; a channel not found or not readable 404; the database not updated yet 503 service_unavailable.',
+            'params'      => array(
+                $id,
+                array('name' => 'days', 'in' => 'body', 'type' => 'int', 'min' => 1, 'max' => 30, 'description' => 'How long the link lasts: 1, 7 or 30 days; 7 when left out.'),
+                array('name' => 'show_people', 'in' => 'body', 'type' => 'bool', 'description' => 'The page shows the faces and names of the people on the tasks; false when left out.'),
+            ),
+        ),
+
+        array(
             'id'          => 'workspace.share_links.list',
             'method'      => 'GET',
             'path'        => '/workspace/channels/{id}/share-links',
@@ -106,6 +127,7 @@ function ws_api_share_link_schema()
         'message_id'  => 'integer',
         'kind'        => 'string',
         'item_id'     => 'integer',
+        'show_people' => 'boolean',
         'name'        => 'string',
         'created_by'  => array('kind' => 'string', 'id' => 'integer'),
         'created_at'  => 'datetime',
@@ -134,6 +156,7 @@ function ws_api_share_link_present($link, $state, $name)
         'message_id'  => (int) $link['message_id'],
         'kind'        => (string) $link['kind'],
         'item_id'     => (int) $link['item_id'],
+        'show_people' => ((int) ($link['show_people'] ?? 0) === 1),
         'name'        => (string) $name,
         'created_by'  => array('kind' => (string) $link['created_by_kind'], 'id' => (int) $link['created_by_id']),
         'created_at'  => api_time($link['created_at']),
@@ -215,6 +238,57 @@ function ws_api_share_links_create($params)
     ));
 
     $made = ws_share_link_make($message, $checked, $kind, $item_id, $maker);
+
+    if (!$made['ok']) {
+        api_fail_server($made['error']);
+    }
+
+    api_ok(array(
+        'link' => ws_api_share_link_present($made['link'], 'open', (string) $checked['name']),
+        'url'  => $made['url'],
+    ), 201);
+}
+
+/**
+ * Makes a read-only link to a channel's board (ws_share_link_board_make()).
+ */
+function ws_api_share_links_board($params)
+{
+    ws_api_share_links_ready_or_503();
+
+    if (!ws_share_link_board_ready()) {
+        api_fail(503, 'service_unavailable', lang('The database has to be updated first.'));
+    }
+
+    $viewer = ws_api_viewer();
+    $channel = ws_api_channel_or_404($viewer, $params['id']);
+    $maker = ws_api_share_link_maker($viewer);
+    $show_people = ws_share_link_board_flag(!empty($params['show_people']));
+
+    $checked = ws_share_link_board_make_check($viewer, $channel, $params['days'] ?? null, $maker);
+
+    if (!$checked['ok']) {
+        if ((int) $checked['status'] === 403) {
+            api_fail(403, 'forbidden', $checked['error']);
+        }
+
+        if ((int) $checked['status'] === 503) {
+            api_fail(503, 'service_unavailable', $checked['error']);
+        }
+
+        api_fail_validation($checked['error'], ($checked['field'] !== '') ? $checked['field'] : null);
+    }
+
+    api_dry_run_stop('created', 'workspace_share_link', array(
+        'channel_id'  => (int) $channel['id'],
+        'message_id'  => 0,
+        'kind'        => 'board',
+        'item_id'     => (int) $channel['id'],
+        'show_people' => ($show_people === 1),
+        'expires_at'  => api_time($checked['expires_at']),
+    ));
+
+    $made = ws_share_link_board_make($checked, $show_people, $maker);
 
     if (!$made['ok']) {
         api_fail_server($made['error']);

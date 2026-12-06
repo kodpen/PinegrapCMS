@@ -45,6 +45,7 @@ function ws_channel_board_groupings()
         'status' => lang('By status'),
         'person' => lang('By person'),
         'date'   => lang('By date'),
+        'label'  => lang('By label'),
     );
 }
 
@@ -437,9 +438,18 @@ function ws_channel_board_task_card($brief, $today, $priorities, $extra = array(
         'title'          => (string) $brief['title'],
         'status'         => (string) $brief['status'],
         'status_label'   => (string) $brief['status_label'],
+        // The channel's column it stands in, 0 when the channel made none
+        // (channel_stages.php).
+        'stage_id'       => (int) ($brief['stage_id'] ?? 0),
+        // Where the card stands outside its own column: the column's name
+        // and tone as a quiet chip ('' when named as its status).
+        'stage_chip'     => (string) ($brief['stage_chip'] ?? ''),
+        'stage_tone'     => (string) ($brief['stage_tone'] ?? ''),
         'priority'       => (string) $brief['priority'],
         'priority_label' => (string) ($priorities[$brief['priority']] ?? ''),
         'open'           => (bool) $brief['open'],
+        // The Timeline view's bar runs from the start to the due date.
+        'start_date'     => $brief['start_date'] ?? null,
         'due_date'       => $brief['due_date'] ?? null,
         'due_label'      => (string) ($brief['due_label'] ?? ''),
         'overdue'        => !empty($brief['overdue']),
@@ -448,6 +458,11 @@ function ws_channel_board_task_card($brief, $today, $priorities, $extra = array(
         'assignees'      => array_map('ws_channel_board_face', (array) ($brief['assignees'] ?? array())),
         'progress'       => $brief['progress'] ?? null,
         'notes_count'    => (int) ($brief['notes_count'] ?? 0),
+        // The paper clip's count; the cover is read for the channel's
+        // Board alone (ws_channel_board()), '' elsewhere.
+        'files_count'    => (int) ($brief['files_count'] ?? 0),
+        'cover_file_id'  => (int) ($brief['cover_file_id'] ?? 0),
+        'cover'          => '',
         'recurring'      => !empty($brief['recurring']),
         'series_latest'  => !empty($extra['series_latest']),
         'reminder'       => !empty($extra['reminder']),
@@ -460,6 +475,11 @@ function ws_channel_board_task_card($brief, $today, $priorities, $extra = array(
         'delegate_name'   => (string) ($brief['delegate_name'] ?? ''),
         'delegate_icon'   => (string) ($brief['delegate_icon'] ?? ''),
         'delegate_avatar' => (string) ($brief['delegate_avatar'] ?? ''),
+        // Its labels as chips (labels.php), the team's first.
+        'labels'          => array_values((array) ($brief['labels'] ?? array())),
+        // The channel's fields marked "On the card", the Board's alone
+        // (ws_task_field_card_parts()).
+        'field_line'      => array_values((array) ($extra['field_line'] ?? array())),
     );
 }
 
@@ -515,7 +535,8 @@ function ws_tasks_status_board($briefs, $status, $today)
  *
  * @param array $viewer
  * @param array $channel
- * @param array $options priority, person (a user id, -1 nobody), mine, q
+ * @param array $options priority, person (a user id, -1 nobody), mine, q,
+ *                       label (a label id, -1 the tasks without one)
  * @return array[]
  */
 function ws_channel_board_tasks($viewer, $channel, $options)
@@ -576,6 +597,9 @@ function ws_channel_board_tasks($viewer, $channel, $options)
     $today = date('Y-m-d');
     $out = array();
 
+    // The quiet line of the fields marked "On the card" (task_fields.php).
+    $field_lines = ws_task_field_board_lines($channel, $briefs);
+
     foreach ($briefs as $brief) {
         $row = $rows[(int) $brief['id']] ?? array();
         $people = array_map('ws_channel_board_face', $brief['assignees']);
@@ -593,10 +617,12 @@ function ws_channel_board_tasks($viewer, $channel, $options)
             'series_latest' => isset($newest[(int) $brief['id']]),
             'reminder'      => (($row['remind_minutes'] ?? null) !== null) && ((int) ($row['remind_at'] ?? 0) > 0),
             'completed_at'  => (int) ($row['completed_at'] ?? 0),
+            'field_line'    => $field_lines[(int) $brief['id']] ?? array(),
         ));
     }
 
-    return $out;
+    // The toolbar's "Label" (labels.php).
+    return ws_tasks_for_label($out, (int) ($options['label'] ?? 0));
 }
 
 /**
@@ -604,7 +630,7 @@ function ws_channel_board_tasks($viewer, $channel, $options)
  *
  * @param array $viewer
  * @param array $channel  one the person may read
- * @param array $options  group_by, priority, person, mine, q, cancelled (show
+ * @param array $options  group_by, priority, person, mine, q, label, cancelled (show
  *                        the cancelled tasks), done_all (every finished task),
  *                        figure (a key of ws_channel_board_figure_keys(): only
  *                        its tasks), figures_only (the figures and the stamp,
@@ -631,10 +657,20 @@ function ws_channel_board($viewer, $channel, $options = array())
     $figure = in_array((string) ($options['figure'] ?? ''), ws_channel_board_figure_keys(), true) ? (string) $options['figure'] : '';
 
     if (!empty($options['figures_only'])) {
-        return array('figure' => $figure, 'figures' => $figures, 'stamp' => ws_channel_board_stamp($channel));
+        return array('figure' => $figure, 'figures' => $figures, 'stamp' => ws_channel_board_stamp($channel),
+            'task_fields' => ws_task_fields_ready() && ws_can_manage_channel($viewer, $channel));
     }
 
     $tasks = ws_channel_board_figure_filter($tasks, $figure, $today, $now);
+
+    // The cards' covers (ws_task_files.php), read for all of them at once.
+    $covers = ws_task_covers_map($viewer, $tasks);
+
+    foreach ($tasks as $index => $task) {
+        if (isset($covers[(int) $task['id']])) {
+            $tasks[$index]['cover'] = $covers[(int) $task['id']]['url'];
+        }
+    }
     $cutoff = strtotime('-' . WS_CHANNEL_BOARD_DONE_DAYS . ' days', strtotime($today . ' 00:00:00'));
     $done_hidden = 0;
 
@@ -646,6 +682,8 @@ function ws_channel_board($viewer, $channel, $options = array())
 
     $open = array_values(array_filter($tasks, function ($task) { return $task['open']; }));
     $columns = array();
+    $own_stages = (($group_by === 'status') && ws_channel_stages_ready()) ? ws_channel_stages($channel['id']) : array();
+    $can_manage = ws_channel_stages_ready() && ws_can_manage_channel($viewer, $channel);
 
     $column = function ($key, $title, $icon, $drop, $add, $items) {
         return array('key' => $key, 'title' => $title, 'icon' => $icon, 'drop' => $drop, 'add' => $add, 'items' => array_values($items), 'more' => 0);
@@ -654,6 +692,20 @@ function ws_channel_board($viewer, $channel, $options = array())
     switch ($group_by) {
         case 'status':
             $icons = array('todo' => 'bi-circle', 'doing' => 'bi-play-circle', 'waiting' => 'bi-pause-circle', 'done' => 'bi-check2-circle', 'cancelled' => 'bi-x-circle');
+
+            // A channel that made its own columns draws them, each tied to
+            // a status (channel_stages.php).
+            if (!empty($own_stages)) {
+                $drawn = ws_channel_board_stage_columns($own_stages, $tasks, ws_task_statuses(), array(
+                    'cancelled' => !empty($options['cancelled']),
+                    'done_all'  => !empty($options['done_all']),
+                    'cutoff'    => $cutoff,
+                    'totals'    => $can_manage ? ws_channel_board_stage_totals($channel, $own_stages) : array(),
+                ));
+                $columns = $drawn['columns'];
+                $done_hidden = $drawn['done_hidden'];
+                break;
+            }
 
             foreach (ws_task_statuses() as $status => $label) {
                 if (($status === 'cancelled') && empty($options['cancelled'])) {
@@ -672,6 +724,9 @@ function ws_channel_board($viewer, $channel, $options = array())
 
                 $entry = $column($status, $label, $icons[$status], $status, ws_task_is_open($status) ? array('status' => $status) : null, $items);
                 $entry['more'] = $more;
+                $entry['rule_key'] = $status;
+                // Its menu writes the channel's five columns first.
+                $entry['stage'] = ws_channel_board_default_stage($status, $label);
                 $columns[] = $entry;
             }
             break;
@@ -726,6 +781,18 @@ function ws_channel_board($viewer, $channel, $options = array())
                 $columns[] = $column('date:' . $bucket, $title[0], $title[1], $drop, ($drop === null) ? null : array('due_date' => $drop), $items);
             }
             break;
+
+        // A column a label offered on the channel's tasks, then "No label"
+        // (labels.php); a drop puts the column's label on the task.
+        case 'label':
+            $columns = ws_channel_board_label_columns(array_map('ws_label_present', ws_labels_offered($viewer, (int) $channel['id'])), $open);
+            break;
+    }
+
+    // "By status" also feeds the Timeline view: each card names the tasks
+    // on the board it waits for (task_links.php), its arrows.
+    if ($group_by === 'status') {
+        $columns = ws_channel_board_with_links($columns, ws_task_links_map(array_map(function ($task) { return (int) $task['id']; }, $tasks)));
     }
 
     $counts = array('tasks' => count($open), 'done_hidden' => $done_hidden);
@@ -743,7 +810,237 @@ function ws_channel_board($viewer, $channel, $options = array())
         'counts'   => $counts,
         'members'  => $members,
         'can_post' => ws_can_post_channel($viewer, $channel),
+        // What the column menu and "Add a column" need ("By status" only).
+        'stages'   => ($group_by === 'status') ? ws_channel_board_stage_options($can_manage, !empty($own_stages) ? count($own_stages) : count(ws_task_statuses())) : null,
         'stamp'    => ws_channel_board_stamp($channel),
+        // "Task fields" in the board's menu "⋯", for who may define them
+        // (task_fields.php).
+        'task_fields' => ws_task_fields_ready() && ws_can_manage_channel($viewer, $channel),
+    );
+}
+
+/**
+ * Puts on each card of the columns the tasks it waits for, keeping only
+ * those on the board, so the Timeline view draws an arrow for each. Pure.
+ *
+ * @param array[] $columns ws_channel_board() columns
+ * @param array   $links   ws_task_links_map(): task id => blocked_by, blocks
+ * @return array[] the columns, each card with blocked_by (int[])
+ */
+function ws_channel_board_with_links($columns, $links)
+{
+    $shown = array();
+
+    foreach ($columns as $column) {
+        foreach ((array) $column['items'] as $item) {
+            $shown[(int) $item['id']] = true;
+        }
+    }
+
+    foreach ($columns as $c => $column) {
+        foreach ((array) $column['items'] as $i => $item) {
+            $columns[$c]['items'][$i]['blocked_by'] = array_values(array_filter(array_map('intval', (array) ($links[(int) $item['id']]['blocked_by'] ?? array())), function ($id) use ($shown) {
+                return isset($shown[$id]);
+            }));
+        }
+    }
+
+    return $columns;
+}
+
+/**
+ * The board's columns in the order "By status" draws them: the statuses in
+ * their fixed order, inside a status by the column's place. Pure.
+ *
+ * @param array[] $stages   a channel's columns
+ * @param array   $statuses status => label (ws_task_statuses())
+ * @return array[]
+ */
+function ws_channel_board_stage_order($stages, $statuses)
+{
+    $rank = array_flip(array_keys((array) $statuses));
+    $stages = ws_channel_stages_sorted($stages);
+    $place = array();
+
+    foreach ($stages as $index => $stage) {
+        $place[(int) $stage['id']] = $index;
+    }
+
+    usort($stages, function ($a, $b) use ($rank, $place) {
+        $by = ($rank[$a['status']] ?? 99) - ($rank[$b['status']] ?? 99);
+
+        return ($by !== 0) ? $by : ($place[(int) $a['id']] - $place[(int) $b['id']]);
+    });
+
+    return $stages;
+}
+
+/**
+ * "By status" over a channel's own columns: a column a row, its cards those
+ * whose task stands in it (ws_channel_stage_of_task()). Every "Done" column
+ * keeps its own "n finished earlier"; "Cancelled" stands only when the
+ * cancelled tasks are shown. Pure but for the words.
+ *
+ * @param array[] $stages   a channel's columns
+ * @param array[] $tasks    ws_channel_board_task_card() cards
+ * @param array   $statuses status => label (ws_task_statuses())
+ * @param array   $options  cancelled, done_all, cutoff (when "earlier"
+ *                          starts), totals (column id => its tasks, for the
+ *                          question before a delete)
+ * @return array columns, done_hidden
+ */
+function ws_channel_board_stage_columns($stages, $tasks, $statuses, $options)
+{
+    $icons = array('todo' => 'bi-circle', 'doing' => 'bi-play-circle', 'waiting' => 'bi-pause-circle', 'done' => 'bi-check2-circle', 'cancelled' => 'bi-x-circle');
+    $ordered = ws_channel_board_stage_order($stages, $statuses);
+    $by_status = array();
+    $cards = array();
+
+    foreach ($ordered as $stage) {
+        $by_status[$stage['status']][] = (int) $stage['id'];
+        $cards[(int) $stage['id']] = array();
+    }
+
+    foreach ((array) $tasks as $task) {
+        $stage = ws_channel_stage_of_task($ordered, $task['status'], $task['stage_id'] ?? 0);
+
+        if ($stage !== null) {
+            $cards[(int) $stage['id']][] = $task;
+        }
+    }
+
+    $columns = array();
+    $done_hidden = 0;
+    $cutoff = (int) ($options['cutoff'] ?? 0);
+
+    foreach ($ordered as $stage) {
+        $id = (int) $stage['id'];
+        $status = (string) $stage['status'];
+
+        if (($status === 'cancelled') && empty($options['cancelled'])) {
+            continue;
+        }
+
+        $items = $cards[$id];
+        $more = 0;
+
+        if (($status === 'done') && empty($options['done_all'])) {
+            $recent = array_filter($items, function ($task) use ($cutoff) { return (int) $task['completed_at'] >= $cutoff; });
+            $more = count($items) - count($recent);
+            $items = $recent;
+            $done_hidden += $more;
+        }
+
+        $siblings = $by_status[$status];
+        $heir = ws_channel_stage_heir($ordered, $id);
+        $open = ws_task_is_open($status);
+
+        $columns[] = array(
+            'key'   => 'stage:' . $id,
+            'title' => (string) $stage['name'],
+            'icon'  => $icons[$status] ?? 'bi-circle',
+            'drop'  => $id,
+            'add'   => $open ? array('status' => $status, 'stage' => $id) : null,
+            'items' => array_values($items),
+            'more'  => $more,
+            // The rule lines of a status stand under its first column.
+            'rule_key' => ($siblings[0] === $id) ? $status : '',
+            'stage' => array(
+                'id'           => $id,
+                'ref'          => $id,
+                'status'       => $status,
+                'status_label' => (string) ($statuses[$status] ?? $status),
+                'tone'         => (string) $stage['tone'],
+                'work_limit'   => (int) $stage['work_limit'],
+                'takes_limit'  => ws_channel_stage_takes_limit($status),
+                'single'       => in_array($status, ws_channel_stage_single_statuses(), true),
+                'first'        => $siblings[0] === $id,
+                'last'         => $siblings[count($siblings) - 1] === $id,
+                'heir'         => ($heir !== null) ? (string) $heir['name'] : '',
+                'tasks'        => (int) ($options['totals'][$id] ?? 0),
+            ),
+        );
+    }
+
+    return array('columns' => $columns, 'done_hidden' => $done_hidden);
+}
+
+/**
+ * The column menu's facts of a status column on a board that made no
+ * column yet: its status key names it (ws_channel_stage_find()), and as the
+ * only column of its status it neither moves nor goes. Pure.
+ *
+ * @param string $status
+ * @param string $label
+ * @return array
+ */
+function ws_channel_board_default_stage($status, $label)
+{
+    return array(
+        'id'           => 0,
+        'ref'          => (string) $status,
+        'status'       => (string) $status,
+        'status_label' => (string) $label,
+        'tone'         => ws_channel_stage_status_tone($status),
+        'work_limit'   => 0,
+        'takes_limit'  => ws_channel_stage_takes_limit($status),
+        'single'       => in_array((string) $status, ws_channel_stage_single_statuses(), true),
+        'first'        => true,
+        'last'         => true,
+        'heir'         => '',
+        'tasks'        => 0,
+    );
+}
+
+/**
+ * How many tasks stand in each of a channel's columns, whatever the
+ * toolbar shows: what the question before a delete names.
+ *
+ * @param array   $channel
+ * @param array[] $stages the channel's columns
+ * @return array column id => count
+ */
+function ws_channel_board_stage_totals($channel, $stages)
+{
+    $totals = array();
+
+    foreach ((array) db_items("SELECT status, stage_id, COUNT(*) AS n FROM ws_tasks
+        WHERE channel_id = '" . (int) $channel['id'] . "' GROUP BY status, stage_id") as $row) {
+        $stage = ws_channel_stage_of_task($stages, (string) $row['status'], (int) $row['stage_id']);
+
+        if ($stage !== null) {
+            $totals[(int) $stage['id']] = ($totals[(int) $stage['id']] ?? 0) + (int) $row['n'];
+        }
+    }
+
+    return $totals;
+}
+
+/**
+ * What the Board tab needs to manage the columns: whether the person may,
+ * whether one more fits, the statuses "Add a column" offers and the tones.
+ * Pure but for the words.
+ *
+ * @param bool $can_manage ws_can_manage_channel() and the upgrade in place
+ * @param int  $count      the columns the board draws now
+ * @return array can_manage, can_add, max, statuses (key, label, tone), tones
+ */
+function ws_channel_board_stage_options($can_manage, $count)
+{
+    $statuses = array();
+
+    foreach (ws_task_statuses() as $key => $label) {
+        if (!in_array($key, ws_channel_stage_single_statuses(), true)) {
+            $statuses[] = array('key' => $key, 'label' => $label, 'tone' => ws_channel_stage_status_tone($key));
+        }
+    }
+
+    return array(
+        'can_manage' => (bool) $can_manage,
+        'can_add'    => $can_manage && ($count < WS_CHANNEL_STAGES_MAX),
+        'max'        => WS_CHANNEL_STAGES_MAX,
+        'statuses'   => $statuses,
+        'tones'      => ws_channel_stage_tones(),
     );
 }
 
@@ -757,14 +1054,39 @@ function ws_channel_board_js_strings()
     $strings = array(
         'tab_board'        => lang('Board'),
         'cb_group'         => lang('Group the cards'),
-        'cb_view'          => lang('Board or list'),
+        'cb_view'          => lang('Board, list or timeline'),
         'cb_view_board'    => lang('Board'),
         'cb_view_list'     => lang('List'),
+        'cb_view_timeline' => lang('Timeline'),
+        // The Timeline view (assets/js/workspace_board_timeline.js).
+        'cb_tl_scale'      => lang('Time scale'),
+        'cb_tl_scale_week' => lang('Week'),
+        'cb_tl_scale_month' => lang('Month'),
+        'cb_tl_scale_quarter' => lang('Quarter'),
+        'cb_tl_today'      => lang('Today'),
+        'cb_tl_back'       => lang('Earlier'),
+        'cb_tl_next'       => lang('Later'),
+        'cb_tl_no_date'    => lang('No date'),
+        'cb_tl_no_date_line' => lang('Tasks with neither a start nor a due date'),
+        'cb_tl_more'       => lang('Show more'),
+        'cb_tl_empty'      => lang('No task has a date yet'),
+        'cb_tl_empty_line' => lang('Give a task a start or a due date to see it here.'),
+        'cb_tl_early'      => ws_js_template('Starts before {var:1} ends', 1),
+        'cb_tl_day'        => lang('1 day'),
+        'cb_tl_days'       => ws_js_template('{var:1} days', 1),
+        'cb_tl_due'        => ws_js_template('Due {var:1}', 1),
+        'cb_tl_start'      => ws_js_template('Starts {var:1}', 1),
+        'cb_tl_keys'       => lang('Left and Right move the task a day, with Shift its due date, with Alt its start date. Enter opens it.'),
+        'cb_tl_keys_one'   => lang('Left and Right move the task a day. Enter opens it.'),
+        'cb_tl_week_last'  => lang('Last week'),
+        'cb_tl_week_this'  => lang('This week'),
+        'cb_tl_week_next'  => lang('Next week'),
         'cb_all_people'    => lang('Everybody'),
         'cb_nobody'        => lang('Nobody on it'),
         'cb_mine'          => lang('Only mine'),
         'cb_search'        => lang('Search the cards'),
         'cb_cancelled'     => lang('Show the cancelled ones'),
+        'cb_covers'        => lang('Show covers'),
         'cb_more_done'     => ws_js_template('{var:1} finished earlier', 1),
         'cb_empty'         => lang('Nothing here.'),
         'cb_add'           => lang('New task in this column'),
@@ -789,6 +1111,34 @@ function ws_channel_board_js_strings()
         'cb_late_one'      => lang('1 day late'),
         'cb_done'          => lang('Done'),
         'cb_drop_status'   => ws_js_template('Drop here: status becomes “{var:1}”', 1),
+        // A channel's own columns (channel_stages.php).
+        'cb_drop_stage'    => ws_js_template('Drop here: goes to “{var:1}”', 1),
+        'cb_limit_count'   => ws_js_template('{var:1} tasks, work limit {var:2}', 2),
+        'cb_stage_menu'    => ws_js_template('Column menu: {var:1}', 1),
+        'cb_stage_rename'  => lang('Rename'),
+        'cb_stage_rename_hint' => lang('Enter saves · Esc gives up'),
+        'cb_stage_name'    => lang('Column name'),
+        'cb_stage_status'  => lang('Status'),
+        'cb_stage_colour'  => lang('Colour'),
+        'cb_stage_limit'   => lang('Work limit'),
+        'cb_stage_left'    => lang('Move left'),
+        'cb_stage_right'   => lang('Move right'),
+        'cb_stage_delete'  => lang('Delete the column'),
+        'cb_stage_last'    => lang('The last column of a status stays'),
+        'cb_stage_delete_ask'  => ws_js_template('Delete the column “{var:1}”?', 1),
+        'cb_stage_delete_line' => ws_js_template('Its {var:1} tasks go to “{var:2}”.', 2),
+        'cb_stage_delete_ok'   => lang('Delete'),
+        'cb_stage_deleted' => lang('The column is deleted.'),
+        'cb_stage_add'     => lang('Add a column'),
+        'cb_stage_add_ok'  => lang('Add'),
+        'cb_tone_gray'     => lang('Gray'),
+        'cb_tone_blue'     => lang('Blue'),
+        'cb_tone_teal'     => lang('Teal'),
+        'cb_tone_green'    => lang('Green'),
+        'cb_tone_amber'    => lang('Amber'),
+        'cb_tone_orange'   => lang('Orange'),
+        'cb_tone_rose'     => lang('Rose'),
+        'cb_tone_violet'   => lang('Violet'),
         'cb_drop_person'   => ws_js_template('Drop here: goes to {var:1}', 1),
         'cb_drop_nobody'   => lang('Drop here: nobody on it'),
         'cb_drop_date'     => ws_js_template('Drop here: due date becomes “{var:1}”', 1),

@@ -11,6 +11,8 @@
  *
  * A wrong number and a wrong address give the same answer. Lookups are
  * counted per visitor address: PG_SHIPMENT_LOOKUP_LIMIT an hour, then 429.
+ * Failed lookups are counted per e-mail address too: past
+ * PG_SHIPMENT_LOOKUP_EMAIL_LIMIT in a day, every lookup naming it gets 429.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -63,11 +65,27 @@ if (strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? '')) === 'POST') {
         $answer = '<p class="pg-track-note pg-track-error">' . h(lang('Too many requests from your address. Please wait a moment and try again.')) . '</p>';
 
     } else {
-        $parcels = pg_shipment_lookup(pg_shipment_lookup_order_number($number_typed), pg_shipment_lookup_email($email_typed));
+        $email = pg_shipment_lookup_email($email_typed);
 
-        $answer = ($parcels === null)
-            ? '<p class="pg-track-note pg-track-error">' . h(lang('No order was found with this order number and e-mail address.')) . '</p>'
-            : pg_shipment_lookup_result_html($parcels);
+        // Refused before the lookup, so a right pair says nothing either.
+        $retry_after = pg_shipment_lookup_email_locked($email);
+
+        if ($retry_after > 0) {
+            http_response_code(429);
+            header('Retry-After: ' . $retry_after);
+            $answer = '<p class="pg-track-note pg-track-error">' . h(lang('Too many unsuccessful lookups with this e-mail address. Please use the tracking link in your shipping e-mail, or sign in and open your order page.')) . '</p>';
+
+        } else {
+            $parcels = pg_shipment_lookup(pg_shipment_lookup_order_number($number_typed), $email);
+
+            if ($parcels === null) {
+                pg_shipment_lookup_email_failed($email);
+            }
+
+            $answer = ($parcels === null)
+                ? '<p class="pg-track-note pg-track-error">' . h(lang('No order was found with this order number and e-mail address.')) . '</p>'
+                : pg_shipment_lookup_result_html($parcels);
+        }
     }
 }
 

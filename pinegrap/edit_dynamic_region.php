@@ -109,10 +109,11 @@ if (!isset($_POST['name'])) {
     } else {
         list($name, $code) = pg_dynamic_region_form_values($_POST);
 
-        // A blank or too long name, or a rename onto a name another region
-        // already has (the site reads only one row per name), is refused. The
-        // screen comes back with the posted values.
-        $name_error = pg_region_form_name_refusal($name, pg_dregion_name_taken($name, $id));
+        // A blank or too long name, a rename onto a name another region
+        // already has (the site reads only one row per name) or onto one
+        // holding "<" (the page cuts the name at it) is refused; a stored name
+        // is kept as it is. The screen comes back with the posted values.
+        $name_error = pg_region_name_refusal($name, pg_dregion_name_taken($name, $id), (string) db_value("SELECT dregion_name FROM dregion WHERE dregion_id = '" . $id . "'"));
 
         if ($name_error !== '') {
             $liveform->add_fields_to_session(array('trim' => false));

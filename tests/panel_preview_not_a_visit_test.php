@@ -31,8 +31,8 @@ function test_get_page_skips_tracking_for_a_panel_preview()
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_page.php');
 
 	pg_assert_contains("\$pg_panel_preview = pg_request_is_panel_preview(\$_GET, isset(\$_SESSION['sessionusername']));", $source);
-	pg_assert_contains("if (defined('VISITOR_TRACKING') && VISITOR_TRACKING && !\$pg_panel_preview)", $source, 'no visitor record');
-	pg_assert_contains("if ((VISITOR_TRACKING == true) && !\$pg_panel_preview)", $source, 'no page view');
+	pg_assert_contains("if (defined('VISITOR_TRACKING') && VISITOR_TRACKING && !\$pg_panel_preview && !\$pg_popup_frame)", $source, 'no visitor record');
+	pg_assert_contains("if ((VISITOR_TRACKING == true) && !\$pg_panel_preview && !\$pg_popup_frame)", $source, 'no page view');
 }
 
 function test_explorer_page_previews_carry_the_marker()

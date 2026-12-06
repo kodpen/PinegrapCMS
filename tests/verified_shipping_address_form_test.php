@@ -113,3 +113,31 @@ function test_verified_shipping_address_form_preview()
 		pg_assert_contains('pg_verified_shipping_address_form_layout(', file_get_contents(PG_FUNCTIONS_DIR . '/' . $file), $file . ' uses the shared layout');
 	}
 }
+
+// Create and Edit save only a state that exists, as the API does: a state
+// deleted while the form was open (or an id typed by hand) stored an
+// address under no state, which the checkout's picker never offers and the
+// list shows with an empty State and Country.
+function test_verified_shipping_address_form_state_known()
+{
+	$ids = array('12', '13');
+
+	pg_assert_true(pg_verified_shipping_address_form_state_known('12', $ids), 'a listed state');
+	pg_assert_true(pg_verified_shipping_address_form_state_known(13, $ids), 'an id given as a number');
+	pg_assert_false(pg_verified_shipping_address_form_state_known('14', $ids), 'a state that is gone');
+	pg_assert_false(pg_verified_shipping_address_form_state_known('12abc', $ids), 'an id with text after it');
+	pg_assert_false(pg_verified_shipping_address_form_state_known(' 12', $ids), 'an id with a space before it');
+	pg_assert_false(pg_verified_shipping_address_form_state_known('0', array('0')), 'state 0 is no state');
+	pg_assert_false(pg_verified_shipping_address_form_state_known('', $ids), 'no state');
+}
+
+// The shared check runs the state test after the required ones.
+function test_verified_shipping_address_form_validate_checks_the_state()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/verified_shipping_address_form.php');
+	$body = substr($source, strpos($source, 'function pg_verified_shipping_address_form_validate('));
+	$body = substr($body, 0, strpos($body, "\n}\n"));
+
+	pg_assert_contains('pg_verified_shipping_address_form_state_known(', $body, 'validate asks whether the state exists');
+	pg_assert_contains("mark_error('state_id'", $body, 'an unknown state marks the State field');
+}

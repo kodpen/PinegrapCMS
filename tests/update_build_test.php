@@ -225,3 +225,15 @@ function test_update_build_integrity_ref_any_channel()
 
 	update_build_test_remove($folder);
 }
+
+// A version is named with its beta build, on both sides of the Software
+// Updater: the stable release over a beta build of the same version reads
+// "2026.11.0 (build) -> 2026.11.0", never the same number twice.
+function test_update_build_version_label()
+{
+	pg_assert_same('2026.11.0 (beta.202611281200)', pg_update_version_label('2026.11.0', 'beta.202611281200'), 'a beta build');
+	pg_assert_same('2026.11.0', pg_update_version_label('2026.11.0', ''), 'a stable release');
+
+	$screen = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/software_update.php');
+	pg_assert_true(strpos($screen, "pg_update_version_label(VERSION, pg_update_build_read()['build'])") !== false, 'the installed side names its build');
+}

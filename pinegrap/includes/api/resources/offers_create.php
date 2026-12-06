@@ -32,7 +32,8 @@ function api_offer_condition_type_map() {
 		'product_group' => 'product group',
 		'cart_quantity' => 'cart quantity',
 		'usage_limit'   => 'usage limit',
-		'new_customer'  => 'new customer'
+		'new_customer'  => 'new customer',
+		'contact_group' => 'contact group'
 	);
 
 }
@@ -57,7 +58,8 @@ function api_offer_condition_keys() {
 		'product_group' => array('group_ids', 'quantity'),
 		'cart_quantity' => array('quantity'),
 		'usage_limit'   => array('total_limit', 'customer_limit'),
-		'new_customer'  => array('mode', 'days')
+		'new_customer'  => array('mode', 'days'),
+		'contact_group' => array('contact_group_id')
 	);
 
 }
@@ -92,6 +94,38 @@ function api_offer_whole($value) {
 	if (is_string($value) && preg_match('/^-?\d{1,18}$/', trim($value))) {
 
 		return (int)trim($value);
+
+	}
+
+	return null;
+
+}
+
+// A switch as the router reads a bool field: true or false, the words it
+// takes for them, 1 or 0; null for anything else. !empty() read "off" as on.
+function api_offer_switch($value) {
+
+	if (is_bool($value)) {
+
+		return $value;
+
+	}
+
+	if (is_int($value) || is_string($value)) {
+
+		$word = strtolower(trim((string)$value));
+
+		if (in_array($word, array('1', 'true', 'yes', 'on', 'enabled'), true)) {
+
+			return true;
+
+		}
+
+		if (in_array($word, array('0', 'false', 'no', 'off', 'disabled'), true)) {
+
+			return false;
+
+		}
 
 	}
 
@@ -218,6 +252,22 @@ function api_offer_condition_in($row) {
 	if (in_array($type, array('products', 'product_group'), true) && !isset($out['quantity'])) {
 
 		$out['quantity'] = 1;
+
+	}
+
+	// The editor keeps the group as group_id, which the API names
+	// contact_group_id beside the product groups' group_ids.
+	if ($type === 'contact_group') {
+
+		$group_id = array_key_exists('contact_group_id', $row) ? api_offer_whole($row['contact_group_id']) : null;
+
+		if ($group_id === null || $group_id < 1) {
+
+			return array(null, lang('contact_group_id must be a whole number of at least 1.'));
+
+		}
+
+		$out['group_id'] = $group_id;
 
 	}
 
@@ -511,13 +561,28 @@ function api_offer_payload($params, $base, $today) {
 
 		if (array_key_exists('enabled', $upsell)) {
 
-			$offer['upsell']['enabled'] = (!empty($upsell['enabled']) && $upsell['enabled'] !== 'false') ? 1 : 0;
+			$enabled = api_offer_switch($upsell['enabled']);
+
+			if ($enabled === null) {
+
+				return array(null, lang('upsell.enabled must be true or false.'), 'upsell');
+
+			}
+
+			$offer['upsell']['enabled'] = $enabled ? 1 : 0;
 
 		}
 
+		// A list or an object would be saved as the word "Array".
 		foreach (array('message', 'button_label') as $field) {
 
 			if (array_key_exists($field, $upsell)) {
+
+				if (($upsell[$field] !== null) && !is_scalar($upsell[$field])) {
+
+					return array(null, lang(array('string' => 'upsell.{var:1} must be text.', 'vars' => $field)), 'upsell');
+
+				}
 
 				$offer['upsell'][$field] = trim((string)$upsell[$field]);
 
@@ -652,6 +717,12 @@ function api_offer_missing_refs($payload) {
 					return array(api_offer_row_message($list, $index, lang(array('string' => '{var:1} names a record that does not exist.', 'vars' => $field))), $list);
 
 				}
+
+			}
+
+			if ($list === 'conditions' && $row['type'] === 'contact group' && api_value("SELECT id FROM contact_groups WHERE id = '" . (int)$row['group_id'] . "' LIMIT 1") === null) {
+
+				return array(api_offer_row_message($list, $index, lang(array('string' => '{var:1} names a record that does not exist.', 'vars' => 'contact_group_id'))), $list);
 
 			}
 

@@ -571,7 +571,29 @@ function pg_referral_friend_orders(array $order, $user_id)
 
 /**
  * Everything refunded on an order so far: the refund rows (payment, gift
- * card and store credit parts), at least the payment total the order keeps.
+ * card and store credit parts), at least the payment total the order keeps,
+ * and at least the whole payment once a cancellation's refund went through
+ * (refund_status 'refunded'): the cancellation's void and a refund staff
+ * mark as processed write neither a refund row nor refunded_amount, so a
+ * restored order would otherwise count as paid in full. Pure.
+ *
+ * @param int   $rows  the order_refunds sum, minor units
+ * @param array $order total, refunded_amount, refund_status
+ * @return int minor units
+ */
+function pg_referral_refunded_amount($rows, array $order)
+{
+    $refunded = max((int) $rows, (int) round((float) ($order['refunded_amount'] ?? 0)));
+
+    if ((string) ($order['refund_status'] ?? '') === 'refunded') {
+        $refunded = max($refunded, (int) round((float) ($order['total'] ?? 0)));
+    }
+
+    return $refunded;
+}
+
+/**
+ * Everything refunded on an order so far (pg_referral_refunded_amount()).
  *
  * @param int $order_id
  * @return int minor units
@@ -580,9 +602,17 @@ function pg_referral_refunded_total($order_id)
 {
     $order_id = (int) $order_id;
     $rows = pg_schema_has('order_refunds') ? (int) db_value("SELECT COALESCE(SUM(amount_cents), 0) FROM order_refunds WHERE order_id = '" . $order_id . "'") : 0;
-    $amount = pg_schema_has('orders', 'refunded_amount') ? (int) db_value("SELECT COALESCE(refunded_amount, 0) FROM orders WHERE id = '" . $order_id . "'") : 0;
+    $columns = array('total');
 
-    return max($rows, $amount);
+    foreach (array('refunded_amount', 'refund_status') as $column) {
+        if (pg_schema_has('orders', $column)) {
+            $columns[] = $column;
+        }
+    }
+
+    $order = db_item("SELECT " . implode(', ', $columns) . " FROM orders WHERE id = '" . $order_id . "'");
+
+    return pg_referral_refunded_amount($rows, is_array($order) ? $order : array());
 }
 
 /**

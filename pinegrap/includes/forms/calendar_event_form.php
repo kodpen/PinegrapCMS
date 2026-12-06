@@ -42,9 +42,13 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  * @param string $recurrence_type   'day', 'week', 'month' or 'year'
  * @param array  $days              'sun' ... 'sat' => 1 when the daily repeat runs that day
  * @param string $month_type        'day_of_the_month' or 'day_of_the_week'
+ * @param string|null $until_date   'Y-m-d': the list stops before the first
+ *                                  instance later than this day, so an event
+ *                                  stored with a huge count is expanded only
+ *                                  as far as a check needs
  * @return array  Instance number => start date
  */
-function pg_calendar_event_recurrence_dates($start_date, $recurrence_number, $recurrence_type, $days, $month_type)
+function pg_calendar_event_recurrence_dates($start_date, $recurrence_number, $recurrence_type, $days, $month_type, $until_date = null)
 {
     $event_start_date = $start_date;
     $dates = array();
@@ -158,15 +162,27 @@ function pg_calendar_event_recurrence_dates($start_date, $recurrence_number, $re
             }
         }
 
+        if (($until_date !== null) && (strcmp($event_start_date, $until_date) > 0)) {
+            break;
+        }
+
         $dates[$i] = $event_start_date;
     }
 
     return $dates;
 }
 
-// The largest count the nine-digit number fields take (repeats, spots).
+// The largest count the nine-digit spots fields take.
 if (!defined('PG_CALENDAR_EVENT_MAX_NUMBER')) {
     define('PG_CALENDAR_EVENT_MAX_NUMBER', 999999999);
+}
+
+// The most repeats ("Up To") a calendar event takes. A larger count built
+// every instance and checked each one against its rooms, so the save ran out
+// of memory or time. Events stored with a larger count before the limit keep
+// it and still show; their edit screen asks for a lower one.
+if (!defined('PG_CALENDAR_EVENT_MAX_REPEATS')) {
+    define('PG_CALENDAR_EVENT_MAX_REPEATS', 999);
 }
 
 /**
@@ -194,6 +210,47 @@ function pg_calendar_event_whole_number_ok($value, $min, $max)
 }
 
 /**
+ * What is wrong with a typed repeat count: '' when it is a whole number from
+ * 1 to PG_CALENDAR_EVENT_MAX_REPEATS, 'too_many' for a larger whole number,
+ * 'invalid' otherwise.
+ *
+ * @param mixed $value
+ * @return string
+ */
+function pg_calendar_event_repeat_number_error($value)
+{
+    if (pg_calendar_event_whole_number_ok($value, 1, PG_CALENDAR_EVENT_MAX_REPEATS)) {
+        return '';
+    }
+
+    if (pg_calendar_event_whole_number_ok($value, PG_CALENDAR_EVENT_MAX_REPEATS + 1, PG_CALENDAR_EVENT_MAX_NUMBER)) {
+        return 'too_many';
+    }
+
+    return 'invalid';
+}
+
+/**
+ * The repeat count field's maxlength: three digits, or the length of a larger
+ * count stored before the limit, so the field shows that count whole (the
+ * input mask would cut it to three digits and save it lowered without a
+ * word) and the save asks for it to be lowered.
+ *
+ * @param mixed $value the stored or posted count
+ * @return string
+ */
+function pg_calendar_event_repeat_number_maxlength($value)
+{
+    $length = strlen((string) PG_CALENDAR_EVENT_MAX_REPEATS);
+
+    if (pg_calendar_event_repeat_number_error($value) === 'too_many') {
+        $length = strlen(ltrim(trim((string) $value), '0'));
+    }
+
+    return (string) $length;
+}
+
+/**
  * The event's start and end as the location check reads them: 'Y-m-d H:i',
  * from the values as entered in the site's date order (an all day event
  * carries 12:00 AM and 11:59 PM).
@@ -211,6 +268,228 @@ function pg_calendar_event_form_check_window($start_time, $end_time)
 }
 
 /**
+ * Finds, for each chosen location, the first booking that clashes with an
+ * instance of a repeating event.
+ *
+ * Each instance starts on its own date at the event's start time and ends at
+ * the event's end time as many days later as the event's end is after its
+ * start (pg_calendar_occurrence_window()), so an overnight or multi-day
+ * event is checked to its real end. An instance cancelled on its own
+ * ($exceptions, instance numbers) is skipped.
+ *
+ * Every instance is checked, but each location's bookings are read once
+ * ($bookings, from the first instance's start to the last one's end) and
+ * walked once beside the instances, both in start order: the cost grows with
+ * the instances plus the bookings, not with their product. A booking clashes
+ * when it starts before an instance ends and ends after it starts; one that
+ * only touches an instance does not.
+ *
+ * @param array    $dates      instance number => 'Y-m-d' (pg_calendar_event_recurrence_dates())
+ * @param array    $exceptions instance numbers to skip
+ * @param array    $locations  the chosen locations (id, name)
+ * @param string   $start      the event's start, 'Y-m-d H:i'
+ * @param string   $end        the event's end, 'Y-m-d H:i'
+ * @param callable $bookings   function ($location, $from, $until): array of
+ *                             array(start timestamp, end timestamp, event id)
+ * @return array  location id => id of the event holding it, only for taken locations
+ */
+function pg_calendar_event_form_instance_conflicts(array $dates, array $exceptions, array $locations, $start, $end, callable $bookings)
+{
+    $skipped = array_flip(array_map('strval', $exceptions));
+    $instances = array();
+
+    foreach ($dates as $i => $instance_date) {
+        if (isset($skipped[(string) $i])) {
+            continue;
+        }
+
+        $instances[] = pg_calendar_occurrence_window($instance_date, $start, $end);
+    }
+
+    $taken = array();
+
+    if (!$instances) {
+        return $taken;
+    }
+
+    // Instances come in date order and all last as long, so their ends rise
+    // with their starts: a booking that starts before one instance's end
+    // starts before every later one's.
+    usort($instances, function ($a, $b) {
+        return $a[0] - $b[0];
+    });
+
+    $from = $instances[0][0];
+    $until = $instances[count($instances) - 1][1];
+
+    foreach ($locations as $location) {
+        $windows = $bookings($location, $from, $until);
+
+        usort($windows, function ($a, $b) {
+            return $a[0] - $b[0];
+        });
+
+        $next = 0;
+        $count = count($windows);
+        $latest_end = null;
+        $latest_id = null;
+
+        foreach ($instances as $instance) {
+            // Take in every booking that starts before this instance ends,
+            // keeping the one that ends last.
+            while (($next < $count) && ($windows[$next][0] < $instance[1])) {
+                if (($latest_end === null) || ($windows[$next][1] > $latest_end)) {
+                    $latest_end = $windows[$next][1];
+                    $latest_id = $windows[$next][2];
+                }
+
+                $next++;
+            }
+
+            if (($latest_end !== null) && ($latest_end > $instance[0])) {
+                $taken[(string) $location['id']] = (string) $latest_id;
+                break;
+            }
+        }
+    }
+
+    return $taken;
+}
+
+/**
+ * The bookings of a location from $from to $until, as
+ * pg_calendar_event_form_instance_conflicts() reads them: every other event
+ * held there, a repeating one expanded only up to $until, its own cancelled
+ * instances left out. Two queries, whatever the number of instances.
+ *
+ * @param string $location_id
+ * @param string $calendar_event_id the event being edited ('0' for a new one), left out
+ * @param int    $from              timestamp
+ * @param int    $until             timestamp
+ * @return array  array(start timestamp, end timestamp, event id) per booking
+ */
+function pg_calendar_event_form_location_bookings($location_id, $calendar_event_id, $from, $until)
+{
+    $result = db_q(
+        "SELECT
+            calendar_events.id,
+            calendar_events.start_time,
+            calendar_events.end_time,
+            calendar_events.recurrence,
+            calendar_events.recurrence_number,
+            calendar_events.recurrence_type,
+            calendar_events.recurrence_day_sun,
+            calendar_events.recurrence_day_mon,
+            calendar_events.recurrence_day_tue,
+            calendar_events.recurrence_day_wed,
+            calendar_events.recurrence_day_thu,
+            calendar_events.recurrence_day_fri,
+            calendar_events.recurrence_day_sat,
+            calendar_events.recurrence_month_type
+        FROM calendar_events
+        JOIN calendar_events_calendar_event_locations_xref ON calendar_events.id = calendar_events_calendar_event_locations_xref.calendar_event_id
+        WHERE
+            (calendar_events_calendar_event_locations_xref.calendar_event_location_id = ?)
+            AND (calendar_events.id != ?)",
+        array((string) $location_id, (string) $calendar_event_id)) or output_error('Query failed.');
+
+    $events = array();
+
+    while ($row = mysqli_fetch_assoc($result)) {
+        $events[$row['id']] = $row;
+    }
+
+    $exceptions = array();
+
+    if ($events) {
+        $result = db_q(
+            "SELECT calendar_event_exceptions.calendar_event_id, calendar_event_exceptions.recurrence_number
+            FROM calendar_event_exceptions
+            JOIN calendar_events_calendar_event_locations_xref ON calendar_event_exceptions.calendar_event_id = calendar_events_calendar_event_locations_xref.calendar_event_id
+            WHERE calendar_events_calendar_event_locations_xref.calendar_event_location_id = ?",
+            array((string) $location_id));
+
+        while ($result && ($row = mysqli_fetch_assoc($result))) {
+            $exceptions[$row['calendar_event_id']][(string) (int) $row['recurrence_number']] = true;
+        }
+    }
+
+    return pg_calendar_event_form_booking_windows($events, $exceptions, $from, $until);
+}
+
+/**
+ * The times a location is held from $from to $until by the given events
+ * (pg_calendar_event_form_location_bookings() reads them): a repeating event
+ * expanded only up to $until without the instances removed from the
+ * calendar, the first one included, as check_calendar_event_location_availability()
+ * and the calendar leave them out; a one-off event whole, whatever exception
+ * rows were left from when it repeated. Pure.
+ *
+ * @param array $events     id => calendar_events row
+ * @param array $exceptions event id => array(instance number => true)
+ * @param int   $from       timestamp
+ * @param int   $until      timestamp
+ * @return array  array(start timestamp, end timestamp, event id) per booking
+ */
+function pg_calendar_event_form_booking_windows(array $events, array $exceptions, $from, $until)
+{
+    $until_date = date('Y-m-d', $until);
+    $windows = array();
+
+    foreach ($events as $id => $event) {
+        $start_date = substr((string) $event['start_time'], 0, 10);
+
+        // An unknown repeat type was never expanded: the event alone.
+        $repeating = ((string) $event['recurrence'] === '1');
+        $repeats = ($repeating && in_array((string) $event['recurrence_type'], array('day', 'week', 'month', 'year'), true))
+            ? (int) $event['recurrence_number'] : 0;
+
+        $dates = pg_calendar_event_recurrence_dates($start_date, $repeats, $event['recurrence_type'], array(
+            'sun' => $event['recurrence_day_sun'],
+            'mon' => $event['recurrence_day_mon'],
+            'tue' => $event['recurrence_day_tue'],
+            'wed' => $event['recurrence_day_wed'],
+            'thu' => $event['recurrence_day_thu'],
+            'fri' => $event['recurrence_day_fri'],
+            'sat' => $event['recurrence_day_sat'],
+        ), $event['recurrence_month_type'], $until_date);
+
+        foreach ($dates as $i => $date) {
+            if ($repeating && isset($exceptions[$id][(string) $i])) {
+                continue;
+            }
+
+            $window = pg_calendar_occurrence_window($date, $event['start_time'], $event['end_time']);
+
+            if (($window[1] > $from) && ($window[0] < $until)) {
+                $windows[] = array($window[0], $window[1], (string) $id);
+            }
+        }
+    }
+
+    return $windows;
+}
+
+/**
+ * Marks a location as taken by another event, named only when the user may
+ * open it.
+ *
+ * @return void
+ */
+function pg_calendar_event_form_mark_location_taken($liveform, $calendar_event_location, $taken_by)
+{
+    if (validate_calendar_event_access($taken_by) == false) {
+        $existing_calendar_name_statement = '';
+    } else {
+        $result = db_q("SELECT name FROM calendar_events WHERE id = ?", array((string) $taken_by)) or output_error('Query failed.');
+        $row = mysqli_fetch_assoc($result);
+        $existing_calendar_name_statement = lang(array('string'=>' by the event, {var:1}','vars'=>h($row['name'])));
+    }
+
+    $liveform->mark_error('calendar_event_location_' . $calendar_event_location['id'], lang(array('string'=>'The location, {var:1}, is already in use during this time{var:2}. Please choose a different time or location.','vars'=>array(h($calendar_event_location['name']),$existing_calendar_name_statement) )) );
+}
+
+/**
  * Marks a location as taken when another event holds it during the given time.
  *
  * The other event is named only when the user may open it.
@@ -225,15 +504,7 @@ function pg_calendar_event_form_check_location($liveform, $calendar_event_locati
         return false;
     }
 
-    if (validate_calendar_event_access($check_availability) == false) {
-        $existing_calendar_name_statement = '';
-    } else {
-        $result = db_q("SELECT name FROM calendar_events WHERE id = ?", array((string) $check_availability)) or output_error('Query failed.');
-        $row = mysqli_fetch_assoc($result);
-        $existing_calendar_name_statement = lang(array('string'=>' by the event, {var:1}','vars'=>h($row['name'])));
-    }
-
-    $liveform->mark_error('calendar_event_location_' . $calendar_event_location['id'], lang(array('string'=>'The location, {var:1}, is already in use during this time{var:2}. Please choose a different time or location.','vars'=>array(h($calendar_event_location['name']),$existing_calendar_name_statement) )) );
+    pg_calendar_event_form_mark_location_taken($liveform, $calendar_event_location, $check_availability);
 
     return true;
 }
@@ -329,12 +600,17 @@ function pg_calendar_event_form_validate($liveform, $calendar_event_id = '0')
             $liveform->mark_error('recurrence_type', lang('Repeat type is required when you enable Repeat.'));
         }
 
-        // A whole number: '2.5' passed is_numeric() and was stored as 3.
-        if (
-            ($liveform->check_field_error('total_recurrence_number') == false)
-            && !pg_calendar_event_whole_number_ok($liveform->get_field_value('total_recurrence_number'), 1, PG_CALENDAR_EVENT_MAX_NUMBER)
-        ) {
-            $liveform->mark_error('total_recurrence_number', lang('Please enter a valid number that is greater than 0 for the repeat number.'));
+        // A whole number ('2.5' passed is_numeric() and was stored as 3) of
+        // at most PG_CALENDAR_EVENT_MAX_REPEATS; a larger count stored
+        // before the limit is refused here until it is lowered.
+        if ($liveform->check_field_error('total_recurrence_number') == false) {
+            $repeat_number_error = pg_calendar_event_repeat_number_error($liveform->get_field_value('total_recurrence_number'));
+
+            if ($repeat_number_error === 'too_many') {
+                $liveform->mark_error('total_recurrence_number', lang(array('string' => 'A calendar event repeats at most {var:1} times. Please lower the repeat number.', 'vars' => array((string) PG_CALENDAR_EVENT_MAX_REPEATS))));
+            } elseif ($repeat_number_error !== '') {
+                $liveform->mark_error('total_recurrence_number', lang('Please enter a valid number that is greater than 0 for the repeat number.'));
+            }
         }
 
         if (
@@ -398,8 +674,8 @@ function pg_calendar_event_form_validate($liveform, $calendar_event_id = '0')
             }
 
         // A repeating event is checked instance by instance; on the edit
-        // screen an instance cancelled on its own is skipped. A location
-        // stops being checked for an instance at its first conflict there.
+        // screen an instance cancelled on its own is skipped. Each location's
+        // bookings are read once for all instances.
         } elseif ($selected_locations) {
             $calendar_event_exceptions = array();
 
@@ -412,13 +688,9 @@ function pg_calendar_event_form_validate($liveform, $calendar_event_id = '0')
             }
 
             $check_window = pg_calendar_event_form_check_window($start_time, $end_time);
-            $event_start_date_and_time_parts = explode(' ', $check_window['start']);
-            $event_end_date_and_time_parts = explode(' ', $check_window['end']);
-            $event_start_time = $event_start_date_and_time_parts[1];
-            $event_end_time = $event_end_date_and_time_parts[1];
 
             $dates = pg_calendar_event_recurrence_dates(
-                $event_start_date_and_time_parts[0],
+                substr($check_window['start'], 0, 10),
                 $liveform->get_field_value('total_recurrence_number'),
                 $liveform->get_field_value('recurrence_type'),
                 array(
@@ -432,15 +704,14 @@ function pg_calendar_event_form_validate($liveform, $calendar_event_id = '0')
                 ),
                 $liveform->get_field_value('recurrence_month_type'));
 
-            foreach ($dates as $i => $event_start_date) {
-                if (in_array($i, $calendar_event_exceptions)) {
-                    continue;
-                }
+            $taken = pg_calendar_event_form_instance_conflicts($dates, $calendar_event_exceptions, $selected_locations, $check_window['start'], $check_window['end'],
+                function ($calendar_event_location, $from, $until) use ($calendar_event_id) {
+                    return pg_calendar_event_form_location_bookings($calendar_event_location['id'], $calendar_event_id, $from, $until);
+                });
 
-                foreach ($selected_locations as $calendar_event_location) {
-                    if (pg_calendar_event_form_check_location($liveform, $calendar_event_location, $event_start_date . ' ' . $event_start_time, $event_start_date . ' ' . $event_end_time, $calendar_event_id)) {
-                        break;
-                    }
+            foreach ($selected_locations as $calendar_event_location) {
+                if (isset($taken[(string) $calendar_event_location['id']])) {
+                    pg_calendar_event_form_mark_location_taken($liveform, $calendar_event_location, $taken[(string) $calendar_event_location['id']]);
                 }
             }
         }
@@ -679,6 +950,8 @@ function pg_calendar_event_form_cards($liveform, $user, $calendars, $calendar_ev
 {
     $edit = ($calendar_event_id > 0);
 
+    $repeat_number_maxlength = pg_calendar_event_repeat_number_maxlength($liveform->get_field_value('total_recurrence_number'));
+
     // The repeat rows a stored or posted repeat type needs start visible.
     $output_recurrence_days_of_the_week_row_style = ' style="display: none"';
     $output_recurrence_month_type_row_style = ' style="display: none"';
@@ -911,7 +1184,7 @@ function pg_calendar_event_form_cards($liveform, $user, $calendars, $calendar_ev
                                                         <div class="col-auto my-1">
                                                             <div class="input-group">
                                                                 <div class="input-group-text">' . lang('Up To') . ':</div>
-                                                                ' . $liveform->output_field(array('type'=>'text', 'id'=>'total_recurrence_number', 'name'=>'total_recurrence_number', 'aria-label'=>lang('Up To'), 'size'=>'5', 'maxlength'=>'9', 'class' => 'form-control text-end', 'inputmode'=>'numeric', 'data-inputmask-alias'=>'integer', 'data-inputmask-allowminus'=>'false')) . ' 
+                                                                ' . $liveform->output_field(array('type'=>'text', 'id'=>'total_recurrence_number', 'name'=>'total_recurrence_number', 'aria-label'=>lang('Up To'), 'size'=>'5', 'maxlength'=>$repeat_number_maxlength, 'class' => 'form-control text-end', 'inputmode'=>'numeric', 'data-inputmask-alias'=>'integer', 'data-inputmask-allowminus'=>'false')) . ' 
                                                                 ' . $liveform->output_field(array('type'=>'select', 'id'=>'recurrence_type', 'name'=>'recurrence_type', 'aria-label'=>lang('Repeat'), 'class' => 'form-control', 'options'=>$recurrence_type_options, 'onchange'=>'change_calendar_event_recurrence_type()')) . '
                                                             </div>
                                                         </div>

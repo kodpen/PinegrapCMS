@@ -86,22 +86,50 @@ if ((MEMBERSHIP_EXPIRATION_WARNING_EMAIL == true) && (MEMBERSHIP_EXPIRATION_WARN
             $contacts[] = $row;
         }
         
+        $sent_count = 0;
+
+        // Address and expiration date of each warning this run sent. The body
+        // names nobody, so two member contacts of one address with the same
+        // date (a duplicate contact) would get the very same mail twice: the
+        // second is marked as warned without a mail.
+        $warned = array();
+
         // loop through members in order to send warning e-mail
         foreach ($contacts as $contact) {
+            $warned_key = mb_strtolower(trim($contact['email_address'])) . '|' . $contact['expiration_date'];
 
-            require_once(dirname(__FILE__) . '/get_page_content.php');
+            if (!isset($warned[$warned_key])) {
+                require_once(dirname(__FILE__) . '/get_page_content.php');
 
-            $body = get_page_content(MEMBERSHIP_EXPIRATION_WARNING_EMAIL_PAGE_ID, $system_content = '', $extra_system_content = '', $mode = 'preview', $email = true);
-            
-            email(array(
-                'to' => $contact['email_address'],
-                'bcc' => MEMBERSHIP_EMAIL_ADDRESS,
-                'from_name' => ORGANIZATION_NAME,
-                'from_email_address' => EMAIL_ADDRESS,
-                'subject' => MEMBERSHIP_EXPIRATION_WARNING_EMAIL_SUBJECT . ' ' . prepare_form_data_for_output($contact['expiration_date'], 'date'),
-                'format' => 'html',
-                'body' => $body));
-            
+                $body = get_page_content(MEMBERSHIP_EXPIRATION_WARNING_EMAIL_PAGE_ID, $system_content = '', $extra_system_content = '', $mode = 'preview', $email = true);
+
+                // The site hears of a failed warning only when no later run can
+                // send it: a passing failure is tried again on the next run.
+                $sent = email(array(
+                    'to' => $contact['email_address'],
+                    'bcc' => MEMBERSHIP_EMAIL_ADDRESS,
+                    'from_name' => ORGANIZATION_NAME,
+                    'from_email_address' => EMAIL_ADDRESS,
+                    'subject' => MEMBERSHIP_EXPIRATION_WARNING_EMAIL_SUBJECT . ' ' . prepare_form_data_for_output($contact['expiration_date'], 'date'),
+                    'format' => 'html',
+                    'body' => $body,
+                    'notify_sender' => 'permanent'));
+
+                // A warning that did not leave is not marked, so the next run
+                // sends it while the expiration date is still ahead. One that
+                // can never leave (a malformed address) is marked like a sent
+                // one, or it would be tried and logged again every day.
+                if (!$sent && !pg_mail_last_error_permanent()) {
+                    continue;
+                }
+
+                if ($sent) {
+                    $sent_count++;
+                }
+
+                $warned[$warned_key] = true;
+            }
+
             // set expiration date for warning e-mail, so that warning e-mail is not sent again for this same expiration date
             $audit_before = pg_audit_fetch('contacts', (int) $contact['id']);
             $query = "UPDATE contacts SET warning_expiration_date = ? WHERE id = ?";
@@ -110,8 +138,8 @@ if ((MEMBERSHIP_EXPIRATION_WARNING_EMAIL == true) && (MEMBERSHIP_EXPIRATION_WARN
         }
         
         // if membership job e-mailed at least 1 member, then log action
-        if (count($contacts) > 0) {
-            log_activity(lang(array('string' => 'membership job sent expiration warning e-mail(s) to {var:1} member(s)', 'vars' => array(count($contacts)))), 'UNKNOWN');
+        if ($sent_count > 0) {
+            log_activity(lang(array('string' => 'membership job sent expiration warning e-mail(s) to {var:1} member(s)', 'vars' => array($sent_count))), 'UNKNOWN');
         }
     }
 }
@@ -124,7 +152,7 @@ $result = db_q($query, array((string) MEMBERSHIP_CONTACT_GROUP_ID)) or exit(mysq
 if (mysqli_num_rows($result) > 0) {
     // get contacts in membership contact group who's membership is not valid (e.g. membership expired), so they can be removed from group
     $query =
-        "SELECT contacts.id
+        "SELECT contacts_contact_groups_xref.contact_id AS id
         FROM contacts_contact_groups_xref
         LEFT JOIN contacts ON contacts_contact_groups_xref.contact_id = contacts.id
         WHERE

@@ -8,6 +8,7 @@ module: image_editor
 - On a canvas in every tool, never on a picture (no `doc.artboard`). `M.sceneStripPlace(doc, tool, phone)`: 'stage' a dock at the stage's foot (`stageStripKey()` / `stageStripNode()`, which `renderMotion()` draws when the tool is not Animate); 'motion' a row of `Editor.motionDocks` under the Animate tool's play bar; 'sheet' first in the Animate sheet on a phone (cards only, no head). Null on a picture.
 - The dock takes the stage's bottom as the play bar does (`stageInset`): a fitted canvas moves up, the selection bar stays above it.
 - It is drawn again on a whole render (`sceneStamp`), a tool change or a fold, never on a drag's moves.
+- Drawn again, the dock's strip and the Animate sheet's copy keep where they were scrolled (`sceneStripKeep()`), moved only as far as the open card needs to be seen (`M.sceneStripScroll()`); the card's "…" menu is placed after that. Before #13108 a redraw went back to the start: a picked card past the view was hidden and its menu opened at the window's edge.
 
 ## What does it show?
 - Its head: "Scenes · {n}" ("1 scene" with one) and a fold button (chevron). A card a scene: thumbnail, number, the scene's own `name` (empty for most), a "…" button; the open one outlined; last "Add a scene", not drawn at `SCENE_MAX`.

@@ -170,6 +170,8 @@ function test_workspace_flow_outputs_answered()
 		'sms'         => array('ws_step_sms_do'),
 		'whatsapp'    => array('ws_step_whatsapp_do', 'ws_step_whatsapp_fallback'),
 		'agent'       => array('ws_step_agent_settlement'),
+		// Its values are written by its job when the job ends.
+		'assist'      => array('ws_assist_result_data'),
 	);
 
 	$kinds = array_keys(ws_step_kinds());
@@ -179,6 +181,10 @@ function test_workspace_flow_outputs_answered()
 	pg_assert_same($kinds, $named, 'every step kind has the function that answers it here');
 
 	foreach (ws_step_kinds() as $kind => $info) {
+		if ($answers[$kind] === array()) {
+			continue;
+		}
+
 		$source = implode("\n", array_map('ws_flow_outputs_test_source', $answers[$kind]));
 
 		foreach ($info['outputs'] as $output) {

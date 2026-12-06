@@ -16,6 +16,7 @@ module: commerce_settings_fold
 ## What moved, and what stayed?
 - `pack_before_label` left Shipping and `ecommerce_custom_product_field_1..4_label` left Payment methods for Store; anchors `pack_before_label` and `ecommerce_custom_product_field_1_label` open Store (`pg_settings_legacy_anchors()`). Store's search words gained product images, photo reviews, custom product field, label, pack.
 - The gateway's rows keep their ids (`ecommerce_payment_gateway_transaction_type_row`, `_mode_row`, `ecommerce_paypal_payments_pro_gateway_mode_row`, `ecommerce_iyzipay_*_row`) and inline display: `show_or_hide_ecommerce_payment_gateway()` still switches them; the Cards switch now calls it too, so turning cards on shows the gateway's rows at once.
+- `prep.php` draws them by the Cards switch and the gateway whether the store is on or off (before #13889 all were hidden while Enable Commerce was off); Surcharge (`ecommerce_surcharge_percentage_row`) follows the Cards switch, in prep and in the script.
 - Field names, values, card ids and `commerce.save.php` unchanged; one Save.
 
 Related: docs/memory/ui/settings-ecommerce.md, docs/memory/ui/settings-fold-rows.md

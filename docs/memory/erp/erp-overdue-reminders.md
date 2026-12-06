@@ -17,6 +17,7 @@ description: ERP overdue receivable reminders (erp_overdue_check): thresholds, o
 
 ## How is it scheduled?
 - Two ways: registry job `erp_overdue_job` (86400) plus an hourly attempt from the dashboard that calls `erp_overdue_check()` (WAF bot list pattern, `config.erp_overdue_notify_checked`). The job script does not wait for the hour.
+- One run at a time: the job holds `pg_cron_claim('erp_overdue_job')` (its script or the dispatcher); the dashboard's attempt takes the same lock in `erp_overdue_check()` and ends with reason `busy` when it is held; the run itself is `erp_overdue_send()`. Before PR #13182 two runs side by side mailed every customer twice (stamps are written at the end).
 - The period is computed from "now" (`erp_overdue_notify_slot`): a late check does not skip a period, an early one does not send twice.
 - `erp_overdue_calendar_slot()` steps back by calendar days with `mktime()`, never `86400` seconds: across a clock change the slot sat an hour late, so a digest sent at the hour counted as unsent and went out twice on the autumn change (PR #7029, tests/erp_overdue_notify_slot_test.php).
 
@@ -26,7 +27,7 @@ description: ERP overdue receivable reminders (erp_overdue_check): thresholds, o
 - Opened as `ERP_OVERDUE_FOLLOWUP_USER` (a user id, 0 = none) or else the invoice's `created_by` (`erp_overdue_followup_owner()`); an order's automatic invoice has no maker and is skipped unless a person is chosen. `pg_load_user_row()`, `ws_viewer()`, members only.
 - Channel: the first of `ws_customer_channels('erp_account', account)` the person may post in; none: their own task.
 - `erp_overdue_followup_input()` (pure): tag `<#invoice:id>`, title "Collect overdue invoice <number>" (never the account's name), due the day it is announced at 23:59, reminded that day at `WS_TASK_REMIND_DAY_TIME` (at once when passed). `ws_followup_task_open(..., true)` hands back an open one.
-- The job's CLI line prints how many were opened. Tests: tests/erp_overdue_followup_test.php. Not run against a database.
+- The job's CLI line prints how many were opened. Tests: tests/erp_overdue_followup_test.php.
 
 ## Where is the `config` column rule?
 - New config fields for this feature must be TEXT, never VARCHAR: see docs/memory/data/config-table-no-varchar.md.

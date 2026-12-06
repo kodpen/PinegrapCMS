@@ -203,7 +203,7 @@ function get_order_receipt_in_plain_text_content($order_id)
                     products.form_label_column_width,
                     products.form_quantity_type,
                     products.inventory,
-                    products.inventory_quantity" . pg_preorder_select_sql('products', pg_product_preorder_ready()) . "
+                    products.inventory_quantity" . pg_preorder_select_sql('products', pg_product_preorder_ready()) . pg_preorder_line_select_sql('order_items', pg_order_item_preorder_ready()) . "
                 FROM order_items
                 LEFT JOIN products ON order_items.product_id = products.id
                 WHERE
@@ -258,9 +258,9 @@ function get_order_receipt_in_plain_text_content($order_id)
                     $short_description .= ' - ' . $calendar_event['name'] . ' - ' . $calendar_event['date_and_time_range'];
                 }
 
-                // "Pre-order, ships from <date>" while the product's pre-order
-                // runs (includes/fn/preorder.php).
-                $preorder_label = pg_preorder_label($order_item, pg_preorder_today());
+                // "Pre-order, ships from <date>" when the line was sold on
+                // pre-order (its stored date, includes/fn/preorder.php).
+                $preorder_label = pg_preorder_order_line_label($order_item, pg_preorder_today(), pg_order_item_preorder_ready());
 
                 if ($preorder_label !== '') {
                     $short_description .= ' - ' . $preorder_label;
@@ -1127,11 +1127,18 @@ function get_order_receipt_in_plain_text_content($order_id)
         $output_billing_information .= lang('PO Number') . ': ' . $po_number . "\n";
     }
     
-    if (ECOMMERCE_TAX_EXEMPT == true) {
-        // if tax-exempt was checked
-        if ($tax_exempt) {
-            $output_billing_information .= lang('Tax-Exempt') . "\n";
-        }
+    // The tax-exempt line, and the reverse charge of a VAT id VIES confirmed,
+    // which exempts the order whatever the box setting is.
+    $vat_billing = pg_vat_customer_billing(
+        array('tax_exempt' => $tax_exempt) + pg_vat_order_columns($order_id),
+        (ECOMMERCE_TAX_EXEMPT == true));
+
+    if ($vat_billing['tax_exempt']) {
+        $output_billing_information .= lang('Tax-Exempt') . "\n";
+    }
+
+    if ($vat_billing['note'] !== '') {
+        $output_billing_information .= $vat_billing['note'] . "\n";
     }
     
     $output_unconverted_total = '';

@@ -27,12 +27,20 @@ function pg_install_ui_run()
     return '<div class="d-none pg-install-run" id="pg_run_area" tabindex="-1" role="region" aria-label="' . h(lang('Progress')) . '">'
         . '<div class="pg-install-run-now">'
         . '<span class="pg-install-run-text" id="pg_run_now" role="status">' . h(lang('Please Wait')) . '</span>'
-        . '<span class="pg-text-meta" id="pg_run_percent">%0</span>'
+        . '<span class="pg-text-meta" id="pg_run_percent">' . h(pg_install_ui_percent(0)) . '</span>'
         . '</div>'
         . '<div class="progress pg-install-run-bar" aria-hidden="true"><div class="progress-bar" id="pg_run_bar" style="width:0;"></div></div>'
         . '<ul class="pg-install-check-list pg-install-run-list" id="pg_run_console" aria-label="' . h(lang('Installation steps')) . '"></ul>'
         . '<div id="pg_run_result" tabindex="-1"></div>'
         . '</div>';
+}
+
+// A share of the run as the language writes it: "42%" in English, "%42" in
+// Turkish (its translation of "{var:1}%"). The page's script fills the same
+// text with "{n}" given here as the value.
+function pg_install_ui_percent($value)
+{
+    return lang(array('string' => '{var:1}%', 'vars' => array((string) $value)));
 }
 
 // One step of the run as a row of the list: a check (a warning or an error
@@ -76,6 +84,23 @@ function pg_install_ui_result($title, $line, $person, $actions, $notes)
         . $actions
         . $output_notes
         . '</div>';
+}
+
+// The result of a run the server finished after the web server had cut the
+// request off for the browser: the screen read the end from the progress
+// file, without the answer's own result, so it has the way on here.
+function pg_install_ui_cut_done()
+{
+    return pg_install_ui_result(
+        lang('The installation is complete'),
+        lang('The connection was cut before the answer reached this window, but the server finished the installation.'),
+        '',
+        pg_install_ui_result_actions(
+            '<a class="pg-button pg-button-fill" href="' . h(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/') . '" target="_top"><i class="bi bi-arrow-right" aria-hidden="true"></i>' . h(lang('Control Panel')) . '</a>',
+            '<a class="pg-button pg-button-quiet" href="' . h(OUTPUT_PATH) . '" target="_blank"><i class="bi bi-eye" aria-hidden="true"></i>' . h(lang('View site')) . '</a>'
+        ),
+        array()
+    );
 }
 
 // A run that stopped: the red notice with what stopped it ($title), the

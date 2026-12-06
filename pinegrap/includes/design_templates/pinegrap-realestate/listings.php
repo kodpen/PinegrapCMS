@@ -88,9 +88,9 @@ $card_grid = function () use ($widget_root, $row, $loop, $listing_card) {
 $filter_bar = function ($page_key) use ($el, $link, $span, $query, $property_types, $areas) {
     $chips = function ($label, $param, $values) use ($el, $link, $span, $query, $page_key) {
         $children = array($span($label, 'small fw-semibold text-body-secondary me-1', lang('Label')));
-        $children[] = $link(lang('All'), '{{page:' . $page_key . '}}', 'btn btn-sm btn-outline-secondary rounded-pill');
+        $children[] = $link(lang('All'), '{{page:' . $page_key . '}}', 'btn btn-sm btn-outline-secondary');
         foreach ($values as $v) {
-            $children[] = $link($v, '{{page:' . $page_key . '}}?' . $query(array($param => $v)), 'btn btn-sm btn-outline-secondary rounded-pill');
+            $children[] = $link($v, '{{page:' . $page_key . '}}?' . $query(array($param => $v)), 'btn btn-sm btn-outline-secondary');
         }
         return $el('div', 'd-flex flex-wrap align-items-center gap-2 mb-2', $label, $children);
     };
@@ -410,7 +410,7 @@ $listing_widgets['listing_detail'] = array(
                             $heading('h2', lang('Features'), 'h5 fw-semibold mb-2'),
                             $el('div', 'pg-field-value lh-lg', lang('Value'), array(), array_merge(array('text' => implode("\n", $sample['features'])), $bind('features'))),
                         )),
-                        $el('div', 'alert alert-light border d-flex gap-2 small mb-0', lang('Note'), array(
+                        $el('div', 'alert alert-secondary d-flex gap-2 small mb-0', lang('Note'), array(
                             $icon('bi-info-circle', 'mt-1'),
                             $span(lang('Details are given in good faith; ask us to confirm what matters to you before an offer.'), '', lang('Text')),
                         )),

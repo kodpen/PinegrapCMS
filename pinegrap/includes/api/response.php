@@ -539,7 +539,7 @@ function api_send_file($path, $mime, $file_name, $inline = false) {
 
 		header('Accept-Ranges: bytes');
 
-		foreach (api_extra_headers() as $name => $value) {
+		foreach (api_with_exposed_headers(api_extra_headers()) as $name => $value) {
 
 			header($name . ': ' . $value);
 

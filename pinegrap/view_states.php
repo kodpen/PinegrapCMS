@@ -45,6 +45,10 @@ $list_rows = array();
 $user = validate_user();
 validate_ecommerce_access($user);
 
+// Edit State leaves a warning here naming the zones a delete or a move to
+// another country took the state out of.
+$liveform = new liveform('view_states');
+
 // The columns this list sorts by, in the order the table shows them.
 // pg_list_state() keeps the choice in the session as a code, so it survives
 // a language change, and falls back to the default for anything else.
@@ -123,9 +127,12 @@ pg_page_shell([
                 'primary' => array('label' => lang('Create'), 'url' => 'add_state.php', 'icon' => 'bi-plus-circle'),
                 'search'  => array(pg_list_table_search_box('view_states'), pg_list_sort_menu('view_states.php', $sort_columns, $sort_levels, $sort_default)),
             )) . '
+            ' . $liveform->get_warnings() . '
             ' . pg_list_table_html($list['source'], $list['page'], lang('All States')) . '
         </div>
     </div>
 </main>
 ' . pg_js_bundle_tags('assets/js/pg_list_table.min.js') .
 output_footer();
+
+$liveform->remove_form();

@@ -10,10 +10,14 @@ module: supplier_feed_drafts
 
 ## How do records of one model meet?
 - During apply, each record with a model code, and each record that matched no product, is a JSON line in one of 16 spool files `data/temp/supplier_feed_<id>_drafts_<n>.dat`, chosen by the model code (else the key), so one model's records share a file wherever they sit in the feed.
-- The drafts phase works one file a step (`state.bucket`); a file cut by the deadline is worked again, and a record already drafted is skipped by its item. The files go at the pull's end, a brake, a drop, a new pull and a deleted feed.
+- The drafts phase works one file a step (`state.bucket`); a file cut by the deadline is worked again, and a record already drafted is skipped by its item. A group that failed before the cut is counted in `state.left`, not tried again that pull. The files go at the pull's end, a brake, a drop, a new pull and a deleted feed.
+
+## What if a product appeared since the apply?
+- Each group's new records are matched again (`pg_supplier_feed_match()`) right before drafting: another feed may have drafted the code or barcode meanwhile. A found record points its item at that product with `active` 0 (the next pull's choice decides) and joins the model's products; a code two products hold is a failed line "Two products have this code".
 
 ## What becomes what?
 - `pg_supplier_feed_draft_groups()` (pure): by model, case-blind. A model with a product already in a variant set (a 'select' group): the new records join that set. Two or more new records of a model: a new variant set (`pg_catalog_variant_set_create()`). Anything else: a single product (`pg_pb_create_product()`).
+- A set made in part keeps the variants it made; the rest are failed lines and join the set next pull.
 - A new set's group starts switched off like its variants. A set is named by the words its records' names all start with (`pg_supplier_feed_set_name()`), its group code is the model code; each variant's own name tells it apart in the set's select, no attribute is made (the feed maps none).
 
 ## What does a draft hold?
@@ -22,7 +26,7 @@ module: supplier_feed_drafts
 - The item then points at it, `active` 1, with buy price and stock; the run counts it `added`.
 
 ## Which group?
-- A browse group whose label or name is the category, or its last step ("Ev > Mutfak" finds "Mutfak"); none is made. Else "Drafts go into", a select under More fields on the Fields card, kept as `draft_group` in `supplier_feeds.mapping` (a read of the feed keeps it). Else no group; a new set then sits under the catalogue's top.
+- A browse group whose label or name is the category, or its last named step ("Ev > Mutfak" and "Ev > Mutfak >" find "Mutfak"); none is made. Else "Drafts go into", a select under More fields on the Fields card, kept as `draft_group` in `supplier_feeds.mapping` (a read of the feed keeps it). Else no group; a new set then sits under the catalogue's top.
 
 ## How are pictures fetched?
 - The mapped picture field and its repeats (`key[2]`…), a value split before each address, 10 at most (`pg_supplier_feed_record_images()`). Each through `pg_curl_run()` with `check_address` (no inside address, pinned), the upload cap, only an image answer, stored by `pg_file_store_upload()` in the root folder, owned by the feed's maker. The import's pure checks are reused (`includes/import/media.php`).

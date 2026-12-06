@@ -144,6 +144,10 @@
         return (date && time) ? (date + ' ' + time) : '';
     }
 
+    // The first day a calendar for a typed field offers: parseDate() reads
+    // four-digit years only.
+    var FIRST_DAY = '1000-01-01';
+
     // ------------------------------------------------------------ library
 
     var waiting = [], loading = false;
@@ -275,6 +279,16 @@
         var right = host.scrollLeft + host.clientWidth - (cal.offsetWidth || 0);
         cal.style.top = ((opensAbove(f, height) ? f.top - height : f.bottom) - h.top - host.clientTop + host.scrollTop) + 'px';
         cal.style.left = Math.max(0, Math.min(left, right)) + 'px';
+    }
+
+    // The Bootstrap 5 modal or offcanvas holding the box (a designed page,
+    // a site screen): both take focus back from anything outside them, so a
+    // popup left under <body> lost its day click and its hour box. The
+    // popup goes into it as into an overlay host; both are fixed, so the
+    // popup is placed in their box.
+    /* @pg-site-output */
+    function trapOf(box) {
+        return box.closest ? (box.closest('.modal') || box.closest('.offcanvas')) : null;
     }
 
     // A popup on the page itself: the library put it under the box, in page
@@ -655,10 +669,13 @@
             offs.push(demand.off);
         }
         var theme = themeOf(box), shown = false, calendar = null, timeMode = settings().timeMode;
+        var hostOf = function (b) {
+            return (o.host && o.host(b)) || trapOf(b);
+        };
         var place = function () {
             window.setTimeout(function () {
                 if (shown && calendar) {
-                    placeInHost(box, calendar.context.mainElement, o.host);
+                    placeInHost(box, calendar.context.mainElement, hostOf);
                 }
             }, 0);
         };
@@ -712,7 +729,7 @@
                     retheme(self, now);
                 }
                 dressed(self.context.mainElement);
-                placeInHost(box, self.context.mainElement, o.host);
+                placeInHost(box, self.context.mainElement, hostOf);
                 window.addEventListener('resize', place);
                 if (popup) {
                     popup.opened();
@@ -737,9 +754,10 @@
         if (settings().labels) {
             calendarOptions.labels = settings().labels;
         }
-        if (o.dateMin) {
-            calendarOptions.dateMin = o.dateMin;
-        }
+        // The library's own first day is 1970-01-01 and draws every earlier
+        // day disabled (a birth date); with no min of the field's own the
+        // calendar reaches as far back as a typed four-digit year does.
+        calendarOptions.dateMin = o.dateMin || FIRST_DAY;
         if (o.dateMax) {
             calendarOptions.dateMax = o.dateMax;
         }

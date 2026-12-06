@@ -70,6 +70,7 @@ if ($requests_ready && ($_SERVER['REQUEST_METHOD'] === 'POST')) {
                 'mail'       => lang('The e-mail could not be sent. Nothing was erased; try again.'),
                 'refused'    => lang('Your role may not see this person\'s data: someone with a higher role answers this request.'),
                 'request'    => lang('This person has another open privacy request. Answer or refuse it first, then erase.'),
+                'link'       => lang('The person has not downloaded the copy of their data sent to them yet. Erasing waits until it is downloaded, the link ends or the link is withdrawn.'),
                 'file'       => lang('The export file could not be written. Nothing was sent; try again.'),
             );
 

@@ -45,6 +45,11 @@
  * guest and to the park. The template keeps no availability and no prices
  * per date: the prices per season are words.
  *
+ * The Getting Here page shows the park's places (the Places on the Map
+ * collection: the reception, the gates and the like) as cards with a
+ * search box, on a map once the Maps feature is on. Publish switches on
+ * what the template needs ('features'): the forms and the map.
+ *
  * Placeholders, filled when the template is opened (pg_design_template_prepare()):
  *   {{page:<key>}}                  address of the template page with that key
  *   {{tab:<key>}}                   that page in a widget setting; its id once published
@@ -197,11 +202,15 @@ $campsite_css = implode("\n", array(
 
 return array(
     'name'        => lang('Campsite'),
-    'version'     => '2.0.4',
+    'version'     => '2.1.0',
+    // Switched on at the first Publish where they are off: the forms the
+    // stay request, group enquiry and contact pages are, and the map of the
+    // Getting Here page.
+    'features'    => array('forms', 'maps'),
     'framework'   => 'bootstrap5',
     'order'       => 99,
     'icon'        => 'bi-tree',
-    'description' => lang('A campsite and holiday park: tent and touring pitches, glamping tents and cabins with a page per kind and per unit, the facilities, the activities and the area, seasons and prices, getting here and the park rules, stay requests and group enquiries the guest follows from their account with the park\'s answers, News, a newsletter, an inbox, a staff area and a help that searches the whole site.'),
+    'description' => lang('A campsite and holiday park: tent and touring pitches, glamping tents and cabins with a page per kind and per unit, the facilities, the activities and the area, seasons and prices, getting here with the park\'s places on a map and the park rules, stay requests and group enquiries the guest follows from their account with the park\'s answers, News, a newsletter, an inbox, a staff area and a help that searches the whole site.'),
 
     // The theme the template is made for; the operator can pick another
     // before opening it, and change it later in the editor. The e-mails'
@@ -210,6 +219,8 @@ return array(
     // ('assets'), so it holds under any look and palette.
     'look'        => 'elegant',
     'palette'     => 'forest',
+    'palettes'    => array('olive', 'pine', 'forest'),
+    'looks'       => array('elegant', 'layered'),
 
     // What the installer lists on the template's card, after the points
     // every template shares.
@@ -218,6 +229,7 @@ return array(
         lang('Pitches and cabins as a collection: a page per unit with its photos and facts, a filter by kind, and sample units the staff replace from a form.'),
         lang('Stay requests by unit, kind and season, and group enquiries, each with its own page, status and the park\'s answers, followed from the guest\'s account.'),
         lang('The facilities, the activities and the area, getting here, the park rules, News, a newsletter, an inbox, a staff area and a help.'),
+        lang('The reception and the park\'s other places on a map on the Getting Here page, each with its hours and the way there.'),
     ),
 
     // Made (or found again) when the template is opened; see _pg_tpl_folders().
@@ -251,10 +263,11 @@ return array(
         'email_footer' => array('name' => lang('Campsite E-mail Footer'), 'tree' => $email_footer_tree()),
     ),
 
-    // The template's own look: the Campsite blocks' pg-campsite- rules and
-    // its pcp- rules in one User Styles entry, and its two fonts.
+    // The template's own look: the Campsite blocks' pg-campsite- rules, the
+    // Map of places block's rules (the cards' grid, the picture) and its
+    // pcp- rules in one User Styles entry, and its two fonts.
     'assets'      => array(
-        'css'   => pg_design_template_user_styles(array('campsite-hero', 'campsite-comfort', 'campsite-pitch'), $campsite_css),
+        'css'   => pg_design_template_user_styles(array('campsite-hero', 'campsite-comfort', 'campsite-pitch', 'locations-map'), $campsite_css),
         'fonts' => json_encode($campsite_fonts),
     ),
 );

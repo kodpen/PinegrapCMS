@@ -83,7 +83,7 @@ if (!$_POST || $errors) {
                             pg_country_form_card($values, $errors, $status_rows),
                             '
                                     ' . pg_save_bar_return_button() . '
-                                    <button type="submit" name="submit_delete" value="Delete" class="btn my-1 btn-solid theme-danger" data-confirm-content="' . h(implode(' ', array_map('lang', pg_country_form_delete_confirm(...$usage)))) . '"><span class="material-icons me-3">delete</span><span class="pg-btn-label">' . lang('Delete') . '</span></button>
+                                    <button type="submit" name="submit_delete" value="Delete" class="btn my-1 btn-solid theme-danger" formnovalidate data-confirm-content="' . h(implode(' ', array_map('lang', pg_country_form_delete_confirm(...$usage)))) . '"><span class="material-icons me-3">delete</span><span class="pg-btn-label">' . lang('Delete') . '</span></button>
                                         <button type="submit" name="submit_save" value="Save" class="btn my-1 btn-solid theme-success"><span class="material-icons me-3">save</span><span class="pg-btn-label">' . lang('Save') . '</span></button>'
                         ) . '
                     </form>
@@ -97,7 +97,7 @@ if (!$_POST || $errors) {
         // The country, its states and everything tied to them.
         pg_store_country_delete($id) or output_error('Query failed.');
 
-        log_activity(lang(array('string' => 'country ({var:1}) was deleted', 'vars' => array($values['name']))), $_SESSION['sessionusername']);
+        log_activity(lang(array('string' => 'country ({var:1}) was deleted', 'vars' => array($row['name']))), $_SESSION['sessionusername']);
 
     } else {
         pg_store_country_save($id, array_merge($values, array(

@@ -479,6 +479,8 @@
             this.openScene(id);
         }
 
+        // The card the strip drew again is in view before its menu is placed.
+        this.sceneStripReveal();
         more = this.sceneDock && this.sceneDock.querySelector('.pgie-scene .pgie-sopen + .pgie-sfoot .pgie-smore');
 
         if (!more) {
@@ -576,9 +578,11 @@
 
     Editor.prototype.sceneDockNode = function () {
         var self = this, focused = !!this.sceneDock && this.sceneDock.contains(document.activeElement), toFold = this.sceneFoldFocus;
+        var dock;
 
         this.sceneFoldFocus = false;
-        this.sceneDock = el('div', { class: 'pgie-sdock' }, [this.sceneStrip(false)]);
+        dock = this.sceneDock = el('div', { class: 'pgie-sdock' }, [this.sceneStrip(false)]);
+        this.sceneStripKeep(dock, 'sceneStripAt');
 
         // A click on a card or the fold draws the strip again: the focus goes
         // to the open scene's new card, or the fold button.
@@ -593,6 +597,50 @@
         }
 
         return this.sceneDock;
+    };
+
+    // The strip drawn again is a new row scrolled to its start: it takes
+    // back where it was, moved as far as the open scene's card needs to
+    // be seen (M.sceneStripScroll()).
+    // wrap: the dock's (sceneStripAt) or the Animate sheet's (sceneSheetAt)
+    // copy, whose scroll is kept under that name.
+    Editor.prototype.sceneStripReveal = function (wrap, at) {
+        wrap = wrap || this.sceneDock;
+        at = at || 'sceneStripAt';
+
+        var strip = wrap && wrap.querySelector('.pgie-scenes'), card = strip && strip.querySelector('.pgie-sopen');
+
+        if (!strip || !strip.isConnected) {
+            return;
+        }
+
+        var box = card ? card.getBoundingClientRect() : null, left = box ? box.left - strip.getBoundingClientRect().left + strip.scrollLeft : 0;
+
+        strip.scrollLeft = box ? M.sceneStripScroll(this[at], strip.clientWidth, left, left + box.width) : (this[at] || 0);
+        this[at] = strip.scrollLeft;
+    };
+
+    // Keeps where the person scrolls wrap's strip under the name at, and
+    // once the caller has put it on the page (in the same task, so before
+    // it is painted) gives it back that scroll with the open card in view.
+    Editor.prototype.sceneStripKeep = function (wrap, at) {
+        var self = this, strip = wrap.querySelector('.pgie-scenes');
+
+        if (!strip) {
+            return wrap;
+        }
+
+        strip.addEventListener('scroll', function () {
+            if (strip.isConnected) {
+                self[at] = strip.scrollLeft;
+            }
+        }, { passive: true });
+
+        Promise.resolve().then(function () {
+            self.sceneStripReveal(wrap, at);
+        });
+
+        return wrap;
     };
 
     // ---- the open scene's panel ----
@@ -688,7 +736,7 @@
         }
 
         if (this.scenePlace() === 'sheet') {
-            body.appendChild(this.sceneStrip(true));
+            body.appendChild(this.sceneStripKeep(this.sceneStrip(true), 'sceneSheetAt'));
         }
 
         if (this.sceneFocus) {
@@ -1062,6 +1110,8 @@
         this.sceneThumbs = new WeakMap();
         this.scenePair = null;
         this.sceneDock = null;
+        this.sceneStripAt = 0;
+        this.sceneSheetAt = 0;
         this.sceneShown = null;
         this.sceneShift = null;
         this.sceneGroups = null;

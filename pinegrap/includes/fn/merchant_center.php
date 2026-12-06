@@ -605,6 +605,70 @@ function pg_merchant_rule_with_supplement($primary, $supplement)
     return $current;
 }
 
+// The feed source's default rule with the supplemental source taken out
+// (the source itself when nothing else is left), or null when it is not
+// linked. Links the shop added in Merchant Center are kept.
+function pg_merchant_rule_without_supplement($primary, $supplement)
+{
+    $current = isset($primary['primaryProductDataSource']['defaultRule']['takeFromDataSources'])
+        && is_array($primary['primaryProductDataSource']['defaultRule']['takeFromDataSources'])
+        ? array_values($primary['primaryProductDataSource']['defaultRule']['takeFromDataSources'])
+        : array();
+    $kept = array();
+
+    foreach ($current as $reference) {
+        if (!(is_array($reference) && isset($reference['supplementalDataSourceName']) && ($reference['supplementalDataSourceName'] === $supplement))) {
+            $kept[] = $reference;
+        }
+    }
+
+    if (count($kept) === count($current)) {
+        return null;
+    }
+
+    return $kept ? $kept : array(array('self' => true));
+}
+
+// Takes the supplemental source out of the feed's rule and deletes it, so
+// the values pushed into it stop overriding the fetched feed once Merchant
+// Center is no longer used. A source already gone counts as removed.
+// Returns array('ok', 'error').
+function pg_merchant_supplement_remove($connection_id, $state)
+{
+    $name = $state['supplement'];
+
+    if (($name === '') || !preg_match('#^accounts/\d{1,20}/dataSources/\d{1,20}$#', $name)) {
+        return array('ok' => true, 'error' => '');
+    }
+
+    if (preg_match('#^accounts/\d{1,20}/dataSources/\d{1,20}$#', $state['data_source'])) {
+        $primary = pg_merchant_call($connection_id, 'GET', '/datasources/v1/' . $state['data_source']);
+
+        if ($primary['ok']) {
+            $rule = pg_merchant_rule_without_supplement($primary['data'], $name);
+
+            if ($rule !== null) {
+                $link = pg_merchant_call($connection_id, 'PATCH', '/datasources/v1/' . $state['data_source'] . '?updateMask=primaryProductDataSource.defaultRule',
+                    array('primaryProductDataSource' => array('defaultRule' => array('takeFromDataSources' => $rule))));
+
+                if (!$link['ok']) {
+                    return array('ok' => false, 'error' => $link['error']);
+                }
+            }
+        } elseif ($primary['status'] !== 404) {
+            return array('ok' => false, 'error' => $primary['error']);
+        }
+    }
+
+    $call = pg_merchant_call($connection_id, 'DELETE', '/datasources/v1/' . $name);
+
+    if (!$call['ok'] && ($call['status'] !== 404)) {
+        return array('ok' => false, 'error' => $call['error']);
+    }
+
+    return array('ok' => true, 'error' => '');
+}
+
 // The issues Merchant Center reports for one product (products.get), worst
 // first, each kind once. 'found' is false when Google has no such product.
 function pg_merchant_product_issues($product)
@@ -1009,6 +1073,13 @@ function pg_merchant_save_from_screen($input)
     $state = pg_merchant_state();
 
     if (!empty($input['unlink'])) {
+        // The update source goes first, while the connection it is reached
+        // through is still known; the account is forgotten either way.
+        $connection = ($state['supplement'] !== '') ? pg_merchant_connection($state) : null;
+        $removed = is_array($connection)
+            ? pg_merchant_supplement_remove($connection['id'], $state)
+            : array('ok' => ($state['supplement'] === ''), 'error' => '');
+
         pg_merchant_state_save(array(
             'account' => '', 'account_name' => '', 'data_source' => '', 'registered_at' => 0, 'register_error' => '',
             'checked_at' => 0, 'check_error' => '', 'issues' => pg_merchant_issue_summary(array()),
@@ -1020,6 +1091,10 @@ function pg_merchant_save_from_screen($input)
         }
 
         $messages[] = array('notice', lang('Merchant Center is no longer used. The data source stays in the Merchant Center account until you delete it there.'));
+
+        if (!$removed['ok']) {
+            $messages[] = array('error', lang(array('string' => 'The price and stock update source could not be removed from Merchant Center, so its last values still override the feed. Delete the data source "{var:1}" there.', 'vars' => array(lang('Website price and stock updates')))) . (($removed['error'] !== '') ? ' ' . $removed['error'] : ''));
+        }
 
         return $messages;
     }

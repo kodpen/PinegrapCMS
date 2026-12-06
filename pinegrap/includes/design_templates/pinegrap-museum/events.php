@@ -6,7 +6,8 @@
  * the staff page that adds an event (the Events form, a collection, with
  * the sample events written in when it is made), the list of every event
  * with its kind filter, the event's own page and the list the home page
- * places; the place request, the request's own page with its messages, My
+ * places; the museum's calendar (the dates of the site's calendars) with
+ * a page per date; the place request, the request's own page with its messages, My
  * Bookings and the staff's list; the privacy page the consent boxes link;
  * the e-mails of the request and the new message e-mail every thread of
  * the site sends. Included after parts.php, mail.php and exhibitions.php
@@ -391,10 +392,78 @@ $event_pages[] = array(
         $page_header(lang('Events and Talks'), lang('Talks, tours, workshops and evenings in the galleries. Choose a kind to narrow the list, and ask for a place from the event\'s page.')),
         $el('section', 'py-5', lang('Events'), array(
             $container(array(
-                $mz_filter_bar('events', lang('Show'), 'kind', $event_kind_titles),
+                $el('div', 'd-flex flex-wrap align-items-start justify-content-between gap-2', lang('Toolbar'), array(
+                    $mz_filter_bar('events', lang('Show'), 'kind', $event_kind_titles),
+                    $link(lang('Museum Calendar'), '{{page:calendar}}', 'btn btn-sm btn-outline-primary mb-4'),
+                )),
                 $widget('events_list'),
             )),
         ), $searchable('mz-events', lang('what\'s on, talks, lectures, tours, workshops, family, children, late, concert, music'))),
+    )),
+);
+
+// The museum's calendar: the month of the site's calendars (Calendars in
+// the control panel), each date opening its own page; beside it how a
+// place and a ticket are had. The month fades in and the steps rise one
+// after another as they scroll into view.
+$calendar_fade = array('effect' => 'fade', 'trigger' => 'view', 'duration' => 800);
+$event_pages[] = array(
+    'key'              => 'calendar',
+    'name'             => lang('museum-calendar'),
+    'folder'           => 'public',
+    'title'            => lang('Museum Calendar'),
+    'meta_description' => lang('The month at the museum on one calendar: talks, tours, late openings and family days, with a page for every date.'),
+    'tree'             => $page(array(
+        $page_header(lang('Museum Calendar'), lang('Every date of the month on one calendar. Open one for the time and the gallery, then ask for your place.')),
+        $el('section', 'py-5', lang('Calendar'), array(
+            $container(array(
+                $row(array(
+                    $col(array(
+                        $fx($el('div', '', lang('Calendar'), array($widget('calendar_view'))), $calendar_fade),
+                    ), '', '8'),
+                    $col(array(
+                        $el('aside', 'p-4 rounded-3 bg-primary-subtle', lang('How to Come'), array(
+                            $heading('h2', lang('Found a date?'), 'pmz-display h5 mb-3'),
+                            $rise($el('ol', 'list-unstyled mb-4', lang('Steps'), array(
+                                $step(1, lang('Open the date'), lang('Its page gives the time, the gallery and who the event is for.')),
+                                $step(2, lang('Ask for a place'), lang('The museum confirms it within a day, on your request\'s page.')),
+                                $step(3, lang('Bring your ticket'), lang('Show your admission ticket and its code at the desk; members come free.')),
+                            )), 120),
+                            $link(lang('Ask for a Place'), '{{page:event_booking}}', 'btn btn-primary w-100 mb-2'),
+                            $link(lang('Events and Talks'), '{{page:events}}', 'btn btn-outline-primary w-100'),
+                        )),
+                    ), '', '4'),
+                ), '4', '', 'g-lg-5'),
+            )),
+        ), $searchable('mz-calendar', lang('calendar, dates, this month, what\'s on, when, opening, schedule'))),
+    )),
+);
+
+// One date of the calendar: the calendar's event page, then the way to a
+// place.
+$event_pages[] = array(
+    'key'              => 'calendar_event',
+    'name'             => lang('calendar-event'),
+    'folder'           => 'public',
+    'title'            => lang('Calendar Event'),
+    'meta_description' => lang('A date at the museum: the time, the gallery and how to ask for a place.'),
+    'sitemap'          => false,
+    'tree'             => $page(array(
+        $widget('calendar_event_view'),
+        $fx($el('section', 'py-5 border-top bg-body-tertiary', lang('Ask for a Place'), array(
+            $container(array(
+                $el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-3', lang('Text'), array(
+                    $el('div', '', lang('Title'), array(
+                        $heading('h2', lang('Coming along?'), 'pmz-display h4 mb-1'),
+                        $para(lang('Ask for a place and name the event; the museum confirms it within a day.'), 'text-body-secondary mb-0'),
+                    )),
+                    $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
+                        $link(lang('Ask for a Place'), '{{page:event_booking}}', 'btn btn-primary px-4'),
+                        $link(lang('Museum Calendar'), '{{page:calendar}}', 'btn btn-outline-secondary px-4'),
+                    )),
+                )),
+            )),
+        )), $calendar_fade),
     )),
 );
 
@@ -822,6 +891,33 @@ $event_widgets['event_detail'] = array(
             ), $show_when('record_found')),
         ), 'py-5'),
     )),
+);
+
+// The museum's calendar: every calendar of the site by the month, Monday
+// first, in the editor's layout; each date opens the calendar event page.
+$event_widgets['calendar_view'] = array(
+    'page'   => 'calendar',
+    'slug'   => lang('calendar'),
+    'config' => array(
+        'regionType'    => 'calendar_view',
+        'calendar_ids'  => array(),
+        'default_view'  => 'monthly',
+        'week_start'    => 'monday',
+        'event_page_id' => '{{tab:calendar_event}}',
+        'empty_message' => lang('No dates on the calendar yet. See the events and talks, or subscribe to the newsletter to hear about the next ones.'),
+    ),
+    'tree'   => 'starter',
+);
+// One date of the calendar, in the editor's layout for an event.
+$event_widgets['calendar_event_view'] = array(
+    'page'   => 'calendar_event',
+    'slug'   => lang('calendar-event'),
+    'config' => array(
+        'regionType'        => 'calendar_event_view',
+        'calendar_ids'      => array(),
+        'not_found_message' => lang('This date could not be found. It may have passed; see the museum calendar for the coming ones.'),
+    ),
+    'tree'   => 'starter',
 );
 
 return array('pages' => $event_pages, 'widgets' => $event_widgets);

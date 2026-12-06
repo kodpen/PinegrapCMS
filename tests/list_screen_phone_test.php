@@ -4,10 +4,12 @@
  *
  * Tests for the panel's list screens on a phone: the toolbar's and the
  * list's fields are 16px on a touch screen so iOS does not zoom in on them,
- * a touch outside a title popover's control hides it and the bulk buttons
- * of a selection keep one line, and All Orders' status select is not cut to
- * the same few letters. Pins assets/css/backend.src.css and
- * assets/js/backend.src.js.
+ * a touch outside a title popover's control hides it, the bulk buttons
+ * of a selection keep one line, the selection bar's tools never wrap, a
+ * block value in a card takes its full width, and All Orders' status
+ * select is not cut to the same few letters. Pins
+ * assets/css/backend.src.css, assets/js/backend.src.js and
+ * assets/js/pg_list_table.js.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -118,10 +120,55 @@ function test_list_screen_phone_orders_status_select_is_readable()
 	// All Orders on a 390 px phone: Sort, the status select, the type select
 	// and the filters button shared one row, which left the status select
 	// 66 px and cut Incomplete and Complete to the same "Tamaml…".
-	$phone = list_screen_phone_test_blocks('(max-width: 575.98px)');
-	$bar = (string) list_screen_phone_test_rule($phone, '.pg-orders-bar-end');
-	pg_assert_true(strpos($bar, 'flex-wrap: nowrap') === false, 'the controls may take a second row');
+	// Below 768 px the group is a run of the scrolling tools row, so it
+	// never wraps and the select keeps the width of its longest word.
+	$phone = list_screen_phone_test_blocks('(max-width: 767.98px)');
+	$bar = (string) list_screen_phone_test_rule($phone, '.pg-toolbar-tools .pg-orders-bar-end');
+	pg_assert_true(strpos($bar, 'flex-wrap: nowrap') !== false, 'the controls stay on the scrolling row');
 
-	$status = (string) list_screen_phone_test_rule($phone, '.pg-orders-bar-end > .pg-toolbar-filter:has(#status)');
-	pg_assert_true(preg_match('/flex:\s*1 1 (\d+(?:\.\d+)?)rem/', $status, $m) === 1 && (float) $m[1] >= 10, 'the status select keeps room for its longest word');
+	$status = (string) list_screen_phone_test_rule($phone, '.pg-toolbar-tools .pg-orders-bar-end #status');
+	pg_assert_true(preg_match('/min-width:\s*(\d+(?:\.\d+)?)rem/', $status, $m) === 1 && (float) $m[1] >= 10, 'the status select keeps room for its longest word');
+}
+
+function test_list_screen_phone_selection_bar_tools_never_wrap()
+{
+	// The Audit trail on a phone: one selected line drew "1 selected", then
+	// Select all alone on a row, then Columns and Details on a third.
+	$phone = list_screen_phone_test_blocks('(max-width: 767.98px)');
+
+	pg_assert_true(strpos((string) list_screen_phone_test_rule($phone, '.pg-list-table-bar'), 'flex-wrap: nowrap') !== false, 'the bar is one row');
+	pg_assert_true(strpos((string) list_screen_phone_test_rule($phone, '.pg-list-table-bar > .pg-list-table-tools'), 'flex-wrap: nowrap') !== false, 'the tools never wrap');
+	pg_assert_true(strpos((string) list_screen_phone_test_rule($phone, '.pg-list-table-actions:empty'), 'display: none') !== false, 'a list with no bulk action has no empty strip pushing the tools down');
+
+	$all = (string) list_screen_phone_test_rule($phone, '.pg-list-table-bar > .pg-list-table-all > .pg-btn-label');
+	pg_assert_true(strpos($all, 'text-overflow: ellipsis') !== false && strpos($all, 'white-space: nowrap') !== false, 'Select all shortens its label instead of wrapping');
+
+	$details = (string) list_screen_phone_test_rule($phone, '.pg-list-table-details-switch .pg-btn-label');
+	pg_assert_true(strpos($details, 'clip: rect(0, 0, 0, 0)') !== false && strpos($details, 'display: none') === false, 'Details is an icon and keeps its name for a screen reader');
+
+	// With bulk actions the bar keeps two rows: a line-wide break after the
+	// actions, Select all and the tools after it.
+	$bulk = '.pg-list-table-bar:not(.is-empty):has(> .pg-list-table-actions:not(:empty))';
+	pg_assert_true(strpos((string) list_screen_phone_test_rule($phone, $bulk), 'flex-wrap: wrap') !== false, 'a selection with bulk actions takes two rows');
+	pg_assert_true(strpos((string) list_screen_phone_test_rule($phone, $bulk . '::after'), 'flex: 0 0 100%') !== false, 'the second row starts after the actions');
+
+	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_list_table.js');
+	pg_assert_true(strpos($js, "allLabel.className = 'pg-btn-label'") !== false, 'Select all carries its label in a span');
+	pg_assert_true(strpos((string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/list_table.php'), '<span class="pg-btn-label">\' . h(lang(\'Details\'))') !== false, 'Details carries its label in a span');
+}
+
+function test_list_screen_phone_block_value_takes_the_card_width()
+{
+	// The Audit trail's Changes table had 158 px in the card's value column
+	// at 360 px: the field ran over Before and After.
+	$phone = list_screen_phone_test_blocks('(max-width: 767.98px)');
+	$cell = '.pg-list-table-grid > tbody > tr > td:not([data-pg-col="actions"], .pg-list-table-card-more):has(table, pre, ul:not(.menu), ol, details[open])';
+
+	pg_assert_true(strpos((string) list_screen_phone_test_rule($phone, $cell), 'padding-inline: 14px') !== false, 'a block value starts at the card edge');
+	$label = (string) list_screen_phone_test_rule($phone, $cell . '::before');
+	pg_assert_true(strpos($label, 'float: none') !== false && strpos($label, 'display: block') !== false, 'its label stands above it');
+
+	$field = (string) list_screen_phone_test_rule($phone, '.pg-audit-changes-body > table td.text-nowrap');
+	pg_assert_true(strpos($field, 'white-space: normal') !== false && strpos($field, 'overflow-wrap: anywhere') !== false, 'the Changes field wraps in its cell');
+	pg_assert_true(strpos((string) list_screen_phone_test_rule($phone, '.pg-audit-changes-body > table :is(td, th)'), 'overflow-wrap: break-word') !== false, 'a value breaks at a word end where it has one');
 }

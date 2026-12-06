@@ -134,6 +134,7 @@ function form_reply_test_classes()
 		'includes/migrations/2026.11.0.php'              => 'recount',
 		'includes/notifications.php'                     => 'by_id',
 		'includes/record_files.php'                      => 'attachments',
+		'includes/workspace/assist_upkeep.php'           => 'leaves_out',
 		'includes/workspace/scheduled.php'               => 'waiting',
 		'job.php'                                        => 'waiting',
 		'update_search_index.php'                        => 'site',

@@ -1,0 +1,517 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Workspace - who decides on the proposals of an assistant's job (the flow
+ * box "Complete with an assistant", flow_assist_box.php, its "Limits and
+ * approval" tab): the flow's owner, chosen people (one of them is enough,
+ * or every one of them approves) or everyone who writes in the report
+ * channel and may change the record; what the end of the decision time does
+ * (Close, or Apply what nobody refused where the area reaches "Applies");
+ * and whether part of the proposals is applied when the rest is refused.
+ *
+ * changes.php hands a job's change here before its own routes decide it
+ * (ws_assist_decide_check(), ws_assist_decide()); a box of the flow's owner
+ * with "Go on with the approved" is left to those routes as it always was.
+ * An approval is a job log line `approved` {change, by}, a refusal
+ * `declined`; the change is written in the name of the person the flow
+ * runs for, with that person's rights, once its approvals are complete.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_FUNCTIONS_DIR')) {
+    exit;
+}
+
+/**
+ * Whether a box's changes are decided here: anything but the flow's owner
+ * with "Go on with the approved", which today's routes decide alone. Pure.
+ *
+ * @param array $settings ws_step_assist_normalize()
+ * @return bool
+ */
+function ws_assist_decide_routed($settings)
+{
+    $deciders = (array) ($settings['deciders'] ?? array());
+
+    return !(((string) ($deciders['kind'] ?? 'owner') === 'owner') && ((string) ($settings['partial'] ?? 'go') === 'go'));
+}
+
+/**
+ * How many approvals a change needs: every chosen person with "Everyone
+ * approves", else one. Pure.
+ *
+ * @param array $deciders ws_step_assist_deciders_normalize()
+ * @return int
+ */
+function ws_assist_approvals_need($deciders)
+{
+    $deciders = ws_step_assist_deciders_normalize($deciders);
+
+    return (($deciders['kind'] === 'chosen') && ($deciders['need'] === 'all')) ? count($deciders['ids']) : 1;
+}
+
+/**
+ * The people who approved a change, in order, each once, from the job's
+ * log lines. Pure.
+ *
+ * @param array $lines     ws_assist_log_lines()
+ * @param int   $change_id
+ * @return int[]
+ */
+function ws_assist_approvals_of($lines, $change_id)
+{
+    $out = array();
+
+    foreach ((array) $lines as $line) {
+        $values = (array) ($line['values'] ?? array());
+        $by = (int) ($values['by'] ?? 0);
+
+        if (((string) ($line['kind'] ?? '') === 'approved') && ((int) ($values['change'] ?? 0) === (int) $change_id) && ($by > 0) && !in_array($by, $out, true)) {
+            $out[] = $by;
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * Whether a person decides on a change of the box. The flow's owner: the
+ * person the flow runs for approves; they or staff set aside, as today's
+ * routes allow. Chosen people: one of them who writes in the channel.
+ * Everyone: whoever writes in the channel and may change the record. Pure.
+ *
+ * @param array  $deciders   ws_step_assist_deciders_normalize()
+ * @param int    $viewer_id
+ * @param int    $actor_id   the person the flow runs for
+ * @param bool   $writes     the person writes in the report channel
+ * @param bool   $may_change the person may change the record themselves
+ * @param bool   $staff      the person is staff (role under 3)
+ * @param string $decision   apply | dismiss
+ * @return bool
+ */
+function ws_assist_decider_is($deciders, $viewer_id, $actor_id, $writes, $may_change, $staff, $decision)
+{
+    $deciders = ws_step_assist_deciders_normalize($deciders);
+    $viewer_id = (int) $viewer_id;
+
+    if ($viewer_id <= 0) {
+        return false;
+    }
+
+    if ($deciders['kind'] === 'chosen') {
+        return $writes && in_array($viewer_id, $deciders['ids'], true);
+    }
+
+    if ($deciders['kind'] === 'channel') {
+        return $writes && $may_change;
+    }
+
+    return $writes && (($viewer_id === (int) $actor_id) || (($decision === 'dismiss') && $staff));
+}
+
+/**
+ * What an approval does now: wait for more approvals; apply this change
+ * ("Go on with the approved"); or, with "Apply none", wait until every
+ * proposal of the job has its approvals and then apply them all. Pure.
+ *
+ * @param int    $approvals  approvals the change has, this one included
+ * @param int    $need       ws_assist_approvals_need()
+ * @param string $partial    go | none
+ * @param bool   $all_ready  every pending proposal of the job has its approvals
+ * @return string wait | apply | apply_all
+ */
+function ws_assist_approval_next($approvals, $need, $partial, $all_ready)
+{
+    if ((int) $approvals < max(1, (int) $need)) {
+        return 'wait';
+    }
+
+    if ($partial !== 'none') {
+        return 'apply';
+    }
+
+    return $all_ready ? 'apply_all' : 'wait';
+}
+
+/**
+ * What the end of the decision time does with the proposals still
+ * pending: Close sets each aside; Apply writes each that may be written
+ * (its area reaches "Applies", not a tier 3 change) and closes the rest;
+ * with "Apply none", one that may not be written closes them all. Pure.
+ *
+ * @param string $on_close dismiss | apply
+ * @param string $partial  go | none
+ * @param array  $pending  change id => whether it may be written
+ * @return array apply int[], close int[]
+ */
+function ws_assist_close_plan($on_close, $partial, $pending)
+{
+    $apply = array();
+    $close = array();
+
+    foreach ((array) $pending as $id => $may) {
+        if (($on_close === 'apply') && $may) {
+            $apply[] = (int) $id;
+        } else {
+            $close[] = (int) $id;
+        }
+    }
+
+    if (($partial === 'none') && !empty($close)) {
+        return array('apply' => array(), 'close' => array_merge($apply, $close));
+    }
+
+    return array('apply' => $apply, 'close' => $close);
+}
+
+/**
+ * The words a row adds while its approvals are not complete: "1 / 2
+ * approvals (Ayşe)"; with "Apply none", one approved waits for the rest.
+ * Pure but for lang().
+ *
+ * @param int      $count
+ * @param int      $need
+ * @param string[] $names who approved
+ * @param bool     $held  approved, held for the job's other proposals
+ * @return string
+ */
+function ws_assist_approvals_label($count, $need, $names, $held)
+{
+    if ($held && ((int) $count >= (int) $need)) {
+        return lang('Approved, waits for the other proposals');
+    }
+
+    if ((int) $need <= 1) {
+        return '';
+    }
+
+    $text = lang(array('string' => '{var:1} / {var:2} approvals', 'vars' => array((int) $count, (int) $need)));
+    $names = array_values(array_filter(array_map('strval', (array) $names)));
+
+    return empty($names) ? $text : $text . ' (' . implode(', ', $names) . ')';
+}
+
+/**
+ * Whether the deciding of this module is under way: the change routes it
+ * calls are then today's, with no second turn through here.
+ *
+ * @param bool|null $set
+ * @return bool
+ */
+function ws_assist_deciding($set = null)
+{
+    static $on = false;
+
+    if ($set !== null) {
+        $on = (bool) $set;
+    }
+
+    return $on;
+}
+
+/**
+ * The job and settings a change is decided by here; null for a change of
+ * no job, a box today's routes decide, or while this module decides.
+ *
+ * @param array $change ws_ai_changes row
+ * @return array|null job, settings
+ */
+function ws_assist_decide_context($change)
+{
+    // A change the job applies itself (its area at "Applies") is no decision.
+    if (ws_assist_deciding() || ws_assist_applying() || ((int) ($change['assist_job_id'] ?? 0) <= 0) || !ws_assist_ready()) {
+        return null;
+    }
+
+    $job = ws_assist_job((int) $change['assist_job_id']);
+
+    if (!$job) {
+        return null;
+    }
+
+    $settings = ws_assist_job_settings($job);
+
+    return ws_assist_decide_routed($settings) ? array('job' => $job, 'settings' => $settings) : null;
+}
+
+/**
+ * Whether a person decides on a change of the job, from their rights now.
+ *
+ * @param array  $viewer
+ * @param array  $job
+ * @param array  $settings
+ * @param array  $change
+ * @param string $decision apply | dismiss
+ * @return bool
+ */
+function ws_assist_decider_may($viewer, $job, $settings, $change, $decision)
+{
+    $type = (string) $change['record_type'];
+    $types = ws_change_types();
+    $channel = ws_channel((int) $change['channel_id']);
+    $writes = $channel && ws_can_post_channel($viewer, $channel);
+    $right = isset($types[$type]) ? (string) $types[$type]['right'] : null;
+    $may_change = ($right !== null) && (($right === '') || !empty($viewer[$right])) && ws_change_allowed($viewer, $type, (int) $change['record_id']);
+
+    return ws_assist_decider_is($settings['deciders'], (int) $viewer['id'], (int) $job['actor_id'], (bool) $writes, (bool) $may_change, ((int) $viewer['role'] < 3), $decision);
+}
+
+/**
+ * The check of today's apply or dismiss route for a job's change decided
+ * here (changes.php): the person decides on it, has not approved it yet,
+ * and the person the flow runs for may still write it. Null when the
+ * change is not decided here.
+ *
+ * @param array  $viewer
+ * @param array  $change   ws_ai_changes row, pending
+ * @param string $decision apply | dismiss
+ * @return array|null ok, error, stale, change, mcp, channel
+ */
+function ws_assist_decide_check($viewer, $change, $decision)
+{
+    $context = ws_assist_decide_context($change);
+
+    if ($context === null) {
+        return null;
+    }
+
+    $fail = function ($error) {
+        return array('ok' => false, 'error' => $error, 'stale' => false, 'change' => null, 'mcp' => false, 'channel' => null);
+    };
+
+    if (!ws_assist_decider_may($viewer, $context['job'], $context['settings'], $change, $decision)) {
+        return $fail(lang('Only the people the job names decide on this change.'));
+    }
+
+    if ($decision === 'dismiss') {
+        return array('ok' => true, 'error' => '', 'stale' => false, 'change' => $change, 'mcp' => false, 'channel' => ws_channel((int) $change['channel_id']));
+    }
+
+    if (in_array((int) $viewer['id'], ws_assist_approvals_of(ws_assist_log_lines((string) $context['job']['log']), (int) $change['id']), true)) {
+        return $fail(lang('You have already approved this change.'));
+    }
+
+    $actor = ws_ai_viewer((int) $context['job']['actor_id']);
+
+    if (!$actor) {
+        return $fail(lang('The person the flow runs for is gone.'));
+    }
+
+    ws_assist_deciding(true);
+    $check = ws_change_apply_check($actor, (int) $change['id']);
+    ws_assist_deciding(false);
+
+    return $check;
+}
+
+/**
+ * Decides a job's change here, for today's apply and dismiss routes
+ * (changes.php); null when the change is not decided here.
+ *
+ * @param array  $viewer
+ * @param int    $change_id
+ * @param string $decision apply | dismiss
+ * @return array|null ok, error, stale, decision_id
+ */
+function ws_assist_decide($viewer, $change_id, $decision)
+{
+    $change = db_item("SELECT * FROM ws_ai_changes WHERE id = '" . (int) $change_id . "'");
+    $context = is_array($change) && ((string) $change['status'] === 'pending') ? ws_assist_decide_context($change) : null;
+
+    if ($context === null) {
+        return null;
+    }
+
+    $check = ws_assist_decide_check($viewer, $change, $decision);
+
+    if (!$check['ok']) {
+        return array('ok' => false, 'error' => (string) $check['error'], 'stale' => false, 'decision_id' => 0);
+    }
+
+    $job = $context['job'];
+    $settings = $context['settings'];
+
+    if ($decision === 'dismiss') {
+        ws_assist_log((int) $job['id'], 'declined', array('change' => (int) $change['id'], 'by' => (int) $viewer['id']));
+        ws_assist_decide_set_aside($job, array((int) $change['id']), (int) $viewer['id'], '');
+
+        // "Apply none": one refusal sets the job's other proposals aside.
+        if ($settings['partial'] === 'none') {
+            $others = array_map('intval', (array) db_values("SELECT id FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "' AND status = 'pending'"));
+            ws_assist_decide_set_aside($job, $others, (int) $viewer['id'], lang('Set aside: another proposal of the job was refused.'));
+        }
+
+        ws_message_touch((int) $job['message_id']);
+        ws_change_told_job($change);
+
+        return array('ok' => true, 'error' => '', 'stale' => false, 'decision_id' => 0);
+    }
+
+    ws_assist_log((int) $job['id'], 'approved', array('change' => (int) $change['id'], 'by' => (int) $viewer['id']));
+    $lines = ws_assist_log_lines((string) db_value("SELECT log FROM ws_assist_jobs WHERE id = '" . (int) $job['id'] . "'"));
+    $need = ws_assist_approvals_need($settings['deciders']);
+    $pending = array_map('intval', (array) db_values("SELECT id FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "' AND status = 'pending' ORDER BY id"));
+    $ready = true;
+
+    foreach ($pending as $id) {
+        $ready = $ready && (count(ws_assist_approvals_of($lines, $id)) >= $need);
+    }
+
+    $next = ws_assist_approval_next(count(ws_assist_approvals_of($lines, (int) $change['id'])), $need, $settings['partial'], $ready);
+
+    if ($next === 'wait') {
+        ws_message_touch((int) $job['message_id']);
+
+        return array('ok' => true, 'error' => '', 'stale' => false, 'decision_id' => 0);
+    }
+
+    $done = ws_assist_decide_apply($job, ($next === 'apply_all') ? $pending : array((int) $change['id']), false, (int) $viewer['id']);
+
+    return $done[(int) $change['id']] ?? array('ok' => false, 'error' => lang('Somebody has already decided about this proposal.'), 'stale' => false, 'decision_id' => 0);
+}
+
+/**
+ * Writes changes of a job in the name of the person the flow runs for,
+ * then moves the job on once.
+ *
+ * @param array       $job
+ * @param int[]       $ids
+ * @param bool|string $by_app  false for an approval, 'assist' when the time's end applies it
+ * @param int         $by      who completed the approval, 0 for none
+ * @return array change id => ws_change_apply() result
+ */
+function ws_assist_decide_apply($job, $ids, $by_app, $by)
+{
+    $actor = ws_ai_viewer((int) $job['actor_id']);
+    $out = array();
+
+    if (!$actor) {
+        return $out;
+    }
+
+    ws_assist_deciding(true);
+    ws_assist_applying(true);
+
+    foreach ((array) $ids as $id) {
+        $out[(int) $id] = ws_change_apply($actor, (int) $id, $by_app);
+
+        // The row names who approved it, not the person it was written for.
+        if ($out[(int) $id]['ok'] && ((int) $by > 0)) {
+            db("UPDATE ws_ai_changes SET decided_by = '" . (int) $by . "' WHERE id = '" . (int) $id . "' AND status = 'applied'");
+        }
+    }
+
+    ws_assist_applying(false);
+    ws_assist_deciding(false);
+    ws_message_touch((int) $job['message_id']);
+    ws_assist_job_settle((int) $job['id']);
+
+    return $out;
+}
+
+/**
+ * Sets pending changes of a job aside, by a person (0 for the time's end),
+ * with the line the card shows under them.
+ *
+ * @param array  $job
+ * @param int[]  $ids
+ * @param int    $by
+ * @param string $error
+ */
+function ws_assist_decide_set_aside($job, $ids, $by, $error)
+{
+    $ids = array_values(array_filter(array_map('intval', (array) $ids)));
+
+    if (empty($ids)) {
+        return;
+    }
+
+    db("UPDATE ws_ai_changes SET status = 'dismissed', error = '" . e(mb_substr((string) $error, 0, 250)) . "',
+            decided_by = '" . (int) $by . "', decided_at = '" . time() . "'
+        WHERE assist_job_id = '" . (int) $job['id'] . "' AND id IN (" . implode(',', $ids) . ") AND status = 'pending'");
+}
+
+/**
+ * The end of a job's decision time (the hourly look past decide_until):
+ * "Apply" writes what may be written and nobody refused, "Close" sets the
+ * rest aside "Closed unanswered.", then the job ends.
+ *
+ * @param array $job
+ */
+function ws_assist_decide_close($job)
+{
+    $settings = ws_assist_job_settings($job);
+    $pending = array();
+
+    foreach ((array) db_items("SELECT * FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "' AND status = 'pending' ORDER BY id") as $change) {
+        $fields = ws_assist_change_fields($change);
+
+        $pending[(int) $change['id']] = ($settings['on_close'] === 'apply')
+            && (ws_assist_change_tier((string) $change['record_type'], (string) $change['action'], $fields) < WS_TIER_IRREVERSIBLE)
+            && (ws_assist_gate($job, (string) $change['record_type'], (string) $change['action'], (int) $change['record_id'], $fields) === 'apply');
+    }
+
+    // A row the second pair of eyes set aside is left to a person
+    // (assist_second.php).
+    $config = json_decode((string) $job['config'], true);
+    $pending = ws_assist_second_close_filter($pending, is_array($config) ? $config : array());
+    $plan = ws_assist_close_plan($settings['on_close'], $settings['partial'], $pending);
+
+    if (!empty($plan['apply'])) {
+        ws_assist_log((int) $job['id'], 'decided', array('applied_on_close' => count($plan['apply'])));
+        ws_assist_decide_apply($job, $plan['apply'], ws_agent_undo_ready() ? 'assist' : false, 0);
+    }
+
+    db("UPDATE ws_ai_changes SET status = 'dismissed', error = '" . e(lang('Closed unanswered.')) . "', decided_at = '" . time() . "'
+        WHERE assist_job_id = '" . (int) $job['id'] . "' AND status = 'pending'");
+    ws_assist_log((int) $job['id'], 'decided', array('closed' => (int) mysqli_affected_rows(db::$con)));
+    ws_message_touch((int) $job['message_id']);
+    ws_assist_job_settle((int) $job['id']);
+}
+
+/**
+ * The card's entries of a job's changes for a reader, as the box decides:
+ * the buttons only for a decider (Approve not twice), and the approvals a
+ * row still waits for.
+ *
+ * @param array $viewer
+ * @param array $job
+ * @param array $entries change id => ws_changes_map() entry
+ * @return array the same, decided here
+ */
+function ws_assist_decide_entries($viewer, $job, $entries)
+{
+    $settings = ws_assist_job_settings($job);
+
+    if (!ws_assist_decide_routed($settings) || empty($entries)) {
+        return $entries;
+    }
+
+    $lines = ws_assist_log_lines((string) $job['log']);
+    $need = ws_assist_approvals_need($settings['deciders']);
+    $rows = array();
+
+    foreach ((array) db_items("SELECT * FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "' AND status = 'pending'") as $row) {
+        $rows[(int) $row['id']] = $row;
+    }
+
+    foreach ($entries as $id => $entry) {
+        if (!isset($rows[(int) $id])) {
+            continue;
+        }
+
+        $approvals = ws_assist_approvals_of($lines, (int) $id);
+        $entry['can_apply'] = ws_assist_decider_may($viewer, $job, $settings, $rows[(int) $id], 'apply') && !in_array((int) $viewer['id'], $approvals, true);
+        $entry['can_dismiss'] = ws_assist_decider_may($viewer, $job, $settings, $rows[(int) $id], 'dismiss');
+        $entry['no_right'] = false;
+        $entry['approvals'] = ws_assist_approvals_label(count($approvals), $need, array_map('ws_person_name', $approvals), $settings['partial'] === 'none');
+        $entries[$id] = $entry;
+    }
+
+    return $entries;
+}

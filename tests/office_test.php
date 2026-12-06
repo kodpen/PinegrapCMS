@@ -193,3 +193,24 @@ function test_office_refuses_what_is_not_a_package()
 
 	pg_assert_false($read['ok'], 'a zip without [Content_Types].xml is not a package');
 }
+
+// An empty file named .docx or .xlsx (made by New File, or uploaded) is
+// refused and stays: opened as it was, libzip took it for an empty archive
+// and deleted it on close, so the next look at it said "not on disk".
+function test_office_empty_file_is_refused_and_kept()
+{
+	if (!pg_office_ready()) {
+		pg_assert_true(true, 'no zip extension here');
+		return;
+	}
+
+	foreach (array('x.docx', 'x.xlsx', 'x.pptx', 'x.ods') as $name) {
+		$path = tempnam(sys_get_temp_dir(), 'pg_office_test_');
+		$read = pg_office_read($path, $name);
+		$kept = is_file($path);
+		@unlink($path);
+
+		pg_assert_false($read['ok'], $name . ' empty is refused');
+		pg_assert_true($kept, $name . ' empty stays on disk after the read');
+	}
+}

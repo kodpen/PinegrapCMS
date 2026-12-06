@@ -32,11 +32,13 @@ Server config, router, redirects, updates and TLS, system status, images and upl
 
 - `messages-area-*`: 7 files.
 - `object-storage-*`: 7 files.
-- `office-docx-*`: 15 files; start at `office-docx-overview.md`.
+- `office-docx-*`: 18 files; start at `office-docx-overview.md`.
 - `office-formula-*`: 6 files.
 - `office-pptx-*`: 9 files.
-- `office-sheet-*`: 20 files; start at `office-sheets.md`.
-- `visitor-push-*`: 10 files; start at `visitor-push.md`.
+- `office-sheet-*`: 21 files; start at `office-sheets.md`.
+- `vendor-api-*`: 6 files.
+- `visitor-push-*`: 11 files; start at `visitor-push.md`.
+- `whatsapp-template-*`: 6 files; start at `whatsapp-templates.md`.
 
 ## Files
 

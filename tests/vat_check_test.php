@@ -286,3 +286,22 @@ function test_vat_check_unavailable_is_not_cached()
 	pg_assert_same(2, $count);
 	pg_assert_same(false, is_file(pg_vat_cache_file($clean['id'])));
 }
+
+function test_vat_id_clean_billing_country_when_the_prefix_read_does_not_fit()
+{
+	// A French number typed without its prefix whose two-character key looks
+	// like another state's prefix (AT, DK, LT …) is the billing country's.
+	$clean = pg_vat_id_clean('AT123456789', 'FR');
+	pg_assert_same('', $clean['error'], 'French key AT');
+	pg_assert_same('FRAT123456789', $clean['id']);
+
+	pg_assert_same('FRDK123456789', pg_vat_id_clean('dk 123 456 789', 'FR')['id'], 'typed with spaces');
+
+	// A prefixed id that fits its own state's pattern keeps its prefix.
+	pg_assert_same('DE123456789', pg_vat_id_clean('DE123456789', 'FR')['id']);
+
+	// Fitting neither, the typed prefix stays and the format is refused.
+	$wrong = pg_vat_id_clean('AT12', 'FR');
+	pg_assert_same('AT', $wrong['country']);
+	pg_assert_same('format', $wrong['error']);
+}

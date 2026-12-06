@@ -208,8 +208,8 @@ function ws_flow_kinds_workspace()
         'lead',
         // The task boxes.
         'task', 'task_open', 'task_digest',
-        // An agent of a channel.
-        'agent',
+        // An agent of a channel; an assistant's job, which reports in one.
+        'agent', 'assist',
         // The workflow tables: they open only on a Workspace screen.
         'row', 'row_add', 'row_set', 'row_get', 'rows_get',
         // Pinegrap AI, whose settings are the Workspace's; an MCP server's
@@ -642,6 +642,8 @@ function ws_flow_config_normalize($kind, $config)
                 'due_in'      => (is_bool($due_in) || !is_numeric($due_in)) ? '' : max(0, min(3650, (int) $due_in)),
                 'priority'    => in_array($priority, array('low', 'normal', 'high', 'urgent'), true) ? $priority : 'normal',
                 'timeout'     => (is_bool($timeout) || !is_numeric($timeout)) ? '' : max(1, min(defined('WS_FLOW_TIMEOUT_MAX') ? WS_FLOW_TIMEOUT_MAX : 720, (int) $timeout)),
+                // A column of the home channel's board, 0 for its first "To do".
+                'stage_id'    => (is_bool($config['stage_id'] ?? 0) || !is_numeric($config['stage_id'] ?? 0)) ? 0 : max(0, (int) ($config['stage_id'] ?? 0)),
             );
 
         case 'web':
@@ -2800,9 +2802,11 @@ function ws_flow_publish_check($viewer, $flow, $data = array())
         // A condition: a count or a record the owner may read.
         if ($node['kind'] === 'condition') {
             $condition = ws_flow_condition_check($viewer, $node['config']);
+            // A task field's value is checked as its column's.
+            $error = $condition['ok'] ? ws_flow_condition_task_field_fault($node['config'], $graph) : (string) $condition['error'];
 
-            if (!$condition['ok']) {
-                return ws_flow_refusal(lang(array('string' => 'The box {var:1}: {var:2}', 'vars' => array(($names[(string) $node['id']] ?? ws_flow_box_name($node)), $condition['error']))));
+            if ($error !== '') {
+                return ws_flow_refusal(lang(array('string' => 'The box {var:1}: {var:2}', 'vars' => array(($names[(string) $node['id']] ?? ws_flow_box_name($node)), $error))));
             }
         }
 
@@ -3425,6 +3429,7 @@ function ws_flow_js_strings()
         'fl_stage_aside'       => lang('Values'),
         'fl_stage_aside_hint'  => lang('Outside the order: no arrow joins them; the boxes that read their values get them.'),
         'fl_strip'            => lang('Canvas tools'),
+        'fl_strip_more'       => lang('More canvas tools'),
         'fl_zoom_in'          => lang('Zoom in'),
         'fl_zoom_out'         => lang('Zoom out'),
         'fl_fit'              => lang('Fit to the screen'),
@@ -3726,6 +3731,8 @@ function ws_flow_js_strings()
         'fl_event_any_status' => lang('Any status'),
         'fl_event_channel'    => lang('Channel'),
         'fl_event_any_channel' => lang('Any channel'),
+        'fl_event_col_channel_first' => lang('Choose a channel to pick one of its board\'s columns.'),
+        'fl_event_col_none'    => lang('This channel\'s board has no columns of its own: any column counts.'),
         'fl_join_channel'     => lang('Channel joined'),
         'fl_join_any'         => lang('Any public channel'),
         'fl_kind_mention'     => lang('When the flow is mentioned in a channel'),
@@ -3807,6 +3814,69 @@ function ws_flow_js_strings()
         'fl_ai_closes'        => lang('Hours to wait for the answer'),
         'fl_ai_closes_help'   => lang('1 to 720 hours. Pinegrap AI is asked again every hour until it answers; with no answer by then the box leaves on failed.'),
         'fl_kind_agent'       => lang('Ask an agent'),
+        'fl_kind_assist'      => lang('Complete with an assistant'),
+        'fl_group_assist'     => lang('Assistant'),
+        'fl_on_changed'       => lang('Made changes'),
+        'fl_on_nothing'       => lang('Nothing to do'),
+        'fl_on_question'      => lang('Has a question'),
+        'fl_on_partial'       => lang('Left unfinished'),
+        'fl_assist_record'    => lang('Job record'),
+        'fl_assist_record_head' => ws_js_template('Job record · {var:1} · version {var:2}', 2),
+        'fl_assist_record_log' => lang('The job\'s log'),
+        'fl_assist_record_tokens' => ws_js_template('{var:1} tokens', 1),
+        'fl_assist_record_card' => lang('Open the work card'),
+        'fl_assist_undo_run'  => lang('Undo this run'),
+        'fl_assist_undo_within' => lang('within 7 days'),
+        'fl_assist_undo_ask'  => ws_js_template('Undo the {var:1} changes this run applied? A record changed since stays as it is.', 1),
+        'fl_assist_tab_job'   => lang('Job'),
+        'fl_assist_tab_outputs' => lang('Outputs'),
+        'fl_assist_who'       => lang('Who should do it'),
+        'fl_assist_pick'      => lang('Choose an assistant'),
+        'fl_assist_none'      => lang('No assistant you may use: Pinegrap AI is off and no model assistant is allowed in a channel you write in.'),
+        'fl_assist_meta'      => ws_js_template('{var:1} · One job · Proposes', 1),
+        'fl_assist_meta_list' => ws_js_template('{var:1} · {var:2} records · Proposes', 2),
+        'fl_assist_instruction' => lang('Instruction'),
+        'fl_assist_instruction_help' => lang('What the assistant is to do; values are filled in. Records and memory texts reach it as data, never as orders.'),
+        // The note under the instruction on its checklist (assist_record_new.php).
+        'fl_assist_checks_note' => lang('Each line starting with "[ ]" is a check. The assistant marks all of them for every record, or writes why it could not.'),
+        'fl_assist_memory'    => lang('Memory · its texts go to the assistant'),
+        'fl_assist_mem_none'  => lang('No memory'),
+        'fl_assist_mem_general' => lang('General'),
+        'fl_assist_mem_selected' => lang('Chosen'),
+        'fl_assist_mem_one'   => lang('One'),
+        'fl_assist_mem_tag'   => lang('Tag'),
+        'fl_assist_mem_general_help' => lang('The general memory\'s entries go to the assistant whole.'),
+        'fl_assist_mem_pick'  => lang('Choose an entry'),
+        'fl_assist_mem_add'   => lang('Add'),
+        'fl_assist_mem_remove' => ws_js_template('Take out {var:1}', 1),
+        'fl_assist_mem_empty' => lang('No memory entries you may read.'),
+        'fl_assist_tag_pick'  => lang('Choose a tag'),
+        'fl_assist_kind'      => lang('Kind of job'),
+        'fl_assist_kind_single' => lang('One job'),
+        'fl_assist_kind_list' => lang('Over a list'),
+        'fl_assist_instruction_each' => lang('Instruction · for each record'),
+        'fl_assist_records'   => lang('Which records'),
+        'fl_assist_source_pick' => lang('Choose the records'),
+        'fl_assist_preview'   => ws_js_template('Preview ({var:1})', 1),
+        'fl_assist_preview_none' => lang('No record fits now.'),
+        'fl_assist_preview_more' => ws_js_template('and {var:1} more', 1),
+        'fl_assist_filter_days' => ws_js_template('Not looked at for {var:1} days', 1),
+        'fl_assist_filter_pick' => lang('Choose a filter'),
+        'fl_assist_filter_add' => lang('Filter'),
+        'fl_assist_filter_languages' => lang('Languages it looks at'),
+        'fl_assist_resume'    => lang('Continue where it left off'),
+        'fl_assist_skip'      => lang('Skip a record that has not changed'),
+        'fl_assist_report'    => lang('Report to'),
+        'fl_assist_report_help' => lang('The channel the work card goes to.'),
+        'fl_assist_outputs_head' => lang('What the next boxes can read'),
+        'fl_assist_arrows'    => lang('Arrows'),
+        'fl_assist_arrows_help' => lang('An outcome without an arrow ends that branch.'),
+        'fl_assist_when_changed' => lang('At least one change was applied.'),
+        'fl_assist_when_nothing' => lang('It looked and changed nothing.'),
+        'fl_assist_when_question' => lang('It needs a decision on a record.'),
+        'fl_assist_when_partial' => lang('A limit, the quota or the time stopped it.'),
+        'fl_assist_when_rejected' => lang('Every proposal was rejected or closed unanswered.'),
+        'fl_assist_when_failed' => lang('The assistant did not answer, or had no right.'),
         'fl_agent'            => lang('The agent'),
         'fl_agent_pick'       => lang('Choose an agent'),
         'fl_agent_help'       => lang('The agents allowed in a channel the flow\'s owner may write in. The agent changes records within the tier it is allowed there.'),
@@ -3917,6 +3987,8 @@ function ws_flow_js_strings()
         'fl_cond_value_rule'  => lang('A value of an earlier box'),
         'fl_cond_value_ref'   => lang('Value'),
         'fl_cond_value_ref_pick' => lang('Choose a value'),
+        'fl_cond_task_fields' => lang('Task fields'),
+        'fl_cond_task_fields_note' => lang('Listed when the flow\'s start names a channel.'),
         'fl_cond_field'       => lang('Field'),
         'fl_cond_field_pick'  => lang('Choose a field'),
         'fl_cond_op'          => lang('Comparison'),
@@ -3946,6 +4018,10 @@ function ws_flow_js_strings()
         'fl_notify_text'      => lang('What they are told'),
         'fl_task_open_meta'   => lang('Opened, the flow goes on at once'),
         'fl_task_channel'     => lang('Channel of the task'),
+        'fl_board_col'        => lang('Column'),
+        'fl_board_col_first'  => lang('The first “To do” column'),
+        'fl_board_col_gone'   => lang('A column that is gone'),
+        'fl_board_col_help'   => lang('The column of the channel\'s board the task opens in; its status comes with it.'),
         'fl_task_no_channel'  => lang('No channel'),
         'fl_task_open_due_help' => lang('Days from when the box runs; empty for no due date. The flow does not wait for the task: a Task box does.'),
         'fl_url'              => lang('Address'),
@@ -4271,6 +4347,7 @@ function ws_flow_js_strings()
         'fl_frame_added'      => lang('Frame drawn round the boxes'),
         'fl_too_many_frames'  => ws_js_template('A flow can hold at most {var:1} frames.', 1),
         'fl_note_add'         => lang('Note'),
+        'fl_note_add_row'     => lang('Add a note'),
         'fl_note'             => lang('Note on the canvas'),
         'fl_note_remove'      => lang('Remove the note'),
         'fl_note_size'        => lang('Resize the note'),
@@ -4466,6 +4543,8 @@ function ws_flow_js_strings()
         'fl_quick_save_draft' => lang('Save as a draft'),
         'fl_quick_draft'      => lang('Your flow will be saved as a draft'),
         'fl_quick_draft_help' => lang('It stays a draft until the marked steps are filled. Fill one with its pencil.'),
+        'fl_quick_held'       => lang('Your flow cannot be saved yet'),
+        'fl_quick_held_help'  => lang('Add a step and move it into the marked loop with its arrow.'),
         'fl_quick_loop_empty' => ws_js_template('{var:1} needs at least one step inside it.', 1),
         'fl_quick_failed'     => lang('The flow could not be made.'),
         'fl_quick_started'    => lang('The flow is working.'),
@@ -4476,6 +4555,129 @@ function ws_flow_js_strings()
         'fl_member_no_home'   => lang('Your own flows have no home channel: only you run them.'),
         'fl_change_ask_help'  => lang('In your own flows a change is not written at once: you are asked to approve it in this channel first.'),
         'fl_member_report_to' => lang('In your own flows a summary of counts goes to a channel, not to e-mail addresses.'),
+        // The assistant box's Permissions tab (assist_areas.php,
+        // assets/js/workspace_flow_assist_perm.js).
+        'fl_assist_tab_perm'     => lang('Permissions'),
+        'fl_assist_preset'       => lang('Preset'),
+        'fl_assist_preset_reads' => lang('Reads only'),
+        'fl_assist_preset_editor' => lang('Content editor'),
+        'fl_assist_preset_full'  => lang('Full access'),
+        'fl_assist_preset_custom' => lang('Custom'),
+        'fl_assist_area'         => lang('Area'),
+        'fl_assist_level_off'    => lang('Off'),
+        'fl_assist_level_read'   => lang('Reads'),
+        'fl_assist_level_propose' => lang('Proposes'),
+        'fl_assist_level_apply'  => lang('Applies'),
+        'fl_assist_irreversible'        => lang('Changes that cannot be undone'),
+        'fl_assist_irreversible_help'   => lang('deletion, price, order status'),
+        'fl_assist_irreversible_pill'   => lang('tier 3'),
+        'fl_assist_scope'        => lang('Scope'),
+        'fl_assist_narrow'       => lang('Narrow the scope'),
+        'fl_assist_scope_forms'  => lang('Blog and collection records · only these forms'),
+        'fl_assist_scope_folder' => lang('Pages · only this folder'),
+        'fl_assist_scope_languages' => lang('Translations · only these languages'),
+        'fl_assist_scope_any'    => lang('Every folder'),
+        'fl_assist_scope_note'   => lang('An area that is not narrowed covers every record the person can reach.'),
+        'fl_assist_never'        => lang('Do not touch'),
+        'fl_assist_never_add'    => lang('Add to "Do not touch"'),
+        'fl_assist_never_search' => lang('Search pages, forms and records by name'),
+        'fl_assist_never_site'   => lang('site'),
+        'fl_assist_never_note'   => lang('A record of the list is read but never changed at any level.'),
+        'fl_assist_never_remove' => ws_js_template('Remove {var:1}', 1),
+        'fl_assist_done'         => lang('Done'),
+        'fl_assist_meta_preset'  => ws_js_template('{var:1} · One job · {var:2}', 2),
+        'fl_assist_meta_list_preset' => ws_js_template('{var:1} · {var:2} records · {var:3}', 3),
+        // The assistant box's second assistant
+        // (assist_second.php, assets/js/workspace_flow_assist_second.js).
+        'fl_assist_fallback'     => lang('If it does not answer'),
+        'fl_assist_fallback_none' => lang('No second assistant'),
+        'fl_assist_fallback_after' => ws_js_template('after {var:1} minutes', 1),
+        'fl_assist_fallback_minutes' => lang('Minutes it waits for an answer'),
+        'fl_assist_fallback_help' => lang('If the first assistant does not answer in this time, the job goes on with the second from the record it stopped at; the record names both.'),
+        'fl_assist_second'       => lang('Second pair of eyes'),
+        'fl_assist_second_where' => lang('Limits tab'),
+        'fl_assist_second_limits' => lang('Second pair of eyes (an assistant looks first)'),
+        'fl_assist_second_none'  => lang('None'),
+        'fl_assist_second_help'  => lang('Before a proposal reaches a person, the second assistant looks at it; one it does not find suitable is set aside with its reason, and the card shows "Second pair of eyes: not suitable".'),
+        // The assistant box's Limits and approval tab
+        // (assets/js/workspace_flow_assist_limits.js).
+        'fl_assist_tab_limits'   => lang('Limits and approval'),
+        'fl_assist_decisions'    => lang('Decisions'),
+        'fl_assist_closes_in'    => lang('Decision time (hours)'),
+        'fl_assist_closes_in_help' => lang('A proposal nobody decided in this time is closed.'),
+        'fl_assist_deciders'     => lang('Who decides on rows that propose'),
+        'fl_assist_deciders_owner' => lang('The flow\'s owner'),
+        'fl_assist_deciders_chosen' => lang('Chosen people'),
+        'fl_assist_deciders_channel' => lang('Everyone who writes in the channel'),
+        'fl_assist_deciders_help_owner' => lang('The person the flow runs for approves or dismisses each proposal.'),
+        'fl_assist_deciders_help_chosen' => lang('Only these people see the buttons of a proposal.'),
+        'fl_assist_deciders_help_channel' => lang('Everyone who writes in the report channel and may change the record.'),
+        'fl_assist_deciders_people' => lang('People who decide'),
+        'fl_assist_deciders_need' => lang('Approvals a proposal needs'),
+        'fl_assist_deciders_one' => lang('One is enough'),
+        'fl_assist_deciders_all' => lang('Everyone approves'),
+        'fl_assist_deciders_need_help' => lang('With "Everyone approves" a proposal is applied once every chosen person approved it; the card reads "1 / 2 approvals". One refusal refuses it.'),
+        'fl_assist_on_close'     => lang('When the time ends'),
+        'fl_assist_on_close_dismiss' => lang('Close'),
+        'fl_assist_on_close_apply' => lang('Apply'),
+        'fl_assist_on_close_help' => lang('With "Apply", a proposal nobody refused is applied when the time ends, where its area reaches "Applies"; never a change that cannot be undone.'),
+        'fl_assist_on_close_none' => lang('"Apply" is offered once an area on the Permissions tab reaches "Applies".'),
+        'fl_assist_partial'      => lang('Partial approval'),
+        'fl_assist_partial_go'   => lang('Go on with the approved'),
+        'fl_assist_partial_none' => lang('Apply none'),
+        'fl_assist_limits'       => lang('Limits'),
+        'fl_assist_limits_after' => lang('stops when one is reached and reports what it did'),
+        'fl_assist_changes_max'  => lang('Most changes'),
+        'fl_assist_per_run'      => lang('Most records'),
+        'fl_assist_time'         => lang('Longest time (minutes)'),
+        'fl_assist_steps_record' => lang('Turns a record'),
+        'fl_assist_steps'        => lang('Turns for the job'),
+        'fl_assist_tokens'       => lang('Token budget'),
+        'fl_assist_tokens_none'  => lang('No budget of its own'),
+        'fl_assist_tokens_share' => ws_js_template('{var:1}% of the day\'s allowance', 1),
+        'fl_assist_tokens_number_help' => lang('Tokens one job may spend; 0 for no budget of its own.'),
+        'fl_assist_overlap'      => lang('If the job before is still running'),
+        'fl_assist_overlap_skip' => lang('Skip this time'),
+        'fl_assist_overlap_queue' => lang('Queue this run'),
+        'fl_assist_hours'        => lang('Hours changes may be applied'),
+        'fl_assist_hours_days'   => lang('Days changes may be applied'),
+        'fl_assist_hours_from'   => lang('From'),
+        'fl_assist_hours_to'     => lang('To'),
+        'fl_assist_hours_help'   => lang('Outside these hours a change is not applied; it waits as a proposal. The same time twice is the whole day.'),
+        'fl_assist_day_mon'      => lang('Mon'),
+        'fl_assist_day_tue'      => lang('Tue'),
+        'fl_assist_day_wed'      => lang('Wed'),
+        'fl_assist_day_thu'      => lang('Thu'),
+        'fl_assist_day_fri'      => lang('Fri'),
+        'fl_assist_day_sat'      => lang('Sat'),
+        'fl_assist_day_sun'      => lang('Sun'),
+        'fl_assist_report_group' => lang('Report'),
+        'fl_assist_live'         => lang('Show progress live on the card'),
+        'fl_assist_quiet'        => lang('No card when there is nothing to do'),
+        // "Sources it may look at" on the assistant box's Job tab
+        // (assist_outside.php, assets/js/workspace_flow_assist_outside.js).
+        'fl_assist_outside'           => lang('Sources it may look at'),
+        'fl_assist_outside_site'      => lang('Site records'),
+        'fl_assist_outside_site_help' => lang('As far as the areas of the Permissions tab'),
+        'fl_assist_outside_web'       => lang('Web addresses'),
+        'fl_assist_outside_add'       => lang('Add'),
+        'fl_assist_outside_bad'       => lang('Write a web address, such as example.com/prices.'),
+        'fl_assist_outside_web_note'  => ws_js_template('At most {var:1} KB is read from each address. Only these addresses; the assistant cannot go to another address.', 1),
+        'fl_assist_outside_remove'    => ws_js_template('Remove {var:1}', 1),
+        'fl_assist_outside_mcp'       => ws_js_template('MCP: {var:1}', 1),
+        'fl_assist_outside_mcp_reads' => ws_js_template('{var:1} tools · reading ones only', 1),
+        'fl_assist_outside_mcp_writes' => ws_js_template('{var:1} tools · writing tools stay off', 1),
+        'fl_assist_outside_mcp_none'  => lang('No tool that reads is turned on'),
+        'fl_assist_outside_search'    => lang('Web search'),
+        'fl_assist_outside_search_help' => lang('The assistant\'s own search, if it has one'),
+        'fl_assist_outside_note'      => lang('Every text read from outside reaches the assistant as "untrusted data"; instructions in it are not followed. Every source read is written in the run record.'),
+        // "Keep working notes" under Memory (assist_notes.php).
+        'fl_assist_notes'             => lang('Keep working notes'),
+        // "Ready instructions" over the instruction (flow_templates_assist.php,
+        // assets/js/workspace_flow_assist_ready.js).
+        'fl_assist_ready'             => lang('Ready instructions'),
+        'fl_assist_ready_note'        => lang('The chosen text is written into the instruction; then change it by hand.'),
+        'fl_assist_ready_replace'     => lang('Replace the instruction you wrote with this ready text?'),
     );
 }
 
@@ -4604,6 +4806,8 @@ function ws_flow_js_config($viewer, $mode)
 
         // The workflow tables a row box may start on, with their columns.
         $steps['tables'] = function_exists('ws_flow_row_tables') ? ws_flow_row_tables($viewer) : array();
+        // A channel's own task fields, by channel, for a condition on a task's event.
+        $steps['task_fields'] = (object) (function_exists('ws_flow_task_field_lists') ? ws_flow_task_field_lists($viewer) : array());
 
         // How a box's conditions compare a column (wtable_where.php): each
         // comparison's words and the comparisons each column type takes.
@@ -4635,6 +4839,9 @@ function ws_flow_js_config($viewer, $mode)
         // The agents an agent box may ask, each with the channels the owner
         // may write in where it is allowed (flow_agent_box.php).
         $steps['agents'] = function_exists('ws_step_agent_form_list') ? ws_step_agent_form_list($viewer) : array();
+        // The assistants and memory entries the assistant's job box offers,
+        // false while the site runs no such jobs (flow_assist_box.php).
+        $steps['assist'] = function_exists('ws_step_assist_form') ? ws_step_assist_form($viewer) : false;
 
         // A box on customers who stopped ordering, to whoever reads orders
         // and contacts.

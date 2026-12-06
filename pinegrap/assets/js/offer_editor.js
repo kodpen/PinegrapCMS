@@ -181,6 +181,10 @@
         var d, mo, y = p[2];
         if (C.date_format === 'month_day') { mo = p[0]; d = p[1]; } else { d = p[0]; mo = p[1]; }
         if (!/^\d{4}$/.test(y) || !/^\d{1,2}$/.test(d) || !/^\d{1,2}$/.test(mo)) { return ''; }
+        // A day the month does not have (31/2, 0/5, 1/13) is no date: the
+        // server's checkdate() refuses it, so it is not passed on as one.
+        var probe = new Date(Date.UTC(+y, +mo - 1, +d));
+        if (probe.getUTCFullYear() !== +y || probe.getUTCMonth() !== +mo - 1 || probe.getUTCDate() !== +d) { return ''; }
         return y + '-' + ('0' + mo).slice(-2) + '-' + ('0' + d).slice(-2);
     }
     function icon(name) { return '<i class="bi ' + name + '" aria-hidden="true"></i>'; }
@@ -920,6 +924,9 @@
         renderSteps();
     }
     function touch() { dirty = true; renderGenerate(); }
+    // The server's date message is about the dates sent: an edit of a date
+    // or of the period drops it, as editing a row drops the row's message.
+    function datesEdited() { delete serverErrors['offer.dates']; touch(); }
 
     // ── events ───────────────────────────────────────────────────────────
     root.addEventListener('click', function (e) {
@@ -990,7 +997,7 @@
                 S.actions[i].shipping_method_ids = S.actions[i].shipping_method_ids.filter(function (id) { return id != el.getAttribute('data-id'); });
                 touch(); render(afterTagRemove(el, 'act-method-add')); break;
             case 'period':
-                S.offer.period = el.getAttribute('data-period'); touch(); render(); break;
+                S.offer.period = el.getAttribute('data-period'); datesEdited(); render(); break;
             case 'scope':
                 S.offer.scope = el.getAttribute('data-scope'); touch(); render(); break;
             case 'quick':
@@ -1057,9 +1064,9 @@
             case 'multiple':
                 S.offer.multiple_recipients = el.checked ? 1 : 0; touch(); break;
             case 'start':
-                S.offer.start_date = displayToIso(el.value); touch(); renderOptions(); renderSummary(); break;
+                S.offer.start_date = displayToIso(el.value); datesEdited(); renderOptions(); renderSummary(); break;
             case 'end':
-                S.offer.end_date = displayToIso(el.value); touch(); renderOptions(); renderSummary(); break;
+                S.offer.end_date = displayToIso(el.value); datesEdited(); renderOptions(); renderSummary(); break;
         }
     }
     if (window.jQuery) {
@@ -1116,9 +1123,9 @@
             case 'upsell-button':
                 S.offer.upsell.button_label = el.value; touch(); break;
             case 'start':
-                S.offer.start_date = displayToIso(el.value); touch(); renderSummary(); break;
+                S.offer.start_date = displayToIso(el.value); datesEdited(); renderSummary(); break;
             case 'end':
-                S.offer.end_date = displayToIso(el.value); touch(); renderSummary(); break;
+                S.offer.end_date = displayToIso(el.value); datesEdited(); renderSummary(); break;
         }
     });
     window.addEventListener('beforeunload', function (e) {

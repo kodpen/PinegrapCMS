@@ -1110,7 +1110,10 @@
             <?php endif ?>
 
             <?php if ($tax_exempt): ?>
-                Tax-Exempt<br>
+                Vergiden Muaf<br>
+            <?php endif ?>
+            <?php if (!empty($vat_note)): ?>
+                <?=h($vat_note)?><br>
             <?php endif ?>
 
             <?php

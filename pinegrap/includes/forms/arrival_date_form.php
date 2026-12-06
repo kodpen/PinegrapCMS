@@ -199,7 +199,8 @@ function pg_arrival_date_form_cards($values, $cutoffs_js = null, $status_rows = 
                                         </div>
                                         <div class="col-12 md:col-3 my-3">
                                             <label for="end_date" class="form-label">' . lang('End Date') . '</label>
-                                            <input value="' . $date('end_date') . '" placeholder="' . $date_placeholder . '" type="text" name="end_date" id="end_date" class="form-control" maxlength="10" autocomplete="off" required data-pg-date/>
+                                            <input value="' . $date('end_date') . '" placeholder="' . $date_placeholder . '" type="text" name="end_date" id="end_date" class="form-control" maxlength="10" autocomplete="off" required data-pg-date aria-describedby="end_date_help"/>
+                                            <div id="end_date_help" class="form-text">' . lang('Not offered after the Arrival Date, even before this date.') . '</div>
                                             <div class="invalid-feedback">' . lang('Required Area') . '</div>
                                         </div>
                                         <div class="col-12 md:col-3 my-3">

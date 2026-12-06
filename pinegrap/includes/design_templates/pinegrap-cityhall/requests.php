@@ -4,7 +4,9 @@
  *
  * Design template "City Hall", its citizen requests and the meeting
  * requests of the mayor's office: each form, the record's own page with
- * its messages, the resident's own list and the staff's list; the privacy
+ * its messages, the resident's own list and the staff's list; the booking
+ * page that takes a free time at a desk at once (the booking widget, beside
+ * the request and the meeting request); the privacy
  * page the consent boxes link, the e-mails of both forms and the new
  * message e-mail every thread of the site sends, and the widgets that draw
  * them. Included after parts.php, mail.php and notices.php in the same
@@ -91,6 +93,19 @@ $cy_ask_page = function ($title, $lead, $widget_key, $aside) use ($page, $page_h
             )),
         )),
     ), false);
+};
+
+// The way to take a free time at a desk at once (book_online), at the top
+// of a side column.
+$cy_book_box = function ($text) use ($el, $para, $link, $icon, $span) {
+    return $el('div', 'p-4 rounded-3 border mb-4', lang('Book a Desk Appointment'), array(
+        $el('p', 'd-flex align-items-center gap-2 fw-semibold mb-2', lang('Title'), array(
+            $icon('bi-calendar-check', 'text-primary'),
+            $span(lang('Pick a free time now'), '', lang('Text')),
+        )),
+        $para($text, 'small text-body-secondary mb-3'),
+        $link(lang('Book a Desk Appointment'), '{{page:book_online}}', 'btn btn-sm btn-outline-primary px-3'),
+    ));
 };
 
 // A resident's own list page, with the way to send another.
@@ -507,11 +522,12 @@ $request_pages[] = array(
     'tree'             => $cy_ask_page(lang('Meet the Mayor\'s Office'),
         lang('The mayor and the mayor\'s advisers meet residents, associations and clubs every week. Tell us what you would like to talk about and when suits you.'),
         'meeting_form',
+        array_merge(array($cy_book_box(lang('Rather see a clerk at a desk? Choose a free time for the citizen desk, the civil registry or the permits desk, and it is yours as soon as you confirm.'))),
         $cy_form_aside(lang('What happens next'), array(
             lang('Your request opens its own page, and an account for you if you have none.'),
             lang('Within a week the mayor\'s office proposes a day and a time under your request.'),
             lang('You meet the mayor or the adviser who follows your subject, at the city hall.'),
-        ), lang('A request about a street, a service or a bill is answered faster as a citizen request.'))),
+        ), lang('A request about a street, a service or a bill is answered faster as a citizen request.')))),
 );
 
 $request_pages[] = array(
@@ -549,6 +565,55 @@ $request_pages[] = array(
     'sitemap' => false,
     'tree'    => $cy_staff_list_page(lang('Meeting Requests'),
         lang('Every meeting request, newest first: propose a day under each, then set the status.'), 'staff_meetings_list'),
+);
+
+// ── Desk appointments ───────────────────────────────────────────────────
+
+// Book online: the booking widget's starter (the desk, the clerk, the day
+// and the free time, the resident's details) beside the ways to ask
+// instead: a request for a street or a service, a meeting with the mayor's
+// office. The desk's hours are the booking hours Publish writes.
+$request_pages[] = array(
+    'key'              => 'book_online',
+    'name'             => lang('book-a-desk-appointment'),
+    'folder'           => 'public',
+    'title'            => lang('Book a Desk Appointment'),
+    'meta_description' => lang('Book a free time at a city hall desk: the citizen desk, the civil registry or the permits desk. It is yours as soon as you confirm, without a queue.'),
+    'tree'             => $page(array(
+        $page_header(lang('Book a Desk Appointment'), lang('Choose the desk and a free time; it is yours as soon as you confirm, the confirmation comes by e-mail, and a clerk is ready for you without a queue.')),
+        $el('section', 'py-5', lang('Content'), array(
+            $container(array(
+                $row(array(
+                    $col(array(
+                        $el('div', 'card border-0 shadow-sm rounded-3', lang('Booking Card'), array(
+                            $el('div', 'card-body p-4 p-lg-5', lang('Card Body'), array($widget('booking_slots'))),
+                        )),
+                    ), '', '8'),
+                    $col(array(
+                        $el('div', 'p-4 rounded-3 bg-body-tertiary mb-4', lang('Request'), array(
+                            $el('p', 'd-flex align-items-center gap-2 fw-semibold mb-2', lang('Title'), array(
+                                $icon('bi-chat-square-text', 'text-primary'),
+                                $span(lang('No need to come in?'), '', lang('Text')),
+                            )),
+                            $para(lang('A pothole, a dark street or a service you need: send a request and follow the answer from your account.'), 'small text-body-secondary mb-3'),
+                            $link(lang('Make a Request'), '{{page:request}}', 'btn btn-sm btn-outline-primary px-3 me-2 mb-2'),
+                            $link(lang('Meet the Mayor\'s Office'), '{{page:meet}}', 'btn btn-sm btn-outline-secondary px-3 mb-2'),
+                        )),
+                        $el('div', 'p-4 rounded-3 border', lang('Before You Come'), array(
+                            $heading('h2', lang('Before you come'), 'pcy-display h5 mb-3'),
+                            $check_list(array(
+                                lang('Bring your ID and the papers the service asks for.'),
+                                lang('Come five minutes early and give your name at the citizen desk.'),
+                                lang('Need step-free access, a sign language interpreter or more time? Say so in the booking\'s note.'),
+                            ), 'list-unstyled small text-body-secondary mb-3'),
+                            $para($city['hours'], 'small fw-semibold mb-0'),
+                        )),
+                    ), '', '4'),
+                ), '4', '', 'g-lg-5'),
+            )),
+        ), array_merge($searchable('cy-book-online', lang('appointment, book a time, desk, clerk, civil registry, permits, no queue')),
+            array('_fx' => array('effect' => 'fade', 'trigger' => 'view')))),
+    ), false),
 );
 
 // ── Privacy and e-mails ─────────────────────────────────────────────────
@@ -706,6 +771,14 @@ $request_widgets = array(
     'staff_requests_list' => $cy_record_list('staff_requests', 'request', 'request_view', true, lang('No requests yet.'),
         array('first_name', 'last_name', 'email', 'topic', 'kind', 'neighbourhood', 'department', 'status'),
         lang('Search by resident, topic, neighbourhood, department or status...'), $request_row(true)),
+
+    // A free time at a desk: the booking widget's own starter layout.
+    'booking_slots' => array(
+        'page'   => 'book_online',
+        'slug'   => lang('booking'),
+        'config' => array('regionType' => 'booking'),
+        'tree'   => 'starter',
+    ),
 
     // A meeting request: the subject, when suits the resident and a few
     // lines about it. The Status is the mayor's office's.

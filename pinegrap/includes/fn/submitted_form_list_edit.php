@@ -140,6 +140,65 @@ function pg_submitted_form_quick_stored_fields($form_id, $page_id)
 }
 
 /**
+ * What a record just completed sends, as the submitted form screen's
+ * Complete button does: the custom form's e-mails and auto campaigns (for a
+ * form with save for later) and its entry in the form's open application
+ * programme.
+ *
+ * @param int $page_id    the custom form
+ * @param int $form_id    forms.id
+ * @param int $contact_id forms.contact_id
+ */
+function pg_submitted_form_completed_actions($page_id, $form_id, $contact_id)
+{
+    pg_send_custom_form_notifications($page_id, $form_id, $contact_id, true);
+    pg_application_entry_record($page_id, $form_id);
+}
+
+/**
+ * Marks a record that is not complete as complete, as the screen's Convert
+ * Complete button and the list's Status do: every required field filled,
+ * then the status, the modifier and time, the record's revision under
+ * $source and what a completed record sends. Rights are the caller's.
+ *
+ * @param array  $form    forms row: id, page_id, contact_id, complete
+ * @param int    $user_id
+ * @param string $source  the revision's source (edit, designer)
+ * @return string '' when completed (or complete already), else why not
+ */
+function pg_submitted_form_complete(array $form, $user_id, $source = 'edit')
+{
+    if (!empty($form['complete'])) {
+        return '';
+    }
+
+    $id = (int) $form['id'];
+    $data = pg_submitted_form_quick_stored_fields($id, $form['page_id']);
+    $missing = pg_submitted_form_quick_missing($data['fields'], $data['stored']);
+
+    if ($missing !== '') {
+        return $missing;
+    }
+
+    $revision_before = pg_record_revision_before($id);
+
+    $updated = db_q(
+        "UPDATE forms
+         SET complete = '1', last_modified_user_id = ?, last_modified_timestamp = UNIX_TIMESTAMP()
+         WHERE id = ?",
+        array((string) (int) $user_id, (string) $id));
+
+    if ($updated === false) {
+        return lang('The change could not be saved.');
+    }
+
+    pg_record_revision_after($id, $revision_before, (string) $source, (int) $user_id);
+    pg_submitted_form_completed_actions((int) $form['page_id'], $id, (int) ($form['contact_id'] ?? 0));
+
+    return '';
+}
+
+/**
  * Writes one value changed on the list as the submitted form screen does:
  * the user's rights on the form's folder (a manager or above, or a user who
  * manages forms with edit access), the required fields before a form is
@@ -188,20 +247,18 @@ function pg_submitted_form_quick_update(array $user, $id, $field, $value)
 
     $id = (int) $form['id'];
     $value = (string) $value;
-    $was_complete = !empty($form['complete']);
 
-    if (pg_submitted_form_quick_value($field, $form) !== $value) {
+    if ((pg_submitted_form_quick_value($field, $form) !== $value) && ($field === 'status') && ($value === '1')) {
+        $refusal = pg_submitted_form_complete($form, (int) $user['id']);
+
+        if ($refusal !== '') {
+            return $refuse($refusal);
+        }
+
+        log_activity(lang(array('string' => 'submitted form (form name: {var:1}, reference code: {var:2}) was modified', 'vars' => array($form['form_name'], $form['reference_code']))), $_SESSION['sessionusername'] ?? '');
+    } else if (pg_submitted_form_quick_value($field, $form) !== $value) {
         if ($field === 'status') {
-            $set = "complete = '" . (($value === '1') ? 1 : 0) . "'";
-
-            if ($value === '1') {
-                $data = pg_submitted_form_quick_stored_fields($id, $form['page_id']);
-                $missing = pg_submitted_form_quick_missing($data['fields'], $data['stored']);
-
-                if ($missing !== '') {
-                    return $refuse($missing);
-                }
-            }
+            $set = "complete = '0'";
         } else {
             $editor_id = 0;
 
@@ -235,12 +292,6 @@ function pg_submitted_form_quick_update(array $user, $id, $field, $value)
         }
 
         pg_record_revision_after($id, $revision_before, 'edit', (int) $user['id']);
-
-        // A form just completed sends what the custom form sends then, as
-        // the screen's Complete button does.
-        if (($field === 'status') && !$was_complete && ($value === '1')) {
-            pg_send_custom_form_notifications($form['page_id'], $id, $form['contact_id'], true);
-        }
 
         log_activity(lang(array('string' => 'submitted form (form name: {var:1}, reference code: {var:2}) was modified', 'vars' => array($form['form_name'], $form['reference_code']))), $_SESSION['sessionusername'] ?? '');
     }

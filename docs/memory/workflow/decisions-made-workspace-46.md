@@ -11,6 +11,7 @@ description: Decisions made, workspace part 46 (2026-11-21 on): the conversation
 - Owner, the same hour: "az daha dar olsun enden de ve klavye kısayolları ile çalışsın ctrl ve shift scroll ile yaklaş uzaklaş ve kaydır".
 - Smaller in height and in width: it no longer takes the whole row. Ctrl with the wheel zooms in and out, Shift with the wheel moves along the conversation, and all of it works from the keyboard.
 - Architect (2026-11-21), the sizes and the rest of the drawing: one well 30 px high and at most 420 px wide at the end of the tabs row; a day a column under its date, a run one bar cut into its writers, a wait the space between bars; a decision the only mark; the zoom buttons inside the well.
+- Replaced for a wide screen on 2026-12-04: an upright rail in place of the scrollbar (`decisions-made-workspace-54.md`), not built yet; the zoom, wheel and keyboard rules stay.
 - Architect: the plain wheel over the well is left to the page, so a pointer resting on the head never catches a scroll; before, the plain wheel moved the strip.
 - The drawing: `workspace/channel-timeline-drawing/timeline.html` (boards 1 to 9, `timeline-dark.jpg`, `timeline-light.jpg`). Built in #11047; in words: `workspace/workspace-channel-timeline.md` with its `-zoom` and `-card` files. No schema and no API change.
 

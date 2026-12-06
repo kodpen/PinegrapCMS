@@ -39,6 +39,11 @@ $all_table_defs = [
         'name_column'  => 'style_name',
         'extra_select' => [],
         'extra_join'   => '',
+        // A visual design's code is drawn from its tree by every designer
+        // save (a replace here would be lost and differ from the tree until
+        // then) and its edit screen is the designer; its words are searched
+        // under Designer Pages and Shared Components.
+        'base_where'   => "COALESCE(style_layout, '') <> 'visual_designer'",
         'columns'      => ['style_code'],
         'column_labels' => ['style_code' => lang('Code')],
         'edit_url'     => 'edit_custom_style.php?id={style_id}',
@@ -217,8 +222,8 @@ if (defined('ADS') && ADS === true) {
         'name_column'  => 'name',
         'extra_select' => [],
         'extra_join'   => '',
-        'columns'      => ['content'],
-        'column_labels' => ['content' => lang('Content')],
+        'columns'      => ['content', 'caption'],
+        'column_labels' => ['content' => lang('Content'), 'caption' => lang('Caption')],
         'edit_url'     => 'edit_ad.php?id={id}',
         'url_raw'      => false,
         'touch'        => ['last_modified_timestamp', 'last_modified_user_id'],
@@ -266,20 +271,16 @@ if (pg_schema_has('shared_components', 'system_region_config')) {
 
 // ── Match context (context snippet) ──────────────────────────────────────────
 function find_match_context($text, $find, $case_sensitive, $is_regex, $context_len = 80) {
-    if ($is_regex) {
-        if (!@preg_match(pg_find_replace_regex($find, $case_sensitive), $text, $m)) return '';
-        $matched = $m[0];
-        $pos     = $case_sensitive ? mb_strpos($text, $matched) : mb_stripos($text, $matched);
-        if ($pos === false) return '';
-    } elseif ($case_sensitive) {
+    if ($case_sensitive && !$is_regex) {
         $pos = mb_strpos($text, $find);
         if ($pos === false) return '';
         $matched = $find;
     } else {
-        // The same matcher as the count and the replace (pg_search_ci_pattern()).
-        if (!@preg_match(pg_search_ci_pattern($find), $text, $m, PREG_OFFSET_CAPTURE)) return '';
-        $matched = $m[0][0];
-        $pos     = mb_strlen(substr($text, 0, $m[0][1]));
+        // The same matcher as the count and the replace, placed where it
+        // matched (pg_find_replace_regex(), pg_search_ci_pattern()).
+        $first = pg_find_replace_first_match($is_regex ? pg_find_replace_regex($find, $case_sensitive) : pg_search_ci_pattern($find), $text);
+        if ($first === null) return '';
+        list($pos, $matched) = $first;
     }
 
     $start     = max(0, $pos - $context_len);
@@ -870,6 +871,9 @@ if (!$_POST) {
             if (!empty($def['seo_stale_page'])) {
                 $sql_select .= ', ' . $def['seo_stale_page'];
             }
+            if (!empty($def['record_key'])) {
+                $sql_select .= ', ' . $def['record_key'];
+            }
 
             $items = find_replace_rows($def, $sql_select, $find, $case_sensitive, $use_regex);
             if ($items === false) {
@@ -934,6 +938,21 @@ if (!$_POST) {
             }
         }
 
+        // A changed submission is saved as its edit screen saves it: the
+        // state of a collection item is taken before the first write and
+        // recorded as a revision after the last, so its History can bring
+        // back what the replace changed.
+        $submission_rows = [];
+        foreach ($updates as $update) {
+            if ($update[0]['table'] === 'form_data') {
+                $submission_rows[] = $update[1];
+            }
+        }
+        $submission_before = [];
+        foreach (pg_find_replace_record_ids($submission_rows, 'form_id') as $submission_id) {
+            $submission_before[$submission_id] = pg_record_revision_before($submission_id);
+        }
+
         foreach ($updates as $update) {
             list($def, $item) = $update;
 
@@ -981,7 +1000,17 @@ if (!$_POST) {
             if (!empty($def['seo_stale_page']) && ((int) $item[$def['seo_stale_page']] > 0)) {
                 db_q("UPDATE page SET seo_analysis_current = '0' WHERE page_id = ?", array((int) $item[$def['seo_stale_page']]));
             }
-            $number_of_items++;
+            // A submission's field rows are one item, counted below.
+            if ($def['table'] !== 'form_data') {
+                $number_of_items++;
+            }
+        }
+
+        $number_of_items += count($submission_before);
+        foreach ($submission_before as $submission_id => $before) {
+            db_q("UPDATE forms SET last_modified_user_id = ?, last_modified_timestamp = UNIX_TIMESTAMP() WHERE id = ?",
+                array((int) $user['id'], (int) $submission_id));
+            pg_record_revision_after($submission_id, $before, 'edit', (int) $user['id']);
         }
 
         if ($too_long) {

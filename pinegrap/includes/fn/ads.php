@@ -145,6 +145,20 @@ function pg_ad_delete($ad_id)
 }
 
 /**
+ * Seconds between two ads of a region's slideshow. A blank Interval is
+ * stored as 0: the region then turns every five seconds, as Bootstrap's
+ * carousel does, instead of starting a 0 ms timer.
+ *
+ * @param mixed $stored ad_regions.slideshow_interval
+ * @return int
+ */
+function pg_ad_region_interval_seconds($stored)
+{
+    $seconds = (int)$stored;
+    return $seconds < 1 ? 5 : $seconds;
+}
+
+/**
  * Creates (id 0) or updates an ad region.
  *
  * @param int         $region_id

@@ -241,13 +241,18 @@ function test_gym_page_links_name_template_pages()
 }
 
 // The shared parts stand on a site without the shop: none links a page
-// that only the shop makes, and the menu marks the current page itself.
+// that only the shop makes but the footer's Buy a Membership, drawn only
+// with the shop on, and the menu marks the current page itself.
 function test_gym_shared_parts_stand_without_the_shop()
 {
 	$json = json_encode(_test_gy_trees());
-	foreach (_test_gy_shop_keys() as $key) {
+	foreach (array_diff(_test_gy_shop_keys(), array('memberships')) as $key) {
 		pg_assert_false(strpos($json, '{{page:' . $key . '}}') !== false, "shared parts do not link to $key");
 	}
+	// Buy a Membership is in the footer only while the shop is on.
+	pg_assert_same(defined('ECOMMERCE') && ECOMMERCE, strpos($json, '{{page:memberships}}') !== false, 'the memberships only with the shop');
+	pg_assert_contains("if (defined('ECOMMERCE') && ECOMMERCE) \$member_links[] = \$link(lang('Buy a Membership'), '{{page:memberships}}'",
+		file_get_contents(PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-gym/parts.php'), 'the footer asks for the shop');
 	$d = _test_gy_load();
 	pg_assert_contains('{{page:class_booking}}', json_encode($d['header']), 'the header books a class');
 	$nodes = array();

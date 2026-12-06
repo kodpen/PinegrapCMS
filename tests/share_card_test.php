@@ -224,6 +224,32 @@ function test_share_card_sweep()
 	@rmdir($dir);
 }
 
+function test_share_card_served_card_keeps_its_order()
+{
+	$dir = sys_get_temp_dir() . '/pg_share_card_test_' . bin2hex(random_bytes(4));
+	@mkdir($dir, 0755, true);
+	$now = time();
+	$card = $dir . '/page-1-' . str_repeat('a', 32) . '.png';
+	$order = $dir . '/page-1.json';
+	$fresh = $dir . '/page-2.json';
+
+	foreach (array($card => $now - 29 * 86400, $order => $now - 29 * 86400, $fresh => $now - 3600) as $path => $time) {
+		file_put_contents($path, 'x');
+		touch($path, $time);
+	}
+
+	// A card served while no page printed its item: the order that names
+	// its title is kept as long as the card, or the address answers 404.
+	pg_assert_same(2, pg_share_card_keep(array($card, $order, $fresh, $dir . '/missing.json'), $now), 'only files older than a day are touched');
+	clearstatcache();
+	pg_assert_same(0, pg_share_card_sweep($dir, $now + 2 * 86400), 'neither the card nor its order is swept');
+	pg_assert_true(is_file($order));
+	pg_assert_same($now - 3600, filemtime($fresh), 'a file touched within the day is left as it is');
+
+	array_map('unlink', (array) glob($dir . '/*'));
+	@rmdir($dir);
+}
+
 function test_share_card_wrap_with_the_bundled_font()
 {
 	$limits = pg_share_card_limits();
@@ -302,6 +328,42 @@ function test_share_card_target_items()
 	pg_assert_same(null, pg_share_card_target(array('page_type' => 'error') + share_card_test_facts()));
 	pg_assert_same(null, pg_share_card_target(array('email' => true) + share_card_test_facts()), 'never in an e-mail');
 	pg_assert_same(null, pg_share_card_target(array('record' => 9, 'status' => 404) + share_card_test_facts()), 'a record that is not there');
+}
+
+function test_share_card_two_pages_printing_one_item()
+{
+	$state = share_card_test_state();
+	$a = pg_share_card_signature('product', 7, 'Blue cup', $state, 'key');
+	$b = pg_share_card_signature('product', 7, 'Blue cup | Kitchen', $state, 'key');
+	$request = array('kind' => 'product', 'id' => 7);
+
+	// Two pages show one product under different titles in one language:
+	// each page's address keeps answering.
+	$order = pg_share_card_order_put(pg_share_card_order_put(array(), 'en', 'Blue cup', $a, 3, 100), 'en', 'Blue cup | Kitchen', $b, 5, 100);
+	pg_assert_same(array('title' => 'Blue cup', 'page' => 3, 'language' => 'en'), pg_share_card_find(array('signature' => $a) + $request, $order, true, $state, 'key'), 'the first page\'s address still answers');
+	pg_assert_same(5, pg_share_card_find(array('signature' => $b) + $request, $order, true, $state, 'key')['page']);
+	pg_assert_same($order, pg_share_card_order_put($order, 'en', 'Blue cup', $a, 3, 200), 'the pages printing in turn write nothing new within a day');
+
+	// The same title printed by a private page and an open one: the open
+	// page's entry answers.
+	$same = pg_share_card_order_put(pg_share_card_order_put(array(), 'en', 'Blue cup', $a, 3, 100), 'en', 'Blue cup', $a, 5, 100);
+	$open = function ($entry) {
+		return $entry['page'] === 5;
+	};
+	pg_assert_same(5, pg_share_card_find(array('signature' => $a) + $request, $same, $open, $state, 'key')['page']);
+
+	// A page's new title still replaces its own old one.
+	$c = pg_share_card_signature('product', 7, 'Red cup', $state, 'key');
+	$renamed = pg_share_card_order_put($order, 'en', 'Red cup', $c, 3, 200);
+	pg_assert_same(null, pg_share_card_find(array('signature' => $a) + $request, $renamed, true, $state, 'key'), 'the old title of that page is stale');
+	pg_assert_same(5, pg_share_card_find(array('signature' => $b) + $request, $renamed, true, $state, 'key')['page']);
+
+	// An entry written before entries were kept per page is replaced by
+	// the same page's entry.
+	$legacy = array('en' => array('t' => 'Blue cup', 's' => $a, 'p' => 3, 'at' => 100));
+	$moved = pg_share_card_order_put($legacy, 'en', 'Red cup', $c, 3, 200);
+	pg_assert_same(null, pg_share_card_find(array('signature' => $a) + $request, $moved, true, $state, 'key'), 'the legacy entry of that page goes');
+	pg_assert_same('en', pg_share_card_find(array('signature' => $a) + $request, $legacy, true, $state, 'key')['language'], 'a legacy entry still answers');
 }
 
 function test_share_card_custom_meta_tag_wins()
@@ -387,4 +449,111 @@ function test_share_card_root_is_the_software_folder()
 	pg_assert_same('https://example.com/shop/cms/', pg_share_card_root('https://example.com', '/shop/', 'cms'));
 	pg_assert_same('https://example.com/pinegrap/get_share_card.php?k=page&i=4&s=' . str_repeat('a', 32),
 		pg_share_card_href(pg_share_card_root('https://example.com', '/', 'pinegrap'), 'page', 4, str_repeat('a', 32)));
+}
+
+function test_share_card_logo_stamp_stays_while_drawing_is_paused()
+{
+	$directory = sys_get_temp_dir() . '/pg_share_card_logo_' . bin2hex(random_bytes(4));
+	@mkdir($directory, 0755, true);
+	// A 1 x 1 PNG.
+	file_put_contents($directory . '/logo.png', base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII='));
+
+	$drawing = pg_share_card_logo_file($directory, 'logo.png', array('pictures' => array('png'), 'paused' => 0));
+	$paused = pg_share_card_logo_file($directory, 'logo.png', array('pictures' => array(), 'paused' => time() + 600));
+
+	pg_assert_true(is_array($drawing) && $drawing['draw'], 'a host that reads PNG draws the logo');
+	pg_assert_true(is_array($paused), 'a paused host still knows the logo');
+	pg_assert_false($paused['draw'], 'but does not draw it');
+	pg_assert_same(pg_share_card_state($drawing)['logo'], pg_share_card_state($paused)['logo'], 'a pause keeps every drawn card\'s address');
+	pg_assert_same(null, pg_share_card_logo_file($directory, '../logo.png', array('pictures' => array('png'))), 'no path outside the file folder');
+	pg_assert_same(null, pg_share_card_logo_file($directory, 'missing.png', array('pictures' => array('png'))));
+
+	@unlink($directory . '/logo.png');
+	@rmdir($directory);
+}
+
+function test_share_card_custom_og_image_url_tag_wins()
+{
+	pg_assert_true(pg_share_card_meta_has_image(array(array('name' => 'og:image:url', 'content' => 'x.png'))), 'og:image:url is og:image itself');
+	pg_assert_true(pg_share_card_meta_has_image(array(), array(array('name' => ' OG:Image:URL ', 'content' => 'x.png'))));
+	pg_assert_false(pg_share_card_meta_has_image(array(array('name' => 'og:image:width', 'content' => '600'))), 'a picture\'s size is not a picture');
+}
+
+function test_share_card_logo_over_the_drawing_file_limit_is_left_out()
+{
+	$directory = sys_get_temp_dir() . '/pg_share_card_big_' . bin2hex(random_bytes(4));
+	@mkdir($directory, 0755, true);
+	// A 1 x 1 PNG grown past the bytes a drawing reads of one picture (the
+	// rest is a hole in the file, so nothing is written).
+	file_put_contents($directory . '/logo.png', base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII='));
+	$handle = fopen($directory . '/logo.png', 'r+');
+	ftruncate($handle, pg_image_draw_limits()['file'] + 1);
+	fclose($handle);
+
+	// The renderer refuses a picture this large, which would fail the whole
+	// card on every page; the card is drawn without the logo instead.
+	pg_assert_same(null, pg_share_card_logo_file($directory, 'logo.png', array('pictures' => array('png'), 'paused' => 0)));
+
+	@unlink($directory . '/logo.png');
+	@rmdir($directory);
+}
+
+function test_share_card_logo_of_an_extreme_shape_keeps_a_size()
+{
+	$colors = array('background' => '#000000', 'color' => '#ffffff');
+	// A banner 100,000 pixels wide and one high is held to 480 wide, which
+	// leaves it under a hundredth of a pixel high; a thread one pixel wide
+	// the other way. The renderer refuses a side that small, which would
+	// fail the whole card, so each side keeps at least one pixel.
+	foreach (array(array('width' => 100000, 'height' => 1), array('width' => 1, 'height' => 100000)) as $logo) {
+		$doc = pg_share_card_document(array('A'), 'B', $colors, $logo);
+		pg_assert_true(($doc['layers'][0]['w'] >= 1) && ($doc['layers'][0]['h'] >= 1), 'each side at least a pixel');
+		pg_assert_true(pg_image_draw_number($doc['layers'][0], 'w', 0.01, 20000) !== null, 'a width the renderer takes');
+		pg_assert_true(pg_image_draw_number($doc['layers'][0], 'h', 0.01, 20000) !== null, 'a height the renderer takes');
+	}
+}
+
+function test_share_card_logo_in_the_object_store()
+{
+	$can = array('pictures' => array('png'), 'paused' => 0);
+	$row = array('id' => 7, 'name' => 'logo.png', 'size' => 70, 'timestamp' => 1700000000);
+	$stored = pg_share_card_logo_stored($row, $can);
+
+	pg_assert_true(is_array($stored), 'a stored logo still signs the card');
+	pg_assert_same('logo.png|1700000000|70', $stored['stamp'], 'the stamp comes from the row, not from a local copy that comes and goes');
+	pg_assert_true($stored['draw']);
+	pg_assert_same($stored['stamp'], pg_share_card_logo_stored($row, array('pictures' => array(), 'paused' => time() + 600))['stamp'], 'a pause keeps the stamp');
+	pg_assert_true(pg_share_card_logo_stored(array('size' => 90) + $row, $can)['stamp'] !== $stored['stamp'], 'a replaced logo is a new card');
+	pg_assert_same(null, pg_share_card_logo_stored(null, $can), 'no row, no logo');
+	pg_assert_same(null, pg_share_card_logo_stored(array('name' => 'logo.svg') + $row, $can), 'a format the card does not draw');
+	pg_assert_same(null, pg_share_card_logo_stored(array('size' => pg_image_draw_limits()['file'] + 1) + $row, $can), 'larger than a drawing reads');
+
+	// Drawn from its local copy, fetched when the card is drawn.
+	$directory = sys_get_temp_dir() . '/pg_share_card_stored_' . bin2hex(random_bytes(4));
+	@mkdir($directory, 0755, true);
+	file_put_contents($directory . '/7.png', base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII='));
+	$asked = array();
+	$copy = function ($id) use ($directory, &$asked) {
+		$asked[] = $id;
+
+		return $directory . '/' . $id . '.png';
+	};
+
+	$ready = pg_share_card_logo_ready($stored, $can, $copy);
+	pg_assert_same(array(7), $asked, 'the copy of the row\'s file is asked for');
+	pg_assert_same($directory . '/7.png', $ready['path']);
+	pg_assert_same(1, $ready['width']);
+	pg_assert_same($stored['stamp'], $ready['stamp']);
+	pg_assert_same(null, pg_share_card_logo_ready($stored, $can, function () {
+		return '';
+	}), 'a copy that cannot be had leaves the logo out');
+	pg_assert_same(null, pg_share_card_logo_ready(array('draw' => false) + $stored, $can, $copy), 'a format this host does not read');
+
+	$local = pg_share_card_logo_file($directory, '7.png', $can);
+	$asked = array();
+	pg_assert_same($local, pg_share_card_logo_ready($local, $can, $copy), 'a file of the folder is drawn as it is');
+	pg_assert_same(array(), $asked);
+
+	@unlink($directory . '/7.png');
+	@rmdir($directory);
 }

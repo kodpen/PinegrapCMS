@@ -90,14 +90,22 @@ function pg_campaign_test_addresses($typed, $own)
 }
 
 /**
- * The subject of a test: the campaign's, marked.
+ * The subject of a test: the campaign's, marked once (a subject that
+ * already starts with the mark keeps it alone).
  *
  * @param string $subject
  * @return string
  */
 function pg_campaign_test_subject($subject)
 {
-    return lang(array('string' => '[Test] {var:1}', 'vars' => array((string) $subject)));
+    $subject = trim((string) $subject);
+    $mark = rtrim(lang(array('string' => '[Test] {var:1}', 'vars' => array(''))));
+
+    if (($mark !== '') && (stripos($subject, $mark) === 0)) {
+        return $subject;
+    }
+
+    return lang(array('string' => '[Test] {var:1}', 'vars' => array($subject)));
 }
 
 /**
@@ -122,30 +130,68 @@ function pg_campaign_test_sample_photos($html)
 function pg_campaign_test_fields($user_id)
 {
     $row = db_item(
-        "SELECT contacts.first_name, contacts.last_name, contacts.nickname
+        "SELECT contacts.first_name, contacts.last_name, contacts.nickname, contacts.salutation, contacts.suffix
         FROM user
         INNER JOIN contacts ON contacts.id = user.user_contact
         WHERE user.user_id = '" . (int) $user_id . "' LIMIT 1"
     );
-    $first = is_array($row) ? trim((string) $row['first_name']) : '';
-    $last = is_array($row) ? trim((string) $row['last_name']) : '';
 
-    if ($first === '' && $last === '') {
-        $first = lang('Jane');
-        $last = lang('Doe');
+    return pg_campaign_test_merge(is_array($row) ? $row : null);
+}
+
+/**
+ * The merge fields of a test from the user's contact, filled as the
+ * campaign send fills them (pg_mail_merge_contact_fields()); a contact
+ * with no name at all, or none, takes the sample Jane Doe. Pure.
+ *
+ * @param array|null $contact first_name, last_name, nickname, salutation, suffix
+ * @return array name, fields
+ */
+function pg_campaign_test_merge($contact)
+{
+    $fields = pg_mail_merge_contact_fields($contact);
+
+    if ($fields[0]['data'] === '') {
+        $fields = pg_mail_merge_contact_fields(array('first_name' => lang('Jane'), 'last_name' => lang('Doe')));
     }
 
-    $nickname = is_array($row) ? trim((string) $row['nickname']) : '';
-    $name = ($nickname !== '') ? $nickname : trim($first . ' ' . $last);
+    return array('name' => $fields[0]['data'], 'fields' => $fields);
+}
 
-    return array(
-        'name'   => $name,
-        'fields' => array(
-            array('name' => 'name', 'data' => $name, 'type' => ''),
-            array('name' => 'first_name', 'data' => $first, 'type' => ''),
-            array('name' => 'last_name', 'data' => $last, 'type' => ''),
-        ),
-    );
+/**
+ * The body of a test as the campaign send makes it for one address: merge
+ * fields filled, and a commercial plain text mail ending with the
+ * organization and the preferences link of that address, as
+ * email_campaign_job.php ends it. An HTML body keeps its footer, without
+ * the reference code and address id a recipient row would give.
+ *
+ * @param array  $campaign subject, body, format, purpose
+ * @param array  $fields   merge fields for replace_variables()
+ * @param string $address  the address the test goes to
+ * @param string $base     scheme, host and software directory, no trailing
+ *                         slash (null: this site's)
+ * @return string
+ */
+function pg_campaign_test_body(array $campaign, array $fields, $address, $base = null)
+{
+    $format = ((string) ($campaign['format'] ?? '') === 'plain_text') ? 'plain_text' : 'html';
+    $body = replace_variables(array('content' => (string) $campaign['body'], 'fields' => $fields, 'format' => $format));
+
+    if ($format === 'html') {
+        return str_replace(array('<reference_code></reference_code>', '<email_address_id></email_address_id>'), '', $body);
+    }
+
+    if ((string) ($campaign['purpose'] ?? '') === 'commercial') {
+        if ($base === null) {
+            $base = URL_SCHEME . HOSTNAME_SETTING . PATH . SOFTWARE_DIRECTORY;
+        }
+
+        $body .= "\n\n\n" . pg_mail_organization_line(pg_mail_organization()) . "\n\n"
+            . lang('Update email preferences or unsubscribe') . ':' . "\n\n"
+            . $base . '/email_preferences.php?' . pg_email_preferences_query((string) $address);
+    }
+
+    return $body;
 }
 
 /**
@@ -163,15 +209,14 @@ function pg_campaign_test_fields($user_id)
 function pg_campaign_test_send(array $campaign, array $addresses, $user_id)
 {
     $merge = pg_campaign_test_fields($user_id);
-    $format = ((string) ($campaign['format'] ?? '') === 'plain_text') ? 'plain_text' : 'html';
     $subject = pg_campaign_test_subject(replace_variables(array('content' => (string) $campaign['subject'], 'fields' => $merge['fields'], 'format' => 'plain_text')));
-    $body = replace_variables(array('content' => (string) $campaign['body'], 'fields' => $merge['fields'], 'format' => $format));
-    $body = str_replace(array('<reference_code></reference_code>', '<email_address_id></email_address_id>'), '', $body);
     unset($campaign['id'], $campaign['email_campaign_id'], $campaign['bcc_email_address']);
     $sent = 0;
     $failed = array();
 
     foreach ($addresses as $address) {
+        $body = pg_campaign_test_body($campaign, $merge['fields'], $address);
+
         if (email(pg_email_campaign_mail_properties($campaign, $address, $merge['name'], $subject, $body))) {
             $sent++;
         } else {

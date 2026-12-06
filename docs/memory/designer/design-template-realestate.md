@@ -4,7 +4,8 @@ description: Real Estate Agency template (pinegrap-realestate): listings as a co
 ---
 
 ## What does it ship?
-- Home with a property search, `buy`, `rent` and `listings` lists, the `listing` page, `neighbourhoods` and five `area_<key>`, agents, services with fees, about, FAQ, buyer's guide; `listing_new` (staff); `viewing`, `viewing_view`, `my_viewings`, `staff_viewings`, `valuation`, `valuation_view`, `my_valuations`, `staff_valuations`, `privacy`; the standard pages with the blog called Market News ([[design-templates-standard-pages]]); sign-in and My Account pages, `staff_directory`, `staff`, `blog_new`, `staff_entry`; the e-mail pages. No shop and no catalog (only `address_book` carries `requires => ecommerce`).
+- Home with a property search, `buy`, `rent` and `listings` lists, the `listing` page, `neighbourhoods` and five `area_<key>`, agents, services with fees, about, FAQ, buyer's guide; `listing_new` (staff); `viewing`, `book_online` (booking widget, 1.1.0), `viewing_view`, `my_viewings`, `staff_viewings`, `valuation`, `valuation_view`, `my_valuations`, `staff_valuations`, `privacy`.
+- The standard pages with the blog called Market News ([[design-templates-standard-pages]]); sign-in and My Account pages, `staff_directory`, `staff`, `blog_new`, `staff_entry`, `place_entry` (1.1.0); the e-mail pages. No shop and no catalog (only `address_book` carries `requires => ecommerce`).
 - Shared: account_bar, notice, header, footer, staff_bar, valuation_band, email_header/footer. Order 69, icon `bi-house-door`, look `modern-sharp`, palette `ocean` (the e-mails' inline teal `#0f766e`). Contact group `listing_alerts` (Listing Alerts), the newsletter form's group; the staff send new listings by hand. Built in #5092, #5120, #5132, #5141, #5165, #5176 and the assembly PR.
 
 ## Why a main file plus a folder?
@@ -17,7 +18,13 @@ description: Real Estate Agency template (pinegrap-realestate): listings as a co
 - Viewing and valuation requests: records of their own forms as the Law consultation ([[design-template-law]]); the listing comes from `?listing=` (`_cf.url_param`), status is office-use-only, messages are the record page's Comments widget (`viewing_messages`, `valuation_messages`), views `submitter_only`.
 
 ## What is deliberately not built?
-- A live map, saved searches with automatic alerts, a mortgage calculator, online offers or payments: new behaviour.
+- Saved searches with automatic alerts, a mortgage calculator, online offers or payments: new behaviour.
+
+## What did 1.1.0 add?
+- A viewing booked at a free time and the offices on a map on the contact page: [[design-template-realestate-booking-map]].
+
+## What did 1.1.1 change?
+- The theme pass of `realestate-1` (#14087): [[design-template-realestate-theme]]; the palette family `realestate-` ([[designer-blocks-realestate]]), placed on the pages in `realestate-2`.
 
 ## What is the pre- look?
 - `pre-brand`, `pre-eyebrow`, `pre-hero`, `pre-lift`, `pre-price` (tabular figures); two fonts (Fraunces headings, Inter body). `pre-` because Bootstrap owns `pe-`; field ids use `re-`.

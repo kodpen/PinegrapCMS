@@ -86,7 +86,9 @@ function erp_cashflow_options($input)
         $from = substr($to, 0, 7) . '-01';
     }
 
-    $days = (int) ((strtotime($to) - strtotime($from)) / 86400) + 1;
+    // Calendar days: seconds over 86400 came up a day short when the period
+    // crossed a daylight saving change in the site's time zone.
+    $days = (int) date_diff(date_create($from), date_create($to))->days + 1;
 
     if ($days > ERP_CASHFLOW_MAX_DAYS) {
         $from = date('Y-m-d', strtotime($to . ' -' . (ERP_CASHFLOW_MAX_DAYS - 1) . ' days'));
@@ -379,14 +381,13 @@ function erp_cashflow_by_till($options)
         $out = isset($period_by_till[$id]) ? (int) $period_by_till[$id]['out'] : 0;
         $movements = isset($period_by_till[$id]) ? (int) $period_by_till[$id]['count'] : 0;
 
-        // A passive till with nothing in the period is noise.
-        if (((int) $till['is_active'] !== 1) && ($movements === 0)) {
-            continue;
-        }
-
         // The opening column is in the till's currency; for a till kept in
         // another currency the base position starts from its movements alone.
         $opening = ($till['in_base'] ? (int) $till['opening_balance'] : 0) + ($before_by_till[$id] ?? 0);
+
+        if (!erp_cashflow_till_listed((int) $till['is_active'] === 1, $movements, $opening)) {
+            continue;
+        }
 
         $rows[] = array(
             'id' => $id,
@@ -405,6 +406,22 @@ function erp_cashflow_by_till($options)
     }
 
     return $rows;
+}
+
+/**
+ * Whether the by-till table lists a till. A passive till that neither moved
+ * in the period nor holds anything is noise; one that still holds money is
+ * in the period's opening and closing, so it is listed and the tills'
+ * closings add up to the period's closing.
+ *
+ * @param bool $active
+ * @param int  $movements  In the period
+ * @param int  $opening    Base kurus at the period's start
+ * @return bool
+ */
+function erp_cashflow_till_listed($active, $movements, $opening)
+{
+    return $active || ((int) $movements !== 0) || ((int) $opening !== 0);
 }
 
 /**

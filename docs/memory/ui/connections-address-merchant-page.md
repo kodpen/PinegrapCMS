@@ -19,6 +19,7 @@ module: address_autocomplete, merchant_center, connections_screen
 ## What does Merchant Center's page do?
 - Status shows the chosen Merchant Center account; "Connect a Google account" is the Status button for the purpose `merchant_center`.
 - "Connection details" posts `merchant_save` to `pg_merchant_save_from_screen()`: choose the account and the country, then the account link, the data source line, the issues, Country, "Save", "Register the feed again", "Check issues now", "Stop using this account".
+- "Stop using this account" takes the supplemental source out of the feed source's rule and deletes it (`pg_merchant_supplement_remove()`), else its last pushed values override every fetch; the feed source stays. A failure is shown as an error naming the source to delete in Merchant Center.
 - The Product Feeds card (`includes/settings/commerce_merchant.php`) only shows `pg_merchant_card_connection_html()` and posts no Merchant field; `commerce.save.php` no longer saves it. The Marketplaces drawer's note links the page.
 
 ## Who may change them, and the registry?

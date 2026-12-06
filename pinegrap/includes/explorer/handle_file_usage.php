@@ -453,7 +453,7 @@ function pg_explorer_handle_file_usage($type, $request, $user, $folders_that_use
 
         $usage_scan(
             'ads',
-            $usage_columns('ads', array('content')),
+            $usage_columns('ads', array('content', 'caption')),
             'id, name, ad_region_id',
             lang('Ads'),
             function ($row) use ($usage_open, $usage_ad_regions) {

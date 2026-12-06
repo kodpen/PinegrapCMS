@@ -125,14 +125,16 @@ function fakeSynth(voices) {
         paused: false,
         cancels: 0,
         getVoices: function () { return s.voices; },
-        speak: function (u) { s.spoken.push(u); s.current = u; },
+        // A piece queued while paused waits silent until resume(), as the
+        // Web Speech API has it.
+        speak: function (u) { u.queuedPaused = s.paused; s.spoken.push(u); s.current = u; },
         pause: function () { s.paused = true; },
         resume: function () { s.paused = false; },
+        // cancel() empties the queue but leaves a paused synthesis paused.
         cancel: function () {
             s.cancels++;
             var u = s.current;
             s.current = null;
-            s.paused = false;
             if (u && u.onerror) u.onerror({ error: 'interrupted' });
         },
         // The utterance being spoken ends.

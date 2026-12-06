@@ -21,6 +21,7 @@ if (!defined('PG_API_PANEL')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/api/fault.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/api/manners.php');
 
 // Only an error that ended the request is a fault; the last warning is not.
 function test_api_fault_is_fatal_tells_fatal_errors()
@@ -109,4 +110,30 @@ function test_api_fault_query_failure_is_logged()
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/db.php');
 
 	pg_assert_contains('api_fault_query_record(', $source);
+}
+
+// A fatal error's 500 keeps the cross-origin headers the request collected:
+// without them a page on a listed origin reads a network error instead of the
+// envelope with its request id. The entry's other headers stay out.
+function test_api_fault_answer_keeps_cors_headers()
+{
+	$headers = api_fault_cors_headers(array(
+		'X-RateLimit-Limit'           => '120',
+		'Retry-After'                 => '5',
+		'Access-Control-Allow-Origin' => 'https://app.example.com',
+		'Vary'                        => 'Origin'
+	));
+
+	pg_assert_same('https://app.example.com', $headers['Access-Control-Allow-Origin'], 'origin');
+	pg_assert_same('Origin', $headers['Vary'], 'vary');
+	pg_assert_contains('X-Request-Id', $headers['Access-Control-Expose-Headers'], 'request id readable');
+	pg_assert_false(isset($headers['X-RateLimit-Limit']), 'rate limit not repeated');
+	pg_assert_false(isset($headers['Retry-After']), 'retry-after not repeated');
+
+	pg_assert_same(array(), api_fault_cors_headers(array('X-RateLimit-Limit' => '120')), 'no origin listed');
+
+	// api_fault_write() sends them.
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/fault.php');
+
+	pg_assert_contains('api_fault_cors_headers(api_extra_headers())', $source);
 }

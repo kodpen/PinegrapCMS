@@ -11,7 +11,7 @@ module: volunteer_signup, volunteer_page_view, widgets_volunteering
 
 ## How is the link made?
 - The profile drawer's "Send sign-up link" (active or paused volunteers) issues a new token (`pg_volunteer_link_send()`), stores only its hash in `link_hash`, and e-mails the link; a link sent before stops working.
-- A link opened adds the volunteer to `$_SESSION['volunteer']['ids']`, which `get_file.php` reads for the volunteer's own document files.
+- What an opened link lets the browser do, until a new link is sent: `core/volunteer-link-session.md`.
 
 ## What does the page show?
 - Per programme: "My next shifts" (signed and waiting rows of shifts not ended), "Shifts for you" (an active volunteer of an open programme: shifts of the next 60 days, at most 100, `PG_VOLUNTEER_AHEAD_DAYS`), "My documents" (kind, date, "Open" and "Upload a new one", `core/volunteer-document-upload.md`), "Shift calls" (`core/volunteer-messages.md`).
@@ -21,8 +21,8 @@ module: volunteer_signup, volunteer_page_view, widgets_volunteering
 ## How is a place written?
 - Every action runs under `GET_LOCK('pg_volunteer_shift_<id>')` and checks the choice again (`pg_volunteer_self_act()`), so a role never goes over its count. A cancelled row of the same volunteer is used again (the unique shift-volunteer key).
 - Mark as left and the volunteer's own Pause or Leave free coming places by one helper (`core/volunteer-self-move.md`).
-- Cancelling a signed place runs the waitlist pass for its role (`pg_volunteer_waitlist_write()`): the first waiting who still fit become signed and get an e-mail.
-- "Leave the waitlist" cancels the waiting row with no cancel stamp (`cancelled_at` = 0): the volunteer never held a place, so the Report never counts it as a late cancel (#11345; before, a leave past the cut-off did). A signed place given back keeps its stamp.
+- Cancelling a signed place runs the waitlist pass for its role (`pg_volunteer_waitlist_write()`; also elsewhere: `core/volunteer-waitlist-pass.md`): the first waiting who fit are signed and e-mailed.
+- "Leave the waitlist" cancels the waiting row with no cancel stamp (`cancelled_at` = 0): the volunteer never held a place, so the Report never counts it as a late cancel (#11345); Pause, Leave and Mark as left too (#13795). A signed place given back keeps its stamp.
 - My Account's buttons post to `volunteer.php` with `p` (one of the member's own profiles) and `send_to`; the answer is a `my_account` liveform notice.
 
 ## How does a swap work?

@@ -33,9 +33,11 @@
  *                       done(office) or done(null, message); without it
  *                       the choice is not drawn
  *           for a presentation (kind 'pptx', only looked at):
- *             slidePictures function (n, done): asks the window's door for
- *                       slide n's pictures and calls done(answer) with
- *                       {pictures: {layer id: data: address}} or done(null);
+ *             slidePictures function (n, done, stamp): asks the window's
+ *                       door for slide n's pictures, sending stamp (the
+ *                       read's design.stamp), and calls done(answer) with
+ *                       {pictures: {layer id: data: address}, changed} or
+ *                       done(null);
  *                       without it, or without the image editor on the
  *                       page, the text list alone is drawn
  *           for a canvas (pgOfficeView.renderCanvas(), only looked at):
@@ -1170,6 +1172,15 @@
         return sizeIn(px * 3 / 4, 1, MAX_HEIGHT);
     }
 
+    // A width or height typed into the size field, as the save takes it
+    // (pg_office_size_request()): rounded to two decimals, above 0 and up
+    // to `high`; null for anything else.
+    function sizeTyped(text, high) {
+        var value = Math.round(Number(String(text).replace(',', '.')) * 100) / 100;
+
+        return (String(text).trim() === '' || !isFinite(value) || value <= 0 || value > high) ? null : value;
+    }
+
     // The borders the Borders menu offers, in its order.
     var BORDERS = [['none', 'bi-border'], ['all', 'bi-border-all'], ['outline', 'bi-border-outer'], ['bottom', 'bi-border-bottom']];
 
@@ -1395,16 +1406,29 @@
 
     // A sheet's sizes as the reader sent them (pg_office_size_out()),
     // copied: widths by 0-based column, the default width and height, the
-    // number of rows frozen on top.
+    // number of rows frozen on top, and whether the workbook's windows are
+    // locked (the panes cannot change).
     function sheetSizes(sheet) {
         var sizes = (sheet && sheet.sizes) || {};
-
-        return {
+        var out = {
             widths: copyOf(sizes.widths),
             width: (sizes.width === undefined) ? null : sizes.width,
             height: (sizes.height === undefined) ? null : sizes.height,
             frozen: sizes.frozen || 0
         };
+
+        if (sizes.locked) {
+            out.locked = true;
+        }
+
+        return out;
+    }
+
+    // Whether Freeze top row (on or off) is offered on a sheet: not when
+    // the workbook's windows are locked, as the save refuses it there
+    // (size_windows) and every change of the save with it.
+    function freezable(sheet) {
+        return !sheetSizes(sheet).locked;
     }
 
     // A sheet with a size of the list laid on it: a row's height on its
@@ -1654,6 +1678,36 @@
 
     function listCount(list) {
         return list.length;
+    }
+
+    // The most steps one save takes (PG_OFFICE_EDIT_MAX_STEPS): each change
+    // of a format, a row, a column, a sheet or a size, and each run of typed
+    // cells next to each other in the list. Its entries count against
+    // FORMAT_CELLS (PG_OFFICE_EDIT_MAX_CHANGES). Past either the save
+    // refuses every change of the list.
+    var SAVE_STEPS = 100;
+
+    // A list's entries and steps as pg_office_xlsx_save_steps() counts them.
+    function listLoad(list) {
+        var steps = 0;
+
+        list.forEach(function (step, place) {
+            if (!step.cell || place === 0 || !list[place - 1].cell) {
+                steps++;
+            }
+        });
+
+        return { entries: list.length, steps: steps };
+    }
+
+    // Whether a change that made `after` of `before` takes the list past
+    // what one save takes. A change that does not grow what is over (a
+    // value typed back, an entry merged) always passes.
+    function listOver(before, after) {
+        var was = listLoad(before);
+        var now = listLoad(after);
+
+        return (now.entries > FORMAT_CELLS && now.entries > was.entries) || (now.steps > SAVE_STEPS && now.steps > was.steps);
     }
 
     // A cell's look with the format parts laid on it (listBook()'s `sets`
@@ -3226,7 +3280,11 @@
             if ((range[2] - range[0] + 1) * (range[3] - range[1] + 1) > FORMAT_CELLS) {
                 shown.note = strings.format_many || '';
             } else {
-                change(function () { listFormat(steps, shown.index, range, key, value); });
+                if (!change(function () { listFormat(steps, shown.index, range, key, value); })) {
+                    notify();
+                    return;
+                }
+
                 rebuild();
                 shown.note = (key === 'number') ? formatTextNote(shown.index, range, lookAt(shown.index, range[0], range[1])) : '';
                 shown.formatNote = shown.note !== '';
@@ -3587,15 +3645,19 @@
             // cell keeps what it held, the status line says what is allowed.
             var refused = value !== editText(td) && refusedFormula(value, position);
 
+            var full = false;
+
             if (!refused && value !== editText(td)) {
-                change(function () { listValue(steps, position, value); });
+                full = !change(function () { listValue(steps, position, value); });
                 rebuild();
             }
 
             drawCell(td);
             drawResults();
 
-            shown.note = refused ? refusedNote() : '';
+            if (!full) {
+                shown.note = refused ? refusedNote() : '';
+            }
 
             notify();
         }
@@ -3670,13 +3732,19 @@
             if (!reason && open.length) {
                 var index = shown.index;
 
-                change(function () {
+                var kept = change(function () {
                     listValues(office.sheets, steps, index, open.map(function (cell) {
                         var position = cellPosition(cell.td);
 
                         return { row: position.row, column: position.column, value: cell.value };
                     }));
                 });
+
+                if (!kept) {
+                    notify();
+                    return;
+                }
+
                 rebuild();
                 open.forEach(function (cell) { drawCell(cell.td); });
                 drawResults();
@@ -3991,16 +4059,44 @@
         // before the line it is sent.
         function choose(axis, at, place) {
             closeEditor(true);
-            change(function () { steps.push({ op: (place === 'delete') ? 'delete' : 'insert', sheet: shown.index, axis: axis, at: at + ((place === 'after') ? 1 : 0) }); });
+            if (!change(function () { steps.push({ op: (place === 'delete') ? 'delete' : 'insert', sheet: shown.index, axis: axis, at: at + ((place === 'after') ? 1 : 0) }); })) {
+                notify();
+                return;
+            }
+
             rebuild();
             refind(false);
             show(shown.index);
             notify();
         }
 
-        // Changes the list as apply() does, kept as one step for Undo.
+        // Changes the list as apply() does, kept as one step for Undo, and
+        // gives true. A change that would take the list past what one save
+        // takes (listOver()) is not made, as the save would refuse every
+        // change waiting: false, and the status line says to save first.
         function change(apply) {
-            stepHistory.change(steps, apply);
+            var kept = steps;
+            var trial = JSON.parse(JSON.stringify(kept));
+
+            steps = trial;
+
+            try {
+                apply();
+            } finally {
+                steps = kept;
+            }
+
+            if (listOver(kept, trial)) {
+                shown.note = strings.list_full || '';
+                return false;
+            }
+
+            stepHistory.change(steps, function () {
+                steps.length = 0;
+                Array.prototype.push.apply(steps, trial);
+            });
+
+            return true;
         }
 
         // Undo (back) or Redo: one change of the list a press. A value
@@ -4256,7 +4352,11 @@
         // place after the change) opens.
         function changeSheets(sheetChange, open) {
             closeEditor(true);
-            change(function () { steps.push(sheetChange); });
+            if (!change(function () { steps.push(sheetChange); })) {
+                notify();
+                return;
+            }
+
             rebuild();
             refind(false);
             shown.note = '';
@@ -4591,7 +4691,11 @@
         // the list (listSize()) and draws the sheet as it leaves it.
         function setSize(op, at, value) {
             closeEditor(true);
-            change(function () { listSize(steps, shown.index, op, at, value); });
+            if (!change(function () { listSize(steps, shown.index, op, at, value); })) {
+                notify();
+                return;
+            }
+
             rebuild();
             showAgain();
             notify();
@@ -4625,9 +4729,11 @@
                 } };
             });
 
-            items.push({ label: frozen ? strings.freeze_off : strings.freeze_on, icon: frozen ? 'bi-pin-angle-fill' : 'bi-pin-angle', run: function () {
-                setSize('freeze', 0, !frozen);
-            } });
+            if (freezable(workbook.sheets[shown.index])) {
+                items.push({ label: frozen ? strings.freeze_off : strings.freeze_on, icon: frozen ? 'bi-pin-angle-fill' : 'bi-pin-angle', run: function () {
+                    setSize('freeze', 0, !frozen);
+                } });
+            }
 
             return items;
         }
@@ -4675,9 +4781,9 @@
             node.appendChild(problem);
 
             function keep() {
-                var value = Number(String(input.value).replace(',', '.'));
+                var value = sizeTyped(input.value, high);
 
-                if (String(input.value).trim() === '' || !isFinite(value) || value <= 0 || value > high) {
+                if (value === null) {
                     problem.textContent = fill(strings.size_bad, high);
                     problem.hidden = false;
                     field.classList.add('is-invalid');
@@ -4687,7 +4793,7 @@
                 }
 
                 closeMenu(false);
-                setSize(op, at, Math.round(value * 100) / 100);
+                setSize(op, at, value);
 
                 if (!shown.cell && axis === 'column' && headButton(at)) {
                     headButton(at).focus({ preventScroll: true });
@@ -6266,6 +6372,28 @@
         }
 
         return (total + size > DOC_PICTURE_LIMITS.all) ? 'doc_picture_room' : '';
+    }
+
+    // Where a table or picture put in after a paragraph goes: after the
+    // paragraph itself, or after the whole list for a list item, where it
+    // is anchored on the list's last paragraph still shown (gone(position)
+    // true for a deleted one), so the save puts it where the page draws it
+    // and the list stays whole. {place: the element it is drawn after,
+    // after: the paragraph whose position it is saved after}.
+    function listSpot(node, gone) {
+        var list = node.parentNode;
+
+        if (node.tagName !== 'LI' || !list || !/^(UL|OL)$/.test(list.tagName)) {
+            return { place: node, after: node };
+        }
+
+        var last = list.lastElementChild;
+
+        while (last && last !== node && (!last.getAttribute('data-p') || gone(last.getAttribute('data-p')))) {
+            last = last.previousElementSibling;
+        }
+
+        return { place: list, after: last || node };
     }
 
     // How many rows the size grid shows once a size of that many rows is
@@ -8266,11 +8394,12 @@
 
             closeEditor(true);
 
-            var position = node.getAttribute('data-p');
-            var anchor = isNew(position) ? node.getAttribute('data-after') : position;
+            var spot = listSpot(node, isGone);
+            var position = spot.after.getAttribute('data-p');
+            var anchor = isNew(position) ? spot.after.getAttribute('data-after') : position;
             var table = el('table', 'office-table office-added-table');
             var body = el('tbody');
-            var place = (node.tagName === 'LI' && node.parentNode && /^(UL|OL)$/.test(node.parentNode.tagName)) ? node.parentNode : node;
+            var place = spot.place;
             var row;
             var column;
 
@@ -8293,10 +8422,15 @@
             var next = table.nextElementSibling;
 
             if (!next || next.tagName === 'TABLE' || !(next.hasAttribute('data-p') || next.querySelector('[data-p]'))) {
-                addAfter(node, '', [], 'normal', table);
+                addAfter(spot.after, '', [], 'normal', table);
             }
 
             tableChanged(firstIn(table.rows[0].cells[0]));
+        }
+
+        // A paragraph deleted on the page, hidden till the save.
+        function isGone(position) {
+            return own(deletes, position);
         }
 
         // Pictures put in on the page: a .office-added-picture after a
@@ -8509,12 +8643,13 @@
         function insertPicture(node, type, data, name, size) {
             closeEditor(true);
 
-            var position = node.getAttribute('data-p');
+            var spot = listSpot(node, isGone);
+            var position = spot.after.getAttribute('data-p');
             var holder = el('div', 'office-added-picture');
             var image = el('img', 'office-img');
-            var place = (node.tagName === 'LI' && node.parentNode && /^(UL|OL)$/.test(node.parentNode.tagName)) ? node.parentNode : node;
+            var place = spot.place;
 
-            holder.setAttribute('data-after', isNew(position) ? node.getAttribute('data-after') : position);
+            holder.setAttribute('data-after', isNew(position) ? spot.after.getAttribute('data-after') : position);
             nameOf(holder, 'data-t', 'g');
             // It takes the alignment of the paragraph it follows.
             holder.style.textAlign = window.getComputedStyle(node).textAlign;
@@ -10672,6 +10807,35 @@
         return -1;
     }
 
+    // Where a press on the shown slide that moved dx, dy moves Present from
+    // position at among count: a tap (under 10 px) or a mostly sideways
+    // swipe of 40 px or more to the left goes on, one to the right goes
+    // back; anything else is -1 (no move). A phone has no keys to go back.
+    function presentSwipe(dx, dy, at, count) {
+        var ax = Math.abs(dx);
+        var ay = Math.abs(dy);
+
+        if (Math.max(ax, ay) < 10) {
+            return Math.min(count - 1, at + 1);
+        }
+
+        if (ax >= 40 && ax > 1.5 * ay) {
+            return dx < 0 ? Math.min(count - 1, at + 1) : Math.max(0, at - 1);
+        }
+
+        return -1;
+    }
+
+    // The button Tab (back: Shift+Tab) moves Present's focus to among its
+    // count buttons from the one at index (-1: none of them), round.
+    function presentTab(index, count, back) {
+        if (index < 0) {
+            return back ? count - 1 : 0;
+        }
+
+        return (index + (back ? count - 1 : 1)) % count;
+    }
+
     // "Slide 3 of 24" with the slide's title after it, for a screen reader.
     function slideName(strings, n, count, title) {
         var name = String(strings.slide_of || '').replace('{1}', n).replace('{2}', count);
@@ -10742,8 +10906,8 @@
     // A presentation: the tabs Slides and Text. Slides draws each slide's
     // document (office.design, mapped on the server) with the image editor's
     // painter, its pictures asked for one slide at a time through
-    // options.slidePictures(n, done) — the window's own door, read with its
-    // view rights. Without the painter, the documents or that door, the text
+    // options.slidePictures(n, done, stamp) — the window's own door, read
+    // with its view rights, the stamp the one of this read (design.stamp). Without the painter, the documents or that door, the text
     // list alone, as before.
     function renderSlides(container, office, strings, options) {
         var design = office && office.design;
@@ -10951,14 +11115,35 @@
             if (!asked[n]) {
                 asked[n] = (page.doc && (page.doc.layers || []).some(function (layer) { return layer && layer.type === 'image'; }))
                     ? new Promise(function (resolve) {
+                        // Asked with the stamp of the read that drew the
+                        // slides: a file saved over since answers changed and
+                        // no pictures, and the preview says so.
                         ask(n, function (answer) {
+                            if (answer && answer.changed) {
+                                showChanged();
+                            }
+
                             resolve((answer && answer.pictures) ? answer.pictures : {});
-                        });
+                        }, design.stamp || '');
                     })
                     : Promise.resolve({});
             }
 
             return asked[n];
+        }
+
+        // The note that the file changed since it was read, once, over the
+        // slides.
+        var changedNote = null;
+
+        function showChanged() {
+            if (changedNote) {
+                return;
+            }
+
+            changedNote = el('div', 'office-note', strings.slides_changed || '');
+            changedNote.setAttribute('role', 'status');
+            slidesPane.insertBefore(changedNote, slidesPane.firstChild);
         }
 
         // A painter for a page, its layers ready: kept, so a slide is drawn
@@ -11418,10 +11603,14 @@
                 to = presentKey(event.key, at, order.length);
 
                 if (to === -1) {
+                    // The focus stays on the layer, going round its buttons
+                    // (Play, then Close).
                     if (event.key === 'Tab') {
+                        var buttons = playButton ? [playButton, closeButton] : [closeButton];
+
                         event.preventDefault();
                         event.stopPropagation();
-                        closeButton.focus();
+                        buttons[presentTab(buttons.indexOf(document.activeElement), buttons.length, event.shiftKey)].focus();
                     }
 
                     return;
@@ -11485,8 +11674,24 @@
             }
 
             closeButton.addEventListener('click', close);
-            frame.addEventListener('click', function () {
-                show(at + 1);
+
+            // A tap or a click goes on; a swipe goes on or back.
+            var press = null;
+
+            frame.addEventListener('pointerdown', function (event) {
+                press = (event.button === 0) ? { id: event.pointerId, x: event.clientX, y: event.clientY } : null;
+            });
+            frame.addEventListener('pointerup', function (event) {
+                var to = (press && press.id === event.pointerId) ? presentSwipe(event.clientX - press.x, event.clientY - press.y, at, order.length) : -1;
+
+                press = null;
+
+                if (to !== -1) {
+                    show(to);
+                }
+            });
+            frame.addEventListener('pointercancel', function () {
+                press = null;
             });
 
             // Inside the preview, so a window that keeps the focus in itself
@@ -11592,6 +11797,8 @@
             history: listHistory,
             size: listSize,
             values: listValues,
+            load: listLoad,
+            over: listOver,
             fileValue: fileValue
         },
         // A number format in the grid before the save: the twins of the
@@ -11629,7 +11836,9 @@
             widthPx: widthPx,
             heightPx: heightPx,
             widthOf: widthOf,
-            heightOf: heightOf
+            heightOf: heightOf,
+            typed: sizeTyped,
+            freezable: freezable
         },
         // A document's bold, italic and underline, which read no page: the
         // look the server sent, carried over a changed text, and the
@@ -11663,6 +11872,7 @@
         docTable: {
             tableEntries: tableEntries,
             pickRows: pickRows,
+            listSpot: listSpot,
             limits: DOC_TABLE_LIMITS
         },
         // A picture's kind by its first bytes and why one is refused.
@@ -11677,6 +11887,8 @@
             presentFit: presentFit,
             presentOrder: presentOrder,
             presentKey: presentKey,
+            presentSwipe: presentSwipe,
+            presentTab: presentTab,
             canvasCount: canvasSceneCount,
             canvasView: canvasViewOf,
             canvasPages: canvasPages,

@@ -229,20 +229,15 @@ if (defined('DB_HOST') == false) {
     exit();
 }
 
-// If the ENVIRONMENT constant is set to "development", then set the ENVIRONMENT_SUFFIX to "src".
-// This allows us to use source files instead of minified files during development.
-if (defined('ENVIRONMENT') and ENVIRONMENT == 'development') {
-    define('ENVIRONMENT_SUFFIX', 'src');
-
-    // Otherwise the ENVIRONMENT constant is not defined or set to something else, so set the ENVIRONMENT_SUFFIX to "min".
-} else {
-    define('ENVIRONMENT_SUFFIX', 'min');
-}
-
 // If we have not already connected to the database in the router.php script, then connect to it.
 if (!defined('DB_CONNECTED') or DB_CONNECTED !== true) {
     db_connect();
 }
+
+// In development mode (config.php's ENVIRONMENT or the Site Settings switch,
+// read from the database just connected) the source files are served instead
+// of the minified ones.
+define('ENVIRONMENT_SUFFIX', pg_development_mode() ? 'src' : 'min');
 
 // get configuration constants from database
 // A page view comes through router.php, which has read the row already and

@@ -12,7 +12,10 @@
  * widgets and build every page the links name. Its comment threads are
  * drawn by the Comments widget (a post's comments, a booking's messages, a
  * conversation's replies, the reply e-mail's card) and a Google Reviews
- * widget stands beside the sample words of the home page.
+ * widget stands beside the sample words of the home page. Since 1.3.0 the
+ * services page sells gift cards with the shop (shop.php), the contact page
+ * carries the Map of places block over the Salon Places list, and Publish
+ * switches on the forms, the shop and the map.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -25,6 +28,7 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(__DIR__ . '/helpers/template_threads.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/place_list.php');
 
 // The parts as the template file reads them: parts.php first, then each
 // page file in the same scope. Read once per run.
@@ -39,6 +43,7 @@ function _test_salon_load()
 	$booking = include $dir . '/booking.php';
 	$standard = include $dir . '/standard.php';
 	$account = include $dir . '/account.php';
+	$shop = include $dir . '/shop.php';
 	$out = array(
 		'categories' => $categories,
 		'services'   => $services,
@@ -48,6 +53,7 @@ function _test_salon_load()
 		'booking'    => $booking,
 		'standard'   => $standard,
 		'account'    => $account,
+		'shop'       => $shop,
 		'samples'    => $sample_posts,
 		'shared'     => array($account_bar_tree(), $header(), $footer(), $booking_band(), $notice(), $email_header_tree(), $email_footer_tree()),
 	);
@@ -78,6 +84,7 @@ function _test_salon_page_keys()
 		'blog_new', 'login', 'register', 'set_password', 'logout', 'profile',
 		'change_password', 'email_preferences', 'address_book', 'staff_directory',
 		'staff_entry', 'email_account_welcome', 'email_password_reset',
+		'place_entry', 'product', 'cart', 'checkout', 'order', 'email_order',
 	);
 }
 
@@ -325,7 +332,7 @@ function test_salon_account_pages()
 		'login' => 'public', 'register' => 'public', 'forgot_password' => 'public', 'set_password' => 'public', 'logout' => 'public',
 		'my_account' => 'registration', 'profile' => 'registration', 'change_password' => 'registration',
 		'email_preferences' => 'registration', 'address_book' => 'registration', 'staff_directory' => 'registration',
-		'staff' => 'private', 'blog_new' => 'private', 'staff_entry' => 'private',
+		'staff' => 'private', 'blog_new' => 'private', 'staff_entry' => 'private', 'place_entry' => 'private',
 		'email_account_welcome' => 'private', 'email_password_reset' => 'private',
 	), $keys);
 
@@ -338,7 +345,7 @@ function test_salon_account_pages()
 
 	// Every page key of every part is one of the finished template's, once.
 	$all = array();
-	foreach (array($d['pages'], $d['booking']['pages'], $d['standard']['pages'], $d['account']['pages']) as $list) {
+	foreach (array($d['pages'], $d['booking']['pages'], $d['standard']['pages'], $d['account']['pages'], $d['shop']['pages']) as $list) {
 		foreach ($list as $p) $all[] = $p['key'];
 	}
 	pg_assert_same(count($all), count(array_unique($all)), 'no page key twice');
@@ -346,10 +353,10 @@ function test_salon_account_pages()
 	pg_assert_same(array(), array_values($missing), 'every page the links name is built');
 
 	// Every widget placed anywhere is defined, and defined once.
-	$widgets = array_merge($d['booking']['widgets'], $d['standard']['widgets'], $d['account']['widgets']);
-	pg_assert_same(count($d['booking']['widgets']) + count($d['standard']['widgets']) + count($d['account']['widgets']), count($widgets), 'no widget key twice');
+	$widgets = array_merge($d['booking']['widgets'], $d['standard']['widgets'], $d['account']['widgets'], $d['shop']['widgets']);
+	pg_assert_same(count($d['booking']['widgets']) + count($d['standard']['widgets']) + count($d['account']['widgets']) + count($d['shop']['widgets']), count($widgets), 'no widget key twice');
 	$trees = $d['shared'];
-	foreach (array($d['pages'], $d['booking']['pages'], $d['standard']['pages'], $d['account']['pages']) as $list) {
+	foreach (array($d['pages'], $d['booking']['pages'], $d['standard']['pages'], $d['account']['pages'], $d['shop']['pages']) as $list) {
 		foreach ($list as $p) $trees[] = $p['tree'];
 	}
 	$nodes = array();
@@ -407,14 +414,14 @@ function test_salon_assembled_template()
 	$keys = array();
 	foreach ($tpl['pages'] as $p) $keys[] = $p['key'];
 	$expected = array();
-	foreach (array($d['pages'], $d['booking']['pages'], $d['standard']['pages'], $d['account']['pages']) as $list) {
+	foreach (array($d['pages'], $d['booking']['pages'], $d['standard']['pages'], $d['account']['pages'], $d['shop']['pages']) as $list) {
 		foreach ($list as $p) $expected[] = $p['key'];
 	}
 	pg_assert_same($expected, $keys, 'every part\'s pages, in order');
-	pg_assert_same(count($d['booking']['widgets']) + count($d['standard']['widgets']) + count($d['account']['widgets']), count($tpl['widgets']));
+	pg_assert_same(count($d['booking']['widgets']) + count($d['standard']['widgets']) + count($d['account']['widgets']) + count($d['shop']['widgets']), count($tpl['widgets']));
 	pg_assert_same(array('account_bar', 'notice', 'header', 'footer', 'staff_bar', 'booking_band', 'email_header', 'email_footer'), array_keys($tpl['shared']));
 	pg_assert_true(isset($tpl['contact_groups']['newsletter']), 'the newsletter contact group');
-	pg_assert_true(version_compare($tpl['version'], '1.1.1', '>='), 'the version moved');
+	pg_assert_true(version_compare($tpl['version'], '1.3.0', '>='), 'the version moved');
 
 	// The contact page's details are a search section.
 	foreach ($tpl['pages'] as $p) {
@@ -601,4 +608,105 @@ function test_salon_sample_days_and_times_fit_the_hours()
 			pg_assert_true(strpos($w, 'Tuesday–Friday') !== false, $w . ': says it is Tuesday to Friday only');
 		}
 	}
+}
+
+// Gift cards (1.3.0): the Gift Cards group's products are gift card
+// products whose e-mail carries the code; everything of the shop needs the
+// shop, and only the shop's own parts link its pages, so a site without it
+// has no dead link.
+function test_salon_gift_cards()
+{
+	$d = _test_salon_load();
+	$catalog = $d['shop']['catalog'];
+	$group = $catalog['groups']['salon_gift_cards'];
+	pg_assert_same('root', $group['parent']);
+	pg_assert_true(count($group['products']) >= 1, 'gift cards on sale');
+	foreach ($group['products'] as $p) {
+		$cols = _pg_tpl_gift_card_columns($p);
+		pg_assert_same('1', isset($cols['gift_card']) ? $cols['gift_card'] : '', $p['sku'] . ': a gift card product');
+		pg_assert_true(strpos($cols['gift_card_email_body'], '^^code^^') !== false, $p['sku'] . ': the e-mail carries the code');
+		pg_assert_true(strpos($cols['gift_card_email_subject'] . $cols['gift_card_email_body'], '&#') === false, $p['sku'] . ': plain text, no entity');
+		pg_assert_true(isset($p['price']['USD']), $p['sku'] . ': a USD price');
+	}
+	foreach ($d['shop']['pages'] as $p) pg_assert_same('ecommerce', $p['requires'], $p['key'] . ': needs the shop');
+	foreach ($d['shop']['widgets'] as $key => $w) pg_assert_same('ecommerce', $w['requires'], $key . ': needs the shop');
+	pg_assert_same('services', $d['shop']['widgets']['gift_cards']['page'], 'the cards sit on the services page');
+	pg_assert_same('{{product_group:salon_gift_cards}}', $d['shop']['widgets']['gift_cards']['config']['product_group_id']);
+
+	$shop_keys = array();
+	foreach ($d['shop']['pages'] as $p) $shop_keys[] = $p['key'];
+	$other = array($d['shared'], $d['pages'], $d['booking'], $d['standard'], $d['account']);
+	preg_match_all('/\{\{(?:page|tab):([a-z0-9_]+)\}\}/', json_encode($other), $m);
+	pg_assert_same(array(), array_values(array_intersect(array_unique($m[1]), $shop_keys)), 'no part outside the shop links a shop page');
+
+	$tpl = _pg_tpl_include(PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-salon.php');
+	pg_assert_same($catalog, $tpl['catalog'], 'the template carries the catalog');
+	pg_assert_same(array('forms', 'commerce', 'maps'), pg_design_template_features($tpl), 'Publish switches on the forms, the shop and the map');
+}
+
+// The map (1.3.0): the contact page carries the Map of places block with
+// the data attributes pg_map.js reads, and its first form list is the
+// public Salon Places list, whose form has the two number fields of the
+// coordinates and a sample place; the block's rules are in User Styles.
+function test_salon_places_map()
+{
+	$d = _test_salon_load();
+	$contact = null;
+	foreach ($d['standard']['pages'] as $p) if ($p['key'] === 'contact') $contact = $p;
+	$json = json_encode($contact['tree']);
+	foreach (array('data-pg-map', 'data-pg-map-search', 'data-pg-map-picture', 'data-pg-map-status', 'data-pg-map-list', 'data-pg-map-sample') as $a) {
+		pg_assert_true(strpos($json, '"' . $a . '"') !== false, "the block carries $a");
+	}
+	pg_assert_true(pg_place_list_tree_holds_block($json, function () { return ''; }), 'places.php finds the block on the page');
+	pg_assert_true(strpos($json, '"templateWidget":"salon_places"') !== false, 'the page places the places list');
+
+	$w = $d['standard']['widgets']['salon_places'];
+	pg_assert_same('form_list_view', $w['config']['regionType']);
+	pg_assert_same('contact', $w['page']);
+	pg_assert_same('{{tab:place_entry}}', $w['config']['custom_form_page_id']);
+	pg_assert_true(pg_sw_form_widget_public($w['config']), 'the list is public');
+
+	$entry = null;
+	foreach ($d['account']['pages'] as $p) if ($p['key'] === 'place_entry') $entry = $p;
+	pg_assert_same(1, $entry['form']['collection']);
+	$form = json_encode($d['account']['widgets']['place_form']['tree']);
+	foreach (array('latitude', 'longitude') as $name) {
+		pg_assert_true(strpos($form, '{"name":"name","value":"' . $name . '"}') !== false, "the form has $name");
+	}
+	pg_assert_same(2, substr_count($form, '"kind":"number"'), 'the coordinates are number fields');
+	$sample = $entry['form']['sample_records'][0];
+	pg_assert_true(is_numeric($sample['latitude']) && is_numeric($sample['longitude']), 'the sample place has coordinates');
+
+	$tpl = _pg_tpl_include(PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-salon.php');
+	$styles = json_decode($tpl['assets']['css'], true);
+	pg_assert_contains('.pg-map-list', $styles[0]['content'], 'the cards\' grid rule');
+	pg_assert_contains('.pg-map-picture', $styles[0]['content'], 'the picture rule');
+}
+
+// The pages follow the palette and the look (1.3.1): no button carries a
+// pill corner no look changes (an e-mail's keeps its inline look), the team note wears the palette's tint
+// instead of a fixed light grey, and the sample portraits are neutral.
+function test_salon_follows_the_theme()
+{
+	$tpl = _pg_tpl_include(PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-salon.php');
+	pg_assert_true(version_compare($tpl['version'], '1.3.1', '>='), 'the version moved');
+	$nodes = array();
+	foreach (array($tpl['pages'], $tpl['widgets'], $tpl['shared']) as $list) {
+		foreach ($list as $item) {
+			if (isset($item['tree'])) _test_salon_nodes($item['tree'], $nodes);
+		}
+	}
+	$pill_buttons = array();
+	foreach ($nodes as $n) {
+		$cls = ' ' . (isset($n['props']['cssClass']) ? $n['props']['cssClass'] : '') . ' ';
+		// An e-mail's button keeps its inline look: a mail client reads no theme.
+		$inline = false;
+		foreach (isset($n['props']['_attrs']) ? $n['props']['_attrs'] : array() as $a) if ($a['name'] === 'style') $inline = true;
+		if (!$inline && strpos($cls, ' btn ') !== false && strpos($cls, ' rounded-pill ') !== false) $pill_buttons[] = trim($cls);
+	}
+	pg_assert_same(array(), $pill_buttons, 'no button with rounded-pill: the look gives the corner');
+	$json = json_encode(array($tpl['pages'], $tpl['widgets'], $tpl['shared']));
+	pg_assert_same(0, preg_match('/\balert-light\b/', $json), 'no fixed light alert');
+	pg_assert_same(0, strpos($json, 'fce7f3') !== false ? 1 : 0, 'no pink sample portrait');
+	pg_assert_true(strpos($json, 'f1f5f9\/334155') !== false, 'neutral sample portraits');
 }

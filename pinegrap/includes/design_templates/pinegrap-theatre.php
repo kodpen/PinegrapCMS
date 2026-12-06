@@ -13,7 +13,9 @@
  * words, the about page and the questions; venue hire with an enquiry,
  * learning with school group requests and youth theatre places, each
  * followed from the account with the status and the theatre's answers;
- * tickets, friends membership and gift vouchers in the shop; a contact
+ * the theatre's calendar by the month with an event page to book a place;
+ * tickets, friends membership, gift cards and gifts to the theatre in the
+ * shop, with reviews and stars on each product's page; a contact
  * page whose messages become conversations, News (the blog) with its post
  * page, a newsletter, the sign-in and account pages, a staff area (the new
  * production and new performance forms, the three request lists, the blog
@@ -35,9 +37,11 @@
  * Opening the template gives the site the newsletter's contact group
  * ('contact_groups'), made once and found again by its name the next time
  * (_pg_tpl_contact_groups()); the theatre sends the newsletter to it by
- * hand. The catalog (ticket bands, friends tiers, gift vouchers) is made
- * only on a site with the shop; the shop's pages carry 'requires' and
- * leave a site without it.
+ * hand. The catalog (ticket bands that give tickets with their code, friends
+ * tiers, gift cards, gifts) is made only on a site with the shop; the
+ * shop's pages carry 'requires' and leave a site without it. Publish
+ * switches on what the template needs ('features'): the forms, the shop,
+ * Calendars and Tickets.
  *
  * A production and a performance are records of their forms, collections:
  * the staff add one on the new production or new performance page and the
@@ -180,9 +184,6 @@ $theatre_css = implode("\n", array(
     '@media (min-width:768px){.pth-date{min-width:9rem}}',
     // What an audience member says: the serif face in italics, larger.
     '.pth-quote{font-family:var(--pg-font-heading);font-style:italic;font-size:1.2rem;line-height:1.55}',
-    // The home page's way in: the primary colour rising from the foot of
-    // the band, as stage light on a curtain.
-    '.pth-hero{background-image:radial-gradient(ellipse at 50% 120%,rgba(var(--bs-primary-rgb),.16),transparent 60%)}',
     // Production and space cards rise a little under the pointer.
     '.pth-lift{transition:transform .2s ease,box-shadow .2s ease}',
     '.pth-lift:hover,.pth-lift:focus-visible,.pth-lift:focus-within{transform:translateY(-3px);box-shadow:var(--bs-box-shadow)}',
@@ -221,11 +222,13 @@ $theatre_css = implode("\n", array(
 
 return array(
     'name'        => lang('Theatre'),
-    'version'     => '1.0.3',
+    'version'     => '2.0.0',
     'framework'   => 'bootstrap5',
     'order'       => 107,
     'icon'        => 'bi-ticket-perforated',
-    'description' => lang('A theatre or performing-arts venue: the season with productions now playing, coming and past and a page each, performances from today with access performances, your visit with the box office hours, venue hire enquiries, school group requests and youth theatre places followed from the account, support and friends, tickets, friends membership and gift vouchers in the shop, News, a newsletter, an inbox, a staff area and a help center that searches the whole site.'),
+    // Turned on by Publish when they are off (pg_design_template_features()).
+    'features'    => array('forms', 'commerce', 'calendars', 'tickets'),
+    'description' => lang('A theatre or performing-arts venue: the season with productions now playing, coming and past and a page each, performances from today with access performances, your visit with the box office hours, venue hire enquiries, school group requests and youth theatre places followed from the account, support and friends, a calendar of events with places to book, tickets, friends membership, gift cards and gifts to the theatre in the shop with product reviews, News, a newsletter, an inbox, a staff area and a help center that searches the whole site.'),
 
     // The theme the template is made for; the operator can pick another
     // before opening it, and change it later in the editor. The e-mails'
@@ -234,6 +237,8 @@ return array(
     // so it holds under any look and palette.
     'look'        => 'luxe',
     'palette'     => 'crimson',
+    'palettes'    => array('berry', 'plum', 'crimson'),
+    'looks'       => array('luxe', 'layered'),
 
     // What the installer lists on the template's card, after the points
     // every template shares.
@@ -241,7 +246,8 @@ return array(
         lang('The season as a collection: productions now playing, coming and past with a page each, filters by genre and state, and the cast and creatives.'),
         lang('Performances from today with a page each, relaxed, captioned, audio described and signed performances marked, and the ticket state.'),
         lang('Venue hire enquiries, school group requests and youth theatre places followed from the account with the status and the theatre\'s answers.'),
-        lang('Tickets, friends membership and gift vouchers with the shop on, your visit, News, a newsletter, an inbox, a staff area and a help center.'),
+        lang('Tickets, friends membership and gift cards with the shop on, your visit, News, a newsletter, an inbox, a staff area and a help center.'),
+        lang('A calendar of talks, workshops and open rehearsals whose places come as tickets with a code, gift cards sent by e-mail, gifts to the theatre and product reviews with stars.'),
     ),
 
     // Made (or found again) when the template is opened; see _pg_tpl_folders().
@@ -277,10 +283,13 @@ return array(
         'email_footer'    => array('name' => lang('Theatre E-mail Footer'), 'tree' => $email_footer_tree()),
     ),
 
-    // The template's own look: its pth- rules in one User Styles entry, and
-    // its two fonts.
+    // The template's own look: the rules of the Theatre blocks its pages
+    // place (curtain up, the season playbill, the seat plan, the cast and
+    // creatives) and of Spaces to Hire (the hire page), each from its block
+    // family, then its pth- rules in the same User Styles entry, and its
+    // two fonts.
     'assets'      => array(
-        'css'   => pg_design_template_user_styles(array(), $theatre_css),
+        'css'   => pg_design_template_user_styles(array('theatre-curtain', 'theatre-season', 'theatre-seats', 'theatre-cast', 'locations-spaces'), $theatre_css),
         'fonts' => json_encode($theatre_fonts),
     ),
 );

@@ -43,7 +43,7 @@ function test_workspace_mail_card_is_plain_text_with_the_subject_on_the_card()
 	$html = ws_mail_card_html($row, workspace_mail_card_test_item());
 
 	pg_assert_contains('Hello &lt;b&gt;team&lt;/b&gt;<br>' . "\n" . 'second line', $html, 'escaped, line breaks kept');
-	pg_assert_contains('<div class="fw-semibold mb-1">Order &lt;42&gt;</div>', $html, 'the subject on the card');
+	pg_assert_contains('<div class="ws-mail-card-subject fw-semibold mb-1">Order &lt;42&gt;</div>', $html, 'the subject on the card');
 	pg_assert_contains('ayse@example.com', $html, 'the address');
 	pg_assert_contains('theme-info', $html, 'a verified sender');
 	pg_assert_true(strpos($html, '<details') === false, 'no Show all when the message holds the whole mail');
@@ -295,7 +295,7 @@ function test_workspace_mail_card_parts_a_quote_leaves_out()
 	$item = workspace_mail_card_test_item(array('auth' => 'none', 'body_text' => 'full text here', 'refused_files' => 'setup.exe'));
 	$html = ws_mail_card_html(array('id' => 100, 'file_id' => 0, 'body' => 'full…'), $item);
 
-	pg_assert_contains('<div class="ws-mail-card-head small fg-secondary mb-1"><span class="badge theme-warning">', $html, 'the head: the sender check, the address, the status');
+	pg_assert_contains('<div class="ws-mail-card-head small fg-secondary mb-1"><span class="ws-mail-card-kind"><span class="badge theme-warning">', $html, 'the head: the sender check, the address, the status');
 	pg_assert_contains('<div class="ws-mail-card-open', $html, 'the Open e-mail link');
 
 	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
@@ -304,6 +304,46 @@ function test_workspace_mail_card_parts_a_quote_leaves_out()
 
 	pg_assert_contains("'.ws-form-card, .ws-mail-card-head, .ws-mail-card details, .ws-mail-card-refused, .ws-mail-card-open, .ws-mail-card-answered'", $plain, 'a reply\'s quote leaves them out');
 	pg_assert_contains("block.appendChild(document.createTextNode(' '));", $plain, 'the subject and the text are read apart');
+}
+
+function test_workspace_mail_card_rounder_order_and_foot()
+{
+	$item = workspace_mail_card_test_item(array('auth' => 'none'));
+	$html = ws_mail_card_html(array('id' => 100, 'file_id' => 0, 'body' => "one\ntwo\nthree"), $item);
+	$subject = strpos($html, 'ws-mail-card-subject');
+	$from = strpos($html, 'ws-mail-card-from');
+	$text = strpos($html, 'ws-mail-card-text');
+
+	pg_assert_contains('<div class="ws-mail-card ws-mail-card-conversation">', $html, 'the conversation\'s card is marked for its foot');
+	pg_assert_true(($subject !== false) && ($subject < $from) && ($from < $text), 'the subject, then the address, then the text');
+	pg_assert_contains('<div class="ws-mail-card-text ws-mail-card-clamp">', $html, 'two lines of the mail on the card');
+
+	$answer = ws_mail_card_html(array('id' => 101, 'file_id' => 0, 'body' => 'Thanks'), $item);
+
+	pg_assert_true(strpos($answer, 'ws-mail-card-conversation') === false, 'a later mail is no conversation card');
+	pg_assert_true(strpos($answer, 'ws-mail-card-clamp') === false, 'a later mail keeps its first lines');
+
+	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+
+	pg_assert_contains("body.querySelector('.ws-mail-card > .ws-mail-card-head > .ws-mail-card-kind')", $js, 'the kind chip moves after the time');
+	pg_assert_contains("(mailCard || main).appendChild(window.PGWsMail.node(message, self, featureHelpers(), mailCard));", $js, 'the controls are the card\'s foot');
+
+	$mail = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_mail.js');
+	$start = strpos($mail, 'function node(message, view, h, card) {');
+	$foot = substr($mail, $start, strpos($mail, 'function resend(', $start) - $start);
+
+	pg_assert_contains("h.el('div', 'ws-mail-foot pg-round')", $foot, 'the foot takes the rounder look');
+	pg_assert_contains("'ws-mail-foot-wide'", $foot, 'Forward stands as a button on a wide card');
+	pg_assert_contains("ws-mail-foot-more'", $foot, 'and in the "⋯" menu on a narrow one');
+	pg_assert_true(strpos($foot, "row.appendChild(link)") < strpos($foot, 'replyButton('), 'Open e-mail before Reply');
+
+	pg_assert_contains("shortWords(link, h.t('mail_open_short'));", $mail, 'a narrow card shows Open in short words');
+	pg_assert_same(lang('Reply'), ws_mail_js_strings()['mail_reply_short'], 'and Reply');
+
+	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+
+	pg_assert_contains("@container ws-mail-card (max-width: 32rem) {", $css, 'a narrow card lays its foot on two lines');
+	pg_assert_false(strpos($css, '.ws-msg-bubble') !== false, 'a message has no bubble in a channel; the mail keeps its card');
 }
 
 function test_workspace_mail_sent_answer_is_drawn_as_sent()

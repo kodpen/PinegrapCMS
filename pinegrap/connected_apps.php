@@ -95,6 +95,9 @@ if ($_POST) {
 
 $connections = pg_oauth_connections_of_user($user_id);
 
+// Null while OAuth is off: then no connection may do anything.
+$oauth_app = pg_oauth_app();
+
 // Which address a connection's tokens work at, in words. The resource is the
 // address the application asked for when it connected (RFC 8707).
 function connected_apps_resource_label($resource) {
@@ -148,11 +151,12 @@ foreach ($connections as $connection) {
 		? pg_oauth_client_identity_host($connection)
 		: '';
 
-	$scopes = json_decode((string)$connection['scopes'], true);
-
+	// What the application may do now, worked out as the API works it out on
+	// each call: the stored consent within the ceiling, the person's rights and
+	// the last refresh's narrower set. A right taken away leaves no line.
 	$lines = '';
 
-	foreach (pg_oauth_scope_lines(is_array($scopes) ? $scopes : array()) as $line) {
+	foreach (pg_oauth_scope_lines(pg_oauth_connection_scopes($oauth_app, $user, $connection)) as $line) {
 
 		$lines .= '<li>' . h($line[0]) . ' <span class="fg-secondary">&middot; ' . h($line[1]) . '</span></li>';
 

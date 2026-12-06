@@ -12,3 +12,9 @@ module: innodb
 ## Why `earlier`?
 - The 2026.4.8 step goes on to the next table after an `aborted` one. With one entry per file, that table's conversion overwrote the record and then deleted it, so the next pass started the dead table again unattended, and the screen stopped naming it. Fixed in #6085.
 - Tests: `tests/innodb_test.php` `test_innodb_marker_keeps_an_earlier_aborted_table`.
+
+## Why is the file read again when an attempt ends?
+- `pg_innodb_marker_finish()` reads the file as it is then. Before, the conversion wrote back the copy it read at its start: when two ran at once (the upgrade and the screen, two tabs), the first to end removed the other's record, so a death of the other went unnoticed and the upgrade started it again unattended. Fixed in #13422 (test `test_innodb_marker_finish_keeps_another_conversion`).
+
+## How is a statement still running found?
+- `pg_db_running_statement()` (db_maintenance.php) reads `information_schema.PROCESSLIST` and keeps, through `pg_db_running_statement_pick()`, only threads whose `DB` is this connection's database. The list holds every database the user can see (all of them with PROCESS), so before #13422 another site's ALTER on its own `orders`, or a host's nightly CHECK, made a conversion answer `running` and greyed out the Database Engine screen's buttons.

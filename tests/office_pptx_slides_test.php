@@ -224,7 +224,10 @@ console.log(JSON.stringify({
 	all: S.presentOrder([true, true]),
 	keys: [S.presentKey('ArrowRight', 0, 3), S.presentKey(' ', 1, 3), S.presentKey('Enter', 2, 3), S.presentKey('PageDown', 2, 3),
 		S.presentKey('ArrowLeft', 0, 3), S.presentKey('Backspace', 2, 3), S.presentKey('Home', 2, 3), S.presentKey('End', 0, 3),
-		S.presentKey('Escape', 1, 3), S.presentKey('a', 1, 3)]
+		S.presentKey('Escape', 1, 3), S.presentKey('a', 1, 3)],
+	swipes: [S.presentSwipe(3, -4, 0, 3), S.presentSwipe(-80, 10, 0, 3), S.presentSwipe(80, -10, 2, 3), S.presentSwipe(80, 0, 0, 3),
+		S.presentSwipe(-80, 0, 2, 3), S.presentSwipe(20, 90, 1, 3), S.presentSwipe(25, 0, 1, 3)],
+	tabs: [S.presentTab(-1, 2, false), S.presentTab(0, 2, false), S.presentTab(1, 2, false), S.presentTab(-1, 2, true), S.presentTab(0, 2, true), S.presentTab(-1, 1, false), S.presentTab(0, 1, true)]
 }));
 JS
 	);
@@ -239,4 +242,78 @@ JS
 	pg_assert_same(array(0, 2), $result['order'], 'a hidden slide is skipped');
 	pg_assert_same(array(0, 1), $result['all'], 'every slide hidden: all are shown');
 	pg_assert_same(array(1, 2, 2, 2, 0, 1, 0, 2, 'close', -1), $result['keys'], 'Present\'s keys, no wrap at either end, Escape closes');
+	// A phone has no keys: a tap goes on, a swipe to the right goes back.
+	pg_assert_same(array(1, 1, 1, 0, 2, -1, -1), isset($result['swipes']) ? $result['swipes'] : null, 'a tap or a swipe left goes on, a swipe right back, no wrap; up, down or short drags do nothing');
+	// Tab went to Close every time: a canvas's Play was never reached.
+	pg_assert_same(array(0, 1, 0, 1, 1, 0, 0), isset($result['tabs']) ? $result['tabs'] : null, 'Tab and Shift+Tab go round the layer\'s buttons');
+}
+
+// The strip goes under the slide by the room the view has, not by the
+// window: in the File Manager's Details pane (330 px on a wide screen) a row
+// left the slide a sliver beside the strip.
+function test_office_pptx_slides_narrow_room()
+{
+	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+
+	pg_assert_true((bool) preg_match('/\.office-slides-view \{[^}]*container-type: inline-size;[^}]*container-name: pgslides;/', $css), 'the view is the container its layout asks');
+	pg_assert_true((bool) preg_match('/@container pgslides \(max-width: 47\.98rem\) \{\s*\.office-slides-body \{\s*flex-direction: column-reverse;/', $css), 'the strip goes under the slide in a narrow view');
+	pg_assert_false((bool) preg_match('/@media \(max-width: 767\.98px\) \{\s*\.office-slides-body/', $css), 'not by the window\'s width');
+}
+
+// A presentation changed after the preview read it: the slide's pictures are
+// not pointed at the old slide's layers (another picture in another box),
+// the answer says it changed.
+function test_office_pptx_slides_changed_since_read()
+{
+	$path = office_pptx_slides_package();
+
+	if ($path === '') {
+		pg_assert_true(true, 'no zip extension here');
+		return;
+	}
+
+	$design = pg_office_pptx_slides_drawn($path);
+	pg_assert_true(is_string($design['stamp']) && ($design['stamp'] !== ''), 'the read carries the file\'s stamp');
+
+	$same = pg_office_pptx_slide_pictures($path, 1, $design['stamp']);
+	pg_assert_same(array(true, false, 2), array($same['ok'], $same['changed'], count($same['pictures'])), 'the same file: its pictures');
+
+	$zip = new ZipArchive();
+	$zip->open($path);
+	$zip->addFromString('ppt/slides/slide1.xml', str_replace('Open house', 'Closed', (string) $zip->getFromName('ppt/slides/slide1.xml')));
+	$zip->close();
+	clearstatcache();
+
+	$changed = pg_office_pptx_slide_pictures($path, 1, $design['stamp']);
+	pg_assert_same(array(true, true, array()), array($changed['ok'], $changed['changed'], $changed['pictures']), 'changed since: no pictures, told');
+	pg_assert_same(2, count(pg_office_pptx_slide_pictures($path, 1)['pictures']), 'no stamp asked: as before');
+
+	@unlink($path);
+}
+
+// A picture the browser is never sent (an .emf logo, a .tif) is told in the
+// line over the slides: the slide showed a blank where it stood and nothing
+// said so.
+function test_office_pptx_slides_unreadable_picture_told()
+{
+	$path = office_pptx_slides_package();
+
+	if ($path === '') {
+		pg_assert_true(true, 'no zip extension here');
+		return;
+	}
+
+	pg_assert_false(strpos((string) pg_office_pptx_slides_drawn($path)['left'], 'Pictures that could not be read') !== false, 'PNG pictures are drawn: not told');
+
+	$zip = new ZipArchive();
+	$zip->open($path);
+	$zip->addFromString('ppt/media/logo.emf', "\x01\x00\x00\x00 not a picture the browser is sent");
+	$zip->addFromString('ppt/slides/_rels/slide1.xml.rels', str_replace('../media/image1.png', '../media/logo.emf', (string) $zip->getFromName('ppt/slides/_rels/slide1.xml.rels')));
+	$zip->close();
+
+	$design = pg_office_pptx_slides_drawn($path);
+	pg_assert_contains('Pictures that could not be read (2)', $design['left'], 'both layers of the .emf are told');
+	pg_assert_same(2, pg_office_pptx_slide_pictures($path, 1)['lost'], 'and left out of the slide\'s pictures');
+
+	@unlink($path);
 }

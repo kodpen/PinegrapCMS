@@ -998,11 +998,11 @@ if (!$_POST) {
                         $shipment_select = 'ship_to_id_' . $ship_to_id . '_carrier_' . (int) $shipment_row['id'];
 
                         // A carrier the row keeps as typed has no key; its
-                        // escaped name is its option's value.
+                        // name as typed is its option's value.
                         $shipment_typed = ($shipment['named'] && ($shipment['carrier'] === '')) ? $shipment['carrier_name'] : '';
 
                         if (!$liveform->field_in_session('id')) {
-                            $liveform->assign_field_value($shipment_select, $shipment['named'] ? (($shipment_typed !== '') ? h($shipment_typed) : $shipment['carrier']) : '');
+                            $liveform->assign_field_value($shipment_select, $shipment['named'] ? (($shipment_typed !== '') ? $shipment_typed : $shipment['carrier']) : '');
                         }
 
                         $shipment_status_title = '';
@@ -2069,7 +2069,7 @@ if (!$_POST) {
                                     <p class="form-text fg-secondary mt-3">' . lang(array('string' => 'This will refund the specified amount via {var:1}.', 'vars' => h($refund_service))) . '</p>';
 
         if (is_array($erp_refund)) {
-            $erp_refund_dialog = erp_order_refund_dialog($erp_refund, (int) $_GET['id'], $refunded_amount_cents, $refund_remaining_cents);
+            $erp_refund_dialog = erp_order_refund_dialog($erp_refund, (int) $_GET['id'], $refunded_amount_cents, $refund_remaining_cents, $charged_code);
             if ($erp_refund_dialog !== '') {
                 $output_payment_refund_body = $erp_refund_dialog;
             }

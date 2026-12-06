@@ -123,6 +123,48 @@ function test_wedding_shop_widgets_point_at_each_other()
 	pg_assert_false(strpos($receipt, '__shipping_address_html') !== false, 'nothing is shipped');
 }
 
+// A product's reviews: the page asks for stars from a signed-in buyer and
+// tells the planner; the thread sits right under the product, in review
+// words, and fades in.
+function test_wedding_shop_product_reviews()
+{
+	$d = _test_wds_load();
+	$product = _test_wds_page('product');
+	$c = $product['comments'];
+	pg_assert_same(lang('Review'), $c['label'], 'labelled Review');
+	pg_assert_true($c['rating'] && $c['login'] && $c['allow_new'] && $c['auto_publish'], 'stars, signed in, open, published at once');
+	pg_assert_false(isset($c['email_page']), 'no comment e-mail page: a product page shows a product');
+	pg_assert_same('{{site_email}}', $c['notify_email'], 'the planner is told');
+
+	$order = array();
+	$section = null;
+	foreach ($product['tree']['children'] as $top) {
+		if (($top['props']['tag'] ?? '') !== 'main') continue;
+		foreach ($top['children'] as $n) {
+			$nodes = array();
+			_test_wd_nodes($n, $nodes);
+			foreach ($nodes as $m) {
+				if (isset($m['props']['templateWidget'])) $order[] = $m['props']['templateWidget'];
+				if (($m['props']['templateWidget'] ?? '') === 'product_reviews') $section = $n;
+			}
+		}
+	}
+	pg_assert_same(array('product_detail', 'product_reviews'), $order, 'the reviews right under the product');
+	pg_assert_same('reviews', $section['props']['id'], 'their section is #reviews');
+	pg_assert_same('fade', $section['props']['_fx']['effect'], 'and fades in');
+
+	$w = $d['shop']['widgets']['product_reviews'];
+	pg_assert_same('product', $w['page']);
+	pg_assert_same(array('order' => 'newest', 'featured' => 'none', 'layout' => 'threaded', 'max_depth' => 1, 'per_page' => 10),
+		pg_comments_widget_options($w['config']), 'newest first, one answer deep');
+	$json = json_encode($w['tree'], JSON_UNESCAPED_UNICODE);
+	foreach (array('Customer reviews', 'Review this product', 'Submit review', 'Stop new reviews') as $words) {
+		pg_assert_contains(json_encode(lang($words), JSON_UNESCAPED_UNICODE), $json, "says '$words'");
+	}
+	pg_assert_contains('"comment_rating_input"', $json, 'the stars to give');
+	pg_assert_contains('"comment_has_rating"', $json, 'and the stars given');
+}
+
 function test_wedding_shop_links_and_classes()
 {
 	$d = _test_wds_load();

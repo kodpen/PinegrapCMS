@@ -268,3 +268,41 @@ function test_compare_look_load_side()
 
 	pg_assert_same(array('before', 'after', 'before', '', '', ''), $res, 'the side the chosen revision stands on');
 }
+
+// An outline's tag stands over the element, inside the outline when the
+// element is at the picture's top: the picture's box cuts what is above it.
+function test_compare_look_tag_inside()
+{
+	$res = compare_look_test_node('out = [L.tagInside(0), L.tagInside(17.5), L.tagInside(18), L.tagInside(240), L.tagInside(NaN)];');
+
+	if ($res === null) {
+		return;
+	}
+
+	pg_assert_same(array(true, true, false, false, true), $res, 'the tag goes inside within its own height of the top');
+}
+
+// Choosing a row of "What changed": the open row chosen again closes it;
+// a name opens its element; another row opens that row.
+function test_compare_look_next_chosen()
+{
+	$res = compare_look_test_node('out = ['
+		. ' L.nextChosen(null, 2, ""),'
+		. ' L.nextChosen({ i: 2, node: "" }, 2, ""),'
+		. ' L.nextChosen({ i: 2, node: "h1" }, 2, ""),'
+		. ' L.nextChosen({ i: 2, node: "" }, 2, "h1"),'
+		. ' L.nextChosen({ i: 2, node: "h1" }, 2, "h1"),'
+		. ' L.nextChosen({ i: 2, node: "" }, 3, "")'
+		. '];');
+
+	if ($res === null) {
+		return;
+	}
+
+	pg_assert_same(array('i' => 2, 'node' => ''), $res[0], 'a row opens');
+	pg_assert_same(null, $res[1], 'the open row chosen again closes');
+	pg_assert_same(array('i' => 2, 'node' => ''), $res[2], 'the row of a chosen name goes back to all its elements');
+	pg_assert_same(array('i' => 2, 'node' => 'h1'), $res[3], 'a name opens its element');
+	pg_assert_same(array('i' => 2, 'node' => 'h1'), $res[4], 'the same name stays chosen');
+	pg_assert_same(array('i' => 3, 'node' => ''), $res[5], 'another row opens');
+}

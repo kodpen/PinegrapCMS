@@ -18,14 +18,17 @@ module: record_old_address
 
 ## How does an old name answer?
 - `pg_record_old_address_record()` joins `forms`, so a row whose record is gone, is a draft or has no code answers as an unknown name. When two records held the name, the newest row wins.
-- An old name never draws a page: it answers 301 to the record's address of today, the visitor's query string kept (`pg_record_address_redirect()`).
+- An old name never draws a page: it answers 301 to the record's address of today, the visitor's query string kept (`pg_record_address_redirect()`); beside an address that carries `?r=<code>` (a record with no name today) it is joined with `&` and the address's own `r` wins (`pg_record_address_redirect_location()`, #13395).
 - On a record view page (`/<page>/<old name>`), `pg_sw_route_old_record_address()` checks a public record view, a folder the visitor may open and the view's filters, as a list's redirect does.
 - On a list page with a detail page (`pg_sw_route_record_address()`), the old name goes through the live name's checks.
 - On a classic form list view (`get_page.php`), the visitor must be able to open the form item view page's folder.
 - A failed check answers as an unknown name, so an old name tells no more than a live one.
 - In a list filter, `pg_coll_reference_lookup()` matches an old name byte for byte after the live names and codes, so `?category=<old name>` lists as the name of today does.
 
+## What happens to them when an orphaned form moves to another page?
+- They move with the records: `pg_cf_adopt_form()` (`includes/fn/custom_form.php`) moves every table in `pg_cf_adopt_tables()`, `form_old_address` included once its step ran. Before (#13391) the rows stayed on the deleted page's id and every old name answered as unknown after the move.
+
 ## When do the rows go?
 - With their record: `pg_submitted_form_delete()`, the import undo (`pg_import_unwrite_record()`) and the personal data erasure (`form_old_address` in `pg_privacy_erase_tables()`, the inventory and the form submissions retention rule).
 
-Tests: `tests/record_old_address_test.php`, `tests/privacy_erase_test.php`.
+Tests: `tests/record_old_address_test.php`, `tests/privacy_erase_test.php`, `tests/custom_form_adopt_test.php`.

@@ -233,3 +233,24 @@ function test_api_campaign_profile_screens_share_write()
 	pg_assert_false(strpos($fn, 'USER_ID') !== false, 'no USER_ID in the shared module');
 	pg_assert_false(strpos($fn, 'check_view_access(') !== false, 'no session view check');
 }
+
+function test_api_campaign_profile_converted_problem()
+{
+	$converted = array(7 => 40, 8 => 40);
+
+	pg_assert_same('This profile became a flow; change the flow instead.', api_campaign_profile_converted_problem(7, $converted), 'a converted head is refused');
+	pg_assert_same('This profile became a flow; change the flow instead.', api_campaign_profile_converted_problem('8', $converted), 'a converted follower is refused');
+	pg_assert_same('', api_campaign_profile_converted_problem(9, $converted), 'a profile left is written');
+	pg_assert_same('', api_campaign_profile_converted_problem(0, $converted), 'a new profile is written');
+	pg_assert_same('', api_campaign_profile_converted_problem(7, array()), 'nothing converted on the site');
+}
+
+function test_api_campaign_profile_writes_ask_converted()
+{
+	$source = api_campaign_profiles_test_source('includes/api/resources/campaign_profiles.php');
+
+	pg_assert_contains("require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_profile_switch.php');", $source, 'the switch module is loaded');
+	pg_assert_contains('pg_email_campaign_profile_follow_problem(', $source, 'the followed profile is checked as the form checks it');
+	pg_assert_same(3, substr_count($source, 'api_campaign_profile_converted_fail('), 'update and delete refuse a converted profile (definition and two calls)');
+	pg_assert_contains("'campaign_profile_became_flow'", $source, 'a converted profile answers its own error code');
+}

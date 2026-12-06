@@ -148,6 +148,9 @@ function pg_cf_step_groups($children)
                 'class'    => trim(isset($c['props']['cssClass']) && is_scalar($c['props']['cssClass']) ? (string)$c['props']['cssClass'] : ''),
                 'children' => array(),
             );
+            // "Show this step if", drawn on the break by the field bindings.
+            $rule = _pg_cf_step_rule_attr($c);
+            if ($rule !== '') $cur['rule'] = $rule;
             continue;
         }
         if ($cur === null) $head[] = $c;
@@ -156,6 +159,16 @@ function pg_cf_step_groups($children)
     if ($cur !== null && !empty($cur['children'])) $steps[] = $cur;
 
     return array('head' => $head, 'steps' => $steps);
+}
+
+// The `data-pg-group-rule` a step break carries (pg_cf_apply_field_bindings()
+// draws it from the break's "Show this step if"), '' when none.
+function _pg_cf_step_rule_attr($node)
+{
+    foreach ((isset($node['props']['_attrs']) && is_array($node['props']['_attrs'])) ? $node['props']['_attrs'] : array() as $a) {
+        if (is_array($a) && isset($a['name'], $a['value']) && $a['name'] === 'data-pg-group-rule') return (string)$a['value'];
+    }
+    return '';
 }
 
 /**
@@ -221,9 +234,10 @@ function _pg_cf_apply_steps(&$tree, $draft_key, $nav)
             $inner[] = array('type' => 'content', 'children' => array(), 'props' => array(
                 'contentType' => 'custom_html', 'html' => _pg_cf_steps_nav_html($i, $total)));
         }
+        $step_attrs = array(array('name' => 'data-pg-step', 'value' => (string)($i + 1)));
+        if (isset($s['rule'])) $step_attrs[] = array('name' => 'data-pg-group-rule', 'value' => $s['rule']);
         $kids[] = array('type' => 'semantic', 'children' => $inner, 'props' => array(
-            'tag' => 'fieldset', 'cssClass' => 'pg-cf-step mb-3',
-            '_attrs' => array(array('name' => 'data-pg-step', 'value' => (string)($i + 1)))));
+            'tag' => 'fieldset', 'cssClass' => 'pg-cf-step mb-3', '_attrs' => $step_attrs));
     }
     $tree['children'] = $kids;
     return $total;
@@ -314,7 +328,7 @@ function pg_cf_steps_script()
          . 'var bind=function(){Array.prototype.forEach.call(document.querySelectorAll(".pg-cf-form"),function(form){'
          . 'var steps=Array.prototype.filter.call(form.querySelectorAll("fieldset[data-pg-step]"),function(s){return s.closest("form")===form;});'
          . 'if(steps.length<2||form.getAttribute("data-pg-stepped"))return;form.setAttribute("data-pg-stepped","1");'
-         . 'var prog=form.querySelector("[data-pg-step-progress]"),cur=0;'
+         . 'var prog=form.querySelector("[data-pg-step-progress]"),cur=0,P=window.PgFormRules;'
          // The draft: key, store (null when sessionStorage is refused) and
          // the controls it may hold.
          . 'var key=prog?prog.getAttribute("data-pg-draft"):"",store=null,restart=prog?prog.querySelector("[data-pg-step-restart]"):null;'
@@ -339,11 +353,19 @@ function pg_cf_steps_script()
          . 'else{var n=seen[c.name]||0;seen[c.name]=n+1;if(n<l.length)c.value=l[n];}});'
          . 'if(restart)restart.hidden=false;form.dispatchEvent(new Event("change"));return d;};'
          . 'var usable=function(c){return !c.disabled&&c.type!=="hidden"&&!c.closest("[hidden]:not(fieldset[data-pg-step])");};'
-         . 'var show=function(i,focus){cur=i;steps.forEach(function(s,k){s.hidden=(k!==i);});'
+         // A step "Show this step if" hides (data-pg-rule-off) is left out
+         // of the count, the titles and Back / Next; a hidden step asked
+         // for gives way to the next shown one (PgFormRules.stepPlace()).
+         . 'var place=function(i){var off=steps.map(function(s){return s.hasAttribute("data-pg-rule-off");});'
+         . 'return P?P.stepPlace(off,i):{n:i+1,of:steps.length,prev:i-1,next:(i<steps.length-1?i+1:-1),to:i};};'
+         . 'var show=function(i,focus){var pl=place(i);i=pl.to;cur=i;steps.forEach(function(s,k){s.hidden=(k!==i);});'
+         . 'Array.prototype.forEach.call(steps[i].querySelectorAll("[data-pg-step-back]"),function(b){if(index(b)===i)b.hidden=(pl.prev<0);});'
+         . 'Array.prototype.forEach.call(steps[i].querySelectorAll("[data-pg-step-next]"),function(b){if(index(b)===i)b.hidden=(pl.next<0);});'
          . 'if(prog){var t=prog.querySelector("[data-pg-step-count]");'
-         . 'if(t)t.textContent=t.getAttribute("data-pg-step-text").replace("%1",i+1).replace("%2",steps.length);'
-         . 'var b=prog.querySelector("[data-pg-step-bar]");if(b)b.style.width=((i+1)*100/steps.length)+"%";'
+         . 'if(t)t.textContent=t.getAttribute("data-pg-step-text").replace("%1",pl.n).replace("%2",pl.of);'
+         . 'var b=prog.querySelector("[data-pg-step-bar]");if(b)b.style.width=(pl.n*100/pl.of)+"%";'
          . 'Array.prototype.forEach.call(prog.querySelectorAll("li"),function(li,k){'
+         . 'li.hidden=!!(steps[k]&&steps[k].hasAttribute("data-pg-rule-off"));'
          . 'if(k===i){li.setAttribute("aria-current","step");}else{li.removeAttribute("aria-current");}'
          . 'li.classList.toggle("fw-semibold",k===i);li.classList.toggle("text-body-secondary",k!==i);});}'
          . 'if(focus){var first=Array.prototype.filter.call(steps[i].elements,usable)[0];'
@@ -354,13 +376,13 @@ function pg_cf_steps_script()
          . 'Array.prototype.forEach.call(form.querySelectorAll("[data-pg-step-nav]"),function(n){n.hidden=false;});'
          . 'form.addEventListener("click",function(e){var btn=e.target.closest("[data-pg-step-next],[data-pg-step-back]");'
          . 'if(!btn||!form.contains(btn))return;var k=index(btn);if(k<0)return;'
-         . 'if(btn.hasAttribute("data-pg-step-back")){if(k>0){show(k-1,true);save();}return;}'
+         . 'if(btn.hasAttribute("data-pg-step-back")){var pv=place(k).prev;if(pv>=0){show(pv,true);save();}return;}'
          . 'var bad=Array.prototype.filter.call(steps[k].elements,function(c){return usable(c)&&c.willValidate&&!c.checkValidity();})[0];'
          . 'steps[k].classList.add("was-validated");'
          // The step's refused fields say why in text, as on submit
          // (pg_cf_validation_script()); the browser's bubble without it.
          . 'if(bad){if(form.pgFieldErrors){form.pgFieldErrors(steps[k]);}else{bad.reportValidity();}if(bad.focus)bad.focus();return;}'
-         . 'if(k<steps.length-1){show(k+1,true);save();}});'
+         . 'var nx=place(k).next;if(nx>=0){show(nx,true);save();}});'
          . 'form.addEventListener("submit",function(){var bad=Array.prototype.filter.call(form.elements,function(c){'
          . 'return !c.disabled&&c.willValidate&&!c.checkValidity();})[0];if(bad){var k=index(bad);if(k>=0&&k!==cur)show(k,false);}},true);'
          . 'form.addEventListener("submit",function(e){if(!e.defaultPrevented)drop();});'
@@ -372,6 +394,9 @@ function pg_cf_steps_script()
          . 'var refused=form.querySelector("[aria-invalid=true]"),draft=refused?null:load(),start=refused?index(refused):0;'
          . 'if(draft&&typeof draft.step==="number"&&draft.step>=0&&draft.step<steps.length)start=draft.step;'
          . 'show(start<0?0:start,false);'
+         // An answer that hides or shows a step: the count and the
+         // buttons follow, and a step that went away gives way.
+         . 'var follow=function(){show(cur,false);};form.addEventListener("input",follow);form.addEventListener("change",follow);'
          . 'form.addEventListener("input",save);form.addEventListener("change",save);'
          . '});};'
          . 'if(document.readyState==="loading"){document.addEventListener("DOMContentLoaded",bind);}else{bind();}'

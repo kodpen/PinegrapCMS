@@ -3175,7 +3175,12 @@ function ws_flow_step_task($run, $flow, $step, $node, $owner)
             return;
         }
 
+        // The box's column of the home channel's board: its status opens
+        // the task there; a column gone since, the first "To do".
+        $stage = ($channel && function_exists('ws_task_stage_new_fields')) ? ws_task_stage_new_fields((int) $channel['id'], (int) ($config['stage_id'] ?? 0)) : array();
+
         $made = ws_task_create($owner, array(
+            'status'        => !empty($stage) ? $stage['status'] : 'todo',
             'title'         => $title,
             'description'   => ws_flow_task_description($texts['description'], $marker),
             'priority'      => (string) $config['priority'],
@@ -3193,6 +3198,10 @@ function ws_flow_step_task($run, $flow, $step, $node, $owner)
 
         $task_id = (int) $made['task_id'];
         $unassigned = $people['unassigned'];
+
+        if (!empty($stage)) {
+            ws_task_stage_place($task_id, $stage);
+        }
     }
 
     // Counted from the claim this request made a moment ago, which the
@@ -3268,6 +3277,11 @@ function ws_flow_step_recheck($step)
     // An agent box waiting for the agent's answer (flow_agent_box.php).
     if (function_exists('ws_step_agent_key_request') && (ws_step_agent_key_request($step['wait_key']) > 0)) {
         return ws_step_agent_recheck($step);
+    }
+
+    // An assistant's job box waiting for its job (assist_jobs.php).
+    if (function_exists('ws_assist_recheck') && (ws_step_assist_key_job($step['wait_key']) > 0)) {
+        return ws_assist_recheck($step);
     }
 
     // A table box waiting for its table's owner to be back (steps.php).
@@ -3903,6 +3917,12 @@ function ws_flow_run_cancel($viewer, $run)
 
     ws_flow_anchor_run_ended($run, 'cancelled');
 
+    // The assistants' jobs of the run end with it: their cards stop working
+    // and the box takes the next run's job (assist_jobs.php).
+    if (function_exists('ws_assist_jobs_end_with_run')) {
+        ws_assist_jobs_end_with_run((int) $run['id']);
+    }
+
     // A box that opened a task says that the task stays, a box that asked
     // for an approval that its request stays open; any other box only that
     // it was cancelled. A box another request made ready meanwhile is
@@ -4124,6 +4144,10 @@ function ws_flow_runs_cancel_ids($ids, $text)
 
         if ((int) mysqli_affected_rows(db::$con) === 1) {
             ws_flow_anchor_run_ended($run, 'cancelled');
+
+            if (function_exists('ws_assist_jobs_end_with_run')) {
+                ws_assist_jobs_end_with_run((int) $run['id']);
+            }
         }
     }
 

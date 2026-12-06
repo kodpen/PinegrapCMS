@@ -563,6 +563,25 @@ function ws_change_types()
         ),
     );
 
+    // A page's and a record's translations, one field a target language
+    // (assist_translation.php); none on a site that translates nothing.
+    if (function_exists('ws_assist_tr_types')) {
+        $types += ws_assist_tr_types(ws_assist_tr_languages());
+    }
+
+    // A design page's words and the review dates of pages and records
+    // (assist_page_text.php, assist_review.php); review dates only where
+    // the site keeps them.
+    if (function_exists('ws_assist_pt_types')) {
+        $types += ws_assist_pt_types() + ws_assist_rd_types_offered();
+    }
+
+    // A comment answered, published or hidden, and an address not found
+    // sent on to a page (assist_upkeep.php).
+    if (function_exists('ws_assist_up_types_offered')) {
+        $types += ws_assist_up_types_offered();
+    }
+
     // Kinds of record the site does not run are not offered.
     if (!defined('ECOMMERCE') || (ECOMMERCE !== true)) {
         unset($types['product'], $types['stock'], $types['order'], $types['product_group'], $types['variant_set'], $types['offer']);
@@ -625,6 +644,21 @@ function ws_change_types()
     // added them (the order screen asks the same way).
     if (isset($types['order']) && function_exists('waf_table_has_column') && !waf_table_has_column('orders', 'notes')) {
         unset($types['order']['fields']['notes']);
+    }
+
+    // A new form, made as a draft page holding it (assist_form_new.php).
+    if (function_exists('ws_assist_fn_kinds')) {
+        $types += ws_assist_fn_kinds();
+    }
+
+    // A new record and a new product of an assistant's job (assist_record_new.php).
+    if (function_exists('ws_assist_rn_kinds')) {
+        $types += ws_assist_rn_kinds($types);
+    }
+
+    // A new page made as a draft, and the draft published (assist_page_new.php).
+    if (function_exists('ws_assist_pn_kinds')) {
+        $types += ws_assist_pn_kinds();
     }
 
     return $types;
@@ -806,6 +840,14 @@ function ws_change_value($field, $value)
 
             return is_array($rules) ? $rules : null;
 
+        case 'texts':
+            // [at most, longest]: an object of string id => translation.
+            return ws_assist_tr_value($field, $value);
+
+        case 'words':
+            // [at most, longest]: an object of "<node id>:<field>" => text.
+            return ws_assist_pt_value($field, $value);
+
         case 'answers':
             // [at most, longest]: an object of field name => answer.
             if (!is_array($value) || empty($value) || (count($value) > (int) $field[1][0])) {
@@ -923,6 +965,10 @@ function ws_change_value($field, $value)
             }
 
             return array_values($ids);
+
+        // A new form's fields (assist_form_new.php).
+        case 'form_fields':
+            return function_exists('ws_assist_fn_value') ? ws_assist_fn_value($field, $value) : null;
     }
 
     return null;
@@ -1496,7 +1542,7 @@ function ws_change_variant_set_labels($rows)
 
     if ($attribute_ids) {
         foreach ((array) db_items("SELECT id, name, label FROM product_attributes WHERE id IN (" . implode(',', $attribute_ids) . ")") as $item) {
-            $out['attributes'][(int) $item['id']] = ((string) $item['label'] !== '') ? (string) $item['label'] : (string) $item['name'];
+            $out['attributes'][(int) $item['id']] = pg_product_attribute_title($item['label'], $item['name']);
         }
     }
 
@@ -1665,6 +1711,12 @@ function ws_change_current_value($field, $row)
         case 'answers':
             return array_map('strval', (array) $raw);
 
+        case 'texts':
+            return ws_assist_tr_map($raw);
+
+        case 'words':
+            return ws_assist_pt_map($raw);
+
         // A sales quote's account: one id, as the field takes it.
         case 'ids':
             return ((int) $raw > 0) ? array((int) $raw) : array();
@@ -1679,6 +1731,10 @@ function ws_change_current_value($field, $row)
             $raw = trim((string) $raw);
 
             return (strpos($raw, '0000-00-00') === 0) ? '' : $raw;
+
+        // A new form's fields, as read back from the form.
+        case 'form_fields':
+            return is_array($raw) ? $raw : array();
 
         default:
             return trim((string) $raw);
@@ -1804,10 +1860,40 @@ function ws_change_record($type, $id)
         }
     }
 
+    // A page's or a record's texts and their translations.
+    if (function_exists('ws_assist_tr_kinds') && isset(ws_assist_tr_kinds()[$type])) {
+        $row = ws_assist_tr_record($type, $row);
+    }
+
+    // A design page's words, an item's review date.
+    if (function_exists('ws_assist_pt_record_of')) {
+        $row = ws_assist_pt_record_of($type, $row);
+    }
+
+    // A comment's reply, the page a logged address is sent to.
+    if (function_exists('ws_assist_up_record')) {
+        $row = ws_assist_up_record($type, $row);
+    }
+
     // A text file's words, for a change to them to be laid against.
     if ($type === 'file') {
         $text = (function_exists('ws_file_is_text') && ws_file_is_text($row['name'])) ? ws_file_text_read($row['id'], true) : null;
         $row['content'] = is_string($text) ? $text : '';
+    }
+
+    // A new form's page, with its form as made.
+    if (function_exists('ws_assist_fn_record_of')) {
+        $row = ws_assist_fn_record_of($type, $row);
+    }
+
+    // A new record's collection and answers.
+    if (function_exists('ws_assist_rn_record_of')) {
+        $row = ws_assist_rn_record_of($type, $row);
+    }
+
+    // A new page's draft state.
+    if (function_exists('ws_assist_pn_record_of')) {
+        $row = ws_assist_pn_record_of($type, $row);
     }
 
     return $row;
@@ -2038,6 +2124,25 @@ function ws_change_allowed($viewer, $type, $record_id = 0)
         return false;
     }
 
+    // Translations: a manager's, on a record whose folder they may edit.
+    if (function_exists('ws_assist_tr_kinds') && isset(ws_assist_tr_kinds()[$type])) {
+        return ws_assist_tr_allowed($viewer, $type, $record_id);
+    }
+
+    // A page's words: a full designer's; a review date: roles 0 to 2.
+    $assist = function_exists('ws_assist_pt_allowed') ? ws_assist_pt_allowed($viewer, $type) : null;
+
+    if ($assist !== null) {
+        return $assist;
+    }
+
+    // A comment: whoever edits its page's folder; a redirect: roles 0 to 2.
+    $upkeep = function_exists('ws_assist_up_allowed') ? ws_assist_up_allowed($viewer, $type, $record_id) : null;
+
+    if ($upkeep !== null) {
+        return $upkeep;
+    }
+
     if ($type === 'channel') {
         $channel = ws_channel($record_id);
 
@@ -2104,6 +2209,28 @@ function ws_change_allowed($viewer, $type, $record_id = 0)
         return false;
     }
 
+    // A new form: a full designer's (assist_form_new.php).
+    $form = function_exists('ws_assist_fn_allowed') ? ws_assist_fn_allowed($viewer, $type, $record_id) : null;
+
+    if ($form !== null) {
+        return $form;
+    }
+
+    // A new record taken back: whoever may edit its collection's folder
+    // (assist_record_new.php).
+    $record = function_exists('ws_assist_rn_allowed') ? ws_assist_rn_allowed($viewer, $type, $record_id) : null;
+
+    if ($record !== null) {
+        return $record;
+    }
+
+    // A new page and its publishing: a full designer's (assist_page_new.php).
+    $page = function_exists('ws_assist_pn_allowed') ? ws_assist_pn_allowed($viewer, $type, $record_id) : null;
+
+    if ($page !== null) {
+        return $page;
+    }
+
     return true;
 }
 
@@ -2121,6 +2248,26 @@ function ws_change_allowed($viewer, $type, $record_id = 0)
 function ws_change_check($viewer, $type, $action, $record, $values)
 {
     switch ($type) {
+
+        // Each text altered is the record's, not a reviewed translation,
+        // and passes the check an engine's answer passes.
+        case 'translation':
+        case 'record_translation':
+            return is_array($record) ? ws_assist_tr_check($record, (array) $values) : '';
+
+        // A design page, its texts still there, only words changed.
+        case 'page_text':
+            return is_array($record) ? ws_assist_pt_check($record, (array) $values) : '';
+
+        // An item Content review keeps a date for.
+        case 'review_date':
+        case 'record_review_date':
+            return is_array($record) ? ws_assist_rd_check($type, $record, (array) $values) : '';
+
+        // A comment of a page's thread; a redirect to a page of the site.
+        case 'comment':
+        case 'redirect':
+            return is_array($record) ? ws_assist_up_check($type, $record, (array) $values) : '';
 
         // A product or a group in the Recycle Bin is only restored or deleted
         // for good from the panel; the product screens and the quick edit
@@ -2367,7 +2514,7 @@ function ws_change_check($viewer, $type, $action, $record, $values)
                 return lang('You may not publish calendar events.');
             }
 
-            return '';
+            return ws_change_calendar_event_room_refusal($record, $values);
 
         case 'task':
             if (!ws_can_edit_task($viewer, $record)) {
@@ -2394,6 +2541,20 @@ function ws_change_check($viewer, $type, $action, $record, $values)
             }
 
             return '';
+
+        // A new form: its fields, a free name, a design; taken back unsent.
+        case 'form_new':
+            return function_exists('ws_assist_fn_check') ? ws_assist_fn_check($action, $record, (array) $values) : '';
+
+        // A new record of a collection, a new product (assist_record_new.php).
+        case 'record_new':
+        case 'product_new':
+            return function_exists('ws_assist_rn_check') ? ws_assist_rn_check($viewer, $type, $action, $record, (array) $values) : '';
+
+        // A new page from its template, a draft published (assist_page_new.php).
+        case 'page_new':
+        case 'page_publish':
+            return function_exists('ws_assist_pn_check') ? ws_assist_pn_check($viewer, $type, $action, $record, (array) $values) : '';
     }
 
     return '';
@@ -2773,6 +2934,35 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
                     $to = array_merge($from, $to);
                 }
 
+                // Translations by string id: only texts the record has,
+                // laid over the ones it holds.
+                if ($field[0] === 'texts') {
+                    $merged = ws_assist_tr_merge($from, $to);
+
+                    if (!empty($merged['unknown'])) {
+                        return $refuse(lang(array('string' => 'The record has no text with the id {var:1}. Read it again for its texts.', 'vars' => implode(', ', $merged['unknown']))));
+                    }
+
+                    $to = $merged['to'];
+                }
+
+                // A page's words: only the texts that change, beside what
+                // the page holds now.
+                if ($field[0] === 'words') {
+                    $pair = ws_assist_pt_pair($from, $to);
+
+                    if (!empty($pair['unknown'])) {
+                        return $refuse(lang('A text of this change is no longer on the page. Ask the assistant again.'));
+                    }
+
+                    $from = $pair['from'];
+                    $to = $pair['to'];
+
+                    if (empty($to)) {
+                        continue;
+                    }
+                }
+
                 // What the record already holds is not a change.
                 if (($field[3] !== '') && ($from === $to)) {
                     continue;
@@ -2938,11 +3128,13 @@ function ws_changes_store($request, $message_id, $rows)
     $now = time();
     $task_id = (int) ($request['task_id'] ?? 0);
     $on_task = function_exists('ws_delegation_ready') && ws_delegation_ready();
+    // A proposal of an assistant's job is marked with it (assist_jobs.php).
+    $job_id = (int) ($request['assist_job_id'] ?? 0);
 
     foreach ($rows as $row) {
         $snapshot = ($row['snapshot'] !== null) ? json_encode($row['snapshot'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PARTIAL_OUTPUT_ON_ERROR) : null;
 
-        db("INSERT INTO ws_ai_changes (request_id, channel_id, message_id, " . ($on_task ? 'task_id, ' : '') . "requested_by, record_type, action, record_id, fields, reason, snapshot, created_at)
+        db("INSERT INTO ws_ai_changes (request_id, channel_id, message_id, " . ($on_task ? 'task_id, ' : '') . "requested_by, record_type, action, record_id, fields, reason, snapshot, created_at" . (($job_id > 0) ? ', assist_job_id' : '') . ")
             VALUES (
                 '" . (int) $request['id'] . "',
                 '" . (int) $request['channel_id'] . "',
@@ -2955,7 +3147,7 @@ function ws_changes_store($request, $message_id, $rows)
                 '" . e(json_encode($row['fields'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)) . "',
                 '" . e($row['reason']) . "',
                 " . (($snapshot !== null) ? "'" . e($snapshot) . "'" : 'NULL') . ",
-                '" . $now . "')");
+                '" . $now . "'" . (($job_id > 0) ? ", '" . $job_id . "'" : '') . ")");
     }
 }
 
@@ -3052,6 +3244,15 @@ function ws_change_show($type, $name, $value, $limit = 300)
 
             return empty($lines) ? lang('(empty)') : implode(', ', $lines);
 
+        // A page's texts as the visitor reads them, markup dropped.
+        case 'words':
+            return ws_assist_pt_show($value, $limit);
+
+        case 'texts':
+            $count = count(array_filter((array) $value, 'strlen'));
+
+            return lang(array('string' => '{var:1} texts', 'vars' => $count));
+
         case 'answers':
             $pairs = array();
 
@@ -3082,6 +3283,10 @@ function ws_change_show($type, $name, $value, $limit = 300)
 
         case 'enum':
             return ws_change_enum_label($type, $value);
+
+        // A new form's fields: how many and their labels.
+        case 'form_fields':
+            return function_exists('ws_assist_fn_show') ? ws_assist_fn_show($value, $limit) : '';
     }
 
     // Descriptions may carry markup: the card shows the words.
@@ -3402,6 +3607,14 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
             }
         }
 
+        // A comment or an address not found has no tag: its words name it,
+        // and a job's change says what it does ("Comment · hide").
+        $upkeep = (function_exists('ws_assist_up_change_label') && $sees) ? ws_assist_up_change_label($row) : '';
+
+        if (($label === '') && ($upkeep !== '') && ($types[$type]['tag'] === '')) {
+            $label = ws_assist_up_record_label($type, (int) $row['record_id']);
+        }
+
         $warning = '';
 
         if ($sees && $cancels) {
@@ -3415,9 +3628,10 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
         $pending = ($row['status'] === 'pending');
         $record_html = '';
 
-        // Applied at once within the tier the channel allows the agent
-        // (agent_tiers.php): a member who may change the record may undo it.
-        $by_agent = ((string) ($row['applied_by_kind'] ?? 'user') === 'app');
+        // Applied at once within the tier the channel allows the agent, or
+        // by an assistant's job (agent_tiers.php): a member who may change
+        // the record may undo it.
+        $by_agent = in_array((string) ($row['applied_by_kind'] ?? 'user'), ws_agent_undo_kinds(), true);
         $can_undo = $by_agent && !empty($can_post[$place]) && $sees && ws_agent_undo_open($row, time())
             && (ws_agent_undo_reverse($row, $types) !== null) && ws_change_allowed($viewer, $type, (int) $row['record_id']);
 
@@ -3449,7 +3663,7 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
         $out[(int) $row[$by]][] = array(
             'id'           => (int) $row['id'],
             'type'         => $type,
-            'type_label'   => $types[$type]['label'],
+            'type_label'   => ($upkeep !== '') ? $upkeep : $types[$type]['label'],
             'action'       => $action,
             'action_label' => $action_labels[$action] ?? '',
             'record_html'  => $record_html,
@@ -3507,8 +3721,22 @@ function ws_change_apply_check($viewer, $change_id)
         return $fail(lang('That proposal could not be found.'));
     }
 
+    // A trial's proposal is never written, on any path (assist_trial.php).
+    $trial = function_exists('ws_assist_trial_refusal') ? ws_assist_trial_refusal($change) : '';
+
+    if ($trial !== '') {
+        return $fail($trial);
+    }
+
     if ($change['status'] !== 'pending') {
         return $fail(lang('Somebody has already decided about this proposal.'));
+    }
+
+    // An assistant's job whose box names who decides (assist_deciders.php).
+    $assist = function_exists('ws_assist_decide_check') ? ws_assist_decide_check($viewer, $change, 'apply') : null;
+
+    if (is_array($assist)) {
+        return $assist;
     }
 
     // Proposed by Claude, by Pinegrap AI (ai.php) or by an application
@@ -3580,6 +3808,14 @@ function ws_change_apply_check($viewer, $change_id)
         }
     }
 
+    // An assistant's job applying its own change: a record with a check of
+    // its instruction not met stays proposed (assist_record_new.php).
+    $held = function_exists('ws_assist_rn_apply_refusal') ? ws_assist_rn_apply_refusal($change) : '';
+
+    if ($held !== '') {
+        return $fail($held);
+    }
+
     return array('ok' => true, 'error' => '', 'stale' => false, 'change' => $change, 'mcp' => $mcp, 'channel' => $channel);
 }
 
@@ -3633,8 +3869,12 @@ function ws_change_apply_record_check($viewer, $change)
         // whichever of the two the stored proposal names.
         $was = (($field[0] === 'date') && ($item['from'] === '0000-00-00')) ? '' : $item['from'];
 
+        // A page's words are compared at the texts the change names.
+        $now = ($field[3] !== '') ? ws_change_current_value($field, $record) : null;
+        $now = ($field[0] === 'words') ? ws_assist_pt_now((array) $now, $was) : $now;
+
         $moved = (($action === 'update') || ($action === 'delete')) && ($field[3] !== '')
-            && (ws_change_current_value($field, $record) !== $was);
+            && ($now !== $was);
 
         // A record the change names (a product for a group, a parent group)
         // that is gone since.
@@ -3687,16 +3927,28 @@ function ws_change_apply_record_check($viewer, $change)
  *
  * @param array $viewer
  * @param int   $change_id
- * @param bool  $by_app   applied at once within the tier the channel allows
- *                        the agent that proposed it (agent_tiers.php): kept
- *                        as applied by the agent, so a member may undo it
+ * @param bool|string $by_app applied at once, kept so a member may undo it:
+ *                            true (or 'app') within the tier the channel
+ *                            allows the agent that proposed it
+ *                            (agent_tiers.php), 'assist' by an assistant's
+ *                            job as its box allows (assist_jobs.php)
  * @return array ok, error, stale, decision_id
  */
 function ws_change_apply($viewer, $change_id, $by_app = false)
 {
+    $by_kind = ($by_app === 'assist') ? 'assist' : ($by_app ? 'app' : '');
+
     $fail = function ($error, $stale = false) {
         return array('ok' => false, 'error' => $error, 'stale' => $stale, 'decision_id' => 0);
     };
+
+    // A person's approval of an assistant's job whose box names who decides
+    // (assist_deciders.php): counted there, written once it is complete.
+    $assist = (($by_kind === '') && function_exists('ws_assist_decide')) ? ws_assist_decide($viewer, $change_id, 'apply') : null;
+
+    if (is_array($assist)) {
+        return $assist;
+    }
 
     $check = ws_change_apply_check($viewer, $change_id);
 
@@ -3726,6 +3978,7 @@ function ws_change_apply($viewer, $change_id, $by_app = false)
                 decided_by = '" . (int) $viewer['id'] . "', decided_at = '" . time() . "'
             WHERE id = '" . (int) $change['id'] . "'");
         ws_message_touch($change['message_id']);
+        ws_change_told_job($change);
     };
 
     if ($mcp) {
@@ -3762,7 +4015,17 @@ function ws_change_apply($viewer, $change_id, $by_app = false)
     $fields = $laid['fields'];
     $values = $laid['values'];
 
+    // A comment's reply is written as the person an assistant's job runs
+    // for (assist_upkeep.php), so its writer is told which change it is.
+    if (function_exists('ws_assist_up_in_hand')) {
+        ws_assist_up_in_hand($change);
+    }
+
     $done = ws_change_write($viewer, $type, $action, $record, $values, false);
+
+    if (function_exists('ws_assist_up_in_hand')) {
+        ws_assist_up_in_hand(array());
+    }
 
     if (!$done['ok']) {
         $release('failed', $done['error']);
@@ -3776,6 +4039,7 @@ function ws_change_apply($viewer, $change_id, $by_app = false)
         db("UPDATE ws_ai_changes SET status = 'applied', error = '', record_id = '" . $record_id . "',
                 decided_by = '" . (int) $viewer['id'] . "', decided_at = '" . time() . "'
             WHERE id = '" . (int) $change['id'] . "'");
+        ws_change_told_job($change);
 
         return array('ok' => true, 'error' => '', 'stale' => false, 'decision_id' => 0);
     }
@@ -3789,10 +4053,16 @@ function ws_change_apply($viewer, $change_id, $by_app = false)
 
     // Undo is offered only for what it can put back (a saved canvas is not:
     // the file is binned in Files instead).
-    if ($by_app) {
-        $body .= ' ' . ((ws_agent_undo_reverse(array_merge($change, array('record_id' => $record_id)), $types) !== null)
+    $undoable = ($by_kind !== '') && (ws_agent_undo_reverse(array_merge($change, array('record_id' => $record_id)), $types) !== null);
+
+    if ($by_kind === 'app') {
+        $body .= ' ' . ($undoable
             ? lang(array('string' => 'Applied at once within the tier this channel allows {var:1}; a member may undo it for 7 days.', 'vars' => ws_change_proposer($change)))
             : lang(array('string' => 'Applied at once within the tier this channel allows {var:1}.', 'vars' => ws_change_proposer($change))));
+    } elseif ($by_kind === 'assist') {
+        $body .= ' ' . ($undoable
+            ? lang('Applied at once as the job\'s permissions allow; it may be undone on the work card for 7 days.')
+            : lang('Applied at once as the job\'s permissions allow.'));
     }
 
     $sent = ws_message_send($viewer, $channel, mb_substr($body, 0, WS_MESSAGE_MAX), array('kind' => 'decision', 'parent_id' => (int) $change['message_id']));
@@ -3808,12 +4078,26 @@ function ws_change_apply($viewer, $change_id, $by_app = false)
     }
 
     db("UPDATE ws_ai_changes SET status = 'applied', error = '', record_id = '" . $record_id . "', decision_message_id = '" . $decision_id . "',
-            decided_by = '" . (int) $viewer['id'] . "', decided_at = '" . time() . "'" . ($by_app ? ", applied_by_kind = 'app'" : '') . "
+            decided_by = '" . (int) $viewer['id'] . "', decided_at = '" . time() . "'" . (($by_kind !== '') ? ", applied_by_kind = '" . $by_kind . "'" : '') . "
         WHERE id = '" . (int) $change['id'] . "'");
 
     ws_message_touch($change['message_id']);
+    ws_change_told_job($change);
 
     return array('ok' => true, 'error' => '', 'stale' => false, 'decision_id' => $decision_id);
+}
+
+/**
+ * Tells the assistant's job a proposal of it came from that it was decided,
+ * went stale or failed (assist_jobs.php); nothing for any other proposal.
+ *
+ * @param array $change ws_ai_changes row
+ */
+function ws_change_told_job($change)
+{
+    if (((int) ($change['assist_job_id'] ?? 0) > 0) && function_exists('ws_assist_job_changed')) {
+        ws_assist_job_changed($change);
+    }
 }
 
 /**
@@ -4114,7 +4398,7 @@ function ws_change_write($viewer, $type, $action, $record, $values, $as_job = fa
  */
 function ws_change_stuck_sql($now, $limit)
 {
-    return "SELECT id, message_id FROM ws_ai_changes
+    return "SELECT * FROM ws_ai_changes
         WHERE status = 'applying' AND action <> 'bulk'
             AND IF(decided_at > 0, decided_at, created_at) < '" . ((int) $now - WS_CHANGE_APPLYING_TIMEOUT) . "'
         ORDER BY id LIMIT " . max(1, (int) $limit);
@@ -4156,6 +4440,7 @@ function ws_change_sweep_stuck($limit = 20)
         if (mysqli_affected_rows(db::$con) === 1) {
             $marked++;
             ws_message_touch($row['message_id']);
+            ws_change_told_job($row);
         }
     }
 
@@ -4189,6 +4474,13 @@ function ws_change_dismiss_check($viewer, $change_id)
 
     if ($change['status'] !== 'pending') {
         return $fail(lang('Somebody has already decided about this proposal.'));
+    }
+
+    // An assistant's job whose box names who decides (assist_deciders.php).
+    $assist = function_exists('ws_assist_decide_check') ? ws_assist_decide_check($viewer, $change, 'dismiss') : null;
+
+    if (is_array($assist)) {
+        return array('ok' => $assist['ok'], 'error' => $assist['error'], 'change' => $assist['ok'] ? $change : null);
     }
 
     if (((int) $change['requested_by'] !== (int) $viewer['id']) && ((int) $viewer['role'] >= 3)) {
@@ -4225,6 +4517,13 @@ function ws_change_dismiss_check($viewer, $change_id)
  */
 function ws_change_dismiss($viewer, $change_id)
 {
+    // A refusal on an assistant's job whose box names who decides.
+    $assist = function_exists('ws_assist_decide') ? ws_assist_decide($viewer, $change_id, 'dismiss') : null;
+
+    if (is_array($assist)) {
+        return array('ok' => $assist['ok'], 'error' => $assist['error']);
+    }
+
     $check = ws_change_dismiss_check($viewer, $change_id);
 
     if (!$check['ok']) {
@@ -4242,6 +4541,7 @@ function ws_change_dismiss($viewer, $change_id)
     }
 
     ws_message_touch($change['message_id']);
+    ws_change_told_job($change);
 
     return array('ok' => true, 'error' => '');
 }
@@ -5745,6 +6045,70 @@ function ws_change_write_offer($viewer, $action, $record, $values)
     pg_announce('offer.updated', array('id' => $id, 'code' => (string) $record['code'], 'enabled' => ($enabled === 'enabled')));
 
     return array('ok' => true, 'error' => '', 'id' => $id);
+}
+
+/**
+ * The times a change gives a stored calendar event, or null when it leaves
+ * them as they are (a new event, no time sent, the same times sent).
+ *
+ * @return array|null start, end as Y-m-d H:i:s
+ */
+function ws_change_calendar_event_move($record, $values)
+{
+    if (!is_array($record) || (!isset($values['start_time']) && !isset($values['end_time']))) {
+        return null;
+    }
+
+    $stored_start = date('Y-m-d H:i:s', strtotime((string) $record['start_time']));
+    $stored_end = date('Y-m-d H:i:s', strtotime((string) $record['end_time']));
+    $start = isset($values['start_time']) ? date('Y-m-d H:i:s', strtotime((string) $values['start_time'])) : $stored_start;
+    $end = isset($values['end_time']) ? date('Y-m-d H:i:s', strtotime((string) $values['end_time'])) : $stored_end;
+
+    if (($start === $stored_start) && ($end === $stored_end)) {
+        return null;
+    }
+
+    return array($start, $end);
+}
+
+/**
+ * Why a change may not move a calendar event, as the event screen and the
+ * external API (api_calendar_event_rooms_or_fail()) refuse it: a room the
+ * event books is held by another event at the new times, or the event
+ * repeats and books a room, which only its own screen checks repeat by
+ * repeat. Empty when the move is allowed or nothing moves.
+ *
+ * @return string
+ */
+function ws_change_calendar_event_room_refusal($record, $values)
+{
+    $move = ws_change_calendar_event_move($record, $values);
+
+    if ($move === null) {
+        return '';
+    }
+
+    $rooms = (array) db_items("SELECT calendar_event_locations.id, calendar_event_locations.name
+        FROM calendar_events_calendar_event_locations_xref
+        INNER JOIN calendar_event_locations
+            ON calendar_event_locations.id = calendar_events_calendar_event_locations_xref.calendar_event_location_id
+        WHERE calendar_events_calendar_event_locations_xref.calendar_event_id = '" . (int) $record['id'] . "'");
+
+    if (empty($rooms)) {
+        return '';
+    }
+
+    if ((int) ($record['recurrence'] ?? 0) === 1) {
+        return lang('This repeating event books a room. Move it on its own screen, which checks every repeat against the room\'s other bookings.');
+    }
+
+    foreach ($rooms as $room) {
+        if (check_calendar_event_location_availability($room['id'], $move[0], $move[1], (string) (int) $record['id']) !== 'available') {
+            return lang(array('string' => 'The room {var:1} is booked by another event at that time.', 'vars' => (string) $room['name']));
+        }
+    }
+
+    return '';
 }
 
 /**

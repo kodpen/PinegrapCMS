@@ -18,7 +18,8 @@
 // credential: it is 32 random bytes kept in the account's encrypted
 // credentials, compared in constant time, and never shown on any screen.
 //
-// What it checks, in order: a POST; an account that exists; an account that is
+// What it checks, in order: a POST; an address under its rate (300 a
+// minute); an account that exists; an account that is
 // switched on, brings orders in, whose connector reads webhooks and that has a
 // webhook registered; the key; a body of at most 4 MiB that is JSON. Each
 // refusal is a status code and a JSON body that says no more than that.
@@ -62,6 +63,12 @@ function mp_webhook_url($account_id) {
 function mp_webhook_receive() {
 
 	$method = isset($_SERVER['REQUEST_METHOD']) ? strtoupper((string)$_SERVER['REQUEST_METHOD']) : '';
+
+	if (($method === 'POST') && mp_webhook_throttled()) {
+
+		mp_webhook_answer(429, array('ok' => false));
+
+	}
 
 	$account_id = (isset($_GET['account']) && is_scalar($_GET['account'])) ? (int)$_GET['account'] : 0;
 
@@ -143,6 +150,51 @@ function mp_webhook_receive() {
 
 }
 
+// How many deliveries one address may post in a minute.
+function mp_webhook_per_minute() {
+
+	return 300;
+
+}
+
+// Whether the calling address is over its allowance, on a bucket of its own.
+// Counted here, as the firewall's own limits are off in monitor mode, and its
+// offence counter then bans nobody. An address the firewall does not count
+// (allow-listed) is never held back.
+function mp_webhook_throttled() {
+
+	if (!function_exists('waf_rate_exceeded') || !function_exists('waf_client_ip')
+		|| !function_exists('waf_ip_subject') || !function_exists('waf_ip_is_counted')) {
+
+		return false;
+
+	}
+
+	$ip = (string)waf_client_ip();
+
+	if (($ip === '') || !waf_ip_is_counted($ip)
+		|| !waf_rate_exceeded(waf_ip_subject($ip), 'marketplace_webhook', mp_webhook_per_minute(), 60)) {
+
+		return false;
+
+	}
+
+	if (function_exists('waf_log_event') && isset(db::$con) && db::$con) {
+
+		waf_log_event('rate', 'rate-marketplace-webhook', 'rate', 5, 'marketplace_webhook.php', mp_webhook_per_minute() . '/1min');
+
+	}
+
+	if (function_exists('waf_text_log')) {
+
+		waf_text_log('DENY', $ip, array('status' => 429, 'rule' => 'rate-marketplace-webhook'));
+
+	}
+
+	return true;
+
+}
+
 // Tell the firewall that this address presented a wrong key.
 //
 // The weight the API gives a wrong secret (api_offence() in
@@ -180,7 +232,8 @@ function mp_webhook_offence() {
 // is looked at. Removing a webhook here drops its id and its key, and every
 // registration makes a new key, so a webhook removed here but still alive over
 // there (the removal answered as gone, or the id was dropped some other way)
-// is refused now and keeps being refused after a later registration.
+// is refused now, and after a later registration its key is still refused as
+// removed (403, mp_webhook_dropped()) rather than as a wrong one.
 function mp_webhook_gate($method, $account, $presented_key) {
 
 	if ($method !== 'POST') {
@@ -210,13 +263,74 @@ function mp_webhook_gate($method, $account, $presented_key) {
 	$stored = (isset($account['credentials']['webhook_key']) && is_string($account['credentials']['webhook_key']))
 		? $account['credentials']['webhook_key'] : '';
 
-	if ($stored === '' || !hash_equals($stored, (string)$presented_key)) {
+	if ($stored !== '' && hash_equals($stored, (string)$presented_key)) {
 
-		return 401;
+		return 0;
 
 	}
 
-	return 0;
+	// The key of a webhook removed here, presented by one still alive at the
+	// marketplace after a later registration: refused as removed, not as a
+	// wrong key, so it is no firewall offence. Five offences ban the
+	// marketplace's sending address, and with it the deliveries of the
+	// account's current webhook.
+	foreach (mp_webhook_retired_keys($account['credentials']) as $retired) {
+
+		if ((string)$presented_key !== '' && hash_equals($retired, (string)$presented_key)) {
+
+			return 403;
+
+		}
+
+	}
+
+	return 401;
+
+}
+
+// How many dropped keys an account remembers.
+function mp_webhook_retired_limit() {
+
+	return 5;
+
+}
+
+// The keys of webhooks removed from this account, oldest first: the
+// credentials' webhook_retired, space-separated (a key is URL-safe and holds
+// no space).
+function mp_webhook_retired_keys($credentials) {
+
+	$list = (is_array($credentials) && isset($credentials['webhook_retired']) && is_string($credentials['webhook_retired']))
+		? $credentials['webhook_retired'] : '';
+
+	return array_values(array_filter(explode(' ', $list), 'strlen'));
+
+}
+
+// The credentials once the webhook is removed: its id and key dropped, the key
+// kept among the last retired ones so the receiver still knows it
+// (mp_webhook_gate()). Pure.
+function mp_webhook_dropped($credentials) {
+
+	$credentials = (array)$credentials;
+
+	$key = (isset($credentials['webhook_key']) && is_string($credentials['webhook_key'])) ? trim($credentials['webhook_key']) : '';
+
+	unset($credentials['webhook_id'], $credentials['webhook_key']);
+
+	if ($key === '' || strpos($key, ' ') !== false) {
+
+		return $credentials;
+
+	}
+
+	$retired = array_values(array_diff(mp_webhook_retired_keys($credentials), array($key)));
+
+	$retired[] = $key;
+
+	$credentials['webhook_retired'] = implode(' ', array_slice($retired, -mp_webhook_retired_limit()));
+
+	return $credentials;
 
 }
 

@@ -115,6 +115,53 @@ function pg_store_arrival_date_delete($arrival_date_id)
 }
 
 /**
+ * The query for the shipping cut-off of a requested arrival day and a
+ * shipping method: the latest cut-off of an arrival date on that day the
+ * checkout offers (pg_arrival_dates_offered_sql()). A disabled, ended or
+ * not yet started arrival date's cut-off does not count. '' when the day
+ * is not a real 'Y-m-d' (At once is 0000-00-00). Pure.
+ *
+ * @param string $arrival_date       'Y-m-d'
+ * @param mixed  $shipping_method_id
+ * @param string $end_of_day_time    ECOMMERCE_END_OF_DAY_TIME
+ * @return string
+ */
+function pg_arrival_date_cutoff_sql($arrival_date, $shipping_method_id, $end_of_day_time)
+{
+    $arrival_date = is_scalar($arrival_date) ? (string) $arrival_date : '';
+
+    if (
+        (preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $arrival_date, $parts) !== 1)
+        || !checkdate((int) $parts[2], (int) $parts[3], (int) $parts[1])
+    ) {
+        return '';
+    }
+
+    return "SELECT MAX(shipping_cutoffs.date_and_time)
+        FROM shipping_cutoffs
+        INNER JOIN arrival_dates ON shipping_cutoffs.arrival_date_id = arrival_dates.id
+        WHERE
+            (arrival_dates.arrival_date = '" . $arrival_date . "')
+            AND (shipping_cutoffs.shipping_method_id = '" . (int) $shipping_method_id . "')
+            AND " . pg_arrival_dates_offered_sql($end_of_day_time);
+}
+
+/**
+ * The shipping cut-off ('Y-m-d H:i:s') of a requested arrival day and a
+ * shipping method, '' when there is none (pg_arrival_date_cutoff_sql()).
+ *
+ * @param string $arrival_date 'Y-m-d'
+ * @param mixed  $shipping_method_id
+ * @return string
+ */
+function pg_arrival_date_cutoff($arrival_date, $shipping_method_id)
+{
+    $sql = pg_arrival_date_cutoff_sql($arrival_date, $shipping_method_id, defined('ECOMMERCE_END_OF_DAY_TIME') ? ECOMMERCE_END_OF_DAY_TIME : '');
+
+    return ($sql === '') ? '' : (string) db_value($sql);
+}
+
+/**
  * Creates (id 0) or updates a ship date adjustment.
  *
  * @param int    $adjustment_id 0 to create

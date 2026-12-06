@@ -65,7 +65,8 @@ function office_docx_picture_test_file($body, $rels = '', $types = '', $extra = 
 		'word/styles.xml' => '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' . "\n" . '<w:styles xmlns:w="' . $w . '"/>',
 		'word/document.xml' => '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' . "\n" . '<w:document xmlns:w="' . $w . '"><w:body>'
 			. implode('', $body) . '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:gutter="0"/></w:sectPr></w:body></w:document>',
-	) + $extra;
+	);
+	$parts = array_replace($parts, $extra);
 
 	$path = tempnam(sys_get_temp_dir(), 'pg_office_docx_picture_test_');
 	$zip = new ZipArchive();
@@ -318,6 +319,132 @@ function test_office_docx_picture_refusals()
 		pg_assert_contains($case[2], $saved['error'], 'the message: ' . $case[1]);
 		pg_assert_same($before, file_get_contents($path), 'the file as it was: ' . $case[1]);
 	}
+
+	office_docx_picture_test_done($path);
+}
+
+// A header's logo, as Word writes one, with drawing id 7.
+function office_docx_picture_test_header()
+{
+	return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' . "\n" . '<w:hdr xmlns:w="' . office_docx_picture_test_w() . '"><w:p>'
+		. str_replace('id="5" name="Eski"', 'id="7" name="Logo"', office_docx_picture_test_drawing()) . '</w:p></w:hdr>';
+}
+
+function test_office_docx_picture_id_past_headers()
+{
+	if (!pg_office_ready()) {
+		pg_assert_true(true, 'no zip extension here: the save is not run');
+		return;
+	}
+
+	// A drawing's id is unique in the whole document: a header's or a
+	// note's picture shares it with the body's, so Word reports a
+	// clash as unreadable content.
+	list($path) = office_docx_picture_test_file(array('<w:p><w:r><w:t>Mektup</w:t></w:r></w:p>'), '', '', array(
+		'word/header1.xml' => office_docx_picture_test_header(),
+		'word/footnotes.xml' => str_replace(array('w:hdr', 'id="7"'), array('w:footnotes', 'id="3"'), office_docx_picture_test_header()),
+	));
+	$read = pg_office_read($path, 'antet.docx', true);
+	$saved = pg_office_docx_save($path, array(array('after' => 0, 'picture' => array('data' => base64_encode(office_docx_picture_test_gif())))), $read['version'], sys_get_temp_dir());
+
+	pg_assert_true($saved['ok'], 'saved: ' . $saved['error']);
+	pg_assert_contains('<wp:docPr id="8" name="Picture 8"/>', office_docx_picture_test_part($path, 'word/document.xml'), 'an id past the header\'s');
+
+	office_docx_picture_test_done($path);
+}
+
+function test_office_docx_picture_request_lines_not_counted()
+{
+	// A picture just under 2 MB, its base64 in MIME lines of 76: the line
+	// breaks are white space the entry allows, not part of the picture.
+	$png = office_docx_picture_test_png(2, 2);
+	$bytes = $png . str_repeat("\x00", PG_OFFICE_MAX_IMAGE - 1024 - strlen($png));
+	$lines = chunk_split(base64_encode($bytes), 76, "\r\n");
+
+	pg_assert_same('png', pg_office_docx_picture_request(array('data' => $lines))['kind'], 'taken: under 2 MB without its line breaks');
+	pg_assert_same('picture_large', pg_office_docx_picture_request(array('data' => chunk_split(base64_encode($bytes . str_repeat("\x00", 2048)), 76, "\r\n"))), 'over 2 MB still refused');
+}
+
+function test_office_docx_picture_right_to_left()
+{
+	if (!pg_office_ready()) {
+		pg_assert_true(true, 'no zip extension here: the save is not run');
+		return;
+	}
+
+	// A right-to-left paragraph starts at the right: the picture after it
+	// keeps that direction, so it stands where the paragraph does.
+	list($path) = office_docx_picture_test_file(array('<w:p><w:pPr><w:bidi/></w:pPr><w:r><w:t>نص</w:t></w:r></w:p>', '<w:p><w:pPr><w:bidi w:val="0"/><w:jc w:val="center"/></w:pPr></w:p>'));
+	$read = pg_office_read($path, 'rtl.docx', true);
+	$gif = base64_encode(office_docx_picture_test_gif());
+	$saved = pg_office_docx_save($path, array(array('after' => 0, 'picture' => array('data' => $gif)), array('after' => 1, 'picture' => array('data' => $gif))), $read['version'], sys_get_temp_dir());
+	$xml = office_docx_picture_test_part($path, 'word/document.xml');
+
+	pg_assert_true($saved['ok'], 'saved: ' . $saved['error']);
+	pg_assert_contains('xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><w:pPr><w:bidi/></w:pPr><w:r><w:drawing>', $xml, 'right to left as its paragraph');
+	pg_assert_contains('xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><w:pPr><w:jc w:val="center"/></w:pPr><w:r><w:drawing>', $xml, 'a direction turned off is not taken');
+
+	office_docx_picture_test_done($path);
+}
+
+function test_office_docx_picture_exact_line_spacing()
+{
+	if (!pg_office_ready()) {
+		pg_assert_true(true, 'no zip extension here: the save is not run');
+		return;
+	}
+
+	$w = office_docx_picture_test_w();
+	$styles = function ($normal, $defaults) use ($w) {
+		return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' . "\n" . '<w:styles xmlns:w="' . $w . '">'
+			. '<w:docDefaults><w:pPrDefault><w:pPr>' . $defaults . '</w:pPr></w:pPrDefault></w:docDefaults>'
+			. '<w:style w:type="paragraph" w:styleId="Base"><w:pPr><w:spacing w:line="280" w:lineRule="exact"/></w:pPr></w:style>'
+			. '<w:style w:type="paragraph" w:default="1" w:styleId="Normal">' . $normal . '</w:style></w:styles>';
+	};
+	$cases = array(
+		// A paragraph set to an exact line height cuts an inline picture to
+		// that height in Word: the picture's paragraph takes single lines.
+		array($styles('<w:pPr><w:spacing w:after="120" w:line="240" w:lineRule="exact"/></w:pPr>', ''), true, 'Normal set to exact lines'),
+		array($styles('<w:basedOn w:val="Base"/>', ''), true, 'Normal based on a style of exact lines'),
+		array($styles('', '<w:spacing w:line="300" w:lineRule="exact"/>'), true, 'the document\'s defaults set to exact lines'),
+		array($styles('<w:pPr><w:spacing w:line="276" w:lineRule="auto"/></w:pPr>', '<w:spacing w:line="300" w:lineRule="exact"/>'), false, 'Normal\'s own rule over the defaults'),
+		array($styles('<w:pPr><w:spacing w:line="360" w:lineRule="atLeast"/></w:pPr>', ''), false, 'at least: a picture grows the line'),
+	);
+
+	foreach ($cases as $case) {
+		list($path) = office_docx_picture_test_file(array('<w:p><w:r><w:t>Metin</w:t></w:r></w:p>'), '', '', array('word/styles.xml' => $case[0]));
+		$read = pg_office_read($path, 'satir.docx', true);
+		$saved = pg_office_docx_save($path, array(array('after' => 0, 'picture' => array('data' => base64_encode(office_docx_picture_test_gif())))), $read['version'], sys_get_temp_dir());
+		$xml = office_docx_picture_test_part($path, 'word/document.xml');
+
+		pg_assert_true($saved['ok'], 'saved: ' . $case[2] . ' ' . $saved['error']);
+		pg_assert_same($case[1], strpos($xml, '<w:pPr><w:spacing w:line="240" w:lineRule="auto"/></w:pPr><w:r><w:drawing>') !== false, $case[2]);
+
+		office_docx_picture_test_done($path);
+	}
+}
+
+function test_office_docx_picture_twice_counted_twice()
+{
+	if (!pg_office_ready()) {
+		pg_assert_true(true, 'no zip extension here: the save is not run');
+		return;
+	}
+
+	// The preview counts a picture each time it is drawn, as the bar
+	// counts each one put in: the same picture twice is one part but takes
+	// its room twice.
+	$gif = office_docx_picture_test_gif();
+	list($path) = office_docx_picture_test_file(array('<w:p><w:r><w:t>Bir</w:t></w:r></w:p>'), '', '', array('word/media/image1.jpeg' => str_repeat('x', PG_OFFICE_MAX_IMAGES - (int) (strlen($gif) * 1.5))));
+	$read = pg_office_read($path, 'dolu.docx', true);
+	$entry = array('after' => 0, 'picture' => array('data' => base64_encode($gif)));
+	$saved = pg_office_docx_save($path, array($entry, $entry), $read['version'], sys_get_temp_dir());
+
+	pg_assert_same('picture_room', $saved['code'], 'twice over the room');
+
+	$saved = pg_office_docx_save($path, array($entry), $read['version'], sys_get_temp_dir());
+
+	pg_assert_true($saved['ok'], 'once fits: ' . $saved['error']);
 
 	office_docx_picture_test_done($path);
 }

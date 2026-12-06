@@ -174,7 +174,8 @@ function pg_currency_rates_http_get($url)
  *
  * @param string $base_code
  * @param array  $codes
- * @return array  code => array('rate' => float, 'source' => 'frankfurter'|'hexarate'); codes with no answer are absent
+ * @return array  code => array('rate' => float, 'source' => 'frankfurter'|'hexarate', 'date' => the
+ *                feed's publication day, Y-m-d, or '' when it gives none); codes with no answer are absent
  */
 function pg_currency_rates_fetch($base_code, array $codes)
 {
@@ -204,10 +205,13 @@ function pg_currency_rates_fetch($base_code, array $codes)
             $response = ($body !== false) ? json_decode($body, true) : null;
 
             if (is_array($response) && isset($response['rates']) && is_array($response['rates'])) {
+                // The ECB reference day the rates belong to, not the day of the run.
+                $published = is_string($response['date'] ?? null) ? $response['date'] : '';
+
                 foreach ($response['rates'] as $code => $rate) {
                     $code = strtoupper((string) $code);
                     if (isset($wanted[$code]) && ((float) $rate > 0)) {
-                        $rates[$code] = array('rate' => (float) $rate, 'source' => 'frankfurter');
+                        $rates[$code] = array('rate' => (float) $rate, 'source' => 'frankfurter', 'date' => $published);
                     }
                 }
             }
@@ -228,6 +232,31 @@ function pg_currency_rates_fetch($base_code, array $codes)
     }
 
     return $rates;
+}
+
+/**
+ * The history day a fetched rate is kept under: the day the feed published
+ * it, never later than today; today when the feed names no valid day.
+ *
+ * Frankfurter answers with the ECB's last reference day. Kept under the day
+ * of the run, a morning or weekend run wrote the day before's rate as
+ * today's, and today's real rate, fetched on the next run, as tomorrow's:
+ * every document took the rate of the business day before its own.
+ *
+ * @param mixed  $published  The feed's day, Y-m-d
+ * @param string $today      Y-m-d
+ * @return string
+ */
+function pg_currency_rate_feed_day($published, $today)
+{
+    $published = is_string($published) ? $published : '';
+
+    if (!preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $published, $parts)
+        || !checkdate((int) $parts[2], (int) $parts[3], (int) $parts[1])) {
+        return (string) $today;
+    }
+
+    return (strcmp($published, (string) $today) > 0) ? (string) $today : $published;
 }
 
 /**

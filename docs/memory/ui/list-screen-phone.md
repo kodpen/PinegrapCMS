@@ -1,6 +1,6 @@
 ---
 name: list-screen-phone
-description: Panel list screens on a touch phone: toolbar and list fields at 16px (no iOS zoom), a tap outside hides a hover popover, bulk buttons on one scrolling line
+description: Panel list screens on a touch phone: toolbar and list fields at 16px (no iOS zoom), a tap outside hides a hover popover, the selection bar's rows (bulk buttons on one scrolling line, tools never wrap)
 ---
 
 ## Why are toolbar and list fields 16px on a touch screen?
@@ -12,9 +12,11 @@ description: Panel list screens on a touch phone: toolbar and list fields at 16p
 - A shown one whose control was redrawn (a list row's SEO score once its analysis loads) has no control left: its box is removed.
 - Before, the hover popovers of `pgBindTitlePopovers()` opened by a tap stayed over the screen until another opened.
 
-## How do the bulk buttons sit on a phone?
-- Below 768 px `.pg-list-table-actions` is one line (`flex: 1 1 12rem`, no wrap, scrolling sideways) beside the clear button and the count; Select all and the tools keep their line. The selected bar is two lines, the empty one one.
-- Wrapped, the buttons grew the bar by up to four lines (Contacts) and pushed the tapped row 210 px down.
+## How does the selection bar sit on a phone?
+- Below 768 px the bar never wraps its tools: Select all at the left, Columns and Details at the right, one line at every text size. Details is an icon like Columns, its name kept for a screen reader (visually hidden `.pg-btn-label`). Select all shortens its label with an ellipsis where the row is short (320 px, a larger text size); the cross, the count and the tools keep their width.
+- A list with no bulk action (Audit trail) draws the selected bar in one row: the cross, the count, Select all, the tools (`.pg-list-table-actions:empty` is hidden). Before, one picked line took three rows on the owner's phone (#13289).
+- A list with bulk actions (Contacts) keeps two rows: the cross, the count and `.pg-list-table-actions` (one line, `flex: 1 1 0%`, scrolling sideways), then Select all and the tools after a line-wide `::after` break. Wrapped, the buttons grew the bar by up to four lines and pushed the tapped row 210 px down.
+- From 768 px nothing changes.
 
 Pinned by `tests/list_screen_phone_test.php`.
 

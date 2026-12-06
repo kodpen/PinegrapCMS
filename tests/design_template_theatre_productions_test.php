@@ -170,9 +170,9 @@ function test_theatre_productions_filters()
 	}
 	pg_assert_same(array('status' => 'status', 'genre' => 'genre'), $params, 'the season filters the state and the genre');
 	$seen = array('status' => 0, 'genre' => 0);
-	$home = null;
-	foreach ($d['public']['pages'] as $p) if ($p['key'] === 'home') $home = $p;
-	foreach (array($d['pages']['season']['tree'], $d['footer'], $home['tree']) as $tree) {
+	$about = null;
+	foreach ($d['public']['pages'] as $p) if ($p['key'] === 'about') $about = $p;
+	foreach (array($d['pages']['season']['tree'], $d['footer'], $about['tree']) as $tree) {
 		foreach (_test_thx_queries($tree) as $q) {
 			pg_assert_same(1, count($q), 'one filter per link');
 			$name = key($q);
@@ -182,7 +182,7 @@ function test_theatre_productions_filters()
 		}
 	}
 	pg_assert_same(count($d['statuses']) * 2, $seen['status'], 'a state link in the filter row and the footer each');
-	pg_assert_same(count($d['genres']) * 3, $seen['genre'], 'a genre link in the filter row, the footer and the home each');
+	pg_assert_same(count($d['genres']) * 3, $seen['genre'], 'a genre link in the filter row, the footer and the about page each');
 	$c = $d['widgets']['home_productions']['config'];
 	pg_assert_same(array(array('field' => 'status', 'operator' => 'is equal to', 'value' => $d['status_titles']['now'], 'dynamic_value' => '')), $c['filters'], 'the ones playing now');
 	pg_assert_same(3, $c['max_results'], 'three at most');

@@ -293,7 +293,7 @@ function pg_container_form_validate($liveform, $container_id = 0, $metric = null
             $value = pg_container_figure($value, $field, true);
         }
 
-        $problem = pg_container_number_check($value, $check[1], $check[0]);
+        $problem = ($field === 'cost') ? pg_container_cost_problem($value) : pg_container_number_check($value, $check[1], $check[0]);
 
         if ($problem === 'number') {
             $liveform->mark_error($field, $check[2]);
@@ -403,6 +403,20 @@ function pg_container_number_check($value, $max, $positive)
     }
 
     return '';
+}
+
+/**
+ * Whether a posted cost fits containers.cost, read as the save reads it
+ * (pg_parse_amount()): '' when it does, 'number' when it is not an amount
+ * or is negative, 'max' when it is above pg_container_cost_max(). Either
+ * separator style is taken, thousands included ("1.250,00", "1,250.00").
+ *
+ * @param mixed $value
+ * @return string
+ */
+function pg_container_cost_problem($value)
+{
+    return pg_container_number_check(is_scalar($value) ? pg_normalize_amount($value) : $value, pg_container_cost_max(), false);
 }
 
 /**

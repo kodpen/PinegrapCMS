@@ -5,7 +5,7 @@ module: install_owed
 ---
 
 ## Why?
-- Owner (2026-11-30): a dev installation stopped with a server time-out. Before #12603 the last request ran every version after the 2021.3 starter dump in one go; a cut lost the site name, the template, the new dashboard and the other last steps without a word.
+- Owner (2026-11-30): a dev installation stopped with a server time-out. Before #12603 the last request ran every version after the 2021.3 starter dump in one go; a cut lost the site name, the template and the other last steps silently.
 - Now no request of a new installation runs more versions than fit `install_pause_budget()` (#12603, `release/upgrade-runner-behavior.md`), and the last steps are owed from the moment the site is in place (#12632).
 
 ## What are the last steps, and where are they kept?
@@ -18,8 +18,8 @@ module: install_owed
 - Other doors go through `pg_install_owed_finish()`, which clears the state when nothing is outstanding and logs the steps.
 
 ## How is a step never run twice?
-- Each step is written into `owed.done` and the state saved the moment it has run; a `GET_LOCK` per database keeps a second door out (it runs nothing and says so).
-- The design note stores only a key's hash: while `data/temp/install_design_template.json` still waits, a door with a screen writes it again and sends the new key. A door without a screen (automated upgrade) leaves the template owed.
+- Each step is written into `owed.done` and the state saved the moment it has run; a `GET_LOCK` per database keeps a second door out, and under it the steps come from the state on disk.
+- The design note stores only a key's hash: while `data/temp/install_design_template.json` waits, a door with a screen writes it again and sends the new key; a door without one leaves the template owed.
 - The password's modern hash is stored only by the installing request; other doors leave it to the first sign-in.
 
 ## When is the template paid; does the panel send to the run?
@@ -28,8 +28,8 @@ module: install_owed
 
 ## What does the screen do when a request is cut?
 - The installation's id is written into the session before the stream starts (`session_write_close()` + `session_start()`): a killed request never writes its session.
-- The progress file carries it (`restore`). A frame that ends without its end is posted again (`pg_install_after_cut()`); only a second cut at the same step count shows "stopped" with a Continue button.
-- The lock opens only for that installation's continuation: its id posted and in the session, phase `upgrade`, state under an hour old (`pg_restore_upgrade_continues()`); the id opens no other action.
+- The progress file carries it (`restore`). A frame ending without its end is posted again (`pg_install_after_cut()`); a second cut at the same step count shows "stopped" with Continue.
+- The lock opens only for that installation's continuation: its id posted and in the session, phase `upgrade`, state under an hour old (`pg_restore_upgrade_continues()`). A cut request the server runs on or finished: `install-run-cut-request.md`.
 
 ## What do the other doors show?
 - The installer opened again when steps ran (`ran`, a backup's silent new dashboard too): only the result, its list (warning lines marked) and "Go to the control panel" (#12662, `install-existing-site-warning.md`). A design template is given up after a day (`install-owed-design-day.md`).

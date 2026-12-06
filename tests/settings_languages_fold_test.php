@@ -82,6 +82,29 @@ function test_settings_languages_fold_redirect()
 	pg_assert_true($empty['attention'], 'asks for attention');
 }
 
+// Only a page drawn from a design exists in the other languages, so the
+// redirect leaves a home page that is not one where it is
+// (pg_lang_redirect_page()). With "The home page only" chosen nobody was
+// ever redirected while the row said On and the operator's own check said
+// "you would be sent to Deutsch".
+function test_settings_languages_fold_redirect_home_not_designed()
+{
+	$home = pg_languages_fold_redirect(true, 'language', 'home', 1, false);
+	pg_assert_same(lang('On, but the home page is not drawn from a design'), $home['line'], 'home only, the home page not a design');
+	pg_assert_same(array(lang('On'), 'pg-tone-amber'), $home['pill'], 'an amber On pill');
+	pg_assert_true($home['attention'], 'asks for attention: nobody is redirected');
+
+	$all = pg_languages_fold_redirect(true, 'language', 'all', 1, false);
+	pg_assert_same(lang('By browser language only') . ' · ' . lang('every page'), $all['line'], 'every page: the pages of a design are still redirected');
+	pg_assert_false($all['attention'], 'every page asks for nothing');
+
+	pg_assert_false(pg_languages_fold_redirect(true, 'language', 'home', 1, true)['attention'], 'a designed home page is redirected');
+
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/languages.php');
+	pg_assert_true(strpos($source, 'pg_lang_redirect_home_designed()') !== false, 'the pane asks whether the home page is drawn from a design');
+	pg_assert_true(strpos($source, "lang('The home page is not drawn from a design, so it has no other language and nobody is redirected from it. Choose Every page of a design, or draw the home page in the Page Design Studio.')") !== false, 'the open row says why');
+}
+
 function test_settings_languages_fold_engines()
 {
 	$off = pg_languages_fold_engines(array('Browser', 'Claude'), false);

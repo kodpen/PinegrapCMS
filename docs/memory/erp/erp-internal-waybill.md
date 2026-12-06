@@ -19,7 +19,7 @@ description: Internal ERP waybill (irsaliye; no driver sends e-Irsaliye): files,
 - Order-linked waybill → `erp_invoice_for_order()` / `erp_invoice_from_order()`; manual waybill → draft via `erp_invoice_draft_save()`, each line priced and rated by `erp_product_for_line($product, account)` as the editor and `POST /erp/invoices` do: the product's own rate, else the account's zone rate. Before PR #1131 (#1068) a product left to the zone (`tax_rate` NULL) got 0% and the issued invoice carried no VAT.
 - The invoice takes the note's ship date and carrier where it has none (`erp_waybill_write_back()`): an order-linked note right after the link (#4433, PR #4516); a manual note's draft inside `erp_invoice_issue()` before commit, which returns `written_back` for the draft screen's notice (#4695). Before, it was issued without them.
 - A draft opened from a note keeps the note's account: `erp_waybill_account_refusal()` in `erp_invoice_draft_save()`, `erp_invoice_issue()` and the API's draft checks. Before, a changed account tied the note to another account's invoice (#4695).
-- An invoiced waybill cannot be cancelled; cancel keeps the number and does not open the series.
+- An invoiced note is not cancelled (erp-waybill-save-checks); cancel keeps the number.
 
 ## How do the editor and document work?
 - Item rows reuse the invoice editor's `data-erp-*` markup and `erp_invoice_editor.js` as-is (no price column). Unit codes: one list, `erp_waybill_unit_codes()` (erp-waybill-save-checks).

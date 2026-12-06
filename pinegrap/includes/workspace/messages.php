@@ -231,6 +231,8 @@ function ws_message_payloads($viewer, $rows, $options = array())
         'outside'    => array(),
         // Notes shared in the channel, as they are now (notes.php).
         'note_cards' => function_exists('ws_note_cards_map') ? ws_note_cards_map($viewer, $ids) : array(),
+        // Channel tables, one card each, as the reader may see them (wtable_card.php).
+        'table_cards' => function_exists('ws_wtable_cards_map') ? ws_wtable_cards_map($viewer, $ids) : array(),
         // Note groups shared in the channel, one card each (note_group_shares.php).
         'note_group_cards' => function_exists('ws_note_group_cards_map') ? ws_note_group_cards_map($viewer, $ids) : array(),
         // Scheduled actions written in the channel (scheduled.php).
@@ -263,6 +265,10 @@ function ws_message_payloads($viewer, $rows, $options = array())
         // The cards of the messages' first web addresses (link_preview.php).
         'link_previews' => function_exists('ws_link_preview_cards_map') ? ws_link_preview_cards_map($ids) : array(),
     );
+
+    // The work cards of assistants' jobs (assist_card.php), drawn from the
+    // jobs and the proposals read above.
+    $extra['assist'] = function_exists('ws_assist_cards_map') ? ws_assist_cards_map($viewer, $ids, $extra['changes']) : array();
 
     // The people the reader mentioned in their own messages who are not in
     // the channel: the screen offers to invite them.
@@ -400,9 +406,9 @@ function ws_message_payload($viewer, $row, $refs, $people, $tasks, $assignees, $
         'past'        => $past,
         // A copy of a decision of a discussion follows the original there.
         // An approval request stays what the people were asked to approve.
-        // A note card's text is only the card's caption; the note itself is
-        // edited on the notes screen.
-        'can_edit'    => !$past && $mine && !$deleted && empty($row['locked']) && in_array($row['kind'], array('message', 'note', 'decision'), true) && !isset($extra['scheduled'][$id]) && !isset($extra['copies'][$id]) && !isset($extra['approvals'][$id]) && !isset($extra['note_cards'][$id]) && !isset($extra['note_group_cards'][$id]),
+        // A note card's or a table card's text is only the card's caption;
+        // the note or the table is changed on its own screen.
+        'can_edit'    => !$past && $mine && !$deleted && empty($row['locked']) && in_array($row['kind'], array('message', 'note', 'decision'), true) && !isset($extra['scheduled'][$id]) && !isset($extra['copies'][$id]) && !isset($extra['approvals'][$id]) && !isset($extra['note_cards'][$id]) && !isset($extra['note_group_cards'][$id]) && !isset($extra['table_cards'][$id]),
         'can_delete'  => !$past && !$deleted && ((($row['sender_kind'] === 'user') && ($mine || ($viewer['role'] < 3)) && (empty($row['locked']) || ($viewer['role'] < 3)))
             || (($row['sender_kind'] === 'guest') && ($viewer['role'] < 3))),
         // Deleted for the person alone, whoever wrote it.
@@ -462,9 +468,12 @@ function ws_message_payload($viewer, $row, $refs, $people, $tasks, $assignees, $
             return ws_claude_request_state($viewer, $request, false, $row);
         }, $extra['claude'][$id]) : null,
         'drafts'      => $deleted ? array() : ($extra['drafts'][$id] ?? array()),
-        // The mark on an agent's reply, null for a reader who may not mark it.
-        'feedback'    => $deleted ? null : ($extra['feedback'][$id] ?? null),
-        'changes'     => $deleted ? array() : ($extra['changes'][$id] ?? array()),
+        // The mark on an agent's reply, null for a reader who may not mark
+        // it; a job's work card answers its requests but is no reply.
+        'feedback'    => ($deleted || isset($extra['assist'][$id])) ? null : ($extra['feedback'][$id] ?? null),
+        // A job's proposals are drawn on its work card, not under it.
+        'changes'     => ($deleted || isset($extra['assist'][$id])) ? array() : ($extra['changes'][$id] ?? array()),
+        'assist'      => $deleted ? null : ($extra['assist'][$id] ?? null),
         'design'      => $deleted ? array() : ($extra['design'][$id] ?? array()),
         // Mentioned, but not in the channel (see ws_message_mention_invite()).
         'invite'      => $deleted ? array() : ($extra['outside'][$id] ?? array()),
@@ -474,6 +483,8 @@ function ws_message_payload($viewer, $row, $refs, $people, $tasks, $assignees, $
             'share' => (($extra['share_links'][$id]['kind'] ?? '') === 'note') ? $extra['share_links'][$id] : null,
         ),
         'note_group_card' => $deleted ? null : ($extra['note_group_cards'][$id] ?? null),
+        // A channel table's card: the table as it is now (wtable_card.php).
+        'table_card'  => $deleted ? null : ($extra['table_cards'][$id] ?? null),
         // Its tables and checklists that can be shared by link, in their
         // order; empty outside an agent channel and for an agent's answer
         // drawn from another text.
@@ -1056,8 +1067,12 @@ function ws_message_send($viewer, $channel, $body, $options = array())
     $notice_tokens = (function_exists('ws_channel_is_direct') && ws_channel_is_direct($channel))
         ? ws_direct_notice_tokens($tokens, ws_direct_other_id($channel, (int) $viewer['id'])) : $tokens;
 
+    // The people @herkes rang, which an application's write is told
+    // (ws_everyone_app_notice()).
+    $everyone_rung = 0;
+
     if ($group === 0) {
-        ws_message_notify_mentions($viewer, $channel, $message_id, $notice_tokens, $app_id, ws_message_everyone($body));
+        $everyone_rung = ws_message_notify_mentions($viewer, $channel, $message_id, $notice_tokens, $app_id, ws_message_everyone($body));
     }
 
     // An application asking with a checklist rings the people it asks
@@ -1104,7 +1119,7 @@ function ws_message_send($viewer, $channel, $body, $options = array())
     // in any channel it may read; the writer alone learns which may not.
     $apps = ($group === 0) ? ws_message_tell_apps($channel, $message_id, $tokens) : array('unread' => array());
 
-    return array('ok' => true, 'error' => '', 'message_id' => $message_id, 'apps_unread' => $apps['unread']);
+    return array('ok' => true, 'error' => '', 'message_id' => $message_id, 'apps_unread' => $apps['unread'], 'everyone_rung' => $everyone_rung);
 }
 
 /**
@@ -1134,6 +1149,14 @@ function ws_message_ask_assistants($viewer, $channel, $message_id, $body, $skip 
 {
     $body = ws_tokens_normalise(trim((string) $body));
     $skip = ws_message_ask_skip($skip);
+
+    // A reply under an assistant's work card is the job's (a decider's while
+    // it waits is a further instruction, assist_answers.php), not a request
+    // to Pinegrap AI unless it asks it by name.
+    if (function_exists('ws_assist_reply_after_send') && ws_assist_reply_after_send($viewer, $channel, $message_id, $body) && !ws_ai_asked($body)) {
+        $skip['ai'] = true;
+    }
+
     $follows = ws_channel_is_thread($channel) && function_exists('ws_thread_follow_ready') && ws_thread_follow_ready();
 
     // The agents it asks by name, or by answering one of their answers:
@@ -1793,6 +1816,7 @@ function ws_mention_line_due($team, $reads, $notify, $everyone)
  * @param array $tokens
  * @param int   $app_id   the writing application, 0 for a person
  * @param bool  $everyone the message mentions everyone (ws_message_everyone())
+ * @return int the people given a line only because @herkes named them
  */
 function ws_message_notify_mentions($viewer, $channel, $message_id, $tokens, $app_id = 0, $everyone = false)
 {
@@ -1823,6 +1847,8 @@ function ws_message_notify_mentions($viewer, $channel, $message_id, $tokens, $ap
         unset($people[(int) $viewer['id']]);
     }
 
+    $rung = 0;
+
     foreach ($people as $user_id => $by_everyone) {
         if (!ws_is_team_member($user_id)) {
             continue;
@@ -1839,7 +1865,11 @@ function ws_message_notify_mentions($viewer, $channel, $message_id, $tokens, $ap
             'message_id' => $message_id,
             'actor_id'   => ((int) $app_id > 0) ? 0 : $viewer['id'],
         ));
+
+        $rung += $by_everyone ? 1 : 0;
     }
+
+    return $rung;
 }
 
 /**
@@ -2437,7 +2467,9 @@ function ws_message_edit($viewer, $message, $body, $as_app = 0)
  * @param array $message
  * @param int   $as_app an agent's application deleting its own message
  *                      (ws_api_agent_own_app()), 0 for a person
- * @return array ok, error, mine
+ * @return array ok, error, mine, kept (the confirmation's line naming the
+ *               tasks that keep the message's file, '' for none: the
+ *               delete takes only the message, ws_task_files_kept_line())
  */
 function ws_message_delete_check($viewer, $message, $as_app = 0)
 {
@@ -2450,7 +2482,7 @@ function ws_message_delete_check($viewer, $message, $as_app = 0)
         }
 
         return ws_can_read_channel($viewer, ws_channel($message['channel_id']))
-            ? array('ok' => true, 'error' => '', 'mine' => true)
+            ? array('ok' => true, 'error' => '', 'mine' => true, 'kept' => ws_task_files_kept_by($viewer, $message))
             : array('ok' => false, 'error' => lang('Access denied.'), 'mine' => true);
     }
 
@@ -2467,13 +2499,14 @@ function ws_message_delete_check($viewer, $message, $as_app = 0)
         return array('ok' => false, 'error' => lang('Access denied.'), 'mine' => $mine);
     }
 
-    return array('ok' => true, 'error' => '', 'mine' => $mine);
+    return array('ok' => true, 'error' => '', 'mine' => $mine, 'kept' => ws_task_files_kept_by($viewer, $message));
 }
 
 /**
  * Deletes a message: the author their own, staff anyone's. The row stays as
  * "message deleted" so the conversation around it still reads; its text,
- * file link and tags go.
+ * file link and tags go. A task that tags its file keeps the file, the tag
+ * and its cover: no task text is rewritten here.
  *
  * @param array $viewer
  * @param array $message
@@ -2495,6 +2528,12 @@ function ws_message_delete($viewer, $message, $as_app = 0)
 
     db("UPDATE ws_messages SET body = '', file_id = 0, file_name = '', deleted_at = '" . time() . "' WHERE id = '" . (int) $message['id'] . "'");
     db("DELETE FROM ws_refs WHERE source_type = 'message' AND source_id = '" . (int) $message['id'] . "'");
+
+    // A table's card goes with the message; the table stays in Data
+    // (wtable_card.php).
+    if (function_exists('ws_wtable_card_message_deleted')) {
+        ws_wtable_card_message_deleted((int) $message['id']);
+    }
 
     if (function_exists('ws_link_preview_message_deleted')) {
         ws_link_preview_message_deleted($message['id']);

@@ -249,6 +249,8 @@
         contact_group: ['M3 5a2 2 0 1 0 4 0a2 2 0 1 0 -4 0', 'M1.5 13c0-2 1.5-3.5 3.5-3.5s3.5 1.5 3.5 3.5', 'M9.5 4.5a1.75 1.75 0 1 0 3.5 0a1.75 1.75 0 1 0 -3.5 0', 'M10.5 8.5c1.75 0 3 1 3.5 2.5', 'M12.5 11.5v3.5M10.75 13.25h3.5'],
         ai: ['M6 2l1.25 3.25L10.5 6.5L7.25 7.75L6 11L4.75 7.75L1.5 6.5l3.25-1.25z', 'M12 9l.75 1.75l1.75.75l-1.75.75L12 14l-.75-1.75L9.5 11.5l1.75-.75z'],
         agent: ['M3.5 5.5h9v7.5h-9z', 'M8 2.5v3', 'M6 9v.5M10 9v.5', 'M6.5 11.25h3'],
+        // A record with a spark: an assistant completes it.
+        assist: ['M2.5 2.5h7v11h-7z', 'M4.5 5.5h3M4.5 8h3M4.5 10.5h2', 'M12.5 6l.6 1.4l1.4.6l-1.4.6l-.6 1.4l-.6-1.4l-1.4-.6l1.4-.6z'],
         approval: ['M8 1.5l5.5 2v4c0 3.5-2.5 6-5.5 7c-3-1-5.5-3.5-5.5-7v-4z', 'M5.5 8l1.75 1.75l3.5-3.5'],
         condition: ['M8 14.5V9L3.5 4.5M8 9l4.5-4.5', 'M3 7.5V4h3.5M13 7.5V4H9.5'],
         split: ['M1.5 8h5', 'M6.5 8l7-5.5M6.5 8l7 0M6.5 8l7 5.5', 'M11.5 2.5h2v2M11.5 13.5h2v-2'],
@@ -741,6 +743,41 @@
     var BAR_NARROW = window.matchMedia ? window.matchMedia('(max-width: 1099.98px)') : null;
     var BAR_PHONE = window.matchMedia ? window.matchMedia('(max-width: 575.98px)') : null;
 
+    // The timeline rail beside a conversation: shown or hidden as the
+    // person chose, kept in the browser for every channel; with no choice
+    // kept it is shown from 992 px and hidden under it.
+    var RAIL_KEY = 'pg_ws_ctl_rail';
+    var RAIL_NARROW = window.matchMedia ? window.matchMedia('(max-width: 991.98px)') : null;
+    var railKept = null;
+
+    function railShown() {
+        if (railKept !== null) {
+            return railKept;
+        }
+
+        try {
+            var kept = window.localStorage.getItem(RAIL_KEY);
+
+            if ((kept === 'on') || (kept === 'off')) {
+                return kept === 'on';
+            }
+        } catch (error) {
+            // Private mode: the width decides.
+        }
+
+        return !barMatches(RAIL_NARROW);
+    }
+
+    function keepRail(on) {
+        railKept = on;
+
+        try {
+            window.localStorage.setItem(RAIL_KEY, on ? 'on' : 'off');
+        } catch (error) {
+            // Private mode or a full store: the switch still holds for this page.
+        }
+    }
+
     function barMatches(query) {
         return !!(query && query.matches);
     }
@@ -811,15 +848,16 @@
         return { node: node, set: set, count: count };
     }
 
-    // The search field of a bar: the input is given back on .input.
-    function barSearch(placeholder, onSearch) {
+    // The search field of a bar: the input is given back on .input. A
+    // short placeholder that fits on a phone may take a longer name.
+    function barSearch(placeholder, onSearch, name) {
         var node = el('label', 'pg-input pg-input-sm ws-bar-search');
         var input = el('input', '');
 
         node.appendChild(icon('bi-search', ''));
         input.type = 'search';
         input.placeholder = placeholder;
-        input.setAttribute('aria-label', placeholder);
+        input.setAttribute('aria-label', name || placeholder);
         input.addEventListener('input', debounce(function () { onSearch(input.value); }, 300));
         node.appendChild(input);
         node.input = input;
@@ -1090,12 +1128,23 @@
 
     // A second action of a bar keeps its icon on a phone: its word goes
     // into .ws-bar-label, which the stylesheet hides there from the eye only.
+    // The word is also its title and aria-label, as an icon button's name,
+    // so the bare icon still says what it does.
     function barLabel(node) {
         Array.prototype.slice.call(node.childNodes).forEach(function (child) {
             if (child.nodeType === 3 && child.textContent.trim()) {
+                var word = child.textContent.trim();
                 var label = el('span', 'ws-bar-label', child.textContent);
 
                 node.replaceChild(label, child);
+
+                if (!node.title) {
+                    node.title = word;
+                }
+
+                if (!node.hasAttribute('aria-label')) {
+                    node.setAttribute('aria-label', word);
+                }
             }
         });
 
@@ -1104,8 +1153,9 @@
 
     // An empty screen in the content's card: a 44 px tile in the screen's
     // tone, a title, one sentence and the screen's main action when it has
-    // one ({ label, icon, onClick }). A filtered list that finds nothing
-    // offers "Clear" there instead (barEmptyFound()).
+    // one ({ label, icon, onClick, fill }): quiet, or filled (fill) where
+    // the bar then holds no main action. A filtered list that finds
+    // nothing offers "Clear" there instead (barEmptyFound()).
     function emptyScreen(spec) {
         var box = el('div', 'ws-empty-screen');
         var tile = el('span', 'pg-icon-tile ws-empty-screen-tile pg-tone-' + (spec.tone || 'gray'));
@@ -1128,7 +1178,7 @@
         }
 
         if (spec.action) {
-            var go = lookButton('pg-button pg-button-quiet pg-button-sm', spec.action.label, spec.action.icon || '');
+            var go = lookButton('pg-button ' + (spec.action.fill ? 'pg-button-fill' : 'pg-button-quiet') + ' pg-button-sm', spec.action.label, spec.action.icon || '');
 
             go.addEventListener('click', spec.action.onClick);
             box.appendChild(go);
@@ -2302,8 +2352,8 @@
                 // slide's pictures at a time through the same door.
                 if (data.office && data.office.kind === 'pptx') {
                     window.pgOfficeView.render(box, data.office, (CFG.office && CFG.office.strings) || {}, {
-                        slidePictures: function (n, done) {
-                            api('ws_file_office', { message_id: file.message_id, slide: n }).then(function (answer) {
+                        slidePictures: function (n, done, stamp) {
+                            api('ws_file_office', { message_id: file.message_id, slide: n, stamp: stamp || '' }).then(function (answer) {
                                 done(answer);
                             }).catch(function () {
                                 done(null);
@@ -2728,22 +2778,47 @@
                 return;
             }
 
-            var entry = el('button', 'btn btn-link pg-link-body-emphasis text-start text-decoration-none text-truncate ws-ctx-item' + (item.danger ? ' ws-ctx-danger' : '') + (item.checked ? ' ws-ctx-checked' : ''));
+            var entry = el('button', 'btn btn-link pg-link-body-emphasis text-start text-decoration-none text-truncate ws-ctx-item' + (item.danger ? ' ws-ctx-danger' : '') + ((item.checked && !item.tickEnd) ? ' ws-ctx-checked' : ''));
             entry.type = 'button';
             // One of a set of choices (a notification level): which one is on
             // is said, not only drawn.
-            entry.setAttribute('role', ('checked' in item) ? 'menuitemradio' : 'menuitem');
+            entry.setAttribute('role', ('checked' in item) ? (item.tickEnd ? 'menuitemcheckbox' : 'menuitemradio') : 'menuitem');
 
             if ('checked' in item) {
                 entry.setAttribute('aria-checked', item.checked ? 'true' : 'false');
             }
 
-            entry.appendChild(icon(item.checked ? 'bi-check2' : (item.icon || 'bi-dot'), 'me-3'));
+            // tickEnd: an on/off entry keeps its icon and wears the tick at
+            // the right ("Use as cover"); otherwise the tick takes the icon's
+            // place, one of a set of choices.
+            entry.appendChild(icon((item.checked && !item.tickEnd) ? 'bi-check2' : (item.icon || 'bi-dot'), 'me-3'));
             entry.appendChild(document.createTextNode(item.label));
+
+            if (item.tickEnd && item.checked) {
+                entry.appendChild(icon('bi-check2', 'ws-ctx-tick'));
+            }
             entry.disabled = !!item.disabled;
             entry.addEventListener('click', function (event) {
                 event.preventDefault();
                 event.stopPropagation();
+
+                // A line whose work takes a while (a file being made) keeps
+                // the menu open, disabled and marked busy, until its action
+                // says it is done; then the menu closes, if still this one.
+                if (item.wait) {
+                    entry.disabled = true;
+                    entry.setAttribute('aria-busy', 'true');
+                    item.action(function () {
+                        entry.disabled = false;
+                        entry.removeAttribute('aria-busy');
+
+                        if (ctxNode === menu) {
+                            closeCtx();
+                        }
+                    });
+                    return;
+                }
+
                 closeCtx();
                 item.action();
 
@@ -3649,6 +3724,11 @@
     // The pictures the Files tab's gallery draws at a time (drawFiles()).
     var FILE_PAGE = 60;
 
+    // The channel's tabs drawn in the rounder look (.pg-round on the pane):
+    // the Files, Summary and Decisions tabs. The Board tab sets it itself
+    // (workspace_board_channel.js).
+    var ROUND_PANES = { files: true, summary: true, decisions: true };
+
     function draftHelper() {
         return window.PGWsDraft || null;
     }
@@ -4507,6 +4587,13 @@
         (extra || []).forEach(function (item) { items.push(item); });
 
         items.push('-');
+        // Opens "New task" filled from this one; nothing is written until
+        // "Create the task" (ws_task_duplicate_defaults()).
+        items.push({ icon: 'bi-copy', label: t('duplicate_task'), action: function () {
+            api('ws_task_duplicate', { task_id: task.id }).then(function (data) {
+                taskDrawer.open(0, data.defaults, onChange || null);
+            }).catch(fail);
+        } });
         items.push({ icon: 'bi-hash', label: t('copy_number'), action: function () { copyText(task.number || String(task.id)); } });
         items.push({ icon: 'bi-link-45deg', label: t('copy_link'), action: function () { copyText(absoluteUrl(CFG.urls.tasks + '?task=' + task.id)); } });
 
@@ -4516,20 +4603,27 @@
     // Moves a task to another day (and person), asking first when that
     // clashes with somebody's day. The channel board hands a task to other
     // people the same way, through ws_task_save (action). notice: a button
-    // on the saved notice (My calendar's Undo).
-    function moveTask(move, force, onDone, action, notice) {
+    // on the saved notice (My calendar's Undo). onOff: called when nothing
+    // was saved (refused, called off or failed), so a dragged mark goes back.
+    function moveTask(move, force, onDone, action, notice, onOff) {
         move.force = force ? 1 : 0;
 
         api(action || 'ws_task_move', move).then(function (result) {
             if (result.needs_confirm) {
                 if (result.check.hard && !result.check.may_override) {
                     ask(t('leave_blocks'), t('ok'), false, warningList(result.check));
+
+                    if (onOff) {
+                        onOff();
+                    }
                     return;
                 }
 
                 ask(t('move_despite'), t('move_anyway'), true, warningList(result.check)).then(function (yes) {
                     if (yes) {
-                        moveTask(move, true, onDone, action, notice);
+                        moveTask(move, true, onDone, action, notice, onOff);
+                    } else if (onOff) {
+                        onOff();
                     }
                 });
                 return;
@@ -4540,7 +4634,13 @@
             if (onDone) {
                 onDone();
             }
-        }).catch(fail);
+        }).catch(function (error) {
+            fail(error);
+
+            if (onOff) {
+                onOff();
+            }
+        });
     }
 
     // The newest copy of a repeating task moved to another day: that copy
@@ -4662,6 +4762,29 @@
     // The theme a sender's face is drawn in (avatar()), without its
     // "theme-" prefix: a message's box takes a faint tint of it on a wide
     // screen.
+    // Scrolls a pane so a message stands at its top, without opening or
+    // flashing it: the first loaded message at or after it (the rail's
+    // window, dragged).
+    function timelineReach(pane, messageId) {
+        var nodes = pane ? pane.querySelectorAll('[data-ws-message]') : [];
+        var target = null;
+
+        for (var i = 0; i < nodes.length; i++) {
+            if ((Number(nodes[i].getAttribute('data-ws-message')) >= messageId) && (nodes[i].offsetParent !== null)) {
+                target = nodes[i];
+                break;
+            }
+        }
+
+        if (!target && nodes.length) {
+            target = nodes[nodes.length - 1];
+        }
+
+        if (target) {
+            pane.scrollTop += Math.round(target.getBoundingClientRect().top - pane.getBoundingClientRect().top - 8);
+        }
+    }
+
     // The first and the last message of a pane on the screen, as their ids;
     // null when none is. The messages stand top to bottom, so each end is
     // found by halving.
@@ -6355,7 +6478,13 @@
             node.appendChild(stack);
         }
 
-        node.appendChild(el('span', 'small', channel.members.length + agents.length));
+        // The rest beyond the faces drawn, as "+9"; the whole count stands
+        // in the head's muted line (headTitle()).
+        var rest = Math.max(0, channel.members.length - 4) + Math.max(0, agents.length - 4);
+
+        if (rest) {
+            node.appendChild(el('span', 'ws-head-faces-rest', '+' + rest));
+        }
     }
 
     // The hour and minute of a moment, in the site's time zone like the
@@ -6474,7 +6603,7 @@
             || sender.claude || sender.ai || sender.mcp || sender.agent
             || !message.one_line || message.mentions_me || message.parent_id || message.task_id
             || message.file || message.poll || message.approval || message.ack || message.status_card || message.has_list
-            || message.thread || message.scheduled || message.note_card || message.note_group_card || message.flow_run
+            || message.thread || message.scheduled || message.note_card || message.note_group_card || message.flow_run || message.assist
             || (message.changes || []).length || (message.drafts || []).length || (message.design || []).length
             || (message.list_tasks || []).length || (pinId && (message.id === pinId))) {
             return 0;
@@ -6728,6 +6857,13 @@
             var at = new Date(due.getTime() - wanted * 60000);
             var now = Date.now();
 
+            // Whole days keep the clock time across a daylight saving change,
+            // as ws_task_remind_target() does.
+            if (wanted > 0 && wanted % 1440 === 0) {
+                at = new Date(due.getTime());
+                at.setDate(at.getDate() - wanted / 1440);
+            }
+
             if (due.getTime() <= now) {
                 note.classList.add('ws-when-warn');
                 note.appendChild(document.createTextNode(t('remind_past')));
@@ -6881,8 +7017,14 @@
 
                 var field = (error.field === 'end') ? to : ((error.field === 'start') ? from : null);
 
+                // The time input is the hidden store of the drawn box
+                // (pg_fields.js): the box after it is what takes the focus.
                 if (field) {
-                    field.focus();
+                    if (window.pgFields && window.pgFields.focus) {
+                        window.pgFields.focus(field);
+                    } else {
+                        field.focus();
+                    }
                 }
             }).then(function () {
                 save.disabled = false;
@@ -7893,6 +8035,10 @@
         helpers.taskMenu = taskMenu;
         helpers.warningList = warningList;
         helpers.dateShown = dateShown;
+        // "Files": the writing box's upload, its card and its sizes.
+        helpers.apiUpload = apiUpload;
+        helpers.uploadCard = uploadCard;
+        helpers.sizeLabel = sizeLabel;
 
         return helpers;
     }
@@ -8009,6 +8155,14 @@
 
             self.defaults = defaults || {};
 
+            // A duplicate says what it was made from and what it left out.
+            if (!task && self.defaults.copy_of) {
+                var copied = el('div', 'ws-task-link-note');
+                copied.appendChild(icon('bi-copy', 'me-3'));
+                copied.appendChild(document.createTextNode(t('task_copy_note', self.defaults.copy_number || '')));
+                body.appendChild(copied);
+            }
+
             if (!task && self.defaults.checklist_message_id) {
                 var linked = el('div', 'ws-task-link-note');
                 linked.appendChild(icon('bi-list-check', 'me-3'));
@@ -8034,7 +8188,7 @@
 
             if (descRich) {
                 descRich.input.id = nextId('ws-task-desc-');
-                descRich.set(descStart, task ? task.description_labels : null);
+                descRich.set(descStart, task ? task.description_labels : (defaults.description_labels || null));
                 descWrap.appendChild(descRich.input);
                 descWrap.appendChild(descRich.tools(true));
                 f.description = descRich;
@@ -8190,6 +8344,16 @@
             }
 
             self.allowed = allowed;
+
+            // A person the form does not draw (not on the team's list, or
+            // out of the reader's reach) is not sent hidden either: a
+            // duplicate carries the people of the task it copies.
+            if (!task && defaults.assignees) {
+                defaults.assignees = defaults.assignees.filter(function (id) {
+                    return !!person(id) && (!allowed || allowed.indexOf(id) !== -1);
+                });
+            }
+
             f.people = peoplePicker(task ? task.assignees.map(function (member) { return member.id; }) : (defaults.assignees || [BOOT.me.id]), allowed);
             body.appendChild(formRow(t('people'), f.people, t('people_help')));
 
@@ -8349,6 +8513,11 @@
                 data.checklist_message_id = this.defaults.checklist_message_id;
             }
 
+            // A duplicate keeps its source's chosen cover (ws_task_duplicate_cover()).
+            if (!this.task && this.defaults && this.defaults.cover_file_id) {
+                data.cover_file_id = this.defaults.cover_file_id;
+            }
+
             return data;
         },
 
@@ -8405,9 +8574,18 @@
                 hideOffcanvas(self.node);
                 toast(self.task ? t('task_saved') : t('task_created'), 'success');
 
-                if (self.onSaved) {
-                    self.onSaved(result.task_id);
-                }
+                // A duplicate's task field values are written once the copy
+                // is made, on its own write path (task_fields.php).
+                var copied = (!self.task && self.defaults && self.defaults.fields) ? self.defaults.fields : null;
+                var after = (copied && Object.keys(copied).length && result.task_id)
+                    ? api('ws_task_field_value', { task_id: result.task_id, values: JSON.stringify(copied) }).catch(fail)
+                    : Promise.resolve();
+
+                after.then(function () {
+                    if (self.onSaved) {
+                        self.onSaved(result.task_id);
+                    }
+                });
             }).catch(function (error) {
                 fail(error);
 
@@ -8889,12 +9067,17 @@
             return seg;
         },
 
-        setStatus: function (status, outcome) {
+        // stage: a column of the channel's own board (channel_stages.php),
+        // 0 for the first column of the status.
+        setStatus: function (status, outcome, stage) {
             var self = this;
             var part = self.task.feedback;
 
+            // A move between two columns of one status asks nothing.
+            var moved = (status !== self.task.status);
+
             // A survey follow-up asks how it ended before it is closed.
-            if ((status === 'done') && part && !part.outcome && !outcome) {
+            if (moved && (status === 'done') && part && !part.outcome && !outcome) {
                 var chosen = 0;
                 var seg = self.outcomeSeg(part, 0, function (value) {
                     chosen = value;
@@ -8903,18 +9086,18 @@
 
                 ask(part.label, t('mark_done'), false, seg.node).then(function (yes) {
                     if (yes) {
-                        self.setStatus(status, chosen || -1);
+                        self.setStatus(status, chosen || -1, stage);
                     }
                 });
                 return;
             }
 
             // Started while it waits for open tasks: asked, not refused.
-            if ((status === 'doing') && window.PGWsTaskLinks && self.task.blocked_by && self.task.blocked_by.length && !self.startAnyway) {
+            if (moved && (status === 'doing') && window.PGWsTaskLinks && self.task.blocked_by && self.task.blocked_by.length && !self.startAnyway) {
                 window.PGWsTaskLinks.confirmStart(self.task.blocked_by, partHelpers()).then(function (yes) {
                     if (yes) {
                         self.startAnyway = true;
-                        self.setStatus(status);
+                        self.setStatus(status, outcome, stage);
                     }
                 });
                 return;
@@ -8922,7 +9105,7 @@
 
             self.startAnyway = false;
 
-            api('ws_task_status', { task_id: self.task.id, status: status, outcome: (outcome > 0) ? outcome : '' }).then(function () {
+            api('ws_task_status', { task_id: self.task.id, status: status, outcome: (outcome > 0) ? outcome : '', stage: (stage > 0) ? stage : '' }).then(function () {
                 toast(t('task_saved'), 'success');
                 self.open(self.task.id, null, self.onSaved);
 
@@ -9787,6 +9970,63 @@
             body.insertBefore(template.node, body.firstChild);
         }
 
+        // "From a Trello board" after the templates
+        // (assets/js/workspace_board_import.js): the board comes in as this
+        // new channel, made with the fields above.
+        if (!channel && !defaults.note_id && window.PGWsBoardImport && window.PGWsBoardImport.ready) {
+            var importedId = 0;
+            var importRow = window.PGWsBoardImport.row({
+                token: function () { return CFG.token; },
+                fields: function () {
+                    var picked = kind.querySelector('input:checked');
+                    var fields = {
+                        name: name.value,
+                        topic: topic.value,
+                        kind: picked ? picked.value : 'public',
+                        department_id: parseInt(dept.value, 10) || 0,
+                        members: members ? members.value() : []
+                    };
+
+                    if (colors) {
+                        fields.color = colors.value();
+                    }
+
+                    if (icons) {
+                        fields.icon = icons.value();
+                    }
+
+                    if (defaults.group_id) {
+                        fields.group_id = defaults.group_id;
+                    }
+
+                    return fields;
+                },
+                created: function (channelId) {
+                    importedId = channelId;
+                },
+                done: function () {
+                    hideOffcanvas(node);
+
+                    if (onDone && importedId) {
+                        onDone(importedId);
+                    }
+                },
+                nameRefused: function (message) {
+                    toast(message, 'danger');
+                    name.focus();
+                }
+            });
+
+            if (template) {
+                template.node.insertBefore(importRow, template.node.lastChild);
+            } else {
+                var importBox = el('div', 'mb-5 ws-tpl-picker');
+
+                importBox.appendChild(importRow);
+                body.insertBefore(importBox, body.firstChild);
+            }
+        }
+
         // The channel's memory (assets/js/workspace_memory.js): a channel
         // with an agent shows it as a tab, any other opens it from here.
         if (channel && channel.memory && !channel.memory.tab && window.PGWsMemory && app.channel && (app.channel.id === channel.id)) {
@@ -10492,6 +10732,7 @@
     function featureHelpers() {
         return {
             api: api, t: t, el: el, icon: icon, button: button, avatar: avatar, avatarStack: avatarStack, clear: clear,
+            menu: ctxMenu, menuButton: menuButton,
             offcanvas: offcanvas, showOffcanvas: showOffcanvas, hideOffcanvas: hideOffcanvas,
             formRow: formRow, select: select, nextId: nextId, ask: ask, fail: fail, toast: toast,
             richField: richField, peoplePicker: peoplePicker, touchScreen: touchScreen,
@@ -12246,7 +12487,9 @@
             screenHeading('home');
 
             var center = clear(self.center);
-            var head = el('div', 'ws-head');
+            // Today and its head are in the rounder look: Density is a
+            // round icon button.
+            var head = el('div', 'ws-head pg-round');
             head.appendChild(channelsToggle());
 
             // The name alone: the day stands over the greeting below.
@@ -12262,7 +12505,7 @@
             head.appendChild(actions);
             center.appendChild(head);
 
-            var body = el('div', 'ws-home');
+            var body = el('div', 'ws-home pg-round');
             body.appendChild(skeleton(3));
             center.appendChild(body);
 
@@ -12296,8 +12539,10 @@
 
             clear(body);
 
+            // The unread replies and mentions listed, and every approval,
+            // read receipt and agent question asked (the card lists five).
             var waitingCount = (data.talk || []).filter(function (item) { return item.unread; }).length
-                + (data.approvals || []).length + (data.acks || []).length + (data.questions || []).length;
+                + (data.waiting_asked || 0);
 
             // The new dashboard's container: its columns follow this width,
             // its palette and the person's card face apply inside it.
@@ -12983,13 +13228,16 @@
                 facts.push(t('th_bar_none'));
             } else {
                 facts.push((thread.count === 1) ? t('th_bar_reply') : t('th_bar_replies', thread.count));
-
-                if (thread.last) {
-                    facts.push(t('th_bar_last_reply', thread.last));
-                }
             }
 
-            bar.appendChild(el('span', 'ws-thread-bar-text', facts.join(' · ')));
+            var barText = el('span', 'ws-thread-bar-text', facts.join(' · '));
+
+            // When the last reply came, muted after the count.
+            if (thread.count && thread.last) {
+                barText.appendChild(el('span', 'ws-thread-bar-last', ' · ' + t('th_bar_last_reply', thread.last)));
+            }
+
+            bar.appendChild(barText);
 
             if (thread.unread && !thread.closed) {
                 bar.appendChild(el('span', 'ws-count', thread.unread > 99 ? '99+' : thread.unread));
@@ -13612,17 +13860,17 @@
             var center = clear(self.center);
 
             // Header, one line: the channel's sign and name, how its work
-            // stands, its department and its customer; then its people,
-            // search, its info, a new task, the workspace's tour and its
-            // menu. The purpose is in the info (showMembers()) and on the
-            // name's tooltip. On a phone the line keeps the way back, the
-            // name and the menu, which then holds the rest.
+            // stands, its department and its customer; then its people, a
+            // new task, search, its info, the calls, the workspace's tour
+            // and its menu. The purpose is in the info (showMembers()) and
+            // on the name's tooltip. On a phone the line keeps the way back,
+            // the name and the menu, which then holds the rest.
             //
-            // The header, the bars under it and the tabs are one card; the
-            // channel's colour is set on the card so every row of it (the
-            // tabs too) sees it: its border, a wash from the sign's side,
-            // the icon tile and the open tab.
-            var card = el('div', 'ws-channel-card');
+            // The header, the bars under it and the tabs are one block with
+            // no fill or line of its own; the channel's colour is set on it
+            // so every row (the tabs too) sees it: the icon tile and the
+            // open tab take two tones of it.
+            var card = el('div', 'ws-channel-card pg-round');
             var head = el('div', 'ws-head ws-head-channel');
             head.appendChild(channelsToggle());
 
@@ -13655,6 +13903,10 @@
             faces.addEventListener('click', function () { self.showMembers(); });
             actions.appendChild(faces);
 
+            var addTask = button('pg-button pg-button-quiet pg-button-sm ws-head-wide', t('new_task'), 'bi-plus-lg');
+            addTask.addEventListener('click', function () { self.newChannelTask(); });
+            actions.appendChild(addTask);
+
             var find = button('pg-icon-button pg-icon-button-sm ws-head-wide', '', 'bi-search', t('channel_search'));
             find.addEventListener('click', function () { self.searchChannel(); });
             actions.appendChild(find);
@@ -13664,10 +13916,6 @@
             info.classList.toggle('active', !!self.infoOpen);
             info.addEventListener('click', function () { self.showMembers(); });
             actions.appendChild(info);
-
-            var addTask = button('pg-icon-button pg-icon-button-sm ws-head-wide', '', 'bi-check2-square', t('new_task'));
-            addTask.addEventListener('click', function () { self.newChannelTask(); });
-            actions.appendChild(addTask);
 
             // A voice or video call, in a channel of two people or more.
             var callTools = window.PGWsCalls ? window.PGWsCalls.headButtons(channel, { calls: !!CFG.calls, era: !!self.era, thread: !!self.isThread }, callHooks()) : null;
@@ -13739,8 +13987,11 @@
                 card.appendChild(eraBar);
             }
 
-            var tabs = el('div', 'ws-tabs');
+            // The tabs are the rounder look's track: the chosen one a raised
+            // pill, a count a round badge after its word.
+            var tabs = el('div', 'ws-tabs pg-seg');
             tabs.setAttribute('role', 'tablist');
+            tabs.setAttribute('aria-label', channel.name);
             self.tabsNode = tabs;
 
             var board = self.hasBoard(channel);
@@ -13791,7 +14042,7 @@
             // keys, Home and End move between the tabs.
             tabList.forEach(function (tab) {
                 var on = self.tab === tab[0];
-                var item = button(on ? 'active' : '', tab[1]);
+                var item = button('pg-seg-item' + (on ? ' active' : ''), tab[1]);
                 item.id = paneId + '-' + tab[0];
                 item.setAttribute('role', 'tab');
                 item.setAttribute('aria-selected', on ? 'true' : 'false');
@@ -13846,17 +14097,23 @@
             card.appendChild(tabs);
             self.drawTabMarks();
 
-            // The conversation timeline beside the tabs, in the room they
-            // leave (workspace_conversation_timeline.js); mounted once the
-            // pane below is made, whose scroll its frame follows. The
-            // current conversation only: none over an earlier version.
-            var timelineHolder = (window.PGWsConversationTimeline && !self.era) ? el('div', 'ws-ctl') : null;
+            // The conversation timeline as an upright rail at the
+            // conversation's right edge (workspace_conversation_timeline.js),
+            // mounted once the pane beside it is made, whose scroll its
+            // window follows. The current conversation only: none over an
+            // earlier version. Under 992 px it is a thin rail; on the other
+            // tabs it stands in Channel info. The timeline's switch shows or
+            // hides it (railSwitch()).
+            var timelineHolder = (window.PGWsConversationTimeline && !self.era && (self.tab === 'messages')) ? el('div', 'ws-ctl') : null;
 
-            if (timelineHolder) {
-                card.appendChild(timelineHolder);
-            } else if (window.PGWsConversationTimeline) {
-                window.PGWsConversationTimeline.unmount('head');
+            if (window.PGWsConversationTimeline && !timelineHolder) {
+                window.PGWsConversationTimeline.unmount('rail');
             }
+
+            self.root.classList.toggle('ws-ctl-narrow', !!window.PGWsConversationTimeline && !self.era && !timelineHolder);
+            center.classList.toggle('ws-has-rail', !!timelineHolder);
+            center.classList.remove('ws-rail-off');
+            self.railPlace = null;
 
             window.requestAnimationFrame(function () {
                 var active = tabs.querySelector('.active');
@@ -13886,23 +14143,38 @@
                 self.drawOpenItems();
             }
 
-            var pane = el('div', 'ws-pane ws-pane-' + self.tab);
+            var pane = el('div', 'ws-pane ws-pane-' + self.tab + (ROUND_PANES[self.tab] ? ' pg-round' : ''));
             pane.id = paneId;
             pane.setAttribute('role', 'tabpanel');
             pane.setAttribute('aria-labelledby', paneId + '-' + self.tab);
-            center.appendChild(pane);
+
+            // With the rail the pane and the rail share one row; the rail
+            // stands in the pane's scrollbar's place.
+            if (timelineHolder) {
+                var paneRow = el('div', 'ws-pane-row');
+
+                paneRow.appendChild(pane);
+                paneRow.appendChild(timelineHolder);
+                center.appendChild(paneRow);
+            } else {
+                center.appendChild(pane);
+            }
+
             self.pane = pane;
             messageKeys(pane);
 
-            if (timelineHolder) {
-                window.PGWsConversationTimeline.mount(timelineHolder, channel, 'head', {
+            var mountRail = function () {
+                window.PGWsConversationTimeline.mount(timelineHolder, channel, 'rail', {
                     root: self.root,
                     go: function (messageId) { self.timelineGo(messageId); },
                     open: function (go, row, messageId) { self.timelineOpen(go, row, messageId); },
-                    pane: function () { return (self.tab === 'messages') ? pane : null; },
-                    visible: function () { return (self.tab === 'messages') ? visibleMessages(pane) : null; }
+                    pane: function () { return (self.pane === pane) ? pane : null; },
+                    visible: function () { return (self.pane === pane) ? visibleMessages(pane) : null; },
+                    reach: function (messageId) { timelineReach(pane, messageId); },
+                    marks: function () { return self.timelineMarks(); },
+                    chips: function (messageId) { return self.timelineChips(messageId); }
                 });
-            }
+            };
 
             self.watchEnd(self.tab === 'messages' ? pane : null);
 
@@ -13913,9 +14185,10 @@
                 self.drawSelectBar();
                 self.fit();
 
-                // The timeline's frame, once the messages stand.
+                // The rail, or the switch alone at the corner; the
+                // timeline's frame once the messages stand.
                 if (timelineHolder) {
-                    window.requestAnimationFrame(function () { window.PGWsConversationTimeline.scrolled(); });
+                    self.railSwitch(center, timelineHolder, mountRail);
                 }
             } else if (self.tab === 'decisions') {
                 self.loadList('ws_channel_decisions', t('no_decisions'));
@@ -13970,7 +14243,7 @@
             var filesTab = self.tabsNode.querySelector('[data-ws-tab="files"]');
 
             if (filesTab && window.PGWsChannelNotes && window.PGWsChannelNotes.tabShown(counts, self.tab) && !self.tabsNode.querySelector('[data-ws-tab="notes"]')) {
-                var notesTab = button('', t('cn_tab'));
+                var notesTab = button('pg-seg-item', t('cn_tab'));
 
                 notesTab.id = filesTab.id.replace(/-files$/, '-notes');
                 notesTab.setAttribute('role', 'tab');
@@ -14004,7 +14277,7 @@
                     return;
                 }
 
-                var badge = el('span', 'ws-tab-mark' + (mark[0] === 'summary' ? ' ws-tab-dot' : ''), mark[0] === 'summary' ? '' : (mark[1] > 99 ? '99+' : String(mark[1])));
+                var badge = el('span', 'ws-tab-mark' + (mark[0] === 'summary' ? ' ws-tab-dot' : ' pg-seg-badge'), mark[0] === 'summary' ? '' : (mark[1] > 99 ? '99+' : String(mark[1])));
 
                 badge.setAttribute('aria-hidden', 'true');
                 tab.appendChild(badge);
@@ -14779,8 +15052,9 @@
             }
 
             // The conversation timeline at the foot, under "The
-            // conversation", shown while the tabs row has no room for it
-            // (.ws-ctl-narrow on the screen, set by
+            // conversation", shown while the rail beside the conversation
+            // is not drawn (.ws-ctl-narrow on the screen: on the other tabs,
+            // set by drawCenter(), or a rail measured at no width, set by
             // workspace_conversation_timeline.js).
             if (window.PGWsConversationTimeline && !self.era) {
                 var timeline = el('div', 'ws-ctl-section');
@@ -14792,6 +15066,7 @@
                 window.PGWsConversationTimeline.mount(timelineHolder, channel, 'info', {
                     go: function (messageId) { self.timelineGo(messageId); },
                     open: function (go, row, messageId) { self.timelineOpen(go, row, messageId); },
+                    chips: function (messageId) { return self.timelineChips(messageId); },
                     visible: function () { return ((self.tab === 'messages') && self.pane) ? visibleMessages(self.pane) : null; }
                 });
             } else if (window.PGWsConversationTimeline) {
@@ -14820,6 +15095,110 @@
             }
 
             self.jumpTo(messageId, true);
+        },
+
+        // The counts on the timeline's rail: where the "New" line stands,
+        // and each discussion with replies the reader has not seen, among
+        // the loaded messages.
+        // The timeline's switch (bi-distribute-vertical, pressed while the
+        // rail is shown). Shown from 992 px it is the last button at the
+        // rail's foot; hidden, and under 992 px in both states, it stands
+        // alone at the conversation's bottom right corner above the writing
+        // box. The choice is kept in the browser for every channel.
+        railSwitch: function (center, holder, mountRail) {
+            var self = this;
+            var button = el('button', 'pg-icon-button pg-icon-button-sm ws-ctl-toggle');
+
+            button.type = 'button';
+            button.appendChild(icon('bi-distribute-vertical'));
+
+            var place = function () {
+                var foot = (railShown() && !barMatches(RAIL_NARROW)) ? holder.querySelector('.ws-ctl-zoom') : null;
+                var to = foot || self.composerWrap;
+
+                button.classList.toggle('ws-ctl-toggle-float', !foot);
+
+                if (to && (button.parentNode !== to)) {
+                    to.appendChild(button);
+                }
+            };
+
+            var set = function (on) {
+                window.PGWsConversationTimeline.unmount('rail');
+                clear(holder);
+                holder.className = 'ws-ctl';
+                holder.hidden = !on;
+                center.classList.toggle('ws-rail-off', !on);
+                center.classList.toggle('ws-has-rail', on);
+                button.setAttribute('aria-pressed', on ? 'true' : 'false');
+                button.title = t(on ? 'ctl_rail_hide' : 'ctl_rail_show');
+                button.setAttribute('aria-label', button.title);
+
+                if (on) {
+                    mountRail();
+                    window.requestAnimationFrame(function () { window.PGWsConversationTimeline.scrolled(); });
+                }
+
+                place();
+            };
+
+            button.addEventListener('click', function () {
+                var on = !railShown();
+
+                keepRail(on);
+                set(on);
+                button.focus();
+            });
+
+            if (!self.railMedia) {
+                self.railMedia = true;
+                barOnMedia(RAIL_NARROW, function () {
+                    if (self.railPlace) {
+                        self.railPlace();
+                    }
+                });
+            }
+
+            self.railPlace = place;
+            set(railShown());
+        },
+
+        timelineMarks: function () {
+            var self = app;
+            var out = [];
+            var fresh = self.era ? null : newLineAt(self.messages, self.readMark, self.readMarkUpto, !self.hasMore);
+
+            if (fresh) {
+                out.push({ id: fresh.id, count: fresh.count, kind: 'unread' });
+            }
+
+            (self.messages || []).forEach(function (message) {
+                if (message.thread && message.thread.unread && !message.thread.closed && !message.deleted) {
+                    out.push({ id: message.id, count: message.thread.unread, kind: 'replies' });
+                }
+            });
+
+            return out;
+        },
+
+        // The words the timeline's card adds for a loaded message: its
+        // discussion and how many replies it has.
+        timelineChips: function (messageId) {
+            var self = app;
+            var message = (self.messages || []).filter(function (one) { return one.id === messageId; })[0];
+            var thread = message ? message.thread : null;
+
+            if (!thread) {
+                return [];
+            }
+
+            var chips = [t('ctl_discussion')];
+
+            if (thread.count) {
+                chips.push((thread.count === 1) ? t('ctl_reply') : t('ctl_replies', thread.count));
+            }
+
+            return chips;
         },
 
         // A shortcut row of the timeline's card: the thing opens in its own
@@ -14938,7 +15317,17 @@
             tile.setAttribute('aria-hidden', 'true');
             tile.appendChild(channelIcon(channel));
             h.appendChild(tile);
-            h.appendChild(el('span', 'ws-head-name', channel.name));
+
+            // The name, and under it one muted line: how many people and
+            // how many of them are online now.
+            var names = el('span', 'ws-head-names');
+            var members = channel.members || [];
+            var online = members.filter(function (member) { return member && (member.presence === 'online'); }).length;
+            var line = t('head_members', members.length) + (online ? ' \u00b7 ' + t('head_online', online) : '');
+
+            names.appendChild(el('span', 'ws-head-name', channel.name));
+            names.appendChild(el('span', 'ws-head-sub', line));
+            h.appendChild(names);
 
             if (channel.topic) {
                 h.title = channel.topic;
@@ -15450,7 +15839,10 @@
                 meta.appendChild(agentMark);
             }
 
-            meta.appendChild(el('span', '', message.time));
+            // An assistant's work card: the flow's name before the time.
+            var metaTime = el('span', '', (message.assist && message.assist.flow) ? message.assist.flow + ' · ' + message.time : message.time);
+
+            meta.appendChild(metaTime);
 
             if (message.kind === 'decision' || message.kind === 'note') {
                 var flag = el('span', 'ws-msg-flag ws-flag-' + message.kind);
@@ -15538,11 +15930,19 @@
 
             if (message.deleted) {
                 body.textContent = t('message_deleted');
+            } else if (message.table_card && window.PGWsTableCard && window.PGWsKit) {
+                // A channel's Data table: its card, as the table is now
+                // (workspace_table_card.js).
+                body.appendChild(self.tableCardNode(message.table_card));
             } else if (message.note_card) {
                 body.appendChild(self.shareMark(self.noteCardNode(message.note_card, message), message.note_card));
             } else if (message.note_group_card && window.PGWsNoteGroupShares && window.PGWsKit) {
                 // A group of notes shared here (workspace_note_group_shares.js).
                 body.appendChild(window.PGWsNoteGroupShares.card(window.PGWsKit, message.note_group_card, openNoteView));
+            } else if (message.assist && window.PGWsAssist) {
+                // An assistant's job: its work card, as the job is now
+                // (workspace_assist.js).
+                body.appendChild(window.PGWsAssist.node(message, self, featureHelpers()));
             } else if (message.scheduled) {
                 // A scheduled action written here: its card, as it is now.
                 body.appendChild(scheduledCard(message.scheduled, function (fresh) {
@@ -15554,6 +15954,15 @@
                 chipMenus(body, self.channel);
                 self.bindChecks(body, message);
                 self.shareTextMarks(body, message);
+            }
+
+            // A mail stands as its own card and names its kind ("E-mail",
+            // "Sender not verified") after the time; other words stand on
+            // the conversation's surface, with no bubble around them.
+            var mailKind = body.querySelector('.ws-mail-card > .ws-mail-card-head > .ws-mail-card-kind');
+
+            if (mailKind) {
+                metaTime.parentNode.insertBefore(mailKind, metaTime.nextSibling);
             }
 
             // Changed after it was sent: said at its end, where it shows
@@ -15585,14 +15994,14 @@
 
             // Readers' highlights drawn into the text, the toolbar on a
             // selection and the card on one (workspace_highlights.js).
-            if (window.PGWsHighlights && !message.deleted && !message.note_card && !message.note_group_card && !message.scheduled) {
+            if (window.PGWsHighlights && !message.deleted && !message.note_card && !message.table_card && !message.note_group_card && !message.scheduled && !message.assist) {
                 window.PGWsHighlights.attach(message, body, featureHelpers(), function (fresh) {
                     self.replaceMessage(fresh);
                 }, senderTone);
             }
 
             // A translation this reader made shows again on a redraw.
-            if (window.PGWsTranslate && !message.deleted) {
+            if (window.PGWsTranslate && !message.deleted && !message.assist && !message.table_card) {
                 window.PGWsTranslate.apply(message, body, featureHelpers());
             }
 
@@ -15687,8 +16096,11 @@
 
             // A conversation's card answered by e-mail, WhatsApp or SMS, or a
             // mail that could not leave with its Send again (workspace_mail.js).
+            // On the conversation's card the controls are its foot.
             if ((message.mail_reply || message.mail_resend || message.whatsapp_reply || message.sms_reply) && window.PGWsMail) {
-                main.appendChild(window.PGWsMail.node(message, self, featureHelpers()));
+                var mailCard = body.querySelector('.ws-mail-card-conversation');
+
+                (mailCard || main).appendChild(window.PGWsMail.node(message, self, featureHelpers(), mailCard));
             }
 
             // Pinegrap AI's reply draft under a conversation (workspace_mail.js).
@@ -16340,7 +16752,35 @@
             var group = self.groupFiles(message);
             var everyone = group ? t('group_delete_confirm', group.length) : t('delete_confirm');
 
-            ask(scopes.length > 1 ? t('delete_which') : (chosen === 'me' ? t('delete_for_me_confirm') : everyone), t('delete'), true, details).then(function (yes) {
+            // A file a task tags stays in the task: the server names the
+            // tasks that keep it, said under the question of a delete for
+            // everyone.
+            var kept = (message.can_delete && (message.file || group))
+                ? api('ws_delete_check', { message_id: message.id }).then(function (data) {
+                    return (data && data.kept) || '';
+                }).catch(function () {
+                    return '';
+                })
+                : Promise.resolve('');
+
+            kept.then(function (line) {
+                if (line) {
+                    var box = el('div', '');
+                    var note = el('p', 'small fg-secondary mb-0', line);
+
+                    note.setAttribute('data-ws-delete-kept', '');
+
+                    if (details) {
+                        box.appendChild(details);
+                        note.className = 'small fg-secondary mt-2 mb-0';
+                    }
+
+                    box.appendChild(note);
+                    details = box;
+                }
+
+                return ask(scopes.length > 1 ? t('delete_which') : (chosen === 'me' ? t('delete_for_me_confirm') : everyone), t('delete'), true, details);
+            }).then(function (yes) {
                 if (!yes) {
                     return;
                 }
@@ -16419,7 +16859,9 @@
                 // No storage: the line simply shows.
             }
 
-            var box = el('div', 'ws-catchup');
+            // A quiet pill in the rounder scope: its buttons are the look's
+            // circles and pills.
+            var box = el('div', 'ws-catchup pg-round');
             var row = el('div', 'ws-catchup-row');
             var text = el('span', 'ws-catchup-text');
 
@@ -16498,7 +16940,7 @@
                 box.appendChild(row);
             }
 
-            var close = button('btn-close ws-catchup-close', '', '', t('close'));
+            var close = button('pg-icon-button ws-catchup-close', '', 'bi-x-lg', t('close'));
             close.addEventListener('click', function () {
                 try {
                     window.localStorage.setItem(storeKey + ':' + brief.key, '1');
@@ -16772,6 +17214,20 @@
             }));
         },
 
+        // A channel's Data table in its message: the head, the first rows
+        // and the foot, with the screen's menu and clipboard
+        // (workspace_table_card.js).
+        tableCardNode: function (card) {
+            return window.PGWsTableCard.card(window.PGWsKit, card, {
+                menu: function (opener, x, y, items) {
+                    ctxFollow(opener);
+                    ctxMenu(x, y, items);
+                },
+                copy: copyText,
+                absolute: absoluteUrl
+            });
+        },
+
         // What the note card and the Write a note window borrow from the
         // screen: the drawn text, the menu, the writing box, the reads.
         noteHooks: function () {
@@ -16782,10 +17238,16 @@
                 setHtml: setHtml,
                 chipMenus: chipMenus,
                 richField: richField,
-                menu: function (opener, x, y, items) {
+                menu: function (opener, x, y, items, above) {
                     ctxFollow(opener);
-                    ctxMenu(x, y, items);
+                    ctxMenu(x, y, items, above);
                 },
+                // The note window's "Send as Word" (ws_note_channel_word);
+                // the card's "Send as Word" (ws_note_card_word) for who may
+                // post here, its "Download as Word" through the export.
+                word: true,
+                canPost: !!self.channel && !!self.channel.can_post && !self.era,
+                exportUrl: CFG.urls.notes_export || '',
                 read: openNoteView,
                 notes: openNoteEdit,
                 sync: function () { self.sync(); }
@@ -20905,47 +21367,30 @@
             return true;
         },
 
-        tablePicker: function (x, y) {
+        // Insert's "Table": the "Add a table" window. A channel table is
+        // offered in a public or private channel the person may post in
+        // (not a thread or an older era); the Excel file where the
+        // paperclip's Office files are (officeHere).
+        tableWindow: function (officeHere) {
             var self = this;
-            var content = el('div', 'ws-table-pick');
-            var caption = el('div', 'ws-table-pick-size', t('insert_table'));
-            var grid = el('div', 'ws-table-pick-grid');
-            var cells = [];
+            var config = CFG.table_window || {};
+            var channel = self.channel;
+            var home = !!channel && ((channel.kind === 'public') || (channel.kind === 'private'));
 
-            function mark(rows, columns) {
-                cells.forEach(function (cell) {
-                    cell.classList.toggle('active', (cell.wsRows <= rows) && (cell.wsColumns <= columns));
-                });
-
-                caption.textContent = t('table_size', columns, rows);
-            }
-
-            for (var r = 1; r <= 6; r++) {
-                for (var c = 1; c <= 6; c++) {
-                    (function (rows, columns) {
-                        var cell = el('button', 'ws-table-pick-cell');
-
-                        cell.type = 'button';
-                        cell.wsRows = rows;
-                        cell.wsColumns = columns;
-                        cell.setAttribute('aria-label', t('table_size', columns, rows));
-                        cell.addEventListener('mouseenter', function () { mark(rows, columns); });
-                        cell.addEventListener('focus', function () { mark(rows, columns); });
-                        cell.addEventListener('click', function (event) {
-                            event.stopPropagation();
-                            closeCtx();
-                            self.insertTable(rows, columns);
-                        });
-                        cells.push(cell);
-                        grid.appendChild(cell);
-                    })(r, c);
+            window.PGWsTableWindow.open(window.PGWsKit, {
+                channelId: channel ? channel.id : 0,
+                channel: !!config.channel && home && !!channel.can_post && !channel.direct && !self.isThread && !self.era,
+                excel: !!officeHere,
+                starters: config.starters || [],
+                nameMax: config.name_max || 0,
+                insertTable: function (rows, columns) { self.insertTable(rows, columns); },
+                newExcel: function () { self.newOfficeFile('xlsx'); },
+                sync: function () {
+                    if (self.channel === channel) {
+                        self.sync(true);
+                    }
                 }
-            }
-
-            content.appendChild(caption);
-            content.appendChild(grid);
-            floatBox(x, y, content, 'ws-table-picker', true);
-            cells[0].focus({ preventScroll: true });
+            });
         },
 
         replaceTaskCard: function (taskId, markup) {
@@ -21361,7 +21806,10 @@
             self.statusLines = el('div', 'ws-person-status-lines');
             wrap.appendChild(self.statusLines);
 
-            var box = el('div', 'ws-composer');
+            // The rounder look's box (.pg-round): round icon buttons, Send the
+            // round filled one; under 576 px one row of "+", the pill field and
+            // Send or the microphone, the tools in the sheet "+" opens.
+            var box = el('div', 'ws-composer pg-round');
 
             // The keys the box leaves to the conversation: the picker's,
             // Tab in a command's arguments, Escape, and Arrow Up in an empty
@@ -21433,52 +21881,65 @@
             self.input = input;
 
             // The files waiting for Send over the field, then the field, then
-            // the row of tools with Send under it, on a phone as on a wide
-            // screen.
+            // the row of tools with Send under it. Under 576 px the stylesheet
+            // lays "+", the field and Send (or the microphone) on one row and
+            // the other tools wait in the sheet "+" opens (toolsSheet()).
             self.waitBox = el('div', 'ws-composer-files');
             self.waitBox.setAttribute('role', 'list');
             self.waitBox.setAttribute('aria-label', t('wait_files'));
             box.appendChild(self.waitBox);
+
+            var plus = button('pg-icon-button ws-composer-plus', '', 'bi-plus-lg', t('box_tools'));
+
+            plus.setAttribute('aria-haspopup', 'dialog');
+            plus.setAttribute('aria-expanded', 'false');
+            plus.addEventListener('click', function () { toolsSheet(); });
+            box.appendChild(plus);
             box.appendChild(input);
             self.drawWaiting();
+
+            // A tool's menu stands by the tool, or by "+" while the tool waits
+            // in the phone's sheet and has no place on screen.
+            function shownTool(node) {
+                return (node.getClientRects().length || !plus.getClientRects().length) ? node : plus;
+            }
 
             // The row under the box, in order: the inserts, then the box's own
             // marks and steps, then Send (or the microphone in its place).
             var parts = [];
 
-            // A file from this device, or one of the file manager's; a note
-            // written here (workspace_channel_notes.js) for who may post.
+            // The paperclip holds files only: one from this device or one of
+            // the file manager's. A note, a document and an Office file are
+            // made from Insert's "Document" and "Table".
             var attach = button('pg-icon-button pg-icon-button-sm', '', 'bi-paperclip', t('attach'));
             // A direct message takes messages only (direct.php): no note,
             // new document, checklist, poll, approval or status in it.
             var direct = !!(self.channel && self.channel.direct);
             var noteHere = !!CFG.notes && !!window.PGWsChannelNotes && !self.isThread && !self.era && !!self.channel && !!self.channel.can_post && !direct;
-            // An empty workbook or document posted here and opened for
-            // editing (ws_file_office_new), where the preview can edit it.
+            // An empty workbook posted here and opened for editing
+            // (ws_file_office_new): the "Add a table" window's "Excel file".
             var officeHere = !!CFG.office && !self.isThread && !self.era && !!self.channel && !!self.channel.can_post && !direct;
 
-            if (CFG.library || noteHere || officeHere) {
+            // Without the file manager there is one door: the click picks a
+            // file at once.
+            if (CFG.library) {
                 menuButton(attach);
             }
 
             attach.addEventListener('click', function (event) {
-                var box = attach.getBoundingClientRect();
+                var at = shownTool(attach);
+                var box = at.getBoundingClientRect();
 
-                if (!CFG.library && !noteHere && !officeHere) {
+                if (!CFG.library) {
                     self.attach();
                     return;
                 }
 
                 event.stopPropagation();
-                ctxFollow(attach);
+                ctxFollow(at);
                 ctxMenu(box.left, box.top - 6, [
-                    { icon: 'bi-laptop', label: t(CFG.library ? 'lib_from_device' : 'attach'), action: function () { self.attach(); } },
-                    CFG.library ? { icon: 'bi-folder2-open', label: t('lib_from_manager'), action: function () { self.attachFromLibrary(); } } : null,
-                    noteHere ? { icon: 'bi-journal-plus', label: t('cn_write'), action: function () {
-                        window.PGWsChannelNotes.write(window.PGWsKit, self.noteHooks());
-                    } } : null,
-                    officeHere ? { icon: 'bi-file-earmark-excel', label: t('file_new_sheet'), action: function () { self.newOfficeFile('xlsx'); } } : null,
-                    officeHere ? { icon: 'bi-file-earmark-word', label: t('file_new_doc'), action: function () { self.newOfficeFile('docx'); } } : null
+                    { icon: 'bi-laptop', label: t('lib_from_device'), action: function () { self.attach(); } },
+                    { icon: 'bi-folder2-open', label: t('lib_from_manager'), action: function () { self.attachFromLibrary(); } }
                 ], true);
             });
             parts.push(attach);
@@ -21501,10 +21962,11 @@
 
             var emoji = button('pg-icon-button pg-icon-button-sm', '', 'bi-emoji-smile', t('insert_emoji'));
             emoji.addEventListener('click', function (event) {
-                var box = emoji.getBoundingClientRect();
+                var at = shownTool(emoji);
+                var box = at.getBoundingClientRect();
 
                 event.stopPropagation();
-                ctxFollow(emoji);
+                ctxFollow(at);
                 emojiPicker(box.left, box.top - 6, function (picked) { self.insertText(picked); }, true);
             });
             parts.push(emoji);
@@ -21517,18 +21979,21 @@
             // more than a line.
             var insert = menuButton(button('pg-icon-button pg-icon-button-sm', '', 'bi-plus-circle', t('insert')));
             insert.addEventListener('click', function (event) {
-                var box = insert.getBoundingClientRect();
+                var at = shownTool(insert);
+                var box = at.getBoundingClientRect();
 
                 event.stopPropagation();
-                ctxFollow(insert);
+                ctxFollow(at);
                 ctxMenu(box.left, box.top - 6, [
-                    // Read again: the keyboard may have gone down since.
-                    { icon: 'bi-table', label: t('insert_table'), action: function () {
-                        var now = insert.getBoundingClientRect();
-
-                        ctxFollow(insert);
-                        self.tablePicker(now.left, now.top - 6);
-                    } },
+                    // The "Add a table" window (workspace_table_window.js):
+                    // a channel table, a small table in the message or an
+                    // Excel file.
+                    { icon: 'bi-table', label: t('insert_table'), action: function () { self.tableWindow(officeHere); } },
+                    // A document is written as a note, or sent as a Word file,
+                    // from the note window (workspace_channel_notes.js).
+                    noteHere ? { icon: 'bi-journal-plus', label: t('cn_document'), action: function () {
+                        window.PGWsChannelNotes.write(window.PGWsKit, self.noteHooks());
+                    } } : null,
                     { icon: 'bi-calculator', label: t('insert_calc'), action: function () { self.insertCalc(); } },
                     direct ? null : { icon: 'bi-ui-checks', label: t('insert_checklist'), action: function () { self.insertChecklist(); } },
                     window.pgImageEditor ? { icon: 'pg-design-canvas', label: t('canvas_new'), action: function () { self.newCanvas(false); } } : null,
@@ -21604,7 +22069,8 @@
             self.meterState = 'none';
             parts.push(self.meter, self.meterLive);
 
-            var send = button('pg-button pg-button-fill pg-button-sm', t('send'), 'bi-send');
+            // The round filled Send: its word is its name (title, aria-label).
+            var send = button('pg-button pg-button-fill pg-button-sm ws-send', '', 'bi-send', t('send'));
             send.addEventListener('click', function () { self.send(); });
             self.sendButton = send;
 
@@ -21694,6 +22160,80 @@
             box.appendChild(tools);
             wrap.appendChild(box);
             self.voiceSwap();
+
+            // The expanded box (Aa) shows its whole row under the field on a
+            // phone too: the box carries the state for the stylesheet.
+            if (self.rich) {
+                self.rich.watch(function (editor) {
+                    box.classList.toggle('is-expanded', !!editor.expanded);
+                });
+                box.classList.toggle('is-expanded', !!self.rich.expanded);
+            }
+
+            // The sheet "+" opens on a phone: the row's tools as worded lines,
+            // each running its tool once the sheet has closed (a closing
+            // drawer keeps the page inert, so the field could not take the
+            // focus before). A tool the row does not draw here is left out.
+            function toolsSheet() {
+                var lines = [
+                    { node: attach, icon: 'bi-paperclip', label: t('attach') },
+                    { node: direct ? null : mention, icon: 'bi-at', label: t('mention') },
+                    { node: CFG.talks ? null : record, icon: 'bi-hash', label: t('tag_record') },
+                    { node: emoji, icon: 'bi-emoji-smile', label: t('insert_emoji') },
+                    { node: insert, icon: 'bi-plus-circle', label: t('box_insert') },
+                    window.pgImageEditor ? { run: function () { self.newCanvas(false); }, icon: 'pg-design-canvas', label: t('canvas_new') } : null,
+                    { node: command, icon: 'bi-slash-square', label: t('commands') },
+                    { node: tools.querySelector('[data-ws-tool="expand"]'), icon: 'bi-type', label: t('box_format') },
+                    { node: (self.aiRewrite && !self.aiRewrite.classList.contains('d-none')) ? self.aiRewrite : null, icon: 'bi-stars', label: t('tool_ai_rewrite') }
+                ].filter(function (line) { return line && (line.run || line.node); });
+                var old = document.getElementById('ws-tools-sheet');
+
+                if (old) {
+                    old.remove();
+                }
+
+                var sheet = el('dialog', 'drawer drawer-bottom ws-tools-sheet pg-round');
+                var head = el('div', 'drawer-header');
+                var title = el('h5', 'drawer-title', t('box_tools'));
+                var close = button('pg-icon-button ms-auto', '', 'bi-x-lg', t('close'));
+                var list = el('div', 'drawer-body ws-tools-sheet-list');
+
+                sheet.id = 'ws-tools-sheet';
+                sheet.tabIndex = -1;
+                title.id = 'ws-tools-sheet-title';
+                sheet.setAttribute('aria-labelledby', title.id);
+                close.setAttribute('data-bs-dismiss', 'drawer');
+                head.appendChild(el('span', 'ws-tools-sheet-grab'));
+                head.appendChild(title);
+                head.appendChild(close);
+                sheet.appendChild(head);
+                list.setAttribute('role', 'list');
+
+                lines.forEach(function (line) {
+                    var item = button('ws-tools-sheet-item', line.label, line.icon);
+
+                    item.setAttribute('role', 'listitem');
+                    item.addEventListener('click', function () {
+                        hideOffcanvas(sheet, function () {
+                            if (line.run) {
+                                line.run();
+                            } else {
+                                line.node.click();
+                            }
+                        });
+                    });
+                    list.appendChild(item);
+                });
+
+                sheet.appendChild(list);
+                document.body.appendChild(sheet);
+                plus.setAttribute('aria-expanded', 'true');
+                pgUI.drawer.on(sheet, 'hidden', function () {
+                    plus.setAttribute('aria-expanded', 'false');
+                    sheet.remove();
+                });
+                showOffcanvas(sheet);
+            }
 
             input.addEventListener('input', function () {
                 self.autosize();
@@ -22724,6 +23264,17 @@
                 return;
             }
 
+            // Waiting files are still going up with the box's words, which
+            // leave the box only once the first file is posted: a second
+            // Send meanwhile (a double tap, a touch and its click, Enter
+            // while a picture uploads) would find no file waiting and post
+            // the same words again alone. Other words are sent as usual.
+            var going = self.filesGoing;
+
+            if (!options && !filesGo && going && (going.channel === self.channel) && (going.words !== '') && (self.tokens(raw) === going.words)) {
+                return;
+            }
+
             // A card's button sends its own text, which the box does not hold.
             if (!options && self.meterRefuses()) {
                 return;
@@ -23489,9 +24040,9 @@
             input.click();
         },
 
-        // "New spreadsheet" or "New document": an empty .xlsx or .docx is
-        // posted as the person's message at once and opened in the preview
-        // window for editing, where Save puts the edited file in its place.
+        // The "Add a table" window's "Excel file": an empty .xlsx is posted
+        // as the person's message at once and opened in the preview window
+        // for editing, where Save puts the edited file in its place.
         newOfficeFile: function (kind) {
             var self = this;
             var channel = self.channel;
@@ -23675,6 +24226,11 @@
             var channel = self.channel;
             var items = self.waitingFiles().splice(0);
             var parentId = self.reply ? self.reply.id : 0;
+            // The words going with the first file, until the send is over
+            // (send() refuses to post them again meanwhile).
+            var going = { channel: channel, words: self.input ? self.tokens(self.inputText()) : '' };
+
+            self.filesGoing = going;
 
             items.forEach(waitThumbFree);
             self.reply = null;
@@ -23695,6 +24251,11 @@
                 return item.file || item;
             }), {
                 parent_id: parentId,
+                end: function () {
+                    if (self.filesGoing === going) {
+                        self.filesGoing = null;
+                    }
+                },
                 back: function (entry) {
                     if (self.channel === channel) {
                         var item = entry.wsWait || entry;
@@ -23715,7 +24276,8 @@
         // voice, a recording's duration_ms and peaks; transcript, the text
         // this browser wrote of it; channel, the one it was made in when not
         // the one shown now; sent(), once any is posted; back(file), a file
-        // that failed (not one cancelled).
+        // that failed (not one cancelled); end(), once the send is over,
+        // whatever came of it.
         uploadFiles: function (files, options) {
             var self = this;
             var settings = options || {};
@@ -23742,6 +24304,10 @@
             var sentBytes = 0;
 
             if (!total || !channel || !channel.can_post) {
+                if (settings.end) {
+                    settings.end();
+                }
+
                 return;
             }
 
@@ -23808,6 +24374,10 @@
                         }
 
                         self.sync(true);
+                    }
+
+                    if (settings.end) {
+                        settings.end();
                     }
 
                     return;
@@ -25786,17 +26356,38 @@
                             row.appendChild(play);
                         }
 
+                        var jumpTo = function () { self.open(self.channel.id, message.id); };
+
+                        // From 576 px Preview, Download and Show in the
+                        // conversation stand at the row's end; under it one
+                        // round "⋯" holds the three, so the name keeps room.
                         if (way) {
                             var look = fileAction(t('preview'), 'bi-eye');
+                            look.classList.add('d-none', 'sm:d-inline-flex');
                             look.addEventListener('click', show);
                             row.appendChild(look);
                         }
 
-                        row.appendChild(fileAction(t('download'), 'bi-download', message.file));
+                        var save = fileAction(t('download'), 'bi-download', message.file);
+                        save.classList.add('d-none', 'sm:d-inline-flex');
+                        row.appendChild(save);
 
-                        var jump = button('pg-icon-button pg-icon-button-sm', '', 'bi-chat-left-text', t('show_in_conversation'));
-                        jump.addEventListener('click', function () { self.open(self.channel.id, message.id); });
+                        var jump = button('pg-icon-button d-none sm:d-inline-flex', '', 'bi-chat-left-text', t('show_in_conversation'));
+                        jump.addEventListener('click', jumpTo);
                         row.appendChild(jump);
+
+                        var more = menuButton(button('pg-icon-button ws-file-row-more sm:d-none', '', 'bi-three-dots', t('more')));
+                        more.addEventListener('click', function (event) {
+                            var box = more.getBoundingClientRect();
+
+                            event.stopPropagation();
+                            ctxMenu(Math.max(8, box.right - 240), box.bottom + 4, [
+                                way ? { icon: 'bi-eye', label: t('preview'), action: show } : null,
+                                { icon: 'bi-download', label: t('download'), action: function () { save.click(); } },
+                                { icon: 'bi-chat-left-text', label: t('show_in_conversation'), action: jumpTo }
+                            ]);
+                        });
+                        row.appendChild(more);
 
                         onContext(row, function () { return fileMenu(message, 0); });
                         list.appendChild(row);
@@ -25866,7 +26457,8 @@
                 priority: filters.priority || '',
                 person: filters.person || 0,
                 mine: filters.mine ? 1 : 0,
-                figure: filters.figure || ''
+                figure: filters.figure || '',
+                label: filters.label || 0
             }).then(function (data) {
                 if (self.channel === channel) {
                     taskRows(list, data.tasks, redraw);
@@ -27881,9 +28473,28 @@
             title.appendChild(document.createTextNode(task.title));
             main.appendChild(title);
 
+            // The labels as tone chips under the title (workspace_task_labels.js).
+            var labels = window.PGWsTaskLabels ? window.PGWsTaskLabels.chips(task.labels, 3, t('lb_labels')) : null;
+
+            if (labels) {
+                labels.classList.add('ws-row-labels');
+                main.appendChild(labels);
+            }
+
             var sub = el('div', 'ws-row-sub');
             sub.appendChild(el('span', task.overdue ? 'fg-danger' : '', task.due_label));
             sub.appendChild(document.createTextNode(' · ' + task.status_label + (task.estimate_label ? ' · ' + task.estimate_label : '')));
+
+            // The channel's own column, named apart from its status, as a
+            // quiet chip (channel_stages.php).
+            if (task.stage_chip) {
+                var stage = el('span', 'ws-stage-chip ms-1');
+                stage.appendChild(el('span', 'ws-cb-dot ws-cb-tone-' + (task.stage_tone || 'gray')));
+                stage.appendChild(el('span', 'ws-stage-chip-name', task.stage_chip));
+                stage.title = task.stage_chip;
+
+                sub.appendChild(stage);
+            }
 
             // A task of an agent channel names its channel, so one assigned
             // to the reader is told apart in "Mine".
@@ -27933,6 +28544,15 @@
                 notes.appendChild(document.createTextNode(String(task.notes_count)));
                 notes.title = t('notes_count', task.notes_count);
                 row.appendChild(notes);
+            }
+
+            // The files the task tags: a paper clip and the count, no picture.
+            if (task.files_count) {
+                var clip = el('span', 'ws-row-notes ws-row-files');
+                clip.appendChild(icon('bi-paperclip', 'me-1'));
+                clip.appendChild(document.createTextNode(String(task.files_count)));
+                clip.title = t('files_count', task.files_count);
+                row.appendChild(clip);
             }
 
             if (task.priority === 'urgent' || task.priority === 'high') {
@@ -28057,10 +28677,13 @@
         var state = { scope: 'mine', status: (/^(closed|all)$/.test(params().status || '')) ? params().status : 'open', search: '', department_id: 0, priority: '', soon: 0, agent_channels: (params().agents === '1') ? 'only' : '', made_by: '' };
         // One line (board S1 of plans/workspace-interface): New task, the
         // views; then the agents toggle, "Filter" (status, department,
-        // priority, creator, "Pressing, coming up") and the search.
+        // priority, creator, "Pressing, coming up") and the search. Under
+        // 576 px (the list bar of the rounder look, .ws-bar-list): the round
+        // filled New task, the search taking the free width, List or Board
+        // and "⋯", which holds "Filter" and the views.
         var bar = el('nav', 'pg-toolbar ws-bar');
-        var frame = el('div', 'ws-bar-frame');
-        var list = el('div', 'card');
+        var frame = el('div', 'ws-bar-frame pg-round');
+        var list = el('div', 'card pg-round');
         var listBody = el('div', 'card-body p-0');
         // The Board layout's columns (workspace_my_tasks_board.js).
         var boardPane = el('div', 'ws-pane-board ws-mt-board');
@@ -28070,14 +28693,19 @@
         // Says how many tasks the list holds after a filter or a search.
         var countLine = el('div', 'visually-hidden');
 
+        bar.classList.add('ws-bar-list', 'ws-bar-tasks');
         countLine.setAttribute('role', 'status');
         list.appendChild(listBody);
         frame.appendChild(bar);
         root.appendChild(frame);
 
-        var add = lookButton('pg-button pg-button-fill', t('new_task'), 'bi-plus-lg');
-        add.addEventListener('click', function () { taskDrawer.open(0, {}, load); });
-        bar.appendChild(add);
+        // New task: the worded pill from 576 px, the round filled icon
+        // button under it.
+        [lookButton('pg-button pg-button-fill ws-bar-new-word d-none sm:d-inline-flex', t('new_task'), 'bi-plus-lg'),
+            button('pg-icon-button pg-icon-button-fill ws-bar-new sm:d-none', '', 'bi-plus-lg', t('new_task'))].forEach(function (add) {
+            add.addEventListener('click', function () { taskDrawer.open(0, {}, load); });
+            bar.appendChild(add);
+        });
 
         var scopeList = [['mine', t('scope_mine')], ['created', t('scope_created')], ['department', t('scope_department')]];
 
@@ -28091,6 +28719,11 @@
         }
 
         var views = barViews(t('tasks_views'), scopeList, state.scope, function (name) {
+            pickScope(name);
+        });
+
+        // A view chosen in the bar or in "⋯" on a phone.
+        function pickScope(name) {
             // ws_tasks reads department_id only in the department scope,
             // so the field must not keep showing one the list ignores.
             if (name !== 'department') {
@@ -28100,7 +28733,7 @@
 
             setScope(name);
             load();
-        });
+        }
 
         bar.appendChild(views.node);
 
@@ -28177,6 +28810,16 @@
 
         var madeByField = { label: t('task_made_by'), control: madeBy, off: true, tag: function () { return state.made_by ? chosen(madeBy) : ''; }, clear: function () { state.made_by = ''; madeBy.value = ''; } };
 
+        // "Label": the team's labels, which every channel shares
+        // (workspace_task_labels.js), or the tasks without one.
+        state.label = 0;
+
+        var labelControl = window.PGWsTaskLabels ? window.PGWsTaskLabels.filter({ select: select, t: t, api: api }, 0, 0, function (value) {
+            state.label = value;
+            load();
+        }) : null;
+        var labelField = labelControl ? { label: t('lb_label'), control: labelControl, tag: function () { return state.label ? t('lb_label') + ': ' + chosen(labelControl) : ''; }, clear: function () { state.label = 0; labelControl.value = '0'; } } : null;
+
         bar.appendChild(el('div', 'pg-toolbar-grow'));
 
         var agents = taskAgentsToggle(state.agent_channels === 'only', function (on) {
@@ -28191,9 +28834,10 @@
                 { label: t('department'), control: dept, tag: function () { return state.department_id ? t('department') + ': ' + chosen(dept) : ''; }, clear: function () { state.department_id = 0; dept.value = '0'; } },
                 { label: t('priority'), control: priority, tag: function () { return (state.priority && !(state.soon && state.priority === 'hot')) ? t('priority') + ': ' + chosen(priority) : ''; }, clear: function () { state.priority = ''; priority.value = ''; } },
                 madeByField,
+                labelField,
                 { label: t('urgent_soon'), row: soon.row, tag: function () { return state.soon ? t('urgent_soon') : ''; }, clear: function () { setSoon(false); } }
-            ],
-            phone: [{ label: t('tasks_views'), node: views.node }, { node: agents }],
+            ].filter(Boolean),
+            phone: [{ node: agents }],
             onChange: load
         });
         bar.appendChild(filter.slot);
@@ -28209,6 +28853,54 @@
 
         if (layout) {
             bar.appendChild(layout.node);
+        }
+
+        bar.appendChild(tasksBarMore());
+
+        // "⋯" of the bar under 576 px: "Filter" (its box opens under "⋯")
+        // while the view reads filters, then the views, the shown one
+        // ticked.
+        function tasksBarMore() {
+            var more = menuButton(button('pg-icon-button ws-more sm:d-none', '', 'bi-three-dots', t('more')));
+
+            more.addEventListener('click', function (event) {
+                var box = more.getBoundingClientRect();
+                var opener = filter.slot.querySelector('.ws-bar-filter-button');
+                var items = [];
+
+                event.stopPropagation();
+
+                if (!filter.slot.hidden && opener) {
+                    items.push({ icon: 'bi-funnel', label: opener.getAttribute('aria-label') || t('bar_filter'), action: function () { filterUnder(opener, more); } });
+                    items.push('-');
+                }
+
+                items.push({ header: t('tasks_views') });
+                scopeList.forEach(function (scope) {
+                    items.push({ label: scope[1], checked: state.scope === scope[0], action: function () {
+                        views.set(scope[0]);
+                        pickScope(scope[0]);
+                    } });
+                });
+
+                ctxMenu(Math.max(8, box.right - 240), box.bottom + 4, items);
+            });
+
+            return more;
+        }
+
+        // The filter's box, opened by its button hidden on a phone, stands
+        // under "⋯" instead of the window's corner.
+        function filterUnder(opener, more) {
+            opener.click();
+
+            var box = document.querySelector('.ws-float.ws-bar-box');
+            var rect = more.getBoundingClientRect();
+
+            if (box) {
+                box.style.left = Math.max(8, Math.min(rect.right - box.offsetWidth, window.innerWidth - box.offsetWidth - 8)) + 'px';
+                box.style.top = (rect.bottom + 6) + 'px';
+            }
         }
 
         // "Add a task…" above the groups (workspace_my_tasks.js). It sits
@@ -28429,20 +29121,35 @@
         // New task; the week's arrows and "Today", the range, 1 week or 2
         // weeks; then "Just me", the agents toggle, Clashes with its count
         // and "Filter" (department, priority).
-        var bar = el('nav', 'pg-toolbar ws-bar');
-        var frame = el('div', 'ws-bar-frame');
+        // Under 576 px one row (board T6 of the rounder look): Add to the
+        // plan as the round filled icon button, the week's steps, then "⋯"
+        // with New task, Clashes and "Filter".
+        var bar = el('nav', 'pg-toolbar ws-bar ws-bar-board');
+        var frame = el('div', 'ws-bar-frame pg-round');
         var wrap = el('div', 'ws-board-wrap');
         var legend = el('div', 'd-flex flex-wrap gap-5 small fg-secondary mt-3');
 
         frame.appendChild(bar);
         root.appendChild(frame);
 
-        var addEvent = lookButton('pg-button pg-button-fill', t('add_plan_item'), 'bi-calendar-plus');
-        addEvent.addEventListener('click', function () { eventForm(null, {}, load); });
+        function addPlanItem() {
+            eventForm(null, {}, load);
+        }
+
+        function newTask() {
+            taskDrawer.open(0, {}, load);
+        }
+
+        var addEvent = lookButton('pg-button pg-button-fill d-none sm:d-inline-flex', t('add_plan_item'), 'bi-calendar-plus');
+        addEvent.addEventListener('click', addPlanItem);
         bar.appendChild(addEvent);
 
-        var addTask = barLabel(lookButton('pg-button pg-button-quiet', t('new_task'), 'bi-check2-square'));
-        addTask.addEventListener('click', function () { taskDrawer.open(0, {}, load); });
+        var addEventRound = button('pg-icon-button pg-icon-button-fill ws-bar-new sm:d-none', '', 'bi-plus-lg', t('add_plan_item'));
+        addEventRound.addEventListener('click', addPlanItem);
+        bar.appendChild(addEventRound);
+
+        var addTask = barLabel(lookButton('pg-button pg-button-quiet d-none sm:d-inline-flex', t('new_task'), 'bi-check2-square'));
+        addTask.addEventListener('click', newTask);
         bar.appendChild(addTask);
 
         function shift(days) {
@@ -28494,7 +29201,7 @@
         bar.appendChild(agents);
 
         // Clashes of the two weeks its drawer lists, counted after each load.
-        var conflicts = barLabel(lookButton('pg-button pg-button-quiet', t('conflicts'), 'bi-exclamation-triangle'));
+        var conflicts = barLabel(lookButton('pg-button pg-button-quiet d-none sm:d-inline-flex', t('conflicts'), 'bi-exclamation-triangle'));
         var conflictCount = el('span', 'ws-bar-count');
 
         conflictCount.hidden = true;
@@ -28529,6 +29236,33 @@
             onChange: load
         });
         bar.appendChild(filter.slot);
+
+        // "⋯" of a phone: New task, Clashes and "Filter", each with its icon
+        // and its word; the clash count is its badge.
+        var more = menuButton(button('pg-icon-button ws-more ws-bar-board-more sm:d-none', '', 'bi-three-dots', t('more')));
+        var moreCount = el('span', 'ws-bar-count');
+        var filterOpener = filter.slot.querySelector('.ws-bar-filter-button');
+
+        moreCount.hidden = true;
+        moreCount.setAttribute('aria-hidden', 'true');
+        more.appendChild(moreCount);
+
+        // The box of "Filter" opens under "⋯" while "Filter" is off the line.
+        filterOpener.getBoundingClientRect = function () {
+            return more.offsetParent ? more.getBoundingClientRect() : Element.prototype.getBoundingClientRect.call(filterOpener);
+        };
+
+        more.addEventListener('click', function (event) {
+            var box = more.getBoundingClientRect();
+
+            event.stopPropagation();
+            ctxMenu(Math.max(8, box.right - 220), box.bottom + 4, [
+                { icon: 'bi-check2-square', label: t('new_task'), action: newTask },
+                { icon: 'bi-exclamation-triangle', label: t('conflicts'), action: showConflicts },
+                { icon: 'bi-funnel', label: t('bar_filter'), action: function () { filterOpener.click(); } }
+            ]);
+        });
+        bar.appendChild(more);
         root.appendChild(filter.tags);
         root.appendChild(wrap);
         root.appendChild(legend);
@@ -28573,9 +29307,13 @@
                     conflictCount.textContent = String(number);
                     conflictCount.hidden = !number;
                     conflicts.setAttribute('aria-label', number ? t('conflicts_count', number) : t('conflicts'));
+                    moreCount.textContent = String(number);
+                    moreCount.hidden = !number;
+                    more.setAttribute('aria-label', number ? t('more') + ', ' + t('conflicts_count', number) : t('more'));
                 }
             }).catch(function () {
                 conflictCount.hidden = true;
+                moreCount.hidden = true;
             });
         }
 
@@ -28961,9 +29699,10 @@
         // One line (board S2 of plans/workspace-interface): the month's
         // arrows and "This month", the month's name; Tasks, Conversations
         // and Plan items as pressed segments; then the agents toggle and
-        // "Filter" (person, department, priority, status).
-        var bar = el('nav', 'pg-toolbar ws-bar');
-        var frame = el('div', 'ws-bar-frame');
+        // "Filter" (person, department, priority, status). "Figures" and
+        // "Filter" are round icon buttons (board T7 of the rounder look).
+        var bar = el('nav', 'pg-toolbar ws-bar ws-bar-cal');
+        var frame = el('div', 'ws-bar-frame pg-round');
         var layout = el('div', 'row g-7');
         var mainCol = el('div', 'xl:col-9');
         var sideCol = el('div', 'xl:col-3');
@@ -29063,6 +29802,8 @@
         [personSelect, dept, priority, statusFilter].forEach(function (control) {
             control.addEventListener('change', filter.refresh);
         });
+        // Its word is off the line at every width: the name is the title.
+        filter.slot.querySelector('.ws-bar-filter-button').title = t('bar_filter');
         bar.appendChild(filter.slot);
         root.appendChild(filter.tags);
         root.appendChild(layout);
@@ -30746,10 +31487,12 @@
         // One line (board S2 of plans/workspace-interface): channel, person
         // and the date range in the bar (behind "Filter" with the department
         // when the team has departments, and below 1100 px); "Notes too",
-        // the agents toggle and the search.
+        // the agents toggle and the search. Under 576 px (.ws-bar-list):
+        // the search taking the free width, then "Filter" as a round icon
+        // button.
         var bar = el('nav', 'pg-toolbar ws-bar');
-        var frame = el('div', 'ws-bar-frame');
-        var layout = el('div', 'row g-7');
+        var frame = el('div', 'ws-bar-frame pg-round');
+        var layout = el('div', 'row g-7 pg-round');
         var mainCol = el('div', 'xl:col-9');
         var sideCol = el('div', 'xl:col-3 d-none xl:d-block');
         var hiddenBox = el('div');
@@ -30758,6 +31501,7 @@
         var moreWrap = el('div', 'ws-tl-more d-none');
         var side = el('div', 'card ws-tl-side');
 
+        bar.classList.add('ws-bar-list', 'ws-bar-tl');
         list.setAttribute('aria-live', 'polite');
         mainCol.appendChild(hiddenBox);
         mainCol.appendChild(summary);
@@ -31414,13 +32158,15 @@
 
         // One line: New note, My highlights, Lock; the search; "⋯" for
         // the list's order and the rare ones (Pin to the menu, Import,
-        // Export all).
-        var frame = el('div', 'ws-bar-frame');
-        var bar = el('nav', 'pg-toolbar ws-bar');
+        // Export all). Under 576 px (the list bar of the rounder look):
+        // the round filled New note, the search taking the free width and
+        // "⋯", which then also holds My highlights and Lock.
+        var frame = el('div', 'ws-bar-frame pg-round');
+        var bar = el('nav', 'pg-toolbar ws-bar ws-bar-list');
         // Two cards side by side (one at a time below 1024 px): the list,
         // a card of its own with a head ("Notes", the count, New group, the
         // order) over a body that scrolls by itself, and the note.
-        var layout = el('div', 'ws-nb');
+        var layout = el('div', 'ws-nb pg-round');
         var listCol = el('div', 'ws-nb-list-col');
         var paneCol = el('div', 'ws-nb-pane-col');
         var listCard = el('section', 'pg-card ws-nb-list-card');
@@ -31448,9 +32194,25 @@
 
         // ── toolbar ──
 
-        var newNote = lookButton('pg-button pg-button-fill', t('notes_new'), 'bi-plus-lg');
-        newNote.addEventListener('click', function () { startNew(); });
-        bar.appendChild(newNote);
+        // New note: the worded pill from 576 px, the round filled icon
+        // button under it; neither while the screen has no note, whose
+        // empty card holds the one New note.
+        var newNote = lookButton('pg-button pg-button-fill ws-bar-new-word d-none sm:d-inline-flex', t('notes_new'), 'bi-plus-lg');
+        var newNoteRound = button('pg-icon-button pg-icon-button-fill ws-bar-new sm:d-none', '', 'bi-plus-lg', t('notes_new'));
+
+        [newNote, newNoteRound].forEach(function (node) {
+            node.addEventListener('click', function () { startNew(); });
+            bar.appendChild(node);
+        });
+
+        // No note at all: the bar holds no "new" (hidden, which outweighs
+        // the display utilities), and on a phone it stays over the empty
+        // card, which is not a note open.
+        function barNone(on) {
+            frame.classList.toggle('ws-bar-none', on);
+            newNote.hidden = on;
+            newNoteRound.hidden = on;
+        }
 
         // My Notes pinned to the panel menu, right under the workspace: the
         // person's own choice, offered in "⋯" once the list says it can be
@@ -31531,8 +32293,8 @@
         // My highlights: the person's own highlights of messages, drawn
         // where a note opens (workspace_highlights.js).
         if (CFG.highlights && window.PGWsHighlights) {
-            var myHighlights = barLabel(lookButton('pg-button pg-button-ghost', t('hl_mine'), 'bi-highlighter'));
-            myHighlights.addEventListener('click', function () { save().then(openHighlights); });
+            var myHighlights = lookButton('pg-button pg-button-ghost d-none sm:d-inline-flex', t('hl_mine'), 'bi-highlighter');
+            myHighlights.addEventListener('click', function () { savedToLeave().then(function (ok) { if (ok) { openHighlights(); } }); });
             bar.appendChild(myHighlights);
         }
 
@@ -31552,16 +32314,20 @@
         }
 
         // The notes lock: Lock and its menu (workspace_note_lock.js).
+        var lockButton = null;
+
         if (lockCtx()) {
-            bar.appendChild(barLabel(window.PGWsNoteLock.button(lockCtx())));
+            lockButton = window.PGWsNoteLock.button(lockCtx());
+            lockButton.classList.add('d-none', 'sm:d-inline-flex');
+            bar.appendChild(lockButton);
         }
 
         bar.appendChild(el('div', 'pg-toolbar-grow'));
 
-        var searchGroup = barSearch(t('notes_search'), function (value) {
+        var searchGroup = barSearch(t('notes_search_hint'), function (value) {
             search = value.trim();
             loadList();
-        });
+        }, t('notes_search'));
         var searchInput = searchGroup.input;
 
         bar.appendChild(searchGroup);
@@ -31572,14 +32338,33 @@
         // them) and Export all (every note as a zip that opens as a vault in
         // Obsidian and the like).
         function barMenuItems() {
-            var items = window.PGWsNoteList.menuItems(window.PGWsKit, drawList).concat(['-']);
+            var items = [];
+
+            // Under 576 px My highlights and Lock stand here, with their
+            // icons and words (board L1 line 6); Lock's own menu opens
+            // under "⋯".
+            if (barMatches(BAR_PHONE)) {
+                if (myHighlights) {
+                    items.push({ icon: 'bi-highlighter', label: t('hl_mine'), action: function () { myHighlights.click(); } });
+                }
+
+                if (lockButton) {
+                    items.push({ icon: 'bi-lock', label: t('nlock_lock'), action: function () { lockButton.wsAnchor = barMore; lockButton.click(); } });
+                }
+
+                if (items.length) {
+                    items.push('-');
+                }
+            }
+
+            items = items.concat(window.PGWsNoteList.menuItems(window.PGWsKit, drawList)).concat(['-']);
 
             if (menuPinReady) {
                 items.push({ icon: menuPinned ? 'bi-pin-angle-fill' : 'bi-pin-angle', label: menuPinned ? t('notes_menu_unpin') : t('notes_menu_pin'), action: toggleMenuPin });
             }
 
             if (CFG.urls.notes_import && CFG.notes_import) {
-                items.push({ icon: 'bi-box-arrow-in-down', label: t('notes_import'), action: function () { save().then(openImport); } });
+                items.push({ icon: 'bi-box-arrow-in-down', label: t('notes_import'), action: function () { savedToLeave().then(function (ok) { if (ok) { openImport(); } }); } });
             }
 
             if (CFG.urls.notes_export) {
@@ -31595,7 +32380,7 @@
         }
 
         // Always shown: the order is in it.
-        var barMore = menuButton(button('pg-icon-button ws-nb-bar-more', '', 'bi-three-dots', t('more')));
+        var barMore = menuButton(button('pg-icon-button ws-nb-bar-more ws-more', '', 'bi-three-dots', t('more')));
 
         barMore.addEventListener('click', function (event) {
             var box = barMore.getBoundingClientRect();
@@ -31607,6 +32392,14 @@
         bar.appendChild(barMore);
 
         // ── the lists ──
+
+        // The note as a Word file, fetched by the channel card's script
+        // (PGWsChannelNotes.downloadWord()). Keyed 'download' in the menu so
+        // that the note's own head menu (pg_doc_head.js) keeps it with
+        // Markdown and Print.
+        function downloadWord(note, done) {
+            window.PGWsChannelNotes.downloadWord(window.PGWsKit, CFG.urls.notes_export, note.id, done);
+        }
 
         function noteMenu(note) {
             var items = [{ header: note.name }];
@@ -31640,6 +32433,7 @@
             if (CFG.urls.notes_export) {
                 items.push('-');
                 items.push({ icon: 'bi-filetype-md', label: t('notes_export_md'), key: 'export', action: function () { window.location.href = CFG.urls.notes_export + '?note=' + note.id; } });
+                items.push({ icon: 'bi-file-earmark-word', label: t('notes_export_docx'), key: 'download', wait: true, action: function (done) { downloadWord(note, done); } });
                 items.push({ icon: 'bi-printer', label: t('notes_print'), key: 'print', action: function () { window.open(CFG.urls.notes_export + '?note=' + note.id + '&print=1', '_blank', 'noopener'); } });
             }
 
@@ -31695,6 +32489,9 @@
             var open = current && current.id === note.id;
             var unread = !open && !!note.unread;
             var item = el('div', 'pg-list-row ws-nb-item' + (open ? ' is-chosen' : '') + (unread ? ' ws-nb-item-unread' : ''));
+
+            // Found again after a redraw (keyboard focus), in every section.
+            item.dataset.noteId = String(note.id);
             var tile = el('span', 'pg-icon-tile ' + (note.access === 'owner' ? 'pg-tone-amber' : 'pg-tone-blue'));
             var main = el('div', 'pg-list-row-main');
 
@@ -31905,7 +32702,11 @@
             var open = button('pg-button pg-button-ghost pg-button-sm ws-nb-lock-list', t('nlock_unlock_list'), 'bi-unlock');
 
             open.addEventListener('click', function () {
-                save().then(function () {
+                savedToLeave().then(function (ok) {
+                    if (!ok) {
+                        return;
+                    }
+
                     current = null;
                     field = null;
                     remember(0);
@@ -32009,9 +32810,14 @@
             listShownId = openId;
         }
 
+        // The list is drawn anew on every reload (each 30 s, a return to the
+        // tab, a save): the keyboard focus held in it goes back to the same
+        // row, folder or fold button (workspace_note_list.js), not to the
+        // page's start.
         function drawList() {
             var groups = groupsCtx();
             var listTop = list.scrollTop;
+            var focusAt = window.PGWsNoteList.focusSpot(list, document.activeElement);
 
             clear(list);
             drawTabs();
@@ -32035,6 +32841,7 @@
             // the list card is back, and on a wide screen the note opens.
             if (layout.classList.contains('ws-nb-none') && (!none || current)) {
                 layout.classList.remove('ws-nb-none');
+                barNone(false);
 
                 if (!current) {
                     clear(pane);
@@ -32053,6 +32860,10 @@
             }
 
             keepListPlace(listTop);
+
+            if (focusAt && (!document.activeElement || document.activeElement === document.body)) {
+                window.PGWsNoteList.focusBack(list, focusAt);
+            }
         }
 
         // The screen's first load (opened) reads what the Notes cell of the
@@ -32219,6 +33030,17 @@
             });
 
             return saving;
+        }
+
+        // The open note saved before another one (or New note, My
+        // highlights, Import, the lock pane) takes its place: answers false
+        // while words are left unsaved (no connection, an error, a
+        // conflict), and the note stays open with them, its state and the
+        // conflict's box; save() has said why.
+        function savedToLeave() {
+            return save().then(function () {
+                return !(current && dirty && editable());
+            });
         }
 
         // Somebody else saved the note since it was opened here.
@@ -32460,12 +33282,14 @@
 
             clear(pane);
             layout.classList.toggle('ws-nb-none', nothing);
+            // The empty card's New note is the screen's one "new".
+            barNone(nothing);
             root.classList.toggle('ws-nb-open', nothing);
 
             if (nothing) {
                 var card = el('div', 'card pg-card ws-nb-card ws-nb-first');
 
-                card.appendChild(emptyScreen({ tone: 'amber', icon: 'bi-journal-plus', menuIcon: 'notes', title: t('notes_first_title'), text: t('notes_first_text'), action: { label: t('notes_new'), icon: 'bi-plus-lg', onClick: function () { startNew(); } } }));
+                card.appendChild(emptyScreen({ tone: 'amber', icon: 'bi-journal-plus', menuIcon: 'notes', title: t('notes_first_title'), text: t('notes_first_text'), action: { label: t('notes_new'), icon: 'bi-plus-lg', fill: true, onClick: function () { startNew(); } } }));
                 pane.appendChild(card);
             }
         }
@@ -32596,7 +33420,9 @@
 
                 options.menu = window.PGWsNotePage.headMenu(noteMenu(note), note.versions ? {
                     label: t('notes_versions'),
-                    count: note.versions,
+                    // My notes says only whether versions are kept (true);
+                    // a count is drawn only when one is given.
+                    count: (typeof note.versions === 'number') ? note.versions : null,
                     onClick: function () { showVersions(note); }
                 } : null);
             }
@@ -34810,10 +35636,16 @@
             claudeCheck(current.claude || []);
         }
 
+        // Answers whether the note opened (false: the open note could not be
+        // saved, or the note was refused).
         function openNote(noteId, fresh) {
-            (fresh ? Promise.resolve() : save()).then(function () {
-                return api('ws_note_get', { note_id: noteId, seen: 1 });
+            return (fresh ? Promise.resolve(true) : savedToLeave()).then(function (ok) {
+                return ok ? api('ws_note_get', { note_id: noteId, seen: 1 }) : null;
             }).then(function (data) {
+                if (!data) {
+                    return false;
+                }
+
                 // Opened, the note's lines were read: the Notes cell follows.
                 if (window.PGWsSide && window.PGWsSide.notices && (typeof data.cell_notices === 'number')) {
                     window.PGWsSide.notices('notes', data.cell_notices, data.menu_notices);
@@ -34827,14 +35659,18 @@
                 drawList();
                 drawNote();
                 poll();
+
+                return true;
             }).catch(function (error) {
                 // Behind the closed notes lock: the pane asks for the PIN.
                 if (error.code === 'note_locked' && lockCtx()) {
                     drawLockPane(noteId, (error.note && error.note.name) || '');
-                    return;
+                    return false;
                 }
 
                 fail(error);
+
+                return false;
             });
         }
 
@@ -34843,7 +35679,11 @@
             // new note not saved yet: the group it was started in).
             var inGroup = current ? Number((current.id ? current.group_id : current.newGroup) || 0) : 0;
 
-            save().then(function () {
+            savedToLeave().then(function (ok) {
+                if (!ok) {
+                    return;
+                }
+
                 current = { id: 0, title: '', body: '', access: 'owner', pinned: false, source: null, 'with': [], 'in': [], owner: null, updated_by: null, newGroup: inGroup };
                 dirty = false;
                 remember(0);
@@ -35153,7 +35993,11 @@
                     return;
                 }
 
-                clearTimeout(saveTimer);
+                // Only the deleted note's own save waits no more; another
+                // open note's still goes.
+                if (current && current.id === note.id) {
+                    clearTimeout(saveTimer);
+                }
 
                 api('ws_note_delete', { note_id: note.id }).then(function () {
                     forget(note);
@@ -35189,7 +36033,14 @@
             var wantedGroup = parseInt(query.group || 0, 10) || 0;
 
             if (wanted) {
-                openNote(wanted);
+                // A note gone or no longer shared: its toast, then the
+                // screen as it opens with no address, the address cleared.
+                openNote(wanted).then(function (opened) {
+                    if (!opened && !current) {
+                        remember(0);
+                        openFirst();
+                    }
+                });
             } else if (wantedGroup && groupsCtx() && window.PGWsNoteGroupShares) {
                 window.PGWsNoteGroupShares.openGroup(groupsCtx(), wantedGroup, openNote);
             } else if (query['new']) {
@@ -35223,36 +36074,89 @@
     // page (a flow, a scheduled action). Workspace screens print no arrow of
     // their own, so while such a view is open the arrow is drawn here at the
     // head of the breadcrumb strip, as output_header() draws it, and the
-    // strip is made where the screen has none. One step at a time: a new
-    // one replaces the last; viewBack(null) takes it away when the view
-    // closes. refocusKey is the data-refocus a caller restores focus with.
-    function viewBack(label, onBack, refocusKey) {
-        var arrow = document.getElementById('ws-view-back');
-        var strip = arrow ? arrow.parentNode : document.querySelector('.pg-breadcrumb');
+    // strip is made where the screen has none. Below 768px, where the
+    // screen's name stands in its own line (h1.pg-phone-name), the arrow sits
+    // on that line instead, before the name, as output_header() puts a panel
+    // screen's arrow (div.pg-phone-head): one row, not two. The one button
+    // moves between the two places when the width crosses 768px. One step at
+    // a time: a new one replaces the last; viewBack(null) takes it away when
+    // the view closes. refocusKey is the data-refocus a caller restores focus
+    // with.
+    var VIEW_BACK_PHONE = window.matchMedia ? window.matchMedia('(max-width: 767.98px)') : null;
 
-        if (arrow) {
+    // Takes the arrow out of where it stands and undoes what was made only
+    // to hold it: a strip made for it, the name line's row.
+    function viewBackLift(arrow) {
+        var strip = arrow ? arrow.parentNode : null;
+
+        if (strip) {
             strip.removeChild(arrow);
         }
 
-        if (strip && (strip.getAttribute('data-ws-view-back') === '1') && !strip.children.length) {
+        if (strip && (strip.getAttribute('data-ws-view-back') === '1') && strip.classList.contains('pg-breadcrumb') && !strip.children.length) {
             strip.parentNode.removeChild(strip);
-            strip = null;
         }
 
-        if (!label) {
-            return null;
+        var head = document.querySelector('.pg-phone-head[data-ws-view-back="1"]');
+        var name = head ? head.querySelector('.pg-phone-name') : null;
+
+        if (head && name) {
+            name.classList.add('pg-print-none');
+            head.parentNode.insertBefore(name, head);
         }
+
+        if (head) {
+            head.parentNode.removeChild(head);
+        }
+    }
+
+    function viewBackPlace(arrow) {
+        var name = document.querySelector('h1.pg-phone-name');
+
+        if (name && VIEW_BACK_PHONE && VIEW_BACK_PHONE.matches) {
+            var head = name.parentNode.classList.contains('pg-phone-head') ? name.parentNode : null;
+
+            if (!head) {
+                head = el('div', 'pg-phone-head pg-print-none');
+                head.setAttribute('data-ws-view-back', '1');
+                name.parentNode.insertBefore(head, name);
+                name.classList.remove('pg-print-none');
+                head.appendChild(name);
+            }
+
+            head.insertBefore(arrow, name);
+
+            return true;
+        }
+
+        var strip = document.querySelector('.pg-breadcrumb');
 
         if (!strip) {
             var main = document.getElementById('content');
 
             if (!main || !main.parentNode) {
-                return null;
+                return false;
             }
 
             strip = el('div', 'pg-breadcrumb pg-print-none');
             strip.setAttribute('data-ws-view-back', '1');
             main.parentNode.insertBefore(strip, main);
+        }
+
+        strip.insertBefore(arrow, strip.firstChild);
+
+        return true;
+    }
+
+    function viewBack(label, onBack, refocusKey) {
+        var arrow = document.getElementById('ws-view-back');
+
+        if (arrow) {
+            viewBackLift(arrow);
+        }
+
+        if (!label) {
+            return null;
         }
 
         arrow = el('button', 'pg-backbtn no-popover');
@@ -35267,9 +36171,35 @@
 
         arrow.appendChild(el('span', 'bi bi-arrow-left')).setAttribute('aria-hidden', 'true');
         arrow.addEventListener('click', onBack);
-        strip.insertBefore(arrow, strip.firstChild);
 
-        return arrow;
+        return viewBackPlace(arrow) ? arrow : null;
+    }
+
+    // The width crossed 768px while a view's arrow shows: it moves to the
+    // other place, keeping focus when it had it.
+    function viewBackWidth() {
+        var arrow = document.getElementById('ws-view-back');
+
+        if (!arrow) {
+            return;
+        }
+
+        var focused = (document.activeElement === arrow);
+
+        viewBackLift(arrow);
+        viewBackPlace(arrow);
+
+        if (focused) {
+            arrow.focus();
+        }
+    }
+
+    if (VIEW_BACK_PHONE) {
+        if (VIEW_BACK_PHONE.addEventListener) {
+            VIEW_BACK_PHONE.addEventListener('change', viewBackWidth);
+        } else if (VIEW_BACK_PHONE.addListener) {
+            VIEW_BACK_PHONE.addListener(viewBackWidth);
+        }
     }
 
     // ── The Flows editor over a channel ───────────────────────────────
@@ -35585,6 +36515,9 @@
             toast: toast,
             fail: fail,
             ask: ask,
+            // Waits for the question dialog to close, before a second one.
+            askClosed: askClosed,
+            copyText: copyText,
             clear: clear,
             debounce: debounce,
             onContext: onContext,

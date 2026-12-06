@@ -91,7 +91,8 @@ function ws_mail_box_port_shown($stored, $provider, $key)
  *                     provider, host, port, user, password, folder,
  *                     after_fetch, move_folder, smtp_host, smtp_port,
  *                     reply_via, sent_copy, sent_folder, read_sent,
- *                     connection_id, reads_bounces, signature
+ *                     connection_id, google_way (gmail: connection |
+ *                     password), reads_bounces, signature
  *                     (ws_mail_signature_input())
  * @return array ok, error, field (the refused one, '' when ok), values (the
  *               same keys; password as typed, '' to keep)
@@ -109,13 +110,50 @@ function ws_mail_box_input($input)
     $providers = ws_mail_providers();
     $provider = isset($providers[(string) ($input['provider'] ?? '')]) ? (string) $input['provider'] : '';
     $preset = ($provider !== '') ? $providers[$provider] : array('host' => '', 'port' => 993, 'auth_server' => '', 'smtp_host' => '', 'smtp_port' => 587);
-    $host = strtolower($line('host', $preset['host']));
-    $auth_server = strtolower($line('auth_server', $preset['auth_server']));
-    $port = (int) $line('port', (string) $preset['port']);
+    // A named service's servers fold under "Advanced" and still post what
+    // the box had: a value that is another service's own is what was left
+    // when the service was changed, and gives way to the chosen one's.
+    $left = function ($key) use ($line, $providers, $provider) {
+        $value = strtolower($line($key));
+
+        if (($value === '') || in_array($provider, array('', 'other'), true)) {
+            return false;
+        }
+
+        foreach ($providers as $other => $entry) {
+            if (($other !== $provider) && ((string) $entry[$key] !== '') && ($value === (string) $entry[$key])) {
+                return true;
+            }
+        }
+
+        return false;
+    };
+    $host_left = $left('host');
+    $smtp_left = $left('smtp_host');
+    $host = $host_left ? (string) $preset['host'] : strtolower($line('host', $preset['host']));
+    $auth_server = $left('auth_server') ? (string) $preset['auth_server'] : strtolower($line('auth_server', $preset['auth_server']));
+    $port = $host_left ? (int) $preset['port'] : (int) $line('port', (string) $preset['port']);
     $after_fetch = (($input['after_fetch'] ?? '') === 'move') ? 'move' : 'seen';
     $connection_id = max(0, (int) ($input['connection_id'] ?? 0));
+    // Gmail's "Sign in with: An app password" hides the account's select,
+    // which still posts its choice: the way chosen wins over it.
+    $google_way = is_scalar($input['google_way'] ?? null) ? (string) $input['google_way'] : '';
+
+    if (($provider === 'gmail') && ($google_way === 'password')) {
+        $connection_id = 0;
+    }
+
     $reply_via = in_array(($input['reply_via'] ?? ''), array('site', 'connection'), true) ? (string) $input['reply_via'] : 'box';
-    $smtp_host = ($reply_via === 'box') ? strtolower($line('smtp_host', $preset['smtp_host'])) : '';
+
+    // A box signed in with a connected account keeps no password
+    // (ws_mail_box_save_check()): left on its own sending server with none
+    // typed (the form's default), its answers leave through the account;
+    // the service's server would be filled in and never signed into.
+    if (($connection_id > 0) && ($reply_via === 'box') && (($line('smtp_host') === '') || $smtp_left)) {
+        $reply_via = 'connection';
+    }
+
+    $smtp_host = ($reply_via === 'box') ? ($smtp_left ? (string) $preset['smtp_host'] : strtolower($line('smtp_host', $preset['smtp_host']))) : '';
     $signature = ws_mail_signature_input($input['signature'] ?? '');
     $kept_in = (($input['kept_in'] ?? '') === 'mailbox') ? 'mailbox' : 'channel';
     $values = array(
@@ -136,7 +174,7 @@ function ws_mail_box_input($input)
         'move_folder' => ($after_fetch === 'move') ? $line('move_folder') : '',
         'reply_via'   => $reply_via,
         'smtp_host'   => $smtp_host,
-        'smtp_port'   => ($smtp_host !== '') ? (int) $line('smtp_port', (string) $preset['smtp_port']) : 0,
+        'smtp_port'   => ($smtp_host !== '') ? ($smtp_left ? (int) $preset['smtp_port'] : (int) $line('smtp_port', (string) $preset['smtp_port'])) : 0,
         'sent_copy'   => !empty($input['sent_copy']) ? 1 : 0,
         'sent_folder' => $line('sent_folder'),
         'read_sent'   => !empty($input['read_sent']) ? 1 : 0,
@@ -174,6 +212,11 @@ function ws_mail_box_input($input)
         return $fail(lang('Choose the connected account answers are sent through.'), 'connection_id');
     }
 
+    // A sending server typed for such a box could never be signed into.
+    if (($connection_id > 0) && ($smtp_host !== '')) {
+        return $fail(lang('A mailbox read through a connected account sends its answers through that account or the site\'s mail settings.'), 'reply_via');
+    }
+
     if (($connection_id > 0) && ($host === '')) {
         return $fail(lang('A connected account reads the mailbox over IMAP: enter its server, or choose the service.'), 'host');
     }
@@ -189,6 +232,12 @@ function ws_mail_box_input($input)
 
     if (($host !== '') && (!pg_imap_host_valid($host) || ($port < 1) || ($port > 65535))) {
         return $fail(lang('The IMAP server is a host name such as imap.gmail.com, with a port from 1 to 65535.'), 'host');
+    }
+
+    // Microsoft, and Gmail on its account way, show no user name field:
+    // what is missing there is the account.
+    if (($values['user'] === '') && (($provider === 'microsoft') || (($provider === 'gmail') && ($google_way === 'connection')))) {
+        return $fail(lang('Choose a connected account that serves Reading mailboxes.'), 'connection_id');
     }
 
     if (($values['user'] === '') || (strlen($values['user']) > 255)) {
@@ -2205,6 +2254,13 @@ function ws_mail_box_state($box)
     // The code's own sentence, without what the server added after it.
     $first = ws_mail_error_text($error, '', '');
 
+    // A read that left a mail over 25 MB in the server succeeded
+    // (ws_mail_fetch_health() counts it so too): the box reads, and its
+    // line says what was left.
+    if ($error === 'too_large') {
+        return array('key' => 'reading', 'words' => lang('Reading'), 'tone' => 'pg-tone-teal', 'error' => $first);
+    }
+
     if (in_array($error, array('auth', 'auth_disabled', 'no_password', 'no_account'), true)) {
         return array('key' => 'sign_in', 'words' => lang('Sign-in needed'), 'tone' => 'pg-tone-amber', 'error' => $first);
     }
@@ -2760,6 +2816,22 @@ function ws_mail_settings_script()
             document.addEventListener(\'invalid\', function (event) {
                 showField(event.target);
             }, true);
+
+            // Return in a field of a stored box\'s drawer presses that
+            // drawer\'s Save: the settings form\'s own Return is a plain
+            // save, which reads no box and left the drawer\'s changes unsaved.
+            document.addEventListener(\'keydown\', function (event) {
+                var control = event.target;
+                var form = ((event.key === \'Enter\') && !event.defaultPrevented && !event.isComposing && control && (control.tagName === \'INPUT\')
+                    && !/^(button|submit|reset|file|image)$/.test(control.type) && control.closest) ? control.closest(\'[data-ws-mail-tabs]\') : null;
+                var drawer = form ? (form.closest(\'.pg-sm-drawer, .drawer\') || null) : null;
+                var save = drawer ? drawer.querySelector(\'[name="ws_mail_box_save"]\') : null;
+
+                if (save) {
+                    event.preventDefault();
+                    save.click();
+                }
+            });
 
             // A refused save marks its field (pgSettingsRestore()) before the
             // drawer opens and focuses it.

@@ -227,3 +227,65 @@ function test_recruitment_assembly_google_reviews()
 		pg_assert_true(strpos($home, '"templateWidget":"' . $w . '"') !== false, 'the home places ' . $w);
 	}
 }
+
+// Version 2: the home and the signature pages are drawn on the Recruitment
+// blocks, whose rules ship in the User Styles, with motion every
+// interaction keeps as written; one h1 a page; the salary guide's rows and
+// steps follow the sample jobs' pay.
+function test_recruitment_assembly_pages_on_recruitment_blocks()
+{
+	$tpl = _test_rc_asm_tpl();
+	pg_assert_true(version_compare($tpl['version'], '2.0.0', '>='), 'version 2.0.0');
+	$styles = json_decode($tpl['assets']['css'], true);
+	$css = $styles[0]['content'];
+	foreach (array('.pg-recruitment-search', '.pg-recruitment-job', '.pg-recruitment-icon', '.pg-recruitment-figure', '.pg-recruitment-scale') as $rule) {
+		pg_assert_contains($rule, $css, "$rule ships with the template");
+	}
+	$trees = array();
+	foreach ($tpl['pages'] as $p) $trees[$p['key']] = $p['tree'];
+	$wanted = array(
+		'home'      => array('Recruitment Hero', 'Recruitment Salary Guide'),
+		'jobs'      => array('Recruitment Job Board', 'Contract Filter'),
+		'employers' => array('Recruitment Salary Guide', 'Step Card'),
+	);
+	foreach ($wanted as $key => $labels_wanted) {
+		$nodes = array();
+		_test_rc_asm_nodes($trees[$key], $nodes);
+		$labels = array();
+		$effects = 0;
+		$h1 = 0;
+		foreach ($nodes as $n) {
+			if (isset($n['props']['_label'])) $labels[] = $n['props']['_label'];
+			if (($n['props']['tag'] ?? '') === 'h1') $h1++;
+			if (!isset($n['props']['_fx'])) continue;
+			$effects++;
+			$kept = pg_fx_normalize($n['props']['_fx']);
+			foreach ($n['props']['_fx'] as $field => $value) {
+				pg_assert_true(is_array($kept) && isset($kept[$field]) && $kept[$field] === $value, "$key: $field is kept as written");
+			}
+		}
+		foreach ($labels_wanted as $l) pg_assert_true(in_array(lang($l), $labels, true), "$key places $l");
+		pg_assert_same(1, $h1, "$key: one h1");
+		pg_assert_true($effects >= 3, "$key moves");
+	}
+	// The salary guide: six rows, each with its two figures and ten steps,
+	// the steps lit from the lowest to the highest pay in USD 500 steps.
+	include PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-recruitment/parts.php';
+	$guide = $salary_guide('rc-test', array('a', 'b', 'c'), 'd', '#');
+	$nodes = array();
+	_test_rc_asm_nodes($guide, $nodes);
+	$rows = 0;
+	foreach ($nodes as $n) {
+		if (($n['props']['tag'] ?? '') === 'tr' && $n['props']['_label'] !== lang('Head Row')) $rows++;
+	}
+	pg_assert_same(count($salary_guide_jobs), $rows, 'a row a job');
+	$scale = $rc_scale(array(array('USD' => 1200), array('USD' => 2400)));
+	$lit = array();
+	foreach ($scale['children'] as $i => $step) {
+		if (strpos($step['props']['cssClass'], 'bg-primary') !== false) $lit[] = $i + 1;
+	}
+	pg_assert_same(array(3, 4, 5), $lit, 'USD 1,200 to 2,400 lights steps 3 to 5');
+	pg_assert_same(10, count($scale['children']), 'ten steps');
+	$attrs = $scale['props']['_attrs'];
+	pg_assert_same(array(array('name' => 'aria-hidden', 'value' => 'true')), $attrs, 'the bar is a drawing');
+}

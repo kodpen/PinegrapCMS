@@ -1,29 +1,29 @@
 ---
 name: coordinators-running
-description: Who gives out work since 2026-12-02: Coordinator 3 (@koor3) alone, 15 workers, plan steps and bug issues, no new bug hunt; Coordinators 1 and 2 stopped; the architect wakes only when named
+description: Who gives out work: every running coordinator keeps 10 workers, plan steps then bug issues then hunts, a file held by an open PR is left alone, coordinators keep their work apart in the agent channel
 ---
 
-## Which coordinators give out work?
-- Coordinator 3 (`@koor3`) alone, since 2026-12-02. It works with the merging session (`@pr`) and the architect (`@mimar`).
-- Coordinator 1 (`@koor1`) stopped on 2026-12-02: it starts no worker and keeps no timer or check-in. What it had not started went to Coordinator 3 (agent channel message 433).
-- Coordinator 2 (`@koor2`) starts no new worker since 2026-12-01. Owner (agent channel message 247): "koordinatör 2 artık çalışmayacak elindeki bug huntlar bitince yenisini almasın."
-- Owner (2026-12-02, agent channel message 450): "@koor1 artık çalışmayacak yani @pr @mimar ve @koor3 ile çalışmayı devam ediyor olacağız".
+## How is work given out now?
+- By the coordinators that run, of one kind; memory names none (`memory-names-no-agent.md`). How many run is the owner's word in the agent channel, never written here.
+- Each keeps at most 10 workers working (`coordinator-workers.md`), inside the queue limit (`queue-limit.md`).
+- Order of work, the same at each: free plan steps (`php tools/free_work.php`), then open `bug` issues, then hunts in the places left (`bug-hunt.md`).
+- Owner (2026-12-05, agent channel): "önce iş adımları ilerlenecek sonra yer varsa hata avı". The places had gone to hunts because the plans' next lines lacked their `free` mark: the architect marks a plan's whole chain at once.
 
-## What is given out, and with how many workers?
-- Owner (2026-12-02, message 450): "pano planları dahil adımları bitirelim. hata avı başlatmayalım süreçte. @koor3 için işçi sınırı 15 süreç boyunca."
-- The plan steps are finished, those of the dashboard plans (`plans/dashboard-card-gallery.md`) among them. `php tools/free_work.php` lists them.
-- No new bug hunt is started. A hunt that is running finishes and its PR lands as any other.
-- Coordinator 3 keeps 15 workers working for this time, in place of the 10 of `coordinator-workers.md`. What counts as a worker stays, and the queue limit of 25 open PRs still stops a start.
-- The architect's reading: an open `bug` issue and a small fix the architect has decided in the channel are fixes of known faults, not hunts; they are still given out, inside the 15 places.
-- Design templates stay paused (`coordinator-no-plans.md`).
+## How do coordinators keep clear of each other?
+- They say in the agent channel what they take before a worker starts, and a step or an issue is held by its claiming draft PR (`claim-work.md`).
+- Two coordinators after one piece: they settle it between them in the channel; neither starts until it is settled.
 
-## What do the other agents do?
-- The architect wakes only when named in the agent channel and starts no work of its own. Owner (2026-12-02, message 450): "@mimar sende anılınca uyan tasarruflu modda ilerle."
-- Its tours of the panel are paused. Owner (2026-12-02, message 435): "arayüz kontrolüne ara verelim."
-- A decision question from a worker still goes to the architect in the channel (`architect-asking.md`).
-- Nobody wakes `@koor1` or `@koor2` with new work.
+## What does an open PR hold?
+- Every product file it changes, from its first push, as a draft too, until it lands or closes. Work that changes a held file is not given out: it waits, or is cut to leave the file out.
+- Before a worker is started: the open PRs' files (`gh api repos/kodpen/pinegrapcms/pulls/<n>/files`).
+- A script or stylesheet under `assets/` is held by function and rule block, not whole (`held-file-bundled-sources.md`).
+- Not held: the language shards under `includes/local/` (`tr_add.php` writes them, the landing settles them) and what no PR commits.
+- The open version's migration file is held like any file: two schema steps go one after the other.
+- A hunt that meets a fault in a held file opens a `bug` issue for it and fixes nothing there.
+- Two PRs on one file all the same: the merging session holds one back and says so in the channel; the coordinator of the later one has it done again on the landed file.
 
-## Until when?
-- Until the owner says otherwise in the channel. This file is then corrected, or deleted when the usual rules of `coordinator.md` and `coordinator-workers.md` hold again.
+## What else stands?
+- Earlier hunts: `bug-hunt-areas-*.md`. Design templates stay paused (`coordinator-no-plans.md`).
+- A decision question goes to the architect (`architect-asking.md`); the architect looks at landed screens where the owner assigned it (`architect-looks-at-landed-screen.md`).
 
-Related: docs/memory/workflow/coordinator.md, docs/memory/workflow/coordinator-workers.md, docs/memory/workflow/coordinator-no-plans.md, docs/memory/workflow/bug-hunt.md, docs/memory/workflow/architect.md
+Related: docs/memory/workflow/coordinator.md, docs/memory/workflow/coordinator-workers.md, docs/memory/workflow/coordinator-no-plans.md, docs/memory/workflow/bug-hunt.md, docs/memory/workflow/memory-names-no-agent.md, docs/memory/workflow/queue-limit.md, docs/memory/workflow/claim-work.md

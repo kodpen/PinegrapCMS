@@ -16,7 +16,7 @@ module: legacy_to_designer, legacy_to_designer_plan
 ## How do mobile styles, folder pages, Head code and body classes fall?
 - A mobile style joins its set: the move leaves the classic rows, so a style named in `folder.mobile_style_id` or `page.mobile_style_id` keeps serving phones. While the Mobile setting is on, the screen says so for the style and the dry run counts the set's pages that have a mobile style; with it off nothing is said, as phones get the desktop style (`initialize_device_type()`).
 - Folder pages (`page_style = 0`) get the design as their own style; the folder keeps the classic style.
-- `style_head` is not carried: `get_page_content.php` prints it only for `system` styles, so a classic custom style never printed it. The dry run says so.
+- `style_head` is not carried: `get_page_content.php` prints it only for `system` styles, so a classic custom style never printed it. The dry run says so. A style moved alone is flipped in place and `pg_classic_style_mark_design()` clears it too (#13900).
 - `additional_body_classes` go on that style's own pages, as in the single move.
 
 ## What do the screen and the dry run show?

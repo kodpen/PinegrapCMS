@@ -771,6 +771,8 @@ if (!$_POST) {
                     UNIX_TIMESTAMP())");
 
             $new_page_id = mysqli_insert_id(db::$con);
+            // A reused id (MySQL 5.7) starts with no revisions of the page deleted under it.
+            pg_page_revisions_forget($new_page_id);
 
             // Register the page in the tag cloud, which is built from the promote on
             // keyword list of the pages that are in the site search. Both keyword fields

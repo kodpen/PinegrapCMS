@@ -27,4 +27,4 @@ module: courses
 - Open items: none; every Z number is in the code.
 
 ## What is left out?
-- Closing a lesson's files and the site search's results; time watched of a video and SCORM; a PDF made on the server; a lesson opening on a fixed date (the page's publish time does it); an API resource; the Online Courses template placing the blocks (templates are paused). The help section `pages#courses` is not on pinegrap.com yet. Each needs a new yes.
+- Closing a lesson's files and the site search's results; time watched of a video and SCORM; a PDF made on the server; a lesson opening on a fixed date (the page's publish time does it); an API resource; the Online Courses template making the course rows at Publish (it places the blocks since TR3, `design-template-courses-blocks.md`). The help section `pages#courses` is not on pinegrap.com yet. Each needs a new yes.

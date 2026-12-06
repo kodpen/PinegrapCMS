@@ -56,17 +56,22 @@ function test_commerce_delete_confirm_state()
 	$many = pg_state_form_delete_confirm(12);
 	pg_assert_same(array('es'), $many[0]['suffix'], 'addresses take -es');
 
-	$zoned = pg_state_form_delete_confirm(0, 1, 1, 1, 1);
+	// The zones it leaves and those that drop its country, by name
+	// (tests/state_zone_leave_test.php).
+	$zoned = pg_state_form_delete_confirm(0, array(
+		'shipping' => array('left' => array(6 => 'West'), 'dropped' => array()),
+		'tax' => array('left' => array(5 => 'California 7%'), 'dropped' => array(5 => 'California 7%')),
+	), 'United States');
 	pg_assert_same(
 		array(
 			'WARNING: This {var:1} will be permanently deleted.',
-			'It will also be removed from {var:1} shipping zone{suffix:1} and {var:2} tax zone{suffix:2}.',
-			'{var:1} shipping zone{suffix:1} will have no country left and will match no address, and {var:2} tax zone{suffix:2} will have no country left and will charge no tax.',
+			'Shipping zones that lose this state: {var:1}.',
+			'Tax zones that lose this state: {var:1}.',
+			'Tax zones that no longer cover {var:1}: {var:2}.',
 		),
 		commerce_delete_confirm_keys($zoned),
-		'the zones it leaves and those left empty are named');
-	pg_assert_same(array(1, 1), $zoned[2]['vars'], 'emptied counts');
-	pg_assert_same(array('', ''), $zoned[2]['suffix'], 'one zone reads singular');
+		'the zones it leaves and those that drop the country are named');
+	pg_assert_same(array('United States', 'California 7%'), $zoned[3]['vars'], 'the country and the zone');
 }
 
 function test_commerce_delete_confirm_zone_members()
@@ -238,7 +243,7 @@ function test_commerce_delete_confirm_product_attribute()
 function test_commerce_delete_confirm_screens_use_the_helpers()
 {
 	$pins = array(
-		'edit_state.php' => 'pg_state_form_delete_confirm(...$delete_counts)',
+		'edit_state.php' => 'pg_state_form_delete_confirm($delete_counts[0], $zone_effect, ',
 		'edit_country.php' => 'pg_country_form_delete_confirm(...$usage)',
 		'edit_shipping_method.php' => 'pg_shipping_method_form_delete_confirm(...pg_shipping_method_form_delete_counts(',
 		'edit_zone.php' => 'pg_zone_form_delete_confirm(...$usage)',

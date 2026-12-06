@@ -28,10 +28,17 @@ if (!defined('ERP_MAX_LINE_AMOUNT')) {
 if (!defined('ERP_MAX_QUANTITY')) {
     define('ERP_MAX_QUANTITY', 1000000000000);
 }
-// The largest exchange rate a document takes: the rate columns are
-// DECIMAL(15,6), nine whole digits.
+// The largest exchange rate a document takes: nine whole digits, which the
+// DECIMAL(18,8) rate columns hold.
 if (!defined('ERP_MAX_EXCHANGE_RATE')) {
     define('ERP_MAX_EXCHANGE_RATE', 999999999.999999);
+}
+// The decimals an exchange rate keeps: the scale of the DECIMAL(18,8) rate
+// columns, the same as currency_rates.rate and orders.charged_rate, so a weak
+// currency against a strong home currency (IDR in USD, 0.00006130) keeps its
+// digits from the feed to the document.
+if (!defined('ERP_RATE_DECIMALS')) {
+    define('ERP_RATE_DECIMALS', 8);
 }
 // The largest document total in kurus once converted into the home currency
 // (ten quadrillion in the main unit): erp_to_base() casts the product of an
@@ -605,6 +612,32 @@ function erp_to_base($kurus, $exchange_rate)
 }
 
 /**
+ * An exchange rate as the text a rate column stores: ERP_RATE_DECIMALS
+ * decimals and a dot, never the scientific form a float cast gives a small
+ * rate (6.13E-5).
+ *
+ * @param float|string $exchange_rate  Base units per unit of the document currency
+ * @return string
+ */
+function erp_rate_text($exchange_rate)
+{
+    return number_format((float) $exchange_rate, ERP_RATE_DECIMALS, '.', '');
+}
+
+/**
+ * Whether two exchange rates are the same once stored: within half of the
+ * last decimal a rate column keeps.
+ *
+ * @param float|string $a
+ * @param float|string $b
+ * @return bool
+ */
+function erp_rate_same($a, $b)
+{
+    return abs((float) $a - (float) $b) < (0.5 / pow(10, ERP_RATE_DECIMALS));
+}
+
+/**
  * Why an exchange rate typed on a document cannot be taken, or '' when it can:
  * one the rate columns cannot store, or not a number at all.
  *
@@ -946,26 +979,18 @@ function erp_money_out($kurus, $show_sign = true)
 }
 
 /**
- * Format kurus for the screen, in a named currency.
+ * What a figure in a currency is written with: the base symbol for the base
+ * currency, the symbol the currencies table lists for another, else its ISO
+ * code after the figure. A symbol stored as an entity (&euro;) comes back as
+ * the character it stands for; plain text, for callers to escape.
  *
- * The symbol comes from the currencies table (the base symbol for the base
- * currency; the ISO code when the store does not list the currency). No
- * conversion happens here: the amount is already in that currency. The
- * store-side price helpers multiply by the visitor's exchange rate, which is
- * right for a shop window and wrong for a ledger - an operator whose browser
- * had picked another currency for the shop would otherwise read every ERP
- * figure converted, under the wrong symbol.
- *
- * @param int    $kurus
  * @param string $currency_code
- * @param bool   $show_sign  true keeps a leading minus on negative amounts
- * @return string  Plain text, for callers to put through h()
+ * @return array  array('symbol' => string, 'suffix' => string)
  */
-function erp_money_out_currency($kurus, $currency_code, $show_sign = true)
+function erp_currency_marks($currency_code)
 {
     static $symbols = null;
 
-    $kurus = (int) $kurus;
     $currency_code = strtoupper(trim((string) $currency_code));
 
     $symbol = '';
@@ -990,11 +1015,35 @@ function erp_money_out_currency($kurus, $currency_code, $show_sign = true)
         }
     }
 
-    // An entity such as &euro; is written as the character it stands for:
-    // the output is plain text that callers escape themselves.
     if (($symbol !== '') && (mb_substr($symbol, 0, 1) === '&')) {
         $symbol = html_entity_decode($symbol, ENT_QUOTES | ENT_HTML5, 'UTF-8');
     }
+
+    return array('symbol' => $symbol, 'suffix' => $suffix);
+}
+
+/**
+ * Format kurus for the screen, in a named currency.
+ *
+ * The symbol comes from the currencies table (the base symbol for the base
+ * currency; the ISO code when the store does not list the currency). No
+ * conversion happens here: the amount is already in that currency. The
+ * store-side price helpers multiply by the visitor's exchange rate, which is
+ * right for a shop window and wrong for a ledger - an operator whose browser
+ * had picked another currency for the shop would otherwise read every ERP
+ * figure converted, under the wrong symbol.
+ *
+ * @param int    $kurus
+ * @param string $currency_code
+ * @param bool   $show_sign  true keeps a leading minus on negative amounts
+ * @return string  Plain text, for callers to put through h()
+ */
+function erp_money_out_currency($kurus, $currency_code, $show_sign = true)
+{
+    $kurus = (int) $kurus;
+    $marks = erp_currency_marks($currency_code);
+    $symbol = $marks['symbol'];
+    $suffix = $marks['suffix'];
 
     $separators = erp_number_separators();
     $output = $symbol . number_format(abs($kurus) / 100, 2, $separators['decimal'], $separators['thousands']) . $suffix;

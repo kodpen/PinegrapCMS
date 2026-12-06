@@ -178,9 +178,29 @@ function ws_approval_guest_note_clean($note)
     // Tags (<@user:1>, <#order:5>, <!…>) are the panel's: an outsider writes none.
     $note = preg_replace('/<[@#!][a-z_]*:?\d*>/i', '', (string) $note);
     $note = str_replace(array('<', '>'), array('‹', '›'), (string) $note);
-    $note = trim(preg_replace('/\s+/u', ' ', (string) $note));
+    $note = trim(preg_replace('/\s+/u', ' ', ws_approval_note_unmentioned((string) $note)));
 
     return mb_substr($note, 0, WS_APPROVAL_GUEST_NOTE_MAX);
+}
+
+/**
+ * A note as the result line quotes it: ws_approval_settle() posts that line
+ * in the asker's name through ws_message_send(), where a people tag
+ * (<@user:N>, <@dept:N>, <@app:N>) or a typed @name (ws_mentions_typed())
+ * mentions somebody and @herkes / @everyone rings the whole channel. The
+ * person tags go, and the @ of a typed mention becomes the full-width ＠, so
+ * the word still reads and nobody is mentioned; an e-mail address stays as
+ * it is (its @ follows a letter). Pure.
+ *
+ * @param string $note
+ * @return string
+ */
+function ws_approval_note_unmentioned($note)
+{
+    $note = preg_replace('/<@[a-z_]+:\d*>/i', '', (string) $note);
+
+    // The boundary of ws_mentions_typed(): not after a letter, a digit, @, ., < or -.
+    return (string) preg_replace('/(?<![\p{L}\p{N}@.<-])@(?=[\p{L}\p{N}_])/u', '＠', (string) $note);
 }
 
 /**
@@ -230,6 +250,22 @@ function ws_approval_guest_channel_frozen($channel, $parent, $in_past)
     }
 
     return ((string) $channel['kind'] === 'thread') && ((int) ($parent['archived_at'] ?? 1) > 0);
+}
+
+/**
+ * Is a request past taking an answer through a new link: closed, its
+ * deadline passed (settled or not yet), or its message deleted or in an
+ * earlier version of the conversation? Pure.
+ *
+ * @param array $approval ws_approvals row: closed_at, closes_at
+ * @param int   $now
+ * @param bool  $gone     the request's message is deleted or in the past
+ * @return bool
+ */
+function ws_approval_guest_resend_closed($approval, $now, $gone)
+{
+    return $gone || ((int) $approval['closed_at'] > 0)
+        || (((int) $approval['closes_at'] > 0) && ((int) $approval['closes_at'] <= (int) $now));
 }
 
 /**
@@ -374,7 +410,16 @@ function ws_approval_guest_resend($viewer, $approval, $guest_id)
         return array('ok' => false, 'error' => lang('Only staff can ask people outside the team to approve.'));
     }
 
-    if ((int) $approval['closed_at'] > 0) {
+    // A link that would open as closed (ws_approval_guest_state()) is not
+    // mailed: a deadline that passed is settled here instead.
+    $message = ws_message($approval['message_id']);
+    $gone = !$message || ((int) $message['deleted_at'] > 0) || (function_exists('ws_message_in_past') && ws_message_in_past($message));
+
+    if (ws_approval_guest_resend_closed($approval, time(), $gone)) {
+        if (((int) $approval['closed_at'] === 0) && !$gone) {
+            ws_approval_evaluate($approval);
+        }
+
         return array('ok' => false, 'error' => lang('The approval request is closed.'));
     }
 

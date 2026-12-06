@@ -2,12 +2,13 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * Design template "Zoo", its shop: the catalog (the Tickets, Memberships
- * and Adoptions groups: a product for each item of $tickets and
- * $memberships, and one for each level of $adoption_levels of every animal
- * of $animals that can be adopted), the buy tickets and adoption shop
- * pages, the product, cart, checkout and order pages and the order receipt
- * e-mail. Included after parts.php, cards.php and mail.php in the same
+ * Design template "Zoo", its shop: the catalog (the Tickets, Memberships,
+ * Adoptions and Conservation Gifts groups: a product for each item of
+ * $tickets and $memberships, one for each level of $adoption_levels of
+ * every animal of $animals that can be adopted, and one for each gift of
+ * $zoo_gifts), the buy tickets, adoption shop and give to conservation
+ * pages, the product page with its reviews, the cart, checkout and order
+ * pages and the order receipt e-mail. Included after parts.php, cards.php and mail.php in the same
  * scope; returns array('pages' => ..., 'widgets' => ..., 'catalog' => ...).
  *
  * Every page and widget here needs the shop: the shared parts and the
@@ -19,9 +20,11 @@
  * $adoption_prices): the cards write them with $money(), the products are
  * made from the same figures, so the page and the cart show one amount. A
  * ticket is shown at the gate and a membership card is printed at the
- * membership desk, both from the receipt; an adoption pack comes by
- * e-mail. Nothing is shipped, so the checkout asks for no delivery
- * address.
+ * membership desk, both from the receipt; a paid membership also renews the
+ * buyer's membership of the site for a year; an adoption pack comes by
+ * e-mail. A gift to conservation is an amount the visitor types in the
+ * cart, the product's price only its suggestion. Nothing is shipped, so the
+ * checkout asks for no delivery address.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -62,6 +65,9 @@ foreach ($memberships as $key => $m) {
         'description' => $m['who'] . '. ' . implode(' · ', $m['benefits']) . '.',
         'price'       => $membership_prices[$key],
         'shippable'   => false,
+        // A paid membership renews the buyer's membership of the site for a
+        // year (_pg_tpl_product_access()).
+        'membership_days' => 365,
         'featured'    => $key === 'family',
         'keywords'    => lang('membership, annual pass, free entry, zoo'),
     );
@@ -85,6 +91,26 @@ foreach ($animals as $animal_key => $a) {
             'keywords'    => lang('adopt an animal, adoption, gift, conservation, zoo'),
         );
     }
+}
+// The gifts to conservation: the amount is the visitor's, typed in the
+// cart; the price is the amount suggested (_pg_tpl_product_kind()).
+$zoo_gifts = array(
+    'field' => array('title' => lang('Gift to the Field Projects'), 'text' => lang('Pays the rangers, the vets and the breeding programmes the zoo supports in the wild.'),
+        'price' => array('USD' => 25, 'EUR' => 25, 'GBP' => 20, 'TRY' => 850)),
+    'care'  => array('title' => lang('Gift to Animal Care'), 'text' => lang('Pays the food, the vets and the new habitats of the animals at the zoo.'),
+        'price' => array('USD' => 50, 'EUR' => 50, 'GBP' => 40, 'TRY' => 1700)),
+);
+$gift_products = array();
+foreach ($zoo_gifts as $key => $g) {
+    $gift_products[] = array(
+        'sku'         => $shop_sku('ZOO-DONATE-', $key),
+        'title'       => $g['title'],
+        'description' => $g['text'] . ' ' . lang('Type the amount you wish to give in the cart.'),
+        'price'       => $g['price'],
+        'donation'    => true,
+        'featured'    => $key === 'field',
+        'keywords'    => lang('donate, gift, conservation, wildlife, support the zoo'),
+    );
 }
 $catalog = array(
     'folder'  => 'pinegrap_zoo_catalog',
@@ -112,6 +138,12 @@ $catalog = array(
             'title'       => lang('Adoptions'),
             'description' => lang('One animal for a year, at one of three levels.'),
             'products'    => $adoption_products,
+        ),
+        'gifts' => array(
+            'parent'      => 'root',
+            'title'       => lang('Conservation Gifts'),
+            'description' => lang('A gift of the amount you choose to the zoo\'s work in the wild and at home.'),
+            'products'    => $gift_products,
         ),
     ),
 );
@@ -142,7 +174,7 @@ $shop_pages[] = array(
         ), $searchable('zoo-shop-tickets', lang('buy tickets, zoo ticket, adult, child, senior, family, price'))),
         $el('section', 'py-5 bg-body-tertiary', lang('Memberships'), array(
             $container(array(
-                $section_header(lang('A year of visits'), lang('Free entry every day for a year.')),
+                $section_header(lang('A year of visits'), lang('Free entry every day for a year; your membership of the site starts when the order is paid.')),
                 $widget('membership_catalog'),
             )),
         ), $searchable('zoo-shop-memberships', lang('buy membership, annual pass, couple, family, free entry'))),
@@ -215,6 +247,46 @@ $shop_pages[] = array(
     )),
 );
 
+// Give to conservation: the two gifts, each of the amount the visitor
+// chooses, and what a gift pays for. Its sections fade in as they come
+// into view.
+$shop_fade = array('_fx' => array('effect' => 'fade', 'trigger' => 'view'));
+$shop_pages[] = array(
+    'key'              => 'donate',
+    'requires'         => 'ecommerce',
+    'name'             => lang('give-to-conservation'),
+    'folder'           => 'public',
+    'title'            => lang('Give to Conservation'),
+    'meta_description' => lang('Give the amount you choose to the zoo\'s field projects in the wild or to the care of its animals.'),
+    'tree'             => $page(array(
+        $page_header(lang('Give to Conservation'), lang('Every gift, of any amount, goes to the animals: in the wild through our field projects, or here through their care.')),
+        $el('section', 'py-5', lang('Gifts'), array(
+            $container(array($widget('gift_catalog'))),
+        ), array_merge($searchable('zoo-shop-gifts', lang('donate, donation, gift, conservation, field projects, animal care')), $shop_fade)),
+        $el('section', 'py-5 bg-body-tertiary', lang('How It Works'), array(
+            $container(array(
+                $row(array(
+                    $col(array(
+                        $heading('h2', lang('A gift in three steps'), 'pzo-display h3 mb-4'),
+                        $el('ol', 'list-unstyled mb-0', lang('Steps'), array(
+                            $step(1, lang('Choose where it goes'), lang('The field projects in the wild or the animals\' care at the zoo.')),
+                            $step(2, lang('Type your amount in the cart'), lang('The amount shown is a suggestion: give what suits you.')),
+                            $step(3, lang('Pay online'), lang('The receipt comes by e-mail at once, with the order number.')),
+                        )),
+                    ), '', '6'),
+                    $col(array(
+                        $el('div', 'p-4 rounded-4 bg-body shadow-sm', lang('Box'), array(
+                            $heading('h2', lang('Rather adopt one animal?'), 'pzo-display h5 mb-2'),
+                            $para(lang('An adoption feeds one animal for a year and brings you its news.'), 'text-body-secondary mb-3'),
+                            $link(lang('Adoption Shop'), '{{page:adopt_shop}}', 'btn btn-outline-success rounded-pill px-4'),
+                        )),
+                    ), '', '6'),
+                ), '4', '', 'g-lg-5'),
+            )),
+        ), $shop_fade),
+    )),
+);
+
 // The shop's own pages: a product's page, the cart, the checkout and the
 // order.
 $shop_page = function ($key, $name, $title, $widget_key) use ($page, $widget) {
@@ -230,8 +302,24 @@ $shop_page = function ($key, $name, $title, $widget_key) use ($page, $widget) {
         'tree'     => $page(array($widget($widget_key)), false),
     );
 };
-$shop_pages[] = array_merge($shop_page('product', lang('product-detail'), lang('Product'), 'product_detail'),
-    array('search' => true, 'sitemap' => true, 'noindex' => false, 'meta_description' => lang('Product details, options and price.')));
+// A product's page with its reviews under it: only a customer who bought
+// the product writes one (includes/fn/reviews.php), with stars; the zoo is
+// told of each one.
+$shop_pages[] = array_merge($shop_page('product', lang('product-detail'), lang('Product'), 'product_detail'), array(
+    'tree' => $page(array(
+        $widget('product_detail'),
+        $el('section', 'py-5 border-top', lang('Reviews'), array(
+            $container(array(
+                $row(array(
+                    $col(array($widget('product_reviews')), '', '8'),
+                ), '', 'center'),
+            )),
+        ), array_merge(array('id' => 'zoo-reviews'), $shop_fade)),
+    ), false),
+    'search' => true, 'sitemap' => true, 'noindex' => false, 'meta_description' => lang('Product details, options, price and reviews.'),
+    'comments' => array('label' => lang('Review'), 'allow_new' => true, 'rating' => true, 'auto_publish' => true, 'show_date' => true, 'login' => true,
+                        'notify_email' => '{{site_email}}'),
+));
 $shop_pages[] = $shop_page('cart', lang('cart'), lang('Shopping Cart'), 'cart');
 $shop_pages[] = $shop_page('checkout', lang('checkout'), lang('Checkout'), 'checkout');
 $shop_pages[] = $shop_page('order', lang('order-summary'), lang('Order Summary'), 'order_view');
@@ -321,6 +409,41 @@ $shop_widgets = array(
     'adoption_catalog'   => $shop_listing('adopt_shop', lang('adoption-catalog'), 'adoptions', lang('No adoptions on sale online right now: ask at the gate desk.'),
         $shop_card('bi-heart', sprintf(lang('Adoption: %1$s, %2$s'), $animals['giraffe']['title'], $adoption_levels['keeper']['title']),
             $animals['giraffe']['summary'], $money($adoption_prices['keeper']), '4')),
+    'gift_catalog'       => $shop_listing('donate', lang('gift-catalog'), 'gifts', lang('No gifts on sale online right now: give at the gate desk.'),
+        $shop_card('bi-globe-americas', $zoo_gifts['field']['title'], $zoo_gifts['field']['text'], $money($zoo_gifts['field']['price']), '6')),
+
+    // A product's reviews (the comments widget reads the product in the
+    // address): newest first, with stars; the zoo's answer sits under the
+    // review it answers. Every word says review like the page's comments
+    // label.
+    'product_reviews' => array(
+        'page'     => 'product',
+        'requires' => 'ecommerce',
+        'slug'     => lang('reviews'),
+        'config'   => array(
+            'regionType' => 'comments',
+            'order'      => 'newest',
+            'featured'   => 'none',
+            'layout'     => 'threaded',
+            'max_depth'  => 1,
+            'per_page'   => 10,
+        ),
+        'tree'     => $comment_thread(array(
+            'title'     => lang('Customer reviews'),
+            'empty'     => lang('No reviews yet. Bought this? Tell other visitors what you think.'),
+            'heading'   => lang('Review this product'),
+            'label'     => lang('Your review'),
+            'sign_in'   => lang('Sign in to write a review.'),
+            'submit'    => lang('Submit review'),
+            'watch_box' => lang('Notify me when a new review is added.'),
+            'follow'    => lang('Notify me of new reviews'),
+            'unfollow'  => lang('Stop notifying me'),
+            'close'     => lang('Stop new reviews'),
+            'reopen'    => lang('Allow new reviews'),
+            'reply'     => true,
+            'watch'     => true,
+        )),
+    ),
 
     // The way to the cart, beside the login region; left out without the
     // shop.

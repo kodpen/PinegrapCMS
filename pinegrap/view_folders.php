@@ -1067,14 +1067,7 @@ echo
 /* The bar itself, the element that takes the slack and the search box all wear
    the house classes now (.pg-toolbar / .pg-toolbar-grow / .pg-toolbar-search in
    backend.src.css) -- this screen is where that pattern was first built, and it
-   was the last one still carrying its own copy of it.
-
-   When the bar wraps, every control keeps its markup position, so Tab follows
-   the rows as drawn; the view switches still start the right-hand group. */
-@media (max-width: 767.98px) {
-
-    #explorer_view_group { margin-left: auto; }
-}
+   was the last one still carrying its own copy of it. */
 #file_scope_menu .menu-item [data-role="check"] { opacity: 0; }
 #file_scope_menu .menu-item.active [data-role="check"] { opacity: 1; }
 #file_scope_menu .menu-item.active { background: var(--pg-bg-2); color: var(--pg-fg-body); }
@@ -1086,6 +1079,20 @@ echo
 #explorer_breadcrumb .breadcrumb-item > a { cursor: pointer; text-decoration: none; padding: .15rem .45rem; border-radius: .5rem; }
 #explorer_breadcrumb .breadcrumb-item > a:hover { background: var(--pg-bg-2); }
 #explorer_breadcrumb .breadcrumb-item > a.drop-target { outline: 2px dashed var(--pg-primary); outline-offset: -2px; }
+/* Below 768 px the toolbar is the shared two rows (.pg-toolbar-rows): New, the search
+   box and the more menu, then the tools on one line that scrolls sideways.
+   The location is that line's one flexible part: it takes the room the tools
+   leave, never under 8rem (the line scrolls past that), and fitBreadcrumb()
+   folds its leading crumbs under "..." to fit. It is no containing block
+   there, so the "..." menu hangs off the bar instead of being cut off by the
+   scrolling line; the fade of a long last crumb is a mask for the same
+   reason. */
+@media (max-width: 767.98px) {
+
+    #explorer_breadcrumb { display: block; flex: 1 1 auto; min-width: 8rem; position: static; }
+    #explorer_breadcrumb.is-scrolled::before { display: none; }
+    #explorer_breadcrumb.is-scrolled .breadcrumb { mask-image: linear-gradient(to right, transparent, #000 1.25rem); }
+}
 #explorer_main { display: flex; flex: 1 1 auto; min-height: 0; min-width: 0; max-width: 100%; overflow: hidden; }
 #explorer_tree_pane { width: 250px; min-width: 250px; overflow: auto; border-right: 1px solid var(--pg-border-color-translucent); padding: .55rem .45rem; font-size: .8rem; }
 #explorer_tree_pane.pane-hidden, #explorer_preview_pane.pane-hidden { display: none !important; }
@@ -1519,6 +1526,10 @@ body.col-resizing { cursor: col-resize; user-select: none; }
   background: var(--pg-bg-2); color: var(--pg-fg-body); opacity: .75; font-size: 1.3rem; }
 #explorer_quicklook .ql-nav:hover { opacity: 1; }
 #explorer_quicklook .ql-nav[disabled] { opacity: .25; }
+/* The Slides view's thumbnails start at the stage's left edge: from 576 px
+   the stage keeps them clear of the arrows, so a press on a thumbnail never
+   goes to another file. */
+@media (min-width: 576px) { #explorer_quicklook .ql-stage:has(.office-slides-view) { padding-inline: 4rem; } }
 #explorer_quicklook .ql-prev { left: .75rem; }
 #explorer_quicklook .ql-next { right: .75rem; }
 #explorer_quicklook .ql-hint { text-align: center; color: var(--pg-fg-2); font-size: .75rem; padding: 0 0 .6rem; }
@@ -1585,150 +1596,173 @@ body.col-resizing { cursor: col-resize; user-select: none; }
     #explorer_quicklook .ql-hint { display: none; }
 }
 
-/* The Files view adds the scope menu to the bar; the search box and the
-   breadcrumb give up the room for it instead of pushing the view switches,
-   the bin and the more menu onto a second row. */
-#explorer_toolbar:has(#file_scope_wrap:not(.d-none)) #explorer_search_wrap { width: auto; flex: 0 1 200px; min-width: 7rem; }
-#explorer_toolbar:has(#file_scope_wrap:not(.d-none)) #explorer_breadcrumb { min-width: 7rem; }
+/* The Files view adds the scope menu to the bar; from 768 px up the search
+   box and the breadcrumb give up the room for it instead of pushing the view
+   switches, the bin and the more menu onto a second row. A phone has the
+   search in a row of its own and the scope menu in the scrolling tools. */
+@media (min-width: 768px) {
+    #explorer_toolbar:has(#file_scope_wrap:not(.d-none)) #explorer_search_wrap { width: auto; flex: 0 1 200px; min-width: 7rem; }
+    #explorer_toolbar:has(#file_scope_wrap:not(.d-none)) #explorer_breadcrumb { min-width: 7rem; }
+}
 #file_scope_label { display: inline-block; max-width: 9rem; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
 }</style>
 
 <div id="explorer_app" class="my-3" data-area="<?php echo $explorer_area; ?>">
-    <div id="explorer_toolbar" class="pg-toolbar">
-        <div class="pg-menu-wrap" id="new_menu_wrap">
-            <button type="button" id="new_menu_button" class="pg-button pg-button-fill no-popover" data-bs-toggle="menu" data-bs-display="static" aria-expanded="false"><span class="bi bi-plus-lg"></span><?php echo lang('New'); ?></button>
-            <ul class="menu shadow" style="border-radius:.75rem;">
-                <!-- Only ever shown in the backup folder, where nothing else
-                     under New applies: the menu used to open there with four
-                     greyed out lines and no way to take a backup at all, while
-                     the only place to ask for one was the right-click menu. -->
-                <li id="create_backup_item" class="d-none"><button type="button" class="menu-item" id="create_backup_button"><span class="bi bi-database-add me-3"></span><?php echo lang('Create Backup'); ?></button></li>
-                <li id="new_folder_item"><button type="button" class="menu-item" id="new_folder_button"><span class="bi bi-folder-plus me-3"></span><?php echo lang('New Folder'); ?></button></li>
-                <li id="upload_file_item"><button type="button" class="menu-item" id="upload_file_button"><span class="bi bi-upload me-3"></span><?php echo lang('Upload Files or Folders'); ?></button></li>
-                <li id="create_file_item"><button type="button" class="menu-item" id="create_file_button"><span class="bi bi-file-earmark-plus me-3"></span><?php echo lang('New File'); ?></button></li>
-                <li id="new_spreadsheet_item"><button type="button" class="menu-item" id="new_spreadsheet_button" data-office-new="xlsx"><span class="bi bi-file-earmark-excel me-3"></span><?php echo lang('New Spreadsheet'); ?></button></li>
-                <li id="new_document_item"><button type="button" class="menu-item" id="new_document_button" data-office-new="docx"><span class="bi bi-file-earmark-word me-3"></span><?php echo lang('New Document'); ?></button></li>
-                <li id="new_image_item"><button type="button" class="menu-item" id="new_image_button"><?php echo pg_design_canvas_icon_one_colour('me-3') . lang('New Image'); ?></button></li>
-                <li id="new_presentation_item"><button type="button" class="menu-item" id="new_presentation_button"><span class="bi bi-file-earmark-slides me-3"></span><?php echo lang('New Presentation'); ?></button></li>
-                <li id="new_visual_page_item" class="d-none"><button type="button" class="menu-item" id="new_visual_page_button"><span class="bi bi-magic me-3"></span><?php echo lang('New Page'); ?></button></li>
-                <li id="new_page_item" class="d-none"><a class="menu-item" id="new_page_button" href="add_page.php"><span class="bi bi-window-plus me-3"></span><?php echo lang('New Page'); ?></a></li>
-                <li id="new_short_link_item" class="d-none"><button type="button" class="menu-item" id="new_short_link_button"><span class="bi bi-link-45deg me-3"></span><?php echo lang('Short Link'); ?></button></li>
-            </ul>
+    <!-- Drawn in the order of a phone's two rows: New, the search box and
+         the more menu, then the tools on one line that scrolls sideways.
+         From 768 px up each part takes its old place in the one bar by
+         its pg-toolbar-at-N class. -->
+    <div id="explorer_toolbar" class="pg-toolbar pg-toolbar-rows">
+        <div class="pg-toolbar-head">
+            <div class="pg-toolbar-part pg-toolbar-at-1">
+                <div class="pg-menu-wrap" id="new_menu_wrap">
+                    <button type="button" id="new_menu_button" class="pg-button pg-button-fill no-popover" data-bs-toggle="menu" data-bs-display="static" aria-expanded="false"><span class="bi bi-plus-lg"></span><?php echo lang('New'); ?></button>
+                    <ul class="menu shadow" style="border-radius:.75rem;">
+                        <!-- Only ever shown in the backup folder, where nothing else
+                             under New applies: the menu used to open there with four
+                             greyed out lines and no way to take a backup at all, while
+                             the only place to ask for one was the right-click menu. -->
+                        <li id="create_backup_item" class="d-none"><button type="button" class="menu-item" id="create_backup_button"><span class="bi bi-database-add me-3"></span><?php echo lang('Create Backup'); ?></button></li>
+                        <li id="new_folder_item"><button type="button" class="menu-item" id="new_folder_button"><span class="bi bi-folder-plus me-3"></span><?php echo lang('New Folder'); ?></button></li>
+                        <li id="upload_file_item"><button type="button" class="menu-item" id="upload_file_button"><span class="bi bi-upload me-3"></span><?php echo lang('Upload Files or Folders'); ?></button></li>
+                        <li id="create_file_item"><button type="button" class="menu-item" id="create_file_button"><span class="bi bi-file-earmark-plus me-3"></span><?php echo lang('New File'); ?></button></li>
+                        <li id="new_spreadsheet_item"><button type="button" class="menu-item" id="new_spreadsheet_button" data-office-new="xlsx"><span class="bi bi-file-earmark-excel me-3"></span><?php echo lang('New Spreadsheet'); ?></button></li>
+                        <li id="new_document_item"><button type="button" class="menu-item" id="new_document_button" data-office-new="docx"><span class="bi bi-file-earmark-word me-3"></span><?php echo lang('New Document'); ?></button></li>
+                        <li id="new_image_item"><button type="button" class="menu-item" id="new_image_button"><?php echo pg_design_canvas_icon_one_colour('me-3') . lang('New Image'); ?></button></li>
+                        <li id="new_presentation_item"><button type="button" class="menu-item" id="new_presentation_button"><span class="bi bi-file-earmark-slides me-3"></span><?php echo lang('New Presentation'); ?></button></li>
+                        <li id="new_visual_page_item" class="d-none"><button type="button" class="menu-item" id="new_visual_page_button"><span class="bi bi-magic me-3"></span><?php echo lang('New Page'); ?></button></li>
+                        <li id="new_page_item" class="d-none"><a class="menu-item" id="new_page_button" href="add_page.php"><span class="bi bi-window-plus me-3"></span><?php echo lang('New Page'); ?></a></li>
+                        <li id="new_short_link_item" class="d-none"><button type="button" class="menu-item" id="new_short_link_button"><span class="bi bi-link-45deg me-3"></span><?php echo lang('Short Link'); ?></button></li>
+                    </ul>
+                </div>
+            </div>
+            <div class="pg-toolbar-part pg-toolbar-at-4">
+                <label class="form-control form-control-sm form-adorn rounded-pill pg-toolbar-search" id="explorer_search_wrap">
+                    <span class="form-adorn-text" aria-hidden="true"><i class="bi bi-search"></i></span>
+                    <input type="search" id="filter_input" class="form-ghost" placeholder="<?php echo lang('Search'); ?>" aria-label="<?php echo lang('Search'); ?>" />
+                </label>
+            </div>
+            <div class="pg-toolbar-part pg-toolbar-at-7">
+                <div class="pg-menu-wrap" id="explorer_more_wrap">
+                    <button type="button" id="explorer_more_button" class="pg-icon-button no-popover" data-bs-toggle="menu" data-bs-placement="bottom-end" data-bs-display="static" aria-expanded="false" title="<?php echo h(lang('More')); ?>" aria-label="<?php echo h(lang('More')); ?>"><span class="bi bi-three-dots-vertical" aria-hidden="true"></span></button>
+                    <ul class="menu pg-menu-end shadow" style="border-radius:.75rem;">
+                        <li class="d-none lg:d-block"><button type="button" class="menu-item" id="preview_toggle_button" aria-pressed="false"><span class="bi bi-check2 me-3 opacity-0" data-role="check" aria-hidden="true"></span><?php echo lang('Preview panel'); ?></button></li>
+                        <li class="d-none lg:d-block"><hr class="menu-divider" /></li>
+                        <!-- The same shortcuts the tree carries. The tree is the main
+                             menu's panel (the drawer on a phone); this menu repeats the
+                             views across everything for a screen that has no such panel
+                             (a menu the screen hides). It has to belong to the area it is
+                             opened in. Offering Files inside the store switched the grid
+                             to files while the sidebar, the tree and the address bar all
+                             stayed in the store -- a half-changed screen. Crossing to the
+                             other area is a link, the way the sidebar's bridge row is. -->
+                        <!-- The way back. Without the tree at hand (the drawer shut on a
+                             phone, a screen without the panel) this menu is the whole of
+                             the navigation, so the views across
+                             everything cannot be the only things in it: an operator who
+                             reached Pages from here looks for Folders here too, and the
+                             root link in the breadcrumb is not where they were told to
+                             look. Same for the store, where All Products has to lead
+                             back to the groups. -->
+                        <li class="area-files"><button type="button" class="menu-item" id="folders_root_menu_item"><span class="bi bi-hdd me-3"></span><?php echo lang('My Folders'); ?></button></li>
+                        <li class="area-catalog"><button type="button" class="menu-item" id="catalog_root_menu_item"><span class="bi bi-boxes me-3"></span><?php echo lang('Product Groups'); ?></button></li>
+                        <li><hr class="menu-divider" /></li>
+                        <li class="area-files"><button type="button" class="menu-item" id="all_files_menu_item"><span class="bi bi-file-earmark-image me-3"></span><?php echo lang('Files'); ?></button></li>
+                        <li class="area-files"><button type="button" class="menu-item" id="all_images_menu_item"><span class="bi bi-images me-3"></span><?php echo lang('Pictures'); ?></button></li>
+                        <li class="area-files"><button type="button" class="menu-item" id="all_pages_menu_item"><span class="bi bi-window-stack me-3"></span><?php echo lang('Pages'); ?></button></li>
+                        <?php if ($user['role'] <= 2) { ?>
+                        <li class="area-files"><button type="button" class="menu-item" id="short_links_menu_item"><span class="bi bi-link-45deg me-3"></span><?php echo lang('Short Links'); ?></button></li>
+                        <li class="area-files"><button type="button" class="menu-item" id="shared_menu_item"><span class="bi bi-shield-lock me-3"></span><?php echo lang('Shared Folders'); ?></button></li>
+                        <li class="area-files"><button type="button" class="menu-item" id="backups_menu_item"><span class="bi bi-database me-3"></span><?php echo lang('Backups'); ?></button></li>
+                        <?php } ?>
+                        <?php if ($explorer_erp) { ?>
+                        <li class="area-files"><button type="button" class="menu-item" id="erp_menu_item"><i class="bi bi-safe2 me-3" aria-hidden="true"></i><?php echo lang('ERP Files'); ?></button></li>
+                        <?php } ?>
+                        <li class="area-catalog"><button type="button" class="menu-item" id="all_products_menu_item"><span class="bi bi-box2-heart me-3"></span><?php echo lang('All Products'); ?></button></li>
+                        <li class="area-catalog"><button type="button" class="menu-item" id="all_variant_sets_menu_item"><span class="bi bi-collection-fill me-3"></span><?php echo lang('All Variant Sets'); ?></button></li>
+                        <?php if ($user['role'] <= 2) { ?>
+                        <li class="area-catalog"><button type="button" class="menu-item" id="commerce_access_menu_item"><span class="bi bi-shield-lock me-3"></span><?php echo lang('Commerce Management Rights'); ?></button></li>
+                        <?php } ?>
+                        <li><button type="button" class="menu-item" id="refresh_button"><span class="bi bi-arrow-clockwise me-3"></span><?php echo lang('Refresh'); ?></button></li>
+                        <li><button type="button" class="menu-item" id="tour_menu_item"><span class="bi bi-signpost-split me-3"></span><?php echo lang('Watch the tour'); ?></button></li>
+                        <li><hr class="menu-divider" /></li>
+                        <!-- No crossing to the other area from here either.  The
+                             sidebar lost its bridge rows for reading as branches of
+                             the tree they sat under; these read as one more view of
+                             the screen you are already on, and are not.  The left menu
+                             is where the software is navigated, and it lists both. -->
+                        <li><h6 class="menu-header"><?php echo lang('Classic views'); ?></h6></li>
+                        <!-- The classic files screen is gone: everything it did is on
+                             this screen, the Files view and its scope menu. -->
+                        <li class="area-files"><a class="menu-item" href="view_pages.php"><span class="bi bi-window-stack me-3"></span><?php echo lang('Pages'); ?></a></li>
+                        <li class="area-catalog"><a class="menu-item" href="view_products.php"><span class="bi bi-box2-heart me-3"></span><?php echo lang('Products'); ?></a></li>
+                    </ul>
+                </div>
+            </div>
         </div>
-        <!-- Bringing things in and taking them out. One button rather than
-             several, because what it offers depends on where you are standing
-             and a toolbar with four transfer buttons on it would be mostly
-             greyed out wherever you stood. -->
-        <div class="pg-menu-wrap" id="explorer_transfer_wrap">
-            <button type="button" id="transfer_menu_button" class="pg-icon-button no-popover" data-bs-toggle="menu" data-bs-display="static" aria-expanded="false" title="<?php echo h(lang('Import / Export')); ?>" aria-label="<?php echo h(lang('Import / Export')); ?>"><span class="bi bi-arrow-down-up" aria-hidden="true"></span></button>
-            <ul class="menu shadow" style="border-radius:.75rem;">
-                <li id="import_zip_item"><button type="button" class="menu-item" id="import_zip_button"><span class="bi bi-file-earmark-zip me-3"></span><?php echo lang('Import ZIP File'); ?></button></li>
-                <li id="import_design_zip_item"><button type="button" class="menu-item" id="import_design_zip_button"><span class="bi bi-magic me-3"></span><?php echo lang('Import ZIP for the Page Design Studio'); ?></button></li>
-                <li id="import_products_item"><a class="menu-item" id="import_products_button" href="import_products.php"><span class="bi bi-box-arrow-in-down me-3"></span><?php echo lang('Import Products'); ?></a></li>
-                <li id="export_products_divider"><hr class="menu-divider" /></li>
-                <li id="export_products_csv_item"><button type="button" class="menu-item" data-export-scope="all" data-export-format="csv"><span class="bi bi-filetype-csv me-3"></span><?php echo lang('Export Products'); ?> (CSV)</button></li>
-                <li id="export_products_xlsx_item"><button type="button" class="menu-item" data-export-scope="all" data-export-format="xlsx"><span class="bi bi-file-earmark-excel me-3"></span><?php echo lang('Export Products'); ?> (Excel)</button></li>
-            </ul>
-        </div>
-        <button type="button" id="up_button" class="pg-icon-button no-popover" title="<?php echo h(lang('Up')); ?>" aria-label="<?php echo h(lang('Up')); ?>"><span class="bi bi-arrow-90deg-up" aria-hidden="true"></span></button>
-        <div id="explorer_breadcrumb" class="pg-toolbar-grow"></div>
-        <label class="form-control form-control-sm form-adorn rounded-pill pg-toolbar-search" id="explorer_search_wrap">
-            <span class="form-adorn-text" aria-hidden="true"><i class="bi bi-search"></i></span>
-            <input type="search" id="filter_input" class="form-ghost" placeholder="<?php echo lang('Search'); ?>" aria-label="<?php echo lang('Search'); ?>" />
-        </label>
-        <!-- Narrowing by what things are, rather than by what they are called.
-             The search box answers "where is the file I can name"; this answers
-             "which of these still needs work" -- the pictures nobody optimised,
-             the products with no photograph, the pages missing from the
-             sitemap. Every test runs on the listing that is already on screen,
-             so it costs a redraw and no request. -->
-        <div class="pg-menu-wrap" id="explorer_filter_wrap">
-            <button type="button" id="explorer_filter_button" class="pg-icon-button no-popover position-relative" data-bs-toggle="menu" data-bs-display="static" aria-expanded="false" title="<?php echo h(lang('Filters')); ?>" aria-label="<?php echo h(lang('Filters')); ?>"><span class="bi bi-sliders" aria-hidden="true"></span><span id="explorer_filter_count" class="position-absolute top-0 start-100 translate-middle badge rounded-pill theme-primary d-none" style="font-size:.6rem;"></span></button>
-            <!-- Aligned to the button's left edge rather than its right: the
-                 toolbar wraps on a narrow screen and this button can end up
-                 near the left, where a right-aligned menu hangs off the side
-                 of the screen with half its entries unreadable. -->
-            <ul class="menu shadow" id="explorer_filter_menu" style="border-radius:.75rem;"></ul>
-        </div>
-        <!-- The Files view, narrowed by type or by access. Only on that
-             view: Pictures is a view of its own, and a folder is not
-             something to narrow by type. -->
-        <div class="pg-menu-wrap d-none" id="file_scope_wrap">
-            <button type="button" id="file_scope_button" class="btn btn-sm btn-text theme-secondary no-popover pg-menu-caret text-nowrap" data-bs-toggle="menu" data-bs-display="static" aria-expanded="false"><span class="bi bi-funnel me-1"></span><span id="file_scope_label"></span></button>
-            <ul class="menu shadow" id="file_scope_menu" style="border-radius:.75rem;">
-                <li><button type="button" class="menu-item" data-scope=""><span class="bi bi-check2 me-3" data-role="check" aria-hidden="true"></span><?php echo lang('All files'); ?></button></li>
-                <li><h6 class="menu-header"><?php echo lang('By type'); ?></h6></li>
-                <li><button type="button" class="menu-item" data-scope="documents"><span class="bi bi-check2 me-3" data-role="check" aria-hidden="true"></span><?php echo lang('Documents'); ?></button></li>
-                <li><button type="button" class="menu-item" data-scope="media"><span class="bi bi-check2 me-3" data-role="check" aria-hidden="true"></span><?php echo lang('Media'); ?></button></li>
-                <li><button type="button" class="menu-item" data-scope="attachments"><span class="bi bi-check2 me-3" data-role="check" aria-hidden="true"></span><?php echo lang('Attachments'); ?></button></li>
-                <li><button type="button" class="menu-item" data-scope="archived"><span class="bi bi-check2 me-3" data-role="check" aria-hidden="true"></span><?php echo lang('Archived files'); ?></button></li>
-                <li><h6 class="menu-header"><?php echo lang('By access'); ?></h6></li>
-                <li><button type="button" class="menu-item" data-scope="public"><span class="bi bi-check2 me-3" data-role="check" aria-hidden="true"></span><?php echo lang('Public'); ?></button></li>
-                <li><button type="button" class="menu-item" data-scope="guest"><span class="bi bi-check2 me-3" data-role="check" aria-hidden="true"></span><?php echo lang('Guest'); ?></button></li>
-                <li><button type="button" class="menu-item" data-scope="registration"><span class="bi bi-check2 me-3" data-role="check" aria-hidden="true"></span><?php echo lang('Registration'); ?></button></li>
-                <li><button type="button" class="menu-item" data-scope="membership"><span class="bi bi-check2 me-3" data-role="check" aria-hidden="true"></span><?php echo lang('Membership'); ?></button></li>
-                <li><button type="button" class="menu-item" data-scope="private"><span class="bi bi-check2 me-3" data-role="check" aria-hidden="true"></span><?php echo lang('Private'); ?></button></li>
-            </ul>
-        </div>
-        <div class="d-inline-flex gap-1" id="explorer_view_group" role="group" aria-label="<?php echo lang('View'); ?>">
-            <button type="button" id="view_grid_button" class="pg-icon-button no-popover" aria-pressed="false" title="<?php echo h(lang('Grid view')); ?>" aria-label="<?php echo h(lang('Grid view')); ?>"><span class="bi bi-grid-3x3-gap" aria-hidden="true"></span></button>
-            <button type="button" id="view_list_button" class="pg-icon-button no-popover" aria-pressed="false" title="<?php echo h(lang('List view')); ?>" aria-label="<?php echo h(lang('List view')); ?>"><span class="bi bi-list-ul" aria-hidden="true"></span></button>
-        </div>
-        <button type="button" id="recycle_bin_button" class="pg-icon-button no-popover position-relative d-none" title="<?php echo h(lang('Recycle Bin')); ?>" aria-label="<?php echo h(lang('Recycle Bin')); ?>"><span class="bi bi-trash3" aria-hidden="true"></span><span id="recycle_bin_count" class="position-absolute top-0 start-100 translate-middle badge rounded-pill theme-danger d-none" style="font-size:.6rem;"></span></button>
-        <div class="pg-menu-wrap" id="explorer_more_wrap">
-            <button type="button" id="explorer_more_button" class="pg-icon-button no-popover" data-bs-toggle="menu" data-bs-placement="bottom-end" data-bs-display="static" aria-expanded="false" title="<?php echo h(lang('More')); ?>" aria-label="<?php echo h(lang('More')); ?>"><span class="bi bi-three-dots-vertical" aria-hidden="true"></span></button>
-            <ul class="menu pg-menu-end shadow" style="border-radius:.75rem;">
-                <li class="d-none lg:d-block"><button type="button" class="menu-item" id="preview_toggle_button" aria-pressed="false"><span class="bi bi-check2 me-3 opacity-0" data-role="check" aria-hidden="true"></span><?php echo lang('Preview panel'); ?></button></li>
-                <li class="d-none lg:d-block"><hr class="menu-divider" /></li>
-                <!-- The same shortcuts the tree carries. The tree is the main
-                     menu's panel (the drawer on a phone); this menu repeats the
-                     views across everything for a screen that has no such panel
-                     (a menu the screen hides). It has to belong to the area it is
-                     opened in. Offering Files inside the store switched the grid
-                     to files while the sidebar, the tree and the address bar all
-                     stayed in the store -- a half-changed screen. Crossing to the
-                     other area is a link, the way the sidebar's bridge row is. -->
-                <!-- The way back. Without the tree at hand (the drawer shut on a
-                     phone, a screen without the panel) this menu is the whole of
-                     the navigation, so the views across
-                     everything cannot be the only things in it: an operator who
-                     reached Pages from here looks for Folders here too, and the
-                     root link in the breadcrumb is not where they were told to
-                     look. Same for the store, where All Products has to lead
-                     back to the groups. -->
-                <li class="area-files"><button type="button" class="menu-item" id="folders_root_menu_item"><span class="bi bi-hdd me-3"></span><?php echo lang('My Folders'); ?></button></li>
-                <li class="area-catalog"><button type="button" class="menu-item" id="catalog_root_menu_item"><span class="bi bi-boxes me-3"></span><?php echo lang('Product Groups'); ?></button></li>
-                <li><hr class="menu-divider" /></li>
-                <li class="area-files"><button type="button" class="menu-item" id="all_files_menu_item"><span class="bi bi-file-earmark-image me-3"></span><?php echo lang('Files'); ?></button></li>
-                <li class="area-files"><button type="button" class="menu-item" id="all_images_menu_item"><span class="bi bi-images me-3"></span><?php echo lang('Pictures'); ?></button></li>
-                <li class="area-files"><button type="button" class="menu-item" id="all_pages_menu_item"><span class="bi bi-window-stack me-3"></span><?php echo lang('Pages'); ?></button></li>
-                <?php if ($user['role'] <= 2) { ?>
-                <li class="area-files"><button type="button" class="menu-item" id="short_links_menu_item"><span class="bi bi-link-45deg me-3"></span><?php echo lang('Short Links'); ?></button></li>
-                <li class="area-files"><button type="button" class="menu-item" id="shared_menu_item"><span class="bi bi-shield-lock me-3"></span><?php echo lang('Shared Folders'); ?></button></li>
-                <li class="area-files"><button type="button" class="menu-item" id="backups_menu_item"><span class="bi bi-database me-3"></span><?php echo lang('Backups'); ?></button></li>
-                <?php } ?>
-                <?php if ($explorer_erp) { ?>
-                <li class="area-files"><button type="button" class="menu-item" id="erp_menu_item"><i class="bi bi-safe2 me-3" aria-hidden="true"></i><?php echo lang('ERP Files'); ?></button></li>
-                <?php } ?>
-                <li class="area-catalog"><button type="button" class="menu-item" id="all_products_menu_item"><span class="bi bi-box2-heart me-3"></span><?php echo lang('All Products'); ?></button></li>
-                <li class="area-catalog"><button type="button" class="menu-item" id="all_variant_sets_menu_item"><span class="bi bi-collection-fill me-3"></span><?php echo lang('All Variant Sets'); ?></button></li>
-                <?php if ($user['role'] <= 2) { ?>
-                <li class="area-catalog"><button type="button" class="menu-item" id="commerce_access_menu_item"><span class="bi bi-shield-lock me-3"></span><?php echo lang('Commerce Management Rights'); ?></button></li>
-                <?php } ?>
-                <li><button type="button" class="menu-item" id="refresh_button"><span class="bi bi-arrow-clockwise me-3"></span><?php echo lang('Refresh'); ?></button></li>
-                <li><button type="button" class="menu-item" id="tour_menu_item"><span class="bi bi-signpost-split me-3"></span><?php echo lang('Watch the tour'); ?></button></li>
-                <li><hr class="menu-divider" /></li>
-                <!-- No crossing to the other area from here either.  The
-                     sidebar lost its bridge rows for reading as branches of
-                     the tree they sat under; these read as one more view of
-                     the screen you are already on, and are not.  The left menu
-                     is where the software is navigated, and it lists both. -->
-                <li><h6 class="menu-header"><?php echo lang('Classic views'); ?></h6></li>
-                <!-- The classic files screen is gone: everything it did is on
-                     this screen, the Files view and its scope menu. -->
-                <li class="area-files"><a class="menu-item" href="view_pages.php"><span class="bi bi-window-stack me-3"></span><?php echo lang('Pages'); ?></a></li>
-                <li class="area-catalog"><a class="menu-item" href="view_products.php"><span class="bi bi-box2-heart me-3"></span><?php echo lang('Products'); ?></a></li>
-            </ul>
+        <div class="pg-toolbar-tools">
+            <div class="pg-toolbar-part pg-toolbar-at-2">
+                <!-- Bringing things in and taking them out. One button rather than
+                     several, because what it offers depends on where you are standing
+                     and a toolbar with four transfer buttons on it would be mostly
+                     greyed out wherever you stood. -->
+                <div class="pg-menu-wrap" id="explorer_transfer_wrap">
+                    <button type="button" id="transfer_menu_button" class="pg-icon-button no-popover" data-bs-toggle="menu" data-bs-display="static" aria-expanded="false" title="<?php echo h(lang('Import / Export')); ?>" aria-label="<?php echo h(lang('Import / Export')); ?>"><span class="bi bi-arrow-down-up" aria-hidden="true"></span></button>
+                    <ul class="menu shadow" style="border-radius:.75rem;">
+                        <li id="import_zip_item"><button type="button" class="menu-item" id="import_zip_button"><span class="bi bi-file-earmark-zip me-3"></span><?php echo lang('Import ZIP File'); ?></button></li>
+                        <li id="import_design_zip_item"><button type="button" class="menu-item" id="import_design_zip_button"><span class="bi bi-magic me-3"></span><?php echo lang('Import ZIP for the Page Design Studio'); ?></button></li>
+                        <li id="import_products_item"><a class="menu-item" id="import_products_button" href="import_products.php"><span class="bi bi-box-arrow-in-down me-3"></span><?php echo lang('Import Products'); ?></a></li>
+                        <li id="export_products_divider"><hr class="menu-divider" /></li>
+                        <li id="export_products_csv_item"><button type="button" class="menu-item" data-export-scope="all" data-export-format="csv"><span class="bi bi-filetype-csv me-3"></span><?php echo lang('Export Products'); ?> (CSV)</button></li>
+                        <li id="export_products_xlsx_item"><button type="button" class="menu-item" data-export-scope="all" data-export-format="xlsx"><span class="bi bi-file-earmark-excel me-3"></span><?php echo lang('Export Products'); ?> (Excel)</button></li>
+                    </ul>
+                </div>
+                <button type="button" id="up_button" class="pg-icon-button no-popover" title="<?php echo h(lang('Up')); ?>" aria-label="<?php echo h(lang('Up')); ?>"><span class="bi bi-arrow-90deg-up" aria-hidden="true"></span></button>
+            </div>
+            <div id="explorer_breadcrumb" class="pg-toolbar-grow"></div>
+            <div class="pg-toolbar-part pg-toolbar-at-5">
+                <!-- Narrowing by what things are, rather than by what they are called.
+                     The search box answers "where is the file I can name"; this answers
+                     "which of these still needs work" -- the pictures nobody optimised,
+                     the products with no photograph, the pages missing from the
+                     sitemap. Every test runs on the listing that is already on screen,
+                     so it costs a redraw and no request. -->
+                <div class="pg-menu-wrap" id="explorer_filter_wrap">
+                    <button type="button" id="explorer_filter_button" class="pg-icon-button no-popover position-relative" data-bs-toggle="menu" data-bs-display="static" aria-expanded="false" title="<?php echo h(lang('Filters')); ?>" aria-label="<?php echo h(lang('Filters')); ?>"><span class="bi bi-sliders" aria-hidden="true"></span><span id="explorer_filter_count" class="position-absolute top-0 start-100 translate-middle badge rounded-pill theme-primary d-none" style="font-size:.6rem;"></span></button>
+                    <!-- Aligned to the button's left edge rather than its right:
+                         the button sits near the left of the bar's tools, where
+                         a right-aligned menu hangs off the side of the screen
+                         with half its entries unreadable. -->
+                    <ul class="menu shadow" id="explorer_filter_menu" style="border-radius:.75rem;"></ul>
+                </div>
+                <!-- The Files view, narrowed by type or by access. Only on that
+                     view: Pictures is a view of its own, and a folder is not
+                     something to narrow by type. -->
+                <div class="pg-menu-wrap d-none" id="file_scope_wrap">
+                    <button type="button" id="file_scope_button" class="btn btn-sm btn-text theme-secondary no-popover pg-menu-caret text-nowrap" data-bs-toggle="menu" data-bs-display="static" aria-expanded="false"><span class="bi bi-funnel me-1"></span><span id="file_scope_label"></span></button>
+                    <ul class="menu shadow" id="file_scope_menu" style="border-radius:.75rem;">
+                        <li><button type="button" class="menu-item" data-scope=""><span class="bi bi-check2 me-3" data-role="check" aria-hidden="true"></span><?php echo lang('All files'); ?></button></li>
+                        <li><h6 class="menu-header"><?php echo lang('By type'); ?></h6></li>
+                        <li><button type="button" class="menu-item" data-scope="documents"><span class="bi bi-check2 me-3" data-role="check" aria-hidden="true"></span><?php echo lang('Documents'); ?></button></li>
+                        <li><button type="button" class="menu-item" data-scope="media"><span class="bi bi-check2 me-3" data-role="check" aria-hidden="true"></span><?php echo lang('Media'); ?></button></li>
+                        <li><button type="button" class="menu-item" data-scope="attachments"><span class="bi bi-check2 me-3" data-role="check" aria-hidden="true"></span><?php echo lang('Attachments'); ?></button></li>
+                        <li><button type="button" class="menu-item" data-scope="archived"><span class="bi bi-check2 me-3" data-role="check" aria-hidden="true"></span><?php echo lang('Archived files'); ?></button></li>
+                        <li><h6 class="menu-header"><?php echo lang('By access'); ?></h6></li>
+                        <li><button type="button" class="menu-item" data-scope="public"><span class="bi bi-check2 me-3" data-role="check" aria-hidden="true"></span><?php echo lang('Public'); ?></button></li>
+                        <li><button type="button" class="menu-item" data-scope="guest"><span class="bi bi-check2 me-3" data-role="check" aria-hidden="true"></span><?php echo lang('Guest'); ?></button></li>
+                        <li><button type="button" class="menu-item" data-scope="registration"><span class="bi bi-check2 me-3" data-role="check" aria-hidden="true"></span><?php echo lang('Registration'); ?></button></li>
+                        <li><button type="button" class="menu-item" data-scope="membership"><span class="bi bi-check2 me-3" data-role="check" aria-hidden="true"></span><?php echo lang('Membership'); ?></button></li>
+                        <li><button type="button" class="menu-item" data-scope="private"><span class="bi bi-check2 me-3" data-role="check" aria-hidden="true"></span><?php echo lang('Private'); ?></button></li>
+                    </ul>
+                </div>
+            </div>
+            <div class="pg-toolbar-part pg-toolbar-at-6">
+                <div class="d-inline-flex gap-1" id="explorer_view_group" role="group" aria-label="<?php echo lang('View'); ?>">
+                    <button type="button" id="view_grid_button" class="pg-icon-button no-popover" aria-pressed="false" title="<?php echo h(lang('Grid view')); ?>" aria-label="<?php echo h(lang('Grid view')); ?>"><span class="bi bi-grid-3x3-gap" aria-hidden="true"></span></button>
+                    <button type="button" id="view_list_button" class="pg-icon-button no-popover" aria-pressed="false" title="<?php echo h(lang('List view')); ?>" aria-label="<?php echo h(lang('List view')); ?>"><span class="bi bi-list-ul" aria-hidden="true"></span></button>
+                </div>
+                <button type="button" id="recycle_bin_button" class="pg-icon-button no-popover position-relative d-none" title="<?php echo h(lang('Recycle Bin')); ?>" aria-label="<?php echo h(lang('Recycle Bin')); ?>"><span class="bi bi-trash3" aria-hidden="true"></span><span id="recycle_bin_count" class="position-absolute top-0 start-100 translate-middle badge rounded-pill theme-danger d-none" style="font-size:.6rem;"></span></button>
+            </div>
         </div>
     </div>
     <!-- What the listing is narrowed to, said out loud. A filter that is on and
@@ -15624,8 +15658,8 @@ body.col-resizing { cursor: col-resize; user-select: none; }
                 // at a time through this door, with the same view rights.
                 if (response.office && (response.office.kind === 'pptx')) {
                     options = {
-                        slidePictures: function (n, done) {
-                            api({ type: 'explorer_office_preview', id: fileId, slide: n }, function (answer) {
+                        slidePictures: function (n, done, stamp) {
+                            api({ type: 'explorer_office_preview', id: fileId, slide: n, stamp: stamp || '' }, function (answer) {
                                 done((answer && answer.status === 'success') ? answer : null);
                             }, function () { done(null); });
                         },
@@ -17170,8 +17204,13 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 
         if (Math.abs(clamped - natural) < 1) { return; }
 
+        // Offset from the box the menu is placed in: its wrapper, or on a
+        // phone's scrolling tools row the bar itself (the wrapper is static
+        // there so the row does not cut the menu off).
+        var anchor = menu.offsetParent || wrap;
+
         menu.style.right = 'auto';
-        menu.style.left = (clamped - wrap.getBoundingClientRect().left) + 'px';
+        menu.style.left = (clamped - anchor.getBoundingClientRect().left - anchor.clientLeft) + 'px';
     }
 
     // On shown rather than on show: until Bootstrap has added its class the

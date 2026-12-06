@@ -1,0 +1,5 @@
+# assets/css/pg_theme_picker.min.css
+# The theme picker's one stylesheet, coloured by the custom
+# properties its host sets.
+
+assets/css/pg_theme_picker.src.css

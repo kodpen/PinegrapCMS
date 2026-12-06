@@ -43,6 +43,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+// The templates with the box "Complete with an assistant".
+require_once(__DIR__ . '/flow_templates_assist.php');
+
 /**
  * The groups the gallery shows templates in; saved holds the templates
  * saved on the site (flow_templates_saved.php), whatever their own group.
@@ -55,6 +58,7 @@ function ws_flow_template_categories()
         'team'  => lang('Team'),
         'site'  => lang('Site'),
         'sales' => lang('Sales'),
+        'assist' => lang('Ready flows with an assistant'),
         'saved' => lang('Saved on this site'),
     );
 }
@@ -86,7 +90,9 @@ function ws_flow_template_setting_types()
  *                    (a flow may start when somebody joins a channel),
  *                    events (keys of the events the person may wait for),
  *                    records_mail (the person may send a list's records
- *                    to a contact group: the digest of new posts)
+ *                    to a contact group: the digest of new posts),
+ *                    assist (the templates with the assistant box:
+ *                    ws_flow_templates_assist())
  * @return array[] see the file's docblock
  */
 function ws_flow_templates($fill)
@@ -756,6 +762,9 @@ function ws_flow_templates($fill)
             'edges' => array(array('start', 'read', 'next'), array('read', 'none', 'done'), array('none', 'stop', 'yes'), array('none', 'mail', 'no')));
     }
 
+    // The ready flows with an assistant, in a group of their own.
+    $out = array_merge($out, ws_flow_templates_assist($fill, array('today' => $today, 'tomorrow' => $tomorrow, 'monday' => $monday, 'month' => $first_of_month)));
+
     return array_map('ws_flow_template_build', $out);
 }
 
@@ -1188,6 +1197,7 @@ function ws_flow_templates_for($viewer, $scheduled = null)
         // (role below 3) and a list page open to everyone.
         'records_mail' => function_exists('ws_flow_mail_groups') && function_exists('ws_flow_records_pages')
             && !empty(ws_flow_mail_groups($viewer)) && !empty(ws_flow_records_pages()),
+        'assist'   => ws_flow_templates_assist_fill($viewer),
     ));
 
     $templates = function_exists('ws_flow_templates_saved') ? array_merge($templates, ws_flow_templates_saved($viewer)) : $templates;

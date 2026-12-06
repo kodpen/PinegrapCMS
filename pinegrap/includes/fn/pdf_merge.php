@@ -47,6 +47,7 @@ function pg_pdf_parse($pdf)
     }
 
     $objects = array();
+    $positions = array();
     $offset = 0;
 
     while (preg_match('/(?<![0-9])(\d+)\s+\d+\s+obj\b/', $pdf, $match, PREG_OFFSET_CAPTURE, $offset)) {
@@ -69,10 +70,13 @@ function pg_pdf_parse($pdf)
         }
 
         $objects[(int) $match[1][0]] = trim(substr($pdf, $start, $end - $start));
+        $positions[(int) $match[1][0]] = $match[0][1];
         $offset = $end + 6;
     }
 
-    // Objects packed in object streams, where no plain copy exists.
+    // Objects packed in object streams. A packed copy stands where its
+    // object stream stands: an incremental update may pack a changed object
+    // after its plain copy, or write a plain copy after the packed one.
     foreach ($objects as $number => $body) {
         if (!preg_match('#/Type\s*/ObjStm\b#', pg_pdf_dictionary($body))) {
             continue;
@@ -95,8 +99,9 @@ function pg_pdf_parse($pdf)
         foreach ($packed as $position => $entry) {
             $next = isset($packed[$position + 1]) ? $packed[$position + 1][1] : strlen($data);
 
-            if (!isset($objects[$entry[0]])) {
+            if (!isset($positions[$entry[0]]) || ($positions[$entry[0]] < $positions[$number])) {
                 $objects[$entry[0]] = trim(substr($data, $entry[1], $next - $entry[1]));
+                $positions[$entry[0]] = $positions[$number];
             }
         }
     }
@@ -168,8 +173,10 @@ function pg_pdf_stream_data($body)
 }
 
 /**
- * A key's value in a dictionary: a reference, an array, a name, a number or
- * a nested dictionary; '' when absent.
+ * A key's value in a dictionary: a reference, an array, a name, a number, a
+ * string or a nested dictionary; '' when absent. Only the dictionary's own
+ * keys count: a key inside a nested value or a string, or a name standing
+ * as a value ("/Type /Pages"), is not one.
  *
  * @param string $dictionary
  * @param string $key without the slash
@@ -177,38 +184,84 @@ function pg_pdf_stream_data($body)
  */
 function pg_pdf_value($dictionary, $key)
 {
-    if (!preg_match('#/' . preg_quote($key, '#') . '(?![A-Za-z0-9])\s*#', $dictionary, $match, PREG_OFFSET_CAPTURE)) {
+    $dictionary = ltrim((string) $dictionary);
+
+    if (substr($dictionary, 0, 2) !== '<<') {
         return '';
     }
 
-    $start = $match[0][1] + strlen($match[0][0]);
-    $rest = substr($dictionary, $start);
+    $index = 2;
 
+    while (preg_match('#\G\s*/([^\s/<>\[\]()%{}]*)\s*#', $dictionary, $match, 0, $index)) {
+        $index += strlen($match[0]);
+        $value = pg_pdf_value_at(substr($dictionary, $index));
+
+        if ($match[1] === $key) {
+            return $value;
+        }
+
+        if ($value === '') {
+            break;
+        }
+
+        $index += strlen($value);
+    }
+
+    return '';
+}
+
+/**
+ * The value a text starts with, as written: a reference, an array or a
+ * dictionary to its matching end, a literal or hex string, a name or a
+ * number; '' when none.
+ *
+ * @param string $rest
+ * @return string
+ */
+function pg_pdf_value_at($rest)
+{
     if (preg_match('/^\d+\s+\d+\s+R\b/', $rest, $reference)) {
         return $reference[0];
     }
 
     $open = substr($rest, 0, 2) === '<<' ? '<<' : (substr($rest, 0, 1) === '[' ? '[' : '');
 
-    if ($open === '') {
+    if (($open === '') && (substr($rest, 0, 1) !== '(') && (substr($rest, 0, 1) !== '<')) {
         return preg_match('#^(/?[^\s/<>\[\]()]+)#', $rest, $plain) ? $plain[1] : '';
     }
 
-    // A nested array or dictionary, to its matching end.
+    // A nested array or dictionary, to its matching end; a string alone.
     $close = ($open === '<<') ? '>>' : ']';
     $depth = 0;
 
     for ($index = 0; $index < strlen($rest); $index++) {
-        if (substr($rest, $index, strlen($open)) === $open) {
+        // A literal string (escapes, balanced parentheses) or a hex string
+        // is skipped whole: its brackets and its closing ">" end nothing.
+        if ($rest[$index] === '(') {
+            for ($parens = 0; $index < strlen($rest); $index++) {
+                if ($rest[$index] === '\\') {
+                    $index++;
+                } elseif ($rest[$index] === '(') {
+                    $parens++;
+                } elseif (($rest[$index] === ')') && (--$parens === 0)) {
+                    break;
+                }
+            }
+        } elseif (($rest[$index] === '<') && (substr($rest, $index, 2) !== '<<')) {
+            $hex_end = strpos($rest, '>', $index);
+            $index = ($hex_end === false) ? strlen($rest) : $hex_end;
+        } elseif ($open === '') {
+            continue;
+        } elseif (substr($rest, $index, strlen($open)) === $open) {
             $depth++;
             $index += strlen($open) - 1;
         } elseif (substr($rest, $index, strlen($close)) === $close) {
             $depth--;
             $index += strlen($close) - 1;
+        }
 
-            if ($depth === 0) {
-                return substr($rest, 0, $index + 1);
-            }
+        if (($open === '') || ($depth === 0)) {
+            return ($index < strlen($rest)) ? substr($rest, 0, $index + 1) : '';
         }
     }
 
@@ -226,7 +279,7 @@ function pg_pdf_page_numbers($document, &$inherited = array())
 {
     $pages = array();
     $catalog = isset($document['objects'][$document['root']]) ? pg_pdf_dictionary($document['objects'][$document['root']]) : '';
-    $stack = preg_match('#/Pages\s+(\d+)\s+\d+\s+R#', $catalog, $match) ? array(array((int) $match[1], array())) : array();
+    $stack = preg_match('/^(\d+)\s+\d+\s+R$/', pg_pdf_value($catalog, 'Pages'), $match) ? array(array((int) $match[1], array())) : array();
     $seen = array();
 
     while ($stack) {
@@ -247,8 +300,23 @@ function pg_pdf_page_numbers($document, &$inherited = array())
             }
         }
 
-        if (preg_match('#/Type\s*/Pages\b#', $dictionary)) {
-            preg_match_all('#(\d+)\s+\d+\s+R#', pg_pdf_value($dictionary, 'Kids'), $kids);
+        // A node without /Type is a tree node when it has /Kids, else a
+        // page, as readers take it.
+        $type = pg_pdf_value($dictionary, 'Type');
+
+        if ($type === '') {
+            $type = (pg_pdf_value($dictionary, 'Kids') !== '') ? '/Pages' : '/Page';
+        }
+
+        if ($type === '/Pages') {
+            $list = pg_pdf_value($dictionary, 'Kids');
+
+            // The array may stand in an object of its own.
+            if (preg_match('/^(\d+)\s+\d+\s+R$/', $list, $reference) && isset($document['objects'][(int) $reference[1]])) {
+                $list = pg_pdf_dictionary($document['objects'][(int) $reference[1]]);
+            }
+
+            preg_match_all('#(\d+)\s+\d+\s+R#', $list, $kids);
             $children = array();
 
             foreach ($kids[1] as $kid) {
@@ -256,7 +324,7 @@ function pg_pdf_page_numbers($document, &$inherited = array())
             }
 
             $stack = array_merge($children, $stack);
-        } elseif (preg_match('#/Type\s*/Page\b#', $dictionary)) {
+        } elseif ($type === '/Page') {
             $pages[] = $number;
             $inherited[$number] = $from_parent;
         }
@@ -321,7 +389,8 @@ function pg_pdf_merge($documents, &$skipped = array())
                 }
 
                 $dictionary = preg_replace('#/Parent\s+\d+\s+\d+\s+R#', '', $dictionary);
-                $dictionary = preg_replace('/^\s*<</', '<< /Parent PG_PDF_PAGES' . $add, $dictionary, 1);
+                // Spliced in, not preg_replace()d: a "\1" or "$0" in a value is text.
+                $dictionary = '<< /Parent PG_PDF_PAGES' . $add . substr(ltrim($dictionary), 2);
                 $written[$number] = $map[$number];
             }
 

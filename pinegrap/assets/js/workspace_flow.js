@@ -170,6 +170,9 @@
         // (kindOf(), ws_step_ai_arrow_outcomes()).
         ai: { name: 'fl_kind_ai', group: 'system', into: true, out: ['done', 'failed'] },
         agent: { name: 'fl_kind_agent', group: 'system', into: true, out: ['done', 'failed'] },
+        // An assistant's job leaves on how the job ended
+        // (ws_step_assist_outcomes()).
+        assist: { name: 'fl_kind_assist', group: 'assist', into: true, out: ['changed', 'nothing', 'question', 'partial', 'rejected', 'failed'] },
         approval: { name: 'fl_kind_approval', group: 'people', into: true, out: ['approved', 'rejected', 'expired', 'withdrawn', 'failed'] },
         condition: { name: 'fl_kind_condition', group: 'logic', into: true, out: ['yes', 'no'] },
         // A split leaves on each of its arms, by its place (kindOf(),
@@ -200,6 +203,10 @@
         timeout: 'fl_on_timeout',
         each: 'fl_on_each',
         other: 'fl_on_other',
+        changed: 'fl_on_changed',
+        nothing: 'fl_on_nothing',
+        question: 'fl_on_question',
+        partial: 'fl_on_partial',
         always: 'fl_on_always'
     };
 
@@ -252,6 +259,7 @@
         ['contact_group', 'fl_kind_contact_group'],
         ['ai', 'fl_kind_ai'],
         ['agent', 'fl_kind_agent'],
+        ['assist', 'fl_kind_assist'],
         ['approval', 'fl_kind_approval'],
         ['end', 'fl_add_end'],
         ['constants', 'fl_kind_constants'],
@@ -276,6 +284,7 @@
         ['start', 'fl_group_start'],
         ['message', 'fl_group_message'],
         ['people', 'fl_group_people'],
+        ['assist', 'fl_group_assist'],
         ['logic', 'fl_group_logic'],
         ['records', 'fl_group_records'],
         ['system', 'fl_group_system'],
@@ -289,7 +298,7 @@
     // ('' for none), its heading, its hint and its groups.
     var PALETTE_STAGES = [
         ['first', '1', 'fl_stage_first', 'fl_stage_first_hint', ['start']],
-        ['steps', '2', 'fl_stage_steps', 'fl_stage_steps_hint', ['message', 'people', 'logic', 'records', 'system']],
+        ['steps', '2', 'fl_stage_steps', 'fl_stage_steps_hint', ['message', 'people', 'assist', 'logic', 'records', 'system']],
         ['last', '3', 'fl_stage_last', 'fl_stage_last_hint', ['end']],
         ['aside', '', 'fl_stage_aside', 'fl_stage_aside_hint', ['values']]
     ];
@@ -300,7 +309,7 @@
 
     // The palette's groups folded at first: the steps used less often and
     // the values.
-    var PALETTE_FOLDED = { logic: true, records: true, system: true, values: true };
+    var PALETTE_FOLDED = { assist: true, logic: true, records: true, system: true, values: true };
 
     // The add rail's group buttons (drawPaletteRail()) in the palette's
     // order, each with the line icon of a box of its group: each opens the
@@ -308,6 +317,7 @@
     var RAIL_GROUPS = [
         ['message', 'post'],
         ['people', 'checkin'],
+        ['assist', 'assist'],
         ['logic', 'condition'],
         ['records', 'row_get'],
         ['system', 'webhook'],
@@ -341,6 +351,8 @@
     // itself, and where its choice is kept.
     var MAP = { w: 172, h: 104, pad: 6, boxes: 12 };
     var MAP_KEY = 'pg_wsf_map';
+    // Under this canvas width the strip has its narrow shape (drawStrip()).
+    var STRIP_NARROW = 480;
     // How long the pointer rests on an arrow before its "+" shows (ms).
     var PLUS_REST = 250;
 
@@ -704,6 +716,7 @@
             repeats: steps.repeats || {},
             events: steps.events || null,
             tables: steps.tables || [],
+            task_fields: steps.task_fields || {},
             where: steps.where || { operators: {}, types: {}, most: 10, limit: 50 },
             reads: steps.reads || [],
             groups: steps.groups || [],
@@ -712,6 +725,7 @@
             sms: !!steps.sms,
             whatsapp: steps.whatsapp || null,
             agents: steps.agents || [],
+            assist: steps.assist || null,
             mcp: steps.mcp || []
         };
     }
@@ -856,8 +870,10 @@
         if (node.kind === 'event') {
             var events = stepLists().events;
             var happening = (events && events.list[config.event]) ? events.list[config.event].label : config.event;
+            var column = (events && events.list[config.event] && events.list[config.event].per_channel && config.status)
+                ? channelStages(config.channel_id).filter(function (stage) { return String(stage[0]) === String(config.status); })[0] : null;
 
-            return happening || t('fl_when_none');
+            return happening ? happening + (column ? ' · ' + column[1] : '') : t('fl_when_none');
         }
 
         if (node.kind === 'lead') {
@@ -902,6 +918,10 @@
 
         if (node.kind === 'agent') {
             return agentMeta(node);
+        }
+
+        if (node.kind === 'assist') {
+            return assistMeta(node);
         }
 
         if (node.kind === 'join') {
@@ -1476,61 +1496,197 @@
         ui.map.addEventListener('pointermove', mapMove);
         ui.stage.appendChild(ui.map);
         drawStrip();
+
+        // The strip takes its narrow shape by the canvas's own width, not
+        // the window's: drawn again when the stage crosses STRIP_NARROW.
+        if (window.ResizeObserver) {
+            new window.ResizeObserver(function () {
+                if (stripNarrow() !== !!ui.stripNarrow) {
+                    drawStrip();
+                } else {
+                    stripLift();
+                }
+            }).observe(ui.stage);
+        }
+    }
+
+    // Whether the canvas is narrower than the strip's whole shape: under
+    // STRIP_NARROW px, a stage not laid out (0 px) counted wide.
+    function stripNarrow() {
+        var width = ui.stage ? ui.stage.clientWidth : 0;
+
+        return !state.embed && (width > 0) && (width < STRIP_NARROW);
+    }
+
+    // The map stands above the strip when the strip reaches under it (the
+    // narrow shape always; the whole strip on a canvas of a tablet or
+    // beside the side card): the map's 16 px inset, its width and 8 px.
+    function stripLift() {
+        if (!ui.strip || !ui.stage || !ui.strip.getBoundingClientRect) {
+            return;
+        }
+
+        var stage = ui.stage.getBoundingClientRect();
+        var strip = ui.strip.getBoundingClientRect();
+
+        ui.strip.classList.toggle('wsf-strip-lift', (strip.width > 0) && (strip.left - stage.left < 16 + MAP.w + 8));
     }
 
     // The strip centred over the canvas's bottom: Undo and Redo while the
-    // draft is edited; zoom out, the percent, zoom in and Fit; the data
-    // threads on the screen. An embedded drawing has the zoom and Fit
+    // draft is edited; zoom out, the percent, zoom in and Fit; Tidy, the
+    // data threads, Note and Map. An embedded drawing has the zoom and Fit
     // alone. Icon buttons with their names as tooltips, a pressed one by
-    // its quiet fill.
+    // its quiet fill. On a canvas under STRIP_NARROW px the tools used less
+    // go under More (stripMore()): Undo, Redo, the percent, Fit and Tidy
+    // as an icon stay. The tools sit in a row that scrolls sideways
+    // (.wsf-strip-row); More stands after it, so its menu is not clipped.
     function drawStrip() {
+        var narrow = stripNarrow();
+        var row = el('div', 'wsf-strip-row');
+        var more = [];
+
         K.clear(ui.strip);
+        ui.stripNarrow = narrow;
+        ui.strip.classList.toggle('wsf-strip-narrow', narrow);
+        ui.strip.appendChild(row);
         ui.undo = null;
         ui.redo = null;
 
         if (state.edit && !state.embed) {
             ui.undo = stripButton('fl_undo', 'bi-arrow-counterclockwise', function () { undo(true); });
             ui.undo.setAttribute('data-refocus', 'undo redo');
-            ui.strip.appendChild(ui.undo);
+            row.appendChild(ui.undo);
             ui.redo = stripButton('fl_redo', 'bi-arrow-clockwise', function () { undo(false); });
             ui.redo.setAttribute('data-refocus', 'redo undo');
-            ui.strip.appendChild(ui.redo);
-            ui.strip.appendChild(stripDivider());
+            row.appendChild(ui.redo);
+            row.appendChild(stripDivider());
         }
 
-        ui.strip.appendChild(stripButton('fl_zoom_out', 'bi-dash-lg', function () { zoomBy(1 / 1.2); }));
-        ui.strip.appendChild(ui.zoomLabel);
-        ui.strip.appendChild(stripButton('fl_zoom_in', 'bi-plus-lg', function () { zoomBy(1.2); }));
-        ui.strip.appendChild(stripButton('fl_fit', 'bi-arrows-fullscreen', function () { fit(); }));
+        var zoomOut = function () { zoomBy(1 / 1.2); };
+        var zoomIn = function () { zoomBy(1.2); };
+
+        if (narrow) {
+            more.push(['fl_zoom_in', 'bi-plus-lg', zoomIn], ['fl_zoom_out', 'bi-dash-lg', zoomOut]);
+        } else {
+            row.appendChild(stripButton('fl_zoom_out', 'bi-dash-lg', zoomOut));
+        }
+
+        row.appendChild(ui.zoomLabel);
+
+        if (!narrow) {
+            row.appendChild(stripButton('fl_zoom_in', 'bi-plus-lg', zoomIn));
+        }
+
+        row.appendChild(stripButton('fl_fit', 'bi-arrows-fullscreen', function () { fit(); }));
 
         ui.tidy = null;
         ui.mapButton = null;
+        ui.threadsButton = null;
 
         // The threads are drawn on the canvas only; the list says in words
         // what each box reads.
         if (!state.embed && state.flow) {
-            ui.strip.appendChild(stripDivider());
+            if (!narrow || addable()) {
+                row.appendChild(stripDivider());
+            }
 
             if (addable()) {
-                ui.tidy = K.lookButton('pg-button pg-button-ghost pg-button-sm wsf-tidy', t('fl_tidy'), 'bi-magic');
-                ui.tidy.title = t('fl_tidy_hint');
+                if (narrow) {
+                    ui.tidy = stripButton('fl_tidy', 'bi-magic', tidy);
+                    ui.tidy.classList.add('wsf-tidy');
+                } else {
+                    ui.tidy = K.lookButton('pg-button pg-button-ghost pg-button-sm wsf-tidy', t('fl_tidy'), 'bi-magic');
+                    ui.tidy.title = t('fl_tidy_hint');
+                    ui.tidy.addEventListener('click', tidy);
+                }
+
                 ui.tidy.setAttribute('data-refocus', 'tidy');
-                ui.tidy.addEventListener('click', tidy);
-                ui.strip.appendChild(ui.tidy);
+                row.appendChild(ui.tidy);
             }
 
-            ui.strip.appendChild(threadsButton());
+            if (narrow) {
+                more.push(['fl_threads', 'bi-bezier2', threadsToggle, 'threads']);
 
-            if (addable()) {
-                ui.strip.appendChild(stripButton('fl_note_add', 'bi-sticky', addNote));
+                if (addable()) {
+                    more.push(['fl_note_add_row', 'bi-sticky', addNote]);
+                }
+
+                more.push(['fl_map', 'bi-map', mapToggle, 'map']);
+            } else {
+                row.appendChild(threadsButton());
+
+                if (addable()) {
+                    row.appendChild(stripButton('fl_note_add', 'bi-sticky', addNote));
+                }
+
+                ui.mapButton = stripButton('fl_map', 'bi-map', mapToggle);
+                ui.mapButton.setAttribute('data-refocus', 'map');
+                row.appendChild(ui.mapButton);
             }
-
-            ui.mapButton = stripButton('fl_map', 'bi-map', mapToggle);
-            ui.mapButton.setAttribute('data-refocus', 'map');
-            ui.strip.appendChild(ui.mapButton);
         }
 
+        if (more.length) {
+            ui.strip.appendChild(stripMore(more));
+        }
+
+        stripLift();
         drawMap();
+    }
+
+    // More on the narrow strip: the look's menu opening upwards over the
+    // strip, one row a tool ([key, icon, action, checked-row name]); the
+    // data threads and the map are checked rows. Esc closes it and gives
+    // the focus back to More (the menu's own keys).
+    function stripMore(rows) {
+        var wrap = el('div', 'pg-menu-wrap wsf-strip-more');
+        var button = stripButton('fl_strip_more', 'bi-three-dots');
+        var menu = el('ul', 'menu pg-menu-end');
+
+        button.setAttribute('data-bs-toggle', 'menu');
+        button.setAttribute('data-bs-placement', 'top-end');
+        button.setAttribute('aria-expanded', 'false');
+        button.setAttribute('data-refocus', 'strip-more');
+        menu.setAttribute('role', 'menu');
+        menu.setAttribute('aria-label', t('fl_strip_more'));
+        rows.forEach(function (row) {
+            var item = K.button('menu-item pg-link-body-emphasis', t(row[0]), row[1]);
+            var line = el('li');
+
+            line.setAttribute('role', 'none');
+            item.setAttribute('role', 'menuitem');
+            item.setAttribute('data-strip-tool', row[0]);
+
+            if (row[3]) {
+                item.appendChild(K.icon('bi-check-lg', 'menu-item-check'));
+                item.setAttribute('role', 'menuitemcheckbox');
+
+                if (row[3] === 'threads') {
+                    ui.threadsButton = item;
+                    stripPressed(item, state.threads);
+                } else {
+                    ui.mapButton = item;
+                }
+            }
+
+            item.addEventListener('click', row[2]);
+            line.appendChild(item);
+            menu.appendChild(line);
+        });
+        wrap.appendChild(button);
+        wrap.appendChild(menu);
+
+        return wrap;
+    }
+
+    // A strip tool pressed or not: a button by aria-pressed (its quiet
+    // fill), a checked row of More by aria-checked and its tick.
+    function stripPressed(button, on) {
+        if (button.getAttribute('role') === 'menuitemcheckbox') {
+            button.setAttribute('aria-checked', on ? 'true' : 'false');
+            button.classList.toggle('selected', !!on);
+        } else {
+            button.setAttribute('aria-pressed', on ? 'true' : 'false');
+        }
     }
 
     function stripButton(key, iconName, action) {
@@ -1714,13 +1870,18 @@
     }
 
     // What stands in place of an empty table. No flow yet: no search, no
-    // chips, no head row, but one card with the empty screen; its button is
-    // New flow's (the bar keeps the filled one and Quick setup). A search or
-    // a chip that finds nothing: "Nothing found" with Clear.
+    // chips, no head row, but one card with the empty screen; its filled
+    // button is the screen's one New flow (the bar keeps Quick setup). A
+    // search or a chip that finds nothing: "Nothing found" with Clear.
     function drawFlowsNone(shown) {
         var none = !state.flows.length;
 
         K.clear(ui.flowsNone);
+        if (ui.bar) {
+            ui.bar.querySelectorAll('.wsf-bar-new').forEach(function (node) {
+                node.hidden = none;
+            });
+        }
 
         if (ui.flowsTools) {
             ui.flowsTools.classList.toggle('d-none', none);
@@ -1753,7 +1914,7 @@
             icon: 'bi-diagram-3',
             title: t('fl_none_title'),
             text: FL.build ? t('fl_none_build_text') : t('fl_none_run_text'),
-            action: (FL.build && !singleFlow()) ? { label: t('fl_new'), icon: 'bi-plus-lg', onClick: newFlow } : null
+            action: (FL.build && !singleFlow()) ? { label: t('fl_new'), icon: 'bi-plus-lg', fill: true, onClick: newFlow } : null
         }));
         ui.flowsNone.appendChild(card);
     }
@@ -1855,6 +2016,10 @@
     // The list shown full width, or the editor in its place.
     function listing(on) {
         state.listing = on;
+        // The list's bar and its search and chips take the rounder look;
+        // an open flow's bar keeps the editor's.
+        ui.bar.classList.toggle('pg-round', on);
+        ui.flows.classList.toggle('pg-round', on);
         ui.flows.classList.toggle('d-none', !on);
         ui.app.classList.toggle('d-none', on);
     }
@@ -3140,21 +3305,50 @@
     // ── The toolbar ────────────────────────────────────────────────────
 
     // "New flow", what the flow list is for, in its bar's first slot; an
-    // open flow's bar has none (drawBar()).
+    // open flow's bar has none (drawBar()). From 576 px the worded pill and
+    // "Quick setup"; under it the round filled icon button and "⋯" holding
+    // "Quick setup". An empty list hides both "New flow" (drawFlowsNone()):
+    // its card's button is the screen's one "new".
     function newFlowButton() {
         if (!FL.build || singleFlow()) {
             return;
         }
 
-        var create = K.lookButton(BAR_FILL, t('fl_new'), 'bi-plus-lg');
+        var create = K.lookButton(BAR_FILL + ' wsf-bar-new d-none sm:d-inline-flex', t('fl_new'), 'bi-plus-lg');
+        var round = K.button('pg-icon-button pg-icon-button-fill wsf-bar-new sm:d-none', '', 'bi-plus-lg', t('fl_new'));
 
         create.setAttribute('data-refocus', 'new');
-        create.addEventListener('click', newFlow);
-        ui.bar.appendChild(create);
+        [create, round].forEach(function (node) {
+            node.addEventListener('click', newFlow);
+            ui.bar.appendChild(node);
+        });
 
         if (quickOffered()) {
-            ui.bar.appendChild(quickButton(BAR_QUIET));
+            var quick = quickButton(BAR_QUIET);
+
+            quick.classList.add('d-none', 'sm:d-inline-flex');
+            ui.bar.appendChild(quick);
+            ui.bar.appendChild(quickMenu());
         }
+    }
+
+    // "⋯" of the flow list's bar under 576 px, with "Quick setup".
+    function quickMenu() {
+        var wrap = el('span', 'pg-menu-wrap ws-more sm:d-none');
+        var opener = K.button(BAR_ICON, '', 'bi-three-dots', t('fl_more'));
+        var item = K.button('menu-item pg-link-body-emphasis', t('fl_quick_title'), 'bi-magic');
+        var menu = el('ul', 'menu pg-menu-end');
+
+        opener.setAttribute('data-bs-toggle', 'menu');
+        opener.setAttribute('data-bs-strategy', 'fixed');
+        opener.setAttribute('aria-haspopup', 'menu');
+        opener.setAttribute('aria-expanded', 'false');
+        item.addEventListener('click', function () { openQuick(opener); });
+        menu.appendChild(el('li')).appendChild(item);
+        wrap.appendChild(opener);
+        wrap.appendChild(menu);
+
+        return wrap;
     }
 
     // New flow: with templates or Pinegrap AI to offer, the ways to start
@@ -3357,6 +3551,10 @@
         // Publish and Pause redraw the bar; the focus then goes to the
         // status they changed.
         ui.status = statusPill(flow);
+        // Under 768 px the pill is a dot: its words (and the save state,
+        // drawState()) stay its tooltip and, visually hidden, its text.
+        ui.status.setAttribute('data-words', ui.status.textContent);
+        ui.status.title = ui.status.textContent;
         ui.status.tabIndex = -1;
         ui.status.setAttribute('data-refocus', 'status');
         ui.bar.appendChild(ui.status);
@@ -3371,7 +3569,7 @@
         // in its place why nothing can be changed. A run shown says so in
         // its own bar above the canvas.
         if (!state.edit && !state.run && !state.trial) {
-            ui.bar.appendChild(el('span', 'small fg-secondary', t('fl_read_only')));
+            ui.bar.appendChild(el('span', 'small fg-secondary wsf-read-only', t('fl_read_only')));
         }
 
         ui.bar.appendChild(viewSwitch());
@@ -3384,6 +3582,7 @@
         // nothing else is done with the flow meanwhile.
         if (state.trial) {
             trialBar();
+            barRows();
             ui.publish = null;
 
             if (state.pop) {
@@ -3424,10 +3623,42 @@
         }
 
         moreMenu();
+        barRows();
         drawState();
 
         if (state.pop) {
             openPop(state.pop);
+        }
+    }
+
+    // The view switch and the tools after it, up to Publish, held in one
+    // group (.wsf-bar-tools). From 768 px it draws no box of its own, so the
+    // bar lays them out as before; under 768 px it is the bar's second row,
+    // one line that scrolls sideways under the head row (the flow, its
+    // state, Publish, ⋯). "Add a box" joins it there.
+    function barRows() {
+        var view = null;
+
+        Array.prototype.forEach.call(ui.bar.children, function (child) {
+            if (!view && child.classList.contains('wsf-view')) {
+                view = child;
+            }
+        });
+
+        if (!view) {
+            return;
+        }
+
+        var tools = el('div', 'wsf-bar-tools');
+
+        ui.bar.insertBefore(tools, view);
+
+        while (tools.nextSibling && !tools.nextSibling.classList.contains('wsf-bar-break')) {
+            tools.appendChild(tools.nextSibling);
+        }
+
+        if (ui.addBox && !state.embed && !state.trial) {
+            tools.appendChild(ui.addBox);
         }
     }
 
@@ -3494,7 +3725,14 @@
         });
 
         if (back && was && ui.pops[was]) {
-            ui.pops[was].button.focus();
+            var to = ui.pops[was].button;
+
+            // Under 768 px the flow's card opens from ⋯, its chevron hidden.
+            if (to.offsetParent === null) {
+                to = ui.bar.querySelector('[data-refocus="more"]') || to;
+            }
+
+            to.focus();
         }
     }
 
@@ -3622,6 +3860,25 @@
         moreButton.setAttribute('aria-expanded', 'false');
         moreButton.setAttribute('data-refocus', 'more');
 
+        // Under 768 px the chevron beside the name gives way: its card opens
+        // from here, the menu's first row.
+        var about = K.button('menu-item pg-link-body-emphasis', t('fl_flow_about'), 'bi-info-circle');
+        var aboutRow = el('li', 'md:d-none');
+
+        about.setAttribute('aria-controls', 'wsf-pop-flow');
+        about.addEventListener('click', function () {
+            openPop('flow');
+
+            // Its chevron hidden, the card takes the focus: Esc in it closes
+            // it and gives the focus back to ⋯ (openPop()).
+            if (ui.pops.flow) {
+                ui.pops.flow.pop.tabIndex = -1;
+                ui.pops.flow.pop.focus();
+            }
+        });
+        aboutRow.appendChild(about);
+        menu.appendChild(aboutRow);
+
         if (state.edit && (flow.status === 'live')) {
             var pause = K.button('menu-item pg-link-body-emphasis', t('fl_pause'), 'bi-pause-circle');
 
@@ -3661,9 +3918,15 @@
             menu.appendChild(el('li')).appendChild(bin);
         }
 
-        // Nothing in it (a member's own flow they only read): no menu.
-        if (!menu.firstChild) {
-            return;
+        // Nothing in it but the card's row (a member's own flow they only
+        // read): ⋯ only where the chevron gives way.
+        if (menu.lastChild === aboutRow) {
+            more.classList.add('md:d-none');
+        } else {
+            var line = el('li', 'md:d-none');
+
+            line.appendChild(el('hr', 'menu-divider'));
+            menu.insertBefore(line, aboutRow.nextSibling);
         }
 
         more.appendChild(moreButton);
@@ -3706,6 +3969,10 @@
         }
 
         ui.save.title = state.saveError || '';
+
+        if (ui.status) {
+            ui.status.title = ui.status.getAttribute('data-words') + ' · ' + text;
+        }
         ui.save.classList.toggle('fg-danger', !!(state.saveError || state.conflict));
         ui.save.classList.toggle('fg-secondary', !(state.saveError || state.conflict));
 
@@ -3727,7 +3994,16 @@
         K.clear(ui.problemButton);
         ui.problemButton.className = 'pg-button pg-button-sm wsf-problems-button ' + (count ? 'pg-button-danger' : (warned ? 'pg-button-quiet' : 'pg-button-ghost'));
         ui.problemButton.appendChild(K.icon(count ? 'bi-exclamation-triangle' : (warned ? 'bi-exclamation-circle fg-warning' : 'bi-check2-circle')));
-        ui.problemButton.appendChild(document.createTextNode(count ? t('fl_problems', count) : (warned ? t('fl_warnings', warned) : t('fl_no_problems'))));
+        // Under 768 px the icon and the count alone; the words stay the
+        // button's name, visually hidden.
+        ui.problemButton.appendChild(el('span', 'wsf-problems-words', count ? t('fl_problems', count) : (warned ? t('fl_warnings', warned) : t('fl_no_problems'))));
+
+        if (count || warned) {
+            var number = el('span', 'wsf-problems-count', String(count || warned));
+
+            number.setAttribute('aria-hidden', 'true');
+            ui.problemButton.appendChild(number);
+        }
 
         if (!ui.publish) {
             return;
@@ -4070,6 +4346,7 @@
         contact_group: [['contact', 'fl_group_contact', 200]],
         change: [['id', 'fl_change_id', 200]],
         ai: [['prompt', 'fl_ai_prompt', 4000], ['text', 'fl_ai_text', 20000]],
+        assist: [['instruction', 'fl_assist_instruction', 4000]],
         task_digest: [['subject', 'fl_email_subject', 250], ['intro', 'fl_digest_intro', 2000]],
         report: [['title', 'fl_report_title', 160]],
         checkin: [['question', 'fl_checkin_question', 500]],
@@ -4126,7 +4403,9 @@
             shared = count - open;
             width = shared ? Math.min(DATA_ROW.out, Math.floor((room - gaps - open * DATA_ROW.ring) / shared)) : 0;
 
-            if (!shared || (width >= DATA_ROW.ring)) {
+            // Rings that would still run past the box (many values, as an
+            // assistant's job box gives) share the row as the rest do.
+            if ((!shared || (width >= DATA_ROW.ring)) && (open * DATA_ROW.ring + gaps <= room)) {
                 for (i = 0; i < count; i++) {
                     widths.push((i >= count - open) ? DATA_ROW.ring : ((i < fields) ? Math.min(DATA_ROW.field, width) : width));
                 }
@@ -4298,8 +4577,8 @@
         if (key === 'rule') {
             node.config.rule.ref = token;
 
-            if (VALUE_OPS[(source.value.type === 'number') ? 'number' : 'text'].indexOf(node.config.rule.op) === -1) {
-                node.config.rule.op = 'eq';
+            if (valueOps(source.value).indexOf(node.config.rule.op) === -1) {
+                node.config.rule.op = valueOps(source.value)[0];
             }
         } else {
             var text = ((node.kind === 'webhook') && (key === 'url')) ? urlWithValue(target.text, token)
@@ -5003,23 +5282,31 @@
     }
 
     function threadsButton() {
-        var button = stripButton('fl_threads', 'bi-bezier2');
+        var button = stripButton('fl_threads', 'bi-bezier2', threadsToggle);
 
-        button.setAttribute('aria-pressed', state.threads ? 'true' : 'false');
+        ui.threadsButton = button;
+        stripPressed(button, state.threads);
         button.setAttribute('data-refocus', 'threads');
-        button.addEventListener('click', function () {
-            state.threads = !state.threads;
-            button.setAttribute('aria-pressed', state.threads ? 'true' : 'false');
-            drawData();
-
-            try {
-                window.localStorage.setItem('pg_wsf_threads', state.threads ? 'all' : 'focus');
-            } catch (error) {
-                // Not kept: not pressed again next time.
-            }
-        });
 
         return button;
+    }
+
+    // Data threads on the strip or in its More menu: shown or not, the
+    // choice kept.
+    function threadsToggle() {
+        state.threads = !state.threads;
+
+        if (ui.threadsButton) {
+            stripPressed(ui.threadsButton, state.threads);
+        }
+
+        drawData();
+
+        try {
+            window.localStorage.setItem('pg_wsf_threads', state.threads ? 'all' : 'focus');
+        } catch (error) {
+            // Not kept: not pressed again next time.
+        }
     }
 
     // What each box reads, in words under its heading in the outline: the
@@ -5105,6 +5392,7 @@
                 && ((item[0] !== 'sms') || stepLists().sms)
                 && ((item[0] !== 'whatsapp') || !!stepLists().whatsapp)
                 && ((item[0] !== 'agent') || (stepLists().agents.length > 0))
+                && ((item[0] !== 'assist') || !!stepLists().assist)
                 && (((item[0] !== 'row_add') && (item[0] !== 'row_set')) || writable);
         });
     }
@@ -6245,7 +6533,7 @@
         var add = function (token, item) {
             if (!keys[item.key]) {
                 keys[item.key] = true;
-                list.push({ token: '{{' + token + item.key + '}}', key: item.key, label: item.label, type: item.type || 'text', list: !!item.list });
+                list.push({ token: '{{' + token + item.key + '}}', key: item.key, label: item.label, type: item.type || 'text', list: !!item.list, column: item.column || null });
             }
         };
 
@@ -6273,6 +6561,7 @@
 
             if (node.kind === 'event') {
                 ((outputs.events || {})[node.config.event] || []).forEach(function (item) { add('trigger.', item); });
+                taskFieldValues(node.config).forEach(function (item) { add('trigger.', item); });
             }
 
             if (node.kind === 'row') {
@@ -7303,8 +7592,10 @@
 
     // The tabs a chosen box's panel shows: Settings and Connections, and
     // Try for the flow's owner editing it (ws_flow_box_try with their rights).
-    function sideTabs(canTry) {
-        return canTry ? ['settings', 'links', 'try'] : ['settings', 'links'];
+    function sideTabs(canTry, kind) {
+        var tabs = (kind === 'assist') ? ['settings', 'perm', 'limits', 'outputs', 'links'] : ['settings', 'links'];
+
+        return canTry ? tabs.concat(['try']) : tabs;
     }
 
     // The tab a key moves to in the tab list: Left / Right step round,
@@ -7615,7 +7906,7 @@
 
     // A chosen box: its head, the three tabs and the foot line.
     function sideNode(node) {
-        var tabs = sideTabs(!!(state.edit && state.flow && state.flow.manage));
+        var tabs = sideTabs(!!(state.edit && state.flow && state.flow.manage), node.kind);
         var shown = sideTabNow(tabs);
         var links = sideLinks(node);
         var items = [];
@@ -7630,7 +7921,8 @@
 
         ui.side.appendChild(sideHead(sideTile(node.kind), t(kindOf(node).name), nameText(node), items));
 
-        var list = el('div', 'pg-seg wsf-side-tabs');
+        // Four or five tabs wrap in a narrow panel rather than running past it.
+        var list = el('div', 'pg-seg pg-seg-wrap wsf-side-tabs');
         var panel = el('div', 'wsf-side-panel');
 
         list.setAttribute('role', 'tablist');
@@ -7639,7 +7931,9 @@
         panel.setAttribute('role', 'tabpanel');
         panel.setAttribute('aria-labelledby', 'wsf-side-tab-' + shown);
         tabs.forEach(function (tab) {
-            var button = el('button', 'pg-seg-item', t({ settings: 'fl_side_tab_settings', links: 'fl_side_tab_links', try: 'fl_side_tab_try' }[tab]));
+            // An assistant's job box names its settings Job and adds
+            // Permissions, Limits and approval, and Outputs.
+            var button = el('button', 'pg-seg-item', t({ settings: (node.kind === 'assist') ? 'fl_assist_tab_job' : 'fl_side_tab_settings', perm: 'fl_assist_tab_perm', limits: 'fl_assist_tab_limits', outputs: 'fl_assist_tab_outputs', links: 'fl_side_tab_links', try: 'fl_side_tab_try' }[tab]));
             var on = tab === shown;
 
             button.type = 'button';
@@ -7669,8 +7963,17 @@
 
         if (shown === 'links') {
             panel.appendChild(linksTab(node, links));
+        } else if ((shown === 'try') && (node.kind === 'assist') && window.PGWsFlowAssistTrial) {
+            // An assistant's job is tried on its first records (workspace_flow_assist_trial.js).
+            window.PGWsFlowAssistTrial.draw(panel, node, { K: K, flow: state.flow, flush: flush, toJob: function () { showSideTab('settings'); } });
         } else if (shown === 'try') {
             tryField(panel, node);
+        } else if (shown === 'outputs') {
+            panel.appendChild(assistOutputs());
+        } else if (shown === 'perm') {
+            assistPermissions(panel, node);
+        } else if (shown === 'limits') {
+            assistLimits(panel, node);
         } else {
             panel.appendChild(nodeForm(node, true));
         }
@@ -8324,7 +8627,7 @@
         ui.map.classList.toggle('d-none', !shown);
 
         if (ui.mapButton) {
-            ui.mapButton.setAttribute('aria-pressed', shown ? 'true' : 'false');
+            stripPressed(ui.mapButton, shown);
         }
 
         if (!shown) {
@@ -9001,6 +9304,18 @@
             agentFields(box, node);
         }
 
+        // The Job part; the side panel shows the Outputs part on a tab of
+        // its own.
+        if (node.kind === 'assist') {
+            assistFields(box, node);
+
+            if (!settingsOnly) {
+                assistPermissions(box, node);
+                assistLimits(box, node);
+                box.appendChild(assistOutputs());
+            }
+        }
+
         if (node.kind === 'condition') {
             conditionFields(box, node);
         }
@@ -9074,8 +9389,11 @@
         }
 
         if (state.edit && !settingsOnly) {
-            // Only the owner: the box is looked at with their rights.
-            if (state.flow && state.flow.manage) {
+            // Only the owner: the box is looked at with their rights; an
+            // assistant's job is tried on its first records (workspace_flow_assist_trial.js).
+            if (state.flow && state.flow.manage && (node.kind === 'assist') && window.PGWsFlowAssistTrial) {
+                window.PGWsFlowAssistTrial.draw(box, node, { K: K, flow: state.flow, flush: flush, toJob: function () { box.scrollIntoView({ block: 'start' }); } });
+            } else if (state.flow && state.flow.manage) {
                 tryField(box, node);
             }
 
@@ -9292,10 +9610,49 @@
         });
         box.appendChild(field(t('fl_priority'), priority));
 
+        // The home channel's board: the column the task opens in.
+        stageField(box, node, (state.flow && state.flow.channel_id) || 0);
+
         box.appendChild(valueField(node, t('fl_description'), config.description, 8000, function (value) {
             config.description = value;
             refreshNode(node);
         }, true, t('fl_description_help')));
+    }
+
+    // The columns of a channel's own board (ws_events_channel_stages()), as
+    // [id, name, status] rows in the board's order; none for a board that
+    // made none or a channel not chosen.
+    function channelStages(channelId) {
+        var events = stepLists().events;
+        var stages = (events && events.stages) || {};
+
+        return ((channelId > 0) && stages[channelId]) ? stages[channelId] : [];
+    }
+
+    // The column a task box opens its task in, of the open columns of the
+    // channel's own board (ws_channel_stage_for_new_task()), 0 for the first
+    // "To do"; drawn only for a board with columns of its own.
+    function stageField(box, node, channelId) {
+        var config = node.config;
+        var stages = channelStages(channelId).filter(function (stage) { return (stage[2] !== 'done') && (stage[2] !== 'cancelled'); });
+
+        if (!stages.length) {
+            return;
+        }
+
+        var options = [[0, t('fl_board_col_first')]].concat(stages.map(function (stage) { return [stage[0], stage[1]]; }));
+
+        if (config.stage_id && !stages.some(function (stage) { return stage[0] === config.stage_id; })) {
+            options.push([config.stage_id, t('fl_board_col_gone')]);
+        }
+
+        var pick = K.select(options, config.stage_id || 0);
+
+        pick.addEventListener('change', function () {
+            config.stage_id = parseInt(pick.value, 10) || 0;
+            refreshNode(node);
+        });
+        box.appendChild(field(t('fl_board_col'), pick, t('fl_board_col_help')));
     }
 
     // A post box: the channel the owner writes in and the message. The store
@@ -9623,9 +9980,12 @@
 
         pick.addEventListener('change', function () {
             config.channel_id = parseInt(pick.value, 10) || 0;
+            config.stage_id = 0;
             refreshNode(node);
+            drawSettings();
         });
         box.appendChild(field(t('fl_task_channel'), pick));
+        stageField(box, node, config.channel_id || 0);
 
         var due = el('input', 'pg-input pg-input-sm wsf-number');
 
@@ -10825,6 +11185,13 @@
             box.appendChild(field(t('fl_event_form'), form));
         }
 
+        // A board's columns are a channel's: the channel first, then its
+        // own columns (ws_events_channel_stages()).
+        if (info.per_channel) {
+            stageFilterFields(box, node, info);
+            return;
+        }
+
         if ((info.filter === 'status') || info.options) {
             var values = (info.filter === 'status') ? (events.statuses || []) : info.options;
             var status = K.select([['', info.any || t('fl_event_any_status')]].concat(values), config.status || '');
@@ -10839,6 +11206,42 @@
         if (info.channel) {
             channelField(box, node, t('fl_event_channel'), t('fl_event_any_channel'));
         }
+    }
+
+    // The channel of "A task comes to a column" and the column, of the
+    // columns its board made; changing the channel clears the column.
+    function stageFilterFields(box, node, info) {
+        var config = node.config;
+        var place = channelPick(config, t('fl_event_any_channel'));
+
+        place.addEventListener('change', function () {
+            config.channel_id = parseInt(place.value, 10) || 0;
+            config.status = '';
+            refreshNode(node);
+            drawSettings();
+        });
+        box.appendChild(field(t('fl_event_channel'), place));
+
+        var columns = channelStages(config.channel_id);
+
+        if (!config.channel_id || !columns.length) {
+            box.appendChild(el('div', 'pg-field-help', t(config.channel_id ? 'fl_event_col_none' : 'fl_event_col_channel_first')));
+            return;
+        }
+
+        var options = [['', info.any || t('fl_event_any_status')]].concat(columns.map(function (stage) { return [String(stage[0]), stage[1]]; }));
+
+        if (config.status && !columns.some(function (stage) { return String(stage[0]) === String(config.status); })) {
+            options.push([String(config.status), t('fl_board_col_gone')]);
+        }
+
+        var column = K.select(options, config.status ? String(config.status) : '');
+
+        column.addEventListener('change', function () {
+            config.status = column.value;
+            refreshNode(node);
+        });
+        box.appendChild(field(info.filter_label || t('fl_event_status'), column));
     }
 
     // What happens to a row that starts a row box's flow (ws_flow_row_whats()).
@@ -12259,6 +12662,753 @@
         box.appendChild(field(t('fl_ai_closes'), hours, t('fl_agent_closes_help')));
     }
 
+    // What an assistant's job box offers (ws_step_assist_form()): the
+    // assistants the person may use and the memory entries they read; none
+    // while the site runs no such jobs.
+    function assistLists() {
+        var assist = stepLists().assist || {};
+
+        return {
+            assistants: assist.assistants || [],
+            memory: assist.memory || [],
+            sources: assist.sources || [],
+            filters: assist.filters || [],
+            days: assist.look_days || 30,
+            // The chips of "Translation missing" (ws_assist_list_offer()).
+            languages: ((assist.filters || []).filter(function (item) { return item.kind === 'translation_missing'; })[0] || {}).languages || [],
+            permissions: assist.permissions || null
+        };
+    }
+
+    function assistOf(config) {
+        return assistLists().assistants.filter(function (item) { return item.key === config.assistant; })[0] || null;
+    }
+
+    // The Permissions tab (assets/js/workspace_flow_assist_perm.js) with the
+    // canvas's helpers; the forms a records area narrows to are the list's
+    // form sources.
+    function assistPermissions(panel, node) {
+        if (!window.PGWsFlowAssistPerm) {
+            return;
+        }
+
+        window.PGWsFlowAssistPerm.draw(panel, node, {
+            K: K,
+            offer: assistLists().permissions,
+            forms: assistLists().sources.filter(function (item) { return /^form:\d+$/.test(item.key); }).map(function (item) {
+                return { id: parseInt(item.key.slice(5), 10), label: item.label };
+            }),
+            edit: state.edit,
+            changed: function () { refreshNode(node); },
+            redraw: function (focus) {
+                state.refocus = focus || '';
+                redrawFields();
+            }
+        });
+    }
+
+    // The Limits and approval tab
+    // (assets/js/workspace_flow_assist_limits.js) with the canvas's helpers.
+    function assistLimits(panel, node) {
+        if (!window.PGWsFlowAssistLimits) {
+            return;
+        }
+
+        var assist = stepLists().assist || {};
+
+        window.PGWsFlowAssistLimits.draw(panel, node, {
+            K: K,
+            bounds: assist.limits || { changes_max: 200, time_min: 1, time_max: 120, steps_max: 12, tokens_max: 10000000, closes_max: 720 },
+            records_max: assist.records_max || 50,
+            edit: state.edit,
+            // "Second pair of eyes" in Decisions
+            // (assets/js/workspace_flow_assist_second.js).
+            second: window.PGWsFlowAssistSecond ? function (id) { return window.PGWsFlowAssistSecond.limitsField(node, assistSecondHelpers(node), id); } : null,
+            channelPick: function (config) { return channelPick(config, t('fl_post_pick')); },
+            // The people list writing a holder's key (the deciders' ids).
+            peoplePick: function (holder, key, max, label) {
+                return peopleList({ kind: 'assist', config: holder }, el('div', 'wsf-people'), key, max, label, function () { refreshNode(node); });
+            },
+            changed: function () { refreshNode(node); },
+            redraw: function (focus) {
+                state.refocus = focus || '';
+                redrawFields();
+            }
+        });
+    }
+
+    // "<assistant> · One job · <preset>", or the records a run looks at.
+    function assistMeta(node) {
+        var config = node.config;
+        var who = assistOf(config);
+
+        if (!config.assistant) {
+            return t('fl_assist_pick');
+        }
+
+        var offer = assistLists().permissions;
+
+        // The preset of the Permissions tab in place of the level.
+        if (offer && window.PGWsFlowAssistPerm) {
+            var preset = window.PGWsFlowAssistPerm.presetName(config, offer, t);
+
+            return (config.mode === 'list') ? t('fl_assist_meta_list_preset', who ? who.name : config.assistant, config.per_run || 20, preset)
+                : t('fl_assist_meta_preset', who ? who.name : config.assistant, preset);
+        }
+
+        return t((config.mode === 'list') ? 'fl_assist_meta_list' : 'fl_assist_meta', who ? who.name : config.assistant, config.per_run || 20);
+    }
+
+    // What of the memory goes to the assistant, as ws_step_assist_memory_kinds().
+    var ASSIST_MEMORY = [['none', 'fl_assist_mem_none'], ['general', 'fl_assist_mem_general'], ['selected', 'fl_assist_mem_selected'], ['one', 'fl_assist_mem_one'], ['tag', 'fl_assist_mem_tag']];
+
+    // The arrows of an assistant's job box, each with the tone of its dot.
+    var ASSIST_ARROWS = [['changed', 'teal', 'fl_assist_when_changed'], ['nothing', 'gray', 'fl_assist_when_nothing'], ['question', 'violet', 'fl_assist_when_question'],
+        ['partial', 'amber', 'fl_assist_when_partial'], ['rejected', 'rose', 'fl_assist_when_rejected'], ['failed', 'rose', 'fl_assist_when_failed']];
+
+    // An assistant's job box (flow_assist_box.php), its Job tab: who does
+    // it (with today's counter beside it), the instruction, which takes
+    // values, the memory handed over whole and the channel the work card
+    // goes to. Nothing is saved here but the box's settings.
+    function assistFields(box, node) {
+        var config = node.config;
+        var lists = assistLists();
+        var who = assistOf(config);
+        var options = [['', t('fl_assist_pick')]].concat(lists.assistants.map(function (item) { return [item.key, item.name]; }));
+
+        if (config.assistant && !who) {
+            options.push([config.assistant, config.assistant]);
+        }
+
+        var pick = K.select(options, config.assistant || '');
+
+        // One that may not be chosen now (Claude before its connection is
+        // set up) stays in the list, dimmed, its reason beside its name.
+        lists.assistants.forEach(function (item) {
+            var option = item.off ? pick.querySelector('option[value="' + item.key + '"]') : null;
+
+            if (option) {
+                option.disabled = true;
+                option.textContent = item.name + ' · ' + item.off;
+            }
+        });
+
+        // App agents and MCP agents each under their group's name.
+        var groups = {};
+
+        lists.assistants.forEach(function (item) {
+            var option = item.group ? pick.querySelector('option[value="' + item.key + '"]') : null;
+
+            if (option) {
+                groups[item.group] = groups[item.group] || pick.appendChild(el('optgroup'));
+                groups[item.group].label = item.group;
+                groups[item.group].appendChild(option);
+            }
+        });
+
+        pick.setAttribute('data-refocus', 'assist-who-' + node.id);
+        pick.disabled = !state.edit || (options.length < 2);
+        pick.addEventListener('change', function () {
+            config.assistant = pick.value;
+            refreshNode(node);
+            redrawFields();
+        });
+
+        var whoField = field(t('fl_assist_who'), pick);
+
+        // With none to choose, why, in a line under the select.
+        if (!lists.assistants.length) {
+            whoField.appendChild(el('div', 'pg-field-help', t('fl_assist_none')));
+        }
+
+        // An app agent that is asleep: why, and that the job waits for it.
+        if (who && who.why) {
+            whoField.appendChild(el('div', 'pg-field-help', who.why));
+        }
+
+        // The counter at the right of the chosen assistant, as a select with
+        // its end text (.pg-input-end).
+        if (who && who.meta) {
+            var group = el('span', 'pg-input pg-input-sm');
+
+            pick.parentNode.replaceChild(group, pick);
+            pick.className = '';
+            group.appendChild(pick);
+            group.appendChild(el('span', 'pg-input-end', who.meta));
+        }
+
+        box.appendChild(whoField);
+        assistSecond(box, node);
+        assistKindField(box, node);
+
+        if (config.mode === 'list') {
+            assistRecordsField(box, node);
+        }
+
+        var instruction = valueField(node, t((config.mode === 'list') ? 'fl_assist_instruction_each' : 'fl_assist_instruction'), config.instruction || '', 4000, function (value) {
+            config.instruction = value;
+            refreshNode(node);
+        }, true, t('fl_assist_instruction_help'));
+
+        box.appendChild(instruction);
+        assistReady(instruction, node);
+        assistMemoryField(box, node);
+        assistOutside(box, node);
+        assistChecksNote(box);
+    }
+
+    // The note under the instruction: its lines starting with "[ ]" are a
+    // checklist the assistant marks for each record (assist_record_new.php).
+    // The instruction's field is found by its caption, as it is drawn by
+    // valueField() and the ready instructions may wrap it.
+    function assistChecksNote(box) {
+        var captions = [t('fl_assist_instruction'), t('fl_assist_instruction_each')];
+        var wrap = null;
+
+        box.querySelectorAll('.pg-field-label').forEach(function (label) {
+            if (!wrap && captions.indexOf(label.textContent) !== -1) {
+                wrap = label.closest('.mb-5');
+            }
+        });
+
+        if (wrap) {
+            wrap.appendChild(el('div', 'pg-field-help wsf-assist-checks-note', t('fl_assist_checks_note')));
+        }
+    }
+
+    // The canvas's helpers for the second assistant
+    // (assets/js/workspace_flow_assist_second.js).
+    function assistSecondHelpers(node) {
+        return {
+            K: K,
+            assistants: assistLists().assistants,
+            edit: state.edit,
+            field: field,
+            changed: function () { refreshNode(node); },
+            redraw: function (focus) {
+                state.refocus = focus || '';
+                redrawFields();
+            }
+        };
+    }
+
+    // "If it does not answer" and "Second pair of eyes" on the Job tab.
+    function assistSecond(box, node) {
+        if (window.PGWsFlowAssistSecond && node.config.assistant) {
+            window.PGWsFlowAssistSecond.jobFields(box, node, assistSecondHelpers(node));
+        }
+    }
+
+    // "Ready instructions" over the instruction
+    // (assets/js/workspace_flow_assist_ready.js) with the canvas's helpers.
+    function assistReady(wrap, node) {
+        if (window.PGWsFlowAssistReady) {
+            window.PGWsFlowAssistReady.attach(wrap, node, {
+                K: K,
+                items: (stepLists().assist || {}).ready || [],
+                edit: state.edit,
+                changed: function () { refreshNode(node); },
+                redraw: function (focus) {
+                    state.refocus = focus || '';
+                    redrawFields();
+                }
+            });
+        }
+    }
+
+    // "Sources it may look at" (assets/js/workspace_flow_assist_outside.js)
+    // with the canvas's helpers.
+    function assistOutside(box, node) {
+        var assist = stepLists().assist || {};
+
+        if (!window.PGWsFlowAssistOutside || !assist.outside) {
+            return;
+        }
+
+        window.PGWsFlowAssistOutside.draw(box, node, {
+            K: K,
+            offer: assist.outside,
+            edit: state.edit,
+            changed: function () { refreshNode(node); },
+            redraw: function (focus) {
+                state.refocus = focus || '';
+                redrawFields();
+            }
+        });
+    }
+
+    // "Kind of job": one job, or over a list of records.
+    function assistKindField(box, node) {
+        var config = node.config;
+        var part = el('div', 'mb-5');
+        var seg = el('div', 'pg-seg');
+
+        part.appendChild(el('div', 'pg-field-label', t('fl_assist_kind')));
+        seg.setAttribute('role', 'group');
+        seg.setAttribute('aria-label', t('fl_assist_kind'));
+        [['single', 'fl_assist_kind_single'], ['list', 'fl_assist_kind_list']].forEach(function (pair) {
+            var choice = K.lookButton('pg-seg-item', t(pair[1]), '');
+
+            choice.setAttribute('aria-pressed', ((config.mode || 'single') === pair[0]) ? 'true' : 'false');
+            choice.setAttribute('data-refocus', 'assist-kind-' + pair[0] + '-' + node.id);
+            choice.disabled = !state.edit;
+            choice.addEventListener('click', function () {
+                config.mode = pair[0];
+                state.refocus = 'assist-kind-' + pair[0] + '-' + node.id;
+                refreshNode(node);
+                redrawFields();
+            });
+            seg.appendChild(choice);
+        });
+        part.appendChild(seg);
+        box.appendChild(part);
+    }
+
+    // The editor's Preview of a list, by box: the settings it was asked
+    // with, the answer (count, titles) and whether its titles are shown.
+    var assistPreviews = {};
+
+    function assistPreviewKey(config) {
+        return JSON.stringify([config.source || '', config.filters || [], !!config.resume, config.per_run || 20]);
+    }
+
+    // Asks the server how many records the list holds and the first titles
+    // a run would take (ws_assist_list_preview()); no assistant is asked.
+    function assistPreviewAsk(node) {
+        var config = node.config;
+        var key = assistPreviewKey(config);
+        var held = assistPreviews[node.id];
+
+        if (!state.flow || !state.flow.id || !config.source || (held && (held.key === key))) {
+            return;
+        }
+
+        assistPreviews[node.id] = { key: key, count: null, titles: [], error: '', open: !!(held && held.open) };
+        K.api('ws_flow_assist_preview', {
+            flow_id: state.flow.id,
+            node_id: node.id,
+            config: { source: config.source, filters: config.filters || [], resume: config.resume !== false, per_run: config.per_run || 20 }
+        }).then(function (data) {
+            var now = assistPreviews[node.id];
+
+            if (now && (now.key === key)) {
+                now.count = data.count || 0;
+                now.titles = data.titles || [];
+                redrawFields();
+            }
+        }).catch(function (error) {
+            var now = assistPreviews[node.id];
+
+            if (now && (now.key === key)) {
+                now.count = 0;
+                now.error = (error && error.message) || t('error_generic');
+                redrawFields();
+            }
+        });
+    }
+
+    // The sources of a group ("Site upkeep") under its heading, after the
+    // others.
+    function assistSourceGroups(pick, sources, value) {
+        var groups = {};
+
+        Array.prototype.slice.call(pick.options).forEach(function (option) {
+            var item = sources.filter(function (one) { return one.key === option.value; })[0];
+
+            if (item && item.group) {
+                if (!groups[item.group]) {
+                    groups[item.group] = el('optgroup', '');
+                    groups[item.group].label = item.group;
+                    pick.appendChild(groups[item.group]);
+                }
+
+                groups[item.group].appendChild(option);
+            }
+        });
+        pick.value = value;
+    }
+
+    // "Which records": Preview at the right, the source, the filters as
+    // removable chips with the add row of the memory entries, then the two
+    // switches and the number a run.
+    function assistRecordsField(box, node) {
+        var config = node.config;
+        var lists = assistLists();
+        var part = el('div', 'mb-5');
+        var head = el('div', 'wsf-field-head mb-1');
+        var label = el('label', 'pg-field-label mb-0', t('fl_assist_records'));
+        var source = lists.sources.filter(function (item) { return item.key === config.source; })[0] || null;
+        // A source of a group says its count instead of its kind.
+        var options = [['', t('fl_assist_source_pick')]].concat(lists.sources.map(function (item) { return [item.key, item.label + ' · ' + (item.group ? item.count : item.kind)]; }));
+        var pick = K.select(options, config.source || '');
+        var filterOf = function (kind) {
+            return lists.filters.filter(function (item) { return item.kind === kind; })[0] || null;
+        };
+        var chipText = function (filter) {
+            var known = filterOf(filter.kind);
+
+            return (filter.kind === 'not_looked') ? t('fl_assist_filter_days', filter.days || lists.days) : (known ? known.label : filter.kind);
+        };
+        // "Translation missing": the languages it looks at, as toggle chips
+        // under the filters (none chosen: every language).
+        var languageChips = function (filter) {
+            var row = el('div', 'wsf-assist-chips mt-2');
+
+            filter.languages = Array.isArray(filter.languages) ? filter.languages : [];
+            row.setAttribute('role', 'group');
+            row.setAttribute('aria-label', t('fl_assist_filter_languages'));
+            lists.languages.forEach(function (language) {
+                var on = filter.languages.indexOf(language.code) !== -1;
+                var chip = K.lookButton('pg-button pg-button-quiet pg-button-sm', '', on ? 'bi-check-lg' : '');
+
+                chip.appendChild(el('span', 'text-truncate', language.code.toUpperCase()));
+                chip.title = language.label;
+                chip.setAttribute('aria-pressed', on ? 'true' : 'false');
+                chip.setAttribute('data-refocus', 'assist-filter-language-' + node.id + '-' + language.code);
+                chip.disabled = !state.edit;
+                chip.addEventListener('click', function () {
+                    filter.languages = on ? filter.languages.filter(function (code) { return code !== language.code; }) : filter.languages.concat([language.code]);
+                    state.refocus = 'assist-filter-language-' + node.id + '-' + language.code;
+                    refreshNode(node);
+                    redrawFields();
+                });
+                row.appendChild(chip);
+            });
+
+            return row;
+        };
+
+        config.filters = Array.isArray(config.filters) ? config.filters : [];
+
+        if (config.source && !source) {
+            options.push([config.source, config.source]);
+            K.clear(pick);
+            options.forEach(function (option) {
+                var item = el('option', '', option[1]);
+
+                item.value = option[0];
+                pick.appendChild(item);
+            });
+            pick.value = config.source;
+        }
+
+        assistSourceGroups(pick, lists.sources, config.source || '');
+        pick.id = 'wsf-assist-source-' + node.id;
+        label.htmlFor = pick.id;
+        pick.setAttribute('data-refocus', 'assist-source-' + node.id);
+        pick.disabled = !state.edit;
+        pick.addEventListener('change', function () {
+            var now = lists.sources.filter(function (item) { return item.key === pick.value; })[0] || null;
+
+            config.source = pick.value;
+            // A filter the new source does not take goes with the old one.
+            config.filters = config.filters.filter(function (filter) {
+                return !now || (now.filters.indexOf(filter.kind) !== -1);
+            });
+            refreshNode(node);
+            redrawFields();
+        });
+        head.appendChild(label);
+
+        // Preview (N) at the right of the label, its titles under the source.
+        var preview = assistPreviews[node.id];
+
+        if (config.source) {
+            assistPreviewAsk(node);
+            preview = assistPreviews[node.id];
+
+            var count = (preview && (preview.count !== null)) ? preview.count : '…';
+            var show = K.lookButton('pg-button pg-button-ghost pg-button-sm ms-auto', t('fl_assist_preview', count), 'bi-eye');
+
+            show.setAttribute('aria-expanded', (preview && preview.open) ? 'true' : 'false');
+            show.setAttribute('data-refocus', 'assist-preview-' + node.id);
+            show.addEventListener('click', function () {
+                if (assistPreviews[node.id]) {
+                    assistPreviews[node.id].open = !assistPreviews[node.id].open;
+                }
+
+                state.refocus = 'assist-preview-' + node.id;
+                redrawFields();
+            });
+            head.appendChild(show);
+        }
+
+        part.appendChild(head);
+        part.appendChild(pick);
+
+        if (preview && preview.open && (preview.count !== null)) {
+            var shown = el('div', 'wsf-assist-preview mt-2');
+
+            if (preview.error) {
+                shown.appendChild(el('div', 'pg-field-help fg-danger', preview.error));
+            } else if (!preview.titles.length) {
+                shown.appendChild(el('div', 'pg-field-help', t('fl_assist_preview_none')));
+            } else {
+                preview.titles.forEach(function (title) {
+                    shown.appendChild(el('div', 'pg-text-meta text-truncate', title));
+                });
+
+                if (preview.count > preview.titles.length) {
+                    shown.appendChild(el('div', 'pg-field-help', t('fl_assist_preview_more', preview.count - preview.titles.length)));
+                }
+            }
+
+            part.appendChild(shown);
+        }
+
+        // The filters, each a chip taken out by its ×.
+        var chips = el('div', 'wsf-assist-chips mt-2');
+
+        config.filters.forEach(function (filter, index) {
+            var chip = K.lookButton('pg-button pg-button-quiet pg-button-sm', '', 'bi-funnel');
+
+            chip.appendChild(el('span', 'text-truncate', chipText(filter)));
+            chip.appendChild(K.icon('bi-x'));
+            chip.title = chipText(filter);
+            chip.setAttribute('aria-label', t('fl_assist_mem_remove', chipText(filter)));
+            chip.disabled = !state.edit;
+            chip.addEventListener('click', function () {
+                config.filters.splice(index, 1);
+                state.refocus = 'assist-filter-add-' + node.id;
+                refreshNode(node);
+                redrawFields();
+            });
+            chips.appendChild(chip);
+        });
+        part.appendChild(chips);
+
+        config.filters.forEach(function (filter) {
+            if ((filter.kind === 'translation_missing') && lists.languages.length) {
+                part.appendChild(languageChips(filter));
+            }
+        });
+
+        // The filters a site upkeep source takes, in a line.
+        if (source && source.help) {
+            part.appendChild(el('div', 'pg-field-help mt-2', source.help));
+        }
+
+        var free = lists.filters.filter(function (filter) {
+            return (!source || (source.filters.indexOf(filter.kind) !== -1))
+                && !config.filters.some(function (one) { return one.kind === filter.kind; });
+        });
+
+        if (state.edit && free.length) {
+            var group = el('div', 'wsf-link-add');
+            var add = K.select([['', t('fl_assist_filter_pick')]].concat(free.map(function (filter) {
+                return [filter.kind, filter.days ? t('fl_assist_filter_days', lists.days) : filter.label];
+            })), '');
+            var button = K.lookButton('pg-button pg-button-ghost pg-button-sm', t('fl_assist_filter_add'), 'bi-plus-lg');
+
+            add.className = 'pg-input pg-input-sm wsf-connect';
+            add.setAttribute('aria-label', t('fl_assist_filter_pick'));
+            add.setAttribute('data-refocus', 'assist-filter-add-' + node.id);
+            button.addEventListener('click', function () {
+                if (!add.value) {
+                    add.focus();
+                    return;
+                }
+
+                config.filters.push((add.value === 'translation_missing') ? { kind: add.value, days: 0, languages: [] } : { kind: add.value, days: (add.value === 'not_looked') ? lists.days : 0 });
+                state.refocus = 'assist-filter-add-' + node.id;
+                refreshNode(node);
+                redrawFields();
+            });
+            group.appendChild(add);
+            group.appendChild(button);
+            part.appendChild(group);
+        }
+
+        // "Continue where it left off"; the records a run takes are set on
+        // the Limits and approval tab.
+        var resume = K.form.switchRow(t('fl_assist_resume'), config.resume !== false);
+        var row = el('div', 'wsf-assist-row');
+
+        resume.row.classList.add('wsf-assist-switch', 'small');
+        resume.input.disabled = !state.edit;
+        resume.input.setAttribute('data-refocus', 'assist-resume-' + node.id);
+        resume.input.addEventListener('change', function () {
+            config.resume = resume.input.checked;
+            refreshNode(node);
+        });
+        row.appendChild(resume.row);
+        part.appendChild(row);
+
+        var skip = K.form.switchRow(t('fl_assist_skip'), config.skip_same !== false);
+
+        skip.row.classList.add('wsf-assist-switch', 'small');
+        skip.input.disabled = !state.edit;
+        skip.input.setAttribute('data-refocus', 'assist-skip-' + node.id);
+        skip.input.addEventListener('change', function () {
+            config.skip_same = skip.input.checked;
+            refreshNode(node);
+        });
+        part.appendChild(skip.row);
+        box.appendChild(part);
+    }
+
+    // Memory: the segmented choice, then the entries chosen as chips with
+    // the add row under them (as the leave rules have), the tag, or a line
+    // on the general memory.
+    function assistMemoryField(box, node) {
+        var config = node.config;
+        var memory = config.memory = config.memory || { kind: 'none', ids: [], tag: '' };
+        var entries = assistLists().memory;
+        var part = el('div', 'mb-5');
+        var seg = el('div', 'pg-seg pg-seg-wrap');
+        var titleOf = function (id) {
+            var entry = entries.filter(function (item) { return item.id === id; })[0];
+
+            return entry ? entry.title : '#' + id;
+        };
+
+        memory.ids = memory.ids || [];
+        part.appendChild(el('div', 'pg-field-label', t('fl_assist_memory')));
+        seg.setAttribute('role', 'group');
+        seg.setAttribute('aria-label', t('fl_assist_memory'));
+        ASSIST_MEMORY.forEach(function (pair) {
+            var choice = K.lookButton('pg-seg-item', t(pair[1]), '');
+
+            choice.setAttribute('aria-pressed', (memory.kind === pair[0]) ? 'true' : 'false');
+            choice.setAttribute('data-refocus', 'assist-memory-' + pair[0] + '-' + node.id);
+            choice.disabled = !state.edit;
+            choice.addEventListener('click', function () {
+                memory.kind = pair[0];
+                memory.ids = (pair[0] === 'selected') ? memory.ids : ((pair[0] === 'one') ? memory.ids.slice(0, 1) : []);
+                memory.tag = (pair[0] === 'tag') ? (memory.tag || '') : '';
+                state.refocus = 'assist-memory-' + pair[0] + '-' + node.id;
+                refreshNode(node);
+                redrawFields();
+            });
+            seg.appendChild(choice);
+        });
+        part.appendChild(seg);
+
+        if (memory.kind === 'general') {
+            part.appendChild(el('div', 'pg-field-help mt-1', t('fl_assist_mem_general_help')));
+        }
+
+        if (memory.kind === 'tag') {
+            var tags = [];
+
+            entries.forEach(function (entry) {
+                (entry.tags || []).forEach(function (tag) {
+                    if (tags.indexOf(tag) === -1) {
+                        tags.push(tag);
+                    }
+                });
+            });
+
+            if (memory.tag && (tags.indexOf(memory.tag) === -1)) {
+                tags.push(memory.tag);
+            }
+
+            var tag = K.select([['', t('fl_assist_tag_pick')]].concat(tags.map(function (one) { return [one, '#' + one]; })), memory.tag || '');
+
+            tag.className = 'pg-input pg-input-sm mt-2';
+            tag.disabled = !state.edit;
+            tag.setAttribute('aria-label', t('fl_assist_tag_pick'));
+            tag.addEventListener('change', function () {
+                memory.tag = tag.value;
+                refreshNode(node);
+            });
+            part.appendChild(tag);
+        }
+
+        if ((memory.kind === 'selected') || (memory.kind === 'one')) {
+            var chips = el('div', 'wsf-assist-chips mt-2');
+            var most = (memory.kind === 'one') ? 1 : 20;
+
+            memory.ids.forEach(function (id, index) {
+                var chip = K.lookButton('pg-button pg-button-quiet pg-button-sm', '', 'bi-bookmark-fill');
+
+                // A long title is cut; its whole name is the chip's label.
+                chip.appendChild(el('span', 'text-truncate', titleOf(id)));
+                chip.appendChild(K.icon('bi-x'));
+                chip.title = titleOf(id);
+                chip.setAttribute('aria-label', t('fl_assist_mem_remove', titleOf(id)));
+                chip.disabled = !state.edit;
+                chip.addEventListener('click', function () {
+                    memory.ids.splice(index, 1);
+                    state.refocus = 'assist-memory-add-' + node.id;
+                    refreshNode(node);
+                    redrawFields();
+                });
+                chips.appendChild(chip);
+            });
+
+            part.appendChild(chips);
+
+            var free = entries.filter(function (entry) { return memory.ids.indexOf(entry.id) === -1; });
+
+            if (state.edit && (memory.ids.length < most) && free.length) {
+                var group = el('div', 'wsf-link-add');
+                var add = K.select([['', t('fl_assist_mem_pick')]].concat(free.map(function (entry) { return [String(entry.id), entry.title]; })), '');
+                var button = K.lookButton('pg-button pg-button-ghost pg-button-sm', t('fl_assist_mem_add'), 'bi-plus-lg');
+
+                add.className = 'pg-input pg-input-sm wsf-connect';
+                add.setAttribute('aria-label', t('fl_assist_mem_pick'));
+                add.setAttribute('data-refocus', 'assist-memory-add-' + node.id);
+                button.addEventListener('click', function () {
+                    if (!add.value) {
+                        add.focus();
+                        return;
+                    }
+
+                    memory.ids.push(parseInt(add.value, 10));
+                    state.refocus = 'assist-memory-add-' + node.id;
+                    refreshNode(node);
+                    redrawFields();
+                });
+                group.appendChild(add);
+                group.appendChild(button);
+                part.appendChild(group);
+            } else if (!entries.length) {
+                part.appendChild(el('div', 'pg-field-help mt-1', t('fl_assist_mem_empty')));
+            }
+        }
+
+        // "Keep working notes" (assist_notes.php): on unless turned off.
+        var notes = K.form.switchRow(t('fl_assist_notes'), config.notes !== false);
+
+        notes.row.classList.add('wsf-assist-switch', 'small', 'mt-3');
+        notes.input.disabled = !state.edit;
+        notes.input.setAttribute('data-refocus', 'assist-notes-' + node.id);
+        notes.input.addEventListener('change', function () {
+            config.notes = notes.input.checked;
+            refreshNode(node);
+        });
+        part.appendChild(notes.row);
+        box.appendChild(part);
+    }
+
+    // The Outputs tab: the values the next boxes read, each by its key in
+    // the code tone, then the arrows with a dot in their tone and when each
+    // is taken. Nothing to set.
+    function assistOutputs() {
+        var box = el('div', 'wsf-links wsf-assist-outputs mb-5');
+
+        box.appendChild(el('h3', 'wsf-side-sub', t('fl_assist_outputs_head')));
+        ((FL.outputs || {}).assist || []).forEach(function (output) {
+            var row = el('div', 'wsf-link-row');
+
+            row.appendChild(el('span', 'pg-code-chip', output.key));
+            row.appendChild(el('span', 'pg-text-meta flex-grow-1', output.label));
+            box.appendChild(row);
+        });
+        box.appendChild(el('h3', 'wsf-side-sub mt-4', t('fl_assist_arrows')));
+        ASSIST_ARROWS.forEach(function (arrow) {
+            var row = el('div', 'wsf-link-row');
+
+            row.appendChild(el('span', 'pg-pill pg-tone-' + arrow[1], t(OUTCOMES[arrow[0]])));
+            row.appendChild(el('span', 'pg-text-meta flex-grow-1', t(arrow[2])));
+            box.appendChild(row);
+        });
+        box.appendChild(el('p', 'pg-text-meta fg-secondary mt-2 mb-0', t('fl_assist_arrows_help')));
+
+        return box;
+    }
+
     // A box that adds or changes a row: its table, the row a change names,
     // then a field per column. Cells the form cannot show (a table not
     // among those the person changes, or a text that is no JSON object)
@@ -12454,42 +13604,133 @@
     // The comparisons a value takes by its type (ws_flow_condition_value_operators()).
     var VALUE_OPS = { number: ['eq', 'neq', 'gt', 'gte', 'lt', 'lte', 'empty', 'not_empty'], text: ['eq', 'neq', 'contains', 'empty', 'not_empty'] };
 
+    // The comparisons a value takes: a task field those of a workflow table
+    // column of its type (ws_wtable_where_type_operators()) a value rule
+    // keeps, any other value its type's.
+    function valueOps(value) {
+        if (value && value.column) {
+            var all = VALUE_OPS.number.concat(['contains']);
+
+            return (stepLists().where.types[value.column.type] || ['eq']).filter(function (op) { return all.indexOf(op) !== -1; });
+        }
+
+        return VALUE_OPS[(value && (value.type === 'number')) ? 'number' : 'text'];
+    }
+
+    // A task's event narrowed to one channel gives that channel's own task
+    // fields, in the order of its "Task fields" window
+    // (ws_flow_task_field_outputs()).
+    function taskFieldValues(config) {
+        var named = /^workspace\.task\./.test(config.event || '') && ((parseInt(config.channel_id, 10) || 0) > 0);
+
+        return (named ? (stepLists().task_fields[config.channel_id] || []) : []).map(function (one) {
+            return { key: 'task_field_' + one.id, label: one.name, type: ((one.type === 'number') || (one.type === 'money')) ? 'number' : 'text', column: one };
+        });
+    }
+
+    // Whether the flow starts on a task's event, whose channel's task
+    // fields a condition may compare.
+    function startsOnTask() {
+        return state.graph.nodes.some(function (one) { return (one.kind === 'event') && /^workspace\.task\./.test(one.config.event || ''); });
+    }
+
+    // The value a task field is compared with, kept as a workflow table
+    // condition keeps it: a status and a checkbox chosen from what they
+    // hold (whereValueField()), money typed the site's way in minor units, a
+    // number as a machine figure (whereKept()).
+    function conditionFieldValue(box, node, rule, column) {
+        if ((column.type === 'status') || (column.type === 'checkbox')) {
+            box.appendChild(whereValueField(node, column, rule, function () { refreshNode(node); }));
+            return;
+        }
+
+        var input = textInput(whereShown(column, String(rule.value || '')), 500, function (typed) {
+            rule.value = whereKept(column, typed);
+            refreshNode(node);
+        });
+        var help = { money: t('fl_rows_money_help'), date: t(((column.options || {}).time) ? 'fl_rows_time_help' : 'fl_rows_date_help') }[column.type] || '';
+
+        box.appendChild(field(t('fl_cond_value'), input, help));
+    }
+
     // A value of the run compared: what started it or a box before this one
     // (the values "Add value" offers), the comparison its type takes, and
     // what it is compared with; a number's a number.
     function conditionValueRule(box, node, rule) {
         var options = [['', t('fl_cond_value_ref_pick')]];
-        var types = {};
+        var values = {};
+        var fields = [];
 
         valueGroups(node).forEach(function (group) {
             group.values.forEach(function (value) {
-                types[value.token] = value.type;
+                values[value.token] = value;
+
+                // A task field is listed under "Task fields", by its name.
+                if (value.column) {
+                    fields.push([value.token, value.label]);
+                    return;
+                }
+
                 options.push([value.token, nameOf(group.node) + ' › ' + value.label + (group.skipped ? ' (' + t('fl_values_skipped') + ')' : '')]);
             });
         });
 
-        if (rule.ref && !types[rule.ref]) {
+        if (rule.ref && !values[rule.ref]) {
             options.push([rule.ref, rule.ref.slice(2, -2)]);
         }
 
         var pick = K.select(options, rule.ref || '');
-        var type = (types[rule.ref] === 'number') ? 'number' : 'text';
+        var picked = values[rule.ref] || null;
+        var ops = valueOps(picked);
+
+        if (fields.length) {
+            var group = el('optgroup');
+
+            group.label = t('fl_cond_task_fields');
+            fields.forEach(function (one) {
+                var item = el('option', '', one[1]);
+
+                item.value = one[0];
+                item.selected = (one[0] === rule.ref);
+                group.appendChild(item);
+            });
+            pick.appendChild(group);
+        }
 
         pick.addEventListener('change', function () {
             rule.ref = pick.value;
 
-            if (VALUE_OPS[(types[rule.ref] === 'number') ? 'number' : 'text'].indexOf(rule.op) === -1) {
-                rule.op = 'eq';
+            if (valueOps(values[rule.ref]).indexOf(rule.op) === -1) {
+                rule.op = valueOps(values[rule.ref])[0];
+            }
+
+            // A task field's value is kept as its column keeps it; a checkbox
+            // is compared with ticked until it is chosen otherwise.
+            if (values[rule.ref] && values[rule.ref].column) {
+                rule.value = (values[rule.ref].column.type === 'checkbox') ? '1' : '';
             }
 
             refreshNode(node);
             drawSettings();
         });
-        box.appendChild(field(t('fl_cond_value_ref'), pick, (options.length > 1) ? '' : t('fl_values_none')));
+        // The note says where the task fields come from while the start waits for a task's event.
+        box.appendChild(field(t('fl_cond_value_ref'), pick, (options.length + fields.length > 1) ? (startsOnTask() ? t('fl_cond_task_fields_note') : '') : t('fl_values_none')));
 
         var operators = stepLists().operators;
+        var words = stepLists().where.operators;
+        var choices = ops.map(function (key) { return [key, operators[key] || words[key] || key]; });
 
-        conditionCompare(box, node, rule, VALUE_OPS[type].map(function (key) { return [key, operators[key] || key]; }), (type === 'number') ? { kind: 'number' } : null);
+        if (picked && picked.column) {
+            conditionCompare(box, node, rule, choices, { kind: 'field' });
+
+            if ((rule.op !== 'empty') && (rule.op !== 'not_empty')) {
+                conditionFieldValue(box, node, rule, picked.column);
+            }
+
+            return;
+        }
+
+        conditionCompare(box, node, rule, choices, (picked && (picked.type === 'number')) ? { kind: 'number' } : null);
     }
 
     // A count compared with a number; a count of a channel's tasks reads one
@@ -12616,7 +13857,8 @@
         });
         box.appendChild(field(t('fl_cond_op'), op));
 
-        if ((rule.op === 'empty') || (rule.op === 'not_empty') || (rule.op === 'overdue')) {
+        // A task field draws its own value (conditionFieldValue()).
+        if ((rule.op === 'empty') || (rule.op === 'not_empty') || (rule.op === 'overdue') || (meta && (meta.kind === 'field'))) {
             return;
         }
 
@@ -12668,7 +13910,10 @@
         } else if ((dot !== -1) || (comma !== -1)) {
             var mark = (dot !== -1) ? '.' : ',';
             var parts = digits.split(mark);
-            var grouped = parts.slice(1).every(function (part) { return part.length === 3; });
+            // The first group holds one to three digits and no leading
+            // nought, as on the server: 0.125 and 1234.567 group no
+            // thousands.
+            var grouped = /^[1-9][0-9]{0,2}$/.test(parts[0]) && parts.slice(1).every(function (part) { return part.length === 3; });
 
             decimal = (grouped && ((parts.length > 2) || (mark !== siteDecimal()))) ? ((mark === '.') ? ',' : '.') : mark;
 
@@ -12906,7 +14151,7 @@
     // The team as ticks, with a filter once it is long, drawn into wrap: the
     // ids go into the box's settings under key (assignees by default), at
     // most max of them.
-    function peopleList(node, wrap, key, max, label) {
+    function peopleList(node, wrap, key, max, label, saved) {
         var config = node.config;
         var list = el('div', 'wsf-people-list');
 
@@ -12957,7 +14202,7 @@
                 if ((node.kind === 'task') && (key === 'assignees')) {
                     config.assign = '';
                 }
-                refreshNode(node);
+                (saved || refreshNode)(node);
             });
             row.appendChild(check);
 
@@ -13236,6 +14481,9 @@
         }
 
         ui.outlineBox.appendChild(list);
+        // drawCanvas() marked the problem boxes before these entries were
+        // drawn: an entry is outlined red as its card is.
+        markProblems();
         drawReads(dataThreads());
 
         if (state.edit) {
@@ -13467,7 +14715,7 @@
         var config = {};
 
         if (kind === 'task') {
-            config = { title: '', description: '', assignees: [], assign: 'creator', due_in: '', priority: 'normal', timeout: '' };
+            config = { title: '', description: '', assignees: [], assign: 'creator', due_in: '', priority: 'normal', timeout: '', stage_id: 0 };
         } else if (kind === 'manual') {
             config = { subject: '' };
         } else if (kind === 'post') {
@@ -13481,7 +14729,7 @@
         } else if (kind === 'notify') {
             config = { user_ids: [], text: '' };
         } else if (kind === 'task_open') {
-            config = { title: '', description: '', assignees: [], channel_id: 0, due_in: '', priority: 'normal' };
+            config = { title: '', description: '', assignees: [], channel_id: 0, due_in: '', priority: 'normal', stage_id: 0 };
         } else if (kind === 'webhook') {
             config = { url: '', format: 'generic', text: '' };
         } else if (kind === 'web_check') {
@@ -13581,6 +14829,14 @@
             var only = (agents.length === 1) ? agents[0] : null;
 
             config = { agent_id: only ? only.id : 0, channel_id: (only && (only.channel_ids.length === 1)) ? only.channel_ids[0] : 0, prompt: '', closes_in: 24 };
+        } else if (kind === 'assist') {
+            var helpers = assistLists().assistants;
+
+            // As ws_step_assist_normalize() keeps an empty box; the report
+            // goes to the flow's channel at first.
+            helpers = helpers.filter(function (item) { return !item.off; });
+            config = { assistant: (helpers.length === 1) ? helpers[0].key : '', mode: 'single', instruction: '', memory: { kind: 'none', ids: [], tag: '' },
+                channel_id: homeChannelId(), source: '', filters: [], resume: true, per_run: 20, skip_same: true, closes_in: 24 };
         }
 
         return config;
@@ -15669,6 +16925,12 @@
             wrap.appendChild(el('p', 'small wsf-run-result', step.result));
         }
 
+        var record = assistRecord(node, step);
+
+        if (record) {
+            wrap.appendChild(record);
+        }
+
         var fixes = emptyFixes(node, step);
 
         if (fixes) {
@@ -15747,6 +17009,159 @@
         });
 
         return wrap;
+    }
+
+    // The job record of an assistant box in the run shown (the run's assist
+    // list, assist_record.php): a head with the run's time and version and
+    // the job's state, six figures as the figure grid draws them, the log a
+    // row a line (its time, a tile by the line's kind, the sentence with its
+    // details, the tokens it cost) in an area of its own that scrolls, and
+    // Open the work card. A job that never started says why in place of the
+    // log. Null for another kind, or a box with no record yet.
+    function assistRecord(node, step) {
+        var pass = (step && step.pass) || 0;
+        var found = (node.kind === 'assist') && step && state.run ? (state.run.assist || []).filter(function (one) {
+            return (one.node_id === node.id) && ((one.pass || 0) === pass);
+        }).pop() : null;
+        var record = found && found.record;
+
+        if (!record) {
+            return null;
+        }
+
+        var wrap = el('section', 'pg-card-inner wsf-assist-record');
+        var head = el('div', 'wsf-assist-record-head');
+        var tile = el('span', 'pg-icon-tile pg-tone-violet');
+        var words = el('div', 'wsf-assist-record-words');
+
+        tile.setAttribute('aria-hidden', 'true');
+        tile.appendChild(K.icon('bi-clock-history'));
+        head.appendChild(tile);
+        words.appendChild(el('span', 'wsf-assist-record-kicker', t('fl_assist_record_head', when(state.run.started_at), state.run.version)));
+        words.appendChild(el('strong', 'wsf-assist-record-title', record.title || t('fl_assist_record')));
+        head.appendChild(words);
+
+        if (record.pill) {
+            head.appendChild(el('span', 'pg-pill pg-tone-' + record.pill.tone, record.pill.label));
+        }
+
+        wrap.setAttribute('aria-label', t('fl_assist_record'));
+        wrap.appendChild(head);
+
+        if ((record.figures || []).length) {
+            var grid = el('div', 'pg-figure-grid wsf-assist-figures');
+
+            record.figures.forEach(function (figure) {
+                var cell = el('div', 'pg-figure-grid-cell');
+
+                cell.setAttribute('data-figure', figure.key);
+                cell.appendChild(el('span', 'pg-figure-value', figure.value));
+                cell.appendChild(el('span', 'pg-figure-label', figure.label));
+                grid.appendChild(cell);
+            });
+            wrap.appendChild(grid);
+        }
+
+        if (record.empty) {
+            wrap.appendChild(el('p', 'pg-text-2 wsf-assist-record-empty', record.empty));
+        } else {
+            var log = el('div', 'wsf-assist-log');
+
+            log.setAttribute('role', 'list');
+            log.tabIndex = 0;
+            log.setAttribute('aria-label', t('fl_assist_record_log'));
+
+            (record.lines || []).forEach(function (line) {
+                var row = el('div', 'wsf-assist-line' + (line.tone ? ' pg-tone-' + line.tone : '') + ' wsf-assist-' + line.kind);
+                var mark = el('span', 'pg-icon-tile wsf-assist-line-tile' + (line.tone ? ' pg-tone-' + line.tone : ''));
+                var text = el('span', 'wsf-assist-line-text', line.text);
+
+                row.setAttribute('role', 'listitem');
+                row.appendChild(el('time', 'pg-tabular wsf-assist-line-time', line.time));
+                mark.setAttribute('aria-hidden', 'true');
+                mark.appendChild(K.icon(line.icon));
+                row.appendChild(mark);
+
+                if (line.detail) {
+                    text.appendChild(el('span', 'pg-text-meta', ' · ' + line.detail));
+                }
+
+                row.appendChild(text);
+
+                // The tokens the line cost, named for a screen reader.
+                if (line.tokens) {
+                    var cost = el('span', 'pg-text-meta pg-tabular wsf-assist-line-tokens', line.tokens_text);
+
+                    cost.title = t('fl_assist_record_tokens', line.tokens_text);
+                    cost.setAttribute('aria-label', cost.title);
+                    row.appendChild(cost);
+                }
+
+                log.appendChild(row);
+            });
+            wrap.appendChild(log);
+        }
+
+        var foot = el('div', 'wsf-assist-record-foot');
+        var footed = false;
+
+        // Undo this run: every change the job applied that the reader may
+        // still undo, newest first (assist_card.php).
+        if ((record.undo_run > 0) && (FL.workspace !== false)) {
+            var undo = el('button', 'pg-button pg-button-quiet pg-button-sm');
+
+            undo.type = 'button';
+            undo.appendChild(K.icon('bi-arrow-counterclockwise'));
+            undo.appendChild(document.createTextNode(t('fl_assist_undo_run')));
+            undo.setAttribute('data-refocus', 'assist-undo-' + node.id);
+            undo.addEventListener('click', function () {
+                assistUndoRun(undo, record);
+            });
+            foot.appendChild(undo);
+            foot.appendChild(el('span', 'pg-text-meta', t('fl_assist_undo_within')));
+            footed = true;
+        }
+
+        if (record.card_url && (FL.workspace !== false)) {
+            var link = el('a', 'pg-button pg-button-ghost pg-button-sm', t('fl_assist_record_card'));
+
+            link.href = record.card_url;
+            link.setAttribute('data-refocus', 'assist-card-' + node.id);
+            foot.appendChild(link);
+            footed = true;
+        }
+
+        if (footed) {
+            wrap.appendChild(foot);
+        }
+
+        return wrap;
+    }
+
+    // Undo this run, asked first; the run is read again after, so the
+    // record and the figures show what was put back.
+    function assistUndoRun(button, record) {
+        var run = state.run;
+
+        K.ask(t('fl_assist_undo_ask', record.undo_run), t('fl_assist_undo_run'), true).then(function (yes) {
+            if (!yes || !run) {
+                return;
+            }
+
+            button.disabled = true;
+            K.api('ws_assist_undo_run', { job_id: record.job_id }).then(function (answer) {
+                K.toast(answer.text, answer.failed ? 'warning' : 'success');
+
+                return K.api('ws_flow_run_get', { run_id: run.id });
+            }).then(function (data) {
+                if (data && state.run && (state.run.id === run.id)) {
+                    applyRun(data.run);
+                }
+            }).catch(function (error) {
+                button.disabled = false;
+                K.fail(error);
+            });
+        });
     }
 
     // Back from the run to the draft on the failed box, its "When empty,
@@ -15866,6 +17281,12 @@
 
         if (step && step.result) {
             box.appendChild(el('p', 'small mb-1 wsf-run-result', step.result));
+        }
+
+        var record = assistRecord(node, step);
+
+        if (record) {
+            box.appendChild(record);
         }
 
         var fixes = emptyFixes(node, step);
@@ -16102,7 +17523,9 @@
             told.push(t('fl_run_pair', t('fl_run_name', run.id), runWord(run.status)));
         }
 
-        var changed = !!told.length || (before.can_cancel !== run.can_cancel) || (JSON.stringify(before.steps) !== JSON.stringify(run.steps));
+        // An assistant box's job record moves on while its box still waits.
+        var changed = !!told.length || (before.can_cancel !== run.can_cancel) || (JSON.stringify(before.steps) !== JSON.stringify(run.steps))
+            || (JSON.stringify(before.assist || []) !== JSON.stringify(run.assist || []));
 
         state.run = run;
         rememberRun(run);
@@ -17591,6 +19014,18 @@
         items: function () {
             return state.graph ? state.graph.nodes : [];
         },
+        // Fit leaves the boxes beside the side card (a run's, a trial's, the
+        // chosen box's) where it lies over the canvas: opened, a run's
+        // waiting box was fitted under its card.
+        covered: function (rect) {
+            var side = (ui.side && !state.outline) ? ui.side.getBoundingClientRect() : null;
+
+            if (!side || !side.width || !side.height || (side.left <= rect.left) || (side.left >= rect.right) || (side.bottom <= rect.top) || (side.top >= rect.bottom)) {
+                return null;
+            }
+
+            return { right: rect.right - side.left + 16 };
+        },
         // A link on a box (the task of a waiting box) and the last run's
         // flag keep their own clicks and keys (Enter follows the link,
         // opens the fold).
@@ -18347,7 +19782,10 @@
             K: kit,
             CFG: cfg,
             FL: given.config || cfg.flows || {},
-            BOOT: { people: given.people || BOOT.people || [], channels: given.channels || BOOT.channels || [], departments: given.departments || BOOT.departments || [] },
+            // Every list a box's form reads: the task boxes' Priority list
+            // was empty without the priorities.
+            BOOT: { people: given.people || BOOT.people || [], channels: given.channels || BOOT.channels || [], departments: given.departments || BOOT.departments || [],
+                priorities: given.priorities || BOOT.priorities || {}, me: given.me || BOOT.me || null },
             t: kit.t,
             el: kit.el
         };

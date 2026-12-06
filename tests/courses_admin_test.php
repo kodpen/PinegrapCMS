@@ -147,6 +147,28 @@ function test_courses_admin_learner_row()
 	pg_assert_same(0, $row['done'], 'nothing done');
 }
 
+function test_courses_admin_learners_read_parent_grants()
+{
+	// A member given a parent folder of the course's folder has the course
+	// (check_private_access() walks the parents): the learners list reads
+	// the grant on every folder of the chain, private access only.
+	$sql = pg_course_member_acl_sql(array(12, 7, 3));
+	pg_assert_contains("aclfolder_folder IN ('12', '7', '3')", $sql, 'the course folder and its parents');
+	pg_assert_contains("aclfolder_rights = '1'", $sql, 'private access only');
+	pg_assert_same('(1 = 0)', pg_course_member_acl_sql(array()), 'no folder matches nothing');
+	pg_assert_same('(1 = 0)', pg_course_member_acl_sql(array(0, -4)), 'no real folder matches nothing');
+}
+
+function test_courses_admin_learners_count_counted_lessons()
+{
+	// The learners list counts the lessons the member side counts: a
+	// lesson whose page left the folder is neither a lesson nor a done one.
+	$sql = pg_course_learner_done_sql(array(3, 4));
+	pg_assert_contains("kind = '" . PG_COURSE_KIND_DONE . "'", $sql, 'done rows');
+	pg_assert_contains("lesson_id IN ('3', '4')", $sql, 'of the counted lessons only');
+	pg_assert_same('0', pg_course_learner_done_sql(array()), 'no counted lesson: nothing done');
+}
+
 function test_courses_admin_learners_csv_rows()
 {
 	$rows = pg_course_learners_csv_rows(array(array(
@@ -199,4 +221,42 @@ function test_courses_admin_editor_heading_escapes_the_name()
 
 	pg_assert_contains('\'heading\' => h($course_title)', $source, 'the heading is the escaped name');
 	pg_assert_false((bool) preg_match('/\'heading\'\s*=>\s*\$course_title/', $source), 'never the raw name');
+}
+
+// A lesson's quiz is offered on the editor even when its page is no longer a
+// quiz form or was deleted: otherwise the select shows "No quiz" for a lesson
+// that still asks one, and the next save drops the quiz without a word.
+function test_courses_admin_quiz_choices_keep_the_stored_quiz()
+{
+	$quizzes = array(90 => 'Final quiz', 91 => 'Week quiz');
+
+	pg_assert_same($quizzes, pg_course_quiz_choices($quizzes, array(), array()), 'the quiz forms alone');
+	pg_assert_same($quizzes, pg_course_quiz_choices($quizzes, array(90 => 'Final quiz'), array(90, 0)), 'a stored quiz form is not repeated');
+
+	$choices = pg_course_quiz_choices($quizzes, array(95 => 'Old survey'), array(95, 96));
+	pg_assert_same('Old survey', $choices[95] ?? null, 'a page whose form is no longer a quiz stays on offer');
+	pg_assert_true(isset($choices[96]) && ($choices[96] !== ''), 'a deleted quiz page stays on offer, named');
+	pg_assert_same(array(90, 91, 95, 96), array_keys($choices), 'the quiz forms first');
+}
+
+// A quiz lesson whose quiz page is no longer a quiz form, or was deleted,
+// can never be done: no submission gets a score. It is named, as the one
+// lesson it holds back (and with "Lessons in order" every lesson after it).
+function test_courses_admin_problems_name_a_quiz_that_is_gone()
+{
+	$course = array('folder_id' => 7, 'classroom_page_id' => 40);
+	$folders = array(40 => 7, 41 => 7, 42 => 7);
+	$lessons = array(
+		array('id' => 1, 'page_id' => 41, 'quiz_page_id' => 0),
+		array('id' => 2, 'page_id' => 42, 'quiz_page_id' => 90),
+	);
+
+	pg_assert_same(array(), pg_course_problems($course, 'private', $lessons, $folders, array(90 => 'Quiz')), 'a quiz form that is one');
+	pg_assert_same(array(), pg_course_problems($course, 'private', $lessons, $folders), 'quizzes not read: nothing said');
+
+	$problems = pg_course_problems($course, 'private', $lessons, $folders, array(91 => 'Other quiz'));
+	pg_assert_same(array('quiz_gone'), array_column($problems, 'code'), 'a quiz that is no longer one');
+	pg_assert_same(42, $problems[0]['page_id'], 'it names the lesson');
+	pg_assert_false(pg_course_problem_blocks($problems[0]), 'one lesson does not stop the course');
+	pg_assert_contains('Week 2', pg_course_problem_text($problems[0], 'Week 2'), 'said in a sentence naming the lesson');
 }

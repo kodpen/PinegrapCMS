@@ -1343,7 +1343,8 @@ function erp_edoc_isbasi_cancellable($invoice)
     if ((string) ($invoice['edoc_kind'] ?? '') === 'earchive') {
         return array('ok' => true, 'manual' => true, 'url' => $panel,
             'reason' => lang('An e-Archive invoice can be cancelled at İşbaşı, but only on its own screen: open the invoice there and choose Cancel (İptal Et). Then confirm here; İşbaşı is asked before anything changes.')
-                . (($status !== 'accepted') ? ' ' . lang('İşbaşı refuses it until the invoice has been processed; ask after its status first.') : ''));
+                . (($status !== 'accepted') ? ' ' . lang('İşbaşı refuses it until the invoice has been processed; ask after its status first.') : '')
+                . ' ' . lang('If İşbaşı no longer offers Cancel, the cancellation window has passed: the consumer\'s signed return section takes it back instead, recorded here with Return an Invoice.'));
     }
 
     if ((string) ($invoice['edoc_kind'] ?? '') === 'einvoice') {
@@ -1416,6 +1417,10 @@ function erp_edoc_isbasi_cancel_invoice($invoice, $reason = '')
         return array('success' => true, 'error' => '', 'message' => lang('The draft has been deleted at İşbaşı.'), 'outcome' => 'deleted');
     }
 
+    if (erp_edoc_isbasi_earchive_window_closed($data)) {
+        return $fail(lang('İşbaşı no longer lets this e-Archive invoice be cancelled: the cancellation window has passed. Take it back with the return section the consumer signs, recorded here with Return an Invoice.'));
+    }
+
     if (($type === 2) || ($type === 3)) {
         $state = trim((string) ($egov['description'] ?? ''));
         return $fail(lang('İşbaşı still has the e-Archive invoice as valid. Cancel it on the İşbaşı screen first (open the invoice, İptal Et), then confirm here again.')
@@ -1423,6 +1428,36 @@ function erp_edoc_isbasi_cancel_invoice($invoice, $reason = '')
     }
 
     return $fail(lang('The invoice has gone to GİB as an e-Invoice and cannot be cancelled; the buyer answers it with a return invoice.'));
+}
+
+/**
+ * Whether İşbaşı says an e-Archive invoice is past its cancellation window:
+ * processed (eStatus 10), not cancelled, and isCancellable false on the
+ * invoice's record. İşbaşı's screen no longer cancels such an invoice, so
+ * sending the operator there again only loops; the consumer's signed return
+ * section takes it back instead. A record without the flag, or one not yet
+ * processed (İşbaşı refuses those for another reason), says nothing.
+ *
+ * @param array $data  data of GET invoices/{id}
+ * @return bool
+ */
+function erp_edoc_isbasi_earchive_window_closed($data)
+{
+    $data = (array) $data;
+    $egov = is_array($data['eGovernmentInvoice'] ?? null) ? $data['eGovernmentInvoice'] : array();
+    $type = (int) ($egov['invoiceTypeForEinvoice'] ?? 0);
+
+    if ((($type !== 2) && ($type !== 3)) || !empty($data['isCancelled']) || ((int) ($egov['eStatus'] ?? 0) !== 10)) {
+        return false;
+    }
+
+    if (!array_key_exists('isCancellable', $data) || ($data['isCancellable'] === null)) {
+        return false;
+    }
+
+    $flag = $data['isCancellable'];
+
+    return ($flag === false) || ($flag === 0) || (is_string($flag) && in_array(strtolower(trim($flag)), array('false', '0'), true));
 }
 
 /**
@@ -1564,49 +1599,94 @@ function erp_edoc_isbasi_poll($invoice, $job_id)
 
     if (erp_edoc_isbasi_ok($list)) {
         $rows = is_array($list['body']['data']['data'] ?? null) ? $list['body']['data']['data'] : array();
+        $want_no = ($out['gib_number'] !== '') ? $out['gib_number'] : trim((string) ($invoice['gib_number'] ?? ''));
 
-        foreach ($rows as $row) {
-            // The list names a document by its GİB number, in a field called
-            // 'invoiceId' (observed 2026-09-21: invoiceId REE2026000000172).
-            // The numeric id given at creation appears as 'salesInvoiceId'
-            // when it appears at all, so either one identifies the row.
-            $row_id = trim((string) ($row['salesInvoiceId'] ?? ''));
-            $row_no = trim((string) ($row['invoiceId'] ?? ''));
-            $want_no = ($out['gib_number'] !== '') ? $out['gib_number'] : trim((string) ($invoice['gib_number'] ?? ''));
+        return erp_edoc_isbasi_poll_list_read($out, $rows, $job_id, $want_no, erp_edoc_isbasi_ok($detail),
+            erp_edoc_isbasi_ok($detail) ? '' : erp_edoc_isbasi_error_text($detail));
+    }
 
-            if (!((($row_id !== '') && ($row_id === $job_id))
-                || (($row_no !== '') && ($want_no !== '') && (strcasecmp($row_no, $want_no) === 0)))) {
-                continue;
-            }
-
-            if (trim((string) ($row['uuId'] ?? '')) !== '') {
-                $out['gib_uuid'] = trim((string) $row['uuId']);
-            }
-
-            $status_text = trim((string) ($row['status'] ?? ''));
-            $reject = trim((string) ($row['rejectNot'] ?? ''));
-            $out['message'] = erp_edoc_isbasi_join(array($status_text, $reject, (string) ($row['message'] ?? '')));
-
-            // İşbaşı's own words decide. An ETTN alone does not: a document
-            // handed over a minute ago carries one and still reads "HENÜZ
-            // İŞLENMEDİ", so promoting it to "accepted" would tell the
-            // operator GİB had taken a document GİB has not seen.
-            if (preg_match('/red|reject|iptal|cancel/iu', $status_text . ' ' . $reject)) {
-                $out['status'] = 'rejected';
-            } elseif (preg_match('/hata|error|başarısız|fail/iu', $status_text)) {
-                $out['status'] = 'error';
-            } elseif (preg_match('/başar|tamamlan|kabul|onayl/iu', $status_text)) {
-                $out['status'] = 'accepted';
-            }
-
-            break;
-        }
-    } elseif (!erp_edoc_isbasi_ok($detail)) {
+    if (!erp_edoc_isbasi_ok($detail)) {
         $out['error'] = erp_edoc_isbasi_error_text($list);
         return $out;
     }
 
     $out['success'] = true;
+
+    return $out;
+}
+
+/**
+ * The poll's answer once the outgoing e-document list has been read: the
+ * row for this invoice (by İşbaşı id, else by GİB number) adds the ETTN and
+ * İşbaşı's words for its state. Pure.
+ *
+ * When the invoice's own record could not be read, the list is all there
+ * is: without a row for the invoice nothing is known, and the question
+ * fails. Answering 'sent' then turned a draft into a sent document (the
+ * Hand to GİB button went away) and made a refused hand-over look done.
+ *
+ * @param array  $out           The answer built from the record so far
+ * @param array  $rows          The list's rows
+ * @param string $job_id        İşbaşı's invoice id
+ * @param string $want_no       The GİB number to match, or ''
+ * @param bool   $detail_read   Whether the invoice's own record was read
+ * @param string $detail_error  İşbaşı's words when it was not
+ * @return array  $out with success, status, gib_uuid, message, error
+ */
+function erp_edoc_isbasi_poll_list_read($out, $rows, $job_id, $want_no, $detail_read, $detail_error = '')
+{
+    $job_id = trim((string) $job_id);
+    $want_no = trim((string) $want_no);
+    $matched = false;
+
+    foreach ((array) $rows as $row) {
+        // The list names a document by its GİB number, in a field called
+        // 'invoiceId' (observed 2026-09-21: invoiceId REE2026000000172).
+        // The numeric id given at creation appears as 'salesInvoiceId'
+        // when it appears at all, so either one identifies the row.
+        $row = (array) $row;
+        $row_id = trim((string) ($row['salesInvoiceId'] ?? ''));
+        $row_no = trim((string) ($row['invoiceId'] ?? ''));
+
+        if (!((($row_id !== '') && ($row_id === $job_id))
+            || (($row_no !== '') && ($want_no !== '') && (strcasecmp($row_no, $want_no) === 0)))) {
+            continue;
+        }
+
+        $matched = true;
+
+        if (trim((string) ($row['uuId'] ?? '')) !== '') {
+            $out['gib_uuid'] = trim((string) $row['uuId']);
+        }
+
+        $status_text = trim((string) ($row['status'] ?? ''));
+        $reject = trim((string) ($row['rejectNot'] ?? ''));
+        $out['message'] = erp_edoc_isbasi_join(array($status_text, $reject, (string) ($row['message'] ?? '')));
+
+        // İşbaşı's own words decide. An ETTN alone does not: a document
+        // handed over a minute ago carries one and still reads "HENÜZ
+        // İŞLENMEDİ", so promoting it to "accepted" would tell the
+        // operator GİB had taken a document GİB has not seen.
+        if (preg_match('/red|reject|iptal|cancel/iu', $status_text . ' ' . $reject)) {
+            $out['status'] = 'rejected';
+        } elseif (preg_match('/hata|error|başarısız|fail/iu', $status_text)) {
+            $out['status'] = 'error';
+        } elseif (preg_match('/başar|tamamlan|kabul|onayl/iu', $status_text)) {
+            $out['status'] = 'accepted';
+        }
+
+        break;
+    }
+
+    if (!$detail_read && !$matched) {
+        $out['success'] = false;
+        $out['error'] = (trim((string) $detail_error) !== '') ? trim((string) $detail_error) : lang('İşbaşı did not say where the invoice stands; ask again in a little while.');
+
+        return $out;
+    }
+
+    $out['success'] = true;
+    $out['error'] = '';
 
     return $out;
 }

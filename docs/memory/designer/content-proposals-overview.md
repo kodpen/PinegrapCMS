@@ -23,6 +23,6 @@ module: content_proposals
 ## Which file holds what?
 - The switch, the held save, the operations, the assistant's readers: `content-proposals.md`.
 - The editor's side in the Studio, Withdraw, the answer: `content-proposals-editor-side.md`; the tab's mark and the lists of pages: `content-proposals-editor-strip.md`.
-- Waiting Content Changes, Compare, Apply, stale, Dismiss, take back, History: `content-proposals-designer-side.md`; markup in Compare: `content-proposals-compare-markup.md` (#10215); a deleted page: `content-proposals-deleted-page.md` (#10219).
+- Waiting Content Changes, Compare, Apply, stale, History: `content-proposals-designer-side.md`; Dismiss, take back and the change's lock: `content-proposals-dismiss-take-back.md` (#13592); markup in Compare: `content-proposals-compare-markup.md` (#10215); a deleted page: `content-proposals-deleted-page.md` (#10219).
 - The bell lines and the count above the page list: `content-proposals-bell.md`. The Workspace request: `content-proposals-workspace.md`.
 - Code: `includes/fn/content_proposals.php`, `includes/fn/content_proposals_compare.php`, `content_changes.php`; tests `tests/content_proposals*_test.php`.

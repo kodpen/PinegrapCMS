@@ -9,7 +9,8 @@ module: design_previews
 
 ## What does Choose a Template show?
 - Choose a Template: each card the template's home page (`&still=1`: no script), the version badge on it; a template with no page a preview can show keeps its drawing. "Preview" (an `<a target="_blank">`) opens the tour in the card's theme; "Use this theme" is gone (owner 2026-11-05, `workflow/decisions-made-product-35.md`).
-- Picker (`pg_designer_template_theme_picker()`): first choices "Template's theme" / "Template's palette" (`@template`), checked: each card shows and opens in the theme its file names (no look named: the default look, `pg_design_default_look()`, as the installer since #7409; no palette named: none). Another choice sets each card's wanted address; 300 ms after the last change `PGLivePicture.set()` redraws, cards in view first. Use This Template always carries `&look=&palette=` (empty = plain). A palette from a theme file is not in `pg_design_palettes()`: the pictures drop it, Use carries it.
+- The "Theme" row and the theme picker above the cards (`pg_designer_template_theme_picker()`, `theme-picker-new-design.md`): its first card "Each template in its own theme" (`@template` for both) is worn at the start: each card shows and opens in the theme its file names (no look named: the default look, `pg_design_default_look()`, as the installer since #7409; no palette named: none).
+- Another pick sets each card's wanted address; 300 ms after the last change `PGLivePicture.set()` redraws, cards in view first. Use This Template always carries `&look=&palette=` (empty = plain).
 - Twins: `pg_designer_template_card_theme()` / `theme()`, `pg_designer_template_theme_query()` / `themed()`; the PHP address equals the script's, so the first sync reloads nothing.
 
 ## Where is it?

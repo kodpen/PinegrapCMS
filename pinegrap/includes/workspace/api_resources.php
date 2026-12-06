@@ -1113,7 +1113,7 @@ function ws_api_message_canvas($row, $canvases)
     );
 }
 
-function ws_api_message_present($viewer, $row, $refs, $reactions = null, $acks = null, $threads = null, $hidden = null, $polls = null, $proposals = null, $note_cards = null, $checks = null, $forwards = null, $group_cards = null, $canvases = null, $link_previews = null, $feedback = null, $highlights = null)
+function ws_api_message_present($viewer, $row, $refs, $reactions = null, $acks = null, $threads = null, $hidden = null, $polls = null, $proposals = null, $note_cards = null, $checks = null, $forwards = null, $group_cards = null, $canvases = null, $link_previews = null, $feedback = null, $highlights = null, $table_cards = null)
 {
     // Who ticked its checklist (interact.php).
     if ($checks === null) {
@@ -1133,6 +1133,11 @@ function ws_api_message_present($viewer, $row, $refs, $reactions = null, $acks =
     // The note it shares (notes.php).
     if ($note_cards === null) {
         $note_cards = function_exists('ws_note_cards_map') ? ws_note_cards_map($viewer, array($row['id'])) : array();
+    }
+
+    // The channel table whose card it carries (wtable_card.php).
+    if ($table_cards === null) {
+        $table_cards = function_exists('ws_wtable_cards_map') ? ws_wtable_cards_map($viewer, array($row['id'])) : array();
     }
 
     // The note group it shares (note_group_shares.php).
@@ -1276,6 +1281,7 @@ function ws_api_message_present($viewer, $row, $refs, $reactions = null, $acks =
         'poll'           => (!$deleted && isset($polls[(int) $row['id']])) ? ws_api_poll_present($polls[(int) $row['id']]) : null,
         'note_card'      => ws_api_message_note_card($row, $note_cards),
         'note_group_card' => ws_api_message_note_group_card($row, $group_cards),
+        'table_card'     => ws_api_message_table_card($row, $table_cards),
         'checks'         => $deleted ? array() : ws_api_message_checks($row['body'], $checks[(int) $row['id']] ?? array()),
         'mail'           => $deleted ? null : $mail,
         'forwards'       => ws_api_message_forwards($row, $forwards),
@@ -1346,6 +1352,34 @@ function ws_api_note_changer($person, $app)
     );
 }
 
+/**
+ * What a write of a message or a poll answers: the message, and the notice
+ * an application's @herkes carries (ws_everyone_app_notice(), null when
+ * none is due).
+ *
+ * @return array
+ */
+function ws_api_message_written_schema()
+{
+    return ws_api_message_schema() + array('everyone_notice' => 'string?');
+}
+
+/**
+ * The notice of a write as the API answers it: null when none is due.
+ *
+ * @param array  $channel
+ * @param int    $app_id the writing application, 0 for a person
+ * @param string $text
+ * @param array  $sent   ws_message_send()'s or ws_poll_create()'s answer
+ * @return array everyone_notice
+ */
+function ws_api_everyone_notice($channel, $app_id, $text, $sent)
+{
+    $notice = function_exists('ws_everyone_app_notice_for') ? ws_everyone_app_notice_for($channel, $app_id, $text, (int) ($sent['everyone_rung'] ?? 0)) : '';
+
+    return array('everyone_notice' => ($notice !== '') ? $notice : null);
+}
+
 // What ws_api_message_present() returns.
 function ws_api_message_schema()
 {
@@ -1372,6 +1406,7 @@ function ws_api_message_schema()
         'poll'           => 'WorkspacePoll?',
         'note_card'      => 'WorkspaceMessageNoteCard?',
         'note_group_card' => 'WorkspaceMessageNoteGroupCard?',
+        'table_card'     => 'WorkspaceMessageTableCard?',
         'checks'         => 'WorkspaceMessageCheck[]',
         'mail'           => 'WorkspaceMessageMail?',
         'forwards'       => array(array(
@@ -1549,6 +1584,58 @@ function ws_api_message_note_card($row, $note_cards)
         'can_edit'   => in_array((string) ($card['access'] ?? ''), array('owner', 'edit'), true),
         // The application whose key made the last change, else the person.
         'changed_by' => ws_api_note_changer($card['updated_by'] ?? null, $card['updated_app'] ?? null),
+    );
+}
+
+function ws_api_message_table_card_schema()
+{
+    return array(
+        'table_id'     => 'integer',
+        'state'        => 'string',
+        'name'         => 'string',
+        'url'          => 'string',
+        'columns'      => array(array('id' => 'integer', 'name' => 'string', 'type' => 'string')),
+        'more_columns' => 'integer',
+        'rows'         => array(array('id' => 'integer', 'cells' => array(array('text' => 'string', 'color' => 'string')))),
+        'row_count'    => 'integer',
+        'changed_by'   => 'WorkspaceMessageSender?',
+        'changed_at'   => 'datetime?',
+        'can_write'    => 'boolean',
+    );
+}
+
+/**
+ * The channel table whose card a message carries, from the page's
+ * ws_wtable_cards_map(): state live, binned or gone, its name and address,
+ * the first columns and rows as the grid shows them, and whether the reader
+ * may write in it. Null when it carries none, for a reader the table does
+ * not reach, and on a deleted message.
+ *
+ * @param array $row         ws_messages row
+ * @param array $table_cards ws_wtable_cards_map() by message id
+ * @return array|null
+ */
+function ws_api_message_table_card($row, $table_cards)
+{
+    $card = $table_cards[(int) $row['id']] ?? null;
+
+    if (((int) $row['deleted_at'] > 0) || !is_array($card)) {
+        return null;
+    }
+
+    return array(
+        'table_id'     => (int) $card['table_id'],
+        'state'        => (string) $card['state'],
+        'name'         => (string) $card['name'],
+        'url'          => (string) $card['url'],
+        'columns'      => array_values((array) $card['columns']),
+        'more_columns' => (int) $card['more_columns'],
+        'rows'         => array_values((array) $card['rows']),
+        'row_count'    => (int) $card['row_count'],
+        // The person whose row write was the newest, as a note's changer.
+        'changed_by'   => ws_api_note_changer($card['changed_by'] ?? null, null),
+        'changed_at'   => ((int) $card['changed_at'] > 0) ? api_time((int) $card['changed_at']) : null,
+        'can_write'    => !empty($card['can_write']),
     );
 }
 
@@ -1928,12 +2015,13 @@ function ws_api_messages_present($viewer, $rows)
     $link_previews = function_exists('ws_link_preview_card_rows_map') ? ws_link_preview_card_rows_map($ids) : array();
     $feedback = function_exists('ws_agent_feedback_map') ? ws_agent_feedback_map($viewer, $ids) : array();
     $highlights = ws_api_message_highlights_map($viewer, $rows);
+    $table_cards = function_exists('ws_wtable_cards_map') ? ws_wtable_cards_map($viewer, $ids) : array();
     $out = array();
 
     // A message the person deleted for themselves stays in the page, marked
     // hidden, so that since_id and before_id still page past it.
     foreach ($rows as $row) {
-        $out[] = ws_api_message_present($viewer, $row, $refs, $reactions, $acks, $threads, $hidden, $polls, $proposals, $note_cards, $checks, $forwards, $group_cards, $canvases, $link_previews, $feedback, $highlights);
+        $out[] = ws_api_message_present($viewer, $row, $refs, $reactions, $acks, $threads, $hidden, $polls, $proposals, $note_cards, $checks, $forwards, $group_cards, $canvases, $link_previews, $feedback, $highlights, $table_cards);
     }
 
     return $out;
@@ -2028,7 +2116,8 @@ function ws_api_messages_create($params)
         ws_api_assistants_carry_on(ws_agent_after_app_send($viewer, $channel, $row['id'], (string) $params['text']));
     }
 
-    api_ok(ws_api_message_present($viewer, $row, ws_refs_resolve($viewer, ws_tokens($row['body']))), 201);
+    api_ok(ws_api_message_present($viewer, $row, ws_refs_resolve($viewer, ws_tokens($row['body'])))
+        + ws_api_everyone_notice($channel, $app_id, (string) $params['text'], $result), 201);
 }
 
 /**
@@ -4345,11 +4434,11 @@ function ws_api_poll_or_404($viewer, $id)
  * @param array $poll
  * @param int   $status
  */
-function ws_api_poll_message_ok($viewer, $poll, $status = 200)
+function ws_api_poll_message_ok($viewer, $poll, $status = 200, $extra = array())
 {
     $row = ws_message($poll['message_id']);
 
-    api_ok(ws_api_message_present($viewer, $row, ws_refs_resolve($viewer, ws_tokens($row['body']))), $status);
+    api_ok(ws_api_message_present($viewer, $row, ws_refs_resolve($viewer, ws_tokens($row['body']))) + (array) $extra, $status);
 }
 
 /**
@@ -4559,7 +4648,7 @@ function ws_api_polls_create($params)
         api_fail_validation($result['error'], ($field !== '') ? $field : null);
     }
 
-    ws_api_poll_message_ok($viewer, ws_poll($result['poll_id']), 201);
+    ws_api_poll_message_ok($viewer, ws_poll($result['poll_id']), 201, ws_api_everyone_notice($channel, $app_id, $data['question'], $result));
 }
 
 /**
@@ -5587,6 +5676,22 @@ function ws_api_task_present($viewer, $task, $warnings = array(), $known = null)
         }
     }
 
+    // The files it tags and the cover its Board card shows (ws_task_files.php),
+    // read only for a task that tags a file or a product.
+    $files = array();
+    $cover = null;
+
+    foreach ($refs as $ref) {
+        if ($ref['type'] === 'file') {
+            $files[] = $ref['id'];
+        }
+    }
+
+    if (!empty($files) || in_array('product', array_column($refs, 'type'), true)) {
+        $shown = ws_task_files_detail($viewer, $task)['cover'];
+        $cover = $shown ? array('file_id' => ($shown['file_id'] > 0) ? $shown['file_id'] : null, 'url' => $shown['url'], 'chosen' => $shown['chosen']) : null;
+    }
+
     return array(
         'id'                => (int) $task['id'],
         'number'            => ws_task_number($task['id']),
@@ -5614,6 +5719,8 @@ function ws_api_task_present($viewer, $task, $warnings = array(), $known = null)
         'checklist_done'    => (int) ($task['items_done'] ?? 0),
         'checklist_total'   => (int) ($task['items_total'] ?? 0),
         'notes_count'       => (int) ($task['notes_count'] ?? 0),
+        'files'             => array_values(array_unique($files)),
+        'cover'             => $cover,
         // The tasks it cannot start before, and the ones that wait for it
         // (task_links.php); the minutes spent on it (task_time.php).
         'blocked_by'        => isset($known['links'][$id]) ? $known['links'][$id]['blocked_by'] : ws_task_link_ids($task['id']),
@@ -5626,6 +5733,15 @@ function ws_api_task_present($viewer, $task, $warnings = array(), $known = null)
         'delegated_at'      => ($delegate !== '') ? api_time((int) ($task['delegated_at'] ?? 0)) : null,
         'assistant_working' => isset($working[$id]) ? (string) $working[$id] : null,
         'waiting_changes'   => (int) ($waiting[$id] ?? 0),
+        // The labels it carries, the team's first (labels.php).
+        'labels'            => isset($known['labels'][$id]) ? $known['labels'][$id] : (ws_task_labels_map(array($id))[$id] ?? array()),
+        // Its values of its channel's own fields, by field id (task_fields.php).
+        'fields'            => (object) ws_task_field_values($task),
+        // The column of its channel's board it stands in, null when the
+        // channel made no column of its own (channel_stages.php).
+        'stage'             => ws_api_task_stage_present(ws_task_stage($task)),
+        // The task whose checklist item it was made of (subtasks.php).
+        'parent'            => ((int) ($task['parent_task_id'] ?? 0) > 0) ? (int) $task['parent_task_id'] : null,
         'created_at'        => api_time($task['created_at']),
         'updated_at'        => api_time($task['updated_at']),
         'warnings'          => array_values($warnings),
@@ -5658,6 +5774,8 @@ function ws_api_task_schema()
         'checklist_done'    => 'integer',
         'checklist_total'   => 'integer',
         'notes_count'       => 'integer',
+        'files'             => array('integer'),
+        'cover'             => 'object?',
         'blocked_by'        => array('integer'),
         'blocks'            => array('integer'),
         'time_minutes'      => 'integer',
@@ -5666,6 +5784,10 @@ function ws_api_task_schema()
         'delegated_at'      => 'datetime?',
         'assistant_working' => 'string?',
         'waiting_changes'   => 'integer',
+        'labels'            => array(array('id' => 'integer', 'name' => 'string', 'tone' => 'string', 'scope' => 'string', 'channel_id' => 'integer?', 'archived' => 'boolean')),
+        'fields'            => 'object',
+        'stage'             => 'object?',
+        'parent'            => 'integer?',
         'created_at'        => 'datetime',
         'updated_at'        => 'datetime',
         'warnings'          => array('string'),
@@ -5696,6 +5818,7 @@ function ws_api_tasks_known($ids)
         'time'    => ws_task_time_totals($ids),
         'waiting' => ws_task_delegation_waiting_map($ids),
         'working' => ws_task_delegation_open_map($ids),
+        'labels'  => ws_task_labels_map($ids),
     );
 }
 
@@ -5767,6 +5890,8 @@ function ws_api_tasks_get($params)
     // The linked tasks as the panel's drawer draws them, so a client needs no
     // read per linked task; null when the links table is not there.
     $out['links'] = ws_task_links_detail($viewer, $task, ws_can_edit_task($viewer, $task, $out['assignees']));
+    // The tasks made of its checklist's items (subtasks.php).
+    $out['children'] = ws_subtask_ids($task['id']);
 
     // The person read it: what their inbox said about it is read, as when
     // the panel opens it; an assistant reading it reads nothing.
@@ -5780,7 +5905,7 @@ function ws_api_tasks_get($params)
 // What GET /workspace/tasks/{id} returns: the task and its links.
 function ws_api_task_detail_schema()
 {
-    return ws_api_task_schema() + array('links' => 'WorkspaceTaskLinks?');
+    return ws_api_task_schema() + array('links' => 'WorkspaceTaskLinks?', 'children' => array('integer'));
 }
 
 // The links of GET /workspace/tasks/{id}, as ws_task_links_detail() answers
@@ -5840,6 +5965,10 @@ function ws_api_task_input($params)
         }
 
         $data['refs'] = $refs;
+    }
+
+    if (array_key_exists('fields', $params) && ($params['fields'] !== null)) {
+        $data['fields'] = $params['fields'];
     }
 
     return $data;
@@ -5996,6 +6125,43 @@ function ws_api_messages_item_task($params)
     api_ok(ws_api_task_present($viewer, ws_task($result['task_id']), array()), 201);
 }
 
+/**
+ * Makes one item of a task's own checklist a sub-task, the way the button
+ * beside the item in the task drawer does (subtasks.php, ws_subtask_create()).
+ */
+function ws_api_tasks_item_task($params)
+{
+    $viewer = ws_api_viewer();
+    $task = ws_api_task_or_404($viewer, $params['id']);
+    $item = (int) $params['item'];
+
+    // The checks ws_subtask_create() makes, made first so that a dry run
+    // meets the same refusals.
+    $checked = ws_subtask_check($viewer, $task, $item);
+
+    if (!$checked['ok']) {
+        api_fail_validation($checked['error'], 'item');
+    }
+
+    api_dry_run_stop('created', 'workspace_task', array(
+        'title'      => $checked['data']['title'],
+        'channel_id' => (int) $checked['data']['channel_id'],
+        'parent'     => (int) $task['id'],
+        'item'       => $item,
+        'assignees'  => $checked['data']['assignees'],
+    ));
+
+    $result = ws_subtask_create($viewer, $task, $item);
+
+    if (!$result['ok']) {
+        api_fail_validation($result['error'], 'item');
+    }
+
+    ws_api_log(lang(array('string' => 'workspace task ({var:1}) was created', 'vars' => ws_task_number($result['task_id']))));
+
+    api_ok(ws_api_task_present($viewer, ws_task($result['task_id']), array()), 201);
+}
+
 function ws_api_tasks_update($params)
 {
     $viewer = ws_api_viewer();
@@ -6120,7 +6286,8 @@ function ws_api_task_notes_list($params)
     $out = array();
 
     if (ws_task_work_ready()) {
-        foreach ((array) db_items("SELECT * FROM ws_task_notes WHERE task_id = '" . (int) $task['id'] . "' AND deleted_at = 0 ORDER BY created_at, id LIMIT 500") as $row) {
+        // The newest 500, oldest first, as the drawer lists them (ws_task_notes()).
+        foreach (array_reverse((array) db_items("SELECT * FROM ws_task_notes WHERE task_id = '" . (int) $task['id'] . "' AND deleted_at = 0 ORDER BY created_at DESC, id DESC LIMIT 500")) as $row) {
             $out[] = ws_api_task_note_present($viewer, $row);
         }
     }

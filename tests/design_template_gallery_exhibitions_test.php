@@ -52,16 +52,44 @@ function _test_glx_load()
 	}
 	$out = array('part' => $part, 'pages' => $pages, 'widgets' => $part['widgets'], 'home' => $home, 'works_form' => $works_form,
 		'exhibitions' => $exhibitions, 'statuses' => $status_titles, 'exhibition_statuses' => $exhibition_statuses,
-		'exhibition_choices' => $exhibition_choices, 'notice' => $notice(), 'footer' => $footer());
+		'exhibition_choices' => $exhibition_choices, 'notice' => $notice(), 'footer' => $footer(), 'works' => $works);
 	return $out;
+}
+
+// The calendar: every calendar of the site by month, its events opening on
+// the event page; the month slides in, and the exhibitions list and the
+// footer lead to it.
+function test_gallery_exhibitions_calendar()
+{
+	$d = _test_glx_load();
+	$cal = $d['widgets']['exhibition_calendar'];
+	pg_assert_same('calendar_view', pg_sw_widget_kind($cal['config']), 'a Calendar View widget');
+	pg_assert_same('calendar', $cal['page']);
+	pg_assert_same(array(), $cal['config']['calendar_ids'], 'every calendar of the site');
+	pg_assert_same('monthly', $cal['config']['default_view'], 'a month, the week a choice');
+	pg_assert_same('{{tab:event}}', $cal['config']['event_page_id'], 'its events open the event page');
+	pg_assert_same('starter', $cal['tree'], 'the editor\'s layout');
+	$ev = $d['widgets']['exhibition_event'];
+	pg_assert_same('calendar_event_view', pg_sw_widget_kind($ev['config']), 'a Calendar Event widget');
+	pg_assert_same('event', $ev['page']);
+	pg_assert_same('starter', $ev['tree']);
+	pg_assert_false(isset($cal['requires']) || isset($ev['requires']), 'both stand without the shop');
+	pg_assert_true(isset($d['pages']['event']['sitemap']) && $d['pages']['event']['sitemap'] === false, 'the event page is out of the sitemap');
+
+	$json = json_encode($d['pages']['calendar']['tree']);
+	pg_assert_contains('"effect":"slide-up"', $json, 'the month slides in');
+	pg_assert_contains('"effect":"fade"', $json, 'the visit note fades in');
+	pg_assert_contains('"searchSection":true', $json, 'a search section');
+	pg_assert_contains('{{page:calendar}}', json_encode($d['pages']['exhibitions']['tree']), 'the exhibitions list leads to it');
+	pg_assert_contains('{{page:calendar}}', json_encode($d['footer']), 'and the footer');
 }
 
 function test_gallery_exhibitions_pages_and_widgets()
 {
 	$d = _test_glx_load();
 	pg_assert_same(array('pages', 'widgets'), array_keys($d['part']), 'the part returns pages and widgets');
-	pg_assert_same(array('exhibitions', 'exhibition', 'exhibition_new'), array_keys($d['pages']));
-	pg_assert_same(array('exhibition_form', 'exhibitions_list', 'home_exhibitions', 'exhibition_works', 'exhibition_detail'), array_keys($d['widgets']));
+	pg_assert_same(array('exhibitions', 'exhibition', 'calendar', 'event', 'exhibition_new'), array_keys($d['pages']));
+	pg_assert_same(array('exhibition_form', 'exhibitions_list', 'exhibition_calendar', 'exhibition_event', 'home_exhibitions', 'exhibition_works', 'exhibition_detail'), array_keys($d['widgets']));
 	$known = array_flip(_test_gl_page_keys());
 	foreach ($d['pages'] as $key => $p) {
 		pg_assert_true(isset($known[$key]), "$key is a planned page");
@@ -129,7 +157,9 @@ function test_gallery_exhibitions_filters()
 			pg_assert_true(in_array($q['status'], $d['statuses'], true), "tree $n: '{$q['status']}' is an answer");
 		}
 	}
-	pg_assert_same(count($d['statuses']), count(_test_gla_queries($d['pages']['exhibitions']['tree'], 'exhibitions')), 'a link per state');
+	// A link per state in the filter bar, and the invitation's way to the
+	// exhibitions of its own state.
+	pg_assert_same(count($d['statuses']) + 1, count(_test_gla_queries($d['pages']['exhibitions']['tree'], 'exhibitions')), 'a link per state and the invitation\'s');
 }
 
 // The exhibition's page reads its fields and opens a private viewing on
@@ -179,6 +209,49 @@ function test_gallery_exhibitions_links_classes_and_dates()
 }
 
 // Every literal has its Turkish; an exhibition is "sergi".
+// The exhibitions page places the Private View Invitation (the next
+// opening night, asking for a viewing of its exhibition) and the Hang (the
+// works of the exhibitions now on, an enquiry on each not sold) after the
+// collection's list.
+function test_gallery_exhibitions_page_blocks()
+{
+	$d = _test_glx_load();
+	$tree = $d['pages']['exhibitions']['tree'];
+	$nodes = array();
+	_test_gl_nodes($tree, $nodes);
+	$classes = array();
+	$fx = 0;
+	$hrefs = array();
+	foreach ($nodes as $n) {
+		foreach (preg_split('/\s+/', (string)($n['props']['cssClass'] ?? ''), -1, PREG_SPLIT_NO_EMPTY) as $c) $classes[] = $c;
+		if (!empty($n['props']['_fx'])) $fx++;
+		if (isset($n['props']['href'])) $hrefs[] = (string)$n['props']['href'];
+	}
+	pg_assert_same(1, count(array_keys($classes, 'pg-ag-card', true)), 'one invitation card');
+	pg_assert_same(1, count(array_keys($classes, 'pg-ag-wall', true)), 'one hang');
+	pg_assert_same(5, count(array_keys($classes, 'pg-ag-work', true)), 'five works on the wall');
+	pg_assert_same(5, count(array_keys($classes, 'pg-ag-label', true)), 'each with its wall label');
+	pg_assert_same(3, $fx, 'the invitation card, the hang header and the works move');
+	$json = json_encode($tree, JSON_UNESCAPED_UNICODE);
+	foreach (array('gl-exhibitions', 'gl-exhibitions-opening', 'gl-exhibitions-hang') as $id) {
+		pg_assert_true(strpos($json, '"' . $id . '"') !== false, 'a search section ' . $id);
+	}
+	pg_assert_true(strpos($json, '"exhibitions_list"') !== false, 'the collection\'s list stays');
+	$viewing = array();
+	foreach ($hrefs as $h) if (strpos($h, '{{page:viewing}}?') === 0) { parse_str(substr($h, strlen('{{page:viewing}}?')), $q); $viewing[] = $q; }
+	pg_assert_same(array(array('exhibition' => $d['exhibitions']['night_lines']['title'])), $viewing, 'the invitation asks for a viewing of its exhibition');
+	pg_assert_true(in_array($d['exhibitions']['night_lines']['title'], $d['exhibition_choices'], true), 'an answer of the viewing form');
+	$asked = array();
+	$want = array();
+	foreach ($hrefs as $h) if (strpos($h, '{{page:enquire}}?') === 0) { parse_str(substr($h, strlen('{{page:enquire}}?')), $q); $asked[] = $q['artwork']; }
+	foreach ($d['works'] as $w) {
+		if ($w['exhibition'] !== '' && $d['exhibitions'][$w['exhibition']]['status'] === 'now' && $w['state'] !== 'sold') $want[] = $w['title'];
+	}
+	sort($asked);
+	sort($want);
+	pg_assert_same($want, $asked, 'the works of the exhibitions now on, an enquiry on each not sold');
+}
+
 function test_gallery_exhibitions_turkish_words()
 {
 	$map = pg_test_language_map('tr');

@@ -117,8 +117,8 @@ $account_pages[] = array(
                         $heading('h1', lang('Welcome to the staff area'), 'display-6 fw-semibold mb-3'),
                         $para(lang('The coming bookings, the conversations with clients and the blog are kept here. To confirm or cancel a booking, open it and press Change Status; what you write under it reaches the client by e-mail.'), 'lead text-body-secondary mb-4'),
                         $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
-                            $link(lang('Open the control panel'), $panel_url, 'btn btn-primary rounded-pill px-4'),
-                            $link(lang('All Bookings'), '{{page:my_appointments}}', 'btn btn-outline-primary rounded-pill px-4'),
+                            $link(lang('Open the control panel'), $panel_url, 'btn btn-primary px-4'),
+                            $link(lang('All Bookings'), '{{page:my_appointments}}', 'btn btn-outline-primary px-4'),
                         )),
                     ), '', '8'),
                 )),
@@ -246,6 +246,29 @@ $account_pages[] = $staff_form_page('staff_entry', lang('add-to-staff-directory'
         'confirmation_page_id' => '{{tab:staff_directory}}',
     ));
 
+// The salon's places, the contact page's map (its Salon Places list): the
+// coordinates come from the two number fields, the rest from the fields'
+// names (name, address, hours, phone). The salon's own place is written in
+// when the form is made, so the map does not open empty.
+$account_pages[] = $staff_form_page('place_entry', lang('add-a-salon-place'), lang('Add a Salon Place'),
+    lang('Each place is a card on the contact page, and a marker once the map is on.'), 'place_form',
+    array(
+        'form_name'            => lang('Salon Places'),
+        'collection'           => 1,
+        'schema_type'          => 'ItemPage',
+        'confirmation_message' => lang('The place is on the contact page.'),
+        'confirmation_page_id' => '{{tab:contact}}',
+        'sample_records'       => array(array(
+            'name'         => lang('The Studio'),
+            'address'      => lang('Sample Street 1, 34000 Istanbul, Türkiye'),
+            'hours'        => lang('Tue–Fri 10:00–20:00, Sat 09:00–19:00, Sun 11:00–17:00'),
+            'phone'        => '+90 555 000 00 00',
+            'latitude'     => '41.0369',
+            'longitude'    => '28.9850',
+            'getting_here' => lang('Street parking in front of the salon; the tram stop is three minutes away.'),
+        )),
+    ));
+
 // ── Account e-mails ─────────────────────────────────────────────────────
 
 // The welcome after a sign-up and the password reset link. Their Account
@@ -331,7 +354,7 @@ $account_widgets = array(
         'tree'   => $widget_root(array(
             $el('div', 'd-flex align-items-center gap-1 gap-sm-2', lang('Signed Out'), array(
                 $link(lang('Log In'), '#', 'btn btn-sm btn-link link-body-emphasis text-decoration-none text-nowrap', array(), array('_bindings' => array('href' => '__login_url'))),
-                $link(lang('Sign Up'), '#', 'btn btn-sm btn-outline-primary rounded-pill text-nowrap', array(), array('_bindings' => array('href' => '__register_url'))),
+                $link(lang('Sign Up'), '#', 'btn btn-sm btn-outline-primary text-nowrap', array(), array('_bindings' => array('href' => '__register_url'))),
             ), $show_when('is_signed_out')),
             $el('div', 'dropdown', lang('Signed In'), array(
                 $el('button', 'btn btn-link d-flex align-items-center gap-2 p-0 border-0 link-body-emphasis text-decoration-none text-nowrap dropdown-toggle', lang('Account Button'), array(
@@ -382,7 +405,7 @@ $account_widgets = array(
                             $para(lang('Welcome back'), 'small text-body-secondary mb-1'),
                             $heading('h1', lang('Jane Cooper'), 'h4 fw-semibold mb-1', $bind('__display_name')),
                             $para(lang('jane.cooper@example.com'), 'small text-body-secondary mb-3', $bind('email_address')),
-                            $link(lang('Log out'), '#', 'btn btn-sm btn-outline-secondary rounded-pill', array(), array('_bindings' => array('href' => '__logout_url'))),
+                            $link(lang('Log out'), '#', 'btn btn-sm btn-outline-secondary', array(), array('_bindings' => array('href' => '__logout_url'))),
                         )),
                         $el('nav', 'list-group', lang('Account Menu'), $account_links, array('_attrs' => array($attr('aria-label', lang('My Account'))))),
                     ), '', '4'),
@@ -397,8 +420,8 @@ $account_widgets = array(
                                     )),
                                 )),
                                 $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
-                                    $link(lang('My Appointments'), '{{page:my_appointments}}', 'btn btn-primary rounded-pill px-4'),
-                                    $link(lang('Book an Appointment'), '{{page:appointment}}', 'btn btn-outline-primary rounded-pill px-4'),
+                                    $link(lang('My Appointments'), '{{page:my_appointments}}', 'btn btn-primary px-4'),
+                                    $link(lang('Book an Appointment'), '{{page:appointment}}', 'btn btn-outline-primary px-4'),
                                 )),
                             )),
                         )),
@@ -562,6 +585,30 @@ $account_widgets = array(
                 $col(array($field('sl-staff-phone', lang('Phone'), $input('sl-staff-phone', 'tel', 'phone', 'off', false))), '6'),
             ), '3'),
             $field('sl-staff-bio', lang('A few words'), $textarea('sl-staff-bio', 'bio', 3, false)),
+            $submit(lang('Add')),
+            $loop(array()),
+        )),
+    ),
+
+    // A place of the salon: its name, address, hours and phone as the map's
+    // cards show them, its latitude and longitude for the marker, and the
+    // way there.
+    'place_form' => array(
+        'page'   => 'place_entry',
+        'slug'   => 'form',
+        'config' => array('regionType' => 'custom_form', 'form_source' => 'page'),
+        'tree'   => $widget_root(array(
+            $row(array(
+                $col(array($field('sl-place-name', lang('Name'), $input('sl-place-name', 'text', 'name', 'off'))), '6'),
+                $col(array($field('sl-place-phone', lang('Phone'), $input('sl-place-phone', 'tel', 'phone', 'off', false))), '6'),
+                $col(array($field('sl-place-address', lang('Address'), $input('sl-place-address', 'text', 'address', 'off'))), '12'),
+                $col(array($field('sl-place-hours', lang('Opening hours'), $input('sl-place-hours', 'text', 'hours', 'off', false))), '12'),
+                $col(array($field('sl-place-lat', lang('Latitude'), $input('sl-place-lat', 'number', 'latitude', 'off', false, array('kind' => 'number'),
+                    array($attr('step', 'any'), $attr('min', '-90'), $attr('max', '90'))))), '6'),
+                $col(array($field('sl-place-lng', lang('Longitude'), $input('sl-place-lng', 'number', 'longitude', 'off', false, array('kind' => 'number'),
+                    array($attr('step', 'any'), $attr('min', '-180'), $attr('max', '180'))))), '6'),
+            ), '3'),
+            $field('sl-place-way', lang('How to get here'), $textarea('sl-place-way', 'getting_here', 2, false)),
             $submit(lang('Add')),
             $loop(array()),
         )),

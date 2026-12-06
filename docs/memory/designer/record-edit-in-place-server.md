@@ -5,8 +5,8 @@ module: record_edit
 ---
 
 ## What does it write?
-- One collection item's fields (`custom_form_pages.collection = 1`), never a page's tree: no Publish, no design undo. `includes/fn/record_edit.php`, loaded by `functions.php`.
-- Controls (`pg_rec_edit_control()`, pure): `text` (text box, e-mail, plain text area, slug kind), `rich` (formatted text area), `number` (number kind), `date` (date), `picture` (image kind of a file upload). References, products, pages, rows, choices, date and time, time, other files, signatures stay on the item's own screen.
+- One collection item's fields (`custom_form_pages.collection = 1`), never a page's tree: no design Publish or undo. `includes/fn/record_edit.php`, loaded by `functions.php`.
+- Controls (`pg_rec_edit_control()`, pure): text, rich, number, date, picture, and from RW3 address, choice, check, reference; each kind and how a field of several values is one string: `record-write-field-kinds.md`.
 
 ## Who may write, and what about approval?
 - `pg_rec_edit_may()`: a Manager or above, or a user with Manage Forms who may edit the form page's folder: whoever Edit Submitted Form lets save as the forms' manager. A form editor or a submitter (they reach that screen only from a form item view page) may not.
@@ -19,14 +19,14 @@ module: record_edit
 
 ## In which order does a save write?
 - Under `GET_LOCK('pg_rec_edit_<id>', 10)`, so two saves of one item never both pass the base check.
-- Rights, approval, the sent list (at most 100), conflicts, then the edit screen's checks in a liveform (`pg_submitted_form_check_field()`: dates, e-mail, the Title's address in use, number kind) plus `pg_rec_edit_value_refusal()` (required, a text's or number's Maximum Length, at most 200,000 characters) and, for a picture, a files row the pickers offer (`pg_rec_edit_picture_file_ok()`) in a folder the person may view.
+- Rights, approval, the sent list (at most 100), conflicts, then the edit screen's checks in a liveform (`pg_submitted_form_check_field()`: dates, e-mail, the Title's address in use, number kind, a reference's codes), `pg_rec_edit_option_refusal()` plus `pg_rec_edit_value_refusal()` (required, a text's or number's Maximum Length, at most 200,000 characters) and, for a picture, a files row the pickers offer (`pg_rec_edit_picture_file_ok()`) in a folder the person may view.
 - An item whose collection is in the Recycle Bin reads as `missing`.
 - Then `pg_rec_edit_write()`: `pg_record_revision_before()`, the field's `form_data` rows replaced (`pg_submitted_form_save_value()`; a picture gets one row with `file_id`), `last_modified_*`, `update_submitted_form_address_name()` when pretty URLs are on, `pg_record_revision_after(..., 'designer')`, the activity log, `pg_tr_records_saved()` for a complete item.
 - The picture it pointed at before is not deleted (Edit Submitted Form deletes a replaced upload): a chosen picture may be a library file shown elsewhere.
 
 ## Which endpoints?
-- `api.php` actions `record_edit_read` and `record_edit_save` (`includes/panel/record_edit.php`): `any_role`, token checked, body `{item_id, changes}`. Statuses: `ok`/`saved`/`unchanged` 200, `missing` 404, `denied` 403, `conflict`/`approval` 409, `invalid`/`refused` 422.
-- Each answer after a read or save carries `record` (id, form_page_id, reference_code, address_name, title, form_name) and `fields` (id, name, label, control, required, rss, value, file_name, multiline); `rss` is the RSS role (RE2), so the Preview finds a bound post title or picture (`record-edit-in-place-spots.md`).
+- `api.php` actions `record_edit_read`, `record_edit_save` and `record_edit_publish` (`record-write-publish.md`) in `includes/panel/record_edit.php`: `any_role`, token checked, body `{item_id, changes}`. Statuses: `ok`/`saved`/`unchanged`/`published` 200, `missing` 404, `denied` 403, `conflict`/`approval` 409, `invalid`/`refused` 422.
+- Each answer after a read or save carries `record` (id, form_page_id, reference_code, address_name, title, form_name, complete) and `fields` (id, name, label, control, required, rss, value, file_name, multiline); `rss` is the RSS role (RE2), so the Preview finds a bound title or picture (`record-edit-in-place-spots.md`).
 
 ## Which test guards it?
 - `tests/record_edit_test.php`; the `designer` source in `tests/record_revisions_test.php`.

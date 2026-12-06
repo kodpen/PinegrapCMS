@@ -84,6 +84,23 @@ function test_design_cleanup_list_files_skip_referenced_odd_and_kept_names()
 	pg_assert_same(50, $list['bytes']);
 }
 
+function test_design_cleanup_list_files_never_list_another_designs_variables_file()
+{
+	// Every design keeps its variables in design-variables-<id>.css, found
+	// by its name only: no text names it, and its Remove would take that
+	// design's variables away.
+	$refs = array('files' => array(), 'vars' => array());
+	$files = array(
+		array('id' => 1, 'name' => 'design-variables-7.css', 'size' => 50, 'timestamp' => 1),
+		array('id' => 2, 'name' => 'design-variables-9.css', 'size' => 60, 'timestamp' => 2),
+		array('id' => 3, 'name' => 'design-variables-x.css', 'size' => 70, 'timestamp' => 3),
+	);
+	$list = pg_cleanup_file_list($files, $refs, array('design-variables-7.css'));
+	pg_assert_same(array(3), array_map(function ($r) {
+		return $r['id'];
+	}, $list['rows']), 'only a file that is no design\'s variables file');
+}
+
 function test_design_cleanup_list_components_placed_nowhere_by_name()
 {
 	$components = array(
@@ -197,6 +214,25 @@ function test_design_cleanup_list_refs_read_inside_the_site_text_files()
 	@rmdir($dir);
 }
 
+function test_design_cleanup_list_refs_skip_the_variables_files()
+{
+	// A variables file declares every own variable of its design: read as
+	// a reference, no own variable would ever be listed as unused.
+	$dir = sys_get_temp_dir() . '/pgcu_vars_' . getmypid();
+	@mkdir($dir);
+	file_put_contents($dir . '/design-variables-7.css', "/*! pg-theme {\"kind\":\"variables\"} */\n:root {\n    --pg-var-c-sand: #c2b280;\n}\n");
+	file_put_contents($dir . '/theme.css', ".hero { color: var(--pg-var-c-ink); }");
+	$refs = array('files' => array(), 'vars' => array());
+	pg_cleanup_refs_add_files($refs, array('design-variables-7.css', 'theme.css'), $dir);
+	pg_assert_false(isset($refs['vars']['--pg-var-c-sand']), 'the declaration is no use');
+	pg_assert_true(isset($refs['vars']['--pg-var-c-ink']), 'a stylesheet that reads one still counts');
+	$list = pg_cleanup_variable_list(array(array('key' => 'sand', 'name' => 'Sand', 'kind' => 'color', 'light' => '#c2b280', 'dark' => '#c2b280')), $refs);
+	pg_assert_same(1, count($list['rows']), 'so an unread own variable is listed');
+	@unlink($dir . '/design-variables-7.css');
+	@unlink($dir . '/theme.css');
+	@rmdir($dir);
+}
+
 function test_design_cleanup_list_page_row_reads_meta_tags_and_structured_data()
 {
 	$state = pg_cleanup_state();
@@ -212,4 +248,18 @@ function test_design_cleanup_list_page_row_reads_meta_tags_and_structured_data()
 	pg_assert_true(pg_cleanup_class_used($state, 'intro-code'), 'the page code');
 	pg_assert_true(isset($refs['files']['share-card.png']), 'a share picture of the page meta tags');
 	pg_assert_true(isset($refs['files']['brand-logo.svg']), 'a logo of the page structured data');
+}
+
+// An ad's caption is rich text as its content is, and may hold a picture:
+// the Files list must read it, or "Remove" deletes a picture an ad shows.
+function test_design_cleanup_list_reads_the_ad_caption()
+{
+	$ads = null;
+	foreach (pg_cleanup_text_sources() as $src) {
+		if ($src[0] === 'ads') {
+			$ads = $src;
+		}
+	}
+	pg_assert_true(is_array($ads), 'ads are read');
+	pg_assert_same(array('content', 'caption'), $ads[2], 'content and caption');
 }

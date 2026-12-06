@@ -298,12 +298,92 @@ function erp_expense_categories_blank_row($rows, $known_ids)
             continue;
         }
 
-        if (!is_array($row) || trim((string) ($row['name'] ?? '')) === '') {
+        if (!is_array($row) || erp_expense_category_name_clean($row['name'] ?? '') === '') {
             return $id;
         }
     }
 
     return 0;
+}
+
+/**
+ * A category name as it is stored: runs of spaces, tabs and no-break spaces
+ * become one space and the ends are trimmed, so a name of spaces only is ''.
+ *
+ * @param string $name
+ * @return string
+ */
+function erp_expense_category_name_clean($name)
+{
+    return trim((string) preg_replace('/[\s\x{00A0}]+/u', ' ', (string) $name));
+}
+
+/**
+ * The row whose name another category already carries after the save, or 0
+ * when every name is its own. Names are compared without case and spacing,
+ * as the table's collation compares them. A row the save leaves as it was
+ * never clashes, so two stored rows of one name do not block every later
+ * save; a row renamed onto a used name does, and so does a new category
+ * (-1). Rows of ids the list does not know are skipped, as the save skips
+ * them.
+ *
+ * @param array  $stored    id => stored name
+ * @param array  $rows      id => ['name', ...] as posted
+ * @param string $new_name  The new category's name, '' for none
+ * @return int
+ */
+function erp_expense_categories_name_clash($stored, $rows, $new_name)
+{
+    $key = function ($name) {
+        return mb_strtolower(erp_expense_category_name_clean($name), 'UTF-8');
+    };
+
+    $taken = array();
+    $changed = array();
+
+    foreach ((array) $stored as $id => $name) {
+        $id = (int) $id;
+        $before = $key($name);
+        $after = (isset($rows[$id]) && is_array($rows[$id])) ? $key($rows[$id]['name'] ?? '') : $before;
+
+        if ($after === $before) {
+            $taken[$after] = true;
+        } else {
+            $changed[$id] = $after;
+        }
+    }
+
+    foreach ($changed as $id => $after) {
+        if (($after !== '') && isset($taken[$after])) {
+            return $id;
+        }
+
+        $taken[$after] = true;
+    }
+
+    $new_key = $key($new_name);
+
+    if (($new_key !== '') && isset($taken[$new_key])) {
+        return -1;
+    }
+
+    return 0;
+}
+
+/**
+ * Whether the new category's row holds an account code but no name. The
+ * save adds a new category only when it is named, so the code typed was
+ * dropped behind "The categories were saved."
+ *
+ * @param array $new  ['name', 'code', ...]
+ * @return bool
+ */
+function erp_expense_categories_new_row_blank($new)
+{
+    $new = (array) $new;
+
+    return (erp_expense_category_name_clean($new['name'] ?? '') === '')
+        && (erp_expense_category_name_clean($new['code'] ?? '') !== '');
 }
 
 /**
@@ -338,8 +418,29 @@ function erp_expense_categories_save($rows, $new = array())
         return array('success' => false, 'error' => lang('Every category needs a name.'), 'added' => 0, 'id' => $blank);
     }
 
+    if (erp_expense_categories_new_row_blank($new)) {
+        return array('success' => false, 'error' => lang('Every category needs a name.'), 'added' => 0, 'id' => -1);
+    }
+
     if (!erp_tx_begin()) {
         return array('success' => false, 'error' => erp_db_error(), 'added' => 0);
+    }
+
+    // The names are compared on the rows as they stand, locked, so a save
+    // sent at the same moment cannot add or rename onto the same name. Two
+    // categories of one name read alike in the expense form's list (where
+    // the second hid the first) and in the reports.
+    $stored = array();
+    foreach ((array) db_items("SELECT id, name FROM erp_expense_categories ORDER BY id FOR UPDATE") as $category) {
+        $stored[(int) $category['id']] = (string) $category['name'];
+    }
+
+    $clash = erp_expense_categories_name_clash($stored, $rows, (string) ($new['name'] ?? ''));
+
+    if ($clash !== 0) {
+        erp_tx_rollback();
+
+        return array('success' => false, 'error' => lang('Another category already has this name.'), 'added' => 0, 'id' => $clash);
     }
 
     foreach ((array) $rows as $id => $row) {
@@ -349,7 +450,7 @@ function erp_expense_categories_save($rows, $new = array())
             continue;
         }
 
-        $name = trim((string) ($row['name'] ?? ''));
+        $name = erp_expense_category_name_clean($row['name'] ?? '');
 
         $updated = db("UPDATE erp_expense_categories SET
                 name = '" . escape(mb_substr($name, 0, 100)) . "',
@@ -370,7 +471,7 @@ function erp_expense_categories_save($rows, $new = array())
     }
 
     $added = 0;
-    $new_name = trim((string) ($new['name'] ?? ''));
+    $new_name = erp_expense_category_name_clean($new['name'] ?? '');
 
     if ($new_name !== '') {
         $order = (int) db_value("SELECT COALESCE(MAX(sort_order), 0) FROM erp_expense_categories") + 10;
@@ -976,6 +1077,12 @@ function erp_expense_save_check($data, $id = 0)
             return $fail(lang('Enter an exchange rate greater than zero.'), 'exchange_rate');
         }
 
+        // A rate past what the rate column keeps was cut or refused by the
+        // database while the base figures used the typed one.
+        if (($refusal = erp_exchange_rate_refusal($exchange_rate)) !== '') {
+            return $fail($refusal, 'exchange_rate');
+        }
+
         $figures = erp_expense_figures(
             (int) ($data['amount'] ?? 0),
             !empty($data['includes_tax']),
@@ -985,6 +1092,12 @@ function erp_expense_save_check($data, $id = 0)
 
         if ($figures['error'] !== '') {
             return $fail($figures['error'], $figures['field']);
+        }
+
+        // erp_to_base() of a total past the integer range gave a random
+        // figure (PHP 8.3) or a warning (PHP 8.5).
+        if (($currency !== $base) && !erp_base_amount_fits($figures['total'], $exchange_rate)) {
+            return $fail(lang('The total is too large in the home currency.'), 'exchange_rate');
         }
 
         // The base figures add up the way the document ones do: the total
@@ -997,7 +1110,7 @@ function erp_expense_save_check($data, $id = 0)
         $columns += array(
             'expense_date' => $expense_date,
             'currency' => $currency,
-            'exchange_rate' => number_format($exchange_rate, 6, '.', ''),
+            'exchange_rate' => erp_rate_text($exchange_rate),
             'exchange_rate_date' => preg_match($date_pattern, (string) ($data['exchange_rate_date'] ?? '')) ? (string) $data['exchange_rate_date'] : $expense_date,
             'exchange_rate_source' => ($currency === $base) ? 'base' : mb_substr((string) ($data['exchange_rate_source'] ?? 'manual'), 0, 32),
             'net_amount' => $figures['net'],

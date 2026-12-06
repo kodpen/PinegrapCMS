@@ -1,0 +1,469 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Workspace - a job of the "Complete with an assistant" flow box on the
+ * external API and the site's MCP server. An outside assistant handed a
+ * job gets its token with it: an HMAC of the job's id and the
+ * application's id with the site's secret, good while the job is queued,
+ * running or waiting. A call that carries it (header X-Pinegrap-Job, MCP
+ * argument job) is the job's: every read passes the job's gate
+ * (ws_assist_gate(), assist_jobs.php) with the run's actor, and a write is
+ * made through the job's own route, where each change becomes a change of
+ * the job, proposed or applied by the gate's answer, and a line of its
+ * log. Less than a call needs answers 403 "Outside its permission". A call
+ * without the token is not touched.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL') && !defined('PG_INIT_LOADED')) {
+    exit;
+}
+
+if (!defined('PG_FUNCTIONS_DIR')) {
+    exit;
+}
+
+/** The header a job's token travels in; over MCP the argument job. */
+define('WS_ASSIST_JOB_HEADER', 'X-Pinegrap-Job');
+
+/** The route an outside assistant writes a job's changes through. */
+define('WS_ASSIST_API_PROPOSE_ROUTE', 'workspace.assist_jobs.changes.propose');
+
+/**
+ * A job's token for one application: '' without a job, an application or
+ * the site's secret. Pure.
+ *
+ * @param int    $job_id
+ * @param int    $app_id
+ * @param string $secret the site's secret (ENCRYPTION_KEY)
+ * @return string pgj_<job id>_<hmac>
+ */
+function ws_assist_job_token_make($job_id, $app_id, $secret)
+{
+    if (((int) $job_id <= 0) || ((int) $app_id <= 0) || ((string) $secret === '')) {
+        return '';
+    }
+
+    return 'pgj_' . (int) $job_id . '_' . hash_hmac('sha256', 'assist-job:' . (int) $job_id . "\napp:" . (int) $app_id, (string) $secret);
+}
+
+/**
+ * The job a token names, 0 for a token of no shape. Pure.
+ *
+ * @param mixed $token
+ * @return int
+ */
+function ws_assist_job_token_job_id($token)
+{
+    if (!is_string($token) || !preg_match('/^pgj_([1-9][0-9]{0,9})_[0-9a-f]{64}$/', $token, $match)) {
+        return 0;
+    }
+
+    return (int) $match[1];
+}
+
+/**
+ * Whether a token is the one made for this job and this application. Pure.
+ *
+ * @param string $token
+ * @param int    $job_id
+ * @param int    $app_id
+ * @param string $secret
+ * @return bool
+ */
+function ws_assist_job_token_matches($token, $job_id, $app_id, $secret)
+{
+    $made = ws_assist_job_token_make($job_id, $app_id, $secret);
+
+    return ($made !== '') && is_string($token) && hash_equals($made, $token);
+}
+
+/**
+ * Whether a job in this state still takes calls with its token: it ends
+ * with the job. Pure.
+ *
+ * @param string $status ws_assist_jobs.status
+ * @return bool
+ */
+function ws_assist_job_token_open($status)
+{
+    return in_array((string) $status, array('queued', 'running', 'waiting'), true);
+}
+
+/**
+ * A job's token for the application an outside assistant works through,
+ * handed over with its job.
+ *
+ * @param array $job    ws_assist_jobs row
+ * @param int   $app_id api_apps.id
+ * @return string '' when the job has ended or the site has no secret
+ */
+function ws_assist_job_token($job, $app_id)
+{
+    if (!ws_assist_job_token_open((string) ($job['status'] ?? ''))) {
+        return '';
+    }
+
+    return ws_assist_job_token_make((int) ($job['id'] ?? 0), (int) $app_id, defined('ENCRYPTION_KEY') ? (string) ENCRYPTION_KEY : '');
+}
+
+/**
+ * The kinds of record the API's read routes are about, by the start of the
+ * route's id, longest first: the kind the gate knows and the path value
+ * that holds the record's id ('' for the kind as a whole). Pure.
+ *
+ * @return array prefix => array(type, id param)
+ */
+function ws_assist_api_record_routes()
+{
+    return array(
+        'forms.submission' => array('form', 'submission_id'),
+        'calendars.event'  => array('calendar_event', 'id'),
+        'workspace.tasks'  => array('task', 'id'),
+        'product_groups'   => array('product_group', 'id'),
+        'erp.accounts'     => array('erp_account', 'id'),
+        'erp.invoices'     => array('invoice', 'id'),
+        'erp.waybills'     => array('waybill', 'id'),
+        'erp.receipts'     => array('receipt', 'id'),
+        'erp.quotes'       => array('erp_quote', 'id'),
+        'cart_quotes'      => array('cart_quote', 'id'),
+        'customers'        => array('contact', 'id'),
+        'products'         => array('product', 'id'),
+        'bookings'         => array('booking', 'id'),
+        'orders'           => array('order', 'id'),
+        'offers'           => array('offer', 'id'),
+        'pages'            => array('page', 'id'),
+        'files'            => array('file', 'id'),
+        // A form's own definition is read as the kind: the kind's record
+        // is a submitted form.
+        'forms'            => array('form', ''),
+    );
+}
+
+/**
+ * The record a read route is about: its kind and the id in its path, 0 for
+ * a list or the kind as a whole; null for a route of no kind a job reads.
+ * Pure.
+ *
+ * @param string $route_id
+ * @param array  $path_values name => value
+ * @return array|null array(type, id)
+ */
+function ws_assist_api_record($route_id, $path_values)
+{
+    $route_id = (string) $route_id;
+
+    foreach (ws_assist_api_record_routes() as $prefix => $record) {
+        $prefix = (string) $prefix;
+        $next = substr($route_id, strlen($prefix), 1);
+
+        if ((strpos($route_id, $prefix) !== 0) || !in_array($next, array('.', '_'), true)) {
+            continue;
+        }
+
+        $id = ($record[1] !== '') ? (int) ($path_values[$record[1]] ?? 0) : 0;
+
+        return array($record[0], max(0, $id));
+    }
+
+    return null;
+}
+
+/**
+ * What becomes of a change a job writes, by the gate's answer. Pure.
+ *
+ * @param string $gate ws_assist_gate()
+ * @return string applied | proposed | refused
+ */
+function ws_assist_api_write_answer($gate)
+{
+    if ($gate === 'apply') {
+        return 'applied';
+    }
+
+    return ($gate === 'propose') ? 'proposed' : 'refused';
+}
+
+/**
+ * The job of this call, once its token was checked (ws_assist_api_scope()).
+ *
+ * @param array|null $job
+ * @return array|null ws_assist_jobs row
+ */
+function ws_assist_api_job($job = null)
+{
+    static $current = null;
+
+    if ($job !== null) {
+        $current = $job;
+    }
+
+    return $current;
+}
+
+/**
+ * The 403 of a call outside its job's permission, with its line in the
+ * job's log.
+ *
+ * @param array  $job
+ * @param string $route_id
+ * @param string $type
+ * @param string $action
+ * @param int    $record_id
+ * @param string $field the parameter named, for a change of a write
+ */
+function ws_assist_api_refuse($job, $route_id, $type, $action, $record_id, $field = null)
+{
+    ws_assist_log((int) $job['id'], 'refused', array('tool' => (string) $route_id, 'record_type' => (string) $type, 'action' => (string) $action, 'record_id' => (int) $record_id));
+
+    api_fail(403, 'outside_permission', lang('Outside its permission'), $field);
+}
+
+/**
+ * Narrows a call that carries a job's token to that job, before its
+ * handler runs (api_run(), pg_mcp_route_run()). A call without the token
+ * is left as it is. A token not made for this job and this application,
+ * or for a job that has ended, is refused; a read passes the job's gate
+ * for its record; a write is taken only through the job's own route.
+ *
+ * @param array $route  the route matched
+ * @param array $params its values, validated
+ */
+function ws_assist_api_scope($route, $params)
+{
+    $token = trim((string) api_header(WS_ASSIST_JOB_HEADER));
+
+    if ($token === '') {
+        return;
+    }
+
+    $app = api_current_app();
+    $job_id = ws_assist_job_token_job_id($token);
+    $job = ws_assist_ready() ? ws_assist_job($job_id) : null;
+
+    if (!$job || !ws_assist_job_token_matches($token, $job_id, (int) ($app['id'] ?? 0), defined('ENCRYPTION_KEY') ? (string) ENCRYPTION_KEY : '')) {
+        api_fail(403, 'job_token_invalid', lang('This job token is not valid for this application.'));
+    }
+
+    if (!ws_assist_job_token_open((string) $job['status'])) {
+        api_fail(403, 'job_ended', lang('The job this token was given for has ended.'));
+    }
+
+    ws_assist_api_job($job);
+
+    $route_id = (string) ($route['id'] ?? '');
+
+    // Each change of the job's own route meets the gate there.
+    if ($route_id === WS_ASSIST_API_PROPOSE_ROUTE) {
+        return;
+    }
+
+    $record = ws_assist_api_record($route_id, isset($route['path_values']) ? (array) $route['path_values'] : (array) $params);
+
+    if (((string) ($route['method'] ?? '') !== 'GET') || ($record === null)) {
+        ws_assist_api_refuse($job, $route_id, $record ? $record[0] : '', ((string) ($route['method'] ?? '') === 'GET') ? 'read' : 'write', $record ? $record[1] : 0);
+    }
+
+    if (ws_assist_gate($job, $record[0], 'read', $record[1]) === 'off') {
+        ws_assist_api_refuse($job, $route_id, $record[0], 'read', $record[1]);
+    }
+
+    // A record read by its id is an item of the job, as the job's own
+    // read_record tool makes it (ws_assist_tool_run()).
+    if ($record[1] > 0) {
+        $ref = ws_assist_record_ref(ws_ai_viewer((int) $job['actor_id']), $record[0], $record[1]);
+        $title = $ref ? (string) $ref['label'] : '';
+        $item = ws_assist_item($job, $record[0], $record[1], $title);
+
+        ws_assist_log((int) $job['id'], 'record_read', array('record_type' => $record[0], 'record_id' => $record[1], 'title' => $title), $item);
+    }
+}
+
+/**
+ * The route rows: one route a job's changes are written through, for every
+ * kind ws_change_types() holds.
+ *
+ * @return array
+ */
+function ws_assist_api_routes()
+{
+    return array(
+        array(
+            'id'          => WS_ASSIST_API_PROPOSE_ROUTE,
+            'method'      => 'POST',
+            'path'        => '/workspace/assist-jobs/{id}/changes',
+            'scope'       => 'workspace:write',
+            'handler'     => 'ws_assist_api_changes_propose',
+            'dry_run'     => true,
+            'returns'     => 'WorkspaceAssistJobChanges',
+            'status'      => 201,
+            'summary'     => 'Write record changes of an assistant job',
+            'description' => 'For an assistant handed a flow job with its token (header X-Pinegrap-Job, MCP argument job): each change becomes a change of the job, applied at once or proposed on its card as the job\'s permission says; 403 outside_permission beyond it. Checked as a proposal is (422 naming changes[i]).',
+            'details'     => 'A flow box "Complete with an assistant" may hand its job to an outside assistant with a token made for the job and the application. Every call that carries the token is the job\'s: reads pass the job\'s permission for each record, and writes come here. Each change is checked as a proposal is (422 naming changes[i], nothing kept), then against the job\'s permission with the rights of the person the flow runs for: where the box applies a kind it is written at once in that person\'s name and may be undone for 7 days, where it proposes it waits on the job\'s card for a person, and anything beyond the permission answers 403 outside_permission with nothing kept. The job\'s limit of changes holds (422 limit_reached). The token ends with the job (403 job_ended). ' . ws_api_changes_details('a person deciding on the job\'s card'),
+            'params'      => array(
+                array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+                ws_api_changes_param('a person deciding on the job\'s card', true, false, true),
+            ),
+        ),
+    );
+}
+
+/**
+ * The answer's schema.
+ *
+ * @return array
+ */
+function ws_assist_api_changes_schema()
+{
+    return array(
+        'job_id'  => 'integer',
+        'changes' => 'WorkspaceAssistJobChange[]',
+    );
+}
+
+/**
+ * One change of the answer.
+ *
+ * @return array
+ */
+function ws_assist_api_change_schema()
+{
+    return array(
+        'id'        => 'integer',
+        'type'      => 'string',
+        'action'    => 'string',
+        'record_id' => 'integer',
+        'status'    => 'string',
+    );
+}
+
+/**
+ * A change of the job as the answer gives it.
+ *
+ * @param array $change ws_ai_changes
+ * @return array
+ */
+function ws_assist_api_change_present($change)
+{
+    return array(
+        'id'        => (int) $change['id'],
+        'type'      => (string) $change['record_type'],
+        'action'    => (string) $change['action'],
+        'record_id' => (int) $change['record_id'],
+        'status'    => (string) $change['status'],
+    );
+}
+
+/**
+ * POST /workspace/assist-jobs/{id}/changes: the changes of an outside
+ * assistant's job, each proposed or applied as the job's gate answers, with
+ * its item and its line in the job's log.
+ *
+ * @param array $params
+ */
+function ws_assist_api_changes_propose($params)
+{
+    $job = ws_assist_api_job();
+
+    if (!$job || ((int) $job['id'] !== (int) $params['id'])) {
+        api_fail(403, 'job_token_invalid', lang('Send the token of this job in the X-Pinegrap-Job header.'));
+    }
+
+    $actor = ws_ai_viewer((int) $job['actor_id']);
+
+    if (!$actor) {
+        api_fail(403, 'job_ended', lang('The job this token was given for has ended.'));
+    }
+
+    ws_api_proposal_scopes($params['changes'] ?? array());
+
+    $checked = ws_changes_input($params['changes'] ?? array(), (int) $actor['id'], (int) $job['channel_id'], 0, true);
+
+    if (!$checked['ok']) {
+        api_fail_validation($checked['error'], 'changes');
+    }
+
+    if (empty($checked['rows'])) {
+        api_fail_validation(lang('changes names at least one change.'), 'changes');
+    }
+
+    // The gate for every change before any is kept: one outside the
+    // permission keeps none.
+    foreach ($checked['rows'] as $i => $row) {
+        $names = array();
+
+        foreach ((array) $row['fields'] as $field) {
+            $names[] = (string) ($field['name'] ?? '');
+        }
+
+        if (ws_assist_api_write_answer(ws_assist_gate($job, (string) $row['type'], (string) $row['action'], (int) $row['record_id'], $names)) === 'refused') {
+            ws_assist_api_refuse($job, WS_ASSIST_API_PROPOSE_ROUTE, (string) $row['type'], (string) $row['action'], (int) $row['record_id'], 'changes[' . $i . ']');
+        }
+    }
+
+    // The job's limit of changes, counted as its own loop counts it
+    // (ws_assist_start()): the box's limit held to the site's day.
+    $config = json_decode((string) $job['config'], true);
+    $held = array();
+    $proposed = 0;
+
+    foreach ((array) db_items("SELECT record_type, action, record_id FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "'") as $change) {
+        $held[$change['record_type'] . ':' . $change['action'] . ':' . (int) $change['record_id']] = true;
+        $proposed++;
+    }
+
+    $max = ws_assist_changes_cap((int) (is_array($config) ? ($config['changes_max'] ?? WS_ASSIST_CHANGES_DEFAULT) : WS_ASSIST_CHANGES_DEFAULT), $proposed);
+
+    foreach ($checked['rows'] as $row) {
+        $key = $row['type'] . ':' . $row['action'] . ':' . (int) $row['record_id'];
+        $over = ws_assist_change_refusal($held, $key, $max);
+
+        if ($over !== '') {
+            ws_assist_log((int) $job['id'], 'stopped', array('why' => 'changes'));
+            api_fail(422, 'limit_reached', lang(array('string' => 'This job has reached its limit of {var:1} changes.', 'vars' => array($max))), 'changes');
+        }
+
+        $held[$key] = true;
+    }
+
+    api_dry_run_stop('proposed', 'workspace_assist_job_changes', array('job_id' => (int) $job['id'], 'changes' => count($checked['rows'])));
+
+    // Kept under the job's open request, so a further request's changes
+    // replace the ones waiting for the same records (ws_assist_replace_older());
+    // they are logged here, not again when the request is answered.
+    $request = db_item("SELECT * FROM ws_ai_requests WHERE assist_job_id = '" . (int) $job['id'] . "' AND status IN ('queued', 'sent', 'running') ORDER BY id DESC LIMIT 1");
+
+    if (!is_array($request)) {
+        $request = array('id' => 0, 'channel_id' => (int) $job['channel_id'], 'requested_by' => (int) $actor['id']);
+    }
+
+    $request['assist_job_id'] = (int) $job['id'];
+    $last = (int) db_value("SELECT MAX(id) FROM ws_ai_changes");
+
+    ws_changes_store($request, (int) $job['message_id'], $checked['rows']);
+
+    $out = array();
+
+    foreach ((array) db_items("SELECT * FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "' AND id > '" . $last . "' ORDER BY id") as $change) {
+        $ref = ws_assist_record_ref($actor, (string) $change['record_type'], (int) $change['record_id']);
+        $item = ws_assist_item($job, (string) $change['record_type'], (int) $change['record_id'], $ref ? (string) $ref['label'] : '', 'proposed');
+
+        ws_assist_log((int) $job['id'], 'proposed', array('change' => (int) $change['id'], 'record_type' => (string) $change['record_type'], 'record_id' => (int) $change['record_id']), $item);
+
+        // Where the box's area applies, the change is written now.
+        if (ws_assist_apply_at_once($job, $actor, $change, $item)) {
+            $change['status'] = (string) db_value("SELECT status FROM ws_ai_changes WHERE id = '" . (int) $change['id'] . "'");
+        }
+
+        $out[] = ws_assist_api_change_present($change);
+    }
+
+    ws_message_touch((int) $job['message_id']);
+
+    api_ok(array('job_id' => (int) $job['id'], 'changes' => $out), 201);
+}

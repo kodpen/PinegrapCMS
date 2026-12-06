@@ -301,3 +301,13 @@ function test_ltdp_plan_style_refused()
 	pg_assert_same(array(), $p['widgets']);
 	pg_assert_same(0, $p['writes']);
 }
+
+function test_ltdp_content_region_nodes_read_the_style_collection()
+{
+	require_once(__DIR__ . '/helpers/source_reader.php');
+	// A folder page has no page_style of its own until the run moves it: its
+	// page regions are read in the collection of the style being moved.
+	$read = pg_test_function_source('pg_ltd_content_region_nodes');
+	pg_assert_same(false, strpos($read, 'page.page_style'), 'not by the page\'s own style');
+	pg_assert_same(true, strpos(pg_test_function_source('pg_ltd_plan_facts'), "pg_ltd_content_region_nodes((int)\$p['page_id'], (int)\$s['id'])") !== false, 'the style being moved');
+}

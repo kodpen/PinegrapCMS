@@ -120,3 +120,43 @@ function test_ship_date_adjustment_form_list_fields_count_as_not_given()
 		$_SESSION = $saved;
 	}
 }
+
+// The values the "one adjustment per prefix and method" check binds, from a
+// run with the database stubbed. A shipping method posted as "4.9" was
+// compared as 4.9 with the integer column, so no row matched, while the
+// save writes (int) 4: two adjustments for one pair, and checkout applies
+// one of them at random.
+function ship_date_adjustment_form_test_taken_values($prefix, $method, $id)
+{
+	$file = @tempnam(sys_get_temp_dir(), 'pgsdat');
+
+	if ($file === false) {
+		pg_assert_true(false, 'a temporary file for the stubbed run');
+		return null;
+	}
+
+	$script = '<?php' . "\n"
+		. 'define("PG_FUNCTIONS_DIR", ' . var_export(PG_FUNCTIONS_DIR, true) . ');' . "\n"
+		. '$args = ' . var_export(array($prefix, $method, $id), true) . ';' . "\n"
+		. <<<'PHP'
+function db_q($sql, array $params = array()) { echo json_encode($params); exit; }
+require_once(PG_FUNCTIONS_DIR . '/includes/forms/ship_date_adjustment_form.php');
+pg_ship_date_adjustment_form_taken($args[0], $args[1], $args[2]);
+PHP;
+
+	file_put_contents($file, $script);
+	$out = array();
+	exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($file) . ' 2>&1', $out);
+	@unlink($file);
+
+	$decoded = json_decode(implode("\n", $out), true);
+	pg_assert_true(is_array($decoded), 'the stubbed run answered: ' . implode("\n", $out));
+
+	return $decoded;
+}
+
+function test_ship_date_adjustment_form_taken_compares_the_saved_method()
+{
+	pg_assert_same(array('852', 4), ship_date_adjustment_form_test_taken_values('852', '4.9', null), 'the method as the save writes it');
+	pg_assert_same(array('852', 4, 7), ship_date_adjustment_form_test_taken_values('852', '4', '7'), 'the edited row left out by its id');
+}

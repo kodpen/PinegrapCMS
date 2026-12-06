@@ -7,11 +7,22 @@
 		{ "about": "the lines are balanced, not filled one by one", "text": "aa bb cc dd ee ff", "max": 140, "want": "aa bb cc\ndd ee ff" },
 		{ "about": "of two balanced breaks the last line is the shorter", "text": "aa b cc", "max": 50, "want": "aa b\ncc" },
 		{ "about": "one word stays as it is", "text": "Hello", "max": 10, "want": "Hello" },
-		{ "about": "an empty text stays empty", "text": "", "max": 10, "want": "" }
+		{ "about": "an empty text stays empty", "text": "", "max": 10, "want": "" },
+		{ "about": "Chinese breaks between any two characters, balanced", "text": "这是一个很长的中文句子", "max": 60, "want": "这是一个很长\n的中文句子" },
+		{ "about": "Japanese: no line starts with a closing mark", "text": "あいうえお、かきくけ", "max": 50, "want": "あいうえ\nお、かき\nくけ" },
+		{ "about": "Japanese: no line ends with an opening mark", "text": "これは「テスト」です", "max": 40, "want": "これは\n「テス\nト」です" },
+		{ "about": "a Latin word next to CJK breaks before the first ideograph, not inside", "text": "Pinegrap製品のご案内", "max": 80, "want": "Pinegrap\n製品のご案内" },
+		{ "about": "a CJK line with a space breaks at the space when that is balanced", "text": "夏のセール 今日だけ", "max": 60, "want": "夏のセール\n今日だけ" },
+		{ "about": "Korean is written with spaces: a Hangul word is not broken", "text": "여름할인행사", "max": 30, "want": "여름할인행사" }
+	],
+	"thai": [
+		{ "about": "Thai breaks only where a word ends", "text": "ลดราคาพิเศษวันนี้เท่านั้น", "max": 80, "want": "ลดราคา\nพิเศษ\nวันนี้\nเท่านั้น" },
+		{ "about": "Thai: a greeting in two words", "text": "สวัสดีครับ", "max": 40, "want": "สวัสดี\nครับ" }
 	],
 	"wraps": [
 		{ "about": "one line: the text, then each balanced count of lines", "text": "Big summer sale today", "want": ["Big summer sale today", "Big summer\nsale today", "Big\nsummer\nsale\ntoday"] },
 		{ "about": "two lines: every line wrapped to the widest line's width", "text": "New season\nFresh looks for every day", "want": ["New season\nFresh looks for every day", "New season\nFresh looks\nfor every day", "New\nseason\nFresh\nlooks for\nevery day", "New\nseason\nFresh\nlooks\nfor\nevery\nday"] },
-		{ "about": "one word: nothing to wrap", "text": "Angebot", "want": ["Angebot"] }
+		{ "about": "one word: nothing to wrap", "text": "Angebot", "want": ["Angebot"] },
+		{ "about": "Chinese: each balanced count of lines, down to a character a line", "text": "这是一个很长的中文句子", "want": ["这是一个很长的中文句子", "这是一个很长\n的中文句子", "这是一个\n很长的中\n文句子", "这是一\n个很长\n的中文\n句子", "这是\n一个\n很长\n的中\n文句\n子", "这\n是\n一\n个\n很\n长\n的\n中\n文\n句\n子"] }
 	]
 }

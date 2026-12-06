@@ -16,6 +16,7 @@ module: courses_admin
 ## How is a course edited?
 - `edit_course.php`: name, private folder (only folders whose access, own or inherited, is private), classroom page, "Lessons in order", "Certificate"; a plain table of lessons (page, days after enrolment, quiz form, score needed), add, remove, move up and down. Page selects offer every private folder's pages and the script shows only the chosen folder's.
 - A page the course already uses stays on offer wherever it sits now (`pg_course_folder_pages()`), so a lesson whose page left the folder is not emptied and dropped by the next save.
+- Likewise a quiz a lesson already asks stays in its "Quiz to pass" select when its form is no longer a quiz or its page was deleted (`pg_course_quiz_choices()`): before #13713 the select showed "No quiz" and the next save dropped the quiz unseen.
 - The lessons table (`.pg-course-lessons`, `backend.src.css`): from 768 px fixed columns, the days and score columns as wide as their heading on one line (architect, 2026-11-17); below it each lesson stacks under its labels (page, quiz, days and score, buttons), nothing scrolled sideways at 390.
 - `pg_course_input()` (pure) reads the parallel lists `lesson_id[]`, `lesson_page[]`, `lesson_days[]`, `lesson_quiz[]`, `lesson_score[]`; a row without a page is skipped; a page twice, days outside 0–3650, a quiz without a score from 1 to 100 are refused.
 - Each row posts one value to every list (`pg_course_lesson_row_html()`): a no-quiz score is read-only, never disabled (a disabled field is not posted).
@@ -23,11 +24,10 @@ module: courses_admin
 - Delete removes the course, lessons and progress rows; folder, pages and access stay.
 
 ## Which problems are named? (Z17)
-- `pg_course_problems()` (pure): folder deleted, folder not private (these two close nothing), no lessons, no classroom page, classroom page outside the folder, a lesson whose page left the folder or was deleted.
+- `pg_course_problems()` (pure): folder deleted, folder not private (these two close nothing), no lessons, no classroom page, classroom page outside the folder, a lesson whose page left the folder or was deleted, a lesson whose quiz page is no longer a quiz form or was deleted (`quiz_gone`: no submission gets a score, so no member can do it).
 - A lesson counts only when its page sits right in the course's folder (`pg_course_lesson_in_folder()`); the gate in `pg_course_gate()` lets any other page through.
 
 ## What is the learners list?
-- The view `edit_course.php?id=…&view=learners` (printed list `edit_course_learners`): every member with private access to the folder (`aclfolder_rights` 1) and every member with progress rows, with the enrolment day (first counting order, else the first open), lessons done "n of m", last activity ("Not started yet" in quiet ink for a member who never opened a lesson) and the completion day. Search in the toolbar; "Download CSV" (`&csv=1`, cells through `csv_cell()`).
-- "Reset progress" asks first, then deletes the member's done, first-open and completion rows of the course: the certificate's code no longer checks, and a member given the folder by hand counts their days again from the next open.
+- The view `edit_course.php?id=…&view=learners`, with "Reset progress": `course-learners.md`.
 
 Related: docs/memory/commerce/course-tables.md, docs/memory/commerce/course-gate.md

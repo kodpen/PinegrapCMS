@@ -188,26 +188,24 @@ if (($_GET['submit_data'] ?? '') == 'Export Products') {
                 ' . $liveform->get_warnings() . '
                 ' . $liveform->output_notices() . '
                
-                <nav id="button_bar" class="pg-toolbar navigation" aria-label="' . h(lang('Button Bar')) . '">
-                            <a class="pg-button pg-button-fill" href="add_product.php"><i class="bi bi-plus-circle" aria-hidden="true"></i>' . lang(array('string'=>'Create') ) . '</a>
-                            <a class="btn btn-sm btn-text theme-secondary" href="view_products.php?mode=variant_sets"><i class="bi bi-grid me-2" aria-hidden="true"></i>' . lang('Variant Sets') . '</a>
-                            <a class="btn btn-sm btn-text theme-secondary" href="import_products.php"><i class="bi bi-box-arrow-in-right me-2" aria-hidden="true"></i>' . lang(array('string'=>'Import') ) . '</a>
-                            <form id="export_form" class="disable_shortcut d-inline-block" method="get">
-                                <button type="submit" name="submit_data" value="Export Products" class="btn btn-sm btn-text theme-secondary"><i class="bi bi-file-earmark-arrow-down me-2" aria-hidden="true"></i>' . lang(array('string'=>'Export') ) . '</button>
-                            </form>
-                            <div class="pg-toolbar-grow"></div>
-                            <label class="form-control form-control-sm form-adorn rounded-pill pg-toolbar-search">
-                                <span class="form-adorn-text" aria-hidden="true"><i class="bi bi-search"></i></span>
-                                <input type="search" class="form-ghost" data-pg-list-search="view_products" placeholder="' . h(lang('Search')) . '" aria-label="' . h(lang('Search')) . '">
-                            </label>
-                            ' . pg_list_sort_menu('view_products.php', $view['sort_columns'], $view['sort_levels'], $view['sort_default']) . '
-                            <form id="search_form" action="view_products.php" method="get" class="search_form">
-                                <div class="input-group input-group-sm">
-                                    <label class="input-group-text" title="' . h(lang('Products shown')) . '" for="filter_select"><i class="bi bi-eye" aria-hidden="true"></i></label>
-                                    <select id="filter_select" aria-label="' . h(lang('Products shown')) . '" name="filter" class="form-control" title="' . lang('Products shown') . '" onchange="submit_form(\'search_form\')">' . $output_filter_options . '</select>
-                                </div>
-                            </form>
-                </nav>
+                ' . pg_screen_toolbar(array(
+                    'primary'   => array('label' => lang('Create'), 'url' => 'add_product.php', 'icon' => 'bi-plus-circle'),
+                    'secondary' => array(
+                        '<a class="btn btn-sm btn-text theme-secondary" href="view_products.php?mode=variant_sets"><i class="bi bi-grid me-2" aria-hidden="true"></i>' . lang('Variant Sets') . '</a>',
+                        '<a class="btn btn-sm btn-text theme-secondary" href="import_products.php"><i class="bi bi-box-arrow-in-right me-2" aria-hidden="true"></i>' . lang('Import') . '</a>',
+                        '<form id="export_form" class="disable_shortcut d-inline-block" method="get"><button type="submit" name="submit_data" value="Export Products" class="btn btn-sm btn-text theme-secondary"><i class="bi bi-file-earmark-arrow-down me-2" aria-hidden="true"></i>' . lang('Export') . '</button></form>',
+                    ),
+                    'search'    => array(
+                        pg_list_table_search_box('view_products'),
+                        pg_list_sort_menu('view_products.php', $view['sort_columns'], $view['sort_levels'], $view['sort_default']),
+                        '<form id="search_form" action="view_products.php" method="get" class="search_form">
+                            <div class="input-group input-group-sm">
+                                <label class="input-group-text" title="' . h(lang('Products shown')) . '" for="filter_select"><i class="bi bi-eye" aria-hidden="true"></i></label>
+                                <select id="filter_select" aria-label="' . h(lang('Products shown')) . '" name="filter" class="form-control" title="' . lang('Products shown') . '" onchange="submit_form(\'search_form\')">' . $output_filter_options . '</select>
+                            </div>
+                        </form>',
+                    ),
+                )) . '
                 <form name="form" id="view_products_form" action="edit_products.php" method="post" class="disable_shortcut">
                     ' . get_token_field() . '
                     <input type="hidden" name="action">

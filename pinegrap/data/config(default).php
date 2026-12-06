@@ -103,8 +103,10 @@ const LOCKED_PAGES = array(
    UI / Branding
 ------------------------------ */
 define('LOGO_URL', '/pinegrap/assets/images/logo.png'); // Default logo path
-// Leave undefined to serve assets/css/backend.src.css with a ?v=filemtime
-// cache-bust suffix. Define only to point the control panel at a custom stylesheet.
+// Leave undefined to serve assets/css/backend.min.css (in src mode its sources)
+// with a ?v=filemtime cache-bust suffix. Define only to point the control panel
+// at a custom stylesheet; naming assets/css/backend.src.css also loads the
+// panel's other sources (includes/asset_lists/css/backend.txt) after it.
 // Example: '/pinegrap/assets/css/backend.src.css'
 // define('CONTROL_PANEL_STYLESHEET_URL', '/pinegrap/assets/css/backend.src.css');
 

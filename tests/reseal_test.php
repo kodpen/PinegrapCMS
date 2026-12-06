@@ -418,3 +418,215 @@ function test_reseal_event_tickets_key()
 	pg_assert_same($key, pg_event_tickets_key_open($result['value'], 'new-key'));
 	pg_assert_same('', pg_event_tickets_key_open($result['value'], 'old-key'));
 }
+
+// The supplier feed's download secret, a GitHub channel link's webhook
+// secret, the map tiles key and a prototype link's address are sealed with
+// the site's key too: each is in the registry, under an area with a label,
+// and opens with the new key after a reset.
+function test_reseal_registry_covers_feeds_links_and_tiles()
+{
+	$labels = pg_encryption_key_reset_labels();
+
+	$feed = reseal_test_entry('supplier_feeds', 'secret');
+	pg_assert_true(is_array($feed), 'supplier_feeds.secret');
+
+	if (is_array($feed)) {
+		list($cipher, $iv) = encrypt_string_with_iv(json_encode(array('key' => 'k-1', 'key_param' => 'apikey')), 'old-key');
+		$result = pg_reseal_value($feed, $cipher . ':' . $iv, '', 'old-key', 'new-key');
+		$parts = explode(':', $result['value'], 2);
+
+		pg_assert_same('done', $result['status']);
+		pg_assert_same(array('key' => 'k-1', 'key_param' => 'apikey'), json_decode(decode_ssl_keys($parts[0], $parts[1], 'new-key'), true));
+		pg_assert_true(isset($labels[$feed['area']]), $feed['area']);
+	}
+
+	$link = reseal_test_entry('ws_channel_links', 'secret');
+	pg_assert_true(is_array($link), 'ws_channel_links.secret');
+
+	if (is_array($link)) {
+		$result = pg_reseal_value($link, pg_connect_seal(array('secret' => 'hook-1'), 'old-key'), '', 'old-key', 'new-key');
+
+		pg_assert_same('done', $result['status']);
+		pg_assert_same(array('secret' => 'hook-1'), pg_connect_unseal($result['value'], 'new-key'));
+		pg_assert_same('id', $link['key']);
+	}
+
+	$proto = reseal_test_entry('prototype_links', 'token_secret');
+	pg_assert_true(is_array($proto), 'prototype_links.token_secret');
+
+	if (is_array($proto)) {
+		list($cipher, $iv) = encrypt_string_with_iv('tok-1', 'old-key');
+		$result = pg_reseal_value($proto, $cipher . ':' . $iv, '', 'old-key', 'new-key');
+		$parts = explode(':', $result['value'], 2);
+
+		pg_assert_same('tok-1', decode_ssl_keys($parts[0], $parts[1], 'new-key'));
+		pg_assert_true(isset($labels[$proto['area']]), $proto['area']);
+	}
+
+	$tiles = reseal_test_config_text_entry('place_map_tiles');
+	pg_assert_true(is_array($tiles), 'config_text.place_map_tiles');
+
+	if (is_array($tiles)) {
+		$stored = json_encode(array('url' => 'https://tiles.example.com/{z}/{x}/{y}.png', 'key' => pg_connect_seal(array('key' => 'map-1'), 'old-key')), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+		$result = pg_reseal_value($tiles, $stored, '', 'old-key', 'new-key');
+		$data = json_decode($result['value'], true);
+
+		pg_assert_same('done', $result['status']);
+		pg_assert_same(array('key' => 'map-1'), pg_connect_unseal($data['key'], 'new-key'));
+		pg_assert_contains('https://tiles.example.com/{z}', $result['value']);
+		pg_assert_true(isset($labels[$tiles['area']]), $tiles['area']);
+	}
+}
+
+// An old key longer than 32 characters (set by hand) never sealed a card
+// number: the card is skipped instead of stopping the whole re-seal with the
+// card cipher's "key is too large" error, which left every later area under a
+// key that was already gone. The other kinds still carry over.
+function test_reseal_long_old_key_does_not_stop_the_run()
+{
+	$long = str_repeat('k', 40);
+	$card = encrypt_credit_card_number('4111111111111111', 'other-key');
+
+	pg_assert_same('skipped', pg_reseal_value(array('area' => 'cards', 'kind' => 'card'), $card, '', $long, 'new-key')['status']);
+	$plain = pg_reseal_value(array('area' => 'cards', 'kind' => 'card'), '4111111111111111', '', $long, 'new-key');
+	pg_assert_same('4111111111111111', decrypt_credit_card_number($plain['value'], 'new-key'));
+
+	list($cipher, $iv) = encrypt_string_with_iv('token-1', $long);
+	$result = pg_reseal_value(array('area' => 't', 'kind' => 'iv'), $cipher . ':' . $iv, '', $long, 'new-key');
+	$parts = explode(':', $result['value'], 2);
+
+	pg_assert_same('token-1', decode_ssl_keys($parts[0], $parts[1], 'new-key'));
+}
+
+// A row changed between the run's read and its write: the UPDATE matches no
+// row. The value now in the column may have been sealed with the old key by
+// a request that started before the new key was written (a token refresh),
+// so it is read again and sealed again, never counted done unwritten.
+function test_reseal_row_changed_after_read_is_sealed_again()
+{
+	$entry = array('area' => 't', 'table' => 't', 'column' => 'secret', 'key' => 'id', 'kind' => 'iv', 'where' => "secret <> ''");
+	list($cipher, $iv) = encrypt_string_with_iv('token-1', 'old-key');
+	list($cipher2, $iv2) = encrypt_string_with_iv('token-2', 'old-key');
+	$writes = array();
+
+	$write = function ($entry, $row, $result) use (&$writes) {
+		$writes[] = array($row['reseal_value'], $result['value']);
+
+		return (count($writes) === 1) ? 0 : 1;
+	};
+	$reread = function ($entry, $row) use ($cipher2, $iv2) {
+		return array('reseal_key' => $row['reseal_key'], 'reseal_value' => $cipher2 . ':' . $iv2);
+	};
+
+	$counts = pg_reseal_row($entry, array('reseal_key' => '7', 'reseal_value' => $cipher . ':' . $iv), 'old-key', 'new-key', $write, $reread);
+
+	pg_assert_same(array('done' => 1), $counts);
+	pg_assert_same(2, count($writes));
+	pg_assert_same($cipher2 . ':' . $iv2, $writes[1][0], 'the second write is guarded by the value read again');
+	$parts = explode(':', $writes[1][1], 2);
+	pg_assert_same('token-2', decode_ssl_keys($parts[0], $parts[1], 'new-key'));
+}
+
+// A row the other request sealed with the new key already is left alone;
+// a row deleted meanwhile counts as nothing; a write that fails, or a row
+// that keeps changing, counts as failed.
+function test_reseal_row_write_outcomes()
+{
+	$entry = array('area' => 't', 'table' => 't', 'column' => 'secret', 'key' => 'id', 'kind' => 'iv', 'where' => "secret <> ''");
+	list($cipher, $iv) = encrypt_string_with_iv('token-1', 'old-key');
+	list($cipher_new, $iv_new) = encrypt_string_with_iv('token-3', 'new-key');
+	$row = array('reseal_key' => '7', 'reseal_value' => $cipher . ':' . $iv);
+
+	$zero = function () {
+		return 0;
+	};
+	$sealed_new = function ($entry, $row) use ($cipher_new, $iv_new) {
+		return array('reseal_key' => $row['reseal_key'], 'reseal_value' => $cipher_new . ':' . $iv_new);
+	};
+	$gone = function () {
+		return null;
+	};
+	$same = function ($entry, $row) {
+		return $row;
+	};
+	$failed = function () {
+		return false;
+	};
+	$unused = function () {
+		throw new Exception('not read again');
+	};
+
+	pg_assert_same(array('skipped' => 1), pg_reseal_row($entry, $row, 'old-key', 'new-key', $zero, $sealed_new));
+	pg_assert_same(array(), pg_reseal_row($entry, $row, 'old-key', 'new-key', $zero, $gone));
+	pg_assert_same(array('failed' => 1), pg_reseal_row($entry, $row, 'old-key', 'new-key', $zero, $same));
+	pg_assert_same(array('failed' => 1), pg_reseal_row($entry, $row, 'old-key', 'new-key', $failed, $unused));
+	pg_assert_same(array('skipped' => 1), pg_reseal_row($entry, array('reseal_key' => '7', 'reseal_value' => $cipher_new . ':' . $iv_new), 'old-key', 'new-key', $failed, $unused));
+}
+
+// The new key is on disk before the run starts: a run cut by the time limit
+// or a closed tab would leave every value it had not reached under a key
+// that is gone. The run lifts both before its first read, and a failed read
+// is not the fatal db_items() one.
+function test_reseal_run_keeps_running_to_the_end()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/reseal.php');
+	$run = substr($source, (int) strpos($source, 'function pg_reseal_run('));
+
+	pg_assert_true(function_exists('pg_reseal_keep_running'));
+	$keep = strpos($run, 'pg_reseal_keep_running();');
+	pg_assert_true(($keep !== false) && ($keep < strpos($run, 'foreach ($registry')), 'kept running before the first read');
+	pg_assert_false(strpos($run, 'db_items(') !== false, 'a failed read does not end the request');
+}
+
+// The save's notice names each area by its label: an area without one was
+// shown by its code name ("event_tickets: 1"), untranslated.
+function test_reseal_every_area_has_a_label()
+{
+	$labels = pg_encryption_key_reset_labels();
+
+	foreach (pg_encryption_key_reset_carried_areas(pg_reseal_registry()) as $area) {
+		pg_assert_true(isset($labels[$area]), $area);
+	}
+}
+
+// AES-CBC has no MAC: a value already sealed with the new key opens with the
+// old key to garbage about once in 256 tries. Such a value is found on
+// purpose here; it is skipped and left as it is, not sealed again as garbage.
+function test_reseal_new_key_value_opening_with_old_key_is_skipped()
+{
+	$entry = array('area' => 't', 'table' => 't', 'column' => 'secret', 'key' => 'id', 'kind' => 'iv', 'where' => "secret <> ''");
+	$found = 0;
+
+	for ($i = 0; ($i < 20000) && ($found < 3); $i++) {
+		list($cipher, $iv) = encrypt_string_with_iv('token-' . $i, 'new-key');
+
+		if (pg_ssl_keys_open($cipher, $iv, 'old-key') === null) {
+			continue;
+		}
+
+		$found++;
+		$result = pg_reseal_value($entry, $cipher . ':' . $iv, '', 'old-key', 'new-key');
+		pg_assert_same('skipped', $result['status']);
+		pg_assert_same($cipher . ':' . $iv, $result['value']);
+
+		$own = pg_reseal_value($entry + array('iv_column' => 'secret_iv'), $cipher, $iv, 'old-key', 'new-key');
+		pg_assert_same('skipped', $own['status']);
+	}
+
+	pg_assert_same(3, $found, 'new-key values that open with the old key were found');
+
+	// A binary value under the old key is still sealed again: only a value
+	// that opens to text with the new key is taken as sealed with it.
+	list($cipher, $iv) = encrypt_string_with_iv(random_bytes(32), 'old-key');
+	pg_assert_same('done', pg_reseal_value($entry, $cipher . ':' . $iv, '', 'old-key', 'new-key')['status']);
+}
+
+function test_reseal_is_text()
+{
+	pg_assert_true(pg_reseal_is_text('JBSWY3DPEHPK3PXP'));
+	pg_assert_true(pg_reseal_is_text("{\"a\":\"Şirket\"}\n\t"));
+	pg_assert_true(pg_reseal_is_text(''));
+	pg_assert_false(pg_reseal_is_text("abc\x00def"));
+	pg_assert_false(pg_reseal_is_text("abc\x1bdef"));
+	pg_assert_false(pg_reseal_is_text("abc\xC3\x28"));
+}

@@ -5,7 +5,8 @@ module: page_vitals
 ---
 
 ## What is measured, and how is it sent?
-- `assets/js/pg_vitals.src.js` (bundle `pg_vitals.min.js`): LCP (last `largest-contentful-paint` entry), INP (longest `event` duration with an `interactionId`, `durationThreshold` 40, plus `first-input`), CLS (largest session window: shifts < 1 s apart, window < 5 s, no recent input). All observers `buffered: true`.
+- `assets/js/pg_vitals.src.js` (bundle `pg_vitals.min.js`): LCP (see below), INP (longest `event` duration with an `interactionId`, `durationThreshold` 40, plus `first-input`), CLS (largest session window: shifts < 1 s apart, window < 5 s, no recent input). All observers `buffered: true`.
+- LCP is the last entry painted before the page was first hidden, less a prerendered page's `activationStart`; none for a page hidden before it painted (a background tab), whose wait was sent as LCP until 2026-12-05.
 - Sent once on `visibilitychange` hidden or `pagehide` with `navigator.sendBeacon`: `vp` page id, `vs` signature, `v` = `lcp,inp,cls,device` (ms, ms, CLS × 1000; an unmeasured figure is empty). Device by `innerWidth`: < 768 mobile, < 1024 tablet, else desktop. A page back from the back-forward cache sends nothing more (`pageshow` persisted). No `sendBeacon`, no figures.
 - The connection kind the plan named is not sent: #5040's table has no column for it.
 

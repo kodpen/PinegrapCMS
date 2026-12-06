@@ -22,7 +22,7 @@ Orders, cart, checkout, shipping, products and variants, express order.
 
 ## Clusters
 
-- `carrier-label-*`: 15 files; start at `carrier-label-overview.md`.
+- `carrier-label-*`: 19 files; start at `carrier-label-overview.md`.
 - `counter-sale-*`: 9 files.
 - `customer-rhythm-*`: 7 files; start at `customer-rhythm.md`.
 - `delivery-tower-*`: 8 files; start at `delivery-tower.md`.
@@ -33,7 +33,7 @@ Orders, cart, checkout, shipping, products and variants, express order.
 - `order-completion-*`: 10 files; start at `order-completion.md`.
 - `order-returns-*`: 14 files; start at `order-returns.md`.
 - `order-screen-*`: 8 files.
-- `orders-list-*`: 7 files.
+- `orders-list-*`: 9 files.
 - `payment-driver-*`: 10 files; start at `payment-drivers.md`.
 - `pick-pack-*`: 9 files; start at `pick-pack.md`.
 - `product-price-*`: 6 files.

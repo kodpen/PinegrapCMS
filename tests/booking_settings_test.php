@@ -61,6 +61,29 @@ function test_booking_settings_policy_defaults_and_bounds()
 	pg_assert_same(30, pg_booking_settings_policy_read('{"lead_minutes":30}')['lead_minutes']);
 }
 
+// The rule boxes as posted: an empty box keeps the stored value, a box with
+// a minus sign, a decimal, text or a value out of range is refused with its
+// bounds instead of saved as its lowest value.
+function test_booking_settings_policy_numbers()
+{
+	$stored = pg_booking_settings_policy_clean(array('lead_minutes' => 90, 'horizon_days' => 120, 'hold_minutes' => 15, 'cancel_hours' => 48));
+
+	$numbers = pg_booking_settings_policy_numbers(array('lead_minutes' => '', 'horizon_days' => '', 'hold_minutes' => null, 'cancel_hours' => ' '), $stored);
+
+	pg_assert_same(array('lead_minutes' => 90, 'horizon_days' => 120, 'hold_minutes' => 15, 'cancel_hours' => 48), $numbers['values'], 'an empty box keeps the stored value');
+	pg_assert_same(array(), $numbers['bad']);
+
+	$numbers = pg_booking_settings_policy_numbers(array('lead_minutes' => '30', 'horizon_days' => '730', 'hold_minutes' => '2', 'cancel_hours' => '0'), $stored);
+
+	pg_assert_same(array('lead_minutes' => 30, 'horizon_days' => 730, 'hold_minutes' => 2, 'cancel_hours' => 0), $numbers['values']);
+	pg_assert_same(array(), $numbers['bad']);
+
+	$numbers = pg_booking_settings_policy_numbers(array('lead_minutes' => '-5', 'horizon_days' => '0', 'hold_minutes' => '1.5', 'cancel_hours' => 'abc'), $stored);
+
+	pg_assert_same(array('lead_minutes' => array(0, 43200), 'horizon_days' => array(1, 730), 'hold_minutes' => array(2, 60), 'cancel_hours' => array(0, 720)), $numbers['bad'], 'each refused box with its bounds');
+	pg_assert_same(array('horizon_days' => array(1, 730)), pg_booking_settings_policy_numbers(array('horizon_days' => '731'), $stored)['bad'], 'above the top is refused');
+}
+
 // The widget's texts: known keys only, no markup, bounded; empty means the
 // widget's own wording.
 function test_booking_settings_texts_clean()
@@ -75,6 +98,56 @@ function test_booking_settings_texts_clean()
 
 	pg_assert_same(array('title' => 'Book a visit', 'intro' => str_repeat('a', 500)), $texts);
 	pg_assert_same(array('title', 'intro', 'done', 'taken'), array_keys(pg_booking_settings_text_fields()));
+}
+
+// A "<" that opens no tag is text: "We <3 you" and "Kids <12" keep it and
+// what follows; a real tag is still taken out.
+function test_booking_settings_lone_angle_bracket_kept()
+{
+	pg_assert_same(array('done' => 'We <3 you, see you soon', 'taken' => 'Under <5 min: a < b now'), pg_booking_settings_texts_clean(array(
+		'done'  => 'We <3 you, see you soon',
+		'taken' => 'Under <5 min: a < b <i><i>now</i>',
+	)));
+
+	$values = pg_booking_settings_service_clean(array('name' => 'Kids <12', 'description' => 'Price<100 <script>x</script>', 'length' => '30'))['values'];
+
+	pg_assert_same('Kids <12', $values['name']);
+	pg_assert_same('Price<100 x', $values['description']);
+	pg_assert_same('Book', pg_booking_settings_texts_clean(array('title' => '<b>Book</b><!-- x -->'))['title']);
+	pg_assert_same('Hialert(1)', pg_booking_settings_plain("Hi<<b>script>alert(1)</b>", 100), 'a tag left behind by taking one out is taken out too');
+	pg_assert_same('Hiscript>x', pg_booking_settings_plain("Hi\x01script>x", 100));
+}
+
+// The deposit picker lists the products a service's deposit already names
+// beside the first 2000: one past them was drawn as "No product", and the
+// pane's Save was refused with "Choose the product" on a product it could
+// not choose.
+function test_booking_settings_deposit_products_keep_named()
+{
+	$listed = array(3 => 'Apple', 1 => 'Banana');
+	$named = array(9 => 'Zucchini deposit', 1 => 'Banana');
+
+	pg_assert_same(array(3 => 'Apple', 1 => 'Banana', 9 => 'Zucchini deposit'), pg_booking_settings_deposit_merge($listed, $named));
+	pg_assert_same(array(2 => 'apple', 3 => 'Banana'), pg_booking_settings_deposit_merge(array(3 => 'Banana'), array(2 => 'apple')), 'by name, any case');
+	pg_assert_same(array(), pg_booking_settings_deposit_merge(array(), array()));
+}
+
+// The Reminders box as posted: a figure that is no whole number from 1 to
+// 168, or a fourth one, is refused rather than dropped, which saved "24. 2"
+// as a reminder 2 hours before only and "1 day" as no reminder at all.
+function test_booking_settings_reminders_bad()
+{
+	pg_assert_false(pg_booking_settings_reminders_bad(''), 'empty sends none');
+	pg_assert_false(pg_booking_settings_reminders_bad(' 24, 2 '));
+	pg_assert_false(pg_booking_settings_reminders_bad('168;1 24'));
+	pg_assert_false(pg_booking_settings_reminders_bad('24, 24, 2'), 'a repeat is one reminder');
+	pg_assert_true(pg_booking_settings_reminders_bad('24. 2'));
+	pg_assert_true(pg_booking_settings_reminders_bad('1 day'));
+	pg_assert_true(pg_booking_settings_reminders_bad('0'));
+	pg_assert_true(pg_booking_settings_reminders_bad('200, 2'));
+	pg_assert_true(pg_booking_settings_reminders_bad('-2'));
+	pg_assert_true(pg_booking_settings_reminders_bad('48, 24, 2, 1'), 'up to three');
+	pg_assert_true(pg_booking_settings_reminders_bad(array('x')));
 }
 
 // A price box reads both ways of writing a decimal and stores minor units.
@@ -327,6 +400,13 @@ function test_booking_settings_staff_line()
 	pg_assert_same('Takes no bookings · 1 service · Mon, Wed', pg_booking_settings_staff_line(array('enabled' => 0, 'service_ids' => '[3]', 'hours' => '{"1":[["09:00","17:00"]],"3":[["09:00","17:00"]]}'), array(3)));
 	pg_assert_same('Takes bookings · No service · Mon–Wed, Sat, Sun', pg_booking_settings_staff_line(array('enabled' => 1, 'service_ids' => '[]', 'hours' => '{"1":[["09:00","17:00"]],"2":[["09:00","17:00"]],"3":[["09:00","17:00"]],"6":[["10:00","14:00"]],"7":[["10:00","14:00"]]}'), array(3)));
 	pg_assert_same('Takes bookings · 1 service · No weekly hours', pg_booking_settings_staff_line(array('enabled' => 1, 'service_ids' => '[3]', 'hours' => '{}'), array(3)));
+
+	// A week that starts on Sunday reads its days in the grid's order.
+	$sunday = array('enabled' => 1, 'service_ids' => '[3]', 'hours' => '{"7":[["09:00","17:00"]],"1":[["09:00","17:00"]],"2":[["09:00","17:00"]],"3":[["09:00","17:00"]],"4":[["09:00","17:00"]]}');
+
+	pg_assert_same('Takes bookings · 1 service · Sun–Thu', pg_booking_settings_staff_line($sunday, array(3), 0), 'Sunday to Thursday is one run');
+	pg_assert_same('Takes bookings · 1 service · Mon–Thu, Sun', pg_booking_settings_staff_line($sunday, array(3), 1), 'in a Monday week Sunday comes last');
+	pg_assert_same('Takes bookings · 1 service · Mon, Wed, Sat', pg_booking_settings_staff_line(array('enabled' => 1, 'service_ids' => '[3]', 'hours' => '{"6":[["09:00","17:00"]],"1":[["09:00","17:00"]],"3":[["09:00","17:00"]]}'), array(3), 0), 'Saturday ends a Sunday week');
 }
 
 // A service's row says its length, its price and whether it can be booked.
@@ -416,7 +496,7 @@ function test_booking_settings_staff_rows_and_drawers()
 	pg_assert_contains("lang('Add a staff member')", $pane);
 	pg_assert_contains('pg_settings_drawer($drawer, h($member[\'person\'])', $pane);
 	pg_assert_contains('pg_booking_settings_member_drawer(\'new\')', $pane);
-	pg_assert_contains('pg_booking_settings_staff_line($member, $booking_service_ids)', $pane);
+	pg_assert_contains('pg_booking_settings_staff_line($member, $booking_service_ids, $booking_first_day)', $pane);
 	pg_assert_contains('href="#settings/workspace_team/pgset-ws-calendar"', $pane);
 	pg_assert_contains("\$booking_hours_grid('booking_staff[new]'", $pane);
 	pg_assert_contains('data-pg-booking-hours="', $pane);
@@ -472,6 +552,13 @@ function test_booking_settings_messages()
 
 	pg_assert_same(false, $messages['warning']);
 	pg_assert_same('0 of 4 mails · 0 of 4 texts', $messages['line']);
+
+	// Reminders left empty: a switched-on reminder mail or text sends nothing.
+	$messages = pg_booking_settings_messages(array('booking_confirmed', 'booking_reminder'), array('booking_reminder'), array());
+
+	pg_assert_same('Goes out when confirmed · Reminder: Not sent', $messages['rows']['mails']['line']);
+	pg_assert_same('Nothing is sent', $messages['rows']['texts']['line']);
+	pg_assert_same(false, $messages['warning']);
 }
 
 // The pane draws the Messages row as value rows leading to the campaign

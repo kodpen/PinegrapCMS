@@ -230,7 +230,7 @@ function get_form_list_view($properties) {
                             $sql_viewer_filters .= " OR ";
                         }
 
-                        $sql_viewer_filters .= "((SELECT form_data.data FROM form_data WHERE (form_data.form_id = forms.id) AND (form_data.form_field_id = '" . $submitter_field_id . "') LIMIT 1) = '" . escape(USER_EMAIL_ADDRESS) . "')";
+                        $sql_viewer_filters .= pg_viewer_email_match_sql("(SELECT form_data.data FROM form_data WHERE (form_data.form_id = forms.id) AND (form_data.form_field_id = '" . $submitter_field_id . "') LIMIT 1)", USER_EMAIL_ADDRESS);
                     }
                 }
 
@@ -266,7 +266,7 @@ function get_form_list_view($properties) {
                                     AND
                                     (
                                         (watchers.user_id = '" . USER_ID . "')
-                                        OR (watchers.email_address = '" . escape(USER_EMAIL_ADDRESS) . "')
+                                        OR " . pg_viewer_email_match_sql('watchers.email_address', USER_EMAIL_ADDRESS) . "
                                     )
                                 LIMIT 1)
                             )";

@@ -1,0 +1,15 @@
+---
+name: list-table-phone-card-values
+description: The phone card below 768 px: a .text-nowrap cell wraps instead of being cut; the card's "Details" moves focus into the sheet, Escape closes it, focus comes back to the button
+module: list_table
+---
+
+## Why did long names end in "…" on a phone card?
+- Many lists print the name cell with `align-middle text-nowrap` (All Styles, Pages, Products and the other `pg_list_cell()` lists). `.text-nowrap` is an unlayered utility, so it beat the card's `white-space: normal` in `@layer custom`: "emailer-inline_order_shipped(custom)" showed as "emailer-inline_order_sh…" though the card shows a value whole (`list-table-phone.md`).
+- Now the phone block of `backend.src.css` has `td.text-nowrap { white-space: normal !important; }`, as `.text-end` is beaten there. From 768 px the list keeps one line. Pinned by `tests/list_table_phone_label_test.php` (bug hunt, #13122).
+
+## Where does focus go when a card's "Details" opens the sheet?
+- Into the sheet, on its Close button: before, focus stayed on the card's button under the sheet, and a keyboard or screen reader user went on through the covered list.
+- Close or Escape (inside the sheet, below 1024 px) closes it and gives focus back to the card's "Details" while that button is still on the page, else to the bar's Details switch: the pure `detailsReturn(trigger, switch)` in `assets/js/pg_list_table.js`, Node test `test_list_table_js_details_return`. Close from the bar's own switch still returns to the switch.
+
+Related: docs/memory/ui/list-table-phone.md, docs/memory/ui/list-table-details-narrow.md

@@ -46,7 +46,9 @@ function _pg_offer_days_left($end_date, $today)
         return null;
     }
 
-    return max(0, (int) ceil((strtotime($end_date) - strtotime($today)) / 86400));
+    // Both dates are read as UTC midnights: in the site's zone a range that
+    // crosses a clock change is an hour longer or shorter than its days.
+    return max(0, (int) round((strtotime($end_date . ' 00:00:00 UTC') - strtotime($today . ' 00:00:00 UTC')) / 86400));
 }
 
 // ── Type registries ──────────────────────────────────────────────────────
@@ -171,6 +173,26 @@ function _pg_offer_action_tiers($actions)
         }
     }
     return array();
+}
+
+// The editor's actions with the offer's ladder handed to the order discount
+// it belongs to: the first one in percent. Checkout reads the ladder for a
+// percentage only (pg_offer_order_discount_value()), and the editor saves it
+// only from one (_pg_offer_validate()); given to an amount discount listed
+// first, it showed on that row, the percent row read as a flat rate, and the
+// next save dropped the ladder.
+function _pg_offer_actions_with_tiers($actions, $tiers)
+{
+    if (!$tiers) {
+        return $actions;
+    }
+    foreach ($actions as $i => $action) {
+        if (($action['type'] == 'discount order') && ($action['unit'] == 'percent')) {
+            $actions[$i]['tiers'] = $tiers;
+            break;
+        }
+    }
+    return $actions;
 }
 
 // The third target for a product discount arrived with the same upgrade.
@@ -440,16 +462,11 @@ function _pg_offer_load($offer_id)
         WHERE offers_offer_actions_xref.offer_id = '" . e($offer_id) . "'
         ORDER BY offer_actions.id");
     if ($rows) {
-        $tiers_given = false;
         foreach ($rows as $row) {
-            $action = _pg_offer_action_from_row($row);
-            if (($action['type'] == 'discount order') && $tiers && !$tiers_given) {
-                $action['tiers'] = $tiers;
-                $tiers_given = true;
-            }
-            $actions[] = $action;
+            $actions[] = _pg_offer_action_from_row($row);
         }
     }
+    $actions = _pg_offer_actions_with_tiers($actions, $tiers);
 
     $open_ended = ($offer['end_date'] == PG_OFFER_OPEN_END_DATE) && ($offer['start_date'] <= date('Y-m-d'));
 
@@ -1990,15 +2007,9 @@ function _pg_offer_sentences($offer_ids)
         $offer_actions = isset($actions[$offer_id]) ? $actions[$offer_id] : array();
         if (isset($extra[$offer_id])) {
             foreach ($extra[$offer_id] as $condition_row) {
-                if ($condition_row['type'] != 'tiers') {
-                    continue;
-                }
-                $ladder = _pg_offer_tiers_parse($condition_row['text_value']);
-                foreach ($offer_actions as $i => $offer_action) {
-                    if (($offer_action['type'] == 'discount order') && $ladder) {
-                        $offer_actions[$i]['tiers'] = $ladder;
-                        break;
-                    }
+                if ($condition_row['type'] == 'tiers') {
+                    $offer_actions = _pg_offer_actions_with_tiers($offer_actions, _pg_offer_tiers_parse($condition_row['text_value']));
+                    break;
                 }
             }
         }

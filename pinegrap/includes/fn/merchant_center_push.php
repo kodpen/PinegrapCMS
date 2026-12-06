@@ -37,10 +37,20 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 // for it (pg_product_feed_item()): the stored price, the offer price only when
 // it undercuts it, the feed's availability. A product switched off or flagged
 // out of stock is offered as out of stock until the next fetch drops it.
-function pg_merchant_push_item($product, $sale_price, $currency)
+// $market is the market the feeds are priced in (pg_product_feed_market(),
+// null for the base currency) and $fixed the product's fixed price there:
+// the price is moved into the market as the feed moves it, in its currency.
+function pg_merchant_push_item($product, $sale_price, $currency, $fixed = null, $market = null)
 {
     $price = (int) $product['price'];
     $offer = ($sale_price === null) ? 0 : (int) round((float) $sale_price);
+    $offer = (($offer > 0) && ($offer < $price)) ? $offer : null;
+
+    $priced = pg_product_feed_market_prices($price, $offer, $fixed, $market);
+
+    if (is_array($market)) {
+        $currency = $market['currency'];
+    }
 
     $availability = pg_product_feed_availability($product);
 
@@ -50,8 +60,8 @@ function pg_merchant_push_item($product, $sale_price, $currency)
 
     return array(
         'id'           => (string) (int) $product['id'],
-        'price'        => $price,
-        'sale_price'   => (($offer > 0) && ($offer < $price)) ? $offer : null,
+        'price'        => $priced['price'],
+        'sale_price'   => $priced['sale_price'],
         'currency'     => strtoupper(trim((string) $currency)),
         'availability' => $availability,
     );
@@ -312,6 +322,41 @@ function pg_merchant_map_refresh($account_id = 0)
     $result['removed'] = count($diff['remove']);
 
     return $result;
+}
+
+// Queues once more every product pushed before, at the lowest priority, so
+// the supplemental source follows what changes without a product being
+// written: an offer that starts, ends or is edited, a market's exchange rate.
+// The source's values win over the daily fetch, so a sale price pushed while
+// an offer ran would otherwise stay in Merchant Center after it ended. A
+// product already waiting gets no second row. Answers the rows written.
+function pg_merchant_requeue_pushed($account_id = 0)
+{
+    if ($account_id <= 0) {
+        $row = pg_merchant_account_row();
+
+        if (!$row || ($row['status'] !== 'active')) {
+            return 0;
+        }
+
+        $account_id = (int) $row['id'];
+    }
+
+    db("INSERT INTO marketplace_sync_queue
+            (account_id, product_id, operation, priority, status, run_after, created_timestamp, updated_timestamp)
+        SELECT marketplace_product_map.account_id, marketplace_product_map.product_id, 'stock_price', 9, 'waiting', 0,
+            UNIX_TIMESTAMP(), UNIX_TIMESTAMP()
+        FROM marketplace_product_map
+        WHERE (marketplace_product_map.account_id = '" . e((int) $account_id) . "')
+          AND (marketplace_product_map.status = 'active')
+          AND (marketplace_product_map.last_pushed > 0)
+          AND NOT EXISTS (SELECT 1 FROM marketplace_sync_queue AS waiting
+            WHERE (waiting.account_id = marketplace_product_map.account_id)
+              AND (waiting.product_id = marketplace_product_map.product_id)
+              AND (waiting.operation = 'stock_price')
+              AND (waiting.status = 'waiting'))");
+
+    return max(0, (int) mysqli_affected_rows(db::$con));
 }
 
 /* ---------------------------------------------------------------------------

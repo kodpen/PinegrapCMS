@@ -987,6 +987,17 @@
         // "plain" keeps the screens that never passed the translated names:
         // English, Sunday first.
         var plain = el.getAttribute(HOOKS.date) === 'plain', lang = plain ? 'en' : locale(), now = read();
+        // A read-only box opens no calendar, as the browser's own picker
+        // stays shut on a read-only input. Bound before the calendar's
+        // listeners on the box, so its focus, click and keys never reach
+        // them while the box is shut; asked on each event, so a box that
+        // turns read-only or back later follows.
+        var shutOff = function (event) {
+            if (isShut(box)) {
+                event.stopImmediatePropagation();
+            }
+        };
+        ['focus', 'click', 'keydown'].forEach(function (type) { box.addEventListener(type, shutOff); });
         var control = DT.attach(box, {
             mode: mode,
             iso: now.iso,
@@ -999,7 +1010,11 @@
             host: function (b) {
                 return window.pgUI && window.pgUI.overlayHost ? window.pgUI.overlayHost(b) : null;
             },
-            onPick: onPick
+            onPick: function (iso, time) {
+                if (!isShut(box)) {
+                    onPick(iso, time);
+                }
+            }
         });
         // Typed text moves the calendar to it when the box is left; text
         // that is not a date or a time is kept for the server to refuse.
@@ -1012,8 +1027,42 @@
         box.addEventListener('change', typed);
         box.pgCalendar = {
             control: control,
-            off: function () { box.removeEventListener('change', typed); }
+            off: function () {
+                box.removeEventListener('change', typed);
+                ['focus', 'click', 'keydown'].forEach(function (type) { box.removeEventListener(type, shutOff); });
+            }
         };
+    }
+
+    // A field nobody may change: disabled, or read-only by its own markup or
+    // screen. The Site Settings guard against password managers shuts every
+    // text field read-only until a person reaches it and marks it
+    // data-pgro; that one is open.
+    function isShut(field) {
+        return !!field.disabled || (!!field.readOnly && !field.hasAttribute('data-pgro'));
+    }
+
+    // The box people use takes the hidden field's disabled and read-only
+    // state; a box the password-manager guard holds shut keeps its mark
+    // until a person reaches it. A calendar open when the field shuts is
+    // closed.
+    function followShut(el, box) {
+        box.disabled = !!el.disabled;
+        if (el.readOnly && !el.hasAttribute('data-pgro')) {
+            box.readOnly = true;
+            box.removeAttribute('data-pgro');
+        } else if (!box.hasAttribute('data-pgro')) {
+            box.readOnly = false;
+        }
+        var c = box.pgCalendar;
+        if (c && isShut(box)) {
+            var inline = box.nextElementSibling;
+            if (inline && inline.classList && inline.classList.contains('pg-date-inline')) {
+                inline.hidden = true;
+            } else if (c.control.calendar && c.control.calendar.context && c.control.calendar.context.isShowInInputMode && c.control.calendar.hide) {
+                c.control.calendar.hide();
+            }
+        }
     }
 
     function disposeCalendar(box) {
@@ -1197,7 +1246,7 @@
         box.type = 'text';
         box.className = partClasses(el, [mode === 'time' ? 'pg-time-box' : (mode === 'date' ? 'pg-date-box' : 'pg-datetime-box')]);
         box.setAttribute('autocomplete', 'off');
-        box.disabled = !!el.disabled;
+        followShut(el, box);
         // A field named only by its own attributes (a toolbar date) passes
         // them to the box people use, and so does the help a screen tied to
         // it: pgBindFieldHelp() leaves date and time hooks alone.
@@ -1227,7 +1276,16 @@
             box.value = shownParts(iso, time || '00:00', mode);
             writeParts(el, box, mode);
         }, boundsOf(el));
-        box.addEventListener('change', function () { writeParts(el, box, mode); });
+        box.addEventListener('change', function (event) {
+            writeParts(el, box, mode);
+            // The person typed into the box, not into the hidden field this
+            // writes: the Site Settings guard against password managers
+            // takes an untyped change of that field for a fill and puts it
+            // back before the save unless it is told whose it is.
+            if (event && event.isTrusted && typeof window.pgSettingsAdopt === 'function') {
+                window.pgSettingsAdopt([el]);
+            }
+        });
     }
 
     function drawDateTime(el) {
@@ -1239,12 +1297,12 @@
     }
 
     // A value written into the hidden field: the box and the calendar show it,
-    // and the box follows the field's disabled state.
+    // and the box follows the field's disabled and read-only state.
     function showParts(el) {
         var p = el.pgParts;
         if (p) {
-            p.box.disabled = !!el.disabled;
             fillParts(el);
+            followShut(el, p.box);
             var r = readParts(p.box.value, p.mode);
             if (p.box.pgCalendar) {
                 p.box.pgCalendar.control.set(r.iso, r.time);
@@ -1743,7 +1801,8 @@
             }
             write(el, 'date', storeText(storeOf(el), 'date', /^\d{4}-\d{2}-\d{2}$/.test(String(iso || '')) && formatDate(iso) ? iso : '', ''));
         },
-        // After a script wrote the field's value or disabled state itself:
+        // After a script wrote the field's value, disabled or read-only
+        // state itself:
         // the widget shows them, no change is fired.
         refresh: refresh,
         parse: parseDate,

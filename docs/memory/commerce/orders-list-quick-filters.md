@@ -5,7 +5,7 @@ module: order_list
 ---
 
 ## What do the quick filters list?
-- A segmented control (`pg-seg pg-seg-wrap`) under the bar, above the figure strip, each with its count (`pg_order_list_quick_html()`).
+- A segmented control (`pg-seg pg-seg-wrap`) under the bar, above the figure strip, each with its count (`pg_order_list_quick_html()`). Below 768 px it is one line that scrolls sideways, no scrollbar (`.pg-seg.pg-seg-wrap.pg-orders-quick`, #13286); it had wrapped to two or three rows.
 - Awaiting payment: `pg_order_awaiting_payment()` (bank transfer or a pending method, `paid_at = 0`, complete or exported) with a total above zero, as the Payment pill. Off (`1 = 0`) before `orders.paid_at`.
 - To ship: complete or exported, not awaiting payment, with an address, no address shipped or delivered (a partly shipped address still counts as to ship).
 - Shipped, Delivered: the order's Shipping pill reads Shipped (every address shipped, not all delivered), Delivered (every address delivered).

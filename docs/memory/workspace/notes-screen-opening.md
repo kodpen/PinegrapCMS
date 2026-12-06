@@ -5,6 +5,7 @@ description: Which note My Notes opens on (address, the note last open, else the
 
 ## Which note does My Notes open on?
 - `?note=` in the address wins (a link, a channel, a search hit), listed or not; `?group=` and `?new=` keep their own start.
+- A `?note=` the server refuses (deleted, share taken back, not found) shows its toast, then the screen opens as with no address (`openFirst()`), and `?note=` is taken off the address (`remember(0)`); the note card is never left empty. A `note_locked` answer shows the lock pane instead. Issue #13141, fixed by #13154.
 - Else the note last open in this browser (`localStorage` `pg_ws_notes_open_<person id>`) while it is still listed; else the first of the list as ordered in ⋯ (pinned first), My notes before Shared with me.
 - Chosen by `firstOpen()` in `assets/js/workspace_note_list.js`, called from `openFirst()` in `startNotes()`; tested in `tests/workspace_note_list_test.php`. No table, column or endpoint.
 

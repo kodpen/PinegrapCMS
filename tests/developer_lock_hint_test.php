@@ -33,7 +33,7 @@ function test_developer_lock_hint_view_log_switch_gets_focus_back()
 {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_log.php');
 
-	pg_assert_true(preg_match('/if \(!isset\(\$_POST\[\'delete_all_site_logs\'\]\) && !isset\(\$_POST\[\'delete_all_error_logs\'\]\)\) \{\s*\$redirect_query = \'\?focus=error_log_toggle\';/', $source) === 1,
+	pg_assert_true(preg_match('/if \(!isset\(\$_POST\[\'delete_all_site_logs\'\]\) && !isset\(\$_POST\[\'delete_all_error_logs\'\]\) && !isset\(\$_POST\[\'delete_js_errors\'\]\)\) \{\s*\$redirect_query = \'\?focus=error_log_toggle\';/', $source) === 1,
 		'only the switch post asks for focus');
 	pg_assert_contains("/view_log.php' . \$redirect_query);", $source,
 		'the redirect carries the focus target');

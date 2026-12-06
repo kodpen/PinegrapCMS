@@ -4,7 +4,8 @@
  *
  * Site Settings - what Assistants and agents writes: Claude's and Pinegrap
  * AI's connections, the voice message transcripts and spoken answers
- * (ws_voice_*) and the bulk delete switch with the pane's Save, an agent
+ * (ws_voice_*), the bulk delete switch and the assistant jobs of flows
+ * (ws_assist_*, "Stop all" as ws_assist_stop_all) with the pane's Save, an agent
  * from its drawer
  * (ws_agent_save, value its id, 0 for a new one), then the job of the card
  * button that asked for the save: Claude's (ws_claude_test,
@@ -148,6 +149,18 @@ if ($ws_bulk !== null) {
     ws_bulk_settings_save($ws_bulk);
 }
 
+// Assistant jobs in flows: the hidden ws_assist_card says the card was
+// posted, as its switches are not when off. Written only when it differs.
+if ($ws_admin && (post_value('ws_assist_card') !== null) && function_exists('ws_assist_ready') && ws_assist_ready()) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_site_card.php');
+
+    $ws_refused = ws_assist_site_card_save(ws_assist_site_input($_POST, ws_assist_site_settings()));
+
+    if ($ws_refused !== '') {
+        $liveform->add_warning($ws_refused);
+    }
+}
+
 // Canvas templates: the hidden ws_canvas_templates_card says the card was
 // posted; a template whose box is unticked is taken off the list.
 if ($ws_admin && (post_value('ws_canvas_templates_card') !== null)) {
@@ -177,6 +190,14 @@ foreach (array('ai_test', 'ai_key_create') as $ws_action) {
         ws_ai_settings_post($ws_viewer, $ws_action, $liveform, $user, true);
         break;
     }
+}
+
+// "Stop all" of Assistant jobs in flows, after the pane is saved.
+if ($ws_admin && (post_value('ws_assist_stop_all') !== null) && function_exists('ws_assist_ready') && ws_assist_ready()) {
+    $ws_count = ws_assist_site_stop_all((int) $ws_viewer['id']);
+
+    log_activity(lang(array('string' => 'every assistant job of the flows was stopped ({var:1})', 'vars' => $ws_count)), (string) ($_SESSION['sessionusername'] ?? ''));
+    $liveform->add_notice(($ws_count > 0) ? lang(array('string' => '{var:1} assistant jobs were stopped. What was done stays.', 'vars' => $ws_count)) : lang('No assistant job was working.'));
 }
 
 // An agent's Delete or Try, and a request row's buttons.

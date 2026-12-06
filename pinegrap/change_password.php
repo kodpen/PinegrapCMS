@@ -76,7 +76,7 @@ if ($pg_set_password_mode) {
     if (pg_login_captcha_required($pg_login_identifier)) {
         log_activity(pg_log_lang(array('string' => 'access denied to change password (too many failed attempts) (email or username: {var:1})', 'vars' => array($pg_login_identifier))), 'UNKNOWN');
         $liveform->mark_error('current_password', lang('There have been several failed sign-in attempts for this account or from this address. Please sign in first, then change your password.'));
-        $liveform->assign_field_value('current_password', '');
+        pg_password_fields_clear($liveform, array('current_password', 'new_password', 'new_password_verify'));
         go($pg_error_url);
     }
 
@@ -141,6 +141,8 @@ if (($liveform->get_field_value('password_hint') != '') && ($liveform->get_field
 
 // if an error exists, then send user back to previous screen
 if ($liveform->check_form_errors()) {
+    // The classic screen would print the passwords back into the page.
+    pg_password_fields_clear($liveform, array('current_password', 'new_password', 'new_password_verify'));
     go($pg_error_url);
 }
 

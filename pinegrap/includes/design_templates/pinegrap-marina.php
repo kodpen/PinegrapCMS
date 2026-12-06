@@ -7,8 +7,8 @@
  * the coming events and the News; the berths and moorings with a page per
  * kind (visitor berths, seasonal and annual berths, swinging moorings, dry
  * stack) and the rates as words, the harbour services, the facilities,
- * arriving by sea and by land, the harbour rules, the about page and the
- * questions; the Charter Boats collection with a filter by type and a page
+ * arriving by sea and by land with the harbour's places on a map, the
+ * harbour rules, the about page and the questions; the Charter Boats collection with a filter by type and a page
  * per boat; the Events collection (regattas, open days, courses) with a
  * filter by kind and a page per event; a berth request, a charter enquiry
  * and an event entry the skipper follows from their account, with the
@@ -45,6 +45,11 @@
  * change in the control panel; the messages under it are the page's
  * comments, mailed to the skipper and to the harbour. The template keeps
  * no berth availability and no prices per date: the rates are words.
+ *
+ * The arriving page shows the harbour's places (the Harbour Places
+ * collection) as cards with a search box, on a map once the Maps feature is
+ * on. Publish switches on what the template needs ('features'): the forms
+ * and the map.
  *
  * Placeholders, filled when the template is opened (pg_design_template_prepare()):
  *   {{page:<key>}}                  address of the template page with that key
@@ -208,11 +213,15 @@ $marina_css = implode("\n", array(
 
 return array(
     'name'        => lang('Marina'),
-    'version'     => '2.0.3',
+    'version'     => '2.1.0',
+    // Switched on at the first Publish where they are off: the forms the
+    // request, contact and staff pages are, and the map of the arriving
+    // page.
+    'features'    => array('forms', 'maps'),
     'framework'   => 'bootstrap5',
     'order'       => 105,
     'icon'        => 'bi-life-preserver',
-    'description' => lang('A marina or yacht harbour: visitor, seasonal and annual berths, swinging moorings and dry stack with a page per kind and the rates as words, harbour services and facilities, arriving by sea and by land, the harbour rules, charter boats and events with a page each, berth requests, charter enquiries and event entries the skipper follows from their account with the harbour\'s answers, News, a newsletter, an inbox, a staff area and a help that searches the whole site.'),
+    'description' => lang('A marina or yacht harbour: visitor, seasonal and annual berths, swinging moorings and dry stack with a page per kind and the rates as words, harbour services and facilities, arriving by sea and by land with the harbour on a map, the harbour rules, charter boats and events with a page each, berth requests, charter enquiries and event entries the skipper follows from their account with the harbour\'s answers, News, a newsletter, an inbox, a staff area and a help that searches the whole site.'),
 
     // The theme the template is made for; the operator can pick another
     // before opening it, and change it later in the editor. The e-mails'
@@ -221,6 +230,8 @@ return array(
     // so it holds under any look and palette.
     'look'        => 'minimal',
     'palette'     => 'midnight',
+    'palettes'    => array('clay-sky', 'nordic', 'midnight'),
+    'looks'       => array('minimal', 'layered'),
 
     // What the installer lists on the template's card, after the points
     // every template shares.
@@ -229,6 +240,7 @@ return array(
         lang('Charter boats and events as collections: a page per boat and per event, a filter by type and kind, and samples the staff replace from a form.'),
         lang('Berth requests, charter enquiries and event entries, each with its own page, status and the harbour\'s answers, followed from the skipper\'s account.'),
         lang('Harbour services and facilities, arriving by sea and by land, the harbour rules, News, a newsletter, an inbox, a staff area and a help.'),
+        lang('The harbour office, the fuel dock, the boatyard and the car park on a map on the arriving page, with their hours and the way there.'),
     ),
 
     // Made (or found again) when the template is opened; see _pg_tpl_folders().
@@ -263,9 +275,10 @@ return array(
     ),
 
     // The template's own look: the rules of the Marina blocks its pages
-    // place and its pmn- rules in one User Styles entry, and its two fonts.
+    // place, the Map of places block's rules (the cards' grid, the picture)
+    // and its pmn- rules in one User Styles entry, and its two fonts.
     'assets'      => array(
-        'css'   => pg_design_template_user_styles(array('marina-pontoons', 'marina-arrival'), $marina_css),
+        'css'   => pg_design_template_user_styles(array('marina-pontoons', 'marina-arrival', 'locations-map'), $marina_css),
         'fonts' => json_encode($marina_fonts),
     ),
 );

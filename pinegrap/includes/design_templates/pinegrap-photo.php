@@ -202,7 +202,26 @@ $photo_css = implode("\n", array(
 
 return array(
     'name'        => lang('Photography Studio'),
-    'version'     => '2.0.3',
+    'version'     => '2.1.0',
+    // The switches of Site Settings › Features the template needs; Publish
+    // switches on those that are off (pg_design_template_feature_names()).
+    'features'    => array('forms', 'commerce'),
+    // Sample bookings Publish makes while Settings › Bookings has no
+    // service (includes/fn/design_template_booking.php): prices in
+    // minor units, the weekly hours of the staff member.
+    'booking'     => array(
+        'services' => array(
+            array('name' => lang('Portrait session'), 'minutes' => 60, 'price' => 12000),
+            array('name' => lang('Family session'), 'minutes' => 90, 'price' => 18000),
+        ),
+        'staff'    => array('hours' => array(
+            2 => array(array('10:00', '19:00')),
+            3 => array(array('10:00', '19:00')),
+            4 => array(array('10:00', '19:00')),
+            5 => array(array('10:00', '19:00')),
+            6 => array(array('10:00', '19:00')),
+        )),
+    ),
     'framework'   => 'bootstrap5',
     'order'       => 85,
     'icon'        => 'bi-camera',
@@ -215,6 +234,8 @@ return array(
     // look and palette.
     'look'        => 'minimal',
     'palette'     => 'steel',
+    'palettes'    => array('warm-mono', 'nordic', 'steel'),
+    'looks'       => array('minimal', 'layered'),
 
     // What the installer lists on the template's card, after the points
     // every template shares.
@@ -223,6 +244,7 @@ return array(
         lang('Session packages with their prices, and shoot booking requests with their own page, status and the studio\'s answers.'),
         lang('A client area with a private proofing gallery, downloads and the photo selection the client sends.'),
         lang('Shoot deposits and gift vouchers with the shop on, the Photo Journal, a newsletter, an inbox, a staff area and a client help.'),
+        lang('Gift vouchers as gift cards whose code is sent by e-mail and paid with at the checkout, and star reviews under every product.'),
     ),
 
     // Made (or found again) when the template is opened; see _pg_tpl_folders().

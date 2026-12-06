@@ -155,6 +155,19 @@ function pg_reseal_registry()
     // GA4 Measurement Protocol's API secret (ad_conversions_ga4.php).
     $registry[] = $config_text('ad_conversions', 'ad_conversions_ga4_mp', 'connect', array('fields' => array('secret')));
 
+    // A supplier feed's download secret (JSON, pg_supplier_feed_secret_encode()).
+    $registry[] = $rows('supplier_feeds', 'supplier_feeds', 'secret', 'id', 'iv', array('json' => true));
+    // A GitHub repository link's webhook secret (workspace/github_links.php).
+    $registry[] = $rows('workspace', 'ws_channel_links', 'secret', 'id', 'connect');
+    // The map tile service's key inside its JSON row (place_tiles.php).
+    $registry[] = $config_text('map_tiles', 'place_map_tiles', 'connect', array(
+        'fields'     => array('key'),
+        'json_flags' => JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE,
+    ));
+    // A prototype link's token, kept so its address can be shown again
+    // (prototype_links.php).
+    $registry[] = $rows('prototype_links', 'prototype_links', 'token_secret', 'id', 'iv');
+
     return $registry;
 }
 
@@ -281,6 +294,13 @@ function pg_reseal_value(array $entry, $stored, $iv, $old_key, $new_key)
             // A value up to 16 characters is a plain number from before
             // encryption, sealed for the first time.
             if (mb_strlen($stored) > 16) {
+                // The card cipher stops the request on a key over 32
+                // characters, so no card was sealed with one; stopping here
+                // would leave every later area under a key that is gone.
+                if (mb_strlen($old_key) > 32) {
+                    return $skipped;
+                }
+
                 $plain = decrypt_credit_card_number($stored, $old_key);
 
                 if (!is_numeric($plain)) {
@@ -335,6 +355,21 @@ function pg_reseal_value(array $entry, $stored, $iv, $old_key, $new_key)
                 return $skipped;
             }
 
+            // A value already sealed with the new key (a second run, a row
+            // written after the key changed) may open with the old key to
+            // garbage. Every plain value is text, garbage almost never is:
+            // one that is not text with the old key but is with the new key
+            // was sealed with the new key. A binary value under the old key
+            // seldom opens with the new key, never to text, and is sealed
+            // again as before.
+            if (!pg_reseal_is_text($plain)) {
+                $plain_new = pg_ssl_keys_open($parts[0], $parts[1], $new_key);
+
+                if (($plain_new !== null) && pg_reseal_is_text($plain_new)) {
+                    return $skipped;
+                }
+            }
+
             $sealed = encrypt_string_with_iv($plain, $new_key);
 
             if (!is_array($sealed) || ((string) $sealed[0] === '') || ((string) $sealed[1] === '')) {
@@ -347,6 +382,22 @@ function pg_reseal_value(array $entry, $stored, $iv, $old_key, $new_key)
     }
 
     return $failed;
+}
+
+/**
+ * Whether an opened value reads as text: valid UTF-8 without control
+ * characters other than tab and line breaks. Every plain value the registry
+ * seals is text (tokens, keys, JSON); what a wrong key opens to is random
+ * bytes and almost never is.
+ *
+ * @param string $plain
+ * @return bool
+ */
+function pg_reseal_is_text($plain)
+{
+    $plain = (string) $plain;
+
+    return (preg_match('//u', $plain) === 1) && (preg_match('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/', $plain) !== 1);
 }
 
 /**
@@ -367,12 +418,170 @@ function pg_reseal_empty_counts(array $registry)
 }
 
 /**
+ * The SELECT of an entry's sealed rows, with $extra ANDed to its where.
+ *
+ * @param array  $entry
+ * @param string $extra an SQL condition, '' for none
+ * @return string
+ */
+function pg_reseal_select_sql(array $entry, $extra = '')
+{
+    $key = isset($entry['key']) ? (string) $entry['key'] : '';
+    $iv_column = !empty($entry['iv_column']) ? (string) $entry['iv_column'] : '';
+    $select = array();
+
+    if ($key !== '') {
+        $select[] = $key . ' AS reseal_key';
+    }
+
+    $select[] = (string) $entry['column'] . ' AS reseal_value';
+
+    if ($iv_column !== '') {
+        $select[] = $iv_column . ' AS reseal_iv';
+    }
+
+    return "SELECT " . implode(', ', $select) . " FROM " . (string) $entry['table']
+        . " WHERE (" . $entry['where'] . ")" . (($extra !== '') ? " AND " . $extra : '');
+}
+
+/**
+ * Writes a sealed-again value back, only where the column still holds the
+ * value read.
+ *
+ * @param array $entry
+ * @param array $row    as pg_reseal_select_sql() read it
+ * @param array $result pg_reseal_value() with status 'done'
+ * @return int|false the rows changed, false when the query failed
+ */
+function pg_reseal_write(array $entry, array $row, array $result)
+{
+    $column = (string) $entry['column'];
+    $key = isset($entry['key']) ? (string) $entry['key'] : '';
+    $iv_column = !empty($entry['iv_column']) ? (string) $entry['iv_column'] : '';
+
+    $set = array($column . ' = ?');
+    $values = array((string) $result['value']);
+
+    if ($iv_column !== '') {
+        $set[] = $iv_column . ' = ?';
+        $values[] = (string) $result['iv'];
+    }
+
+    $where = array($column . ' = ?');
+    $values[] = (string) $row['reseal_value'];
+
+    if ($key !== '') {
+        $where[] = $key . ' = ?';
+        $values[] = (string) $row['reseal_key'];
+    }
+
+    if (!db_q("UPDATE " . (string) $entry['table'] . " SET " . implode(', ', $set) . " WHERE " . implode(' AND ', $where), $values)) {
+        return false;
+    }
+
+    return max(0, (int) mysqli_affected_rows(db::$con));
+}
+
+/**
+ * The row read again by its key, null when it is gone or no longer matches
+ * the entry's where.
+ *
+ * @param array $entry
+ * @param array $row
+ * @return array|null
+ */
+function pg_reseal_reread(array $entry, array $row)
+{
+    $key = isset($entry['key']) ? (string) $entry['key'] : '';
+    $sql = pg_reseal_select_sql($entry, ($key !== '') ? $key . ' = ?' : '') . " LIMIT 1";
+    $result = db_q($sql, ($key !== '') ? array((string) $row['reseal_key']) : array());
+
+    if (!($result instanceof mysqli_result)) {
+        return null;
+    }
+
+    $fresh = mysqli_fetch_assoc($result);
+    mysqli_free_result($result);
+
+    return is_array($fresh) ? $fresh : null;
+}
+
+/**
+ * One row sealed again and written back.
+ *
+ * A write that changes no row means another request changed the column
+ * after it was read. That request may have started before the new key was
+ * written and sealed its value with the old key, so the row is read again
+ * and its current value sealed again, a few times at most; a value that does
+ * not open with the old key was sealed with the new one and is left alone.
+ *
+ * @param array    $entry
+ * @param array    $row     reseal_value, and reseal_key / reseal_iv as the entry has them
+ * @param string   $old_key
+ * @param string   $new_key
+ * @param callable $write   pg_reseal_write()
+ * @param callable $reread  pg_reseal_reread()
+ * @return array status => count; empty for a row deleted meanwhile
+ */
+function pg_reseal_row(array $entry, array $row, $old_key, $new_key, $write, $reread)
+{
+    $iv_column = !empty($entry['iv_column']);
+
+    for ($try = 1; ; $try++) {
+        $result = pg_reseal_value($entry, (string) $row['reseal_value'], $iv_column ? (string) $row['reseal_iv'] : '', $old_key, $new_key);
+        $counts = isset($result['counts']) ? $result['counts'] : array($result['status'] => 1);
+
+        if ($result['status'] !== 'done') {
+            return $counts;
+        }
+
+        $written = call_user_func($write, $entry, $row, $result);
+
+        if (($written !== false) && ($written > 0)) {
+            return $counts;
+        }
+
+        if (($written === false) || ($try >= 3)) {
+            $counts['failed'] = (isset($counts['failed']) ? $counts['failed'] : 0) + $counts['done'];
+            unset($counts['done']);
+
+            return $counts;
+        }
+
+        $row = call_user_func($reread, $entry, $row);
+
+        if (!is_array($row)) {
+            return array();
+        }
+    }
+}
+
+/**
+ * Keeps the request running to the end of the re-seal: the new key is on
+ * disk already, so a value the run does not reach stays under a key that is
+ * gone. A host may disable either function; then the run goes on as it can.
+ *
+ * @return void
+ */
+function pg_reseal_keep_running()
+{
+    if (function_exists('ignore_user_abort')) {
+        @ignore_user_abort(true);
+    }
+
+    if (function_exists('set_time_limit')) {
+        @set_time_limit(0);
+    }
+}
+
+/**
  * Seals every registry value again: opened with $old_key, sealed with
  * $new_key, written back only where the column still holds the value read.
  *
  * Runs after pg_write_config_file() wrote the new key. A table or column an
  * older schema lacks counts as nothing sealed; a row whose write fails is
- * counted as failed and keeps its old value.
+ * counted as failed and keeps its old value. A read that fails is logged and
+ * the run goes on with the next entry.
  *
  * @param string     $old_key
  * @param string     $new_key
@@ -386,68 +595,34 @@ function pg_reseal_run($old_key, $new_key, $registry = null)
     $registry = is_array($registry) ? $registry : pg_reseal_registry();
     $counts = pg_reseal_empty_counts($registry);
 
+    pg_reseal_keep_running();
+
     foreach ($registry as $entry) {
         $area = (string) $entry['area'];
         $table = (string) $entry['table'];
         $column = (string) $entry['column'];
-        $key = isset($entry['key']) ? (string) $entry['key'] : '';
         $iv_column = !empty($entry['iv_column']) ? (string) $entry['iv_column'] : '';
 
         if (!pg_schema_has($table, $column) || (($iv_column !== '') && !pg_schema_has($table, $iv_column))) {
             continue;
         }
 
-        $select = array();
+        // db_q() answers false on a failed read instead of ending the request
+        // with the areas after it still under the old key.
+        $rows = db_q(pg_reseal_select_sql($entry));
 
-        if ($key !== '') {
-            $select[] = $key . ' AS reseal_key';
+        if (!($rows instanceof mysqli_result)) {
+            error_log('Pinegrap: the key re-seal could not read ' . $table . '.' . $column);
+            continue;
         }
 
-        $select[] = $column . ' AS reseal_value';
-
-        if ($iv_column !== '') {
-            $select[] = $iv_column . ' AS reseal_iv';
-        }
-
-        $rows = db_items("SELECT " . implode(', ', $select) . " FROM " . $table . " WHERE " . $entry['where']);
-
-        foreach ($rows as $row) {
-            $stored = (string) $row['reseal_value'];
-            $stored_iv = ($iv_column !== '') ? (string) $row['reseal_iv'] : '';
-            $result = pg_reseal_value($entry, $stored, $stored_iv, $old_key, $new_key);
-
-            $row_counts = isset($result['counts']) ? $result['counts'] : array($result['status'] => 1);
-
-            if ($result['status'] !== 'done') {
-                foreach ($row_counts as $status => $count) {
-                    $counts[$area][$status] += $count;
-                }
-
-                continue;
-            }
-
-            $set = array($column . ' = ?');
-            $values = array((string) $result['value']);
-
-            if ($iv_column !== '') {
-                $set[] = $iv_column . ' = ?';
-                $values[] = (string) $result['iv'];
-            }
-
-            $where = array($column . ' = ?');
-            $values[] = $stored;
-
-            if ($key !== '') {
-                $where[] = $key . ' = ?';
-                $values[] = (string) $row['reseal_key'];
-            }
-
-            $written = db_q("UPDATE " . $table . " SET " . implode(', ', $set) . " WHERE " . implode(' AND ', $where), $values);
-
-            foreach ($row_counts as $status => $count) {
-                $counts[$area][(($status === 'done') && !$written) ? 'failed' : $status] += $count;
+        while ($row = mysqli_fetch_assoc($rows)) {
+            foreach (pg_reseal_row($entry, $row, $old_key, $new_key, 'pg_reseal_write', 'pg_reseal_reread') as $status => $count) {
+                $counts[$area][$status] += $count;
             }
         }
+
+        mysqli_free_result($rows);
     }
 
     return array('areas' => $counts, 'seconds' => round(microtime(true) - $started, 3));

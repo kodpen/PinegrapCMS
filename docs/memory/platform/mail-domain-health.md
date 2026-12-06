@@ -13,9 +13,10 @@ module: mail_domain_health
 
 ## Which domain and records are checked?
 - Domain: `DKIM_DOMAIN` unless empty or the default config's `example.com`, else the domain of `EMAIL_ADDRESS` (`pg_mail_sending_domain()`). Selector `DKIM_SELECTOR`, else `pinegrap` (as `email()` signs).
-- SPF: the domain's TXT `v=spf1`. A transport (`pg_mail_transport()`) must be named by its include (`pg_mail_spf_includes()`: Postmark `spf.mtasv.net`, Mailgun `mailgun.org`, Brevo `spf.brevo.com`/`spf.sendinblue.com`, Resend and SES `amazonses.com`; a subdomain of it counts); SMTP by the system host (`a:`/`include:`/`mx:`/`exists:`/`redirect=` naming the host or a domain above it). A connected account or `mail()`: any SPF record is green. Two records or `+all` are flagged; the offered text inserts the mechanism before `all`/`redirect=`.
-- DKIM: `<selector>._domainkey.<domain>`, its `p=` against the one in the stored zone line (`files.description` of `dkim.key`). With a transport the service signs: "could not check" with a pointer to its portal. No key generated: yellow.
-- DMARC: `_dmarc.<domain>`; missing or no valid `p=` red (offers `p=none` with `rua=` the site address), `none` yellow, `quarantine`/`reject` green; two records red.
+- SPF: the domain's TXT `v=spf1`. A transport (`pg_mail_transport()`) must be named by its include (`pg_mail_spf_includes()`: Postmark `spf.mtasv.net`, Mailgun `mailgun.org`, Brevo `spf.brevo.com`/`spf.sendinblue.com`, Resend and SES `amazonses.com`; a subdomain of it counts). A connected account or `mail()`: any SPF record is green. Two records or `+all` are flagged; the offered text inserts the mechanism before `all`/`redirect=`.
+- SMTP by the system host: a term naming the host, `include:`/`mx:`/`exists:`/`redirect=` naming a domain above it, a bare `mx` for a host at or under the sending domain, a bare `a` for the domain itself.
+- DKIM: `<selector>._domainkey.<domain>`, its `p=` against the one in the stored zone line (`files.description` of `dkim.key`). Quoted strings on several lines are joined. With a transport the service signs: "could not check" with a pointer to its portal. No key generated: yellow.
+- DMARC: `_dmarc.<domain>`, else the first one of a domain above it (RFC 7489 6.6.3, `pg_mail_dmarc_find()`), its `sp=` then the policy; the card names where it was read. Missing or no valid `p=` red (offers `p=none` with `rua=` the site address), `none` yellow, `quarantine`/`reject` green; two records red.
 
 ## When is a line "could not check"?
 - `dns_get_record()` missing or returning false, and a resolver that knows neither NS nor SOA of the domain or a domain above it (`pg_mail_dns_answers()`): some hosts answer every query with an empty list, which would read as missing. Never red for a lookup failure.
@@ -29,6 +30,6 @@ module: mail_domain_health
 - `mail_reputation` (warning, url the card) in `pg_ops_alert_codes()`, checked by `pg_ops_alerts_check_mail_reputation()` in `pg_ops_alert_sources()` after `mail`; once a day by the common rule (`ops-alerts.md`); nothing before the `mail_bounces` table exists. No threshold setting (it would need a column).
 
 ## How was it verified?
-- `tests/mail_domain_health_test.php`: SPF, DKIM and DMARC samples, offered texts, lookup failure, the limits and the minimum, the alert's registration. The card was rendered from CLI with sample data; no live DNS (the sandbox resolver answers nothing) and no browser run.
+- `tests/mail_domain_health_test.php`: record samples, offered texts, lookup failure, limits, the alert; no live DNS.
 
 Related: mail-transports (core), mail-bounces (core), ops-alerts.md

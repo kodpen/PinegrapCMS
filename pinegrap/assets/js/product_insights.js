@@ -58,12 +58,17 @@
     }
 
     // message: the server's refusal for this read; else the card's own line.
+    // It stands in the grid's place as the figure grid's empty state, with
+    // the card's padding and rule above.
     function failed(message) {
-        var line = document.createElement('p');
+        var line = document.createElement('div');
+        var text = document.createElement('span');
         var retry = document.createElement('button');
 
-        line.className = 'pg-pi-failed';
-        line.textContent = (message || card.getAttribute('data-failed')) + ' ';
+        line.className = 'pg-figure-grid-empty pg-pi-failed';
+        line.setAttribute('role', 'alert');
+        text.textContent = message || card.getAttribute('data-failed');
+        line.appendChild(text);
         retry.type = 'button';
         retry.className = 'pg-button pg-button-ghost pg-button-sm';
         retry.textContent = card.getAttribute('data-retry');

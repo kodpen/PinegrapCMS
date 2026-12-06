@@ -121,3 +121,39 @@ function test_plan_state_task_changes()
 		array('action' => 'create', 'step' => 'S5', 'task_id' => 0, 'fields' => array('title' => 'p S5', 'status' => 'todo')),
 	), $changes);
 }
+
+// The merged-PR search goes to gh with its query as a field gh encodes
+// itself: no %-encoded address on the command line, where cmd.exe quoting
+// would turn every % into a space.
+function test_plan_state_search_args()
+{
+	pg_assert_same(array(
+		'gh', 'api', '-X', 'GET', 'search/issues',
+		'-f', 'q=repo:kodpen/pinegrapcms is:pr is:merged in:title "plan:workspace-one-table"',
+		'-F', 'per_page=100',
+		'-F', 'page=2',
+	), plan_state_search_args('workspace-one-table', 2));
+
+	foreach (plan_state_search_args('workspace-one-table', 1) as $arg) {
+		pg_assert_same(false, strpos($arg, '%'), $arg);
+	}
+}
+
+// On Windows the query's double quotes and any % reach gh whole, quoted as
+// the branch guard quotes its arguments; elsewhere escapeshellarg() quotes.
+function test_plan_state_command()
+{
+	pg_assert_same(
+		'"gh" "-f" "q=in:title \\"plan:a\\"" "50%"',
+		plan_state_command(array('gh', '-f', 'q=in:title "plan:a"', '50%'), true)
+	);
+	pg_assert_same('""', plan_state_windows_arg(''));
+	pg_assert_same('"C:\\dir\\\\"', plan_state_windows_arg('C:\\dir\\'));
+	pg_assert_same(escapeshellarg('q=a "b"') . ' ' . escapeshellarg('x'), plan_state_command(array('q=a "b"', 'x'), false));
+
+	require_once(dirname(PG_FUNCTIONS_DIR) . '/tools/check_pr.php');
+
+	foreach (array('--format=%s', 'a\\"b', 'C:\\dir\\', "a\\\nb", '.[]|"#\\(.number)"') as $arg) {
+		pg_assert_same(check_pr_windows_arg($arg), plan_state_windows_arg($arg), $arg);
+	}
+}

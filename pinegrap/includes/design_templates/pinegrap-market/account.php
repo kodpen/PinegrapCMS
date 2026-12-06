@@ -22,7 +22,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 // The control panel's address for the staff area's button, and whether the
-// shop is on (the address book is a shop page).
+// shop is on (Favourites and the address book are shop pages).
 $panel_url = (defined('OUTPUT_PATH') ? OUTPUT_PATH : '/') . (defined('OUTPUT_SOFTWARE_DIRECTORY') ? OUTPUT_SOFTWARE_DIRECTORY : '') . '/welcome.php';
 $shop      = defined('ECOMMERCE') && ECOMMERCE;
 
@@ -313,7 +313,10 @@ $account_links = array(
     $account_link('bi-inbox', lang('Inbox'), '{{page:inbox}}'),
     $account_link('bi-person-vcard', lang('My Profile'), '#', '__profile_url'),
 );
-if ($shop) $account_links[] = $account_link('bi-journal-bookmark', lang('Address Book'), '#', '__address_book_url');
+if ($shop) {
+    $account_links[] = $account_link('bi-heart', lang('Favourites'), '#', '__my_account_wishlist_url');
+    $account_links[] = $account_link('bi-journal-bookmark', lang('Address Book'), '#', '__address_book_url');
+}
 $account_links[] = $account_link('bi-shield-lock', lang('Change Password'), '#', '__change_password_url');
 $account_links[] = $account_link('bi-envelope-paper', lang('Email Preferences'), '#', '__email_preferences_url');
 $account_links[] = $account_link('bi-person-lines-fill', lang('Staff Directory'), '{{page:staff_directory}}');

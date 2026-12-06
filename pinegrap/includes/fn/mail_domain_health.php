@@ -47,13 +47,39 @@ function pg_mail_spf_includes()
 }
 
 /**
+ * The SPF include a mailbox provider asks for when the site sends through
+ * its SMTP server: the mail leaves from the provider's servers, which a:
+ * of the host name does not cover.
+ *
+ * @return array SMTP host name => domains, any of which covers it
+ */
+function pg_mail_spf_smtp_includes()
+{
+    $google = array('_spf.google.com');
+    $microsoft = array('spf.protection.outlook.com');
+    $yandex = array('_spf.yandex.net');
+
+    return array(
+        'smtp.gmail.com'        => $google,
+        'smtp.googlemail.com'   => $google,
+        'smtp-relay.gmail.com'  => $google,
+        'smtp.office365.com'    => $microsoft,
+        'smtp-mail.outlook.com' => $microsoft,
+        'smtp.yandex.com'       => $yandex,
+        'smtp.yandex.ru'        => $yandex,
+        'smtp.yandex.com.tr'    => $yandex,
+    );
+}
+
+/**
  * What the SPF record must name for the way the site sends.
  *
  * @param string $transport  pg_mail_transport(): a service key or 'smtp'
  * @param string $smtp_host  the system SMTP host name, '' for mail() or a
  *                           connected account
  * @return array array('includes' => domains, 'host' => host name or '');
- *               both empty: any SPF record will do
+ *               a known provider's SMTP host has both, and its include is
+ *               offered; both empty: any SPF record will do
  */
 function pg_mail_spf_expected($transport, $smtp_host)
 {
@@ -63,7 +89,11 @@ function pg_mail_spf_expected($transport, $smtp_host)
         return array('includes' => $includes[$transport], 'host' => '');
     }
 
-    $host = strtolower(trim((string) $smtp_host));
+    // The box takes what PHPMailer takes: hosts apart by ";" (the first is
+    // tried first), each may carry a scheme (tls://) and a port.
+    $hosts = explode(';', strtolower((string) $smtp_host));
+    $host = preg_replace(array('#^[a-z0-9]+://#', '#:[0-9]+$#'), '', trim($hosts[0]));
+    $host = rtrim((string) $host, '.');
 
     // An address literal or a name without a dot (localhost) is not a host
     // an SPF record names.
@@ -71,7 +101,9 @@ function pg_mail_spf_expected($transport, $smtp_host)
         $host = '';
     }
 
-    return array('includes' => array(), 'host' => $host);
+    $smtp_includes = pg_mail_spf_smtp_includes();
+
+    return array('includes' => isset($smtp_includes[$host]) ? $smtp_includes[$host] : array(), 'host' => $host);
 }
 
 /**
@@ -199,10 +231,12 @@ function pg_mail_dns_line($state, $reason, $found = '', $copy = '')
  * @param string[]|null $records   the domain's TXT records, null when the
  *                                 lookup failed
  * @param array         $expected  pg_mail_spf_expected()
+ * @param string        $domain    the sending domain, which a bare a or mx
+ *                                 names
  * @return array pg_mail_dns_line(); reason none, several, all_pass,
  *               covered, not_named, present
  */
-function pg_mail_spf_check($records, array $expected)
+function pg_mail_spf_check($records, array $expected, $domain = '')
 {
     if (!is_array($records)) {
         return pg_mail_dns_line('unknown', 'lookup');
@@ -240,7 +274,7 @@ function pg_mail_spf_check($records, array $expected)
         return pg_mail_dns_line('warning', 'all_pass', $record);
     }
 
-    if (($mechanism === '') || pg_mail_spf_covers($terms, $expected)) {
+    if (($mechanism === '') || pg_mail_spf_covers($terms, $expected, $domain)) {
         return pg_mail_dns_line('ok', ($mechanism === '') ? 'present' : 'covered', $record);
     }
 
@@ -249,17 +283,31 @@ function pg_mail_spf_check($records, array $expected)
 
 /**
  * Whether one of the record's terms names the service's include or the SMTP
- * host (itself, a domain above it, or the sending domain's own a/mx when the
- * host is under it is not knowable without more lookups and counts as named).
+ * host: the host itself, or a domain above it named by include:, mx:,
+ * exists: or redirect=. A bare a or mx names the sending domain: a covers
+ * the host when it is that domain, mx when it is that domain or under it
+ * (whether an MX host is the SMTP host is not knowable without more
+ * lookups and counts as named).
  *
  * @param string[] $terms     the record's terms, lower case
  * @param array    $expected  pg_mail_spf_expected()
+ * @param string   $sending   the sending domain, '' when not known
  * @return bool
  */
-function pg_mail_spf_covers(array $terms, array $expected)
+function pg_mail_spf_covers(array $terms, array $expected, $sending = '')
 {
+    $sending = rtrim(strtolower(trim((string) $sending)), '.');
+
     foreach ($terms as $term) {
         $term = ltrim($term, '+?~-');
+
+        if (($sending !== '') && ($expected['host'] !== '') && preg_match('/^(a|mx)(\/\d+)*$/', $term, $bare)) {
+            if (($expected['host'] === $sending) || (($bare[1] === 'mx') && (substr($expected['host'], -strlen('.' . $sending)) === '.' . $sending))) {
+                return true;
+            }
+
+            continue;
+        }
 
         if (!preg_match('/^(include:|a:|mx:|exists:|redirect=)([^\/\s]+)/', $term, $match)) {
             continue;
@@ -273,7 +321,13 @@ function pg_mail_spf_covers(array $terms, array $expected)
             }
         }
 
-        if (($expected['host'] !== '') && (($domain === $expected['host']) || (substr($expected['host'], -strlen('.' . $domain)) === '.' . $domain))) {
+        if ($expected['host'] === '') {
+            continue;
+        }
+
+        // a: passes the addresses of that very name only; the others may
+        // name a domain above the host whose SPF or MX takes it in.
+        if (($domain === $expected['host']) || (($match[1] !== 'a:') && (substr($expected['host'], -strlen('.' . $domain)) === '.' . $domain))) {
             return true;
         }
     }
@@ -315,9 +369,10 @@ function pg_mail_dkim_key($record)
 {
     $record = (string) $record;
 
-    // pg_dkim_txt_record() writes a zone line: name IN TXT "v=DKIM1; …".
+    // pg_dkim_txt_record() writes a zone line: name IN TXT "v=DKIM1; …"; a
+    // long record may be quoted strings apart, on one line or several.
     if (preg_match('/"(.*)"/s', $record, $match)) {
-        $record = str_replace(array('" "', '""'), '', $match[1]);
+        $record = preg_replace('/"\s*"/', '', $match[1]);
     }
 
     $tags = pg_mail_dns_tags($record);
@@ -374,25 +429,23 @@ function pg_mail_dkim_check($records, $expected, $transport)
 /**
  * Judges the DMARC record of the sending domain.
  *
- * @param string[]|null $records  the TXT records at _dmarc.<domain>
+ * @param string[]|null $records   the TXT records at _dmarc.<domain>, or at
+ *                                  the domain above it
  * @param string        $domain
- * @param string        $report   the address aggregate reports go to
+ * @param string        $report    the address aggregate reports go to
+ * @param bool          $inherited true: the records are those of a domain
+ *                                  above the sending domain, whose subdomain
+ *                                  policy (sp=) applies when it has one
  * @return array pg_mail_dns_line() with 'policy'; reason none, several,
  *               invalid, none_policy, enforced
  */
-function pg_mail_dmarc_check($records, $domain, $report)
+function pg_mail_dmarc_check($records, $domain, $report, $inherited = false)
 {
     if (!is_array($records)) {
         return pg_mail_dns_line('unknown', 'lookup') + array('policy' => '');
     }
 
-    $dmarc = array();
-
-    foreach ($records as $record) {
-        if (preg_match('/^v\s*=\s*DMARC1\s*(;|$)/i', $record)) {
-            $dmarc[] = $record;
-        }
-    }
+    $dmarc = pg_mail_dmarc_records($records);
 
     $suggest = function ($policy) use ($domain, $report) {
         return '_dmarc.' . $domain . ' IN TXT "v=DMARC1; p=' . $policy
@@ -411,6 +464,10 @@ function pg_mail_dmarc_check($records, $domain, $report)
     $tags = pg_mail_dns_tags($dmarc[0]);
     $policy = isset($tags['p']) ? strtolower($tags['p']) : '';
 
+    if ($inherited && isset($tags['sp']) && in_array(strtolower($tags['sp']), array('none', 'quarantine', 'reject'), true)) {
+        $policy = strtolower($tags['sp']);
+    }
+
     if (!in_array($policy, array('none', 'quarantine', 'reject'), true)) {
         return pg_mail_dns_line('error', 'invalid', $dmarc[0], $suggest('none')) + array('policy' => $policy);
     }
@@ -420,6 +477,77 @@ function pg_mail_dmarc_check($records, $domain, $report)
     }
 
     return pg_mail_dns_line('ok', 'enforced', $dmarc[0]) + array('policy' => $policy);
+}
+
+/**
+ * The DMARC records among a name's TXT records.
+ *
+ * @param string[] $records
+ * @return string[]
+ */
+function pg_mail_dmarc_records(array $records)
+{
+    $dmarc = array();
+
+    foreach ($records as $record) {
+        if (preg_match('/^v\s*=\s*DMARC1\s*(;|$)/i', $record)) {
+            $dmarc[] = $record;
+        }
+    }
+
+    return $dmarc;
+}
+
+/**
+ * The names a receiver looks for the DMARC record of a domain at: its own,
+ * then, when it has none, the organizational domain's (RFC 7489, 6.6.3).
+ * Without a public suffix list each domain above is tried in turn, down to
+ * two labels; a public suffix publishes no DMARC record.
+ *
+ * @param string $domain
+ * @return string[]
+ */
+function pg_mail_dmarc_names($domain)
+{
+    $names = array();
+    $domain = rtrim(strtolower((string) $domain), '.');
+
+    while (strpos($domain, '.') !== false) {
+        $names[] = '_dmarc.' . $domain;
+        $domain = substr((string) strstr($domain, '.'), 1);
+    }
+
+    return $names;
+}
+
+/**
+ * Looks up and judges the DMARC record that applies to the sending domain:
+ * its own, else the first one found above it.
+ *
+ * @param string   $domain
+ * @param string   $report  the address aggregate reports go to
+ * @param callable $lookup  name => TXT records, null when the lookup failed
+ * @return array pg_mail_dmarc_check() with 'name', the name the record was
+ *               read at (the sending domain's own when none was found)
+ */
+function pg_mail_dmarc_find($domain, $report, $lookup = 'pg_mail_dns_txt')
+{
+    $names = pg_mail_dmarc_names($domain);
+    $own = $names ? $names[0] : '_dmarc.' . $domain;
+
+    foreach ($names as $i => $name) {
+        $records = call_user_func($lookup, $name);
+
+        if (!is_array($records)) {
+            return pg_mail_dmarc_check(null, $domain, $report) + array('name' => $own);
+        }
+
+        if (pg_mail_dmarc_records($records)) {
+            return pg_mail_dmarc_check($records, $domain, $report, $i > 0) + array('name' => $name);
+        }
+    }
+
+    return pg_mail_dmarc_check(array(), $domain, $report) + array('name' => $own);
 }
 
 /**
@@ -601,9 +729,9 @@ function pg_mail_domain_health()
         // look missing.
         $health['spf'] = $health['dkim'] = $health['dmarc'] = pg_mail_dns_line('unknown', 'lookup');
     } else {
-        $health['spf'] = pg_mail_spf_check(pg_mail_dns_txt($domain), pg_mail_spf_expected($transport, $smtp_host));
+        $health['spf'] = pg_mail_spf_check(pg_mail_dns_txt($domain), pg_mail_spf_expected($transport, $smtp_host), $domain);
         $health['dkim'] = pg_mail_dkim_check(pg_mail_dns_txt($selector . '._domainkey.' . $domain), $dkim_record, $transport);
-        $health['dmarc'] = pg_mail_dmarc_check(pg_mail_dns_txt('_dmarc.' . $domain), $domain, defined('EMAIL_ADDRESS') ? EMAIL_ADDRESS : '');
+        $health['dmarc'] = pg_mail_dmarc_find($domain, defined('EMAIL_ADDRESS') ? EMAIL_ADDRESS : '');
     }
 
     $counts = pg_mail_reputation_counts(time());
@@ -685,7 +813,7 @@ function pg_mail_domain_health_card(array $health, $wrap_column = true, array $d
     $names = array(
         'spf'   => array('SPF', $health['domain'], 'shield-check'),
         'dkim'  => array('DKIM', $health['selector'] . '._domainkey.' . $health['domain'], 'key'),
-        'dmarc' => array('DMARC', '_dmarc.' . $health['domain'], 'shield-lock'),
+        'dmarc' => array('DMARC', isset($health['dmarc']['name']) ? $health['dmarc']['name'] : '_dmarc.' . $health['domain'], 'shield-lock'),
     );
 
     $rows = '';
@@ -707,7 +835,7 @@ function pg_mail_domain_health_card(array $health, $wrap_column = true, array $d
             <div class="pg-list-row"><span class="pg-icon-tile pg-tone-team" aria-hidden="true"><span class="bi bi-' . $name[2] . '"></span></span>
                 <div class="pg-list-row-main">
                     <div class="pg-list-row-head pg-list-row-head-wrap"><span class="pg-list-row-title">' . h($name[0]) . '</span>' . pg_mail_health_badge($line['state']) . '</div>
-                    <div class="pg-text-meta text-break"><code>' . h($name[1]) . '</code></div>
+                    ' . (($health['domain'] !== '') ? '<div class="pg-text-meta text-break"><code>' . h($name[1]) . '</code></div>' : '') . '
                     <div class="pg-text-2 mt-1">' . h(pg_mail_dns_line_text($record, $line)) . '</div>'
             . (($line['found'] !== '') ? '
                     <div class="pg-text-meta text-break mt-1"><span class="me-1">' . h(lang('Found:')) . '</span><code>' . h($line['found']) . '</code></div>' : '')
@@ -785,18 +913,36 @@ function pg_mail_domain_health_script()
         document.addEventListener("click", function (event) {
             var button = event.target.closest("[data-pg-copy-record]");
 
-            if (!button || !navigator.clipboard) {
+            if (!button) {
                 return;
             }
 
             var field = document.getElementById(button.getAttribute("data-pg-copy-record"));
             var label = button.querySelector(".pg-btn-label");
             var before = label.textContent;
-
-            navigator.clipboard.writeText(field.value).then(function () {
+            var copied = function () {
                 label.textContent = button.getAttribute("data-pg-copied");
                 setTimeout(function () { label.textContent = before; }, 1500);
-            });
+            };
+
+            // navigator.clipboard exists on HTTPS only: elsewhere, and when
+            // it refuses, the selected field is copied the old way and stays
+            // selected for a copy by hand.
+            var fallback = function () {
+                field.select();
+
+                try {
+                    if (document.execCommand("copy")) {
+                        copied();
+                    }
+                } catch (e) {}
+            };
+
+            if (navigator.clipboard && window.isSecureContext) {
+                navigator.clipboard.writeText(field.value).then(copied, fallback);
+            } else {
+                fallback();
+            }
         });
         }
     </script>';

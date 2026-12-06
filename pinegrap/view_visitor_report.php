@@ -187,8 +187,9 @@ if (!$_POST) {
     $summarize_by_options[lang('Day')] = 'day';
     $summarize_by_options[lang('Site Search Terms')] = 'site_search_terms';
     
-    // if multi currency is enabled, prepare currency option
-    if (ECOMMERCE_MULTICURRENCY == true) {
+    // A currency option only with commerce on: the multi-currency setting
+    // stays stored when commerce is switched off.
+    if ((ECOMMERCE == true) && (ECOMMERCE_MULTICURRENCY == true)) {
         $summarize_by_options[lang('Currency')] = 'currency_code';
     }
 
@@ -348,8 +349,9 @@ if (!$_POST) {
     $field_options[] = array('name' => lang('Date'), 'value' => 'date', 'type' => 'date');
     $field_options[] = array('name' => lang('Site Search Terms'), 'value' => 'site_search_terms');
     
-    // if multi currency is enabled, prepare currency option
-    if (ECOMMERCE_MULTICURRENCY == true) {
+    // A currency option only with commerce on: the multi-currency setting
+    // stays stored when commerce is switched off.
+    if ((ECOMMERCE == true) && (ECOMMERCE_MULTICURRENCY == true)) {
         $currency_options = array();
         
         // get currencies in order to build currency options
@@ -1073,6 +1075,11 @@ if (!$_POST) {
 
         $detail_total = (int) db_value("SELECT COUNT(*) FROM visitors $sql_text_joins $where");
 
+        // A page past the last one (a link kept after the range shrank)
+        // shows the last page instead of an empty list.
+        $detail_page = pg_visitor_report_detail_page($detail_page, $detail_total, $detail_page_size);
+        $detail_offset = ($detail_page - 1) * $detail_page_size;
+
         $query =
             "SELECT
                 $sql_group_select
@@ -1721,35 +1728,59 @@ if (!$_POST) {
         }
     }
     
-    // ── Detail pager ─────────────────────────────────────────────────────
+    // ── Export and detail pager ──────────────────────────────────────────
     //
-    // Shown only when the detail listing is on and there is more than one
-    // page of it. The totals above are unaffected by paging — they are
+    // The export links stand under every report with a visit; the pager
+    // beside them only when the detail listing is on and runs to more than
+    // one page. The totals above are unaffected by paging — they are
     // computed over every matching row — so this navigates the listing
     // without changing any figure on the screen.
     $output_detail_pager = '';
 
-    if ($detail_on && $detail_total > $detail_page_size) {
+    if ($grand_count > 0) {
 
-        $detail_pages = (int) ceil($detail_total / $detail_page_size);
-        $detail_from  = $detail_offset + 1;
-        $detail_to    = min($detail_offset + $detail_page_size, $detail_total);
+        $output_detail_count = '';
+        $output_detail_nav = '';
 
-        // Preserve everything already in the query string except the page
-        // number, so date-range and report id survive paging.
-        $pager_params = $_GET;
-        unset($pager_params['detail_page']);
-        $pager_base = 'view_visitor_report.php?' . (empty($pager_params) ? '' : http_build_query($pager_params) . '&') . 'detail_page=';
+        if ($detail_on && $detail_total > $detail_page_size) {
 
-        // A span carries no aria-label, so a disabled arrow says its name in
-        // visually-hidden text; the glyph is hidden either way.
-        $pager_link = function ($page, $label, $name, $disabled) use ($pager_base) {
-            $glyph = '<span aria-hidden="true">' . $label . '</span>';
-            if ($disabled) {
-                return '<li class="page-item disabled"><span class="page-link">' . $glyph . '<span class="visually-hidden">' . h($name) . '</span></span></li>';
-            }
-            return '<li class="page-item"><a class="page-link" href="' . h($pager_base . (int) $page) . '" aria-label="' . h($name) . '">' . $glyph . '</a></li>';
-        };
+            $detail_pages = (int) ceil($detail_total / $detail_page_size);
+            $detail_from  = $detail_offset + 1;
+            $detail_to    = min($detail_offset + $detail_page_size, $detail_total);
+
+            // Preserve everything already in the query string except the page
+            // number, so date-range and report id survive paging.
+            $pager_params = $_GET;
+            unset($pager_params['detail_page']);
+            $pager_base = 'view_visitor_report.php?' . (empty($pager_params) ? '' : http_build_query($pager_params) . '&') . 'detail_page=';
+
+            // A span carries no aria-label, so a disabled arrow says its name in
+            // visually-hidden text; the glyph is hidden either way.
+            $pager_link = function ($page, $label, $name, $disabled) use ($pager_base) {
+                $glyph = '<span aria-hidden="true">' . $label . '</span>';
+                if ($disabled) {
+                    return '<li class="page-item disabled"><span class="page-link">' . $glyph . '<span class="visually-hidden">' . h($name) . '</span></span></li>';
+                }
+                return '<li class="page-item"><a class="page-link" href="' . h($pager_base . (int) $page) . '" aria-label="' . h($name) . '">' . $glyph . '</a></li>';
+            };
+
+            $output_detail_count = h(lang(array(
+                'string' => 'Showing {var:1} to {var:2} of {var:3} visitor{suffix:3}',
+                'vars'   => array(pg_format_number($detail_from, 0), pg_format_number($detail_to, 0), pg_format_number($detail_total, 0)),
+                'suffix' => array('', '', ($detail_total == 1 ? '' : 's')),
+            )));
+
+            $output_detail_nav =
+                '<nav aria-label="' . h(lang('Pagination')) . '"><ul class="pagination pagination-sm mb-0">'
+                    . $pager_link(1, '&laquo;', lang('First page'), $detail_page <= 1)
+                    . $pager_link($detail_page - 1, '&lsaquo;', lang('Previous page'), $detail_page <= 1)
+                    . '<li class="page-item disabled"><span class="page-link">'
+                    . h(lang(array('string' => 'Page {var:1} of {var:2}', 'vars' => array(pg_format_number($detail_page, 0), pg_format_number($detail_pages, 0)))))
+                    . '</span></li>'
+                    . $pager_link($detail_page + 1, '&rsaquo;', lang('Next page'), $detail_page >= $detail_pages)
+                    . $pager_link($detail_pages, '&raquo;', lang('Last page'), $detail_page >= $detail_pages)
+                . '</ul></nav>';
+        }
 
         $csv_params = $_GET;
         unset($csv_params['detail_page']);
@@ -1758,27 +1789,11 @@ if (!$_POST) {
 
         $output_detail_pager =
             '<div class="d-flex flex-wrap align-items-center justify-content-between gap-3 px-5 py-3 border-top">
-                <span class="fg-secondary small">'
-                . h(lang(array(
-                    'string' => 'Showing {var:1} to {var:2} of {var:3} visitor{suffix:3}',
-                    'vars'   => array(pg_format_number($detail_from, 0), pg_format_number($detail_to, 0), pg_format_number($detail_total, 0)),
-                    'suffix' => array('', '', ($detail_total == 1 ? '' : 's')),
-                )))
-                . '</span>
+                <span class="fg-secondary small">' . $output_detail_count . '</span>
                 <div class="d-flex flex-wrap align-items-center gap-3 row-gap-2">
-                    <a class="btn btn-sm btn-outline theme-secondary" href="' . h($csv_url) . '">
-                        <i class="bi bi-filetype-csv me-1"></i>' . lang('Export All to CSV') . '
-                    </a>
-                    ' . pg_list_excel_link($csv_url) . '
-                    <nav aria-label="' . h(lang('Pagination')) . '"><ul class="pagination pagination-sm mb-0">'
-                        . $pager_link(1, '&laquo;', lang('First page'), $detail_page <= 1)
-                        . $pager_link($detail_page - 1, '&lsaquo;', lang('Previous page'), $detail_page <= 1)
-                        . '<li class="page-item disabled"><span class="page-link">'
-                        . h(lang(array('string' => 'Page {var:1} of {var:2}', 'vars' => array(pg_format_number($detail_page, 0), pg_format_number($detail_pages, 0)))))
-                        . '</span></li>'
-                        . $pager_link($detail_page + 1, '&rsaquo;', lang('Next page'), $detail_page >= $detail_pages)
-                        . $pager_link($detail_pages, '&raquo;', lang('Last page'), $detail_page >= $detail_pages)
-                    . '</ul></nav>
+                    <a class="pg-button pg-button-ghost pg-button-sm" href="' . h($csv_url) . '"><i class="bi bi-filetype-csv" aria-hidden="true"></i>' . h(lang('Export All to CSV')) . '</a>
+                    ' . pg_list_excel_link($csv_url, 'pg-button pg-button-ghost pg-button-sm') . '
+                    ' . $output_detail_nav . '
                 </div>
             </div>';
     }
@@ -1795,9 +1810,9 @@ if (!$_POST) {
                             <th scope="row" class="align-middle text-nowrap" colspan="' . $number_of_summarize_bys . '">' . lang('Grand Total') . '</th>
                             ' . $output_report_detail_cells . '
                             <td class="align-middle text-end">' . pg_format_number($grand_count, 0) . '</td>
-                            <td class="align-middle text-end">' . h(lang(array('string' => '{var:1}%', 'vars' => pg_format_number(100, 2)))) . '</td>
+                            <td class="align-middle text-end">' . h(lang(array('string' => '{var:1}%', 'vars' => pg_format_number(pg_visitor_report_share($grand_count, $grand_count), 2)))) . '</td>
                             <td class="align-middle text-end">' . pg_format_number($grand_page_views, 0) . '</td>
-                            <td class="align-middle text-end">' . h(lang(array('string' => '{var:1}%', 'vars' => pg_format_number(100, 2)))) . '</td>
+                            <td class="align-middle text-end">' . h(lang(array('string' => '{var:1}%', 'vars' => pg_format_number(pg_visitor_report_share($grand_page_views, $grand_page_views), 2)))) . '</td>
                             <td class="align-middle text-end">' . h(lang(array('string' => '{var:1}%', 'vars' => pg_format_number($grand_custom_form_submitted_percentage, 2)))) . '</td>
                             ' . ($output_order_cells ? '
                             <td class="align-middle text-end">' . h(lang(array('string' => '{var:1}%', 'vars' => pg_format_number($grand_order_created_percentage, 2)))) . '</td>
@@ -1805,7 +1820,7 @@ if (!$_POST) {
                             <td class="align-middle text-end">' . h(lang(array('string' => '{var:1}%', 'vars' => pg_format_number($grand_order_checked_out_percentage, 2)))) . '</td>
                             <td class="align-middle text-end">' . h(lang(array('string' => '{var:1}%', 'vars' => pg_format_number($grand_order_completed_percentage, 2)))) . '</td>
                             <td class="align-middle text-end">' . prepare_amount($grand_order_total / 100) . '</td>
-                            <td class="align-middle text-end">' . h(lang(array('string' => '{var:1}%', 'vars' => pg_format_number(100, 2)))) . '</td>
+                            <td class="align-middle text-end">' . h(lang(array('string' => '{var:1}%', 'vars' => pg_format_number(pg_visitor_report_share($grand_order_total, $grand_order_total), 2)))) . '</td>
                             <td class="align-middle text-end">' . prepare_amount($grand_average_order_total / 100) . '</td>
                             ' : '') . '
                         </tr>

@@ -188,6 +188,37 @@ function api_store_arrival_date_stored_cutoff_items($rows) {
 
 }
 
+// A cut-off's shipping method id as a whole number above 0, or null. The
+// form helper compares ids as text and casts with (int), so "5.0" beside 5
+// passed as a second method and "5abc" was read as 5. Pure.
+function api_store_arrival_date_cutoff_method_id($value) {
+
+	if (is_int($value)) {
+
+		return ($value > 0) ? $value : null;
+
+	}
+
+	if (is_string($value) && (preg_match('/^\d{1,10}$/', trim($value)) === 1) && ((int)trim($value) > 0)) {
+
+		return (int)trim($value);
+
+	}
+
+	return null;
+
+}
+
+// Whether a cut-off's moment is sent as YYYY-MM-DDTHH:MM (a space for the T
+// and seconds are taken too): the form helper also reads the site's own
+// order, so 05-12-2026 10:00 was 5 December on one site and 12 May on
+// another. Pure.
+function api_store_arrival_date_cutoff_moment_is_iso($value) {
+
+	return is_string($value) && (preg_match('/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2})?$/', trim($value)) === 1);
+
+}
+
 // The cut-offs a body sends, as they are stored; null when none are sent.
 // One the screen would leave out is refused here instead. Without
 // shipping_cutoffs an update keeps the stored ones, so they are checked
@@ -216,7 +247,29 @@ function api_store_arrival_date_cutoffs($params, $post, $row) {
 
 		$item = is_array($item) ? $item : array();
 
-		$cutoff = pg_arrival_date_form_cutoff($item['shipping_method_id'] ?? '', $item['date_and_time'] ?? '', $start, $end, $taken);
+		$method_id = $item['shipping_method_id'] ?? '';
+
+		// A sent item is read strictly before the form helper sees it: a
+		// whole method id, compared as one, and a moment in ISO order.
+		$well_formed = true;
+
+		if ($sent) {
+
+			$method_id = api_store_arrival_date_cutoff_method_id($method_id);
+
+			$well_formed = ($method_id !== null) && api_store_arrival_date_cutoff_moment_is_iso($item['date_and_time'] ?? null);
+
+			$method_id = (string)$method_id;
+
+		}
+
+		if (!$well_formed) {
+
+			api_fail_validation(lang(array('string' => 'shipping_cutoffs item {var:1}: send shipping_method_id as a whole number and date_and_time as YYYY-MM-DDTHH:MM.', 'vars' => $i + 1)), 'shipping_cutoffs');
+
+		}
+
+		$cutoff = pg_arrival_date_form_cutoff($method_id, $item['date_and_time'] ?? '', $start, $end, $taken);
 
 		if (!$sent && ($cutoff === null)) {
 
@@ -978,6 +1031,34 @@ function api_store_referral_sources_get($params) {
 
 }
 
+// The field of the first clash pg_referral_source_form_error() reports: per
+// other source the code is compared first, then the name, without case.
+// Pure.
+function api_store_referral_source_taken_field($values, $others) {
+
+	$name = mb_strtolower((string)$values['name'], 'UTF-8');
+	$code = mb_strtolower((string)$values['code'], 'UTF-8');
+
+	foreach ($others as $other) {
+
+		if (mb_strtolower((string)($other['code'] ?? ''), 'UTF-8') === $code) {
+
+			return 'code';
+
+		}
+
+		if (mb_strtolower((string)($other['name'] ?? ''), 'UTF-8') === $name) {
+
+			return 'name';
+
+		}
+
+	}
+
+	return 'code';
+
+}
+
 // The screen's check (pg_referral_source_form_error()): a blank name or code
 // is 422; a name or code another source has is 409 referral_source_taken.
 function api_store_referral_source_prepare($params, $row) {
@@ -1006,7 +1087,7 @@ function api_store_referral_source_prepare($params, $row) {
 
 	if ($error !== '') {
 
-		api_fail(409, 'referral_source_taken', $error, 'code');
+		api_fail(409, 'referral_source_taken', $error, api_store_referral_source_taken_field($values, $others));
 
 	}
 

@@ -296,6 +296,21 @@ function pg_auto_dialog_templates($rows, $draw)
 }
 
 /**
+ * Whether a page drawn in this mode prints its enabled auto dialogs: not in
+ * the page editor's Edit mode, where a pop-up would cover the regions being
+ * edited and be remembered as seen in the editor's browser. A preview of
+ * one dialog (?preview_auto_dialog) is asked for and opens in either mode.
+ * Pure.
+ *
+ * @param string|null $mode  get_page_content()'s mode: preview or edit
+ * @return bool
+ */
+function pg_auto_dialogs_open_in_mode($mode)
+{
+    return (string) $mode !== 'edit';
+}
+
+/**
  * The enabled auto dialogs a page prints for software.init_auto_dialogs():
  * the rows whose page is blank or a part of the page's name (case-blind),
  * with the values the script needs. Nothing here depends on the visitor but
@@ -517,6 +532,22 @@ function pg_auto_dialog_opens_label($row)
     return ($delay > 0)
         ? lang(array('string' => 'After {var:1} second{suffix:1}', 'vars' => pg_format_number($delay, 0), 'suffix' => array(($delay > 1) ? 's' : '')))
         : lang('Immediately');
+}
+
+/**
+ * How often a pop-up opens, for the list: Once for no frequency (as the edit
+ * screen's Summary says), else every so many hours.
+ *
+ * @param int $hours
+ * @return string plain text
+ */
+function pg_auto_dialog_frequency_label($hours)
+{
+    $hours = (int) $hours;
+
+    return ($hours > 0)
+        ? lang(array('string' => '{var:1} hour{suffix:1}', 'vars' => pg_format_number($hours, 0), 'suffix' => array(($hours > 1) ? 's' : '')))
+        : lang('Once');
 }
 
 /**

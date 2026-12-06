@@ -6,12 +6,13 @@
  * A home page with the latest episodes, the podcasts and the News; the
  * podcasts by category with a page each listing its episodes; the
  * episodes with their player, notes, guests, chapters, transcript and the
- * listeners' comments; the hosts, where to listen, about and the
+ * listeners' comments with their stars; the hosts, where to listen, about and the
  * questions; sponsorship with the audience and the packages, and
  * sponsorship enquiries and guest pitches the sender follows from their
  * account, with the status and the network's answers; supporters' tiers
- * with a supporters' area and its bonus episodes, sold with gift
- * memberships when the shop is on; a contact page whose messages become
+ * with a supporters' area and its bonus episodes, sold with the Friend
+ * tier renewed monthly as a subscription the supporter follows from My
+ * Account and with gift memberships when the shop is on; a contact page whose messages become
  * conversations, the News with its post page, a newsletter, the sign-in
  * and account pages, a staff area (the new podcast, episode, News and
  * staff directory forms, the enquiries and the pitches), a help page that
@@ -31,7 +32,8 @@
  * Opening the template gives the site the newsletter's contact group
  * ('contact_groups'), made once and found again by its name the next time
  * (_pg_tpl_contact_groups()). With the shop on it also gets the
- * Supporters groups with the tiers and the gift memberships ('catalog',
+ * Supporters groups with the tiers, the tier renewed monthly and the gift
+ * memberships ('catalog',
  * _pg_tpl_catalog()). Only the shop pages need the shop; the shared parts
  * never link them, and the support page stands without it.
  *
@@ -228,7 +230,7 @@ $podcast_css = implode("\n", array(
 
 return array(
     'name'        => lang('Podcast Network'),
-    'version'     => '2.0.3',
+    'version'     => '2.1.0',
     'framework'   => 'bootstrap5',
     'order'       => 141,
     'icon'        => 'bi-mic',
@@ -240,6 +242,14 @@ return array(
     // look and palette.
     'look'        => 'bold',
     'palette'     => 'sunset',
+    'palettes'    => array('terracotta', 'plum', 'sunset'),
+    'looks'       => array('bold', 'pill'),
+
+    // What Publish switches on when it is off: the shop (the tiers, the
+    // tier renewed monthly and the gift memberships) and the designed forms
+    // (the podcasts, the episodes, the sponsorship enquiries and the guest
+    // pitches).
+    'features'    => array('commerce', 'forms'),
 
     // What the installer lists on the template's card, after the points
     // every template shares.
@@ -247,6 +257,7 @@ return array(
         lang('Podcasts by category with a page each, and episodes with a player, notes, guests, chapters, a transcript and the listeners\' comments; the staff add both from a form.'),
         lang('Sponsorship with the audience and the packages, and sponsorship enquiries and guest pitches with their own page, status and the network\'s answers.'),
         lang('A supporters\' area with bonus episodes, opened by a supporter\'s tier; with the shop on, the tiers and gift memberships are sold.'),
+        lang('Listeners rate each episode with one to five stars beside their comment; with the shop on, the Friend tier renewed monthly by card until the supporter pauses or cancels it from My Account.'),
         lang('The hosts, where to listen, News, a newsletter, an inbox, a staff area and a help page that searches the whole site.'),
     ),
 

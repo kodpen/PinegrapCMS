@@ -599,7 +599,7 @@ function erp_api_invoices_issue($params)
         api_fail_validation($refusal, 'account_id');
     }
 
-    $edoc_missing = erp_edoc_invoice_party_missing($invoice);
+    $edoc_missing = erp_edoc_invoice_party_missing(erp_invoice_issue_party_row($invoice));
 
     if (!empty($edoc_missing['fields'])) {
         api_fail_validation(lang(array(
@@ -619,7 +619,7 @@ function erp_api_invoices_issue($params)
         api_fail_validation(lang('Enter at least one line.'), 'lines');
     }
 
-    if (((int) ($built['totals']['tax2_total'] ?? 0) > 0) && (erp_edoc_active() !== '')) {
+    if (((string) $invoice['direction'] === 'sales') && ((int) ($built['totals']['tax2_total'] ?? 0) > 0) && (erp_edoc_active() !== '')) {
         api_fail_validation(lang(array('string' => 'The {var:1} on the lines cannot go on an e-document. Take it off, or switch the e-document provider off first.', 'vars' => erp_tax2_name())), 'lines');
     }
 
@@ -822,6 +822,10 @@ function erp_api_invoices_return($params)
 
     if (($refusal = erp_lock_refusal($issue_date)) !== '') {
         api_fail(422, 'period_locked', $refusal, 'issue_date');
+    }
+
+    if (($refusal = erp_return_date_refusal($invoice, $issue_date)) !== '') {
+        api_fail_validation($refusal, 'issue_date');
     }
 
     api_dry_run_stop('created', 'erp_invoice_return', array(

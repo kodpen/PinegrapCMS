@@ -6,7 +6,7 @@ module: firewall_settings_fold
 
 ## What does the HTTPS row say and hold?
 - Row `pgset-headers`, first of the pane, so the pane arrives with it open when no row asks for attention: Secure Mode is the pane's first field.
-- Line from `pg_firewall_fold_https()`: "Secure Mode on · security headers sent · HSTS · policy reported only", or shorter ("Secure Mode off · no security headers"). HSTS is named only with Secure Mode on, as `waf.php` sends it only then; pill On or Off by Secure Mode.
+- Line from `pg_firewall_fold_https()`: "Secure Mode on · security headers sent · HSTS · policy reported only", or shorter ("Secure Mode off · no security headers"). HSTS is named only with Secure Mode on, as `waf.php` sends it only then; pill On or Off by Secure Mode. When this request came over plain HTTP through a proxy that reports HTTPS and is not trusted (the Secure Mode offer is drawn), the line adds "a proxy reports HTTPS but is not trusted" and the row asks for attention.
 - Holds Secure Mode (`pg-switch`) with its trusted-proxy offer and its warning box; then, once the 2026.4.4 columns exist (`$security_ready`), always drawn: Send security headers, Refuse framing by other sites, Always HTTPS (HSTS, disabled while Secure Mode is off), Content security policy as `pg-seg` (Off, Report only, Enforce, one line each), Policy, and the quiet "Policy reports" (`view_waf_log.php`).
 
 ## What does the Logs row say and hold?

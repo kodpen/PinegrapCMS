@@ -141,7 +141,7 @@ function pg_visitor_days_from_input($value, $min, $max)
  * $days days before the day of $now. Rows that started earlier are removed.
  *
  * Whole days, so a day is either summarized and removed whole or left whole,
- * and the summary never holds half a day. Counted with strtotime() rather
+ * and the summary never holds half a day. Counted in calendar days rather
  * than 86400-second steps so a daylight saving change does not move the
  * boundary off midnight.
  *
@@ -157,9 +157,11 @@ function pg_visitor_retention_cutoff($days, $now)
         return 0;
     }
 
-    $midnight = strtotime(date('Y-m-d', (int) $now) . ' 00:00:00');
-
-    return (int) strtotime('-' . $days . ' days', $midnight);
+    // Counted on the calendar first, then turned into that day's first
+    // moment: counted back from today's first moment, a day that begins at
+    // 01:00 (the clock springs forward at midnight) moved the boundary to
+    // 01:00 of the day $days back.
+    return (int) strtotime(pg_visitor_day_add(date('Y-m-d', (int) $now), -$days) . ' 00:00:00');
 }
 
 /**
@@ -606,6 +608,27 @@ function pg_visitor_day_add($day, $offset)
 }
 
 /**
+ * The first moment of a day and the first moment of the next, by the site's
+ * clock, as Unix times: a visit belongs to the day when it started at or
+ * after the first and before the second.
+ *
+ * The end is the next calendar day's own midnight, not "+1 day" from the
+ * start: where the clock springs forward at midnight the day starts at 01:00,
+ * and a day counted on from there took in the first hour of the next day,
+ * which was then summarized twice.
+ *
+ * @param string $date Y-m-d
+ * @return array(int, int)
+ */
+function pg_visitor_day_bounds($date)
+{
+    return array(
+        (int) strtotime($date . ' 00:00:00'),
+        (int) strtotime(pg_visitor_day_add($date, 1) . ' 00:00:00'),
+    );
+}
+
+/**
  * Days the summary may be behind before System Status reports it: the job
  * writes yesterday on its first run of the day, so one day back is normal
  * and two is a run that has not come yet.
@@ -847,8 +870,7 @@ function pg_visitor_summary_report_rows($from, $to, $groupings)
  */
 function pg_visitor_summarize_day($date)
 {
-    $from = strtotime($date . ' 00:00:00');
-    $to = strtotime('+1 day', $from);
+    list($from, $to) = pg_visitor_day_bounds($date);
 
     $range = "(start_timestamp >= " . (int) $from . ") AND (start_timestamp < " . (int) $to . ")";
 
@@ -1308,23 +1330,28 @@ function pg_visitor_cleanup_run($budget_seconds = 15, $chunk = 5000)
  * through the start_timestamp index: the latest start before it, then the
  * highest id of that second. Ordering by the time alone lets both engines
  * read the index from its end; adding the id to the order made MyISAM sort
- * every row before the boundary. 0 when no visit started before it.
+ * every row before the boundary. 0 when no visit started before it; a
+ * visit without a start time (0) counts as one that did.
  *
  * @param int $before
  * @return int
  */
 function pg_visitor_last_id_before($before)
 {
-    $last_start = (int) db_value(
+    $last_start = db_value(
         "SELECT start_timestamp
         FROM visitors
         WHERE start_timestamp < " . (int) $before . "
         ORDER BY start_timestamp DESC
         LIMIT 1");
 
-    return ($last_start > 0)
-        ? (int) db_value("SELECT MAX(id) FROM visitors WHERE start_timestamp = " . $last_start)
-        : 0;
+    // A start of 0 is a row like any other here: it lies before every
+    // boundary and is removed. Only no row at all means nothing to remove.
+    if (($last_start === null) || ($last_start === false)) {
+        return 0;
+    }
+
+    return (int) db_value("SELECT MAX(id) FROM visitors WHERE start_timestamp = " . (int) $last_start);
 }
 
 /**
@@ -1966,7 +1993,12 @@ function pg_visitor_move_due()
         return true;
     }
 
-    $every = in_array($last['state'], array('none', 'done'), true) ? 86400 : 3600;
+    // A pmax too full to open the coming months in place waits for the move:
+    // looked at hourly, like a move that has not started.
+    $partitions = pg_visitor_partition_last();
+    $overflow = ($partitions['state'] === 'waiting') && ($partitions['reason'] === 'overflow');
+
+    $every = (in_array($last['state'], array('none', 'done'), true) && !$overflow) ? 86400 : 3600;
 
     return $last['checked_at'] < (time() - $every);
 }
@@ -2188,22 +2220,25 @@ function pg_visitor_move_disk_free()
 /**
  * Which move the table needs: 'engine' from MyISAM to InnoDB (split into
  * months on the way where the server can), 'split' an InnoDB table that is
- * not split yet, '' none.
+ * not split yet, or one split into months whose pmax is too full to open the
+ * coming months in place (pg_visitor_partition_overflow_full()), '' none.
  *
  * No database access.
  *
- * @param string $engine    of `visitors`, lower case
- * @param string $partition pg_visitor_partition_read()['state']
- * @param bool   $splittable the server can partition the table
+ * @param string $engine        of `visitors`, lower case
+ * @param string $partition     pg_visitor_partition_read()['state']
+ * @param bool   $splittable    the server can partition the table
+ * @param bool   $overflow_full pmax holds more than
+ *                              PG_VISITOR_PARTITION_OVERFLOW_MAX_ROWS visits
  * @return string
  */
-function pg_visitor_move_kind($engine, $partition, $splittable)
+function pg_visitor_move_kind($engine, $partition, $splittable, $overflow_full = false)
 {
     if ($engine === 'myisam') {
         return 'engine';
     }
 
-    if (($engine === 'innodb') && ($partition === 'none') && $splittable) {
+    if (($engine === 'innodb') && $splittable && (($partition === 'none') || (($partition === 'monthly') && $overflow_full))) {
         return 'split';
     }
 
@@ -2586,7 +2621,16 @@ function pg_visitor_move_step(&$last, $deadline, $chunk, $result)
     }
 
     $support = pg_visitor_partition_support();
-    $kind = pg_visitor_move_kind($engines['visitors'], pg_visitor_partition_read('visitors')['state'], $support['ok']);
+    $partition = pg_visitor_partition_read('visitors')['state'];
+
+    // A table split into months whose pmax is too full to open the months in
+    // place is built again with them. A copy under way for it is not dropped
+    // because the cleanup took pmax back under the limit meanwhile.
+    $overflow_full = ($engines['visitors'] === 'innodb') && ($partition === 'monthly') && $support['ok']
+        && ((($last['state'] === 'copying') && ($last['kind'] === 'split') && ($engines[$copy] !== ''))
+            || pg_visitor_partition_overflow_full(pg_visitor_partition_overflow_rows('visitors')));
+
+    $kind = pg_visitor_move_kind($engines['visitors'], $partition, $support['ok'], $overflow_full);
 
     if ($kind === '') {
 
@@ -2984,6 +3028,16 @@ function pg_visitor_move_finish(&$last, $result)
 
     $catalog = pg_db_table_catalog();
     $file_after = isset($catalog['visitors']) ? pg_visitor_table_file_size($catalog['visitors']) : array('bytes' => 0.0, 'source' => '');
+
+    // The new table comes with its months: the next tick of the general job
+    // looks at them again, rather than keeping the full-pmax note for a day.
+    if ($last['kind'] === 'split') {
+        $partitions = pg_visitor_partition_last();
+        $partitions['state'] = '';
+        $partitions['reason'] = '';
+        $partitions['checked_at'] = 0;
+        pg_visitor_partition_save($partitions);
+    }
 
     $last['state'] = 'done';
     $last['error'] = '';

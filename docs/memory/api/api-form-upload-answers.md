@@ -11,6 +11,7 @@ module: submitted_form_writes
 ## What is refused?
 - 422 on `values`: `value` on an upload field, `file_id` on any other field, an id that is no positive integer, two answers to one field.
 - A file not in the field's upload folder as an attachment, one another record or field names (or a second field of the same call), and below the manager role one uploaded by someone else (`api_form_upload_file_refusal()`, pure).
+- On a collection's image field, a file whose name is not jpg, jpeg, png, gif or webp, though filed for another upload field sharing the folder (#13102): `pg_coll_check_field()` reads only a screen's upload, so a PDF reached a picture field before. The callers pass `pg_coll_field_kinds()` to `api_form_upload_files_check()`.
 - A signature field, with its own sentence: it is drawn by a person.
 
 ## How do the create and the update write it?

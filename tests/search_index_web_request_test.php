@@ -38,7 +38,7 @@ function test_search_index_closes_session_before_rendering()
 	$src = file_get_contents(PG_FUNCTIONS_DIR . '/update_search_index.php');
 	$read = strpos($src, "\$userid = \$_SESSION['sessionuserid']");
 	$close = strpos($src, 'session_write_close();');
-	$check = strpos($src, 'AND (user_role < \'3\')');
+	$check = strpos($src, 'pg_user_row_runs_manager_tools(pg_session_manager_row(');
 	$valid = strpos($src, 'pg_search_index_web_request_valid(');
 	$render = strpos($src, 'get_page_content(');
 	pg_assert_true($read !== false && $close !== false && $check !== false && $valid !== false && $render !== false, 'wiring present');

@@ -1186,6 +1186,9 @@ function ws_agent_brief_who_wakes_lines($rows, $reader, $follow = null, $assista
         $tail[] = 'A person asked: your answer is written under their message and tells them itself, so do not name them again.';
     }
 
+    // An agent's @herkes rings the room's people only (ws_agent_wake_matches()).
+    $tail[] = ws_agent_everyone_wakes_no_agent_line();
+
     if (!$agents) {
         return array_merge(array($head, 'No other agent is reached here: your words wake no agent.'), $tail);
     }
@@ -1220,6 +1223,19 @@ function ws_agent_brief_who_wakes_lines($rows, $reader, $follow = null, $assista
     }
 
     return array_merge(array($head), $shown, $tail);
+}
+
+/**
+ * The sentence that tells an agent its @herkes wakes no agent: an
+ * application's tag rings the room's people only (ws_agent_wake_matches()).
+ * Said in the instructions beside the naming line and at the end of the
+ * brief's "Who wakes here" block. Pure.
+ *
+ * @return string
+ */
+function ws_agent_everyone_wakes_no_agent_line()
+{
+    return '@herkes or @everyone written by an application rings every person of the room and wakes no agent; to reach agents, name each one.';
 }
 
 /**

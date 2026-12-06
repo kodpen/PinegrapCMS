@@ -116,6 +116,7 @@ if (!$_POST) {
         <input type="hidden" name="id" value="' . $invoice_id . '" />
         ' . erp_invoice_form_cards($liveform, array(
             'keep_account_id' => (int) $invoice['account_id'],
+            'stored' => $invoice,
             'lines' => erp_invoice_form_lines($liveform, $stored_rows),
             'columns' => true,
             // The purchase order or delivery note the draft came from is
@@ -175,7 +176,7 @@ if (!$_POST) {
 
     $liveform->add_fields_to_session();
 
-    $read = erp_invoice_form_read($liveform, $user);
+    $read = erp_invoice_form_read($liveform, $user, $invoice);
 
     if (!$read['success']) {
         $liveform->mark_error($read['field'], $read['error']);

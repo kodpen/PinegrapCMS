@@ -305,13 +305,56 @@ function pg_waiting_desk_set_state($desk, $state)
         return false;
     }
 
-    if (($state === 'closed') && pg_waiting_desk_current($desk['id'])) {
-        return false;
+    // Held under the desk's call lock: a Call next running at that moment
+    // (another tab, or the API) would otherwise find the desk still open
+    // and call a person to it after it closed, stranding the number.
+    $locked = pg_waiting_desk_locked($desk['id'], function () use ($desk, $state) {
+        if (($state === 'closed') && pg_waiting_desk_current($desk['id'])) {
+            return false;
+        }
+
+        $set = ($state === 'closed') ? "state = 'closed', user_id = 0, opened_at = 0" : "state = '" . $state . "'";
+
+        return db_q("UPDATE waiting_desks SET " . $set . ", updated_at = ? WHERE id = ? AND user_id = ?", array(time(), (int) $desk['id'], (int) $desk['user_id'])) !== false;
+    });
+
+    return $locked === true;
+}
+
+/**
+ * Work run while a desk's call lock is held; null when the lock was not
+ * had within PG_WAITING_DESK_LOCK_WAIT seconds.
+ *
+ * @param int      $desk_id
+ * @param callable $work
+ * @return mixed what $work returns, null without the lock
+ */
+function pg_waiting_desk_locked($desk_id, $work)
+{
+    $lock = "'" . e(pg_waiting_desk_lock_name($desk_id)) . "'";
+
+    if ((int) db_value("SELECT GET_LOCK(" . $lock . ", " . PG_WAITING_DESK_LOCK_WAIT . ")") !== 1) {
+        return null;
     }
 
-    $set = ($state === 'closed') ? "state = 'closed', user_id = 0, opened_at = 0" : "state = '" . $state . "'";
+    try {
+        return $work();
+    } finally {
+        db_value("SELECT RELEASE_LOCK(" . $lock . ")");
+    }
+}
 
-    return db_q("UPDATE waiting_desks SET " . $set . ", updated_at = ? WHERE id = ? AND user_id = ?", array(time(), (int) $desk['id'], (int) $desk['user_id'])) !== false;
+/**
+ * Whether a desk read again inside its lock may still call: open, and
+ * still had by the user the call was asked for. Pure.
+ *
+ * @param array|null $row     the desk's state and user_id as stored now
+ * @param array      $desk    the desk as the request read it
+ * @return bool
+ */
+function pg_waiting_desk_may_call($row, $desk)
+{
+    return is_array($row) && ((string) ($row['state'] ?? '') === 'open') && ((int) ($row['user_id'] ?? 0) === (int) $desk['user_id']) && ((int) $desk['user_id'] > 0);
 }
 
 /**
@@ -373,17 +416,9 @@ function pg_waiting_call_next($place, $desk, $user_id, $now = null)
         return null;
     }
 
-    $lock = "'" . e(pg_waiting_desk_lock_name($desk['id'])) . "'";
-
-    if ((int) db_value("SELECT GET_LOCK(" . $lock . ", " . PG_WAITING_DESK_LOCK_WAIT . ")") !== 1) {
-        return null;
-    }
-
-    try {
+    return pg_waiting_desk_locked($desk['id'], function () use ($place, $desk, $user_id, $now) {
         return pg_waiting_call_next_locked($place, $desk, $user_id, $now);
-    } finally {
-        db_value("SELECT RELEASE_LOCK(" . $lock . ")");
-    }
+    });
 }
 
 /**
@@ -397,6 +432,12 @@ function pg_waiting_call_next($place, $desk, $user_id, $now = null)
  */
 function pg_waiting_call_next_locked($place, $desk, $user_id, $now)
 {
+    // The desk as the request read it may have been closed or paused since
+    // (Close desk in another tab while the API calls): it is read again.
+    if (!pg_waiting_desk_may_call(db_item("SELECT state, user_id FROM waiting_desks WHERE id = '" . (int) $desk['id'] . "'"), $desk)) {
+        return null;
+    }
+
     if (pg_waiting_desk_current($desk['id'])) {
         return null;
     }
@@ -435,7 +476,8 @@ function pg_waiting_call_next_locked($place, $desk, $user_id, $now)
 /**
  * "Call again": the number at the desk is called anew; its call time moves
  * to now, so Not here counts from the last call and the lobby screen sees
- * a new call. No second message: a number gets at most three.
+ * a new call. No message: the called notice goes once for each call, and
+ * this is the same call repeated.
  *
  * @param array    $ticket the number at the desk
  * @param int|null $now
@@ -488,8 +530,9 @@ function pg_waiting_not_here($ticket, $place, $now = null)
 
     if (pg_waiting_not_here_outcome((int) $ticket['moved_back'], (int) $place['settings']['move_back']) === 'moved_back') {
         // called_at keeps the moment of the move: the order rule stands the
-        // number there (pg_waiting_order_time()).
-        return pg_waiting_ticket_move($ticket, "state = 'waiting', moved_back = 1, desk_id = 0, staff_user_id = 0, called_at = '" . $now . "'") ? 'moved_back' : '';
+        // number there (pg_waiting_order_time()). The called bit is cleared
+        // so the next call is told.
+        return pg_waiting_ticket_move($ticket, "state = 'waiting', moved_back = 1, desk_id = 0, staff_user_id = 0, called_at = '" . $now . "', " . pg_waiting_notices_wait_again_sql()) ? 'moved_back' : '';
     }
 
     if (!pg_waiting_ticket_move($ticket, "state = 'no_show', done_at = '" . $now . "'")) {
@@ -509,6 +552,7 @@ function pg_waiting_not_here($ticket, $place, $now = null)
  * "Send to another service": the number waits again in that service and
  * keeps its time joined, so it stands where its arrival puts it. It takes
  * the service's letter and next count of the day, as a new number would.
+ * The called bit is cleared, so the call there tells the new number.
  *
  * @param array  $ticket the number at the desk
  * @param array  $place
@@ -531,7 +575,7 @@ function pg_waiting_transfer($ticket, $place, $service)
 
     for ($try = 0; $try < PG_WAITING_CALL_TRIES; $try++) {
         $count = pg_waiting_next_count(db_value("SELECT MAX(number) FROM waiting_tickets WHERE place_id = '" . (int) $place['id'] . "' AND day = '" . (int) $ticket['day'] . "' AND service = '" . e($target['key']) . "'"));
-        $moved = db_q("UPDATE waiting_tickets SET state = 'waiting', service = ?, letter = ?, number = ?, desk_id = 0, staff_user_id = 0, called_at = 0 WHERE id = ? AND desk_id = ? AND state = 'called'",
+        $moved = db_q("UPDATE waiting_tickets SET state = 'waiting', service = ?, letter = ?, number = ?, desk_id = 0, staff_user_id = 0, called_at = 0, " . pg_waiting_notices_wait_again_sql() . " WHERE id = ? AND desk_id = ? AND state = 'called'",
             array($target['key'], $target['letter'], $count, (int) $ticket['id'], (int) $ticket['desk_id']));
 
         // A clash on the day's count with a number taken at that moment

@@ -19,8 +19,9 @@ description: Channel Board tab look (BM3 #11670): the four figures (Open tasks, 
 
 ## How is a card drawn?
 - First line: the number, the repeat mark, a green check on a done card (gray title), the priority chip with a flag at the right ("Urgent" rose, "High" amber). The title, at most three lines; tags as gray chips.
-- Last line: the due chip, the steps as "3/5" with a short bar, the notes' count, the faces. The due chip's tone comes from `ws_channel_board_due_chip()` (pure): gray later, amber today and tomorrow, rose "n days late", green on a closed task; the card carries `due_tone` and `due_late`.
-- 13 px corner; nothing new is stored, every part is a value the card had.
+- Cover first when the task has one and "Show covers" is on (`workspace-task-files-cover.md`).
+- Last line: the due chip, the steps as "3/5" with a short bar, the notes' count, the paper clip with the files' count, the faces. The due chip's tone comes from `ws_channel_board_due_chip()` (pure): gray later, amber today and tomorrow, rose "n days late", green on a closed task; the card carries `due_tone` and `due_late`.
+- 13 px corner; the cover is the one value stored for the card (`ws_tasks.cover_file_id`).
 
 ## What shows while a card is dragged?
 - The card is lifted (`.ws-cb-lifted`: float shadow, turned 2 degrees). The column under the pointer shows its dashed drop place (`.ws-cb-slot`): "Drop here: status becomes “name”", "goes to <person>", "nobody on it", "due date becomes …" or "no due date" by grouping. Moves themselves are as before (pointer, keyboard, the phone picker); a card dropped on "Nobody yet" loses every person on it, not only the column's one (#11743).

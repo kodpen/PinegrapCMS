@@ -20,8 +20,22 @@
  *   spots of PGRecordEditSpots get a dashed frame; a click (Enter from the
  *   keyboard) edits one with its field's control: a line of text, the
  *   small text bar, a number, the calendar, the picture menu.
- * - The foot bar counts the changed fields and saves them at once; a field
- *   someone else changed meanwhile is asked about, one at a time.
+ * - An empty field's frame shows its placeholder ("Write the title").
+ * - The side panel "Fields not on this page" (240 px at the right, a sheet
+ *   opened by the foot bar's "Fields" under 900 px) holds every field
+ *   without a frame, each with its control: a line of text, formatted
+ *   text, a number, a date, a picture, an address, a choice, check boxes
+ *   and a reference to another collection's records.
+ * - Under it, "Warnings for this post": the record's SEO issues in the words
+ *   of the editor's SEO check, checked on the page as the Preview holds it
+ *   with the unsaved values (record_edit_warnings), again after each change
+ *   and each save; a line whose field can fix it marks that field.
+ * - The foot bar counts the changed fields, framed or in the panel, and
+ *   saves them at once; a field someone else changed meanwhile is asked
+ *   about, one at a time.
+ * - A record saved for later carries the "Draft" pill in the foot bar and
+ *   "Publish", which saves the changes waiting, then marks it complete by
+ *   its own screen's rule (record_edit_publish).
  *
  * Not needed to open a page: the core runs this file the first time the
  * Preview draws a collection item (_sdRecEditSync()).
@@ -44,18 +58,27 @@ StyleDesigner.definePart('recordedit', function (K) {
     // refused in place, not counted); names: field id => a picture's file
     // name; theirs: field id => the base a kept change is sent with; open:
     // the field being edited {fid, el, before}; mode: the foot bar's '' |
-    // 'saving' | 'refused' | 'error' | 'ask' | 'conflict'; conflicts and ci:
+    // 'saving' | 'refused' | 'error' | 'ask' | 'conflict' | 'publishing' |
+    // 'unpublished' (pubMsg says why); conflicts and ci:
     // the fields changed meanwhile and the one asked about; pending: what
     // the ask goes on with; other: a product or an event drawn where no
     // collection item is, {key, screen} (screen '' until the server says it
-    // may be opened).
+    // may be opened); warn: "Warnings for this post" {rows: the last
+    // answer's lines (null before one), err, seq, timer}.
     var R = {
         win: null, doc: null, sid: 0, id: 0, read: null, reading: 0, on: false,
         base: {}, edits: {}, bad: {}, names: {}, theirs: {}, open: null,
         mode: '', conflicts: [], ci: 0, pending: null, refused: 0, pop: null,
         spots: [], hot: null, theirsName: {}, sent: {},
-        other: null
+        other: null, sheet: false, pubMsg: '',
+        warn: { rows: null, err: false, seq: 0, timer: 0 }
     };
+
+    // The pause after the last change before the warnings are checked again.
+    var WARN_WAIT = 700;
+
+    // Under this width of the Preview the side panel is a sheet.
+    var NARROW = 900;
 
     var GREEN = '#16a34a';
 
@@ -80,7 +103,7 @@ StyleDesigner.definePart('recordedit', function (K) {
         '.pg-re-tag{position:absolute;padding:1px 7px;border-radius:4px;background:' + GREEN + ';color:#fff;font-size:11px;font-weight:600;white-space:nowrap;pointer-events:none}' +
         '.pg-re-tag.bad{background:#dc2626}' +
         '.pg-re-dot{position:absolute;width:9px;height:9px;border-radius:50%;background:' + GREEN + ';box-shadow:0 0 0 2px #fff;pointer-events:none}' +
-        '.pg-re-pic{position:absolute;display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border:0;border-radius:6px;background:rgba(22,27,34,.88);color:#fff;font:inherit;cursor:pointer}' +
+        '.pg-re-pic{position:absolute;display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border:0;border-radius:6px;background:rgba(22,27,34,.88);color:#fff;font:inherit;white-space:nowrap;transform:translate(-50%,-50%);cursor:pointer}' +
         '.pg-re-pop{position:absolute;min-width:200px;padding:6px;border-radius:10px;background:#1f242c;color:#c9d1d9;box-shadow:inset 0 0 0 1px #343c48,0 14px 34px rgba(0,0,0,.45)}' +
         '.pg-re-pop button{font:inherit;color:inherit;background:none;border:0;margin:0;cursor:pointer}' +
         '.pg-re-pop .pg-re-row{display:flex;align-items:center;width:100%;min-height:30px;padding:4px 8px;border-radius:7px;text-align:left}' +
@@ -106,11 +129,57 @@ StyleDesigner.definePart('recordedit', function (K) {
         '.pg-re-b{height:28px;padding:0 12px;border-radius:6px;border:0;background:none;color:#c9d1d9}' +
         '.pg-re-b:hover{background:#2a313b}.pg-re-b[disabled]{opacity:.5;cursor:default}' +
         '.pg-re-b.p{background:#2563eb;color:#fff}.pg-re-b.p:hover{background:#1d4ed8}' +
+        '.pg-re-b.s{background:#16a34a;color:#fff}.pg-re-b.s:hover{background:#15803d}' +
+        '.pg-re-dr{display:inline-block;flex:none;margin-left:8px;padding:1px 8px;border-radius:999px;background:#3a2f12;color:#f5c868;font-size:11px;font-weight:600;vertical-align:1px}' +
         '.pg-re-cards{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}' +
         '.pg-re-card{padding:10px;border-radius:8px;background:#1f242c;box-shadow:inset 0 0 0 1px #343c48}' +
         '.pg-re-card small{display:block;font-size:10.5px;font-weight:650;letter-spacing:.06em;text-transform:uppercase;color:#8c96a4}' +
         '.pg-re-card p{margin:4px 0 8px;color:#e6edf3;max-height:5.8em;overflow:auto;white-space:pre-wrap}' +
         '.pg-re-card .pg-re-b{box-shadow:inset 0 0 0 1px #3d444d}' +
+        '.pg-re-f.pg-re-empty{min-width:4em;min-height:1.2em}' +
+        '.pg-re-f.pg-re-empty:empty:before{content:attr(data-re-ph);opacity:.5;font-style:italic}' +
+        '.pg-re-pic.ph{background:rgba(22,27,34,.72)}' +
+        'html.pg-re-side-w{padding-right:240px!important}' +
+        'html.pg-re-side-w #pg-pv-hotspots{right:252px!important}' +
+        '#pg-re-side{position:fixed;z-index:2147483644;right:0;top:var(--pg-pva-h,40px);bottom:var(--pg-re-h,0px);width:240px;overflow:auto;padding:12px;background:#161b22;border-left:1px solid #30363d;color:#c9d1d9;font:12.5px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;text-align:left;letter-spacing:normal}' +
+        '#pg-re-side *{box-sizing:border-box}' +
+        '#pg-re-side h2{margin:0 0 8px;font-size:10.5px;font-weight:650;letter-spacing:.06em;text-transform:uppercase;color:#8c96a4}' +
+        '#pg-re-side p{margin:0;color:#8b949e}' +
+        '.pg-re-fl{position:relative;margin-bottom:12px}' +
+        '.pg-re-fl>label,.pg-re-fl>.pg-re-lb{display:flex;align-items:center;gap:6px;margin-bottom:4px;font-weight:600;color:#e6edf3}' +
+        '.pg-re-fl.ch .pg-re-lb:after,.pg-re-fl.ch>label:after{content:"";width:7px;height:7px;border-radius:50%;background:#3ecf8e}' +
+        '.pg-re-fl input[type=text],.pg-re-fl input[type=date],.pg-re-fl select,.pg-re-fl textarea,.pg-re-rt{display:block;width:100%;min-height:30px;padding:4px 8px;border-radius:7px;border:1px solid #30363d;background:#0d1117;color:#e6edf3;font:inherit}' +
+        '.pg-re-fl textarea{min-height:64px;resize:vertical}' +
+        '.pg-re-rt{min-height:80px;max-height:240px;overflow:auto}.pg-re-rt p{margin:0 0 .5em}' +
+        '.pg-re-fl input:focus,.pg-re-fl select:focus,.pg-re-fl textarea:focus,.pg-re-rt:focus{outline:2px solid #58a6ff;outline-offset:0}' +
+        '.pg-re-fl.bad input,.pg-re-fl.bad select,.pg-re-fl.bad textarea,.pg-re-fl.bad .pg-re-rt,.pg-re-fl.bad .pg-re-cks{border-color:#f85149}' +
+        '.pg-re-err{margin-top:4px;color:#ff7b72;font-size:12px}' +
+        '.pg-re-cks{max-height:168px;overflow:auto;padding:4px 8px;border-radius:7px;border:1px solid #30363d;background:#0d1117}' +
+        '.pg-re-cks label{display:flex;align-items:center;gap:8px;min-height:28px;color:#e6edf3;cursor:pointer}' +
+        '.pg-re-cks input{margin:0;accent-color:#2563eb}' +
+        '.pg-re-th{display:block;width:100%;height:110px;object-fit:cover;border-radius:7px;background:#0d1117;border:1px solid #30363d}' +
+        '.pg-re-fl .pg-re-tb{padding:0 0 4px}' +
+        '#pg-re-side .pg-re-b{height:28px}' +
+        '.pg-re-pa{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}' +
+        '.pg-re-pa .pg-re-b{box-shadow:inset 0 0 0 1px #3d444d}' +
+        '#pg-re-foot .pg-re-fb{display:none;box-shadow:inset 0 0 0 1px #3d444d}' +
+        '.pg-re-fl.mk{outline:2px solid #f5b54a;outline-offset:4px;border-radius:4px}' +
+        '#pg-re-side .pg-re-wn{margin-top:4px;padding:10px;border-radius:8px;background:#2b2111;box-shadow:inset 0 0 0 1px #6b4f1d}' +
+        '#pg-re-side .pg-re-wn h2{display:flex;align-items:center;gap:6px;color:#f5c868}' +
+        '.pg-re-wc{display:inline-block;min-width:18px;padding:0 6px;border-radius:999px;background:#6b4f1d;color:#fff;font-size:10.5px;line-height:16px;text-align:center;letter-spacing:0}' +
+        '.pg-re-wn ul{list-style:none;margin:0;padding:0}' +
+        '.pg-re-wn li>button,.pg-re-wn li>div{display:flex;align-items:flex-start;gap:8px;width:100%;min-height:28px;margin:0;padding:4px 6px;border:0;border-radius:6px;background:none;color:#e6edf3;font:inherit;text-align:left}' +
+        '.pg-re-wn li>button{cursor:pointer}.pg-re-wn li>button:hover,.pg-re-wn li>button:focus{background:#3a2f12;outline:0}' +
+        '.pg-re-ws{flex:none;width:8px;height:8px;margin-top:6px;border-radius:50%;background:#8b949e}' +
+        '.pg-re-ws.error{background:#ff6b6b}.pg-re-ws.warning{background:#f5b54a}' +
+        '@media (max-width:' + (NARROW - 0.02) + 'px){' +
+            'html.pg-re-side-w{padding-right:0!important}' +
+            '#pg-re-foot .pg-re-fb{display:inline-block}' +
+            '#pg-re-side{display:none;left:0;width:auto;top:auto;max-height:70vh;border-left:0;border-top:1px solid #30363d;border-radius:16px 16px 0 0;box-shadow:0 -14px 34px rgba(0,0,0,.45)}' +
+            '#pg-re-side.open{display:block}' +
+            'html.pg-re-sheet #pg-pv-hotspots{display:none!important}' +
+            '.pg-re-fl input[type=text],.pg-re-fl input[type=date],.pg-re-fl select{min-height:40px}' +
+        '}' +
         '@media (max-width:560px){' +
             '#pg-re-foot .pg-re-r>span{flex-basis:100%}' +
             '.pg-re-cards{grid-template-columns:1fr}' +
@@ -128,6 +197,10 @@ StyleDesigner.definePart('recordedit', function (K) {
     }
 
     function title() { return String(((R.read || {}).record || {}).title || ''); }
+
+    // A record saved for later (not complete) is a draft: the foot bar shows
+    // the "Draft" pill and "Publish".
+    function draft() { return !!(R.read && R.read.record && R.read.record.complete === false); }
 
     function valueOf(fid) {
         return Object.prototype.hasOwnProperty.call(R.edits, fid) ? R.edits[fid] : String(R.base[fid] == null ? '' : R.base[fid]);
@@ -164,7 +237,29 @@ StyleDesigner.definePart('recordedit', function (K) {
         var f = field(fid) || {};
         if (f.control === 'picture') return v ? (R.names[fid] || ('#' + v)) : _sdT('No picture');
         if (f.control === 'date') return dateText(v);
+        if (Array.isArray(f.options) && f.options.length) return partsOf(f, v).map(function (p) { return optionLabel(f, p); }).join(', ');
         return f.control === 'rich' ? plainOf(v) : String(v || '');
+    }
+
+    // The values of a field of several (check boxes, a reference text box)
+    // as a list; a field of one value is a list of one.
+    function partsOf(f, v) {
+        var sep = String(f.separator || '');
+        if (!sep) return String(v || '') === '' ? [] : [String(v)];
+        return String(v || '').split(sep).map(function (p) { return p.trim(); }).filter(function (p) { return p !== ''; });
+    }
+
+    function optionLabel(f, value) {
+        var list = f.options || [];
+        for (var i = 0; i < list.length; i++) if (String(list[i].value) === value) return String(list[i].label);
+        return value;
+    }
+
+    // What an empty field's frame shows: "Write the title".
+    function placeholder(f) {
+        var lang = (R.doc && R.doc.documentElement.lang) || undefined, label = String(f.label || f.name || '');
+        try { label = label.toLocaleLowerCase(lang); } catch (e) { label = label.toLowerCase(); }
+        return _sdT('Write the {var:1}', [label]);
     }
 
     // Where the value refuses in place: '' when it may be kept.
@@ -204,9 +299,15 @@ StyleDesigner.definePart('recordedit', function (K) {
             R.base = {};
             if (R.read) takeFields(R.read.fields);
             K._sdRecEditBar();
-            // Opened from the canvas row "Edit this record's content": the
-            // switch turns on by itself unless the change would wait.
-            if (K._sdRecEditWant(false)) {
+            // Opened from the canvas row "Edit this record's content" or a
+            // row of the Content tab: the switch turns on by itself unless
+            // the change would wait, or the Preview draws another record
+            // than the one asked for (it does not pass the record page's
+            // view filters), whose fields must not be written by mistake.
+            // The want is kept then: the answer may be a late one for the
+            // record drawn before.
+            var want = K._sdRecEditWant(false);
+            if (want && !(want.record && want.record !== id)) {
                 if (R.read && !R.read.waits) setOn(true);
                 else K._sdRecEditWant(true);
             }
@@ -281,15 +382,23 @@ StyleDesigner.definePart('recordedit', function (K) {
                 s.el.setAttribute('tabindex', '0');
             }
             if (s.page || Object.prototype.hasOwnProperty.call(R.edits, s.fid)) show(s, valueOf(s.fid));
+            else empty(s, valueOf(s.fid));
         });
+        // The panel takes its room first, so the marks stand where the
+        // frames are drawn.
+        side();
         marks();
+        // A new document (the switch turned on, the Preview drawn again
+        // after a save or a publish): its warnings are checked at once.
+        check(true);
     }
 
     function unframe() {
         var d = R.doc;
         if (!d) return;
         Array.prototype.forEach.call(d.querySelectorAll('.pg-re-f'), function (el) {
-            el.classList.remove('pg-re-f', 'pg-re-on', 'pg-re-ch', 'pg-re-bad');
+            el.classList.remove('pg-re-f', 'pg-re-on', 'pg-re-ch', 'pg-re-bad', 'pg-re-empty');
+            el.removeAttribute('data-re-ph');
             el.removeAttribute('data-re-f');
             el.removeAttribute('data-re-c');
             el.removeAttribute('tabindex');
@@ -297,18 +406,34 @@ StyleDesigner.definePart('recordedit', function (K) {
         });
         var l = d.getElementById('pg-re-layer');
         if (l) l.parentNode.removeChild(l);
+        var p = d.getElementById('pg-re-side');
+        if (p) p.parentNode.removeChild(p);
+        d.documentElement.classList.remove('pg-re-side-w', 'pg-re-sheet');
         R.pop = null;
         R.spots = [];
+        clearTimeout(R.warn.timer);
+        R.warn.seq++;
     }
 
     // A value into every element of its field but `skip` (the one typed in).
     function show(s, v, skip) {
         if (s.el === skip) return;
+        empty(s, v);
         if (s.prop === 'alt') { s.el.setAttribute('alt', v); return; }
         if (s.control === 'picture') { s.el.setAttribute('src', pictureUrl(v ? R.names[s.fid] : '')); s.el.removeAttribute('srcset'); return; }
         if (s.control === 'rich' && s.prop === 'html') { s.el.innerHTML = v; return; }
         if (s.control === 'rich') { s.el.textContent = plainOf(v); return; }
         s.el.textContent = s.control === 'date' ? dateText(v) : v;
+    }
+
+    // An empty framed text shows its placeholder; an empty picture shows
+    // "Choose a picture…" over it (marks()).
+    function empty(s, v) {
+        if (s.prop === 'alt' || s.control === 'picture') return;
+        var none = (s.control === 'rich' ? plainOf(v) : String(v == null ? '' : v).trim()) === '';
+        s.el.classList.toggle('pg-re-empty', none);
+        if (none) s.el.setAttribute('data-re-ph', placeholder(field(s.fid) || {}));
+        else s.el.removeAttribute('data-re-ph');
     }
 
     function showField(fid, skip) {
@@ -342,8 +467,9 @@ StyleDesigner.definePart('recordedit', function (K) {
             if (changed) h += '<span class="pg-re-dot" style="left:' + (b.right - 3) + 'px;top:' + (b.top - 6) + 'px"></span>';
             if (R.bad[fid]) h += '<span class="pg-re-tag bad" style="left:' + b.left + 'px;top:' + (b.bottom + 5) + 'px">' + esc(R.bad[fid].msg) + '</span>';
             else if (hot === s.el) h += '<span class="pg-re-tag" style="left:' + (b.left - 2) + 'px;top:' + (b.top - 24) + 'px">' + esc(f.label || f.name || '') + '</span>';
-            if (s.control === 'picture' && (hot === s.el || (R.pop && R.pop.el === s.el))) {
-                h += '<button type="button" class="pg-re-pic" data-re-act="pic" data-re-at="' + R.spots.indexOf(s) + '" style="left:' + (b.left + b.width / 2 - 62) + 'px;top:' + (b.top + b.height / 2 - 14) + 'px">' + esc(_sdT('Change picture')) + '</button>';
+            var none = s.control === 'picture' && valueOf(fid) === '';
+            if (s.control === 'picture' && (none || hot === s.el || (R.pop && R.pop.el === s.el))) {
+                h += '<button type="button" class="pg-re-pic' + (none ? ' ph' : '') + '" data-re-act="pic" data-re-at="' + R.spots.indexOf(s) + '" style="left:' + (b.left + b.width / 2) + 'px;top:' + (b.top + b.height / 2) + 'px">' + esc(none ? _sdT('Choose a picture…') : _sdT('Change picture')) + '</button>';
             }
         });
         layer().querySelector('#pg-re-marks').innerHTML = h;
@@ -399,10 +525,12 @@ StyleDesigner.definePart('recordedit', function (K) {
         var why = refusal(f, v);
         if (why) R.bad[fid] = { msg: why, local: true };
         else delete R.bad[fid];
-        if (R.mode === 'refused' || R.mode === 'error') R.mode = '';
+        if (R.mode === 'refused' || R.mode === 'error' || R.mode === 'unpublished') R.mode = '';
         showField(fid, from);
         marks();
+        sideMark(fid);
         foot();
+        check(false);
     }
 
     function typed(el) {
@@ -509,7 +637,238 @@ StyleDesigner.definePart('recordedit', function (K) {
             if (!item || !(parseInt(item.id, 10) > 0)) return;
             R.names[s.fid] = String(item.name || '');
             change(s.fid, String(parseInt(item.id, 10)), null);
+            side();
         });
+    }
+
+    // ── The side panel: "Fields not on this page" ──
+    // Every field the page frames nowhere, in the form's order.
+    function offPage() {
+        var on = {};
+        (R.spots || []).forEach(function (s) { on[s.fid] = 1; });
+        return fields().filter(function (f) { return !on[parseInt(f.id, 10)]; });
+    }
+
+    function narrow() {
+        return !!R.win && R.win.innerWidth < NARROW;
+    }
+
+    function controlHtml(f) {
+        var fid = parseInt(f.id, 10), v = valueOf(fid), id = 'pg-re-in-' + fid, c = f.control;
+        var lab = esc(f.label || f.name || '');
+        if (c === 'picture') {
+            var pic = '<span class="pg-re-lb">' + lab + '</span>' +
+                (v ? '<img class="pg-re-th" alt="" src="' + esc(pictureUrl(R.names[fid])) + '">' : '<p>' + esc(_sdT('No picture')) + '</p>') +
+                '<div class="pg-re-pa"><button type="button" class="pg-re-b" data-re-act="spick">' + esc(_sdT('Choose a picture…')) + '</button>';
+            if (v && !f.required) pic += '<button type="button" class="pg-re-b" data-re-act="sremove">' + esc(_sdT('Remove the picture')) + '</button>';
+            return pic + '</div>';
+        }
+        if (c === 'check' || (c === 'reference' && f.separator)) {
+            var held = partsOf(f, v), seen = {}, boxes = '';
+            (f.options || []).concat(held.map(function (h) { return { value: h, label: h }; })).forEach(function (o) {
+                var val = String(o.value);
+                if (seen[val]) return;
+                seen[val] = 1;
+                boxes += '<label><input type="checkbox" value="' + esc(val) + '"' + (held.indexOf(val) !== -1 ? ' checked' : '') + '>' + esc(o.label) + '</label>';
+            });
+            return '<span class="pg-re-lb" id="' + id + '-l">' + lab + '</span><div class="pg-re-cks" role="group" aria-labelledby="' + id + '-l">' + boxes + '</div>';
+        }
+        var head = '<label for="' + id + '">' + lab + '</label>';
+        if (c === 'choice' || c === 'reference') {
+            var opts = '<option value="">' + esc(_sdT('None')) + '</option>', found = v === '';
+            (f.options || []).forEach(function (o) {
+                var on = String(o.value) === v;
+                found = found || on;
+                opts += '<option value="' + esc(o.value) + '"' + (on ? ' selected' : '') + '>' + esc(o.label) + '</option>';
+            });
+            if (!found) opts += '<option value="' + esc(v) + '" selected>' + esc(v) + '</option>';
+            return head + '<select id="' + id + '">' + opts + '</select>';
+        }
+        if (c === 'rich') {
+            var b = function (cmd, label, txt) {
+                return '<button type="button" data-re-scmd="' + cmd + '" title="' + esc(label) + '" aria-label="' + esc(label) + '">' + txt + '</button>';
+            };
+            return '<span class="pg-re-lb" id="' + id + '-l">' + lab + '</span>' +
+                '<div class="pg-re-pop pg-re-tb" style="position:static;box-shadow:none;background:none">' + b('bold', _sdT('Bold'), 'B') + b('italic', _sdT('Italic'), '<i>I</i>') +
+                b('insertUnorderedList', _sdT('Bulleted list'), '&bull;') + b('insertOrderedList', _sdT('Numbered list'), '1.') + '</div>' +
+                '<div class="pg-re-rt" id="' + id + '" contenteditable="true" role="textbox" aria-multiline="true" aria-labelledby="' + id + '-l">' + v + '</div>';
+        }
+        if (c === 'text' && f.multiline) return head + '<textarea id="' + id + '">' + esc(v) + '</textarea>';
+        var type = c === 'date' ? 'date' : 'text';
+        var extra = c === 'number' ? ' inputmode="decimal"' : (c === 'address' ? ' spellcheck="false" autocapitalize="off"' : '');
+        return head + '<input type="' + type + '" id="' + id + '" value="' + esc(v) + '"' + extra + '>';
+    }
+
+    function rowHtml(f) {
+        var fid = parseInt(f.id, 10);
+        return '<div class="pg-re-fl" data-re-fid="' + fid + '" data-re-c="' + esc(f.control) + '">' + controlHtml(f) + '<div class="pg-re-err" aria-live="polite"></div></div>';
+    }
+
+    // Draws the panel again (on, a new document, a save, a discard); the
+    // field that had the focus keeps it.
+    function side() {
+        var d = R.doc;
+        if (!d || !d.body) return;
+        var el = d.getElementById('pg-re-side');
+        if (!R.on || !R.read) {
+            if (el) el.parentNode.removeChild(el);
+            d.documentElement.classList.remove('pg-re-side-w', 'pg-re-sheet');
+            R.sheet = false;
+            return;
+        }
+        var act = d.activeElement, focus = act && el && el.contains(act) && act.id ? act.id : '';
+        if (!el) {
+            el = d.createElement('aside');
+            el.id = 'pg-re-side';
+            el.setAttribute('aria-label', _sdT('Fields not on this page'));
+            d.body.appendChild(el);
+        }
+        var list = offPage();
+        el.innerHTML = '<h2>' + esc(_sdT('Fields not on this page')) + '</h2>' +
+            (list.length ? list.map(rowHtml).join('') : '<p>' + esc(_sdT('Every field of this record is on the page.')) + '</p>') +
+            '<section class="pg-re-wn" id="pg-re-wn" aria-live="polite">' + warnHtml() + '</section>';
+        el.classList.toggle('open', R.sheet);
+        d.documentElement.classList.toggle('pg-re-sheet', R.sheet);
+        d.documentElement.classList.add('pg-re-side-w');
+        list.forEach(function (f) { sideMark(parseInt(f.id, 10)); });
+        if (focus && d.getElementById(focus)) d.getElementById(focus).focus();
+    }
+
+    // A panel row's state: the dot of a change, a refusal in red.
+    function sideMark(fid) {
+        var row = R.doc ? R.doc.querySelector('#pg-re-side [data-re-fid="' + fid + '"]') : null;
+        if (!row) return;
+        var bad = R.bad[fid];
+        row.classList.toggle('ch', Object.prototype.hasOwnProperty.call(R.edits, fid) && !bad);
+        row.classList.toggle('bad', !!bad);
+        row.querySelector('.pg-re-err').textContent = bad ? bad.msg : '';
+    }
+
+    // A value typed or chosen in the panel.
+    function sideInput(t) {
+        var row = t.closest('[data-re-fid]');
+        if (!row) return;
+        var fid = parseInt(row.getAttribute('data-re-fid'), 10), f = field(fid) || {}, v;
+        if (row.querySelector('.pg-re-cks')) {
+            v = Array.prototype.filter.call(row.querySelectorAll('.pg-re-cks input'), function (i) { return i.checked; })
+                .map(function (i) { return i.value; }).join(f.separator || '\n');
+        } else if (f.control === 'rich') {
+            v = row.querySelector('.pg-re-rt').innerHTML;
+        } else {
+            var input = row.querySelector('input,select,textarea');
+            v = String(input ? input.value : '');
+            if (f.control === 'text' && !f.multiline) v = v.replace(/[\r\n]+/g, ' ');
+        }
+        change(fid, v, null);
+    }
+
+    function sideCommand(t) {
+        var row = t.closest('[data-re-fid]'), box = row ? row.querySelector('.pg-re-rt') : null;
+        if (!box) return;
+        box.focus();
+        R.doc.execCommand(t.getAttribute('data-re-scmd'), false, null);
+        sideInput(box);
+    }
+
+    function sideFid(t) {
+        var row = t.closest('[data-re-fid]');
+        return row ? parseInt(row.getAttribute('data-re-fid'), 10) : 0;
+    }
+
+    function toggleSheet() {
+        R.sheet = !R.sheet;
+        var el = R.doc && R.doc.getElementById('pg-re-side');
+        if (el) el.classList.toggle('open', R.sheet);
+        if (R.doc) R.doc.documentElement.classList.toggle('pg-re-sheet', R.sheet);
+        foot();
+    }
+
+    // ── The side panel: "Warnings for this post" ──
+    // The Preview's body as the record page holds it with the unsaved
+    // values: the framed edits are in it; the editor's own parts (the
+    // "Preview as" bar, the panel, the foot bar, the marks) and the scripts
+    // are left out.
+    function bodyHtml() {
+        var b = R.doc.body.cloneNode(true);
+        Array.prototype.forEach.call(b.querySelectorAll('[id^="pg-pv"],[id^="pg-re-"],script:not([type="application/ld+json"])'), function (el) {
+            el.parentNode.removeChild(el);
+        });
+        return b.innerHTML;
+    }
+
+    // Checks the warnings again: at once for a new document, after a pause
+    // for a change; an answer overtaken by a later ask is dropped.
+    function check(now) {
+        clearTimeout(R.warn.timer);
+        if (!R.on || !R.doc || !R.read || !R.id) return;
+        R.warn.timer = setTimeout(function () {
+            if (!R.on || !R.doc) return;
+            var seq = ++R.warn.seq, doc = R.doc, meta = doc.querySelector('head meta[name="description" i]');
+            var changes = counted().map(function (fid) {
+                return { field_id: fid, value: R.edits[fid], base: String(R.base[fid] == null ? '' : R.base[fid]) };
+            });
+            var body = { item_id: R.id, body: bodyHtml(), head_title: String(doc.title || ''), head_description: meta ? String(meta.getAttribute('content') || '') : '', changes: changes };
+            api('record_edit_warnings', body).then(function (res) {
+                if (seq !== R.warn.seq) return;
+                R.warn.rows = (res && res.status === 'ok' && Array.isArray(res.warnings)) ? res.warnings : null;
+                R.warn.err = !R.warn.rows;
+                warnDraw();
+            }, function () {
+                if (seq !== R.warn.seq) return;
+                R.warn.rows = null;
+                R.warn.err = true;
+                warnDraw();
+            });
+        }, now ? 0 : WARN_WAIT);
+    }
+
+    // The field a warning's role names: the record's title or description
+    // field (its RSS role), or its address; 0 for none.
+    function roleField(role) {
+        if (!role) return 0;
+        var f = fields().filter(function (x) { return role === 'address' ? x.control === 'address' : x.rss === role; })[0];
+        return f ? parseInt(f.id, 10) : 0;
+    }
+
+    function warnHtml() {
+        var w = R.warn, rows = w.rows || [];
+        var head = '<h2>' + esc(_sdT('Warnings for this post')) + (rows.length ? '<span class="pg-re-wc">' + rows.length + '</span>' : '') + '</h2>';
+        if (w.err) return head + '<p>' + esc(_sdT('The warnings could not be checked.')) + '</p>';
+        if (!w.rows) return head + '<p>' + esc(_sdT('Checking…')) + '</p>';
+        if (!rows.length) return head + '<p>' + esc(_sdT('No warnings.')) + '</p>';
+        return head + '<ul>' + rows.map(function (r) {
+            var fid = roleField(String(r.role || ''));
+            var sev = /^(error|warning|notice)$/.test(String(r.severity)) ? String(r.severity) : 'notice';
+            var inner = '<i class="pg-re-ws ' + sev + '" aria-hidden="true"></i><span>' + esc(r.label) + '</span>';
+            return '<li>' + (fid ? '<button type="button" data-re-act="warn" data-re-wf="' + fid + '">' + inner + '</button>' : '<div>' + inner + '</div>') + '</li>';
+        }).join('') + '</ul>';
+    }
+
+    // Only the section is drawn again, so a control being typed in keeps
+    // its focus.
+    function warnDraw() {
+        var el = R.doc && R.doc.getElementById('pg-re-wn');
+        if (el) el.innerHTML = warnHtml();
+    }
+
+    // A warning's line clicked: its field's frame is shown and focused (the
+    // frame's tag names it), else its row of the panel is marked.
+    function markField(fid) {
+        if (!fid || !R.doc) return;
+        var s = (R.spots || []).filter(function (o) { return o.fid === fid && o.prop !== 'alt'; })[0];
+        if (s) {
+            if (R.sheet) toggleSheet();
+            try { s.el.scrollIntoView({ block: 'center' }); } catch (e) {}
+            s.el.focus();
+            return;
+        }
+        var row = R.doc.querySelector('#pg-re-side [data-re-fid="' + fid + '"]');
+        if (!row) return;
+        try { row.scrollIntoView({ block: 'nearest' }); } catch (e) {}
+        row.classList.add('mk');
+        setTimeout(function () { row.classList.remove('mk'); }, 1600);
+        var c = row.querySelector('input,select,textarea,.pg-re-rt,button');
+        if (c) c.focus();
     }
 
     // ── The foot bar ──
@@ -534,20 +893,31 @@ StyleDesigner.definePart('recordedit', function (K) {
                 '<div class="pg-re-card"><small>' + esc(_sdT('Yours')) + '</small><p>' + esc(shownValue(fid, valueOf(fid))) + '</p>' +
                 '<button type="button" class="pg-re-b" data-re-act="mine">' + esc(_sdT('Keep mine')) + '</button></div></div>';
         }
-        var dot = '', text;
+        var dot = '', text, publishing = R.mode === 'publishing';
         if (R.mode === 'refused') { dot = ' bad'; text = _sdT('{var:1} of {var:2} changes was refused by the record. Nothing was saved.', [R.refused, n]); }
         else if (R.mode === 'error') { dot = ' bad'; text = _sdT('The record could not be reached. Nothing was saved.'); }
+        else if (R.mode === 'unpublished') { dot = ' bad'; text = R.pubMsg; }
         else if (busy) text = n === 1 ? _sdT('Saving 1 change to {var:1}', [title()]) : _sdT('Saving {var:1} changes to {var:2}', [n, title()]);
-        else text = changesText(n);
-        return '<div class="pg-re-r"><i class="pg-re-d' + dot + '"></i><span role="status">' + esc(text) + '</span>' + discard + save + '</div>' +
-            '<div class="pg-re-sub">' + esc(_sdT('This changes the record wherever it is shown.')) + '</div>';
+        else if (publishing) text = _sdT('Publishing {var:1}…', [title()]);
+        else text = n ? changesText(n) : title();
+        var pill = draft() ? '<span class="pg-re-dr">' + esc(_sdT('Draft')) + '</span>' : '';
+        // Publish saves the counted changes first; a value refused in place
+        // must be put right before.
+        var pub = draft() ? '<button type="button" class="pg-re-b s" data-re-act="publish"' + (busy || publishing || Object.keys(R.bad).length ? ' disabled' : '') + '>' +
+            esc(publishing ? _sdT('Publishing…') : _sdT('Publish')) + '</button>' : '';
+        if (publishing) { save = save.replace('data-re-act="save"', 'data-re-act="save" disabled'); discard = discard.replace('data-re-act="discard"', 'data-re-act="discard" disabled'); }
+        var fieldsBtn = '<button type="button" class="pg-re-b pg-re-fb" data-re-act="sheet" aria-expanded="' + (R.sheet ? 'true' : 'false') + '" aria-controls="pg-re-side">' + esc(_sdT('Fields')) + '</button>';
+        return '<div class="pg-re-r"><i class="pg-re-d' + dot + '"></i><span role="status">' + esc(text) + pill + '</span>' + fieldsBtn + discard + save + pub + '</div>' +
+            '<div class="pg-re-sub">' + esc(draft() ? _sdT('This record is a draft. Visitors see it after Publish.') : _sdT('This changes the record wherever it is shown.')) + '</div>';
     }
 
     function foot() {
         var d = R.doc;
         if (!d || !d.body) return;
         var el = d.getElementById('pg-re-foot');
-        var show = R.on && (Object.keys(R.edits).length > 0 || R.mode !== '');
+        // Under 900 px the bar stays while on: its "Fields" opens the panel.
+        // A draft keeps it for its "Publish".
+        var show = R.on && (Object.keys(R.edits).length > 0 || R.mode !== '' || draft() || (narrow() && !!R.read));
         if (!show) {
             if (el) el.parentNode.removeChild(el);
             d.documentElement.style.removeProperty('--pg-re-h');
@@ -585,7 +955,9 @@ StyleDesigner.definePart('recordedit', function (K) {
         takeFields(fields());
         was.forEach(function (fid) { showField(fid); });
         marks();
+        side();
         foot();
+        check(false);
         goOn();
     }
 
@@ -603,6 +975,45 @@ StyleDesigner.definePart('recordedit', function (K) {
         R.sent = {};
         changes.forEach(function (c) { R.sent[c.field_id] = c.value; });
         api('record_edit_save', { item_id: R.id, changes: changes }).then(saved, function () { R.mode = 'error'; R.pending = null; foot(); });
+    }
+
+    // "Publish": the changes waiting are saved first (an ask, a conflict or
+    // a refusal stops there), then the record is marked complete by its own
+    // screen's rule (record_edit_publish).
+    function publish() {
+        if (!draft() || R.mode === 'saving' || R.mode === 'publishing') return;
+        closeEdit(true);
+        if (counted().length) { R.pending = publish; save(); return; }
+        R.mode = 'publishing';
+        R.pubMsg = '';
+        foot();
+        api('record_edit_publish', { item_id: R.id }).then(published, function () {
+            R.mode = 'unpublished';
+            R.pubMsg = _sdT('The record could not be reached. It was not published.');
+            foot();
+        });
+    }
+
+    function published(res) {
+        var st = res && res.status;
+        if (st === 'published' || st === 'unchanged') {
+            if (res.record) R.read.record = res.record;
+            R.read.fields = res.fields || R.read.fields;
+            takeFields(R.read.fields);
+            R.mode = '';
+            side();
+            foot();
+            K._sdRecEditBar({ tone: 'ok', text: _sdT('{var:1} is published.', [title()]), act: 'close' });
+            K._sdRecEditRedraw();
+            return;
+        }
+        if (st === 'invalid' || st === 'refused') {
+            R.mode = 'unpublished';
+            R.pubMsg = String(res.message || '');
+            foot();
+            return;
+        }
+        gone(res);
     }
 
     function saved(res) {
@@ -623,6 +1034,7 @@ StyleDesigner.definePart('recordedit', function (K) {
                 var fid = parseInt(k, 10);
                 if (R.edits[fid] === String(R.base[fid] == null ? '' : R.base[fid])) { delete R.edits[fid]; delete R.bad[fid]; }
             });
+            side();
             foot();
             K._sdRecEditBar({ tone: 'ok', text: _sdT('Saved to {var:1}. The item\'s history keeps what it was before.', [title()]), act: 'close' });
             K._sdRecEditRedraw();
@@ -649,15 +1061,23 @@ StyleDesigner.definePart('recordedit', function (K) {
             R.refused = errs.length || 1;
             R.mode = 'refused';
             marks();
+            errs.forEach(function (e) { sideMark(parseInt(e.field_id, 10)); });
             foot();
             return;
         }
+        gone(res);
+    }
+
+    // The record may no longer be written here (its changes wait for
+    // approval, it is gone, the right is lost): the switch leaves.
+    function gone(res) {
+        var st = res && res.status;
         if (st === 'approval' && R.read) {
             R.read.waits = true;
         } else {
             R.read = null;
         }
-        R.edits = {}; R.bad = {}; R.mode = '';
+        R.edits = {}; R.bad = {}; R.mode = ''; R.pending = null;
         R.on = false;
         unframe();
         foot();
@@ -676,6 +1096,8 @@ StyleDesigner.definePart('recordedit', function (K) {
             R.base[fid] = String(c.theirs == null ? '' : c.theirs);
             if (R.theirsName[fid] !== undefined) R.names[fid] = R.theirsName[fid];
             showField(fid);
+            side();
+            check(false);
         }
         R.ci++;
         if (R.ci < R.conflicts.length) { foot(); return; }
@@ -696,6 +1118,7 @@ StyleDesigner.definePart('recordedit', function (K) {
             var a = act.getAttribute('data-re-act');
             if (a === 'switch') setOn(!R.on);
             else if (a === 'save') save();
+            else if (a === 'publish') publish();
             else if (a === 'discard') discard();
             else if (a === 'keep') { R.mode = ''; R.pending = null; foot(); }
             else if (a === 'mine') answer(true);
@@ -703,8 +1126,14 @@ StyleDesigner.definePart('recordedit', function (K) {
             else if (a === 'pic') pictureMenu(R.spots[parseInt(act.getAttribute('data-re-at'), 10)]);
             else if (a === 'choose' && R.pop) choosePicture(R.pop.s);
             else if (a === 'remove' && R.pop) { var ps = R.pop.s; closePop(); change(ps.fid, '', null); }
+            else if (a === 'sheet') toggleSheet();
+            else if (a === 'spick') choosePicture({ fid: sideFid(act) });
+            else if (a === 'sremove') { change(sideFid(act), '', null); side(); }
+            else if (a === 'warn') markField(parseInt(act.getAttribute('data-re-wf'), 10) || 0);
             return;
         }
+        var scmd = t.closest('[data-re-scmd]');
+        if (scmd) { e.preventDefault(); sideCommand(scmd); return; }
         if (!R.on) return;
         var cmd = t.closest('[data-re-cmd]');
         if (cmd) { e.preventDefault(); command(cmd.getAttribute('data-re-cmd')); return; }
@@ -755,6 +1184,7 @@ StyleDesigner.definePart('recordedit', function (K) {
     function onInput(e) {
         var t = e.target;
         if (R.open && t === R.open.el) { typed(t); return; }
+        if (t && t.closest && t.closest('#pg-re-side')) { sideInput(t); return; }
         if (t && t.hasAttribute && t.hasAttribute('data-re-alt')) change(parseInt(t.getAttribute('data-re-alt'), 10), String(t.value || ''), null);
     }
 
@@ -786,7 +1216,7 @@ StyleDesigner.definePart('recordedit', function (K) {
 
     // The text bar's buttons keep the focus, and the selection, in the text.
     function onDown(e) {
-        if (e.target && e.target.closest && e.target.closest('[data-re-cmd]')) e.preventDefault();
+        if (e.target && e.target.closest && e.target.closest('[data-re-cmd],[data-re-scmd]')) e.preventDefault();
     }
 
     function onFocusIn(e) {
@@ -798,6 +1228,7 @@ StyleDesigner.definePart('recordedit', function (K) {
         d.addEventListener('click', onClick, true);
         d.addEventListener('keydown', onKey, true);
         d.addEventListener('input', onInput, true);
+        d.addEventListener('change', onInput, true);
         d.addEventListener('paste', onPaste, true);
         d.addEventListener('focusout', onFocusOut, true);
         d.addEventListener('focusin', onFocusIn, true);
@@ -846,6 +1277,7 @@ StyleDesigner.definePart('recordedit', function (K) {
             R.sid = sid;
             R.read = null;
             R.edits = {}; R.bad = {}; R.theirs = {}; R.mode = ''; R.names = {};
+            R.warn.rows = null; R.warn.err = false;
             if (R.on) { R.on = false; unframe(); foot(); K._sdRecEditMarks(false); }
             if (id) read(id);
         }

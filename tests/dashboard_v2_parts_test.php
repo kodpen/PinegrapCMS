@@ -135,3 +135,56 @@ function test_dashboard_v2_parts_card_run_passes_them()
 	pg_assert_contains('$function($user, (int) $per, (int) $cmp, $parts)', $source, 'the fourth argument');
 	pg_assert_contains("\$asked['parts']", $source, 'from the request');
 }
+
+// Runs pgDash.partFresh() from pg_dash.js in Node for each case of
+// at, every, now; null without Node.
+function dashboard_v2_parts_fresh(array $cases)
+{
+	$out = array();
+	$code = 1;
+	@exec('node --version 2>&1', $out, $code);
+	if ($code !== 0) {
+		return null;
+	}
+
+	$script = "'use strict';\n"
+		. "global.window = global;\n"
+		. "global.document = { readyState: 'complete', getElementById: function () { return null; }, addEventListener: function () {} };\n"
+		. (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_dash.js') . "\n"
+		. 'var cases = ' . json_encode($cases) . ";\n"
+		. "console.log(JSON.stringify(cases.map(function (c) { return (typeof pgDash.partFresh === 'function') ? pgDash.partFresh(c[0], c[1], c[2]) : 'missing'; })));\n";
+
+	$file = tempnam(sys_get_temp_dir(), 'pgparts');
+	file_put_contents($file, $script);
+	$out = array();
+	exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $code);
+	unlink($file);
+	pg_assert_same(0, $code, implode("\n", $out));
+
+	return json_decode(implode("\n", $out), true);
+}
+
+// The Users part (every 60) on the default 60-second refresh is read on
+// each refresh, a timer firing a few milliseconds early too; on a shorter
+// refresh it is kept from the last answer. Stamped on the answer, the
+// stamp fell inside the minute and the part was read every two minutes.
+function test_dashboard_v2_parts_timed_refresh_reads_once_a_minute()
+{
+	$at = 1700000000000;
+	$fresh = dashboard_v2_parts_fresh(array(
+		array($at, 60, $at + 60000),
+		array($at, 60, $at + 59990),
+		array($at, 60, $at + 30000),
+		array(0, 60, $at),
+		array($at, 0, $at + 10000),
+	));
+	if ($fresh === null) {
+		return;
+	}
+
+	pg_assert_same(array(false, false, true, false, false), $fresh);
+
+	$grid = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_dash.js');
+	pg_assert_contains('read[part.key] = {at: sent, data: data[part.key]};', $grid, 'stamped when asked');
+	pg_assert_contains('pgDash.partFresh(last.at, part.every, sent)', $grid, 'the refresh asks the same rule');
+}

@@ -682,8 +682,8 @@ function pg_import_record_attach_picture($import, $related, $file_key, $file_id)
 
 /**
  * Removes an imported record through the submitted forms screen's delete
- * path: the record, its values, signatures, view counts and its comment
- * thread. Its files are left alone: each one is an item of the import too
+ * path: the record, its values, signatures, view counts, its comment
+ * thread and its SEO audit rows. Its files are left alone: each one is an item of the import too
  * and goes with its own row, and a picture may also stand in a page or
  * another record. A record already gone (removed by hand, or listed twice
  * while it waited for its picture) is done.
@@ -707,6 +707,8 @@ function pg_import_unwrite_record($form_id)
     }
     pg_sfv_delete_views('submitted_form_id', $form_id);
     pg_comment_delete_record_thread($form_id);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/seo_record.php');
+    pg_seo_record_delete(array($form_id));
 
     if (function_exists('pg_page_cache_mark_dirty')) {
         pg_page_cache_mark_dirty();

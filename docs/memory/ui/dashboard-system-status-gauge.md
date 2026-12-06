@@ -12,6 +12,7 @@ module: health_gauge
 
 ## How does an opened chip's row fit the card?
 - The sentence wraps (`.pg-job-panel-text`, no `text-truncate`); the time stays on the right, level with the first line (`align-items: flex-start`). `min-width: 0` on `.pg-job-slot` (backend.src.css) and on `.pg-dash-status-checks`, `.pg-dash-status-more[open]`, `.pg-dash-status-more-list` (pg_dash.src.css): before, an unwrapped row set the width of the whole chip list and ran past a 340 px card (#13007).
+- A chip that opens rows ends its panel with its check's `href` as an "Open it" `.pg-job-btn`, before the Fix, Repair Software gated as on a link chip. Before #13707 the new card dropped it: a Payment Mode chip with rows led nowhere.
 - A row may bring its own `word` (in place of OK / Warning / Problem) and `href`; a `warn` row's dot is amber. The Alerts chip's rows and its note: `platform/ops-alerts-status-chip.md`.
 - `pg_changelog_dialog()` (`includes/fn/system_status.php`): the Release Notes dialog and its header button, built once by `welcome.php` and by the new card (its "Changes" button).
 

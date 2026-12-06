@@ -171,6 +171,28 @@ function pg_whatsapp_design_variables($text)
     return array_values(array_unique($matches[1]));
 }
 
+/**
+ * The variables of a text in the order Meta reads their examples and
+ * parameters: {{1}}, {{2}} … by number, wherever each stands in the text
+ * (a positional parameter fills the variable of its place); named ones in
+ * the order they appear, as each carries its name.
+ *
+ * @param string $text
+ * @return array the keys as strings
+ */
+function pg_whatsapp_design_parameter_keys($text)
+{
+    $keys = pg_whatsapp_design_variables($text);
+
+    if ($keys && (count(array_filter($keys, 'ctype_digit')) === count($keys))) {
+        usort($keys, function ($a, $b) {
+            return (int) $a - (int) $b;
+        });
+    }
+
+    return $keys;
+}
+
 
 /**
  * Where a variable's example sits in Meta's example list: {{1}} is the
@@ -336,6 +358,11 @@ function pg_whatsapp_design_posted($post, $design)
     } elseif (in_array($format, array('IMAGE', 'VIDEO', 'DOCUMENT'), true)) {
         $design['header'] = array('type' => 'HEADER', 'format' => $format);
         $design['header_file'] = array('id' => (int) trim($text('header_file')), 'name' => '', 'size' => 0);
+    } elseif (($format !== 'NONE') && preg_match('/^[A-Z_]{1,20}$/D', $format)) {
+        // A header the designer does not make (a rejected template's
+        // location) is kept, so the check names it rather than the template
+        // being saved and sent without it.
+        $design['header'] = array('type' => 'HEADER', 'format' => $format);
     }
 
     // The buttons come as lists, one entry per row; a row left wholly empty
@@ -515,7 +542,7 @@ function pg_whatsapp_design_check($design)
 function pg_whatsapp_design_components($design)
 {
     $body = array('type' => 'BODY', 'text' => $design['body']);
-    $keys = pg_whatsapp_design_variables($design['body']);
+    $keys = pg_whatsapp_design_parameter_keys($design['body']);
 
     if ($keys) {
         $samples = array();
@@ -864,7 +891,7 @@ function pg_whatsapp_design_send_components($design)
         }
 
         $text = isset($design['header']['text']) ? (string) $design['header']['text'] : '';
-        $keys = ($format === 'TEXT') ? pg_whatsapp_design_variables($text) : array();
+        $keys = ($format === 'TEXT') ? pg_whatsapp_design_parameter_keys($text) : array();
 
         if ($keys) {
             $example = array();
@@ -896,7 +923,7 @@ function pg_whatsapp_design_send_components($design)
         }
     }
 
-    $keys = pg_whatsapp_design_variables($design['body']);
+    $keys = pg_whatsapp_design_parameter_keys($design['body']);
 
     if ($keys) {
         $list = $parameters($keys, $design['samples']);
@@ -1079,6 +1106,19 @@ function pg_whatsapp_design_delete($id)
 }
 
 /**
+ * The files a header may take: those of a Files folder. A form's upload and
+ * a volunteer's document (attachment = 1) and a file in no folder (an ERP
+ * document's kept PDF) belong to other modules and are not sent to WhatsApp;
+ * design files neither.
+ *
+ * @return string an SQL condition on files
+ */
+function pg_whatsapp_design_library_sql()
+{
+    return "(design = '0') AND (attachment = '0') AND (folder > 0)";
+}
+
+/**
  * The files of Files a header of a format can take, newest first.
  *
  * @param string $format IMAGE, VIDEO or DOCUMENT
@@ -1104,7 +1144,7 @@ function pg_whatsapp_design_header_files($format)
 
     foreach ((array) db_items(
         "SELECT id, name, size FROM files
-        WHERE (design = '0') AND (" . implode(' OR ', $endings) . ") AND (size <= '" . (int) $formats[$format]['max'] . "')
+        WHERE " . pg_whatsapp_design_library_sql() . " AND (" . implode(' OR ', $endings) . ") AND (size <= '" . (int) $formats[$format]['max'] . "')
         ORDER BY timestamp DESC
         LIMIT 200") as $row) {
         if (!pg_file_withheld($row['name'])) {
@@ -1132,7 +1172,7 @@ function pg_whatsapp_design_resolve_file($design)
         return $design;
     }
 
-    $row = db_item("SELECT id, name, size FROM files WHERE (id = '" . (int) $design['header_file']['id'] . "') AND (design = '0')");
+    $row = db_item("SELECT id, name, size FROM files WHERE (id = '" . (int) $design['header_file']['id'] . "') AND " . pg_whatsapp_design_library_sql());
 
     if (!is_array($row) || pg_file_withheld($row['name'])) {
         $design['header_file'] = array('id' => (int) $design['header_file']['id'], 'name' => '', 'size' => 0);

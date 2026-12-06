@@ -141,6 +141,7 @@ function api_user_optional_columns($present = null) {
 
 		$present = array(
 			'created'      => pg_auth_column_exists('user', 'user_created'),
+			'disabled'     => pg_user_has_disabled_at(),
 			'google'       => pg_auth_column_exists('user', 'user_google_id'),
 			'erp'          => pg_user_has_erp_columns(),
 			'erp_readonly' => pg_user_has_erp_readonly_column(),
@@ -152,6 +153,7 @@ function api_user_optional_columns($present = null) {
 
 	return array(
 		'created'      => !empty($present['created']),
+		'disabled'     => !empty($present['disabled']),
 		'google'       => !empty($present['google']),
 		'erp'          => !empty($present['erp']),
 		'erp_readonly' => !empty($present['erp_readonly']),
@@ -173,6 +175,13 @@ function api_users_select_sql($optional) {
 	if ($optional['created']) {
 
 		$columns[] = 'user.user_created';
+
+	}
+
+	// Whether the account is switched off (the Account enabled switch).
+	if ($optional['disabled']) {
+
+		$columns[] = 'user.user_disabled_at';
 
 	}
 
@@ -298,6 +307,7 @@ function api_user_schema() {
 		'customer_id'    => 'integer?',
 		'start_page_id'  => 'integer?',
 		'timezone'       => 'string?',
+		'disabled'       => 'boolean',
 		'permissions'    => 'UserPermissions',
 		'two_step'       => 'UserTwoStep',
 		'google_linked'  => 'boolean',
@@ -398,6 +408,7 @@ function api_user_present($row, $two_step) {
 		'customer_id'    => ((int)$row['user_contact'] > 0) ? (int)$row['user_contact'] : null,
 		'start_page_id'  => ((int)$row['user_home'] > 0) ? (int)$row['user_home'] : null,
 		'timezone'       => ((string)$row['timezone'] !== '') ? (string)$row['timezone'] : null,
+		'disabled'       => ((int)($row['user_disabled_at'] ?? 0) > 0),
 		'permissions'    => api_user_permissions_present($row),
 		'two_step'       => api_user_two_step_present($two_step),
 		'google_linked'  => !empty($row['google_linked']),
@@ -625,6 +636,14 @@ function api_user_fields_from_row($row) {
 		'password_hint' => isset($row['user_password_hint']) ? (string)$row['user_password_hint'] : ''
 	);
 
+	// The "Packing only" right is no API field, but pg_user_update() writes
+	// manage_packing whenever the store is on: it goes back as stored.
+	if (isset($row['manage_packing'])) {
+
+		$fields['manage_packing'] = (string)$row['manage_packing'];
+
+	}
+
 	foreach (api_user_permission_columns() as $field => $column) {
 
 		if (isset($row[$column[0]])) {
@@ -807,12 +826,11 @@ function api_user_row_writable($row, $owner) {
 
 }
 
-// The account an update or a delete names, loaded with the columns the write
-// functions need; 404 when there is none, 403 for an administrator or the
-// owner's own account.
-function api_user_writable_row_or_fail($id, $owner) {
-
-	$optional = api_user_optional_columns();
+// The columns an update loads to write every field it was not sent back as
+// stored: each one pg_user_update() writes. $optional is what
+// api_user_optional_columns() answers, $packing whether user.manage_packing
+// exists (pg_user_has_packing_column()).
+function api_user_write_columns($optional, $packing) {
 
 	$columns = array('user_id', 'user_username', 'user_email', 'user_role', 'user_home', 'user_badge', 'user_badge_label', 'user_reward_points', 'user_password_hint');
 
@@ -826,11 +844,28 @@ function api_user_writable_row_or_fail($id, $owner) {
 
 	}
 
+	if ($packing) {
+
+		$columns[] = 'manage_packing';
+
+	}
+
 	foreach (api_user_page_types() as $type) {
 
 		$columns[] = 'user_set_page_type_' . $type;
 
 	}
+
+	return $columns;
+
+}
+
+// The account an update or a delete names, loaded with the columns the write
+// functions need; 404 when there is none, 403 for an administrator or the
+// owner's own account.
+function api_user_writable_row_or_fail($id, $owner) {
+
+	$columns = api_user_write_columns(api_user_optional_columns(), pg_user_has_packing_column());
 
 	$row = api_row("SELECT " . implode(', ', $columns) . " FROM user WHERE user_id = '" . (int)$id . "' LIMIT 1");
 
@@ -850,10 +885,25 @@ function api_user_writable_row_or_fail($id, $owner) {
 
 }
 
+// The start page a write must find, or 0: only one the request sends. A
+// stored page deleted since is no reason to refuse an update that does not
+// touch it. Pure.
+function api_user_start_page_to_check($fields, $params) {
+
+	if (!array_key_exists('start_page_id', $params)) {
+
+		return 0;
+
+	}
+
+	return max(0, (int)($fields['home_page'] ?? 0));
+
+}
+
 // The checks every write makes on the fields it will save: a username, a
-// valid e-mail address, both free (409 username_taken, email_taken), a start
-// page that is a page.
-function api_user_fields_check_or_fail($fields, $id) {
+// valid e-mail address, both free (409 username_taken, email_taken), and a
+// sent start page that is a page.
+function api_user_fields_check_or_fail($fields, $id, $params) {
 
 	$problem = pg_user_write_problem($fields['username'] ?? '', $fields['email'] ?? '', $id);
 
@@ -869,13 +919,31 @@ function api_user_fields_check_or_fail($fields, $id) {
 
 	}
 
-	$page = (int)($fields['home_page'] ?? 0);
+	$page = api_user_start_page_to_check($fields, $params);
 
 	if (($page > 0) && (api_row("SELECT page_id FROM page WHERE page_id = '" . $page . "' LIMIT 1") === null)) {
 
 		api_fail_validation(lang('The start page does not exist.'), 'start_page_id');
 
 	}
+
+}
+
+// Why a new account may not be linked to this customer record, or '':
+// customer_missing, or customer_taken when another account holds it (a
+// customer has one account at most, as on the Create User screen). $lookup is
+// what pg_user_contact_holder() read. Pure.
+function api_user_customer_problem($customer_id, $lookup) {
+
+	$problem = pg_user_form_contact_problem((string)(int)$customer_id, $lookup);
+
+	if ($problem === 'contact_missing') {
+
+		return 'customer_missing';
+
+	}
+
+	return ($problem === 'contact_taken') ? 'customer_taken' : '';
 
 }
 
@@ -921,13 +989,23 @@ function api_users_create($params) {
 
 	$fields = $applied['fields'];
 
-	api_user_fields_check_or_fail($fields, 0);
+	api_user_fields_check_or_fail($fields, 0, $params);
 
 	if (isset($params['customer_id'])) {
 
-		if (api_row("SELECT id FROM contacts WHERE id = '" . (int)$params['customer_id'] . "' LIMIT 1") === null) {
+		$holder = pg_user_contact_holder((int)$params['customer_id']);
+
+		$problem = api_user_customer_problem((int)$params['customer_id'], $holder);
+
+		if ($problem === 'customer_missing') {
 
 			api_fail_validation(lang('The customer does not exist.'), 'customer_id');
+
+		}
+
+		if ($problem === 'customer_taken') {
+
+			api_fail(409, 'customer_taken', lang(array('string' => 'The customer is already linked to the account {var:1}.', 'vars' => (string)$holder['username'])), 'customer_id');
 
 		}
 
@@ -988,7 +1066,7 @@ function api_users_update($params) {
 
 	$fields = $applied['fields'];
 
-	api_user_fields_check_or_fail($fields, $id);
+	api_user_fields_check_or_fail($fields, $id, $params);
 
 	// The "Account enabled" switch of the edit screen, with its own guard
 	// (pg_user_form_may_disable()).

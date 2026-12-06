@@ -222,3 +222,60 @@ JS
 	pg_assert_same(array(true, true, true, true, false, false, false, true), $result,
 		'a text box (and a field of no known type, drawn as one) is saved only when typed in; a choice is saved as it is picked');
 }
+
+/**
+ * A value written in a cell while its previous save is still on its way is
+ * saved once that one answers: the answer draws the saved value as the
+ * stored one, but the field keeps the newer value it holds. The answer used
+ * to put the saved value back in the field, so the newer one was never sent
+ * (a select stepped twice with the arrow keys came back to the first step).
+ */
+function test_list_table_quick_edit_newer_value_waits_for_the_save()
+{
+	$result = list_table_js_test_node(<<<'JS'
+var attrs = { 'data-pg-col': 'name', 'data-pg-edit': 'name', 'data-pg-edit-id': '7', 'data-pg-edit-value': 'A0' };
+var cell = {
+  getAttribute: function (n) { return attrs.hasOwnProperty(n) ? attrs[n] : null; },
+  setAttribute: function (n, v) { attrs[n] = String(v); },
+  hasAttribute: function (n) { return attrs.hasOwnProperty(n); },
+  removeAttribute: function (n) { delete attrs[n]; },
+  closest: function () { return { getAttribute: function () { return '7'; } }; },
+  classList: { contains: function () { return false; }, toggle: function () {} },
+  pgQuick: { control: { tagName: 'INPUT', value: 'A' }, def: { type: 'text' }, note: {} },
+  pgQuickTyped: true
+};
+var posts = [], answers = [];
+var d = Object.create(T.Driver.prototype);
+d.model = [{ key: 'name', align: 'start' }];
+d.texts = {};
+d.edits = new T.QuickEdits();
+d.fieldNote = d.say = d.drawApply = function () {};
+d.takeSaved = function (c, data) { this.paintCell(c, data); };
+d.post = function (field, id, value, was) {
+  posts.push([field, id, value, was]);
+  return new Promise(function (resolve) { answers.push(resolve); });
+};
+d.quickSave(cell);
+cell.pgQuick.control.value = 'B';
+cell.pgQuickTyped = true;
+d.quickSave(cell);
+var out = { first: posts.slice() };
+answers[0]({ ok: true, value: 'A', html: 'A' });
+setTimeout(function () {
+  out.posts = posts;
+  out.field = cell.pgQuick.control.value;
+  out.stored = attrs['data-pg-edit-value'];
+  console.log(JSON.stringify(out));
+}, 20);
+JS
+	);
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_same(array(array('name', '7', 'A', 'A0')), $result['first'], 'one save at a time');
+	pg_assert_same(array(array('name', '7', 'A', 'A0'), array('name', '7', 'B', 'A')), $result['posts'], 'the newer value is saved over the first one');
+	pg_assert_same('B', $result['field'], 'the field keeps the newer value');
+	pg_assert_same('A', $result['stored'], 'the first save is the stored value until the second answers');
+}

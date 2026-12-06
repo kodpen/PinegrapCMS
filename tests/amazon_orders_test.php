@@ -144,6 +144,7 @@ function test_amazon_orders_package_of_an_unshipped_order()
 	pg_assert_same('302-1234567-1234567', $package['remote_package_id']);
 	pg_assert_same('UNSHIPPED', $package['remote_status']);
 	pg_assert_same(pg_amazon_unix_time('2026-11-27T09:30:00Z'), $package['placed_at']);
+	pg_assert_same(pg_amazon_unix_time('2026-11-27T08:10:00Z'), $package['ordered_at'], 'the creation time dates the order');
 	pg_assert_same('EUR', $package['currency']);
 	pg_assert_same(array('first_name' => 'Anna Maria', 'last_name' => 'Schmidt', 'email' => 'abc123xyz@marketplace.amazon.de',
 		'phone' => '+49 30 1234567', 'company' => ''), $package['customer']);

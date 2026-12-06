@@ -118,7 +118,8 @@ function test_design_themes_catalog_every_palette_file_is_current()
 	foreach (pg_design_palettes() as $key => $p) {
 		$file = pg_design_theme_dir() . '/palettes/' . $key . '.css';
 		pg_assert_true(is_file($file), 'palettes/' . $key . '.css exists (php tools/build_theme_palettes.php)');
-		pg_assert_same(pg_design_palette_css($p['primary'], $p['secondary'], $p['name']), (string)@file_get_contents($file),
+		$css = pg_design_palette_css($p['primary'], $p['secondary'], $p['name'], isset($p['paper']) ? $p['paper'] : '', isset($p['accent']) ? $p['accent'] : '');
+		pg_assert_same($css, (string)@file_get_contents($file),
 			'palettes/' . $key . '.css is current (php tools/build_theme_palettes.php)');
 	}
 }

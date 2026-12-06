@@ -1715,19 +1715,36 @@ function pg_page_cache_request_dirties($method, $script, $signed_in, $api_client
 /**
  * The API path of this request as the server gave it, for
  * pg_page_cache_request_dirties(): PATH_INFO, or IIS's ORIG_PATH_INFO, or the
- * ?path= fallback (api_request_path() reads the same three).
+ * ?path= fallback, chosen as api_request_path() chooses: an ORIG_PATH_INFO
+ * that holds only the entry script carries no route, so ?path= is read then.
  *
+ * @param array|null $server $_SERVER when null
+ * @param array|null $get    $_GET when null
  * @return string
  */
-function pg_page_cache_request_api_path()
+function pg_page_cache_request_api_path($server = null, $get = null)
 {
+    $server = is_array($server) ? $server : $_SERVER;
+    $get = is_array($get) ? $get : $_GET;
+
     foreach (array('PATH_INFO', 'ORIG_PATH_INFO') as $key) {
-        if (isset($_SERVER[$key]) && is_string($_SERVER[$key]) && ($_SERVER[$key] !== '')) {
-            return $_SERVER[$key];
+        if (!isset($server[$key]) || !is_string($server[$key]) || ($server[$key] === '')) {
+            continue;
+        }
+
+        $after = str_replace('\\', '/', $server[$key]);
+        $script = stripos($after, 'integration.php');
+
+        if ($script !== false) {
+            $after = substr($after, $script + strlen('integration.php'));
+        }
+
+        if (trim((string) $after, '/') !== '') {
+            return $server[$key];
         }
     }
 
-    return (isset($_GET['path']) && is_string($_GET['path'])) ? $_GET['path'] : '';
+    return (isset($get['path']) && is_string($get['path'])) ? $get['path'] : '';
 }
 
 /**
@@ -1756,8 +1773,8 @@ function pg_page_cache_api_path_reads($path)
 
 /**
  * Whether an api.php action may change what pages show: a write of the
- * content, designer, commerce, shared component or file explorer handlers,
- * except the shop's visitor actions. Dashboard, notification and system
+ * content, designer, commerce, shared component, file explorer or record
+ * edit in place handlers, except the shop's visitor actions. Dashboard, notification and system
  * polls are writes of their own and leave stored pages alone. The actions
  * that carry many sub-actions on one write row (pg_page_cache_panel_sub_actions())
  * count only for a sub-action that changes what a visitor may see: the
@@ -1795,7 +1812,7 @@ function pg_page_cache_panel_dirties($action, $entry, array $request = array())
         return in_array($sub, $sub_actions[$action]['dirty'], true);
     }
 
-    return in_array((string) ($entry['file'] ?? ''), array('content.php', 'designer.php', 'commerce.php', 'shared_component.php', 'explorer.php'), true);
+    return in_array((string) ($entry['file'] ?? ''), array('content.php', 'designer.php', 'commerce.php', 'shared_component.php', 'explorer.php', 'record_edit.php'), true);
 }
 
 /**
@@ -1815,11 +1832,11 @@ function pg_page_cache_panel_sub_actions()
         'designer' => array(
             'key' => 'sub_action',
             'dirty' => array('form_adopt', 'page_detach', 'page_delete', 'import_paste', 'design_publish',
-                'design_rename', 'design_delete', 'theme_save', 'theme_look_save', 'theme_palette_save',
-                'collection_pages', 'cleanup_remove'),
+                'design_rename', 'design_delete', 'template_setup', 'theme_save', 'theme_look_save', 'theme_palette_save',
+                'collection_pages', 'cleanup_remove', 'record_new_create'),
             'clean' => array('presence', 'leave', 'lock_release', 'note_save', 'notes_fetch', 'form_fields',
                 'design_targets', 'selectable_pages', 'page_load', 'import_fragment', 'seo_check',
-                'widget_ghosts', 'preview_widgets', 'preview_records', 'preview_record_open', 'legacy_region_preview', 'page_regions_import', 'template_prepare', 'template_from_design',
+                'widget_ghosts', 'preview_widgets', 'preview_records', 'preview_record_open', 'content_records', 'record_new_read', 'record_new_address', 'legacy_region_preview', 'page_regions_import', 'template_prepare', 'template_theme', 'template_from_design',
                 'template_delete', 'template_discard', 'tab_layout', 'revisions_list', 'revision_get', 'compare_render', 'activity_list',
                 'theme_look_css', 'theme_palette_css', 'variables_state', 'style_guide', 'cleanup_list', 'library_export', 'library_import',
                 'prototype_links', 'prototype_link_create', 'prototype_link_address', 'prototype_link_revoke', 'prototype_map', 'prototype_status', 'prototype_visitors',

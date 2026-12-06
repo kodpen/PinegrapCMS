@@ -126,3 +126,38 @@ function test_encryption_key_reset_summary_lines()
 		'failed' => array('Keys: 2'),
 	), $summary);
 }
+
+// The new key replaces only the ENCRYPTION_KEY define: another define that
+// holds the same text keeps it, a key with a quote (written escaped) or an
+// empty key is still found, and a file without the define gets one. A file
+// where the define cannot be found for sure gives '' so nothing is written.
+function test_encryption_key_config_content_replaces_only_the_define()
+{
+	$file = "<?php\r\ndefine('DB_DATABASE', 'pinegrap');\r\ndefine('DB_PASSWORD', 'xpinegrapx');\r\ndefine('ENCRYPTION_KEY', 'pinegrap'); // DO NOT MODIFY OR SHARE\r\n";
+	$new = pg_encryption_key_config_content($file, 'pinegrap', 'NEWKEY123', true);
+
+	pg_assert_contains("define('DB_DATABASE', 'pinegrap');", $new);
+	pg_assert_contains("define('DB_PASSWORD', 'xpinegrapx');", $new);
+	pg_assert_contains("define('ENCRYPTION_KEY', 'NEWKEY123'); // DO NOT MODIFY OR SHARE", $new);
+
+	$quoted = "<?php\ndefine('ENCRYPTION_KEY', " . pg_config_php_string("it's\\key") . ");\n";
+	pg_assert_contains("define('ENCRYPTION_KEY', 'NEWKEY123');", pg_encryption_key_config_content($quoted, "it's\\key", 'NEWKEY123', true));
+
+	$empty = "<?php\ndefine('ENCRYPTION_KEY', '');\n";
+	pg_assert_contains("define('ENCRYPTION_KEY', 'NEWKEY123');", pg_encryption_key_config_content($empty, '', 'NEWKEY123', true));
+
+	$none = "<?php\ndefine('DB_HOST', 'localhost');\n";
+	pg_assert_contains("define('ENCRYPTION_KEY', 'NEWKEY123'); // DO NOT MODIFY OR SHARE", pg_encryption_key_config_content($none, '', 'NEWKEY123', false));
+
+	$double = "<?php\ndefine(\"ENCRYPTION_KEY\", \"oldkey77\");\n";
+	pg_assert_contains('define("ENCRYPTION_KEY", "NEWKEY123");', pg_encryption_key_config_content($double, 'oldkey77', 'NEWKEY123', true));
+
+	// Defined somewhere the file does not show, or twice: nothing is written.
+	pg_assert_same('', pg_encryption_key_config_content("<?php\ndefine('DB_HOST', 'h');\n", 'oldkey77', 'NEWKEY123', true));
+	pg_assert_same('', pg_encryption_key_config_content("<?php\ndefine(\"ENCRYPTION_KEY\", \"ab\");\ndefine('DB_NAME', 'ab');\n", 'ab', 'NEWKEY123', true));
+
+	// The save builds the file with it, never with a replace over the file.
+	$save = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/security.save.php');
+	pg_assert_contains('pg_encryption_key_config_content(', $save);
+	pg_assert_false(strpos($save, 'str_replace($old_encryption_key') !== false);
+}

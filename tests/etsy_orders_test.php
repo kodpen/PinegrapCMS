@@ -97,6 +97,7 @@ function test_etsy_orders_package_of_a_paid_receipt()
 	pg_assert_same('3012345678', $package['remote_package_id']);
 	pg_assert_same('paid', $package['remote_status']);
 	pg_assert_same(1764200600, $package['placed_at']);
+	pg_assert_same(1764200000, $package['ordered_at'], 'the creation time dates the order');
 	pg_assert_same('USD', $package['currency']);
 	pg_assert_same(850, $package['shipping_cost']);
 	pg_assert_same(2, count($package['lines']));

@@ -80,7 +80,7 @@ function pg_volunteer_day_html(array $programme, array $rows, $now)
                 $buttons .= '<button type="submit" name="submit_check_in" value="' . (int) $row['id'] . '" class="pg-button pg-button-quiet pg-button-sm">' . h(lang('Check in')) . '</button>';
                 $buttons .= ((string) $row['outcome'] !== 'no_show') && (strcmp($now, (string) $shift['start']) >= 0)
                     ? '<button type="submit" name="submit_no_show" value="' . (int) $row['id'] . '" class="pg-button pg-button-quiet pg-button-sm">' . h(lang('Did not come')) . '</button>' : '';
-            } elseif (!$locked && ((string) $row['check_out'] === '')) {
+            } elseif (!$locked && ((string) $row['check_out'] === '') && pg_volunteer_check_out_open($row['check_in'], $now)) {
                 $buttons .= '<button type="submit" name="submit_check_out" value="' . (int) $row['id'] . '" class="pg-button pg-button-quiet pg-button-sm">' . h(lang('Check out')) . '</button>';
             }
 

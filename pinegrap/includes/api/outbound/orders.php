@@ -57,7 +57,11 @@ require_once(dirname(__FILE__) . '/webhooks.php');
 //   remote_order_id    their order number, shown to the customer
 //   remote_package_id  the unit that ships, and the unit this is keyed on
 //   remote_status      their word for where it is
-//   placed_at          unix seconds
+//   placed_at          unix seconds: the feed's modification time, kept as
+//                      the map row's remote_timestamp, where "Try again"
+//                      moves the pull cursor back to
+//   ordered_at         optional unix seconds: when the buyer placed the order;
+//                      the order is dated by it (mp_order_date())
 //   customer           array(first_name, last_name, email, phone, company,
 //                      and optionally nickname: the buyer's marketplace name)
 //   billing            array(address_1, address_2, city, state, zip, country)
@@ -101,7 +105,7 @@ function mp_import_order($account, $package) {
 	// saying somebody is importing it. A crash after this point leaves a row in
 	// 'importing' with no order, which the next pass reports rather than
 	// silently repeating.
-	$existing = db_item("SELECT id, order_id, status FROM marketplace_order_map
+	$existing = db_item("SELECT id, order_id, status, remote_timestamp FROM marketplace_order_map
 		WHERE (account_id = '" . e($account_id) . "') AND (remote_package_id = '" . e($package_id) . "')");
 
 	if ($existing) {
@@ -133,13 +137,27 @@ function mp_import_order($account, $package) {
 
 		}
 
+		// A copy older than the state already applied changes nothing. The
+		// pull reads in modification order, but a webhook delivery is retried
+		// and can arrive after a newer one: the Created copy of a package
+		// already cancelled or shipped would otherwise turn the map row back
+		// to Created while the order stays cancelled, and the job would then
+		// try to accept it on the marketplace.
+		if (mp_order_delivery_is_older($package, $existing['remote_timestamp'])) {
+
+			return array('ok' => true, 'order_id' => (int)$existing['order_id'], 'skipped' => true, 'error' => '');
+
+		}
+
 		// Already here, so the order is not written again - but what has
 		// happened to it since is. The feed is queried on the modification
 		// time, so a package that shipped, arrived or was cancelled comes back
 		// through this path, and it is the only chance the shop has to hear
-		// about it.
+		// about it. remote_timestamp keeps the newest modification time
+		// applied, which the check above compares against.
 		db("UPDATE marketplace_order_map
 			SET remote_status = '" . e(mb_substr((string)$package['remote_status'], 0, 40)) . "',
+				remote_timestamp = GREATEST(remote_timestamp, '" . e(max(0, (int)$package['placed_at'])) . "'),
 				updated_timestamp = UNIX_TIMESTAMP()
 			WHERE id = '" . e((int)$existing['id']) . "'");
 
@@ -185,6 +203,19 @@ function mp_import_order($account, $package) {
 	}
 
 	return mp_import_claimed($account, $package, (int) mysqli_insert_id(db::$con));
+
+}
+
+// Whether a package copy is older than what its map row already applied:
+// its placed_at (the feed's modification time) is before the row's
+// remote_timestamp. A copy or a row without a time is never older, so a feed
+// that gives none keeps being applied, and the same moment is applied again.
+function mp_order_delivery_is_older($package, $applied_timestamp) {
+
+	$placed = isset($package['placed_at']) ? (int)$package['placed_at'] : 0;
+	$applied = (int)$applied_timestamp;
+
+	return ($placed > 0) && ($applied > 0) && ($placed < $applied);
 
 }
 
@@ -270,7 +301,7 @@ function mp_order_apply_status($account, $package, $map) {
 
 	$stage = mp_order_stage($account, $package);
 
-	mp_order_apply_tracking($order_id, $package, $account);
+	mp_order_apply_tracking($order_id, $package, $account, $stage);
 
 	if ($stage === 'shipped' || $stage === 'delivered') {
 
@@ -313,6 +344,25 @@ function mp_invoiced_offer($row, $stage) {
 		&& !empty($row['order_id'])
 		&& ($stage === 'open')
 		&& (!isset($row['remote_status']) || ((string)$row['remote_status'] !== 'Invoiced'));
+
+}
+
+// What is wrong with an invoice number typed for Mark invoiced, asked before
+// any call to the marketplace: an empty number, then the connector's own check
+// (capability 'invoice_number_problem', which answers '' or the sentence).
+// A connector without one leaves the number to its mark_invoiced call.
+function mp_invoiced_number_problem($provider, $number) {
+
+	$number = is_scalar($number) ? trim((string)$number) : '';
+
+	if ($number === '') {
+
+		return lang('Type the invoice number first.');
+
+	}
+
+	return mp_can($provider, 'invoice_number_problem')
+		? (string)mp_call($provider, 'invoice_number_problem', array($number)) : '';
 
 }
 
@@ -379,7 +429,11 @@ function mp_order_cancellations_first($account, $packages) {
 // account is read again for that, not taken as the pass loaded it: an operator
 // who switches to the shop's own carrier during a long pull would otherwise
 // get the marketplace's carrier on packages imported after the switch.
-function mp_order_apply_tracking($order_id, $package, $account = null) {
+//
+// The number is recorded whatever the package's stage, but announced shipped
+// only once the package is (mp_order_tracking_announced()): Trendyol hands
+// its cargo number with a package still Created, for the label.
+function mp_order_apply_tracking($order_id, $package, $account = null, $stage = 'shipped') {
 
 	$tracking = isset($package['tracking']) ? (array)$package['tracking'] : array();
 
@@ -404,7 +458,19 @@ function mp_order_apply_tracking($order_id, $package, $account = null) {
 		'source'       => 'marketplace'
 	));
 
-	if (!$recorded['created']) {
+	if ($recorded['created']) {
+
+		mp_order_tracking_method($ship_to_id, $carrier, $account);
+
+	}
+
+	// The address's ship date before mp_order_mark_dates() fills it on this
+	// poll: still empty, the package has not been announced shipped yet.
+	$ship_date = $ship_to_id
+		? (string) db_value("SELECT ship_date FROM ship_tos WHERE id = '" . e((int)$ship_to_id) . "'")
+		: null;
+
+	if (!mp_order_tracking_announced($stage, !empty($recorded['created']), $ship_date)) {
 
 		return;
 
@@ -424,6 +490,43 @@ function mp_order_apply_tracking($order_id, $package, $account = null) {
 		'parcels'          => pg_shipment_api_parcels((int)$ship_to_id, null, $recorded['number'])
 	) + pg_shipment_event_values(pg_shipment_mail_fields(array((int)$ship_to_id))), array('listeners' => false));
 
+	// A new number is the order shipped, as on the order screen: the invoice
+	// the ERP issues on its own once an order is shipped, where the store
+	// invoices marketplace orders too (erp_auto_invoice_decision()). After
+	// the response, so a webhook delivery or a long pull is not held up.
+	pg_erp_auto_invoice((int)$order_id, 'order_shipped', true);
+
+}
+
+// Whether a marketplace parcel is announced shipped on this poll: the
+// order.shipped event and the ERP's "when shipped" invoice. Only a package
+// shipped or delivered, and then for a number new on this poll, or for one
+// recorded while the package was still open whose address has no ship date
+// yet ($ship_date '0000-00-00' or '': the first poll that sees it shipped,
+// before mp_order_mark_dates() fills the date). $ship_date is null for an
+// order without an address, which keeps no date to tell. Pure.
+function mp_order_tracking_announced($stage, $created, $ship_date) {
+
+	if (($stage !== 'shipped') && ($stage !== 'delivered')) {
+
+		return false;
+
+	}
+
+	if ($created) {
+
+		return true;
+
+	}
+
+	return ($ship_date !== null) && in_array((string)$ship_date, array('', '0000-00-00'), true);
+
+}
+
+// The marketplace's carrier as the address's shipping method code, once a new
+// number is recorded, unless the account ships with a carrier of its own.
+function mp_order_tracking_method($ship_to_id, $carrier, $account) {
+
 	$ships_itself = false;
 
 	if (($carrier !== '') && $ship_to_id && is_array($account)) {
@@ -440,12 +543,6 @@ function mp_order_apply_tracking($order_id, $package, $account = null) {
 			WHERE (id = '" . e($ship_to_id) . "') AND (shipping_method_code = '')");
 
 	}
-
-	// A new number is the order shipped, as on the order screen: the invoice
-	// the ERP issues on its own once an order is shipped, where the store
-	// invoices marketplace orders too (erp_auto_invoice_decision()). After
-	// the response, so a webhook delivery or a long pull is not held up.
-	pg_erp_auto_invoice((int)$order_id, 'order_shipped', true);
 
 }
 
@@ -572,6 +669,39 @@ function mp_order_cancel_returns_stock($status) {
 
 }
 
+// The moment an imported order is dated by: its order date, paid_at and the
+// day its charged rate is read for. The order's own creation time
+// (ordered_at), not placed_at: placed_at is the package's last modification,
+// so a package first imported after it shipped, or retried days later, would
+// be dated the day it moved on. A feed without a creation time falls back to
+// placed_at, then to $now. A creation time later than the last modification
+// or than $now is not believed and gives way to the earlier one. Pure.
+function mp_order_date($package, $now) {
+
+	$now = (int)$now;
+
+	$placed_at = isset($package['placed_at']) ? (int)$package['placed_at'] : 0;
+
+	$ordered_at = isset($package['ordered_at']) ? (int)$package['ordered_at'] : 0;
+
+	$date = ($ordered_at > 0) ? $ordered_at : $placed_at;
+
+	if (($placed_at > 0) && ($date > $placed_at)) {
+
+		$date = $placed_at;
+
+	}
+
+	if (($date <= 0) || ($date > $now)) {
+
+		$date = $now;
+
+	}
+
+	return $date;
+
+}
+
 // The three rows, plus the stock. Answers the order id, or 0 with the reason on
 // the map row.
 function mp_order_write($account, $package, $map_id) {
@@ -630,18 +760,12 @@ function mp_order_write($account, $package, $map_id) {
 
 	$total = $totals['total'];
 
-	$placed_at = isset($package['placed_at']) ? (int)$package['placed_at'] : time();
-
-	if ($placed_at <= 0) {
-
-		$placed_at = time();
-
-	}
+	$order_date = mp_order_date($package, time());
 
 	// The order is kept in the marketplace's currency, with the rate of its
 	// day beside it (includes/fn/order_currency.php), so the sums count it in
 	// base units. Left out while the columns are not there yet.
-	$charged = pg_order_charged_for((string)$package['currency'], $placed_at);
+	$charged = pg_order_charged_for((string)$package['currency'], $order_date);
 
 	$charged_sql = ($charged === null) ? '' : "
 		charged_currency = '" . e($charged['currency']) . "',
@@ -661,8 +785,8 @@ function mp_order_write($account, $package, $map_id) {
 	db("INSERT INTO orders SET
 		type            = 'marketplace',
 		status          = 'complete',
-		order_date      = '" . e($placed_at) . "',
-		paid_at         = '" . e($placed_at) . "',
+		order_date      = '" . e($order_date) . "',
+		paid_at         = '" . e($order_date) . "',
 		reference_code  = '" . e(generate_order_reference_code()) . "',
 		contact_id      = '" . e((int)$contact_id) . "',
 		user_id         = 0,

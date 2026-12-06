@@ -3,7 +3,9 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Design template "City Hall", the pages every template carries:
- * contact and the inbox (a message becomes a conversation), the
+ * contact with the service points on a map (the Service Points list under
+ * the Map of places block) and the inbox (a message becomes a conversation),
+ * the accessibility statement, the
  * newsletter, the blog as "News" and its post page, the help center that
  * searches the whole site, the error page, the message and newsletter
  * e-mails, the home page's news, and the widgets that
@@ -24,6 +26,55 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 $standard_pages = array();
+
+// The map of the city hall's service points on the contact page: the "Map
+// of places" block of the palette (Locations: Map of Places) drawn with its
+// own structure, classes and data attributes. assets/js/pg_map.js fills it
+// on the site from the page's form list (the Service Points collection,
+// service_places below): a card per point with its address, hours, phone
+// and directions, and a map once Site Settings › Features › Maps is on;
+// until then the still picture leaves and the cards take the row. The
+// sample card is the canvas's only; the page drops it.
+$map_picture = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 260" fill="none" aria-hidden="true">'
+    . '<rect width="400" height="260" rx="16" fill="currentColor" fill-opacity=".05"/>'
+    . '<path d="M0 190C80 170 120 215 200 200S330 150 400 170V260H0Z" fill="currentColor" fill-opacity=".1"/>'
+    . '<rect x="250" y="30" width="90" height="60" rx="10" fill="currentColor" fill-opacity=".08"/>'
+    . '<path d="M0 70H400M0 140H400M90 0V260M210 0V260M320 0V260M30 0L180 260" stroke="currentColor" stroke-opacity=".18" stroke-width="6"/>'
+    . '<g fill="currentColor"><path d="M210 112c-11 0-20 9-20 20 0 15 20 36 20 36s20-21 20-36c0-11-9-20-20-20Z"/></g>'
+    . '<g fill="var(--bs-body-bg, #fff)"><circle cx="210" cy="132" r="7"/></g></svg>';
+$map_block = function () use ($el, $heading, $para, $link, $span, $row, $col, $attr, $map_picture, $city) {
+    $sample = $el('li', 'pg-map-card', lang('Place'), array(
+        $heading('h3', lang('City Hall'), 'h6 mb-1'),
+        $para($city['address'], 'mb-1'),
+        $para($city['hours'], 'mb-1 text-body-secondary small'),
+        $link($city['phone'], '#', 'd-inline-block mb-2', array(), array('_label' => lang('Phone'))),
+        $el('div', 'd-flex flex-wrap gap-2', lang('Links'), array(
+            $link(lang('Directions'), '#', 'btn btn-sm btn-outline-primary', array(), array('_label' => lang('Directions'))),
+        )),
+    ), array('_attrs' => array($attr('data-pg-map-sample', ''))));
+    return $el('div', '', lang('Map of Places'), array(
+        $el('div', 'mb-4', lang('Search'), array(
+            $el('label', 'form-label', lang('Search Label'), array($span(lang('Search by neighbourhood, street or name'), '', lang('Text'))),
+                array('_attrs' => array($attr('for', 'cy-map-q')))),
+            $el('input', 'form-control', lang('Search Box'), array(), array('_attrs' => array(
+                $attr('type', 'search'), $attr('id', 'cy-map-q'), $attr('data-pg-map-search', ''), $attr('autocomplete', 'off'),
+            ))),
+        )),
+        $row(array(
+            $col(array(
+                $el('div', 'pg-map-picture text-primary', lang('Map Picture'), array(
+                    array('type' => 'content', 'props' => array('contentType' => 'svg', 'html' => $map_picture, 'cssClass' => ''), 'children' => array()),
+                ), array('_attrs' => array($attr('data-pg-map-picture', '')))),
+            ), '', '7'),
+            $col(array(
+                $el('p', 'small text-body-secondary mb-2', lang('Status'), array(), array('_attrs' => array(
+                    $attr('data-pg-map-status', ''), $attr('role', 'status'), $attr('aria-live', 'polite'),
+                ))),
+                $el('ul', 'pg-map-list', lang('Places'), array($sample), array('_attrs' => array($attr('data-pg-map-list', '')))),
+            ), '', '5'),
+        ), '4'),
+    ), array('_attrs' => array($attr('data-pg-map', '')), '_fx' => array('effect' => 'fade', 'trigger' => 'view')));
+};
 
 // Contact: a message to the city hall; the staff are told, the sender gets
 // a reply. A problem in the street or a service goes to the citizen request
@@ -79,9 +130,13 @@ $standard_pages[] = array(
                                 $icon('bi-envelope', 'text-primary'),
                                 $link($city['email'], 'mailto:' . $city['email'], 'link-body-emphasis text-decoration-none'),
                             )),
-                            $el('p', 'd-flex align-items-center gap-2 mb-0', lang('Office hours'), array(
+                            $el('p', 'd-flex align-items-center gap-2 mb-2', lang('Office hours'), array(
                                 $icon('bi-clock', 'text-primary'),
                                 $span($city['hours'], '', lang('Text')),
+                            )),
+                            $el('p', 'd-flex align-items-center gap-2 mb-0', lang('Directions'), array(
+                                $icon('bi-signpost', 'text-primary'),
+                                $link(lang('How to get here'), '#getting-here', 'link-body-emphasis'),
                             )),
                         )),
                         $el('div', 'p-4 rounded-3 border mt-4', lang('Inbox Note'), array(
@@ -95,6 +150,82 @@ $standard_pages[] = array(
                     ), '', '5'),
                 ), '4', '', 'g-lg-5'),
             )),
+        )),
+        // Where the city hall serves residents: its service points on the
+        // map with the way to each (the search marks this section
+        // 'Getting Here').
+        $el('section', 'py-5 border-top', lang('Getting Here'), array(
+            $container(array(
+                $section_header(lang('Find us'), lang('How to get here'), lang('Service Points'), '{{page:service_points}}'),
+                $map_block(),
+                $widget('service_places'),
+            )),
+        )),
+    )),
+);
+
+// The accessibility statement the footer links: how far the site and the
+// buildings can be used by everyone, what is not yet, and how to report a
+// barrier. Sample text with a note to adapt it.
+$a11y_part = function ($title, $text, $icon_name) use ($el, $heading, $para, $icon, $col) {
+    return $col(array(
+        $el('div', 'h-100 p-4 rounded-3 border', $title, array(
+            $icon($icon_name, 'fs-3 text-primary d-block mb-2'),
+            $heading('h3', $title, 'pcy-display h5 mb-2'),
+            $para($text, 'small text-body-secondary mb-0'),
+        )),
+    ), '6');
+};
+$standard_pages[] = array(
+    'key'              => 'accessibility',
+    'name'             => lang('accessibility'),
+    'folder'           => 'public',
+    'title'            => lang('Accessibility Statement'),
+    'meta_description' => lang('How the city hall makes its website and its buildings usable by everyone, what is not accessible yet, and how to tell us about a barrier.'),
+    'tree'             => $page(array(
+        $page_header(lang('Accessibility Statement'), lang('Every resident should be able to use our services, online and in person. Here is how far we are, and how to tell us where we fall short.')),
+        $el('section', 'py-5', lang('Our Commitment'), array(
+            $container(array($row(array($col(array(
+                $el('div', 'alert alert-secondary d-flex gap-2 small', lang('Sample Text Note'), array(
+                    $icon('bi-info-circle', 'mt-1'),
+                    $span(lang('Sample text: check the site against the accessibility rules that apply to you, then write down what you found before you publish.'), '', lang('Text')),
+                ), array('_attrs' => array($attr('role', 'note')))),
+                $heading('h2', lang('Our commitment'), 'h4 fw-semibold mb-3'),
+                $para(lang('The city hall aims to meet the Web Content Accessibility Guidelines (WCAG) 2.2 at level AA. The site can be used with a keyboard alone, with a screen reader and with text enlarged to twice its size; its colours keep the contrast the guidelines ask for in the light and the dark theme, and movement stops when your device asks for reduced motion.'), 'mb-3'),
+                $para(lang('We review the site every year, and each time a service moves online.'), 'mb-0'),
+            ), '', '8'))))),
+        ), $searchable('cy-accessibility', lang('accessibility, WCAG, screen reader, disability, barrier, keyboard, sign language'))),
+        $el('section', 'py-5 border-top bg-body-tertiary', lang('In Person'), array(
+            $container(array(
+                $section_header(lang('At our service points'), lang('Help in our buildings')),
+                $rise($row(array(
+                    $a11y_part(lang('Step-free entrance'), lang('Every service point has a step-free entrance, a lift to every floor and an accessible toilet.'), 'bi-person-wheelchair'),
+                    $a11y_part(lang('Hearing loop'), lang('The citizen desk and the council hall have a hearing loop; ask the clerk to switch it on.'), 'bi-ear'),
+                    $a11y_part(lang('Sign language'), lang('A sign language interpreter joins your appointment when you ask for one in the booking\'s note.'), 'bi-hand-index-thumb'),
+                    $a11y_part(lang('Easy-read papers'), lang('Forms and letters in large print or easy-read words are given at the citizen desk on request.'), 'bi-file-earmark-text'),
+                ), '4')),
+                $link(lang('Book a Desk Appointment'), '{{page:book_online}}', 'btn btn-primary px-4 mt-4'),
+            )),
+        )),
+        $el('section', 'py-5', lang('Not Yet Accessible'), array(
+            $container(array($row(array($col(array(
+                $heading('h2', lang('What is not accessible yet'), 'h4 fw-semibold mb-3'),
+                $check_list(array(
+                    lang('Some older PDF notices and council decisions are scanned pages without text; ask us and we send them in a readable form.'),
+                    lang('Videos of past council sessions have no captions yet; the written minutes are on the notices.'),
+                    lang('The map on the contact page needs a pointer; the list beside it gives every service point\'s address and hours.'),
+                ), 'list-unstyled mb-0'),
+            ), '', '8'))))),
+        )),
+        $el('section', 'py-5 border-top', lang('Report a Barrier'), array(
+            $container(array($row(array($col(array(
+                $heading('h2', lang('Tell us about a barrier'), 'h4 fw-semibold mb-3'),
+                $para(lang('A page you cannot use, a document you cannot read or a door you cannot pass: tell us, and we answer within five working days with a fix or another way to the same service.'), 'mb-4'),
+                $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
+                    $link(lang('Report a Barrier'), '{{page:request}}?' . $query(array('topic' => $other_topic)), 'btn btn-primary px-4'),
+                    $link(lang('Contact Us'), '{{page:contact}}', 'btn btn-outline-secondary px-4'),
+                )),
+            ), '', '8'))))),
         )),
     )),
 );
@@ -333,6 +464,37 @@ $standard_pages[] = array_merge($mail_settings, array(
 // ── Widgets ─────────────────────────────────────────────────────────────
 
 $standard_widgets = array(
+
+    // The service points under the map, with the way to each: the form
+    // list the map block reads its places from (places.php takes the page's
+    // first form list), public, every point on one page.
+    'service_places' => array(
+        'page'   => 'contact',
+        'slug'   => lang('form-list'),
+        'config' => array(
+            'regionType'          => 'form_list_view',
+            'custom_form_page_id' => '{{tab:place_entry}}',
+            'items_per_page'      => 50,
+            'order_by_field'      => 'name',
+            'order_by_direction'  => 'ASC',
+            'empty_message'       => lang('No places yet.'),
+        ),
+        'tree'   => $widget_root(array(
+            $row(array($loop(array(
+                $col(array(
+                    $el('div', 'd-flex align-items-start gap-3 h-100 p-4 rounded-3 bg-body-tertiary', lang('Place Card'), array(
+                        $icon('bi-signpost-split', 'fs-4 text-primary'),
+                        $el('div', 'min-w-0', lang('Details'), array(
+                            $heading('h3', lang('City Hall'), 'h6 fw-semibold mb-1', $bind('name')),
+                            $el('p', 'pg-hide-if-empty small text-body-secondary mb-0', lang('Getting Here'), array(
+                                $span(lang('On Republic Square, next to the Old Town tram stop; step-free entrance on the square side.'), 'pg-field-value', lang('Value'), $bind('getting_here')),
+                            )),
+                        )),
+                    )),
+                ), '6'),
+            ))), '4', '', 'mt-4'),
+        )),
+    ),
 
     // The newsletter's own form, on its page: the address and the consent.
     'newsletter_form' => array(

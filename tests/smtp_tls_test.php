@@ -43,15 +43,15 @@ function test_smtp_tls_reason_expired_other_name_issuer_fine()
 	pg_assert_same(array('*.natrohost.com', 'natrohost.com'), $reason['names'], 'and its names, since none covers the host');
 
 	$reason = pg_smtp_tls_reason(smtp_tls_test_cert(array('mail.shop.test'), $expired), 'mail.shop.test', false, $now);
-	pg_assert_same(array('state' => 'expired', 'expired_on' => '2026-03-01', 'names' => array()), $reason, 'expired, right name');
+	pg_assert_same(array('state' => 'expired', 'expired_on' => '2026-03-01', 'valid_from' => '', 'names' => array()), $reason, 'expired, right name');
 
 	$reason = pg_smtp_tls_reason(smtp_tls_test_cert(array('*.natrohost.com'), $valid), 'mail.shop.test', false, $now);
-	pg_assert_same(array('state' => 'name', 'expired_on' => '', 'names' => array('*.natrohost.com')), $reason, 'issued for another name');
+	pg_assert_same(array('state' => 'name', 'expired_on' => '', 'valid_from' => '', 'names' => array('*.natrohost.com')), $reason, 'issued for another name');
 
 	$reason = pg_smtp_tls_reason(smtp_tls_test_cert(array('*.shop.test'), $valid), 'mail.shop.test', false, $now);
 	pg_assert_same('issuer', $reason['state'], 'in date, right name, still failed: the issuer');
 
-	pg_assert_same(array('state' => 'fine', 'expired_on' => '', 'names' => array()), pg_smtp_tls_reason(null, 'mail.shop.test', true, $now), 'verified');
+	pg_assert_same(array('state' => 'fine', 'expired_on' => '', 'valid_from' => '', 'names' => array()), pg_smtp_tls_reason(null, 'mail.shop.test', true, $now), 'verified');
 	pg_assert_same('unknown', pg_smtp_tls_reason(null, 'mail.shop.test', false, $now)['state'], 'no certificate read');
 
 	$reason = pg_smtp_tls_reason(smtp_tls_test_cert(array(), $valid, 'Mail.Shop.Test'), 'mail.shop.test', false, $now);
@@ -141,7 +141,7 @@ function test_smtp_tls_store_passed_on_every_route()
 		pg_assert_contains("\$smtp_route = '" . $route . "';", $source, $route);
 	}
 
-	pg_assert_contains("if (\$smtp_route !== '') {\n            pg_smtp_tls_prepare(\$mail, \$smtp_cafile);", $source);
+	pg_assert_contains("pg_smtp_tls_moved_port(\$mail->Host, \$mail->Port);\n            pg_smtp_tls_prepare(\$mail, \$smtp_cafile);", $source);
 	pg_assert_contains('$smtp_cafile = function_exists(\'pg_ca_bundle_effective\') ? (string) pg_ca_bundle_effective() : \'\';', $source);
 }
 
@@ -164,4 +164,89 @@ function test_smtp_tls_repair_leaves_other_failures_alone()
 	$mail->Host = 'mail.shop.test';
 	$mail->Port = 587;
 	pg_assert_same(null, pg_smtp_tls_repair($mail, 'system', 0, 'SMTP Error: Could not authenticate.', ''));
+}
+
+function test_smtp_tls_moved_port_reused_in_the_same_request()
+{
+	// A batch (the campaign job, the mail queue) sends many messages in one
+	// request whose constants still hold the failed port: after one repair
+	// the rest go straight to the port that verified.
+	pg_assert_same(587, pg_smtp_tls_moved_port('mail.batch.test', 587), 'nothing repaired yet');
+
+	pg_smtp_tls_moved_port('mail.batch.test', 587, 465);
+	pg_assert_same(465, pg_smtp_tls_moved_port('Mail.Batch.Test ', '587'), 'the same host and failed port');
+	pg_assert_same(2525, pg_smtp_tls_moved_port('mail.batch.test', 2525), 'another port of the host');
+	pg_assert_same(587, pg_smtp_tls_moved_port('mail.other.test', 587), 'another host');
+
+	// email() applies it to every SMTP route before the connection is readied.
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/mail.php');
+	pg_assert_contains("if (\$smtp_route !== '') {\n            \$mail->Port = pg_smtp_tls_moved_port(\$mail->Host, \$mail->Port);\n            pg_smtp_tls_prepare(\$mail, \$smtp_cafile);", $source);
+}
+
+function test_smtp_tls_failed_sentence_unreached_sibling()
+{
+	// A host that blocks outbound 465 never showed that port's certificate:
+	// the sentence says it was not reached, not that it failed to verify.
+	$expired = array('state' => 'expired', 'expired_on' => '2026-03-01', 'names' => array());
+	$sentence = pg_smtp_tls_failed_sentence('mail.shop.test', 587, $expired, 465, false);
+	pg_assert_contains('Port 465 could not be reached from this server.', $sentence);
+	pg_assert_false(strpos($sentence, 'did not verify either') !== false, 'not told as a certificate failure');
+	pg_assert_contains('Port 465 did not verify either.', pg_smtp_tls_failed_sentence('mail.shop.test', 587, $expired, 465, true));
+
+	// pg_smtp_tls_repair() passes whether the sibling's probe reached it.
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/smtp_tls.php');
+	pg_assert_contains("(\$sibling !== null) ? \$sibling['port'] : null, (\$tried !== null) && \$tried['reached'],", $source);
+}
+
+function test_smtp_tls_reply_line_with_code_alone_ends_the_reply()
+{
+	// RFC 5321 4.2: the text after a reply code is optional, so "220" with
+	// nothing after it is a whole last line; only "220-" continues.
+	pg_assert_same('220', pg_smtp_tls_reply_end("220\r\n"));
+	pg_assert_same('250', pg_smtp_tls_reply_end("250\n"));
+	pg_assert_same('220', pg_smtp_tls_reply_end("220 2.0.0 Ready to start TLS\r\n"));
+	pg_assert_same('', pg_smtp_tls_reply_end("250-mail.shop.test\r\n"));
+	pg_assert_same(null, pg_smtp_tls_reply_end("\r\n"));
+	pg_assert_same(null, pg_smtp_tls_reply_end("hello\r\n"));
+	pg_assert_same(null, pg_smtp_tls_reply_end(false));
+}
+
+function test_smtp_tls_certificate_not_valid_yet_is_no_issuer_fault()
+{
+	// A certificate whose validity starts after "now" (a fresh one, with this
+	// server's clock behind) fails verification: it is told as not valid
+	// yet, never as an unknown issuer with advice to update the CA bundle.
+	$now = gmmktime(12, 0, 0, 12, 2, 2026);
+	$cert = smtp_tls_test_cert(array('mail.shop.test'), gmmktime(0, 0, 0, 3, 1, 2027));
+	$cert['validFrom_time_t'] = gmmktime(0, 0, 0, 12, 4, 2026);
+
+	$reason = pg_smtp_tls_reason($cert, 'mail.shop.test', false, $now);
+	pg_assert_same('not_yet', $reason['state']);
+	pg_assert_same('2026-12-04', $reason['valid_from']);
+
+	$sentence = pg_smtp_tls_failed_sentence('mail.shop.test', 587, $reason, 465);
+	pg_assert_contains('its certificate is not valid before 2026-12-04', $sentence);
+	pg_assert_contains('Check the date and time of this server', $sentence);
+	pg_assert_false(strpos($sentence, 'CA bundle') !== false, 'not told as an issuer fault');
+
+	// Already valid: still an issuer fault.
+	$cert['validFrom_time_t'] = gmmktime(0, 0, 0, 3, 1, 2026);
+	pg_assert_same('issuer', pg_smtp_tls_reason($cert, 'mail.shop.test', false, $now)['state']);
+}
+
+function test_smtp_tls_failed_sentence_sibling_answered_without_tls()
+{
+	// The other port answered but offered no STARTTLS (or no SMTP greeting):
+	// it was reached, so the sentence does not send the operator to a firewall.
+	$expired = array('state' => 'expired', 'expired_on' => '2026-03-01', 'valid_from' => '', 'names' => array());
+	$sentence = pg_smtp_tls_failed_sentence('mail.shop.test', 465, $expired, 587, false, true);
+	pg_assert_contains('Port 587 answered but offers no secure connection.', $sentence);
+	pg_assert_false(strpos($sentence, 'could not be reached') !== false, 'not told as unreachable');
+	pg_assert_contains('Port 587 could not be reached from this server.', pg_smtp_tls_failed_sentence('mail.shop.test', 465, $expired, 587, false, false));
+
+	// The handshake tells a connection apart from a TLS handshake reached,
+	// and pg_smtp_tls_repair() passes both.
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/smtp_tls.php');
+	pg_assert_contains("'connected' => true", $source);
+	pg_assert_contains("(\$tried !== null) && \$tried['reached'], (\$tried !== null) && \$tried['connected'])", $source);
 }

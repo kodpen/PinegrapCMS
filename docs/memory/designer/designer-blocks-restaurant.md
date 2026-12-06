@@ -4,7 +4,7 @@ description: The Restaurant block family (restaurant- prefix): evening hero with
 ---
 
 ## Where does it live?
-- `assets/js/style_designer_blocks_restaurant.js`, one `StyleDesigner.registerBlockFamily()` call ([[designer-block-family-files]]); prefix `restaurant-`, palette group "Restaurant" (`bi-egg-fried`). Built in `restaurant-1` (PR #8878) for [[design-template-restaurant]]; `restaurant-2` places it.
+- `assets/js/style_designer_blocks_restaurant.js`, one `StyleDesigner.registerBlockFamily()` call ([[designer-block-family-files]]); prefix `restaurant-`, palette group "Restaurant" (`bi-egg-fried`). Built in `restaurant-1` (PR #8878) for [[design-template-restaurant]]; `restaurant-2` (#13941) places it ([[design-template-restaurant-pages]]).
 
 ## Which blocks does it hold?
 - `restaurant-hero` (Restaurant: Evening Hero): a dark band (`data-bs-theme="dark"`), the `h1` in `pg-display-xl`, two buttons, a slip (`pg-restaurant-slip`, `h2` This evening) with first and last table and the kitchen's close as `<time>`s. Beside it the signature dish on a round plate (`pg-restaurant-plate`), a `figure`.

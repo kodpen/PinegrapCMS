@@ -500,7 +500,7 @@ function test_shipment_carrier_options_typed()
 {
 	$options = pg_shipment_carrier_options('', 'Bizim <Kurye>');
 	pg_assert_same(count(pg_shipping_carriers()) + 2, count($options), 'one more option');
-	pg_assert_contains('Bizim &lt;Kurye&gt;', array_values($options), 'the typed name as the value, escaped');
+	pg_assert_contains('Bizim <Kurye>', array_values($options), 'the typed name as the raw value, the select escapes it');
 	pg_assert_contains('Bizim &lt;Kurye&gt;', array_keys($options), 'and as the label');
 
 	pg_assert_same(count(pg_shipping_carriers()) + 1, count(pg_shipment_carrier_options('', 'aras')), 'a key adds nothing');

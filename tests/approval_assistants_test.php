@@ -128,3 +128,11 @@ function test_approval_assistant_limit_refused_before_writing()
 	pg_assert_contains("return \$fail(\$limit, 'agents');", $approvals, 'and refuses on the agents field');
 	pg_assert_contains('ws_approval_agent_not_asked($channel, $value);', $agents, 'a request not made is said in the channel');
 }
+
+// The form's toggle names Pinegrap AI, which has no handle, by its name.
+function test_approval_assistants_choice_label()
+{
+	pg_assert_same('Pinegrap AI', ws_approval_agent_choice_label(array('handle' => '', 'name' => 'Pinegrap AI')));
+	pg_assert_same('@claude', ws_approval_agent_choice_label(array('handle' => 'claude', 'name' => 'Claude')));
+	pg_assert_same('@review-bot', ws_approval_agent_choice_label(array('handle' => 'review-bot', 'name' => 'Review')));
+}

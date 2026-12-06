@@ -113,7 +113,7 @@ function test_appstudio_support_pages_and_widgets()
 			pg_assert_same('private', $p['folder'], $p['key'] . ': private');
 		}
 	}
-	pg_assert_same(array('support', 'support_view', 'my_tickets', 'staff_tickets', 'privacy',
+	pg_assert_same(array('support', 'support_email', 'support_view', 'my_tickets', 'staff_tickets', 'privacy',
 		'email_ticket_new', 'email_ticket_received', 'email_reply'), $keys, 'the support pages in order');
 
 	pg_assert_same('public', $pages['support']['folder'], 'anyone may ask for help');
@@ -166,7 +166,7 @@ function test_appstudio_support_pages_and_widgets()
 	$known = array_flip(array(
 		'home', 'services', 'process', 'about', 'faq', 'press', 'app_new', 'apps', 'app',
 		'release_new', 'releases', 'beta', 'beta_view', 'staff_beta',
-		'support', 'support_view', 'my_tickets', 'staff_tickets', 'privacy', 'email_reply',
+		'support', 'support_email', 'support_view', 'my_tickets', 'staff_tickets', 'privacy', 'email_reply',
 		'hire', 'project_view', 'my_projects', 'staff_projects',
 		'contact', 'inbox', 'conversation', 'newsletter', 'blog', 'blog_post', 'search', 'error',
 		'my_account', 'staff', 'blog_new', 'login', 'register', 'set_password', 'logout', 'profile',
@@ -206,4 +206,31 @@ function test_appstudio_support_form()
 	foreach ($controls as $c) $ids[] = $c['props']['id'];
 	foreach ($ids as $id) pg_assert_same(0, strpos($id, 'ma-'), "field id prefixed: $id");
 	pg_assert_same(count($ids), count(array_unique($ids)), 'field ids unique');
+}
+
+// Support by E-mail: a public page whose steps and account box move in on
+// view, linking the form, My Account and the developer's address; the
+// support page's side column links it.
+function test_appstudio_support_by_email_page()
+{
+	$d = _test_mas_load();
+	$page = null;
+	foreach ($d['support']['pages'] as $p) if ($p['key'] === 'support_email') $page = $p;
+	pg_assert_true($page !== null, 'the Support by E-mail page exists');
+	pg_assert_same('public', $page['folder'], 'anyone may read it');
+	$nodes = array();
+	_test_mas_nodes($page['tree'], $nodes);
+	$fx = array();
+	$hrefs = array();
+	foreach ($nodes as $n) {
+		if (!empty($n['props']['_fx']['effect'])) $fx[] = $n['props']['_fx']['effect'];
+		if (isset($n['props']['href'])) $hrefs[] = $n['props']['href'];
+	}
+	pg_assert_same(array('slide-up', 'fade'), $fx, 'the steps rise in, the account box fades in');
+	foreach (array('{{page:support}}', '{{page:my_account}}', 'mailto:hello@example.com') as $h) {
+		pg_assert_true(in_array($h, $hrefs, true), "the page links $h");
+	}
+	$support = null;
+	foreach ($d['support']['pages'] as $p) if ($p['key'] === 'support') $support = $p;
+	pg_assert_contains('{{page:support_email}}', json_encode($support['tree']), 'the support page links it');
 }

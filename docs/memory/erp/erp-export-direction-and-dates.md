@@ -1,6 +1,6 @@
 ---
 name: erp-export-direction-and-dates
-description: ERP Export screen — which formats take a direction, and how its typed dates are read
+description: ERP Export screen — which formats take a direction, how its typed dates are read, who gets the receipts file, the record limit warning
 ---
 
 ## Which formats take the Direction selector?
@@ -31,3 +31,18 @@ With `pg_date_input_iso()`, so the dotted Turkish `01.10.2026` is taken like
 Not a read-only accountant (`USER_ERP_READONLY`): `erp_reconciliation.php`
 leaves the "Send by e-mail" card out for them, as `validate_erp_access()`
 refuses their POST. The preview and the PDF stay (#5587).
+
+## Who may export receipts?
+
+Only a user with the cash right (`erp_can_open_receipt()`, role below 3 or
+`manage_erp_cash`), as on the till and receipt screens:
+`erp_export_profile_allowed()` leaves the receipts profile out of the
+Format list, refuses a posted one ("Choose a format.") and `?entity=receipts`
+preselects invoices. Before, the ERP right alone wrote the whole cash book.
+
+## What when a run reaches the record limit?
+
+`ERP_EXPORT_MAX_ROWS` (20,000 records) cuts every fetch. A run that reaches
+it gets the warning of `erp_export_limit_warning()`: record the run and
+export again with "Only records not yet exported in this format", or a
+shorter range. Before, the file was cut without a word.

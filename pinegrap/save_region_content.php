@@ -17,6 +17,17 @@
  */
 
 include('init.php');
+
+// The edit mode's inline editor (frontend.src.js) reads only the status of
+// the answer. Signed out, validate_user() redirects to the login screen and
+// a stale token prints an error page, both answered 200, so the editor said
+// the content was saved and dropped it. Every refusal below carries an error
+// status for the same reason.
+if ((($_POST['inline'] ?? '') === 'true')
+    && ($inline_refusal = pg_region_content_inline_refusal($_SESSION['sessionuserid'] ?? null, $_SESSION['software']['token'] ?? '', $_POST['token'] ?? ''))) {
+    output_error(lang('You have not logged in, or your session has expired. Please login.'), $inline_refusal);
+}
+
 $user = validate_user();
 
 validate_token_field();
@@ -36,7 +47,7 @@ $query =
         seo_analysis_current
     FROM page
     WHERE page_id = ?";
-$result = db_q($query, array((string) $page_id)) or output_error('Query failed.');
+$result = db_q($query, array((string) $page_id)) or output_error('Query failed.', 500);
 $row = mysqli_fetch_assoc($result);
 $page_name = $row['page_name'];
 $folder_id = $row['page_folder'];
@@ -55,6 +66,18 @@ $seo_page_markup_changed = FALSE;
 // replace path references with a placeholder, so the path is not stored in the database
 $liveform->assign_field_value('region_content', prepare_rich_text_editor_content_for_input($liveform->get_field_value('region_content')));
 
+// A page region opened empty comes with no id, and the inline editor keeps
+// none after its first save: a later save of it updates the row that save
+// made. A second row of the same order moved every later region of the page
+// one place down, since the page fills its regions by position.
+if (($liveform->get_field_value('region_type') == 'pregion') && !$liveform->get_field_value('region_id')) {
+    $stored_region_id = pg_pregion_slot_id($page_id, $liveform->get_field_value('region_order'), $liveform->get_field_value('collection'));
+
+    if ($stored_region_id) {
+        $liveform->assign_field_value('region_id', $stored_region_id);
+    }
+}
+
 switch ($liveform->get_field_value('region_type')) {
     // if type is pregion
     case 'pregion':
@@ -72,7 +95,7 @@ switch ($liveform->get_field_value('region_type')) {
                 FROM pregion
                 LEFT JOIN page ON pregion.pregion_page = page.page_id
                 WHERE pregion.pregion_id = ?";
-            $result = db_q($query, array((string) $liveform->get_field_value('region_id'))) or output_error('Query failed.');
+            $result = db_q($query, array((string) $liveform->get_field_value('region_id'))) or output_error('Query failed.', 500);
             $row = mysqli_fetch_assoc($result);
             
             $page_region_content = $row['pregion_content'];
@@ -84,7 +107,7 @@ switch ($liveform->get_field_value('region_type')) {
             // validate user's access to page region
             if (check_edit_access($folder_id) == false) {
                 log_activity(lang('access denied to edit region because user does not have access to modify folder that page is in'), $_SESSION['sessionusername']);
-                output_error('Access denied.');
+                output_error(lang('Access denied.'), 403);
             }
 
             // update region content
@@ -95,7 +118,7 @@ switch ($liveform->get_field_value('region_type')) {
                     pregion_user = ?, 
                     pregion_timestamp = UNIX_TIMESTAMP()
                 WHERE pregion_id = ?";
-            $result = db_q($query, array((string) $liveform->get_field_value('region_content'), (string) $user['id'], (string) $liveform->get_field_value('region_id'))) or output_error('Query failed.');
+            $result = db_q($query, array((string) $liveform->get_field_value('region_content'), (string) $user['id'], (string) $liveform->get_field_value('region_id'))) or output_error('Query failed.', 500);
             
             // if the seo analysis is current and the page region content has changed, then prepare to remove current status
             if (($seo_analysis_current == 1) && ($page_region_content != $liveform->get_field_value('region_content'))) {
@@ -111,7 +134,7 @@ switch ($liveform->get_field_value('region_type')) {
             // validate that user has access to create page region for the page
             if (check_edit_access($folder_id) == false) {
                 log_activity(lang('access denied to edit region because user does not have access to modify folder that page is in'), $_SESSION['sessionusername']);
-                output_error('Access denied.');
+                output_error(lang('Access denied.'), 403);
             }
 
             $order = $liveform->get_field_value('region_order');
@@ -173,7 +196,7 @@ switch ($liveform->get_field_value('region_type')) {
                     ?,
                     ?,
                     UNIX_TIMESTAMP())";
-            $result = db_q($query, array((string) $region_name, (string) $liveform->get_field_value('region_content'), (string) $page_id, (string) $order, (string) $collection, (string) $user['id'])) or output_error('Query failed.');
+            $result = db_q($query, array((string) $region_name, (string) $liveform->get_field_value('region_content'), (string) $page_id, (string) $order, (string) $collection, (string) $user['id'])) or output_error('Query failed.', 500);
             
             // if the seo analysis is current and the new page region has content, then prepare to remove current status
             if (($seo_analysis_current == 1) && ($liveform->get_field_value('region_content') != '')) {
@@ -192,7 +215,7 @@ switch ($liveform->get_field_value('region_type')) {
         $cregion_row = db_item("SELECT cregion_name, cregion_designer_type FROM cregion WHERE cregion_id = '" . $cregion_id . "'");
 
         if (!is_array($cregion_row)) {
-            output_error(lang('Access denied.'));
+            output_error(lang('Access denied.'), 403);
         }
 
         // A designer region is design, not content. Every screen that opens one
@@ -201,19 +224,19 @@ switch ($liveform->get_field_value('region_type')) {
         // request does not have to come from one of those screens.
         if (($cregion_row['cregion_designer_type'] == 'yes') && ($user['role'] > 1)) {
             log_activity(lang(array('string' => 'access denied because user does not have access to edit designer region ({var:1})', 'vars' => array($cregion_row['cregion_name']))), $_SESSION['sessionusername']);
-            output_error(lang('Access denied.'));
+            output_error(lang('Access denied.'), 403);
         }
 
         // if user has a user role and if they do not have access to this common region, then user does not have access to edit region, so output error
         if (($user['role'] == 3) && (in_array($cregion_id, get_items_user_can_edit('common_regions', $user['id'])) == FALSE)) {
             log_activity(lang(array('string' => 'access denied because user does not have access to edit common region ({var:1})', 'vars' => array($cregion_row['cregion_name']))), $_SESSION['sessionusername']);
-            output_error('Access denied.');
+            output_error(lang('Access denied.'), 403);
         }
         
         // A common region made a shared component is drawn by the component;
         // a write here would land in a row no page reads any more.
         if (($cregion_row['cregion_designer_type'] == 'no') && !empty(pg_common_region_components(array($cregion_id))[$cregion_id])) {
-            output_error(lang('This common region is now a shared component. Edit its content in the Page Design Studio.'));
+            output_error(lang('This common region is now a shared component. Edit its content in the Page Design Studio.'), 403);
         }
 
         // update region content
@@ -224,7 +247,7 @@ switch ($liveform->get_field_value('region_type')) {
                 cregion_user = ?, 
                 cregion_timestamp = UNIX_TIMESTAMP()
             WHERE cregion_id = ?";
-        $result = db_q($query, array((string) $liveform->get_field_value('region_content'), (string) $user['id'], (string) $cregion_id)) or output_error('Query failed.');
+        $result = db_q($query, array((string) $liveform->get_field_value('region_content'), (string) $user['id'], (string) $cregion_id)) or output_error('Query failed.', 500);
 
         // A common region is shared: this one edit changes the markup of every
         // page whose style or page region pulls it in, and on most sites that
@@ -254,7 +277,7 @@ switch ($liveform->get_field_value('region_type')) {
                 system_region_header
             FROM page
             WHERE page_id = ?";
-        $result = db_q($query, array((string) $liveform->get_field_value('region_id'))) or output_error('Query failed.');
+        $result = db_q($query, array((string) $liveform->get_field_value('region_id'))) or output_error('Query failed.', 500);
         $row = mysqli_fetch_assoc($result);
         
         $page_id = $row['page_id'];
@@ -264,7 +287,7 @@ switch ($liveform->get_field_value('region_type')) {
         // validate user's access to system region header
         if (check_edit_access($folder_id) == false) {
             log_activity(lang(array('string' => 'access denied to edit system region header ({var:1}) because user does not have access to modify folder that page is in', 'vars' => array($page_name))), $_SESSION['sessionusername']);
-            output_error('Access denied.');
+            output_error(lang('Access denied.'), 403);
         }
 
         // update the info for the system region header and its page
@@ -275,7 +298,7 @@ switch ($liveform->get_field_value('region_type')) {
                 page_user = ?,
                 page_timestamp = UNIX_TIMESTAMP()
             WHERE page_id = ?";
-        $result = db_q($query, array((string) $liveform->get_field_value('region_content'), (string) $user['id'], (string) $liveform->get_field_value('region_id'))) or output_error('Query failed.');
+        $result = db_q($query, array((string) $liveform->get_field_value('region_content'), (string) $user['id'], (string) $liveform->get_field_value('region_id'))) or output_error('Query failed.', 500);
 
         // Stored on the page row, so this is one page's markup like a page
         // region is - not a shared region despite the name.
@@ -296,7 +319,7 @@ switch ($liveform->get_field_value('region_type')) {
                 system_region_footer
             FROM page
             WHERE page_id = ?";
-        $result = db_q($query, array((string) $liveform->get_field_value('region_id'))) or output_error('Query failed.');
+        $result = db_q($query, array((string) $liveform->get_field_value('region_id'))) or output_error('Query failed.', 500);
         $row = mysqli_fetch_assoc($result);
         
         $page_id = $row['page_id'];
@@ -306,7 +329,7 @@ switch ($liveform->get_field_value('region_type')) {
         // validate user's access to system region footer
         if (check_edit_access($folder_id) == false) {
             log_activity(lang(array('string' => 'access denied to edit system region footer ({var:1}) because user does not have access to modify folder that page is in', 'vars' => array($page_name))), $_SESSION['sessionusername']);
-            output_error('Access denied.');
+            output_error(lang('Access denied.'), 403);
         }
 
         // update the info for the system region footer and its page
@@ -317,7 +340,7 @@ switch ($liveform->get_field_value('region_type')) {
                 page_user = ?,
                 page_timestamp = UNIX_TIMESTAMP()
             WHERE page_id = ?";
-        $result = db_q($query, array((string) $liveform->get_field_value('region_content'), (string) $user['id'], (string) $liveform->get_field_value('region_id'))) or output_error('Query failed.');
+        $result = db_q($query, array((string) $liveform->get_field_value('region_content'), (string) $user['id'], (string) $liveform->get_field_value('region_id'))) or output_error('Query failed.', 500);
 
         // Stored on the page row, so this is one page's markup like a page
         // region is - not a shared region despite the name.
@@ -348,7 +371,7 @@ if (
             page_user = ?,
             page_timestamp = UNIX_TIMESTAMP()
         WHERE page_id = ?";
-    $result = db_q($query, array((string) $user['id'], (string) $page_id)) or output_error('Query failed.');
+    $result = db_q($query, array((string) $user['id'], (string) $page_id)) or output_error('Query failed.', 500);
 }
 
 // The markup of this page just changed, which is exactly what the HTML half of

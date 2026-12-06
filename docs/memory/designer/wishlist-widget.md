@@ -27,6 +27,6 @@ module: widgets_wishlist
 
 ## Where is it linked?
 - My Account: `__my_account_wishlist_url` (`pg_wishlist_widget_page_url()`: a page with the widget the visitor may open, of the drawn design first, then the published one, like the other account links, #4897). Starter link, `SW_MY_ACCOUNT_TOKEN_GROUPS`.
-- Store, boutique, bookshop, hello templates: page `favourites` (public folder, `requires` ecommerce, noindex like the cart), an account card or link, and a footer link `{{page:favourites}}`: a guest's way in, as their My Account link is empty and that page asks them to sign in.
+- Store, boutique, bookshop, hello, market, gallery templates: page `favourites` (public folder, `requires` ecommerce, noindex like the cart), an account card or link, and a footer link `{{page:favourites}}`: a guest's way in, as their My Account link is empty and that page asks them to sign in.
 
 Related: docs/memory/commerce/wishlist.md, docs/memory/designer/system-widget-bindings.md

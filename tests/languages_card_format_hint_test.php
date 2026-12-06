@@ -53,3 +53,16 @@ function test_languages_card_format_placeholders_follow_language()
 		pg_assert_true((bool) preg_match('/\$translation_known\[\$translation_code\]\[' . $index . '\]/', $source), $box . ' example comes from the known list');
 	}
 }
+
+// A malformed og:locale is refused by the save (languages.save.php marks the
+// box and writes nothing); the hint still said it was cleared on save.
+function test_languages_card_format_hint_says_a_bad_og_locale_is_refused()
+{
+	$source = languages_card_format_hint_source();
+
+	pg_assert_false(strpos($source, 'any other shape is cleared on save') !== false, 'the hint no longer says a bad og:locale is cleared');
+	pg_assert_contains('og:locale: language_COUNTRY, for example tr_TR; the save refuses any other shape.', $source, 'the hint says the save refuses it');
+
+	$save = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/includes/settings/languages.save.php');
+	pg_assert_contains("mark_error('languages[' . \$translation_code . '][og_locale]'", $save, 'as the save does');
+}

@@ -5,6 +5,7 @@
 - form-captcha-providers.md: Turnstile and hCaptcha beside the built-in maths question - where the keys live, render and server check, fail closed, staff-only exemption, CSP and the cookie notice.
 - form-submission-checks.md: custom_form.php protections other than the limits - order of the checks, signed fill time and its retry rule, StopForumSpam over https, the staff-only exemption and the gaps still open.
 - form-submission-limits.md: custom_form.php per visitor address, per e-mail and per domain limits in waf_rate - atomic counting before the hook, inbox folding, settings, why the domain limit is off by default, known weak spots. [decision: decisions-made-product-11.md, decisions-made-schema-6.md]
+- geo-db-audience-country.md: The location database is fetched for a page or shared component carrying an audience condition on the visitor's country (#13781): the cheap tree check and when the general job reads it.
 - security-scan-accounts-settings.md: Security Scan rules on accounts and settings: new staff account, new application key, world-writable core folder, risky PHP settings, PHP security fixes; places, severities, detail [decision: here]
 - security-scan-api.md: GET /security-scan and its MCP tool security_scan_read: is the site at risk, the findings and the last run of the Security Scan, read only under system:read
 - security-scan-card.md: Security Scan part of the new dashboard Firewall card (last scan, open findings by severity, Scan now) and the daily ops alert security_finding for a critical or high finding
@@ -39,13 +40,13 @@
 - waf-geo-country-lookup.md: pg_geo_country() (includes/geo.php): edge header, server module or the site's DB-IP database, trust rules, no network call on a request; how data/geo is fetched, built and kept (includes/fn/geo.php).
 - waf-inapp-browsers.md: Social apps' in-app browsers classify human: bot lists hold crawler tokens only (bytespider not bytedance, pinterestbot, yeti/), Better Uptime matched by its real user agent [decision: decisions-made-waf-2.md]
 - waf-inflight-request-cap.md: waf_inflight_* concurrent request cap on sensitive scripts: limit, 429 rule concurrent (no offence), file slots under data/temp, 120 s dead slot, fail-open, monitor mode. [decision: here]
-- waf-ip-subject-ipv6-64.md: waf_ip_subject(): counters key on the address for IPv4 and on the /64 for IPv6; why IPv4 /24 is not aggregated; no /64 ban over an allowed address.
+- waf-ip-subject-ipv6-64.md: waf_ip_subject(): counters key on the address for IPv4 and on the /64 for IPv6; why IPv4 /24 is not aggregated; no /64 ban over an allowed address. [decision: decisions-made-product-176.md]
 - waf-ipv6-ban-column-width.md: IP columns must be VARCHAR(45) (IPv6); how a VARCHAR(15) ip_address silently truncated and defeated bans; atomic waf_auto_ban ODKU (2026.2.7).
 - waf-kill-switch-and-monitor-mode.md: waf_enabled=0 stops everything (absolute kill switch), monitor mode guarantee in waf_deny(), hand-written bans apply in every mode, automatic bans not in Monitor mode. [decision: decisions-made-waf-2.md]
 - waf-log-aggregation-and-cap.md: How waf_log aggregates by sha1 key + 5 min bucket, why the query string is excluded, waf_enforce_log_cap, use SUM(hit_count) (2026.2.6).
 - waf-log-request-url-masking.md: Firewall log request_url keeps path and names, credential values become * (waf_mask_request_url(), waf_credential_params(), per-script short names) (#11778) [decision: here]
 - waf-login-captcha.md: pg_login_captcha_* login question: when it appears, counter-driven decision, field name/id rule for password managers, wrong answer is not an offence, an expired question is not a failure.
-- waf-login-throttle.md: Sign-in throttle (pg_login_throttle_* in includes/fn/auth.php): address and account counters in waf_rate, lockout bucket, own switch, which endpoints must count, the 429 answer and its log lines. [decision: decisions-made-waf.md]
+- waf-login-throttle.md: Sign-in throttle (pg_login_throttle_* in includes/fn/auth.php): address and account counters in waf_rate, lockout bucket, own switch, which endpoints must count, the 429 answer and its log lines. [decision: decisions-made-product-176.md, decisions-made-waf.md]
 - waf-no-counters-before-db.md: Why a pre-DB request counter ("siege mode") was tried and removed; the design flaws to read before reintroducing one.
 - waf-offence-fold-and-staff-address.md: A rate refusal registers one offence per subject and minute (the burst flag of waf_register_offence()), a staff sign-in's address is never auto-banned (would-ban), Release and Allow forget offences
 - waf-outgoing-user-agent.md: Every outgoing cURL call must set CURLOPT_USERAGENT via pinegrap_user_agent(); an empty UA made one Pinegrap install block another as bot-empty.

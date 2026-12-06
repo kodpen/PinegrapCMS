@@ -125,9 +125,13 @@ if (!$_POST) {
         $output_heading = lang('Edit Campaign');
         $output_subheading = lang('Update this e-mail campaign\'s properties.');
         
+        // Return in a text field presses the form's first submit button; the
+        // content card's "Take the design again" and "Send a test" come
+        // before Save, so a hidden, nameless one that only saves goes first.
         $output_form_start =
             '<form name="form" action="edit_email_campaign.php" method="post">
                 ' . get_token_field() . '
+                <button type="submit" class="visually-hidden" tabindex="-1" aria-hidden="true"></button>
                 <input type="hidden" name="send_to" value="' . h(($_GET['send_to'] ?? '')) . '" />
                 <input type="hidden" name="id" value="' . h($_GET['id']) . '">';
         
@@ -622,13 +626,14 @@ if (!$_POST) {
 
             if ($test_result['sent'] > 0) {
                 $edit_liveform->add_notice(lang(array('string' => 'The campaign was saved and a test was sent ({var:1}).', 'vars' => array(implode(', ', array_diff($test_addresses, $test_result['failed']))))));
+
+                // The activity line only for a test that went out.
+                log_activity(lang(array('string' => 'a test of campaign (subject: {var:1}) was sent', 'vars' => array($subject))), $_SESSION['sessionusername']);
             }
 
             if ($test_result['failed']) {
                 $edit_liveform->add_warning(lang(array('string' => 'The test could not be sent ({var:1}): check the campaign mail server in SMTP Settings.', 'vars' => array(implode(', ', $test_result['failed'])))));
             }
-
-            log_activity(lang(array('string' => 'a test of campaign (subject: {var:1}) was sent', 'vars' => array($subject))), $_SESSION['sessionusername']);
         }
 
         header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_email_campaign.php?id=' . (int) $_POST['id']);

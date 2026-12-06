@@ -84,7 +84,7 @@ function test_mcp_blog_post_form_tools_say_to_read_the_fields()
 	pg_assert_same('files_create', pg_mcp_tool_name('files.create'));
 	pg_assert_true(mcp_blog_post_test_route('forms.fields') !== null, 'forms.fields exists');
 
-	pg_assert_same('', pg_mcp_tool_guidance('products.list'), 'no guidance elsewhere');
+	pg_assert_same('', pg_mcp_tool_guidance('webhooks.list'), 'no guidance elsewhere: a route under no guide topic');
 	pg_assert_same('', pg_mcp_tool_guidance(''));
 }
 

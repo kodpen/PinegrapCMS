@@ -9,11 +9,11 @@ module: waf_log_list
 - Filters, condition, sort, search and row live in `includes/fn/waf_log_list.php` (`tests/waf_log_list_test.php`). The summary cards use the same bound condition (`pg_waf_log_list_condition()`).
 
 ## What stays as it was?
-- The period selector (24 hours, 7, 30 days; default 7), the category select and the search field (address, URL, rule, reference, user agent) stay in the address (`pg_waf_ban_log_url()` and the ban notice mail link to `?range=…&search=…`). The source's `params_out` nests them as `{"filters": {...}}` (the driver posts its own `search`); the action checks them again with `pg_waf_log_list_filters()`.
+- The period selector (24 hours, 7, 30 days; default 7), the category select (every category written, ActivityPub Inbox and System too) and the search field (address, URL, rule, reference, user agent; valid UTF-8, 200 characters) stay in the address (`pg_waf_ban_log_url()` and the ban notice mail link to `?range=…&search=…`). The source's `params_out` nests them as `{"filters": {...}}` (the driver posts its own `search`); the action checks them again with `pg_waf_log_list_filters()`.
 - The summary still counts requests with `SUM(hit_count)`; the list counts rows. Possible False Positives, Active Automatic Bans and the policy reports are untouched. An empty period still shows "No firewall events were recorded in this period." instead of a table.
 
 ## How is it sorted and searched?
-- Heading clicks and the sort menu (`pg_list_state('view_waf_log')`, column keys = sort codes, `pg_waf_log_list_columns()`): time (the last hit, newest first by default), hits, action, IP, rule, score; ties by `id` in the first level's direction. The sort menu sits in the card, outside every form.
+- Heading clicks and the sort menu (`pg_list_state('view_waf_log')`, column keys = sort codes, `pg_waf_log_list_columns()`): time (the last hit, newest first by default), hits, action, IP, rule, score; ties by `id`, newest first (the driver's `id_order`; `pg_waf_log_list_sort()['order_by']` follows the first level but the driver does not read it). The sort menu sits in the card, outside every form.
 - The driver's search box (`pg_waf_log_list_search_spec()`, shared with the address filter): every word in the address, method, URL, user agent, rule, reference, target or matched text, or the shown action name.
 
 ## Where do Release, Allow, Clear Log and Clear Reports land?

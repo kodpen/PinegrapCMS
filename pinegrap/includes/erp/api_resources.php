@@ -3089,8 +3089,8 @@ function erp_api_stock_level_present($row)
         'enabled' => ((int) $row['enabled'] === 1),
         'quantity' => $quantity,
         'minimum' => $minimum,
-        // The rule of erp_stock_minimum_rows() and the low stock notice.
-        'low' => ($minimum > 0) && ($quantity <= $minimum),
+        // The Minimum stock screen's rule: on sale and at or under a minimum.
+        'low' => erp_stock_level_low($row),
     );
 }
 
@@ -3112,11 +3112,12 @@ function erp_api_stock_levels($params)
 {
     erp_api_stock_minimums_ready();
 
-    // The products erp_stock_minimum_rows() lists: the ones that track stock.
-    $where = array("p.inventory = '1'");
+    // The products erp_stock_minimum_rows() lists: the ones that track stock,
+    // outside the catalogue's Recycle Bin.
+    $where = array("p.inventory = '1'" . pg_catalog_bin_live_sql('p'));
 
     if (!empty($params['low'])) {
-        $where[] = "m.min_quantity > 0 AND p.inventory_quantity <= m.min_quantity";
+        $where[] = erp_stock_low_sql();
     }
 
     if (isset($params['search']) && ($params['search'] !== '')) {

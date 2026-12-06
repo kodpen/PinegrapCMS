@@ -85,13 +85,13 @@ function _test_re_page_keys()
 	$keys = array(
 		'home', 'neighbourhoods', 'agents', 'services', 'about', 'faq', 'guide',
 		'listing_new', 'buy', 'rent', 'listings', 'listing',
-		'viewing', 'viewing_view', 'my_viewings', 'staff_viewings',
+		'viewing', 'book_online', 'viewing_view', 'my_viewings', 'staff_viewings',
 		'valuation', 'valuation_view', 'my_valuations', 'staff_valuations', 'privacy',
 		'email_viewing_new', 'email_viewing_received', 'email_valuation_new', 'email_valuation_received', 'email_reply',
 		'contact', 'inbox', 'conversation', 'newsletter', 'blog', 'blog_post', 'search', 'error',
 		'email_new_message', 'email_message_received', 'email_welcome',
 		'my_account', 'staff', 'blog_new', 'login', 'register', 'set_password', 'logout', 'profile',
-		'change_password', 'email_preferences', 'address_book', 'staff_directory', 'staff_entry', 'forgot_password',
+		'change_password', 'email_preferences', 'address_book', 'staff_directory', 'staff_entry', 'place_entry', 'forgot_password',
 	);
 	foreach (array_keys(_test_re_load()['areas']) as $key) $keys[] = 'area_' . $key;
 	return $keys;
@@ -469,7 +469,7 @@ function test_realestate_request_pages_and_widgets()
 	$keys = array();
 	foreach ($r['pages'] as $p) $keys[] = $p['key'];
 	pg_assert_same(array(
-		'viewing', 'viewing_view', 'my_viewings', 'staff_viewings',
+		'viewing', 'book_online', 'viewing_view', 'my_viewings', 'staff_viewings',
 		'valuation', 'valuation_view', 'my_valuations', 'staff_valuations', 'privacy',
 		'email_viewing_new', 'email_viewing_received', 'email_valuation_new', 'email_valuation_received', 'email_reply',
 	), $keys, 'the request pages in order');

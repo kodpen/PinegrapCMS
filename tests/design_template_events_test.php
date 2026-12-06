@@ -73,7 +73,7 @@ function _test_events_page_keys()
 {
 	return array(
 		'home', 'programme', 'speakers', 'venue', 'about',
-		'events', 'event_view', 'event_new', 'registration', 'registration_view', 'my_registrations', 'privacy',
+		'events', 'event_view', 'calendar', 'calendar_event', 'event_new', 'registration', 'registration_view', 'my_registrations', 'privacy',
 		'email_registration_new', 'email_registration_received', 'email_reply',
 		'tickets', 'product', 'cart', 'checkout', 'order', 'email_order',
 		'contact', 'inbox', 'conversation', 'newsletter', 'blog', 'blog_post', 'search', 'error',
@@ -231,7 +231,7 @@ function test_events_pages_and_widgets_of_the_events_part()
 		pg_assert_same('root', $p['tree']['type'], $p['key'] . ': root tree');
 		$keys[] = $p['key'];
 	}
-	pg_assert_same(array('events', 'event_view', 'event_new', 'registration', 'registration_view', 'my_registrations', 'privacy',
+	pg_assert_same(array('events', 'event_view', 'calendar', 'calendar_event', 'event_new', 'registration', 'registration_view', 'my_registrations', 'privacy',
 		'email_registration_new', 'email_registration_received', 'email_reply'), $keys);
 
 	// Every widget a page of the part places is defined by the part (or
@@ -371,6 +371,7 @@ function test_events_tickets_catalog_and_shop_pages()
 	foreach ($group['products'] as $p) {
 		$skus[] = $p['sku'];
 		pg_assert_same(false, $p['shippable'], $p['sku'] . ': not shipped');
+		pg_assert_same(true, $p['gives_tickets'], $p['sku'] . ': gives tickets');
 		foreach (array('USD', 'EUR', 'GBP', 'TRY') as $cur) pg_assert_true($p['price'][$cur] > 0, $p['sku'] . ": price in $cur");
 	}
 	$pass_skus = array();
@@ -510,4 +511,36 @@ function test_events_key_reads_as_site_events_in_turkish()
 	foreach (array('api_settings.php', 'includes/api/console_view.php', 'view_waf_log.php') as $file) {
 		pg_assert_true(strpos(file_get_contents(PG_FUNCTIONS_DIR . '/' . $file), "lang('Events')") === false, "$file uses its own key");
 	}
+}
+
+// The events calendar (2.1.0): a public page with the month of every
+// calendar of the site, its events opening on the calendar's event page;
+// both fade in on view, the Events page and the footer link the calendar,
+// and the calendar links back to the coming events.
+function test_events_calendar_page_and_event_page()
+{
+	$d = _test_events_load();
+	$pages = array();
+	foreach ($d['events']['pages'] as $p) $pages[$p['key']] = $p;
+	foreach (array('calendar', 'calendar_event') as $key) {
+		pg_assert_true(isset($pages[$key]), "$key page");
+		pg_assert_same('public', $pages[$key]['folder'], "$key: public");
+		pg_assert_contains('"_fx":{"effect":"fade","trigger":"view"}', json_encode($pages[$key]['tree']), "$key: fades in on view");
+	}
+	pg_assert_same(false, $pages['calendar_event']['sitemap'], 'the event page stays out of the sitemap');
+
+	$w = $d['events']['widgets'];
+	pg_assert_same('calendar_view', $w['calendar']['config']['regionType']);
+	pg_assert_same(array(), $w['calendar']['config']['calendar_ids'], 'every calendar of the site');
+	pg_assert_same('monthly', $w['calendar']['config']['default_view']);
+	pg_assert_same('{{tab:calendar_event}}', $w['calendar']['config']['event_page_id'], 'events open on the event page');
+	pg_assert_same('calendar_event_view', $w['calendar_event']['config']['regionType']);
+	pg_assert_same('starter', $w['calendar']['tree']);
+	pg_assert_same('starter', $w['calendar_event']['tree']);
+	pg_assert_contains('"templateWidget":"calendar"', json_encode($pages['calendar']['tree']), 'the calendar page places the calendar');
+	pg_assert_contains('"templateWidget":"calendar_event"', json_encode($pages['calendar_event']['tree']), 'the event page places the event');
+
+	pg_assert_contains('{{page:calendar}}', json_encode($pages['events']['tree']), 'Events links the calendar');
+	pg_assert_contains('{{page:events}}', json_encode($pages['calendar']['tree']), 'the calendar links the coming events');
+	pg_assert_contains('{{page:calendar}}', json_encode($d['shared'][2]), 'the footer links the calendar');
 }

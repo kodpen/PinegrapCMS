@@ -277,7 +277,7 @@ function pg_ai_robots_blocked_agents($settings, $operator_text)
  * first of them into its own group and close the site to that crawler.
  *
  * @param string     $additional     the Additional robots.txt Content field
- * @param array      $disallow_rules "Disallow: ..." lines (pg_build_robots_disallow_rules())
+ * @param array      $disallow_rules "Disallow: ..." lines for the catch-all group; robots.txt passes none
  * @param string     $sitemap_url
  * @param array|null $ai             as pg_ai_crawler_settings_from_row()
  * @return string

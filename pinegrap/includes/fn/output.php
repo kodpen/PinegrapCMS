@@ -994,6 +994,18 @@ function pg_page_shell($properties = array())
  * right-hand cluster (search, view, overflow) has no grow before it, an empty
  * grow pushes it to the bar's right end.
  *
+ * The markup is drawn in the order a phone shows it (.pg-toolbar-rows):
+ * .pg-toolbar-head holds the primary action, the search field (a search item
+ * carrying .pg-toolbar-search) and the overflow menu (an item opening a
+ * menu); .pg-toolbar-tools holds the secondary tools, a grow made of
+ * controls, the rest of the search slot (sort, filter selects), the view
+ * switches and overflow items that are plain buttons; a grow holding a fact comes
+ * last, on a line of its own. With no primary action and no search field the
+ * tools row sits inside the head, before the overflow menu, as one row. Below 768 px these are two rows that never
+ * wrap, the tools row scrolling sideways, so Tab follows the rows as drawn.
+ * From 768 px up the rows dissolve and each part takes its slot's place
+ * (.pg-toolbar-at-1 to -7), so the wide bar reads as before.
+ *
  * Options:
  *   label  the bar's accessible name; defaults to "Button Bar"
  *   class  extra classes on the bar
@@ -1015,8 +1027,9 @@ function pg_screen_toolbar($slots, $opts = array())
     );
 
     $drawn = array();
+    $pieces = array();
     foreach ($recipes as $slot => $recipe) {
-        $html = '';
+        $pieces[$slot] = array();
         $items = isset($slots[$slot]) ? $slots[$slot] : '';
         // One button array, or a list of markup strings and button arrays.
         if (!is_array($items) || isset($items['label'])) {
@@ -1030,29 +1043,77 @@ function pg_screen_toolbar($slots, $opts = array())
                 $icon = (isset($item['icon']) && $item['icon'] !== '') ? '<i class="bi ' . h((string) $item['icon']) . '" aria-hidden="true"></i>' : '';
                 $id = (isset($item['id']) && $item['id'] !== '') ? ' id="' . h((string) $item['id']) . '"' : '';
                 $url = isset($item['url']) ? (string) $item['url'] : '#';
-                $html .= '<a class="' . $recipe . '"' . $id . ' href="' . h($url) . '">' . $icon . h((string) $item['label']) . '</a>';
-            } elseif (is_string($item)) {
-                $html .= $item;
+                $pieces[$slot][] = '<a class="' . $recipe . '"' . $id . ' href="' . h($url) . '">' . $icon . h((string) $item['label']) . '</a>';
+            } elseif (is_string($item) && $item !== '') {
+                $pieces[$slot][] = $item;
             }
         }
-        $drawn[$slot] = $html;
+        $drawn[$slot] = implode('', $pieces[$slot]);
     }
 
     if (implode('', $drawn) === '') {
         return '';
     }
 
+    // The search field leads the head row; the sort menu and the filter
+    // selects passed with it are tools.
+    $search_field = '';
+    $search_tools = '';
+    foreach ($pieces['search'] as $piece) {
+        if (strpos($piece, 'pg-toolbar-search') !== false) {
+            $search_field .= $piece;
+        } else {
+            $search_tools .= $piece;
+        }
+    }
+
+    // The overflow menu ends the head row; buttons passed as overflow (an
+    // export link, a run button) would crowd it and end the tools row.
+    $overflow_menu = '';
+    $overflow_tools = '';
+    foreach ($pieces['overflow'] as $piece) {
+        if (strpos($piece, 'data-bs-toggle="menu"') !== false) {
+            $overflow_menu .= $piece;
+        } else {
+            $overflow_tools .= $piece;
+        }
+    }
+
+    // A grow made of controls (filter tabs, a period navigator) is tools;
+    // a grow of words (a location, a count) keeps a line of its own.
+    $grow = '';
+    $grow_tools = '';
     if ($drawn['grow'] !== '') {
-        $drawn['grow'] = '<div class="pg-toolbar-grow">' . $drawn['grow'] . '</div>';
+        $grow_box = '<div class="pg-toolbar-grow">' . $drawn['grow'] . '</div>';
+        if (preg_match('/<(?:select|input|button|textarea|form)\b|\bpg-seg\b/i', $drawn['grow'])) {
+            $grow_tools = $grow_box;
+        } else {
+            $grow = $grow_box;
+        }
     } elseif ($drawn['search'] . $drawn['view'] . $drawn['overflow'] !== '') {
         // An empty grow is the spacer; the narrow-screen CSS hides it (:empty).
-        $drawn['grow'] = '<div class="pg-toolbar-grow"></div>';
+        $grow = '<div class="pg-toolbar-grow"></div>';
+    }
+
+    $part = function ($at, $html) {
+        return ($html === '') ? '' : '<div class="pg-toolbar-part pg-toolbar-at-' . $at . '">' . $html . '</div>';
+    };
+    $head = $part(1, $drawn['primary']) . $part(4, $search_field) . $part(7, $overflow_menu);
+    $tools = $part(2, $drawn['secondary']) . $grow_tools . $part(5, $search_tools) . $part(6, $drawn['view']) . $part(7, $overflow_tools);
+
+    $tools = ($tools !== '') ? '<div class="pg-toolbar-tools">' . $tools . '</div>' : '';
+    if ($drawn['primary'] === '' && $search_field === '' && $overflow_menu !== '') {
+        // A head of ⋯ alone would spend a row on it: the tools scroll
+        // beside it instead, ⋯ held at the right end.
+        $inner = '<div class="pg-toolbar-head">' . $tools . $head . '</div>' . $grow;
+    } else {
+        $inner = (($head !== '') ? '<div class="pg-toolbar-head">' . $head . '</div>' : '') . $tools . $grow;
     }
 
     $label = (isset($opts['label']) && $opts['label'] !== '') ? (string) $opts['label'] : lang('Button Bar');
     $class = (isset($opts['class']) && $opts['class'] !== '') ? ' ' . h((string) $opts['class']) : '';
 
-    return '<nav id="button_bar" class="pg-toolbar' . $class . '" aria-label="' . h($label) . '">' . implode('', $drawn) . '</nav>';
+    return '<nav id="button_bar" class="pg-toolbar pg-toolbar-rows' . $class . '" aria-label="' . h($label) . '">' . $inner . '</nav>';
 }
 
 
@@ -2768,9 +2829,8 @@ function output_header($properties = false)
             . '<i class="bi bi-arrow-left" aria-hidden="true"></i>' . h((string) $properties['back']['label']) . '</a>';
     }
 
-    if ($output_breadcrumb_trail !== '' || $output_cancel_button !== '') {
-        $output_breadcrumb = '<div class="pg-breadcrumb pg-print-none">' . $output_cancel_button . $output_breadcrumb_trail . $output_back_link . '</div>';
-    }
+    // The strip itself is put together with the phone name line, once it is
+    // known whether the screen has a top bar (pg_header_phone_name()).
 
 
 
@@ -3125,8 +3185,23 @@ function output_header($properties = false)
     $output_help_button = '';
     // In the drawer the row has room at every width.
     // Below 768px the bar draws no heading: the screen's name stands in one
-    // line under the breadcrumb strip instead.
-    $output_phone_name = pg_header_phone_name($properties['heading'] ?? '', $properties['breadcrumb'] ?? array(), $bar_in_drawer);
+    // line under the breadcrumb strip instead (pg_header_phone_name()). A back
+    // arrow then moves onto that line, so the
+    // strip's copy is drawn from 768px only and a strip left with nothing else
+    // in it is not drawn below 768px either. Only one copy shows at any width,
+    // the other is display: none, so one arrow is ever in the Tab order.
+    $output_phone_name = pg_header_phone_name($properties['heading'] ?? '', $properties['breadcrumb'] ?? array(), $bar_in_drawer, $output_cancel_button);
+    $output_strip_class = 'pg-breadcrumb pg-print-none';
+    if (($output_cancel_button !== '') && ($output_phone_name !== '')) {
+        $output_cancel_button = str_replace('class="pg-backbtn no-popover"', 'class="pg-backbtn pg-backbtn-wide no-popover"', $output_cancel_button);
+        if (($output_breadcrumb_trail === '') && ($output_back_link === '')) {
+            $output_strip_class .= ' pg-breadcrumb-wide';
+        }
+    }
+
+    if ($output_breadcrumb_trail !== '' || $output_cancel_button !== '') {
+        $output_breadcrumb = '<div class="' . $output_strip_class . '">' . $output_cancel_button . $output_breadcrumb_trail . $output_back_link . '</div>';
+    }
 
     $help_nav_class = $bar_in_drawer ? 'navbar-nav' : 'navbar-nav d-none sm:d-flex';
 
@@ -3345,14 +3420,19 @@ function output_header($properties = false)
  * h1 shows at every width. No line for a screen with no heading, for one
  * whose breadcrumb trail already ends in the same words (compared as plain
  * text) or for one with no top bar (the main menu's drawer holds its
- * controls).
+ * controls). Given the screen's back arrow, the line is a row holding the
+ * arrow and then the name (div.pg-phone-head), so the arrow takes no row of
+ * its own on a phone.
  *
  * @param string $heading    the heading output_header() was given; may hold markup
  * @param array  $breadcrumb output_header()'s breadcrumb, [['label' => …], …]
  * @param bool   $no_bar     true when the screen prints no top bar
+ * @param string $back       the screen's back arrow (button.pg-backbtn), or
+ *                           '': given, the arrow and the name share one row,
+ *                           the arrow first (before the name in Tab order)
  * @return string the markup, or ''
  */
-function pg_header_phone_name($heading, $breadcrumb, $no_bar = false)
+function pg_header_phone_name($heading, $breadcrumb, $no_bar = false, $back = '')
 {
     $plain = function ($text) {
         $text = html_entity_decode(strip_tags((string) $text), ENT_QUOTES, 'UTF-8');
@@ -3375,6 +3455,10 @@ function pg_header_phone_name($heading, $breadcrumb, $no_bar = false)
 
     if ($last === $name) {
         return '';
+    }
+
+    if ((string) $back !== '') {
+        return '<div class="pg-phone-head pg-print-none">' . $back . '<h1 class="pg-phone-name">' . h($name) . '</h1></div>';
     }
 
     return '<h1 class="pg-phone-name pg-print-none">' . h($name) . '</h1>';
@@ -3684,7 +3768,7 @@ function pg_account_menu($user, $options = array())
     // No colour on the row: menus carry none, the icon says what it does.
     $environment = '';
 
-    if (($user['role'] < 3) && defined('ENVIRONMENT') && (ENVIRONMENT == 'development')) {
+    if (($user['role'] < 3) && pg_development_mode()) {
         $environment = '<span class="pg-um-metaitem pg-um-env" title="' . h(lang('Environment')) . '">' . lang('Development') . '</span>';
     }
 

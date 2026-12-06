@@ -1763,6 +1763,36 @@
             scroll.appendChild(door);
         }
 
+        // ── "New channel" at the list's foot: a pill across its width, the
+        // same way as the head's "+" ──
+
+        if (!talksOnly) {
+            var footNew = null;
+
+            if (typeof hooks.newChannel === 'function') {
+                footNew = button('pg-button pg-button-quiet pg-button-sm ws-side-new no-popover', t('new_channel'), 'bi-plus-lg');
+                footNew.addEventListener('click', function () {
+                    if (menu()) {
+                        menu().dismiss();
+                    }
+
+                    hooks.newChannel();
+                });
+            } else {
+                footNew = link('pg-button pg-button-quiet pg-button-sm ws-side-new no-popover', workspaceUrl('view=home&new=channel'));
+                footNew.setAttribute('data-pg-menu-skip', '');
+                footNew.appendChild(icon('bi-plus-lg'));
+                footNew.appendChild(document.createTextNode(t('new_channel')));
+            }
+
+            footNew.setAttribute('data-ws-side-key', 'new-foot');
+
+            var footRow = el('div', 'ws-side-new-row pg-round');
+
+            footRow.appendChild(footNew);
+            scroll.appendChild(footRow);
+        }
+
         // ── The talks-only list's foot: the Workspace gives more, with the
         // way to its switch for a person who may change it; closed per
         // person (ws_talks_card()) ──

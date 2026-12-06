@@ -115,7 +115,7 @@ function _test_zoo_page_keys()
 		'animals', 'animal', 'animal_new',
 		'visit_request', 'visit_view', 'my_visits', 'staff_visits', 'privacy', 'email_reply',
 		'email_visit_new', 'email_visit_received',
-		'events', 'event', 'event_new',
+		'events', 'event', 'event_new', 'calendar', 'calendar_event',
 		'contact', 'inbox', 'conversation', 'newsletter', 'blog', 'blog_post', 'search', 'error',
 		'email_new_message', 'email_message_received', 'email_welcome', 'email_account_welcome', 'email_password_reset',
 		'my_account', 'staff', 'blog_new', 'login', 'register', 'set_password', 'logout', 'profile',
@@ -126,7 +126,7 @@ function _test_zoo_page_keys()
 // The pages that exist only with the shop.
 function _test_zoo_shop_keys()
 {
-	return array('buy_tickets', 'adopt_shop', 'product', 'cart', 'checkout', 'order', 'email_order');
+	return array('buy_tickets', 'adopt_shop', 'donate', 'product', 'cart', 'checkout', 'order', 'email_order');
 }
 
 function test_zoo_data_hangs_together()

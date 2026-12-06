@@ -29,6 +29,31 @@ if (!defined('PG_ERP_ENTRY')) {
 }
 
 /**
+ * The longest invoice series the settings take. The other series are built
+ * on it with up to two letters more (a purchase return: PGF + A + I), and
+ * every series column holds ten characters: a ten-letter invoice series
+ * made each purchase invoice, return, delivery note and quote fail with a
+ * series that does not fit.
+ */
+if (!defined('ERP_SERIES_MAX_LENGTH')) {
+    define('ERP_SERIES_MAX_LENGTH', 8);
+}
+
+/**
+ * Whether a typed invoice series can be stored: Latin capitals and digits
+ * (the tax authority refuses anything else on an e-document), at most
+ * ERP_SERIES_MAX_LENGTH. Empty passes; the caller decides whether empty is
+ * allowed.
+ *
+ * @param string $series  upper-cased and trimmed
+ * @return bool
+ */
+function erp_series_input_valid($series)
+{
+    return (bool) preg_match('/^[A-Z0-9]{0,' . (int) ERP_SERIES_MAX_LENGTH . '}$/', (string) $series);
+}
+
+/**
  * The shapes a document number can take, keyed by the setting's value, each
  * with an example built on the given series.
  *
@@ -118,9 +143,16 @@ function erp_next_number($series, $doc_kind, $issue_year = 0)
         LIMIT 1 FOR UPDATE");
 
     if (!is_array($row)) {
-        // First document of the year in this series.
+        // First document of the year in this series. Two documents saved at
+        // the same moment both find no row: the second insert waits on the
+        // unique key (series, doc_kind, issue_year) until the first commits,
+        // and a plain INSERT then failed with a duplicate key, refusing the
+        // second save. ON DUPLICATE KEY leaves the first row as it is, and the
+        // locking read below takes the number after it. An ENUM value the
+        // column does not know is still an error, not a silent row.
         if (erp_query("INSERT INTO erp_document_series (series, doc_kind, issue_year, last_number, prefix, padding)
-            VALUES ('" . escape($series) . "', '" . escape($doc_kind) . "', '" . $issue_year . "', 0, '" . escape($series) . "', 9)") === false) {
+            VALUES ('" . escape($series) . "', '" . escape($doc_kind) . "', '" . $issue_year . "', 0, '" . escape($series) . "', 9)
+            ON DUPLICATE KEY UPDATE id = id") === false) {
             return array('success' => false, 'number' => 0, 'full' => '', 'error' => erp_db_error(), 'year' => $issue_year);
         }
 

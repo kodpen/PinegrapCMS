@@ -122,15 +122,19 @@ function pg_languages_fold_languages($source, $targets)
 /**
  * Automatic language redirect's line: what decides the language and which
  * pages are redirected; "Off"; on with no served target language it asks
- * for attention, as no visitor is sent anywhere.
+ * for attention, as no visitor is sent anywhere, and so does "The home page
+ * only" while the home page is not drawn from a design: only such a page
+ * exists in the other languages, so the redirect leaves it where it is
+ * (pg_lang_redirect_page()).
  *
- * @param bool   $on     the Send visitors to their language switch
- * @param string $mode   both, language or country
- * @param string $scope  home or all
- * @param int    $served the served target languages
+ * @param bool   $on            the Send visitors to their language switch
+ * @param string $mode          both, language or country
+ * @param string $scope         home or all
+ * @param int    $served        the served target languages
+ * @param bool   $home_designed the home page is drawn from a design
  * @return array line, pill, attention
  */
-function pg_languages_fold_redirect($on, $mode, $scope, $served)
+function pg_languages_fold_redirect($on, $mode, $scope, $served, $home_designed = true)
 {
     if (!$on) {
         return array('line' => lang('Off'), 'pill' => null, 'attention' => false);
@@ -138,6 +142,10 @@ function pg_languages_fold_redirect($on, $mode, $scope, $served)
 
     if ((int) $served < 1) {
         return array('line' => lang('On, but no language is served'), 'pill' => array(lang('On'), 'pg-tone-amber'), 'attention' => true);
+    }
+
+    if (($scope !== 'all') && !$home_designed) {
+        return array('line' => lang('On, but the home page is not drawn from a design'), 'pill' => array(lang('On'), 'pg-tone-amber'), 'attention' => true);
     }
 
     switch ($mode) {

@@ -23,7 +23,7 @@ description: Operations alerts (includes/fn/ops_alerts.php): codes, the once-a-d
 - `integrity`: `check_directory_file_integrity()` run with cwd = software dir (relative paths); not in development mode.
 - `error_spike`: last MB of `php_errors.log` (and `.1` when written within the hour), lines dated in the site zone; names the most frequent message.
 - `disk_low`: `disk_free_space()` of `data/`. `mail_failures`: `mail_outbox` rows of the last day with attempts > 0, queued or failed. `webhook_failing`: `api_webhooks.status = 'failing'`.
-- `security_finding`: an open critical or high Security Scan finding (`waf/security-scan-card.md`).
+- `security_finding`: an open critical or high Security Scan finding (`waf/security-scan-card.md`); not in development mode.
 - `supplier_feed`: a feed's brake (`commerce/supplier-feed-sync.md`).
 - `accounting_sync_failed`: `api/accounting-sync-log.md`.
 - `payment_notice`: a payment callback's log line (`commerce/payment-callback.md`), PR #2143.
@@ -34,4 +34,3 @@ description: Operations alerts (includes/fn/ops_alerts.php): codes, the once-a-d
 - The catalogue's `stale_after`, as on the tile; the general job's is 2 h. Stopped, it is the only one named; as it cannot report its own death System Status and `health.php` call `pg_ops_alerts_check_cron()` too (mail then goes out directly).
 - Inline job only while switched on (the mail pass always); dispatched job when selected or while dispatching is off; silent a week past its limit = retired, no longer alerted; never run is not a failure.
 
-Tests: `tests/ops_alerts_test.php`.

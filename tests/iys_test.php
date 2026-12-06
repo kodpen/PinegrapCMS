@@ -291,3 +291,27 @@ function test_iys_settings_options_keep_cursors()
 	$decision['brands'] = array('7' => 'Yeni');
 	pg_assert_same(array('7' => 'Yeni'), pg_iys_settings_options(array(), $decision)['brands']);
 }
+
+// The cursors belong to the İYS account and brand they were read from: a
+// save that points the sync at another environment, İYS code or brand starts
+// them again, so the answers already sent to the sandbox reach the live
+// İYS and the live list of changes is read from its start.
+function test_iys_settings_options_new_target_restarts_cursors()
+{
+	$stored = array('iys_code' => '123456', 'brand_code' => '654321', 'env' => 'test', 'push_id' => 42, 'pull_after' => 'abc');
+
+	foreach (array(array('iys_env' => 'live'), array('iys_code' => '999999'), array('iys_brand' => '777777')) as $change) {
+		$decision = pg_iys_settings_decide(iys_test_post($change), iys_test_before(), '');
+		$decision['brands'] = null;
+		$options = pg_iys_settings_options($stored, $decision);
+
+		pg_assert_same(0, $options['push_id'], json_encode($change));
+		pg_assert_same('', $options['pull_after'], json_encode($change));
+	}
+
+	// The same target saved again, or one chosen where none was stored, keeps them.
+	$decision = pg_iys_settings_decide(iys_test_post(array('iys_live' => '1')), iys_test_before(), '');
+	$decision['brands'] = null;
+	pg_assert_same(42, pg_iys_settings_options($stored, $decision)['push_id']);
+	pg_assert_same(42, pg_iys_settings_options(array('iys_code' => '123456', 'brand_code' => '', 'env' => 'test', 'push_id' => 42), $decision)['push_id']);
+}

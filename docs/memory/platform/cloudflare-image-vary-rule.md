@@ -9,13 +9,13 @@ module: cloudflare_tools, image_vary_check
 - Cloudflare's Vary in Cache Rules works on every plan (2026); before it only Vary for Images (Pro+) existed.
 
 ## How is it written?
-- `pg_cloudflare_image_vary_plan()` reads the entrypoint GET: 404 → `create` (PUT the entrypoint with the rule), our ref missing → `add` (POST `rulesets/<id>/rules`, appended last, so it wins over earlier rules), ref found but not current (`pg_cloudflare_image_vary_rule_current()`: expression, action, enabled, Accept normalize with image/webp) → `update` (PATCH the rule), current → `none`, read failed → `failed`. Ids are taken only as 32 hex.
-- A failed read or write shows Cloudflare's reason; the card's "Add the rule by hand" steps open by themselves when the read failed (token without Zone › Cache Rules › Edit).
+- `pg_cloudflare_image_vary_plan()` decides create, add, update, none or failed: `cloudflare-image-vary-rule-plan.md`.
 
 ## What does the self-test do?
 - `includes/fn/image_vary_check.php`, needs no Cloudflare token. `pg_image_vary_check()`: the newest public (public folder, not attachment, not withheld) jpg/png whose WebP derivative is made here first, fetched four times at `https://HOSTNAME_SETTING/<name>?pg_vary_check=<16 hex>` (answered public): Accept with WebP, without, with, without.
-- `pg_image_vary_verdict()`: `ok` only when the types are right (WebP, original, WebP, original) and the last two came out of the edge's cache (`pg_image_vary_answer_hit()`: `CF-Cache-Status` HIT, STALE, UPDATING or REVALIDATED, an `X-Cache` naming a hit, a numeric `Age`); `not_cached` when the types are right without that proof; `shared` (a reader got the other's copy); `no_webp`; `not_proxied` (no `CF-Ray`, `X-Amz-Cf-Id`, `Via` or `X-Cache`: `pg_image_vary_answer_proxied()`); `unreachable` (not 200 or not `image/*`).
-- After `shared`, a fresh `&pg_vary_cache=private` address (answered private), WebP then without: `kept` or `honoured` (`pg_image_vary_private_verdict()`).
+- `pg_image_vary_verdict()`: `ok` only when the types are right (WebP, original, WebP, original) and the last two came out of the edge's cache (`pg_image_vary_answer_hit()`); `not_cached` when the types are right without that proof; `shared` (a reader got the other's copy); `no_webp`; `not_proxied` (no `CF-Ray`, `X-Amz-Cf-Id`, `Via` or `X-Cache`: `pg_image_vary_answer_proxied()`); `unreachable` (not 200 or not `image/*`).
+- A cache hit is `CF-Cache-Status` HIT, STALE, UPDATING or REVALIDATED, an `X-Cache` naming a hit, `X-Varnish` with two ids, or an `Age` above 0. `Age: 0` is no proof: Varnish adds it to every miss and pass.
+- After `shared`, a fresh `&pg_vary_cache=private` address (answered private, bit 8 set or not: a confirmed site answering it public made the test store `original`), WebP then without: `kept` or `honoured` (`pg_image_vary_private_verdict()`).
 - `pg_image_vary_outcome()`: `ok` sets bit 8 (public again); `shared` and `not_cached` take bit 8 back if set (`shared` picks mode `private` or `original`, `not_cached` keeps the last mode); `not_proxied` leaves bit 8 as the operator set it, mode `private`. `pg_image_vary_test_run()` applies it, writes `data/cache/img/same_address.json` (mode, verdict, private, bits, time), drops the System Status cache on a change and writes the Site Log.
 - When: the general job while bits 1+4 are on, confirmed or not: once when the stored bits differ (the switch or the confirmation changed, by hand too), then daily (weekly after `not_proxied`). The card's check button runs the same test; the rule writer stays the one-click way back to edge caching. Each test address is fresh, so a copy it leaves at the edge reaches nobody else.
 
@@ -24,4 +24,4 @@ module: cloudflare_tools, image_vary_check
 
 Pinned by `tests/cloudflare_image_vary_test.php` and `tests/image_negotiation_test.php`.
 
-Related: image-same-address.md, image-same-address-switches.md, cloudflare-tools-failed-reads.md
+Related: cloudflare-image-vary-rule-plan.md, image-same-address.md, image-same-address-switches.md, cloudflare-tools-failed-reads.md

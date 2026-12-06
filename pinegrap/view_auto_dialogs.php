@@ -108,7 +108,7 @@ foreach ($auto_dialogs as $auto_dialog) {
             'url' => pg_list_cell(h($auto_dialog['url'])),
             'delay' => pg_list_cell(h(pg_auto_dialog_opens_label($auto_dialog)), 'align-middle', array('data-pg-sort-value' => $delay)),
             'width' => pg_list_cell(pg_auto_dialog_size_label($width, $height), 'align-middle text-nowrap', array('data-pg-sort-value' => $width)),
-            'frequency' => pg_list_cell($frequency ? lang(array('string' => '{var:1} hour{suffix:1}', 'vars' => pg_format_number($frequency, 0), 'suffix' => array(($frequency > 1) ? 's' : ''))) : '', 'align-middle', array('data-pg-sort-value' => $frequency)),
+            'frequency' => pg_list_cell(h(pg_auto_dialog_frequency_label($frequency)), 'align-middle', array('data-pg-sort-value' => $frequency)),
             'page' => pg_list_cell(h($auto_dialog['page'])),
             'created' => pg_list_table_when_cell($auto_dialog['created_timestamp'], (string) $auto_dialog['created_username']),
             'last_modified' => pg_list_table_when_cell($auto_dialog['last_modified_timestamp'], (string) $auto_dialog['last_modified_username']),

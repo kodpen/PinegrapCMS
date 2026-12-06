@@ -38,7 +38,7 @@ $brief_pages = array();
 
 // The side column of the brief form: what happens next, then the ways to
 // reach the designer directly.
-$brief_aside = function () use ($el, $heading, $para, $link, $icon, $span, $designer) {
+$brief_aside = function () use ($el, $heading, $para, $link, $icon, $span, $fx, $rise, $designer) {
     $steps = array(
         lang('Your brief opens its own page, and an account for you if you have none.'),
         lang('Within two working days I answer there with questions and a first idea of the price.'),
@@ -46,14 +46,17 @@ $brief_aside = function () use ($el, $heading, $para, $link, $icon, $span, $desi
     );
     $items = array();
     foreach ($steps as $n => $text) {
-        $items[] = $el('li', $n < count($steps) - 1 ? 'mb-2' : '', lang('Step'), array(), array('text' => $text));
+        $items[] = $el('li', 'small text-body-secondary', lang('Step'), array(), array('text' => $text));
     }
     return array(
+        // The three steps after sending, numbered as the Portfolio case
+        // study numbers its parts (pg-portfolio-phases), coming in one
+        // after another.
         $el('div', 'p-4 rounded-4 bg-body-tertiary mb-4', lang('How It Works'), array(
-            $heading('h2', lang('What happens next'), 'h5 fw-bold mb-3'),
-            $el('ol', 'small text-body-secondary ps-3 mb-0', lang('List'), $items),
+            $heading('h2', lang('What happens next'), 'h5 fw-bold mb-2'),
+            $rise($el('ol', 'pg-portfolio-phases', lang('List'), $items)),
         )),
-        $el('div', 'p-4 rounded-4 border', lang('Get in Touch'), array(
+        $fx($el('div', 'p-4 rounded-4 border', lang('Get in Touch'), array(
             $heading('h2', lang('Rather talk first?'), 'h5 fw-bold mb-3'),
             $para($designer['available'], 'small text-body-secondary mb-3'),
             $el('p', 'd-flex align-items-center gap-2 small mb-2', lang('Email'), array(
@@ -64,7 +67,7 @@ $brief_aside = function () use ($el, $heading, $para, $link, $icon, $span, $desi
                 $icon('bi-telephone', 'text-primary'),
                 $span($designer['phone'], '', lang('Phone')),
             )),
-        )),
+        )), array('effect' => 'fade', 'trigger' => 'view', 'duration' => 700, 'delay' => 300)),
     );
 };
 

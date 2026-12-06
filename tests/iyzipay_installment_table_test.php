@@ -143,3 +143,22 @@ function test_iyzipay_installments_one_block()
 		pg_assert_true(strpos($src, 'pg_payment_iyzico_installment_table(') !== false, $file . ' draws the shared table');
 	}
 }
+
+// A market's cart is drawn in its own currency (pg_order_display()): its
+// installment prices carry that currency, not the base one.
+function test_iyzipay_installments_in_the_order_currency()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_currency.php');
+
+	iyzipay_installment_test_http(array(
+		'454359' => iyzipay_installment_test_reply('Bonus', array(1 => 100, 2 => 51)),
+	));
+	$cache = array();
+	$before = pg_order_display();
+	pg_order_display(array('code' => 'EUR', 'symbol' => '&euro;', 'suffix' => ' EUR', 'rate' => 1.0));
+	$t = pg_payment_iyzico_installment_table(100, iyzipay_installment_test_settings(array('installments' => '2')), $cache);
+	pg_order_display(is_array($before) ? $before : false);
+
+	pg_assert_true(strpos($t['html'], pg_format_money(51, '&euro;', ' EUR')) !== false, 'the installment price in the cart\'s currency');
+	pg_assert_true(strpos($t['html'], pg_format_money(102, '&euro;', ' EUR')) !== false, 'the total in the cart\'s currency');
+}

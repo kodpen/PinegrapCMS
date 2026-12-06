@@ -644,6 +644,45 @@ function pg_volunteer_link_token_valid($token, $stored)
 }
 
 /**
+ * The volunteers a session still acts for: the ids its signed links put in
+ * the session, each with the link's issue stamp, kept only while that stamp
+ * is still the volunteer's live link. A new "Send sign-up link" changes the
+ * stamp, so a browser that opened the old link stops acting for the
+ * volunteer; a withdrawn link (no hash) or a volunteer who left holds
+ * nothing either. Pure.
+ *
+ * @param mixed $links the session's list: volunteer id => issue stamp
+ * @param array $rows  the volunteers read now: id, link_issued_at,
+ *                     link_hash, state
+ * @return int[] ids in the session's order
+ */
+function pg_volunteer_session_live_ids($links, $rows)
+{
+    $live = array();
+
+    foreach (is_array($rows) ? $rows : array() as $row) {
+
+        if (is_array($row) && ((int) ($row['link_issued_at'] ?? 0) > 0) && ((string) ($row['link_hash'] ?? '') !== '') && ((string) ($row['state'] ?? '') !== 'left')) {
+            $live[(int) ($row['id'] ?? 0)] = (int) $row['link_issued_at'];
+        }
+
+    }
+
+    $ids = array();
+
+    foreach (is_array($links) ? $links : array() as $id => $issued) {
+        $id = (int) $id;
+
+        if (($id > 0) && is_numeric($issued) && isset($live[$id]) && ($live[$id] === (int) $issued)) {
+            $ids[] = $id;
+        }
+
+    }
+
+    return $ids;
+}
+
+/**
  * Who opens a volunteer document's file, whatever its folder allows: a
  * signed-in user of roles 0 to 2, a coordinator of the volunteer's programme
  * (a user id in its coordinators list), the volunteer signed in (their

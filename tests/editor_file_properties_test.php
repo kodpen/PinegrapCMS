@@ -32,6 +32,7 @@ function test_editor_file_properties_allowed()
 	pg_assert_true(strpos($out, 'filebrowserUploadUrl: "/pinegrap/editor_add_file.php?token=abc123&folder_id=7"') !== false, 'upload');
 	pg_assert_true(strpos($out, 'filebrowserImageUploadUrl: "/pinegrap/editor_add_file.php?token=abc123&folder_id=7"') !== false, 'image upload');
 	pg_assert_true(strpos($out, 'filebrowserUploadMethod: "form"') !== false, 'method');
+	pg_assert_true(strpos($out, 'clipboard_handleImages: false') !== false, 'pasted pictures left to uploadimage, no console warning');
 }
 
 // No folder leaves the folder out; a value that is not a folder id is dropped.

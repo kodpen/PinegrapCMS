@@ -1025,8 +1025,26 @@
             }
 
             if (data.ok) {
+                // A value written while this save was on its way is the
+                // next one to save: the answer draws the stored value, the
+                // field keeps the newer one.
+                var newer = (cell.pgQuickAgain && cell.pgQuick) ? cell.pgQuick.control.value : null;
+
                 self.fieldNote(cell, '');
                 self.takeSaved(cell, data);
+
+                if ((newer !== null) && cell.pgQuick) {
+                    cell.pgQuick.control.value = newer;
+
+                    if (cell.pgQuick.control.tagName === 'SELECT') {
+                        tintSelect(cell.pgQuick.control);
+                    }
+
+                    if (cell.pgQuick.control.pgComboboxToggle && window.pgCombobox && (typeof window.pgCombobox.refresh === 'function')) {
+                        window.pgCombobox.refresh(cell.pgQuick.control);
+                    }
+                }
+
                 self.edits.record([{ id: id, field: field, before: stored, after: (data.value !== undefined) ? data.value : value }]);
                 self.applyPending = { field: field, value: (data.value !== undefined) ? String(data.value) : value, row: rowId };
                 self.say(self.texts.saved);

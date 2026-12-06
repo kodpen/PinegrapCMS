@@ -157,10 +157,26 @@ function test_mp_invoice_push_pending_marks_the_row_for_retry()
 	$row = erp_invoice_public_link_test_row();
 	$invoice = array('id' => 5, 'full_number' => 'GIB2026000000001');
 
-	pg_assert_true(mp_invoice_push_pending(true, $row, $invoice, true), 'invoiced, link not gone');
-	pg_assert_false(mp_invoice_push_pending(false, $row, $invoice, true), 'switch off');
-	pg_assert_false(mp_invoice_push_pending(true, $row, null, true), 'no invoice');
-	pg_assert_false(mp_invoice_push_pending(true, erp_invoice_public_link_test_row(array('invoice_sent' => 1)), $invoice, true), 'sent');
+	pg_assert_true(mp_invoice_push_pending(true, $row, $invoice, true, 'open'), 'invoiced, link not gone');
+	pg_assert_true(mp_invoice_push_pending(true, $row, $invoice, true, 'shipped'), 'shipped: the link still goes');
+	pg_assert_false(mp_invoice_push_pending(false, $row, $invoice, true, 'open'), 'switch off');
+	pg_assert_false(mp_invoice_push_pending(true, $row, null, true, 'open'), 'no invoice');
+	pg_assert_false(mp_invoice_push_pending(true, erp_invoice_public_link_test_row(array('invoice_sent' => 1)), $invoice, true, 'open'), 'sent');
+}
+
+function test_mp_invoice_push_pending_leaves_a_cancelled_package_alone()
+{
+	$row = erp_invoice_public_link_test_row();
+	$invoice = array('id' => 5, 'full_number' => 'GIB2026000000001');
+	$can = array('send_invoice_link' => true, 'mark_invoiced' => true);
+
+	pg_assert_false(mp_invoice_push_pending(true, $row, $invoice, true, 'cancelled'), 'no pill on a cancelled package');
+	pg_assert_same(array('link' => false, 'invoiced' => false),
+		mp_invoice_push_plan(true, $row, 'cancelled', $can, 'GIB2026000000001'), 'and nothing pushed for it');
+
+	$screen = erp_invoice_public_link_test_source('marketplace_settings.php');
+	pg_assert_contains('mp_invoice_push_pending($push_on, $row, $invoice, $can_invoice, $stage)', $screen, 'the card passes the stage');
+	pg_assert_contains('$stage = mp_order_stage($selected, $row);', $screen, 'read once a row');
 }
 
 function test_mp_invoice_push_is_called_after_the_automatic_invoice_and_records_failures()

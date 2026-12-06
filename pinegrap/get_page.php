@@ -64,6 +64,10 @@ foreach (array('page', 'a', 'o', 't', 'utm_source', 'utm_medium', 'utm_campaign'
 // look) is no visit: no visitor record, no page view.
 $pg_panel_preview = pg_request_is_panel_preview($_GET, isset($_SESSION['sessionusername']));
 
+// A page a pop-up frames is no visit either: the pop-up's own counts say how
+// often it was seen (pg_request_is_popup_frame()).
+$pg_popup_frame = pg_request_is_popup_frame($_GET, $_SERVER);
+
 // An ad's click id on the landing address (fbclid, gclid, ttclid) waits in
 // the session only, used at the payment step if the visitor consents. An
 // address with a query is never served from the page cache, so this runs.
@@ -73,7 +77,7 @@ if (!$pg_panel_preview)
 }
 
 // if visitor tracking is on, initialize tracking
-if (defined('VISITOR_TRACKING') && VISITOR_TRACKING && !$pg_panel_preview)
+if (defined('VISITOR_TRACKING') && VISITOR_TRACKING && !$pg_panel_preview && !$pg_popup_frame)
 {
 	init_tracking();
 }
@@ -1216,7 +1220,7 @@ else if (isset($_GET['rss']) && $_GET['rss'] == 'true')
 										{
 											$sql_viewer_filters .= " OR ";
 										}
-										$sql_viewer_filters .= "((SELECT form_data.data FROM form_data WHERE (form_data.form_id = forms.id) AND (form_data.form_field_id = '" . $submitter_field_id . "') LIMIT 1) = '" . escape(USER_EMAIL_ADDRESS) . "')";
+										$sql_viewer_filters .= pg_viewer_email_match_sql("(SELECT form_data.data FROM form_data WHERE (form_data.form_id = forms.id) AND (form_data.form_field_id = '" . $submitter_field_id . "') LIMIT 1)", USER_EMAIL_ADDRESS);
 									}
 								}
 								// If the watcher filter is enabled, then determine if we should prepare SQL for that filter.
@@ -1250,7 +1254,7 @@ else if (isset($_GET['rss']) && $_GET['rss'] == 'true')
                                                         AND
                                                         (
                                                             (watchers.user_id = '" . USER_ID . "')
-                                                            OR (watchers.email_address = '" . escape(USER_EMAIL_ADDRESS) . "')
+                                                            OR " . pg_viewer_email_match_sql('watchers.email_address', USER_EMAIL_ADDRESS) . "
                                                         )
                                                     LIMIT 1)
                                                 )";
@@ -3394,11 +3398,23 @@ if (function_exists('pg_page_cache_apply')) {
 	));
 }
 
+// The name this view and visit are counted on: a public record's own
+// address, the one its canonical link prints, else the page that drew it
+// (includes/fn/visitor_record_landing.php). The page cache's beacon carries
+// the same name, so a view answered from the copy counts alike.
+$pg_visitor_page_name = $page_name;
+if (VISITOR_TRACKING && !$pg_panel_preview) {
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/visitor_record_landing.php');
+	$pg_visitor_page_name = pg_visitor_record_landing_name($page_name,
+		pg_visitor_record_landing($page_id, $page_name, (string) $page_type, ($access_control_type == 'public')),
+		PATH);
+}
+
 // The page cache's own copy, for the router to answer the next anonymous
 // visit with: only a page the gate above found cacheable, asked for by its
 // own address (includes/fn/page_cache.php).
 if (function_exists('pg_page_cache_store_page')) {
-	pg_page_cache_store_page($content, $page_id, $page_name);
+	pg_page_cache_store_page($content, $page_id, $pg_visitor_page_name);
 }
 
 // A feed answered to a reader who is not signed in carries its validators,
@@ -3439,9 +3455,9 @@ if (($rendered_html_page == true) && ($toolbar == false)) {
 	pg_rendered_page($page_id);
 }
 // if visitor tracking is on, and this is not the panel's own preview
-if ((VISITOR_TRACKING == true) && !$pg_panel_preview)
+if ((VISITOR_TRACKING == true) && !$pg_panel_preview && !$pg_popup_frame)
 {
-	update_visitor_page_data($page_name, $page_id);
+	update_visitor_page_data($pg_visitor_page_name, $page_id);
 }
 // If this is a private page, then log access so admins can keep track of users accessing private
 // content.  We wait until now to log, for performance reasons, so that the page content will

@@ -253,7 +253,7 @@ function pg_list_excel_size($handle)
     $delimiter = pg_list_excel_delimiter((string) fgets($handle));
     fseek($handle, $start);
 
-    $escape = (PHP_VERSION_ID >= 70400) ? '' : '\\';
+    $escape = pg_csv_escape_char();
     $lines = 0;
     $cells = 0;
 
@@ -381,7 +381,7 @@ function pg_list_excel_table($handle, $types, $date_format)
     $rows = array();
     // The exports double a quote and use no escape character (RFC 4180);
     // an empty escape reads them exactly, from PHP 7.4 on.
-    $escape = (PHP_VERSION_ID >= 70400) ? '' : '\\';
+    $escape = pg_csv_escape_char();
 
     while (($cells = fgetcsv($handle, 0, $delimiter, '"', $escape)) !== false) {
         if (($cells === array(null)) || ($cells === array(''))) {

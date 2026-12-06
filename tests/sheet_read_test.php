@@ -675,3 +675,87 @@ function test_sheet_read_ods_keeps_min_integer_digits()
 	pg_assert_same(array(array('n', '12.5'), array('d', '46343'), array('n', '5'), array('n', '9'), null, array('n', '42')), sheet_read_test_pairs($read[2]), 'other values and styles as before');
 	pg_assert_same(array(null, null, null, null, null, array('s', '0042')), sheet_read_test_pairs($read[3]), 'the row default before the column');
 }
+
+// A time alone is a fraction of a day (10:30 is 0.4375) in a workbook
+// counting from 1900. One counting from 1904 (old Mac files) had the 1,462
+// days between the two counts added to it as well, so the same time read as
+// 1904-01-01 10:30:00 instead of 1899-12-30 10:30:00.
+function test_sheet_read_a_time_alone_in_a_1904_workbook()
+{
+	if (!class_exists('ZipArchive') || !class_exists('XMLReader')) {
+		return;
+	}
+
+	$path = sheet_read_test_xlsx_styled('<row r="1"><c r="A1" s="1"><v>0.4375</v></c><c r="B1" s="2"><v>45000.5</v></c></row>',
+		array(164 => 'hh:mm', 165 => 'dd.mm.yyyy hh:mm'), array(0, 164, 165));
+	$zip = new ZipArchive();
+	$zip->open($path);
+	$zip->addFromString('xl/workbook.xml', '<?xml version="1.0" encoding="UTF-8"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><workbookPr date1904="1"/><sheets><sheet name="S" sheetId="1" r:id="rId1"/></sheets></workbook>');
+	$zip->close();
+	list($rows, $error) = sheet_read_test_all($path, 'xlsx');
+	unlink($path);
+
+	pg_assert_same('', $error);
+	pg_assert_same(array(array('d', '0.4375'), array('d', '46462.5')), sheet_read_test_pairs($rows[1]), '.xlsx');
+}
+
+// Excel's 1900 count takes 1900 for a leap year: day 1 is 1900-01-01 and
+// day 60 the 29 February that never was, so a day count before 61 is one
+// day later than the count from 30 December 1899 makes it. The reader gave
+// 1899-12-31 for Excel's 1900-01-01 and 1900-02-27 for its 1900-02-28.
+function test_sheet_read_dates_before_march_1900()
+{
+	if (!class_exists('ZipArchive') || !class_exists('XMLReader')) {
+		return;
+	}
+
+	$path = sheet_read_test_xlsx_styled('<row r="1"><c r="A1" s="1"><v>1</v></c><c r="B1" s="1"><v>59</v></c><c r="C1" s="1"><v>61</v></c><c r="D1" s="1"><v>0.5</v></c><c r="E1" s="1"><v>32.25</v></c></row>',
+		array(), array(0, 14));
+	list($rows, $error) = sheet_read_test_all($path, 'xlsx');
+	unlink($path);
+
+	pg_assert_same('', $error);
+	pg_assert_same(array('1900-01-01', '1900-02-28', '1900-03-01', '1899-12-30 12:00:00', '1900-02-01 06:00:00'), array_map('pg_sheet_cell_text', $rows[1]), '.xlsx');
+}
+
+// The row element's r attribute is optional (ECMA-376); a writer leaving it
+// out still names each cell (A3), and leaves empty rows out. The row was
+// taken for the one after the last, so the rows after a gap moved up, and
+// the importers' CSV lost its empty lines; PHPExcel placed a cell by its own
+// reference.
+function test_sheet_read_xlsx_row_without_its_number()
+{
+	$path = sheet_read_test_xlsx('<row><c r="A1" t="s"><v>0</v></c></row>'
+		. '<row><c r="A3"><v>3</v></c><c r="B3"><v>4</v></c></row>'
+		. '<row><c><v>5</v></c></row>'
+		. '<row r="7"><c r="A7"><v>7</v></c></row>'
+		. '<row><c r="B9"><v>9</v></c></row>', array('Head'));
+	list($rows, $error) = sheet_read_test_all($path, 'xlsx');
+	unlink($path);
+
+	pg_assert_same('', $error, 'the file is read');
+	pg_assert_same(array(1, 3, 4, 7, 9), array_keys($rows), 'each row where its cells say');
+	pg_assert_same(array(null, array('t' => 'n', 'v' => '9')), $rows[9], 'a cell in its column');
+}
+
+// A row number no spreadsheet application writes (Excel stops at 1,048,576,
+// LibreOffice's largest sheets at 16,777,216) is a damaged file, as a cell
+// past column ZZZ is. A 300-byte .xlsx whose second row said r="2000000000"
+// had the import write two billion empty lines into its CSV.
+function test_sheet_read_xlsx_refuses_a_row_past_any_sheet()
+{
+	foreach (array('2000000000', '16777217', '0', '-3') as $given) {
+		$path = sheet_read_test_xlsx('<row r="1"><c r="A1"><v>1</v></c></row><row r="' . $given . '"><c><v>2</v></c></row>');
+		list($rows, $error) = sheet_read_test_all($path, 'xlsx');
+		unlink($path);
+
+		pg_assert_same('read', $error, 'row ' . $given . ' refused');
+	}
+
+	$path = sheet_read_test_xlsx('<row r="1"><c r="A1"><v>1</v></c></row><row r="16777216"><c><v>2</v></c></row>');
+	list($rows, $error) = sheet_read_test_all($path, 'xlsx');
+	unlink($path);
+
+	pg_assert_same('', $error, 'the last row is read');
+	pg_assert_same(array(1, 16777216), array_keys($rows), 'both rows');
+}

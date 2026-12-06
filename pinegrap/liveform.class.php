@@ -20,6 +20,8 @@ class liveform {
 
     var $form;
     var $index;
+    // Set per output_field() call: the field's look comes from its wrapper.
+    var $error_style_off = false;
 
     // Modern PHP constructor — PHP 4-style `function liveform()` was the only
     // initializer for years, but PHP 8 dropped support for class-name
@@ -365,6 +367,10 @@ class liveform {
         if ($class !== '') {
             $class = trim(preg_replace('/\bno-bs\b/', '', $class));
         }
+        // A form-ghost input sits borderless inside a form-adorn wrapper,
+        // which draws the invalid frame from the input's is-invalid class;
+        // the inline red border drew a second frame inside it.
+        $this->error_style_off = in_array('form-ghost', preg_split('/\s+/', (string) $class), true);
 
         switch ($type) {
             case 'text' :
@@ -559,7 +565,9 @@ class liveform {
                                 $selected = '';
                             }
                         
-                            $output .= "<option value=\"$option_value\"$selected>$option_name</option>";
+                            // The value is escaped here, as every field type's value is; the
+                            // label is printed as it is, so callers escape a stored name.
+                            $output .= '<option value="' . h($option_value) . '"' . $selected . '>' . $option_name . '</option>';
                         }
                     }
                 }
@@ -1052,6 +1060,10 @@ class liveform {
 
     function create_error_style($field, $style)
     {
+        if ($this->error_style_off) {
+            return $style;
+        }
+
         // if field has error
         if ($this->check_field_error($field)) {
             if ($style == '') {

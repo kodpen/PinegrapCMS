@@ -12,7 +12,7 @@ module: picture_server_draw
 ## How is the room read?
 - `M.languageRoom(doc, id, board)` / `pg_picture_tr_language_room()`: a rectangle in the text's own turned frame (its box before the angle). It goes out across first, then upright with the new width.
 - The picture's edge less a margin: the text's own distance when nearer than a tenth of the shorter side, else 4% of it. A layer under the text that holds its whole box and is smaller than the picture (a card) bounds the room the same way, with the card's shorter side.
-- Another layer is turned into the text's frame and taken as its upright box; one in the way stops the room less the smaller of the distance and half the text's size; toward another text, the middle between the two less half that gap.
+- Another layer is turned into the text's frame and read by its own edges, the part of it level with the room (`roomSpan()` / `pg_picture_tr_room_span()`); one in the way stops the room less the smaller of the distance and half the text's size; toward another text, the middle between the two less half that gap. Until #13336 a turned layer was taken as its upright box, so a slanted shape whose box only overlapped the text's was left unread and the translation grew over it.
 - Not read: a hidden layer, one with opacity 0, one under the text covering the whole picture, one above that covers the text whole, and one that partly overlaps the text's box (no side to read).
 - Null (no artboard or picture size, no box): the old rule, the source's box. A sticker's label is not fitted; a sticker is a layer in the way.
 

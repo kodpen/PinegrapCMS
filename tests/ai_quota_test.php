@@ -135,3 +135,45 @@ function test_ai_quota_card_html()
 	pg_assert_false(strpos($unlimited, 'mt-1" style="font-size') !== false, 'no reset line when not known');
 	pg_assert_same('', pg_ai_quota_card_html(null), 'nothing to show');
 }
+
+function test_ai_quota_reads_back_what_this_request_kept()
+{
+	// config_text caches a row for the whole request; a figure kept after the
+	// gateway answered must be the one read next, or a job refused for the
+	// day's limit still sees the old count.
+	$kept = ai_quota_test_quota(array('used' => 5000));
+	pg_ai_quota_kept($kept);
+
+	pg_assert_same($kept, pg_ai_quota(), 'the figure kept in this request');
+
+	pg_ai_quota_kept(null);
+	pg_assert_same(null, pg_ai_quota(), 'no counter kept in this request');
+}
+
+function test_ai_quota_ask_after_a_call()
+{
+	$quota = ai_quota_test_quota();
+	$checked = $quota['checked'];
+
+	pg_assert_true(pg_ai_quota_ask(null, $checked, PG_AI_QUOTA_TTL, false), 'nothing kept');
+	pg_assert_false(pg_ai_quota_ask($quota, $checked + 10, PG_AI_QUOTA_TTL, false), 'an answer with a fresh figure');
+	pg_assert_true(pg_ai_quota_ask($quota, $checked + PG_AI_QUOTA_TTL, PG_AI_QUOTA_TTL, false), 'an answer with an old figure');
+	pg_assert_false(pg_ai_quota_ask($quota, $checked + PG_AI_QUOTA_TTL, 5, false), 'asked a moment ago in this request');
+
+	// The gateway refused for the day's limit while the kept figure, fresh
+	// or not, is under it: the counter would stay green until it grows old.
+	pg_assert_true(pg_ai_quota_ask($quota, $checked + 10, 5, true), 'refused under a fresh figure');
+	pg_assert_false(pg_ai_quota_ask(ai_quota_test_quota(array('used' => 5000)), $checked + 10, 5, true), 'refused, the figure already at the limit');
+	pg_assert_true(pg_ai_quota_ask(ai_quota_test_quota(array('used' => 5000)), ai_quota_test_reset() + 10, 5, true), 'refused, at the limit of a day that ended');
+}
+
+function test_ai_quota_forgotten_with_the_old_key()
+{
+	// A replaced subscription key is another licence: its count of the day
+	// would otherwise stay under the new licence's days until an AI call.
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/general.save.php');
+	$block = substr($source, (int) strpos($source, 'What the gateway said about the old key is forgotten'), 700);
+
+	pg_assert_contains('pg_ai_quota_forget();', $block, 'the key change forgets the count');
+	pg_assert_true(function_exists('pg_ai_quota_forget'), 'the function is there');
+}

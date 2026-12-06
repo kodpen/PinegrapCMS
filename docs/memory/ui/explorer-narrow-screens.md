@@ -1,6 +1,6 @@
 ---
 name: explorer-narrow-screens
-description: File Manager below 1024 px and in a crowded toolbar: the details sheet, no keyboard hint on touch, breadcrumb folding under "...", the Files view's one-row toolbar
+description: File Manager and Catalogue Manager below 1024 px: the details sheet, no keyboard hint on touch, breadcrumb folding under "...", the toolbar's two phone rows, the Files view's one-row bar from 768 px
 ---
 
 ## How are an item's details read on a tablet or phone?
@@ -16,7 +16,13 @@ description: File Manager below 1024 px and in a crowded toolbar: the details sh
 - Only after that does `showBreadcrumbEnd()` scroll and fade, now only when the last crumb alone is too long. The ResizeObserver calls `refitBreadcrumb()`, which refolds only when the bar's width changed.
 - Before (#5225) the bar was only scrolled to its end, so its fade showed a crumb cut mid-word ("erim / Tüm Sayfalar ve Dosyalar").
 
-## How does the Files view keep its toolbar on one row?
-- With the scope menu shown (`#file_scope_wrap` not `d-none`), the search box shrinks (`flex: 0 1 200px; min-width: 7rem`), the breadcrumb's minimum drops to 7rem and the scope label is cut with an ellipsis at 9rem, instead of the view switches, the bin and ⋯ wrapping to a second row.
+## What is the toolbar on a phone?
+- Below 768 px `#explorer_toolbar` is the shared two rows (`.pg-toolbar-rows`, `screen-toolbar-phone-rows.md`): the head holds New, the search box and ⋯; the tools row holds Import / Export, Up, the location, Filters, the scope menu (Files view), the view switch and the Recycle Bin, on one line that scrolls sideways. Every view of both screens (`view_product_groups.php` includes `view_folders.php`) is 90 px at 320 and 360 px; it was three to four rows, 164 px (#13287).
+- The location (`#explorer_breadcrumb`) is the tools row's one flexible part, never under 8rem; it folds under "..." to fit. It is `position: static` there, so the "..." menu hangs off the bar and is not cut off by the scrolling row; the long-crumb fade is a mask there.
+- `clampToolbarMenu()` measures a menu's left from `menu.offsetParent` (the bar on a phone, the wrapper wider).
+- From 768 px up each part takes its old place by `pg-toolbar-at-N` (New 1, Import / Export and Up 2, location 3, search 4, Filters and scope 5, view and bin 6, ⋯ 7): the wide bar is pixel-identical. Pinned by `tests/explorer_toolbar_rows_test.php`.
 
-Fixed #5223, #5225.
+## How does the Files view keep its toolbar on one row from 768 px?
+- With the scope menu shown (`#file_scope_wrap` not `d-none`), the search box shrinks (`flex: 0 1 200px; min-width: 7rem`), the breadcrumb's minimum drops to 7rem and the scope label is cut with an ellipsis at 9rem, instead of the view switches, the bin and ⋯ wrapping to a second row. Only from 768 px up: on a phone the search has the head row's room.
+
+Fixed #5223, #5225, #13287.

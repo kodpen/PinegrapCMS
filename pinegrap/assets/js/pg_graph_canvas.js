@@ -1684,7 +1684,20 @@
             zoomAt(rect.left + rect.width / 2, rect.top + rect.height / 2, factor);
         }
 
-        // Everything on the canvas in sight, at most a little larger than life.
+        // The part of the viewport no floating card lies over: host.covered()
+        // gives the pixels a card takes from each edge (a run's card on the
+        // right). A cover leaving less than 240 px either way is not
+        // reckoned with, the card being then laid out of the canvas's way.
+        function freeArea(rect) {
+            var covered = host.covered ? (host.covered(rect) || {}) : {};
+            var side = function (key) { return Math.max(0, +covered[key] || 0); };
+            var area = { x: side('left'), y: side('top'), w: rect.width - side('left') - side('right'), h: rect.height - side('top') - side('bottom') };
+
+            return ((area.w < 240) || (area.h < 240)) ? { x: 0, y: 0, w: rect.width, h: rect.height } : area;
+        }
+
+        // Everything on the canvas in sight, at most a little larger than life,
+        // beside the cards over it.
         function fit() {
             var items = host.items();
             var rect = host.ui.viewport.getBoundingClientRect();
@@ -1695,18 +1708,19 @@
                 return;
             }
 
+            var area = freeArea(rect);
             var minX = Math.min.apply(null, items.map(function (item) { return item.x; }));
             var minY = Math.min.apply(null, items.map(function (item) { return item.y; }));
             var maxX = Math.max.apply(null, items.map(function (item) { return item.x + sizeOf(host, item).w; }));
             var maxY = Math.max.apply(null, items.map(function (item) { return item.y + sizeOf(host, item).h; }));
-            var whole = Math.min((rect.width - 96) / Math.max(1, maxX - minX), (rect.height - 96) / Math.max(1, maxY - minY));
+            var whole = Math.min((area.w - 96) / Math.max(1, maxX - minX), (area.h - 96) / Math.max(1, maxY - minY));
             var k = clamp(whole, zoomMin, Math.min(1.25, zoomMax));
             var start = (whole < zoomMin && host.start) ? host.start() : null;
 
             if (start) {
-                host.view({ x: 48 - start.x * k, y: 48 - start.y * k, k: k });
+                host.view({ x: area.x + 48 - start.x * k, y: area.y + 48 - start.y * k, k: k });
             } else {
-                host.view({ x: (rect.width - (maxX - minX) * k) / 2 - minX * k, y: (rect.height - (maxY - minY) * k) / 2 - minY * k, k: k });
+                host.view({ x: area.x + (area.w - (maxX - minX) * k) / 2 - minX * k, y: area.y + (area.h - (maxY - minY) * k) / 2 - minY * k, k: k });
             }
             apply();
         }
@@ -2056,7 +2070,7 @@
 
     function create(adapter) {
         var ui = adapter.ui;
-        var view = viewport({ ui: ui, view: adapter.view, items: adapter.items, size: adapter.size, zoomMin: adapter.zoomMin, zoomMax: adapter.zoomMax, start: adapter.start, far: adapter.far });
+        var view = viewport({ ui: ui, view: adapter.view, items: adapter.items, size: adapter.size, zoomMin: adapter.zoomMin, zoomMax: adapter.zoomMax, start: adapter.start, far: adapter.far, covered: adapter.covered });
         var pointers = {};
         var pinch = null;
         var drag = null;

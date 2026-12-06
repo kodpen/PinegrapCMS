@@ -233,10 +233,13 @@ function mp_invoice_push_invoices($order_ids) {
 }
 
 // Whether the card marks a row as invoiced with its link not gone: the switch
-// on, an issued invoice, the link not sent. Pure.
-function mp_invoice_push_pending($switch_on, $row, $invoice, $can_invoice) {
+// on, an issued invoice, the link not sent, the package not cancelled ($stage
+// is mp_order_stage()'s word). A cancelled package gets no link, by hand or by
+// itself, so it is never marked as waiting for one. Pure.
+function mp_invoice_push_pending($switch_on, $row, $invoice, $can_invoice, $stage) {
 
 	return $switch_on && $can_invoice && is_array($invoice)
-		&& (($row['status'] ?? '') === 'imported') && !empty($row['order_id']) && empty($row['invoice_sent']);
+		&& (($row['status'] ?? '') === 'imported') && !empty($row['order_id']) && empty($row['invoice_sent'])
+		&& ($stage !== 'cancelled');
 
 }

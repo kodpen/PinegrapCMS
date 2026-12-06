@@ -340,8 +340,9 @@ function pg_share_card_target($facts)
 }
 
 /**
- * Whether a custom meta tag list (the design's, the page's) sets og:image;
- * that tag then wins over a card. Pure.
+ * Whether a custom meta tag list (the design's, the page's) sets og:image
+ * (or og:image:url, the same property); that tag then wins over a card.
+ * Pure.
  *
  * @param array ...$lists pg_meta_tags_normalize()
  * @return bool
@@ -350,7 +351,8 @@ function pg_share_card_meta_has_image(...$lists)
 {
     foreach ($lists as $list) {
         foreach ((array) $list as $row) {
-            if (is_array($row) && (strtolower((string) ($row['name'] ?? '')) === 'og:image')) {
+            // og:image:url is the same property as og:image.
+            if (is_array($row) && in_array(strtolower(trim((string) ($row['name'] ?? ''))), array('og:image', 'og:image:url'), true)) {
                 return true;
             }
         }
@@ -405,31 +407,120 @@ function pg_share_card_og_image($facts, $title, $language, $page_id)
 
 /**
  * The Organization Logo as the card draws it: a file of the site's file
- * folder in a format this host reads. An address of another site is never
- * fetched.
+ * folder, or of the object store when the general job moved it there. An
+ * address of another site is never fetched.
  *
  * @param array $can pg_image_draw_can()
- * @return array|null path, width, height, stamp (name, time and size, so a
- *                    replaced picture is a new card)
+ * @return array|null pg_share_card_logo_file() or pg_share_card_logo_stored()
  */
 function pg_share_card_logo($can)
 {
     $name = defined('ORGANIZATION_LOGO') ? trim((string) ORGANIZATION_LOGO) : '';
 
-    if (($name === '') || !defined('FILE_DIRECTORY_PATH') || preg_match('#[/\\\\]|^\.|^https?:#i', $name)) {
+    if (!defined('FILE_DIRECTORY_PATH')) {
         return null;
     }
 
-    $path = FILE_DIRECTORY_PATH . '/' . $name;
-    $size = is_file($path) ? @getimagesize($path) : false;
+    $logo = pg_share_card_logo_file(FILE_DIRECTORY_PATH, $name, $can);
+
+    // A logo the general job moved to the object store is no longer in the
+    // file folder: its row signs the card, and its bytes are fetched only
+    // when the card is drawn (pg_share_card_logo_ready()).
+    if ($logo || ($name === '') || preg_match('#[/\\\\]|^\.|^https?:#i', $name) || is_file(FILE_DIRECTORY_PATH . '/' . $name)
+        || !function_exists('pg_file_storage_ready') || !pg_file_storage_ready()) {
+        return $logo;
+    }
+
+    return pg_share_card_logo_stored(db_item("SELECT id, name, size, timestamp FROM files WHERE name = '" . e($name) . "' AND storage = 's3' AND storage_key <> '' LIMIT 1"), $can);
+}
+
+/**
+ * A logo kept in the object store as the card signs it: its stamp from the
+ * row (name, time and size, so a replaced picture is a new card), its
+ * format from its name; its path and size are read when it is drawn. Pure.
+ *
+ * @param array|null $row files row with id, name, size, timestamp
+ * @param array      $can pg_image_draw_can()
+ * @return array|null id, path (''), width and height (0), stamp, draw
+ */
+function pg_share_card_logo_stored($row, $can)
+{
+    $formats = array('png' => 'png', 'jpg' => 'jpeg', 'jpeg' => 'jpeg', 'webp' => 'webp');
+    $name = is_array($row) ? (string) ($row['name'] ?? '') : '';
+    $extension = strtolower((string) substr(strrchr($name, '.'), 1));
+
+    if (($name === '') || ((int) ($row['id'] ?? 0) < 1) || !isset($formats[$extension])
+        || ((int) ($row['size'] ?? 0) > pg_image_draw_limits()['file'])) {
+        return null;
+    }
+
+    return array('id' => (int) $row['id'], 'path' => '', 'width' => 0, 'height' => 0,
+        'stamp' => $name . '|' . (int) ($row['timestamp'] ?? 0) . '|' . (int) ($row['size'] ?? 0),
+        'draw' => in_array($formats[$extension], (array) ($can['pictures'] ?? array()), true));
+}
+
+/**
+ * The logo as the drawing reads it: a file of the folder as it is, a logo
+ * of the object store from its local copy (fetched now when there is
+ * none), checked as a file of the folder is; null when it cannot be read,
+ * and the card is drawn without it.
+ *
+ * @param array|null $logo pg_share_card_logo()
+ * @param array      $can  pg_image_draw_can()
+ * @param callable   $copy a file id => the path of its local copy, ''
+ *                         when it cannot be had (pg_file_local_copy())
+ * @return array|null
+ */
+function pg_share_card_logo_ready($logo, $can, $copy)
+{
+    if (!$logo || empty($logo['draw'])) {
+        return null;
+    }
+
+    if ((string) ($logo['path'] ?? '') !== '') {
+        return $logo;
+    }
+
+    $path = (int) ($logo['id'] ?? 0) > 0 ? (string) call_user_func($copy, (int) $logo['id']) : '';
+    $read = ($path !== '') ? pg_share_card_logo_file(dirname($path), basename($path), $can) : null;
+
+    return ($read && $read['draw']) ? array('path' => $read['path'], 'width' => $read['width'], 'height' => $read['height']) + $logo : null;
+}
+
+/**
+ * A logo file of a folder as the card signs and draws it. Its stamp does
+ * not depend on what the host reads now: while drawing is paused the host
+ * reads no picture, and a stamp that dropped the logo then would turn every
+ * drawn card's address into a 404 until the pause ended.
+ *
+ * @param string $directory the file folder
+ * @param string $name      the file's name
+ * @param array  $can       pg_image_draw_can()
+ * @return array|null path, width, height, stamp (name, time and size, so a
+ *                    replaced picture is a new card), draw (whether this
+ *                    host reads its format now)
+ */
+function pg_share_card_logo_file($directory, $name, $can)
+{
+    $name = trim((string) $name);
+
+    if (($name === '') || ((string) $directory === '') || preg_match('#[/\\\\]|^\.|^https?:#i', $name)) {
+        return null;
+    }
+
+    $path = $directory . '/' . $name;
+    $limits = pg_image_draw_limits();
+    // A file larger than the renderer reads of one picture would fail the
+    // whole drawing, so the card is drawn without it.
+    $size = (is_file($path) && ((int) @filesize($path) <= $limits['file'])) ? @getimagesize($path) : false;
     $formats = array(IMAGETYPE_PNG => 'png', IMAGETYPE_JPEG => 'jpeg', IMAGETYPE_WEBP => 'webp');
 
-    if (!$size || !isset($formats[$size[2]]) || !in_array($formats[$size[2]], (array) ($can['pictures'] ?? array()), true)
-        || ($size[0] < 1) || ($size[1] < 1) || ($size[0] * $size[1] > pg_image_draw_limits()['picture'])) {
+    if (!$size || !isset($formats[$size[2]]) || ($size[0] < 1) || ($size[1] < 1) || ($size[0] * $size[1] > $limits['picture'])) {
         return null;
     }
 
-    return array('path' => $path, 'width' => (int) $size[0], 'height' => (int) $size[1], 'stamp' => $name . '|' . (int) @filemtime($path) . '|' . (int) @filesize($path));
+    return array('path' => $path, 'width' => (int) $size[0], 'height' => (int) $size[1], 'stamp' => $name . '|' . (int) @filemtime($path) . '|' . (int) @filesize($path),
+        'draw' => in_array($formats[$size[2]], (array) ($can['pictures'] ?? array()), true));
 }
 
 /**
@@ -552,12 +643,16 @@ function pg_share_card_order_path($directory, $kind, $id)
 }
 
 /**
- * An order with the title a page printed in a language. The same title,
- * signature and page within a day give the order back unchanged, so a
- * page drawn again writes nothing. Pure.
+ * An order with the title a page printed in a language: one entry for each
+ * language and page, so two pages showing one item under different titles
+ * both keep their address, and a page's new title replaces its own old
+ * one. The same title, signature and page within a day give the order back
+ * unchanged, so a page drawn again writes nothing. Pure.
  *
- * @param array  $order     language => t (title), s (signature), p (the
- *                          page that printed it), at (time)
+ * @param array  $order     "<language>#<page>" => t (title), s (signature),
+ *                          p (the page that printed it), l (the language),
+ *                          at (time); an entry keyed by the language alone
+ *                          was written before entries were kept per page
  * @param string $language
  * @param string $title
  * @param string $signature
@@ -568,14 +663,20 @@ function pg_share_card_order_path($directory, $kind, $id)
 function pg_share_card_order_put($order, $language, $title, $signature, $page_id, $now)
 {
     $language = (string) $language;
-    $entry = $order[$language] ?? null;
+    $key = $language . '#' . (int) $page_id;
+    $entry = $order[$key] ?? null;
 
     if (is_array($entry) && (($entry['t'] ?? '') === $title) && (($entry['s'] ?? '') === $signature)
-        && ((int) ($entry['p'] ?? 0) === (int) $page_id) && ((int) $now - (int) ($entry['at'] ?? 0) < 86400)) {
+        && ((int) $now - (int) ($entry['at'] ?? 0) < 86400)) {
         return $order;
     }
 
-    $order[$language] = array('t' => (string) $title, 's' => (string) $signature, 'p' => (int) $page_id, 'at' => (int) $now);
+    // The entry this page wrote before entries were kept per page.
+    if (isset($order[$language]['p']) && ((int) $order[$language]['p'] === (int) $page_id)) {
+        unset($order[$language]);
+    }
+
+    $order[$key] = array('t' => (string) $title, 's' => (string) $signature, 'p' => (int) $page_id, 'l' => $language, 'at' => (int) $now);
 
     return $order;
 }
@@ -583,8 +684,8 @@ function pg_share_card_order_put($order, $language, $title, $signature, $page_id
 /**
  * The entry of an order a request names, when its title signs to the
  * request's signature against the site as it is now and the item is one
- * every visitor may open; null for anything else (404). Pure but for a
- * callable $public.
+ * every visitor may open through the page that printed it; null for
+ * anything else (404). Pure but for a callable $public.
  *
  * @param array         $request pg_share_card_request()
  * @param array         $order   pg_share_card_order_put()
@@ -607,9 +708,12 @@ function pg_share_card_find($request, $order, $public, $state, $key)
             continue;
         }
 
-        $found = array('title' => (string) $entry['t'], 'page' => (int) ($entry['p'] ?? 0), 'language' => (string) $language);
+        $found = array('title' => (string) $entry['t'], 'page' => (int) ($entry['p'] ?? 0), 'language' => (string) ($entry['l'] ?? $language));
 
-        return (is_callable($public) ? call_user_func($public, $found) : $public) ? $found : null;
+        // The same title printed by another page may be the open one.
+        if (is_callable($public) ? call_user_func($public, $found) : $public) {
+            return $found;
+        }
     }
 
     return null;
@@ -812,7 +916,9 @@ function pg_share_card_document($lines, $name, $colors, $logo)
             $height = $width * $logo['height'] / $logo['width'];
         }
 
-        $layers[] = array('type' => 'image', 'src' => pg_share_card_logo_src(), 'x' => $pad, 'y' => 72, 'w' => round($width, 2), 'h' => round($height, 2));
+        // A side of an extreme shape that rounds to nothing is refused by the
+        // renderer, which would fail the whole card: each keeps a pixel.
+        $layers[] = array('type' => 'image', 'src' => pg_share_card_logo_src(), 'x' => $pad, 'y' => 72, 'w' => max(1.0, round($width, 2)), 'h' => max(1.0, round($height, 2)));
         $top = 72 + $limits['logo']['height'] + 48;
     }
 
@@ -879,6 +985,10 @@ function pg_share_card_draw($path, $title, $state, $logo)
         if ($slot === null) {
             $result = 'busy';
         } else {
+            // A logo this host cannot read is left out of the drawing.
+            $logo = pg_share_card_logo_ready($logo, pg_image_draw_can(), function ($id) {
+                return function_exists('pg_file_local_copy') ? pg_file_local_copy($id) : '';
+            });
             $width = $limits['width'] - 2 * $limits['pad'];
             $lines = pg_share_card_wrap($title, pg_share_card_measure($limits['title']['size'], $limits['title']['weight']), $width, $limits['title']['lines']);
             $name = pg_share_card_wrap($state['name'], pg_share_card_measure($limits['name']['size'], $limits['name']['weight']), $width, 1);
@@ -953,12 +1063,37 @@ function pg_share_card_answer($request)
         if ($drawn !== 'drawn') {
             return array('status' => ($drawn === 'busy') ? 503 : 404, 'path' => '');
         }
-    } elseif ((int) @filemtime($path) < time() - 86400) {
-        // Asked for: the sweep keeps it another 30 days.
-        @touch($path);
     }
 
+    // Asked for: the sweep keeps the card and the order that names its
+    // title another 30 days, also while no page prints the item (a page
+    // served from its cache, an item no longer linked).
+    pg_share_card_keep(array($path, pg_share_card_order_path($directory, $request['kind'], $request['id'])), time());
+
     return array('status' => 200, 'path' => $path);
+}
+
+/**
+ * Touches the files of a card asked for, at most once a day each, so the
+ * sweep counts its days from the last request.
+ *
+ * @param string[] $paths
+ * @param int      $now
+ * @return int files touched
+ */
+function pg_share_card_keep($paths, $now)
+{
+    $touched = 0;
+
+    foreach ((array) $paths as $path) {
+        $time = is_file($path) ? (int) @filemtime($path) : 0;
+
+        if (($time > 0) && ($time < (int) $now - 86400) && @touch($path, (int) $now)) {
+            $touched++;
+        }
+    }
+
+    return $touched;
 }
 
 /**

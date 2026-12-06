@@ -20,16 +20,24 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 /**
- * The rows' keys in reading order: Departments, Team members, Working week,
- * Working calendar. A key is its card's id without pgset-. The calendar has
- * no row while its tables are not there (ws_workdays_ready()).
+ * The rows' keys in reading order: Departments, Team members, Labels,
+ * Working week, Working calendar. A key is its card's id without pgset-. The
+ * calendar and the labels have no row while their tables are not there
+ * (ws_workdays_ready(), ws_labels_ready()).
  *
  * @param bool $calendar_ready
+ * @param bool $labels_ready
  * @return string[]
  */
-function ws_team_fold_order($calendar_ready)
+function ws_team_fold_order($calendar_ready, $labels_ready = false)
 {
-    $order = array('ws-departments', 'ws-people', 'ws-defaults');
+    $order = array('ws-departments', 'ws-people');
+
+    if ($labels_ready) {
+        $order[] = 'ws-labels';
+    }
+
+    $order[] = 'ws-defaults';
 
     if ($calendar_ready) {
         $order[] = 'ws-calendar';
@@ -52,6 +60,8 @@ function ws_team_fold_face($key)
             return array('name' => lang('Departments'), 'icon' => 'bi-diagram-3', 'tone' => 'pg-tone-blue');
         case 'ws-people':
             return array('name' => lang('Team members'), 'icon' => 'bi-people', 'tone' => 'pg-tone-teal');
+        case 'ws-labels':
+            return array('name' => lang('Labels'), 'icon' => 'bi-tags', 'tone' => 'pg-tone-rose');
         case 'ws-defaults':
             return array('name' => lang('Working week'), 'icon' => 'bi-clock', 'tone' => 'pg-tone-amber');
         default:
@@ -88,6 +98,32 @@ function ws_team_fold_departments($facts)
         $line = lang('1 department');
     } else {
         $line = lang(array('string' => '{var:1} departments', 'vars' => $active));
+    }
+
+    if ($archived > 0) {
+        $line .= ' · ' . lang(array('string' => '{var:1} in the archive', 'vars' => $archived));
+    }
+
+    return ws_team_fold_plain($line);
+}
+
+/**
+ * The team labels' line: "8 labels · 2 in the archive", "No label yet".
+ *
+ * @param array $facts active, archived
+ * @return array line, pill, attention
+ */
+function ws_team_fold_labels($facts)
+{
+    $active = (int) ($facts['active'] ?? 0);
+    $archived = (int) ($facts['archived'] ?? 0);
+
+    if ($active === 0) {
+        $line = lang('No label yet');
+    } elseif ($active === 1) {
+        $line = lang('1 label');
+    } else {
+        $line = lang(array('string' => '{var:1} labels', 'vars' => $active));
     }
 
     if ($archived > 0) {

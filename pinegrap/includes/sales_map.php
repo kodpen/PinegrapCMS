@@ -203,7 +203,7 @@ function pg_sales_map_iso_countries()
         'CU' => 'Cuba', 'CV' => 'Cape Verde Islands', 'CX' => 'Christmas Island', 'CY' => 'Cyprus',
         'CZ' => 'Czech Republic', 'DE' => 'Germany', 'DJ' => 'Djibouti', 'DK' => 'Denmark',
         'DM' => 'Dominica', 'DO' => 'Dominican Republic', 'DZ' => 'Algeria', 'EC' => 'Ecuador',
-        'EE' => 'Estonia', 'EG' => 'Egypt', 'EH' => 'Western Samoa', 'ER' => 'Eritrea',
+        'EE' => 'Estonia', 'EG' => 'Egypt', 'EH' => 'Western Sahara', 'ER' => 'Eritrea',
         'ES' => 'Spain', 'ET' => 'Ethiopia', 'FI' => 'Finland', 'FJ' => 'Fiji',
         'FK' => 'Falkland Islands', 'FM' => 'Micronesia (FM)', 'FO' => 'Faroe Islands',
         'FR' => 'France', 'GA' => 'Gabon', 'GB' => 'United Kingdom', 'GD' => 'Grenada',
@@ -273,6 +273,8 @@ function pg_sales_map_country_aliases()
         'CZ' => array('Czechia'),
         'FM' => array('Micronesia'),
         'GB' => array('UK', 'Great Britain'),
+        // EL is Greece's code in EU VAT and customs data.
+        'GR' => array('EL'),
         'KG' => array('Kyrgyzstan'),
         'KP' => array('North Korea'),
         'KR' => array('South Korea'),
@@ -288,7 +290,8 @@ function pg_sales_map_country_aliases()
         'TC' => array('Turks and Caicos Islands'),
         'TR' => array('Türkiye'),
         'US' => array('USA', 'United States of America'),
-        'VA' => array('Vatican City', 'Holy See'));
+        'VA' => array('Vatican City', 'Holy See'),
+        'WS' => array('Western Samoa'));
 
     return $aliases;
 }
@@ -899,10 +902,11 @@ function pg_sales_map_steps($entries, $steps = 4)
 // order and that screen defaults to online only -- without it the list would be
 // short of the number that was clicked.
 //
-// The country goes in by name, not by code: that filter matches the code OR the
-// country's name with LIKE '%...%', and a two letter code is a substring of
-// half the names in the table ("US" matches Belarus).
-function pg_sales_map_orders_url($country_name, $state, $from, $first)
+// The country goes in by its stored name, which the Country field shows, and
+// by its code in billing_country_code, which makes the list match that one
+// country exactly: the field's own filter matches part of a name, so "Niger"
+// alone also listed Nigeria (pg_order_country_exact_code()).
+function pg_sales_map_orders_url($country_name, $state, $from, $first, $country_code = '')
 {
     $start = ($from > 0) ? $from : (($first > 0) ? $first : time());
     $stop = time();
@@ -918,6 +922,10 @@ function pg_sales_map_orders_url($country_name, $state, $from, $first)
 
     if ((string) $country_name !== '') {
         $query['billing_country'] = (string) $country_name;
+
+        if ((string) $country_code !== '') {
+            $query['billing_country_code'] = (string) $country_code;
+        }
     }
 
     if ((string) $state !== '') {

@@ -89,7 +89,8 @@ function pg_submitted_form_list_custom_forms($include = null)
  * shared after that gets ' (#<id>)' on every form that has it.
  *
  * @param array $forms list of array('id', 'form_name', 'page_name', 'binned')
- * @return array list of array('id', 'name', 'binned'), names not escaped
+ * @return array list of array('id', 'name', 'binned', 'form_name',
+ *               'page_name'), names not escaped
  */
 function pg_submitted_form_list_labels($forms)
 {
@@ -111,10 +112,14 @@ function pg_submitted_form_list_labels($forms)
             $name .= ' — ' . $form['page_name'];
         }
 
+        // The form and page names go along for the grouping by form name
+        // (pg_submitted_form_list_groups()).
+        $names = array('form_name' => (string) $form['form_name'], 'page_name' => (string) $form['page_name']);
+
         if (!empty($form['binned'])) {
-            $binned[] = array('id' => $form['id'], 'name' => $name . ' [' . lang('IN RECYCLE BIN') . ']', 'binned' => true);
+            $binned[] = array('id' => $form['id'], 'name' => $name . ' [' . lang('IN RECYCLE BIN') . ']', 'binned' => true) + $names;
         } else {
-            $live[] = array('id' => $form['id'], 'name' => $name, 'binned' => false);
+            $live[] = array('id' => $form['id'], 'name' => $name, 'binned' => false) + $names;
         }
     }
 
@@ -343,6 +348,320 @@ function pg_submitted_form_list_options($custom_forms)
 }
 
 /**
+ * The page ids a form pick names: one page id, or the page ids of one form
+ * name joined with commas (the chooser's value for a name on several pages
+ * and a box of the advanced filters' form list); a list holds several picks.
+ * Positive whole numbers only, each once, in their order. Pure.
+ *
+ * @param mixed $value a pick or a list of picks
+ * @return string[]
+ */
+function pg_submitted_form_list_page_ids($value)
+{
+    $ids = array();
+
+    foreach ((array) $value as $pick) {
+        if (!is_scalar($pick)) {
+            continue;
+        }
+
+        foreach (explode(',', (string) $pick) as $id) {
+            $id = trim($id);
+
+            if ((preg_match('/^[1-9][0-9]*$/', $id) === 1) && !in_array($id, $ids, true)) {
+                $ids[] = $id;
+            }
+        }
+    }
+
+    return $ids;
+}
+
+/**
+ * The form pickers' entries by form name: the page forms of one name (a form
+ * widget standing on several pages) are one entry, named once and followed
+ * by " · N pages", whose value is their page ids in ascending order joined
+ * with commas. Names match by their trimmed text without case, as the form
+ * widget and the dashboard match them; a form in the Recycle Bin joins only
+ * the binned forms of its name, and a form without a name or whose page is
+ * gone stays an entry of its own with its label. Entries keep the order of
+ * their first page. Pure.
+ *
+ * @param array $forms pg_submitted_form_list_filter_forms()'s 'forms'
+ * @return array list of array('id', 'name', 'binned', 'gone', 'page_ids')
+ */
+function pg_submitted_form_list_groups($forms)
+{
+    $groups = array();
+    $index = array();
+
+    foreach ($forms as $form) {
+        $form_name = trim((string) ($form['form_name'] ?? ''));
+        $key = 'p:' . $form['id'];
+
+        if (empty($form['gone']) && ($form_name !== '')) {
+            $key = (empty($form['binned']) ? 'l:' : 'b:') . mb_strtolower($form_name, 'UTF-8');
+        }
+
+        if (!isset($index[$key])) {
+            $index[$key] = count($groups);
+            $groups[] = array('form_name' => $form_name, 'forms' => array());
+        }
+
+        $groups[$index[$key]]['forms'][] = $form;
+    }
+
+    $entries = array();
+
+    foreach ($groups as $group) {
+        $first = $group['forms'][0];
+
+        if (count($group['forms']) === 1) {
+            $entries[] = array(
+                'id' => (string) $first['id'],
+                'name' => (string) $first['name'],
+                'binned' => !empty($first['binned']),
+                'gone' => !empty($first['gone']),
+                'page_ids' => array((string) $first['id']));
+            continue;
+        }
+
+        $ids = array_map('strval', array_column($group['forms'], 'id'));
+        sort($ids, SORT_NUMERIC);
+
+        $name = $group['form_name'] . ' · ' . lang(array('string' => '{var:1} pages', 'vars' => count($ids)));
+
+        if (!empty($first['binned'])) {
+            $name .= ' [' . lang('IN RECYCLE BIN') . ']';
+        }
+
+        $entries[] = array(
+            'id' => implode(',', $ids),
+            'name' => $name,
+            'binned' => !empty($first['binned']),
+            'gone' => false,
+            'page_ids' => $ids);
+    }
+
+    return $entries;
+}
+
+/**
+ * The submitted forms of an entry of pg_submitted_form_list_groups(): its
+ * pages' numbers added up. Pure.
+ *
+ * @param array $group  an entry of pg_submitted_form_list_groups()
+ * @param array $counts pg_submitted_form_list_counts()'s answer
+ * @return int
+ */
+function pg_submitted_form_list_group_total($group, $counts)
+{
+    $total = 0;
+
+    foreach ($group['page_ids'] as $page_id) {
+        $total += $counts[(string) $page_id] ?? 0;
+    }
+
+    return $total;
+}
+
+/**
+ * The form chooser's entries with the picked one marked. A pick that is no
+ * entry (a link naming one page of a form name, such as a submission's own
+ * page) gets an entry of its own right after the entry holding its first
+ * page, named with its pages' own labels, so the chooser shows what the list
+ * holds. Pure.
+ *
+ * @param array  $groups pg_submitted_form_list_groups()'s answer
+ * @param array  $forms  pg_submitted_form_list_filter_forms()'s 'forms'
+ * @param string $picked the list's 'custom_form' (pg_submitted_form_list_defaults())
+ * @return array $groups' entries with 'selected', and the pick's entry
+ */
+function pg_submitted_form_list_chooser($groups, $forms, $picked)
+{
+    $picked_ids = pg_submitted_form_list_page_ids($picked);
+    sort($picked_ids, SORT_NUMERIC);
+
+    $labels = array();
+    foreach ($forms as $form) {
+        $labels[(string) $form['id']] = (string) $form['name'];
+    }
+
+    $found = false;
+    foreach ($groups as $index => $group) {
+        $groups[$index]['selected'] = ($picked_ids && ($group['page_ids'] === $picked_ids));
+        $found = $found || $groups[$index]['selected'];
+    }
+
+    if ($found || !$picked_ids) {
+        return $groups;
+    }
+
+    $names = array();
+    foreach ($picked_ids as $id) {
+        if (isset($labels[$id])) {
+            $names[] = $labels[$id];
+        }
+    }
+
+    $entry = array('id' => implode(',', $picked_ids), 'name' => implode(', ', $names), 'binned' => false, 'gone' => false, 'page_ids' => $picked_ids, 'selected' => true);
+    $out = array();
+    $placed = false;
+
+    foreach ($groups as $group) {
+        $out[] = $group;
+
+        if (!$placed && in_array($picked_ids[0], $group['page_ids'], true)) {
+            $out[] = $entry;
+            $placed = true;
+        }
+    }
+
+    if (!$placed) {
+        $out[] = $entry;
+    }
+
+    return $out;
+}
+
+/**
+ * The page the list is narrowed to inside a form on several pages (the
+ * "Page" filter, session key 'form_page'): one of the pages the list is
+ * narrowed to, '' for all of them or when the list holds one page. Pure.
+ *
+ * @param array $state the list's session filters
+ * @return string
+ */
+function pg_submitted_form_list_page_pick($state)
+{
+    $forms = pg_submitted_form_list_narrowed_forms($state);
+    $page = pg_submitted_form_list_value($state, 'form_page');
+
+    return ($forms && (count($forms) > 1) && in_array($page, $forms, true)) ? $page : '';
+}
+
+/**
+ * The fields of the given form pages the advanced filters offer a box for
+ * (not information blocks or uploads), with their form's name, in their
+ * form's order.
+ *
+ * @param string[] $page_ids
+ * @return array list of array('id', 'page_id', 'name', 'label', 'form_name')
+ */
+function pg_submitted_form_list_field_rows($page_ids)
+{
+    $page_ids = pg_submitted_form_list_page_ids($page_ids);
+
+    if (!$page_ids) {
+        return array();
+    }
+
+    $result = db_q(
+        "SELECT
+            form_fields.id,
+            form_fields.page_id,
+            form_fields.name,
+            form_fields.label,
+            custom_form_pages.form_name
+        FROM form_fields
+        LEFT JOIN custom_form_pages ON form_fields.page_id = custom_form_pages.page_id
+        WHERE (form_fields.page_id IN (" . implode(', ', array_fill(0, count($page_ids), '?')) . "))
+            AND (form_fields.type != 'information') AND (form_fields.type != 'file upload')
+        ORDER BY form_fields.sort_order, form_fields.id",
+        $page_ids);
+
+    $fields = array();
+
+    while ($result && ($row = mysqli_fetch_assoc($result))) {
+        $fields[] = $row;
+    }
+
+    return $fields;
+}
+
+/**
+ * The advanced filters' field boxes for the checked pages: one box per field
+ * name of a form name, so the pages of one form share a box; a page without
+ * a form name has its own boxes. A box is named after the field of the first
+ * page (in $page_ids' order) that has it, form_field_<that id>, and its value
+ * filters that field on every page of the box. Pure.
+ *
+ * @param string[] $page_ids the checked pages, in the list's order
+ * @param array    $fields   pg_submitted_form_list_field_rows()'s answer
+ * @return array list of array('id', 'page_id', 'name', 'label',
+ *               'fields' => page id => field id)
+ */
+function pg_submitted_form_list_field_boxes($page_ids, $fields)
+{
+    $boxes = array();
+    $index = array();
+
+    foreach ($page_ids as $page_id) {
+        $page_id = (string) $page_id;
+
+        foreach ($fields as $field) {
+            if ((string) $field['page_id'] !== $page_id) {
+                continue;
+            }
+
+            $form_name = trim((string) ($field['form_name'] ?? ''));
+            $key = (($form_name !== '') ? 'n:' . mb_strtolower($form_name, 'UTF-8') : 'p:' . $page_id) . "\n" . (string) $field['name'];
+
+            if (!isset($index[$key])) {
+                $index[$key] = count($boxes);
+                $boxes[] = array(
+                    'id' => (string) $field['id'],
+                    'page_id' => $page_id,
+                    'name' => (string) $field['name'],
+                    'label' => (string) $field['label'],
+                    'fields' => array());
+            }
+
+            if (!isset($boxes[$index[$key]]['fields'][$page_id])) {
+                $boxes[$index[$key]]['fields'][$page_id] = (string) $field['id'];
+            }
+        }
+    }
+
+    return $boxes;
+}
+
+/**
+ * The field filters as conditions by page: each box with a value asks every
+ * page of the box for a stored value of its own field holding the text.
+ * Pure.
+ *
+ * @param array $boxes pg_submitted_form_list_field_boxes()'s answer
+ * @param array $state the list's session filters
+ * @return array page id => array('sql' => string[], 'params' => values)
+ */
+function pg_submitted_form_list_field_filters($boxes, $state)
+{
+    $filters = array();
+
+    foreach ($boxes as $box) {
+        $value = pg_submitted_form_list_value($state, 'form_field_' . $box['id']);
+
+        if ($value === '') {
+            continue;
+        }
+
+        foreach ($box['fields'] as $page_id => $field_id) {
+            $condition = pg_submitted_form_list_field_condition($field_id, $value);
+
+            if (!isset($filters[(string) $page_id])) {
+                $filters[(string) $page_id] = array('sql' => array(), 'params' => array());
+            }
+
+            $filters[(string) $page_id]['sql'][] = $condition['sql'];
+            $filters[(string) $page_id]['params'] = array_merge($filters[(string) $page_id]['params'], $condition['params']);
+        }
+    }
+
+    return $filters;
+}
+
+/**
  * The label of a field's box in the advanced filters: the field's label as
  * the add and edit screens show it, its name when it has none. A long label
  * (a consent sentence) is cut to $limit characters; the title holds the
@@ -391,8 +710,13 @@ function pg_submitted_form_list_defaults($custom_forms, array $request = array()
 
     $form_ids = array_map('strval', array_column($custom_forms, 'id'));
 
-    // A remembered form that is gone or out of reach goes back to [All].
-    $state['custom_form'] = pg_list_filter_known($state['custom_form'] ?? '[All]', $form_ids);
+    // A remembered form that is gone or out of reach goes back to [All]. A
+    // pick may name several pages (a form name, pg_submitted_form_list_groups()):
+    // all of them have to be offered, and they are kept in ascending order.
+    $picked = $state['custom_form'] ?? '[All]';
+    $picked_ids = is_string($picked) ? pg_submitted_form_list_page_ids($picked) : array();
+    sort($picked_ids, SORT_NUMERIC);
+    $state['custom_form'] = ($picked_ids && !array_diff($picked_ids, $form_ids)) ? implode(',', $picked_ids) : '[All]';
 
     if (!isset($state['advanced_filters'])) {
         $state['advanced_filters'] = false;
@@ -411,15 +735,14 @@ function pg_submitted_form_list_defaults($custom_forms, array $request = array()
                 $state['custom_forms'][] = $custom_form['id'];
             }
         } else {
-            $state['custom_forms'][] = $state['custom_form'];
+            $state['custom_forms'] = pg_submitted_form_list_page_ids($state['custom_form']);
         }
     }
 
-    // Gone forms leave the advanced filters' checked forms.
+    // The checked boxes become their pages (a form name's box holds several),
+    // and gone forms leave them.
     if (isset($state['custom_forms']) && is_array($state['custom_forms'])) {
-        $state['custom_forms'] = array_values(array_filter($state['custom_forms'], function ($id) use ($form_ids) {
-            return is_scalar($id) && in_array((string) $id, $form_ids, true);
-        }));
+        $state['custom_forms'] = array_values(array_intersect(pg_submitted_form_list_page_ids($state['custom_forms']), $form_ids));
     }
 
     if (!isset($state['date_type'])) {
@@ -429,6 +752,35 @@ function pg_submitted_form_list_defaults($custom_forms, array $request = array()
     // A month ago to today unless the user picked a range: the date parts
     // came in with the request before this call, so the screen passes it.
     $state = pg_list_period_state($state, $request, time());
+}
+
+/**
+ * The list's session filters after the advanced filters' toggle link
+ * (?advanced_filters=true|false): turned on from off, the forms ticked the
+ * last time are dropped, so pg_submitted_form_list_defaults() ticks them again
+ * from the form picked meanwhile. Kept, a form picked while the filters were
+ * off was lost the moment they opened and the list changed to the old boxes.
+ * Pure.
+ *
+ * @param array $state the list's session filters
+ * @param mixed $value the request's advanced_filters, null when not sent
+ * @return array
+ */
+function pg_submitted_form_list_advanced_toggle(array $state, $value)
+{
+    if ($value === null) {
+        return $state;
+    }
+
+    $on = ($value === 'true');
+
+    if ($on && empty($state['advanced_filters'])) {
+        unset($state['custom_forms']);
+    }
+
+    $state['advanced_filters'] = $on;
+
+    return $state;
 }
 
 /**
@@ -494,34 +846,25 @@ function pg_submitted_form_list_filter($user)
     $params = array($start_timestamp, $stop_timestamp);
 
     if ($advanced) {
-        $checked = (isset($state['custom_forms']) && is_array($state['custom_forms'])) ? array_values(array_unique(array_filter($state['custom_forms'], 'is_scalar'))) : array();
+        $checked = pg_submitted_form_list_narrowed_forms($state);
 
         if ($checked) {
             $form_conditions = array();
             $data_conditions = array();
             $data_params = array();
 
+            // A field box with a value asks for a stored value holding it, on
+            // every checked page of its form name (the fields matched by name).
+            $field_filters = pg_submitted_form_list_field_filters(
+                pg_submitted_form_list_field_boxes($checked, pg_submitted_form_list_field_rows($checked)), $state);
+
             foreach ($checked as $custom_form) {
                 $form_conditions[] = '(forms.page_id = ?)';
                 $params[] = (string) $custom_form;
 
-                // A field with a filter value asks for a stored value holding it.
-                $field_conditions = array();
-                $result = db_q("SELECT form_fields.id FROM form_fields WHERE form_fields.page_id = ? ORDER BY form_fields.sort_order", array((string) $custom_form));
-
-                while ($result && ($row = mysqli_fetch_assoc($result))) {
-                    $field_id = (int) $row['id'];
-                    $value = pg_submitted_form_list_value($state, 'form_field_' . $field_id);
-
-                    if ($value !== '') {
-                        $condition = pg_submitted_form_list_field_condition($field_id, $value);
-                        $field_conditions[] = $condition['sql'];
-                        $data_params = array_merge($data_params, $condition['params']);
-                    }
-                }
-
-                if ($field_conditions) {
-                    $data_conditions[] = '(' . implode(' AND ', $field_conditions) . ')';
+                if (isset($field_filters[(string) $custom_form])) {
+                    $data_conditions[] = '(' . implode(' AND ', $field_filters[(string) $custom_form]['sql']) . ')';
+                    $data_params = array_merge($data_params, $field_filters[(string) $custom_form]['params']);
                 }
             }
 
@@ -536,8 +879,23 @@ function pg_submitted_form_list_filter($user)
             $conditions[] = '(0 = 1)';
         }
     } elseif (pg_submitted_form_list_value($state, 'custom_form') != '[All]') {
+        // One page, or the pages of a form name.
+        $picked = pg_submitted_form_list_narrowed_forms($state);
+
+        if (!$picked) {
+            $picked = array(pg_submitted_form_list_value($state, 'custom_form'));
+        }
+
+        $conditions[] = (count($picked) === 1) ? '(forms.page_id = ?)' : '(forms.page_id IN (' . implode(', ', array_fill(0, count($picked), '?')) . '))';
+        $params = array_merge($params, $picked);
+    }
+
+    // The Page filter inside a form on several pages.
+    $page_pick = pg_submitted_form_list_page_pick($state);
+
+    if ($page_pick !== '') {
         $conditions[] = '(forms.page_id = ?)';
-        $params[] = pg_submitted_form_list_value($state, 'custom_form');
+        $params[] = $page_pick;
     }
 
     $query = pg_submitted_form_list_value($state, 'query');
@@ -601,15 +959,13 @@ function pg_submitted_form_list_filter($user)
         $conditions[] = pg_form_unread_condition((int) $user['id'], pg_notification_reads_available(), pg_notification_targets_available());
     }
 
-    // The Not answered filter and the dashboard's "last 24 hours" chip: with
-    // both on, the list shows the set the Next up card's Reply row counts
-    // (pg_submitted_form_list_waiting()).
-    if (pg_submitted_form_list_value($state, 'answered') === 'no') {
-        $conditions[] = pg_submitted_form_list_unanswered_sql();
-    }
+    // The Not answered filter and the dashboard's "last 24 hours" chip
+    // (pg_submitted_form_list_reply_conditions()).
+    if ((pg_submitted_form_list_value($state, 'answered') === 'no') || (pg_submitted_form_list_value($state, 'recent') === '1')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_reply.php');
 
-    if (pg_submitted_form_list_value($state, 'recent') === '1') {
-        $conditions[] = pg_submitted_form_list_recent_sql(time());
+        $conditions = array_merge($conditions, pg_submitted_form_list_reply_conditions(
+            $state, pg_submitted_form_list_none_waits($state), time(), pg_form_content_context()));
     }
 
     $access = pg_submitted_form_list_access($user);
@@ -694,15 +1050,129 @@ function pg_submitted_form_list_filter($user)
 /**
  * The Not answered filter's condition: a submission sent whole (a form the
  * submitter saved to finish later waits for nobody) that nobody answered
- * (pg_form_answered_sql()). Pure.
+ * (pg_form_answered_sql()), on a form that is not content (the blog form or
+ * a collection, pg_form_is_content(): its records are published, not
+ * waiting for a reply) and that waits for a reply (its "Waits for a reply"
+ * setting, else a text area field: pg_form_awaits_reply_sql()). Pure when
+ * the context is given.
  *
+ * @param array|null $context pg_form_content_context(); null reads it
  * @return string SQL without bound values
  */
-function pg_submitted_form_list_unanswered_sql()
+function pg_submitted_form_list_unanswered_sql($context = null)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_reply.php');
 
-    return "((forms.complete = '1') AND (NOT " . pg_form_answered_sql('forms') . '))';
+    if (!is_array($context)) {
+        $context = pg_form_content_context();
+    }
+
+    return "((forms.complete = '1') AND (NOT " . pg_form_answered_sql('forms') . ') AND (NOT ' . pg_form_content_sql('forms', $context) . ') AND ' . pg_form_awaits_reply_sql('forms', $context) . ')';
+}
+
+/**
+ * The conditions of the Not answered filter and the dashboard's "last 24
+ * hours" chip: with both on, the list shows the set the Next up card's Reply
+ * row counts (pg_submitted_form_list_waiting()). Narrowed to forms none of
+ * which waits for a reply, neither button is shown (view_submitted_forms.php), so a kept one is not
+ * applied either, or it would hide rows with no way to take it off. Pure.
+ *
+ * @param array $state        the list's session filters
+ * @param bool  $none_waits pg_submitted_form_list_none_waits()
+ * @param int   $now
+ * @param array $context      pg_form_content_context()
+ * @return string[] SQL conditions without bound values
+ */
+function pg_submitted_form_list_reply_conditions($state, $none_waits, $now, array $context)
+{
+    if ($none_waits) {
+        return array();
+    }
+
+    $conditions = array();
+
+    if (pg_submitted_form_list_value($state, 'answered') === 'no') {
+        $conditions[] = pg_submitted_form_list_unanswered_sql($context);
+    }
+
+    if (pg_submitted_form_list_value($state, 'recent') === '1') {
+        $conditions[] = pg_submitted_form_list_recent_sql($now);
+    }
+
+    return $conditions;
+}
+
+/**
+ * The form pages the list is narrowed to: the chosen custom form (one page,
+ * or the pages of a form name), or the checked ones with the advanced
+ * filters on; null for every form. Pure.
+ *
+ * @param array $state the list's session filters
+ * @return string[]|null
+ */
+function pg_submitted_form_list_narrowed_forms($state)
+{
+    if (($state['advanced_filters'] ?? false) == true) {
+        return (isset($state['custom_forms']) && is_array($state['custom_forms'])) ? pg_submitted_form_list_page_ids($state['custom_forms']) : array();
+    }
+
+    $form = pg_submitted_form_list_value($state, 'custom_form');
+
+    if (($form === '') || ($form === '[All]')) {
+        return null;
+    }
+
+    // A form name on several pages is their ids joined with commas.
+    $ids = pg_submitted_form_list_page_ids($form);
+
+    return $ids ? $ids : array($form);
+}
+
+/**
+ * Is the list narrowed to forms none of which waits for a reply (content
+ * forms, forms switched off or without a text area)? Then the Not answered
+ * filter and its "Last 24 hours" chip are neither offered nor applied.
+ *
+ * @param array $state the list's session filters
+ * @return bool
+ */
+function pg_submitted_form_list_none_waits($state)
+{
+    $forms = pg_submitted_form_list_narrowed_forms($state);
+
+    if (!$forms) {
+        return false;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_reply.php');
+
+    foreach (pg_form_awaits_reply_facts($forms) as $facts) {
+        if ($facts['waits']) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+/**
+ * Is the list narrowed to content forms only? Then none of its rows waits
+ * for a reply, and the Not answered filter is neither offered nor applied.
+ *
+ * @param array $state the list's session filters
+ * @return bool
+ */
+function pg_submitted_form_list_content_only($state)
+{
+    $forms = pg_submitted_form_list_narrowed_forms($state);
+
+    if (!$forms) {
+        return false;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_reply.php');
+
+    return count(pg_form_content_page_ids($forms)) === count(array_unique(array_map('intval', $forms)));
 }
 
 /**
@@ -795,9 +1265,11 @@ function pg_submitted_form_list_search()
  *                      (pg_form_payment_ready()): adds the Payment column
  * @param bool $edit    whether the list has quick edit: Status and Form
  *                      Editor are fields then
+ * @param bool $page    whether the list holds several form pages (a form
+ *                      name on several pages): adds the Page column
  * @return array key => spec, as pg_list_table_columns() takes them
  */
-function pg_submitted_form_list_columns($payment = false, $edit = false)
+function pg_submitted_form_list_columns($payment = false, $edit = false, $page = false)
 {
     $columns = array(
         'custom_form' => array('heading' => lang('Custom Form'), 'width' => '16rem', 'kind' => 'link', 'sort' => 'custom_form_pages.form_name'),
@@ -817,6 +1289,12 @@ function pg_submitted_form_list_columns($payment = false, $edit = false)
         foreach ($columns as $key => $column) {
             unset($columns[$key]['editable']);
         }
+    }
+
+    // The page a submission came from, right after the form's name. Not
+    // sorted: the kept sort codes stay the screen's own.
+    if ($page) {
+        $columns = pg_submitted_form_list_insert_after($columns, 'custom_form', 'page', array('heading' => lang('Page'), 'width' => '12rem'));
     }
 
     if (!$payment) {
@@ -925,17 +1403,35 @@ function pg_submitted_form_list_source($user, $params)
 
     // Narrowed to one collection, the list counts each record's answers to
     // "Was this helpful?" (includes/fn/kb_votes.php).
-    $columns = pg_submitted_form_list_columns($payment, true);
+    // Narrowed to several pages (a form name), the list shows each row's page.
+    $state = $_SESSION['software']['forms']['view_submitted_forms'] ?? array();
+    $narrowed = pg_submitted_form_list_narrowed_forms($state);
+    $page_column = ($narrowed && (count($narrowed) > 1) && (pg_submitted_form_list_page_pick($state) === ''));
+    $columns = pg_submitted_form_list_columns($payment, true, $page_column);
     $kb_votes = (pg_kb_vote_list_form($_SESSION['software']['forms']['view_submitted_forms'] ?? array()) > 0);
 
     if ($kb_votes) {
         $columns = pg_submitted_form_list_vote_columns($columns);
     }
 
+    // Narrowed to content forms, each record's own SEO score
+    // (includes/fn/seo_record.php) beside the form's name, as the Pages
+    // list has it; a click opens its analysis in the Details panel.
+    $seo = (pg_schema_has('seo_record') && pg_submitted_form_list_content_only($state));
+    $tables = $filter['tables'];
+
+    if ($seo) {
+        require_once(PG_FUNCTIONS_DIR . '/seo.php');
+
+        $columns = pg_submitted_form_list_insert_after($columns, 'custom_form', 'seo', pg_list_table_seo_column('seo_record.seo_score'));
+        $tables .= '
+            LEFT JOIN seo_record ON seo_record.submitted_form_id = forms.id';
+    }
+
     return pg_list_table_source(array(
         'list' => 'view_submitted_forms',
         'columns' => $columns,
-        'from' => $filter['tables'],
+        'from' => $tables,
         'where' => $filter['condition'],
         'params' => $filter['params'],
         'id' => 'forms.id',
@@ -951,9 +1447,13 @@ function pg_submitted_form_list_source($user, $params)
             forms.submitted_timestamp,
             last_modified_user.user_username as last_modified_username,
             forms.last_modified_timestamp,
-            " . pg_form_answered_sql('forms') . " AS answered" . ($payment ? ',
+            " . pg_form_answered_sql('forms') . " AS answered" . ($page_column ? ',
+            page.page_name' : '') . ($payment ? ',
             forms.order_id,
-            forms.paid_at' : ''),
+            forms.paid_at' : '') . ($seo ? ',
+            seo_record.seo_score,
+            seo_record.seo_flags,
+            COALESCE(seo_record.seo_checked_at, 0) AS seo_checked_at' : ''),
         'search' => pg_submitted_form_list_search(),
         'levels' => $filter['sort_levels'],
         // A whole-list selection leaves out the forms submitted after it.
@@ -1083,6 +1583,18 @@ function pg_submitted_form_list_row($row, $contacts_access)
         'last_modified' => pg_list_cell(get_relative_time(array('timestamp' => $row['last_modified_timestamp'])) . ' ' . h($modified_by)),
     );
 
+    // A record read with its page (a list narrowed to several pages) has the
+    // Page cell, after the form's name as in pg_submitted_form_list_columns().
+    if (array_key_exists('page_name', $row)) {
+        $cells = pg_submitted_form_list_insert_after($cells, 'custom_form', 'page', pg_list_cell(h((string) $row['page_name'])));
+    }
+
+    // A record read with its SEO score (a list narrowed to content forms)
+    // has the SEO cell, after the form's name as in the source's columns.
+    if (array_key_exists('seo_checked_at', $row)) {
+        $cells = pg_submitted_form_list_insert_after($cells, 'custom_form', 'seo', pg_list_table_seo_cell('record', $id, $row));
+    }
+
     // A record read with the fee columns (pg_form_payment_ready()) has the
     // Payment cell, after Status as in pg_submitted_form_list_columns().
     if (array_key_exists('order_id', $row)) {
@@ -1179,21 +1691,64 @@ function pg_submitted_form_export_columns()
  * (pg_submitted_form_export_row()), so a heading and its values always
  * match.
  *
- * @param int|string $page_id the custom form's page
- * @return array list of array('id' => string, 'name' => string)
+ * @param int|string|array $page_id the custom form's page, or the pages of
+ *                                 a form name (pg_submitted_form_export_merge())
+ * @return array list of array('id' => string, 'name' => string, 'ids' => string[])
  */
 function pg_submitted_form_export_fields($page_id)
 {
-    $fields = array();
+    $page_ids = pg_submitted_form_list_page_ids($page_id);
+
+    if (!$page_ids) {
+        return array();
+    }
+
+    $rows = array();
     $result = db_q(
-        "SELECT id, name
+        "SELECT id, page_id, name
         FROM form_fields
-        WHERE (page_id = ?) AND (type != 'information') AND (type != 'file upload')
+        WHERE (page_id IN (" . implode(', ', array_fill(0, count($page_ids), '?')) . ")) AND (type != 'information') AND (type != 'file upload')
         ORDER BY sort_order, id",
-        array((string) $page_id));
+        $page_ids);
 
     while ($result && ($row = mysqli_fetch_assoc($result))) {
-        $fields[] = array('id' => (string) $row['id'], 'name' => (string) $row['name']);
+        $rows[] = $row;
+    }
+
+    return pg_submitted_form_export_merge($page_ids, $rows);
+}
+
+/**
+ * The export's field columns for the pages of one form name: the first
+ * page's fields in its order, then each other page's fields whose name is
+ * not a column yet. A column holds the ids of every page's field of that
+ * name, so a record of any page fills it. Pure.
+ *
+ * @param string[] $page_ids the pages, in the list's order
+ * @param array    $rows     form_fields rows (id, page_id, name) in each
+ *                           form's order
+ * @return array list of array('id' => the first field's id, 'name', 'ids')
+ */
+function pg_submitted_form_export_merge($page_ids, $rows)
+{
+    $fields = array();
+    $index = array();
+
+    foreach ($page_ids as $page_id) {
+        foreach ($rows as $row) {
+            if ((string) $row['page_id'] !== (string) $page_id) {
+                continue;
+            }
+
+            $name = (string) $row['name'];
+
+            if (!isset($index[$name])) {
+                $index[$name] = count($fields);
+                $fields[] = array('id' => (string) $row['id'], 'name' => $name, 'ids' => array());
+            }
+
+            $fields[$index[$name]]['ids'][] = (string) $row['id'];
+        }
     }
 
     return $fields;
@@ -1214,8 +1769,17 @@ function pg_submitted_form_export_row($fields, $values)
     $cells = array();
 
     foreach ($fields as $field) {
-        $id = (string) $field['id'];
-        $cells[] = isset($values[$id]) ? implode(', ', array_map('strval', (array) $values[$id])) : '';
+        // A column of a form name holds a field of each page; a record has
+        // values for its own page's one.
+        $found = array();
+
+        foreach ((isset($field['ids']) ? $field['ids'] : array($field['id'])) as $id) {
+            if (isset($values[(string) $id])) {
+                $found = array_merge($found, array_map('strval', (array) $values[(string) $id]));
+            }
+        }
+
+        $cells[] = implode(', ', $found);
     }
 
     return $cells;
@@ -1414,4 +1978,58 @@ function pg_submitted_form_add_picker($options, $field_html, $may_design)
     }
 
     return '<p class="mb-0">' . pg_submitted_form_list_no_form_empty($may_design) . '</p>';
+}
+
+/**
+ * The pages the "Summary" tab sums up: the list narrowed to one form, or to
+ * the pages of one form name (the Page filter narrows them to one). None —
+ * no tabs — when the list is not narrowed, holds several forms, a form
+ * whose page is gone, or a content form (the blog form, a collection).
+ * Pure.
+ *
+ * @param string[]|null $narrowed    pg_submitted_form_list_narrowed_forms()
+ * @param array         $groups      pg_submitted_form_list_groups()'s answer
+ * @param string        $page_pick   pg_submitted_form_list_page_pick()
+ * @param int[]         $content_ids the narrowed pages that are content forms
+ * @return string[] page ids in ascending order
+ */
+function pg_submitted_form_list_summary_pages($narrowed, $groups, $page_pick, array $content_ids = array())
+{
+    $ids = array_values(array_unique(array_map('strval', (array) $narrowed)));
+
+    if (!$ids || $content_ids) {
+        return array();
+    }
+
+    sort($ids, SORT_NUMERIC);
+
+    foreach ((array) $groups as $group) {
+        if (!empty($group['gone']) || array_diff($ids, array_map('strval', $group['page_ids']))) {
+            continue;
+        }
+
+        return (((string) $page_pick !== '') && in_array((string) $page_pick, $ids, true)) ? array((string) $page_pick) : $ids;
+    }
+
+    return array();
+}
+
+/**
+ * The two tabs above a list narrowed to one form: "Submissions" (the list)
+ * and "Summary", each a link, the open one marked. Pure but for lang().
+ *
+ * @param bool $summary whether the Summary tab is open
+ * @return string markup
+ */
+function pg_submitted_form_list_view_tabs($summary)
+{
+    $tab = function ($open, $href, $icon, $label) {
+        return '<a class="pg-seg-item' . ($open ? ' is-active" aria-current="page' : '') . '" href="' . h($href) . '">'
+            . '<i class="bi ' . $icon . '" aria-hidden="true"></i>' . h($label) . '</a>';
+    };
+
+    return '<nav class="pg-seg pg-list-seg mb-4" aria-label="' . h(lang('View')) . '">'
+        . $tab(!$summary, 'view_submitted_forms.php', 'bi-list-ul', lang('Submissions'))
+        . $tab($summary, 'view_submitted_forms.php?view=summary', 'bi-bar-chart', lang('Summary'))
+        . '</nav>';
 }
