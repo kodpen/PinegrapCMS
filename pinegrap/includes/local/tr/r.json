@@ -810,6 +810,7 @@
     "Recurring payments by period": "Döneme göre yinelenen ödemeler",
     "Recurring payments the store charges from the customer's stored card.": "Mağazanın müşterinin kayıtlı kartından aldığı yinelenen ödemeler.",
     "Recurring products work without it: the payment gateway charges them. It needs PayPal Website Payments Pro.": "Yinelenen ürünler onsuz da çalışır: ödemeyi ödeme sağlayıcısı alır. PayPal Website Payments Pro gerektirir.",
+    "Recurring products work without it: the payment gateway charges them. It needs the payment gateway PayPal Payments Pro.": "Yinelenen ürünler onsuz da çalışır: ödeme altyapısı onları tahsil eder. Ödeme altyapısı olarak PayPal Payments Pro gerekir.",
     "Recurring tasks can repeat every month on a set day, but my invoices are due on the last weekday of the month. A repeat rule for that would help anyone who works with month-end deadlines.": "Yinelenen görevler her ay belirli bir günde tekrarlanabiliyor ama faturalarımın son günü ayın son iş günü. Bunun için bir tekrar kuralı, ay sonu son tarihleriyle çalışan herkesin işine yarardı.",
     "Recurring totals, one line per payment period (HTML)": "Yinelenen toplamlar, her ödeme dönemi için bir satır (HTML)",
     "Recycle Bin": "Geri Dönüşüm Kutusu",
