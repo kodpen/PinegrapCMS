@@ -34,8 +34,10 @@ if (!defined('PG_SHIPMENT_LOOKUP_WINDOW')) {
 }
 
 /**
- * An order number as typed, read as its digits: spaces and a leading # are
- * dropped. Anything else (letters, quotes, over 20 digits, zero) is ''.
+ * An order number as typed, read as its digits: spaces, invisible format
+ * marks (a zero-width space, a direction or byte-order mark that a number
+ * copied from an e-mail or a chat brings along) and a leading # are dropped.
+ * Anything else (letters, quotes, over 20 digits, zero) is ''.
  *
  * @param  mixed  $value
  * @return string
@@ -46,7 +48,7 @@ function pg_shipment_lookup_order_number($value)
         return '';
     }
 
-    $number = ltrim((string) preg_replace('/\s+/u', '', (string) $value), '#');
+    $number = ltrim((string) preg_replace('/[\s\p{Cf}]+/u', '', (string) $value), '#');
 
     // orders.order_number is an unsigned BIGINT: at most 20 digits.
     if (!preg_match('/^[0-9]{1,20}$/', $number)) {
