@@ -206,3 +206,15 @@ function test_gift_card_quick_notes_was_is_the_one_the_cell_opened_with()
 	pg_assert_same('Old', pg_gift_card_quick_notes_was('notes', null, 'Old'), 'a page that did not send it compares with the ones read');
 	pg_assert_same("Old\nmore", pg_gift_card_quick_notes_was('balance', '12,50', "Old\nmore"), 'another field leaves the notes as read');
 }
+
+function test_gift_card_quick_changes_compares_the_balance_with_the_one_shown()
+{
+	$card = pg_test_gift_card_quick_row(array('balance' => 500, 'notes' => 'n'));
+	$save = array('balance' => 1000, 'balance_was' => 1000, 'expiration_date' => '2026-12-31', 'notes' => 'n');
+
+	pg_assert_false(pg_gift_card_quick_changes($save, $card), 'the balance the cell showed typed again is no change, though an order spent part of the card since');
+	pg_assert_true(pg_gift_card_quick_changes(array('balance' => 2000) + $save, $card), 'a new balance');
+	pg_assert_true(pg_gift_card_quick_changes(array('balance' => 500, 'balance_was' => 500, 'expiration_date' => '0000-00-00') + $save, $card), 'a cleared date');
+	pg_assert_true(pg_gift_card_quick_changes(array('balance' => 500, 'balance_was' => 500, 'notes' => 'm') + $save, $card), 'new notes');
+	pg_assert_false(pg_gift_card_quick_changes(array('balance' => 500, 'balance_was' => 500, 'expiration_date' => '0000-00-00') + $save, array('expiration_date' => '') + $card), 'a blank stored date is no expiration');
+}

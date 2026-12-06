@@ -341,6 +341,27 @@ function pg_gift_card_quick_log_line($code, $label, $from, $to)
 }
 
 /**
+ * Whether a quick edit changes anything. The balance is compared with
+ * balance_was, the one the operator saw: typing again the amount a cell
+ * showed after an order spent part of the card is no change, and logging
+ * it, with Last Modified stamped, told of a balance change that was never
+ * written. Pure.
+ *
+ * @param array $save      'balance', 'balance_was' (minor units),
+ *                         'expiration_date', 'notes'
+ * @param array $gift_card the row read (expiration_date, notes)
+ * @return bool
+ */
+function pg_gift_card_quick_changes(array $save, array $gift_card)
+{
+    $stored_expiration = ((string) $gift_card['expiration_date'] === '') ? '0000-00-00' : (string) $gift_card['expiration_date'];
+
+    return ((int) $save['balance'] !== (int) $save['balance_was'])
+        || ((string) $save['expiration_date'] !== $stored_expiration)
+        || ((string) $save['notes'] !== (string) $gift_card['notes']);
+}
+
+/**
  * Writes one value changed on the list through the gift card screen's own
  * check (pg_gift_card_form_check(): a balance of 0 or above, a real
  * expiration date or blank) and save (pg_gift_card_form_write(): a typed
@@ -412,11 +433,7 @@ function pg_gift_card_quick_update($id, $field, $value, $user_id, array $quick_e
     );
     $form->remove_form();
 
-    $stored_expiration = ((string) $gift_card['expiration_date'] === '') ? '0000-00-00' : (string) $gift_card['expiration_date'];
-
-    if (($save['balance'] !== (int) $gift_card['balance'])
-        || ($save['expiration_date'] !== $stored_expiration)
-        || ($save['notes'] !== (string) $gift_card['notes'])) {
+    if (pg_gift_card_quick_changes($save, $gift_card)) {
         $written = pg_gift_card_form_write($id, $save, $user_id);
 
         if (!$written['ok']) {
