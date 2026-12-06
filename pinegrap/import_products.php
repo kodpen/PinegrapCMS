@@ -239,7 +239,7 @@ if (!$_POST) {
     // commas.
     $separator = ($import_temp_path != '') ? ',' : pg_csv_read_separator($handle);
     // get column names from first row of CSV file
-    $columns = fgetcsv($handle, 100000, $separator, '"', '\\');
+    $columns = pg_products_import_read_row($handle, $separator);
     
     // if file is empty
     if (!$columns) {
@@ -440,7 +440,7 @@ if (!$_POST) {
     $row_number = 1;
 
     // loops through all rows of data in CSV file
-    while ($row = fgetcsv($handle, 100000, $separator, '"', '\\')) {
+    while ($row = pg_products_import_read_row($handle, $separator)) {
         $row_number++;
         $row = pg_products_import_unguard_row($row);
 

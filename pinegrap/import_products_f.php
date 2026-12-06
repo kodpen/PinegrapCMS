@@ -49,6 +49,15 @@ function pg_products_import_unguard_row($row)
     return array_map('pg_csv_formula_unguard', (array) $row);
 }
 
+// One row of the import file, or false at its end. No line length limit: a
+// limit cut a cell past it (a long full description of a CSV export) and read
+// the rest of the line as a row of its own, so the description was stored
+// short and a product was made of its tail.
+function pg_products_import_read_row($handle, $separator)
+{
+    return fgetcsv($handle, 0, $separator, '"', '\\');
+}
+
 // Turn an uploaded spreadsheet into a CSV file and return its path.
 //
 // $sheet is the worksheet to read, 0 for the first: a workbook with more
