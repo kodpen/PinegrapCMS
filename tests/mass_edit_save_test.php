@@ -54,3 +54,20 @@ function test_mass_edit_find_replace_comes_back_to_the_grid_screen()
 	pg_assert_same(2, substr_count($source, "\$screen = pg_list_page_number(\$_POST['screen'] ?? 1);"), 'both saves read it');
 	pg_assert_same(2, substr_count($source, "'/mass_edit.php' . ((\$screen > 1) ? '?screen=' . \$screen : '')"), 'both saves go back to it');
 }
+
+// The grid save read every posted value as given: an array (page_title_1[]=x)
+// reached escape() and ended the request with a TypeError halfway through
+// the pages, and the site search switch stored any text in its 0/1 column.
+function test_mass_edit_grid_save_reads_only_text()
+{
+	$source = _test_mass_edit_save_source();
+
+	pg_assert_contains("\$posted_text = function (\$prefix) use (\$page_id) {", $source, 'one reader of the posted text');
+	pg_assert_contains("return is_string(\$value) ? \$value : null;", $source, 'only text is read');
+	foreach (array('page_title_', 'meta_description_', 'page_search_keywords_') as $prefix) {
+		pg_assert_contains("\$posted_text('" . $prefix . "')", $source, $prefix . ' goes through it');
+	}
+	pg_assert_false((bool) preg_match("/escape\\(\\\$_POST\\['(page_title|meta_description|page_search|page_search_keywords)_'/", $source), 'no raw post is written');
+	pg_assert_contains("in_array(\$posted_page_search, array('0', '1'), true)", $source, 'the switch stores 0 or 1 only');
+	pg_assert_contains("((int) \$posted_page_search !== (int) \$current_page_search)", $source, 'a NULL switch read as off is no change');
+}

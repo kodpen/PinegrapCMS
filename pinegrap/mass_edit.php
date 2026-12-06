@@ -621,6 +621,14 @@ if (!$_POST) {
 
         // A posted title or description over its 255 characters is not
         // saved; the page is named once in the notice.
+        // A posted value is text: an array (a request made by hand) would
+        // end the request in escape() halfway through the pages.
+        $posted_text = function ($prefix) use ($page_id) {
+            $value = $_POST[$prefix . $page_id] ?? null;
+
+            return is_string($value) ? $value : null;
+        };
+
         $too_long_for_column = function ($prefix) use ($row, &$page_too_long) {
             $value = $_POST[$prefix . $row['page_id']] ?? '';
 
@@ -669,9 +677,10 @@ if (!$_POST) {
         }
 
         //if page_title posted and posted page_title not equal to current one, update it.
+        $new_page_title = $posted_text('page_title_');
         if(
-            isset($_POST['page_title_' . $row['page_id']])
-            && $_POST['page_title_' . $row['page_id']] !== (string) $current_page_title
+            ($new_page_title !== null)
+            && $new_page_title !== (string) $current_page_title
             && !$too_long_for_column('page_title_'))
         {
             //count how many updated.
@@ -681,13 +690,14 @@ if (!$_POST) {
             if ($audit_before === null) {
                 $audit_before = pg_audit_fetch('page', $page_id);
             }
-            db("UPDATE page SET page_title = '" . escape($_POST['page_title_' . $row['page_id']]) . "', seo_analysis_current = '0' WHERE page_id = '" . e($page_id) . "'");
+            db("UPDATE page SET page_title = '" . escape($new_page_title) . "', seo_analysis_current = '0' WHERE page_id = '" . e($page_id) . "'");
         }
 
         //if page_meta_description posted and posted page_meta_description not equal to current one, update it.
-        if( 
-            isset($_POST['meta_description_' . $row['page_id']])
-            && $_POST['meta_description_' . $row['page_id']] !== (string) $current_page_meta_description
+        $new_page_meta_description = $posted_text('meta_description_');
+        if(
+            ($new_page_meta_description !== null)
+            && $new_page_meta_description !== (string) $current_page_meta_description
             && !$too_long_for_column('meta_description_'))
         {
             //count how many updated.
@@ -697,15 +707,17 @@ if (!$_POST) {
             if ($audit_before === null) {
                 $audit_before = pg_audit_fetch('page', $page_id);
             }
-            db("UPDATE page SET page_meta_description = '" . escape($_POST['meta_description_' . $row['page_id']]) . "', seo_analysis_current = '0' WHERE page_id = '" . e($page_id) . "'");
+            db("UPDATE page SET page_meta_description = '" . escape($new_page_meta_description) . "', seo_analysis_current = '0' WHERE page_id = '" . e($page_id) . "'");
         }
        
-        //if page_search posted and posted page_search not equal to current one, update it.
+        // if page_search posted and not equal to the current one, update it.
+        // The switch posts 0 or 1 (its hidden 0 first); a page whose column
+        // was never set (NULL) is off, so an unchanged 0 is no change.
+        $posted_page_search = $posted_text('page_search_');
         if(
-            isset($_POST['page_search_' . $row['page_id']])
-            && $_POST['page_search_' . $row['page_id']] != NULL
-            && $_POST['page_search_' . $row['page_id']] != ''
-            && $_POST['page_search_' . $row['page_id']] != $current_page_search){
+            in_array($posted_page_search, array('0', '1'), true)
+            && ((int) $posted_page_search !== (int) $current_page_search)){
+            $new_page_search = (int) $posted_page_search;
             //count how many updated.
             $count_change++;
             $count_page_search_changes++;
@@ -713,15 +725,14 @@ if (!$_POST) {
             if ($audit_before === null) {
                 $audit_before = pg_audit_fetch('page', $page_id);
             }
-            db("UPDATE page SET page_search = '" . escape($_POST['page_search_' . $row['page_id']]) . "', seo_analysis_current = '0' WHERE page_id = '" . e($page_id) . "'");
-
-            $new_page_search = $_POST['page_search_' . $row['page_id']];
+            db("UPDATE page SET page_search = '" . $new_page_search . "', seo_analysis_current = '0' WHERE page_id = '" . e($page_id) . "'");
         }
 
         //if page_search_keywords posted and posted page_search_keywords not equal to current one, update it.
+        $posted_page_search_keywords = $posted_text('page_search_keywords_');
         if(
-            isset($_POST['page_search_keywords_' . $row['page_id']])
-            && $_POST['page_search_keywords_' . $row['page_id']] !== (string) $current_page_search_keywords)
+            ($posted_page_search_keywords !== null)
+            && $posted_page_search_keywords !== (string) $current_page_search_keywords)
         {
 
             //count how many updated.
@@ -731,9 +742,9 @@ if (!$_POST) {
             if ($audit_before === null) {
                 $audit_before = pg_audit_fetch('page', $page_id);
             }
-            db("UPDATE page SET page_search_keywords = '" . escape($_POST['page_search_keywords_' . $row['page_id']]) . "', seo_analysis_current = '0' WHERE page_id = '" . e($page_id) . "'");
+            db("UPDATE page SET page_search_keywords = '" . escape($posted_page_search_keywords) . "', seo_analysis_current = '0' WHERE page_id = '" . e($page_id) . "'");
 
-            $new_page_search_keywords = $_POST['page_search_keywords_' . $row['page_id']];
+            $new_page_search_keywords = $posted_page_search_keywords;
         }
 
         if ($audit_before !== null) {
