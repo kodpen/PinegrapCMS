@@ -55,7 +55,7 @@ function test_report_tables_percent_follows_panel_language()
 		pg_assert_false((bool) preg_match("/\\) \\. '%</", $source), $screen . ': a percent sign glued after a number');
 	}
 
-	pg_assert_contains("h(lang(array('string' => '{var:1}%', 'vars' => pg_format_number(100, 2))))", report_tables_links_source('view_visitor_report.php'), 'view_visitor_report.php: Grand Total percent');
+	pg_assert_contains("h(lang(array('string' => '{var:1}%', 'vars' => pg_format_number(pg_visitor_report_share(\$grand_count, \$grand_count), 2))))", report_tables_links_source('view_visitor_report.php'), 'view_visitor_report.php: Grand Total percent');
 	pg_assert_contains('h(pg_order_report_share_text($grand_count, $grand_count))', report_tables_links_source('view_order_report.php'), 'view_order_report.php: Grand Total percent');
 	pg_assert_contains("return lang(array('string' => '{var:1}%',", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/order_report.php'), 'the order report share keeps the template');
 
