@@ -12,6 +12,7 @@ module: widgets_affiliate_sign_up
 
 ## How is the form filled?
 - First visit: the contact's business address, company and website (`pg_aff_prefill()`), the site's default country. After a refused post: the liveform's values; the Messages node `affiliate_sign_up_form` prints its errors.
+- Whose values: the account of the session's user id (`pg_session_user_id()`), never the session's username copy; nobody's in an e-mail body or a Preview as a signed-out visitor (before, the operator's own address showed there), the sample account's in a Preview as a signed-in one (bug hunt).
 - The website box opens empty, never with the classic page's "http://" (`pg_aff_website_box()`, also on a refused post): the starter's box is `type="url"` and the browser refused to send a form holding a bare scheme ("Please enter a URL."), so an applicant without a website could not apply (bug hunt). The handler stores an empty box as no website.
 - Country and state as the shipping address widget does them (`_pg_sa_state_controls()`, `pg_sa_state_script()`). The terms box is dropped without a terms page, required with one. Flags `has_terms`, `no_terms`; tokens `__submit_button_label`, `__terms_url`.
 

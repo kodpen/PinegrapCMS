@@ -261,10 +261,18 @@ function _render_system_widget_affiliate_sign_up_form($tree_json, $widget_id, $c
     }
     $names = array_keys(pg_aff_prefill(null));
     if (!$lf->field_in_session('submit')) {
+        // The viewer's own contact: nobody's in an e-mail body or for a
+        // signed-out visitor (a Preview's included), the sample account's in
+        // a Preview, else the account of the session's user id. The session's
+        // username is a copy taken at sign-in that a rename leaves stale.
         $contact = null;
-        if ($mode !== 'background' && isset($_SESSION['sessionusername']) && (string)$_SESSION['sessionusername'] !== '') {
-            $contact = db_item("SELECT contacts.* FROM user LEFT JOIN contacts ON contacts.id = user.user_contact
-                WHERE user.user_username = '" . e((string)$_SESSION['sessionusername']) . "'");
+        if ($mode !== 'background' && _pg_acct_signed_in()) {
+            if (pg_preview_as_viewer()['sample']) {
+                $contact = pg_preview_as_sample_account()['contact'];
+            } elseif (($user_id = pg_session_user_id(isset($_SESSION) ? $_SESSION : null)) > 0) {
+                $contact = db_item("SELECT contacts.* FROM user LEFT JOIN contacts ON contacts.id = user.user_contact
+                    WHERE user.user_id = '" . (int)$user_id . "'");
+            }
         }
         $values = pg_aff_prefill($contact);
     } else {
