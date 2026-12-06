@@ -238,6 +238,7 @@
 - design-template-construction.md: Construction Firm template 2.1.0 (pinegrap-construction): services, a projects portfolio collection, quote requests and careers followed from the account, News, no shop, pcn- look, tests.
 - design-template-contrast-planetarium-zoo.md: Planetarium to Zoo: User Styles keep palette text readable on dark grey and soft-tint sections in every palette; vet red and zoo green readable; store's User Styles
 - design-template-courses-blocks.md: The Online Courses template's course blocks (TR3): progress, lessons, Mark as done and My courses on its classroom, lesson and My Courses pages; Courses switched on; no course row made
+- design-template-courses-theme.md: Online Courses template 1.2.1 (courses-1): what was fixed so its pages follow the palette and the look, what keeps a fixed colour and why, what was opened on a sandbox, the tests
 - design-template-courses.md: Online Courses template (pinegrap-courses): courses as products granting a private folder, lessons as pages, the course blocks, membership library, enrolment and assignments, pco- look, tests.
 - design-template-coworking-calendar-renewal.md: Coworking 2.1.0 (TR28, #13496): the event calendar with a page per date, the Open Membership renewed monthly as a subscription, My Subscriptions on My Account, features
 - design-template-coworking-pages.md: Coworking template 2.0.0: home, plans and amenities on the palette blocks (workspace hero, spaces to hire, floor directory, alternating features), builders, motion, tests
@@ -447,6 +448,7 @@
 - designer-blocks-conference.md: The Conference block family (conference- prefix): opening hero with a badge on its lanyard, day agenda with parallel sessions, speaker line-up as a poster; blocks placed instead; tests
 - designer-blocks-construction.md: The Construction block family (construction- prefix, own palette group): site board hero, project progress, neighbour notice; general blocks placed instead; rules, test
 - designer-blocks-course.md: The course block family (course- prefix, Courses group): four hidden blocks filled by pg_course.js, the marks it reads, canvas and Preview rows, test
+- designer-blocks-courses.md: The Online Courses block family (courses- prefix, own palette group "Online Courses"): classroom hero, syllabus with enrol card; general blocks placed instead; rules, test
 - designer-blocks-coworking.md: The coworking- block family (Coworking group): the workspace hero, what it reuses instead (spaces, plans, amenities, floors), its pg-cw-* rules, its test
 - designer-blocks-cta.md: General CTA blocks in a family file (cta- prefix, core Marketing group): the sticky bar; where it sticks, its rule, who uses it
 - designer-blocks-dealership.md: The Car Dealership block family (dealership- prefix, own palette group): showroom panel, stock finder, three ways in; general blocks placed instead; rules, test

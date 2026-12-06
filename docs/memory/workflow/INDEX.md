@@ -50,6 +50,7 @@
 - bug-hunt-areas-accounting-settings-rows.md: Bug hunt of Site Settings › Accounting folded rows (2026-12-06, #13898): the four faults fixed and what read clean
 - bug-hunt-areas-accounting-sync.md: Bug hunt of the accounting sync (2026-11-29): the queue, the Events card, Xero's and QuickBooks' drivers and providers; the two faults fixed, what read clean
 - bug-hunt-areas-ad-conversions.md: The bug hunt in the ad conversions (agent channel request 3045, 2026-11-26): what was fixed, what was read clean against the consent rule, what is left
+- bug-hunt-areas-add-theme-design-file.md: Bug hunt of Create Theme (add_theme_file.php) and Upload Design Files (add_design_file.php), 2026-12-06, PR #14070: three faults fixed, what read clean, what was left
 - bug-hunt-areas-address-autocomplete.md: Bug hunt of address autocomplete (2026-12-02): what was read, the four faults fixed (state match, stale state, İl in the İlçe box, stale list), what read clean, issue #12866
 - bug-hunt-areas-ads-ad-regions.md: The bug hunt in Ads and ad regions (2026-12-04): what was fixed, what was read clean, the issue it opened, what is left
 - bug-hunt-areas-advanced-filters.md: Bug hunt of the list screens' Advanced Filters (2026-12-06, #13909): Submitted Forms reopened on stale forms and the shipping report's 2000/2030 links fixed, what read clean
