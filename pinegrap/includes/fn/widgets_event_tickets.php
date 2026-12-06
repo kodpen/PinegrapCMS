@@ -86,7 +86,7 @@ function pg_event_tickets_account_view(array $rows, $key, $base, $date_format)
             'valid'        => $valid,
             'titles'       => (string) $row['titles'],
             'url'          => $base . '?o=' . (int) $row['id'] . '&t=' . $token,
-            'count_label'  => lang(array('string' => '{var:1} tickets', 'vars' => array($count))),
+            'count_label'  => lang(array('string' => '{var:1} ticket{suffix:1}', 'vars' => array($count), 'suffix' => ($count === 1) ? '' : 's')),
             'state_label'  => ($valid > 0) ? lang(array('string' => '{var:1} valid', 'vars' => array($valid))) : lang('None valid'),
             'tone'         => ($valid > 0) ? 'success' : 'secondary',
         );

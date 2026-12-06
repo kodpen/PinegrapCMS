@@ -1,0 +1,39 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for the my account widget's tickets section
+ * (includes/fn/widgets_event_tickets.php): the words of each order's row
+ * and the names its query falls back on.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_tickets.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/widgets_event_tickets.php');
+
+function event_tickets_account_test_view($tickets, $valid)
+{
+	return pg_event_tickets_account_view(array(
+		array('id' => 41, 'order_number' => '12340', 'order_date' => 1763460000, 'tickets' => $tickets, 'valid' => $valid, 'titles' => 'Jazz night'),
+	), str_repeat('ab', 32), '/tickets.php', 'j/n/Y');
+}
+
+// An order of one ticket said "1 tickets" in the section and the list.
+function test_event_tickets_account_one_ticket_is_singular()
+{
+	$one = event_tickets_account_test_view(1, 1);
+	pg_assert_same('1 ticket', $one[0]['count_label'], 'one ticket');
+	pg_assert_contains('1 ticket<', pg_event_tickets_account_html($one), 'the section says one ticket');
+	pg_assert_same('1 ticket', pg_sw_list_account_ticket_rows(7, $one)['account.tickets'][7][0]['__tickets_count_label'], 'and the list');
+
+	$two = event_tickets_account_test_view(2, 0);
+	pg_assert_same('2 tickets', $two[0]['count_label'], 'two tickets');
+}
