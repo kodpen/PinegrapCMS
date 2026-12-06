@@ -414,6 +414,25 @@ function pg_calendar_event_form_location_bookings($location_id, $calendar_event_
         }
     }
 
+    return pg_calendar_event_form_booking_windows($events, $exceptions, $from, $until);
+}
+
+/**
+ * The times a location is held from $from to $until by the given events
+ * (pg_calendar_event_form_location_bookings() reads them): a repeating event
+ * expanded only up to $until without the instances removed from the
+ * calendar, the first one included, as check_calendar_event_location_availability()
+ * and the calendar leave them out; a one-off event whole, whatever exception
+ * rows were left from when it repeated. Pure.
+ *
+ * @param array $events     id => calendar_events row
+ * @param array $exceptions event id => array(instance number => true)
+ * @param int   $from       timestamp
+ * @param int   $until      timestamp
+ * @return array  array(start timestamp, end timestamp, event id) per booking
+ */
+function pg_calendar_event_form_booking_windows(array $events, array $exceptions, $from, $until)
+{
     $until_date = date('Y-m-d', $until);
     $windows = array();
 
@@ -421,7 +440,8 @@ function pg_calendar_event_form_location_bookings($location_id, $calendar_event_
         $start_date = substr((string) $event['start_time'], 0, 10);
 
         // An unknown repeat type was never expanded: the event alone.
-        $repeats = (((string) $event['recurrence'] === '1') && in_array((string) $event['recurrence_type'], array('day', 'week', 'month', 'year'), true))
+        $repeating = ((string) $event['recurrence'] === '1');
+        $repeats = ($repeating && in_array((string) $event['recurrence_type'], array('day', 'week', 'month', 'year'), true))
             ? (int) $event['recurrence_number'] : 0;
 
         $dates = pg_calendar_event_recurrence_dates($start_date, $repeats, $event['recurrence_type'], array(
@@ -435,7 +455,7 @@ function pg_calendar_event_form_location_bookings($location_id, $calendar_event_
         ), $event['recurrence_month_type'], $until_date);
 
         foreach ($dates as $i => $date) {
-            if (($i > 0) && isset($exceptions[$id][(string) $i])) {
+            if ($repeating && isset($exceptions[$id][(string) $i])) {
                 continue;
             }
 

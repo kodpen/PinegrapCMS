@@ -1435,6 +1435,41 @@ function pg_calendar_event_exception_number_ok($recurrence_number, $recurrence, 
 }
 
 /**
+ * The start and end of one instance of a repeating event, as the Unremove
+ * link's room check (update_calendar_event_exception.php) compares them
+ * with the location's other bookings. The date comes from
+ * pg_calendar_occurrence_date() and the times from
+ * pg_calendar_occurrence_window(), as the calendar and the event form
+ * count them, so an overnight or multi-day instance ends on its real last
+ * day. Pure.
+ *
+ * @param array $event             calendar_events row: start_time, end_time,
+ *                                 recurrence_type, recurrence_month_type,
+ *                                 recurrence_day_sun..sat
+ * @param int   $recurrence_number the instance, 0 for the first
+ * @return string[] array(start, end), 'Y-m-d H:i:s'
+ */
+function pg_calendar_event_exception_unremove_window(array $event, $recurrence_number)
+{
+    $days = array();
+
+    foreach (array('sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat') as $day) {
+        $days[$day] = (int) ($event['recurrence_day_' . $day] ?? 0);
+    }
+
+    $date = pg_calendar_occurrence_date(
+        substr((string) $event['start_time'], 0, 10),
+        (string) ($event['recurrence_type'] ?? ''),
+        (string) ($event['recurrence_month_type'] ?? ''),
+        $days,
+        (int) $recurrence_number);
+
+    $window = pg_calendar_occurrence_window($date, $event['start_time'], $event['end_time']);
+
+    return array(date('Y-m-d H:i:s', $window[0]), date('Y-m-d H:i:s', $window[1]));
+}
+
+/**
  * A calendar event as an .ics file (pure), the answer of a calendar event
  * view page to ?icalendar=true. Text values are escaped and long lines
  * folded (pg_booking_ics_escape(), pg_booking_ics_fold()), so a comma, a

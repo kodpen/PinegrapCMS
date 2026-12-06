@@ -396,3 +396,44 @@ function test_calendar_event_form_refuses_more_than_999_repeats_with_a_message()
 	pg_assert_same('3', pg_calendar_event_repeat_number_maxlength(''));
 	pg_assert_same('9', pg_calendar_event_repeat_number_maxlength('100000000'), 'a larger stored count is shown whole, not cut by the mask');
 }
+
+// A stored event as pg_calendar_event_form_location_bookings() reads it.
+function _calendar_event_form_test_booked($id, $start, $end, $recurrence, $repeats)
+{
+	return array(
+		'id' => (string) $id,
+		'start_time' => $start,
+		'end_time' => $end,
+		'recurrence' => (string) $recurrence,
+		'recurrence_number' => (string) $repeats,
+		'recurrence_type' => 'week',
+		'recurrence_month_type' => 'day_of_the_month',
+		'recurrence_day_sun' => '0', 'recurrence_day_mon' => '0', 'recurrence_day_tue' => '0', 'recurrence_day_wed' => '0',
+		'recurrence_day_thu' => '0', 'recurrence_day_fri' => '0', 'recurrence_day_sat' => '0',
+	);
+}
+
+function test_calendar_event_form_booking_windows_leave_out_a_removed_first_instance()
+{
+	// Weekly from 2 November, its first instance removed from the calendar:
+	// that week the room is free, as the one-off check and the calendar read it.
+	$events = array('7' => _calendar_event_form_test_booked(7, '2026-11-02 10:00:00', '2026-11-02 12:00:00', 1, 2));
+	$windows = pg_calendar_event_form_booking_windows($events, array('7' => array('0' => true)),
+		strtotime('2026-11-01 00:00:00'), strtotime('2026-11-30 00:00:00'));
+
+	pg_assert_same(array(
+		array(strtotime('2026-11-09 10:00:00'), strtotime('2026-11-09 12:00:00'), '7'),
+		array(strtotime('2026-11-16 10:00:00'), strtotime('2026-11-16 12:00:00'), '7'),
+	), $windows);
+}
+
+function test_calendar_event_form_booking_windows_keep_a_one_off_event_with_old_exceptions()
+{
+	// A one-off event keeps the room whatever exception rows were left from
+	// when it repeated.
+	$events = array('8' => _calendar_event_form_test_booked(8, '2026-11-02 10:00:00', '2026-11-02 12:00:00', 0, 0));
+	$windows = pg_calendar_event_form_booking_windows($events, array('8' => array('0' => true)),
+		strtotime('2026-11-01 00:00:00'), strtotime('2026-11-30 00:00:00'));
+
+	pg_assert_same(array(array(strtotime('2026-11-02 10:00:00'), strtotime('2026-11-02 12:00:00'), '8')), $windows);
+}
