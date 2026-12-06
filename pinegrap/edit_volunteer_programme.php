@@ -513,6 +513,10 @@ if ($vp_view === 'shifts') {
     $vp_board_bar = array(
         'primary' => array(
             '<button type="button" class="pg-button pg-button-fill" data-pg-vp-drawer="vs_add"' . ($vp['roles'] ? '' : ' disabled') . '><i class="bi bi-plus-circle" aria-hidden="true"></i>' . h(lang('Add shift')) . '</button>',
+        ),
+        // Below 768 px the head row never wraps: the other buttons go to
+        // the tools row, which scrolls, or three buttons ran off a phone.
+        'secondary' => array(
             '<button type="submit" form="vp_state_form" name="submit_copy_week" value="1" class="pg-button pg-button-quiet"><i class="bi bi-copy" aria-hidden="true"></i>' . h(lang('Copy last week')) . '</button>',
         ),
         'grow' => pg_volunteer_board_week_html($vp, $vp_monday, $vp_place),
@@ -565,8 +569,9 @@ echo pg_page_shell(array(
     ' . pg_screen_toolbar(array(
         'primary' => ($vp_view === 'applications')
             ? array('<button type="submit" form="vp_people_form" name="submit_approve_selected" value="1" class="pg-button pg-button-fill"' . ($vp_applied ? '' : ' disabled') . '><i class="bi bi-check2-circle" aria-hidden="true"></i>' . h(lang('Approve selected')) . '</button>', $vp_state_button)
-            : (($vp_view === 'shifts') ? array_merge($vp_board_bar['primary'], array($vp_state_button))
+            : (($vp_view === 'shifts') ? $vp_board_bar['primary']
             : (($vp_view === 'hours') ? array('<button type="submit" form="vp_hours_form" name="submit_hours_approve_selected" value="1" class="pg-button pg-button-fill"' . ($vp_hours_queue ? '' : ' disabled') . '><i class="bi bi-check2-circle" aria-hidden="true"></i>' . h(lang('Approve selected')) . '</button>', $vp_state_button) : $vp_state_button)),
+        'secondary' => ($vp_view === 'shifts') ? array_merge($vp_board_bar['secondary'], array($vp_state_button)) : array(),
         'grow' => $vp_board_bar['grow'] ?? '',
         'search' => $vp_board_bar['search'] ?? '',
         'view' => '<span class="pg-seg" role="group" aria-label="' . h(lang('Programme')) . '">' . $vp_tab('shifts', lang('Shifts')) . $vp_tab('applications', lang('Applicants'), count($vp_applied)) . $vp_tab('volunteers', lang('Volunteers'), count($vp_volunteers)) . $vp_tab('hours', lang('Hours')) . $vp_tab('report', lang('Report')) . ($vp_staff ? $vp_tab('setup', lang('Set-up')) : '') . '</span>',
