@@ -366,6 +366,15 @@ function pg_feedback_survey_input(array $post, array $known, $touchpoint)
 
         if (($extra['type'] === 'choice') && (count($extra['choices'][$first] ?? array()) < 2)) {
             $errors[] = lang(array('string' => 'Give "{var:1}" at least two choices, split by commas.', 'vars' => array($label_first)));
+        } elseif ($extra['type'] === 'choice') {
+            // An answer is stored as the first language's choice at the same
+            // place, so every language lists as many, in the same order.
+            foreach ($extra['choices'] as $list) {
+                if (count($list) !== count($extra['choices'][$first])) {
+                    $errors[] = lang(array('string' => 'Give "{var:1}" as many choices in every language as in the first, in the same order.', 'vars' => array($label_first)));
+                    break;
+                }
+            }
         }
 
         $texts['extra'][] = $extra;

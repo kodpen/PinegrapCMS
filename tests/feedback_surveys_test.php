@@ -82,7 +82,7 @@ function test_feedback_surveys_input_reads_the_form()
 		'filter' => array('service' => '3', 'stray' => 'x'), 'delay_amount' => '2', 'delay_unit' => 'days',
 		'question' => array('tr' => 'Nasıldı?', 'en' => '', 'de' => 'Wie?'), 'comment' => array('tr' => 'Neden?'),
 		'extra' => array(
-			array('type' => 'choice', 'label' => array('tr' => 'Şube', 'en' => 'Branch'), 'choices' => array('tr' => 'Kadıköy, Beşiktaş', 'en' => 'East')),
+			array('type' => 'choice', 'label' => array('tr' => 'Şube', 'en' => 'Branch'), 'choices' => array('tr' => 'Kadıköy, Beşiktaş', 'en' => 'East, West')),
 			array('type' => 'text', 'label' => array('tr' => '', 'en' => 'Only English')),
 		),
 	);
@@ -102,7 +102,7 @@ function test_feedback_surveys_input_reads_the_form()
 	pg_assert_same(2880, $survey['delay_minutes'], 'two days');
 	pg_assert_same(array('tr' => 'Nasıldı?'), $survey['texts']['question'], 'empty and unknown languages are left out');
 	pg_assert_same(1, count($survey['texts']['extra']), 'a question without the first language\'s label is dropped');
-	pg_assert_same(array('tr' => array('Kadıköy', 'Beşiktaş'), 'en' => array('East')), $survey['texts']['extra'][0]['choices'], 'choices per language');
+	pg_assert_same(array('tr' => array('Kadıköy', 'Beşiktaş'), 'en' => array('East', 'West')), $survey['texts']['extra'][0]['choices'], 'choices per language');
 }
 
 function test_feedback_surveys_input_refuses()
@@ -203,4 +203,19 @@ function test_feedback_surveys_sent_after_words_singular()
 	$periodic = pg_feedback_survey_start('periodic');
 	$periodic['filter']['every'] = 1;
 	pg_assert_same('Every month', pg_feedback_sent_after_words($periodic), 'every month');
+}
+
+// A visitor's choice is stored as the first language's choice at the same
+// place, so another language's list must hold as many choices: with fewer a
+// visitor of it could not pick the rest, with more the stored answer was a
+// word of their language the results never group with the others.
+function test_feedback_surveys_input_refuses_uneven_choices()
+{
+	$known = feedback_surveys_test_known();
+	$extra = array('type' => 'choice', 'label' => array('tr' => 'Şube', 'en' => 'Branch'), 'choices' => array('tr' => 'Kadıköy, Beşiktaş, Üsküdar', 'en' => 'East, West'));
+	$errors = pg_feedback_survey_input(array('name' => 'X', 'extra' => array($extra)), $known, 'booking')['errors'];
+	pg_assert_same(1, count($errors), 'two English choices for three Turkish ones are refused');
+
+	$extra['choices']['en'] = '';
+	pg_assert_same(array(), pg_feedback_survey_input(array('name' => 'X', 'extra' => array($extra)), $known, 'booking')['errors'], 'a language without choices shows the first language\'s');
 }
