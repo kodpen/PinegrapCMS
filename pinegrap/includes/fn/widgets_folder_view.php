@@ -102,9 +102,9 @@ function pg_fv_settings($row, $cfg)
  * itself, so the levels stay), then, when the visitor may view the folder,
  * its pages and its files. An archived folder shows nothing; the page
  * shown is left out at every level. A folder offline (the Recycle Bin, a
- * folder in it, the Drafts folder) shows nothing either, like an archived
- * one. A folder row's key is its id, a page's
- * and a file's is empty, so a list in their row lists nothing.
+ * folder in it, the Drafts folder, the Workspace's folder) shows nothing
+ * either, like an archived one. A folder row's key is its id, a page's and
+ * a file's is empty, so a list in their row lists nothing.
  *
  * @param int   $root_id the page's folder
  * @param array $data    as _pg_fv_read() reads it: 'folders' (parent id =>
@@ -195,16 +195,22 @@ function pg_fv_flags($settings, $top, $start)
 /**
  * The folders whose content is not on the site: the Recycle Bin and every
  * folder in it (get_page.php refuses their pages as archived to anybody who
- * may not edit them) and the Drafts folder (pages not published yet).
+ * may not edit them) and the Drafts folder (pages not published yet). The
+ * Workspace's folder is left out the same way: it holds conversation and
+ * note files that get_file.php refuses by address to staff and to anybody
+ * who does not read the channel or the note. A folder below one of these is
+ * never walked, so it needs no id here.
  *
- * @param int[] $bin_ids  pg_recycle_bin_folder_ids()
- * @param int   $draft_id pg_page_draft_folder_id(), 0 for none
+ * @param int[] $bin_ids      pg_recycle_bin_folder_ids()
+ * @param int   $draft_id     pg_page_draft_folder_id(), 0 for none
+ * @param int   $workspace_id pg_workspace_folder_id(), 0 for none
  * @return int[]
  */
-function pg_fv_offline_folder_ids($bin_ids, $draft_id)
+function pg_fv_offline_folder_ids($bin_ids, $draft_id, $workspace_id = 0)
 {
     $ids = array_map('intval', (array)$bin_ids);
     if ((int)$draft_id > 0) $ids[] = (int)$draft_id;
+    if ((int)$workspace_id > 0) $ids[] = (int)$workspace_id;
     $ids = array_values(array_unique($ids));
     sort($ids);
     return $ids;
@@ -232,7 +238,8 @@ function _pg_fv_read($root_id, $include_pages, $include_files)
     $data = array('folders' => array(), 'pages' => array(), 'files' => array(), 'view' => array(), 'offline' => array());
     $offline = pg_fv_offline_folder_ids(
         function_exists('pg_recycle_bin_folder_ids') ? pg_recycle_bin_folder_ids() : array(),
-        function_exists('pg_page_draft_folder_id') ? pg_page_draft_folder_id(false) : 0);
+        function_exists('pg_page_draft_folder_id') ? pg_page_draft_folder_id(false) : 0,
+        function_exists('pg_workspace_folder_id') ? pg_workspace_folder_id() : 0);
     $data['offline'] = array_fill_keys($offline, true);
     if (isset($data['offline'][(int)$root_id])) return $data;
     $hidden = "'" . implode("', '", array_map('e', pg_fv_hidden_page_types())) . "'";

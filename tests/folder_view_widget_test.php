@@ -153,3 +153,21 @@ function test_folder_view_widget_files_sql_leaves_out_dkim_key()
 {
 	pg_assert_true(strpos(pg_fv_files_sql(7), "(LOWER(name) <> 'dkim.key')") !== false, 'no signing key');
 }
+
+// The Workspace's folder holds conversation and note files, refused by
+// address to staff and to anybody who does not read the channel or the
+// note (get_file.php), so it is left out with what is below it.
+function test_folder_view_widget_leaves_out_workspace_folder()
+{
+	pg_assert_same(array(7, 8, 12), pg_fv_offline_folder_ids(array(7), 8, 12), 'with the Workspace folder');
+	pg_assert_same(array(7), pg_fv_offline_folder_ids(array(7), 0, 0), 'no Workspace folder yet');
+	$data = _folder_view_test_data();
+	$data['folders'][1][] = array('id' => 12, 'name' => 'Workspace', 'archived' => 0, 'access' => 'private');
+	$data['folders'][12] = array(array('id' => 13, 'name' => 'support-42', 'archived' => 0, 'access' => 'private'));
+	$data['files'][13] = array(array('name' => 'passport.jpg', 'description' => '', 'design' => 0));
+	$data['view'] += array(12 => true, 13 => true);
+	$data['offline'] = array(12 => true);
+	$rows = pg_sw_list_folder_view_rows(1, $data, 11, '/');
+	pg_assert_false(isset($rows[12]) || isset($rows[13]), 'no conversation file');
+	pg_assert_same(4, count($rows[1]), 'nor its folder');
+}
