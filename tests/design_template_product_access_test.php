@@ -58,7 +58,8 @@ function test_tpl_product_access_membership()
 function test_tpl_folders_before_catalog_and_membership_access()
 {
 	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/designer.php');
-	pg_assert_true(strpos($src, "array('public', 'private', 'registration', 'membership')") !== false, 'membership folder access accepted');
+	pg_assert_true(strpos($src, 'pg_dtc_folder_access(isset($d[\'access\'])') !== false, 'folder access read through the shared helper');
+	pg_assert_same('membership', pg_dtc_folder_access('membership'), 'membership folder access accepted');
 	$folders = strpos($src, '$folders = _pg_tpl_folders($tpl');
 	$catalog = strpos($src, '$catalog = _pg_tpl_catalog($tpl, (int)$user[\'id\'], $root_group, $folders)');
 	pg_assert_true($folders !== false && $catalog !== false && $folders < $catalog, 'folders made before the catalog and passed to it');
