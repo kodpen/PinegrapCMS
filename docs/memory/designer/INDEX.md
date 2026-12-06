@@ -311,6 +311,7 @@
 - design-template-marina-map.md: Marina template 2.1.0 (TR35): the Map of places block over the Harbour Places list on the Arriving page, the Add a Place to the Map form seeded with four places, its links, the features forms and maps
 - design-template-marina-pages.md: Marina template 2.0.0: home, berths, the kind pages and arriving on the Marina blocks: the builders, each page's composition, motion, what left, the test
 - design-template-marina.md: Marina template (pinegrap-marina): kinds of berth, rates as words, Charter Boats and Events collections, berth requests, charter enquiries, event entries, no shop, pmn- look, tests.
+- design-template-market-pages.md: Marketplace template 1.2.0 (market-2): home, sell page and maker page on the Marketplace block family, the motion, the sandbox theme check, the test
 - design-template-market-reviews-favourites.md: Marketplace template 1.1.0 (TR6): product reviews with stars under every product, the Favourites page and its links, the market's Google reviews under the home page's promises, its features
 - design-template-market-theme.md: Marketplace template 1.1.1 (market-1): what was fixed so its pages follow the palette and the look, what keeps a fixed colour and why, what was opened on a sandbox, the tests
 - design-template-market.md: Marketplace template (pinegrap-market): makers as a Sellers collection beside the store's catalog, one cart, maker applications and order help followed from the account, pmk- look, tests.
@@ -372,7 +373,8 @@
 - design-template-sportsclub-pages.md: Sports Club template 2.0.0: home, fixtures, results and teams on its palette blocks (match day, league table, squad by position), blocks.php, motion, tests
 - design-template-sportsclub-refresh.md: Sports Club 2.1.0 (TR44, #13502): trial session booking page, club calendar and event page with tickets, product reviews with stars, features and booking key
 - design-template-sportsclub.md: Sports Club template (pinegrap-sportsclub): teams as data, players, matches and events as collections, academy and trial requests, kit, tickets and memberships, psp- look, tests.
-- design-template-store-reviews-affiliate.md: Store template 1.3.0 (TR8): Google Reviews as a home page section inside the widget, the affiliate sign-up page and its links, why the affiliate programme stays off
+- design-template-store-reviews-affiliate.md: Store template 1.3.0 (TR8): Google Reviews on the home page, the affiliate sign-up page and its links, why the programme stays off; 1.3.1 theme pass
+- design-template-store-theme.md: Online Store template 1.3.1 (store-1): what was fixed so its pages follow the palette and the look, what keeps a fixed colour and why, what was opened on a sandbox, the tests
 - design-template-suggested-theme.md: A template's `palettes` (up to three) and `looks` (up to two) (TF5, #13274): the first pair worn at Publish, designer/template_theme, the test
 - design-template-text-contrast.md: Text colours and names in the hello-pinegrap and pinegrap-playground templates: no faded text, no primary text on grey sections, one owner name, Parola wording.
 - design-template-theatre-pages.md: Theatre 2.0.0 (theatre-2): home, season, a production's page, visit and hire on the Theatre blocks and Spaces to Hire; builders, data, motion, what the preview cannot draw, tests
@@ -400,7 +402,7 @@
 - design-templates-standard-pages.md: What every design template carries: account, inbox, staff and blog pages under fixed keys, sample records, the support-center search sections, e-mail pages, settings keys checked against the renderer.
 - design-theme-dark-lines.md: Dark mode lines and text: a dark palette colour lifted to 3:1 for outlines, focus and range (#9057); the readable text shade for bg-body-tertiary; danger red as #ea868f (#9097)
 - design-theme-look-and-palette.md: A visual design's look and colour palette (style.style_look / style_palette, 2026.4.5): values, the stylesheets and their load order on site, canvas and preview, tokens for new component styles. [decision: decisions-made-product-44.md]
-- design-theme-look-drawing.md: The small drawing of a look (pg_design_look_drawing() and its twin _sdLookDrawing()): what it draws from the preview row, where it shows, the twin test
+- design-theme-look-drawing.md: The small drawing of a look (_sdLookDrawing() in the editor, the Themes tab's head row): what it draws from the preview row, where it shows, its test
 - design-theme-new-palettes-drawing.md: The drawing of plan template-refresh's TF3: twelve palettes of four colours (primary, secondary, paper, accent) and three looks (Pill, Layered, Paper), with their values [decision: decisions-made-product-156.md]
 - design-theme-pale-colours.md: A palette colour too pale for a white page (Silver, Electric Blue's second colour): outline button border, focus ring, tick, radio dot and switch knob drawn in its readable shade
 - design-theme-paper-accent.md: A palette's optional paper and accent (TF3 of plan template-refresh): what the stylesheet writes, the bridge's body and accent rules, the new palettes listed first, the looks Pill, Layered and Paper [decision: decisions-made-product-156.md]
@@ -502,6 +504,7 @@
 - designer-blocks-skiresort.md: The Ski Resort block family (skiresort- prefix, its own palette group): the five blocks, what each draws, its pg-ski-* rules, why the pass cards are not a pricing or compare block, its test
 - designer-blocks-social.md: Social Community block family (social-, own group): community hero with a photo mosaic, feed post with trending tags, member profile with a photo grid; blocks placed instead; test [decision: decisions-made-product-24.md]
 - designer-blocks-sportsclub.md: The Sports Club block family (sportsclub-): match day, fixtures and results, league table, squad by position; what a club places instead; rules; test
+- designer-blocks-store.md: Online Store block family (store-, own group): campaign hero with two offers, shop the look with numbered pins, bought together set; blocks placed instead; test
 - designer-blocks-theatre.md: The Theatre block family (theatre- prefix): curtain up with tonight's running order, season playbill, seat plan in price bands, cast and creatives; blocks placed instead; tests
 - designer-blocks-travel.md: The Travel block family (travel- prefix, own palette group): day-by-day itinerary, destination guide; general blocks placed instead; rules, test
 - designer-blocks-veterinary.md: The Veterinary block family (veterinary- prefix): pet picker hero, pet health passport, pet age chart with life stages; general blocks placed instead; rules, test
@@ -1183,12 +1186,14 @@
 - tag-cloud-widget.md: Tag Cloud widget (tag_cloud_region): the classic <tcloud> region in the designer; which keywords, their order, size and weight, the search links, translation, what is left out.
 - text-inner-elements.md: Elements written inside a heading, paragraph, link or span text (span, strong, a, badge, icon) are picked by themselves on the canvas and in the overview, and edited through the text.
 - theme-picker-catalogue.md: Theme picker catalogue (sdDesign.themes): look families, palette tones, the twelve ready pairs, a template's pairs, a palette's dark colours
+- theme-picker-data.md: Theme picker lists: which look is in which family chip (Soft, Sharp, Classic, Plain), which palette in which tone chip, the twelve ready pairs, a template's pairs, a pair's name [decision: decisions-made-product-177.md]
 - theme-picker-designer-drawer.md: The Page Design Studio's theme drawer (TP5): the top bar's "Theme" button, the drawer with the theme picker, a press worn on the canvas, "Undo" and "Done"
 - theme-picker-drawing.md: The drawing of the theme picker the owner answered on 2026-12-06 (theme-picker-drawing/picker.html): its three boards, what each shows, how it is rendered and rebuilt [decision: decisions-made-product-177.md]
 - theme-picker-install.md: The installer's Design step wears the theme picker: "Theme" with the pair's name, four ready-theme cards (cardsOnly), "All themes" opening the whole picker in a dialog; what it posts is unchanged
 - theme-picker-new-design.md: The New design window's Template tab wears the theme picker (TP4, #14053): the "Theme" row, "Change", the first card "Each template in its own theme", what a pick redraws
 - theme-picker-script.md: Theme picker script and stylesheet (pg_theme_picker.js, PGThemePicker.mount): options, events, keys, a card's small page, the host's colours, the pattern "Theme picker"
 - theme-picker-settings-row.md: Settings › Theme's "Theme" row that opens the theme drawer, the Themes tab's head row, and "Make your own look" / "Your own colours" opened inside the drawer (TP6)
+- theme-picker.md: Theme picker overview: ready themes (look + colour palette) in the installer, the New design window and the designer's "Theme" drawer; decisions, files [decision: decisions-made-product-177.md]
 - token-dictionary.md: System widget token namespaces (bare vs __ prefix), shared cart vocabulary, where token names may appear, old names kept as aliases, raw-HTML key escaping, row id uniquify, check_bindings.php.
 - tree-search.md: Site search (simple mode) and Find & Replace read designer page trees and shared component trees: which texts, how a replace writes a tree, what is left out
 - unread-segment-404.md: A path segment after the page name that no widget reads (/about/xyz) answers 404 into the 404 log; which widgets mark it read and where the check runs (#4826)
