@@ -175,7 +175,11 @@ function test_pg_image_vary_check_asked()
 	pg_assert_false(pg_image_vary_check_private(array('pg_vary_check' => '0123456789abcdef', 'pg_vary_cache' => 'public')), 'another value');
 	pg_assert_same(array('format' => 'webp', 'vary' => true, 'private' => true), pg_image_negotiated_format(array('image_derivative_formats' => '5'), 'jpg', $private, $cf, 'original'), 'the private check is answered private');
 	pg_assert_same(array('format' => '', 'vary' => true, 'private' => true), pg_image_negotiated_format(array('image_derivative_formats' => '5'), 'jpg', $private, pg_image_negotiation_test_server('*/*', array('HTTP_CF_RAY' => '1-IST'))), 'the private check without WebP');
-	pg_assert_same(array('format' => 'webp', 'vary' => true, 'private' => false), pg_image_negotiated_format(array('image_derivative_formats' => '13'), 'jpg', $private, $cf), 'confirmed: public whatever the check asks');
+	pg_assert_same(array('format' => 'webp', 'vary' => true, 'private' => false), pg_image_negotiated_format(array('image_derivative_formats' => '13'), 'jpg', $check, $cf), 'confirmed: the public check stays public');
+	// A confirmed site is tested too: when its edge gives one copy to both
+	// readers, the private address must still be answered private, or the
+	// edge keeps it and the test reads "keeps private answers too".
+	pg_assert_same(array('format' => 'webp', 'vary' => true, 'private' => true), pg_image_negotiated_format(array('image_derivative_formats' => '13'), 'jpg', $private, $cf), 'confirmed: the private check is answered private');
 }
 
 function test_pg_image_original_asked()

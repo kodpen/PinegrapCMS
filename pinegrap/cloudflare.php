@@ -371,7 +371,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     break;
 
                 case 'not_cached':
-                    $liveform->mark_error('error', lang(array('string' => 'Cloudflare sent {var:1} in the right format each time, but the repeated requests were not answered from its cache, so it was not seen keeping a copy per format. Pictures go out through Cloudflare marked private until a check sees the cache rule at work.', 'vars' => $vary_file)));
+                    // The mode a test that found nothing new kept: the
+                    // original when an earlier check saw private answers kept.
+                    if ($vary_check['mode'] === 'original') {
+                        $liveform->mark_error('error', lang(array('string' => 'Cloudflare sent {var:1} in the right format each time, but the repeated requests were not answered from its cache, so it was not seen keeping a copy per format. An earlier check saw it keep pictures marked private too, so visitors get the original through Cloudflare until a check passes.', 'vars' => $vary_file)));
+                    } else {
+                        $liveform->mark_error('error', lang(array('string' => 'Cloudflare sent {var:1} in the right format each time, but the repeated requests were not answered from its cache, so it was not seen keeping a copy per format. Pictures go out through Cloudflare marked private until a check sees the cache rule at work.', 'vars' => $vary_file)));
+                    }
                     break;
 
                 case 'no_webp':
