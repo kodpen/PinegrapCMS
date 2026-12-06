@@ -590,11 +590,18 @@ function pg_office_docx_rpr_place($properties, $local)
 {
     $order = array_flip(pg_office_docx_rpr_order());
     $prefix = ((string) $properties->prefix !== '') ? $properties->prefix . ':' : '';
-    $node = $properties->ownerDocument->createElementNS((string) $properties->namespaceURI, $prefix . $local);
+    $namespace = (string) $properties->namespaceURI;
+    $node = $properties->ownerDocument->createElementNS($namespace, $prefix . $local);
     $before = null;
 
     foreach ($properties->childNodes as $child) {
-        if (($child instanceof DOMElement) && isset($order[$child->localName]) && ($order[$child->localName] > $order[$local])) {
+        if (!($child instanceof DOMElement)) {
+            continue;
+        }
+
+        // A property of another namespace (Word 2010's w14 text effects,
+        // one of them named shadow too) stands after all of this one's.
+        if (((string) $child->namespaceURI !== $namespace) || (isset($order[$child->localName]) && ($order[$child->localName] > $order[$local]))) {
             $before = $child;
             break;
         }
