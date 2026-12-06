@@ -734,9 +734,11 @@ function _render_system_widget_set_password($tree_json, $widget_id, $cfg = array
     if ((string)$lf->get('screen') === 'confirm') {
         $state = 'confirm';
     } elseif ($token !== '') {
+        // A disabled account's link answers as an invalid one, as in
+        // set_password.php, which would refuse the post.
         $user = db_item(
             "SELECT user_email AS email, token_timestamp FROM user
-             WHERE token = '" . e(hash('sha256', $token)) . "' LIMIT 1");
+             WHERE token = '" . e(hash('sha256', $token)) . "'" . pg_user_enabled_sql() . " LIMIT 1");
         if (!is_array($user) || empty($user['email'])) {
             $state = 'invalid';
             $error = pg_set_password_token_message('invalid', $forgot_url);

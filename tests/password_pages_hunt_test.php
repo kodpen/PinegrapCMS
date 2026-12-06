@@ -81,3 +81,16 @@ function test_refused_password_posts_print_no_password_back()
 	pg_assert_same(substr_count($change, 'go($pg_error_url);'), substr_count($change, $clear . '    go($pg_error_url);') + substr_count($change, $clear . '        go($pg_error_url);'), 'every way back empties the three fields first');
 	pg_assert_same(2, substr_count($change, 'go($pg_error_url);'), 'the throttle refusal and the field errors');
 }
+
+// set_password.php and the classic screen answer a disabled account's link
+// as an invalid one. The set password widget looked the token up without
+// that condition, drew the form with the account's address, and the post
+// was then refused.
+function test_set_password_widget_refuses_a_disabled_account_link()
+{
+	$code = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_account.php');
+	$at = strpos($code, 'function _render_system_widget_set_password(');
+	$end = strpos($code, "\n}\n", (int) $at);
+	$body = substr($code, (int) $at, (int) $end - (int) $at);
+	pg_assert_contains("WHERE token = '\" . e(hash('sha256', \$token)) . \"'\" . pg_user_enabled_sql() . \" LIMIT 1\");", $body, 'a disabled account has no live link');
+}
