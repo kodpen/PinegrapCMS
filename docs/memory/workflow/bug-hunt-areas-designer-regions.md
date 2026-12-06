@@ -13,7 +13,7 @@ description: Bug hunt of the designer region screens (2026-12-06, PR #14006): Cr
 
 ## What became an issue?
 - #14009: a region name holding `<` is never drawn (`strip_tags()` in `get_page_content.php` cuts it); the shared name refusal also serves dynamic regions and styles, so it needs a decision.
-- #14010: Duplicate Common Region makes a common copy of a designer region (outside this area).
+- #14010: Duplicate Common Region made a common copy of a designer region (outside this area); fixed, it hands the id to Duplicate Designer Region (`designer/common-region-duplicate.md`).
 
 ## What read clean?
 - Designer role gate and token on all three screens; the id gate (not found, arrays); a taken, blank or long name refused on create and rename; the converted region's Delete and Save guards; the grants deleted with a region; the delete log naming the stored name; `send_to` through `pg_safe_redirect_path()`; name and content escaped with `h()` in the form; the copy's unique name fitting the column.

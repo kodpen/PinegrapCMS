@@ -69,3 +69,25 @@ function test_common_region_duplicate_uses_the_panel_create_insert()
 	pg_assert_contains('pg_shared_component_insert(array(', $panel, 'the panel create uses the same insert');
 	pg_assert_true(strpos($panel, 'INSERT INTO shared_components') === false, 'the panel has no insert of its own');
 }
+
+// Duplicate Common Region opened for a designer region (a stale link, a type
+// changed meanwhile, a hand-typed id) made a common region copy holding the
+// designer region's code, which managers may then edit as page content. It
+// hands the region to Duplicate Designer Region, which keeps the type, before
+// anything is written; that screen hands a common region back, so the two
+// never send a region to each other in turn.
+function test_common_region_duplicate_hands_a_designer_region_on()
+{
+	$source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/duplicate_common_region.php'));
+	$guard = strpos($source, "if (db_value(\"SELECT cregion_designer_type FROM cregion WHERE cregion_id = '\" . \$id . \"'\") === 'yes') {");
+
+	pg_assert_true($guard !== false, 'the stored type is read');
+	pg_assert_true($guard > strpos($source, 'validate_token_field();'), 'after the token check');
+	pg_assert_true($guard > strpos($source, "validate_area_access(\$user, 'designer');"), 'after the role check');
+	pg_assert_true($guard < strpos($source, 'pg_cregion_save('), 'before the row is made');
+	pg_assert_true($guard < strpos($source, 'pg_common_region_components('), 'before the component is looked up');
+	pg_assert_contains("/duplicate_designer_region.php?id=' . \$id . '&token=' . urlencode((string) (\$_SESSION['software']['token'] ?? '')));", substr($source, (int) $guard, 600), 'Duplicate Designer Region makes the copy');
+
+	$designer = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/duplicate_designer_region.php'));
+	pg_assert_contains("cregion_designer_type FROM cregion WHERE cregion_id = '\" . \$id . \"'\") !== 'yes') {", $designer, 'the other screen sends back only what is not a designer region');
+}
