@@ -152,6 +152,24 @@ function pg_bi_flags($row, $opt_in, $signed_in, $referral, $tax_exempt, $opt_in_
 }
 
 /**
+ * The opt_in_displayed value the form posts. 'true' tells the handler the
+ * visitor answered the e-mail box, and the consent log records the answer:
+ * only while the box is offered and the tree still draws it. 'false' (a
+ * contact already opted in) keeps the opt-in. A tree that lost the box posts
+ * '', no answer: the order is not opted in and nothing is logged, as on the
+ * designed express order. Pure.
+ *
+ * @param bool $offered the box is offered (pg_bi_flags() shows_opt_in)
+ * @param bool $drawn   the rendered tree has the box (_eo_tree_asks_opt_in())
+ * @return string 'true', 'false' or ''
+ */
+function pg_bi_opt_in_displayed($offered, $drawn)
+{
+    if (!$offered) return 'false';
+    return $drawn ? 'true' : '';
+}
+
+/**
  * The tax number box fitted to the store's country, as the classic page
  * draws it: the starter tree gives it the 11 characters of a Turkish id, and
  * a store elsewhere takes an EU VAT id with its prefix
@@ -367,7 +385,7 @@ function _render_system_widget_billing_information($tree_json, $widget_id, $cfg 
     $hidden = array(
         'page_id'          => $page_id,
         'next_page_id'     => $next_page_id > 0 ? $next_page_id : '',
-        'opt_in_displayed' => $bi_flags['shows_opt_in'] ? 'true' : 'false',
+        'opt_in_displayed' => pg_bi_opt_in_displayed($bi_flags['shows_opt_in'], _eo_tree_asks_opt_in($split['static_tree'])),
         'folder_id'        => $folder_id,
     );
     // The SMS answer counts only from a tree that still draws its box.

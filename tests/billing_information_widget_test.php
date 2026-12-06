@@ -113,3 +113,14 @@ function test_billing_information_widget_guest_tax_number()
 	pg_assert_same('', pg_bi_start_values($order, array(), false)['tax_number'], 'no card, no number');
 }
 
+// opt_in_displayed=true tells the handler the visitor answered the e-mail
+// box, and a consent row is written. A tree without the box (deleted, or in
+// a dropped block) posted it too, and an untouched checkout was logged as a
+// refusal.
+function test_billing_information_widget_opt_in_displayed()
+{
+	pg_assert_same('true', pg_bi_opt_in_displayed(true, true), 'offered and drawn');
+	pg_assert_same('', pg_bi_opt_in_displayed(true, false), 'offered but not drawn: no answer');
+	pg_assert_same('false', pg_bi_opt_in_displayed(false, false), 'a contact already opted in keeps the opt-in');
+	pg_assert_same('false', pg_bi_opt_in_displayed(false, true), 'not offered');
+}
