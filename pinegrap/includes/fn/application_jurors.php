@@ -420,6 +420,29 @@ function pg_application_fix_input(array $fields, array $post)
 }
 
 /**
+ * Why an upload of the correction page is refused, before it is placed: a
+ * name the web server would run or read as its settings
+ * (pg_upload_name_blocked()), or a file PHP did not accept (too big, cut
+ * short).
+ *
+ * @param array|null $upload   one $_FILES entry
+ * @param int        $file_max bytes, the largest single file the server takes
+ * @return string '' when the file can be placed or none was chosen
+ */
+function pg_application_fix_upload_refusal($upload, $file_max)
+{
+    if (!is_array($upload) || !is_string($upload['name'] ?? null) || ($upload['name'] === '')) {
+        return '';
+    }
+
+    if (pg_upload_name_blocked($upload['name'])) {
+        return pg_upload_blocked_message(pg_basename($upload['name']));
+    }
+
+    return pg_upload_file_refusal($upload, $file_max);
+}
+
+/**
  * Writes the corrected answers, stores an uploaded file, checks the entry
  * again against the programme's rules, and spends nothing: the link stays
  * until the close, so a still failing entry can be corrected again.
@@ -433,6 +456,19 @@ function pg_application_fix_input(array $fields, array $post)
 function pg_application_fix_save(array $fix, array $fields, array $answers, array $files)
 {
     $form_id = (int) $fix['entry']['form_id'];
+
+    // Every upload is checked before anything is placed or written, as the
+    // site form checks it: a file the web server would run, or one PHP did
+    // not accept, refuses the whole save.
+    foreach ($fields as $field) {
+        if ((string) $field['type'] === 'file upload') {
+            $refusal = pg_application_fix_upload_refusal($files[(int) $field['id']] ?? null, pg_upload_limits()['file_max']);
+
+            if ($refusal !== '') {
+                return array('ok' => false, 'eligible' => false, 'error' => $refusal);
+            }
+        }
+    }
 
     foreach ($fields as $field) {
         $id = (int) $field['id'];

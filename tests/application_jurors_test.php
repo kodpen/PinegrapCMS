@@ -147,3 +147,25 @@ function test_application_removed_juror_keeps_the_hash_so_the_page_says_withdraw
 	pg_assert_contains('UPDATE application_reviewers SET revoked_at = UNIX_TIMESTAMP() WHERE id = ?', $remove);
 	pg_assert_false(strpos($remove, 'token_hash = NULL') !== false, 'the hash stays');
 }
+
+function test_application_fix_upload_refuses_a_blocked_or_failed_file()
+{
+	pg_assert_true(function_exists('pg_application_fix_upload_refusal'), 'the correction page checks an upload before placing it');
+
+	if (!function_exists('pg_application_fix_upload_refusal')) {
+		return;
+	}
+
+	$ok = array('name' => 'cv.pdf', 'type' => 'application/pdf', 'tmp_name' => '/tmp/x', 'error' => UPLOAD_ERR_OK, 'size' => 10);
+
+	pg_assert_same('', pg_application_fix_upload_refusal($ok, 1000000), 'an allowed file is taken');
+	pg_assert_same('', pg_application_fix_upload_refusal(null, 1000000), 'no file, nothing to refuse');
+	pg_assert_same('', pg_application_fix_upload_refusal(array('name' => '', 'error' => UPLOAD_ERR_NO_FILE), 1000000), 'none chosen');
+	pg_assert_true(pg_application_fix_upload_refusal(array('name' => 'shell.php') + $ok, 1000000) !== '', 'a file the server would run is refused');
+	pg_assert_true(pg_application_fix_upload_refusal(array('name' => '.htaccess') + $ok, 1000000) !== '', 'a server settings file is refused');
+	pg_assert_true(pg_application_fix_upload_refusal(array('error' => UPLOAD_ERR_INI_SIZE, 'tmp_name' => '') + $ok, 1000000) !== '', 'an oversize file is refused');
+
+	$save = pg_test_function_source('pg_application_fix_save');
+	pg_assert_true(strpos($save, 'pg_application_fix_upload_refusal(') !== false && strpos($save, 'pg_application_fix_upload_refusal(') < strpos($save, 'pg_cf_place_upload('), 'checked before any file is placed');
+	pg_assert_true(strpos($save, 'pg_application_fix_upload_refusal(') < strpos($save, 'DELETE FROM form_data'), 'and before any answer is written');
+}
