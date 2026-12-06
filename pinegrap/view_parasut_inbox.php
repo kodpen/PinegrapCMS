@@ -27,7 +27,10 @@ $liveform = new liveform('view_parasut_inbox');
 pg_request_single_values(array('tab', 'pg', 'vkn', 'start_date', 'end_date'));
 
 if (!defined('ENABLE_PARASUT') || !ENABLE_PARASUT || !defined('PARASUT_COMPANY_ID') || PARASUT_COMPANY_ID === '') {
-    $liveform->mark_error('_error', lang('Parasut integration is not enabled. Please configure it in Settings.'));
+    // The sentence goes on the form of the page the user lands on: left on
+    // this screen's form it is not shown there and comes back here later.
+    $liveform_welcome = new liveform('welcome');
+    $liveform_welcome->mark_error('_error', lang('Parasut integration is not enabled. Please configure it in Settings.'));
     go(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/' . pg_settings_return_url('accounting', 'pgset-invoice'));
 }
 

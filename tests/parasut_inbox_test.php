@@ -357,3 +357,17 @@ function test_parasut_inbox_amount_names_a_foreign_currency()
 	pg_assert_same(2, substr_count($source, "(string) (\$attr['currency'] ?? '');"), 'both lists read the currency');
 	pg_assert_same(0, substr_count($source, "pg_format_number(\$totals["), 'no amount printed without it');
 }
+
+// With Paraşüt off the screen sends the user to Settings with its sentence
+// left on the form of the page they land on (welcome.php prints the
+// "welcome" form). Left on the inbox's own form it was never shown there and
+// came back on the inbox's next visit, after Paraşüt was turned on.
+function test_parasut_inbox_off_leaves_its_message_on_the_landing_page()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_parasut_inbox.php');
+	pg_assert_same(1, preg_match('/if \(!defined\(\'ENABLE_PARASUT\'\).*?\n\}/s', $source, $match), 'the off branch');
+
+	pg_assert_true(strpos($match[0], "new liveform('welcome')") !== false, 'the landing page form');
+	pg_assert_false(strpos($match[0], '$liveform->mark_error('), 'not the inbox form');
+	pg_assert_true(strpos($match[0], "pg_settings_return_url('accounting', 'pgset-invoice')") !== false, 'still sent to Settings');
+}
