@@ -1264,6 +1264,122 @@ function mp_tiktok_shop_push_stock_price($account, $rows, $call = null, $rate = 
 
 /* ---------------------------------------------------------------- orders */
 
+// The cancelled packages of one Get Order Detail answer's orders: the
+// earlier packages each order's detail no longer names
+// (pg_tiktok_shop_vanished_packages()). The map rows are read once for the
+// answer; the packages the answer's other orders name count as theirs, so
+// two orders combined into one package in the same answer keep their
+// earlier packages too.
+function mp_tiktok_shop_vanished($orders, $earlier) {
+
+	$named = array();
+
+	foreach ($orders as $order) {
+
+		$id = is_array($order) ? pg_tiktok_shop_text($order, 'id') : '';
+
+		if ($id !== '') {
+
+			$named[$id] = pg_tiktok_shop_order_package_ids($order);
+
+		}
+
+	}
+
+	if (!$named) {
+
+		return array();
+
+	}
+
+	$package_ids = array();
+
+	foreach ($named as $ids) {
+
+		$package_ids = array_merge($package_ids, $ids);
+
+	}
+
+	$rows = call_user_func($earlier, array_map('strval', array_keys($named)), array_values(array_unique($package_ids)));
+
+	$rows = is_array($rows) ? array_values($rows) : array();
+
+	foreach ($named as $order_id => $ids) {
+
+		foreach ($ids as $package_id) {
+
+			$rows[] = array('remote_order_id' => (string) $order_id, 'remote_package_id' => $package_id, 'remote_status' => '');
+
+		}
+
+	}
+
+	$packages = array();
+
+	foreach ($orders as $order) {
+
+		if (is_array($order)) {
+
+			foreach (pg_tiktok_shop_vanished_packages($order, $rows) as $package) {
+
+				$packages[] = $package;
+
+			}
+
+		}
+
+	}
+
+	return $packages;
+
+}
+
+// The account's map rows of these TikTok orders, and the rows of any order
+// holding one of these package ids: remote_order_id, remote_package_id,
+// remote_status. A failed read answers none, so nothing is cancelled.
+function mp_tiktok_shop_earlier_packages($account, $order_ids, $package_ids) {
+
+	$quote = function ($ids) {
+
+		$list = array();
+
+		foreach ($ids as $id) {
+
+			$list[] = "'" . e((string) $id) . "'";
+
+		}
+
+		return implode(', ', $list);
+
+	};
+
+	$where = array();
+
+	if ($order_ids) {
+
+		$where[] = 'remote_order_id IN (' . $quote($order_ids) . ')';
+
+	}
+
+	if ($package_ids) {
+
+		$where[] = 'remote_package_id IN (' . $quote($package_ids) . ')';
+
+	}
+
+	if (!$where) {
+
+		return array();
+
+	}
+
+	$rows = db_items("SELECT remote_order_id, remote_package_id, remote_status FROM marketplace_order_map
+		WHERE (account_id = '" . e((int) $account['id']) . "') AND (" . implode(' OR ', $where) . ")");
+
+	return is_array($rows) ? $rows : array();
+
+}
+
 // The orders of the account's shop changed since $since, as packages
 // (pg_tiktok_shop_order_packages()).
 //
@@ -1281,8 +1397,15 @@ function mp_tiktok_shop_push_stock_price($account, $rows, $call = null, $rate = 
 // window again would read the same pages and never reach the rest. Only a
 // fault with nothing read through keeps the cursor and answers the error.
 //
-// $call and $now replace TikTok and the clock in tests.
-function mp_tiktok_shop_pull_orders($account, $since, $call = null, $now = null) {
+// An order whose detail no longer names a package imported before (items
+// imported under the order's id that TikTok gave a package since, a split in
+// Seller Center) also answers that package cancelled
+// (pg_tiktok_shop_vanished_packages()): TikTok never names the old id again,
+// and the importer cancels its order before the new package takes the stock.
+//
+// $call and $now replace TikTok and the clock in tests, $earlier the map rows
+// (mp_tiktok_shop_earlier_packages()).
+function mp_tiktok_shop_pull_orders($account, $since, $call = null, $now = null, $earlier = null) {
 
 	$shop = mp_tiktok_shop_shop($account);
 
@@ -1311,6 +1434,16 @@ function mp_tiktok_shop_pull_orders($account, $since, $call = null, $now = null)
 	if ($call === null) {
 
 		return mp_error(lang('TikTok Shop is not connected. Connect it on Connections first.'), true);
+
+	}
+
+	if ($earlier === null) {
+
+		$earlier = function ($order_ids, $package_ids) use ($account) {
+
+			return mp_tiktok_shop_earlier_packages($account, $order_ids, $package_ids);
+
+		};
 
 	}
 
@@ -1396,6 +1529,12 @@ function mp_tiktok_shop_pull_orders($account, $since, $call = null, $now = null)
 					}
 
 				}
+
+			}
+
+			foreach (mp_tiktok_shop_vanished($orders, $earlier) as $package) {
+
+				$read[] = $package;
 
 			}
 
