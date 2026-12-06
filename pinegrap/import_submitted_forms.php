@@ -265,12 +265,13 @@ if (!$_POST) {
 
             // The name matches by the column's collation (no case, no
             // diacritics): a 'klasör' heading must fill the 'klasör' field,
-            // not a 'klasor' field read first.
+            // not a 'klasor' field read first. An information block is
+            // filled by no column.
             $matches = array();
             while ($match = mysqli_fetch_assoc($result)) {
                 $matches[] = $match;
             }
-            $row = pg_field_form_pick_by_name($matches, $field_name);
+            $row = pg_submitted_form_import_field($matches, $field_name);
 
             // One column fills a field: a second column of the same field
             // would add its value next to the first one's.

@@ -120,3 +120,14 @@ function test_submitted_form_import_screen_reads_rows_without_a_length_cap()
 	pg_assert_true(strpos($source, 'fgetcsv(') === false, 'the screen reads no row through a capped fgetcsv()');
 	pg_assert_true(substr_count($source, 'pg_submitted_form_import_row($handle, $separator)') === 2, 'the header and the records are read with pg_submitted_form_import_row()');
 }
+
+function test_submitted_form_import_heading_never_fills_an_information_block()
+{
+	$info = array('id' => '4', 'name' => 'notice', 'type' => 'information');
+	$text = array('id' => '5', 'name' => 'city', 'type' => 'text box');
+
+	pg_assert_same(null, pg_submitted_form_import_field(array($info), 'notice'), 'an information block takes no column');
+	pg_assert_same($text, pg_submitted_form_import_field(array($text), 'city'), 'a field does');
+	pg_assert_same(null, pg_submitted_form_import_field(array(), 'city'), 'no field of that name');
+	pg_assert_true(strpos(submitted_form_import_test_source(), 'pg_submitted_form_import_field($matches, $field_name)') !== false, 'the screen picks the field through pg_submitted_form_import_field()');
+}

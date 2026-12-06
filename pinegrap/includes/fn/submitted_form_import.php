@@ -176,3 +176,25 @@ function pg_submitted_form_import_row($handle, $separator)
 {
     return fgetcsv($handle, 0, $separator, '"', '\\');
 }
+
+/**
+ * The field a column's heading fills, from the form's fields of that name
+ * as the database compares it (no case, no diacritics); null for none. An
+ * information block holds no answer, so no column fills it, as Add
+ * Submitted Form writes none for it. Pure.
+ *
+ * @param array  $matches form_fields rows: id, name, type, ...
+ * @param string $heading
+ * @return array|null
+ */
+function pg_submitted_form_import_field($matches, $heading)
+{
+    $rows = array();
+    foreach ((array) $matches as $row) {
+        if ((string) ($row['type'] ?? '') !== 'information') {
+            $rows[] = $row;
+        }
+    }
+
+    return pg_field_form_pick_by_name($rows, (string) $heading);
+}
