@@ -253,11 +253,11 @@ function ws_template_columns_rows($columns, $statuses)
  * template, which keeps the order free of loops.
  *
  * @param string|array $json
- * @return array ok, error, body (tasks, notes, columns)
+ * @return array ok, error, body (tasks, notes, columns, fields)
  */
 function ws_template_body_clean($json)
 {
-    $empty = array('tasks' => array(), 'notes' => array(), 'columns' => array());
+    $empty = array('tasks' => array(), 'notes' => array(), 'columns' => array(), 'fields' => array());
     $fail = function ($error) use ($empty) {
         return array('ok' => false, 'error' => $error, 'body' => $empty);
     };
@@ -369,7 +369,9 @@ function ws_template_body_clean($json)
         $notes[] = array('title' => $title, 'body' => $body);
     }
 
-    $body = array('tasks' => $tasks, 'notes' => $notes, 'columns' => $columns);
+    // The channel's own task fields, definitions only (task_fields.php).
+    $fields = function_exists('ws_task_fields_template_clean') ? ws_task_fields_template_clean($data['fields'] ?? array()) : array();
+    $body = array('tasks' => $tasks, 'notes' => $notes, 'columns' => $columns, 'fields' => $fields);
 
     if (strlen(json_encode($body, JSON_UNESCAPED_UNICODE)) > WS_TEMPLATE_BODY_BYTES) {
         return $fail(lang('The template is too long to keep: shorten its notes or take some tasks out.'));
@@ -1216,6 +1218,11 @@ function ws_template_apply($viewer, $channel, $template, $options = array())
     // own keeps them, and a task goes to its column of the same name there.
     $stages = ws_template_apply_columns($viewer, $channel, $body['columns'] ?? array(), $new_channel);
 
+    // Its task fields, on a channel that defines none yet, on the same terms.
+    if (function_exists('ws_task_fields_apply_template')) {
+        ws_task_fields_apply_template($viewer, $channel, $body['fields'] ?? array(), $new_channel);
+    }
+
     foreach ($planned as $index => $data) {
         if ($broke !== '') {
             break;
@@ -1509,10 +1516,11 @@ function ws_template_from_channel($viewer, $channel)
 
     // Cut to what a template keeps; the screen shows the draft as it will be
     // kept.
-    $clean = ws_template_body_clean(array('tasks' => $tasks, 'notes' => $notes, 'columns' => $columns));
+    $fields = ws_task_fields_template_rows(ws_task_fields($channel['id']));
+    $clean = ws_template_body_clean(array('tasks' => $tasks, 'notes' => $notes, 'columns' => $columns, 'fields' => $fields));
 
     if (!$clean['ok']) {
-        $clean = ws_template_body_clean(array('tasks' => $tasks, 'notes' => array(), 'columns' => $columns));
+        $clean = ws_template_body_clean(array('tasks' => $tasks, 'notes' => array(), 'columns' => $columns, 'fields' => $fields));
     }
 
     return array(

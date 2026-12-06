@@ -8791,6 +8791,7 @@ function get_tables() {
 		'ws_task_links',
 		'ws_labels',
 		'ws_task_labels',
+		'ws_channel_task_fields',
 		'ws_approvals',
 		'ws_approval_people',
 		'ws_approval_guests',

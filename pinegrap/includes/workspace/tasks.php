@@ -24,6 +24,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+// A channel's own task fields and their values (task_fields.php).
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/task_fields.php');
+
 /**
  * The task number people say and type: "G-42" in Turkish, "T-42" otherwise.
  *
@@ -383,6 +386,8 @@ function ws_task_brief($task, $assignees)
         // What the assistants proposed on it and nobody has decided yet.
         'waiting_changes'  => $waiting,
         'labels'           => array_values($labels),
+        // Its values of its channel's own fields, by field id (task_fields.php).
+        'fields'           => (object) ws_task_field_values($task),
         // The task an item of whose checklist it was made of (subtasks.php).
         'parent'           => ((int) ($task['parent_task_id'] ?? 0) > 0) ? array('id' => (int) $task['parent_task_id'], 'number' => ws_task_number($task['parent_task_id'])) : null,
     ) + ws_task_stage_brief_fields($task);
@@ -941,6 +946,20 @@ function ws_task_update_check($viewer, $task, $data)
         $check['clean']['labels'] = $labels['ids'];
     }
 
+    // The values of the channel's own fields (task_fields.php): those sent
+    // are laid over the task's, checked against the fields of the channel
+    // it stands in after this change.
+    if (array_key_exists('fields', (array) $data)) {
+        $target = array_key_exists('channel_id', $check['clean']) ? array('channel_id' => (int) $check['clean']['channel_id']) + $task : $task;
+        $fields = ws_task_fields_check($target, $data['fields']);
+
+        if (!$fields['ok']) {
+            return $fail($fields['error'], 'fields');
+        }
+
+        $check['clean']['fields'] = $fields['values'];
+    }
+
     $added = array();
 
     if (array_key_exists('assignees', $check['clean'])) {
@@ -1056,6 +1075,12 @@ function ws_task_update($viewer, $task, $data, $app_id = 0)
         if (count($kept) !== count($carried)) {
             ws_task_labels_write(ws_task($task['id']), $kept);
         }
+    }
+
+    // The whole set of values; those of a deleted field or of the channel
+    // it left are dropped here.
+    if (array_key_exists('fields', $clean)) {
+        ws_task_fields_write(ws_task($task['id']), $clean['fields']);
     }
 
     // A tag the title or the description adds wakes as on the task's card.
