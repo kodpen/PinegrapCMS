@@ -113,4 +113,8 @@
 - website-features.md: Start file of the nine website-side plans (owner 2026-11-16, agent channel messages 5651 and 5667): his words, how each plan is laid out, the plans and the order their steps are given in
 - website-second-set-conditions-per-plan.md: What the architect asked of each of the eight website plans of poll 82 before they were written: newsletter, appointment link, map, customer value, referral, wholesale, event tickets, courses
 - website-second-set-conditions.md: The architect's conditions for the eight website plans of poll 82, set before they were written: tables, no second engine, scheduled work, mail, money, personal data, cache, first steps
+- workspace-api-catch-up-board.md: Plan workspace-api-catch-up, the board chain GB1 to GB6: the board read's card and column, checklist items, task events, list filters, cover and files, Duplicate
+- workspace-api-catch-up-flows.md: Plan workspace-api-catch-up, the Flows chain GF1 to GF7: catalogue shapes, choice lists, an assistant job read, last and next run, events, draft layout and patch, saved templates
+- workspace-api-catch-up-rest.md: Plan workspace-api-catch-up, the chain GO1 to GO7: mail conversation fields and reminders, a channel table's card, office files as cells and paragraphs, canvas groups and .pptx, small reads
+- workspace-api-catch-up.md: Plan (owner 2026-12-07): what the Workspace gained since mid-November and the external API and MCP do not reach yet; three chains of steps (board, Flows, the rest)
 - workspace-document-note.md: Plan (owner 2026-12-04): a document written in a channel is a note; Insert's "Document" opens the note window with "Save as a note" or "Send as Word"; a note downloads as a Word file; steps DN1-DN3
