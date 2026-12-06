@@ -162,6 +162,28 @@ function pg_menu_quick_form_values(array $menu, $field, $value)
 }
 
 /**
+ * Whether a value changed on the list is what the menu already holds: the
+ * form value it would be saved as (pg_menu_quick_form_values()) against the
+ * stored one, so the same value again writes nothing. A field the list does
+ * not edit is never the same. Pure.
+ *
+ * @param array  $menu  menus row
+ * @param string $field
+ * @param mixed  $value pg_list_edit_request()'s value
+ * @return bool
+ */
+function pg_menu_quick_same(array $menu, $field, $value)
+{
+    if (!isset(pg_menu_quick_edit_columns()[$field])) {
+        return false;
+    }
+
+    $values = pg_menu_quick_form_values($menu, $field, $value);
+
+    return $values[$field] === pg_menu_quick_value($field, $menu);
+}
+
+/**
  * A menu's cells on the list, with their quick edit attributes.
  *
  * @param array $menu pg_menu_list_sql() row
@@ -247,7 +269,8 @@ function pg_menu_quick_saved(array $cells, $field)
  * Writes one value changed on the list through the menu screen's own check
  * and save: the name required, at most 100 characters, the tag name rule
  * (underscores only for a name that already has one) and not used by
- * another menu; each classes list at most 255 characters.
+ * another menu; each classes list at most 255 characters. The same value
+ * again writes nothing.
  *
  * @param int    $id
  * @param string $field a pg_menu_quick_edit_columns() field
@@ -267,6 +290,12 @@ function pg_menu_quick_update($id, $field, $value, array $user, array $quick_edi
 
     if (!$menu) {
         return $refuse(lang('Record not found.'));
+    }
+
+    // The same value again is no change: no new Last Modified, no Site Log
+    // line, and no refusal of a stored value a later rule would not take.
+    if (pg_menu_quick_same($menu, $field, $value)) {
+        return pg_menu_quick_saved(pg_menu_list_cells($menu, $quick_edit, $send_to), $field);
     }
 
     $form = new liveform('menu_quick_edit');

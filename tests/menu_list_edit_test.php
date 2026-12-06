@@ -161,3 +161,22 @@ function test_menu_quick_saved_carries_the_sort_values()
 	pg_assert_same('1700000000', $answer['cells']['created']['sort'] ?? null);
 	pg_assert_false(isset($answer['sort']), 'the name sorts by what it shows');
 }
+
+// The same value again writes nothing: no new Last Modified, no Site Log
+// line. Classes are compared as the chips post them, a name as stored.
+function test_menu_quick_same_value_is_no_change()
+{
+	$row = pg_test_menu_quick_row();
+
+	pg_assert_true(pg_menu_quick_same($row, 'name', 'main-menu'));
+	pg_assert_false(pg_menu_quick_same($row, 'name', 'Main-menu'), 'a change of case is a change');
+	pg_assert_true(pg_menu_quick_same($row, 'effect', 'Pop-up'));
+	pg_assert_false(pg_menu_quick_same($row, 'effect', ''));
+	pg_assert_true(pg_menu_quick_same(pg_test_menu_quick_row(array('effect' => '')), 'effect', ''));
+	pg_assert_true(pg_menu_quick_same($row, 'first_level_popup_position', 'Bottom'));
+	pg_assert_true(pg_menu_quick_same($row, 'class', ' nav  big nav '));
+	pg_assert_false(pg_menu_quick_same($row, 'class', 'big nav'), 'the order is kept');
+	pg_assert_false(pg_menu_quick_same($row, 'active_item_class', ''));
+	pg_assert_false(pg_menu_quick_same($row, 'created', 'x'), 'not a field');
+}
+
