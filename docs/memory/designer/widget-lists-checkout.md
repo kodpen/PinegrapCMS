@@ -18,6 +18,10 @@ module: widgets_lists_checkout
 ## Where are the rows read?
 - `_render_system_widget_express_order()` step 4c, only for the families its tree drew (`pg_sw_list_wanted()`): the cart lines from its own `$items` (`pg_sw_list_checkout_cart_items()`), the offers and gift cards with one query each, the recipients it already read. Raw values; the pass escapes them once.
 
+## Which address does the recipients list show?
+- The one the form shows, as the recipient loop (`_eo_compute_recipient_tokens()`): each `__recipient_address_*` reads the form's `shipping_<rid>_<field>` first (the `field` getter, given `$_eo_lf_rows`), the `ship_tos` value when it is empty. The address book prefill and a refused Complete Order's typed values reach `ship_tos` only on submit; before #14113 the list showed them empty or old.
+- `__recipient_name`: the stored ship-to name, else the form's first and last name, else "Recipient N".
+
 ## What does the editor give?
 - Palette "Lists in a record": four entries; `_sdCheckoutListStarter()`: a success alert list, info alerts, a gift card list group with Remove, recipient cards holding the cart starter. A list in the item loop is marked as drawing nothing, as in the cart.
 
