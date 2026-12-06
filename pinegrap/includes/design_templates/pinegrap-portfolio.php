@@ -249,10 +249,11 @@ return array(
         'email_footer' => array('name' => lang('Portfolio E-mail Footer'), 'tree' => $email_footer_tree()),
     ),
 
-    // The template's own look: its pdp- rules in one User Styles entry, and
-    // its two fonts.
+    // The template's own look: the Portfolio blocks' rules (the studio hero
+    // and the case study the pages place) and its pdp- rules in one User
+    // Styles entry, and its two fonts.
     'assets'      => array(
-        'css'   => pg_design_template_user_styles(array(), $portfolio_css),
+        'css'   => pg_design_template_user_styles(array('portfolio-studio', 'portfolio-case'), $portfolio_css),
         'fonts' => json_encode($portfolio_fonts),
     ),
 );
