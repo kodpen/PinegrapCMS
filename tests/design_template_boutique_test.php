@@ -6,9 +6,9 @@
  * pinegrap-boutique.php) since 1.3.0: the gift cards sold in the shop (a
  * Gift Cards group of gift card products, the gift guide's last tab, the
  * footer's link), the boutique's Google reviews on the home page and the
- * features Publish switches on, and since 1.3.1 its pages following the
- * theme. Its comment threads are tested in
- * design_template_shop_comments_test.php.
+ * features Publish switches on, since 1.3.1 its pages following the theme,
+ * and since 1.4.0 its home and gift guide on its block family. Its comment
+ * threads are tested in design_template_shop_comments_test.php.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -88,5 +88,126 @@ function test_boutique_follows_the_theme()
 	pg_assert_same(0, preg_match('/"cssClass":"[^"]*\\b(alert-info|alert-light|alert-warning|alert-dark)\\b/', $json), 'no fixed-colour note');
 	pg_assert_same(0, preg_match('/"cssClass":"[^"]*\\b(bg-light|bg-dark|bg-white|text-white|text-dark|btn-light|btn-dark)\\b/', $json), 'no fixed-colour surface or text');
 	pg_assert_same(0, preg_match('/"cssClass":"[^"]*\\bbtn\\b[^"]*\\brounded-pill\\b/', $json), 'no button with rounded-pill: the look gives the corner');
-	pg_assert_same(false, strpos($tpl['assets']['css'], 'pg-boutique-'), 'the family\'s rules are not copied into the template\'s own styles');
+	// The family's rules come from the family file through the reader, never
+	// a copy into the template's own styles.
+	$styles = json_decode($tpl['assets']['css'], true);
+	$block_css = pg_designer_block_css(array('boutique-edit', 'boutique-wrap', 'boutique-sizes'));
+	pg_assert_true($block_css !== '' && strpos($styles[0]['content'], $block_css) === 0, 'the family\'s rules come first, from the family file');
+	$own = substr($styles[0]['content'], strlen($block_css));
+	pg_assert_same(false, strpos($own, 'pg-boutique-'), 'no family rule copied into the template\'s own styles');
+}
+
+// 1.4.0 (boutique-2): the home opens on the Edit Hero, the gift guide places
+// the ring size guide and the gift wrapping, and the home, shop, product,
+// lookbook and gift guide move; cart and checkout stay still.
+function test_boutique_pages_on_the_boutique_blocks()
+{
+	$tpl = _tpl_threads_tpl('pinegrap-boutique');
+	pg_assert_true(version_compare($tpl['version'], '1.4.0', '>='), 'the version moved for the rebuild');
+	$styles = json_decode($tpl['assets']['css'], true);
+	$css = $styles[0]['content'];
+
+	$labels = array(
+		'home'       => array(lang('Boutique (Edit Hero)')),
+		'gift_guide' => array(lang('Boutique (Ring Size Guide)'), lang('Boutique (Gift Wrapping)')),
+		'shop'       => array(),
+		'product'    => array(),
+		'lookbook'   => array(),
+	);
+	foreach ($labels as $key => $want) {
+		$page = _tpl_threads_page($tpl, $key);
+		$h1 = $effects = 0;
+		$classes = '';
+		$names = array();
+		foreach (_tpl_threads_nodes($page['tree']) as $n) {
+			$classes .= ' ' . (isset($n['props']['cssClass']) ? $n['props']['cssClass'] : '');
+			if (isset($n['props']['_label'])) $names[] = $n['props']['_label'];
+			if ((isset($n['props']['tag']) ? $n['props']['tag'] : '') === 'h1') $h1++;
+			if (!isset($n['props']['_fx'])) continue;
+			$effects++;
+			$kept = pg_fx_normalize($n['props']['_fx']);
+			foreach ($n['props']['_fx'] as $field => $value) {
+				pg_assert_true(is_array($kept) && isset($kept[$field]) && $kept[$field] === $value, "$key: $field is kept as written");
+			}
+		}
+		pg_assert_true($effects > 0, "$key: the page moves");
+		if ($key !== 'product') pg_assert_same(1, $h1, "$key: one h1");
+		foreach ($want as $label) pg_assert_true(in_array($label, $names, true), "$key places $label");
+		preg_match_all('/(?<![\w-])pg-boutique-[a-z0-9-]+(?![\w-])/', $classes, $m);
+		foreach (array_unique($m[0]) as $c) pg_assert_contains('.' . $c, $css, "$key: the rule of $c ships");
+	}
+
+	// The widgets stay on their pages; cart and checkout stay still.
+	$want = array(
+		'home'       => array('home_new', 'home_jewellery', 'home_bags', 'home_eyewear', 'home_posts', 'google_reviews'),
+		'shop'       => array('shop_catalog'),
+		'product'    => array('product_detail', 'product_reviews', 'product_questions'),
+		'lookbook'   => array('lookbook_products'),
+		'gift_guide' => array('gift_jewellery', 'gift_eyewear', 'gift_gifts', 'gift_cards'),
+		'cart'       => array('cart'),
+		'checkout'   => array('checkout'),
+		'order'      => array('order_view'),
+	);
+	foreach ($want as $key => $widgets) {
+		$order = _tpl_threads_order(_tpl_threads_page($tpl, $key)['tree']);
+		foreach ($widgets as $w) pg_assert_true(in_array($w, $order, true), "$key places $w");
+	}
+	foreach (array('cart', 'checkout') as $key) {
+		foreach (_tpl_threads_nodes(_tpl_threads_page($tpl, $key)['tree']) as $n) {
+			pg_assert_false(isset($n['props']['_fx']), "$key stays still");
+		}
+	}
+
+	// The edit's index: four pieces of the catalog, one a category, each
+	// at its dollar price and opening its category; the buttons open the
+	// shop and the lookbook.
+	$home = _tpl_threads_page($tpl, 'home');
+	$json = json_encode($home['tree'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+	pg_assert_true(strpos($json, '"text":"' . lang('Shop the edit') . '","href":"{{page:shop}}"') !== false, 'Shop the edit opens the shop');
+	pg_assert_true(strpos($json, '"text":"' . lang('See the lookbook') . '","href":"{{page:lookbook}}"') !== false, 'the lookbook link');
+	$prices = array();
+	foreach ($tpl['catalog']['groups'] as $key => $g) {
+		foreach ($g['products'] as $p) $prices[$p['title']] = array($key, $p['price']['USD']);
+	}
+	$nos = array();
+	foreach (_tpl_threads_nodes($home['tree']) as $n) {
+		if ((isset($n['props']['_label']) ? $n['props']['_label'] : '') !== lang('Piece Link')) continue;
+		$parts = array();
+		foreach (_tpl_threads_nodes($n) as $c) {
+			$cls = ' ' . (isset($c['props']['cssClass']) ? $c['props']['cssClass'] : '') . ' ';
+			if (strpos($cls, ' pg-boutique-no ') !== false) $nos[] = $c['props']['text'];
+			if (strpos($cls, ' pg-boutique-price ') !== false) $parts['price'] = $c['props']['text'];
+			if ((isset($c['props']['tag']) ? $c['props']['tag'] : '') === 'h3') $parts['title'] = $c['props']['text'];
+		}
+		pg_assert_true(isset($prices[$parts['title']]), $parts['title'] . ' is a product of the catalog');
+		list($group, $usd) = $prices[$parts['title']];
+		pg_assert_same(lang('$' . number_format($usd, 2)), $parts['price'], $parts['title'] . ' is priced as in the catalog');
+		pg_assert_same('{{page:shop}}/{{product_group_path:' . $group . '}}', $n['props']['href'], $parts['title'] . ' opens its category');
+	}
+	pg_assert_same(array('01', '02', '03', '04'), $nos, 'four numbered pieces');
+
+	// The gift guide: six rings with their US sizes, hidden from a screen
+	// reader; three free wraps, one marked; both sections found by the
+	// site search.
+	$guide = _tpl_threads_page($tpl, 'gift_guide');
+	$rings = $wraps = $marked = 0;
+	$anchors = array();
+	foreach (_tpl_threads_nodes($guide['tree']) as $n) {
+		$cls = ' ' . (isset($n['props']['cssClass']) ? $n['props']['cssClass'] : '') . ' ';
+		if (strpos($cls, ' pg-boutique-ring ') !== false) {
+			$rings++;
+			pg_assert_same(array(array('name' => 'aria-hidden', 'value' => 'true')), $n['props']['_attrs'], 'a ring drawing is hidden from a screen reader');
+			pg_assert_true((bool)preg_match('/ pg-boutique-ring-(5|6|7|8|9|10) /', $cls), 'a ring drawn at its size');
+		}
+		if (strpos($cls, ' pg-boutique-wrap-pic ') !== false) $wraps++;
+		if (strpos($cls, ' badge text-bg-primary ') !== false) $marked++;
+		if (!empty($n['props']['searchSection'])) $anchors[] = $n['props']['id'];
+	}
+	pg_assert_same(6, $rings, 'six rings');
+	pg_assert_same(3, $wraps, 'three wraps');
+	pg_assert_same(1, $marked, 'one wrap marked');
+	pg_assert_same(array('bq-ring-sizes', 'bq-gift-wrapping'), $anchors, 'the search finds the sizes and the wrapping');
+	pg_assert_false(in_array(lang('Service Notes'), array_map(function ($n) {
+		return isset($n['props']['_label']) ? $n['props']['_label'] : '';
+	}, _tpl_threads_nodes($guide['tree'])), true), 'the wrapping holds the promises on the gift guide');
 }

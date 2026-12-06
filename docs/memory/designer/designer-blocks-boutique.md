@@ -4,7 +4,7 @@ description: Boutique block family (boutique-, own group): edit hero with a pict
 ---
 
 ## Where does it live?
-- `assets/js/style_designer_blocks_boutique.js`, one `StyleDesigner.registerBlockFamily()` call ([[designer-block-family-files]]); prefix `boutique-`, rule classes `pg-boutique-`, palette group "Boutique" (`bi-gem`). Built in the Boutique template's polishing round (`plans/design-template-own-looks-order.md`, `boutique-1`, PR #14187); the template's pages place the blocks in `boutique-2`.
+- `assets/js/style_designer_blocks_boutique.js`, one `StyleDesigner.registerBlockFamily()` call ([[designer-block-family-files]]); prefix `boutique-`, rule classes `pg-boutique-`, palette group "Boutique" (`bi-gem`). Built in the Boutique template's polishing round (`plans/design-template-own-looks-order.md`, `boutique-1`, PR #14187); its home and gift guide place them since `boutique-2` ([[design-template-boutique-pages]]).
 
 ## Which blocks does it hold?
 - `boutique-edit` (Boutique: Edit Hero): eyebrow "The autumn edit" (`text-body-secondary`), `h1`, lead, Shop the edit `btn-primary`, See the lookbook `btn-link`; under them `h2` "In this edit" and `ol.pg-boutique-index`: four ruled lines (`pg-boutique-no` 01–04, `h3` piece, "Made by" maker and city, price), each line one link.

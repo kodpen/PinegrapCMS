@@ -3,10 +3,12 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Design template "Boutique": a small shop of jewellery, bags, eyewear and
- * watches, and gifts, in a quiet editorial style. A home page with a
- * two-picture hero, the new arrivals in a sideways strip, the categories as
- * a mosaic, three product layouts and the boutique's story on a dark band;
- * a lookbook, a gift guide in tabs, the shop with its filters, one product
+ * watches, and gifts, in a quiet editorial style. A home page that opens
+ * on the season's edit (the Boutique family's Edit Hero: two laid pictures
+ * and the pieces as a numbered index), the new arrivals in a sideways
+ * strip, the categories as a mosaic, three product layouts and the
+ * boutique's story on a dark band; a lookbook, a gift guide in tabs with
+ * the ring size guide and the gift wrapping, the shop with its filters, one product
  * page for every product, the cart, checkout and the order summary, the
  * sign-in and account pages, an about page with the opening hours and a
  * care guide, a journal (the blog) with its post page, a contact page whose
@@ -137,6 +139,22 @@ $searchable = function ($id, $topics = '') {
     $props = array('id' => $id, 'searchSection' => true);
     if ($topics !== '') $props['searchKeywords'] = $topics;
     return $props;
+};
+// Motion: a node's interaction (props._fx, played by pg_fx.src.js, which
+// honours reduced motion). $rise lets the items of a row slide up one after
+// another as they scroll in.
+$fx = function ($node, $effect) {
+    $node['props']['_fx'] = $effect;
+    return $node;
+};
+$rise = function ($node, $stagger = 90) use ($fx) {
+    return $fx($node, array('effect' => 'slide-up', 'trigger' => 'view', 'stagger' => $stagger));
+};
+// A widget's listing fades in as it scrolls into view; the motion sits on a
+// plain wrapper, as a widget's own tree is the widget's.
+$listing_in = function ($widget_node) use ($fx) {
+    return $fx(array('type' => 'semantic', 'props' => array('tag' => 'div', 'cssClass' => '', '_label' => lang('Products')), 'children' => array($widget_node)),
+        array('effect' => 'fade', 'trigger' => 'view', 'duration' => 600));
 };
 // The language switcher button: the server draws it for each request and
 // leaves it out while the site has a single language, so it can stay in the
@@ -484,7 +502,7 @@ $section_header = function ($eyebrow, $title, $more_text = '', $more_href = '') 
 };
 
 // The boutique's three promises, under the products.
-$service_notes = function ($class = 'py-5 border-top') use ($el, $heading, $para, $icon, $container) {
+$service_notes = function ($class = 'py-5 border-top') use ($el, $heading, $para, $icon, $container, $rise) {
     $item = function ($icon_name, $title, $text) use ($el, $para, $icon) {
         return $el('li', 'col-12 col-md-4 text-center', lang('Service Note'), array(
             $icon($icon_name, 'd-block fs-2 mb-2 text-primary'),
@@ -495,11 +513,11 @@ $service_notes = function ($class = 'py-5 border-top') use ($el, $heading, $para
     return $el('section', $class, lang('Service Notes'), array(
         $container(array(
             $heading('h2', lang('Our promises'), 'visually-hidden'),
-            $el('ul', 'list-unstyled row g-4 mb-0', lang('Notes List'), array(
+            $rise($el('ul', 'list-unstyled row g-4 mb-0', lang('Notes List'), array(
                 $item('bi-gift', lang('Free gift wrapping'), lang('Every order leaves in our paper and ribbon, with a handwritten card if you like.')),
                 $item('bi-arrow-counterclockwise', lang('30-day returns'), lang('Changed your mind? Send it back unworn within 30 days for a full refund.')),
                 $item('bi-shield-lock', lang('Secure payment'), lang('Card details are encrypted by the payment provider and never stored by us.')),
-            )),
+            ))),
         )),
     ));
 };
@@ -928,6 +946,194 @@ $comment_thread = function ($w) use ($el, $heading, $para, $link, $span, $attr, 
     return $widget_root($children);
 };
 
+// ── The Boutique blocks ─────────────────────────────────────────────────
+// The trees of the Boutique palette family (style_designer_blocks_boutique.js)
+// filled with the boutique's own content; their rules ship in User Styles
+// from that file (pg_design_template_user_styles() below).
+
+// A small line over a heading, in the body's second text colour, so it
+// reads on the page and on a grey band alike.
+$eyebrow = function ($text) use ($para) {
+    return $para($text, 'small text-uppercase fw-semibold mb-2 text-body-secondary');
+};
+
+// Boutique: Edit Hero (boutique-edit). The words and the season's pieces as
+// a numbered index beside a tall picture with a square one laid over its
+// corner. Each piece is one of the catalog's, with its category and its
+// dollar price, and opens its category. The words rise on load, the
+// pictures and then the index lines fade in.
+$edit_hero = function ($pieces) use ($el, $heading, $para, $link, $image, $span, $container, $row, $col, $fx, $eyebrow, $categories, $category_url) {
+    $lines = array();
+    foreach ($pieces as $i => $p) {
+        list($category, $title, $price) = $p;
+        $lines[] = $el('li', '', $title, array(
+            $el('a', 'd-flex align-items-baseline gap-3 py-3 text-decoration-none link-body-emphasis', lang('Piece Link'), array(
+                $span(sprintf('%02d', $i + 1), 'pg-boutique-no small fw-semibold', lang('Number')),
+                $el('div', 'flex-grow-1 min-w-0', lang('Text'), array(
+                    $heading('h3', $title, 'h6 fw-semibold mb-0'),
+                    $para($categories[$category]['title'], 'small text-body-secondary mb-0'),
+                )),
+                $span($price, 'pg-boutique-price small fw-semibold', lang('Price')),
+            ), array('href' => $category_url($category))),
+        ));
+    }
+    $words = $el('div', '', lang('Text'), array(
+        $eyebrow(lang('The autumn edit')),
+        $heading('h1', lang('Small pieces, chosen to be kept for years'), 'display-4 mb-4'),
+        $para(lang('Jewellery, bags and gifts from independent makers, wrapped by hand in our boutique.'), 'lead text-body-secondary mb-4'),
+        $el('div', 'd-flex flex-wrap align-items-center gap-3', lang('Buttons'), array(
+            $link(lang('Shop the edit'), '{{page:shop}}', 'btn btn-primary btn-lg px-4'),
+            $link(lang('See the lookbook'), '{{page:lookbook}}', 'btn btn-link px-0 link-body-emphasis'),
+        )),
+    ));
+    $index = $el('div', 'mt-5', lang('Edit Index'), array(
+        $heading('h2', lang('In this edit'), 'small text-uppercase fw-semibold text-body-secondary mb-3'),
+        $fx($el('ol', 'pg-boutique-index', lang('Pieces'), $lines),
+            array('effect' => 'fade', 'trigger' => 'load', 'duration' => 600, 'delay' => 500, 'stagger' => 100)),
+    ));
+    $stack = $el('figure', 'pg-boutique-stack', lang('Picture Stack'), array(
+        $image('{{product_group_image:jewellery}}', $categories['jewellery']['title'], 'pg-boutique-tall'),
+        $el('div', 'pg-boutique-small', lang('Small Picture'), array(
+            $image('{{product_group_image:gifts}}', $categories['gifts']['title'], ''),
+        )),
+    ));
+    return $el('section', 'py-5', lang('Boutique (Edit Hero)'), array(
+        $container(array(
+            $row(array(
+                $col(array(
+                    $fx($words, array('effect' => 'slide-up', 'trigger' => 'load', 'duration' => 800)),
+                    $index,
+                ), '6', '5'),
+                $col(array(
+                    $fx($stack, array('effect' => 'fade', 'trigger' => 'load', 'duration' => 900, 'delay' => 200)),
+                ), '6', '7'),
+            ), '4', '', 'g-4 g-lg-5 align-items-center'),
+        )),
+    ));
+};
+
+// Boutique: Gift Wrapping (boutique-wrap). Three wraps beside what every
+// gift parcel holds. Wrapping is free at the boutique, so every wrap says
+// so; the box is the one most chosen. The wraps rise one after another, the
+// parcel fades in.
+$gift_wrapping = function () use ($el, $heading, $para, $link, $image, $span, $icon, $container, $row, $col, $fx, $rise, $eyebrow, $lazy) {
+    $wrap = function ($seed, $title, $text, $badge = '') use ($el, $heading, $para, $image, $span, $col, $lazy) {
+        $head = array($heading('h3', $title, 'h5 fw-semibold mb-0'));
+        if ($badge !== '') $head[] = $span($badge, 'badge text-bg-primary', lang('Badge'));
+        return $col(array(
+            $el('article', 'card h-100 border-0 shadow-sm overflow-hidden flex-row flex-sm-column', $title, array(
+                $el('div', 'pg-boutique-wrap-pic', lang('Picture'), array(
+                    $el('div', 'ratio ratio-1x1 bg-body-tertiary', lang('Picture Frame'), array(
+                        $image('https://picsum.photos/seed/' . $seed . '/600/600', $title, 'object-fit-cover', $lazy),
+                    )),
+                )),
+                $el('div', 'card-body d-flex flex-column', lang('Card Body'), array(
+                    $el('div', 'd-flex flex-wrap align-items-center gap-2 mb-2', lang('Title'), $head),
+                    $para($text, 'small text-body-secondary mb-3'),
+                    $span(lang('Free'), 'pg-boutique-price fw-bold mt-auto', lang('Price')),
+                )),
+            )),
+        ), '4', '4');
+    };
+    $item = function ($icon_name, $text) use ($el, $span, $icon) {
+        return $el('li', 'd-flex align-items-start gap-2', $text, array(
+            $icon($icon_name, 'text-body-secondary'),
+            $span($text, '', lang('Text')),
+        ));
+    };
+    $parcel = $el('aside', 'card border-0 shadow-sm p-4 h-100', lang('In Every Parcel'), array(
+        $para(lang('In every gift parcel'), 'fw-semibold text-body-emphasis mb-3'),
+        $el('ul', 'list-unstyled d-grid gap-2 small mb-4', lang('Parcel Contents'), array(
+            $item('bi-pencil', lang('A handwritten card with your message')),
+            $item('bi-droplet', lang('A care card for the piece inside')),
+            $item('bi-truck', lang('Gift-wrapped for free and sent within one working day.')),
+            $item('bi-arrow-repeat', lang('30 days for them to change it')),
+        )),
+        $link(lang('Send as a gift'), '{{page:shop}}', 'btn btn-primary w-100'),
+    ));
+    return $el('section', 'py-5 bg-body-tertiary', lang('Boutique (Gift Wrapping)'), array(
+        $container(array(
+            $el('div', 'mb-4', lang('Section Header'), array(
+                $eyebrow(lang('Gift wrapping')),
+                $heading('h2', lang('Every piece, wrapped by hand'), 'h2 mb-2'),
+                $para(lang('Pick a wrap for each piece: we tie it in the boutique the day it leaves.'), 'text-body-secondary mb-0'),
+            )),
+            $row(array(
+                $col(array(
+                    $rise($row(array(
+                        $wrap('boutique-wrap-paper', lang('Paper and twine'), lang('Our recycled paper, tied with cotton twine and a sprig of dried lavender.')),
+                        $wrap('boutique-wrap-box', lang('Gift box and ribbon'), lang('A rigid box lined with tissue, closed with a silk ribbon in the season\'s colour.'), lang('Most chosen')),
+                        $wrap('boutique-wrap-pouch', lang('Linen pouch'), lang('A drawstring pouch that keeps the piece safe long after the gift is opened.')),
+                    ), '4', '', 'g-3 g-lg-4'), 120),
+                ), '', '8'),
+                $col(array(
+                    $fx($parcel, array('effect' => 'fade', 'trigger' => 'view', 'duration' => 700, 'delay' => 200)),
+                ), '', '4'),
+            ), '4', '', 'g-4 align-items-stretch'),
+        )),
+    ));
+};
+
+// Boutique: Ring Size Guide (boutique-sizes). Six rings drawn at their
+// inside diameter (hidden from a screen reader, which reads the figures),
+// each with its US and EU size, diameter and circumference, beside how to
+// measure a finger. The rings scale in one after another.
+$ring_sizes = function () use ($el, $heading, $para, $link, $span, $container, $row, $col, $fx, $eyebrow, $attr) {
+    $ring = function ($us, $eu, $diameter, $circumference) use ($el, $heading, $para, $span, $attr) {
+        $size = str_replace('{var}', $us, lang('Size {var}'));
+        return $el('li', 'col', $size, array(
+            $el('div', 'h-100 rounded-3 border p-3 text-center', lang('Size Card'), array(
+                $el('div', 'pg-boutique-ring-box mb-3', lang('Ring Drawing'), array(
+                    $span('', 'pg-boutique-ring pg-boutique-ring-' . $us, lang('Ring'), array('_attrs' => array($attr('aria-hidden', 'true')))),
+                )),
+                $heading('h3', $size, 'h6 fw-semibold mb-1'),
+                $para(str_replace('{var}', $eu, lang('EU {var}')), 'small text-body-secondary mb-1'),
+                $span($diameter, 'pg-boutique-price small d-block', lang('Diameter')),
+                $span($circumference, 'pg-boutique-price small d-block text-body-secondary', lang('Circumference')),
+            )),
+        ));
+    };
+    $step = function ($text) use ($el, $span) {
+        return $el('li', 'mb-2', $text, array($span($text, '', lang('Text'))));
+    };
+    $measure = $el('aside', 'rounded-3 bg-body-tertiary p-4 h-100', lang('How to Measure'), array(
+        $para(lang('No ring to hand?'), 'fw-semibold text-body-emphasis mb-3'),
+        $el('ol', 'small ps-3 mb-4', lang('Steps'), array(
+            $step(lang('Wrap a strip of paper around the base of your finger.')),
+            $step(lang('Mark where the paper meets and measure the length in millimetres.')),
+            $step(lang('Find the nearest circumference above: that is your size.')),
+        )),
+        $link(lang('Write to us'), '{{page:contact}}', 'btn btn-outline-secondary w-100'),
+    ));
+    return $el('section', 'py-5', lang('Boutique (Ring Size Guide)'), array(
+        $container(array(
+            $row(array(
+                $col(array(
+                    $eyebrow(lang('Ring sizes')),
+                    $heading('h2', lang('Find your ring size'), 'h2 mb-2'),
+                    $para(lang('Lay a ring that fits on the circles: the one that fills its inside edge is your size. Between two sizes, take the larger.'), 'text-body-secondary mb-1'),
+                    $para(lang('Drawn close to true size on most screens, at 100% zoom.'), 'small text-body-secondary mb-0'),
+                ), '', '8'),
+            ), '4', '', 'mb-4'),
+            $row(array(
+                $col(array(
+                    $fx($el('ol', 'row row-cols-2 row-cols-sm-3 g-3 list-unstyled mb-0', lang('Ring Sizes'), array(
+                        $ring('5', '49', lang('15.7 mm'), lang('49.3 mm')),
+                        $ring('6', '52', lang('16.5 mm'), lang('51.8 mm')),
+                        $ring('7', '54', lang('17.3 mm'), lang('54.4 mm')),
+                        $ring('8', '57', lang('18.1 mm'), lang('56.9 mm')),
+                        $ring('9', '60', lang('19.0 mm'), lang('59.7 mm')),
+                        $ring('10', '62', lang('19.8 mm'), lang('62.2 mm')),
+                    )), array('effect' => 'scale', 'trigger' => 'view', 'stagger' => 100)),
+                ), '', '8'),
+                $col(array(
+                    $fx($measure, array('effect' => 'fade', 'trigger' => 'view', 'duration' => 700, 'delay' => 200)),
+                ), '', '4'),
+            ), '4', '', 'g-4 align-items-stretch'),
+        )),
+    ), array('id' => 'bq-ring-sizes'));
+};
+
 // ── Pages ───────────────────────────────────────────────────────────────
 
 $pages = array();
@@ -963,35 +1169,13 @@ $pages[] = array(
     'title'            => lang('Home Page'),
     'meta_description' => lang('Jewellery, bags, eyewear, watches and gifts, chosen one by one and wrapped with care.'),
     'tree'             => $page(array(
-        // The hero: the words on the left; on the right a picture with a
-        // second, square one laid over its corner (from lg; one picture on
-        // a phone).
-        $el('section', 'py-5', lang('Hero'), array(
-            $container(array(
-                $row(array(
-                    $col(array(
-                        $para(lang('The autumn edit'), 'small text-uppercase text-body-secondary mb-3'),
-                        $heading('h1', lang('Small pieces, chosen to be kept for years'), 'display-4 mb-4'),
-                        $para(lang('Jewellery, bags and gifts from independent makers, wrapped by hand in our boutique.'), 'lead text-body-secondary mb-4'),
-                        $el('div', 'd-flex flex-wrap align-items-center gap-3', lang('Buttons'), array(
-                            $link(lang('Shop the edit'), '{{page:shop}}', 'btn btn-secondary btn-lg'),
-                            $link(lang('See the lookbook'), '{{page:lookbook}}', 'btn btn-link px-0 link-body-emphasis'),
-                        )),
-                    ), '6', '5'),
-                    $col(array(
-                        $el('div', 'position-relative mb-lg-5 ps-lg-5', lang('Picture Stack'), array(
-                            $el('div', 'ratio ratio-4x3 bg-body-tertiary', lang('Large Picture'), array(
-                                $image('{{product_group_image:jewellery}}', $categories['jewellery']['title'], 'object-fit-cover'),
-                            )),
-                            $el('div', 'd-none d-lg-block position-absolute top-100 start-0 translate-middle-y w-25 p-2 bg-body shadow', lang('Small Picture'), array(
-                                $el('div', 'ratio ratio-1x1', lang('Picture Frame'), array(
-                                    $image('{{product_group_image:gifts}}', $categories['gifts']['title'], 'object-fit-cover'),
-                                )),
-                            )),
-                        )),
-                    ), '6', '7'),
-                ), '4', '', 'g-lg-5 align-items-center'),
-            )),
+        // Boutique: Edit Hero: the season's edit, one piece of each
+        // category in its index, at the catalog's price.
+        $edit_hero(array(
+            array('jewellery', lang('Moon & Stars Necklace'), lang('$95.00')),
+            array('bags', lang('Heart Clutch'), lang('$110.00')),
+            array('eyewear', lang('Cat-Eye Sunglasses'), lang('$120.00')),
+            array('gifts', lang('Gift Box'), lang('$59.00')),
         )),
 
         // New in: the new arrivals of every category, scrolled sideways.
@@ -1004,7 +1188,7 @@ $pages[] = array(
                     )),
                     $link(lang('Shop all new pieces'), '{{page:shop}}', 'link-body-emphasis link-offset-2'),
                 )),
-                $widget('home_new'),
+                $listing_in($widget('home_new')),
             )),
         )),
 
@@ -1013,12 +1197,12 @@ $pages[] = array(
         $el('section', 'py-5', lang('Categories'), array(
             $container(array(
                 $section_header(lang('The boutique'), lang('Shop by category')),
-                $row(array(
+                $rise($row(array(
                     $tile('jewellery', '7', '16x9'),
                     $tile('bags', '5', '4x3'),
                     $tile('eyewear', '5', '4x3'),
                     $tile('gifts', '7', '16x9'),
-                ), '3', '', 'g-lg-4'),
+                ), '3', '', 'g-lg-4')),
             )),
         )),
 
@@ -1026,7 +1210,7 @@ $pages[] = array(
         $el('section', 'py-5 bg-body-tertiary', lang('Jewellery'), array(
             $container(array(
                 $section_header($categories['jewellery']['title'], lang('Everyday pieces that sparkle quietly'), lang('Shop jewellery'), $category_url('jewellery')),
-                $widget('home_jewellery'),
+                $listing_in($widget('home_jewellery')),
             )),
         )),
 
@@ -1044,11 +1228,11 @@ $pages[] = array(
                         )),
                     ), '', '7'),
                     $col(array(
-                        $row(array(
+                        $rise($row(array(
                             $stat('12', lang('years on the same street')),
                             $stat('40+', lang('independent makers')),
                             $stat('30', lang('days to change your mind')),
-                        ), '3', '', 'text-center'),
+                        ), '3', '', 'text-center'), 120),
                     ), '', '5'),
                 ), '4', '', 'g-lg-5 align-items-center py-lg-4'),
             )),
@@ -1058,7 +1242,7 @@ $pages[] = array(
         $el('section', 'py-5', lang('Bags'), array(
             $container(array(
                 $section_header($categories['bags']['title'], lang('Carried every day, made to last'), lang('Shop bags'), $category_url('bags')),
-                $widget('home_bags'),
+                $listing_in($widget('home_bags')),
             )),
         )),
 
@@ -1067,12 +1251,14 @@ $pages[] = array(
             $container(array(
                 $row(array(
                     $col(array(
-                        $para($categories['eyewear']['title'], 'small text-uppercase text-body-secondary mb-2'),
-                        $heading('h2', lang('A clear view, a quiet face'), 'display-6 mb-3'),
-                        $para(lang('Frames in light acetate and titanium, and watches with nothing on the dial that does not need to be there.'), 'text-body-secondary mb-4'),
-                        $link(lang('Shop eyewear & watches'), $category_url('eyewear'), 'btn btn-outline-secondary'),
+                        $rise($el('div', '', lang('Text'), array(
+                            $para($categories['eyewear']['title'], 'small text-uppercase text-body-secondary mb-2'),
+                            $heading('h2', lang('A clear view, a quiet face'), 'display-6 mb-3'),
+                            $para(lang('Frames in light acetate and titanium, and watches with nothing on the dial that does not need to be there.'), 'text-body-secondary mb-4'),
+                            $link(lang('Shop eyewear & watches'), $category_url('eyewear'), 'btn btn-outline-secondary'),
+                        ))),
                     ), '', '4'),
-                    $col(array($widget('home_eyewear')), '', '8'),
+                    $col(array($listing_in($widget('home_eyewear'))), '', '8'),
                 ), '4', '', 'g-lg-5 align-items-center'),
             )),
         )),
@@ -1086,7 +1272,7 @@ $pages[] = array(
         $el('section', 'py-5 border-top', lang('From the Journal'), array(
             $container(array(
                 $section_header(lang('Journal'), lang('Notes from the boutique'), lang('Read the journal'), '{{page:blog}}'),
-                $widget('home_posts'),
+                $listing_in($widget('home_posts')),
             ), 'py-lg-3'),
         )),
 
@@ -1105,7 +1291,7 @@ $pages[] = array(
     'meta_description' => lang('Every piece of the boutique, by category, ready to order online.'),
     'tree'             => $page(array(
         $page_header(lang('The shop'), lang('Everything in the boutique'), lang('Search, sort and filter, or open a category to see what is in it.')),
-        $widget('shop_catalog'),
+        $listing_in($widget('shop_catalog')),
     )),
 );
 
@@ -1127,14 +1313,14 @@ $pages[] = array(
         $el('section', 'py-5 border-top', lang('Reviews'), array(
             $container(array(
                 $row(array(
-                    $col(array($widget('product_reviews')), '', '8'),
+                    $col(array($listing_in($widget('product_reviews'))), '', '8'),
                 ), '', 'center'),
             )),
         )),
         $el('section', 'py-5 border-top', lang('Questions'), array(
             $container(array(
                 $row(array(
-                    $col(array($widget('product_questions')), '', '8'),
+                    $col(array($listing_in($widget('product_questions'))), '', '8'),
                 ), '', 'center'),
             )),
         )),
@@ -1145,20 +1331,23 @@ $pages[] = array(
 // The lookbook: full-width bands of pictures and words, and the pieces to
 // shop at the end.
 $split_band = function ($picture_key, $number, $title, $text, $link_text, $href, $picture_last = false, $dark = false)
-    use ($el, $heading, $para, $link, $image, $container, $row, $col, $categories, $attr, $lazy) {
+    use ($el, $heading, $para, $link, $image, $container, $row, $col, $categories, $attr, $lazy, $fx) {
     $words_class = 'd-flex flex-column justify-content-center h-100 p-4 p-lg-5 bg-body text-body';
+    // The words slide up as the band scrolls in; the picture fades in.
     $words = $col(array(
         $el('div', $words_class, lang('Words'), array(
-            $para($number, 'small text-uppercase text-body-secondary mb-2'),
-            $heading('h2', $title, 'display-6 mb-3'),
-            $para($text, 'text-body-secondary mb-4'),
-            $el('p', 'mb-0', lang('More Link'), array($link($link_text, $href, 'link-body-emphasis link-offset-2'))),
+            $fx($el('div', '', lang('Text'), array(
+                $para($number, 'small text-uppercase text-body-secondary mb-2'),
+                $heading('h2', $title, 'display-6 mb-3'),
+                $para($text, 'text-body-secondary mb-4'),
+                $el('p', 'mb-0', lang('More Link'), array($link($link_text, $href, 'link-body-emphasis link-offset-2'))),
+            )), array('effect' => 'slide-up', 'trigger' => 'view', 'duration' => 700, 'delay' => 150)),
         ), $dark ? array('_attrs' => array($attr('data-bs-theme', 'dark'))) : array()),
     ), '6', '', '', '12', $picture_last ? 'order-md-first' : '');
     $picture = $col(array(
-        $el('div', 'ratio ratio-1x1 bg-body-tertiary', lang('Picture Frame'), array(
+        $fx($el('div', 'ratio ratio-1x1 bg-body-tertiary', lang('Picture Frame'), array(
             $image('{{product_group_image:' . $picture_key . '}}', $categories[$picture_key]['title'], 'object-fit-cover', $lazy),
-        )),
+        )), array('effect' => 'fade', 'trigger' => 'view', 'duration' => 900)),
     ), '6');
     return $el('section', 'border-top', lang('Look'), array(
         $container(array(
@@ -1181,10 +1370,11 @@ $pages[] = array(
         $split_band('bags', lang('Look 02'), lang('One bag, every day'),
             lang('A structured leather bag that goes from the office to dinner, with room for a book and an umbrella.'),
             lang('Shop bags'), $category_url('bags'), true, true),
-        // Two pictures side by side, the width of the screen.
+        // Two pictures side by side, the width of the screen; they rise one
+        // after the other.
         $el('section', 'border-top', lang('Look'), array(
             $container(array(
-                $row(array(
+                $rise($row(array(
                     $col(array(
                         $el('div', 'position-relative', lang('Picture Area'), array(
                             $el('div', 'ratio ratio-1x1 bg-body-tertiary', lang('Picture Frame'), array(
@@ -1201,7 +1391,7 @@ $pages[] = array(
                             $span(lang('Look 04'), 'badge position-absolute top-0 start-0 m-3 fw-normal text-uppercase bg-body text-body-emphasis', lang('Badge')),
                         )),
                     ), '', '', '', '6'),
-                ), '', '', 'g-0'),
+                ), '', '', 'g-0'), 150),
             ), 'px-0', true),
             $container(array(
                 $row(array(
@@ -1216,7 +1406,7 @@ $pages[] = array(
         $el('section', 'py-5 bg-body-tertiary', lang('Shop the Look'), array(
             $container(array(
                 $section_header(lang('Shop the look'), lang('Pieces from these pages'), lang('Shop all'), '{{page:shop}}'),
-                $widget('lookbook_products'),
+                $listing_in($widget('lookbook_products')),
             )),
         )),
     )),
@@ -1270,10 +1460,13 @@ $pages[] = array(
         $el('section', 'py-5', lang('Gift Ideas'), array(
             $container(array(
                 $el('ul', 'nav nav-underline justify-content-center gap-4 mb-4 mb-lg-5', lang('Tabs'), $tab_buttons, array('_attrs' => array($attr('role', 'tablist')))),
-                $el('div', 'tab-content', lang('Tab Content'), $tab_panes),
+                $fx($el('div', 'tab-content', lang('Tab Content'), $tab_panes), array('effect' => 'fade', 'trigger' => 'view', 'duration' => 600)),
             )),
         )),
-        $service_notes('py-5 border-top bg-body-tertiary'),
+        // A ring as a gift: its size on the paper strip, and how the parcel
+        // leaves the boutique (it holds the promises the band did here).
+        $ring_sizes(),
+        $gift_wrapping(),
     )),
 );
 
@@ -3241,6 +3434,10 @@ $search_sections = array(
     'contact' => array(
         lang('Contact Details') => array('contact-details', lang('address, phone, e-mail, opening hours, location')),
     ),
+    'gift_guide' => array(
+        '#bq-ring-sizes'                  => array('bq-ring-sizes', lang('ring size, size guide, measure a finger, US size, EU size')),
+        lang('Boutique (Gift Wrapping)')  => array('bq-gift-wrapping', lang('gift wrapping, present, card, ribbon')),
+    ),
 );
 $searchable_tree = function ($node, $marks, &$used) use (&$searchable_tree) {
     if (!is_array($node)) return $node;
@@ -3297,7 +3494,7 @@ $boutique_css = implode("\n", array(
 
 return array(
     'name'        => lang('Boutique'),
-    'version'     => '1.3.1',
+    'version'     => '1.4.0',
     'framework'   => 'bootstrap5',
     'order'       => 30,
     'icon'        => 'bi-gem',
@@ -3369,6 +3566,6 @@ return array(
 
     // The template's own rules in one User Styles entry.
     'assets'      => array(
-        'css' => pg_design_template_user_styles(array(), $boutique_css),
+        'css' => pg_design_template_user_styles(array('boutique-edit', 'boutique-wrap', 'boutique-sizes'), $boutique_css),
     ),
 );
