@@ -401,6 +401,9 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-173.md: Where are the rules and the earlier parts?
 - decisions-made-product-173.md: Which fields does the checkout's custom billing form show on a page that was a custom form? (architect, 2026-12-06, agent channel message 782, #13895)
 - decisions-made-product-173.md: What does it change for running sites?
+- decisions-made-product-174.md: Where are the rules and the earlier parts?
+- decisions-made-product-174.md: How is a classic style that the Page Design Studio home lists opened? (architect, 2026-12-06, agent channel message 789)
+- decisions-made-product-174.md: What does it change for running sites?
 - decisions-made-product-18.md: Where are the rules and the earlier parts?
 - decisions-made-product-18.md: Search and audits: one screen, defaults, the editor's accessibility findings and measurements (2026-11-01)
 - decisions-made-product-18.md: Image editor animation: presentation only in the editor, silent video (2026-11-01)
