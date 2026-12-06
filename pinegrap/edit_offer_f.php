@@ -46,7 +46,9 @@ function _pg_offer_days_left($end_date, $today)
         return null;
     }
 
-    return max(0, (int) ceil((strtotime($end_date) - strtotime($today)) / 86400));
+    // Both dates are read as UTC midnights: in the site's zone a range that
+    // crosses a clock change is an hour longer or shorter than its days.
+    return max(0, (int) round((strtotime($end_date . ' 00:00:00 UTC') - strtotime($today . ' 00:00:00 UTC')) / 86400));
 }
 
 // ── Type registries ──────────────────────────────────────────────────────
