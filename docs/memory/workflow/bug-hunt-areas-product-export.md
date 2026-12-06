@@ -13,7 +13,7 @@ description: Bug hunt of the product export (export_products_f.php, 2026-12-06):
 - The workbook download's failures said "The file could not be read." (an import message). No zip extension now says so; a temp file, sheet or zip failure says "The export file could not be created. Please try again.", removes the temp files made so far, and a failed `ZipArchive::close()` no longer sends a broken file (`pg_products_export_xlsx_fail()`).
 
 ## What was left as a bug issue?
-- #13964 (a custom product field labelled like a fixed heading) and #13965 (a workbook cell over 32,767 characters): decided by the architect and fixed together, see `commerce/products-file-round-trip.md`.
+- #13964 (a custom product field labelled like a fixed heading) and #13965 (a workbook cell over 32,767 characters): decided by the architect and fixed together in PR #14007, see `commerce/products-file-round-trip.md`.
 
 ## What was read clean?
 - Money: `%01.2lf` of minor units / 100 matches integer formatting for every value 0 to 3,000,000 and at 2^52; `compare_at_price` empty for none; `tax_rate` NULL as an empty cell, read back as NULL.
