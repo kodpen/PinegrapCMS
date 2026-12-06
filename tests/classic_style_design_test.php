@@ -43,6 +43,10 @@ function test_classic_style_refusal()
 	pg_assert_true(pg_classic_style_refusal(array_merge($ok, array('style_type' => 'system', 'style_layout' => 'one_column'))) !== '', 'an older system style');
 	pg_assert_true(pg_classic_style_refusal(array_merge($ok, array('style_code' => "  \n"))) !== '', 'no code');
 	pg_assert_true(pg_classic_style_refusal(null) !== '', 'no row');
+	// Before the update gives pages a tree column, the editor's save writes
+	// the first tab's code over style_code: the classic code would be lost.
+	pg_assert_true(pg_classic_style_refusal($ok, false) !== '', 'database not updated');
+	pg_assert_same('', pg_classic_style_refusal($ok, true));
 }
 
 function test_classic_style_frame_regions_and_root()
@@ -211,4 +215,38 @@ function test_classic_style_folder_page_tree()
 	$plain = pg_classic_style_folder_page_tree(pg_classic_style_page_tree(array(), 3, 'Frame'), '');
 	pg_assert_same(pg_classic_style_page_tree(array(), 3, 'Frame'), $plain, 'no classes: the style\'s own page tree');
 	pg_assert_same(array('cssClass' => 'x'), pg_classic_style_folder_page_tree(pg_di_root(array()), 'x')['props'], 'a root with no class');
+}
+
+// A classic style listed on the designer home (a page of it has a tree) opens
+// without ?classic=1 and its editor posts the row's framework key, Bootstrap 5
+// for a classic row. The converting save marks it 'legacy' whatever is posted:
+// a Bootstrap 5 design drops the activated theme its pages printed and loads
+// Bootstrap 5 over the pages that still draw the style's code.
+function test_classic_style_converting_save_marks_legacy()
+{
+	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/designer_screen.php');
+	pg_assert_true(strpos($src, "pg_classic_style_mark_design(\$style_id, 'legacy', ") !== false, 'the converting save marks the design legacy');
+	pg_assert_true(strpos($src, "pg_classic_style_mark_design(\$style_id, \$style_data['framework']") === false, 'not the posted framework');
+}
+
+// get_page_content.php prints style_head only for a 'system' style, so a
+// classic custom style never printed it; flipping the row must not start.
+function test_classic_style_design_columns()
+{
+	pg_assert_same(array('style_type' => 'system', 'style_layout' => 'visual_designer', 'style_head' => '', 'style_framework' => 'legacy'),
+		pg_classic_style_design_columns('custom', 'legacy'));
+	// The editor's save wrote the row (and the Head code typed there) first.
+	pg_assert_same(array('style_type' => 'system', 'style_layout' => 'visual_designer', 'style_framework' => 'legacy'),
+		pg_classic_style_design_columns('system', 'legacy'));
+	// No framework column yet.
+	pg_assert_same(array('style_type' => 'system', 'style_layout' => 'visual_designer', 'style_head' => ''),
+		pg_classic_style_design_columns('custom', null));
+}
+
+// The editor opened on a classic style starts its Head code field empty:
+// what the field holds is printed once the style is a design.
+function test_classic_style_editor_starts_without_dormant_head()
+{
+	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_system_style.php');
+	pg_assert_true(strpos($src, "(string)\$row['style_type'] !== 'custom') ? \$row['style_head'] : ''") !== false, 'the head field starts empty');
 }

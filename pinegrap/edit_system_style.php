@@ -81,7 +81,11 @@ $style = array(
     'collection'                        => $row['collection'],
     'social_networking_position'        => $row['social_networking_position'],
     'additional_body_classes'           => $row['additional_body_classes'],
-    'style_head'                        => isset($row['style_head']) ? $row['style_head'] : '',
+    // get_page_content.php prints style_head only for a 'system' style: a
+    // classic style (opened with ?classic=1 or from the designer home) never
+    // printed it, and Save makes it a design that prints the field. It
+    // starts empty (pg_classic_style_design_columns()).
+    'style_head'                        => (isset($row['style_head']) && (string)$row['style_type'] !== 'custom') ? $row['style_head'] : '',
     'style_empty_cell_width_percentage' => $row['style_empty_cell_width_percentage'],
     'style_custom_css'                  => _filter_orphan_designer_files(isset($row['style_custom_css'])   ? (string)$row['style_custom_css']   : ''),
     'style_custom_js'                   => _filter_orphan_designer_files(isset($row['style_custom_js'])    ? (string)$row['style_custom_js']    : ''),
