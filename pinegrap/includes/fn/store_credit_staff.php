@@ -206,16 +206,18 @@ function pg_credit_staff_last_day(array $card)
  * The Store Credit card of the gift card screen's status column (pure):
  * whose credit a card bound to a customer is, where it came from, why and
  * its last day. Without it the screen called such a card "created manually"
- * and named no customer.
+ * and named no customer. The last day is pg_credit_staff_last_day()'s, as on
+ * the customer's screen, so a date set on the gift card screen shows too.
  *
- * @param array  $card   gift_cards row: kind, reason, expires_at
+ * @param array  $card   gift_cards row: kind, reason, expires_at,
+ *                       expiration_date
  * @param string $owner  the customer as HTML, a link when the viewer may
  *                       open the account
  * @return string HTML
  */
 function pg_credit_staff_gift_card_info_html(array $card, $owner)
 {
-    $expires = (int) ($card['expires_at'] ?? 0);
+    $last_day = pg_credit_staff_last_day($card);
     $reason = (string) ($card['reason'] ?? '');
 
     $rows = array(
@@ -227,7 +229,7 @@ function pg_credit_staff_gift_card_info_html(array $card, $owner)
         $rows[] = array(lang('Reason'), nl2br(h($reason)));
     }
 
-    $rows[] = array(lang('Last day'), ($expires > 0) ? h(pg_credit_expiration_date($expires)) : h(lang('Never')));
+    $rows[] = array(lang('Last day'), ($last_day !== '') ? h($last_day) : h(lang('Never')));
 
     $output_rows = '';
 
