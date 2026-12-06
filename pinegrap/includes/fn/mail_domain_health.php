@@ -5,7 +5,7 @@
  * The sending-domain health card of E-mail sending: the SPF, DKIM and DMARC
  * records the domain publishes, judged against what the site sends through,
  * with the record text to copy when one is missing or wrong; and the bounce
- * and complaint rates of the last 30 days, which the operations alerts warn
+ * and complaint rates of the last 7 days, which the operations alerts warn
  * about (code mail_reputation). The DNS answers are judged by pure functions;
  * a lookup that fails says "could not check", never red.
  *
@@ -28,7 +28,10 @@ const PG_MAIL_REPUTATION_COMPLAINT_LIMIT = 0.003;
 // sends is not a reputation.
 const PG_MAIL_REPUTATION_MIN_SENDS = 100;
 
-const PG_MAIL_REPUTATION_WINDOW = 2592000;
+// Sends, bounces and complaints share one window, the seven days the mail
+// queue keeps its sent rows (pg_mail_queue_run()): a longer window would count
+// more bounces than the sends left to divide them by.
+const PG_MAIL_REPUTATION_WINDOW = 604800;
 
 /**
  * The SPF include each sending service asks its customers to publish.
@@ -633,9 +636,9 @@ function pg_mail_reputation_alert_parts(array $rates)
 }
 
 /**
- * The counts of the last 30 days. Sends: delivered campaign recipients of
+ * The counts of the last 7 days. Sends: delivered campaign recipients of
  * campaigns started in the window, and the queue's sent messages (the queue
- * keeps those seven days, so older ones are not counted). Bounces: addresses
+ * keeps those seven days, the window's length). Bounces: addresses
  * whose last bounce (hard or soft) is in the window; complaints likewise.
  *
  * @param int $now
@@ -853,12 +856,12 @@ function pg_mail_domain_health_card(array $health, $wrap_column = true, array $d
 
     if (!$rates['judged']) {
         $rate_text = lang(array(
-            'string' => '{var:1} e-mail(s) sent in the last 30 days: too few to judge the rates.',
+            'string' => '{var:1} e-mail(s) sent in the last 7 days: too few to judge the rates.',
             'vars'   => array($rates['sent']),
         ));
     } else {
         $rate_text = lang(array(
-            'string' => 'Last 30 days: {var:1} sent, bounces {var:2} (limit {var:3}), complaints {var:4} (limit {var:5}).',
+            'string' => 'Last 7 days: {var:1} sent, bounces {var:2} (limit {var:3}), complaints {var:4} (limit {var:5}).',
             'vars'   => array(
                 $rates['sent'],
                 pg_mail_reputation_percent($rates['bounce_rate']),

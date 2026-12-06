@@ -1142,6 +1142,7 @@
     "{var:1} e-mail(s) could not be delivered yet. To try them again, press Send Campaign again.": "{var:1} E-Mail(s) konnten noch nicht zugestellt werden. Um sie erneut zu versuchen, klicken Sie wieder auf Kampagne senden.",
     "{var:1} e-mail(s) of the last day could not be sent. The last error: {var:2}": "{var:1} E-Mail(s) des letzten Tages konnten nicht gesendet werden. Der letzte Fehler: {var:2}",
     "{var:1} e-mail(s) sent in the last 30 days: too few to judge the rates.": "{var:1} E-Mail(s) in den letzten 30 Tagen gesendet: zu wenige, um die Raten zu beurteilen.",
+    "{var:1} e-mail(s) sent in the last 7 days: too few to judge the rates.": "{var:1} E-Mail(s) in den letzten 7 Tagen gesendet: zu wenige, um die Raten zu beurteilen.",
     "{var:1} e-mail(s) were given up and will not be sent.": "{var:1} E-Mail(s) wurden aufgegeben und werden nicht gesendet.",
     "{var:1} e-mailed a link ({var:2}) to a friend": "{var:1} hat einen Link ({var:2}) per E-Mail an einen Freund gesendet",
     "{var:1} e-mails": "{var:1} E-Mails",

@@ -1,6 +1,6 @@
 ---
 name: mail-domain-health
-description: The "Sending domain" card of E-mail sending (SPF, DKIM, DMARC judged from DNS, the record to copy, 30-day bounce and complaint rates) and the mail_reputation operations alert
+description: The "Sending domain" card of E-mail sending (SPF, DKIM, DMARC from DNS, the record to copy, 7-day bounce and complaint rates) and the mail_reputation operations alert
 module: mail_domain_health
 ---
 
@@ -20,16 +20,12 @@ module: mail_domain_health
 
 ## When is a line "could not check"?
 - `dns_get_record()` missing or returning false, and a resolver that knows neither NS nor SOA of the domain or a domain above it (`pg_mail_dns_answers()`): some hosts answer every query with an empty list, which would read as missing. Never red for a lookup failure.
-- The lookups run on every view of the screen (no cache); a dead resolver slows the screen by its timeout.
+- Lookups run on every view (no cache); a dead resolver slows the screen by its timeout.
 
-## How are the rates counted?
-- `pg_mail_reputation_counts()`: sends = delivered campaign recipients (`complete = 1, failed = 0`) of campaigns whose `start_time` is in 30 days + `mail_outbox` rows `sent` in 30 days (the queue deletes sent rows after 7 days, so in practice the last week); bounces = `mail_bounces` rows hard/soft with `last_at` in the window (one per address), complaints likewise. Direct `email()` sends are not counted.
-- `pg_mail_reputation_rates()`: over when bounces > 5 % or complaints > 0.3 % (constants in the module); below 100 sends nothing is judged.
-
-## When does the alert fire?
-- `mail_reputation` (warning, url the card) in `pg_ops_alert_codes()`, checked by `pg_ops_alerts_check_mail_reputation()` in `pg_ops_alert_sources()` after `mail`; once a day by the common rule (`ops-alerts.md`); nothing before the `mail_bounces` table exists. No threshold setting (it would need a column).
+## Where are the bounce and complaint rates?
+- In mail-reputation-rates.md: the 7-day window, the limits and the `mail_reputation` alert.
 
 ## How was it verified?
-- `tests/mail_domain_health_test.php`: record samples, offered texts, lookup failure, limits, the alert; no live DNS.
+- `tests/mail_domain_health_test.php`: records, offered texts, lookup failure, limits, alert; no live DNS.
 
-Related: mail-transports (core), mail-bounces (core), ops-alerts.md
+Related: mail-reputation-rates.md, mail-transports (core), mail-bounces (core), ops-alerts.md

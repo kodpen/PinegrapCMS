@@ -1247,6 +1247,7 @@
     "{var:1} e-mail(s) could not be delivered yet. To try them again, press Send Campaign again.": "{var:1} e-posta henüz teslim edilemedi. Yeniden denemek için Kampanyayı Gönder'e tekrar basın.",
     "{var:1} e-mail(s) of the last day could not be sent. The last error: {var:2}": "Son bir günün {var:1} e-postası gönderilemedi. Son hata: {var:2}",
     "{var:1} e-mail(s) sent in the last 30 days: too few to judge the rates.": "Son 30 günde {var:1} e-posta gönderildi: oranları değerlendirmek için çok az.",
+    "{var:1} e-mail(s) sent in the last 7 days: too few to judge the rates.": "Son 7 günde {var:1} e-posta gönderildi: oranları değerlendirmek için çok az.",
     "{var:1} e-mail(s) were given up and will not be sent.": "{var:1} e-postadan vazgeçildi, gönderilmeyecek.",
     "{var:1} e-mailed a link ({var:2}) to a friend": "{var:1} bir arkadaşına bağlantı ({var:2}) e-postaladı",
     "{var:1} e-mails": "{var:1} e-posta",

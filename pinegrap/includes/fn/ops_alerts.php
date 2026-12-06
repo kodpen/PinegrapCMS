@@ -1475,7 +1475,7 @@ function pg_ops_alerts_check_mail($now)
 }
 
 /**
- * Mail reputation: the bounce or complaint rate of the last 30 days over the
+ * Mail reputation: the bounce or complaint rate of the last 7 days over the
  * limits mailbox providers throttle at (5 % bounces, 0.3 % complaints), once
  * at least PG_MAIL_REPUTATION_MIN_SENDS were sent. Before the bounce table
  * exists nothing is counted, so nothing is told.
@@ -1500,7 +1500,7 @@ function pg_ops_alerts_check_mail_reputation($now)
     }
 
     pg_ops_alert('mail_reputation', lang(array(
-        'string' => 'Last 30 days, {var:1} e-mail(s) sent: {var:2}. Mailbox providers may send the site\'s mail to spam.',
+        'string' => 'Last 7 days, {var:1} e-mail(s) sent: {var:2}. Mailbox providers may send the site\'s mail to spam.',
         'vars'   => array($rates['sent'], implode(', ', pg_mail_reputation_alert_parts($rates))),
     )));
 
