@@ -102,3 +102,19 @@ function test_products_import_refuses_a_contact_group_out_of_reach()
 	pg_assert_same(2, substr_count($source, 'pg_products_import_contact_group_refused($user[\'role\']'), 'checked before an update and an insert');
 	pg_assert_contains('because they name a contact group you have no access to: {var:1}.', $source, 'the rows are named');
 }
+
+// A product code with spaces around it (" KALEM-01" from a hand-edited file)
+// finds the product the screens stored trimmed: read as it stood, it matched
+// none and a second product was created under the spaced code.
+function test_products_import_trims_the_product_code()
+{
+	pg_assert_same('KALEM-01', pg_products_import_row_name(array('x', ' KALEM-01 '), 1), 'trimmed');
+	pg_assert_same("KALEM-01", pg_products_import_row_name(array("\tKALEM-01\r"), 0), 'tabs and returns');
+	pg_assert_same('0', pg_products_import_row_name(array('0'), 0), 'a code of 0 is a code');
+	pg_assert_same('', pg_products_import_row_name(array('   '), 0), 'spaces alone are none');
+	pg_assert_same('', pg_products_import_row_name(array('a'), 3), 'a short row');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/import_products.php');
+	pg_assert_contains('$row[$name_key] = pg_products_import_row_name($row, $name_key);', $source, 'the loop reads the code trimmed');
+	pg_assert_contains("if (\$row[\$name_key] !== '') {", $source, 'and keeps a row of code 0');
+}

@@ -85,6 +85,14 @@ function pg_products_import_contact_group_refused($role, $cell, $current, $may)
     return !call_user_func($may, $cell);
 }
 
+// A row's name cell (the product ID / SKU every row is matched by), trimmed
+// as Edit Product trims the code it stores: " KALEM-01" read as it stood
+// matched no product and created a second one. '' for a short row.
+function pg_products_import_row_name($row, $name_key)
+{
+    return isset($row[$name_key]) ? trim((string) $row[$name_key]) : '';
+}
+
 // Turn an uploaded spreadsheet into a CSV file and return its path.
 //
 // $sheet is the worksheet to read, 0 for the first: a workbook with more

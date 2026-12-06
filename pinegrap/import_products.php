@@ -452,9 +452,10 @@ if (!$_POST) {
     while ($row = pg_products_import_read_row($handle, $separator)) {
         $row_number++;
         $row = pg_products_import_unguard_row($row);
+        $row[$name_key] = pg_products_import_row_name($row, $name_key);
 
         // If product name is not blank, do something with the rows data.
-        if ($row[$name_key]) {
+        if ($row[$name_key] !== '') {
             // The row's amounts in minor units. A compare-at price that
             // starts with a minus sign stays out, which leaves the stored one
             // as it is (see below).
