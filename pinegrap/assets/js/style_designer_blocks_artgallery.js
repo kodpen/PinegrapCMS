@@ -85,7 +85,8 @@ StyleDesigner.registerBlockFamily(function (kit) {
     // ── Hang ────────────────────────────────────────────────────────────
     // A picture's own size, so its frame keeps its height while it loads.
     var sized = function (img, w, h) {
-        img.props._attrs = [{ name: 'width', value: String(w) }, { name: 'height', value: String(h) }];
+        img.props.width = String(w);
+        img.props.height = String(h);
         return img;
     };
     // A state's dot colour: Available green, Reserved amber, Sold red.

@@ -489,9 +489,9 @@ $hang = function ($id, $eyebrow, $title, $lead, $hang, $more_text, $more_href, $
             $el('figure', 'm-0', lang('Work'), array(
                 $el('div', 'pg-ag-canvas', lang('Frame'), array(
                     // Its size keeps the frame's height while the picture loads.
-                    $image($photo('hang-' . $key, $h[1], $h[2]), $h[3], 'w-100', array('_attrs' => array(
-                        $attr('loading', 'lazy'), $attr('width', (string)$h[1]), $attr('height', (string)$h[2]),
-                    ))),
+                    $image($photo('hang-' . $key, $h[1], $h[2]), $h[3], 'w-100', array(
+                        'width' => (string)$h[1], 'height' => (string)$h[2], '_attrs' => array($attr('loading', 'lazy')),
+                    )),
                 )),
                 $el('figcaption', 'pg-ag-label', lang('Wall Label'), array(
                     $span($artists[$w['artist']]['name'], 'd-block fw-semibold', lang('Artist')),
