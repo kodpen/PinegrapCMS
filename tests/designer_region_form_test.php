@@ -126,3 +126,19 @@ function test_designer_region_save_refused_for_a_common_region()
 	pg_assert_contains("lang('This region was made a common region after the screen was opened, so your changes were not saved. It is edited here.')", $source, 'the message');
 	pg_assert_contains("/edit_common_region.php?id=' . \$id);", substr($source, (int) $guard, 800), 'which is opened');
 }
+
+// Duplicate Designer Region opened for a common region (a stale link, a type
+// changed meanwhile, a hand-typed id) made a designer region copy of it; of
+// a common region made a shared component, a copy of the content kept from
+// before the conversion. It hands the region to Duplicate Common Region,
+// which keeps the type and copies the component, before anything is written.
+function test_designer_region_duplicate_hands_a_common_region_on()
+{
+	$source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/duplicate_designer_region.php'));
+	$guard = strpos($source, "if (db_value(\"SELECT cregion_designer_type FROM cregion WHERE cregion_id = '\" . \$id . \"'\") !== 'yes') {");
+
+	pg_assert_true($guard !== false, 'the stored type is read');
+	pg_assert_true($guard > strpos($source, 'validate_token_field();'), 'after the token check');
+	pg_assert_true($guard < strpos($source, 'INSERT INTO cregion'), 'before the INSERT');
+	pg_assert_contains("/duplicate_common_region.php?id=' . \$id . '&token=' . urlencode((string) (\$_SESSION['software']['token'] ?? '')));", substr($source, (int) $guard, 600), 'Duplicate Common Region makes the copy');
+}
