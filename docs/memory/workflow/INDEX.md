@@ -279,7 +279,7 @@
 - bug-hunt-areas-mail-sending-rows.md: Bug hunt of Site Settings › E-mail sending's folded rows (PR #13888): the campaign job switch read as the job reads it, an account way beside a service that cannot send, what read clean
 - bug-hunt-areas-mail-transport-webhooks.md: Bug hunt of the mail transport webhooks (2026-12-06, #13910): mail_webhook.php, its key and signature checks, the five readers; four faults fixed, what read clean, what was left
 - bug-hunt-areas-mailbox-add.md: Bug hunt of Site Settings › E-mail › Mailboxes › Add a mailbox, the three-step sheet (2026-12-05, #13655): five faults fixed, what read clean
-- bug-hunt-areas-mailchimp.md: Bug hunt of the MailChimp sync (2026-12-06, PR #13963): four faults fixed (paging, empty titles, two stuck orders), what read clean, issue #13968 left for a decision
+- bug-hunt-areas-mailchimp.md: Bug hunt of the MailChimp sync (2026-12-06, PR #13963): four faults fixed (paging, empty titles, two stuck orders), what read clean, issue #13968 left for a decision [decision: decisions-made-product-178.md]
 - bug-hunt-areas-main-menu-counts.md: The bug hunt of the main menu's counts (MB1-MB4), night of 2026-11-29: the Forms count kept for one person, the Workspace row's hover after a repaint, what read clean
 - bug-hunt-areas-main-menu-redraw.md: The bug hunt of the main menu after its redraw (MI1-MI3, MZ1), 2026-11-24: the rail's row names for a screen reader, the phone drawer's focus, what read clean
 - bug-hunt-areas-maintenance-health.md: The bug hunt of maintenance mode and health.php (2026-12-01): who passes the gate, the visitor's page and status, the health answer; what was fixed and read clean
@@ -371,7 +371,7 @@
 - bug-hunt-areas-product-bundles.md: Second bug hunt of product bundles (2026-12-02): bundle card, stock from components, holds and pickup, checkout, Workspace and API writes; what was read and fixed
 - bug-hunt-areas-product-customs.md: Bug hunt of product customs data (2026-12-06, #13867): what was read, the charged-currency fault fixed in carrier label customs, what read clean
 - bug-hunt-areas-product-editing.md: The bug hunt of product editing in the panel (2026-12-01): four faults fixed, what was read clean, what earlier hunts had read
-- bug-hunt-areas-product-export.md: Bug hunt of the product export (export_products_f.php, 2026-12-06): three faults fixed in the workbook and the submit form columns, two bug issues, what read clean
+- bug-hunt-areas-product-export.md: Bug hunt of the product export (export_products_f.php, 2026-12-06): three faults fixed in the workbook and the submit form columns, two bug issues, what read clean [decision: decisions-made-product-178.md]
 - bug-hunt-areas-product-feeds.md: Bug hunt of the product feeds (2026-11-29): restricted GTINs and stopped builds' work files fixed, what was read clean, what is left (VAT, variant attributes)
 - bug-hunt-areas-product-form-uploads.md: The bug hunt of product form file uploads (#10782, 2026-11-20): the two faults fixed, the issue opened, what was read clean [decision: here]
 - bug-hunt-areas-product-groups.md: Bug hunt of the product group screens (2026-12-06, PR #13919): add, edit, duplicate, status switch, list, get_product_group_for_product; four faults fixed, what read clean
@@ -688,6 +688,7 @@
 - decisions-made-product-175.md: Decisions made, product part 175 (2026-12-06): Duplicate of a common region made a shared component makes a converted copy with a copy of the component; nothing is refused
 - decisions-made-product-176.md: Decisions made, product part 176 (2026-12-06): the guest parcel lookup also limits failed lookups per e-mail address, 10 in 24 hours; what the architect settled around it
 - decisions-made-product-177.md: Decisions made, product part 177 (2026-12-06): one theme picker with ready themes for the installer, the New design window and the designer, as drawn; what the architect settled around it
+- decisions-made-product-178.md: Decisions made, product part 178 (2026-12-06): product import and export with a custom field labelled like a fixed column, a cell too long for Excel, MailChimp's opt_in_status from the order's box
 - decisions-made-product-18.md: Decisions list, product part 18 (2026-11-01 afternoon on): search and audits; editor presentation and silent video; redacted Workspace replace; a thank-you page behind the registration gate
 - decisions-made-product-19.md: Decisions list, product part 19 (2026-11-02 on): the owner answers of the 2026-11 feature plans (booking, importers, forms, mail complaints, Fediverse, stock, EU VAT, TLS settings)
 - decisions-made-product-2.md: Decisions list, product part 2 (2026-10-29 on): guest account and receipt of a webhook-completed order; PayTR instalments; layout editor of a page not on a visual design; carrier drivers
