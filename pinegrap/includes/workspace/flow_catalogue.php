@@ -38,6 +38,8 @@ function ws_flow_setting_overrides()
         'approval.closes_in' => $blank_integer,
         'mcp.closes_in'     => $blank_integer,
         'change.fields'     => array('type' => 'object'),
+        // A record's number, or one value alone such as {{trigger.record_id}}.
+        'change.id'         => array('type' => 'text'),
         'condition.rule'    => array('type' => 'object'),
         'report.metrics'    => array('of' => 'object'),
         'for_each.fields'   => array('of' => 'text'),
@@ -46,6 +48,12 @@ function ws_flow_setting_overrides()
         'web.fields'        => array('of' => 'object'),
         'assist.memory'     => array('type' => 'object'),
         'assist.filters'    => array('of' => 'object'),
+        // Area key => what it is narrowed to; the "Do not touch" records;
+        // the web addresses read; the checklist read from the instruction.
+        'assist.scope'      => array('type' => 'object'),
+        'assist.never'      => array('of' => 'object'),
+        'assist.web'        => array('of' => 'text'),
+        'assist.checks'     => array('of' => 'text'),
     );
 }
 
@@ -92,6 +100,11 @@ function ws_flow_setting_values()
         'for_each.mode'      => array('list', 'count'),
         'ai.mode'            => ws_step_ai_modes(),
         'assist.mode'        => ws_step_assist_modes(),
+        'assist.overlap'     => array('skip', 'queue'),
+        'contact_group.way'  => ws_step_contact_group_ways(),
+        // An unknown repeat is kept and refused by the time rule's check
+        // (ws_scheduled_rule_input()), never turned into once in silence.
+        'schedule.repeat'    => array_keys(ws_scheduled_repeats()),
     );
 }
 
