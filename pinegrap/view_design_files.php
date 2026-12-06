@@ -89,11 +89,6 @@ $order_by = pg_list_order_by($sort_levels, array(
 
 $files = (array) db_items(pg_design_file_list_sql() . " ORDER BY " . $order_by);
 
-// Set once a row is an image: the image editor's configuration is printed
-// once after the list, never inside a cell, where the list search would
-// match it.
-$has_image = false;
-
 // Threshold for the optimization percentage: past it the percentages are not
 // computed, since each one decodes and recompresses an image.
 $unoptimized_image_types = ['jpg','jpeg','png','gif','bmp','tiff','tif','webp'];
@@ -114,9 +109,13 @@ $show_optimize_percent = ($unoptimized_count <= 30);
 // ids as files[] (edit_files.php).
 $list_rows = array();
 
+// The image editor's configuration is printed once after the list, never
+// inside a cell, where the list search would match it. It is there whenever
+// the list has a row: a rename in quick edit can make any file an image,
+// and the answer draws its Edit in Artifact Canvas button.
+
 foreach ($files as $file) {
     $built = pg_design_file_list_cells($file, $quick_edit, $show_optimize_percent, REQUEST_URL);
-    $has_image = $has_image || $built['image'];
 
     $list_rows[] = array(
         'id' => $file['id'],
@@ -171,7 +170,7 @@ pg_page_shell(
             </form>
         </div>
     </div>
-    ' . ($has_image ? pg_image_editor_includes() : '') . '
+    ' . ($list_rows ? pg_image_editor_includes() : '') . '
 </main>
 ' . pg_design_files_modify_dialog($user, 'view_design_files_form') . '
 ' . pg_js_bundle_tags('assets/js/pg_list_table.min.js') . '

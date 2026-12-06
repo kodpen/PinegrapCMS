@@ -183,6 +183,25 @@ function pg_design_file_form_summary_card($top, $rows)
 }
 
 /**
+ * The name a design file is saved under: the stored name when the posted
+ * one is that name unchanged, else the posted name cleaned by
+ * prepare_file_name(). A name stored before the current file name rules
+ * ("theme__dark.css", "_base.css") would otherwise be renamed on the disk
+ * by a save that changed only the folder or the description, breaking every
+ * link to it. Pure.
+ *
+ * @param string $name_posted The trimmed name as typed
+ * @param string $stored_name The file's stored name
+ * @return string
+ */
+function pg_design_file_form_name($name_posted, $stored_name)
+{
+    $name_posted = (string) $name_posted;
+
+    return ($name_posted === (string) $stored_name) ? $name_posted : prepare_file_name($name_posted);
+}
+
+/**
  * Why a design file cannot take this name, '' when it can: a name is
  * required (prepare_file_name() would turn a blank one into 'file' and
  * break every link to the stored file); a new name the server would run
@@ -216,7 +235,7 @@ function pg_design_file_form_refusal($name_posted, $stored_name, $id, $available
         return lang('Access denied');
     }
 
-    $name = prepare_file_name($name_posted);
+    $name = pg_design_file_form_name($name_posted, $stored_name);
 
     if ($name == '.htaccess') {
         return lang('File name is invalid') . '.';
@@ -242,12 +261,13 @@ function pg_design_file_form_refusal($name_posted, $stored_name, $id, $available
  * writes nothing, so the record never names a file that is not there);
  * the record takes the name, its type (the extension), the folder, the
  * description and the design switch, and a CSS file that is not a system
- * theme its Theme switch; audit and log lines. Shared by the edit screen
+ * theme its Theme switch; audit and log lines; a file left in the object
+ * store is fetched back to the disk. Shared by the edit screen
  * and the design files list's quick edit.
  *
  * @param int    $id
  * @param string $stored_name The file's stored name
- * @param string $name        prepare_file_name() of the trimmed name
+ * @param string $name        pg_design_file_form_name() of the trimmed name
  * @param array  $post        'folder', 'description', 'design', 'theme' as the screen posts them
  * @param int    $user_id
  * @return string '' when saved, else why not (plain text)
@@ -276,12 +296,14 @@ function pg_design_file_form_save($id, $stored_name, $name, array $post, $user_i
         $values[] = $value('theme');
     }
 
-    if (
-        ($name !== $stored_name)
-        && is_file(FILE_DIRECTORY_PATH . '/' . $stored_name)
-        && !@rename(FILE_DIRECTORY_PATH . '/' . $stored_name, FILE_DIRECTORY_PATH . '/' . $name)
-    ) {
-        return lang('The file could not be renamed on the file system. Check write permission for the file directory.');
+    $renamed = false;
+
+    if (($name !== $stored_name) && is_file(FILE_DIRECTORY_PATH . '/' . $stored_name)) {
+        if (!@rename(FILE_DIRECTORY_PATH . '/' . $stored_name, FILE_DIRECTORY_PATH . '/' . $name)) {
+            return lang('The file could not be renamed on the file system. Check write permission for the file directory.');
+        }
+
+        $renamed = true;
     }
 
     $audit_before = pg_audit_fetch('files', $id);
@@ -304,10 +326,22 @@ function pg_design_file_form_save($id, $stored_name, $name, array $post, $user_i
     );
 
     if (!$result) {
+        // The record still holds the stored name: the file goes back to it.
+        if ($renamed) {
+            @rename(FILE_DIRECTORY_PATH . '/' . $name, FILE_DIRECTORY_PATH . '/' . $stored_name);
+        }
+
         return lang('The value could not be saved.');
     }
 
     pg_audit_record('update', 'files', $id, $audit_before);
+
+    // A design file may not stay in the object store: one an earlier fetch
+    // left there is read only by path, so it is fetched home now, under the
+    // name the record took (pg_file_storage_comes_home()).
+    if (function_exists('pg_file_storage_bring_home')) {
+        pg_file_storage_bring_home(array($id));
+    }
 
     log_activity(lang(array('string' => 'design file ({var:1}) was modified', 'vars' => $name)), $_SESSION['sessionusername'] ?? '');
 
