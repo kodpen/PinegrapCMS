@@ -6913,6 +6913,31 @@ function pg_sitemap_catalog_item_path($item, $path, $catalog_page_name, $detail_
 }
 
 /**
+ * Whether a page's own canonical address (page.canonical_url) names another
+ * address than the one sitemap.xml would list for it. Such a page tells the
+ * search engines that the other address is the one to index, so listing its
+ * own address beside it sends them two answers. Read the way
+ * get_page_content() draws the canonical link (pg_page_canonical_href()): a
+ * stored value that no longer passes the check is ignored there, and here.
+ * Pure.
+ *
+ * @param string|null $stored page.canonical_url
+ * @param string      $base   URL_SCHEME . HOSTNAME_SETTING
+ * @param string      $own    the page's own address, unescaped
+ * @return bool
+ */
+function pg_sitemap_canonical_elsewhere($stored, $base, $own)
+{
+    if (((string) $stored === '') || !function_exists('pg_page_canonical_href')) {
+        return false;
+    }
+
+    $href = pg_page_canonical_href((string) $stored, $base);
+
+    return ($href !== '') && ($href !== (string) $own);
+}
+
+/**
  * The system widgets that make a page built in the visual editor one of the
  * page types sitemap.xml leaves out, so that page is not listed either: the
  * widget standing in for each such legacy type ($page_type_widgets, from

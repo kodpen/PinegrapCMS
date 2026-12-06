@@ -37,6 +37,11 @@ function get_sitemap_info(&$records = null) {
     $sql_form_item_view_noindex = ($noindex_ready == TRUE) ? "form_item_view_page.noindex" : "'0'";
     $sql_calendar_event_view_noindex = ($noindex_ready == TRUE) ? "calendar_event_view_page.noindex" : "'0'";
 
+    // A page that names another address as its canonical one
+    // (page.canonical_url) is not listed at its own address; before the
+    // upgrade that adds the column every page keeps the automatic one.
+    $sql_page_canonical = pg_page_seo_extras_ready() ? 'canonical_url' : "''";
+
     // get all non-archived folders in order to determine which are public
     $query = "SELECT folder_id AS id FROM folder WHERE folder_archived = '0'";
     $result = mysqli_query(db::$con, $query) or output_error('Query failed.');
@@ -70,7 +75,8 @@ function get_sitemap_info(&$records = null) {
             page_folder as folder_id,
             page_home as home,
             page_timestamp as last_modified_timestamp,
-            page_type as type
+            page_type as type,
+            $sql_page_canonical as canonical_url
         FROM page
         WHERE
             (sitemap = '1')
@@ -114,7 +120,14 @@ function get_sitemap_info(&$records = null) {
             // A home page is listed once, at the site root: the root is its
             // canonical address (get_page_content()), so its own name - and
             // that of any other page marked as home - is not listed beside it.
-            if ($page['home'] == 'yes') {
+            //
+            // A page whose own canonical address names another address is not
+            // listed itself; the items it lists below keep their own address.
+            $own_url = URL_SCHEME . HOSTNAME_SETTING . (($page['home'] == 'yes') ? PATH : PATH . encode_url_path($page['name']));
+
+            if (pg_sitemap_canonical_elsewhere($page['canonical_url'], URL_SCHEME . HOSTNAME_SETTING, $own_url)) {
+                // Not listed.
+            } else if ($page['home'] == 'yes') {
                 if ($home_page_added == FALSE) {
                     $output_sitemap_urls .=
                         '    <url>' . "\n" .
