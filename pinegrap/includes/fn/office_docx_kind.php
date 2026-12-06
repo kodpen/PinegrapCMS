@@ -330,6 +330,7 @@ function pg_office_docx_kind_context($zip, $document)
 
     $context['abstract'] = array();
     $context['nums'] = array();
+    $context['heading_abstracts'] = array();
 
     if ($context['numbering']['xml'] !== null) {
         $dom = pg_office_xml($zip, 'word/numbering.xml', $status);
@@ -340,20 +341,37 @@ function pg_office_docx_kind_context($zip, $document)
 
         foreach ($dom->getElementsByTagNameNS('*', 'abstractNum') as $node) {
             $first = '';
+            $id = pg_office_attr($node, 'abstractNumId');
 
             foreach ($node->getElementsByTagNameNS('*', 'lvl') as $level) {
                 if ((int) pg_office_attr($level, 'ilvl') === 0) {
                     $format = pg_office_docx_child($level, 'numFmt');
                     $first = ($format !== null) ? pg_office_attr($format, 'val') : '';
                 }
+
+                // A level linked to a heading style: the numbering the
+                // headings count with (1, 1.1, ...).
+                $linked = pg_office_docx_child($level, 'pStyle');
+
+                if (($linked !== null) && (pg_office_docx_heading_level($state, pg_office_attr($linked, 'val')) > 0)) {
+                    $context['heading_abstracts'][$id] = true;
+                }
             }
 
-            $context['abstract'][pg_office_attr($node, 'abstractNumId')] = $first;
+            $context['abstract'][$id] = $first;
         }
 
         foreach ($dom->getElementsByTagNameNS('*', 'num') as $node) {
             $ref = pg_office_docx_child($node, 'abstractNumId');
             $context['nums'][pg_office_attr($node, 'numId')] = ($ref !== null) ? pg_office_attr($ref, 'val') : '';
+        }
+    }
+
+    // A heading style that numbers itself names the headings' numbering
+    // too, whether or not its levels name the style back.
+    foreach ($state['styles'] as $style => $entry) {
+        if ((pg_office_docx_heading_level($state, $style) > 0) && isset($context['nums'][$entry['list']])) {
+            $context['heading_abstracts'][$context['nums'][$entry['list']]] = true;
         }
     }
 
@@ -479,10 +497,24 @@ function pg_office_docx_kind_num_add(&$context, $bullet, $abstract)
 }
 
 /**
+ * Whether a num counts on the numbering the headings count with.
+ *
+ * @param array  $context
+ * @param string $num
+ * @return bool
+ */
+function pg_office_docx_kind_heading_num($context, $num)
+{
+    return isset($context['nums'][$num]) && isset($context['heading_abstracts'][$context['nums'][$num]]);
+}
+
+/**
  * The num a paragraph made a list of a kind is numbered with: the one of
  * the paragraph just before it of that kind, else of the one just after it,
  * else a bulleted list's of the document; a numbered list starts again on
- * the document's own numbering, or on the product's.
+ * the document's own numbering, or on the product's. The numbering the
+ * headings count with is never taken: a list on it would count as the
+ * next heading and move every heading after it one number on.
  *
  * @param array      $context
  * @param DOMElement $paragraph
@@ -501,7 +533,8 @@ function pg_office_docx_kind_num(&$context, $paragraph, $kind)
         if (($near !== null) && ($near->localName === 'p')) {
             $props = pg_office_docx_kind_props($context['state'], $near);
 
-            if (($props['list'] !== '') && (pg_office_docx_kind_of($context['state'], $props) === $kind)) {
+            if (($props['list'] !== '') && (pg_office_docx_kind_of($context['state'], $props) === $kind)
+                && (pg_office_docx_heading_level($context['state'], $props['style']) === 0) && !pg_office_docx_kind_heading_num($context, $props['list'])) {
                 return $props['list'];
             }
         }
@@ -512,14 +545,14 @@ function pg_office_docx_kind_num(&$context, $paragraph, $kind)
     foreach ($context['nums'] as $num => $abstract) {
         $first = isset($context['abstract'][$abstract]) ? $context['abstract'][$abstract] : '';
 
-        if ($bullet && ($first === 'bullet')) {
+        if ($bullet && ($first === 'bullet') && !isset($context['heading_abstracts'][$abstract])) {
             return (string) $num;
         }
     }
 
     if (!$bullet) {
         foreach ($context['nums'] as $num => $abstract) {
-            if (isset($context['abstract'][$abstract]) && ($context['abstract'][$abstract] === 'decimal')) {
+            if (isset($context['abstract'][$abstract]) && ($context['abstract'][$abstract] === 'decimal') && !isset($context['heading_abstracts'][$abstract])) {
                 return pg_office_docx_kind_num_add($context, false, (string) $abstract);
             }
         }

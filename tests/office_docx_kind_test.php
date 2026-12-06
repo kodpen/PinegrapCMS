@@ -317,3 +317,74 @@ function test_office_docx_kind_paragraph_properties_order()
 
 	pg_assert_same(array('pStyle', 'keepNext', 'numPr', 'spacing', 'rPr'), $names, 'each property in the order the format requires');
 }
+
+// A document whose Heading 1 numbers itself (1, 2, ...), as a multilevel
+// list linked to the headings does, and whose numbered list has bulleted
+// items under it.
+function office_docx_kind_test_numbered_parts($paragraphs)
+{
+	$w = office_docx_kind_test_w();
+
+	return array(
+		'word/styles.xml' => '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' . "\n" . '<w:styles xmlns:w="' . $w . '">'
+			. '<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style>'
+			. '<w:style w:type="paragraph" w:styleId="Heading1"><w:name w:val="heading 1"/><w:pPr><w:numPr><w:numId w:val="1"/></w:numPr><w:outlineLvl w:val="0"/></w:pPr></w:style>'
+			. '</w:styles>',
+		'word/numbering.xml' => '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' . "\n" . '<w:numbering xmlns:w="' . $w . '">'
+			. '<w:abstractNum w:abstractNumId="0"><w:multiLevelType w:val="multilevel"/><w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="decimal"/><w:pStyle w:val="Heading1"/><w:lvlText w:val="%1"/></w:lvl></w:abstractNum>'
+			. '<w:abstractNum w:abstractNumId="1"><w:lvl w:ilvl="0"><w:numFmt w:val="decimal"/></w:lvl><w:lvl w:ilvl="1"><w:numFmt w:val="bullet"/></w:lvl></w:abstractNum>'
+			. '<w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num>'
+			. '<w:num w:numId="2"><w:abstractNumId w:val="1"/></w:num>'
+			. '</w:numbering>',
+		'word/document.xml' => office_docx_kind_test_body($paragraphs),
+	);
+}
+
+function office_docx_kind_test_save_kinds($parts, $changes)
+{
+	$path = office_docx_kind_test_file($parts);
+	$read = pg_office_read($path, 'liste.docx', true);
+	$saved = pg_office_docx_save($path, $changes, $read['version'], sys_get_temp_dir());
+	pg_assert_true($saved['ok'], 'saved: ' . $saved['error']);
+	$back = pg_office_read($path, 'liste.docx', true);
+	$out = array(json_decode(json_encode($back['edit']['kinds']), true), office_docx_kind_test_part($path, 'word/document.xml'));
+	office_docx_kind_test_done($path);
+
+	return $out;
+}
+
+// A numbered list under a heading that numbers itself is a list of its
+// own: it never joins the headings' numbering, which would count it as
+// the next heading and put every heading after it one number on.
+function test_office_docx_kind_number_after_numbered_heading()
+{
+	if (!pg_office_ready()) {
+		pg_assert_true(true, 'no zip extension here: the save is not run');
+		return;
+	}
+
+	list($kinds, $xml) = office_docx_kind_test_save_kinds(office_docx_kind_test_numbered_parts(array(
+		'<w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>Giriş</w:t></w:r></w:p>',
+		'<w:p><w:r><w:t>Madde</w:t></w:r></w:p>',
+		'<w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>İkinci</w:t></w:r></w:p>',
+	)), array(array('p' => 1, 'kind' => 'number')));
+
+	pg_assert_same(array('0' => 'number', '1' => 'number', '2' => 'number'), $kinds, 'read back as a numbered list');
+	pg_assert_contains('<w:p><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="3"/></w:numPr></w:pPr><w:r><w:t>Madde</w:t>', $xml,
+		'a new num on the document\'s own numbered list, not the headings\' num 1');
+	pg_assert_true(strpos($xml, '<w:numId w:val="1"/></w:numPr></w:pPr><w:r><w:t>Madde') === false, 'the headings\' numbering left to the headings');
+
+	// Without another numbered list in the document, the headings'
+	// numbering is not taken either: the product adds its own.
+	$parts = office_docx_kind_test_numbered_parts(array(
+		'<w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>Giriş</w:t></w:r></w:p>',
+		'<w:p><w:r><w:t>Uzak</w:t></w:r></w:p>',
+		'<w:p><w:r><w:t>Madde</w:t></w:r></w:p>',
+	));
+	$parts['word/numbering.xml'] = str_replace(array('<w:abstractNum w:abstractNumId="1"><w:lvl w:ilvl="0"><w:numFmt w:val="decimal"/></w:lvl><w:lvl w:ilvl="1"><w:numFmt w:val="bullet"/></w:lvl></w:abstractNum>', '<w:num w:numId="2"><w:abstractNumId w:val="1"/></w:num>'), '', $parts['word/numbering.xml']);
+	list($kinds, $xml) = office_docx_kind_test_save_kinds($parts, array(array('p' => 2, 'kind' => 'number')));
+
+	pg_assert_same('number', $kinds['2'], 'read back as a numbered list');
+	pg_assert_contains('<w:numId w:val="2"/></w:numPr></w:pPr><w:r><w:t>Madde</w:t>', $xml, 'a num of its own');
+}
+
