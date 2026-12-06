@@ -81,11 +81,33 @@ function pg_cart_recovery_mark(array $seen, $name, $returned, $recovered, $total
 }
 
 /**
+ * The message a touch row counts under, pure: its source, except that an
+ * e-mail campaign made from a campaign profile counts as that profile. The
+ * abandoned-order mail makes one campaign per cart, so by campaign every
+ * mail would be a message of its own with one send.
+ *
+ * @param array $row touch row; campaign_profile_id from pg_cart_recovery_touch_rows()
+ * @return array array(source_type, source_id): campaign, profile, template or popup
+ */
+function pg_cart_recovery_message_source(array $row)
+{
+    $type = (string) $row['source_type'];
+    $profile = isset($row['campaign_profile_id']) ? (int) $row['campaign_profile_id'] : 0;
+
+    if (($type === 'campaign') && ($profile > 0)) {
+        return array('profile', $profile);
+    }
+
+    return array($type, (int) $row['source_id']);
+}
+
+/**
  * The figures of a period, pure.
  *
  * @param array $touches   touch rows (order_id, channel, source_type, source_id,
  *                         sent_at, clicked_at, restored_at, recovered,
- *                         completed_total); rows of carts whose first touch
+ *                         completed_total, campaign_profile_id); rows of
+ *                         carts whose first touch
  *                         is outside [from, to) and channel '' rows are left out
  * @param int   $from      unix time, included
  * @param int   $to        unix time, excluded
@@ -143,15 +165,16 @@ function pg_cart_recovery_figures(array $touches, $from, $to, $untouched)
 
         foreach ($rows as $row) {
             $channel = (string) $row['channel'];
-            $key = (string) $row['source_type'] . ':' . (int) $row['source_id'];
+            list($source_type, $source_id) = pg_cart_recovery_message_source($row);
+            $key = $source_type . ':' . $source_id;
             $returned = ((int) $row['clicked_at'] > 0) || ((int) $row['restored_at'] > 0);
             $recovered = ((int) $row['recovered'] === 1);
             $total = $recovered ? (int) $row['completed_total'] : 0;
 
             if (!isset($out['messages'][$key])) {
                 $out['messages'][$key] = array(
-                    'source_type' => (string) $row['source_type'],
-                    'source_id'   => (int) $row['source_id'],
+                    'source_type' => $source_type,
+                    'source_id'   => $source_id,
                     'channel'     => $channel,
                     'sent'        => 0,
                 ) + $empty;
@@ -207,10 +230,32 @@ function pg_cart_recovery_figures(array $touches, $from, $to, $untouched)
 }
 
 /**
+ * The conditions an open cart meets to be a left cart no message touched,
+ * over the outer query's `orders`, pure: still incomplete, holding a line not
+ * saved for later, with no touch. An unfinished counter sale (type local) is
+ * the till's cart, never a shopper's, so it is left out once the column is
+ * there.
+ *
+ * @param bool $has_type whether orders.type exists
+ * @return string SQL
+ */
+function pg_cart_recovery_open_untouched_sql($has_type)
+{
+    return "(orders.status = 'incomplete')" . ($has_type ? "
+            AND (orders.type <> 'local')" : '') . "
+            AND NOT EXISTS (
+                SELECT 1 FROM cart_recovery_touch
+                WHERE cart_recovery_touch.order_id = orders.id)
+            AND EXISTS (
+                SELECT 1 FROM order_items
+                WHERE (order_items.order_id = orders.id)" . pg_order_item_active_sql('order_items') . ")";
+}
+
+/**
  * Left carts of [from, to) no message touched: the carts completed in the
  * period with no touch (their channel '' row) and the carts still open that
  * were started in the period, are at least 6 hours old, hold a line and have
- * no touch.
+ * no touch (pg_cart_recovery_open_untouched_sql()).
  *
  * @param int $from
  * @param int $to
@@ -233,15 +278,9 @@ function pg_cart_recovery_untouched($from, $to, $now)
     $open = (int) pg_cart_recovery_first(
         "SELECT COUNT(*) FROM orders
         WHERE
-            (orders.status = 'incomplete')
-            AND (orders.order_date >= ?)
+            (orders.order_date >= ?)
             AND (orders.order_date < ?)
-            AND NOT EXISTS (
-                SELECT 1 FROM cart_recovery_touch
-                WHERE cart_recovery_touch.order_id = orders.id)
-            AND EXISTS (
-                SELECT 1 FROM order_items
-                WHERE (order_items.order_id = orders.id)" . pg_order_item_active_sql('order_items') . ")",
+            AND " . pg_cart_recovery_open_untouched_sql(pg_schema_has('orders', 'type')),
         array((string) (int) $from, (string) $until));
 
     return $completed + $open;
@@ -343,6 +382,7 @@ function pg_cart_recovery_touch_rows($from, $to, $now)
             cart_recovery_touch.recovered,
             cart_recovery_touch.completed_total,
             cart_recovery_touch.completed_at,
+            email_campaigns.email_campaign_profile_id AS campaign_profile_id,
             orders.id AS order_found,
             orders.status AS order_status,
             orders.cancelled_at AS order_cancelled_at,
@@ -351,6 +391,9 @@ function pg_cart_recovery_touch_rows($from, $to, $now)
             orders.order_date AS order_date
         FROM cart_recovery_touch
         LEFT JOIN orders ON orders.id = cart_recovery_touch.order_id
+        LEFT JOIN email_campaigns ON
+            (cart_recovery_touch.source_type = 'campaign')
+            AND (email_campaigns.id = cart_recovery_touch.source_id)
         WHERE
             (cart_recovery_touch.channel <> '')
             AND cart_recovery_touch.order_id IN (
@@ -370,8 +413,9 @@ function pg_cart_recovery_touch_rows($from, $to, $now)
 }
 
 /**
- * A readable name for each message: an e-mail campaign's subject, else the
- * kind and its number. Messages whose source is gone keep the number.
+ * A readable name for each message: a campaign profile's name, an e-mail
+ * campaign's subject, else the kind and its number. Messages whose source is
+ * gone keep the number.
  *
  * @param array $messages pg_cart_recovery_figures()['messages']
  * @return array the same, each with 'label'
@@ -387,6 +431,27 @@ function pg_cart_recovery_message_labels(array $messages)
     }
 
     $subjects = array();
+    $profile_ids = array();
+
+    foreach ($messages as $message) {
+        if (($message['source_type'] === 'profile') && ($message['source_id'] > 0)) {
+            $profile_ids[] = (int) $message['source_id'];
+        }
+    }
+
+    $names = array();
+
+    if ($profile_ids) {
+        $result = db_q(
+            "SELECT id, name FROM email_campaign_profiles WHERE id IN (" . implode(',', array_fill(0, count($profile_ids), '?')) . ")",
+            array_map('strval', $profile_ids));
+
+        if ($result) {
+            while ($row = mysqli_fetch_assoc($result)) {
+                $names[(int) $row['id']] = (string) $row['name'];
+            }
+        }
+    }
 
     if ($campaign_ids) {
         $result = db_q(
@@ -403,7 +468,9 @@ function pg_cart_recovery_message_labels(array $messages)
     foreach ($messages as $key => $message) {
         $id = (int) $message['source_id'];
 
-        if (($message['source_type'] === 'campaign') && isset($subjects[$id]) && (trim($subjects[$id]) !== '')) {
+        if (($message['source_type'] === 'profile') && isset($names[$id]) && (trim($names[$id]) !== '')) {
+            $messages[$key]['label'] = $names[$id];
+        } elseif (($message['source_type'] === 'campaign') && isset($subjects[$id]) && (trim($subjects[$id]) !== '')) {
             $messages[$key]['label'] = $subjects[$id];
         } else {
             $messages[$key]['label'] = pg_cart_recovery_source_label($message['source_type'], $id);
@@ -424,6 +491,7 @@ function pg_cart_recovery_source_label($source_type, $source_id)
 {
     $kinds = array(
         'campaign' => lang('E-mail campaign'),
+        'profile'  => lang('Campaign Profile'),
         'template' => lang('Message template'),
         'popup'    => lang('Pop-up'),
     );

@@ -47,18 +47,28 @@ const PG_CART_RECOVERY_LEFT_HORIZON = 2592000;
  * job cancels a due mail of a cart that has none left; a cart whose lines
  * were all saved for later holds nothing the mail's link would bring back.
  *
- * @param string $active_sql pg_order_item_active_sql() of order_items ('' before the column exists)
+ * An unfinished counter sale (orders.type = 'local') is the till's cart,
+ * whose contact is the operator's own: it holds no line the mail would bring
+ * back, so the operator gets no mail for a sale left open at the till.
+ *
+ * @param string    $active_sql pg_order_item_active_sql() of order_items ('' before the column exists)
+ * @param bool|null $has_type   whether orders.type exists; null asks the schema
  * @return string SQL over the outer query's `orders`
  */
-function pg_abandoned_order_lines_sql($active_sql)
+function pg_abandoned_order_lines_sql($active_sql, $has_type = null)
 {
+    if ($has_type === null) {
+        $has_type = function_exists('pg_schema_has') && pg_schema_has('orders', 'type');
+    }
+
     return "EXISTS (
                 SELECT 1
                 FROM order_items
                 LEFT JOIN products ON order_items.product_id = products.id
                 WHERE
                     (order_items.order_id = orders.id)
-                    AND (products.enabled = '1')" . (string) $active_sql . "
+                    AND (products.enabled = '1')" . ($has_type ? "
+                    AND (orders.type <> 'local')" : '') . (string) $active_sql . "
                 LIMIT 1)";
 }
 
@@ -363,7 +373,8 @@ function pg_cart_recovery_restored($order_id, $now = null)
 
 /**
  * The left cart a message is about: the order given, when it is one, else
- * the contact's last changed left cart. 0 for none.
+ * the contact's last changed left cart, never a counter sale's (the till's
+ * cart carries the operator's contact). 0 for none.
  *
  * @param int $order_id   the order the sender named, 0 for none
  * @param int $contact_id the recipient's contact, 0 for none
@@ -383,7 +394,8 @@ function pg_cart_recovery_left_cart($order_id, $contact_id, $now)
             FROM orders
             WHERE
                 (orders.contact_id = ?)
-                AND (orders.status = 'incomplete')
+                AND (orders.status = 'incomplete')" . (pg_schema_has('orders', 'type') ? "
+                AND (orders.type <> 'local')" : '') . "
                 AND EXISTS (
                     SELECT 1 FROM order_items
                     WHERE (order_items.order_id = orders.id)" . pg_order_item_active_sql() . "
