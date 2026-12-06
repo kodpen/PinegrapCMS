@@ -13,7 +13,7 @@ description: Bug hunt of the Tag Cloud system widget (2026-12-06): keyword caret
 - Tests: `tests/tag_cloud_widget_test.php`.
 
 ## What was left?
-- #14127: the classic `<tcloud>` region (`get_page_content.php`, outside the area) has the same Drafts/Recycle Bin fault.
+- #14127: the classic `<tcloud>` region (`get_page_content.php`, outside the area) had the same Drafts/Recycle Bin fault; fixed with the same filter.
 - A search page in a members-only folder still gets links: the picker marks such pages "not public" and a new widget never takes one (`designer/tag-cloud-widget.md`); a design may mean it.
 
 ## What read clean?
