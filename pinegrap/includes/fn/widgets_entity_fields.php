@@ -39,6 +39,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 //   place       an address type (residential, business), as translated words
 //   yesno       '1' or '' (a condition reads it; never shown as text)
 // Options: 'when' => columns that must all be non-zero, else the value is '';
+// 'filled' => text columns that must all hold something ('0' counts);
 // 'is' => the value that means yes (yesno), else any non-zero value does;
 // 'from' => the table the reader takes the column from, when not the entity's.
 function pg_sw_entity_fields($entity)
@@ -101,9 +102,9 @@ function pg_sw_entity_fields($entity)
         return array(
             '__order_po_number'            => array('po_number', 'text'),
             '__order_custom_field_1'       => array('custom_field_1', 'text'),
-            '__order_custom_field_1_label' => array('custom_field_1_label', 'text', array('when' => array('custom_field_1'), 'from' => 'billing_information_pages')),
+            '__order_custom_field_1_label' => array('custom_field_1_label', 'text', array('filled' => array('custom_field_1'), 'from' => 'billing_information_pages')),
             '__order_custom_field_2'       => array('custom_field_2', 'text'),
-            '__order_custom_field_2_label' => array('custom_field_2_label', 'text', array('when' => array('custom_field_2'), 'from' => 'billing_information_pages')),
+            '__order_custom_field_2_label' => array('custom_field_2_label', 'text', array('filled' => array('custom_field_2'), 'from' => 'billing_information_pages')),
             '__billing_fax'                => array('billing_fax_number', 'text'),
             '__order_gift_card_discount'   => array('gift_card_discount', 'money'),
             '__order_currency'             => array('currency_code', 'text'),
@@ -211,8 +212,10 @@ function pg_sw_entity_select($entity, $alias)
     foreach (pg_sw_entity_fields($entity) as $spec) {
         if (isset($spec[2]['from'])) continue;
         $columns[$spec[0]] = true;
-        if (isset($spec[2]['when'])) {
-            foreach ($spec[2]['when'] as $gate) $columns[$gate] = true;
+        foreach (array('when', 'filled') as $option) {
+            if (isset($spec[2][$option])) {
+                foreach ($spec[2][$option] as $gate) $columns[$gate] = true;
+            }
         }
     }
 
@@ -303,6 +306,11 @@ function pg_sw_entity_value($spec, $row, $ctx = array())
     if (isset($opts['when'])) {
         foreach ($opts['when'] as $gate) {
             if (empty($row[$gate])) return '';
+        }
+    }
+    if (isset($opts['filled'])) {
+        foreach ($opts['filled'] as $gate) {
+            if (!isset($row[$gate]) || trim((string)$row[$gate]) === '') return '';
         }
     }
 

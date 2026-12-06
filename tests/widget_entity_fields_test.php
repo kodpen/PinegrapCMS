@@ -574,3 +574,15 @@ function test_widget_entity_fields_field_values_contact_email()
 	pg_assert_false(isset($v['__field_contact']), 'the submitter\'s e-mail stays off');
 	pg_assert_same('Izmir', $v['__field_city']);
 }
+
+// A custom field answered "0" is an answer: its label shows beside it, as the
+// classic layout's row does (pg_ov_layout_flags() reads it as filled).
+function test_widget_entity_fields_order_custom_field_zero()
+{
+	$v = pg_sw_entity_values('order', _wef_order(array('custom_field_1' => '0')));
+	pg_assert_same('0', $v['__order_custom_field_1']);
+	pg_assert_same('Colour', $v['__order_custom_field_1_label'], 'the label of a "0" answer');
+
+	$v = pg_sw_entity_values('order', _wef_order(array('custom_field_1' => '  ')));
+	pg_assert_same('', $v['__order_custom_field_1_label'], 'blank: no label');
+}
