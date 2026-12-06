@@ -84,7 +84,7 @@ function test_workspace_channel_board_tab_shared_toolbar()
 {
 	$js = workspace_channel_board_tab_js('workspace_board_channel.js');
 
-	pg_assert_contains("[['board', t('cb_view_board')], ['list', t('cb_view_list')]]", $js, 'the Segmented control switches Board and List');
+	pg_assert_contains("[['board', t('cb_view_board')], ['list', t('cb_view_list')], ['timeline', t('cb_view_timeline')]]", $js, 'the Segmented control switches Board, List and Timeline');
 	pg_assert_contains("VIEW_KEY = 'ws-board-view'", $js, 'the view chosen is remembered');
 	pg_assert_contains("'pg-button pg-button-fill pg-button-sm ws-cb-new'", $js, 'one filled New task in the toolbar');
 	pg_assert_contains('k.bar.filter(', $js, 'urgency, person and the cancelled ones are behind Filter');

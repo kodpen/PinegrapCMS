@@ -1,0 +1,32 @@
+---
+name: workspace-channel-board-timeline
+description: The Board tab's "Timeline" view (BD11): rows by column, bars, diamonds, ws_task_links arrows, "starts too early", the scales, "No date", the phone list by week
+---
+
+## Where is it drawn?
+- `assets/js/workspace_board_timeline.js` (`window.PGWsTimeline`), bundled before `workspace_board_channel.js` in `workspace_board_channel.min.js`. The board's script calls `PGWsTimeline.draw()` from `draw()` when `prefs.view` is `timeline`.
+- The drawing: `workspace-board-depth-timeline-drawing.md` (boards A, C, E and the BD11 parts of B). Moving bars, grips and keys are BD14.
+- Its classes are `ws-btl-*`: `ws-tl-*` already belongs to the conversation timeline rail (`workspace-channel-timeline-rail.md`).
+
+## What does it read?
+- `ws_channel_board` with `group_by=status`, whatever chip "Board" keeps: a row group for each column "By status" draws (the channel's own columns or the five statuses), with the toolbar's search, "Only mine", "Filter" and figure. Finished tasks older than 14 days are left out as on the board's "Done".
+- A card carries `start_date` (`ws_channel_board_task_card()`); "By status" also puts `blocked_by` on each card, the ids of the tasks on the board it waits for (`ws_channel_board_with_links()`, one `ws_task_links_map()` read). The API's card shape is unchanged.
+
+## How is it drawn?
+- A day is 30 px on "Month", 75 px on "Week"; a week is 80 px on "Quarter" (`SCALES`). A bar keeps 2 px free at both ends and is never under 8 px (`barBox()`). The title stands inside a bar of 150 px or wider, else after it.
+- Rows in a group by start day, then due day (`rows()`); a column with no dated task is not drawn. One date is a diamond in the column's tone.
+- A bar's tone is its status's (todo gray, doing blue, waiting amber, done teal like the done dot); rose only when it starts on or before the due day of a task it waits for (`tooEarly()`), with a triangle and a rose arrow.
+- A late open task keeps its tone, "n days late" after it in rose. The grid spans a week before the earliest task (or two weeks before today) to two weeks after the latest, at most two years either side (`range()`).
+- The scale is kept per browser in `ws-board-scale` ("Month" at first), the view in `ws-board-view` (`board`, `list`, `timeline`). The address still writes `view=board` for it: `tabAddress()` in workspace.js was not changed.
+- "‹" and "›" scroll one unit (7, 30 or 91 days), "Today" puts today's line at the grid's first third; the month name at the left edge stays in sight (`pinMonth()`). The empty part of the grid is dragged with the mouse to scroll.
+- A bar pointed at lifts; after 400 ms a card under it (above it near the foot) shows title, days, column chip, faces and "Starts before T-n ends".
+- "No date": a fold row, closed at first, open in the empty view; 50 rows, then "Show more".
+
+## What happens at phone width?
+- Under 768 px (the sheet's E notes; the toolbar's two rows break at the same width) no bars: the tasks by the week of their due date, the start without one; a late open task in the current week (`weeks()`). Weeks with no task are not drawn; "Last week", "This week", "Next week", else the dates.
+- The scale control is hidden and the views not chosen show their icon alone, the word kept for screen readers (`.ws-cb-view-word`).
+
+## What tests it?
+- `tests/workspace_board_timeline_test.php`: the pure parts run in Node (widths, 8 px, rows, too early, weeks), `ws_channel_board_with_links()`, the toolbar's third view and the words.
+
+Related: docs/memory/workspace/workspace-channel-board-tab.md, docs/memory/workspace/workspace-board-depth-timeline-drawing.md, docs/memory/workspace/workspace-api-task-links.md

@@ -26,10 +26,13 @@
  * tasks, due this week, overdue, done in the last seven days); a figure is
  * a button that narrows both views to its tasks, a second press clears it.
  *
- * The tab has two views under one toolbar: Board, the columns, and List,
+ * The tab has three views under one toolbar: Board, the columns; List,
  * the channel's task cards the Tasks tab showed, drawn by workspace.js
- * (hooks.listInto()). The toolbar holds the Segmented control of the two,
- * the grouping (Board) or the open, closed or all tasks (List), the search,
+ * (hooks.listInto()); and Timeline, the tasks with a date as bars in rows
+ * by column (assets/js/workspace_board_timeline.js, window.PGWsTimeline).
+ * The toolbar holds the Segmented control of the three, the grouping
+ * (Board), the open, closed or all tasks (List) or the scale "Week",
+ * "Month", "Quarter" (Timeline), the search,
  * "Only mine", "Filter" (urgency, person, the cancelled ones) and the one
  * filled "New task". The view chosen is kept in the browser.
  *
@@ -74,14 +77,41 @@
         return (GROUPS.indexOf(group) === -1) ? GROUPS[0] : group;
     }
 
-    // The view chosen last, Board or List, kept per browser.
+    // The view chosen last, Board, List or Timeline, kept per browser.
     var VIEW_KEY = 'ws-board-view';
+    var VIEWS = ['board', 'list', 'timeline'];
+
+    function knownView(view) {
+        return (VIEWS.indexOf(view) === -1) ? 'board' : view;
+    }
 
     function storedView() {
         try {
-            return (window.localStorage.getItem(VIEW_KEY) === 'list') ? 'list' : 'board';
+            return knownView(window.localStorage.getItem(VIEW_KEY));
         } catch (error) {
             return 'board';
+        }
+    }
+
+    // The Timeline view's scale, "Month" at first, kept per browser.
+    var SCALE_KEY = 'ws-board-scale';
+    var SCALES = ['week', 'month', 'quarter'];
+
+    function storedScale() {
+        try {
+            var scale = window.localStorage.getItem(SCALE_KEY);
+
+            return (SCALES.indexOf(scale) === -1) ? 'month' : scale;
+        } catch (error) {
+            return 'month';
+        }
+    }
+
+    function storeScale(scale) {
+        try {
+            window.localStorage.setItem(SCALE_KEY, scale);
+        } catch (error) {
+            // Private mode or a full store: the scale holds for this page.
         }
     }
 
@@ -121,7 +151,7 @@
 
     // How the reader last grouped and filtered, for the next channel opened
     // on this page.
-    var prefs = { covers: storedCovers(), view: storedView(), group: 'status', status: 'open', priority: '', mine: false, cancelled: false };
+    var prefs = { covers: storedCovers(), view: storedView(), scale: storedScale(), group: 'status', status: 'open', priority: '', mine: false, cancelled: false };
 
     showCovers(prefs.covers);
 
@@ -276,7 +306,8 @@
 
         prefs.group = knownGroup(prefs.group);
 
-        var reading = self.source ? self.source.load({ all: self.doneAll }) : k.api('ws_channel_board', boardQuery(self, {}));
+        // The Timeline view's rows are the columns "By status" draws.
+        var reading = self.source ? self.source.load({ all: self.doneAll }) : k.api('ws_channel_board', boardQuery(self, timelineOn(self) ? { group_by: 'status' } : {}));
 
         reading.then(function (data) {
             if ((mine !== self.serial) || (self !== board)) {
@@ -296,6 +327,10 @@
                 k.fail(error);
             }
         });
+    }
+
+    function timelineOn(self) {
+        return !self.source && (prefs.view === 'timeline') && !!window.PGWsTimeline;
     }
 
     // What the board is asked for: the toolbar's choices and the figure.
@@ -407,12 +442,20 @@
         var k = kit();
         var bar = k.el('nav', 'pg-toolbar ws-bar ws-cb-bar');
 
-        var views = k.form.seg(t('cb_view'), [['board', t('cb_view_board')], ['list', t('cb_view_list')]], function (view) {
+        var views = k.form.seg(t('cb_view'), [['board', t('cb_view_board')], ['list', t('cb_view_list')], ['timeline', t('cb_view_timeline')]], function (view) {
             setView(self, view);
         }, 'ws-cb-views');
+        var viewIcons = { board: 'bi-kanban', list: 'bi-list-ul', timeline: 'bi-bar-chart-steps' };
 
+        // Each word in its own span: under 768 px the views not chosen show
+        // their icon alone, the word kept for screen readers.
         Object.keys(views.items).forEach(function (view) {
-            views.items[view].insertBefore(k.icon((view === 'list') ? 'bi-list-ul' : 'bi-kanban', ''), views.items[view].firstChild);
+            var item = views.items[view];
+            var word = k.el('span', 'ws-cb-view-word', item.textContent);
+
+            item.textContent = '';
+            item.appendChild(k.icon(viewIcons[view], ''));
+            item.appendChild(word);
         });
         self.views = views;
         bar.appendChild(views.node);
@@ -441,6 +484,19 @@
 
         self.groups = groups;
         bar.appendChild(groups);
+
+        // The Timeline view's scale, in the place of the grouping.
+        var scale = k.form.seg(t('cb_tl_scale'), SCALES.map(function (key) { return [key, t('cb_tl_scale_' + key)]; }), function (key) {
+            if (prefs.scale !== key) {
+                prefs.scale = key;
+                storeScale(key);
+                showView(self);
+                draw(self);
+            }
+        }, 'ws-cb-scale');
+
+        self.scale = scale;
+        bar.appendChild(scale.node);
 
         // Open, closed or all tasks, in the List view, as the Tasks tab had.
         var status = k.form.select([['open', t('open_tasks')], ['closed', t('closed_tasks')], ['all', t('all_tasks')]], prefs.status, true);
@@ -543,7 +599,7 @@
         });
         bar.appendChild(add);
 
-        barRows(bar, [views.node, groups, status, grow, search, mine, self.filter.slot, auto, add], [search, add], [views.node, groups, status, mine, self.filter.slot, auto]);
+        barRows(bar, [views.node, groups, scale.node, status, grow, search, mine, self.filter.slot, auto, add], [search, add], [views.node, groups, scale.node, status, mine, self.filter.slot, auto]);
 
         return bar;
     }
@@ -612,9 +668,13 @@
     // cancelled ones" only while the board is by status.
     function showView(self) {
         var list = prefs.view === 'list';
+        var timeline = prefs.view === 'timeline';
 
         Object.keys(self.views.items).forEach(function (view) {
             self.views.items[view].setAttribute('aria-pressed', (view === prefs.view) ? 'true' : 'false');
+        });
+        Object.keys(self.scale.items).forEach(function (key) {
+            self.scale.items[key].setAttribute('aria-pressed', (key === prefs.scale) ? 'true' : 'false');
         });
         Array.prototype.forEach.call(self.groups.children, function (item) {
             var on = item.getAttribute('data-ws-cb-group') === prefs.group;
@@ -622,10 +682,11 @@
             item.classList.toggle('active', on);
             item.setAttribute('aria-pressed', on ? 'true' : 'false');
         });
-        self.groups.hidden = list;
+        self.groups.hidden = list || timeline;
+        self.scale.node.hidden = !timeline;
         self.status.hidden = !list;
-        self.cancelledField.off = list || (prefs.group !== 'status');
-        self.coversField.off = list;
+        self.cancelledField.off = list || (!timeline && (prefs.group !== 'status'));
+        self.coversField.off = list || timeline;
         self.filter.refresh();
     }
 
@@ -690,6 +751,25 @@
 
         if (!self.data) {
             pane.appendChild(k.el('div', 'small fg-secondary', t('loading')));
+            return;
+        }
+
+        if (timelineOn(self)) {
+            // A board read for another grouping waits for its own read.
+            if (self.data.group_by !== 'status') {
+                pane.appendChild(k.el('div', 'small fg-secondary', t('loading')));
+                return;
+            }
+
+            self.timeline = self.timeline || window.PGWsTimeline.freshState();
+            window.PGWsTimeline.draw(pane, {
+                k: k,
+                t: t,
+                data: self.data,
+                scale: prefs.scale,
+                state: self.timeline,
+                open: function (item) { openCard(self, item); }
+            });
             return;
         }
 
@@ -2452,7 +2532,8 @@
 
     // hooks: openMessage(id), openSummary(), taskDefaults(), refresh(),
     // listInto(body, filters) draws the List view, viewChanged(), view
-    // ('board', 'list' or '' for the one kept) the view to open on.
+    // ('board', 'list', 'timeline' or '' for the one kept) the view to
+    // open on.
     function mount(pane, channel, hooks) {
         board = state(pane, channel, hooks);
         // The Board tab takes the rounder look's pills and round icon
@@ -2460,7 +2541,7 @@
         pane.classList.add('pg-round');
 
         if (board.hooks.view) {
-            prefs.view = (board.hooks.view === 'list') ? 'list' : 'board';
+            prefs.view = knownView(board.hooks.view);
         }
 
         var frame = kit().el('div', 'ws-bar-frame');
@@ -2474,6 +2555,38 @@
         showView(board);
         draw(board);
         load(board);
+        timelineWidth(board);
+    }
+
+    // The Timeline view draws bars from 768 px and the list by week under
+    // it: crossing the width draws it again.
+    function timelineWidth(self) {
+        var query = window.matchMedia ? window.matchMedia('(max-width: 767.98px)') : null;
+
+        if (!query) {
+            return;
+        }
+
+        function changed() {
+            if (!document.body.contains(self.pane)) {
+                if (query.removeEventListener) {
+                    query.removeEventListener('change', changed);
+                } else {
+                    query.removeListener(changed);
+                }
+                return;
+            }
+
+            if ((self === board) && timelineOn(self) && self.data) {
+                draw(self);
+            }
+        }
+
+        if (query.addEventListener) {
+            query.addEventListener('change', changed);
+        } else {
+            query.addListener(changed);
+        }
     }
 
     // A board over another source of cards (a workflow table's rows, My
