@@ -1979,3 +1979,57 @@ function pg_submitted_form_add_picker($options, $field_html, $may_design)
 
     return '<p class="mb-0">' . pg_submitted_form_list_no_form_empty($may_design) . '</p>';
 }
+
+/**
+ * The pages the "Summary" tab sums up: the list narrowed to one form, or to
+ * the pages of one form name (the Page filter narrows them to one). None —
+ * no tabs — when the list is not narrowed, holds several forms, a form
+ * whose page is gone, or a content form (the blog form, a collection).
+ * Pure.
+ *
+ * @param string[]|null $narrowed    pg_submitted_form_list_narrowed_forms()
+ * @param array         $groups      pg_submitted_form_list_groups()'s answer
+ * @param string        $page_pick   pg_submitted_form_list_page_pick()
+ * @param int[]         $content_ids the narrowed pages that are content forms
+ * @return string[] page ids in ascending order
+ */
+function pg_submitted_form_list_summary_pages($narrowed, $groups, $page_pick, array $content_ids = array())
+{
+    $ids = array_values(array_unique(array_map('strval', (array) $narrowed)));
+
+    if (!$ids || $content_ids) {
+        return array();
+    }
+
+    sort($ids, SORT_NUMERIC);
+
+    foreach ((array) $groups as $group) {
+        if (!empty($group['gone']) || array_diff($ids, array_map('strval', $group['page_ids']))) {
+            continue;
+        }
+
+        return (((string) $page_pick !== '') && in_array((string) $page_pick, $ids, true)) ? array((string) $page_pick) : $ids;
+    }
+
+    return array();
+}
+
+/**
+ * The two tabs above a list narrowed to one form: "Submissions" (the list)
+ * and "Summary", each a link, the open one marked. Pure but for lang().
+ *
+ * @param bool $summary whether the Summary tab is open
+ * @return string markup
+ */
+function pg_submitted_form_list_view_tabs($summary)
+{
+    $tab = function ($open, $href, $icon, $label) {
+        return '<a class="pg-seg-item' . ($open ? ' is-active" aria-current="page' : '') . '" href="' . h($href) . '">'
+            . '<i class="bi ' . $icon . '" aria-hidden="true"></i>' . h($label) . '</a>';
+    };
+
+    return '<nav class="pg-seg pg-list-seg mb-4" aria-label="' . h(lang('View')) . '">'
+        . $tab(!$summary, 'view_submitted_forms.php', 'bi-list-ul', lang('Submissions'))
+        . $tab($summary, 'view_submitted_forms.php?view=summary', 'bi-bar-chart', lang('Summary'))
+        . '</nav>';
+}

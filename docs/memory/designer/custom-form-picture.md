@@ -5,7 +5,7 @@ module: custom_form_kind
 ---
 
 ## What does a "Picture choice" store?
-- Kind `{"is": "picture"}` in `form_fields.rules`, on a radio group ("One") or check boxes ("Several"); no other key. Drawing: board N5 of `form-new-fields-drawing.md`; plan step FF5 of `plans/forms-stronger.md`.
+- Kind `{"is": "picture"}` in `form_fields.rules`, on a radio group ("One") or check boxes ("Several"); no other key. Drawing: board N5 of `form-new-fields-drawing.md`; built by FF5 (`custom-form-surveys.md`).
 - Stored: the chosen option's text (texts for Several, as any check box group). The save makes each option's value its text (`pg_cf_picture_options()` through `pg_cf_kind_options()` in `_pg_cf_controls()`); an option without text, or a second one with the same text, is left out. Texts: plain, one line, at most 200 characters (`pg_cf_picture_text_clean()`, twin `_cfPictureTextClean()`).
 - The pictures are markup only (each tile's Image element), not in the kind: Submitted Forms, the export, the mails and the API show the text.
 
@@ -26,4 +26,4 @@ module: custom_form_kind
 - Site: `pg_cf_picture_draw()` (in `pg_cf_apply_field_bindings()`) sets each input's value and each picture's `alt` to the option's text from the markup, so what is sent is what the save stored. The custom form widget adds `pg_cf_picture_assets()` (the stylesheet, no script) once a page when the output has `data-pg-picture`.
 - A check box group loses `required` on the site and the server checks one is ticked, as for any check box group (`custom-form-render.md`).
 
-Related: docs/memory/designer/custom-form-kind.md, docs/memory/designer/form-new-fields-drawing.md, docs/memory/plans/forms-stronger.md
+Related: docs/memory/designer/custom-form-kind.md, docs/memory/designer/form-new-fields-drawing.md, docs/memory/designer/custom-form-surveys.md

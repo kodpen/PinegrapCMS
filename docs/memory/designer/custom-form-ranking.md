@@ -5,7 +5,7 @@ module: custom_form_kind
 ---
 
 ## What does a "Ranking" store?
-- One field: the options in the visitor's order, first place first, one per line. Drawing: board N4 of `form-new-fields-drawing.md`; plan step FF4 of `plans/forms-stronger.md`.
+- One field: the options in the visitor's order, first place first, one per line. Drawing: board N4 of `form-new-fields-drawing.md`; built by FF4 (`custom-form-surveys.md`).
 - Drawn as one pick list a place, all named alike; the first carries `{"is": "ranking"}` in `_cf.rules`. The design save (`pg_cf_kind_options()` → `pg_cf_ranking_control()` in `_pg_cf_controls()`) writes a `text area` row whose kind holds the options: `{"is": "ranking", "options": [...]}`, no option rows, no default, no address parameter.
 - Options: plain, one line, at most 200 characters, no two alike, at most 20 (`pg_cf_ranking_options_clean()`, `pg_cf_ranking_max()`; designer `CF_RANKING_MAX`). The kind is valid on a pick list (as drawn) or a text area (as stored), never on a radio group.
 - A text area, so Submitted Forms, Edit Submitted Form (a text box of the lines), the export, the mails and the API show the answer as plain text.
@@ -25,4 +25,4 @@ module: custom_form_kind
 - With script (`pg_cf_ranking_assets()`, once a page when the output has `data-pg-ranking`): the pick lists are hidden but sent; each row shows a grip, the place number, the option's text and "Move up" / "Move down" (44 px). A move or a drag by the grip swaps two pick lists' choices; focus stays on the moved row's button.
 - The binder: `pg_cf_ranking_mark()` numbers the list's pick lists; `pg_cf_apply_field_bindings()` names each `<id>[]` and shows that place's line of the answer sent back (`pg_cf_ranking_pick()`), the design's choice otherwise.
 
-Related: docs/memory/designer/custom-form-kind.md, docs/memory/designer/custom-form-table.md, docs/memory/designer/form-new-fields-drawing.md, docs/memory/plans/forms-stronger.md
+Related: docs/memory/designer/custom-form-kind.md, docs/memory/designer/custom-form-table.md, docs/memory/designer/form-new-fields-drawing.md, docs/memory/designer/custom-form-surveys.md

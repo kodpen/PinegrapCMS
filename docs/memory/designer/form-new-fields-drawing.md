@@ -38,4 +38,4 @@ description: Drawing of the six new form fields in words, boards N1 to N6: star 
 2. Choosing it opens a text box beside it ("Please tell us"); required while it is chosen. Hidden again when another answer is chosen.
 3. Stored: the text typed, marked as the "Other" answer, so that a summary counts it under "Other".
 
-Related: docs/memory/plans/forms-stronger.md, docs/memory/designer/designer-form-palette-and-fields.md, docs/memory/designer/custom-form-options-and-rules.md
+Related: docs/memory/designer/custom-form-surveys.md, docs/memory/designer/designer-form-palette-and-fields.md, docs/memory/designer/custom-form-options-and-rules.md

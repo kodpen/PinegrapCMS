@@ -304,3 +304,220 @@ function test_form_summary_empty_form_and_empty_period()
 	pg_assert_same(array(), form_summary_test_entry($summary, 4)['latest']);
 	pg_assert_same(3, count($log), 'fields, total, options: nothing over the answers');
 }
+
+function test_form_summary_scale_and_picture_shapes()
+{
+	pg_assert_same('number', pg_form_summary_shape(array('is' => 'scale', 'from' => 0, 'to' => 10)));
+	pg_assert_same('choice', pg_form_summary_shape(array('is' => 'picture')));
+	pg_assert_same('table', pg_form_summary_shape(array('is' => 'table', 'table' => 't1', 'row' => 'Speed')));
+	pg_assert_same('ranking', pg_form_summary_shape(array('is' => 'ranking', 'options' => array('A', 'B'))));
+
+	$scale = pg_form_summary_number(array('is' => 'scale', 'from' => 0, 'to' => 5),
+		array(array('answer' => '0', 'answers' => '1'), array('answer' => '5', 'answers' => '3'), array('answer' => '7', 'answers' => '9')));
+	pg_assert_same(array('0', '1', '2', '3', '4', '5'), array_column($scale['values'], 'value'), 'From to To, none skipped');
+	pg_assert_same(array(1, 0, 0, 0, 0, 3), array_column($scale['values'], 'count'), 'a value outside the scale left out');
+	pg_assert_same(3.75, $scale['average']);
+}
+
+function test_form_summary_other_is_one_bar_with_its_texts()
+{
+	$bars = pg_form_summary_choice(
+		array(array('label' => 'Red', 'value' => 'red'), array('label' => 'Blue', 'value' => 'blue')),
+		array(array('answer' => 'red', 'answers' => '2'), array('answer' => 'Something else: Teal', 'answers' => '2'),
+			array('answer' => 'Something else: Mauve', 'answers' => '1'), array('answer' => 'Something else', 'answers' => '1')),
+		6, 'Something else');
+
+	pg_assert_same(array('pg-other', 'red', 'blue'), array_column($bars, 'value'));
+	pg_assert_same(4, $bars[0]['count'], 'every "Other" answer in one bar');
+	pg_assert_true($bars[0]['other']);
+	pg_assert_same('Something else', $bars[0]['label']);
+
+	$db = form_summary_test_db();
+	$db['FROM form_fields'] = array(
+		array('id' => '3', 'name' => 'colour', 'label' => 'Colour', 'type' => 'radio button', 'office_use_only' => '0',
+			'rules' => '{"other":{"label":"Other"}}'),
+	);
+	// Asked before the text fields' pattern, which the query holds too.
+	$db = array('LIKE ?' => array(
+		array('form_id' => '9', 'submitted' => '1900', 'answer' => 'Other: Teal'),
+		array('form_id' => '8', 'submitted' => '1800', 'answer' => 'Other: '),
+	)) + $db;
+	$db['GROUP BY answer'] = array(array('answer' => 'blue', 'answers' => '3'), array('answer' => 'Other: Teal', 'answers' => '1'));
+	$entry = form_summary_test_summary($log, null, $db)['fields'][0];
+
+	pg_assert_same(array('blue', 'pg-other', 'red', 'green'), array_column($entry['options'], 'value'));
+	pg_assert_same(array('Teal'), array_column($entry['other_latest'], 'text'), 'the label taken off, an empty text left out');
+
+	$other = null;
+	foreach ($log as $query) {
+		if (strpos($query['sql'], 'LIKE ?') !== false) {
+			$other = $query;
+		}
+	}
+	pg_assert_contains("ESCAPE '!'", $other['sql']);
+	pg_assert_same('Other: %', end($other['params']));
+	pg_assert_same(substr_count($other['sql'], '?'), count($other['params']));
+	pg_assert_same('50!%!_off: %', pg_form_summary_like_start('50%_off: '));
+}
+
+function test_form_summary_table_rows_are_one_card()
+{
+	$rules = function ($row) {
+		return json_encode(array('kind' => array('is' => 'table', 'table' => 'service', 'row' => $row)));
+	};
+	$db = form_summary_test_db();
+	$db['FROM form_fields'] = array(
+		array('id' => '11', 'name' => 'speed', 'label' => 'Service · Speed', 'type' => 'radio button', 'office_use_only' => '0', 'rules' => $rules('Speed')),
+		array('id' => '12', 'name' => 'care', 'label' => 'Service · Care', 'type' => 'radio button', 'office_use_only' => '0', 'rules' => $rules('Care')),
+		array('id' => '4', 'name' => 'notes', 'label' => 'Notes', 'type' => 'text area', 'office_use_only' => '0', 'rules' => ''),
+	);
+	$db['FROM form_field_options'] = array(
+		array('form_field_id' => '11', 'label' => 'Bad', 'value' => 'Bad'), array('form_field_id' => '11', 'label' => 'Good', 'value' => 'Good'),
+		array('form_field_id' => '12', 'label' => 'Bad', 'value' => 'Bad'), array('form_field_id' => '12', 'label' => 'Good', 'value' => 'Good'),
+	);
+	$db['GROUP BY answer'] = function ($params) {
+		return (end($params) === '11') ? array(array('answer' => 'Good', 'answers' => '4'), array('answer' => 'Bad', 'answers' => '1'))
+			: array(array('answer' => 'Bad', 'answers' => '2'));
+	};
+	$db['SELECT COUNT(DISTINCT forms.id) AS answers'] = array(array('answers' => '6'));
+	$summary = form_summary_test_summary($log, null, $db);
+
+	pg_assert_same(array('table', 'text'), array_column($summary['fields'], 'shape'), 'one card at its first row\'s place');
+	$table = $summary['fields'][0];
+	pg_assert_same('Service', $table['label']);
+	pg_assert_same(6, $table['answers'], 'the submissions that answered any row');
+	pg_assert_same(array('Bad', 'Good'), array_column($table['columns'], 'label'), 'the columns in the form\'s order');
+	pg_assert_same(array('Speed', 'Care'), array_column($table['rows'], 'label'));
+	pg_assert_same(array(1, 4), $table['rows'][0]['counts']);
+	pg_assert_same(array(2, 0), $table['rows'][1]['counts']);
+	pg_assert_same(array(11, 12), $table['ids']);
+
+	pg_assert_same('Service', pg_form_summary_table_title('Service · Speed', 'Speed'));
+	pg_assert_same('', pg_form_summary_table_title('Speed', 'Speed'), 'no legend: no title');
+}
+
+function test_form_summary_ranking_by_average_place()
+{
+	$ranks = pg_form_summary_ranking(array('Price', 'Speed', 'Care'), array(
+		array('answer' => "Speed\nPrice\nCare", 'answers' => '3'),
+		array('answer' => "Price\nSpeed\nCare", 'answers' => '1'),
+		array('answer' => "Care\nNope\nSpeed", 'answers' => '1'),
+	));
+
+	pg_assert_same(array('Speed', 'Price', 'Care'), array_column($ranks, 'label'), 'first place first');
+	pg_assert_same(array(1.6, 1.75, 2.6), array_column($ranks, 'average'));
+	pg_assert_same(array(5, 4, 5), array_column($ranks, 'count'), 'a line that is no option left out');
+
+	$none = pg_form_summary_ranking(array('A', 'B'), array());
+	pg_assert_same(array(null, null), array_column($none, 'average'));
+	pg_assert_same(array('A', 'B'), array_column($none, 'label'), 'unplaced options in the form\'s order');
+
+	$db = form_summary_test_db();
+	$db['FROM form_fields'] = array(
+		array('id' => '21', 'name' => 'rank', 'label' => 'Rank them', 'type' => 'text area', 'office_use_only' => '0',
+			'rules' => '{"kind":{"is":"ranking","options":["Price","Speed"]}}'),
+	);
+	$db['GROUP BY form_data.data'] = array(array('answer' => "Speed\nPrice", 'answers' => '2'));
+	$entry = form_summary_test_summary($log, null, $db)['fields'][0];
+
+	pg_assert_same('ranking', $entry['shape']);
+	pg_assert_same(2, $entry['answers']);
+	pg_assert_same(array('Speed', 'Price'), array_column($entry['ranks'], 'label'));
+	pg_assert_same(3, count($log), 'fields, total, ranks: no answers query for a ranking');
+}
+
+function test_form_summary_a_form_name_on_several_pages()
+{
+	$merged = pg_form_summary_merge(array(44, 45), array(
+		array('id' => '1', 'page_id' => '44', 'name' => 'Stars'),
+		array('id' => '2', 'page_id' => '44', 'name' => 'notes'),
+		array('id' => '7', 'page_id' => '45', 'name' => 'phone'),
+		array('id' => '8', 'page_id' => '45', 'name' => ' stars '),
+		array('id' => '9', 'page_id' => '45', 'name' => ''),
+	));
+	pg_assert_same(array('1', '2', '7', '9'), array_column($merged, 'id'), 'the first page\'s order, then the new names');
+	pg_assert_same(array(1, 8), $merged[0]['ids'], 'matched by name, trimmed, without case');
+	pg_assert_same(array(9), $merged[3]['ids'], 'a field without a name stays its own');
+
+	$db = form_summary_test_db();
+	$db['FROM form_fields'] = array(
+		array('id' => '3', 'page_id' => '44', 'name' => 'colour', 'label' => 'Colour', 'type' => 'radio button', 'office_use_only' => '0', 'rules' => ''),
+		array('id' => '33', 'page_id' => '45', 'name' => 'Colour', 'label' => 'Colour', 'type' => 'radio button', 'office_use_only' => '0', 'rules' => ''),
+	);
+	$db['GROUP BY answer'] = array(array('answer' => 'blue', 'answers' => '4'));
+	$log = array();
+	$summary = pg_form_summary(array('role' => 3), array('44', '45'), array(
+		'run' => form_summary_test_run($db, $log), 'filter' => form_summary_test_filter(), 'rules' => true));
+
+	pg_assert_same(1, count($summary['fields']), 'one card for the name');
+	pg_assert_same(array(3, 33), $summary['fields'][0]['ids']);
+	pg_assert_contains('(page_id IN (?, ?))', $log[0]['sql']);
+	pg_assert_contains('(forms.page_id IN (?, ?))', $log[1]['sql']);
+
+	foreach ($log as $query) {
+		if (strpos($query['sql'], 'GROUP BY answer') !== false) {
+			pg_assert_contains('(form_data.form_field_id IN (?, ?))', $query['sql']);
+			pg_assert_same(array('3', '33'), array_slice($query['params'], -2));
+		}
+		pg_assert_same(substr_count($query['sql'], '?'), count($query['params']));
+	}
+}
+
+function test_form_summary_tab_pages()
+{
+	$groups = array(
+		array('id' => '44,45', 'gone' => false, 'page_ids' => array('44', '45')),
+		array('id' => '50', 'gone' => false, 'page_ids' => array('50')),
+		array('id' => '60', 'gone' => true, 'page_ids' => array('60')),
+	);
+
+	pg_assert_same(array(), pg_submitted_form_list_summary_pages(null, $groups, ''), 'not narrowed');
+	pg_assert_same(array('50'), pg_submitted_form_list_summary_pages(array('50'), $groups, ''));
+	pg_assert_same(array('44', '45'), pg_submitted_form_list_summary_pages(array('45', '44'), $groups, ''), 'a form name');
+	pg_assert_same(array('45'), pg_submitted_form_list_summary_pages(array('44', '45'), $groups, '45'), 'the Page filter');
+	pg_assert_same(array('44'), pg_submitted_form_list_summary_pages(array('44'), $groups, ''), 'a link naming one page');
+	pg_assert_same(array(), pg_submitted_form_list_summary_pages(array('44', '50'), $groups, ''), 'two forms');
+	pg_assert_same(array(), pg_submitted_form_list_summary_pages(array('60'), $groups, ''), 'a gone page');
+	pg_assert_same(array(), pg_submitted_form_list_summary_pages(array('50'), $groups, '', array(50)), 'a content form');
+
+	$tabs = pg_submitted_form_list_view_tabs(true);
+	pg_assert_contains('href="view_submitted_forms.php?view=summary"', $tabs);
+	pg_assert_contains('pg-seg', $tabs);
+	pg_assert_same(1, substr_count($tabs, 'aria-current="page"'));
+	pg_assert_true(strpos($tabs, 'nav-tabs') === false);
+}
+
+function test_form_summary_cards()
+{
+	$empty = pg_form_summary_cards_html(array('submissions' => 0, 'fields' => array(array('id' => 2))), 'Last 30 days');
+	pg_assert_contains('ws-empty', $empty, 'the look\'s empty state');
+	pg_assert_contains('No submissions in this period.', $empty);
+	pg_assert_contains('Last 30 days', $empty);
+	pg_assert_true(strpos($empty, 'pg-card pg-look-pad') === false, 'no card in an empty period');
+
+	$summary = form_summary_test_summary($log);
+	$html = pg_form_summary_cards_html($summary, 'Last 30 days', 'view_submitted_forms.php');
+
+	pg_assert_contains('row-cols-1 lg:row-cols-2', $html, 'two columns from 992 px, one below');
+	pg_assert_same(count($summary['fields']), substr_count($html, '<section class="pg-card'), 'one card a question');
+	pg_assert_contains('10 submissions', $html);
+	pg_assert_contains('<p class="pg-figure-value">' . pg_format_number(4.25, 1), $html, 'the average with one decimal');
+	pg_assert_contains('bi-star-fill', $html);
+	pg_assert_contains('Too slow', $html);
+	pg_assert_contains('href="view_submitted_forms.php"', $html, 'All answers opens the list');
+	pg_assert_contains('style="width:60%"', $html, 'a bar at its share');
+	pg_assert_true(strpos($html, '<script') === false);
+	pg_assert_true(strpos($html, 'btn btn-') === false);
+
+	$scale = pg_form_summary_card_body(array('shape' => 'number', 'kind' => 'scale', 'answers' => 0, 'average' => null, 'scale' => 10, 'values' => array()), '');
+	pg_assert_contains(h(lang(array('string' => 'of {var:1}', 'vars' => 10))), $scale);
+
+	$table = pg_form_summary_card_body(array('shape' => 'table', 'answers' => 3, 'columns' => array(array('value' => 'a', 'label' => 'A'), array('value' => 'b', 'label' => 'B')),
+		'rows' => array(array('label' => 'Speed', 'answers' => 3, 'counts' => array(1, 2)))), '');
+	pg_assert_contains('progress-stacked', $table);
+	pg_assert_contains('aria-label="A 1, B 2"', $table);
+	pg_assert_contains('pg-form-summary-legend', $table);
+
+	$xss = pg_form_summary_card_body(array('shape' => 'text', 'answers' => 1, 'latest' => array(array('text' => '<b>x</b>'))), 'u');
+	pg_assert_contains('&lt;b&gt;x&lt;/b&gt;', $xss);
+}
