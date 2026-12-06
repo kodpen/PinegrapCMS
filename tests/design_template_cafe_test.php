@@ -338,3 +338,73 @@ function test_design_template_cafe_book_online()
 	}
 	pg_assert_true(_test_tpl_cafe_node_by_id($tpl, 'book-online') !== null, 'the booking section is a search section');
 }
+
+// The pages follow the palette and the look (1.3.1): no button carries a
+// pill corner the look cannot change, no status yellow stands in for the
+// palette (the "New" badge, the stamp card's free coffee; the diet key's
+// tones carry a meaning beside their icons and stay), the home hero's
+// second button is a solid secondary on its tinted band, and the sample
+// portraits are neutral instead of the old brown.
+function test_design_template_cafe_follows_the_theme()
+{
+	$tpl = _test_tpl_cafe_load('pinegrap-cafe');
+	pg_assert_true(version_compare($tpl['version'], '1.3.1', '>='), 'the version moved');
+	$nodes = array();
+	foreach (array($tpl['pages'], $tpl['widgets'], $tpl['shared']) as $list) {
+		foreach ($list as $item) {
+			if (isset($item['tree'])) _test_tpl_cafe_nodes($item['tree'], $nodes);
+		}
+	}
+	$pill_buttons = array();
+	$warning = array();
+	foreach ($nodes as $n) {
+		$cls = ' ' . (isset($n['props']['cssClass']) ? $n['props']['cssClass'] : '') . ' ';
+		// An e-mail's button keeps its inline look: a mail client reads no theme.
+		$inline = false;
+		foreach (isset($n['props']['_attrs']) ? $n['props']['_attrs'] : array() as $a) {
+			if ($a['name'] === 'style') $inline = true;
+		}
+		if (!$inline && strpos($cls, ' btn ') !== false && strpos($cls, ' rounded-pill ') !== false) $pill_buttons[] = trim($cls);
+		if (preg_match('/ (text-bg-warning|border-warning) /', $cls)) $warning[] = trim($cls);
+	}
+	pg_assert_same(array(), $pill_buttons, 'no button with rounded-pill: the look gives the corner');
+	pg_assert_same(array(), $warning, 'no status yellow in place of the palette');
+
+	$home = json_encode(_test_tpl_cafe_page($tpl, 'home')['tree']);
+	pg_assert_true(strpos($home, '"btn btn-secondary btn-lg px-4"') !== false, 'the hero\'s Book a Table is a solid secondary');
+	pg_assert_same(0, strpos($home, 'btn-outline-primary btn-lg') !== false ? 1 : 0, 'no outline button on the hero\'s tinted band');
+
+	$json = json_encode(array($tpl['pages'], $tpl['widgets'], $tpl['shared']));
+	pg_assert_same(0, preg_match('/f1e6dc|6f4e37\\\\\/ffffff/', $json), 'no brown sample portrait');
+	pg_assert_true(strpos($json, 'f1f5f9\/334155') !== false, 'neutral sample portraits');
+}
+
+// A page header sits on the palette's tint: its second button is a solid
+// secondary and its breadcrumb link the body's emphasis colour, both
+// readable in every palette (link-secondary measured 4.03:1 in cocoa, an
+// outline button 4.3:1 in clay-sky and terracotta).
+function test_design_template_cafe_page_header_on_the_tint()
+{
+	$tpl = _test_tpl_cafe_load('pinegrap-cafe');
+	foreach (array('corporate', 'careers', 'menu') as $key) {
+		$json = json_encode(_test_tpl_cafe_page($tpl, $key)['tree']);
+		pg_assert_true(strpos($json, '"link-body-emphasis text-decoration-none"') !== false, $key . ': the breadcrumb link');
+		pg_assert_same(0, strpos($json, '"link-secondary text-decoration-none"') !== false ? 1 : 0, $key . ': no secondary breadcrumb link');
+	}
+	foreach (array('corporate', 'careers') as $key) {
+		$page = _test_tpl_cafe_page($tpl, $key);
+		$nodes = array();
+		_test_tpl_cafe_nodes($page['tree'], $nodes);
+		$outline = 0;
+		foreach ($nodes as $n) {
+			if (isset($n['props']['cssClass']) && $n['props']['cssClass'] === 'py-4 py-lg-5 border-bottom bg-primary-subtle') {
+				$inside = array();
+				_test_tpl_cafe_nodes($n, $inside);
+				foreach ($inside as $m) {
+					if (isset($m['props']['cssClass']) && strpos(' ' . $m['props']['cssClass'] . ' ', ' btn-outline-primary ') !== false) $outline++;
+				}
+			}
+		}
+		pg_assert_same(0, $outline, $key . ': no outline button on the header\'s tint');
+	}
+}
