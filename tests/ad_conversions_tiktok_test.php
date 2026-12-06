@@ -253,3 +253,34 @@ function test_ad_conversions_tiktok_lead_and_counter_sale()
 	pg_assert_same(125.5, $web['properties']['value'], 'the amount goes');
 }
 
+
+// The order's reference behind each event id that names an order: the
+// purchase's own, begin checkout's checkout-<ref>, add to cart's
+// cart-<ref>-<n>; none for a Lead or a registration.
+function test_ad_conversions_tiktok_order_reference()
+{
+	pg_assert_same('R7K2Q9ABCD', pg_ad_conversion_tiktok_order_reference('purchase', 'R7K2Q9ABCD'), 'a purchase is the reference');
+	pg_assert_same('R7K2Q9ABCD', pg_ad_conversion_tiktok_order_reference('begin_checkout', 'checkout-R7K2Q9ABCD'), 'begin checkout');
+	pg_assert_same('R7K2Q9ABCD', pg_ad_conversion_tiktok_order_reference('add_to_cart', 'cart-R7K2Q9ABCD-3'), 'add to cart');
+	pg_assert_same('R7K2Q9ABCD', pg_ad_conversion_tiktok_order_reference('add_to_cart', 'cart-R7K2Q9ABCD-12'), 'a later add');
+	pg_assert_same('', pg_ad_conversion_tiktok_order_reference('add_to_cart', 'cart-R7K2Q9ABCD'), 'no add number');
+	pg_assert_same('', pg_ad_conversion_tiktok_order_reference('begin_checkout', 'R7K2Q9ABCD'), 'no prefix');
+	pg_assert_same('', pg_ad_conversion_tiktok_order_reference('lead', 'lead-F1'), 'a Lead has no order');
+	pg_assert_same('', pg_ad_conversion_tiktok_order_reference('complete_registration', 'reg-7'), 'a registration has no order');
+	pg_assert_same('', pg_ad_conversion_tiktok_order_reference('purchase', ''), 'no event id');
+}
+
+// "Send a test event" never goes without the test event code: without it
+// TikTok counts the 1.00 test purchase as a real one.
+function test_ad_conversions_tiktok_test_needs_code()
+{
+	$keys = array('pixel_code' => 'C4ABCDEF1234567890AB', 'token' => 'abc123', 'test_event_code' => 'TEST12345');
+
+	pg_assert_same('', pg_ad_conversion_tiktok_test_refusal($keys), 'with the code it goes');
+	pg_assert_same('Type the test event code from Events Manager › Test events first.', pg_ad_conversion_tiktok_test_refusal(array('test_event_code' => '') + $keys), 'no code, no test');
+	pg_assert_same('The pixel code or the access token is missing.', pg_ad_conversion_tiktok_test_refusal(array('token' => '') + $keys), 'the keys first');
+
+	$source = ad_conversions_tiktok_test_source('includes/fn/ad_conversions_tiktok.php');
+	pg_assert_true(strpos($source, '$refusal = pg_ad_conversion_tiktok_test_refusal($keys);') !== false, 'the test send reads it');
+	pg_assert_true(strpos($source, "lang('Type the test event code from Events Manager › Test events first.')") !== false, 'the page says it translated');
+}

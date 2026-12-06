@@ -386,19 +386,55 @@ function pg_ad_conversion_tiktok_refusal(array $event, array $keys)
 }
 
 /**
+ * The order's reference code an event id names, '' for an event without an
+ * order: a purchase's event id is the reference itself, begin checkout's is
+ * checkout-<reference>, add to cart's cart-<reference>-<n>
+ * (pg_ad_conversion_visitor_event_id()). Pure.
+ *
+ * @param string $event
+ * @param string $event_id
+ * @return string
+ */
+function pg_ad_conversion_tiktok_order_reference($event, $event_id)
+{
+    $event_id = (string) $event_id;
+
+    if ($event_id === '') {
+        return '';
+    }
+
+    if ($event === 'purchase') {
+        return $event_id;
+    }
+
+    if (($event === 'begin_checkout') && preg_match('/^checkout-(.+)$/sD', $event_id, $match)) {
+        return $match[1];
+    }
+
+    if (($event === 'add_to_cart') && preg_match('/^cart-(.+)-\d+$/sD', $event_id, $match)) {
+        return $match[1];
+    }
+
+    return '';
+}
+
+/**
  * The order's phone hashed as TikTok asks, for an event that carries the
- * person: the purchase's event id is the order's reference code.
+ * person: the order is found by the reference code its event id names
+ * (pg_ad_conversion_tiktok_order_reference()).
  *
  * @param array $event pg_ad_conversion_event()
  * @return string
  */
 function pg_ad_conversion_tiktok_order_phone(array $event)
 {
-    if (((string) ($event['user']['phone_sha256'] ?? '') === '') || ((string) ($event['event_id'] ?? '') === '')) {
+    $reference = pg_ad_conversion_tiktok_order_reference((string) ($event['event'] ?? ''), (string) ($event['event_id'] ?? ''));
+
+    if (((string) ($event['user']['phone_sha256'] ?? '') === '') || ($reference === '')) {
         return '';
     }
 
-    $result = db_q("SELECT billing_phone_number, billing_country FROM orders WHERE reference_code = ? LIMIT 1", array((string) $event['event_id']));
+    $result = db_q("SELECT billing_phone_number, billing_country FROM orders WHERE reference_code = ? LIMIT 1", array($reference));
     $row = $result ? mysqli_fetch_assoc($result) : null;
 
     return is_array($row)
@@ -430,9 +466,29 @@ function pg_ad_conversion_send_tiktok_events(array $event, array $settings)
 }
 
 /**
+ * Why "Send a test event" cannot go, '' when it can: the keys of
+ * pg_ad_conversion_tiktok_refusal(), or no test event code. Without the code
+ * TikTok takes the test purchase as a real one and counts it in the
+ * figures. Pure.
+ *
+ * @param array $keys pixel_code, token, test_event_code
+ * @return string
+ */
+function pg_ad_conversion_tiktok_test_refusal(array $keys)
+{
+    $refusal = pg_ad_conversion_tiktok_refusal(array('event' => 'purchase'), $keys);
+
+    if ($refusal !== '') {
+        return $refusal;
+    }
+
+    return ((string) ($keys['test_event_code'] ?? '') === '') ? 'Type the test event code from Events Manager › Test events first.' : '';
+}
+
+/**
  * "Send a test event": the test purchase (pg_ad_conversion_meta_test_event())
  * with the stored test event code, so it shows in Events Manager's Test
- * events and is left out of the figures.
+ * events and is left out of the figures. Never sent without the code.
  *
  * @return array ok, status, error
  */
@@ -440,7 +496,7 @@ function pg_ad_conversion_tiktok_send_test()
 {
     $keys = pg_ad_conversion_tiktok_keys();
     $event = pg_ad_conversion_meta_test_event(time(), defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : 'USD');
-    $refusal = pg_ad_conversion_tiktok_refusal($event, $keys);
+    $refusal = pg_ad_conversion_tiktok_test_refusal($keys);
 
     if ($refusal !== '') {
         return array('ok' => false, 'status' => 400, 'error' => $refusal);
@@ -542,6 +598,12 @@ function pg_ad_conversion_tiktok_post_page($action, array $post, $liveform)
     }
 
     if (empty($post['submit_try'])) {
+        return;
+    }
+
+    if ($saved['test_event_code'] === '') {
+        $liveform->add_error(lang('Type the test event code from Events Manager › Test events first.'));
+
         return;
     }
 
