@@ -1821,11 +1821,6 @@ function get_catalog($properties) {
 
 function get_featured_and_new_items($parent_product_group_id, $items = array())
 {
-    // initialize array for storing featured and new items
-    $featured_and_new_items = array();
-    $featured_and_new_items['featured'] = array();
-    $featured_and_new_items['new'] = array();
-    
     // if this is the first time this function has run, then get all product groups and instances of products and store in array
     if (count($items) == 0) {
         // get all products groups where display type is browse or where the product group is featured or new
@@ -1839,14 +1834,19 @@ function get_featured_and_new_items($parent_product_group_id, $items = array())
                 keywords,
                 image_name,
                 display_type,
+                enabled,
                 featured,
                 featured_sort_order,
                 new_date
             FROM product_groups
             WHERE
-                (display_type = 'browse')
-                OR (featured = '1')
-                OR ((new_date > '0000-00-00') AND (new_date <= ?))";
+                (enabled = '1')
+                AND
+                (
+                    (display_type = 'browse')
+                    OR (featured = '1')
+                    OR ((new_date > '0000-00-00') AND (new_date <= ?))
+                )";
         $result = db_q($query, array((string) date('Y-m-d'))) or output_error('Query failed.');
         
         // loop through all product groups in order to add them to the array
@@ -1861,6 +1861,7 @@ function get_featured_and_new_items($parent_product_group_id, $items = array())
                 'keywords' => $row['keywords'],
                 'image_name' => $row['image_name'],
                 'display_type' => $row['display_type'],
+                'enabled' => $row['enabled'],
                 'featured' => $row['featured'],
                 'featured_sort_order' => $row['featured_sort_order'],
                 'new_date' => $row['new_date']
@@ -1917,37 +1918,6 @@ function get_featured_and_new_items($parent_product_group_id, $items = array())
         }
     }
     
-    // get child items
-    $child_items = array();
-    
-    // loop through items in order to get all child items that are in parent product group
-    foreach ($items as $item) {
-        // if the parent product group id for this item is equal to the parent product group id,
-        // then add the item to the child items array
-        if ($item['parent_product_group_id'] == $parent_product_group_id) {
-            $child_items[] = $item;
-        }
-    }
-    
-    // loop through child items
-    foreach ($child_items as $child_item) {
-        // if this child item is featured, then add it to the array
-        if ($child_item['featured'] == 1) {
-            $featured_and_new_items['featured'][] = $child_item;
-        }
-        
-        // if this child item is new, then add it to the array
-        if (($child_item['new_date'] > '0000-00-00') && ($child_item['new_date'] <= date('Y-m-d'))) {
-            $featured_and_new_items['new'][] = $child_item;
-        }
-        
-        // if this child item is a product group and the product group is a browse product group, then use recursion to get child items for product group
-        if (($child_item['type'] == 'product group') && ($child_item['display_type'] == 'browse')) {
-            $child_featured_and_new_items = get_featured_and_new_items($child_item['id'], $items);
-            $featured_and_new_items['featured'] = array_merge($featured_and_new_items['featured'], $child_featured_and_new_items['featured']);
-            $featured_and_new_items['new'] = array_merge($featured_and_new_items['new'], $child_featured_and_new_items['new']);
-        }
-    }
-    
-    return $featured_and_new_items;
+    // A disabled product group is skipped with everything under it.
+    return pg_catalog_featured_new_walk($items, $parent_product_group_id, date('Y-m-d'));
 }

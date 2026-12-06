@@ -109,3 +109,26 @@ function test_featured_new_items_wide_layout()
 	pg_assert_contains('pg_featured_new_summary_counts($items)', $source, 'the Summary reads the listed rows');
 	pg_assert_contains('<div class="col-12 order-3 position-sticky" style="bottom:0; z-index:3;">', $source, 'the save bar sticks');
 }
+
+// The catalog page's featured and new items: a disabled product group is no
+// item of the shop, and nothing under it is walked.
+function test_featured_new_walk_skips_disabled_groups()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/ecommerce.php');
+
+	$items = array(
+		array('type' => 'product group', 'id' => 2, 'parent_product_group_id' => 1, 'enabled' => '1', 'display_type' => 'browse', 'featured' => '1', 'featured_sort_order' => '1', 'new_date' => '0000-00-00'),
+		array('type' => 'product group', 'id' => 3, 'parent_product_group_id' => 1, 'enabled' => '0', 'display_type' => 'browse', 'featured' => '1', 'featured_sort_order' => '2', 'new_date' => '2026-12-01'),
+		array('type' => 'product', 'id' => 10, 'parent_product_group_id' => 2, 'featured' => '1', 'featured_sort_order' => '0', 'new_date' => '2026-12-06'),
+		array('type' => 'product', 'id' => 11, 'parent_product_group_id' => 3, 'featured' => '1', 'featured_sort_order' => '0', 'new_date' => '2026-12-01'),
+		array('type' => 'product', 'id' => 12, 'parent_product_group_id' => 2, 'featured' => '0', 'featured_sort_order' => '0', 'new_date' => '2026-12-07'),
+	);
+
+	$walk = pg_catalog_featured_new_walk($items, 1, '2026-12-06');
+	$ids = function ($list) {
+		return array_map(function ($item) { return $item['type'] . ':' . $item['id']; }, $list);
+	};
+
+	pg_assert_same(array('product group:2', 'product:10'), $ids($walk['featured']), 'the disabled group and its product are not featured');
+	pg_assert_same(array('product:10'), $ids($walk['new']), 'new from today on; tomorrow and the disabled group are left out');
+}

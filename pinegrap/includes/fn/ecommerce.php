@@ -77,6 +77,46 @@ function pg_featured_new_summary_counts($items)
     return $counts;
 }
 
+// The featured and new items of a catalog page (get_featured_and_new_items()
+// in get_catalog.php): walks the product groups and product instances read
+// for it from $parent_product_group_id down through the browse groups, and
+// returns array('featured' => [...], 'new' => [...]). A product group whose
+// 'enabled' is not 1 is no item of the shop, so it is neither listed nor
+// walked; an item is new from its new date ($today, Y-m-d) on.
+function pg_catalog_featured_new_walk($items, $parent_product_group_id, $today)
+{
+    $result = array('featured' => array(), 'new' => array());
+
+    foreach ((array) $items as $item) {
+        if ((string) ($item['parent_product_group_id'] ?? '') !== (string) $parent_product_group_id) {
+            continue;
+        }
+
+        $is_group = (($item['type'] ?? '') === 'product group');
+
+        if ($is_group && (int) ($item['enabled'] ?? 1) !== 1) {
+            continue;
+        }
+
+        if ((int) ($item['featured'] ?? 0) === 1) {
+            $result['featured'][] = $item;
+        }
+
+        $new_date = (string) ($item['new_date'] ?? '');
+        if (($new_date > '0000-00-00') && ($new_date <= $today)) {
+            $result['new'][] = $item;
+        }
+
+        if ($is_group && (($item['display_type'] ?? '') === 'browse')) {
+            $child = pg_catalog_featured_new_walk($items, $item['id'], $today);
+            $result['featured'] = array_merge($result['featured'], $child['featured']);
+            $result['new'] = array_merge($result['new'], $child['new']);
+        }
+    }
+
+    return $result;
+}
+
 // The quantity a product enters the cart with when the visitor gives none
 // (a checked or auto-selected product, a quick add, a donation without a
 // quantity box): products.default_quantity, at least 1. The column is NULL on
