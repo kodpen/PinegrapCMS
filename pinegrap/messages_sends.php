@@ -50,14 +50,27 @@ if ($_POST) {
 
     if (($sends_action === 'run_now') && $sends_manager) {
 
-        // Each text is a paid call to the provider, so a press sends no more
-        // than the general job does in one run; the same for e-mail.
-        $sends_mail = pg_mail_queue_ready() ? pg_mail_queue_run(10, 20) : array('sent' => 0, 'failed' => 0);
-        $sends_sms = pg_sms_queue_ready() ? pg_sms_queue_run(10, 20) : array('sent' => 0, 'failed' => 0);
+        // Each text or WhatsApp message is a paid call to the provider, so a
+        // press sends no more than the general job does in one run; the same
+        // for e-mail.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/whatsapp.php');
+
+        // The three bounded runs take up to 55 seconds, past a common
+        // max_execution_time; a run cut off mid-send would leave a message
+        // whose outcome is unknown.
+        if (function_exists('set_time_limit')) {
+            @set_time_limit(90);
+        }
+
+        $sends_totals = pg_messages_sends_run_totals(array(
+            pg_mail_queue_ready() ? pg_mail_queue_run(10, 20) : null,
+            pg_sms_queue_ready() ? pg_sms_queue_run(10, 20) : null,
+            pg_whatsapp_queue_ready() ? pg_whatsapp_queue_run(10, 15) : null,
+        ));
 
         $liveform->add_notice(lang(array(
             'string' => 'Queues worked: {var:1} sent, {var:2} not sent.',
-            'vars'   => array($sends_mail['sent'] + $sends_sms['sent'], $sends_mail['failed'] + $sends_sms['failed']),
+            'vars'   => array($sends_totals['sent'], $sends_totals['failed']),
         )));
 
     } else {
