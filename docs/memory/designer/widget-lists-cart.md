@@ -15,6 +15,7 @@ module: widgets_lists_cart
 
 ## Where are the rows read?
 - The cart widget publishes from its own `$items` (no query), before its static values. The cart link reads them only when its tree drew the list (`pg_sw_list_cart_read()`: one query, the catalog detail page the site resolves, prices with the link's currency symbol).
+- A cart in a market prints its mini cart and the link's Subtotal as they are, in its currency: the cart link runs `pg_order_display_begin()` around both, as the cart widget runs `pg_market_cart_drawn()`; before, they were converted a second time.
 
 ## What does the editor give?
 - Palette "Lists in a record": Products in the cart; `_sdOrderListStarter('cart.items')` lands a flush list group: a 48px picture, the display name linked, quantity × price, a × remove link with an aria-label. Never in the cart widget's item loop (amber band there).

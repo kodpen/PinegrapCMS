@@ -5249,6 +5249,11 @@ function _render_system_widget_cart_link($tree_json, $widget_id, $cfg = array(),
                || (defined('UPDATE_SEARCH_INDEX') && UPDATE_SEARCH_INDEX === true);
     $order_id = (!$background && isset($_SESSION['ecommerce']['order_id'])) ? (int)$_SESSION['ecommerce']['order_id'] : 0;
 
+    // A cart in a market keeps its lines in the market's currency: its
+    // subtotal and its mini cart print as they are, as the cart widget's do
+    // (pg_market_cart_drawn()), never converted a second time.
+    $display = pg_order_display_begin($order_id);
+
     $count     = 0;
     $sub_cents = 0;
     if ($order_id > 0) {
@@ -5296,6 +5301,7 @@ function _render_system_widget_cart_link($tree_json, $widget_id, $cfg = array(),
             return pg_visitor_money((int)$cents / 100, $symbol);
         })));
     }
+    pg_order_display_end($display);
     // A header and an offcanvas menu may both carry it.
     $rendered = pg_sw_uniquify_row_ids($rendered, (int)$widget_id, ++$placement);
 
