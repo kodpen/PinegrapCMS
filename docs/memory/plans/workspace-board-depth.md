@@ -1,6 +1,6 @@
 ---
 name: workspace-board-depth
-description: Plan (owner 2026-12-03): the channel Board against Trello: a channel's own columns over the five task statuses, labels, a Trello import, files, cover, sub-tasks, Timeline; steps BD1-BD14
+description: Plan (owner 2026-12-03): the channel Board against Trello: own columns over the five task statuses, labels, a Trello import, files, cover, sub-tasks, Timeline, own fields, a share link; steps BD1-BD14
 priority: 6
 ---
 
@@ -18,7 +18,11 @@ priority: 6
 - Done: BD1 #13173, BD2 #13184, BD3 #13555, BD4 #13170, BD5 #13195, BD6 #13550, BD7 #13171, BD8 #13172, BD9 #13174
 - They built: columns (BD1 to BD3), labels (BD4, BD5), the Trello import (BD6), files and cover (BD7), sub-tasks (BD8), "Duplicate" (BD9).
 
-- BD10 (L) Fields of a channel's own on its tasks, on the workflow tables' column engine.
+- BD10a (M, `free`) A channel's own task fields: the schema step, the model, the API.
+
+- BD10b (M) The fields in the task drawer, the "Task fields" window, the card's line. After BD10a and its drawing.
+
+- BD10c (S) A Flows condition on a task field. After BD10a and its drawing.
 
 - BD11 (M, `free`) A third view of the Board tab, "Timeline": the rows, bars, arrows and scales; at phone width the list by week.
 
@@ -31,8 +35,8 @@ priority: 6
 ## Who builds it, in which order?
 - This plan's holder, the architect, marks lines `free`: a step is a coordinator's to give out only once its line above carries that word. BD1 to BD9 carried it from 2026-12-04 (`workflow/decisions-made-workspace-55.md`).
 - A later line is freed when its drawing stands in the repo and the owner has answered it.
-- BD14 waits for BD11: it moves the bars BD11 draws. BD13 comes last: after BD11 and BD14 have landed and the owner has settled BD10 and BD12.
-- BD11 and BD14 are free since 2026-12-06 (`workflow/decisions-made-workspace-61.md`); their drawing: `workspace/workspace-board-depth-timeline-drawing.md`. BD10 and BD12 stay on the owner's word (`workspace-board-depth-rules.md`).
+- BD14 waits for BD11: it moves the bars BD11 draws. BD10b and BD10c wait for BD10a and for their drawing, then run side by side (`workspace-board-depth-fields.md`). BD13 comes last, after every other step has landed.
+- BD11 and BD14 are free since 2026-12-06 (`workflow/decisions-made-workspace-61.md`); their drawing: `workspace/workspace-board-depth-timeline-drawing.md`. BD10 and BD12 are built in 2026.11.0 (owner 2026-12-06, `workflow/decisions-made-workspace-62.md`): BD10a draws no screen and is free. BD10b, BD10c and BD12 are freed when their drawing stands in the repo and the owner has answered it; BD12 also needs the column of its switch (agent channel poll 61).
 - Sizes: S about 300 product lines, M one PR, L two PRs.
 - Each screen step opens its screen on a sandbox and fills the PR's "Screen check".
 
