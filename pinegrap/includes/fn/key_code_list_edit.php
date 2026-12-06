@@ -215,6 +215,46 @@ function pg_key_code_quick_saved(array $cells, $field)
 }
 
 /**
+ * Whether the seven values a save would write (pg_key_code_form_values())
+ * differ from the stored key code. A switch that is off is posted empty and
+ * stored as 0, a date that never expires is '' and stored as 0000-00-00,
+ * and notes the edit screen saved carry CR LF where the list sends LF: each
+ * pair is the same value, so the row, its Last Modified and the log stay
+ * as they were. Pure.
+ *
+ * @param array $values   pg_key_code_form_values()
+ * @param array $key_code the stored key_codes row
+ * @return bool
+ */
+function pg_key_code_quick_changed(array $values, array $key_code)
+{
+    $read = function ($code, $offer_code, $enabled, $expiration_date, $notes, $single_use, $report) {
+        $expiration_date = (string) $expiration_date;
+
+        return array(
+            (string) $code,
+            (string) $offer_code,
+            !empty($enabled) ? '1' : '0',
+            ($expiration_date === '') ? '0000-00-00' : $expiration_date,
+            preg_replace('/\r\n?/', "\n", (string) $notes),
+            !empty($single_use) ? '1' : '0',
+            (string) $report,
+        );
+    };
+
+    $values = array_values($values) + array_fill(0, 7, '');
+
+    return call_user_func_array($read, array_slice($values, 0, 7)) !== $read(
+        $key_code['code'] ?? '',
+        $key_code['offer_code'] ?? '',
+        $key_code['enabled'] ?? '',
+        $key_code['expiration_date'] ?? '',
+        $key_code['notes'] ?? '',
+        $key_code['single_use'] ?? '',
+        $key_code['report'] ?? '');
+}
+
+/**
  * Writes one value changed on the list through the key code screen's own
  * check and save: the code required, at most 50 characters, used by no
  * other key code and no offer's own code; the offer code that of an offer;
@@ -262,21 +302,7 @@ function pg_key_code_quick_update($id, $field, $value, $user_id, array $quick_ed
     $values = pg_key_code_form_values($form, (string) $form->get_field_value('code'), $key_code['enabled']);
     $form->remove_form();
 
-    $stored = array(
-        (string) $key_code['code'],
-        (string) $key_code['offer_code'],
-        (string) $key_code['enabled'],
-        (string) $key_code['expiration_date'],
-        (string) $key_code['notes'],
-        (string) $key_code['single_use'],
-        (string) $key_code['report'],
-    );
-
-    // The date column reads '' back as 0000-00-00: both mean never.
-    $compare = $values;
-    $compare[3] = ($compare[3] === '') ? '0000-00-00' : $compare[3];
-
-    if ($compare !== $stored) {
+    if (pg_key_code_quick_changed($values, $key_code)) {
         $saved = db_q(
             "UPDATE key_codes
             SET

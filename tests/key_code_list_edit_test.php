@@ -112,3 +112,20 @@ function test_key_code_quick_answer_carries_the_sort_values_of_the_redrawn_cells
 	pg_assert_same('1', $answer['cells']['enabled']['sort'] ?? null, 'the switches too');
 	pg_assert_false(isset($answer['cells']['notes']['sort']), 'a cell sorted by its text carries none');
 }
+
+function test_key_code_quick_values_as_stored_change_nothing()
+{
+	$row = pg_test_key_code_quick_row(array('enabled' => '0', 'single_use' => '0', 'expiration_date' => '0000-00-00'));
+
+	// What pg_key_code_form_values() gives for the row unchanged: switches
+	// that are off as the unticked boxes post them, a never date as ''.
+	$same = array('VIP<1>', 'SUMMER', '0', '', 'For the fair', '', 'offer_code');
+	pg_assert_false(pg_key_code_quick_changed($same, $row), 'a switch off and a blank date are the stored values');
+
+	$crlf = pg_test_key_code_quick_row(array('notes' => "One\r\nTwo"));
+	pg_assert_false(pg_key_code_quick_changed(array('VIP<1>', 'SUMMER', '1', '2026-12-31', "One\nTwo", '', 'offer_code'), $crlf), 'notes the edit screen stored with CR LF');
+
+	pg_assert_true(pg_key_code_quick_changed(array('VIP<1>', 'SUMMER', '0', '', 'For the fair', '1', 'offer_code'), $row), 'single-use turned on');
+	pg_assert_true(pg_key_code_quick_changed(array('VIP<1>', 'SUMMER', '0', '2027-01-01', 'For the fair', '', 'offer_code'), $row), 'a date given');
+	pg_assert_true(pg_key_code_quick_changed(array('VIP<2>', 'SUMMER', '0', '', 'For the fair', '', 'offer_code'), $row), 'the code');
+}
