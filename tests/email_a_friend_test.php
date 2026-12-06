@@ -34,3 +34,21 @@ function test_eaf_handler_checks_view_access()
 	pg_assert_true($access !== false);
 	pg_assert_true($access < $send);
 }
+
+// A field posted as a list (recipients_email_address[]=...) counts as not
+// given: the visitor reads the form's own "required" message, never a 500
+// from validate_email_address() or the text "Array" in the mail.
+function test_eaf_handler_list_fields_count_as_not_given()
+{
+	$page = pg_test_eaf_handler_source();
+
+	$single = strpos($page, 'pg_liveform_single_values($liveform');
+	$validate = strpos($page, "validate_required_field('from_email_address'");
+
+	pg_assert_true($single !== false);
+	pg_assert_true($single < $validate);
+
+	foreach (array('current_page_id', 'link_url', 'from_email_address', 'recipients_email_address', 'subject', 'message', 'send_me_a_copy') as $field) {
+		pg_assert_true(preg_match("/pg_liveform_single_values\\(\\\$liveform, array\\([^)]*'" . $field . "'/", $page) === 1, $field);
+	}
+}

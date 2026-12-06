@@ -25,6 +25,10 @@ $liveform = new liveform('email_a_friend');
 
 $liveform->add_fields_to_session();
 
+// A field posted as a list counts as not given, so the visitor reads the
+// form's own message instead of a fatal error or "Array" in the mail.
+pg_liveform_single_values($liveform, array('current_page_id', 'link_url', 'from_email_address', 'recipients_email_address', 'subject', 'message', 'send_me_a_copy'));
+
 // Check current page to make sure it is an email a friend page, in order to make sure that a visitor is allowed to use the e-mail a friend feature
 $query = "SELECT page_folder FROM page WHERE (page_id = ?) AND (page_type = 'email a friend')";
 $result = db_q($query, array((string) $liveform->get_field_value('current_page_id'))) or output_error('Query failed.');
