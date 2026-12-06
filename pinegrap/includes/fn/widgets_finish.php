@@ -281,11 +281,20 @@ function pg_sw_finish_strip_carriers($html, $nonce = null)
     return $out . substr($html, $pos);
 }
 
-// Whether a record holds a value condition of this request, so its edit
-// pencil waits for the pass (pg_sw_add_edit_chip()).
+// Whether a record's edit pencil waits for the pass (pg_sw_add_edit_chip()):
+// the record holds a value condition of this request, or, while a widget
+// of a kind whose pg-hide-if-empty the pass judges (stage 4) renders, a
+// marked element. Put in at once, the pencil went with an empty marked
+// first element judged by its value element, and kept one without a value
+// element standing as if it were content. The kinds whose renderer judges
+// the mark do so before the pencil goes in.
 function pg_sw_finish_holds_condition($html)
 {
-    return is_string($html) && strpos($html, '<!--pg-if:' . pg_sw_marker_nonce() . ':') !== false;
+    if (!is_string($html)) return false;
+    if (strpos($html, '<!--pg-if:' . pg_sw_marker_nonce() . ':') !== false) return true;
+    if (strpos($html, 'pg-hide-if-empty') === false) return false;
+    $scope = pg_sw_finish_scope();
+    return $scope !== null && !in_array($scope['kind'], pg_sw_finish_judged_kinds(), true);
 }
 
 // A record's edit pencil, kept for the pass: the record between two pencil
