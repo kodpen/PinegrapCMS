@@ -249,20 +249,33 @@ function pg_accounting_fold_accounts($limit_mode, $store_prices, $on_account)
  * Foreign currency's line: Off with the base currency, or the currencies
  * allowed on documents.
  *
- * @param bool     $on    the foreign-currency switch
- * @param string   $base  the base currency's code
- * @param string[] $codes the currencies ticked, the base left out
+ * @param bool          $on     the foreign-currency switch
+ * @param string        $base   the base currency's code
+ * @param string[]      $codes  the currencies stored, the base left out
+ * @param string[]|null $listed the currencies the row offers as ticks; a
+ *                              stored one not among them is not ticked and
+ *                              the next save drops it. Null: not checked.
  * @return array line, pill, attention
  */
-function pg_accounting_fold_currency($on, $base, $codes)
+function pg_accounting_fold_currency($on, $base, $codes, $listed = null)
 {
     $base = strtoupper(trim((string) $base));
     $allowed = array();
+    $offered = null;
+
+    if ($listed !== null) {
+        $offered = array();
+
+        foreach ((array) $listed as $code) {
+            $offered[] = strtoupper(trim((string) $code));
+        }
+    }
 
     foreach ((array) $codes as $code) {
         $code = strtoupper(trim((string) $code));
 
-        if (($code !== '') && ($code !== $base) && !in_array($code, $allowed, true)) {
+        if (($code !== '') && ($code !== $base) && !in_array($code, $allowed, true)
+            && (($offered === null) || in_array($code, $offered, true))) {
             $allowed[] = $code;
         }
     }

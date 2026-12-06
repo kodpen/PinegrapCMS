@@ -46,3 +46,17 @@ function test_settings_accounting_rows_notices_pill_follows_notices()
 	pg_assert_same(array(lang('Off'), 'pg-tone-gray'), pg_accounting_fold_notices(0, 'daily', 9, null)['pill'], 'nothing on, before the notices\' columns');
 	pg_assert_same(array(lang('On'), 'pg-tone-teal'), pg_accounting_fold_notices(7, 'daily', 9, 0)['pill'], 'reminder on');
 }
+
+// The Foreign currency line names only currencies the row offers as ticks:
+// one no longer in the store's currencies is not ticked and the next save
+// drops it, so the line does not claim it.
+function test_settings_accounting_rows_currency_line_listed_only()
+{
+	pg_assert_same('EUR', pg_accounting_fold_currency(true, 'TRY', array('USD', 'EUR'), array('EUR', 'GBP'))['line'], 'a currency no longer listed is left out');
+	pg_assert_same(lang(array('string' => 'No currency picked beside {var:1}', 'vars' => array('TRY'))),
+		pg_accounting_fold_currency(true, 'TRY', array('USD', 'EUR'), array())['line'], 'none of the stored ones listed');
+	pg_assert_same('USD, EUR', pg_accounting_fold_currency(true, 'TRY', array('USD', 'EUR'))['line'], 'no list given keeps the stored ones');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/accounting.php');
+	pg_assert_contains('pg_accounting_fold_currency($erp_fx_enabled === 1, BASE_CURRENCY_CODE, $erp_fx_selected, $accounting_fx_listed)', $source, 'the pane passes the listed currencies');
+}

@@ -207,7 +207,14 @@ if ($erp_credit_ready || $erp_storefront_prices_ready || $erp_open_account_ready
 }
 
 // ── Foreign currency ──
-// The switch, then what it governs under it, shown whatever its state.
+// The switch, then what it governs under it, shown whatever its state. The
+// line names only the currencies drawn as ticks, the ones the save keeps.
+$accounting_fx_listed = array();
+
+foreach ((array) db_items("SELECT code FROM currencies WHERE base != 1") as $accounting_fx_row) {
+    $accounting_fx_listed[] = (string) $accounting_fx_row['code'];
+}
+
 $accounting_parts['erp-currency'] = array('html' => '
     <div id="pgset-erp-currency" class="pg-set-card">
         <div class="card">
@@ -221,7 +228,7 @@ $accounting_parts['erp-currency'] = array('html' => '
                 </div>
             </div>
         </div>
-    </div>') + pg_accounting_fold_currency($erp_fx_enabled === 1, BASE_CURRENCY_CODE, $erp_fx_selected);
+    </div>') + pg_accounting_fold_currency($erp_fx_enabled === 1, BASE_CURRENCY_CODE, $erp_fx_selected, $accounting_fx_listed);
 
 // ── Reminders and notices ──
 // Overdue receivable reminders, then the notices as they happen, each under
