@@ -27,8 +27,8 @@ module: connections_registry
 - Architect (2026-11-17, agent channel message 7524): the public figure is the registry's count, kept by a test and never typed in a text.
 
 ## How does it differ from the census's 79? (`plans/integrations-census-today.md`)
-- Left out, 1: the WordPress, WooCommerce and Shopify importers (file uploads). Unsplash, left out while its key was a constant, has its row since CK1 (`platform/unsplash-access-key.md`).
-- Added, 1: OneNote (purpose `notes`, a person's pages into Workspace notes), which the census missed.
+- Left out, 1: the WordPress, WooCommerce and Shopify importers (file uploads). Unsplash has a row since CK1.
+- Added, 1: OneNote (purpose `notes`), which the census missed.
 
 ## How is a service added?
 - A row in `pg_connections_registry()` with its `covers`, and its country and data (`core/privacy-inventory.md`). The test fails while a key of a covered list has no row (payment and label drivers, `mp_providers()`, SMS, connect and model providers, purposes, the MCP catalogue, mail, address and captcha, cloud pickers, e-document drivers, chat notifications), unless `pg_connections_not_services()` names it with its reason.
