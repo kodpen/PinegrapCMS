@@ -161,9 +161,9 @@ $post_live_card = function ($member_key = 'tom', $n = 0) use ($el, $para, $link,
 // The topic links above the explore grid: All and one per topic, each
 // opening the explore list with the topic set.
 $post_topic_bar = function () use ($el, $link, $attr, $topics, $topic_url) {
-    $children = array($link(lang('All Topics'), '{{page:explore}}', 'btn btn-sm btn-outline-secondary rounded-pill'));
+    $children = array($link(lang('All Topics'), '{{page:explore}}', 'btn btn-sm btn-outline-secondary'));
     foreach (array_keys($topics) as $key) {
-        $children[] = $link($topics[$key]['title'], $topic_url($key), 'btn btn-sm btn-outline-secondary rounded-pill');
+        $children[] = $link($topics[$key]['title'], $topic_url($key), 'btn btn-sm btn-outline-secondary');
     }
     return $el('nav', 'd-flex flex-wrap gap-2 mb-4', lang('Topic Filter'), $children,
         array('_attrs' => array($attr('aria-label', lang('Filter the posts by topic')))));
@@ -197,7 +197,7 @@ $post_side_card = function ($icon_name, $title, $text, $link_text, $href) use ($
             $span($title, '', lang('Text')),
         )),
         $para($text, 'small text-body-secondary mb-3'),
-        $link($link_text, $href, 'btn btn-sm btn-outline-primary rounded-pill px-3'),
+        $link($link_text, $href, 'btn btn-sm btn-outline-primary px-3'),
     ));
 };
 
@@ -418,7 +418,7 @@ $post_widgets['post_form'] = array(
         $field('sc-post-status', lang('Status'), $select('sc-post-status', 'status', '', $post_statuses, false, $post_statuses[0], array('office_use_only' => true))),
         $field('sc-post-featured', lang('Featured on the home page'), $select('sc-post-featured', 'featured', '', $post_yes_no, false, $post_yes_no[1], array('office_use_only' => true))),
         $captcha(),
-        $submit(lang('Share the photo'), 'btn btn-primary btn-lg rounded-pill px-4'),
+        $submit(lang('Share the photo'), 'btn btn-primary btn-lg px-4'),
         $loop(array()),
     )),
 );
@@ -488,7 +488,7 @@ $post_widgets['post_view'] = array(
                 $icon('bi-image', 'display-5 text-body-tertiary'),
                 $heading('h1', lang('Photo not available'), 'h3 fw-semibold mt-3'),
                 $para(lang('This photo is not available. It may have been removed or hidden by the moderators.'), 'text-body-secondary mb-4', $bind('not_found')),
-                $link(lang('Explore'), '{{page:explore}}', 'btn btn-primary rounded-pill px-4'),
+                $link(lang('Explore'), '{{page:explore}}', 'btn btn-primary px-4'),
             ), $show_when('record_not_found')),
             $el('article', '', lang('Member Post'), array(
                 $el('div', 'alert alert-success d-flex gap-2', lang('Sent Notice'), array(

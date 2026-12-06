@@ -128,7 +128,7 @@ $report_pages[] = array(
                         )),
                         $report_side_card(lang('Something urgent?'), array(
                             $para(lang('If someone is in danger, contact the local emergency services first.'), 'small text-body-secondary mb-3'),
-                            $link(lang('Community Guidelines'), '{{page:guidelines}}', 'btn btn-sm btn-outline-primary rounded-pill px-3'),
+                            $link(lang('Community Guidelines'), '{{page:guidelines}}', 'btn btn-sm btn-outline-primary px-3'),
                         ), 'p-4 rounded-4 border'),
                     ), '', '4'),
                 ), '4', '', 'g-lg-5'),
@@ -168,7 +168,7 @@ $report_pages[] = array(
                     $col(array(
                         $report_side_card(lang('Seen a post that breaks the rules?'), array(
                             $para(lang('Open the post and choose Report under its photo: the form opens with the post filled in.'), 'small text-body-secondary mb-3'),
-                            $link(lang('Community Guidelines'), '{{page:guidelines}}', 'btn btn-sm btn-primary rounded-pill px-3'),
+                            $link(lang('Community Guidelines'), '{{page:guidelines}}', 'btn btn-sm btn-primary px-3'),
                         )),
                     ), '', '4'),
                 ), '4', '', 'g-lg-5'),
@@ -237,7 +237,7 @@ $report_pages[] = array(
                             )),
                         )),
                         $report_side_card(lang('Where to act'), array(
-                            $link(lang('All Member Posts'), '{{page:staff_posts}}', 'btn btn-sm btn-outline-primary rounded-pill px-3'),
+                            $link(lang('All Member Posts'), '{{page:staff_posts}}', 'btn btn-sm btn-outline-primary px-3'),
                         ), 'p-4 rounded-4 border'),
                     ), '', '4', '', '12', 'd-print-none'),
                 ), '4', '', 'g-lg-5'),
@@ -444,7 +444,7 @@ $report_record = function ($back_key, $back_text, $missing, $staff, $more) use (
             $icon('bi-flag', 'display-5 text-body-tertiary'),
             $heading('h1', lang('Report not found'), 'h3 fw-semibold mt-3'),
             $para($missing, 'text-body-secondary mb-4', $bind('not_found')),
-            $link($back_text, '{{page:' . $back_key . '}}', 'btn btn-primary rounded-pill px-4'),
+            $link($back_text, '{{page:' . $back_key . '}}', 'btn btn-primary px-4'),
         ), $show_when('record_not_found')),
         $el('article', '', lang('Report'), array_merge(array(
             $el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-2 mb-3', lang('Toolbar'), $toolbar),

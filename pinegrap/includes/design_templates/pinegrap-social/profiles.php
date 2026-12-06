@@ -136,9 +136,9 @@ $profile_header = function ($sample_key, $title_tag) use ($el, $heading, $para, 
 // list filtered to the members who love it.
 $profile_topic_bar = function () use ($el, $link, $span, $attr, $topics) {
     $children = array($span(lang('Members who love'), 'small fw-semibold text-body-secondary me-1', lang('Label')));
-    $children[] = $link(lang('Everyone'), '{{page:people}}', 'btn btn-sm btn-outline-secondary rounded-pill');
+    $children[] = $link(lang('Everyone'), '{{page:people}}', 'btn btn-sm btn-outline-secondary');
     foreach ($topics as $t) {
-        $children[] = $link($t['title'], '{{page:people}}?topic=' . rawurlencode($t['title']), 'btn btn-sm btn-outline-secondary rounded-pill');
+        $children[] = $link($t['title'], '{{page:people}}?topic=' . rawurlencode($t['title']), 'btn btn-sm btn-outline-secondary');
     }
     return $el('nav', 'd-flex flex-wrap align-items-center gap-2 mb-4', lang('Filters'), $children,
         array('_attrs' => array($attr('aria-label', lang('Filter the people by topic')))));
@@ -320,7 +320,7 @@ $profile_widgets = array(
             $el('div', '', lang('Rows'), array($loop(array(
                 $profile_header('ayla', 'h2'),
                 $el('div', 'mt-4', lang('Link'), array(
-                    $link(lang('Open my public page'), '#', 'btn btn-sm btn-outline-primary rounded-pill', array(),
+                    $link(lang('Open my public page'), '#', 'btn btn-sm btn-outline-primary', array(),
                         $page_link('member', array('member' => 'submitter_name'))),
                 )),
             )))),
@@ -415,7 +415,7 @@ $profile_widgets = array(
                             $span(lang('Date'), '', lang('Date'), $bind('submitted_date_and_time')),
                         )),
                     )),
-                    $link(lang('Open public page'), '#', 'btn btn-sm btn-outline-primary rounded-pill', array(),
+                    $link(lang('Open public page'), '#', 'btn btn-sm btn-outline-primary', array(),
                         $page_link('member', array('member' => 'submitter_name'))),
                 )),
             )))),

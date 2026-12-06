@@ -97,7 +97,7 @@ $pub_strip = function ($title, $text, $button, $href, $class = 'py-5') use ($el,
                     $heading('h2', $title, 'h4 fw-semibold mb-1'),
                     $para($text, 'text-body-secondary mb-0'),
                 )),
-                $link($button, $href, 'btn btn-primary rounded-pill px-4 text-nowrap'),
+                $link($button, $href, 'btn btn-primary px-4 text-nowrap'),
             )),
         )),
     ));
@@ -160,8 +160,8 @@ $public_pages[] = array(
                         $para(lang('Post the photos you love, tell what happened just before you took them, and find people who see the world the way you do.'), 'lead text-body-secondary mb-4'),
                         $search_box('sc-hero-search', 'mb-4 psc-search'),
                         $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
-                            $link(lang('Join the Community'), '{{page:register}}', 'btn btn-primary btn-lg rounded-pill px-4'),
-                            $link(lang('Look around first'), '{{page:explore}}', 'btn btn-outline-primary btn-lg rounded-pill px-4'),
+                            $link(lang('Join the Community'), '{{page:register}}', 'btn btn-primary btn-lg px-4'),
+                            $link(lang('Look around first'), '{{page:explore}}', 'btn btn-outline-primary btn-lg px-4'),
                         )),
                     ), '', '6'),
                     $col(array(
@@ -215,7 +215,7 @@ $public_pages[] = array(
                         $para(lang('How it works'), 'psc-eyebrow text-uppercase fw-semibold text-primary mb-2'),
                         $heading('h2', lang('From sign-up to first post in minutes'), 'h2 fw-semibold mb-4'),
                         $pub_step_list($social_steps),
-                        $link(lang('Read the Community Guidelines'), '{{page:guidelines}}', 'btn btn-outline-primary rounded-pill px-4 mt-4'),
+                        $link(lang('Read the Community Guidelines'), '{{page:guidelines}}', 'btn btn-outline-primary px-4 mt-4'),
                     ), '', '6'),
                 ), '4', '', 'g-lg-5 align-items-center'),
             )),
@@ -266,7 +266,7 @@ foreach ($topics as $key => $t) {
                     )),
                     $para($t['text'], 'text-body-secondary mb-3'),
                     $tag_links(array_slice(array_keys($tags), 0, 5)),
-                    $link(lang('See the posts'), $topic_url($key), 'btn btn-outline-primary rounded-pill px-4 mt-3'),
+                    $link(lang('See the posts'), $topic_url($key), 'btn btn-outline-primary px-4 mt-3'),
                 ), '', '5'),
                 $col(array(
                     $row($tiles, '3'),

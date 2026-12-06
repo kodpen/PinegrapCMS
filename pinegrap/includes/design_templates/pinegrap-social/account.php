@@ -117,9 +117,9 @@ $account_pages[] = array(
                         $heading('h1', lang('Welcome to the staff area'), 'display-6 fw-semibold mb-3'),
                         $para(lang('Members\' posts, their reports, the profiles, the conversations and Community News are looked after here. Open a report, read the post it names and hide the post by its status when it breaks the guidelines; what you write under a report reaches the member by e-mail.'), 'lead text-body-secondary mb-4'),
                         $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
-                            $link(lang('All Reports'), '{{page:staff_reports}}', 'btn btn-primary rounded-pill px-4'),
-                            $link(lang('All Member Posts'), '{{page:staff_posts}}', 'btn btn-outline-primary rounded-pill px-4'),
-                            $link(lang('Open the control panel'), $panel_url, 'btn btn-outline-secondary rounded-pill px-4'),
+                            $link(lang('All Reports'), '{{page:staff_reports}}', 'btn btn-primary px-4'),
+                            $link(lang('All Member Posts'), '{{page:staff_posts}}', 'btn btn-outline-primary px-4'),
+                            $link(lang('Open the control panel'), $panel_url, 'btn btn-outline-secondary px-4'),
                         )),
                     ), '', '8'),
                 )),
@@ -348,7 +348,7 @@ $account_widgets = array(
         'tree'   => $widget_root(array(
             $el('div', 'd-flex align-items-center gap-1 gap-sm-2', lang('Signed Out'), array(
                 $link(lang('Log In'), '#', 'btn btn-sm btn-link link-body-emphasis text-decoration-none text-nowrap', array(), array('_bindings' => array('href' => '__login_url'))),
-                $link(lang('Join Now'), '#', 'btn btn-sm btn-outline-primary rounded-pill text-nowrap', array(), array('_bindings' => array('href' => '__register_url'))),
+                $link(lang('Join Now'), '#', 'btn btn-sm btn-outline-primary text-nowrap', array(), array('_bindings' => array('href' => '__register_url'))),
             ), $show_when('is_signed_out')),
             $el('div', 'dropdown', lang('Signed In'), array(
                 $el('button', 'btn btn-link d-flex align-items-center gap-2 p-0 border-0 link-body-emphasis text-decoration-none text-nowrap dropdown-toggle', lang('Account Button'), array(
@@ -403,25 +403,25 @@ $account_widgets = array(
                             $para(lang('Welcome back'), 'small text-body-secondary mb-1'),
                             $heading('h1', lang('Ayla Demir'), 'h4 fw-semibold mb-1', $bind('__display_name')),
                             $para('ayla.demir@example.com', 'small text-body-secondary mb-3', $bind('email_address')),
-                            $link(lang('Log out'), '#', 'btn btn-sm btn-outline-secondary rounded-pill', array(), array('_bindings' => array('href' => '__logout_url'))),
+                            $link(lang('Log out'), '#', 'btn btn-sm btn-outline-secondary', array(), array('_bindings' => array('href' => '__logout_url'))),
                         )),
                         $el('nav', 'list-group', lang('Account Menu'), $account_links, array('_attrs' => array($attr('aria-label', lang('My Account'))))),
                     ), '', '4'),
                     $col(array(
                         $account_card(lang('Posts Card'), 'bi-camera', lang('Your photos'),
                             lang('Share a new photo, or change the caption, the tags and the alt text of the ones you posted.'), array(
-                                $link(lang('My Posts'), '{{page:my_posts}}', 'btn btn-primary rounded-pill px-4'),
-                                $link(lang('Share a Photo'), '{{page:post_new}}', 'btn btn-outline-primary rounded-pill px-4'),
+                                $link(lang('My Posts'), '{{page:my_posts}}', 'btn btn-primary px-4'),
+                                $link(lang('Share a Photo'), '{{page:post_new}}', 'btn btn-outline-primary px-4'),
                             ), 'p-4 rounded-4 border mb-4'),
                         $account_card(lang('Profile Card'), 'bi-person-badge', lang('Your public profile'),
                             lang('Your picture, your name and a few words: what other members see when they open your posts.'), array(
-                                $link(lang('My Profile'), '{{page:my_profile}}', 'btn btn-primary rounded-pill px-4'),
-                                $link(lang('People'), '{{page:people}}', 'btn btn-outline-primary rounded-pill px-4'),
+                                $link(lang('My Profile'), '{{page:my_profile}}', 'btn btn-primary px-4'),
+                                $link(lang('People'), '{{page:people}}', 'btn btn-outline-primary px-4'),
                             ), 'p-4 rounded-4 border mb-4'),
                         $account_card(lang('Saved and Reports Card'), 'bi-bookmark-heart', lang('Saved posts and reports'),
                             lang('The posts you saved to come back to, and the reports you sent with our answers.'), array(
-                                $link(lang('Saved Posts'), '{{page:saved}}', 'btn btn-primary rounded-pill px-4'),
-                                $link(lang('My Reports'), '{{page:my_reports}}', 'btn btn-outline-primary rounded-pill px-4'),
+                                $link(lang('Saved Posts'), '{{page:saved}}', 'btn btn-primary px-4'),
+                                $link(lang('My Reports'), '{{page:my_reports}}', 'btn btn-outline-primary px-4'),
                             ), 'p-4 rounded-4 border'),
                     ), '', '8'),
                 ), '4', '', 'g-lg-5'),
