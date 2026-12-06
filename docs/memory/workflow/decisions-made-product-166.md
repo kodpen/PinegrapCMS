@@ -26,6 +26,6 @@ description: Decisions made, product part 166 (2026-12-05): the Page Design Stud
 - The numbers: three parts from 860 px of the panel's own width, two from 520 px, one under it; floors of 200, 200 and 300 px; Attributes 240 px; the list keeps its last 500 rows.
 - The line is given to a Designer or an Administrator, who may already write the design's scripts; a Manager or a User, who edits content, sees the list without it. A first paste into the line asks once a browser.
 - The count on the tab, the shut strip and the status bar counts errors, not warnings.
-- The drawing and the plan: `designer/designer-bottom-panel-drawing.md`, `plans/designer-bottom-panel.md`.
+- The drawing: `designer/designer-bottom-panel-drawing.md`; what was built (#13771, #13791, #13834, #13857): `designer/designer-bottom-panel-heads.md`, `designer-console-list.md`, `designer-console-line.md`, `designer-console-count.md`.
 
 Related: docs/memory/designer/designer-bottom-panel-drawing.md, docs/memory/designer/designer-canvas-console-capture.md, docs/memory/designer/designer-bottom-panel-heads.md

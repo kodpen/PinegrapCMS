@@ -4,7 +4,7 @@ description: Page Design Studio bottom panel, the Console's line (BP3): JavaScri
 ---
 
 ## Where does the line stand?
-- At the Console part's bottom edge (`#sd-console-line`), 30 px and growing with its text up to 140 px: the prompt `bi-chevron-right`, the placeholder "Run JavaScript on this page", the key hint "Enter". Shown only while the Console tab is open, like the list. Plan designer-bottom-panel, step BP3.
+- At the Console part's bottom edge (`#sd-console-line`), 30 px and growing with its text up to 140 px: the prompt `bi-chevron-right`, the placeholder "Run JavaScript on this page", the key hint "Enter". Shown only while the Console tab is open, like the list. Since #13834.
 - Its rules are in `assets/css/style_designer_console.css` beside the list's.
 
 ## Who has it?
