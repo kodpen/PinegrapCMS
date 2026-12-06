@@ -106,15 +106,19 @@ function ws_channel_briefing($viewer, $channel, $membership)
         || (((int) $membership['joined_at'] > $now - 7 * 86400)
             && ((int) db_value("SELECT COUNT(*) FROM ws_messages WHERE channel_id = '" . $channel_id . "' AND sender_kind = 'user' AND sender_id = '" . $me . "'") === 0));
 
-    $new_rows = $membership ? (array) db_items("SELECT sender_id, sender_kind FROM ws_messages
+    $new_rows = $membership ? (array) db_items("SELECT id, sender_id, sender_kind FROM ws_messages
         WHERE channel_id = '" . $channel_id . "' AND id > '" . $last_read . "' AND deleted_at = 0
         AND kind <> 'system' AND NOT (sender_kind = 'user' AND sender_id = '" . $me . "')"
         // A group of files is one new message.
         . ws_file_group_counted_sql() . "
+        ORDER BY id DESC
         LIMIT 500") : array();
 
     $new_count = count($new_rows);
     $new_by = array();
+    // The newest of them: what a closed catch-up line is remembered by
+    // (catchupShown() in workspace.js).
+    $newest_unread = empty($new_rows) ? 0 : (int) $new_rows[0]['id'];
 
     foreach ($new_rows as $row) {
         if ($row['sender_kind'] === 'user') {
@@ -333,7 +337,8 @@ function ws_channel_briefing($viewer, $channel, $membership)
             'mentions'      => count($mention_ids),
             'overdue'       => $overdue,
             'first_unread'  => $first_unread,
-            'first_mention' => $mention_ids[0] ?? 0,
+            'mention_ids'   => $mention_ids,
+            'newest'        => $newest_unread,
         )),
     );
 }
@@ -383,16 +388,27 @@ function ws_channel_task_counts($open, $people, $me, $today)
  * none of that. A reader with no read mark (not a member) has no messages
  * counted; a new member has those that came after they joined.
  *
+ * The line names every unread mention and the newest message it stands for,
+ * so the screen can step through the mentions and remember a dismissed line
+ * by that message rather than by the day (catchupShown() in workspace.js).
+ *
  * @param array $signals messages, mentions, overdue (counts); first_unread,
- *                       first_mention (message ids)
- * @return array|null lead, parts (the counts as words), go (the message to
- *                    open: the first mention, else the first unread), mention,
- *                    tasks (whether the overdue tasks are offered)
+ *                       newest (the newest new message), mention_ids (the
+ *                       unread mentions, oldest first)
+ * @return array|null lead, parts (the counts as words), mention_part (the
+ *                    index of the mentions' words in parts, -1 when none),
+ *                    go (the message to open: the first mention, else the
+ *                    first unread), unread (the first unread, 0 when none),
+ *                    mention, mentions (the unread mention ids, oldest
+ *                    first), newest (the newest message the line stands
+ *                    for, 0 for late tasks alone), tasks (whether the
+ *                    overdue tasks are offered)
  */
 function ws_channel_catchup($signals)
 {
+    $mention_ids = array_values(array_filter(array_map('intval', (array) ($signals['mention_ids'] ?? array()))));
     $messages = max(0, (int) ($signals['messages'] ?? 0));
-    $mentions = max(0, (int) ($signals['mentions'] ?? 0));
+    $mentions = max(0, (int) ($signals['mentions'] ?? count($mention_ids)));
     $overdue = max(0, (int) ($signals['overdue'] ?? 0));
 
     if (($messages + $mentions + $overdue) === 0) {
@@ -405,7 +421,10 @@ function ws_channel_catchup($signals)
         $parts[] = ($messages === 1) ? lang('a new message') : lang(array('string' => '{var:1} new messages', 'vars' => $messages));
     }
 
+    $mention_part = -1;
+
     if ($mentions > 0) {
+        $mention_part = count($parts);
         $parts[] = ($mentions === 1) ? lang('a mention') : lang(array('string' => '{var:1} mentions', 'vars' => $mentions));
     }
 
@@ -413,16 +432,21 @@ function ws_channel_catchup($signals)
         $parts[] = ($overdue === 1) ? lang('an overdue task') : lang(array('string' => '{var:1} overdue tasks', 'vars' => $overdue));
     }
 
-    $first_mention = (int) ($signals['first_mention'] ?? 0);
+    $first_mention = $mention_ids[0] ?? 0;
     $first_unread = ($messages > 0) ? (int) ($signals['first_unread'] ?? 0) : 0;
+    $newest = max(($messages > 0) ? (int) ($signals['newest'] ?? 0) : 0, $first_unread, empty($mention_ids) ? 0 : max($mention_ids));
 
     // Late tasks alone did not come while the reader was away: they wait.
     return array(
-        'lead'    => (($messages + $mentions) > 0) ? lang('While you were away') : lang('Waiting for you'),
-        'parts'   => $parts,
-        'go'      => ($first_mention > 0) ? $first_mention : $first_unread,
-        'mention' => ($first_mention > 0),
-        'tasks'   => ($overdue > 0),
+        'lead'         => (($messages + $mentions) > 0) ? lang('While you were away') : lang('Waiting for you'),
+        'parts'        => $parts,
+        'mention_part' => $mention_part,
+        'go'           => ($first_mention > 0) ? $first_mention : $first_unread,
+        'unread'       => $first_unread,
+        'mention'      => ($first_mention > 0),
+        'mentions'     => $mention_ids,
+        'newest'       => $newest,
+        'tasks'        => ($overdue > 0),
     );
 }
 

@@ -16408,6 +16408,29 @@ html[data-bs-theme="dark"] .ws-group-icon {
 .ws-app:not(.ws-ctl-narrow) .ws-info-panel .ws-ctl-section {
   display: none;
 }
+/* The catch-up line in the tabs row (placeCatchup(), 768 px and up, when
+   it fits whole): in the room right of the tabs, as wide as its words and
+   buttons, level with the track; a summary opens under it in the same
+   column. */
+.ws-channel-card > .ws-catchup {
+  grid-column: 2;
+  align-self: center;
+  justify-self: end;
+  min-width: 0;
+  max-width: calc(100% - 1.75rem);
+  margin: .45rem 1rem .6rem .75rem;
+}
+.ws-channel-card > .ws-head + .ws-tabs + .ws-catchup {
+  margin-top: 0;
+}
+/* Beside the line the track stands level with it; with the summary open
+   both keep to the top of the row. */
+.ws-channel-card > .ws-tabs:has(+ .ws-catchup) {
+  align-self: center;
+}
+.ws-channel-card:has(> .ws-catchup .ws-catchup-recap:not(:empty)) > :is(.ws-tabs, .ws-catchup) {
+  align-self: start;
+}
 /* Under 576 px the tabs track spans the card and its tabs share the width
    (.pg-round), so the timeline's holder steps aside: measured at no width,
    the timeline stands in Channel info. */
