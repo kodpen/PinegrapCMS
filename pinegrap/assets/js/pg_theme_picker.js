@@ -20,6 +20,10 @@
  *   head           false leaves the head out (a host drawing its own)
  *   mode           'light' or 'dark', the cards' colours at the start
  *   templateLimit  how many of the template's pairs show (6 wide, 4 else)
+ *   first          a card of the host's drawn first among the ready themes,
+ *                  {look, palette, name, icon} (the New design window's
+ *                  "Each template in its own theme"); it takes one of the
+ *                  six places, and a press on it is a 'theme' pick
  *   texts          the words, already translated by the host
  * It answers with events on host, and writes nothing of the host's:
  *   pg-theme-picker-pick  detail {look, palette, kind: 'theme'|'look'|'palette'}
@@ -310,8 +314,16 @@
                '</span></span>';
     }
 
+    // The ready themes shown before "Show all": six places, one of them
+    // the host's first card when it has one; all of them once opened.
+    function readyShown(others, more, hasFirst) {
+        var all = list(others);
+        return more ? all : all.slice(0, hasFirst ? 5 : 6);
+    }
+
     var pure = {
         fold: fold,
+        readyShown: readyShown,
         onColor: onColor,
         findLook: findLook,
         findPalette: findPalette,
@@ -392,6 +404,17 @@
                    '</button>';
         }
 
+        // The host's first card: its icon in place of a small page.
+        function firstCard() {
+            var f = o.first;
+            var on = f.look === st.look && f.palette === st.palette;
+            return '<button type="button" class="pgtp-card pgtp-card-sm pgtp-card-first' + (on ? ' is-on' : '') + '" role="radio" aria-checked="' + on + '"' +
+                       ' data-pgtp-look="' + esc(f.look) + '" data-pgtp-palette="' + esc(f.palette) + '" aria-label="' + esc(f.name) + '">' +
+                       '<span class="pgtp-pic pgtp-pic-icon" aria-hidden="true"><span class="bi ' + esc(f.icon || 'bi-stars') + '"></span></span>' +
+                       cardHead(f.name, '', on) +
+                   '</button>';
+        }
+
         function lookCard(l) {
             var on = l.key === st.look;
             return '<button type="button" class="pgtp-card pgtp-card-look' + (on ? ' is-on' : '') + '" role="radio" aria-checked="' + on + '" data-pgtp-look="' + esc(l.key) + '">' +
@@ -455,12 +478,13 @@
                      group('pgtp-grid-tpl', t.madeFor, mine.map(function (pr) { return pairCard(pr, false); }).join(''));
             }
             var others = otherPairs(cat, mine);
-            if (others.length) {
-                var shown = st.more ? others : others.slice(0, 6);
+            var first = !!(o.first && typeof o.first.look === 'string' && typeof o.first.palette === 'string');
+            if (others.length || first) {
+                var shown = readyShown(others, st.more, first);
                 h += '<div class="pgtp-group">' + esc(t.otherReady) +
                      (others.length > shown.length ? '<button type="button" class="pgtp-link" data-pgtp-more>' + esc(fill(t.showAll, { n: list(cat.pairs).length })) + '</button>' : '') +
                      '</div>' +
-                     group('pgtp-grid-ready', t.otherReady, shown.map(function (pr) { return pairCard(pr, true); }).join(''));
+                     group('pgtp-grid-ready', t.otherReady, (first ? firstCard() : '') + shown.map(function (pr) { return pairCard(pr, true); }).join(''));
             }
 
             h += '<button type="button" class="pgtp-fold" aria-expanded="' + st.open + '" aria-controls="' + id + '-fold">' +

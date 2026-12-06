@@ -255,6 +255,21 @@
   display: none;
 }
 
+/* The host's first card (PGThemePicker.mount()'s `first`): its icon on a
+   quiet ground the size of a small page, its name on two lines if need be. */
+.pgtp-pic-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 16 / 10;
+  background: color-mix(in srgb, var(--pgtp-a) 10%, transparent);
+  color: var(--pgtp-a);
+  font-size: 20px;
+}
+.pgtp-card-first .pgtp-name strong {
+  white-space: normal;
+}
+
 /* A palette card: a strip of the main colour (wider), the second colour,
    the accent and the paper. */
 .pgtp-strip {

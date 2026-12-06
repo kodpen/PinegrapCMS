@@ -87,6 +87,29 @@ function test_theme_picker_js_pair_order()
 	pg_assert_same(array('bold+amber', '+'), $out['bad'], 'an unknown key and a pair named twice are left out; the empty keys are known');
 }
 
+// The ready themes shown before "Show all": six places, one of them the
+// host's first card (the New design window's "Each template in its own
+// theme"); every one once opened.
+function test_theme_picker_js_ready_shown()
+{
+	$out = theme_picker_js_test_run('var all = P.otherPairs(C, []);
+		return {
+			plain: pairs(P.readyShown(all, false, false)).length,
+			first: pairs(P.readyShown(all, false, true)),
+			more: pairs(P.readyShown(all, true, true)).length,
+			none: P.readyShown(null, false, true).length
+		};');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(6, $out['plain'], 'six ready themes');
+	pg_assert_same(array('modern-soft+classic', 'organic+pine', 'display+onyx', 'luxe+plum', 'bold+amber'), $out['first'], 'five beside the host\'s first card, in order');
+	pg_assert_same(12, $out['more'], '"Show all" shows the twelve');
+	pg_assert_same(0, $out['none'], 'no list, none');
+}
+
 function test_theme_picker_js_family_filter()
 {
 	$out = theme_picker_js_test_run('return {

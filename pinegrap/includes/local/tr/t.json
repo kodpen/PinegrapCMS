@@ -13686,6 +13686,7 @@
     "the supplier feed {var:1}": "{var:1} tedarikçi beslemesi",
     "the task \"{var:1}\"": "\"{var:1}\" görevi",
     "the template could not be applied: {var:1}": "şablon uygulanamadı: {var:1}",
+    "the template's own look": "şablonun kendi görünümü",
     "the template's own palette": "şablonun kendi paleti",
     "the texts of {var:1} were scanned ({var:2} text(s) pending)": "{var:1} metinleri tarandı ({var:2} metin bekliyor)",
     "the time it runs": "çalıştığı saat",
