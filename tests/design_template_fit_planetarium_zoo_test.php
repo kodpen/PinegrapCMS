@@ -196,14 +196,15 @@ function test_design_template_fit_pz_dark_grey_sections()
 }
 
 // Two templates colour with Bootstrap's fixed red or green, which no palette
-// changes: the veterinary's emergency line and band, the zoo's links and
-// outline buttons (2.94:1 on the dark grey before).
+// changes: the veterinary's emergency line, the zoo's links and outline
+// buttons (2.94:1 on the dark grey before). The veterinary's emergency band
+// wears the palette's soft tint since 1.2.0, so no red rule is left for it.
 function test_design_template_fit_pz_fixed_colours()
 {
 	$css = _test_tpl_fitpz_css(_test_tpl_fitpz_template('pinegrap-veterinary'));
 	pg_assert_contains('.bg-body-tertiary .link-danger{color:color-mix(in srgb,var(--bs-danger) 80%,black)!important}', $css, 'veterinary: emergency line on grey');
 	pg_assert_contains('[data-bs-theme=dark] .bg-body-tertiary .link-danger{color:var(--bs-danger-text-emphasis)!important}', $css, 'veterinary: emergency line, dark');
-	pg_assert_contains('[data-bs-theme=dark] .bg-danger-subtle .btn-outline-danger{--bs-btn-color:var(--bs-danger-text-emphasis)}', $css, 'veterinary: emergency band, dark');
+	pg_assert_same(false, strpos($css, '.bg-danger-subtle'), 'veterinary: the emergency band follows the palette');
 	$css = _test_tpl_fitpz_css(_test_tpl_fitpz_template('pinegrap-zoo'));
 	pg_assert_contains('.bg-success-subtle .btn-outline-success{--bs-btn-color:color-mix(in srgb,var(--bs-success) 80%,black)}', $css, 'zoo: outline buttons on the soft green');
 	pg_assert_contains('[data-bs-theme=dark] :is(.text-success,.link-success){color:var(--bs-success-text-emphasis)!important}', $css, 'zoo: green text, dark');

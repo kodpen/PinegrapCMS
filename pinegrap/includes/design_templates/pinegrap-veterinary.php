@@ -200,24 +200,20 @@ $veterinary_css = implode("\n", array(
     '.bg-primary-subtle :is(.btn-outline-primary,.btn-link){--bs-btn-color:var(--bs-primary-text-emphasis)}',
     '.bg-primary-subtle .link-secondary{color:var(--bs-secondary-text-emphasis)!important}',
     '.bg-primary-subtle .btn-outline-secondary{--bs-btn-color:var(--bs-secondary-text-emphasis)}',
-    // The emergency line (account bar) and the emergency band use
-    // Bootstrap's fixed red, which no palette changes: 4.3:1 on the light
-    // grey and 3.39:1 on its soft tint, 2.94:1 on the dark grey. In light it
-    // is taken a fifth towards black where the browser mixes colours (its
-    // emphasis tint, a dark red, where it does not); in dark it takes its
-    // emphasis tint.
+    // The emergency line in the account bar uses Bootstrap's fixed red,
+    // which no palette changes: 4.3:1 on the light grey, 2.94:1 on the dark
+    // grey. In light it is taken a fifth towards black where the browser
+    // mixes colours (its emphasis tint, a dark red, where it does not); in
+    // dark it takes its emphasis tint.
     '.bg-body-tertiary .link-danger{color:var(--bs-danger-text-emphasis)!important}',
-    '.bg-danger-subtle .btn-outline-danger{--bs-btn-color:var(--bs-danger-text-emphasis)}',
     '@supports (color:color-mix(in srgb,red 50%,blue)){'
-        . '.bg-body-tertiary .link-danger{color:color-mix(in srgb,var(--bs-danger) 80%,black)!important}'
-        . '.bg-danger-subtle .btn-outline-danger{--bs-btn-color:color-mix(in srgb,var(--bs-danger) 80%,black)}}',
+        . '.bg-body-tertiary .link-danger{color:color-mix(in srgb,var(--bs-danger) 80%,black)!important}}',
     '[data-bs-theme=dark] .bg-body-tertiary .link-danger{color:var(--bs-danger-text-emphasis)!important}',
-    '[data-bs-theme=dark] .bg-danger-subtle .btn-outline-danger{--bs-btn-color:var(--bs-danger-text-emphasis)}',
 ));
 
 return array(
     'name'        => lang('Veterinary'),
-    'version'     => '1.1.0',
+    'version'     => '1.2.0',
     // Switched on at the first Publish where they are off: the forms the
     // requests, the vets and the contact page are, and the shop the plans,
     // the pet care products and their reviews are sold in.
