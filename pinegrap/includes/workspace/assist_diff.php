@@ -311,6 +311,13 @@ function ws_assist_diff_tabs($type, $action, $fields, $record)
         return $tabs;
     }
 
+    // A translation: a tab a language, its texts beside their source.
+    if (isset(ws_assist_tr_kinds()[$type])) {
+        pg_tr_load();
+
+        return ws_assist_tr_diff_tabs($types, $type, $fields, $record, pg_tr_language_label(pg_tr_source_language()));
+    }
+
     foreach ((array) $fields as $item) {
         $name = (string) ($item['name'] ?? '');
         $field = ws_change_field($types[$type], $name);
@@ -740,7 +747,14 @@ function ws_assist_diff_html($data)
         foreach ($data['tabs'] as $index => $tab) {
             $id = 'ws-diff-pane-' . (int) $data['change_id'] . '-' . $index;
             $tabs .= '<button type="button" class="pg-seg-item" role="tab" data-ws-diff="tab" aria-controls="' . h($id) . '" aria-selected="' . ($index ? 'false' : 'true') . '"' . ($index ? ' tabindex="-1"' : '') . '>'
-                . h($tab['label']) . ' <span class="pg-seg-count">' . (int) $tab['count'] . '</span></button>';
+                . h($tab['label']) . ' <span class="pg-seg-count">' . h(isset($tab['counted']) ? $tab['counted'] : (string) (int) $tab['count']) . '</span></button>';
+
+            // A language of a translation: its texts, folded (assist_translation.php).
+            if (isset($tab['texts'])) {
+                $panes .= ws_assist_tr_pane_html($tab, $id, $index > 0);
+                continue;
+            }
+
             $panes .= '<div class="ws-diff-pane" role="tabpanel" id="' . h($id) . '" data-field="' . h($tab['name']) . '"' . ($index ? ' hidden' : '') . '>'
                 . '<div class="ws-diff-cols">'
                 . '<section class="ws-diff-col"><h6 class="pg-field-label">' . h(lang('On the site now')) . '</h6><div class="ws-diff-text">' . ws_assist_diff_side_html($tab['diff']['from']) . '</div></section>'

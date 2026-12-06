@@ -214,11 +214,36 @@
     }
 
     // The areas that can be narrowed now: a records area by forms, a page
-    // area by a folder, each while it is not off.
+    // area by a folder, translations by languages, each while it is not off.
     function narrowable(node, h) {
         return h.offer.areas.filter(function (area) {
-            return ((area.narrow === 'forms') || (area.narrow === 'folder')) && (node.config.areas[area.key] !== 'off');
+            return ((area.narrow === 'forms') || (area.narrow === 'folder') || ((area.narrow === 'languages') && (h.offer.languages || []).length))
+                && (node.config.areas[area.key] !== 'off');
         });
+    }
+
+    // A row of toggle chips, one a choice: the chosen ones checked. pick(id)
+    // is called with the choice clicked.
+    function toggleChips(h, label, choices, chosen, key, pick) {
+        var K = h.K;
+        var chips = K.el('div', 'wsf-assist-chips mb-3');
+
+        chips.setAttribute('role', 'group');
+        chips.setAttribute('aria-label', label);
+        choices.forEach(function (choice) {
+            var on = chosen.indexOf(choice.id) !== -1;
+            var chip = K.lookButton('pg-button pg-button-quiet pg-button-sm', '', on ? 'bi-check-lg' : '');
+
+            chip.appendChild(K.el('span', 'text-truncate', choice.label));
+            chip.setAttribute('aria-pressed', on ? 'true' : 'false');
+            chip.setAttribute('data-refocus', key + choice.id);
+            chip.addEventListener('click', function () {
+                pick(choice.id, key + choice.id);
+            });
+            chips.appendChild(chip);
+        });
+
+        return chips;
     }
 
     // "Scope": what each area is narrowed to as chips, Narrow at their end;
@@ -258,6 +283,18 @@
                 folder.tabIndex = -1;
                 folder.setAttribute('aria-disabled', 'true');
                 chips.appendChild(folder);
+            }
+
+            if (area.narrow === 'languages') {
+                (narrowed.languages || []).forEach(function (code) {
+                    var language = K.lookButton('pg-button pg-button-quiet pg-button-sm', '', 'bi-translate');
+
+                    language.appendChild(K.el('span', 'text-truncate', code.toUpperCase()));
+                    language.title = area.label;
+                    language.tabIndex = -1;
+                    language.setAttribute('aria-disabled', 'true');
+                    chips.appendChild(language);
+                });
             }
 
             if (area.narrow === 'forms') {
@@ -340,6 +377,31 @@
                     chips.appendChild(chip);
                 });
                 card.appendChild(chips);
+            }
+
+            // "Translations · only these languages": a chip a target language.
+            if (area.narrow === 'languages') {
+                var codes = narrowed.languages || [];
+
+                card.appendChild(K.el('div', 'pg-field-label', t('fl_assist_scope_languages')));
+                card.appendChild(toggleChips(h, t('fl_assist_scope_languages'), (h.offer.languages || []).map(function (language) {
+                    return { id: language.code, label: language.code.toUpperCase() };
+                }), codes, 'assist-language-' + node.id + '-', function (code, focus) {
+                    var list = codes.filter(function (one) { return one !== code; });
+
+                    if (codes.indexOf(code) === -1) {
+                        list.push(code);
+                    }
+
+                    if (list.length) {
+                        scope[area.key] = { languages: list };
+                    } else {
+                        delete scope[area.key];
+                    }
+
+                    h.changed();
+                    h.redraw(focus);
+                }));
             }
 
             if (area.narrow === 'folder') {

@@ -24,6 +24,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+// The translations area's kinds, tool and filter.
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_translation.php');
+
 /** Forms one area may be narrowed to, languages too. */
 define('WS_ASSIST_SCOPE_FORMS_MAX', 50);
 define('WS_ASSIST_SCOPE_LANGUAGES_MAX', 20);
@@ -87,7 +90,7 @@ function ws_assist_area_rows()
         'page_new'     => $area(array(), false, 'folder'),
         'records'      => $area(array('form' => array('update')), true, 'forms'),
         'form_new'     => $area(array(), false),
-        'translations' => $area(array(), false, 'languages'),
+        'translations' => $area(array('translation' => array('update'), 'record_translation' => array('update')), true, 'languages'),
         'comments'     => $area(array(), false),
         'redirects'    => $area(array(), false),
         'files'        => $area(array('file' => array('update', 'create')), true),
@@ -168,8 +171,9 @@ function ws_assist_area_of($type, $action)
 
 /**
  * The level of each area in a box saved before the Permissions tab: page
- * information and records proposed, the rest read, as the first gate did.
- * Pure.
+ * information and records proposed, as the first gate did, and
+ * translations too, so such a box still reads as "Content editor" now that
+ * translations are ready; the rest read. Pure.
  *
  * @return array key => level
  */
@@ -178,7 +182,7 @@ function ws_assist_area_defaults()
     $out = array();
 
     foreach (array_keys(ws_assist_area_rows()) as $key) {
-        $out[$key] = in_array($key, array('page_info', 'records'), true) ? 'propose' : 'read';
+        $out[$key] = in_array($key, array('page_info', 'records', 'translations'), true) ? 'propose' : 'read';
     }
 
     return $out;
@@ -402,8 +406,8 @@ function ws_assist_never_normalize($never)
 }
 
 /**
- * Is a record in a "Do not touch" list? A stock change is its product's.
- * Pure.
+ * Is a record in a "Do not touch" list? A stock change is its product's,
+ * a translation its page's or record's. Pure.
  *
  * @param array  $never [{type, id}], the site's and the box's
  * @param string $type
@@ -412,7 +416,8 @@ function ws_assist_never_normalize($never)
  */
 function ws_assist_never_has($never, $type, $id)
 {
-    $type = ($type === 'stock') ? 'product' : (string) $type;
+    // A translation is its page's or record's (assist_translation.php).
+    $type = ($type === 'stock') ? 'product' : (function_exists('ws_assist_item_type') ? ws_assist_item_type((string) $type) : (string) $type);
 
     foreach ((array) $never as $entry) {
         if (is_array($entry) && ((string) ($entry['type'] ?? '') === $type) && ((int) ($entry['id'] ?? 0) === (int) $id) && ((int) $id > 0)) {
@@ -553,7 +558,8 @@ function ws_assist_area_level($areas, $type, $action)
  *
  * @param array $narrowed ws_assist_scope_normalize() of the area, or null
  * @param array $record   form (custom form page id), folder, folders (the
- *                        narrowed folder and those below it)
+ *                        narrowed folder and those below it), languages
+ *                        (the codes a translation writes)
  * @return bool
  */
 function ws_assist_scope_inside($narrowed, $record)
@@ -570,7 +576,14 @@ function ws_assist_scope_inside($narrowed, $record)
         return in_array((int) ($record['folder'] ?? -1), array_map('intval', (array) ($record['folders'] ?? array())), true);
     }
 
-    // Languages narrow translations, which no ready area changes yet.
+    // Languages narrow translations: every language a change writes must
+    // be one of them.
+    if (isset($narrowed['languages'])) {
+        $languages = array_map('strtolower', array_map('strval', (array) ($record['languages'] ?? array())));
+
+        return array_diff($languages, $narrowed['languages']) === array();
+    }
+
     return true;
 }
 
@@ -638,7 +651,7 @@ function ws_assist_readable_in($readable, $areas)
  * person may edit.
  *
  * @param array $viewer
- * @return array areas, levels, presets, ceiling, never, folders
+ * @return array areas, levels, presets, ceiling, never, folders, languages
  */
 function ws_assist_areas_offer($viewer)
 {
@@ -672,6 +685,8 @@ function ws_assist_areas_offer($viewer)
         'ceiling'  => (string) $site['ceiling'],
         'never'    => $never,
         'folders'  => ws_assist_folders_offered($viewer),
+        // The languages translations may be narrowed to.
+        'languages' => ws_assist_tr_languages_offered(),
     );
 }
 
@@ -741,12 +756,18 @@ function ws_assist_folder_tree($folder_id)
  * @param string $type
  * @param string $action
  * @param int    $id     0 for a new record, which no narrowing reaches yet
+ * @param string[] $fields the fields a change writes (a translation's languages)
  * @return bool
  */
-function ws_assist_scope_reaches($scope, $type, $action, $id)
+function ws_assist_scope_reaches($scope, $type, $action, $id, $fields = array())
 {
     $key = ws_assist_area_of($type, $action);
     $narrowed = ($key !== '') ? ($scope[$key] ?? null) : null;
+
+    // A translation's fields are its languages.
+    if (is_array($narrowed) && isset($narrowed['languages'])) {
+        return ws_assist_scope_inside($narrowed, array('languages' => (array) $fields));
+    }
 
     if (!is_array($narrowed) || ((int) $id <= 0)) {
         return true;

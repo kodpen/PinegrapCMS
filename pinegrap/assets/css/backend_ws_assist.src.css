@@ -465,6 +465,14 @@
     color: var(--pg-tone-teal);
     text-decoration: none;
   }
+  /* A text of a translation's language tab: one a paragraph. */
+  .ws-diff-line {
+    margin: 0 0 12px;
+    white-space: normal;
+  }
+  .ws-diff-line:last-child {
+    margin-bottom: 0;
+  }
   .ws-diff-input {
     width: 100%;
   }

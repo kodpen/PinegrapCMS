@@ -12,7 +12,7 @@ description: Difference drawer of an assistant job's proposal ("See the differen
 
 ## What does it show?
 - Head: the record's title and icon (its ref), "kind · address · last edit DATE, NAME" (address only for a link to the site, `ws_assist_diff_address()`; last edit from `page_timestamp`/`timestamp`… columns, `ws_assist_diff_last_edit()`), pill "Proposal 2 / 3" with previous and next (the job's pending proposals by id; a decided one among all, `ws_assist_diff_place()`).
-- A `pg-seg` tab per changed field with its count of changed places; "On the site now" (the record's current value, the proposal's `from` when it cannot be read) beside "The assistant's proposal". Texts keep paragraphs, markup dropped (`ws_assist_diff_text()`).
+- A translation has a tab a language instead (`workspace-flows-assist-translations.md`). Else a `pg-seg` tab per changed field with its count of changed places; "On the site now" (the record's current value, the proposal's `from` when it cannot be read) beside "The assistant's proposal". Texts keep paragraphs, markup dropped (`ws_assist_diff_text()`).
 - `ws_assist_diff_words()` (pure): word-level LCS after the shared head and tail; a space between two changed words joins them into one place; a middle over `WS_ASSIST_DIFF_CELLS` (4M) word pairs is one block. `<del>` rose, `<ins>` teal.
 - "Why:" the change's reason; "Where it looked:" the record_read titles of the record's item plus the memory entries the reader may read; "Rule followed:" the last `rule` log line for the record.
 - Foot: "Approve and apply", "Edit", "Dismiss", "Open the record" (the ref's link). "Have the assistant correct it" is AB13's.

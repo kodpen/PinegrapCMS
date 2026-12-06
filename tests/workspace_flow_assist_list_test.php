@@ -253,7 +253,7 @@ function test_workspace_flow_assist_list_filters()
 	$context = array('flow_id' => 4, 'node_id' => 'n7', 'now' => 1000000, 'today' => '2026-12-03');
 	$filters = ws_assist_filters();
 
-	pg_assert_same(array('review_due', 'not_looked', 'changed'), array_keys($filters));
+	pg_assert_same(array('review_due', 'not_looked', 'changed', 'translation_missing'), array_keys($filters));
 
 	$review = $filters['review_due']['sql']($source, array('kind' => 'review_due', 'days' => 0), $context);
 	pg_assert_contains("cr.item_kind = 'record' AND cr.item_id = forms.id", $review);
@@ -317,7 +317,7 @@ function test_workspace_flow_assist_list_registry()
 
 	$offer = ws_assist_list_offer(array('page' => array('key' => 'page', 'label' => 'Pages', 'kind' => 'page', 'review' => '', 'changed' => 'page.page_timestamp')));
 	pg_assert_same(array('not_looked', 'changed'), $offer['sources'][0]['filters'], 'no review filter without review dates');
-	pg_assert_same(3, count($offer['filters']));
+	pg_assert_same(4, count($offer['filters']));
 
 	pg_assert_contains('needs the records it goes through', implode(' ', ws_step_assist_problems(ws_step_assist_normalize(array('mode' => 'list', 'assistant' => 'ai', 'instruction' => 'x', 'channel_id' => 2)), 'B')));
 	pg_assert_same('Choose the records the box goes through.', ws_assist_list_refusal(array('mode' => 'list', 'source' => '', 'filters' => array()), array()));

@@ -563,6 +563,12 @@ function ws_change_types()
         ),
     );
 
+    // A page's and a record's translations, one field a target language
+    // (assist_translation.php); none on a site that translates nothing.
+    if (function_exists('ws_assist_tr_types')) {
+        $types += ws_assist_tr_types(ws_assist_tr_languages());
+    }
+
     // Kinds of record the site does not run are not offered.
     if (!defined('ECOMMERCE') || (ECOMMERCE !== true)) {
         unset($types['product'], $types['stock'], $types['order'], $types['product_group'], $types['variant_set'], $types['offer']);
@@ -805,6 +811,10 @@ function ws_change_value($field, $value)
             $rules = ws_change_price_rules($value);
 
             return is_array($rules) ? $rules : null;
+
+        case 'texts':
+            // [at most, longest]: an object of string id => translation.
+            return ws_assist_tr_value($field, $value);
 
         case 'answers':
             // [at most, longest]: an object of field name => answer.
@@ -1665,6 +1675,9 @@ function ws_change_current_value($field, $row)
         case 'answers':
             return array_map('strval', (array) $raw);
 
+        case 'texts':
+            return ws_assist_tr_map($raw);
+
         // A sales quote's account: one id, as the field takes it.
         case 'ids':
             return ((int) $raw > 0) ? array((int) $raw) : array();
@@ -1802,6 +1815,11 @@ function ws_change_record($type, $id)
                 $row['__answer_kinds'][$answer['name']] = array('id' => (int) $answer['id'], 'type' => (string) $answer['type']);
             }
         }
+    }
+
+    // A page's or a record's texts and their translations.
+    if (function_exists('ws_assist_tr_kinds') && isset(ws_assist_tr_kinds()[$type])) {
+        $row = ws_assist_tr_record($type, $row);
     }
 
     // A text file's words, for a change to them to be laid against.
@@ -2038,6 +2056,11 @@ function ws_change_allowed($viewer, $type, $record_id = 0)
         return false;
     }
 
+    // Translations: a manager's, on a record whose folder they may edit.
+    if (function_exists('ws_assist_tr_kinds') && isset(ws_assist_tr_kinds()[$type])) {
+        return ws_assist_tr_allowed($viewer, $type, $record_id);
+    }
+
     if ($type === 'channel') {
         $channel = ws_channel($record_id);
 
@@ -2121,6 +2144,12 @@ function ws_change_allowed($viewer, $type, $record_id = 0)
 function ws_change_check($viewer, $type, $action, $record, $values)
 {
     switch ($type) {
+
+        // Each text altered is the record's, not a reviewed translation,
+        // and passes the check an engine's answer passes.
+        case 'translation':
+        case 'record_translation':
+            return is_array($record) ? ws_assist_tr_check($record, (array) $values) : '';
 
         // A product or a group in the Recycle Bin is only restored or deleted
         // for good from the panel; the product screens and the quick edit
@@ -2773,6 +2802,18 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
                     $to = array_merge($from, $to);
                 }
 
+                // Translations by string id: only texts the record has,
+                // laid over the ones it holds.
+                if ($field[0] === 'texts') {
+                    $merged = ws_assist_tr_merge($from, $to);
+
+                    if (!empty($merged['unknown'])) {
+                        return $refuse(lang(array('string' => 'The record has no text with the id {var:1}. Read it again for its texts.', 'vars' => implode(', ', $merged['unknown']))));
+                    }
+
+                    $to = $merged['to'];
+                }
+
                 // What the record already holds is not a change.
                 if (($field[3] !== '') && ($from === $to)) {
                     continue;
@@ -3053,6 +3094,11 @@ function ws_change_show($type, $name, $value, $limit = 300)
             $lines = array_filter(array_map('strval', (array) $value), 'strlen');
 
             return empty($lines) ? lang('(empty)') : implode(', ', $lines);
+
+        case 'texts':
+            $count = count(array_filter((array) $value, 'strlen'));
+
+            return lang(array('string' => '{var:1} texts', 'vars' => $count));
 
         case 'answers':
             $pairs = array();

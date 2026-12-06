@@ -96,6 +96,27 @@ function ws_assist_filters()
                 return 'NOT ' . $looked($source, $context, 'COALESCE(' . $source['changed'] . ', 0)');
             },
         ),
+        // Some text of the record has no translation in one of the chosen
+        // languages (every target language when none is chosen).
+        'translation_missing' => array(
+            'label'     => lang('Translation missing'),
+            'days'      => false,
+            'languages' => true,
+            'fits'      => function ($source) {
+                return (string) ($source['translation'] ?? '') !== '';
+            },
+            'sql'       => function ($source, $filter, $context) {
+                $codes = array();
+
+                foreach (array_keys(ws_assist_tr_languages()) as $code) {
+                    if (empty($filter['languages']) || in_array(strtolower((string) $code), $filter['languages'], true)) {
+                        $codes[] = (string) $code;
+                    }
+                }
+
+                return ws_assist_tr_missing_sql($source, $codes);
+            },
+        ),
     );
 }
 
@@ -110,6 +131,10 @@ function ws_assist_filter_label($filter)
 {
     if ((string) $filter['kind'] === 'not_looked') {
         return lang(array('string' => 'Not looked at for {var:1} days', 'vars' => (int) $filter['days']));
+    }
+
+    if (((string) $filter['kind'] === 'translation_missing') && !empty($filter['languages'])) {
+        return lang('Translation missing') . ' · ' . strtoupper(implode(', ', (array) $filter['languages']));
     }
 
     $filters = ws_assist_filters();
@@ -127,7 +152,7 @@ function ws_assist_filter_label($filter)
  */
 function ws_assist_filters_normalize($filters)
 {
-    $kinds = array('review_due', 'not_looked', 'changed');
+    $kinds = array('review_due', 'not_looked', 'changed', 'translation_missing');
     $out = array();
 
     foreach ((is_array($filters) ? $filters : array()) as $filter) {
@@ -140,7 +165,22 @@ function ws_assist_filters_normalize($filters)
         $days = $filter['days'] ?? null;
         $days = ($kind !== 'not_looked') ? 0
             : ((is_bool($days) || !is_numeric($days)) ? WS_ASSIST_LOOK_DAYS_DEFAULT : max(1, min(WS_ASSIST_LOOK_DAYS_MAX, (int) $days)));
-        $out[] = array('kind' => $kind, 'days' => $days);
+        $item = array('kind' => $kind, 'days' => $days);
+
+        // "Translation missing" keeps its languages, codes in lower case.
+        if ($kind === 'translation_missing') {
+            $item['languages'] = array();
+
+            foreach ((is_array($filter['languages'] ?? null) ? $filter['languages'] : array()) as $code) {
+                $code = (is_string($code) && preg_match('/^[a-z]{2,3}(-[a-z0-9]{2,8})?$/i', $code)) ? strtolower($code) : '';
+
+                if (($code !== '') && !in_array($code, $item['languages'], true) && (count($item['languages']) < WS_ASSIST_SCOPE_LANGUAGES_MAX)) {
+                    $item['languages'][] = $code;
+                }
+            }
+        }
+
+        $out[] = $item;
     }
 
     return $out;
@@ -214,6 +254,7 @@ function ws_assist_sources($actor)
     $readable = $actor ? ws_ref_types($actor) : array();
     $bin = function_exists('pg_recycle_bin_folder_ids') ? array_map('intval', pg_recycle_bin_folder_ids()) : array();
     $review = function_exists('pg_content_review_ready') && pg_content_review_ready();
+    $translates = (ws_assist_tr_languages() !== array());
     $out = array();
 
     if (isset($readable['form'])) {
@@ -239,6 +280,8 @@ function ws_assist_sources($actor)
                 'id'      => 'forms.id',
                 'where'   => "forms.page_id = '" . (int) $form['page_id'] . "'",
                 'changed' => 'forms.last_modified_timestamp',
+                // Its records' texts in the translation store.
+                'translation' => $translates ? 'record' : '',
             ));
         }
     }
@@ -262,6 +305,7 @@ function ws_assist_sources($actor)
             'id'      => 'page.page_id',
             'where'   => empty($folders) ? '0 = 1' : "page.page_folder IN ('" . implode("', '", $folders) . "')",
             'changed' => 'page.page_timestamp',
+            'translation' => $translates ? 'page' : '',
         ));
     }
 
@@ -274,7 +318,7 @@ function ws_assist_sources($actor)
  * labels.
  *
  * @param array $sources ws_assist_sources()
- * @return array sources (key, label, kind, filters), filters (kind, label, days)
+ * @return array sources (key, label, kind, filters), filters (kind, label, days, languages)
  */
 function ws_assist_list_offer($sources)
 {
@@ -294,7 +338,8 @@ function ws_assist_list_offer($sources)
     }
 
     foreach ($filters as $kind => $filter) {
-        $out['filters'][] = array('kind' => $kind, 'label' => (string) $filter['label'], 'days' => (bool) $filter['days']);
+        // "Translation missing" carries the languages its chips offer.
+        $out['filters'][] = array('kind' => $kind, 'label' => (string) $filter['label'], 'days' => (bool) $filter['days'], 'languages' => !empty($filter['languages']) ? ws_assist_tr_languages_offered() : array());
     }
 
     return $out;

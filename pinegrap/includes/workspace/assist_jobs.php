@@ -137,7 +137,7 @@ function ws_assist_gate($job, $record_type, $action, $record_id, $fields = array
         'never'        => ws_assist_never_has(array_merge((array) $site['never'], $config['never']), $type, $id),
         'kind_level'   => ws_assist_area_level($config['areas'], $type, 'read'),
         'action_level' => $change ? ws_assist_area_level($config['areas'], $type, $action) : 'read',
-        'inside'       => !$change || ws_assist_scope_reaches($config['scope'], $type, $action, $id),
+        'inside'       => !$change || ws_assist_scope_reaches($config['scope'], $type, $action, $id, array_map('strval', (array) $fields)),
         'ceiling'      => (string) $site['ceiling'],
         'action'       => $change ? $action : 'read',
         'tier'         => $change ? ws_assist_change_tier($type, $action, array_map('strval', (array) $fields), $types) : WS_TIER_READ,
@@ -382,6 +382,22 @@ function ws_assist_tools($types, $changes = null)
     $changes = is_array($changes) ? $changes : ws_assist_proposable(ws_assist_areas_normalize(null), 'apply');
     $actions = array();
 
+    // Translations are written with their own tool, never propose_change.
+    $translates = array();
+
+    foreach (array_keys($changes) as $kind) {
+        $record = function_exists('ws_assist_tr_kinds') ? (ws_assist_tr_kinds()[$kind] ?? '') : '';
+
+        // Offered only where the site translates into a language.
+        if ($record !== '') {
+            if (isset(ws_change_types()[$kind])) {
+                $translates[] = $record;
+            }
+
+            unset($changes[$kind]);
+        }
+    }
+
     foreach ($changes as $kind_actions) {
         $actions = array_values(array_unique(array_merge($actions, (array) $kind_actions)));
     }
@@ -410,6 +426,14 @@ function ws_assist_tools($types, $changes = null)
             'reason' => array('type' => 'string', 'description' => 'One line on why.'),
             'rule'   => array('type' => 'string', 'description' => 'The title of the memory entry whose rule this change follows, when one does.'),
         ), array('type', 'action', 'id', 'field')),
+        empty($translates) ? null : $tool('write_translation', 'Write the translations of a record\'s texts in one language (' . implode(', ', $translates) . '). read_record gives the texts by id and the ids each language lacks. A person applies it, or the job applies it at once where its permissions allow.', array(
+            'type'     => array('type' => 'string', 'enum' => $translates),
+            'id'       => array('type' => 'integer', 'description' => 'The record id, as read.'),
+            'language' => array('type' => 'string', 'description' => 'The language code, as read_record names it.'),
+            'texts'    => array('type' => 'object', 'additionalProperties' => array('type' => 'string'), 'description' => 'Text id => its translation. Keep the markup and {placeholders} as they are.'),
+            'reason'   => array('type' => 'string', 'description' => 'One line on why.'),
+            'rule'     => array('type' => 'string', 'description' => 'The title of the memory entry whose rule this follows, when one does.'),
+        ), array('type', 'id', 'language', 'texts')),
         $tool('ask_question', 'Ask a person about one record when it needs their choice before anything is proposed for it.', array(
             'type'     => array('type' => 'string', 'enum' => $types),
             'id'       => array('type' => 'integer'),
@@ -1502,7 +1526,7 @@ function ws_assist_tool_run($row, &$state, $name, $args)
     // A turn of a list works on its record in hand; another is only read.
     $other = isset($state['record']) && ($state['record'] !== $type . ':' . $id);
 
-    if ($other && in_array($name, array('propose_change', 'ask_question'), true)) {
+    if ($other && in_array($name, array('propose_change', 'write_translation', 'ask_question'), true)) {
         ws_assist_log((int) $job['id'], 'refused', array('tool' => $name, 'record_type' => $type, 'action' => 'other', 'record_id' => $id));
 
         return array('error' => 'This turn is about the record <#' . $state['record'] . '> only. Leave other records; each one of the list comes in its own turn.');
@@ -1523,7 +1547,8 @@ function ws_assist_tool_run($row, &$state, $name, $args)
                 return $refused('read');
             }
 
-            $present = ws_ai_record_present(ws_ai_viewer((int) $job['actor_id']), $type, $id);
+            // A page's or a record's texts, where translations are not off.
+            $present = ws_assist_tr_read(ws_ai_record_present(ws_ai_viewer((int) $job['actor_id']), $type, $id), $job, $type, $id);
 
             if (empty($present['error'])) {
                 ws_ai_seen_add($state, '<#' . $type . ':' . $id . '>');
@@ -1561,6 +1586,33 @@ function ws_assist_tool_run($row, &$state, $name, $args)
             // The rule it followed is shown in the proposal's drawer (assist_diff.php).
             if (!empty($proposed['ok']) && ($rule !== '')) {
                 ws_assist_log((int) $job['id'], 'rule', array('record_type' => $type, 'record_id' => $id, 'rule' => $rule), isset($state['item']) ? (int) $state['item'] : 0);
+            }
+
+            return $proposed;
+
+        case 'write_translation':
+            $tr = ws_assist_tr_tool_args($args, ws_assist_tr_languages());
+
+            if (isset($tr['error'])) {
+                return array('error' => $tr['error']);
+            }
+
+            // Texts of the same language given in several calls add up.
+            $before = $state['proposals']['changes'][$tr['type'] . ':update:' . $id]['fields'][$tr['field']] ?? null;
+            $tr['value'] = is_array($before) ? array_replace($before, (array) $tr['value']) : $tr['value'];
+
+            // Then as propose_change of the translation kind; the turn's
+            // record (its page or record) was checked above.
+            $record = $state['record'] ?? null;
+
+            if ($record !== null) {
+                $state['record'] = $tr['type'] . ':' . $id;
+            }
+
+            $proposed = ws_assist_tool_run($row, $state, 'propose_change', $tr);
+
+            if ($record !== null) {
+                $state['record'] = $record;
             }
 
             return $proposed;
@@ -1639,8 +1691,10 @@ function ws_assist_answered($row, $text, $logged = false)
     $actor = ws_ai_viewer((int) $job['actor_id']);
 
     foreach ($logged ? array() : (array) db_items("SELECT * FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "' AND request_id = '" . (int) $row['id'] . "' ORDER BY id") as $change) {
-        $ref = $actor ? ws_assist_record_ref($actor, (string) $change['record_type'], (int) $change['record_id']) : null;
-        $item = ws_assist_item($job, (string) $change['record_type'], (int) $change['record_id'], $ref ? (string) $ref['label'] : '', 'proposed');
+        // A translation is an item of its page or record.
+        $item_type = ws_assist_item_type((string) $change['record_type']);
+        $ref = $actor ? ws_assist_record_ref($actor, $item_type, (int) $change['record_id']) : null;
+        $item = ws_assist_item($job, $item_type, (int) $change['record_id'], $ref ? (string) $ref['label'] : '', 'proposed');
         ws_assist_log((int) $job['id'], 'proposed', array('change' => (int) $change['id'], 'record_type' => (string) $change['record_type'], 'record_id' => (int) $change['record_id']), $item);
 
         // Where the box's area applies, the change is written now.
@@ -1929,7 +1983,7 @@ function ws_assist_job_settle($job_id)
     $by_record = array();
 
     foreach ($changes as $change) {
-        $by_record[$change['record_type'] . ':' . (int) $change['record_id']][] = (string) $change['status'];
+        $by_record[ws_assist_item_type((string) $change['record_type']) . ':' . (int) $change['record_id']][] = (string) $change['status'];
     }
 
     foreach ($items as $index => $item) {

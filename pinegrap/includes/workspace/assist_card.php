@@ -262,7 +262,8 @@ function ws_assist_card_data($job, $items, $changes, $entries, $reader, $now)
     $edited = ws_assist_diff_edited_ids(ws_assist_log_lines((string) ($job['log'] ?? '')));
 
     foreach ((array) $changes as $change) {
-        $by_record[$change['record_type'] . ':' . (int) $change['record_id']][] = $change;
+        // A translation's row stands under its page or record.
+        $by_record[ws_assist_item_type((string) $change['record_type']) . ':' . (int) $change['record_id']][] = $change;
     }
 
     $card = array(
@@ -329,6 +330,15 @@ function ws_assist_card_data($job, $items, $changes, $entries, $reader, $now)
             }
 
             $row = ws_assist_card_change_row($state, $title, $type, $change, $entry, !empty($sees[$type]));
+
+            // "Winter care · EN, DE", "Translation written".
+            if (isset(ws_assist_tr_kinds()[(string) $change['record_type']])) {
+                $row['title'] = ws_assist_tr_card_title($title, $change);
+                if ((string) $change['status'] === 'applied') {
+                    $approved = empty($entry['by_agent']) ? (string) $row['line'] : '';
+                    $row['line'] = lang('Translation written') . (($approved !== '') ? ' · ' . $approved : '');
+                }
+            }
 
             if ($said !== '') {
                 $row['tile'] = ws_assist_card_tile($type, true);
@@ -790,7 +800,10 @@ function ws_assist_cards_map($viewer, $ids, $changes)
         $items[(int) $item['job_id']][] = $item;
     }
 
-    foreach ((array) db_items("SELECT id, assist_job_id, record_type, record_id, status, error FROM ws_ai_changes WHERE assist_job_id IN (" . implode(',', $job_ids) . ") ORDER BY id") as $change) {
+    // A translation's row names its languages, so only its fields are read.
+    foreach ((array) db_items("SELECT id, assist_job_id, record_type, record_id, status, error,
+        IF(record_type IN ('translation', 'record_translation'), fields, '') AS fields
+        FROM ws_ai_changes WHERE assist_job_id IN (" . implode(',', $job_ids) . ") ORDER BY id") as $change) {
         $proposed[(int) $change['assist_job_id']][] = $change;
     }
 

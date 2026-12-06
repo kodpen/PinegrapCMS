@@ -12628,6 +12628,8 @@
             sources: assist.sources || [],
             filters: assist.filters || [],
             days: assist.look_days || 30,
+            // The chips of "Translation missing" (ws_assist_list_offer()).
+            languages: ((assist.filters || []).filter(function (item) { return item.kind === 'translation_missing'; })[0] || {}).languages || [],
             permissions: assist.permissions || null
         };
     }
@@ -12894,6 +12896,34 @@
 
             return (filter.kind === 'not_looked') ? t('fl_assist_filter_days', filter.days || lists.days) : (known ? known.label : filter.kind);
         };
+        // "Translation missing": the languages it looks at, as toggle chips
+        // under the filters (none chosen: every language).
+        var languageChips = function (filter) {
+            var row = el('div', 'wsf-assist-chips mt-2');
+
+            filter.languages = Array.isArray(filter.languages) ? filter.languages : [];
+            row.setAttribute('role', 'group');
+            row.setAttribute('aria-label', t('fl_assist_filter_languages'));
+            lists.languages.forEach(function (language) {
+                var on = filter.languages.indexOf(language.code) !== -1;
+                var chip = K.lookButton('pg-button pg-button-quiet pg-button-sm', '', on ? 'bi-check-lg' : '');
+
+                chip.appendChild(el('span', 'text-truncate', language.code.toUpperCase()));
+                chip.title = language.label;
+                chip.setAttribute('aria-pressed', on ? 'true' : 'false');
+                chip.setAttribute('data-refocus', 'assist-filter-language-' + node.id + '-' + language.code);
+                chip.disabled = !state.edit;
+                chip.addEventListener('click', function () {
+                    filter.languages = on ? filter.languages.filter(function (code) { return code !== language.code; }) : filter.languages.concat([language.code]);
+                    state.refocus = 'assist-filter-language-' + node.id + '-' + language.code;
+                    refreshNode(node);
+                    redrawFields();
+                });
+                row.appendChild(chip);
+            });
+
+            return row;
+        };
 
         config.filters = Array.isArray(config.filters) ? config.filters : [];
 
@@ -12993,6 +13023,12 @@
         });
         part.appendChild(chips);
 
+        config.filters.forEach(function (filter) {
+            if ((filter.kind === 'translation_missing') && lists.languages.length) {
+                part.appendChild(languageChips(filter));
+            }
+        });
+
         var free = lists.filters.filter(function (filter) {
             return (!source || (source.filters.indexOf(filter.kind) !== -1))
                 && !config.filters.some(function (one) { return one.kind === filter.kind; });
@@ -13014,7 +13050,7 @@
                     return;
                 }
 
-                config.filters.push({ kind: add.value, days: (add.value === 'not_looked') ? lists.days : 0 });
+                config.filters.push((add.value === 'translation_missing') ? { kind: add.value, days: 0, languages: [] } : { kind: add.value, days: (add.value === 'not_looked') ? lists.days : 0 });
                 state.refocus = 'assist-filter-add-' + node.id;
                 refreshNode(node);
                 redrawFields();
