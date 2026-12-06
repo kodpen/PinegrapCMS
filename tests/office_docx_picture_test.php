@@ -386,3 +386,40 @@ function test_office_docx_picture_right_to_left()
 
 	office_docx_picture_test_done($path);
 }
+
+function test_office_docx_picture_exact_line_spacing()
+{
+	if (!pg_office_ready()) {
+		pg_assert_true(true, 'no zip extension here: the save is not run');
+		return;
+	}
+
+	$w = office_docx_picture_test_w();
+	$styles = function ($normal, $defaults) use ($w) {
+		return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' . "\n" . '<w:styles xmlns:w="' . $w . '">'
+			. '<w:docDefaults><w:pPrDefault><w:pPr>' . $defaults . '</w:pPr></w:pPrDefault></w:docDefaults>'
+			. '<w:style w:type="paragraph" w:styleId="Base"><w:pPr><w:spacing w:line="280" w:lineRule="exact"/></w:pPr></w:style>'
+			. '<w:style w:type="paragraph" w:default="1" w:styleId="Normal">' . $normal . '</w:style></w:styles>';
+	};
+	$cases = array(
+		// A paragraph set to an exact line height cuts an inline picture to
+		// that height in Word: the picture's paragraph takes single lines.
+		array($styles('<w:pPr><w:spacing w:after="120" w:line="240" w:lineRule="exact"/></w:pPr>', ''), true, 'Normal set to exact lines'),
+		array($styles('<w:basedOn w:val="Base"/>', ''), true, 'Normal based on a style of exact lines'),
+		array($styles('', '<w:spacing w:line="300" w:lineRule="exact"/>'), true, 'the document\'s defaults set to exact lines'),
+		array($styles('<w:pPr><w:spacing w:line="276" w:lineRule="auto"/></w:pPr>', '<w:spacing w:line="300" w:lineRule="exact"/>'), false, 'Normal\'s own rule over the defaults'),
+		array($styles('<w:pPr><w:spacing w:line="360" w:lineRule="atLeast"/></w:pPr>', ''), false, 'at least: a picture grows the line'),
+	);
+
+	foreach ($cases as $case) {
+		list($path) = office_docx_picture_test_file(array('<w:p><w:r><w:t>Metin</w:t></w:r></w:p>'), '', '', array('word/styles.xml' => $case[0]));
+		$read = pg_office_read($path, 'satir.docx', true);
+		$saved = pg_office_docx_save($path, array(array('after' => 0, 'picture' => array('data' => base64_encode(office_docx_picture_test_gif())))), $read['version'], sys_get_temp_dir());
+		$xml = office_docx_picture_test_part($path, 'word/document.xml');
+
+		pg_assert_true($saved['ok'], 'saved: ' . $case[2] . ' ' . $saved['error']);
+		pg_assert_same($case[1], strpos($xml, '<w:pPr><w:spacing w:line="240" w:lineRule="auto"/></w:pPr><w:r><w:drawing>') !== false, $case[2]);
+
+		office_docx_picture_test_done($path);
+	}
+}
