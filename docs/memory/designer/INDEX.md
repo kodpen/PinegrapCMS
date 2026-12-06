@@ -972,7 +972,7 @@
 - new-design-window.md: The New design window (#sdStartModal): the grouped rail of starts, one icon a start, each pane and its head, the foot's button, ?start=, how a later start is added [decision: decisions-made-product-151.md]
 - no-form-in-form.md: No form inside a form in the designer: semantic forms at any depth, widgets the server wraps in a form (_SD_FORM_WIDGET_TYPES), blocks, widgets and components that bring one.
 - no-image-placeholder.md: assets/images/no-image.svg, the fallback for a missing or failed image on the page and the canvas (#9199): an icon without words; its address in data-pg-fallback, never in the onerror code
-- node-text-and-whitespace.md: Designer node props.text: innerHTML (content nodes) vs plain text (semantic nodes), and whitespace-sensitive tags pre/textarea/code in generateHTML().
+- node-text-and-whitespace.md: Designer node props.text: innerHTML (content nodes) vs plain text (semantic nodes); whitespace-sensitive tags pre/textarea/code and inline text runs in generateHTML() and _render_tree_node().
 - options-panel-census-bss.md: Options panel census, part 4, as built: what Bootstrap Studio has beside the Page Design Studio, as have or partly, with where ours lives (DO19 to DO26) [decision: here]
 - options-panel-census-layout.md: Options panel census, part 2, as built: grid tracks and areas, position presets, per size values, hide and sticky by size, scroll snap, aspect ratio, object fit
 - options-panel-census-look.md: Options panel census, part 3, as built: states, transition, easing curve, background layers, filters, transform, text effects, clip shape and mask, cursor
