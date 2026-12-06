@@ -859,13 +859,21 @@
 
         section(h, pane, h.t('act_repository'));
 
-        if (repo.name) {
+        // With more than one link every linked repository is named and the
+        // numbers cover them all: a line does not say its repository.
+        var named = (repo.repositories && repo.repositories.length) ? repo.repositories : (repo.name ? [{ name: repo.name, url: repo.url }] : []);
+
+        named.forEach(function (item) {
             var name = h.el('div', 'pg-text-meta ws-act-project');
 
             name.appendChild(h.icon('bi-github'));
             name.appendChild(document.createTextNode(' '));
-            name.appendChild(repo.url ? outLink(h, repo.url, repo.name, '') : h.el('span', '', repo.name));
+            name.appendChild(item.url ? outLink(h, item.url, item.name, '') : h.el('span', '', item.name));
             pane.appendChild(name);
+        });
+
+        if (repo.combined) {
+            pane.appendChild(h.el('p', 'pg-text-meta ws-act-tip', h.t('act_repos_combined', named.length)));
         }
 
         var pulls = repo.pull_requests || {};

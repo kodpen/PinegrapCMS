@@ -658,6 +658,7 @@ function ws_channel_activity_js_strings()
         'act_decisions_none'  => lang('No decision today.'),
         'act_all_decisions'   => lang('All decisions'),
         'act_repository'      => lang('Repository'),
+        'act_repos_combined'  => ws_js_template('The numbers and lines cover all {var:1} linked repositories.', 1),
         'act_pr_opened'       => lang('Pull requests opened'),
         'act_pr_merged'       => lang('Merged'),
         'act_pr_closed'       => lang('Closed'),
