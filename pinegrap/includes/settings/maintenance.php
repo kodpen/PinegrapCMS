@@ -840,6 +840,25 @@ $maintenance_parts['maintenance'] = array('html' => '
         </div>
     </div>') + pg_maintenance_fold_mode($maintenance_ready, (bool) $maintenance_mode, $maintenance_until, $maintenance_now);
 
+// ── Development mode ──
+//
+// Config.php's ENVIRONMENT or this switch (includes/fn/development_mode.php):
+// sources instead of the minified files, no file integrity check and no
+// Security Scan alert.
+$development_config = pg_development_mode_config();
+$development_on = (pg_development_mode_setting() === '1');
+
+$maintenance_parts['development'] = array('html' => '
+    <div id="pgset-development" class="pg-set-card">
+        <div class="card">
+            <div class="card-header bg-reset border-0 pg-title-section">' . lang('Development mode') . '</div>
+            <div class="card-body">
+                <div class="row gy-5">' . pg_maintenance_settings_development($development_on, $development_config) . '
+                </div>
+            </div>
+        </div>
+    </div>') + pg_maintenance_fold_development($development_on, $development_config);
+
 // ── Tools ──
 //
 // The maintenance tools of the old dashboard's System Status widget, from the

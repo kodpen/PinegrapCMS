@@ -139,6 +139,8 @@ function pg_dashboard_v2_firewall_scan()
         // list says nothing about the site.
         'none'    => (empty($pills) && ((int) $state['last_finished'] > 0)) ? lang('Nothing open') : '',
         'running' => $running,
+        // Open findings raise no alert in development mode; the card says so.
+        'quiet'   => (!empty($pills) && pg_development_mode()) ? pg_security_development_line() : '',
         'url'     => 'settings_firewall.php#pgset-scan',
         'labels'  => array(
             'open'     => lang('Open findings'),

@@ -3768,7 +3768,7 @@ function pg_account_menu($user, $options = array())
     // No colour on the row: menus carry none, the icon says what it does.
     $environment = '';
 
-    if (($user['role'] < 3) && defined('ENVIRONMENT') && (ENVIRONMENT == 'development')) {
+    if (($user['role'] < 3) && pg_development_mode()) {
         $environment = '<span class="pg-um-metaitem pg-um-env" title="' . h(lang('Environment')) . '">' . lang('Development') . '</span>';
     }
 

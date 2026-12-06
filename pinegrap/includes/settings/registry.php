@@ -480,6 +480,7 @@ function pg_settings_categories()
             'sections' => array(
                 'pgset-channel'     => lang('Update channel'),
                 'pgset-maintenance' => lang('Maintenance mode'),
+                'pgset-development' => lang('Development mode'),
                 'pgset-cron'        => lang('Scheduled jobs'),
                 'pgset-backup'      => lang('Backups'),
                 'pgset-storage'     => lang('Storage'),
@@ -492,6 +493,7 @@ function pg_settings_categories()
             'keywords' => array(
                 'pgset-channel'     => pg_settings_keywords(lang('update, channel, beta, stable, version')),
                 'pgset-maintenance' => pg_settings_keywords(lang('maintenance, offline, closed, 503, coming soon, health, uptime, monitor')),
+                'pgset-development' => pg_settings_keywords(lang('development, environment, debug, source files, integrity, security alert')),
                 'pgset-cron'        => pg_settings_keywords(lang('cron, scheduled, task, job, schedule, automatic')),
                 'pgset-backup'      => pg_settings_keywords(lang('backup, zip, ftp, s3, retention, remote, archive')),
                 'pgset-storage'     => pg_settings_keywords(lang('storage, object storage, s3, bucket, endpoint, files, uploads')),

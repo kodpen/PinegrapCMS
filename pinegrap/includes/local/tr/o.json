@@ -560,6 +560,7 @@
     "On, but the home page is not drawn from a design": "Açık, ama ana sayfa bir tasarım sayfası değil",
     "On, nothing added up yet": "Açık, henüz bir şey toplanmadı",
     "On, sent through {var:1}": "Açık, {var:1} üzerinden gönderiliyor",
+    "On, set in config.php": "Açık, config.php'de ayarlı",
     "On, through {var:1}": "Açık, {var:1} tarihine kadar",
     "On, waiting for a dry run and your yes: kept until deleted": "Açık, deneme çalıştırması ve onayınız bekleniyor: silinene kadar tutuluyor",
     "On, {var:1} to {var:2}": "Açık, {var:1} – {var:2}",
