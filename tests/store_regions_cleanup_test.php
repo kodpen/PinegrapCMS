@@ -45,3 +45,23 @@ function test_store_country_delete_takes_its_market_place()
 	pg_assert_contains("pg_schema_has('market_countries')", $body, 'only where the markets upgrade ran');
 	pg_assert_contains('DELETE FROM market_countries WHERE country_id = ?', $body);
 }
+
+// The activity log names what was deleted, not what was left typed in the
+// name box when Delete was pressed (Delete skips the form's checks), and
+// a save names the trimmed name it stored.
+function test_store_region_screens_log_the_stored_name()
+{
+	foreach (array('add_country.php', 'edit_country.php', 'add_state.php', 'edit_state.php') as $file) {
+		$source = store_regions_cleanup_test_source($file);
+
+		pg_assert_true(strpos($source, "\$_POST['name']") === false, $file . ' logs the raw posted name');
+	}
+
+	foreach (array('edit_country.php', 'edit_state.php') as $file) {
+		$source = store_regions_cleanup_test_source($file);
+		$delete = strpos($source, 'was deleted');
+
+		pg_assert_true($delete !== false, $file . ' logs a delete');
+		pg_assert_contains("\$row['name']", substr($source, $delete, 120), $file . ' logs the stored name on delete');
+	}
+}
