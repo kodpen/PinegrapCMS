@@ -190,3 +190,9 @@ function test_volunteer_shift_times_keep_their_wall_clock()
 	pg_assert_true(strpos($when, '01:30–05:00 · Depot') !== false, $when);
 	pg_assert_same('22:00–06:00', pg_volunteer_shift_clock(array('start' => '2026-12-07 22:00:00', 'end' => '2026-12-08 06:00:00')), 'a shift crossing midnight');
 }
+
+function test_volunteer_call_hint_names_a_paused_programme()
+{
+	pg_assert_same(lang('The programme is paused: it takes no sign-ups, so nobody is called.'), pg_volunteer_call_hint(0, true, true, true));
+	pg_assert_same(lang('Calls are off: choose a channel under Set-up, Calls and reminders.'), pg_volunteer_call_hint(0, false, true, true), 'no channel is said first');
+}

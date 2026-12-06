@@ -214,12 +214,17 @@ function pg_volunteer_shift_add_html(array $programme, $monday, array $post, $op
  * @param int  $to_call  volunteers it would ask
  * @param bool $channels whether the programme has a call channel
  * @param bool $in_hours whether now is inside the sending hours
+ * @param bool $paused   whether the programme is paused (it calls nobody)
  * @return string
  */
-function pg_volunteer_call_hint($to_call, $channels, $in_hours)
+function pg_volunteer_call_hint($to_call, $channels, $in_hours, $paused = false)
 {
     if (!$channels) {
         return lang('Calls are off: choose a channel under Set-up, Calls and reminders.');
+    }
+
+    if ($paused) {
+        return lang('The programme is paused: it takes no sign-ups, so nobody is called.');
     }
 
     if ((int) $to_call <= 0) {
@@ -279,7 +284,7 @@ function pg_volunteer_shift_drawer_html(array $programme, array $shift, $to_call
         $kept = $kept || ($signup['check_in'] !== null) || ((int) $signup['approved_at'] > 0);
     }
 
-    $call_hint = pg_volunteer_call_hint($to_call, (bool) $programme['call_channels'], $in_hours);
+    $call_hint = pg_volunteer_call_hint($to_call, (bool) $programme['call_channels'], $in_hours, ($programme['state'] ?? 'open') !== 'open');
     $to_call = ($programme['call_channels'] && $in_hours) ? $to_call : 0;
 
     return '
