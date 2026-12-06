@@ -31,6 +31,13 @@ require_once(PG_FUNCTIONS_DIR . '/includes/settings/fold.php');
 // notice beside Trusted Proxies.
 $waf_own_address = function_exists('waf_client_ip') ? (string) waf_client_ip() : '';
 
+// That address is the server's or a proxy's own (loopback, a listed proxy
+// whose header was missing) or a private one: every visitor behind it reads
+// as the same address. The Firewall and Trusted Proxies cards warn of it;
+// the Trusted proxies row asks for attention.
+$waf_own_shared = !empty($waf_schema_ready) && ($waf_own_address !== '') && function_exists('waf_ip_is_infrastructure')
+    && (waf_ip_is_infrastructure($waf_own_address) || waf_ip_is_private_or_reserved($waf_own_address));
+
 // A proxy on a public address that is not listed: this request's own peer
 // when it names another public client in a forwarding header, and the ones
 // signed-in staff requests have come through (waf_unlisted_proxy_record()).
@@ -541,7 +548,7 @@ $firewall_parts['proxies'] = array('html' => '
                 </div>
             </div>
         </div>
-    </div>') + pg_firewall_fold_proxies(count(waf_parse_list($waf_trusted_proxies)), $output_waf_unlisted_proxy !== '');
+    </div>') + pg_firewall_fold_proxies(count(waf_parse_list($waf_trusted_proxies)), $output_waf_unlisted_proxy !== '', $waf_own_shared);
 
 // ── HTTPS ──
 // Secure Mode first, with its warning and the trusted-proxy offer; then the

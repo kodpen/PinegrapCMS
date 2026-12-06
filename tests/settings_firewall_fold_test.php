@@ -313,3 +313,15 @@ function test_settings_firewall_fold_parts_say_firewall_off()
 	pg_assert_same(lang('No address is banned by the firewall now') . ' · ' . lang(array('string' => '{var:1} banned by hand', 'vars' => 3)) . $suffix, pg_firewall_fold_addresses(0, 3, 0, false)['line'], 'hand-written bans, firewall off');
 	pg_assert_same(lang('No address is banned by the firewall now'), pg_firewall_fold_addresses(0, 0, 0, false)['line'], 'no list, nothing to add');
 }
+
+// Behind a reverse proxy that is not listed (nginx on the same machine, a
+// container network, a tunnel), the operator's own request resolves to the
+// proxy's loopback or private address: every visitor shares it, and the
+// cards warn, so the row says so and opens.
+function test_settings_firewall_fold_proxies_shared_address()
+{
+	$shared = pg_firewall_fold_proxies(0, false, true);
+	pg_assert_same(lang('None listed; Cloudflare is recognised on its own') . ' · ' . lang('every visitor reads as one address'), $shared['line'], 'none listed, behind a local proxy');
+	pg_assert_true($shared['attention'], 'a shared address opens the row');
+	pg_assert_true(!pg_firewall_fold_proxies(1, false, false)['attention'], 'resolved: nothing to ask');
+}

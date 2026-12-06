@@ -362,9 +362,12 @@ function pg_firewall_fold_countries($ready, $mode, $count, $you_refused, $firewa
  *
  * @param int  $count    entries listed
  * @param bool $unlisted a proxy on a public address waits to be listed
+ * @param bool $shared   the operator's own request resolves to a loopback,
+ *                       private or proxy address that every visitor behind
+ *                       it shares
  * @return array line, pill, attention
  */
-function pg_firewall_fold_proxies($count, $unlisted)
+function pg_firewall_fold_proxies($count, $unlisted, $shared = false)
 {
     $count = (int) $count;
 
@@ -380,7 +383,11 @@ function pg_firewall_fold_proxies($count, $unlisted)
         $line .= ' · ' . lang('a proxy is not listed');
     }
 
-    return array('line' => $line, 'pill' => null, 'attention' => (bool) $unlisted);
+    if ($shared) {
+        $line .= ' · ' . lang('every visitor reads as one address');
+    }
+
+    return array('line' => $line, 'pill' => null, 'attention' => $unlisted || $shared);
 }
 
 /**
