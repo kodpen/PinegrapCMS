@@ -11,7 +11,7 @@ module: designer
 - No version raise: the pages do not change.
 
 ## Where does the editor show them?
-- The editor asks `designer/template_theme` (`template` id, from `_sdLgTemplateId()`: the saved row's `style_template`, else the one being opened) once per id (`_sdThemeSuggestions()`). Its `pairs` fill the theme drawer's "Made for this template" (`theme-picker-designer-drawer.md`); Settings › Theme no longer lists looks and palettes (`theme-picker-settings-row.md`).
+- The editor asks `designer/template_theme` (`template` id, from `_sdLgTemplateId()`: the saved row's `style_template`, else the one being opened) once per id (`_sdThemeSuggestions()`). Only its `pairs` are kept: they fill the theme drawer's "Made for this template" (`theme-picker-designer-drawer.md`); Settings › Theme no longer lists looks and palettes (`theme-picker-settings-row.md`).
 - The lists come by a request, not in `pg_design_theme_catalog()`.
 
 ## What checks it?

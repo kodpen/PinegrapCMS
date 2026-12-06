@@ -1,6 +1,6 @@
 ---
 name: design-theme-look-drawing
-description: The small drawing of a look (pg_design_look_drawing() and its twin _sdLookDrawing()): what it draws from the preview row, where it shows, the twin test
+description: The small drawing of a look (_sdLookDrawing() in the editor, the Themes tab's head row): what it draws from the preview row, where it shows, its test
 module: design_themes
 ---
 
@@ -14,12 +14,15 @@ module: design_themes
 - The Themes tab's head row in the Page Design Studio (`_renderThemeHead()` in `style_designer_theme.js`): the design's look in place of the old brush icon, through `_sdLookDrawingOf(key)` from the kit. A custom look draws the look it is based on; no look or an unknown one draws Plain Bootstrap.
 - The theme picker's cards draw their own HTML small page (`PGThemePicker.page()`, `theme-picker-script.md`).
 
-## Why two twins?
-- The pills are printed by PHP, the head row by the editor: `pg_design_look_drawing()` (`includes/fn/design_themes.php`) and `_sdLookDrawing()` (`style_designer.src.js`) must give the same SVG. Numbers have at most two decimals and no trailing zero; a pill button has no zero-length side.
-- `tests/design_look_drawing_test.php` runs the JS twin under Node for every look, Plain Bootstrap and edge rows and compares the strings; it also checks that every look has every preview key and that each key changes the drawing.
+## Is there a PHP twin?
+- No longer. `pg_design_look_drawing()` drew the New design window's look pills; they went with the theme picker (TP4, #14053) and the PHP twin was removed in the theme picker's close-out. `pg_design_plain_look_preview()` stays as the reference row of Plain Bootstrap.
+- Numbers have at most two decimals and no trailing zero; a pill button has no zero-length side.
+
+## What checks it?
+- `tests/design_look_drawing_test.php` runs `_sdLookDrawing()` under Node for every look, Plain Bootstrap and edge rows: one 48×32 SVG in currentColor, no broken number, each preview key changes the drawing; and every look has every preview key.
 
 ## What does it not tell apart?
 - Minimal and Plain Bootstrap draw alike: their rows differ only by a 5 or 6 px button corner.
-- A new look needs only its `preview` row; a new preview key is drawn once both twins read it.
+- A new look needs only its `preview` row; a new preview key is drawn once `_sdLookDrawing()` reads it.
 
 Added in PR #8731.

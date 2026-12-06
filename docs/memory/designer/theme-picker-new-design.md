@@ -14,7 +14,7 @@ module: design_themes
 - Options: `wide`, no `templatePairs` (no "Made for this template"), `head: false` (the row is the head), fold closed, `own: false`, `mode: light`. The group reads "Ready themes", not "Other ready themes".
 - Its first card is the picker's `first` option (`{look, palette, name, icon}`, the icon in place of a small page, `PGThemePicker.pure.readyShown()`): "Each template in its own theme", the stars icon, `@template` for look and palette, worn at the start. It takes one of the six places: five ready themes beside it, "Show all 12" shows the rest.
 - Under the picker the line "You can change both later in the editor, under Settings, Design, Theme."
-- The catalogue is `pg_design_theme_builtin_catalog()` (no database): a look or palette of one's own is chosen in the editor's Settings › Theme. The old box listed palettes from theme files too.
+- The catalogue is `pg_design_theme_builtin_catalog()` (no database): a look or palette of one's own is chosen in the editor's theme drawer ([[theme-picker-designer-drawer]]). The old box listed palettes from theme files too.
 
 ## What does a pick redraw?
 - `pg-theme-picker-pick` sets the state and runs `sync()`, as the chips did: every card's `data-use` (`&look=&palette=`, `@template` resolved to the card's own, `theme()` twin of `pg_designer_template_card_theme()`), its "Preview" link and its picture's wanted address (`themed()` twin of `pg_designer_template_theme_query()`); 300 ms later `PGLivePicture.set()` redraws, cards in view first (`designer-home-pictures.md`). "Use this template" carries the pair.

@@ -14,6 +14,11 @@ module: design_themes
 - Architect (2026-12-06): one script draws it everywhere from one catalogue, no PHP twin; the installer keeps its two posted fields so a post without the script still carries the template's own pair; the switch redraws the cards only, never the design's colour mode.
 - What a design stores is unchanged (`style.style_look`, `style.style_palette`); no schema change.
 
+## What stayed as it was?
+- The installer's posted fields `design_template_look` / `design_template_palette`; "Use This Template"'s `look` and `palette` on its address; the editor's `sd-style-look` / `sd-style-palette` inputs, `_sdThemeChoose()` and `_sdThemeApply()`.
+- Colour mode, Page transition, Variables and Theme file in Settings › Theme; the look's small drawing in the Themes tab's head row ([[design-theme-look-drawing]]).
+- The old pickers are gone: the installer's look chips and palette dots (TP3), the New design window's box (TP4), Settings › Theme's look and palette cards (TP6); the close-out removed the PHP look drawing (`pg_design_look_drawing()`) and the editor's unused suggestion lists.
+
 ## Which file holds what?
 - The lists (families, tones, the twelve ready pairs, a template's pairs, how a pair is named): [[theme-picker-data]].
 - The catalogue the picker reads (`pg_design_theme_catalog()`, `sdDesign.themes`): [[theme-picker-catalogue]].

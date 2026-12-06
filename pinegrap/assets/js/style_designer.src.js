@@ -81946,8 +81946,7 @@ const StyleDesigner = (function () {
 
     // A small drawing of a look, 48×32, from its `preview` row: the card's
     // corner, outline and shadow, the heading's weight, the button's corner
-    // and capitals, in currentColor. Twin of pg_design_look_drawing() in
-    // includes/fn/design_themes.php: both give the same SVG.
+    // and capitals, in currentColor (the Themes tab's head row).
     function _sdLookDrawing(pv) {
         pv = pv || _SD_PLAIN_LOOK_PREVIEW;
         var n = function (v) { v = Math.round(v * 100) / 100; return v === 0 ? '0' : String(v); };
@@ -82021,23 +82020,20 @@ const StyleDesigner = (function () {
     // the theme drawer in place of the lists (_sdThemeBuilderRender()).
     var _sdThemeBuilderState = { look: null, palette: null };
 
-    // The palettes and looks the design's template suggests
-    // (designer/template_theme), asked once per template id; the pane is
-    // drawn again when they come. null while asking or without a template.
+    // The ready pairs the design's template leads with
+    // (designer/template_theme), asked once per template id; the drawer's
+    // picker is updated when they come. null while asking or without a
+    // template.
     var _sdThemeSuggest = null;
     function _sdThemeSuggestions() {
         var id = _sdLgTemplateId();
         if (!id) return null;
         if (_sdThemeSuggest && _sdThemeSuggest.id === id) return _sdThemeSuggest.loading ? null : _sdThemeSuggest;
-        var entry = _sdThemeSuggest = { id: id, loading: true, palettes: [], looks: [], pairs: [] };
-        var keys = function (v) { return Array.isArray(v) ? v.filter(function (k) { return typeof k === 'string' && k; }) : []; };
+        var entry = _sdThemeSuggest = { id: id, loading: true, pairs: [] };
         _pgApiPost('template_theme', { template: id }).then(function (res) {
             entry.loading = false;
             if (_sdThemeSuggest !== entry || !res || res.status !== 'success') return;
-            entry.palettes = keys(res.palettes);
-            entry.looks = keys(res.looks);
             entry.pairs = Array.isArray(res.pairs) ? res.pairs.filter(function (p) { return p && typeof p.look === 'string' && typeof p.palette === 'string'; }) : [];
-            if (entry.palettes.length || entry.looks.length) _sdThemeRender();
             if (entry.pairs.length && _sdThemeDrawer.picker) _sdThemeDrawerMount();
         }, function () { entry.loading = false; });
         return null;

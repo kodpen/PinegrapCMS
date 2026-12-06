@@ -19,9 +19,9 @@ module: design_themes
 - "Save the look" / "Save the palette" save the file as before, wear it (`_sdThemeChoose()`) and go back to the lists; the picker is updated so the new item shows under "Yours".
 - The builders' buttons are look A's (`pg-button-ghost` "Cancel", `pg-button-fill` save); in the drawer their fields stand one a row.
 
-## What is left for TP7?
-- The Theme row's old texts no longer used ("Suggested for this template", "All looks", "All palettes", "Your colours", "Plain Bootstrap 5.3, as it comes.", the section sentences) stay in the language files.
-- `_sdThemeSuggestions()` still keeps `looks` and `palettes` and redraws the pane when they come; only `pairs` is read now.
+## What did the close-out leave?
+- `_sdThemeSuggestions()` keeps only the template's `pairs` and redraws nothing but the drawer's picker; the request's answer still carries `palettes` and `looks` ([[design-template-suggested-theme]]).
+- The old pickers' texts ("Suggested for this template", "All looks", "All palettes", "Your colours", "Template's theme", "Template's palette", "Plain Bootstrap 5.3, as it comes.") stay in the language shards: no code reads them, and no tool removes a key.
 
 ## Where is it tested?
 - `tests/designer_theme_drawer_test.php`: the row and its button, the cards gone, Settings closed before the drawer, the head row's button, the tile event, the builder in place of the lists, the try dropped on close.
