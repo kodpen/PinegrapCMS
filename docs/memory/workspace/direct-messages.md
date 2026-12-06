@@ -13,7 +13,7 @@ description: Direct messages on the server: the channel kind direct (step 11.0.2
 - `ws_directs_for($viewer)`: the person's direct messages holding a line, newest first, with the other person's brief (`ws_person_brief()`), unread count and `read_only`. At most 200.
 
 ## What are the gates?
-- `ws_can_read_channel()`: membership, `ws_direct_on()`, and no application key calling (`api_current_app()`); never an inspection (`ws_direct_read_verdict()`).
+- `ws_can_read_channel()`: membership, `ws_direct_on()`, no application but the own API session (`api/api-workspace-directs.md`); no inspection.
 - `ws_can_post_channel()`: also not archived and the other person still of the team, else read only (`ws_direct_post_verdict()`). `ws_can_manage_channel()`: false.
 - These gates live in `access.php`: the panel frame loads it without the module (`panel_frame_workspace_test`).
 - Actions: `ws_direct_action_classes()` classes each action as `message`, `item` or `manage`; only `message` answers, the rest say "A direct message takes messages only.", an action not classed too. Checked in `ws_action_channel()` by `ws_action_current()`, and before the switch of `ws_handle_action()` for item/manage actions naming a direct message by `channel_id` or `message_id` (`ws_direct_request_refusal()`).
@@ -22,7 +22,7 @@ description: Direct messages on the server: the channel kind direct (step 11.0.2
 
 ## What never reads one?
 - Every reader of `ws_channels` is classed for `direct` in `tests/workspace_mail_room_hidden_test.php`: lists, sidebar, `#` search, name-taken, first channel, timeline, calendar, notice count and Mark all as read leave it out by name (`kind NOT IN (…, 'mailbox', 'direct')`).
-- `ws_api_channel_or_404()` answers not found; the channel export answers not found; Today's talk skips it; `ws_agent_reach_rows()` gives no agent.
+- `ws_api_channel_or_404()` answers not found but in its people's reads; the channel export answers not found; Today's talk skips it; `ws_agent_reach_rows()` gives no agent.
 - `pg_announce()` and `ws_event()` drop a Workspace event whose channel is direct (`ws_direct_event_quiet()`): no webhook, flow start, scheduled action or Slack/Teams/Telegram target.
 - The two message searches give its lines only to its two people.
 
@@ -32,4 +32,4 @@ description: Direct messages on the server: the channel kind direct (step 11.0.2
 - The Privacy centre's inventory and a person's export name no Workspace messages.
 
 ## What does it not do?
-- No API, MCP, close of the whole talk, typing line or agent: `direct-messages-scope.md`. Screens: `direct-messages-screen.md`.
+- No MCP, close of the whole talk, typing line or agent: `direct-messages-scope.md`. Screens: `direct-messages-screen.md`.

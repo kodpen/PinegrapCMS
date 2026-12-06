@@ -12,8 +12,9 @@
  * takes messages only: nothing that makes an item (a task, a poll, a note,
  * a discussion, a flow) and nothing that manages a channel. Every action
  * that takes a channel is classed in ws_direct_action_classes(). No
- * application reads one: the API and MCP have no direct messages, and no
- * webhook, flow or agent hears of one.
+ * application reads one: over the API only the person's own team devices
+ * session reads it (api_direct.php), MCP never, and no webhook, flow or
+ * agent hears of one.
  *
  * Direct messages are on while the chat is on (pg_chat_enabled()), whatever
  * the Workspace's switch; the team is ws_rights()['member']. The read and
