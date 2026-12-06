@@ -2786,9 +2786,10 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 
 	$install_design_palette = (string) $liveform->get_field_value('design_template_palette');
 
-	$install_design_looks = array_merge(array('' => array('name' => lang('Plain Bootstrap'), 'description' => lang('Plain Bootstrap 5.3, as it comes.'))), pg_design_looks());
+	// Only the keys are read: '' is "No theme" and "Bootstrap".
+	$install_design_looks = array_merge(array('' => array()), pg_design_looks());
 
-	$install_design_palettes = array_merge(array('' => array_merge(array('name' => lang('Bootstrap')), pg_design_bootstrap_colors())), pg_design_palettes());
+	$install_design_palettes = array_merge(array('' => array()), pg_design_palettes());
 
 	// Until the form has been sent, the fields hold the chosen template's own look and palette,
 	// as picking a template sets them.

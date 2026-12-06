@@ -5,7 +5,7 @@ module: install_first_day
 ---
 
 ## What does the chosen template's block show for the theme?
-- Under the description and "What this template has": the head line "Theme" with the worn pair's name ("Terracotta · Elegant"), four ready-theme cards two a row, the quiet button "All themes" (`bi-grid`) across the column, then "You can change both later in the editor, under Settings, Design, Theme." (TP3 of plan `plans/theme-picker.md`). The look chips and palette dots are gone.
+- Under the description and "What this template has": the head line "Theme" with the worn pair's name ("Terracotta · Elegant"), four ready-theme cards two a row, the quiet button "All themes" (`bi-grid`) across the column, then "You can change both later in the editor, under Settings, Design, Theme." (TP3, #14054). The look chips and palette dots are gone.
 - Drawn by `pg_install_ui_design_chosen($fields, $data)` in `includes/install/design.php`; the cards by `PGThemePicker.mount()` at `column` with `head: false`, `templateLimit: 4` and `cardsOnly: true` (no group line, no other ready themes, no fold).
 
 ## Which four cards?

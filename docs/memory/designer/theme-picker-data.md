@@ -1,7 +1,11 @@
 ---
 name: theme-picker-data
-description: Plan theme-picker's lists: which look is in which of the four families, which palette in which of the five tones, the twelve ready pairs, a template's pairs in order
+description: Theme picker lists: which look is in which family chip (Soft, Sharp, Classic, Plain), which palette in which tone chip, the twelve ready pairs, a template's pairs, a pair's name
+module: design_themes
 ---
+
+## Who changes these lists?
+- Architect (2026-12-06): the families, the tones and the twelve ready pairs are the architect's to change; the catalogue code follows them ([[theme-picker-catalogue]]).
 
 ## Which look is in which family?
 - The key `family` on each row of `pg_design_looks()`; the chips in this order, "All" first.

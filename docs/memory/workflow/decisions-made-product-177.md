@@ -18,6 +18,6 @@ description: Decisions made, product part 177 (2026-12-06): one theme picker wit
 
 ## What did the architect settle around it? (architect, 2026-12-06, agent channel message 816)
 - One script draws the picker in all three places from one catalogue; no PHP twin of it. The installer keeps its two posted fields, so a post without the script still carries the template's own pair.
-- Which look is in which family, which palette in which tone, and the twelve ready pairs: `plans/theme-picker-data.md`, the architect's to change.
+- Which look is in which family, which palette in which tone, and the twelve ready pairs: `designer/theme-picker-data.md`, the architect's to change.
 - The light and dark switch redraws the cards only; it never writes the design's colour mode.
-- The plan: `plans/theme-picker.md`.
+- Built by plan theme-picker (TP1-TP7, closed 2026-12-06); what was built: `designer/theme-picker.md`.
