@@ -630,34 +630,44 @@ function pg_products_export_parts($sheet_title)
             '</styleSheet>');
 }
 
+// Stops the workbook download before anything is sent: the temporary files
+// made so far are removed and the operator is told what failed.
+function pg_products_export_xlsx_fail($message, $paths)
+{
+    foreach ($paths as $path) {
+        if (($path !== false) && is_file($path)) {
+            unlink($path);
+        }
+    }
+
+    output_error($message . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
+}
+
 function pg_products_export_xlsx($table, $file_name = 'products.xlsx')
 {
     // Zipping is the one part not written here. ZipArchive is what every
     // workbook this software writes or reads needs; an installation without it
     // is told which extension to ask for rather than handed a broken file.
     if (!class_exists('ZipArchive')) {
-        output_error(lang('The file could not be read.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
+        pg_products_export_xlsx_fail(lang('This server cannot create zip archives (the zip extension is missing).'), array());
     }
 
+    $failed = lang('The export file could not be created. Please try again.');
     $sheet_path = tempnam(sys_get_temp_dir(), 'pg_sheet_');
     $book_path = tempnam(sys_get_temp_dir(), 'pg_book_');
 
     if (($sheet_path === false) || ($book_path === false)) {
-        output_error(lang('The file could not be read.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
+        pg_products_export_xlsx_fail($failed, array($sheet_path, $book_path));
     }
 
     if (pg_products_export_sheet($table, $sheet_path) == false) {
-        unlink($sheet_path);
-        unlink($book_path);
-        output_error(lang('The file could not be read.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
+        pg_products_export_xlsx_fail($failed, array($sheet_path, $book_path));
     }
 
     $zip = new ZipArchive();
 
     if ($zip->open($book_path, ZipArchive::CREATE | ZipArchive::OVERWRITE) !== true) {
-        unlink($sheet_path);
-        unlink($book_path);
-        output_error(lang('The file could not be read.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
+        pg_products_export_xlsx_fail($failed, array($sheet_path, $book_path));
     }
 
     foreach (pg_products_export_parts('Products') as $part_name => $part) {
@@ -666,8 +676,12 @@ function pg_products_export_xlsx($table, $file_name = 'products.xlsx')
 
     // From disk rather than from a string: the worksheet is the whole point of
     // writing it to a file first, and addFile() reads it when close() runs.
+    // close() is where the zip is written, so a full disk shows there.
     $zip->addFile($sheet_path, 'xl/worksheets/sheet1.xml');
-    $zip->close();
+
+    if ($zip->close() !== true) {
+        pg_products_export_xlsx_fail($failed, array($sheet_path, $book_path));
+    }
 
     unlink($sheet_path);
 

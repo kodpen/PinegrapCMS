@@ -81,3 +81,26 @@ function test_product_export_submit_form_fields_keep_names_numbers_would_merge()
 
 	pg_assert_same(array('1', '01'), $fields['create']);
 }
+
+function test_product_export_workbook_failures_say_what_failed()
+{
+	// The download's failures said "The file could not be read.", the
+	// import's words, on an export that reads no file.
+	$source = product_export_hunt_test_source();
+	$body = substr($source, strpos($source, 'function pg_products_export_xlsx'));
+
+	pg_assert_same(false, strpos($body, "lang('The file could not be read.')"), 'no import message');
+	pg_assert_contains("lang('This server cannot create zip archives (the zip extension is missing).')", $body);
+	pg_assert_contains("lang('The export file could not be created. Please try again.')", $body);
+}
+
+function test_product_export_workbook_checks_the_zip_was_written()
+{
+	// close() is where ZipArchive writes the file; a full disk there sent a
+	// Content-Length of nothing and a broken workbook.
+	$source = product_export_hunt_test_source();
+	$body = substr($source, strpos($source, 'function pg_products_export_xlsx'));
+
+	pg_assert_contains('$zip->close() !== true', $body);
+	pg_assert_contains('pg_products_export_xlsx_fail(', $body);
+}
