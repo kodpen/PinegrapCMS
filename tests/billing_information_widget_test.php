@@ -99,3 +99,17 @@ function test_billing_information_widget_tax_number_box_fits_vat_id()
 	pg_assert_same(array('name' => 'maxlength', 'value' => '100'), $tree['children'][1]['props']['_attrs'][1], 'the tax office box is left alone');
 }
 
+// A guest's tax number lives only on the order's contact: coming back to the
+// billing step from the order preview showed the box empty, and the next
+// submit wrote that empty value over the contact's number.
+function test_billing_information_widget_guest_tax_number()
+{
+	$order = array('billing_first_name' => 'Ada');
+	$v = pg_bi_start_values($order, array(), false, array('tax_number' => 'DE123456789', 'tax_office' => 'Berlin'));
+	pg_assert_same('DE123456789', $v['tax_number'], 'from the order\'s contact');
+	pg_assert_same('Berlin', $v['tax_office'], 'tax office too');
+	$v = pg_bi_start_values($order, array('tax_number' => '123'), false, array('tax_number' => 'DE123456789'));
+	pg_assert_same('123', $v['tax_number'], 'a member\'s own card wins');
+	pg_assert_same('', pg_bi_start_values($order, array(), false)['tax_number'], 'no card, no number');
+}
+

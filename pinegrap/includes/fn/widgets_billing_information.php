@@ -65,12 +65,17 @@ function pg_bi_address_fields()
  * @param array $order   orders row (billing_*, custom_field_*, po_number, opt_in, tax_exempt, referral_source_code)
  * @param array $contact contacts row
  * @param bool  $update_contact_off the visitor unticked "update my contact" earlier in the session
+ * @param array|null $tax_card a guest's tax number and office: the order's
+ *        contact the handler writes them to (no account of its own)
  * @return array control name => value
  */
-function pg_bi_start_values($order, $contact, $update_contact_off)
+function pg_bi_start_values($order, $contact, $update_contact_off, $tax_card = null)
 {
     $order = is_array($order) ? $order : array();
     $contact = is_array($contact) ? $contact : array();
+    // A guest's number is kept only on the order's contact: drawn empty, the
+    // next submit would write the empty box over it.
+    $tax_from = $contact ? $contact : (is_array($tax_card) ? $tax_card : array());
     $values = array();
     foreach (pg_bi_address_fields() as $name => $contact_col) {
         $order_col = ($name === 'referral_source') ? 'referral_source_code' : $name;
@@ -78,8 +83,8 @@ function pg_bi_start_values($order, $contact, $update_contact_off)
         if ($own === '' && $contact_col !== '' && isset($contact[$contact_col])) $own = (string)$contact[$contact_col];
         $values[$name] = $own;
     }
-    $values['tax_number'] = isset($contact['tax_number']) ? (string)$contact['tax_number'] : '';
-    $values['tax_office'] = isset($contact['tax_office']) ? (string)$contact['tax_office'] : '';
+    $values['tax_number'] = isset($tax_from['tax_number']) ? (string)$tax_from['tax_number'] : '';
+    $values['tax_office'] = isset($tax_from['tax_office']) ? (string)$tax_from['tax_office'] : '';
     $values['opt_in'] = (!empty($order['opt_in']) && (string)$order['opt_in'] === '1') ? '1' : '';
     // Never ticked by a reverse charge VIES confirmed (pg_tax_exempt_box_start()).
     $values['tax_exempt'] = pg_tax_exempt_box_start($order);
@@ -262,8 +267,16 @@ function _render_system_widget_billing_information($tree_json, $widget_id, $cfg 
         }
     } else {
         $order = $order_id > 0 ? db_item("SELECT * FROM orders WHERE id = '" . $order_id . "'") : null;
+        // A guest (or staff ghosting) is written to the order's contact by
+        // the handler, unless an account holds that contact.
+        $tax_card = null;
+        $order_contact_id = is_array($order) ? (int)($order['contact_id'] ?? 0) : 0;
+        if (!$signed_in && $order_contact_id > 0
+            && !db_value("SELECT user_id FROM user WHERE user_contact = '" . $order_contact_id . "' LIMIT 1")) {
+            $tax_card = db_item("SELECT tax_number, tax_office FROM contacts WHERE id = '" . $order_contact_id . "'");
+        }
         $values = pg_bi_start_values($order, $contact,
-            $signed_in && (isset($_SESSION['software']['update_contact']) && $_SESSION['software']['update_contact'] === false));
+            $signed_in && (isset($_SESSION['software']['update_contact']) && $_SESSION['software']['update_contact'] === false), $tax_card);
         if ($values['billing_country'] === '') $values['billing_country'] = _pg_acct_default_country();
         // The SMS box starts ticked, as the e-mail box of a new order does.
         $values['opt_in_sms'] = '1';
