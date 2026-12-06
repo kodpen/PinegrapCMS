@@ -3136,6 +3136,7 @@
     "A refusal settles it at once. The result is written into the channel as a locked decision and lands on the Decision Timeline.": "Bir ret isteği hemen sonuçlandırır. Sonuç kanala kilitli bir karar olarak yazılır ve Karar Zaman Çizelgesi'ne düşer.",
     "A region element of the page has no region chosen. Choose one or remove the element, then save again.": "Sayfadaki bir bölge öğesinde bölge seçilmemiş. Bir bölge seçin ya da öğeyi kaldırın, sonra yeniden kaydedin.",
     "A region is a name such as us-east-1 or auto.": "Bölge, us-east-1 ya da auto gibi bir addır.",
+    "A region name cannot contain \"<\": the page would not find the region.": "Bölge adı \"<\" içeremez: sayfa bölgeyi bulamaz.",
     "A registered charity. Our accounts are audited and published every year.": "Kayıtlı bir yardım derneği. Hesaplarımız her yıl denetlenir ve yayımlanır.",
     "A registration fee when a place is accepted": "Kontenjan kabul edildiğinde kayıt ücreti",
     "A regular expression that matches empty text cannot be used.": "Boş metne uyan bir düzenli ifade kullanılamaz.",

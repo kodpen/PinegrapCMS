@@ -109,7 +109,7 @@ function test_region_name_taken_screens_refuse_and_redraw()
 	foreach ($screens as $file => $expected) {
 		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
 
-		pg_assert_contains('$name_error = pg_region_form_name_refusal($name, ' . $expected[0] . ');', $source, $file . ' checks the name');
+		pg_assert_contains('$name_error = pg_region_name_refusal($name, ' . $expected[0], $source, $file . ' checks the name');
 		pg_assert_contains('$name_error = pg_region_form_name_error_text($liveform);', $source, $file . ' reads the refusal back');
 		pg_assert_contains($message, $source, $file . ' refuses with the existing message');
 		pg_assert_contains("add_fields_to_session(array('trim' => false))", $source, $file . ' keeps the posted content as typed');
