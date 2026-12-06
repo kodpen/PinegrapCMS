@@ -219,7 +219,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
             { label: _sdT('Online Courses: Classroom Hero'), type: 'component', icon: 'bi-play-btn',  extra: { componentType: 'courses-hero' },
               desc: _sdT('A large headline and two buttons beside a lesson as the student sees it: the video, how much of it is watched and the lessons up next.') },
             { label: _sdT('Online Courses: Syllabus'),       type: 'component', icon: 'bi-list-ol',   extra: { componentType: 'courses-syllabus' },
-              desc: _sdT('A course\'s modules with their lessons and lengths, the free preview marked and the rest locked, beside a card of what the course includes and how to enrol.') }
+              desc: _sdT('A course\'s modules with their lessons and lengths, the free preview marked, beside a card of what it includes and how to enrol.') }
         ],
         build: function (ctype) {
             if (ctype === 'courses-hero') return buildHero();
