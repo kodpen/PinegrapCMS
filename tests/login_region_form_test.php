@@ -212,3 +212,16 @@ function test_login_region_screens_use_wide_layout()
 		pg_assert_contains('pg_login_region_form_layout(', (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file), $file . ' draws the shared save bar');
 	}
 }
+
+// Delete logs the region it removed: the name box may hold an unsaved edit.
+function test_login_region_delete_logs_the_stored_name()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_login_region.php');
+	$start = strpos($source, "if ((\$_POST['submit_delete'] ?? '') == 'Delete') {");
+	$end = ($start === false) ? false : strpos($source, '} else {', $start);
+	$delete = (($start === false) || ($end === false)) ? '' : substr($source, $start, $end - $start);
+
+	pg_assert_true($delete !== '', 'the delete branch is found');
+	pg_assert_false(strpos($delete, "\$_POST['name']") !== false, 'the posted name box is not what the log names');
+	pg_assert_contains('SELECT name FROM login_regions WHERE id = ', $delete, 'the stored name is read before the row goes');
+}
