@@ -5,7 +5,7 @@ module: design_themes
 ---
 
 ## What does Settings › Theme show?
-- Tab "Look and colours" (`_sdThemeRender()`): one value row "Theme" (`.sd-th-row`): the worn palette's dots (main, second, accent; `_sdThemeDots()`), "Theme" over the pair's name (`_sdThemeDrawerName()`, drawn again once the picker's bundle has run), the quiet button "Change" (`data-th-act="drawer"`). Then "Colour mode" and "Page transition" as before. Built in TP6 of plan `plans/theme-picker.md`.
+- Tab "Look and colours" (`_sdThemeRender()`): one value row "Theme" (`.sd-th-row`): the worn palette's dots (main, second, accent; `_sdThemeDots()`), "Theme" over the pair's name (`_sdThemeDrawerName()`, drawn again once the picker's bundle has run), the quiet button "Change" (`data-th-act="drawer"`). Then "Colour mode" and "Page transition" as before. Built in TP6 (#14124).
 - The look and palette cards are gone (`_sdThemeLookDemo()`, `_sdThemeGroup()`, the `data-th-look` / `data-th-pal` bindings and the `.sd-th-look*`, `.sd-th-pal*`, `.sd-th-sw*`, `.sd-th-new*` rules). The tab "Variables" and the section "Theme file" stay.
 
 ## What does "Change" do?

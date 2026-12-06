@@ -5,7 +5,7 @@ module: design_themes
 ---
 
 ## What does the Template tab show above the template cards?
-- One row (`pg_designer_template_theme_picker()` in `includes/designer_screen.php`): three overlapping dots of the worn palette, "Theme", a quiet line, at the right the quiet button "Change". It replaced the box of look chips and palette dots (plan `plans/theme-picker.md`, TP4).
+- One row (`pg_designer_template_theme_picker()` in `includes/designer_screen.php`): three overlapping dots of the worn palette, "Theme", a quiet line, at the right the quiet button "Change". It replaced the box of look chips and palette dots (TP4, #14053).
 - The line is "each template in its own" at the start, else the pair's name: palette · look. A look or palette picked one by one while the other is still the template's own reads "the template's own palette" / "the template's own look".
 - The dots: the palette's main and second colour, then its accent, its paper or white; Bootstrap's for "Bootstrap". For each template's own, the main colours of the first three ready themes (`pg_designer_template_theme_dots()`, twin `dots()` in the script).
 

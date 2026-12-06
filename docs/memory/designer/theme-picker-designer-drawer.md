@@ -6,7 +6,7 @@ module: design_themes
 
 ## What does the top bar's "Theme" button open?
 - `#sd-theme-btn` (`bi-palette2`, "Theme") stands before "Preview"; below 1,024 px only its icon shows. `_sdThemeDrawerSync()` hides it, and closes the drawer, for a design built without a framework (`_sdUsesBootstrap()` false); it runs from `_sdThemeApply()`, so a framework change in the assets panel is followed.
-- It opens `#sd-theme-drawer` (`pg_designer_theme_drawer()` in `includes/designer_screen.php`): 380 px at the right of `.sd-body`, over the right column, no backdrop; the canvas stays live. Built in TP5 of plan `plans/theme-picker.md`.
+- It opens `#sd-theme-drawer` (`pg_designer_theme_drawer()` in `includes/designer_screen.php`): 380 px at the right of `.sd-body`, over the right column, no backdrop; the canvas stays live. Built in TP5 (#14088).
 
 ## How is the drawer put together?
 - The parts of "Drawer" on the Design examples screen: `drawer-header` with `drawer-title` "Theme", under it the worn pair's name (`PGThemePicker.pure.pairName()`), the `pg-seg` "Light | Dark" (sun and moon), `btn-close`; `drawer-body` with the picker; `drawer-footer` with "Undo" (`pg-button-ghost`) and "Done" (`pg-button-fill`).
