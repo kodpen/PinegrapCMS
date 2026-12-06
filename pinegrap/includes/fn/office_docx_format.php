@@ -647,6 +647,17 @@ function pg_office_docx_rpr_value_set($run, $property, $value, $styled)
         $run->insertBefore($properties, $run->firstChild);
     }
 
+    // Word 2010's text fill (w14:textFill) is drawn over the colour, so a
+    // colour set or taken off would not show: it goes, as Word's own font
+    // colour does it.
+    if ($property === 'color') {
+        foreach (iterator_to_array($properties->childNodes) as $child) {
+            if (($child instanceof DOMElement) && ($child->localName === 'textFill') && ((string) $child->namespaceURI !== $namespace)) {
+                $properties->removeChild($child);
+            }
+        }
+    }
+
     foreach ($elements[$property] as $local) {
         $node = pg_office_docx_child($properties, $local);
 

@@ -47,3 +47,23 @@ function test_office_docx_text_effects_order()
 			array(array('start' => 0, 'end' => 5, 'set' => array('color' => 'C00000', 'highlight' => 'yellow')))),
 		'w14:shadow is not w:shadow: colour and highlight go before it');
 }
+
+function test_office_docx_text_effects_fill()
+{
+	$fill = '<w14:textFill><w14:solidFill><w14:schemeClr w14:val="accent1"/></w14:solidFill></w14:textFill>';
+
+	pg_assert_same('<w:p><w:r><w:rPr><w:b/><w:color w:val="C00000"/><w14:textOutline w14:w="9525"/></w:rPr><w:t>Renk</w:t></w:r></w:p>',
+		office_docx_text_effects_test_apply('<w:r><w:rPr><w:b/><w:color w:val="4472C4" w:themeColor="accent1"/><w14:textOutline w14:w="9525"/>' . $fill . '</w:rPr><w:t>Renk</w:t></w:r>',
+			array(array('start' => 0, 'end' => 4, 'set' => array('color' => 'C00000')))),
+		'a colour set: the text fill that Word draws over it goes, the outline stays');
+
+	pg_assert_same('<w:p><w:r><w:t>Renk</w:t></w:r></w:p>',
+		office_docx_text_effects_test_apply('<w:r><w:rPr><w:color w:val="4472C4"/>' . $fill . '</w:rPr><w:t>Renk</w:t></w:r>',
+			array(array('start' => 0, 'end' => 4, 'set' => array('color' => false)))),
+		'the colour taken off: the fill goes with it');
+
+	pg_assert_same('<w:p><w:r><w:rPr><w:b/><w:bCs/>' . $fill . '</w:rPr><w:t>Renk</w:t></w:r></w:p>',
+		office_docx_text_effects_test_apply('<w:r><w:rPr>' . $fill . '</w:rPr><w:t>Renk</w:t></w:r>',
+			array(array('start' => 0, 'end' => 4, 'set' => array('bold' => true)))),
+		'bold alone leaves the fill');
+}
