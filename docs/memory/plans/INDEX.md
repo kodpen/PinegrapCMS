@@ -149,7 +149,7 @@
 - workspace-board-depth-screens.md: Plan workspace-board-depth: the screens in words (column head and menu, card with labels and cover, the drawer's Labels and Files, the import window) and the boards to draw
 - workspace-board-depth-stages.md: Plan workspace-board-depth: a channel's own board columns (code name stage) over the five task statuses: table and column, the rules of column and status, what BD1, BD2, BD3 change
 - workspace-board-depth-trello.md: Plan workspace-board-depth: the study of 2026-12-03, what Trello offers against the Workspace, each feature's verdict (take, extend what exists, leave) and the limits of its sources
-- workspace-board-depth-views.md: Plan workspace-board-depth: BD11 the Board tab's "Timeline" view, BD12 a read-only share link of a channel's board, BD13 the close-out
-- workspace-board-depth.md: Plan (owner 2026-12-03): the channel Board against Trello: a channel's own columns over the five task statuses, labels, a Trello import, files, cover, sub-tasks, Timeline; steps BD1-BD13
+- workspace-board-depth-views.md: Plan workspace-board-depth: BD11 and BD14 the Board tab's "Timeline" view, BD12 a read-only share link of a channel's board, BD13 the close-out
+- workspace-board-depth.md: Plan (owner 2026-12-03): the channel Board against Trello: a channel's own columns over the five task statuses, labels, a Trello import, files, cover, sub-tasks, Timeline; steps BD1-BD14
 - workspace-document-note.md: Plan (owner 2026-12-04): a document written in a channel is a note; Insert's "Document" opens the note window with "Save as a note" or "Send as Word"; a note downloads as a Word file; steps DN1-DN3
 - workspace-rounder-look.md: Plan (owner 2026-12-04): the Workspace goes rounder and phone-first: pill buttons and tabs, round icon buttons, the phone writing box, the upright timeline, every list screen; steps RL1-RL13

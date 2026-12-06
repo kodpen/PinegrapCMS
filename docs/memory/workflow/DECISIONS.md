@@ -1256,6 +1256,11 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-workspace-60.md: What happens when a browser in one guest room opens another room's link? (owner, 2026-12-05, agent channel poll 53, message 647)
 - decisions-made-workspace-60.md: What does it change for running sites?
 - decisions-made-workspace-60.md: What are the architect's readings, not his words?
+- decisions-made-workspace-61.md: Where are the rules and the earlier parts?
+- decisions-made-workspace-61.md: Is the Board tab's third view "Timeline" built? (owner, 2026-12-06, agent channel poll 55, message 738)
+- decisions-made-workspace-61.md: What does it change for running sites?
+- decisions-made-workspace-61.md: What stays the owner's?
+- decisions-made-workspace-61.md: What are the architect's readings, not his words?
 - decisions-made-workspace-7.md: Where are the rules and the earlier parts?
 - decisions-made-workspace-7.md: How is an agent keyed, and what is a channel's memory? (owner, 2026-11-06)
 - decisions-made-workspace-7.md: May an agent edit or delete its messages in an agent channel?
@@ -2234,6 +2239,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/workspace-api-person-card.md: GET /workspace/channels/{id}/members/{user_id}, the person card of a channel in the API and MCP (api_person_card.php): what it returns, who may call it, seen only for a manager
 - workspace/workspace-api-sync-inbox.md: Keeping a Workspace app current through the API: GET /workspace/sync cursor marks, inbox deletions and reach changes for changed_since, hidden messages and touched_at, assistants carried on
 - workspace/workspace-assistant-keys.md: Create on the Claude and Pinegrap AI cards, Claude's "Reset secret": the row made, scopes, config link, who sees it, one-time window, a key never given a secret
+- workspace/workspace-board-depth-timeline-drawing.md: The drawing of the Board tab's "Timeline" view (plan workspace-board-depth, steps BD11 and BD14): one sheet of five boards with numbered lists; the measures it settles
 - workspace/workspace-bulk-create.md: Bulk product drafts (bulk.php action create, PR #2266): one 'bulk' card of up to 200 rows, checks, row place saved before the write, events, card, where a person's own rows come from
 - workspace/workspace-bulk-sources.md: A person's own bulk product drafts (bulk_sources.php): several lines under /create product, /create product answering or sent with a channel spreadsheet, the table reader, ws_bulk_create_card()
 - workspace/workspace-calendar-write-plans.md: A person's own plans written one way to their Google or Outlook calendar (calendar_sync.php, PC13): the My calendar switch, the second calendar, which plans, the body, off and deleted
