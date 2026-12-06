@@ -9258,7 +9258,7 @@ function _pg_tpl_folders($tpl, $user_id)
     foreach ($defs as $key => $d) {
         $key    = (string)$key;
         $name   = trim((string)(isset($d['name']) ? $d['name'] : $key));
-        $access = (isset($d['access']) && in_array($d['access'], array('public', 'private', 'registration', 'membership'), true)) ? $d['access'] : 'public';
+        $access = pg_dtc_folder_access(isset($d['access']) ? $d['access'] : '');
         $parent_key = isset($d['parent']) ? (string)$d['parent'] : '';
         if ($name === '') continue;
         $id = 0;
@@ -9320,7 +9320,10 @@ function _pg_tpl_link_widgets($node, $widgets, $shared = array(), $depth = 0)
             if (isset($shared[$key])) $row = $shared[$key];
         }
         if ($row) {
-            $node['props'] = array('sharedId' => (int)$row['id'], 'sharedName' => (string)$row['name']);
+            // What the place sets (a widget's narrowed content, a
+            // component's per-place values and variant) stays on it.
+            $keep = array_intersect_key($node['props'], array_flip(pg_dtc_place_prop_keys()));
+            $node['props'] = array('sharedId' => (int)$row['id'], 'sharedName' => (string)$row['name']) + $keep;
             $node['children'] = array();
         }
         return $node;
