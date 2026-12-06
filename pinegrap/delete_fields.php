@@ -284,7 +284,7 @@ if ($selected_fields) {
 
             if ($signed['count'] > 0) {
                 $access_granted = false;
-                $liveform->mark_error('signed_field_' . (int) $field_id, h(pg_signature_field_delete_refusal($signed['type'], $signed['name'], $signed['count'])));
+                $liveform->mark_error('signed_field_' . (int) $field_id, pg_signature_field_delete_refusal($signed['type'], $signed['name'], $signed['count']));
             }
         }
 

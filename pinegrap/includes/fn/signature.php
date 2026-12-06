@@ -667,10 +667,13 @@ function pg_signature_field_signed_count($field_id)
     );
 }
 
-// The message of a field refused by pg_signature_field_delete_lock(), as text
-// (escape it for HTML). $type is the field's type.
+// The message of a field refused by pg_signature_field_delete_lock(), as HTML
+// for a liveform error. $type is the field's type. A field name is one word
+// of up to 100 characters, so it may break anywhere on a phone.
 function pg_signature_field_delete_refusal($type, $name, $count)
 {
+    $name = '<span class="text-break">' . h($name) . '</span>';
+
     if ($type === 'signature') {
         return lang(array('string' => 'The field {var:1} was not deleted, because {var:2} submitted form(s) are signed with it.', 'vars' => array($name, (int) $count)));
     }

@@ -59,3 +59,14 @@ function test_signature_field_delete_lock_is_checked_by_both_delete_paths()
 		pg_assert_contains('pg_signature_field_delete_refusal(', $source, $file . ' names the field and the count');
 	}
 }
+
+// The message is HTML for a liveform error: the field name is escaped and may
+// break anywhere, being one word of up to 100 characters.
+function test_signature_field_delete_refusal_escapes_the_field_name()
+{
+	$message = pg_signature_field_delete_refusal('signature', 'a<b>', 2);
+
+	pg_assert_contains('<span class="text-break">a&lt;b&gt;</span>', $message, 'the name is escaped and breakable');
+	pg_assert_false(strpos($message, '<b>') !== false, 'no raw markup from the name');
+	pg_assert_contains('<span class="text-break">terms</span>', pg_signature_field_delete_refusal('information', 'terms', 5), 'an information field too');
+}

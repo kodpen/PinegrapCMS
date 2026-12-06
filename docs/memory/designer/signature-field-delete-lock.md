@@ -18,7 +18,7 @@ module: signature
 ## What does each screen do with a held field?
 - Only a custom form (`$form_type == 'custom'`) is checked; a designer form's fields are never deleted on these screens anyway (the canvas reconcile `pg_cf_reconcile_page_form()` keeps `signature` and `information` rows).
 - Delete Selected: the held field is skipped, the other ticked fields are deleted as today; one error per held field on View Fields.
-- Edit Field's Delete: nothing is deleted; the screen comes back with the error.
-- Message (`pg_signature_field_delete_refusal()`): "The field {name} was not deleted, because {n} submitted form(s) are signed with it." or "… because its text is part of the document signed in {n} submitted form(s)."
+- Edit Field's Delete: nothing is deleted; the screen comes back with the error and the posted form (`add_fields_to_session()`): without a posted form in the session the screen calls `remove_form()` and the error is dropped unseen.
+- Message (`pg_signature_field_delete_refusal()`, HTML; the name escaped in a `text-break` span, which a 390 px screen needs for a long one-word name): "The field {name} was not deleted, because {n} submitted form(s) are signed with it." or "… because its text is part of the document signed in {n} submitted form(s)."
 
 Related: docs/memory/designer/signature-field-evidence.md, docs/memory/designer/signature-document-readings.md
