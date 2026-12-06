@@ -299,10 +299,10 @@
 - bug-hunt-areas-orders-cart-screens.md: Bug hunt of the order and cart screens (visitor cart and checkout, panel order list and view): five faults fixed in #12685, what was read clean and left [decision: here]
 - bug-hunt-areas-oss-report.md: Bug hunt of area 78 (2026-12-04): the One-Stop Shop Report and the EU VAT rate change notice; two faults fixed in #13349, what read clean
 - bug-hunt-areas-overrides.md: Bug hunt of "Can change per place" (2026-11-28, PR #12241): the three faults fixed in style_designer_overrides.js and component_overrides.php, and what was read clean
-- bug-hunt-areas-page-custom-layout.md: Bug hunt of a page's custom layout (2026-12-05): includes/fn/layouts.php and render_layout(), generated while unmodified, edit and reset; what was fixed and what read clean
+- bug-hunt-areas-page-custom-layout.md: Bug hunt of a page's custom layout (2026-12-05): includes/fn/layouts.php and render_layout(), generated while unmodified, edit and reset; what was fixed and what read clean [decision: decisions-made-product-171.md]
 - bug-hunt-areas-page-experiments.md: The bug hunt of page experiments (2026-12-01, page-experiments of bug-hunt-areas-15): the five faults fixed in #12745, what was read clean, the screens on a sandbox
 - bug-hunt-areas-page-facts.md: Bug hunt of page facts (area 106, 2026-12-05): elements shown by the visit's facts and the page's record; nothing to fix in page_facts.php, one issue (#13420), what was read clean
-- bug-hunt-areas-page-revisions.md: The bug hunt of page revisions (2026-12-05, PR #13798): three History faults fixed, the page id reuse left as issue #13808, what was read clean
+- bug-hunt-areas-page-revisions.md: The bug hunt of page revisions (2026-12-05, PR #13798): three History faults fixed, the page id reuse left as issue #13808, what was read clean [decision: decisions-made-product-171.md]
 - bug-hunt-areas-page-versions-publish.md: The bug hunt of page drafts, scheduled publishing and revisions (2026-11-24, hunt 35): the three faults fixed, the finding left as an issue, what was read clean
 - bug-hunt-areas-page-vitals.md: Bug hunt of real-user page speed (page_vitals.php, pg_vitals.src.js, Speed section, reports/vitals) on 2026-12-05: two faults fixed, what read clean
 - bug-hunt-areas-pages-list.md: Bug hunt of the Pages list (view_pages.php, includes/fn/page_list.php, edit_pages.php, 2026-12-05, PR #13765): the mobile Style column fault fixed and what was read clean
@@ -404,7 +404,7 @@
 - bug-hunt-areas-site-imports.md: Bug hunt of the site-builder imports (2026-11-28, IB1 to IB3): Squarespace, Webflow, Wix and collection readers and their writers; what was fixed, what read clean, what was left
 - bug-hunt-areas-site-page-toolbar.md: Bug hunt of the editor toolbar over a site page (2026-12-01): open bar shut on slow pages, cookie notice over it, bar inserted twice, Ctrl+E, touch targets; what read clean
 - bug-hunt-areas-site-problem-report.md: Bug hunts of the site problem report summary (SR1) and the panel JavaScript error collector (SR4), 2026-12-05: folding faults fixed in two rounds, what read clean
-- bug-hunt-areas-site-search-stats.md: Bug hunt of the site search statistics (2026-12-05, #13799): click-only terms left out of the term list and count; the Turkish capital I fold sent to #13804; what read clean
+- bug-hunt-areas-site-search-stats.md: Bug hunt of the site search statistics (2026-12-05, #13799): click-only terms left out of the term list and count; the Turkish capital I fold sent to #13804; what read clean [decision: decisions-made-product-170.md]
 - bug-hunt-areas-site-search.md: Bug hunt of the visitor site search (area 20, 2026-11-24): four faults fixed in the hunt's PR, what was read clean, and the noindex question left as it is
 - bug-hunt-areas-site-themes-and-style-switch.md: The bug hunt in site themes and the style switch (area 51, #11474): activating a theme, copying and deleting a style, what a page keeps when its style goes; what was fixed, read clean and left
 - bug-hunt-areas-site-units.md: Bug hunt of 2026-12-02 on the site's Units choice (UN1, UN2): what it fixed (the product lists' Weight and Dim cells and quick edit) and what read clean
@@ -445,12 +445,12 @@
 - bug-hunt-areas-visitor-figures.md: The bug hunt of the visitor figures module (2026-12-05): day windows, the day split, the days moved to the rows, around midnight clock changes and range edges; one fault fixed (#13633)
 - bug-hunt-areas-visitor-location.md: Bug hunt of the visitor location (IP to country) (2026-12-05, #13779): three faults fixed, the issue opened (#13781), what read clean
 - bug-hunt-areas-visitor-notifications.md: Bug hunt of visitor notifications (2026-12-01): the site worker, the Notify me block, the order button, the door and Send a notification; what was fixed, what read clean, the issue left
-- bug-hunt-areas-visitor-partitions.md: Bug hunt of the visitors table monthly partitions (2026-12-05): bounds, names, plan, SQL, layout, month turns; two faults fixed (#13803), one issue (#13810)
+- bug-hunt-areas-visitor-partitions.md: Bug hunt of the visitors table monthly partitions (2026-12-05): bounds, names, plan, SQL, layout, month turns; two faults fixed (#13803), one issue (#13810) [decision: decisions-made-product-171.md]
 - bug-hunt-areas-visitor-push.md: Bug hunt of visitor push notifications (2026-12-05, #13752): sign-up, renewal, the sender, read limits, the panel screen; four fixes, what read clean, what is left
 - bug-hunt-areas-visitor-retention.md: The bug hunt of visitor row retention (2026-12-05): the retention boundary, the daily summary's day, the pruning run and the rows it keeps; three faults fixed, one left for a bug issue
 - bug-hunt-areas-visitor-statistics.md: The bug hunt of visitor statistics (2026-12-01): recording a visit, sessions and sources, the Visitors screens, their date ranges, totals and charts; the three faults fixed and what was read clean
 - bug-hunt-areas-volunteer-shifts.md: The bug hunt of volunteer shifts (VS1 to VS8, 2026-11-24): sign-up, waitlist, swaps, calls and reminders, organiser screens, erasure and export, the signed page; what it fixed and what read clean
-- bug-hunt-areas-volunteers.md: The second bug hunt of volunteer programmes, sign-up and shifts (2026-12-05, PR #13795): three faults fixed, two issues, what read clean
+- bug-hunt-areas-volunteers.md: The second bug hunt of volunteer programmes, sign-up and shifts (2026-12-05, PR #13795): three faults fixed, two issues, what read clean [decision: decisions-made-product-170.md]
 - bug-hunt-areas-waf-rate-limits.md: The bug hunt in the WAF and rate limits (2026-12-01, PR #12691): the two faults fixed, what was read clean and what was seen and left
 - bug-hunt-areas-walk-in-queue.md: Bug hunt of the walk-in queue (WQ1-WQ9, area 6 named by the architect, 2026-11-24): six faults fixed in #11352, one decision question, what was read clean [decision: here]
 - bug-hunt-areas-walk-in-tickets.md: Bug hunt of walk-in queue tickets (taking a number, the notices, the number page), 2026-12-05: three faults fixed in #13705, issue #13709 for a decision, what read clean
@@ -624,6 +624,8 @@
 - decisions-made-product-168.md: Decisions made, product part 168 (2026-12-05): a calendar event repeats at most 999 times ("Up To"); a larger number is refused with a message, stored events stay
 - decisions-made-product-169.md: Decisions made, product part 169 (2026-12-05): a walk-in queue number called anew after Not here or Send to another service gets the "it is your turn" message again; one called message for each call
 - decisions-made-product-17.md: Decisions list, product part 17 (2026-11-01 midday on): WebP at a picture's own address; the new dashboard's four questions and its gauge; the Turkish district list and country place packs
+- decisions-made-product-170.md: Decisions made, product part 170 (2026-12-06): the architect on three bug issues: a search term's capital I, the coordinator's Pause of a volunteer, a waiting volunteer who fits later
+- decisions-made-product-171.md: Decisions made, product part 171 (2026-12-06): the architect on three bug issues: revisions of a page id used again, a visitors table with a full pmax, Convert on a layout not drawn
 - decisions-made-product-18.md: Decisions list, product part 18 (2026-11-01 afternoon on): search and audits; editor presentation and silent video; redacted Workspace replace; a thank-you page behind the registration gate
 - decisions-made-product-19.md: Decisions list, product part 19 (2026-11-02 on): the owner answers of the 2026-11 feature plans (booking, importers, forms, mail complaints, Fediverse, stock, EU VAT, TLS settings)
 - decisions-made-product-2.md: Decisions list, product part 2 (2026-10-29 on): guest account and receipt of a webhook-completed order; PayTR instalments; layout editor of a page not on a visual design; carrier drivers

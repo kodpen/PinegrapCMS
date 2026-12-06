@@ -385,6 +385,16 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-17.md: WebP at a picture's own address: default, convert doors, editor export (2026-11-01)
 - decisions-made-product-17.md: The new dashboard: storage, visitor map, daily summary, role default and lock (2026-11-01)
 - decisions-made-product-17.md: Address place lists: the Turkish district list, an unknown district, other countries (2026-11-01)
+- decisions-made-product-170.md: Where are the rules and the earlier parts?
+- decisions-made-product-170.md: How does a site search term read a capital I? (architect, 2026-12-06, agent channel message 745, #13804)
+- decisions-made-product-170.md: Does the coordinator's Pause free a volunteer's coming places? (architect, 2026-12-06, agent channel message 745, #13805)
+- decisions-made-product-170.md: When does a waiting volunteer who comes to fit later get a free place? (architect, 2026-12-06, agent channel message 745, #13806)
+- decisions-made-product-170.md: What do they change for running sites?
+- decisions-made-product-171.md: Where are the rules and the earlier parts?
+- decisions-made-product-171.md: Who removes the revisions of a page id that is used again? (architect, 2026-12-06, agent channel message 745, #13808)
+- decisions-made-product-171.md: How does a visitors table get its months back when pmax is full? (architect, 2026-12-06, agent channel message 745, #13810)
+- decisions-made-product-171.md: Which layout does "Convert to design elements" take when the page's own file is not drawn? (architect, 2026-12-06, agent channel message 745, #13790)
+- decisions-made-product-171.md: What do they change for running sites?
 - decisions-made-product-18.md: Where are the rules and the earlier parts?
 - decisions-made-product-18.md: Search and audits: one screen, defaults, the editor's accessibility findings and measurements (2026-11-01)
 - decisions-made-product-18.md: Image editor animation: presentation only in the editor, silent video (2026-11-01)
