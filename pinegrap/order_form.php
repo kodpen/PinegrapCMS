@@ -557,7 +557,9 @@ if (($liveform->field_in_session('submit_add') == true) || ($liveform->field_in_
                         $actual_quantity = pg_product_default_quantity($product['default_quantity']);
                     }
 
-                    $donation_amount = $product['price'] * $actual_quantity;
+                    // The line is priced in the cart's currency, as add_order_item() prices
+                    // any other line: a market's fixed price or the converted base price.
+                    $donation_amount = pg_market_cart_price($product['price'], $liveform->get_field_value('product_id')) * $actual_quantity;
 
                 // else product is not a donation, so just prepare quantity
                 } else {

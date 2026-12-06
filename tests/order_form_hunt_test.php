@@ -72,3 +72,14 @@ function test_order_form_hunt_dropdown_columns_qualified()
 		pg_assert_same(0, strpos($column, 'products.'), 'column ' . $column . ' names its table');
 	}
 }
+
+// A drop-down donation's line is the product's price in the cart's
+// currency (the market's fixed price or its converted price), as
+// add_order_item() prices any other line; the base price was written as is,
+// so a cart in another market's currency charged the base figure in it.
+function test_order_form_hunt_dropdown_donation_in_cart_currency()
+{
+	$branch = _order_form_hunt_branch('drop-down selection');
+	pg_assert_contains('$donation_amount = pg_market_cart_price($product[\'price\'], $liveform->get_field_value(\'product_id\')) * $actual_quantity;', $branch, 'priced in the cart currency');
+	pg_assert_false(strpos($branch, '$donation_amount = $product[\'price\'] * $actual_quantity;') !== false, 'not the base price');
+}
