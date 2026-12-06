@@ -212,3 +212,16 @@ function test_design_file_quick_same_value_writes_nothing()
 	$same = strpos($list, 'pg_design_file_quick_same($file, $field, $value)');
 	pg_assert_true(($same !== false) && ($same < strpos($list, 'pg_design_file_form_save((int) $id')), 'checked before the save');
 }
+
+// A design file left in the object store (an earlier fetch home failed) is
+// fetched again by the save that renames or files it, as every other door
+// that changes a file does (pg_file_storage_bring_home()): read only by
+// path, it opened empty in the editors and the design export left it out.
+function test_design_file_form_save_brings_a_stored_file_home()
+{
+	$form = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/design_file_form.php');
+	$home = strpos($form, 'pg_file_storage_bring_home(array($id))');
+
+	pg_assert_true($home !== false, 'the save brings the file home');
+	pg_assert_true(($home !== false) && ($home > strpos($form, 'UPDATE files')), 'after the record took the new name');
+}

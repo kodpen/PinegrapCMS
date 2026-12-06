@@ -261,7 +261,8 @@ function pg_design_file_form_refusal($name_posted, $stored_name, $id, $available
  * writes nothing, so the record never names a file that is not there);
  * the record takes the name, its type (the extension), the folder, the
  * description and the design switch, and a CSS file that is not a system
- * theme its Theme switch; audit and log lines. Shared by the edit screen
+ * theme its Theme switch; audit and log lines; a file left in the object
+ * store is fetched back to the disk. Shared by the edit screen
  * and the design files list's quick edit.
  *
  * @param int    $id
@@ -327,6 +328,13 @@ function pg_design_file_form_save($id, $stored_name, $name, array $post, $user_i
     }
 
     pg_audit_record('update', 'files', $id, $audit_before);
+
+    // A design file may not stay in the object store: one an earlier fetch
+    // left there is read only by path, so it is fetched home now, under the
+    // name the record took (pg_file_storage_comes_home()).
+    if (function_exists('pg_file_storage_bring_home')) {
+        pg_file_storage_bring_home(array($id));
+    }
 
     log_activity(lang(array('string' => 'design file ({var:1}) was modified', 'vars' => $name)), $_SESSION['sessionusername'] ?? '');
 
