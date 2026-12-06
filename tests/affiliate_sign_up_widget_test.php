@@ -34,7 +34,7 @@ function test_affiliate_sign_up_widget_prefill()
 	pg_assert_same('Main St 1', $v['address_1'], 'the business address');
 	pg_assert_same('TR', $v['country'], 'the business country');
 	pg_assert_same('Ada Ltd', $v['affiliate_name'], 'the company as the affiliate name');
-	pg_assert_same('http://', $v['affiliate_website'], 'an empty website opens as on the classic page');
+	pg_assert_same('', $v['affiliate_website'], 'an empty website opens empty: the box is a URL box');
 	pg_assert_same('', $v['affiliate_code'], 'the code is the visitor\'s to choose');
 	$approved = pg_aff_prefill(array('affiliate_code' => 'ADA01', 'affiliate_approved' => '1'));
 	pg_assert_same('ADA01', $approved['affiliate_code'], 'an approved affiliate opens with the code it has');
@@ -43,6 +43,34 @@ function test_affiliate_sign_up_widget_prefill()
 	$blank = pg_aff_prefill(null);
 	pg_assert_same('', $blank['email_address'], 'no contact, blank fields');
 	pg_assert_same(14, count($blank), 'every control of the form');
+}
+
+// The website box is a URL box (type="url"): the browser refuses to send a
+// form whose URL box holds a bare "http://", so an applicant without a
+// website could not apply. A bare scheme opens empty, a real address stays.
+function test_affiliate_sign_up_website_box()
+{
+	pg_assert_same('', pg_aff_website_box('http://'), 'the classic placeholder');
+	pg_assert_same('', pg_aff_website_box(' HTTPS:// '), 'any bare scheme');
+	pg_assert_same('', pg_aff_website_box(null), 'none');
+	pg_assert_same('https://ada.example', pg_aff_website_box('https://ada.example'), 'a real address');
+	pg_assert_same('ada.example', pg_aff_website_box('ada.example'), 'typed without a scheme');
+	$widget = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_affiliate_sign_up.php');
+	pg_assert_contains("\$values['affiliate_website'] = pg_aff_website_box(\$values['affiliate_website']);", $widget, 'a refused post\'s bare scheme opens empty too');
+}
+
+// The form opens with the account of the visitor it is drawn for: found by
+// the session's user id (a renamed account's session keeps a stale username
+// copy, which found no contact or another account's), nobody's in an e-mail
+// body or a Preview as a signed-out visitor, the sample account's in a
+// Preview as a signed-in one.
+function test_affiliate_sign_up_widget_prefill_viewer()
+{
+	$widget = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_affiliate_sign_up.php');
+	pg_assert_false(strpos($widget, 'sessionusername') !== false, 'no lookup by the session username');
+	pg_assert_contains('pg_session_user_id(', $widget, 'the account by the session id');
+	pg_assert_contains('_pg_acct_signed_in()', $widget, 'only for a signed-in viewer');
+	pg_assert_contains("pg_preview_as_sample_account()['contact']", $widget, 'the Preview\'s sample account');
 }
 
 // An approved affiliate who sends the form again (to change the address)
