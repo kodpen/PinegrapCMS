@@ -30,6 +30,12 @@ function test_settings_maintenance_cron_command()
 	pg_assert_same('/usr/local/bin/php -q /srv/pg/job.php >/dev/null 2>&1', pg_maintenance_cron_command('Linux', '/srv/pg', 'job.php'), 'a unix-like server');
 	pg_assert_same('/usr/local/bin/php -q /srv/pg/auto_backup.php >/dev/null 2>&1', pg_maintenance_cron_command('BSD', '/srv/pg', 'auto_backup.php'), 'every family but Windows takes the same form');
 	pg_assert_same('C:\PHP\php.exe -q D:\pg\job.php', pg_maintenance_cron_command('Windows', 'D:\pg', 'job.php'), 'Windows');
+
+	// A folder with a space split the path in two: the task ran PHP on a
+	// file that does not exist and nothing was scheduled.
+	pg_assert_same('/usr/local/bin/php -q \'/home/a b/pg/job.php\' >/dev/null 2>&1', pg_maintenance_cron_command('Linux', '/home/a b/pg', 'job.php'), 'a unix path with a space is quoted');
+	pg_assert_same('/usr/local/bin/php -q \'/srv/it\'\\\'\'s/job.php\' >/dev/null 2>&1', pg_maintenance_cron_command('Linux', "/srv/it's", 'job.php'), 'a quote inside it is kept');
+	pg_assert_same('C:\PHP\php.exe -q "C:\inetpub\my site\job.php"', pg_maintenance_cron_command('Windows', 'C:\inetpub\my site', 'job.php'), 'a Windows path with a space is quoted');
 }
 
 function test_settings_maintenance_cron_every_job_has_a_line()

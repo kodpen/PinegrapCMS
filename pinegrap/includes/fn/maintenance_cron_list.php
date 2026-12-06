@@ -30,11 +30,26 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  */
 function pg_maintenance_cron_command($family, $dir, $script)
 {
+    // A path holding a space or a shell character is quoted, or the task
+    // splits it and runs PHP on a file that does not exist. A plain path is
+    // left bare so the line reads as before.
     if ($family === 'Windows') {
-        return 'C:\PHP\php.exe -q ' . $dir . '\\' . $script;
+        $path = $dir . '\\' . $script;
+
+        if (!preg_match('~^[A-Za-z0-9_.\\\\:/-]+$~', $path)) {
+            $path = '"' . $path . '"';
+        }
+
+        return 'C:\PHP\php.exe -q ' . $path;
     }
 
-    return '/usr/local/bin/php -q ' . $dir . '/' . $script . ' >/dev/null 2>&1';
+    $path = $dir . '/' . $script;
+
+    if (!preg_match('~^[A-Za-z0-9_./@:+-]+$~', $path)) {
+        $path = "'" . str_replace("'", "'\\''", $path) . "'";
+    }
+
+    return '/usr/local/bin/php -q ' . $path . ' >/dev/null 2>&1';
 }
 
 /**
