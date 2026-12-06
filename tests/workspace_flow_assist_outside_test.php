@@ -198,7 +198,8 @@ function test_workspace_flow_assist_outside_settings_keys()
 function test_workspace_flow_assist_outside_tool_is_offered_last()
 {
 	$tools = ws_assist_tools(array('page'), array());
-	$last = end($tools);
+	// The working notes' tool (assist_notes.php) comes after it.
+	$last = $tools[count($tools) - 2];
 
 	pg_assert_same('read_outside_source', $last['function']['name']);
 	pg_assert_same(array('list', 'web', 'mcp'), $last['function']['parameters']['properties']->source['enum']);

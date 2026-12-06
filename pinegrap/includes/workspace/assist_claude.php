@@ -232,7 +232,7 @@ function ws_assist_claude_brief($row, $as = null)
     $config = is_array($config) ? $config : array();
     $settings = ws_assist_job_settings($job);
     $site = ws_assist_site_settings();
-    $memory = ws_assist_memory_text(ws_assist_memory_entries($actor, (array) ($config['memory'] ?? array())), (int) ($config['memory_max'] ?? WS_ASSIST_MEMORY_MAX));
+    $memory = ws_assist_memory_text(ws_assist_notes_with(ws_assist_memory_entries($actor, (array) ($config['memory'] ?? array())), $job, $actor), (int) ($config['memory_max'] ?? WS_ASSIST_MEMORY_MAX));
     $brief = ws_assist_brief(ws_person_name($actor['id']), (string) ($config['instruction'] ?? ''), $memory, date('Y-m-d'), ws_ai_language_name());
     $record = '';
     $proposed = (int) db_value("SELECT COUNT(*) FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "'");
@@ -302,7 +302,7 @@ function ws_assist_claude_claimed($row)
 
     $config = json_decode((string) $job['config'], true);
     $config = is_array($config) ? $config : array();
-    $memory = ws_assist_memory_text(ws_assist_memory_entries($actor, (array) ($config['memory'] ?? array())), (int) ($config['memory_max'] ?? WS_ASSIST_MEMORY_MAX));
+    $memory = ws_assist_memory_text(ws_assist_notes_with(ws_assist_memory_entries($actor, (array) ($config['memory'] ?? array())), $job, $actor), (int) ($config['memory_max'] ?? WS_ASSIST_MEMORY_MAX));
     $item = ((string) $job['mode'] === 'list') ? ws_assist_request_item($row) : null;
 
     if (!empty($memory['ids']) && (!$item || ((int) $item['position'] === (int) db_value("SELECT MIN(position) FROM ws_assist_items WHERE job_id = '" . (int) $job['id'] . "' AND request_id > 0")))) {

@@ -5036,6 +5036,13 @@ function ws_handle_action($action, $request)
 
             return $result['ok'] ? ws_action_ok(array('done' => $result['done'], 'failed' => $result['failed'], 'text' => $result['text'])) : ws_action_error($result['error']);
 
+        // "Add to memory" on a done card: the rule offered goes into the
+        // box's working notes (assist_notes.php).
+        case 'ws_assist_rule_add':
+            $result = ws_assist_notes_rule_add($viewer, (int) ($request['job_id'] ?? 0));
+
+            return $result['ok'] ? ws_action_ok() : ws_action_error($result['error']);
+
         // A change an agent or an assistant's job applied at once, put back
         // by a member (agent_tiers.php).
         case 'ws_agent_change_undo':

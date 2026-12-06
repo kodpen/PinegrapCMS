@@ -140,6 +140,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_areas.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_jobs.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_list.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_outside.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_notes.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_card.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_diff.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_answers.php');

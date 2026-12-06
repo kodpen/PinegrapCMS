@@ -10,8 +10,8 @@ description: Flow box "Complete with an assistant" (kind assist): settings, chec
 ## Is it offered?
 - Yes: in the palette and Pinegrap AI's catalogue while `ws_assist_ready()` (the tables exist); not in Quick setup's groups (`ws_flow_quick_kinds_left_out()`: its Job tab is set on the canvas). No flow template uses it.
 
-## Which settings? (`ws_step_assist_normalize()`, the only reader)
-- `assistant` `ai`, `claude` or `model:<id>` ('' none), `mode` single|list, `instruction` (4,000, values), `memory` {kind none|general|selected|one|tag, ids (20 at most, one for one), tag}, `channel_id` (report), `source` (a source key), `filters` ({kind, days}), `resume` true, `per_run` 20 (1-50), `skip_same` true, `closes_in` 24 (1-720). The list: `workspace-flows-assist-list.md`.
+## Which settings? (`ws_step_assist_normalize()` reads them)
+- `assistant` `ai`, `claude` or `model:<id>` ('' none), `mode` single|list, `instruction` (4,000, values), `memory` {kind none|general|selected|one|tag, ids (20 at most, one for one), tag}, `channel_id` (report), `source` (a source key), `filters` ({kind, days}), `resume` true, `per_run` 20 (1-50), `skip_same` true, `closes_in` 24 (1-720), `notes` true. The list: `workspace-flows-assist-list.md`.
 - The Limits and approval tab's keys (changes_max, time, steps, tokens, overlap, hours, live, quiet_nothing): `workspace-flows-assist-limits.md`; the constants of the file are their defaults and bounds.
 
 ## What does it check?

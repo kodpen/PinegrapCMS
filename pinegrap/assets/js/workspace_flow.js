@@ -13265,6 +13265,17 @@
             }
         }
 
+        // "Keep working notes" (assist_notes.php): on unless turned off.
+        var notes = K.form.switchRow(t('fl_assist_notes'), config.notes !== false);
+
+        notes.row.classList.add('wsf-assist-switch', 'small', 'mt-3');
+        notes.input.disabled = !state.edit;
+        notes.input.setAttribute('data-refocus', 'assist-notes-' + node.id);
+        notes.input.addEventListener('change', function () {
+            config.notes = notes.input.checked;
+            refreshNode(node);
+        });
+        part.appendChild(notes.row);
         box.appendChild(part);
     }
 
