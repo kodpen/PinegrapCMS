@@ -646,6 +646,35 @@ function pg_visitor_partition_drop_run($before, $deadline)
 }
 
 /**
+ * Whether pmax holds more visits than REORGANIZE PARTITION may copy while
+ * every visit waits: the months are then not opened in place, and the
+ * copy-and-rename move (pg_visitor_move_kind()) brings them back.
+ *
+ * No database access.
+ *
+ * @param int $rows pg_visitor_partition_overflow_rows()
+ * @return bool
+ */
+function pg_visitor_partition_overflow_full($rows)
+{
+    return (int) $rows > PG_VISITOR_PARTITION_OVERFLOW_MAX_ROWS;
+}
+
+/**
+ * The visits in pmax of $table, counted up to one past
+ * PG_VISITOR_PARTITION_OVERFLOW_MAX_ROWS, which is all that is needed to
+ * know whether it is full.
+ *
+ * @param string $table
+ * @return int
+ */
+function pg_visitor_partition_overflow_rows($table = 'visitors')
+{
+    return pg_visitor_move_number(
+        "SELECT COUNT(*) FROM (SELECT 1 FROM `" . str_replace('`', '', (string) $table) . "` PARTITION (`" . PG_VISITOR_PARTITION_OVERFLOW . "`) LIMIT " . (PG_VISITOR_PARTITION_OVERFLOW_MAX_ROWS + 1) . ") AS visitor_rows");
+}
+
+/**
  * The file that remembers the last look at the coming months.
  *
  * @return string
@@ -740,7 +769,9 @@ function pg_visitor_partition_failure_new($previous, $error)
  * the table is held. Visits that landed in pmax are copied into the new
  * months while every visit waits, so a pmax of more than
  * PG_VISITOR_PARTITION_OVERFLOW_MAX_ROWS rows is left as it is: those visits
- * stay recorded there, and the cleanup removes them a chunk at a time.
+ * stay recorded there, and the general job's copy-and-rename move
+ * (pg_visitor_move_run(), kind 'split') builds the table again with its
+ * months, without holding the visits.
  *
  * Takes the cleanup's lock, so it never runs during the cleanup, the move or
  * the rebuild.
@@ -782,10 +813,9 @@ function pg_visitor_partition_open_run()
             $last['state'] = 'ready';
         } else {
 
-            $last['overflow'] = pg_visitor_move_number(
-                "SELECT COUNT(*) FROM (SELECT 1 FROM visitors PARTITION (`" . PG_VISITOR_PARTITION_OVERFLOW . "`) LIMIT " . (PG_VISITOR_PARTITION_OVERFLOW_MAX_ROWS + 1) . ") AS visitor_rows");
+            $last['overflow'] = pg_visitor_partition_overflow_rows('visitors');
 
-            if ($last['overflow'] > PG_VISITOR_PARTITION_OVERFLOW_MAX_ROWS) {
+            if (pg_visitor_partition_overflow_full($last['overflow'])) {
                 $last['state'] = 'waiting';
                 $last['reason'] = 'overflow';
             } else {
@@ -872,7 +902,7 @@ function pg_visitor_partition_text($layout, $engine, $support)
 
         if (($last['state'] === 'waiting') && ($last['reason'] === 'overflow')) {
             $text .= '. ' . lang(array(
-                'string' => '{var:1}+ visits are past the last month, so no new month is opened; they are kept and removed a chunk at a time.',
+                'string' => '{var:1}+ visits are past the last month, too many to open the new months in place; the general job copies the table into one with its months, which brings them back.',
                 'vars' => array(pg_format_number(PG_VISITOR_PARTITION_OVERFLOW_MAX_ROWS, 0)),
             ));
         } elseif ($last['state'] === 'failed') {

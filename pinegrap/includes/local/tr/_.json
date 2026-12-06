@@ -2743,6 +2743,7 @@
     "{var:1}+ file(s) from the archive were not written. The installation is now partially updated and should be repaired.": "Arşivdeki {var:1}+ dosya yazılamadı. Kurulum şimdi kısmen güncellendi ve onarılmalı.",
     "{var:1}+ file(s) were not written (for example: {var:2}). The installation is partially updated: run the update again, or Settings › Jobs › Repair Software in the control panel.": "{var:1}+ dosya yazılamadı (örneğin: {var:2}). Kurulum kısmen güncellendi: güncellemeyi yeniden çalıştırın ya da kontrol panelinde Ayarlar › İşler › Yazılımı Onar'ı kullanın.",
     "{var:1}+ visits are past the last month, so no new month is opened; they are kept and removed a chunk at a time.": "{var:1}+ ziyaret son ayın ötesinde olduğu için yeni ay açılmadı; bu kayıtlar tutulur ve parça parça silinir.",
+    "{var:1}+ visits are past the last month, too many to open the new months in place; the general job copies the table into one with its months, which brings them back.": "{var:1}+ ziyaret son ayın ötesinde; yeni ayları yerinde açmak için çok fazla. Genel görev tabloyu aylarıyla birlikte yeni bir tabloya kopyalar ve aylar böylece geri gelir.",
     "{var:1}+ → %{var:2}": "{var:1}+ → %{var:2}",
     "{var:1}+ → {var:2}": "{var:1}+ → {var:2}",
     "{var:1}, after": "{var:1}, sonra",
