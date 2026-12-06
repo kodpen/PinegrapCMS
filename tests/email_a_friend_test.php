@@ -52,3 +52,19 @@ function test_eaf_handler_list_fields_count_as_not_given()
 		pg_assert_true(preg_match("/pg_liveform_single_values\\(\\\$liveform, array\\([^)]*'" . $field . "'/", $page) === 1, $field);
 	}
 }
+
+// A mail that could not be sent takes the visitor back to the form with a
+// message, instead of on to the page that says it was sent.
+function test_eaf_handler_mail_failure_returns_to_the_form()
+{
+	$page = pg_test_eaf_handler_source();
+
+	pg_assert_true(preg_match('/\$sent\s*=\s*email\(array\(/', $page) === 1);
+
+	$failed = strpos($page, 'if (!$sent)');
+	$next = strpos($page, 'SELECT next_page_id');
+
+	pg_assert_true($failed !== false);
+	pg_assert_true($failed < $next);
+	pg_assert_true(strpos($page, "lang('The e-mail could not be sent. Please try again later.')", $failed) !== false);
+}

@@ -159,13 +159,21 @@ $body .=
 // however this caused issues with mail providers using DMARC (e.g. Yahoo, AOL),
 // so we now send it from this site's info and add a reply to for the submitter.
 
-email(array(
+$sent = email(array(
     'to' => $to,
     'from_name' => ORGANIZATION_NAME,
     'from_email_address' => EMAIL_ADDRESS,
     'reply_to' => $from_email_address,
     'subject' => $subject,
     'body' => $body));
+
+// email() logs why it failed; the visitor goes back to the form with a
+// message instead of on to the page that says the link was sent.
+if (!$sent) {
+    $liveform->mark_error('', lang('The e-mail could not be sent. Please try again later.'));
+    header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . get_page_name($liveform->get_field_value('current_page_id')));
+    exit();
+}
 
 // log that the user e-mailed a page to a friend
 log_activity(pg_log_lang(array('string' => '{var:1} e-mailed a link ({var:2}) to a friend', 'vars' => array($from_email_address, $link_url))), $_SESSION['sessionusername']);
