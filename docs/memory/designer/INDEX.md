@@ -309,6 +309,7 @@
 - design-template-marina-pages.md: Marina template 2.0.0: home, berths, the kind pages and arriving on the Marina blocks: the builders, each page's composition, motion, what left, the test
 - design-template-marina.md: Marina template (pinegrap-marina): kinds of berth, rates as words, Charter Boats and Events collections, berth requests, charter enquiries, event entries, no shop, pmn- look, tests.
 - design-template-market-reviews-favourites.md: Marketplace template 1.1.0 (TR6): product reviews with stars under every product, the Favourites page and its links, the market's Google reviews under the home page's promises, its features
+- design-template-market-theme.md: Marketplace template 1.1.1 (market-1): what was fixed so its pages follow the palette and the look, what keeps a fixed colour and why, what was opened on a sandbox, the tests
 - design-template-market.md: Marketplace template (pinegrap-market): makers as a Sellers collection beside the store's catalog, one cart, maker applications and order help followed from the account, pmk- look, tests.
 - design-template-museum-pages.md: Museum template 2.0.0: home, exhibitions and collection on the Museum blocks: the builders, each page's composition, motion, what left, the test
 - design-template-museum-refresh.md: Museum 2.1.0 (TR36): museum calendar, dated admission tickets, membership tiers that renew membership, gift product and page, accessibility statement, volunteering form, rated exhibition reviews
@@ -341,6 +342,7 @@
 - design-template-portfolio-theme.md: Portfolio template 1.0.4 (portfolio-1): what was fixed so its pages follow the palette and the look, what keeps a fixed colour and why, what was opened on a sandbox, the test
 - design-template-portfolio.md: Web Designer Portfolio template (pinegrap-portfolio): case studies as a collection, services with three packages, a project brief followed from the account, pdp- look, tests.
 - design-template-realestate-booking-map.md: Real Estate template 1.1.0 (TR5, #13413): a viewing booked at a free time on book_online beside the request, the Map of places over the Office Places list, features, sample viewings
+- design-template-realestate-pages.md: Real Estate template 1.2.0 (realestate-2): home, lists, listing page, neighbourhoods and area pages on the realestate- block family, motion, what was left out, the sandbox check
 - design-template-realestate-theme.md: Real Estate template 1.1.1 (realestate-1): what was fixed so its pages follow the palette and the look, what keeps a fixed colour and why, what was opened on a sandbox, the tests
 - design-template-realestate.md: Real Estate Agency template (pinegrap-realestate): listings as a collection, neighbourhoods, agents, viewing and valuation requests followed from the account, pre- look, tests.
 - design-template-record-schema.md: What the built-in design templates preset for record pages: Item page (ItemPage) on every non-article collection form, sample photos ending in .jpg so sample records carry a picture (TP1)
@@ -351,8 +353,9 @@
 - design-template-restaurant-gift-cards-map.md: Restaurant template 1.1.0 (TR18): two gift card products, reviews with stars on a voucher's page, the Map of places over the Restaurant Places list on the getting-here page, its features
 - design-template-restaurant-pages.md: Restaurant template 2.0.0: home, tasting menus, chef's table and reservation on the Restaurant blocks, motion on the menu, events, wine and private dining; builders, limits, test
 - design-template-restaurant.md: Restaurant template (pinegrap-restaurant): menu and events as collections, reservation requests, chef's table, private dining enquiries, gift cards and vouchers in the shop, the map, prt- look, tests.
+- design-template-salon-pages.md: Beauty Salon template 1.4.0 (salon-2): the home on the In Today Hero and Treatment Timeline, aftercare on the services page, motion on the signature pages, what stayed, the theme check, the test
 - design-template-salon-shop-map.md: Salon template 1.3.0 (TR1): gift cards sold with the shop on the services page, the Map of places block over the Salon Places list on the contact page, its features, why the walk-in queue is left out
-- design-template-salon-theme.md: Beauty Salon template 1.3.1 (salon-1): what was fixed so its pages follow the palette and the look, what keeps a fixed colour and why, what was not opened, the test
+- design-template-salon-theme.md: Beauty Salon template 1.3.1 (salon-1) and 1.4.0: what was fixed so its pages follow the palette and the look, what keeps a fixed colour and why, what was not opened, the test
 - design-template-salon-words.md: Beauty Salon template wording (1.1.1, #4807): hizmet and randevu, own keys for the booking field, staff shortcut and statuses, e-posta page names; sample days and times fit the opening hours (#4944).
 - design-template-salon.md: Beauty Salon template (pinegrap-salon): its parts folder, the booking on the Clinic's request pattern, what is not built, the psl- look, tests.
 - design-template-school-calendar-learning.md: Private School 2.1.0 (TR42): school calendar with a page per date, home learning on the course blocks in a learning folder, accessibility statement, features
@@ -474,6 +477,7 @@
 - designer-blocks-listen.md: The listen- block family (Listen group): the "Listen" block that reads the article aloud in the visitor's browser; its buttons, canvas and Preview, the d-flex trap, what is left out
 - designer-blocks-map.md: The map of the "Map of places" block (#10581): the Maps switch and its tiles in Site Settings, Features, consent before any tile, the vendored Leaflet, the Firewall copy line, headers unchanged [decision: decisions-made-product-64.md, decisions-made-product-65.md, decisions-made-product-74.md]
 - designer-blocks-marina.md: The Marina block family (marina- prefix, its own palette group): the pontoon plan and the arrival by sea, the blocks a marina places instead of adding, its pg-marina-* rules, its test
+- designer-blocks-market.md: Marketplace block family (market-, own group): makers' hero with tagged pieces, maker spotlight, one cart basket; blocks placed instead; test
 - designer-blocks-museum.md: The Museum block family (museum- prefix, own palette group): exhibition hero, look closer, highlights trail; general blocks placed instead; rules, test
 - designer-blocks-music.md: The Music block family (music- prefix, own palette group): release hero, tour dates, press kit; general blocks placed instead; rules, test
 - designer-blocks-new-family.md: How a new block family is added to the Blocks palette: search first, copy the sample family file, labels and colours, the Node test, its memory file and families line

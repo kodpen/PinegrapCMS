@@ -485,6 +485,7 @@
 - bug-hunt-areas-shipping-carriers.md: The shipping carriers bug hunt (2026-12-01, #12700): UPS, FedEx and USPS in carrier_api.php, their callers in shipping.php and their settings screens; read clean, no fault fixed, screens not opened
 - bug-hunt-areas-shipping-containers.md: Bug hunt of the shipping containers (2026-12-06, #14024): Create/Edit Container, All Containers, delete, and the checkout packing that reads a container; what it fixed and what read clean
 - bug-hunt-areas-shipping-import.md: The bug hunt of Mark Shipped Selected and the Import Tracking Numbers CSV (area 89, 2026-12-04): what was fixed, the issue opened, what was read clean
+- bug-hunt-areas-shipping-method-widget.md: Bug hunt of the Shipping Method system widget (2026-12-06): recipient address district and country name, widget flags inside a method row; what read clean
 - bug-hunt-areas-shipping-rates.md: The bug hunt of shipping rates (area 34, 2026-11-24): zones, base rate bands, free shipping offers, a method for an address it does not serve; three faults fixed, what was read clean
 - bug-hunt-areas-shipping-screens.md: Bug hunt of the Shipping Methods and Zones screens after SM1 and SZ1 (2026-12-02): No zone and No country marks, fee help, lists, quick edit, delete confirmations
 - bug-hunt-areas-shippo-driver.md: Bug hunt of the Shippo label driver (2026-12-05, #13665): four faults fixed (rate currency, asked service, ZPL reprint, refusal lists), what was read clean, what was left
