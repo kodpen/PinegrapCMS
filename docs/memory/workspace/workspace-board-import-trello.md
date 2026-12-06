@@ -27,4 +27,4 @@ description: A Trello board's JSON export read as a new channel's board (BD6 fir
 ## Where is the write?
 - The window, the `import` and `finish` steps and the summary line: `workspace-board-import-write.md` (BD6 second part).
 
-Related: docs/memory/workspace/workspace-board-import-write.md, docs/memory/plans/workspace-board-depth-import.md, docs/memory/workspace/workspace-notes-import.md, docs/memory/workspace/workspace-board-columns.md, docs/memory/workspace/workspace-task-labels.md
+Related: docs/memory/workspace/workspace-board-import-write.md, docs/memory/workspace/workspace-board-trello-compare.md, docs/memory/workspace/workspace-notes-import.md, docs/memory/workspace/workspace-board-columns.md, docs/memory/workspace/workspace-task-labels.md

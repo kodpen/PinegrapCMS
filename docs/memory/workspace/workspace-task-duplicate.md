@@ -19,4 +19,4 @@ description: "Duplicate" in a task's menu (BD9): opens New task filled from the 
 ## What is still to wire?
 - The action already returns `labels` (when `ws_task_labels_map()` exists, BD4) and `stage_id` (BD1's `ws_tasks.stage_id`). The New task form reads neither yet: BD3 (column in the drawer) and BD5 (labels in the drawer) make it read `defaults.stage_id` and `defaults.labels`.
 
-Related: docs/memory/plans/workspace-board-depth-card.md, docs/memory/workspace/workspace-checklist-to-task.md
+Related: docs/memory/workspace/workspace-board-places.md, docs/memory/workspace/workspace-checklist-to-task.md

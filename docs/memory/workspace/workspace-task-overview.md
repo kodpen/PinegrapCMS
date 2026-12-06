@@ -5,7 +5,7 @@ description: The workspace-task-* files as a whole: which file answers which que
 
 ## What does this cluster cover?
 - One Workspace task as a record: how it is opened and saved, what it carries beside its fields (labels, files, cover) and the guards around its dates, timer and reminders.
-- The channel's board columns are not here: `workspace-board-*` and the plan `plans/workspace-board-depth.md` (BD1 columns, BD4 labels, BD7 files and cover, BD9 duplicate).
+- The channel's board columns are not here: `workspace-board-*`, start `workspace-board-overview.md` (columns, labels, files and cover, sub-tasks, Duplicate, own fields).
 
 ## Which file answers what?
 - Reading a task in the drawer: the drawing `workspace-task-read-drawing.md`, the page and New task's fields `workspace-task-read-page.md`, which answer draws after a save `workspace-task-read-saves.md` (#12491).

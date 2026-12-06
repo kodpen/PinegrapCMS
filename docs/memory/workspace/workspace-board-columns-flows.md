@@ -20,4 +20,4 @@ description: Board columns in Flows (start filter "A task comes to a column", th
 ## What does the template screen show?
 - `workspace_template.php` draws a "Board columns" card above Tasks when the body's columns hold together (`ws_template_columns_rows()`): each a `.ws-stage-chip` with its tone's dot, then the status where the name does not say it and "at most n tasks". Not edited there; a board's columns are changed on the board.
 
-Related: docs/memory/workspace/workspace-board-columns-api.md, docs/memory/workspace/workspace-channel-board-rules.md, docs/memory/plans/workspace-board-depth-stages.md
+Related: docs/memory/workspace/workspace-board-columns-api.md, docs/memory/workspace/workspace-channel-board-rules.md, docs/memory/workspace/workspace-board-columns.md

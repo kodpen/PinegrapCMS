@@ -28,6 +28,6 @@ description: Task labels: ws_labels and ws_task_labels, team and channel labels,
 - Site Settings > Team and working hours: the row "Labels" (`pgset-ws-labels`) lists the team's labels, a drawer each (`pgset-ws-label-<id>`, Name and Tone, `ws_label_save`), the archive button `ws_label_archive`. A channel's own labels are not listed there.
 
 ## What is left for BD5?
-- The drawer's "Labels" row and picker, chips on cards and rows, "Filter" by label, "By label" grouping, `#name` in `/task`, Flows, templates, export (`plans/workspace-board-depth-labels.md`).
+- The drawer's "Labels" row and picker, chips on cards and rows, "Filter" by label, "By label" grouping, `#name` in `/task`, Flows, templates, export (`workspace-task-labels-screens.md`).
 
-Related: docs/memory/plans/workspace-board-depth-labels.md, docs/memory/workspace/workspace-team-settings.md
+Related: docs/memory/workspace/workspace-task-labels-screens.md, docs/memory/workspace/workspace-team-settings.md

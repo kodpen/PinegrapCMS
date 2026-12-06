@@ -19,4 +19,4 @@ description: A staged Trello board written as a new channel (BD6 second part): t
 - The place in `write.json` moves before a card is written, so a request that dies leaves at most one card half made and none twice.
 - Step `finish`: the system line "Brought in from the Trello board …: n tasks in m columns, labels, comments." plus cards or labels that failed and archived cards left out; the stage goes. Site Log line when the channel is made. No webhook event of its own.
 
-Related: docs/memory/workspace/workspace-board-import-trello.md, docs/memory/plans/workspace-board-depth-import.md, docs/memory/workspace/workspace-board-depth-drawing.md
+Related: docs/memory/workspace/workspace-board-import-trello.md, docs/memory/workspace/workspace-board-import-trello.md, docs/memory/workspace/workspace-board-depth-drawing.md

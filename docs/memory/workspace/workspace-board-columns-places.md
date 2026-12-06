@@ -3,7 +3,7 @@ name: workspace-board-columns-places
 description: Where a task shows its channel's own board column outside the board (BD3): drawer status control and menu, task rows, My Tasks, cards outside their column, the task card message
 ---
 ## Which fields carry it?
-- Plan step BD3, first PR #13462 (`plans/workspace-board-depth-stages.md`). `ws_task_brief()` adds `stage_tone` and `stage_chip` (`ws_task_stage_brief_fields()`); task events keep only `stage_id` and `stage_name`. `stage_chip` (`ws_channel_stage_chip()`) is the column's name, '' when the channel made none or the column is named as its status (letter case aside).
+- Plan step BD3, first PR #13462 (`workspace-board-columns.md`). `ws_task_brief()` adds `stage_tone` and `stage_chip` (`ws_task_stage_brief_fields()`); task events keep only `stage_id` and `stage_name`. `stage_chip` (`ws_channel_stage_chip()`) is the column's name, '' when the channel made none or the column is named as its status (letter case aside).
 
 ## How do the screens show it?
 - Task drawer: the status pill reads the column's name with its dot in the column's tone. Its menu comes from `stage_menu` of `ws_task_detail()` (`ws_channel_stage_menu()`): a status with two or more columns is a capital group label over its rows, one with a single column shows that row alone; empty with no own columns, so the five statuses show.
@@ -13,4 +13,4 @@ description: Where a task shows its channel's own board column outside the board
 - Channel export: a task's line reads "Copy (In progress)" where the column's chip has a name (`ws_channel_export_task_line()`, key `column`).
 - Flows, the board rule line by column and the template screen: `workspace-board-columns-flows.md`.
 
-Related: docs/memory/workspace/workspace-board-columns.md, docs/memory/workspace/workspace-board-columns-api.md, docs/memory/plans/workspace-board-depth-places.md
+Related: docs/memory/workspace/workspace-board-columns.md, docs/memory/workspace/workspace-board-columns-api.md, docs/memory/workspace/workspace-board-places.md
