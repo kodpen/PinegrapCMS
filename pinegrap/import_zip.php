@@ -166,6 +166,13 @@ if (!$_POST) {
     // to keep track of which items were actually created.
     $imported_items = array();
 
+    // The files this import wrote, by id. With a tag, two entries of one name
+    // in different folders (images/logo.png, blog/images/logo.png) want the
+    // same tagged name: the second must not take the first for an old file
+    // and rename it to a backup, or the first one's references end on the
+    // second one's bytes.
+    $imported_file_ids = array();
+
     // A zip is a stranger's directory listing: whoever made it chose the
     // names. Anything the web server would run or read as its own settings
     // is left in the archive, and the notice at the end says how many were.
@@ -532,6 +539,12 @@ if (!$_POST) {
                         design
                     FROM files WHERE name = '" . e($name) . "'");
 
+                // A file this import wrote is no old file: the new one takes a
+                // name of its own below.
+                if ($old_file && isset($imported_file_ids[(int) $old_file['id']])) {
+                    $old_file = false;
+                }
+
                 // If an old file was found, then rename it.
                 if ($old_file) {
 
@@ -628,6 +641,7 @@ if (!$_POST) {
                     UNIX_TIMESTAMP())");
 
             $file_id = mysqli_insert_id(db::$con);
+            $imported_file_ids[(int) $file_id] = true;
 
             $imported_items[$url] = array(
                 'url' => $url,
