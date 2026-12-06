@@ -281,11 +281,24 @@ function pg_sw_finish_strip_carriers($html, $nonce = null)
     return $out . substr($html, $pos);
 }
 
-// Whether a record holds a value condition of this request, so its edit
-// pencil waits for the pass (pg_sw_add_edit_chip()).
+// Whether a record's edit pencil waits for the pass (pg_sw_add_edit_chip()):
+// the record holds a value condition of this request, or, while a widget
+// renders, a pg-hide-if-empty element the pass may still drop: in a kind
+// whose mark the pass judges (stage 4) any, in the others one around a
+// list, which the rerun drops when the list comes out empty. Put in at
+// once, the pencil went with an empty marked first element judged by its
+// value element, and kept one without a value element standing as if it
+// were content.
 function pg_sw_finish_holds_condition($html)
 {
-    return is_string($html) && strpos($html, '<!--pg-if:' . pg_sw_marker_nonce() . ':') !== false;
+    if (!is_string($html)) return false;
+    $nonce = pg_sw_marker_nonce();
+    if (strpos($html, '<!--pg-if:' . $nonce . ':') !== false) return true;
+    if (strpos($html, 'pg-hide-if-empty') === false) return false;
+    $scope = pg_sw_finish_scope();
+    if ($scope === null) return false;
+    return !in_array($scope['kind'], pg_sw_finish_judged_kinds(), true)
+        || strpos($html, '<!--pg-list:' . $nonce . ':') !== false;
 }
 
 // A record's edit pencil, kept for the pass: the record between two pencil
