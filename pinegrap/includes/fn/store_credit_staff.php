@@ -93,7 +93,8 @@ function pg_credit_staff_issue_input($amount_raw, $last_day_raw, $reason_raw, $n
  *
  * @param mixed $last_day_raw  Y-m-d, or empty for never
  * @param int   $now
- * @return int  unix time, 0 for never, -1 for an impossible or past day
+ * @return int  unix time, 0 for never, -1 for an impossible or past day or
+ *              one whose end gift_cards.expires_at cannot hold
  */
 function pg_credit_last_day_expires($last_day_raw, $now)
 {
@@ -112,7 +113,9 @@ function pg_credit_last_day_expires($last_day_raw, $now)
     $date->modify('+1 day');
     $expires = (int) $date->getTimestamp();
 
-    return ($expires <= (int) $now) ? -1 : $expires;
+    // gift_cards.expires_at is INT UNSIGNED: a later end would be clipped to
+    // 2106 or refused by the database.
+    return (($expires <= (int) $now) || ($expires > 4294967295)) ? -1 : $expires;
 }
 
 /**

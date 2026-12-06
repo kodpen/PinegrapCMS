@@ -50,6 +50,22 @@ function test_store_credit_staff_issue_last_day_runs_to_its_end()
 	pg_assert_same('date', pg_credit_staff_issue_input('5', '31.12.2026', 'x', $now)['error'], 'another format');
 }
 
+/**
+ * gift_cards.expires_at is INT UNSIGNED: a last day whose end it cannot hold
+ * (a year typed as 2206 for 2026) is refused as a date, not written clipped
+ * to 2106 or failed with "could not be written".
+ */
+function test_store_credit_staff_issue_last_day_fits_the_column()
+{
+	$now = mktime(12, 0, 0, 11, 4, 2026);
+
+	pg_assert_same('date', pg_credit_staff_issue_input('5', '2206-11-04', 'x', $now)['error'], 'past what expires_at holds');
+	pg_assert_same(-1, pg_credit_last_day_expires('9999-12-31', $now), 'the shared reader refuses it too');
+
+	$last = date('Y-m-d', 4294967295 - 86400);
+	pg_assert_same('', pg_credit_staff_issue_input('5', $last, 'x', $now)['error'], 'the last day the column can still end');
+}
+
 function test_store_credit_staff_issue_needs_a_reason()
 {
 	$now = mktime(12, 0, 0, 11, 4, 2026);
