@@ -139,7 +139,7 @@ function db_q_contacts_forms_test_files()
 		'import_contacts.php' => 4,
 		'add_field.php' => 2,
 		'includes/forms/field_form.php' => 10,
-		'delete_fields.php' => 8,
+		'delete_fields.php' => 6,
 		'includes/fn/submitted_form_writes.php' => 7,
 		'import_submitted_forms.php' => 6,
 		'edit_theme_file.php' => 4,
