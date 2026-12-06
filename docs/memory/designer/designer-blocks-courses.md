@@ -4,7 +4,7 @@ description: The Online Courses block family (courses- prefix, own palette group
 ---
 
 ## Where does it live?
-- `assets/js/style_designer_blocks_courses.js`, one `StyleDesigner.registerBlockFamily()` call ([[designer-block-family-files]]); prefix `courses-`, palette group "Online Courses" (`bi-mortarboard`). Built in the Online Courses template's polishing round (`plans/design-template-own-looks-order.md`, `courses-1`, PR #14066); usable by any online school. The template's pages place it from `courses-2`.
+- `assets/js/style_designer_blocks_courses.js`, one `StyleDesigner.registerBlockFamily()` call ([[designer-block-family-files]]); prefix `courses-`, palette group "Online Courses" (`bi-mortarboard`). Built in the Online Courses template's polishing round (`plans/design-template-own-looks-order.md`, `courses-1`, PR #14066); usable by any online school. The template places both since 1.3.0 (`courses-2`): the hero on its home, the syllabus on each course page ([[design-template-courses-pages]]).
 - It is not the `course-` family (`style_designer_blocks_course.js`, group "Courses"): those are the member's progress, lessons, Mark as done and My courses, filled from the member's data ([[designer-blocks-course]]). This family holds plain palette blocks with sample content.
 
 ## Which blocks does it hold?
