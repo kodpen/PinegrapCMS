@@ -498,3 +498,18 @@ function test_carrier_labels_decide_auto_label()
 	$driver_off = pg_label_settings_decide('pgtestship', $fields, $post, carrier_labels_test_stored($values, array('api_secret' => 's'), true), 5000);
 	pg_assert_false(isset($driver_off['values']['auto_label']));
 }
+
+// The format a label is fetched again in: the one the label was made in, else
+// the account's Label Format, else the driver's first.
+function test_carrier_labels_fetch_format_follows_the_account()
+{
+	$info = array('formats' => array('pdf', 'zpl'));
+
+	pg_assert_same('zpl', pg_label_fetch_format($info, array('label_format' => 'zpl')), 'the account asks for ZPL');
+	pg_assert_same('pdf', pg_label_fetch_format($info, array('label_format' => 'zpl'), 'pdf'), 'the label was made as a PDF');
+	pg_assert_same('zpl', pg_label_fetch_format($info, array('label_format' => 'zpl'), ''), 'a label kept without a document');
+	pg_assert_same('pdf', pg_label_fetch_format($info, array('label_format' => 'png')), 'a format the driver does not give');
+	pg_assert_same('pdf', pg_label_fetch_format($info, array()));
+	pg_assert_same('svg', pg_label_fetch_format(array('formats' => array('svg')), array('label_format' => 'zpl')));
+	pg_assert_same('pdf', pg_label_fetch_format(array('formats' => array()), array()));
+}

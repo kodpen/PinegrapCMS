@@ -433,10 +433,13 @@ function ws_assist_api_changes_propose($params)
 
     api_dry_run_stop('proposed', 'workspace_assist_job_changes', array('job_id' => (int) $job['id'], 'changes' => count($checked['rows'])));
 
-    $request = db_item("SELECT * FROM ws_ai_requests WHERE id = '" . (int) $job['request_id'] . "'");
+    // Kept under the job's open request, so a further request's changes
+    // replace the ones waiting for the same records (ws_assist_replace_older());
+    // they are logged here, not again when the request is answered.
+    $request = db_item("SELECT * FROM ws_ai_requests WHERE assist_job_id = '" . (int) $job['id'] . "' AND status IN ('queued', 'sent', 'running') ORDER BY id DESC LIMIT 1");
 
     if (!is_array($request)) {
-        $request = array('id' => (int) $job['request_id'], 'channel_id' => (int) $job['channel_id'], 'requested_by' => (int) $actor['id']);
+        $request = array('id' => 0, 'channel_id' => (int) $job['channel_id'], 'requested_by' => (int) $actor['id']);
     }
 
     $request['assist_job_id'] = (int) $job['id'];

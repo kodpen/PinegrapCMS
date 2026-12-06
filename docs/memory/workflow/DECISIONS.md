@@ -385,6 +385,16 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-17.md: WebP at a picture's own address: default, convert doors, editor export (2026-11-01)
 - decisions-made-product-17.md: The new dashboard: storage, visitor map, daily summary, role default and lock (2026-11-01)
 - decisions-made-product-17.md: Address place lists: the Turkish district list, an unknown district, other countries (2026-11-01)
+- decisions-made-product-170.md: Where are the rules and the earlier parts?
+- decisions-made-product-170.md: How does a site search term read a capital I? (architect, 2026-12-06, agent channel message 745, #13804)
+- decisions-made-product-170.md: Does the coordinator's Pause free a volunteer's coming places? (architect, 2026-12-06, agent channel message 745, #13805)
+- decisions-made-product-170.md: When does a waiting volunteer who comes to fit later get a free place? (architect, 2026-12-06, agent channel message 745, #13806)
+- decisions-made-product-170.md: What do they change for running sites?
+- decisions-made-product-171.md: Where are the rules and the earlier parts?
+- decisions-made-product-171.md: Who removes the revisions of a page id that is used again? (architect, 2026-12-06, agent channel message 745, #13808)
+- decisions-made-product-171.md: How does a visitors table get its months back when pmax is full? (architect, 2026-12-06, agent channel message 745, #13810)
+- decisions-made-product-171.md: Which layout does "Convert to design elements" take when the page's own file is not drawn? (architect, 2026-12-06, agent channel message 745, #13790)
+- decisions-made-product-171.md: What do they change for running sites?
 - decisions-made-product-18.md: Where are the rules and the earlier parts?
 - decisions-made-product-18.md: Search and audits: one screen, defaults, the editor's accessibility findings and measurements (2026-11-01)
 - decisions-made-product-18.md: Image editor animation: presentation only in the editor, silent video (2026-11-01)
@@ -1256,6 +1266,11 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-workspace-60.md: What happens when a browser in one guest room opens another room's link? (owner, 2026-12-05, agent channel poll 53, message 647)
 - decisions-made-workspace-60.md: What does it change for running sites?
 - decisions-made-workspace-60.md: What are the architect's readings, not his words?
+- decisions-made-workspace-61.md: Where are the rules and the earlier parts?
+- decisions-made-workspace-61.md: Is the Board tab's third view "Timeline" built? (owner, 2026-12-06, agent channel poll 55, message 738)
+- decisions-made-workspace-61.md: What does it change for running sites?
+- decisions-made-workspace-61.md: What stays the owner's?
+- decisions-made-workspace-61.md: What are the architect's readings, not his words?
 - decisions-made-workspace-7.md: Where are the rules and the earlier parts?
 - decisions-made-workspace-7.md: How is an agent keyed, and what is a channel's memory? (owner, 2026-11-06)
 - decisions-made-workspace-7.md: May an agent edit or delete its messages in an agent channel?
@@ -1596,6 +1611,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - designer/form-feed-detail-access.md: A form list's ?rss=true item whose detail page is not public is a teaser (title, link, guid, pubDate, category; no description, no media), whoever asks; both feeds (#11462, bug #11440)
 - designer/form-list-filters-fail-closed.md: A form list filter on a missing field or unknown operator shows no record (page, feeds, sitemap, index); address filters unchanged; editor warning; unanswered lists use comments less than 1
 - designer/form-list-result-count.md: form_list_view ^^__result_count^^ (records matched, capped at max_results, grouped digits), the flags has_records / no_records, the count strip (empty loop area), canvas and installer preview
+- designer/form-try-canvas.md: "Try the form" on the canvas (board C3, FS4): the switch on a Custom Form's band, the part formtry and its pure runner PgFormTry, the 55 % fade while off, what is never saved
 - designer/help-centre-collections.md: Knowledge base (help centre): articles stay a collection; the ready "Help centre" set (Help Categories, Help Articles) with tab keys, field keys, pages and widgets for templates
 - designer/image-focus-overview.md: A picture's focus point ("Focus" in the options, "Set focus" on the canvas): why, what binds it, which file holds what
 - designer/layout-convert-widget-gap.md: What the layout converter does with a piece a page type's layout has and its widget lacks (LE10b to LE10d): a state, a carried setting, a page link, a second form or list; the guest button
@@ -2233,6 +2249,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/workspace-api-person-card.md: GET /workspace/channels/{id}/members/{user_id}, the person card of a channel in the API and MCP (api_person_card.php): what it returns, who may call it, seen only for a manager
 - workspace/workspace-api-sync-inbox.md: Keeping a Workspace app current through the API: GET /workspace/sync cursor marks, inbox deletions and reach changes for changed_since, hidden messages and touched_at, assistants carried on
 - workspace/workspace-assistant-keys.md: Create on the Claude and Pinegrap AI cards, Claude's "Reset secret": the row made, scopes, config link, who sees it, one-time window, a key never given a secret
+- workspace/workspace-board-depth-timeline-drawing.md: The drawing of the Board tab's "Timeline" view (plan workspace-board-depth, steps BD11 and BD14): one sheet of five boards with numbered lists; the measures it settles
 - workspace/workspace-bulk-create.md: Bulk product drafts (bulk.php action create, PR #2266): one 'bulk' card of up to 200 rows, checks, row place saved before the write, events, card, where a person's own rows come from
 - workspace/workspace-bulk-sources.md: A person's own bulk product drafts (bulk_sources.php): several lines under /create product, /create product answering or sent with a channel spreadsheet, the table reader, ws_bulk_create_card()
 - workspace/workspace-calendar-write-plans.md: A person's own plans written one way to their Google or Outlook calendar (calendar_sync.php, PC13): the My calendar switch, the second calendar, which plans, the body, off and deleted
@@ -2240,7 +2257,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/workspace-channel-board-automations.md: The Automations part of a channel's Board tab (BM5): the toolbar button and its count, a column's rule line, the drawer of Switch rows, a rule asking its answer, the last runs
 - workspace/workspace-channel-board-tab.md: A channel's one Board tab (BM1 #11555, BM2): Tasks and Board as one tab with the Board and List views, tasks only, the shared toolbar, the kept view, ?view=board/list/tasks, a room without the board
 - workspace/workspace-channel-catchup.md: Over a channel's conversation: the catch-up line (a quiet pill that never scrolls, #13399), Go to new messages, the pinned line, one row on a phone
-- workspace/workspace-channel-composer.md: The channel's writing box (C5): no hint line, marks behind Aa, the paperclip holding files only; on a phone the field on top and the tools with Send under it, the keyboard rules
+- workspace/workspace-channel-composer.md: The channel's writing box in the rounder look (RL4): round tools and Send; under 576 px "+", the pill field and Send, the tools in a bottom sheet; Aa, the paperclip, the keyboard rules
 - workspace/workspace-channel-decision-fold.md: A decision longer than about eight lines on a channel's Decisions tab is folded behind Show more / Show less (foldLong() in workspace.js, TD1)
 - workspace/workspace-channel-decisions-tab.md: The channel's Decisions tab draws each decision as a card of its own with a gap between them, not stacked like the conversation's messages
 - workspace/workspace-channel-drawing-rail.md: Boards 5 and 6 of the Workspace channel drawing (2026-12-05): the timeline's switch, shown wide and hidden on a phone at first, and a conversation whole on the screen filling the rail with no window

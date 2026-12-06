@@ -422,7 +422,7 @@ function test_workspace_composer_files_wiring()
 
 	pg_assert_contains('pasteFiles: function (files) { self.waitFiles(files); }', $composer, 'a paste waits');
 	pg_assert_contains("event.preventDefault();\n                        self.waitFiles(files);", $composer, 'the plain box\'s paste waits too');
-	pg_assert_contains("box.appendChild(self.waitBox);\n            box.appendChild(input);", $composer, 'the chips stand over the field');
+	pg_assert_true(strpos($composer, 'box.appendChild(self.waitBox);') < strpos($composer, 'box.appendChild(input);'), 'the chips stand over the field');
 	pg_assert_false(strpos($composer, 'uploadFiles(') !== false, 'the box posts no file itself');
 	pg_assert_contains('self.waitFiles(files);', $drop, 'a drop waits');
 	pg_assert_false(strpos($drop, 'uploadFiles(') !== false, 'a drop posts nothing');

@@ -4,18 +4,18 @@ description: Flow box "Complete with an assistant" (kind assist): settings, chec
 ---
 
 ## What is the box?
-- "Complete with an assistant" (kind `assist`, group and palette group "Assistant" after People) hands Pinegrap AI or a model assistant a job: an instruction, memory texts, one record or a list, by proposals a person decides. Code `includes/workspace/flow_assist_box.php` (prefix `ws_step_assist_`), tests `tests/workspace_flow_assist_box_test.php`.
-- Its jobs: `workspace-flows-assist-jobs.md`; its work card: `workspace-flows-assist-card.md`; its job record in the run view: `workspace-flows-assist-record.md`.
+- "Complete with an assistant" (kind `assist`, group and palette group "Assistant" after People) hands Pinegrap AI, Claude or a model assistant a job: an instruction, memory texts, one record or a list, by proposals a person decides. Code `includes/workspace/flow_assist_box.php` (prefix `ws_step_assist_`), tests `tests/workspace_flow_assist_box_test.php`.
+- Its jobs: `workspace-flows-assist-jobs.md`; its work card: `workspace-flows-assist-card.md`; its record in the run view: `workspace-flows-assist-record.md`. Claude: `workspace-flows-assist-claude.md`.
 
 ## Is it offered?
 - Yes: in the palette and Pinegrap AI's catalogue while `ws_assist_ready()` (the tables exist); not in Quick setup's groups (`ws_flow_quick_kinds_left_out()`: its Job tab is set on the canvas). No flow template uses it.
 
 ## Which settings? (`ws_step_assist_normalize()`, the only reader)
-- `assistant` `ai` or `model:<id>` ('' none), `mode` single|list, `instruction` (4,000, values), `memory` {kind none|general|selected|one|tag, ids (20 at most, one for one), tag}, `channel_id` (report), `source` (a source key), `filters` ({kind, days}), `resume` true, `per_run` 20 (1-50), `skip_same` true, `closes_in` 24 (1-720). The list: `workspace-flows-assist-list.md`.
+- `assistant` `ai`, `claude` or `model:<id>` ('' none), `mode` single|list, `instruction` (4,000, values), `memory` {kind none|general|selected|one|tag, ids (20 at most, one for one), tag}, `channel_id` (report), `source` (a source key), `filters` ({kind, days}), `resume` true, `per_run` 20 (1-50), `skip_same` true, `closes_in` 24 (1-720). The list: `workspace-flows-assist-list.md`.
 - The Limits and approval tab's keys (changes_max, time, steps, tokens, overlap, hours, live, quiet_nothing): `workspace-flows-assist-limits.md`; the constants of the file are their defaults and bounds.
 
 ## What does it check?
-- Pure (`_problems()`): assistant, instruction, the entries or tag its memory choice names, report channel. With rights (`_check()`): an assistant of `ws_step_assist_assistants()` (Pinegrap AI while `ws_ai_ready()`, model assistants allowed in a channel the person writes in), each memory entry there and readable, the general memory theirs, a channel they post in; over a list, a source whose kind the assistant's application may not read (`ws_step_assist_source_refusal()`).
+- Pure (`_problems()`): assistant, instruction, the entries or tag its memory choice names, report channel. With rights (`_check()`): an assistant of `ws_step_assist_assistants()` not `off` (Pinegrap AI while `ws_ai_ready()`, model assistants of a channel they write in, Claude), each memory entry there and readable, the general memory theirs, a channel they post in; over a list, a source whose kind the assistant's application may not read (`ws_step_assist_source_refusal()`).
 - Tier as `agent`; not a role-3 member kind; in `ws_flow_kinds_workspace()`; values held from non-editors.
 
 ## Arrows and values?

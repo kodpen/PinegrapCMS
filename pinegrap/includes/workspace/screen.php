@@ -66,6 +66,10 @@ function ws_js_strings()
         'archived_channels'      => lang('Archived channels'),
         'archived_readonly'      => lang('This channel is archived. It can be read but not written in.'),
         'attach'                 => lang('Attach a file'),
+        // The writing box's "+" on a phone and the lines of its sheet.
+        'box_tools'              => lang('Tools'),
+        'box_insert'             => lang('Insert'),
+        'box_format'             => lang('Format'),
         'audit_bar'              => lang('You are reading this private channel for inspection. The members were told; you cannot write in it.'),
         'audit_confirm'          => ws_js_template('Open #{var:1} for inspection? A line saying you opened it is written into the channel and the log.', 1),
         'audit_help'             => lang('Private channels you are not a member of. Opening one leaves a line in the channel and in the log, so the members know.'),

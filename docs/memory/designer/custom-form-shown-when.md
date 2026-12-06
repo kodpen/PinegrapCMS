@@ -23,7 +23,7 @@ module: custom_form
 
 ## Designer?
 - Form Field panel row "Show this field if" below "Require this field if": the condition rows of board C1 (`custom-form-condition-rows.md`), written on the field's lead control through `_cfRulesOf()` / `_cfWriteRules()`.
-- Canvas: the lead control's wrapper gets `sd-cf-shown-chip` with "Shown when <field>", the first condition's field, either shape (not drawn over a value-condition chip).
+- Canvas: the lead control's wrapper gets `sd-cf-shown-chip` with "Shown when <field>", the first condition's field, either shape (not drawn over a value-condition chip); the field's row is drawn at 55 % and "Try the form" acts out the rule (`form-try-canvas.md`).
 
 ## Tests?
 - `tests/custom_form_shown_when_test.php`: cleaning, verdict, hidden set with cascade, groups and a cycle, drawn attributes, parity of a rule-less control, script order, submission source, designer row.

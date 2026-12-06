@@ -12733,6 +12733,17 @@
 
         var pick = K.select(options, config.assistant || '');
 
+        // One that may not be chosen now (Claude before its connection is
+        // set up) stays in the list, dimmed, its reason beside its name.
+        lists.assistants.forEach(function (item) {
+            var option = item.off ? pick.querySelector('option[value="' + item.key + '"]') : null;
+
+            if (option) {
+                option.disabled = true;
+                option.textContent = item.name + ' · ' + item.off;
+            }
+        });
+
         pick.setAttribute('data-refocus', 'assist-who-' + node.id);
         pick.disabled = !state.edit || (options.length < 2);
         pick.addEventListener('change', function () {
@@ -14539,6 +14550,7 @@
 
             // As ws_step_assist_normalize() keeps an empty box; the report
             // goes to the flow's channel at first.
+            helpers = helpers.filter(function (item) { return !item.off; });
             config = { assistant: (helpers.length === 1) ? helpers[0].key : '', mode: 'single', instruction: '', memory: { kind: 'none', ids: [], tag: '' },
                 channel_id: homeChannelId(), source: '', filters: [], resume: true, per_run: 20, skip_same: true, closes_in: 24 };
         }

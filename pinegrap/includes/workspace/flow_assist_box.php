@@ -3,7 +3,7 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Workspace - the "Complete with an assistant" box of a flow (kind assist).
- * The box hands an assistant (Pinegrap AI or a model assistant the flow's
+ * The box hands an assistant (Pinegrap AI, Claude or a model assistant the flow's
  * editor may use) a job: an instruction, filled with the run's values, the
  * memory entries it reads whole, and one record or a list of records to look
  * at. The assistant proposes changes that a person decides on the work card
@@ -153,10 +153,10 @@ function ws_step_assist_normalize($config)
     $mode = (string) ($config['mode'] ?? '');
     $mode = in_array($mode, ws_step_assist_modes(), true) ? $mode : 'single';
 
-    // A Pinegrap AI or a model assistant, by its request key.
+    // Pinegrap AI, Claude or a model assistant, by its request key.
     $assistant = is_string($config['assistant'] ?? null) ? trim($config['assistant']) : '';
 
-    if (($assistant !== 'ai') && !preg_match('/^model:[1-9][0-9]{0,9}$/', $assistant)) {
+    if (($assistant !== 'ai') && ($assistant !== 'claude') && !preg_match('/^model:[1-9][0-9]{0,9}$/', $assistant)) {
         $assistant = '';
     }
 
@@ -427,11 +427,13 @@ function ws_step_assist_key_job($key)
 
 /**
  * The assistants the box offers a person: Pinegrap AI while it is set up,
- * and each model assistant allowed in a channel the person may write in
- * (ws_step_agent_form_list()). No other kind.
+ * each model assistant allowed in a channel the person may write in
+ * (ws_step_agent_form_list()), and Claude, dimmed with its reason (off)
+ * while the site's Claude connection is not set up (assist_claude.php).
+ * No other kind.
  *
  * @param array $viewer
- * @return array key => key, name, icon, meta (a counter, '' for none)
+ * @return array key => key, name, icon, meta (a counter, '' for none), off ('' when it may be chosen)
  */
 function ws_step_assist_assistants($viewer)
 {
@@ -445,15 +447,21 @@ function ws_step_assist_assistants($viewer)
             $meta = lang(array('string' => '{var:1} / {var:2} tokens today', 'vars' => array(number_format((int) $quota['used']), number_format((int) $quota['limit']))));
         }
 
-        $out['ai'] = array('key' => 'ai', 'name' => 'Pinegrap AI', 'icon' => 'bi-stars', 'meta' => $meta);
+        $out['ai'] = array('key' => 'ai', 'name' => 'Pinegrap AI', 'icon' => 'bi-stars', 'meta' => $meta, 'off' => '');
     }
 
     $allowed = array_column(function_exists('ws_step_agent_form_list') ? ws_step_agent_form_list($viewer) : array(), 'id');
 
     foreach ((function_exists('ws_agent_assistants') ? ws_agent_assistants() : array()) as $key => $assistant) {
         if ((strpos((string) $key, 'model:') === 0) && in_array((int) ($assistant['agent_id'] ?? 0), $allowed, true)) {
-            $out[$key] = array('key' => (string) $key, 'name' => (string) $assistant['name'], 'icon' => 'bi-robot', 'meta' => '');
+            $out[$key] = array('key' => (string) $key, 'name' => (string) $assistant['name'], 'icon' => 'bi-robot', 'meta' => '', 'off' => '');
         }
+    }
+
+    $claude = function_exists('ws_assist_claude_offered') ? ws_assist_claude_offered() : null;
+
+    if ($claude) {
+        $out['claude'] = $claude;
     }
 
     return $out;
@@ -557,7 +565,7 @@ function ws_step_assist_check($viewer, $config)
 
     $assistants = ws_step_assist_assistants($viewer);
 
-    if (!isset($assistants[$config['assistant']])) {
+    if (!isset($assistants[$config['assistant']]) || ((string) ($assistants[$config['assistant']]['off'] ?? '') !== '')) {
         return $fail(lang('You may not use that assistant here, or it is switched off.'));
     }
 
@@ -607,7 +615,8 @@ function ws_step_assist_check($viewer, $config)
     // must hold the read scope of the source's records.
     if ($config['mode'] === 'list') {
         $source = $sources[$config['source']];
-        $unread = ws_step_assist_source_refusal((string) $assistants[$config['assistant']]['name'], (string) $source['label'], (string) $source['type'], ws_step_assist_readable($viewer, $model));
+        $readable = ($config['assistant'] === 'claude') ? ws_assist_claude_readable($viewer) : ws_step_assist_readable($viewer, $model);
+        $unread = ws_step_assist_source_refusal((string) $assistants[$config['assistant']]['name'], (string) $source['label'], (string) $source['type'], $readable);
 
         if ($unread !== '') {
             return $fail($unread);
@@ -615,8 +624,8 @@ function ws_step_assist_check($viewer, $config)
     }
 
     // The assistant is asked in the report channel, so it must be allowed
-    // there: Pinegrap AI by the channel's rule, a model assistant by its row.
-    $allowed = $model ? ws_model_channel_allowed($model, $channel) : (($config['assistant'] === 'ai') && ws_ai_channel_allowed($channel));
+    // there.
+    $allowed = ws_step_assist_channel_allowed($config['assistant'], $model, $channel);
     $refusal = ws_step_assist_channel_refusal((string) $assistants[$config['assistant']]['name'], (string) $channel['name'], $allowed);
 
     if ($refusal !== '') {
@@ -673,6 +682,29 @@ function ws_step_assist_source_refusal($assistant, $label, $type, $readable)
     }
 
     return lang(array('string' => '{var:1} may not read {var:2}: its application has no permission for these records.', 'vars' => array((string) $assistant, (string) $label)));
+}
+
+/**
+ * May the assistant be asked in the report channel: Pinegrap AI by the
+ * channel's rule, Claude by the channel's Claude access, a model assistant
+ * by its row.
+ *
+ * @param string     $assistant ai, claude or model:<id>
+ * @param array|null $model     the model assistant's row
+ * @param array      $channel
+ * @return bool
+ */
+function ws_step_assist_channel_allowed($assistant, $model, $channel)
+{
+    if ($model) {
+        return ws_model_channel_allowed($model, $channel);
+    }
+
+    if ((string) $assistant === 'claude') {
+        return function_exists('ws_claude_channel_allowed') && ws_claude_channel_allowed($channel);
+    }
+
+    return ((string) $assistant === 'ai') && ws_ai_channel_allowed($channel);
 }
 
 /**

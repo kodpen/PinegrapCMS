@@ -22,7 +22,7 @@ module: custom_form
 ## Designer?
 - `_cfHolderSection(n)` / `_cfBindHolderSection()`: a section "Field group" or "Step" with the row "Show this group if" / "Show this step if", the C1 rows of `custom-form-condition-rows.md` (`_cfRuleRowsHtml()` with its own hint, `_cfBindRuleRows()` with a `holder`). Shown for a step break, or a box of the form holding two fields or more, or one that has a rule.
 - A step holding the Submit button warns in amber that the form cannot be sent while it is hidden.
-- Renaming a field or an option moves group and step rules too (`_cfRuleNodesOf()`). The canvas chip for groups and steps is FS4's.
+- Renaming a field or an option moves group and step rules too (`_cfRuleNodesOf()`). On the canvas a group or step with a rule carries the chip and the 55 % draw, and "Try the form" hides it (`form-try-canvas.md`).
 
 ## Tests?
 - `tests/custom_form_group_rule_test.php`: cleaning, the save (group, step, both, second container), hidden by group, by step and by both, a gone field, the drawn attributes, the scripts, the step count under Node, the designer wiring.

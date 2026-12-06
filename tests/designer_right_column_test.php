@@ -145,7 +145,8 @@ function test_designer_bottom_panel_form_by_width()
 }
 
 // The third part shows Styles unless the kept tab is still a tab in this
-// form: Attributes with two parts, HTML or Attributes with one.
+// form: Attributes with two parts, HTML or Attributes with one, the Console
+// in every form.
 function test_designer_bottom_panel_open_tab()
 {
 	$answer = designer_right_column_test_run(<<<'JS'
@@ -161,7 +162,7 @@ JS
 		return;
 	}
 
-	pg_assert_same(array('styles', 'styles', 'styles', 'attrs', 'styles', 'styles', 'html', 'attrs', 'styles', 'styles', 'styles'), $answer);
+	pg_assert_same(array('styles', 'styles', 'styles', 'attrs', 'styles', 'styles', 'html', 'attrs', 'styles', 'console', 'styles'), $answer);
 }
 
 // Widths that no longer fit are fitted: HTML gives way first, then

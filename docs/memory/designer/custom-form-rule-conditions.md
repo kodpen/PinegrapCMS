@@ -18,7 +18,7 @@ module: custom_form
 
 ## What does the site get?
 - `pg_cf_rule_attrs()`: a first-shape rule keeps `data-pg-shown-when` / `-answers` (and `data-pg-required-when` / `-answers`) byte for byte; a rule of conditions gets one `data-pg-shown-rule` / `data-pg-required-rule`, the rule as JSON with each field's id (its posted name) for its name, gone fields left out, nothing when none is left.
-- `pg_cf_validation_script()` inlines `assets/js/pg_form_rules.js` (`pg_cf_rules_script_source()`, comments stripped), which defines `window.PgFormRules` (`conds`, `condHolds`, `ruleHolds`), the twin of `pg_cf_rule_holds()`. Both attribute shapes go through it; FS4's "Try the form" is meant to use the same twin.
+- `pg_cf_validation_script()` inlines `assets/js/pg_form_rules.js` (`pg_cf_rules_script_source()`, comments stripped), which defines `window.PgFormRules` (`conds`, `condHolds`, `ruleHolds`), the twin of `pg_cf_rule_holds()`. Both attribute shapes go through it; "Try the form" on the canvas runs the same file (`form-try-canvas.md`).
 
 ## Tests?
 - `tests/fixtures/form_rules/vectors.json` is read by both twins: `tests/custom_form_rule_shape_test.php` runs the PHP and, under Node, the JS. Also each op, both joins, a cycle, a gone field, the drawn attributes and the parity of a first-shape rule.

@@ -766,6 +766,7 @@
     "Blocked accounts and servers": "Engellenen hesaplar ve sunucular",
     "Blocked bots": "Engellenen botlar",
     "Blocked by staff": "Personel tarafından engellendi",
+    "Blocked by the content security policy: {var:1}": "İçerik güvenliği politikası engelledi: {var:1}",
     "Blocked by the firewall": "Güvenlik duvarı engelliyor",
     "Blocked drain": "Tıkalı gider",
     "Blocked e-mail": "Engellenenler",

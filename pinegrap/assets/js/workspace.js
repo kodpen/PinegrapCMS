@@ -21771,7 +21771,10 @@
             self.statusLines = el('div', 'ws-person-status-lines');
             wrap.appendChild(self.statusLines);
 
-            var box = el('div', 'ws-composer');
+            // The rounder look's box (.pg-round): round icon buttons, Send the
+            // round filled one; under 576 px one row of "+", the pill field and
+            // Send or the microphone, the tools in the sheet "+" opens.
+            var box = el('div', 'ws-composer pg-round');
 
             // The keys the box leaves to the conversation: the picker's,
             // Tab in a command's arguments, Escape, and Arrow Up in an empty
@@ -21843,14 +21846,28 @@
             self.input = input;
 
             // The files waiting for Send over the field, then the field, then
-            // the row of tools with Send under it, on a phone as on a wide
-            // screen.
+            // the row of tools with Send under it. Under 576 px the stylesheet
+            // lays "+", the field and Send (or the microphone) on one row and
+            // the other tools wait in the sheet "+" opens (toolsSheet()).
             self.waitBox = el('div', 'ws-composer-files');
             self.waitBox.setAttribute('role', 'list');
             self.waitBox.setAttribute('aria-label', t('wait_files'));
             box.appendChild(self.waitBox);
+
+            var plus = button('pg-icon-button ws-composer-plus', '', 'bi-plus-lg', t('box_tools'));
+
+            plus.setAttribute('aria-haspopup', 'dialog');
+            plus.setAttribute('aria-expanded', 'false');
+            plus.addEventListener('click', function () { toolsSheet(); });
+            box.appendChild(plus);
             box.appendChild(input);
             self.drawWaiting();
+
+            // A tool's menu stands by the tool, or by "+" while the tool waits
+            // in the phone's sheet and has no place on screen.
+            function shownTool(node) {
+                return (node.getClientRects().length || !plus.getClientRects().length) ? node : plus;
+            }
 
             // The row under the box, in order: the inserts, then the box's own
             // marks and steps, then Send (or the microphone in its place).
@@ -21875,7 +21892,8 @@
             }
 
             attach.addEventListener('click', function (event) {
-                var box = attach.getBoundingClientRect();
+                var at = shownTool(attach);
+                var box = at.getBoundingClientRect();
 
                 if (!CFG.library) {
                     self.attach();
@@ -21883,7 +21901,7 @@
                 }
 
                 event.stopPropagation();
-                ctxFollow(attach);
+                ctxFollow(at);
                 ctxMenu(box.left, box.top - 6, [
                     { icon: 'bi-laptop', label: t('lib_from_device'), action: function () { self.attach(); } },
                     { icon: 'bi-folder2-open', label: t('lib_from_manager'), action: function () { self.attachFromLibrary(); } }
@@ -21909,10 +21927,11 @@
 
             var emoji = button('pg-icon-button pg-icon-button-sm', '', 'bi-emoji-smile', t('insert_emoji'));
             emoji.addEventListener('click', function (event) {
-                var box = emoji.getBoundingClientRect();
+                var at = shownTool(emoji);
+                var box = at.getBoundingClientRect();
 
                 event.stopPropagation();
-                ctxFollow(emoji);
+                ctxFollow(at);
                 emojiPicker(box.left, box.top - 6, function (picked) { self.insertText(picked); }, true);
             });
             parts.push(emoji);
@@ -21925,10 +21944,11 @@
             // more than a line.
             var insert = menuButton(button('pg-icon-button pg-icon-button-sm', '', 'bi-plus-circle', t('insert')));
             insert.addEventListener('click', function (event) {
-                var box = insert.getBoundingClientRect();
+                var at = shownTool(insert);
+                var box = at.getBoundingClientRect();
 
                 event.stopPropagation();
-                ctxFollow(insert);
+                ctxFollow(at);
                 ctxMenu(box.left, box.top - 6, [
                     // The "Add a table" window (workspace_table_window.js):
                     // a channel table, a small table in the message or an
@@ -22014,7 +22034,8 @@
             self.meterState = 'none';
             parts.push(self.meter, self.meterLive);
 
-            var send = button('pg-button pg-button-fill pg-button-sm', t('send'), 'bi-send');
+            // The round filled Send: its word is its name (title, aria-label).
+            var send = button('pg-button pg-button-fill pg-button-sm ws-send', '', 'bi-send', t('send'));
             send.addEventListener('click', function () { self.send(); });
             self.sendButton = send;
 
@@ -22104,6 +22125,80 @@
             box.appendChild(tools);
             wrap.appendChild(box);
             self.voiceSwap();
+
+            // The expanded box (Aa) shows its whole row under the field on a
+            // phone too: the box carries the state for the stylesheet.
+            if (self.rich) {
+                self.rich.watch(function (editor) {
+                    box.classList.toggle('is-expanded', !!editor.expanded);
+                });
+                box.classList.toggle('is-expanded', !!self.rich.expanded);
+            }
+
+            // The sheet "+" opens on a phone: the row's tools as worded lines,
+            // each running its tool once the sheet has closed (a closing
+            // drawer keeps the page inert, so the field could not take the
+            // focus before). A tool the row does not draw here is left out.
+            function toolsSheet() {
+                var lines = [
+                    { node: attach, icon: 'bi-paperclip', label: t('attach') },
+                    { node: direct ? null : mention, icon: 'bi-at', label: t('mention') },
+                    { node: CFG.talks ? null : record, icon: 'bi-hash', label: t('tag_record') },
+                    { node: emoji, icon: 'bi-emoji-smile', label: t('insert_emoji') },
+                    { node: insert, icon: 'bi-plus-circle', label: t('box_insert') },
+                    window.pgImageEditor ? { run: function () { self.newCanvas(false); }, icon: 'pg-design-canvas', label: t('canvas_new') } : null,
+                    { node: command, icon: 'bi-slash-square', label: t('commands') },
+                    { node: tools.querySelector('[data-ws-tool="expand"]'), icon: 'bi-type', label: t('box_format') },
+                    { node: (self.aiRewrite && !self.aiRewrite.classList.contains('d-none')) ? self.aiRewrite : null, icon: 'bi-stars', label: t('tool_ai_rewrite') }
+                ].filter(function (line) { return line && (line.run || line.node); });
+                var old = document.getElementById('ws-tools-sheet');
+
+                if (old) {
+                    old.remove();
+                }
+
+                var sheet = el('dialog', 'drawer drawer-bottom ws-tools-sheet pg-round');
+                var head = el('div', 'drawer-header');
+                var title = el('h5', 'drawer-title', t('box_tools'));
+                var close = button('pg-icon-button ms-auto', '', 'bi-x-lg', t('close'));
+                var list = el('div', 'drawer-body ws-tools-sheet-list');
+
+                sheet.id = 'ws-tools-sheet';
+                sheet.tabIndex = -1;
+                title.id = 'ws-tools-sheet-title';
+                sheet.setAttribute('aria-labelledby', title.id);
+                close.setAttribute('data-bs-dismiss', 'drawer');
+                head.appendChild(el('span', 'ws-tools-sheet-grab'));
+                head.appendChild(title);
+                head.appendChild(close);
+                sheet.appendChild(head);
+                list.setAttribute('role', 'list');
+
+                lines.forEach(function (line) {
+                    var item = button('ws-tools-sheet-item', line.label, line.icon);
+
+                    item.setAttribute('role', 'listitem');
+                    item.addEventListener('click', function () {
+                        hideOffcanvas(sheet, function () {
+                            if (line.run) {
+                                line.run();
+                            } else {
+                                line.node.click();
+                            }
+                        });
+                    });
+                    list.appendChild(item);
+                });
+
+                sheet.appendChild(list);
+                document.body.appendChild(sheet);
+                plus.setAttribute('aria-expanded', 'true');
+                pgUI.drawer.on(sheet, 'hidden', function () {
+                    plus.setAttribute('aria-expanded', 'false');
+                    sheet.remove();
+                });
+                showOffcanvas(sheet);
+            }
 
             input.addEventListener('input', function () {
                 self.autosize();

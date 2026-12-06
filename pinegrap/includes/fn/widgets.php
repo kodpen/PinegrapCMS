@@ -2938,17 +2938,25 @@ function pg_sw_record_staff_preview_headers()
 // page, is never covered), its own colours in light and dark whatever the
 // design. The right padding keeps the text clear of the editor's button box
 // (#software_pinegrap_button_container, fixed top right on every width).
-// $edit_url: the panel's edit screen, '' for no link. Pure.
-function pg_sw_record_staff_preview_strip_html($edit_url)
+// $edit_url: the panel's edit screen, '' for no link. $designer_url: the
+// designer on this page and record (pg_rec_site_record_link()); with it,
+// "Edit record" opens the designer and "Open the record" the panel's
+// screen. Pure.
+function pg_sw_record_staff_preview_strip_html($edit_url, $designer_url = '')
 {
     $css = '.pg-record-staff-preview{box-sizing:border-box;margin:0;padding:.75rem 9rem .75rem 1rem;background:#fff3cd;color:#523e02;border-bottom:1px solid #e9c46a;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:1rem;line-height:1.5;text-align:center}'
-        . '.pg-record-staff-preview a{color:inherit;font-weight:600;text-decoration:underline;margin-inline-start:.75rem}'
+        . '.pg-record-staff-preview a{color:inherit;font-weight:600;text-decoration:underline;margin-inline-start:.75rem;white-space:nowrap}'
         . '[data-bs-theme="dark"] .pg-record-staff-preview,.pg-record-staff-preview[data-bs-theme="dark"]{background:#332701;color:#ffe69c;border-bottom-color:#664d03}';
     $edit_url = (string)$edit_url;
+    $designer_url = (string)$designer_url;
+    $links = ($designer_url !== '')
+        ? '<a href="' . h($designer_url) . '">' . h(lang('Edit record')) . '</a>'
+          . ($edit_url !== '' ? '<a href="' . h($edit_url) . '">' . h(lang('Open the record')) . '</a>' : '')
+        : ($edit_url !== '' ? '<a href="' . h($edit_url) . '">' . h(lang('Edit record')) . '</a>' : '');
     return '<style>' . pg_style_tag_css($css) . '</style>'
         . '<div class="pg-record-staff-preview" role="status">'
         . h(lang('This record is not live. Only staff who may edit it see this page.'))
-        . ($edit_url !== '' ? '<a href="' . h($edit_url) . '">' . h(lang('Edit record')) . '</a>' : '')
+        . $links
         . '</div>';
 }
 
@@ -2976,7 +2984,10 @@ function pg_sw_record_staff_preview_inject($content)
     if (!headers_sent()) {
         foreach (pg_sw_record_staff_preview_headers() as $line) header($line);
     }
-    return pg_sw_record_staff_preview_insert($content, pg_sw_record_staff_preview_strip_html(pg_sw_backend_edit_url('edit_submitted_form.php', $form_id)));
+    return pg_sw_record_staff_preview_insert($content, pg_sw_record_staff_preview_strip_html(
+        pg_sw_backend_edit_url('edit_submitted_form.php', $form_id),
+        pg_rec_site_record_link($form_id)
+    ));
 }
 
 // The panel's Submitted Form screen: the record's address on its designed
@@ -4262,9 +4273,13 @@ function _render_system_widget_form_item_view($custom_form_page_id, $tree_json, 
         'has_ai_links'           => $ai_page_url !== '',
     );
     // The pencil on the record itself, for a design that places no Edit
-    // button of its own.
+    // button of its own: the designer on this page and record where the
+    // person may change the page there, else the panel's screen.
     if ($flags['can_edit'] && strpos($loop_template . $static_html, '^^__edit_url^^') === false) {
-        $rendered = pg_sw_add_edit_chip($rendered, pg_sw_backend_edit_url('edit_submitted_form.php', (int)$form_row['id']), lang('Edit the record'), 'forms');
+        $designer_url = pg_rec_site_record_link((int)$form_row['id']);
+        $rendered = ($designer_url !== '')
+            ? pg_sw_add_edit_chip($rendered, $designer_url, lang('Edit record'), 'forms')
+            : pg_sw_add_edit_chip($rendered, pg_sw_backend_edit_url('edit_submitted_form.php', (int)$form_row['id']), lang('Edit the record'), 'forms');
     }
     if ($static === '') return _pg_sw_resolve_visibility($rendered, $flags);
     return _pg_sw_resolve_visibility(str_replace('<!--pg-loop-slot-->', $rendered, $static), $flags);
@@ -10235,6 +10250,7 @@ function _render_system_widget_custom_form($tree_json, $widget_id, $cfg = array(
         $rendered = $form_open . $rendered . pg_cf_validation_script()
                   . (strpos($rendered, 'data-pg-rating=') !== false ? pg_cf_rating_assets() : '')
                   . (strpos($rendered, 'data-pg-scale') !== false ? pg_cf_scale_assets() : '')
+                  . (strpos($rendered, 'data-pg-table') !== false ? pg_cf_table_assets() : '')
                   . ($cf_steps > 1 ? pg_cf_steps_script() : '')
                   . ($cf_suggest > 0 ? pg_cf_article_suggest_script() : '') . '</form>';
     }

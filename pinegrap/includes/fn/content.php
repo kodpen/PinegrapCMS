@@ -4412,9 +4412,12 @@ function render_layout($properties)
     } else {
         require_once(PG_FUNCTIONS_DIR . '/generate_layout_content.php');
         // A modified layout is a PHP file written from the control panel and
-        // included as it stands. A hosted site keeps to the generated layout.
-        if ($page['layout_modified'] && !pg_hosted()) {
-            include(LAYOUT_DIRECTORY_PATH . '/' . $page_id . '.php');
+        // included as it stands. A hosted site keeps to the generated layout,
+        // and so does a page marked modified whose file is missing
+        // (pg_layout_own_file()).
+        $pg_own_layout = pg_layout_own_file(LAYOUT_DIRECTORY_PATH, $page_id, $page['layout_modified'] ?? 0, pg_hosted());
+        if ($pg_own_layout !== '') {
+            include($pg_own_layout);
         } else {
             $template_name = str_replace(' ', '_', $page['type']) . '.php';
             include(PG_FUNCTIONS_DIR . '/includes/templates/' . $template_name);

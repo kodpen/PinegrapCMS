@@ -2,12 +2,12 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * Tests for the Workspace writing box on a phone: below 768px the field
+ * Tests for the Workspace writing box between 576 and 768 px: the field
  * takes the full width on top and the row of tools with Send sits under it,
- * as on a wide screen, with no switch that hides the tools; the row wraps
- * and Send keeps a narrow pad, so it is never cut at 375 px or in the
- * narrow discussion panel. Pins assets/js/workspace.js and
- * assets/css/backend.src.css.
+ * as on a wide screen; the row wraps and Send keeps a narrow pad, so it is
+ * never cut in the narrow discussion panel. Under 576 px the box is one row
+ * (tests/workspace_composer_round_test.php). Pins assets/js/workspace.js
+ * and assets/css/backend.src.css.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -112,7 +112,7 @@ function test_workspace_composer_phone_keyboard_rules_stay()
 {
 	$js = workspace_composer_phone_test_js();
 	pg_assert_contains("body.classList.toggle('ws-keyboard'", $js, 'the box still rides on the keyboard');
-	pg_assert_contains('ctxFollow(attach);', $js, 'the menus of the box still follow their button');
+	pg_assert_contains('ctxFollow(at);', $js, 'the menus of the box still follow their button');
 }
 
 // #11320: the channel view's full window height (100dvh, which the

@@ -23,7 +23,7 @@ description: The drawing of plan workspace-board-depth (BD2 to BD8): one sheet o
 - F, the task drawer: BD3 (status control), BD5 ("Labels"), BD7 ("Files"), BD8 ("Make a task", "Part of").
 - G, the import window: BD6.
 - H, phone width of B, C and F: the same steps.
-- BD9 adds one menu row and is not drawn. "Timeline" (BD11) is drawn apart when it opens.
+- BD9 adds one menu row and is not drawn. "Timeline" (BD11, BD14) has its own sheet: `workspace-board-depth-timeline-drawing.md`.
 
 ## What does the sheet settle that the words left open?
 - "Add a column" is 150 px wide and 120 px high, not a column wide; opened, its form takes its place.
