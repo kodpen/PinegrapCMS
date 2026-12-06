@@ -1167,6 +1167,13 @@ function get_form_info($page_id, $product_id, $order_item_id, $quantity_number, 
     } else {
         $form_type = 'product';
     }
+    // A billing or shipping form reads only the rows of its own form_type: a
+    // page type change keeps the page's earlier form rows (e.g. 'custom').
+    $sql_page_form_type = '';
+    if ($form_type != 'product') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/forms/field_form.php');
+        $sql_page_form_type = pg_field_form_page_type_filter($page_type, $express_order_form_type);
+    }
     $connect_to_contact = '';
     // if there is a connect to contact passed in the URL string then prepare and save it
     // (only a string can be one; an array from connect_to_contact[]= counts as not passed)
@@ -1199,10 +1206,7 @@ function get_form_info($page_id, $product_id, $order_item_id, $quantity_number, 
             $sql_where = "(product_id = '" . e($product_id) . "') AND (form_fields.form_type = 'product')";
             // else this is a form for a page, so prepare SQL in a different way
         } else {
-            $sql_where = "(page_id = '" . e($page_id) . "')";
-            if ($page_type == 'express order') {
-                $sql_where .= " AND (form_type = '" . e($form_type) . "')";
-            }
+            $sql_where = "(page_id = '" . e($page_id) . "')" . $sql_page_form_type;
         }
         $office_use_only_fields = db_items("SELECT
 
@@ -1271,10 +1275,7 @@ function get_form_info($page_id, $product_id, $order_item_id, $quantity_number, 
         $sql_where = "product_id = '" . e($product_id) . "' AND form_type = 'product'";
         // else this is a form for a page, so prepare SQL in a different way
     } else {
-        $sql_where = "(page_id = '" . e($page_id) . "')";
-        if ($page_type == 'express order') {
-            $sql_where .= " AND (form_type = '" . e($form_type) . "')";
-        }
+        $sql_where = "(page_id = '" . e($page_id) . "')" . $sql_page_form_type;
         // if this is a custom form, then prepare other SQL
         if ($form_type == 'custom') {
             $sql_custom_form_fields = ",
@@ -2213,15 +2214,11 @@ function get_submitted_form_content_with_form_fields($properties)
     }
     $form_name = $page['form_name'];
     $label_column_width = $page['form_label_column_width'];
-    if ($page_type == 'express order') {
-        if ($type == 'custom_shipping_form') {
-            $sql_field_where = "(page_id = '" . e($page['id']) . "') AND (form_type = 'shipping')";
-        } else {
-            $sql_field_where = "(page_id = '" . e($page['id']) . "') AND (form_type = 'billing')";
-        }
-    } else {
-        $sql_field_where = "page_id = '" . e($page['id']) . "'";
-    }
+    // Only the rows of the form's own form_type (a page type change keeps
+    // the page's earlier form rows).
+    require_once(PG_FUNCTIONS_DIR . '/includes/forms/field_form.php');
+    $sql_field_where = "(form_fields.page_id = '" . e($page['id']) . "')"
+        . pg_field_form_page_type_filter($page_type, ($type == 'custom_shipping_form') ? 'shipping' : 'billing');
     // Get all fields for this form.
     $fields = db_items("SELECT
 
@@ -2474,15 +2471,11 @@ function get_form_review_info($properties)
                 return false;
             }
             $title = $page['form_name'];
-            if ($page_type == 'express order') {
-                if ($type == 'custom_shipping_form') {
-                    $sql_field_where = "(page_id = '" . e($page['id']) . "') AND (form_type = 'shipping')";
-                } else {
-                    $sql_field_where = "(page_id = '" . e($page['id']) . "') AND (form_type = 'billing')";
-                }
-            } else {
-                $sql_field_where = "page_id = '" . e($page['id']) . "'";
-            }
+            // Only the rows of the form's own form_type (a page type change keeps
+            // the page's earlier form rows).
+            require_once(PG_FUNCTIONS_DIR . '/includes/forms/field_form.php');
+            $sql_field_where = "(form_fields.page_id = '" . e($page['id']) . "')"
+                . pg_field_form_page_type_filter($page_type, ($type == 'custom_shipping_form') ? 'shipping' : 'billing');
             break;
         case 'product_form':
             $sql_field_where = "product_id = '" . e($product_id) . "' AND form_type = 'product'";

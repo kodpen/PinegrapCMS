@@ -4,7 +4,7 @@ description: The custom billing and shipping form readers take only the form_fie
 ---
 
 ## Which rows does a billing or shipping form read?
-- Only `form_fields` rows of the page with its own `form_type`: `'billing'` on a Billing Information page, `'shipping'` on a Shipping Address & Arrival page, the chosen one of the two on an Express Order page.
+- Every reader of a billing or shipping form takes only `form_fields` rows of the page with its own `form_type`: `'billing'` on a Billing Information page, `'shipping'` on a Shipping Address & Arrival page, the chosen one of the two on an Express Order page.
 - The condition comes from `pg_field_form_page_type_filter($page_type, $form_type)` in `includes/forms/field_form.php` (pure; `tests/field_form_test.php`). `pg_field_form_filter()` adds it, so "Edit Custom Billing Form" / "Edit Custom Shipping Form" (`view_fields.php`, `add_field.php`, `edit_field.php`) list and number only those rows.
 - A custom form page is not pinned: it still reads every row of the page.
 
@@ -15,5 +15,9 @@ description: The custom billing and shipping form readers take only the form_fie
 ## Can an older site have billing or shipping rows with an empty form_type?
 - No. `upgrade_to_2017_2_1()` (`includes/migrations/legacy.php`) added the column and set every row from its page's type at that time; every writer since writes the type (`add_field.php` from `pg_field_form_page_form_type()`, page and template copies copy the whole row). A row left `''` by that step belonged to a page that was not a billing or shipping page then, which is the same leftover case.
 
-## Which readers are still to be pinned?
-- `get_form_info()` (`includes/fn/content.php`, the checkout's system layout and the billing / shipping widgets) and `submit_custom_form()` (`includes/fn/custom_form.php`, the save of a submitted billing or shipping form) pin `form_type` only on an Express Order page. They take `pg_field_form_page_type_filter()` in a follow-up of #13895.
+## Which readers take the filter?
+- The checkout's custom layout: `get_billing_information.php`, `get_shipping_address_and_arrival.php`.
+- `get_form_info()` (`includes/fn/content.php`): the checkout's system layout and the Billing Information / Shipping Address system widgets, for both the form and its office-use-only trigger lookup.
+- The submitted billing / shipping form views in `includes/fn/content.php` (`get_submitted_form_content_with_form_fields()`, `get_form_review_info()`).
+- `submit_custom_form()` (`includes/fn/custom_form.php`): the save of a submitted billing or shipping form, so a leftover `'custom'` row is neither required nor saved.
+- The field screens, through `pg_field_form_filter()`.
