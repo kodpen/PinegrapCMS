@@ -172,16 +172,19 @@ function ws_note_group_reach_of($user_id, $group, $shares, $channels)
  * out ('' when they may). The owner puts in any note of theirs - into a
  * group nobody else has, a note shared with them too - and moves or takes
  * out any note in it; a person with edit puts in, moves and takes out their
- * own notes only.
+ * own notes only. A member's note in one of the owner's shared groups
+ * never goes into another group of the owner: the owner keeps no place of
+ * it, and reads it only through that group.
  *
  * @param string $reach     ws_note_group_reach_of()
  * @param bool   $shared    the group is shared
  * @param bool   $own_note  the person owns the note
  * @param int    $placed_by who keeps the note in this group, 0 when it is not in it
  * @param int    $user_id   the person
- * @return string '' | no_group | own_only | not_yours
+ * @param int    $kept_in   the person's own group a member keeps the note in, 0 none
+ * @return string '' | no_group | own_only | not_yours | member_kept
  */
-function ws_note_group_place_refusal($reach, $shared, $own_note, $placed_by, $user_id)
+function ws_note_group_place_refusal($reach, $shared, $own_note, $placed_by, $user_id, $kept_in = 0)
 {
     if (($reach !== 'owner') && ($reach !== 'edit')) {
         return 'no_group';
@@ -193,6 +196,10 @@ function ws_note_group_place_refusal($reach, $shared, $own_note, $placed_by, $us
         }
 
         return 'not_yours';
+    }
+
+    if (((int) $kept_in > 0) && !$own_note) {
+        return 'member_kept';
     }
 
     if (($shared || ($reach === 'edit')) && !$own_note) {
@@ -216,6 +223,10 @@ function ws_note_group_place_error($code)
 
     if ($code === 'not_yours') {
         return lang('Only the owner of the group moves notes that are not yours.');
+    }
+
+    if ($code === 'member_kept') {
+        return lang('A note a member put into your shared group stays in that group: take it out of the group instead.');
     }
 
     return lang('That group could not be found.');
@@ -321,12 +332,25 @@ function ws_note_group_placed_by($group_id, $note_id)
  */
 function ws_note_group_place_gate($viewer, $note, $group)
 {
+    $me = (int) $viewer['id'];
+    $own_note = (int) $note['user_id'] === $me;
+    $kept_in = 0;
+
+    // A member's note the person keeps no place of and reads only through
+    // their own shared group (ws_note_place() takes such a note out of it).
+    if (!$own_note
+        && !db_value("SELECT 1 FROM ws_note_places WHERE user_id = '" . $me . "' AND note_id = '" . (int) $note['id'] . "' LIMIT 1")
+        && !db_value("SELECT 1 FROM ws_note_shares WHERE user_id = '" . $me . "' AND note_id = '" . (int) $note['id'] . "' AND via_group = 0 LIMIT 1")) {
+        $kept_in = ws_note_group_kept_by_member($me, $note['id']);
+    }
+
     $code = ws_note_group_place_refusal(
         (string) ($group['reach'] ?? 'owner'),
         !empty($group['shared']),
-        (int) $note['user_id'] === (int) $viewer['id'],
+        $own_note,
         ws_note_group_placed_by($group['id'], $note['id']),
-        (int) $viewer['id']
+        $me,
+        $kept_in
     );
 
     return ($code === '') ? '' : ws_note_group_place_error($code);
@@ -460,17 +484,18 @@ function ws_note_group_shares_after_place($viewer, $note, $from, $to)
         return;
     }
 
+    // The group it goes into first: a person both groups are shared with
+    // keeps a share of the note throughout, so the one it left takes back
+    // neither the place they gave it nor its bell lines.
+    if ((int) $to > 0) {
+        ws_note_group_share_sync((int) $to, (int) $viewer['id']);
+    }
+
     if ((int) $from > 0) {
         ws_note_group_share_sync((int) $from, (int) $viewer['id']);
     }
 
-    if ((int) $to <= 0) {
-        return;
-    }
-
-    ws_note_group_share_sync((int) $to, (int) $viewer['id']);
-
-    if (!ws_notes_inbox_ready()) {
+    if (((int) $to <= 0) || !ws_notes_inbox_ready()) {
         return;
     }
 
@@ -480,6 +505,27 @@ function ws_note_group_shares_after_place($viewer, $note, $from, $to)
             ws_notify((int) $user_id, 'note_group_added', array('note_id' => (int) $note['id'], 'actor_id' => (int) $viewer['id'], 'quiet' => true));
         }
     }
+}
+
+/**
+ * The person's own group a member keeps the note in (0 for none): the owner
+ * of the group keeps no place of it, so this is where the note sits in their
+ * list.
+ *
+ * @param int $user_id
+ * @param int $note_id
+ * @return int group id
+ */
+function ws_note_group_kept_by_member($user_id, $note_id)
+{
+    if (((int) $user_id <= 0) || ((int) $note_id <= 0) || !ws_note_groups_ready()) {
+        return 0;
+    }
+
+    return (int) db_value("SELECT p.group_id FROM ws_note_places p
+        INNER JOIN ws_note_groups g ON g.id = p.group_id
+        WHERE p.note_id = '" . (int) $note_id . "' AND g.user_id = '" . (int) $user_id . "' AND p.user_id <> '" . (int) $user_id . "'
+        ORDER BY p.group_id LIMIT 1");
 }
 
 /**
@@ -755,7 +801,34 @@ function ws_note_group_shares_forget($group, $by = 0)
 }
 
 /**
- * A group's shares for its Share dialog: who has it and how.
+ * The shares of a group a person is shown: the owner every one, to stop any
+ * of them; anybody else the people and only the channels they read, so a
+ * private channel's name reaches no one outside it.
+ *
+ * @param array[] $shares   the group's shares: user_id, channel_id
+ * @param bool    $owner    the person owns the group
+ * @param int[]   $channels channel ids the person may read
+ * @return array[] the shares shown, in their order
+ */
+function ws_note_group_shares_shown($shares, $owner, $channels)
+{
+    $readable = array_flip(array_map('intval', (array) $channels));
+    $out = array();
+
+    foreach ((array) $shares as $share) {
+        $channel_id = (int) ($share['channel_id'] ?? 0);
+
+        if ($owner || ($channel_id <= 0) || isset($readable[$channel_id])) {
+            $out[] = $share;
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * A group's shares for its Share dialog: who has it and how
+ * (ws_note_group_shares_shown()).
  *
  * @param array $viewer
  * @param array $group ws_note_group_reached()
@@ -764,8 +837,17 @@ function ws_note_group_shares_forget($group, $by = 0)
 function ws_note_group_shares_present($viewer, $group)
 {
     $out = array();
+    $shares = ws_note_group_shares_of($group['id']);
+    $owner = ((int) $group['user_id'] === (int) $viewer['id']);
+    $readable = array();
 
-    foreach (ws_note_group_shares_of($group['id']) as $share) {
+    foreach ($shares as $share) {
+        if (!$owner && ((int) $share['channel_id'] > 0) && ws_can_read_channel($viewer, ws_channel((int) $share['channel_id']))) {
+            $readable[] = (int) $share['channel_id'];
+        }
+    }
+
+    foreach (ws_note_group_shares_shown($shares, $owner, $readable) as $share) {
         $user_id = (int) $share['user_id'];
         $channel = ((int) $share['channel_id'] > 0) ? ws_channel((int) $share['channel_id']) : null;
 
@@ -786,13 +868,14 @@ function ws_note_group_shares_present($viewer, $group)
  * Which folder each listed note is drawn in once groups are shared with the
  * person: a note in one of their own groups stays there; any other note that
  * sits in a group shared with them (put in by its owner, or by the person
- * themselves) takes that group and its place in the group's order. A note in
- * two shared groups goes to the lower group id, the same on every load.
+ * themselves), or that a member put into one of the person's own groups,
+ * takes that group and its place in the group's order. A note in two such
+ * groups goes to the lower group id, the same on every load.
  *
  * @param array[] $notes   listed notes with group_id, group_sort
  * @param int[]   $own_ids the person's own group ids
- * @param array[] $places  ws_note_places rows of the shared groups: note_id, group_id, sort
- * @return array[] the notes with group_id, group_sort and shared_group (0 or the group)
+ * @param array[] $places  ws_note_places rows of the shared groups and of members' notes in own groups: note_id, group_id, sort
+ * @return array[] the notes with group_id, group_sort and shared_group (0, or a group shared with the person)
  */
 function ws_note_groups_shared_assign($notes, $own_ids, $places)
 {
@@ -820,7 +903,9 @@ function ws_note_groups_shared_assign($notes, $own_ids, $places)
         if ($place) {
             $notes[$index]['group_id'] = $place['group_id'];
             $notes[$index]['group_sort'] = $place['sort'];
-            $notes[$index]['shared_group'] = $place['group_id'];
+            // A member's note in one of the person's own groups is drawn in
+            // that folder, which is not a shared one.
+            $notes[$index]['shared_group'] = isset($own[$place['group_id']]) ? 0 : $place['group_id'];
         }
     }
 
@@ -830,7 +915,8 @@ function ws_note_groups_shared_assign($notes, $own_ids, $places)
 /**
  * The groups shared with the person by name (not their own, not locked), as
  * Shared with me lists them: ws_note_group_present() with owner, reach
- * (edit | view) and shared; and the places of their notes.
+ * (edit | view) and shared; and the places of their notes, with the places
+ * of the notes members put into the person's own groups.
  *
  * @param array $viewer
  * @return array groups (array[]), places (note_id, group_id, sort rows)
@@ -850,8 +936,17 @@ function ws_note_groups_shared_with($viewer)
         ORDER BY g.name, g.id
         LIMIT " . WS_NOTE_GROUPS_MAX);
 
+    // The notes members put into the person's own shared groups reach the
+    // person through the group (via_group rows) and are kept by no place of
+    // theirs: their places put them in the owner's folder.
+    $members = (array) db_items("SELECT p.note_id, p.group_id, p.sort FROM ws_note_places p
+        INNER JOIN ws_note_groups g ON g.id = p.group_id
+        WHERE g.user_id = '" . $me . "' AND p.user_id <> '" . $me . "'
+            AND EXISTS (SELECT 1 FROM ws_note_shares s WHERE s.note_id = p.note_id AND s.user_id = '" . $me . "' AND s.via_group = p.group_id)
+        ORDER BY p.group_id, p.sort, p.note_id");
+
     if (!$rows) {
-        return array('groups' => array(), 'places' => array());
+        return array('groups' => array(), 'places' => $members);
     }
 
     $ids = array_map(function ($row) { return (int) $row['id']; }, $rows);
@@ -869,6 +964,8 @@ function ws_note_groups_shared_with($viewer)
     foreach ($places as $place) {
         $counts[(int) $place['group_id']] = ($counts[(int) $place['group_id']] ?? 0) + 1;
     }
+
+    $places = array_merge($places, $members);
 
     $groups = array();
 

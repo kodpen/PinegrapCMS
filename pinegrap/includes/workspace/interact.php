@@ -715,7 +715,7 @@ function ws_poll_input($data)
  * @param array $data question, options (texts or objects, ws_poll_option_part()), multiple, anonymous, closes_at (timestamp, 0 = open until closed),
  *                    picture (the question's own, poll_picture.php: name and bytes, or a kept file_id and file_name)
  * @param int   $app_id
- * @return array ok, error, field, message_id, poll_id
+ * @return array ok, error, field, message_id, poll_id, everyone_rung (the people @herkes rang)
  */
 function ws_poll_create($viewer, $channel, $data, $app_id = 0)
 {
@@ -780,7 +780,7 @@ function ws_poll_create($viewer, $channel, $data, $app_id = 0)
     // manager asked (ws_message_ask_item()).
     ws_message_ask_item($viewer, $channel, (int) $sent['message_id'], '', ws_poll_tag_text($checked['question'], $options), ws_message_by_app($app_id));
 
-    return array('ok' => true, 'error' => '', 'field' => '', 'message_id' => (int) $sent['message_id'], 'poll_id' => $poll_id);
+    return array('ok' => true, 'error' => '', 'field' => '', 'message_id' => (int) $sent['message_id'], 'poll_id' => $poll_id, 'everyone_rung' => (int) ($sent['everyone_rung'] ?? 0));
 }
 
 /**

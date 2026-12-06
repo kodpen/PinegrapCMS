@@ -17,6 +17,6 @@ description: Every action link (login, register, reset, subscribe, remove from c
 - `_pg_member_drop_empty_links()`, which every member widget (login region, login, registration, set/forgot/change password, account pages) runs over its links, stamps each kept link bound to `pg_sw_action_link_tokens()`: `__login_url`, `__register_url`, `__forgot_password_url`, `__logout_url`, `__google_signin_url`, `__google_signup_url`. The login widget's section-drawn forgot and sign-up links print `rel="nofollow"` themselves (#4036: the header's Log In / Sign Up links carried a per-page `send_to` without it; #4190).
 
 ## What else keeps crawlers off those addresses?
-- Turning on `page.noindex` for the login page also writes a `Disallow` to `robots.txt`, so crawlers never request the address. Trade-off documented in docs/memory/visitors/page-noindex-switch.md ("Known trade-off").
+- Turning on `page.noindex` for the login page keeps it out of the results by its meta tag and header; robots.txt names no page (#13079, docs/memory/visitors/robots-txt-disallow-rules.md).
 
 Related: docs/memory/visitors/robots-txt-disallow-rules.md

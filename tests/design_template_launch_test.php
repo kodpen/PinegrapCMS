@@ -87,7 +87,7 @@ function _test_launch_page_keys()
 		'home', 'features', 'camera', 'specs', 'compare', 'about', 'faq',
 		'buy', 'accessories', 'product', 'cart', 'checkout', 'order', 'email_order',
 		'tradein', 'tradein_view', 'my_tradeins', 'staff_tradeins',
-		'support', 'support_view', 'my_support', 'staff_support', 'privacy', 'email_reply',
+		'support', 'support_email', 'support_view', 'my_support', 'staff_support', 'privacy', 'email_reply',
 		'email_tradein_new', 'email_tradein_received', 'email_support_new', 'email_support_received',
 		'contact', 'inbox', 'conversation', 'newsletter', 'blog', 'blog_post', 'search', 'error',
 		'my_account', 'staff', 'blog_new', 'login', 'register', 'set_password', 'logout', 'profile',

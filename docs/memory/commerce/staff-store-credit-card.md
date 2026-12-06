@@ -20,6 +20,8 @@ module: store_credit_staff
 ## What do the Source and Last day columns show?
 - Source: `pg_credit_staff_kind_label()`, one name per kind, Referral included (the gift card screen's Store Credit card uses it too). A referral reward read Gift card before #13424.
 - Last day: `pg_credit_staff_last_day()` (pure), the earlier of the day before `expires_at` and an `expiration_date` staff set on the gift card screen, as the checkout stops the card and as My Account shows it. Before #13424 it read only `expires_at`: Never for a card that date had closed.
+- Edit Gift Card's Store Credit card (`pg_credit_staff_gift_card_info_html()`) shows the same Last day; until the staff store credit hunt it read only `expires_at` there too.
+- A last day whose end `expires_at` (INT UNSIGNED) cannot hold, past 2106-02-06, is refused as a date error by `pg_credit_last_day_expires()`.
 
 ## Tests?
 - `tests/store_credit_staff_test.php`: the Voided state, the reason in every offered language, the refused field, the kind names, the last day.

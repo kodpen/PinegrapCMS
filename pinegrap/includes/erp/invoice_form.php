@@ -719,7 +719,7 @@ function erp_invoice_form_rate_auto($box, $stored, $currency)
     $typed = erp_fx_rate_in($box);
 
     return !empty($kept) && ($typed > 0) && erp_fx_rate_source_recorded($kept['source'])
-        && (abs($kept['rate'] - $typed) < 0.0000005);
+        && erp_rate_same($kept['rate'], $typed);
 }
 
 /**

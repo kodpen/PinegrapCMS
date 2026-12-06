@@ -90,7 +90,10 @@ if (($liveform->field_in_session('submit_add') == true) || ($liveform->field_in_
                     products.backorder
                 FROM products_groups_xref
                 LEFT JOIN products ON products.id = products_groups_xref.product
-                WHERE products_groups_xref.product_group = ?
+                INNER JOIN product_groups ON product_groups.id = products_groups_xref.product_group
+                WHERE
+                    (products_groups_xref.product_group = ?)
+                    AND (product_groups.enabled = '1')
                 ORDER BY products_groups_xref.sort_order, products.name";
             $result = db_q($query, array((string) $product_group_id)) or output_error('Query failed.');
             
@@ -153,8 +156,13 @@ if (($liveform->field_in_session('submit_add') == true) || ($liveform->field_in_
                     case 'checkbox':
                         // if product was checked, then determine if we should add product to order
                         if ($liveform->get_field_value('product_' . $product['id'])) {
+                            // A check box adds the default quantity: refused, as on the product
+                            // page, when the product tracks stock with fewer left and no back orders.
+                            if (($available == TRUE) && (pg_cart_add_stock_refusal($product, pg_product_default_quantity($product['default_quantity'])) === 'short')) {
+                                $liveform->mark_error('product_' . $product['id'], lang(array('string' => 'Not enough stock. Available: {var:1}', 'vars' => array((int) $product['inventory_quantity']))));
+
                             // if the product is available, then add product
-                            if ($available == TRUE) {
+                            } elseif ($available == TRUE) {
                                 $selected = true;
                                 
                                 $selected_products[] = array(
@@ -188,8 +196,13 @@ if (($liveform->field_in_session('submit_add') == true) || ($liveform->field_in_
 
                         // if quantity entered is valid and greater than zero, then determine if we should add quantity to product in order
                         if ((preg_match("/^\d+$/", $liveform->get_field_value('product_' . $product['id'])) == true) && ($liveform->get_field_value('product_' . $product['id']) > 0)) {
+                            // A quantity past the stock of a product that tracks it and takes no
+                            // back orders is refused, as on the product page.
+                            if (($available == TRUE) && (pg_cart_add_stock_refusal($product, (int) $liveform->get_field_value('product_' . $product['id'])) === 'short')) {
+                                $liveform->mark_error('product_' . $product['id'], lang(array('string' => 'Not enough stock. Available: {var:1}', 'vars' => array((int) $product['inventory_quantity']))));
+
                             // if the product is available, then add quantity
-                            if ($available == TRUE) {
+                            } elseif ($available == TRUE) {
                                 $selected = true;
                                 
                                 $selected_products[] = array(
@@ -500,20 +513,27 @@ if (($liveform->field_in_session('submit_add') == true) || ($liveform->field_in_
             // get information about product
             $query =
                 "SELECT
-                    name,
-                    enabled,
-                    short_description,
-                    selection_type,
-                    price,
-                    default_quantity,
-                    inventory,
-                    inventory_quantity,
-                    backorder
+                    products.name,
+                    products.enabled,
+                    products.short_description,
+                    products.selection_type,
+                    products.price,
+                    products.default_quantity,
+                    products.inventory,
+                    products.inventory_quantity,
+                    products.backorder
                 FROM products
-                WHERE id = ?";
-            $result = db_q($query, array((string) $liveform->get_field_value('product_id'))) or output_error('Query failed');
-            // No row when the id names no product (unknown, empty or posted as an array): the
-            // product then counts as not available, without reading a row that is not there.
+                INNER JOIN products_groups_xref ON products_groups_xref.product = products.id
+                INNER JOIN product_groups ON product_groups.id = products_groups_xref.product_group
+                WHERE
+                    (products.id = ?)
+                    AND (products_groups_xref.product_group = ?)
+                    AND (product_groups.enabled = '1')
+                LIMIT 1";
+            $result = db_q($query, array((string) $liveform->get_field_value('product_id'), (string) $product_group_id)) or output_error('Query failed');
+            // No row when the id names no product of the page's enabled group (unknown, empty,
+            // posted as an array, or a product the page does not offer): the product then counts
+            // as not available, without reading a row that is not there.
             $product = mysqli_fetch_assoc($result) ?: array('name' => '', 'enabled' => 0, 'short_description' => '', 'selection_type' => '', 'price' => 0, 'default_quantity' => 0, 'inventory' => 0, 'inventory_quantity' => 0, 'backorder' => 0);
             
             // If product is enabled and there are not any inventory issues,
@@ -547,7 +567,9 @@ if (($liveform->field_in_session('submit_add') == true) || ($liveform->field_in_
                         $actual_quantity = pg_product_default_quantity($product['default_quantity']);
                     }
 
-                    $donation_amount = $product['price'] * $actual_quantity;
+                    // The line is priced in the cart's currency, as add_order_item() prices
+                    // any other line: a market's fixed price or the converted base price.
+                    $donation_amount = pg_market_cart_price($product['price'], $liveform->get_field_value('product_id')) * $actual_quantity;
 
                 // else product is not a donation, so just prepare quantity
                 } else {
@@ -560,6 +582,14 @@ if (($liveform->field_in_session('submit_add') == true) || ($liveform->field_in_
 
                     $quantity = $liveform->get_field_value('quantity');
                     $donation_amount = 0;
+
+                    // A quantity past the stock of a product that tracks it and takes no
+                    // back orders is refused, as on the product page.
+                    if (pg_cart_add_stock_refusal($product, (int) $quantity) === 'short') {
+                        $liveform->mark_error('quantity', lang(array('string' => 'Not enough stock. Available: {var:1}', 'vars' => array((int) $product['inventory_quantity']))));
+                        header('Location: ' . URL_SCHEME . HOSTNAME . PATH . encode_url_path(get_page_name($liveform->get_field_value('page_id'))));
+                        exit();
+                    }
                 }
                 
                 add_order_item($liveform->get_field_value('product_id'), $quantity, $donation_amount, $liveform->get_field_value('ship_to'), $liveform->get_field_value('add_name'));

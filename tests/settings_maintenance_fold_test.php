@@ -45,7 +45,7 @@ function settings_maintenance_fold_test_category($key)
 
 function test_settings_maintenance_fold_order_and_faces()
 {
-	pg_assert_same(array('channel', 'maintenance', 'cron', 'backup', 'storage', 'tools', 'problem-report', 'alerts', 'sales-watch', 'chat-notify'), pg_maintenance_fold_order(), 'the rows in the description\'s order');
+	pg_assert_same(array('channel', 'maintenance', 'development', 'cron', 'backup', 'storage', 'tools', 'problem-report', 'alerts', 'sales-watch', 'chat-notify'), pg_maintenance_fold_order(), 'the rows in the description\'s order');
 
 	$names = array();
 
@@ -55,7 +55,7 @@ function test_settings_maintenance_fold_order_and_faces()
 		pg_assert_true(strpos($face['icon'], 'bi-') === 0, $key . ': an icon');
 	}
 
-	pg_assert_same(array('Update channel', 'Maintenance mode', 'Scheduled jobs', 'Backups', 'Storage', 'Tools', 'Problem report', 'Operations alerts', 'Sales watch', 'Chat notifications'), $names, 'the rows\' names');
+	pg_assert_same(array('Update channel', 'Maintenance mode', 'Development mode', 'Scheduled jobs', 'Backups', 'Storage', 'Tools', 'Problem report', 'Operations alerts', 'Sales watch', 'Chat notifications'), $names, 'the rows\' names');
 }
 
 function test_settings_maintenance_fold_channel()

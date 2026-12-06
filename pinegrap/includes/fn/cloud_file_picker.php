@@ -181,6 +181,43 @@ function pg_cloud_picker_source($provider, $choice)
 }
 
 /**
+ * The name a picked file is stored under: a Drive or OneDrive title need not
+ * end in an extension, while the file library reads a file's type (how it
+ * is served, whether it is an image) from its name. A name without one gets
+ * the extension of the MIME type the provider reports; a name that has one,
+ * or a type not listed here, is left as it is.
+ *
+ * @param string $name
+ * @param string $mime
+ * @return string
+ */
+function pg_cloud_picker_name_with_extension($name, $mime)
+{
+    $name = (string) $name;
+
+    if (($name === '') || (preg_match('/\.[A-Za-z0-9]{1,10}$/', $name) === 1)) {
+        return $name;
+    }
+
+    $mime = strtolower(trim(explode(';', (string) $mime)[0]));
+
+    $extensions = array(
+        'image/jpeg' => 'jpg', 'image/png' => 'png', 'image/gif' => 'gif', 'image/webp' => 'webp',
+        'image/svg+xml' => 'svg', 'image/heic' => 'heic', 'image/heif' => 'heif', 'image/avif' => 'avif',
+        'image/bmp' => 'bmp', 'image/tiff' => 'tif',
+        'application/pdf' => 'pdf', 'text/plain' => 'txt', 'text/csv' => 'csv', 'application/json' => 'json',
+        'application/rtf' => 'rtf', 'application/zip' => 'zip',
+        'application/msword' => 'doc', 'application/vnd.ms-excel' => 'xls', 'application/vnd.ms-powerpoint' => 'ppt',
+        'application/vnd.openxmlformats-officedocument.wordprocessingml.document' => 'docx',
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' => 'xlsx',
+        'application/vnd.openxmlformats-officedocument.presentationml.presentation' => 'pptx',
+        'video/mp4' => 'mp4', 'video/quicktime' => 'mov', 'video/webm' => 'webm',
+        'audio/mpeg' => 'mp3', 'audio/wav' => 'wav', 'audio/x-wav' => 'wav', 'audio/mp4' => 'm4a');
+
+    return isset($extensions[$mime]) ? $name . '.' . $extensions[$mime] : $name;
+}
+
+/**
  * The name and size of a Drive file from its metadata, or the reason it
  * cannot be taken: a Google Docs, Sheets or Slides file has no bytes of its
  * own to download.
@@ -198,13 +235,21 @@ function pg_cloud_picker_google_meta($data)
         return array('ok' => false, 'error' => lang('The chosen file could not be found.'), 'name' => '', 'size' => 0);
     }
 
+    // The Picker lists shortcuts beside files; the id is the shortcut's own,
+    // which has no bytes, and drive.file reaches only what was picked.
+    if ($type === 'application/vnd.google-apps.shortcut') {
+        return array('ok' => false, 'name' => $name, 'size' => 0, 'error' => lang(array(
+            'string' => '{var:1} is a shortcut in Google Drive. Pick the file it points to instead.',
+            'vars'   => array($name))));
+    }
+
     if (strpos($type, 'application/vnd.google-apps.') === 0) {
         return array('ok' => false, 'name' => $name, 'size' => 0, 'error' => lang(array(
             'string' => '{var:1} is a Google Docs, Sheets or Slides file. Download it from Google Drive in another format and upload that.',
             'vars'   => array($name))));
     }
 
-    return array('ok' => true, 'error' => '', 'name' => $name, 'size' => isset($data['size']) ? max(0, (int) $data['size']) : 0);
+    return array('ok' => true, 'error' => '', 'name' => pg_cloud_picker_name_with_extension($name, $type), 'size' => isset($data['size']) ? max(0, (int) $data['size']) : 0);
 }
 
 /**
@@ -230,7 +275,9 @@ function pg_cloud_picker_onedrive_meta($data)
             'vars'   => array($name))));
     }
 
-    return array('ok' => true, 'error' => '', 'name' => $name, 'size' => isset($data['size']) ? max(0, (int) $data['size']) : 0);
+    $type = isset($data['file']['mimeType']) ? (string) $data['file']['mimeType'] : '';
+
+    return array('ok' => true, 'error' => '', 'name' => pg_cloud_picker_name_with_extension($name, $type), 'size' => isset($data['size']) ? max(0, (int) $data['size']) : 0);
 }
 
 /**

@@ -26,7 +26,8 @@ module: designer_vocab
 
 ## What does a `js` entry hold?
 - Key: the data name (`modal`); the twelve components alert … tooltip. `class` (`Modal`, on `window.bootstrap`), `methods` (public, inherited included), `static` (`getInstance`, `getOrCreateInstance`; dropdown adds two), `events` (short: `show` is `show.bs.modal`; only those it triggers), `options` (`{name: [type, default as written]}`, `'top'` keeps its quotes), `attrs` (`{"data-bs-toggle":["modal"], "data-bs-target":[]…}`: values where the source fixes them, every option as `data-bs-<kebab>`).
-- Popover inherits Tooltip's methods, events, options and attributes. Attributes Bootstrap writes itself (`data-bs-original-title`) are left out. `data-bs-toggle="tooltip"`/`"popover"` is a docs convention, not in the source, so not listed.
+- Popover inherits Tooltip's methods, events, options and attributes. Attributes Bootstrap writes itself (`data-bs-original-title`) are left out; so are options in `DISALLOWED_ATTRIBUTES` (Tooltip's `sanitize`, `allowList`, `sanitizeFn`: in `options`, no `data-bs-*`).
+- Comments in `Default`/`DefaultType` are stripped first (`pg_designer_vocab_js_strip_comments()`). `data-bs-toggle="tooltip"`/`"popover"` is a docs convention, not in the source, so not listed.
 
 ## What is `fixed`?
 - `{class: replacement}` for colours that ignore the colour mode or that 5.3 deprecated: `bg-white`→`bg-body`, `bg-light`→`bg-body-tertiary`, `text-dark`/`text-black`→`text-body-emphasis`, `text-muted`/`text-black-50`→`text-body-secondary`. Chosen in `pg_designer_vocab_fixed()`, not read from the CSS; the predictor ranks them last with the replacement (plan default the owner may change).

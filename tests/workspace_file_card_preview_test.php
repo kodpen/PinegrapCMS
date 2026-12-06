@@ -158,7 +158,7 @@ function test_workspace_file_card_preview_card_and_row_draw()
 	pg_assert_contains("if (!event.target.closest('a, audio, button:not(.ws-file-link)')) {", $js, 'and on the row');
 	pg_assert_contains("var look = fileAction(t('preview'), 'bi-eye');", $js, 'Preview carries its word');
 	pg_assert_contains("tools.appendChild(fileAction(t('download'), 'bi-download', file));", $js, 'Download on the card');
-	pg_assert_contains("row.appendChild(fileAction(t('download'), 'bi-download', message.file));", $js, 'Download in the Files tab');
+	pg_assert_contains("var save = fileAction(t('download'), 'bi-download', message.file);", $js, 'Download in the Files tab');
 	pg_assert_contains("var node = el(file ? 'a' : 'button', 'pg-button pg-button-quiet pg-button-sm ws-file-act');", $js, 'both quiet and small');
 	pg_assert_contains("node.appendChild(el('span', 'pg-btn-label', label));", $js, 'the word in its own span');
 

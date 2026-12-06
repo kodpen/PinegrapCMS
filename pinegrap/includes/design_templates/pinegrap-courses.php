@@ -198,7 +198,7 @@ $courses_folders['members'] = array('name' => 'members', 'parent' => 'root', 'ac
 
 return array(
     'name'        => lang('Online Courses'),
-    'version'     => '1.2.0',
+    'version'     => '1.3.0',
     // Switched on at the first Publish where they are off: the forms the
     // enrolment and assignments are, the shop the courses are sold in, and
     // the courses whose blocks the classrooms, lessons and My Courses show.
@@ -258,7 +258,7 @@ return array(
     // The template's own look: its pco- rules in one User Styles entry, and
     // its two fonts.
     'assets'      => array(
-        'css'   => pg_design_template_user_styles(array(), $courses_css),
+        'css'   => pg_design_template_user_styles(array('courses-hero', 'courses-syllabus'), $courses_css),
         'fonts' => json_encode($courses_fonts),
     ),
 );

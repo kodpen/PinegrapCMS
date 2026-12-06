@@ -166,3 +166,20 @@ function test_container_form_labels_follow_the_units()
 	pg_assert_contains('aria-hidden="true">' . lang('lbs') . '</span>', $imperial, 'pounds');
 	pg_assert_false(strpos(pg_container_form_script(), 'lengthcm') !== false, 'the script converts nothing');
 }
+
+function test_container_cost_is_checked_as_it_is_stored()
+{
+	// The save reads the cost with pg_parse_amount(): an amount with a
+	// thousands separator was refused by the check ("must be an amount of
+	// zero or more") though the save read it, as the list's quick edit
+	// takes it.
+	foreach (array('1.250,00' => 125000, '1,250.00' => 125000, '12,50' => 1250, '12.5' => 1250, '0' => 0) as $typed => $cents) {
+		pg_assert_same('', pg_container_cost_problem($typed), var_export($typed, true) . ' is an amount');
+		pg_assert_same($cents, (int) round(pg_parse_amount($typed) * 100), var_export($typed, true) . ' is stored');
+	}
+	foreach (array('-5', 'abc', '1e', array('3')) as $typed) {
+		pg_assert_same('number', pg_container_cost_problem($typed), var_export($typed, true) . ' is refused');
+	}
+	pg_assert_same('max', pg_container_cost_problem('42.949.673,00'), 'above the column');
+	pg_assert_same('', pg_container_cost_problem('42.949.672,95'), 'the column top');
+}

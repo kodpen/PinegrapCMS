@@ -13,7 +13,7 @@ description: Marketplace orders (Trendyol, n11) in the automatic invoice: config
 
 ## Where does it fire? (`includes/api/outbound/orders.php`)
 - `order_paid`: `mp_import_claimed()`, after `mp_order_write()` (the order is written with `paid_at` = placed time) and the map row set `imported`, before the status/tracking of the same pass.
-- `order_shipped`: the end of `mp_order_apply_tracking()`, after `pg_shipment_record()`, only when the number is new (`$recorded['created']`), so once per number, not once per poll.
+- `order_shipped`: the end of `mp_order_apply_tracking()`, after `pg_shipment_record()`, only once the package is shipped or delivered (`mp_order_tracking_announced()`): for a number new on that poll, or one recorded while the package was open whose address has no ship date yet; so once per number, not once per poll, and never for a Created package's cargo number (#13587).
 - Both with `$after_response = true`: the import runs inside a webhook delivery or a long pull, and `pg_erp_auto_invoice_defer()` keys its queue by order and trigger.
 - `pg_erp_auto_invoice()` returns at once unless the ENUM equals the trigger, so with the store's setting `off` nothing loads.
 

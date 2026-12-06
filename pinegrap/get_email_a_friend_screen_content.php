@@ -31,10 +31,14 @@ function get_email_a_friend_screen_content($properties)
         $http_referer = isset($_SERVER['HTTP_REFERER']) ? $_SERVER['HTTP_REFERER'] : '';
         $http_referer_parsed_url = parse_url($http_referer);
         
-        // if there is a hostname in the http referer and the hostname is this website's hostname
-        if ((isset($http_referer_parsed_url['host']) == true) && ($http_referer_parsed_url['host'] == HOSTNAME)) {
+        // The referer as the handler will mail it (on the configured host),
+        // so the link shown here is the link that is sent; '' when the
+        // referer is not a page of this site.
+        $referer_link_url = pg_eaf_link_url($http_referer, HOSTNAME_SETTING, HOSTNAME, URL_SCHEME);
+
+        if ($referer_link_url !== '') {
             // set the link URL to the http referer until we find out if we need to modify the link URL
-            $liveform->assign_field_value('link_url', $http_referer);
+            $liveform->assign_field_value('link_url', $referer_link_url);
             
             // get the position of the page name in case it exists in the URL
             $page_name_position = mb_strlen(PATH);
@@ -86,13 +90,13 @@ function get_email_a_friend_screen_content($properties)
                     }
                     
                     // create a new link url
-                    $liveform->assign_field_value('link_url', $http_referer_parsed_url['scheme'] . '://' . $http_referer_parsed_url['host'] . PATH . $page_name . $query_string . $anchor);
+                    $liveform->assign_field_value('link_url', URL_SCHEME . HOSTNAME_SETTING . PATH . $page_name . $query_string . $anchor);
                 }
             }
             
         // else the hostname in the http referer is not allowed, so set the link URL to the home page and add a notice
         } else {
-            $liveform->assign_field_value('link_url', URL_SCHEME . HOSTNAME . PATH);
+            $liveform->assign_field_value('link_url', URL_SCHEME . HOSTNAME_SETTING . PATH);
             $liveform->add_notice(lang('We could not determine which link you wanted to e-mail, so we will include a link to the home page. If you prefer a different link, please browse to the desired page and click to e-mail that link.'));
         }
         

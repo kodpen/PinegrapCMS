@@ -109,11 +109,12 @@ $testimonial_cols = array();
 foreach (array_keys($testimonials) as $n) $testimonial_cols[] = $testimonial_card($n);
 
 // The other ways to help (the support page): each opens the contact page,
-// where the museum's team answers.
+// where the museum's team answers, but volunteering, which has its own
+// page and form.
 $help_ways = array(
     array('icon' => 'bi-heart', 'title' => lang('Make a gift'),
         'text' => lang('Every gift, large or small, helps us care for the collection and keep the first gallery free.')),
-    array('icon' => 'bi-people', 'title' => lang('Volunteer'),
+    array('icon' => 'bi-people', 'title' => lang('Volunteer'), 'link' => lang('Offer your time'), 'href' => '{{page:volunteer}}',
         'text' => lang('Welcome visitors, guide tours or help in the store: training is given and no experience is needed.')),
     array('icon' => 'bi-briefcase', 'title' => lang('Partner with us'),
         'text' => lang('Companies sponsor exhibitions and school visits, and hold their events in our galleries.')),
@@ -123,7 +124,7 @@ $help_ways = array(
 $help_tiles = array();
 foreach ($help_ways as $h) {
     $help_tiles[] = $feature_tile($h['icon'], $h['title'], $h['text'], '3', array(
-        $link(lang('Talk to us'), '{{page:contact}}', 'd-inline-block small fw-semibold link-primary mt-3'),
+        $link(isset($h['link']) ? $h['link'] : lang('Talk to us'), isset($h['href']) ? $h['href'] : '{{page:contact}}', 'd-inline-block small fw-semibold link-primary mt-3'),
     ));
 }
 

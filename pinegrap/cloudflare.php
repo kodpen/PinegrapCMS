@@ -202,7 +202,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     if ($action === 'edit_record') {
-        $resp = cf_request('PUT', "zones/{$CF_ZONE_ID}/dns_records/" . $record_id, $payload, $CF_API_BASE, $CF_API_TOKEN);
+        // Cloudflare's PUT overwrites the whole record: the record is read
+        // first so its comment, tags and settings, which the dialog does not
+        // show, are sent back instead of cleared.
+        $existing = cf_request('GET', "zones/{$CF_ZONE_ID}/dns_records/" . $record_id, null, $CF_API_BASE, $CF_API_TOKEN);
+        if (pg_cloudflare_answer_failed($existing)) {
+            $resp = $existing;
+        } else {
+            $existing_record = is_array($existing['json']['result'] ?? null) ? $existing['json']['result'] : null;
+            $resp = cf_request('PUT', "zones/{$CF_ZONE_ID}/dns_records/" . $record_id, pg_cloudflare_record_kept_fields($payload, $existing_record), $CF_API_BASE, $CF_API_TOKEN);
+        }
         if ($resp['status'] !== 200 || empty($resp['json']['success'])) {
             $msg = lang('Edit record failed');
             $msg .= ': ' . h(pg_cloudflare_answer_reason($resp));
@@ -362,7 +371,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     break;
 
                 case 'not_cached':
-                    $liveform->mark_error('error', lang(array('string' => 'Cloudflare sent {var:1} in the right format each time, but the repeated requests were not answered from its cache, so it was not seen keeping a copy per format. Pictures go out through Cloudflare marked private until a check sees the cache rule at work.', 'vars' => $vary_file)));
+                    // The mode a test that found nothing new kept: the
+                    // original when an earlier check saw private answers kept.
+                    if ($vary_check['mode'] === 'original') {
+                        $liveform->mark_error('error', lang(array('string' => 'Cloudflare sent {var:1} in the right format each time, but the repeated requests were not answered from its cache, so it was not seen keeping a copy per format. An earlier check saw it keep pictures marked private too, so visitors get the original through Cloudflare until a check passes.', 'vars' => $vary_file)));
+                    } else {
+                        $liveform->mark_error('error', lang(array('string' => 'Cloudflare sent {var:1} in the right format each time, but the repeated requests were not answered from its cache, so it was not seen keeping a copy per format. Pictures go out through Cloudflare marked private until a check sees the cache rule at work.', 'vars' => $vary_file)));
+                    }
                     break;
 
                 case 'no_webp':
@@ -402,8 +417,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 // -------------------- FETCH DATA --------------------
 
-// DNS records (paginated, per_page=100)
+// DNS records, 100 a page: every page is read, so a zone with more records
+// lists (and can edit) them all, not only the first 100.
 $resp_dns = cf_request('GET', "zones/{$CF_ZONE_ID}/dns_records?per_page=100", null, $CF_API_BASE, $CF_API_TOKEN);
+$dns_more_records = array();
+$dns_page_error = '';
+$resp_dns_page = $resp_dns;
+while (($dns_next_page = pg_cloudflare_dns_next_page($resp_dns_page)) > 0) {
+    $resp_dns_page = cf_request('GET', "zones/{$CF_ZONE_ID}/dns_records?per_page=100&page=" . $dns_next_page, null, $CF_API_BASE, $CF_API_TOKEN);
+    if (pg_cloudflare_answer_failed($resp_dns_page)) {
+        $dns_page_error = pg_cloudflare_answer_reason($resp_dns_page);
+        break;
+    }
+    if (is_array($resp_dns_page['json']['result'] ?? null)) {
+        $dns_more_records = array_merge($dns_more_records, $resp_dns_page['json']['result']);
+    }
+}
 
 $permission_errors = array();
 
@@ -414,6 +443,10 @@ if (!($resp_dns['status'] === 200 && !empty($resp_dns['json']['success']))) {
     } else {
         $permission_errors[] = lang(array('string' => 'DNS records request failed: {var:1}', 'vars' => h(pg_cloudflare_answer_reason($resp_dns))));
     }
+} elseif ($dns_page_error !== '') {
+    // A later page failed: the records read so far are listed, and the
+    // reason says the list is not complete.
+    $permission_errors[] = lang(array('string' => 'DNS records request failed: {var:1}', 'vars' => h($dns_page_error)));
 }
 
 // Zone settings. A read that fails (a token without Zone Settings Read, a
@@ -460,7 +493,7 @@ foreach ($permission_errors as $index => $permission_error) {
 }
 
 $records = ($resp_dns['status'] === 200 && !empty($resp_dns['json']['success']))
-    ? (isset($resp_dns['json']['result']) ? $resp_dns['json']['result'] : array())
+    ? array_merge(is_array($resp_dns['json']['result'] ?? null) ? $resp_dns['json']['result'] : array(), $dns_more_records)
     : array();
 
 // -------------------- AUDIT LOGS FETCH --------------------
@@ -485,18 +518,12 @@ if (defined('CLOUDFLARE_ACCOUNT_ID') && !empty(CLOUDFLARE_ACCOUNT_ID)) {
     }
 }
 
-if (!empty($CF_ACCOUNT_ID)) {
-    $audit_since  = date('Y-m-d', strtotime('-7 days'));
-    $audit_before = date('Y-m-d');
+// The Zone Logs range: the dates chosen, else the last seven UTC days.
+$log_range = pg_cloudflare_log_range($_REQUEST['log_start'] ?? null, $_REQUEST['log_end'] ?? null, time());
 
-    if (isset($_REQUEST['log_start'], $_REQUEST['log_end']) && is_string($_REQUEST['log_start']) && is_string($_REQUEST['log_end'])) {
-        $log_start = trim($_REQUEST['log_start']);
-        $log_end   = trim($_REQUEST['log_end']);
-        if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $log_start) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $log_end)) {
-            $audit_since  = $log_start;
-            $audit_before = $log_end;
-        }
-    }
+if (!empty($CF_ACCOUNT_ID)) {
+    $audit_since  = $log_range['start'];
+    $audit_before = $log_range['end'];
 
     $audit_url = "accounts/{$CF_ACCOUNT_ID}/logs/audit?since={$audit_since}&before=" . pg_cloudflare_audit_before($audit_before) . "&per_page=50";
     $resp_audit = cf_request('GET', $audit_url, null, $CF_API_BASE, $CF_API_TOKEN);
@@ -510,17 +537,8 @@ if (!empty($CF_ACCOUNT_ID)) {
 }
 
 // -------------------- FIREWALL EVENTS FETCH (GraphQL) --------------------
-$fw_start = date('Y-m-d', strtotime('-7 days'));
-$fw_end   = date('Y-m-d');
-
-if (isset($_REQUEST['log_start'], $_REQUEST['log_end']) && is_string($_REQUEST['log_start']) && is_string($_REQUEST['log_end'])) {
-    $log_start = trim($_REQUEST['log_start']);
-    $log_end   = trim($_REQUEST['log_end']);
-    if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $log_start) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $log_end)) {
-        $fw_start = $log_start;
-        $fw_end   = $log_end;
-    }
-}
+$fw_start = $log_range['start'];
+$fw_end   = $log_range['end'];
 
 $fw_query = [
     'query' => 'query {
@@ -654,8 +672,9 @@ if (!empty($firewall_events)) {
 
 
 // Log date range values for form
-$log_start_val = (isset($_REQUEST['log_start']) && is_string($_REQUEST['log_start'])) ? h($_REQUEST['log_start']) : date('Y-m-d', strtotime('-7 days'));
-$log_end_val   = (isset($_REQUEST['log_end']) && is_string($_REQUEST['log_end']))     ? h($_REQUEST['log_end'])   : date('Y-m-d');
+// The dates the tables were read for, so the form shows what was asked.
+$log_start_val = h($log_range['start']);
+$log_end_val   = h($log_range['end']);
 
 
 // -------------------- ANALYTICS --------------------
@@ -1041,7 +1060,7 @@ print pg_page_shell([
         ' . pg_list_table_html($dns_list['source'], $dns_list['page'], lang('DNS Records')) . '
       </div>
     </section>
-    <form method="post" id="pg-cf-delete-form" class="d-none">
+    <form method="post" id="pg-cf-delete-form" class="d-none">' . $period_fields . '
       ' . get_token_field() . '
       <input type="hidden" name="action" value="delete_record">
       <input type="hidden" name="id" value="">
@@ -1166,7 +1185,7 @@ print pg_page_shell([
 <dialog class="dialog" id="addModal" aria-labelledby="addModal_title">
     <form method="post" class="d-contents">
       '.get_token_field().'
-      <input type="hidden" name="action" value="add_record">
+      <input type="hidden" name="action" value="add_record">'.$period_fields.'
       <div class="dialog-header"><h5 class="dialog-title" id="addModal_title">' . lang('Add DNS Record') . '</h5><button type="button" class="btn-close" data-bs-dismiss="dialog" aria-label="' . h(lang('Close')) . '"></button></div>
       <div class="dialog-body">
         <div class="row g-5">
@@ -1278,7 +1297,7 @@ print pg_page_shell([
 <dialog class="dialog" id="editModal" aria-labelledby="editModal_title">
     <form method="post" class="d-contents">
       '.get_token_field().'
-      <input type="hidden" name="action" value="edit_record">
+      <input type="hidden" name="action" value="edit_record">'.$period_fields.'
       <input type="hidden" name="id" id="edit_id">
       <div class="dialog-header"><h5 class="dialog-title" id="editModal_title">' . lang('Edit DNS Record') . '</h5><button type="button" class="btn-close" data-bs-dismiss="dialog" aria-label="' . h(lang('Close')) . '"></button></div>
       <div class="dialog-body">

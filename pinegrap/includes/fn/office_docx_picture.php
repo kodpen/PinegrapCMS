@@ -94,12 +94,21 @@ function pg_office_docx_picture_request($picture)
         return 'none';
     }
 
-    // Base64 is a third larger than what it holds.
-    if (strlen($picture['data']) > (int) ceil(PG_OFFICE_MAX_IMAGE * 4 / 3) + 4) {
+    // Base64 is a third larger than what it holds; its white space (line
+    // breaks) is not counted, though a text far over the limit is not read.
+    $most = (int) ceil(PG_OFFICE_MAX_IMAGE * 4 / 3) + 4;
+
+    if (strlen($picture['data']) > 2 * $most) {
         return 'picture_large';
     }
 
-    $bytes = base64_decode(preg_replace('/\s+/', '', $picture['data']), true);
+    $data = preg_replace('/\s+/', '', $picture['data']);
+
+    if (strlen((string) $data) > $most) {
+        return 'picture_large';
+    }
+
+    $bytes = base64_decode((string) $data, true);
 
     if (($bytes === false) || ($bytes === '')) {
         return 'picture_type';
@@ -149,13 +158,14 @@ function pg_office_docx_picture_request($picture)
  *
  * @param ZipArchive  $zip
  * @param DOMDocument $document the main part
- * @return array strict, names (lower case => true), size, id, parts (part name => bytes), shared (digest => relationship id)
+ * @return array strict, exact (pg_office_docx_picture_exact_lines()), names (lower case => true), size, id, parts (part name => bytes), shared (digest => relationship id)
  */
 function pg_office_docx_picture_context($zip, $document)
 {
     $names = array();
     $size = 0;
     $media = array('png', 'jpg', 'jpeg', 'gif', 'bmp', 'webp');
+    $stories = array();
 
     for ($index = 0; $index < $zip->numFiles; $index++) {
         $stat = $zip->statIndex($index);
@@ -167,27 +177,95 @@ function pg_office_docx_picture_context($zip, $document)
         $name = strtolower((string) $stat['name']);
         $names[$name] = true;
 
+        // Headers, footers, notes and comments draw in the same id space.
+        if (preg_match('#^word/(header\d*|footer\d*|footnotes|endnotes|comments)\.xml$#', $name)) {
+            $stories[] = (string) $stat['name'];
+        }
+
         // The pictures the preview shows count against its limit together.
         if ((strpos($name, 'word/media/') === 0) && in_array(pathinfo($name, PATHINFO_EXTENSION), $media, true)) {
             $size += (int) $stat['size'];
         }
     }
 
-    // A drawing's id is unique in the document.
+    // A drawing's id is unique in the whole document, its headers, footers,
+    // notes and comments too: Word reports a clash as unreadable content.
     $id = 0;
 
     foreach ($document->getElementsByTagNameNS('*', 'docPr') as $properties) {
         $id = max($id, (int) $properties->getAttribute('id'));
     }
 
+    foreach ($stories as $story) {
+        $xml = pg_zip_entry_contents($zip, $story, PG_OFFICE_EDIT_MAX_DOCUMENT, $unread);
+
+        if (is_string($xml) && preg_match_all('#<(?:[A-Za-z_][\w.-]*:)?docPr\b[^>]*?\sid\s*=\s*["\'](\d+)["\']#', $xml, $found)) {
+            $id = max($id, (int) max(array_map('intval', $found[1])));
+        }
+    }
+
     return array(
         'strict' => ($document->documentElement->namespaceURI === 'http://purl.oclc.org/ooxml/wordprocessingml/main'),
+        'exact' => pg_office_docx_picture_exact_lines(pg_office_xml($zip, 'word/styles.xml', $status)),
         'names' => $names,
         'size' => $size,
         'id' => $id,
         'parts' => array(),
         'shared' => array(),
     );
+}
+
+/**
+ * Whether a paragraph of the default paragraph style is set to an exact line
+ * height (its own, a style it is based on, or the document's defaults): an
+ * inline picture in such a paragraph is cut to that height in Word. A rule
+ * not written is single lines, which a picture grows.
+ *
+ * @param DOMDocument|null $styles word/styles.xml
+ * @return bool
+ */
+function pg_office_docx_picture_exact_lines($styles)
+{
+    if (!($styles instanceof DOMDocument) || ($styles->documentElement === null)) {
+        return false;
+    }
+
+    $rule = function ($holder) {
+        $properties = ($holder !== null) ? pg_office_docx_child($holder, 'pPr') : null;
+        $spacing = ($properties !== null) ? pg_office_docx_child($properties, 'spacing') : null;
+
+        return ($spacing !== null) ? pg_office_attr($spacing, 'lineRule') : '';
+    };
+    $by_id = array();
+    $style = null;
+
+    foreach ($styles->documentElement->childNodes as $child) {
+        if (!($child instanceof DOMElement) || ($child->localName !== 'style') || (pg_office_attr($child, 'type') !== 'paragraph')) {
+            continue;
+        }
+
+        $by_id[pg_office_attr($child, 'styleId')] = $child;
+
+        if (($style === null) && in_array(strtolower(pg_office_attr($child, 'default')), array('1', 'true', 'on'), true)) {
+            $style = $child;
+        }
+    }
+
+    // The style, then the ones it is based on, then the defaults: the first
+    // rule written counts.
+    for ($depth = 0; ($style !== null) && ($depth < 20); $depth++) {
+        if ($rule($style) !== '') {
+            return ($rule($style) === 'exact');
+        }
+
+        $based = pg_office_docx_child($style, 'basedOn');
+        $style = (($based !== null) && isset($by_id[pg_office_attr($based, 'val')])) ? $by_id[pg_office_attr($based, 'val')] : null;
+    }
+
+    $defaults = pg_office_docx_child($styles->documentElement, 'docDefaults');
+    $paragraph = ($defaults !== null) ? pg_office_docx_child($defaults, 'pPrDefault') : null;
+
+    return ($rule($paragraph) === 'exact');
 }
 
 /**
@@ -290,9 +368,11 @@ function pg_office_docx_picture_extent($width, $height, $widest)
  * @param int[]      $extent width, height in EMU
  * @param string     $name   the picture's description
  * @param bool       $strict
+ * @param bool       $bidi   right to left
+ * @param bool       $single single lines, over an exact line height the paragraph would take
  * @return DOMElement not yet placed
  */
-function pg_office_docx_picture_paragraph($near, $align, $rel_id, $id, $extent, $name, $strict)
+function pg_office_docx_picture_paragraph($near, $align, $rel_id, $id, $extent, $name, $strict, $bidi = false, $single = false)
 {
     $ns = pg_office_docx_picture_namespaces($strict);
     $text = function ($value) {
@@ -302,8 +382,11 @@ function pg_office_docx_picture_paragraph($near, $align, $rel_id, $id, $extent, 
     $alt = ($name !== '') ? ' descr="' . $text($name) . '"' : '';
     $size = 'cx="' . (int) $extent[0] . '" cy="' . (int) $extent[1] . '"';
 
+    // In CT_PPr order: bidi, spacing, jc.
+    $properties = ($bidi ? '<w:bidi/>' : '') . ($single ? '<w:spacing w:line="240" w:lineRule="auto"/>' : '')
+        . (($align !== '') ? '<w:jc w:val="' . $text($align) . '"/>' : '');
     $xml = '<w:p xmlns:w="' . $text($near->namespaceURI) . '" xmlns:wp="' . $ns['wp'] . '" xmlns:a="' . $ns['a'] . '" xmlns:pic="' . $ns['pic'] . '" xmlns:r="' . $ns['r'] . '">'
-        . (($align !== '') ? '<w:pPr><w:jc w:val="' . $text($align) . '"/></w:pPr>' : '')
+        . (($properties !== '') ? '<w:pPr>' . $properties . '</w:pPr>' : '')
         . '<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0">'
         . '<wp:extent ' . $size . '/><wp:effectExtent l="0" t="0" r="0" b="0"/>'
         . '<wp:docPr id="' . (int) $id . '" name="' . $title . '"' . $alt . '/>'
@@ -334,14 +417,13 @@ function pg_office_docx_picture_paragraph($near, $align, $rel_id, $id, $extent, 
  */
 function pg_office_docx_picture_add($anchor, $after, $picture, &$context, &$links)
 {
-    // The same picture again is the same part: it adds nothing.
-    if (!isset($context['shared'][sha1($picture['bytes'])])) {
-        if ($context['size'] + strlen($picture['bytes']) > PG_OFFICE_MAX_IMAGES) {
-            return 'picture_room';
-        }
-
-        $context['size'] += strlen($picture['bytes']);
+    // The preview counts a picture each time it is drawn: the same picture
+    // again is the same part but takes its room again.
+    if ($context['size'] + strlen($picture['bytes']) > PG_OFFICE_MAX_IMAGES) {
+        return 'picture_room';
     }
+
+    $context['size'] += strlen($picture['bytes']);
 
     $rel_id = pg_office_docx_picture_rel($context, $links, $picture);
     $context['id']++;
@@ -349,8 +431,13 @@ function pg_office_docx_picture_add($anchor, $after, $picture, &$context, &$link
     $properties = pg_office_docx_child($anchor, 'pPr');
     $align = ($properties !== null) ? pg_office_docx_child($properties, 'jc') : null;
     $align = ($align !== null) ? pg_office_attr($align, 'val') : '';
+
+    // A right-to-left paragraph starts at the right; the picture stands
+    // where it does.
+    $bidi = ($properties !== null) ? pg_office_docx_child($properties, 'bidi') : null;
+    $bidi = ($bidi !== null) && !in_array(strtolower(pg_office_attr($bidi, 'val')), array('0', 'false', 'off'), true);
     $extent = pg_office_docx_picture_extent($picture['width'], $picture['height'], pg_office_docx_table_text_width($anchor));
-    $paragraph = pg_office_docx_picture_paragraph($anchor, $align, $rel_id, $context['id'], $extent, $picture['name'], $context['strict']);
+    $paragraph = pg_office_docx_picture_paragraph($anchor, $align, $rel_id, $context['id'], $extent, $picture['name'], $context['strict'], $bidi, !empty($context['exact']));
     $after->parentNode->insertBefore($paragraph, $after->nextSibling);
 
     return $paragraph;

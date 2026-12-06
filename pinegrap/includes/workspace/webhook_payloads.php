@@ -116,6 +116,14 @@ function ws_webhook_event_payloads()
 			'sample' => $task_sample('doing') + array('labels' => array(3, 9), 'added' => array(9), 'removed' => array(4))
 		),
 
+		'workspace.task.fields_changed' => array(
+			'fields' => $task + array(
+				'fields'  => array('object', 'The task\'s values of its channel\'s own fields now, by field id.'),
+				'changed' => array('integer[]', 'The field ids whose value changed.')
+			),
+			'sample' => $task_sample('doing') + array('fields' => array('4' => 1250000, '7' => 'review'), 'changed' => array(7))
+		),
+
 		'workspace.task.delegated' => array(
 			'fields' => $task + array('agent' => $assistant['agent'], 'delegated_by' => array('integer', 'Who handed it over.'), 'request_id' => $assistant['request_id']),
 			'sample' => $task_sample('doing') + array('agent' => 'claude', 'delegated_by' => 12, 'request_id' => 640)

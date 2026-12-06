@@ -287,8 +287,10 @@ function pg_label_kargonomi_phone($phone)
 }
 
 /**
- * Turkish capitals and small letters folded to ASCII capitals, spaces
- * collapsed, so a place name matches however it was typed. Pure.
+ * Turkish capitals and small letters (the circumflexed ones too) folded to
+ * ASCII capitals, and only letters and digits kept, so a place name
+ * matches however it was typed: Eyüp Sultan is EYUPSULTAN, Kâhta KAHTA.
+ * Pure.
  *
  * @param string $text
  * @return string
@@ -298,11 +300,16 @@ function pg_label_kargonomi_fold($text)
     $text = strtr((string) $text, array(
         'İ' => 'I', 'ı' => 'I', 'Ş' => 'S', 'ş' => 'S', 'Ğ' => 'G', 'ğ' => 'G',
         'Ü' => 'U', 'ü' => 'U', 'Ö' => 'O', 'ö' => 'O', 'Ç' => 'C', 'ç' => 'C',
+        'Â' => 'A', 'â' => 'A', 'Î' => 'I', 'î' => 'I', 'Û' => 'U', 'û' => 'U',
     ));
 
     // ASCII capitals whatever the locale: strtoupper() follows LC_CTYPE
     // before PHP 8.2, and a Turkish locale turns i into a dotted capital.
-    return strtr(trim(preg_replace('/\s+/', ' ', $text)), 'abcdefghijklmnopqrstuvwxyz', 'ABCDEFGHIJKLMNOPQRSTUVWXYZ');
+    // Spaces, hyphens and dots are dropped: districts are written both
+    // joined and apart (Eyüpsultan, Eyüp Sultan).
+    $text = strtr($text, 'abcdefghijklmnopqrstuvwxyz', 'ABCDEFGHIJKLMNOPQRSTUVWXYZ');
+
+    return (string) preg_replace('/[^A-Z0-9]+/', '', $text);
 }
 
 /**
@@ -385,6 +392,51 @@ function pg_label_kargonomi_place_id($data, $name)
         $id = pg_label_kargonomi_text($item, 'id');
 
         if (($wanted !== '') && (pg_label_kargonomi_fold($label) === $wanted) && (preg_match('/^\d{1,10}$/', $id) === 1)) {
+            return $id;
+        }
+    }
+
+    return '';
+}
+
+/**
+ * The id of the recipient's province in GET /states: by its name, else by
+ * the province's code, since the store's states table ships older spellings
+ * (Afyon) and addresses carry others (İçel, Maraş, Urfa) that Kargonomi's
+ * official list writes otherwise (Afyonkarahisar, Mersin). Pure.
+ *
+ * @param mixed  $data the answer of GET /states
+ * @param string $name the recipient's province
+ * @param string $code the province's code, TR-34 or 34, '' when unknown
+ * @return string the id, '' when none matches
+ */
+function pg_label_kargonomi_state_id($data, $name, $code)
+{
+    $id = pg_label_kargonomi_place_id($data, $name);
+
+    if ($id !== '') {
+        return $id;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/sales_map.php');
+
+    // The name's own code first: the code given is read from the same name.
+    $named = pg_sales_map_match_region('TR', $name);
+    $code = strtoupper(trim((string) $code));
+    $code = ($named !== '') ? $named : ((preg_match('/^(?:TR-)?(\d{1,2})$/', $code, $match) === 1) ? sprintf('TR-%02d', (int) $match[1]) : '');
+
+    if ($code === '') {
+        return '';
+    }
+
+    $list = (is_array($data) && isset($data['data']) && is_array($data['data'])) ? $data['data'] : (is_array($data) ? $data : array());
+
+    foreach ($list as $item) {
+        $label = pg_label_kargonomi_text($item, 'name');
+        $label = ($label !== '') ? $label : pg_label_kargonomi_text($item, 'title');
+        $id = pg_label_kargonomi_text($item, 'id');
+
+        if ((pg_sales_map_match_region('TR', $label) === $code) && (preg_match('/^\d{1,10}$/', $id) === 1)) {
             return $id;
         }
     }
@@ -669,8 +721,9 @@ function pg_label_kargonomi_time($data, $status)
 
 /**
  * The PDF in an answer of GET /shipments/{id}/barcode, which the reference
- * calls base64 without an example: the body as a PDF, as base64, or the
- * first text of its JSON that is either. Pure.
+ * calls base64 without an example: the body as a PDF, as base64, as a
+ * JSON string of base64, or the first text of its JSON that is either.
+ * Pure.
  *
  * @param string $body
  * @param array  $data the JSON answer, array() when it is none
@@ -679,6 +732,12 @@ function pg_label_kargonomi_time($data, $status)
 function pg_label_kargonomi_document($body, $data)
 {
     $texts = array((string) $body);
+    $string = json_decode((string) $body);
+
+    // A JSON string body ("JVBERi0…") is the base64 text in quotes.
+    if (is_string($string)) {
+        $texts[] = $string;
+    }
 
     array_walk_recursive($data, function ($value) use (&$texts) {
         if (is_string($value) && (strlen($value) > 20)) {
@@ -786,7 +845,7 @@ function pg_label_kargonomi_create($shipment, $account)
         return pg_label_kargonomi_failure($states['read'], false);
     }
 
-    $state = pg_label_kargonomi_place_id($states['data'], $province);
+    $state = pg_label_kargonomi_state_id($states['data'], $province, pg_label_kargonomi_text($recipient, 'state_code'));
 
     if ($state === '') {
         return array('success' => false, 'error' => lang(array('string' => 'Kargonomi does not know the province {var:1}.', 'vars' => array($province))));
@@ -862,7 +921,7 @@ function pg_label_kargonomi_create($shipment, $account)
     // order failed.
     $data = pg_label_kargonomi_shipment_of($confirm['data']);
 
-    for ($round = 0; ($round < 5) && (pg_label_kargonomi_number_of($data) === '') && (pg_label_kargonomi_text($data, 'status') !== 'webservice_order_failed'); $round++) {
+    for ($round = 0; ($round < 5) && (pg_label_kargonomi_number_of($data) === '') && (strtolower(pg_label_kargonomi_text($data, 'status')) !== 'webservice_order_failed'); $round++) {
         pg_label_kargonomi_sleep(2);
         $again = pg_label_kargonomi_api('GET', '/shipments/' . $id, $account);
 
@@ -871,7 +930,7 @@ function pg_label_kargonomi_create($shipment, $account)
         }
     }
 
-    if (pg_label_kargonomi_text($data, 'status') === 'webservice_order_failed') {
+    if (strtolower(pg_label_kargonomi_text($data, 'status')) === 'webservice_order_failed') {
         $words = pg_label_kargonomi_text($data, 'status_label');
 
         return array(

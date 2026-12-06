@@ -74,6 +74,7 @@ if (!empty($_POST['form_item_view_page_id'])) {
             form_item_view_pages.custom_form_page_id,
             form_item_view_pages.submitted_form_editable_by_registered_user,
             form_item_view_pages.submitted_form_editable_by_submitter,
+            form_item_view_pages.submitter_security,
             form_item_view_pages.hook_code,
             page.page_folder
         FROM form_item_view_pages
@@ -90,6 +91,20 @@ if (!empty($_POST['form_item_view_page_id'])) {
     $form_item_view_page = $row
         ? $row + array('can_view' => (($row['page_folder'] ?? '') != '') && check_view_access($row['page_folder']))
         : null;
+
+    // A page with submitter security edits only a record it would show.
+    if ($form_item_view_page && ((string) $form_item_view_page['submitter_security'] === '1')) {
+        $form_item_view_page['can_see_record'] = pg_submitted_form_item_view_sees_record(
+            $_POST['form_item_view_page_id'],
+            $form_item_view_page['submitter_security'],
+            array(
+                'id'                  => $id,
+                'reference_code'      => $reference_code,
+                'user_id'             => $submitter_id,
+                'form_editor_user_id' => $form_editor_user_id,
+            ),
+            $folder_id);
+    }
     $form_item_view_custom_form_page_id = $row['custom_form_page_id'] ?? '';
     $submitted_form_editable_by_registered_user = $row['submitted_form_editable_by_registered_user'] ?? '';
     $submitted_form_editable_by_submitter = $row['submitted_form_editable_by_submitter'] ?? '';
@@ -455,6 +470,20 @@ if (!$_POST) {
     )));
     $output_summary_buttons = trim($output_page_button . ' ' . $output_workspace_button);
 
+    // A record of a content form (a blog post, a collection record) is
+    // audited for SEO as a page of its own (includes/fn/seo_record.php): its
+    // panel as Edit Page draws it. A form visitors only submit has none.
+    $output_seo_card = '';
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_reply.php');
+
+    if (pg_schema_has('seo_record') && pg_form_content_page_ids(array((int) $custom_form_page_id))) {
+        require_once(PG_FUNCTIONS_DIR . '/seo.php');
+        require_once(PG_FUNCTIONS_DIR . '/seo_structure.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/seo_record.php');
+
+        $output_seo_card = pg_submitted_form_status_card(lang('Search Engine Optimization'), pg_seo_record_panel($id) . pg_seo_render_run_script());
+    }
+
     // The page a site's Edit button opened this screen from
     // (pg_sw_backend_edit_url()): saving or cancelling goes back there.
     // Only a path on this site.
@@ -518,6 +547,7 @@ if (!$_POST) {
                                         </dl>'
                                 . (($output_summary_buttons !== '') ? '
                                         <div class="mt-3 d-flex flex-wrap gap-2">' . $output_summary_buttons . '</div>' : ''))
+                            . $output_seo_card
                             . $output_reply['card']
                             . $output_application['card']
                             . pg_submitted_form_status_card(lang('Form Editor'), '
@@ -1024,18 +1054,14 @@ if (!$_POST) {
 
             pg_record_revision_after($id, $revision_before, $restore_revision ? 'restore' : 'edit', $user['id']);
 
-            // If the form was incomplete before and has now been completed,
-            // then check if custom form actions should be completed (e.g. email alerts).
+            // Incomplete before and completed now: what a completed record
+            // sends (notification e-mails, auto e-mail campaigns, the entry
+            // of the form's open application programme), as the list's
+            // Status and the designer's Publish send it.
             if (!$complete and $new_complete) {
-                // Send notification e-mails and create auto e-mail campaigns.
-                // This logic lives in functions.php so that add_submitted_form.php
-                // can reuse it.  The true argument preserves the original behavior
-                // of only acting on custom forms that have save-for-later enabled.
-                pg_send_custom_form_notifications($custom_form_page_id, $id, $contact_id, true);
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_list_edit.php');
 
-                // Completed, it becomes an entry of the form's open
-                // application programme, checked for eligibility.
-                pg_application_entry_record($custom_form_page_id, $id);
+                pg_submitted_form_completed_actions($custom_form_page_id, $id, $contact_id);
             }
             
             log_activity(lang(array('string'=>'submitted form (form name: {var:1}, reference code: {var:2}) was modified','vars'=>array($form_name,$reference_code))), $_SESSION['sessionusername']);

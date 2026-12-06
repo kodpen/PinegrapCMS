@@ -3,8 +3,10 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Design template "Public Library", the pages every template carries:
- * contact and the inbox (a message becomes a conversation), the
- * newsletter, the blog as "News" and its post page, the help center that
+ * contact with the branches on a map (the Branches on the Map list under
+ * the Map of places block) and the inbox (a message becomes a
+ * conversation), the accessibility statement, the volunteering page and
+ * its offer form, the newsletter, the blog as "News" and its post page, the help center that
  * searches the whole site, the error page, the message and newsletter
  * e-mails, the home page's news and Google Reviews, and the widgets that
  * draw them. The privacy page and the reply e-mail of the threads
@@ -23,6 +25,56 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 $standard_pages = array();
+
+// The map of the branches on the contact page: the "Map of places" block
+// of the palette (Locations: Map of Places) drawn with its own structure,
+// classes and data attributes. assets/js/pg_map.js fills it on the site
+// from the page's form list (the Branches on the Map collection,
+// branch_places below): a card per branch with its address, hours, phone
+// and directions, and a map once Site Settings › Features › Maps is on;
+// until then the still picture leaves and the cards take the row. The
+// sample card is the canvas's only; the page drops it.
+$map_picture = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 260" fill="none" aria-hidden="true">'
+    . '<rect width="400" height="260" rx="16" fill="currentColor" fill-opacity=".05"/>'
+    . '<path d="M0 170C70 150 130 200 210 185S330 130 400 150V260H0Z" fill="currentColor" fill-opacity=".1"/>'
+    . '<path d="M0 80H400M0 160H400M110 0V260M250 0V260M40 260L360 0" stroke="currentColor" stroke-opacity=".18" stroke-width="6"/>'
+    . '<g fill="currentColor"><path d="M250 64c-11 0-20 9-20 20 0 15 20 36 20 36s20-21 20-36c0-11-9-20-20-20Z"/>'
+    . '<path d="M110 140c-9 0-16 7-16 16 0 12 16 29 16 29s16-17 16-29c0-9-7-16-16-16Z"/></g>'
+    . '<g fill="var(--bs-body-bg, #fff)"><circle cx="250" cy="84" r="7"/><circle cx="110" cy="156" r="6"/></g></svg>';
+$map_block = function () use ($el, $heading, $para, $link, $span, $row, $col, $attr, $map_picture, $branches, $fade_in) {
+    $b = $branches['central'];
+    $sample = $el('li', 'pg-map-card', lang('Place'), array(
+        $heading('h3', $b['title'], 'h6 mb-1'),
+        $para($b['address'], 'mb-1'),
+        $para($b['short'], 'mb-1 text-body-secondary small'),
+        $link($b['phone'], '#', 'd-inline-block mb-2', array(), array('_label' => lang('Phone'))),
+        $el('div', 'd-flex flex-wrap gap-2', lang('Links'), array(
+            $link(lang('Directions'), '#', 'btn btn-sm btn-outline-primary', array(), array('_label' => lang('Directions'))),
+        )),
+    ), array('_attrs' => array($attr('data-pg-map-sample', ''))));
+    return $el('div', '', lang('Map of Places'), array(
+        $el('div', 'mb-4', lang('Search'), array(
+            $el('label', 'form-label', lang('Search Label'), array($span(lang('Search by neighbourhood, street or branch'), '', lang('Text'))),
+                array('_attrs' => array($attr('for', 'lib-map-q')))),
+            $el('input', 'form-control', lang('Search Box'), array(), array('_attrs' => array(
+                $attr('type', 'search'), $attr('id', 'lib-map-q'), $attr('data-pg-map-search', ''), $attr('autocomplete', 'off'),
+            ))),
+        )),
+        $row(array(
+            $col(array(
+                $el('div', 'pg-map-picture text-primary', lang('Map Picture'), array(
+                    array('type' => 'content', 'props' => array('contentType' => 'svg', 'html' => $map_picture, 'cssClass' => ''), 'children' => array()),
+                ), array('_attrs' => array($attr('data-pg-map-picture', '')))),
+            ), '', '7'),
+            $col(array(
+                $el('p', 'small text-body-secondary mb-2', lang('Status'), array(), array('_attrs' => array(
+                    $attr('data-pg-map-status', ''), $attr('role', 'status'), $attr('aria-live', 'polite'),
+                ))),
+                $el('ul', 'pg-map-list', lang('Places'), array($sample), array('_attrs' => array($attr('data-pg-map-list', '')))),
+            ), '', '5'),
+        ), '4'),
+    ), array('_attrs' => array($attr('data-pg-map', '')), '_fx' => $fade_in));
+};
 
 // Contact: a message to the library's enquiry desk; the staff are told,
 // the sender gets a reply. A wish for a title goes to the reservation
@@ -78,9 +130,13 @@ $standard_pages[] = array(
                                 $icon('bi-envelope', 'text-primary'),
                                 $link($library['email'], 'mailto:' . $library['email'], 'link-body-emphasis text-decoration-none'),
                             )),
-                            $el('p', 'd-flex align-items-center gap-2 mb-0', lang('Opening hours'), array(
+                            $el('p', 'd-flex align-items-center gap-2 mb-2', lang('Opening hours'), array(
                                 $icon('bi-clock', 'text-primary'),
                                 $span($library['hours'], '', lang('Text')),
+                            )),
+                            $el('p', 'd-flex align-items-center gap-2 mb-0', lang('Directions'), array(
+                                $icon('bi-signpost', 'text-primary'),
+                                $link(lang('Every branch on the map'), '#getting-here', 'link-body-emphasis'),
                             )),
                         )),
                         $el('div', 'p-4 rounded-3 border mt-4', lang('Inbox Note'), array(
@@ -95,6 +151,143 @@ $standard_pages[] = array(
                 ), '4', '', 'g-lg-5'),
             )),
         )),
+        // The branches on the map with the way to each (the search marks
+        // this section 'Getting Here').
+        $el('section', 'py-5 border-top', lang('Getting Here'), array(
+            $container(array(
+                $section_header(lang('Find us'), lang('Every branch on the map'), lang('Opening Hours'), '{{page:visit}}'),
+                $map_block(),
+                $widget('branch_places'),
+            )),
+        )),
+    )),
+);
+
+// The accessibility statement the footer links: how far the site and the
+// branches can be used by everyone, what is not yet, and how to report a
+// barrier. Sample text with a note to adapt it.
+$a11y_part = function ($title, $text, $icon_name) use ($el, $heading, $para, $icon, $col) {
+    return $col(array(
+        $el('div', 'h-100 p-4 rounded-3 border bg-body', $title, array(
+            $icon($icon_name, 'fs-3 text-primary d-block mb-2'),
+            $heading('h3', $title, 'plb-display h5 mb-2'),
+            $para($text, 'small text-body-secondary mb-0'),
+        )),
+    ), '6');
+};
+$standard_pages[] = array(
+    'key'              => 'accessibility',
+    'name'             => lang('accessibility'),
+    'folder'           => 'public',
+    'title'            => lang('Accessibility Statement'),
+    'meta_description' => lang('How the library makes its website, its branches and its collection usable by everyone, what is not accessible yet, and how to tell us about a barrier.'),
+    'tree'             => $page(array(
+        $page_header(lang('Accessibility Statement'), lang('A library is for everyone: online, on the shelves and at the desk. Here is how far we are, and how to tell us where we fall short.')),
+        $el('section', 'py-5', lang('Our Commitment'), array(
+            $container(array($row(array($col(array(
+                $el('div', 'alert alert-secondary d-flex gap-2 small', lang('Sample Text Note'), array(
+                    $icon('bi-info-circle', 'mt-1'),
+                    $span(lang('Sample text: check the site against the accessibility rules that apply to you, then write down what you found before you publish.'), '', lang('Text')),
+                ), array('_attrs' => array($attr('role', 'note')))),
+                $heading('h2', lang('Our commitment'), 'plb-display h4 mb-3'),
+                $para(lang('The library aims to meet the Web Content Accessibility Guidelines (WCAG) 2.2 at level AA. The site and the catalogue can be used with a keyboard alone, with a screen reader and with text enlarged to twice its size; their colours keep the contrast the guidelines ask for in the light and the dark theme, and movement stops when your device asks for reduced motion.'), 'mb-3'),
+                $para(lang('We review the site every year, and each time a service moves online.'), 'mb-0'),
+            ), '', '8'))))),
+        ), $searchable('lib-accessibility', lang('accessibility, WCAG, screen reader, disability, barrier, keyboard, large print, audiobooks'))),
+        $el('section', 'py-5 border-top bg-body-tertiary', lang('In Our Branches'), array(
+            $container(array(
+                $section_header(lang('At the library'), lang('Help on the shelves and at the desk')),
+                $rise($row(array(
+                    $a11y_part(lang('Step-free access'), lang('The Central Library and Riverside have a step-free entrance and an accessible toilet; the Central Library has a lift to every floor.'), 'bi-person-wheelchair'),
+                    $a11y_part(lang('Hearing loop'), lang('The enquiry desk and the community hall have a hearing loop; ask the librarian to switch it on.'), 'bi-ear'),
+                    $a11y_part(lang('Large print and audiobooks'), lang('Large print books, audiobooks and e-books with adjustable text are free to borrow with any library card.'), 'bi-headphones'),
+                    $a11y_part(lang('Books brought home'), lang('Readers who cannot come in can have books delivered by our volunteers every month.'), 'bi-house-heart'),
+                ), '4')),
+                $link(lang('Plan Your Visit'), '{{page:visit}}', 'btn btn-primary px-4 mt-4'),
+            )),
+        )),
+        $el('section', 'py-5', lang('Not Yet Accessible'), array(
+            $container(array($row(array($col(array(
+                $heading('h2', lang('What is not accessible yet'), 'plb-display h4 mb-3'),
+                $check_list(array(
+                    lang('The Hillside Branch has two steps at its door; ring the bell and the staff bring a ramp.'),
+                    lang('Some scanned pages of the local history archive have no text yet; ask us and we read them out or send a transcript.'),
+                    lang('The map on the contact page needs a pointer; the list beside it gives every branch\'s address and the way there.'),
+                ), 'list-unstyled mb-0'),
+            ), '', '8'))))),
+        )),
+        $el('section', 'py-5 border-top', lang('Report a Barrier'), array(
+            $container(array($row(array($col(array(
+                $heading('h2', lang('Tell us about a barrier'), 'plb-display h4 mb-3'),
+                $para(lang('A page you cannot use, a book you cannot read or a door you cannot pass: tell us, and we answer within five working days with a fix or another way to the same service.'), 'mb-4'),
+                $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
+                    $link(lang('Contact Us'), '{{page:contact}}', 'btn btn-primary px-4'),
+                    $link(lang('Opening Hours'), '{{page:visit}}', 'btn btn-outline-secondary px-4'),
+                )),
+            ), '', '8'))))),
+        )),
+    )),
+);
+
+// The volunteering page: the ways to help, then the offer form. A
+// volunteer programme in Contacts › Volunteers can name this page as its
+// Application form and the fields skills and free_days as its own, so an
+// offer becomes an application there. What is sent tells the library and
+// thanks the sender on the page.
+$volunteer_ways = array(
+    array('bi-book-half', lang('Shelf helper'), lang('Put returned books back in order and keep the new arrivals tidy, a morning a week.')),
+    array('bi-house-heart', lang('Home delivery'), lang('Bring books once a month to readers who cannot come to the library themselves.')),
+    array('bi-emoji-smile', lang('Reading buddy'), lang('Listen to a child read for half an hour after school at Riverside or Hillside.')),
+    array('bi-laptop', lang('Digital helper'), lang('Help visitors with e-mail, forms and e-books at the weekly digital help sessions.')),
+);
+$volunteer_cards = array();
+foreach ($volunteer_ways as $w) {
+    $volunteer_cards[] = $col(array(
+        $el('article', 'h-100 p-4 rounded-3 border bg-body plb-lift', $w[1], array(
+            $icon_tile($w[0], 'mb-3'),
+            $heading('h3', $w[1], 'plb-display h5 mb-2'),
+            $para($w[2], 'small text-body-secondary mb-0'),
+        )),
+    ), '6', '3');
+}
+$standard_pages[] = array(
+    'key'              => 'volunteer',
+    'name'             => lang('volunteer'),
+    'folder'           => 'public',
+    'title'            => lang('Volunteer with Us'),
+    'meta_description' => lang('Help on the shelves, bring books to readers at home, listen to children read or help with computers: volunteer at the library.'),
+    'form'             => array(
+        'form_name'            => lang('Volunteer Offers'),
+        'confirmation_message' => lang('Thank you for your offer! A librarian will call you within a week to talk it through.'),
+        'notify_email'         => '{{site_email}}',
+        'notify_subject'       => lang('New volunteer: ^^help_with^^'),
+    ),
+    'tree'             => $page(array(
+        $page_header(lang('Volunteer with Us'), lang('A few hours a month make the library reach further. Choose what suits you, tell us when you are free, and we find the right place for you.')),
+        $el('section', 'py-5', lang('Ways to Help'), array(
+            $container(array(
+                $section_header(lang('Volunteering'), lang('Ways to help')),
+                $rise($row($volunteer_cards, '4'), 120),
+            )),
+        ), $searchable('lib-volunteer', lang('volunteer, volunteering, help, give time, reading buddy, home delivery, shelving'))),
+        $el('section', 'py-5 border-top bg-body-tertiary', lang('Offer to Help'), array(
+            $container(array(
+                $row(array(
+                    $col(array(
+                        $el('div', 'p-4 p-lg-5 rounded-3 bg-body border', lang('Form Card'), array($widget('volunteer_form'))),
+                    ), '', '7'),
+                    $col(array(
+                        $heading('h2', lang('What happens next'), 'plb-display h4 mb-3'),
+                        $el('ol', 'list-unstyled mb-4', lang('Steps'), array(
+                            $step(1, lang('We call you'), lang('A librarian talks your offer through and answers your questions.')),
+                            $step(2, lang('A short welcome'), lang('An hour at your branch to meet the team and learn the ropes.')),
+                            $step(3, lang('Your first shift'), lang('Pick the days that suit you; you can change them at any time.')),
+                        )),
+                        $para(lang('Volunteers are 16 or older; reading buddies and home deliveries need a background check, which the library arranges for you.'), 'small text-body-secondary mb-0'),
+                    ), '', '5'),
+                ), '4', '', 'g-lg-5'),
+            )),
+        ), array('_fx' => $fade_in)),
     )),
 );
 
@@ -333,7 +526,83 @@ $standard_pages[] = array_merge($mail_settings, array(
 
 // ── Widgets ─────────────────────────────────────────────────────────────
 
+// A group of boxes that may all be ticked, side by side under its legend:
+// the legend names the field and each answer is its own words.
+$checkboxes = function ($id, $name, $legend, $options) use ($el, $attr) {
+    $children = array($el('legend', 'form-label fs-6 mb-2', lang('Label'), array(), array('text' => $legend)));
+    foreach (array_values($options) as $n => $o) {
+        $rid = $id . '-' . ($n + 1);
+        $children[] = $el('div', 'form-check form-check-inline', lang('Option'), array(
+            $el('input', 'form-check-input', lang('Field'), array(), array('id' => $rid, '_attrs' => array(
+                $attr('type', 'checkbox'), $attr('name', $name), $attr('value', $o),
+            ))),
+            $el('label', 'form-check-label', lang('Label'), array(), array('text' => $o, '_attrs' => array($attr('for', $rid)))),
+        ));
+    }
+    return $el('fieldset', 'mb-3', $legend, $children);
+};
+$volunteer_titles = array();
+foreach ($volunteer_ways as $w) $volunteer_titles[] = $w[1];
+
 $standard_widgets = array(
+
+    // The branches under the map, with the way to each: the form list the
+    // map block reads its places from (places.php takes the page's first
+    // form list), public, every branch on one page.
+    'branch_places' => array(
+        'page'   => 'contact',
+        'slug'   => lang('form-list'),
+        'config' => array(
+            'regionType'          => 'form_list_view',
+            'custom_form_page_id' => '{{tab:place_entry}}',
+            'items_per_page'      => 50,
+            'order_by_field'      => 'name',
+            'order_by_direction'  => 'ASC',
+            'empty_message'       => lang('No places yet.'),
+        ),
+        'tree'   => $widget_root(array(
+            $row(array($loop(array(
+                $col(array(
+                    $el('div', 'd-flex align-items-start gap-3 h-100 p-4 rounded-3 bg-body-tertiary', lang('Place Card'), array(
+                        $icon('bi-signpost-split', 'fs-4 text-primary'),
+                        $el('div', 'min-w-0', lang('Details'), array(
+                            $heading('h3', $branches['central']['title'], 'h6 fw-semibold mb-1', $bind('name')),
+                            $el('p', 'pg-hide-if-empty small text-body-secondary mb-0', lang('Getting Here'), array(
+                                $span($branches['central']['way'], 'pg-field-value', lang('Value'), $bind('getting_here')),
+                            )),
+                        )),
+                    )),
+                ), '6', '4'),
+            ))), '4', '', 'mt-4'),
+        )),
+    ),
+
+    // The volunteer offer: the fields are the page's form. skills and
+    // free_days are the names a volunteer programme's Set-up reads; the
+    // days are the site's own words for them (pg_volunteer_weekday()).
+    'volunteer_form' => array(
+        'page'   => 'volunteer',
+        'slug'   => 'form',
+        'config' => array('regionType' => 'custom_form', 'form_source' => 'page'),
+        'tree'   => $widget_root(array(
+            $heading('h2', lang('Offer to help'), 'plb-display h4 mb-3'),
+            $row(array(
+                $col(array($field('lib-vo-first-name', lang('First Name'), $input('lib-vo-first-name', 'text', 'first_name', 'given-name', true, array('contact_field' => 'first_name')))), '6'),
+                $col(array($field('lib-vo-last-name', lang('Last Name'), $input('lib-vo-last-name', 'text', 'last_name', 'family-name', false, array('contact_field' => 'last_name')))), '6'),
+                $col(array($field('lib-vo-email', lang('Email'), $input('lib-vo-email', 'email', 'email', 'email', true, array('contact_field' => 'email_address')))), '6'),
+                $col(array($field('lib-vo-phone', lang('Phone'), $input('lib-vo-phone', 'tel', 'phone', 'tel', false, array('contact_field' => 'mobile_phone')))), '6'),
+                $col(array($field('lib-vo-help', lang('I would like to help as'), $select('lib-vo-help', 'help_with', lang('Choose a way to help…'), $volunteer_titles))), '6'),
+                $col(array($field('lib-vo-branch', lang('Branch'), $select('lib-vo-branch', 'branch', lang('Any branch'), $branch_titles, false))), '6'),
+            ), '3'),
+            $checkboxes('lib-vo-days', 'free_days', lang('Days I am usually free'), $week_days),
+            $field('lib-vo-skills', lang('Your skills and experience'), $textarea('lib-vo-skills', 'skills', 3, false), 'mb-3',
+                lang('The languages you speak, work with children or older people, what you have done before.')),
+            $agree('lib-vo-consent', 'consent', lang('I agree that the library keeps these details to arrange my volunteering and answer me.'), true),
+            $captcha(),
+            $submit(lang('Offer My Time')),
+            $loop(array()),
+        )),
+    ),
 
     // The newsletter's own form, on its page: the address and the consent.
     'newsletter_form' => array(

@@ -403,13 +403,76 @@ $event_pages[] = array(
     'title'            => lang('Events and Reading Clubs'),
     'meta_description' => lang('Reading clubs, author talks, story times, workshops, digital help and exhibitions at our libraries, and how to book a place.'),
     'tree'             => $page(array(
-        $page_header(lang('Events and Reading Clubs'), lang('Clubs, talks, story times and workshops in our three libraries, almost all free. Choose a kind to narrow the list, and ask for a place from the event\'s page.')),
+        $page_header(lang('Events and Reading Clubs'), lang('Clubs, talks, story times and workshops in our three libraries, almost all free. Choose a kind to narrow the list, and ask for a place from the event\'s page.'), array(
+            $link(lang('See the month on the calendar'), '{{page:calendar}}', 'd-inline-block fw-semibold link-primary mt-3'),
+        )),
         $el('section', 'py-5', lang('Events'), array(
             $container(array(
                 $lb_filter_bar('events', lang('Show'), 'kind', $event_kind_titles),
                 $el('div', 'mt-4', lang('List'), array($widget('events_list'))),
             )),
         ), $searchable('lib-events', lang('what\'s on, events, reading club, book club, author talk, story time, workshop, digital help, exhibition, children'))),
+    )),
+);
+
+// The library's calendar: the dates the staff keep under Calendars
+// (closures, holiday hours, sessions in a series), a month at a time.
+// The Events collection stays the list of what is on; the calendar adds
+// the days. Publish makes no calendar: an empty month shows the widget's
+// own empty text.
+$event_pages[] = array(
+    'key'              => 'calendar',
+    'name'             => lang('calendar'),
+    'folder'           => 'public',
+    'title'            => lang('Library Calendar'),
+    'meta_description' => lang('The library\'s month on one page: events, holiday hours and the days a branch is closed.'),
+    'tree'             => $page(array(
+        $page_header(lang('Library Calendar'), lang('The month at a glance: what is on, the days a branch keeps holiday hours and the days it is closed. Open a date for the details.'), array(
+            $link(lang('All Events'), '{{page:events}}', 'd-inline-block fw-semibold link-primary mt-3'),
+        )),
+        $el('section', 'py-5', lang('Calendar'), array(
+            $container(array(
+                $row(array(
+                    $col(array($widget('library_calendar')), '', '8'),
+                    $col(array(
+                        $el('aside', 'p-4 rounded-3 bg-body-tertiary', lang('Calendar Note'), array(
+                            $heading('h2', lang('Found a date?'), 'plb-display h5 mb-3'),
+                            $rise($el('ol', 'list-unstyled mb-0', lang('Steps'), array(
+                                $step(1, lang('Open the date'), lang('The event\'s page says where it is, when it starts and who it is for.')),
+                                $step(2, lang('Ask for a place'), lang('Most events are free; a place request keeps you a seat at a club or a workshop.')),
+                                $step(3, lang('Check before you come'), lang('A branch closed for the day is marked here and on the visit page.')),
+                            ))),
+                            $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
+                                $link(lang('Ask for a Place'), '{{page:event_booking}}', 'btn btn-primary px-4'),
+                                $link(lang('Opening Hours'), '{{page:visit}}', 'btn btn-outline-primary px-4'),
+                            )),
+                        )),
+                    ), '', '4'),
+                ), '4', '', 'g-lg-5'),
+            )),
+        ), array_merge($searchable('lib-calendar', lang('calendar, dates, this month, holiday hours, closed, closures, what\'s on')),
+            array('_fx' => $fade_in))),
+    )),
+);
+
+// One date of the calendar: its calendar event.
+$event_pages[] = array(
+    'key'              => 'calendar_event',
+    'name'             => lang('calendar-event'),
+    'folder'           => 'public',
+    'title'            => lang('Calendar Event'),
+    'meta_description' => lang('A date on the library\'s calendar: when it is, where, and what it means for your visit.'),
+    'sitemap'          => false,
+    'tree'             => $page(array(
+        $el('section', 'py-5', lang('Calendar Event'), array(
+            $container(array(
+                $widget('library_calendar_event'),
+                $el('div', 'd-flex flex-wrap gap-2 mt-4', lang('Buttons'), array(
+                    $link(lang('Back to the Calendar'), '{{page:calendar}}', 'btn btn-outline-primary px-4'),
+                    $link(lang('All Events'), '{{page:events}}', 'btn btn-link px-0'),
+                )),
+            )),
+        ), array('_fx' => $fade_in)),
     )),
 );
 
@@ -837,6 +900,28 @@ $event_widgets['event_detail'] = array(
             ), $show_when('record_found')),
         ), 'py-5'),
     )),
+);
+
+// The calendar: every calendar of the site, a month at a time, Monday
+// first, each date opening the calendar event page. The editor's own
+// layouts draw both.
+$event_widgets['library_calendar'] = array(
+    'page'   => 'calendar',
+    'slug'   => lang('calendar'),
+    'config' => array(
+        'regionType'    => 'calendar_view',
+        'default_view'  => 'monthly',
+        'week_start'    => 'monday',
+        'event_page_id' => '{{tab:calendar_event}}',
+        'empty_message' => lang('Nothing on the calendar this month. See all events, or check the opening hours.'),
+    ),
+    'tree'   => 'starter',
+);
+$event_widgets['library_calendar_event'] = array(
+    'page'   => 'calendar_event',
+    'slug'   => lang('calendar-event'),
+    'config' => array('regionType' => 'calendar_event_view'),
+    'tree'   => 'starter',
 );
 
 return array('pages' => $event_pages, 'widgets' => $event_widgets);

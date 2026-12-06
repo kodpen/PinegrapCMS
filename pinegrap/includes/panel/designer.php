@@ -1145,12 +1145,13 @@ function pg_panel_designer($request, $action)
             break;
 
         // The palettes and looks the design's template suggests, which the
-        // Theme pane lists first (pg_design_template_suggestions()). An id
-        // no template has answers two empty lists.
+        // Theme pane lists first (pg_design_template_suggestions()), and its
+        // ready themes in order (pg_design_template_pairs()). An id no
+        // template has answers three empty lists.
         case 'template_theme':
             $tt_tpl = (isset($request['template']) && is_scalar($request['template']) && (string)$request['template'] !== '')
                 ? pg_design_template((string)$request['template']) : null;
-            respond(array('status' => 'success') + pg_design_template_suggestions($tt_tpl));
+            respond(array('status' => 'success') + pg_design_template_suggestions($tt_tpl) + array('pairs' => pg_design_template_pairs($tt_tpl)));
             break;
 
         // The Publish sheet of a design opened from a template and never
@@ -2157,16 +2158,16 @@ function pg_panel_layout_code($request, $action)
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/layouts.php');
 
     $page_id = isset($request['page_id']) ? $request['page_id'] : '';
-    $page = (pg_layout_file_name($page_id) !== '')
-        ? db_item("SELECT page_type AS type, layout_type FROM page WHERE page_id = '" . (int) $page_id . "'")
-        : false;
+    $drawn = (pg_layout_file_name($page_id) !== '') ? pg_layout_drawn_pages(array((int) $page_id)) : array();
+    $page = isset($drawn[(int) $page_id]) ? $drawn[(int) $page_id] : false;
 
     if (!$page) {
         respond(array('status' => 'error', 'message' => lang('Record not found.')));
     }
 
-    // Only a page that draws a custom layout has one to edit.
-    if (($page['layout_type'] !== 'custom') || !check_if_page_type_supports_layout($page['type'])) {
+    // Only a page that draws a custom layout has one to edit: its layout
+    // type custom, or its style's override, as render_layout() reads it.
+    if (!pg_layout_drawn_custom($page['drawn'])) {
         respond(array('status' => 'error', 'message' => lang('This page does not use a custom layout.')));
     }
 

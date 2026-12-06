@@ -263,6 +263,69 @@ function ws_task_window($task)
 }
 
 /**
+ * The days a person is away or has a holiday, within a range: the days a
+ * task's estimate is never spread over. Pure.
+ *
+ * @param array[] $events      ws_events_between() rows
+ * @param int     $user_id
+ * @param int[]   $departments the person's departments
+ * @param string  $from
+ * @param string  $to
+ * @return array date => true
+ */
+function ws_plan_off_days($events, $user_id, $departments, $from, $to)
+{
+    $off = array();
+
+    foreach ((array) $events as $event) {
+        if (!in_array((string) $event['kind'], array('leave', 'holiday'), true) || !ws_event_applies($event, $user_id, $departments)) {
+            continue;
+        }
+
+        $first = max((string) $from, date('Y-m-d', (int) $event['starts_at']));
+        $last = min((string) $to, date('Y-m-d', (int) $event['ends_at']));
+
+        if ($first > $last) {
+            continue;
+        }
+
+        foreach (ws_days($first, $last) as $date) {
+            if (ws_event_minutes_on($event, $date, 1) > 0) {
+                $off[$date] = true;
+            }
+        }
+    }
+
+    ksort($off);
+
+    return $off;
+}
+
+/**
+ * The days a task's estimate is spread over: the working days of its whole
+ * window that are not off, or its due day alone when there is none - the
+ * work still has to be done by then, so it lands there rather than
+ * disappearing. Pure.
+ *
+ * @param array $window [start, end] of ws_task_window()
+ * @param int   $mask   the person's working weekdays, Monday = bit 0
+ * @param array $off    date => true, ws_plan_off_days()
+ * @return string[]
+ */
+function ws_task_spread($window, $mask, $off)
+{
+    $days = array();
+
+    foreach (ws_days($window[0], $window[1]) as $date) {
+        if (ws_is_workday($date, $mask) && empty($off[$date])) {
+            $days[] = $date;
+        }
+    }
+
+    return empty($days) ? array($window[1]) : $days;
+}
+
+/**
  * The plan for a set of people over a range of days.
  *
  * For each person and day: the minutes planned (tasks and timed events), the
@@ -386,9 +449,28 @@ function ws_plan_grid($user_ids, $from, $to, $extra = null, $exclude_task_id = 0
         $unscheduled[(int) $row['user_id']] = (int) $row['n'];
     }
 
+    // Leave and holidays over every task's whole window, which may reach
+    // past the days in view.
+    $span_from = $from;
+    $span_to = $to;
+
+    foreach ($tasks_by_person as $person_tasks) {
+        foreach ($person_tasks as $task) {
+            $window = ws_task_window($task);
+
+            if ($window !== null) {
+                $span_from = min($span_from, $window[0]);
+                $span_to = max($span_to, $window[1]);
+            }
+        }
+    }
+
+    $span_events = (($span_from !== $from) || ($span_to !== $to)) ? ws_events_between($span_from, $span_to) : $events;
+
     foreach ($user_ids as $user_id) {
         $capacity = ws_capacity($user_id);
         $person_departments = $departments[$user_id] ?? array();
+        $off = ws_plan_off_days($span_events, $user_id, $person_departments, $span_from, $span_to);
         $cells = array();
 
         foreach ($days as $date) {
@@ -448,22 +530,9 @@ function ws_plan_grid($user_ids, $from, $to, $extra = null, $exclude_task_id = 0
             }
 
             // The working days of the task's whole window, not only the ones
-            // in view: a two-week task seen through one week is half on it.
-            $window_days = array();
-
-            foreach (ws_days($window[0], $window[1]) as $date) {
-                $leave = isset($cells[$date]) ? ($cells[$date]['leave'] || $cells[$date]['holiday']) : false;
-
-                if (ws_is_workday($date, $capacity['workdays']) && !$leave) {
-                    $window_days[] = $date;
-                }
-            }
-
-            // Due on a day off: the work still has to be done by then, so it
-            // lands on the due day rather than disappearing.
-            if (empty($window_days)) {
-                $window_days = array($window[1]);
-            }
+            // in view: a two-week task seen through one week is half on it,
+            // and leave or a holiday next week still takes its day out.
+            $window_days = ws_task_spread($window, $capacity['workdays'], $off);
 
             $total = ((int) $task['estimate_minutes'] > 0) ? (int) $task['estimate_minutes'] : (int) WS_DEFAULT_TASK_MINUTES;
             $share = (int) ceil($total / count($window_days));
@@ -536,6 +605,63 @@ function ws_plan_day_state($cell)
 }
 
 /**
+ * What a day of the window means for a new assignment: 'leave' (the person
+ * is away: a hard stop), 'off' (the work lands on a day with no working
+ * hours), 'over' (above 100%) or '' (nothing to say). A holiday is not a
+ * working day, like a weekend: the work is spread past it, and only when the
+ * new work still lands on it is it told, as a day off. Pure.
+ *
+ * @param array $cell a cell of ws_plan_grid() with the new work in it
+ * @return string
+ */
+function ws_assignment_day_verdict($cell)
+{
+    $state = ws_plan_day_state($cell);
+
+    if ($state === 'away') {
+        return 'leave';
+    }
+
+    if ($state === 'holiday') {
+        foreach ((array) ($cell['tasks'] ?? array()) as $item) {
+            if (!empty($item['new'])) {
+                return 'off';
+            }
+        }
+
+        return '';
+    }
+
+    return (($state === 'off') || ($state === 'over')) ? $state : '';
+}
+
+/**
+ * The people offered as somebody lighter: team members of the pool other
+ * than the assignees, each one the viewer may give work to. Somebody the
+ * viewer may not assign is left out alone, never the whole list. Pure.
+ *
+ * @param int[]    $pool
+ * @param int[]    $user_ids the assignees
+ * @param int[]    $team_ids ws_team_ids()
+ * @param callable $can      user id => may the viewer assign to them
+ * @return int[]
+ */
+function ws_assignment_pool($pool, $user_ids, $team_ids, $can)
+{
+    $out = array();
+
+    foreach (array_unique(array_map('intval', (array) $pool)) as $user_id) {
+        if (in_array($user_id, array_map('intval', (array) $team_ids), true)
+            && !in_array($user_id, array_map('intval', (array) $user_ids), true)
+            && $can($user_id)) {
+            $out[] = $user_id;
+        }
+    }
+
+    return $out;
+}
+
+/**
  * What handing a piece of work to these people would do to their days.
  *
  * @param array $viewer
@@ -600,16 +726,16 @@ function ws_assignment_check($viewer, $task, $user_ids)
         $free = 0;
 
         foreach ($grid[$user_id]['days'] ?? array() as $date => $cell) {
-            $state = ws_plan_day_state($cell);
+            $verdict = ws_assignment_day_verdict($cell);
 
-            if (($state === 'away') || ($state === 'holiday')) {
+            if ($verdict === 'leave') {
                 $leave[] = ws_day_label($date);
                 continue;
             }
 
-            if ($state === 'off') {
+            if ($verdict === 'off') {
                 $off[] = ws_day_label($date);
-            } elseif ($state === 'over') {
+            } elseif ($verdict === 'over') {
                 $over[] = ws_day_label($date) . ' ' . lang(array('string' => '{var:1}%', 'vars' => $cell['load']));
             }
 
@@ -659,9 +785,11 @@ function ws_assignment_check($viewer, $task, $user_ids)
             }
         }
 
-        $pool = array_values(array_diff(array_unique(array_intersect($pool, ws_team_ids())), $user_ids));
+        $pool = ws_assignment_pool($pool, $user_ids, ws_team_ids(), function ($user_id) use ($viewer) {
+            return ws_can_assign_to($viewer, array($user_id));
+        });
 
-        if (!empty($pool) && ws_can_assign_to($viewer, $pool)) {
+        if (!empty($pool)) {
             $candidates = ws_plan_grid($pool, $window[0], $window[1]);
             $ranked = array();
 
@@ -700,6 +828,24 @@ function ws_assignment_check($viewer, $task, $user_ids)
 }
 
 /**
+ * How a day of the plan grid reads in the conflicts list: 'leave' when there
+ * is work on it - a task, or a meeting's or visit's hours - while the person
+ * is away or it is a holiday; 'capacity' when it is above 100%; '' else.
+ * Pure.
+ *
+ * @param array $cell a cell of ws_plan_grid()
+ * @return string
+ */
+function ws_conflict_type($cell)
+{
+    if (!empty($cell['leave']) || !empty($cell['holiday'])) {
+        return (!empty($cell['tasks']) || ((int) ($cell['minutes'] ?? 0) > 0)) ? 'leave' : '';
+    }
+
+    return ((int) ($cell['load'] ?? 0) > 100) ? 'capacity' : '';
+}
+
+/**
  * Everyone who is over their day, or has work while away, in a range - the
  * list a lead reads on Monday morning.
  *
@@ -718,7 +864,9 @@ function ws_conflicts($viewer, $from, $to)
 
     foreach ($grid as $user_id => $row) {
         foreach ($row['days'] as $date => $cell) {
-            if (($cell['leave'] || $cell['holiday']) && !empty($cell['tasks'])) {
+            $type = ws_conflict_type($cell);
+
+            if ($type === 'leave') {
                 $out[] = array(
                     'user_id' => $user_id,
                     'name'    => $people[$user_id]['name'] ?? '',
@@ -728,7 +876,7 @@ function ws_conflicts($viewer, $from, $to)
                     'load'    => $cell['load'],
                     'tasks'   => $cell['tasks'],
                 );
-            } elseif ($cell['load'] > 100) {
+            } elseif ($type === 'capacity') {
                 $out[] = array(
                     'user_id' => $user_id,
                     'name'    => $people[$user_id]['name'] ?? '',

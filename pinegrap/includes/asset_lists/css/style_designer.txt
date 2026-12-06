@@ -1,3 +1,5 @@
 # assets/css/style_designer.min.css
 
 assets/css/style_designer.css
+assets/css/style_designer_console.css
+assets/css/style_designer_theme_drawer.css

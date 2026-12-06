@@ -78,6 +78,28 @@ function test_widget_lists_checkout_rows()
 	pg_assert_same('0', $rows['checkout.recipients'][0][1]['__ship_to_item_count']);
 }
 
+// The recipients list reads the form's value first, as the recipient loop
+// does: the address book prefill and a refused submit's typed values reach
+// ship_tos only on submit.
+function test_widget_lists_checkout_recipients_form_value()
+{
+	$form = array('shipping_9_address_1' => 'Kordon 5', 'shipping_9_city' => 'Ankara',
+	              'shipping_10_first_name' => 'Grace', 'shipping_10_last_name' => 'Hopper');
+	$rows = pg_sw_list_checkout_rows(array(
+		'recipients' => array(array('id' => 9, 'ship_to_name' => 'Home', 'city' => 'İzmir', 'zip_code' => '35000'),
+		                      array('id' => 10, 'ship_to_name' => '', 'first_name' => '', 'last_name' => '')),
+		'field'      => function ($rid, $field) use ($form) {
+			$k = 'shipping_' . $rid . '_' . $field;
+			return isset($form[$k]) ? $form[$k] : '';
+		},
+	));
+	$r = $rows['checkout.recipients'][0];
+	pg_assert_same(array('Home', 'Kordon 5', 'Ankara', '35000'), array($r[0]['__recipient_name'], $r[0]['__recipient_address_address_1'],
+		$r[0]['__recipient_address_city'], $r[0]['__recipient_address_zip_code']), 'the form first, the stored value when the form is empty');
+	pg_assert_same(array('Grace Hopper', 'Grace', 'Hopper'), array($r[1]['__recipient_name'], $r[1]['__recipient_address_first_name'],
+		$r[1]['__recipient_address_last_name']), 'the typed name stands in for a missing ship-to name');
+}
+
 // The cards take the gift card discount in the order applied, each up to
 // its balance.
 function test_widget_lists_checkout_redeem()

@@ -1,0 +1,37 @@
+---
+name: seo-record-screens
+description: Where a record's SEO audit shows in the panel: the Edit Submitted Form SEO card, the Submitted Forms score column, the dashboard SEO health card, Visitors "Pages and Google", seo_score in the API
+module: seo_record
+---
+
+## Which screens show a record's SEO audit?
+- Only records of a content form (blog form, collection: `pg_form_content_page_ids()`); a form visitors only submit shows none. Scores come from `seo_record` (`seo-record-audit-rows.md`), written by the pass (`seo-record-pass.md`). Plan `record-pages-measured`, step RP6.
+
+## What does Edit Submitted Form show?
+- A "Search Engine Optimization" card in the status column after Summary: `pg_seo_record_panel()` (`includes/fn/seo_record.php`), the shared `pg_seo_render_checklist()` with the score bar, the four group rows, the Content & Meta lines, the HTML Structure issue list and the run button.
+- No score yet: a line saying the record gets one once it is public on its record page and in the site map, with the same button.
+
+## Why are the meta lines flags, not checks?
+- `seo_record` stores no analysis JSON; the meta checks are known only while the record page renders. `pg_seo_record_analysis()` (pure) turns the stored group scores into the analysis's groups and each meta flag (title/description missing, long, short, filler, non-ASCII name) into a `record_flag` line without points; none set is one passing line "The title and description pass every check.". A line without `w` prints no points figure.
+
+## Which button runs it again?
+- "Analyze HTML" only: `get_seo_analysis.php?type=record&action=structure` calls `pg_seo_record_run()`, which audits the record now if `get_sitemap_info()` lists it (the pass's `pg_seo_record_audit()` with its record page's speed). "Refresh score" is left out for a record: its score is made only by the render.
+- `get_seo_analysis.php` for a record answers the checklist only, behind the edit screen's gate (manager or above, or `manage_forms` with edit access to the form's folder), with the badge and bar templates (`pg_seo_render_fresh_indicators()` takes `record`).
+
+## What does the Submitted Forms list show?
+- Narrowed to content forms only (`pg_submitted_form_list_content_only()`), an SEO column after Custom Form: `pg_list_table_seo_column('seo_record.seo_score')` and `pg_list_table_seo_cell('record', …)`, a LEFT JOIN of `seo_record`; a click loads the analysis into the Details panel (`ui/list-seo-details.md`); the screen prints `pg_seo_render_run_script()` then. Sorts in the driver; the kept sort of the screen does not name it.
+
+## What does the dashboard SEO health card count?
+- The average is over the scored pages and the scored records (`pg_seo_record_summary()`); the line under it reads "average score of N pages and records" while a record is scored.
+- A row "Records" after the Pages filters, the count of scored records, linking to Submitted Forms narrowed to their forms (`pg_seo_record_list_url()`: `advanced_filters=false&custom_form=<ids>`).
+
+## What does Visitors "Pages and Google" show?
+- A record's row shows the record's own score (`pg_visitor_pages_with_record_scores()`, scores read in one query by `pg_seo_record_scores()`), linked to `edit_submitted_form.php?id=…`; never the drawing page's score. `GET /reports/pages` carries the same score.
+
+## What does the API give?
+- `FormSubmission.seo_score` (integer or null) on `GET /forms/{id}/submissions/{submission_id}`, the listing and every answer built by `api_form_submission_present()`.
+
+## How is it tested?
+- `tests/seo_record_screens_test.php`: the analysis, the flag lines, the list link, the Visitors record score.
+
+Related: docs/memory/visitors/seo-record-pass.md, docs/memory/visitors/seo-record-audit-rows.md, docs/memory/ui/dashboard-v2-seo-card.md, docs/memory/visitors/visitors-pages.md

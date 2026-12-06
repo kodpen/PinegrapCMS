@@ -2743,6 +2743,12 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 
 		$design_template_home = (string) key(pg_design_template_preview_pages($design_template));
 
+		// The ready themes made for the template, for the whole theme picker, and the four the
+		// chosen template's block offers: its own pair first.
+		$design_template_pairs = pg_design_template_pairs($design_template);
+
+		$design_template_cards = pg_install_ui_design_pairs($design_template_look, $design_template_palette, $design_template_pairs, pg_design_theme_pairs());
+
 		$design_template_picture = pg_design_preview_address('install', array(
 			'template' => $design_template['id'],
 			'look' => $design_template_look,
@@ -2757,7 +2763,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 		$install_design_purposes[$design_template['id']] = pg_launch_journey_template_purpose($design_template['id']);
 
 		$output_design_choices .= '
-			<div class="pg-source pg-design pg-design-template pg-design-tile mb-0' . ($design_template_selected ? ' selected' : '') . '" data-design="' . h($design_template['id']) . '" data-purpose="' . h($install_design_purposes[$design_template['id']]) . '" data-kinds="' . h(json_encode(pg_design_template_starter_kinds($design_template, true))) . '" data-home="' . h($design_template_home) . '" data-look="' . h($design_template_look) . '" data-palette="' . h($design_template_palette) . '" data-icon="' . h($design_template_summary['icon']) . '" data-pages="' . h(lang(array('string' => '{var:1} pages', 'vars' => count($design_template_summary['pages'])))) . '" data-description="' . h($design_template_summary['description']) . '" data-highlights="' . h(json_encode($design_template_summary['highlights'])) . '">
+			<div class="pg-source pg-design pg-design-template pg-design-tile mb-0' . ($design_template_selected ? ' selected' : '') . '" data-design="' . h($design_template['id']) . '" data-purpose="' . h($install_design_purposes[$design_template['id']]) . '" data-kinds="' . h(json_encode(pg_design_template_starter_kinds($design_template, true))) . '" data-home="' . h($design_template_home) . '" data-look="' . h($design_template_look) . '" data-palette="' . h($design_template_palette) . '" data-pairs="' . h(json_encode($design_template_pairs)) . '" data-cards="' . h(json_encode($design_template_cards)) . '" data-icon="' . h($design_template_summary['icon']) . '" data-pages="' . h(lang(array('string' => '{var:1} pages', 'vars' => count($design_template_summary['pages'])))) . '" data-description="' . h($design_template_summary['description']) . '" data-highlights="' . h(json_encode($design_template_summary['highlights'])) . '">
 				<input type="radio" class="visually-hidden pg-choice-input" name="pg_design_choice" value="' . h($design_template['id']) . '" aria-labelledby="pg_design_name_' . $design_template_number . '"' . ($design_template_selected ? ' checked' : '') . '>
 				<div class="pg-design-tile-picture">
 					' . pg_design_live_picture($design_template_picture, array(
@@ -2774,9 +2780,8 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 
 	}
 
-	// The look and the colour palette a template is installed in, the same choices the
-	// template dialog of the editor offers (pg_designer_template_theme_picker()), without the
-	// looks and palettes a site makes of its own: there is no site yet.
+	// The look and the colour palette a template is installed in, the theme picker's built-in
+	// choices without the looks and palettes a site makes of its own: there is no site yet.
 	$install_design_look = (string) $liveform->get_field_value('design_template_look');
 
 	$install_design_palette = (string) $liveform->get_field_value('design_template_palette');
@@ -2785,7 +2790,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 
 	$install_design_palettes = array_merge(array('' => array_merge(array('name' => lang('Bootstrap')), pg_design_bootstrap_colors())), pg_design_palettes());
 
-	// Until the form has been sent, the pickers hold the chosen template's own look and palette,
+	// Until the form has been sent, the fields hold the chosen template's own look and palette,
 	// as picking a template sets them.
 	if (($liveform->field_in_session('design_template_look') == false) && (isset($install_design_templates[$install_design_selected]))) {
 
@@ -2813,28 +2818,17 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 
 	}
 
-	$output_design_looks = '';
+	// The look and the palette travel as two hidden fields the theme picker sets; its cards
+	// are drawn from the built-in catalogue, which reads no database.
+	$output_design_theme_fields = '<input type="hidden" name="design_template_look" id="design_template_look" value="' . h($install_design_look) . '">'
+		. '<input type="hidden" name="design_template_palette" id="design_template_palette" value="' . h($install_design_palette) . '">';
 
-	$design_theme_number = 0;
-
-	foreach ($install_design_looks as $design_look_key => $design_look) {
-
-		$design_theme_number++;
-
-		$output_design_looks .= '<label class="pg-seg-item" title="' . h($design_look['description']) . '"><input type="radio" class="visually-hidden" name="design_template_look" id="pg_design_look_' . $design_theme_number . '" value="' . h($design_look_key) . '" data-name="' . h($design_look['name']) . '"' . (($design_look_key === $install_design_look) ? ' checked' : '') . ' autocomplete="off">' . h($design_look['name']) . '</label>';
-
-	}
-
-	$output_design_palettes = '';
-
-	foreach ($install_design_palettes as $design_palette_key => $design_palette) {
-
-		$design_theme_number++;
-
-		$output_design_palettes .= '<input type="radio" class="btn-check" name="design_template_palette" id="pg_design_palette_' . $design_theme_number . '" value="' . h($design_palette_key) . '" data-name="' . h($design_palette['name']) . '"' . (($design_palette_key === $install_design_palette) ? ' checked' : '') . ' autocomplete="off">'
-			. '<label class="pg-design-swatch" for="pg_design_palette_' . $design_theme_number . '" title="' . h($design_palette['name']) . '"><i style="background:' . h($design_palette['primary']) . '"></i><i style="background:' . h($design_palette['secondary']) . '"></i><span class="visually-hidden">' . h($design_palette['name']) . '</span></label>';
-
-	}
+	$output_design_theme_data = json_encode(array(
+		'catalog' => pg_design_theme_builtin_catalog(),
+		'texts' => pg_design_theme_picker_texts(),
+		'done' => lang('Done'),
+		'close' => lang('Close')
+	), JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 
 	// work out which step holds the first error, so the wizard can open that step
 	$install_error_step = 0;
@@ -2918,7 +2912,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 
 	print
 
-	get_header() . '' . pg_js_bundle_tags('assets/js/pg_live_picture.min.js') . pg_js_bundle_tags('assets/js/pg_install.min.js') . '
+	get_header() . '' . pg_css_bundle_tags('assets/css/pg_theme_picker.min.css') . pg_js_bundle_tags('assets/js/pg_live_picture.min.js') . pg_js_bundle_tags('assets/js/pg_theme_picker.min.js') . pg_js_bundle_tags('assets/js/pg_install.min.js') . '
   	<main id="content" class="xl:container pg-install">
 		' . pg_install_ui_top($software_version, $install_languages, (string) $liveform->get_field_value('default_software_language'), true) . '
 		<div class="pg-install-column">
@@ -2976,8 +2970,8 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 								'id' => 'site_purpose',
 								'name' => 'site_purpose'
 							)) . '<input type="hidden" name="design_template_starters" id="design_template_starters" value="">',
-							'looks' => $output_design_looks,
-							'palettes' => $output_design_palettes,
+							'theme_fields' => $output_design_theme_fields,
+							'theme_data' => $output_design_theme_data,
 							'tiles' => $output_design_choices,
 							'count' => count($install_design_templates),
 							'selected' => $install_design_selected
@@ -3870,7 +3864,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 			$("#pg_review_backup").text(starter ? "-" : ($("#install_from_folder").val() || "-"));
 			var review_design = $(".pg-design.selected").attr("data-review") || $.trim($(".pg-design.selected .pg-design-name").first().text()) || "-";
 			if ($(".pg-design.selected").hasClass("pg-design-template")) {
-				review_design += " · " + ($("input[name=design_template_look]:checked").attr("data-name") || "") + " · " + ($("input[name=design_template_palette]:checked").attr("data-name") || "");
+				review_design += " · " + pg_install_theme_name();
 			}
 			$("#pg_review_design").text(review_design);
 			var database = $("#db_database").val();
@@ -3983,19 +3977,126 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 			});
 		}
 
-		// The look and the palette pickers take the template\'s own; both stay changeable.
+		// The theme: two hidden fields, four ready-theme cards of the theme picker
+		// (PGThemePicker, assets/js/pg_theme_picker.js) and "All themes", the whole picker in
+		// a dialog. A press on a card sets both fields and redraws the home page picture.
+		var pg_design_theme = null;
+		var pg_design_theme_cards = null;
+		var pg_design_theme_dialog = null;
+
+		function pg_install_theme_data() {
+			if (pg_design_theme === null) {
+				try { pg_design_theme = JSON.parse($("#pg_design_theme_data").text() || "{}"); } catch (error) { pg_design_theme = {}; }
+			}
+			return pg_design_theme;
+		}
+
+		function pg_install_theme_pairs(card, attribute) {
+			try { return JSON.parse(card.attr(attribute) || "[]"); } catch (error) { return []; }
+		}
+
+		// The cards follow the panel\'s colour mode.
+		function pg_install_theme_mode() {
+			var theme = document.documentElement.getAttribute("data-bs-theme");
+			if ((theme === "dark") || (theme === "light")) { return theme; }
+			return ((window.matchMedia) && (window.matchMedia("(prefers-color-scheme: dark)").matches)) ? "dark" : "light";
+		}
+
+		// The worn pair\'s name: "palette · look".
+		function pg_install_theme_name() {
+			var data = pg_install_theme_data();
+			if (!window.PGThemePicker) { return ""; }
+			return window.PGThemePicker.pure.pairName(data.catalog || {}, $("#design_template_look").val() || "", $("#design_template_palette").val() || "", data.texts || {});
+		}
+
+		function pg_install_theme_wear(look, palette) {
+			$("#design_template_look").val(look);
+			$("#design_template_palette").val(palette);
+			if (pg_design_theme_cards) { pg_design_theme_cards.set(look, palette); }
+			if (pg_design_theme_dialog) { pg_design_theme_dialog.picker.set(look, palette); }
+			pg_install_update_preview();
+		}
+
+		function pg_install_theme_cards(card) {
+			var box = document.getElementById("pg_design_theme_cards");
+			if ((!box) || (!window.PGThemePicker)) { return; }
+			var data = pg_install_theme_data();
+			var options = {
+				catalog: data.catalog || {},
+				templatePairs: pg_install_theme_pairs(card, "data-cards"),
+				look: $("#design_template_look").val() || "",
+				palette: $("#design_template_palette").val() || "",
+				mode: pg_install_theme_mode()
+			};
+			if (pg_design_theme_cards) {
+				pg_design_theme_cards.update(options);
+				return;
+			}
+			options.width = "column";
+			options.head = false;
+			options.templateLimit = 4;
+			options.cardsOnly = true;
+			options.texts = data.texts || {};
+			pg_design_theme_cards = window.PGThemePicker.mount(box, options);
+			box.addEventListener("pg-theme-picker-pick", function(event) {
+				pg_install_theme_wear(event.detail.look, event.detail.palette);
+			});
+		}
+
+		// "All themes": the whole picker over the step; a pick is worn at once behind it.
+		function pg_install_theme_open() {
+			if ((!window.PGThemePicker) || (!window.pgUI) || (pg_design_theme_dialog)) { return; }
+			var data = pg_install_theme_data();
+			var texts = data.texts || {};
+			var opener = document.getElementById("pg_design_theme_all");
+			var parts = pgUI.dialog.build({ id: "pg_design_theme_dialog", size: "xl", scrollable: true, title: texts.theme || "", closeLabel: data.close || "" });
+			var done = document.createElement("button");
+			done.type = "button";
+			done.className = "pg-button pg-button-fill";
+			done.textContent = data.done || "";
+			done.addEventListener("click", function() { pgUI.dialog.hide(parts.root); });
+			parts.footer.appendChild(done);
+			var host = document.createElement("div");
+			parts.body.appendChild(host);
+			document.body.appendChild(parts.root);
+			pg_design_theme_dialog = {
+				root: parts.root,
+				picker: window.PGThemePicker.mount(host, {
+					catalog: data.catalog || {},
+					templatePairs: pg_install_theme_pairs($(".pg-design.selected"), "data-pairs"),
+					look: $("#design_template_look").val() || "",
+					palette: $("#design_template_palette").val() || "",
+					width: "wide",
+					head: false,
+					mode: pg_install_theme_mode(),
+					texts: texts
+				})
+			};
+			host.addEventListener("pg-theme-picker-pick", function(event) {
+				pg_install_theme_wear(event.detail.look, event.detail.palette);
+			});
+			pgUI.on(parts.root, "dialog", "hidden", function() {
+				if (pg_design_theme_dialog) { pg_design_theme_dialog.picker.destroy(); }
+				pg_design_theme_dialog = null;
+				parts.root.remove();
+				if (opener) { opener.focus(); }
+			}, { once: true });
+			pgUI.dialog.show(parts.root);
+		}
+
+		// Picking a template wears its own look and palette; both stay changeable.
 		function pg_install_apply_template_theme(card) {
-			$("input[name=design_template_look]").filter(function() { return this.value === (card.attr("data-look") || ""); }).prop("checked", true);
-			$("input[name=design_template_palette]").filter(function() { return this.value === (card.attr("data-palette") || ""); }).prop("checked", true);
+			pg_install_theme_wear(card.attr("data-look") || "", card.attr("data-palette") || "");
 		}
 
 		function pg_install_update_preview() {
 			var card = $(".pg-design.selected");
 			var template = card.hasClass("pg-design-template");
 			$("#pg_design_custom").toggleClass("d-none", !template);
-			$("#pg_design_palette_name").text($("input[name=design_template_palette]:checked").attr("data-name") || "");
 			pg_install_update_tiles();
 			if (!template) { return; }
+			pg_install_theme_cards(card);
+			$("#pg_design_theme_name").text(pg_install_theme_name());
 			$("#pg_design_chosen_icon").attr("class", "bi me-1 fg-primary " + (card.attr("data-icon") || ""));
 			$("#pg_design_chosen_name").text($.trim(card.find(".pg-design-name").text()));
 			$("#pg_design_chosen_pages").text(card.attr("data-pages") || "");
@@ -4007,8 +4108,8 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 				$("<li><i class=\"bi bi-check2 fg-primary\" aria-hidden=\"true\"></i><span></span></li>").find("span").text(point).end().appendTo(list);
 			});
 			$("#pg_design_chosen_more").toggleClass("d-none", points.length === 0);
-			var look = $("input[name=design_template_look]:checked").val() || "";
-			var palette = $("input[name=design_template_palette]:checked").val() || "";
+			var look = $("#design_template_look").val() || "";
+			var palette = $("#design_template_palette").val() || "";
 			var tour = pg_install_preview_url("design_tour", card.attr("data-design"), "", look, palette);
 			$("#pg_design_tour, #pg_design_tour_cover").attr("href", tour);
 			// drawn only when it can be seen
@@ -4349,8 +4450,8 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 			pg_install_design_chosen = ($("#design_template").val() !== ($(".pg-design").first().attr("data-design") || ""));
 			pg_install_update_design();
 
-			$("input[name=design_template_look], input[name=design_template_palette]").on("change", function() {
-				pg_install_update_preview();
+			$("#pg_design_theme_all").on("click", function() {
+				pg_install_theme_open();
 			});
 
 			$("#pg_design_desktop, #pg_design_mobile").on("click", function() {
@@ -8791,6 +8892,7 @@ function get_tables() {
 		'ws_task_links',
 		'ws_labels',
 		'ws_task_labels',
+		'ws_channel_task_fields',
 		'ws_approvals',
 		'ws_approval_people',
 		'ws_approval_guests',

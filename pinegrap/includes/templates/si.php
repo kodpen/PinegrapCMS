@@ -70,7 +70,7 @@ if (!defined('PG_INIT_LOADED')) {
                                 <dt><?=lang('Private Label')?></dt>
                                 <dd> <?php if (PRIVATE_LABEL): ?> <?=lang('On')?> <?php else: ?> <?=lang('Off')?> <?php endif ?> </dd>
                                 <dt><?=lang('Environment')?></dt>
-                                <dd> <?php if (defined('ENVIRONMENT') and ENVIRONMENT == 'development'): ?> <?=lang('development')?> <?php else: ?> <?=lang('production')?> <?php endif ?> </dd>
+                                <dd> <?php if (pg_development_mode()): ?> <?=lang('development')?> <?php else: ?> <?=lang('production')?> <?php endif ?> </dd>
                                 <dt><?=lang('Email Campaign Job')?></dt>
                                 <dd> <?php if (email_campaign_job_enabled()): ?> <?=lang('On')?> <?php else: ?> <?=lang('Off')?> <?php endif ?> </dd>
                                 

@@ -111,6 +111,8 @@ function pg_encryption_key_reset_labels()
         'supplier_feeds' => lang('Supplier feed credentials'),
         'map_tiles'     => lang('Map tiles key'),
         'prototype_links' => lang('Prototype link addresses'),
+        'event_tickets' => lang('Event tickets key'),
+        'ad_conversions' => lang('Ad conversion access tokens'),
     );
 }
 

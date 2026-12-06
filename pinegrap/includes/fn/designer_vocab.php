@@ -767,7 +767,20 @@ function pg_designer_vocab_js_parse($source)
 		pg_designer_vocab_js_attr($info['attrs'], 'data-bs-target', '');
 	}
 
+	// Options the component deletes from its data attributes (Tooltip's
+	// sanitize, allowList, sanitizeFn) are set from script only.
+	$disallowed = array();
+
+	if (preg_match('/^const DISALLOWED_ATTRIBUTES = new Set\(\[([^\]]*)\]\)/m', $source, $set)) {
+		preg_match_all("/'(\\w+)'/", $set[1], $names);
+		$disallowed = $names[1];
+	}
+
 	foreach ($info['types'] as $option => $unused) {
+		if (in_array($option, $disallowed, true)) {
+			continue;
+		}
+
 		$kebab = strtolower(preg_replace('/([A-Z])/', '-$1', $option));
 		pg_designer_vocab_js_attr($info['attrs'], 'data-bs-' . $kebab, '');
 	}
@@ -799,11 +812,13 @@ function pg_designer_vocab_js_object($source, $name)
 		return array();
 	}
 
-	$start = $m[0][1] + strlen($m[0][0]);
-	$end = strlen($source);
-	$pos = $start;
-	pg_designer_vocab_css_skip($source, $pos, $end);
-	$body = substr($source, $start, $pos - 1 - $start);
+	// Comments go first: one after a member ("// TODO: v6, keep it") would
+	// otherwise join the next member, and its quotes or braces could open a
+	// string or a block.
+	$rest = pg_designer_vocab_js_strip_comments(substr($source, $m[0][1] + strlen($m[0][0])));
+	$pos = 0;
+	pg_designer_vocab_css_skip($rest, $pos, strlen($rest));
+	$body = substr($rest, 0, max(0, $pos - 1));
 	$out = array();
 
 	foreach (pg_designer_vocab_js_members($body) as $member) {
@@ -816,6 +831,53 @@ function pg_designer_vocab_js_object($source, $name)
 		if (preg_match('/^(\w+):\s*(.*)$/s', $member, $pair)) {
 			$out[$pair[1]] = $pair[2];
 		}
+	}
+
+	return $out;
+}
+
+// Removes // and /* */ comments outside '', "" and `` strings. Read left to
+// right, so only text after something it misreads (a regex literal) can come
+// out wrong; the object it is used for ends before any of that.
+function pg_designer_vocab_js_strip_comments($text)
+{
+	$out = '';
+	$quote = '';
+	$length = strlen($text);
+
+	for ($i = 0; $i < $length; $i++) {
+		$c = $text[$i];
+
+		if ($quote !== '') {
+			$out .= $c;
+
+			if ($c === '\\' && $i + 1 < $length) {
+				$out .= $text[++$i];
+			} elseif ($c === $quote) {
+				$quote = '';
+			}
+
+			continue;
+		}
+
+		if ($c === '/' && $i + 1 < $length && $text[$i + 1] === '/') {
+			$newline = strpos($text, "\n", $i);
+			$i = ($newline === false) ? $length : $newline - 1;
+			continue;
+		}
+
+		if ($c === '/' && $i + 1 < $length && $text[$i + 1] === '*') {
+			$close = strpos($text, '*/', $i + 2);
+			$i = ($close === false) ? $length : $close + 1;
+			$out .= ' ';
+			continue;
+		}
+
+		if ($c === '"' || $c === "'" || $c === '`') {
+			$quote = $c;
+		}
+
+		$out .= $c;
 	}
 
 	return $out;

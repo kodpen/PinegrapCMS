@@ -346,6 +346,16 @@ function pg_ga_state_parse($stored)
     return $state;
 }
 
+// Why the last reading failed, as the cards say it; '' after a good one. A
+// failed reading keeps the report before it, so the cards draw this beside
+// those figures too. Pure but for lang().
+function pg_ga_failure_text($state)
+{
+    $error = (is_array($state) && isset($state['fetch_error'])) ? (string) $state['fetch_error'] : '';
+
+    return ($error === '') ? '' : lang(array('string' => 'The Google Analytics figures could not be read: {var:1}', 'vars' => $error));
+}
+
 /* ---------------------------------------------------------------------------
    State
    --------------------------------------------------------------------------- */
@@ -361,10 +371,17 @@ function pg_ga_state()
     return pg_ga_state_parse(pg_ga_ready() ? pg_connect_service_get('google_analytics') : null);
 }
 
-// Writes changes into a fresh read, so a job run meanwhile keeps its report.
-function pg_ga_state_save($changes)
+// Changes laid over a fresh read of the state. With $property, a reading's
+// result is laid only while that property is still the chosen one; null
+// when it is not, so a property changed or let go while Google answered
+// never takes the old property's report or error. Pure.
+function pg_ga_state_merge($fresh, $changes, $property = null)
 {
-    $state = pg_ga_state();
+    $state = pg_ga_state_parse($fresh);
+
+    if (($property !== null) && ($state['property'] !== (string) $property)) {
+        return null;
+    }
 
     foreach ($changes as $key => $value) {
         if (array_key_exists($key, $state)) {
@@ -372,7 +389,19 @@ function pg_ga_state_save($changes)
         }
     }
 
-    $state = pg_ga_state_parse($state);
+    return pg_ga_state_parse($state);
+}
+
+// Writes changes into a fresh read, so a job run meanwhile keeps its report.
+// With $property, only while that property is still chosen (pg_ga_state_merge()).
+function pg_ga_state_save($changes, $property = null)
+{
+    $state = pg_ga_state_merge(pg_ga_state(), $changes, $property);
+
+    if ($state === null) {
+        return pg_ga_state();
+    }
+
     pg_connect_service_put('google_analytics', 'Google Analytics', $state);
 
     return $state;
@@ -482,7 +511,7 @@ function pg_ga_refresh($force = false)
 
     if (!is_array($connection)) {
         $error = lang('The Google account connected for Google Analytics is no longer there.');
-        pg_ga_state_save(array('fetched_at' => time(), 'fetch_error' => $error));
+        pg_ga_state_save(array('fetched_at' => time(), 'fetch_error' => $error), $state['property']);
 
         return array('ok' => false, 'ran' => true, 'error' => $error);
     }
@@ -491,12 +520,12 @@ function pg_ga_refresh($force = false)
     $call = pg_ga_call($connection['id'], 'POST', PG_GA_DATA_API . '/properties/' . $state['property'] . ':batchRunReports', array('requests' => pg_ga_report_requests($period)));
 
     if (!$call['ok']) {
-        pg_ga_state_save(array('fetched_at' => time(), 'fetch_error' => $call['error']));
+        pg_ga_state_save(array('fetched_at' => time(), 'fetch_error' => $call['error']), $state['property']);
 
         return array('ok' => false, 'ran' => true, 'error' => $call['error']);
     }
 
-    pg_ga_state_save(array('fetched_at' => time(), 'fetch_error' => '', 'report' => pg_ga_report_parse($call['data'], $period)));
+    pg_ga_state_save(array('fetched_at' => time(), 'fetch_error' => '', 'report' => pg_ga_report_parse($call['data'], $period)), $state['property']);
 
     return array('ok' => true, 'ran' => true, 'error' => '');
 }

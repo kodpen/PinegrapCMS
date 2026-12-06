@@ -266,6 +266,28 @@ function pg_order_lines_charged(array $lines, $today, $clearcommerce)
 }
 
 /**
+ * The orders row with the payment id a completion records: the payment the
+ * message reports, when it names one, else the id the order kept from the
+ * redirect. PayPal's capture message matches the PayPal order id the order
+ * kept; the order then keeps the capture id, which its refund and
+ * cancellation name. Pure.
+ *
+ * @param array $order the orders row
+ * @param array $paid  pg_order_complete_from_payment()'s $paid
+ * @return array
+ */
+function pg_order_payment_completion_transaction(array $order, array $paid)
+{
+    $transaction_id = (isset($paid['transaction_id']) && is_scalar($paid['transaction_id'])) ? trim((string) $paid['transaction_id']) : '';
+
+    if ($transaction_id !== '') {
+        $order['transaction_id'] = $transaction_id;
+    }
+
+    return $order;
+}
+
+/**
  * The column values a completion from a payment service's message writes:
  * what the checkout kept on the order before the visitor was sent away
  * (pg_order_payment_started_query()), the order date, the commission and,
@@ -460,7 +482,9 @@ function pg_order_auto_register($email_address, $contact_id)
  * @param array  $paid   amount (hundredths taken), installments (0 when
  *                       not known) and card_brand (optional: the card's
  *                       brand or the method that paid, kept by a card order
- *                       that holds none); array() keeps the order's total
+ *                       that holds none) and transaction_id (optional: the
+ *                       payment's id, recorded on the order); array() keeps
+ *                       the order's total
  * @return array status: completed (order_number), nothing (another request
  *               completed it, or it is no longer incomplete) or refused
  *               (reason, for the log)
@@ -490,6 +514,8 @@ function pg_order_complete_from_payment($order_id, $status, array $paid = array(
     if (!is_array($order) || ($order['status'] !== 'incomplete')) {
         return array('status' => 'nothing');
     }
+
+    $order = pg_order_payment_completion_transaction($order, $paid);
 
     if ((string) $order['payment_method'] === '') {
         return array('status' => 'refused', 'reason' => pg_log_lang(array('string' => 'the order keeps no checkout values (the visitor was sent to pay before they were kept)')));
@@ -978,7 +1004,7 @@ function pg_order_complete($order_id, array $values, array $documents = array(),
 
     pg_announce('order.created', array(
         'id'           => $order_id,
-        'order_number' => $order_number
+        'order_number' => (string) $order_number
     ), array('listeners' => false));
 
     // The customer's text and WhatsApp messages, when the store sends them:

@@ -1,3 +1,4 @@
 # assets/js/workspace_board_channel.min.js
 
+assets/js/workspace_board_timeline.js
 assets/js/workspace_board_channel.js

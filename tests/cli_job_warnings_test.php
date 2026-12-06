@@ -126,11 +126,18 @@ function test_cli_job_warnings_form_view_directory_private_list()
 // Pages rendered without a signed-in user or a requested page name.
 function test_cli_job_warnings_unsigned_renders()
 {
-	foreach (array('get_my_account_profile.php', 'get_affiliate_sign_up_form_screen_content.php') as $file) {
+	// The profile reads the account by the session's user id, the affiliate
+	// form by its username; both read it with a default.
+	$guards = array(
+		'get_my_account_profile.php' => "(string) (int) (\$_SESSION['sessionuserid'] ?? 0)",
+		'get_affiliate_sign_up_form_screen_content.php' => "(string) (\$_SESSION['sessionusername'] ?? '')");
+
+	foreach ($guards as $file => $guard) {
 		$source = cli_job_warnings_test_source($file);
 
-		pg_assert_contains("(string) (\$_SESSION['sessionusername'] ?? '')", $source, $file . ': no session user');
+		pg_assert_contains($guard, $source, $file . ': no session user');
 		pg_assert_same(0, substr_count($source, "(string) \$_SESSION['sessionusername']"), $file . ': unguarded session user');
+		pg_assert_same(0, substr_count($source, "(int) \$_SESSION['sessionuserid']"), $file . ': unguarded session user id');
 		pg_assert_contains("if (is_array(\$row) == false) {\n        \$row = array(", $source, $file . ': no user row');
 	}
 

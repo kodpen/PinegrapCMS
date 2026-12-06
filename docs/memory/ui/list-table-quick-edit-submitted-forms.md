@@ -15,7 +15,8 @@ module: submitted_form_list_edit
 ## How is a change checked and written?
 - Complete: every required field (not information) needs a stored value, a file for an upload field (`pg_submitted_form_quick_missing()`, pure); the screen's own required check, without its per-type format checks (the stored values were checked when written). Incomplete needs nothing.
 - Form Editor: a username that exists (the screen's message otherwise), stored as the user's own spelling; empty sets 0.
-- The write sets the column, `last_modified_user_id` and time, records the revision (`pg_record_revision_before/after()`, the snapshot holds `complete`), sends the custom form's e-mails and auto campaigns when a form was just completed (`pg_send_custom_form_notifications(…, true)`), logs "submitted form (…) was modified". The same value writes nothing.
+- The write sets the column, `last_modified_user_id` and time, records the revision (`pg_record_revision_before/after()`, the snapshot holds `complete`), logs "submitted form (…) was modified". The same value writes nothing.
+- Complete goes through `pg_submitted_form_complete()`, shared with the designer's Publish (`designer/record-write-publish.md`): the required check, the write, the revision, then `pg_submitted_form_completed_actions()`, which the screen's Complete button calls too: the e-mails and auto campaigns (`pg_send_custom_form_notifications(…, true)`) and, from #13730, the open application programme's entry (`pg_application_entry_record()`), which the list left out before.
 - The answer is the row read again with the list's source (`pg_list_table_record_row()`): the cell and Last Modified.
 
 Related: docs/memory/ui/list-table-quick-edit-values.md, docs/memory/ui/list-table-quick-edit.md

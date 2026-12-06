@@ -12,7 +12,7 @@ description: Order cancel config defines, cancel_order.php endpoint, order_view 
 ## Which endpoint and order_view tokens are there?
 - `cancel_order.php`: CSRF + ownership check + status update. Refund is manual (gateway dashboard); a REFUND ACTION REQUIRED log entry is left.
 - Tokens: `__cancel_form` (pre-built form: CSRF + order_id + reason + submit + refund warning), `__cancel_status` (alert for the `?cancelled=1|shipped|already` flash).
-- Visibility flags (auto-wired in order_view default tree): `can_cancel` (config on + status != 'cancelled' + optionally not yet shipped), `is_cancelled`, `cancel_flash_success` / `cancel_flash_shipped` / `cancel_flash_already`.
+- Visibility flags (auto-wired in order_view default tree): `can_cancel` (`pg_sw_order_view_can_cancel()`: config on, the signed-in owner on the site (no guest who has just ordered, no receipt e-mail, as cancel_order.php refuses them; #14094), a status the cancel may move, and optionally not yet shipped; `__cancel_form` is '' while it is false), `is_cancelled`, `cancel_flash_success` / `cancel_flash_shipped` / `cancel_flash_already`.
 
 ## Which columns were added?
 - 2026.1.26 `orders`: `cancelled_at INT(10) UNSIGNED`, `cancelled_by INT(10) UNSIGNED`, `cancellation_reason VARCHAR(500)`.

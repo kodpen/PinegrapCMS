@@ -802,7 +802,9 @@
 .sd-panel-bottom.collapsed:not(.sd-docked) .sd-bp-quad-spacer,
 .sd-panel-bottom.collapsed:not(.sd-docked) .sd-attrs-elem-badge,
 .sd-panel-bottom.collapsed:not(.sd-docked) .sd-styles-tool,
-.sd-panel-bottom.collapsed:not(.sd-docked) .sd-styles-find,
+.sd-panel-bottom.collapsed:not(.sd-docked) .sd-bp-tools,
+.sd-panel-bottom.collapsed:not(.sd-docked) .sd-bp-tabs,
+.sd-panel-bottom.collapsed:not(.sd-docked) .sd-bp-quad-name > .bi,
 .sd-panel-bottom.collapsed:not(.sd-docked) .sd-bp-quad-hdr > .bi:not(.sd-bp-collapse) { display: none; }
 .sd-panel-bottom.collapsed:not(.sd-docked) .sd-bp-collapse { margin-left: auto; padding: 0 0 0 .4rem; }
 
@@ -1789,8 +1791,11 @@ a.sd-vb-btn, a.sd-vb-btn:hover { text-decoration:none; }
 /* Dark mode inputs — Options + Appearance (Display & Sizing / Flexbox) + Spacing rows share one look.
    Scope list covers standard prop rows (.sd-prop-control), spacing toggle rows (.sd-sp-row) and their
    per-breakpoint children (.sd-sp-bp-item), so every select/input in the properties sidebar renders
-   with identical compact height, radius and chevron — matches the Width/Radius screenshot baseline. */
-.sd-prop-control select, .sd-prop-control input, .sd-prop-control textarea,
+   with identical compact height, radius and chevron — matches the Width/Radius screenshot baseline.
+   Checkboxes and radios are left out: a Bootstrap switch's input lies transparent over its track
+   and knob (.switch::before), so a field's ground and border would paint over both, and a .check
+   or .radio box would be squeezed into a padded pill. */
+.sd-prop-control select, .sd-prop-control input:not(:where([type=checkbox], [type=radio])), .sd-prop-control textarea,
 .sd-sp-row > select, .sd-sp-row > input, .sd-sp-bp-item > select, .sd-sp-bp-item > input,
 .sd-unit-field > input {
     font-size:12px; padding:.3rem .6rem; line-height:1.4; width:100%;
@@ -1822,11 +1827,27 @@ a.sd-vb-btn, a.sd-vb-btn:hover { text-decoration:none; }
 .sd-prop-control select:hover,
 .sd-sp-row > select:hover,
 .sd-sp-bp-item > select:hover { border-color: var(--sd-border-strong); }
-.sd-prop-control select:focus, .sd-prop-control input:focus, .sd-prop-control textarea:focus,
+.sd-prop-control select:focus, .sd-prop-control input:not(:where([type=checkbox], [type=radio])):focus, .sd-prop-control textarea:focus,
 .sd-sp-row > select:focus, .sd-sp-row > input:focus,
 .sd-sp-bp-item > select:focus, .sd-sp-bp-item > input:focus, .sd-unit-field > input:focus {
     border-color: var(--sd-accent); box-shadow: var(--sd-focus-ring);
 }
+/* A Bootstrap switch in the properties panel (the form field and form settings
+   panels) in the designer's own colours, like .sd-vb-switch: off a grey track
+   with a muted knob, on the strong accent with a white knob. */
+.sd-prop-control .switch {
+    background-color: var(--sd-input-border); border-color: var(--sd-input-border);
+    box-shadow: none;
+}
+.sd-prop-control .switch::before { background-color: var(--sd-text-muted); box-shadow: none; }
+.sd-prop-control .switch:has(> input:checked) {
+    background-color: var(--sd-accent-strong); border-color: var(--sd-accent-strong);
+}
+.sd-prop-control .switch:has(> input:checked)::before { background-color: var(--sd-on-accent); }
+.sd-prop-control .switch:focus-within { outline: 0; box-shadow: var(--sd-focus-ring); }
+/* A check, radio or switch row's label at the panel's 12 px, not the page's
+   body size (the calendar lists of the Calendar View widget). */
+.sd-prop-control .form-field > label { font-size: 12px; }
 /* An invalid value is not written: the field stays red, one line under
    the row says why (_sdFieldInvalid()). */
 .sd-prop-control .sd-invalid, .sd-sp-row > .sd-invalid, .sd-sp-bp-item > .sd-invalid,
@@ -3378,11 +3399,13 @@ a.sd-vb-btn, a.sd-vb-btn:hover { text-decoration:none; }
     flex: 1;
     min-height: 0;
     display: grid;
-    /* 3-column layout: HTML | resize | Attrs | resize | Styles
-       Column widths driven by CSS vars so the JS resize handles can
-       persist user-chosen widths between sessions. */
-    grid-template-columns: var(--sd-bp-col-w-1, 1fr) 5px var(--sd-bp-col-w-2, 1fr) 5px 1fr;
-    grid-template-rows: 1fr;
+    /* Three parts from 860 px of the panel's own width: HTML | splitter |
+       Attributes | splitter | the third part. The splitters write the
+       first two widths (--sd-bp-col-w-1, -2) and the script fits them to
+       the panel (_sdBpLayout()); the floors hold here too: HTML 200,
+       Attributes 200, the third part 300 px. */
+    grid-template-columns: minmax(200px, var(--sd-bp-col-w-1, 1fr)) 5px minmax(200px, var(--sd-bp-col-w-2, 240px)) 5px minmax(300px, 1.25fr);
+    grid-template-rows: minmax(0, 1fr);
     overflow: hidden;
     position: relative;
 }
@@ -3398,8 +3421,7 @@ a.sd-vb-btn, a.sd-vb-btn:hover { text-decoration:none; }
 .sd-bp-quad-tr { grid-column: 5; grid-row: 1; }
 
 /* A part's head: 30 px, sentence case at 12.5 px like every head of the
-   frame. Its tools never run out of the part: the Styles head drops its
-   words first (.sd-bp-styles-narrow). */
+   frame. The third part's head holds only its tabs and the chevron. */
 .sd-bp-quad-hdr {
     position: relative;
     display: flex; align-items: center; gap: .25rem;
@@ -3416,24 +3438,94 @@ a.sd-vb-btn, a.sd-vb-btn:hover { text-decoration:none; }
     overflow: hidden;
 }
 .sd-bp-quad-hdr .sd-attrs-elem-badge { min-width: 0; }
+.sd-bp-quad-name { display: inline-flex; align-items: center; min-width: 0; }
+/* The closing chevron is the panel's only closing control: it sticks to the
+   head's right end over whatever the head cuts, so it is never cut itself. */
+.sd-bp-quad-hdr > .sd-bp-collapse {
+    position: sticky; right: 0;
+    margin-left: auto; align-self: stretch;
+    background: inherit;
+}
 /* Attributes and Styles with nothing selected: one line at the top. */
 .sd-bp-none {
     padding: .5rem .65rem;
     font-size: 11.5px;
     color: var(--sd-text-muted);
 }
-/* The Styles head under 460 px: "Create" keeps its word, the export is its
-   icon, the search a button that lays the field over the head. */
-.sd-styles-tool-txt { margin-left: .25rem; }
-.sd-styles-find-btn { display: none; }
-.sd-bp-styles-narrow .sd-styles-tool-txt,
-.sd-bp-styles-narrow .sd-styles-find { display: none; }
-.sd-bp-styles-narrow .sd-styles-find-btn { display: inline-flex; }
-.sd-bp-styles-narrow.sd-find-open .sd-styles-find {
-    display: block;
-    position: absolute; top: 4px; left: .55rem; right: 2rem;
-    width: auto; z-index: 2;
+/* The third part's tabs, a small segmented control at the head's left:
+   with three parts "Styles" and "Console", HTML and Attributes join them as
+   the parts become tabs. Shut or docked the head shows its name instead. */
+.sd-bp-tabs {
+    display: none; flex: none;
+    height: 24px; padding: 2px; gap: 2px; margin-left: -.25rem;
+    border-radius: 7px;
+    background: #0f1115;
+    border: 1px solid var(--sd-panel-border);
 }
+.sd-bp-tab {
+    height: 18px; padding: 0 .5rem;
+    border: 0; border-radius: 5px;
+    background: transparent; color: var(--sd-label);
+    font-family: inherit; font-size: 11.5px; font-weight: 600; line-height: 18px;
+    white-space: nowrap; cursor: pointer;
+}
+.sd-bp-tab:hover { color: var(--sd-text); }
+.sd-bp-tab.active { background: #2a2f37; color: var(--sd-text); }
+.sd-bp-tab:focus-visible { outline: 0; box-shadow: var(--sd-focus-ring); }
+/* The tools row under a head, 32 px, belongs to the open tab. Styles: the
+   selected tag, the rules' search taking the free width, Create, Export. */
+.sd-bp-tools {
+    display: flex; align-items: center; gap: .375rem;
+    flex-shrink: 0;
+    min-height: 32px; padding: 0 .5rem 0 .65rem;
+    border-bottom: 1px solid var(--sd-panel-border);
+    background: #1c1e22;
+    white-space: nowrap; overflow: hidden;
+}
+.sd-bp-tools .sd-attrs-elem-badge { margin-left: 0; flex: none; max-width: 40%; }
+.sd-bp-tools .sd-attrs-elem-badge:empty { display: none; }
+.sd-bp-tools .sd-styles-find { flex: 1 1 auto; width: auto; min-width: 60px; }
+.sd-bp-tools .sd-styles-tool { flex: none; }
+.sd-bp-tools .sd-styles-extract { width: 24px; justify-content: center; padding: 0; }
+
+/* Two parts (520 to 859 px of the panel): HTML at the left, one part with
+   the tabs "Styles", "Attributes" at the right. One part (under 520 px):
+   the tabs "HTML", "Attributes", "Styles". A part that became a tab lies
+   over the third part under its head; the open tab is the panel's
+   data-bp-tab (_sdBpLayout()). */
+.sd-panel-bottom.sd-bp-n2 .sd-bp-grid { grid-template-columns: minmax(200px, var(--sd-bp-col-w-1, 1fr)) 5px minmax(300px, 1.6fr); }
+.sd-panel-bottom.sd-bp-n1 .sd-bp-grid { grid-template-columns: minmax(0, 1fr); }
+.sd-panel-bottom.sd-bp-n2 .sd-bp-quad-tr { grid-column: 3; }
+.sd-panel-bottom.sd-bp-n1 .sd-bp-quad-tr { grid-column: 1; }
+.sd-panel-bottom.sd-bp-n2 .sd-bp-grid-col-resize-2,
+.sd-panel-bottom.sd-bp-n1 .sd-bp-grid-col-resize { display: none; }
+.sd-panel-bottom.sd-bp-n2 .sd-bp-quad-tr .sd-bp-quad-name,
+.sd-panel-bottom.sd-bp-n1 .sd-bp-quad-tr .sd-bp-quad-name { display: none; }
+.sd-panel-bottom.sd-bp-n2 .sd-bp-tabs,
+.sd-panel-bottom.sd-bp-n1 .sd-bp-tabs { display: inline-flex; }
+.sd-panel-bottom.sd-bp-n2 .sd-bp-tab[data-bp-tab="styles"] { order: -1; }
+.sd-panel-bottom.sd-bp-n2 .sd-bp-tab[data-bp-tab="html"] { display: none; }
+.sd-panel-bottom.sd-bp-n2 .sd-bp-quad-bl,
+.sd-panel-bottom.sd-bp-n1 .sd-bp-quad-bl,
+.sd-panel-bottom.sd-bp-n1 .sd-bp-quad-tl {
+    display: none;
+    position: absolute; top: 30px; right: 0; bottom: 0; left: 0;
+    z-index: 1;
+}
+.sd-panel-bottom.sd-bp-n2 .sd-bp-quad-bl { grid-column: 3; }
+.sd-panel-bottom.sd-bp-n1 .sd-bp-quad-bl,
+.sd-panel-bottom.sd-bp-n1 .sd-bp-quad-tl { grid-column: 1; }
+.sd-panel-bottom.sd-bp-n2[data-bp-tab="attrs"] .sd-bp-quad-bl,
+.sd-panel-bottom.sd-bp-n1[data-bp-tab="attrs"] .sd-bp-quad-bl,
+.sd-panel-bottom.sd-bp-n1[data-bp-tab="html"] .sd-bp-quad-tl { display: flex; }
+.sd-panel-bottom.sd-bp-n2:not([data-bp-tab="styles"]):not([data-bp-tab="console"]) .sd-bp-quad-tr > :not(.sd-bp-quad-hdr),
+.sd-panel-bottom.sd-bp-n1:not([data-bp-tab="styles"]):not([data-bp-tab="console"]) .sd-bp-quad-tr > :not(.sd-bp-quad-hdr) { display: none; }
+/* Attributes as a tab has no tools: the tab names it, its form starts
+   under the head. HTML as a tab keeps "Edit" in its tools row. */
+.sd-panel-bottom.sd-bp-n2 .sd-bp-quad-bl > .sd-bp-quad-hdr,
+.sd-panel-bottom.sd-bp-n1 .sd-bp-quad-bl > .sd-bp-quad-hdr { display: none; }
+.sd-panel-bottom.sd-bp-n1 .sd-bp-quad-tl > .sd-bp-quad-hdr { min-height: 32px; padding-left: .65rem; }
+.sd-panel-bottom.sd-bp-n1 .sd-bp-quad-tl .sd-bp-quad-name { display: none; }
 .sd-bp-quad-spacer { flex: 1; }
 .sd-bp-quad-body {
     flex: 1; min-height: 0;
@@ -4826,7 +4918,7 @@ body.sd-resizing * { cursor: col-resize !important; }
    these grounds, lines and texts are the chrome's own. Bootstrap's
    derived tokens (input ground, translucent line) are set again here, as
    they are worked out where :root declares them. */
-.dialog.sd-chrome-dialog {
+:is(.dialog, .sd-theme-drawer).sd-chrome-dialog {
     --bs-bg-body: var(--sd-panel-bg);
     --bs-bg-1: var(--sd-raised-bg);
     --bs-bg-2: var(--sd-raised-bg-2);
@@ -8076,9 +8168,9 @@ body.sd-view-mode .sd-pane-locked > *:not(.sd-page-locked-note) { pointer-events
 .sd-panel-bottom.sd-docked .sd-bp-quad-body { display: none; }
 .sd-panel-bottom.sd-docked .sd-bp-quad.sd-dock-open { flex: 1 1 auto; }
 .sd-panel-bottom.sd-docked .sd-bp-quad.sd-dock-open .sd-bp-quad-body { display: block; }
-/* The Styles header tools only fit once that strip is open. */
+/* A part's tools show once its strip is open. */
 .sd-panel-bottom.sd-docked .sd-bp-quad:not(.sd-dock-open) .sd-styles-tool,
-.sd-panel-bottom.sd-docked .sd-bp-quad:not(.sd-dock-open) .sd-styles-find { display: none; }
+.sd-panel-bottom.sd-docked .sd-bp-quad:not(.sd-dock-open) .sd-bp-tools { display: none; }
 
 .sd-dock-caret { display: none; }
 .sd-panel-bottom.sd-docked .sd-bp-quad-hdr .sd-dock-caret {
@@ -8506,15 +8598,9 @@ body.sd-view-mode .sd-pane-locked > *:not(.sd-page-locked-note) { pointer-events
 .sd-th-group .bi { color: #d2a8ff; }
 :is(.sd-th-looks, .sd-th-pals) + .sd-th-group { margin-top: 12px; }
 
-/* The little page each look card draws, in the palette of the moment. */
-.sd-th-demo { display: flex; flex-direction: column; gap: 6px; padding: 10px; margin-bottom: 4px; background: #fff; border-radius: 6px; color: #212529; min-height: 88px; }
-.sd-th-demo-h { font-family: var(--th-hf); font-weight: var(--th-hw); font-size: 18px; line-height: 1; letter-spacing: -.01em; }
-.sd-th-demo-card { display: flex; flex-direction: column; gap: 5px; padding: 8px; background: #fff; border: var(--th-bw) solid var(--th-bc); border-radius: var(--th-r); box-shadow: var(--th-sh); }
-.sd-th-demo-line { display: block; height: 5px; width: 90%; border-radius: 3px; background: #dee2e6; }
-.sd-th-demo-line-s { width: 60%; }
-.sd-th-demo-btns { display: flex; gap: 5px; margin-top: 2px; }
-.sd-th-demo-btn { display: inline-block; font-size: 8.5px; line-height: 1; font-weight: 700; padding: 5px 8px; color: var(--th-on); background: var(--th-p); border: var(--th-bw) solid var(--th-p); border-radius: var(--th-br); text-transform: var(--th-tt); letter-spacing: .03em; }
-.sd-th-demo-btn-o { width: 26px; background: transparent; border: max(1px, var(--th-bw)) solid var(--th-s); }
+/* The little page each look card draws, in the palette of the moment: the
+   theme picker's small page (assets/css/pg_theme_picker.src.css). */
+.sd-th-look .pgtp-page { margin-bottom: 4px; border-radius: 6px; }
 
 .sd-th-pals { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 8px; }
 .sd-th-pal { display: flex; align-items: center; gap: 8px; padding: 6px 8px; background: #161b22; border: 1px solid #30363d; border-radius: 8px; color: #c9d1d9; cursor: pointer; text-align: left; transition: border-color .15s; }

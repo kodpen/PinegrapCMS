@@ -89,8 +89,7 @@ function test_layout_retirement_editor_screen()
 {
 	$src = file_get_contents(PG_FUNCTIONS_DIR . '/edit_page_layout.php');
 	pg_assert_true(strpos($src, "validate_area_access(\$user, 'designer');") !== false, 'roles 0-1');
-	pg_assert_true(strpos($src, "\$page['layout_type'] !== 'custom'") !== false, 'a custom layout only');
-	pg_assert_true(strpos($src, 'check_if_page_type_supports_layout(') !== false, 'a page type with a layout only');
+	pg_assert_true(strpos($src, 'pg_layout_drawn_custom(') !== false, 'a page drawing a custom layout only (a page type with a layout, the style override read)');
 	pg_assert_true(strpos($src, 'pg_layout_edit_url(') !== false, 'a designed page goes to the designer');
 	pg_assert_true(strpos($src, 'action: "layout_code"') !== false, 'the designer\'s action');
 	pg_assert_true(strpos($src, "\$read_only = pg_hosted();") !== false, 'read only on a hosted site');

@@ -81,7 +81,7 @@ function test_carrier_webhook_basitkargo_reads_a_movement_newest_first()
 
 	$answer = $events[0]['answer'];
 	pg_assert_same('delivered', $answer['status']);
-	pg_assert_same(strtotime('2026-10-31T18:10:10'), $answer['status_at'], 'the latest trace, listed first');
+	pg_assert_same(pg_label_basitkargo_time('2026-10-31T18:10:10'), $answer['status_at'], 'the latest trace, listed first');
 	pg_assert_same(array('Basit Kargo: Teslim Edildi - Çankaya Şube.'), $answer['log']);
 	pg_assert_same('aras', $answer['carrier']);
 

@@ -1386,12 +1386,19 @@ function get_order_preview_content($properties) {
             $output_billing_information .= h($billing_address_2) . '<br />';
         }
 
-        if ($billing_city) {
-            $output_billing_information .= h($billing_city) . ', ';
+        // The parts the address does not have leave no lone comma behind,
+        // as on the receipt.
+        $billing_city_line = pg_order_receipt_city_line($billing_city, $billing_state, $billing_zip_code);
+
+        if ($billing_city_line !== '') {
+            $output_billing_information .= h($billing_city_line) . '<br />';
         }
 
-        $output_billing_information .= h($billing_state) . ' ' . h($billing_zip_code) . '<br />
-            ' . h(pg_geo_country_label_site($billing_country)) . '<br />';
+        $billing_country_label = pg_geo_country_label_site($billing_country);
+
+        if ((string) $billing_country_label !== '') {
+            $output_billing_information .= h($billing_country_label) . '<br />';
+        }
 
         if ($billing_phone_number) {
             $output_billing_information .= h(lang('Phone')) . ': ' . h($billing_phone_number) . '<br />';
@@ -1427,7 +1434,7 @@ function get_order_preview_content($properties) {
         if ((ECOMMERCE_GIFT_CARD == true) && (count($applied_gift_cards) > 0)) {
             $output_applied_gift_cards =
                 '<div class="applied_gift_cards" style="margin-bottom: 1em">
-                    <div class="heading">' . h(lang('Applied Gift Cards')) . '</div>
+                    <div class="heading">' . h((count($applied_gift_cards) > 1) ? lang('Applied Gift Cards') : lang('Applied Gift Card')) . '</div>
                     <div class="data">
                     <ul style="margin-top: 0em">';
             
@@ -1454,7 +1461,7 @@ function get_order_preview_content($properties) {
 
                 $protected_gift_card_code = pg_credit_applied_name($applied_gift_card, $store_credit_ids);
                 
-                $output_applied_gift_cards .= '<li>' . h($protected_gift_card_code) . ' (Remaining Balance: ' . prepare_price_for_output($remaining_balance, FALSE, $discounted_price = '', 'html') . ') <a href="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/remove_gift_card_from_order.php?applied_gift_card_id=' . $applied_gift_card['id'] . '&send_to=' . h(urlencode(get_request_uri())) . get_token_query_string_field() . '" class="software_button_small_secondary remove_button" title="Remove">X</a></li>';
+                $output_applied_gift_cards .= '<li>' . h($protected_gift_card_code) . ' (' . h(lang('Remaining Balance')) . ': ' . prepare_price_for_output($remaining_balance, FALSE, $discounted_price = '', 'html') . ') <a href="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/remove_gift_card_from_order.php?applied_gift_card_id=' . $applied_gift_card['id'] . '&send_to=' . h(urlencode(get_request_uri())) . get_token_query_string_field() . '" class="software_button_small_secondary remove_button" title="' . h(lang('Remove')) . '">X</a></li>';
                 
                 $current_redemption_amount = $current_redemption_amount + $amount;
             }
@@ -2164,6 +2171,7 @@ function get_order_preview_content($properties) {
         $billing_email_address = '';
         $po_number = '';
         $tax_exempt = false;
+        $vat_note = '';
         // If there are recipients, then there are products in the cart, so output cart.
         if ($recipients) {
 

@@ -293,9 +293,7 @@ function get_express_order_content($properties) {
             "SELECT id, name, description, default_selected, custom
             FROM arrival_dates
             WHERE
-                (status = 'enabled')
-                AND (start_date <= CURRENT_DATE())
-                AND (concat(end_date, ' " . ECOMMERCE_END_OF_DAY_TIME . "') > NOW())
+                " . pg_arrival_dates_offered_sql(ECOMMERCE_END_OF_DAY_TIME) . "
             ORDER BY sort_order, arrival_date");
 
         $custom_arrival_dates = array();
@@ -406,9 +404,7 @@ function get_express_order_content($properties) {
                     "SELECT id
                     FROM arrival_dates
                     WHERE
-                        (status = 'enabled')
-                        AND (start_date <= CURRENT_DATE())
-                        AND (concat(end_date, ' " . ECOMMERCE_END_OF_DAY_TIME . "') > NOW())
+                        " . pg_arrival_dates_offered_sql(ECOMMERCE_END_OF_DAY_TIME) . "
                         AND (default_selected = '1')
                     ORDER BY sort_order, arrival_date
                     LIMIT 1"));
@@ -1045,9 +1041,7 @@ function get_express_order_content($properties) {
                     "SELECT id
                     FROM arrival_dates
                     WHERE
-                        (status = 'enabled')
-                        AND (start_date <= CURRENT_DATE())
-                        AND (concat(end_date, ' " . ECOMMERCE_END_OF_DAY_TIME . "') > NOW())";
+                        " . pg_arrival_dates_offered_sql(ECOMMERCE_END_OF_DAY_TIME);
                 $result = mysqli_query(db::$con, $query) or output_error('Query failed.');
                 
                 // if there is at least one active arrival date, then arrival dates exist

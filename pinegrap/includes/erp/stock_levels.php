@@ -54,7 +54,9 @@ function erp_stock_minimum_rows($filters = array())
         return array();
     }
 
-    $where = array("p.inventory = '1'");
+    // A product in the catalogue's Recycle Bin was deleted by the operator:
+    // it is not offered here, as no other catalogue list offers it.
+    $where = array("p.inventory = '1'" . pg_catalog_bin_live_sql('p'));
     $search = trim((string) ($filters['search'] ?? ''));
 
     if ($search !== '') {
@@ -67,9 +69,8 @@ function erp_stock_minimum_rows($filters = array())
     if ($show === 'set') {
         $where[] = "m.min_quantity > 0";
     } elseif ($show === 'low') {
-        // The same products erp_stock_low_count() counts: one off sale is not
-        // bought again, so it is not low.
-        $where[] = "m.min_quantity > 0 AND p.enabled = '1' AND p.inventory_quantity <= m.min_quantity";
+        // The same products erp_stock_low_count() counts.
+        $where[] = erp_stock_low_sql();
     }
 
     $limit = max(1, min(2000, (int) ($filters['limit'] ?? 500)));
@@ -164,19 +165,49 @@ function erp_stock_minimum_edit_columns()
 }
 
 /**
+ * Whether a product is low: on sale, with a minimum set and its count at or
+ * under it. A product off sale is not bought again, so it is never low. The
+ * one rule of the Minimum stock screen and the ERP API; erp_stock_low_sql()
+ * is its SQL twin and changes with it.
+ *
+ * @param array $row inventory_quantity, min_quantity and enabled of a product
+ *                   (a row without enabled counts as on sale)
+ * @return bool
+ */
+function erp_stock_level_low($row)
+{
+    $quantity = (int) $row['inventory_quantity'];
+    $minimum = (int) $row['min_quantity'];
+    $on_sale = !isset($row['enabled']) || ((string) $row['enabled'] === '1');
+
+    return $on_sale && ($minimum > 0) && ($quantity <= $minimum);
+}
+
+/**
+ * erp_stock_level_low() as a WHERE condition, for a query that reads products
+ * as p and LEFT JOINs erp_stock_minimums as m.
+ *
+ * @return string
+ */
+function erp_stock_low_sql()
+{
+    return "m.min_quantity > 0 AND p.enabled = '1' AND p.inventory_quantity <= m.min_quantity";
+}
+
+/**
  * The minimum stock list's stock and minimum cells, drawn the one way the
  * list and the answer to a quick edit both use: the stock in red with a Low
  * badge at or below a minimum, the minimum or a dash for none. 'sort' is
  * what the browser sorts the column by (data-sort).
  *
- * @param array $row inventory_quantity and min_quantity of a product
+ * @param array $row inventory_quantity, min_quantity and enabled of a product
  * @return array 'stock' and 'min_quantity' => array('html', 'class', 'sort')
  */
 function erp_stock_minimum_cells($row)
 {
     $quantity = (int) $row['inventory_quantity'];
     $minimum = (int) $row['min_quantity'];
-    $low = ($minimum > 0) && ($quantity <= $minimum);
+    $low = erp_stock_level_low($row);
 
     return array(
         'stock' => array(
@@ -207,14 +238,16 @@ function erp_stock_minimum_quick_save($product_id, $value, $user_id)
     $product_id = (int) $product_id;
 
     $read = function () use ($product_id) {
-        return db_item("SELECT p.id, p.name, p.short_description, p.inventory, p.inventory_quantity, COALESCE(m.min_quantity, 0) AS min_quantity
+        return db_item("SELECT p.id, p.name, p.short_description, p.inventory, p.inventory_quantity, p.enabled, COALESCE(m.min_quantity, 0) AS min_quantity
             FROM products p
             LEFT JOIN erp_stock_minimums m ON m.product_id = p.id
-            WHERE p.id = '" . $product_id . "'");
+            WHERE p.id = '" . $product_id . "'" . pg_catalog_bin_live_sql('p'));
     };
 
     $before = $read();
 
+    // A product in the Recycle Bin is not on the list, so a request naming
+    // one is answered like a missing product.
     if (!$before) {
         return array('ok' => false, 'code' => 'not_found', 'message' => lang('Product not found.'));
     }
@@ -264,7 +297,7 @@ function erp_stock_low_products($limit = 50)
             p.inventory_quantity, m.min_quantity, (m.min_quantity - p.inventory_quantity) AS short_by
         FROM erp_stock_minimums m
         INNER JOIN products p ON p.id = m.product_id
-        WHERE m.min_quantity > 0 AND p.inventory = '1' AND p.enabled = '1' AND p.inventory_quantity <= m.min_quantity
+        WHERE p.inventory = '1' AND " . erp_stock_low_sql() . "
         ORDER BY (m.min_quantity - p.inventory_quantity) DESC, p.id ASC
         LIMIT " . max(1, (int) $limit));
 }
@@ -283,7 +316,7 @@ function erp_stock_low_count()
     return (int) db_value("SELECT COUNT(*)
         FROM erp_stock_minimums m
         INNER JOIN products p ON p.id = m.product_id
-        WHERE m.min_quantity > 0 AND p.inventory = '1' AND p.enabled = '1' AND p.inventory_quantity <= m.min_quantity");
+        WHERE p.inventory = '1' AND " . erp_stock_low_sql() . "");
 }
 
 /**

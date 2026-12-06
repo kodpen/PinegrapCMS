@@ -8,7 +8,8 @@
  * connection test and the latest requests), the Workspace agents (each edited in a drawer with
  * its waiting and failed requests), the MCP servers, the voice message
  * transcripts and spoken answers (the services' addresses, models and keys),
- * the canvas templates and the assistants' bulk changes.
+ * the canvas templates, the assistants' bulk changes and the assistant jobs
+ * of flows (includes/workspace/assist_site_card.php).
  *
  * Each part is one folded row (includes/settings/fold.php) holding its card
  * as the card's own function draws it; the rows' order, lines and pills are
@@ -36,6 +37,7 @@ if (!defined('PG_API_PANEL')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistants_fold.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistants_help.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_site_card.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/settings/fold.php');
 
 $ws_form = !empty($pg_settings_in_dialog) ? 'pg_settings_modal_form' : 'pg_settings_page_form';
@@ -165,6 +167,20 @@ $ws_card = ws_bulk_settings_card('', $ws_viewer, $ws_form);
 
 if ($ws_card !== '') {
     $ws_parts['ws-bulk'] = array('html' => $ws_card) + ws_assistants_fold_bulk(ws_bulk_delete_allowed());
+}
+
+// ── Assistant jobs in flows ──
+// The site's settings for the flow box "Complete with an assistant", its
+// "Do not touch" drawer and "Stop all".
+$ws_assist = ws_assist_site_card_values($ws_viewer, $ws_form);
+
+if ($ws_assist !== null) {
+    $ws_assist['in_dialog'] = !empty($pg_settings_in_dialog);
+    $ws_parts['ws-assist'] = array('html' => ws_assist_site_card_html($ws_assist)) + ws_assistants_fold_assist($ws_assist['settings'], $ws_assist['today']);
+
+    if ($ws_assist['admin']) {
+        $pg_settings_modals[] = ws_settings_assist_never_drawer($ws_assist, !empty($pg_settings_in_dialog));
+    }
 }
 
 // ── Canvas templates ──

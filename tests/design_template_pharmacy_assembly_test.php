@@ -24,6 +24,7 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(__DIR__ . '/helpers/template_threads.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/place_list.php');
 // The page keys of the finished template live in the parts test.
 require_once __DIR__ . '/design_template_pharmacy_test.php';
 
@@ -192,10 +193,10 @@ function test_pharmacy_assembly_comment_threads()
 	$tpl = _tpl_threads_tpl('pinegrap-pharmacy');
 	_tpl_threads_check_no_fixed_block('pinegrap-pharmacy', array(
 		'conversation_replies' => 'comments', 'email_comment' => 'comments', 'post_comments' => 'comments',
-		'prescription_messages' => 'comments', 'question_messages' => 'comments',
+		'prescription_messages' => 'comments', 'product_reviews' => 'comments', 'question_messages' => 'comments',
 	));
 	$labels = array('blog_post' => lang('Comment'), 'prescription_view' => lang('Message'), 'ask_view' => lang('Message'),
-		'conversation' => lang('reply'));
+		'conversation' => lang('reply'), 'product' => lang('Review'));
 	foreach ($labels as $key => $label) {
 		$c = _tpl_threads_page($tpl, $key)['comments'];
 		pg_assert_same($label, $c['label'], $key . ': its label');
@@ -315,4 +316,68 @@ function test_pharmacy_assembly_pages_on_pharmacy_blocks()
 		pg_assert_false(strpos($json, lang('Check Card')) !== false, 'the home shows the readings, not the check cards');
 		pg_assert_contains('"href":"tel:112"', $json, 'the duty panel calls the emergency number');
 	}
+}
+
+// Version 2.1.0: the getting here page shows the pharmacy's places (the
+// Pharmacy Places collection) in the Map of places block with its list,
+// the footer and the address section link it, the staff add a place from
+// their bar and area; a product page carries its reviews with stars.
+// Publish switches on the forms, the map and the shop.
+function test_pharmacy_assembly_map_and_reviews()
+{
+	$tpl = _tpl_threads_tpl('pinegrap-pharmacy');
+	pg_assert_true(version_compare($tpl['version'], '2.1.0', '>='), 'the version moved');
+	pg_assert_same(array('forms', 'maps', 'commerce'), $tpl['features'], 'Publish switches on the forms, the map and the shop');
+	pg_assert_same(array(), pg_design_template_features_unknown($tpl), 'every feature name is known');
+
+	$pages = array();
+	foreach ($tpl['pages'] as $p) $pages[$p['key']] = $p;
+	$json = json_encode($pages['location']['tree']);
+	foreach (array('data-pg-map', 'data-pg-map-search', 'data-pg-map-picture', 'data-pg-map-status', 'data-pg-map-list', 'data-pg-map-sample') as $a) {
+		pg_assert_true(strpos($json, '"' . $a . '"') !== false, "the block carries $a");
+	}
+	pg_assert_true(pg_place_list_tree_holds_block($json, function () { return ''; }), 'places.php finds the block on the page');
+	pg_assert_true(strpos($json, '"templateWidget":"pharmacy_places"') !== false, 'the page places the places list');
+	pg_assert_contains('"id":"rx-map"', $json, 'the map section is the anchor the links name');
+	pg_assert_contains('"href":"#rx-map"', $json, 'the address section links the map');
+
+	$w = $tpl['widgets']['pharmacy_places'];
+	pg_assert_same('form_list_view', $w['config']['regionType']);
+	pg_assert_same('location', $w['page']);
+	pg_assert_same('{{tab:place_entry}}', $w['config']['custom_form_page_id']);
+	pg_assert_true(pg_sw_form_widget_public($w['config']), 'the list is public');
+
+	$entry = $pages['place_entry'];
+	pg_assert_same('private', $entry['folder'], 'the form is the staff\'s');
+	pg_assert_same(1, $entry['form']['collection']);
+	$form = json_encode($tpl['widgets']['place_form']['tree']);
+	foreach (array('name', 'address', 'hours', 'phone', 'latitude', 'longitude', 'getting_here') as $name) {
+		pg_assert_true(strpos($form, '{"name":"name","value":"' . $name . '"}') !== false, "the form has $name");
+	}
+	pg_assert_same(2, substr_count($form, '"kind":"number"'), 'the coordinates are number fields');
+	$sample = $entry['form']['sample_records'][0];
+	pg_assert_true(is_numeric($sample['latitude']) && is_numeric($sample['longitude']), 'the sample place has coordinates');
+
+	pg_assert_contains('{{page:location}}#rx-map', json_encode($tpl['shared']['footer']['tree']), 'the footer links the map');
+	pg_assert_contains('{{page:place_entry}}', json_encode($tpl['shared']['staff_bar']['tree']), 'the staff bar links the form');
+	pg_assert_contains('{{page:place_entry}}', json_encode($pages['staff']['tree']), 'the staff area links the form');
+
+	$styles = json_decode($tpl['assets']['css'], true);
+	pg_assert_contains('.pg-map-list', $styles[0]['content'], 'the cards\' grid rule');
+	pg_assert_contains('.pg-map-picture', $styles[0]['content'], 'the picture rule');
+
+	// A product's reviews: comments with stars, signed in, published at
+	// once and told to the pharmacy, under the product.
+	$c = $pages['product']['comments'] ?? array();
+	pg_assert_true(!empty($c['rating']) && !empty($c['allow_new']), 'reviews with stars');
+	pg_assert_same('{{site_email}}', $c['notify_email'] ?? '', 'the pharmacy is told');
+	pg_assert_false(isset($pages['product']['email_page']), 'no comment e-mail page on a product page');
+	$r = $tpl['widgets']['product_reviews'];
+	pg_assert_same('comments', $r['config']['regionType']);
+	pg_assert_same('newest', $r['config']['order']);
+	pg_assert_same(1, $r['config']['max_depth'], 'the pharmacy answers under a review');
+	pg_assert_contains('rating_on', json_encode($r['tree']), 'the form asks for stars while the page does');
+	$product = json_encode($pages['product']['tree']);
+	pg_assert_true(strpos($product, '"templateWidget":"product_detail"') < strpos($product, '"templateWidget":"product_reviews"'), 'the reviews follow the product');
+	pg_assert_contains('"id":"rx-reviews"', $product, 'the reviews section');
 }

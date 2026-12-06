@@ -74,7 +74,7 @@ function test_settings_commerce_programmes_group_ticks()
 	$html = pg_commerce_settings_group_ticks('groups', 'Leave out', $many, array(), '', 'Filter groups');
 	pg_assert_contains('<input type="search" class="form-control" data-pg-commerce-filter="groups_list" aria-label="Filter groups" placeholder="Filter groups" autocomplete="off"/>', $html, 'more than eight groups, a filter above');
 	pg_assert_contains('id="groups_list"', $html, 'the filter names the list');
-	pg_assert_contains('data-pg-filter-text="group 9"', $html, 'each tick carries its words in lower case');
+	pg_assert_contains('data-pg-filter-text="Group 9"', $html, 'each tick carries its name as written, folded by the filter');
 	pg_assert_contains('<fieldset><legend', $html, 'no line, a plain fieldset');
 
 	$eight = array_slice($many, 0, 8, true);

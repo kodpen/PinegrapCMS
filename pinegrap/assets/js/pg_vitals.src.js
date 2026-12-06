@@ -13,7 +13,10 @@
  * them into the hourly rollup page_vitals_hourly.
  *
  *   • LCP: the last largest-contentful-paint entry before the first input,
- *     in milliseconds.
+ *     in milliseconds from the moment the visitor could see the page (a
+ *     prerendered page's activation); none for a page that was hidden
+ *     before it painted, such as one opened in a background tab, whose
+ *     wait for the visitor to turn to it is no load time.
  *   • INP: the longest event duration among the interactions of the page
  *     (an approximation of the 98th percentile that equals it below fifty
  *     interactions), in milliseconds; empty when nobody interacted.
@@ -63,6 +66,28 @@
     var sent = false;
     var observers = [];
 
+    // When the page was first hidden: an LCP painted after it is the moment
+    // the visitor came back to the tab, not the load. A page the browser
+    // prerenders is hidden until it is opened, which is no hiding.
+    var firstHidden = ((document.visibilityState === 'hidden') && !document.prerendering) ? 0 : Infinity;
+
+    document.addEventListener('visibilitychange', function () {
+        if ((document.visibilityState === 'hidden') && !document.prerendering && (firstHidden === Infinity)) {
+            firstHidden = (window.performance && performance.now) ? performance.now() : 0;
+        }
+    }, true);
+
+    // When a prerendered page was opened; 0 for any other page.
+    function activationStart() {
+        try {
+            var navigation = performance.getEntriesByType('navigation')[0];
+
+            return (navigation && (navigation.activationStart > 0)) ? navigation.activationStart : 0;
+        } catch (e) {
+            return 0;
+        }
+    }
+
     function observe(type, callback, options) {
         if (supported.indexOf(type) < 0) {
             return;
@@ -88,8 +113,10 @@
     }
 
     observe('largest-contentful-paint', function (entries) {
-        if (entries.length) {
-            lcp = entries[entries.length - 1].startTime;
+        for (var i = 0; i < entries.length; i++) {
+            if (entries[i].startTime < firstHidden) {
+                lcp = Math.max(0, entries[i].startTime - activationStart());
+            }
         }
     });
 

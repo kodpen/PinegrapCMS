@@ -1416,6 +1416,47 @@ function _sc_unique_name($desired)
 }
 
 /**
+ * Inserts a shared component row, its name made free first
+ * (_sc_unique_name()): the panel's create, which the Page Design Studio's
+ * new widgets and component copies post to, and the component copy a
+ * duplicated converted common region gets
+ * (pg_common_region_duplicate_component()).
+ *
+ * @param array $row      name, tree_json; optional description,
+ *                        system_region_config (null for none), category,
+ *                        content_editable (written only when given: the
+ *                        column needs pg_shared_component_content_ready())
+ * @param int   $user_id  created_by
+ * @return array|null  array('id' => int, 'name' => string), null when the insert failed
+ */
+function pg_shared_component_insert(array $row, $user_id)
+{
+    $name = _sc_unique_name((string) $row['name']);
+    $now = time();
+    $cols = array(
+        'name' => $name,
+        'description' => isset($row['description']) ? (string) $row['description'] : '',
+        'tree_json' => (string) $row['tree_json'],
+        'system_region_config' => isset($row['system_region_config']) ? (string) $row['system_region_config'] : null,
+        'category' => isset($row['category']) ? (string) $row['category'] : '',
+        'created_by' => (int) $user_id,
+        'created_at' => $now,
+        'updated_at' => $now,
+    );
+    if (array_key_exists('content_editable', $row)) {
+        $cols['content_editable'] = $row['content_editable'] ? 1 : 0;
+    }
+    // db_q(): a failed insert answers false instead of ending the request,
+    // so a caller can undo what it wrote before.
+    if (!db_q("INSERT INTO shared_components (" . implode(', ', array_keys($cols)) . ")
+            VALUES (" . implode(', ', array_fill(0, count($cols), '?')) . ")", array_values($cols))) {
+        return null;
+    }
+    $sid = (int) mysqli_insert_id(db::$con);
+    return ($sid > 0) ? array('id' => $sid, 'name' => $name) : null;
+}
+
+/**
  * The HTML of a shared component drawn where a classic <cregion> tag of a
  * converted common region stands. The page's own passes for components,
  * widgets and custom PHP have run by the time the common regions are
@@ -3588,9 +3629,10 @@ function pg_designer_page_name_error($name, $renamed)
 
 /**
  * Is a page name taken by something other than a page: a file, a short
- * link, a file or folder in the site root, or an address the site answers
- * itself (sitemap.xml, robots.txt)? Each of them is served at that address
- * in place of the page.
+ * link, a file or folder in the site root, or an address router.php answers
+ * itself before the page lookup (pg_page_name_router_reserved(): sitemap.xml,
+ * robots.txt, mcp.php, pages/..., .well-known/...)? Each of them is served at
+ * that address in place of the page.
  *
  * check_name_availability() asks the same for the classic screens, but it
  * reads the site root as '../' from the working directory, which is the
@@ -3613,7 +3655,7 @@ function pg_designer_page_name_taken_elsewhere($name, $page_id = 0)
     if ($lower === '') {
         return false;
     }
-    if ($lower === 'sitemap.xml' || $lower === 'robots.txt') {
+    if (pg_page_name_router_reserved($lower)) {
         return true;
     }
     if ((int)db_value("SELECT COUNT(*) FROM files WHERE name = '" . e($name) . "'") > 0) {
@@ -4268,6 +4310,8 @@ function pg_designer_save_page($style_id, $page, $user, $dry_run = false)
                 $sql_c_extra_vals
                 '$c_on', '" . e($c_label) . "', '$c_allow', '$c_rating')");
         $page_id = (int)mysqli_insert_id(db::$con);
+        // A reused id (MySQL 5.7) starts with no revisions of the page deleted under it.
+        pg_page_revisions_forget($page_id);
         $page_created = true;
         update_tag_cloud_keywords_for_page($page_id, $search, $keywords, 0, '');
         log_activity(lang(array('string' => 'page ({var:1}) was created', 'vars' => array($name))), $_SESSION['sessionusername']);
@@ -8568,6 +8612,40 @@ function pg_design_template_suggestions($tpl)
 }
 
 /**
+ * A template's ready themes for the theme picker, in order: its first
+ * suggested look with each suggested palette, then its second look with
+ * each (pg_design_template_suggestions()). The first pair is the one the
+ * template wears (pg_design_template_theme()), so where the template names
+ * a single look or palette that has no suggestion (the empty key), that
+ * worn value stands in. A template that leaves its look or its palette to
+ * the picker's default, or no template, has none.
+ *
+ * @param array|null $tpl a template (shipped or made from a design)
+ * @return array[] each array('look' => string, 'palette' => string)
+ */
+function pg_design_template_pairs($tpl)
+{
+    $sug   = pg_design_template_suggestions($tpl);
+    $theme = pg_design_template_theme($tpl);
+    $looks    = $sug['looks'];
+    $palettes = $sug['palettes'];
+    if ($theme['look'] !== null && (!$looks || $looks[0] !== $theme['look'])) {
+        $looks = array_values(array_unique(array_merge(array($theme['look']), $looks)));
+    }
+    if ($theme['palette'] !== null && (!$palettes || $palettes[0] !== $theme['palette'])) {
+        $palettes = array_values(array_unique(array_merge(array($theme['palette']), $palettes)));
+    }
+    $pairs = array();
+    if (!$looks || !$palettes) return $pairs;
+    foreach ($looks as $look) {
+        foreach ($palettes as $palette) {
+            $pairs[] = array('look' => (string)$look, 'palette' => (string)$palette);
+        }
+    }
+    return $pairs;
+}
+
+/**
  * What is wrong with a template's 'palettes' and 'looks' lists, one line
  * each (the test over the shipped templates expects none): a list that is
  * not a list, too long, a key that is not a built-in palette or look, or a
@@ -9181,7 +9259,7 @@ function _pg_tpl_folders($tpl, $user_id)
     foreach ($defs as $key => $d) {
         $key    = (string)$key;
         $name   = trim((string)(isset($d['name']) ? $d['name'] : $key));
-        $access = (isset($d['access']) && in_array($d['access'], array('public', 'private', 'registration', 'membership'), true)) ? $d['access'] : 'public';
+        $access = pg_dtc_folder_access(isset($d['access']) ? $d['access'] : '');
         $parent_key = isset($d['parent']) ? (string)$d['parent'] : '';
         if ($name === '') continue;
         $id = 0;
@@ -9243,7 +9321,10 @@ function _pg_tpl_link_widgets($node, $widgets, $shared = array(), $depth = 0)
             if (isset($shared[$key])) $row = $shared[$key];
         }
         if ($row) {
-            $node['props'] = array('sharedId' => (int)$row['id'], 'sharedName' => (string)$row['name']);
+            // What the place sets (a widget's narrowed content, a
+            // component's per-place values and variant) stays on it.
+            $keep = array_intersect_key($node['props'], array_flip(pg_dtc_place_prop_keys()));
+            $node['props'] = array('sharedId' => (int)$row['id'], 'sharedName' => (string)$row['name']) + $keep;
             $node['children'] = array();
         }
         return $node;

@@ -31,6 +31,10 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
         ? pg_sw_render_context(array('email' => (bool)$email))
         : null;
 
+    // The menu addresses noted so far belong to the caller's page; what this
+    // render's menus note is dropped again when it gets no prefetch block.
+    $pg_speculation_mark = pg_speculation_mark();
+
     // get data for the page
     $query = "SELECT * " .
              "FROM page " .
@@ -1193,7 +1197,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
 
         $software_environment = '';
 
-        if (defined('ENVIRONMENT') and ENVIRONMENT == 'development') {
+        if (pg_development_mode()) {
             $software_environment = 'var software_environment = "development";';
         }
 
@@ -6870,6 +6874,8 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
     // (includes/fn/speculation.php). Never in edit mode or an e-mail.
     if (($mode != 'edit') && ($email == FALSE)) {
         $content = pg_speculation_rules_inject($content, $page_name, ($page_home == 'yes'));
+    } else {
+        pg_speculation_forget_since($pg_speculation_mark);
     }
 
     // ── Live chat site bubble ────────────────────────────────────────────

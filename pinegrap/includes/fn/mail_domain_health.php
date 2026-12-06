@@ -47,13 +47,39 @@ function pg_mail_spf_includes()
 }
 
 /**
+ * The SPF include a mailbox provider asks for when the site sends through
+ * its SMTP server: the mail leaves from the provider's servers, which a:
+ * of the host name does not cover.
+ *
+ * @return array SMTP host name => domains, any of which covers it
+ */
+function pg_mail_spf_smtp_includes()
+{
+    $google = array('_spf.google.com');
+    $microsoft = array('spf.protection.outlook.com');
+    $yandex = array('_spf.yandex.net');
+
+    return array(
+        'smtp.gmail.com'        => $google,
+        'smtp.googlemail.com'   => $google,
+        'smtp-relay.gmail.com'  => $google,
+        'smtp.office365.com'    => $microsoft,
+        'smtp-mail.outlook.com' => $microsoft,
+        'smtp.yandex.com'       => $yandex,
+        'smtp.yandex.ru'        => $yandex,
+        'smtp.yandex.com.tr'    => $yandex,
+    );
+}
+
+/**
  * What the SPF record must name for the way the site sends.
  *
  * @param string $transport  pg_mail_transport(): a service key or 'smtp'
  * @param string $smtp_host  the system SMTP host name, '' for mail() or a
  *                           connected account
  * @return array array('includes' => domains, 'host' => host name or '');
- *               both empty: any SPF record will do
+ *               a known provider's SMTP host has both, and its include is
+ *               offered; both empty: any SPF record will do
  */
 function pg_mail_spf_expected($transport, $smtp_host)
 {
@@ -63,7 +89,11 @@ function pg_mail_spf_expected($transport, $smtp_host)
         return array('includes' => $includes[$transport], 'host' => '');
     }
 
-    $host = strtolower(trim((string) $smtp_host));
+    // The box takes what PHPMailer takes: hosts apart by ";" (the first is
+    // tried first), each may carry a scheme (tls://) and a port.
+    $hosts = explode(';', strtolower((string) $smtp_host));
+    $host = preg_replace(array('#^[a-z0-9]+://#', '#:[0-9]+$#'), '', trim($hosts[0]));
+    $host = rtrim((string) $host, '.');
 
     // An address literal or a name without a dot (localhost) is not a host
     // an SPF record names.
@@ -71,7 +101,9 @@ function pg_mail_spf_expected($transport, $smtp_host)
         $host = '';
     }
 
-    return array('includes' => array(), 'host' => $host);
+    $smtp_includes = pg_mail_spf_smtp_includes();
+
+    return array('includes' => isset($smtp_includes[$host]) ? $smtp_includes[$host] : array(), 'host' => $host);
 }
 
 /**
@@ -803,7 +835,7 @@ function pg_mail_domain_health_card(array $health, $wrap_column = true, array $d
             <div class="pg-list-row"><span class="pg-icon-tile pg-tone-team" aria-hidden="true"><span class="bi bi-' . $name[2] . '"></span></span>
                 <div class="pg-list-row-main">
                     <div class="pg-list-row-head pg-list-row-head-wrap"><span class="pg-list-row-title">' . h($name[0]) . '</span>' . pg_mail_health_badge($line['state']) . '</div>
-                    <div class="pg-text-meta text-break"><code>' . h($name[1]) . '</code></div>
+                    ' . (($health['domain'] !== '') ? '<div class="pg-text-meta text-break"><code>' . h($name[1]) . '</code></div>' : '') . '
                     <div class="pg-text-2 mt-1">' . h(pg_mail_dns_line_text($record, $line)) . '</div>'
             . (($line['found'] !== '') ? '
                     <div class="pg-text-meta text-break mt-1"><span class="me-1">' . h(lang('Found:')) . '</span><code>' . h($line['found']) . '</code></div>' : '')
@@ -881,18 +913,36 @@ function pg_mail_domain_health_script()
         document.addEventListener("click", function (event) {
             var button = event.target.closest("[data-pg-copy-record]");
 
-            if (!button || !navigator.clipboard) {
+            if (!button) {
                 return;
             }
 
             var field = document.getElementById(button.getAttribute("data-pg-copy-record"));
             var label = button.querySelector(".pg-btn-label");
             var before = label.textContent;
-
-            navigator.clipboard.writeText(field.value).then(function () {
+            var copied = function () {
                 label.textContent = button.getAttribute("data-pg-copied");
                 setTimeout(function () { label.textContent = before; }, 1500);
-            });
+            };
+
+            // navigator.clipboard exists on HTTPS only: elsewhere, and when
+            // it refuses, the selected field is copied the old way and stays
+            // selected for a copy by hand.
+            var fallback = function () {
+                field.select();
+
+                try {
+                    if (document.execCommand("copy")) {
+                        copied();
+                    }
+                } catch (e) {}
+            };
+
+            if (navigator.clipboard && window.isSecureContext) {
+                navigator.clipboard.writeText(field.value).then(copied, fallback);
+            } else {
+                fallback();
+            }
         });
         }
     </script>';

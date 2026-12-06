@@ -3950,6 +3950,10 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
                 'remove_tail' => '&send_to=' . urlencode(isset($_SERVER['REQUEST_URI']) ? (string)$_SERVER['REQUEST_URI'] : '/')
                                  . '&token=' . rawurlencode(isset($_SESSION['software']['token']) ? (string)$_SESSION['software']['token'] : ''),
                 'page_url'    => function ($page_id) use ($base_path) { return $base_path . get_page_name((int)$page_id); },
+                // The address the form shows, as the recipient loop reads it.
+                'field'       => $_eo_lf_rows ? function ($rid, $f) use ($_eo_lf_rows) {
+                    return $_eo_lf_rows->get_field_value('shipping_' . (int)$rid . '_' . $f);
+                } : null,
             )));
         }
 
@@ -5249,6 +5253,11 @@ function _render_system_widget_cart_link($tree_json, $widget_id, $cfg = array(),
                || (defined('UPDATE_SEARCH_INDEX') && UPDATE_SEARCH_INDEX === true);
     $order_id = (!$background && isset($_SESSION['ecommerce']['order_id'])) ? (int)$_SESSION['ecommerce']['order_id'] : 0;
 
+    // A cart in a market keeps its lines in the market's currency: its
+    // subtotal and its mini cart print as they are, as the cart widget's do
+    // (pg_market_cart_drawn()), never converted a second time.
+    $display = pg_order_display_begin($order_id);
+
     $count     = 0;
     $sub_cents = 0;
     if ($order_id > 0) {
@@ -5296,6 +5305,7 @@ function _render_system_widget_cart_link($tree_json, $widget_id, $cfg = array(),
             return pg_visitor_money((int)$cents / 100, $symbol);
         })));
     }
+    pg_order_display_end($display);
     // A header and an offcanvas menu may both carry it.
     $rendered = pg_sw_uniquify_row_ids($rendered, (int)$widget_id, ++$placement);
 

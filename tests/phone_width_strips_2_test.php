@@ -27,7 +27,7 @@ function test_phone_width_visitor_report_pager_cluster_wraps()
 {
 	$source = phone_width_strips_2_test_source('view_visitor_report.php');
 
-	pg_assert_true(preg_match('/<div class="([^"]*)">\s*<a class="btn btn-sm btn-outline theme-secondary" href="\' \. h\(\$csv_url\)/', $source, $match) === 1, 'export and pager cluster found');
+	pg_assert_true(preg_match('/<div class="([^"]*)">\s*<a class="pg-button pg-button-ghost pg-button-sm" href="\' \. h\(\$csv_url\)/', $source, $match) === 1, 'export and pager cluster found');
 	pg_assert_true(strpos(' ' . $match[1] . ' ', ' flex-wrap ') !== false && strpos(' ' . $match[1] . ' ', ' row-gap-2 ') !== false, 'export and pager cluster wraps');
 }
 

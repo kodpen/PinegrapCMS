@@ -35,7 +35,7 @@ module: widgets_lists
 - Four levels; deeper spans, unregistered ones and stray markers go with their carriers. A nested list reads its parent row's tokens through carriers.
 
 ## Where does the edit pencil go?
-- The renderer puts it in: a record starting with a list gets it in the first element after the span (the leading-comment pattern reads the span). A record with a condition defers as W1.
+- The renderer puts it in: a record starting with a list gets it in the first element after the span (a leading comment). Deferred with a condition or a marked box ([[widget-finish-pass]]).
 
 ## How does get_file open a listed attachment?
 - `pg_record_file_tree_binds()`: a files list naming the field, or none for an upload not office use only (`$listed`, carried in the facts to `pg_record_file_view_grants()`). As with a condition, the list's limit is not read. Tests: `record_files_test.php`.

@@ -151,6 +151,16 @@ function test_widget_lists_product_rows()
 	));
 	pg_assert_same(array(array('__attr_name' => 'Colour', '__attr_value' => 'Red'), array('__attr_name' => 'size', '__attr_value' => '42')), $attrs, 'label or name; no-value and empty options give none');
 
+	// The order the product's own attributes were given in (sort_order, as
+	// the product builder saves it), not the attribute's id; rows without
+	// one keep the order the query gave.
+	$ordered = pg_sw_list_product_attr_rows(array(
+		array('name' => 'size', 'label' => 'Size', 'option_label' => 'M', 'no_value' => '0', 'sort_order' => '2'),
+		array('name' => 'color', 'label' => 'Colour', 'option_label' => 'Red', 'no_value' => '0', 'sort_order' => '1'),
+		array('name' => 'fit', 'label' => 'Fit', 'option_label' => 'Slim', 'no_value' => '0', 'sort_order' => '2'),
+	));
+	pg_assert_same(array('Colour', 'Size', 'Fit'), array_column($ordered, '__attr_name'), 'the product\'s own attribute order');
+
 	$related = pg_sw_list_product_related_rows(array(
 		array('id' => 3, 'name' => 'Mug', 'short_description' => 'A mug', 'url' => '/p/mug', 'image_url' => '/mug.jpg',
 			'price_formatted' => '₺90.00', 'has_discount' => '1', 'original_price_formatted' => '₺100.00'),

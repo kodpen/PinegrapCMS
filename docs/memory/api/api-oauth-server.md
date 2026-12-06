@@ -12,6 +12,7 @@ description: The site as an OAuth 2.1 server (oauth.php, includes/oauth/, 2026.4
 
 ## How are resources kept apart? (RFC 8707)
 - A token is issued for one resource, `integration` or `mcp` (`pg_oauth_resource_addresses()`; the first address of each is the one given out, `pg_oauth_resources()`). A new resource (a new MCP endpoint) gets a key and its addresses there, and its entry file defines `PG_OAUTH_RESOURCE`; `api_device_oauth_check()` refuses a token of another resource with 401.
+- A code whose authorization request named no resource gets its tokens for the resource the token request names (`pg_oauth_issued_resource()`, RFC 8707 2.2); before the 2026-12-05 bug hunt they were good on every resource. Named nowhere: every resource.
 - Compare resources with `pg_oauth_resource_key()`, never as written: the MCP server has two addresses, each a resource of its own name with one key.
 
 ## How do the OAuth endpoints answer?
@@ -23,5 +24,5 @@ description: The site as an OAuth 2.1 server (oauth.php, includes/oauth/, 2026.4
 
 ## How is a client stopped, and a connection ended?
 - Operator: `oauth_clients.status = 'disabled'` from Application Access → "Connected applications" (`pg_oauth_client_set_status()`): no new connection, its tokens refused, its connections kept and given back when it is switched on. The sweep (`pg_oauth_clients_sweep()`) never deletes a disabled row and a disabled CIMD copy is not read again. Deleting a client (`pg_oauth_client_delete()`) ends its connections, and it may register itself again.
-- Person: `connected_apps.php` lists and ends their own connections. Code that ends one from a form id checks the owner in the query (`pg_oauth_connection_end()`).
+- Person: `connected_apps.php` lists and ends their own connections. Code that ends one from a form id checks the owner in the query (`pg_oauth_connection_end()`). Its "It may:" lines come from `pg_oauth_connection_scopes()`, the scopes the API grants that row on each call; a right taken away shows "Nothing any more…" (#13538: it once printed the stored consent).
 - Client compatibility rules: `api-oauth-client-compat.md`.

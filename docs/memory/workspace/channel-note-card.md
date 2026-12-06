@@ -22,7 +22,7 @@ description: A note's card in a channel and its windows: look (plain card, full 
 - Menu (⋯, `menuItems()`): Read, Edit (owner or edit access), the Word lines (`channel-note-send-as-word.md`), Versions, Open on the notes screen (not on a channel's note); for the owner on the channel's own share (not a note group's) the switch "People who may post here can edit" (`ws_note_channel_edit`); Move, Copy to my notes: `channel-note-move.md`.
 
 ## What do the windows do?
-- Write a note: the paperclip's menu and Insert's "Document", for who may post, not in a thread or an archive era; title, the note's writing box; the foot's split button: `channel-note-send-as-word.md`.
+- Write a note: Insert's "Document" (the paperclip holds files only), for who may post, not in a thread or an archive era; title, the note's writing box; the foot's split button: `channel-note-send-as-word.md`.
 - Edit: under the document head, no foot (`note-document-head.md`); Save sends `revision` and `base`. A stale save shows the server's "<name> changed this note meanwhile." with "Load their version" and "Keep mine", as the notes screen does.
 - Versions: a drawer (480 px from the end, a bottom sheet under 576 px) reading `ws_note_get` with `versions: 1` and `version: id`, the notes screen's own list, no second store. Show draws one; "Put this version back" (who may edit) saves its body with the card's revision; a stale one is refused with the same words.
 

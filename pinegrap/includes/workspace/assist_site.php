@@ -7,8 +7,8 @@
  * the config_text row ws_assist_settings says whether such jobs run at
  * all, the highest level a box may give an area, whether a change that
  * cannot be undone may be applied at once, who may add the box, the day's
- * change and Pinegrap AI share limits, which outside sources a job may read
- * and the records no job ever changes. Every reader goes through
+ * change and Pinegrap AI share limits, what a job of an outside assistant
+ * may read and the records no job ever changes. Every reader goes through
  * ws_assist_site_normalize(); a site that never saved the value gets the
  * defaults.
  *
@@ -47,6 +47,7 @@ function ws_assist_site_defaults()
         'changes_day' => WS_ASSIST_SITE_CHANGES_DAY,
         'ai_share'    => WS_ASSIST_SITE_AI_SHARE,
         'outside'     => 'all',
+        'outside_areas' => array(),
         'never'       => array(),
     );
 }
@@ -57,7 +58,8 @@ function ws_assist_site_defaults()
  * within their range; "Do not touch" keeps each {type, id} once. Pure.
  *
  * @param mixed $settings the decoded value, or anything
- * @return array on, ceiling, tier3, builders, changes_day, ai_share, outside, never
+ * @return array on, ceiling, tier3, builders, changes_day, ai_share, outside,
+ *               outside_areas, never
  */
 function ws_assist_site_normalize($settings)
 {
@@ -92,6 +94,16 @@ function ws_assist_site_normalize($settings)
 
         if (is_int($value) || (is_string($value) && preg_match('/^\d+$/', $value))) {
             $out[$key] = max($range[0], min($range[1], (int) $value));
+        }
+    }
+
+    // The areas an outside assistant may read while outside is "areas":
+    // area keys (assist_areas.php), each once.
+    $areas = function_exists('ws_assist_area_rows') ? ws_assist_area_rows() : null;
+
+    foreach ((isset($settings['outside_areas']) && is_array($settings['outside_areas'])) ? $settings['outside_areas'] : array() as $area) {
+        if (is_string($area) && preg_match('/^[a-z][a-z_]{0,19}$/', $area) && (($areas === null) || isset($areas[$area])) && !in_array($area, $out['outside_areas'], true)) {
+            $out['outside_areas'][] = $area;
         }
     }
 
@@ -195,4 +207,276 @@ function ws_assist_site_save($settings)
 function ws_assist_site_builder($viewer)
 {
     return is_array($viewer) && ws_assist_site_builder_allows(ws_assist_site_settings(), (int) ($viewer['role'] ?? 3));
+}
+
+/**
+ * The settings as the Site Settings card posts them, laid over what is
+ * stored: a switch not posted is off; a number that is not digits, a choice
+ * not offered or a list not posted keeps the stored value. "Do not touch"
+ * comes from the drawer's ticked entries and its add field ("type:id"),
+ * only when the drawer was drawn (ws_assist_never_list). Pure.
+ *
+ * @param array $post   $_POST
+ * @param array $stored ws_assist_site_settings()
+ * @return array ws_assist_site_normalize()
+ */
+function ws_assist_site_input($post, $stored)
+{
+    $post = is_array($post) ? $post : array();
+    $out = ws_assist_site_normalize($stored);
+    $text = function ($key) use ($post) {
+        return (isset($post[$key]) && is_scalar($post[$key])) ? trim((string) $post[$key]) : null;
+    };
+
+    $out['on'] = !empty($post['ws_assist_on']);
+    $out['tier3'] = !empty($post['ws_assist_tier3']);
+
+    foreach (array('ceiling', 'builders', 'outside') as $key) {
+        if ($text('ws_assist_' . $key) !== null) {
+            $out[$key] = $text('ws_assist_' . $key);
+        }
+    }
+
+    foreach (array('changes_day', 'ai_share') as $key) {
+        $value = $text('ws_assist_' . $key);
+
+        if (($value !== null) && preg_match('/^\d{1,9}$/', $value)) {
+            $out[$key] = (int) $value;
+        }
+    }
+
+    // The area checks are drawn whatever the choice, so an unticked one is
+    // simply not posted; the hidden ws_assist_outside_card says they came.
+    if (isset($post['ws_assist_outside_card'])) {
+        $out['outside_areas'] = is_array($post['ws_assist_outside_areas'] ?? null) ? array_values(array_filter($post['ws_assist_outside_areas'], 'is_string')) : array();
+    }
+
+    if (isset($post['ws_assist_never_list'])) {
+        $entries = is_array($post['ws_assist_never'] ?? null) ? $post['ws_assist_never'] : array();
+        $entries[] = $post['ws_assist_never_add'] ?? '';
+        $out['never'] = array();
+
+        foreach ($entries as $entry) {
+            if (is_string($entry) && preg_match('/^([a-z][a-z_]{0,19}):([1-9][0-9]{0,9})$/', trim($entry), $match)) {
+                $out['never'][] = array('type' => $match[1], 'id' => (int) $match[2]);
+            }
+        }
+    }
+
+    return ws_assist_site_normalize($out);
+}
+
+/**
+ * May a job of this assistant read a record of this area? Pinegrap AI runs
+ * inside the site and reads what the job may; an outside assistant (Claude,
+ * a model assistant, an app agent) reads everything, the chosen areas or
+ * nothing, as the site's "Content sent to outside assistants" says. A kind
+ * in no area is read only while everything is. Pure.
+ *
+ * @param array  $settings  ws_assist_site_normalize()
+ * @param string $assistant the job's: ai, model:<id>...
+ * @param string $area      ws_assist_area_of($type, 'read'), '' for none
+ * @return bool
+ */
+function ws_assist_site_outside_allows($settings, $assistant, $area)
+{
+    if ((string) $assistant === 'ai') {
+        return true;
+    }
+
+    switch ((string) ($settings['outside'] ?? 'all')) {
+        case 'none':
+            return false;
+
+        case 'areas':
+            return ((string) $area !== '') && in_array((string) $area, (array) ($settings['outside_areas'] ?? array()), true);
+    }
+
+    return true;
+}
+
+/**
+ * The readable kinds less those an outside assistant may not be sent. Pure.
+ *
+ * @param array  $readable  type => label
+ * @param array  $settings  ws_assist_site_normalize()
+ * @param string $assistant
+ * @return array type => label
+ */
+function ws_assist_site_outside_readable($readable, $settings, $assistant)
+{
+    foreach (array_keys((array) $readable) as $type) {
+        if (!ws_assist_site_outside_allows($settings, $assistant, ws_assist_area_of((string) $type, 'read'))) {
+            unset($readable[$type]);
+        }
+    }
+
+    return $readable;
+}
+
+/**
+ * Why the box may not hand its job to this assistant by the site's
+ * "Content sent to outside assistants": nothing may be sent, or a list's
+ * records lie outside the chosen areas; '' when it may. Pure but for
+ * lang().
+ *
+ * @param array       $settings  ws_assist_site_normalize()
+ * @param string      $assistant the box's: ai, model:<id>...
+ * @param string      $name      the assistant's name in the sentence
+ * @param string|null $type      a list's kind of record, null for one job
+ * @return string
+ */
+function ws_assist_site_outside_refusal($settings, $assistant, $name, $type = null)
+{
+    if (((string) $assistant === 'ai') || ((string) $assistant === '')) {
+        return '';
+    }
+
+    if ((string) ($settings['outside'] ?? 'all') === 'none') {
+        return lang(array('string' => 'Site Settings send no content to outside assistants, so {var:1} cannot do this job. Choose Pinegrap AI, or change "Content sent to outside assistants".', 'vars' => (string) $name));
+    }
+
+    if (($type !== null) && !ws_assist_site_outside_allows($settings, $assistant, ws_assist_area_of((string) $type, 'read'))) {
+        return lang(array('string' => 'Site Settings do not let {var:1} read the records this box goes through.', 'vars' => (string) $name));
+    }
+
+    return '';
+}
+
+/**
+ * A job's areas with those an outside assistant may not be sent turned off,
+ * so its tools neither offer nor propose them. Pure.
+ *
+ * @param array  $areas     ws_assist_areas_normalize()
+ * @param array  $settings  ws_assist_site_normalize()
+ * @param string $assistant
+ * @return array key => level
+ */
+function ws_assist_site_outside_areas($areas, $settings, $assistant)
+{
+    foreach (array_keys(ws_assist_area_rows()) as $key) {
+        if (!ws_assist_site_outside_allows($settings, $assistant, $key)) {
+            $areas[$key] = 'off';
+        }
+    }
+
+    return $areas;
+}
+
+/**
+ * Have the flows used their share of Pinegrap AI's day? With no daily
+ * allowance there is no share to use up. Pure.
+ *
+ * @param array|null $quota pg_ai_quota(): enabled, limit
+ * @param int        $share ai_share, percent
+ * @param int        $used  the tokens every Pinegrap AI job used today
+ * @return bool
+ */
+function ws_assist_site_ai_share_spent($quota, $share, $used)
+{
+    if (!is_array($quota) || empty($quota['enabled']) || ((int) ($quota['limit'] ?? 0) <= 0)) {
+        return false;
+    }
+
+    return (int) $used >= (int) floor((int) $quota['limit'] * max(0, min(100, (int) $share)) / 100);
+}
+
+/**
+ * ws_assist_site_ai_share_spent() now: the jobs of Pinegrap AI started
+ * since midnight in the site's zone, against the site's share.
+ *
+ * @return bool
+ */
+function ws_assist_site_ai_spent()
+{
+    $quota = function_exists('pg_ai_quota') ? pg_ai_quota() : null;
+
+    if (!is_array($quota) || empty($quota['enabled']) || ((int) $quota['limit'] <= 0)) {
+        return false;
+    }
+
+    $used = (int) db_value("SELECT COALESCE(SUM(tokens_in + tokens_out), 0) FROM ws_assist_jobs WHERE assistant = 'ai' AND started_at >= '" . (int) strtotime('today') . "'");
+
+    return ws_assist_site_ai_share_spent($quota, (int) ws_assist_site_settings()['ai_share'], $used);
+}
+
+/**
+ * The day so far: the jobs that ran since midnight, the changes they made
+ * and their tokens, and the jobs still open.
+ *
+ * @return array jobs, changes, tokens, open
+ */
+function ws_assist_site_today()
+{
+    $midnight = (int) strtotime('today');
+    $jobs = db_item("SELECT COUNT(*) AS jobs, COALESCE(SUM(tokens_in + tokens_out), 0) AS tokens FROM ws_assist_jobs WHERE started_at >= '" . $midnight . "'");
+
+    return array(
+        'jobs'    => is_array($jobs) ? (int) $jobs['jobs'] : 0,
+        'changes' => (int) db_value("SELECT COUNT(*) FROM ws_ai_changes WHERE assist_job_id > 0 AND created_at >= '" . $midnight . "'"),
+        'tokens'  => is_array($jobs) ? (int) $jobs['tokens'] : 0,
+        'open'    => (int) db_value("SELECT COUNT(*) FROM ws_assist_jobs WHERE status IN ('queued', 'running', 'waiting')"),
+    );
+}
+
+/**
+ * "3 jobs ran · 11 changes · 41,300 tokens", or that none ran. Pure but
+ * for lang().
+ *
+ * @param array $today ws_assist_site_today()
+ * @return string
+ */
+function ws_assist_site_today_line($today)
+{
+    $jobs = (int) ($today['jobs'] ?? 0);
+
+    if ($jobs === 0) {
+        return lang('No job ran today');
+    }
+
+    // Figures with the site language's separators (41.300 in Turkish).
+    $figure = function ($value) {
+        return function_exists('pg_format_number') ? pg_format_number((int) $value, 0) : number_format((int) $value);
+    };
+
+    return lang(array('string' => '{var:1} jobs ran · {var:2} changes · {var:3} tokens', 'vars' => array($figure($jobs), $figure($today['changes'] ?? 0), $figure($today['tokens'] ?? 0))));
+}
+
+/**
+ * "Stop all": every queued, running and waiting job stops. A running one
+ * stops as the card's Stop stops it (its record in hand finishes); a queued
+ * or waiting one, with nothing in hand, ends now and its box leaves by
+ * "Left unfinished". What was done stays: changes applied are kept,
+ * proposals waiting keep their buttons on the card.
+ *
+ * @param int $by the person who pressed it
+ * @return int the jobs stopped
+ */
+function ws_assist_site_stop_all($by)
+{
+    if (!function_exists('ws_assist_ready') || !ws_assist_ready()) {
+        return 0;
+    }
+
+    // Queued jobs first: a running job that ends starts the box's next one.
+    $stopped = 0;
+
+    foreach ((array) db_items("SELECT * FROM ws_assist_jobs WHERE status IN ('queued', 'running', 'waiting') ORDER BY FIELD(status, 'queued', 'waiting', 'running'), id") as $job) {
+        if ((string) $job['status'] === 'running') {
+            ws_assist_job_stop($job, 'person', (int) $by);
+            ws_assist_job_advance((int) $job['id']);
+        } elseif (ws_assist_job_end_with_run($job, 'person', (int) $by)) {
+            ws_assist_step_settle(ws_assist_job((int) $job['id']));
+        } else {
+            continue;
+        }
+
+        if (function_exists('ws_assist_card_touch')) {
+            ws_assist_card_touch((int) $job['id']);
+        }
+
+        $stopped++;
+    }
+
+    return $stopped;
 }

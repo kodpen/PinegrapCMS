@@ -87,7 +87,7 @@ function test_volunteer_certificate_pages()
 
 	$page = (string) file_get_contents(PG_FUNCTIONS_DIR . '/volunteer_certificate.php');
 	pg_assert_contains('pg_volunteer_page_throttled()', $page, 'the page is rate limited');
-	pg_assert_contains("\$_SESSION['volunteer']['ids']", $page, 'a signed link opened in this browser');
+	pg_assert_contains('pg_volunteer_session_ids()', $page, 'a signed link opened in this browser');
 	pg_assert_contains('pg_volunteer_account_ids(', $page, 'or the member\'s own profiles');
 	pg_assert_contains("header('Cache-Control: no-store, private')", $page);
 

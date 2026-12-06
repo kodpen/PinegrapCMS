@@ -123,6 +123,20 @@ function test_api_store_state_values_take_the_resolved_country()
 	pg_assert_same('Ankara', api_store_state_values($row, array('name' => ' Ankara'), 0)['name']);
 }
 
+// A state update that sends no country keeps the stored one; when that
+// country is gone the screen and the quick edit refuse the save, so the API
+// asks the same question of the country the state ends up with, after the
+// body's own country (an unknown one sent is refused before).
+function test_api_store_regions_state_update_refuses_a_missing_stored_country()
+{
+	$prepare = api_store_regions_test_body('includes/api/resources/store_regions.php', 'api_store_state_prepare');
+	$values_at = strpos($prepare, 'api_store_state_values(');
+	$check_at = strpos($prepare, "pg_state_form_country_error(\$values['country_id'])");
+
+	pg_assert_true($check_at !== false, 'the state the update ends up with is checked for an existing country');
+	pg_assert_true(($values_at !== false) && ($check_at > $values_at), 'the check reads the laid-over values, not only the body');
+}
+
 // Each handler checks with the screen's helpers, stops for X-Dry-Run, then
 // writes through the shared function.
 function test_api_store_regions_handlers_check_stop_then_write()

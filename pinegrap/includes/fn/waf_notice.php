@@ -68,9 +68,14 @@ function pg_waf_ban_notice_enabled()
  * judged in the order they happened, and the burst notice of a run collects
  * the rest of the run's bans of its rule.
  *
+ * A line for an address whose ban is still running is the same ban queued
+ * again (requests already in flight when it was written each cross the
+ * threshold): it is not mailed and is no second address. The same address
+ * banned again after its ban ran out is a new ban, mailed on its own.
+ *
  * @param array $entries waf_ban_notice_parse() results
  * @param array $state   the previous run's state ('rules' => rule =>
- *                       array('bans' => array(array(time, subject)), 'burst' => time))
+ *                       array('bans' => array(array(time, subject, until)), 'burst' => time))
  * @param int   $now
  * @return array array('notices' => list of array('kind' => 'ban', 'entry')
  *               or array('kind' => 'burst', 'rule', 'subjects'), 'state')
@@ -88,7 +93,7 @@ function pg_waf_ban_notice_plan(array $entries, array $state, $now)
 
         foreach ((isset($data['bans']) && is_array($data['bans'])) ? $data['bans'] : array() as $ban) {
             if (is_array($ban) && isset($ban[0], $ban[1]) && (int) $ban[0] > $now - $window) {
-                $bans[] = array((int) $ban[0], (string) $ban[1]);
+                $bans[] = array((int) $ban[0], (string) $ban[1], isset($ban[2]) ? (int) $ban[2] : (int) $ban[0]);
             }
         }
 
@@ -112,14 +117,25 @@ function pg_waf_ban_notice_plan(array $entries, array $state, $now)
         $data = isset($rules[$rule]) ? $rules[$rule] : array('bans' => array(), 'burst' => 0);
 
         $recent = array();
+        $running = false;
 
         foreach ($data['bans'] as $ban) {
             if ($ban[0] > $entry['when'] - $window && !in_array($ban[1], $recent, true)) {
                 $recent[] = $ban[1];
             }
+
+            if ($ban[1] === $entry['subject'] && $ban[2] > $entry['when']) {
+                $running = true;
+            }
         }
 
-        if (isset($burst_notice[$rule])) {
+        // Only another address makes a burst.
+        $others = array_values(array_diff($recent, array($entry['subject'])));
+
+        if ($running) {
+            continue;
+
+        } elseif (isset($burst_notice[$rule])) {
 
             $subjects = &$notices[$burst_notice[$rule]]['subjects'];
 
@@ -129,7 +145,7 @@ function pg_waf_ban_notice_plan(array $entries, array $state, $now)
 
             unset($subjects);
 
-        } elseif (!$recent) {
+        } elseif (!$others) {
             $notices[] = array('kind' => 'ban', 'entry' => $entry);
 
         } elseif ($data['burst'] <= $entry['when'] - $window) {
@@ -143,7 +159,7 @@ function pg_waf_ban_notice_plan(array $entries, array $state, $now)
             $data['burst'] = $entry['when'];
         }
 
-        $data['bans'][] = array($entry['when'], $entry['subject']);
+        $data['bans'][] = array($entry['when'], $entry['subject'], $entry['when'] + (int) $entry['minutes'] * 60);
         $data['bans'] = array_slice($data['bans'], -$keep);
 
         $rules[$rule] = $data;

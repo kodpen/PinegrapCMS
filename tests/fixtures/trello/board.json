@@ -1,0 +1,72 @@
+{
+  "id": "b1",
+  "name": "Website launch",
+  "desc": "Everything before the new site\ngoes live",
+  "closed": false,
+  "url": "https://trello.com/b/AbCd1234/website-launch",
+  "labels": [
+    {"id": "l1", "idBoard": "b1", "name": "Urgent", "color": "red"},
+    {"id": "l2", "idBoard": "b1", "name": "", "color": "green"},
+    {"id": "l3", "idBoard": "b1", "name": "", "color": "green_dark"},
+    {"id": "l4", "idBoard": "b1", "name": "urgent", "color": "orange"},
+    {"id": "l5", "idBoard": "b1", "name": "Design", "color": "sky"},
+    {"id": "l6", "idBoard": "b1", "name": "No colour", "color": null}
+  ],
+  "lists": [
+    {"id": "li3", "name": "Done", "closed": false, "pos": 49152, "idBoard": "b1"},
+    {"id": "li1", "name": "Backlog", "closed": false, "pos": 16384, "idBoard": "b1"},
+    {"id": "li2", "name": "Doing", "closed": false, "pos": 32768, "idBoard": "b1"},
+    {"id": "li9", "name": "Old ideas", "closed": true, "pos": 65536, "idBoard": "b1"}
+  ],
+  "members": [
+    {"id": "m1", "fullName": "Ayşe Yılmaz", "username": "ayseyilmaz"},
+    {"id": "m2", "fullName": "Can Demir", "username": "cand"}
+  ],
+  "cards": [
+    {
+      "id": "c2", "name": "Write the texts", "desc": "", "closed": false, "idList": "li2", "pos": 2,
+      "idLabels": [], "idMembers": ["m2"], "due": null, "start": null, "idChecklists": [], "attachments": [],
+      "cover": {"idAttachment": null, "color": null}
+    },
+    {
+      "id": "c1", "name": "Pick the colours", "desc": "Use *two* colours\n* light\n* dark <@user:12>",
+      "closed": false, "idList": "li1", "pos": 1,
+      "idLabels": ["l1", "l4", "l5", "l2", "l3", "gone"], "idMembers": ["m1", "m9"],
+      "due": "2026-03-10T21:30:00.000Z", "start": "2026-03-01T09:00:00.000Z",
+      "idChecklists": ["k1"],
+      "attachments": [
+        {"id": "a1", "name": "palette.png", "url": "https://trello.com/1/cards/c1/attachments/a1/download/palette.png", "isUpload": true},
+        {"id": "a2", "name": "", "url": "https://example.com/brief[1].pdf"}
+      ],
+      "cover": {"idAttachment": "a1", "color": null},
+      "idMembersVoted": ["m2"],
+      "customFieldItems": [{"id": "f1", "idCustomField": "cf1", "value": {"text": "x"}}]
+    },
+    {
+      "id": "c3", "name": "Old card", "desc": "", "closed": true, "idList": "li3", "pos": 3,
+      "idLabels": [], "idMembers": [], "due": "2026-02-01T10:00:00.000Z", "start": "2026-02-05T10:00:00.000Z"
+    },
+    {"id": "c4", "name": "In an archived list", "closed": false, "idList": "li9", "pos": 4},
+    {"id": "c5", "name": "   ", "closed": false, "idList": "li1", "pos": 5}
+  ],
+  "checklists": [
+    {"id": "k1", "idCard": "c1", "name": "Steps", "pos": 1, "checkItems": [
+      {"id": "i2", "name": "Ask the client", "state": "incomplete", "pos": 2},
+      {"id": "i1", "name": "Collect samples", "state": "complete", "pos": 1}
+    ]},
+    {"id": "k2", "idCard": "c1", "name": "", "pos": 2, "checkItems": [
+      {"id": "i3", "name": "Print", "state": "incomplete", "pos": 1}
+    ]},
+    {"id": "k3", "idCard": "c2", "name": "Empty", "pos": 1, "checkItems": []}
+  ],
+  "actions": [
+    {"id": "x2", "type": "commentCard", "date": "2026-03-03T10:00:00.000Z", "idMemberCreator": "m2",
+     "data": {"text": "Second *note*", "card": {"id": "c1"}}, "memberCreator": {"id": "m2", "fullName": "Can Demir"}},
+    {"id": "x1", "type": "commentCard", "date": "2026-03-02T10:00:00.000Z", "idMemberCreator": "m1",
+     "data": {"text": "First note", "card": {"id": "c1"}}},
+    {"id": "x3", "type": "updateCard", "date": "2026-03-04T10:00:00.000Z", "data": {"card": {"id": "c1"}}},
+    {"id": "x4", "type": "commentCard", "date": "2026-03-04T10:00:00.000Z",
+     "data": {"text": "On a card in an archived list", "card": {"id": "c4"}}, "memberCreator": {"fullName": "Can Demir"}}
+  ],
+  "customFields": [{"id": "cf1", "name": "Budget", "type": "text"}]
+}

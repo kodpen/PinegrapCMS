@@ -2544,6 +2544,29 @@ function pg_session_signed_in()
 }
 
 /**
+ * The signed-in account's id held by a session, the key a member screen finds
+ * the account by.
+ *
+ * The session's username is only a copy taken at sign-in: an e-mail change in
+ * another browser renames the account and leaves that copy stale, and a later
+ * account can take the old name. The id never changes, and it is what
+ * pg_session_signed_in() checks.
+ *
+ * @param array|null $session the session ($_SESSION)
+ * @return int the user id, 0 when the session holds none
+ */
+function pg_session_user_id($session)
+{
+    $id = (is_array($session) && isset($session['sessionuserid'])) ? $session['sessionuserid'] : null;
+
+    if (!is_int($id) && !(is_string($id) && ctype_digit($id))) {
+        return 0;
+    }
+
+    return max(0, (int) $id);
+}
+
+/**
  * Where the sign-out that ends a "log in as" session (login_as_user.php)
  * sends the operator, when it hands them back their own account.
  *
@@ -5736,6 +5759,49 @@ function pg_password_reset_email($value)
 function pg_set_password_token($value)
 {
     return (is_scalar($value) && !is_bool($value)) ? (string) $value : '';
+}
+
+/**
+ * The reset link a forgot password request mails: the set password page with
+ * the token, and the form's send_to when it names a same-site page other than
+ * the home page (the default, which would only override where a staff
+ * account lands). get_set_password.php and the set password widget read
+ * send_to from their own address and post it back to set_password.php.
+ *
+ * @param  string $set_password_url Absolute address of the set password page
+ * @param  string $token            The plain token
+ * @param  mixed  $send_to          The forgot password form's send_to
+ * @return string
+ */
+function pg_password_reset_link($set_password_url, $token, $send_to)
+{
+    $link = (string) $set_password_url . '?k=' . $token;
+
+    $path = pg_safe_redirect_path($send_to, '/__none__');
+    $home = defined('PATH') ? PATH : '/';
+
+    if (($path !== '/__none__') && ($path !== $home)) {
+        $link .= '&send_to=' . rawurlencode($path);
+    }
+
+    return $link;
+}
+
+/**
+ * Empty the password fields of a liveform a refused post goes back to. The
+ * classic screens' prepare() writes a field's session value into its tag,
+ * so a password left there was printed into the page's HTML (and stayed in
+ * the session) until the form was drawn.
+ *
+ * @param  liveform $form
+ * @param  array    $fields The password fields' names
+ * @return void
+ */
+function pg_password_fields_clear($form, array $fields)
+{
+    foreach ($fields as $field) {
+        $form->assign_field_value($field, '');
+    }
 }
 
 /**

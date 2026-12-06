@@ -4,7 +4,7 @@ description: Channel messages in the rounder look (RL3): no bubble since #13399,
 ---
 
 ## What did RL3 change?
-- Board R1 lines 3-9 and R2 lines 3-4 of `workspace-rounder-look-drawing.md` / `-drawing-2.md` (plan `plans/workspace-rounder-look.md`, owner 2026-12-04, `workflow/decisions-made-workspace-54.md`). Only the look: no label, action or right changed.
+- Board R1 lines 3-9 and R2 lines 3-4 of `workspace-rounder-look-drawing.md` / `-drawing-2.md` (`workspace-rounder-overview.md`, owner 2026-12-04, `workflow/decisions-made-workspace-54.md`). Only the look: no label, action or right changed.
 
 ## How is a message drawn now?
 - No bubble: a message's words stand on the conversation's surface, no fill, padding or shape (#13399, owner 2026-12-05, `workflow/decisions-made-workspace-57.md`). RL3's `.ws-msg-bubble` and `bubbleKind()` are gone; a code chip keeps `--pg-bg-2`.

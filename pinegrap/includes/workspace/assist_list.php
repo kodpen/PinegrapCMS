@@ -96,7 +96,30 @@ function ws_assist_filters()
                 return 'NOT ' . $looked($source, $context, 'COALESCE(' . $source['changed'] . ', 0)');
             },
         ),
-    );
+        // Some text of the record has no translation in one of the chosen
+        // languages (every target language when none is chosen).
+        'translation_missing' => array(
+            'label'     => lang('Translation missing'),
+            'days'      => false,
+            'languages' => true,
+            'fits'      => function ($source) {
+                return (string) ($source['translation'] ?? '') !== '';
+            },
+            'sql'       => function ($source, $filter, $context) {
+                $codes = array();
+
+                foreach (array_keys(ws_assist_tr_languages()) as $code) {
+                    if (empty($filter['languages']) || in_array(strtolower((string) $code), $filter['languages'], true)) {
+                        $codes[] = (string) $code;
+                    }
+                }
+
+                return ws_assist_tr_missing_sql($source, $codes);
+            },
+        ),
+        // "Unanswered", "Waiting for approval", "Asked for at least N
+        // times" of the site upkeep sources (assist_upkeep.php).
+    ) + ws_assist_up_filters();
 }
 
 /**
@@ -110,6 +133,14 @@ function ws_assist_filter_label($filter)
 {
     if ((string) $filter['kind'] === 'not_looked') {
         return lang(array('string' => 'Not looked at for {var:1} days', 'vars' => (int) $filter['days']));
+    }
+
+    if ((string) $filter['kind'] === 'asked') {
+        return lang(array('string' => 'Asked for at least {var:1} times', 'vars' => ws_assist_up_times($filter['times'] ?? null)));
+    }
+
+    if (((string) $filter['kind'] === 'translation_missing') && !empty($filter['languages'])) {
+        return lang('Translation missing') . ' · ' . strtoupper(implode(', ', (array) $filter['languages']));
     }
 
     $filters = ws_assist_filters();
@@ -127,7 +158,7 @@ function ws_assist_filter_label($filter)
  */
 function ws_assist_filters_normalize($filters)
 {
-    $kinds = array('review_due', 'not_looked', 'changed');
+    $kinds = array('review_due', 'not_looked', 'changed', 'translation_missing', 'unanswered', 'awaiting', 'asked');
     $out = array();
 
     foreach ((is_array($filters) ? $filters : array()) as $filter) {
@@ -140,7 +171,27 @@ function ws_assist_filters_normalize($filters)
         $days = $filter['days'] ?? null;
         $days = ($kind !== 'not_looked') ? 0
             : ((is_bool($days) || !is_numeric($days)) ? WS_ASSIST_LOOK_DAYS_DEFAULT : max(1, min(WS_ASSIST_LOOK_DAYS_MAX, (int) $days)));
-        $out[] = array('kind' => $kind, 'days' => $days);
+        $item = array('kind' => $kind, 'days' => $days);
+
+        // "Asked for at least N times" keeps its N.
+        if ($kind === 'asked') {
+            $item['times'] = ws_assist_up_times($filter['times'] ?? null);
+        }
+
+        // "Translation missing" keeps its languages, codes in lower case.
+        if ($kind === 'translation_missing') {
+            $item['languages'] = array();
+
+            foreach ((is_array($filter['languages'] ?? null) ? $filter['languages'] : array()) as $code) {
+                $code = (is_string($code) && preg_match('/^[a-z]{2,3}(-[a-z0-9]{2,8})?$/i', $code)) ? strtolower($code) : '';
+
+                if (($code !== '') && !in_array($code, $item['languages'], true) && (count($item['languages']) < WS_ASSIST_SCOPE_LANGUAGES_MAX)) {
+                    $item['languages'][] = $code;
+                }
+            }
+        }
+
+        $out[] = $item;
     }
 
     return $out;
@@ -214,6 +265,7 @@ function ws_assist_sources($actor)
     $readable = $actor ? ws_ref_types($actor) : array();
     $bin = function_exists('pg_recycle_bin_folder_ids') ? array_map('intval', pg_recycle_bin_folder_ids()) : array();
     $review = function_exists('pg_content_review_ready') && pg_content_review_ready();
+    $translates = (ws_assist_tr_languages() !== array());
     $out = array();
 
     if (isset($readable['form'])) {
@@ -233,19 +285,22 @@ function ws_assist_sources($actor)
                 'label'   => ((string) $form['form_name'] !== '') ? (string) $form['form_name'] : (string) $form['page_name'],
                 'kind'    => $is_collection ? lang('collection') : lang('form'),
                 'type'    => 'form',
+                'collection' => $is_collection,
                 // Content review dates are kept for the records of a collection.
                 'review'  => ($review && $is_collection) ? 'record' : '',
                 'table'   => 'forms',
                 'id'      => 'forms.id',
                 'where'   => "forms.page_id = '" . (int) $form['page_id'] . "'",
                 'changed' => 'forms.last_modified_timestamp',
+                // Its records' texts in the translation store.
+                'translation' => $translates ? 'record' : '',
             ));
         }
     }
 
-    if (isset($readable['page'])) {
-        $folders = array();
+    $folders = array();
 
+    if (isset($readable['page'])) {
         foreach ((array) db_values("SELECT DISTINCT page_folder FROM page") as $folder) {
             if (!in_array((int) $folder, $bin, true) && ws_viewer_folder_open($actor, $folder)) {
                 $folders[] = (int) $folder;
@@ -262,7 +317,12 @@ function ws_assist_sources($actor)
             'id'      => 'page.page_id',
             'where'   => empty($folders) ? '0 = 1' : "page.page_folder IN ('" . implode("', '", $folders) . "')",
             'changed' => 'page.page_timestamp',
+            'translation' => $translates ? 'page' : '',
         ));
+
+        // Comments, pages with SEO problems and addresses not found, under
+        // "Site upkeep" (assist_upkeep.php).
+        $out += ws_assist_up_sources($actor, $folders);
     }
 
     return $out;
@@ -270,11 +330,11 @@ function ws_assist_sources($actor)
 
 /**
  * What the canvas offers for the list of a box: the sources and the
- * filters, each source with the filters that fit it. Pure but for the
- * labels.
+ * filters, each source with the filters that fit it, a source of a group
+ * with its count. Pure but for the labels and the counts.
  *
  * @param array $sources ws_assist_sources()
- * @return array sources (key, label, kind, filters), filters (kind, label, days)
+ * @return array sources (key, label, kind, filters, group, count, help), filters (kind, label, days, languages)
  */
 function ws_assist_list_offer($sources)
 {
@@ -290,11 +350,21 @@ function ws_assist_list_offer($sources)
             }
         }
 
-        $out['sources'][] = array('key' => (string) $source['key'], 'label' => (string) $source['label'], 'kind' => (string) $source['kind'], 'filters' => $fit);
+        $row = array('key' => (string) $source['key'], 'label' => (string) $source['label'], 'kind' => (string) $source['kind'], 'filters' => $fit);
+
+        // A source of a group ("Site upkeep") is drawn under it with its count.
+        if ((string) ($source['group'] ?? '') !== '') {
+            $row['group'] = (string) $source['group'];
+            $row['count'] = (int) $source['count'](array(), 0);
+            $row['help'] = (string) ($source['help'] ?? '');
+        }
+
+        $out['sources'][] = $row;
     }
 
     foreach ($filters as $kind => $filter) {
-        $out['filters'][] = array('kind' => $kind, 'label' => (string) $filter['label'], 'days' => (bool) $filter['days']);
+        // "Translation missing" carries the languages its chips offer.
+        $out['filters'][] = array('kind' => $kind, 'label' => (string) $filter['label'], 'days' => (bool) $filter['days'], 'languages' => !empty($filter['languages']) ? ws_assist_tr_languages_offered() : array());
     }
 
     return $out;
@@ -479,10 +549,13 @@ function ws_assist_skip_verdict($skip_same, $hash, $last)
  * @param int  $elapsed     seconds since the job started
  * @param int  $time        seconds it may work
  * @param int  $proposed    changes it proposed so far
- * @param int  $changes_max
- * @return string next | end | time | changes
+ * @param int  $changes_max the box's "Most changes", less what the site's
+ *                          day has left
+ * @param int  $spent       tokens the job has spent
+ * @param int  $budget      its token budget, 0 for none
+ * @return string next | end | time | changes | budget
  */
-function ws_assist_advance_verdict($queued, $stopped, $elapsed, $time, $proposed, $changes_max)
+function ws_assist_advance_verdict($queued, $stopped, $elapsed, $time, $proposed, $changes_max, $spent = 0, $budget = 0)
 {
     if (((int) $queued <= 0) || $stopped) {
         return 'end';
@@ -492,7 +565,11 @@ function ws_assist_advance_verdict($queued, $stopped, $elapsed, $time, $proposed
         return 'time';
     }
 
-    return ((int) $proposed >= (int) $changes_max) ? 'changes' : 'next';
+    if ((int) $proposed >= (int) $changes_max) {
+        return 'changes';
+    }
+
+    return (((int) $budget > 0) && ((int) $spent >= (int) $budget)) ? 'budget' : 'next';
 }
 
 /**
@@ -666,7 +743,8 @@ function ws_assist_list_start($job, $actor, $config)
     $position = 0;
 
     ws_assist_log((int) $job['id'], 'started', array('assistant' => (string) $config['assistant'], 'mode' => 'list', 'source' => (string) $source['key'],
-        'taken' => count($pick['ids']), 'left_over' => (int) $pick['left_over'], 'again' => $pick['again']));
+        'taken' => count($pick['ids']), 'left_over' => (int) $pick['left_over'], 'again' => $pick['again'],
+        'preset' => ws_assist_preset_of(ws_assist_job_settings($job)['areas'], (string) ws_assist_site_settings()['ceiling'])));
 
     foreach ($pick['ids'] as $id) {
         $fields = $source['fields']($actor, $id);
@@ -729,9 +807,16 @@ function ws_assist_job_advance($job_id)
     $stopped = in_array('stopped', array_column(ws_assist_log_lines((string) $job['log']), 'kind'), true);
     $proposed = (int) db_value("SELECT COUNT(*) FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "'");
     $verdict = ws_assist_advance_verdict($queued, $stopped, time() - (int) $job['started_at'], (int) ($config['time'] ?? WS_ASSIST_TIME),
-        $proposed, (int) ($config['changes_max'] ?? WS_ASSIST_CHANGES_DEFAULT));
+        $proposed, ws_assist_changes_cap((int) ($config['changes_max'] ?? WS_ASSIST_CHANGES_DEFAULT), $proposed),
+        (int) $job['tokens_in'] + (int) $job['tokens_out'], (int) ($config['token_budget'] ?? 0));
 
-    if (in_array($verdict, array('time', 'changes'), true)) {
+    // Pinegrap AI's jobs stop between records once the flows used the
+    // site's share of its day.
+    if (($verdict === 'next') && ((string) $job['assistant'] === 'ai') && ws_assist_site_ai_spent()) {
+        $verdict = 'tokens';
+    }
+
+    if (in_array($verdict, array('time', 'changes', 'budget', 'tokens'), true)) {
         ws_assist_job_stop($job, $verdict);
         return ws_assist_job_settle((int) $job['id']);
     }
@@ -770,7 +855,7 @@ function ws_assist_job_advance($job_id)
     }
 
     db("UPDATE ws_assist_items SET request_id = '" . $request_id . "' WHERE id = '" . (int) $item['id'] . "'");
-    ws_assist_card_touch((int) $job['id']);
+    ws_assist_card_touch((int) $job['id'], true);
     ws_assist_kick_later();
 
     return false;
@@ -783,7 +868,7 @@ function ws_assist_job_advance($job_id)
  * counter calls it.
  *
  * @param array  $job
- * @param string $why person | time | changes | tokens
+ * @param string $why person | time | changes | budget | tokens
  * @param int    $by  the person who stopped it, 0 for none
  * @return int the items left
  */

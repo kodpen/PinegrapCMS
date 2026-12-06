@@ -1,6 +1,6 @@
 ---
 name: bug-hunt-areas-site-problem-report
-description: Bug hunt of the site problem report summary (SR1) and the panel JavaScript error collector (SR4), 2026-12-05: six folding faults fixed, what read clean
+description: Bug hunts of the site problem report summary (SR1) and the panel JavaScript error collector (SR4), 2026-12-05: folding faults fixed in two rounds, what read clean
 module: problem_report, js_errors
 ---
 
@@ -19,6 +19,12 @@ module: problem_report, js_errors
 - The collector: POST only, 4 KB read limit, cross-site refused, staff session and the session's token required, ten a session counted server-side, bare statuses; the file capped at 200 signatures and 30 days under a lock.
 - Site Log's card escapes message, script, function and screen; Clear is administrators only behind the form token.
 - The card: JSON shown through `h()`, the download a `data:` link of the same JSON; the environment, screens, jobs, alerts and integrity sections pass only whitelisted shapes.
+
+## What did the second hunt fix?
+- Area 123, the summary alone, 2026-12-05. A colon-separated path list (the open_basedir warning, `include_path`) kept every path after the first: a path after a colon is now folded and found by the last check.
+- `pg_problem_report_leaks()` missed a compressed IPv6 address (`fe80::1`, `::1`); an IPv6 address ending in `::` (`2a02:4780:12::`, `2001:db8::/32`) was folded only number by number.
+- The Database upgrade row said "MySQL error 0" for a step that stopped without one (timeout, fatal error, server problem).
+- Read clean: the log format (one JSON line, `date()` written and `strtotime()` read in one zone), tail reading, the 50-signature cut and `more`, the trace function, the per-source catch (the settings pane makes a failed query throw), slow screens, stopped jobs, alerts, integrity, the JSON flags, the card's escaping, the Manager door of the pane.
 
 ## What is left?
 - A server path with a space in a folder name keeps the part after the space; no rule tells it from the words that follow.

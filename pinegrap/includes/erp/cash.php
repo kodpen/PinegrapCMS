@@ -114,7 +114,7 @@ function erp_cash_post($movement)
             '" . escape($movement['direction'] ?? 'in') . "',
             '" . $amount . "',
             '" . escape($currency) . "',
-            '" . escape((string) $exchange_rate) . "',
+            '" . escape(erp_rate_text($exchange_rate)) . "',
             '" . escape($movement['exchange_rate_date'] ?? ($movement['doc_date'] ?? date('Y-m-d'))) . "',
             '" . escape($movement['exchange_rate_source'] ?? '') . "',
             '" . $amount_base . "',

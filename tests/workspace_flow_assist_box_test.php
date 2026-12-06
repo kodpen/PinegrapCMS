@@ -92,7 +92,7 @@ function test_workspace_flow_assist_box_outputs()
 {
 	$outputs = ws_step_assist_outputs();
 
-	pg_assert_same(array('summary', 'report', 'items', 'titles', 'count', 'proposed', 'rejected', 'looked', 'skipped', 'left', 'tokens', 'duration', 'questions', 'answer', 'error', 'card'), array_column($outputs, 'key'));
+	pg_assert_same(array('summary', 'report', 'items', 'titles', 'count', 'proposed', 'rejected', 'looked', 'skipped', 'left', 'tokens', 'duration', 'questions', 'answer', 'error', 'card', 'checks'), array_column($outputs, 'key'));
 	pg_assert_same($outputs, ws_flow_kinds()['assist']['outputs']);
 
 	foreach ($outputs as $output) {
@@ -112,6 +112,8 @@ function test_workspace_flow_assist_box_settings()
 {
 	pg_assert_same(array(
 		'assistant'   => '',
+		'fallback'    => array('assistant' => '', 'after' => 15),
+		'second'      => array('assistant' => ''),
 		'mode'        => 'single',
 		'instruction' => '',
 		'memory'      => array('kind' => 'none', 'ids' => array(), 'tag' => ''),
@@ -122,7 +124,34 @@ function test_workspace_flow_assist_box_settings()
 		'per_run'     => 20,
 		'skip_same'   => true,
 		'closes_in'   => 24,
+		'areas'       => ws_assist_area_defaults(),
+		'scope'       => array(),
+		'never'       => array(),
+		'tier3'       => false,
+		'changes_max' => WS_ASSIST_CHANGES_DEFAULT,
+		'time'        => WS_ASSIST_TIME,
+		'steps'       => WS_ASSIST_STEPS_SINGLE,
+		'tokens'      => array('kind' => 'none', 'value' => 0),
+		'overlap'     => 'skip',
+		'hours'       => array('days' => array(1, 2, 3, 4, 5, 6, 7), 'from' => '00:00', 'to' => '00:00'),
+		'live'          => true,
+		'quiet_nothing' => false,
+		'deciders'      => array('kind' => 'owner', 'ids' => array(), 'need' => 'one'),
+		'on_close'      => 'dismiss',
+		'partial'       => 'go',
+		'web'           => array(),
+		'mcp'           => array(),
+		'web_search'    => false,
+		'notes'         => true,
+		'checks'        => array(),
+		'publish'       => false,
+		'template'      => 0,
 	), ws_step_assist_normalize(array()), 'an empty box');
+	pg_assert_true(ws_step_assist_normalize(array('publish' => true))['publish'], '"May publish" kept');
+	pg_assert_false(ws_step_assist_normalize(array('publish' => 'yes'))['publish'], 'only a true value lets it publish');
+	pg_assert_same(0, ws_step_assist_normalize(array('template' => 'home'))['template'], 'a template page is a page id');
+	pg_assert_true(ws_step_assist_normalize(array('tier3' => true))['tier3'], '"Changes that cannot be undone" kept');
+	pg_assert_false(ws_step_assist_normalize(array('tier3' => 'yes'))['tier3'], 'only a true value turns it on');
 	pg_assert_same(ws_step_assist_normalize(array()), ws_step_config_normalize('assist', 'nothing'), 'read through its normalizer');
 
 	$config = ws_step_assist_normalize(array(
@@ -155,8 +184,9 @@ function test_workspace_flow_assist_box_settings()
 	pg_assert_same(WS_ASSIST_CLOSES_MAX, ws_step_assist_normalize(array('closes_in' => 9999))['closes_in']);
 	pg_assert_same(1, ws_step_assist_normalize(array('per_run' => 0))['per_run']);
 
-	// Only Pinegrap AI or a model assistant; an unknown word is the default.
-	foreach (array('claude', 'mcp:3', 'agent:2', 'model:0', 'model:x', ' ai ') as $key) {
+	// Only an assistant's request key; an unknown word is the default
+	// (agent:<id> and mcp:<id>: workspace_assist_agents_test.php).
+	foreach (array('claude:1', 'mcp:0', 'agent:x', 'model:0', 'model:x', ' ai ') as $key) {
 		pg_assert_same(($key === ' ai ') ? 'ai' : '', ws_step_assist_normalize(array('assistant' => $key))['assistant'], $key);
 	}
 
@@ -278,7 +308,7 @@ function test_workspace_flow_assist_box_canvas()
 	pg_assert_contains("['message', 'people', 'assist', 'logic', 'records', 'system']", $source, 'in Steps');
 	pg_assert_contains("((item[0] !== 'assist') || !!stepLists().assist)", $source, 'offered while the server offers it');
 	pg_assert_contains("assist: [['instruction', 'fl_assist_instruction', 4000]],", $source, 'the instruction takes values');
-	pg_assert_contains("var tabs = (kind === 'assist') ? ['settings', 'outputs', 'links'] : ['settings', 'links'];", $source, 'the Outputs tab');
+	pg_assert_contains("var tabs = (kind === 'assist') ? ['settings', 'perm', 'limits', 'outputs', 'links'] : ['settings', 'links'];", $source, 'the Permissions, Limits and Outputs tabs');
 	pg_assert_contains("memory: { kind: 'none', ids: [], tag: '' },", $source, 'a new box hands no memory over');
 	pg_assert_contains('channel_id: homeChannelId(), source:', $source, 'and reports in the flow\'s channel');
 

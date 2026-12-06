@@ -137,8 +137,14 @@ function test_vendor_api_local_site_names()
 		pg_assert_true(pg_vendor_api_site_local($name), 'local: ' . $name);
 	}
 
+	// Names under .localhost resolve to this machine (RFC 6761) and 0/8 is
+	// "this network": dev setups such as php -S 0.0.0.0 or shop.localhost.
+	foreach (array('shop.localhost', 'a.b.localhost', '0.0.0.0', '0.1.2.3') as $name) {
+		pg_assert_true(pg_vendor_api_site_local($name), 'local: ' . $name);
+	}
+
 	foreach (array('172.32.0.1', '172.15.0.1', '192.169.0.1', '11.0.0.1', '128.0.0.1', 'test', 'local', 'shop.testing',
-		'mytest', 'localhost.example.com', 'example.local.com', '10.0.0.256', '') as $name) {
+		'mytest', 'localhost.example.com', 'mylocalhost', 'localhost.com', '1.0.0.0', 'example.local.com', '10.0.0.256', '') as $name) {
 		pg_assert_false(pg_vendor_api_site_local($name), 'not local: ' . $name);
 	}
 }

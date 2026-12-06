@@ -8,7 +8,7 @@ description: The rules of a channel's board on the server (BM4 #11567): the four
 - Nothing is stored: no table, column or right. A rule is a flow.
 
 ## Which flows are the board's rules?
-- A flow whose event start waits for `workspace.task.completed`, `workspace.task.status_changed` or `workspace.task.overdue` (`ws_board_rule_events()`) narrowed to the channel, or narrowed to none in a flow whose home is the channel (`ws_board_rule_start()`).
+- A flow whose event start waits for `workspace.task.completed`, `workspace.task.status_changed`, `workspace.task.overdue` or `workspace.task.column_changed` (`ws_board_rule_events()`) narrowed to the channel, or narrowed to none in a flow whose home is the channel (`ws_board_rule_start()`).
 - Read from the live version's graph, the draft only for a flow never published; drafts, live and paused flows, never binned (`ws_board_rule_flows()`, through `ws_flow_access()`).
 
 ## What are the ready rules?
@@ -24,6 +24,6 @@ description: The rules of a channel's board on the server (BM4 #11567): the four
 - `ws_board_rules_gate()`: `pg_flows_enabled()`, a public or private channel with a board that the person reads, and a flow builder on the staff (a role-3 member's flow has no home channel). Without it there is no "Automations" button.
 
 ## Which panel actions?
-- `ws_channel_board_rules` (channel_id, runs) answers `ready`, `flows`, `on`, `lines`; with runs=1 also `ran` on each row and `runs`. `ws_channel_board_rule_set` (channel_id, key or flow_id, on, answer) sets one and answers the list with runs. A row: flow_id, name, status, on, owner, edit, when, column (done for a completed task, the status of a move, '' for overdue).
+- `ws_channel_board_rules` (channel_id, runs) answers `ready`, `flows`, `on`, `lines`; with runs=1 also `ran` on each row and `runs`. `ws_channel_board_rule_set` (channel_id, key or flow_id, on, answer) sets one and answers the list with runs. A row: flow_id, name, status, on, owner, edit, when, column (done for a completed task, the status of a move, `stage:<id>` for a task that comes to an own column, '' for overdue).
 - `ws_channel_board` answers `automations` (the gate) beside the board, in both views; the action adds it, `ws_channel_board()` does not.
 - What the board draws of them: `workspace-channel-board-automations.md`.

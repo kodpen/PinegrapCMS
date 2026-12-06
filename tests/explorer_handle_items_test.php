@@ -67,6 +67,33 @@ function test_explorer_new_file_name()
 	pg_assert_same(lang('New file') . '.txt', pg_explorer_new_kind_default('txt'), 'the window opens on "New file"');
 }
 
+// "New File" makes a text file: an ending the file window does not edit as
+// text is refused, naming the New menu row that makes that kind, otherwise
+// sending the person to upload it. A text ending, in any case, is made.
+function test_explorer_new_text_ending_refusal()
+{
+	pg_assert_same('', pg_explorer_new_text_ending_refusal('notes.txt'), 'plain text');
+	pg_assert_same('', pg_explorer_new_text_ending_refusal('notes.md'), 'a text ending');
+	pg_assert_same('', pg_explorer_new_text_ending_refusal('style.CSS'), 'any case');
+	pg_assert_same('', pg_explorer_new_text_ending_refusal('data.csv'), 'csv is text');
+
+	$rows = array('docx' => 'New Document', 'xlsx' => 'New Spreadsheet', 'png' => 'New Image', 'pptx' => 'New Presentation');
+
+	foreach ($rows as $ending => $row) {
+		pg_assert_same(lang(array('string' => 'Use {var:1} for a .{var:2} file.', 'vars' => array(lang($row), $ending))), pg_explorer_new_text_ending_refusal('Rapor.' . $ending), '.' . $ending . ' names its row');
+	}
+
+	pg_assert_same(lang(array('string' => 'New File makes a text file; upload the .{var:1} file instead.', 'vars' => array('pdf'))), pg_explorer_new_text_ending_refusal('Belge.pdf'), '.pdf is uploaded');
+	pg_assert_same(lang(array('string' => 'New File makes a text file; upload the .{var:1} file instead.', 'vars' => array('zip'))), pg_explorer_new_text_ending_refusal('Arsiv.ZIP'), 'the ending said in lower case');
+
+	// The upload rule refuses a blocked ending first; the text rule
+	// comes before the name lookup, so nothing is written either way.
+	$check = explorer_handle_items_test_body('pg_explorer_new_name_check');
+	pg_assert_true(strpos($check, 'pg_upload_name_blocked(') < strpos($check, 'pg_explorer_new_text_ending_refusal('), '.php is refused by the upload rule first');
+	pg_assert_true(strpos($check, 'pg_explorer_new_text_ending_refusal(') < strpos($check, 'check_name_availability('), 'refused before the lookup');
+	pg_assert_contains("if (\$kind === 'txt')", $check, 'only New File');
+}
+
 // Nothing failed is success, even when nothing moved (already in place);
 // some moved and some failed is partial; none moved and some failed is error.
 function test_explorer_move_status()

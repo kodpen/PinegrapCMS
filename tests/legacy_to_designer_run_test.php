@@ -244,3 +244,38 @@ function test_ltdr_dry_run_in_toolbar()
 	pg_assert_same(1, preg_match('/<form id="ltd_dry_run"[^>]* hidden>/', $screen), 'the token form is hidden, not a second bar');
 	pg_assert_same(1, preg_match('/if \(\$report && !\$busy\) \{\s*\$toolbar_primary/', $screen), 'no Dry run while a move runs');
 }
+
+function test_ltdr_types_step_reads_what_a_layout_file_drops()
+{
+	require_once(__DIR__ . '/helpers/source_reader.php');
+	// Without 'dropped' a page drawn by its own layout file is never 'convert'.
+	pg_assert_same('file', pg_ltd_type_target('Shop', array('kind' => 'catalog_region', 'modified' => true), false)['state']);
+	$step = pg_test_function_source('pg_ltd_run_types');
+	$read = strpos($step, 'pg_ltd_type_file_dropped(');
+	pg_assert_same(true, $read !== false, 'the run reads what the layout file drops, as the dry run does');
+	pg_assert_same(true, $read < strpos($step, 'pg_ltd_type_target('), 'before the target is decided');
+}
+
+function test_ltdr_set_pages_keeps_origins_before_moving()
+{
+	require_once(__DIR__ . '/helpers/source_reader.php');
+	$step = pg_test_function_source('pg_ltd_run_set_pages');
+	$write = strpos($step, 'pg_ltd_state_write($state)');
+	pg_assert_same(true, $write !== false, 'the cursor is written inside the step');
+	pg_assert_same(true, $write < strpos($step, 'pg_ltd_save_page('), 'a page\'s origin is kept before it moves');
+	$folder = strpos($step, 'pg_classic_style_convert_folder_pages(');
+	$last = strrpos(substr($step, 0, $folder), 'pg_ltd_state_write($state)');
+	pg_assert_same(true, $last !== false && $last > strpos($step, 'pg_classic_style_folder_pages('), 'and the folder pages\' before they move');
+	$s = pg_ltd_state_origin(pg_ltd_state_new(array(), array(), 1), 8, 3, true);
+	pg_assert_same(array('8' => array(3, 1)), $s['origins']);
+}
+
+function test_ltdr_type_kept_reason()
+{
+	$file = array('kind' => 'catalog_region', 'state' => 'convert', 'file' => true);
+	$starters = array('catalog_region' => array('type' => 'root', 'children' => array()));
+	pg_assert_same(true, strpos(pg_ltd_type_kept_reason($file, array(), 'Shop'), 'did not come with Convert') !== false, 'a layout file page with no starter: the starter is named');
+	pg_assert_same(true, strpos(pg_ltd_type_kept_reason($file, $starters, 'Shop'), 'pieces that have no design element') !== false, 'with its starter: the file dropped a piece');
+	pg_assert_same(true, strpos(pg_ltd_type_kept_reason(array('kind' => 'catalog_region', 'state' => 'convert'), $starters, 'Shop'), 'did not come with Convert') !== false);
+	pg_assert_same(true, strpos(pg_ltd_type_kept_reason($file, array(), 'Shop'), '"Shop"') === 0);
+}

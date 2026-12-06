@@ -152,6 +152,28 @@ function test_office_docx_link_writes()
 		'a stretch past the text');
 }
 
+// A link's address changed keeps the look of Word's link character style:
+// the runs stay in a link, so the Hyperlink style is not taken off them.
+function test_office_docx_link_change_keeps_link_style()
+{
+	$rels = '<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+		. '<Relationship Id="rId1" Type="' . office_docx_link_test_r() . '/styles" Target="styles.xml"/></Relationships>';
+	$link = '<w:hyperlink r:id="rId5" w:history="1"><w:r><w:rPr><w:rStyle w:val="Hyperlink"/></w:rPr><w:t>baş orta son</w:t></w:r></w:hyperlink>';
+
+	list($xml) = office_docx_link_test_apply($link, array(array(0, 12, 'https://example.org/')), $rels);
+	pg_assert_same('<w:p><w:hyperlink r:id="rId2" w:history="1"><w:r><w:rPr><w:rStyle w:val="Hyperlink"/></w:rPr><w:t>baş orta son</w:t></w:r></w:hyperlink></w:p>',
+		$xml, 'the whole link given a new address keeps its link style');
+
+	list($xml) = office_docx_link_test_apply($link, array(array(4, 8, 'https://example.org/')), $rels);
+	pg_assert_same('<w:p><w:hyperlink r:id="rId5" w:history="1"><w:r><w:rPr><w:rStyle w:val="Hyperlink"/></w:rPr><w:t xml:space="preserve">baş </w:t></w:r></w:hyperlink>'
+		. '<w:hyperlink r:id="rId2" w:history="1"><w:r><w:rPr><w:rStyle w:val="Hyperlink"/></w:rPr><w:t>orta</w:t></w:r></w:hyperlink>'
+		. '<w:hyperlink r:id="rId5" w:history="1"><w:r><w:rPr><w:rStyle w:val="Hyperlink"/></w:rPr><w:t xml:space="preserve"> son</w:t></w:r></w:hyperlink></w:p>',
+		$xml, 'a word inside a link given its own address keeps the link style too');
+
+	list($xml) = office_docx_link_test_apply($link, array(array(4, 8, false)), $rels);
+	pg_assert_contains('<w:r><w:t>orta</w:t></w:r>', $xml, 'taken out of the link, it still loses the link style');
+}
+
 function test_office_docx_link_save_and_read_back()
 {
 	if (!pg_office_ready()) {
@@ -325,4 +347,30 @@ function test_office_docx_link_editor_source()
 	pg_assert_contains("'pg-button pg-button-danger pg-button-sm', strings.doc_link_remove", $source, 'Remove link');
 	pg_assert_true(strpos($source, 'window.open(link.href') === false, 'a click on a link never opens the address');
 	pg_assert_contains("closest('a[href], .office-link')", $source, 'a click on a link opens the window');
+}
+
+// Word writes a style id in the document's language (a Turkish Word writes
+// Kpr for Hyperlink); Remove link finds the link styles by their built-in
+// name in the styles part and keeps a character style of another name.
+function test_office_docx_link_remove_localized_style()
+{
+	$styles = new DOMDocument('1.0', 'UTF-8');
+	$styles->loadXML('<?xml version="1.0" encoding="UTF-8"?><w:styles xmlns:w="' . office_docx_link_test_w() . '">'
+		. '<w:style w:type="character" w:styleId="Kpr"><w:name w:val="Hyperlink"/></w:style>'
+		. '<w:style w:type="character" w:styleId="zlenenKpr"><w:name w:val="FollowedHyperlink"/></w:style>'
+		. '<w:style w:type="character" w:styleId="Vurgu"><w:name w:val="Emphasis"/></w:style>'
+		. '<w:style w:type="paragraph" w:styleId="Balk1"><w:name w:val="heading 1"/></w:style>'
+		. '</w:styles>', LIBXML_NONET);
+	$ids = pg_office_docx_link_style_ids($styles);
+	sort($ids);
+	pg_assert_same(array('followedhyperlink', 'hyperlink', 'kpr', 'zlenenkpr'), $ids, 'the link style ids by name, English ids kept');
+	pg_assert_same(array('hyperlink', 'followedhyperlink'), pg_office_docx_link_style_ids(null), 'no styles part: the English ids');
+
+	$paragraph = office_docx_link_test_paragraph('<w:hyperlink r:id="rId5" w:history="1"><w:r><w:rPr><w:rStyle w:val="Kpr"/></w:rPr><w:t xml:space="preserve">bir </w:t></w:r>'
+		. '<w:r><w:rPr><w:rStyle w:val="zlenenKpr"/><w:b/></w:rPr><w:t xml:space="preserve">iki </w:t></w:r><w:r><w:rPr><w:rStyle w:val="Vurgu"/></w:rPr><w:t>üç</w:t></w:r></w:hyperlink>');
+	$context = pg_office_docx_link_context(null);
+	$context['styles'] = $ids;
+	pg_office_docx_paragraph_link($paragraph, 0, 10, false, $context, new SplObjectStorage());
+	pg_assert_same('<w:p><w:r><w:t xml:space="preserve">bir </w:t></w:r><w:r><w:rPr><w:b/></w:rPr><w:t xml:space="preserve">iki </w:t></w:r>'
+		. '<w:r><w:rPr><w:rStyle w:val="Vurgu"/></w:rPr><w:t>üç</w:t></w:r></w:p>', office_docx_link_test_xml($paragraph), 'Kpr and zlenenKpr taken off, Vurgu kept');
 }

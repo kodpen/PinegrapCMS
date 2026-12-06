@@ -367,6 +367,8 @@ function test_ws_wtable_list_count_text()
 {
 	pg_assert_contains('12', ws_wtable_list_count_text(12));
 	pg_assert_contains('0', ws_wtable_list_count_text('junk'), 'anything else counts as none');
+	pg_assert_same('12 tables', ws_wtable_list_count_text(12));
+	pg_assert_same('1 table', ws_wtable_list_count_text(1), 'one table is no plural');
 }
 
 // The screen without ?id= draws the list on the driver, under the name Data.

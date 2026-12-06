@@ -13,6 +13,14 @@ description: A mailbox's drawer in Site Settings › Mailboxes since #10934: hea
 - Server and port fold under "Advanced" with the checking server and Reads bounces, unless the service is Another server or a box has a server and no service (`ws_mail_box_server_own()`); the script moves the one copy between the two places. Test connection is a quiet button at the end (a kept box with a server).
 - Gmail keeps "Sign in with" and the button of "Set up the Google application", Microsoft that of "Set up the Microsoft application"; the steps are in those drawers (`mail-box-start-setup.md`). Add a mailbox opens on its starting points first.
 
+## How does the save read Reading's hidden fields? (#13574)
+- Gmail's "Sign in with: An app password" wins over the hidden account select, which still posts its choice (`google_way` in `ws_mail_box_input()`); before, the typed password was dropped and the account kept.
+- Microsoft, or Gmail on its account way, saved with no account is refused on Connected account, not on the hidden user name.
+- A changed Mail service takes its own IMAP and SMTP server, ports and checking server when the folded fields still hold another named service's own; a value typed by hand, and Another server, stay.
+
+## Where do a connected box's answers leave? (#13574)
+- A box signed in with a connected account keeps no password, so "The mailbox's sending server" with no server typed saves as Send through the connected account; a typed sending server is refused on Send through. Before, smtp.gmail.com was filled in and every answer failed.
+
 ## How are routes edited?
 - One row a kept route (address or +tag, channel, Remove), no empty rows; "Add a route" copies the `<template>` row, never past `WS_MAIL_ROUTES_MAX`. Removing every row clears the routes on Save.
 

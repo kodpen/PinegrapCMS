@@ -107,6 +107,27 @@ function test_page_type_posted()
 	pg_assert_same('standard', pg_page_type_posted(array('catalog'), 'standard'), 'not a string');
 }
 
+function test_page_type_pane_type_changed()
+{
+	pg_assert_false(pg_page_type_pane_type_changed('catalog', 'catalog'), 'the type the pane loaded');
+	pg_assert_true(pg_page_type_pane_type_changed('catalog', 'custom form'), 'changed elsewhere since the load');
+	pg_assert_true(pg_page_type_pane_type_changed(null, 'custom form'), 'not posted');
+	pg_assert_true(pg_page_type_pane_type_changed('', 'custom form'), 'empty');
+	pg_assert_true(pg_page_type_pane_type_changed(array('custom form'), 'custom form'), 'not a string');
+}
+
+function test_page_type_pane_save_names_the_loaded_type()
+{
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/page_type_pane.php');
+	$body = substr($source, strpos($source, 'function pg_page_type_pane_request('));
+	$changed = strpos($body, 'pg_page_type_pane_type_changed(');
+	pg_assert_true($changed !== false && $changed < strpos($body, 'pg_page_type_properties_for_save('), 'refused before the fields are read');
+
+	$js = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$save = substr($js, strpos($js, 'function _sdPageTypeSave()'), 3000);
+	pg_assert_true(strpos($save, "body.append('page_type', _sdPageType.pageType)") !== false, 'the save posts the loaded type');
+}
+
 function test_page_screens_take_checked_type_and_layout()
 {
 	foreach (array('add_page.php', 'edit_page.php') as $file) {
@@ -115,4 +136,32 @@ function test_page_screens_take_checked_type_and_layout()
 		pg_assert_same(0, substr_count($code, "\$layout_type = \$_POST['layout_type']"), $file . ': no raw layout type');
 		pg_assert_true(strpos($code, 'pg_page_type_posted(') !== false, $file . ': the page type goes through the shared check');
 	}
+}
+
+function test_page_type_change_leftovers()
+{
+	pg_assert_same(array(), pg_page_type_change_leftovers('calendar view', 'calendar view'), 'same type keeps everything');
+	pg_assert_same(array(), pg_page_type_change_leftovers('standard', 'catalog'), 'standard has nothing of its own');
+	pg_assert_same(array(array('catalog_pages', 'page_id')), pg_page_type_change_leftovers('catalog', 'standard'));
+	pg_assert_same(array(array('calendar_view_pages', 'page_id'), array('calendar_views_calendars_xref', 'page_id')),
+		pg_page_type_change_leftovers('calendar view', 'calendar event view'), 'the calendars it showed go');
+	pg_assert_same(array(array('calendar_event_view_pages', 'page_id'), array('calendar_event_views_calendars_xref', 'page_id')),
+		pg_page_type_change_leftovers('calendar event view', 'standard'));
+	pg_assert_same(array(
+		array('form_list_view_pages', 'page_id'),
+		array('form_view_directories_form_list_views_xref', 'form_list_view_page_id'),
+		array('form_list_view_filters', 'page_id'),
+		array('form_list_view_browse_fields', 'page_id'),
+	), pg_page_type_change_leftovers('form list view', 'standard'), 'its filters and browse fields go with it');
+	pg_assert_same(array(array('form_view_directory_pages', 'page_id'), array('form_view_directories_form_list_views_xref', 'form_view_directory_page_id')),
+		pg_page_type_change_leftovers('form view directory', 'standard'));
+}
+
+function test_page_type_change_screens_share_the_leftovers()
+{
+	$edit = file_get_contents(PG_FUNCTIONS_DIR . '/edit_page.php');
+	pg_assert_same(1, substr_count($edit, 'pg_page_type_change_drop($current_page_type, $_POST[\'type\'], '), 'edit_page.php drops what the old type kept');
+
+	$quick = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/list_table_edit.php');
+	pg_assert_same(1, substr_count($quick, 'pg_page_type_change_drop($current, $type, $page_id)'), 'the Pages list quick edit drops it too');
 }

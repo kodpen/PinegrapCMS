@@ -19,11 +19,12 @@ if (!defined('PG_TEST_RUNNER')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtables.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_shares.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_screen.php');
 
 // The owner sharing with a colleague who is in the team, nothing shared yet.
 function ws_wtable_shares_test_facts($facts = array())
 {
-	return $facts + array('access' => 'owner', 'problem' => '', 'type' => 'user', 'is_owner' => false, 'member' => true, 'readable' => false, 'existing' => false, 'count' => 0);
+	return $facts + array('access' => 'owner', 'problem' => '', 'type' => 'user', 'is_owner' => false, 'member' => true, 'readable' => false, 'home' => false, 'existing' => false, 'count' => 0);
 }
 
 function ws_wtable_shares_test_error($facts = array())
@@ -71,6 +72,17 @@ function test_workspace_wtable_shares_targets()
 	pg_assert_same('target_not_member/target_id/422', ws_wtable_shares_test_error(array('member' => false)), 'a site member or somebody who left');
 	pg_assert_same('channel_unreadable/target_id/422', ws_wtable_shares_test_error(array('type' => 'channel')));
 	pg_assert_same('', ws_wtable_shares_test_error(array('type' => 'channel', 'readable' => true)));
+}
+
+// A channel's table is read in its own channel already: a share there gives
+// nothing and would outlive a move out of the channel, the share a move into
+// the channel deletes.
+function test_workspace_wtable_shares_home_channel()
+{
+	pg_assert_same('channel_is_home/target_id/422', ws_wtable_shares_test_error(array('type' => 'channel', 'readable' => true, 'home' => true)));
+	pg_assert_same('', ws_wtable_shares_test_error(array('type' => 'channel', 'readable' => true, 'home' => false)));
+	pg_assert_same('', ws_wtable_shares_test_error(array('home' => true)), 'a person is no channel');
+	pg_assert_true(ws_wtable_screen_error_text('channel_is_home') !== ws_wtable_screen_error_text('no_such_code'), 'the panel words it');
 }
 
 // The limit stops a new share, not a change of level of one made before.

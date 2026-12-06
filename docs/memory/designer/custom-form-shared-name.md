@@ -18,4 +18,9 @@ description: A form widget in "new form" mode standing on several pages gives th
 ## What happens without a save?
 - A widget never saved with a name (`pg_cf_widget_form_name()` is `''`) keeps each page's present name. No update renames a form.
 
-Related: docs/memory/designer/custom-form-sync.md, docs/memory/plans/forms-counted-right.md
+## What is held by the name, and what stays per page?
+- Built by FN1 (#13241). The lists group by it: Submitted Forms (`ui/forms-list-by-name.md`), the dashboard's "By form" (`ui/dashboard-v2-forms-card.md`), the API's form reads (`api/api-forms-by-name.md`); their fields are matched by name, as the widget matches them.
+- The page a submission came from is `forms.page_id`; no column was added for it. Nothing collected is moved, merged or renamed.
+- Left out: joining the forms of one name into one stored form; a count, per shared part, of how often it was shown (after the release). Notifications and auto-replies stay each page form's own.
+
+Related: docs/memory/designer/custom-form-sync.md, docs/memory/workflow/decisions-made-product-160.md

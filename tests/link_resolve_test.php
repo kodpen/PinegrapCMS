@@ -154,7 +154,9 @@ function test_link_resolve_pretty_addresses_follow_the_page_type()
 	pg_assert_same(array('page', 5), link_resolve_test_type_id('/designed/whatever'));
 	pg_assert_same(array('page', 4), link_resolve_test_type_id('/blog/hello-world'));
 	pg_assert_same(array('unknown', 0), link_resolve_test_type_id('/blog/nope'));
-	pg_assert_same(array('page', 6), link_resolve_test_type_id('/events/2026'));
+	// A custom-layout calendar view is looked up by its whole name by
+	// get_page.php, which finds no page: 404.
+	pg_assert_same(array('unknown', 0), link_resolve_test_type_id('/events/2026'));
 	pg_assert_same(array('unknown', 0), link_resolve_test_type_id('/nope/x'));
 	pg_assert_same(array('page', 2), link_resolve_test_type_id('/about/'));
 }

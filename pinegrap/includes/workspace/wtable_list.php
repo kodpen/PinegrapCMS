@@ -163,7 +163,9 @@ function ws_wtable_list_column_counts(array $table_ids)
  */
 function ws_wtable_list_count_text($count)
 {
-    return lang(array('string' => '{var:1} tables', 'vars' => (int) $count));
+    $count = (int) $count;
+
+    return ($count === 1) ? lang('1 table') : lang(array('string' => '{var:1} tables', 'vars' => $count));
 }
 
 /**

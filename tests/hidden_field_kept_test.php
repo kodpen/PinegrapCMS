@@ -38,12 +38,12 @@ function test_edit_comment_writes_rating_only_when_stars_are_drawn()
 
 	pg_assert_true((bool) preg_match($columns, $source, $match), 'the screen\'s columns are found');
 	pg_assert_false(strpos($match[1] ?? '', 'rating') !== false, 'the columns do not hold the rating on their own');
-	pg_assert_true((bool) preg_match('/if \(\$comments_rating != false\) \{\s*\$columns\[\'rating\'\] = /', $source), 'the rating is added only while the page draws stars');
+	pg_assert_true((bool) preg_match('/if \(pg_comment_form_rates\(\$comments_rating, \$comment_kind\)\) \{\s*\$columns\[\'rating\'\] = /', $source), 'the rating is added only while the page draws stars');
 	pg_assert_contains('pg_review_comment_changed($item_type, $item_id);', $source, 'the product rating is still recounted');
 	pg_assert_contains('pg_comment_form_save($comment_id, $columns,', $source);
 
 	$quick = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/comment_list_edit.php');
-	pg_assert_true((bool) preg_match('/if \(!empty\(\$comment\[\'comments_rating\'\]\)\) \{\s*\$columns\[\'rating\'\] = /', $quick), 'quick edit adds the rating only while the page draws stars');
+	pg_assert_true((bool) preg_match('/if \(pg_comment_form_rates\(\$comment\[\'comments_rating\'\], \$comment\[\'kind\'\] \?\? null\)\) \{\s*\$columns\[\'rating\'\] = /', $quick), 'quick edit adds the rating only while the page draws stars');
 }
 
 function test_edit_field_writes_quiz_only_when_quiz_rows_are_drawn()

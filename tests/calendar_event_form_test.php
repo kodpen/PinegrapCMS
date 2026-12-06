@@ -275,3 +275,165 @@ function test_calendar_event_all_day_off_restores_a_full_date_and_time()
 	pg_assert_contains("field.setAttribute('data-calendar-time', value.slice(11));", $script);
 	pg_assert_contains("pgDateTimeField.set(field, date + ' ' + (field.getAttribute('data-calendar-time') || pair[1]));", $script);
 }
+
+// A fake booking loader for pg_calendar_event_form_instance_conflicts():
+// records every call and answers the listed bookings of each location as
+// array(start, end, event id), times given as 'Y-m-d H:i'.
+function calendar_event_form_test_loader(&$calls, $bookings)
+{
+	return function ($location, $from, $until) use (&$calls, $bookings) {
+		$calls[] = $location['id'] . ' ' . date('Y-m-d H:i', $from) . ' - ' . date('Y-m-d H:i', $until);
+		$windows = array();
+
+		foreach (($bookings[$location['id']] ?? array()) as $booking) {
+			$windows[] = array(strtotime($booking[0]), strtotime($booking[1]), $booking[2]);
+		}
+
+		return $windows;
+	};
+}
+
+function test_calendar_event_form_repeating_overnight_event_is_checked_into_the_next_day()
+{
+	$calls = array();
+	$locations = array(array('id' => '7', 'name' => 'Hall'));
+
+	// Weekly, 22:00 to 02:00: each instance ended at 02:00 on its own start
+	// day, before it began, so a room booked that night was never found.
+	$taken = pg_calendar_event_form_instance_conflicts(array(0 => '2026-12-07', 1 => '2026-12-14'), array(), $locations, '2026-12-07 22:00', '2026-12-08 02:00',
+		calendar_event_form_test_loader($calls, array('7' => array(array('2026-12-15 01:00', '2026-12-15 01:30', '41')))));
+
+	pg_assert_same(array('7 2026-12-07 22:00 - 2026-12-15 02:00'), $calls, 'the bookings are read once, from the first start to the last end');
+	pg_assert_same(array('7' => '41'), $taken);
+}
+
+function test_calendar_event_form_repeating_multi_day_event_is_checked_to_its_last_day()
+{
+	$calls = array();
+
+	// A two-day all-day monthly event: only its first day was checked.
+	$taken = pg_calendar_event_form_instance_conflicts(array(0 => '2026-01-30', 1 => '2026-02-28'), array(), array(array('id' => '3', 'name' => 'Room')), '2026-01-30 00:00', '2026-01-31 23:59',
+		calendar_event_form_test_loader($calls, array('3' => array(array('2026-03-01 09:00', '2026-03-01 10:00', '8')))));
+
+	pg_assert_same(array('3' => '8'), $taken);
+}
+
+function test_calendar_event_form_repeating_event_reports_every_taken_location()
+{
+	$calls = array();
+	$locations = array(array('id' => '1', 'name' => 'A'), array('id' => '2', 'name' => 'B'), array('id' => '5', 'name' => 'C'));
+
+	// Both rooms are taken on the first instance: the check stopped at the
+	// first room, so the second one's clash came up only on the next save.
+	$taken = pg_calendar_event_form_instance_conflicts(array(0 => '2026-12-07', 1 => '2026-12-14'), array(), $locations, '2026-12-07 10:00', '2026-12-07 11:00',
+		calendar_event_form_test_loader($calls, array(
+			'1' => array(array('2026-12-07 10:30', '2026-12-07 12:00', '11')),
+			'2' => array(array('2026-12-07 09:00', '2026-12-07 10:15', '12')),
+			'5' => array(array('2026-12-07 11:00', '2026-12-07 12:00', '13'), array('2026-12-14 09:00', '2026-12-14 10:00', '14')),
+		)));
+
+	pg_assert_same(array('1' => '11', '2' => '12'), $taken, 'a booking that only touches an instance is no clash');
+	pg_assert_same(3, count($calls), 'each location is read once');
+}
+
+function test_calendar_event_form_repeating_event_skips_cancelled_instances()
+{
+	$calls = array();
+	$loader = calendar_event_form_test_loader($calls, array('1' => array(array('2026-12-14 10:00', '2026-12-14 11:00', '9'))));
+
+	$taken = pg_calendar_event_form_instance_conflicts(array(0 => '2026-12-07', 1 => '2026-12-14', 2 => '2026-12-21'), array('1'), array(array('id' => '1', 'name' => 'A')), '2026-12-07 10:00', '2026-12-07 11:00', $loader);
+
+	pg_assert_same(array(), $taken, 'the cancelled instance holds no room');
+}
+
+function test_calendar_event_form_999_repeats_read_each_location_once_and_catch_a_late_clash()
+{
+	$calls = array();
+	$dates = pg_calendar_event_recurrence_dates('2026-01-05', '999', 'week', array(), 'day_of_the_month');
+
+	pg_assert_same(1000, count($dates));
+
+	// The room is taken only on the 999th repeat.
+	$late = $dates[999];
+	$taken = pg_calendar_event_form_instance_conflicts($dates, array(), array(array('id' => '4', 'name' => 'Hall')), '2026-01-05 18:00', '2026-01-05 20:00',
+		calendar_event_form_test_loader($calls, array('4' => array(
+			array('2026-01-05 20:00', '2026-01-05 21:00', '30'),
+			array($late . ' 19:00', $late . ' 19:30', '31'),
+		))));
+
+	pg_assert_same(1, count($calls), 'the bookings are read once, not once per repeat');
+	pg_assert_same(array('4' => '31'), $taken);
+}
+
+function test_calendar_event_form_repeat_dates_stop_at_the_until_date()
+{
+	// A stored event with a huge count is expanded only as far as needed.
+	$dates = pg_calendar_event_recurrence_dates('2026-01-05', '999999999', 'week', array(), 'day_of_the_month', '2026-02-01');
+
+	pg_assert_same(array(0 => '2026-01-05', 1 => '2026-01-12', 2 => '2026-01-19', 3 => '2026-01-26'), $dates);
+}
+
+function test_calendar_event_form_repeat_number_takes_1_to_999()
+{
+	pg_assert_same(999, PG_CALENDAR_EVENT_MAX_REPEATS);
+	pg_assert_same('', pg_calendar_event_repeat_number_error('999'));
+	pg_assert_same('', pg_calendar_event_repeat_number_error('1'));
+	pg_assert_same('too_many', pg_calendar_event_repeat_number_error('1000'));
+	pg_assert_same('too_many', pg_calendar_event_repeat_number_error('100000000'), 'a count stored before the limit asks to be lowered');
+	pg_assert_same('invalid', pg_calendar_event_repeat_number_error('0'));
+	pg_assert_same('invalid', pg_calendar_event_repeat_number_error('2.5'));
+	pg_assert_same('invalid', pg_calendar_event_repeat_number_error('-3'));
+	pg_assert_same(999999999, PG_CALENDAR_EVENT_MAX_NUMBER, 'the spots fields keep their limit');
+}
+
+function test_calendar_event_form_refuses_more_than_999_repeats_with_a_message()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/calendar_event_form.php');
+
+	pg_assert_contains("'A calendar event repeats at most {var:1} times. Please lower the repeat number.'", $source);
+	pg_assert_contains("'id'=>'total_recurrence_number', 'name'=>'total_recurrence_number', 'aria-label'=>lang('Up To'), 'size'=>'5', 'maxlength'=>\$repeat_number_maxlength", $source);
+	pg_assert_same('3', pg_calendar_event_repeat_number_maxlength('12'), 'the field takes three digits');
+	pg_assert_same('3', pg_calendar_event_repeat_number_maxlength(''));
+	pg_assert_same('9', pg_calendar_event_repeat_number_maxlength('100000000'), 'a larger stored count is shown whole, not cut by the mask');
+}
+
+// A stored event as pg_calendar_event_form_location_bookings() reads it.
+function _calendar_event_form_test_booked($id, $start, $end, $recurrence, $repeats)
+{
+	return array(
+		'id' => (string) $id,
+		'start_time' => $start,
+		'end_time' => $end,
+		'recurrence' => (string) $recurrence,
+		'recurrence_number' => (string) $repeats,
+		'recurrence_type' => 'week',
+		'recurrence_month_type' => 'day_of_the_month',
+		'recurrence_day_sun' => '0', 'recurrence_day_mon' => '0', 'recurrence_day_tue' => '0', 'recurrence_day_wed' => '0',
+		'recurrence_day_thu' => '0', 'recurrence_day_fri' => '0', 'recurrence_day_sat' => '0',
+	);
+}
+
+function test_calendar_event_form_booking_windows_leave_out_a_removed_first_instance()
+{
+	// Weekly from 2 November, its first instance removed from the calendar:
+	// that week the room is free, as the one-off check and the calendar read it.
+	$events = array('7' => _calendar_event_form_test_booked(7, '2026-11-02 10:00:00', '2026-11-02 12:00:00', 1, 2));
+	$windows = pg_calendar_event_form_booking_windows($events, array('7' => array('0' => true)),
+		strtotime('2026-11-01 00:00:00'), strtotime('2026-11-30 00:00:00'));
+
+	pg_assert_same(array(
+		array(strtotime('2026-11-09 10:00:00'), strtotime('2026-11-09 12:00:00'), '7'),
+		array(strtotime('2026-11-16 10:00:00'), strtotime('2026-11-16 12:00:00'), '7'),
+	), $windows);
+}
+
+function test_calendar_event_form_booking_windows_keep_a_one_off_event_with_old_exceptions()
+{
+	// A one-off event keeps the room whatever exception rows were left from
+	// when it repeated.
+	$events = array('8' => _calendar_event_form_test_booked(8, '2026-11-02 10:00:00', '2026-11-02 12:00:00', 0, 0));
+	$windows = pg_calendar_event_form_booking_windows($events, array('8' => array('0' => true)),
+		strtotime('2026-11-01 00:00:00'), strtotime('2026-11-30 00:00:00'));
+
+	pg_assert_same(array(array(strtotime('2026-11-02 10:00:00'), strtotime('2026-11-02 12:00:00'), '8')), $windows);
+}

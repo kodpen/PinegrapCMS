@@ -127,7 +127,7 @@ $public_pages[] = array(
         $el('section', 'pgl-hero py-5', lang('Hero'), array(
             $container(array(
                 $row(array(
-                    $col(array(
+                    $col(array($fx($el('div', '', lang('Text'), array(
                         $para(lang('Now On'), 'pgl-eyebrow text-uppercase fw-semibold text-body-secondary mb-3'),
                         $heading('h1', $exhibitions['after_hours']['title'], 'pgl-display display-3 mb-2'),
                         $para($artists['lena']['name'], 'h5 fw-normal mb-3'),
@@ -136,9 +136,10 @@ $public_pages[] = array(
                             $link(lang('See the Exhibitions'), '{{page:exhibitions}}', 'btn btn-primary btn-lg rounded-0 px-4'),
                             $link(lang('Plan Your Visit'), '{{page:visit}}', 'btn btn-outline-primary btn-lg rounded-0 px-4'),
                         )),
-                    ), '', '5'),
+                    )), array('effect' => 'slide-up', 'trigger' => 'load', 'duration' => 800))), '', '5'),
                     $col(array(
-                        $framed($photo('hero', 1400, 1050), lang('A large painting of an empty room at dusk hanging on a white gallery wall'), '4x3', false),
+                        $fx($framed($photo('hero', 1400, 1050), lang('A large painting of an empty room at dusk hanging on a white gallery wall'), '4x3', false),
+                            array('effect' => 'fade', 'trigger' => 'load', 'duration' => 1000, 'delay' => 200)),
                     ), '', '7'),
                 ), '4', '', 'g-lg-5 align-items-center'),
             )),
@@ -153,9 +154,14 @@ $public_pages[] = array(
             )),
         )),
 
+        // The next opening night as a printed invitation (the Art Gallery:
+        // Private View Invitation block).
+        $private_view('gl-home-opening', 'night_lines', lang('Thursday, 6 to 9 pm'),
+            lang('opening night, private view, invitation, preview, launch')),
+
         // The artists the gallery represents, read from the Artists
         // collection, with the mediums they work in.
-        $el('section', 'py-5 bg-body-tertiary', lang('Artists'), array(
+        $el('section', 'py-5', lang('Artists'), array(
             $container(array(
                 $section_header(lang('The artists'), lang('Artists we represent'), lang('All artists'), '{{page:artists}}'),
                 $widget('home_artists'),
@@ -163,15 +169,19 @@ $public_pages[] = array(
             )),
         )),
 
-        $el('section', 'py-4 border-top border-bottom', lang('Figures'), array(
-            $container(array($figure_row())),
-        )),
-
-        $story_band('gl-home-buying', lang('Collecting'), lang('A work for your wall'),
-            array(lang('Every work on the walls and in our store room can be seen up close, reserved for a few days and taken home to try. Prices are given openly, and nobody will hurry you.')),
-            $photo('collecting', 1200, 900), lang('A collector looking closely at a small ceramic vessel on a plinth'), true,
-            array($link(lang('Browse the Works'), '{{page:works}}', 'btn btn-primary rounded-0 px-4')),
-            lang('buy, price, collect, reserve, first work')),
+        // The works on the walls, hung side by side with their wall labels
+        // and whether each is still available (the Art Gallery: Hang
+        // block).
+        $hang('gl-home-hang', lang('In the rooms'), lang('On the walls now'),
+            lang('Every work with its wall label, and whether it is still available.'),
+            array(
+                'last_table'  => array('large', 1200, 960, lang('A large painting of a café table after closing time')),
+                'window_seat' => array('', 800, 1000, lang('A painting of an empty chair turned to a window')),
+                'small_gate'  => array('small', 600, 800, lang('A small forged steel sculpture shaped like a gate')),
+                'ash_vessel'  => array('', 900, 900, lang('A wood-fired stoneware vessel with an ash glaze')),
+                'river_map'   => array('', 1000, 800, lang('An ink drawing of a river layered with cut paper')),
+            ),
+            lang('Browse the Works'), '{{page:works}}', lang('buy, price, collect, reserve, first work, available, sold')),
 
         $el('section', 'py-5 bg-body-tertiary', lang('Art Advisory'), array(
             $container(array(

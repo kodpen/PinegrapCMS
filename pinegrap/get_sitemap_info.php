@@ -37,6 +37,11 @@ function get_sitemap_info(&$records = null) {
     $sql_form_item_view_noindex = ($noindex_ready == TRUE) ? "form_item_view_page.noindex" : "'0'";
     $sql_calendar_event_view_noindex = ($noindex_ready == TRUE) ? "calendar_event_view_page.noindex" : "'0'";
 
+    // A page that names another address as its canonical one
+    // (page.canonical_url) is not listed at its own address; before the
+    // upgrade that adds the column every page keeps the automatic one.
+    $sql_page_canonical = pg_page_seo_extras_ready() ? 'canonical_url' : "''";
+
     // get all non-archived folders in order to determine which are public
     $query = "SELECT folder_id AS id FROM folder WHERE folder_archived = '0'";
     $result = mysqli_query(db::$con, $query) or output_error('Query failed.');
@@ -70,7 +75,8 @@ function get_sitemap_info(&$records = null) {
             page_folder as folder_id,
             page_home as home,
             page_timestamp as last_modified_timestamp,
-            page_type as type
+            page_type as type,
+            $sql_page_canonical as canonical_url
         FROM page
         WHERE
             (sitemap = '1')
@@ -114,7 +120,14 @@ function get_sitemap_info(&$records = null) {
             // A home page is listed once, at the site root: the root is its
             // canonical address (get_page_content()), so its own name - and
             // that of any other page marked as home - is not listed beside it.
-            if ($page['home'] == 'yes') {
+            //
+            // A page whose own canonical address names another address is not
+            // listed itself; the items it lists below keep their own address.
+            $own_url = URL_SCHEME . HOSTNAME_SETTING . (($page['home'] == 'yes') ? PATH : PATH . encode_url_path($page['name']));
+
+            if (pg_sitemap_canonical_elsewhere($page['canonical_url'], URL_SCHEME . HOSTNAME_SETTING, $own_url)) {
+                // Not listed.
+            } else if ($page['home'] == 'yes') {
                 if ($home_page_added == FALSE) {
                     $output_sitemap_urls .=
                         '    <url>' . "\n" .
@@ -698,13 +711,14 @@ function get_sitemap_info(&$records = null) {
         // Several pages can carry a Catalog widget over the same groups (a
         // shop page, a lookbook, the home page). A group is listed once,
         // under the oldest page that reaches it; the home page, which shows a
-        // group only through ?cat=, lists none.
+        // group only through ?cat=, lists none, but the products and select
+        // groups it opens on its detail page are listed there.
         $listing_hosts = array();
 
         foreach (pg_sw_widget_pages('catalog_listing') as $host) {
             $host_id = (int) $host['page_id'];
 
-            if (isset($listed_standard_pages[$host_id]) && ($listed_standard_pages[$host_id]['home'] != 'yes')) {
+            if (isset($listed_standard_pages[$host_id])) {
                 $listing_hosts[$host_id] = $host;
             }
         }
@@ -762,12 +776,21 @@ function get_sitemap_info(&$records = null) {
             $output_listing_path = h(PATH . encode_url_path($host['page_name']) . '/');
             $output_detail_path = $detail ? h(PATH . encode_url_path($detail_page_name) . '/') : '';
 
+            $host_is_home = ($listed_standard_pages[$host_id]['home'] == 'yes');
+
+            // A home page Catalog widget without a detail page lists nothing.
+            if ($host_is_home && !$detail) {
+                continue;
+            }
+
             foreach (get_catalog_items_for_sitemap($product_group_id, ($detail != null)) as $catalog_item) {
-                if ((string) $catalog_item['address_name'] === '') {
+                $target = pg_sitemap_widget_catalog_item_target($catalog_item, $host_is_home);
+
+                if ($target === '') {
                     continue;
                 }
 
-                if (($catalog_item['type'] == 'product_group') && ($catalog_item['display_type'] == 'browse')) {
+                if ($target === 'listing') {
                     $group_key = mb_strtolower((string) $catalog_item['address_name'], 'UTF-8');
 
                     if (isset($listed_groups[$group_key])) {
@@ -876,6 +899,12 @@ function get_sitemap_info(&$records = null) {
     $row = mysqli_fetch_assoc($result);
     $additional_sitemap_content = $row['additional_sitemap_content'];
     
+    // One file holds at most PG_SITEMAP_URL_LIMIT addresses: past that a
+    // search engine refuses the whole file. The pages were written first, so
+    // the items behind them are what gives way, and the addresses the site
+    // owner added keep their room.
+    $output_sitemap_urls = pg_sitemap_cap_urls($output_sitemap_urls, PG_SITEMAP_URL_LIMIT - substr_count((string) $additional_sitemap_content, '<url>'));
+
     // if additional sitemap content exists, then add it to the sitemap URL's
     if ($additional_sitemap_content != '') {
         $output_sitemap_urls .= $additional_sitemap_content . "\n";

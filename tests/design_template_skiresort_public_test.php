@@ -106,14 +106,14 @@ function test_skiresort_public_links_name_template_pages()
 
 function test_skiresort_public_home_widgets()
 {
-	pg_assert_same(array(), _test_skp_load()['part']['widgets'], 'no widget of its own');
+	pg_assert_same(array('google_reviews'), array_keys(_test_skp_load()['part']['widgets']), 'only the Google reviews of its own');
 	$widgets = array();
 	foreach (_test_skp_pages() as $key => $p) {
 		foreach (_test_skp_nodes($p['tree']) as $n) {
 			if (isset($n['props']['templateWidget'])) $widgets[$key][] = $n['props']['templateWidget'];
 		}
 	}
-	pg_assert_same(array('home' => array('home_slopes', 'home_events', 'home_posts')), $widgets, 'only the home places widgets');
+	pg_assert_same(array('home' => array('home_slopes', 'home_events', 'google_reviews', 'home_posts')), $widgets, 'only the home places widgets');
 }
 
 // The home and the conditions page place the palette blocks: the board on

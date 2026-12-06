@@ -29,7 +29,7 @@ function test_privacy_export_sections_are_pinned()
 			'contact', 'contact_groups', 'address_book',
 			'orders', 'order_items', 'ship_tos', 'order_documents', 'returns', 'refunds', 'gift_cards', 'event_tickets', 'cart_quotes',
 			'form_submissions', 'signatures', 'applications', 'comments', 'prototype_reviews', 'watchers', 'wishlist', 'stock_notify', 'customer_rhythm', 'bookings', 'feedback', 'volunteers', 'volunteer_documents', 'volunteer_hours', 'queue', 'courses', 'journey_visits', 'journey', 'interest_score', 'journey_browsers', 'campaigns', 'consents', 'ad_conversions',
-			'mail', 'mail_bounces', 'sms', 'chats', 'support_requests', 'erp_accounts', 'erp_documents', 'workspace',
+			'mail', 'mail_bounces', 'sms', 'whatsapp', 'whatsapp_received', 'chats', 'support_requests', 'erp_accounts', 'erp_documents', 'workspace',
 			'privacy_requests',
 		),
 		array_keys(pg_privacy_export_sections()),
@@ -497,4 +497,66 @@ function test_privacy_export_checks_accounts_holding_the_address()
 
 	pg_assert_contains("pg_privacy_export_allowed(\$operator['role'] ?? 3, \$operator['id'] ?? 0, pg_privacy_export_check_users(\$found))", pg_test_function_source('pg_privacy_export_build'), 'the export checks them');
 	pg_assert_contains("pg_privacy_export_allowed(\$operator['role'] ?? 3, \$operator['id'] ?? 0, pg_privacy_export_check_users(\$found))", pg_test_function_source('pg_privacy_request_gather'), 'the gather checks them');
+}
+
+// An export found by a Fediverse account alone names that account in its
+// audit line and in the PDF summary: without it the line named nobody.
+function test_privacy_export_fediverse_names_the_account()
+{
+	$actor = 'https://mastodon.example/users/ali';
+	$document = pg_privacy_export_document(
+		array('actors' => array($actor)),
+		array('comments' => array('rows' => array(array('id' => '4', 'message' => 'Hi')))),
+		array('time' => 1760961600)
+	);
+
+	$entry = pg_privacy_export_audit_entry($document, 'json');
+
+	pg_assert_same($actor, $entry['label'], 'label');
+	pg_assert_same($actor, $entry['after']['actors'], 'the account in the after side');
+
+	$both = pg_privacy_export_audit_entry(pg_privacy_export_document(array('emails' => array('ali@example.com'), 'actors' => array($actor)), array(), array()), 'json');
+	pg_assert_same('ali@example.com', $both['label'], 'an address comes first');
+	pg_assert_same($actor, $both['after']['actors'], 'the account kept beside it');
+
+	pg_assert_contains(h($actor), pg_privacy_export_summary_html($document), 'the summary says whom it is about');
+}
+
+// The WhatsApp messages sent to the person and those they sent, found as the
+// erasure finds them (by number or contact). A sent message is read without
+// its payload, which can carry an offer's key code.
+function test_privacy_export_whatsapp_messages()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/privacy_export.php');
+
+	pg_assert_same(1, preg_match('/\$whatsapp_where = ([^;]*?);\s*\$sections\[\'whatsapp\'\] = _pg_privacy_export_select\("SELECT ([^"]*?) FROM whatsapp_outbox /', $source, $sent), 'one read of whatsapp_outbox');
+	pg_assert_same(
+		'id, created_at, send_after, status, attempts, sent_at, kind, recipient, reference, contact_id, template_name, template_language, category, delivery, delivered_at, read_at',
+		isset($sent[2]) ? $sent[2] : '',
+		'sent columns'
+	);
+	pg_assert_contains("_pg_privacy_export_in('recipient', \$phones)", isset($sent[1]) ? $sent[1] : '', 'sent by number');
+	pg_assert_contains("_pg_privacy_export_in('contact_id', \$contact_ids)", isset($sent[1]) ? $sent[1] : '', 'sent by contact');
+
+	pg_assert_same(1, preg_match('/\$whatsapp_where = ([^;]*?);\s*\$sections\[\'whatsapp_received\'\] = _pg_privacy_export_select\("SELECT ([^"]*?) FROM whatsapp_inbox /', $source, $received), 'one read of whatsapp_inbox');
+	pg_assert_same(
+		'id, received_at, from_number, profile_name, contact_id, type, body, media_mime',
+		isset($received[2]) ? $received[2] : '',
+		'received columns'
+	);
+	pg_assert_contains("_pg_privacy_export_in('from_number', \$phones)", isset($received[1]) ? $received[1] : '', 'received by number');
+	pg_assert_contains("_pg_privacy_export_in('contact_id', \$contact_ids)", isset($received[1]) ? $received[1] : '', 'received by contact');
+}
+
+// Text and WhatsApp messages are found by the person's own numbers, as the
+// erasure finds them: their contacts' and their orders' billing number, not
+// an address book's or a shipment's, which may be another person's.
+function test_privacy_export_messages_by_own_numbers()
+{
+	require_once(__DIR__ . '/helpers/source_reader.php');
+
+	$collect = pg_test_function_source('pg_privacy_export_collect');
+
+	pg_assert_contains("\$phones = pg_privacy_export_phones(array_merge(\$contacts, \$sections['orders']['rows']));", $collect, 'own numbers');
+	pg_assert_false(strpos($collect, "\$sections['address_book']['rows'], \$sections['orders']['rows']") !== false, 'no address book or shipment numbers');
 }

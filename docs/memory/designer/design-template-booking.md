@@ -7,7 +7,7 @@ module: design_template_booking
 ## What does a template's `booking` key hold?
 - `'booking' => array('services' => array(array('name' => lang('Haircut'), 'minutes' => 45, 'price' => 3500), …), 'staff' => array('hours' => array(2 => array(array('09:00', '19:00')), …)))` in `includes/design_templates/<id>.php`.
 - `price` is an integer in minor units of the site currency (3500 = 35.00), 0 for free. `minutes` 5 to 1440. `hours` as Settings › Bookings keeps them: ISO weekday 1 to 7, ranges in order, none touching (`pg_booking_hours_clean()` must give them back unchanged).
-- The 20 templates that place the booking widget carry it: salon, clinic, law, architecture (TR21), brewery, cafe (TR2, #13403), cityhall (TR26), construction (TR27), coworking, drivingschool, florist, gym, homeservices (TR31), museum, pharmacy, photo, realestate (TR5, #13413), restaurant, veterinary, wedding. Each one's hours are near the opening hours its pages show.
+- The 22 templates that place the booking widget carry it: salon, clinic, law, architecture (TR21), brewery, cafe (TR2, #13403), cityhall (TR26), construction (TR27), coworking, dealership (TR17, #13468), drivingschool, florist, gym, homeservices (TR31), museum, pharmacy, photo, realestate (TR5, #13413), restaurant, sportsclub (TR44, #13502), veterinary, wedding. Each one's hours are near the opening hours its pages show.
 - `pinegrap-bikeshop/` places the widget but has no main file, so it is no template and has no key.
 
 ## Who is the staff member?
@@ -23,7 +23,7 @@ module: design_template_booking
 - The facts carry it as `booking_template`; `pg_launch_journey_steps()` then puts "Booking hours" after domain_ssl whatever the purpose, and the booking facts are read. A clinic has the step as before. `pg_launch_journey_template_purpose()` only suggests a purpose.
 
 ## Which test covers it?
-- `tests/design_template_booking_test.php`: every shipped template's key has the shape, a template has the key exactly when it places the widget (17), refused shapes (a price as text or float, an unknown key, overlapping hours), the reader and the items. `tests/launch_journey_test.php` covers the step and the stored flag.
+- `tests/design_template_booking_test.php`: every shipped template's key has the shape, a template has the key exactly when it places the widget (21), refused shapes (a price as text or float, an unknown key, overlapping hours), the reader and the items. `tests/launch_journey_test.php` covers the step and the stored flag.
 
 ## What is left?
 - Save on a draft tab or Ctrl+S on a never-saved template design runs no set-up: `includes/designer_screen.php` was held by another PR (`design-template-features.md`).

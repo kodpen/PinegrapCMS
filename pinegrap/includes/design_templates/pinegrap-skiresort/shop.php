@@ -5,8 +5,8 @@
  * Design template "Ski Resort", its shop: the catalog (the Lift Passes,
  * Season Passes and Rental groups, a product for each item of
  * $lift_passes, $season_passes and $rental), the buy passes and rental shop
- * pages, the product, cart, checkout and order pages and the order receipt
- * e-mail. Included after parts.php, cards.php and mail.php in the same
+ * pages, the product page with its reviews, the cart, checkout and order
+ * pages and the order receipt e-mail. Included after parts.php, cards.php and mail.php in the same
  * scope; returns array('pages' => ..., 'widgets' => ..., 'catalog' => ...).
  *
  * Every page and widget here needs the shop: the shared parts and the
@@ -219,8 +219,28 @@ $shop_page = function ($key, $name, $title, $widget_key) use ($page, $widget) {
         'tree'     => $page(array($widget($widget_key)), false),
     );
 };
-$shop_pages[] = array_merge($shop_page('product', lang('product-detail'), lang('Product'), 'product_detail'),
-    array('search' => true, 'sitemap' => true, 'noindex' => false, 'meta_description' => lang('Product details, options and price.')));
+// A product: its page, then its reviews in the reading column, which fade
+// in as they come into view. Only a guest who bought the pass or the rental
+// writes a review (includes/fn/reviews.php), with stars; the resort is told
+// of each one. No comment e-mail page: a page naming it must show no product.
+$shop_pages[] = array_merge($shop_page('product', lang('product-detail'), lang('Product'), 'product_detail'), array(
+    'search'           => true,
+    'sitemap'          => true,
+    'noindex'          => false,
+    'meta_description' => lang('Product details, options, price and reviews.'),
+    'tree'             => $page(array(
+        $widget('product_detail'),
+        $el('section', 'py-5 border-top', lang('Reviews'), array(
+            $container(array(
+                $row(array(
+                    $col(array($widget('product_reviews')), '', '8'),
+                ), '', 'center'),
+            )),
+        ), array('id' => 'skr-reviews', '_fx' => array('effect' => 'fade', 'trigger' => 'view'))),
+    ), false),
+    'comments'         => array('label' => lang('Review'), 'allow_new' => true, 'rating' => true, 'auto_publish' => true, 'show_date' => true,
+                                'login' => true, 'notify_email' => '{{site_email}}'),
+));
 $shop_pages[] = $shop_page('cart', lang('cart'), lang('Shopping Cart'), 'cart');
 $shop_pages[] = $shop_page('checkout', lang('checkout'), lang('Checkout'), 'checkout');
 $shop_pages[] = $shop_page('order', lang('order-summary'), lang('Order Summary'), 'order_view');
@@ -333,6 +353,38 @@ $shop_widgets = array(
             'not_found_message'       => lang('Product not found.'),
         ),
         'tree'     => 'starter',
+    ),
+    // A product's reviews (the comments widget reads the product in the
+    // address): newest first, with stars; the resort's answer sits under
+    // the review it answers, and every word says review like the page's
+    // comments label.
+    'product_reviews' => array(
+        'page'     => 'product',
+        'requires' => 'ecommerce',
+        'slug'     => lang('reviews'),
+        'config'   => array(
+            'regionType' => 'comments',
+            'order'      => 'newest',
+            'featured'   => 'none',
+            'layout'     => 'threaded',
+            'max_depth'  => 1,
+            'per_page'   => 10,
+        ),
+        'tree'     => $comment_thread(array(
+            'title'     => lang('Guest reviews'),
+            'empty'     => lang('No reviews yet. Skied with this one? Tell other guests what you think.'),
+            'heading'   => lang('Review this product'),
+            'label'     => lang('Your review'),
+            'sign_in'   => lang('Sign in to write a review.'),
+            'submit'    => lang('Submit review'),
+            'watch_box' => lang('Notify me when a new review is added.'),
+            'follow'    => lang('Notify me of new reviews'),
+            'unfollow'  => lang('Stop notifying me'),
+            'close'     => lang('Stop new reviews'),
+            'reopen'    => lang('Allow new reviews'),
+            'reply'     => true,
+            'watch'     => true,
+        )),
     ),
     'cart' => array(
         'page'     => 'cart',

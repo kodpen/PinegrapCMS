@@ -91,6 +91,23 @@ function pg_application_review_scores_stored($json)
 }
 
 /**
+ * Whether nothing is typed in a review: no score and no note.
+ *
+ * @param array $scores pg_application_review_scores_input()
+ * @return bool
+ */
+function pg_application_review_scores_blank(array $scores)
+{
+    foreach ($scores as $criterion) {
+        if (($criterion['score'] !== null) || ((string) $criterion['note'] !== '')) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+/**
  * Criterion id => whole score, the shape pg_application_weighted_sum() reads.
  *
  * @param array $scores pg_application_review_scores_input()
@@ -414,7 +431,23 @@ function pg_application_review_save(array $context, array $scores, $send)
     $json = json_encode($scores, JSON_UNESCAPED_UNICODE);
 
     if (!$send) {
-        return (bool) db_q("UPDATE application_reviews SET scores = ?, status = 1 WHERE id = ? AND status IN (0, 1)", array($json, (int) $review['id']));
+        // Previous, Next and Enter pass through a review: one nothing was
+        // typed in stays To do.
+        if (((int) $review['status'] === 0) && pg_application_review_scores_blank($scores)) {
+            return true;
+        }
+
+        if (!db_q("UPDATE application_reviews SET scores = ?, status = 1 WHERE id = ? AND status IN (0, 1)", array($json, (int) $review['id']))) {
+            return false;
+        }
+
+        // No row changed: the scores were stored as they are, or the review
+        // was sent meanwhile and nothing was written.
+        if (mysqli_affected_rows(db::$con) < 1) {
+            return in_array((int) db_value("SELECT status FROM application_reviews WHERE id = '" . (int) $review['id'] . "'"), array(0, 1), true);
+        }
+
+        return true;
     }
 
     $ok = db_q("UPDATE application_reviews SET scores = ?, total = ?, status = 2, submitted_at = UNIX_TIMESTAMP() WHERE id = ? AND status IN (0, 1)", array($json, (int) round($total * 100), (int) $review['id']));
@@ -738,6 +771,24 @@ function pg_application_review_screen_html(array $mr, $action, $hidden, callable
 }
 
 /**
+ * Why a post on a review changes nothing: it was sent, its round is over
+ * or no longer current, or it is not the sender's any more.
+ *
+ * @param array|null $mr the review, null when it is not the sender's
+ * @return string
+ */
+function pg_application_review_closed_message($mr)
+{
+    if ($mr === null) {
+        return lang('This review is not yours, or it was taken back.');
+    }
+
+    return ((int) $mr['review']['status'] === 2)
+        ? lang('This review was sent and can no longer be changed.')
+        : lang('The round is over: this review can no longer be changed.');
+}
+
+/**
  * A post of the scoring screen, after its page checked who sends it and
  * the form token (an autosave checks the token itself): saves, sends, moves
  * on, or passes the entry on with "I know this applicant". Ends the request
@@ -759,10 +810,13 @@ function pg_application_review_post($mr, $liveform, callable $url, $autosave)
     };
 
     if (($mr === null) || !$mr['open']) {
+        $message = pg_application_review_closed_message($mr);
+
         if ($autosave) {
-            $json(409, array('ok' => false, 'message' => lang('This review was sent and can no longer be changed.')));
+            $json(409, array('ok' => false, 'message' => $message));
         }
 
+        $liveform->add_error(h($message));
         go($url(($mr !== null) ? (int) $mr['review']['id'] : 0));
     }
 

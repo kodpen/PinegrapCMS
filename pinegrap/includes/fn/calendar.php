@@ -40,6 +40,28 @@ function pg_calendar_event_copy_name($name, $max = 100)
 }
 
 /**
+ * Stops a calendar event copy whose query failed after the copy's row was
+ * written: the copy's rows are removed first, so no half-made event (one
+ * without its calendars, repeats or locations) is left behind.
+ *
+ * @param int $new_calendar_event_id the copy's id
+ * @return void
+ */
+function pg_calendar_event_copy_failed($new_calendar_event_id)
+{
+    $id = (string) (int) $new_calendar_event_id;
+
+    if ($id !== '0') {
+        db_q("DELETE FROM calendar_events WHERE id = ?", array($id));
+        db_q("DELETE FROM calendar_events_calendars_xref WHERE calendar_event_id = ?", array($id));
+        db_q("DELETE FROM calendar_event_exceptions WHERE calendar_event_id = ?", array($id));
+        db_q("DELETE FROM calendar_events_calendar_event_locations_xref WHERE calendar_event_id = ?", array($id));
+    }
+
+    output_error(lang('Query failed.'));
+}
+
+/**
  * The seven days of a calendar row in column order, as date('w') counts
  * them (0 = Sunday), for a week that starts on the given day.
  *
@@ -1432,6 +1454,41 @@ function pg_calendar_event_exception_number_ok($recurrence_number, $recurrence, 
     }
 
     return ((int) $recurrence_number >= 0) && ((int) $recurrence_number <= (int) $total);
+}
+
+/**
+ * The start and end of one instance of a repeating event, as the Unremove
+ * link's room check (update_calendar_event_exception.php) compares them
+ * with the location's other bookings. The date comes from
+ * pg_calendar_occurrence_date() and the times from
+ * pg_calendar_occurrence_window(), as the calendar and the event form
+ * count them, so an overnight or multi-day instance ends on its real last
+ * day. Pure.
+ *
+ * @param array $event             calendar_events row: start_time, end_time,
+ *                                 recurrence_type, recurrence_month_type,
+ *                                 recurrence_day_sun..sat
+ * @param int   $recurrence_number the instance, 0 for the first
+ * @return string[] array(start, end), 'Y-m-d H:i:s'
+ */
+function pg_calendar_event_exception_unremove_window(array $event, $recurrence_number)
+{
+    $days = array();
+
+    foreach (array('sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat') as $day) {
+        $days[$day] = (int) ($event['recurrence_day_' . $day] ?? 0);
+    }
+
+    $date = pg_calendar_occurrence_date(
+        substr((string) $event['start_time'], 0, 10),
+        (string) ($event['recurrence_type'] ?? ''),
+        (string) ($event['recurrence_month_type'] ?? ''),
+        $days,
+        (int) $recurrence_number);
+
+    $window = pg_calendar_occurrence_window($date, $event['start_time'], $event['end_time']);
+
+    return array(date('Y-m-d H:i:s', $window[0]), date('Y-m-d H:i:s', $window[1]));
 }
 
 /**

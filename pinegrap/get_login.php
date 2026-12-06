@@ -151,7 +151,8 @@ function get_login($properties = array()) {
                 </div>
             </main>';
 
-    // A login page on the system layout.
+    // A login page on the system layout. The account field is plain text
+    // for the same reason as on the default screen.
     } elseif ($layout_type == 'system' || !$layout_type) {
 
         $output_remember_me_checkbox = '';
@@ -180,16 +181,16 @@ function get_login($properties = array()) {
                 <input type="hidden" name="require_cookies" value="true" />
                 <table style="margin-bottom: 1em">
                     <tr>
-                        <td><label for="email">' . lang('Email') . ':</label></td>
+                        <td><label for="email">' . lang('Email or username') . ':</label></td>
                         <td>' .
                             $form->field(array(
-                                'type' => 'email',
+                                'type' => 'text',
                                 'id' => 'email',
                                 'name' => 'email',
                                 'size' => '30',
                                 'class' => 'software_input_text',
                                 'required' => 'true',
-                                'autocomplete' => 'email',
+                                'autocomplete' => 'username',
                                 'autofocus' => $email_autofocus,
                                 'spellcheck' => 'false')) . '
                         </td>

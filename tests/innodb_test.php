@@ -672,3 +672,21 @@ function test_innodb_marker_finish_keeps_another_conversion()
 		}
 	}
 }
+
+// A table whose engine the server could not read (information_schema answers
+// NULL) is the "unreadable" finding of the Database Engine screen, not a
+// MyISAM table to convert: an ALTER cannot open it either. The others come
+// smallest first.
+function test_innodb_pending_leaves_an_unreadable_table_out()
+{
+	$status = array(
+		'orders' => array('engine' => 'myisam', 'rows' => 10, 'bytes' => 3000.0),
+		'page' => array('engine' => 'innodb', 'rows' => 5, 'bytes' => 100.0),
+		'broken' => array('engine' => '', 'rows' => 0, 'bytes' => 0.0),
+		'config' => array('engine' => 'myisam', 'rows' => 1, 'bytes' => 2000.0),
+		'log' => array('engine' => 'aria', 'rows' => 1, 'bytes' => 1000.0),
+	);
+
+	pg_assert_same(array('log', 'config', 'orders'), array_keys(pg_innodb_pending_from_status($status)), 'pending, smallest first');
+	pg_assert_same(array(), pg_innodb_pending_from_status(array()), 'nothing read');
+}

@@ -898,6 +898,11 @@ function pg_cf_load_page_form_settings($page_id)
         'pretty_urls' => 0, 'double_opt_in' => 0, 'collection' => 0,
         'schema_type' => 'BlogPosting', 'schema_author' => 'contact', 'share_image_field' => '',
         'payment' => pg_form_fee_settings_decode(null),
+        // "Waits for a reply" (includes/fn/form_reply.php): the designer
+        // draws its switch only while this is not null, so before the
+        // 11.0.312 column it is null and nothing is written from there.
+        'awaits_reply' => pg_cf_awaits_reply_ready() ? 2 : null,
+        'content_form' => 0,
     );
     if ($page_id <= 0 || !pg_cf_page_form_ready()) return $defaults;
     // The 11.0.27 column is read once it is there.
@@ -914,9 +919,13 @@ function pg_cf_load_page_form_settings($page_id)
                 . (pg_record_schema_type_setting_ready() ? ', schema_type' : '')
                 . (pg_blogposting_author_setting_ready() ? ', schema_author' : '')
                 . (pg_record_share_image_setting_ready() ? ', share_image_field_id' : '')
-                . (pg_form_payment_ready() ? ', payment' : '') . "
+                . (pg_form_payment_ready() ? ', payment' : '')
+                . ($defaults['awaits_reply'] !== null ? ', awaits_reply' : '') . "
          FROM custom_form_pages WHERE page_id = '$page_id' LIMIT 1");
     if (!is_array($row)) return $defaults;
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_reply.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/blog_form.php');
 
     return array(
         'exists'               => true,
@@ -973,6 +982,12 @@ function pg_cf_load_page_form_settings($page_id)
                                       : '',
         // The fee (includes/fn/form_payments.php); product_id 0 is none.
         'payment'              => pg_form_fee_settings_decode($row['payment'] ?? null),
+        // 1 waits, 0 does not, 2 not chosen (its fields decide); null before
+        // the column, which hides the designer's switch.
+        'awaits_reply'         => ($defaults['awaits_reply'] !== null) ? pg_form_awaits_reply_stored($row['awaits_reply'] ?? null) : null,
+        // The blog form waits for no reply and is not offered the switch; a
+        // collection is told by 'collection' above.
+        'content_form'         => ($page_id === (int)pg_blog_form_page_id()) ? 1 : 0,
     );
 }
 
@@ -2488,8 +2503,11 @@ function pg_cf_apply_field_bindings(&$tree, $map, $lf = null, $cf_folder_id = 0,
                 $tree['props']['id'] = 'cf_' . $field_id . ($cf_seq[$field_id] > 0 ? '_' . $cf_seq[$field_id] : '');
             }
 
-            // A multi-select and a checkbox group post an array.
-            $array_post = ($tag_lc === 'select' && !empty($row['multiple']))
+            // A multi-select, a checkbox group and a ranking's pick lists
+            // (one a place, pg_cf_ranking_mark()) post an array.
+            $cf_rank = isset($tree['props']['_pg_cf_rank']) ? (int)$tree['props']['_pg_cf_rank'] : null;
+            unset($tree['props']['_pg_cf_rank']);
+            $array_post = ($tag_lc === 'select' && (!empty($row['multiple']) || $cf_rank !== null))
                        || ($input_type === 'checkbox' && !empty($row['multiple']));
             $set_attr($tree['props']['_attrs'], 'name', $field_id . ($array_post ? '[]' : ''));
 
@@ -2640,6 +2658,9 @@ function pg_cf_apply_field_bindings(&$tree, $map, $lf = null, $cf_folder_id = 0,
                 $hit = is_array($stored) ? in_array($own, $stored, true) : ((string)$stored === $own && $own !== '');
                 if ($hit) $set_attr($tree['props']['_attrs'], 'checked', '');
                 elseif ($stored !== '' && $stored !== null) $set_attr($tree['props']['_attrs'], 'checked', null);
+            } elseif ($tag_lc === 'select' && $cf_rank !== null) {
+                $cf_pick = pg_cf_ranking_pick($row, $stored, $cf_rank);
+                if ($cf_pick !== null) pg_cf_select_stored_option($tree, $cf_pick);
             } elseif ($tag_lc === 'select') {
                 pg_cf_select_stored_option($tree, $stored);
             } elseif ($input_type !== 'file' && $input_type !== 'password') {
@@ -2653,6 +2674,19 @@ function pg_cf_apply_field_bindings(&$tree, $map, $lf = null, $cf_folder_id = 0,
                 }
             }
         }
+    }
+
+    // A field group or a step break with "Show this group if": its rule for
+    // pg_cf_validation_script(), which hides the whole group or step (the
+    // step's fieldset takes it over, pg_cf_step_groups()). The server drops
+    // the values of its fields (`shown_with`, pg_cf_shown_when_hidden()).
+    $cf_group_rule = ($tag_lc !== '') ? pg_cf_node_group_rule($tree) : null;
+    if ($cf_group_rule !== null) {
+        $cf_group_attrs = (isset($tree['props']['_attrs']) && is_array($tree['props']['_attrs'])) ? $tree['props']['_attrs'] : array();
+        foreach (pg_cf_rule_attrs($cf_group_rule, $map, 'data-pg-group') as $cf_attr => $cf_val) {
+            $cf_group_attrs[] = array('name' => $cf_attr, 'value' => $cf_val);
+        }
+        $tree['props']['_attrs'] = $cf_group_attrs;
     }
 
     if (isset($tree['children']) && is_array($tree['children'])) {
@@ -2713,6 +2747,9 @@ function pg_cf_apply_field_bindings(&$tree, $map, $lf = null, $cf_folder_id = 0,
         // A star rating's row takes its shape from the stored kind; read
         // while its radios still carry the names they were drawn with.
         pg_cf_rating_draw($tree, $map);
+        pg_cf_ranking_mark($tree, $map);
+        pg_cf_other_draw($tree, $map, $lf);
+        pg_cf_picture_draw($tree, $map);
 
         foreach ($tree['children'] as &$child) {
             pg_cf_apply_field_bindings($child, $map, $lf, $cf_folder_id, $staff, $url_values);
@@ -3047,13 +3084,25 @@ function pg_cf_validation_script()
          . 'if(Array.prototype.some.call(p.querySelectorAll("input,select,textarea"),function(o){return o.name&&o.name!==c.name;}))break;'
          . 'row=p;p=p.parentElement;}'
          . 'if(r.rows.indexOf(row)===-1)r.rows.push(row);});'
-         . 'if(names.length){var syncShown=function(){var off={},more=true,skip=function(o){return !!off[o.name];};'
+         // A field group or a step with "Show this group if"
+         // (data-pg-group-rule): while its rule does not hold the whole box
+         // is hidden (data-pg-rule-off) and every field in it is off as
+         // above. A step of a stepped form is shown again by the steps
+         // script, which reads data-pg-rule-off, never here.
+         . 'var groups=[];Array.prototype.forEach.call(form.querySelectorAll("[data-pg-group-rule]"),function(g){'
+         . 'var r=ruleOf(g,"data-pg-group");if(r)groups.push({el:g,rule:r,step:g.hasAttribute("data-pg-step")});});'
+         . 'if(names.length||groups.length){var syncShown=function(){var off={},goff=[],more=true,skip=function(o){return !!off[o.name];};'
          . 'while(more){more=false;names.forEach(function(n){var r=shown[n].rule;'
-         . 'if(!off[n]&&R.ruleHolds(r,answersOf(r,skip))===false){off[n]=true;more=true;}});}'
-         . 'names.forEach(function(n){var h=!!off[n];shown[n].rows.forEach(function(row){row.hidden=h;});'
-         . 'Array.prototype.forEach.call(form.elements,function(o){if(o.name!==n)return;'
-         . 'if(h){if(!o.disabled){o.disabled=true;o.setAttribute("data-pg-shown-off","");}}'
-         . 'else if(o.hasAttribute("data-pg-shown-off")){o.disabled=false;o.removeAttribute("data-pg-shown-off");}});});};'
+         . 'if(!off[n]&&R.ruleHolds(r,answersOf(r,skip))===false){off[n]=true;more=true;}});'
+         . 'groups.forEach(function(g,i){if(goff[i]||R.ruleHolds(g.rule,answersOf(g.rule,skip))!==false)return;goff[i]=true;more=true;'
+         . 'Array.prototype.forEach.call(g.el.querySelectorAll("input,select,textarea"),function(o){if(o.name)off[o.name]=true;});});}'
+         . 'names.forEach(function(n){var h=!!off[n];shown[n].rows.forEach(function(row){row.hidden=h;});});'
+         . 'groups.forEach(function(g,i){if(goff[i]){g.el.setAttribute("data-pg-rule-off","");g.el.hidden=true;}'
+         . 'else if(g.el.hasAttribute("data-pg-rule-off")){g.el.removeAttribute("data-pg-rule-off");'
+         . 'if(!g.step||!form.hasAttribute("data-pg-stepped"))g.el.hidden=false;}});'
+         . 'Array.prototype.forEach.call(form.elements,function(o){if(!o.name)return;'
+         . 'if(off[o.name]){if(!o.disabled){o.disabled=true;o.setAttribute("data-pg-shown-off","");}}'
+         . 'else if(o.hasAttribute("data-pg-shown-off")){o.disabled=false;o.removeAttribute("data-pg-shown-off");}});};'
          . 'form.addEventListener("change",syncShown);form.addEventListener("input",syncShown);syncShown();}'
          // A field required only while its rule holds. A disabled control
          // (hidden by the switch above) is no answer.
@@ -3147,12 +3196,67 @@ function pg_cf_rules_clean($rules, $type = '')
         $rule = pg_cf_rule_clean($rules[$kind]);
         if ($rule !== null) $out[$kind] = $rule;
     }
+    // The rules of the field groups and the step the field stands in,
+    // written by the design save (_pg_cf_controls()), every one to hold.
+    if (isset($rules['shown_with']) && is_array($rules['shown_with'])) {
+        $with = pg_cf_shown_with_clean($rules['shown_with']);
+        if (!empty($with)) $out['shown_with'] = $with;
+    }
     // What the control stands for (pg_cf_kind_clean()): a star rating.
     if (isset($rules['kind'])) {
         $field_kind = pg_cf_kind_clean($rules['kind'], $type);
         if ($field_kind !== null) $out['kind'] = $field_kind;
     }
+    // An "Other" option at the end of the group (pg_cf_other_clean()).
+    if (isset($rules['other'])) {
+        $other = pg_cf_other_clean($rules['other'], $type, isset($out['kind']['is']) ? $out['kind']['is'] : '');
+        if ($other !== null) $out['other'] = $other;
+    }
     return $out;
+}
+
+/**
+ * A field's `shown_with`: the "Show this group if" / "Show this step if"
+ * rules of the field groups and the step around it, in the shape of
+ * conditions, each cleaned by pg_cf_rule_clean(); at most
+ * pg_cf_shown_with_max(), the outermost first. Pure.
+ *
+ * @param array $list
+ * @return array
+ */
+function pg_cf_shown_with_clean($list)
+{
+    $out = array();
+    foreach (array_values((array)$list) as $r) {
+        if (count($out) >= pg_cf_shown_with_max()) break;
+        $r = is_array($r) ? pg_cf_rule_clean($r) : null;
+        if ($r !== null) $out[] = pg_cf_rule_conds($r);
+    }
+    return $out;
+}
+
+// The most group and step rules one field carries.
+function pg_cf_shown_with_max()
+{
+    return 8;
+}
+
+/**
+ * The "Show this group if" rule a field group or a step break of a design
+ * tree carries (`_cf.rules.shown_when` on a node that is no control),
+ * cleaned, in the shape of conditions; null when it has none.
+ *
+ * @param array $node
+ * @return array|null
+ */
+function pg_cf_node_group_rule($node)
+{
+    if (!is_array($node) || !isset($node['props']['_cf']['rules']['shown_when'])) return null;
+    $tag = isset($node['props']['tag']) ? strtolower((string)$node['props']['tag']) : '';
+    if (in_array($tag, array('input', 'select', 'textarea'), true)) return null;
+    $rule = $node['props']['_cf']['rules']['shown_when'];
+    $rule = is_array($rule) ? pg_cf_rule_clean($rule) : null;
+    return ($rule === null) ? null : pg_cf_rule_conds($rule);
 }
 
 // The tests a rule's condition may make: the other field's answer is one of
@@ -3258,18 +3362,20 @@ function pg_cf_rule_texts($value)
     return $out;
 }
 
-// -1, 0 or 1 for two numbers (a decimal comma too) or two ISO dates (with a
-// time or without), null for anything else.
+// -1, 0 or 1 for two numbers (a decimal comma too), two ISO dates (with a
+// time or without) or two times of day (HH:MM, seconds optional, as a time
+// control posts them), null for anything else.
 function pg_cf_rule_compare($a, $b)
 {
-    $num = '/^[+-]?(?:\d+(?:[.,]\d*)?|[.,]\d+)$/';
-    $day = '/^\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2})?)?$/';
+    $num  = '/^[+-]?(?:\d+(?:[.,]\d*)?|[.,]\d+)$/';
+    $day  = '/^\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2})?)?$/';
+    $time = '/^\d{2}:\d{2}(?::\d{2})?$/';
     if (preg_match($num, $a) && preg_match($num, $b)) {
         $x = (float)str_replace(',', '.', $a);
         $y = (float)str_replace(',', '.', $b);
         return ($x < $y) ? -1 : (($x > $y) ? 1 : 0);
     }
-    if (preg_match($day, $a) && preg_match($day, $b)) {
+    if ((preg_match($day, $a) && preg_match($day, $b)) || (preg_match($time, $a) && preg_match($time, $b))) {
         $c = strcmp(str_replace('T', ' ', $a), str_replace('T', ' ', $b));
         return ($c < 0) ? -1 : (($c > 0) ? 1 : 0);
     }
@@ -3554,7 +3660,9 @@ function pg_cf_rule_verdict_holds($rule, $given)
  * are there (a gone field, or the field itself, asks nothing); a hidden
  * field answers nothing, so a field shown by it is hidden as well. Worked
  * out from "all shown" and only ever hiding more, so two fields that show
- * each other cannot flip back and forth. Pure.
+ * each other cannot flip back and forth. A field in a field group or a
+ * step whose rule does not hold (`shown_with`) is hidden the same way.
+ * Pure.
  */
 function pg_cf_shown_when_hidden($fields, $values)
 {
@@ -3562,7 +3670,7 @@ function pg_cf_shown_when_hidden($fields, $values)
     $rules  = array();
     foreach ($fields as $i => $f) {
         $r = pg_cf_rules_clean(isset($f['rules']) ? $f['rules'] : '', isset($f['type']) ? (string)$f['type'] : '');
-        if (isset($r['shown_when'])) $rules[$i] = $r;
+        if (isset($r['shown_when']) || isset($r['shown_with'])) $rules[$i] = $r;
     }
 
     $hidden = array();
@@ -3577,8 +3685,20 @@ function pg_cf_shown_when_hidden($fields, $values)
             if (isset($hidden[$id])) continue;
             // A condition that names its own field is not drawn in the
             // browser (pg_cf_rule_attrs()), so it asks nothing here either.
-            $shown = pg_cf_rule_answers($r['shown_when'], $fields, $value_of, $id);
-            if (pg_cf_rule_verdict($r, '', null, '', false, $shown) === 'hidden') {
+            $off = false;
+            if (isset($r['shown_when'])) {
+                $shown = pg_cf_rule_answers($r['shown_when'], $fields, $value_of, $id);
+                $off = (pg_cf_rule_verdict($r, '', null, '', false, $shown) === 'hidden');
+            }
+            // A group or a step hides every field in it. Its rule may name
+            // a field of its own: the browser reads that one too.
+            if (!$off && isset($r['shown_with'])) {
+                foreach ($r['shown_with'] as $with) {
+                    $given = pg_cf_rule_answers($with, $fields, $value_of);
+                    if ($given !== null && pg_cf_rule_holds($with, $given['by_field']) === false) { $off = true; break; }
+                }
+            }
+            if ($off) {
                 $hidden[$id] = true;
                 $changed = true;
             }
@@ -4038,6 +4158,16 @@ function _pg_cf_type_by_input()
     );
 }
 
+// A control's `_cf.rules` with `shown_with` set to the rules of the groups
+// and the step around it ($with), never to what the control itself carries.
+function _pg_cf_rules_with($rules, $with)
+{
+    $rules = is_array($rules) ? $rules : array();
+    unset($rules['shown_with']);
+    if (!empty($with)) $rules['shown_with'] = array_values($with);
+    return $rules;
+}
+
 // The `_cf` record a control carries, with every key present. `wysiwyg` and
 // `translate` are three-state: null when the control does not say (the field
 // row keeps the flag it has), otherwise true or false. `url_param` is kept as
@@ -4119,7 +4249,13 @@ function _pg_cf_controls($widget_tree, $page_id = 0)
 
     $out = array();
     $roles_taken = array();
-    $walk = function ($n, $legend) use (&$walk, &$out, &$roles_taken, $labels, $by_input, $skip, $tag_of, $page_id) {
+    // The "Other" option a group ends with: field key => the option's text.
+    $others = array();
+    // $with: the rules of the field groups and the step around the node,
+    // outermost first. Only the first container holding step breaks is
+    // stepped, as pg_cf_apply_steps() draws it.
+    $stepped = false;
+    $walk = function ($n, $legend, $with) use (&$walk, &$out, &$roles_taken, &$stepped, &$others, $labels, $by_input, $skip, $tag_of, $page_id) {
         if (!is_array($n)) return;
         $tag = $tag_of($n);
 
@@ -4133,7 +4269,9 @@ function _pg_cf_controls($widget_tree, $page_id = 0)
             }
         }
 
-        if (in_array($tag, array('input', 'select', 'textarea'), true)) {
+        // The text box beside an "Other" option is part of its group,
+        // never a field of its own.
+        if (in_array($tag, array('input', 'select', 'textarea'), true) && !pg_cf_other_is_text($n)) {
             $a    = _pg_cf_node_attrs($n);
             $it   = ($tag === 'input') ? strtolower((string)(isset($a['type']) ? $a['type'] : 'text')) : '';
             $name = pg_cf_clean_field_name(isset($a['name']) ? $a['name'] : '');
@@ -4145,9 +4283,17 @@ function _pg_cf_controls($widget_tree, $page_id = 0)
 
                 $label = '';
                 if ($check) {
-                    if ($legend !== '')                         $label = $legend;
-                    elseif ($cf['label'] !== '')                $label = $cf['label'];
-                    elseif ($id !== '' && isset($labels[$id]))  $label = $labels[$id];
+                    // A table question's row is "Table · Row" (pg_cf_table_row_label()).
+                    $label = pg_cf_table_row_label($legend, $cf['rules']);
+                    if ($label === '') {
+                        if ($legend !== '')                         $label = $legend;
+                        elseif ($cf['label'] !== '')                $label = $cf['label'];
+                        elseif ($id !== '' && isset($labels[$id]))  $label = $labels[$id];
+                    }
+                } elseif ($legend !== '' && $tag === 'select' && pg_cf_rules_are_ranking($cf['rules'])) {
+                    // A ranking's pick lists are one field; each <label for>
+                    // is a place number.
+                    $label = $legend;
                 } else {
                     if ($id !== '' && isset($labels[$id]))      $label = $labels[$id];
                     elseif ($cf['label'] !== '')                $label = $cf['label'];
@@ -4220,7 +4366,7 @@ function _pg_cf_controls($widget_tree, $page_id = 0)
                         'regex_message'   => $cf['validation_message'],
                         // "Not before today" is for a day picker, not a
                         // month or week control that is stored as a date.
-                        'rules'           => pg_cf_rules_clean($cf['rules'], ($type === 'date' && $it !== 'date') ? 'month' : $type),
+                        'rules'           => pg_cf_rules_clean(_pg_cf_rules_with($cf['rules'], $with), ($type === 'date' && $it !== 'date') ? 'month' : $type),
                         'options'         => array(),
                     );
                     // A <select> carries its answers as <option> children.
@@ -4238,7 +4384,11 @@ function _pg_cf_controls($widget_tree, $page_id = 0)
                 }
                 // Each radio / checkbox of the group is one answer of the field,
                 // labelled by its own <label for>.
-                if ($check) {
+                // The "Other" option is no answer of the list: the field
+                // keeps its text as `rules.other`.
+                if ($check && array_key_exists('data-pg-other', $a)) {
+                    if (!isset($others[$key])) $others[$key] = ($id !== '' && isset($labels[$id])) ? $labels[$id] : '';
+                } elseif ($check) {
                     $ov = isset($a['value']) ? (string)$a['value'] : '';
                     if ($ov !== '') {
                         $dup = false;
@@ -4254,9 +4404,29 @@ function _pg_cf_controls($widget_tree, $page_id = 0)
                 }
             }
         }
-        if (!empty($n['children']) && is_array($n['children'])) foreach ($n['children'] as $c) $walk($c, $legend);
+        if (!empty($n['children']) && is_array($n['children'])) {
+            $own = pg_cf_node_group_rule($n);
+            if ($own !== null) $with[] = $own;
+            $steps = false;
+            if (!$stepped && function_exists('pg_cf_step_groups')) {
+                $groups = pg_cf_step_groups($n['children']);
+                $steps = ($groups !== null && !empty($groups['steps']));
+                if ($steps) $stepped = true;
+            }
+            $step_rule = null;
+            foreach ($n['children'] as $c) {
+                if ($steps && pg_cf_is_step_break($c)) {
+                    $step_rule = pg_cf_node_group_rule($c);
+                    continue;
+                }
+                $walk($c, $legend, ($step_rule !== null) ? array_merge($with, array($step_rule)) : $with);
+            }
+        }
     };
-    $walk($widget_tree, '');
+    $walk($widget_tree, '', array());
+    foreach ($others as $key => $other_label) {
+        $out[$key]['rules'] = pg_cf_rules_clean(array_merge($out[$key]['rules'], array('other' => array('label' => $other_label))), $out[$key]['type']);
+    }
     // A star rating's answers are its numbers, whatever the markup holds.
     foreach ($out as $key => $control) {
         $out[$key] = pg_cf_kind_options($control);
@@ -5133,7 +5303,7 @@ function prepare_custom_form($properties)
 
         WHERE
 
-            (page_id = '" . e($page_id) . "')
+            (form_fields.page_id = '" . e($page_id) . "')
 
             $form_type_filter
 
@@ -5367,12 +5537,10 @@ function submit_custom_form($properties)
                     AND (order_item_id = '0')");
             break;
     }
-    // Prepare sql filter in order to get correct fields
-    $form_type_filter = "";
-    // If the page type is express order then we need to add an extra filter for the form type
-    if ($page_type == 'express order') {
-        $form_type_filter .= " AND (form_type = '" . e($form_type) . "')";
-    }
+    // Only the rows of the form's own form_type: an express order page holds
+    // two forms, and a page type change keeps the page's earlier form rows.
+    require_once(PG_FUNCTIONS_DIR . '/includes/forms/field_form.php');
+    $form_type_filter = pg_field_form_page_type_filter($page_type, $form_type);
     // Get fields for this form.
     $fields = db_items("SELECT
 

@@ -364,3 +364,75 @@ function test_campaign_profile_switch_quiet_after_thirty_days()
 	pg_assert_contains('<a href="edit_email_campaign_profile.php?id=4">“Left cart”</a>', $quiet, 'the profiles left, linked');
 	pg_assert_contains('!empty($profile_flows_quiet) ? $profile_flows_html', file_get_contents(PG_FUNCTIONS_DIR . '/messages_automatic.php'), 'drawn under the list');
 }
+
+// Two general-job ticks side by side (the job is not locked against itself)
+// both read no flow for a chain and both switched it: a second flow, live
+// until its head update found the head off, and a second bell line. A tick
+// switches only while it holds the conversion's lock, and reads the state
+// again once it holds it.
+function test_campaign_profile_switch_tick_locked()
+{
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/campaign_profile_switch.php');
+	$tick = substr($source, strpos($source, 'function pg_profile_flow_switch_tick('));
+	$tick = substr($tick, 0, strpos($tick, "\n}\n"));
+	$claim = strpos($tick, 'pg_cron_claim(PG_PROFILE_FLOW_SWITCH_LOCK');
+
+	pg_assert_true($claim !== false, 'the tick claims the lock');
+	pg_assert_true($claim < strpos($tick, 'pg_profile_flow_dry_run('), 'before it plans a chain');
+	pg_assert_true(strpos($tick, 'pg_profile_flow_switch_state()', $claim) !== false, 'the state read again under the lock');
+	pg_assert_true(substr_count($tick, 'pg_cron_release(PG_PROFILE_FLOW_SWITCH_LOCK)') >= 2, 'given back on both ways out');
+}
+
+// Inside the window the profile's campaign is found by the address or by the
+// contact: a profile writes to the order's contact's address, which may not
+// be the billing address the event's person reads; before, such an order
+// caught at the switch was mailed by the profile and by the flow.
+function test_campaign_profile_switch_mailed_person_sql()
+{
+	pg_assert_same("(r.email_address = 'ayse@example.org' OR r.contact_id = '12')", pg_profile_flow_event_person_sql('ayse@example.org', 12));
+	pg_assert_same("(r.email_address = 'ayse@example.org')", pg_profile_flow_event_person_sql('ayse@example.org', 0), 'no contact');
+	pg_assert_same("(r.contact_id = '12')", pg_profile_flow_event_person_sql('', 12), 'no address');
+	pg_assert_same('', pg_profile_flow_event_person_sql('', 0), 'nobody: nothing to find');
+	pg_assert_same("(r.email_address = 'o\\'neil@example.org')", pg_profile_flow_event_person_sql("o'neil@example.org", 0), 'escaped');
+}
+
+// A tick switches at least one chain whatever its plan cost: the budget is
+// counted from before the dry run, and on a site whose plan took the whole
+// second the job gave it, every tick stopped before its first chain and the
+// conversion never went on.
+function test_campaign_profile_switch_tick_moves_on()
+{
+	pg_assert_true(pg_profile_flow_switch_goes_on(100.0, 105.0, 1, 0), 'the first chain even past the budget');
+	pg_assert_true(!pg_profile_flow_switch_goes_on(100.0, 105.0, 1, 1), 'no second one past it');
+	pg_assert_true(pg_profile_flow_switch_goes_on(100.0, 100.5, 1, 3), 'within it');
+
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/campaign_profile_switch.php');
+	$tick = substr($source, strpos($source, 'function pg_profile_flow_switch_tick('));
+	$tick = substr($tick, 0, strpos($tick, "\n}\n"));
+
+	pg_assert_contains('pg_profile_flow_switch_goes_on(', $tick, 'the tick asks it');
+}
+
+// A tick cut between the flow's publish and the head's turning off left
+// the head on; the next tick found the chain switched (its flow carries the
+// profile) and never turned it off, so the profile and the flow both mailed
+// every event from then on. A head of a switched chain still on is turned
+// off by the next tick.
+function test_campaign_profile_switch_head_left_on()
+{
+	$profiles = array(
+		1 => campaign_profile_switch_test_row(1),
+		2 => campaign_profile_switch_test_row(2, array('enabled' => 0)),
+		3 => campaign_profile_switch_test_row(3),
+	);
+
+	pg_assert_same(array(1), pg_profile_flow_heads_left_on(array(1 => 40, 2 => 41), $profiles), 'the switched head still on');
+	pg_assert_same(array(), pg_profile_flow_heads_left_on(array(), $profiles), 'nothing switched');
+	pg_assert_same(array(), pg_profile_flow_heads_left_on(array(9 => 42), $profiles), 'a head gone');
+
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/campaign_profile_switch.php');
+	$tick = substr($source, strpos($source, 'function pg_profile_flow_switch_tick('));
+	$tick = substr($tick, 0, strpos($tick, "\n}\n"));
+
+	pg_assert_contains('pg_profile_flow_heads_left_on(', $tick, 'the tick turns them off');
+}

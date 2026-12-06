@@ -435,10 +435,28 @@ function pg_innodb_table_status($tables)
  */
 function pg_innodb_pending_tables()
 {
+    return pg_innodb_pending_from_status(pg_innodb_table_status(pg_innodb_core_tables()));
+}
+
+/**
+ * The tables of a pg_innodb_table_status() answer that are not on InnoDB
+ * yet, smallest first.
+ *
+ * A table whose engine came back empty is one the server cannot read the
+ * definition of (the Database Engine screen's "unreadable" finding): it is
+ * no MyISAM table, and an ALTER cannot open it either, so it is left out.
+ *
+ * No database access.
+ *
+ * @param array $statuses table => array('engine', 'rows', 'bytes')
+ * @return array table => array('engine', 'rows', 'bytes')
+ */
+function pg_innodb_pending_from_status($statuses)
+{
     $pending = array();
 
-    foreach (pg_innodb_table_status(pg_innodb_core_tables()) as $table => $status) {
-        if ($status['engine'] !== 'innodb') {
+    foreach ((array) $statuses as $table => $status) {
+        if (($status['engine'] !== 'innodb') && ($status['engine'] !== '')) {
             $pending[$table] = $status;
         }
     }

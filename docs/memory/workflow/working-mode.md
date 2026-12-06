@@ -22,7 +22,7 @@ description: Working rules (2026-10-25) for every session: why, one open PR, no 
 - Six very large files take no new feature; `check_pr.php` warns past 50 lines (`large-file-growth-check.md`).
 
 ## When may nobody start a task?
-- While more than 40 PRs are open, drafts and `merge-train/*` PRs not counted (`queue-limit.md`; `CLAUDE.md`, Working mode 8). Checked before the claiming draft PR; finished work is still marked ready.
+- While more than 25 PRs are open, drafts and `merge-train/*` PRs not counted (`queue-limit.md`; `CLAUDE.md`, Working mode 8). Checked before the claiming draft PR; finished work is still marked ready.
 - Only work the merging session can take holds a place: a PR waiting on a decision goes back to draft until it comes (`session-lifecycle.md`, `architect.md`).
 - Each account's coordinator keeps 10 workers working (`coordinator-workers.md`); a ready PR is not one of them, and the queue limit holds for everyone. Two sessions never hold the same plan or the same files.
 

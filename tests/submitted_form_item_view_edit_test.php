@@ -72,3 +72,60 @@ function test_edit_submitted_form_asks_the_item_view_page_access()
 	pg_assert_contains('pg_submitted_form_item_view_edit_refusal(', $source, 'the screen asks the shared rule');
 	pg_assert_contains('check_view_access(', $source, 'with the page\'s folder access');
 }
+
+/**
+ * Who a form item view page with submitter security shows a record to: the
+ * browser session that sent it, the custom form's editors, the record's form
+ * editor and submitter, the account of its contact e-mail and a watcher.
+ */
+function _sf_item_view_facts($overrides = array())
+{
+	return array_merge(array(
+		'session_submitted' => false,
+		'logged_in'         => true,
+		'form_edit_access'  => false,
+		'user_id'           => '30',
+		'submitter_id'      => '20',
+		'form_editor_user_id' => '0',
+		'email_matches'     => false,
+		'watcher'           => false,
+	), $overrides);
+}
+
+function test_item_view_record_visible_without_submitter_security()
+{
+	pg_assert_true(pg_submitted_form_item_view_record_visible(0, _sf_item_view_facts()), 'no submitter security shows the record');
+	pg_assert_true(pg_submitted_form_item_view_record_visible('0', _sf_item_view_facts(array('logged_in' => false))), 'to a visitor too');
+}
+
+function test_item_view_record_visible_with_submitter_security()
+{
+	pg_assert_false(pg_submitted_form_item_view_record_visible(1, _sf_item_view_facts()), 'another member');
+	pg_assert_false(pg_submitted_form_item_view_record_visible('1', _sf_item_view_facts(array('logged_in' => false, 'user_id' => '0', 'submitter_id' => '0'))), 'a visitor, though the record has no submitter account');
+	pg_assert_true(pg_submitted_form_item_view_record_visible(1, _sf_item_view_facts(array('session_submitted' => true, 'logged_in' => false))), 'the session that sent it');
+	pg_assert_true(pg_submitted_form_item_view_record_visible(1, _sf_item_view_facts(array('form_edit_access' => true))), 'an editor of the custom form');
+	pg_assert_true(pg_submitted_form_item_view_record_visible(1, _sf_item_view_facts(array('submitter_id' => '30'))), 'the submitter');
+	pg_assert_true(pg_submitted_form_item_view_record_visible(1, _sf_item_view_facts(array('form_editor_user_id' => '30'))), 'the form editor');
+	pg_assert_true(pg_submitted_form_item_view_record_visible(1, _sf_item_view_facts(array('email_matches' => true))), 'the contact e-mail account');
+	pg_assert_true(pg_submitted_form_item_view_record_visible(1, _sf_item_view_facts(array('watcher' => true))), 'a watcher');
+	pg_assert_false(pg_submitted_form_item_view_record_visible(1, _sf_item_view_facts(array('logged_in' => false, 'submitter_id' => '30', 'watcher' => true))), 'signed out, no account fact counts');
+}
+
+function test_item_view_edit_refuses_a_record_submitter_security_hides()
+{
+	$secured = _sf_item_view_page(array('submitter_security' => '1', 'can_see_record' => false));
+
+	pg_assert_same('denied', pg_submitted_form_item_view_edit_refusal($secured, _sf_item_view_record(), 30), 'editable by any member, but the page hides the record from this one');
+	pg_assert_same('', pg_submitted_form_item_view_edit_refusal(array_merge($secured, array('can_see_record' => true)), _sf_item_view_record(), 30), 'a member the page shows the record to');
+	pg_assert_same('', pg_submitted_form_item_view_edit_refusal(_sf_item_view_page(array('submitter_security' => '0', 'can_see_record' => false)), _sf_item_view_record(), 30), 'without submitter security the record is not asked');
+}
+
+function test_item_view_and_edit_screen_ask_the_same_record_rule()
+{
+	$edit = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/edit_submitted_form.php');
+	pg_assert_contains('form_item_view_pages.submitter_security', $edit, 'the edit screen reads the page\'s submitter security');
+	pg_assert_contains('pg_submitted_form_item_view_sees_record(', $edit, 'and asks whether the page shows the record');
+
+	$view = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/get_form_item_view.php');
+	pg_assert_contains('pg_submitted_form_item_view_sees_record(', $view, 'the page shows the record by the same rule');
+}

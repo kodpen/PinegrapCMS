@@ -39,7 +39,7 @@ const ERP_EFATURA_THRESHOLD_NEAR = 80;
  *                ('web'|'general'), limit, sales, share (whole percent, cut
  *                down so that 79.9 does not read as 80), state
  *                ('reached'|'near'|'below'), deadline (Y-m-d the move falls
- *                due if the threshold is reached this year)
+ *                due if the threshold is reached this year), year
  */
 function erp_efatura_threshold_rows($sales, $limits, $year)
 {
@@ -73,6 +73,7 @@ function erp_efatura_threshold_rows($sales, $limits, $year)
             'share'    => intdiv($amount * 100, $limit),
             'state'    => $state,
             'deadline' => $deadline,
+            'year'     => (int) $year,
         );
     }
 
@@ -101,6 +102,54 @@ function erp_efatura_threshold_worst($rows)
     }
 
     return $worst;
+}
+
+/**
+ * The calendar years the tile weighs on a day: before 1 July the year before
+ * too, because a threshold reached in it falls due on 1 July of this year and
+ * the warning must stay until then. Pure.
+ *
+ * @param string $today  Y-m-d, site time zone
+ *
+ * @return int[]  the years, the earlier first
+ */
+function erp_efatura_threshold_years($today)
+{
+    $year = (int) substr((string) $today, 0, 4);
+    $month = (int) substr((string) $today, 5, 2);
+
+    return ($month < 7) ? array($year - 1, $year) : array($year);
+}
+
+/**
+ * The tile's rows on a day: this year weighed as it goes (near or reached),
+ * and, before 1 July, the year before with only its reached thresholds, each
+ * with its own year and deadline. A threshold only near in a year that is
+ * over gets no row: that year can no longer reach it. Pure.
+ *
+ * @param array  $sales_by_year  year => erp_efatura_threshold_sales() sums
+ * @param array  $limits         erp_efatura_threshold_limits()
+ * @param string $today          Y-m-d, site time zone
+ *
+ * @return array  erp_efatura_threshold_rows() rows, the earlier year first
+ */
+function erp_efatura_threshold_day_rows($sales_by_year, $limits, $today)
+{
+    $years = erp_efatura_threshold_years($today);
+    $current = (int) end($years);
+    $rows = array();
+
+    foreach ($years as $year) {
+        $sales = $sales_by_year[$year] ?? array();
+
+        foreach (erp_efatura_threshold_rows(is_array($sales) ? $sales : array(), $limits, $year) as $row) {
+            if (($year === $current) || ($row['state'] === 'reached')) {
+                $rows[] = $row;
+            }
+        }
+    }
+
+    return $rows;
 }
 
 /**
@@ -181,9 +230,32 @@ function erp_efatura_threshold_forget_status()
 }
 
 /**
+ * One order's sale as a SQL expression over the orders row, in base minor
+ * units and without VAT (the whole sale less its tax): an order charged in another currency (a marketplace order, a
+ * market's cart) keeps its amounts in that currency and is taken at its own
+ * rate (pg_order_base_sql_build()). Pure.
+ *
+ * @param string $base   BASE_CURRENCY_CODE
+ * @param bool   $ready  pg_order_charged_ready()
+ *
+ * @return string  SQL
+ */
+function erp_efatura_threshold_sale_sql($base, $ready)
+{
+    // The gift card part is what the cards really gave: gift_card_discount
+    // keeps what was asked of a card whose redemption failed at checkout.
+    // Gross sales are counted without VAT, so the order's tax (kept in the
+    // same currency, converted at the same rate) comes off. Cast to SIGNED:
+    // an unsigned term next to a negative total makes the sum an
+    // out-of-range error under strict SQL, and tax is NULL on old orders.
+    return pg_order_base_sql_build('(orders.total + CAST(' . pg_order_gift_card_redeemed_sql('orders.id') . ' AS SIGNED) - CAST(COALESCE(orders.tax, 0) AS SIGNED))', $base, $ready, 'orders');
+}
+
+/**
  * Gross sales of a calendar year, from the orders: complete and exported
- * ones (erp_order_billable_statuses()), in the base currency the order totals
- * are kept in, the whole sale (total and the part a gift card paid). Sales
+ * ones (erp_order_billable_statuses()), in base units at each order's own
+ * rate, the whole sale without VAT (total and the part gift cards really
+ * paid, less the tax). Sales
  * over the internet leave counter sales out and keep marketplace orders;
  * every sale keeps them all. Invoices written in the ERP without an order are
  * not sales of the shop and are not counted.
@@ -198,9 +270,7 @@ function erp_efatura_threshold_sales($year)
     $from = mktime(0, 0, 0, 1, 1, $year);
     $to = mktime(0, 0, 0, 1, 1, $year + 1);
 
-    // gift_card_discount is UNSIGNED: added to a signed total as it is, a
-    // negative total makes the sum an out-of-range error under strict SQL.
-    $sale = "(total + CAST(gift_card_discount AS SIGNED))";
+    $sale = erp_efatura_threshold_sale_sql(defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : '', pg_order_charged_ready());
 
     // A site whose orders have no type yet sells only on its own site.
     $web = pg_schema_has('orders', 'type') ? "CASE WHEN type <> 'local' THEN " . $sale . " ELSE 0 END" : $sale;
@@ -221,48 +291,76 @@ function erp_efatura_threshold_sales($year)
 }
 
 /**
- * The year so far weighed against the thresholds. The sums are kept for a day
- * in data/temp (a cache the cleanup may delete): they move slowly and the
- * warning is about a deadline half a year away, so one read a day is enough.
+ * The thresholds weighed on today's date (erp_efatura_threshold_day_rows()):
+ * this year so far and, until 1 July, the year before. The sums are kept for
+ * a day per year in data/temp (a cache the cleanup may delete): they move
+ * slowly and the warning is about a deadline months away, so one read a day
+ * is enough. The file holds sums without VAT; the older
+ * erp_efatura_threshold.json held them with VAT and is never read.
  *
  * @param bool $fresh  read the orders again whatever the cache holds
  *
- * @return array  year, at (when the sums were read), sales, rows, worst
+ * @return array  year (this year), at (when this year's sums were read),
+ *                sales (this year's), rows, worst
  */
 function erp_efatura_threshold_report($fresh = false)
 {
-    $year = (int) date('Y');
-    $file = PG_FUNCTIONS_DIR . '/data/temp/erp_efatura_threshold.json';
-    $sales = null;
-    $at = 0;
+    $today = date('Y-m-d');
+    $years = erp_efatura_threshold_years($today);
+    $year = (int) end($years);
+    $file = PG_FUNCTIONS_DIR . '/data/temp/erp_efatura_threshold_net.json';
+    $cached = array();
 
     if (!$fresh && is_file($file)) {
-        $cached = json_decode((string) @file_get_contents($file), true);
+        $read = json_decode((string) @file_get_contents($file), true);
 
-        if (is_array($cached) && ((int) ($cached['year'] ?? 0) === $year)
-            && ((time() - (int) ($cached['at'] ?? 0)) < 86400) && is_array($cached['sales'] ?? null)) {
-            $sales = $cached['sales'];
-            $at = (int) $cached['at'];
+        if (is_array($read) && is_array($read['years'] ?? null)) {
+            $cached = $read['years'];
         }
     }
 
-    if ($sales === null) {
-        $sales = erp_efatura_threshold_sales($year);
+    $keep = array();
+    $sales_by_year = array();
+    $read_now = false;
+    $at = 0;
 
-        if ($sales === false) {
-            $sales = array('web' => 0, 'all' => 0);
+    foreach ($years as $each) {
+        $entry = $cached[$each] ?? null;
+
+        if (is_array($entry) && is_array($entry['sales'] ?? null)
+            && ((time() - (int) ($entry['at'] ?? 0)) < 86400)) {
+            $keep[$each] = array('at' => (int) $entry['at'], 'sales' => $entry['sales']);
         } else {
-            $at = time();
-            @file_put_contents($file, json_encode(array('year' => $year, 'at' => $at, 'sales' => $sales)), LOCK_EX);
+            $sales = erp_efatura_threshold_sales($each);
+
+            // A failed read counts nothing and is not cached.
+            if ($sales === false) {
+                $sales_by_year[$each] = array('web' => 0, 'all' => 0);
+                continue;
+            }
+
+            $keep[$each] = array('at' => time(), 'sales' => $sales);
+            $read_now = true;
         }
+
+        $sales_by_year[$each] = $keep[$each]['sales'];
     }
 
-    $rows = erp_efatura_threshold_rows($sales, erp_efatura_threshold_limits(), $year);
+    // Only the years weighed today are kept: the year before drops out on 1 July.
+    if ($read_now) {
+        @file_put_contents($file, json_encode(array('years' => $keep)), LOCK_EX);
+    }
+
+    if (isset($keep[$year])) {
+        $at = $keep[$year]['at'];
+    }
+
+    $rows = erp_efatura_threshold_day_rows($sales_by_year, erp_efatura_threshold_limits(), $today);
 
     return array(
         'year'  => $year,
         'at'    => $at,
-        'sales' => $sales,
+        'sales' => $sales_by_year[$year],
         'rows'  => $rows,
         'worst' => erp_efatura_threshold_worst($rows),
     );

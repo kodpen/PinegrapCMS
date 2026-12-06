@@ -9,7 +9,9 @@ module: commerce_settings_fold
 
 ## What does each row say closed?
 - Store: "Next order number 10234 · tax-exempt orders allowed" (the second part only with Tax and Allow tax-exempt on), pill On.
-- Payment methods: the methods on by name, in the checkout's order (the card gateway's name or "Cards", PayPal Express Checkout, Pay with iyzico, the redirect drivers, Offline payments). None on: "No payment method is on", amber "None", attention. A card gateway chosen whose keys are not all on Connections: "Connect {gateway} in Connections", amber "Not connected", attention.
+- Payment methods: the methods on by name, in the checkout's order (the card gateway's name or "Cards", PayPal Express Checkout, Pay with iyzico, the redirect drivers, Offline payments). None on: "No payment method is on", amber "None", attention.
+- Payment methods needing keys: a method switched on whose keys are not all on Connections (the card gateway, PayPal Express Checkout, Pay with iyzico on iyzico's keys, a redirect driver such as PayTR): "Connect {name} in Connections" for the first in the checkout's order, amber "Not connected", attention (`pg_commerce_fold_unconnected()`).
+- Disconnect on a page keeps the switch on; before the 2026-12-06 hunt (#13889) only the card gateway was read and a disconnected PayTR showed as working.
 - Shipping: "Off" with its switch off; else "One recipient an order" / "Several recipients an order", then the carriers connected (`pg_carrier_api_connected()`, `pg_label_ready()`).
 - Address autocomplete: the provider's name (`pg_addr_provider()`), or "Off". Stock locations: "3 locations, 1 off", "1 location", or "Not in use"; no pill.
 - Gift cards: "Accepted, valid 365 days", "Accepted, never expire", "Off". Rewards: "On: 100 points to the goal", "Off".

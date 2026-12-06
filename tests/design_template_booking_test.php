@@ -57,7 +57,7 @@ function test_design_template_booking_shipped_templates()
 			pg_assert_true(count(pg_design_template_booking($tpl)['hours']) > 0, $id . ': weekly hours are read');
 		}
 	}
-	pg_assert_same(20, $placing, 'twenty templates place the booking widget');
+	pg_assert_same(22, $placing, 'twenty-two templates place the booking widget');
 }
 
 function test_design_template_booking_places_widget()

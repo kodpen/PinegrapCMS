@@ -3,7 +3,7 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Workspace - the "Complete with an assistant" box of a flow (kind assist).
- * The box hands an assistant (Pinegrap AI or a model assistant the flow's
+ * The box hands an assistant (Pinegrap AI, Claude or a model assistant the flow's
  * editor may use) a job: an instruction, filled with the run's values, the
  * memory entries it reads whole, and one record or a list of records to look
  * at. The assistant proposes changes that a person decides on the work card
@@ -38,15 +38,24 @@ define('WS_ASSIST_RECORDS_DEFAULT', 20);
 define('WS_ASSIST_STEPS_SINGLE', 12);
 define('WS_ASSIST_STEPS_RECORD', 6);
 
-/** Changes one job may propose. */
+/** Changes one job may propose: by default, and at most. */
 define('WS_ASSIST_CHANGES_DEFAULT', 20);
+define('WS_ASSIST_CHANGES_MAX', 200);
 
-/** Seconds a job may work in one run; what is left waits for the next. */
+/** Seconds a job may work in one run: by default, at least and at most; what is left waits for the next. */
 define('WS_ASSIST_TIME', 1800);
+define('WS_ASSIST_TIME_MIN', 60);
+define('WS_ASSIST_TIME_MAX', 7200);
+
+/** Tokens a box's own budget may name for a model assistant, at most. */
+define('WS_ASSIST_TOKENS_MAX', 10000000);
 
 /** Hours a decision stays open: by default, and at most. */
 define('WS_ASSIST_CLOSES_DEFAULT', 24);
 define('WS_ASSIST_CLOSES_MAX', 720);
+
+/** People a box may name as the ones who decide on its proposals. */
+define('WS_ASSIST_DECIDERS_MAX', 10);
 
 /** Memory entries one box may name, and filters one list may hold. */
 define('WS_ASSIST_MEMORY_ENTRIES_MAX', 20);
@@ -113,6 +122,7 @@ function ws_step_assist_outputs()
         $value('answer', 'text', lang('The assistant\'s last answer')),
         $value('error', 'text', lang('Why it failed')),
         $value('card', 'number', lang('Work card message')),
+        $value('checks', 'text', lang('Checks of each record, a line each')),
     );
 }
 
@@ -122,9 +132,13 @@ function ws_step_assist_outputs()
  * are read by a job over a list. Pure.
  *
  * @param array $config
- * @return array assistant, mode, instruction, memory (kind, ids, tag),
+ * @return array assistant, fallback (assistant, after), second (assistant),
+ *               mode, instruction, memory (kind, ids, tag),
  *               channel_id, source, filters, resume, per_run, skip_same,
- *               closes_in
+ *               closes_in, areas, scope, never, tier3, and the Limits
+ *               tab's changes_max, time (seconds), steps, tokens (kind,
+ *               value), overlap, hours (days, from, to), live, quiet_nothing,
+ *               deciders (kind, ids, need), on_close, partial
  */
 function ws_step_assist_normalize($config)
 {
@@ -139,11 +153,13 @@ function ws_step_assist_normalize($config)
         return ($value === null) ? $default : (($value === true) || ($value === 1) || ($value === '1'));
     };
     $mode = (string) ($config['mode'] ?? '');
+    $mode = in_array($mode, ws_step_assist_modes(), true) ? $mode : 'single';
 
-    // A Pinegrap AI or a model assistant, by its request key.
+    // Pinegrap AI, Claude, a model assistant, an app agent or an MCP agent,
+    // by its request key.
     $assistant = is_string($config['assistant'] ?? null) ? trim($config['assistant']) : '';
 
-    if (($assistant !== 'ai') && !preg_match('/^model:[1-9][0-9]{0,9}$/', $assistant)) {
+    if (($assistant !== 'ai') && ($assistant !== 'claude') && !preg_match('/^(model|agent|mcp):[1-9][0-9]{0,9}$/', $assistant)) {
         $assistant = '';
     }
 
@@ -166,7 +182,10 @@ function ws_step_assist_normalize($config)
 
     return array(
         'assistant'   => $assistant,
-        'mode'        => in_array($mode, ws_step_assist_modes(), true) ? $mode : 'single',
+        // "If it does not answer" and "Second pair of eyes" (assist_second.php).
+        'fallback'    => ws_step_assist_fallback_normalize($config['fallback'] ?? null, $assistant),
+        'second'      => ws_step_assist_second_normalize($config['second'] ?? null, $assistant),
+        'mode'        => $mode,
         'instruction' => ws_flow_lines($config['instruction'] ?? '', WS_ASSIST_INSTRUCTION_MAX),
         'memory'      => array('kind' => $kind, 'ids' => $ids, 'tag' => $tag),
         'channel_id'  => $number($config['channel_id'] ?? 0),
@@ -178,7 +197,193 @@ function ws_step_assist_normalize($config)
         'per_run'     => $within($config['per_run'] ?? '', WS_ASSIST_RECORDS_DEFAULT, 1, WS_ASSIST_RECORDS_MAX),
         'skip_same'   => $flag($config['skip_same'] ?? null, true),
         'closes_in'   => $within($config['closes_in'] ?? '', WS_ASSIST_CLOSES_DEFAULT, 1, WS_ASSIST_CLOSES_MAX),
+        // The Permissions tab (assist_areas.php): a level for each area,
+        // what an area is narrowed to, the box's "Do not touch" records.
+        'areas'       => ws_assist_areas_normalize($config['areas'] ?? null),
+        'scope'       => ws_assist_scope_normalize($config['scope'] ?? null),
+        'never'       => ws_assist_never_normalize($config['never'] ?? null),
+        // "Changes that cannot be undone" (tier 3: a deletion, a price, an
+        // order's status): off unless chosen.
+        'tier3'       => $flag($config['tier3'] ?? null, false),
+        // The Limits tab: what a job may do in one run before it stops and
+        // reports what it did; the constants are the defaults and bounds.
+        'changes_max' => $within($config['changes_max'] ?? '', WS_ASSIST_CHANGES_DEFAULT, 1, WS_ASSIST_CHANGES_MAX),
+        'time'        => $within($config['time'] ?? '', WS_ASSIST_TIME, WS_ASSIST_TIME_MIN, WS_ASSIST_TIME_MAX),
+        'steps'       => $within($config['steps'] ?? '', ($mode === 'list') ? WS_ASSIST_STEPS_RECORD : WS_ASSIST_STEPS_SINGLE, 2, WS_ASSIST_STEPS_SINGLE),
+        'tokens'      => ws_step_assist_tokens_normalize($config['tokens'] ?? null),
+        'overlap'     => (($config['overlap'] ?? '') === 'queue') ? 'queue' : 'skip',
+        'hours'       => ws_step_assist_hours_normalize($config['hours'] ?? null),
+        // "Show progress live on the card", "No card when there is nothing
+        // to do".
+        'live'          => $flag($config['live'] ?? null, true),
+        'quiet_nothing' => $flag($config['quiet_nothing'] ?? null, false),
+        // Who decides on the rows that propose, what the end of the decision
+        // time does, and whether part of a job's proposals is applied when
+        // the rest is refused. A box saved before has the flow's owner,
+        // Close and Go on with the approved: what it did then.
+        'deciders'    => ws_step_assist_deciders_normalize($config['deciders'] ?? null),
+        'on_close'    => (($config['on_close'] ?? '') === 'apply') ? 'apply' : 'dismiss',
+        'partial'     => (($config['partial'] ?? '') === 'none') ? 'none' : 'go',
+        // "Sources it may look at" (assist_outside.php): the web addresses
+        // its job may read, the MCP servers whose reading tools it is given,
+        // the assistant's own web search.
+        'web'         => ws_assist_outside_web_normalize($config['web'] ?? null),
+        'mcp'         => ws_assist_outside_mcp_normalize($config['mcp'] ?? null),
+        'web_search'  => $flag($config['web_search'] ?? null, false),
+        // "Keep working notes" (assist_notes.php).
+        'notes'       => $flag($config['notes'] ?? null, true),
+        // The instruction's checklist, its lines starting with "[ ]"
+        // (assist_record_new.php).
+        'checks'      => function_exists('ws_assist_checklist') ? ws_assist_checklist($config['instruction'] ?? '') : array(),
+        // "May publish" and the New page row's template page
+        // (assist_page_new.php): off, and none, unless chosen.
+        'publish'     => $flag($config['publish'] ?? null, false),
+        'template'    => $number($config['template'] ?? 0),
     );
+}
+
+/**
+ * "Who decides on rows that propose" as kept: the flow's owner (the person
+ * the flow runs for), chosen people (one of them is enough, or every one of
+ * them approves), or everyone who writes in the report channel and may
+ * change the record. Chosen with nobody named is the flow's owner. Pure.
+ *
+ * @param mixed $deciders
+ * @return array kind owner|chosen|channel, ids int[], need one|all
+ */
+function ws_step_assist_deciders_normalize($deciders)
+{
+    $deciders = is_array($deciders) ? $deciders : array();
+    $kind = (string) ($deciders['kind'] ?? '');
+    $kind = in_array($kind, array('owner', 'chosen', 'channel'), true) ? $kind : 'owner';
+    $ids = array();
+
+    foreach ((($kind === 'chosen') && is_array($deciders['ids'] ?? null)) ? $deciders['ids'] : array() as $id) {
+        $id = (is_int($id) || (is_string($id) && ctype_digit($id))) ? (int) $id : 0;
+
+        if (($id > 0) && !in_array($id, $ids, true) && (count($ids) < WS_ASSIST_DECIDERS_MAX)) {
+            $ids[] = $id;
+        }
+    }
+
+    if (($kind === 'chosen') && empty($ids)) {
+        $kind = 'owner';
+    }
+
+    $need = (($kind === 'chosen') && (($deciders['need'] ?? '') === 'all') && (count($ids) > 1)) ? 'all' : 'one';
+
+    return array('kind' => $kind, 'ids' => $ids, 'need' => $need);
+}
+
+/**
+ * The box's token budget as kept: none (the day's and the month's counters
+ * only), a share in percent of Pinegrap AI's daily allowance, or a number of
+ * tokens for any other assistant. Pure.
+ *
+ * @param mixed $tokens
+ * @return array kind none|share|number, value
+ */
+function ws_step_assist_tokens_normalize($tokens)
+{
+    $kind = is_array($tokens) ? (string) ($tokens['kind'] ?? '') : '';
+    $value = is_array($tokens) ? ($tokens['value'] ?? 0) : 0;
+    $value = (is_int($value) || (is_string($value) && ctype_digit($value))) ? (int) $value : 0;
+
+    if (($kind === 'share') && ($value >= 1)) {
+        return array('kind' => 'share', 'value' => min(100, $value));
+    }
+
+    if (($kind === 'number') && ($value >= 1)) {
+        return array('kind' => 'number', 'value' => min(WS_ASSIST_TOKENS_MAX, $value));
+    }
+
+    return array('kind' => 'none', 'value' => 0);
+}
+
+/**
+ * "Hours changes may be applied" as kept: the days of the week (1 Monday to
+ * 7 Sunday) and the window from, to as HH:MM in the site's time zone. The
+ * same time twice is the whole day; a window whose end comes before its
+ * start runs over midnight. Every day, all day, unless chosen. Pure.
+ *
+ * @param mixed $hours
+ * @return array days int[], from, to
+ */
+function ws_step_assist_hours_normalize($hours)
+{
+    $hours = is_array($hours) ? $hours : array();
+    $days = array();
+
+    foreach ((is_array($hours['days'] ?? null) ? $hours['days'] : array(1, 2, 3, 4, 5, 6, 7)) as $day) {
+        $day = (is_int($day) || (is_string($day) && ctype_digit($day))) ? (int) $day : 0;
+
+        if (($day >= 1) && ($day <= 7) && !in_array($day, $days, true)) {
+            $days[] = $day;
+        }
+    }
+
+    sort($days);
+    $time = function ($value) {
+        return (is_string($value) && preg_match('/^([01][0-9]|2[0-3]):[0-5][0-9]$/', $value)) ? $value : '00:00';
+    };
+
+    return array('days' => $days, 'from' => $time($hours['from'] ?? ''), 'to' => $time($hours['to'] ?? ''));
+}
+
+/**
+ * Whether a change may be applied at this moment by the box's hours: the
+ * day is one of its days and the time inside its window, in the zone PHP
+ * runs in (the site's). Pure.
+ *
+ * @param array $hours ws_step_assist_hours_normalize()
+ * @param int   $now
+ * @return bool
+ */
+function ws_step_assist_hours_open($hours, $now)
+{
+    $hours = ws_step_assist_hours_normalize($hours);
+    $day = (int) date('N', (int) $now);
+    $minute = (int) date('G', (int) $now) * 60 + (int) date('i', (int) $now);
+    $from = (int) substr($hours['from'], 0, 2) * 60 + (int) substr($hours['from'], 3, 2);
+    $to = (int) substr($hours['to'], 0, 2) * 60 + (int) substr($hours['to'], 3, 2);
+
+    if ($from === $to) {
+        return in_array($day, $hours['days'], true);
+    }
+
+    // A window over midnight belongs to the day it starts on.
+    if ($from > $to) {
+        if ($minute >= $from) {
+            return in_array($day, $hours['days'], true);
+        }
+
+        return ($minute < $to) && in_array(($day === 1) ? 7 : ($day - 1), $hours['days'], true);
+    }
+
+    return ($minute >= $from) && ($minute < $to) && in_array($day, $hours['days'], true);
+}
+
+/**
+ * The tokens one job of the box may spend, 0 for no budget of its own: a
+ * share of Pinegrap AI's daily allowance (none while the licence names no
+ * limit), or the number set for a model assistant. Pure.
+ *
+ * @param array      $tokens    ws_step_assist_tokens_normalize()
+ * @param string     $assistant ai or model:<id>
+ * @param array|null $quota     pg_ai_quota()
+ * @return int
+ */
+function ws_step_assist_tokens_budget($tokens, $assistant, $quota)
+{
+    $tokens = ws_step_assist_tokens_normalize($tokens);
+
+    if ((string) $assistant === 'ai') {
+        $limit = (is_array($quota) && !empty($quota['enabled'])) ? (int) ($quota['limit'] ?? 0) : 0;
+
+        return (($tokens['kind'] === 'share') && ($limit > 0)) ? max(1, (int) floor($limit * $tokens['value'] / 100)) : 0;
+    }
+
+    return ($tokens['kind'] === 'number') ? $tokens['value'] : 0;
 }
 
 /**
@@ -243,11 +448,13 @@ function ws_step_assist_key_job($key)
 
 /**
  * The assistants the box offers a person: Pinegrap AI while it is set up,
- * and each model assistant allowed in a channel the person may write in
- * (ws_step_agent_form_list()). No other kind.
+ * each model assistant allowed in a channel the person may write in
+ * (ws_step_agent_form_list()), and Claude, dimmed with its reason (off)
+ * while the site's Claude connection is not set up (assist_claude.php).
+ * No other kind.
  *
  * @param array $viewer
- * @return array key => key, name, icon, meta (a counter, '' for none)
+ * @return array key => key, name, icon, meta (a counter, '' for none), off ('' when it may be chosen)
  */
 function ws_step_assist_assistants($viewer)
 {
@@ -261,15 +468,26 @@ function ws_step_assist_assistants($viewer)
             $meta = lang(array('string' => '{var:1} / {var:2} tokens today', 'vars' => array(number_format((int) $quota['used']), number_format((int) $quota['limit']))));
         }
 
-        $out['ai'] = array('key' => 'ai', 'name' => 'Pinegrap AI', 'icon' => 'bi-stars', 'meta' => $meta);
+        $out['ai'] = array('key' => 'ai', 'name' => 'Pinegrap AI', 'icon' => 'bi-stars', 'meta' => $meta, 'off' => '');
     }
 
     $allowed = array_column(function_exists('ws_step_agent_form_list') ? ws_step_agent_form_list($viewer) : array(), 'id');
 
     foreach ((function_exists('ws_agent_assistants') ? ws_agent_assistants() : array()) as $key => $assistant) {
         if ((strpos((string) $key, 'model:') === 0) && in_array((int) ($assistant['agent_id'] ?? 0), $allowed, true)) {
-            $out[$key] = array('key' => (string) $key, 'name' => (string) $assistant['name'], 'icon' => 'bi-robot', 'meta' => '');
+            $out[$key] = array('key' => (string) $key, 'name' => (string) $assistant['name'], 'icon' => 'bi-robot', 'meta' => '', 'off' => '');
         }
+    }
+
+    $claude = function_exists('ws_assist_claude_offered') ? ws_assist_claude_offered() : null;
+
+    if ($claude) {
+        $out['claude'] = $claude;
+    }
+
+    // App agents with their tier and state, MCP agents (assist_agents.php).
+    if (function_exists('ws_assist_agents_offered')) {
+        $out += ws_assist_agents_offered($viewer);
     }
 
     return $out;
@@ -310,7 +528,8 @@ function ws_step_assist_memory_offered($viewer, $limit = 200)
  * jobs' tables, else the assistants and the memory entries to choose from.
  *
  * @param array $viewer
- * @return array|false assistants, memory, records_max, sources, filters
+ * @return array|false assistants, memory, records_max, sources, filters,
+ *                     look_days, permissions, outside, ready
  */
 function ws_step_assist_form($viewer)
 {
@@ -326,9 +545,25 @@ function ws_step_assist_form($viewer)
         'assistants'  => array_values(ws_step_assist_assistants($viewer)),
         'memory'      => ws_step_assist_memory_offered($viewer),
         'records_max' => WS_ASSIST_RECORDS_MAX,
+        // The Limits tab's bounds (ws_step_assist_normalize()).
+        'limits'      => array(
+            'changes_max' => WS_ASSIST_CHANGES_MAX,
+            'time_min'    => (int) (WS_ASSIST_TIME_MIN / 60),
+            'time_max'    => (int) (WS_ASSIST_TIME_MAX / 60),
+            'steps_max'   => WS_ASSIST_STEPS_SINGLE,
+            'tokens_max'  => WS_ASSIST_TOKENS_MAX,
+            'closes_max'  => WS_ASSIST_CLOSES_MAX,
+        ),
         'sources'     => $list['sources'],
         'filters'     => $list['filters'],
         'look_days'   => WS_ASSIST_LOOK_DAYS_DEFAULT,
+        // The Permissions tab: areas, levels, presets, the site's list.
+        'permissions' => ws_assist_areas_offer($viewer),
+        // "Sources it may look at" on the Job tab (assist_outside.php).
+        'outside'     => ws_assist_outside_offer(),
+        // The menu "Ready instructions" over the instruction
+        // (flow_templates_assist.php).
+        'ready'       => ws_assist_ready_instructions(),
     );
 }
 
@@ -361,7 +596,7 @@ function ws_step_assist_check($viewer, $config)
 
     $assistants = ws_step_assist_assistants($viewer);
 
-    if (!isset($assistants[$config['assistant']])) {
+    if (!isset($assistants[$config['assistant']]) || ((string) ($assistants[$config['assistant']]['off'] ?? '') !== '')) {
         return $fail(lang('You may not use that assistant here, or it is switched off.'));
     }
 
@@ -391,13 +626,29 @@ function ws_step_assist_check($viewer, $config)
         return $fail($records);
     }
 
+    // Nor an area the Permissions tab turns off.
+    if (($config['mode'] === 'list') && (ws_assist_area_level($config['areas'], (string) $sources[$config['source']]['type'], 'read') === 'off')) {
+        return $fail(lang('The records it goes through are in an area turned off on the Permissions tab.'));
+    }
+
+    // The site may send outside assistants nothing, or only chosen areas:
+    // a list whose records lie outside them would read nothing.
+    $outside = ws_assist_site_outside_refusal(ws_assist_site_settings(), $config['assistant'], (string) $assistants[$config['assistant']]['name'],
+        ($config['mode'] === 'list') ? (string) $sources[$config['source']]['type'] : null);
+
+    if ($outside !== '') {
+        return $fail($outside);
+    }
+
     $model = (strpos($config['assistant'], 'model:') === 0) && function_exists('ws_model_agent_row') ? ws_model_agent_row(ws_model_agent_id_of($config['assistant'])) : null;
 
     // And a kind the job's gate lets it read: the assistant's application
     // must hold the read scope of the source's records.
     if ($config['mode'] === 'list') {
         $source = $sources[$config['source']];
-        $unread = ws_step_assist_source_refusal((string) $assistants[$config['assistant']]['name'], (string) $source['label'], (string) $source['type'], ws_step_assist_readable($viewer, $model));
+        $readable = ($config['assistant'] === 'claude') ? ws_assist_claude_readable($viewer)
+            : ((ws_assist_agents_kind($config['assistant']) !== '') ? ws_assist_agents_readable($config['assistant'], $viewer) : ws_step_assist_readable($viewer, $model));
+        $unread = ws_step_assist_source_refusal((string) $assistants[$config['assistant']]['name'], (string) $source['label'], (string) $source['type'], $readable);
 
         if ($unread !== '') {
             return $fail($unread);
@@ -405,9 +656,17 @@ function ws_step_assist_check($viewer, $config)
     }
 
     // The assistant is asked in the report channel, so it must be allowed
-    // there: Pinegrap AI by the channel's rule, a model assistant by its row.
-    $allowed = $model ? ws_model_channel_allowed($model, $channel) : (($config['assistant'] === 'ai') && ws_ai_channel_allowed($channel));
+    // there.
+    $allowed = ws_step_assist_channel_allowed($config['assistant'], $model, $channel);
     $refusal = ws_step_assist_channel_refusal((string) $assistants[$config['assistant']]['name'], (string) $channel['name'], $allowed);
+
+    if ($refusal !== '') {
+        return $fail($refusal);
+    }
+
+    // "If it does not answer" and "Second pair of eyes" by the same rules
+    // (assist_second.php).
+    $refusal = ws_assist_second_refusal($config, $assistants, $channel, ($config['mode'] === 'list') ? (string) $sources[$config['source']]['type'] : null);
 
     if ($refusal !== '') {
         return $fail($refusal);
@@ -463,6 +722,34 @@ function ws_step_assist_source_refusal($assistant, $label, $type, $readable)
     }
 
     return lang(array('string' => '{var:1} may not read {var:2}: its application has no permission for these records.', 'vars' => array((string) $assistant, (string) $label)));
+}
+
+/**
+ * May the assistant be asked in the report channel: Pinegrap AI by the
+ * channel's rule, Claude by the channel's Claude access, a model assistant
+ * by its row.
+ *
+ * @param string     $assistant ai, claude or model:<id>
+ * @param array|null $model     the model assistant's row
+ * @param array      $channel
+ * @return bool
+ */
+function ws_step_assist_channel_allowed($assistant, $model, $channel)
+{
+    if ($model) {
+        return ws_model_channel_allowed($model, $channel);
+    }
+
+    if ((string) $assistant === 'claude') {
+        return function_exists('ws_claude_channel_allowed') && ws_claude_channel_allowed($channel);
+    }
+
+    // An app agent by its channel-agent row, an MCP agent as Pinegrap AI.
+    if (function_exists('ws_assist_agents_kind') && (ws_assist_agents_kind($assistant) !== '')) {
+        return ws_assist_agents_channel_allowed((string) $assistant, $channel);
+    }
+
+    return ((string) $assistant === 'ai') && ws_ai_channel_allowed($channel);
 }
 
 /**

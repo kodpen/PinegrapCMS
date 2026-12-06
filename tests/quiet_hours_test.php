@@ -57,6 +57,21 @@ function test_quiet_hours_keep_their_clock_times_when_the_clock_changes()
 	pg_assert_same(9 * 3600, pg_quiet_hours_left($setting, $zone, 31, quiet_hours_test_at('2026-10-24 23:00', $zone)));
 }
 
+// A range whose end falls in the hour the clock skips ends when the clock
+// jumps past it, not an hour after the end.
+function test_quiet_hours_end_in_the_skipped_hour()
+{
+	$zone = 'Europe/Berlin';
+
+	// 29 March 2026: 02:00 becomes 03:00, so 02:30 never comes and the
+	// range is over at 03:00 local, two hours after 01:00.
+	pg_assert_same(3600, pg_quiet_hours_left('{"start":"00:00","end":"02:30"}', $zone, 31, quiet_hours_test_at('2026-03-29 01:00', $zone)));
+	// The same with the range over midnight.
+	pg_assert_same(3600, pg_quiet_hours_left('{"start":"23:00","end":"02:15"}', $zone, 31, quiet_hours_test_at('2026-03-29 01:00', $zone)));
+	// Havana skips midnight itself: 00:00 becomes 01:00 on 8 March 2026.
+	pg_assert_same(3600, pg_quiet_hours_left('{"start":"22:00","end":"00:00"}', 'America/Havana', 31, quiet_hours_test_at('2026-03-07 23:00', 'America/Havana')));
+}
+
 function test_quiet_hours_equal_start_and_end_are_off()
 {
 	pg_assert_same(null, pg_quiet_hours_decode('{"start":"09:00","end":"09:00","off_days":1}'));
@@ -208,4 +223,33 @@ function quiet_hours_test_load_api()
 	require_once(PG_FUNCTIONS_DIR . '/includes/api/schema.php');
 	require_once(PG_FUNCTIONS_DIR . '/includes/api/scopes.php');
 	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api.php');
+}
+
+// A refused time puts the focus in the box drawn after the hidden time input
+// (pg_fields.js), where the person types: focus() on the hidden store does
+// nothing.
+function test_quiet_hours_part_focuses_the_drawn_box()
+{
+	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$start = strpos($js, 'function quietHoursPart()');
+
+	pg_assert_true($start !== false, 'quietHoursPart() is in workspace.js');
+
+	$part = substr($js, $start, strpos($js, "\n    }\n", $start) - $start);
+
+	pg_assert_contains('window.pgFields.focus(field);', $part, 'the drawn box of the refused time takes the focus');
+}
+
+// When a person saves their quiet hours the pushes already waiting are timed
+// again: cleared or ended, a push held for the old range goes within the
+// chat delay; a range that is quiet now holds what was about to go.
+function test_quiet_hours_send_after_on_save()
+{
+	$now = 1000000;
+
+	pg_assert_same($now + 60, pg_quiet_hours_send_after($now + 30000, $now, 0, 60), 'cleared: a push held for the old end goes within the chat delay');
+	pg_assert_same($now + 20, pg_quiet_hours_send_after($now + 20, $now, 0, 60), 'cleared: a push waiting for the chat delay keeps its time');
+	pg_assert_same($now + 3600, pg_quiet_hours_send_after($now + 30000, $now, 3600, 60), 'a shorter range: the push goes at its end');
+	pg_assert_same($now + 3600, pg_quiet_hours_send_after($now + 20, $now, 3600, 60), 'quiet now: a push about to go waits for the end');
+	pg_assert_same($now - 5, pg_quiet_hours_send_after($now - 5, $now, 3600, 60), 'a push already due is left to the queue');
 }

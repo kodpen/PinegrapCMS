@@ -76,8 +76,10 @@ function pg_image_vary_answer_proxied($headers)
  * Whether an answer came out of a cache rather than from the server, read
  * from the last header block: Cloudflare's CF-Cache-Status HIT, STALE,
  * UPDATING or REVALIDATED, an X-Cache naming a hit (Varnish, Fastly,
- * CloudFront's "Hit from cloudfront"), or an Age header, which only a cache
- * adds (get_file.php sends none).
+ * CloudFront's "Hit from cloudfront"), Varnish's X-Varnish with two request
+ * ids (the request's and the one that stored the copy), or an Age above 0,
+ * which only a cache adds (get_file.php sends none). Age 0 proves nothing:
+ * Varnish adds it to every miss and pass.
  *
  * @param string $headers the raw header block(s)
  * @return bool
@@ -105,7 +107,8 @@ function pg_image_vary_answer_hit($headers)
         if (
             (($name === 'cf-cache-status') && in_array(strtoupper($value), array('HIT', 'STALE', 'UPDATING', 'REVALIDATED'), true))
             || (($name === 'x-cache') && (stripos($value, 'hit') !== false))
-            || (($name === 'age') && (preg_match('/^\d+$/', $value) === 1))
+            || (($name === 'x-varnish') && (preg_match('/^\d+\s+\d+$/', $value) === 1))
+            || (($name === 'age') && (preg_match('/^\d+$/', $value) === 1) && ((int) $value > 0))
         ) {
             $hit = true;
         }

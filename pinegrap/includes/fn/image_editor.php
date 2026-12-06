@@ -2438,7 +2438,7 @@ function pg_file_versions_doc_json($doc, $base_no)
         return '';
     }
 
-    $doc = pg_image_editor_animation_strip(clone $doc);
+    $doc = pg_image_editor_doc_svg_clean(pg_image_editor_animation_strip(clone $doc));
     $doc->source = clone $doc->source;
     $doc->source->base = (int) $base_no;
     $json = json_encode($doc, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
@@ -2722,7 +2722,7 @@ function pg_file_versions_open_state($file_id, $path)
         return $state;
     }
 
-    $state['doc'] = $doc;
+    $state['doc'] = pg_image_editor_doc_svg_clean($doc);
     $state['base'] = (int) $base['version_id'];
 
     return $state;
@@ -3718,6 +3718,303 @@ function pg_image_editor_canvas_is_doc($doc)
 }
 
 /**
+ * An SVG root id the editor may give its stage: a plain id of at most 64
+ * characters, as the import gives one, else ''. Pure.
+ *
+ * @param mixed $id
+ * @return string
+ */
+function pg_image_editor_svg_root_id($id)
+{
+    return (is_string($id) && preg_match('/^[A-Za-z][A-Za-z0-9_-]{0,63}$/', $id)) ? $id : '';
+}
+
+/**
+ * One selector of a kept document's style sheet, as the SVG import leaves
+ * it: plain compounds (names, classes, ids) joined by descendant or child
+ * combinators, starting at one of $scopes' ids, or with every compound
+ * naming a sanitizer-prefixed id or class (pg_svg_sanitize_selectors()
+ * leaves those unscoped so they reach <use> copies; the import may put an
+ * i<n>- before an id). '' for any other selector. Pure.
+ *
+ * @param string $part
+ * @param array  $scopes plain ids
+ * @return string the selector, its spaces made even, or ''
+ */
+function pg_image_editor_svg_selector($part, $scopes)
+{
+    $name = '[a-zA-Z_-][a-zA-Z0-9_-]*';
+    $compound = '(?:[a-zA-Z][a-zA-Z0-9_-]*(?:[.#]' . $name . ')*|(?:[.#]' . $name . ')+)';
+    $part = preg_replace('/\s*>\s*/', ' > ', trim(preg_replace('/\s+/', ' ', (string) $part)));
+
+    if (!preg_match('/^' . $compound . '(?: (?:> )?' . $compound . ')*$/', $part) || preg_match('/^svg(?![a-zA-Z0-9_-])/i', $part)) {
+        return '';
+    }
+
+    foreach ($scopes as $scope) {
+        if (preg_match('/^#' . preg_quote($scope, '/') . '(?![a-zA-Z0-9_-])/', $part)) {
+            return $part;
+        }
+    }
+
+    foreach (explode(' ', str_replace(' > ', ' ', $part)) as $item) {
+        if (!preg_match('/[.#](?:i[0-9]+-)*pgsvg-[0-9a-f]{10}-[a-zA-Z0-9_-]/', $item)) {
+            return '';
+        }
+    }
+
+    return $part;
+}
+
+/**
+ * A kept document's style sheet with only the rules the SVG import leaves:
+ * their selectors as pg_image_editor_svg_selector() keeps them, their
+ * declarations as a style attribute's (pg_svg_sanitize_style()). Comments,
+ * at-rules and rules holding blocks go. Pure.
+ *
+ * @param string $text
+ * @param array  $scopes plain ids a rule may start at
+ * @return string the rules, one a line, or ''
+ */
+function pg_image_editor_svg_sheet($text, $scopes)
+{
+    $text = preg_replace('#/\*.*?(\*/|$)#s', ' ', (string) $text);
+    $length = strlen($text);
+    $depth = 0;
+    $start = 0;
+    $prelude = '';
+    $body = 0;
+    $rules = array();
+
+    for ($i = 0; $i < $length; $i++) {
+        $c = $text[$i];
+
+        if ($c === '{') {
+            if ($depth === 0) {
+                $prelude = substr($text, $start, $i - $start);
+                $body = $i + 1;
+            }
+
+            $depth++;
+        } elseif ($c === '}') {
+            if ($depth === 0) {
+                $start = $i + 1;
+                continue;
+            }
+
+            $depth--;
+
+            if ($depth > 0) {
+                continue;
+            }
+
+            $declarations = substr($text, $body, $i - $body);
+            $start = $i + 1;
+
+            if ((strpos(ltrim($prelude), '@') === 0) || (strpos($declarations, '{') !== false)) {
+                continue;
+            }
+
+            $selectors = array();
+
+            foreach (explode(',', $prelude) as $part) {
+                $part = pg_image_editor_svg_selector($part, $scopes);
+
+                if ($part !== '') {
+                    $selectors[] = $part;
+                }
+            }
+
+            $style = pg_svg_sanitize_style($declarations);
+
+            if ($selectors && ($style !== '')) {
+                $rules[] = implode(', ', $selectors) . '{' . $style . '}';
+            }
+        } elseif (($c === ';') && ($depth === 0)) {
+            $start = $i + 1;
+        }
+    }
+
+    return implode("\n", $rules);
+}
+
+/**
+ * SVG markup of a kept document (an svg layer's element, the document's
+ * <defs>) as pg_svg_sanitize() lets it through. Style sheets are taken out
+ * first and put back cleaned by pg_image_editor_svg_sheet(): the
+ * sanitizer renames every id of a drawing once a sheet keeps a rule, and the
+ * document's layers point at ids of its definitions. Pure.
+ *
+ * @param mixed $markup
+ * @param array $scopes plain ids a style rule may start at
+ * @param bool  $own    whether the id of the markup's first element is one
+ *                      too (an imported layer's group, its rules' scope)
+ * @return string the markup, or '' when nothing is left
+ */
+function pg_image_editor_svg_markup($markup, $scopes, $own = false)
+{
+    $svgns = 'http://www.w3.org/2000/svg';
+
+    if (!is_string($markup) || (trim($markup) === '') || !class_exists('DOMDocument')
+        || (stripos($markup, '<!DOCTYPE') !== false) || (stripos($markup, '<!ENTITY') !== false)) {
+        return '';
+    }
+
+    $wrap = '<svg xmlns="' . $svgns . '" xmlns:xlink="http://www.w3.org/1999/xlink">' . $markup . '</svg>';
+    $source = new DOMDocument();
+    $errors = libxml_use_internal_errors(true);
+    $loaded = $source->loadXML($wrap, LIBXML_NONET | LIBXML_COMPACT);
+    libxml_clear_errors();
+    libxml_use_internal_errors($errors);
+
+    if (!$loaded || ($source->doctype !== null) || !$source->documentElement) {
+        return '';
+    }
+
+    $first = $source->documentElement->firstChild;
+
+    while ($first && ($first->nodeType !== XML_ELEMENT_NODE)) {
+        $first = $first->nextSibling;
+    }
+
+    if ($own && $first && (($id = pg_image_editor_svg_root_id($first->getAttribute('id'))) !== '')) {
+        $scopes[] = $id;
+    }
+
+    // Each sheet's place is held by an empty group the sanitizer keeps.
+    $mark = 'pgiesheet' . substr(sha1($wrap), 0, 12) . '-';
+    $sheets = array();
+    $styles = array();
+
+    foreach ($source->getElementsByTagNameNS($svgns, 'style') as $style) {
+        $styles[] = $style;
+    }
+
+    foreach ($styles as $n => $style) {
+        $sheets[$mark . $n] = pg_image_editor_svg_sheet($style->textContent, $scopes);
+        $holder = $source->createElementNS($svgns, 'g');
+        $holder->setAttribute('id', $mark . $n);
+        $style->parentNode->replaceChild($holder, $style);
+    }
+
+    $clean = pg_svg_sanitize($source->saveXML($source->documentElement));
+    $out = new DOMDocument();
+
+    if (($clean === '') || !@$out->loadXML($clean, LIBXML_NONET)) {
+        return '';
+    }
+
+    $holders = array();
+
+    foreach ($out->getElementsByTagNameNS($svgns, 'g') as $holder) {
+        if (isset($sheets[$holder->getAttribute('id')])) {
+            $holders[] = $holder;
+        }
+    }
+
+    foreach ($holders as $holder) {
+        $sheet = $sheets[$holder->getAttribute('id')];
+
+        if ($sheet === '') {
+            $holder->parentNode->removeChild($holder);
+            continue;
+        }
+
+        $style = $out->createElementNS($svgns, 'style');
+        $style->appendChild($out->createTextNode($sheet));
+        $holder->parentNode->replaceChild($style, $holder);
+    }
+
+    $text = '';
+
+    foreach ($out->documentElement->childNodes as $child) {
+        if ($child->nodeType === XML_ELEMENT_NODE) {
+            $text .= $out->saveXML($child);
+        }
+    }
+
+    return $text;
+}
+
+/**
+ * Layers with each svg layer's markup cleaned (pg_image_editor_svg_markup());
+ * one with nothing left draws an empty group. Pure.
+ *
+ * @param mixed  $layers
+ * @param string $root   the document's root id
+ * @return mixed
+ */
+function pg_image_editor_svg_layers_clean($layers, $root)
+{
+    if (!is_array($layers)) {
+        return $layers;
+    }
+
+    foreach ($layers as $i => $layer) {
+        if (!is_object($layer) || !isset($layer->type) || ($layer->type !== 'svg')) {
+            continue;
+        }
+
+        $layer = clone $layer;
+        $markup = pg_image_editor_svg_markup(isset($layer->markup) ? $layer->markup : '', ($root !== '') ? array($root) : array(), true);
+        $layer->markup = ($markup !== '') ? $markup : '<g/>';
+        $layers[$i] = $layer;
+    }
+
+    return $layers;
+}
+
+/**
+ * An editor document (decoded as objects) with its SVG cleaned, as an
+ * opened or imported SVG is: each svg layer's markup, of the open scene and
+ * of every closed one, and svgDefs through pg_svg_sanitize(), their style
+ * rules kept only where the import scopes them; svgRootId a plain id. Run
+ * before a document is kept and again when a kept one is handed back, so
+ * one stored before this check is cleaned too. Anything else comes back as
+ * given. Pure.
+ *
+ * @param mixed $doc
+ * @return mixed
+ */
+function pg_image_editor_doc_svg_clean($doc)
+{
+    if (!is_object($doc)) {
+        return $doc;
+    }
+
+    $doc = clone $doc;
+    $root = isset($doc->svgRootId) ? pg_image_editor_svg_root_id($doc->svgRootId) : '';
+
+    if (property_exists($doc, 'svgRootId')) {
+        $doc->svgRootId = $root;
+    }
+
+    if (property_exists($doc, 'svgDefs')) {
+        $doc->svgDefs = pg_image_editor_svg_markup($doc->svgDefs, ($root !== '') ? array($root) : array());
+    }
+
+    if (isset($doc->layers)) {
+        $doc->layers = pg_image_editor_svg_layers_clean($doc->layers, $root);
+    }
+
+    if (isset($doc->scenes) && is_array($doc->scenes)) {
+        $scenes = $doc->scenes;
+
+        foreach ($scenes as $i => $scene) {
+            if (is_object($scene) && isset($scene->layers)) {
+                $scene = clone $scene;
+                $scene->layers = pg_image_editor_svg_layers_clean($scene->layers, $root);
+                $scenes[$i] = $scene;
+            }
+        }
+
+        $doc->scenes = $scenes;
+    }
+
+    return $doc;
+}
+
+/**
  * The canvas document as kept in a version row: JSON, or '' when it is no
  * canvas or may not be kept (pg_file_versions_doc_storable()). The object
  * decode keeps an empty {} an object. Pure.
@@ -3731,7 +4028,7 @@ function pg_image_editor_canvas_doc_json($doc)
         return '';
     }
 
-    $json = json_encode(pg_image_editor_animation_strip($doc), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+    $json = json_encode(pg_image_editor_doc_svg_clean(pg_image_editor_animation_strip($doc)), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
 
     return (is_string($json) && pg_file_versions_doc_storable($json)) ? $json : '';
 }
@@ -3790,7 +4087,7 @@ function pg_image_editor_canvas_open_doc($file_id)
 
     $doc = json_decode((string) $newest['doc_json']);
 
-    return (is_object($doc) && pg_image_editor_canvas_is_doc($doc)) ? $doc : null;
+    return (is_object($doc) && pg_image_editor_canvas_is_doc($doc)) ? pg_image_editor_doc_svg_clean($doc) : null;
 }
 
 /**
@@ -5115,7 +5412,7 @@ function pg_image_editor_animation_doc_json($doc, $source_id, $base_no, $format)
 
     // The base is the source file's version, so it is not written into
     // source.base, which names a version of the file the row belongs to.
-    $doc = clone $doc;
+    $doc = pg_image_editor_doc_svg_clean($doc);
     $doc->animation = (object) array('source' => (int) $source_id, 'base' => (int) $base_no, 'format' => (string) $format);
     $json = json_encode($doc, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
 
@@ -5223,7 +5520,7 @@ function pg_image_editor_animation_file($file_id)
 
     $doc = json_decode((string) $newest['doc_json']);
 
-    return is_object($doc) ? array('row' => $row, 'path' => $path, 'doc' => $doc, 'animation' => $animation) : null;
+    return is_object($doc) ? array('row' => $row, 'path' => $path, 'doc' => pg_image_editor_doc_svg_clean($doc), 'animation' => $animation) : null;
 }
 
 /**
@@ -6623,6 +6920,7 @@ function pg_image_editor_strings_clip()
         'clipDetachSpeed' => lang('The sound is detached only at 1× speed: set the clip\'s speed to 1× first.'),
         'clipDetachLocked' => lang('Unlock the clip to detach its sound.'),
         'clipDetachFull'  => lang('This canvas already holds {max} sounds: delete one to detach another.'),
+        'clipDetachDone'  => lang('This clip\'s sound is already detached: it is a row under Sounds.'),
         'clipReplace'     => lang('Replace'),
         'clipBroken'      => lang('This video could not be opened in this browser.'),
         'clipNote'        => lang('The video plays with the play bar in the Animate tool. A saved picture shows its frame at the source in.'),

@@ -280,3 +280,58 @@ function test_mail_dkim_key_from_quoted_chunks_on_lines()
 	pg_assert_same(MAIL_HEALTH_KEY, pg_mail_dkim_key('"v=DKIM1; k=rsa; p=MIIBIjANBgkqhkiG9w0BAQEFAAOC" "AQ8AMIIBCgKCAQEAx1y2"'));
 	pg_assert_same('match', pg_mail_dkim_check(array("\"v=DKIM1; p=MIIBIjANBgkqhkiG9w0BAQEFAAOC\"\t\"AQ8AMIIBCgKCAQEAx1y2\""), 'p=' . MAIL_HEALTH_KEY, 'smtp')['reason']);
 }
+
+// A mailbox provider's SMTP server sends from the provider's own servers: the
+// SPF record covers it by the provider's include, never by a: of the host.
+function test_mail_spf_provider_smtp_host_is_covered_by_its_include()
+{
+	$google = pg_mail_spf_expected('smtp', 'smtp.gmail.com');
+	pg_assert_same('ok', pg_mail_spf_check(array('v=spf1 include:_spf.google.com ~all'), $google, 'example.com')['state'], 'Google Workspace include covers smtp.gmail.com');
+
+	$line = pg_mail_spf_check(array('v=spf1 mx ~all'), $google, 'example.com');
+	pg_assert_same('not_named', $line['reason']);
+	pg_assert_same('v=spf1 mx include:_spf.google.com ~all', $line['copy'], 'the provider include is offered, not a:smtp.gmail.com');
+
+	pg_assert_same('ok', pg_mail_spf_check(array('v=spf1 include:spf.protection.outlook.com -all'), pg_mail_spf_expected('smtp', 'smtp.office365.com'), 'example.com')['state'], 'Microsoft 365');
+	pg_assert_same('ok', pg_mail_spf_check(array('v=spf1 include:_spf.yandex.net ~all'), pg_mail_spf_expected('smtp', 'smtp.yandex.com.tr'), 'example.com')['state'], 'Yandex');
+	pg_assert_same('v=spf1 include:_spf.google.com ~all', pg_mail_spf_check(array(), pg_mail_spf_expected('smtp', 'smtp-relay.gmail.com'), 'example.com')['copy']);
+}
+
+// The SMTP host box takes what PHPMailer takes: tls://host:port, or hosts
+// apart by ";" of which the first is tried first.
+function test_mail_spf_expected_reads_the_host_out_of_the_smtp_box()
+{
+	pg_assert_same('mail.example.com', pg_mail_spf_expected('smtp', 'tls://mail.example.com:587')['host']);
+	pg_assert_same('mail.example.com', pg_mail_spf_expected('smtp', 'mail.example.com:465')['host']);
+	pg_assert_same('mail.example.com', pg_mail_spf_expected('smtp', 'mail.example.com;backup.example.net')['host']);
+	pg_assert_same('mail.example.com', pg_mail_spf_expected('smtp', 'mail.example.com.')['host']);
+	pg_assert_same('', pg_mail_spf_expected('smtp', 'ssl://192.0.2.1:465')['host']);
+	pg_assert_same('v=spf1 a:mail.example.com ~all', pg_mail_spf_check(array(), pg_mail_spf_expected('smtp', 'ssl://mail.example.com:465'), 'example.com')['copy']);
+}
+
+// navigator.clipboard exists only on HTTPS: on a plain-HTTP panel the Copy
+// button selects the record and copies it the old way instead of doing nothing.
+function test_mail_domain_copy_works_without_the_async_clipboard()
+{
+	$script = pg_mail_domain_health_script();
+
+	pg_assert_true(strpos($script, '!button || !navigator.clipboard') === false, 'a missing clipboard API does not stop the button');
+	pg_assert_true(strpos($script, 'document.execCommand("copy")') !== false, 'the old copy is the fallback');
+	pg_assert_true(strpos($script, 'field.select()') !== false, 'the record is selected, so it can be copied by hand');
+}
+
+// Without a sending domain no DNS name exists to show: the card does not
+// print "_dmarc." or "pinegrap._domainkey." as if they were one.
+function test_mail_domain_card_without_a_domain_names_no_record()
+{
+	$line = pg_mail_dns_line('unknown', 'no_domain');
+	$card = pg_mail_domain_health_card(array(
+		'domain' => '', 'selector' => 'pinegrap', 'transport' => 'smtp',
+		'spf' => $line, 'dkim' => $line, 'dmarc' => $line,
+		'rates' => pg_mail_reputation_rates(0, 0, 0),
+	), false);
+
+	pg_assert_true(strpos($card, '<code>_dmarc.</code>') === false, 'no bare _dmarc.');
+	pg_assert_true(strpos($card, '<code>pinegrap._domainkey.</code>') === false, 'no bare selector name');
+	pg_assert_true(strpos($card, '<code></code>') === false, 'no empty name');
+}

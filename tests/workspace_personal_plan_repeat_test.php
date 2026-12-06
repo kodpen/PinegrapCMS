@@ -198,3 +198,73 @@ function test_workspace_personal_plan_repeat_wiring()
 	pg_assert_contains('ws_personal_plans_between((int) $viewer[\'id\'], $span[0], $span[1], false)', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/api_personal_plans.php'), 'the API lists a series once');
 	pg_assert_contains("'ws_personal_plan_skips',", (string) file_get_contents(PG_FUNCTIONS_DIR . '/install/index.php'), 'get_tables()');
 }
+
+/**
+ * Runs a check under a time zone with clock changes, then restores the
+ * runner's own.
+ */
+function workspace_personal_plan_repeat_in_zone($zone, $check)
+{
+	$was = date_default_timezone_get();
+	date_default_timezone_set($zone);
+
+	try {
+		$check();
+	} finally {
+		date_default_timezone_set($was);
+	}
+}
+
+function test_workspace_personal_plan_repeat_last_day_on_a_clock_change()
+{
+	workspace_personal_plan_repeat_in_zone('Europe/Berlin', function () {
+		// Every Sunday all day, the last one on the day the clocks go forward.
+		$plan = workspace_personal_plan_repeat_row(array(
+			'all_day'          => 1,
+			'starts_at'        => strtotime('2027-03-07 00:00:00'),
+			'ends_at'          => strtotime('2027-03-08 00:00:00'),
+			'repeat_frequency' => 'weekly',
+		));
+		$rule = ws_personal_plan_repeat_clean($plan, array('repeat' => 'weekly', 'repeat_end' => 'until', 'repeat_until' => '2027-03-28'));
+		$plan = array_merge($plan, $rule);
+
+		pg_assert_same('2027-03-28', ws_personal_plan_repeat_present($plan)['repeat_until'], 'the drawer reads back the last day asked for');
+
+		$again = ws_personal_plan_repeat_clean($plan, ws_personal_plan_repeat_present($plan));
+		pg_assert_same($rule['repeat_until'], $again['repeat_until'], 'a save without a change keeps the last time');
+	});
+}
+
+function test_workspace_personal_plan_repeat_time_in_the_skipped_hour()
+{
+	workspace_personal_plan_repeat_in_zone('Europe/Berlin', function () {
+		// Daily 02:30-03:00: on 28 March 2027 02:30 does not exist.
+		$plan = workspace_personal_plan_repeat_row(array(
+			'starts_at'        => strtotime('2027-03-27 02:30:00'),
+			'ends_at'          => strtotime('2027-03-27 03:00:00'),
+			'repeat_frequency' => 'daily',
+		));
+		$time = ws_personal_plan_time_on($plan, '2027-03-28');
+
+		pg_assert_true(is_array($time), 'the time on the clock change is found');
+		pg_assert_true($time['ends_at'] > $time['starts_at'], 'it ends after it starts');
+		pg_assert_same(1800, $time['ends_at'] - $time['starts_at'], 'and keeps its length');
+		pg_assert_same('03:00', date('H:i', ws_personal_plan_time($plan, 2)['ends_at']), 'the next day is back on its hours');
+	});
+}
+
+function test_workspace_personal_plan_repeat_series_left_without_a_time()
+{
+	$plan = workspace_personal_plan_repeat_row(array('repeat_frequency' => 'weekly', 'starts_at' => strtotime('2026-03-02 10:00:00'), 'ends_at' => strtotime('2026-03-02 11:00:00')));
+	pg_assert_true(ws_personal_plan_has_time($plan, array('2026-03-02')), 'a series without an end always has a time left');
+
+	// Cut before its second time ("This and the following"), the first skipped.
+	$cut = array_merge($plan, array('repeat_until' => ws_personal_plan_cut_until($plan, ws_personal_plan_time($plan, 1))));
+	pg_assert_true(ws_personal_plan_has_time($cut, array()), 'the first time is left');
+	pg_assert_true(!ws_personal_plan_has_time($cut, array('2026-03-02')), 'with it skipped no time is left');
+
+	$three = array_merge($plan, ws_personal_plan_repeat_clean($plan, array('repeat' => 'weekly', 'repeat_end' => 'count', 'repeat_count' => '3')));
+	pg_assert_true(ws_personal_plan_has_time($three, array('2026-03-02', '2026-03-09')), 'one of three times left');
+	pg_assert_true(!ws_personal_plan_has_time($three, array('2026-03-02', '2026-03-09', '2026-03-16')), 'all three taken out');
+	pg_assert_true(ws_personal_plan_has_time(array_merge($plan, array('repeat_frequency' => '')), array('2026-03-02')), 'a plan that does not repeat is its own time');
+}

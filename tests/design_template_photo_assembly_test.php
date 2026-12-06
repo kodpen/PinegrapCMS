@@ -53,7 +53,7 @@ function test_photo_assembly_template_offered()
 	pg_assert_same(85, $tpl['order']);
 	pg_assert_true(!isset($tpl['requires']), 'the template opens without the shop');
 	pg_assert_true(!empty($tpl['catalog']), 'the deposits\' and vouchers\' catalog');
-	pg_assert_same(4, count($tpl['highlights']));
+	pg_assert_same(5, count($tpl['highlights']));
 	pg_assert_same(array('root', 'public', 'registration', 'private', 'client_sample'), array_keys($tpl['folders']));
 	pg_assert_same('private', $tpl['folders']['client_sample']['access'], 'the sample client folder is private');
 	pg_assert_same('root', $tpl['folders']['client_sample']['parent'], 'beside the staff folder, not inside it');
@@ -179,10 +179,11 @@ function test_photo_assembly_comment_threads()
 	$tpl = _tpl_threads_tpl('pinegrap-photo');
 	_tpl_threads_check_no_fixed_block('pinegrap-photo', array(
 		'booking_messages' => 'comments', 'conversation_replies' => 'comments', 'email_comment' => 'comments',
-		'post_comments' => 'comments', 'selection_messages' => 'comments',
+		'post_comments' => 'comments', 'product_reviews' => 'comments', 'selection_messages' => 'comments',
 	));
 	$labels = array('blog_post' => lang('Comment'), 'booking_view' => lang('Message'), 'selection_view' => lang('Message'),
-		'conversation' => lang('reply'));
+		'conversation' => lang('reply'), 'product' => lang('Review'));
+	pg_assert_true(!empty(_tpl_threads_page($tpl, 'product')['comments']['rating']), 'a product\'s reviews carry stars');
 	foreach ($labels as $key => $label) {
 		$c = _tpl_threads_page($tpl, $key)['comments'];
 		pg_assert_same($label, $c['label'], $key . ': its label');
@@ -311,4 +312,25 @@ function test_photo_assembly_pages_on_photo_blocks()
 	$json = json_encode($home, JSON_UNESCAPED_UNICODE);
 	pg_assert_contains('"trigger":"load"', $json, 'the filmstrip hero comes in on load');
 	pg_assert_contains('"id":"ph-home-clients"', $json, 'the contact sheet is a search section');
+}
+
+// Gift vouchers as gift card products and star reviews on the product page
+// (1.x → 2.1.0): Publish switches on the forms and the shop; the footer
+// links the vouchers page only while the shop is on.
+function test_photo_assembly_features_and_vouchers_link()
+{
+	$tpl = _test_ph_asm_tpl();
+	pg_assert_same(array('forms', 'commerce'), pg_design_template_features($tpl), 'Publish switches on the forms and the shop');
+	pg_assert_true(version_compare($tpl['version'], '2.1.0', '>='), 'the version is raised');
+	$nodes = array();
+	_test_ph_asm_tpl_nodes($tpl['shared']['footer']['tree'], $nodes);
+	$linked = false;
+	foreach ($nodes as $n) {
+		if (($n['props']['href'] ?? '') === '{{page:vouchers}}') $linked = true;
+	}
+	$shop_on = defined('ECOMMERCE') && ECOMMERCE;
+	pg_assert_same($shop_on, $linked, $shop_on ? 'the footer links the vouchers' : 'no vouchers link without the shop');
+	$keys = array();
+	foreach ($tpl['pages'] as $p) $keys[] = $p['key'];
+	if ($shop_on) pg_assert_true(in_array('vouchers', $keys, true), 'the linked page is there');
 }

@@ -18,6 +18,7 @@
 
 include('init.php');
 include_once('product_builder.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/forms/field_form.php');
 
 $user = validate_user();
 
@@ -59,7 +60,7 @@ if ((isset($_POST['page_id'])) && ($_POST['page_id'] != '')) {
         // of form that we are dealing with
         case 'express order':
 
-            if ($_REQUEST['form_type'] == 'shipping') {
+            if ((isset($_POST['form_type']) ? $_POST['form_type'] : '') === 'shipping') {
                 $form_type = 'shipping';
             } else {
                 $form_type = 'billing';
@@ -201,6 +202,16 @@ if ((isset($_POST['product_group_id'])) && ($_POST['product_group_id'] != '')) {
     }
 }
 
+// A request that names no page, product or variant set has no form whose
+// fields could be deleted.
+if (!isset($form_type_identifier_id)) {
+    output_error(lang('Record not found.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.', 404);
+}
+
+// The fields of the form named, as View Fields lists them: a field id posted
+// by hand that belongs to another page, product or form is not deleted here.
+$form_field_filter = pg_field_form_filter($form_type_identifier_id, $_POST[$form_type_identifier_id], $page_type, $form_type);
+
 $liveform = new liveform('view_fields');
 
 // Delete with no box ticked posts no list at all.
@@ -212,6 +223,7 @@ if ($selected_fields) {
 
     $access_error_exists = false;
     $designer_field_exists = false;
+    $not_on_form_exists = false;
 
     // loop through all fields that were selected for deletion
     foreach ($selected_fields as $field_id) {
@@ -223,10 +235,17 @@ if ($selected_fields) {
                      page.page_folder
                  FROM form_fields
                  LEFT JOIN page ON form_fields.page_id = page.page_id
-                 WHERE 
-                     form_fields.id = ?";
+                 WHERE
+                     (form_fields.id = ?)
+                     AND (" . $form_field_filter . ")";
         $result = db_q($query, array((string) $field_id)) or output_error('Query failed.');
         $row = mysqli_fetch_assoc($result);
+
+        if (!$row) {
+            $not_on_form_exists = true;
+            continue;
+        }
+
         $page_id = $row['page_id'];
         $product_id = $row['product_id'];
         $field_product_group_id = isset($row['product_group_id']) ? (int) $row['product_group_id'] : 0;
@@ -307,60 +326,29 @@ if ($selected_fields) {
         }
     }
     
-    // if this is a product form then update last modified info for product and log activity
-    if ($form_type == 'product') {
-        // if more than 0 fields were deleted, then log activity
-        if ($number_of_fields > 0) {
-            // update last modified for product
-            $query = "UPDATE products
-                     SET
-                        user = ?,
-                        timestamp = UNIX_TIMESTAMP()
-                     WHERE id = ?";
-            $result = db_q($query, array((string) $user['id'], (string) ($_POST['product_id'] ?? ''))) or output_error('Query failed.');
-            
+    if ($number_of_fields > 0) {
+        // Last modified of the product or page; a variant set has none.
+        pg_field_form_touch_owner($form_type, $user['id'], $_POST['product_id'] ?? '', $_POST['page_id'] ?? '');
+
+        // A variant set's form template is a product form too: it has no page.
+        if (($form_type == 'product') || ($form_type == 'product_group')) {
             log_activity(lang(array('string'=>'{var:1} field(s) were deleted from {var:2} ({var:3})','vars'=>array($number_of_fields,$form_type_name,$form_name) )), $_SESSION['sessionusername'] );
+        } else {
+            // A page with a modified custom layout may need its layout edited.
+            pg_field_form_layout_warning($liveform, $page_type, $_POST['page_id'] ?? '');
 
-            $liveform->add_notice( lang(array('string'=>'{var:1} field(s) have been deleted.','vars'=>$number_of_fields)) );
-
-        }
-        
-    // else, this is a form for a page, so update last modified info for page and log activity
-    } else {
-        // if more than 0 fields were deleted, then log activity
-        if ($number_of_fields > 0) {
-            // update last modified for page
-            $query = "UPDATE page
-                     SET
-                        page_timestamp = UNIX_TIMESTAMP(),
-                        page_user = ?
-                     WHERE page_id = ?";
-            $result = db_q($query, array((string) $user['id'], (string) ($_POST['page_id'] ?? ''))) or output_error('Query failed.');
-
-            // If this page type supports a custom layout, then check if this page
-            // has a modified custom layout in order to determine if we should show a warning.
-            if (check_if_page_type_supports_layout($page_type)) {
-                $page = db_item(
-                    "SELECT
-                        layout_type,
-                        layout_modified
-                    FROM page
-                    WHERE page_id = '" . e($_POST['page_id'] ?? '') . "'");
-
-                if (($page['layout_type'] == 'custom') && $page['layout_modified']) {
-                    $liveform->add_warning(lang('You might need to edit the custom layout now, because you have made changes to fields on the custom form.'));
-                }
-            }
-                        
             log_activity(lang(array('string'=>'{var:1} field(s) were deleted from page ({var:2}), form ({var:3})','vars'=>array($number_of_fields,$page_name,$form_name) )), $_SESSION['sessionusername'] );
-
-            $liveform->add_notice( lang(array('string'=>'{var:1} field(s) have been deleted.','vars'=>$number_of_fields)) );
         }
-        
+
+        $liveform->add_notice( lang(array('string'=>'{var:1} field(s) have been deleted.','vars'=>$number_of_fields)) );
     }
     
     if ($access_error_exists == true) {
         $liveform->mark_error('access_error', lang('At least one field could not be deleted, because you do not have access to the field(s).'));
+    }
+
+    if ($not_on_form_exists == true) {
+        $liveform->mark_error('not_on_form_error', lang('At least one field could not be deleted, because it is not a field of this form.'));
     }
 
     if ($designer_field_exists == true) {
@@ -372,21 +360,8 @@ if ($selected_fields) {
     $liveform->mark_error('no_fields_selected_error', lang('No fields were deleted because none were selected.'));
 }
 
-$url_form_type = '';
-
-// If this is an express order page, then determine if we should forward to shipping
-// or billing form.
-if ($page_type == 'express order') {
-
-    $url_form_type = '&form_type=';
-
-    if ($form_type == 'shipping') {
-        $url_form_type .= 'shipping';
-    } else {
-        $url_form_type .= 'billing';
-    }
-}
-
+// The Express Order page's shipping or billing form.
+$url_form_type = pg_field_form_express_query($page_type, $form_type);
 
 // The template is written to every product in the set on every change, rather
 // than behind an "apply" button. A template drawn but never applied leaves a
@@ -395,4 +370,4 @@ if (isset($form_type) && ($form_type == 'product_group')) {
     pg_pb_apply_form_template((int) $_POST['product_group_id']);
 }
 // forward user to view fields screen
-header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/view_fields.php?' . $form_type_identifier_id . '=' . $_POST[$form_type_identifier_id] . $url_form_type . '&send_to=' . urlencode($_POST['send_to']));
+header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/view_fields.php?' . $form_type_identifier_id . '=' . urlencode((string) $_POST[$form_type_identifier_id]) . $url_form_type . '&send_to=' . urlencode((string) ($_POST['send_to'] ?? '')));

@@ -83,6 +83,23 @@ function pg_profile_flow_start($profile)
 }
 
 /**
+ * Whether a profile's action ever fires for the item it names: a form, a
+ * contact group or a calendar event action is asked for its item, every
+ * other action for item 0 alone (create_auto_email_campaigns() matches
+ * action_item_id), so a profile naming anything else sends nothing. Pure.
+ *
+ * @param array $profile action, action_item_id
+ * @return bool
+ */
+function pg_profile_flow_item_fires($profile)
+{
+    $item = (int) ($profile['action_item_id'] ?? 0);
+    $named = in_array(pg_profile_flow_event($profile['action'] ?? ''), array('form.submitted', 'contact_group.joined', 'calendar_event.reserved'), true);
+
+    return $named ? ($item > 0) : ($item === 0);
+}
+
+/**
  * The Wait box a profile's delay and send time become: none for "at once,
  * any time", a wait of its length moved on to its send time, or for a
  * calendar event a wait until the event's start less the length; else why no
@@ -441,6 +458,9 @@ function pg_profile_flow_convert($profiles, $facts)
 
         if ($event === '') {
             $reasons[$head] = array('string' => 'No start box covers its action yet.');
+        } elseif (!pg_profile_flow_item_fires($profiles[$head]) && !isset($reasons[$head])) {
+            // Its start box would hear every order or every form sent.
+            $reasons[$head] = array('string' => 'Its action never fires for the item it names, so it sends nothing today.');
         }
 
         // A follower that is off makes no campaign today, nor do the ones

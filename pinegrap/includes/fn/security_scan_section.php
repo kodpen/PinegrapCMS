@@ -772,15 +772,22 @@ function pg_security_section_row(array $row)
 }
 
 /**
- * The list of findings, or the sentence that there are none.
+ * The list of findings, or the sentence that there are none. In development
+ * mode a quiet line above the findings says that none of them is alerted
+ * (pg_ops_alert_silenced()).
  *
- * @param array $rows From pg_security_section_rows()
+ * @param array     $rows        From pg_security_section_rows()
+ * @param bool|null $development null to ask pg_development_mode()
  * @return string HTML
  */
-function pg_security_section_list(array $rows)
+function pg_security_section_list(array $rows, $development = null)
 {
     if (empty($rows)) {
         return '<p class="pg-text-2 mb-0">' . h(lang('No findings. The scan reports here what it finds in files, stored content, accounts and settings.')) . '</p>';
+    }
+
+    if ($development === null) {
+        $development = function_exists('pg_development_mode') && pg_development_mode();
     }
 
     $html = '';
@@ -789,6 +796,18 @@ function pg_security_section_list(array $rows)
         $html .= pg_security_section_row($row);
     }
 
-    return '<ul class="list-unstyled mb-0" id="pg_scan_list_rows">' . $html . '
+    return ($development ? '<p class="pg-text-meta fg-secondary mb-3">' . h(pg_security_development_line()) . '</p>' : '')
+        . '<ul class="list-unstyled mb-0" id="pg_scan_list_rows">' . $html . '
         </ul>';
+}
+
+/**
+ * The quiet line of the findings while development mode keeps their alert
+ * from being sent.
+ *
+ * @return string plain text
+ */
+function pg_security_development_line()
+{
+    return lang('Development mode is on: no alert is sent for these findings.');
 }

@@ -95,3 +95,16 @@ function test_volunteer_self_move_shares_the_coordinators_path()
 	pg_assert_contains('log_activity(', pg_test_function_source('pg_volunteer_move'), 'one log line for both');
 	pg_assert_false(strpos((string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_volunteer_programme.php'), 'was moved to') !== false, 'the screen logs no second line');
 }
+
+function test_volunteer_coordinator_pause_gives_up_coming_places()
+{
+	pg_assert_true(pg_volunteer_move_gives_up('paused'), 'a paused volunteer cannot check in, so the coordinator\'s Pause gives the places up');
+	pg_assert_true(pg_volunteer_move_gives_up('left'));
+	pg_assert_false(pg_volunteer_move_gives_up('active'), 'Approve and Make active keep their places');
+	pg_assert_false(pg_volunteer_move_gives_up('applied'));
+
+	$page = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_volunteer_programme.php');
+	pg_assert_contains('if (pg_volunteer_move_gives_up($vp_to)) {', $page, 'the screen gives up after Pause as after Mark as left');
+	pg_assert_contains("name=\"submit_pause_person\" value=\"' . (int) \$vp_person['id'] . '\" class=\"pg-button pg-button-quiet\" data-confirm-content=", $page, 'Pause asks first');
+	pg_assert_contains("Their coming shifts are given up and go to the waitlist.", $page);
+}

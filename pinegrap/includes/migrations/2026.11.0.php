@@ -301,6 +301,10 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_order_item_preorder();     // 11.0.313
 	upgrade_2026_11_0_ws_wtable_card();          // 11.0.314
 	upgrade_2026_11_0_ws_assist_applied_kind(); // 11.0.315
+	upgrade_2026_11_0_erp_rate_decimals();       // 11.0.316
+	upgrade_2026_11_0_ws_task_fields();          // 11.0.317
+	upgrade_2026_11_0_erp_stock_count_scan_stock(); // 11.0.66
+	upgrade_2026_11_0_ws_share_links_board();    // 11.0.318
 
 }
 
@@ -1302,6 +1306,19 @@ function upgrade_2026_11_0_erp_invoice_public_link() {
 	install_add_column('erp_invoices', 'public_token_hash', "CHAR(64) NOT NULL DEFAULT ''");
 
 	install_note('ERP: an issued invoice can have a public address for its PDF, which marketplace orders (Trendyol, n11) receive on their own when Site Settings, Ecommerce, ERP invoices marketplace orders. Nothing changes while that switch is off.');
+
+}
+
+// The store's stock at each stock count line's last scan or correction
+// (includes/erp/stock_counts.php): applying a count keeps the sales and
+// purchases booked after the scan instead of undoing them. NULL, not 0, on
+// the lines already stored: a stock of 0 at the scan differs from none kept,
+// and a line with none kept sets the counted figure as before.
+function upgrade_2026_11_0_erp_stock_count_scan_stock() {
+
+	install_add_column('erp_stock_count_items', 'scan_stock', "INT NULL DEFAULT NULL");
+
+	install_note('ERP: applying a stock count keeps the sales and purchases made after each product was counted; lines counted before this update still set the counted figure.');
 
 }
 
@@ -10620,5 +10637,128 @@ function upgrade_2026_11_0_ws_assist_applied_kind() {
 	}
 
 	install_note('Workspace: the journal of record changes can tell a change an assistant\'s job in a flow wrote. Existing changes keep their value.');
+
+}
+
+// 11.0.316 - ERP exchange rates keep eight decimals (includes/erp/money.php,
+// erp_rate_text()). The exchange_rate column of the six tables that carry a
+// document's or a ledger row's rate goes from DECIMAL(15,6) to DECIMAL(18,8),
+// the scale of currency_rates.rate and orders.charged_rate, so a weak currency
+// against a strong home currency (IDR in USD, 0.00006130) is no longer cut to
+// 0.000061. Stored rows keep the six decimals they were saved with; nothing
+// is rewritten. A column that is already DECIMAL(18,8) is skipped, so a rerun
+// copies no table. A precision change copies the table where the server
+// cannot change it in place, so the step pauses before a table once the
+// pass's budget is spent.
+function upgrade_2026_11_0_erp_rate_decimals() {
+
+	$tables = array('erp_invoices', 'erp_quotes', 'erp_purchase_orders', 'erp_expenses', 'erp_account_transactions', 'erp_cash_transactions');
+
+	foreach ($tables as $table) {
+
+		$column = install_column_info($table, 'exchange_rate');
+
+		if (!is_array($column)) {
+
+			install_skipped($table . '.exchange_rate does not exist, skipped');
+
+			continue;
+
+		}
+
+		if (strtolower(str_replace(' ', '', (string) $column['Type'])) === 'decimal(18,8)') {
+
+			install_skipped($table . '.exchange_rate already keeps eight decimals');
+
+			continue;
+
+		}
+
+		if (install_pass_spent()) {
+
+			install_pause(lang(array('string' => 'ERP: exchange rates are being widened; {var:1} follows in the next pass', 'vars' => $table)));
+
+		}
+
+		install_modify_column($table, 'exchange_rate', "DECIMAL(18,8) NOT NULL DEFAULT 1.00000000");
+
+	}
+
+	install_note('ERP: exchange rates keep eight decimals. Rates saved before keep the six decimals they were saved with.');
+
+}
+
+// 11.0.317 - A channel's own task fields (includes/workspace/task_fields.php).
+// ws_channel_task_fields is shaped as ws_wtable_columns with channel_id for
+// table_id: a channel's fields in order, type one of the workflow tables'
+// simple types and options a JSON object of what that type takes; "On the
+// card" is the key card of options. ws_tasks.fields holds a task's values,
+// one JSON object by field id as a workflow table row's cells. Both stay
+// empty until a channel defines a field. Table and column approved by the
+// owner.
+function upgrade_2026_11_0_ws_task_fields() {
+
+	install_create_table('ws_channel_task_fields', "CREATE TABLE ws_channel_task_fields (
+		id           INT UNSIGNED NOT NULL AUTO_INCREMENT,
+		channel_id   INT UNSIGNED NOT NULL DEFAULT 0,
+		name         VARCHAR(255) NOT NULL DEFAULT '',
+		type         VARCHAR(16) NOT NULL DEFAULT 'text',
+		options      TEXT NULL,
+		position     INT UNSIGNED NOT NULL DEFAULT 0,
+		created_at   INT UNSIGNED NOT NULL DEFAULT 0,
+		PRIMARY KEY (id),
+		KEY idx_channel (channel_id, position)
+	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+
+	if (!install_table_exists('ws_tasks')) {
+
+		install_skipped('ws_tasks does not exist, skipped');
+
+	} else {
+
+		install_add_column('ws_tasks', 'fields', "MEDIUMTEXT NULL");
+
+	}
+
+	install_note('Workspace: a channel can define its own fields for its tasks, such as a budget or a stage. Existing tasks keep working as they do.');
+
+}
+
+// 11.0.318 - A read-only share link of a channel's board
+// (includes/workspace/share_links_board.php). ws_share_links.kind takes the
+// value 'board' (channel_id the channel, message_id 0, item_id the channel's
+// id), and show_people says whether the shared page carries the faces of the
+// people on the tasks, 0 unless the link's switch was on. The enum is read
+// first and every value it holds is kept, so a rerun or a later value is
+// never lost; a column already there is left alone. Existing links keep
+// their kind and read 0.
+function upgrade_2026_11_0_ws_share_links_board() {
+
+	$kind = install_column_info('ws_share_links', 'kind');
+
+	if (!is_array($kind)) {
+
+		install_skipped('ws_share_links.kind does not exist, skipped');
+
+	} elseif (stripos((string) $kind['Type'], "'board'") === false) {
+
+		preg_match_all("/'((?:[^'\\\\]|\\\\.)*)'/", (string) $kind['Type'], $matches);
+		$values = array();
+
+		foreach ($matches[1] as $value) {
+			$values[] = "'" . $value . "'";
+		}
+
+		$values[] = "'board'";
+
+		$default = ((string) $kind['Default'] !== '') ? (string) $kind['Default'] : 'file';
+
+		install_modify_column('ws_share_links', 'kind', "ENUM(" . implode(',', $values) . ") NOT NULL DEFAULT '" . $default . "'");
+
+	}
+
+	install_add_column('ws_share_links', 'show_people', "TINYINT(1) NOT NULL DEFAULT 0 AFTER item_id");
+
+	install_note('Workspace: a channel\'s board can be shared by a read-only link that ends after 1, 7 or 30 days.');
 
 }

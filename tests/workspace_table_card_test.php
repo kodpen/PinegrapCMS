@@ -270,3 +270,50 @@ function test_ws_table_card_actions_listed()
 	pg_assert_contains("case 'ws_wtable_channel_new':", pg_test_function_source('ws_handle_action'));
 	pg_assert_contains("case 'ws_wtable_card_post':", pg_test_function_source('ws_handle_action'));
 }
+
+// A card counts only in a live message of the table's home channel: after
+// the table moved to another channel, the old channel's card does not keep
+// "Show in the channel" from posting one in the new home.
+function test_ws_table_card_counts_in_its_home_only()
+{
+	$table = array('id' => 42, 'channel_id' => 5, 'card_message_id' => 900);
+
+	pg_assert_true(ws_wtable_card_in_home($table, array('id' => 900, 'channel_id' => 5, 'deleted_at' => 0)), 'the card in its channel');
+	pg_assert_false(ws_wtable_card_in_home($table, array('id' => 900, 'channel_id' => 3, 'deleted_at' => 0)), 'a card left in the channel it was moved from');
+	pg_assert_false(ws_wtable_card_in_home($table, array('id' => 900, 'channel_id' => 5, 'deleted_at' => 1767225600)), 'a deleted message');
+	pg_assert_false(ws_wtable_card_in_home($table, null), 'a message that is gone');
+	pg_assert_false(ws_wtable_card_in_home(array('card_message_id' => 0, 'channel_id' => 5), array('id' => 0, 'channel_id' => 5, 'deleted_at' => 0)), 'no card');
+	pg_assert_contains('ws_wtable_card_in_home(', ws_table_card_test_code('ws_wtable_card_live'));
+}
+
+// The cards of a page are found through the column too: a card message
+// whose words were edited (the edit writes its ws_refs lines again) keeps
+// its card; a card of a table deleted for good is found through ws_refs.
+function test_ws_table_card_links()
+{
+	$refs = array(
+		array('source_id' => '900', 'ref_id' => '42'),
+		array('source_id' => '700', 'ref_id' => '17'),
+	);
+	$carried = array(
+		array('id' => '42', 'card_message_id' => '900'),
+		array('id' => '55', 'card_message_id' => '950'),
+	);
+
+	pg_assert_same(array(900 => 42, 950 => 55, 700 => 17), ws_wtable_card_links($refs, $carried), 'the column first, then the gone tables\' lines');
+	pg_assert_same(array(950 => 55), ws_wtable_card_links(array(), array(array('id' => 55, 'card_message_id' => 950))), 'an edited card message');
+	pg_assert_same(array(), ws_wtable_card_links(array(), array()));
+
+	$code = ws_table_card_test_code('ws_wtable_cards_map');
+	pg_assert_contains('ws_wtable_card_links(', $code);
+	pg_assert_contains('card_message_id IN (', $code, 'the column is read for the page');
+}
+
+// A row added, deleted or brought back from the bin changes the card's rows
+// and count: its message is touched as for a changed row.
+function test_ws_table_card_follows_row_count()
+{
+	foreach (array('ws_wtable_row_create_write', 'ws_wtable_row_delete', 'ws_wtable_row_restore_write') as $function) {
+		pg_assert_contains('ws_wtable_card_touch(', ws_table_card_test_code($function), $function);
+	}
+}

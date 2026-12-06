@@ -690,8 +690,9 @@ function ws_claude_sessions_ready()
  * that, or with none online, it is the routine's as before. A message
  * written through a connection never goes to a session: it asks what the
  * application's message asked, and the session would be asking itself. The
- * daily summary, a note, a task run, the Visual Page Editor and a request
- * to approve (approval_agents.php: Claude answers it, not the asker) stay the
+ * daily summary, a note, a task run, the Visual Page Editor, a flow job
+ * (a reply on its card too: assist_claude.php) and a request to approve
+ * (approval_agents.php: Claude answers it, not the asker) stay the
  * routine's. Pure.
  *
  * @param array $row          ws_ai_requests row
@@ -713,6 +714,7 @@ function ws_claude_request_holder($row, $via, $asker_online, $now)
         && ((int) ($row['note_id'] ?? 0) === 0)
         && ((int) ($row['task_id'] ?? 0) === 0)
         && ((int) ($row['page_id'] ?? 0) === 0)
+        && ((int) ($row['assist_job_id'] ?? 0) === 0)
         && !(function_exists('ws_approval_agent_request_of') && ws_approval_agent_request_of($row))
         && !(function_exists('ws_agent_question_request_of') && ws_agent_question_request_of($row));
 
@@ -1035,6 +1037,11 @@ function ws_claude_watchdog()
         LIMIT 50") as $row) {
         db("UPDATE ws_ai_requests SET status = 'failed', error = '" . e(lang('Claude did not answer in time.')) . "' WHERE id = '" . (int) $row['id'] . "'");
         ws_claude_react((int) $row['message_id'], '👀', false);
+
+        // A flow job is left unfinished (assist_claude.php).
+        if (((int) ($row['assist_job_id'] ?? 0) > 0) && function_exists('ws_assist_claude_unfinished')) {
+            ws_assist_claude_unfinished($row, lang('Claude did not answer in time.'));
+        }
     }
 
     foreach ((array) db_items("SELECT * FROM ws_ai_requests
@@ -1042,6 +1049,10 @@ function ws_claude_watchdog()
         LIMIT 50") as $row) {
         db("UPDATE ws_ai_requests SET status = 'cancelled', error = '" . e(lang('It could not be sent to Claude within a day.')) . "' WHERE id = '" . (int) $row['id'] . "'");
         ws_message_touch($row['message_id']);
+
+        if (((int) ($row['assist_job_id'] ?? 0) > 0) && function_exists('ws_assist_claude_unfinished')) {
+            ws_assist_claude_unfinished($row, lang('It could not be sent to Claude within a day.'));
+        }
     }
 }
 
@@ -2252,6 +2263,12 @@ Work through the queue:
       until a designer previews and applies the proposal. Then answer as in c;
       a request from the editor takes text only: one or two sentences on what
       you propose.
+      A request with "job_id" set is a flow job, a job of an automated flow:
+      nobody wrote it, message.id is 0 and channel.id is where its work card
+      is. Its brief is the hand-over: the instruction, what to read, the
+      job's token and the only route its changes are written through. Follow
+      the brief, not the rest of this step; end the job with answer (text
+      only) or with fail as d says.
       A request with "summary": true is the site's daily summary: nobody wrote
       it, message.id is 0 and message.text says what to write. Read what it
       names through the Site API with the key's own reads, then answer as in c

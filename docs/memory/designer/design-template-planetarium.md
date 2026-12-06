@@ -5,6 +5,7 @@ description: Planetarium template (pinegrap-planetarium): dome shows and telesco
 
 ## What does it ship?
 - Public pages (`home` opening on the dark `planetarium-tonight` section, then `home_shows`, `home_nights`, the moon strip, `home_posts`; `tonight`, `visit`, `tickets`, `memberships`, `observatory`, `faq`); `shows`, `show`, `show_new`; `nights`, `night`, `night_new`; school visits (`visit_request`, `visit_view`, `my_visits`, `staff_visits`, `privacy`) with their e-mails; shop pages; standard pages with News; account and staff pages. All keys: `_test_planetarium_page_keys()`.
+- Since 1.1.0 also `calendar`, `calendar_event` and the home's `google_reviews` before `home_posts` ([[design-template-planetarium-refresh]]).
 - Shared: account_bar, notice, header, footer, staff_bar, email_header/footer. Contact group `newsletter` (Planetarium Newsletter). Folders root, public, registration, private. Built in #8172 (blocks), #8216, #8249, #8263, #8277, #8285, #8294, #8304, #8305, #8319 and the assembly.
 
 ## Why a main file plus a folder?

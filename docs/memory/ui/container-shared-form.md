@@ -18,7 +18,7 @@ description: add_container.php and edit_container.php draw and check the contain
 - `Dimensions` is the `<legend class="form-label fs-md">` of a `<fieldset>` holding one `row g-3` (`#container_dimensions`) of three boxes (`col-12 md:col-4`), each with its own visible `<label for>` (`Length`, `Width`, `Height`) and a `form-adorn form-adorn-end` with the `aria-hidden` unit. Test: `tests/commerce_form_group_names_test.php`.
 
 ## Which figures are refused?
-- `pg_container_number_check($value, $max, $positive)` gives '', 'number' or 'max'. Length, width and height must be above zero at four places; weight and cost may be blank or zero, never negative or non-numeric.
+- `pg_container_number_check($value, $max, $positive)` gives '', 'number' or 'max'. Length, width and height must be above zero at four places; weight and cost may be blank or zero, never negative or non-numeric. The cost is checked as the save reads it (`pg_container_cost_problem()`, `pg_parse_amount()`), thousands separators included; before #14024 the list's quick edit refused "1.250,00" and checked "1.250" as 1.25 while storing 1250.
 - Every figure fits its column: dimensions and weight `decimal(12,4) unsigned` (`pg_container_dimension_max()`, 99999999.9999; in metric units `container-form-units.md`), cost `int(10) unsigned` cents (`pg_container_cost_max()`, 42949672.95). A name over 100 characters is refused before the uniqueness check. (#5832, non-strict sql_mode stored 0 or the limit.) The boxes carry the same `min`/`max`. Test: `tests/container_form_test.php`.
 
 ## How are the dimensions marked required?

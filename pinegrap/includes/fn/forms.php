@@ -3109,6 +3109,9 @@ function get_login_region_content($login_region_id)
                 // sending an email.
                 $output_forgot_password_link = '<div><a class="forgot_button" rel="nofollow" href="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/forgot_password.php?send_to=' . h(urlencode(get_request_uri())) . '">' . lang('Forgot password?') . '</a></div>' . "\n";
             }
+            // index.php takes an email address or a username in the "email"
+            // field, so the field is plain text: type="email" made the
+            // browser refuse a username before it was sent.
             $login_region_body = $liveform->output_errors() . '
 
                 <form name="login" action="' . $action_url . '" method="post" style="margin: 0px;">
@@ -3121,15 +3124,15 @@ function get_login_region_content($login_region_id)
 
                     <input type="hidden" name="require_cookies" value="true" />
 
-                    <div class="username_label"><label for="email">' . lang('Email') . ':</label></div>
+                    <div class="username_label"><label for="email">' . lang('Email or username') . ':</label></div>
 
                     <div>' . $liveform->field(array(
-                            'type' => 'email',
+                            'type' => 'text',
                             'id' => 'email',
                             'name' => 'email',
                             'class' => 'software_input_text',
                             'required' => 'true',
-                            'autocomplete' => 'email',
+                            'autocomplete' => 'username',
                             'spellcheck' => 'false'
                         )) . '
 
@@ -4191,6 +4194,114 @@ function pg_form_list_view_field_allowed($value, array $standard_fields, array $
     }
 
     return false;
+}
+
+// A result limit of a form list view (Maximum Number of Results, Maximum
+// Number of Results Per Page): a whole number up to the unsigned INT column's
+// top, 0 for empty (no limit), null for any other text. The column clipped
+// "-5" to 0, no limit, and rounded "12.5" without a word. Pure.
+function pg_form_list_view_result_limit($value)
+{
+    if (!is_string($value) && !is_int($value)) {
+        return null;
+    }
+
+    $value = trim((string) $value);
+
+    if ($value === '') {
+        return 0;
+    }
+
+    if (!ctype_digit($value) || (strlen(ltrim($value, '0')) > 10) || ((float) $value > 4294967295)) {
+        return null;
+    }
+
+    return (int) $value;
+}
+
+// The day count of a form list view filter's "Day(s) Ago" dynamic value: a
+// whole number up to the unsigned INT column's top, 0 for empty (today), null
+// for any other text. The column stored "-3" as 0 and "1.5" as 2 without a
+// word, so the filter compared with another day than the one typed. Pure.
+function pg_form_list_view_days_ago($value)
+{
+    return pg_form_list_view_result_limit($value);
+}
+
+// The browse field a form list view expands by default: the posted field id
+// when it is one of the view's ticked browse fields, else 0 (none). The list
+// expands only a browse field, so an unticked one showed the browse pick
+// list with nothing chosen while the screen still named it. Pure.
+function pg_form_list_view_browse_default($field_id, array $browse_field_ids)
+{
+    if ((!is_string($field_id) && !is_int($field_id)) || !ctype_digit((string) $field_id) || ((int) $field_id === 0)) {
+        return 0;
+    }
+
+    foreach ($browse_field_ids as $browse_field_id) {
+        if ((string) $browse_field_id === (string) $field_id) {
+            return (int) $field_id;
+        }
+    }
+
+    return 0;
+}
+
+// The text a form list view filter stores for the value typed on its edit
+// screen. A whole date, date and time or time is stored the way form data
+// is (a date alone on a date and time field as that day); any other text,
+// such as "2026" or "2026-11" for "contains", is kept as typed: split as a
+// date it was stored as "0000-00-2026" and the filter matched nothing. Pure.
+function pg_form_list_view_filter_value_for_storage($value, $type)
+{
+    $value = (string) $value;
+
+    if ($value === '') {
+        return '';
+    }
+
+    switch ($type) {
+        case 'date':
+            return validate_date($value) ? (string) prepare_form_data_for_input($value, 'date') : $value;
+
+        case 'date and time':
+            if (validate_date_and_time($value)) {
+                return (string) prepare_form_data_for_input($value, 'date and time');
+            }
+
+            return validate_date($value) ? (string) prepare_form_data_for_input($value, 'date') : $value;
+
+        case 'time':
+            return validate_time($value) ? (string) prepare_form_data_for_input($value, 'time') : $value;
+    }
+
+    return (string) prepare_form_data_for_input($value, $type);
+}
+
+// The text the edit screen shows for a stored filter value: a stored date,
+// date and time or time in the panel's format, any other text as it is
+// (formatted as a date, "2026" showed as "//2026"). Not escaped. Pure.
+function pg_form_list_view_filter_value_for_screen($value, $type)
+{
+    $value = (string) $value;
+
+    if (($type === 'date') || ($type === 'date and time')) {
+        if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $value)) {
+            return (string) prepare_form_data_for_output($value, 'date', false);
+        }
+
+        if (($type === 'date and time') && preg_match('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}(:\d{2})?$/', $value)) {
+            return (string) prepare_form_data_for_output($value, 'date and time', false);
+        }
+
+        return $value;
+    }
+
+    if ($type === 'time') {
+        return preg_match('/^\d{2}:\d{2}(:\d{2})?$/', $value) ? (string) prepare_form_data_for_output($value, 'time', false) : $value;
+    }
+
+    return (string) prepare_form_data_for_output($value, $type, false);
 }
 
 // This function is used by form list view to create sql for filters.
@@ -5758,6 +5869,48 @@ function pg_eaf_limit_log($ip)
     }
 }
 
+/**
+ * The link an E-mail a Friend mail carries: a link on this site, moved onto
+ * the configured host, or '' when it is not one (the caller links the home
+ * page). A link on the host the visitor browses keeps its page, so an alias
+ * or a www. host does not turn it into the home page; the mail still never
+ * names a host the request chose (platform/hostname-in-mail-links.md). Only
+ * http and https are taken, and a link with white space or control
+ * characters is refused, so it cannot add lines of text to the mail.
+ *
+ * @param mixed  $url          The posted link (or the screen's referer)
+ * @param string $site_host    HOSTNAME_SETTING
+ * @param string $request_host HOSTNAME, the host the visitor browses
+ * @param string $scheme       URL_SCHEME
+ * @return string
+ */
+function pg_eaf_link_url($url, $site_host, $request_host, $scheme)
+{
+    if (!is_string($url) || ($url === '') || preg_match('/[\s\x00-\x1F\x7F]/', $url)) {
+        return '';
+    }
+
+    $parts = parse_url($url);
+
+    if (!is_array($parts) || !isset($parts['scheme'], $parts['host'])
+        || !in_array(strtolower($parts['scheme']), array('http', 'https'), true)) {
+        return '';
+    }
+
+    $host = strtolower($parts['host']);
+    $authority = $host . (isset($parts['port']) ? ':' . $parts['port'] : '');
+    $ours = array_filter(array(strtolower((string) $site_host), strtolower((string) $request_host)), 'strlen');
+
+    if (!in_array($authority, $ours, true) && !in_array($host, $ours, true)) {
+        return '';
+    }
+
+    return $scheme . $site_host
+        . ((isset($parts['path']) && ($parts['path'] !== '')) ? $parts['path'] : '/')
+        . (isset($parts['query']) ? '?' . $parts['query'] : '')
+        . (isset($parts['fragment']) ? '#' . $parts['fragment'] : '');
+}
+
 // Whether a form list view page lists its records now. A page with neither
 // search nor a usable browse (a browse field with at least one filter) has
 // nothing for the visitor to do first, so it always lists; otherwise it lists
@@ -5768,4 +5921,20 @@ function pg_form_list_view_shows_results($search, $browse_enabled, $show_results
         return true;
     }
     return (int) $show_results_by_default === 1 || (bool) $visitor_filtered;
+}
+
+// Returns an SQL condition that is true when $column_sql holds the viewer's
+// e-mail address. A blank address never matches: a viewer without a stored
+// address gets a condition that is always false, and a blank column value
+// (a record without a contact e-mail, a watcher row stored by user id) is
+// never taken as the viewer's address.
+function pg_viewer_email_match_sql($column_sql, $email_address)
+{
+    $email_address = trim((string) $email_address);
+
+    if ($email_address === '') {
+        return '(TRUE = FALSE)';
+    }
+
+    return "(($column_sql = '" . escape($email_address) . "') AND ($column_sql != ''))";
 }

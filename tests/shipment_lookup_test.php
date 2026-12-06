@@ -32,6 +32,18 @@ function test_shipment_lookup_order_number_normalised()
 	pg_assert_same('', pg_shipment_lookup_order_number(array('1042')));
 }
 
+// A number copied from an e-mail or a chat may carry marks nobody sees (a
+// zero-width space, a direction mark, a byte-order mark): they are dropped,
+// as spaces are, rather than turning the right number into "not found".
+function test_shipment_lookup_order_number_drops_invisible_marks()
+{
+	pg_assert_same('1042', pg_shipment_lookup_order_number("1042\u{200B}"));
+	pg_assert_same('1042', pg_shipment_lookup_order_number("\u{200E}#1042\u{200F}"));
+	pg_assert_same('1042', pg_shipment_lookup_order_number("\u{FEFF}1042"));
+	pg_assert_same('1042', pg_shipment_lookup_order_number("10\u{00A0}42"));
+	pg_assert_same('', pg_shipment_lookup_order_number("10\u{200B}4x2"));
+}
+
 // An e-mail is trimmed and lower-cased; anything that is not one is ''.
 function test_shipment_lookup_email_normalised()
 {
@@ -156,4 +168,45 @@ function test_shipment_lookup_throttle_asks_unlisted_proxy()
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/shipment_lookup.php');
 
 	pg_assert_same(1, preg_match('/waf_ip_is_unlisted_proxy\(\$ip\)/', $source));
+}
+
+// Failed lookups are counted per e-mail address as the lookup reads it, so
+// spelling it in capitals or with spaces opens no counter of its own; an
+// address that is not one opens none.
+function test_shipment_lookup_email_subject()
+{
+	pg_assert_same('e|ayse@example.com', pg_shipment_lookup_email_subject(pg_shipment_lookup_email(' Ayse@Example.COM ')));
+	pg_assert_same('', pg_shipment_lookup_email_subject(''));
+	pg_assert_same('', pg_shipment_lookup_email_subject(pg_shipment_lookup_email('not-an-address')));
+}
+
+// Ten failed lookups in the day are allowed; the eleventh lookup naming the
+// address is refused, right pair or not.
+function test_shipment_lookup_email_locked_after_ten_failures()
+{
+	pg_assert_same(10, PG_SHIPMENT_LOOKUP_EMAIL_LIMIT);
+	pg_assert_same(86400, PG_SHIPMENT_LOOKUP_EMAIL_WINDOW);
+	pg_assert_false(pg_shipment_lookup_email_over_limit(0));
+	pg_assert_false(pg_shipment_lookup_email_over_limit(9));
+	pg_assert_true(pg_shipment_lookup_email_over_limit(10));
+	pg_assert_true(pg_shipment_lookup_email_over_limit(25));
+}
+
+// The refusal lasts until the day's window ends; Retry-After says how long.
+function test_shipment_lookup_email_retry_after()
+{
+	$start = 86400 * 20000;
+
+	pg_assert_same(86400, pg_shipment_lookup_email_retry_after($start, $start));
+	pg_assert_same(3600, pg_shipment_lookup_email_retry_after($start, $start + 82800));
+	pg_assert_same(1, pg_shipment_lookup_email_retry_after($start, $start + 86400));
+	pg_assert_same(86400, pg_shipment_lookup_email_retry_after(0, $start));
+}
+
+// The day-long counter is kept by the rate sweep for its whole window.
+function test_shipment_lookup_email_scope_swept_daily()
+{
+	$scopes = waf_rate_long_scopes();
+
+	pg_assert_same(86400, $scopes['shipmail'] ?? null);
 }

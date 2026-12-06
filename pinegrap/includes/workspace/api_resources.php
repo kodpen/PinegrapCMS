@@ -1352,6 +1352,34 @@ function ws_api_note_changer($person, $app)
     );
 }
 
+/**
+ * What a write of a message or a poll answers: the message, and the notice
+ * an application's @herkes carries (ws_everyone_app_notice(), null when
+ * none is due).
+ *
+ * @return array
+ */
+function ws_api_message_written_schema()
+{
+    return ws_api_message_schema() + array('everyone_notice' => 'string?');
+}
+
+/**
+ * The notice of a write as the API answers it: null when none is due.
+ *
+ * @param array  $channel
+ * @param int    $app_id the writing application, 0 for a person
+ * @param string $text
+ * @param array  $sent   ws_message_send()'s or ws_poll_create()'s answer
+ * @return array everyone_notice
+ */
+function ws_api_everyone_notice($channel, $app_id, $text, $sent)
+{
+    $notice = function_exists('ws_everyone_app_notice_for') ? ws_everyone_app_notice_for($channel, $app_id, $text, (int) ($sent['everyone_rung'] ?? 0)) : '';
+
+    return array('everyone_notice' => ($notice !== '') ? $notice : null);
+}
+
 // What ws_api_message_present() returns.
 function ws_api_message_schema()
 {
@@ -2088,7 +2116,8 @@ function ws_api_messages_create($params)
         ws_api_assistants_carry_on(ws_agent_after_app_send($viewer, $channel, $row['id'], (string) $params['text']));
     }
 
-    api_ok(ws_api_message_present($viewer, $row, ws_refs_resolve($viewer, ws_tokens($row['body']))), 201);
+    api_ok(ws_api_message_present($viewer, $row, ws_refs_resolve($viewer, ws_tokens($row['body'])))
+        + ws_api_everyone_notice($channel, $app_id, (string) $params['text'], $result), 201);
 }
 
 /**
@@ -4405,11 +4434,11 @@ function ws_api_poll_or_404($viewer, $id)
  * @param array $poll
  * @param int   $status
  */
-function ws_api_poll_message_ok($viewer, $poll, $status = 200)
+function ws_api_poll_message_ok($viewer, $poll, $status = 200, $extra = array())
 {
     $row = ws_message($poll['message_id']);
 
-    api_ok(ws_api_message_present($viewer, $row, ws_refs_resolve($viewer, ws_tokens($row['body']))), $status);
+    api_ok(ws_api_message_present($viewer, $row, ws_refs_resolve($viewer, ws_tokens($row['body']))) + (array) $extra, $status);
 }
 
 /**
@@ -4619,7 +4648,7 @@ function ws_api_polls_create($params)
         api_fail_validation($result['error'], ($field !== '') ? $field : null);
     }
 
-    ws_api_poll_message_ok($viewer, ws_poll($result['poll_id']), 201);
+    ws_api_poll_message_ok($viewer, ws_poll($result['poll_id']), 201, ws_api_everyone_notice($channel, $app_id, $data['question'], $result));
 }
 
 /**
@@ -5706,6 +5735,11 @@ function ws_api_task_present($viewer, $task, $warnings = array(), $known = null)
         'waiting_changes'   => (int) ($waiting[$id] ?? 0),
         // The labels it carries, the team's first (labels.php).
         'labels'            => isset($known['labels'][$id]) ? $known['labels'][$id] : (ws_task_labels_map(array($id))[$id] ?? array()),
+        // Its values of its channel's own fields, by field id (task_fields.php).
+        'fields'            => (object) ws_task_field_values($task),
+        // The column of its channel's board it stands in, null when the
+        // channel made no column of its own (channel_stages.php).
+        'stage'             => ws_api_task_stage_present(ws_task_stage($task)),
         // The task whose checklist item it was made of (subtasks.php).
         'parent'            => ((int) ($task['parent_task_id'] ?? 0) > 0) ? (int) $task['parent_task_id'] : null,
         'created_at'        => api_time($task['created_at']),
@@ -5751,6 +5785,8 @@ function ws_api_task_schema()
         'assistant_working' => 'string?',
         'waiting_changes'   => 'integer',
         'labels'            => array(array('id' => 'integer', 'name' => 'string', 'tone' => 'string', 'scope' => 'string', 'channel_id' => 'integer?', 'archived' => 'boolean')),
+        'fields'            => 'object',
+        'stage'             => 'object?',
         'parent'            => 'integer?',
         'created_at'        => 'datetime',
         'updated_at'        => 'datetime',
@@ -5929,6 +5965,10 @@ function ws_api_task_input($params)
         }
 
         $data['refs'] = $refs;
+    }
+
+    if (array_key_exists('fields', $params) && ($params['fields'] !== null)) {
+        $data['fields'] = $params['fields'];
     }
 
     return $data;
@@ -6246,7 +6286,8 @@ function ws_api_task_notes_list($params)
     $out = array();
 
     if (ws_task_work_ready()) {
-        foreach ((array) db_items("SELECT * FROM ws_task_notes WHERE task_id = '" . (int) $task['id'] . "' AND deleted_at = 0 ORDER BY created_at, id LIMIT 500") as $row) {
+        // The newest 500, oldest first, as the drawer lists them (ws_task_notes()).
+        foreach (array_reverse((array) db_items("SELECT * FROM ws_task_notes WHERE task_id = '" . (int) $task['id'] . "' AND deleted_at = 0 ORDER BY created_at DESC, id DESC LIMIT 500")) as $row) {
             $out[] = ws_api_task_note_present($viewer, $row);
         }
     }

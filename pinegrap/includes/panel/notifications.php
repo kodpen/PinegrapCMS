@@ -424,6 +424,15 @@ function pg_panel_push_title($title)
     return trim(html_entity_decode(strip_tags((string) $title), ENT_QUOTES, 'UTF-8'));
 }
 
+// Whether a bell row is left out of the device banners: a Workspace row
+// while the person is inside quiet hours ($quiet, seconds to the range's
+// end). Its own push is queued for that end; another push waking the device
+// meanwhile must not draw it. The row stays unread for the bell and badge.
+function pg_panel_push_held($notification, $quiet)
+{
+    return ((int) $quiet > 0) && is_array($notification) && ((string) ($notification['action'] ?? '') === 'workspace');
+}
+
 function pg_panel_push_pending($request, $action)
 {
     // Kept global: helpers read the session user through `global $user`;
@@ -444,9 +453,17 @@ function pg_panel_push_pending($request, $action)
 
     $array = array();
 
+    // Seconds left of the person's quiet hours, 0 outside them: Workspace
+    // lines held for the range's end are not drawn by another wake.
+    $quiet = 0;
+    if (defined('WORKSPACE_ENABLED') && WORKSPACE_ENABLED) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+        $quiet = (int) ws_quiet_hours_delay($user['id']);
+    }
+
     foreach (pg_notification_unread_rows($user['id'], true) as $notification) {
 
-        if (!pg_notification_visible_to($notification, $user)) {
+        if (!pg_notification_visible_to($notification, $user) || pg_panel_push_held($notification, $quiet)) {
             continue;
         }
 
@@ -483,10 +500,8 @@ function pg_panel_push_pending($request, $action)
 
     // Mentions and hand-overs in the workspace, the same way - unless the
     // bell carries them already (addressed rows, 4.83), which the loop
-    // above has just listed.
-    if ((count($array) < 3) && defined('WORKSPACE_ENABLED') && WORKSPACE_ENABLED && !pg_notification_targets_available()) {
-
-        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+    // above has just listed - and not inside quiet hours, as above.
+    if (($quiet <= 0) && (count($array) < 3) && defined('WORKSPACE_ENABLED') && WORKSPACE_ENABLED && !pg_notification_targets_available()) {
 
         if (ws_ready()) {
             foreach (ws_push_pending($user, 3 - count($array)) as $item) {

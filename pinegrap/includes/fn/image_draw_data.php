@@ -80,7 +80,11 @@ function pg_image_draw_data_guide()
  */
 function pg_image_draw_data_js_round($n)
 {
-    return floor($n + 0.5);
+    // The fraction is exact; floor($n + 0.5) rounds the sum itself, so the
+    // largest double under a half and odd numbers above 2^52 went up.
+    $whole = floor($n);
+
+    return ($n - $whole >= 0.5) ? $whole + 1 : $whole;
 }
 
 /**
@@ -130,24 +134,79 @@ function pg_image_draw_data_js_number($n)
         return (string) $n;
     }
 
-    if ((floor($n) === $n) && (abs($n) < 1e15)) {
-        return sprintf('%.0f', $n);
+    if ($n == 0) {
+        return '0';
     }
 
-    // The shortest form that reads back as the same number.
-    for ($digits = 1; $digits <= 17; $digits++) {
-        $s = sprintf('%.' . $digits . 'G', $n);
+    // The shortest digits that read back as the same number, and where
+    // the point goes in them (Number::toString in ECMAScript).
+    for ($p = 0; $p < 17; $p++) {
+        $e = sprintf('%.' . $p . 'e', $n);
 
-        if ((float) $s === $n) {
+        if ((float) $e === $n) {
             break;
         }
     }
 
-    if (stripos($s, 'E') !== false) {
-        $s = rtrim(rtrim(number_format($n, 20, '.', ''), '0'), '.');
+    list($mantissa, $exponent) = explode('e', $e);
+    $digits = rtrim(str_replace(array('-', '.'), '', $mantissa), '0');
+    $digits = ($digits === '') ? '0' : $digits;
+    $k = strlen($digits);
+    $at = (int) $exponent + 1;
+    $minus = ($n < 0) ? '-' : '';
+
+    if (($k <= $at) && ($at <= 21)) {
+        return $minus . $digits . str_repeat('0', $at - $k);
     }
 
-    return $s;
+    if ((0 < $at) && ($at <= 21)) {
+        return $minus . substr($digits, 0, $at) . '.' . substr($digits, $at);
+    }
+
+    if ((-6 < $at) && ($at <= 0)) {
+        return $minus . '0.' . str_repeat('0', -$at) . $digits;
+    }
+
+    $power = (($at - 1 < 0) ? '-' : '+') . abs($at - 1);
+
+    return $minus . (($k === 1) ? $digits : $digits[0] . '.' . substr($digits, 1)) . 'e' . $power;
+}
+
+/**
+ * The spaces JavaScript's \s and trim() know, as a class for a /u pattern:
+ * the no-break, ideographic and other Unicode spaces and the byte order
+ * mark, but not U+0085, which PCRE's \s takes under /u.
+ *
+ * @return string
+ */
+function pg_image_draw_data_js_space()
+{
+    return '[\t\n\x{0B}\f\r \x{A0}\x{1680}\x{2000}-\x{200A}\x{2028}\x{2029}\x{202F}\x{205F}\x{3000}\x{FEFF}]';
+}
+
+/**
+ * A string trimmed as JavaScript's trim() does.
+ *
+ * @param string $s UTF-8
+ * @return string
+ */
+function pg_image_draw_data_js_trim($s)
+{
+    $sp = pg_image_draw_data_js_space();
+
+    return (string) preg_replace('/^' . $sp . '+|' . $sp . '+$/u', '', $s);
+}
+
+/**
+ * A string's length as JavaScript's .length gives it: in UTF-16 units, so
+ * a letter outside the Basic Multilingual Plane (an emoji) counts two.
+ *
+ * @param string $s UTF-8
+ * @return int
+ */
+function pg_image_draw_data_js_length($s)
+{
+    return mb_strlen($s, 'UTF-8') + (int) preg_match_all('/[\x{10000}-\x{10FFFF}]/u', $s);
 }
 
 /**
@@ -158,7 +217,8 @@ function pg_image_draw_data_js_number($n)
  */
 function pg_image_draw_data_column_id($v)
 {
-    return (is_string($v) || is_int($v) || is_float($v)) && (bool) preg_match('/^[A-Za-z0-9_-]{1,40}$/', is_string($v) ? $v : pg_image_draw_data_js_number($v));
+    // D: $ is the end of the string, as in JavaScript, not before a final "\n".
+    return (is_string($v) || is_int($v) || is_float($v)) && (bool) preg_match('/^[A-Za-z0-9_-]{1,40}$/D', is_string($v) ? $v : pg_image_draw_data_js_number($v));
 }
 
 /**
@@ -262,11 +322,11 @@ function pg_image_draw_data_check($d)
 
     $out['title'] = $has('title') ? $d['title'] : '';
 
-    if (!is_string($out['title']) || (mb_strlen($out['title']) > $max['title']) || preg_match('/[\n\r]/', $out['title'])) {
+    if (!is_string($out['title']) || (pg_image_draw_data_js_length($out['title']) > $max['title']) || preg_match('/[\n\r]/', $out['title'])) {
         return $fail('data_title');
     }
 
-    $out['title'] = (string) preg_replace('/^\s+|\s+$/u', '', $out['title']);
+    $out['title'] = pg_image_draw_data_js_trim($out['title']);
     $colours = $has('colours') ? $d['colours'] : array();
 
     if (!pg_image_draw_data_list($colours) || (count($colours) > $max['colours'])) {
@@ -274,7 +334,8 @@ function pg_image_draw_data_check($d)
     }
 
     foreach ($colours as $c) {
-        if (!is_string($c) || !preg_match('/^#[0-9a-fA-F]{6}$/', $c)) {
+        // D: a final "\n" is refused, as the browser refuses it.
+        if (!is_string($c) || !preg_match('/^#[0-9a-fA-F]{6}$/D', $c)) {
             return $fail('data_colours');
         }
     }
@@ -331,8 +392,11 @@ function pg_image_draw_data_number($v)
         return $v;
     }
 
-    if (is_string($v) && preg_match('/^\s*-?(\d+\.?\d*|\.\d+)\s*$/', $v)) {
-        return (float) trim($v);
+    $sp = pg_image_draw_data_js_space();
+
+    // [0-9], not \d: under /u PCRE's \d takes every script's digits, JavaScript's only ASCII.
+    if (is_string($v) && preg_match('/^' . $sp . '*-?([0-9]+\.?[0-9]*|\.[0-9]+)' . $sp . '*$/u', $v)) {
+        return (float) pg_image_draw_data_js_trim($v);
     }
 
     return null;
@@ -361,39 +425,54 @@ function pg_image_draw_data_text($v)
         return $v ? '1' : '0';
     }
 
-    return is_string($v) ? (string) preg_replace('/^\s+|\s+$/u', '', (string) preg_replace('/\s+/u', ' ', $v)) : '';
+    return is_string($v) ? pg_image_draw_data_js_trim((string) preg_replace('/' . pg_image_draw_data_js_space() . '+/u', ' ', $v)) : '';
 }
 
 /**
  * A number as the chart writes it (M.dataFormat(), ws_canvas_chart_number()):
- * whole below 10,000 with a decimal when it has one, else in thousands
- * with one decimal and K (en) or B (tr); a minus kept. Full: a plain
- * table's cell, every digit with up to two decimals.
+ * whole below 10,000 with a decimal when it has one, else with one suffix
+ * per step of a thousand (en K, M, B, T; tr B, Mn, Mr, Tn) and one
+ * decimal; a minus kept. Full: a plain table's cell, every digit with up
+ * to two decimals. Axis: up to two decimals, so a label stays on its
+ * gridline.
  *
  * @param float  $n
  * @param string $format en | tr
  * @param bool   $full
+ * @param bool   $axis
  * @return string
  */
-function pg_image_draw_data_format($n, $format, $full = false)
+function pg_image_draw_data_format($n, $format, $full = false, $axis = false)
 {
     $tr = ($format === 'tr');
     $minus = ($n < 0) ? '-' : '';
     $a = abs($n);
     $short = !$full && ($a >= 10000);
+    $step = 0;
 
-    if ($full) {
+    if ($short) {
+        // A value that rounds to 1,000 of a step is written in the next; the divisors stay whole numbers.
+        $most = $axis ? 100 : 10;
+        $v = pg_image_draw_data_js_round($a / (1000 / $most)) / $most;
+
+        while (($v >= 1000) && ($step < 3)) {
+            $step++;
+            $v = pg_image_draw_data_js_round($a / (pow(1000, $step + 1) / $most)) / $most;
+        }
+
+        $a = $v;
+    } elseif ($full || $axis) {
         $a = pg_image_draw_data_js_round($a * 100) / 100;
-        $places = (floor($a) == $a) ? 0 : ((pg_image_draw_data_js_round($a * 10) / 10 == $a) ? 1 : 2);
     } else {
-        $a = $short ? pg_image_draw_data_js_round($a / 100) / 10 : pg_image_draw_data_js_round($a * 10) / 10;
-        $places = (floor($a) == $a) ? 0 : 1;
+        $a = pg_image_draw_data_js_round($a * 10) / 10;
     }
 
+    $places = (floor($a) == $a) ? 0 : ((pg_image_draw_data_js_round($a * 10) / 10 == $a) ? 1 : 2);
     $parts = explode('.', number_format($a, $places, '.', ''));
     $whole = (string) preg_replace('/\B(?=(\d{3})+(?!\d))/', $tr ? '.' : ',', $parts[0]);
+    $suffixes = $tr ? array(' B', ' Mn', ' Mr', ' Tn') : array('K', 'M', 'B', 'T');
 
-    return $minus . $whole . (isset($parts[1]) ? ($tr ? ',' : '.') . $parts[1] : '') . ($short ? ($tr ? ' B' : 'K') : '');
+    return $minus . $whole . (isset($parts[1]) ? ($tr ? ',' : '.') . $parts[1] : '') . ($short ? $suffixes[$step] : '');
 }
 
 /**
@@ -421,8 +500,10 @@ function pg_image_draw_data_step($max, $steps)
 }
 
 /**
- * Two labels compared as the model sorts them: as numbers when both are,
- * else as words without case.
+ * Two labels compared as the model sorts them (dataCompare()): numbers
+ * first in numeric order, then the rest as words without case. A number
+ * never meets a word as words, so the order is transitive and one whatever
+ * the rows' order.
  *
  * @param string $a
  * @param string $b
@@ -435,6 +516,10 @@ function pg_image_draw_data_compare($a, $b)
 
     if (($x !== null) && ($y !== null)) {
         return $x - $y;
+    }
+
+    if (($x !== null) || ($y !== null)) {
+        return ($x !== null) ? -1 : 1;
     }
 
     return strcmp(mb_strtolower((string) $a), mb_strtolower((string) $b));
@@ -678,7 +763,7 @@ function pg_image_draw_data_marks($d, $w, $h, $read, $words)
                 $rect($x0, $y - $mk['baseline'] / 2, $x1 - $x0, $mk['baseline'], $p['baseline']);
             }
 
-            $text($x0 - 14, $y + 6, pg_image_draw_data_format($step * $i, $d['format']), 'axis', null, 'end');
+            $text($x0 - 14, $y + 6, pg_image_draw_data_format($step * $i, $d['format'], false, true), 'axis', null, 'end');
         }
 
         return $step * $k;

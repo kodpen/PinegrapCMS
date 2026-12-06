@@ -528,11 +528,23 @@ function api_contact_groups_update($params) {
 
 }
 
+// The members that hold a group's delete back. A link left behind by a contact
+// that no longer exists does not. In a group filled by rules a member its rules
+// put in does not either, as on the group's screen: no hand can take it out,
+// so counting it would keep the group for good.
+function api_contact_group_holding_members_sql($id, $by_rule) {
+
+	return "SELECT COUNT(DISTINCT contacts.id) FROM contacts_contact_groups_xref"
+		. " INNER JOIN contacts ON contacts.id = contacts_contact_groups_xref.contact_id"
+		. " WHERE contacts_contact_groups_xref.contact_group_id = '" . (int)$id . "'"
+		. ($by_rule ? " AND contacts_contact_groups_xref.source <> 'rule'" : '');
+
+}
+
 // As on the group's own screen: only a group with no contacts in it is
-// removed, and with it the accounts it was given to, the members' choices kept
-// for it and the campaigns' record of having been sent to it. Members are
-// counted as the members field counts them, so a link left behind by a contact
-// that no longer exists does not hold the group back, and goes with it.
+// removed, and with it its members' links, the accounts it was given to, the
+// members' choices kept for it and the campaigns' record of having been sent
+// to it.
 function api_contact_groups_delete($params) {
 
 	$app = api_current_app();
@@ -541,13 +553,13 @@ function api_contact_groups_delete($params) {
 
 	$id = (int)$row['id'];
 
-	$counts = api_contact_group_member_counts(array($id));
+	$holding = (int)api_value(api_contact_group_holding_members_sql($id, pg_audience_group_is_dynamic($id)));
 
-	if ($counts[$id] > 0) {
+	if ($holding > 0) {
 
 		api_fail(409, 'contact_group_has_members', lang(array(
 			'string' => 'This contact group holds {var:1} contacts. Take them out first (POST /contact-groups/{var:2}/members with remove), as the contact group screen asks.',
-			'vars'   => array($counts[$id], $id)
+			'vars'   => array($holding, $id)
 		)));
 
 	}
@@ -570,6 +582,18 @@ function api_contact_groups_delete($params) {
 		api_exec("DELETE FROM contact_groups_sms_campaigns_xref WHERE contact_group_id = '" . $id . "'");
 
 	}
+
+	// A recompute left half way keeps its state in a file.
+	if (pg_audience_ready()) {
+
+		pg_audience_state_write($id, null);
+
+	}
+
+	// Its minimum order value goes with it: a group that is later given the
+	// same id must not inherit it.
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/minimum_order.php');
+	pg_minimum_order_save($id, 0);
 
 	log_activity(lang(array(
 		'string' => 'Contact group ({var:1}) was deleted through the API by the application {var:2} (key {var:3}).',

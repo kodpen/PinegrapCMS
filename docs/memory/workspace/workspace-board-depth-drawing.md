@@ -11,7 +11,7 @@ description: The drawing of plan workspace-board-depth (BD2 to BD8): one sheet o
 ## How does a worker read it?
 - Under each board stands a list: number, part, today, new, step. A red pin on the board names the line. A line whose "New" reads "Unchanged" is left as it is.
 - A step builds every line that names it and ticks each number in its PR's "Screen check" (`workflow/architect-draws-new-part.md`).
-- A line whose step reads "look plan" is plan `plans/workspace-rounder-look.md`'s: a BD step does not restyle an existing part, it draws its new parts (menu, form, chips, dashed button, sheet) rounder.
+- A line whose step reads "look plan" was built by the rounder look's RL6 (`workspace-board-rounder-look.md`): a BD step does not restyle an existing part, it draws its new parts (menu, form, chips, dashed button, sheet) rounder.
 - Where the sheet and `plans/workspace-board-depth-screens.md` differ the sheet wins. Sample tasks, names and counts are examples.
 
 ## Which board belongs to which step?
@@ -23,7 +23,7 @@ description: The drawing of plan workspace-board-depth (BD2 to BD8): one sheet o
 - F, the task drawer: BD3 (status control), BD5 ("Labels"), BD7 ("Files"), BD8 ("Make a task", "Part of").
 - G, the import window: BD6.
 - H, phone width of B, C and F: the same steps.
-- BD9 adds one menu row and is not drawn. "Timeline" (BD11) is drawn apart when it opens.
+- BD9 adds one menu row and is not drawn. "Timeline" (BD11, BD14) has its own sheet: `workspace-board-depth-timeline-drawing.md`.
 
 ## What does the sheet settle that the words left open?
 - "Add a column" is 150 px wide and 120 px high, not a column wide; opened, its form takes its place.

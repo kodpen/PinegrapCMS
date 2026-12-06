@@ -159,16 +159,11 @@ if ($_POST) {
         $liveform->mark_error('status', lang('This status cannot be chosen for the booking.'));
     }
 
-    if ($name === '') {
-        $liveform->mark_error('name', lang('Enter the customer\'s name.'));
-    }
-
-    // The same rule as a new booking: a valid address, and an address or a
-    // phone to reach the customer.
-    $contact_error = pg_booking_agenda_contact_error($email, $phone);
-
-    if ($contact_error !== '') {
-        $liveform->mark_error('email', $contact_error);
+    // The same rule as a new booking: a name, a valid address, and an
+    // address or a phone to reach the customer; a visitor's hold with no
+    // details yet is cancelled or kept without them.
+    foreach (pg_booking_agenda_change_errors($booking, $status, $name, $email, $phone) as $field => $message) {
+        $liveform->mark_error($field, $message);
     }
 
     if ($liveform->check_form_errors()) {
@@ -463,8 +458,9 @@ if ($booking_id === 0) {
     exit();
 }
 
-// An existing booking.
-if (!$liveform->field_in_session('status')) {
+// An existing booking. The stored values come in unless a refused save left
+// the typed ones; a final status posts no status field, the name always.
+if (!$liveform->field_in_session('name')) {
     $liveform->assign_field_value('status', $booking['status']);
     $liveform->assign_field_value('name', $booking['name']);
     $liveform->assign_field_value('email', $booking['email']);
@@ -564,7 +560,7 @@ pg_page_shell(array(
                 <div class="card mb-7">
                     <div class="card-header bg-reset border-0 pg-title-section d-flex justify-content-between align-items-center"><h2 class="pg-title-section">' . h(lang('Customer')) . '</h2>' . $contact_link . '</div>
                     <div class="card-body">
-                        ' . $booking_field('name', lang('Name'), 'text', array('maxlength' => '100', 'required' => 'required', 'autocomplete' => 'off')) . '
+                        ' . $booking_field('name', lang('Name'), 'text', array('maxlength' => '100', 'autocomplete' => 'off') + (pg_booking_agenda_without_customer($booking) ? array() : array('required' => 'required'))) . '
                         <div class="row g-5">
                             <div class="col-12 md:col-6">' . $booking_field('email', lang('E-mail'), 'email', array('maxlength' => '191', 'autocomplete' => 'off', 'aria-describedby' => 'booking_reach_help')) . '</div>
                             <div class="col-12 md:col-4">' . $booking_field('phone', lang('Phone'), 'tel', array('maxlength' => '40', 'autocomplete' => 'off', 'aria-describedby' => 'booking_reach_help')) . '</div>

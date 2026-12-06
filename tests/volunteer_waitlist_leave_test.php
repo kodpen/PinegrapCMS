@@ -26,3 +26,14 @@ function test_volunteer_waitlist_leave_is_no_late_cancel()
 	$row = array('shift_id' => 5, 'volunteer_id' => 7, 'name' => 'Ada', 'role' => 'r1', 'state' => 'cancelled', 'outcome' => '', 'cancelled' => '', 'day' => '', 'minutes' => 0, 'approved' => false);
 	pg_assert_same(0, pg_volunteer_report_build($shifts, array($row), 24, '2026-11-16', '2026-11-22')['total']['late'], 'a cancelled row with no stamp is no late cancel');
 }
+
+function test_volunteer_waitlist_given_up_on_pause_is_no_late_cancel()
+{
+	// Pause, Leave and Mark as left give up waiting rows through the same
+	// helper as Cancel: a waiting row never held a place, so it keeps no
+	// cancel stamp there either.
+	$source = pg_test_function_source('_pg_volunteer_signup_give_up');
+	pg_assert_contains("cancelled_at = ?", $source, 'the cancel stamp is chosen by the row given up');
+	pg_assert_contains("(\$own['state'] === 'signed') ? time() : 0", $source, 'only a signed place given up is stamped');
+	pg_assert_false(strpos($source, "offered_at = 0, cancelled_at = UNIX_TIMESTAMP()") !== false, 'a waiting row is not stamped as a cancel');
+}

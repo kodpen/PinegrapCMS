@@ -182,6 +182,8 @@ if ($style['layout'] === 'visual_designer' && pg_multi_page_design_ready()) {
         }
         db("INSERT INTO page (" . implode(', ', $cols) . ") VALUES (" . implode(', ', $vals) . ")");
         $new_page_id = (int)mysqli_insert_id(db::$con);
+        // A reused id (MySQL 5.7) starts with no revisions of the page deleted under it.
+        pg_page_revisions_forget($new_page_id);
         if ($new_page_id > 0) $copied_ids[(string)(int)$src_page['page_id']] = $new_page_id;
 
         // The copy of a draft lands in the drafts folder with its original,

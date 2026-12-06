@@ -82,6 +82,33 @@ function test_design_templates_tokenize_tree_shared_refs()
 	pg_assert_false(isset($out['_id']), 'root id gone');
 }
 
+// What a place sets on a placed widget or component travels with it: a
+// widget's narrowed content (props.placement), a component's own values
+// ("Can change per place", props._place) and its variant. A link among the
+// values names a page of the design by its placeholder.
+function test_design_templates_tokenize_tree_place_values()
+{
+	$tree = array('type' => 'root', 'props' => array(), 'children' => array(
+		array('type' => 'shared_ref', 'props' => array('sharedId' => 7, 'sharedName' => 'login',
+			'placement' => array('max_results' => 3, 'order_by_direction' => 'DESC')), 'children' => array()),
+		array('type' => 'shared_ref', 'props' => array('sharedId' => 8, 'sharedName' => 'Site Header',
+			'_place' => array('of_abc12345' => 'Acme', 'of_link0001' => '/blog'), '_variant' => 'dark', 'other' => 'x'), 'children' => array()),
+	));
+	$out = pg_dtc_tokenize_tree($tree, _test_dtc_ctx());
+	pg_assert_same(array('templateWidget' => 'login-widget', 'placement' => array('max_results' => 3, 'order_by_direction' => 'DESC')),
+		$out['children'][0]['props'], 'widget placement kept');
+	pg_assert_same(array('templateShared' => 'site-header', '_place' => array('of_abc12345' => '{{site_name}}', 'of_link0001' => '{{page:blog}}'), '_variant' => 'dark'),
+		$out['children'][1]['props'], 'place values and variant kept, other props dropped');
+
+	// Opening the template points the place at its row and keeps the values.
+	$linked = _pg_tpl_link_widgets($out, array('login-widget' => array('id' => 42, 'name' => 'login-widget')),
+		array('site-header' => array('id' => 43, 'name' => 'Site Header')));
+	pg_assert_same(array('sharedId' => 42, 'sharedName' => 'login-widget', 'placement' => array('max_results' => 3, 'order_by_direction' => 'DESC')),
+		$linked['children'][0]['props']);
+	pg_assert_same(array('sharedId' => 43, 'sharedName' => 'Site Header', '_place' => array('of_abc12345' => '{{site_name}}', 'of_link0001' => '{{page:blog}}'), '_variant' => 'dark'),
+		$linked['children'][1]['props']);
+}
+
 // The editor's state on the nodes goes.
 function test_design_templates_tokenize_tree_drops_editor_state()
 {
@@ -159,6 +186,20 @@ function test_design_templates_tokenize_tree_props()
 	pg_assert_same('{{folder:members}}', $out['props']['_cf']['upload_folder_id']);
 }
 
+// A form control's row ids (props._cf.ids: page id => form field id) are
+// this site's rows for the design's pages: a template carries none, as a
+// shipped one carries none. Kept, the form widget of a design made from the
+// template counted the source design's pages as its own ("This form stands
+// on 2 pages").
+function test_design_templates_tokenize_tree_drops_form_row_ids()
+{
+	$tree = array('type' => 'component', 'props' => array('name' => 'email',
+		'_cf' => array('ids' => array('12' => 501, '13' => 502), 'upload_folder_id' => 31, 'label' => 'E-mail')), 'children' => array());
+	$out = pg_dtc_tokenize_tree($tree, _test_dtc_ctx());
+	pg_assert_same(array('upload_folder_id' => '{{folder:members}}', 'label' => 'E-mail'), $out['props']['_cf']);
+	pg_assert_same(array(), pg_cf_widget_tree_page_ids($out), 'no page of the source design');
+}
+
 // Widget settings: a page of the design, a folder, a contact group become
 // placeholders; the template mark goes; any other id stays.
 function test_design_templates_tokenize_config()
@@ -188,6 +229,23 @@ function test_design_templates_tokenize_config()
 	pg_assert_same('{{tab:home}}', $out['filters'][0]['page_id'], 'nested');
 	pg_assert_same(array('{{tab:home}}', 500), $out['page_ids'], 'list under the name');
 	pg_assert_same('shopping_cart', $out['regionType']);
+}
+
+// A form widget set to an existing form names the form's page as form_id,
+// which the site reads before custom_form_page_id: a page of the design
+// becomes {{tab:<key>}} like any page setting, or a design made from the
+// template sends its submissions to the form of the design it was made from.
+function test_design_templates_tokenize_config_existing_form()
+{
+	$out = pg_dtc_tokenize_config(array(
+		'regionType' => 'custom_form', 'form_source' => 'existing', 'form_id' => 12, 'custom_form_page_id' => 12,
+	), _test_dtc_ctx());
+	pg_assert_same('{{tab:blog}}', $out['form_id'], 'form page of the design');
+	pg_assert_same('{{tab:blog}}', $out['custom_form_page_id']);
+	$other = pg_dtc_tokenize_config(array('regionType' => 'custom_form', 'form_id' => '500'), _test_dtc_ctx());
+	pg_assert_same('500', $other['form_id'], 'a form outside the design keeps its id');
+	$filled = _pg_tpl_fill($out, array('tabs' => array('blog' => 'tplabc_blog'), 'pages' => array()));
+	pg_assert_same('tab:tplabc_blog', $filled['form_id'], 'Publish resolves it to the new page');
 }
 
 // Form settings: the pages, the contact group, the site's address.
@@ -273,9 +331,26 @@ function test_design_templates_folders()
 	pg_assert_same(array('site', 'members', 'site-2'), array_keys($f['folders']), 'parents first');
 	pg_assert_same(array('name' => 'Site', 'access' => 'public'), $f['folders']['site'], 'under the root: no parent');
 	pg_assert_same(array('name' => 'Members', 'access' => 'registration', 'parent' => 'site'), $f['folders']['members']);
-	pg_assert_same(array('name' => 'site', 'access' => 'public', 'parent' => 'members'), $f['folders']['site-2'], 'unknown access reads public');
+	pg_assert_same(array('name' => 'site', 'access' => 'membership', 'parent' => 'members'), $f['folders']['site-2'], 'a members-only folder stays members-only');
 	pg_assert_same(array(30 => 'site', 31 => 'members', 32 => 'site-2'), $f['by_id']);
 	pg_assert_false(isset($f['by_id'][1]), 'root is no template folder');
+}
+
+// Every access a folder can have travels: a guest or members-only folder
+// read as public would open its pages to every visitor of a design made
+// from the template. Only a value no folder can have reads public.
+function test_design_templates_folders_access()
+{
+	$rows = array(
+		1  => array('folder_name' => 'root', 'folder_parent' => 0, 'folder_access_control_type' => 'public'),
+		40 => array('folder_name' => 'Guests', 'folder_parent' => 1, 'folder_access_control_type' => 'guest'),
+		41 => array('folder_name' => 'Staff', 'folder_parent' => 1, 'folder_access_control_type' => 'private'),
+		42 => array('folder_name' => 'Odd', 'folder_parent' => 1, 'folder_access_control_type' => 'nobody'),
+	);
+	$f = pg_dtc_folders(array(40, 41, 42), $rows, 1);
+	pg_assert_same('guest', $f['folders']['guests']['access']);
+	pg_assert_same('private', $f['folders']['staff']['access']);
+	pg_assert_same('public', $f['folders']['odd']['access'], 'unknown access reads public');
 }
 
 // The shared components a tree places, without following them.

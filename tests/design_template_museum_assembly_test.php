@@ -56,8 +56,8 @@ function test_museum_assembly_template_offered()
 	pg_assert_same('bi-bank2', $tpl['icon']);
 	pg_assert_same(95, $tpl['order']);
 	pg_assert_true(!isset($tpl['requires']), 'the template opens without the shop');
-	pg_assert_same(array('admission', 'membership'), array_keys($tpl['catalog']['groups']), 'the tickets\' and the membership\'s catalog');
-	pg_assert_same(4, count($tpl['highlights']));
+	pg_assert_same(array('admission', 'membership', 'gifts'), array_keys($tpl['catalog']['groups']), 'the tickets\', the membership\'s and the gifts\' catalog');
+	pg_assert_same(5, count($tpl['highlights']));
 	pg_assert_same(array('root', 'public', 'registration', 'private'), array_keys($tpl['folders']));
 	pg_assert_same('editorial', $tpl['look']);
 	pg_assert_same('burgundy', $tpl['palette'], 'the palette the e-mails\' burgundy is made for');
@@ -170,6 +170,8 @@ function _test_mz_asm_threads()
 	return array(
 		'post_comments' => array('page' => 'blog_post', 'view' => 'blog_post', 'reply' => true, 'watch' => true,
 			'options' => array('order' => 'oldest', 'featured' => 'first', 'layout' => 'threaded', 'max_depth' => 2, 'per_page' => 20)),
+		'exhibition_reviews' => array('page' => 'exhibition', 'view' => 'exhibition_detail', 'reply' => true, 'watch' => true,
+			'options' => array('order' => 'newest', 'featured' => 'first', 'layout' => 'threaded', 'max_depth' => 2, 'per_page' => 20)),
 		'booking_messages' => array('page' => 'booking_view', 'view' => 'booking_detail') + $request,
 		'school_visit_messages' => array('page' => 'school_visit_view', 'view' => 'school_visit_detail') + $request,
 		'conversation_replies' => array('page' => 'conversation', 'view' => 'conversation') + $request,
@@ -184,9 +186,9 @@ function test_museum_assembly_comment_threads()
 	$tpl = _tpl_threads_tpl('pinegrap-museum');
 	_tpl_threads_check_no_fixed_block('pinegrap-museum', array(
 		'booking_messages' => 'comments', 'conversation_replies' => 'comments', 'email_comment' => 'comments',
-		'post_comments' => 'comments', 'school_visit_messages' => 'comments',
+		'exhibition_reviews' => 'comments', 'post_comments' => 'comments', 'school_visit_messages' => 'comments',
 	));
-	$labels = array('blog_post' => lang('Comment'), 'booking_view' => lang('Message'), 'school_visit_view' => lang('Message'),
+	$labels = array('blog_post' => lang('Comment'), 'exhibition' => lang('Review'), 'booking_view' => lang('Message'), 'school_visit_view' => lang('Message'),
 		'conversation' => lang('reply'));
 	foreach ($labels as $key => $label) {
 		$c = _tpl_threads_page($tpl, $key)['comments'];
@@ -201,7 +203,9 @@ function test_museum_assembly_comment_threads()
 		pg_assert_same('submitter_only', $tpl['widgets'][$view]['config']['access_control'], $view . ': the visitor\'s own');
 	}
 	_tpl_threads_check_email_card('pinegrap-museum', 'email_comment', 'email_reply',
-		array('blog_post', 'booking_view', 'school_visit_view', 'conversation'));
+		array('blog_post', 'exhibition', 'booking_view', 'school_visit_view', 'conversation'));
+	// The exhibition's reviews carry their stars.
+	pg_assert_true(!empty(_tpl_threads_page($tpl, 'exhibition')['comments']['rating']), 'exhibition: reviews are rated');
 }
 
 // The samples are parts.php's $exhibitions, $objects, $events and the

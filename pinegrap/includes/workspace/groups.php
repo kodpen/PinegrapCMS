@@ -676,11 +676,18 @@ function ws_group_remove($viewer, $group_id)
     }
 
     $holders = array_map('intval', (array) db_values("SELECT user_id FROM ws_channel_group_access WHERE group_id = '" . $id . "' ORDER BY user_id"));
+    $order = ws_group_remove_order(ws_groups_all(), $id);
 
     db("UPDATE ws_channels SET group_id = '" . $parent_id . "' WHERE group_id = '" . $id . "'");
     db("UPDATE ws_channel_groups SET parent_id = '" . $parent_id . "' WHERE parent_id = '" . $id . "'");
     db("DELETE FROM ws_channel_group_access WHERE group_id = '" . $id . "'");
     db("DELETE FROM ws_channel_groups WHERE id = '" . $id . "'");
+
+    // The groups that moved up keep their sorts of the level below, which
+    // would read them in among the ones already there.
+    foreach ($order as $index => $sibling_id) {
+        db("UPDATE ws_channel_groups SET sort = '" . ($index + 1) . "' WHERE id = '" . (int) $sibling_id . "'");
+    }
 
     ws_groups_forget();
 
@@ -716,6 +723,44 @@ function ws_group_remove($viewer, $group_id)
     ));
 
     return array('ok' => true, 'error' => '', 'synced' => $synced);
+}
+
+/**
+ * The level a group is on once it is taken away, in order: the groups that
+ * were inside it take its place, in their own order.
+ *
+ * @param array[] $groups   ws_groups_all(), in its order
+ * @param int     $group_id
+ * @return int[] the group ids of that level; [] for a group not there
+ */
+function ws_group_remove_order($groups, $group_id)
+{
+    $group_id = (int) $group_id;
+
+    if (!isset($groups[$group_id])) {
+        return array();
+    }
+
+    $parent_id = (int) $groups[$group_id]['parent_id'];
+    $inside = array();
+
+    foreach ($groups as $id => $row) {
+        if ((int) $row['parent_id'] === $group_id) {
+            $inside[] = (int) $id;
+        }
+    }
+
+    $out = array();
+
+    foreach ($groups as $id => $row) {
+        if ((int) $id === $group_id) {
+            $out = array_merge($out, $inside);
+        } elseif ((int) $row['parent_id'] === $parent_id) {
+            $out[] = (int) $id;
+        }
+    }
+
+    return $out;
 }
 
 /**
@@ -935,10 +980,12 @@ function ws_group_sync_channel($viewer, $channel, $group_id = null)
         return implode(', ', array_map(function ($id) { return '<@user:' . (int) $id . '>'; }, $ids));
     };
 
-    if (!empty($out['added'])) {
+    // One line for each group that brought somebody: access on a group above
+    // brings people as well as the channel's own group does.
+    foreach (ws_group_added_by($out['added'], $wanted) as $by => $ids) {
         ws_message_system($channel['id'], lang(array(
             'string' => 'Access on the group “{var:1}” brought {var:2} into this channel.',
-            'vars'   => array(ws_group_path($wanted[$out['added'][0]]), $name($out['added'])),
+            'vars'   => array(ws_group_path($by), $name($ids)),
         )));
     }
 
@@ -947,6 +994,29 @@ function ws_group_sync_channel($viewer, $channel, $group_id = null)
             'string' => '{var:1} left this channel: the access that brought them in has ended.',
             'vars'   => array($name($out['removed'])),
         )));
+    }
+
+    return $out;
+}
+
+/**
+ * The people let into a channel, by the group whose access brought each, in
+ * the order they came in.
+ *
+ * @param int[] $added  user ids
+ * @param int[] $wanted user_id => group_id (ws_group_wanted())
+ * @return array[] group_id => user ids
+ */
+function ws_group_added_by($added, $wanted)
+{
+    $out = array();
+
+    foreach ((array) $added as $user_id) {
+        $user_id = (int) $user_id;
+
+        if (isset($wanted[$user_id])) {
+            $out[(int) $wanted[$user_id]][] = $user_id;
+        }
     }
 
     return $out;

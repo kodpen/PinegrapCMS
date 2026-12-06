@@ -1067,8 +1067,12 @@ function ws_message_send($viewer, $channel, $body, $options = array())
     $notice_tokens = (function_exists('ws_channel_is_direct') && ws_channel_is_direct($channel))
         ? ws_direct_notice_tokens($tokens, ws_direct_other_id($channel, (int) $viewer['id'])) : $tokens;
 
+    // The people @herkes rang, which an application's write is told
+    // (ws_everyone_app_notice()).
+    $everyone_rung = 0;
+
     if ($group === 0) {
-        ws_message_notify_mentions($viewer, $channel, $message_id, $notice_tokens, $app_id, ws_message_everyone($body));
+        $everyone_rung = ws_message_notify_mentions($viewer, $channel, $message_id, $notice_tokens, $app_id, ws_message_everyone($body));
     }
 
     // An application asking with a checklist rings the people it asks
@@ -1115,7 +1119,7 @@ function ws_message_send($viewer, $channel, $body, $options = array())
     // in any channel it may read; the writer alone learns which may not.
     $apps = ($group === 0) ? ws_message_tell_apps($channel, $message_id, $tokens) : array('unread' => array());
 
-    return array('ok' => true, 'error' => '', 'message_id' => $message_id, 'apps_unread' => $apps['unread']);
+    return array('ok' => true, 'error' => '', 'message_id' => $message_id, 'apps_unread' => $apps['unread'], 'everyone_rung' => $everyone_rung);
 }
 
 /**
@@ -1145,6 +1149,14 @@ function ws_message_ask_assistants($viewer, $channel, $message_id, $body, $skip 
 {
     $body = ws_tokens_normalise(trim((string) $body));
     $skip = ws_message_ask_skip($skip);
+
+    // A reply under an assistant's work card is the job's (a decider's while
+    // it waits is a further instruction, assist_answers.php), not a request
+    // to Pinegrap AI unless it asks it by name.
+    if (function_exists('ws_assist_reply_after_send') && ws_assist_reply_after_send($viewer, $channel, $message_id, $body) && !ws_ai_asked($body)) {
+        $skip['ai'] = true;
+    }
+
     $follows = ws_channel_is_thread($channel) && function_exists('ws_thread_follow_ready') && ws_thread_follow_ready();
 
     // The agents it asks by name, or by answering one of their answers:
@@ -1804,6 +1816,7 @@ function ws_mention_line_due($team, $reads, $notify, $everyone)
  * @param array $tokens
  * @param int   $app_id   the writing application, 0 for a person
  * @param bool  $everyone the message mentions everyone (ws_message_everyone())
+ * @return int the people given a line only because @herkes named them
  */
 function ws_message_notify_mentions($viewer, $channel, $message_id, $tokens, $app_id = 0, $everyone = false)
 {
@@ -1834,6 +1847,8 @@ function ws_message_notify_mentions($viewer, $channel, $message_id, $tokens, $ap
         unset($people[(int) $viewer['id']]);
     }
 
+    $rung = 0;
+
     foreach ($people as $user_id => $by_everyone) {
         if (!ws_is_team_member($user_id)) {
             continue;
@@ -1850,7 +1865,11 @@ function ws_message_notify_mentions($viewer, $channel, $message_id, $tokens, $ap
             'message_id' => $message_id,
             'actor_id'   => ((int) $app_id > 0) ? 0 : $viewer['id'],
         ));
+
+        $rung += $by_everyone ? 1 : 0;
     }
+
+    return $rung;
 }
 
 /**

@@ -364,3 +364,109 @@ function test_figma_image_fill_on_a_box_is_a_background_picture()
 		array('figma' => '1:5', 'name' => 'Glow', 'code' => 'fill'),
 	), $r['report'], 'stacked fills and a radial gradient');
 }
+
+// A free frame at 0,0 holding $children, converted; its tree's frame node.
+function figma_test_free_frame($children, $mode = 'NONE')
+{
+	$frame = array('id' => '9:1', 'name' => 'F', 'type' => 'FRAME', 'layoutMode' => $mode,
+		'absoluteBoundingBox' => array('x' => 0, 'y' => 0, 'width' => 400, 'height' => 300), 'children' => $children);
+	return pg_figma_convert_frame($frame);
+}
+
+function test_figma_flat_line_keeps_its_stroke_as_height()
+{
+	$r = figma_test_free_frame(array(
+		array('id' => '9:2', 'name' => 'Divider', 'type' => 'LINE', 'strokeWeight' => 2,
+			'absoluteBoundingBox' => array('x' => 10, 'y' => 50, 'width' => 300, 'height' => 0),
+			'absoluteRenderBounds' => array('x' => 10, 'y' => 49, 'width' => 300, 'height' => 2)),
+		array('id' => '9:3', 'name' => 'Rule', 'type' => 'LINE', 'strokeWeight' => 4,
+			'absoluteBoundingBox' => array('x' => 20, 'y' => 80, 'width' => 0, 'height' => 100)),
+	));
+	$divider = figma_test_find($r['tree'], 'Divider');
+	pg_assert_contains('left:10px;top:49px;width:300px;height:2px', figma_test_style($divider), 'the drawn bounds of a flat line');
+	$rule = figma_test_find($r['tree'], 'Rule');
+	pg_assert_contains('left:18px;top:80px;width:4px;height:100px', figma_test_style($rule), 'the stroke weight without drawn bounds');
+}
+
+function test_figma_fixed_text_in_a_row_does_not_shrink()
+{
+	$r = figma_test_free_frame(array(
+		array('id' => '9:2', 'name' => 'Label', 'type' => 'TEXT', 'characters' => 'Price',
+			'layoutSizingHorizontal' => 'FIXED', 'layoutSizingVertical' => 'HUG', 'style' => array('fontSize' => 16),
+			'absoluteBoundingBox' => array('x' => 0, 'y' => 0, 'width' => 200, 'height' => 20)),
+	), 'HORIZONTAL');
+	pg_assert_contains('width:200px;flex-shrink:0', figma_test_style(figma_test_find($r['tree'], 'Label')));
+}
+
+function test_figma_one_sided_stroke_is_one_border()
+{
+	$r = figma_test_free_frame(array(
+		array('id' => '9:2', 'name' => 'Row', 'type' => 'FRAME', 'layoutMode' => 'HORIZONTAL', 'strokeWeight' => 1,
+			'individualStrokeWeights' => array('top' => 0, 'right' => 0, 'bottom' => 1, 'left' => 0),
+			'strokes' => array(array('type' => 'SOLID', 'color' => array('r' => 1, 'g' => 0, 'b' => 0, 'a' => 1))),
+			'absoluteBoundingBox' => array('x' => 0, 'y' => 0, 'width' => 400, 'height' => 40)),
+	));
+	$style = figma_test_style(figma_test_find($r['tree'], 'Row'));
+	pg_assert_contains('border-style:solid;border-color:#ff0000;border-width:0 0 1px 0', $style);
+	pg_assert_false(strpos($style, 'border:1px') !== false, 'no border on every side');
+}
+
+function test_figma_grid_child_keeps_its_cell()
+{
+	$r = figma_test_free_frame(array(
+		array('id' => '9:2', 'name' => 'Late', 'type' => 'RECTANGLE', 'gridRowAnchorIndex' => 1, 'gridColumnAnchorIndex' => 2,
+			'absoluteBoundingBox' => array('x' => 0, 'y' => 0, 'width' => 10, 'height' => 10)),
+		array('id' => '9:3', 'name' => 'First', 'type' => 'RECTANGLE', 'gridRowAnchorIndex' => 0, 'gridColumnAnchorIndex' => 0,
+			'gridColumnSpan' => 2, 'absoluteBoundingBox' => array('x' => 0, 'y' => 0, 'width' => 10, 'height' => 10)),
+	), 'GRID');
+	pg_assert_contains('grid-column:3;grid-row:2', figma_test_style(figma_test_find($r['tree'], 'Late')));
+	pg_assert_contains('grid-column:1 / span 2;grid-row:1', figma_test_style(figma_test_find($r['tree'], 'First')));
+}
+
+function test_figma_image_shape_keeps_opacity_stroke_and_shadow()
+{
+	$r = figma_test_free_frame(array(
+		array('id' => '9:2', 'name' => 'Avatar', 'type' => 'ELLIPSE', 'opacity' => 0.5, 'strokeWeight' => 2,
+			'fills' => array(array('type' => 'IMAGE', 'scaleMode' => 'FILL', 'imageRef' => 'ab12')),
+			'strokes' => array(array('type' => 'SOLID', 'color' => array('r' => 1, 'g' => 1, 'b' => 1, 'a' => 1))),
+			'effects' => array(array('type' => 'DROP_SHADOW', 'color' => array('r' => 0, 'g' => 0, 'b' => 0, 'a' => 0.25),
+				'offset' => array('x' => 0, 'y' => 4), 'radius' => 8)),
+			'absoluteBoundingBox' => array('x' => 0, 'y' => 0, 'width' => 48, 'height' => 48)),
+	));
+	$style = figma_test_style(figma_test_find($r['tree'], 'Avatar'));
+	pg_assert_contains('border:2px solid #ffffff', $style);
+	pg_assert_contains('box-shadow:0 4px 8px 0 rgba(0,0,0,0.25)', $style);
+	pg_assert_contains('opacity:0.5', $style);
+}
+
+function test_figma_text_shadow_carried_and_blur_reported()
+{
+	$r = figma_test_free_frame(array(
+		array('id' => '9:2', 'name' => 'Glow', 'type' => 'TEXT', 'characters' => 'Hi', 'style' => array('fontSize' => 16),
+			'effects' => array(
+				array('type' => 'DROP_SHADOW', 'color' => array('r' => 0, 'g' => 0, 'b' => 0, 'a' => 1), 'offset' => array('x' => 1, 'y' => 2), 'radius' => 3),
+				array('type' => 'LAYER_BLUR', 'radius' => 4),
+			),
+			'absoluteBoundingBox' => array('x' => 0, 'y' => 0, 'width' => 40, 'height' => 20)),
+	));
+	pg_assert_contains('text-shadow:1px 2px 3px #000000', figma_test_style(figma_test_find($r['tree'], 'Glow')));
+	pg_assert_same(array(array('figma' => '9:2', 'name' => 'Glow', 'code' => 'effect')), $r['report']);
+}
+
+function test_figma_linear_gradient_follows_the_box_and_handles()
+{
+	$stops = array(
+		array('position' => 0, 'color' => array('r' => 1, 'g' => 0, 'b' => 0, 'a' => 1)),
+		array('position' => 1, 'color' => array('r' => 0, 'g' => 0, 'b' => 1, 'a' => 1)),
+	);
+	$box = array('x' => 0, 'y' => 0, 'width' => 400, 'height' => 100);
+	$middle = array('type' => 'GRADIENT_LINEAR', 'gradientStops' => $stops,
+		'gradientHandlePositions' => array(array('x' => 0.25, 'y' => 0.5), array('x' => 0.75, 'y' => 0.5), array('x' => 0.25, 'y' => 1)));
+	pg_assert_same('linear-gradient(90deg,#ff0000 25%,#0000ff 75%)', pg_figma_linear_gradient($middle, $box), 'handles inside the box');
+	$corner = array('type' => 'GRADIENT_LINEAR', 'gradientStops' => $stops,
+		'gradientHandlePositions' => array(array('x' => 0, 'y' => 0), array('x' => 1, 'y' => 1), array('x' => 0, 'y' => 1)));
+	pg_assert_same('linear-gradient(104.04deg,#ff0000 0%,#0000ff 100%)', pg_figma_linear_gradient($corner, $box), 'corner to corner on a wide box');
+	$down = array('type' => 'GRADIENT_LINEAR', 'gradientStops' => $stops,
+		'gradientHandlePositions' => array(array('x' => 0.5, 'y' => 0), array('x' => 0.5, 'y' => 1), array('x' => 0, 'y' => 0)));
+	pg_assert_same('linear-gradient(180deg,#ff0000 0%,#0000ff 100%)', pg_figma_linear_gradient($down), 'top to bottom without a box');
+}

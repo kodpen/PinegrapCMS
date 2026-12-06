@@ -922,7 +922,7 @@ function pg_mcp_client_sse_address($url) {
 // A session id as the transport allows it: visible ASCII only.
 function pg_mcp_client_session_is_valid($session) {
 
-	return is_string($session) && ($session !== '') && (strlen($session) <= 255) && (bool)preg_match('/^[\x21-\x7E]+$/', $session);
+	return is_string($session) && ($session !== '') && (strlen($session) <= 255) && (bool)preg_match('/^[\x21-\x7E]+$/D', $session);
 
 }
 
@@ -1155,9 +1155,9 @@ function pg_mcp_client_list_tools(&$conn) {
 // without a usable name is left out (null).
 function pg_mcp_client_tool_normalise($tool, $schema_json) {
 
-	$name = isset($tool['name']) ? (string)$tool['name'] : '';
+	$name = (isset($tool['name']) && is_string($tool['name'])) ? $tool['name'] : '';
 
-	if (($name === '') || (strlen($name) > 128) || !preg_match('/^[A-Za-z0-9_.\/-]+$/', $name)) {
+	if (($name === '') || (strlen($name) > 128) || !preg_match('/^[A-Za-z0-9_.\/-]+$/D', $name)) {
 
 		return null;
 
@@ -1165,7 +1165,7 @@ function pg_mcp_client_tool_normalise($tool, $schema_json) {
 
 	$annotations = (isset($tool['annotations']) && is_array($tool['annotations'])) ? $tool['annotations'] : array();
 
-	$title = isset($tool['title']) ? (string)$tool['title'] : (isset($annotations['title']) ? (string)$annotations['title'] : '');
+	$title = (isset($tool['title']) && is_string($tool['title'])) ? $tool['title'] : ((isset($annotations['title']) && is_string($annotations['title'])) ? $annotations['title'] : '');
 
 	$schema = json_decode((string)$schema_json, true);
 
@@ -1192,7 +1192,7 @@ function pg_mcp_client_tool_normalise($tool, $schema_json) {
 	return array(
 		'name'        => $name,
 		'title'       => mb_substr(trim(preg_replace('/\s+/u', ' ', $title)), 0, 120),
-		'description' => mb_substr(trim((string)(isset($tool['description']) ? $tool['description'] : '')), 0, 2000),
+		'description' => mb_substr(trim((isset($tool['description']) && is_string($tool['description'])) ? $tool['description'] : ''), 0, 2000),
 		'schema'      => (string)$schema_json,
 		// A hint is taken only as the boolean it has to be; anything else
 		// counts as not given. Not given, the protocol's defaults hold: a
@@ -1261,7 +1261,7 @@ function pg_mcp_client_task($result) {
 
 	$id = $result['taskId'];
 
-	if (($id === '') || (strlen($id) > 255) || !preg_match('/^[^\x00-\x1F\x7F]+$/u', $id)) {
+	if (($id === '') || (strlen($id) > 255) || !preg_match('/^[^\x00-\x1F\x7F]+$/Du', $id)) {
 
 		return null;
 

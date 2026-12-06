@@ -510,8 +510,8 @@ $account_bar_tree = function () use ($el, $widget, $shared, $lang_switcher) {
 // The header: the gym's name, the menu and the way to book a class. The
 // links to the current page are marked active on the server (smart active
 // state), so one header serves every page. The memberships the shop sells
-// are linked from the shop pages only, so the header stands on a site
-// without the shop.
+// are linked from the footer only while the shop is on, so the header
+// stands on a site without the shop.
 $header = function () use ($el, $link, $icon, $span, $attr) {
     $items = array();
     foreach (array(
@@ -579,6 +579,18 @@ $footer = function () use ($el, $para, $link, $icon, $span, $heading, $focuses, 
     $contact_line = function ($icon_name, $child, $name) use ($el, $icon) {
         return $el('p', 'd-flex align-items-start gap-2 small mb-2', $name, array($icon($icon_name, 'text-primary'), $child));
     };
+    // Buy a Membership (the plans and the monthly renewal in the shop) only
+    // while the shop is on: a site without it has no such page.
+    $member_links = array(
+        $link(lang('Book a Class'), '{{page:class_booking}}', $plain),
+        $link(lang('My Class Bookings'), '{{page:my_bookings}}', $plain),
+        $link(lang('Join the Gym'), '{{page:join}}', $plain),
+        $link(lang('Membership Plans'), '{{page:plans}}', $plain),
+    );
+    if (defined('ECOMMERCE') && ECOMMERCE) $member_links[] = $link(lang('Buy a Membership'), '{{page:memberships}}', $plain);
+    $member_links[] = $link(lang('FAQ'), '{{page:faq}}', $plain);
+    $member_links[] = $link(lang('Privacy Policy'), '{{page:privacy}}', $plain);
+    $member_links[] = $link(lang('My Account'), '{{page:my_account}}', $plain);
     $hours = array();
     foreach ($opening_hours as $h) {
         $hours[] = $el('span', 'd-block', lang('Opening Hours'), array(
@@ -609,15 +621,7 @@ $footer = function () use ($el, $para, $link, $icon, $span, $heading, $focuses, 
                 )),
                 $el('div', 'col-6 col-md-3 col-lg-2', lang('Members'), array(
                     $heading('h2', lang('For Members'), 'h6 text-uppercase small fw-bold mb-3'),
-                    $list(array(
-                        $link(lang('Book a Class'), '{{page:class_booking}}', $plain),
-                        $link(lang('My Class Bookings'), '{{page:my_bookings}}', $plain),
-                        $link(lang('Join the Gym'), '{{page:join}}', $plain),
-                        $link(lang('Membership Plans'), '{{page:plans}}', $plain),
-                        $link(lang('FAQ'), '{{page:faq}}', $plain),
-                        $link(lang('Privacy Policy'), '{{page:privacy}}', $plain),
-                        $link(lang('My Account'), '{{page:my_account}}', $plain),
-                    )),
+                    $list($member_links),
                 )),
                 $el('div', 'col-6 col-md-3 col-lg-2', lang('Footer Links'), array(
                     $heading('h2', lang('The Gym'), 'h6 text-uppercase small fw-bold mb-3'),

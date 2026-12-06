@@ -16,7 +16,7 @@ description: A Workspace screen's one-line bar (My Tasks first): "Filter", its b
 
 ## What happens on a narrow bar or a phone?
 - The views are a `pg-seg` and a select; the stylesheet shows the select once the bar is 1000 px or narrower (`@container ws-bar`), the width My Tasks' five views, "Filter" and the search need. The search then gives way first, so the line never wraps.
-- Below 576 px "Filter" keeps its icon and count, the word goes; `phone` parts of `barFilter()` (My Tasks' views and the Agent channels toggle) leave the bar and open in the box.
+- Below 576 px "Filter" keeps its icon and count, the word goes; `phone` parts of `barFilter()` (an Agent channels toggle, the timeline's "Notes too") leave the bar and open in the box. My Tasks' views and its "Filter" are in the bar's "⋯" there (RL12, `workspace/workspace-rounder-look-lists-rest.md`).
 
 ## How is an empty screen drawn?
 - `emptyScreen({ tone, icon, title, text, action })` in the content's card: a 44 px `pg-icon-tile` in the screen's tone, a title (`pg-title-section`), the sentence the screen showed before, its main action as a quiet button (the bar keeps the one fill).

@@ -149,6 +149,23 @@ function test_shipment_label_shipment_shape()
 	pg_assert_same(array('length' => 10.0, 'width' => 10.0, 'height' => 10.0, 'weight' => 1.0), $empty['parcel'], 'floor values');
 }
 
+// An order kept in the currency it was charged in (orders.charged_currency,
+// a marketplace order abroad) has its line prices in that currency: the
+// customs value and the total are declared in it, not in the base one.
+function test_shipment_label_shipment_charged_currency()
+{
+	$items = array(array('product_name' => 'Mug', 'quantity' => 1, 'price' => '2500', 'weight' => '1'));
+
+	$charged = pg_shipment_label_shipment(array('currency' => 'TRY', 'charged_currency' => 'usd'), array(), $items);
+	pg_assert_same('USD', $charged['currency'], 'the charged currency');
+
+	$base = pg_shipment_label_shipment(array('currency' => 'TRY', 'charged_currency' => ''), array(), $items);
+	pg_assert_same('TRY', $base['currency'], 'an order in the base currency');
+
+	$bad = pg_shipment_label_shipment(array('currency' => 'TRY', 'charged_currency' => 'X1'), array(), $items);
+	pg_assert_same('TRY', $bad['currency'], 'a code that is not one');
+}
+
 // The stub's create() through the one door becomes a row of the decided
 // columns: the number cleaned, the barcode cut to its column, the service's
 // own fields gone.
@@ -616,4 +633,34 @@ function test_shipment_label_bulk_print_answers_on_the_list()
 	pg_assert_false(strpos($branches, '404') !== false, 'no 404 page');
 	pg_assert_same(2, substr_count($branches, "new liveform('view_orders')"));
 	pg_assert_same(2, substr_count($branches, "/view_orders.php');"));
+}
+
+// The daily sweep removes at most a batch a run: a full batch means more is
+// due, so the next tick runs again instead of waiting a day and letting a
+// store that makes more labels than a batch a day fall further behind.
+function test_shipment_label_sweep_stamp_runs_again_after_a_full_batch()
+{
+	$now = 1700000000;
+
+	pg_assert_same($now, pg_shipment_label_sweep_stamp($now, 0, 500), 'nothing due: next day');
+	pg_assert_same($now, pg_shipment_label_sweep_stamp($now, 499, 500), 'the rest fit: next day');
+	pg_assert_same($now - 86400, pg_shipment_label_sweep_stamp($now, 500, 500), 'a full batch: the next tick goes on');
+}
+
+// Create Labels on the orders list passes over an address that has a
+// tracking number already (entered by hand, a CSV upload, an import): it was
+// shipped, and a label would buy a second shipment. The automatic label and
+// the Pack screen pass over the same addresses; a marketplace's own label,
+// asked by its cargo number, is not held back.
+function test_shipment_label_bulk_skips_numbered_addresses()
+{
+	pg_assert_same('', pg_shipment_label_bulk_numbered_refusal(0));
+	pg_assert_true(pg_shipment_label_bulk_numbered_refusal(1) !== '', 'a numbered address is refused');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/shipment_labels.php');
+	$start = strpos($source, "\nfunction pg_shipment_label_bulk_create(");
+	$body = substr($source, $start, strpos($source, "\nfunction ", $start + 1) - $start);
+
+	pg_assert_contains('pg_shipment_label_bulk_numbered_refusal(', $body);
+	pg_assert_true(strpos($body, 'pg_shipment_label_bulk_numbered_refusal(') > strpos($body, "\$marketplace['offer'] === 'create'"), 'asked after the marketplace path');
 }

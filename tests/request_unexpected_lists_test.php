@@ -144,7 +144,7 @@ function test_request_unexpected_lists_record_screens()
 	// screen => array(the check, what the save reads first after it)
 	$screens = array(
 		'edit_page.php'       => array('pg_request_unexpected_lists($_POST);', "\$name = trim(\$_POST['name']);"),
-		'edit_file.php'       => array('pg_request_unexpected_lists($_POST);', "\$name = prepare_file_name(\$_POST['name']);"),
+		'edit_file.php'       => array('pg_request_unexpected_lists($_POST);', "\$name = (trim((string) \$_POST['name'])"),
 		'edit_theme_file.php' => array('pg_request_unexpected_lists($_POST);', '$liveform->add_fields_to_session();'),
 		'add_product.php'     => array('pg_request_unexpected_lists($_POST, pg_pb_list_fields());', "if (trim(\$_POST['name']) === '')"),
 		'edit_product.php'    => array('pg_request_unexpected_lists($_POST, pg_pb_list_fields());', "\$_POST['merchant_push']"),

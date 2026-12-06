@@ -71,11 +71,11 @@ $order_by = pg_list_order_by($sort_levels, array(
     'last_modified' => 'arrival_dates.timestamp',
 ));
 
-// Get the current date so that later we can figure out if arrival dates are active.
-$current_date = date('Y-m-d');
+// The moment the list is drawn, to mark what the checkout does not offer now.
+$current_time = date('Y-m-d H:i:s');
 
 foreach ((array) db_items(pg_arrival_date_list_sql() . " ORDER BY " . $order_by) as $row) {
-    $list_rows[] = array('id' => (int) $row['id'], 'cells' => pg_arrival_date_list_cells($row, $quick_edit, $current_date));
+    $list_rows[] = array('id' => (int) $row['id'], 'cells' => pg_arrival_date_list_cells($row, $quick_edit, $current_time, ECOMMERCE_END_OF_DAY_TIME));
 }
 
 $list = pg_list_table_printed(array(

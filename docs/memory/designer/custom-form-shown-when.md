@@ -13,6 +13,7 @@ module: custom_form
 - A hidden field: value set to `''` in the liveform (an upload's `$_FILES` entry emptied), no required/type/rule check, nothing written to the contact (an unanswered question never clears a contact column). Its `form_data` row is stored empty. Submit and save for later alike.
 - `pg_cf_rule_verdict(..., $shown)` returns `hidden` when the rule does not hold (`pg_cf_rule_holds()`).
 - Cascade: a hidden field answers nothing, so a field shown by it is hidden too. Worked out from "all shown" and only ever hiding more, so two fields that show each other cannot flip.
+- A field group's or a step's rule reaches each field in it as `shown_with` and hides it the same way (`custom-form-group-rule.md`).
 - Decision #2450 (a value condition never hides a required control) stays the widgets' rule; a form field's own `required` yields to `shown_when`.
 
 ## And in the browser?
@@ -22,7 +23,7 @@ module: custom_form
 
 ## Designer?
 - Form Field panel row "Show this field if" below "Require this field if": the condition rows of board C1 (`custom-form-condition-rows.md`), written on the field's lead control through `_cfRulesOf()` / `_cfWriteRules()`.
-- Canvas: the lead control's wrapper gets `sd-cf-shown-chip` with "Shown when <field>", the first condition's field, either shape (not drawn over a value-condition chip).
+- Canvas: the lead control's wrapper gets `sd-cf-shown-chip` with "Shown when <field>", the first condition's field, either shape (not drawn over a value-condition chip); the field's row is drawn at 55 % and "Try the form" acts out the rule (`form-try-canvas.md`).
 
 ## Tests?
 - `tests/custom_form_shown_when_test.php`: cleaning, verdict, hidden set with cascade, groups and a cycle, drawn attributes, parity of a rule-less control, script order, submission source, designer row.

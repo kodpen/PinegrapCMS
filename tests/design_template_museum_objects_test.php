@@ -212,7 +212,7 @@ function test_museum_objects_links_ids_and_classes()
 	$json = json_encode($trees);
 	preg_match_all('/\{\{(?:page|tab):([a-z0-9_]+)\}\}/', $json, $m);
 	foreach (array_unique($m[1]) as $key) pg_assert_true(isset($known[$key]), "page link {{page:$key}} names a template page");
-	foreach (array('tickets', 'membership', 'product', 'cart', 'checkout', 'order') as $key) {
+	foreach (array('tickets', 'membership', 'donate', 'product', 'cart', 'checkout', 'order') as $key) {
 		pg_assert_false(strpos($json, '{{page:' . $key . '}}') !== false, "no tree links to $key");
 	}
 	$nodes = array();

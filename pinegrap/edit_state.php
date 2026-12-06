@@ -73,8 +73,9 @@ if ($_POST) {
 if (!$_POST || $errors) {
 
     // What the state is in, under the Summary; the Delete confirmation
-    // names the same counts.
+    // names the zones it leaves and those that drop its country.
     $delete_counts = pg_state_form_delete_counts($id);
+    $zone_effect = pg_store_state_zone_effect($id, (int) $row['country_id']);
     $last_change = db_item(
         "SELECT states.timestamp, user.user_username
         FROM states
@@ -104,7 +105,7 @@ if (!$_POST || $errors) {
                         pg_state_form_cards($values, $errors, $status_rows),
                         '
                                         ' . pg_save_bar_return_button() . '
-                                        <button type="submit" name="submit_delete" value="Delete" class="btn my-1 btn-solid theme-danger" formnovalidate data-confirm-content="' . h(implode(' ', array_map('lang', pg_state_form_delete_confirm(...$delete_counts)))) . '"><span class="material-icons me-3">delete</span><span class="pg-btn-label">' . lang('Delete') . '</span></button>
+                                        <button type="submit" name="submit_delete" value="Delete" class="btn my-1 btn-solid theme-danger" formnovalidate data-confirm-content="' . h(implode(' ', array_map('lang', pg_state_form_delete_confirm($delete_counts[0], $zone_effect, pg_store_country_name($row['country_id']))))) . '"><span class="material-icons me-3">delete</span><span class="pg-btn-label">' . lang('Delete') . '</span></button>
                                         <button type="submit" id="submit_save" name="submit_save" value="Save" class="btn my-1 btn-solid theme-success"><span class="material-icons me-3">save</span><span class="pg-btn-label">' . lang('Save') . '</span></button>') . '
                 </form>
 </main>' .
@@ -113,18 +114,28 @@ if (!$_POST || $errors) {
     print $output;
 
 } else {
+    $zone_changes = null;
+
     // if state was selected for delete
     if (($_POST['submit_delete'] ?? '') == 'Delete') {
         // The state, its places in shipping and tax zones and its verified
-        // shipping addresses.
-        pg_store_state_delete($id) or output_error('Query failed.');
-        log_activity(lang(array('string'=>'{var:1} ({var:2}) was deleted','vars'=>array(lang('state'), $_POST['name']) )), $_SESSION['sessionusername']);
+        // shipping addresses; a zone left with no state of the country
+        // drops the country too.
+        pg_store_state_delete($id, $zone_changes) or output_error('Query failed.');
+        log_activity(lang(array('string'=>'{var:1} ({var:2}) was deleted','vars'=>array(lang('state'), $row['name']) )), $_SESSION['sessionusername']);
 
     // else state was not selected for delete
     } else {
-        pg_store_state_save($id, $values, (int) $user['id']) or output_error('Query failed.');
-        log_activity(lang(array('string'=>'{var:1} ({var:2}) was modified','vars'=>array(lang('state'), $_POST['name']) )), $_SESSION['sessionusername']);
+        // A move to another country takes the state out of its zones.
+        pg_store_state_save($id, $values, (int) $user['id'], $zone_changes) or output_error('Query failed.');
+        log_activity(lang(array('string'=>'{var:1} ({var:2}) was modified','vars'=>array(lang('state'), $values['name']) )), $_SESSION['sessionusername']);
 
+    }
+
+    // All States tells which zones lost the state and which dropped its
+    // country.
+    if (pg_store_state_zone_effect_any($zone_changes)) {
+        (new liveform('view_states'))->add_warning(h(implode(' ', array_map('lang', pg_store_state_zone_sentences($zone_changes, pg_store_country_name($row['country_id']))))));
     }
 
     // forward user to view states screen

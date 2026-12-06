@@ -277,3 +277,31 @@ function test_email_designs_new_page_keeps_ids_and_fills_a_ready_tree()
 	_email_designs_test_ids($page['tree'], $ids);
 	pg_assert_same(array('sd_8', 'sd_7', 'sd_9', 'sd_10'), $ids, 'the missing ones count on past the highest');
 }
+
+function test_email_designs_footer_without_a_way_out_keeps_the_campaign_footer()
+{
+	pg_assert_true(pg_mail_footer_has_unsubscribe('<div data-pg-mail-footer=""><a href="#pgmail-unsubscribe">Unsubscribe</a></div>'), 'an unsubscribe link');
+	pg_assert_true(pg_mail_footer_has_unsubscribe('<a href=\'https://shop.example/?t=x#pgmail-preferences\'>Preferences</a>'), 'the preferences page lets the reader leave too');
+	pg_assert_false(pg_mail_footer_has_unsubscribe('<div data-pg-mail-footer=""><a href="#pgmail-web">Web</a><p data-pg-mail-address="">Address</p></div>'), 'only the web version: no way out');
+	pg_assert_false(pg_mail_footer_has_unsubscribe('<p>Write to #pgmail-unsubscribe to leave</p>'), 'the words in a sentence are no link');
+	pg_assert_false(pg_mail_footer_has_unsubscribe('<a href="#pgmail-unsubscribed">x</a>'), 'another anchor');
+
+	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_create.php');
+	pg_assert_contains('$with_footer = !$own_footer || !pg_mail_footer_has_unsubscribe($body);', $src, 'the fixed footer stays when the design gives no way out');
+	pg_assert_contains('if ($own_footer) {', $src, 'the design\'s own footer is still filled');
+}
+
+function test_email_designs_page_name_skips_names_taken_elsewhere()
+{
+	$elsewhere = function ($name) {
+		return in_array($name, array('e-mail-design', 'e-mail-design-2'), true);
+	};
+
+	pg_assert_same('e-mail-design-3', pg_email_design_page_name('E-mail design', array(), $elsewhere), 'a file or short link of the name: the next free number');
+	pg_assert_same('e-mail-design-4', pg_email_design_page_name('E-mail design', array('e-mail-design-3'), $elsewhere), 'pages and the rest together');
+	pg_assert_same('e-mail-design', pg_email_design_page_name('E-mail design', array(), null), 'no check: as before');
+
+	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/email_designs.php');
+	pg_assert_contains('pg_designer_page_name_taken_elsewhere($name)', $src, 'the save\'s own check');
+	pg_assert_contains('pg_tr_is_reserved_name($name)', $src, 'a language directory');
+}

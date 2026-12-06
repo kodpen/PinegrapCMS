@@ -206,6 +206,62 @@ function pg_cloudflare_setting_value_label($value)
 }
 
 /**
+ * The page of the DNS record list to read after this answer, 0 when it was
+ * the last one, failed or carried no page count. Cloudflare sends at most
+ * per_page records a page; the read stops at 50 pages (5,000 records at 100
+ * a page) so one view sends a bounded number of calls. Pure.
+ *
+ * @param array $answer a cf_request() answer of zones/<id>/dns_records
+ * @return int
+ */
+function pg_cloudflare_dns_next_page($answer)
+{
+    if (pg_cloudflare_answer_failed($answer)) {
+        return 0;
+    }
+
+    $info = $answer['json']['result_info'] ?? null;
+    $page = is_array($info) ? (int) ($info['page'] ?? 0) : 0;
+    $total = is_array($info) ? (int) ($info['total_pages'] ?? 0) : 0;
+
+    return (($page >= 1) && ($page < $total) && ($page < 50)) ? $page + 1 : 0;
+}
+
+/**
+ * The record payload of Edit Record with what the dialog does not show taken
+ * from the record Cloudflare holds: its comment, its tags and, while the type
+ * stays the same, its settings (flatten_cname, ipv4_only, ...). Cloudflare's
+ * PUT overwrites the whole record, so a field left out is cleared. Pure.
+ *
+ * @param array      $payload  the fields posted by the dialog
+ * @param array|null $existing the record as Cloudflare returned it, or null
+ * @return array
+ */
+function pg_cloudflare_record_kept_fields($payload, $existing)
+{
+    if (!is_array($existing)) {
+        return $payload;
+    }
+
+    if (is_string($existing['comment'] ?? null) && ($existing['comment'] !== '')) {
+        $payload['comment'] = $existing['comment'];
+    }
+
+    if (is_array($existing['tags'] ?? null) && ($existing['tags'] !== array())) {
+        $payload['tags'] = array_values($existing['tags']);
+    }
+
+    // A setting belongs to its type: a CNAME's flatten_cname is refused on an
+    // A record, so a changed type starts without settings.
+    if (is_array($existing['settings'] ?? null) && ($existing['settings'] !== array())
+        && (($existing['type'] ?? null) === ($payload['type'] ?? null))) {
+        $payload['settings'] = $existing['settings'];
+    }
+
+    return $payload;
+}
+
+/**
  * Totals of the three analytics reads: the daily request groups, the
  * adaptive visit groups and the daily uniques fallback (null when it was not
  * sent). 'error' is the reason the request totals could not be read,
@@ -333,6 +389,34 @@ function pg_cloudflare_analytics_range($days, $start_date, $end_date, $now)
     $limit = (($from !== false) && ($to !== false)) ? (int) round(($to - $from) / 86400) + 1 : 1;
 
     return array('start' => $start, 'end' => $end, 'limit' => max(1, $limit));
+}
+
+/**
+ * The date range of the Zone Logs card (audit log and firewall events): the
+ * dates chosen when both are Y-m-d strings, else the last seven days up to
+ * today. The default dates are UTC dates, as Cloudflare counts them: in the
+ * site's time zone a site west of UTC lost the events after UTC midnight
+ * each evening. Pure.
+ *
+ * @param mixed $start the requested start date
+ * @param mixed $end   the requested end date
+ * @param int   $now   the current time
+ * @return array start, end (Y-m-d)
+ */
+function pg_cloudflare_log_range($start, $end, $now)
+{
+    if (is_string($start) && is_string($end)) {
+        $start = trim($start);
+        $end = trim($end);
+
+        if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $start) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $end)) {
+            return array('start' => $start, 'end' => $end);
+        }
+    }
+
+    return array(
+        'start' => gmdate('Y-m-d', (int) $now - (7 * 86400)),
+        'end'   => gmdate('Y-m-d', (int) $now));
 }
 
 /**

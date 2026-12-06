@@ -367,6 +367,31 @@ function test_marketplace_webhook_wrong_key_counts_with_the_firewall()
 		'a paused account answers before the key is looked at');
 }
 
+// A run of posts from one address is answered 429 before the account is read,
+// on a bucket of its own: the firewall's own limits are off in monitor mode,
+// and its offence counter then bans nobody, so nothing else would slow a
+// flood down. The firewall's guard is the same as the offence's.
+function test_marketplace_webhook_is_rate_limited_before_the_account_is_read()
+{
+	pg_assert_same(300, mp_webhook_per_minute());
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/outbound/webhook_receiver.php');
+
+	$start = strpos($source, 'function mp_webhook_receive() {');
+	$throttle = strpos($source, 'if (($method === \'POST\') && mp_webhook_throttled()) {', (int) $start);
+	$answer = strpos($source, 'mp_webhook_answer(429, array(\'ok\' => false));', (int) $start);
+	$lookup = strpos($source, 'mp_account($account_id)', (int) $start);
+
+	pg_assert_true(($start !== false) && ($throttle !== false) && ($answer !== false) && ($lookup !== false));
+	pg_assert_true(($throttle < $answer) && ($answer < $lookup), 'refused before the account is looked up');
+
+	$body = substr($source, (int) strpos($source, 'function mp_webhook_throttled() {'), 1500);
+
+	pg_assert_contains("waf_rate_exceeded(waf_ip_subject(\$ip), 'marketplace_webhook', mp_webhook_per_minute(), 60)", $body);
+	pg_assert_contains("!function_exists('waf_rate_exceeded')", $body, 'a firewall that is not loaded is not a reason to fail');
+	pg_assert_contains('waf_ip_is_counted($ip)', $body, 'an allow-listed address is not counted');
+}
+
 // A Save writes the form's credential fields; the webhook's key and id are not
 // among them and must survive it, or a registered webhook delivers with a key
 // nothing here knows.
@@ -429,7 +454,7 @@ function test_marketplace_webhook_key_is_new_for_every_registration()
 	pg_assert_contains('$key = pg_short_link_new_token();', $register);
 	pg_assert_true(strpos($register, "\$credentials['webhook_key'] = \$key;") !== false, 'the new key is stored');
 	pg_assert_same(1, substr_count($register, 'webhook_key'), 'the stored key is never read back');
-	pg_assert_contains("unset(\$credentials['webhook_id'], \$credentials['webhook_key']);", $remove);
+	pg_assert_contains("\$credentials = mp_webhook_dropped((array)\$account['credentials']);", $remove);
 
 	$old = webhook_test_account();
 	$new = webhook_test_account(array(), array('webhook_key' => 'a-n3w-k3y-fr0m-th3-n3xt-r3g1str4t10n-0f-32-byt3s'));
@@ -437,6 +462,54 @@ function test_marketplace_webhook_key_is_new_for_every_registration()
 	pg_assert_same(0, mp_webhook_gate('POST', $old, $old['credentials']['webhook_key']));
 	pg_assert_same(401, mp_webhook_gate('POST', $new, $old['credentials']['webhook_key']),
 		'the earlier webhook\'s key is refused once a new one is registered');
+}
+
+// Remove keeps the dropped key among the last five retired ones. A webhook
+// still alive at the marketplace after a later registration presents it and is
+// refused as removed (403), never as a wrong key: a wrong key is an offence,
+// and five of them ban the marketplace's sending address, which also carries
+// the deliveries of the account's current webhook.
+function test_marketplace_webhook_retired_key_is_refused_without_an_offence()
+{
+	$first = webhook_test_account();
+	$old_key = $first['credentials']['webhook_key'];
+
+	$dropped = mp_webhook_dropped($first['credentials']);
+
+	pg_assert_false(isset($dropped['webhook_id']), 'the id goes');
+	pg_assert_false(isset($dropped['webhook_key']), 'the key goes');
+	pg_assert_same(array($old_key), mp_webhook_retired_keys($dropped), 'and joins the retired keys');
+	pg_assert_same('123456', $dropped['seller_id'], 'the rest stays');
+
+	// Removed and not registered again: refused before the key is read.
+	pg_assert_same(403, mp_webhook_gate('POST', array_merge($first, array('credentials' => $dropped)), $old_key));
+
+	// Registered again with a new key, the old webhook still delivering.
+	$again = $first;
+	$again['credentials'] = array_merge($dropped, array('webhook_key' => 'n3w-k3y', 'webhook_id' => 'new-id'));
+
+	pg_assert_same(0, mp_webhook_gate('POST', $again, 'n3w-k3y'));
+	pg_assert_same(403, mp_webhook_gate('POST', $again, $old_key), 'the old webhook\'s key is refused as removed');
+	pg_assert_same(401, mp_webhook_gate('POST', $again, 'guess'), 'any other key is still a wrong key');
+	pg_assert_same(401, mp_webhook_gate('POST', $again, ''), 'and so is none');
+
+	// Five are kept, the newest last; a key is kept once.
+	$credentials = $first['credentials'];
+
+	for ($i = 1; $i <= 7; $i++) {
+		$credentials['webhook_key'] = 'key-' . $i;
+		$credentials['webhook_id'] = 'id-' . $i;
+		$credentials = mp_webhook_dropped($credentials);
+	}
+
+	pg_assert_same(array('key-3', 'key-4', 'key-5', 'key-6', 'key-7'), mp_webhook_retired_keys($credentials));
+
+	$credentials['webhook_key'] = 'key-7';
+	pg_assert_same(array('key-3', 'key-4', 'key-5', 'key-6', 'key-7'), mp_webhook_retired_keys(mp_webhook_dropped($credentials)));
+
+	pg_assert_same(array(), mp_webhook_retired_keys(array('webhook_retired' => array('x'))), 'not a list of keys');
+	pg_assert_same($credentials['webhook_retired'], mp_webhook_dropped(array('webhook_retired' => $credentials['webhook_retired']))['webhook_retired'],
+		'no key to drop changes nothing');
 }
 
 // Register and Remove run one at a time per account, under a lock named after

@@ -55,3 +55,18 @@ function test_import_design_reads_title_with_helper()
 	pg_assert_contains('pg_imported_page_take_title($content)', $source, 'import design uses the shared title reader');
 	pg_assert_same(false, strpos($source, "preg_match('/<title\\s*>"), 'old one-line title pattern gone');
 }
+
+// An inline SVG icon carries its own <title> for screen readers: it is not
+// the page's title and stays in the markup.
+function test_imported_page_title_leaves_svg_titles()
+{
+	$html = '<head><title>Ana Sayfa</title></head><body><svg><title>Menü</title></svg><svg><title>Ara</title></svg></body>';
+	list($title, $out) = pg_imported_page_take_title($html);
+	pg_assert_same('Ana Sayfa', $title, 'the head title');
+	pg_assert_same('<head></head><body><svg><title>Menü</title></svg><svg><title>Ara</title></svg></body>', $out, 'svg titles kept');
+
+	$html = '<html><body><svg><title>Menü</title></svg></body></html>';
+	list($title, $out) = pg_imported_page_take_title($html);
+	pg_assert_same('', $title, 'an svg title is never the page title');
+	pg_assert_same($html, $out, 'and stays');
+}

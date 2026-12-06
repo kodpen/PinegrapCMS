@@ -448,6 +448,8 @@ function ws_channel_board_task_card($brief, $today, $priorities, $extra = array(
         'priority'       => (string) $brief['priority'],
         'priority_label' => (string) ($priorities[$brief['priority']] ?? ''),
         'open'           => (bool) $brief['open'],
+        // The Timeline view's bar runs from the start to the due date.
+        'start_date'     => $brief['start_date'] ?? null,
         'due_date'       => $brief['due_date'] ?? null,
         'due_label'      => (string) ($brief['due_label'] ?? ''),
         'overdue'        => !empty($brief['overdue']),
@@ -475,6 +477,9 @@ function ws_channel_board_task_card($brief, $today, $priorities, $extra = array(
         'delegate_avatar' => (string) ($brief['delegate_avatar'] ?? ''),
         // Its labels as chips (labels.php), the team's first.
         'labels'          => array_values((array) ($brief['labels'] ?? array())),
+        // The channel's fields marked "On the card", the Board's alone
+        // (ws_task_field_card_parts()).
+        'field_line'      => array_values((array) ($extra['field_line'] ?? array())),
     );
 }
 
@@ -592,6 +597,9 @@ function ws_channel_board_tasks($viewer, $channel, $options)
     $today = date('Y-m-d');
     $out = array();
 
+    // The quiet line of the fields marked "On the card" (task_fields.php).
+    $field_lines = ws_task_field_board_lines($channel, $briefs);
+
     foreach ($briefs as $brief) {
         $row = $rows[(int) $brief['id']] ?? array();
         $people = array_map('ws_channel_board_face', $brief['assignees']);
@@ -609,6 +617,7 @@ function ws_channel_board_tasks($viewer, $channel, $options)
             'series_latest' => isset($newest[(int) $brief['id']]),
             'reminder'      => (($row['remind_minutes'] ?? null) !== null) && ((int) ($row['remind_at'] ?? 0) > 0),
             'completed_at'  => (int) ($row['completed_at'] ?? 0),
+            'field_line'    => $field_lines[(int) $brief['id']] ?? array(),
         ));
     }
 
@@ -648,7 +657,8 @@ function ws_channel_board($viewer, $channel, $options = array())
     $figure = in_array((string) ($options['figure'] ?? ''), ws_channel_board_figure_keys(), true) ? (string) $options['figure'] : '';
 
     if (!empty($options['figures_only'])) {
-        return array('figure' => $figure, 'figures' => $figures, 'stamp' => ws_channel_board_stamp($channel));
+        return array('figure' => $figure, 'figures' => $figures, 'stamp' => ws_channel_board_stamp($channel),
+            'task_fields' => ws_task_fields_ready() && ws_can_manage_channel($viewer, $channel));
     }
 
     $tasks = ws_channel_board_figure_filter($tasks, $figure, $today, $now);
@@ -779,6 +789,12 @@ function ws_channel_board($viewer, $channel, $options = array())
             break;
     }
 
+    // "By status" also feeds the Timeline view: each card names the tasks
+    // on the board it waits for (task_links.php), its arrows.
+    if ($group_by === 'status') {
+        $columns = ws_channel_board_with_links($columns, ws_task_links_map(array_map(function ($task) { return (int) $task['id']; }, $tasks)));
+    }
+
     $counts = array('tasks' => count($open), 'done_hidden' => $done_hidden);
 
     foreach ($columns as $entry) {
@@ -797,7 +813,39 @@ function ws_channel_board($viewer, $channel, $options = array())
         // What the column menu and "Add a column" need ("By status" only).
         'stages'   => ($group_by === 'status') ? ws_channel_board_stage_options($can_manage, !empty($own_stages) ? count($own_stages) : count(ws_task_statuses())) : null,
         'stamp'    => ws_channel_board_stamp($channel),
+        // "Task fields" in the board's menu "⋯", for who may define them
+        // (task_fields.php).
+        'task_fields' => ws_task_fields_ready() && ws_can_manage_channel($viewer, $channel),
     );
+}
+
+/**
+ * Puts on each card of the columns the tasks it waits for, keeping only
+ * those on the board, so the Timeline view draws an arrow for each. Pure.
+ *
+ * @param array[] $columns ws_channel_board() columns
+ * @param array   $links   ws_task_links_map(): task id => blocked_by, blocks
+ * @return array[] the columns, each card with blocked_by (int[])
+ */
+function ws_channel_board_with_links($columns, $links)
+{
+    $shown = array();
+
+    foreach ($columns as $column) {
+        foreach ((array) $column['items'] as $item) {
+            $shown[(int) $item['id']] = true;
+        }
+    }
+
+    foreach ($columns as $c => $column) {
+        foreach ((array) $column['items'] as $i => $item) {
+            $columns[$c]['items'][$i]['blocked_by'] = array_values(array_filter(array_map('intval', (array) ($links[(int) $item['id']]['blocked_by'] ?? array())), function ($id) use ($shown) {
+                return isset($shown[$id]);
+            }));
+        }
+    }
+
+    return $columns;
 }
 
 /**
@@ -1006,9 +1054,33 @@ function ws_channel_board_js_strings()
     $strings = array(
         'tab_board'        => lang('Board'),
         'cb_group'         => lang('Group the cards'),
-        'cb_view'          => lang('Board or list'),
+        'cb_view'          => lang('Board, list or timeline'),
         'cb_view_board'    => lang('Board'),
         'cb_view_list'     => lang('List'),
+        'cb_view_timeline' => lang('Timeline'),
+        // The Timeline view (assets/js/workspace_board_timeline.js).
+        'cb_tl_scale'      => lang('Time scale'),
+        'cb_tl_scale_week' => lang('Week'),
+        'cb_tl_scale_month' => lang('Month'),
+        'cb_tl_scale_quarter' => lang('Quarter'),
+        'cb_tl_today'      => lang('Today'),
+        'cb_tl_back'       => lang('Earlier'),
+        'cb_tl_next'       => lang('Later'),
+        'cb_tl_no_date'    => lang('No date'),
+        'cb_tl_no_date_line' => lang('Tasks with neither a start nor a due date'),
+        'cb_tl_more'       => lang('Show more'),
+        'cb_tl_empty'      => lang('No task has a date yet'),
+        'cb_tl_empty_line' => lang('Give a task a start or a due date to see it here.'),
+        'cb_tl_early'      => ws_js_template('Starts before {var:1} ends', 1),
+        'cb_tl_day'        => lang('1 day'),
+        'cb_tl_days'       => ws_js_template('{var:1} days', 1),
+        'cb_tl_due'        => ws_js_template('Due {var:1}', 1),
+        'cb_tl_start'      => ws_js_template('Starts {var:1}', 1),
+        'cb_tl_keys'       => lang('Left and Right move the task a day, with Shift its due date, with Alt its start date. Enter opens it.'),
+        'cb_tl_keys_one'   => lang('Left and Right move the task a day. Enter opens it.'),
+        'cb_tl_week_last'  => lang('Last week'),
+        'cb_tl_week_this'  => lang('This week'),
+        'cb_tl_week_next'  => lang('Next week'),
         'cb_all_people'    => lang('Everybody'),
         'cb_nobody'        => lang('Nobody on it'),
         'cb_mine'          => lang('Only mine'),

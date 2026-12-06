@@ -58,9 +58,12 @@ $work_list_config = function ($more) {
     ), $more);
 };
 
-// The cards of a list, in rows of three.
-$work_card_grid = function () use ($widget_root, $row, $loop, $project_card) {
-    return $widget_root(array($row(array($loop(array($project_card()))), '4')));
+// The cards of a list, in rows of three; each card rises as it comes
+// into view.
+$work_card_grid = function () use ($widget_root, $row, $loop, $project_card, $fx) {
+    return $widget_root(array($row(array($loop(array(
+        $fx($project_card(), array('effect' => 'slide-up', 'trigger' => 'view', 'duration' => 600)),
+    ))), '4')));
 };
 
 // The links above the list that narrow it: All, then one per kind of
@@ -72,7 +75,7 @@ $work_filter_bar = function () use ($el, $link, $attr, $query, $categories) {
         $children[] = $link($c['title'], '{{page:work}}?' . $query(array('category' => $c['title'])), 'btn btn-sm btn-outline-secondary rounded-pill');
     }
     return $el('nav', 'd-flex flex-wrap align-items-center gap-2 mb-4', lang('Filters'), $children,
-        array('_attrs' => array($attr('aria-label', lang('Kinds of project')))));
+        array('_attrs' => array($attr('aria-label', lang('Kinds of project'))), '_fx' => array('effect' => 'fade', 'trigger' => 'view', 'duration' => 500)));
 };
 
 // ── Pages ───────────────────────────────────────────────────────────────
@@ -189,11 +192,13 @@ $work_fact = function ($label, $token, $sample) use ($el, $span, $bind) {
     ));
 };
 
-// A part of the story: its heading and the record's words.
-$work_story = function ($title, $token, $sample) use ($el, $heading, $bind) {
-    return $el('section', 'pg-hide-if-empty mb-5', $title, array(
-        $heading('h2', $title, 'h4 fw-bold mb-3'),
-        $el('div', 'pg-field-value lh-lg', lang('Value'), array(), array_merge(array('text' => $sample), $bind($token))),
+// A part of the story, numbered by the Portfolio case study's list
+// (pg-portfolio-phases): its heading and the record's words; the part
+// leaves when the record has none.
+$work_phase = function ($title, $token, $sample) use ($el, $heading, $bind) {
+    return $el('li', 'pg-hide-if-empty', $title, array(
+        $heading('h2', $title, 'h5 fw-bold mb-2'),
+        $el('div', 'pg-field-value text-body-secondary', lang('Value'), array(), array_merge(array('text' => $sample), $bind($token))),
     ));
 };
 
@@ -324,24 +329,36 @@ $work_widgets['project_detail'] = array(
                     ), array('href' => '{{page:work}}')),
                     $edit_button(),
                 )),
-                $el('div', 'd-flex flex-wrap align-items-center gap-2 small mb-3', lang('Meta'), array(
-                    $span($categories[$work_sample['category']]['title'], 'badge rounded-pill text-bg-primary', lang('Category'), $bind('category')),
-                    $span((string)$work_sample['year'], 'text-body-secondary', lang('Year'), $bind('year')),
-                )),
-                $heading('h1', $work_sample['title'], 'pdp-display display-5 fw-bold mb-3', $bind('title')),
-                $para($work_sample['summary'], 'lead text-body-secondary mb-4', $bind('summary')),
-                $el('div', 'mb-4', lang('Cover'), array($work_picture('cover', 'harbour', 'ratio-16x9'))),
+                // The header: the kind and the year, the title and the
+                // summary, fading in.
+                $fx($el('header', 'col-lg-9 mb-5', lang('Section Header'), array(
+                    $el('div', 'd-flex flex-wrap align-items-center gap-2 small mb-3', lang('Meta'), array(
+                        $span($categories[$work_sample['category']]['title'], 'badge rounded-pill text-bg-primary', lang('Category'), $bind('category')),
+                        $span((string)$work_sample['year'], 'text-body-secondary', lang('Year'), $bind('year')),
+                    )),
+                    $heading('h1', $work_sample['title'], 'pdp-display display-5 fw-bold mb-3', $bind('title')),
+                    $para($work_sample['summary'], 'lead text-body-secondary mb-0', $bind('summary')),
+                )), $fade_in),
+                // Portfolio: Case Study — the cover in a browser window
+                // (the address is the live site's) with the two other
+                // pictures under it; beside them the three numbered parts
+                // and the facts.
                 $row(array(
                     $col(array(
-                        $work_story(lang('The challenge'), 'challenge', $work_sample['challenge']),
-                        $work_story(lang('The approach'), 'approach', $work_sample['approach']),
-                        $row(array(
+                        $fx($browser($photo('harbour', 1280, 720), $work_sample['url'], $work_sample['title'],
+                            array('src' => 'cover', 'alt' => 'title', 'address' => 'url')),
+                            array('effect' => 'slide-up', 'trigger' => 'view', 'duration' => 800)),
+                        $rise($row(array(
                             $col(array($work_picture('image_2', 'harbour-2', 'ratio-4x3')), '6'),
                             $col(array($work_picture('image_3', 'harbour-3', 'ratio-4x3')), '6'),
-                        ), '3', '', 'mb-5'),
-                        $work_story(lang('The results'), 'results', $work_sample['results']),
-                    ), '', '8'),
+                        ), '3', '', 'mt-1')),
+                    ), '', '7'),
                     $col(array(
+                        $rise($el('ol', 'pg-portfolio-phases mb-4', lang('Story'), array(
+                            $work_phase(lang('The challenge'), 'challenge', $work_sample['challenge']),
+                            $work_phase(lang('The approach'), 'approach', $work_sample['approach']),
+                            $work_phase(lang('The results'), 'results', $work_sample['results']),
+                        ))),
                         $el('aside', 'card border-0 shadow-sm rounded-4', lang('Facts'), array(
                             $el('div', 'card-body p-4', lang('Card Body'), array(
                                 $el('dl', 'mb-4', lang('Facts List'), array(
@@ -360,7 +377,7 @@ $work_widgets['project_detail'] = array(
                                     $work_page_link('brief', array('type' => 'category'))),
                             )),
                         )),
-                    ), '', '4'),
+                    ), '', '5'),
                 ), '4', '', 'g-lg-5'),
             ), $show_when('record_found')),
         ), 'py-5'),

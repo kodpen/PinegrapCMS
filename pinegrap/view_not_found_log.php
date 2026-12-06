@@ -178,7 +178,9 @@ foreach ($rows as $row) {
     } elseif ($answer['state'] === 'gone') {
         // The router drops a link whose page or file was deleted, so the
         // address still answers 404 until the link gets a destination.
-        $output_state = '<div class="small fg-secondary">' . h(lang('A short link has this name, but its page or file was deleted: give it a new destination.')) . '</div>';
+        $output_state = '<div class="small fg-secondary">' . h(!empty($answer['pattern'])
+            ? lang('A wildcard short link matches this address, but its page or file was deleted: give it a new destination.')
+            : lang('A short link has this name, but its page or file was deleted: give it a new destination.')) . '</div>';
     } elseif ($answer['state'] === 'binned') {
         $output_state = '<div class="small fg-secondary">' . h(lang('A short link in the Recycle Bin has this name: restore it, or delete it for good, in the File Manager.')) . '</div>';
     } else {

@@ -19,7 +19,7 @@ module: course_certificate
 - `pg_course_throttled('check')` per address before any code is read: 20 per 10 minutes, counter `course_check` (`pg_course_rate()` holds all three course rates). Over it 429 and a `rate-course` log line for `certificate.php`. `pg_course_check_refusal()` orders it: off, rate, invalid.
 
 ## What is course.completed?
-- Announced by `pg_course_mark_done()` only when it wrote the completion row, so once per member and course (again after Reset progress). Data: `id`, `name` (course), `user_id`, `contact_id` (null for none), `completed_at` (UTC ISO 8601).
+- Announced by `pg_course_complete()` only when it wrote the completion row, so once per member and course (again after Reset progress). It runs after a press and from the member's view when every counted lesson is done but the row is missing (#13870). Data: `id`, `name` (course), `user_id`, `contact_id` (null for none), `completed_at` (UTC ISO 8601).
 - Webhooks: `api_webhook_core_events()`, fields in `api_webhook_event_payloads_site()`, area "Courses" in `api_app_event_area()`.
 - Flows: `pg_event_workspace_events()`, `ws_events_catalog()` once `pg_course_ready()` (record the member's contact, right `contacts`), `ws_flow_event_outputs()`, the Customers area of `ws_flow_quick_areas()`, a parity line.
 

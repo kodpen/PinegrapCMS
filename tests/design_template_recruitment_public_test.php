@@ -160,11 +160,36 @@ function test_recruitment_public_links_choose()
 	$seen = array();
 	foreach (_test_rcp_queries($pages['cities']['tree'], 'jobs') as $q) $seen[$q['city']] = true;
 	pg_assert_same($d['city_titles'], array_keys($seen), 'the cities page links every city');
+	// The home's search sends a city to the job list: its select offers
+	// every city (and all of them, an empty value the filter leaves out),
+	// and the sectors follow as links.
+	$nodes = array();
+	_test_rcp_nodes($pages['home']['tree'], $nodes);
+	$form = null;
+	foreach ($nodes as $n) {
+		if (($n['props']['tag'] ?? '') === 'form') $form = $n;
+	}
+	pg_assert_true($form !== null, 'the home has the job search');
+	$attrs = array();
+	foreach ($form['props']['_attrs'] ?? array() as $a) $attrs[$a['name']] = $a['value'];
+	pg_assert_same(array('action' => '{{page:jobs}}', 'method' => 'get', 'role' => 'search'), $attrs, 'the search opens the job list');
+	$fields = array();
+	_test_rcp_nodes($form, $fields);
+	$names = array();
+	$cities = array();
+	foreach ($fields as $n) {
+		foreach ($n['props']['_attrs'] ?? array() as $a) {
+			if ($a['name'] === 'name') $names[] = $a['value'];
+			if ($a['name'] === 'value' && ($n['props']['tag'] ?? '') === 'option') $cities[] = $a['value'];
+		}
+	}
+	pg_assert_same(array('query', 'city'), $names, 'the search sends the list\'s search and city filter');
+	pg_assert_same(array_merge(array(''), $d['city_titles']), $cities, 'the home opens the jobs of every city');
 	$seen = array();
 	foreach (_test_rcp_queries($pages['home']['tree'], 'jobs') as $q) {
-		if (isset($q['city'])) $seen[$q['city']] = true;
+		if (isset($q['sector'])) $seen[$q['sector']] = true;
 	}
-	pg_assert_same($d['city_titles'], array_keys($seen), 'the home opens the jobs of every city');
+	pg_assert_same($d['sector_titles'], array_keys($seen), 'the home opens the jobs of every sector');
 }
 
 // Search anchors and ids carry the template's prefix, classes are its own

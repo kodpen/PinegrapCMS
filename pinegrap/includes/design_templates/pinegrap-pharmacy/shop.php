@@ -3,9 +3,9 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Design template "Pharmacy", its shop: the catalog (the Health Products
- * group with a group per product range), the shop page, the product, cart,
- * checkout and order pages, the order receipt e-mail and the cart link of
- * the account bar. Included after parts.php and mail.php in the same
+ * group with a group per product range), the shop page, the product page
+ * with its reviews (stars), the cart, checkout and order pages, the order
+ * receipt e-mail and the cart link of the account bar. Included after parts.php and mail.php in the same
  * scope; returns array('pages' => ..., 'widgets' => ..., 'catalog' => ...).
  *
  * Everything here needs the shop: a site without it keeps the services,
@@ -227,13 +227,30 @@ $shop_page = function ($key, $name, $title, $main) use ($page) {
     );
 };
 
-// A product: its page, then the advice beside every product.
+// A product: its page, its reviews, then the advice beside every product.
+// Only a customer who bought the product writes a review
+// (includes/fn/reviews.php), with stars; the pharmacy is told of each one.
+// The section stays still, like the rest of the template.
 $shop_pages[] = array_merge($shop_page('product', lang('product-detail'), lang('Product'), array(
     $widget('product_detail'),
+    $el('section', 'py-5 border-top', lang('Reviews'), array(
+        $container(array(
+            $row(array(
+                $col(array($widget('product_reviews')), '', '8'),
+            ), '', 'center'),
+        )),
+    ), array('id' => 'rx-reviews')),
     $el('section', 'py-5 border-top bg-body-tertiary', lang('Advice'), array(
         $container(array($shop_advice())),
     )),
-)), array('search' => true, 'sitemap' => true, 'noindex' => false, 'meta_description' => lang('Product details, how to use it, options and price.')));
+)), array(
+    'search'           => true,
+    'sitemap'          => true,
+    'noindex'          => false,
+    'meta_description' => lang('Product details, how to use it, options, price and reviews.'),
+    'comments'         => array('label' => lang('Review'), 'allow_new' => true, 'rating' => true, 'auto_publish' => true, 'show_date' => true,
+                                'login' => true, 'notify_email' => '{{site_email}}'),
+));
 $shop_pages[] = $shop_page('cart', lang('cart'), lang('Shopping Cart'), array($widget('cart')));
 $shop_pages[] = $shop_page('checkout', lang('checkout'), lang('Checkout'), array($widget('checkout')));
 $shop_pages[] = $shop_page('order', lang('order-summary'), lang('Order Summary'), array($widget('order_view')));
@@ -311,6 +328,38 @@ $shop_widgets = array(
             'not_found_message'       => lang('Product not found.'),
         ),
         'tree'     => 'starter',
+    ),
+    // A product's reviews (the Comments widget reads the product in the
+    // address): newest first, with stars; the pharmacy's answer sits under
+    // the review it answers. Every word says review, like the page's
+    // comments label.
+    'product_reviews' => array(
+        'page'     => 'product',
+        'requires' => 'ecommerce',
+        'slug'     => lang('reviews'),
+        'config'   => array(
+            'regionType' => 'comments',
+            'order'      => 'newest',
+            'featured'   => 'none',
+            'layout'     => 'threaded',
+            'max_depth'  => 1,
+            'per_page'   => 10,
+        ),
+        'tree'     => $comment_thread(array(
+            'title'     => lang('Customer reviews'),
+            'empty'     => lang('No reviews yet. Bought this from us? Tell other customers what you think.'),
+            'heading'   => lang('Review this product'),
+            'label'     => lang('Your review'),
+            'sign_in'   => lang('Sign in to write a review.'),
+            'submit'    => lang('Submit review'),
+            'watch_box' => lang('Notify me when a new review is added.'),
+            'follow'    => lang('Notify me of new reviews'),
+            'unfollow'  => lang('Stop notifying me'),
+            'close'     => lang('Stop new reviews'),
+            'reopen'    => lang('Allow new reviews'),
+            'reply'     => true,
+            'watch'     => true,
+        )),
     ),
     'cart' => array(
         'page'     => 'cart',

@@ -55,7 +55,7 @@ function test_music_assembly_template_offered()
 	pg_assert_same(91, $tpl['order']);
 	pg_assert_true(!isset($tpl['requires']), 'the template opens without the shop');
 	pg_assert_true(!empty($tpl['catalog']), 'the merch and gift cards\' catalog');
-	pg_assert_same(4, count($tpl['highlights']));
+	pg_assert_same(5, count($tpl['highlights']));
 	pg_assert_same(array('root', 'public', 'registration', 'private', 'press'), array_keys($tpl['folders']));
 	pg_assert_same('public', $tpl['folders']['press']['access'], 'the press files are open to everyone');
 	pg_assert_same('bold', $tpl['look']);

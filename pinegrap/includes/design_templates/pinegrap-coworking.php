@@ -10,9 +10,10 @@
  * amenities, the about page, the questions and getting here; a tour
  * request and a private office enquiry the visitor follows from their
  * account, with the status and the front desk's answers; community events
- * from today on with a sign-up request; memberships and day passes sold in
- * the shop when the shop is on, which open a members' area with the house
- * guide and the perks; a contact page whose messages become
+ * from today on with a sign-up request, and the event calendar with a page
+ * per date; memberships and day passes sold in the shop when the shop is
+ * on, one membership renewed every month as a subscription, which open a
+ * members' area with the house guide and the perks; a contact page whose messages become
  * conversations, the blog with its post page, a newsletter, the sign-in
  * and account pages, a staff area (the new space and new event forms, the
  * three request lists, the blog and staff directory forms), a help center
@@ -35,7 +36,8 @@
  * (_pg_tpl_contact_groups()). With the shop on it also gets the
  * Memberships and Day Passes groups with their products ('catalog',
  * _pg_tpl_catalog()); a product renews the buyer's membership, which opens
- * the members folder. Only the shop pages need the shop, and the shared
+ * the members folder. Publish switches on what the template needs
+ * ('features'): the calendars, the shop and the designed forms. Only the shop pages need the shop, and the shared
  * parts never link them.
  *
  * A space and an event are records of collection forms: the staff add one
@@ -197,7 +199,7 @@ $coworking_css = implode("\n", array(
 
 return array(
     'name'        => lang('Coworking'),
-    'version'     => '2.0.4',
+    'version'     => '2.1.0',
     // Sample bookings Publish makes while Settings › Bookings has no
     // service (includes/fn/design_template_booking.php): prices in
     // minor units, the weekly hours of the staff member.
@@ -217,7 +219,7 @@ return array(
     'framework'   => 'bootstrap5',
     'order'       => 119,
     'icon'        => 'bi-laptop',
-    'description' => lang('A coworking space: hot desks, fixed desks, private offices and meeting rooms with a page each, meeting rooms booked by the hour, membership plans and day passes, tour requests and office enquiries the visitor follows from their account, community events with sign-ups, memberships sold in the shop with a members\' area, a blog, a newsletter, an inbox, a staff area and a help center that searches the whole site.'),
+    'description' => lang('A coworking space: hot desks, fixed desks, private offices and meeting rooms with a page each, meeting rooms booked by the hour, membership plans and day passes, tour requests and office enquiries the visitor follows from their account, community events with sign-ups and an event calendar, memberships sold in the shop with a monthly renewing plan and a members\' area, a blog, a newsletter, an inbox, a staff area and a help center that searches the whole site.'),
 
     // The theme the template is made for; the operator can pick another
     // before opening it, and change it later in the editor. The e-mails'
@@ -229,13 +231,18 @@ return array(
     'palettes'    => array('warm-mono', 'clay-sky', 'coral'),
     'looks'       => array('modern-sharp', 'layered'),
 
+    // What Publish switches on when it is off: the calendars (the event
+    // calendar), the shop (the memberships and the monthly subscription)
+    // and the designed forms (the spaces, the events and the requests).
+    'features'    => array('calendars', 'commerce', 'forms'),
+
     // What the installer lists on the template's card, after the points
     // every template shares.
     'highlights'  => array(
         lang('Hot desks, fixed desks, private offices and meeting rooms with a page each, and sample spaces the staff replace from a form.'),
         lang('Tour requests and private office enquiries with their own page, status and the front desk\'s answers, and meeting rooms booked at a free time.'),
-        lang('Membership plans and day passes; with the shop on, memberships that open a members\' area with the house guide and the perks.'),
-        lang('Community events with sign-ups, a blog, a newsletter, an inbox, a staff area and a help center.'),
+        lang('Membership plans and day passes; with the shop on, memberships that open a members\' area with the house guide and the perks, and one renewed every month that the member pauses or cancels from their account.'),
+        lang('Community events with sign-ups and an event calendar with a page per date, a blog, a newsletter, an inbox, a staff area and a help center.'),
     ),
 
     // Made (or found again) when the template is opened; see _pg_tpl_folders().

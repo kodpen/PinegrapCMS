@@ -21,7 +21,7 @@ module: legacy_to_designer_run
 
 ## What does the report say?
 - One line for the design, one per page moved ("The page "x" moved to the design "y"."), one per style ("the style itself stays as it was", counted in styles).
-- The state's `origins` keeps each moved page's style and whether it came by its folder (`pg_ltd_state_origin()`), kept in the report for Back to classic (`legacy-to-classic.md`).
+- The state's `origins` keeps each moved page's style and whether it came by its folder (`pg_ltd_state_origin()`), kept in the report for Back to classic (`legacy-to-classic.md`). It is written to the cursor before each page (and the folder pages) moves, and taken out for a page that did not move: a request cut off inside `set_pages` used to lose the origins of the pages it had moved, so the run's `page_parts` and `types` skipped them (#13817).
 - A set moved before is still listed (its classic styles stay, with no page): its dry run says "Skipped: no page uses a style of this set any more" (`skip` 'no_pages') without the style list, and Convert leaves it out. Back to classic gives its styles their pages again (`legacy-to-classic.md`); a move then makes a new design.
 
 ## What did the sandbox show (turkish_default, 50 styles)?

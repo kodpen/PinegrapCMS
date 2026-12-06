@@ -26,12 +26,17 @@
  * tasks, due this week, overdue, done in the last seven days); a figure is
  * a button that narrows both views to its tasks, a second press clears it.
  *
- * The tab has two views under one toolbar: Board, the columns, and List,
+ * The tab has three views under one toolbar: Board, the columns; List,
  * the channel's task cards the Tasks tab showed, drawn by workspace.js
- * (hooks.listInto()). The toolbar holds the Segmented control of the two,
- * the grouping (Board) or the open, closed or all tasks (List), the search,
+ * (hooks.listInto()); and Timeline, the tasks with a date as bars in rows
+ * by column (assets/js/workspace_board_timeline.js, window.PGWsTimeline).
+ * The toolbar holds the Segmented control of the three, the grouping
+ * (Board), the open, closed or all tasks (List) or the scale "Week",
+ * "Month", "Quarter" (Timeline), the search,
  * "Only mine", "Filter" (urgency, person, the cancelled ones) and the one
- * filled "New task". The view chosen is kept in the browser.
+ * filled "New task", then the board's menu "⋯" ("Share the board…", or
+ * the open link with "Stop sharing": boardMenuRows()). The view chosen is
+ * kept in the browser.
  *
  * Where the person may set the board's rules (the board's answer says so:
  * ws_board_rules_gate(), includes/workspace/channel_board_rules.php), the
@@ -74,14 +79,41 @@
         return (GROUPS.indexOf(group) === -1) ? GROUPS[0] : group;
     }
 
-    // The view chosen last, Board or List, kept per browser.
+    // The view chosen last, Board, List or Timeline, kept per browser.
     var VIEW_KEY = 'ws-board-view';
+    var VIEWS = ['board', 'list', 'timeline'];
+
+    function knownView(view) {
+        return (VIEWS.indexOf(view) === -1) ? 'board' : view;
+    }
 
     function storedView() {
         try {
-            return (window.localStorage.getItem(VIEW_KEY) === 'list') ? 'list' : 'board';
+            return knownView(window.localStorage.getItem(VIEW_KEY));
         } catch (error) {
             return 'board';
+        }
+    }
+
+    // The Timeline view's scale, "Month" at first, kept per browser.
+    var SCALE_KEY = 'ws-board-scale';
+    var SCALES = ['week', 'month', 'quarter'];
+
+    function storedScale() {
+        try {
+            var scale = window.localStorage.getItem(SCALE_KEY);
+
+            return (SCALES.indexOf(scale) === -1) ? 'month' : scale;
+        } catch (error) {
+            return 'month';
+        }
+    }
+
+    function storeScale(scale) {
+        try {
+            window.localStorage.setItem(SCALE_KEY, scale);
+        } catch (error) {
+            // Private mode or a full store: the scale holds for this page.
         }
     }
 
@@ -121,7 +153,7 @@
 
     // How the reader last grouped and filtered, for the next channel opened
     // on this page.
-    var prefs = { covers: storedCovers(), view: storedView(), group: 'status', status: 'open', priority: '', mine: false, cancelled: false };
+    var prefs = { covers: storedCovers(), view: storedView(), scale: storedScale(), group: 'status', status: 'open', priority: '', mine: false, cancelled: false };
 
     showCovers(prefs.covers);
 
@@ -265,6 +297,8 @@
                     self.stamp = data.stamp;
                     drawFigures(self, data.figures);
                     automations(self, data.automations);
+                    boardShare(self, data.share);
+                    boardTaskFields(self, data.task_fields);
                 }
             }).catch(function (error) {
                 if (self === board) {
@@ -276,7 +310,8 @@
 
         prefs.group = knownGroup(prefs.group);
 
-        var reading = self.source ? self.source.load({ all: self.doneAll }) : k.api('ws_channel_board', boardQuery(self, {}));
+        // The Timeline view's rows are the columns "By status" draws.
+        var reading = self.source ? self.source.load({ all: self.doneAll }) : k.api('ws_channel_board', boardQuery(self, timelineOn(self) ? { group_by: 'status' } : {}));
 
         reading.then(function (data) {
             if ((mine !== self.serial) || (self !== board)) {
@@ -290,12 +325,18 @@
 
             if (!self.source) {
                 automations(self, data.automations);
+                boardShare(self, data.share);
+                boardTaskFields(self, data.task_fields);
             }
         }).catch(function (error) {
             if (self === board) {
                 k.fail(error);
             }
         });
+    }
+
+    function timelineOn(self) {
+        return !self.source && (prefs.view === 'timeline') && !!window.PGWsTimeline;
     }
 
     // What the board is asked for: the toolbar's choices and the figure.
@@ -407,12 +448,20 @@
         var k = kit();
         var bar = k.el('nav', 'pg-toolbar ws-bar ws-cb-bar');
 
-        var views = k.form.seg(t('cb_view'), [['board', t('cb_view_board')], ['list', t('cb_view_list')]], function (view) {
+        var views = k.form.seg(t('cb_view'), [['board', t('cb_view_board')], ['list', t('cb_view_list')], ['timeline', t('cb_view_timeline')]], function (view) {
             setView(self, view);
         }, 'ws-cb-views');
+        var viewIcons = { board: 'bi-kanban', list: 'bi-list-ul', timeline: 'bi-bar-chart-steps' };
 
+        // Each word in its own span: under 768 px the views not chosen show
+        // their icon alone, the word kept for screen readers.
         Object.keys(views.items).forEach(function (view) {
-            views.items[view].insertBefore(k.icon((view === 'list') ? 'bi-list-ul' : 'bi-kanban', ''), views.items[view].firstChild);
+            var item = views.items[view];
+            var word = k.el('span', 'ws-cb-view-word', item.textContent);
+
+            item.textContent = '';
+            item.appendChild(k.icon(viewIcons[view], ''));
+            item.appendChild(word);
         });
         self.views = views;
         bar.appendChild(views.node);
@@ -442,6 +491,19 @@
         self.groups = groups;
         bar.appendChild(groups);
 
+        // The Timeline view's scale, in the place of the grouping.
+        var scale = k.form.seg(t('cb_tl_scale'), SCALES.map(function (key) { return [key, t('cb_tl_scale_' + key)]; }), function (key) {
+            if (prefs.scale !== key) {
+                prefs.scale = key;
+                storeScale(key);
+                showView(self);
+                draw(self);
+            }
+        }, 'ws-cb-scale');
+
+        self.scale = scale;
+        bar.appendChild(scale.node);
+
         // Open, closed or all tasks, in the List view, as the Tasks tab had.
         var status = k.form.select([['open', t('open_tasks')], ['closed', t('closed_tasks')], ['all', t('all_tasks')]], prefs.status, true);
 
@@ -454,7 +516,9 @@
         self.status = status;
         bar.appendChild(status);
 
-        bar.appendChild(k.el('div', 'pg-toolbar-grow'));
+        var grow = k.el('div', 'pg-toolbar-grow');
+
+        bar.appendChild(grow);
 
         var search = k.bar.search(t('cb_search'), function (value) {
             self.q = String(value).trim();
@@ -463,7 +527,10 @@
 
         search.input.value = self.q;
         bar.appendChild(search);
-        bar.appendChild(toggle(self, 'ws-cb-mine', t('cb_mine'), function () { return prefs.mine; }, function (on) { prefs.mine = on; }));
+
+        var mine = toggle(self, 'ws-cb-mine', t('cb_mine'), function () { return prefs.mine; }, function (on) { prefs.mine = on; });
+
+        bar.appendChild(mine);
 
         // The same urgency choice as the planning board and the task lists.
         var urgency = k.priorityFilter(prefs.priority, function (value) {
@@ -526,7 +593,10 @@
             onChange: function () { load(self); }
         });
         bar.appendChild(self.filter.slot);
-        bar.appendChild(autoButton(self));
+
+        var auto = autoButton(self);
+
+        bar.appendChild(auto);
 
         var add = k.button('pg-button pg-button-fill pg-button-sm ws-cb-new', t('new_task'), 'bi-plus-lg');
 
@@ -535,7 +605,73 @@
         });
         bar.appendChild(add);
 
+        // The board's menu "⋯" after "New task" (boardMenuRows()).
+        var more = boardMenuButton(self);
+
+        bar.appendChild(more);
+
+        barRows(bar, [views.node, groups, scale.node, status, grow, search, mine, self.filter.slot, auto, add, more], [search, add, more], [views.node, groups, scale.node, status, mine, self.filter.slot, auto]);
+
         return bar;
+    }
+
+    // Under 768 px the bar is two rows (ui/phone-bars-one-row.md): the
+    // search with "New task", then the tools on one line that scrolls
+    // sideways. The parts are moved, not reordered with CSS, so Tab follows
+    // what is drawn; from 768 px up they are one wrapping bar again.
+    function barRows(bar, wide, headParts, toolParts) {
+        var k = kit();
+        var head = k.el('div', 'ws-cb-bar-head');
+        var tools = k.el('div', 'ws-cb-bar-tools');
+        var query = window.matchMedia ? window.matchMedia('(max-width: 767.98px)') : null;
+
+        function arrange() {
+            if (!bar.isConnected && bar.parentNode) {
+                stop();
+                return;
+            }
+
+            var focused = document.activeElement;
+            var narrow = !!(query && query.matches);
+
+            if (narrow) {
+                headParts.forEach(function (part) { head.appendChild(part); });
+                toolParts.forEach(function (part) { tools.appendChild(part); });
+                wide.forEach(function (part) {
+                    if ((headParts.indexOf(part) < 0) && (toolParts.indexOf(part) < 0)) {
+                        part.remove();
+                    }
+                });
+                bar.appendChild(head);
+                bar.appendChild(tools);
+            } else {
+                wide.forEach(function (part) { bar.appendChild(part); });
+                head.remove();
+                tools.remove();
+            }
+
+            if (focused && (focused !== document.activeElement) && bar.contains(focused)) {
+                focused.focus();
+            }
+        }
+
+        function stop() {
+            if (query.removeEventListener) {
+                query.removeEventListener('change', arrange);
+            } else {
+                query.removeListener(arrange);
+            }
+        }
+
+        if (query) {
+            if (query.addEventListener) {
+                query.addEventListener('change', arrange);
+            } else {
+                query.addListener(arrange);
+            }
+        }
+
+        arrange();
     }
 
     // The toolbar's parts for the view and grouping chosen: the pressed
@@ -543,9 +679,13 @@
     // cancelled ones" only while the board is by status.
     function showView(self) {
         var list = prefs.view === 'list';
+        var timeline = prefs.view === 'timeline';
 
         Object.keys(self.views.items).forEach(function (view) {
             self.views.items[view].setAttribute('aria-pressed', (view === prefs.view) ? 'true' : 'false');
+        });
+        Object.keys(self.scale.items).forEach(function (key) {
+            self.scale.items[key].setAttribute('aria-pressed', (key === prefs.scale) ? 'true' : 'false');
         });
         Array.prototype.forEach.call(self.groups.children, function (item) {
             var on = item.getAttribute('data-ws-cb-group') === prefs.group;
@@ -553,10 +693,11 @@
             item.classList.toggle('active', on);
             item.setAttribute('aria-pressed', on ? 'true' : 'false');
         });
-        self.groups.hidden = list;
+        self.groups.hidden = list || timeline;
+        self.scale.node.hidden = !timeline;
         self.status.hidden = !list;
-        self.cancelledField.off = list || (prefs.group !== 'status');
-        self.coversField.off = list;
+        self.cancelledField.off = list || (!timeline && (prefs.group !== 'status'));
+        self.coversField.off = list || timeline;
         self.filter.refresh();
     }
 
@@ -621,6 +762,50 @@
 
         if (!self.data) {
             pane.appendChild(k.el('div', 'small fg-secondary', t('loading')));
+            return;
+        }
+
+        if (timelineOn(self)) {
+            // A board read for another grouping waits for its own read.
+            if (self.data.group_by !== 'status') {
+                pane.appendChild(k.el('div', 'small fg-secondary', t('loading')));
+                return;
+            }
+
+            self.timeline = self.timeline || window.PGWsTimeline.freshState();
+            window.PGWsTimeline.draw(pane, {
+                k: k,
+                t: t,
+                data: self.data,
+                scale: prefs.scale,
+                state: self.timeline,
+                open: function (item) { openCard(self, item); },
+                // A bar moved: saved as the board's date column saves, the
+                // newest copy of a repeating task asking about the copies
+                // after it; putBack when nothing was saved.
+                move: function (request, putBack) {
+                    function go(series) {
+                        if (series) {
+                            request.data.series = series;
+                        }
+
+                        k.moveTask(request.data, false, reload, request.action, null, putBack);
+                    }
+
+                    if (!request.series) {
+                        go('');
+                        return;
+                    }
+
+                    k.askSeries().then(function (series) {
+                        if (series) {
+                            go(series);
+                        } else {
+                            putBack();
+                        }
+                    });
+                }
+            });
             return;
         }
 
@@ -755,7 +940,7 @@
         node.appendChild(list);
 
         if (column.add && self.data.can_post && !self.source) {
-            var addFoot = k.button('pg-button pg-button-ghost pg-button-sm ws-cb-add-foot', t('cb_add'), 'bi-plus-lg');
+            var addFoot = k.button('pg-button pg-button-quiet pg-button-sm ws-cb-add-foot', t('cb_add'), 'bi-plus-lg');
             addFoot.addEventListener('click', function () { newTask(self, column); });
             node.appendChild(addFoot);
         }
@@ -973,6 +1158,12 @@
         if (labels) {
             labels.classList.add('ws-cb-labels');
             card.appendChild(labels);
+        }
+
+        // The fields marked "On the card", one quiet line under the labels
+        // (workspace_task_fields.js); the channel's Board alone sends it.
+        if (window.PGWsTaskFields && item.field_line && item.field_line.length) {
+            card.appendChild(window.PGWsTaskFields.cardLine(item.field_line));
         }
 
         var meta = k.el('div', 'ws-cb-meta');
@@ -1362,6 +1553,255 @@
             k.fail(error);
             load(self);
             throw error;
+        });
+    }
+
+    // ── The board's menu "⋯" ──
+
+    // The board's share facts from its read: the open link or null, and
+    // whether this reader may make one; the "⋯" shows while a row is there.
+    function boardShare(self, share) {
+        self.share = share || null;
+
+        if (self.moreNode) {
+            self.moreNode.hidden = !boardMenuRows(self).length;
+        }
+    }
+
+    // "Task fields" in the board's menu, for who may define the channel's
+    // fields (workspace_task_fields.js); the cards are read again after a
+    // change, for their line.
+    function boardTaskFields(self, on) {
+        self.taskFields = !!on && !!window.PGWsTaskFields;
+
+        if (self.moreNode) {
+            self.moreNode.hidden = !boardMenuRows(self).length;
+        }
+    }
+
+    function boardTaskFieldsRows(self) {
+        if (!self.taskFields) {
+            return [];
+        }
+
+        return [{ icon: 'bi-sliders2', label: t('tf_title'), press: function () {
+            window.PGWsTaskFields.open(self.channel.id, function () { load(self); });
+        } }];
+    }
+
+    // The rows of the board's menu, each { icon, label, press, tone } or a
+    // { info, line } entry that takes no press. A step that adds a row to
+    // the menu adds it here: "Share the board…" while no link is open, or
+    // the open link's two lines and "Stop sharing" under a hairline.
+    function boardMenuRows(self) {
+        var rows = boardTaskFieldsRows(self);
+        var share = self.share;
+
+        if (share && share.open) {
+            rows.push({ rule: true });
+            rows.push({ info: t('sl_until', share.open.until), line: share.open.opened, icon: 'bi-link-45deg' });
+
+            if (share.open.can_revoke) {
+                rows.push({ icon: 'bi-x-circle', label: t('sl_stop'), tone: 'bad', press: function () { boardShareStop(self); } });
+            }
+        } else if (share && share.can_make) {
+            rows.push({ icon: 'bi-link-45deg', label: t('cb_share_board'), press: function () { boardShareDialog(self); } });
+        }
+
+        // No hairline above the first row.
+        while (rows.length && rows[0].rule) {
+            rows.shift();
+        }
+
+        return rows;
+    }
+
+    function boardMenuButton(self) {
+        var k = kit();
+        var button = k.button('pg-icon-button pg-icon-button-sm ws-cb-more', '', 'bi-three-dots', t('cb_board_menu'));
+
+        button.setAttribute('aria-haspopup', 'menu');
+        button.setAttribute('aria-expanded', 'false');
+        button.hidden = !boardMenuRows(self).length;
+        button.addEventListener('click', function (event) {
+            event.stopPropagation();
+
+            if (self.stageMenu && (self.stageMenu.button === button)) {
+                stageMenuClose(self, true);
+                return;
+            }
+
+            boardMenuOpen(self, button);
+        });
+        self.moreNode = button;
+
+        return button;
+    }
+
+    // The menu hangs under "⋯", its right edge on the button's; a bottom
+    // sheet at phone width. It shares the column menu's layer and closing.
+    function boardMenuOpen(self, button) {
+        var k = kit();
+        var phone = window.matchMedia && window.matchMedia(PHONE).matches;
+        var layer = k.el('div', phone ? 'ws-cb-sheet-layer' : 'ws-cb-menu-layer');
+        var menu = k.el('div', 'ws-cb-menu ws-cb-board-menu' + (phone ? ' ws-cb-sheet' : ''));
+        var open = { button: button, layer: layer, changed: false };
+
+        stageMenuClose(self, false);
+        menu.setAttribute('role', 'menu');
+        menu.setAttribute('aria-label', t('cb_board_menu'));
+
+        if (phone) {
+            menu.appendChild(k.el('div', 'ws-cb-sheet-grab'));
+        }
+
+        boardMenuRows(self).forEach(function (entry) {
+            if (entry.rule) {
+                menu.appendChild(k.el('div', 'ws-cb-mi-rule'));
+                return;
+            }
+
+            if (entry.info) {
+                var info = k.el('div', 'ws-cb-mi ws-cb-mi-info');
+                var words = k.el('div', 'ws-cb-mi-words');
+
+                info.setAttribute('role', 'none');
+                info.appendChild(k.icon(entry.icon, ''));
+                words.appendChild(k.el('span', '', entry.info));
+                words.appendChild(k.el('small', '', entry.line));
+                info.appendChild(words);
+                menu.appendChild(info);
+                return;
+            }
+
+            var item = k.el('button', 'ws-cb-mi' + (entry.tone ? ' ws-cb-mi-' + entry.tone : ''));
+
+            item.type = 'button';
+            item.setAttribute('role', 'menuitem');
+            item.appendChild(k.icon(entry.icon, ''));
+            item.appendChild(k.el('span', '', entry.label));
+            item.addEventListener('click', function () {
+                stageMenuClose(self, false);
+                entry.press();
+            });
+            menu.appendChild(item);
+        });
+
+        layer.appendChild(menu);
+        document.body.appendChild(layer);
+
+        if (!phone) {
+            var box = button.getBoundingClientRect();
+
+            menu.style.top = Math.min(box.bottom + 4, window.innerHeight - menu.offsetHeight - 8) + 'px';
+            menu.style.left = Math.max(8, box.right - menu.offsetWidth) + 'px';
+        }
+
+        open.outside = function (event) {
+            if (!menu.contains(event.target) && (event.target !== button) && !button.contains(event.target)) {
+                stageMenuClose(self, false);
+            }
+        };
+        open.keys = function (event) {
+            if (event.key === 'Escape') {
+                event.preventDefault();
+                event.stopPropagation();
+                stageMenuClose(self, true);
+            }
+        };
+        document.addEventListener('mousedown', open.outside, true);
+        document.addEventListener('keydown', open.keys, true);
+
+        self.stageMenu = open;
+        button.setAttribute('aria-expanded', 'true');
+
+        var first = menu.querySelector('button');
+
+        if (first) {
+            first.focus({ preventScroll: true });
+        }
+    }
+
+    // "Share the board…": the share links' dialog (the end as three
+    // choices) with the switch "Show people's names", off; Create makes the
+    // link, then the same dialog shows its address once.
+    function boardShareDialog(self) {
+        var k = kit();
+        var choices = String(t('sl_day_choices')).split(',');
+        var days = String(t('sl_day_default'));
+        var seg = k.form.seg(t('sl_ends'), choices.map(function (day) {
+            return [day, (day === '1') ? t('sl_day') : t('sl_days', day)];
+        }), function (value) {
+            days = value;
+            press();
+        }, 'ws-cb-share-days');
+
+        function press() {
+            Object.keys(seg.items).forEach(function (key) {
+                seg.items[key].setAttribute('aria-pressed', (key === days) ? 'true' : 'false');
+            });
+        }
+
+        press();
+
+        var details = k.el('div', 'ws-cb-share');
+        var people = k.form.switchRow(t('cb_share_people'), false);
+        var help = k.el('small', 'ws-cb-share-help', t('cb_share_people_help'));
+
+        details.appendChild(k.el('p', 'ws-cb-share-text', t('cb_share_text')));
+        details.appendChild(k.form.group(t('sl_ends'), seg.node));
+        people.row.classList.add('ws-cb-share-switch');
+        people.row.appendChild(help);
+        details.appendChild(people.row);
+
+        k.ask(t('cb_share_title'), t('sl_create'), false, details).then(function (yes) {
+            if (!yes) {
+                return;
+            }
+
+            k.api('ws_share_link_board_make', { channel_id: self.channel.id, days: days, show_people: people.input.checked ? 1 : 0 }).then(function (data) {
+                boardShare(self, data.share);
+                k.askClosed().then(function () { boardShareShow(data.url, data.until); });
+            }).catch(k.fail);
+        });
+    }
+
+    // The address of the new link, this once, with Copy; Done closes it.
+    function boardShareShow(url, until) {
+        var k = kit();
+        var row = k.el('div', 'ws-share-address');
+        var field = k.form.input('text', url);
+        var copy = k.lookButton('pg-button pg-button-quiet pg-button-sm', t('sl_copy'), 'bi-clipboard');
+
+        field.readOnly = true;
+        field.setAttribute('aria-label', t('sl_address'));
+        field.addEventListener('focus', function () { field.select(); });
+        copy.addEventListener('click', function () { k.copyText(url); });
+        row.appendChild(field);
+        row.appendChild(copy);
+
+        k.ask(t('cb_share_shown_once', until), t('sl_done'), false, row, { info: true });
+    }
+
+    // "Stop sharing", asked once as the other share links ask; the address
+    // stops working at once.
+    function boardShareStop(self) {
+        var k = kit();
+        var open = self.share && self.share.open;
+
+        if (!open) {
+            return;
+        }
+
+        k.ask(t('sl_stop_ask'), t('sl_stop'), true).then(function (yes) {
+            if (!yes) {
+                return;
+            }
+
+            k.api('ws_share_link_revoke', { link_id: open.id }).then(function () {
+                boardShare(self, { open: null, can_make: true });
+                load(self);
+            }).catch(k.fail);
         });
     }
 
@@ -1942,17 +2382,24 @@
         }
     }
 
-    // The lines of the rules that are on and tied to a status column.
+    // The lines of the rules that are on and tied to a column: a status's
+    // rules under its first column, then the flows that wait for a task to
+    // come to this own column ('stage:<id>', its key).
     function ruleLines(self, column) {
         if (self.source || !self.rules || !self.data || (self.data.group_by !== 'status')) {
             return [];
         }
 
         var lines = self.rules.lines || {};
+        var keys = [(column.rule_key !== undefined) ? column.rule_key : column.key];
 
-        var key = (column.rule_key !== undefined) ? column.rule_key : column.key;
+        if (column.stage && column.stage.id && (keys[0] !== column.key)) {
+            keys.push(column.key);
+        }
 
-        return Object.prototype.hasOwnProperty.call(lines, key) ? lines[key] : [];
+        return keys.reduce(function (all, key) {
+            return (key && Object.prototype.hasOwnProperty.call(lines, key)) ? all.concat(lines[key]) : all;
+        }, []);
     }
 
     // The drawer from the right: the automations' tile, its title and one
@@ -2376,12 +2823,16 @@
 
     // hooks: openMessage(id), openSummary(), taskDefaults(), refresh(),
     // listInto(body, filters) draws the List view, viewChanged(), view
-    // ('board', 'list' or '' for the one kept) the view to open on.
+    // ('board', 'list', 'timeline' or '' for the one kept) the view to
+    // open on.
     function mount(pane, channel, hooks) {
         board = state(pane, channel, hooks);
+        // The Board tab takes the rounder look's pills and round icon
+        // buttons (ui/look-rounder-tokens.md).
+        pane.classList.add('pg-round');
 
         if (board.hooks.view) {
-            prefs.view = (board.hooks.view === 'list') ? 'list' : 'board';
+            prefs.view = knownView(board.hooks.view);
         }
 
         var frame = kit().el('div', 'ws-bar-frame');
@@ -2395,6 +2846,38 @@
         showView(board);
         draw(board);
         load(board);
+        timelineWidth(board);
+    }
+
+    // The Timeline view draws bars from 768 px and the list by week under
+    // it: crossing the width draws it again.
+    function timelineWidth(self) {
+        var query = window.matchMedia ? window.matchMedia('(max-width: 767.98px)') : null;
+
+        if (!query) {
+            return;
+        }
+
+        function changed() {
+            if (!document.body.contains(self.pane)) {
+                if (query.removeEventListener) {
+                    query.removeEventListener('change', changed);
+                } else {
+                    query.removeListener(changed);
+                }
+                return;
+            }
+
+            if ((self === board) && timelineOn(self) && self.data) {
+                draw(self);
+            }
+        }
+
+        if (query.addEventListener) {
+            query.addEventListener('change', changed);
+        } else {
+            query.addListener(changed);
+        }
     }
 
     // A board over another source of cards (a workflow table's rows, My

@@ -5,8 +5,8 @@
  * Design template "Sports Club", its shop and members' area: the catalog
  * (the Kit, Season Tickets and Membership groups, a product for each item
  * of $kit, $season_tickets and $memberships), the kit shop, the season
- * tickets and the membership pages, the product, cart, checkout and order
- * pages, the order receipt e-mail, and the members' page in the membership
+ * tickets and the membership pages, the product page with its reviews and
+ * stars, the cart, checkout and order pages, the order receipt e-mail, and the members' page in the membership
  * folder. Included after parts.php and mail.php in the same scope; returns
  * array('pages' => ..., 'widgets' => ..., 'catalog' => ...).
  *
@@ -164,8 +164,24 @@ $sh_page = function ($key, $name, $title, $widget_key) use ($page, $widget) {
         'tree'     => $page(array($widget($widget_key)), false),
     );
 };
-$shop_pages[] = array_merge($sh_page('product', lang('product-detail'), lang('Product'), 'product_detail'),
-    array('search' => true, 'sitemap' => true, 'noindex' => false, 'meta_description' => lang('Product details, options and price.')));
+// A product's page carries its reviews: stars and a few words from signed-in
+// buyers, published at once and mailed to the club, under the product in a
+// section that fades in as it comes into view.
+$shop_pages[] = array_merge($sh_page('product', lang('product-detail'), lang('Product'), 'product_detail'), array(
+    'search' => true, 'sitemap' => true, 'noindex' => false, 'meta_description' => lang('Product details, options, price and reviews.'),
+    'comments' => array('label' => lang('Review'), 'allow_new' => true, 'rating' => true, 'auto_publish' => true, 'show_date' => true, 'login' => true,
+                        'notify_email' => '{{site_email}}'),
+    'tree' => $page(array(
+        $widget('product_detail'),
+        $el('section', 'py-5 border-top', lang('Reviews'), array(
+            $container(array(
+                $row(array(
+                    $col(array($widget('product_reviews')), '', '8'),
+                ), '', 'center'),
+            )),
+        ), array('id' => 'reviews', '_fx' => array('effect' => 'fade', 'trigger' => 'view'))),
+    ), false),
+));
 $shop_pages[] = $sh_page('cart', lang('cart'), lang('Shopping Cart'), 'cart');
 $shop_pages[] = $sh_page('checkout', lang('checkout'), lang('Checkout'), 'checkout');
 $shop_pages[] = $sh_page('order', lang('order-summary'), lang('Order Summary'), 'order_view');
@@ -323,6 +339,36 @@ $shop_widgets = array(
             'not_found_message'       => lang('Product not found.'),
         ),
         'tree'     => 'starter',
+    ),
+    // The reviews of the product the page shows: newest first, a reply
+    // each, ten a page; stars with every review.
+    'product_reviews' => array(
+        'page'     => 'product',
+        'requires' => 'ecommerce',
+        'slug'     => lang('reviews'),
+        'config'   => array(
+            'regionType' => 'comments',
+            'order'      => 'newest',
+            'featured'   => 'none',
+            'layout'     => 'threaded',
+            'max_depth'  => 1,
+            'per_page'   => 10,
+        ),
+        'tree'     => $comment_thread(array(
+            'title'     => lang('Reviews'),
+            'empty'     => lang('No reviews yet. Bought this? Tell other fans what you think.'),
+            'heading'   => lang('Write a review'),
+            'label'     => lang('Your review'),
+            'sign_in'   => lang('Sign in to write a review.'),
+            'submit'    => lang('Send review'),
+            'watch_box' => '',
+            'follow'    => '',
+            'unfollow'  => '',
+            'close'     => lang('Stop new reviews'),
+            'reopen'    => lang('Allow new reviews'),
+            'reply'     => true,
+            'watch'     => false,
+        )),
     ),
     'cart' => array(
         'page'     => 'cart',

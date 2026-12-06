@@ -255,3 +255,71 @@ function test_push_broker_request_timeout_is_not_a_refusal()
 	$answer = pg_push_broker_answer('register', array('status' => 408, 'body' => '{"title":"Request Timeout"}'));
 	pg_assert_same(array('unreachable', 503, 'service_unavailable', ''), array($answer['reason'], $answer['status'], $answer['code'], $answer['detail']));
 }
+
+// A broker that answers a forget with a refusal (403, 422) has answered: the
+// person's other devices are still forgotten. Only no answer, a timeout, a
+// 5xx or a 429 stops asking for the rest of the request.
+function test_push_broker_forget_goes_on_after_a_refusal()
+{
+	foreach (array(400, 401, 403, 422) as $status) {
+		$answer = pg_push_broker_answer('forget', array('status' => $status));
+		pg_assert_false($answer['ok'], (string) $status);
+		pg_assert_same('refused', $answer['reason'], (string) $status);
+	}
+
+	foreach (array(0, 408, 500, 504) as $status) {
+		pg_assert_same('unreachable', pg_push_broker_answer('forget', array('status' => $status))['reason'], (string) $status);
+	}
+
+	pg_assert_same('busy', pg_push_broker_answer('forget', array('status' => 429))['reason']);
+
+	pg_push_broker_unanswered(false);
+	$asked = array();
+	$refusing = function ($endpoint) use (&$asked) {
+		$asked[] = $endpoint;
+		return pg_push_broker_answer('forget', array('status' => 403));
+	};
+
+	pg_push_broker_forget_endpoints(array('https://push.pinegrap.com/e/1', 'https://push.pinegrap.com/e/2'), $refusing);
+	pg_assert_same(2, count($asked), 'a refusal is an answer: the next endpoint is asked');
+	pg_assert_false(pg_push_broker_unanswered());
+
+	$asked = array();
+	$busy = function ($endpoint) use (&$asked) {
+		$asked[] = $endpoint;
+		return pg_push_broker_answer('forget', array('status' => 429));
+	};
+
+	pg_push_broker_forget_endpoints(array('https://push.pinegrap.com/e/1', 'https://push.pinegrap.com/e/2'), $busy);
+	pg_assert_same(1, count($asked), 'a busy broker is not asked again in the request');
+	pg_push_broker_unanswered(false);
+}
+
+// The broker's answer is read whole up to 16 KB: a refusal whose JSON escapes
+// a Turkish message, or a register answer with more fields than the two, is
+// longer than the outbound client's default 1000 bytes and was cut unreadable.
+function test_push_broker_request_keeps_the_whole_answer()
+{
+	$register = pg_push_broker_request_options('register', 'BODY', array('H: 1'));
+	$forget = pg_push_broker_request_options('forget', 'BODY', array('H: 1'));
+
+	pg_assert_same(array('BODY', array('H: 1'), 10, 'push', true), array($register['body'], $register['headers'], $register['timeout'], $register['agent'], $register['response_headers']));
+	pg_assert_same(5, $forget['timeout'], 'a forget runs inside a sign-out');
+	pg_assert_same(16384, $register['max_body']);
+
+	$message = str_repeat('ş', 200);
+	$body = json_encode(array('type' => 'about:blank', 'title' => 'Quota', 'detail' => $message));
+	pg_assert_true(strlen($body) > 1000, 'escaped Turkish text is longer than 1000 bytes');
+	pg_assert_true(strlen($body) <= $register['max_body']);
+	pg_assert_same($message, pg_push_broker_answer('register', array('status' => 403, 'body' => $body))['detail']);
+}
+
+// The VAPID token is signed for the broker's origin as written in the
+// address; the broker compares it with its own origin, lower case and without
+// the default port. Another spelling of the same origin is written as that one.
+function test_push_broker_base_writes_the_origin_as_the_broker_compares_it()
+{
+	pg_assert_same('https://push.pinegrap.com', pg_push_broker_base('HTTPS://Push.Pinegrap.com'));
+	pg_assert_same('https://push.pinegrap.com/Broker', pg_push_broker_base('https://PUSH.pinegrap.com:443/Broker/'));
+	pg_assert_same('https://push.pinegrap.com:8443/v', pg_push_broker_base('Https://push.pinegrap.com:8443/v'));
+}

@@ -17,12 +17,15 @@ module: ad_conversions_tiktok
 
 ## How is a row sent?
 - `pg_ad_conversion_send_tiktok_events()`: one event per POST, the token in the `Access-Token` header. `page.url` the site's address, the event id the order reference.
-- An event without a currency (Lead, registration) has empty `properties`. A counter sale goes as a web event without the person. The person only when the row has it: `email` hashed; `phone` hashed by TikTok's rule (E.164 with +) from the order found by `reference_code` (the purchase's event id), because the shared event's hash has no +. `ttp`, `ttclid`, `ip`, `user_agent` plain from the row's `ids`; never from `ad_click_ids.php`. Without the person `user` is an empty object.
+- An event without a currency (Lead, registration) has empty `properties`. A counter sale goes as a web event without the person.
+- The person only when the row has it: `email` hashed; `phone` hashed by TikTok's rule (E.164 with +, the billing country's code for a local number: `ad-conversions-phone.md`) from the order whose `reference_code` the event id names (`pg_ad_conversion_tiktok_order_reference()`: a purchase's id is the reference, `checkout-<ref>`, `cart-<ref>-<n>`), because the shared event's hash has no +.
+- `ttp`, `ttclid`, `ip`, `user_agent` go plain from the row's `ids`; never from `ad_click_ids.php`. Without the person `user` is an empty object.
 - Refused without a call (400, given up): no pixel code or token, an event TikTok has no name for (refund).
 
 ## How are TikTok's answers read?
 - HTTP 2xx with `code` 0: sent. A 2xx with code 40100 or 50000 and up answers 429 (tried again); any other code, or no code, is a refusal (400). An HTTP error keeps its status. `last_error`: TikTok's message, the code and `request_id`.
 - The test code goes only with "Send a test event" (Meta's 1.00 test purchase without the person), never with a queued event.
+- "Send a test event" never goes without the test code: the page answers "Type the test event code from Events Manager › Test events first." (`pg_ad_conversion_tiktok_test_refusal()`), since TikTok counts a test purchase without it as real.
 
 ## Registry?
 - Row `tiktok_events`, group Analytics and search, `place` `connections.php`, `found_at` `#settings/privacy/pgset-cookies`, reader `pg_ad_conversion_tiktok_connected()`; transfer SG (TikTok Pte. Ltd., the contracting company outside the US and EEA; the shop checks its own), contact, order and payment, IP and cookie. `pg_connections_count()` is 80.

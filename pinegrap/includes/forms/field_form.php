@@ -91,11 +91,34 @@ function pg_field_form_filter($column, $id, $page_type, $form_type)
 
     if ($form_type == 'product_group') {
         $filter .= " AND form_fields.form_type = 'product_group'";
-    } elseif ($page_type == 'express order') {
-        $filter .= " AND form_fields.form_type = '" . e($form_type) . "'";
+    } elseif ($column == 'page_id') {
+        $filter .= pg_field_form_page_type_filter($page_type, $form_type);
     }
 
     return $filter;
+}
+
+/**
+ * The form_type condition of a page's billing or shipping form fields.
+ *
+ * A page type change keeps the page's form_fields rows, so a page that was a
+ * custom form still holds rows with form_type 'custom'. A billing or shipping
+ * form reads only the rows of its own form_type; a custom form reads every row
+ * of its page (empty condition).
+ *
+ * @param string $page_type
+ * @param string $express_form_type  express order only: 'shipping' or the billing form
+ * @return string  " AND (form_fields.form_type = '...')" or ''
+ */
+function pg_field_form_page_type_filter($page_type, $express_form_type = '')
+{
+    $form_type = pg_field_form_page_form_type($page_type, $express_form_type);
+
+    if (($form_type !== 'billing') && ($form_type !== 'shipping')) {
+        return '';
+    }
+
+    return " AND (form_fields.form_type = '" . $form_type . "')";
 }
 
 /**
@@ -816,7 +839,9 @@ function pg_field_form_option_line($option, $target_values)
 
     $line = $option['label'];
 
-    if (($option['value'] != $option['label']) || ($option['default_selected'] == 1) || ($target_name != '') || $has_folder) {
+    // Compared as text: a loose compare takes "01" and "1" for equal numbers,
+    // and the value would be read back as the label on the next save.
+    if (((string) $option['value'] !== (string) $option['label']) || ($option['default_selected'] == 1) || ($target_name != '') || $has_folder) {
         $line .= '|' . $option['value'];
     }
 
@@ -916,9 +941,16 @@ function pg_field_form_sorted_ids($other_ids, $field_id, $position)
     foreach ($other_ids as $id) {
         $fields[] = $id;
 
-        if ($id == $position) {
+        if ((string) $id === (string) $position) {
             $fields[] = $field_id;
         }
+    }
+
+    // A position that is none of the other fields (deleted while the screen
+    // was open) puts the field last: left out, it kept its old sort order
+    // and shared it with another field.
+    if (!in_array($field_id, $fields, true)) {
+        $fields[] = $field_id;
     }
 
     return $fields;
@@ -1299,15 +1331,7 @@ function pg_field_form_cards($liveform, $field, $context)
             </div>';
     }
 
-    // A new field's name is required in the browser too; a stored one is
-    // filled in.
-    $name_attributes = array('type' => 'text', 'id' => 'name', 'name' => 'name', 'placeholder' => lang('Field Name'), 'maxlength' => '100', 'class' => 'form-control ');
-
-    if ($field['id'] == '') {
-        $name_attributes['required'] = 'required';
-    } else {
-        $name_attributes['value'] = h($field['name']);
-    }
+    $name_attributes = pg_field_form_name_attributes($field);
 
     // The Summary: the form, and the type and name as they change; a screen
     // adds its own rows (edit: Last Modified).
@@ -1492,6 +1516,27 @@ function pg_field_form_cards($liveform, $field, $context)
                                 show_type();
                             })();
                         </script>';
+}
+
+/**
+ * The liveform attributes of the Name box. A new field's name is required in
+ * the browser too, and a sent-back one comes from the liveform; a stored one
+ * is filled in raw, as output_field() escapes the value itself.
+ *
+ * @param array $field  pg_field_form_new_field() or the stored field
+ * @return array
+ */
+function pg_field_form_name_attributes($field)
+{
+    $attributes = array('type' => 'text', 'id' => 'name', 'name' => 'name', 'placeholder' => lang('Field Name'), 'maxlength' => '100', 'class' => 'form-control ');
+
+    if ((string) $field['id'] === '') {
+        $attributes['required'] = 'required';
+    } else {
+        $attributes['value'] = (string) $field['name'];
+    }
+
+    return $attributes;
 }
 
 /**

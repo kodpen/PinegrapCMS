@@ -5,7 +5,8 @@
  *
  * The browser twin of the PHP rule verdict (pg_cf_rule_holds() in
  * includes/fn/custom_form.php): whether a "Shown when" or "Required when"
- * rule holds for the answers of the fields it names. Pure; the site script
+ * rule holds for the answers of the fields it names, and where a step stands
+ * among the steps a rule leaves (stepPlace()). Pure; the site script
  * (pg_cf_validation_script()) carries it inline, and
  * tests/custom_form_rule_shape_test.php runs it under Node against the same
  * vectors file as the PHP (tests/fixtures/form_rules/vectors.json).
@@ -26,6 +27,7 @@
 
     var NUM = /^[+-]?(?:\d+(?:[.,]\d*)?|[.,]\d+)$/;
     var DAY = /^\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2})?)?$/;
+    var TIME = /^\d{2}:\d{2}(?::\d{2})?$/;
 
     function norm(v) {
         return String(v).trim().toLowerCase();
@@ -43,13 +45,14 @@
         return out;
     }
 
-    // -1, 0 or 1 for two numbers or two ISO dates, null for anything else.
+    // -1, 0 or 1 for two numbers, two ISO dates or two times of day (HH:MM,
+    // seconds optional), null for anything else.
     function compare(a, b) {
         if (NUM.test(a) && NUM.test(b)) {
             var x = parseFloat(a.replace(',', '.')), y = parseFloat(b.replace(',', '.'));
             return (x < y) ? -1 : ((x > y) ? 1 : 0);
         }
-        if (DAY.test(a) && DAY.test(b)) {
+        if ((DAY.test(a) && DAY.test(b)) || (TIME.test(a) && TIME.test(b))) {
             a = a.replace('T', ' ');
             b = b.replace('T', ' ');
             return (a < b) ? -1 : ((a > b) ? 1 : 0);
@@ -104,7 +107,32 @@
         return (r.join === 'any') ? any : all;
     }
 
-    var api = {conds: conds, condHolds: condHolds, ruleHolds: ruleHolds};
+    // Where step i stands among the steps a rule leaves (off[k] true for a
+    // step "Show this step if" hides): {n, of} for "Step n of m", and the
+    // indexes of the shown steps before and after it (-1 when none). A
+    // hidden step i takes the place of the first shown step after it, else
+    // before it; with every step hidden, i stands alone.
+    function stepPlace(off, i) {
+        var shown = [], prev = -1, next = -1, at = -1, k;
+        off = off || [];
+        for (k = 0; k < off.length; k++) {
+            if (off[k]) continue;
+            shown.push(k);
+            if (k < i) prev = k;
+            if (k > i && next === -1) next = k;
+            if (k === i) at = shown.length;
+        }
+        if (at === -1) {
+            var to = (next !== -1) ? next : prev;
+            if (to === -1) return {n: 1, of: 1, prev: -1, next: -1, to: i};
+            var p = stepPlace(off, to);
+            p.to = to;
+            return p;
+        }
+        return {n: at, of: shown.length, prev: prev, next: next, to: i};
+    }
+
+    var api = {conds: conds, condHolds: condHolds, ruleHolds: ruleHolds, stepPlace: stepPlace};
 
     if ((typeof module === 'object') && module.exports) {
         module.exports = api;

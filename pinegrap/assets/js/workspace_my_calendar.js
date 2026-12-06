@@ -99,19 +99,20 @@
         // ── the bar (board S2 of plans/workspace-interface): New plan, the
         // Work Calendar; previous, Today, next, the range; the views ──
 
-        var frame = el('div', 'ws-bar-frame');
+        var frame = el('div', 'ws-bar-frame pg-round');
         var bar = el('nav', 'pg-toolbar ws-bar');
 
-        // New plan: only once the plan tables are there (data.plans).
+        // New plan: only once the plan tables are there (data.plans). Under
+        // 576 px it is the round filled icon button at the bar's start
+        // (board T7 of the rounder look); nothing floats over the page.
         var newPlan = h.bar.button('pg-button pg-button-fill d-none', s('new_plan'), 'bi-plus-lg');
         newPlan.setAttribute('data-ws-new-plan', '');
         newPlan.addEventListener('click', newPlanToday);
         bar.appendChild(newPlan);
 
-        // On a phone New plan floats at the bottom right (.ws-mycal-fab), so
-        // the bar's one line holds the days and the views.
-        var newPlanFloat = h.bar.button('pg-button pg-button-fill ws-mycal-fab d-none', s('new_plan'), 'bi-plus-lg');
-        newPlanFloat.addEventListener('click', newPlanToday);
+        var newPlanRound = h.button('pg-icon-button pg-icon-button-fill ws-bar-new sm:d-none d-none', '', 'bi-plus-lg', s('new_plan'));
+        newPlanRound.addEventListener('click', newPlanToday);
+        bar.appendChild(newPlanRound);
 
         function newPlanToday() {
             plans.drawer(null, { start: (data && data.today) || h.cfg.today });
@@ -181,7 +182,6 @@
 
         root.appendChild(frame);
         root.appendChild(card);
-        root.appendChild(newPlanFloat);
 
         // Turning a phone or widening the window redraws for its width.
         if (window.matchMedia) {
@@ -280,7 +280,7 @@
 
                 draw();
                 newPlan.classList.toggle('d-none', !result.plans);
-                newPlanFloat.classList.toggle('d-none', !result.plans);
+                newPlanRound.classList.toggle('d-none', !result.plans);
 
                 if (state.plan) {
                     plans.open(state.plan, state.planDay);

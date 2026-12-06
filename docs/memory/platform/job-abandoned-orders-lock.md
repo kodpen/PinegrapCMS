@@ -6,6 +6,7 @@ module: cron
 
 ## What does the pass do?
 - In `job.php`, while an enabled `order_abandoned` campaign profile exists: the incomplete orders 6 hours to 7 days old with a contact address, no campaign of their own and an active line (not saved for later) of an enabled product (`pg_abandoned_order_lines_sql()`, `includes/fn/cart_recovery.php`) get `create_auto_email_campaigns()`, unless the contact had an `order_abandoned` campaign in the last week or completed a later order.
+- Never a counter sale's cart (`type = 'local'`): it carries the operator's own contact (PR #13876).
 - An order with a campaign drops out through `NOT EXISTS email_campaigns.order_id`; nothing else marks an order as handled.
 - At send time `email_campaign_job.php` cancels a due mail of a deleted order or one with no such line left. Before #12950 a cart whose lines were all saved for later was mailed, and its link restored an empty cart.
 

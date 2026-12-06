@@ -70,6 +70,8 @@ function test_workspace_agent_report_check_refuses_whole()
 	$refused('', null, 'model', 'an empty report');
 	$refused(str_repeat('m', 81), null, 'model', 'a model over 80 characters');
 	$refused("model\nx", null, 'model', 'a model over two lines');
+	$refused("model\u{2028}x", null, 'model', 'a model split by a line separator');
+	$refused("model\u{2029}x", null, 'model', 'a model split by a paragraph separator');
 	$refused(array('m'), null, 'model', 'a model that is no text');
 	$refused("\xC3\x28", null, 'model', 'a model that is not UTF-8');
 	$refused('m', 'weekly', 'windows', 'windows that are no list');
@@ -185,9 +187,13 @@ function test_workspace_agent_report_brief_line()
 	pg_assert_contains('"context": {"used"', ws_agent_report_brief_line($agent, true, $now), 'asks for the tokens used');
 	pg_assert_contains('never guess', ws_agent_report_brief_line($agent, true, $now));
 	pg_assert_contains('"model"', ws_agent_report_brief_line(array('report_at' => $now - WS_AGENT_REPORT_ASK_AFTER) + $agent, true, $now), 'an hour old');
-	pg_assert_same('', ws_agent_report_brief_line(array('report_at' => $now - 600) + $agent, true, $now), 'fresh: no line');
+	pg_assert_same('', ws_agent_report_brief_line(array('report_at' => $now - 600, 'report_model' => 'model-x') + $agent, true, $now), 'fresh with a model: no line');
 	pg_assert_same('', ws_agent_report_brief_line($agent, false, $now), 'outside an agent channel');
 	pg_assert_same('', ws_agent_report_brief_line(array('kind' => 'model') + $agent, true, $now), 'a model assistant');
+
+	// A fresh report that names no model (windows or context alone) still
+	// leaves the site without one: the brief asks for it.
+	pg_assert_contains('"model"', ws_agent_report_brief_line(array('report_at' => $now - 600, 'report_model' => '') + $agent, true, $now), 'fresh but no model: asked');
 
 	pg_assert_same(3600, WS_AGENT_REPORT_ASK_AFTER);
 	pg_assert_contains('ws_agent_report_brief_line(', pg_test_function_source('ws_agent_brief'), 'the brief carries it');
@@ -264,6 +270,7 @@ function test_workspace_agent_report_fields_refused()
 	$refused(array('context' => array('used' => 1, 'size' => 10000001)), 'context', 'a size over ten million');
 	$refused(array('project' => str_repeat('p', 81)), 'project', 'a project over 80 characters');
 	$refused(array('project' => "a\tb"), 'project', 'a project with a control character');
+	$refused(array('project' => "a\u{2028}b"), 'project', 'a project over two lines');
 	$refused(array('project' => 5), 'project', 'a project that is no text');
 	$refused(array('project' => "\xC3\x28"), 'project', 'a project that is not UTF-8');
 	$refused(array('branch' => str_repeat('b', 121)), 'branch', 'a branch over 120 characters');

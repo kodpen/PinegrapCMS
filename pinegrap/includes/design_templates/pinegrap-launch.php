@@ -39,6 +39,13 @@
  * Status is an office-use-only field the staff change in the control
  * panel; the messages under it are the page's comments.
  *
+ * Publish switches on what the template needs ('features'): the forms and
+ * the Workspace. A mail to a support box of Workspace › Mail becomes a
+ * request with a number and a signed page of its own; the Support by
+ * E-mail page explains it and My Account lists the member's e-mail
+ * requests. The template makes no support box: the maker adds one and
+ * gives its address on that page.
+ *
  * Placeholders, filled when the template is opened (pg_design_template_prepare()):
  *   {{page:<key>}}                  address of the template page with that key
  *   {{tab:<key>}}                   that page in a widget setting; its id once published
@@ -196,11 +203,12 @@ $launch_css = implode("\n", array(
 
 return array(
     'name'        => lang('Phone Launch Site'),
-    'version'     => '2.0.3',
+    'version'     => '2.1.0',
     'framework'   => 'bootstrap5',
     'order'       => 74,
     'icon'        => 'bi-phone',
-    'description' => lang('A maker\'s launch site for its new phone: three models with their features, camera, specifications and a compare table, a buy page and accessories with the shop on, trade-in and support requests the customer follows from their account, the Newsroom, a launch list, an inbox, a staff area and a help center that searches the whole site.'),
+    'features'    => array('forms', 'workspace'),
+    'description' => lang('A maker\'s launch site for its new phone: three models with their features, camera, specifications and a compare table, a buy page and accessories with the shop on, trade-in and support requests by form or e-mail the customer follows from their account, the Newsroom, a launch list, an inbox, a staff area and a help center that searches the whole site.'),
 
     // The theme the template is made for; the operator can pick another
     // before opening it, and change it later in the editor. The e-mails'
@@ -217,7 +225,7 @@ return array(
     'highlights'  => array(
         lang('The phone in three models: highlights, features, the camera, the specifications of each model and a compare table, every figure written once.'),
         lang('A buy page that always stands: with the shop on, each model and storage size is a product with cart and checkout, beside the accessories.'),
-        lang('Trade-in and support requests with their own page, status and messages, followed from the customer\'s account.'),
+        lang('Trade-in and support requests by form or e-mail with their own page, status and messages, followed from the customer\'s account.'),
         lang('The Newsroom, a launch list, an inbox, a staff area with the requests and a help center that searches the whole site.'),
     ),
 

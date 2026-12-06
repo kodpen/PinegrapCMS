@@ -118,6 +118,9 @@
         if (pills.children.length) {
             box.appendChild(pills);
         }
+        if (data.quiet) {
+            box.appendChild(el("p", "pg-dash-scan-line", data.quiet));
+        }
 
         var actions = el("div", "pg-dash-scan-actions");
         var button = el("button", "pg-button pg-button-quiet pg-button-sm", scan.running ? labels.scanning : labels.now);

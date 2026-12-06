@@ -17,9 +17,7 @@ description: The file manager's "Where used" (explorer_file_usage): the sources 
 - Forms, comments, contacts: `file-manager-where-used-by-id.md`.
 
 ## How does the Workspace count?
-- Behind `WORKSPACE_ENABLED`, `bootstrap.php` and `ws_enabled()`, for a member (`ws_viewer($user)['member']`): `ws_file_usage()` (includes/workspace/files.php) reads by id, not by name: the messages that carry the file (`ws_messages.file_id`, `idx_file`) and the messages and tasks that tag it (`<#file:ID>`, `ws_refs` through `ws_record_refs()`, `idx_ref`). `ws_file_usage_groups()` makes "Workspace messages" and "Workspace tasks", each linking to the item.
-- Only channels the person may read (`ws_can_read_channel()`) and tasks they may see (`ws_can_see_task()`) are listed or counted (`workspace/workspace-module-decisions.md`): seeing a channel's folder does not open its messages.
-- Not counted: notes, a name pasted as plain text, earlier versions of an edited file (`ws_file_edits`), forwards, deleted messages.
+- Behind `WORKSPACE_ENABLED`, `bootstrap.php` and `ws_enabled()`, for a member: `ws_file_usage()` reads by id; what it lists, the gates and the names: `workspace/workspace-file-where-used.md`.
 
 ## What is the cap and the answer?
 - At most 40 per source (`$usage_cap`; the Workspace: 40 messages and 40 tasks); one more found sets `truncated` and the pane says only the first are listed. Settings hits are not capped.

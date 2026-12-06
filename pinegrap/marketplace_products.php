@@ -1488,7 +1488,7 @@ function mp_products_listings_view($account, $counts, $category_count, $view, $s
 						<div class="mpp-stat"><b class="pg-figure-value" data-mp-count="none">' . pg_format_number($counts['none'], 0) . '</b><span class="pg-figure-label">' . h(lang('without a category')) . '</span></div>
 						<div class="mpp-stat"><b class="pg-figure-value' . ($counts['errors'] ? ' is-bad' : '') . '" data-mp-count="errors">' . pg_format_number($counts['errors'], 0) . '</b><span class="pg-figure-label">' . h(lang('refused')) . '</span></div>
 					</div>
-					<div class="mpp-meter" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' . $ready_share . '"'
+					<div class="mpp-meter" id="mpp-meter" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' . $ready_share . '"'
 						. ' aria-label="' . h(lang('Ready to list')) . '"><i style="width:' . $ready_share . '%"></i></div>
 					<div class="pg-text-2 mt-3">' . h(lang('An article is listed once, with its products as options. Pick its category and answer what the category asks.')) . '</div>
 				</div>
@@ -2260,6 +2260,7 @@ if ($account) {
 			'read_progress' => lang('{var:1} of {var:2} products read'),
 			'reading_meter' => lang('Reading products'),
 			'matched'      => lang('Matched'),
+			'ready'          => lang('Ready to list'),
 			'read_done'    => lang('{var:1} products read, {var:2} suggestions ({var:3} sure).'),
 			'read_failed'  => lang('Reading stopped: {var:1}'),
 			'continue'     => lang('Continue reading'),

@@ -4311,11 +4311,14 @@ function _civ_get_cross_sell_items($product_id, $catalog_detail_pid, $count = 4)
         ? get_discounted_product_prices() : array();
     if (!is_array($disc_prices)) $disc_prices = array();
 
+    // The products already in the visitor's cart are not offered again.
+    $in_cart = _civ_xsell_cart_products();
+
     // ── Tier 1: order-history-based ─────────────────────────────────────
     if (function_exists('get_cross_sell_items')) {
         $request = array(
             'products'        => array(array('id' => $product_id)),
-            'number_of_items' => $count,
+            'number_of_items' => $count + count($in_cart),
             'days'            => 365,
             'discounted'      => true,
         );
@@ -4324,7 +4327,7 @@ function _civ_get_cross_sell_items($product_id, $catalog_detail_pid, $count = 4)
         }
         $resp = @get_cross_sell_items($request);
         if (is_array($resp) && !empty($resp['items']) && $resp['status'] === 'success') {
-            foreach ($resp['items'] as $it) {
+            foreach (_civ_xsell_drop_in_cart($resp['items'], $in_cart, $count) as $it) {
                 $items[] = _civ_normalize_xsell_item($it, $url_prefix, $disc_prices);
             }
         }
@@ -4332,21 +4335,7 @@ function _civ_get_cross_sell_items($product_id, $catalog_detail_pid, $count = 4)
 
     // ── Tier 2: same-group siblings ─────────────────────────────────────
     if (empty($items)) {
-        $rows = db_items(
-            "SELECT DISTINCT
-                 p.id, p.name, p.short_description, p.address_name,
-                 p.image_name, p.price
-             FROM products p
-             INNER JOIN products_groups_xref pgx1 ON pgx1.product = p.id
-             WHERE p.enabled = 1
-               AND p.id != '" . (int)$product_id . "'
-               AND pgx1.product_group IN (
-                   SELECT product_group FROM products_groups_xref
-                   WHERE product = '" . (int)$product_id . "'
-               )
-             ORDER BY p.id DESC
-             LIMIT " . (int)$count
-        );
+        $rows = db_items(_civ_xsell_sibling_sql($product_id, $count, $in_cart));
         if (is_array($rows)) {
             foreach ($rows as $row) {
                 $items[] = _civ_normalize_xsell_item(array(
@@ -4361,6 +4350,68 @@ function _civ_get_cross_sell_items($product_id, $catalog_detail_pid, $count = 4)
         }
     }
     return $items;
+}
+
+// The query of the cross-sell fallback: up to $count enabled products
+// sharing a group with product $product_id, newest first. Only groups
+// that are switched on (a binned group is switched off) and not select
+// groups count: a select group's products are the product's own variants,
+// which the ordered-together tier leaves out too.
+// $exclude (product id => true) is left out too: the products already in
+// the visitor's cart.
+function _civ_xsell_sibling_sql($product_id, $count, $exclude = array())
+{
+    $ids = array();
+    foreach (array_keys(is_array($exclude) ? $exclude : array()) as $id) {
+        if ((int)$id > 0) $ids[] = (int)$id;
+    }
+    $not_in = $ids ? "\n               AND p.id NOT IN (" . implode(',', $ids) . ")" : '';
+    return "SELECT DISTINCT
+                 p.id, p.name, p.short_description, p.address_name,
+                 p.image_name, p.price
+             FROM products p
+             INNER JOIN products_groups_xref pgx1 ON pgx1.product = p.id
+             WHERE p.enabled = 1
+               AND p.id != '" . (int)$product_id . "'" . $not_in . "
+               AND pgx1.product_group IN (
+                   SELECT x.product_group FROM products_groups_xref x
+                   INNER JOIN product_groups g ON g.id = x.product_group
+                   WHERE x.product = '" . (int)$product_id . "'
+                     AND g.enabled = '1'
+                     AND g.display_type != 'select'
+               )
+             ORDER BY p.id DESC
+             LIMIT " . (int)$count;
+}
+
+// The products on the visitor's cart lines (product id => true), a line
+// saved for later left out; none without a cart.
+function _civ_xsell_cart_products()
+{
+    $order_id = isset($_SESSION['ecommerce']['order_id']) && is_scalar($_SESSION['ecommerce']['order_id'])
+        ? (int)$_SESSION['ecommerce']['order_id'] : 0;
+    if ($order_id <= 0) return array();
+    $out = array();
+    $rows = db_items("SELECT DISTINCT product_id FROM order_items WHERE order_id = '" . $order_id . "'" . pg_order_item_active_sql());
+    foreach (is_array($rows) ? $rows : array() as $row) {
+        if ((int)$row['product_id'] > 0) $out[(int)$row['product_id']] = true;
+    }
+    return $out;
+}
+
+// The cross-sell items $items without the products in $in_cart (product
+// id => true), at most $count. A variant group's item stays: its id is a
+// group's.
+function _civ_xsell_drop_in_cart($items, $in_cart, $count)
+{
+    $out = array();
+    foreach (is_array($items) ? $items : array() as $it) {
+        $is_product = !isset($it['type']) || $it['type'] !== 'product group';
+        if ($is_product && isset($it['id']) && isset($in_cart[(int)$it['id']])) continue;
+        $out[] = $it;
+        if (count($out) >= (int)$count) break;
+    }
+    return $out;
 }
 
 // The cross-sell part of a catalog detail view's tree (the first node
@@ -4527,22 +4578,39 @@ function _civ_normalize_xsell_item($it, $url_prefix, $disc_prices)
     // Tier 1 (get_cross_sell_items -> get_catalog_item) always returns 'price'
     // as a decimal currency amount; Tier 2 passes 'price_cents' (raw cents).
     // The unit follows the source, never the magnitude of the value.
-    if (isset($it['price_cents'])) {
+    // A select (variant) group comes with its price_range in major units
+    // and no price: the lowest price, with the sticker only for a single
+    // discounted product, as get_price_info() shows it. Its id is a group's,
+    // so no product's offer is looked up by it.
+    $is_group = isset($it['type']) && $it['type'] === 'product group';
+    if ($is_group) {
+        $range      = isset($it['price_range']) && is_array($it['price_range']) ? $it['price_range'] : array();
+        $eff_cents  = (int)round((float)(isset($range['smallest_price']) ? $range['smallest_price'] : 0) * 100);
+        $orig_cents = $eff_cents;
+        if (!empty($range['discounted_products_exist']) && isset($range['number_of_products']) && (int)$range['number_of_products'] === 1) {
+            $orig_cents = max($eff_cents, (int)round((float)(isset($range['original_price']) ? $range['original_price'] : 0) * 100));
+        }
+    } elseif (isset($it['price_cents'])) {
         $orig_cents = (int)$it['price_cents'];
     } elseif (isset($it['price']) && is_numeric($it['price'])) {
         $orig_cents = (int)round((float)$it['price'] * 100);
     } else {
         $orig_cents = 0;
     }
-    $eff_cents = isset($disc_prices[$pid]) ? (int)$disc_prices[$pid] : $orig_cents;
+    // round(), not (int): a percentage offer leaves half a minor unit, and
+    // the product page and the listing round it.
+    if (!$is_group) {
+        $eff_cents = isset($disc_prices[$pid]) ? (int)round($disc_prices[$pid]) : $orig_cents;
+    }
     $has_d     = ($eff_cents < $orig_cents) ? 1 : 0;
 
     $image_name = isset($it['image_name']) ? (string)$it['image_name'] : '';
     $image_url  = $image_name !== '' ? $base_path . encode_url_path($image_name) : '';
     $address    = isset($it['address_name']) ? (string)$it['address_name'] : '';
-    $url        = isset($it['url']) && $it['url'] !== '' && $it['url'] !== '#'
-                    ? (string)$it['url']
-                    : (($url_prefix !== '' && $address !== '') ? $url_prefix . encode_url_path($address) : '#');
+    // Built from the detail page the widget names, whichever tier gave the
+    // item: get_cross_sell_items() writes '//address' without a page, a
+    // link a browser opens as another host.
+    $url        = ($url_prefix !== '' && $address !== '') ? $url_prefix . encode_url_path($address) : '#';
 
     return array(
         'id'                       => $pid,

@@ -36,6 +36,23 @@ function order_totals_test_n11_package($line)
 	));
 }
 
+// n11 hands the modification time as placed_at (the pull cursor) and the
+// creation time as ordered_at (the order's date), both in milliseconds.
+function test_marketplace_order_totals_n11_package_times()
+{
+	$package = mp_n11_package(array(
+		'id'                    => '9002',
+		'orderNumber'           => '200002',
+		'shipmentPackageStatus' => 'Shipped',
+		'createDate'            => 1790000000000,
+		'lastModifiedDate'      => 1790200000000,
+		'lines'                 => array(),
+	));
+
+	pg_assert_same(1790200000, $package['placed_at']);
+	pg_assert_same(1790000000, $package['ordered_at']);
+}
+
 function test_marketplace_order_totals_n11_line_discount_that_does_not_divide_keeps_its_amount()
 {
 	$package = order_totals_test_n11_package(array('quantity' => 3, 'price' => '100.00', 'sellerDiscount' => '10.00'));

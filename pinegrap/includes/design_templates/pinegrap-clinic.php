@@ -200,20 +200,25 @@ $services = array(
 );
 
 // The doctors, in the order the pages list them, each with the service they
-// lead and the days they see patients.
+// lead, the days they see patients and those days as the Doctors' Week
+// reads them, Monday to Saturday: M morning, A afternoon, B all day, '' off.
 $doctors = array(
     'cooper' => array('name' => lang('Dr. Jane Cooper'), 'specialty' => lang('Family Medicine'), 'service' => 'family',
         'bio'       => lang('Fifteen years as a family doctor; she looks after whole families, from newborns to grandparents.'),
-        'languages' => lang('English, Turkish'), 'days' => lang('Monday to Friday')),
+        'languages' => lang('English, Turkish'), 'days' => lang('Monday to Friday'),
+        'week'      => array('B', 'B', 'M', 'B', 'B', '')),
     'brooks' => array('name' => lang('Dr. Michael Brooks'), 'specialty' => lang('Cardiology'), 'service' => 'heart',
         'bio'       => lang('Heart specialist; he runs the heart check-up and the blood pressure clinic.'),
-        'languages' => lang('English, German'), 'days' => lang('Tuesday and Thursday')),
+        'languages' => lang('English, German'), 'days' => lang('Tuesday and Thursday'),
+        'week'      => array('', 'B', '', 'B', '', '')),
     'turner' => array('name' => lang('Dr. Emily Turner'), 'specialty' => lang('Paediatrics'), 'service' => 'children',
         'bio'       => lang('Children\'s doctor with a calm way for nervous first visits and vaccinations.'),
-        'languages' => lang('English, Turkish'), 'days' => lang('Monday, Wednesday and Friday')),
+        'languages' => lang('English, Turkish'), 'days' => lang('Monday, Wednesday and Friday'),
+        'week'      => array('M', '', 'A', '', 'M', '')),
     'ross' => array('name' => lang('Dr. Daniel Ross'), 'specialty' => lang('Dermatology'), 'service' => 'skin',
         'bio'       => lang('Skin specialist for rashes, moles, acne and allergy tests.'),
-        'languages' => lang('English, Arabic'), 'days' => lang('Wednesday and Saturday')),
+        'languages' => lang('English, Arabic'), 'days' => lang('Wednesday and Saturday'),
+        'week'      => array('', '', 'A', '', '', 'M')),
 );
 
 // The check-up packages: the middle one is the one most patients choose.
@@ -490,7 +495,7 @@ $page_header = function ($title, $lead, $more = array()) use ($el, $heading, $pa
         $container(array_merge(array(
             $el('nav', '', lang('Breadcrumb'), array(
                 $el('ol', 'breadcrumb small mb-2', lang('Breadcrumb List'), array(
-                    $el('li', 'breadcrumb-item', lang('Breadcrumb Item'), array($link(lang('Homepage'), '{{page:home}}', 'link-secondary text-decoration-none'))),
+                    $el('li', 'breadcrumb-item', lang('Breadcrumb Item'), array($link(lang('Homepage'), '{{page:home}}', 'link-body-emphasis text-decoration-none'))),
                     $el('li', 'breadcrumb-item active', lang('Breadcrumb Item'), array(), array('text' => $title, '_attrs' => array($attr('aria-current', 'page')))),
                 )),
             ), array('_attrs' => array($attr('aria-label', lang('Breadcrumb'))))),
@@ -921,12 +926,147 @@ $check_list = function ($items, $class = 'list-unstyled mb-0') use ($el, $check_
     return $el('ul', $class, lang('Check List'), $children);
 };
 
+// ── The Clinic blocks ───────────────────────────────────────────────────
+// The home and the practice's own pages place the Clinic family's blocks
+// (assets/js/style_designer_blocks_clinic.js) and general palette blocks
+// with their structure and classes; the family's rules ship in the User
+// Styles (pg_design_template_user_styles()).
+
+// An interaction (props._fx), the operator's to change or remove in the
+// Interactions section; pg_fx keeps the node still under reduced motion.
+$fx = function ($node, $spec) {
+    $node['props']['_fx'] = $spec;
+    return $node;
+};
+$fade_in = array('effect' => 'fade', 'trigger' => 'view', 'duration' => 700);
+$rise = function ($stagger = 0) {
+    $spec = array('effect' => 'slide-up', 'trigger' => 'view', 'duration' => 700);
+    if ($stagger) $spec['stagger'] = $stagger;
+    return $spec;
+};
+$on_load = array('effect' => 'fade', 'trigger' => 'load', 'duration' => 700);
+
+// The top of a page of the practice's own (services, doctors, check-ups,
+// the guide, the appointment): the page header, fading in as it opens.
+$own_header = function ($title, $lead) use ($fx, $page_header, $on_load) {
+    return $fx($page_header($title, $lead), $on_load);
+};
+
+// The family's section header: an eyebrow, the h2 and a line, centred,
+// fading in on view.
+$block_header = function ($kicker, $title, $lead) use ($el, $heading, $para, $fx, $fade_in) {
+    return $fx($el('div', 'text-center col-lg-8 mx-auto mb-5', lang('Section Header'), array(
+        $para($kicker, 'small text-uppercase fw-semibold text-primary mb-2'),
+        $heading('h2', $title, 'h2 fw-bold mb-2'),
+        $para($lead, 'lead text-body-secondary mb-0'),
+    )), $fade_in);
+};
+
+// Clinic: Doctors' Week. A doctor per row, a day per column, read across
+// the whole team; the doctor's name opens their profile ($profile_href:
+// the doctors page's address, '' on that page itself). Under the table the
+// two session times, the way to book and $more.
+$clinic_week = function ($kicker, $title, $lead, $profile_href, $more = array(), $extra = array())
+    use ($el, $heading, $link, $icon, $span, $attr, $container, $fx, $rise, $block_header, $doctors) {
+    $scope = function ($value) use ($attr) {
+        return array('_attrs' => array($attr('scope', $value)));
+    };
+    $sessions = array(
+        'M' => array('bi-sunrise', lang('Morning')),
+        'A' => array('bi-sunset', lang('Afternoon')),
+        'B' => array('bi-sun', lang('All day')),
+    );
+    $head = array($el('th', 'text-start', lang('Column'), array($span(lang('Doctor'), '', lang('Text'))), $scope('col')));
+    foreach (array(lang('Monday'), lang('Tuesday'), lang('Wednesday'), lang('Thursday'), lang('Friday'), lang('Saturday')) as $day) {
+        $head[] = $el('th', '', lang('Column'), array($span($day, '', lang('Text'))), $scope('col'));
+    }
+    $rows = array();
+    foreach ($doctors as $key => $d) {
+        $cells = array($el('th', '', lang('Doctor'), array(
+            $link($d['name'], $profile_href . '#doctor-' . $key, 'd-block fw-bold link-body-emphasis text-decoration-none'),
+            $span($d['specialty'], 'd-block small text-body-secondary fw-normal', lang('Text')),
+        ), $scope('row')));
+        foreach ($d['week'] as $code) {
+            $cells[] = $el('td', '', lang('Day'), array(isset($sessions[$code])
+                ? $el('span', 'pg-clinic-session', lang('Time'), array($icon($sessions[$code][0]), $span($sessions[$code][1], '', lang('Text'))))
+                : $span(lang('Day off'), 'pg-clinic-off', lang('Text'))));
+        }
+        $rows[] = $el('tr', '', $d['name'], $cells);
+    }
+    return $el('section', 'py-5', lang('Clinic (Doctors\' Week)'), array($container(array(
+        $block_header($kicker, $title, $lead),
+        $fx($el('div', 'table-responsive border rounded-4 bg-body', lang('Table Frame'), array(
+            $el('table', 'table pg-clinic-rota align-middle mb-0', lang('Doctors\' Week'), array(
+                $el('thead', '', lang('Table Head'), array($el('tr', '', lang('Row'), $head))),
+                $el('tbody', '', lang('Rows'), $rows),
+            )),
+        ), array('_attrs' => array($attr('role', 'region'), $attr('aria-label', lang('Doctors\' Week')), $attr('tabindex', '0')))), $rise()),
+        $el('div', 'd-flex flex-wrap align-items-center justify-content-center gap-3 small text-body-secondary mt-4', lang('Note'), array_merge(array(
+            $el('div', 'd-inline-flex align-items-center gap-1', lang('Morning'), array($icon('bi-sunrise', 'text-primary'), $span(lang('Morning 8:30 to 12:30'), '', lang('Text')))),
+            $el('div', 'd-inline-flex align-items-center gap-1', lang('Afternoon'), array($icon('bi-sunset', 'text-primary'), $span(lang('Afternoon 13:30 to 18:00'), '', lang('Text')))),
+            $link(lang('Book an Appointment'), '{{page:appointment}}', 'btn btn-primary px-4'),
+        ), $more)),
+    ))), $extra);
+};
+
+// Clinic: Care Guide. Where to go with what: an emergency, a problem for a
+// doctor today and one that can wait for a booked visit, each with its
+// examples and its one action.
+$clinic_care = function ($class, $extra = array()) use ($el, $heading, $para, $link, $icon, $span, $container, $row, $col, $fx, $rise, $block_header) {
+    $level = function ($tone, $icon_name, $title, $lead, $examples, $action) use ($el, $heading, $para, $icon, $span, $col) {
+        $items = array();
+        foreach ($examples as $t) {
+            $items[] = $el('li', 'd-flex gap-2 mb-2', lang('List Item'), array($icon('bi-dot', 'flex-shrink-0'), $span($t, '', lang('Text'))));
+        }
+        return $col(array(
+            $el('div', trim('pg-clinic-care ' . $tone) . ' d-flex flex-column p-4', $title, array(
+                $el('span', 'pg-clinic-level mb-3', lang('Icon'), array($icon($icon_name))),
+                $heading('h3', $title, 'h5 fw-bold mb-2'),
+                $para($lead, 'text-body-secondary mb-3'),
+                $el('ul', 'list-unstyled small mb-4', lang('Examples'), $items),
+                $el('div', 'mt-auto', lang('Action'), array($action)),
+            )),
+        ), '', '4');
+    };
+    return $el('section', $class, lang('Clinic (Care Guide)'), array($container(array(
+        $block_header(lang('Where to go'), lang('Not sure where to turn?'), lang('Three answers, from an emergency to a visit that can wait.')),
+        $fx($row(array(
+            $level('pg-clinic-now', 'bi-exclamation-octagon', lang('Call 112 now'), lang('When a life may be at risk, do not wait for the practice.'), array(
+                lang('Chest pain or pressure'), lang('Trouble breathing'), lang('Sudden weakness of the face, an arm or a leg'), lang('Heavy bleeding or a serious injury'),
+            ), $link(lang('Call 112'), 'tel:112', 'btn btn-danger w-100')),
+            $level('pg-clinic-today', 'bi-telephone', lang('See a doctor today'), lang('Call us in the morning; we keep same-day times for these.'), array(
+                lang('A high fever that does not come down'), lang('A child who will not drink'), lang('Pain that keeps you from sleeping'), lang('A rash that spreads fast'),
+            ), $link(lang('Call the Practice'), 'tel:+905550000000', 'btn btn-warning w-100')),
+            $level('', 'bi-calendar2-check', lang('Book a visit'), lang('For what can wait a few days, choose a time online.'), array(
+                lang('A cough or a cold that lingers'), lang('Repeat prescriptions'), lang('Test results to go through'), lang('A yearly check-up'),
+            ), $link(lang('Book an Appointment'), '{{page:appointment}}', 'btn btn-primary w-100')),
+        ), '4'), $rise(120)),
+        $para(lang('This guide does not replace a doctor\'s advice. When in doubt, call.'), 'small text-body-secondary text-center mt-4 mb-0'),
+    ))), $extra);
+};
+
+// A step on the structure of Steps: Numbered: the number, an icon, the
+// step and a line, in a bordered card.
+$step_card = function ($n, $icon_name, $title, $text) use ($el, $heading, $para, $span, $icon, $col) {
+    return $col(array(
+        $el('div', 'h-100 p-4 rounded-4 border bg-body', lang('Step Card'), array(
+            $el('div', 'd-flex align-items-center gap-3 mb-3', lang('Step Head'), array(
+                $span((string)$n, 'badge rounded-pill text-bg-primary fs-6 px-3 py-2', lang('Step Number')),
+                $icon($icon_name, 'fs-4 text-primary'),
+            )),
+            $heading('h3', $title, 'h6 fw-bold mb-2'),
+            $para($text, 'small text-body-secondary mb-0'),
+        )),
+    ), '', '4');
+};
+
 // ── Pages ───────────────────────────────────────────────────────────────
 
 $pages = array();
 
-// Home: the way to book, the services, the doctors, how booking works, what
-// patients say and the newest posts.
+// Home: the way to book, the four ways in, where to go with what, the
+// services, the doctors' week, how booking works, what patients say and
+// the newest posts.
 
 // The four ways in under the hero.
 $quick_action = function ($icon_name, $title, $text, $href) use ($el, $heading, $para, $icon_tile, $col) {
@@ -962,7 +1102,8 @@ foreach ($services as $key => $s) {
     ), '6', '4');
 }
 
-// The doctors as small cards: the portrait, the name and the specialty.
+// The doctors as small cards, on the about page: the portrait, the name
+// and the specialty.
 $doctor_cards = array();
 foreach ($doctors as $key => $d) {
     $doctor_cards[] = $col(array(
@@ -980,7 +1121,7 @@ foreach ($doctors as $key => $d) {
 // What patients say.
 $testimonial = function ($quote, $who, $what) use ($el, $para, $stars, $col) {
     return $col(array(
-        $el('figure', 'h-100 p-4 rounded-4 bg-body mb-0', lang('Testimonial'), array(
+        $el('figure', 'h-100 p-4 rounded-4 border bg-body mb-0', lang('Testimonial'), array(
             $stars(),
             $el('blockquote', 'mb-3', lang('Quote'), array($para($quote, 'mb-0'))),
             $el('figcaption', 'small', lang('Author'), array(
@@ -991,16 +1132,6 @@ $testimonial = function ($quote, $who, $what) use ($el, $para, $stars, $col) {
     ), '', '4');
 };
 
-// The numbers band.
-$fact = function ($number, $text) use ($el, $para, $col) {
-    return $col(array(
-        $el('div', 'text-center', lang('Number'), array(
-            $para($number, 'display-6 fw-bold mb-1'),
-            $para($text, 'small mb-0'),
-        )),
-    ), '', '3', '', '6');
-};
-
 $pages[] = array(
     'key'              => 'home',
     'name'             => lang('home'),
@@ -1008,34 +1139,36 @@ $pages[] = array(
     'title'            => lang('Home Page'),
     'meta_description' => lang('Family doctors, specialists and a laboratory close to home. Book an appointment online and follow it from your account.'),
     'tree'             => $page(array(
-        // The way to book: the words and buttons on the left, a picture of
-        // the practice with today's hours on the right.
-        $el('section', 'py-5 bg-primary-subtle', lang('Hero'), array(
+        // The way to book: the words and buttons on the left, rising as the
+        // page opens; a picture of the practice with its hours on the right.
+        $el('section', 'py-5 bg-body-tertiary', lang('Hero'), array(
             $container(array(
                 $row(array(
                     $col(array(
-                        $el('span', 'badge rounded-pill bg-body text-primary-emphasis d-inline-flex align-items-center gap-1 mb-3', lang('Badge'), array(
-                            $icon('bi-patch-check'),
-                            $span(lang('Accepting new patients'), '', lang('Text')),
-                        )),
-                        $heading('h1', lang('Care for the whole family, close to home'), 'display-5 fw-bold mb-3'),
-                        $para(lang('Family doctors, specialists and a laboratory under one roof. Book online, see your doctor on the day you choose and follow everything from your account.'), 'lead text-body-secondary mb-4'),
-                        $el('div', 'd-flex flex-wrap gap-2 mb-4', lang('Buttons'), array(
-                            $link(lang('Book an Appointment'), '{{page:appointment}}', 'btn btn-primary btn-lg px-4'),
-                            $link(lang('Our Services'), '{{page:services}}', 'btn btn-outline-primary btn-lg px-4'),
-                        )),
-                        $el('ul', 'list-unstyled d-flex flex-wrap column-gap-4 row-gap-2 small mb-0', lang('Benefits'), array(
-                            $el('li', 'd-flex align-items-center gap-2', lang('List Item'), array($icon('bi-clock-history', 'text-primary'), $span(lang('Same-day appointments'), '', lang('Text')))),
-                            $el('li', 'd-flex align-items-center gap-2', lang('List Item'), array($icon('bi-shield-check', 'text-primary'), $span(lang('Most insurers accepted'), '', lang('Text')))),
-                            $el('li', 'd-flex align-items-center gap-2', lang('List Item'), array($icon('bi-calendar-week', 'text-primary'), $span(lang('Open on Saturdays'), '', lang('Text')))),
-                        )),
+                        $fx($el('div', '', lang('Hero Body'), array(
+                            $el('span', 'badge rounded-pill bg-body text-primary-emphasis d-inline-flex align-items-center gap-1 mb-3', lang('Badge'), array(
+                                $icon('bi-patch-check'),
+                                $span(lang('Accepting new patients'), '', lang('Text')),
+                            )),
+                            $heading('h1', lang('Care for the whole family, close to home'), 'display-4 fw-bold mb-3'),
+                            $para(lang('Family doctors, specialists and a laboratory under one roof. Book online, see your doctor on the day you choose and follow everything from your account.'), 'lead text-body-secondary mb-4'),
+                            $el('div', 'd-flex flex-wrap gap-2 mb-4', lang('Buttons'), array(
+                                $link(lang('Book an Appointment'), '{{page:appointment}}', 'btn btn-primary btn-lg px-4'),
+                                $link(lang('Our Services'), '{{page:services}}', 'btn btn-outline-primary btn-lg px-4'),
+                            )),
+                            $el('ul', 'list-unstyled d-flex flex-wrap column-gap-4 row-gap-2 small mb-0', lang('Benefits'), array(
+                                $el('li', 'd-flex align-items-center gap-2', lang('List Item'), array($icon('bi-clock-history', 'text-primary'), $span(lang('Same-day appointments'), '', lang('Text')))),
+                                $el('li', 'd-flex align-items-center gap-2', lang('List Item'), array($icon('bi-shield-check', 'text-primary'), $span(lang('Most insurers accepted'), '', lang('Text')))),
+                                $el('li', 'd-flex align-items-center gap-2', lang('List Item'), array($icon('bi-calendar-week', 'text-primary'), $span(lang('Open on Saturdays'), '', lang('Text')))),
+                            )),
+                        )), array('effect' => 'slide-up', 'trigger' => 'load', 'duration' => 800, 'stagger' => 120)),
                     ), '', '6'),
                     $col(array(
-                        $el('div', 'position-relative', lang('Picture Area'), array(
+                        $fx($el('div', 'position-relative', lang('Picture Area'), array(
                             $el('div', 'ratio ratio-4x3 rounded-4 overflow-hidden shadow', lang('Picture Frame'), array(
                                 $image('https://picsum.photos/seed/pinegrap-clinic-hero/1200/900', lang('The reception of the practice'), 'object-fit-cover'),
                             )),
-                            $el('div', 'card border-0 shadow position-absolute bottom-0 start-0 m-3', lang('Hours Card'), array(
+                            $fx($el('div', 'card border-0 shadow position-absolute bottom-0 start-0 m-3', lang('Hours Card'), array(
                                 $el('div', 'card-body py-3 px-4', lang('Card Body'), array(
                                     $el('p', 'd-flex align-items-center gap-2 fw-semibold mb-2', lang('Title'), array(
                                         $icon('bi-clock', 'text-primary'),
@@ -1043,93 +1176,75 @@ $pages[] = array(
                                     )),
                                     $hours(),
                                 )),
-                            )),
-                        )),
+                            )), array('effect' => 'slide-up', 'trigger' => 'load', 'duration' => 700, 'delay' => 500)),
+                        )), array('effect' => 'zoom-out', 'trigger' => 'load', 'duration' => 900)),
                     ), '', '6'),
                 ), '4', '', 'g-lg-5 align-items-center'),
             )),
         )),
 
-        // The four ways in.
+        // The four ways in, rising one after another.
         $el('section', 'py-5', lang('Quick Actions'), array(
             $container(array(
-                $row(array(
+                $fx($row(array(
                     $quick_action('bi-calendar2-check', lang('Book an Appointment'), lang('Choose the service, the doctor and a time of day.'), '{{page:appointment}}'),
                     $quick_action('bi-card-checklist', lang('My Appointments'), lang('Your requests, their status and our messages.'), '{{page:my_appointments}}'),
                     $quick_action('bi-chat-dots', lang('Ask a Question'), lang('Write to us; the answer comes to your inbox.'), '{{page:contact}}'),
                     $quick_action('bi-journal-medical', lang('Patient Guide'), lang('Your first visit, results, prescriptions and fees.'), '{{page:patient_guide}}'),
-                ), '4'),
+                ), '4'), $rise(100)),
             )),
         )),
+
+        // Where to go with what: an emergency, today, or a booked visit.
+        $clinic_care('py-5 bg-body-tertiary', $searchable('cl-home-care', lang('emergency, urgent, same day, 112, where to go'))),
 
         // The services.
-        $el('section', 'py-5 bg-body-tertiary', lang('Our Services'), array(
+        $el('section', 'py-5', lang('Our Services'), array(
             $container(array(
-                $section_header(lang('What we do'), lang('Our services'), lang('All services and fees'), '{{page:services}}'),
-                $row($service_cards, '4'),
+                $fx($section_header(lang('What we do'), lang('Our services'), lang('All services and fees'), '{{page:services}}'), $fade_in),
+                $fx($row($service_cards, '4'), $rise(100)),
             )),
         )),
 
-        // The numbers.
-        $el('section', 'py-5 text-bg-primary', lang('Numbers'), array(
-            $container(array(
-                $row(array(
-                    $fact('25+', lang('years caring for the neighbourhood')),
-                    $fact('12', lang('doctors, nurses and lab staff')),
-                    $fact('6', lang('services under one roof')),
-                    $fact(lang('4.9'), lang('average rating from our patients')),
-                ), '4'),
-            )),
-        )),
+        // Who sees patients on which day.
+        $clinic_week(lang('The team'), lang('Who sees patients when'), lang('Choose the day that suits you; the receptionist books you with the doctor on duty.'), '{{page:doctors}}', array(
+            $link(lang('All doctors'), '{{page:doctors}}', 'btn btn-outline-primary px-4'),
+        ), array('cssClass' => 'py-5 border-top')),
 
-        // The doctors.
-        $el('section', 'py-5', lang('Our Doctors'), array(
+        // How booking works, in three steps.
+        $el('section', 'py-5 bg-body-tertiary', lang('How It Works'), array(
             $container(array(
-                $section_header(lang('The team'), lang('Meet our doctors'), lang('All doctors'), '{{page:doctors}}'),
-                $row($doctor_cards, '4'),
-            )),
-        )),
-
-        // How booking works.
-        $el('section', 'py-5 border-top', lang('How It Works'), array(
-            $container(array(
-                $row(array(
-                    $col(array(
-                        $para(lang('Booking online'), 'small text-uppercase fw-semibold text-primary mb-1'),
-                        $heading('h2', lang('Three steps to your appointment'), 'h3 fw-bold mb-3'),
-                        $para(lang('No account needed to begin: the form opens one for you, so you can follow your appointment and write to us afterwards.'), 'text-body-secondary mb-4'),
-                        $link(lang('Book an Appointment'), '{{page:appointment}}', 'btn btn-primary px-4'),
-                    ), '', '5'),
-                    $col(array(
-                        $el('ol', 'list-unstyled mb-0', lang('List'), array(
-                            $step(1, lang('Tell us what you need'), lang('Choose the service, a doctor if you have one in mind, the day and a time of day.')),
-                            $step(2, lang('We confirm by e-mail'), lang('A receptionist checks the calendar and confirms your time, usually within two working hours.')),
-                            $step(3, lang('Come in, or join by video'), lang('Bring your ID and any earlier results. Questions before the visit? Write under your appointment.')),
-                        )),
-                    ), '', '7'),
-                ), '4', '', 'g-lg-5 align-items-center'),
+                $block_header(lang('Booking online'), lang('Three steps to your appointment'), lang('No account needed to begin: the form opens one for you, so you can follow your appointment and write to us afterwards.')),
+                $fx($row(array(
+                    $step_card(1, 'bi-calendar2-check', lang('Tell us what you need'), lang('Choose the service, a doctor if you have one in mind, the day and a time of day.')),
+                    $step_card(2, 'bi-envelope-check', lang('We confirm by e-mail'), lang('A receptionist checks the calendar and confirms your time, usually within two working hours.')),
+                    $step_card(3, 'bi-person-check', lang('Come in, or join by video'), lang('Bring your ID and any earlier results. Questions before the visit? Write under your appointment.')),
+                ), '4'), $rise(120)),
+                $el('div', 'text-center mt-4', lang('Buttons'), array(
+                    $link(lang('Book an Appointment'), '{{page:appointment}}', 'btn btn-primary px-4'),
+                )),
             )),
         )),
 
         // What patients say: sample words for the clinic to replace, and beside
         // them the clinic's own Google reviews, which show once Google Reviews
         // is set up under Site Settings.
-        $el('section', 'py-5 bg-body-tertiary', lang('Testimonials'), array(
+        $el('section', 'py-5', lang('Testimonials'), array(
             $container(array(
-                $section_header(lang('Our patients'), lang('What patients say')),
-                $row(array(
+                $fx($section_header(lang('Our patients'), lang('What patients say')), $fade_in),
+                $fx($row(array(
                     $testimonial(lang('“Booked in the morning, seen in the afternoon. The doctor took the time to explain everything.”'), lang('Ayla K.'), lang('Family Medicine')),
                     $testimonial(lang('“Our daughter used to cry at every vaccination. Here she left with a sticker and a smile.”'), lang('Murat and Elif S.'), lang('Paediatrics')),
                     $testimonial(lang('“The heart check-up was done in one morning, and the results were in my account the same day.”'), lang('Hasan D.'), lang('Heart Check-up')),
-                ), '4'),
+                ), '4'), $rise(120)),
                 $widget('google_reviews'),
             )),
         )),
 
         // The blog's three newest posts.
-        $el('section', 'py-5', lang('From the Blog'), array(
+        $el('section', 'py-5 border-top', lang('From the Blog'), array(
             $container(array(
-                $section_header(lang('Health notes'), lang('From our blog'), lang('All posts'), '{{page:blog}}'),
+                $fx($section_header(lang('Health notes'), lang('From our blog'), lang('All posts'), '{{page:blog}}'), $fade_in),
                 $widget('home_posts'),
             )),
         )),
@@ -1139,14 +1254,15 @@ $pages[] = array(
 );
 
 // Services: one section for each, with what it covers, how long a visit
-// takes and what it costs; the fees in a table under them.
+// takes and what it costs, rising into view; the fees under them on the
+// structure of Services: Price List.
 $service_sections = array();
-$fee_rows = array();
+$fee_lists = array('visits' => array(), 'tests' => array());
 $n = 0;
 foreach ($services as $key => $s) {
     $service_sections[] = $el('section', 'py-5' . ($n % 2 ? ' bg-body-tertiary' : ''), $s['title'], array(
         $container(array(
-            $row(array(
+            $fx($row(array(
                 $col(array(
                     $icon_tile($s['icon'], 'mb-3'),
                     $heading('h2', $s['title'], 'h3 fw-bold mb-2'),
@@ -1156,23 +1272,31 @@ foreach ($services as $key => $s) {
                         $el('span', 'd-inline-flex align-items-center gap-1', lang('Price'), array($icon('bi-receipt', 'text-primary'), $span($s['price'], 'fw-semibold', lang('Text')))),
                     )),
                     $link(lang('Book this service'), '{{page:appointment}}?' . $appointment_query(array('department' => $s['title'])), 'btn btn-primary px-4'),
-                ), '', '6'),
+                ), '', '6', '', '12', $n % 2 ? 'order-lg-2' : ''),
                 $col(array(
                     $el('div', 'p-4 rounded-4 border bg-body', lang('What It Covers'), array(
                         $heading('h3', lang('What it covers'), 'h6 fw-bold mb-3'),
                         $check_list($s['items']),
                     )),
                 ), '', '6'),
-            ), '4', '', 'g-lg-5 align-items-center'),
+            ), '4', '', 'g-lg-5 align-items-center'), $rise(150)),
         )),
     ), $searchable('service-' . $key, $s['topics']));
-    $fee_rows[] = $el('tr', '', lang('Row'), array(
-        $el('td', '', lang('Service'), array(), array('text' => $s['title'])),
-        $el('td', 'text-body-secondary', lang('Duration'), array(), array('text' => $s['duration'])),
-        $el('td', 'text-end fw-semibold', lang('Price'), array(), array('text' => $s['price'])),
+    $fee_lists[in_array($key, array('lab', 'vaccines'), true) ? 'tests' : 'visits'][] = $el('li', 'list-group-item d-flex justify-content-between align-items-start gap-3 px-0 py-3 bg-transparent', $s['title'], array(
+        $el('div', '', lang('Item Copy'), array(
+            $span($s['title'], 'fw-semibold d-block', lang('Service')),
+            $span($s['duration'], 'small text-body-secondary', lang('Duration')),
+        )),
+        $span($s['price'], 'fw-semibold text-nowrap', lang('Price')),
     ));
     $n++;
 }
+$fee_list = function ($title, $items) use ($el, $heading, $col) {
+    return $col(array(
+        $heading('h3', $title, 'h5 fw-bold mb-2'),
+        $el('ul', 'list-group list-group-flush', lang('Price List'), $items),
+    ), '', '6');
+};
 $pages[] = array(
     'key'              => 'services',
     'name'             => lang('services'),
@@ -1180,34 +1304,18 @@ $pages[] = array(
     'title'            => lang('Our Services'),
     'meta_description' => lang('Family medicine, children\'s health, cardiology, dermatology, laboratory tests and vaccinations, with what each visit costs.'),
     'tree'             => $page(array_merge(
-        array($page_header(lang('Our Services'), lang('From the family doctor to the specialist and the laboratory: what each service covers, how long it takes and what it costs.'))),
+        array($own_header(lang('Our Services'), lang('From the family doctor to the specialist and the laboratory: what each service covers, how long it takes and what it costs.'))),
         $service_sections,
         array(
             $el('section', 'py-5 border-top', lang('Fees'), array(
                 $container(array(
-                    $row(array(
-                        $col(array(
-                            $para(lang('Fees'), 'small text-uppercase fw-semibold text-primary mb-1'),
-                            $heading('h2', lang('Fees at a glance'), 'h3 fw-bold mb-3'),
-                            $para(lang('The fee of a first visit. With a private insurer we send the bill to them; ask at reception what your policy covers.'), 'text-body-secondary mb-0'),
-                        ), '', '4'),
-                        $col(array(
-                            $el('div', 'table-responsive', lang('Table Frame'), array(
-                                $el('table', 'table align-middle mb-0', lang('Fees Table'), array(
-                                    $el('thead', '', lang('Table Head'), array(
-                                        $el('tr', '', lang('Row'), array(
-                                            $el('th', '', lang('Column'), array(), array('text' => lang('Specialty'), '_attrs' => array($attr('scope', 'col')))),
-                                            $el('th', '', lang('Column'), array(), array('text' => lang('Visit length'), '_attrs' => array($attr('scope', 'col')))),
-                                            $el('th', 'text-end', lang('Column'), array(), array('text' => lang('Fee'), '_attrs' => array($attr('scope', 'col')))),
-                                        )),
-                                    )),
-                                    $el('tbody', '', lang('Rows'), $fee_rows),
-                                )),
-                            )),
-                        ), '', '8'),
-                    ), '4', '', 'g-lg-5'),
+                    $block_header(lang('Fees'), lang('Fees at a glance'), lang('The fee of a first visit. With a private insurer we send the bill to them; ask at reception what your policy covers.')),
+                    $fx($row(array(
+                        $fee_list(lang('Doctor visits'), $fee_lists['visits']),
+                        $fee_list(lang('Tests'), $fee_lists['tests']),
+                    ), '4', '', 'g-lg-5'), $rise(120)),
                 )),
-            )),
+            ), $searchable('cl-fees', lang('fees, price, cost, insurance'))),
             $shared('booking_band'),
         )
     )),
@@ -1252,11 +1360,14 @@ $pages[] = array(
     'title'            => lang('Our Doctors'),
     'meta_description' => lang('The family doctors and specialists of the practice, the days they see patients and the languages they speak.'),
     'tree'             => $page(array(
-        $page_header(lang('Our Doctors'), lang('Family doctors and specialists who know their patients by name. Choose one, or let us find the first free time.')),
-        $el('section', 'py-5', lang('Doctors'), array(
+        $own_header(lang('Our Doctors'), lang('Family doctors and specialists who know their patients by name. Choose one, or let us find the first free time.')),
+        // The whole team's week first, each name opening its profile below.
+        $clinic_week(lang('The week'), lang('Who sees patients when'), lang('Choose the day that suits you; the receptionist books you with the doctor on duty.'), '', array(),
+            $searchable('doctors-week', lang('days, schedule, when, morning, afternoon, Saturday'))),
+        $el('section', 'py-5 bg-body-tertiary', lang('Doctors'), array(
             $container(array(
-                $row($doctor_profiles, '4'),
-                $el('div', 'alert alert-info d-flex gap-2 mt-4 mb-0', lang('Note'), array(
+                $fx($row($doctor_profiles, '4'), $rise(120)),
+                $el('div', 'p-4 rounded-4 bg-primary-subtle text-primary-emphasis d-flex gap-2 mt-4', lang('Note'), array(
                     $icon('bi-info-circle', 'mt-1'),
                     $span(lang('No preference? Choose "No preference" on the appointment form and we book you with the first doctor free for the service.'), '', lang('Text')),
                 )),
@@ -1291,33 +1402,31 @@ $pages[] = array(
     'title'            => lang('Check-ups'),
     'meta_description' => lang('Three check-up packages, from the yearly basics to the complete picture in one morning, with the results explained.'),
     'tree'             => $page(array(
-        $page_header(lang('Check-ups'), lang('A morning at the practice, the tests in one visit and your results explained by a doctor.')),
+        $own_header(lang('Check-ups'), lang('A morning at the practice, the tests in one visit and your results explained by a doctor.')),
         $el('section', 'py-5', lang('Packages'), array(
             $container(array(
-                $row($package_cards, '4', '', 'align-items-stretch'),
+                $fx($row($package_cards, '4', '', 'align-items-stretch'), $rise(150)),
                 $para(lang('Prices for a visit without insurance. Many insurers cover a yearly check-up; ask us before you book.'), 'small text-body-secondary text-center mt-4 mb-0'),
             )),
         )),
+        // How to prepare on the structure of Steps: Numbered, the questions
+        // under it.
         $el('section', 'py-5 bg-body-tertiary', lang('Before Your Check-up'), array(
             $container(array(
-                $row(array(
-                    $col(array(
-                        $para(lang('Preparing'), 'small text-uppercase fw-semibold text-primary mb-1'),
-                        $heading('h2', lang('Before your check-up'), 'h3 fw-bold mb-4'),
-                        $el('ol', 'list-unstyled mb-0', lang('List'), array(
-                            $step(1, lang('Fast from midnight'), lang('Water is fine; skip breakfast, coffee and cigarettes until the blood is taken.')),
-                            $step(2, lang('Bring your medicines'), lang('A list of what you take, or the boxes themselves, and any earlier results.')),
-                            $step(3, lang('Plan for a morning'), lang('Most check-ups take two to three hours; breakfast is served after the blood tests.')),
-                        )),
-                    ), '', '6'),
-                    $col(array(
-                        $el('div', 'accordion', lang('FAQ'), array(
-                            $faq(1, lang('When are the results ready?'), lang('Most results are in your account the same day; your doctor goes through them with you within the week.'), lang('results, test results, when, ready')),
-                            $faq(2, lang('Does my insurance pay for a check-up?'), lang('Many private insurers pay for one check-up a year. Tell us your insurer when you book and we check it for you.'), lang('insurance, cover, pay, policy')),
-                            $faq(3, lang('Can I add a test to a package?'), lang('Yes. Write it in the reason for the visit, or ask your doctor on the day.'), lang('extra test, add, package')),
-                        ), array('id' => 'cl-faq')),
-                    ), '', '6'),
-                ), '4', '', 'g-lg-5'),
+                $block_header(lang('Preparing'), lang('Before your check-up'), lang('Three things to do before the morning of your check-up.')),
+                $fx($row(array(
+                    $step_card(1, 'bi-cup-straw', lang('Fast from midnight'), lang('Water is fine; skip breakfast, coffee and cigarettes until the blood is taken.')),
+                    $step_card(2, 'bi-capsule', lang('Bring your medicines'), lang('A list of what you take, or the boxes themselves, and any earlier results.')),
+                    $step_card(3, 'bi-clock', lang('Plan for a morning'), lang('Most check-ups take two to three hours; breakfast is served after the blood tests.')),
+                ), '4'), $rise(120)),
+                $fx($el('div', 'col-lg-8 mx-auto mt-5', lang('Questions'), array(
+                    $heading('h3', lang('Frequently asked questions'), 'h5 fw-bold mb-3'),
+                    $el('div', 'accordion', lang('FAQ'), array(
+                        $faq(1, lang('When are the results ready?'), lang('Most results are in your account the same day; your doctor goes through them with you within the week.'), lang('results, test results, when, ready')),
+                        $faq(2, lang('Does my insurance pay for a check-up?'), lang('Many private insurers pay for one check-up a year. Tell us your insurer when you book and we check it for you.'), lang('insurance, cover, pay, policy')),
+                        $faq(3, lang('Can I add a test to a package?'), lang('Yes. Write it in the reason for the visit, or ask your doctor on the day.'), lang('extra test, add, package')),
+                    ), array('id' => 'cl-faq')),
+                )), $fade_in),
             )),
         )),
         $shared('booking_band'),
@@ -1349,7 +1458,7 @@ $pages[] = array(
         'confirm_page_id'      => '{{tab:email_appointment_received}}',
     ),
     'tree'             => $page(array(
-        $page_header(lang('Book an Appointment'), lang('Tell us what you need and when suits you. We confirm your time by e-mail, usually within two working hours.')),
+        $own_header(lang('Book an Appointment'), lang('Tell us what you need and when suits you. We confirm your time by e-mail, usually within two working hours.')),
         $el('section', 'py-5', lang('Content'), array(
             $container(array(
                 $row(array(
@@ -1358,7 +1467,9 @@ $pages[] = array(
                             $el('div', 'card-body p-4 p-lg-5', lang('Card Body'), array($widget('appointment_form'))),
                         )),
                     ), '', '8'),
-                    $col(array(
+                    // The words around the form rise one after another as the
+                    // page opens; the form itself stands still.
+                    $fx($col(array(
                         $el('div', 'alert alert-danger d-flex gap-2', lang('Emergency Note'), array(
                             $icon('bi-exclamation-triangle', 'mt-1'),
                             $span(lang('Chest pain, trouble breathing or heavy bleeding? Do not wait for an appointment: call 112.'), '', lang('Text')),
@@ -1384,7 +1495,7 @@ $pages[] = array(
                             $heading('h2', lang('Opening hours'), 'h5 fw-bold mb-3'),
                             $hours(),
                         )),
-                    ), '', '4'),
+                    ), '', '4'), array('effect' => 'slide-up', 'trigger' => 'load', 'duration' => 700, 'stagger' => 120)),
                 ), '4', '', 'g-lg-5'),
             )),
         )),
@@ -1487,7 +1598,7 @@ $pages[] = array(
 // The patient guide: the first visit, insurance and fees, results,
 // prescriptions and changing an appointment, each a search section, and the
 // common questions.
-$guide_topic = function ($id, $icon_name, $title, $paragraphs, $topics) use ($el, $heading, $para, $icon_tile, $searchable) {
+$guide_topic = function ($id, $icon_name, $title, $paragraphs, $topics) use ($el, $heading, $para, $icon_tile, $searchable, $fx, $fade_in) {
     $children = array(
         $el('div', 'd-flex align-items-center gap-3 mb-3', lang('Title'), array(
             $icon_tile($icon_name),
@@ -1495,7 +1606,7 @@ $guide_topic = function ($id, $icon_name, $title, $paragraphs, $topics) use ($el
         )),
     );
     foreach (array_values($paragraphs) as $n => $p) $children[] = $para($p, 'text-body-secondary' . ($n === count($paragraphs) - 1 ? ' mb-0' : ''));
-    return $el('section', 'pb-5 mb-5 border-bottom', $title, $children, $searchable($id, $topics));
+    return $fx($el('section', 'pb-5 mb-5 border-bottom', $title, $children, $searchable($id, $topics)), $fade_in);
 };
 $pages[] = array(
     'key'              => 'patient_guide',
@@ -1504,10 +1615,13 @@ $pages[] = array(
     'title'            => lang('Patient Guide'),
     'meta_description' => lang('Your first visit, insurance and fees, test results, prescriptions and how to change an appointment.'),
     'tree'             => $page(array(
-        $page_header(lang('Patient Guide'), lang('Everything you need to know before and after your visit, in one place.')),
+        $own_header(lang('Patient Guide'), lang('Everything you need to know before and after your visit, in one place.')),
+        // Where to go with what, before the guide's topics.
+        $clinic_care('py-5 border-bottom', $searchable('guide-where-to-go', lang('emergency, urgent, same day, 112, where to go'))),
         $el('div', 'py-5', lang('Content'), array(
             $container(array(
                 $row(array(
+                    // The contents stay in view while the topics scroll by.
                     $col(array(
                         $el('nav', 'p-4 rounded-4 bg-body-tertiary', lang('Contents'), array(
                             $heading('h2', lang('In this guide'), 'h6 text-uppercase small fw-bold text-body-secondary mb-3'),
@@ -1519,7 +1633,7 @@ $pages[] = array(
                                 $link(lang('Changing an appointment'), '#guide-changes', 'list-group-item list-group-item-action'),
                                 $link(lang('Your privacy'), '#guide-privacy', 'list-group-item list-group-item-action'),
                             )),
-                        ), array('_attrs' => array($attr('aria-label', lang('In this guide'))))),
+                        ), array('_attrs' => array($attr('aria-label', lang('In this guide'))), '_fx' => array('effect' => 'sticky', 'offset' => 24))),
                     ), '', '3', '', '12', 'd-none d-lg-block'),
                     $col(array(
                         $guide_topic('guide-first-visit', 'bi-door-open', lang('Your first visit'), array(
@@ -2622,7 +2736,7 @@ $widgets = array(
                                 $icon('bi-check-circle', 'mt-1'),
                                 $span(lang('Thank you, your request has reached us. We confirm the time by e-mail; this page shows the status, and you can write to us below.'), '', lang('Text')),
                             ), array_merge(array('_attrs' => array($attr('role', 'status'))), $show_when('submitted_this_session'))),
-                            $el('div', 'alert alert-info', lang('New Account'), array(
+                            $el('div', 'alert alert-primary', lang('New Account'), array(
                                 $el('p', 'fw-semibold mb-2', lang('Title'), array(), array('text' => lang('We opened an account for you'))),
                                 $el('p', 'mb-1', lang('Sign-in Email'), array(
                                     $span(lang('Email') . ': ', '', lang('Label')),
@@ -3199,7 +3313,7 @@ $widgets = array(
                                 $icon('bi-check-circle', 'mt-1'),
                                 $span(lang('Thank you, your message has reached us. Our answers appear on this page and in your inbox, and you can write back below.'), '', lang('Text')),
                             ), array_merge(array('_attrs' => array($attr('role', 'status'))), $show_when('submitted_this_session'))),
-                            $el('div', 'alert alert-info', lang('New Account'), array(
+                            $el('div', 'alert alert-primary', lang('New Account'), array(
                                 $el('p', 'fw-semibold mb-2', lang('Title'), array(), array('text' => lang('We opened an account for you'))),
                                 $el('p', 'mb-1', lang('Sign-in Email'), array(
                                     $span(lang('Email') . ': ', '', lang('Label')),
@@ -3698,7 +3812,7 @@ foreach ($pages as $i => $p) {
 
 return array(
     'name'        => lang('Clinic'),
-    'version'     => '1.4.0',
+    'version'     => '1.5.0',
     // Switched on at the first Publish where they are off: the forms the
     // appointment, contact and staff pages are, and the map of the
     // contact page.
@@ -3765,10 +3879,10 @@ return array(
 
     'widgets'     => $widgets,
 
-    // The Map of places block's rules (the cards' grid, the picture) come
-    // from the block's own family.
+    // The rules of the blocks the pages place: the Map of places (the cards'
+    // grid, the picture), the Doctors' Week and the Care Guide.
     'assets'      => array(
-        'css' => pg_design_template_user_styles(array('locations-map')),
+        'css' => pg_design_template_user_styles(array('locations-map', 'clinic-week', 'clinic-care')),
     ),
 
     'shared'      => array(

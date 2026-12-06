@@ -24,6 +24,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+// A channel's own task fields and their values (task_fields.php).
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/task_fields.php');
+
 /**
  * The task number people say and type: "G-42" in Turkish, "T-42" otherwise.
  *
@@ -383,6 +386,8 @@ function ws_task_brief($task, $assignees)
         // What the assistants proposed on it and nobody has decided yet.
         'waiting_changes'  => $waiting,
         'labels'           => array_values($labels),
+        // Its values of its channel's own fields, by field id (task_fields.php).
+        'fields'           => (object) ws_task_field_values($task),
         // The task an item of whose checklist it was made of (subtasks.php).
         'parent'           => ((int) ($task['parent_task_id'] ?? 0) > 0) ? array('id' => (int) $task['parent_task_id'], 'number' => ws_task_number($task['parent_task_id'])) : null,
     ) + ws_task_stage_brief_fields($task);
@@ -473,6 +478,10 @@ function ws_task_detail($viewer, $task)
     if (function_exists('ws_task_reminder_detail')) {
         $detail = array_merge($detail, ws_task_reminder_detail($task));
     }
+
+    // The channel's own task fields as value rows after "Labels", and the
+    // quiet "Fields" link for who may define them (task_fields.php).
+    $detail['field_drawer'] = ws_task_field_drawer($viewer, $task);
 
     return $detail;
 }
@@ -941,6 +950,20 @@ function ws_task_update_check($viewer, $task, $data)
         $check['clean']['labels'] = $labels['ids'];
     }
 
+    // The values of the channel's own fields (task_fields.php): those sent
+    // are laid over the task's, checked against the fields of the channel
+    // it stands in after this change.
+    if (array_key_exists('fields', (array) $data)) {
+        $target = array_key_exists('channel_id', $check['clean']) ? array('channel_id' => (int) $check['clean']['channel_id']) + $task : $task;
+        $fields = ws_task_fields_check($target, $data['fields']);
+
+        if (!$fields['ok']) {
+            return $fail($fields['error'], 'fields');
+        }
+
+        $check['clean']['fields'] = $fields['values'];
+    }
+
     $added = array();
 
     if (array_key_exists('assignees', $check['clean'])) {
@@ -1056,6 +1079,12 @@ function ws_task_update($viewer, $task, $data, $app_id = 0)
         if (count($kept) !== count($carried)) {
             ws_task_labels_write(ws_task($task['id']), $kept);
         }
+    }
+
+    // The whole set of values; those of a deleted field or of the channel
+    // it left are dropped here.
+    if (array_key_exists('fields', $clean)) {
+        ws_task_fields_write(ws_task($task['id']), $clean['fields']);
     }
 
     // A tag the title or the description adds wakes as on the task's card.
@@ -1180,6 +1209,12 @@ function ws_task_set_status($viewer, $task, $status, $stage_id = 0)
             " . (ws_channel_stages_ready() ? "stage_id = '" . (int) $stage_id . "'," : '') . "
             updated_at = '" . $now . "'
         WHERE id = '" . (int) $task['id'] . "'");
+
+    // Opened again: a reminder the finished task skipped is armed anew
+    // (reminders.php).
+    if (!ws_task_is_open((string) $task['status']) && ws_task_is_open($status) && function_exists('ws_task_reminder_sync')) {
+        ws_task_reminder_sync($task['id']);
+    }
 
     $assignees = ws_task_assignee_ids($task['id']);
     $updated = ws_task($task['id']);
@@ -1713,8 +1748,10 @@ function ws_tasks_list($viewer, $filters)
         $where[] = "t.updated_at >= '" . (int) $filters['updated_since'] . "'";
     }
 
+    // Case and the dotted or dotless i ignored, as the messages' search
+    // finds them (ws_text_like_sql()).
     if (!empty($filters['search'])) {
-        $where[] = "t.title LIKE '%" . e(escape_like((string) $filters['search'])) . "%'";
+        $where[] = ws_text_like_sql('t.title', (string) $filters['search']);
     }
 
     // How pressing: one priority, or "hot" for urgent and high together.
@@ -1924,16 +1961,21 @@ function ws_task_card_html($viewer, $task, $assignees)
  * Nothing is written: the form opens filled and the copy is made only by
  * "Create the task". The title, the description (its checklist unticked,
  * given by the caller), the people, the priority, the department, the
- * channel, the column and the labels come along; dates, notes, time spent,
- * the repeat and sub-tasks do not.
+ * channel, the column, the labels and the channel's task field values
+ * come along; dates, notes, time spent,
+ * the repeat and sub-tasks do not. The tags of the description come with
+ * their names, so the form draws them as chips and lists the records under
+ * "Tagged records"; the chosen cover comes along while the copy tags it.
  *
  * @param array $task        the ws_tasks row
  * @param string $description the description with its checklist unticked
  * @param int[] $assignees   the people on the task
  * @param int[] $labels      the task's label ids
+ * @param array $refs        ws_refs_resolve() of the description's tags
+ * @param array $fields      ws_task_field_values() of the task
  * @return array the defaults the task drawer reads
  */
-function ws_task_duplicate_defaults($task, $description, $assignees, $labels = array())
+function ws_task_duplicate_defaults($task, $description, $assignees, $labels = array(), $refs = array(), $fields = array())
 {
     $ids = function ($list) {
         $out = array();
@@ -1963,7 +2005,38 @@ function ws_task_duplicate_defaults($task, $description, $assignees, $labels = a
         'department_id' => max(0, (int) ($task['department_id'] ?? 0)),
         'channel_id'    => max(0, (int) ($task['channel_id'] ?? 0)),
         'labels'        => $ids($labels),
+        'description_labels' => array(),
+        'refs'          => array(),
     );
+
+    // The names of the tags, as ws_task_detail() gives them to the drawer;
+    // records only (not people) for "Tagged records", each once.
+    foreach (ws_tokens($defaults['description']) as $token) {
+        $key = $token['type'] . ':' . $token['id'];
+        $tag = '<' . $token['sigil'] . $key . '>';
+
+        if (!isset($refs[$key]) || isset($defaults['description_labels'][$tag])) {
+            continue;
+        }
+
+        $defaults['description_labels'][$tag] = (string) $refs[$key]['label'];
+
+        if ($token['sigil'] === '#') {
+            $defaults['refs'][] = $refs[$key] + array('token' => $tag);
+        }
+    }
+
+    $cover = ws_task_duplicate_cover($task['cover_file_id'] ?? 0, $defaults['description']);
+
+    if ($cover !== 0) {
+        $defaults['cover_file_id'] = $cover;
+    }
+
+    // The channel's own task fields' values go along (task_fields.php);
+    // the copy writes them once it is made.
+    if (!empty($fields) && $defaults['channel_id'] > 0) {
+        $defaults['fields'] = (object) $fields;
+    }
 
     // The column only counts in the channel the copy goes to.
     if ((int) ($task['stage_id'] ?? 0) > 0 && $defaults['channel_id'] > 0) {
@@ -1971,4 +2044,32 @@ function ws_task_duplicate_defaults($task, $description, $assignees, $labels = a
     }
 
     return $defaults;
+}
+
+/**
+ * The cover a duplicate starts with: -1 (none) as it was, a chosen picture
+ * only while the copy's description still tags that file, else 0
+ * (automatic). Pure.
+ *
+ * @param int    $cover_file_id the source's ws_tasks.cover_file_id
+ * @param string $description   the copy's description
+ * @return int
+ */
+function ws_task_duplicate_cover($cover_file_id, $description)
+{
+    $cover_file_id = (int) $cover_file_id;
+
+    if ($cover_file_id === -1) {
+        return -1;
+    }
+
+    if ($cover_file_id > 0) {
+        foreach (ws_tokens($description) as $token) {
+            if (($token['type'] === 'file') && ((int) $token['id'] === $cover_file_id)) {
+                return $cover_file_id;
+            }
+        }
+    }
+
+    return 0;
 }

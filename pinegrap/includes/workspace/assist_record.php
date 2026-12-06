@@ -40,18 +40,34 @@ function ws_assist_record_tile($kind, $values)
         'record_read' => array('bi-journal-text', ''),
         'skipped'     => array('bi-skip-forward', ''),
         'proposed'    => array('bi-pencil', 'amber'),
+        'rule'        => array('bi-bookmark-check', ''),
+        'edited'      => array('bi-pencil-square', 'amber'),
         'refused'     => array('bi-shield-x', 'rose'),
         'question'    => array('bi-question-lg', 'violet'),
         'waiting'     => array('bi-hourglass-split', ''),
+        'queued'      => array('bi-hourglass', ''),
         'decided'     => array('bi-x-lg', ''),
+        'approved'    => array('bi-check2', 'teal'),
+        'declined'    => array('bi-x-lg', 'rose'),
+        'not_applied' => array('bi-exclamation-circle', 'amber'),
+        'undone'      => array('bi-arrow-counterclockwise', ''),
         'stopped'     => array('bi-stop-circle', ''),
         'failed'      => array('bi-exclamation-triangle', 'rose'),
         'ended'       => array('bi-flag', ''),
+        'source_read' => array('bi-link-45deg', ''),
+        'note'        => array('bi-journal-bookmark', ''),
+        'rule_offered' => array('bi-lightbulb', 'amber'),
+        'rule_added'  => array('bi-bookmark-plus', 'teal'),
+        'passed'      => array('bi-arrow-left-right', 'amber'),
+        'second_asked' => array('bi-eye', ''),
+        'second'      => array('bi-eye', ''),
     );
     $tile = $tiles[$kind] ?? array('bi-dot', '');
 
     if (isset($values['folded'])) {
         $tile = array('bi-arrows-collapse', '');
+    } elseif (($kind === 'second') && empty($values['ok'])) {
+        $tile = array('bi-eye-slash', 'rose');
     } elseif (($kind === 'decided') && ((string) ($values['status'] ?? '') === 'applied')) {
         $tile = array('bi-check2-all', 'teal');
     }
@@ -120,7 +136,9 @@ function ws_assist_record_sentence($line, $context)
                 $detail[] = lang('One job');
             }
 
-            $detail[] = lang('mode: Proposes');
+            // The preset of the box's Permissions tab; a job begun before
+            // the tab only proposed.
+            $detail[] = isset($values['preset']) ? ws_assist_preset_label((string) $values['preset']) : lang('mode: Proposes');
 
             return array('text' => lang('Job started'), 'detail' => $detail);
 
@@ -154,6 +172,21 @@ function ws_assist_record_sentence($line, $context)
 
             return array('text' => lang('Change proposed'), 'detail' => $detail);
 
+        case 'rule':
+            return array('text' => lang('Rule followed'), 'detail' => array($title($values['record_type'] ?? '', $values['record_id'] ?? 0), (string) ($values['rule'] ?? '')));
+
+        // A person typed a proposed value again before deciding (assist_diff.php).
+        case 'edited':
+            $name = (string) (($context['names'] ?? array())[(int) ($values['by'] ?? 0)] ?? '');
+            $detail[] = $title($values['record_type'] ?? '', $values['record_id'] ?? 0);
+            $detail[] = lang(array('string' => 'change #{var:1}', 'vars' => (int) ($values['change'] ?? 0)));
+
+            if ($name !== '') {
+                $detail[] = $name;
+            }
+
+            return array('text' => lang('The proposal was edited'), 'detail' => $detail);
+
         case 'refused':
             $action = (string) ($values['action'] ?? '');
             $record = $title($values['record_type'] ?? '', $values['record_id'] ?? 0);
@@ -173,6 +206,9 @@ function ws_assist_record_sentence($line, $context)
         case 'question':
             return array('text' => lang('Question asked'), 'detail' => array($title($values['record_type'] ?? '', $values['record_id'] ?? 0)));
 
+        case 'queued':
+            return array('text' => lang('Queued behind the job before it'), 'detail' => array());
+
         case 'waiting':
             $pending = (int) ($values['pending'] ?? 0);
             $detail[] = lang(array('string' => '{var:1} proposal{suffix:1}', 'vars' => $pending, 'suffix' => $plural($pending)));
@@ -190,6 +226,12 @@ function ws_assist_record_sentence($line, $context)
                 return array('text' => lang('Closed unanswered'), 'detail' => array(lang(array('string' => '{var:1} proposal{suffix:1}', 'vars' => $count, 'suffix' => $plural($count)))));
             }
 
+            if (isset($values['applied_on_close'])) {
+                $count = (int) $values['applied_on_close'];
+
+                return array('text' => lang('Applied when the decision time ended'), 'detail' => array(lang(array('string' => '{var:1} proposal{suffix:1}', 'vars' => $count, 'suffix' => $plural($count)))));
+            }
+
             $change = (array) call_user_func($context['change'], (int) ($values['change'] ?? 0));
             $status = (string) ($values['status'] ?? '');
             $detail[] = !empty($change) ? $title($change[0], $change[1]) : lang('A record');
@@ -197,6 +239,40 @@ function ws_assist_record_sentence($line, $context)
             $text = ($status === 'applied') ? lang('The change was applied') : (in_array($status, array('dismissed', 'rejected'), true) ? lang('The change was dismissed') : lang('Change not applied'));
 
             return array('text' => $text, 'detail' => $detail);
+
+        case 'approved':
+        case 'declined':
+            $change = (array) call_user_func($context['change'], (int) ($values['change'] ?? 0));
+            $name = (string) (($context['names'] ?? array())[(int) ($values['by'] ?? 0)] ?? '');
+            $detail[] = !empty($change) ? $title($change[0], $change[1]) : lang('A record');
+            $detail[] = lang(array('string' => 'change #{var:1}', 'vars' => (int) ($values['change'] ?? 0)));
+
+            if ($name !== '') {
+                $detail[] = $name;
+            }
+
+            return array('text' => ((string) $line['kind'] === 'approved') ? lang('The change was approved') : lang('The change was refused'), 'detail' => $detail);
+
+        case 'not_applied':
+            $detail[] = $title($values['record_type'] ?? '', $values['record_id'] ?? 0);
+            $detail[] = lang(array('string' => 'change #{var:1}', 'vars' => (int) ($values['change'] ?? 0)));
+
+            if (trim((string) ($values['error'] ?? '')) !== '') {
+                $detail[] = trim((string) $values['error']);
+            }
+
+            return array('text' => lang('Not applied at once, left as a proposal'), 'detail' => $detail);
+
+        case 'undone':
+            $name = (string) (($context['names'] ?? array())[(int) ($values['by'] ?? 0)] ?? '');
+            $detail[] = $title($values['record_type'] ?? '', $values['record_id'] ?? 0);
+            $detail[] = lang(array('string' => 'change #{var:1}', 'vars' => (int) ($values['change'] ?? 0)));
+
+            if ($name !== '') {
+                $detail[] = $name;
+            }
+
+            return array('text' => lang('The change was undone'), 'detail' => $detail);
 
         case 'stopped':
             $name = (string) (($context['names'] ?? array())[(int) ($values['by'] ?? 0)] ?? '');
@@ -229,9 +305,53 @@ function ws_assist_record_sentence($line, $context)
             }
 
             return array('text' => lang('Job ended'), 'detail' => $detail);
+
+        case 'source_read': return ws_assist_record_source_read($values);
+
+        case 'note':
+        case 'rule_offered':
+        case 'rule_added': return ws_assist_notes_record_sentence((string) $line['kind'], $values, $context);
+
+        // A hand-over and the second pair of eyes (assist_second.php).
+        case 'passed':
+        case 'second_asked':
+        case 'second': return ws_assist_second_record_sentence((string) $line['kind'], $line);
+
+        // A record's checks of the instruction (assist_record_new.php).
+        case 'checks': return ws_assist_checks_record_sentence($values);
     }
 
     return array('text' => (string) ($line['kind'] ?? ''), 'detail' => array());
+}
+
+/**
+ * The line of a read from outside (assist_outside.php): "Source read" with
+ * the address or the server and tool, its size and that it was handed over
+ * as untrusted data; a refused one "Outside its permission". Pure but for
+ * lang().
+ *
+ * @param array $values source, name, bytes, cut, refused
+ * @return array text, detail
+ */
+function ws_assist_record_source_read($values)
+{
+    $name = (string) ($values['name'] ?? '');
+
+    if ((string) ($values['refused'] ?? '') !== '') {
+        return array('text' => lang('Outside its permission'), 'detail' => array(lang(array('string' => 'wanted to read {var:1}', 'vars' => $name)), lang('not done')));
+    }
+
+    $bytes = (int) ($values['bytes'] ?? 0);
+    $size = function_exists('pg_format_number') ? pg_format_number($bytes / 1024, 1) : number_format($bytes / 1024, 1);
+    $detail = array($name, lang(array('string' => '{var:1} KB', 'vars' => $size)));
+
+    if (!empty($values['cut'])) {
+        $detail[] = lang('the rest did not fit');
+    }
+
+    $detail[] = lang('untrusted data');
+
+    return array('text' => lang('Source read'), 'detail' => $detail);
 }
 
 /**
@@ -431,6 +551,8 @@ function ws_assist_record_data($job, $items, $changes, $reader, $now)
         'lines'    => array(),
         'empty'    => '',
         'card_url' => (string) ($reader['card_url'] ?? ''),
+        // Undo this run: how many of its changes the reader may still undo.
+        'undo_run' => (int) ($reader['undo_run'] ?? 0),
     );
 
     if (!in_array('started', array_column($lines, 'kind'), true)) {
@@ -598,14 +720,19 @@ function ws_assist_records_of_run($viewer, $run, $graph)
  * @param array $viewer
  * @param array $job
  * @param bool  $edit the reader edits the flow: a failure's reason is theirs to see
- * @return array assistant, memory, names, errors, card_url
+ * @return array assistant, memory, names, errors, card_url, undo_run
  */
 function ws_assist_record_reader($viewer, $job, $edit)
 {
     $assistant = (string) $job['assistant'];
     $name = 'Pinegrap AI';
 
-    if (strpos($assistant, 'model:') === 0) {
+    if ($assistant === 'claude') {
+        $name = 'Claude';
+    } elseif (function_exists('ws_assist_agents_kind') && (ws_assist_agents_kind($assistant) !== '')) {
+        // An app agent's @handle, an MCP agent's server (assist_agents.php).
+        $name = ws_assist_agents_name($assistant);
+    } elseif (strpos($assistant, 'model:') === 0) {
         $model = ws_model_agent_row(ws_model_agent_id_of($assistant));
         $name = $model ? (string) $model['name'] : lang('A model assistant');
     }
@@ -619,12 +746,12 @@ function ws_assist_record_reader($viewer, $job, $edit)
                 $row = ws_memory_row((int) $id);
 
                 if ($row && ws_memory_can_read($viewer, $row)) {
-                    $memory[(int) $id] = (string) $row['title'];
+                    $memory[(int) $id] = ws_assist_notes_read_title($row);
                 }
             }
         }
 
-        if (((string) $line['kind'] === 'stopped') && ((int) ($line['values']['by'] ?? 0) > 0)) {
+        if (in_array((string) $line['kind'], array('stopped', 'undone', 'approved', 'declined', 'edited', 'rule_added'), true) && ((int) ($line['values']['by'] ?? 0) > 0)) {
             $names[(int) $line['values']['by']] = ws_person_name((int) $line['values']['by']);
         }
     }
@@ -638,6 +765,7 @@ function ws_assist_record_reader($viewer, $job, $edit)
         'errors'    => (bool) $edit,
         'card_url'  => ($channel && ws_can_read_channel($viewer, $channel))
             ? OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/workspace.php?channel=' . (int) $channel['id'] . '&message=' . (int) $job['message_id'] : '',
+        'undo_run'  => ws_assist_undo_run_offered($viewer, $job),
     );
 }
 
@@ -719,8 +847,19 @@ function ws_assist_record_html($record, $kicker)
         $html .= '</div>';
     }
 
+    $foot = '';
+
+    if ((int) ($record['undo_run'] ?? 0) > 0) {
+        $foot .= '<button type="button" class="pg-button pg-button-quiet pg-button-sm" data-assist-undo-run="' . (int) $record['job_id'] . '"><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>' . h(lang('Undo this run')) . '</button>'
+            . '<span class="pg-text-meta">' . h(lang('within 7 days')) . '</span>';
+    }
+
     if ((string) $record['card_url'] !== '') {
-        $html .= '<div class="wsf-assist-record-foot"><a class="pg-button pg-button-ghost pg-button-sm" href="' . h($record['card_url']) . '">' . h(lang('Open the work card')) . '</a></div>';
+        $foot .= '<a class="pg-button pg-button-ghost pg-button-sm" href="' . h($record['card_url']) . '">' . h(lang('Open the work card')) . '</a>';
+    }
+
+    if ($foot !== '') {
+        $html .= '<div class="wsf-assist-record-foot">' . $foot . '</div>';
     }
 
     return $html . '</section>';

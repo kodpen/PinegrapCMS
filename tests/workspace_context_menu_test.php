@@ -121,10 +121,14 @@ function test_workspace_menu_openers_announce_the_menu()
 	pg_assert_true(substr_count($source, 'menuButton(') >= 10, 'every button opener of a context menu');
 }
 
-// Insert table opens with focus on its first cell.
+// The size picker stands in Insert's "Add a table" window, which puts the
+// focus on its name or its chosen card once it is shown.
 function test_workspace_table_picker_takes_focus()
 {
-	$source = workspace_context_menu_source();
+	$file = PG_FUNCTIONS_DIR . '/assets/js/workspace_table_window.js';
+	$source = is_file($file) ? (string) file_get_contents($file) : '';
 
-	pg_assert_contains("floatBox(x, y, content, 'ws-table-picker', true);\n            cells[0].focus({ preventScroll: true });", $source);
+	pg_assert_true(strpos(workspace_context_menu_source(), "'ws-table-picker'") === false, 'no floating size picker above the composer');
+	pg_assert_contains("pgUI[win.kind].on(win.node, 'shown', function () {", $source);
+	pg_assert_contains("name.focus({ preventScroll: true });", $source);
 }

@@ -57,6 +57,8 @@ function test_gallery_assembly_template_offered()
 	pg_assert_true(!empty($tpl['catalog']), 'the shop\'s catalog');
 	pg_assert_same(5, count($tpl['highlights']));
 	pg_assert_true(version_compare($tpl['version'], '1.1.0', '>='), 'raised for the calendar, the reviews, Favourites and Google reviews');
+	pg_assert_true(version_compare($tpl['version'], '1.2.0', '>='), 'raised for the home drawn on the Art Gallery blocks');
+	pg_assert_true(version_compare($tpl['version'], '1.3.0', '>='), 'raised for the artists and exhibitions pages drawn on the Art Gallery blocks');
 	pg_assert_same(array('calendars', 'commerce', 'forms'), pg_design_template_features($tpl), 'Publish switches on the calendars, the shop and the forms');
 	pg_assert_same(array(), pg_design_template_features_unknown($tpl), 'every name known');
 	pg_assert_same(array('root', 'public', 'registration', 'private'), array_keys($tpl['folders']));
@@ -164,6 +166,15 @@ function test_gallery_assembly_template_search_and_look()
 	sort($ruled);
 	sort($used);
 	pg_assert_same($ruled, $used, 'pgl- classes and rules match');
+	// The Art Gallery blocks the pages place bring their rules in the same
+	// User Styles entry, from the family file, never a copy.
+	preg_match_all('/\bpg-ag-[a-z0-9-]+/', $classes, $m);
+	pg_assert_true(count($m[0]) > 0, 'the pages place Art Gallery blocks');
+	$block_css = pg_designer_block_css(array('artgallery-wall', 'artgallery-roster', 'artgallery-invitation'));
+	foreach (array('pg-ag-wall', 'pg-ag-label', 'pg-ag-dot', 'pg-ag-roster', 'pg-ag-card') as $rule) {
+		pg_assert_true(strpos($css, '.' . $rule . ' ') !== false, 'the User Styles carry ' . $rule);
+	}
+	pg_assert_true(strpos($css, trim($block_css)) !== false, 'the block rules are the family file\'s own');
 	$fonts = json_decode($tpl['assets']['fonts'], true);
 	pg_assert_same(array('DM Serif Display', 'Inter'), array($fonts[0]['family'], $fonts[1]['family']), 'a display serif and a clean sans');
 	// No other template pairs the same two fonts.

@@ -7,8 +7,9 @@
  * the programme's cut-off, Offer my place past it, Keep my place), which
  * shifts they fit (Sign up, Join the waitlist, Take this place); then the
  * store: the link issued and found, the view of a volunteer's programmes,
- * each action written under the shift's lock, the waitlist pass after a
- * freed place and the coordinator's answer to a swap. Loaded by
+ * each action written under the shift's lock, the waitlist pass (before a
+ * newcomer signs up, after a freed place, after a volunteer's own place is
+ * given up, and from the general job) and the coordinator's answer to a swap. Loaded by
  * volunteer.php, the my_account widget and the programme screen.
  *
  * @author      Erdal Güral (Kodpen)
@@ -426,7 +427,115 @@ function pg_volunteer_waitlist_write(array $programme, $shift_id, $role, &$signe
 }
 
 /**
- * Finishes a swap: the offered place is cancelled and the volunteer who
+ * The roles of a shift not started that have a free place and a volunteer
+ * on the waitlist, in the shift's order: where the waitlist pass may move
+ * someone up. A swap waiting for a coordinator is no waitlist place. Pure.
+ *
+ * @param array  $shift   start, roles (key => count)
+ * @param array  $signups the shift's sign-ups: role, state, swap_from
+ * @param string $now
+ * @return array role keys
+ */
+function pg_volunteer_waitlist_roles(array $shift, array $signups, $now)
+{
+    $start = pg_volunteer_minutes($shift['start'] ?? '');
+    $at = pg_volunteer_minutes($now);
+
+    if (($start === null) || ($at === null) || ($at >= $start)) {
+        return array();
+    }
+
+    $filled = array();
+    $waiting = array();
+
+    foreach ($signups as $row) {
+        $key = (string) ($row['role'] ?? '');
+
+        if ((string) $row['state'] === 'signed') {
+            $filled[$key] = ($filled[$key] ?? 0) + 1;
+        } elseif (((string) $row['state'] === 'waiting') && ((int) ($row['swap_from'] ?? 0) === 0)) {
+            $waiting[$key] = true;
+        }
+    }
+
+    $roles = array();
+
+    foreach ((array) ($shift['roles'] ?? array()) as $key => $count) {
+        if (isset($waiting[(string) $key]) && (($filled[(string) $key] ?? 0) < (int) $count)) {
+            $roles[] = (string) $key;
+        }
+    }
+
+    return $roles;
+}
+
+/**
+ * Runs the waitlist pass on one shift under its lock, for each role with a
+ * free place and a waiting row (pg_volunteer_waitlist_roles()), or only
+ * the roles given.
+ *
+ * @param array  $programme
+ * @param int    $shift_id
+ * @param string $now
+ * @param array  $signed the sign-ups moved up, for the caller to announce
+ * @param array|null $only the roles to look at, null for all
+ * @return int volunteers moved up
+ */
+function pg_volunteer_waitlist_shift(array $programme, $shift_id, $now, &$signed, $only = null)
+{
+    $lock = 'pg_volunteer_shift_' . (int) $shift_id;
+
+    if ((int) db_value("SELECT GET_LOCK('" . escape($lock) . "', 5)") !== 1) {
+        return 0;
+    }
+
+    $shift = pg_volunteer_shift_get((int) $programme['id'], (int) $shift_id);
+    $moved = 0;
+
+    foreach (($shift !== null) ? pg_volunteer_waitlist_roles($shift, $shift['signups'], $now) : array() as $role) {
+        if (($only === null) || in_array($role, $only, true)) {
+            $moved += pg_volunteer_waitlist_write($programme, (int) $shift_id, $role, $signed);
+        }
+    }
+
+    db_value("SELECT RELEASE_LOCK('" . escape($lock) . "')");
+
+    return $moved;
+}
+
+/**
+ * After a volunteer's own signed place was given up they may fit where
+ * they wait (no longer busy at that hour): the waitlist pass runs for each
+ * role they wait on in a shift not started, each shift under its own lock.
+ * Called after the given-up shift's lock is released.
+ *
+ * @param array  $programme
+ * @param int    $volunteer_id
+ * @param string $now
+ * @param array  $signed the sign-ups moved up, for the caller to announce
+ * @return int volunteers moved up
+ */
+function pg_volunteer_waitlist_own(array $programme, $volunteer_id, $now, &$signed)
+{
+    $roles = array();
+
+    foreach ((array) db_items("SELECT volunteer_signups.shift_id, volunteer_signups.role FROM volunteer_signups INNER JOIN volunteer_shifts ON volunteer_shifts.id = volunteer_signups.shift_id
+        WHERE volunteer_signups.volunteer_id = '" . (int) $volunteer_id . "' AND volunteer_signups.programme_id = '" . (int) $programme['id'] . "' AND volunteer_signups.state = 'waiting' AND volunteer_signups.swap_from = 0
+            AND volunteer_shifts.start_time > '" . escape($now) . "' ORDER BY volunteer_shifts.start_time, volunteer_signups.id") as $row) {
+        $roles[(int) $row['shift_id']][] = (string) $row['role'];
+    }
+
+    $moved = 0;
+
+    foreach ($roles as $shift_id => $only) {
+        $moved += pg_volunteer_waitlist_shift($programme, $shift_id, $now, $signed, $only);
+    }
+
+    return $moved;
+}
+
+/**
+ * Finishes a swap:the offered place is cancelled and the volunteer who
  * asked for it takes it; both are told. Called under the shift's lock.
  *
  * @param array $programme
@@ -472,7 +581,9 @@ function _pg_volunteer_swap_finish(array $programme, array $shift, array $offere
  */
 function _pg_volunteer_signup_give_up(array $programme, array $shift, array $own, &$signed)
 {
-    if (!db_q("UPDATE volunteer_signups SET state = 'cancelled', offered_at = 0, cancelled_at = UNIX_TIMESTAMP(), updated_at = UNIX_TIMESTAMP() WHERE id = ? AND state = ?", array((int) $own['id'], $own['state'])) || (mysqli_affected_rows(db::$con) < 1)) {
+    // A waiting row never held a place: it keeps no cancel stamp, so the
+    // report never counts it as a late cancel, whoever gave it up.
+    if (!db_q("UPDATE volunteer_signups SET state = 'cancelled', offered_at = 0, cancelled_at = ?, updated_at = UNIX_TIMESTAMP() WHERE id = ? AND state = ?", array(($own['state'] === 'signed') ? time() : 0, (int) $own['id'], $own['state'])) || (mysqli_affected_rows(db::$con) < 1)) {
         return false;
     }
 
@@ -504,6 +615,19 @@ function pg_volunteer_self_move_check($state, $action)
     }
 
     return (($to !== '') && pg_volunteer_state_move_allowed((string) $state, $to)) ? $to : 'refused';
+}
+
+/**
+ * Whether a move to this state gives up the volunteer's coming places:
+ * Pause and Leave do, whoever presses them, as a paused or left volunteer
+ * cannot check in. Approve and Make active keep them. Pure.
+ *
+ * @param string $to the state moved to
+ * @return bool
+ */
+function pg_volunteer_move_gives_up($to)
+{
+    return in_array((string) $to, array('paused', 'left'), true);
 }
 
 /**
@@ -650,7 +774,10 @@ function pg_volunteer_coordinator_emails(array $programme)
  * One action of a volunteer on a shift, written under the shift's lock so
  * a role's places never go over its count: 'sign_up', 'waitlist', 'take'
  * (an offered place: at once, or waiting for a coordinator when the
- * programme asks), 'cancel' (then the waitlist pass), 'offer', 'keep';
+ * programme asks), 'cancel' (then the waitlist pass), 'offer', 'keep'.
+ * Sign up first runs the waitlist pass of the role, so a waiting volunteer
+ * who fits takes a free place before a newcomer; a signed place given up
+ * (Cancel, a finished swap) then runs the pass where that volunteer waits;
  * 'hours' adds hours outside a shift from the posted day, hours and note;
  * 'pause' and 'leave' move the volunteer (_pg_volunteer_self_move()).
  *
@@ -693,6 +820,9 @@ function pg_volunteer_self_act($volunteer_id, $action, $shift_id, $role = '', $t
     $own = null;
     // The places taken, announced once the lock is released.
     $signed = array();
+    // The volunteer whose signed place was given up: they may fit now
+    // where they wait.
+    $freed = 0;
 
     foreach (($shift !== null) ? $shift['signups'] : array() as $signup) {
         if ((int) $signup['volunteer_id'] === $volunteer['id']) {
@@ -701,6 +831,13 @@ function pg_volunteer_self_act($volunteer_id, $action, $shift_id, $role = '', $t
     }
 
     if (($shift !== null) && in_array($action, array('sign_up', 'waitlist', 'take'), true) && ($programme['state'] === 'open')) {
+        // A free place goes to the first waiting volunteer who fits before
+        // a newcomer: one passed over earlier may fit now.
+        if (($action === 'sign_up') && in_array((string) $role, pg_volunteer_waitlist_roles($shift, $shift['signups'], $now), true)
+            && (pg_volunteer_waitlist_write($programme, (int) $shift['id'], (string) $role, $signed) > 0)) {
+            $shift = pg_volunteer_shift_get((int) $programme['id'], (int) $shift_id) ?? $shift;
+        }
+
         $choices = pg_volunteer_shift_choices($volunteer, $programme['roles'], $shift, $shift['signups'], $now);
 
         foreach ($choices as $choice) {
@@ -731,11 +868,18 @@ function pg_volunteer_self_act($volunteer_id, $action, $shift_id, $role = '', $t
 
                     $shift = pg_volunteer_shift_get((int) $programme['id'], (int) $shift_id);
                     $answer = ($offered !== null) && _pg_volunteer_swap_finish($programme, $shift, $offered, $taker) ? 'signed' : 'asked';
-                    $signed = ($answer === 'signed') ? array(array($taker, 'swap')) : array();
+
+                    if ($answer === 'signed') {
+                        $signed[] = array($taker, 'swap');
+                        $freed = (int) $offered['volunteer_id'];
+                    }
                 }
             } elseif ($written) {
                 $answer = $state;
-                $signed = ($state === 'signed') ? array(array($row_id, 'sign_up')) : array();
+
+                if ($state === 'signed') {
+                    $signed[] = array($row_id, 'sign_up');
+                }
             }
 
             break;
@@ -746,6 +890,7 @@ function pg_volunteer_self_act($volunteer_id, $action, $shift_id, $role = '', $t
         if (in_array($action, pg_volunteer_signup_actions($own, $shift, $now, $programme['cutoff_hours'], $asked), true)) {
             if (($action === 'cancel') && _pg_volunteer_signup_give_up($programme, $shift, $own, $signed)) {
                 $answer = 'cancelled';
+                $freed = ($own['state'] === 'signed') ? (int) $volunteer['id'] : 0;
             } elseif (($action === 'offer') || ($action === 'keep')) {
                 db_q("UPDATE volunteer_signups SET offered_at = ?, updated_at = UNIX_TIMESTAMP() WHERE id = ? AND state = 'signed'", array(($action === 'offer') ? time() : 0, (int) $own['id']));
                 $answer = ($action === 'offer') ? 'offered' : 'kept';
@@ -760,6 +905,10 @@ function pg_volunteer_self_act($volunteer_id, $action, $shift_id, $role = '', $t
     }
 
     db_value("SELECT RELEASE_LOCK('" . escape($lock) . "')");
+
+    if ($freed > 0) {
+        pg_volunteer_waitlist_own($programme, $freed, $now, $signed);
+    }
 
     foreach ($signed as $place) {
         pg_volunteer_announce('shift.signed_up', $place[0], $place[1]);
@@ -822,7 +971,14 @@ function pg_volunteer_swap_decide(array $programme, $shift_id, $taker, $approve,
     db_value("SELECT RELEASE_LOCK('" . escape($lock) . "')");
 
     if ($done && $approve) {
-        pg_volunteer_announce('shift.signed_up', (int) $taker, 'swap');
+        $signed = array(array((int) $taker, 'swap'));
+        // The offering volunteer's place was given up: they may fit now
+        // where they wait.
+        pg_volunteer_waitlist_own($programme, (int) $offered['volunteer_id'], date('Y-m-d H:i:s'), $signed);
+
+        foreach ($signed as $place) {
+            pg_volunteer_announce('shift.signed_up', $place[0], $place[1]);
+        }
     }
 
     return $done;

@@ -444,7 +444,7 @@ function test_designer_canvas_bar_prototype_menus()
 	pg_assert_contains("el.className = 'dialog dialog-lg pg-dialog-centered sd-chrome-dialog';", $share, 'the dialog wears the chrome');
 	pg_assert_contains("el.setAttribute('data-bs-theme', 'dark');", $share, 'dark, as the studio is');
 	$css = pg_css_bundle_text('assets/css/style_designer.min.css');
-	foreach (array('.dialog.sd-chrome-dialog {', '--bs-bg-body: var(--sd-panel-bg);', '--bs-fg-body: var(--sd-text);', '--bs-btn-input-bg: var(--sd-input-bg);', '--bs-border-color-translucent: var(--sd-panel-border);') as $rule) {
+	foreach (array(':is(.dialog, .sd-theme-drawer).sd-chrome-dialog {', '--bs-bg-body: var(--sd-panel-bg);', '--bs-fg-body: var(--sd-text);', '--bs-btn-input-bg: var(--sd-input-bg);', '--bs-border-color-translucent: var(--sd-panel-border);') as $rule) {
 		pg_assert_contains($rule, $css, 'styled: ' . $rule);
 	}
 }

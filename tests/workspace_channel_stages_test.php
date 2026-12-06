@@ -246,3 +246,151 @@ function test_workspace_channel_stages_menu()
 	pg_assert_same('blue', $menu[1]['tone'], 'in its status\'s tone');
 	pg_assert_same(array('id' => 11, 'name' => 'To do', 'tone' => 'gray'), $menu[0]['stages'][0], 'a row: id, name, tone');
 }
+
+// The API gives a column with own false for the five a board that made none
+// draws; a task's stage is null there.
+function test_workspace_channel_stages_api_present()
+{
+	$board = ws_stages_test_board();
+	$shown = ws_api_stage_present($board[1]);
+
+	pg_assert_same(array('id' => 12, 'name' => 'Building', 'status' => 'doing', 'position' => 1, 'tone' => 'gray', 'work_limit' => 0, 'own' => true), $shown, 'an own column');
+	pg_assert_same(array_keys(ws_api_stage_schema()), array_keys($shown), 'every field the schema declares');
+	pg_assert_same(false, ws_api_stage_present(ws_channel_stages_defaults(ws_stages_test_statuses())[0])['own'], 'a default column');
+
+	pg_assert_same(array('id' => 13, 'name' => 'Review', 'status' => 'doing', 'tone' => 'gray'), ws_api_task_stage_present($board[2]), 'a task\'s column');
+	pg_assert_same(null, ws_api_task_stage_present(null), 'a channel that made no column');
+	pg_assert_same(null, ws_api_task_stage_present(array('id' => 0, 'name' => 'To do', 'status' => 'todo', 'tone' => 'gray')), 'a default column is no stage');
+
+	pg_assert_same(-1, ws_api_stage_direction('left'));
+	pg_assert_same(1, ws_api_stage_direction('right'));
+}
+
+// A template carries a whole board or none; a task keeps only a "To do"
+// column, and goes to the channel's column of the same name.
+function test_workspace_channel_stages_template_columns()
+{
+	$statuses = ws_stages_test_statuses();
+	$columns = array();
+
+	foreach (ws_stages_test_board() as $stage) {
+		$columns[] = array('name' => $stage['name'], 'status' => $stage['status'], 'tone' => 'nope', 'work_limit' => ($stage['status'] === 'doing') ? 3 : 0);
+	}
+
+	$clean = ws_template_columns_clean($columns, $statuses);
+
+	pg_assert_same(7, count($clean), 'every column kept');
+	pg_assert_same(array('name' => 'Building', 'status' => 'doing', 'tone' => ws_channel_stage_status_tone('doing'), 'work_limit' => 3), $clean[1], 'an unknown tone is the status\'s');
+
+	$shuffled = array_reverse($columns);
+	pg_assert_same('todo', ws_template_columns_clean($shuffled, $statuses)[0]['status'], 'put in the statuses\' order');
+
+	pg_assert_same(array(), ws_template_columns_clean(array_slice($columns, 0, 6), $statuses), 'a status without a column drops the list');
+	pg_assert_same(array(), ws_template_columns_clean(array_merge($columns, array(array('name' => 'Lost', 'status' => 'cancelled'))), $statuses), 'two cancelled columns');
+	pg_assert_same(array(), ws_template_columns_clean(array_merge($columns, array(array('name' => ' ', 'status' => 'doing'))), $statuses), 'a column with no name');
+	pg_assert_same(array(), ws_template_columns_clean('x', $statuses), 'not a list');
+	pg_assert_same(array(), ws_template_columns_clean(array_fill(0, WS_CHANNEL_STAGES_MAX + 1, $columns[1]), $statuses), 'more than a board holds');
+
+	$columns[] = array('name' => 'Ideas', 'status' => 'todo');
+	$clean = ws_template_columns_clean($columns, $statuses);
+
+	pg_assert_same('Ideas', $clean[1]['name'], 'a second "To do" column after the first');
+	pg_assert_same(1, ws_template_task_column(1, $clean), 'a "To do" column');
+	pg_assert_same(1, ws_template_task_column('1', $clean), 'a place written as text');
+	pg_assert_same(null, ws_template_task_column(2, $clean), 'a column of another status');
+	pg_assert_same(null, ws_template_task_column(99, $clean), 'no such column');
+	pg_assert_same(null, ws_template_task_column(null, $clean), 'none');
+	pg_assert_same(null, ws_template_task_column(true, $clean), 'not a place');
+
+	$channel = array(array('id' => 40, 'name' => 'To do', 'status' => 'todo'), array('id' => 41, 'name' => 'IDEAS', 'status' => 'todo'), array('id' => 42, 'name' => 'Ideas', 'status' => 'doing'));
+
+	pg_assert_same(41, ws_template_task_stage_id(1, $clean, $channel), 'the channel\'s "To do" column of the same name');
+	pg_assert_same(0, ws_template_task_stage_id(1, $clean, array()), 'a channel without columns: the first');
+	pg_assert_same(0, ws_template_task_stage_id(null, $clean, $channel), 'no column: the first');
+}
+
+// A template body keeps its columns and each task's column.
+function test_workspace_channel_stages_template_body()
+{
+	$columns = array();
+
+	foreach (ws_stages_test_board() as $stage) {
+		$columns[] = array('name' => $stage['name'], 'status' => $stage['status']);
+	}
+
+	$clean = ws_template_body_clean(array('tasks' => array(array('title' => 'A', 'column' => 0), array('title' => 'B', 'column' => 1)), 'columns' => $columns));
+
+	pg_assert_true($clean['ok']);
+	pg_assert_same(7, count($clean['body']['columns']));
+	pg_assert_same(0, $clean['body']['tasks'][0]['column'], 'a "To do" column kept');
+	pg_assert_same(null, $clean['body']['tasks'][1]['column'], 'an "In progress" column dropped');
+	pg_assert_same(array(), ws_template_body_clean(array('tasks' => array())) ['body']['columns'], 'a template without columns');
+}
+
+// The columns the flow canvas offers, by channel in the board's order.
+function test_workspace_channel_stages_by_channel()
+{
+	$rows = array(
+		array('id' => 31, 'channel_id' => 4, 'name' => 'Review', 'status' => 'doing', 'position' => 2),
+		array('id' => 30, 'channel_id' => 4, 'name' => 'Ideas', 'status' => 'todo', 'position' => 1),
+		array('id' => 40, 'channel_id' => 9, 'name' => 'To do', 'status' => 'todo', 'position' => 1),
+	);
+
+	pg_assert_same(array(
+		4 => array(array(30, 'Ideas', 'todo'), array(31, 'Review', 'doing')),
+		9 => array(array(40, 'To do', 'todo')),
+	), ws_channel_stages_by_channel($rows));
+	pg_assert_same(array(), ws_channel_stages_by_channel(array()), 'no channel made columns');
+}
+
+// A flow's task box opens its task in a column of an open status that is
+// still on the board; otherwise in the first "To do" column.
+function test_workspace_channel_stages_for_new_task()
+{
+	$board = ws_stages_test_board();
+
+	pg_assert_same('Review', ws_channel_stage_for_new_task($board, 13)['name'], 'an In progress column');
+	pg_assert_same('Waiting', ws_channel_stage_for_new_task($board, 14)['name'], 'a Waiting column');
+	pg_assert_same(null, ws_channel_stage_for_new_task($board, 15), 'a Done column opens nothing finished');
+	pg_assert_same(null, ws_channel_stage_for_new_task($board, 17), 'nor a Cancelled one');
+	pg_assert_same(null, ws_channel_stage_for_new_task($board, 99), 'a column gone');
+	pg_assert_same(null, ws_channel_stage_for_new_task($board, 0), 'none named');
+	pg_assert_same(array(), ws_task_stage_new_fields(0, 13), 'a task with no channel has no column');
+}
+
+// "A task comes to a column": the rule's status holds the column's id.
+function test_workspace_channel_stages_event_filter()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/watch.php');
+
+	$payload = array('id' => 5, 'channel_id' => 4, 'stage_id' => 31, 'previous_stage_id' => 30);
+	$rule = array('type' => 'event', 'event' => 'workspace.task.column_changed', 'status' => '31', 'channel_id' => 4);
+
+	pg_assert_same('31', ws_events_filter_value('workspace.task.column_changed', $payload));
+	pg_assert_true(ws_events_rule_matches($rule, 'workspace.task.column_changed', $payload), 'the column it came to');
+	pg_assert_false(ws_events_rule_matches(array('status' => '30') + $rule, 'workspace.task.column_changed', $payload), 'the column it left');
+	pg_assert_true(ws_events_rule_matches(array('status' => '') + $rule, 'workspace.task.column_changed', $payload), 'any column');
+	pg_assert_true(ws_events_is_own('workspace.task.column_changed'), 'kept by ws_event()');
+}
+
+// The template screen lists a template's columns with their status and limit.
+function test_workspace_channel_stages_template_rows()
+{
+	$columns = array();
+
+	foreach (ws_stages_test_board() as $stage) {
+		$columns[] = array('name' => $stage['name'], 'status' => $stage['status'], 'tone' => 'violet', 'work_limit' => ($stage['name'] === 'Review') ? 4 : 0);
+	}
+
+	$rows = ws_template_columns_rows($columns, ws_stages_test_statuses());
+
+	pg_assert_same(7, count($rows));
+	pg_assert_same(array('name' => 'Building', 'tone' => 'violet', 'line' => 'In progress'), $rows[1]);
+	pg_assert_same('In progress · at most 4 tasks', $rows[2]['line']);
+	pg_assert_same('', $rows[0]['line'], 'a column named as its status repeats nothing');
+
+	$columns[3]['work_limit'] = 2;
+	pg_assert_same('at most 2 tasks', ws_template_columns_rows($columns, ws_stages_test_statuses())[3]['line'], 'Waiting named as its status, with a limit');
+	pg_assert_same(array(), ws_template_columns_rows(array_slice($columns, 0, 6), ws_stages_test_statuses()), 'columns that do not hold together are not listed');
+	pg_assert_same(array(), ws_template_columns_rows(null, ws_stages_test_statuses()), 'a template with none');
+}

@@ -96,10 +96,10 @@ function test_music_public_links_name_template_pages()
 
 // The home places the next shows, the featured releases and the news, the
 // widgets the releases and shows and the standard parts define; this part
-// defines none.
+// defines only the home page's Google reviews.
 function test_music_public_home_widgets()
 {
-	pg_assert_same(array(), _test_mup_load()['part']['widgets'], 'no widget of its own');
+	pg_assert_same(array('google_reviews'), array_keys(_test_mup_load()['part']['widgets']), 'only the Google reviews of its own');
 	$widgets = array();
 	foreach (_test_mup_pages() as $key => $p) {
 		$nodes = array();
@@ -108,7 +108,7 @@ function test_music_public_home_widgets()
 			if (isset($n['props']['templateWidget'])) $widgets[$key][] = $n['props']['templateWidget'];
 		}
 	}
-	pg_assert_same(array('home' => array('home_shows', 'home_releases', 'home_posts')), $widgets, 'only the home places widgets');
+	pg_assert_same(array('home' => array('home_shows', 'home_releases', 'google_reviews', 'home_posts')), $widgets, 'only the home places widgets');
 }
 
 // The home leads with the newest single (a featured one), names it once

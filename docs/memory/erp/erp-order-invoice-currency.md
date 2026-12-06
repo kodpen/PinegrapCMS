@@ -10,7 +10,7 @@ description: An order's ERP invoice in the currency the order was charged in, at
 - Since PR #12291 (2026-11); before it a marketplace order in USD was invoiced as the same figure in the home currency.
 
 ## Why six places?
-- `charged_rate` keeps 8 decimals, the ERP's rate columns `DECIMAL(15,6)`. The rate is rounded once to six places with `round()`, so the header, the ledger row and every later settlement convert by the same figure. The invoice's base total may differ by a cent from the order's base in the sums (`pg_order_base_amount()`, eight places).
+- `charged_rate` and the ERP's rate columns both keep 8 decimals (`DECIMAL(18,8)`, #13189). The rate is rounded once to eight places with `round()`, so the header, the ledger row and every later settlement convert by the same figure as the order's base in the sums (`pg_order_base_amount()`).
 
 ## What is refused?
 - A charged currency whose rate is 0 (not known on the order's day, nor today, when the order was written) or rounds to 0: "The order was charged in {var:1} and its rate to the home currency is not known, so it cannot be invoiced.". Never today's rate: an amount charged is not worked out again.

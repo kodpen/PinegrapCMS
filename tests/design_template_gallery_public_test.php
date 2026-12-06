@@ -34,7 +34,8 @@ function _test_glp_load()
 	include PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-gallery/cards.php';
 	$public_part = include PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-gallery/pages_public.php';
 	$out = array('part' => $public_part, 'gallery' => $gallery, 'opening_hours' => $opening_hours, 'advisory' => $advisory,
-		'mediums' => $mediums, 'enquiry_choices' => $enquiry_choices, 'buying_steps' => $buying_steps);
+		'mediums' => $mediums, 'enquiry_choices' => $enquiry_choices, 'buying_steps' => $buying_steps,
+		'work_choices' => $work_choices, 'exhibition_choices' => $exhibition_choices, 'status_titles' => $status_titles, 'works' => $works);
 	return $out;
 }
 
@@ -116,8 +117,9 @@ function test_gallery_public_home_widgets()
 }
 
 // Filter and form links use the lists' own answers: the artists by a
-// medium, the enquiry by a kind; the advisory page carries every service
-// and every buying step.
+// medium, the enquiry by a kind or a work, the viewing by an exhibition,
+// the exhibitions by a status; the advisory page carries every service and
+// every buying step.
 function test_gallery_public_links_use_the_answers()
 {
 	$d = _test_glp_load();
@@ -129,7 +131,17 @@ function test_gallery_public_links_use_the_answers()
 			if ($key === 'home') $mediums[$q['medium']] = true;
 		}
 		foreach (_test_glp_queries($p['tree'], 'enquire') as $q) {
+			if (isset($q['artwork'])) {
+				pg_assert_true(in_array($q['artwork'], $d['work_choices'], true), "$key: names an Artwork answer");
+				continue;
+			}
 			pg_assert_true(in_array($q['kind'], $d['enquiry_choices'], true), "$key: names a Kind answer");
+		}
+		foreach (_test_glp_queries($p['tree'], 'viewing') as $q) {
+			pg_assert_true(in_array($q['exhibition'], $d['exhibition_choices'], true), "$key: names an Exhibition answer");
+		}
+		foreach (_test_glp_queries($p['tree'], 'exhibitions') as $q) {
+			pg_assert_true(in_array($q['status'], $d['status_titles'], true), "$key: filters the exhibitions by a status");
 		}
 	}
 	pg_assert_same(count($d['mediums']), count($mediums), 'the home links every medium');
@@ -137,6 +149,42 @@ function test_gallery_public_links_use_the_answers()
 	foreach ($d['advisory'] as $key => $s) pg_assert_contains(json_encode($s['title'], JSON_UNESCAPED_UNICODE), $advisory, "advisory $key listed");
 	foreach ($d['buying_steps'] as $s) pg_assert_contains(json_encode($s['title'], JSON_UNESCAPED_UNICODE), $advisory, 'a buying step');
 	pg_assert_same(count($d['advisory']), count(_test_glp_queries($pages['advisory']['tree'], 'enquire')), 'an enquiry per service');
+}
+
+// The home is drawn on the Art Gallery blocks: the next opening night as
+// the Private View Invitation, the works as the Hang with a wall label and
+// a state each, an enquiry with the work chosen on every work not sold;
+// no stock figures row and no story band any more. The hero's words rise
+// and its picture fades in on load.
+function test_gallery_public_home_blocks()
+{
+	$d = _test_glp_load();
+	$home = _test_glp_pages()['home']['tree'];
+	$nodes = array();
+	_test_gl_nodes($home, $nodes);
+	$classes = array();
+	$fx = 0;
+	foreach ($nodes as $n) {
+		foreach (preg_split('/\s+/', (string)($n['props']['cssClass'] ?? ''), -1, PREG_SPLIT_NO_EMPTY) as $c) $classes[] = $c;
+		if (!empty($n['props']['_fx'])) $fx++;
+	}
+	pg_assert_same(1, count(array_keys($classes, 'pg-ag-card', true)), 'one invitation card');
+	pg_assert_same(1, count(array_keys($classes, 'pg-ag-wall', true)), 'one hang');
+	pg_assert_same(5, count(array_keys($classes, 'pg-ag-work', true)), 'five works on the wall');
+	pg_assert_same(5, count(array_keys($classes, 'pg-ag-label', true)), 'each with its wall label');
+	pg_assert_same(5, count(array_keys($classes, 'pg-ag-dot', true)), 'each with its state');
+	$json = json_encode($home, JSON_UNESCAPED_UNICODE);
+	pg_assert_true(strpos($json, json_encode(lang('Figures'), JSON_UNESCAPED_UNICODE)) === false, 'no figures row');
+	pg_assert_true(strpos($json, '"gl-home-buying"') === false, 'no story band');
+	foreach (array('gl-home-opening', 'gl-home-hang') as $id) pg_assert_true(strpos($json, '"' . $id . '"') !== false, 'a search section ' . $id);
+	$sold = 0;
+	$hung = array('last_table', 'window_seat', 'small_gate', 'ash_vessel', 'river_map');
+	foreach ($hung as $key) if ($d['works'][$key]['state'] === 'sold') $sold++;
+	$asked = array();
+	foreach (_test_glp_queries($home, 'enquire') as $q) if (isset($q['artwork'])) $asked[] = $q['artwork'];
+	pg_assert_same(count($hung) - $sold, count($asked), 'an enquiry on every work not sold');
+	pg_assert_same(1, count(_test_glp_queries($home, 'viewing')), 'the invitation asks for a viewing of its exhibition');
+	pg_assert_same(5, $fx, 'hero words, hero picture, invitation card, hang header and works move');
 }
 
 // The visit page gives the address, the phone, the hours and the way to a

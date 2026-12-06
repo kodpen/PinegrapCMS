@@ -31,6 +31,15 @@ require_once(PG_FUNCTIONS_DIR . '/includes/settings/fold.php');
 // notice beside Trusted Proxies.
 $waf_own_address = function_exists('waf_client_ip') ? (string) waf_client_ip() : '';
 
+// That address is a private one or a listed proxy's own (its header was
+// missing): every visitor behind it reads as the same address. The cards
+// warn of it; the Trusted proxies row asks for attention. Loopback is left
+// out, as the Trusted Proxies card leaves it out: a site opened on the
+// machine it runs on is the usual case.
+$waf_own_shared = !empty($waf_schema_ready) && ($waf_own_address !== '') && function_exists('waf_ip_is_infrastructure')
+    && !waf_ip_in_any($waf_own_address, array('127.0.0.0/8', '::1/128'))
+    && (waf_ip_is_infrastructure($waf_own_address) || waf_ip_is_private_or_reserved($waf_own_address));
+
 // A proxy on a public address that is not listed: this request's own peer
 // when it names another public client in a forwarding header, and the ones
 // signed-in staff requests have come through (waf_unlisted_proxy_record()).
@@ -53,6 +62,11 @@ if (!empty($waf_schema_ready) && function_exists('waf_unlisted_proxy_offer')) {
     }
 }
 
+
+// How the firewall runs as saved: off, monitor or block (waf_mode()). The
+// country restriction, the limits, the bot policy and the address lists act
+// only while it is on.
+$waf_fold_firewall = (empty($waf_schema_ready) || $waf_enabled_checked === '') ? 'off' : (($waf_mode_block_checked !== '') ? 'block' : 'monitor');
 
 // Each part's card and its line of state, by row key; drawn as rows in
 // pg_firewall_fold_order() once every card is built.
@@ -289,7 +303,7 @@ $firewall_parts['limits'] = array('html' => '
                 </div>
             </div>
         </div>
-    </div>') + pg_firewall_fold_limits($waf_rate_limit_checked !== '', $waf_rate_limit_requests, $waf_auto_ban_checked !== '', $waf_auto_ban_threshold);
+    </div>') + pg_firewall_fold_limits($waf_rate_limit_checked !== '', $waf_rate_limit_requests, $waf_auto_ban_checked !== '', $waf_auto_ban_threshold, $waf_fold_firewall !== 'off');
 
 // ── Bots ──
 $firewall_parts['bots'] = array('html' => '
@@ -332,7 +346,7 @@ $firewall_parts['bots'] = array('html' => '
                 </div>
             </div>
         </div>
-    </div>') + pg_firewall_fold_bots($block_unknown_bots_checked !== '', count(waf_parse_list($allowed_bots)), count(waf_parse_list($waf_blocked_agents)), !empty($ai_crawlers['training']));
+    </div>') + pg_firewall_fold_bots($block_unknown_bots_checked !== '', count(waf_parse_list($allowed_bots)), count(waf_parse_list($waf_blocked_agents)), !empty($ai_crawlers['training']), $waf_fold_firewall !== 'off');
 
 // ── Addresses ──
 // The hand-written lists, and a line on the automatic bans whose table and
@@ -369,7 +383,7 @@ $firewall_parts['iplists'] = array('html' => '
                 </div>
             </div>
         </div>
-    </div>') + pg_firewall_fold_addresses(count(array_filter(explode(',', $output_allowed_ip_addresses), 'strlen')), count(array_filter(explode(',', $output_banned_ip_addresses), 'strlen')), $waf_auto_ban_count);
+    </div>') + pg_firewall_fold_addresses(count(array_filter(explode(',', $output_allowed_ip_addresses), 'strlen')), count(array_filter(explode(',', $output_banned_ip_addresses), 'strlen')), $waf_auto_ban_count, $waf_fold_firewall !== 'off');
 
 // The automatic bans with their Release buttons, beside the pane.
 if ($output_auto_bans !== '') {
@@ -395,6 +409,7 @@ $pg_settings_modals[] = '
 
 // ── Countries ──
 $waf_country_here_warn = false;
+$waf_country_here_refused_saved = false;
 
 if (!empty($waf_country_ready)) {
 
@@ -446,13 +461,16 @@ if (!empty($waf_country_ready)) {
 
         if (!$waf_country_here_refused) {
             $waf_country_here_text = lang(array('string' => 'You are in {var:1}, which these settings let in.', 'vars' => array($waf_country_here_label)));
+        } elseif ($waf_fold_firewall !== 'block') {
+            $waf_country_here_text = lang(array('string' => 'You are in {var:1}, which these settings refuse once the firewall is on in Block mode; for now the site still opens for you.', 'vars' => array($waf_country_here_label)));
         } elseif ($waf_country_here_allowed) {
             $waf_country_here_text = lang(array('string' => 'You are in {var:1}, which these settings refuse; your address is on the Allowed IP Addresses, so the site still opens for you.', 'vars' => array($waf_country_here_label)));
         } else {
             $waf_country_here_text = lang(array('string' => 'You are in {var:1}, which these settings refuse: the site\'s pages do not open for you.', 'vars' => array($waf_country_here_label)));
         }
 
-        $waf_country_here_warn = $waf_country_here_refused && !$waf_country_here_allowed;
+        $waf_country_here_refused_saved = $waf_country_here_refused && !$waf_country_here_allowed;
+        $waf_country_here_warn = $waf_country_here_refused_saved && ($waf_fold_firewall === 'block');
 
         $output_waf_country_check = '
                     <div class="col-12">
@@ -507,7 +525,7 @@ $firewall_parts['countries'] = array('html' => '
                 </div>
             </div>
         </div>
-    </div>') + pg_firewall_fold_countries(!empty($waf_country_ready), !empty($waf_country_ready) ? $waf_country_mode : 'off', !empty($waf_country_ready) ? count($waf_country_list) : 0, $waf_country_here_warn);
+    </div>') + pg_firewall_fold_countries(!empty($waf_country_ready), !empty($waf_country_ready) ? $waf_country_mode : 'off', !empty($waf_country_ready) ? count($waf_country_list) : 0, $waf_country_here_refused_saved, $waf_fold_firewall);
 
 // ── Trusted proxies ──
 // Its own row rather than under the firewall switch: the visitor address it
@@ -532,7 +550,7 @@ $firewall_parts['proxies'] = array('html' => '
                 </div>
             </div>
         </div>
-    </div>') + pg_firewall_fold_proxies(count(waf_parse_list($waf_trusted_proxies)), $output_waf_unlisted_proxy !== '');
+    </div>') + pg_firewall_fold_proxies(count(waf_parse_list($waf_trusted_proxies)), $output_waf_unlisted_proxy !== '', $waf_own_shared);
 
 // ── HTTPS ──
 // Secure Mode first, with its warning and the trusted-proxy offer; then the
@@ -678,7 +696,7 @@ $firewall_parts['headers'] = array('html' => '
                 </div>
             </div>
         </div>
-    </div>') + pg_firewall_fold_https($secure_mode_checked !== '', (bool) $security_ready, $security_headers_checked !== '', $security_ready && ($security_hsts == 1), $security_csp_now);
+    </div>') + pg_firewall_fold_https($secure_mode_checked !== '', (bool) $security_ready, $security_headers_checked !== '', $security_ready && ($security_hsts == 1), $security_csp_now, $output_secure_mode_offer !== '');
 
 // ── Logs ──
 // The firewall log's retention and ceiling, and the plain-text block log a

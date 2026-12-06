@@ -389,7 +389,9 @@
 
                 var body = Array.prototype.map.call(defs.children, serialize).join('');
 
-                doc.svgDefs = doc.svgDefs ? doc.svgDefs.replace(/<\/defs>\s*$/, body + '</defs>') : '<defs>' + body + '</defs>';
+                // A function replacement: the imported markup may hold "$$" or
+                // "$&", which a replacement string would read as patterns.
+                doc.svgDefs = doc.svgDefs ? doc.svgDefs.replace(/<\/defs>\s*$/, function () { return body + '</defs>'; }) : '<defs>' + body + '</defs>';
             }
 
             if (!doc.svgRootId && scope) {

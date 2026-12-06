@@ -201,6 +201,7 @@ function test_workspace_mail_frame_route()
 	pg_assert_contains("http_response_code(404);", $route);
 	pg_assert_contains("pg_guarded_frame_send(pg_mail_html_document(\$frame['html']), 'mail', lang('E-mail'), array(", $route, 'the mail mode');
 	pg_assert_contains("'pictures' => ((\$_GET['pictures'] ?? '') === '1'),", $route, 'pictures only when asked');
+	pg_assert_contains("'stores'   => \$frame['files'] ? array(pg_guarded_frame_store_origin()) : array(),", $route, 'a kept file moved to the object store is answered from there');
 	pg_assert_true(strpos($route, 'session_write_close();') < strpos($route, 'pg_guarded_frame_send('), 'the session is let go first');
 	pg_assert_same('script', pg_guarded_frame_mode('mail'), 'an address never asks for the mail mode itself');
 
@@ -267,4 +268,80 @@ function test_workspace_mail_frame_script()
 	pg_assert_contains("try {\n                stored = window.localStorage.getItem(slot);", $mail, 'storage may fail');
 	pg_assert_contains("try {\n                window.localStorage.setItem(slot, JSON.stringify(picturesAdd(remembered(), sender)));", $mail);
 	pg_assert_contains("var slot = picturesKey(h.cfg && h.cfg.api_url, h.cfg && h.cfg.me);", $mail);
+}
+
+// Show pictures puts a set-aside background back where a browser draws it:
+// the attribute on a table part, a CSS background on any other element
+// (the div that carries the mail body's look), under Node.
+function test_workspace_mail_frame_background_pictures()
+{
+	$out = array();
+	$code = 1;
+	@exec('node --version 2>&1', $out, $code);
+
+	if ($code !== 0) {
+		return;
+	}
+
+	$script = "'use strict';\nvar location = {hostname: 'site.test'};\n"
+		. "function el(tag, bg) { var a = {'data-pg-background': bg}; return {tagName: tag, style: {},"
+		. " getAttribute: function (k) { return Object.prototype.hasOwnProperty.call(a, k) ? a[k] : null; },"
+		. " setAttribute: function (k, v) { a[k] = String(v); } }; }\n"
+		. "var list = [el('DIV', 'https://example.com/bg.png'), el('TD', 'https://example.com/c.png'),"
+		. " el('TABLE', 'http://example.com/t.png'), el('DIV', 'https://example.com/a\"b\\\\c.png'),"
+		. " el('DIV', 'https://site.test/own.png'), el('DIV', 'javascript:alert(1)')];\n"
+		. "var doc = {querySelectorAll: function (s) { return s === '[data-pg-background]' ? list : []; }};\n"
+		. pg_guarded_frame_mail_script(array('pictures' => true)) . "\ndress(doc);\n"
+		. "console.log(JSON.stringify(list.map(function (e) { return [e.getAttribute('background'), e.style.backgroundImage || null]; })));\n";
+	$file = tempnam(sys_get_temp_dir(), 'pgwsmailbg');
+	file_put_contents($file, $script);
+	$out = array();
+	exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $code);
+	unlink($file);
+	$answer = json_decode(implode("\n", $out), true);
+
+	pg_assert_true(is_array($answer), 'Node printed JSON: ' . implode("\n", $out));
+	pg_assert_same(array(null, 'url("https://example.com/bg.png")'), $answer[0], 'the body\'s div gets a CSS background');
+	pg_assert_same(array('https://example.com/c.png', null), $answer[1], 'a cell keeps the attribute');
+	pg_assert_same(array('http://example.com/t.png', null), $answer[2], 'a table keeps the attribute');
+	pg_assert_same(array(null, 'url("https://example.com/a%22b/c.png")'), $answer[3], 'the address cannot leave the CSS string');
+	pg_assert_same(array(null, null), $answer[4], 'never the site\'s own host');
+	pg_assert_same(array(null, null), $answer[5], 'never another scheme');
+}
+
+// A link opens a tab of its own; an anchor of the mail stays in it. A
+// srcdoc document resolves "#x" against the shell's address, so the anchor
+// is written as about:srcdoc#x: a jump inside the mail, not a load of the
+// shell's address that frame-src 'none' blocks into an error page. Under
+// Node.
+function test_workspace_mail_frame_links()
+{
+	$out = array();
+	$code = 1;
+	@exec('node --version 2>&1', $out, $code);
+
+	if ($code !== 0) {
+		return;
+	}
+
+	$script = "'use strict';\nvar location = {hostname: 'site.test'};\n"
+		. "function el(href) { var a = {href: href}; return {"
+		. " getAttribute: function (k) { return Object.prototype.hasOwnProperty.call(a, k) ? a[k] : null; },"
+		. " setAttribute: function (k, v) { a[k] = String(v); }, all: a }; }\n"
+		. "var list = [el('https://example.com/a'), el('#end'), el('#'), el('mailto:a@example.com')];\n"
+		. "var doc = {querySelectorAll: function (s) { return s === 'a[href]' ? list : []; }};\n"
+		. pg_guarded_frame_mail_script(array()) . "\ndress(doc);\n"
+		. "console.log(JSON.stringify(list.map(function (e) { return e.all; })));\n";
+	$file = tempnam(sys_get_temp_dir(), 'pgwsmaillinks');
+	file_put_contents($file, $script);
+	$out = array();
+	exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $code);
+	unlink($file);
+	$answer = json_decode(implode("\n", $out), true);
+
+	pg_assert_true(is_array($answer), 'Node printed JSON: ' . implode("\n", $out));
+	pg_assert_same(array('href' => 'https://example.com/a', 'target' => '_blank', 'rel' => 'noopener noreferrer'), $answer[0], 'a new tab');
+	pg_assert_same(array('href' => 'about:srcdoc#end', 'target' => '_self'), $answer[1], 'an anchor stays in the mail');
+	pg_assert_same(array('href' => 'about:srcdoc#', 'target' => '_self'), $answer[2], 'back to the top');
+	pg_assert_same('_blank', $answer[3]['target']);
 }

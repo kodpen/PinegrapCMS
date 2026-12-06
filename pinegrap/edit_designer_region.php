@@ -167,10 +167,24 @@ $liveform->remove_form();
 
         list($name, $content) = pg_designer_region_form_values($_POST);
 
-        // A blank or too long name, or a rename onto a name another region
-        // already has (the site reads only one row per name), is refused. The
-        // screen comes back with the posted values.
-        $name_error = pg_region_form_name_refusal($name, pg_cregion_name_taken($name, $id));
+        // A form opened while the region was a designer region, saved after
+        // it became a common region (its type changed on the list or on its
+        // own screen): the form posts the type it was opened with, so the
+        // save made it a designer region again over the content its content
+        // editors wrote meanwhile. Nothing is written; its own screen opens
+        // with a message.
+        if (db_value("SELECT cregion_designer_type FROM cregion WHERE cregion_id = '" . $id . "'") !== 'yes') {
+            $liveform_common = new liveform('edit_common_region');
+            $liveform_common->add_error(h(lang('This region was made a common region after the screen was opened, so your changes were not saved. It is edited here.')));
+            header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_common_region.php?id=' . $id);
+            exit();
+        }
+
+        // A blank or too long name, a rename onto a name another region
+        // already has (the site reads only one row per name) or onto one
+        // holding "<" (the page cuts the name at it) is refused; a stored name
+        // is kept as it is. The screen comes back with the posted values.
+        $name_error = pg_region_name_refusal($name, pg_cregion_name_taken($name, $id), (string) db_value("SELECT cregion_name FROM cregion WHERE cregion_id = '" . $id . "'"));
 
         if ($name_error !== '') {
             $liveform->add_fields_to_session(array('trim' => false));

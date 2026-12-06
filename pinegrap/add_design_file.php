@@ -338,6 +338,28 @@ if (!$_POST) {
         output_error(lang('Please select a file.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
     }
 
+    // The folder was offered when the form was drawn. Deleted since, the
+    // files would sit in no folder, unseen in the File Manager; sent to the
+    // Recycle Bin since, they would sit there with no restore record.
+    require_once(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php');
+
+    $upload_folder_id = (int) ($_POST['folder'] ?? 0);
+    $upload_folder_refusal = '';
+
+    if (($upload_folder_id <= 0) || !db_value("SELECT COUNT(*) FROM folder WHERE folder_id = '" . $upload_folder_id . "'")) {
+        $upload_folder_refusal = lang('The folder you selected no longer exists. Please select another folder.');
+    } elseif (pg_recycle_is_inside($upload_folder_id)) {
+        $upload_folder_refusal = lang('A folder in the recycle bin cannot be used here.');
+    }
+
+    if ($upload_folder_refusal !== '') {
+        if ($upload_wants_json) {
+            $upload_refusal_answer(400, $upload_folder_refusal);
+        }
+
+        output_error(h($upload_folder_refusal) . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
+    }
+
     // Every name is checked before any file is written, so a batch with one
     // refused file in it does not land in halves. A design file is still a
     // file in the web root: a name the server would run is refused here too.
@@ -428,7 +450,7 @@ if (!$_POST) {
                 timestamp)
             VALUES (
                 '" . escape($file_name) . "',
-                '" . escape($_POST['folder'] ?? '') . "',
+                '" . $upload_folder_id . "',
                 '" . escape($_POST['description'] ?? '') . "',
                 '" . escape($file_extension) . "',
                 '" . escape($_FILES['file']['size'][$index]) . "',

@@ -148,6 +148,9 @@ function test_image_vary_answer_hit()
 	pg_assert_false(pg_image_vary_answer_hit("HTTP/1.1 200 OK\r\nAge: soon\r\n"), 'an Age that is no number');
 	pg_assert_false(pg_image_vary_answer_hit("HTTP/1.1 200 OK\r\nAge: 3\r\n\r\nHTTP/1.1 200 OK\r\ncf-cache-status: MISS\r\n"), 'only the last answer counts');
 	pg_assert_false(pg_image_vary_answer_hit(''), 'nothing');
+	// Varnish adds Age: 0 to every miss and pass: no proof of a kept copy.
+	pg_assert_false(pg_image_vary_answer_hit("HTTP/1.1 200 OK\r\nVia: 1.1 varnish (Varnish/7.4)\r\nX-Varnish: 32770\r\nAge: 0\r\n"), 'Varnish miss or pass');
+	pg_assert_true(pg_image_vary_answer_hit("HTTP/1.1 200 OK\r\nVia: 1.1 varnish (Varnish/7.4)\r\nX-Varnish: 32773 32771\r\nAge: 0\r\n"), 'Varnish hit in the same second');
 }
 
 // The private address asked with WebP, then without: a second WebP means the

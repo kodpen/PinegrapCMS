@@ -153,6 +153,34 @@ function test_not_found_log_leaves_out_a_slash_variant_of_a_live_address()
 	pg_assert_same('visitor', pg_not_found_log_decide(not_found_log_test_request(array('page_answers' => true))), 'page_answers counts only for a reshaped name');
 }
 
+// A form item view or calendar event view page may have a / in its own name
+// (docs/form-view): /docs/form-view?r=bad is a record named in the query
+// string of a page that is there, as /blog?r=bad is.
+function test_not_found_log_leaves_out_a_live_page_whose_name_has_a_slash()
+{
+	pg_assert_same('', pg_not_found_log_decide(not_found_log_test_request(array('name' => 'docs/form-view', 'live_page' => true, 'page_answers' => true))), 'the live page has the name');
+	pg_assert_same('visitor', pg_not_found_log_decide(not_found_log_test_request(array('name' => 'magaza/eski-urun', 'live_page' => true, 'page_answers' => false))), 'an item under a live page');
+	pg_assert_true(pg_not_found_log_asks_named('docs/form-view', false, true), 'a live page and a name with a /: ask whether a page has it');
+	pg_assert_true(!pg_not_found_log_asks_named('blog', false, true), 'a live page and a name without a /: left out without a query');
+	pg_assert_true(!pg_not_found_log_asks_named('blog/yazi', true, true), 'reshaped at a live page: left out without a query');
+	pg_assert_true(pg_not_found_log_asks_named('sepet', true, false), 'reshaped with no live page: ask');
+	pg_assert_true(!pg_not_found_log_asks_named('eski-sayfa', false, false), 'as asked with no live page: no query');
+	pg_assert_true(!pg_not_found_log_asks_named('', true, false), 'no name: no query');
+}
+
+// /handbook.pdf/ answers 404 where /handbook.pdf is a file: the stored form
+// drops the /, and no short link can take a file's name, so the row could
+// never be fixed. The named lookup asks the files too.
+function test_not_found_log_named_lookup_asks_pages_and_files()
+{
+	$source = not_found_log_test_source('includes/fn/not_found_log.php');
+	$start = strpos($source, 'function pg_not_found_log_page_named(');
+	$body = substr($source, $start, strpos($source, "\n}\n", $start) - $start);
+
+	pg_assert_true(strpos($body, 'FROM page WHERE page_name = ?') !== false, 'a page has the name');
+	pg_assert_true(strpos($body, 'FROM files WHERE name = ?') !== false, 'a file has the name');
+}
+
 function test_not_found_log_ai_fetcher_is_no_search_engine()
 {
 	if (!function_exists('waf_ai_bots')) {
@@ -320,4 +348,24 @@ function test_not_found_log_link_to_a_deleted_destination_does_not_answer()
 	pg_assert_same($gone, pg_not_found_log_answer_take($gone, 'short_link', array('id' => 4, 'recycled' => '1')), 'a binned link does not take the name from it');
 
 	pg_assert_same(array('g'), pg_not_found_log_pattern_open(array('g'), array('g' => $gone)), 'a pattern is asked for the name');
+}
+
+// A * pattern whose page or file was deleted, or sits in the Recycle Bin,
+// gives pg_short_link_location() no address: pg_short_link_not_found()
+// returns and the address answers 404. The row says the wildcard is broken,
+// not that it answers.
+function test_not_found_log_pattern_to_a_deleted_destination_does_not_answer()
+{
+	pg_assert_same(array('state' => 'pattern', 'id' => 3), pg_not_found_log_pattern_take(array('id' => 3, 'destination_type' => 'page', 'page_id' => 5, 'page_name' => 'about')), 'a pattern to a page that is there');
+	pg_assert_same(array('state' => 'pattern', 'id' => 3), pg_not_found_log_pattern_take(array('id' => 3, 'destination_type' => 'url', 'url' => '/new/$1')), 'a pattern to an address');
+	pg_assert_same(array('state' => 'gone', 'id' => 3, 'pattern' => true), pg_not_found_log_pattern_take(array('id' => 3, 'destination_type' => 'page', 'page_id' => 5, 'page_name' => null)), 'its page was deleted');
+	pg_assert_same(array('state' => 'gone', 'id' => 3, 'pattern' => true), pg_not_found_log_pattern_take(array('id' => 3, 'destination_type' => 'file', 'file_id' => 8, 'file_name' => '')), 'its file was deleted');
+	pg_assert_same(array('state' => 'gone', 'id' => 3, 'pattern' => true), pg_not_found_log_pattern_take(array('id' => 3, 'destination_type' => 'page', 'page_id' => 5, 'page_name' => 'pgbin_5_about')), 'its page is in the Recycle Bin');
+
+	$source = not_found_log_test_source('includes/fn/not_found_log.php');
+
+	pg_assert_contains('LEFT JOIN files ON short_links.file_id = files.id
+            WHERE short_links.is_pattern', $source, 'the patterns are read with their page and file');
+
+	pg_assert_contains("!empty(\$answer['pattern'])", not_found_log_test_source('view_not_found_log.php'), 'the screen names the broken wildcard');
 }

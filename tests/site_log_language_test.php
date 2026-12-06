@@ -353,7 +353,7 @@ function test_site_log_email_a_friend_limit_in_rate_store()
 	pg_assert_same(false, strpos($source, 'e-mailed a link%'), 'no log query for the limit');
 
 	$take = strpos($source, 'pg_eaf_limit_take(pg_auth_request_address())');
-	$send = strpos($source, "\nemail(array(");
+	$send = strpos($source, '= email(array(');
 
 	pg_assert_true(($take !== false) && ($send !== false) && ($take < $send), 'counted before sending');
 	pg_assert_same(1, preg_match('/log_activity\(pg_log_lang\(array\(\'string\' => \'{var:1} e-mailed a link \({var:2}\) to a friend\'/', $source), 'log line through pg_log_lang()');

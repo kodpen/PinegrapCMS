@@ -1067,23 +1067,32 @@ function pg_seo_render_context($page_type, $page_id, $page_name)
 
     if ($page_type == 'catalog detail') {
 
-        // The group this detail page belongs to, through the catalog page
-        // that points at it.
-        $catalog_page = db_item(
+        // The groups this detail page shows products of: every catalog page
+        // that points at it, each with its group and the enabled groups under
+        // it, as the catalog and the site map list them (a catalog page's
+        // group 0 is the top of the tree). Products usually sit in the
+        // subgroups, not in the group the catalog page names.
+        $roots = array();
+
+        foreach ((array) db_items(
             "SELECT product_group_id
             FROM catalog_pages
-            WHERE catalog_detail_page_id = '" . (int) $page_id . "'
-            LIMIT 1");
+            WHERE catalog_detail_page_id = '" . (int) $page_id . "'") as $catalog_page) {
+            $roots[] = (int) $catalog_page['product_group_id'];
+        }
 
         $product = NULL;
+        $group_ids = $roots
+            ? pg_seo_catalog_group_subtree((array) db_items("SELECT id, parent_id, enabled FROM product_groups"), $roots)
+            : array();
 
-        if ($catalog_page && ((int) $catalog_page['product_group_id'])) {
+        if ($group_ids) {
             $product = db_item(
                 "SELECT products.address_name
                 FROM products
                 INNER JOIN products_groups_xref ON products_groups_xref.product = products.id
                 WHERE
-                    (products_groups_xref.product_group = '" . (int) $catalog_page['product_group_id'] . "')
+                    (products_groups_xref.product_group IN (" . implode(',', $group_ids) . "))
                     AND (products.enabled = '1')
                     AND (products.address_name != '')
                 ORDER BY products.id ASC
@@ -1095,8 +1104,7 @@ function pg_seo_render_context($page_type, $page_id, $page_name)
         // JSON-LD block emits an offers object with a trailing comma, which is
         // invalid JSON, and the markup rules then record jsonld_invalid - an
         // error-severity finding caused entirely by how the analyzer chose to
-        // render the page. A product group of 0 is an ordinary configuration,
-        // so this is not a rare state.
+        // render the page.
         if (!$product) {
             return FALSE;
         }
@@ -1122,6 +1130,58 @@ function pg_seo_render_context($page_type, $page_id, $page_name)
     }
 
     return $context;
+}
+
+// The enabled product groups under the given ones, the given ones included,
+// as ids in ascending order. A root of 0 is the top of the tree (a catalog
+// page with no group picked); a disabled group hides the groups under it, as
+// in the catalog and the site map. Pure.
+function pg_seo_catalog_group_subtree($groups, $roots)
+{
+    $enabled = array();
+    $children = array();
+
+    foreach ((array) $groups as $group) {
+        $id = (int) $group['id'];
+
+        if (((string) $group['enabled']) !== '1') {
+            continue;
+        }
+
+        $enabled[$id] = true;
+        $children[(int) $group['parent_id']][] = $id;
+    }
+
+    $found = array();
+    $queue = array();
+
+    foreach ((array) $roots as $root) {
+        $root = (int) $root;
+
+        if ($root === 0) {
+            $queue = array_merge($queue, isset($children[0]) ? $children[0] : array());
+        } elseif (isset($enabled[$root])) {
+            $queue[] = $root;
+        }
+    }
+
+    while ($queue) {
+        $id = array_shift($queue);
+
+        if (isset($found[$id])) {
+            continue;
+        }
+
+        $found[$id] = $id;
+
+        if (isset($children[$id])) {
+            $queue = array_merge($queue, $children[$id]);
+        }
+    }
+
+    ksort($found);
+
+    return array_values($found);
 }
 
 // The address parameters a designed page needs to show the record its
@@ -1253,13 +1313,31 @@ function pg_seo_document_only_codes()
 // detail panel goes on listing findings, pg_seo_structure_flag_map() goes on
 // rebuilding the badge and the filters from them, and its stale seo_link rows
 // go on counting as inbound links, which hides a genuinely orphaned page.
+//
+// The accessibility rows (codes starting with a11y_) are not this pass's to
+// forget: the accessibility pass owns them, keeps them when a page cannot be
+// rendered and clears those of pages that left its report itself, and the
+// rows measured in the visual editor are replaced only by the page's next
+// save (pg_seo_store_issues()).
 function pg_seo_forget_findings($type, $id)
 {
-    db("DELETE FROM seo_issue WHERE (entity_type = '" . e($type) . "') AND (entity_id = '" . (int) $id . "')");
-
-    if (pg_schema_has('seo_link')) {
-        db("DELETE FROM seo_link WHERE (from_type = '" . e($type) . "') AND (from_id = '" . (int) $id . "')");
+    foreach (pg_seo_forget_findings_sql($type, $id, pg_schema_has('seo_link')) as $sql) {
+        db($sql);
     }
+}
+
+// The statements pg_seo_forget_findings() runs. Pure.
+function pg_seo_forget_findings_sql($type, $id, $has_links)
+{
+    $statements = array(
+        "DELETE FROM seo_issue WHERE (entity_type = '" . e($type) . "') AND (entity_id = '" . (int) $id . "') AND (LEFT(code, 5) <> 'a11y_')",
+    );
+
+    if ($has_links) {
+        $statements[] = "DELETE FROM seo_link WHERE (from_type = '" . e($type) . "') AND (from_id = '" . (int) $id . "')";
+    }
+
+    return $statements;
 }
 
 // Analyze one page: render it in process, run the rules, attribute the

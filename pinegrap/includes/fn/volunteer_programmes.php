@@ -49,6 +49,49 @@ function pg_volunteer_ready()
 }
 
 /**
+ * Notes in the session that a volunteer's signed link opened here, with the
+ * link's issue stamp (volunteers.link_issued_at), so the session stops
+ * acting for them once a new link is sent (pg_volunteer_session_ids()).
+ * Drops the stampless id list sessions held before.
+ *
+ * @param int $volunteer_id a volunteer pg_volunteer_link_find() just found
+ * @return void
+ */
+function pg_volunteer_session_link_add($volunteer_id)
+{
+    $row = db_item("SELECT link_issued_at FROM volunteers WHERE id = '" . (int) $volunteer_id . "'");
+
+    if (!$row || ((int) $row['link_issued_at'] <= 0)) {
+        return;
+    }
+
+    unset($_SESSION['volunteer']['ids']);
+    $links = (isset($_SESSION['volunteer']['links']) && is_array($_SESSION['volunteer']['links'])) ? $_SESSION['volunteer']['links'] : array();
+    $links[(int) $volunteer_id] = (int) $row['link_issued_at'];
+    $_SESSION['volunteer']['links'] = $links;
+}
+
+/**
+ * The volunteers whose signed link opened in this session and is still
+ * their live link (pg_volunteer_session_live_ids()); read by the check-in
+ * page and the certificate page. get_file.php checks the same rule on its
+ * own query.
+ *
+ * @return int[]
+ */
+function pg_volunteer_session_ids()
+{
+    $links = (isset($_SESSION['volunteer']['links']) && is_array($_SESSION['volunteer']['links'])) ? $_SESSION['volunteer']['links'] : array();
+    $ids = array_values(array_filter(array_map('intval', array_keys($links))));
+
+    if (!$ids || !pg_volunteer_ready()) {
+        return array();
+    }
+
+    return pg_volunteer_session_live_ids($links, (array) db_items("SELECT id, link_issued_at, link_hash, state FROM volunteers WHERE id IN (" . implode(',', $ids) . ")"));
+}
+
+/**
  * A comma text or a list as unique trimmed values, cut to a count and a
  * length. Pure.
  *
@@ -99,13 +142,17 @@ function pg_volunteer_ids($value, array $allowed)
 /**
  * The roles of the Set-up form: a row each (role_row token, role_name,
  * role_skills and role_documents as comma texts, role_trainings[token] as
- * course ids). A stored key stays; a new row takes the next free 'rN'. Pure.
+ * course ids). A stored key stays; a new row takes the next free 'rN',
+ * past every key the programme used before ($used_keys): a role removed
+ * earlier still names places on its shifts and sign-ups, and a new role
+ * taking its key would take those places over. Pure.
  *
  * @param array $post
  * @param array $course_ids
+ * @param array $used_keys role keys of the stored roles, shifts and sign-ups
  * @return array key => array(name, skills, trainings, documents)
  */
-function pg_volunteer_roles_input(array $post, array $course_ids)
+function pg_volunteer_roles_input(array $post, array $course_ids, array $used_keys = array())
 {
     $rows = array();
     $tokens = is_array($post['role_row'] ?? null) ? array_values($post['role_row']) : array();
@@ -119,6 +166,11 @@ function pg_volunteer_roles_input(array $post, array $course_ids)
             'trainings' => pg_volunteer_ids($post['role_trainings'][$token] ?? array(), $course_ids),
             'documents' => pg_volunteer_list_text($post['role_documents'][$i] ?? '', 10, 60),
         );
+    }
+
+    // Rows with no name raise the next free number and are dropped.
+    foreach ($used_keys as $key) {
+        $rows[] = array('key' => is_scalar($key) ? (string) $key : '', 'name' => '');
     }
 
     $roles = array();
@@ -159,9 +211,10 @@ function pg_volunteer_texts_clean($texts)
  * @param array $fields     field names of the chosen form
  * @param array $course_ids the site's courses
  * @param array $user_ids   panel users who may coordinate
+ * @param array $used_keys  role keys used before (pg_volunteer_role_keys_used())
  * @return array array('programme' => array, 'errors' => list of texts)
  */
-function pg_volunteer_programme_input(array $post, array $form_ids, array $fields, array $course_ids, array $user_ids)
+function pg_volunteer_programme_input(array $post, array $form_ids, array $fields, array $course_ids, array $user_ids, array $used_keys = array())
 {
     $errors = array();
     $name = pg_waiting_text($post['name'] ?? '', 150);
@@ -190,7 +243,7 @@ function pg_volunteer_programme_input(array $post, array $form_ids, array $field
             'name'          => $name,
             'page_id'       => $page_id,
             'form_fields'   => $form_fields,
-            'roles'         => pg_volunteer_roles_input($post, $course_ids),
+            'roles'         => pg_volunteer_roles_input($post, $course_ids, $used_keys),
             'cutoff_hours'  => pg_waiting_int($post['cutoff_hours'] ?? '', 0, 720, PG_VOLUNTEER_CUTOFF_HOURS),
             'min_age'       => pg_waiting_int($post['min_age'] ?? '', 0, 99, 0),
             'swap_approval' => empty($post['swap_approval']) ? 0 : 1,
@@ -569,6 +622,27 @@ function pg_volunteer_programme_list(array $user)
     }
 
     return $list;
+}
+
+/**
+ * Every role key a programme used: its stored roles, its shifts' places and
+ * its sign-ups, so Set-up never hands a removed role's key to a new one.
+ *
+ * @param array $programme
+ * @return array keys
+ */
+function pg_volunteer_role_keys_used(array $programme)
+{
+    $keys = array_map('strval', array_keys((array) $programme['roles']));
+
+    foreach ((array) db_values("SELECT roles FROM volunteer_shifts WHERE programme_id = '" . (int) $programme['id'] . "'") as $roles) {
+        $roles = json_decode((string) $roles, true);
+        $keys = array_merge($keys, is_array($roles) ? array_map('strval', array_keys($roles)) : array());
+    }
+
+    $keys = array_merge($keys, array_map('strval', (array) db_values("SELECT DISTINCT role FROM volunteer_signups WHERE programme_id = '" . (int) $programme['id'] . "' AND role <> ''")));
+
+    return array_values(array_unique($keys));
 }
 
 /**

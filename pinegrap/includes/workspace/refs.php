@@ -1140,6 +1140,46 @@ function ws_erp_quotes_readable()
 }
 
 /**
+ * Whom an order tag names: the billing company, else the billing person.
+ * The billing columns are NULL on an order whose billing form left them out,
+ * and a NULL company is no company: the person is named. Pure.
+ *
+ * @param array $row orders row (billing_company, billing_first_name, billing_last_name)
+ * @return string '' when nobody is named
+ */
+function ws_order_ref_customer($row)
+{
+    $company = trim((string) ($row['billing_company'] ?? ''));
+
+    if ($company !== '') {
+        return $company;
+    }
+
+    return trim(trim((string) ($row['billing_first_name'] ?? '')) . ' ' . trim((string) ($row['billing_last_name'] ?? '')));
+}
+
+/**
+ * What a contact tag shows a reader who may open the contact: the person's
+ * name, else the company, else the e-mail address; beside a name the
+ * company, else the address, never the label a second time. Every one of
+ * these columns may be NULL, which reads as empty. Pure.
+ *
+ * @param array $row contacts row (first_name, last_name, company, email_address)
+ * @return array label ('' when nothing is known), meta
+ */
+function ws_contact_ref_text($row)
+{
+    $name = trim(trim((string) ($row['first_name'] ?? '')) . ' ' . trim((string) ($row['last_name'] ?? '')));
+    $company = trim((string) ($row['company'] ?? ''));
+    $email = trim((string) ($row['email_address'] ?? ''));
+
+    $label = ($name !== '') ? $name : (($company !== '') ? $company : $email);
+    $meta = (($name !== '') && ($company !== '')) ? $company : $email;
+
+    return array('label' => $label, 'meta' => ($meta !== $label) ? $meta : '');
+}
+
+/**
  * What a cart quote's tag shows a reader with the ecommerce right: its
  * number, whom it was made for and how many lines it holds, where it stands
  * now and its row on the cart quote list. An open quote past its last day
@@ -1273,8 +1313,7 @@ function ws_refs_resolve($viewer, $tokens)
             $label = lang('Order') . ' #' . $row['order_number'];
 
             if ($viewer['ecommerce']) {
-                $customer = trim($row['billing_company'] !== '' ? $row['billing_company'] : ($row['billing_first_name'] . ' ' . $row['billing_last_name']));
-                $meta = trim($customer . ' · ' . ws_money_out($row['total']), ' ·');
+                $meta = trim(ws_order_ref_customer($row) . ' · ' . ws_money_out($row['total']), ' ·');
 
                 $order_statuses = array(
                     'incomplete' => lang('Incomplete'),
@@ -1315,11 +1354,9 @@ function ws_refs_resolve($viewer, $tokens)
 
         foreach ((array) db_items("SELECT id, first_name, last_name, company, email_address FROM contacts WHERE id IN (" . $in('contact') . ")") as $row) {
             if (isset($contacts_open[(int) $row['id']])) {
-                $name = trim($row['first_name'] . ' ' . $row['last_name']);
-                $label = ($name !== '') ? $name : (($row['company'] !== '') ? $row['company'] : $row['email_address']);
-                $meta = ($name !== '' && $row['company'] !== '') ? $row['company'] : $row['email_address'];
+                $text = ws_contact_ref_text($row);
 
-                $put('contact', $row['id'], $label, $base . 'edit_contact.php?id=' . (int) $row['id'], $meta, '', true, 'bi-person-vcard');
+                $put('contact', $row['id'], ($text['label'] !== '') ? $text['label'] : lang('Contact'), $base . 'edit_contact.php?id=' . (int) $row['id'], $text['meta'], '', true, 'bi-person-vcard');
             } else {
                 $put('contact', $row['id'], lang('Contact'), '', '', '', false, 'bi-person-vcard');
             }
@@ -1742,6 +1779,21 @@ function ws_refs_resolve($viewer, $tokens)
 }
 
 /**
+ * What the tag picker's search reads as a record's number: what is typed
+ * when it is a whole number (1045 or #1045), as the cart quote's search
+ * reads it; '' for anything else, so the digits in "Q4 report" or a company
+ * named "A101" do not turn a search by title or name into one by number.
+ * Pure.
+ *
+ * @param string $query
+ * @return string the digits, '' when the query is no number
+ */
+function ws_ref_search_number($query)
+{
+    return preg_match('/^#?([0-9]{1,20})$/', trim((string) $query), $match) ? $match[1] : '';
+}
+
+/**
  * Records of one type that match what is being typed after # or @, for the
  * picker. Only what the reader may see is offered.
  *
@@ -1756,7 +1808,7 @@ function ws_ref_search($viewer, $type, $query, $limit = 8, $only = null)
     $query = trim((string) $query);
     $like = e(escape_like($query));
     $limit = max(1, min(20, (int) $limit));
-    $number = preg_replace('/[^0-9]/', '', $query);
+    $number = ws_ref_search_number($query);
     $out = array();
     $found = array();
 
@@ -2027,6 +2079,63 @@ function ws_ref_search($viewer, $type, $query, $limit = 8, $only = null)
 }
 
 /**
+ * Where the record's Workspace drawer says a message was written: its
+ * channel's name, under a lock when the channel is private. A direct
+ * message's row has no name: it reads as the other person, else "Direct
+ * message", and under a lock, as only its two people read it. Pure.
+ *
+ * @param array  $channel    ws_channels row (name, kind)
+ * @param string $other_name a direct message's other person, '' when gone
+ * @return array name, private
+ */
+function ws_record_ref_where($channel, $other_name)
+{
+    if ((string) ($channel['kind'] ?? '') === 'direct') {
+        $other_name = trim((string) $other_name);
+
+        return array('name' => ($other_name !== '') ? $other_name : lang('Direct message'), 'private' => true);
+    }
+
+    return array('name' => (string) ($channel['name'] ?? ''), 'private' => ((string) ($channel['kind'] ?? '') === 'private'));
+}
+
+/**
+ * The namers ws_record_ref_sender() reads a message's writer with, one per
+ * sender kind; an e-mail's are read once for all the messages given.
+ *
+ * @param array $messages ws_messages rows (id, sender_kind, sender_id)
+ * @return callable[] sender kind => function (int id): string
+ */
+function ws_record_ref_senders($messages)
+{
+    $mails = function_exists('ws_mail_items_map') ? ws_mail_items_map($messages) : array();
+
+    return array(
+        'user'  => 'ws_person_name',
+        'app'   => function ($id) { return function_exists('ws_app_sender') ? ws_app_sender($id)['name'] : ''; },
+        'guest' => function ($id) { return function_exists('ws_guest_sender') ? ws_guest_sender($id)['name'] : ''; },
+        'mail'  => function ($id) use ($mails) { return function_exists('ws_mail_sender') ? ws_mail_sender($mails[$id] ?? null)['name'] : ''; },
+    );
+}
+
+/**
+ * Who the record's Workspace drawer says wrote a message: sender_id is a
+ * user's id only for a user's message; an application's, a guest's and an
+ * e-mail's name their own rows, and a system line names nobody. Pure.
+ *
+ * @param array      $message  ws_messages row (sender_kind, sender_id)
+ * @param callable[] $by_kind  sender kind => function (int id): string
+ * @return string '' for a kind none names
+ */
+function ws_record_ref_sender($message, $by_kind)
+{
+    $kind = (string) ($message['sender_kind'] ?? '');
+    $kind = ($kind !== '') ? $kind : 'user';
+
+    return isset($by_kind[$kind]) ? (string) call_user_func($by_kind[$kind], (int) ($message['sender_id'] ?? 0)) : '';
+}
+
+/**
  * Where a record was talked about and which tasks point at it, for the
  * "Workspace" drawer on the record's own screen. Only what the reader may
  * see is counted: a mention in a channel they cannot read is not even
@@ -2058,12 +2167,13 @@ function ws_record_refs($viewer, $type, $id, $limit = 20)
     $task_ids = $sources['task'];
 
     if (!empty($message_ids)) {
-        $messages = (array) db_items("SELECT m.id, m.channel_id, m.sender_id, m.body, m.kind, m.created_at, m.task_id
+        $messages = (array) db_items("SELECT m.id, m.channel_id, m.sender_kind, m.sender_id, m.body, m.kind, m.created_at, m.task_id
             FROM ws_messages m
             WHERE m.id IN (" . implode(',', $message_ids) . ") AND m.deleted_at = 0
             ORDER BY m.id DESC");
 
         $channels = array();
+        $senders = ws_record_ref_senders($messages);
 
         foreach ($messages as $message) {
             $channel_id = (int) $message['channel_id'];
@@ -2081,12 +2191,15 @@ function ws_record_refs($viewer, $type, $id, $limit = 20)
             }
 
             if (count($out['messages']) < $limit) {
+                $direct = ($channels[$channel_id]['kind'] === 'direct') ? ws_direct_other_id($channels[$channel_id], (int) $viewer['id']) : 0;
+                $where = ws_record_ref_where($channels[$channel_id], ($direct > 0) ? ws_person_name($direct) : '');
+
                 $out['messages'][] = array(
                     'id'         => (int) $message['id'],
                     'channel_id' => $channel_id,
-                    'channel'    => $channels[$channel_id]['name'],
-                    'private'    => ($channels[$channel_id]['kind'] === 'private'),
-                    'sender'     => ws_person_name($message['sender_id']),
+                    'channel'    => $where['name'],
+                    'private'    => $where['private'],
+                    'sender'     => ws_record_ref_sender($message, $senders),
                     'kind'       => $message['kind'],
                     'excerpt'    => ws_plain_excerpt($viewer, $message['body'], 140),
                     'time'       => ws_time_label($message['created_at']),

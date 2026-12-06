@@ -420,6 +420,29 @@ function pg_application_fix_input(array $fields, array $post)
 }
 
 /**
+ * Why an upload of the correction page is refused, before it is placed: a
+ * name the web server would run or read as its settings
+ * (pg_upload_name_blocked()), or a file PHP did not accept (too big, cut
+ * short).
+ *
+ * @param array|null $upload   one $_FILES entry
+ * @param int        $file_max bytes, the largest single file the server takes
+ * @return string '' when the file can be placed or none was chosen
+ */
+function pg_application_fix_upload_refusal($upload, $file_max)
+{
+    if (!is_array($upload) || !is_string($upload['name'] ?? null) || ($upload['name'] === '')) {
+        return '';
+    }
+
+    if (pg_upload_name_blocked($upload['name'])) {
+        return pg_upload_blocked_message(pg_basename($upload['name']));
+    }
+
+    return pg_upload_file_refusal($upload, $file_max);
+}
+
+/**
  * Writes the corrected answers, stores an uploaded file, checks the entry
  * again against the programme's rules, and spends nothing: the link stays
  * until the close, so a still failing entry can be corrected again.
@@ -433,6 +456,19 @@ function pg_application_fix_input(array $fields, array $post)
 function pg_application_fix_save(array $fix, array $fields, array $answers, array $files)
 {
     $form_id = (int) $fix['entry']['form_id'];
+
+    // Every upload is checked before anything is placed or written, as the
+    // site form checks it: a file the web server would run, or one PHP did
+    // not accept, refuses the whole save.
+    foreach ($fields as $field) {
+        if ((string) $field['type'] === 'file upload') {
+            $refusal = pg_application_fix_upload_refusal($files[(int) $field['id']] ?? null, pg_upload_limits()['file_max']);
+
+            if ($refusal !== '') {
+                return array('ok' => false, 'eligible' => false, 'error' => $refusal);
+            }
+        }
+    }
 
     foreach ($fields as $field) {
         $id = (int) $field['id'];
@@ -474,10 +510,34 @@ function pg_application_fix_save(array $fix, array $fields, array $answers, arra
     $answers_now = pg_application_entry_answers(_pg_application_rows("SELECT name, data, file_id FROM form_data WHERE form_id = ? ORDER BY id", array($form_id)));
     $check = pg_application_eligibility($fix['program']['eligibility'], $answers_now);
     $note = $check['eligible'] ? null : json_encode(array('reasons' => $check['reasons']), JSON_UNESCAPED_UNICODE);
-    db_q("UPDATE application_entries SET eligible = ?, eligibility_note = ?, updated_at = UNIX_TIMESTAMP() WHERE id = ? AND eligible = 2", array($check['eligible'] ? 1 : 2, $note, (int) $fix['entry']['id']));
+
+    // The entry's category is read from its answer when it is recorded; a
+    // corrected category answer moves the entry to the pool it now names.
+    $category = (string) $fix['entry']['category'];
+
+    if ((int) $fix['program']['category_field_id'] > 0) {
+        $category = pg_application_fix_category($answers_now, (string) db_value("SELECT name FROM form_fields WHERE id = '" . (int) $fix['program']['category_field_id'] . "'"));
+    }
+
+    db_q("UPDATE application_entries SET eligible = ?, eligibility_note = ?, category = ?, updated_at = UNIX_TIMESTAMP() WHERE id = ? AND eligible = 2", array($check['eligible'] ? 1 : 2, $note, $category, (int) $fix['entry']['id']));
     pg_audit('fix', 'application_entry', (int) $fix['entry']['id'], array('eligible' => 2), array('eligible' => $check['eligible'] ? 1 : 2));
 
     return array('ok' => true, 'eligible' => $check['eligible'], 'error' => '');
+}
+
+/**
+ * An entry's category from its answers, as the entry is recorded with it:
+ * the first value of the category field's answer, at most 100 characters.
+ *
+ * @param array  $answers       pg_application_entry_answers()
+ * @param string $category_name the category field's name
+ * @return string '' when it is not answered
+ */
+function pg_application_fix_category(array $answers, $category_name)
+{
+    $values = pg_application_answer_values($answers[(string) $category_name] ?? null);
+
+    return $values ? mb_substr($values[0], 0, 100) : '';
 }
 
 /**

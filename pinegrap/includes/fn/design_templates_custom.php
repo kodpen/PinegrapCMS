@@ -282,7 +282,8 @@ function _pg_dtc_id_value($value)
 }
 
 // The props of a node: every string through pg_dtc_tokenize_string(), the
-// data bindings left exactly as they are, a folder id of the template's
+// data bindings left exactly as they are, a form control's row ids
+// (props._cf.ids) left out, a folder id of the template's
 // folders (a form field's upload folder, props._cf.upload_folder_id) as
 // {{folder:<key>}}. A link to another page (props._bindParams) keeps its
 // values as they are; the page it opens becomes {{tab:<key>}} when it is a
@@ -309,6 +310,10 @@ function _pg_dtc_tokenize_props($props, $ctx, $depth = 0)
             && isset($ctx['page_ids'][$id])) {
             $v['ref'] = '{{tab:' . $ctx['page_ids'][$id] . '}}';
         }
+        // A form control's rows on this site (props._cf.ids, page id =>
+        // form field id) belong to the design's own pages: a design made
+        // from the template makes its own rows at its first save.
+        if ($k === '_cf' && $depth === 0 && is_array($v)) unset($v['ids']);
         if (is_array($v)) {
             $props[$k] = _pg_dtc_tokenize_props($v, $ctx, $depth + 1);
         } elseif (is_string($k) && strpos($k, 'folder_id') !== false && ($id = _pg_dtc_id_value($v)) > 0
@@ -322,15 +327,31 @@ function _pg_dtc_tokenize_props($props, $ctx, $depth = 0)
 }
 
 /**
+ * The props of a placing shared_ref node that belong to the place, not to
+ * the row it places: a widget's narrowed content (props.placement,
+ * includes/fn/widgets_placement.php), a component's per-place values
+ * (props._place) and its variant (props._variant,
+ * includes/fn/component_overrides.php). A template keeps them beside its
+ * reference and _pg_tpl_link_widgets() beside the row it points at.
+ *
+ * @return string[]
+ */
+function pg_dtc_place_prop_keys()
+{
+    return array('placement', '_place', '_variant');
+}
+
+/**
  * A page, widget or shared component tree made portable.
  *
  * The editor's own state on a node (_id, _expanded, _sharedDirty) and the
  * team's notes on it (props._notes, _notes_by, _notes_at) are dropped; the editor gives the nodes their ids again when the template is
  * opened. A shared_ref is pointed at the template's entry for the row it
  * places: props.templateWidget ($ctx['widgets_by_sid'], row id => key) or
- * props.templateShared ($ctx['shared_by_sid']); one placing a row that is
- * in neither (deleted since) is left out and counted in $dropped. Every
- * other string goes through pg_dtc_tokenize_string().
+ * props.templateShared ($ctx['shared_by_sid']), keeping what the place sets
+ * (pg_dtc_place_prop_keys()); one placing a row that is in neither (deleted
+ * since) is left out and counted in $dropped. Every other string goes
+ * through pg_dtc_tokenize_string().
  *
  * Returns the tree, or null for a node that is left out.
  */
@@ -341,10 +362,15 @@ function pg_dtc_tokenize_tree($node, $ctx, &$dropped = 0, $depth = 0)
 
     if (isset($node['type']) && $node['type'] === 'shared_ref') {
         $sid = isset($node['props']['sharedId']) ? (int)$node['props']['sharedId'] : 0;
+        $place = array();
+        foreach (pg_dtc_place_prop_keys() as $pk) {
+            if (isset($node['props'][$pk]) && $node['props'][$pk] !== '' && $node['props'][$pk] !== array()) $place[$pk] = $node['props'][$pk];
+        }
+        $place = _pg_dtc_tokenize_props($place, $ctx);
         if ($sid > 0 && isset($ctx['widgets_by_sid'][$sid])) {
-            $node['props'] = array('templateWidget' => (string)$ctx['widgets_by_sid'][$sid]);
+            $node['props'] = array('templateWidget' => (string)$ctx['widgets_by_sid'][$sid]) + $place;
         } elseif ($sid > 0 && isset($ctx['shared_by_sid'][$sid])) {
-            $node['props'] = array('templateShared' => (string)$ctx['shared_by_sid'][$sid]);
+            $node['props'] = array('templateShared' => (string)$ctx['shared_by_sid'][$sid]) + $place;
         } else {
             $dropped++;
             return null;
@@ -408,9 +434,11 @@ function pg_dtc_asset_page_keys($json, $ctx)
  * of the template a widget row was made for (template_origin) goes. A
  * setting whose name holds 'page_id' and names a page of the design becomes
  * {{tab:<key>}}, 'folder_id' a template folder {{folder:<key>}},
- * 'contact_group_id' a template contact group {{contact_group:<key>}}. Any
- * other id - a product group, a page outside the design - stays as it is.
- * A list under such a name is read item by item.
+ * 'contact_group_id' a template contact group {{contact_group:<key>}}. A form
+ * widget's 'form_id' is a page id too (the page of the existing form it
+ * shows, read before custom_form_page_id). Any other id - a product group, a
+ * page outside the design - stays as it is. A list under such a name is read
+ * item by item.
  */
 function pg_dtc_tokenize_config($cfg, $ctx, $parent_key = '', $depth = 0)
 {
@@ -424,7 +452,7 @@ function pg_dtc_tokenize_config($cfg, $ctx, $parent_key = '', $depth = 0)
         }
         $id = _pg_dtc_id_value($v);
         if ($id <= 0) continue;
-        if (strpos($name, 'page_id') !== false && isset($ctx['page_ids'][$id])) {
+        if ((strpos($name, 'page_id') !== false || $name === 'form_id') && isset($ctx['page_ids'][$id])) {
             $cfg[$k] = '{{tab:' . $ctx['page_ids'][$id] . '}}';
         } elseif (strpos($name, 'folder_id') !== false && isset($ctx['folders_by_id'][$id])) {
             $cfg[$k] = '{{folder:' . $ctx['folders_by_id'][$id] . '}}';
@@ -534,6 +562,22 @@ function pg_dtc_page_comments($page, $ctx)
 }
 
 /**
+ * A template folder's access as a folder stores it
+ * (folder_access_control_type): public, guest, registration, membership or
+ * private; anything else reads public. The export and the install
+ * (_pg_tpl_folders()) read it the same way, so a guest or members-only
+ * folder is not opened to every visitor on the way.
+ *
+ * @param mixed $access
+ * @return string
+ */
+function pg_dtc_folder_access($access)
+{
+    $access = is_string($access) ? $access : '';
+    return in_array($access, array('public', 'guest', 'registration', 'membership', 'private'), true) ? $access : 'public';
+}
+
+/**
  * The template's folders: every folder a page of the design is in, and the
  * folders above it up to the site's root folder (the root itself is not
  * one). $rows: folder id => array(folder_name, folder_parent,
@@ -561,10 +605,9 @@ function pg_dtc_folders($page_folder_ids, $rows, $root_id)
             $name = trim((string)$row['folder_name']);
             $key = pg_dtc_page_key($name, $taken);
             $taken[$key] = true;
-            $access = isset($row['folder_access_control_type']) ? (string)$row['folder_access_control_type'] : '';
             $def = array(
                 'name'   => $name !== '' ? $name : $key,
-                'access' => in_array($access, array('public', 'private', 'registration'), true) ? $access : 'public',
+                'access' => pg_dtc_folder_access(isset($row['folder_access_control_type']) ? (string)$row['folder_access_control_type'] : ''),
             );
             $parent = (int)$row['folder_parent'];
             if ($parent !== $root_id && isset($out['by_id'][$parent])) $def['parent'] = $out['by_id'][$parent];

@@ -1343,7 +1343,8 @@ function erp_edoc_isbasi_cancellable($invoice)
     if ((string) ($invoice['edoc_kind'] ?? '') === 'earchive') {
         return array('ok' => true, 'manual' => true, 'url' => $panel,
             'reason' => lang('An e-Archive invoice can be cancelled at İşbaşı, but only on its own screen: open the invoice there and choose Cancel (İptal Et). Then confirm here; İşbaşı is asked before anything changes.')
-                . (($status !== 'accepted') ? ' ' . lang('İşbaşı refuses it until the invoice has been processed; ask after its status first.') : ''));
+                . (($status !== 'accepted') ? ' ' . lang('İşbaşı refuses it until the invoice has been processed; ask after its status first.') : '')
+                . ' ' . lang('If İşbaşı no longer offers Cancel, the cancellation window has passed: the consumer\'s signed return section takes it back instead, recorded here with Return an Invoice.'));
     }
 
     if ((string) ($invoice['edoc_kind'] ?? '') === 'einvoice') {
@@ -1416,6 +1417,10 @@ function erp_edoc_isbasi_cancel_invoice($invoice, $reason = '')
         return array('success' => true, 'error' => '', 'message' => lang('The draft has been deleted at İşbaşı.'), 'outcome' => 'deleted');
     }
 
+    if (erp_edoc_isbasi_earchive_window_closed($data)) {
+        return $fail(lang('İşbaşı no longer lets this e-Archive invoice be cancelled: the cancellation window has passed. Take it back with the return section the consumer signs, recorded here with Return an Invoice.'));
+    }
+
     if (($type === 2) || ($type === 3)) {
         $state = trim((string) ($egov['description'] ?? ''));
         return $fail(lang('İşbaşı still has the e-Archive invoice as valid. Cancel it on the İşbaşı screen first (open the invoice, İptal Et), then confirm here again.')
@@ -1423,6 +1428,36 @@ function erp_edoc_isbasi_cancel_invoice($invoice, $reason = '')
     }
 
     return $fail(lang('The invoice has gone to GİB as an e-Invoice and cannot be cancelled; the buyer answers it with a return invoice.'));
+}
+
+/**
+ * Whether İşbaşı says an e-Archive invoice is past its cancellation window:
+ * processed (eStatus 10), not cancelled, and isCancellable false on the
+ * invoice's record. İşbaşı's screen no longer cancels such an invoice, so
+ * sending the operator there again only loops; the consumer's signed return
+ * section takes it back instead. A record without the flag, or one not yet
+ * processed (İşbaşı refuses those for another reason), says nothing.
+ *
+ * @param array $data  data of GET invoices/{id}
+ * @return bool
+ */
+function erp_edoc_isbasi_earchive_window_closed($data)
+{
+    $data = (array) $data;
+    $egov = is_array($data['eGovernmentInvoice'] ?? null) ? $data['eGovernmentInvoice'] : array();
+    $type = (int) ($egov['invoiceTypeForEinvoice'] ?? 0);
+
+    if ((($type !== 2) && ($type !== 3)) || !empty($data['isCancelled']) || ((int) ($egov['eStatus'] ?? 0) !== 10)) {
+        return false;
+    }
+
+    if (!array_key_exists('isCancellable', $data) || ($data['isCancellable'] === null)) {
+        return false;
+    }
+
+    $flag = $data['isCancellable'];
+
+    return ($flag === false) || ($flag === 0) || (is_string($flag) && in_array(strtolower(trim($flag)), array('false', '0'), true));
 }
 
 /**

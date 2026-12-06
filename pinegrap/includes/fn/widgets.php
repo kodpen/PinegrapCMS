@@ -2257,10 +2257,10 @@ function _render_system_widget_form_list($custom_form_page_id, $tree_json, $widg
                            AND contact_field = 'email_address'"
                     );
                     if ($submitter_field_id) {
-                        $clauses[] = "((SELECT form_data.data FROM form_data
+                        $clauses[] = pg_viewer_email_match_sql("(SELECT form_data.data FROM form_data
                                          WHERE form_data.form_id = forms.id
                                            AND form_data.form_field_id = '" . (int)$submitter_field_id . "'
-                                         LIMIT 1) = '" . e($umail) . "')";
+                                         LIMIT 1)", $umail);
                     }
                 }
                 if ($viewer_filter_watcher) {
@@ -2276,7 +2276,7 @@ function _render_system_widget_form_list($custom_form_page_id, $tree_json, $widg
                                                 AND watchers.item_id = forms.id
                                                 AND watchers.item_type = 'submitted_form'
                                                 AND ( watchers.user_id = '" . e($uid) . "'
-                                                   OR watchers.email_address = '" . e($umail) . "' )
+                                                   OR " . pg_viewer_email_match_sql('watchers.email_address', $umail) . " )
                                               LIMIT 1))";
                     } else {
                         $clauses[] = '(TRUE = FALSE)';
@@ -2938,17 +2938,25 @@ function pg_sw_record_staff_preview_headers()
 // page, is never covered), its own colours in light and dark whatever the
 // design. The right padding keeps the text clear of the editor's button box
 // (#software_pinegrap_button_container, fixed top right on every width).
-// $edit_url: the panel's edit screen, '' for no link. Pure.
-function pg_sw_record_staff_preview_strip_html($edit_url)
+// $edit_url: the panel's edit screen, '' for no link. $designer_url: the
+// designer on this page and record (pg_rec_site_record_link()); with it,
+// "Edit record" opens the designer and "Open the record" the panel's
+// screen. Pure.
+function pg_sw_record_staff_preview_strip_html($edit_url, $designer_url = '')
 {
     $css = '.pg-record-staff-preview{box-sizing:border-box;margin:0;padding:.75rem 9rem .75rem 1rem;background:#fff3cd;color:#523e02;border-bottom:1px solid #e9c46a;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:1rem;line-height:1.5;text-align:center}'
-        . '.pg-record-staff-preview a{color:inherit;font-weight:600;text-decoration:underline;margin-inline-start:.75rem}'
+        . '.pg-record-staff-preview a{color:inherit;font-weight:600;text-decoration:underline;margin-inline-start:.75rem;white-space:nowrap}'
         . '[data-bs-theme="dark"] .pg-record-staff-preview,.pg-record-staff-preview[data-bs-theme="dark"]{background:#332701;color:#ffe69c;border-bottom-color:#664d03}';
     $edit_url = (string)$edit_url;
+    $designer_url = (string)$designer_url;
+    $links = ($designer_url !== '')
+        ? '<a href="' . h($designer_url) . '">' . h(lang('Edit record')) . '</a>'
+          . ($edit_url !== '' ? '<a href="' . h($edit_url) . '">' . h(lang('Open the record')) . '</a>' : '')
+        : ($edit_url !== '' ? '<a href="' . h($edit_url) . '">' . h(lang('Edit record')) . '</a>' : '');
     return '<style>' . pg_style_tag_css($css) . '</style>'
         . '<div class="pg-record-staff-preview" role="status">'
         . h(lang('This record is not live. Only staff who may edit it see this page.'))
-        . ($edit_url !== '' ? '<a href="' . h($edit_url) . '">' . h(lang('Edit record')) . '</a>' : '')
+        . $links
         . '</div>';
 }
 
@@ -2976,7 +2984,10 @@ function pg_sw_record_staff_preview_inject($content)
     if (!headers_sent()) {
         foreach (pg_sw_record_staff_preview_headers() as $line) header($line);
     }
-    return pg_sw_record_staff_preview_insert($content, pg_sw_record_staff_preview_strip_html(pg_sw_backend_edit_url('edit_submitted_form.php', $form_id)));
+    return pg_sw_record_staff_preview_insert($content, pg_sw_record_staff_preview_strip_html(
+        pg_sw_backend_edit_url('edit_submitted_form.php', $form_id),
+        pg_rec_site_record_link($form_id)
+    ));
 }
 
 // The panel's Submitted Form screen: the record's address on its designed
@@ -4262,9 +4273,13 @@ function _render_system_widget_form_item_view($custom_form_page_id, $tree_json, 
         'has_ai_links'           => $ai_page_url !== '',
     );
     // The pencil on the record itself, for a design that places no Edit
-    // button of its own.
+    // button of its own: the designer on this page and record where the
+    // person may change the page there, else the panel's screen.
     if ($flags['can_edit'] && strpos($loop_template . $static_html, '^^__edit_url^^') === false) {
-        $rendered = pg_sw_add_edit_chip($rendered, pg_sw_backend_edit_url('edit_submitted_form.php', (int)$form_row['id']), lang('Edit the record'), 'forms');
+        $designer_url = pg_rec_site_record_link((int)$form_row['id']);
+        $rendered = ($designer_url !== '')
+            ? pg_sw_add_edit_chip($rendered, $designer_url, lang('Edit record'), 'forms')
+            : pg_sw_add_edit_chip($rendered, pg_sw_backend_edit_url('edit_submitted_form.php', (int)$form_row['id']), lang('Edit the record'), 'forms');
     }
     if ($static === '') return _pg_sw_resolve_visibility($rendered, $flags);
     return _pg_sw_resolve_visibility(str_replace('<!--pg-loop-slot-->', $rendered, $static), $flags);
@@ -9425,6 +9440,9 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
     // shipping or notes, instead of rendering as empty stubs.
     // ── Cancellation policy resolution ─────────────────────────────────
     // Three gates control whether the cancel UI surfaces on this order:
+    //   0. Reader: the signed-in owner on the site, as cancel_order.php
+    //      refuses anybody else (not a guest who has just ordered, not
+    //      the receipt e-mail).
     //   1. Site setting: ECOMMERCE_ORDER_CANCEL_ALLOWED must be true
     //   2. Order status: must not already be cancelled, and must be one
     //      process_order_cancellation() may cancel (a basket, incomplete,
@@ -9436,8 +9454,7 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
     // instead of being rendered then disabled.
     $_ov_cancel_allowed = defined('ECOMMERCE_ORDER_CANCEL_ALLOWED') && ECOMMERCE_ORDER_CANCEL_ALLOWED === true;
     $_ov_already_cancelled = ($order['status'] === 'cancelled');
-    $_ov_can_cancel = $_ov_cancel_allowed && !$_ov_already_cancelled
-        && pg_order_status_move($order['status'], 'cancelled') !== 'refuse';
+    $_ov_can_cancel = pg_sw_order_view_can_cancel($_ov_cancel_allowed, $order['status'], $is_owner, !empty($sw_ctx['email']));
     // This widget is the CUSTOMER's view, so the guard always applies here.
     // Must stay in lockstep with process_order_cancellation()'s guard — the
     // shared _order_has_shipped() helper is what keeps the button's visibility
@@ -9718,11 +9735,13 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
         // __cancel_status: pre-built alert block shown after the redirect
         //   from cancel_order.php (?cancelled=1 success / =shipped error /
         //   =already info). Empty string when no flash present.
-        '__cancel_form'           => _eo_render_cancel_order_form(
+        // Empty while the order may not be cancelled here, for a token
+        // inside a longer text that no can_cancel binding hides.
+        '__cancel_form'           => $_ov_can_cancel ? _eo_render_cancel_order_form(
             (int)$order['id'],
             (string)$order['payment_method'],
             (int)$order['total']
-        ),
+        ) : '',
         '__cancel_status'         => _eo_render_cancel_status_alert($_ov_cancel_flash),
 
         // ── Returns ───────────────────────────────────────────────────
@@ -10234,6 +10253,11 @@ function _render_system_widget_custom_form($tree_json, $widget_id, $cfg = array(
 
         $rendered = $form_open . $rendered . pg_cf_validation_script()
                   . (strpos($rendered, 'data-pg-rating=') !== false ? pg_cf_rating_assets() : '')
+                  . (strpos($rendered, 'data-pg-scale') !== false ? pg_cf_scale_assets() : '')
+                  . (strpos($rendered, 'data-pg-picture') !== false ? pg_cf_picture_assets() : '')
+                  . (strpos($rendered, 'data-pg-other') !== false ? pg_cf_other_assets() : '')
+                  . (strpos($rendered, 'data-pg-table') !== false ? pg_cf_table_assets() : '')
+                  . (strpos($rendered, 'data-pg-ranking') !== false ? pg_cf_ranking_assets() : '')
                   . ($cf_steps > 1 ? pg_cf_steps_script() : '')
                   . ($cf_suggest > 0 ? pg_cf_article_suggest_script() : '') . '</form>';
     }

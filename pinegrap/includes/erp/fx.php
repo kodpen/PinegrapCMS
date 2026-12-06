@@ -203,12 +203,12 @@ function erp_fx_rate_pick($typed, $recorded, $date, $kept = array())
 
     if (($typed > 0) && ($recorded !== false) && !empty($kept)
         && erp_fx_rate_source_recorded($kept['source'] ?? '')
-        && (abs((float) ($kept['rate'] ?? 0) - $typed) < 0.0000005)) {
+        && erp_rate_same($kept['rate'] ?? 0, $typed)) {
         $typed = 0.0;
     }
 
     if ($typed > 0) {
-        if (($recorded !== false) && (abs((float) $recorded['rate'] - $typed) < 0.0000005)) {
+        if (($recorded !== false) && erp_rate_same($recorded['rate'], $typed)) {
             return array('rate' => $typed, 'rate_date' => (string) $recorded['rate_date'], 'source' => (string) $recorded['source'], 'missing' => false);
         }
 
@@ -309,8 +309,7 @@ function erp_fx_rate_text($rate)
  */
 function erp_fx_rate_out($rate)
 {
-    $text = number_format((float) $rate, 6, '.', '');
-    $text = rtrim($text, '0');
+    $text = rtrim(erp_rate_text($rate), '0');
 
     if ((strlen($text) - strpos($text, '.') - 1) < 4) {
         $text = number_format((float) $rate, 4, '.', '');

@@ -127,7 +127,8 @@ function pg_mail_ses_send($message, $settings)
  * 'confirm' with the address to visit, when that address is an SNS host
  * over HTTPS. A notification's Bounce (Permanent is hard, Transient and
  * Undetermined soft), Complaint (but a not-spam feedback report) and
- * Delivery give one event per address. Pure.
+ * Delivery give one event per address. A subscription with raw message
+ * delivery posts the notification alone, named by the SNS headers. Pure.
  *
  * https://docs.aws.amazon.com/ses/latest/dg/notification-contents.html
  *
@@ -138,6 +139,19 @@ function pg_mail_ses_send($message, $settings)
 function pg_mail_ses_webhook($raw, $headers)
 {
     $envelope = json_decode((string) $raw, true);
+
+    // With "raw message delivery" on the subscription SNS posts the SES
+    // notification without its envelope and names it in the headers; it is
+    // read as the envelope's Message would be.
+    $raw_type = isset($headers['x-amz-sns-message-type']) ? (string) $headers['x-amz-sns-message-type'] : '';
+
+    if (is_array($envelope) && !isset($envelope['Type']) && ($raw_type === 'Notification') && (isset($envelope['notificationType']) || isset($envelope['eventType']))) {
+        $envelope = array(
+            'Type'      => 'Notification',
+            'MessageId' => isset($headers['x-amz-sns-message-id']) ? (string) $headers['x-amz-sns-message-id'] : '',
+            'Message'   => (string) $raw,
+        );
+    }
 
     if (!is_array($envelope) || !isset($envelope['Type']) || !is_string($envelope['Type'])) {
         return false;

@@ -93,7 +93,7 @@ function ws_flow_quick_areas()
         'workspace'     => $area(lang('Workspace'), 'bi-chat-square-text', 'site', array('event:workspace.task.completed',
             'event:workspace.task.status_changed', 'event:workspace.task.overdue', 'event:workspace.approval.decided', 'event:workspace.guest.message',
             'event:workspace.mail.received', 'event:workspace.flow.run.failed', 'join', 'mention', 'row',
-            'event:workspace.task.subtasks_completed')),
+            'event:workspace.task.subtasks_completed', 'event:workspace.task.column_changed')),
         'time'          => $area(lang('By time'), 'bi-clock', 'other', array('schedule')),
         'hand'          => $area(lang('By hand'), 'bi-hand-index', 'other', array('manual', 'web')),
     );

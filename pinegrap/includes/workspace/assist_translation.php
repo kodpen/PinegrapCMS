@@ -1,0 +1,753 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Workspace - translations written by an assistant's job (the area
+ * "Translations" of the flow box "Complete with an assistant"). A page's or
+ * a collection record's texts in the site's translation store
+ * (includes/translate/) are a change of the catalogue (changes.php): kind
+ * translation for a page, record_translation for a record, one field for
+ * each target language, holding the record's texts by string id. The change
+ * is written through the store's own functions, checked as every engine's
+ * answer is, and undone like any field change: the texts are put back as
+ * they were, a text that had no translation loses the one written.
+ *
+ * Here too: the tool write_translation and the source texts read_record
+ * gives, the list filter "Translation missing", the languages a box may be
+ * narrowed to, and the difference drawer's language tabs.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_FUNCTIONS_DIR')) {
+    exit;
+}
+
+/** The most texts of one record a translation change holds. */
+define('WS_ASSIST_TR_TEXTS_MAX', 300);
+
+/** The longest translated text, in characters. */
+define('WS_ASSIST_TR_TEXT_MAX', 20000);
+
+/** The texts a language tab of the drawer shows before "… N more". */
+define('WS_ASSIST_TR_FOLD', 3);
+
+/** The engine name a job's translation is stored with. */
+define('WS_ASSIST_TR_ENGINE', 'assistant');
+
+/**
+ * The record kind a translation kind writes the texts of, and back. Pure.
+ *
+ * @return array translation kind => record kind
+ */
+function ws_assist_tr_kinds()
+{
+    return array('translation' => 'page', 'record_translation' => 'form');
+}
+
+/**
+ * The translation kind of a record kind ('' for none). Pure.
+ *
+ * @param string $type page | form
+ * @return string
+ */
+function ws_assist_tr_kind_of($type)
+{
+    $kind = array_search((string) $type, ws_assist_tr_kinds(), true);
+
+    return ($kind === false) ? '' : (string) $kind;
+}
+
+/**
+ * The record kind an item of a job is kept under for a change of this
+ * kind: a translation is its page's or record's, as are a page's text and
+ * a review date (assist_page_text.php), any other its own. Pure.
+ *
+ * @param string $type
+ * @return string
+ */
+function ws_assist_item_type($type)
+{
+    $kinds = ws_assist_tr_kinds() + (function_exists('ws_assist_pt_item_kinds') ? ws_assist_pt_item_kinds() : array());
+
+    return $kinds[(string) $type] ?? (string) $type;
+}
+
+/**
+ * The target languages: the enabled ones but the source, code => label.
+ *
+ * @return array
+ */
+function ws_assist_tr_languages()
+{
+    if (!function_exists('pg_tr_ready') || !pg_tr_ready()) {
+        return array();
+    }
+
+    $source = pg_tr_source_language();
+    $out = array();
+
+    // Read on every catalogue build, so the store's files are not loaded
+    // for the labels: the language's own label, else its code.
+    foreach (pg_tr_languages() as $code => $row) {
+        if ((string) $code !== $source) {
+            $out[(string) $code] = ((string) ($row['label'] ?? '') !== '') ? (string) $row['label'] : strtoupper((string) $code);
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * The target languages as the canvas offers them: {code, label}, the code
+ * in lower case as a box keeps it.
+ *
+ * @return array[]
+ */
+function ws_assist_tr_languages_offered()
+{
+    $out = array();
+
+    foreach (ws_assist_tr_languages() as $code => $label) {
+        $out[] = array('code' => strtolower((string) $code), 'label' => (string) $label);
+    }
+
+    return $out;
+}
+
+/**
+ * The fields of a translation kind: one for each target language, named by
+ * its code in lower case. Pure.
+ *
+ * @param array $languages code => label
+ * @return array name => [texts, [at most, longest], label, __tr:code]
+ */
+function ws_assist_tr_fields($languages)
+{
+    $out = array();
+
+    foreach ((array) $languages as $code => $label) {
+        $out[strtolower((string) $code)] = array('texts', array(WS_ASSIST_TR_TEXTS_MAX, WS_ASSIST_TR_TEXT_MAX), (string) $label, '__tr:' . $code);
+    }
+
+    return $out;
+}
+
+/**
+ * The two kinds of the catalogue (ws_change_types()), none on a site that
+ * translates into no language.
+ *
+ * @param array $languages code => label
+ * @return array
+ */
+function ws_assist_tr_types($languages)
+{
+    $fields = ws_assist_tr_fields($languages);
+
+    if (empty($fields)) {
+        return array();
+    }
+
+    return array(
+        // A page's own texts: its body, title and description as the
+        // Translations screen lists them.
+        'translation' => array(
+            'label'   => lang('Translation'),
+            'right'   => '',
+            'tag'     => 'page',
+            'table'   => 'page',
+            'key'     => 'page_id',
+            'actions' => array('update'),
+            'names'   => array('page_name'),
+            'fields'  => $fields,
+        ),
+        // A collection record's texts (owner form_records of its form).
+        'record_translation' => array(
+            'label'   => lang('Translation'),
+            'right'   => 'forms',
+            'tag'     => 'form',
+            'table'   => 'forms',
+            'actions' => array('update'),
+            'names'   => array('reference_code'),
+            'fields'  => $fields,
+        ),
+    );
+}
+
+/**
+ * The condition on translation_uses u for a record's own texts: a page's
+ * body and search fields, a record's fields among its form's records. Pure.
+ *
+ * @param string $kind    translation | record_translation
+ * @param int    $id      page id or record id
+ * @param int    $form_id the record's form page, for a record
+ * @return string SQL
+ */
+function ws_assist_tr_owner_where($kind, $id, $form_id = 0)
+{
+    if ($kind === 'record_translation') {
+        return "u.owner_type = 'form_records' AND u.owner_id = '" . (int) $form_id . "' AND u.field LIKE 'r" . (int) $id . ":%'";
+    }
+
+    return "u.owner_type IN ('page', 'page_seo') AND u.owner_id = '" . (int) $id . "'";
+}
+
+/**
+ * A map of texts by string id as a change keeps it: ids in order, texts as
+ * strings. Pure.
+ *
+ * @param mixed $map
+ * @return array id => text
+ */
+function ws_assist_tr_map($map)
+{
+    $out = array();
+
+    foreach ((array) $map as $id => $text) {
+        if (((int) $id > 0) && is_scalar($text)) {
+            $out[(int) $id] = (string) $text;
+        }
+    }
+
+    ksort($out);
+
+    return $out;
+}
+
+/**
+ * Texts given for a field: an object (or its JSON) of string id => text,
+ * each id once, within the field's limits; null when it is none. An empty
+ * text takes a translation away (an undo writes it). Pure.
+ *
+ * @param array $field [texts, [at most, longest], ...]
+ * @param mixed $value
+ * @return array|null
+ */
+function ws_assist_tr_value($field, $value)
+{
+    if (is_string($value) && (trim($value) !== '') && (trim($value)[0] === '{')) {
+        $value = json_decode(trim($value), true);
+    }
+
+    if (!is_array($value) || (count($value) > (int) $field[1][0])) {
+        return null;
+    }
+
+    $out = array();
+
+    foreach ($value as $id => $text) {
+        if (!preg_match('/^[1-9][0-9]{0,9}$/', (string) $id) || (!is_scalar($text) && ($text !== null))) {
+            return null;
+        }
+
+        $text = trim(str_replace("\r\n", "\n", (string) $text));
+
+        if (mb_strlen($text) > (int) $field[1][1]) {
+            return null;
+        }
+
+        $out[(int) $id] = $text;
+    }
+
+    ksort($out);
+
+    return $out;
+}
+
+/**
+ * The texts given laid over the ones the record holds, so a change keeps
+ * the whole set as it will be; ids the record does not use are named.
+ * Pure.
+ *
+ * @param array $from id => text, the record's
+ * @param array $to   id => text, given
+ * @return array to (the set), unknown (ids)
+ */
+function ws_assist_tr_merge($from, $to)
+{
+    $from = ws_assist_tr_map($from);
+    $to = ws_assist_tr_map($to);
+    $unknown = array_values(array_diff(array_keys($to), array_keys($from)));
+    $set = array_replace($from, array_intersect_key($to, $from));
+    ksort($set);
+
+    return array('to' => $set, 'unknown' => $unknown);
+}
+
+/**
+ * The ids whose text a change alters. Pure.
+ *
+ * @param array $from
+ * @param array $to
+ * @return int[]
+ */
+function ws_assist_tr_changed($from, $to)
+{
+    $from = ws_assist_tr_map($from);
+    $out = array();
+
+    foreach (ws_assist_tr_map($to) as $id => $text) {
+        if ((string) ($from[$id] ?? '') !== $text) {
+            $out[] = $id;
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * Reads a record's texts into its row for a translation kind: __tr_sources
+ * (id => [text, format], in the order the record draws them), __tr:<code>
+ * (id => translation, '' for none) and __tr_reviewed:<code> (ids reviewed).
+ *
+ * @param string $kind
+ * @param array  $row  the page or forms row
+ * @return array the row
+ */
+function ws_assist_tr_record($kind, $row)
+{
+    $row['__tr_sources'] = array();
+    $languages = ws_assist_tr_languages();
+
+    foreach ($languages as $code => $label) {
+        $row['__tr:' . $code] = array();
+        $row['__tr_reviewed:' . $code] = array();
+    }
+
+    if (empty($languages)) {
+        return $row;
+    }
+
+    $where = ws_assist_tr_owner_where($kind, (int) $row['id'], (int) ($row['page_id'] ?? 0));
+    $sources = (array) db_items("SELECT s.id, s.source_text, s.format, MIN(u.position) AS position
+        FROM translation_uses u JOIN translation_strings s ON s.id = u.string_id
+        WHERE " . $where . " GROUP BY s.id, s.source_text, s.format ORDER BY position, s.id LIMIT " . WS_ASSIST_TR_TEXTS_MAX);
+
+    foreach ($sources as $source) {
+        $row['__tr_sources'][(int) $source['id']] = array('text' => (string) $source['source_text'], 'format' => (string) $source['format']);
+    }
+
+    $ids = array_keys($row['__tr_sources']);
+
+    foreach ($languages as $code => $label) {
+        $row['__tr:' . $code] = array_fill_keys($ids, '');
+    }
+
+    if (!empty($ids)) {
+        $codes = "'" . implode("', '", array_map('e', array_keys($languages))) . "'";
+
+        foreach ((array) db_items("SELECT string_id, language, text, status FROM translations WHERE string_id IN (" . implode(',', $ids) . ") AND language IN (" . $codes . ")") as $text) {
+            $row['__tr:' . $text['language']][(int) $text['string_id']] = (string) $text['text'];
+
+            if ((string) $text['status'] === 'reviewed') {
+                $row['__tr_reviewed:' . $text['language']][] = (int) $text['string_id'];
+            }
+        }
+    }
+
+    foreach ($languages as $code => $label) {
+        ksort($row['__tr:' . $code]);
+    }
+
+    return $row;
+}
+
+/**
+ * May the person write a record's translations? The Translations screen is
+ * a manager's, and the record's folder must be one they may edit (a
+ * record's: its form page's).
+ *
+ * @param array  $viewer
+ * @param string $kind
+ * @param int    $id
+ * @return bool
+ */
+function ws_assist_tr_allowed($viewer, $kind, $id)
+{
+    if ((int) $viewer['role'] > 2) {
+        return false;
+    }
+
+    if ((int) $id <= 0) {
+        return true;
+    }
+
+    $folder = ($kind === 'record_translation')
+        ? db_value("SELECT p.page_folder FROM forms f JOIN page p ON p.page_id = f.page_id WHERE f.id = '" . (int) $id . "'")
+        : db_value("SELECT page_folder FROM page WHERE page_id = '" . (int) $id . "'");
+
+    return ($folder !== null) && ($folder !== false) && pg_folder_edit_access($folder, $viewer['id'], $viewer['role']);
+}
+
+/**
+ * Why a translation change cannot be written, '' when it can: each altered
+ * text must be one of the record's, not a reviewed translation (that one
+ * is kept), and pass the check every engine's answer passes.
+ *
+ * @param array $record ws_change_record()
+ * @param array $values language field => id => text
+ * @return string
+ */
+function ws_assist_tr_check($record, $values)
+{
+    pg_tr_load();
+
+    foreach (ws_assist_tr_languages() as $code => $label) {
+        $name = strtolower($code);
+
+        if (!isset($values[$name])) {
+            continue;
+        }
+
+        foreach (ws_assist_tr_changed($record['__tr:' . $code] ?? array(), $values[$name]) as $id) {
+            $source = $record['__tr_sources'][$id] ?? null;
+            $text = (string) $values[$name][$id];
+
+            if ($source === null) {
+                return lang('A text of the translation is not one of the record\'s texts.');
+            }
+
+            if (in_array($id, (array) ($record['__tr_reviewed:' . $code] ?? array()), true)) {
+                return lang(array('string' => 'The translation of "{var:1}" was reviewed and is kept. Change it on the Translations screen.', 'vars' => mb_substr($source['text'], 0, 80)));
+            }
+
+            if ($text === '') {
+                continue;
+            }
+
+            $check = pg_tr_result_check($source['text'], pg_tr_sanitize_incoming($text, $source['format']), $source['format'], pg_tr_keep_terms($code));
+
+            if (empty($check['ok'])) {
+                return lang(array('string' => 'The translation of "{var:1}" was refused: {var:2}', 'vars' => array(mb_substr($source['text'], 0, 80), (string) $check['error'])));
+            }
+        }
+    }
+
+    return '';
+}
+
+/**
+ * Writes the texts a change alters through the store: a text written as a
+ * machine translation by the assistant engine, an empty one taking the
+ * translation away. Pages drawing them are drawn again.
+ *
+ * @param array $viewer
+ * @param array $record
+ * @param array $values
+ * @return array ok, error, id, written
+ */
+function ws_assist_tr_write($viewer, $record, $values)
+{
+    pg_tr_load();
+    $written = 0;
+
+    foreach (ws_assist_tr_languages() as $code => $label) {
+        $name = strtolower($code);
+
+        foreach (ws_assist_tr_changed($record['__tr:' . $code] ?? array(), $values[$name] ?? array()) as $id) {
+            $source = $record['__tr_sources'][$id] ?? null;
+            $text = (string) $values[$name][$id];
+
+            if ($source === null) {
+                continue;
+            }
+
+            if ($text === '') {
+                db("DELETE FROM translations WHERE string_id = '" . (int) $id . "' AND language = '" . e($code) . "' AND status = 'machine'");
+                pg_tr_invalidate_pages($code);
+                $written++;
+                continue;
+            }
+
+            $clean = pg_tr_sanitize_incoming($text, $source['format']);
+            $check = pg_tr_result_check($source['text'], $clean, $source['format'], pg_tr_keep_terms($code));
+            $written += pg_tr_save_translation($id, $code, $clean, WS_ASSIST_TR_ENGINE, 'machine', (int) $viewer['id'], !empty($check['suspicious']) ? 1 : 0) ? 1 : 0;
+        }
+    }
+
+    if (function_exists('pg_page_cache_mark_dirty')) {
+        pg_page_cache_mark_dirty();
+    }
+
+    return array('ok' => true, 'error' => '', 'id' => (int) $record['id'], 'written' => $written);
+}
+
+function ws_change_write_translation($viewer, $action, $record, $values)
+{
+    return ws_assist_tr_write($viewer, $record, $values);
+}
+
+function ws_change_write_record_translation($viewer, $action, $record, $values)
+{
+    return ws_assist_tr_write($viewer, $record, $values);
+}
+
+/**
+ * What read_record adds for a page or a record a job may translate: the
+ * source language, the texts by id and, for each language the box may
+ * write, the ids that have no translation. Pure but for lang() of none.
+ *
+ * @param array    $record    ws_assist_tr_record() row
+ * @param string   $source    the source language
+ * @param string[] $languages the codes the job may write
+ * @return array|null
+ */
+function ws_assist_tr_present($record, $source, $languages)
+{
+    if (empty($record['__tr_sources']) || empty($languages)) {
+        return null;
+    }
+
+    $texts = array();
+    $missing = array();
+
+    foreach ($record['__tr_sources'] as $id => $text) {
+        $texts[] = array('id' => (int) $id, 'text' => (string) $text['text']);
+    }
+
+    foreach ($languages as $code) {
+        $missing[$code] = array_keys(array_filter((array) ($record['__tr:' . $code] ?? array()), function ($text) {
+            return (string) $text === '';
+        }));
+    }
+
+    return array(
+        'source_language' => (string) $source,
+        'texts'           => $texts,
+        'missing'         => $missing,
+        'note'            => 'Write a language\'s texts with write_translation: an object of text id => translation. Keep the markup and {placeholders} as they are.',
+    );
+}
+
+/**
+ * read_record's answer with the record's texts added, for a page or a
+ * record of a job whose translations area is not off.
+ *
+ * @param array  $present ws_ai_record_present()
+ * @param array  $job
+ * @param string $type    page | form
+ * @param int    $id
+ * @return array
+ */
+function ws_assist_tr_read($present, $job, $type, $id)
+{
+    $kind = ws_assist_tr_kind_of($type);
+
+    if (!empty($present['error']) || ($kind === '') || !isset(ws_change_types()[$kind]) || (ws_assist_gate($job, $kind, 'read', $id) === 'off')) {
+        return $present;
+    }
+
+    $texts = ws_assist_tr_present((array) ws_change_record($kind, $id), pg_tr_source_language(), ws_assist_tr_codes_open(ws_assist_tr_languages(), ws_assist_job_settings($job)['scope']));
+
+    if ($texts !== null) {
+        $present['translations'] = $texts;
+    }
+
+    return $present;
+}
+
+/**
+ * The codes a job may write: the target languages its narrowing keeps.
+ * Pure.
+ *
+ * @param array $languages code => label
+ * @param array $scope     ws_assist_scope_normalize()
+ * @return string[]
+ */
+function ws_assist_tr_codes_open($languages, $scope)
+{
+    $narrowed = (array) ($scope['translations']['languages'] ?? array());
+    $out = array();
+
+    foreach (array_keys((array) $languages) as $code) {
+        if (empty($narrowed) || in_array(strtolower((string) $code), $narrowed, true)) {
+            $out[] = (string) $code;
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * The tool's arguments as propose_change takes them: the translation kind
+ * of the record, the language's field and its texts; an error for a
+ * record or language it cannot write. Pure.
+ *
+ * @param array $args      type, id, language, texts, reason, rule
+ * @param array $languages code => label
+ * @return array args or error
+ */
+function ws_assist_tr_tool_args($args, $languages)
+{
+    $kind = ws_assist_tr_kind_of(strtolower(trim((string) ($args['type'] ?? ''))));
+    $wanted = strtolower(trim((string) ($args['language'] ?? '')));
+    $codes = array_change_key_case(array_combine(array_keys((array) $languages), array_keys((array) $languages)), CASE_LOWER);
+
+    if ($kind === '') {
+        return array('error' => 'type is page or form.');
+    }
+
+    if (!isset($codes[$wanted])) {
+        return array('error' => 'language is one of: ' . implode(', ', array_keys($codes)) . '.');
+    }
+
+    $texts = $args['texts'] ?? array();
+    $texts = is_string($texts) ? json_decode($texts, true) : $texts;
+
+    if (!is_array($texts) || empty($texts)) {
+        return array('error' => 'texts is an object of text id => translation, the ids read_record gave.');
+    }
+
+    return array(
+        'type'   => $kind,
+        'action' => 'update',
+        'id'     => (int) ($args['id'] ?? 0),
+        'field'  => $wanted,
+        'value'  => $texts,
+        'reason' => (string) ($args['reason'] ?? ''),
+        'rule'   => (string) ($args['rule'] ?? ''),
+    );
+}
+
+/**
+ * The filter "Translation missing" on a source: some text of the record
+ * has no translation in one of the languages. Pure.
+ *
+ * @param array    $source    ws_assist_source_sql() row (translation: page | record)
+ * @param string[] $languages codes
+ * @return string SQL
+ */
+function ws_assist_tr_missing_sql($source, $languages)
+{
+    $languages = array_values(array_filter(array_map('strval', (array) $languages), 'strlen'));
+
+    if (empty($languages) || !in_array((string) ($source['translation'] ?? ''), array('page', 'record'), true)) {
+        return '0 = 1';
+    }
+
+    $owner = ($source['translation'] === 'record')
+        ? "u.owner_type = 'form_records' AND u.owner_id = forms.page_id AND u.field LIKE CONCAT('r', forms.id, ':%')"
+        : "u.owner_type IN ('page', 'page_seo') AND u.owner_id = page.page_id";
+    $parts = array();
+
+    foreach ($languages as $code) {
+        $parts[] = "NOT EXISTS (SELECT 1 FROM translations t WHERE t.string_id = u.string_id AND t.language = '" . e($code) . "')";
+    }
+
+    return "EXISTS (SELECT 1 FROM translation_uses u WHERE " . $owner . " AND (" . implode(' OR ', $parts) . "))";
+}
+
+/**
+ * The language tabs of a translation change in the drawer: one a language
+ * it writes, its source texts beside the assistant's, the first
+ * WS_ASSIST_TR_FOLD shown and the rest counted. Pure but for lang().
+ *
+ * @param array      $types  ws_change_types()
+ * @param string     $type
+ * @param array[]    $fields ws_ai_changes.fields (name, from, to)
+ * @param array|null $record ws_change_record()
+ * @param string     $source the source language's label
+ * @return array[]
+ */
+function ws_assist_tr_diff_tabs($types, $type, $fields, $record, $source)
+{
+    $tabs = array();
+
+    foreach ((array) $fields as $item) {
+        $name = (string) ($item['name'] ?? '');
+        $field = $types[$type]['fields'][$name] ?? null;
+
+        if (!$field) {
+            continue;
+        }
+
+        $code = substr((string) $field[3], 5);
+        $from = ws_assist_tr_map($item['from'] ?? array());
+        $to = ws_assist_tr_map($item['to'] ?? array());
+        $rows = array();
+
+        foreach (ws_assist_tr_changed($from, $to) as $id) {
+            $text = $record['__tr_sources'][$id]['text'] ?? '';
+            $rows[] = array('source' => ws_assist_diff_text($type, $name, array('long'), $text), 'text' => ws_assist_diff_text($type, $name, array('long'), $to[$id]), 'new' => ((string) ($from[$id] ?? '') === ''));
+        }
+
+        $new = count(array_filter($rows, function ($row) {
+            return $row['new'];
+        }));
+
+        $tabs[] = array(
+            'name'     => $name,
+            'label'    => lang(array('string' => 'Translation {var:1}', 'vars' => strtoupper($code))),
+            'count'    => count($rows),
+            'counted'  => ($new === count($rows)) ? lang(array('string' => '{var:1} new', 'vars' => $new)) : lang(array('string' => '{var:1} changed', 'vars' => count($rows))),
+            'texts'    => array_slice($rows, 0, WS_ASSIST_TR_FOLD),
+            'more'     => max(0, count($rows) - WS_ASSIST_TR_FOLD),
+            'source'   => (string) $source,
+            'language' => (string) $field[2],
+            'editable' => false,
+            'raw'      => '',
+            'long'     => true,
+        );
+    }
+
+    return $tabs;
+}
+
+/**
+ * A language tab's pane: "Source · <language>" beside "The assistant's
+ * translation · <language>", a text a line, "… N more" under each side.
+ * Pure but for lang().
+ *
+ * @param array  $tab ws_assist_tr_diff_tabs()
+ * @param string $id  the pane's id
+ * @param bool   $hidden
+ * @return string
+ */
+function ws_assist_tr_pane_html($tab, $id, $hidden)
+{
+    $side = function ($key, $mark) use ($tab) {
+        $html = '';
+
+        foreach ($tab['texts'] as $row) {
+            $html .= '<p class="ws-diff-line">' . ($mark ? '<ins>' . h($row[$key]) . '</ins>' : h($row[$key])) . '</p>';
+        }
+
+        if ($tab['more'] > 0) {
+            $html .= '<p class="pg-text-meta ws-diff-line">' . h($mark
+                ? lang(array('string' => '… {var:1} more', 'vars' => (int) $tab['more']))
+                : lang(array('string' => '… {var:1} more texts', 'vars' => (int) $tab['more']))) . '</p>';
+        }
+
+        return $html;
+    };
+
+    return '<div class="ws-diff-pane" role="tabpanel" id="' . h($id) . '" data-field="' . h($tab['name']) . '"' . ($hidden ? ' hidden' : '') . '>'
+        . '<div class="ws-diff-cols">'
+        . '<section class="ws-diff-col"><h6 class="pg-field-label">' . h(lang(array('string' => 'Source · {var:1}', 'vars' => $tab['source']))) . '</h6><div class="ws-diff-text">' . $side('source', false) . '</div></section>'
+        . '<section class="ws-diff-col"><h6 class="pg-field-label">' . h(lang(array('string' => 'The assistant\'s translation · {var:1}', 'vars' => $tab['language']))) . '</h6><div class="ws-diff-text">' . $side('text', true) . '</div></section>'
+        . '</div></div>';
+}
+
+/**
+ * A translation change's row on the work card: the title with the
+ * languages it writes ("Winter care · EN, DE"). Pure.
+ *
+ * @param string $title
+ * @param array  $change ws_ai_changes row
+ * @return string
+ */
+function ws_assist_tr_card_title($title, $change)
+{
+    $codes = array();
+
+    foreach ((array) json_decode((string) ($change['fields'] ?? ''), true) as $item) {
+        if (is_array($item) && ((string) ($item['name'] ?? '') !== '')) {
+            $codes[] = strtoupper((string) $item['name']);
+        }
+    }
+
+    return empty($codes) ? (string) $title : $title . ' · ' . implode(', ', array_unique($codes));
+}

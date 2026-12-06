@@ -240,7 +240,8 @@ $age_ladder = function ($id, $title, $lead, $class = 'py-5', $more = array()) us
 // School: School Year. The three terms side by side (pg-school-term), what
 // each brings and the word home at its end, the holiday after the first
 // two (pg-school-break), and summer school in the long holiday. The terms
-// rise one after another on view.
+// rise one after another on view; the foot links summer school and the
+// school calendar with the real dates.
 $school_year = function ($id, $class = 'py-5 bg-body-tertiary') use ($el, $heading, $para, $link, $icon, $span, $container, $searchable, $rise) {
     $term = function ($length, $title, $text, $items, $report, $rest) use ($el, $heading, $para, $icon, $span) {
         $highlights = array();
@@ -295,6 +296,7 @@ $school_year = function ($id, $class = 'py-5 bg-body-tertiary') use ($el, $headi
             $el('div', 'd-flex flex-column flex-sm-row align-items-sm-center justify-content-center gap-3 text-center', lang('Year Foot'), array(
                 $para(lang('In the long holiday, summer school is open to every child.'), 'small text-body-secondary mb-0'),
                 $link(lang('Summer School'), '{{page:programme_summer}}', 'btn btn-outline-primary rounded-pill px-4 text-nowrap'),
+                $link(lang('School Calendar'), '{{page:calendar}}', 'btn btn-link text-nowrap'),
             )),
         )),
     ), $searchable($id, lang('school year, terms, holidays, calendar, reports, parent meetings')));

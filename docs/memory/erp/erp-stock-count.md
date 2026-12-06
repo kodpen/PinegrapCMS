@@ -8,12 +8,11 @@ description: ERP stock count (4.100): scanning and corrections, applying it to p
 - Only stock-tracked products, in whole pieces. Counts are corrected by hand (`erp_stock_count_save()`; an empty box takes the product off). Statuses: open (counting), applied, cancelled; only an open count changes.
 
 ## What does applying do?
-- `erp_stock_count_apply()` sets `products.inventory_quantity` and `out_of_stock` for every product on the count, in one transaction, and keeps what the store had before on the line (`system_before`), so the difference stays on record. Products not counted are left as they are.
+- `erp_stock_count_apply()` sets `products.inventory_quantity` and `out_of_stock` for every product on the count, in one transaction, to `erp_stock_count_target()`: counted + (stock now - `scan_stock`), at least 0 (`erp-stock-count-scan-stock.md`). `system_before` is the stock just before the apply. Products not counted are left.
 - It writes no `erp_stock_moves` row: a shelf correction is not a purchase or a sale and carries no cost, so the average cost does not move.
 - Unlike the document flows, which change counts only after the commit (erp-stock-moves-and-cost.md), it writes `products` inside its transaction: on a `products` table still MyISAM (over the conversion limit) a failed apply keeps the rows it already set, the count stays open, and a second apply reads them as `system_before`.
 - A line whose product stopped tracking stock or became a bundle while the count was open is left alone (`erp_stock_count_line_skip()`): before, apply set an untracked product's stock and, at 0, marked it out of stock, which took it off the marketplaces. The screen marks such a line ("Stock not tracked" or "A bundle: its products are counted") with no difference, and warns how many were left after the apply.
 - With stock locations a decrease takes only what the default location holds (`commerce/stock-locations-total-writers.md`), so a product can end above its count. Apply returns those products (`above`) and the screen warns with `erp_stock_count_above_notice()`: counted / stock now, and to correct the other locations.
-- Sales or purchases made between a scan and the apply are undone by the apply: open issue #13161.
 - After the commit: `pg_marketplace_product_changed()` for each product whose stock changed, and the `erp.stock_count.applied` event (`line_count`, `changed`).
 
 ## How is the quantity beside a scan read?

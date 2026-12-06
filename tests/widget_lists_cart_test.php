@@ -82,3 +82,20 @@ function test_widget_lists_cart_link_end_to_end()
 	$out = $draw(array());
 	pg_assert_same(0, substr_count($out, 'class="line"'), 'an empty cart lists nothing');
 }
+
+// A cart in a market keeps its lines in the market's currency: the cart link
+// prints its subtotal and its mini cart inside the order's display, as the
+// cart widget does, or every amount is converted a second time.
+function test_widget_lists_cart_link_prints_in_the_cart_currency()
+{
+	$src = file_get_contents(dirname(__DIR__) . '/pinegrap/includes/fn/widgets_cart.php');
+	$start = strpos($src, 'function _render_system_widget_cart_link(');
+	pg_assert_true($start !== false, 'the cart link renderer');
+	$body = substr($src, $start);
+	$body = substr($body, 0, strpos($body, "\n}\n"));
+	$begin = strpos($body, 'pg_order_display_begin($order_id)');
+	pg_assert_true($begin !== false, 'the cart link draws the order in its currency');
+	pg_assert_true($begin < strpos($body, "'__cart_subtotal'"), 'before the subtotal is written');
+	pg_assert_true($begin < strpos($body, 'pg_sw_list_cart_read('), 'before the mini cart is read');
+	pg_assert_contains('pg_order_display_end(', $body, 'and ends the display');
+}
