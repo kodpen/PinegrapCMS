@@ -118,93 +118,111 @@ function pg_design_color_mode_apply($content, $mode)
     return ($head !== false) ? substr_replace($content, $script, $head, 0) : $content;
 }
 
-// Every built-in look, in the order they are offered. `preview` feeds the
-// small sample the editor draws on the look's card.
+// Every built-in look, in the order they are offered. `family` is its chip
+// in the theme picker (pg_design_look_families()); `preview` feeds the small
+// sample the editor draws on the look's card.
 function pg_design_looks()
 {
     return array(
         'modern-soft' => array(
             'name'        => lang('Modern Soft'),
+            'family'      => 'soft',
             'description' => lang('Rounded corners, soft shadows and roomy controls.'),
             'preview'     => array('radius' => 12, 'btn_radius' => 10, 'shadow' => 'soft', 'border' => 1, 'heading' => 'sans', 'weight' => 700, 'caps' => false),
         ),
         'modern-sharp' => array(
             'name'        => lang('Modern Sharp'),
+            'family'      => 'sharp',
             'description' => lang('Square corners, crisp lines and capital letters on the buttons.'),
             'preview'     => array('radius' => 0, 'btn_radius' => 0, 'shadow' => 'none', 'border' => 1, 'heading' => 'sans', 'weight' => 800, 'caps' => true),
         ),
         'minimal' => array(
             'name'        => lang('Minimal'),
+            'family'      => 'plain',
             'description' => lang('Hairlines, small corners and plenty of air.'),
             'preview'     => array('radius' => 6, 'btn_radius' => 5, 'shadow' => 'none', 'border' => 1, 'heading' => 'sans', 'weight' => 500, 'caps' => false),
         ),
         'corporate' => array(
             'name'        => lang('Corporate'),
+            'family'      => 'plain',
             'description' => lang('Measured corners, compact controls, made for information.'),
             'preview'     => array('radius' => 6, 'btn_radius' => 5, 'shadow' => 'crisp', 'border' => 1, 'heading' => 'sans', 'weight' => 600, 'caps' => false),
         ),
         'elegant' => array(
             'name'        => lang('Elegant'),
+            'family'      => 'serif',
             'description' => lang('Serif headings, fine lines and spaced capitals.'),
             'preview'     => array('radius' => 2, 'btn_radius' => 0, 'shadow' => 'none', 'border' => 1, 'heading' => 'serif', 'weight' => 400, 'caps' => true),
         ),
         'playful' => array(
             'name'        => lang('Playful'),
+            'family'      => 'soft',
             'description' => lang('Pill buttons, big round corners and coloured shadows.'),
             'preview'     => array('radius' => 20, 'btn_radius' => 99, 'shadow' => 'glow', 'border' => 0, 'heading' => 'rounded', 'weight' => 800, 'caps' => false),
         ),
         'bold' => array(
             'name'        => lang('Brutalist'),
+            'family'      => 'sharp',
             'description' => lang('Thick outlines, hard offset shadows and heavy type.'),
             'preview'     => array('radius' => 8, 'btn_radius' => 8, 'shadow' => 'hard', 'border' => 2, 'heading' => 'sans', 'weight' => 900, 'caps' => false),
         ),
         'editorial' => array(
             'name'        => lang('Editorial'),
+            'family'      => 'serif',
             'description' => lang('Magazine page: serif text, heavy headings, hairlines, square corners.'),
             'preview'     => array('radius' => 2, 'btn_radius' => 2, 'shadow' => 'none', 'border' => 1, 'heading' => 'serif', 'weight' => 800, 'caps' => false),
         ),
         'technical' => array(
             'name'        => lang('Technical'),
+            'family'      => 'sharp',
             'description' => lang('Monospace headings, square corners, thin outlines, capitals on the buttons.'),
             'preview'     => array('radius' => 0, 'btn_radius' => 0, 'shadow' => 'crisp', 'border' => 1, 'heading' => 'mono', 'weight' => 600, 'caps' => true),
         ),
         'organic' => array(
             'name'        => lang('Organic'),
+            'family'      => 'soft',
             'description' => lang('Rounded type, big soft corners, soft layered shadows, no card outline.'),
             'preview'     => array('radius' => 16, 'btn_radius' => 14, 'shadow' => 'soft', 'border' => 0, 'heading' => 'rounded', 'weight' => 700, 'caps' => false),
         ),
         'luxe' => array(
             'name'        => lang('Luxe'),
+            'family'      => 'serif',
             'description' => lang('Light serif headings, widely spaced capitals, deep shadows, slim lines.'),
             'preview'     => array('radius' => 4, 'btn_radius' => 0, 'shadow' => 'deep', 'border' => 1, 'heading' => 'serif', 'weight' => 300, 'caps' => true),
         ),
         'glass' => array(
             'name'        => lang('Glass'),
+            'family'      => 'soft',
             'description' => lang('Large corners, pill buttons, no outlines, deep layered shadows, grotesque headings.'),
             'preview'     => array('radius' => 14, 'btn_radius' => 99, 'shadow' => 'deep', 'border' => 0, 'heading' => 'grotesk', 'weight' => 600, 'caps' => false),
         ),
         'display' => array(
             'name'        => lang('Display Headlines'),
+            'family'      => 'soft',
             'description' => lang('Very light, large headings with tight letter spacing, large corners and soft depth.'),
             'preview'     => array('radius' => 20, 'btn_radius' => 99, 'shadow' => 'soft', 'border' => 0, 'heading' => 'sans', 'weight' => 200, 'caps' => false),
         ),
         'precision' => array(
             'name'        => lang('Precision'),
+            'family'      => 'sharp',
             'description' => lang('Flat and square: no shadows, thin type, widely spaced capitals on the buttons.'),
             'preview'     => array('radius' => 0, 'btn_radius' => 0, 'shadow' => 'none', 'border' => 1, 'heading' => 'sans', 'weight' => 300, 'caps' => true),
         ),
         'pill' => array(
             'name'        => lang('Pill'),
+            'family'      => 'soft',
             'description' => lang('Fully rounded buttons and fields, large card corners, one soft wide shadow, no lines.'),
             'preview'     => array('radius' => 22, 'btn_radius' => 99, 'shadow' => 'soft', 'border' => 0, 'heading' => 'sans', 'weight' => 700, 'caps' => false),
         ),
         'layered' => array(
             'name'        => lang('Layered'),
+            'family'      => 'soft',
             'description' => lang('Cards floating on a deep two-step shadow, rounded buttons, heavy headings.'),
             'preview'     => array('radius' => 18, 'btn_radius' => 14, 'shadow' => 'deep', 'border' => 0, 'heading' => 'sans', 'weight' => 800, 'caps' => false),
         ),
         'paper' => array(
             'name'        => lang('Paper'),
+            'family'      => 'serif',
             'description' => lang('Flat: firm lines in place of shadows, small corners, serif headings.'),
             'preview'     => array('radius' => 10, 'btn_radius' => 8, 'shadow' => 'none', 'border' => 2, 'heading' => 'serif', 'weight' => 600, 'caps' => false),
         ),
@@ -222,44 +240,118 @@ function pg_design_default_look()
 // the text dark (amber, silver). The palettes listed first also carry a
 // `paper` (the page and its soft surfaces) and an `accent` (badges, marks,
 // highlights; never a button or a link); they are offered before the older
-// two-colour ones, whose values and stylesheets stay as they are.
+// two-colour ones, whose values and stylesheets stay as they are. `tone` is
+// the palette's chip in the theme picker (pg_design_palette_tones()); it
+// writes nothing into the stylesheet.
 function pg_design_palettes()
 {
     return array(
-        'terracotta' => array('name' => lang('Terracotta'),      'primary' => '#a8492a', 'secondary' => '#2f3e46', 'paper' => '#fbf6f0', 'accent' => '#e9c46a'),
-        'olive'      => array('name' => lang('Olive Grove'),     'primary' => '#5a6b2f', 'secondary' => '#3a2e25', 'paper' => '#f8f6ec', 'accent' => '#d9a441'),
-        'ink-sand'   => array('name' => lang('Ink and Sand'),    'primary' => '#1f2933', 'secondary' => '#946026', 'paper' => '#f7f3ea', 'accent' => '#d1495b'),
-        'deep-teal'  => array('name' => lang('Deep Teal'),       'primary' => '#0b5563', 'secondary' => '#a84a1a', 'paper' => '#f1f8f8', 'accent' => '#f4b942'),
-        'plum'       => array('name' => lang('Plum'),            'primary' => '#6d2e5b', 'secondary' => '#2d3047', 'paper' => '#faf5f8', 'accent' => '#e0a458'),
-        'nordic'     => array('name' => lang('Nordic'),          'primary' => '#2e4a62', 'secondary' => '#4f6f66', 'paper' => '#f3f7f9', 'accent' => '#e07a5f'),
-        'rosewood'   => array('name' => lang('Rosewood'),        'primary' => '#a23b4a', 'secondary' => '#3d405b', 'paper' => '#fdf6f4', 'accent' => '#81b29a'),
-        'pine'       => array('name' => lang('Pine'),            'primary' => '#1f5c4a', 'secondary' => '#23302b', 'paper' => '#f2f8f4', 'accent' => '#e9b44c'),
-        'royal'      => array('name' => lang('Royal'),           'primary' => '#3a3fa8', 'secondary' => '#111827', 'paper' => '#f5f6fd', 'accent' => '#f2a65a'),
-        'clay-sky'   => array('name' => lang('Clay and Sky'),    'primary' => '#96553a', 'secondary' => '#2f6690', 'paper' => '#faf6f2', 'accent' => '#86bbd8'),
-        'warm-mono'  => array('name' => lang('Warm Mono'),       'primary' => '#262220', 'secondary' => '#7a6f66', 'paper' => '#f8f5f1', 'accent' => '#c8553d'),
-        'berry'      => array('name' => lang('Berry'),           'primary' => '#b0224f', 'secondary' => '#1b3a4b', 'paper' => '#fdf5f7', 'accent' => '#f6ae2d'),
-        'classic'    => array('name' => lang('Classic Blue'),    'primary' => '#2563eb', 'secondary' => '#475569'),
-        'ocean'      => array('name' => lang('Ocean'),           'primary' => '#0f766e', 'secondary' => '#1e3a8a'),
-        'emerald'    => array('name' => lang('Emerald'),         'primary' => '#047857', 'secondary' => '#1f2937'),
-        'forest'     => array('name' => lang('Forest'),          'primary' => '#3f6212', 'secondary' => '#78350f'),
-        'sunset'     => array('name' => lang('Sunset'),          'primary' => '#c2410c', 'secondary' => '#6b21a8'),
-        'coral'      => array('name' => lang('Coral'),           'primary' => '#e11d48', 'secondary' => '#0f766e'),
-        'lavender'   => array('name' => lang('Lavender'),        'primary' => '#7c3aed', 'secondary' => '#be185d'),
-        'midnight'   => array('name' => lang('Midnight'),        'primary' => '#1e3a8a', 'secondary' => '#b45309'),
-        'burgundy'   => array('name' => lang('Burgundy'),        'primary' => '#9f1239', 'secondary' => '#57534e'),
-        'amber'      => array('name' => lang('Amber'),           'primary' => '#d97706', 'secondary' => '#1c1917'),
-        'sky'        => array('name' => lang('Sky'),             'primary' => '#0369a1', 'secondary' => '#4338ca'),
-        'fuchsia'    => array('name' => lang('Fuchsia'),         'primary' => '#a21caf', 'secondary' => '#312e81'),
-        'graphite'   => array('name' => lang('Graphite'),        'primary' => '#18181b', 'secondary' => '#71717a'),
-        'aurora'     => array('name' => lang('Northern Lights'), 'primary' => '#4f46e5', 'secondary' => '#0e7490'),
-        'cobalt'     => array('name' => lang('Cobalt'),          'primary' => '#0047ab', 'secondary' => '#0f172a'),
-        'crimson'    => array('name' => lang('Crimson'),         'primary' => '#b91c1c', 'secondary' => '#1f2937'),
-        'sage'       => array('name' => lang('Sage'),            'primary' => '#4a6b53', 'secondary' => '#9a3412'),
-        'cocoa'      => array('name' => lang('Cocoa'),           'primary' => '#6f4e37', 'secondary' => '#0f766e'),
-        'steel'      => array('name' => lang('Steel'),           'primary' => '#3e5c76', 'secondary' => '#0f766e'),
-        'onyx'       => array('name' => lang('Onyx'),            'primary' => '#0b0b0f', 'secondary' => '#0062ff'),
-        'silver'     => array('name' => lang('Silver'),          'primary' => '#c4c8d0', 'secondary' => '#16171c'),
-        'electric'   => array('name' => lang('Electric Blue'),   'primary' => '#0062ff', 'secondary' => '#a1a6b0'),
+        'terracotta' => array('name' => lang('Terracotta'),      'tone' => 'warm', 'primary' => '#a8492a', 'secondary' => '#2f3e46', 'paper' => '#fbf6f0', 'accent' => '#e9c46a'),
+        'olive'      => array('name' => lang('Olive Grove'),     'tone' => 'nature', 'primary' => '#5a6b2f', 'secondary' => '#3a2e25', 'paper' => '#f8f6ec', 'accent' => '#d9a441'),
+        'ink-sand'   => array('name' => lang('Ink and Sand'),    'tone' => 'neutral', 'primary' => '#1f2933', 'secondary' => '#946026', 'paper' => '#f7f3ea', 'accent' => '#d1495b'),
+        'deep-teal'  => array('name' => lang('Deep Teal'),       'tone' => 'cool', 'primary' => '#0b5563', 'secondary' => '#a84a1a', 'paper' => '#f1f8f8', 'accent' => '#f4b942'),
+        'plum'       => array('name' => lang('Plum'),            'tone' => 'purple', 'primary' => '#6d2e5b', 'secondary' => '#2d3047', 'paper' => '#faf5f8', 'accent' => '#e0a458'),
+        'nordic'     => array('name' => lang('Nordic'),          'tone' => 'cool', 'primary' => '#2e4a62', 'secondary' => '#4f6f66', 'paper' => '#f3f7f9', 'accent' => '#e07a5f'),
+        'rosewood'   => array('name' => lang('Rosewood'),        'tone' => 'warm', 'primary' => '#a23b4a', 'secondary' => '#3d405b', 'paper' => '#fdf6f4', 'accent' => '#81b29a'),
+        'pine'       => array('name' => lang('Pine'),            'tone' => 'nature', 'primary' => '#1f5c4a', 'secondary' => '#23302b', 'paper' => '#f2f8f4', 'accent' => '#e9b44c'),
+        'royal'      => array('name' => lang('Royal'),           'tone' => 'cool', 'primary' => '#3a3fa8', 'secondary' => '#111827', 'paper' => '#f5f6fd', 'accent' => '#f2a65a'),
+        'clay-sky'   => array('name' => lang('Clay and Sky'),    'tone' => 'warm', 'primary' => '#96553a', 'secondary' => '#2f6690', 'paper' => '#faf6f2', 'accent' => '#86bbd8'),
+        'warm-mono'  => array('name' => lang('Warm Mono'),       'tone' => 'neutral', 'primary' => '#262220', 'secondary' => '#7a6f66', 'paper' => '#f8f5f1', 'accent' => '#c8553d'),
+        'berry'      => array('name' => lang('Berry'),           'tone' => 'warm', 'primary' => '#b0224f', 'secondary' => '#1b3a4b', 'paper' => '#fdf5f7', 'accent' => '#f6ae2d'),
+        'classic'    => array('name' => lang('Classic Blue'),    'tone' => 'cool', 'primary' => '#2563eb', 'secondary' => '#475569'),
+        'ocean'      => array('name' => lang('Ocean'),           'tone' => 'cool', 'primary' => '#0f766e', 'secondary' => '#1e3a8a'),
+        'emerald'    => array('name' => lang('Emerald'),         'tone' => 'nature', 'primary' => '#047857', 'secondary' => '#1f2937'),
+        'forest'     => array('name' => lang('Forest'),          'tone' => 'nature', 'primary' => '#3f6212', 'secondary' => '#78350f'),
+        'sunset'     => array('name' => lang('Sunset'),          'tone' => 'warm', 'primary' => '#c2410c', 'secondary' => '#6b21a8'),
+        'coral'      => array('name' => lang('Coral'),           'tone' => 'warm', 'primary' => '#e11d48', 'secondary' => '#0f766e'),
+        'lavender'   => array('name' => lang('Lavender'),        'tone' => 'purple', 'primary' => '#7c3aed', 'secondary' => '#be185d'),
+        'midnight'   => array('name' => lang('Midnight'),        'tone' => 'cool', 'primary' => '#1e3a8a', 'secondary' => '#b45309'),
+        'burgundy'   => array('name' => lang('Burgundy'),        'tone' => 'warm', 'primary' => '#9f1239', 'secondary' => '#57534e'),
+        'amber'      => array('name' => lang('Amber'),           'tone' => 'warm', 'primary' => '#d97706', 'secondary' => '#1c1917'),
+        'sky'        => array('name' => lang('Sky'),             'tone' => 'cool', 'primary' => '#0369a1', 'secondary' => '#4338ca'),
+        'fuchsia'    => array('name' => lang('Fuchsia'),         'tone' => 'purple', 'primary' => '#a21caf', 'secondary' => '#312e81'),
+        'graphite'   => array('name' => lang('Graphite'),        'tone' => 'neutral', 'primary' => '#18181b', 'secondary' => '#71717a'),
+        'aurora'     => array('name' => lang('Northern Lights'), 'tone' => 'cool', 'primary' => '#4f46e5', 'secondary' => '#0e7490'),
+        'cobalt'     => array('name' => lang('Cobalt'),          'tone' => 'cool', 'primary' => '#0047ab', 'secondary' => '#0f172a'),
+        'crimson'    => array('name' => lang('Crimson'),         'tone' => 'warm', 'primary' => '#b91c1c', 'secondary' => '#1f2937'),
+        'sage'       => array('name' => lang('Sage'),            'tone' => 'nature', 'primary' => '#4a6b53', 'secondary' => '#9a3412'),
+        'cocoa'      => array('name' => lang('Cocoa'),           'tone' => 'warm', 'primary' => '#6f4e37', 'secondary' => '#0f766e'),
+        'steel'      => array('name' => lang('Steel'),           'tone' => 'cool', 'primary' => '#3e5c76', 'secondary' => '#0f766e'),
+        'onyx'       => array('name' => lang('Onyx'),            'tone' => 'neutral', 'primary' => '#0b0b0f', 'secondary' => '#0062ff'),
+        'silver'     => array('name' => lang('Silver'),          'tone' => 'neutral', 'primary' => '#c4c8d0', 'secondary' => '#16171c'),
+        'electric'   => array('name' => lang('Electric Blue'),   'tone' => 'cool', 'primary' => '#0062ff', 'secondary' => '#a1a6b0'),
+    );
+}
+
+// The look families of the theme picker, in the order of their chips; "No
+// theme" (the empty key) sits last under `plain`.
+function pg_design_look_families()
+{
+    return array(
+        'soft'  => lang('Soft'),
+        'sharp' => lang('Sharp'),
+        'serif' => lang('Classic'),
+        'plain' => lang('Plain'),
+    );
+}
+
+// The palette tones of the theme picker, in the order of their chips;
+// "Bootstrap" (the empty key) sits last under `cool`.
+function pg_design_palette_tones()
+{
+    return array(
+        'warm'    => lang('Warm'),
+        'nature'  => lang('Nature'),
+        'cool'    => lang('Cool'),
+        'purple'  => lang('Purple'),
+        'neutral' => lang('Neutral'),
+    );
+}
+
+// The family and the tone of the empty keys: "No theme" and "Bootstrap".
+function pg_design_theme_empty_places()
+{
+    return array('family' => 'plain', 'tone' => 'cool');
+}
+
+// The ready themes of the theme picker, look then palette, in the order they
+// are offered: no look and no palette twice.
+function pg_design_theme_pairs()
+{
+    return array(
+        array('look' => 'modern-soft', 'palette' => 'classic'),
+        array('look' => 'organic',     'palette' => 'pine'),
+        array('look' => 'display',     'palette' => 'onyx'),
+        array('look' => 'luxe',        'palette' => 'plum'),
+        array('look' => 'bold',        'palette' => 'amber'),
+        array('look' => 'minimal',     'palette' => 'nordic'),
+        array('look' => 'elegant',     'palette' => 'terracotta'),
+        array('look' => 'editorial',   'palette' => 'ink-sand'),
+        array('look' => 'technical',   'palette' => 'graphite'),
+        array('look' => 'playful',     'palette' => 'coral'),
+        array('look' => 'corporate',   'palette' => 'steel'),
+        array('look' => 'glass',       'palette' => 'aurora'),
+    );
+}
+
+// The colours a palette's card shows when drawn dark, as its stylesheet's
+// dark block writes them: the primary and secondary as text and lines on
+// the dark surfaces (--pg-*-fg), the paper as Bootstrap's dark body (the
+// dark block gives var(--bs-body-bg)) and the accent unchanged. '' where
+// the palette has no paper or accent. False for a colour that is not a hex.
+function pg_design_palette_dark_colors($primary, $secondary, $paper = '', $accent = '')
+{
+    $p = _pg_theme_rgb($primary);
+    $s = _pg_theme_rgb($secondary);
+    if (!$p || !$s) return false;
+    list(, $pd) = _pg_theme_role('primary', $p);
+    list(, $sd) = _pg_theme_role('secondary', $s);
+    $ac = ((string)$accent !== '') ? _pg_theme_rgb($accent) : null;
+    return array(
+        'primary'   => $pd['--pg-primary-fg'],
+        'secondary' => $sd['--pg-secondary-fg'],
+        'paper'     => ((string)$paper !== '') ? '#212529' : '',
+        'accent'    => $ac ? _pg_theme_hex($ac) : '',
     );
 }
 
@@ -472,13 +564,16 @@ function pg_design_theme_catalog()
 {
     $looks = array();
     foreach (pg_design_looks() as $key => $l) {
-        $looks[] = array('key' => $key, 'name' => $l['name'], 'description' => $l['description'],
+        $looks[] = array('key' => $key, 'name' => $l['name'], 'family' => $l['family'], 'description' => $l['description'],
                          'preview' => $l['preview'], 'url' => pg_design_theme_url('looks/' . $key . '.css'));
     }
     $palettes = array();
     foreach (pg_design_palettes() as $key => $p) {
-        $palettes[] = array('key' => $key, 'name' => $p['name'], 'primary' => $p['primary'], 'secondary' => $p['secondary'],
-                            'paper' => isset($p['paper']) ? $p['paper'] : '', 'accent' => isset($p['accent']) ? $p['accent'] : '',
+        $paper  = isset($p['paper']) ? $p['paper'] : '';
+        $accent = isset($p['accent']) ? $p['accent'] : '';
+        $palettes[] = array('key' => $key, 'name' => $p['name'], 'tone' => $p['tone'], 'primary' => $p['primary'], 'secondary' => $p['secondary'],
+                            'paper' => $paper, 'accent' => $accent,
+                            'dark' => pg_design_palette_dark_colors($p['primary'], $p['secondary'], $paper, $accent),
                             'url' => pg_design_theme_url('palettes/' . $key . '.css'));
     }
     $custom_looks = array();
@@ -489,9 +584,11 @@ function pg_design_theme_catalog()
     }
     $custom_palettes = array();
     foreach (pg_design_theme_files('palette') as $f) {
+        $primary   = isset($f['meta']['primary']) ? (string)$f['meta']['primary'] : '';
+        $secondary = isset($f['meta']['secondary']) ? (string)$f['meta']['secondary'] : '';
         $custom_palettes[] = array('key' => 'file-' . $f['id'], 'name' => $f['name'], 'url' => $f['url'],
-                                   'primary' => isset($f['meta']['primary']) ? (string)$f['meta']['primary'] : '',
-                                   'secondary' => isset($f['meta']['secondary']) ? (string)$f['meta']['secondary'] : '');
+                                   'primary' => $primary, 'secondary' => $secondary,
+                                   'dark' => pg_design_palette_dark_colors($primary, $secondary));
     }
     return array(
         'ready'          => pg_design_look_ready(),
@@ -505,6 +602,29 @@ function pg_design_theme_catalog()
         'bootstrap'      => pg_design_bootstrap_colors(),
         'defaultLook'    => pg_design_default_look(),
         'lookControls'   => pg_design_look_controls(),
+    ) + pg_design_theme_picker_lists();
+}
+
+// A key => label list as an ordered list of {key, name}, for a script.
+function _pg_design_theme_chips($list)
+{
+    $out = array();
+    foreach ($list as $key => $name) $out[] = array('key' => $key, 'name' => $name);
+    return $out;
+}
+
+// What the theme picker adds to the catalogue: the family and tone chips in
+// order, where the empty keys sit, Bootstrap's dark colours and the ready
+// pairs.
+function pg_design_theme_picker_lists()
+{
+    $bs = pg_design_bootstrap_colors();
+    return array(
+        'families'      => _pg_design_theme_chips(pg_design_look_families()),
+        'tones'         => _pg_design_theme_chips(pg_design_palette_tones()),
+        'emptyPlaces'   => pg_design_theme_empty_places(),
+        'bootstrapDark' => pg_design_palette_dark_colors($bs['primary'], $bs['secondary']),
+        'pairs'         => pg_design_theme_pairs(),
     );
 }
 
