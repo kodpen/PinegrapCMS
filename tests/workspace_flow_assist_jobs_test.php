@@ -137,7 +137,7 @@ function test_workspace_flow_assist_jobs_tools()
 		return $tool['function']['name'];
 	}, ws_assist_tools(array('form'), array()));
 
-	pg_assert_same(array('answer', 'fail', 'search_records', 'read_record', 'propose_change', 'ask_question'), $names, 'no channel, task, flow, page design or MCP tool');
+	pg_assert_same(array('answer', 'fail', 'search_records', 'read_record', 'propose_change', 'ask_question', 'read_outside_source'), $names, 'no channel, task, flow or page design tool; outside sources through one tool');
 
 	pg_assert_false(in_array('propose_change', $reads, true), 'a box that only reads gets no proposing tool');
 

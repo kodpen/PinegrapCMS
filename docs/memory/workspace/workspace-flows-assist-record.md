@@ -13,6 +13,7 @@ description: Job record of the flow box "Complete with an assistant" in the run 
 
 ## How is a log line said?
 - Values are kept, sentences made at read time (`ws_assist_record_sentence()`): Job started, Memory read (titles the reader may read), "[n/N] Record read", "[a–b/N] Skipped" (skips in a row are one row), Change proposed, Outside its permission (wanted to read / change / work on another record, not done), Question asked, Waiting for a decision, The change was applied / dismissed, Closed unanswered, Not applied at once, The change was undone, Stopped, Failed, Job ended.
+- Source read: `workspace-flows-assist-outside.md`.
 - Undo this run in the foot: `workspace-flows-assist-applies.md`.
 - Tones (`ws_assist_record_tile()`): refused rose, question violet, proposed amber, applied teal, started violet, failed rose; the rest quiet.
 - A folded line (`{folded: n}`) reads "N records read or skipped, folded" with the folded lines' tokens.

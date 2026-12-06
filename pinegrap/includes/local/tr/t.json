@@ -2587,6 +2587,7 @@
     "The assistant's job failed: {var:1}": "Asistanın işi başarısız oldu: {var:1}",
     "The assistant's job gave no result.": "Asistanın işi sonuç vermedi.",
     "The assistant's last answer": "Asistanın son cevabı",
+    "The assistant's own search, if it has one": "Asistanın kendi araması, varsa",
     "The assistant's proposal": "Asistanın önerisi",
     "The assistant's tokens ran out.": "Asistanın token hakkı bitti.",
     "The assistants are connected in the Workspace, which is switched off.": "Asistanlar Çalışma Alanı'ndan bağlanır; Çalışma Alanı kapalı.",

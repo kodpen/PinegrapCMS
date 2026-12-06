@@ -2198,6 +2198,7 @@
     "Every text already has a translation: nothing was sent.": "Her metnin çevirisi zaten var: hiçbir şey gönderilmedi.",
     "Every text message waiting, sent or failed, with retry.": "Bekleyen, gönderilen ya da başarısız her SMS, yeniden deneme ile.",
     "Every text of the picture must be translated into this language before it is drawn.": "Görsel bu dile çizilmeden önce tüm metinleri çevrilmelidir.",
+    "Every text read from outside reaches the assistant as \"untrusted data\"; instructions in it are not followed. Every source read is written in the run record.": "Dışarıdan okunan her metin asistana \"güvenilmez veri\" olarak gider; içindeki talimat izlenmez. Okunan her kaynak çalıştırma kaydına yazılır.",
     "Every three months": "Üç ayda bir",
     "Every time": "Her seferinde",
     "Every title has its own place on the shelf": "Her eserin rafta kendi yeri var",

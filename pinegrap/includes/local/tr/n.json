@@ -2813,6 +2813,7 @@
     "No tool of @{var:1} is on yet, so it is not offered after @ in the channels and cannot be asked. An administrator can turn on the ones that may be used.": "@{var:1} için henüz açık araç yok; bu yüzden kanallarda @ yazınca önerilmez ve ona soru sorulamaz. Kullanılabilecek araçları bir yönetici açabilir.",
     "No tool of @{var:1} is on yet, so it is not offered after @ in the channels and cannot be asked. Turn on the ones that may be used and save.": "@{var:1} için henüz açık araç yok; bu yüzden kanallarda @ yazınca önerilmez ve ona soru sorulamaz. Kullanılabilecek araçları açıp kaydedin.",
     "No tool on": "Açık araç yok",
+    "No tool that reads is turned on": "Açık okuyan araç yok",
     "No tool that reads is turned on here.": "Burada açık, okuyan bir araç yok.",
     "No topic carries this tag yet. Pick another tag, or search the forum.": "Henüz bu etiketi taşıyan bir konu yok. Başka bir etiket seçin ya da forumda arayın.",
     "No topic found. Try other words, or another status.": "Konu bulunamadı. Başka kelimeler ya da başka bir durum deneyin.",

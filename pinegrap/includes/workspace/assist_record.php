@@ -54,6 +54,7 @@ function ws_assist_record_tile($kind, $values)
         'stopped'     => array('bi-stop-circle', ''),
         'failed'      => array('bi-exclamation-triangle', 'rose'),
         'ended'       => array('bi-flag', ''),
+        'source_read' => array('bi-link-45deg', ''),
     );
     $tile = $tiles[$kind] ?? array('bi-dot', '');
 
@@ -296,9 +297,41 @@ function ws_assist_record_sentence($line, $context)
             }
 
             return array('text' => lang('Job ended'), 'detail' => $detail);
+
+        case 'source_read': return ws_assist_record_source_read($values);
     }
 
     return array('text' => (string) ($line['kind'] ?? ''), 'detail' => array());
+}
+
+/**
+ * The line of a read from outside (assist_outside.php): "Source read" with
+ * the address or the server and tool, its size and that it was handed over
+ * as untrusted data; a refused one "Outside its permission". Pure but for
+ * lang().
+ *
+ * @param array $values source, name, bytes, cut, refused
+ * @return array text, detail
+ */
+function ws_assist_record_source_read($values)
+{
+    $name = (string) ($values['name'] ?? '');
+
+    if ((string) ($values['refused'] ?? '') !== '') {
+        return array('text' => lang('Outside its permission'), 'detail' => array(lang(array('string' => 'wanted to read {var:1}', 'vars' => $name)), lang('not done')));
+    }
+
+    $bytes = (int) ($values['bytes'] ?? 0);
+    $size = function_exists('pg_format_number') ? pg_format_number($bytes / 1024, 1) : number_format($bytes / 1024, 1);
+    $detail = array($name, lang(array('string' => '{var:1} KB', 'vars' => $size)));
+
+    if (!empty($values['cut'])) {
+        $detail[] = lang('the rest did not fit');
+    }
+
+    $detail[] = lang('untrusted data');
+
+    return array('text' => lang('Source read'), 'detail' => $detail);
 }
 
 /**

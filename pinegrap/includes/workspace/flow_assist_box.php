@@ -218,6 +218,12 @@ function ws_step_assist_normalize($config)
         'deciders'    => ws_step_assist_deciders_normalize($config['deciders'] ?? null),
         'on_close'    => (($config['on_close'] ?? '') === 'apply') ? 'apply' : 'dismiss',
         'partial'     => (($config['partial'] ?? '') === 'none') ? 'none' : 'go',
+        // "Sources it may look at" (assist_outside.php): the web addresses
+        // its job may read, the MCP servers whose reading tools it is given,
+        // the assistant's own web search.
+        'web'         => ws_assist_outside_web_normalize($config['web'] ?? null),
+        'mcp'         => ws_assist_outside_mcp_normalize($config['mcp'] ?? null),
+        'web_search'  => $flag($config['web_search'] ?? null, false),
     );
 }
 
@@ -533,6 +539,8 @@ function ws_step_assist_form($viewer)
         'look_days'   => WS_ASSIST_LOOK_DAYS_DEFAULT,
         // The Permissions tab: areas, levels, presets, the site's list.
         'permissions' => ws_assist_areas_offer($viewer),
+        // "Sources it may look at" on the Job tab (assist_outside.php).
+        'outside'     => ws_assist_outside_offer(),
     );
 }
 
