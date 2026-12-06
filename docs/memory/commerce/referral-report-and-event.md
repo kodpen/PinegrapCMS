@@ -6,7 +6,7 @@ module: referral_report
 
 ## Where is the report and who sees it?
 - Visitors menu, the Order Reports group: "Referrals Report" (`view_referral_report.php`), under `validate_ecommerce_report_access()` like the Customers Report. No new permission column. The link shows whether the programme is on; with it off the screen says so and still counts past rewards.
-- Top referrers' names (and the link to the contact) only for a reader who passes `validate_contacts_access($user, true)`; others see rank and figures with "Names are shown to users who may manage contacts."
+- Top referrers' names only for a reader who passes `validate_contacts_access($user, true)`; others see rank and figures with "Names are shown to users who may manage contacts." Each name and its link to the contact only when `pg_can_open_contact()` admits the reader and the contact is still there, else "Name not shown" unlinked (`pg_referral_report_name_cell()`, bug hunt 2026-12-06).
 - Help topic `commerce-cont#referrals-report`: the section is not written on pinegrap.com yet.
 
 ## What does it count?
