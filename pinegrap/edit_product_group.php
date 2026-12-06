@@ -801,6 +801,13 @@ if (!$_POST) {
         // cascade over its sub-groups and products again.
         $status_change = pg_product_group_form_status_change($_POST['enabled'] ?? null, $old_enabled);
 
+        // The SEO analysis reads enabled as "searchable". This UPDATE writes
+        // the group's enabled before update_product_group_status() runs, so
+        // the cascade finds the group already switched and does not mark it.
+        if ($status_change !== '') {
+            $sql_seo_analysis_current = "seo_analysis_current = '0',";
+        }
+
         // The first picked image is the cover; the rest are stored apart.
         list($cover_image, $more_group_images) = pg_product_group_form_images(pg_pb_selected_images());
         $sql_imagename = "image_name = '" . escape($cover_image) . "',";

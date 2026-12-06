@@ -157,3 +157,18 @@ function test_product_group_form_edit_save_cascades_only_a_real_change()
 	pg_assert_true(strpos($source, "if ((\$_POST['enabled'] ?? '') != \$old_enabled)") === false, 'no loose string comparison');
 	pg_assert_contains("enabled = '\" . ((\$status_change !== '') ? (int) (\$status_change === 'enabled') : (int) \$old_enabled) . \"',", $source);
 }
+
+function test_product_group_form_edit_switch_marks_group_seo_stale()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_product_group.php');
+
+	// The save writes the group's enabled before update_product_group_status()
+	// reads it, so the cascade sees no change on the group itself and its
+	// SEO score, which reads enabled, stayed marked current.
+	$change = strpos($source, '$status_change = pg_product_group_form_status_change(');
+	$mark = strpos($source, "if (\$status_change !== '') {\n            \$sql_seo_analysis_current = \"seo_analysis_current = '0',\";");
+	$update = strpos($source, 'UPDATE product_groups SET');
+
+	pg_assert_true($change !== false && $mark !== false && $change < $mark, 'a status change marks the score stale');
+	pg_assert_true($update !== false && $mark < $update, 'before the UPDATE');
+}
