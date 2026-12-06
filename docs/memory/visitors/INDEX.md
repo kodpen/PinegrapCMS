@@ -42,6 +42,7 @@
 - search-console-screen-messages.md: Google Search Console screen and dashboard cards: when the tiles compare with the period before, and the messages its link, download and sitemap buttons leave
 - seo-impact-window-days.md: The SEO screens' recent-views column starts its window with pg_seo_impact_since(): calendar days, not 86400-second blocks, so a clock change does not move the first day.
 - seo-link-graph-self-links.md: SEO link graph: a page's link to itself is neither an incoming link nor a click-path step, so a page only its own menu item links to is an orphan
+- seo-link-router-parity.md: SEO link graph beyond the name lookup: short links the router skips, * patterns, archived or binned pages and files, a path after a custom-layout page, the home page never orphan
 - seo-record-audit-rows.md: Where a record's SEO audit is stored (seo_record, kind record in seo_issue and seo_link, step 11.0.311) and what clears it when the record is deleted for good
 - seo-record-pass.md: SEO pass over public records (blog posts, collections): which records, the order in the budget, the stale mark on save, the four-group score, the clean-up
 - seo-record-screens.md: Where a record's SEO audit shows in the panel: the Edit Submitted Form SEO card, the Submitted Forms score column, the dashboard SEO health card, Visitors "Pages and Google", seo_score in the API

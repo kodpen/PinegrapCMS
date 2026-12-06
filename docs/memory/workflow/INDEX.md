@@ -237,6 +237,7 @@
 - bug-hunt-areas-feedback-followup.md: Bug hunt of what follows a survey answer (includes/fn/feedback_followup.php, 2026-12-06): faults fixed, what was read clean, what was left
 - bug-hunt-areas-feedback-report.md: Bug hunt of the survey results report (includes/fn/feedback_report.php, 2026-12-05, #13816): the fault fixed, what was read clean, what was left
 - bug-hunt-areas-feedback-sends.md: Bug hunt of the satisfaction survey sends (includes/fn/feedback_sends.php, 2026-12-05, #13692): faults fixed, what was read clean
+- bug-hunt-areas-feedback-surveys.md: Bug hunt of the survey settings (includes/fn/feedback_surveys.php, 2026-12-06): faults fixed, what was read clean, what was left
 - bug-hunt-areas-figma-canva-starts.md: The bug hunt of the Figma and Canva starts of the New design window (hunt 57, 2026-11-25): what was given, what was found and fixed, what read clean, issues opened
 - bug-hunt-areas-figma-converter.md: The bug hunt of the Figma converter (includes/fn/figma_import.php, 2026-12-06): what was read, the seven faults fixed in PR #13987, what was left and why
 - bug-hunt-areas-file-manager-permissions.md: Bug hunt 53, File Manager permissions (2026-11-24, PR #11492): who sees, moves, renames and deletes a file or folder, the Recycle Bin, design files, path checks; three faults fixed
@@ -454,6 +455,7 @@
 - bug-hunt-areas-security-scan.md: The bug hunt in the Security Scan (built in #11425 to #11672, SC1 to SC9), PR #11777: the faults fixed, what was read clean and what was seen and left [decision: here]
 - bug-hunt-areas-sendcloud.md: Sendcloud label driver bug hunt (2026-12-05): label paper size, tracking event choice and recipient state code fixed; read clean against the v3 OpenAPI files; what was left
 - bug-hunt-areas-sends-calendar.md: Bug hunt of Communication › Sends › Calendar (area 84, 2026-12-04): no fault found, what was read clean and why the pointers given were not faults
+- bug-hunt-areas-seo-links.md: Bug hunt of the SEO internal link graph (seo_links.php, link_resolve.php), 2026-12-06: the six faults it fixed and what read clean
 - bug-hunt-areas-seo-meta-output.md: Bug hunt of what a page puts in its head (area 47, 2026-11-24): six faults fixed in the hunt's PR (#11459), what was read clean, what is left as it is
 - bug-hunt-areas-settings-ecommerce-accounting.md: Bug hunt of Site Settings › Ecommerce and › Accounting after their tidy rounds (2026-11-27, PR #12037): what was read, the two faults fixed, what read clean
 - bug-hunt-areas-settings-layout.md: Bug hunt of the Site Settings layout (2026-12-01): every pane against the registry, a setting in two places, what a pane shows after a save; the three faults fixed, what read clean
