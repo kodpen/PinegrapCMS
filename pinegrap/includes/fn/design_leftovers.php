@@ -79,8 +79,10 @@ function pg_design_leftover_refs($json)
  * outside the design places. Pure.
  *
  * @param string $template_id  the design's style_template
- * @param array  $design_trees tree JSON of the design's pages, binned ones too
- * @param array  $other_trees  tree JSON of every other page, binned ones too
+ * @param array  $design_trees the design's pages, binned ones too: each its
+ *                             tree JSON, or the id set
+ *                             pg_design_leftover_refs() read from it
+ * @param array  $other_trees  every other page, binned ones too, the same way
  * @param array  $rows         id => shared_components row (id, category,
  *                             system_region_config, tree_json): every row
  *                             that is marked or places another
@@ -97,10 +99,19 @@ function pg_design_leftover_components($template_id, $design_trees, $other_trees
     }
     if (!$marked) return array();
 
-    $refs_of = function ($id) use ($rows) {
-        $refs = isset($rows[$id]['tree_json']) ? pg_design_leftover_refs($rows[$id]['tree_json']) : array();
-        unset($refs[$id]);
-        return $refs;
+    // Each row's tree is read once: the passes below go over the rows again
+    // and again.
+    $row_refs = array();
+    foreach ($rows as $id => $row) {
+        $refs = isset($row['tree_json']) ? pg_design_leftover_refs($row['tree_json']) : array();
+        unset($refs[(int)$id]);
+        $row_refs[(int)$id] = $refs;
+    }
+    $refs_of = function ($id) use ($row_refs) {
+        return isset($row_refs[$id]) ? $row_refs[$id] : array();
+    };
+    $page_refs = function ($tree) {
+        return is_array($tree) ? $tree : pg_design_leftover_refs($tree);
     };
 
     // What the design reaches: its pages' marked rows, then the marked rows
@@ -108,7 +119,7 @@ function pg_design_leftover_components($template_id, $design_trees, $other_trees
     $take = array();
     $queue = array();
     foreach ((array)$design_trees as $json) {
-        foreach (pg_design_leftover_refs($json) as $sid => $_) {
+        foreach ($page_refs($json) as $sid => $_) {
             if (isset($marked[$sid]) && !isset($take[$sid])) { $take[$sid] = true; $queue[] = $sid; }
         }
     }
@@ -123,7 +134,7 @@ function pg_design_leftover_components($template_id, $design_trees, $other_trees
     // dropped from the set may hold others, so the rows are gone over again
     // until nothing more is dropped.
     $outside = array();
-    foreach ((array)$other_trees as $json) $outside += pg_design_leftover_refs($json);
+    foreach ((array)$other_trees as $json) $outside += $page_refs($json);
     foreach ((array)$shown as $sid) {
         if ((int)$sid > 0) $outside[(int)$sid] = true;
     }
@@ -133,9 +144,9 @@ function pg_design_leftover_components($template_id, $design_trees, $other_trees
     do {
         $dropped = false;
         $held = array();
-        foreach (array_keys($rows) as $id) {
-            if (isset($take[(int)$id])) continue;
-            $held += $refs_of((int)$id);
+        foreach ($row_refs as $id => $refs) {
+            if (isset($take[$id])) continue;
+            $held += $refs;
         }
         foreach (array_keys($take) as $sid) {
             if (isset($held[$sid])) { unset($take[$sid]); $dropped = true; }
@@ -303,10 +314,16 @@ function pg_design_leftovers_plan($style_ids)
     if (!$templates) return $out;
 
     $tree_expr = pg_page_tree_sql_expr();
-    $trees = db_items(
+    // Each page tree is read once, into the ids it places, whatever number
+    // of designs is asked about (the designs home asks for all of them).
+    $trees = array();
+    foreach ((array)db_items(
         "SELECT page.page_style, " . $tree_expr . " AS tree FROM page
          LEFT JOIN style ON page.page_style = style.style_id
-         WHERE " . $tree_expr . " LIKE '%sharedId%'");
+         WHERE " . $tree_expr . " LIKE '%sharedId%'") as $t) {
+        $refs = pg_design_leftover_refs($t['tree']);
+        if ($refs) $trees[] = array('style' => (int)$t['page_style'], 'refs' => $refs);
+    }
     $rows = array();
     foreach ((array)db_items(
         "SELECT id, category, system_region_config, tree_json FROM shared_components
@@ -336,8 +353,8 @@ function pg_design_leftovers_plan($style_ids)
     foreach ($templates as $sid => $tpl_id) {
         $mine = array();
         $other = array();
-        foreach ((array)$trees as $t) {
-            if ((int)$t['page_style'] === $sid) $mine[] = (string)$t['tree']; else $other[] = (string)$t['tree'];
+        foreach ($trees as $t) {
+            if ($t['style'] === $sid) $mine[] = $t['refs']; else $other[] = $t['refs'];
         }
         $out[$sid]['components'] = pg_design_leftover_components($tpl_id, $mine, $other, $rows, $shown);
 

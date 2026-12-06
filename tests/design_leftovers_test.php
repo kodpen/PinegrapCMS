@@ -193,3 +193,21 @@ function test_design_leftovers_a_component_a_pop_up_shows_stays()
 	pg_assert_same(array(10), pg_design_leftover_components('pinegrap-salon', $design, array(), $rows, array(13)),
 		'the pop-up\'s component and the widget inside it stay');
 }
+
+function test_design_leftovers_components_take_trees_read_once()
+{
+	// The designs home asks for every design at once: each page tree is read
+	// once (pg_design_leftover_refs()) and handed in as its id set.
+	$rows = array(
+		10 => _dl_shared(10, 'pinegrap-salon/header', array(11)),
+		11 => _dl_widget(11, 'pinegrap-salon/login'),
+		13 => _dl_shared(13, 'pinegrap-salon/band'),
+	);
+	$design = array(_dl_tree(array(10, 13)));
+	$other = array(_dl_tree(array(13)));
+	$read = function ($trees) {
+		return array_map('pg_design_leftover_refs', $trees);
+	};
+	pg_assert_same(array(10, 11), pg_design_leftover_components('pinegrap-salon', $design, $other, $rows), 'from the JSON');
+	pg_assert_same(array(10, 11), pg_design_leftover_components('pinegrap-salon', $read($design), $read($other), $rows), 'from the id sets');
+}
