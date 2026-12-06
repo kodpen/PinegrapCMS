@@ -162,3 +162,13 @@ function test_volunteer_outside_repeat_of_a_double_press()
 	pg_assert_contains('GET_LOCK', $add, 'two presses at once read and write one after the other');
 	pg_assert_true(strpos($add, 'pg_volunteer_outside_repeat(') < strpos($add, 'INSERT INTO volunteer_signups'), 'a repeat is caught before the row is written');
 }
+
+function test_volunteer_scan_step_after_approval()
+{
+	$shift = _volunteer_hours_test_shift();
+	$approved = array('state' => 'signed', 'check_in' => '2026-12-07 09:01:00', 'check_out' => null, 'approved_at' => 1765098000);
+
+	pg_assert_same('done', pg_volunteer_scan_step($approved, $shift, '2026-12-07 13:30:00'), 'approved hours offer no check-out that can never be written');
+	pg_assert_same('check_out', pg_volunteer_scan_step(array('approved_at' => 0) + $approved, $shift, '2026-12-07 13:30:00'));
+	pg_assert_contains('volunteer_signups.approved_at', pg_test_function_source('pg_volunteer_scan_rows'), 'the scan reads whether the hours are approved');
+}
