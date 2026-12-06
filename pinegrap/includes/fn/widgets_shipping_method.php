@@ -106,7 +106,8 @@ function pg_sm_flags($has_recipient, $multi_recipient, $methods, $has_arrival, $
  */
 function pg_sm_row_flags($sm_flags, $method)
 {
-    return array('shipping_method_discounted' => !empty($method['discounted'])) + (array)$sm_flags;
+    $sm_row_flags = array('shipping_method_discounted' => !empty($method['discounted']));
+    return $sm_row_flags + (array)$sm_flags;
 }
 
 // The recipient's items, as the classic page lists them: name, quantity
@@ -286,7 +287,8 @@ function _render_system_widget_shipping_method($tree_json, $widget_id, $cfg = ar
         foreach ($methods as $m) {
             $mid = (int)$m['id'];
             $t = $row_tree;
-            _eo_apply_visibility_bindings($t, pg_sm_row_flags($sm_flags, $m));
+            $sm_row_flags = pg_sm_row_flags($sm_flags, $m);
+            _eo_apply_visibility_bindings($t, $sm_row_flags);
             _pg_member_edit_control($t, 'shipping_method', function (&$node) use ($mid) {
                 _pg_member_set_attr($node, 'value', (string)$mid);
             });
