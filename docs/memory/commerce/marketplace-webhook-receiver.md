@@ -28,7 +28,6 @@ description: marketplace_webhook.php: what calls it and what it imports, its che
 - An account deleted with its webhook left behind (the box on delete) answers 404, not counted.
 
 ## What is unverified?
-- A retried older delivery can write a package back to an earlier status (issue #14011, shared importer).
 - No live delivery yet: whether a query string in the URL is taken, the exact create answer, how fast a passive webhook is reported.
 
 Related: docs/memory/commerce/marketplace-webhook-registration.md, docs/memory/commerce/marketplace-order-import.md, docs/memory/waf/waf-bot-policy-credential-endpoints.md

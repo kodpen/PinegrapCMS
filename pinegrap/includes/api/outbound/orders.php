@@ -105,7 +105,7 @@ function mp_import_order($account, $package) {
 	// saying somebody is importing it. A crash after this point leaves a row in
 	// 'importing' with no order, which the next pass reports rather than
 	// silently repeating.
-	$existing = db_item("SELECT id, order_id, status FROM marketplace_order_map
+	$existing = db_item("SELECT id, order_id, status, remote_timestamp FROM marketplace_order_map
 		WHERE (account_id = '" . e($account_id) . "') AND (remote_package_id = '" . e($package_id) . "')");
 
 	if ($existing) {
@@ -137,13 +137,27 @@ function mp_import_order($account, $package) {
 
 		}
 
+		// A copy older than the state already applied changes nothing. The
+		// pull reads in modification order, but a webhook delivery is retried
+		// and can arrive after a newer one: the Created copy of a package
+		// already cancelled or shipped would otherwise turn the map row back
+		// to Created while the order stays cancelled, and the job would then
+		// try to accept it on the marketplace.
+		if (mp_order_delivery_is_older($package, $existing['remote_timestamp'])) {
+
+			return array('ok' => true, 'order_id' => (int)$existing['order_id'], 'skipped' => true, 'error' => '');
+
+		}
+
 		// Already here, so the order is not written again - but what has
 		// happened to it since is. The feed is queried on the modification
 		// time, so a package that shipped, arrived or was cancelled comes back
 		// through this path, and it is the only chance the shop has to hear
-		// about it.
+		// about it. remote_timestamp keeps the newest modification time
+		// applied, which the check above compares against.
 		db("UPDATE marketplace_order_map
 			SET remote_status = '" . e(mb_substr((string)$package['remote_status'], 0, 40)) . "',
+				remote_timestamp = GREATEST(remote_timestamp, '" . e(max(0, (int)$package['placed_at'])) . "'),
 				updated_timestamp = UNIX_TIMESTAMP()
 			WHERE id = '" . e((int)$existing['id']) . "'");
 
@@ -189,6 +203,19 @@ function mp_import_order($account, $package) {
 	}
 
 	return mp_import_claimed($account, $package, (int) mysqli_insert_id(db::$con));
+
+}
+
+// Whether a package copy is older than what its map row already applied:
+// its placed_at (the feed's modification time) is before the row's
+// remote_timestamp. A copy or a row without a time is never older, so a feed
+// that gives none keeps being applied, and the same moment is applied again.
+function mp_order_delivery_is_older($package, $applied_timestamp) {
+
+	$placed = isset($package['placed_at']) ? (int)$package['placed_at'] : 0;
+	$applied = (int)$applied_timestamp;
+
+	return ($placed > 0) && ($applied > 0) && ($placed < $applied);
 
 }
 
