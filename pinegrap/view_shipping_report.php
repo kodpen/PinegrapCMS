@@ -249,6 +249,10 @@ if (count($products) > 0) {
         return '<a' . (($link_class !== '') ? ' class="' . $link_class . '"' : '') . ' href="' . $url . '">' . $label . '</a>';
     };
 
+    // "Before", "After" and "Total" open the orders of every ship date the
+    // report counted (pg_shipping_report_link_bounds()).
+    list($link_first, $link_last) = pg_shipping_report_link_bounds($order_items, $start_date, $end_date);
+
     $output_date_heading_cells = '';
 
     // Loop through the dates in order to get the date headings.
@@ -366,10 +370,10 @@ if (count($products) > 0) {
             <thead>
                 <tr>
                     <th>' . lang('Product') . '</th>
-                    <th class="text-end">' . $output_orders_heading('view_orders.php?reset=true&amp;status=complete_or_exported&amp;advanced_filters=true' . $output_view_orders_shipping_status . '&amp;date_type=ship_date&amp;start_month=01&amp;start_day=01&amp;start_year=2000&amp;stop_month=' . date('m', strtotime('-1 day', strtotime($start_date))) . '&amp;stop_day=' . date('d', strtotime('-1 day', strtotime($start_date))) . '&amp;stop_year=' . date('Y', strtotime('-1 day', strtotime($start_date))) . '', lang('Before')) . '</th>
+                    <th class="text-end">' . $output_orders_heading('view_orders.php?reset=true&amp;status=complete_or_exported&amp;advanced_filters=true' . $output_view_orders_shipping_status . '&amp;date_type=ship_date&amp;start_month=' . date('m', strtotime($link_first)) . '&amp;start_day=' . date('d', strtotime($link_first)) . '&amp;start_year=' . date('Y', strtotime($link_first)) . '&amp;stop_month=' . date('m', strtotime('-1 day', strtotime($start_date))) . '&amp;stop_day=' . date('d', strtotime('-1 day', strtotime($start_date))) . '&amp;stop_year=' . date('Y', strtotime('-1 day', strtotime($start_date))) . '', lang('Before')) . '</th>
                     ' . $output_date_heading_cells . '
-                    <th class="text-end">' . $output_orders_heading('view_orders.php?reset=true&amp;status=complete_or_exported&amp;advanced_filters=true' . $output_view_orders_shipping_status . '&amp;date_type=ship_date&amp;start_month=' . date('m', strtotime('+1 day', strtotime($end_date))) . '&amp;start_day=' . date('d', strtotime('+1 day', strtotime($end_date))) . '&amp;start_year=' . date('Y', strtotime('+1 day', strtotime($end_date))) . '&amp;stop_month=12&amp;stop_day=31&amp;stop_year=2030', lang('After')) . '</th>
-                    <th class="text-end">' . $output_orders_heading('view_orders.php?reset=true&amp;status=complete_or_exported&amp;advanced_filters=true' . $output_view_orders_shipping_status . '&amp;date_type=ship_date&amp;start_month=01&amp;start_day=01&amp;start_year=2000&amp;stop_month=12&amp;stop_day=31&amp;stop_year=2030', lang('Total')) . '</th>
+                    <th class="text-end">' . $output_orders_heading('view_orders.php?reset=true&amp;status=complete_or_exported&amp;advanced_filters=true' . $output_view_orders_shipping_status . '&amp;date_type=ship_date&amp;start_month=' . date('m', strtotime('+1 day', strtotime($end_date))) . '&amp;start_day=' . date('d', strtotime('+1 day', strtotime($end_date))) . '&amp;start_year=' . date('Y', strtotime('+1 day', strtotime($end_date))) . '&amp;stop_month=' . date('m', strtotime($link_last)) . '&amp;stop_day=' . date('d', strtotime($link_last)) . '&amp;stop_year=' . date('Y', strtotime($link_last)), lang('After')) . '</th>
+                    <th class="text-end">' . $output_orders_heading('view_orders.php?reset=true&amp;status=complete_or_exported&amp;advanced_filters=true' . $output_view_orders_shipping_status . '&amp;date_type=ship_date&amp;start_month=' . date('m', strtotime($link_first)) . '&amp;start_day=' . date('d', strtotime($link_first)) . '&amp;start_year=' . date('Y', strtotime($link_first)) . '&amp;stop_month=' . date('m', strtotime($link_last)) . '&amp;stop_day=' . date('d', strtotime($link_last)) . '&amp;stop_year=' . date('Y', strtotime($link_last)), lang('Total')) . '</th>
                 </tr>
             </thead>
             <tbody>' . $output_product_rows . '</tbody>
