@@ -1,6 +1,6 @@
 ---
 name: ad-conversions-meta
-description: Meta Conversions API (#10812): its Connections page and gate, the sealed token, the sender, how Meta's answers become a row's outcome, the test event, the registry row
+description: Meta Conversions API (#10812): its Connections page and gate, the sealed token, the sender, how Meta's answers become a row's outcome, the registry row
 module: ad_conversions_meta
 ---
 
@@ -29,8 +29,7 @@ module: ad_conversions_meta
 ## How are Meta's answers read?
 - 2xx with `events_received` ≥ 1: sent. 2xx with none: refused.
 - A Graph error: `error_user_msg` or `message`, code, subcode, `fbtrace_id` into `last_error`. Codes 1, 2, 4, 17, 32, 341, 613 answer 429 so the row is tried again; 190 (token) and other 400s are given up.
-- The test code goes only with "Send a test event" (a 1.00 purchase, id `pg-test-<time>`). Its `user_data`, on this path only (`pg_ad_conversion_meta_test_user_data()`): `external_id` the SHA-256 of `pinegrap-test`, `client_user_agent` "Pinegrap test". A refusal shows Meta's words.
-- Architect (2026-11-21), channel message: those two fixed fields, nothing of a real person (not the panel user's address or browser), and nothing added if Meta refuses (#10993).
+- "Send a test event" and its test code: `ad-conversions-meta-test-event.md`.
 
 ## Registry?
 - Row `meta_capi`, group Analytics and search, `place` `connections.php`, `found_at` `#settings/privacy/pgset-cookies`, state reader `pg_ad_conversion_meta_connected()`; transfer US, contact, order and payment, IP and cookie. The registry's count: `connections-registry.md`.
