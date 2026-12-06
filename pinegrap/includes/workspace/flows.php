@@ -3354,16 +3354,16 @@ function ws_flow_detail($viewer, $flow)
 
     $graph = ws_flow_start_graph($flow, $version);
     $start = ws_flow_start_kind($graph);
+    $checks = ($edit && ($draft !== null)) ? ws_flow_draft_checks($viewer, $flow, $draft) : array('problems' => array(), 'warnings' => array());
 
     return ws_flow_brief($viewer, $flow, is_array($version) ? (int) $version['n'] : 0, $start) + ws_flow_list_words($viewer, $flow, $graph, $start) + array(
         'draft'    => ($draft !== null) ? ws_flow_graph_present($draft, $edit) : null,
         'graph'    => ($live !== null) ? ws_flow_graph_present($live, $edit) : null,
         // A box its role-3 owner's own flows may not hold (kept from their
-        // staff days) is marked with the save check's refusal.
-        'problems' => ($edit && ($draft !== null))
-            ? array_merge(ws_flow_problems($draft), ws_flow_workspace_problems(ws_enabled(), $draft), ws_flow_member_problems(((int) $flow['owner_id'] === (int) $viewer['id']) ? ws_flow_builder_kind($viewer) : '', $draft))
-            : array(),
-        'warnings' => ($edit && ($draft !== null)) ? ws_flow_warnings($draft) : array(),
+        // staff days) is marked with the save check's refusal
+        // (flow_catalogue.php, the same checks the API answers).
+        'problems' => $checks['problems'],
+        'warnings' => $checks['warnings'],
         // The draft holds something its live version does not.
         'changed'  => $edit && ($draft !== null) && (($live === null) || ($draft !== $live)),
         'manage'   => ws_flow_share_manager($viewer, $flow),

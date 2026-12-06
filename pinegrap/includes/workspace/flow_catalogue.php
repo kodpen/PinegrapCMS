@@ -175,6 +175,15 @@ function ws_flow_kind_catalogue()
             );
         }
 
+        $settings = ws_flow_kind_settings($kind, ws_flow_config_normalize($kind, array()));
+
+        // A start box also keeps when a run tells the flow's owner it ended,
+        // kept by the graph's normalizer rather than the box's
+        // (ws_flow_graph_normalize()).
+        if (!empty($info['trigger'])) {
+            $settings[] = array('key' => 'tell', 'type' => 'text', 'blank' => false, 'of' => null, 'values' => ws_flow_tell_choices());
+        }
+
         $out[] = array(
             'kind'     => (string) $kind,
             'label'    => (string) $info['label'],
@@ -183,7 +192,7 @@ function ws_flow_kind_catalogue()
             'outcomes' => array_values(array_map('strval', (array) $info['outcomes'])),
             'outputs'  => $outputs,
             'texts'    => array_values(array_map('strval', (array) ($info['texts'] ?? $steps[$kind]['texts'] ?? array()))),
-            'settings' => ws_flow_kind_settings($kind, ws_flow_config_normalize($kind, array())),
+            'settings' => $settings,
         );
     }
 
@@ -191,15 +200,104 @@ function ws_flow_kind_catalogue()
 }
 
 /**
+ * The shape of the settings whose type alone says too little and that
+ * Pinegrap AI's hints (ws_flow_ai_catalogue_hints()) leave out: what an
+ * object or a list of objects holds, with an example, for whoever builds a
+ * flow over the API. Pure.
+ *
+ * @return array "kind.key" => text ("*.tell" for every start box)
+ */
+function ws_flow_setting_shapes()
+{
+    $areas = ws_assist_area_rows();
+    $narrowed = array();
+
+    foreach ($areas as $key => $row) {
+        if ($row['narrow'] !== '') {
+            $narrowed[$row['narrow']][] = $key;
+        }
+    }
+
+    return array(
+        '*.tell'          => 'when a run\'s end tells the flow\'s owner: every run, failures (only a run that failed) or never',
+        'change.fields'   => 'an object of field => new value for the kind of record in record, as workspace.changes.propose takes fields (money in minor units, dates YYYY-MM-DD), values allowed, such as {"status":"complete","notes":"{{node.ID.answer}}"}; none with action delete',
+        'report.metrics'  => 'up to 20 counts, each {"key":"stock_low","param":5}: key a count the flow\'s owner may read (the same key as {{count:KEY}} in a text), param the number it takes (the stock level of stock_low), else 0',
+        'web.fields'      => 'up to ' . WS_FLOW_WEB_FIELDS_MAX . ' fields of the posted body, each {"key":"order_no","type":"text"}: key lower case letters, digits and _, not starting with a digit, once; type text or number; read as {{trigger.KEY}}',
+        'assist.areas'    => 'the level of each area, {"page_info":"propose","products":"read"}: areas ' . implode(', ', array_keys($areas)) . '; levels ' . implode(', ', ws_assist_levels()) . '; an area left out keeps its level',
+        'assist.scope'    => 'what an area is narrowed to, {"page_info":{"folder":12},"records":{"forms":[34]},"translations":{"languages":["de"]}}: '
+            . implode(', ', $narrowed['folder'] ?? array()) . ' by a page folder id; ' . implode(', ', $narrowed['forms'] ?? array()) . ' by up to ' . WS_ASSIST_SCOPE_FORMS_MAX . ' custom form page ids; '
+            . implode(', ', $narrowed['languages'] ?? array()) . ' by up to ' . WS_ASSIST_SCOPE_LANGUAGES_MAX . ' language codes; an area left out is not narrowed',
+        'assist.never'    => 'records the job never changes, up to ' . WS_ASSIST_NEVER_MAX . ' of {"type":"page","id":12,"label":"Home"}',
+        'assist.web'      => 'up to ' . WS_ASSIST_OUTSIDE_WEB_MAX . ' http(s) addresses the job may read',
+        'assist.checks'   => 'read from instruction, one per line starting with "[ ]", up to ' . WS_ASSIST_CHECKS_MAX . '; what is sent here is not kept',
+        'assist.fallback' => '{"assistant":"model:ID","after":15}: the assistant (written as assistant, not the box\'s own) the job goes to when the first has not answered after that many minutes (' . WS_ASSIST_FALLBACK_MIN . '-' . WS_ASSIST_FALLBACK_MAX . '); assistant "" for none',
+        'assist.second'   => '{"assistant":"model:ID"}: a second assistant, not the box\'s own, that looks the proposals over; "" for none',
+        'assist.tokens'   => 'the job\'s token budget: {"kind":"none"}, {"kind":"share","value":10} a percent (1-100) of Pinegrap AI\'s daily allowance, or {"kind":"number","value":50000} tokens (at most ' . WS_ASSIST_TOKENS_MAX . ') for another assistant',
+        'assist.deciders' => 'who decides the proposals: {"kind":"owner"} the flow\'s owner, {"kind":"channel"} the members of channel_id, or {"kind":"chosen","ids":[4,7],"need":"one"} up to ' . WS_ASSIST_DECIDERS_MAX . ' user ids, need all when every one of them must',
+        'assist.hours'    => 'the hours changes may be applied, in the site\'s time zone: {"days":[1,2,3,4,5],"from":"09:00","to":"18:00"}; days 1 Monday to 7 Sunday; the same time twice is the whole day, an end before the start runs over midnight; every day, all day, unless set',
+    );
+}
+
+/**
+ * The catalogue as the API hands it out: Pinegrap AI's hints
+ * (ws_flow_ai_catalogue_hints()) with the shapes of
+ * ws_flow_setting_shapes() over them, so a setting's 'hint' says what it
+ * holds and a kind's what it does. Pure.
+ *
+ * @param array[]  $catalogue ws_flow_kind_catalogue()
+ * @param string[] $subjects  the kinds of record a run may be about
+ * @return array[]
+ */
+function ws_flow_kind_catalogue_hinted($catalogue, $subjects)
+{
+    $catalogue = ws_flow_ai_catalogue_hints($catalogue, $subjects);
+    $shapes = ws_flow_setting_shapes();
+
+    foreach ($catalogue as $at => $kind) {
+        foreach ((array) $kind['settings'] as $index => $setting) {
+            $shape = $shapes[$kind['kind'] . '.' . $setting['key']] ?? (!empty($kind['starts']) ? ($shapes['*.' . $setting['key']] ?? null) : null);
+
+            if ($shape !== null) {
+                $catalogue[$at]['settings'][$index]['hint'] = $shape;
+            }
+        }
+    }
+
+    return $catalogue;
+}
+
+/**
+ * What stops a draft from being published and what is only worth a look,
+ * as the canvas shows them (ws_flow_detail()): the graph's problems, a box
+ * that needs the Workspace while it is off, and for a role-3 owner reading
+ * their own flow a box their flows may not hold; the warnings apart.
+ *
+ * @param array $viewer
+ * @param array $flow  ws_flows row
+ * @param array $draft its draft graph
+ * @return array problems, warnings (ws_flow_problem() rows)
+ */
+function ws_flow_draft_checks($viewer, $flow, $draft)
+{
+    $builder = ((int) $flow['owner_id'] === (int) ($viewer['id'] ?? 0)) ? ws_flow_builder_kind($viewer) : '';
+
+    return array(
+        'problems' => array_merge(ws_flow_problems($draft), ws_flow_workspace_problems(ws_enabled(), $draft), ws_flow_member_problems($builder, $draft)),
+        'warnings' => ws_flow_warnings($draft),
+    );
+}
+
+/**
  * A flow's draft looked at as publishing it would look at it, nothing
- * written: its problems for whoever may change it, and for its owner also
+ * written: its problems and warnings as the canvas shows them
+ * (ws_flow_draft_checks()) for whoever may change it, and for its owner also
  * the checks made with their rights now (ws_flow_publish_check()), whose
  * first refusal is answered. A colleague the flow is shared with at edit
  * does not publish it, so only the problems are theirs.
  *
  * @param array $viewer
  * @param array $flow ws_flow_for() with access
- * @return array ok, error, status, field; problems, publishable, refusal ('' for none), checked_rights
+ * @return array ok, error, status, field; problems, warnings, publishable, refusal ('' for none), checked_rights
  */
 function ws_flow_validate($viewer, $flow)
 {
@@ -211,7 +309,8 @@ function ws_flow_validate($viewer, $flow)
         return ws_flow_refusal(lang('Only the owner of a flow can change it.'), 403);
     }
 
-    $problems = ws_flow_problems(ws_flow_graph_of($flow));
+    $checks = ws_flow_draft_checks($viewer, $flow, ws_flow_graph_of($flow));
+    $problems = $checks['problems'];
     $owner = ws_flow_share_manager($viewer, $flow);
     $refusal = '';
 
@@ -226,6 +325,7 @@ function ws_flow_validate($viewer, $flow)
         'status'         => 200,
         'field'          => '',
         'problems'       => $problems,
+        'warnings'       => $checks['warnings'],
         'publishable'    => $owner && empty($problems) && ($refusal === ''),
         'refusal'        => $refusal,
         'checked_rights' => $owner,

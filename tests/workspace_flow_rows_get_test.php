@@ -348,13 +348,15 @@ function test_workspace_flow_rows_get_reads_through_the_store()
 		}
 
 		foreach ((array) ($route['params'] ?? array()) as $field) {
-			if ((($field['name'] ?? '') === 'nodes') && (strpos((string) ($field['description'] ?? ''), 'rows_get') !== false)) {
+			// The parameter sends a client to the catalogue, which lists every kind.
+			if ((($field['name'] ?? '') === 'nodes') && (strpos((string) ($field['description'] ?? ''), 'GET /workspace/flow-kinds') !== false)) {
 				$named = true;
 			}
 		}
 	}
 
-	pg_assert_true($named, 'the nodes parameter names the box');
+	pg_assert_true($named, 'the nodes parameter names the catalogue');
+	pg_assert_true(in_array('rows_get', array_column(ws_flow_kind_catalogue(), 'kind'), true), 'the catalogue names the box');
 	pg_assert_contains('rows_get, which reads the rows of a workflow table', $api, 'the API documents the box');
 	pg_assert_contains('match, the first row that meets conditions', $api);
 }
