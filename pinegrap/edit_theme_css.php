@@ -138,6 +138,7 @@ if (!$_POST) {
                         <input type="hidden" name="name" value="' . h($file_name) . '">
                         <input type="hidden" name="send_to" value="' . h($_REQUEST['send_to'] ?? '') . '">
                         <input type="hidden" name="from" value="' . h($_REQUEST['from'] ?? '') . '">
+                        <input type="hidden" name="opened_digest" value="' . h(pg_file_opened_digest(FILE_DIRECTORY_PATH . '/' . $file_name)) . '">
                         ' . pg_design_file_form_layout('
                             <div class="card my-7">
                                 <h2 class="card-header bg-reset border-0 text-uppercase h5 fg-primary fw-bold">
@@ -295,6 +296,18 @@ if (!$_POST) {
         // The path is the stored name the gate above checked, never the
         // posted name: a posted name is under the caller's control and could
         // point anywhere on the file system.
+
+        // The file changed on the disk after this form was opened (another
+        // tab, another designer, the theme designer): writing now would put
+        // the older copy over the newer save. The editor opens again with the
+        // typed code and the digest of the file as it now is, so a second
+        // Save writes over the change knowingly.
+        if (pg_file_changed_since_opened(FILE_DIRECTORY_PATH . '/' . $file_name, $_POST['opened_digest'] ?? '')) {
+            $liveform->assign_field_value('code', $_POST['code']);
+            $liveform->add_error(lang(array('string' => '{var:1} was changed after you opened it. Your text is kept here: save again to write it over that change.', 'vars' => h($file_name))));
+            header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_theme_css.php?id=' . $id . '&send_to=' . urlencode($_POST['send_to'] ?? '') . '&from=' . urlencode($_POST['from'] ?? ''));
+            exit();
+        }
 
         // The row and the content's digest before the file is written: a
         // change of the same size differs only in the digest.

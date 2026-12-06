@@ -2586,6 +2586,7 @@
     "{var:1} was banned for {var:2} minute(s) by the rule {var:3}.": "{var:1}, {var:3} kuralı nedeniyle {var:2} dakika yasaklandı.",
     "{var:1} was built with {var:2} product(s).": "{var:1} {var:2} ürünle oluşturuldu.",
     "{var:1} was cancelled": "{var:1} iptal edildi",
+    "{var:1} was changed after you opened it. Your text is kept here: save again to write it over that change.": "{var:1} siz açtıktan sonra değiştirildi. Yazdığınız metin burada duruyor: o değişikliğin üzerine yazmak için yeniden kaydedin.",
     "{var:1} was changed by the scheduled action “{var:2}”. {var:3}": "{var:1}, “{var:2}” programlanmış işlemiyle değiştirildi. {var:3}",
     "{var:1} was changed on Claude's proposal. {var:2}": "{var:1}, Claude'un önerisiyle değiştirildi. {var:2}",
     "{var:1} was changed on the record while you were editing. Nothing was saved yet.": "Siz düzenlerken {var:1} kayıtta değiştirildi. Henüz hiçbir şey kaydedilmedi.",

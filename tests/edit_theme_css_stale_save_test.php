@@ -1,0 +1,66 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for a stale save on the Edit CSS screen (edit_theme_css.php): the
+ * form carries the digest of the file as it was opened, and Save refuses
+ * when the file on the disk changed since (another tab, another designer,
+ * the theme designer), instead of writing an older copy over the newer one.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+function test_file_changed_since_opened_compares_the_digest()
+{
+	$folder = sys_get_temp_dir() . '/pg_stale_' . bin2hex(random_bytes(4));
+	mkdir($folder);
+	$path = $folder . '/theme.css';
+
+	// A file missing when opened, still missing: unchanged; written since: changed.
+	$missing = pg_file_opened_digest($path);
+	pg_assert_same('none', $missing, 'a missing file has the digest none');
+	pg_assert_false(pg_file_changed_since_opened($path, $missing), 'still missing is unchanged');
+
+	file_put_contents($path, 'body { color: red; }');
+	pg_assert_true(pg_file_changed_since_opened($path, $missing), 'written since it was opened missing');
+
+	$opened = pg_file_opened_digest($path);
+	pg_assert_same(sha1('body { color: red; }'), $opened, 'the digest is the sha1 of the content');
+	pg_assert_false(pg_file_changed_since_opened($path, $opened), 'the same content is unchanged');
+
+	// Another save of the same size changes only the content.
+	file_put_contents($path, 'body { color: tan; }');
+	pg_assert_true(pg_file_changed_since_opened($path, $opened), 'a newer save is a change');
+
+	unlink($path);
+	pg_assert_true(pg_file_changed_since_opened($path, $opened), 'deleted since it was opened');
+
+	// A form opened before the field existed, or a value made up, is no check.
+	foreach (array('', 'x', 'NONE', str_repeat('g', 40), null, array('a')) as $value) {
+		pg_assert_false(pg_file_changed_since_opened($path, $value), 'no check for ' . var_export($value, true));
+	}
+
+	rmdir($folder);
+}
+
+function test_edit_theme_css_refuses_a_stale_save()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_theme_css.php');
+
+	pg_assert_contains('<input type="hidden" name="opened_digest" value="\' . h(pg_file_opened_digest(FILE_DIRECTORY_PATH . \'/\' . $file_name)) . \'">', $source, 'the form carries the digest of the file on the disk');
+
+	$check = strpos($source, "pg_file_changed_since_opened(FILE_DIRECTORY_PATH . '/' . \$file_name, \$_POST['opened_digest'] ?? '')");
+	$save = strpos($source, "pg_file_write_whole(FILE_DIRECTORY_PATH . '/' . \$file_name, \$_POST['code'])");
+	$copy = strpos($source, "pg_file_write_whole(FILE_DIRECTORY_PATH . '/' . \$new_file_name, \$_POST['code'])");
+
+	pg_assert_true(($check !== false) && ($save !== false) && ($check < $save), 'the check runs before the stored file is written');
+	pg_assert_true(($copy !== false) && ($copy < $check), 'Duplicate writes a new file and is not checked');
+	pg_assert_contains("lang(array('string' => '{var:1} was changed after you opened it. Your text is kept here: save again to write it over that change.', 'vars' => h(\$file_name)))", $source, 'the refusal says what happened and keeps the typed code');
+}
