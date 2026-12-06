@@ -363,3 +363,15 @@ function test_subscription_operator_missing_row_answers_404_and_shows_its_error_
 	pg_assert_true(strpos($screen, "lang('All subscriptions')) . '</a>', 404);") !== false, 'a missing row answers 404');
 	pg_assert_true((bool) preg_match("/if \\(\\\$result\\['result'\\] === 'not_found'\\) \\{\\s*\\\$subscription_id = 0;/", $screen), 'a move on a missing row goes back to the list, which shows and clears the error');
 }
+
+function test_subscription_operator_moves_fit_a_phone_toolbar()
+{
+	// On a phone the bar's head row never wraps and holds one action; two
+	// moves there pushed the second past the screen's edge over the first.
+	// The first move is the primary action, the others go to the tools row,
+	// which scrolls sideways, drawn with the look's buttons.
+	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_subscriptions.php');
+	pg_assert_true(strpos($screen, "pg_screen_toolbar(array('primary' => \$output_primary, 'secondary' => \$output_secondary))") !== false, 'the moves are split over the primary and secondary slots');
+	pg_assert_same(false, strpos($screen, 'btn btn-sm btn-outline'), 'no Bootstrap outline button for a move');
+	pg_assert_true(strpos($screen, "'class' => 'pg-button-danger'") !== false, 'cancel is the danger recipe');
+}

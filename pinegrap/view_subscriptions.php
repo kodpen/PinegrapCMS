@@ -147,24 +147,33 @@ if ($subscription_id > 0) {
     }
 
     // Each move is its own small form beside the others, never in a table.
+    // The first is the bar's primary action; the others stand in its tools,
+    // which a phone scrolls sideways, as the head row holds one action.
     $buttons = array(
-        'pause'  => array('label' => lang('Pause'), 'icon' => 'pause-circle', 'class' => 'theme-secondary', 'confirm' => lang('Nothing is charged until the subscription is resumed. The customer is not e-mailed.')),
-        'resume' => array('label' => lang('Resume'), 'icon' => 'play-circle', 'class' => 'theme-primary', 'confirm' => lang('The subscription is charged again from its next charge date.')),
-        'cancel' => array('label' => lang('Cancel at the end of the period'), 'icon' => 'x-circle', 'class' => 'theme-danger', 'confirm' => ($status === 'active')
+        'pause'  => array('label' => lang('Pause'), 'icon' => 'pause-circle', 'class' => 'pg-button-quiet', 'confirm' => lang('Nothing is charged until the subscription is resumed. The customer is not e-mailed.')),
+        'resume' => array('label' => lang('Resume'), 'icon' => 'play-circle', 'class' => 'pg-button-fill', 'confirm' => lang('The subscription is charged again from its next charge date.')),
+        'cancel' => array('label' => lang('Cancel at the end of the period'), 'icon' => 'x-circle', 'class' => 'pg-button-danger', 'confirm' => ($status === 'active')
             ? lang('Nothing more is charged. The subscription runs until the end of the period already paid, and the customer is e-mailed. This cannot be undone.')
             : lang('Nothing more is charged and the subscription ends; the customer is e-mailed. This cannot be undone.')),
     );
-    $output_actions = '';
+    $output_primary = '';
+    $output_secondary = '';
 
     foreach ($actions as $action) {
         $button = $buttons[$action];
-        $output_actions .= '
+        $form = '
                 <form action="view_subscriptions.php?id=' . (int) $row['id'] . '" method="post" class="d-inline-block disable_shortcut">
                     ' . get_token_field() . '
                     <input type="hidden" name="id" value="' . (int) $row['id'] . '">
                     <input type="hidden" name="action" value="' . h($action) . '">
-                    <button type="submit" class="btn btn-sm btn-outline border-2 ' . $button['class'] . ' rounded-pill px-12" data-confirm-content="' . h($button['confirm']) . '"><i class="bi bi-' . $button['icon'] . ' me-1" aria-hidden="true"></i>' . h($button['label']) . '</button>
+                    <button type="submit" class="pg-button ' . $button['class'] . '" data-confirm-content="' . h($button['confirm']) . '"><i class="bi bi-' . $button['icon'] . '" aria-hidden="true"></i>' . h($button['label']) . '</button>
                 </form>';
+
+        if ($output_primary === '') {
+            $output_primary = $form;
+        } else {
+            $output_secondary .= $form;
+        }
     }
 
     $output_events = '';
@@ -200,7 +209,7 @@ if ($subscription_id > 0) {
     $cancel_title = lang('Subscriptions');
 
     $output_content = '
-            ' . pg_screen_toolbar(array('primary' => $output_actions)) . '
+            ' . pg_screen_toolbar(array('primary' => $output_primary, 'secondary' => $output_secondary)) . '
             <div class="card pg-card my-7">
                 <div class="card-body">
                     <dl class="row mb-0">' . $output_facts . '
