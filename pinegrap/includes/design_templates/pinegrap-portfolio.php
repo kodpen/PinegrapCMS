@@ -171,6 +171,10 @@ $portfolio_css = implode("\n", array(
         . '[data-bs-theme=dark] .bg-body-tertiary :is(.text-primary,.link-primary){color:color-mix(in srgb,var(--bs-primary-text-emphasis) 80%,var(--bs-emphasis-color))!important}'
         . '[data-bs-theme=dark] .bg-body-tertiary .btn-outline-primary{--bs-btn-color:color-mix(in srgb,var(--bs-primary-text-emphasis) 80%,var(--bs-emphasis-color))}}',
     '[data-bs-theme=dark] .bg-body-tertiary .link-secondary{color:var(--bs-secondary-color)!important}',
+    // The same in the light theme (the page header's breadcrumb, a
+    // comment's Share and Edit): Warm Mono's second colour reads 4.22:1
+    // on this grey.
+    '.bg-body-tertiary .link-secondary{color:var(--bs-secondary-color)!important}',
     '[data-bs-theme=dark] .bg-body-tertiary .btn-outline-secondary{--bs-btn-color:var(--bs-secondary-color)}',
     // Pills, tabs and underlined links there (filters, the staff bar) read
     // the link colour: they take the same tint.
@@ -189,7 +193,7 @@ $portfolio_css = implode("\n", array(
 
 return array(
     'name'        => lang('Web Designer Portfolio'),
-    'version'     => '1.0.3',
+    'version'     => '1.0.4',
     'framework'   => 'bootstrap5',
     'order'       => 72,
     'icon'        => 'bi-vector-pen',

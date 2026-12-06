@@ -215,7 +215,7 @@ $public_pages[] = array(
             $container(array(
                 $section_header(lang('Packages'), lang('Three ways to start')),
                 $package_row(),
-                $el('div', 'alert alert-light border d-flex gap-2 mt-4 mb-0', lang('Note'), array(
+                $el('div', 'alert bg-body text-body border d-flex gap-2 mt-4 mb-0', lang('Note'), array(
                     $icon('bi-info-circle', 'mt-1'),
                     $span(lang('Not sure which one fits? Choose "Not sure yet" on the brief and I suggest one with the proposal.'), '', lang('Text')),
                 )),
