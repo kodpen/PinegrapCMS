@@ -1609,28 +1609,9 @@ if (!$_POST) {
 
                 pg_page_form_save_type_links($_POST['type'], $_POST['id'], $user);
                 
-                // if page type was changed then check if there are database records that we need to delete
-                if ($current_page_type != $_POST['type']) {
-                    // if current page type has a table for properties, delete page type record of properties
-                    if (check_for_page_type_properties($current_page_type) == TRUE) {
-                        $page_type_table_name = str_replace(' ', '_', $current_page_type) . '_pages';
-                        
-                        $query = "DELETE FROM $page_type_table_name WHERE page_id = '" . escape($_POST['id'] ?? '') . "'";
-                        $result = mysqli_query(db::$con, $query) or output_error('Query failed.');
-                    }
-                    
-                    // if the old page type was form list view, delete form_view_directories_form_list_views_xref records
-                    if ($current_page_type == 'form list view') {
-                        $query = "DELETE FROM form_view_directories_form_list_views_xref WHERE form_list_view_page_id = ?";
-                        $result = db_q($query, array((string) ($_POST['id'] ?? ''))) or output_error('Query failed.');
-                    }
-
-                    // if the old page type was form view directory, then delete form_view_directories_form_list_views_xref records
-                    if ($current_page_type == 'form view directory') {
-                        $query = "DELETE FROM form_view_directories_form_list_views_xref WHERE form_view_directory_page_id = ?";
-                        $result = db_q($query, array((string) ($_POST['id'] ?? ''))) or output_error('Query failed.');
-                    }
-                }
+                // A changed type drops the rows the old type kept: its
+                // options, calendars, filters and form list links.
+                pg_page_type_change_drop($current_page_type, $_POST['type'], (int) $_POST['id']) or output_error('Query failed.');
                 
                 // if new page type has a table for properties, create record in page type table
                 if (check_for_page_type_properties($_POST['type']) == true) {

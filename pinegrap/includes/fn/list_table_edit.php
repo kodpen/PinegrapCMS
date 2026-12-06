@@ -760,18 +760,8 @@ function pg_page_quick_type_write($user, $page, $type)
         delete_tag_cloud_keywords_for_search_results_page($page_id);
     }
 
-    // The table name comes from the page type list, never from the request.
-    if (check_for_page_type_properties($current)) {
-        db_q("DELETE FROM " . str_replace(' ', '_', $current) . "_pages WHERE page_id = ?", array($page_id));
-    }
-
-    if ($current === 'form list view') {
-        db_q("DELETE FROM form_view_directories_form_list_views_xref WHERE form_list_view_page_id = ?", array($page_id));
-    }
-
-    if ($current === 'form view directory') {
-        db_q("DELETE FROM form_view_directories_form_list_views_xref WHERE form_view_directory_page_id = ?", array($page_id));
-    }
+    // The old type's options, calendars, filters and form list links go.
+    pg_page_type_change_drop($current, $type, $page_id);
 
     if ($properties) {
         create_or_update_page_type_record($type, $properties);
