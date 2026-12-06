@@ -120,13 +120,12 @@ $subject = $liveform->get_field_value('subject');
 $message = $liveform->get_field_value('message');
 $send_me_a_copy = $liveform->get_field_value('send_me_a_copy');
 
-// parse the link url in order to get host
-$link_url_parsed_url = parse_url($link_url);
+// The link goes out on the configured host: this form is anonymous, and the
+// request's own Host header would let the sender mail a link to any host. A
+// link that is not on this site becomes the home page.
+$link_url = pg_eaf_link_url($link_url, HOSTNAME_SETTING, HOSTNAME, URL_SCHEME);
 
-// if the http referer does not have a hostname or the hostname is different from the website's hostname, then set the link URL to the home page.
-// The configured hostname is the reference: this form is anonymous, and the
-// request's own Host header would let the sender mail a link to any host.
-if ((isset($link_url_parsed_url['host']) == false) || ($link_url_parsed_url['host'] != HOSTNAME_SETTING)) {
+if ($link_url === '') {
     $link_url = URL_SCHEME . HOSTNAME_SETTING . PATH;
 }
 
