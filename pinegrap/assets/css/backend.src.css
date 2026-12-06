@@ -12593,6 +12593,11 @@ html.pg-is-leaving * { cursor: progress !important; }
 .pg-set-fold-body > .ws-mail-blocks > .pg-title-section {
   display: none;
 }
+/* Cloudflare Tools' "DNS Records" card (cloudflare.php): one folded row
+   whose table takes the card's full width, under the head. */
+.cf-dns .pg-set-fold-body {
+  padding-inline: 16px;
+}
 @media (max-width: 575.98px) {
   .pg-set-fold-body { padding-inline: 12px; }
   /* A mailbox's row has two buttons (Test connection, Edit): beside the

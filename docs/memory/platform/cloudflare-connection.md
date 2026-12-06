@@ -10,7 +10,7 @@ module: cloudflare_connection
 
 ## Who reads it?
 - `pg_cloudflare_connection()` (once per request): token, zone, account, saved; null without a row, with a token that cannot be opened, or on a hosted site. `pg_cloudflare_connected()` is the registry row's reader (kind `reader`) and the gate of System tools › Cloudflare Tools (role 0).
-- `cloudflare.php` takes its token, zone and account id from it. Not connected: it sends the administrator to Connections › Cloudflare. Hosted (`pg_cloudflare_closed()` = `pg_hosted()`, demo included): it refuses with "Not available on this site: the hosting platform runs its CDN." on the Connections list.
+- `cloudflare.php` takes its token and zone from it; the head reads the zone's name, plan and state (`cloudflare-tools-page.md`). Not connected: it sends the administrator to Connections › Cloudflare. Hosted (`pg_cloudflare_closed()` = `pg_hosted()`, demo included): it refuses with "Not available on this site: the hosting platform runs its CDN." on the Connections list.
 
 ## How is it typed?
 - Connections › "Cloudflare", group "Protection and delivery", listed for role 0 only, connected or not (`connections.php`). Boards C to F of `cloudflare-keys-drawing.md`.

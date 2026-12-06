@@ -29,7 +29,7 @@ function other_date_fields_test_source($file)
 
 function test_other_date_fields_native_inputs_are_hooked()
 {
-	foreach (array('cloudflare.php' => 4, 'includes/api/app_drawer_view.php' => 1, 'view_parasut_inbox.php' => 2, 'includes/workspace/workdays.php' => 2) as $file => $count) {
+	foreach (array('includes/api/app_drawer_view.php' => 1, 'view_parasut_inbox.php' => 2, 'includes/workspace/workdays.php' => 2) as $file => $count) {
 		preg_match_all('/<input [^>]*type="date"[^>]*>/', other_date_fields_test_source($file), $inputs);
 
 		pg_assert_same($count, count($inputs[0]), $file . ' native date inputs');
@@ -44,7 +44,7 @@ function test_other_date_fields_native_inputs_are_hooked()
 
 function test_other_date_fields_screens_print_the_date_order_with_the_script()
 {
-	foreach (array('cloudflare.php', 'api_settings.php', 'view_parasut_inbox.php', 'includes/settings/workspace_team.php', 'includes/settings/maintenance.php', 'view_folders.php', 'includes/settings/privacy.php', 'product_builder.php', 'includes/fn/store_credit_staff.php', 'includes/fn/shipment_labels.php') as $file) {
+	foreach (array('api_settings.php', 'view_parasut_inbox.php', 'includes/settings/workspace_team.php', 'includes/settings/maintenance.php', 'view_folders.php', 'includes/settings/privacy.php', 'product_builder.php', 'includes/fn/store_credit_staff.php', 'includes/fn/shipment_labels.php') as $file) {
 		pg_assert_true(strpos(other_date_fields_test_source($file), 'get_date_picker_format() . pg_fields_script()') !== false, $file . ' prints the date order with the field script');
 	}
 }

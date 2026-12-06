@@ -25,7 +25,7 @@ function test_message_values_system_are_escaped()
 		array('backups.php', '\'vars\'=>array(h($backup_folder), filter_var(ini_get(\'html_errors\'), FILTER_VALIDATE_BOOLEAN) ? $e->getMessage() : h($e->getMessage()))', 1),
 		array('backups.php', '$liveform->add_warning(h($delete_message));', 1),
 		array('backups.php', 'h(lang(array(\'string\' => \'The backup {var:1} could not be deleted.\', \'vars\' => array($backup_folder))))', 1),
-		array('cloudflare.php', '$msg .= \': \' . h(pg_cloudflare_answer_reason($resp));', 3),
+		array('cloudflare.php', '$msg .= \': \' . h(pg_cloudflare_answer_reason($resp));', 2),
 		array('cloudflare.php', '$permission_errors[] = lang(array(\'string\' => \'DNS records request failed: {var:1}\', \'vars\' => h(pg_cloudflare_answer_reason($resp_dns))));', 1),
 		array('connections.php', '$liveform->add_error(h($flash[\'text\']));', 1),
 		array('connections.php', '$liveform->add_error(lang(array(\'string\' => \'{var:1} does not work: {var:2}\', \'vars\' => array(h($account[\'label\']), connections_error_html($check[\'error\'])))));', 1),

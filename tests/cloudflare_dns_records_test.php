@@ -4,7 +4,8 @@
  *
  * Cloudflare Tools DNS records: Edit Record keeps what the dialog does not
  * show (comment, tags, settings), since Cloudflare's PUT overwrites the whole
- * record.
+ * record; the "DNS Records" card folds for the person, and folded it reads
+ * no records.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -75,13 +76,30 @@ function test_cloudflare_dns_reads_every_page()
 	pg_assert_true(strpos($source, 'pg_cloudflare_dns_next_page($resp_dns_page)') !== false, 'the DNS read follows the pages');
 }
 
-function test_cloudflare_dns_forms_keep_a_custom_period()
+function test_cloudflare_dns_fold_is_kept_for_the_person()
 {
-	// The redirect after a record change keeps start_date and end_date only
-	// when the form posted them, as the switches and Clear Cache do.
-	$source = cloudflare_dns_records_source();
+	pg_assert_same('cloudflare_dns_fold.1', pg_cloudflare_dns_fold_key(true), 'folded');
+	pg_assert_same('cloudflare_dns_fold.0', pg_cloudflare_dns_fold_key(false), 'open');
+	pg_assert_true(pg_tour_key_allowed(pg_cloudflare_dns_fold_key(true)) && pg_tour_key_allowed(pg_cloudflare_dns_fold_key(false)), 'both keys may be written into user.tours_seen');
 
-	pg_assert_contains('<form method="post" id="pg-cf-delete-form" class="d-none">\' . $period_fields . \'', $source, 'Delete posts the period');
-	pg_assert_contains('<input type="hidden" name="action" value="add_record">\'.$period_fields.\'', $source, 'Add Record posts the period');
-	pg_assert_contains('<input type="hidden" name="action" value="edit_record">\'.$period_fields.\'', $source, 'Edit Record posts the period');
+	pg_assert_false(pg_cloudflare_dns_folded(array('tours_seen' => '')), 'open at first');
+	pg_assert_true(pg_cloudflare_dns_folded(array('tours_seen' => 'shell.6,cloudflare_dns_fold.1')), 'folded once folded');
+	pg_assert_false(pg_cloudflare_dns_folded(array('tours_seen' => 'cloudflare_dns_fold.0')), 'open once opened again');
+
+	// Writing one state drops the other, so the list holds one key for the card.
+	pg_assert_same(array('shell.6', 'cloudflare_dns_fold.0'), pg_tour_list_marked(array('shell.6', 'cloudflare_dns_fold.1'), pg_cloudflare_dns_fold_key(false)), 'opening replaces the folded key');
+}
+
+function test_cloudflare_dns_records_not_read_while_folded()
+{
+	$source = cloudflare_dns_records_source();
+	$fold = strpos($source, '$dns_folded = pg_cloudflare_dns_folded($user);');
+	$read = strpos($source, "cf_request('GET', \"zones/{\$CF_ZONE_ID}/dns_records?per_page=100\"");
+
+	pg_assert_true($fold !== false && $read !== false && $fold < $read, 'the fold is asked before the records are read');
+	pg_assert_contains('if (!$dns_folded) {', substr($source, $fold, $read - $fold), 'the read sits behind the fold');
+	pg_assert_contains("pg_tour_mark(\$user['id'], pg_cloudflare_dns_fold_key(", $source, 'the fold is written for the person');
+	pg_assert_contains('id="pg-cf-fold-form"', $source, 'one form carries the fold');
+	pg_assert_contains('closest("#pg-fold-cloudflare-dns-head")', $source, 'a click on the card head writes it');
+	pg_assert_true(strpos($source, '$period_fields') === false, 'the record forms post no custom period');
 }

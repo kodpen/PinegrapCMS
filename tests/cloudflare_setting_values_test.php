@@ -52,5 +52,5 @@ function test_cloudflare_toggles_print_the_value_label()
 
 	pg_assert_false(strpos($source, "'vars' => \$value)") !== false, 'no notice prints the raw value');
 	pg_assert_false(strpos($source, ", \$value))") !== false, 'no Site Log line prints the raw value');
-	pg_assert_same(10, substr_count($source, 'pg_cloudflare_setting_value_label($value)'), 'five notices and five Site Log lines');
+	pg_assert_same(6, substr_count($source, 'pg_cloudflare_setting_value_label($value)'), 'three notices and three Site Log lines');
 }

@@ -3,7 +3,7 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Source pins for accessible names on Cloudflare Tools and System Info: the
- * five setting switches and every Add DNS Record field have an id that their
+ * three setting switches and every Add DNS Record field have an id that their
  * label points at, both DNS dialogs are named by their title, and the PHP
  * information frame carries a title.
  *
@@ -25,14 +25,12 @@ function cloudflare_names_source($path)
 function test_cloudflare_names_switches_have_labels()
 {
 	$source = cloudflare_names_source('cloudflare.php');
-
-	// The label sits after the .switch box, so only for= binds it.
-	foreach (array('cf_dev', 'cf_uam', 'cf_https', 'cf_brotli', 'cf_rocket') as $id) {
-		pg_assert_true((bool) preg_match('/<input class="" type="checkbox" id="' . $id . '" onchange="this\.form\.submit\(\)"/', $source), $id . ' switch has the id');
-		pg_assert_contains('<label class="" for="' . $id . '">', $source, $id . ' label');
-	}
-
-	pg_assert_true(!preg_match('/<input class="" type="checkbox" onchange=/', $source), 'no switch without an id');
+	// One row draws the three switches: the label names the switch by its
+	// id, the line describes it.
+	pg_assert_contains('<label class="pg-list-row-title d-block" for="\' . $id . \'">', $source, 'the label points at the switch');
+	pg_assert_contains('<input class="pg-switch" type="checkbox" id="\' . $id . \'" onchange="this.form.submit()"', $source, 'the switch has the id');
+	pg_assert_contains('aria-describedby="\' . $id . \'_line"', $source, 'the line describes the switch');
+	pg_assert_true(!preg_match('/type="checkbox" onchange=/', $source), 'no switch without an id');
 }
 
 function test_cloudflare_names_add_record_fields_have_labels()

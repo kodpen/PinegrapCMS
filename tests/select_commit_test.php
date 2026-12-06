@@ -77,13 +77,17 @@ function test_select_commit_cloudflare_forms_skip_the_save_shortcut()
 {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/cloudflare.php');
 
-	foreach (array('toggle_dev', 'toggle_uam', 'toggle_always_https', 'toggle_brotli', 'toggle_rocket', 'clear_cache') as $action) {
+	foreach (array('clear_cache', 'image_vary_rule', 'image_vary_check') as $action) {
 		pg_assert_true(preg_match('/<form method="post" class="disable_shortcut[^"]*">[^\n]*\n\s*<input type="hidden" name="action" value="' . $action . '">/', $source) === 1,
 			$action . ' form is disable_shortcut');
 	}
 
-	foreach (array('cf_dev', 'cf_uam', 'cf_https', 'cf_brotli', 'cf_rocket') as $id) {
-		pg_assert_contains('id="' . $id . '" onchange="this.form.submit()"\'.$switch_focus(\'' . $id . '\').\'', $source, $id . ' gets focus back');
+	// The three switches are drawn by one row, its form disable_shortcut, and
+	// the switch toggled last gets focus back.
+	pg_assert_true(preg_match('/<form method="post" class="disable_shortcut pg-card-inner-row">[^\n]*\n\s*<input type="hidden" name="action" value="\' \. \$action \. \'">/', $source) === 1, 'a switch row form is disable_shortcut');
+	pg_assert_contains('onchange="this.form.submit()"\' . $switch_focus($id) . \'', $source, 'a switch gets focus back');
+	foreach (array('toggle_dev', 'toggle_uam', 'toggle_always_https') as $action) {
+		pg_assert_contains("'" . $action . "', ", $source, $action . ' is a switch row');
 	}
 
 	pg_assert_contains("\$redirect_query['focus'] = \$switch_ids[\$action];", $source, 'the redirect names the toggled switch');
