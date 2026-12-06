@@ -1639,68 +1639,64 @@ if (!defined('PG_SETTINGS_ENTRY')) {
     $ecommerce_iyzipay_protected_currency_row_style = 'display: none';
     $ecommerce_surcharge_percentage_row_style = 'display: none';
     
-    // if e-commerce is on then prepare to show e-commerce fields
-    if ($ecommerce_on_or_off == 1) {
-
-        // if credit/debit card is on, then prepare to show credit/debit card fields
-        if ($ecommerce_credit_debit_card == 1) {
-            $ecommerce_surcharge_percentage_row_style = '';
-            
-            // if there is a payment gateway selected, then prepare to show payment gateway fields
-            if ($ecommerce_payment_gateway != '') {
-                $ecommerce_payment_gateway_transaction_type_row_style = '';
-                $ecommerce_payment_gateway_mode_row_style = '';
+    // The chosen gateway's rows follow the Cards switch and the gateway,
+    // whether the store is on or not: its settings are kept and edited
+    // while it is off. Surcharge follows the Cards switch alone.
+    if ($ecommerce_credit_debit_card == 1) {
+        $ecommerce_surcharge_percentage_row_style = '';
+        
+        // if there is a payment gateway selected, then prepare to show payment gateway fields
+        if ($ecommerce_payment_gateway != '') {
+            $ecommerce_payment_gateway_transaction_type_row_style = '';
+            $ecommerce_payment_gateway_mode_row_style = '';
 				
-                
-                // prepare payment gateway fields depending on which payment gateway is selected
-                switch ($ecommerce_payment_gateway) {
-                    // Their keys are on their pages of Connections; the
-                    // card shows each one's connection.
-                    case 'Authorize.Net':
-                    case 'ClearCommerce':
-                    case 'First Data Global Gateway':
-                    case 'PayPal Payflow Pro':
-                        break;
+            
+            // prepare payment gateway fields depending on which payment gateway is selected
+            switch ($ecommerce_payment_gateway) {
+                // Their keys are on their pages of Connections; the
+                // card shows each one's connection.
+                case 'Authorize.Net':
+                case 'ClearCommerce':
+                case 'First Data Global Gateway':
+                case 'PayPal Payflow Pro':
+                    break;
 
-                    case 'PayPal Payments Pro':
-                        $ecommerce_payment_gateway_mode_row_style = 'display: none';
-                        $ecommerce_paypal_payments_pro_gateway_mode_row_style = '';
-                        break;
-                        
-                    case 'Sage':
-                        $ecommerce_payment_gateway_mode_row_style = 'display: none';
-                        break;
+                case 'PayPal Payments Pro':
+                    $ecommerce_payment_gateway_mode_row_style = 'display: none';
+                    $ecommerce_paypal_payments_pro_gateway_mode_row_style = '';
+                    break;
+                    
+                case 'Sage':
+                    $ecommerce_payment_gateway_mode_row_style = 'display: none';
+                    break;
 
-                    case 'Stripe':
-                        $ecommerce_payment_gateway_mode_row_style = 'display: none';
-                        break;
+                case 'Stripe':
+                    $ecommerce_payment_gateway_mode_row_style = 'display: none';
+                    break;
 						
-                    case 'Iyzipay':
+                case 'Iyzipay':
 						$ecommerce_payment_gateway_transaction_type_row_style = 'display: none';
 						$ecommerce_iyzipay_installment_row_style = '';
 						$ecommerce_iyzipay_3ds_row_style = '';
-                        if ($ecommerce_multicurrency == 1) {
-                            $ecommerce_iyzipay_protected_currency_row_style = '';
-                        }
-                        
-                        break;
+                    if ($ecommerce_multicurrency == 1) {
+                        $ecommerce_iyzipay_protected_currency_row_style = '';
+                    }
+                    
+                    break;
 
-                    // A driver-based gateway with key fields of its own
-                    // (pg_payment_settings_card_rows()): its keys say whether
-                    // it runs in test or live mode, so the mode row is hidden.
-                    default:
-                        $gateway_driver = pg_payment_driver(pg_payment_driver_for_gateway($ecommerce_payment_gateway));
-                        if (($gateway_driver !== null) && ($gateway_driver['settings'] === 'connect')) {
-                            $ecommerce_payment_gateway_mode_row_style = 'display: none';
-                        }
-                        break;
-                }
+                // A driver-based gateway with key fields of its own
+                // (pg_payment_settings_card_rows()): its keys say whether
+                // it runs in test or live mode, so the mode row is hidden.
+                default:
+                    $gateway_driver = pg_payment_driver(pg_payment_driver_for_gateway($ecommerce_payment_gateway));
+                    if (($gateway_driver !== null) && ($gateway_driver['settings'] === 'connect')) {
+                        $ecommerce_payment_gateway_mode_row_style = 'display: none';
+                    }
+                    break;
             }
         }
-        
-
     }
-    
+
     if ($forms == 1) {
         $forms_checked = ' checked="checked"';
     } else {
