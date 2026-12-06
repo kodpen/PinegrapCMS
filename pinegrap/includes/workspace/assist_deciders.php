@@ -456,6 +456,10 @@ function ws_assist_decide_close($job)
             && (ws_assist_gate($job, (string) $change['record_type'], (string) $change['action'], (int) $change['record_id'], $fields) === 'apply');
     }
 
+    // A row the second pair of eyes set aside is left to a person
+    // (assist_second.php).
+    $config = json_decode((string) $job['config'], true);
+    $pending = ws_assist_second_close_filter($pending, is_array($config) ? $config : array());
     $plan = ws_assist_close_plan($settings['on_close'], $settings['partial'], $pending);
 
     if (!empty($plan['apply'])) {

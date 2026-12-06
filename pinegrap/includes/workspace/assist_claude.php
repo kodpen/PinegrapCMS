@@ -212,6 +212,13 @@ function ws_assist_claude_brief($row, $as = null)
     $fail = function ($error) {
         return array('ok' => false, 'error' => (string) $error, 'text' => '');
     };
+
+    // A review of the second pair of eyes is handed over as one, with no
+    // job token (assist_second.php).
+    if (ws_assist_second_is($row)) {
+        return ws_assist_second_brief($row, $as);
+    }
+
     $job = ws_assist_claude_job($row);
     $actor = $job ? ws_ai_viewer((int) $job['actor_id']) : null;
 
@@ -295,8 +302,8 @@ function ws_assist_claude_claimed($row)
     $job = ws_assist_claude_job($row);
     $actor = $job ? ws_ai_viewer((int) $job['actor_id']) : null;
 
-    // A further request reads what the job read already.
-    if (!$job || !$actor || (ws_assist_followup_of($row) !== '')) {
+    // A further request reads what the job read already; so does a review.
+    if (!$job || !$actor || (ws_assist_followup_of($row) !== '') || ws_assist_second_is($row)) {
         return;
     }
 
@@ -368,7 +375,11 @@ function ws_assist_claude_unfinished($row, $reason)
         return;
     }
 
-    ws_assist_log((int) $row['assist_job_id'], 'stopped', array('why' => 'time'));
+    // A review not finished sets its proposals aside; the job goes on.
+    if (!ws_assist_second_is($row)) {
+        ws_assist_log((int) $row['assist_job_id'], 'stopped', array('why' => 'time'));
+    }
+
     ws_assist_request_failed($row, $reason);
 }
 

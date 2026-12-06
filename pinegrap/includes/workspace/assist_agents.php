@@ -586,7 +586,11 @@ function ws_assist_mcp_run($row)
         return;
     }
 
-    ws_assist_mcp_store($row, $job, $actor, $split['changes']);
+    // The second pair of eyes writes no change (assist_second.php).
+    if (!ws_assist_second_is($row)) {
+        ws_assist_mcp_store($row, $job, $actor, $split['changes']);
+    }
+
     ws_assist_claude_answer($row, ws_tokens_normalise($split['text']));
 }
 

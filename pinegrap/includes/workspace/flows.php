@@ -4581,6 +4581,18 @@ function ws_flow_js_strings()
         'fl_assist_done'         => lang('Done'),
         'fl_assist_meta_preset'  => ws_js_template('{var:1} · One job · {var:2}', 2),
         'fl_assist_meta_list_preset' => ws_js_template('{var:1} · {var:2} records · {var:3}', 3),
+        // The assistant box's second assistant
+        // (assist_second.php, assets/js/workspace_flow_assist_second.js).
+        'fl_assist_fallback'     => lang('If it does not answer'),
+        'fl_assist_fallback_none' => lang('No second assistant'),
+        'fl_assist_fallback_after' => ws_js_template('after {var:1} minutes', 1),
+        'fl_assist_fallback_minutes' => lang('Minutes it waits for an answer'),
+        'fl_assist_fallback_help' => lang('If the first assistant does not answer in this time, the job goes on with the second from the record it stopped at; the record names both.'),
+        'fl_assist_second'       => lang('Second pair of eyes'),
+        'fl_assist_second_where' => lang('Limits tab'),
+        'fl_assist_second_limits' => lang('Second pair of eyes (an assistant looks first)'),
+        'fl_assist_second_none'  => lang('None'),
+        'fl_assist_second_help'  => lang('Before a proposal reaches a person, the second assistant looks at it; one it does not find suitable is set aside with its reason, and the card shows "Second pair of eyes: not suitable".'),
         // The assistant box's Limits and approval tab
         // (assets/js/workspace_flow_assist_limits.js).
         'fl_assist_tab_limits'   => lang('Limits and approval'),

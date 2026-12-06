@@ -12713,6 +12713,9 @@
             bounds: assist.limits || { changes_max: 200, time_min: 1, time_max: 120, steps_max: 12, tokens_max: 10000000, closes_max: 720 },
             records_max: assist.records_max || 50,
             edit: state.edit,
+            // "Second pair of eyes" in Decisions
+            // (assets/js/workspace_flow_assist_second.js).
+            second: window.PGWsFlowAssistSecond ? function (id) { return window.PGWsFlowAssistSecond.limitsField(node, assistSecondHelpers(node), id); } : null,
             channelPick: function (config) { return channelPick(config, t('fl_post_pick')); },
             // The people list writing a holder's key (the deciders' ids).
             peoplePick: function (holder, key, max, label) {
@@ -12827,6 +12830,7 @@
         }
 
         box.appendChild(whoField);
+        assistSecond(box, node);
         assistKindField(box, node);
 
         if (config.mode === 'list') {
@@ -12839,6 +12843,29 @@
         }, true, t('fl_assist_instruction_help')));
         assistMemoryField(box, node);
         assistOutside(box, node);
+    }
+
+    // The canvas's helpers for the second assistant
+    // (assets/js/workspace_flow_assist_second.js).
+    function assistSecondHelpers(node) {
+        return {
+            K: K,
+            assistants: assistLists().assistants,
+            edit: state.edit,
+            field: field,
+            changed: function () { refreshNode(node); },
+            redraw: function (focus) {
+                state.refocus = focus || '';
+                redrawFields();
+            }
+        };
+    }
+
+    // "If it does not answer" and "Second pair of eyes" on the Job tab.
+    function assistSecond(box, node) {
+        if (window.PGWsFlowAssistSecond && node.config.assistant) {
+            window.PGWsFlowAssistSecond.jobFields(box, node, assistSecondHelpers(node));
+        }
     }
 
     // "Sources it may look at" (assets/js/workspace_flow_assist_outside.js)

@@ -171,8 +171,10 @@ function ws_assist_job_tools($row, $types)
     $site = ws_assist_site_settings();
     $areas = ws_assist_site_outside_areas($config['areas'], $site, (string) $job['assistant']);
     $readable = ws_assist_site_outside_readable(ws_assist_readable_in(array_fill_keys(array_values((array) $types), true), $areas), $site, (string) $job['assistant']);
+    $tools = ws_assist_tools(array_keys($readable), ws_assist_proposable($areas, (string) $site['ceiling'], !empty($config['tier3'])));
 
-    return ws_assist_tools(array_keys($readable), ws_assist_proposable($areas, (string) $site['ceiling'], !empty($config['tier3'])));
+    // The second pair of eyes reads only (assist_second.php).
+    return ws_assist_second_is($row) ? ws_assist_second_tools($tools) : $tools;
 }
 
 /**
@@ -1275,6 +1277,9 @@ function ws_assist_step_wait($step, $job_id, $said)
  */
 function ws_assist_job_go($job_id, $list)
 {
+    // "If it does not answer" looks when its minutes are over (assist_second.php).
+    ws_assist_fallback_schedule((int) $job_id);
+
     if ($list) {
         ws_assist_job_advance((int) $job_id);
         return;
@@ -1364,8 +1369,11 @@ function ws_assist_request_add($job, $config)
     db("INSERT INTO ws_ai_requests (channel_id, message_id, note_text, requested_by, status, agent, created_at, assist_job_id" . $pv_column . ")
         VALUES ('" . (int) $job['channel_id'] . "', '0', '" . e(mb_substr((string) $config['instruction'], 0, WS_ASSIST_INSTRUCTION_MAX)) . "', '" . (int) $job['actor_id'] . "',
             'queued', '" . e((string) $config['assistant']) . "', '" . time() . "', '" . (int) $job['id'] . "'" . $pv_value . ")");
+    $id = (int) mysqli_insert_id(db::$con);
 
-    return (int) mysqli_insert_id(db::$con);
+    ws_assist_fallback_schedule((int) $job['id']);
+
+    return $id;
 }
 
 /**
@@ -1426,6 +1434,11 @@ function ws_assist_kick_later()
  */
 function ws_assist_start($row, $asker)
 {
+    // A review of the second pair of eyes has its own (assist_second.php).
+    if (ws_assist_second_is($row)) {
+        return ws_assist_second_start($row, $asker);
+    }
+
     $job = ws_assist_job((int) $row['assist_job_id']);
 
     if (!$job || ((string) $job['status'] !== 'running')) {
@@ -1690,6 +1703,14 @@ function ws_assist_answered($row, $text, $logged = false)
         return;
     }
 
+    // A review's lines are its verdicts (assist_second.php).
+    if (ws_assist_second_answered($row, (string) $text)) {
+        return;
+    }
+
+    // With a second pair of eyes nothing is applied before it looked.
+    $second = (ws_assist_job_settings($job)['second']['assistant'] !== '');
+
     db_q("UPDATE ws_assist_jobs SET summary = IF(? > 0, summary, ?), updated_at = ? WHERE id = ?",
         array((int) $row['message_id'], mb_substr((string) preg_replace('/^<@user:[0-9]+>\s*/', '', (string) $text), 0, WS_ASSIST_ANSWER_MAX), time(), (int) $job['id']));
 
@@ -1703,7 +1724,7 @@ function ws_assist_answered($row, $text, $logged = false)
         ws_assist_log((int) $job['id'], 'proposed', array('change' => (int) $change['id'], 'record_type' => (string) $change['record_type'], 'record_id' => (int) $change['record_id']), $item);
 
         // Where the box's area applies, the change is written now.
-        if ($actor) {
+        if ($actor && !$second) {
             ws_assist_apply_at_once($job, $actor, $change, $item);
         }
     }
@@ -1714,6 +1735,10 @@ function ws_assist_answered($row, $text, $logged = false)
     // An answer or a reply on the card: its proposals replace the ones
     // waiting for the same records (assist_answers.php).
     ws_assist_replace_older($job, $row);
+
+    if ($second) {
+        ws_assist_second_ask(ws_assist_job((int) $job['id']), $row);
+    }
 
     if (ws_assist_followup_answered($row, $job, (string) preg_replace('/^<@user:[0-9]+>\s*/', '', (string) $text))) {
         return;
@@ -1817,6 +1842,8 @@ function ws_assist_deliver($row, $text, $rows, $channel)
     $job = ws_assist_job((int) $row['assist_job_id']);
     $card = $job ? (int) $job['message_id'] : 0;
 
+    // The second pair of eyes writes no change.
+    $rows = ws_assist_second_is($row) ? array() : $rows;
     ws_changes_store($row, $card, $rows);
 
     db("UPDATE ws_ai_requests SET status = 'answered', reply_message_id = '" . $card . "',
@@ -1845,8 +1872,9 @@ function ws_assist_request_failed($row, $reason)
         return;
     }
 
-    // An answer or a reply on the card fails alone (assist_answers.php).
-    if (ws_assist_followup_failed($row, $job, (string) $reason)) {
+    // An answer or a reply on the card fails alone (assist_answers.php), and
+    // so does a review of the second pair of eyes (assist_second.php).
+    if (ws_assist_followup_failed($row, $job, (string) $reason) || ws_assist_second_failed($row, (string) $reason)) {
         return;
     }
 
@@ -1947,7 +1975,8 @@ function ws_assist_job_settle($job_id)
 
     // The job's own request decides whether it failed; an answer or a reply
     // on the card (a message of its own) does not.
-    $request = db_item("SELECT * FROM ws_ai_requests WHERE assist_job_id = '" . (int) $job['id'] . "' AND message_id = '0' ORDER BY id DESC LIMIT 1");
+    $request = db_item("SELECT * FROM ws_ai_requests WHERE assist_job_id = '" . (int) $job['id'] . "' AND message_id = '0'
+        AND note_text NOT LIKE '" . e(WS_ASSIST_SECOND_MARK) . "%' ORDER BY id DESC LIMIT 1");
     $status = is_array($request) ? (string) $request['status'] : 'failed';
 
     $items = (array) db_items("SELECT * FROM ws_assist_items WHERE job_id = '" . (int) $job['id'] . "' ORDER BY position");
@@ -2148,7 +2177,9 @@ function ws_assist_recheck($step)
 
     $request = db_item("SELECT * FROM ws_ai_requests WHERE assist_job_id = '" . (int) $job['id'] . "' ORDER BY id DESC LIMIT 1");
     $now = time();
-    $verdict = in_array((string) $job['status'], array('done', 'failed', 'stopped'), true) ? 'settle' : ws_assist_recheck_verdict($job, is_array($request) ? $request : null, $now);
+    // "If it does not answer" hands the job to the second (assist_second.php).
+    $verdict = ws_assist_fallback_run($job, $now) ? 'wait'
+        : (in_array((string) $job['status'], array('done', 'failed', 'stopped'), true) ? 'settle' : ws_assist_recheck_verdict($job, is_array($request) ? $request : null, $now));
 
     // A list's request waits behind the ones before it: what its time ran
     // out on is the job's time, not a request never taken up. Claude's
@@ -2163,7 +2194,7 @@ function ws_assist_recheck($step)
         $config = json_decode((string) $job['config'], true);
 
         // An answer or a reply on the card that ran out of time fails alone.
-        if (($verdict === 'time') && ((int) $request['message_id'] === 0)) {
+        if (($verdict === 'time') && ((int) $request['message_id'] === 0) && !ws_assist_second_is($request)) {
             ws_assist_log((int) $job['id'], 'stopped', array('why' => 'time'));
         }
 
@@ -2185,6 +2216,7 @@ function ws_assist_recheck($step)
 
     db("UPDATE ws_flow_run_steps SET wake_at = '" . max($now + 60, min($now + WS_FLOW_RECHECK, $until)) . "'
         WHERE id = '" . (int) $step['id'] . "' AND status = 'waiting'");
+    ws_assist_fallback_schedule((int) $job['id']);
 
     return false;
 }

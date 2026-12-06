@@ -353,6 +353,19 @@
 
   .wsf-assist-limit-wide { grid-column: 1 / -1; }
 
+  /* "If it does not answer" on the Job tab: the second assistant and its
+     minutes on one row; the minutes go under it in a narrow panel. */
+  .wsf-assist-fallback {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+  }
+
+  .wsf-assist-fallback > select {
+    flex: 1 1 10rem;
+    min-width: 0;
+  }
+
   .wsf-assist-limit + .wsf-assist-switch,
   .wsf-assist-switch + .wsf-assist-switch { margin-top: .5rem; }
 
