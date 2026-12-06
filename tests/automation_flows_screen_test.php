@@ -292,7 +292,8 @@ function test_automation_flows_screen_boxes_offered_only_with_it()
 
 	pg_assert_contains($asked . '$graph)', automation_flows_screen_test_php('includes/workspace/flows.php', 'ws_flow_save_check'), 'a save answers with it');
 	pg_assert_contains($asked . '$graph)', automation_flows_screen_test_php('includes/workspace/flows.php', 'ws_flow_publish_check'), 'publishing is refused on it');
-	pg_assert_contains($asked . '$draft)', automation_flows_screen_test_php('includes/workspace/flows.php', 'ws_flow_detail'), 'an opened flow shows it');
+	pg_assert_contains('ws_flow_draft_checks($viewer, $flow, $draft)', automation_flows_screen_test_php('includes/workspace/flows.php', 'ws_flow_detail'), 'an opened flow reads the draft\'s checks');
+	pg_assert_contains($asked . '$draft)', automation_flows_screen_test_php('includes/workspace/flow_catalogue.php', 'ws_flow_draft_checks'), 'an opened flow shows it');
 
 	pg_assert_contains("return !ws_flow_graph_needs_workspace(\$template['graph'] ?? array());", automation_flows_screen_test_php('includes/workspace/flow_templates.php', 'ws_flow_templates_for'), 'no template holding one');
 	pg_assert_contains('array_diff(($kinds === null) ? array_keys(ws_flow_kinds()) : $kinds, ws_flow_kinds_workspace())', automation_flows_screen_test_php('includes/workspace/flow_quick.php', 'ws_flow_quick_fill'), 'the quick setup offers none');
