@@ -35,6 +35,14 @@ if (!$_POST) {
     // not given instead of giving an error page.
     $folder_id = (isset($_GET['id']) && is_scalar($_GET['id'])) ? $_GET['id'] : '';
 
+    // A form sent back with an error keeps the folder that was chosen: the
+    // folder select is not a liveform field and the redirect carries no id.
+    $folder_posted = $liveform->get_field_value('folder');
+
+    if (is_scalar($folder_posted) && ((string) $folder_posted !== '')) {
+        $folder_id = $folder_posted;
+    }
+
     print
     pg_page_shell([
         'title'=> lang(array('string'=>'Create {var:1}','vars'=>lang('Theme'))),
@@ -191,6 +199,19 @@ if (!$_POST) {
     // builds CSS from a template that lacks most of them.
     if (($liveform->check_form_errors() == false) && ($liveform->get_field_value('theme_type') !== 'custom')) {
         $liveform->mark_error('theme_type', lang('The Theme Type is not valid.'));
+    }
+
+    // The folder was offered when the form was drawn. Deleted since, the
+    // theme would sit in no folder, unseen in the File Manager; sent to the
+    // Recycle Bin since, it would sit there with no restore record.
+    require_once(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php');
+
+    $upload_folder_id = (int) $liveform->get_field_value('folder');
+
+    if (($upload_folder_id <= 0) || !db_value("SELECT COUNT(*) FROM folder WHERE folder_id = '" . $upload_folder_id . "'")) {
+        $liveform->mark_error('folder', lang('The folder you selected no longer exists. Please select another folder.'));
+    } elseif (pg_recycle_is_inside($upload_folder_id)) {
+        $liveform->mark_error('folder', lang('A folder in the recycle bin cannot be used here.'));
     }
 
     // if there is an error, forward user back to add theme file screen
@@ -602,8 +623,15 @@ article,aside,details,figcaption,figure,footer,header,hgroup,nav,section,summary
             exit();
         }
 
-        // create file
-        copy($file_temp_name, FILE_DIRECTORY_PATH . '/' . $file_name) or output_error(lang('Copy did not work.'));
+        // A file that cannot be written is the file box's error, as the
+        // system theme's write is; a copy cut short is taken back out, so
+        // no file without a record holds the name.
+        if (!@copy($file_temp_name, FILE_DIRECTORY_PATH . '/' . $file_name)) {
+            @unlink(FILE_DIRECTORY_PATH . '/' . $file_name);
+            $liveform->mark_error('custom_css_file', lang(array('string' => '{var:1} could not be written to disk.', 'vars' => h($file_name))));
+            header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/add_theme_file.php');
+            exit();
+        }
 
         // insert file data into file table
         $query =
@@ -627,7 +655,15 @@ article,aside,details,figcaption,figure,footer,header,hgroup,nav,section,summary
                 '1',
                 '1',
                 UNIX_TIMESTAMP())";
-        $result = db_q($query, array((string) $file_name, (string) $liveform->get_field_value('folder'), (string) $liveform->get_field_value('description'), (string) $file_extension, (string) $file_size, (string) $user['id'])) or output_error('Query failed.');
+        $result = db_q($query, array((string) $file_name, (string) $liveform->get_field_value('folder'), (string) $liveform->get_field_value('description'), (string) $file_extension, (string) $file_size, (string) $user['id']));
+
+        // Without its record the copied file would hold the name unseen, and
+        // the next upload under that name would be written over it.
+        if (!$result) {
+            @unlink(FILE_DIRECTORY_PATH . '/' . $file_name);
+            output_error(lang('Query failed.'));
+        }
+
         $theme_id = (int) mysqli_insert_id(db::$con);
         pg_audit_record('create', 'files', $theme_id);
         
