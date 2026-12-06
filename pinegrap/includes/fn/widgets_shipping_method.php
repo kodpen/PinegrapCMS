@@ -236,7 +236,9 @@ function _render_system_widget_shipping_method($tree_json, $widget_id, $cfg = ar
                 ? get_absolute_time(array('timestamp' => strtotime((string)$recipient['arrival_date']), 'type' => 'date', 'size' => 'long', 'format' => 'plain_text'))
                 : (string)$date['name'];
         }
-        $country_name = (string)db_value("SELECT name FROM countries WHERE code = '" . e($recipient['country']) . "'");
+        // The site language's name ("Türkiye"), as the order summary and
+        // the legal documents print it.
+        $country_name = (string)pg_geo_country_label_site((string)$recipient['country']);
         $items_html = _pg_sm_items_html($ship_to_id, $recipient['order_id'], (string)$recipient['country'], (string)$recipient['state']);
     }
 
