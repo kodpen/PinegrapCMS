@@ -5571,7 +5571,8 @@ function ws_handle_action($action, $request)
                 $description,
                 ws_task_assignees_map(array((int) $task['id']))[(int) $task['id']] ?? array(),
                 $labels,
-                ws_refs_resolve($viewer, ws_tokens($description))
+                ws_refs_resolve($viewer, ws_tokens($description)),
+                ws_task_field_values($task)
             )));
 
         case 'ws_task_get':

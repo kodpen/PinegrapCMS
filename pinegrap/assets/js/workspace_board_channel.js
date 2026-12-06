@@ -298,6 +298,7 @@
                     drawFigures(self, data.figures);
                     automations(self, data.automations);
                     boardShare(self, data.share);
+                    boardTaskFields(self, data.task_fields);
                 }
             }).catch(function (error) {
                 if (self === board) {
@@ -325,6 +326,7 @@
             if (!self.source) {
                 automations(self, data.automations);
                 boardShare(self, data.share);
+                boardTaskFields(self, data.task_fields);
             }
         }).catch(function (error) {
             if (self === board) {
@@ -1158,6 +1160,12 @@
             card.appendChild(labels);
         }
 
+        // The fields marked "On the card", one quiet line under the labels
+        // (workspace_task_fields.js); the channel's Board alone sends it.
+        if (window.PGWsTaskFields && item.field_line && item.field_line.length) {
+            card.appendChild(window.PGWsTaskFields.cardLine(item.field_line));
+        }
+
         var meta = k.el('div', 'ws-cb-meta');
 
         // The due date as a chip: amber for today and tomorrow, rose with
@@ -1560,12 +1568,33 @@
         }
     }
 
+    // "Task fields" in the board's menu, for who may define the channel's
+    // fields (workspace_task_fields.js); the cards are read again after a
+    // change, for their line.
+    function boardTaskFields(self, on) {
+        self.taskFields = !!on && !!window.PGWsTaskFields;
+
+        if (self.moreNode) {
+            self.moreNode.hidden = !boardMenuRows(self).length;
+        }
+    }
+
+    function boardTaskFieldsRows(self) {
+        if (!self.taskFields) {
+            return [];
+        }
+
+        return [{ icon: 'bi-sliders2', label: t('tf_title'), press: function () {
+            window.PGWsTaskFields.open(self.channel.id, function () { load(self); });
+        } }];
+    }
+
     // The rows of the board's menu, each { icon, label, press, tone } or a
     // { info, line } entry that takes no press. A step that adds a row to
     // the menu adds it here: "Share the board…" while no link is open, or
     // the open link's two lines and "Stop sharing" under a hairline.
     function boardMenuRows(self) {
-        var rows = [];
+        var rows = boardTaskFieldsRows(self);
         var share = self.share;
 
         if (share && share.open) {

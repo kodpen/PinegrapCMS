@@ -1,6 +1,6 @@
 ---
 name: workspace-task-fields
-description: A channel's own task fields (BD10a): tables, limits, fixed type, values on the task's write path, API routes, workspace.task.fields_changed, templates, export
+description: A channel's own task fields (BD10a): tables, limits, fixed type, values on the task's path, API routes, workspace.task.fields_changed, templates, export; screens: workspace-task-fields-screens.md
 ---
 
 ## What is a task field, and where is it kept?
@@ -16,6 +16,7 @@ description: A channel's own task fields (BD10a): tables, limits, fixed type, va
 ## Who may do what?
 - Fields are added, changed, moved and deleted by who may change the channel's settings (`ws_can_manage_channel()`), in `ws_task_field_write_check()` / `ws_task_field_write()`.
 - Values are written by whoever may change the task, on its own write path: `fields` in the data of `ws_task_update_check()` (checked against the channel the task stands in after the change), written by `ws_task_update()` through `ws_task_fields_write()`. Tasks have no revision column; the write bumps `updated_at` and announces the event.
+- On the screens (BD10b, `workspace-task-fields-screens.md`): the window's panel actions `ws_task_fields`, `ws_task_field_save`, `_move`, `_delete` call `ws_task_field_write()`; a drawer row's `ws_task_field_value` calls `ws_task_update()`.
 
 ## What happens to a deleted field or a moved task?
 - Their values are left out on read (`ws_task_field_values_kept()`: only keys of the task's current channel's fields) and dropped at the task's next write of fields. Nothing sweeps.

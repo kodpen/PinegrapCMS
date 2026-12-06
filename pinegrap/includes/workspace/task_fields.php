@@ -357,6 +357,9 @@ function ws_task_field_value_text($field, $value, $people = array())
             return '';
         case 'checkbox':
             return ($value === true) ? '✓' : '';
+        case 'date':
+            // As the site writes a date, as a workflow table's cell reads.
+            return is_string($value) ? ws_wtable_screen_date_text($value, defined('DATE_FORMAT') ? (string) DATE_FORMAT : '', defined('TIME_FORMAT') ? (string) TIME_FORMAT : '') : '';
     }
 
     return is_scalar($value) ? (string) $value : '';
@@ -407,7 +410,7 @@ function ws_task_fields_for_card($fields)
  * @param array[] $fields the channel's fields
  * @param array   $values field id => value (ws_task_field_values())
  * @param array   $people user id => name
- * @return array[] name, text, tone (a status choice's colour), tick
+ * @return array[] name, text, tone (a status choice's colour), status, tick
  */
 function ws_task_field_card_parts($fields, $values, $people = array())
 {
@@ -424,7 +427,7 @@ function ws_task_field_card_parts($fields, $values, $people = array())
 
         if ((string) $field['type'] === 'checkbox') {
             if ($value === true) {
-                $parts[] = array('name' => (string) $field['name'], 'text' => '', 'tone' => '', 'tick' => true);
+                $parts[] = array('name' => (string) $field['name'], 'text' => '', 'tone' => '', 'status' => false, 'tick' => true);
             }
 
             continue;
@@ -446,7 +449,7 @@ function ws_task_field_card_parts($fields, $values, $people = array())
             }
         }
 
-        $parts[] = array('name' => (string) $field['name'], 'text' => $text, 'tone' => $tone, 'tick' => false);
+        $parts[] = array('name' => (string) $field['name'], 'text' => $text, 'tone' => $tone, 'status' => ((string) $field['type'] === 'status'), 'tick' => false);
     }
 
     return $parts;
@@ -830,4 +833,421 @@ function ws_task_fields_apply_template($viewer, $channel, $rows, $new_channel)
     ws_task_fields($channel['id'], true);
 
     return count($rows);
+}
+
+// ── The screens: the task drawer's rows, the "Task fields" window, the
+// Board card's line (assets/js/workspace_task_fields.js) ──
+
+/**
+ * The panel actions this file answers (includes/panel/workspace.php).
+ *
+ * @return string[]
+ */
+function ws_task_field_panel_actions()
+{
+    return array('ws_task_fields', 'ws_task_field_save', 'ws_task_field_move', 'ws_task_field_delete', 'ws_task_field_value');
+}
+
+/**
+ * A field as the window lists it: its present() shape, its status choices
+ * as the column form's lines and its options as that form's fields. Pure
+ * but for lang().
+ *
+ * @param array $field
+ * @return array
+ */
+function ws_task_field_window_row($field)
+{
+    $row = ws_task_field_present($field);
+    $options = ws_task_field_column($field)['options'];
+    $lines = array();
+
+    foreach ((array) ($options['choices'] ?? array()) as $choice) {
+        $lines[] = (string) ($choice['label'] ?? '');
+    }
+
+    $row['choices_text'] = implode("\n", $lines);
+    $row['options'] = (object) $options;
+
+    return $row;
+}
+
+/**
+ * The window "Task fields": the channel's fields in their order, the head's
+ * count and whether another field or another "On the card" fits. Pure but
+ * for lang().
+ *
+ * @param array[] $fields the channel's fields
+ * @return array fields, count, count_text, can_add, card_full
+ */
+function ws_task_field_window($fields)
+{
+    $rows = array();
+    $on_card = 0;
+
+    foreach ((array) $fields as $field) {
+        $rows[] = ws_task_field_window_row($field);
+        $on_card += ws_task_field_on_card($field) ? 1 : 0;
+    }
+
+    return array(
+        'fields'     => $rows,
+        'count'      => count($rows),
+        'count_text' => ws_task_fields_count_text(count($rows)),
+        'can_add'    => count($rows) < WS_TASK_FIELDS_MAX,
+        'card_full'  => $on_card >= WS_TASK_FIELDS_ON_CARD_MAX,
+    );
+}
+
+/**
+ * The task drawer's value rows, one a field in the channel's order: the
+ * value as text ('' for none), as its field holds it (the workflow tables'
+ * ws_wtable_screen_cell_to_form()) and a status's tone. Pure but for the
+ * figures' words.
+ *
+ * @param array[] $fields the fields of the task's channel
+ * @param array   $values ws_task_field_values()
+ * @param array   $people user id => name
+ * @return array[]
+ */
+function ws_task_field_rows($fields, $values, $people = array())
+{
+    $rows = array();
+
+    foreach ((array) $fields as $field) {
+        $key = (string) (int) $field['id'];
+        $value = array_key_exists($key, (array) $values) ? $values[$key] : null;
+        $column = ws_task_field_column($field);
+        $text = ($value === null) ? '' : ws_task_field_value_text($field, $value, $people);
+        $tone = '';
+
+        if (((string) $field['type'] === 'status') && ($value !== null)) {
+            foreach ((array) ($column['options']['choices'] ?? array()) as $choice) {
+                if ((string) ($choice['key'] ?? '') === (string) $value) {
+                    $tone = (string) ($choice['color'] ?? '');
+                }
+            }
+        }
+
+        $rows[] = array(
+            'id'      => (int) $field['id'],
+            'name'    => (string) $field['name'],
+            'type'    => (string) $field['type'],
+            'text'    => $text,
+            'form'    => ($value === null) ? '' : ws_wtable_screen_cell_to_form($column, $value),
+            'tone'    => $tone,
+            'options' => (object) $column['options'],
+        );
+    }
+
+    return $rows;
+}
+
+/**
+ * The names of the people a set of values names, for their text.
+ *
+ * @param array[] $fields
+ * @param array[] $value_sets lists of ws_task_field_values()
+ * @return array user id => name
+ */
+function ws_task_field_people($fields, $value_sets)
+{
+    $ids = array();
+
+    foreach ((array) $fields as $field) {
+        if ((string) $field['type'] !== 'person') {
+            continue;
+        }
+
+        foreach ((array) $value_sets as $values) {
+            $id = (int) ($values[(string) (int) $field['id']] ?? 0);
+
+            if ($id > 0) {
+                $ids[$id] = $id;
+            }
+        }
+    }
+
+    $names = array();
+
+    foreach (empty($ids) ? array() : (array) ws_people(array_values($ids)) as $id => $person) {
+        $names[(int) $id] = (string) ($person['name'] ?? '');
+    }
+
+    return $names;
+}
+
+/**
+ * The drawer's part of ws_task_detail(): its rows, and whether the reader
+ * may open the window (the quiet "Fields" link).
+ *
+ * @param array $viewer
+ * @param array $task ws_tasks row
+ * @return array rows, manage
+ */
+function ws_task_field_drawer($viewer, $task)
+{
+    $channel_id = (int) ($task['channel_id'] ?? 0);
+    $channel = (($channel_id > 0) && ws_task_fields_ready()) ? ws_channel($channel_id) : null;
+
+    if (!is_array($channel)) {
+        return array('rows' => array(), 'manage' => false);
+    }
+
+    $fields = ws_task_fields($channel_id);
+    $values = ws_task_field_values($task);
+
+    return array(
+        'rows'   => ws_task_field_rows($fields, $values, ws_task_field_people($fields, array($values))),
+        'manage' => ws_can_manage_channel($viewer, $channel),
+    );
+}
+
+/**
+ * The Board cards' quiet lines (ws_channel_board()): each task's card parts
+ * keyed by task id, left out for a task with none.
+ *
+ * @param array   $channel
+ * @param array[] $tasks the board's tasks, each with its id and fields
+ * @return array task id => ws_task_field_card_parts()
+ */
+function ws_task_field_board_lines($channel, $tasks)
+{
+    $fields = ws_task_fields_for_card(ws_task_fields((int) $channel['id']));
+
+    if (empty($fields)) {
+        return array();
+    }
+
+    $sets = array();
+
+    foreach ((array) $tasks as $task) {
+        $values = (array) ($task['fields'] ?? array());
+
+        if (!empty($values)) {
+            $sets[(int) $task['id']] = $values;
+        }
+    }
+
+    $people = ws_task_field_people($fields, $sets);
+    $lines = array();
+
+    foreach ($sets as $task_id => $values) {
+        $parts = ws_task_field_card_parts($fields, $values, $people);
+
+        if (!empty($parts)) {
+            $lines[$task_id] = $parts;
+        }
+    }
+
+    return $lines;
+}
+
+/**
+ * The window's request as ws_task_field_rules() data: the name, the type
+ * of a new field, "On the card", and the options from the workflow tables'
+ * column form (ws_wtable_screen_options_from_form()) when sent.
+ *
+ * @param array      $request name, type, on_card, options (1), decimals,
+ *                            currency, time, choices
+ * @param array|null $field   the field changed
+ * @return array
+ */
+function ws_task_field_request_data($request, $field = null)
+{
+    $data = array();
+
+    if (array_key_exists('name', $request)) {
+        $data['name'] = (string) $request['name'];
+    }
+
+    if ($field === null) {
+        $data['type'] = (string) ($request['type'] ?? '');
+    }
+
+    if (array_key_exists('on_card', $request)) {
+        $data['on_card'] = ((string) $request['on_card'] === '1');
+    }
+
+    if (!empty($request['options'])) {
+        $type = ($field === null) ? $data['type'] : (string) $field['type'];
+        $data['options'] = ws_wtable_screen_options_from_form($type, $request, ($field === null) ? null : array('options' => ws_task_field_column($field)['options']));
+        unset($data['options']['key']);
+    }
+
+    return $data;
+}
+
+/**
+ * Answers the window's and the drawer's actions.
+ *
+ * @param string $action
+ * @param array  $request
+ * @return array
+ */
+function ws_task_field_panel_action($action, $request)
+{
+    ws_action_current($action);
+
+    if (!ws_enabled()) {
+        return ws_action_error(lang('The workspace is not switched on.'));
+    }
+
+    $viewer = ws_viewer(validate_user());
+
+    if (!$viewer['member']) {
+        return ws_action_error(lang('Access denied.'));
+    }
+
+    session_write_close();
+    $request = is_array($request) ? $request : array();
+
+    if (!ws_task_fields_ready()) {
+        return ws_action_error(ws_task_field_error_text('not_ready'));
+    }
+
+    // A value written on the task's own write path (ws_task_update()): one
+    // field from its drawer row, as the field holds it, or a duplicate's
+    // values as stored (JSON). Of those, each value the copy may hold goes
+    // along on its own: a person who left the team since does not cost the
+    // copy its other values.
+    if ($action === 'ws_task_field_value') {
+        $task = ws_task((int) ($request['task_id'] ?? 0));
+
+        if (!$task || !ws_can_see_task($viewer, $task)) {
+            return ws_action_error(lang('That task could not be found.'));
+        }
+
+        if (isset($request['values'])) {
+            $sent = json_decode((string) $request['values'], true);
+            $asked = array();
+
+            foreach (is_array($sent) ? $sent : array() as $field_id => $value) {
+                if (ws_task_fields_check($task, array((string) $field_id => $value))['ok']) {
+                    $asked[(string) $field_id] = $value;
+                }
+            }
+
+            if (empty($asked)) {
+                return ws_action_ok(array('task_id' => (int) $task['id']));
+            }
+        } else {
+            $field = ws_task_field((int) $task['channel_id'], (int) ($request['field_id'] ?? 0));
+
+            if (!$field) {
+                return ws_action_error(ws_task_field_error_text('field_unknown'));
+            }
+
+            $asked = array((string) (int) $field['id'] => ws_wtable_screen_cell_from_form(ws_task_field_column($field), $request['value'] ?? ''));
+        }
+
+        $result = ws_task_update($viewer, $task, array('fields' => $asked));
+
+        return $result['ok'] ? ws_action_ok(array('task_id' => (int) $task['id'])) : ws_action_error($result['error'], 'fields');
+    }
+
+    $channel = ws_action_channel($viewer, $request);
+
+    if (!is_array($channel)) {
+        return ws_action_error($channel);
+    }
+
+    $answer = function () use ($viewer, $channel) {
+        return ws_action_ok(ws_task_field_window(ws_task_fields((int) $channel['id'], true)) + array('manage' => ws_can_manage_channel($viewer, $channel)));
+    };
+
+    if ($action === 'ws_task_fields') {
+        return $answer();
+    }
+
+    $field = null;
+
+    if ((int) ($request['field_id'] ?? 0) > 0) {
+        $field = ws_task_field((int) $channel['id'], (int) $request['field_id']);
+
+        if (!$field) {
+            return ws_action_error(ws_task_field_error_text('not_found'));
+        }
+    }
+
+    if ($action === 'ws_task_field_delete') {
+        if (!$field) {
+            return ws_action_error(ws_task_field_error_text('not_found'));
+        }
+
+        // The question names how many tasks hold a value; nothing is
+        // deleted until it is answered.
+        if (!empty($request['ask'])) {
+            $check = ws_task_field_write_check($viewer, $channel, 'delete', $field);
+
+            return $check['ok'] ? ws_action_ok(array('tasks' => ws_task_field_value_count($field))) : ws_action_error(ws_task_field_error_text($check['error']));
+        }
+
+        $result = ws_task_field_write($viewer, $channel, 'delete', $field);
+    } elseif ($action === 'ws_task_field_move') {
+        if (!$field) {
+            return ws_action_error(ws_task_field_error_text('not_found'));
+        }
+
+        $result = ws_task_field_write($viewer, $channel, 'move', $field, array('direction' => (string) ($request['direction'] ?? '')));
+    } else {
+        $result = ws_task_field_write($viewer, $channel, $field ? 'change' : 'add', $field, ws_task_field_request_data($request, $field));
+    }
+
+    if (!$result['ok']) {
+        return ws_action_error(ws_task_field_error_text($result['error']), (string) $result['param']);
+    }
+
+    return $answer();
+}
+
+/**
+ * The words of the drawer's rows, the window and the card's line
+ * (assets/js/workspace_task_fields.js).
+ *
+ * @return array key => text
+ */
+function ws_task_field_js_strings()
+{
+    $types = array();
+
+    foreach (ws_task_field_types() as $type => $label) {
+        $types[] = array($type, $label);
+    }
+
+    return array(
+        'tf_fields'        => lang('Fields'),
+        'tf_title'         => lang('Task fields'),
+        'tf_on_card'       => lang('On the card'),
+        'tf_menu'          => ws_js_template('More actions for {var:1}', 1),
+        'tf_rename'        => lang('Rename'),
+        'tf_choices'       => lang('Choices'),
+        'tf_move_up'       => lang('Move up'),
+        'tf_move_down'     => lang('Move down'),
+        'tf_delete'        => lang('Delete the field'),
+        'tf_delete_ask'    => ws_js_template('Delete “{var:1}”?', 1),
+        'tf_delete_none'   => lang('No task holds a value.'),
+        'tf_delete_some'   => ws_js_template('{var:1} tasks hold a value; the values go with it.', 1),
+        'tf_delete_one'    => lang('1 task holds a value; the value goes with it.'),
+        'tf_add'           => lang('Add a field'),
+        'tf_add_ok'        => lang('Add'),
+        'tf_card_hint'     => ws_js_template('{var:1} fields can be on the card.', 1),
+        'tf_type_once'     => lang('The type is chosen once.'),
+        'tf_name'          => lang('Name'),
+        'tf_type'          => lang('Type'),
+        'tf_types'         => $types,
+        'tf_decimals'      => lang('Decimals'),
+        'tf_currency'      => lang('Currency'),
+        'tf_currency_help' => lang('Three letters, such as TRY or EUR; empty for none.'),
+        'tf_time'          => lang('With the time'),
+        'tf_choices_help'  => lang('One choice a line.'),
+        'tf_save'          => lang('Save'),
+        'tf_empty'         => lang('No fields yet. Add one below: each task of the channel then has a value row for it.'),
+        'tf_full'          => ws_js_template('A channel has at most {var:1} task fields.', 1),
+        'tf_max'           => WS_TASK_FIELDS_MAX,
+        'tf_card_max'      => WS_TASK_FIELDS_ON_CARD_MAX,
+        'tf_none_choice'   => lang('None'),
+        'tf_clear'         => lang('Clear'),
+        'tf_new_name'      => lang('New name'),
+    );
 }
