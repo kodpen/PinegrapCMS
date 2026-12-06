@@ -35,6 +35,14 @@ if (!$_POST) {
     // not given instead of giving an error page.
     $folder_id = (isset($_GET['id']) && is_scalar($_GET['id'])) ? $_GET['id'] : '';
 
+    // A form sent back with an error keeps the folder that was chosen: the
+    // folder select is not a liveform field and the redirect carries no id.
+    $folder_posted = $liveform->get_field_value('folder');
+
+    if (is_scalar($folder_posted) && ((string) $folder_posted !== '')) {
+        $folder_id = $folder_posted;
+    }
+
     print
     pg_page_shell([
         'title'=> lang(array('string'=>'Create {var:1}','vars'=>lang('Theme'))),
