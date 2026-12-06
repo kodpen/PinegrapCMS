@@ -4,7 +4,7 @@ description: Marketplace block family (market-, own group): makers' hero with ta
 ---
 
 ## Where does it live?
-- `assets/js/style_designer_blocks_market.js`, one `StyleDesigner.registerBlockFamily()` call ([[designer-block-family-files]]); prefix `market-`, rule classes `pg-market-`, palette group "Marketplace" (`bi-shop`). Built in the Marketplace template's polishing round (`plans/design-template-own-looks-order.md`, `market-1`, PR #14123); the template's pages place the blocks in `market-2`.
+- `assets/js/style_designer_blocks_market.js`, one `StyleDesigner.registerBlockFamily()` call ([[designer-block-family-files]]); prefix `market-`, rule classes `pg-market-`, palette group "Marketplace" (`bi-shop`). Built in the Marketplace template's polishing round (`plans/design-template-own-looks-order.md`, `market-1`, PR #14123); the template's home, sell and maker pages place the blocks since `market-2` ([[design-template-market-pages]]).
 
 ## Which blocks does it hold?
 - `market-hero` (Marketplace: Makers' Hero): eyebrow, `h1`, lead, Shop by category `btn-primary`, Meet the makers `btn-secondary`, the five categories as small `btn-outline-secondary` links with icons.

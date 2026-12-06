@@ -127,6 +127,20 @@ $photo = function ($seed, $width, $height) {
     return 'https://picsum.photos/seed/pinegrap-market-' . $seed . '/' . (int)$width . '/' . (int)$height . '.jpg';
 };
 
+// An interaction on a node (props._fx), played by the platform script,
+// which keeps the node still under reduced motion; the operator changes or
+// removes it in the Interactions section. $rise brings a row's children in
+// one after another as the page scrolls; $fade_in is the way a section's
+// card or heading comes in.
+$fx = function ($node, $effect) {
+    $node['props']['_fx'] = $effect;
+    return $node;
+};
+$rise = function ($node, $stagger = 120) use ($fx) {
+    return $fx($node, array('effect' => 'slide-up', 'trigger' => 'view', 'stagger' => $stagger));
+};
+$fade_in = array('effect' => 'fade', 'trigger' => 'view', 'duration' => 700);
+
 // ── The market: categories, makers, products ────────────────────────────
 
 // The categories, in the order of the menu and the category tiles. Each has
@@ -537,6 +551,69 @@ $promise_row = function () use ($el, $heading, $para, $icon, $row, $col, $market
         ), '6', '3');
     }
     return $row($cols, '4');
+};
+
+// ── The Marketplace blocks ──────────────────────────────────────────────
+// The pages place the palette's Marketplace family (style_designer_blocks_
+// market.js): the same structure and pg-market- classes, filled with the
+// market's own makers and products, the rules shipped in User Styles.
+
+// A piece of the makers' collage: a product's picture with its maker and
+// city tagged over the lower corner (Makers' Hero).
+$market_piece = function ($seller_key, $n, $width, $height) use ($el, $image, $span, $sellers, $market_products, $cities, $photo) {
+    $s = $sellers[$seller_key];
+    $p = $market_products[$seller_key][$n];
+    return $el('figure', '', $s['name'], array(
+        $image($photo($seller_key . '-' . ($n + 1), $width, $height), $p['title'], ''),
+        $el('figcaption', 'pg-market-tag', lang('Maker'), array(
+            $span($s['name'], 'd-block fw-semibold text-body-emphasis', lang('Maker')),
+            $span($cities[$s['city']], 'd-block text-body-secondary', lang('City')),
+        )),
+    ));
+};
+// One tall picture beside two short ones; $pieces lists
+// array(maker key, product index), the tall one first.
+$market_collage = function ($pieces) use ($el, $market_piece) {
+    $figures = array();
+    foreach ($pieces as $i => $p) $figures[] = $market_piece($p[0], $p[1], $i === 0 ? 900 : 700, $i === 0 ? 1100 : 500);
+    return $el('div', 'pg-market-collage', lang('Collage'), $figures);
+};
+// The note that every shop shares one cart, under the collage and beside
+// a maker's page.
+$market_cart_note = function ($class = 'mt-3') use ($el, $heading, $para, $icon) {
+    return $el('aside', trim('card border shadow-sm p-3 d-flex flex-row align-items-center gap-3 ' . $class), lang('One Cart Note'), array(
+        $icon('bi-basket', 'fs-3 text-primary'),
+        $el('div', '', lang('Text'), array(
+            $heading('h2', lang('One cart for every shop'), 'h6 fw-semibold mb-1'),
+            $para(lang('Buy from several makers and pay once; we send it all.'), 'small text-body-secondary mb-0'),
+        )),
+    ));
+};
+// A maker's facts, label over value (Maker Spotlight). Each item is
+// array(label, value, extra props of the value), the extra props binding
+// it to a record field where the page shows one.
+$market_facts = function ($facts, $class = 'mb-4') use ($el, $span) {
+    $items = array();
+    foreach ($facts as $f) {
+        $items[] = $el('div', '', $f[0], array(
+            $el('dt', '', lang('Term'), array($span($f[0], '', lang('Text')))),
+            $el('dd', '', lang('Value'), array($span($f[1], '', lang('Value'), isset($f[2]) ? $f[2] : array()))),
+        ));
+    }
+    return $el('dl', trim('pg-market-facts ' . $class), lang('Facts'), $items);
+};
+// A product of a maker's shop as a small card: picture, name, price.
+$market_shop_piece = function ($seller_key, $n) use ($el, $heading, $para, $image, $market_products, $photo, $money) {
+    $p = $market_products[$seller_key][$n];
+    return $el('article', 'card h-100 border-0 shadow-sm overflow-hidden', $p['title'], array(
+        $el('div', 'ratio ratio-1x1 bg-body-tertiary', lang('Picture Frame'), array(
+            $image($photo($seller_key . '-' . ($n + 1), 600, 600), $p['title'], 'object-fit-cover', array('_attrs' => array(array('name' => 'loading', 'value' => 'lazy')))),
+        )),
+        $el('div', 'card-body p-2 p-md-3', lang('Card Body'), array(
+            $heading('h3', $p['title'], 'small fw-semibold mb-1'),
+            $para($money($p['price']), 'pg-market-price fw-bold mb-0'),
+        )),
+    ));
 };
 
 // A page: the account bar, the header, the page's own content, the

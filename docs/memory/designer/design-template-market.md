@@ -20,9 +20,9 @@ description: Marketplace template (pinegrap-market): makers as a Sellers collect
 - Not built (new behaviour): seller accounts, payouts, commissions, per-seller shipping, a product field naming a seller.
 
 ## What is the pmk- look?
-- `pmk-brand`, `pmk-eyebrow`, `pmk-price` (tabular figures), `pmk-search` (width cap), `pmk-hero`, `pmk-band` (a token tint over the section's background), `pmk-lift`; two fonts (Fraunces headings, DM Sans body). Field ids `mk-`.
-- The unplaced maker card and star builders (and `pmk-stars`) were removed at assembly.
-- 1.1.1 (#14123): theme pass ([[design-template-market-theme]]); block family [[designer-blocks-market]], placed by `market-2`.
+- `pmk-brand`, `pmk-eyebrow`, `pmk-price` (tabular figures), `pmk-search` (width cap), `pmk-band` (a token tint over the section's background), `pmk-lift`; two fonts (Fraunces headings, DM Sans body). Field ids `mk-`.
+- 1.1.1 (#14123): theme pass ([[design-template-market-theme]]); block family [[designer-blocks-market]].
+- 1.2.0 (market-2): home, sell and maker pages on the family, with motion ([[design-template-market-pages]]).
 
 ## Which tests cover it?
 - `design_template_market_test.php` (data, shared parts) and `…_public_`, `…_shop_`, `…_sellers_`, `…_requests_`, `…_standard_`, `…_account_test.php` load parts; `…_assembly_test.php` the main file: pages in order, widgets once and placed, placeholders resolve, shop pages alone need the shop, search sections, `pmk-` classes equal rules, five comment threads (reviews not drawn: the shared sample is two levels deep), the reply e-mail card, samples kept.

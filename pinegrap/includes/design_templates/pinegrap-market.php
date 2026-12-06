@@ -159,10 +159,8 @@ $market_css = implode("\n", array(
     // The search box: a field wide enough for a few words, never wider than
     // the line.
     '.pmk-search{max-width:32rem}',
-    // The home page's and the sell page's top: a soft light of the
-    // palette's colour from a corner.
-    '@supports (background-color:color-mix(in srgb,red 8%,blue)){.pmk-hero{background-image:radial-gradient(ellipse 70% 80% at 100% 0%,color-mix(in srgb,var(--bs-primary) 14%,transparent) 0%,transparent 70%)}}',
-    // The maker band: the same light from the other corner.
+    // The maker band: a soft light of the palette's second colour from a
+    // corner.
     '@supports (background-color:color-mix(in srgb,red 8%,blue)){.pmk-band{background-image:radial-gradient(ellipse 60% 90% at 0% 100%,color-mix(in srgb,var(--bs-secondary) 12%,transparent) 0%,transparent 70%)}}',
     // Cards that lead somewhere rise a little under the pointer.
     '.pmk-lift{transition:transform .2s ease,box-shadow .2s ease}',
@@ -200,7 +198,7 @@ $market_css = implode("\n", array(
 
 return array(
     'name'        => lang('Marketplace'),
-    'version'     => '1.1.1',
+    'version'     => '1.2.0',
     'framework'   => 'bootstrap5',
     'order'       => 77,
     'icon'        => 'bi-shop',
@@ -264,10 +262,10 @@ return array(
         'email_footer' => array('name' => lang('Marketplace E-mail Footer'), 'tree' => $email_footer_tree()),
     ),
 
-    // The template's own look: its pmk- rules in one User Styles entry, and
-    // its two fonts.
+    // The template's own look: the rules of the Marketplace blocks its pages
+    // place and its pmk- rules in one User Styles entry, and its two fonts.
     'assets'      => array(
-        'css'   => pg_design_template_user_styles(array(), $market_css),
+        'css'   => pg_design_template_user_styles(array('market-hero', 'market-maker', 'market-basket'), $market_css),
         'fonts' => json_encode($market_fonts),
     ),
 );
