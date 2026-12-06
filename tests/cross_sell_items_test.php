@@ -27,3 +27,23 @@ function test_cross_sell_offer_price_is_rounded_not_cut()
 	pg_assert_same('1', $item['has_discount'], 'still a discount');
 	pg_assert_same(29995, $item['original_price_cents'], 'the sticker price');
 }
+
+// A product bought together that sits in a select (variant) group comes as
+// its group (get_catalog_item(): price_range in major units, no price):
+// the card shows the group's lowest price, never 0, and an offer on a
+// product whose id matches the group's id is not the group's discount.
+function test_cross_sell_group_item_shows_its_lowest_price()
+{
+	$range = array('smallest_price' => 49.5, 'largest_price' => 80, 'number_of_products' => 3, 'discounted_products_exist' => false, 'original_price' => 0);
+	$item = _civ_normalize_xsell_item(array('id' => 12, 'type' => 'product group', 'address_name' => 'chair', 'price_range' => $range), '/shop/', array(12 => 100));
+	pg_assert_same(4950, $item['price_cents'], 'the lowest price of the group');
+	pg_assert_same('0', $item['has_discount'], 'no discount from a product with the same id');
+
+	// One product, discounted: the sticker and the offer price, as the
+	// classic catalog shows it.
+	$one = array('smallest_price' => 45, 'largest_price' => 45, 'number_of_products' => 1, 'discounted_products_exist' => true, 'original_price' => 50);
+	$item = _civ_normalize_xsell_item(array('id' => 12, 'type' => 'product group', 'address_name' => 'chair', 'price_range' => $one), '/shop/', array());
+	pg_assert_same(4500, $item['price_cents'], 'the offer price');
+	pg_assert_same(5000, $item['original_price_cents'], 'the sticker price');
+	pg_assert_same('1', $item['has_discount'], 'a discount');
+}

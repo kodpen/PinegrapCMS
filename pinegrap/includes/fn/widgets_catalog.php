@@ -4527,7 +4527,19 @@ function _civ_normalize_xsell_item($it, $url_prefix, $disc_prices)
     // Tier 1 (get_cross_sell_items -> get_catalog_item) always returns 'price'
     // as a decimal currency amount; Tier 2 passes 'price_cents' (raw cents).
     // The unit follows the source, never the magnitude of the value.
-    if (isset($it['price_cents'])) {
+    // A select (variant) group comes with its price_range in major units
+    // and no price: the lowest price, with the sticker only for a single
+    // discounted product, as get_price_info() shows it. Its id is a group's,
+    // so no product's offer is looked up by it.
+    $is_group = isset($it['type']) && $it['type'] === 'product group';
+    if ($is_group) {
+        $range      = isset($it['price_range']) && is_array($it['price_range']) ? $it['price_range'] : array();
+        $eff_cents  = (int)round((float)(isset($range['smallest_price']) ? $range['smallest_price'] : 0) * 100);
+        $orig_cents = $eff_cents;
+        if (!empty($range['discounted_products_exist']) && isset($range['number_of_products']) && (int)$range['number_of_products'] === 1) {
+            $orig_cents = max($eff_cents, (int)round((float)(isset($range['original_price']) ? $range['original_price'] : 0) * 100));
+        }
+    } elseif (isset($it['price_cents'])) {
         $orig_cents = (int)$it['price_cents'];
     } elseif (isset($it['price']) && is_numeric($it['price'])) {
         $orig_cents = (int)round((float)$it['price'] * 100);
@@ -4536,7 +4548,9 @@ function _civ_normalize_xsell_item($it, $url_prefix, $disc_prices)
     }
     // round(), not (int): a percentage offer leaves half a minor unit, and
     // the product page and the listing round it.
-    $eff_cents = isset($disc_prices[$pid]) ? (int)round($disc_prices[$pid]) : $orig_cents;
+    if (!$is_group) {
+        $eff_cents = isset($disc_prices[$pid]) ? (int)round($disc_prices[$pid]) : $orig_cents;
+    }
     $has_d     = ($eff_cents < $orig_cents) ? 1 : 0;
 
     $image_name = isset($it['image_name']) ? (string)$it['image_name'] : '';
