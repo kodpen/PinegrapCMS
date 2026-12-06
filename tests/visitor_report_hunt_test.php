@@ -77,3 +77,18 @@ function test_visitor_report_currency_needs_commerce()
 	pg_assert_same(2, substr_count($source, 'if ((ECOMMERCE == true) && (ECOMMERCE_MULTICURRENCY == true)) {'), 'the level and the filter ask for commerce too');
 	pg_assert_false(strpos($source, 'if (ECOMMERCE_MULTICURRENCY == true) {') !== false, 'no currency option on the multi-currency setting alone');
 }
+
+// Export All to CSV and Export to Excel stood only in the detail pager, so a
+// report with detail off, or with 500 visits or fewer, could not be exported.
+function test_visitor_report_export_links_without_pager()
+{
+	$source = visitor_report_hunt_source();
+	$bar = strpos($source, 'if ($grand_count > 0) {', (int) strpos($source, '// ── Export and detail pager'));
+	$pager = strpos($source, 'if ($detail_on && $detail_total > $detail_page_size) {', (int) $bar);
+	$pager_end = strpos($source, '$csv_params = $_GET;', (int) $pager);
+	$csv = strpos($source, "h(lang('Export All to CSV'))", (int) $pager_end);
+	$excel = strpos($source, 'pg_list_excel_link($csv_url, ', (int) $pager_end);
+
+	pg_assert_true($bar !== false && $pager !== false && $pager_end !== false, 'the bar asks for a visit, the pager for more than one page');
+	pg_assert_true($csv !== false && $excel !== false, 'both export links are built outside the pager');
+}
