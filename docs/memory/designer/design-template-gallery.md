@@ -4,7 +4,7 @@ description: Art Gallery template (pinegrap-gallery): artists, exhibitions and w
 ---
 
 ## What does it ship?
-- Public: `home` (`home_exhibitions`, `home_artists`, `home_posts`), `about`, `visit`, `advisory`, `faq`; `artists` (`?medium=`), `artist` (its works by the artist reference), `artist_new`; `works`, `work` (wall label, availability badge, links `enquire?artwork=`), `work_new`; `exhibitions` (`?status=`), `exhibition` (its works, opening night, links `viewing?exhibition=`), `exhibition_new`, `calendar` and `event` (since 1.1.0, [[design-template-gallery-calendar-reviews]]).
+- Public: `home` (`home_exhibitions`, `home_artists`, `home_posts`), `about`, `visit`, `advisory`, `faq`; `artists` (`?medium=`), `artist` (its works), `artist_new`; `works`, `work` (wall label, badge, `enquire?artwork=`), `work_new`; `exhibitions` (`?status=`), `exhibition` (works, opening, `viewing?exhibition=`), `exhibition_new`, `calendar` and `event` (since 1.1.0, [[design-template-gallery-calendar-reviews]]); home 1.2.0: [[design-template-gallery-home]].
 - Requests: `enquire` (`?artwork=`, `?kind=`), `enquiry_view`, `my_enquiries`, `staff_enquiries`; `viewing` (`?exhibition=`), `viewing_view`, `my_viewings`, `staff_viewings`; `privacy`, `email_reply` and the request e-mails.
 - Shop pages (`shop`, `product` with its reviews, `cart`, `checkout`, `order`, `favourites`, `email_order`) with `requires => ecommerce`.
 - The standard pages with the Journal (`blog`, `?topic=`), account and staff pages. The full list is `_test_gl_page_keys()`.

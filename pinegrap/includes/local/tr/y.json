@@ -250,6 +250,7 @@
     "You are in {var:1}, which these settings refuse; your address is on the Allowed IP Addresses, so the site still opens for you.": "Bulunduğunuz ülke {var:1}; bu ayarlar onu reddediyor, ancak adresiniz İzin Verilen IP Adresleri'nde olduğu için site sizin için açılır.",
     "You are invited": "Davetlisiniz",
     "You are invited to": "Davetlisiniz",
+    "You are invited to the opening of": "Açılışına davetlisiniz",
     "You are muted": "Sesiniz kapalı",
     "You are next": "Sıradaki sizsiniz",
     "You are no longer a reviewer of this programme. The reviews you sent are kept.": "Artık bu programın değerlendiricisi değilsiniz. Gönderdiğiniz değerlendirmeler saklanır.",
