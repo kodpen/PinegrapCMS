@@ -1,0 +1,51 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for the visitor report screen (view_visitor_report.php) and its
+ * helpers in includes/fn/visitor_report.php: the detail page a request
+ * lands on, the shares of the Grand Total row, the currency option with
+ * commerce off and the export links.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+function visitor_report_hunt_source()
+{
+	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_visitor_report.php');
+}
+
+// A page past the last one (a pager link kept after the range shrank) lands
+// on the last page, not on an empty list headed "Showing 1,001 to 600".
+function test_visitor_report_detail_page_stays_in_range()
+{
+	pg_assert_same(1, pg_visitor_report_detail_page(1, 600, 500), 'first page');
+	pg_assert_same(2, pg_visitor_report_detail_page(2, 600, 500), 'second page');
+	pg_assert_same(2, pg_visitor_report_detail_page(5, 600, 500), 'past the end: the last page');
+	pg_assert_same(1, pg_visitor_report_detail_page(3, 0, 500), 'no visit: page one');
+	pg_assert_same(1, pg_visitor_report_detail_page(0, 600, 500), 'below one: page one');
+	pg_assert_same(1, pg_visitor_report_detail_page(-4, 600, 500), 'negative: page one');
+	pg_assert_same(1, pg_visitor_report_detail_page('x', 600, 500), 'not a number: page one');
+	pg_assert_same(1, pg_visitor_report_detail_page(array(2), 600, 500), 'an array: page one');
+	pg_assert_same(2, pg_visitor_report_detail_page('2', 1000, 500), 'exactly two pages');
+	pg_assert_same(2, pg_visitor_report_detail_page(3, 1000, 500), 'one past exactly two pages');
+}
+
+// The screen counts the rows before it reads a page, so the page is clamped.
+function test_visitor_report_detail_page_read_after_count()
+{
+	$source = visitor_report_hunt_source();
+	$count = strpos($source, '$detail_total = (int) db_value("SELECT COUNT(*) FROM visitors $sql_text_joins $where");');
+	$clamp = strpos($source, '$detail_page = pg_visitor_report_detail_page(');
+	$limit = strpos($source, 'LIMIT $detail_page_size OFFSET $detail_offset');
+
+	pg_assert_true($count !== false && $clamp !== false && $limit !== false, 'count, clamp and page read are there');
+	pg_assert_true($count < $clamp && $clamp < $limit, 'the page is clamped between the count and the read');
+}

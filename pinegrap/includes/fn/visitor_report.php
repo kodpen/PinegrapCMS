@@ -300,3 +300,21 @@ function pg_visitor_report_csv_line($cells)
 
     return implode(',', $quoted) . "\n";
 }
+
+/**
+ * The detail page a request lands on: a whole number from 1 to the last
+ * page of $total rows at $size a page (1 with no row). A page past the end,
+ * as a pager link kept after the range shrank, gives the last page. Pure.
+ *
+ * @param mixed $requested the detail_page parameter
+ * @param int   $total     matching rows
+ * @param int   $size      rows a page
+ * @return int
+ */
+function pg_visitor_report_detail_page($requested, $total, $size)
+{
+    $page = (is_scalar($requested) && is_numeric($requested)) ? (int) $requested : 1;
+    $last = max(1, (int) ceil(max(0, (int) $total) / max(1, (int) $size)));
+
+    return min(max(1, $page), $last);
+}

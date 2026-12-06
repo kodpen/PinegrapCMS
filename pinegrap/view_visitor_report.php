@@ -1073,6 +1073,11 @@ if (!$_POST) {
 
         $detail_total = (int) db_value("SELECT COUNT(*) FROM visitors $sql_text_joins $where");
 
+        // A page past the last one (a link kept after the range shrank)
+        // shows the last page instead of an empty list.
+        $detail_page = pg_visitor_report_detail_page($detail_page, $detail_total, $detail_page_size);
+        $detail_offset = ($detail_page - 1) * $detail_page_size;
+
         $query =
             "SELECT
                 $sql_group_select
