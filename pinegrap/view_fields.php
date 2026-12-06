@@ -58,6 +58,8 @@ if ((isset($_GET['page_id'])) && ($_GET['page_id'] != '')) {
     $page_type = $row['page_type'];
     $folder_id = $row['page_folder'];
     $page_name = $row['page_name'];
+    // Kept here: the form name lookup below reuses $row.
+    $page_style = $row['page_style'];
     
     // The form type of the page. An Express Order page holds a billing and a
     // shipping form: the address says which one. Read from $_GET only, as
@@ -159,8 +161,8 @@ if ((isset($_GET['page_id'])) && ($_GET['page_id'] != '')) {
             // A page of a visual design opens the designer's layout tab.
             $edit_layout_url = pg_layout_edit_url(
                 $_GET['page_id'],
-                $row['page_style'],
-                pg_page_is_visual_design(array('page_style' => $row['page_style'])),
+                $page_style,
+                pg_page_is_visual_design(array('page_style' => $page_style)),
                 USER_ROLE,
                 pg_hosted());
 
