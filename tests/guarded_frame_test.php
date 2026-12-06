@@ -297,3 +297,46 @@ function test_guarded_frame_shell_mail_mode()
 	pg_assert_true(strpos($script, 'rel","noopener noreferrer"') !== false);
 	pg_assert_false(strpos(pg_guarded_frame_shell_script('static'), 'dress(') !== false, 'the static mode is not dressed');
 }
+
+// An anchor link of a live page jumps within it: "#name" in a srcdoc
+// document would load the shell's address, which frame-src 'none' blocks
+// into an error page. Under Node, with stand-in windows.
+function test_guarded_frame_reporter_keeps_anchor_links_in_the_page()
+{
+	$out = array();
+	$code = 1;
+	@exec('node --version 2>&1', $out, $code);
+
+	if ($code !== 0) {
+		return;
+	}
+
+	$reporter = preg_replace('#^<script>|</script>$#', '', pg_guarded_frame_reporter());
+	$script = "'use strict';\nvar clicks = [];\n"
+		. "var window = {parent: {postMessage: function () {}}, addEventListener: function (t, f) { if (t === 'click') { clicks.push(f); } }};\n"
+		. "var document = {documentElement: {getBoundingClientRect: function () { return {height: 10}; }}};\n"
+		. "var location = {href: 'about:srcdoc'};\n"
+		. "function a(href, target) { var at = {href: href}; if (target) { at.target = target; } var n = {getAttribute: function (k) { return Object.prototype.hasOwnProperty.call(at, k) ? at[k] : null; }};"
+		. " n.closest = function () { return n; }; return n; }\n"
+		. $reporter . "\n"
+		. "function click(node, prevented) { var e = {target: node, defaultPrevented: !!prevented, stopped: false, preventDefault: function () { e.stopped = true; }};"
+		. " location.href = 'about:srcdoc'; clicks.forEach(function (f) { f(e); }); return [e.stopped, location.href]; }\n"
+		. "console.log(JSON.stringify([clicks.length, click(a('#end')), click(a('#')), click(a('#end', '_SELF')), click(a('https://example.com/')),"
+		. " click(a('#end', '_blank')), click(a('#end'), true), click({closest: function () { return null; }})]));\n";
+	$file = tempnam(sys_get_temp_dir(), 'pgguardedanchor');
+	file_put_contents($file, $script);
+	$out = array();
+	exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $code);
+	unlink($file);
+	$answer = json_decode(implode("\n", $out), true);
+
+	pg_assert_true(is_array($answer), 'Node printed JSON: ' . implode("\n", $out));
+	pg_assert_same(1, $answer[0], 'one click listener');
+	pg_assert_same(array(true, 'about:srcdoc#end'), $answer[1], 'an anchor jumps within the page');
+	pg_assert_same(array(true, 'about:srcdoc#'), $answer[2], 'back to the top');
+	pg_assert_same(array(true, 'about:srcdoc#end'), $answer[3], 'the frame itself named');
+	pg_assert_same(array(false, 'about:srcdoc'), $answer[4], 'another address is the browser\'s');
+	pg_assert_same(array(false, 'about:srcdoc'), $answer[5], 'another target is the browser\'s');
+	pg_assert_same(array(false, 'about:srcdoc'), $answer[6], 'a click the page handled is left alone');
+	pg_assert_same(array(false, 'about:srcdoc'), $answer[7], 'not a link');
+}

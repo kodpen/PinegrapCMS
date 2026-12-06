@@ -314,7 +314,11 @@ function pg_guarded_frame_inner_sandbox($mode)
 /**
  * The lines the site appends to a live page: its height, posted to the
  * shell whenever it changes. A page may silence or fake them; the shell
- * takes a number and nothing else. Pure.
+ * takes a number and nothing else. They also keep an anchor link of the
+ * page in it: a srcdoc document resolves "#name" against the shell's
+ * address, whose load frame-src 'none' blocks into an error page in place
+ * of the page, so a click on one the page left alone goes to
+ * about:srcdoc#name, a jump within the page. Pure.
  *
  * @return string
  */
@@ -324,7 +328,11 @@ function pg_guarded_frame_reporter()
         . 'var h=e?Math.ceil(e.getBoundingClientRect().height):0;if(h!==l){l=h;'
         . 'window.parent.postMessage({pg:"guarded-frame",height:h},"*");}}'
         . 'if(window.ResizeObserver&&document.documentElement){new ResizeObserver(s).observe(document.documentElement);}'
-        . 'window.addEventListener("load",s);s();})();</script>';
+        . 'window.addEventListener("load",s);s();'
+        . 'window.addEventListener("click",function(e){if(e.defaultPrevented||!e.target||!e.target.closest){return;}'
+        . 'var a=e.target.closest("a[href]"),h=a?(a.getAttribute("href")||""):"";'
+        . 'if(h.charAt(0)!=="#"||((a.getAttribute("target")||"_self").toLowerCase()!=="_self")){return;}'
+        . 'e.preventDefault();location.href="about:srcdoc"+h;});})();</script>';
 }
 
 /**
