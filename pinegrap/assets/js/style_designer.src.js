@@ -2259,7 +2259,8 @@ const StyleDesigner = (function () {
         var type = _cfControlType(lead);
         if (type === 'file upload' || _cfInputType(lead) === 'password') return false;
         // A ranking starts at the design's order (pg_cf_ranking_control()).
-        if ((_cfKindOf(lead) || {}).is === 'ranking') return false;
+        var leadKind = lead.props && lead.props._cf && lead.props._cf.rules && lead.props._cf.rules.kind;
+        if (leadKind && leadKind.is === 'ranking') return false;
         if (type === 'check box') {
             var values = [];
             (members || [lead]).forEach(function (n) {
