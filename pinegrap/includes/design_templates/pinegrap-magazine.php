@@ -547,6 +547,21 @@ $magazine_css = implode("\n", array(
     // While a link has keyboard focus the shelf's edges count as out of
     // sight; at rest the cards snap to the edge as before.
     '.pm-shelf:has(a:focus-visible){scroll-padding-inline:25%}',
+    // The sections' ribbon on the home page (pg-marquee): the names large
+    // in the heading face and in ink, the marks between them in the accent;
+    // a name underlines on hover and on focus, and the focused name keeps
+    // an ink ring inside the group's padding. The strip and a section
+    // page's chips scroll with the keyboard: their focus shows inside the
+    // box.
+    '.pm-ribbon-word{font-family:var(--pg-font-heading);font-weight:400;font-size:clamp(1.75rem,1.2rem + 2vw,3rem);line-height:1.1;letter-spacing:-.01em;color:var(--bs-emphasis-color);text-decoration:none}',
+    '.pm-ribbon-word:hover,.pm-ribbon-word:focus-visible{color:var(--bs-emphasis-color);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.15em}',
+    '.pm-ribbon-word:focus-visible{outline:2px solid currentColor;outline-offset:2px}',
+    '.pm-ribbon-mark{align-self:center;font-size:1.25rem;color:var(--pm-accent)}',
+    // Each group at least as wide as the screen, so the jump at half the
+    // track never shows; the names spread out evenly on a wide screen, the
+    // seam's gap equal to the others.
+    '@media (prefers-reduced-motion:no-preference){.pm-ribbon .pg-marquee-group{min-width:100vw;justify-content:space-around}}',
+    '.pm-ribbon .pg-marquee-viewport:focus-visible,.pm-chips:focus-visible{outline:2px solid var(--bs-emphasis-color);outline-offset:-2px}',
     // The correction under a story.
     '.pm-correction{padding-left:1rem;border-left:3px solid var(--bs-warning)}',
     // A flex or grid item that may shrink below its words (Bootstrap has no
@@ -1604,6 +1619,65 @@ $pages = array();
 $band = function ($name, $children, $class = 'pm-band', $extra = array()) use ($el, $container) {
     return $el('section', $class, $name, array($container($children)), $extra);
 };
+// Motion from the interactions on nodes (props._fx; the platform script
+// honours reduced motion). The magazine moves little: a part fades in or
+// rises a little as it scrolls into view, the cover fades in on load.
+$fx = function ($node, $effect) {
+    $node['props']['_fx'] = $effect;
+    return $node;
+};
+$fade_in = function ($node, $trigger = 'view', $duration = 700) use ($fx) {
+    return $fx($node, array('effect' => 'fade', 'trigger' => $trigger, 'duration' => $duration));
+};
+$rise = function ($node, $stagger = 90) use ($fx) {
+    return $fx($node, array('effect' => 'slide-up', 'trigger' => 'view', 'stagger' => $stagger));
+};
+// A widget's list fades in on a plain wrapper: a widget's own tree is the
+// widget's.
+$list_in = function ($widget_node, $name, $trigger = 'view') use ($el, $fade_in) {
+    return $fade_in($el('div', '', $name, array($widget_node)), $trigger);
+};
+
+// The sections sliding sideways as a ribbon under the cover (the ready-made
+// Marquee: Big Words block's structure and rules, pg-marquee), each name a
+// link to its section's page. The second group repeats the first so the
+// loop has no seam: hidden from screen readers, its links out of the tab
+// order. It pauses on hover, on focus and with its button, and stands
+// still and scrolls sideways when the visitor asks for less motion.
+$ribbon = function () use ($el, $link, $icon, $attr, $sr_only, $container, $sections) {
+    $group = function ($copy) use ($el, $link, $icon, $attr, $sections) {
+        $words = array();
+        foreach ($sections as $key => $s) {
+            $words[] = $link($s[0], '{{page:' . $key . '}}', 'pm-ribbon-word text-nowrap', $copy ? array($attr('tabindex', '-1')) : array());
+            $words[] = $icon('bi-asterisk', 'pm-ribbon-mark');
+        }
+        return $el('div', 'pg-marquee-group gap-4 pe-4 py-2' . ($copy ? ' pg-marquee-copy' : ''), $copy ? lang('Marquee Copy') : lang('Marquee Group'), $words,
+            $copy ? array('_attrs' => array($attr('aria-hidden', 'true'))) : array());
+    };
+    return $el('section', 'pg-marquee pm-ribbon border-top border-bottom py-3 d-print-none', lang('Marquee (Big Words)'), array(
+        $el('div', 'pg-marquee-viewport', lang('Marquee Viewport'), array(
+            $el('div', 'pg-marquee-track', lang('Marquee Track'), array($group(false), $group(true))),
+        ), array('_attrs' => array(
+            $attr('role', 'region'),
+            $attr('aria-label', lang('The sections')),
+            $attr('tabindex', '0'),
+        ))),
+        $container(array(
+            $el('div', 'pg-marquee-toggle text-end', lang('Pause Control'), array(
+                $el('input', 'btn-check pg-marquee-pause', lang('Field'), array(), array('id' => 'pm-ribbon-pause', '_attrs' => array(
+                    $attr('type', 'checkbox'),
+                    $attr('autocomplete', 'off'),
+                ))),
+                $el('label', 'btn btn-sm btn-outline-secondary', lang('Pause Button'), array(
+                    $icon('bi-pause-fill'),
+                    $icon('bi-play-fill'),
+                    $sr_only(lang('Pause the animation')),
+                ), array('_attrs' => array($attr('for', 'pm-ribbon-pause')))),
+            )),
+        )),
+    ), array('_attrs' => array($attr('aria-label', lang('The sections')))));
+};
+
 // A list with a check before each line.
 $check_list = function ($items) use ($el, $icon, $span) {
     $children = array();
@@ -1743,12 +1817,13 @@ $pages[] = array(
         $heading('h1', '{{site_name}}', 'visually-hidden'),
         $band($placements[1], array(
             $heading('h2', $placements[1], 'visually-hidden'),
-            $widget('home_cover'),
+            $list_in($widget('home_cover'), lang('Cover story'), 'load'),
         )),
+        $ribbon(),
         $band(lang('The latest'), array(
             $sec_head(lang('The latest'), lang('Every story'), '{{page:blog}}'),
-            $widget('home_posts'),
-        ), 'pm-band pt-0'),
+            $list_in($widget('home_posts'), lang('The latest')),
+        )),
         $band(lang('Quote'), array(
             $widget('home_quote'),
         ), 'pm-band pm-quote-band border-top border-bottom', array('_attrs' => array($attr('aria-label', lang('A line from the cover story'))))),
@@ -1766,15 +1841,15 @@ $pages[] = array(
                     $icon('bi-arrow-left-right'),
                 )),
             )),
-            $widget('home_picks'),
+            $list_in($widget('home_picks'), lang('Editors\' picks')),
         )),
         $band(lang('Sections'), array(
             $sec_head(lang('Browse the sections')),
-            $el('div', 'row g-4 g-lg-5', lang('Section Tiles'), $section_tiles),
+            $rise($el('div', 'row g-4 g-lg-5', lang('Section Tiles'), $section_tiles)),
         ), 'pm-band pt-0'),
         $band(lang('Recent issues'), array(
             $sec_head(lang('Recent issues'), lang('All the issues'), '{{page:issues}}'),
-            $widget('home_issues'),
+            $list_in($widget('home_issues'), lang('Recent issues')),
         ), 'pm-band pt-0'),
         $widget('newsletter_band'),
     )),
@@ -1782,10 +1857,31 @@ $pages[] = array(
 
 // One page for each section: its name, its line, its live stories (its RSS
 // feed), the newest drawn wide, and the other sections under them.
-$section_nav = array();
-foreach ($sections as $key => $s) {
-    $section_nav[] = $el('li', 'nav-item', lang('Nav Item'), array($link($s[0], '{{page:' . $key . '}}', 'nav-link pm-navlink')));
-}
+// Under the stories, the other sections as a row of chips that scrolls
+// sideways on a phone (the ready-made News: Trending Topics block's
+// structure); the page's own section is marked as the current page.
+$section_chips = function ($current) use ($el, $link, $icon, $span, $attr, $container, $sections) {
+    $chips = array();
+    foreach ($sections as $key => $s) {
+        $chips[] = $link($s[0], '{{page:' . $key . '}}', 'btn btn-sm rounded-pill text-nowrap ' . ($key === $current ? 'btn-primary' : 'btn-secondary'),
+            $key === $current ? array($attr('aria-current', 'page')) : array(), array('_label' => lang('Topic Link')));
+    }
+    return $el('nav', 'bg-body border-top d-print-none', lang('Section Chips'), array(
+        $container(array(
+            $el('div', 'd-flex align-items-center gap-3 py-3', lang('Row'), array(
+                $el('div', 'd-flex align-items-center gap-1 flex-shrink-0 pm-label', lang('Label'), array(
+                    $icon('bi-bookmark'),
+                    $span(lang('Sections'), '', lang('Text')),
+                )),
+                $el('div', 'd-flex flex-nowrap gap-2 overflow-x-auto flex-grow-1 py-1 pm-chips', lang('Topics'), $chips, array('_attrs' => array(
+                    $attr('role', 'region'),
+                    $attr('aria-label', lang('Section links')),
+                    $attr('tabindex', '0'),
+                ))),
+            )),
+        )),
+    ), array('_attrs' => array($attr('aria-label', lang('Other sections')))));
+};
 foreach ($sections as $key => $s) {
     $pages[] = array(
         'key'              => $key,
@@ -1802,13 +1898,9 @@ foreach ($sections as $key => $s) {
                 )),
             )),
             $el('section', 'pb-5', lang('List'), array(
-                $container(array($widget('section_' . $key))),
+                $container(array($list_in($widget('section_' . $key), lang('Stories'), 'load'))),
             )),
-            $el('nav', 'border-top py-4 d-print-none', lang('Other sections'), array(
-                $container(array(
-                    $el('ul', 'nav justify-content-center', lang('Nav Menu'), $section_nav, array('smartActive' => true)),
-                )),
-            ), array('_attrs' => array($attr('aria-label', lang('Other sections'))))),
+            $section_chips($key),
         )),
     );
 }
@@ -1896,7 +1988,7 @@ $pages[] = array(
         $el('section', 'pm-band pt-0', lang('The issues so far'), array(
             $container(array(
                 $sec_head(lang('The issues so far')),
-                $widget('issue_index'),
+                $list_in($widget('issue_index'), lang('The issues so far')),
             )),
         ), array('id' => 'every-issue')),
     )),
@@ -1919,7 +2011,7 @@ $pages[] = array(
         $el('section', 'pm-band pt-0', lang('Meet our contributors'), array(
             $container(array(
                 $sec_head(lang('Meet our contributors')),
-                $contributor_cards(),
+                $rise($contributor_cards()),
             )),
         ), array('id' => 'contributors')),
     )),
@@ -3575,15 +3667,29 @@ $widgets['blog_post'] = array(
                                 $link(lang('How we work'), '{{page:about}}#how-we-work', ''),
                             )),
                             $ai_summary(),
-                            $el('aside', 'd-flex gap-3 align-items-start border-top border-bottom py-4 mt-5', lang('About the writer'), array(
-                                $optional_image('byline_photo', '', 'rounded-circle object-fit-cover pg-circle-60', 'flex-shrink-0', $portrait($story['byline'], 192), '', $lazy),
-                                $el('div', 'pm-min-0', lang('Words'), array(
-                                    $para(lang('About the writer'), 'pm-kicker mb-1'),
-                                    $el('p', 'pm-title h5 mb-1', lang('Byline'), array($byline_link($story['byline']))),
-                                    $para($story['bio'], 'pm-dek mb-2 pg-hide-if-empty', $bind('byline_bio')),
-                                    $link(lang('Meet our contributors'), '{{page:author}}#contributors', 'pm-meta'),
+                            // The ready-made News: Author Box block's card:
+                            // the portrait beside the name, the line and two
+                            // ways on, to the writer's own stories (the
+                            // byline's address; a story always has one) and to
+                            // every contributor. It fades in as it scrolls
+                            // into view.
+                            $fade_in($el('aside', 'card border rounded-4 bg-body mt-5', lang('Author Card'), array(
+                                $el('div', 'card-body d-flex flex-column flex-sm-row gap-4 p-4', lang('Author Body'), array(
+                                    $optional_image('byline_photo', '', 'rounded-circle object-fit-cover pg-circle-60', 'flex-shrink-0', $portrait($story['byline'], 192), '', $lazy),
+                                    $el('div', 'flex-grow-1 pm-min-0', lang('Author Info'), array(
+                                        $para(lang('About the writer'), 'pm-kicker mb-1'),
+                                        $el('p', 'pm-title h4 mb-2', lang('Author Name'), array($byline_link($story['byline']))),
+                                        $para($story['bio'], 'pm-dek mb-3 pg-hide-if-empty', $bind('byline_bio')),
+                                        $el('div', 'd-flex flex-wrap align-items-center gap-3', lang('Author Actions'), array(
+                                            $link(lang('More by this writer'), '#', 'btn btn-sm btn-primary', array(), array(
+                                                '_bindings'   => array('href' => '__page_link'),
+                                                '_bindParams' => array('href' => array('page_id' => '{{tab:author}}', 'params' => array(array('name' => 'author', 'token' => 'byline')))),
+                                            )),
+                                            $link(lang('Meet our contributors'), '{{page:author}}#contributors', 'pm-meta'),
+                                        )),
+                                    )),
                                 )),
-                            ), array('_attrs' => array($attr('aria-label', lang('About the writer'))))),
+                            ), array('_attrs' => array($attr('aria-label', lang('About the writer'))))), 'view', 600),
                         )),
                     ), '', '8', '', '12', 'col-xl-7 offset-xl-1'),
                     // The line set apart: after the text in the source,
@@ -4714,7 +4820,7 @@ return array(
     // in one User Styles entry, and its two fonts.
     'assets'      => array(
         'css'   => pg_design_template_user_styles(
-            array('pg-snap', 'pg-snap-item', 'pg-circle-60', 'pg-circle-160', 'pg-listen'),
+            array('pg-snap', 'pg-snap-item', 'pg-circle-60', 'pg-circle-160', 'pg-listen', 'pg-marquee'),
             $magazine_css),
         'fonts' => json_encode($magazine_fonts),
     ),

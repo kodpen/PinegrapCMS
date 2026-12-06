@@ -7969,6 +7969,7 @@
     "The secret is stored encrypted and never shown. Leave its box empty to keep it.": "Gizli anahtar şifreli saklanır ve hiç gösterilmez. Korumak için kutusunu boş bırakın.",
     "The secret of the same REST API app.": "Aynı REST API uygulamasının gizli anahtarı (secret).",
     "The secret you entered was not saved. Enter it again.": "Girdiğiniz istemci gizli anahtarı kaydedilmedi. Yeniden girin.",
+    "The sections": "Bölümler",
     "The sections are as they were.": "Bölümler olduğu gibi kaldı.",
     "The secure connection to Pinegrap AI failed ({var:1}). CURL_CA_BUNDLE in data/config.php may have to point at a root certificate list (data/cacert.pem).": "Pinegrap AI ile güvenli bağlantı kurulamadı ({var:1}). data/config.php içindeki CURL_CA_BUNDLE'ın bir kök sertifika listesini (data/cacert.pem) göstermesi gerekebilir.",
     "The secure connection to Pinegrap AI failed ({var:1}). The CA store row of System Status on the dashboard says which certificate store is in use and whether it verifies.": "Pinegrap AI ile güvenli bağlantı kurulamadı ({var:1}). Panodaki Sistem Durumu'nun CA deposu satırı hangi sertifika deposunun kullanıldığını ve doğrulayıp doğrulamadığını söyler.",
