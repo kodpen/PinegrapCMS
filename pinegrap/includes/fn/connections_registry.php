@@ -815,8 +815,10 @@ function pg_connections_registry()
             'state' => array('kind' => 'config', 'names' => array('TRANSLATION_GOOGLE_KEY_ENC'))),
 
         // Protection and delivery.
-        'cloudflare' => array('name' => 'Cloudflare', 'group' => 'protection', 'place' => 'cloudflare.php', 'uses' => 'Purging the CDN cache and its rules',
-            'state' => array('kind' => 'config', 'names' => array('CLOUDFLARE_API_TOKEN', 'CLOUDFLARE_ZONE_ID'))),
+        // The API token checked and saved with its zone on its page
+        // (includes/fn/cloudflare_connection.php); none on a hosted site.
+        'cloudflare' => array('name' => 'Cloudflare', 'group' => 'protection', 'place' => 'connections.php', 'uses' => 'Clearing the CDN\'s cache, its cache rule for images and its switches',
+            'state' => array('kind' => 'reader', 'function' => 'pg_cloudflare_connected')),
         'turnstile' => array('name' => 'Cloudflare Turnstile', 'group' => 'protection', 'place' => '#settings/security/pgset-captcha', 'uses' => 'A check on forms against bots',
             'state' => array('kind' => 'app', 'key' => 'captcha_turnstile'),
             'covers' => array('captcha' => array('turnstile'))),

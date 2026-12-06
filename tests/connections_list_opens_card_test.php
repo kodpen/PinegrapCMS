@@ -19,13 +19,13 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/connections_screen.php');
 
 function test_connections_list_page_here_names_pages_with_their_own_settings()
 {
-	foreach (array('indexnow', 'google_analytics', 'google_translate', 'whatsapp', 'signin_apple', 'turnstile', 'slack', 'claude', 'figma', 'google_reviews', 'stripe', 'parasut', 'xero') as $id) {
+	foreach (array('indexnow', 'google_analytics', 'google_translate', 'whatsapp', 'signin_apple', 'turnstile', 'slack', 'claude', 'figma', 'cloudflare', 'google_reviews', 'stripe', 'parasut', 'xero') as $id) {
 		pg_assert_true(pg_connections_screen_page_here($id, array()), $id . ': its settings are on its page');
 	}
 
 	pg_assert_true(pg_connections_screen_page_here('openai', array('openai')), 'a page named by the caller (an AI provider, an ad service)');
 
-	foreach (array('vies', 'dbip', 'signin_google', 'google_calendar', 'n11', 'cloudflare', 'gmail') as $id) {
+	foreach (array('vies', 'dbip', 'signin_google', 'google_calendar', 'n11', 'gmail') as $id) {
 		pg_assert_false(pg_connections_screen_page_here($id, array()), $id . ': its settings stay on a card or a screen');
 	}
 }

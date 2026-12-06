@@ -935,7 +935,9 @@ function pg_connections_screen_carrier_pages()
  *                    administrator, Claude's routine address and token),
  *                    'unsplash' (bool: a manager, Unsplash's access key),
  *                    'mcp' (bool: the same, a ready-made MCP connector's
- *                    server: its address and sign-in), 'app' (bool: the
+ *                    server: its address and sign-in), 'cloudflare'
+ *                    (bool: an administrator on a site that is not
+ *                    hosted, Cloudflare's token and zone), 'app' (bool: the
  *                    provider's application is asked on this page,
  *                    pg_connections_screen_app_here())
  * @return array list of card keys
@@ -1002,6 +1004,8 @@ function pg_connections_screen_page_cards($id, $can)
         $cards[] = 'details';
     } elseif (($id === 'unsplash') && !empty($can['unsplash'])) {
         $cards[] = 'details';
+    } elseif (($id === 'cloudflare') && !empty($can['cloudflare'])) {
+        $cards[] = 'details';
     } elseif ((pg_connections_screen_mcp_connector($id) !== '') && !empty($can['mcp'])) {
         $cards[] = 'details';
     }
@@ -1032,7 +1036,7 @@ function pg_connections_screen_page_here($id, $extra)
 
     return in_array($id, (array) $extra, true)
         || in_array($id, array('indexnow', 'google_analytics', 'google_translate', 'whatsapp', 'iys', 'mailchimp', 'netgsm', 'iletimerkezi', 'twilio',
-            'signin_apple', 'turnstile', 'hcaptcha', 'google_reviews', 'slack', 'teams', 'telegram', 'claude', 'figma', 'unsplash', 'xero', 'quickbooks'), true)
+            'signin_apple', 'turnstile', 'hcaptcha', 'google_reviews', 'slack', 'teams', 'telegram', 'claude', 'figma', 'unsplash', 'cloudflare', 'xero', 'quickbooks'), true)
         || in_array($id, pg_connections_screen_commerce_pages(), true)
         || in_array($id, pg_connections_screen_accounting_pages(), true)
         || (pg_connections_screen_mcp_connector($id) !== '');

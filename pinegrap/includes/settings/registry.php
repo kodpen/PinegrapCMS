@@ -1697,16 +1697,13 @@ function pg_settings_tool_groups($user)
 
     $groups[] = array('label' => lang('Jobs'), 'icon' => 'bi-tools', 'items' => $tools);
 
-    // Infrastructure: backups, and Cloudflare when it is configured.
+    // Infrastructure: backups, and Cloudflare while it is connected
+    // (Connections › Cloudflare).
     $infrastructure = array(
         array('label' => lang('Backup Manager'), 'icon' => 'bi-archive', 'url' => 'backups.php'),
     );
 
-    if (
-        $role < 1
-        && defined('CLOUDFLARE_API_TOKEN') && trim(CLOUDFLARE_API_TOKEN) != ''
-        && defined('CLOUDFLARE_ZONE_ID') && trim(CLOUDFLARE_ZONE_ID) != ''
-    ) {
+    if (($role < 1) && function_exists('pg_cloudflare_connected') && pg_cloudflare_connected()) {
         $infrastructure[] = array('label' => lang('Cloudflare Tools'), 'icon' => 'bi-cloud', 'url' => 'cloudflare.php');
     }
 

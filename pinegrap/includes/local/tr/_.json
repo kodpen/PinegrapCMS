@@ -2745,6 +2745,7 @@
     "{var:1} · sketch page, not built yet": "{var:1} · taslak sayfa, henüz kurulmadı",
     "{var:1} · tabindex {var:2}": "{var:1} · tabindex {var:2}",
     "{var:1} · timeout {var:2} h": "{var:1} · zaman aşımı {var:2} sa",
+    "{var:1} · token saved on {var:2}": "{var:1} · token {var:2} tarihinde kaydedildi",
     "{var:1} · told when {var:2} are ahead": "{var:1} · önünde {var:2} kişi kalınca haber verilir",
     "{var:1} · version {var:2}": "{var:1} · sürüm {var:2}",
     "{var:1} · {var:2}": "{var:1} · {var:2}",

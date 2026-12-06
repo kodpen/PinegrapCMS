@@ -19,29 +19,25 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/cloudflare_tools.php');
 
 $liveform = new liveform('cloudflare');
 
-// Use constants if they are defined; otherwise, show error and redirect
-if (defined('CLOUDFLARE_API_TOKEN') && defined('CLOUDFLARE_ZONE_ID')) {
-    $CF_API_TOKEN = CLOUDFLARE_API_TOKEN;
-    $CF_ZONE_ID   = CLOUDFLARE_ZONE_ID;
+// The token and zone come from Connections › Cloudflare. A hosted or
+// demonstration site has none (its hosting platform runs the CDN) and is
+// refused; a site not connected yet is sent to the page that connects it.
+$cloudflare_connection = pg_cloudflare_connection();
 
-    if (empty($CF_API_TOKEN) || empty($CF_ZONE_ID)) {
-        $liveform->remove_form();
-        $liveformsettings = new liveform('settings');
-
-        $liveformsettings->mark_error('', lang('Cloudflare API Token or Zone ID is empty.'));
-        header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/' . pg_settings_return_url());
-        exit();
-    }
-} else {
+if (!$cloudflare_connection) {
     $liveform->remove_form();
-    $liveformsettings = new liveform('settings');
 
-    $liveformsettings->mark_error('', lang('Cloudflare API Token or Zone ID is not defined.'));
-    header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/' . pg_settings_return_url());
+    if (pg_cloudflare_closed()) {
+        $liveform_connections = new liveform('connections');
+        $liveform_connections->add_error(h(lang('Not available on this site: the hosting platform runs its CDN.')));
+    }
+
+    header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/connections.php' . (pg_cloudflare_closed() ? '' : '?service=cloudflare'));
     exit();
 }
 
-
+$CF_API_TOKEN = $cloudflare_connection['token'];
+$CF_ZONE_ID   = $cloudflare_connection['zone_id'];
 
 // ========= CONFIG HELPERS =========
 $CF_API_BASE   = 'https://api.cloudflare.com/client/v4/';
@@ -500,21 +496,21 @@ $records = ($resp_dns['status'] === 200 && !empty($resp_dns['json']['success']))
 $audit_logs = array();
 $audit_error = '';
 
-// Read the account ID from config, or fall back to the zone lookup below.
-if (defined('CLOUDFLARE_ACCOUNT_ID') && !empty(CLOUDFLARE_ACCOUNT_ID)) {
-    $CF_ACCOUNT_ID = CLOUDFLARE_ACCOUNT_ID;
-} else {
-    // Not in config: fetch the account ID from the zone via the API.
+// The account ID was kept with the zone when the token was saved; a
+// connection saved without one reads it from the zone.
+$CF_ACCOUNT_ID = $cloudflare_connection['account_id'];
+
+if ($CF_ACCOUNT_ID === '') {
     $resp_zone = cf_request('GET', "zones/{$CF_ZONE_ID}", null, $CF_API_BASE, $CF_API_TOKEN);
     if ($resp_zone['status'] === 200 && !empty($resp_zone['json']['success'])) {
-        $CF_ACCOUNT_ID = isset($resp_zone['json']['result']['account']['id']) 
-            ? $resp_zone['json']['result']['account']['id'] 
+        $CF_ACCOUNT_ID = isset($resp_zone['json']['result']['account']['id'])
+            ? (string) $resp_zone['json']['result']['account']['id']
             : '';
     }
     if (cf_token_refusal() !== null) {
         $audit_error = h(pg_cloudflare_answer_reason(cf_token_refusal()));
-    } elseif (empty($CF_ACCOUNT_ID)) {
-        $audit_error = lang('CLOUDFLARE_ACCOUNT_ID could not be determined. Define it in your config or ensure token has Zone:Read permission.');
+    } elseif ($CF_ACCOUNT_ID === '') {
+        $audit_error = lang('The zone\'s account could not be read. Give the token Zone › Zone › Read on the site\'s zone.');
     }
 }
 
