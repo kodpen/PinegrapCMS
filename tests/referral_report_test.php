@@ -95,6 +95,21 @@ function test_referral_report_top()
 	pg_assert_same(array(52, 63, 41), array_column(pg_referral_report_top($tie, $key, 10), 'contact_id'));
 }
 
+// A top referrer's name and link only for a contact the reader may open
+// (pg_can_open_contact()): a role-3 reader outside the contact's groups, or a
+// contact deleted since, gets the plain "Name not shown" and no link.
+function test_referral_report_name_cell()
+{
+	$names = array(41 => 'Ada Lovelace', 52 => '');
+
+	pg_assert_same('<th scope="row" class="fw-normal"><a href="edit_contact.php?id=41">Ada Lovelace</a></th>', pg_referral_report_name_cell(41, $names, true), 'a contact the reader may open links');
+	pg_assert_true(strpos(pg_referral_report_name_cell(41, $names, false), 'Ada') === false, 'no name for a contact outside the reader\'s groups');
+	pg_assert_true(strpos(pg_referral_report_name_cell(41, $names, false), '<a ') === false, 'and no link to an Access denied screen');
+	pg_assert_true(strpos(pg_referral_report_name_cell(63, $names, true), '<a ') === false, 'a deleted contact has no link to a Record not found screen');
+	pg_assert_true(strpos(pg_referral_report_name_cell(52, $names, true), 'edit_contact.php?id=52') !== false, 'a contact without a name still links');
+	pg_assert_same('<th scope="row" class="fw-normal"><a href="edit_contact.php?id=7">&lt;b&gt;</a></th>', pg_referral_report_name_cell(7, array(7 => '<b>'), true), 'escaped');
+}
+
 function test_referral_report_figures_and_chart()
 {
 	$totals = array('orders' => 4, 'kept' => 3, 'taken' => 1, 'credit' => 1500, 'value' => 28000);

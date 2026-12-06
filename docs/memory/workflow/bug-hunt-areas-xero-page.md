@@ -14,7 +14,7 @@ module: xero_page
 - The help line under Tax rates said only the EU standard rates are listed; each EU state's reduced rate is listed too since #12363.
 
 ## What was left?
-- QuickBooks' Tax codes help line (`quickbooks_page.php`) still says "the EU standard rates": outside this hunt's file, opened as a `bug` issue.
+- QuickBooks' Tax codes help line (`quickbooks_page.php`) said "the EU standard rates": outside this hunt's file, opened as issue #14103; it now uses Xero's key, pinned by `tests/quickbooks_page_tax_codes_test.php`.
 
 ## What read clean?
 - The Accounting gate on the page and on every save; CSRF token on the forms; Xero's words escaped; accounts reread and refused off their role; tax types reread and refused when not offered; another organisation empties the accounts; Disconnect forgets the state; a kept account or tax rate no longer offered shown with a note.

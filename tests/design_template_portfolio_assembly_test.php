@@ -239,3 +239,70 @@ function test_portfolio_assembly_follows_the_theme()
 	}
 	pg_assert_same(array(), array_values(array_intersect(array('alert-light', 'alert-dark', 'text-warning-emphasis', 'bg-warning-subtle'), $classes)), 'no fixed light, dark or yellow surface');
 }
+
+// The pages rebuilt on the Portfolio blocks: the home opens on the studio
+// hero and tells one case study; the case study page, the brief's next
+// steps and the home's case study number their parts with the block's
+// list; every pg-portfolio- class's rule ships in the User Styles; the
+// motion is written as the normalizer keeps it; each page has one h1.
+function test_portfolio_pages_on_the_portfolio_blocks()
+{
+	$tpl = _test_pd_asm_tpl();
+	pg_assert_true(version_compare($tpl['version'], '1.0.5', '>='), 'the version moved with the pages');
+	$styles = json_decode($tpl['assets']['css'], true);
+	$css = $styles[0]['content'];
+	$items = array();
+	foreach ($tpl['pages'] as $p) $items['page:' . $p['key']] = $p['tree'];
+	foreach ($tpl['widgets'] as $key => $w) $items['widget:' . $key] = $w['tree'];
+	$moving = array();
+	foreach ($items as $name => $tree) {
+		$nodes = array();
+		_test_pd_asm_tpl_nodes($tree, $nodes);
+		$classes = '';
+		foreach ($nodes as $n) {
+			$classes .= ' ' . (isset($n['props']['cssClass']) ? $n['props']['cssClass'] : '');
+			if (!isset($n['props']['_fx'])) continue;
+			$moving[$name] = true;
+			$kept = pg_fx_normalize($n['props']['_fx']);
+			foreach ($n['props']['_fx'] as $field => $value) {
+				pg_assert_true(is_array($kept) && isset($kept[$field]) && $kept[$field] === $value, "$name: $field is kept as written");
+			}
+		}
+		preg_match_all('/(?<![\w-])pg-portfolio-[a-z0-9-]+(?![\w-])/', $classes, $m);
+		foreach (array_unique($m[0]) as $c) pg_assert_contains('.' . $c, $css, "$name: the rule of $c ships");
+	}
+	foreach (array('page:home', 'page:services', 'page:process', 'page:about', 'page:work', 'page:brief', 'widget:project_detail', 'widget:work_list') as $name) {
+		pg_assert_true(isset($moving[$name]), "$name moves");
+	}
+
+	$labels = function ($tree) {
+		$nodes = array();
+		_test_pd_asm_tpl_nodes($tree, $nodes);
+		$out = array();
+		foreach ($nodes as $n) if (isset($n['props']['_label'])) $out[] = $n['props']['_label'];
+		return $out;
+	};
+	$home = null;
+	foreach ($tpl['pages'] as $p) if ($p['key'] === 'home') $home = $p;
+	$home_labels = $labels($home['tree']);
+	foreach (array('Portfolio Hero', 'Portfolio (Case Study)', 'Stats (Counter)', 'Next Opening', 'Phone') as $label) {
+		pg_assert_true(in_array(lang($label), $home_labels, true), "home places $label");
+	}
+	$json = json_encode($home['tree'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+	pg_assert_same(1, substr_count($json, '"tag":"h1"'), 'home: one h1');
+	pg_assert_true(strpos($json, '"tag":"h1"') < strpos($json, lang('Next opening')), 'home: the h1 before the card\'s h2');
+	pg_assert_same(4, substr_count($json, '"effect":"count"'), 'home: the four figures count up');
+	pg_assert_false((bool)preg_match('/bg-success-subtle|text-success-emphasis/', $json), 'home: the next-opening card replaces the green pill');
+
+	// The case study page: the cover and the live address in the browser
+	// window, the three parts bound to the record and leaving when empty.
+	$detail = json_encode($tpl['widgets']['project_detail']['tree'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+	pg_assert_contains('"_bindings":{"src":"cover","alt":"title"}', $detail, 'the browser shows the cover');
+	pg_assert_contains('"cssClass":"pg-portfolio-url","_label":"' . lang('Address') . '","text":"https://example.com","_bindings":{"text":"url"}', $detail, 'the address is the live site\'s');
+	pg_assert_contains('pg-portfolio-browser pg-hide-if-empty', $detail, 'no cover, no window');
+	pg_assert_contains('"tag":"ol","cssClass":"pg-portfolio-phases', $detail, 'the parts are numbered by the block\'s list');
+	foreach (array('challenge', 'approach', 'results') as $field) {
+		pg_assert_contains('"_bindings":{"text":"' . $field . '"}', $detail, "the part reads $field");
+	}
+	pg_assert_same(3, substr_count($detail, '"tag":"li","cssClass":"pg-hide-if-empty"'), 'each part leaves when empty');
+}
