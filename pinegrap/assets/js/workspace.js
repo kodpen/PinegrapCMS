@@ -26249,7 +26249,7 @@
                         save.classList.add('d-none', 'sm:d-inline-flex');
                         row.appendChild(save);
 
-                        var jump = button('pg-icon-button pg-icon-button-sm d-none sm:d-inline-flex', '', 'bi-chat-left-text', t('show_in_conversation'));
+                        var jump = button('pg-icon-button d-none sm:d-inline-flex', '', 'bi-chat-left-text', t('show_in_conversation'));
                         jump.addEventListener('click', jumpTo);
                         row.appendChild(jump);
 

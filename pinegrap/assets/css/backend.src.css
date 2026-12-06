@@ -24261,6 +24261,14 @@ button.ws-file-name {
 .ws-pane-summary.pg-round .ws-task-time-stat {
   border-radius: var(--pg-radius-chip);
 }
+/* Today's head is a .pg-round scope (showHome()): on a phone its Density
+   is a touch-size circle, past the head's 30 px circle. */
+@media (max-width: 575.98px) {
+  .ws-head.pg-round .ws-head-actions .pg-icon-button {
+    width: var(--pg-icon-button-touch);
+    height: var(--pg-icon-button-touch);
+  }
+}
 .ws-preview-modal .dialog-body {
   background: #111;
   min-height: 60vh;
