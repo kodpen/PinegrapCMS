@@ -23,6 +23,6 @@ module: mailchimp_sync
 - Architect (2026-12-06): built this way so nobody is reported to a third party as subscribed without having said so; a later opt-out on the site still wins (`workflow/decisions-made-product-178.md`).
 
 ## How does a site opt-out reach MailChimp?
-- Only through `opt_in_status`, which MailChimp applies to new members only; a member already in the audience keeps its status. Pushing the opt-out as a member status waits for the owner (issue #13968, first question).
+- Only through `opt_in_status`, which MailChimp applies to new members only; a member already in the audience keeps its status. Owner (2026-12-06): the opt-out is pushed as the member's status `unsubscribed`, for every member of the audience (`workflow/decisions-made-product-179.md`); not built yet (issue #13968).
 
 Tests: `tests/mailchimp_sync_test.php`. Running flag: `api/mailchimp-sync-running-claim.md`.
