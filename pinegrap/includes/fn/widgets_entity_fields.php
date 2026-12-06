@@ -439,8 +439,8 @@ function pg_sw_entity_field_types()
 // [a-z0-9_] as pg_sw_index_form_data() strips it. The prefix keeps them
 // apart from the allow-listed tokens (__post_title). Text box, plain text
 // area, pick list, radio button, check box, date, date and time and time
-// only: files, rich text, information and e-mail addresses (private) and
-// office-use fields stay out. $data_rows and $custom as for
+// only: files, rich text, information and e-mail addresses (private, also a
+// field that fills the contact's e-mail) and office-use fields stay out. $data_rows and $custom as for
 // pg_sw_entity_post_values(); a field with several answers reads them
 // joined. A date takes $date_format($type) (the widget's format). Two
 // names stripped alike: the first field counts.
@@ -451,6 +451,8 @@ function pg_sw_entity_field_values($data_rows, $custom, $date_format = 'pg_sw_de
     foreach (is_array($data_rows) ? $data_rows : array() as $data_row) {
         $type = isset($data_row['field_type']) ? (string)$data_row['field_type'] : '';
         if (!in_array($type, $types, true) || !empty($data_row['field_office_use'])) continue;
+        // A field that fills the submitter's contact e-mail is private like an e-mail field.
+        if (isset($data_row['field_contact']) && (string)$data_row['field_contact'] === 'email_address') continue;
         if ($type === 'text area' && !empty($data_row['field_wysiwyg'])) continue;
         $key = mb_strtolower((string)(isset($data_row['field_name']) ? $data_row['field_name'] : ''), 'UTF-8');
         $name = preg_replace('/[^a-z0-9_]/', '', $key);

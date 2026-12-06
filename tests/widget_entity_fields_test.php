@@ -561,3 +561,16 @@ function test_widget_entity_fields_order_own_currency()
 	pg_assert_contains('$', $v['__order_gift_card_discount'], 'an order in base keeps the visitor\'s symbol');
 	pg_assert_true(strpos(pg_sw_entity_select('order_line', 'oi'), 'oi.order_id') !== false, 'a line reads its order');
 }
+
+// A text box that fills the submitter's contact e-mail is an e-mail address
+// too: it never becomes a public record field, as an e-mail field does not.
+function test_widget_entity_fields_field_values_contact_email()
+{
+	$rows = array(
+		array('field_name' => 'contact', 'field_type' => 'text box', 'data' => 'ada@example.com', 'file_name' => '', 'field_wysiwyg' => '0', 'field_office_use' => '0', 'field_contact' => 'email_address'),
+		array('field_name' => 'city', 'field_type' => 'text box', 'data' => 'Izmir', 'file_name' => '', 'field_wysiwyg' => '0', 'field_office_use' => '0', 'field_contact' => 'business_city'),
+	);
+	$v = pg_sw_entity_field_values($rows, array());
+	pg_assert_false(isset($v['__field_contact']), 'the submitter\'s e-mail stays off');
+	pg_assert_same('Izmir', $v['__field_city']);
+}
