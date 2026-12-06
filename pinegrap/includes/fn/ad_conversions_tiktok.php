@@ -466,9 +466,29 @@ function pg_ad_conversion_send_tiktok_events(array $event, array $settings)
 }
 
 /**
+ * Why "Send a test event" cannot go, '' when it can: the keys of
+ * pg_ad_conversion_tiktok_refusal(), or no test event code. Without the code
+ * TikTok takes the test purchase as a real one and counts it in the
+ * figures. Pure.
+ *
+ * @param array $keys pixel_code, token, test_event_code
+ * @return string
+ */
+function pg_ad_conversion_tiktok_test_refusal(array $keys)
+{
+    $refusal = pg_ad_conversion_tiktok_refusal(array('event' => 'purchase'), $keys);
+
+    if ($refusal !== '') {
+        return $refusal;
+    }
+
+    return ((string) ($keys['test_event_code'] ?? '') === '') ? 'Type the test event code from Events Manager › Test events first.' : '';
+}
+
+/**
  * "Send a test event": the test purchase (pg_ad_conversion_meta_test_event())
  * with the stored test event code, so it shows in Events Manager's Test
- * events and is left out of the figures.
+ * events and is left out of the figures. Never sent without the code.
  *
  * @return array ok, status, error
  */
@@ -476,7 +496,7 @@ function pg_ad_conversion_tiktok_send_test()
 {
     $keys = pg_ad_conversion_tiktok_keys();
     $event = pg_ad_conversion_meta_test_event(time(), defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : 'USD');
-    $refusal = pg_ad_conversion_tiktok_refusal($event, $keys);
+    $refusal = pg_ad_conversion_tiktok_test_refusal($keys);
 
     if ($refusal !== '') {
         return array('ok' => false, 'status' => 400, 'error' => $refusal);
@@ -578,6 +598,12 @@ function pg_ad_conversion_tiktok_post_page($action, array $post, $liveform)
     }
 
     if (empty($post['submit_try'])) {
+        return;
+    }
+
+    if ($saved['test_event_code'] === '') {
+        $liveform->add_error(lang('Type the test event code from Events Manager › Test events first.'));
+
         return;
     }
 
