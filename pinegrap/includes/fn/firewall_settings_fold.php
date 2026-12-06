@@ -211,9 +211,10 @@ function pg_firewall_fold_waf($ready, $on, $mode, $self_banned)
  * @param int  $requests  All Requests per minute
  * @param bool $bans_on   Automatic temporary bans
  * @param int  $ban_after events in ten minutes that ban an address
+ * @param bool $firewall  the firewall is on: off, waf_run() applies neither
  * @return array line, pill, attention
  */
-function pg_firewall_fold_limits($rate_on, $requests, $bans_on, $ban_after)
+function pg_firewall_fold_limits($rate_on, $requests, $bans_on, $ban_after, $firewall = true)
 {
     $line = $rate_on
         ? lang(array('string' => '{var:1} requests a minute from one address', 'vars' => (int) $requests))
@@ -221,6 +222,10 @@ function pg_firewall_fold_limits($rate_on, $requests, $bans_on, $ban_after)
     $line .= ' · ' . ($bans_on
         ? lang(array('string' => 'banned after {var:1} events', 'vars' => (int) $ban_after))
         : lang('no automatic bans'));
+
+    if (!$firewall && ($rate_on || $bans_on)) {
+        $line .= ' · ' . lang('not applied while the firewall is off');
+    }
 
     return array('line' => $line, 'pill' => null, 'attention' => false);
 }
@@ -234,9 +239,10 @@ function pg_firewall_fold_limits($rate_on, $requests, $bans_on, $ban_after)
  * @param int  $allowed       entries in Allowed bots
  * @param int  $blocked       entries in Blocked bots
  * @param bool $training      "Allow AI training" (config.robots_ai_training)
+ * @param bool $firewall      the firewall is on: off, no bot is refused
  * @return array line, pill, attention
  */
-function pg_firewall_fold_bots($block_unknown, $allowed, $blocked, $training = false)
+function pg_firewall_fold_bots($block_unknown, $allowed, $blocked, $training = false, $firewall = true)
 {
     $line = $block_unknown ? lang('Unknown bots are refused') : lang('Unknown bots are let in');
 
@@ -250,6 +256,10 @@ function pg_firewall_fold_bots($block_unknown, $allowed, $blocked, $training = f
 
     if ((int) $blocked > 0) {
         $line .= ' · ' . lang(array('string' => '{var:1} blocked by you', 'vars' => (int) $blocked));
+    }
+
+    if (!$firewall && ($block_unknown || ((int) $blocked > 0))) {
+        $line .= ' · ' . lang('not applied while the firewall is off');
     }
 
     return array('line' => $line, 'pill' => pg_firewall_fold_switch_pill($block_unknown), 'attention' => false);
@@ -279,12 +289,13 @@ function pg_firewall_fold_bans_sentence($bans)
 /**
  * The Addresses row's line: the automatic bans, then the hand-written lists.
  *
- * @param int $allowed entries in Allowed IP addresses
- * @param int $banned  entries in Banned IP addresses
- * @param int $bans    active automatic bans
+ * @param int  $allowed  entries in Allowed IP addresses
+ * @param int  $banned   entries in Banned IP addresses
+ * @param int  $bans     active automatic bans
+ * @param bool $firewall the firewall is on: off, no address is refused
  * @return array line, pill, attention
  */
-function pg_firewall_fold_addresses($allowed, $banned, $bans)
+function pg_firewall_fold_addresses($allowed, $banned, $bans, $firewall = true)
 {
     $line = pg_firewall_fold_bans_sentence($bans);
 
@@ -294,6 +305,10 @@ function pg_firewall_fold_addresses($allowed, $banned, $bans)
 
     if ((int) $banned > 0) {
         $line .= ' · ' . lang(array('string' => '{var:1} banned by hand', 'vars' => (int) $banned));
+    }
+
+    if (!$firewall && (((int) $banned > 0) || ((int) $bans > 0))) {
+        $line .= ' · ' . lang('not applied while the firewall is off');
     }
 
     return array('line' => $line, 'pill' => null, 'attention' => false);

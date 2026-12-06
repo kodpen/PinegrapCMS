@@ -294,7 +294,7 @@ $firewall_parts['limits'] = array('html' => '
                 </div>
             </div>
         </div>
-    </div>') + pg_firewall_fold_limits($waf_rate_limit_checked !== '', $waf_rate_limit_requests, $waf_auto_ban_checked !== '', $waf_auto_ban_threshold);
+    </div>') + pg_firewall_fold_limits($waf_rate_limit_checked !== '', $waf_rate_limit_requests, $waf_auto_ban_checked !== '', $waf_auto_ban_threshold, $waf_fold_firewall !== 'off');
 
 // ── Bots ──
 $firewall_parts['bots'] = array('html' => '
@@ -337,7 +337,7 @@ $firewall_parts['bots'] = array('html' => '
                 </div>
             </div>
         </div>
-    </div>') + pg_firewall_fold_bots($block_unknown_bots_checked !== '', count(waf_parse_list($allowed_bots)), count(waf_parse_list($waf_blocked_agents)), !empty($ai_crawlers['training']));
+    </div>') + pg_firewall_fold_bots($block_unknown_bots_checked !== '', count(waf_parse_list($allowed_bots)), count(waf_parse_list($waf_blocked_agents)), !empty($ai_crawlers['training']), $waf_fold_firewall !== 'off');
 
 // ── Addresses ──
 // The hand-written lists, and a line on the automatic bans whose table and
@@ -374,7 +374,7 @@ $firewall_parts['iplists'] = array('html' => '
                 </div>
             </div>
         </div>
-    </div>') + pg_firewall_fold_addresses(count(array_filter(explode(',', $output_allowed_ip_addresses), 'strlen')), count(array_filter(explode(',', $output_banned_ip_addresses), 'strlen')), $waf_auto_ban_count);
+    </div>') + pg_firewall_fold_addresses(count(array_filter(explode(',', $output_allowed_ip_addresses), 'strlen')), count(array_filter(explode(',', $output_banned_ip_addresses), 'strlen')), $waf_auto_ban_count, $waf_fold_firewall !== 'off');
 
 // The automatic bans with their Release buttons, beside the pane.
 if ($output_auto_bans !== '') {

@@ -298,3 +298,18 @@ function test_settings_firewall_fold_countries_follow_the_firewall()
 	pg_assert_true(pg_firewall_fold_countries(true, 'allow', 4, true, 'block')['attention'], 'Block: the operator is refused');
 	pg_assert_same(lang('Every country is let in'), pg_firewall_fold_countries(true, 'off', 0, false, 'off')['line'], 'no restriction, nothing to add');
 }
+
+// With the firewall off waf_run() returns before the limits, the bot policy
+// and the address lists: their rows say so instead of claiming them.
+function test_settings_firewall_fold_parts_say_firewall_off()
+{
+	$suffix = ' · ' . lang('not applied while the firewall is off');
+
+	pg_assert_same(lang(array('string' => '{var:1} requests a minute from one address', 'vars' => 300)) . ' · ' . lang(array('string' => 'banned after {var:1} events', 'vars' => 5)) . $suffix, pg_firewall_fold_limits(true, 300, true, 5, false)['line'], 'limits, firewall off');
+	pg_assert_same(lang('No rate limit') . ' · ' . lang('no automatic bans'), pg_firewall_fold_limits(false, 300, false, 5, false)['line'], 'no limit to suspend');
+	pg_assert_same(lang('Unknown bots are refused') . $suffix, pg_firewall_fold_bots(true, 0, 0, false, false)['line'], 'bots, firewall off');
+	pg_assert_same(lang('Unknown bots are let in') . ' · ' . lang(array('string' => '{var:1} blocked by you', 'vars' => 1)) . $suffix, pg_firewall_fold_bots(false, 0, 1, false, false)['line'], 'the operator\'s blocked bots, firewall off');
+	pg_assert_same(lang('Unknown bots are let in'), pg_firewall_fold_bots(false, 0, 0, false, false)['line'], 'nothing refused, nothing to add');
+	pg_assert_same(lang('No address is banned by the firewall now') . ' · ' . lang(array('string' => '{var:1} banned by hand', 'vars' => 3)) . $suffix, pg_firewall_fold_addresses(0, 3, 0, false)['line'], 'hand-written bans, firewall off');
+	pg_assert_same(lang('No address is banned by the firewall now'), pg_firewall_fold_addresses(0, 0, 0, false)['line'], 'no list, nothing to add');
+}
