@@ -132,3 +132,28 @@ function test_product_group_form_post_problems()
 	);
 	pg_assert_same(array('sort_order_product_251' => 'sort_order', 'sort_order_product_group_9' => 'sort_order'), pg_product_group_form_post_problems($post), 'ticked products and child groups only');
 }
+
+function test_product_group_form_status_change()
+{
+	// The Enabled switch posts '1' when on and nothing when off; the column
+	// reads back '0' or '1'.
+	pg_assert_same('', pg_product_group_form_status_change(null, '0'), 'off and saved off: no change');
+	pg_assert_same('', pg_product_group_form_status_change('', '0'), 'an empty value is off');
+	pg_assert_same('', pg_product_group_form_status_change('1', '1'), 'on and saved on: no change');
+	pg_assert_same('enabled', pg_product_group_form_status_change('1', '0'), 'switched on');
+	pg_assert_same('disabled', pg_product_group_form_status_change(null, '1'), 'switched off');
+	pg_assert_same('disabled', pg_product_group_form_status_change(array('1'), 1), 'a list is no switch value');
+}
+
+function test_product_group_form_edit_save_cascades_only_a_real_change()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_product_group.php');
+
+	// A disabled group saved with its switch off posted '' against the
+	// stored '0', which compare as different strings, and every save ran the
+	// disable cascade over its sub-groups and products again.
+	pg_assert_contains('$status_change = pg_product_group_form_status_change($_POST[\'enabled\'] ?? null, $old_enabled);', $source);
+	pg_assert_contains('if ($status_change !== \'\') {', $source);
+	pg_assert_true(strpos($source, "if ((\$_POST['enabled'] ?? '') != \$old_enabled)") === false, 'no loose string comparison');
+	pg_assert_contains("enabled = '\" . ((\$status_change !== '') ? (int) (\$status_change === 'enabled') : (int) \$old_enabled) . \"',", $source);
+}

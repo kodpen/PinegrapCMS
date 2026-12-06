@@ -795,6 +795,12 @@ if (!$_POST) {
             FROM product_groups
             WHERE id = '" . e($_POST['id'] ?? '') . "'");
 
+        // 'enabled', 'disabled' or '' when the switch is as stored. The switch
+        // posts nothing when off, and '' against the stored '0' compared as
+        // a change, so every save of a disabled group ran the disable
+        // cascade over its sub-groups and products again.
+        $status_change = pg_product_group_form_status_change($_POST['enabled'] ?? null, $old_enabled);
+
         // The first picked image is the cover; the rest are stored apart.
         list($cover_image, $more_group_images) = pg_product_group_form_images(pg_pb_selected_images());
         $sql_imagename = "image_name = '" . escape($cover_image) . "',";
@@ -803,7 +809,7 @@ if (!$_POST) {
         db(
             "UPDATE product_groups SET
                 name = '" . e($_POST['name'] ?? '') . "',
-                enabled = '" . e($_POST['enabled'] ?? '') . "',
+                enabled = '" . (($status_change !== '') ? (int) ($status_change === 'enabled') : (int) $old_enabled) . "',
                 parent_id = '" . e($_POST['parent_id'] ?? '') . "',
                 short_description = '" . e($_POST['short_description'] ?? '') . "',
                 full_description = '" . e(prepare_rich_text_editor_content_for_input($_POST['full_description'])) . "',
@@ -900,19 +906,13 @@ if (!$_POST) {
 
         // If the status of the product group has changed, then update status
         // for child items.
-        if (($_POST['enabled'] ?? '') != $old_enabled) {
+        if ($status_change !== '') {
 
             require_once(dirname(__FILE__) . '/update_product_group_status.php');
 
-            if ($_POST['enabled'] ?? '') {
-                $status = 'enabled';
-            } else {
-                $status = 'disabled';
-            }
-
             update_product_group_status(array(
                 'id' => $_POST['id'],
-                'status' => $status));
+                'status' => $status_change));
 
         }
         
