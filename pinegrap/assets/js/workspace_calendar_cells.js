@@ -52,15 +52,14 @@
         }
     }
 
-    // The "Figures" button of the bar folds the side column away and gives
-    // its width to the grid. Wide, the choice is kept per browser (shown by
-    // default); with the column under the grid it starts folded each time.
+    // The "Figures" button of the bar, a round icon button named by what it
+    // does, folds the side column away and gives its width to the grid.
+    // Wide, the choice is kept per browser (shown by default); with the
+    // column under the grid it starts folded each time.
     function figures(h, mainCol, sideCol) {
-        var toggle = h.button('pg-button pg-button-quiet pg-button-sm ws-cal-figures-toggle', '', 'bi-bar-chart-line');
-        var label = h.el('span', 'ws-bar-label', h.t('cal_figures'));
+        var toggle = h.button('pg-icon-button ws-cal-figures-toggle', '', 'bi-bar-chart-line');
         var shown = stacked() ? false : (readFigures() !== 'hidden');
 
-        toggle.appendChild(label);
         sideCol.id = sideCol.id || 'ws-cal-figures';
         toggle.setAttribute('aria-controls', sideCol.id);
 
@@ -70,6 +69,7 @@
             mainCol.classList.toggle('xl:col-12', !shown);
             toggle.setAttribute('aria-expanded', shown ? 'true' : 'false');
             toggle.title = shown ? h.t('cal_figures_hide') : h.t('cal_figures_show');
+            toggle.setAttribute('aria-label', toggle.title);
         }
 
         toggle.addEventListener('click', function () {

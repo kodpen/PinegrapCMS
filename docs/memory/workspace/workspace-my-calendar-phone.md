@@ -15,7 +15,7 @@ description: My calendar below 576 px (CM2): the month's chosen day listed under
 ## What changed in the bar?
 - The views Month, Week, List are icon segments (`.pg-seg-icons`, icons `bi-calendar3`, `bi-calendar-week`, `bi-list-ul`), never the narrow bar's select on this screen; below 576 px the chosen one keeps its word.
 - On a phone the range reads short: `label_short` from `ws_my_calendar_label_short()` ("Nov 2026"; "9 – 15 Nov" or "30 Nov – 6 Dec" for a week, no year; "27 Nov" for the List, the day it runs on from), the full name as the title's tooltip. Pure, tested in `tests/workspace_my_calendar_test.php`.
-- The bar's one line (`ui/workspace-screen-bar.md`) did not hold six parts at 390 px: on a phone New plan floats at the bottom right (`.ws-mycal-fab`, the Data list's placing, shown only while plans can be made) and the Work Calendar button is hidden; the Work Calendar stays in the Workspace menu's Tools.
+- The bar's one line (`ui/workspace-screen-bar.md`) did not hold six parts at 390 px: on a phone New plan is the round filled icon button at the bar's start (RL13, `workspace-calendars-rounder-look.md`; shown only while plans can be made) and the Work Calendar button is hidden; the Work Calendar stays in the Workspace menu's Tools.
 - Width changes (a turned phone) redraw through `matchMedia('(max-width: 575.98px)')`.
 
 Related: docs/memory/workspace/workspace-my-calendar-week.md, docs/memory/workspace/workspace-my-calendar.md
