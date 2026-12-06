@@ -8,7 +8,7 @@ module: custom_form_kind
 - A key of `form_fields.rules`: `{"kind": {"is": "rating", …its settings}}`. No column and no new `form_fields.type` value. Not `_cf.kind`, which is a collection field's kind (`collection-fields.md`).
 - A field without a kind is what its control says: `pg_cf_field_kind($field)` returns `array('is' => <form_fields.type>)`. Its designer twin is `_cfKindOf(lead)`; `_cfFieldsOf()` gives every field a `kind`.
 - `pg_cf_kind_clean($kind, $type)` (`includes/fn/custom_form_kind.php`) gives the one shape, or null for an unknown kind or one that does not fit the type; `pg_cf_rules_clean()` keeps `kind` through it. Plan step FF1 of `plans/forms-stronger.md`.
-- Kinds so far: `rating` (below), `scale` (`custom-form-scale.md`) and `table` (`custom-form-table.md`).
+- Kinds so far: `rating` (below), `scale` (`custom-form-scale.md`), `table` (`custom-form-table.md`) and `ranking` (`custom-form-ranking.md`, the one kind not on a radio group).
 
 ## What does a "Star rating" store?
 - Kind `{"is": "rating", "count": 3..10 (default 5), "shape": "star" | "heart" | "number"}`, on a radio group only (type stays `radio button`). Drawing: board N1 of `form-new-fields-drawing.md`.

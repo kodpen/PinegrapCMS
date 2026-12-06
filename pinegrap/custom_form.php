@@ -293,6 +293,16 @@ foreach ($fields as $field) {
     }
 }
 
+// A ranking posts one value a place (`<id>[]`); its answer is the options
+// in that order, one per line (pg_cf_ranking_join()).
+foreach ($fields as $field) {
+    $ranking_posted = $liveform->get_field($field['id']);
+    $ranking_answer = pg_cf_ranking_join($field, isset($ranking_posted['value']) ? $ranking_posted['value'] : '');
+    if ($ranking_answer !== null) {
+        $liveform->assign_field_value($field['id'], $ranking_answer);
+    }
+}
+
 pg_liveform_single_values($liveform, $single_value_fields);
 
 // assume that we should not deal with office use only fields, until we find out otherwise
@@ -497,6 +507,15 @@ foreach ($fields as $field_key => $field) {
 
             if ($option_error !== null) {
                 $liveform->mark_error($field['id'], $option_error);
+            }
+        }
+
+        // A ranking's answer is every one of its options exactly once.
+        if ($liveform->check_field_error($field['id']) == false) {
+            $ranking_error = pg_cf_ranking_error($field, $liveform->get_field_value($field['id']));
+
+            if ($ranking_error !== null) {
+                $liveform->mark_error($field['id'], $ranking_error);
             }
         }
 

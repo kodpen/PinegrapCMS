@@ -16,7 +16,8 @@
 // radio group whose options are the numbers 1 to N, a "Scale" one whose
 // options are the numbers From to To with a text under each end, a
 // "Table question" row one radio group of a table whose columns are its
-// options. The kind is a key of form_fields.rules, so no column or type value is added, and a field
+// options, a "Ranking" one field drawn as a pick list a place whose
+// answer is its options in order. The kind is a key of form_fields.rules, so no column or type value is added, and a field
 // without one is exactly what its control says.
 if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
@@ -43,6 +44,10 @@ function pg_cf_rating_shapes()
  *         a table question, on a radio group only; the id names the table
  *         the row stands in (pg_cf_table_id_clean()), the row is its
  *         statement (pg_cf_table_row_clean()). A kind without an id is none.
+ * ranking: array('is' => 'ranking', 'options' => text[]), on a pick list (as
+ *         drawn, a pick list a place) or a text area (as stored); the
+ *         options are plain, one line, at most 200 characters, each once, at
+ *         most pg_cf_ranking_max() (pg_cf_ranking_options_clean()).
  *
  * @param mixed  $kind the stored or posted `kind` value
  * @param string $type form_fields.type; '' when not known
@@ -76,7 +81,164 @@ function pg_cf_kind_clean($kind, $type = '')
         return array('is' => 'table', 'table' => $table,
             'row' => pg_cf_table_row_clean(isset($kind['row']) ? $kind['row'] : ''));
     }
+    if ($kind['is'] === 'ranking') {
+        if ($type !== '' && $type !== 'pick list' && $type !== 'text area') return null;
+        return array('is' => 'ranking',
+            'options' => pg_cf_ranking_options_clean(isset($kind['options']) ? $kind['options'] : array()));
+    }
     return null;
+}
+
+// The most options a ranking has: each is a place and a pick list.
+function pg_cf_ranking_max()
+{
+    return 20;
+}
+
+/**
+ * A ranking's options: plain text on one line, at most 200 characters each,
+ * empty ones and repeats left out, at most pg_cf_ranking_max(). Pure.
+ *
+ * @param mixed $options
+ * @return string[]
+ */
+function pg_cf_ranking_options_clean($options)
+{
+    $out = array();
+    foreach (is_array($options) ? $options : array() as $option) {
+        if (!is_scalar($option)) continue;
+        $option = pg_cf_table_row_clean((string)$option);
+        if ($option === '' || in_array($option, $out, true)) continue;
+        $out[] = $option;
+        if (count($out) >= pg_cf_ranking_max()) break;
+    }
+    return $out;
+}
+
+// Whether a control's raw `_cf.rules` say it is a ranking's pick list.
+function pg_cf_rules_are_ranking($rules)
+{
+    if (is_string($rules)) $rules = json_decode($rules, true);
+    return is_array($rules) && isset($rules['kind']['is']) && $rules['kind']['is'] === 'ranking';
+}
+
+/**
+ * A ranking's posted answer as stored: the values sent, one a place
+ * (`<id>[]`), joined one per line; a text sent whole keeps its lines. null
+ * for a field that is not a ranking, so the post is left as it came. A
+ * value that is not text is dropped, so the check refuses the answer. Pure.
+ *
+ * @param array $field  a form_fields row (pg_cf_field_kind())
+ * @param mixed $posted the posted value
+ * @return string|null
+ */
+function pg_cf_ranking_join($field, $posted)
+{
+    if (pg_cf_field_kind($field)['is'] !== 'ranking') return null;
+    if (!is_array($posted)) return is_scalar($posted) ? implode("\n", pg_cf_ranking_lines((string)$posted)) : '';
+    $lines = array();
+    foreach ($posted as $item) {
+        if (is_scalar($item)) $lines[] = trim((string)$item);
+    }
+    return implode("\n", $lines);
+}
+
+// A ranking's answer as its lines, spaces around each trimmed; array() for
+// an empty answer.
+function pg_cf_ranking_lines($value)
+{
+    $value = trim(str_replace("\r", '', is_scalar($value) ? (string)$value : ''));
+    return ($value === '') ? array() : array_map('trim', explode("\n", $value));
+}
+
+/**
+ * Whether a ranking's answer is every one of its options exactly once: none
+ * missing, none twice, none the field does not have. An empty answer is no
+ * answer and passes (the required check decides). Pure.
+ *
+ * @param string   $value   the answer, one option a line
+ * @param string[] $options the kind's options
+ * @return bool
+ */
+function pg_cf_ranking_ok($value, $options)
+{
+    $lines = pg_cf_ranking_lines($value);
+    if (!$lines) return true;
+    $want = array_values((array)$options);
+    if (count($lines) !== count($want) || count(array_unique($lines)) !== count($lines)) return false;
+    $sorted = $lines;
+    sort($sorted, SORT_STRING);
+    sort($want, SORT_STRING);
+    return $sorted === $want;
+}
+
+/**
+ * The error a ranking's posted answer gets when it is not every option
+ * once, as HTML; null when it passes or the field is not a ranking.
+ *
+ * @param array $field a form_fields row with type, label and rules
+ * @param mixed $value the answer (pg_cf_ranking_join())
+ * @return string|null
+ */
+function pg_cf_ranking_error($field, $value)
+{
+    $kind = pg_cf_field_kind($field);
+    if ($kind['is'] !== 'ranking' || pg_cf_ranking_ok($value, $kind['options'])) return null;
+    $label = isset($field['label']) ? (string)$field['label'] : '';
+    if (function_exists('pg_tr_label')) $label = pg_tr_label($label);
+    return lang(array('string' => 'Please rank every option of {var:1} once.', 'vars' => h($label)));
+}
+
+/**
+ * Number the pick lists of a ranking's list (`ol[data-pg-ranking]`) whose
+ * field is a ranking: each gets `_pg_cf_rank` = its place from 0, for
+ * pg_cf_apply_field_bindings() to name it `<id>[]` and choose that place's
+ * line (pg_cf_ranking_pick()). Called before the children are renamed. Pure.
+ *
+ * @param array $tree a tree node, changed in place
+ * @param array $map  pg_cf_field_map(): lower-cased name => form_fields row
+ */
+function pg_cf_ranking_mark(&$tree, $map)
+{
+    if (!is_array($tree) || empty($tree['children']) || !is_array($tree['children'])) return;
+    if (!array_key_exists('data-pg-ranking', _pg_cf_node_attrs($tree))) return;
+    $place = 0;
+    $mark = function (&$n) use (&$mark, &$place, $map) {
+        if (!is_array($n)) return;
+        if (isset($n['props']['tag']) && strtolower((string)$n['props']['tag']) === 'select') {
+            $a = _pg_cf_node_attrs($n);
+            $key = mb_strtolower(pg_cf_clean_field_name(isset($a['name']) ? $a['name'] : ''), 'UTF-8');
+            if ($key !== '' && isset($map[$key]) && pg_cf_field_kind($map[$key])['is'] === 'ranking') {
+                $n['props']['_pg_cf_rank'] = $place++;
+            }
+            return;
+        }
+        if (!empty($n['children']) && is_array($n['children'])) {
+            foreach ($n['children'] as &$c) $mark($c);
+            unset($c);
+        }
+    };
+    foreach ($tree['children'] as &$child) $mark($child);
+    unset($child);
+}
+
+/**
+ * The option a ranking's pick list at $place shows: that line of the
+ * starting value (the answer sent back with an error, a default) when it is
+ * one of the options; null to keep the one the design chose. Pure.
+ *
+ * @param array $row    the field's form_fields row
+ * @param mixed $stored pg_cf_field_initial_value()
+ * @param int   $place  from 0
+ * @return string|null
+ */
+function pg_cf_ranking_pick($row, $stored, $place)
+{
+    $kind = pg_cf_field_kind($row);
+    if ($kind['is'] !== 'ranking') return null;
+    $lines = is_array($stored) ? array_values($stored) : pg_cf_ranking_lines($stored);
+    $line = isset($lines[$place]) && is_scalar($lines[$place]) ? trim((string)$lines[$place]) : '';
+    return ($line !== '' && in_array($line, $kind['options'], true)) ? $line : null;
 }
 
 // A table question's id: letters, digits, '_' and '-', at most 40; '' for
@@ -270,6 +432,32 @@ function pg_cf_rating_draw(&$tree, $map)
 }
 
 /**
+ * A ranking's pick lists as the one field the save writes: a text area
+ * (its answer is the options in order, one per line) whose kind holds the
+ * options the first pick list draws. No option rows, no default and no
+ * address parameter: every place starts at the design's order. Pure.
+ *
+ * @param array $control one control of _pg_cf_controls(), a pick list
+ * @return array
+ */
+function pg_cf_ranking_control($control)
+{
+    $values = array();
+    foreach ((isset($control['options']) && is_array($control['options'])) ? $control['options'] : array() as $o) {
+        if (isset($o['value'])) $values[] = (string)$o['value'];
+    }
+    $rules = is_array($control['rules']) ? $control['rules'] : array();
+    $rules['kind'] = pg_cf_kind_clean(array('is' => 'ranking', 'options' => $values), 'text area');
+    $control['rules'] = $rules;
+    $control['type'] = 'text area';
+    $control['options'] = array();
+    $control['multiple'] = false;
+    $control['default_value'] = '';
+    $control['url_param'] = '';
+    return $control;
+}
+
+/**
  * A rating's or a scale's options: its numbers (pg_cf_kind_numbers()), the
  * one the design marks chosen kept as the default. Any other field is
  * returned unchanged.
@@ -281,6 +469,9 @@ function pg_cf_rating_draw(&$tree, $map)
 function pg_cf_kind_options($control)
 {
     $kind = pg_cf_field_kind($control);
+    if ($kind['is'] === 'ranking' && isset($control['type']) && $control['type'] === 'pick list') {
+        return pg_cf_ranking_control($control);
+    }
     $numbers = pg_cf_kind_numbers($kind);
     if (!$numbers) return $control;
     $chosen = '';
@@ -359,4 +550,74 @@ function pg_cf_table_assets()
     if ($emitted) return '';
     $emitted = true;
     return '<style>' . pg_cf_table_css() . '</style>';
+}
+
+/**
+ * The stylesheet of a ranking (`.pg-ranking`, board N4) without script:
+ * each row its place number and a pick list of the options, 44 px high.
+ * The designer's canvas carries the same text in IFRAME_CSS.
+ *
+ * @return string
+ */
+function pg_cf_ranking_css()
+{
+    return '.pg-ranking{clear:left;padding:0;margin-bottom:0}'
+         . '.pg-ranking-row{display:flex;align-items:center;gap:.5rem;margin-bottom:.5rem}'
+         . '.pg-ranking-place{flex:0 0 2rem;min-height:44px;margin:0;display:flex;align-items:center;justify-content:center;font-weight:600}'
+         . '.pg-ranking-row select{flex:1 1 auto;width:auto;min-width:0;min-height:44px}';
+}
+
+/**
+ * The ranking's stylesheet and its one script, once per page. The script
+ * hides the pick lists and gives each row a grip, the option's text and the
+ * "Move up" / "Move down" buttons; a move swaps two pick lists' choices, so
+ * what is sent is what the pick lists say. Without the script the pick
+ * lists are answered and sent as they are.
+ *
+ * @return string
+ */
+function pg_cf_ranking_assets()
+{
+    static $emitted = false;
+    if ($emitted) return '';
+    $emitted = true;
+    $words = json_encode(array('up' => lang('Move up'), 'down' => lang('Move down'), 'drag' => lang('Drag to change the order')),
+        JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE);
+    return '<style>' . pg_cf_ranking_css()
+         . '.pg-ranking-on .pg-ranking-row{border:1px solid var(--bs-border-color);border-radius:var(--bs-border-radius);background:var(--bs-body-bg);padding:0 .25rem 0 0;gap:.25rem}'
+         . '.pg-ranking-on select{position:absolute;width:1px;height:1px;min-height:0;opacity:0;pointer-events:none}'
+         . '.pg-ranking-grip{flex:0 0 44px;min-height:44px;display:flex;align-items:center;justify-content:center;cursor:grab;touch-action:none;color:var(--bs-secondary-color);user-select:none}'
+         . '.pg-ranking-text{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}'
+         . '.pg-ranking-on .btn{min-width:44px;min-height:44px;padding:0}'
+         . '.pg-ranking-drag{box-shadow:0 .25rem .75rem rgba(0,0,0,.15);position:relative;z-index:1}'
+         . '</style>'
+         . '<script>(function(){var W=' . $words . ';'
+         . 'function rows(l){return Array.prototype.filter.call(l.children,function(r){return r.querySelector("select");});}'
+         . 'function sel(r){return r.querySelector("select");}'
+         . 'function sync(l){var rs=rows(l);rs.forEach(function(r,i){var s=sel(r),o=s.options[s.selectedIndex];'
+         . 'r.querySelector(".pg-ranking-text").textContent=o?o.text:"";'
+         . 'r.querySelector(".pg-ranking-up").disabled=i===0;r.querySelector(".pg-ranking-down").disabled=i===rs.length-1;});}'
+         . 'function move(l,i,j){var rs=rows(l);if(j<0||j>=rs.length)return;var a=sel(rs[i]),b=sel(rs[j]),v=a.value;a.value=b.value;b.value=v;'
+         . 'a.dispatchEvent(new Event("change",{bubbles:true}));b.dispatchEvent(new Event("change",{bubbles:true}));sync(l);}'
+         . 'function btn(c,t,x){var b=document.createElement("button");b.type="button";b.className="btn btn-outline-secondary "+c;' /* @pg-site-output */
+         . 'b.setAttribute("aria-label",t);b.title=t;b.textContent=x;return b;}'
+         . 'function init(l){if(l.classList.contains("pg-ranking-on"))return;l.classList.add("pg-ranking-on");'
+         . 'rows(l).forEach(function(r){var s=sel(r),g=document.createElement("span"),t=document.createElement("span");'
+         . 's.tabIndex=-1;s.setAttribute("aria-hidden","true");g.className="pg-ranking-grip";g.title=W.drag;g.setAttribute("aria-hidden","true");g.textContent="☰";'
+         . 't.className="pg-ranking-text";r.insertBefore(g,r.firstChild);r.appendChild(t);'
+         . 'r.appendChild(btn("pg-ranking-up",W.up,"↑"));r.appendChild(btn("pg-ranking-down",W.down,"↓"));});'
+         . 'l.addEventListener("click",function(e){var b=e.target.closest(".pg-ranking-up,.pg-ranking-down");if(!b)return;'
+         . 'var rs=rows(l),i=rs.indexOf(b.closest("li")),up=b.classList.contains("pg-ranking-up"),j=up?i-1:i+1;move(l,i,j);'
+         . 'var n=rows(l)[j];if(n){var f=n.querySelector(up?".pg-ranking-up":".pg-ranking-down");if(f.disabled)f=n.querySelector(up?".pg-ranking-down":".pg-ranking-up");f.focus();}});'
+         . 'l.addEventListener("pointerdown",function(e){var g=e.target.closest(".pg-ranking-grip");if(!g)return;e.preventDefault();'
+         . 'var cur=rows(l).indexOf(g.closest("li"));g.setPointerCapture(e.pointerId);'
+         . 'function over(y){var rs=rows(l);for(var k=0;k<rs.length;k++){var b=rs[k].getBoundingClientRect();if(y<b.bottom)return k;}return rs.length-1;}'
+         . 'function mv(ev){var to=over(ev.clientY);while(to!==cur){var nx=to>cur?cur+1:cur-1;move(l,cur,nx);cur=nx;}'
+         . 'rows(l).forEach(function(r,k){r.classList.toggle("pg-ranking-drag",k===cur);});}'
+         . 'function up(){g.removeEventListener("pointermove",mv);g.removeEventListener("pointerup",up);g.removeEventListener("pointercancel",up);'
+         . 'rows(l).forEach(function(r){r.classList.remove("pg-ranking-drag");});}'
+         . 'g.addEventListener("pointermove",mv);g.addEventListener("pointerup",up);g.addEventListener("pointercancel",up);mv(e);});'
+         . 'sync(l);}'
+         . 'function all(){document.querySelectorAll("ol[data-pg-ranking]").forEach(init);}'
+         . 'if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",all);else all();})();</script>';
 }
