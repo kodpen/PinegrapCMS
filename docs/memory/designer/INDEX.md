@@ -523,6 +523,7 @@
 - designer-component-overrides-drawing-this-place.md: Boards C3 to C5 of the component overrides drawing (step CO4): the "This place" section, the dot and "Reset to the component", typing in place, "Edit the component", content editors, the narrow panel
 - designer-component-overrides-drawing-variants.md: Boards C6 and C7 of the component overrides drawing (step CO5): the "Variants" list in the component's settings, adding, editing and deleting a variant, the "Variant" row of a place
 - designer-component-overrides-drawing.md: The drawing of a component's open fields, "This place" and variants (component-overrides-overview.md, CO3 to CO5): the sheet, its seven boards and what each step builds from it
+- designer-console-count.md: Page Design Studio bottom panel (BP4): the canvas page's errors counted outside the Console tab, on the shut strip and as "2 errors" in the status bar
 - designer-console-line.md: Page Design Studio bottom panel, the Console's line (BP3): JavaScript run on the canvas page, the result rows, the history, the first paste's question, who has it
 - designer-console-list.md: Page Design Studio bottom panel, the Console tab's list (BP2): the hook in the canvas document, the rows, the filter, Clear, the empty line, the count on the tab, "Page loaded again"
 - designer-content-roles-panels.md: The Attributes and Styles panels at content level: read-only outside a marked area, User Styles always, _sdPanelLockReason / _sdPanelLock, the refused commit points
