@@ -45,3 +45,19 @@ function test_performance_log_status_buckets_are_named()
 	pg_assert_same(2, substr_count($source, "<td><code>' . h(pg_perf_label_display(\$r['label'])) . '</code></td>"), 'both page tables name a status bucket');
 	pg_assert_false(strpos($source, "h(\$r['label'])") !== false, 'no raw bucket key printed');
 }
+
+// Changing the period, the area or the search submits the toolbar form. It
+// carried no sort, so both tables fell back to their default order, while the
+// column headers and the clear dialog kept it.
+function test_performance_log_filter_form_keeps_the_sort()
+{
+	$source = performance_log_screen_test_source();
+	$start = strpos($source, '<form action="view_performance_log.php" method="get"');
+	$end = strpos($source, '</form>', (int) $start);
+	pg_assert_true($start !== false && $end !== false, 'the filter form is found');
+	$form = substr($source, (int) $start, (int) $end - (int) $start);
+
+	foreach (array('slow_sort', 'slow_dir', 'mem_sort', 'mem_dir') as $name) {
+		pg_assert_contains('<input type="hidden" name="' . $name . '" value="\' . h($' . $name . ') . \'">', $form, 'the filter form carries ' . $name);
+	}
+}

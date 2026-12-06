@@ -511,6 +511,10 @@ echo '
 <main id="content" class="container-fluid">
     ' . pg_screen_toolbar(array(
         'search'   => '<form action="view_performance_log.php" method="get" class="pg-toolbar-filter disable_shortcut d-inline-flex flex-wrap row-gap-2 gap-2 align-items-center" role="search">
+            <input type="hidden" name="slow_sort" value="' . h($slow_sort) . '">
+            <input type="hidden" name="slow_dir" value="' . h($slow_dir) . '">
+            <input type="hidden" name="mem_sort" value="' . h($mem_sort) . '">
+            <input type="hidden" name="mem_dir" value="' . h($mem_dir) . '">
             <div class="input-group input-group-sm w-auto flex-nowrap">
                 <label for="perf_log_search" class="input-group-text" title="' . h(lang('Search')) . '"><i class="bi bi-search" aria-hidden="true"></i><span class="visually-hidden">' . lang('Search') . '</span></label>
                 <input type="search" id="perf_log_search" name="search" value="' . h($search) . '" class="form-control form-control-sm w-auto" maxlength="200" placeholder="' . h(lang('Search by page...')) . '">
