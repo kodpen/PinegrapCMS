@@ -40,12 +40,14 @@ function pg_event_tickets_account_rows($user_id)
             orders.order_date,
             COUNT(event_tickets.id) AS tickets,
             SUM(event_tickets.state = 'valid') AS valid,
-            GROUP_CONCAT(DISTINCT COALESCE(NULLIF(calendar_events.name, ''), NULLIF(products.short_description, ''), products.name)
+            GROUP_CONCAT(DISTINCT COALESCE(NULLIF(calendar_events.name, ''), NULLIF(products.short_description, ''), NULLIF(products.name, ''), NULLIF(order_items.product_name, ''))
                 ORDER BY event_tickets.order_item_id SEPARATOR ', ') AS titles
         FROM orders
         JOIN event_tickets ON event_tickets.order_id = orders.id
         LEFT JOIN calendar_events ON calendar_events.id = event_tickets.calendar_event_id
         LEFT JOIN products ON products.id = event_tickets.product_id
+        -- A deleted product is still named by its order line.
+        LEFT JOIN order_items ON order_items.id = event_tickets.order_item_id
         WHERE orders.user_id = '" . (int) $user_id . "'
         GROUP BY orders.id, orders.order_number, orders.order_date
         ORDER BY orders.order_date DESC, orders.id DESC

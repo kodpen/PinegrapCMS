@@ -37,3 +37,16 @@ function test_event_tickets_account_one_ticket_is_singular()
 	$two = event_tickets_account_test_view(2, 0);
 	pg_assert_same('2 tickets', $two[0]['count_label'], 'two tickets');
 }
+
+// A ticket whose event and product were both deleted gave its order a row
+// with no name: the tickets page names it by the order line, so does the
+// section.
+function test_event_tickets_account_names_fall_back_on_the_order_line()
+{
+	$fn = new ReflectionFunction('pg_event_tickets_account_rows');
+	$lines = file($fn->getFileName());
+	$source = implode('', array_slice($lines, $fn->getStartLine() - 1, $fn->getEndLine() - $fn->getStartLine() + 1));
+
+	pg_assert_contains('LEFT JOIN order_items ON order_items.id = event_tickets.order_item_id', $source, 'the order line is read');
+	pg_assert_contains("NULLIF(order_items.product_name, '')", $source, 'and named when the product is gone');
+}
