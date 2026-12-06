@@ -526,7 +526,7 @@
 - workspace-flows-assist-agents.md: App agents (agent:<id>) and agent-mode MCP servers (mcp:<server id>) as the assistant of the "Complete with an assistant" box: their lines, the tier cap, the hand-over, the MCP answer's changes
 - workspace-flows-assist-answers.md: An assistant job's question answered on its card, and a decider's reply under the card as a further instruction: who is read, the replaced proposal, the cap of 5
 - workspace-flows-assist-applies.md: Level "Applies" of the assistant box: a job's change written at once (applied_by_kind assist), tier 3 in box and site, Undo on the card, Undo this run
-- workspace-flows-assist-areas.md: The Permissions tab of the assistant box: areas and levels, presets, Scope narrowing, Do not touch, and the gate's five lines (assist_areas.php)
+- workspace-flows-assist-areas.md: The Permissions tab of the assistant box: areas and levels, presets, Scope narrowing, Do not touch, and the gate's lines (assist_areas.php)
 - workspace-flows-assist-box.md: Flow box "Complete with an assistant" (kind assist): settings, checks, outcomes, outputs, Job and Outputs tabs, its tables (step 11.0.302)
 - workspace-flows-assist-card.md: Work card of the flow box "Complete with an assistant": the one message a job keeps in its report channel, states, rows, Approve all, Dismiss all, Stop, See the difference
 - workspace-flows-assist-checks.md: The checklist in the assistant box's instruction (AB27): "[ ]" lines, the tool mark_checks, the log line, the card row "3 / 3", the value checks, a check not met keeps a change proposed
@@ -542,9 +542,10 @@
 - workspace-flows-assist-list.md: Jobs of the flow box "Complete with an assistant" over a list: the source registry, the three filters, the cursor, skip by hash, one request a record, limits, Preview
 - workspace-flows-assist-notes.md: Working notes of the assistant job box: the report channel's entry, note_for_next_time and its cap, how jobs read it, a dismissal offered as a rule, "Add to memory"
 - workspace-flows-assist-outside.md: Outside sources of the assistant job box: web addresses of a list, reading tools of chosen MCP servers, web search; the tool read_outside_source, its refusals, the line "Source read"
+- workspace-flows-assist-page-new.md: New page area of the assistant box (AB26, #13993): kinds page_new and page_publish, tool propose_page, the template page, always a draft, "May publish" and gate line seven, the drawer
 - workspace-flows-assist-page-text.md: Page text and review date areas of the assistant box: kinds page_text, review_date, record_review_date, tool propose_page_text and its refusals, the drawer's tab, note and date line, undo
 - workspace-flows-assist-queue.md: "If the job before is still running" of the assistant box: Skip this time, or Queue this run (a queued job, ws_assist_queue_next(), the job's start split in begin, wait and go)
-- workspace-flows-assist-ready.md: "Ready instructions" over the assist box's instruction and the eight flow templates with the box (gallery group "Ready flows with an assistant"): what each does, when one is offered (AB20, #13942)
+- workspace-flows-assist-ready.md: "Ready instructions" over the assist box's instruction and the nine flow templates with the box (gallery group "Ready flows with an assistant"): what each does, when one is offered (AB20, #13942)
 - workspace-flows-assist-record-new.md: New records and products of the assistant box (AB27): kinds record_new and product_new, the tool propose_record, never published, price tier 3, undo, the drawer
 - workspace-flows-assist-record.md: Job record of the flow box "Complete with an assistant" in the run view: six figures, the log as sentences, folding, tokens of each record, the empty record, who sees what
 - workspace-flows-assist-second.md: The assistant box's second assistants (fallback, second): keys, checks, the review request, verdicts kept, a row set aside never applied without a person

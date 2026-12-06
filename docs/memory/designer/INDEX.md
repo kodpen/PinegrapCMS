@@ -365,6 +365,7 @@
 - design-template-threads.md: Café, Clinic, Playground and Salon 1.1.0 comment threads on the Comments widget, the comment e-mail cards before the System region, Google Reviews beside the sample testimonials [decision: here]
 - design-template-travel-pages.md: Travel Agency template 2.0.0: home, tour page and destination page on the Travel blocks, motion on about, travel information, deals and FAQ: the builders, each page's composition, what left, the test
 - design-template-travel.md: Travel Agency template (pinegrap-travel): tours and destinations as collections, reviews, booking requests and tailor-made enquiries, deposits and gift cards in the shop, ptv- look, tests.
+- design-template-veterinary-pages.md: Veterinary template 1.3.0 (veterinary-2): which blocks its home, services, pets, emergency, new clients and health plans pages place, their motion, what the theme check found, the test
 - design-template-veterinary-reviews.md: Veterinary template 1.1.0 (TR14): product reviews with stars on the product page, its features (forms, commerce), why the walk-in queue is left out
 - design-template-veterinary-theme.md: Veterinary template 1.2.0 (veterinary-1): what was fixed so its pages follow the palette and the look, what keeps Bootstrap's red and yellow and why, the test
 - design-template-veterinary.md: Veterinary template (pinegrap-veterinary): services, pets, emergencies, vets as a collection, online booking, appointment and health plan requests, plans in the shop, pvt- look, tests.
