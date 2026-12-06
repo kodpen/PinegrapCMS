@@ -127,11 +127,9 @@ if ((isset($_GET['page_id'])) && ($_GET['page_id'] != '')) {
     $form_type_filter =
         "form_fields." . $form_type_identifier_id . " = '" . e($_REQUEST[$form_type_identifier_id]) . "'";
 
-    // If the page type is express order then we need to add an extra filter for the form type
-    if ($page_type == 'express order') {
-        $form_type_filter .=
-            " AND form_fields.form_type = '" . e($form_type) . "'";
-    }
+    // A billing or shipping form lists only the rows of its own form type: a
+    // page type change keeps the rows of the page's earlier form.
+    $form_type_filter .= pg_field_form_page_type_filter($page_type, $form_type);
     
     // validate user's access
     if (check_edit_access($folder_id) == false) {

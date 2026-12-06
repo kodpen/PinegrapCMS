@@ -30,6 +30,26 @@ function test_field_form_page_form_type()
 	pg_assert_same('', pg_field_form_page_form_type('standard', ''), 'a page without a field form');
 }
 
+function test_field_form_page_type_filter()
+{
+	pg_assert_same(" AND (form_fields.form_type = 'billing')", pg_field_form_page_type_filter('billing information'), 'billing page: billing rows only');
+	pg_assert_same(" AND (form_fields.form_type = 'shipping')", pg_field_form_page_type_filter('shipping address and arrival'), 'shipping page: shipping rows only');
+	pg_assert_same(" AND (form_fields.form_type = 'shipping')", pg_field_form_page_type_filter('express order', 'shipping'), 'express order shipping form');
+	pg_assert_same(" AND (form_fields.form_type = 'billing')", pg_field_form_page_type_filter('express order', ''), 'express order billing form');
+	pg_assert_same('', pg_field_form_page_type_filter('custom form'), 'a custom form reads every row of its page');
+	pg_assert_same('', pg_field_form_page_type_filter('standard'), 'a page without a field form');
+}
+
+function test_checkout_form_readers_pin_form_type()
+{
+	$billing = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_billing_information.php');
+	pg_assert_contains("pg_field_form_page_type_filter('billing information')", $billing, 'billing reader pins billing rows');
+	$shipping = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_shipping_address_and_arrival.php');
+	pg_assert_contains("pg_field_form_page_type_filter('shipping address and arrival')", $shipping, 'shipping reader pins shipping rows');
+	$view = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_fields.php');
+	pg_assert_contains('pg_field_form_page_type_filter($page_type, $form_type)', $view, 'the field list pins the form type');
+}
+
 function test_field_form_type_name()
 {
 	pg_assert_same(lang('custom form'), pg_field_form_type_name('custom'), 'custom');
