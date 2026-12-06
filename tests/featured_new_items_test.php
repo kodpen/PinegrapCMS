@@ -155,3 +155,24 @@ function test_featured_new_pick_drops_duplicates_before_the_cut()
 	pg_assert_same(array(0, 1), array_keys(pg_catalog_featured_new_pick($items, 'featured', 2)), 'the list is indexed from 0: the first is the top item');
 	pg_assert_same(array('product:10', 'product:12', 'product:11', 'product group:10'), $ids(pg_catalog_featured_new_pick($items, 'featured', 9)), 'a group and a product with the same id are two items');
 }
+
+// The save changes only the items whose boxes were posted: an item that
+// came into the list after the screen was opened (a product added to a
+// group, a group copied with its featured mark) keeps what it has.
+function test_featured_new_save_skips_items_not_posted()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/ecommerce.php');
+
+	$group = array('type' => 'product group', 'id' => 5, 'parent_product_group_id' => 1);
+	$product = array('type' => 'product', 'id' => 9, 'parent_product_group_id' => 5);
+
+	pg_assert_same(array('featured_sort_order_product_group_5', 'new_date_product_group_5'), pg_featured_new_field_names($group));
+	pg_assert_same(array('featured_sort_order_product_group_5_product_9', 'new_date_product_group_5_product_9'), pg_featured_new_field_names($product));
+
+	pg_assert_true(pg_featured_new_item_posted(array('featured_sort_order_product_group_5' => '', 'new_date_product_group_5' => ''), $group), 'empty boxes are posted boxes');
+	pg_assert_false(pg_featured_new_item_posted(array('featured_sort_order_product_group_5' => '3'), $product), 'a row the screen did not show is not posted');
+	pg_assert_false(pg_featured_new_item_posted(array(), $group));
+
+	$source = featured_new_items_source();
+	pg_assert_contains('if (!pg_featured_new_item_posted($_POST, $item)) {', $source, 'the save loop skips an item not posted');
+}

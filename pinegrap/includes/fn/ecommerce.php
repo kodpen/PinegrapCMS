@@ -37,6 +37,29 @@ function pg_featured_sort_order_value($value)
     return (int) $value;
 }
 
+// The names of an item's Featured Order and New on Date boxes on Edit
+// Featured & New Items: a product's carry its group, as it can sit in two.
+function pg_featured_new_field_names($item)
+{
+    if (($item['type'] ?? '') === 'product group') {
+        $suffix = 'product_group_' . $item['id'];
+    } else {
+        $suffix = 'product_group_' . $item['parent_product_group_id'] . '_product_' . $item['id'];
+    }
+
+    return array('featured_sort_order_' . $suffix, 'new_date_' . $suffix);
+}
+
+// Whether the screen posted the boxes of this item. The save walks the list
+// as it is now: an item that came into it after the screen was opened has
+// no boxes in the post and keeps its featured mark and new date.
+function pg_featured_new_item_posted($post, $item)
+{
+    list($order_field, $date_field) = pg_featured_new_field_names($item);
+
+    return is_array($post) && array_key_exists($order_field, $post) && array_key_exists($date_field, $post);
+}
+
 // The Summary of Edit Featured & New Items, from the rows the screen lists
 // (get_items_that_can_be_featured_and_new()): the product groups and the
 // distinct products under them, the rows featured and the rows with a New on
