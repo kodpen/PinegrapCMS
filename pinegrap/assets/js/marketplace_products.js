@@ -159,8 +159,12 @@
             sendAll.disabled = !counts.matched;
         }
 
-        if (counts.all) {
+        // The matched share in the catalogue and shop views, the ready share
+        // in the Listings view, whose answer has no matched count.
+        if (counts.all && Object.prototype.hasOwnProperty.call(counts, 'matched')) {
             setMeter(Math.round(100 * counts.matched / counts.all), label('matched'));
+        } else if (counts.all && Object.prototype.hasOwnProperty.call(counts, 'ready')) {
+            setMeter(Math.round(100 * counts.ready / counts.all), label('ready'));
         }
     }
 

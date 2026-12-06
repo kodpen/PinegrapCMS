@@ -5,8 +5,9 @@
  * Tests for the dialogs of the marketplace products screen
  * (assets/js/marketplace_products.js): the product picker, the category
  * search and the attributes form tell a refused step inside the open dialog,
- * the picker follows its row when the row is drawn again, and the attributes
- * form opens only once the category dialog has closed.
+ * the picker follows its row when the row is drawn again, the attributes
+ * form opens only once the category dialog has closed, and the Listings
+ * view's meter follows the ready count.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -84,4 +85,24 @@ function test_marketplace_products_attributes_dialog_tells_a_refused_save()
 	pg_assert_contains("element('div', 'alert theme-warning mb-3', answer.error || label('failed'))", $body,
 		'a refused save is told in the dialog');
 	pg_assert_contains("setAttribute('role', 'alert')", $body, 'and read out');
+}
+
+// The Listings view's meter had no id, so a step moved the four figures but
+// never the bar of the ready share; and setCounts() worked the share out of
+// a matched count the Listings answer does not have.
+function test_marketplace_products_listings_meter_follows_the_ready_count()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/marketplace_products.php');
+	$start = strpos($source, 'function mp_products_listings_view(');
+	$view = substr($source, $start, (int) strpos($source, "\nfunction ", $start + 10) - $start);
+
+	pg_assert_contains('<div class="mpp-meter" id="mpp-meter"', $view, 'the Listings meter can be found');
+	pg_assert_contains("'ready'          => lang('Ready to list')", $source, 'its name is handed to the script');
+
+	$body = marketplace_products_dialogs_test_function('setCounts');
+
+	pg_assert_contains("setMeter(Math.round(100 * counts.ready / counts.all), label('ready'));", $body,
+		'the Listings share is the ready count');
+	pg_assert_contains("Object.prototype.hasOwnProperty.call(counts, 'matched')", $body,
+		'the matched share only where the answer has a matched count');
 }
