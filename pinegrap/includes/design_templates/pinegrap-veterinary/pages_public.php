@@ -107,12 +107,21 @@ $emergency_button = function ($class = 'btn btn-danger btn-lg px-4') use ($el, $
     ), array('href' => $tel($practice['emergency'])));
 };
 
-// The first visit's steps, numbered.
-$first_visit_steps = function () use ($el, $step, $first_visit) {
-    $items = array();
-    foreach ($first_visit as $n => $s) $items[] = $step($n + 1, $s['title'], $s['text']);
-    return $el('ol', 'list-unstyled mb-0', lang('Steps'), $items);
-};
+// The first visit's steps as the Steps: Numbered block's cards: the
+// number and the icon, the title and the words.
+$first_visit_cards = array();
+foreach ($first_visit as $n => $s) {
+    $first_visit_cards[] = $col(array(
+        $el('div', 'h-100 p-4 rounded-4 border bg-body', lang('Step Card'), array(
+            $el('div', 'd-flex align-items-center gap-3 mb-3', lang('Step Head'), array(
+                $span((string)($n + 1), 'badge rounded-pill text-bg-primary fs-6 px-3 py-2', lang('Step Number')),
+                $icon($s['icon'], 'fs-4 text-primary'),
+            )),
+            $heading('h3', $s['title'], 'h6 fw-bold mb-2'),
+            $para($s['text'], 'small text-body-secondary mb-0'),
+        )),
+    ), '6', '3');
+}
 
 // The cards of the shared data, in their order.
 $service_cols = array();
@@ -133,64 +142,36 @@ $public_pages[] = array(
     'title'            => lang('Home Page'),
     'meta_description' => lang('A friendly veterinary practice for dogs, cats, rabbits and birds: check-ups, vaccinations, dentistry, surgery, health plans and a 24-hour emergency line.'),
     'tree'             => $page(array(
-        // The way in: the practice in a sentence, the two ways to see a vet
-        // and a photo of a consultation.
-        $el('section', 'pvt-hero py-5 overflow-hidden', lang('Hero'), array(
-            $container(array(
-                $row(array(
-                    $col(array(
-                        $para($practice['region'], 'pvt-eyebrow text-uppercase fw-semibold text-primary mb-3'),
-                        $heading('h1', lang('Healthy pets, happy homes'), 'pvt-display display-4 mb-3'),
-                        $para($practice['tagline'] . '.', 'lead text-body-secondary mb-4'),
-                        $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
-                            $link(lang('Book an Appointment'), '{{page:appointment}}', 'btn btn-primary btn-lg px-4'),
-                            $link(lang('Pick a Free Time'), '{{page:book_online}}', 'btn btn-outline-primary btn-lg px-4'),
-                        )),
-                    ), '', '5'),
-                    $col(array(
-                        $framed($photo('hero', 1400, 1050), lang('A vet listening to a calm dog\'s heart on the consulting table'), '4x3', false),
-                    ), '', '7'),
-                ), '4', '', 'g-lg-5 align-items-center'),
-            )),
-        )),
+        // The way in: a tile per kind of pet, each opening the appointment
+        // request with its pet chosen, and the emergency line.
+        $vt_hero(),
 
-        $el('section', 'py-4 border-top border-bottom bg-body-tertiary', lang('Figures'), array(
-            $container(array($figure_row())),
-        )),
-
-        $el('section', 'py-5', lang('Our Services'), array(
+        $el('section', 'py-5 bg-body-tertiary', lang('Services (Icon Cards)'), array(
             $container(array(
-                $section_header(lang('What we do'), lang('Care for every stage of life'), lang('All services'), '{{page:services}}'),
-                $row($service_cols, '4'),
-            )),
-        )),
-
-        $el('section', 'py-5 bg-body-tertiary', lang('Pets We Treat'), array(
-            $container(array(
-                $section_header(lang('Our patients'), lang('Dogs, cats and smaller friends'), lang('Pets We Treat'), '{{page:pets}}'),
-                $row($species_cols, '4'),
+                $fx($section_header(lang('What we do'), lang('Care for every stage of life'), lang('All services'), '{{page:services}}'), $fade_in),
+                $rise($row($service_cols, '4')),
             )),
         )),
 
         // The vets, read from the Vets collection.
         $el('section', 'py-5', lang('Our Vets'), array(
             $container(array(
-                $section_header(lang('The team'), lang('Vets who know your pet by name'), lang('All vets'), '{{page:vets}}'),
+                $fx($section_header(lang('The team'), lang('Vets who know your pet by name'), lang('All vets'), '{{page:vets}}'), $fade_in),
                 $widget('home_vets'),
             )),
         )),
 
         $el('section', 'py-5 bg-body-tertiary', lang('Health Plans'), array(
             $container(array(
-                $section_header(lang('Health plans'), lang('Preventive care, spread over the year'), lang('Compare the plans'), '{{page:health_plans}}'),
-                $row($plan_cols, '4'),
+                $fx($section_header(lang('Health plans'), lang('Preventive care, spread over the year'), lang('Compare the plans'), '{{page:health_plans}}'), $fade_in),
+                $rise($row($plan_cols, '4')),
             )),
         )),
 
         // The emergency line in a band of its own.
         $el('section', 'py-5', lang('Emergencies'), array(
             $container(array(
-                $el('div', 'p-4 p-lg-5 rounded-4 bg-primary-subtle text-primary-emphasis d-flex flex-column flex-lg-row align-items-lg-center justify-content-between gap-3', lang('Emergency Box'), array(
+                $fx($el('div', 'p-4 p-lg-5 rounded-4 bg-primary-subtle text-primary-emphasis d-flex flex-column flex-lg-row align-items-lg-center justify-content-between gap-3', lang('Emergency Box'), array(
                     $el('div', '', lang('Text'), array(
                         $heading('h2', lang('An emergency, day or night?'), 'pvt-display h3 mb-1'),
                         $para(lang('Call before you set off, so the vet on duty is ready when you arrive.'), 'mb-0'),
@@ -199,7 +180,7 @@ $public_pages[] = array(
                         $emergency_button(),
                         $link(lang('What to do'), '{{page:emergency}}', 'btn btn-outline-primary btn-lg px-4'),
                     )),
-                )),
+                )), array('effect' => 'scale', 'trigger' => 'view', 'duration' => 600)),
             )),
         ), $searchable('vt-home-emergency', lang('emergency, urgent, night, weekend, out of hours'))),
 
@@ -208,15 +189,15 @@ $public_pages[] = array(
         // is set up under Site Settings.
         $el('section', 'py-5 bg-body-tertiary', lang('Owner Stories'), array(
             $container(array(
-                $section_header(lang('Our clients'), lang('What pet owners say')),
-                $row($testimonial_cols, '4'),
+                $fx($section_header(lang('Our clients'), lang('What pet owners say')), $fade_in),
+                $rise($row($testimonial_cols, '4'), 120),
                 $widget('google_reviews'),
             )),
         )),
 
         $el('section', 'py-5', lang('From Pet Care Articles'), array(
             $container(array(
-                $section_header(lang('Pet Care Articles'), lang('Advice from our vets'), lang('All articles'), '{{page:blog}}'),
+                $fx($section_header(lang('Pet Care Articles'), lang('Advice from our vets'), lang('All articles'), '{{page:blog}}'), $fade_in),
                 $widget('home_posts'),
             )),
         )),
@@ -233,9 +214,9 @@ $public_pages[] = array(
     'meta_description' => lang('Wellness exams, vaccinations, dental care, surgery, diagnostics and nutrition for dogs, cats, rabbits and birds, with prices.'),
     'tree'             => $page(array(
         $page_header(lang('Our Services'), lang('Everything a pet needs, from the first vaccination to surgery, in one practice with its own theatre and laboratory.')),
-        $el('section', 'py-5', lang('Our Services'), array(
+        $el('section', 'py-5', lang('Services (Icon Cards)'), array(
             $container(array(
-                $row($service_cols, '4'),
+                $rise($row($service_cols, '4')),
             )),
         ), $searchable('vt-services', lang('treatment, price, cost, check-up, vaccine, operation, dentist'))),
         $el('section', 'py-5 bg-body-tertiary', lang('Good to Know'), array(
@@ -251,11 +232,11 @@ $public_pages[] = array(
                         )),
                     ), '', '6'),
                     $col(array(
-                        $el('div', 'p-4 p-lg-5 rounded-4 bg-primary-subtle', lang('Text'), array(
+                        $fx($el('div', 'p-4 p-lg-5 rounded-4 bg-primary-subtle', lang('Text'), array(
                             $heading('h2', lang('Not sure what your pet needs?'), 'pvt-display h4 mb-2'),
                             $para(lang('Ask for an appointment and tell us what you have noticed; the vet decides what the visit needs.'), 'mb-3'),
                             $link(lang('Book an Appointment'), '{{page:appointment}}?' . $query(array('service' => lang('My pet is unwell'))), 'btn btn-primary px-4'),
-                        )),
+                        )), $fade_in),
                     ), '', '6'),
                 ), '4', '', 'g-lg-5 align-items-center'),
             )),
@@ -331,18 +312,19 @@ $public_pages[] = array(
         $page_header(lang('Pets We Treat'), lang('Each kind of pet has its own needs. Find the vets who see yours most and the articles written for it.')),
         $el('section', 'py-5', lang('Pets'), array(
             $container(array(
-                $row($species_cols, '4'),
+                $rise($row($species_cols, '4')),
             )),
         ), $searchable('vt-pets', lang('dog, cat, rabbit, guinea pig, hamster, ferret, bird, parrot, exotic'))),
+        $vt_ages('vt-pet-ages', lang('age, human years, puppy, kitten, senior, old dog, life stage'), 'py-5 bg-body-tertiary'),
         $story_band('vt-cat-friendly', lang('Cats'), lang('A practice that cats do not mind'),
             array(lang('Cats wait in their own quiet room, away from barking. We handle them gently, use towels and calming scents and give them time to come out of the carrier on their own.')),
             $photo('cat-room', 1200, 900), lang('A cat resting in a soft bed in the quiet waiting room'), false, array(),
-            lang('cat friendly, stress, nervous cat, carrier'), 'py-5 bg-body-tertiary'),
+            lang('cat friendly, stress, nervous cat, carrier')),
         $story_band('vt-small-pets', lang('Rabbits and Small Pets'), lang('Small patients, specialist care'),
             array(lang('Rabbits and small pets hide pain well, and their teeth and diet need a vet who knows them. Bring them in a carrier with some of their own hay or bedding.')),
             $photo('rabbit', 1200, 900), lang('A vet checking the teeth of a calm rabbit'), true,
             array($link(lang('Find a vet'), '{{page:vets}}?' . $query(array('species' => $species['small']['title'])), 'btn btn-outline-primary px-4')),
-            lang('rabbit teeth, guinea pig, hay, small animal')),
+            lang('rabbit teeth, guinea pig, hay, small animal'), 'py-5 bg-body-tertiary'),
     )),
 );
 
@@ -350,6 +332,30 @@ $public_pages[] = array(
 
 $sign_items = array();
 foreach ($emergency_signs as $s) $sign_items[] = $s;
+
+// A level of the care guide (the Clinic: Care Guide block's structure and
+// pg-clinic-care rules): its tone, icon, name, when it applies, its
+// examples and the one thing to do. Only the emergency level carries a
+// tone, Bootstrap's red as the urgent cue beside the words; the others
+// keep the palette's primary edge.
+$care_level = function ($tone, $icon_name, $title, $lead, $examples, $action) use ($el, $heading, $para, $span, $col, $icon) {
+    $items = array();
+    foreach ($examples as $t) {
+        $items[] = $el('li', 'd-flex gap-2 mb-2', $t, array(
+            $icon('bi-dot', 'flex-shrink-0'),
+            $span($t, '', lang('Text')),
+        ));
+    }
+    return $col(array(
+        $el('div', trim('pg-clinic-care ' . $tone) . ' d-flex flex-column p-4', $title, array(
+            $el('span', 'pg-clinic-level mb-3', lang('Icon'), array($icon($icon_name))),
+            $heading('h3', $title, 'pvt-display h5 mb-2'),
+            $para($lead, 'text-body-secondary mb-3'),
+            $el('ul', 'list-unstyled small mb-4', lang('Examples'), $items),
+            $el('div', 'mt-auto', lang('Action'), array($action)),
+        )),
+    ), '', '4');
+};
 
 $public_pages[] = array(
     'key'              => 'emergency',
@@ -361,13 +367,35 @@ $public_pages[] = array(
         $page_header(lang('Emergencies'), lang('If your pet is in danger, call us at once, day or night, before you set off.'), array(
             $el('div', 'mt-3', lang('Buttons'), array($emergency_button())),
         )),
-        $el('section', 'py-5', lang('When to Call'), array(
+        // Clinic: Care Guide — where to turn: the emergency line at once,
+        // the practice the same day, or an appointment that can wait.
+        $el('section', 'py-5', lang('Clinic (Care Guide)'), array(
+            $container(array(
+                $fx($section_header(lang('When to call'), lang('Not sure whether it can wait?')), $fade_in),
+                $rise($row(array(
+                    $care_level('pg-clinic-now', 'bi-exclamation-octagon', lang('Call the emergency line now'),
+                        lang('When your pet\'s life may be at risk, day or night.'), $sign_items,
+                        $emergency_button('btn btn-danger w-100 justify-content-center')),
+                    $care_level('', 'bi-telephone', lang('See a vet today'),
+                        lang('Call the practice in the morning; we keep same-day times for these.'), array(
+                            lang('Limping or a sore paw'),
+                            lang('Not eating for a day'),
+                            lang('Diarrhoea without blood'),
+                            lang('A red or half-closed eye'),
+                        ), $link(lang('Call the Practice'), $tel($practice['phone']), 'btn btn-outline-primary w-100')),
+                    $care_level('', 'bi-calendar2-check', lang('Book a visit'),
+                        lang('For what can wait a few days, ask for an appointment.'), array(
+                            lang('A yearly check-up or booster'),
+                            lang('Itching or a dull coat'),
+                            lang('Questions about weight or food'),
+                            lang('A lump that has not changed'),
+                        ), $link(lang('Book an Appointment'), '{{page:appointment}}?' . $query(array('service' => lang('My pet is unwell'))), 'btn btn-primary w-100')),
+                ), '4'), 120),
+            )),
+        ), $searchable('vt-emergency-signs', lang('poison, bleeding, breathing, collapse, vomiting, urgent'))),
+        $el('section', 'py-5 bg-body-tertiary', lang('Out of Hours'), array(
             $container(array(
                 $row(array(
-                    $col(array(
-                        $heading('h2', lang('Call at once if your pet has'), 'pvt-display h3 mb-3'),
-                        $check_list($sign_items),
-                    ), '', '6'),
                     $col(array(
                         $heading('h2', lang('On the way to us'), 'pvt-display h3 mb-4'),
                         $el('ol', 'list-unstyled mb-0', lang('Steps'), array(
@@ -376,23 +404,15 @@ $public_pages[] = array(
                             $step(3, lang('Bring what it swallowed'), lang('The packet, the plant or a photo of it helps the vet choose the treatment.')),
                         )),
                     ), '', '6'),
-                ), '4', '', 'g-lg-5'),
-            )),
-        ), $searchable('vt-emergency-signs', lang('poison, bleeding, breathing, collapse, vomiting, urgent'))),
-        $el('section', 'py-5 bg-body-tertiary', lang('Out of Hours'), array(
-            $container(array(
-                $row(array(
                     $col(array(
                         $heading('h2', lang('Out of hours'), 'pvt-display h3 mb-3'),
-                        $para(lang('Outside the opening hours one of our vets answers the emergency line and meets you at the practice. An out-of-hours visit costs more than a daytime one; the vet tells you the fee on the phone.'), 'text-body-secondary mb-0'),
-                    ), '', '7'),
-                    $col(array(
+                        $para(lang('Outside the opening hours one of our vets answers the emergency line and meets you at the practice. An out-of-hours visit costs more than a daytime one; the vet tells you the fee on the phone.'), 'text-body-secondary mb-4'),
                         $heading('h3', lang('Opening hours'), 'h6 fw-bold mb-2'),
                         $hours_list(),
-                    ), '', '5'),
+                    ), '', '6'),
                 ), '4', '', 'g-lg-5'),
             )),
-        ), $searchable('vt-out-of-hours', lang('night, weekend, Sunday, holiday, fee'))),
+        ), $searchable('vt-out-of-hours', lang('night, weekend, Sunday, holiday, fee, on the way, transport'))),
     ), false),
 );
 
@@ -412,23 +432,20 @@ $public_pages[] = array(
     'meta_description' => lang('Registering with the practice: how a first visit works, what to bring, what it costs and how health plans spread the cost of care.'),
     'tree'             => $page(array(
         $page_header(lang('New Clients'), lang('Welcome! Registering costs nothing: your pet is registered at its first visit.')),
-        $el('section', 'py-5', lang('First Visit'), array(
+        // Steps: Numbered — the first visit in four cards.
+        $el('section', 'py-5', lang('Steps (Numbered)'), array(
             $container(array(
-                $row(array(
-                    $col(array(
-                        $heading('h2', lang('Your first visit, step by step'), 'pvt-display h3 mb-4'),
-                        $first_visit_steps(),
-                    ), '', '6'),
-                    $col(array($framed($photo('first-visit', 1200, 900), lang('A puppy meeting the vet for the first time'))), '', '6'),
-                ), '4', '', 'g-lg-5 align-items-center'),
+                $fx($section_header(lang('First visit'), lang('Your first visit, step by step')), $fade_in),
+                $rise($row($first_visit_cards, '4')),
             )),
         ), $searchable('vt-first-visit', lang('register, registration, first appointment, new patient, what to bring'))),
-        $el('section', 'py-5 bg-body-tertiary', lang('Good to Know'), array(
+        $vt_passport('vt-passport', lang('passport, vaccination card, microchip, weight, record'), 'py-5 bg-body-tertiary'),
+        $el('section', 'py-5', lang('Good to Know'), array(
             $container(array(
-                $row($first_visit_tiles, '4'),
+                $rise($row($first_visit_tiles, '4')),
             )),
         ), $searchable('vt-first-visit-cost', lang('cost, price, length, nervous pet'))),
-        $el('section', 'py-5', lang('Ready'), array(
+        $el('section', 'py-5 border-top', lang('Ready'), array(
             $container(array(
                 $el('div', 'd-flex flex-column flex-lg-row align-items-lg-center justify-content-between gap-3', lang('Text'), array(
                     $el('div', '', lang('Text'), array(
@@ -459,7 +476,7 @@ $public_pages[] = array(
         $page_header(lang('Health Plans'), lang('The preventive care your pet needs each year, for a small monthly payment and with ten per cent off other treatments.')),
         $el('section', 'py-5', lang('Plans'), array(
             $container(array(
-                $row($plan_cols, '4'),
+                $rise($row($plan_cols, '4')),
             )),
         ), $searchable('vt-plans', lang('price, monthly, insurance, preventive care, flea, worm, vaccination'))),
         $el('section', 'py-5 bg-body-tertiary', lang('Good to Know'), array(

@@ -274,3 +274,93 @@ function test_veterinary_assembly_follows_the_theme()
 	pg_assert_true(count($portraits) > 0, 'the vets have sample portraits');
 	foreach ($portraits as $src) pg_assert_true(strpos($src, '/f1f5f9/334155') !== false, 'a neutral portrait: ' . $src);
 }
+
+// The home and the sector's own pages stand on the Veterinary blocks and on
+// general blocks of the palette, drawn with their structure and labels:
+// the pet picker hero opens the request with each pet chosen, the age
+// chart and the passport keep their tables, the emergency page is the
+// care guide. Every page moves (interactions kept as written), has one h1,
+// and every block class it uses ships its rule in the User Styles.
+function test_veterinary_assembly_pages_on_veterinary_blocks()
+{
+	$tpl = _test_vt_asm_tpl();
+	pg_assert_true(version_compare($tpl['version'], '1.3.0', '>='), 'raised for the pages on the blocks');
+	$css = json_decode($tpl['assets']['css'], true)[0]['content'];
+	pg_assert_false(strpos($css, '.pvt-hero') !== false, 'the old hero wash is gone');
+	$pages = array();
+	foreach ($tpl['pages'] as $p) $pages[$p['key']] = $p;
+	$labels_on = array(
+		'home'         => array('Veterinary Hero', 'Services (Icon Cards)'),
+		'services'     => array('Services (Icon Cards)'),
+		'pets'         => array('Veterinary Pet Age Chart'),
+		'emergency'    => array('Clinic (Care Guide)'),
+		'new_clients'  => array('Steps (Numbered)', 'Veterinary Pet Passport'),
+		'health_plans' => array(),
+	);
+	foreach ($labels_on as $key => $want) {
+		pg_assert_true(isset($pages[$key]), "$key is a page");
+		$nodes = array();
+		_test_vt_asm_tpl_nodes($pages[$key]['tree'], $nodes);
+		$labels = array();
+		$h1 = $effects = 0;
+		$classes = '';
+		foreach ($nodes as $n) {
+			$classes .= ' ' . (isset($n['props']['cssClass']) ? $n['props']['cssClass'] : '');
+			if (isset($n['props']['_label'])) $labels[] = $n['props']['_label'];
+			if ((isset($n['props']['tag']) ? $n['props']['tag'] : '') === 'h1') $h1++;
+			if (!isset($n['props']['_fx'])) continue;
+			$effects++;
+			$kept = pg_fx_normalize($n['props']['_fx']);
+			foreach ($n['props']['_fx'] as $field => $value) {
+				pg_assert_true(is_array($kept) && isset($kept[$field]) && $kept[$field] === $value, "$key: $field is kept as written");
+			}
+		}
+		pg_assert_same(1, $h1, "$key: one h1");
+		pg_assert_true($effects > 0, "$key: the page moves");
+		foreach ($want as $label) pg_assert_true(in_array(lang($label), $labels, true), "$key: places $label");
+		preg_match_all('/(?<![\w-])pg-(?:veterinary|clinic)-[a-z0-9-]+(?![\w-])/', $classes, $m);
+		foreach (array_unique($m[0]) as $c) pg_assert_contains('.' . $c, $css, "$key: the rule of $c ships");
+	}
+
+	// The hero: a tile per pet, each asking for an appointment for it, the
+	// emergency line as a phone link and the way to the booking calendar.
+	$nodes = array();
+	_test_vt_asm_tpl_nodes($pages['home']['tree'], $nodes);
+	$pets = $tel = $calendar = 0;
+	foreach ($nodes as $n) {
+		$cls = ' ' . (isset($n['props']['cssClass']) ? $n['props']['cssClass'] : '') . ' ';
+		$href = isset($n['props']['href']) ? (string)$n['props']['href'] : '';
+		if (strpos($cls, ' pg-veterinary-pet ') !== false) $pets++;
+		if (strpos($href, 'tel:') === 0) $tel++;
+		if ($href === '{{page:book_online}}' && isset($n['props']['_label']) && $n['props']['_label'] === lang('Booking Link')) $calendar++;
+	}
+	pg_assert_same(4, $pets, 'home: a tile per pet');
+	pg_assert_true($tel >= 2, 'home: the hero and the band call the emergency line');
+	pg_assert_same(1, $calendar, 'home: the hero leads to the booking calendar');
+	$json = json_encode($pages['home']['tree'], JSON_UNESCAPED_UNICODE);
+	preg_match_all('/\{\{page:appointment\}\}\?species=([^"]+)"/', $json, $m);
+	pg_assert_same(4, count($m[1]), 'home: four pet links');
+
+	// The age chart's six rows, five cells each, in a named region; the
+	// passport's three vaccinations with a row head each.
+	foreach (array('pets' => array(6, 5), 'new_clients' => array(3, 3)) as $key => $shape) {
+		$nodes = array();
+		_test_vt_asm_tpl_nodes($pages[$key]['tree'], $nodes);
+		foreach ($nodes as $n) {
+			if ((isset($n['props']['tag']) ? $n['props']['tag'] : '') !== 'tbody') continue;
+			pg_assert_same($shape[0], count($n['children']), "$key: the table's rows");
+			foreach ($n['children'] as $tr) {
+				pg_assert_same($shape[1], count($tr['children']), "$key: the row's cells");
+				pg_assert_same('th', $tr['children'][0]['props']['tag'], "$key: a row head");
+			}
+		}
+	}
+	pg_assert_contains('"role","value":"region"', json_encode($pages['pets']['tree']), 'pets: the chart is a named region');
+
+	// The care guide: the emergency level alone carries the urgent tone and
+	// calls the emergency line; the other two follow the palette.
+	$json = json_encode($pages['emergency']['tree'], JSON_UNESCAPED_UNICODE);
+	pg_assert_same(3, substr_count($json, 'pg-clinic-care'), 'emergency: three levels');
+	pg_assert_same(1, substr_count($json, 'pg-clinic-now'), 'emergency: one urgent level');
+	pg_assert_false(strpos($json, 'pg-clinic-today') !== false || strpos($json, 'btn-warning') !== false, 'emergency: no fixed yellow');
+}
