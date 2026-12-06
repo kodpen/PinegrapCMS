@@ -271,3 +271,17 @@ function test_page_form_edit_page_keeps_a_draft()
 	pg_assert_false(strpos($source, "page_folder = '\" . escape(\$_POST['folder']") !== false, 'the posted folder is not written straight');
 	pg_assert_contains('INSERT INTO page_drafts', $source, 'the return folder goes to page_drafts');
 }
+
+// A name that starts with "/" or "\" gives the page the address "//name",
+// which a browser reads as another host: every link to the page left the
+// site. The leading slashes are dropped; a name of slashes alone is blank.
+function test_page_form_clean_name_leading_slash()
+{
+	pg_assert_same('evil.example', pg_page_form_clean_name('/evil.example', 'standard')['name']);
+	pg_assert_same('evil.example/x', pg_page_form_clean_name('//evil.example/x', 'standard')['name']);
+	pg_assert_same('evil.example', pg_page_form_clean_name('\\evil.example', 'standard')['name']);
+	pg_assert_same('evil.example', pg_page_form_clean_name('/\\evil.example', 'standard')['name']);
+	pg_assert_same('a/b/', pg_page_form_clean_name('a/b/', 'standard')['name'], 'a slash inside or at the end is kept');
+	pg_assert_true(pg_page_form_clean_name('//', 'standard')['error'] !== '', 'slashes alone leave no name');
+	pg_assert_same('shop', pg_page_form_clean_name('shop', 'catalog')['name']);
+}

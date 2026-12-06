@@ -3841,7 +3841,8 @@ function pg_page_form_save_type_links($page_type, $page_id, $user)
 /**
  * The name a page is saved under, as both screens clean it: spaces,
  * ampersands, question marks, percent signs and plus signs become
- * underscores. The name is the page's address: IIS decodes the path before
+ * underscores, and leading slashes or backslashes are dropped (a name of
+ * nothing else is refused as blank). The name is the page's address: IIS decodes the path before
  * PHP reads it, so a "?" (sent as %3F) cut the name at the router as the
  * start of the query string, and IIS request filtering (allowDoubleEscaping
  * off, its default) answers a path holding "+" or a "%" followed by two hex
@@ -3861,16 +3862,23 @@ function pg_page_form_clean_name($name, $page_type)
 {
     $error = '';
     $too_long = false;
+    $name = (string) $name;
+
+    // A leading "/" or "\" makes the address "//name", which a browser reads
+    // as another host, so every link to the page would leave the site.
+    $cleaned = ltrim($name, '/\\');
 
     if ((($page_type == 'catalog') || ($page_type == 'catalog detail')) && (mb_strpos($name, '/') !== false)) {
         $error = lang('The page name for catalog and catalog detail pages cannot contain forward slashes. Please type in a new name for the page.');
     } elseif (mb_strlen((string) $name, 'UTF-8') > 100) {
         $too_long = true;
         $error = lang(array('string' => 'The page name can be at most {var:1} characters long.', 'vars' => array(100)));
+    } elseif ($cleaned === '') {
+        $error = lang('The page must have a name. Please type in a name for the page.');
     }
 
     return array(
-        'name' => str_replace(array(' ', '&', '?', '%', '+'), '_', $name),
+        'name' => str_replace(array(' ', '&', '?', '%', '+'), '_', $cleaned),
         'error' => $error,
         'too_long' => $too_long,
     );
