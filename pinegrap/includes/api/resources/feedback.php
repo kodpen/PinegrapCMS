@@ -386,6 +386,9 @@ function api_feedback_summary($params) {
 
 		$fold = pg_feedback_report_fold($scope['kind'], $report['cells']);
 
+		// total counts every send of the report, not only the grouped ones.
+		$fold['total'] = pg_feedback_report_total($scope['kind'], $report);
+
 		$open = $report['open'];
 
 		if ($group !== 'month') {
