@@ -1947,7 +1947,7 @@ function submit_order($type) {
             // completing the order without a charge. A redirect driver's method is paid by its
             // driver below.
             default:
-                if (isset(pg_payment_driver_methods(true)[$liveform->get_field_value('payment_method')])) {
+                if (isset(pg_payment_checkout_driver_keys()[$liveform->get_field_value('payment_method')])) {
                     break;
                 }
 

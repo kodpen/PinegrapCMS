@@ -165,3 +165,15 @@ function test_payment_card_brands_accepted_reads_config_values()
 	pg_assert_same(array('Visa', 'Troy'), pg_payment_card_brands_accepted(array_merge($config, array('Visa' => '1', 'American Express' => 0, 'Troy' => true))), 'any true value, in order');
 	pg_assert_same(array(), pg_payment_card_brands_accepted(array('Visa' => '', 'American Express' => null)), 'none');
 }
+
+function test_payment_methods_driver_offered_only_with_its_keys()
+{
+	$fields = pg_payment_fields('paytr');
+	$keys = array('values' => array('merchant_id' => '1'), 'secrets' => array('merchant_key' => 'k', 'merchant_salt' => 's'));
+
+	pg_assert_true(pg_payment_driver_offered($fields, array('enabled' => true) + $keys), 'switched on with its keys');
+	pg_assert_false(pg_payment_driver_offered($fields, array('enabled' => false) + $keys), 'switched off');
+	pg_assert_false(pg_payment_driver_offered($fields, array('enabled' => true, 'values' => array(), 'secrets' => array())), 'switched on after Disconnect removed its keys');
+	pg_assert_false(pg_payment_driver_offered($fields, array('enabled' => true, 'values' => array('merchant_id' => '1'), 'secrets' => array('merchant_key' => 'k'))), 'a required secret is missing');
+	pg_assert_true(pg_payment_driver_offered(array(), array('enabled' => true)), 'a driver that needs no key');
+}

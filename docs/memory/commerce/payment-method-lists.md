@@ -6,7 +6,9 @@ description: One list of checkout payment methods (pg_payment_checkout_methods()
 ## Where is the list?
 - `includes/fn/payments.php`: `pg_payment_builtin_methods()` (card, PayPal Express Checkout, Pay With Iyzico, Offline Payment: their config switches), `pg_payment_driver_methods($enabled_only)` (method => key of each `'connect'` redirect driver; Pay With Iyzico keeps its config switch and is not among them), `pg_payment_method_values()` (both, every value a checkout stores), `pg_payment_method_label()` (built-in: `lang()`; driver: its `label`).
 - `pg_payment_checkout_methods_decide()` is the pure rule (`tests/payment_methods_test.php`): order card, PayPal, Pay With Iyzico, drivers, Offline; no redirect method (PayPal, iyzico, drivers) for a recurring order; Offline only when the order may be paid offline.
-- `pg_payment_checkout_methods(array('recurring', 'offline_allowed', 'card_brands'))` reads the constants and the drivers' `enabled` switch. `pg_payment_checkout_driver_methods($recurring)` = only the drivers' part, method => label.
+- `pg_payment_checkout_methods(array('recurring', 'offline_allowed', 'card_brands'))` reads the constants and `pg_payment_checkout_driver_keys()`. `pg_payment_checkout_driver_methods($recurring)` = only the drivers' part, method => label.
+
+- A redirect driver is offered only with its keys stored: `checkout-driver-keys-required.md`.
 
 ## Who reads it?
 - submit_order.php: `$known_payment_methods` = `pg_payment_method_values()`; `$allowed_payment_methods` = `pg_payment_checkout_methods()`; the "nothing to prepare" switch lets an enabled driver's method through (its driver pays it).
