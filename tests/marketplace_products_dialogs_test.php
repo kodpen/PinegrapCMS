@@ -74,3 +74,14 @@ function test_marketplace_products_attributes_open_after_the_category_dialog_clo
 	pg_assert_true(preg_match('/hide\(categories\.root\)\)\.then\(function \(\) \{\s*if \(answer\.ask\) \{\s*openForm\(ids\[0\]\);/', $body) === 1,
 		'the answers open once it has closed');
 }
+
+// A refused Save of an article's answers (its category taken away meanwhile,
+// an expired session) left the attributes dialog open with no word in it.
+function test_marketplace_products_attributes_dialog_tells_a_refused_save()
+{
+	$body = marketplace_products_dialogs_test_function('buildForm');
+
+	pg_assert_contains("element('div', 'alert theme-warning mb-3', answer.error || label('failed'))", $body,
+		'a refused save is told in the dialog');
+	pg_assert_contains("setAttribute('role', 'alert')", $body, 'and read out');
+}

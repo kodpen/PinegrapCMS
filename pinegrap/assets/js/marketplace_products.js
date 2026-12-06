@@ -1115,11 +1115,26 @@
             save.disabled = true;
 
             shopStep('list_attributes', [answers.id], null, data).then(function (answer) {
+                var old = built.body.querySelector('[data-mp-form-error]');
+
                 save.disabled = false;
+
+                if (old) {
+                    old.remove();
+                }
 
                 if (answer.ok) {
                     pgUI.dialog.hide(built.root);
+                    return;
                 }
+
+                // The page's message area lies behind the open dialog, so the
+                // reason is told above the form.
+                var note = element('div', 'alert theme-warning mb-3', answer.error || label('failed'));
+
+                note.setAttribute('role', 'alert');
+                note.setAttribute('data-mp-form-error', '');
+                built.body.insertBefore(note, built.body.firstChild);
             });
         });
 
