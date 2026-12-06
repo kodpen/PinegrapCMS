@@ -185,3 +185,71 @@ function test_google_reviews_cache_prune()
 	$only = pg_grev_cache_prune(array('de' => $cache['de']), 'de', $now);
 	pg_assert_same(array('de'), array_keys($only), 'the language just read is always kept');
 }
+
+// A caret pair is common in reviews ("Lovely ^^"): the sweep of unanswered
+// ^^tokens^^ must not eat the text between two of them, nor may a review
+// spell another token that a later fill would answer.
+function test_google_reviews_carets_kept()
+{
+	$tree = json_encode(array('type' => 'root', 'props' => array(), 'children' => array(
+		array('type' => 'semantic', 'props' => array('tag' => 'h3', 'text' => 'x', '_bindings' => array('text' => '__place_name')), 'children' => array()),
+		array('type' => 'loop_area', 'props' => array(), 'children' => array(
+			array('type' => 'semantic', 'props' => array('tag' => 'p', 'text' => 'x', '_bindings' => array('text' => '__review_text')), 'children' => array()),
+		)),
+	)));
+	$place = array('name' => 'Cafe ^^ Bar ^^ Inn', 'rating' => 4.5, 'count' => 2, 'maps_url' => '', 'reviews' => array(
+		array('author' => 'A', 'author_url' => '', 'photo' => '', 'rating' => 5, 'text' => 'Lovely ^^ friendly staff ^^ will return', 'relative' => '', 'published' => '', 'url' => ''),
+		array('author' => 'B', 'author_url' => '', 'photo' => '', 'rating' => 4, 'text' => 'Spelled ^^__place_name^^ here', 'relative' => '', 'published' => '', 'url' => ''),
+	));
+
+	$html = _render_system_widget_google_reviews($tree, 8, array(), 'preview', $place);
+	$text = html_entity_decode($html, ENT_QUOTES, 'UTF-8');
+	pg_assert_contains('Lovely ^^ friendly staff ^^ will return', $text, 'the text between two caret pairs stays');
+	pg_assert_contains('Cafe ^^ Bar ^^ Inn', $text, 'the place name keeps its carets');
+	pg_assert_contains('Spelled ^^__place_name^^ here', $text, 'a review cannot spell a token that gets filled');
+}
+
+// A read takes up to ten seconds, and the job reads one language after
+// another: what it writes back is merged into the entry as stored now. A
+// Disconnect or another key or place saved meanwhile is never undone, and
+// another language's answer written meanwhile is never put back to the old.
+function test_google_reviews_state_merge()
+{
+	$now = 1800000000;
+	$place = array('name' => 'Cafe', 'rating' => 4.5, 'count' => 10, 'maps_url' => '', 'reviews' => array());
+	$entry = array('fetched_at' => $now, 'tried_at' => $now, 'logged' => false, 'place' => $place);
+	$fresh_tr = array('fetched_at' => $now - 5, 'tried_at' => $now - 5, 'logged' => false, 'place' => $place);
+	$latest = array('key' => 'AIzaOld', 'place_id' => 'ChIJN1t_tDeuEmsRUsoyG83frY4', 'cache' => array('tr' => $fresh_tr));
+
+	$merged = pg_grev_state_merge($latest, 'AIzaOld', 'ChIJN1t_tDeuEmsRUsoyG83frY4', 'en', $entry, $now);
+	pg_assert_same($entry, $merged['cache']['en'], 'the answer is kept');
+	pg_assert_same($fresh_tr, $merged['cache']['tr'], 'a language written meanwhile stays as written');
+	pg_assert_same('AIzaOld', $merged['key'], 'the key as stored');
+
+	$disconnected = array('key' => '', 'place_id' => '', 'cache' => array());
+	pg_assert_same(null, pg_grev_state_merge($disconnected, 'AIzaOld', 'ChIJN1t_tDeuEmsRUsoyG83frY4', 'en', $entry, $now), 'disconnected meanwhile: nothing written back');
+	$rekeyed = array('key' => 'AIzaNew', 'place_id' => 'ChIJN1t_tDeuEmsRUsoyG83frY4', 'cache' => array());
+	pg_assert_same(null, pg_grev_state_merge($rekeyed, 'AIzaOld', 'ChIJN1t_tDeuEmsRUsoyG83frY4', 'en', $entry, $now), 'another key saved meanwhile: the old answer is dropped');
+	$moved = array('key' => 'AIzaOld', 'place_id' => 'ChIJOtherPlace_000000', 'cache' => array());
+	pg_assert_same(null, pg_grev_state_merge($moved, 'AIzaOld', 'ChIJN1t_tDeuEmsRUsoyG83frY4', 'en', $entry, $now), 'another place saved meanwhile: the old answer is dropped');
+}
+
+// The job reads again only a language a page asked for within the ceiling:
+// its own reads renewed fetched_at, so a language once drawn (a bot on a
+// language prefix, a language taken off the site) was read, and billed by
+// Google, every hour for good. A page renews its ask at most hourly.
+function test_google_reviews_job_reads_asked_languages()
+{
+	$now = 1800000000;
+	$stale = array('fetched_at' => $now - PG_GREV_FRESH - 1, 'tried_at' => $now - PG_GREV_FRESH - 1, 'place' => array('name' => 'x'));
+
+	pg_assert_true(pg_grev_job_due($stale + array('asked_at' => $now - 60), $now), 'asked lately and stale: read');
+	pg_assert_false(pg_grev_job_due($stale + array('asked_at' => $now - PG_GREV_KEEP - 1), $now), 'no page asked within the ceiling: not read');
+	pg_assert_false(pg_grev_job_due($stale, $now), 'never asked: not read');
+	pg_assert_false(pg_grev_job_due(array('fetched_at' => $now - 60, 'tried_at' => $now - 60, 'asked_at' => $now), $now), 'fresh: not read');
+
+	pg_assert_true(pg_grev_ask_stale(array('asked_at' => $now - PG_GREV_FRESH - 1), $now), 'an ask older than an hour is renewed');
+	pg_assert_false(pg_grev_ask_stale(array('asked_at' => $now - 60), $now), 'a recent ask is not written again');
+	pg_assert_true(pg_grev_ask_stale(array('fetched_at' => $now), $now), 'no ask kept yet');
+	pg_assert_false(pg_grev_ask_stale(null, $now), 'nothing kept: the page reads, which counts as its ask');
+}
