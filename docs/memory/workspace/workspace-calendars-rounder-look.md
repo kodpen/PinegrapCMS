@@ -22,5 +22,7 @@ description: The rounder look on the Planning Board, the Work Calendar and My ca
 
 ## How do the bars stay one row at 375 px?
 - `.ws-bar-frame.pg-round .ws-bar .ws-cal-title` shrinks and ends with three dots: the month's or the range's name gives way before a control does. Pinned by `tests/workspace_calendars_round_test.php`.
+- My calendar's views keep their width under 576 px (`flex: none`). Its round New plan, the steps and the views fill a 375 px phone: under a 400 px bar (`@container ws-bar`) the name leaves the row instead of showing a 4 px sliver; at 430 px it reads "Ara 2026".
+- The board's "⋯" ends the row (`margin-inline-start: auto`). Seen on a sandbox (2026-12-06) at 1440, 430 and 375 px, light and dark: no page wider than the screen.
 
 Related: docs/memory/workspace/workspace-rounder-look-rest-drawing-2.md, docs/memory/ui/look-rounder-tokens.md, docs/memory/workspace/plan-board-grid.md, docs/memory/workspace/workspace-my-calendar-phone.md
