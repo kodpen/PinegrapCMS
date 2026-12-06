@@ -1,6 +1,6 @@
 ---
 name: bug-hunt-areas-widget-finish-pass
-description: Bug hunt of the system widget finish pass (includes/fn/widgets_finish.php), 2026-12-06, PR #PRNUM: two edit pencil faults around pg-hide-if-empty fixed; what read clean and what was left
+description: Bug hunt of the system widget finish pass (includes/fn/widgets_finish.php), 2026-12-06, PR #14037: two edit pencil faults around pg-hide-if-empty fixed; what read clean and what was left
 module: widgets_finish
 ---
 
