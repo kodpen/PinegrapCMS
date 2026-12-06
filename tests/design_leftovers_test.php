@@ -178,3 +178,18 @@ function test_design_leftovers_remap_changes_whole_ids_only()
 		pg_design_leftover_remap('<!--pg-shared-ref:12--><!--pg-shared-ref:121-->', $map), 'code markers');
 	pg_assert_same('{"sharedId":12}', pg_design_leftover_remap('{"sharedId":12}', array()), 'nothing to change');
 }
+
+function test_design_leftovers_a_component_a_pop_up_shows_stays()
+{
+	// A pop-up (auto_dialogs.component_id) draws the template's band and,
+	// through it, the band's widget: neither may go with the design.
+	$rows = array(
+		10 => _dl_shared(10, 'pinegrap-salon/header'),
+		13 => _dl_shared(13, 'pinegrap-salon/band', array(11)),
+		11 => _dl_widget(11, 'pinegrap-salon/login'),
+	);
+	$design = array(_dl_tree(array(10, 13)));
+	pg_assert_same(array(10, 11, 13), pg_design_leftover_components('pinegrap-salon', $design, array(), $rows), 'nothing else uses them');
+	pg_assert_same(array(10), pg_design_leftover_components('pinegrap-salon', $design, array(), $rows, array(13)),
+		'the pop-up\'s component and the widget inside it stay');
+}

@@ -84,9 +84,11 @@ function pg_design_leftover_refs($json)
  * @param array  $rows         id => shared_components row (id, category,
  *                             system_region_config, tree_json): every row
  *                             that is marked or places another
+ * @param int[]  $shown        components something other than a page tree
+ *                             draws: a pop-up's (auto_dialogs.component_id)
  * @return int[] ascending
  */
-function pg_design_leftover_components($template_id, $design_trees, $other_trees, $rows)
+function pg_design_leftover_components($template_id, $design_trees, $other_trees, $rows, $shown = array())
 {
     $rows = is_array($rows) ? $rows : array();
     $marked = array();
@@ -116,11 +118,15 @@ function pg_design_leftover_components($template_id, $design_trees, $other_trees
         }
     }
 
-    // What stays: placed on another page, or inside a row that stays. A row
+    // What stays: placed on another page or shown by a pop-up, or inside a
+    // row that stays. A row
     // dropped from the set may hold others, so the rows are gone over again
     // until nothing more is dropped.
     $outside = array();
     foreach ((array)$other_trees as $json) $outside += pg_design_leftover_refs($json);
+    foreach ((array)$shown as $sid) {
+        if ((int)$sid > 0) $outside[(int)$sid] = true;
+    }
     foreach (array_keys($take) as $sid) {
         if (isset($outside[$sid])) unset($take[$sid]);
     }
@@ -317,6 +323,13 @@ function pg_design_leftovers_plan($style_ids)
         ? "SELECT DISTINCT page.page_style, page.page_folder, page_drafts.folder_id AS draft_target FROM page
            LEFT JOIN page_drafts ON page_drafts.page_id = page.page_id"
         : "SELECT DISTINCT page_style, page_folder FROM page");
+    // A pop-up that shows a component keeps it: without the row the site
+    // leaves the pop-up out (pg_auto_dialogs_for_page()).
+    $shown = array();
+    if (function_exists('pg_schema_has') && pg_schema_has('auto_dialogs', 'component_id')) {
+        $shown = array_map('intval', (array)db_values("SELECT DISTINCT component_id FROM auto_dialogs
+            WHERE content = 'component' AND component_id > 0"));
+    }
     $file_folders = array();
     foreach ((array)db_values("SELECT DISTINCT folder FROM files") as $fid) $file_folders[(int)$fid] = true;
 
@@ -326,7 +339,7 @@ function pg_design_leftovers_plan($style_ids)
         foreach ((array)$trees as $t) {
             if ((int)$t['page_style'] === $sid) $mine[] = (string)$t['tree']; else $other[] = (string)$t['tree'];
         }
-        $out[$sid]['components'] = pg_design_leftover_components($tpl_id, $mine, $other, $rows);
+        $out[$sid]['components'] = pg_design_leftover_components($tpl_id, $mine, $other, $rows, $shown);
 
         $tpl = function_exists('pg_design_template') ? pg_design_template($tpl_id) : null;
         $defs = (is_array($tpl) && isset($tpl['folders']) && is_array($tpl['folders'])) ? $tpl['folders'] : array();
