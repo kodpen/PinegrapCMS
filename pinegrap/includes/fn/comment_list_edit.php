@@ -341,6 +341,12 @@ function pg_comment_quick_saved(array $cells, $field)
             $out['value'] = (string) $cell['attributes']['data-pg-edit-value'];
         }
 
+        // The browser sorts the printed rows by this value, so a changed
+        // row has to carry its new one.
+        if (isset($cell['attributes']['data-pg-sort-value'])) {
+            $out['sort'] = (string) $cell['attributes']['data-pg-sort-value'];
+        }
+
         return $out;
     };
 

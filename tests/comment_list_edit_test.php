@@ -178,3 +178,20 @@ function test_comment_quick_saved_draws_the_whole_row()
 	pg_assert_true(isset($answer['cells']['message']));
 	pg_assert_false(isset($answer['cells']['published']));
 }
+
+// The browser sorts the printed rows by each cell's data-pg-sort-value: a
+// saved answer carries it for every cell that has one, so the list sorts a
+// changed row by its new value, not the one it was drawn with.
+function test_comment_quick_saved_carries_sort_values()
+{
+	$answer = pg_comment_quick_saved(pg_comment_list_cells(pg_test_comment_quick_scheduled(array('rating' => '2')), pg_comment_quick_edit_columns()), 'published');
+
+	pg_assert_same('0', $answer['sort'] ?? null, 'the edited cell sorts by its new value');
+	pg_assert_same('2030-05-06 14:30:00', $answer['cells']['scheduled']['sort'] ?? null);
+	pg_assert_same('2', $answer['cells']['rating']['sort'] ?? null);
+	pg_assert_same('1', $answer['cells']['publish_cancel']['sort'] ?? null);
+	pg_assert_false(isset($answer['cells']['message']['sort']), 'a cell without a sort value gets none');
+
+	$published = pg_comment_quick_saved(pg_comment_list_cells(pg_test_comment_quick_row(), pg_comment_quick_edit_columns()), 'scheduled');
+	pg_assert_same('', $published['sort'] ?? null, 'an unscheduled comment sorts as no date');
+}
