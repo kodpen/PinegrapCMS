@@ -168,7 +168,8 @@ function pg_office_docx_kind_prefix($xml, $root, $namespace)
 
 /**
  * A part's text with a piece put before the first element of one of the
- * given local names, else before the root's end tag.
+ * given local names, else before the root's end tag; a root that is one
+ * empty element closed on itself is opened and closed around the piece.
  *
  * @param string   $xml
  * @param string   $prefix
@@ -188,6 +189,10 @@ function pg_office_docx_kind_insert($xml, $prefix, $before, $root, $piece)
     }
 
     if ($at < 0) {
+        if (preg_match('/<' . preg_quote($prefix, '/') . ':' . $root . '(?=[\s\/>])(?:[^>"\']|"[^"]*"|\'[^\']*\')*?\s*(\/>)\s*$/', $xml, $match, PREG_OFFSET_CAPTURE)) {
+            return substr_replace($xml, '>' . $piece . '</' . $prefix . ':' . $root . '>', $match[1][1], 2);
+        }
+
         if (!preg_match('/<\/' . preg_quote($prefix, '/') . ':' . $root . '\s*>\s*$/', $xml, $match, PREG_OFFSET_CAPTURE)) {
             return null;
         }

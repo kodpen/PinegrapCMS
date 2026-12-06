@@ -419,3 +419,31 @@ function test_office_docx_kind_list_level_of_kind()
 	pg_assert_same(array('0' => 'number', '1' => 'number'), $kinds, 'read back as the numbered list asked for');
 	pg_assert_contains('<w:p><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="2"/></w:numPr></w:pPr><w:r><w:t>alt</w:t>', $xml, 'at the numbered level of the same list');
 }
+
+// A styles or numbering part that is one empty element, written closed on
+// itself, takes what a kind adds like any other.
+function test_office_docx_kind_insert_into_empty_part()
+{
+	$w = office_docx_kind_test_w();
+	$piece = '<w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num>';
+
+	pg_assert_same('<?xml version="1.0"?>' . "\n" . '<w:numbering xmlns:w="' . $w . '" >' . $piece . '</w:numbering>' . "\n",
+		pg_office_docx_kind_insert('<?xml version="1.0"?>' . "\n" . '<w:numbering xmlns:w="' . $w . '" />' . "\n", 'w', array('num'), 'numbering', $piece),
+		'the empty element opened and closed around the piece');
+	pg_assert_same('<w:numbering xmlns:w="' . $w . '">x' . $piece . '</w:numbering>',
+		pg_office_docx_kind_insert('<w:numbering xmlns:w="' . $w . '">x</w:numbering>', 'w', array('num'), 'numbering', $piece), 'a part with an end tag as before');
+	pg_assert_same(null, pg_office_docx_kind_insert('<w:numbering xmlns:w="' . $w . '">', 'w', array(), 'numbering', $piece), 'no end at all');
+
+	if (!pg_office_ready()) {
+		pg_assert_true(true, 'no zip extension here: the save is not run');
+		return;
+	}
+
+	list($kinds) = office_docx_kind_test_save_kinds(array(
+		'word/styles.xml' => '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' . "\n" . '<w:styles xmlns:w="' . $w . '"/>',
+		'word/numbering.xml' => '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' . "\n" . '<w:numbering xmlns:w="' . $w . '" />',
+		'word/document.xml' => office_docx_kind_test_body(array('<w:p><w:r><w:t>Başlık</w:t></w:r></w:p>', '<w:p><w:r><w:t>Madde</w:t></w:r></w:p>')),
+	), array(array('p' => 0, 'kind' => 'heading1'), array('p' => 1, 'kind' => 'bullet')));
+
+	pg_assert_same(array('0' => 'heading1', '1' => 'bullet'), $kinds, 'a heading and a list saved into the empty parts');
+}
