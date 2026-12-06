@@ -899,6 +899,25 @@ $liveform->remove_form('edit_file');
         output_error(lang('Access denied') . '. <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
     }
 
+    // SAVE REFUSALS
+    //
+    // Asked before the WebP copy below is written, so a refused save leaves
+    // no copy behind and a retry does not add another.
+    $save_pressed = (!empty($_POST['submit_save']) || !empty($_POST['submit_save_and_return']));
+    $saved_notice = lang('The file was edited successfully.');
+
+    if ($save_pressed) {
+        // Under another name the signing key would be served.
+        if (($name !== $row['name']) && pg_file_withheld($row['name'])) {
+            output_error(lang('Access denied'));
+        }
+
+        // NAME CONFLICT
+        if (!check_name_availability(array('name' => $name, 'ignore_item_id' => $_POST['id'], 'ignore_item_type' => 'file'))) {
+            output_error(lang(array('string'=>'{var:1} already exists. Please choose a different file name.','vars'=>array(h($name)))) . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
+        }
+    }
+
     // DESIGN FIELD
     $sql_design = '';
     if ($user['role'] <= 1) {
@@ -1046,9 +1065,6 @@ $liveform->remove_form('edit_file');
     //
     // The screen draws it for an SVG and sends the picture only with Save or
     // Save & Return; the replace goes on through that save below.
-    $save_pressed = (!empty($_POST['submit_save']) || !empty($_POST['submit_save_and_return']));
-    $saved_notice = lang('The file was edited successfully.');
-
     if ($save_pressed && ($stored_file_extension === 'svg') && !empty($_POST['convert_svg_raster']) && !empty($_POST['svg_convert_data'])) {
         $data_url = $_POST['svg_convert_data'];
 
@@ -1133,16 +1149,6 @@ $liveform->remove_form('edit_file');
 
     // SAVE / SAVE & RETURN
     if ($save_pressed) {
-        // Under another name the signing key would be served.
-        if (($name !== $row['name']) && pg_file_withheld($row['name'])) {
-            output_error(lang('Access denied'));
-        }
-
-        // NAME CONFLICT
-        if (!check_name_availability(array('name' => $name, 'ignore_item_id' => $_POST['id'], 'ignore_item_type' => 'file'))) {
-            output_error(lang(array('string'=>'{var:1} already exists. Please choose a different file name.','vars'=>array(h($name)))) . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
-        }
-
         // RENAME THE FILE ON DISK
         //
         // The record's name is the address: every reader resolves a file as

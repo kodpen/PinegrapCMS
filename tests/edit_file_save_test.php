@@ -78,3 +78,20 @@ function test_edit_file_svg_replace_goes_on_through_the_save()
 	pg_assert_contains('$sql_size = ', $branch, 'the save stores the new size');
 	pg_assert_contains('$file_extension = $target_ext;', $branch, 'and the new type');
 }
+
+// A save the screen refuses (a name in use, the signing key renamed) is
+// refused before the WebP copy is written: the copy used to be made first,
+// and every retry of the refused save added one more.
+function test_edit_file_save_refusals_come_before_the_webp_copy()
+{
+	$source = edit_file_save_source();
+	$pressed = strpos($source, '$save_pressed = ');
+	$taken = strpos($source, "check_name_availability(array('name' => \$name,");
+	$withheld = strpos($source, "pg_file_withheld(\$row['name'])");
+	$copy = strpos($source, '// WEBP COPY');
+
+	pg_assert_true(($pressed !== false) && ($pressed < $taken), 'the pressed button is known first');
+	pg_assert_true(($taken !== false) && ($taken < $copy), 'a name in use is refused before the copy');
+	pg_assert_true(($withheld !== false) && ($withheld < $copy), 'the signing key is refused before the copy');
+	pg_assert_same(1, substr_count($source, "check_name_availability(array('name' => \$name,"), 'asked once');
+}
