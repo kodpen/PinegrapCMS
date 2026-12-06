@@ -181,3 +181,22 @@ function test_cross_sell_siblings_only_from_open_browse_groups()
 	pg_assert_contains("p.id != '9'", $sql, 'not the product itself');
 	pg_assert_contains('LIMIT 4', $sql, 'the count');
 }
+
+// A product already in the visitor's cart is not offered again: the
+// ordered-together items drop it (a variant group's card stays, it is a
+// group), and the fallback's query leaves it out.
+function test_cross_sell_leaves_out_cart_products()
+{
+	$items = array(
+		array('id' => 4, 'type' => 'product'),
+		array('id' => 5, 'type' => 'product'),
+		array('id' => 4, 'type' => 'product group'),
+		array('id' => 6, 'type' => 'product'),
+	);
+	$kept = _civ_xsell_drop_in_cart($items, array(4 => true), 2);
+	pg_assert_same(array(array(5, 'product'), array(4, 'product group')), array_map(function ($it) { return array($it['id'], $it['type']); }, $kept), 'the cart product dropped, then the count');
+	pg_assert_same(3, count(_civ_xsell_drop_in_cart($items, array(), 3)), 'an empty cart drops nothing');
+
+	pg_assert_contains("p.id NOT IN (4,8)", _civ_xsell_sibling_sql(9, 4, array(4 => true, 8 => true)), 'the fallback leaves the cart out');
+	pg_assert_false(strpos(_civ_xsell_sibling_sql(9, 4), 'NOT IN') !== false, 'no clause without a cart');
+}

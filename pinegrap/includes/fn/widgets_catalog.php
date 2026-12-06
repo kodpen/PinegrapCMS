@@ -4311,11 +4311,14 @@ function _civ_get_cross_sell_items($product_id, $catalog_detail_pid, $count = 4)
         ? get_discounted_product_prices() : array();
     if (!is_array($disc_prices)) $disc_prices = array();
 
+    // The products already in the visitor's cart are not offered again.
+    $in_cart = _civ_xsell_cart_products();
+
     // ── Tier 1: order-history-based ─────────────────────────────────────
     if (function_exists('get_cross_sell_items')) {
         $request = array(
             'products'        => array(array('id' => $product_id)),
-            'number_of_items' => $count,
+            'number_of_items' => $count + count($in_cart),
             'days'            => 365,
             'discounted'      => true,
         );
@@ -4324,7 +4327,7 @@ function _civ_get_cross_sell_items($product_id, $catalog_detail_pid, $count = 4)
         }
         $resp = @get_cross_sell_items($request);
         if (is_array($resp) && !empty($resp['items']) && $resp['status'] === 'success') {
-            foreach ($resp['items'] as $it) {
+            foreach (_civ_xsell_drop_in_cart($resp['items'], $in_cart, $count) as $it) {
                 $items[] = _civ_normalize_xsell_item($it, $url_prefix, $disc_prices);
             }
         }
@@ -4332,7 +4335,7 @@ function _civ_get_cross_sell_items($product_id, $catalog_detail_pid, $count = 4)
 
     // ── Tier 2: same-group siblings ─────────────────────────────────────
     if (empty($items)) {
-        $rows = db_items(_civ_xsell_sibling_sql($product_id, $count));
+        $rows = db_items(_civ_xsell_sibling_sql($product_id, $count, $in_cart));
         if (is_array($rows)) {
             foreach ($rows as $row) {
                 $items[] = _civ_normalize_xsell_item(array(
@@ -4354,15 +4357,22 @@ function _civ_get_cross_sell_items($product_id, $catalog_detail_pid, $count = 4)
 // that are switched on (a binned group is switched off) and not select
 // groups count: a select group's products are the product's own variants,
 // which the ordered-together tier leaves out too.
-function _civ_xsell_sibling_sql($product_id, $count)
+// $exclude (product id => true) is left out too: the products already in
+// the visitor's cart.
+function _civ_xsell_sibling_sql($product_id, $count, $exclude = array())
 {
+    $ids = array();
+    foreach (array_keys(is_array($exclude) ? $exclude : array()) as $id) {
+        if ((int)$id > 0) $ids[] = (int)$id;
+    }
+    $not_in = $ids ? "\n               AND p.id NOT IN (" . implode(',', $ids) . ")" : '';
     return "SELECT DISTINCT
                  p.id, p.name, p.short_description, p.address_name,
                  p.image_name, p.price
              FROM products p
              INNER JOIN products_groups_xref pgx1 ON pgx1.product = p.id
              WHERE p.enabled = 1
-               AND p.id != '" . (int)$product_id . "'
+               AND p.id != '" . (int)$product_id . "'" . $not_in . "
                AND pgx1.product_group IN (
                    SELECT x.product_group FROM products_groups_xref x
                    INNER JOIN product_groups g ON g.id = x.product_group
@@ -4372,6 +4382,36 @@ function _civ_xsell_sibling_sql($product_id, $count)
                )
              ORDER BY p.id DESC
              LIMIT " . (int)$count;
+}
+
+// The products on the visitor's cart lines (product id => true), a line
+// saved for later left out; none without a cart.
+function _civ_xsell_cart_products()
+{
+    $order_id = isset($_SESSION['ecommerce']['order_id']) && is_scalar($_SESSION['ecommerce']['order_id'])
+        ? (int)$_SESSION['ecommerce']['order_id'] : 0;
+    if ($order_id <= 0) return array();
+    $out = array();
+    $rows = db_items("SELECT DISTINCT product_id FROM order_items WHERE order_id = '" . $order_id . "'" . pg_order_item_active_sql());
+    foreach (is_array($rows) ? $rows : array() as $row) {
+        if ((int)$row['product_id'] > 0) $out[(int)$row['product_id']] = true;
+    }
+    return $out;
+}
+
+// The cross-sell items $items without the products in $in_cart (product
+// id => true), at most $count. A variant group's item stays: its id is a
+// group's.
+function _civ_xsell_drop_in_cart($items, $in_cart, $count)
+{
+    $out = array();
+    foreach (is_array($items) ? $items : array() as $it) {
+        $is_product = !isset($it['type']) || $it['type'] !== 'product group';
+        if ($is_product && isset($it['id']) && isset($in_cart[(int)$it['id']])) continue;
+        $out[] = $it;
+        if (count($out) >= (int)$count) break;
+    }
+    return $out;
 }
 
 // The cross-sell part of a catalog detail view's tree (the first node
