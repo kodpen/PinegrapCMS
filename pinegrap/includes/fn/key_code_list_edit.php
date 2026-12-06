@@ -177,7 +177,7 @@ function pg_key_code_list_row_cells($key_code, $today, array $quick_edit)
  * The quick edit answer from a key code read again: the edited cell and
  * every other cell of the row (the code's colour follows Enabled, the
  * expiration date and the offer code; Last Modified follows every change),
- * each with the value its field opens with.
+ * each with the value its field opens with and the value it sorts by.
  *
  * @param array  $cells pg_key_code_list_row_cells()
  * @param string $field the edited cell's column
@@ -190,6 +190,12 @@ function pg_key_code_quick_saved(array $cells, $field)
 
         if (isset($cell['attributes']['data-pg-edit-value'])) {
             $out['value'] = (string) $cell['attributes']['data-pg-edit-value'];
+        }
+
+        // The browser sorts the printed rows by data-pg-sort-value: without
+        // the new one a changed date, code or switch keeps its old place.
+        if (isset($cell['attributes']['data-pg-sort-value'])) {
+            $out['sort'] = (string) $cell['attributes']['data-pg-sort-value'];
         }
 
         return $out;

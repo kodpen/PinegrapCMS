@@ -99,3 +99,16 @@ function test_key_code_quick_cells_carry_the_values_their_fields_open_with()
 	pg_assert_same('VIP<1>', $answer['cells']['code']['value'], 'the other cells carry theirs');
 	pg_assert_false(isset($answer['cells']['enabled']), 'the edited cell is the answer itself');
 }
+
+function test_key_code_quick_answer_carries_the_sort_values_of_the_redrawn_cells()
+{
+	$columns = pg_key_code_edit_columns();
+	$row = pg_test_key_code_quick_row(array('expiration_date' => '2027-03-01', 'last_modified_timestamp' => 1767225600));
+	$answer = pg_key_code_quick_saved(pg_key_code_list_row_cells($row, '2026-11-05', $columns), 'expiration_date');
+
+	pg_assert_same((string) strtotime('2027-03-01'), $answer['sort'] ?? null, 'the edited date sorts by its new day, not the one the list was drawn with');
+	pg_assert_same('1767225600', $answer['cells']['last_modified']['sort'] ?? null, 'Last Modified sorts by the save');
+	pg_assert_same('VIP<1>', $answer['cells']['code']['sort'] ?? null, 'a changed code sorts by its new text');
+	pg_assert_same('1', $answer['cells']['enabled']['sort'] ?? null, 'the switches too');
+	pg_assert_false(isset($answer['cells']['notes']['sort']), 'a cell sorted by its text carries none');
+}
