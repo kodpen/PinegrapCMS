@@ -490,13 +490,14 @@ if ((($_GET['submit_data'] ?? '') == 'Export Forms') || pg_list_excel_asked()) {
     // the conversation on the site. The dashboard's Reply row opens it with
     // 'recent' too, the last 24 hours, shown as a chip that takes it off.
     $list_state = $_SESSION['software']['forms']['view_submitted_forms'] ?? array();
-    // A list narrowed to content forms (the blog, a collection) holds no
-    // row waiting for a reply, so the filter is not offered there.
-    $content_only = pg_submitted_form_list_content_only($list_state);
+    // A list narrowed to forms that wait for no reply (the blog, a
+    // collection, a form switched off) holds no row waiting for one, so the
+    // filter is not offered there.
+    $none_waits = pg_submitted_form_list_none_waits($list_state);
     $answered_on = (pg_submitted_form_list_value($list_state, 'answered') === 'no');
-    $output_answered_filter = $content_only ? '' : '<a class="pg-button pg-button-quiet pg-button-sm' . ($answered_on ? ' active' : '') . '" role="button" aria-pressed="' . ($answered_on ? 'true' : 'false') . '" title="' . h(lang('Show only the submissions nobody has answered yet')) . '" href="view_submitted_forms.php?answered=' . ($answered_on ? 'any' : 'no') . '"><i class="bi bi-reply" aria-hidden="true"></i>' . h(lang('Not answered')) . '</a>';
+    $output_answered_filter = $none_waits ? '' : '<a class="pg-button pg-button-quiet pg-button-sm' . ($answered_on ? ' active' : '') . '" role="button" aria-pressed="' . ($answered_on ? 'true' : 'false') . '" title="' . h(lang('Show only the submissions nobody has answered yet')) . '" href="view_submitted_forms.php?answered=' . ($answered_on ? 'any' : 'no') . '"><i class="bi bi-reply" aria-hidden="true"></i>' . h(lang('Not answered')) . '</a>';
 
-    if (!$content_only && (pg_submitted_form_list_value($list_state, 'recent') === '1')) {
+    if (!$none_waits && (pg_submitted_form_list_value($list_state, 'recent') === '1')) {
         $output_answered_filter .= '<a class="pg-button pg-button-quiet pg-button-sm active" role="button" aria-pressed="true" title="' . h(lang('Show every date in the range again')) . '" href="view_submitted_forms.php?recent=0"><i class="bi bi-clock-history" aria-hidden="true"></i>' . h(lang('Last 24 hours')) . '<i class="bi bi-x" aria-hidden="true"></i></a>';
     }
 

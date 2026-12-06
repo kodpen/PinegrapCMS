@@ -122,6 +122,7 @@
     "Waiting: {var:1} of {var:2} approved": "Bekliyor: {var:2} kişiden {var:1} onay",
     "Waitlist": "Yedek listeye al",
     "Waitlisted": "Bekleme listesinde",
+    "Waits for a reply": "Yanıt bekler",
     "Waits for the database upgrade": "Veritabanı güncellemesini bekliyor",
     "Waits for the database upgrade.": "Veritabanı güncellemesini bekliyor.",
     "Waits until {var:1}": "{var:1} tarihine kadar bekliyor",

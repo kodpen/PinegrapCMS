@@ -4464,6 +4464,26 @@ const StyleDesigner = (function () {
         return p.formSettings;
     }
 
+    // "Waits for a reply" as the switch shows it, twin of
+    // pg_form_awaits_reply(): 1 / 0 once chosen, else (2, not chosen) on
+    // when the form has a text area. null when the switch is not offered:
+    // a content form (a collection, the blog form) waits for no reply, and
+    // a server that does not send awaits_reply cannot store it yet.
+    function _cfAwaitsReplyOn(fs, tree) {
+        if (!fs || fs.awaits_reply === undefined || fs.awaits_reply === null) return null;
+        if (_cfFlagOn(fs.collection) || _cfFlagOn(fs.content_form)) return null;
+        var stored = parseInt(fs.awaits_reply, 10);
+        if (stored === 1) return true;
+        if (stored === 0) return false;
+        var area = false;
+        (function walk(n) {
+            if (!n || area) return;
+            if (_cfTagOf(n) === 'textarea') { area = true; return; }
+            (n.children || []).forEach(walk);
+        })(tree);
+        return area;
+    }
+
     // The pages a form widget's controls carry a row on (`_cf.ids` keys)
     // and the page it is drawn on now, in id order. Twin of
     // pg_cf_widget_tree_page_ids().
@@ -44559,6 +44579,15 @@ const StyleDesigner = (function () {
                         row(_sdT('Message after submission'),
                             '<input type="text" class="form-control form-control-sm sd-cf-s" data-s="confirmation_message" value="' + esc(_cfFS.confirmation_message || '') + '" maxlength="255" placeholder="' + esc(_sdT('Thank you. Your message reached us.')) + '">'
                         ) +
+                        // Shows the rule's answer until it is changed; a
+                        // change is a choice the save stores (1 or 0).
+                        (_cfAwaitsReplyOn(_cfFS, _cfTree) === null ? '' : row(_sdT('Replies'),
+                            '<div class="form-field">' +
+                                '<div class="switch"><input class="sd-cf-sb" data-s="awaits_reply" type="checkbox" id="sd-sw-cf-awaits-reply"' + (_cfAwaitsReplyOn(_cfFS, _cfTree) ? ' checked' : '') + '></div>' +
+                                '<label for="sd-sw-cf-awaits-reply" style="font-size:.72rem">' + esc(_sdT('Waits for a reply')) + '</label>' +
+                            '</div>' +
+                            '<div style="font-size:.66rem;color:#888;margin-top:3px;line-height:1.45">' + esc(_sdT('Submissions count as not answered until someone replies.')) + '</div>'
+                        )) +
                         row(_sdT('Contact group'),
                             '<select class="form-control form-control-sm sd-cf-sn" data-s="contact_group_id">' +
                                 '<option value="0"' + (!(parseInt(_cfFS.contact_group_id || 0, 10) > 0) ? ' selected' : '') + '>' + esc(_sdT('— No group —')) + '</option>' +

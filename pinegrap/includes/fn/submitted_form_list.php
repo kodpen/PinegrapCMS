@@ -936,7 +936,7 @@ function pg_submitted_form_list_filter($user)
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_reply.php');
 
         $conditions = array_merge($conditions, pg_submitted_form_list_reply_conditions(
-            $state, pg_submitted_form_list_content_only($state), time(), pg_form_content_context()));
+            $state, pg_submitted_form_list_none_waits($state), time(), pg_form_content_context()));
     }
 
     $access = pg_submitted_form_list_access($user);
@@ -1023,7 +1023,9 @@ function pg_submitted_form_list_filter($user)
  * submitter saved to finish later waits for nobody) that nobody answered
  * (pg_form_answered_sql()), on a form that is not content (the blog form or
  * a collection, pg_form_is_content(): its records are published, not
- * waiting for a reply). Pure when the context is given.
+ * waiting for a reply) and that waits for a reply (its "Waits for a reply"
+ * setting, else a text area field: pg_form_awaits_reply_sql()). Pure when
+ * the context is given.
  *
  * @param array|null $context pg_form_content_context(); null reads it
  * @return string SQL without bound values
@@ -1036,25 +1038,25 @@ function pg_submitted_form_list_unanswered_sql($context = null)
         $context = pg_form_content_context();
     }
 
-    return "((forms.complete = '1') AND (NOT " . pg_form_answered_sql('forms') . ') AND (NOT ' . pg_form_content_sql('forms', $context) . '))';
+    return "((forms.complete = '1') AND (NOT " . pg_form_answered_sql('forms') . ') AND (NOT ' . pg_form_content_sql('forms', $context) . ') AND ' . pg_form_awaits_reply_sql('forms', $context) . ')';
 }
 
 /**
  * The conditions of the Not answered filter and the dashboard's "last 24
  * hours" chip: with both on, the list shows the set the Next up card's Reply
- * row counts (pg_submitted_form_list_waiting()). Narrowed to content forms,
- * neither button is shown (view_submitted_forms.php), so a kept one is not
+ * row counts (pg_submitted_form_list_waiting()). Narrowed to forms none of
+ * which waits for a reply, neither button is shown (view_submitted_forms.php), so a kept one is not
  * applied either, or it would hide rows with no way to take it off. Pure.
  *
  * @param array $state        the list's session filters
- * @param bool  $content_only pg_submitted_form_list_content_only()
+ * @param bool  $none_waits pg_submitted_form_list_none_waits()
  * @param int   $now
  * @param array $context      pg_form_content_context()
  * @return string[] SQL conditions without bound values
  */
-function pg_submitted_form_list_reply_conditions($state, $content_only, $now, array $context)
+function pg_submitted_form_list_reply_conditions($state, $none_waits, $now, array $context)
 {
-    if ($content_only) {
+    if ($none_waits) {
         return array();
     }
 
@@ -1095,6 +1097,33 @@ function pg_submitted_form_list_narrowed_forms($state)
     $ids = pg_submitted_form_list_page_ids($form);
 
     return $ids ? $ids : array($form);
+}
+
+/**
+ * Is the list narrowed to forms none of which waits for a reply (content
+ * forms, forms switched off or without a text area)? Then the Not answered
+ * filter and its "Last 24 hours" chip are neither offered nor applied.
+ *
+ * @param array $state the list's session filters
+ * @return bool
+ */
+function pg_submitted_form_list_none_waits($state)
+{
+    $forms = pg_submitted_form_list_narrowed_forms($state);
+
+    if (!$forms) {
+        return false;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_reply.php');
+
+    foreach (pg_form_awaits_reply_facts($forms) as $facts) {
+        if ($facts['waits']) {
+            return false;
+        }
+    }
+
+    return true;
 }
 
 /**
