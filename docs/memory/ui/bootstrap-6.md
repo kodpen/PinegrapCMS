@@ -1,6 +1,6 @@
 ---
 name: bootstrap-6
-description: The panel on Bootstrap 6 (switch #1866, tag bs6-switch): docs and skills, the dist copy, what is v6 and what stays 5.3.8, layers and breakpoints, own class names, a branch older than the switch
+description: The panel on Bootstrap 6 (switch #1866): docs and skills, the dist copy, what is v6 and what stays 5.3.8, layers and breakpoints, own class names, a branch older than the switch
 ---
 
 ## Where are the Bootstrap 6 docs?
@@ -25,4 +25,5 @@ description: The panel on Bootstrap 6 (switch #1866, tag bs6-switch): docs and s
 
 ## What does a branch older than the switch do?
 - Merge `development`, run `php tools/bs6_migrate.php --write --diff=origin/development` once (only its own added lines: a second run grows converted sizes), then `php tools/check_bs6.php --strict`; CI fails it until then (`bootstrap-6-codemod.md`).
-- The switch merge is tagged `bs6-switch`. A look difference found after it is fixed forward in a follow-up PR; a revert only during its freeze window.
+- A look difference after the switch is fixed forward in a follow-up PR; a revert only in its freeze window.
+- Owner (2026-12-08): the tag `bs6-switch` is deleted.
