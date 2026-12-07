@@ -1,0 +1,7 @@
+/* Release notes: the 2026.11.0 entry */
+.pg-rel-version .pg-tag.nx-soon { color: #fff; background: oklch(0.56 0.26 288); font-weight: 600; }
+.pg-rel-list.nx-rel-tpl { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); column-gap: 2rem; }
+.nx-rel-tpl .pg-rel-tags { display: none; }
+.nx-rel-tpl .pg-rel-entry h4 { margin-top: 0; }
+.nx-rel-tpl .pg-rel-entry p { font-size: 14px; }
+.pg-rel-nav .nx-soon-nav span { color: oklch(0.7 0.18 288); }
