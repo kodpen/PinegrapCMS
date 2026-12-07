@@ -43,7 +43,7 @@
 .nx-av { flex: none; display: grid; place-items: center; width: 2em; height: 2em; border-radius: 50%; font-size: .78em; font-weight: 700; color: #fff; background: linear-gradient(135deg, #f472b6, #a855f7); }
 .nx-av.is-ai { background: linear-gradient(135deg, #22d3ee, #6366f1); }
 .nx-msg b { font-size: .84em; font-weight: 600; }
-.nx-msg b span { font-weight: 400; opacity: .5; margin-left: .4em; }
+.nx-msg b span + span { font-weight: 400; opacity: .5; margin-left: .4em; }
 .nx-msg p { font-size: .86em; line-height: 1.4; opacity: .88; margin-top: .1em; }
 .nx-ai { animation: nx-in .6s ease both; animation-delay: calc(var(--d, .2s) + 1.6s); }
 .nx-btns { display: flex; gap: .4em; margin-top: .5em; }
@@ -57,8 +57,8 @@
 .nx-prod img { display: block; width: 100%; height: auto; aspect-ratio: 1; object-fit: cover; border-radius: .7em; margin-bottom: .65em; }
 .nx-prod b { font-size: .92em; font-weight: 600; padding-inline: .3em; }
 .nx-prod .nx-stars { padding-inline: .3em; font-size: .74em; color: #f5b54a; letter-spacing: .08em; margin-top: .15em; }
-.nx-prod .nx-stars span { color: inherit; opacity: .6; letter-spacing: 0; margin-left: .3em; }
-[data-bs-theme=dark] .nx-prod .nx-stars span { color: #eef0f4; }
+.nx-prod .nx-stars span + span { color: inherit; opacity: .6; letter-spacing: 0; margin-left: .3em; }
+[data-bs-theme=dark] .nx-prod .nx-stars span + span { color: #eef0f4; }
 .nx-row { display: flex; align-items: center; justify-content: space-between; padding-inline: .3em; margin-top: .5em; }
 .nx-price { font-weight: 700; font-size: .98em; }
 .nx-cart { display: grid; place-items: center; width: 2em; height: 2em; border-radius: 50%; color: #fff; background: var(--pg-neon-1); font-size: .9em; }
@@ -67,7 +67,7 @@
 .nx-toast { display: flex; align-items: center; gap: .75em; }
 .nx-toast > i { flex: none; display: grid; place-items: center; width: 2.4em; height: 2.4em; border-radius: .75em; color: #34d399; background: rgba(52,211,153,.14); font-size: 1.05em; }
 .nx-toast b { font-size: .9em; font-weight: 600; }
-.nx-toast b span { font-weight: 700; color: #34d399; margin-left: .25em; }
+.nx-toast b span + span { font-weight: 700; color: #34d399; margin-left: .25em; }
 
 /* a picture in four languages */
 .nx-tpic { padding: .55em; }
