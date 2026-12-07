@@ -71,9 +71,9 @@
         gauge(g, 98);
         var score = g.querySelector('.pg-health-score');
         var sum = el('p', 'nx-sys-sum', '');
-        var list = el('div', 'pg-checks');
+        var list = el('div', 'nx-chks');
         var chips = CHECKS.map(function (c) {
-            var chip = el('span', 'pg-check', '<i class="bi"></i><span class="pg-check-name">' + c[1] + '</span><span class="pg-check-value"></span>');
+            var chip = el('span', 'nx-chk', '<i class="bi"></i><span class="nx-chk-name">' + c[1] + '</span><span class="nx-chk-value"></span>');
             list.appendChild(chip);
             return chip;
         });
@@ -89,11 +89,11 @@
         function chip(i, state) {
             var c = CHECKS[i], e = chips[i];
             if (state === 'wait') {
-                e.className = 'pg-check pg-check-secondary is-wait';
+                e.className = 'nx-chk nx-chk-secondary is-wait';
                 e.firstChild.className = 'bi bi-arrow-repeat nx-spin';
                 e.lastChild.textContent = 'checking';
             } else {
-                e.className = 'pg-check pg-check-' + (state || c[3]);
+                e.className = 'nx-chk nx-chk-' + (state || c[3]);
                 e.firstChild.className = 'bi ' + c[0];
                 e.lastChild.textContent = state === 'success' && i === 9 ? 'just now' : c[2];
             }

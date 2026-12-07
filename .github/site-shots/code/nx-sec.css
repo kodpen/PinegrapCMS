@@ -22,11 +22,11 @@
 .nx-sys .pg-health-score span { font-size: 1.15rem; }
 .nx-sys .pg-health-label { font-size: .64rem; }
 .nx-sys-sum { margin: 0; font-size: .78rem; opacity: .7; min-height: 1.2em; transition: opacity .4s; }
-.nx-sys .pg-checks { justify-content: center; gap: 5px; padding: 0; max-width: 31rem; }
-.nx-sys .pg-check { font-size: .7rem; padding: 3px 9px; gap: 5px; transition: background-color .35s, color .35s; }
-.nx-sys .pg-check > i { font-size: 11px; }
-.nx-sys .pg-check-value { padding-left: 6px; }
-.nx-sys .pg-check.is-wait .pg-check-value { opacity: .5; }
+.nx-sys .nx-chks { justify-content: center; gap: 5px; padding: 0; max-width: 31rem; }
+.nx-sys .nx-chk { font-size: .7rem; padding: 3px 9px; gap: 5px; transition: background-color .35s, color .35s; }
+.nx-sys .nx-chk > i { font-size: 11px; }
+.nx-sys .nx-chk-value { padding-left: 6px; }
+.nx-sys .nx-chk.is-wait .nx-chk-value { opacity: .5; }
 .nx-sys-job { display: flex; align-items: center; gap: .6rem; width: 100%; max-width: 31rem; margin-top: auto; padding: .55rem .6rem .55rem .8rem; border-radius: .8rem; font-size: .76rem;
   background: color-mix(in srgb, var(--pg-warning) 12%, transparent); color: var(--pg-warning-fg-emphasis); opacity: 0; transform: translateY(.5rem); transition: opacity .45s, transform .45s, background-color .45s, color .45s; }
 .nx-sys-job.is-in { opacity: 1; transform: none; }
@@ -92,10 +92,10 @@
 .nx-sec-pts p { margin: 0; font-size: .92rem; line-height: 1.5; opacity: .72; }
 
 @media (max-width: 1199.98px) { .nx-t-status, .nx-t-scan { grid-column: 1 / -1; } .nx-sec-pts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 767.98px) { .nx-sec-pts { grid-template-columns: 1fr; gap: 1.4rem; } .nx-sec .nx-vis { min-height: 0; } .nx-sec .nx-win { position: relative; } .nx-scan-confirm { right: .6rem; width: calc(100% - 1.2rem); } .nx-scan-head .nx-btn { display: none; } .nx-scan-f { grid-template-columns: minmax(0, 1fr); } .nx-sev { justify-self: start; min-width: 0; } .nx-scan-acts { grid-column: 1; } .nx-sys .pg-check { font-size: .66rem; } }
+@media (max-width: 767.98px) { .nx-sec-pts { grid-template-columns: 1fr; gap: 1.4rem; } .nx-sec .nx-vis { min-height: 0; } .nx-sec .nx-win { position: relative; } .nx-scan-confirm { right: .6rem; width: calc(100% - 1.2rem); } .nx-scan-head .nx-btn { display: none; } .nx-scan-f { grid-template-columns: minmax(0, 1fr); } .nx-sev { justify-self: start; min-width: 0; } .nx-scan-acts { grid-column: 1; } .nx-sys .nx-chk { font-size: .66rem; } }
 @media (prefers-reduced-motion: reduce) { .nx-spin { animation: none; } .nx-sys-job, .nx-scan-f, .nx-scan-confirm { transition: none; } }
 
-/* The panel's System Status gauge (backend.src.css .pg-health*, .pg-check*, backend_health_flow.src.css). */
+/* The panel's System Status gauge (backend.src.css .pg-health*, .nx-chk*, backend_health_flow.src.css). */
 .pg-health { position: relative; padding: 0.875rem 1rem 0.125rem; text-align: center; }
 .pg-health-dial circle, .pg-health-gauge { overflow: visible; }
 .pg-health-dial { position: relative; width: 100%; max-width: 12.5rem; margin: 0 auto; }
@@ -116,22 +116,22 @@ html[data-bs-theme="light"] .pg-health-inner { opacity: 0.5; }
 html[data-bs-theme="dark"] .pg-health-score { color: rgb(var(--pg-health-ink)); }
 .pg-health-score span { font-size: 0.9375rem; font-weight: 600; }
 .pg-health-label { margin-top: 3px; color: var(--pg-fg-2); font-size: 0.59375rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; }
-.pg-checks { display: flex; flex-wrap: wrap; gap: 3px; padding: 0.5rem 0.5rem 0.5rem; }
-.pg-check { display: inline-flex; align-items: center; gap: 3px; max-width: 100%; padding: 2px 7px; border: 0; border-radius: 50rem; background: var(--pg-tint); color: inherit; font: inherit; font-size: 0.625rem; font-weight: 600; line-height: 1.5; text-decoration: none; }
-button.pg-check, a.pg-check { cursor: pointer; }
-a.pg-check:hover, a.pg-check:focus-visible, button.pg-check:hover, button.pg-check:focus-visible { background: var(--pg-tint-hover); color: inherit; }
-.pg-check > i { flex: 0 0 auto; font-size: 10px; }
-.pg-check-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.pg-check-value { flex: 0 1 auto; overflow: hidden; padding-left: 5px; border-left: var(--pg-border-width) solid currentColor; font-weight: 500; white-space: nowrap; text-overflow: ellipsis; opacity: 0.85; }
-.pg-check-caret { font-size: 9px; opacity: 0.6; }
-.pg-check[aria-expanded="true"] .pg-check-caret { transform: rotate(180deg); }
-.pg-check-success { background: color-mix(in srgb, var(--pg-success) 13%, transparent); color: var(--pg-success-fg-emphasis); }
-.pg-check-warning { background: color-mix(in srgb, var(--pg-warning) 15%, transparent); color: var(--pg-warning-fg-emphasis); }
-.pg-check-danger { background: color-mix(in srgb, var(--pg-danger) 15%, transparent); color: var(--pg-danger-fg-emphasis); }
-.pg-check-secondary { background: var(--pg-tint); color: var(--pg-fg-2); }
-a.pg-check-success:hover, button.pg-check-success:hover, a.pg-check-success:focus-visible, button.pg-check-success:focus-visible { background: color-mix(in srgb, var(--pg-success) 22%, transparent); color: var(--pg-success-fg-emphasis); }
-a.pg-check-warning:hover, button.pg-check-warning:hover, a.pg-check-warning:focus-visible, button.pg-check-warning:focus-visible { background: color-mix(in srgb, var(--pg-warning) 24%, transparent); color: var(--pg-warning-fg-emphasis); }
-a.pg-check-danger:hover, button.pg-check-danger:hover, a.pg-check-danger:focus-visible, button.pg-check-danger:focus-visible { background: color-mix(in srgb, var(--pg-danger) 24%, transparent); color: var(--pg-danger-fg-emphasis); }
+.nx-chks { display: flex; flex-wrap: wrap; gap: 3px; padding: 0.5rem 0.5rem 0.5rem; }
+.nx-chk { display: inline-flex; align-items: center; gap: 3px; max-width: 100%; padding: 2px 7px; border: 0; border-radius: 50rem; background: var(--pg-tint); color: inherit; font: inherit; font-size: 0.625rem; font-weight: 600; line-height: 1.5; text-decoration: none; }
+button.nx-chk, a.nx-chk { cursor: pointer; }
+a.nx-chk:hover, a.nx-chk:focus-visible, button.nx-chk:hover, button.nx-chk:focus-visible { background: var(--pg-tint-hover); color: inherit; }
+.nx-chk > i { flex: 0 0 auto; font-size: 10px; }
+.nx-chk-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.nx-chk-value { flex: 0 1 auto; overflow: hidden; padding-left: 5px; border-left: var(--pg-border-width) solid currentColor; font-weight: 500; white-space: nowrap; text-overflow: ellipsis; opacity: 0.85; }
+.nx-chk-caret { font-size: 9px; opacity: 0.6; }
+.nx-chk[aria-expanded="true"] .nx-chk-caret { transform: rotate(180deg); }
+.nx-chk-success { background: color-mix(in srgb, var(--pg-success) 13%, transparent); color: var(--pg-success-fg-emphasis); }
+.nx-chk-warning { background: color-mix(in srgb, var(--pg-warning) 15%, transparent); color: var(--pg-warning-fg-emphasis); }
+.nx-chk-danger { background: color-mix(in srgb, var(--pg-danger) 15%, transparent); color: var(--pg-danger-fg-emphasis); }
+.nx-chk-secondary { background: var(--pg-tint); color: var(--pg-fg-2); }
+a.nx-chk-success:hover, button.nx-chk-success:hover, a.nx-chk-success:focus-visible, button.nx-chk-success:focus-visible { background: color-mix(in srgb, var(--pg-success) 22%, transparent); color: var(--pg-success-fg-emphasis); }
+a.nx-chk-warning:hover, button.nx-chk-warning:hover, a.nx-chk-warning:focus-visible, button.nx-chk-warning:focus-visible { background: color-mix(in srgb, var(--pg-warning) 24%, transparent); color: var(--pg-warning-fg-emphasis); }
+a.nx-chk-danger:hover, button.nx-chk-danger:hover, a.nx-chk-danger:focus-visible, button.nx-chk-danger:focus-visible { background: color-mix(in srgb, var(--pg-danger) 24%, transparent); color: var(--pg-danger-fg-emphasis); }
 .pg-health { --pg-health-s1: var(--pg-health-d1); --pg-health-s2: var(--pg-health-d2); --pg-health-s3: var(--pg-health-d3); --pg-health-s4: var(--pg-health-d4); }
 html[data-bs-theme="light"] .pg-health { --pg-health-s1: var(--pg-health-l1); --pg-health-s2: var(--pg-health-l2); --pg-health-s3: var(--pg-health-l3); --pg-health-s4: var(--pg-health-l4); }
 @media (prefers-reduced-motion: no-preference) { .pg-health-cells > rect { animation-name: pg-health-cell; animation-timing-function: ease-in-out; animation-iteration-count: infinite; }
