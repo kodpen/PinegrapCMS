@@ -1,0 +1,42 @@
+/* ---------------------------------------------------------------------------
+   Home "Your sales on a world map": the dashboard's Sales map card, drawn on
+   the world map the software ships (assets/maps/world-countries.svg) by
+   pinegrap-site.js. Four shades, a figure box that walks the best countries
+   and a ping where an order comes in.
+   --------------------------------------------------------------------------- */
+.ph-toplist.nx-toplist li { grid-template-columns: 1.4rem minmax(7.5rem, auto) 1fr auto; }
+.nx-map { position: relative; padding: 1.1rem 1.2rem 1.2rem; border-radius: 1.4rem; border: 1px solid var(--pg-line);
+  background: linear-gradient(180deg, color-mix(in oklch, var(--bs-body-color) 4%, transparent), color-mix(in oklch, var(--bs-body-color) 1.5%, transparent)); }
+[data-bs-theme=light] .nx-map { background: #fff; box-shadow: 0 1px 2px rgba(15,23,42,.04), 0 12px 32px rgba(15,23,42,.06); }
+.nx-map-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem; margin-bottom: .8rem; font-size: .78rem; }
+.nx-map-top b { font-size: .92rem; font-weight: 600; margin-right: .5rem; }
+.nx-map-top span { opacity: .65; }
+.nx-map-key { display: inline-flex; align-items: center; gap: .3rem; opacity: .75; }
+.nx-map-key i { width: .9rem; height: .55rem; border-radius: .15rem; background: var(--c); }
+.nx-map-stage { position: relative; }
+.nx-map-stage svg { display: block; width: 100%; height: auto; overflow: visible; }
+.nx-map { --m0: color-mix(in oklch, var(--bs-body-color) 9%, transparent); --m1: color-mix(in oklch, var(--pg-neon-1) 30%, var(--m0)); --m2: color-mix(in oklch, var(--pg-neon-1) 52%, var(--m0)); --m3: color-mix(in oklch, var(--pg-neon-1) 75%, var(--m0)); --m4: color-mix(in oklch, var(--pg-neon-2) 55%, var(--pg-neon-1)); }
+.nx-map-stage path { fill: var(--m0); stroke: var(--bs-body-bg, #000); stroke-width: 1; transition: fill .5s, opacity .5s; }
+.nx-map-stage path.nx-m1 { fill: var(--m1); } .nx-map-stage path.nx-m2 { fill: var(--m2); } .nx-map-stage path.nx-m3 { fill: var(--m3); } .nx-map-stage path.nx-m4 { fill: var(--m4); }
+.nx-map-stage path[class^="nx-m"] { cursor: pointer; }
+.nx-map-stage path.is-sel { fill: var(--pg-neon-3); }
+.nx-map:not(.is-run) .nx-map-stage path[class^="nx-m"] { opacity: .35; }
+.nx-map-fig { position: absolute; z-index: 2; left: 0; top: 0; min-width: 10.5rem; padding: .55rem .75rem; border-radius: .7rem; font-size: .74rem; line-height: 1.45; pointer-events: none;
+  background: #16181d; color: #eceef2; box-shadow: 0 14px 30px rgba(0,0,0,.4), 0 0 0 1px rgba(255,255,255,.08); transform: translate(-50%, calc(-100% - 12px)); opacity: 0; transition: opacity .3s, left .45s cubic-bezier(.3,.7,.2,1), top .45s cubic-bezier(.3,.7,.2,1); }
+[data-bs-theme=light] .nx-map-fig { background: #fff; color: #1b1d22; box-shadow: 0 14px 30px rgba(15,23,42,.16), 0 0 0 1px rgba(15,23,42,.08); }
+.nx-map-fig.is-in { opacity: 1; }
+.nx-map-fig b { display: block; font-size: .82rem; font-weight: 600; }
+.nx-map-fig span { opacity: .7; }
+.nx-map-fig::after { content: ""; position: absolute; left: 50%; bottom: -5px; width: 10px; height: 10px; margin-left: -5px; background: inherit; transform: rotate(45deg); box-shadow: 1px 1px 0 rgba(255,255,255,.08); }
+[data-bs-theme=light] .nx-map-fig::after { box-shadow: 1px 1px 0 rgba(15,23,42,.08); }
+.nx-ping { position: absolute; z-index: 1; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; background: var(--pg-neon-3); box-shadow: 0 0 10px var(--pg-neon-3); pointer-events: none; animation: nx-ping-dot 2.4s ease-out forwards; }
+.nx-ping::after { content: ""; position: absolute; inset: -4px; border-radius: 50%; border: 2px solid var(--pg-neon-3); animation: nx-ping 1.2s ease-out 2; }
+@keyframes nx-ping { from { transform: scale(.6); opacity: 1; } to { transform: scale(3.4); opacity: 0; } }
+@keyframes nx-ping-dot { 0% { transform: scale(0); } 12% { transform: scale(1.2); } 20%, 80% { transform: scale(1); opacity: 1; } 100% { transform: scale(.4); opacity: 0; } }
+.nx-map-feed { display: flex; gap: .5rem; margin-top: .8rem; min-height: 1.9rem; overflow: hidden; font-size: .72rem; }
+.nx-map-feed span { flex: 0 0 auto; display: inline-flex; align-items: center; gap: .35rem; padding: .3rem .65rem; border-radius: 99px; background: color-mix(in oklch, var(--bs-body-color) 6%, transparent); animation: nx-feed .45s ease-out; white-space: nowrap; }
+.nx-map-feed span:first-child { background: color-mix(in oklch, var(--pg-neon-3) 18%, transparent); }
+.nx-map-feed i { color: var(--pg-neon-3); }
+@keyframes nx-feed { from { transform: translateX(-1rem); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (max-width: 767.98px) { .nx-map { padding: .8rem; } .nx-map-fig { min-width: 8.5rem; font-size: .68rem; } .nx-map-feed span:nth-child(n+3) { display: none; } }
+@media (prefers-reduced-motion: reduce) { .nx-ping, .nx-ping::after, .nx-map-feed span { animation: none; } .nx-map-fig { transition: none; } }
