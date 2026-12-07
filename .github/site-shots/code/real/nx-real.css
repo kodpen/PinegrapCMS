@@ -1,0 +1,45 @@
+/* ---------------------------------------------------------------------------
+   Features page: a real screen of the panel under a section's cards, in a
+   window frame that tilts up into place as it scrolls in, with two marks
+   that point at what the section talks about. Light and dark shots follow
+   the site's theme.
+   --------------------------------------------------------------------------- */
+.nx-real { margin: clamp(2.5rem, 5vw, 4rem) 0 0; }
+.nx-real-cap { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .4rem 2rem; align-items: end; margin-bottom: 1.25rem; }
+.nx-real-k { grid-column: 1 / -1; display: inline-flex; align-items: center; gap: .45rem; font-size: .75rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--pg-neon-1); }
+.nx-real-cap h3 { margin: 0; font-size: clamp(1.25rem, 2vw, 1.6rem); font-weight: 600; line-height: 1.25; }
+.nx-real-cap p { grid-column: 1; margin: 0; max-width: 46rem; opacity: .75; }
+.nx-real-cap a { grid-column: 2; grid-row: 2 / span 2; align-self: end; white-space: nowrap; }
+.nx-real-win { position: relative; border-radius: 1rem; overflow: hidden; border: 1px solid var(--pg-line); background: var(--bs-bg-body);
+  box-shadow: 0 1.5rem 4rem -1rem color-mix(in oklch, #000 30%, transparent), 0 0 0 1px color-mix(in oklch, var(--bs-fg-body) 4%, transparent); }
+.nx-real-bar { display: flex; align-items: center; gap: .4rem; padding: .55rem .9rem; border-bottom: 1px solid var(--pg-line); background: color-mix(in oklch, var(--bs-fg-body) 5%, transparent); }
+.nx-real-bar > span { width: .6rem; height: .6rem; border-radius: 50%; background: var(--pg-line); }
+.nx-real-bar em { font-style: normal; font-size: .72rem; opacity: .55; margin-inline: auto; padding-right: 1.6rem; }
+.nx-real-pic { position: relative; }
+.nx-real-pic img { display: block; width: 100%; height: auto; }
+[data-bs-theme=dark] .nx-real-pic img.light, [data-bs-theme=light] .nx-real-pic img.dark { display: none; }
+.nx-real-pin { position: absolute; left: var(--x); top: var(--y); width: 0; height: 0; z-index: 1; }
+.nx-real-pin i { position: absolute; left: -.55rem; top: -.55rem; width: 1.1rem; height: 1.1rem; border-radius: 50%; background: var(--pg-neon-1); border: 3px solid #fff; box-shadow: 0 0 0 0 color-mix(in oklch, var(--pg-neon-1) 60%, transparent); animation: nx-real-ping 2.4s ease-out infinite; }
+.nx-real-pin b { position: absolute; top: 0; transform: translateY(-50%); white-space: nowrap; padding: .4rem .8rem; border-radius: 99px; font-size: .82rem; font-weight: 600; color: #fff; background: color-mix(in oklch, var(--pg-neon-1) 82%, #000); box-shadow: 0 0 0 1px color-mix(in oklch, #fff 22%, transparent), 0 .5rem 1.5rem -.4rem color-mix(in oklch, #000 45%, transparent); }
+.nx-real-pin[data-side=r] b { left: 1.1rem; }
+.nx-real-pin[data-side=l] b { right: 1.1rem; }
+.nx-real-pin[data-side=b] b { top: 1.1rem; left: 0; transform: translateX(-50%); }
+.nx-real-pin + .nx-real-pin i { animation-delay: 1.2s; }
+@keyframes nx-real-ping { 0% { box-shadow: 0 0 0 0 color-mix(in oklch, var(--pg-neon-1) 55%, transparent); } 70%, 100% { box-shadow: 0 0 0 1.1rem transparent; } }
+@supports (animation-timeline: view()) {
+  .nx-real-win { transform-origin: 50% 100%; animation: nx-real-in linear both; animation-timeline: view(); animation-range: entry 5% cover 38%; }
+  @keyframes nx-real-in { from { opacity: .35; transform: perspective(1600px) rotateX(16deg) scale(.93) translateY(2rem); } to { opacity: 1; transform: none; } }
+}
+@media (max-width: 991.98px) {
+  .nx-real-cap { grid-template-columns: minmax(0, 1fr); }
+  .nx-real-cap a { grid-column: 1; grid-row: auto; justify-self: start; }
+  .nx-real-pin b { display: none; }
+}
+@media (max-width: 575.98px) {
+  .nx-real-pin { display: none; }
+  .nx-real-win { border-radius: .65rem; }
+  .nx-real-bar em { display: none; }
+  .nx-real-pic { aspect-ratio: var(--ma, 1 / 1); overflow: hidden; }
+  .nx-real-pic img { width: 100%; height: 100%; object-fit: cover; object-position: var(--mx, 50%) 0; }
+}
+@media (prefers-reduced-motion: reduce) { .nx-real-win, .nx-real-pin i { animation: none !important; } }
