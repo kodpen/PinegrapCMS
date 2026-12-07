@@ -1,0 +1,65 @@
+/* ---------------------------------------------------------------------------
+   Home "One package instead of a plugin stack": two totals that count up, then
+   the table, whose plugin chips drop in row by row (pinegrap-site.js nx:cmp).
+   --------------------------------------------------------------------------- */
+.nx-cmp { --acc: oklch(0.56 0.26 288); --ok: oklch(72% .15 165); --upd: oklch(76% .16 70);
+  --line: color-mix(in oklch, var(--bs-body-color) 12%, transparent); --tint: color-mix(in oklch, var(--bs-body-color) 5%, transparent);
+  max-width: 68rem; margin: 0 auto; text-align: left; }
+.nx-cmp-sum { display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem; margin-bottom: 1.5rem; }
+.nx-cmp-tot { position: relative; display: flex; flex-direction: column; gap: .2rem; padding: 1.4rem 1.6rem; border-radius: 1.25rem; border: 1px solid var(--line); background: var(--tint); overflow: hidden; }
+.nx-cmp-tot.is-pg { border-color: color-mix(in oklch, var(--acc) 45%, transparent); background: color-mix(in oklch, var(--acc) 12%, transparent); }
+.nx-cmp-lbl { font-size: .78rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; opacity: .7; }
+.nx-cmp-n { font-size: 4.2rem; line-height: 1; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+.nx-cmp-tot.is-pg .nx-cmp-n { color: color-mix(in oklch, var(--acc) 70%, var(--bs-body-color)); }
+.nx-cmp-sub { font-size: .95rem; opacity: .8; }
+.nx-cmp-state { display: inline-flex; align-items: center; gap: .4rem; align-self: flex-start; margin-top: .7rem; padding: .3rem .75rem; border-radius: 99px; font-size: .8rem; font-weight: 600;
+  background: color-mix(in oklch, var(--upd) 16%, transparent); color: color-mix(in oklch, var(--upd) 75%, var(--bs-body-color)); opacity: 0; transform: translateY(.4rem); transition: opacity .5s, transform .5s; }
+.nx-cmp-tot.is-pg .nx-cmp-state { background: color-mix(in oklch, var(--ok) 16%, transparent); color: color-mix(in oklch, var(--ok) 75%, var(--bs-body-color)); }
+.nx-cmp.is-done .nx-cmp-state { opacity: 1; transform: none; }
+.nx-cmp-state .bi-arrow-repeat { display: inline-block; }
+.nx-cmp.is-done .nx-cmp-tot.is-them .bi-arrow-repeat { animation: nx-cmp-spin 2.4s linear infinite; }
+@keyframes nx-cmp-spin { to { transform: rotate(360deg); } }
+
+.nx-cmp-tbl { width: 100%; border-collapse: separate; border-spacing: 0; border: 1px solid var(--line); border-radius: 1.25rem; overflow: hidden; }
+.nx-cmp-tbl th, .nx-cmp-tbl td { padding: .8rem 1.1rem; vertical-align: middle; border-top: 1px solid var(--line); text-align: left; }
+.nx-cmp-tbl thead th { border-top: 0; font-size: .78rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; opacity: .75; background: var(--tint); }
+.nx-cmp-tbl tbody th { font-weight: 600; width: 34%; }
+.nx-cmp-tbl tbody th > i { margin-right: .6rem; opacity: .6; }
+.nx-cmp-tbl .is-pg { width: 26%; background: color-mix(in oklch, var(--acc) 8%, transparent); }
+.nx-cmp-tbl thead .is-pg { color: color-mix(in oklch, var(--acc) 70%, var(--bs-body-color)); opacity: 1; }
+.nx-cmp-tbl td.is-pg { font-weight: 600; }
+.nx-cmp-tbl td.is-pg > i { margin-right: .45rem; color: var(--ok); display: inline-block; transition: transform .35s cubic-bezier(.3,1.6,.5,1); }
+.nx-plugs { display: flex; flex-wrap: wrap; gap: .4rem; }
+.nx-plug { position: relative; display: inline-flex; align-items: center; padding: .25rem .7rem; border-radius: .55rem; font-size: .82rem; white-space: nowrap;
+  border: 1px solid var(--line); background: color-mix(in oklch, var(--bs-body-color) 7%, transparent); transition: opacity .35s, transform .35s cubic-bezier(.3,1.5,.5,1); }
+.nx-plug::after { content: ""; position: absolute; top: -3px; right: -3px; width: 8px; height: 8px; border-radius: 50%; background: var(--upd); box-shadow: 0 0 0 2px var(--bs-body-bg); transform: scale(0); transition: transform .3s cubic-bezier(.3,1.6,.5,1); }
+.nx-plug.is-upd::after { transform: scale(1); }
+.nx-cmp-txt { opacity: .8; }
+
+/* The run: rows come in, checks pop, chips drop in. Without script everything simply shows. */
+.nx-cmp.is-armed tbody tr { opacity: .25; transition: opacity .45s; }
+.nx-cmp.is-armed tbody tr.is-on { opacity: 1; }
+.nx-cmp.is-armed td.is-pg > i { transform: scale(0); }
+.nx-cmp.is-armed tr.is-on td.is-pg > i { transform: scale(1); }
+.nx-cmp.is-armed .nx-plug { opacity: 0; transform: translateY(-.6rem) scale(.9); }
+.nx-cmp.is-armed .nx-plug.is-on { opacity: 1; transform: none; }
+.nx-cmp-tot.is-them.is-bump .nx-cmp-n { animation: nx-cmp-bump .25s; }
+@keyframes nx-cmp-bump { 50% { transform: scale(1.06); } }
+
+@media (max-width: 767.98px) {
+  .nx-cmp-sum { gap: .6rem; }
+  .nx-cmp-tot { padding: 1rem .9rem; border-radius: 1rem; }
+  .nx-cmp-lbl { font-size: .64rem; }
+  .nx-cmp-n { font-size: 2.6rem; }
+  .nx-cmp-sub { font-size: .8rem; }
+  .nx-cmp-state { font-size: .7rem; padding: .25rem .55rem; }
+  .nx-cmp-tbl tbody th, .nx-cmp-tbl .is-pg { width: auto; }
+  .nx-cmp-tbl thead { display: none; }
+  .nx-cmp-tbl, .nx-cmp-tbl tbody, .nx-cmp-tbl tr, .nx-cmp-tbl th, .nx-cmp-tbl td { display: block; width: auto; }
+  .nx-cmp-tbl tr { border-top: 1px solid var(--line); padding: .8rem 1rem; }
+  .nx-cmp-tbl tbody tr:first-child { border-top: 0; }
+  .nx-cmp-tbl th, .nx-cmp-tbl td { border: 0; padding: .2rem 0; background: none !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nx-cmp *, .nx-cmp *::after { transition: none !important; animation: none !important; }
+}
