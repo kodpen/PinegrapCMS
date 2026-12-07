@@ -1,0 +1,37 @@
+/* ---------------------------------------------------------------------------
+   Home Workspace: one frame and a list of what the Workspace does; the list
+   picks the screenshot, and moves on by itself while the frame is on screen.
+   --------------------------------------------------------------------------- */
+.nx-ws { --acc: var(--pg-neon-3); display: grid; grid-template-columns: minmax(18rem, 25rem) minmax(0, 1fr); gap: 1.25rem 2.5rem; align-items: start; }
+.nx-ws-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .3rem; counter-reset: nxws; }
+.nx-ws-list li { position: relative; padding: .85rem 1.1rem .85rem 1.1rem; border-radius: 1rem; cursor: pointer; outline: none; transition: background-color .3s; }
+.nx-ws-list li:hover { background: color-mix(in oklch, var(--bs-body-color) 4%, transparent); }
+.nx-ws-list li:focus-visible { box-shadow: 0 0 0 2px var(--acc); }
+.nx-ws-list li.is-on { background: color-mix(in oklch, var(--acc) 12%, transparent); }
+.nx-ws-k { display: flex; align-items: center; gap: .45rem; margin: 0 0 .15rem; font-size: .75rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: color-mix(in oklch, var(--acc) 70%, var(--bs-body-color)); opacity: .85; }
+.nx-ws-k .nx-new { text-transform: none; letter-spacing: 0; font-size: .7rem; padding: .1rem .5rem; border-radius: 99px; color: #fff; background: var(--acc); }
+.nx-ws-list h3 { margin: 0; font-size: 1.08rem; font-weight: 600; line-height: 1.3; opacity: .62; transition: opacity .3s; }
+.nx-ws-list li.is-on h3, .nx-ws-list li:hover h3 { opacity: 1; }
+.nx-ws-list li > p:last-child { display: grid; margin: 0; font-size: .92rem; line-height: 1.5; opacity: .72; max-height: 0; overflow: hidden; transition: max-height .45s ease, margin .45s ease; }
+.nx-ws-list li.is-on > p:last-child { max-height: 8rem; margin-top: .35rem; }
+.nx-ws-list li::after { content: ""; position: absolute; left: 1.1rem; right: 1.1rem; bottom: .35rem; height: 2px; border-radius: 2px; background: var(--acc); transform: scaleX(0); transform-origin: left; opacity: 0; }
+.nx-ws.is-auto .nx-ws-list li.is-on::after { opacity: .8; animation: nx-ws-bar var(--nx-ws-t, 6.5s) linear forwards; }
+.nx-ws.is-held .nx-ws-list li.is-on::after { animation-play-state: paused; }
+@keyframes nx-ws-bar { to { transform: scaleX(1); } }
+.nx-ws-stage { position: sticky; top: 6rem; }
+.nx-ws-shots { position: relative; aspect-ratio: 2000 / 1351; background: #0e0f13; }
+[data-bs-theme=light] .nx-ws-shots { background: #f4f5f7; }
+.nx-ws-shot { position: absolute; inset: 0; margin: 0; opacity: 0; transform: scale(1.015); transition: opacity .6s ease, transform .9s cubic-bezier(.2,.7,.2,1); }
+.nx-ws-shot.is-on { opacity: 1; transform: none; }
+.nx-ws-shot img { width: 100%; height: 100%; object-fit: cover; object-position: center top; }
+.nx-ws-more { grid-column: 1 / -1; list-style: none; margin: 1rem 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: .5rem; }
+.nx-ws-more li { display: inline-flex; align-items: center; gap: .45rem; padding: .4rem .85rem; border-radius: 99px; font-size: .88rem; background: color-mix(in oklch, var(--bs-body-color) 6%, transparent); }
+.nx-ws-more li i { opacity: .7; }
+@media (max-width: 991.98px) {
+  .nx-ws { grid-template-columns: 1fr; }
+  .nx-ws-stage { position: relative; top: 0; order: -1; }
+  .nx-ws-list { grid-auto-flow: column; grid-auto-columns: minmax(15rem, 80%); overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: .4rem; }
+  .nx-ws-list li { scroll-snap-align: start; border: 1px solid var(--pg-line); }
+  .nx-ws-list li > p:last-child { max-height: none; margin-top: .35rem; }
+}
+@media (prefers-reduced-motion: reduce) { .nx-ws-shot { transition: none; transform: none; } .nx-ws-list li::after { display: none; } }
