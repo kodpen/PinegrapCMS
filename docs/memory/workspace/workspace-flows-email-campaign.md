@@ -15,7 +15,7 @@ description: Send an e-mail box as a campaign (MA9b, #9435, flow_mail_campaign.p
 - Filled with `replace_variables()` in subject and body (plain or page) in `ws_scheduled_do()`, after the `{{…}}` values.
 
 ## How is a page body sent?
-- `page_id` > 0 (set by the API or a converted profile; the canvas has no picker, it shows "Sends page #N …"): `get_page_content()` with `data` = the run's record (`ws_flow_mail_record()`: `order`, `form`, `booking` or `contact` row read with the owner's rights; a received e-mail gives none).
+- `page_id` > 0 (set by the API, a converted profile, or chosen on the canvas: [[workspace-flows-email-page-body]]): `get_page_content()` with `data` = the run's record (`ws_flow_mail_record()`: `order`, `form`, `booking` or `contact` row read with the owner's rights; a received e-mail gives none).
 - `ws_flow_mail_page_html()`: `pg_mail_merge_address_hrefs()`, then `pg_mail_page_absolute_links()` (base tag, absolute links and images). Only for a flow's box; a scheduled action's page is sent as before.
 
 ## What does marketing add?
