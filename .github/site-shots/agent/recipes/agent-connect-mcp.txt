@@ -1,0 +1,77 @@
+---
+name: pinegrap-connect-mcp
+description: Connect an AI app (Claude, Claude Code, ChatGPT, Codex, Cursor, VS Code, Windsurf, Gemini CLI) to a Pinegrap site through its MCP server and OAuth 2.1. Use when asked to link an assistant to a Pinegrap site.
+source: https://pinegrap.com/api#mcp
+version: 2026.11.0
+---
+
+# Connect an AI app to a Pinegrap site
+
+The site is the MCP server. A person signs in on the site and agrees; the app then works with that person's rights, never more. There is no key to hand out.
+
+## Addresses
+
+| What | Address |
+| --- | --- |
+| MCP server (use this when in doubt) | `https://<site>/pinegrap/mcp.php` |
+| Short form, same server | `https://<site>/mcp.php` |
+| OAuth discovery | `https://<site>/.well-known/oauth-authorization-server` |
+| OAuth endpoints | `pinegrap/oauth.php/authorize`, `/token`, `/register`, `/revoke` |
+
+Write the host exactly as the site shows it, with or without `www`: the app compares it with the address the site names.
+
+## Step 1: the site owner switches it on (once)
+
+In the control panel: **Site Settings › Connections › Application Access › New Application**, name it (e.g. *AI applications*), choose **Connected apps (OAuth)** under **Who connects**, pick the most any connection may do, **Create**. Until this exists the MCP address answers 404 and apps say they cannot sign in.
+
+## Step 2: add the server in the app
+
+| App | How |
+| --- | --- |
+| Claude (web, desktop, mobile) | Settings › Connectors › Add custom connector, paste the address, Connect |
+| Claude Code | `claude mcp add --transport http pinegrap https://<site>/pinegrap/mcp.php`, then `/mcp` and sign in |
+| ChatGPT | Settings › Apps & Connectors › Advanced settings: developer mode on; Create, paste the address, authentication OAuth |
+| Codex | `codex mcp add pinegrap --url https://<site>/pinegrap/mcp.php`, then `codex mcp login pinegrap` |
+| VS Code (Copilot) | MCP: Add Server › HTTP, or `.vscode/mcp.json` below |
+| Cursor | `~/.cursor/mcp.json` › `mcpServers` › `"pinegrap": {"url": "<address>"}`, then Connect |
+| Windsurf | `~/.codeium/windsurf/mcp_config.json` › `mcpServers` › `"serverUrl"` |
+| Gemini CLI | `~/.gemini/settings.json` › `mcpServers` › `"httpUrl"`, then `/mcp auth pinegrap` |
+| Stdio-only apps | command `npx -y mcp-remote https://<site>/pinegrap/mcp.php` (needs Node.js) |
+
+```
+{ "servers": { "pinegrap": { "type": "http", "url": "https://<site>/pinegrap/mcp.php" } } }
+```
+
+## Step 3: sign in and agree
+
+The site opens its sign-in page. The person signs in with their own panel account (two-step verification included; members without panel access cannot connect), checks the app name, **Identified by** and **Answer goes to**, unticks what the app should not get and presses **Allow**.
+
+## What the app gets
+
+- Every permission becomes tools: Read gives list and get tools, Write adds create, change and delete. Tool name = API route id with dots as underscores (e.g. `products_list`).
+- Read-only tools are marked read-only; deleting tools are marked destructive.
+- Writes that can be rehearsed take `dry_run`.
+- Rights are worked out on every call: what the person agreed to ∩ the application's ceiling ∩ the person's own rights today. `webhooks:manage` is never given.
+- First call on a site: read the site's own guide with the `guide_read` tool (no topic lists the topics).
+
+## Protocol notes for client authors
+
+- Streamable HTTP: one POST, one JSON-RPC message, one JSON answer; no session id, no SSE. Protocol 2026-07-28 and 2024-11-05 to 2025-11-25 (those open with `initialize`).
+- OAuth 2.1 authorization code with PKCE (`S256` only); dynamic client registration or a client ID metadata document (https `client_id`).
+- Access token `pgat_` lives 1 hour; refresh token `pgrt_` lives 30 days and rotates on every use.
+- A token is bound to its resource: an MCP token is refused by `integration.php` and the other way round.
+- A call without a token gets 401 with `WWW-Authenticate: Bearer resource_metadata="…"`.
+- A command-line client without a browser may use an integration key and secret (HTTP Basic) instead.
+
+## If it fails
+
+| Symptom | Cause and fix |
+| --- | --- |
+| 404 or no sign-in found | No active Connected apps (OAuth) application, or a mistyped address |
+| Signs in, then authorization error | Look in the Firewall Log; bans and rate limits apply to MCP |
+| A tool is missing | Not in the person's rights or the consent; connect again after permissions were widened |
+| Will not connect | Site not on public https, or host spelled differently (`www`) |
+| Site in a folder (e.g. `/shop/`) | Discovery is only `/shop/.well-known/openid-configuration`; some MCP SDK clients refuse it |
+| Too many tools (VS Code, Cursor) | Untick areas on the consent screen or switch tools off in the app |
+
+Full page: https://pinegrap.com/docs-api.txt (section "Connected Apps and MCP")

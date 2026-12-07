@@ -1,0 +1,66 @@
+---
+name: pinegrap-api
+description: Call a Pinegrap site's external REST API (integration.php) from code or curl: auth, conventions, paging, dry run, errors. Use when writing an integration with a Pinegrap site.
+source: https://pinegrap.com/api
+version: 2026.11.0
+---
+
+# Use the Pinegrap external API
+
+## Base and auth
+
+- Base: `https://<site>/pinegrap/integration.php`; resources are paths after it, e.g. `integration.php/products`, `integration.php/orders/1045`. No version segment; `GET /meta` reports the version and site facts.
+- If the server does not pass the path: `integration.php?path=/products`.
+- Integrations: HTTP Basic, user = application key (`pg_live_…`), password = secret (`pgsk_…`). Or headers `X-Pinegrap-Key` / `X-Pinegrap-Secret`.
+- Devices and connected apps: `Authorization: Bearer pgat_…`.
+- Keys come from **Site Settings › Connections › Application Access › New Application** (keep **An integration** selected). The secret is shown once.
+- HTTPS is required by default; panel cookies give a call no rights; no CORS (keys do not belong in web pages).
+
+```
+curl -u pg_live_xxx:pgsk_xxx "https://<site>/pinegrap/integration.php/meta"
+```
+
+## Describe the API
+
+- OpenAPI: `GET /openapi.json` (needs credentials unless the owner publishes it in Site Settings › API).
+- Console for developers: `…/integration.php/docs`.
+- The panel's **API Documentation** screen lists every endpoint the site offers, with **Try it**.
+
+## Conventions
+
+| Topic | Rule |
+| --- | --- |
+| Verbs | GET reads, POST creates or changes, DELETE removes; on IIS use `POST …/delete` or `X-HTTP-Method-Override` |
+| Body | JSON with `Content-Type: application/json`; unknown body fields → 422 |
+| Money | whole minor units (`1999` = 19.99); decimals refused |
+| Time | ISO-8601 UTC; dates `YYYY-MM-DD` |
+| Paging | `limit` 1–250 (default 50); follow `page.next_cursor` as `cursor` until `null`; `include_count=true` adds `page.total` |
+| Sync | many lists take `updated_since` |
+| Fewer fields | `fields=id,name,price` |
+| Polling | send `If-None-Match` with the `ETag`; 304 when unchanged |
+| Safe retry | `Idempotency-Key` (≤64 chars) on every write; same key + same body replays, different body → 409 |
+| Rehearse | `X-Dry-Run: true` or `?dry_run=true`: all checks, no write; answers `{"dry_run":true,"would":…}` |
+| Rate limit | per application (default 120/min); watch `X-RateLimit-Remaining`; 429 with `Retry-After` |
+
+## Errors
+
+```
+{ "error": { "code": "validation_failed", "message": "…", "field": "price", "request_id": "…", "docs": "…" } }
+```
+
+Branch on `code`: 400 `invalid_json`/`invalid_cursor`/`dry_run_unsupported`; 401 `credentials_missing`/`unauthorized`/`token_expired`/`mfa_required`; 403 `insufficient_scope`/`https_required`/`address_blocked`; 404 `not_found`/`unknown_endpoint`; 409 conflicts; 422 `validation_failed`/`period_locked`/`credit_limit`; 429 `rate_limited`; 503 `api_disabled`/`not_installed`.
+
+Failed authentication counts as a firewall offence: a client that keeps sending wrong keys gets its address banned.
+
+## Webhooks
+
+Register them through the API (`webhooks:manage` permission, never given to OAuth apps). Delivery runs from a queue; the **Webhook delivery** job must run. Details: https://pinegrap.com/api#webhooks
+
+## Steps for a new integration
+
+1. Owner: Site Settings › API › **Enable the application API** on; choose an **Upload Folder** if files are sent.
+2. Owner: create the application with only the permissions it needs; hand over key and secret safely.
+3. You: `GET /meta`, then the reads you need; rehearse each write with dry run; send `Idempotency-Key`.
+4. Owner: watch the application's **Log** tab, then set allowed addresses, expiry and request limit on **Security**.
+
+Full page (large, ~50k tokens): https://pinegrap.com/docs-api.txt

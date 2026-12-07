@@ -1,0 +1,73 @@
+---
+name: pinegrap-install
+description: Install Pinegrap CMS on PHP hosting, a VPS or Docker. Use when asked to set up, try or move a Pinegrap site.
+source: https://pinegrap.com/installation
+version: 2026.11.0
+---
+
+# Install Pinegrap
+
+## Needs
+
+- PHP 7.1 to 8.6 with `mysqli`, `gd`, `curl`, `mbstring` (`zip`, `openssl` strongly recommended).
+- An empty MySQL or MariaDB database and a user with full rights on it.
+- Apache with `mod_rewrite`, IIS with URL Rewrite, or nginx.
+- The web server can write to the software folder, above all `pinegrap/data/`.
+
+## Way 1: Docker (fastest to try)
+
+```
+# in the unpacked release folder
+docker compose -f docker/docker-compose.yml up -d
+# open http://localhost:8080/pinegrap/install/
+# database host: db; name, user, password: pinegrap
+```
+
+Install without the wizard: set `PG_INSTALL_ADMIN_EMAIL` and `PG_INSTALL_ADMIN_PASSWORD` before the first start; the site comes up at `http://localhost:8080/` and `docker compose logs install` shows the steps.
+
+Settings (shell or `.env` beside the compose file): `PG_HTTP_PORT` (default 8080), `PG_DB_PASSWORD` (set your own for anything but a trial), `PG_IMAGE_TAG` (e.g. `v2026.11.0`), `PG_INSTALL_STARTER` (`english_default` or `turkish_default`).
+
+Update: `docker compose pull` then `up -d`. Never use the panel's Software Update in Docker: it lasts only until the container is recreated. Back up the volumes `pinegrap_data` and `pinegrap_db`.
+
+## Way 2: Download Assistant (shared hosting)
+
+1. Upload the single file `download_assistant.php` to the web root and open it in a browser.
+2. Press **Install**: it downloads the package, unpacks it and opens the wizard.
+
+## Way 3: From GitHub
+
+1. Download a release from https://github.com/kodpen/PinegrapCMS/releases (or clone) and upload the contents to the web root or a subfolder. The software is the `pinegrap/` folder.
+2. Open `https://<site>/pinegrap/install/`.
+
+## The wizard (6 steps)
+
+1. **Source**: a starter site (English or Turkish), a backup on the server, or an uploaded backup `.zip`.
+2. **Software language**: the panel language.
+3. **Site design**: a design template (recommended) with a look and a colour palette, or the standard install.
+4. **Database**: host, port, user, password, name; **Test the connection**.
+5. **Administrator**: e-mail, username, password (and the site name).
+6. **Installation**: optional SMTP and campaign job; **Start the installation** (10 to 60 seconds).
+
+Installing into a database that already holds a Pinegrap site resets it. The wizard asks for written confirmation; back up first.
+
+## After installing
+
+1. Sign in at `https://<site>/pinegrap/`; the System Status card lists what still needs attention.
+2. Set up SMTP (password resets and form mail need it).
+3. Set up the cron job so scheduled work runs: https://pinegrap.com/system#cron
+4. Turn on HTTPS and review the firewall: https://pinegrap.com/security
+5. Coming from WordPress, WooCommerce or Shopify: Pages › **Import from another platform** takes their export files; old addresses get redirects. https://pinegrap.com/pages-cont#import
+
+## Check
+
+- `https://<site>/` shows the starter site; `https://<site>/pinegrap/` shows the sign-in.
+- System Status shows no red check.
+
+## If it fails
+
+- Write permission errors: make `pinegrap/data/` writable by the web server user.
+- nginx: the installer cannot write rules; copy the sample snippet it offers into the server block.
+- Behind Cloudflare Flexible SSL or another proxy: set `TRUST_PROXY_SSL_HEADERS` in `pinegrap/data/config.php` only if the server cannot be reached directly.
+- Never publish or commit `pinegrap/data/config.php`: it holds passwords and the encryption key.
+
+Full page: https://pinegrap.com/docs-installation.txt

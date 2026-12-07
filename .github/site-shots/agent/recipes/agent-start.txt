@@ -1,0 +1,59 @@
+---
+name: pinegrap-start
+description: What Pinegrap CMS is and how its pieces fit. Read first, before any other Pinegrap recipe or docs page.
+source: https://pinegrap.com/introduction
+version: 2026.11.0
+---
+
+# Pinegrap for AI agents: start here
+
+Pinegrap is an open-source (MIT) website platform written in PHP. One install holds the website, a visual page editor, an online store, bookkeeping (ERP), a team workspace, an external API and an MCP server. It runs on ordinary PHP hosting: no Composer, no build step, no node_modules.
+
+## Facts
+
+| Item | Value |
+| --- | --- |
+| Current release | 2026.11.0 (versions are `YYYY.M.PATCH`) |
+| PHP | 7.1 to 8.6 |
+| Database | MySQL or MariaDB |
+| Web server | Apache (mod_rewrite), IIS (URL Rewrite) or nginx |
+| Software folder | `pinegrap/` under the web root; site data in `pinegrap/data/` |
+| Control panel | `https://<site>/pinegrap/` |
+| External API base | `https://<site>/pinegrap/integration.php` (no version segment) |
+| MCP server | `https://<site>/pinegrap/mcp.php` (short form `https://<site>/mcp.php`) |
+| OpenAPI | `https://<site>/pinegrap/integration.php/openapi.json` |
+| Source | https://github.com/kodpen/PinegrapCMS |
+| Docker images | `ghcr.io/kodpen/pinegrap-app`, `ghcr.io/kodpen/pinegrap-web` |
+
+## Pick a recipe
+
+| Job | Read |
+| --- | --- |
+| Install a new site (hosting, VPS or Docker) | https://pinegrap.com/agent-install.txt |
+| Connect an AI app (Claude, ChatGPT, Cursor, Codex…) to a site | https://pinegrap.com/agent-connect-mcp.txt |
+| Call the external API from code | https://pinegrap.com/agent-api.txt |
+| Work on a site's pages, store or Workspace through MCP | https://pinegrap.com/agent-site-work.txt |
+| Update, repair or back up a site | https://pinegrap.com/agent-update.txt |
+
+Full index: https://pinegrap.com/llms.txt
+
+## Rules that hold everywhere
+
+- Money is a whole number of minor units: `1999` is 19.99. Decimals are refused.
+- Times are ISO-8601 in UTC.
+- Lists are cursor paged: pass `page.next_cursor` back as `cursor` until it is `null`.
+- Rehearse writes: `X-Dry-Run: true` (or `dry_run=true`) runs every check and writes nothing.
+- Retry writes safely with an `Idempotency-Key` header.
+- Propose rather than write where a proposal tool exists; the person applies it with their own rights.
+- A refusal is `{"error":{"code","message","field","request_id"}}`: branch on `code`.
+- On a live site, tell the person what a write will do and wait for their yes.
+
+## Words
+
+- **Page**: one address of the site. **Folder**: decides who may open pages and files (public, registration, membership, private).
+- **Design**: pages of the Visual Page Editor that share a framework, colours and fonts. **Region**: shared content such as a header.
+- **System widget**: a part the software draws (a form, the cart, a product list). In page HTML it is a `<pg-keep>` element: move or remove it, never rewrite it.
+- **Collection**: a form whose records are pages of their own, such as blog posts.
+- **Workspace**: the team's channels, tasks, notes, flows and workflow tables.
+- **ERP**: accounts, invoices, stock and payments.
+- **Artifact Canvas**: Pinegrap's own image editor; it translates the words in pictures with the site.

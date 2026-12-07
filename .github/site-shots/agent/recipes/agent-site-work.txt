@@ -1,0 +1,60 @@
+---
+name: pinegrap-site-work
+description: Work on a Pinegrap site through its MCP tools or API: pages and designs, forms, store, Workspace, accounting. Use when connected to a Pinegrap site and asked to change or read its content.
+source: https://pinegrap.com/api#mcp
+version: 2026.11.0
+---
+
+# Work on a Pinegrap site as an agent
+
+## First calls
+
+1. `guide_read` with no topic: the site lists its guide topics (start, designer, content, forms, store, workspace, erp, panel). Only topics your connection can use are listed.
+2. `guide_read` with `topic=start`: what the site is made of, which tool does which job, the rules of every call. About 1k tokens.
+3. `meta_read`: currency, modules on, upload limits. `launch_read`: what the site still needs before it goes live.
+4. Before the first work in an area, read that area's topic (`topic=designer`, `store`, `workspace`, …). Each topic is at most 4 KB; `section=` reads one part.
+
+The guide is part of the software, so it matches the site's own version. Over HTTP it is `GET /guide` on the API, and `https://<site>/pinegrap/llms.txt` gives the topic list to a signed-in browser.
+
+## Spend fewer tokens on the tool list
+
+The full MCP tool list of a site with every module is large (about 750 KB). Use the compact address of the same server when the client allows it:
+
+```
+https://<site>/pinegrap/mcp_compact.php
+```
+
+It offers `guide_read`, `tools_find` (words → up to 20 tool names), `tools_describe` (1–5 names → schema), `tools_read` (run a read tool by name), `tools_write` (run a write tool by name, with `dry_run`) and the tools that move money under their own names. Same sign-in, same rights.
+
+## Pages and designs (Visual Page Editor)
+
+- Read a page with `design_pages_get`; for a long page ask for the outline first, then one node.
+- Change it by sending operations to `design_proposals_create` (all or nothing, in order). Send `dry_run: true` first; a failing operation is named as `ops[N]`.
+- Elements carry `data-pg` ids. Use ids the page shows now; read again after a change.
+- `<pg-keep>` is a system widget (form, cart, product list): move it, remove it or change its settings with `set_props`; never rewrite its HTML.
+- A class of your own without a CSS rule draws nothing: add the rule with the css operation.
+
+## Forms and collections
+
+Read `forms_fields`, then write with `forms_submission_create`. A collection (e.g. blog posts) is a form whose records are pages: `forms_get` says `is_collection`.
+
+## Store and accounting
+
+- Money is in minor units (`1999` = 19.99).
+- Products: `products_list`, `products_get`, then the write tools; rehearse with `dry_run`.
+- Tools that move money (refunds, payments) are called by their own name so the person sees the action. Ask first.
+
+## Workspace
+
+- Prefer proposals: `workspace_changes_propose` leaves a card in a channel that a person applies with their own rights.
+- AI apps connected through MCP cannot edit, delete, hide, schedule or pin messages, or ask polls: people do that themselves.
+
+## Always
+
+- Propose rather than write where a proposal tool exists.
+- Tell the person what a write will do and wait for their yes; rehearse with `dry_run` first.
+- Lists are paged: follow `page.next_cursor`.
+- A refusal says `code`, `message` and `field`; correct the named field and send again.
+- If a tool is missing, the connection lacks the permission: ask the person to grant it, or use a tool you hold.
+
+More: https://pinegrap.com/docs-visual-page-editor.txt · https://pinegrap.com/docs-workspace-cont.txt · https://pinegrap.com/docs-api.txt
