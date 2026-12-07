@@ -74,7 +74,7 @@ window.PGMD = (function () {
         node.childNodes.forEach(function (c) {
             if (c.nodeType === 3) { run.appendChild(c.cloneNode(true)); return; }
             if (c.nodeType !== 1 || SKIP[c.tagName]) { return; }
-            if (c.getAttribute('aria-hidden') === 'true' || /\bvisually-hidden\b|\bdocs-toc\b|\bd-none\b/.test(c.className)) { return; }
+            if (c.getAttribute('aria-hidden') === 'true' || c.tagName === 'NAV' || /\bvisually-hidden\b|\bdocs-toc\b|\bd-none\b|breadcrumb/.test(c.className)) { return; }
             var t = c.tagName;
             if (INLINE[t]) { run.appendChild(c.cloneNode(true)); return; }
             flush();
