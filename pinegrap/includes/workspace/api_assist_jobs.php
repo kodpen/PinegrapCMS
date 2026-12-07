@@ -34,6 +34,11 @@ define('WS_ASSIST_JOB_HEADER', 'X-Pinegrap-Job');
 /** The route an outside assistant writes a job's changes through. */
 define('WS_ASSIST_API_PROPOSE_ROUTE', 'workspace.assist_jobs.changes.propose');
 
+// The kinds of change only a job writes, which the proposal route's changes
+// text does not name, with their fields (ws_change_types() and the assist
+// files that add to it).
+define('WS_ASSIST_API_JOB_TYPES', 'page_text (words, the design page\'s texts), page_new (create: title, name, description, folder, template, form, words, publish), page_publish (published), record_new (create: form, answers), form_new (create: name, fields, message, notify_email), product_new (create: a product\'s fields, name required), translation and record_translation (one field per target language code), comment (published, reply), redirect (page), review_date and record_review_date (review_on, YYYY-MM-DD)');
+
 /**
  * A job's token for one application: '' without a job, an application or
  * the site's secret. Pure.
@@ -304,7 +309,7 @@ function ws_assist_api_routes()
             'status'      => 201,
             'summary'     => 'Write record changes of an assistant job',
             'description' => 'For an assistant handed a flow job with its token (header X-Pinegrap-Job, MCP argument job): each change becomes a change of the job, applied at once or proposed on its card as the job\'s permission says; 403 outside_permission beyond it. Checked as a proposal is (422 naming changes[i]).',
-            'details'     => 'A flow box "Complete with an assistant" may hand its job to an outside assistant with a token made for the job and the application. Every call that carries the token is the job\'s: reads pass the job\'s permission for each record, and writes come here. Each change is checked as a proposal is (422 naming changes[i], nothing kept), then against the job\'s permission with the rights of the person the flow runs for: where the box applies a kind it is written at once in that person\'s name and may be undone for 7 days, where it proposes it waits on the job\'s card for a person, and anything beyond the permission answers 403 outside_permission with nothing kept. The job\'s limit of changes holds (422 limit_reached). The token ends with the job (403 job_ended). ' . ws_api_changes_details('a person deciding on the job\'s card'),
+            'details'     => 'A flow box "Complete with an assistant" may hand its job to an outside assistant with a token made for the job and the application. Every call that carries the token is the job\'s: reads pass the job\'s permission for each record, and writes come here. Each change is checked as a proposal is (422 naming changes[i], nothing kept), then against the job\'s permission with the rights of the person the flow runs for: where the box applies a kind it is written at once in that person\'s name and may be undone for 7 days, where it proposes it waits on the job\'s card for a person, and anything beyond the permission answers 403 outside_permission with nothing kept. The job\'s limit of changes holds (422 limit_reached). The token ends with the job (403 job_ended). Beside the kinds below, a job writes the ones its areas name: ' . WS_ASSIST_API_JOB_TYPES . '. ' . ws_api_changes_details('a person deciding on the job\'s card'),
             'params'      => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
                 ws_api_changes_param('a person deciding on the job\'s card', true, false, true),

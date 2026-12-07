@@ -1265,6 +1265,8 @@ function ws_flow_ai_catalogue_hints($catalogue, $subjects)
         'assist.skip_same' => array('hint' => 'with mode list, true skips a record whose fields have not changed since the box last looked and found nothing to do, or had its proposals decided'),
         'assist.memory' => array('hint' => 'what of the memory goes to the assistant whole: {"kind":"none"}, {"kind":"general"} for the general memory, {"kind":"selected","ids":[4,7]} or {"kind":"one","ids":[4]} for entries by id, {"kind":"tag","tag":"blog"} for the entries of a tag; at most ' . WS_ASSIST_MEMORY_MAX . ' characters in all'),
         'ai.classes' => array('hint' => 'with mode classify, up to ' . WS_STEP_AI_CLASSES_MAX . ' outcome names; an arrow leaves on class_1 for the first, class_2 for the second, and on other when none fits'),
+        // Not the sending hours of $any below: the hours its changes may be applied.
+        'assist.hours' => array('hint' => ws_flow_setting_shapes()['assist.hours']),
         'value.c' => array('hint' => 'the third value; with rule replace what goes in place of b (empty takes it out), with rule split the part to take: 1 the first (when empty), -1 the last'),
     );
     // The same two settings on every step box; sending hours on the boxes

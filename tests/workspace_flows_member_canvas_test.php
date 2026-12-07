@@ -107,7 +107,8 @@ function test_workspace_flows_member_canvas_entry_and_detail_ask_the_member()
 
 	$detail = ws_flows_member_canvas_test_function('includes/workspace/flows.php', 'ws_flow_detail');
 
-	pg_assert_contains('ws_flow_member_problems(', $detail, 'a refused box is a problem on the canvas');
+	pg_assert_contains('ws_flow_draft_checks(', $detail, 'the canvas reads the draft\'s checks');
+	pg_assert_contains('ws_flow_member_problems(', ws_flows_member_canvas_test_function('includes/workspace/flow_catalogue.php', 'ws_flow_draft_checks'), 'a refused box is a problem on the canvas');
 }
 
 function test_workspace_flows_member_canvas_config_keeps_staff_extras_from_members()

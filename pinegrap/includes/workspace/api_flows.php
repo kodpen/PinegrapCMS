@@ -125,6 +125,8 @@ function ws_api_flow_present($flow, $version, $full)
 {
     $edit = ((string) $flow['access'] === 'edit');
     $draft = ($full && ws_flow_draft_readable((string) $flow['access'], is_array($version) ? (int) $version['id'] : 0)) ? ws_flow_graph_of($flow) : null;
+    // What the canvas marks on the draft, for whoever may change it.
+    $checks = ($edit && ($draft !== null)) ? ws_flow_draft_checks(ws_api_viewer(), $flow, $draft) : null;
 
     return array(
         'id'         => (int) $flow['id'],
@@ -137,7 +139,8 @@ function ws_api_flow_present($flow, $version, $full)
         'version'    => is_array($version) ? ws_api_flow_version_present($version) : null,
         'draft'      => ($draft !== null) ? ws_api_flow_graph_present($draft, $edit) : null,
         'graph'      => ($full && is_array($version)) ? ws_api_flow_graph_present(ws_flow_graph_of($version), $edit) : null,
-        'problems'   => ($edit && ($draft !== null)) ? array_map('ws_api_flow_problem_present', ws_flow_problems($draft)) : null,
+        'problems'   => ($checks !== null) ? array_map('ws_api_flow_problem_present', $checks['problems']) : null,
+        'warnings'   => ($checks !== null) ? array_map('ws_api_flow_problem_present', $checks['warnings']) : null,
         'start'      => null,
         'start_text' => null,
         'created_at' => api_time($flow['created_at']),
@@ -160,6 +163,7 @@ function ws_api_flow_schema()
         'draft'      => 'WorkspaceFlowGraph?',
         'graph'      => 'WorkspaceFlowGraph?',
         'problems'   => 'WorkspaceFlowProblem[]?',
+        'warnings'   => 'WorkspaceFlowProblem[]?',
         'start'      => 'string?',
         'start_text' => 'string?',
         'created_at' => 'datetime?',
@@ -937,7 +941,8 @@ function ws_api_flow_templates_list($params)
    What a flow is built from, and a draft looked at (flow_catalogue.php)
    --------------------------------------------------------------------------- */
 
-// One kind of box, as ws_flow_kind_catalogue() gives it.
+// One kind of box, as ws_flow_kind_catalogue_hinted() gives it: hint says
+// what the kind does or what a setting holds, null where its type says it.
 function ws_api_flow_kind_present($kind)
 {
     return array(
@@ -948,7 +953,17 @@ function ws_api_flow_kind_present($kind)
         'outcomes' => $kind['outcomes'],
         'outputs'  => $kind['outputs'],
         'texts'    => $kind['texts'],
-        'settings' => $kind['settings'],
+        'hint'     => isset($kind['hint']) ? (string) $kind['hint'] : null,
+        'settings' => array_map(function ($setting) {
+            return array(
+                'key'    => (string) $setting['key'],
+                'type'   => (string) $setting['type'],
+                'blank'  => (bool) $setting['blank'],
+                'of'     => $setting['of'],
+                'values' => $setting['values'],
+                'hint'   => isset($setting['hint']) ? (string) $setting['hint'] : null,
+            );
+        }, (array) $kind['settings']),
     );
 }
 
@@ -963,7 +978,8 @@ function ws_api_flow_kind_schema()
         'outcomes' => 'string[]',
         'outputs'  => array(array('key' => 'string', 'type' => 'string', 'label' => 'string', 'mode' => 'string?')),
         'texts'    => 'string[]',
-        'settings' => array(array('key' => 'string', 'type' => 'string', 'blank' => 'boolean', 'of' => 'string?', 'values' => 'string[]?')),
+        'hint'     => 'string?',
+        'settings' => array(array('key' => 'string', 'type' => 'string', 'blank' => 'boolean', 'of' => 'string?', 'values' => 'string[]?', 'hint' => 'string?')),
     );
 }
 
@@ -974,7 +990,8 @@ function ws_api_flow_kinds_list($params)
     ws_api_viewer();
     ws_api_flows_ready();
 
-    $kinds = array_map('ws_api_flow_kind_present', ws_flow_kind_catalogue());
+    $subjects = function_exists('ws_scheduled_record_types') ? array_keys(ws_scheduled_record_types()) : array();
+    $kinds = array_map('ws_api_flow_kind_present', ws_flow_kind_catalogue_hinted(ws_flow_kind_catalogue(), $subjects));
 
     api_ok_list($kinds, count($kinds));
 }
@@ -990,6 +1007,7 @@ function ws_api_flow_validation_present($flow, $result)
         'checked_rights' => (bool) $result['checked_rights'],
         'refusal'        => ((string) $result['refusal'] !== '') ? (string) $result['refusal'] : null,
         'problems'       => array_map('ws_api_flow_problem_present', $result['problems']),
+        'warnings'       => array_map('ws_api_flow_problem_present', $result['warnings']),
     );
 }
 
@@ -1003,6 +1021,7 @@ function ws_api_flow_validation_schema()
         'checked_rights' => 'boolean',
         'refusal'        => 'string?',
         'problems'       => 'WorkspaceFlowProblem[]',
+        'warnings'       => 'WorkspaceFlowProblem[]',
     );
 }
 
