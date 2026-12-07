@@ -1,0 +1,4 @@
+/* The home sections drawn by nx:hero, nx:box, nx:ws, nx:sec and nx:map name the
+   text and page colours as --bs-body-color and --bs-body-bg; this site's theme
+   calls them --bs-fg-body and --bs-bg-body. */
+#hero, #features, #workspace, #security, #map { --bs-body-color: var(--bs-fg-body); --bs-body-bg: var(--bs-bg-body); }
