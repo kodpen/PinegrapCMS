@@ -161,6 +161,101 @@ function ws_mail_remind_waiting($user_id, $conversation_id)
 }
 
 /**
+ * A moment written as the form's datetime-local value in a time zone, so an
+ * API caller's moment meets the limits ws_mail_remind_time() keeps for a
+ * typed one; seconds are dropped. Pure.
+ *
+ * @param int    $at       a Unix time
+ * @param string $timezone an identifier; '' or an unknown one reads as UTC
+ * @return string Y-m-d\TH:i
+ */
+function ws_mail_remind_local($at, $timezone)
+{
+    try {
+        $zone = new DateTimeZone(($timezone !== '') ? $timezone : 'UTC');
+    } catch (Exception $e) {
+        $zone = new DateTimeZone('UTC');
+    }
+
+    $time = new DateTime('@' . (int) $at);
+    $time->setTimezone($zone);
+
+    return $time->format('Y-m-d\TH:i');
+}
+
+/**
+ * Checks Remind me later, or Cancel reminder: a team member who may read
+ * the conversation's channel, and a time the choice names in the person's
+ * zone. Shared by the panel and the API, so a dry run meets every refusal.
+ *
+ * @param array  $viewer
+ * @param int    $conversation_id
+ * @param string $choice   hour | morning | week | at | cancel
+ * @param mixed  $value    the typed time, for at
+ * @param string $timezone the person's zone
+ * @param int    $now
+ * @return array ok, error (ready | access | the time's error), text, at
+ *               (0 for a cancel), conversation_id, last_id
+ */
+function ws_mail_remind_check($viewer, $conversation_id, $choice, $value, $timezone, $now)
+{
+    $fail = function ($error, $text) {
+        return array('ok' => false, 'error' => $error, 'text' => $text, 'at' => 0, 'conversation_id' => 0, 'last_id' => 0);
+    };
+
+    if (!ws_mail_remind_ready()) {
+        return $fail('ready', lang('The database has not been upgraded yet.'));
+    }
+
+    $pane = !empty($viewer['member']) ? ws_mail_pane($viewer, (int) $conversation_id) : null;
+
+    if (!$pane) {
+        return $fail('access', lang('This conversation cannot be opened.'));
+    }
+
+    $at = 0;
+
+    if ((string) $choice !== 'cancel') {
+        $time = ws_mail_remind_time($choice, $value, (string) $timezone, $now);
+
+        if (!$time['ok']) {
+            return $fail($time['error'], ws_mail_remind_error_text($time['error']));
+        }
+
+        $at = (int) $time['at'];
+    }
+
+    return array('ok' => true, 'error' => '', 'text' => '', 'at' => $at, 'conversation_id' => (int) $pane['conversation']['id'], 'last_id' => (int) $pane['last_id']);
+}
+
+/**
+ * Keeps what ws_mail_remind_check() passed: the person's reminder at its
+ * time, or none after a cancel.
+ *
+ * @param int   $user_id
+ * @param array $checked ws_mail_remind_check()'s, ok
+ * @param int   $now
+ */
+function ws_mail_remind_write($user_id, $checked, $now)
+{
+    $conversation_id = (int) $checked['conversation_id'];
+    $user_id = (int) $user_id;
+
+    if ((int) $checked['at'] <= 0) {
+        db("DELETE FROM ws_mail_reminders WHERE conversation_id = '" . $conversation_id . "' AND user_id = '" . $user_id . "'
+            AND kind = '" . WS_MAIL_REMIND_LATER . "'");
+
+        return;
+    }
+
+    // A second choice moves the time; one that came back waits again.
+    db("INSERT INTO ws_mail_reminders (conversation_id, user_id, kind, item_id, due_at, woken_at, created_at)
+        VALUES ('" . $conversation_id . "', '" . $user_id . "', '" . WS_MAIL_REMIND_LATER . "', '" . (int) $checked['last_id'] . "',
+            '" . (int) $checked['at'] . "', 0, '" . (int) $now . "')
+        ON DUPLICATE KEY UPDATE item_id = VALUES(item_id), due_at = VALUES(due_at), woken_at = 0, created_at = VALUES(created_at)");
+}
+
+/**
  * Remind me later, or Cancel reminder, from the reading pane: for any team
  * member who may read the conversation's channel.
  *
@@ -173,39 +268,15 @@ function ws_mail_remind_waiting($user_id, $conversation_id)
  */
 function ws_mail_remind_set($viewer, $conversation_id, $choice, $value, $now)
 {
-    if (!ws_mail_remind_ready()) {
-        return array('ok' => false, 'error' => lang('The database has not been upgraded yet.'), 'at' => 0);
+    $checked = ws_mail_remind_check($viewer, $conversation_id, $choice, $value, ws_mail_remind_zone(), $now);
+
+    if (!$checked['ok']) {
+        return array('ok' => false, 'error' => $checked['text'], 'at' => 0);
     }
 
-    $pane = !empty($viewer['member']) ? ws_mail_pane($viewer, (int) $conversation_id) : null;
+    ws_mail_remind_write((int) $viewer['id'], $checked, $now);
 
-    if (!$pane) {
-        return array('ok' => false, 'error' => lang('This conversation cannot be opened.'), 'at' => 0);
-    }
-
-    $conversation_id = (int) $pane['conversation']['id'];
-    $user_id = (int) $viewer['id'];
-
-    if ((string) $choice === 'cancel') {
-        db("DELETE FROM ws_mail_reminders WHERE conversation_id = '" . $conversation_id . "' AND user_id = '" . $user_id . "'
-            AND kind = '" . WS_MAIL_REMIND_LATER . "'");
-
-        return array('ok' => true, 'error' => '', 'at' => 0);
-    }
-
-    $time = ws_mail_remind_time($choice, $value, ws_mail_remind_zone(), $now);
-
-    if (!$time['ok']) {
-        return array('ok' => false, 'error' => ws_mail_remind_error_text($time['error']), 'at' => 0);
-    }
-
-    // A second choice moves the time; one that came back waits again.
-    db("INSERT INTO ws_mail_reminders (conversation_id, user_id, kind, item_id, due_at, woken_at, created_at)
-        VALUES ('" . $conversation_id . "', '" . $user_id . "', '" . WS_MAIL_REMIND_LATER . "', '" . (int) $pane['last_id'] . "',
-            '" . (int) $time['at'] . "', 0, '" . (int) $now . "')
-        ON DUPLICATE KEY UPDATE item_id = VALUES(item_id), due_at = VALUES(due_at), woken_at = 0, created_at = VALUES(created_at)");
-
-    return array('ok' => true, 'error' => '', 'at' => (int) $time['at']);
+    return array('ok' => true, 'error' => '', 'at' => (int) $checked['at']);
 }
 
 /**

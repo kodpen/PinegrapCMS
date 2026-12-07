@@ -18,7 +18,7 @@ description: Remind me later (IB10): the pane's menu and times, ws_mail_reminder
 ## How is it kept?
 - Table `ws_mail_reminders` (owner 2026-11-15, the schema decisions' part 21, brought by PR #9566): one row per conversation, person and kind (UNIQUE `uniq_person`); kind `later` here, `no_answer` for Remind me if no answer comes (`mail-no-answer.md`). A second choice moves `due_at` and sets `woken_at` back to 0.
 - Step `upgrade_2026_11_0_ws_mail_reminders()` (11.0.212), listed in `get_tables()`; readiness `ws_mail_remind_ready()` (a plain `pg_schema_has()`, callable before the Workspace loads).
-- Panel action `ws_mail_remind` (choice hour | morning | week | at | cancel), also with the Workspace off. No API route or MCP tool; the API's inbox lists the kind.
+- Panel action `ws_mail_remind` (choice hour | morning | week | at | cancel), also with the Workspace off. Over the API `POST`/`DELETE …/remind` and `remind_at` on the conversation (`mail-api-triage.md`); the inbox lists the kind.
 
 ## Tests?
 - `tests/workspace_mail_remind_test.php`: the times per zone and weekday, the refusals, the two conditions, the pane's offer, the step's shape, the wiring. The step ran twice on MariaDB 10.11 and the hidden and unread conditions were checked against real rows.

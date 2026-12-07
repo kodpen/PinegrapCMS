@@ -9,7 +9,7 @@ description: A support request's priority and source on its mail conversation (h
 
 ## Where is the priority set and shown?
 - Communication › Incoming e-mail only. The reading pane's Priority select sits after the status and holder selects (`state.priority` from `ws_mail_pane_tools()`, drawn by `state()` in workspace_mail.js); a channel's card has no select.
-- Saved by the panel action `ws_mail_conversation` with `priority` 1..4 through `ws_mail_conversation_changes()` (`ws_mail_priority_change()`); error `priority` "That priority is not known.". The external API neither reads nor writes it yet.
+- Saved by the panel action `ws_mail_conversation` with `priority` 1..4 through `ws_mail_conversation_changes()` (`ws_mail_priority_change()`); error `priority` "That priority is not known.". The API reads it on `WorkspaceMailConversation`, changes it and filters by it (`mail-api-triage.md`).
 - The list row shows a badge for Low, High and Urgent (Normal none) beside the state, only for a support box's conversation. Toolbar filter "Priority" (`priority=1..4`, "Any priority") beside Status and Held by, shown with them; it keeps to support boxes (`box_id NOT IN` the plain ones).
 
 ## What are the first-answer hours per priority?

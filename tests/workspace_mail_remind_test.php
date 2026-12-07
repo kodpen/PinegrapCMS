@@ -194,3 +194,19 @@ function test_workspace_mail_no_answer_wiring()
 	pg_assert_same(2, substr_count($script, 'var noAnswer = noAnswerField(h);'), 'on both forms');
 	pg_assert_same(2, substr_count($script, 'post.remind_days = noAnswer.value();'), 'posted by both');
 }
+
+// An API caller's moment is written as the form's typed time in the person's
+// zone, so Send later's limits hold for it.
+function test_workspace_mail_remind_local()
+{
+	$at = gmmktime(7, 30, 45, 12, 6, 2026);
+
+	pg_assert_same('2026-12-06T10:30', ws_mail_remind_local($at, 'Europe/Istanbul'), 'seconds dropped, in the zone');
+	pg_assert_same('2026-12-06T07:30', ws_mail_remind_local($at, ''), 'no zone: UTC');
+	pg_assert_same('2026-12-06T07:30', ws_mail_remind_local($at, 'Not/AZone'), 'an unknown zone: UTC');
+
+	$now = gmmktime(7, 0, 0, 12, 6, 2026);
+	$time = ws_mail_remind_time('at', ws_mail_remind_local($at, 'Europe/Istanbul'), 'Europe/Istanbul', $now);
+	pg_assert_same(array(true, $at - 45), array($time['ok'], $time['at']), 'the same moment back, to the minute');
+	pg_assert_same('past', ws_mail_remind_time('at', ws_mail_remind_local($now + 60, 'Europe/Istanbul'), 'Europe/Istanbul', $now)['error'], 'under 5 minutes ahead');
+}

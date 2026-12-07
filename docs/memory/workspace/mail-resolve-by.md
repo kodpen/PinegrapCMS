@@ -14,7 +14,8 @@ description: The resolve-by time of a support-box conversation (help centre HC6)
 
 ## Where is it shown?
 - Communication › Incoming e-mail only: the list row's state (`ws_mail_status_html()`'s fifth argument, passed by `ws_mail_list_rows_html()` from the row's `resolve_hours`) and the reading pane's head (`ws_mail_pane_resolve_html()`, `ws_mail_pane()` gives `resolve_hours`).
-- Not on the channel card, the dashboard card's count, the API or the list's "First answer overdue" filter; no notice or rule action reads it.
+- The API gives `resolve_by_at` and `resolve_overdue` (`mail-api-triage.md`).
+- Not on the channel card, the dashboard card's count or the list's "First answer overdue" filter; no notice or rule action reads it.
 
 ## Tests?
 - `tests/workspace_mail_status_test.php` (`test_workspace_mail_resolve_target`), the drawer's field lists in `tests/workspace_mail_drawer_test.php`. The save and the screen against a database and in a browser were not run in the cloud session.

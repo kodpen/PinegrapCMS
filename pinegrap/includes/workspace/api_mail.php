@@ -5,7 +5,8 @@
  * Workspace - e-mail conversations in the external API: the conversations
  * of the channels the owner of the application reads, one conversation with
  * its mails (filtered as on the E-mails screen), a change of its status or
- * holder, an answer by e-mail, a read mark and a new e-mail.
+ * holder or priority, an answer by e-mail, a read mark, a new e-mail, the
+ * person's own Remind me later and their own "I am away".
  * The checks are the panel's own (mail_status.php, mail_reply.php,
  * mail_send.php, mail_reads.php), so a dry
  * run meets the refusals the real call meets. Mailboxes themselves are not
@@ -56,7 +57,7 @@ function ws_mail_api_routes()
             'returns'     => array('list' => 'WorkspaceMailConversation'),
             'summary'     => 'List e-mail conversations',
             'description' => 'The e-mail conversations of the workspace channels the owner of the application reads (the channel decides, not the mailbox), newest mail first. WhatsApp and SMS ones too: transport says how one came, customer_phone its number. unread: mail came in after the owner last read it. overdue: the first-answer time passed unanswered. Open one with GET /workspace/mail/conversations/{id}; its card is the message message_id in channel_id.' . $untrusted,
-            'details'     => 'status, holder and channel_id narrow the list; view, box_id, transport, q and unread work as on the E-mails screen. A WhatsApp or SMS conversation has subject and customer_email empty. unread is null before the database is updated; POST /workspace/mail/conversations/{id}/read marks a conversation read. first_reply_due_at is the first-answer time, null when none is due.',
+            'details'     => 'status, holder and channel_id narrow the list; view, box_id, transport, q and unread work as on the E-mails screen. A WhatsApp or SMS conversation has subject and customer_email empty. unread is null before the database is updated; POST /workspace/mail/conversations/{id}/read marks a conversation read. first_reply_due_at is the first-answer time, null when none is due; it follows the priority\'s own hours where the mailbox sets them. resolve_by_at is when a support mailbox wants the conversation closed, null when it sets no time or the conversation is closed. priority and source are null before the database is updated. A conversation the owner set aside with Remind me later (remind_at) is left out until it comes back, unless q searches.',
             'params'      => array(
                 array('name' => 'status', 'in' => 'query', 'type' => 'enum', 'values' => array('all', 'open', 'waiting', 'closed'), 'default' => 'all', 'description' => 'open: new mail or the customer wrote again; waiting: answered, waiting for the customer; closed: closed by hand.'),
                 array('name' => 'holder', 'in' => 'query', 'type' => 'enum', 'values' => array('all', 'me', 'none'), 'default' => 'all', 'description' => 'me: held by the owner of the application; none: held by nobody.'),
@@ -66,6 +67,7 @@ function ws_mail_api_routes()
                 array('name' => 'transport', 'in' => 'query', 'type' => 'enum', 'values' => array('all', 'email', 'whatsapp', 'sms'), 'default' => 'all', 'description' => 'Only the conversations that came by e-mail, by WhatsApp or by SMS.'),
                 array('name' => 'q', 'in' => 'query', 'type' => 'string', 'max_length' => WS_MAIL_LIST_QUERY_MAX, 'description' => 'Words in the subject, the customer\'s name or address, or any mail\'s sender, To, Cc or text.'),
                 array('name' => 'unread', 'in' => 'query', 'type' => 'bool', 'description' => 'true: only the conversations unread for the owner.'),
+                array('name' => 'priority', 'in' => 'query', 'type' => 'int', 'min' => 1, 'max' => 4, 'description' => 'Only the conversations of this priority: 1 Low, 2 Normal, 3 High, 4 Urgent. Ignored before the database is updated.'),
                 array('name' => 'limit', 'in' => 'query', 'type' => 'int', 'min' => 1, 'max' => 100, 'default' => 50, 'description' => 'Conversations per page.'),
                 array('name' => 'cursor', 'in' => 'query', 'type' => 'string', 'max_length' => 200, 'description' => 'next_cursor from the previous page.'),
             ),
@@ -112,12 +114,13 @@ function ws_mail_api_routes()
             'handler'      => 'ws_api_mail_conversations_update',
             'dry_run'      => true,
             'returns'      => 'WorkspaceMailConversation',
-            'summary'      => 'Change an e-mail conversation\'s status or holder',
-            'description'  => 'Changes only the fields sent, as the conversation\'s card does: whoever may write in its channel may (403 for a reader who may not). assignee_id gives it to a person who may write in the channel too, who is told in their inbox; 0 or null: nobody holds it. A person who may not is refused with 422 naming assignee_id. Sending what it already is changes nothing and answers the conversation as it is. An answer by e-mail sets waiting by itself; the customer\'s next mail opens it again.',
+            'summary'      => 'Change an e-mail conversation\'s status, holder or priority',
+            'description'  => 'Changes only the fields sent, as the conversation\'s card and the E-mails screen\'s reading pane do: whoever may write in its channel may (403 for a reader who may not). assignee_id gives it to a person who may write in the channel too, who is told in their inbox; 0 or null: nobody holds it. A person who may not is refused with 422 naming assignee_id. Sending what it already is changes nothing and answers the conversation as it is. An answer by e-mail sets waiting by itself; the customer\'s next mail opens it again.',
             'params'       => array(
                 $id,
                 array('name' => 'status', 'in' => 'body', 'type' => 'enum', 'values' => array('open', 'waiting', 'closed'), 'description' => 'The new status.'),
-                array('name' => 'assignee_id', 'in' => 'body', 'type' => 'int', 'min' => 0, 'nullable' => true, 'description' => 'Who holds it; 0 or null for nobody.'),
+                array('name' => 'assignee_id', 'in' => 'body', 'type' => 'int', 'min' => 0, 'nullable' => true, 'description' => 'Who holds it; 0 or null for nobody. Given to a person who is away today, it goes to their stand-in where the stand-in may answer there.'),
+                array('name' => 'priority', 'in' => 'body', 'type' => 'int', 'min' => 1, 'max' => 4, 'description' => '1 Low, 2 Normal, 3 High, 4 Urgent: the reading pane\'s Priority. A support mailbox may give each its own first-answer hours. 503 before the database is updated.'),
             ),
         ),
 
@@ -137,6 +140,7 @@ function ws_mail_api_routes()
                 array('name' => 'text', 'in' => 'body', 'type' => 'string', 'max_length' => WS_MAIL_REPLY_MAX, 'description' => 'The answer as plain text; text or html is required. Left out with html, it is made from the HTML\'s words.'),
                 ws_api_mail_html_param(),
                 ws_api_mail_file_ids_param(false),
+                ws_api_mail_remind_days_param(),
             ),
         ),
 
@@ -176,9 +180,97 @@ function ws_mail_api_routes()
                 ws_api_mail_html_param(),
                 ws_api_mail_file_ids_param(false),
                 array('name' => 'send_anyway', 'in' => 'body', 'type' => 'bool', 'description' => 'true sends the mail after a 409 unknown_domain warning; the domains are not looked up again.'),
+                ws_api_mail_remind_days_param(),
+            ),
+        ),
+
+        array(
+            'id'          => 'workspace.mail_conversations.remind',
+            'method'      => 'POST',
+            'path'        => '/workspace/mail/conversations/{id}/remind',
+            'scope'       => 'workspace:write',
+            'handler'     => 'ws_api_mail_conversations_remind',
+            'dry_run'     => true,
+            'returns'     => 'WorkspaceMailConversation',
+            'summary'     => 'Remind me later about an e-mail conversation',
+            'description' => 'Sets the conversation aside for the person until a time, as Remind me later on the E-mails screen does, and answers it with remind_at. Until then it leaves the person\'s list and unread count; at the time, or when the customer writes again, it comes back unread with an inbox line. A second call moves the time. A device session only (team devices session or OAuth connection): an application key gets 403.',
+            'details'     => 'Nobody else\'s list changes, and the status and holder stay; a search still finds it (inbox kind mail_remind). when: hour (an hour from now), morning (tomorrow at 09:00), week (Monday of the next week at 09:00), in the person\'s time zone, or at with at. at must be at least 5 minutes ahead and at most ' . WS_MAIL_LATER_MAX_DAYS . ' days away (422 on at); seconds are dropped. 404 for a conversation of a channel the person does not read. DELETE /workspace/mail/conversations/{id}/remind cancels it.',
+            'params'      => array($id,
+                array('name' => 'when', 'in' => 'body', 'type' => 'enum', 'values' => array('hour', 'morning', 'week', 'at'), 'required' => true, 'description' => 'hour, morning, week, or at for the time in at.'),
+                array('name' => 'at', 'in' => 'body', 'type' => 'datetime', 'description' => 'The moment, with when at; ISO-8601.'),
+            ),
+        ),
+
+        array(
+            'id'          => 'workspace.mail_conversations.remind_cancel',
+            'method'      => 'DELETE',
+            'path'        => '/workspace/mail/conversations/{id}/remind',
+            'scope'       => 'workspace:write',
+            'handler'     => 'ws_api_mail_conversations_remind_cancel',
+            'dry_run'     => true,
+            'returns'     => 'WorkspaceMailConversation',
+            'summary'     => 'Cancel an e-mail conversation\'s reminder',
+            'description' => 'Cancel reminder: the conversation comes back into the person\'s list at once and is answered with remind_at null; nothing to cancel answers it as it is. A device session only, as for setting it. POST /workspace/mail/conversations/{id}/remind/delete does the same where DELETE is not let through.',
+            'params'      => array($id),
+        ),
+
+        array(
+            'id'          => 'workspace.mail_conversations.remind_cancel_post',
+            'method'      => 'POST',
+            'path'        => '/workspace/mail/conversations/{id}/remind/delete',
+            'scope'       => 'workspace:write',
+            'handler'     => 'ws_api_mail_conversations_remind_cancel',
+            'dry_run'     => true,
+            'returns'     => 'WorkspaceMailConversation',
+            'mcp'         => false,
+            'summary'     => 'Cancel an e-mail conversation\'s reminder (POST)',
+            'description' => 'The same as DELETE /workspace/mail/conversations/{id}/remind, for servers that do not let DELETE through.',
+            'params'      => array($id),
+        ),
+
+        array(
+            'id'          => 'workspace.mail_away.get',
+            'method'      => 'GET',
+            'path'        => '/workspace/mail/away',
+            'scope'       => 'workspace:read',
+            'handler'     => 'ws_api_mail_away_get',
+            'returns'     => 'WorkspaceMailAway',
+            'summary'     => 'Your own "I am away"',
+            'description' => 'The days the owner of the application said they are away, as the "I am away" part of My e-mail settings keeps them: start and end (YYYY-MM-DD, in their own time zone), the text a sender writing again in a conversation they hold gets once, and the stand-in who holds a conversation given to them meanwhile. All null when none is set or the range is over; away_today says whether today is in it. 503 before the database is updated.',
+            'params'      => array(),
+        ),
+
+        array(
+            'id'          => 'workspace.mail_away.set',
+            'method'      => 'POST',
+            'path'        => '/workspace/mail/away',
+            'scope'       => 'workspace:write',
+            'handler'     => 'ws_api_mail_away_set',
+            'dry_run'     => true,
+            'mcp'         => false,
+            'returns'     => 'WorkspaceMailAway',
+            'summary'     => 'Set or clear your own "I am away"',
+            'description' => 'Replaces the person\'s away range whole, as Save in My e-mail settings does: start, end, text and stand_in_id; no start clears it. The days stand as an all-day "Away" plan on My calendar for the whole team. The text is sent in the person\'s name later, so it is their own: only a team devices session (a Bearer token from POST /auth/login) may set it; an application key and an OAuth connection are refused with 403, and this is no MCP tool.',
+            'details'     => 'end left out is the first day. A range is at most ' . WS_MAIL_AWAY_DAYS . ' days and its last day not past (422 on end); text is required with a start (422 on text); stand_in_id is another team member, 0 or null for nobody (422 on stand_in_id). The answer is GET /workspace/mail/away\'s.',
+            'params'      => array(
+                array('name' => 'start', 'in' => 'body', 'type' => 'string', 'max_length' => 10, 'description' => 'The first day, YYYY-MM-DD; empty or left out clears the range.'),
+                array('name' => 'end', 'in' => 'body', 'type' => 'string', 'max_length' => 10, 'description' => 'The last day, YYYY-MM-DD; left out, the first day.'),
+                array('name' => 'text', 'in' => 'body', 'type' => 'string', 'max_length' => WS_MAIL_AUTO_REPLY_MAX, 'description' => 'The answer a sender gets once, plain text.'),
+                array('name' => 'stand_in_id', 'in' => 'body', 'type' => 'int', 'min' => 0, 'nullable' => true, 'description' => 'The team member who holds a conversation given to the person while they are away; 0 or null for nobody.'),
             ),
         ),
     );
+}
+
+/**
+ * The remind_days parameter of an answer or a new mail sent through the API.
+ *
+ * @return array route param
+ */
+function ws_api_mail_remind_days_param()
+{
+    return array('name' => 'remind_days', 'in' => 'body', 'type' => 'int', 'min' => 0, 'max' => 7,
+        'description' => 'Remind me if no answer comes: 1, 3 or 7 days from the sending; 0 or left out for none, anything else 422. With no mail from the customer by then the person gets an inbox line (mail_no_answer).');
 }
 
 /**
@@ -220,11 +312,18 @@ function ws_api_mail_file_ids_param($draft)
  *                                 before the read marks are kept
  * @param array      $files        mail id => its kept files (ws_api_mail_files_map())
  * @param int        $text_max     characters of each mail's text kept; 0 whole
+ * @param int        $resolve      its box's resolve-by hours (ws_mail_resolve_hours())
+ * @param int        $remind_at    the owner's Remind me later time, 0 for none
  * @return array
  */
-function ws_api_mail_conversation_present($conversation, $hours, $now, $items = null, $unread = null, $files = array(), $text_max = 0)
+function ws_api_mail_conversation_present($conversation, $hours, $now, $items = null, $unread = null, $files = array(), $text_max = 0, $resolve = 0, $remind_at = 0)
 {
     $due = ws_mail_first_reply_due($conversation, $hours);
+    // The priority and source columns come with step 11.0.288; a row read
+    // before it has neither.
+    $ready = array_key_exists('priority', $conversation);
+    $source = $ready ? (string) ($conversation['source'] ?? 'mail') : '';
+    $source = in_array($source, ws_mail_sources(), true) ? $source : 'mail';
     $mails = null;
 
     if ($items !== null) {
@@ -250,8 +349,15 @@ function ws_api_mail_conversation_present($conversation, $hours, $now, $items = 
         'contact_id'         => ((int) $conversation['contact_id'] > 0) ? (int) $conversation['contact_id'] : null,
         'status'             => (string) $conversation['status'],
         'assignee_id'        => ((int) $conversation['assignee_id'] > 0) ? (int) $conversation['assignee_id'] : null,
+        'priority'           => $ready ? ws_mail_priority_of($conversation) : null,
+        'source'             => $ready ? $source : null,
+        // The support form record or the live chat it came from.
+        'source_id'          => ($ready && in_array($source, array('form', 'chat'), true) && ((int) ($conversation['source_id'] ?? 0) > 0)) ? (int) $conversation['source_id'] : null,
         'first_reply_due_at' => api_time($due),
         'overdue'            => ws_mail_first_reply_overdue($conversation, $hours, $now),
+        'resolve_by_at'      => api_time(ws_mail_resolve_due($conversation, $resolve)),
+        'resolve_overdue'    => ws_mail_resolve_overdue($conversation, $resolve, $now),
+        'remind_at'          => api_time(max(0, (int) $remind_at)),
         'first_in_at'        => api_time($conversation['first_in_at']),
         'first_reply_at'     => api_time($conversation['first_reply_at']),
         'last_in_at'         => api_time($conversation['last_in_at']),
@@ -278,8 +384,14 @@ function ws_api_mail_conversation_schema()
         'contact_id'         => 'integer?',
         'status'             => 'string',
         'assignee_id'        => 'integer?',
+        'priority'           => 'integer?',
+        'source'             => 'string?',
+        'source_id'          => 'integer?',
         'first_reply_due_at' => 'datetime?',
         'overdue'            => 'boolean',
+        'resolve_by_at'      => 'datetime?',
+        'resolve_overdue'    => 'boolean',
+        'remind_at'          => 'datetime?',
         'first_in_at'        => 'datetime?',
         'first_reply_at'     => 'datetime?',
         'last_in_at'         => 'datetime?',
@@ -518,6 +630,48 @@ function ws_api_mail_box_hours()
 }
 
 /**
+ * Each box's resolve-by target (a support box's "Resolve within (hours)").
+ *
+ * @return array box id => hours
+ */
+function ws_api_mail_box_resolve_hours()
+{
+    $hours = array();
+
+    foreach ((array) db_items("SELECT id, settings FROM ws_mail_boxes") as $box) {
+        $hours[(int) $box['id']] = ws_mail_resolve_hours($box);
+    }
+
+    return $hours;
+}
+
+/**
+ * The owner's waiting Remind me later times on some conversations.
+ *
+ * @param int   $user_id
+ * @param int[] $conversation_ids
+ * @return array conversation id => due time
+ */
+function ws_api_mail_remind_map($user_id, $conversation_ids)
+{
+    $ids = array_values(array_filter(array_map('intval', (array) $conversation_ids)));
+
+    if (!$ids || !function_exists('ws_mail_remind_ready') || !ws_mail_remind_ready()) {
+        return array();
+    }
+
+    $out = array();
+
+    foreach ((array) db_items("SELECT conversation_id, due_at FROM ws_mail_reminders
+        WHERE user_id = '" . (int) $user_id . "' AND kind = '" . WS_MAIL_REMIND_LATER . "' AND woken_at = 0
+        AND conversation_id IN (" . implode(',', $ids) . ")") as $row) {
+        $out[(int) $row['conversation_id']] = (int) $row['due_at'];
+    }
+
+    return $out;
+}
+
+/**
  * Each box's transport (ws_mail_boxes.transport).
  *
  * @return array box id => transport
@@ -567,11 +721,14 @@ function ws_api_mail_conversation_answer($conversation, $text_max = 0)
 
     $items = ws_api_mail_items_order($items);
 
-    $unread = ws_api_mail_unread_map((int) ws_api_viewer()['id'], array((int) $conversation['id']));
+    $owner_id = (int) ws_api_viewer()['id'];
+    $unread = ws_api_mail_unread_map($owner_id, array((int) $conversation['id']));
+    $remind = ws_api_mail_remind_map($owner_id, array((int) $conversation['id']));
     $conversation['transport'] = ws_api_mail_box_transports()[(int) $conversation['box_id']] ?? '';
 
     return ws_api_mail_conversation_present($conversation, ws_mail_conversation_reply_hours($conversation, (int) (ws_api_mail_box_hours()[(int) $conversation['box_id']] ?? 0)), time(), $items,
-        $unread[(int) $conversation['id']] ?? null, ws_api_mail_files_map(array_column($items, 'id')), $text_max);
+        $unread[(int) $conversation['id']] ?? null, ws_api_mail_files_map(array_column($items, 'id')), $text_max,
+        (int) (ws_api_mail_box_resolve_hours()[(int) $conversation['box_id']] ?? 0), (int) ($remind[(int) $conversation['id']] ?? 0));
 }
 
 /**
@@ -636,8 +793,14 @@ function ws_api_mail_list_filters($params)
         'box'    => isset($params['box_id']) ? (string) (int) $params['box_id'] : '',
         'transport' => (string) ($params['transport'] ?? ''),
         'q'      => (string) ($params['q'] ?? ''),
+        'priority' => isset($params['priority']) ? (string) (int) $params['priority'] : '',
     ));
     $filters['unread'] = !empty($params['unread']);
+
+    // Before the upgrade added the column there is no priority to narrow by.
+    if (!function_exists('ws_mail_priority_ready') || !ws_mail_priority_ready()) {
+        $filters['priority'] = 0;
+    }
 
     return $filters;
 }
@@ -752,14 +915,18 @@ function ws_api_mail_conversations_list($params)
     }
 
     $hours = ws_api_mail_box_hours();
+    $resolve = ws_api_mail_box_resolve_hours();
     $transports = ws_api_mail_box_transports();
     $now = time();
     $unread = ws_api_mail_unread_map((int) $viewer['id'], array_column($rows, 'id'));
+    // A search finds a conversation set aside, which then names its time.
+    $remind = ws_api_mail_remind_map((int) $viewer['id'], array_column($rows, 'id'));
     $out = array();
 
     foreach ($rows as $row) {
         $row['transport'] = $transports[(int) $row['box_id']] ?? '';
-        $out[] = ws_api_mail_conversation_present($row, ws_mail_conversation_reply_hours($row, (int) ($hours[(int) $row['box_id']] ?? 0)), $now, null, $unread[(int) $row['id']] ?? null);
+        $out[] = ws_api_mail_conversation_present($row, ws_mail_conversation_reply_hours($row, (int) ($hours[(int) $row['box_id']] ?? 0)), $now, null, $unread[(int) $row['id']] ?? null,
+            array(), 0, (int) ($resolve[(int) $row['box_id']] ?? 0), (int) ($remind[(int) $row['id']] ?? 0));
     }
 
     api_ok_list($out, $limit, $next);
@@ -820,7 +987,7 @@ function ws_api_mail_conversations_get($params)
  *
  * @param array $params
  * @param int   $owner_id
- * @return array status, assign
+ * @return array status, assign, priority (only when sent)
  */
 function ws_api_mail_conversation_changes($params, $owner_id)
 {
@@ -831,6 +998,10 @@ function ws_api_mail_conversation_changes($params, $owner_id)
         $changes['assign'] = ($assignee <= 0) ? 'none' : (($assignee === (int) $owner_id) ? 'me' : (string) $assignee);
     }
 
+    if (isset($params['priority']) && ($params['priority'] !== '')) {
+        $changes['priority'] = (string) (int) $params['priority'];
+    }
+
     return $changes;
 }
 
@@ -839,6 +1010,13 @@ function ws_api_mail_conversations_update($params)
     $viewer = ws_api_viewer();
     $conversation = ws_api_mail_conversation_or_404($viewer, $params['id']);
     $changes = ws_api_mail_conversation_changes($params, (int) $viewer['id']);
+
+    // The check drops a priority while its column is missing; asked for,
+    // that is said rather than answered as nothing to change.
+    if (isset($changes['priority']) && !ws_mail_priority_ready()) {
+        api_fail(503, 'service_unavailable', lang('The database has to be updated first.'));
+    }
+
     $checked = ws_mail_conversation_check($viewer, (int) $conversation['id'], $changes);
 
     if (!$checked['ok']) {
@@ -854,6 +1032,10 @@ function ws_api_mail_conversations_update($params)
 
             case 'assignee':
                 api_fail_validation(ws_mail_conversation_error_text('assignee'), 'assignee_id');
+                break;
+
+            case 'priority':
+                api_fail_validation(ws_mail_conversation_error_text('priority'), 'priority');
                 break;
         }
 
@@ -906,6 +1088,7 @@ function ws_api_mail_conversations_reply($params)
     $conversation = ws_api_mail_conversation_or_404($viewer, $params['id']);
 
     ws_api_mail_send_gate((int) $conversation['box_id']);
+    $remind_days = ws_api_mail_remind_days_or_fail($params);
     $html = (string) ($params['html'] ?? '');
     $file_ids = (array) ($params['file_ids'] ?? array());
     $text = ws_mail_text_or_html((string) ($params['text'] ?? ''), $html);
@@ -917,12 +1100,12 @@ function ws_api_mail_conversations_reply($params)
             api_fail_validation(lang('A WhatsApp answer is plain text, without HTML or files.'), ($html !== '') ? 'html' : 'file_ids');
         }
 
-        ws_api_mail_phone_reply($viewer, $conversation, $text);
+        ws_api_mail_phone_reply($viewer, $conversation, $text, $remind_days);
     }
 
     // HTML or files: the card drawer's path through the mail queue.
     if (($html !== '') || $file_ids) {
-        ws_api_mail_reply_queued($viewer, $conversation, $text, $html, $file_ids);
+        ws_api_mail_reply_queued($viewer, $conversation, $text, $html, $file_ids, $remind_days);
     }
 
     $checked = ws_mail_reply_check($viewer, (int) $conversation['id'], $text);
@@ -957,6 +1140,8 @@ function ws_api_mail_conversations_reply($params)
     $answer = ws_api_mail_present($item);
     $answer['copy_kept'] = ((string) ($sent['copy'] ?? '') !== 'failed');
 
+    ws_api_mail_no_answer($viewer, (int) $sent['item_id'], (int) $conversation['id'], $remind_days);
+
     ws_api_log(lang(array('string' => 'E-mail sent from the Workspace to {var:1}', 'vars' => (string) $conversation['customer_email'])));
 
     api_ok($answer, 201);
@@ -973,8 +1158,9 @@ function ws_api_mail_conversations_reply($params)
  * @param string $text         ws_mail_text_or_html()'s
  * @param string $html
  * @param int[]  $file_ids
+ * @param int    $remind_days Remind me if no answer comes, 0 for none
  */
-function ws_api_mail_reply_queued($viewer, $conversation, $text, $html, $file_ids)
+function ws_api_mail_reply_queued($viewer, $conversation, $text, $html, $file_ids, $remind_days = 0)
 {
     $files = ws_api_mail_files_or_fail($viewer, $file_ids, 'file_ids');
     $sent = ws_api_mail_send_checked($viewer, array('conversation_id' => (int) $conversation['id'], 'cc' => '', 'bcc' => '',
@@ -984,6 +1170,8 @@ function ws_api_mail_reply_queued($viewer, $conversation, $text, $html, $file_id
     if (!is_array($item) || !$item) {
         api_fail(500, 'server_error', lang('The answer could not be sent.'));
     }
+
+    ws_api_mail_no_answer($viewer, (int) $item['id'], (int) $conversation['id'], $remind_days);
 
     api_ok(ws_api_mail_present($item, ws_api_mail_files_map(array((int) $item['id']))[(int) $item['id']] ?? array()), 201);
 }
@@ -1078,8 +1266,9 @@ function ws_api_mail_phone_reply_check($viewer, $conversation, $text, $now)
  * @param array  $viewer
  * @param array  $conversation ws_mail_conversations row
  * @param string $text
+ * @param int    $remind_days Remind me if no answer comes, 0 for none
  */
-function ws_api_mail_phone_reply($viewer, $conversation, $text)
+function ws_api_mail_phone_reply($viewer, $conversation, $text, $remind_days = 0)
 {
     $checked = ws_api_mail_phone_reply_check($viewer, $conversation, $text, time());
 
@@ -1104,6 +1293,8 @@ function ws_api_mail_phone_reply($viewer, $conversation, $text)
     if (!is_array($item) || !$item) {
         api_fail(500, 'server_error', lang('The answer could not be sent.'));
     }
+
+    ws_api_mail_no_answer($viewer, (int) $item['id'], (int) $conversation['id'], $remind_days);
 
     ws_api_log(lang(array('string' => 'WhatsApp answer sent from the Workspace to {var:1}', 'vars' => '+' . (string) $conversation['customer_phone'])));
 
@@ -1136,6 +1327,7 @@ function ws_api_mail_messages_send($params)
     $viewer = ws_api_viewer();
 
     ws_api_mail_send_gate((int) ($params['box_id'] ?? 0));
+    $remind_days = ws_api_mail_remind_days_or_fail($params);
 
     if (!ws_mail_send_ready()) {
         api_fail(503, 'service_unavailable', lang('The database has to be updated first.'));
@@ -1144,7 +1336,216 @@ function ws_api_mail_messages_send($params)
     $files = ws_api_mail_files_or_fail($viewer, (array) ($params['file_ids'] ?? array()), 'file_ids');
     $sent = ws_api_mail_send_checked($viewer, ws_api_mail_new_mail($params, $files));
 
+    ws_api_mail_no_answer($viewer, (int) ($sent['item_id'] ?? 0), (int) $sent['conversation_id'], $remind_days);
+
     api_ok(ws_api_mail_conversation_answer(ws_api_mail_conversation_or_404($viewer, $sent['conversation_id'])), 201);
+}
+
+/**
+ * Remind me if no answer comes as the API takes it: 0 for none, else 1, 3
+ * or 7 days; false for any other value. Pure.
+ *
+ * @param mixed $value remind_days, null when not sent
+ * @return int|false
+ */
+function ws_api_mail_remind_days($value)
+{
+    if (($value === null) || ($value === '') || ((int) $value === 0)) {
+        return 0;
+    }
+
+    $days = ws_mail_no_answer_days($value);
+
+    return ($days > 0) ? $days : false;
+}
+
+/**
+ * The remind_days sent, or a 422 on it before anything is checked or sent.
+ *
+ * @param array $params
+ * @return int days, 0 for none
+ */
+function ws_api_mail_remind_days_or_fail($params)
+{
+    $days = ws_api_mail_remind_days($params['remind_days'] ?? null);
+
+    if ($days === false) {
+        api_fail_validation(lang('Choose 1, 3 or 7 days, or 0 for no reminder.'), 'remind_days');
+    }
+
+    return (int) $days;
+}
+
+/**
+ * Remind me if no answer comes, for the person, after a mail was written
+ * (ws_mail_no_answer_set(), as the panel's Reply by e-mail and New e-mail).
+ *
+ * @param array $viewer
+ * @param int   $item_id
+ * @param int   $conversation_id
+ * @param int   $days
+ */
+function ws_api_mail_no_answer($viewer, $item_id, $conversation_id, $days)
+{
+    if (((int) $days > 0) && ((int) $item_id > 0) && function_exists('ws_mail_no_answer_set')) {
+        ws_mail_no_answer_set($viewer, array('item_id' => (int) $item_id, 'conversation_id' => (int) $conversation_id), (int) $days, time());
+    }
+}
+
+/**
+ * How a refused reminder is told: the time's own words on at, 503 before
+ * the upgrade, a channel no longer read 404. Pure.
+ *
+ * @param string $error ws_mail_remind_check() error
+ * @return array status, code, field
+ */
+function ws_api_mail_remind_refusal($error)
+{
+    switch ((string) $error) {
+        case 'ready':
+            return array('status' => 503, 'code' => 'service_unavailable', 'field' => null);
+
+        case 'access':
+            return array('status' => 404, 'code' => 'not_found', 'field' => null);
+
+        case 'choice':
+            return array('status' => 422, 'code' => 'validation_failed', 'field' => 'when');
+    }
+
+    return array('status' => 422, 'code' => 'validation_failed', 'field' => 'at');
+}
+
+/**
+ * Sets or cancels the person's Remind me later through the pane's check,
+ * stops a dry run, keeps it and answers the conversation.
+ *
+ * @param array  $params
+ * @param string $choice hour | morning | week | at | cancel
+ */
+function ws_api_mail_remind_apply($params, $choice)
+{
+    $viewer = ws_api_viewer();
+
+    ws_api_person_only(lang('Only the person, signed in on a device, can set their own reminders; an application key cannot do it for them.'));
+
+    $conversation = ws_api_mail_conversation_or_404($viewer, $params['id']);
+    $zone = ws_mail_away_timezone((int) $viewer['id']);
+    // A moment sent is written in the person's zone, so the typed time's
+    // limits hold for it.
+    $value = (($choice === 'at') && isset($params['at']) && is_numeric($params['at'])) ? ws_mail_remind_local((int) $params['at'], $zone) : '';
+    $now = time();
+    $checked = ws_mail_remind_check($viewer, (int) $conversation['id'], $choice, $value, $zone, $now);
+
+    if (!$checked['ok']) {
+        $refusal = ws_api_mail_remind_refusal($checked['error']);
+        api_fail($refusal['status'], $refusal['code'], $checked['text'], $refusal['field']);
+    }
+
+    api_dry_run_stop('updated', 'workspace_mail_conversation', array('id' => (int) $conversation['id'], 'fields' => array('remind_at'), 'remind_at' => api_time($checked['at'])));
+
+    ws_mail_remind_write((int) $viewer['id'], $checked, $now);
+
+    api_ok(ws_api_mail_conversation_answer($conversation));
+}
+
+function ws_api_mail_conversations_remind($params)
+{
+    ws_api_mail_remind_apply($params, (string) ($params['when'] ?? ''));
+}
+
+function ws_api_mail_conversations_remind_cancel($params)
+{
+    ws_api_mail_remind_apply($params, 'cancel');
+}
+
+/**
+ * The person's away range as the API gives it. Pure.
+ *
+ * @param array|null $away  ws_mail_away_offer()
+ * @param string     $today the person's today, Y-m-d
+ * @return array start, end, text, stand_in_id, away_today
+ */
+function ws_api_mail_away_present($away, $today)
+{
+    $set = is_array($away);
+
+    return array(
+        'start'       => $set ? (string) $away['start'] : null,
+        'end'         => $set ? (string) $away['end'] : null,
+        'text'        => $set ? (string) $away['text'] : null,
+        'stand_in_id' => ($set && ((int) $away['stand_in'] > 0)) ? (int) $away['stand_in'] : null,
+        'away_today'  => $set && ws_mail_away_on($away, $today),
+    );
+}
+
+// What ws_api_mail_away_present() returns.
+function ws_api_mail_away_schema()
+{
+    return array(
+        'start'       => 'string?',
+        'end'         => 'string?',
+        'text'        => 'string?',
+        'stand_in_id' => 'integer?',
+        'away_today'  => 'boolean',
+    );
+}
+
+/**
+ * The owner's range as it stands now.
+ *
+ * @param int $user_id
+ * @return array ws_api_mail_away_present()
+ */
+function ws_api_mail_away_answer($user_id)
+{
+    return ws_api_mail_away_present(ws_mail_away_offer((int) $user_id), ws_mail_away_today(ws_mail_away_timezone((int) $user_id), time()));
+}
+
+function ws_api_mail_away_get($params)
+{
+    $viewer = ws_api_viewer();
+
+    if (!ws_mail_away_ready()) {
+        api_fail(503, 'service_unavailable', lang('The database has to be updated first.'));
+    }
+
+    api_ok(ws_api_mail_away_answer((int) $viewer['id']));
+}
+
+// The text goes out later in the person's name: their team devices session
+// only, and the drawer's check is made first so a dry run meets the same
+// refusals.
+function ws_api_mail_away_set($params)
+{
+    ws_api_own_words_only(lang('Only the person\'s own team devices session (POST /auth/login) can set when they are away; an application key or an OAuth connection cannot do it for them.'));
+
+    $viewer = ws_api_viewer();
+
+    if (!ws_mail_away_ready()) {
+        api_fail(503, 'service_unavailable', lang('The database has to be updated first.'));
+    }
+
+    $stand_in = (int) ($params['stand_in_id'] ?? 0);
+    $checked = ws_mail_away_save_check($viewer, array(
+        'away_start'    => (string) ($params['start'] ?? ''),
+        'away_end'      => (string) ($params['end'] ?? ''),
+        'away_text'     => (string) ($params['text'] ?? ''),
+        'away_stand_in' => ($stand_in > 0) ? (string) $stand_in : '',
+    ));
+
+    if (!$checked['ok']) {
+        if ((string) $checked['field'] === '') {
+            api_fail(403, 'forbidden', $checked['error']);
+        }
+
+        api_fail_validation($checked['error'], ((string) $checked['field'] === 'stand_in') ? 'stand_in_id' : (string) $checked['field']);
+    }
+
+    api_dry_run_stop('updated', 'workspace_mail_away', ws_api_mail_away_present($checked['away'], $checked['today']));
+
+    ws_mail_away_write($viewer, $checked['away'], $checked['today']);
+
+    api_ok(ws_api_mail_away_answer((int) $viewer['id']));
 }
 
 /**
