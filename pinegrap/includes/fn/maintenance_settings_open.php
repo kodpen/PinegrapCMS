@@ -95,7 +95,10 @@ function pg_maintenance_settings_development($on, $config)
 {
     $lines = '';
 
+    // The lead keeps the lines from reading as the site's state while the
+    // switch is off ("The file integrity check is off.").
     foreach (array(
+        lang('While it is on:'),
         lang('Scripts and styles are served from their sources.'),
         lang('The file integrity check is off.'),
         lang('No security alert is sent.'),

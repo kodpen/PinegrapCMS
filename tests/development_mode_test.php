@@ -139,8 +139,14 @@ function test_development_mode_switch_row()
 	pg_assert_contains('name="development_mode_card"', $off, 'the card\'s mark for the save');
 	pg_assert_same(false, strpos($off, 'checked'), 'off');
 	pg_assert_same(false, strpos($off, 'disabled'), 'free');
-	pg_assert_same(4, substr_count($off, 'pg-field-help'), 'four quiet lines');
+	pg_assert_same(5, substr_count($off, 'pg-field-help'), 'a lead and four quiet lines');
 	pg_assert_contains('No security alert is sent.', $off, 'says what it silences');
+
+	// Read under a switch that is off, the lines must not state that the
+	// integrity check is off now: a lead says they hold while it is on.
+	$lead = strpos($off, 'While it is on:');
+	pg_assert_true($lead !== false, 'a lead line');
+	pg_assert_true($lead < strpos($off, 'The file integrity check is off.'), 'before what it changes');
 
 	$on = pg_maintenance_settings_development(true, false);
 	pg_assert_contains('checked="checked"', $on, 'on');
