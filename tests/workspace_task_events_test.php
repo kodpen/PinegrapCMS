@@ -149,4 +149,13 @@ function test_workspace_task_events_announcing_places()
 	pg_assert_contains("ws_task_updated_announce(\$task['id'], ws_task_changed_names(\$task, \$clean))", ws_task_events_test_source('includes/workspace/tasks.php'), 'a task update');
 	pg_assert_contains("array('blocked_by')", ws_task_events_test_source('includes/workspace/task_links.php'), 'the tasks it waits for');
 	pg_assert_contains("array('cover')", ws_task_events_test_source('includes/fn/ws_task_files.php'), 'the cover');
+	pg_assert_contains("array('ticks')", ws_task_events_test_source('includes/workspace/task_work.php'), 'a tick');
+
+	$labels = ws_task_events_test_source('includes/workspace/labels.php');
+
+	foreach (array("'label', 'created'", "'label', 'updated'", "'label', \$archive ? 'archived' : 'restored'") as $needle) {
+		pg_assert_contains($needle, $labels, 'a label ' . $needle);
+	}
+
+	pg_assert_contains("ws_board_changed_announce(\$channel_id, 'field', \$done[\$action]", ws_task_events_test_source('includes/workspace/task_fields.php'), 'a task field');
 }

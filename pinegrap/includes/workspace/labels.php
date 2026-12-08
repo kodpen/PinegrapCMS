@@ -440,7 +440,10 @@ function ws_label_save($viewer, $data, $label = null, $channel_id = 0)
         db("INSERT INTO ws_labels (channel_id, name, tone, position, archived_at, created_by, created_at)
             VALUES ('" . (int) $check['channel_id'] . "', '" . e($sets['name']) . "', '" . e($sets['tone']) . "', '" . $position . "', 0, '" . (int) $viewer['id'] . "', '" . time() . "')");
 
-        return $check + array('id' => (int) mysqli_insert_id(db::$con));
+        $new_id = (int) mysqli_insert_id(db::$con);
+        ws_board_changed_announce($check['channel_id'], 'label', 'created', $new_id, $viewer['id']);
+
+        return $check + array('id' => $new_id);
     }
 
     $parts = array();
@@ -451,6 +454,7 @@ function ws_label_save($viewer, $data, $label = null, $channel_id = 0)
 
     if (!empty($parts)) {
         db("UPDATE ws_labels SET " . implode(', ', $parts) . " WHERE id = '" . (int) $label['id'] . "'");
+        ws_board_changed_announce($label['channel_id'], 'label', 'updated', $label['id'], $viewer['id']);
     }
 
     return $check + array('id' => (int) $label['id']);
@@ -500,6 +504,7 @@ function ws_label_archive($viewer, $label, $archive = true, $write = true)
 
     if ($write && ($archive !== $archived)) {
         db("UPDATE ws_labels SET archived_at = '" . ($archive ? time() : 0) . "' WHERE id = '" . (int) $label['id'] . "'");
+        ws_board_changed_announce($channel_id, 'label', $archive ? 'archived' : 'restored', $label['id'], $viewer['id']);
     }
 
     return array('ok' => true, 'status' => 200, 'error' => '', 'field' => '', 'channel_id' => $channel_id);

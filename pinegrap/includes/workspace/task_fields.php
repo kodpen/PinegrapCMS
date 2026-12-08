@@ -675,6 +675,12 @@ function ws_task_field_write($viewer, $channel, $action, $field = null, $data = 
 
     ws_task_fields($channel_id, true);
 
+    $done = array('add' => 'created', 'change' => 'updated', 'move' => 'moved', 'delete' => 'deleted');
+
+    if (isset($done[$action])) {
+        ws_board_changed_announce($channel_id, 'field', $done[$action], $id, $viewer['id']);
+    }
+
     return $check + array('id' => $id);
 }
 

@@ -297,7 +297,14 @@ function ws_task_check_set($viewer, $task, $item, $checked)
         VALUES ('" . (int) $task['id'] . "', '" . (int) $item . "', '" . ($checked ? 1 : 0) . "', '" . (int) $viewer['id'] . "', '" . time() . "')
         ON DUPLICATE KEY UPDATE checked = VALUES(checked), user_id = VALUES(user_id), updated_at = VALUES(updated_at)");
 
+    // A tick that changed something (1 a new row, 2 a row changed).
+    $ticked = (mysqli_affected_rows(db::$con) > 0);
+
     ws_task_progress_refresh($task['id']);
+
+    if ($ticked) {
+        ws_task_updated_announce($task['id'], array('ticks'));
+    }
 
     return array('ok' => true, 'error' => '', 'field' => '');
 }
