@@ -82526,13 +82526,24 @@ const StyleDesigner = (function () {
         var lists = document.getElementById('sd-theme-drawer-lists');
         if (!box || !lists) return;
         var kind = _sdThemeBuilderState.look ? 'look' : (_sdThemeBuilderState.palette ? 'palette' : '');
-        var was = !box.hidden;
+        var was = box.hidden ? '' : (box.getAttribute('data-sd-kind') || '');
+        // The focus in the builder, or fallen to the page from its Save
+        // button, disabled while the request runs.
+        var act = document.activeElement;
+        var had = !act || act === document.body || box.contains(act);
         box.hidden = !kind;
         lists.hidden = !!kind;
+        box.setAttribute('data-sd-kind', kind);
         if (!kind) {
             box.innerHTML = '';
             // The picker learns a look or palette saved meanwhile.
             if (was && _sdThemeDrawer.picker) _sdThemeDrawerMount();
+            // The builder's button the focus was on is gone: the focus goes
+            // to the worn card of its kind, else to its dashed tile.
+            if (was && had) {
+                var to = lists.querySelector('.pgtp-grid-' + (was === 'look' ? 'looks' : 'pals') + ' [aria-checked="true"]') || lists.querySelector('[data-pgtp-new="' + was + '"]');
+                if (to) to.focus();
+            }
             return;
         }
         box.innerHTML = '<button type="button" class="pg-button pg-button-sm pg-button-quiet mb-3" data-th-act="' + (kind === 'look' ? 'look-cancel' : 'pal-cancel') + '">' +
