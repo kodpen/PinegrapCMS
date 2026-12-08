@@ -505,6 +505,33 @@ function ws_mail_no_answer_badge_html()
 }
 
 /**
+ * How a reminder line names its conversation: an e-mail by its subject
+ * ("(no subject)" without one), the customer under it; a WhatsApp or SMS
+ * conversation, which has no subject, by the customer's name with the
+ * number under it, or by the number alone. Pure but for the words.
+ *
+ * @param array|null $conversation ws_mail_conversations row, null when gone
+ * @return array subject (after "Reminder: "), body
+ */
+function ws_mail_remind_line($conversation)
+{
+    $conversation = is_array($conversation) ? $conversation : array();
+    $subject = trim((string) ($conversation['subject'] ?? ''));
+    $name = trim((string) ($conversation['customer_name'] ?? ''));
+    $email = (string) ($conversation['customer_email'] ?? '');
+    $number = ((string) ($conversation['customer_phone'] ?? '') !== '') ? '+' . (string) $conversation['customer_phone'] : '';
+
+    if (($subject === '') && ($email === '') && ($number !== '')) {
+        return ($name !== '') ? array('subject' => $name, 'body' => $number) : array('subject' => $number, 'body' => '');
+    }
+
+    return array(
+        'subject' => ($subject !== '') ? $subject : lang('(no subject)'),
+        'body'    => ($name !== '') ? $name : $email,
+    );
+}
+
+/**
  * What a reminder line says (ws_inbox_describe()): "Reminder: subject", or
  * "No answer yet: subject" for mail_no_answer, opening the conversation on
  * the E-mails screen.
@@ -515,19 +542,19 @@ function ws_mail_no_answer_badge_html()
  */
 function ws_mail_remind_describe($row, $base)
 {
+    // Every column: customer_phone is there only from step 11.0.199 on.
     $conversation = ((int) $row['message_id'] > 0)
-        ? db_item("SELECT id, subject, customer_name, customer_email FROM ws_mail_conversations WHERE message_id = '" . (int) $row['message_id'] . "' LIMIT 1")
+        ? db_item("SELECT * FROM ws_mail_conversations WHERE message_id = '" . (int) $row['message_id'] . "' LIMIT 1")
         : null;
-    $subject = is_array($conversation) ? (string) $conversation['subject'] : '';
-    $customer = is_array($conversation) ? ((trim((string) $conversation['customer_name']) !== '') ? (string) $conversation['customer_name'] : (string) $conversation['customer_email']) : '';
-
-    $subject = ($subject !== '') ? $subject : lang('(no subject)');
+    $conversation = is_array($conversation) && $conversation ? $conversation : null;
+    $line = ws_mail_remind_line($conversation);
+    $subject = $line['subject'];
 
     return array(
         'title' => ((string) ($row['kind'] ?? '') === 'mail_no_answer')
             ? lang(array('string' => 'No answer yet: {var:1}', 'vars' => $subject))
             : lang(array('string' => 'Reminder: {var:1}', 'vars' => $subject)),
-        'body'  => $customer,
+        'body'  => $line['body'],
         'url'   => $base . 'messages_mail.php' . (is_array($conversation) ? '?conversation=' . (int) $conversation['id'] : ''),
         'icon'  => ((string) ($row['kind'] ?? '') === 'mail_no_answer') ? 'bi-hourglass-split' : 'bi-alarm',
     );
