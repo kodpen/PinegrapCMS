@@ -1,6 +1,6 @@
 ---
 name: mail-api-later-blocks-signature
-description: Mail over the API since GO8 (#PRNUM): send_at on a reply or new mail, the mail's send_at, cancel-send; a sender blocked and the block list; the person's own signature read and set (no tool)
+description: Mail over the API since GO8 (#14550): send_at on a reply or new mail, the mail's send_at, cancel-send; a sender blocked and the block list; the person's own signature read and set (no tool)
 ---
 
 ## How is a mail sent later?
