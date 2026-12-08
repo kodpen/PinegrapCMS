@@ -3015,6 +3015,9 @@ function pg_cf_validation_script()
          . 'var textOf=function(cs){for(var i=0;i<cs.length;i++){var ids=(cs[i].getAttribute("aria-describedby")||"").split(/\s+/);'
          . 'for(var j=0;j<ids.length;j++){var e=ids[j]?document.getElementById(ids[j]):null;if(e&&e.classList.contains("invalid-feedback"))return e;}}return null;};'
          . 'var place=function(cs,fb){var c=cs[cs.length-1],t=(c.type||"").toLowerCase(),p=c.parentElement,n=c.nextElementSibling;'
+         // A date or time field's posted input is hidden behind the box
+         // people type in (pg_fields.js): the text goes after the box.
+         . 'if(n&&c.classList.contains("pg-field-native")){c=n;n=c.nextElementSibling;}'
          . 'if(p&&(t==="checkbox"||t==="radio")&&p.classList.contains("form-check")){p.appendChild(fb);return;}'
          . 'if(p&&p.classList.contains("input-group")){p.classList.add("has-validation");p.appendChild(fb);return;}'
          . '((n&&n.tagName==="LABEL")?n:c).insertAdjacentElement("afterend",fb);};'
