@@ -997,6 +997,7 @@
 - translations-screen-overview.md: The Translations screen (translations.php) as a whole: what it is, the rules of its 2026-11 redraw, its parts by label and which memory file holds each [decision: here]
 - translations-screen-reload-messages.md: Translations screen (translations.php): which messages survive the reload after an update, a scan, a bulk action or the automation dialog, and what the Site Log says for a language translated by hand
 - translations-screen-row.md: Translations screen row (TS2): the grid, the box, the state column with "Suspicious" on its own line, "Details" read on opening, the refusal under the box, Ctrl+Enter and Alt+Up/Down
+- translations-screen-scope-count.md: Translations screen (translations.php, translations.js): which rail counts a row's save moves on the screen, and why a page's count moves only for its own texts
 - translations-screen-selection.md: Translations screen selection (TS3): a tick on every row, "Select all on this page", the bar with Approve, Translate again, Keep as in the source and approve, Clear, and the "Translate again" dialog
 - translations-screen-text-language.md: Translations screen (translations.php): which elements carry lang and dir="rtl" so screen readers and right-to-left translators get the text's own language
 - translations-screen-today.md: Census of the Translations screen before its redraw (2026-11-27): its views, every control, a text's states, what runs by itself, what the API reaches, and the faults the redraw answers

@@ -20,7 +20,7 @@ description: Generated from the module field of the memory files: each includes/
 - `activitypub_settings`: [[settings-fediverse]]
 - `ad_click_ids`: [[ad-conversions-click-ids]]
 - `ad_conversions`: [[ad-conversions-counter-sales]], [[ad-conversions-phone]], [[ad-conversions-privacy]], [[ad-conversions-queue]], [[ad-conversions-visitor-events]]
-- `ad_conversions_ga4`: [[ad-conversions-ga4]], [[ga4-mp-facts]]
+- `ad_conversions_ga4`: [[ad-conversions-ga4]], [[bug-hunt-areas-ad-conversions-ga4-log]], [[ga4-mp-facts]]
 - `ad_conversions_log`: [[ad-conversions-log]]
 - `ad_conversions_meta`: [[ad-conversions-meta]], [[ad-conversions-meta-test-event]], [[meta-capi-facts]]
 - `ad_conversions_tiktok`: [[ad-conversions-tiktok]], [[bug-hunt-areas-tiktok-events]], [[tiktok-events-facts]]

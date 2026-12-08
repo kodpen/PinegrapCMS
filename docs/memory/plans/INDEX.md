@@ -129,7 +129,6 @@
 - workspace-api-catch-up-flows.md: Plan workspace-api-catch-up, the Flows chain GF1 to GF8: catalogue shapes, choice lists, an assistant job read, last and next run, events, draft patch, saved templates, the web address
 - workspace-api-catch-up-rest.md: Plan workspace-api-catch-up, the chain GO1 to GO11: mail fields and reminders, a table's card, office files as cells, canvas groups, .pptx and animation, small reads
 - workspace-api-catch-up.md: Plan (owner 2026-12-07): what the Workspace gained since mid-November and the external API and MCP do not reach yet; four chains of steps (board, Flows, the rest, direct messages)
-- workspace-channel-cards.md: Plan (owner 2026-12-08): a channel's e-mail, poll, approval request and task cards are built as the chosen drawing shows them; one step, WC1, opened on a sandbox at 360, 320 and 1920 px
 - workspace-document-note.md: Plan (owner 2026-12-04): a document written in a channel is a note; Insert's "Document" opens the note window with "Save as a note" or "Send as Word"; a note downloads as a Word file; steps DN1-DN3
 - workspace-task-labels-rest-places.md: Plan workspace-task-labels-rest: what each place shows of a task's labels and how it is built (/task, tone dots, templates, export, the customer's history, Flows)
 - workspace-task-labels-rest.md: Plan (owner 2026-12-08): the places task labels never reached though plan workspace-board-depth was closed (/task, tone dots, templates, export, customer's history, Flows); steps TL1, TL2

@@ -49,6 +49,7 @@
 - bug-hunt-areas-account-profile.md: Bug hunt of the My Account profile screen (2026-12-06, #13982): the three faults fixed, what read clean, what was left
 - bug-hunt-areas-accounting-settings-rows.md: Bug hunt of Site Settings › Accounting folded rows (2026-12-06, #13898): the four faults fixed and what read clean
 - bug-hunt-areas-accounting-sync.md: Bug hunt of the accounting sync (2026-11-29): the queue, the Events card, Xero's and QuickBooks' drivers and providers; the two faults fixed, what read clean
+- bug-hunt-areas-ad-conversions-ga4-log.md: The bug hunt in the GA4 Measurement Protocol sender and the ad conversions event log (2026-12-08): the refund pass that stopped at 100 refunds, what was read clean, what is left
 - bug-hunt-areas-ad-conversions.md: The bug hunt in the ad conversions (agent channel request 3045, 2026-11-26): what was fixed, what was read clean against the consent rule, what is left
 - bug-hunt-areas-add-email-campaign.md: Bug hunt of New campaign › E-mail (add_email_campaign.php, 2026-12-06, PR #14104): an unparsable send time and an empty plain text body refused, #14108 opened for Edit Campaign, what read clean
 - bug-hunt-areas-add-page.md: Bug hunt of the Create Page screen (add_page.php, 2026-12-06, PR #14089): page names the router answers or a browser rewrites, fixed; what read clean
@@ -276,6 +277,7 @@
 - bug-hunt-areas-flow-draft.md: Bug hunt of the flow draft card (2026-12-08, PR #14309): a flow an application or Claude proposes in a channel (slug flow-draft); five fixes, what read clean, what is left
 - bug-hunt-areas-flow-loops-templates.md: Bug hunt of the flow loops, templates, saved templates and anchors (bug-hunt-areas-13.md, 2026-11-29): what was read, the two faults fixed, what was found clean
 - bug-hunt-areas-flow-mail-campaign.md: Bug hunt of the flow e-mail box sent as a campaign (2026-12-08): one footer fix, what read clean, what is left
+- bug-hunt-areas-flow-records.md: Bug hunt of 2026-12-08 on the flow boxes that read site records (list_records, record_get): what was read, the live-date fault fixed, what read clean
 - bug-hunt-areas-flow-values.md: Bug hunt of the flow value boxes (constants and derived value box, flow_values.php and the canvas): what was read, the two number-reading faults fixed, what was left and why [decision: decisions-made-product-32.md]
 - bug-hunt-areas-flow-waits.md: The bug hunt in Workspace flows that wait, the run side (architect 2026-11-26, request 3068): one fault fixed (the claim time a waiting box counts from), what was read clean, what was left [decision: here]
 - bug-hunt-areas-flows-assist-box.md: Bug hunt of the flow box "Complete with an assistant" (AB1-AB6), 2026-12-04: four faults fixed in its jobs and card; what read clean and what was left
@@ -396,6 +398,7 @@
 - bug-hunt-areas-office-docx-kind-link.md: Bug hunt of a Word paragraph's kind (heading, list) and links on its text (2026-12-06, PR #14061): what was fixed, what read clean, what was left
 - bug-hunt-areas-office-docx-picture.md: Bug hunt of a picture put into a Word document (2026-12-06): media part, relationship, content type, drawn size, ids (office_docx_picture.php); what was fixed, what read clean, what was left
 - bug-hunt-areas-office-docx-table.md: Bug hunt of Word tables put in, and rows and columns put in or deleted (2026-12-06, office_docx_table.php): what was fixed, what read clean, what was left
+- bug-hunt-areas-office-pptx-design.md: Bug hunt of a .pptx read as a design and opened on the Artifact Canvas (2026-12-08, PR #14331): five faults fixed, what read clean, issue #14333 on bullets, what was left
 - bug-hunt-areas-ops-alerts-once.md: The bug hunt of staff alerts told once (2026-11-24, #11358): pg_ops_alert() and the bell lines on it; the five faults fixed, what was read clean, what was not there yet [decision: here]
 - bug-hunt-areas-order-account-lists.md: Bug hunt of the order view and My Account lists (widgets_lists_order.php and the rows they publish), 2026-12-02, #12872: three faults fixed, what read clean, what was left
 - bug-hunt-areas-order-emails.md: The bug hunt of the e-mails an order sends its customer (2026-12-02, PR #12964): eight faults fixed, the e-mails rendered on a sandbox at 600 and 390 px, what read clean, what was left
@@ -415,6 +418,7 @@
 - bug-hunt-areas-page-experiments.md: The bug hunt of page experiments (2026-12-01, page-experiments of bug-hunt-areas-15): the five faults fixed in #12745, what was read clean, the screens on a sandbox
 - bug-hunt-areas-page-facts.md: Bug hunt of page facts (area 106, 2026-12-05): elements shown by the visit's facts and the page's record; nothing to fix in page_facts.php, one issue (#13420), what was read clean
 - bug-hunt-areas-page-revisions.md: The bug hunt of page revisions (2026-12-05, PR #13798): three History faults fixed, the page id reuse left as issue #13808 (fixed on the create side), what was read clean [decision: decisions-made-product-171.md]
+- bug-hunt-areas-page-transitions.md: Bug hunt of page transitions (2026-12-08): Page transition, Keep across pages and pg_page_scroll.js; three fixes and what read clean
 - bug-hunt-areas-page-type-pane.md: Bug hunt of the designer's Page Type pane (includes/fn/page_type_pane.php, edit_page.php?properties=1, #13890): the type change leftovers it fixed, the issues it opened, what read clean [decision: decisions-made-product-173.md]
 - bug-hunt-areas-page-versions-publish.md: The bug hunt of page drafts, scheduled publishing and revisions (2026-11-24, hunt 35): the three faults fixed, the finding left as an issue, what was read clean
 - bug-hunt-areas-page-vitals.md: Bug hunt of real-user page speed (page_vitals.php, pg_vitals.src.js, Speed section, reports/vitals) on 2026-12-05: two faults fixed, what read clean
@@ -509,6 +513,7 @@
 - bug-hunt-areas-screen-settings-features-security.md: Screen hunt of the Settings panes Features to Bookings (2026-12-08, #14323): two boxes refused instead of clamped, what read clean
 - bug-hunt-areas-screen-settings-general-email.md: Screen hunt of Site Settings › General, Communication and E-mail (E-mail sending, Mailboxes) on a sandbox (2026-12-08): five faults fixed, what read clean, what was left
 - bug-hunt-areas-screen-settings-seo.md: Screen hunt of Site Settings › SEO (2026-12-08): the five rows closed and open, held against boards A and C; what was fixed and what read clean
+- bug-hunt-areas-screen-translations.md: Screen bug hunt of the Translations screen (2026-12-08, #14328): seven look and behaviour faults fixed against the redraw's sheet, what read clean, the states opened on a sandbox
 - bug-hunt-areas-screen-workspace-tasks.md: Hunt of the screen area screen-workspace-tasks (bug-hunt-areas-11, 2026-11-29, PR #12430): My Tasks on a sandbox at 1,440 and 390 px, light and dark; what it fixed, what read clean, issue #12436
 - bug-hunt-areas-search-console.md: Bug hunt of the Google Search Console connection (2026-12-02): what was fixed, what read clean, the issue it opened
 - bug-hunt-areas-security-scan.md: The bug hunt in the Security Scan (built in #11425 to #11672, SC1 to SC9), PR #11777: the faults fixed, what was read clean and what was seen and left [decision: here]
