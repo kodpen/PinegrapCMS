@@ -1019,16 +1019,26 @@ function pg_list_table_texts()
 }
 
 /**
- * Whether a list's bar offers "Export this view to Excel": a list read in
- * batches from the server (the list_table_export action walks them), on a
- * PHP that can write a workbook (ZipArchive).
+ * Whether a list's bar offers "Export this view to Excel", on a PHP that
+ * can write a workbook (ZipArchive): a list read in batches from the server
+ * (the list_table_export action walks them), or a named list printed whole
+ * (the list_table_export_ticket action, then the screen's second GET).
  *
  * @param array $source pg_list_table_source()
  * @return bool
  */
 function pg_list_table_exports(array $source)
 {
-    return empty($source['all']) && class_exists('ZipArchive') && (pg_list_table_definition($source['list'] ?? '') !== null);
+    if (!class_exists('ZipArchive')) {
+        return false;
+    }
+
+    // A list printed whole is written by its own screen on a second GET
+    // (pg_list_view_export_printed()); a server list by the action, which
+    // finds it in pg_list_table_definitions().
+    return empty($source['all'])
+        ? (pg_list_table_definition($source['list'] ?? '') !== null)
+        : (bool) preg_match('/^[a-z][a-z0-9_]{0,63}$/', (string) ($source['list'] ?? ''));
 }
 
 /**
@@ -1378,6 +1388,13 @@ function pg_list_table_printed(array $spec)
     $source['printed'] = in_array($source['list'], pg_list_table_printed_lists(), true);
     $source['ids_field'] = (isset($spec['ids_field']) && is_string($spec['ids_field']) && preg_match('/^[a-z][a-z0-9_]*(\[\])?$/', $spec['ids_field'])) ? $spec['ids_field'] : '';
     $rows = array_values(isset($spec['rows']) && is_array($spec['rows']) ? $spec['rows'] : array());
+
+    // "Export this view to Excel": the screen's second GET carries the
+    // session's ticket; for this list the file is sent and the request ends.
+    if (isset($_GET['pg_list_view_export']) && is_string($_GET['pg_list_view_export'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_view_export.php');
+        pg_list_view_export_printed($source, $rows);
+    }
 
     return array(
         'source' => $source,

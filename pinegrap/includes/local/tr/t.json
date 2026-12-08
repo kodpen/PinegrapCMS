@@ -5738,6 +5738,7 @@
     "The list found nothing": "Liste kayıt bulamadı",
     "The list found records": "Liste kayıt buldu",
     "The list has both check boxes and quantity boxes": "Listede hem onay kutuları hem adet kutuları var",
+    "The list has changed since it was shown. Reload the page and export again.": "Liste gösterildiğinden beri değişti. Sayfayı yeniden yükleyip yeniden dışa aktarın.",
     "The list has check boxes and no quantity box": "Listede onay kutuları var, adet kutusu yok",
     "The list has quantity boxes and no check box": "Listede adet kutuları var, onay kutusu yok",
     "The list holds the first {var:1} of them.": "Liste bunların ilk {var:1} tanesini tutar.",

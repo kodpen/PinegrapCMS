@@ -423,3 +423,271 @@ function pg_list_view_export_rows(array $source, array $terms, array $first, $ba
         }
     }
 }
+
+/**
+ * The most ids one export of a list printed whole holds.
+ *
+ * @return int
+ */
+function pg_list_view_export_max_ids()
+{
+    return 20000;
+}
+
+/**
+ * How long a ticket of a list printed whole is valid, in seconds.
+ *
+ * @return int
+ */
+function pg_list_view_export_ticket_seconds()
+{
+    return 120;
+}
+
+/**
+ * The ids the browser sent for a list printed whole, in their order, once
+ * each. An id is the row's data-pg-id: a whole number or a short key (a
+ * file name, a DNS record).
+ *
+ * @param mixed $value a list, or its JSON text
+ * @return array|null the ids as strings, or null when it is no list
+ */
+function pg_list_view_export_ids($value)
+{
+    $value = pg_list_view_export_posted($value);
+
+    if (!is_array($value)) {
+        return null;
+    }
+
+    $ids = array();
+
+    foreach ($value as $id) {
+        if ((!is_string($id) && !is_int($id)) || ((string) $id === '') || (strlen((string) $id) > 190)) {
+            return null;
+        }
+
+        $ids[(string) $id] = true;
+    }
+
+    return array_map('strval', array_keys($ids));
+}
+
+/**
+ * The list_table_export_ticket action's request, checked: the list's name,
+ * the shown columns, the ids of the rows to write and the sheet's title.
+ *
+ * @param array $request the action's request
+ * @return array|null array('list', 'columns', 'ids', 'title'), or null when
+ *                    it cannot be read
+ */
+function pg_list_view_export_ticket_request(array $request)
+{
+    $list = $request['list'] ?? '';
+    $columns = pg_list_view_export_posted($request['columns'] ?? array());
+    $ids = pg_list_view_export_ids($request['ids'] ?? null);
+    $title = $request['title'] ?? '';
+
+    if (!is_string($list) || !preg_match('/^[a-z][a-z0-9_]{0,63}$/', $list) || ($ids === null)) {
+        return null;
+    }
+
+    $keys = array();
+
+    foreach (is_array($columns) ? $columns : array() as $key) {
+        if (is_string($key) && preg_match('/^[a-z0-9_]{1,64}$/i', $key)) {
+            $keys[] = $key;
+        }
+    }
+
+    return array(
+        'list' => $list,
+        'columns' => array_slice($keys, 0, 100),
+        'ids' => $ids,
+        'title' => is_string($title) ? mb_substr(pg_list_view_export_plain($title), 0, 100) : '',
+    );
+}
+
+/**
+ * The session's ticket for an export of a list printed whole: what the
+ * screen's second GET writes. One per session; a new one replaces it.
+ *
+ * @param array  $asked  pg_list_view_export_ticket_request()
+ * @param string $ticket a random ticket
+ * @param int    $now    the current Unix time
+ * @return array
+ */
+function pg_list_view_export_ticket_make(array $asked, $ticket, $now)
+{
+    return array(
+        'ticket' => (string) $ticket,
+        'list' => $asked['list'],
+        'columns' => $asked['columns'],
+        'ids' => $asked['ids'],
+        'title' => $asked['title'],
+        'expires' => (int) $now + pg_list_view_export_ticket_seconds(),
+    );
+}
+
+/**
+ * Whether the address's ticket is the session's, still valid and of this
+ * list. A ticket of another list is left for that list (a page with
+ * several lists builds them one after the other).
+ *
+ * @param mixed  $kept   the session's ticket entry
+ * @param mixed  $ticket the address's pg_list_view_export value
+ * @param string $list   the list being built
+ * @param int    $now    the current Unix time
+ * @return bool
+ */
+function pg_list_view_export_ticket_valid($kept, $ticket, $list, $now)
+{
+    return is_array($kept) && is_string($ticket) && ($ticket !== '')
+        && is_string($kept['ticket'] ?? null) && hash_equals($kept['ticket'], $ticket)
+        && (($kept['list'] ?? null) === (string) $list)
+        && ((int) ($kept['expires'] ?? 0) >= (int) $now)
+        && is_array($kept['ids'] ?? null);
+}
+
+/**
+ * The rows of a list printed whole whose ids the ticket names, in the
+ * ticket's order (the browser's search and sort). An id the screen no
+ * longer prints is left out.
+ *
+ * @param array $rows the list's rows, each array('id', 'cells')
+ * @param array $ids  the ticket's ids
+ * @return array
+ */
+function pg_list_view_export_rows_by_ids(array $rows, array $ids)
+{
+    $by_id = array();
+    $kept = array();
+
+    foreach ($rows as $row) {
+        if (is_array($row) && isset($row['id']) && is_scalar($row['id'])) {
+            $by_id[(string) $row['id']] = $row;
+        }
+    }
+
+    foreach ($ids as $id) {
+        if (isset($by_id[(string) $id])) {
+            $kept[] = $by_id[(string) $id];
+        }
+    }
+
+    return $kept;
+}
+
+/**
+ * A temporary file for a workbook under data/temp, or false.
+ *
+ * @return string|false
+ */
+function pg_list_view_export_temp_path()
+{
+    $directory = PG_FUNCTIONS_DIR . '/data/temp';
+
+    return (is_dir($directory) || @mkdir($directory, 0755, true)) ? @tempnam($directory, 'view_') : false;
+}
+
+/**
+ * Ends the request with a refusal in JSON: the export's frame reads its
+ * message and the list shows it.
+ *
+ * @param int    $status  the HTTP status
+ * @param string $message the refusal
+ * @param string $code    a code for the browser, or ''
+ */
+function pg_list_view_export_refuse($status, $message, $code = '')
+{
+    while (ob_get_level() > 0) {
+        ob_end_clean();
+    }
+
+    http_response_code((int) $status);
+    header('Content-Type: application/json; charset=utf-8');
+    header('Cache-Control: private, no-store');
+    echo json_encode(array('status' => 'error') + (($code !== '') ? array('code' => $code) : array()) + array('message' => (string) $message));
+    exit;
+}
+
+/**
+ * Logs the export, sends the workbook at $path as the list's file, deletes
+ * it and ends the request.
+ *
+ * @param string $path  the written workbook
+ * @param string $list  the list's key
+ * @param int    $count the rows written
+ */
+function pg_list_view_export_send($path, $list, $count)
+{
+    log_activity(lang(array('string' => 'exported the {var:1} list to Excel ({var:2} rows)', 'vars' => array($list, (int) $count))));
+
+    while (ob_get_level() > 0) {
+        ob_end_clean();
+    }
+
+    header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    header('Content-Disposition: attachment; filename="' . pg_list_view_export_file_name($list, time()) . '"');
+    header('Content-Length: ' . (int) filesize($path));
+    header('Cache-Control: private, no-store');
+    header('X-Content-Type-Options: nosniff');
+    readfile($path);
+    @unlink($path);
+    exit;
+}
+
+/**
+ * The export of a list printed whole, from pg_list_table_printed() on the
+ * screen's second GET: when the address's pg_list_view_export ticket is the
+ * session's and names this list, the rows of its ids are written in its
+ * order and sent, and the request ends. Any other ticket is ignored and the
+ * screen prints as usual; an old one is dropped.
+ *
+ * @param array $source pg_list_table_printed()'s source
+ * @param array $rows   the list's rows
+ */
+function pg_list_view_export_printed(array $source, array $rows)
+{
+    $now = time();
+    $kept = $_SESSION['software']['list_view_export'] ?? null;
+
+    if (is_array($kept) && ((int) ($kept['expires'] ?? 0) < $now)) {
+        unset($_SESSION['software']['list_view_export']);
+        return;
+    }
+
+    if (!pg_list_view_export_ticket_valid($kept, $_GET['pg_list_view_export'] ?? null, $source['list'] ?? '', $now)
+        || !pg_list_table_exports($source) || headers_sent()) {
+        return;
+    }
+
+    // Used once.
+    unset($_SESSION['software']['list_view_export']);
+
+    @set_time_limit(0);
+
+    $columns = pg_list_view_export_columns($source['columns'], $kept['columns'] ?? array());
+    $kept_rows = pg_list_view_export_rows_by_ids($rows, $kept['ids']);
+
+    // Never a short file: a row deleted, or no longer printed for this
+    // user, since the browser showed it.
+    if (count($kept_rows) !== count($kept['ids'])) {
+        pg_list_view_export_refuse(409, lang('The list has changed since it was shown. Reload the page and export again.'), 'changed');
+    }
+
+    $path = pg_list_view_export_temp_path();
+    $written = ($path === false) ? false : pg_list_view_export_write($source, $columns, function () use ($kept_rows) {
+        return $kept_rows;
+    }, $path, (string) ($kept['title'] ?? ''));
+
+    if (($written === false) || ($written !== count($kept_rows))) {
+        if ($path !== false) {
+            @unlink($path);
+        }
+
+        pg_list_view_export_refuse(500, lang('The Excel file could not be written.'));
+    }
+
+    pg_list_view_export_send($path, $source['list'], $written);
+}

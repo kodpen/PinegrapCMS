@@ -5,7 +5,9 @@
  * Tests the pure parts of the list_table_export action ("Export this view
  * to Excel" on a server list, includes/panel/lists.php): the request read
  * from the hidden form, the selection joined to the list's own condition,
- * the row limit, the walk of the batches, the button and the action's row.
+ * the row limit, the walk of the batches, the button and the action's row;
+ * and the ticket of a list printed whole (list_table_export_ticket), the
+ * rows its screen keeps, and the browser's part of it.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -156,7 +158,7 @@ function test_list_view_export_walk_of_one_batch()
 	pg_assert_true($thrown, 'more rows than the limit stop the walk, never a short file');
 }
 
-function test_list_view_export_button_on_server_lists_only()
+function test_list_view_export_button_on_named_lists()
 {
 	$page = array('rows' => array(), 'next' => null, 'total' => 0);
 	$server = pg_list_table_html(list_view_export_action_test_source(), $page, 'Pages');
@@ -164,7 +166,7 @@ function test_list_view_export_button_on_server_lists_only()
 	$unknown = pg_list_table_html(list_view_export_action_test_source(array('list' => 'nowhere')), $page, 'Pages');
 
 	pg_assert_same(class_exists('ZipArchive'), strpos($server, 'pg-list-table-export') !== false, 'a server list has the button where PHP writes workbooks');
-	pg_assert_false(strpos($browser, 'pg-list-table-export') !== false, 'a list printed whole waits for its own step');
+	pg_assert_same(class_exists('ZipArchive'), strpos($browser, 'pg-list-table-export') !== false, 'a named list printed whole has it too (its screen writes the file)');
 	pg_assert_false(strpos($unknown, 'pg-list-table-export') !== false, 'a list the action does not know has none');
 
 	if (class_exists('ZipArchive')) {
@@ -186,4 +188,165 @@ function test_list_view_export_action_row()
 	pg_assert_true(!empty($entry['any_role']), 'every signed-in role; the list decides');
 	pg_assert_true($entry['token'], 'the form token checked');
 	pg_assert_false($entry['write'], 'it changes nothing');
+}
+
+function test_list_view_export_ticket_request()
+{
+	$asked = pg_list_view_export_ticket_request(array(
+		'list' => 'view_countries',
+		'columns' => '["name","code","<b>","name"]',
+		'ids' => '["12", 7, "12", "backup-2026.zip"]',
+		'title' => " All Countries ",
+	));
+
+	pg_assert_same('view_countries', $asked['list']);
+	pg_assert_same(array('name', 'code', 'name'), $asked['columns'], 'keys of a key form; the list\'s own columns are chosen when the file is written');
+	pg_assert_same(array('12', '7', 'backup-2026.zip'), $asked['ids'], 'ids as text, in their order, once each');
+	pg_assert_same('All Countries', $asked['title']);
+
+	pg_assert_same(null, pg_list_view_export_ticket_request(array('list' => 'View Countries', 'ids' => array())), 'a list name of another form is refused');
+	pg_assert_same(null, pg_list_view_export_ticket_request(array('list' => 'view_countries')), 'no ids: refused');
+	pg_assert_same(null, pg_list_view_export_ticket_request(array('list' => 'view_countries', 'ids' => array(array(1)))), 'an id that is no text is refused');
+	pg_assert_same(array(), pg_list_view_export_ticket_request(array('list' => 'view_countries', 'ids' => array()))['ids'], 'an empty list reads (the action refuses it)');
+}
+
+function test_list_view_export_ticket_limit()
+{
+	pg_assert_same(20000, pg_list_view_export_max_ids());
+	pg_assert_same(null, pg_list_view_export_too_many(20000, pg_list_view_export_max_ids()));
+	pg_assert_contains('20,001', (string) pg_list_view_export_too_many(20001, pg_list_view_export_max_ids()));
+}
+
+function test_list_view_export_ticket_valid_once_for_its_list()
+{
+	$asked = pg_list_view_export_ticket_request(array('list' => 'view_countries', 'ids' => array('3', '1')));
+	$kept = pg_list_view_export_ticket_make($asked, 'abc123', 1000);
+
+	pg_assert_same(1120, $kept['expires'], 'valid two minutes');
+	pg_assert_true(pg_list_view_export_ticket_valid($kept, 'abc123', 'view_countries', 1120), 'the session\'s ticket for its list');
+	pg_assert_false(pg_list_view_export_ticket_valid($kept, 'abc124', 'view_countries', 1000), 'another ticket is ignored');
+	pg_assert_false(pg_list_view_export_ticket_valid($kept, 'abc123', 'view_states', 1000), 'another list on the page is left alone');
+	pg_assert_false(pg_list_view_export_ticket_valid($kept, 'abc123', 'view_countries', 1121), 'an old ticket is ignored');
+	pg_assert_false(pg_list_view_export_ticket_valid(null, 'abc123', 'view_countries', 1000), 'no ticket in the session');
+	pg_assert_false(pg_list_view_export_ticket_valid($kept, array('abc123'), 'view_countries', 1000), 'an address value that is no text');
+}
+
+function test_list_view_export_rows_by_ids_keep_the_shown_order()
+{
+	$rows = array(
+		array('id' => 1, 'cells' => array('name' => array('html' => 'Austria'))),
+		array('id' => 2, 'cells' => array('name' => array('html' => 'Belgium'))),
+		array('id' => 3, 'cells' => array('name' => array('html' => 'Chile'))),
+	);
+	$kept = pg_list_view_export_rows_by_ids($rows, array('3', '1', '9'));
+
+	pg_assert_same(array(3, 1), array_column($kept, 'id'), 'the browser\'s order; an id no longer printed is left out');
+}
+
+function test_list_view_export_printed_list_writes_its_ticket_rows()
+{
+	if (!class_exists('ZipArchive')) {
+		return;
+	}
+
+	$list = pg_list_table_printed(array(
+		'list' => 'view_countries',
+		'columns' => array(
+			'name' => array('heading' => 'Country'),
+			'code' => array('heading' => 'Code'),
+			'actions' => array('heading' => '', 'kind' => 'actions'),
+		),
+		'rows' => array(
+			array('id' => 1, 'cells' => array('name' => array('html' => 'Austria'), 'code' => array('html' => '<code>AT</code>'))),
+			array('id' => 2, 'cells' => array('name' => array('html' => 'Belgium'), 'code' => array('html' => 'BE'))),
+		),
+	));
+
+	pg_assert_true(pg_list_table_exports($list['source']), 'a named list printed whole exports');
+
+	$columns = pg_list_view_export_columns($list['source']['columns'], array('code', 'name', 'actions'));
+	$rows = pg_list_view_export_rows_by_ids($list['page']['rows'], array('2', '1'));
+	$path = tempnam(sys_get_temp_dir(), 'pgvx');
+	$written = pg_list_view_export_write($list['source'], $columns, function () use ($rows) {
+		return $rows;
+	}, $path, 'Countries');
+	$zip = new ZipArchive();
+	$zip->open($path);
+	$sheet = (string) $zip->getFromName('xl/worksheets/sheet1.xml');
+	$zip->close();
+	@unlink($path);
+
+	pg_assert_same(2, $written);
+	pg_assert_true(strpos($sheet, 'Code') < strpos($sheet, 'Country'), 'the shown column order');
+	pg_assert_true(strpos($sheet, 'BE') < strpos($sheet, 'AT'), 'the shown row order');
+	pg_assert_false(strpos($sheet, '<code>') !== false, 'cell text, not HTML');
+}
+
+function test_list_view_export_ticket_action_row()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/panel/actions.php');
+
+	$entry = pg_panel_action('list_table_export_ticket');
+
+	pg_assert_true(is_array($entry), 'the action is listed');
+	pg_assert_same('pg_panel_list_table_export_ticket', $entry['handler']);
+	pg_assert_true(!empty($entry['any_role']) && $entry['token'] && !$entry['exempt'], 'every signed-in role behind the gate, with the token; the screen decides');
+}
+
+function test_list_view_export_printed_hook_in_the_driver()
+{
+	$code = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/list_table.php');
+	$start = strpos($code, 'function pg_list_table_printed(array $spec)');
+	$body = substr($code, $start, strpos($code, "\n}\n", $start) - $start);
+
+	pg_assert_contains("\$_GET['pg_list_view_export']", $body, 'the second GET is heard where the list is built');
+	pg_assert_contains('pg_list_view_export_printed($source, $rows)', $body);
+}
+
+function test_list_view_export_printed_browser_part()
+{
+	if (!function_exists('exec')) {
+		return;
+	}
+
+	$out = array();
+	$code = 1;
+	@exec('node --version 2>&1', $out, $code);
+
+	if ($code !== 0) {
+		return;
+	}
+
+	$file = tempnam(sys_get_temp_dir(), 'pgvx');
+	file_put_contents($file, "var window = {};\n" . file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_list_table.js') . <<<'JS'
+
+var T = window.PGListTable, out = {};
+out.address = T.exportAddress('https://example.test/panel/view_countries.php?filter=eu#top', 'ab12');
+function row(id, hidden) { return { hidden: hidden, getAttribute: function () { return id; } }; }
+var d = Object.create(T.Driver.prototype);
+d.browser = true;
+d.total = 4;
+d.tbody = { rows: [row('4', false), row('2', true), row('9', false), row('1', false)] };
+d.selection = new T.Selection();
+out.shown = d.exportIds();
+out.empty = d.exportEmpty(0);
+d.selection.toggle('1'); d.selection.toggle('2');
+out.picked = d.exportIds();
+d.tbody = { rows: [row('4', true)] };
+d.selection.clear();
+out.none = d.exportEmpty(0);
+console.log(JSON.stringify(out));
+JS
+	);
+	$out = array();
+	@exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $code);
+	@unlink($file);
+	$result = json_decode(implode("\n", $out), true);
+
+	pg_assert_same(0, $code, implode("\n", array_slice($out, 0, 8)));
+	pg_assert_same('https://example.test/panel/view_countries.php?filter=eu&pg_list_view_export=ab12', $result['address'], 'the address it is on, with the ticket');
+	pg_assert_same(array('4', '9', '1'), $result['shown'], 'none selected: the rows the search shows, in their order');
+	pg_assert_same(array('2', '1'), $result['picked'], 'the selected rows in the shown order, one the search hid included');
+	pg_assert_false($result['empty']);
+	pg_assert_true($result['none'], 'no row shown or picked: nothing to export');
 }
