@@ -54,7 +54,10 @@ function test_zoo_shop_catalog_follows_the_data()
 	pg_assert_same($d['before'], $d['after'], 'shop.php leaves the data as it is');
 	$catalog = $d['shop']['catalog'];
 	pg_assert_same('pinegrap_zoo_catalog', $catalog['folder']);
-	pg_assert_same(3, count($catalog['details']), 'the Details tab');
+	pg_assert_same(4, count($catalog['details']), 'the Details tab');
+	// Every product page shows these lines; a gift's page tells what a gift
+	// brings, not only the gate and the adoption pack.
+	pg_assert_contains('gift to conservation', implode(' ', $catalog['details']), 'the Details tab speaks of the gifts too');
 	pg_assert_same(array('tickets', 'memberships', 'adoptions', 'gifts'), array_keys($catalog['groups']), 'four groups');
 	$want = array('tickets' => array(), 'memberships' => array(), 'adoptions' => array(), 'gifts' => array());
 	foreach ($d['tickets'] as $key => $t) $want['tickets']['ZOO-TICKET-' . strtoupper($key)] = $d['ticket_prices'][$key];

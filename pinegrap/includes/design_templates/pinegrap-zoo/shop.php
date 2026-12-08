@@ -118,6 +118,7 @@ $catalog = array(
     'details' => array(
         lang('Show the order receipt at the gate on the day of your visit; a membership card is printed at the membership desk beside the gate.'),
         lang('An adoption pack comes by e-mail within three working days, with the animal\'s photo, its story and the keepers\' news.'),
+        lang('A gift to conservation asks nothing more: the receipt comes by e-mail, and the whole amount goes where you chose.'),
         lang('A sample product of the template: change its name and price in the catalog, or remove it.'),
     ),
     'groups'  => array(
