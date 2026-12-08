@@ -12,7 +12,7 @@ description: The card a <#message:N> chip opens (#9846, workspace.js): where chi
 
 ## How is the place named on its meta line?
 - As the server words it, `ref.message.place` (`ws_message_ref_place()`): `#sales` for a channel (a discussion by its channel), "Direct message" for a direct message, a mailbox by its name alone; the browser adds no sign.
-- Before PR #PRNUM the card wrote `'#' + ref.message.channel`: a lone `#` for a direct message, `#` before a mailbox's name (#14406).
+- Before PR #14508 the card wrote `'#' + ref.message.channel`: a lone `#` for a direct message, `#` before a mailbox's name (#14406).
 
 ## Where does a link to a message lead? (#9912)
 - Owner (2026-11-16): a click on a message link scrolls to the message instead of loading the page again.
