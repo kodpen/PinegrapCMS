@@ -21,3 +21,4 @@ description: The custom billing and shipping form readers take only the form_fie
 - The submitted billing / shipping form views in `includes/fn/content.php` (`get_submitted_form_content_with_form_fields()`, `get_form_review_info()`).
 - `submit_custom_form()` (`includes/fn/custom_form.php`): the save of a submitted billing or shipping form, so a leftover `'custom'` row is neither required nor saved.
 - The field screens, through `pg_field_form_filter()`.
+- `generate_form_layout_content()` (`generate_layout_content.php`): the generated custom layout's form, which the stock custom layout evaluates on every request, and Generate Layout. Until the layout content hunt it pinned only an Express Order page, so a custom form turned Billing Information or Shipping Address & Arrival wrote its old fields as inputs with no label (`tests/generate_form_layout_content_test.php`).
