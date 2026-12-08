@@ -195,6 +195,7 @@ function ws_page_card_js_strings()
         'page_open'        => lang('Open page'),
         'page_close'       => lang('Close'),
         'page_full_screen' => lang('Full screen'),
+        'page_full_exit'   => lang('Exit full screen'),
         'page_source'      => lang('View source'),
         'page_download'    => lang('Download'),
         'page_versions'    => lang('Versions'),

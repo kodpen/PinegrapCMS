@@ -47,9 +47,28 @@
         return node;
     }
 
-    // The frame's height in the card: what the page reports, within these.
+    // The frame's height in the card: what the page reports, within these,
+    // and never more than MAX_SHARE of the window's height. On a phone the
+    // whole frame then fits in the conversation, so the page's own sticky
+    // bar stays on the screen and there is room beside the frame to scroll
+    // the channel; a taller page scrolls inside the frame.
     var MIN_HEIGHT = 120;
     var MAX_HEIGHT = 640;
+    var MAX_SHARE = 0.6;
+
+    // The frame's height in the card for a reported page height and the
+    // window's height (0 when unknown: the plain 120-640 bounds). Pure.
+    function cardHeight(reported, windowHeight) {
+        var top = MAX_HEIGHT;
+
+        if ((typeof windowHeight === 'number') && isFinite(windowHeight) && (windowHeight > 0)) {
+            top = Math.min(MAX_HEIGHT, Math.round(windowHeight * MAX_SHARE));
+        }
+
+        var height = ((typeof reported === 'number') && isFinite(reported)) ? Math.round(reported) : MIN_HEIGHT;
+
+        return Math.max(MIN_HEIGHT, Math.min(top, height));
+    }
 
     // The open frames: { frame, box } by message id. A message drawn again
     // (an edit, a reaction) opens its page again with the newest version.
@@ -68,7 +87,7 @@
     }
 
     function isFull(entry) {
-        return document.fullscreenElement === entry.box;
+        return !!entry.full;
     }
 
     // The panel tells the shell its size; nothing else goes in.
@@ -262,29 +281,159 @@
             return;
         }
 
-        if ((height >= 0) && !isFull(entry)) {
-            entry.frame.style.height = Math.max(MIN_HEIGHT, Math.min(MAX_HEIGHT, height)) + 'px';
-            sendSize(entry);
+        if (height >= 0) {
+            entry.reported = height;
+
+            if (!isFull(entry)) {
+                entry.frame.style.height = cardHeight(height, window.innerHeight) + 'px';
+                sendSize(entry);
+            }
         }
     });
 
     window.addEventListener('resize', function () {
         Object.keys(open).forEach(function (id) {
-            sendSize(open[id]);
+            var entry = open[id];
+
+            if (!isFull(entry) && (entry.reported >= 0)) {
+                entry.frame.style.height = cardHeight(entry.reported, window.innerHeight) + 'px';
+            }
+
+            sendSize(entry);
         });
     });
 
+    // Full screen is a layer over the whole window holding the box (the
+    // agent's line and the frame); where the browser has a full screen, the
+    // document goes into it behind the layer. The root goes full screen,
+    // never the box: a phone's browser sized a box of its own narrower than
+    // the screen, and an iPhone has no full screen for an element at all,
+    // where the layer alone stands in for it. The frame stays where it is
+    // in the document, so the page is not loaded again and keeps its state.
+    // The layer goes into the browser's top layer as a manual popover: the
+    // conversation sits in a fixed stacking context (.ws-app) under the
+    // panel's top bar, which no z-index inside it can rise above.
+    var LAYER_STYLE = ['position', 'top', 'right', 'bottom', 'left', 'z-index', 'overscroll-behavior',
+        'width', 'height', 'max-width', 'max-height', 'margin', 'padding', 'border', 'overflow'];
+
+    function enterFull(entry) {
+        if (entry.full) {
+            return;
+        }
+
+        var style = entry.box.style;
+        var root = document.documentElement;
+
+        entry.full = true;
+        entry.screen = false;
+        entry.box.classList.remove('mt-2');
+        entry.box.classList.add('bg-body', 'd-flex', 'flex-column');
+        style.position = 'fixed';
+        style.top = '0';
+        style.right = '0';
+        style.bottom = '0';
+        style.left = '0';
+        style.zIndex = '1080';
+        style.overscrollBehavior = 'contain';
+        style.width = 'auto';
+        style.height = 'auto';
+        style.maxWidth = 'none';
+        style.maxHeight = 'none';
+        style.margin = '0';
+        style.padding = '0';
+        style.border = '0';
+        style.overflow = 'hidden';
+        entry.frame.style.flex = '1 1 auto';
+        entry.frame.style.height = 'auto';
+
+        if (entry.box.showPopover) {
+            entry.box.setAttribute('popover', 'manual');
+
+            try {
+                entry.box.showPopover();
+            } catch (error) {
+                entry.box.removeAttribute('popover');
+            }
+        }
+
+        if (entry.exit) {
+            entry.exit.hidden = false;
+        }
+
+        if (document.fullscreenEnabled && root.requestFullscreen && !document.fullscreenElement) {
+            root.requestFullscreen().catch(function () { /* the layer alone */ });
+        }
+
+        sendSize(entry);
+    }
+
+    function leaveFull(entry) {
+        if (!entry || !entry.full) {
+            return;
+        }
+
+        var style = entry.box.style;
+        var screen = entry.screen;
+
+        entry.full = false;
+        entry.screen = false;
+        entry.box.classList.remove('bg-body', 'd-flex', 'flex-column');
+        entry.box.classList.add('mt-2');
+
+        if (entry.box.hasAttribute('popover')) {
+            try {
+                entry.box.hidePopover();
+            } catch (error) { /* already hidden */ }
+
+            entry.box.removeAttribute('popover');
+        }
+
+        LAYER_STYLE.forEach(function (name) {
+            style.removeProperty(name);
+        });
+        entry.frame.style.flex = '';
+        entry.frame.style.height = cardHeight(entry.reported, window.innerHeight) + 'px';
+
+        if (entry.exit) {
+            entry.exit.hidden = true;
+        }
+
+        if (screen && document.fullscreenElement && document.exitFullscreen) {
+            document.exitFullscreen().catch(function () { /* already left */ });
+        }
+
+        sendSize(entry);
+    }
+
+    // The browser's full screen left (Escape, the back gesture) closes the
+    // layer with it.
     document.addEventListener('fullscreenchange', function () {
         Object.keys(open).forEach(function (id) {
             var entry = open[id];
-            var full = isFull(entry);
 
-            entry.box.classList.toggle('bg-body', full);
-            entry.box.classList.toggle('d-flex', full);
-            entry.box.classList.toggle('flex-column', full);
-            entry.frame.style.flex = full ? '1 1 auto' : '';
-            entry.frame.style.height = full ? 'auto' : MIN_HEIGHT + 'px';
-            sendSize(entry);
+            if (!entry.full) {
+                return;
+            }
+
+            if (document.fullscreenElement) {
+                entry.screen = true;
+            } else if (entry.screen) {
+                entry.screen = false;
+                leaveFull(entry);
+            }
+        });
+    });
+
+    // Escape closes a layer the browser's full screen does not hold.
+    document.addEventListener('keydown', function (event) {
+        if (event.key !== 'Escape') {
+            return;
+        }
+
+        Object.keys(open).forEach(function (id) {
+            if (open[id].full && !open[id].screen) {
+                leaveFull(open[id]);
+            }
         });
     });
 
@@ -295,9 +444,7 @@
             return;
         }
 
-        if (isFull(entry) && document.exitFullscreen) {
-            document.exitFullscreen().catch(function () { /* already left */ });
-        }
+        leaveFull(entry);
 
         // Taking the frame out of the document stops the page's script.
         entry.frame.remove();
@@ -315,6 +462,7 @@
     // hooks.onRefused(question) shows that the reader said no.
     function startFrame(message, box, h, onStop, hooks) {
         var page = message.file.page;
+        var exit = box.querySelector('[data-page-exit]');
         var frame = h.el('iframe', 'd-block w-100 border-0');
 
         frame.setAttribute('sandbox', page.sandbox);
@@ -323,7 +471,8 @@
         frame.style.height = MIN_HEIGHT + 'px';
         frame.src = page.frame;
 
-        var entry = { frame: frame, box: box, message: message, h: h, onStop: onStop,
+        var entry = { frame: frame, box: box, message: message, h: h, onStop: onStop, reported: -1,
+            full: false, screen: false, exit: exit,
             onAsk: hooks && hooks.onAsk, onRefused: hooks && hooks.onRefused };
 
         frame.addEventListener('load', function () { sendSize(entry); });
@@ -597,6 +746,16 @@
         box.hidden = true;
         line.appendChild(h.icon('bi-robot'));
         line.appendChild(h.el('span', '', h.t('page_by', page.by || '?')));
+
+        // Shown in full screen only: on a phone there is no Escape key.
+        var exitButton = lookButton(h, 'pg-button pg-button-quiet pg-button-sm ms-auto', h.t('page_full_exit'), 'bi-fullscreen-exit');
+
+        exitButton.hidden = true;
+        exitButton.dataset.pageExit = '1';
+        exitButton.addEventListener('click', function () {
+            leaveFull(open[message.id]);
+        });
+        line.appendChild(exitButton);
         box.appendChild(line);
 
         // Shown when the shell stopped the page at a bound.
@@ -679,12 +838,10 @@
         });
 
         fullButton.dataset.pageFull = '1';
-        fullButton.hidden = !(box.requestFullscreen && document.fullscreenEnabled);
 
         // Inside the joined card a phone finds Full screen at the card's
-        // foot (joined()); the classes only where the button shows, as a
-        // display class beats the hidden attribute.
-        if (opts.bare && !fullButton.hidden) {
+        // foot (joined()).
+        if (opts.bare) {
             fullButton.classList.add('d-none', 'sm:d-inline-flex');
         }
         fullButton.addEventListener('click', function () {
@@ -692,7 +849,7 @@
                 start();
             }
 
-            box.requestFullscreen().catch(h.fail);
+            enterFull(open[message.id]);
         });
 
         sourceButton.addEventListener('click', function () {
@@ -1012,22 +1169,20 @@
         // On a phone Full screen sits at the card's foot beside Versions
         // (the page's own row keeps it from 576 px): it shows the page and
         // presses the page card's own button, so the frame is one.
-        if (document.fullscreenEnabled) {
-            var fullFoot = lookButton(h, 'pg-button pg-button-quiet pg-button-sm sm:d-none', h.t('page_full_screen'), 'bi-arrows-fullscreen');
+        var fullFoot = lookButton(h, 'pg-button pg-button-quiet pg-button-sm sm:d-none', h.t('page_full_screen'), 'bi-arrows-fullscreen');
 
-            fullFoot.addEventListener('click', function () {
-                if (tab !== 'page') {
-                    show('page');
-                }
+        fullFoot.addEventListener('click', function () {
+            if (tab !== 'page') {
+                show('page');
+            }
 
-                var full = stage.querySelector('[data-page-full]');
+            var full = stage.querySelector('[data-page-full]');
 
-                if (full) {
-                    full.click();
-                }
-            });
-            foot.appendChild(fullFoot);
-        }
+            if (full) {
+                full.click();
+            }
+        });
+        foot.appendChild(fullFoot);
 
         foot.appendChild(versionsButton);
         root.appendChild(foot);
@@ -1036,5 +1191,5 @@
         return root;
     }
 
-    window.PGWsPageCard = { card: card, joined: joined, stopAll: stopAll };
+    window.PGWsPageCard = { card: card, joined: joined, stopAll: stopAll, cardHeight: cardHeight };
 })();
