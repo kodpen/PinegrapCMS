@@ -162,3 +162,21 @@ function test_workspace_flow_assist_upkeep_publish_mails()
 	pg_assert_same(array('watchers' => true, 'submitter' => false), ws_assist_up_publish_mails($record, 0), 'the page\'s watchers are mailed');
 	pg_assert_same(false, ws_assist_up_publish_mails(array('__watcher_page' => 0) + $record, 0)['watchers'], 'a page without watcher mail');
 }
+
+function test_workspace_flow_assist_upkeep_reply_effects()
+{
+	$question = array('kind' => 'question', 'item_type' => 'product', 'item_id' => 3, '__watcher_page' => 9, '__submitter_page' => 0);
+
+	pg_assert_same(array('asker_mail'), ws_assist_up_reply_effects($question, 'added', 4, 0), 'a first answer mails the asker, as the Answer box does');
+	pg_assert_same(array(), ws_assist_up_reply_effects($question, 'changed', 4, 0), 'the asker hears of an answer once');
+	pg_assert_same(array(), ws_assist_up_reply_effects($question, 'removed', 4, 0));
+
+	$comment = array('kind' => 'comment', 'item_type' => 'submitted_form', 'item_id' => 12, 'created_user_id' => 7, '__watcher_page' => 9, '__submitter_page' => 5);
+
+	pg_assert_same(array('cancel_scheduled', 'submitter', 'watchers', 'fediverse'), ws_assist_up_reply_effects($comment, 'insert', 4, 8),
+		'a published reply is a new comment: what add_comment.php sets off');
+	pg_assert_same(array('cancel_scheduled', 'watchers', 'fediverse'), ws_assist_up_reply_effects($comment, 'insert', 8, 8), 'the submitter is not mailed about their own reply');
+	pg_assert_same(array('cancel_scheduled', 'fediverse'), ws_assist_up_reply_effects(array('__watcher_page' => 0, '__submitter_page' => 0) + $comment, 'insert', 4, 8));
+	pg_assert_same(array(), ws_assist_up_reply_effects($comment, 'remove', 4, 8), 'an undo mails nobody');
+	pg_assert_same(array(), ws_assist_up_reply_effects($comment, 'none', 4, 8));
+}
