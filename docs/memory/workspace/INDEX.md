@@ -355,6 +355,7 @@
 - workspace-api-dry-run.md: Every Workspace write in the external API takes X-Dry-Run; the panel's *_check() functions it runs, what each rehearsal answers, and the test that keeps new writes rehearsable
 - workspace-api-endpoint-rules.md: Writing a Workspace API endpoint: Site Log lines in the owner's name (ws_api_as_owner()), bell rows, search scopes per record type, the scope ceiling, files, events, where the other rules are
 - workspace-api-flow-draft-patch.md: A flow's draft through the API (GF6, #14398): boxes sent without a place laid out (ws_flow_draft_place()), POST /workspace/flows/{id}/patch, a proposed flow's frames and leave rules
+- workspace-api-flow-templates-person-actions.md: GF7 in the API: a flow's draft saved as a site template, renamed, binned (tools); Run now, a job stopped, its question answered, its run undone, a change undone (the person's session only, no tools)
 - workspace-api-forward.md: Forwarding messages over the Workspace API and MCP (POST /workspace/channels/{id}/forwards): the check shared with the panel, access, whose name it carries, why it is a tool
 - workspace-api-layout-writes.md: Workspace API layout writes the same for everybody (a channel into a group): gated like changing the channel, not ws_api_person_only(); access writes name who comes in and leaves
 - workspace-api-message-canvas.md: file.canvas of an API message (#8649, PR #9161): a canvas picture's newest version and pending, server or drawn, read once a page; which writes touch the message so changed_since and sync bring it

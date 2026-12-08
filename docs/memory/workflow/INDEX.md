@@ -374,6 +374,7 @@
 - bug-hunt-areas-legacy-bootstrap.md: The bug hunt in the Bootstrap 3 to 5.3.8 converter of a Legacy design (2026-12-05): what was fixed, what was read clean, what is left
 - bug-hunt-areas-legacy-to-designer.md: The bug hunts in the move to the visual designer (2026-11-27, with Back to classic; 2026-12-05, #13817, planning and run): what was fixed, what was read clean, what is left [decision: decisions-made-product-171.md]
 - bug-hunt-areas-link-resolver.md: The bug hunt of the link resolver (2026-12-04, area 88): the four faults fixed in #13373, the two bug issues opened, what was read clean
+- bug-hunt-areas-list-export-core.md: Bug hunt of "Export this view to Excel" core (2026-12-08): request, scope, ticket, columns, cell text, row limit, file; a picture first column and glued badges fixed
 - bug-hunt-areas-list-paging.md: Bug hunt of the panel lists' shared helpers (list_paging, 2026-12-06): smart quotes, labels without marks, "56 years ago" fixed; issue #14072 for !word
 - bug-hunt-areas-list-table-quick-edit.md: Bug hunt of the list table driver and the Pages list quick edit (area 60, 2026-12-04, PR #13305): the three faults fixed and what was read clean
 - bug-hunt-areas-listen-block.md: The bug hunt of the Listen block (LS1-LS3: pg_listen.js, includes/fn/listen.php, the block family), 2026-12-04, #13144: six faults fixed; what read clean and what was left
@@ -469,6 +470,7 @@
 - bug-hunt-areas-page-bridge.md: Bug hunt of a live page's data bridge, the site's end (page_bridge.php, the shell's part, the card's calls), 2026-12-08: three faults fixed, what read clean, what was left and why [decision: decisions-made-workspace-18.md]
 - bug-hunt-areas-page-bulk-edit.md: Bug hunt of bulk page edit (2026-12-08): Pages list Modify Selected (edit_pages.php) and the File Manager bulk page panel; three faults fixed, what was read clean, what was left
 - bug-hunt-areas-page-cache.md: The bug hunt of the built-in page cache (2026-12-08): the gate, invalidation, background writers, router serving, purge and sweep; four faults fixed, what was read clean
+- bug-hunt-areas-page-card.md: Bug hunt of the card of a live page in the conversation (page_card.php, workspace_page_card.js), 2026-12-08: three faults of the card's script fixed, what read clean, what was left and why
 - bug-hunt-areas-page-custom-layout.md: Bug hunt of a page's custom layout (2026-12-05): includes/fn/layouts.php and render_layout(), generated while unmodified, edit and reset; what was fixed and what read clean [decision: decisions-made-product-171.md]
 - bug-hunt-areas-page-experiments.md: The bug hunt of page experiments (2026-12-01, page-experiments of bug-hunt-areas-15): the five faults fixed in #12745, what was read clean, the screens on a sandbox
 - bug-hunt-areas-page-facts.md: Bug hunt of page facts (area 106, 2026-12-05): elements shown by the visit's facts and the page's record; nothing to fix in page_facts.php, one issue (#13420), what was read clean
@@ -532,6 +534,7 @@
 - bug-hunt-areas-proposals.md: Bug hunt of record changes an application proposes (2026-12-08, slug proposals): proposals.php; two fixes (old agent rows read as proposals, a deleted key's note), what read clean, what is left
 - bug-hunt-areas-prototype-approval.md: The bug hunt of prototype approval (2026-11-25, hunt 56, PA1 to PA6): the four faults fixed in #11701, the issue opened, what was read clean
 - bug-hunt-areas-prototype-comments.md: The bug hunt of prototype comments, the guest's side (architect 2026-11-20, channel message 10096): the five faults fixed, the issues opened, what was read clean [decision: here]
+- bug-hunt-areas-prototype-map-review-mails.md: Bug hunt of the Prototype view's map read (includes/fn/prototype_map.php) and the approver's review mails (prototype_review_mails.php) on 2026-12-08: two faults fixed, what read clean, what was left
 - bug-hunt-areas-prototype-modern.md: Bug hunt of the Prototype view's modern look (2026-12-04, plan prototype-modern PM1-PM5) on a sandbox at 1440 and 390 px, light and dark; five faults fixed, what read clean, what was left
 - bug-hunt-areas-prototype-share-visitors.md: Bug hunt of the Prototype view after PF5-PF9 (2026-12-01): flow in the viewer, Visitors lens, Export site map, pages opened; six faults fixed, what read clean
 - bug-hunt-areas-prototype-view.md: Bug hunt of the Prototype view's site map (PF2), Status lens (PF3) and Flows tab (PF4) on 2026-12-02 (#12939): five faults fixed, what read clean, what was left
@@ -700,6 +703,7 @@
 - bug-hunt-areas-waf-ban-notice.md: Bug hunt of the firewall ban notice e-mail (waf_notice.php, 2026-12-06): a ban queued twice made a burst of one address; what read clean, what was left
 - bug-hunt-areas-waf-log-list.md: Bug hunt of the Firewall Log screen's events list (view_waf_log.php, waf_log_list.php, 2026-12-06): the three faults fixed, what was read clean and what was left
 - bug-hunt-areas-waf-rate-limits.md: The bug hunt in the WAF and rate limits (2026-12-01, PR #12691): the two faults fixed, what was read clean and what was seen and left
+- bug-hunt-areas-waf-self-rescue.md: Bug hunt of the firewall self-rescue (waf_rescue.php, waf_unban.php, 2026-12-08): --all deleted the hand-written block row of a banned address; what read clean, what was left
 - bug-hunt-areas-walk-in-desk-report.md: Bug hunt of the walk-in queue desk at work and the queue's report, 2026-12-06: one fault fixed (Call next at a desk closed meanwhile), what was left and why, what read clean
 - bug-hunt-areas-walk-in-queue.md: Bug hunt of the walk-in queue (WQ1-WQ9, area 6 named by the architect, 2026-11-24): six faults fixed in #11352, one decision question, what was read clean [decision: here]
 - bug-hunt-areas-walk-in-tickets.md: Bug hunt of walk-in queue tickets (taking a number, the notices, the number page), 2026-12-05: three faults fixed in #13705, issue #13709 for a decision, what read clean
