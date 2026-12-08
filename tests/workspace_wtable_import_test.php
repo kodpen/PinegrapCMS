@@ -307,6 +307,10 @@ function test_workspace_wtable_import_file_table()
 	pg_assert_same(array(array('Ad', 'Şehir'), array('Ayşe', 'İzmir'), array('Gül', 'Muğla')), $read['table'], 'a file not in UTF-8 is read as the Turkish code page');
 	pg_assert_true(ws_wtable_import_keep_json($read['table']) !== '', 'the read table can be kept');
 
+	// Excel's "CSV UTF-8" and many exporters write a BOM, then quote the header.
+	file_put_contents($path, "\xEF\xBB\xBF\"Name\",\"Price\"\n\"Ada\",\"12\"\n");
+	pg_assert_same(array(array('Name', 'Price'), array('Ada', '12')), ws_wtable_import_file_table($path, 'list.csv', 10)['table'], 'a quoted first name after a BOM loses its quotes');
+
 	file_put_contents($path, "\n\n");
 	pg_assert_true(!ws_wtable_import_file_table($path, 'list.csv', 10)['ok'], 'an empty file');
 

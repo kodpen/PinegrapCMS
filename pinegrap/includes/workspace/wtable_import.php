@@ -663,14 +663,16 @@ function ws_wtable_import_file_table($path, $file_name, $max, $sheet = 0)
     $separator = (string) key($counts);
     rewind($handle);
 
+    // The BOM is skipped before the parser sees it: left in, a quoted first
+    // name ("Name") would not start with its quote and keep both quotes.
+    if (fread($handle, 3) !== "\xEF\xBB\xBF") {
+        rewind($handle);
+    }
+
     $table = array();
     $more = false;
 
     while (($row = fgetcsv($handle, 0, $separator, '"', '\\')) !== false) {
-        if (empty($table) && isset($row[0]) && (strpos((string) $row[0], "\xEF\xBB\xBF") === 0)) {
-            $row[0] = substr((string) $row[0], 3);
-        }
-
         $row = array_map('trim', array_map('ws_wtable_import_utf8', (array) $row));
 
         if (implode('', $row) === '') {
