@@ -537,7 +537,7 @@ function pg_markdown_blocks($lines, $depth)
 
                         // Inside an item's code block the blank lines are
                         // the code's own.
-                        if (pg_markdown_fence_open($items[$last]['rest'])) {
+                        if (pg_markdown_fence_open(array_merge(array($items[$last]['text']), $items[$last]['rest']))) {
                             for ($k = $i; $k < $j; $k++) {
                                 $items[$last]['rest'][] = '';
                             }
@@ -581,15 +581,18 @@ function pg_markdown_blocks($lines, $depth)
             $li = array();
 
             foreach ($items as $item) {
-                $para = array($item['text']);
-                $rest = $item['rest'];
+                // The item's first line may open a block of its own: a
+                // heading, a quote, code or a list.
+                $para = array();
+                $rest = array_merge(array($item['text']), $item['rest']);
 
                 while ($rest && !pg_markdown_blank($rest[0]) && !pg_markdown_block_start($rest, 0)) {
                     $para[] = array_shift($rest);
                 }
 
                 $inner = pg_markdown_blocks($rest, $depth + 1);
-                $li[] = '<li>' . pg_markdown_paragraph($para) . ($inner ? "\n" . implode("\n", $inner) : '') . '</li>';
+                $li[] = '<li>' . ($para ? pg_markdown_paragraph($para) : '')
+                    . ($inner ? ($para ? "\n" : '') . implode("\n", $inner) : '') . '</li>';
             }
 
             $tag = $first['ordered'] ? 'ol' : 'ul';

@@ -248,7 +248,7 @@
                         if (j < n && (indentOf(lines[j]) > base + 1 || (next !== null && next.ordered === first.ordered))) {
                             // Inside an item's code block the blank lines are the code's own.
                             var open = items[items.length - 1];
-                            if (fenceOpen(open.rest)) for (var k = i; k < j; k++) open.rest.push('');
+                            if (fenceOpen([open.text].concat(open.rest))) for (var k = i; k < j; k++) open.rest.push('');
                             i = j;
                             continue;
                         }
@@ -272,10 +272,12 @@
                     i++;
                 }
                 var li = items.map(function (it) {
-                    var para = [it.text], rest = it.rest.slice();
+                    // The item's first line may open a block of its own.
+                    var para = [], rest = [it.text].concat(it.rest);
                     while (rest.length && !blank(rest[0]) && !blockStart(rest, 0)) para.push(rest.shift());
                     var inner = blocks(rest, depth + 1);
-                    return '<li>' + paragraph(para) + (inner.length ? '\n' + inner.join('\n') : '') + '</li>';
+                    return '<li>' + (para.length ? paragraph(para) : '') +
+                        (inner.length ? (para.length ? '\n' : '') + inner.join('\n') : '') + '</li>';
                 });
                 var tag = first.ordered ? 'ol' : 'ul';
                 out.push('<' + tag + ((first.ordered && first.start !== 1) ? ' start="' + first.start + '"' : '') + '>\n' + li.join('\n') + '\n</' + tag + '>');
