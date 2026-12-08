@@ -667,13 +667,16 @@ function pg_list_table_search_where(array $source, array $terms)
  * @param array       $source pg_list_table_source()
  * @param array       $terms  pg_list_search_terms()
  * @param string|null $cursor the cursor the browser sent back, or null
+ * @param int|null    $batch  the rows of a batch; null for
+ *                            pg_list_table_batch() (the export reads more)
  * @return array|false array('rows', 'next' => cursor or null, 'total' =>
  *                     int, or null when not counted, 'restarted' => true
  *                     when a cursor was sent but could not be read) or
  *                     false when a query failed
  */
-function pg_list_table_page(array $source, array $terms, $cursor = null)
+function pg_list_table_page(array $source, array $terms, $cursor = null, $batch = null)
 {
+    $batch = ($batch === null) ? pg_list_table_batch() : max(1, (int) $batch);
     $after = ($cursor === null) ? null : pg_list_table_cursor_decode($source, $cursor);
     $search = pg_list_table_search_where($source, $terms);
     $where = '(' . $source['where'] . ')';
@@ -685,7 +688,7 @@ function pg_list_table_page(array $source, array $terms, $cursor = null)
     }
 
     if ($source['branches'] && !$source['all']) {
-        return pg_list_table_branch_page($source, $after, $where, $params, $cursor);
+        return pg_list_table_branch_page($source, $after, $where, $params, $cursor, $batch);
     }
 
     $params = array_merge($source['from_params'], $params);
@@ -705,7 +708,7 @@ function pg_list_table_page(array $source, array $terms, $cursor = null)
         $params = array_merge($params, $keyset['params']);
     }
 
-    $limit = $source['all'] ? null : pg_list_table_batch();
+    $limit = $source['all'] ? null : $batch;
 
     $result = db_q(
         'SELECT ' . pg_list_table_select_sql($source)
@@ -799,9 +802,10 @@ function pg_list_table_select_sql(array $source)
  * @param string      $where  the condition with the search
  * @param array       $params its values
  * @param string|null $cursor the cursor as sent
+ * @param int|null    $batch  the rows of a batch; null for pg_list_table_batch()
  * @return array|false as pg_list_table_page() answers
  */
-function pg_list_table_branch_page(array $source, $after, $where, array $params, $cursor)
+function pg_list_table_branch_page(array $source, $after, $where, array $params, $cursor, $batch = null)
 {
     $total = null;
 
@@ -829,7 +833,7 @@ function pg_list_table_branch_page(array $source, $after, $where, array $params,
         $params = array_merge($params, $keyset['params']);
     }
 
-    $limit = pg_list_table_batch();
+    $limit = ($batch === null) ? pg_list_table_batch() : max(1, (int) $batch);
     $order = pg_list_table_order_sql($source);
     $branch_order = pg_list_table_order_sql($source, ($source['branch_id'] !== '') ? $source['branch_id'] : null);
     $parts = array();
@@ -1007,7 +1011,24 @@ function pg_list_table_texts()
         'apply' => lang(array('string' => 'Apply to {var:1} selected rows', 'vars' => array('%n'))),
         'applied' => lang(array('string' => '{var:1} rows changed', 'vars' => array('%n'))),
         'applyFailed' => lang(array('string' => '{var:1} rows could not be changed', 'vars' => array('%n'))),
+        'export' => lang('Export this view to Excel'),
+        'exportSelected' => lang('Export the selected rows to Excel'),
+        'exporting' => lang('Preparing the Excel file…'),
+        'exported' => lang('The Excel file is ready.'),
     );
+}
+
+/**
+ * Whether a list's bar offers "Export this view to Excel": a list read in
+ * batches from the server (the list_table_export action walks them), on a
+ * PHP that can write a workbook (ZipArchive).
+ *
+ * @param array $source pg_list_table_source()
+ * @return bool
+ */
+function pg_list_table_exports(array $source)
+{
+    return empty($source['all']) && class_exists('ZipArchive') && (pg_list_table_definition($source['list'] ?? '') !== null);
 }
 
 /**
@@ -1067,6 +1088,9 @@ function pg_list_table_html(array $source, array $page, $label, $actions = '')
         . ($source['edit'] ? '<button type="button" class="pg-icon-button pg-icon-button-sm pg-list-table-quick" aria-pressed="false" aria-keyshortcuts="F2"'
             . ' aria-label="' . h(lang('Quick edit')) . '" title="' . h(lang('Quick edit')) . ' (F2)">'
             . '<i class="bi bi-pencil-square" aria-hidden="true"></i></button>' : '')
+        . (pg_list_table_exports($source) ? '<button type="button" class="pg-icon-button pg-icon-button-sm pg-list-table-export"'
+            . ' aria-label="' . h(lang('Export this view to Excel')) . '" title="' . h(lang('Export this view to Excel')) . '">'
+            . '<i class="bi bi-file-earmark-excel" aria-hidden="true"></i></button>' : '')
         // Fixed: the card's overflow would cut the menu under a short list.
         . '<span class="pg-menu-wrap"><button type="button" class="pg-icon-button pg-icon-button-sm pg-list-table-columns" data-bs-toggle="menu" data-bs-strategy="fixed" data-bs-auto-close="outside" aria-expanded="false"'
         . ' aria-label="' . h(lang('Columns')) . '" title="' . h(lang('Columns')) . '">'
