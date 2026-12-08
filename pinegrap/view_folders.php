@@ -4478,6 +4478,9 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         banner.classList.toggle('d-none', !inBin);
         banner.classList.toggle('d-flex', inBin);
 
+        // Nothing to empty: left live, the button did nothing when pressed.
+        document.getElementById('empty_bin_button').disabled = (state.recycle.count === 0);
+
         if (inBin) {
             // Both bins empty themselves after the same number of days, so
             // both say the same sentence.

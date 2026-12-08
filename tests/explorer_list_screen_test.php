@@ -62,3 +62,15 @@ function test_explorer_list_screen_open_folder_name_is_cut_at_its_end()
 	pg_assert_contains('last.title = ', $fit, 'a cut name carries its whole text as its title');
 	pg_assert_true(explorer_list_screen_function('foldBreadcrumb') !== '', 'foldBreadcrumb() is found');
 }
+
+// An empty bin kept "Empty Recycle Bin" live: pressed, it did nothing at all
+// in the files' bin (emptyRecycleBin() returns on a zero count) and asked to
+// remove nothing in the store's.
+function test_explorer_list_screen_empty_bin_button_is_off_in_an_empty_bin()
+{
+	$chrome = explorer_list_screen_function('renderRecycleChrome');
+
+	pg_assert_true($chrome !== '', 'renderRecycleChrome() is found');
+	pg_assert_contains("document.getElementById('empty_bin_button').disabled = (state.recycle.count === 0);", $chrome,
+		'the bin\'s Empty button is off while the bin holds nothing');
+}
