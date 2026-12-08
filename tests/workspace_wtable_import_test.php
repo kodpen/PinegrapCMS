@@ -121,6 +121,15 @@ function test_workspace_wtable_import_money()
 	pg_assert_same(array('amount' => '7', 'currency' => ''), ws_wtable_import_money('7'), 'a bare number is an amount without a currency');
 	pg_assert_same(null, ws_wtable_import_money('ABC'));
 	pg_assert_same(null, ws_wtable_import_money('twelve'));
+
+	// A refund or a debt as spreadsheets write it: the sign before the currency.
+	pg_assert_same(array('amount' => '-12.50', 'currency' => 'USD'), ws_wtable_import_money('-$12.50'));
+	pg_assert_same(array('amount' => '-12.50', 'currency' => 'TRY'), ws_wtable_import_money('-₺12,50'));
+	pg_assert_same(array('amount' => '-5', 'currency' => 'EUR'), ws_wtable_import_money('- EUR 5'));
+	pg_assert_same(array('amount' => '-12.50', 'currency' => 'USD'), ws_wtable_import_money('$-12.50'), 'the sign after it as before');
+	pg_assert_same(null, ws_wtable_import_money('-$-5'));
+	pg_assert_same('money', ws_wtable_import_guess(array('$5.00', '-$3.00', '$7.00'))['type'], 'a column with a refund is still money');
+	pg_assert_same(-1250, ws_wtable_import_cell(array('type' => 'money', 'options' => array('decimals' => 2)), '-₺12,50'));
 }
 
 function test_workspace_wtable_import_date()

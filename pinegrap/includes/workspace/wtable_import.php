@@ -136,6 +136,13 @@ function ws_wtable_import_money($text)
     $signs = array('₺' => 'TRY', 'TL' => 'TRY', '$' => 'USD', '€' => 'EUR', '£' => 'GBP');
     $text = trim((string) $text);
     $currency = '';
+    $minus = '';
+
+    // A sign before the currency (-$12.50, -₺12,50) belongs to the amount.
+    if (preg_match('/^([-+])\s*([^-+0-9.,\s].*)$/u', $text, $parts)) {
+        $minus = $parts[1];
+        $text = $parts[2];
+    }
 
     if (preg_match('/^(.*?)\s*\b([A-Z]{3})$/u', $text, $parts) || preg_match('/^([A-Z]{3})\b\s*(.*)$/u', $text, $parts)) {
         $code = preg_match('/^[A-Z]{3}$/', $parts[1]) ? $parts[1] : $parts[2];
@@ -153,7 +160,7 @@ function ws_wtable_import_money($text)
         }
     }
 
-    $amount = ws_wtable_import_number($text);
+    $amount = ws_wtable_import_number($minus . $text);
 
     return ($amount === null) ? null : array('amount' => $amount, 'currency' => $currency);
 }
