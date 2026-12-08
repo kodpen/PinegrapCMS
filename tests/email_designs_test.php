@@ -123,7 +123,7 @@ function test_email_designs_mail_blocks_family()
 	pg_assert_same('mail-', $got['prefix'], 'the family\'s prefix');
 	pg_assert_same('E-mail', $got['group'], 'its own palette group');
 	pg_assert_same(array('mail-frame', 'mail-intro', 'mail-button', 'mail-picture', 'mail-break', 'mail-header', 'mail-greeting', 'mail-product', 'mail-footer', 'mail-columns'), array_keys($got['blocks']), 'the ten blocks');
-	pg_assert_contains('Hello ^^first_name^^,', implode('|', $got['blocks']['mail-greeting']['texts']), 'the greeting carries a merge field');
+	pg_assert_contains('[[Hello ^^first_name^^,||Hello,]]', implode('|', $got['blocks']['mail-greeting']['texts']), 'the greeting carries a merge field with a fallback for no first name');
 	pg_assert_same(array(array('name' => 'data-pg-mail-footer', 'value' => '')), $got['blocks']['mail-footer']['attrs'], 'the footer is marked for the mail pass');
 	pg_assert_same(null, $got['unknown'], 'an unknown type draws nothing');
 	pg_assert_same(array('semantic', 'table'), $got['blocks']['mail-frame']['root'], 'the frame is a table');

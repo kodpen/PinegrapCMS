@@ -123,10 +123,12 @@ StyleDesigner.registerBlockFamily(function (kit) {
             ]);
         },
         // A greeting with the recipient's name as a merge field, filled per
-        // recipient when the campaign is sent (replace_variables()).
+        // recipient when the campaign is sent (replace_variables()). The
+        // [[…||…]] conditional falls back to a plain greeting when the
+        // recipient has no first name, so the mail never reads "Hello ,".
         'mail-greeting': function () {
             return group(_sdT('Greeting'), [
-                mail('p', 'text', _sdT('Greeting'), [], { text: _sdT('Hello ^^first_name^^,') }),
+                mail('p', 'text', _sdT('Greeting'), [], { text: '[[' + _sdT('Hello ^^first_name^^,') + '||' + _sdT('Hello,') + ']]' }),
                 text(),
                 text()
             ]);
