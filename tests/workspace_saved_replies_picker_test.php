@@ -56,6 +56,13 @@ function test_ws_saved_replies_picker_at()
 		'Hello ;kargo-2' => array('start' => 6, 'word' => 'kargo-2'),
 		"line\n;iade"    => array('start' => 5, 'word' => 'iade'),
 		"\u{FFFC};teş"   => array('start' => 1, 'word' => 'teş'),
+		// Every letter a shortcut may hold (ws_saved_reply_shortcut(), \p{L}\p{N}).
+		';café'          => array('start' => 0, 'word' => 'café'),
+		'Hi ;größe'      => array('start' => 3, 'word' => 'größe'),
+		';привет'        => array('start' => 0, 'word' => 'привет'),
+		'é;b'            => null,
+		';' . str_repeat('é', 32) => array('start' => 0, 'word' => str_repeat('é', 32)),
+		';' . str_repeat('é', 33) => null,
 		'a;b'            => null,
 		'&amp;'          => null,
 		'; '             => null,

@@ -36,9 +36,11 @@
     // The ; list at the caret, from what is written before it (chips as
     // U+FFFC): ";" and up to 32 letters, digits, - or _ at a line's start,
     // after a space or a chip. Never after a letter or digit, so "a;b" and
-    // "&amp;" do not open it. Answers null or { start, word }.
+    // "&amp;" do not open it. Letters and digits of any script, as
+    // ws_saved_reply_shortcut() keeps them (\p{L}\p{N}), so ";café" or a
+    // Cyrillic shortcut opens it too. Answers null or { start, word }.
     function at(before) {
-        var match = /(^|[\s￼]);([0-9A-Za-zÇĞİÖŞÜÂÎÛçğıöşüâîû_-]{0,32})$/.exec(before);
+        var match = /(^|[\s\uFFFC]);([\p{L}\p{N}_-]{0,32})$/u.exec(before);
 
         return match ? { start: before.length - match[2].length - 1, word: match[2] } : null;
     }
